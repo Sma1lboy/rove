@@ -1,0 +1,166 @@
+import assert from "node:assert/strict"
+import { execFileSync } from "node:child_process"
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
+import { tmpdir } from "node:os"
+import { join } from "node:path"
+import { test } from "node:test"
+import {
+  buildTreeIndex,
+  computeEnvFingerprint,
+  createPrePrCache,
+  hashScopedInputs,
+  packageClosureDirs,
+  parseTypecheckPackages,
+} from "./pre-pr-cache.mjs"
+
+function makeRepo() {
+  const dir = mkdtempSync(join(tmpdir(), "rove-cache-test-"))
+  const git = (...args) =>
+    execFileSync("git", ["-c", "user.email=t@t", "-c", "user.name=t", ...args], { cwd: dir, stdio: "pipe" })
+  git("init", "-q")
+  mkdirSync(join(dir, "packages", "a", "src"), { recursive: true })
+  mkdirSync(join(dir, "packages", "b", "src"), { recursive: true })
+  mkdirSync(join(dir, "scripts"), { recursive: true })
+  writeFileSync(join(dir, "bun.lock"), "{}\n")
+  writeFileSync(join(dir, "package.json"), JSON.stringify({ name: "root" }))
+  writeFileSync(join(dir, "scripts", "pre-pr.mjs"), "")
+  writeFileSync(join(dir, "scripts", "pre-pr-checks.mjs"), "")
+  writeFileSync(join(dir, "scripts", "pre-pr-cache.mjs"), "")
+  writeFileSync(join(dir, "scripts", "no-silent-catch.mjs"), "v1\n")
+  writeFileSync(join(dir, "packages", "a", "package.json"), JSON.stringify({ name: "pkg-a" }))
+  writeFileSync(join(dir, "packages", "a", "src", "index.ts"), "export const a = 1\n")
+  writeFileSync(
+    join(dir, "packages", "b", "package.json"),
+    JSON.stringify({ name: "pkg-b", dependencies: { "pkg-a": "workspace:*" } }),
+  )
+  writeFileSync(join(dir, "packages", "b", "src", "index.ts"), "export const b = 2\n")
+  git("add", ".")
+  git("commit", "-qm", "init")
+  return dir
+}
+
+test("computeEnvFingerprint changes when bun, tsc, biome version or env vars change", () => {
+  const dir = makeRepo()
+  try {
+    const base = computeEnvFingerprint(dir, { NODE_ENV: "" }, { bun: "1.4.2", tsc: "5.8.2", biome: "1.9.4" })
+    assert.notEqual(
+      base,
+      computeEnvFingerprint(dir, { NODE_ENV: "" }, { bun: "1.4.3", tsc: "5.8.2", biome: "1.9.4" }),
+    )
+    assert.notEqual(
+      base,
+      computeEnvFingerprint(dir, { NODE_ENV: "" }, { bun: "1.4.2", tsc: "5.9.0", biome: "1.9.4" }),
+    )
+    assert.notEqual(
+      base,
+      computeEnvFingerprint(dir, { NODE_ENV: "" }, { bun: "1.4.2", tsc: "5.8.2", biome: "2.0.0" }),
+    )
+    assert.notEqual(
+      base,
+      computeEnvFingerprint(dir, { NODE_ENV: "production" }, { bun: "1.4.2", tsc: "5.8.2", biome: "1.9.4" }),
+    )
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test("editing a transitive dependency invalidates downstream package hash but not unrelated packages", () => {
+  const dir = makeRepo()
+  try {
+    const manifests = {
+      a: { name: "pkg-a" },
+      b: { name: "pkg-b", dependencies: { "pkg-a": "workspace:*" } },
+    }
+    assert.deepEqual(packageClosureDirs(dir, manifests, "b"), ["a", "b"])
+    assert.deepEqual(packageClosureDirs(dir, manifests, "a"), ["a"])
+
+    const cache1 = createPrePrCache(dir, manifests, true)
+    const keyA1 = cache1.keyFor("typecheck:pkg-a", "typecheck-pkg", "pkg-a")
+    const keyB1 = cache1.keyFor("typecheck:pkg-b", "typecheck-pkg", "pkg-b")
+    cache1.record("typecheck:pkg-a", keyA1, true)
+    cache1.record("typecheck:pkg-b", keyB1, true)
+    assert.equal(cache1.has("typecheck:pkg-a", keyA1), true)
+    assert.equal(cache1.has("typecheck:pkg-b", keyB1), true)
+
+    writeFileSync(join(dir, "packages", "b", "src", "index.ts"), "export const b = 3\n")
+    const cache2 = createPrePrCache(dir, manifests, true)
+    const keyA2 = cache2.keyFor("typecheck:pkg-a", "typecheck-pkg", "pkg-a")
+    const keyB2 = cache2.keyFor("typecheck:pkg-b", "typecheck-pkg", "pkg-b")
+    assert.equal(keyA2, keyA1)
+    assert.notEqual(keyB2, keyB1)
+    assert.equal(cache2.has("typecheck:pkg-a", keyA2), true)
+    assert.equal(cache2.has("typecheck:pkg-b", keyB2), false)
+
+    writeFileSync(join(dir, "packages", "a", "src", "index.ts"), "export const a = 9\n")
+    const cache3 = createPrePrCache(dir, manifests, true)
+    assert.equal(cache3.has("typecheck:pkg-a", cache3.keyFor("typecheck:pkg-a", "typecheck-pkg", "pkg-a")), false)
+    assert.equal(cache3.has("typecheck:pkg-b", cache3.keyFor("typecheck:pkg-b", "typecheck-pkg", "pkg-b")), false)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test("cache only stores green results, red clears prior entries, and disabled mode always misses", () => {
+  const dir = makeRepo()
+  try {
+    const manifests = { a: { name: "pkg-a" } }
+    const cache = createPrePrCache(dir, manifests, true)
+    const key = cache.keyFor("no silent catch", "no-silent-catch")
+    cache.record("no silent catch", key, false)
+    assert.equal(cache.has("no silent catch", key), false)
+    assert.equal(existsSync(join(dir, ".scratch", "pre-pr-cache", "no_silent_catch.json")), false)
+
+    cache.record("no silent catch", key, true)
+    assert.equal(cache.has("no silent catch", key), true)
+
+    cache.record("no silent catch", key, false)
+    assert.equal(cache.has("no silent catch", key), false)
+
+    const disabled = createPrePrCache(dir, manifests, false)
+    assert.equal(disabled.has("no silent catch", key), false)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test("editing a check script itself invalidates that check's cache key", () => {
+  const dir = makeRepo()
+  try {
+    const tree1 = buildTreeIndex(dir)
+    const k1 = hashScopedInputs(tree1, "fp", "no silent catch", () => false, ["scripts/no-silent-catch.mjs"])
+    writeFileSync(join(dir, "scripts", "no-silent-catch.mjs"), "v2\n")
+    const tree2 = buildTreeIndex(dir)
+    const k2 = hashScopedInputs(tree2, "fp", "no silent catch", () => false, ["scripts/no-silent-catch.mjs"])
+    assert.notEqual(k1, k2)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test("parseTypecheckPackages extracts every --filter package name", () => {
+  assert.deepEqual(parseTypecheckPackages(["--filter", "@sma1lboy/rove", "--filter", "rove-web", "typecheck"]), [
+    "@sma1lboy/rove",
+    "rove-web",
+  ])
+})
+
+test("computeEnvFingerprint invalidates on origin/main advance, bun.lock edit, and gitignored .env edit", () => {
+  const dir = makeRepo()
+  try {
+    const tv = { bun: "1.4.2", tsc: "5.8.2", biome: "1.9.4", baseSha: "aaa", mergeBase: "aaa" }
+    const fp1 = computeEnvFingerprint(dir, {}, tv, "main", { a: { name: "pkg-a" } })
+    assert.notEqual(fp1, computeEnvFingerprint(dir, {}, { ...tv, baseSha: "bbb" }, "main", { a: { name: "pkg-a" } }))
+    assert.notEqual(fp1, computeEnvFingerprint(dir, {}, { ...tv, mergeBase: "bbb" }, "main", { a: { name: "pkg-a" } }))
+
+    writeFileSync(join(dir, ".env"), "FOO=1\n")
+    const fpEnv1 = computeEnvFingerprint(dir, {}, tv, "main", { a: { name: "pkg-a" } })
+    assert.notEqual(fp1, fpEnv1)
+    writeFileSync(join(dir, ".env"), "FOO=2\n")
+    assert.notEqual(fpEnv1, computeEnvFingerprint(dir, {}, tv, "main", { a: { name: "pkg-a" } }))
+
+    writeFileSync(join(dir, "bun.lock"), '{"updated":true}\n')
+    assert.notEqual(fpEnv1, computeEnvFingerprint(dir, {}, tv, "main", { a: { name: "pkg-a" } }))
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})

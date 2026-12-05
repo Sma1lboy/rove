@@ -6,6 +6,8 @@ import { tmpdir } from "node:os"
 import { basename, dirname, join, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
 import { CLIENTS } from "../.changeset/changelog.mjs"
+import { createPrePrCache, parseTypecheckPackages } from "./pre-pr-cache.mjs"
+import { WINDOWS_HARNESS, buildHeavyJobs } from "./pre-pr-suites.mjs"
 import {
   ALWAYS,
   aiAttribution,
@@ -23,6 +25,7 @@ import {
 } from "./pre-pr-checks.mjs"
 import { wslDistro, wslScript } from "./pre-pr-wsl.mjs"
 import { validateUiEvidence } from "./ui-evidence.mjs"
+import { check as checkWebUi } from "./web-ui-gate.mjs"
 
 export {
   aiAttribution,
@@ -66,10 +69,10 @@ function readManifests() {
 const results = []
 let LOGS
 
-function record(name, ok, start, log) {
+function record(name, ok, start, log, note = "") {
   const secs = ((Date.now() - start) / 1000).toFixed(1)
   results.push({ name, ok, secs, log })
-  process.stdout.write(`${ok ? "✓" : "✗"} ${name} (${secs}s)\n`)
+  process.stdout.write(`${ok ? "✓" : "✗"} ${name} (${secs}s${note ? `, ${note}` : ""})\n`)
   return ok
 }
 
@@ -164,98 +167,25 @@ const HARNESS = join(ROOT, "packages", "rove-harness")
 const bun = (args, cwd, env) => ({ cmd: "bun", args, cwd, env })
 
 const harnessJob = (tests) => job("harness PTY lifecycle", [bun(["run", "test", ...tests], HARNESS)])
-const WINDOWS_HARNESS = ["test/pty-session-lifecycle.test.ts", "test/pty-sidecar-shutdown.test.mjs"]
 
-function heavyJobs(touched) {
-  const areas = touchedAreas(touched)
-  const harnessTests =
-    process.platform === "win32"
-      ? WINDOWS_HARNESS
-      : ["test/pty-session-lifecycle.test.ts", "test/pty-tree-lifecycle.test.mjs", "test/pty-sidecar-shutdown.test.mjs"]
-  const renderArgs = process.platform === "linux" ? ["--platform=linux"] : []
-  const renderShards = [1, 2, 3, 4].map((i) =>
-    job(`render track ${i}/4`, [
-      bun(["scripts/render-track.mjs", ...renderArgs, "--half=main", `--shard=${i}/4`], ROVE),
-    ]),
-  )
-  const jobs = [
-    ...renderShards,
-    job("render track PTY half", [bun(["scripts/render-track.mjs", ...renderArgs, "--half=pty"], ROVE)]),
-    job("rove unit tests", [
-      bun(["x", "vitest", "run", "--passWithNoTests", "--minWorkers=1", "--maxWorkers=8"], ROVE),
-    ]),
-    ...[1, 2].map((i) =>
-      job(`daemon socket ${i}/2`, [
-        bun(
-          [
-            "x",
-            "vitest",
-            "run",
-            "test/daemon",
-            "--pool",
-            "forks",
-            "--minWorkers=1",
-            "--maxWorkers=4",
-            "--passWithNoTests",
-            `--shard=${i}/2`,
-          ],
-          ROVE,
-          {
-            ROVE_INCLUDE_SOCKET: "1",
-          },
-        ),
-      ]),
-    ),
-    ...[1, 2, 3].map((i) =>
-      job(`behavior ${i}/3`, [
-        bun(
-          [
-            "x",
-            "vitest",
-            "run",
-            "test/behavior",
-            "--pool",
-            "forks",
-            "--minWorkers=1",
-            "--maxWorkers=1",
-            "--retry=2",
-            "--passWithNoTests",
-            `--shard=${i}/3`,
-          ],
-          ROVE,
-          {
-            ROVE_INCLUDE_BEHAVIOR: "1",
-          },
-        ),
-      ]),
-    ),
-    harnessJob(harnessTests),
-    job("visual ground truth", [
-      bun(["x", "playwright", "install", "chromium"], HARNESS),
-      bun(["run", "visual"], HARNESS),
-    ]),
-    job("built CLI carries weixin", [bun(["packages/rove/dist/cli/rove.js", "weixin", "--help"])]),
-    job("built CLI carries lark", [bun(["packages/rove/dist/cli/rove.js", "lark", "--help"])]),
-    ...(() => {
-      const manifests = readManifests()
-      return packagesToTest(touched, manifests).map((name) => packageTestJob(name, manifests))
-    })(),
-  ]
-  if (areas.docs) jobs.push(job("docs site build", [bun(["run", "--filter", "@sma1lboy/rove-docs", "build"])]))
-  if (areas.ios)
-    jobs.push(
-      job("iOS color guard", [
-        { cmd: bashPath(), args: ["scripts/lint-colors.sh"], cwd: join(ROOT, "packages", "rove-ios") },
-      ]),
-    )
-  return jobs
-}
+const heavyJobs = (touched) =>
+  buildHeavyJobs({
+    root: ROOT,
+    touched,
+    manifests: readManifests(),
+    job,
+    bun,
+    harnessJob,
+    packageTestJob,
+    bashPath,
+  })
 
 const SCRIPT_TESTS = [
   "--test",
   "scripts/scan-plugins.test.mjs",
   "scripts/ui-evidence.test.mjs",
   "scripts/pre-pr.test.mjs",
+  "scripts/pre-pr-cache.test.mjs",
   "scripts/web-ui-gate.test.mjs",
   "scripts/comment-gate.test.mjs",
   "scripts/next-version.test.mjs",
@@ -280,23 +210,52 @@ function canUseBunParallel() {
   return cachedParallel
 }
 
-function packageTestJob(name, manifests) {
-  const entry = Object.entries(manifests).find(([, pkg]) => pkg?.name === name)
-  if (entry) {
-    const [dir, pkg] = entry
-    const spec = packageTestCommand(join(ROOT, "packages", dir), pkg, canUseBunParallel())
-    return job(`${name} tests`, [bun(spec.args, spec.cwd ?? ROOT)])
+function cachedJob(cache, name, kind, target, commands) {
+  const key = cache?.keyFor(name, kind, target) ?? null
+  if (key && cache.has(name, key)) {
+    return async () => record(name, true, Date.now(), null, "cached")
   }
-  return job(`${name} tests`, [bun(["--filter", name, "test"])])
+  const inner = job(name, commands)
+  return async () => {
+    const ok = await inner()
+    if (key) cache.record(name, key, ok)
+    return ok
+  }
 }
 
-function fastJobs(touched, includeAlways = true) {
+function packageTestJob(name, manifests, cache) {
+  const entry = Object.entries(manifests).find(([, pkg]) => pkg?.name === name)
+  const cmds = entry
+    ? [bun(packageTestCommand(join(ROOT, "packages", entry[0]), entry[1], canUseBunParallel()).args, packageTestCommand(join(ROOT, "packages", entry[0]), entry[1], canUseBunParallel()).cwd ?? ROOT)]
+    : [bun(["--filter", name, "test"])]
+  return cachedJob(cache, `${name} tests`, "pkg-test", name, cmds)
+}
+
+function typecheckJob(typecheckArgs, cache) {
+  const pkgs = parseTypecheckPackages(typecheckArgs)
+  if (!cache?.enabled || pkgs.length === 0) return job("typecheck", [bun(typecheckArgs)])
+  const { missed, keys } = cache.typecheckPlan(pkgs)
+  if (missed.length === 0) return async () => record("typecheck", true, Date.now(), null, "cached")
+  const filteredArgs = [...missed.flatMap((pkg) => ["--filter", pkg]), "typecheck"]
+  const inner = job("typecheck", [bun(filteredArgs)])
+  return async () => {
+    const ok = await inner()
+    for (const pkg of missed) cache.record(`typecheck:${pkg}`, keys.get(pkg), ok)
+    return ok
+  }
+}
+
+function fastJobs(touched, includeAlways = true, cache = null) {
   const alwaysSet = new Set(ALWAYS)
   const manifests = readManifests()
   const pkgs = packagesToTest(touched, manifests).filter((name) => includeAlways || !alwaysSet.has(name))
-  const jobs = pkgs.map((name) => packageTestJob(name, manifests))
+  const jobs = pkgs.map((name) => packageTestJob(name, manifests, cache))
   if (includeAlways)
-    jobs.unshift(job("rove architecture guards", [bun(["x", "vitest", "run", "test/architecture"], ROVE)]))
+    jobs.unshift(
+      cachedJob(cache, "rove architecture guards", "arch-guards", null, [
+        bun(["x", "vitest", "run", "test/architecture"], ROVE),
+      ]),
+    )
   if (touchedAreas(touched).docs)
     jobs.push(job("docs site build", [bun(["run", "--filter", "@sma1lboy/rove-docs", "build"])]))
   return jobs
@@ -396,7 +355,8 @@ async function main() {
   const opts = parseArgs(process.argv.slice(2))
   LOGS = mkdtempSync(join(tmpdir(), "rove-pre-pr-"))
   const range = `origin/${opts.base}...HEAD`
-  const typecheckCmd = bun(rootScriptArgs("typecheck", ["run", "typecheck"]))
+  const typecheckArgs = rootScriptArgs("typecheck", ["run", "typecheck"])
+  const typecheckCmd = bun(typecheckArgs)
   const buildCmd = bun(rootScriptArgs("build", ["run", "build"]))
 
   if (opts.suitesOnly) {
@@ -422,27 +382,30 @@ async function main() {
       })
     : Promise.resolve()
 
+  if (opts.cache && !opts.full) await fetchPromise
+
+  const manifests = readManifests()
+  const cache = createPrePrCache(ROOT, manifests, opts.cache && !opts.full, opts.base)
   const p = createPool(opts.jobs)
   const sdkOk = opts.quick ? true : await ensureSdk()
   let buildPromise = null
 
   if (!opts.quick && sdkOk) {
-    p.add(job("typecheck", [typecheckCmd]))
+    p.add(typecheckJob(typecheckArgs, cache))
     if (opts.full) {
       buildPromise = job("build", [buildCmd])()
     } else if (!distro) {
-      const manifests = readManifests()
-      p.add(job("rove architecture guards", [bun(["x", "vitest", "run", "test/architecture"], ROVE)]))
-      for (const name of ALWAYS) p.add(packageTestJob(name, manifests))
+      p.add(cachedJob(cache, "rove architecture guards", "arch-guards", null, [bun(["x", "vitest", "run", "test/architecture"], ROVE)]))
+      for (const name of ALWAYS) p.add(packageTestJob(name, manifests, cache))
     }
   }
 
   p.add(job("agent text", [{ cmd: "node", args: ["scripts/agent-text-gate.mjs"] }]))
-  p.add(job("comment-free paths", [bun(["scripts/comment-gate.mjs"])]))
-  p.add(job("lint", [bun(["run", "lint"])]))
-  if (!opts.quick) p.add(job("script tests", [{ cmd: "node", args: SCRIPT_TESTS }]))
-  p.add(job("no silent catch", [{ cmd: "node", args: ["scripts/no-silent-catch.mjs"] }]))
-  p.add(job("changeset frontmatter", [bun(["scripts/check-changeset.mjs"])]))
+  p.add(cachedJob(cache, "comment-free paths", "comment-gate", null, [bun(["scripts/comment-gate.mjs"])]))
+  p.add(cachedJob(cache, "lint", "lint", null, [bun(["run", "lint"])]))
+  if (!opts.quick) p.add(cachedJob(cache, "script tests", "script-tests", null, [{ cmd: "node", args: SCRIPT_TESTS }]))
+  p.add(cachedJob(cache, "no silent catch", "no-silent-catch", null, [{ cmd: "node", args: ["scripts/no-silent-catch.mjs"] }]))
+  p.add(cachedJob(cache, "changeset frontmatter", "changeset-frontmatter", null, [bun(["scripts/check-changeset.mjs"])]))
 
   await fetchPromise
   const touched = diffChecks(opts, range, body)
@@ -451,20 +414,37 @@ async function main() {
       { cmd: "node", args: ["scripts/ensure-opentui-submodule.mjs", "--check", "--base", opts.base] },
     ]),
   )
-  p.add(job("web ui rules", [{ cmd: "node", args: ["scripts/web-ui-gate.mjs", range] }]))
-  if (!opts.quick) {
-    p.add(
-      job("file-size-cap", [
-        {
-          cmd: bashPath(),
-          args: ["scripts/file-size-check.sh"],
-          env: { BASE_REF: opts.base, PR_BODY: body ?? "", PR_NUMBER: "", GH_TOKEN: "" },
-        },
-      ]),
+  check("web ui rules", () => {
+    if (!touched.some((f) => f.startsWith("packages/rove-web/src/"))) return true
+    const sheets = git(["ls-tree", "-r", "--name-only", "HEAD", "--", "packages/rove-web/src/"]).filter((f) =>
+      f.endsWith(".css"),
     )
+    const r = spawnSync("git", ["diff", "-U0", range, "--", "packages/rove-web/src/"], {
+      cwd: ROOT,
+      encoding: "utf8",
+      maxBuffer: 64 << 20,
+    })
+    const errors = checkWebUi(r.stdout ?? "", sheets)
+    for (const e of errors) console.error(e)
+    return errors.length === 0
+  })
+  if (!opts.quick) {
+    if (touched.some((f) => /\.(tsx?|jsx?|mjs)$/.test(f))) {
+      p.add(
+        job("file-size-cap", [
+          {
+            cmd: bashPath(),
+            args: ["scripts/file-size-check.sh"],
+            env: { BASE_REF: opts.base, PR_BODY: body ?? "", PR_NUMBER: "", GH_TOKEN: "" },
+          },
+        ]),
+      )
+    } else {
+      check("file-size-cap", () => true)
+    }
     const wsl = distro ? wslJob(touched, distro, opts.jobs, opts.full)() : null
     if (!opts.full && !distro && sdkOk) {
-      for (const j of fastJobs(touched, false)) p.add(j)
+      for (const j of fastJobs(touched, false, cache)) p.add(j)
     } else if (opts.full && sdkOk && (await buildPromise)) {
       for (const j of distro ? [harnessJob(WINDOWS_HARNESS)] : heavyJobs(touched)) p.add(j)
       if (touchedAreas(touched).pluginWindows && process.platform === "win32") p.add(pluginWindowsAcceptance)
