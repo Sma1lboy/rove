@@ -6,6 +6,7 @@ import { join } from "node:path"
 import {
   ensureDaemonReachable,
   isStaleInstallError,
+  isUnresponsiveDaemonError,
   probeDaemonSocket,
   resolveRoveSpawn,
   testDaemonResponds,
@@ -210,6 +211,28 @@ describe("ensureDaemonReachable under a held spawn lock", () => {
       rmSync(dir, { recursive: true, force: true })
     }
   })
+
+  it("reports a live daemon that never answers as unresponsive, like the lock holder does", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "rove-spawn-wait-mute-"))
+    const socketPath = join(SOCK_DIR, `rove-dpr-wait-mute-${process.pid}.sock`)
+    const pidPath = join(dir, "daemon.pid")
+    const restoreEnv = overrideRoveEnv({ DAEMON_SOCKET_PATH: socketPath, DAEMON_PID_PATH: pidPath, HOME_DIR: dir })
+    const daemon = spawn(process.execPath, ["-e", "setTimeout(() => {}, 60000)"], { stdio: "ignore" })
+    await listenAt(socketPath)
+    writeFileSync(pidPath, String(daemon.pid))
+    writeFileSync(join(dir, "daemon.pid.spawn-lock"), "")
+    try {
+      const err = await ensureDaemonReachable(() => ["true"]).then(
+        () => undefined,
+        (e: unknown) => e,
+      )
+      expect(isUnresponsiveDaemonError(err)).toBe(true)
+    } finally {
+      daemon.kill("SIGKILL")
+      restoreEnv()
+      rmSync(dir, { recursive: true, force: true })
+    }
+  }, 60_000)
 })
 
 function busyThenHealthy(silentConnections: number, seen: string[]) {
