@@ -10,10 +10,20 @@ import {
   useGithubConnector,
 } from "./connectors-github.ts"
 import { t } from "./i18n/index.ts"
+import { useNarrow } from "./layout.ts"
 import type { MachineRow } from "./machines-view.tsx"
 import type { AppModel } from "./model.ts"
 import { toast } from "./ui.ts"
 import { Button } from "./ui/button.tsx"
+import {
+  PhoneConfirmSheet,
+  PhoneConnectorActionRow,
+  PhoneConnectorHeader,
+  PhoneConnectorLink,
+  PhoneConnectorSection,
+  PhoneConnectorStackRow,
+} from "./ui/connectors-phone.tsx"
+import { PhoneGroup } from "./ui/phone.tsx"
 import {
   CARD_HEAD,
   CARD_HEAD_TITLE,
@@ -144,6 +154,54 @@ interface LineProps {
   readonly onCancel: () => void
 }
 
+function MachineLinePhone(p: LineProps) {
+  const mark = markOf(p.probe, p.machine, p.rove)
+  const status = p.probe?.status ?? null
+  const flowing = loginBusy(status)
+  const needsAccount = mark === "different" || mark === "signedOut"
+  const login = status?.login
+  const actions = needsAccount && !flowing
+  const detail = detailOf(status)
+  return (
+    <PhoneConnectorStackRow
+      label={<span className="font-sans text-body font-medium text-ink">{p.name}</span>}
+      trailing={
+        <span className={`flex-none font-sans text-meta ${MARK_TONE[mark]}`} title={p.probe?.message}>
+          {markText(mark, status)}
+        </span>
+      }
+    >
+      {detail && (
+        <p
+          className="m-0 font-sans text-meta text-muted"
+          title={[status?.authDetail, status?.ssh.detail].filter(Boolean).join(", ") || undefined}
+        >
+          {detail}
+        </p>
+      )}
+      {actions && (p.onSync || p.onLogin) && (
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 pt-1">
+          {p.onSync && p.rove && (
+            <PhoneConnectorLink disabled={p.busy} onClick={p.onSync}>
+              {c("useRove")}
+            </PhoneConnectorLink>
+          )}
+          {p.onLogin && (
+            <PhoneConnectorLink disabled={p.busy} onClick={p.onLogin}>
+              {c("loginThere")}
+            </PhoneConnectorLink>
+          )}
+        </div>
+      )}
+      {login && (
+        <div className="pt-1.5">
+          <DeviceFlow login={login} onCancel={p.onCancel} />
+        </div>
+      )}
+    </PhoneConnectorStackRow>
+  )
+}
+
 function MachineLine(p: LineProps) {
   const mark = markOf(p.probe, p.machine, p.rove)
   const status = p.probe?.status ?? null
@@ -209,6 +267,7 @@ function useGithubActions(model: AppModel) {
 }
 
 export function GithubCard({ model }: { model: AppModel }) {
+  const narrow = useNarrow()
   const { act, refresh, busy, local, rove, run, login, cancel } = useGithubActions(model)
   const [confirming, setConfirming] = useState(false)
   const flowing = loginBusy(local?.status)
@@ -218,6 +277,57 @@ export function GithubCard({ model }: { model: AppModel }) {
       if (out?.ok) setConfirming(false)
       await refresh()
     })
+
+  const badge = rove
+    ? `@${rove}`
+    : local?.status
+      ? ""
+      : local
+        ? markText(markOf(local, null, null), null)
+        : c("loading")
+
+  if (narrow) {
+    return (
+      <>
+        <PhoneGroup>
+          <PhoneConnectorHeader
+            icon={<GithubMark />}
+            title="GitHub"
+            badge={badge || undefined}
+            note={c("githubDescription")}
+          />
+          {!rove && local?.status?.login && (
+            <div className="px-3 py-2.5">
+              <DeviceFlow login={local.status.login} onCancel={() => void cancel(LOCAL)} />
+            </div>
+          )}
+          {rove ? (
+            <PhoneConnectorActionRow tone="danger" disabled={busy} onClick={() => setConfirming(true)}>
+              {c("disconnect")}
+            </PhoneConnectorActionRow>
+          ) : (
+            local?.status &&
+            !flowing && (
+              <PhoneConnectorActionRow tone="accent" disabled={busy} onClick={() => void login(LOCAL)}>
+                {c("connect")}
+              </PhoneConnectorActionRow>
+            )
+          )}
+        </PhoneGroup>
+        {confirming && (
+          <PhoneConfirmSheet
+            title="GitHub"
+            body={c("disconnectBody")}
+            confirmLabel={c("disconnect")}
+            cancelLabel={t("dialog.cancel")}
+            busy={busy}
+            onConfirm={() => void disconnect()}
+            onClose={() => setConfirming(false)}
+          />
+        )}
+      </>
+    )
+  }
 
   return (
     <div className={bentoCardClass()}>
@@ -270,6 +380,7 @@ export function GithubCard({ model }: { model: AppModel }) {
 }
 
 export function MachinesConnector({ model }: { model: AppModel }) {
+  const narrow = useNarrow()
   const { machines, probes, refreshing, refresh, probe, act, busy, local, rove, run, login, cancel } =
     useGithubActions(model)
   const sync = (alias: string) =>
@@ -278,6 +389,45 @@ export function MachinesConnector({ model }: { model: AppModel }) {
       if (out?.ok) toast(c("synced", { machine: alias, login: rove ?? "" }))
       await probe(alias)
     })
+  if (narrow) {
+    return (
+      <PhoneConnectorSection
+        label={c("machines")}
+        trailing={
+          refreshing ? (
+            <span className="font-sans text-meta text-muted">{c("refreshing")}</span>
+          ) : (
+            <PhoneConnectorLink onClick={() => void refresh()}>{c("refresh")}</PhoneConnectorLink>
+          )
+        }
+        hint={c("machinesHint")}
+      >
+        <PhoneGroup>
+          <MachineLinePhone
+            name={c("thisMachine")}
+            probe={local}
+            machine={null}
+            rove={rove}
+            busy={busy}
+            onCancel={() => void cancel(LOCAL)}
+          />
+          {machines.map((m) => (
+            <MachineLinePhone
+              key={m.alias}
+              name={m.alias}
+              probe={probes[m.alias]}
+              machine={m.state}
+              rove={rove}
+              busy={busy}
+              onSync={() => void sync(m.alias)}
+              onLogin={() => void login(m.alias)}
+              onCancel={() => void cancel(m.alias)}
+            />
+          ))}
+        </PhoneGroup>
+      </PhoneConnectorSection>
+    )
+  }
   return (
     <section className="flex flex-col pt-4">
       <div className={MACHINE_HEAD}>

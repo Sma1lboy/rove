@@ -1,5 +1,6 @@
 import { type ReactNode, useEffect, useRef, useState } from "react"
 import { t } from "./i18n/index.ts"
+import { useNarrow } from "./layout.ts"
 import type { AppModel } from "./model.ts"
 import { ChatConnectors } from "./settings-chat-connectors.tsx"
 import { GithubCard, MachinesConnector } from "./settings-connectors.tsx"
@@ -16,6 +17,7 @@ import {
   connectorStackClass,
 } from "./ui/connectors.ts"
 import { PAGE_SCROLL, PAGE_TITLE, PG_TOP } from "./ui/page.ts"
+import { PhonePage } from "./ui/phone.tsx"
 import { SETTINGS_FLASH } from "./ui/settings.ts"
 import { Tabs } from "./ui/tabs.tsx"
 
@@ -42,6 +44,7 @@ const BODY: Readonly<Record<ConnectorId, (model: AppModel) => ReactNode>> = {
 const groupOf = (id: string): GroupId | undefined => GROUPS.find((g) => g.items.some((item) => item === id))?.id
 
 export function ConnectorsView({ model }: { model: AppModel }) {
+  const narrow = useNarrow()
   const focus = useStore(connectorFocus)
   const [group, setGroup] = useState<GroupId>(() => (focus && groupOf(focus)) || "accounts")
   const root = useRef<HTMLDivElement>(null)
@@ -60,6 +63,22 @@ export function ConnectorsView({ model }: { model: AppModel }) {
   }, [focus, group])
 
   const tabs = GROUPS.map((g) => ({ id: g.id, label: t(`settings.connectors.group.${g.id}`) }))
+  const items = GROUPS.find((g) => g.id === group)?.items ?? []
+
+  if (narrow) {
+    return (
+      <PhonePage title={t("settings.sections.connectors")} note={t("settings.pages.connectors")} rootRef={root}>
+        <Tabs full tabs={tabs} value={group} onChange={setGroup} />
+        <div className="flex flex-col gap-5">
+          {items.map((id) => (
+            <section key={id} data-connector={id} className={`${CONNECTOR_SECTION} ${SETTINGS_FLASH}`}>
+              {BODY[id](model)}
+            </section>
+          ))}
+        </div>
+      </PhonePage>
+    )
+  }
 
   return (
     <div className={PAGE_SCROLL} ref={root}>
@@ -70,7 +89,7 @@ export function ConnectorsView({ model }: { model: AppModel }) {
         <p className={CONNECTORS_HINT}>{t("settings.pages.connectors")}</p>
         <Tabs boxed tabs={tabs} value={group} onChange={setGroup} className={CONNECTORS_TABS} />
         <div className={connectorStackClass(group === "accounts")}>
-          {GROUPS.find((g) => g.id === group)?.items.map((id) => (
+          {items.map((id) => (
             <section key={id} data-connector={id} className={`${CONNECTOR_SECTION} ${SETTINGS_FLASH}`}>
               {BODY[id](model)}
             </section>

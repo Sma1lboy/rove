@@ -48,6 +48,13 @@ describe("vendor preference layers", () => {
     expect(getGlobalDefaultVendor()).toBe("copilot")
   })
 
+  test("a contrib engine is remembered as the last pick and wins over the global default", () => {
+    setGlobalDefaultVendor("claude")
+    setLastActiveVendor("antigravity")
+    expect(getLastActiveVendor()).toBe("antigravity")
+    expect(resolvePreferredVendor()).toBe("antigravity")
+  })
+
   test("a corrupt last pick falls through to the global default", () => {
     setGlobalDefaultVendor("codex")
     setPersistedString("lastActiveVendor", "gpt9-typo")

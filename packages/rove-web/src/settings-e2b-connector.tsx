@@ -2,10 +2,13 @@ import { IconCloudComputing } from "@tabler/icons-react"
 import { useEffect, useState } from "react"
 import { connectorsChanged } from "./connectors-status.ts"
 import { t } from "./i18n/index.ts"
+import { useNarrow } from "./layout.ts"
 import type { AppModel } from "./model.ts"
 import { lastReply, requestRemembered } from "./remembered.ts"
 import { useStore } from "./store.ts"
 import { Button } from "./ui/button.tsx"
+import { PhoneConfirmSheet, PhoneConnectorActionRow, PhoneConnectorHeader } from "./ui/connectors-phone.tsx"
+import { PhoneGroup } from "./ui/phone.tsx"
 import {
   CARD_HEAD,
   CARD_HEAD_TITLE,
@@ -18,6 +21,7 @@ import {
   SETTINGS_VALUE,
   bentoCardClass,
 } from "./ui/settings.ts"
+import { Switch } from "./ui/switch.tsx"
 
 export interface E2bStatus {
   readonly key: "env" | "saved" | "dotenv" | null
@@ -27,6 +31,7 @@ export interface E2bStatus {
 const c = (key: string): string => t(`settings.connectors.${key}`)
 
 export function E2bConnector({ model }: { model: AppModel }) {
+  const narrow = useNarrow()
   const [status, setStatus] = useState<E2bStatus | null>(() => lastReply<E2bStatus>(model, "e2b.status") ?? null)
   const [key, setKey] = useState("")
   const [busy, setBusy] = useState(false)
@@ -57,6 +62,94 @@ export function E2bConnector({ model }: { model: AppModel }) {
   const disconnect = () => void send("e2b.disconnect", {})
 
   const toggle = status?.key && status.github !== null
+  if (narrow) {
+    return (
+      <>
+        <PhoneGroup>
+          <PhoneConnectorHeader
+            icon={<IconCloudComputing className="size-7 flex-none" stroke={1.5} aria-hidden="true" />}
+            title={c("e2bTitle")}
+            badge={status?.key ? c(`e2bFrom.${status.key}`) : undefined}
+            note={c("e2bHint")}
+          />
+          {status && !status.key && (
+            <>
+              <div className="flex flex-col gap-2 px-3 py-2.5">
+                <input
+                  className={`${SETTINGS_INPUT} w-full text-display`}
+                  type="password"
+                  autoComplete="off"
+                  spellCheck={false}
+                  aria-label={c("e2bKeyField")}
+                  placeholder={c("e2bKeyField")}
+                  value={key}
+                  disabled={busy}
+                  onChange={(e) => setKey(e.target.value)}
+                  onKeyDown={(e) => e.key === "Enter" && connect()}
+                />
+                <p className={`m-0 ${SETTINGS_NOTE}`}>
+                  {c("e2bGetKey")}{" "}
+                  <a href="https://e2b.dev/dashboard?tab=keys" target="_blank" rel="noreferrer">
+                    e2b.dev
+                  </a>
+                </p>
+              </div>
+              <PhoneConnectorActionRow tone="accent" disabled={busy || !key.trim()} onClick={connect}>
+                {busy ? c("e2bChecking") : c("e2bConnect")}
+              </PhoneConnectorActionRow>
+            </>
+          )}
+          {error && (
+            <div className="px-3 py-2.5">
+              <p className="m-0 text-meta text-error">※ {error}</p>
+            </div>
+          )}
+          {status?.key && status.github === null && (
+            <>
+              <div className="px-3 py-2.5" data-field="e2b-github">
+                <p className="m-0 font-sans text-meta text-muted">{c("e2bGithubAsk")}</p>
+              </div>
+              <PhoneConnectorActionRow tone="accent" disabled={busy} onClick={() => github(true)}>
+                {c("e2bGithubAllow")}
+              </PhoneConnectorActionRow>
+              <PhoneConnectorActionRow disabled={busy} onClick={() => github(false)}>
+                {c("e2bGithubDeny")}
+              </PhoneConnectorActionRow>
+            </>
+          )}
+          {toggle && (
+            <div className="flex min-h-12 items-center gap-3 px-3 py-2.5" data-field="e2b-github">
+              <span className="min-w-0 flex-1 font-sans text-meta leading-snug text-muted">
+                {c(status.github ? "e2bGithubOn" : "e2bGithubOff")}
+              </span>
+              <Switch
+                on={status.github === true}
+                disabled={busy}
+                aria-label={c(status.github ? "e2bGithubStop" : "e2bGithubAllow")}
+                onClick={() => github(!status.github)}
+              />
+            </div>
+          )}
+          {status?.key === "saved" && (
+            <PhoneConnectorActionRow tone="danger" disabled={busy} onClick={() => setConfirming(true)}>
+              {c("disconnect")}
+            </PhoneConnectorActionRow>
+          )}
+        </PhoneGroup>
+        {confirming && status?.key === "saved" && (
+          <PhoneConfirmSheet
+            title={c("e2bTitle")}
+            body={c("e2bDisconnectBody")}
+            confirmLabel={c("disconnect")}
+            cancelLabel={t("dialog.cancel")}
+            busy={busy}
+            onConfirm={disconnect}
+            onClose={() => setConfirming(false)}
+          />
+        )}
+      </>
+    )
+  }
   return (
     <div className={bentoCardClass()}>
       <div className={CARD_HEAD}>

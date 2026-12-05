@@ -46,7 +46,7 @@ import { retryCommandFrom, seededBases, seededRepos } from "./retry-seed.ts"
 import { offerArchiveOriginal } from "./retry.tsx"
 import { formatStartsAt } from "./schedule-start.ts"
 import { useStore } from "./store.ts"
-import { useEngineChoice } from "./task-dialogs.tsx"
+import { rememberPreferredEngine, useEngineChoice } from "./task-dialogs.tsx"
 import { type NewSessionStart, newSession, openNewSession, toast } from "./ui.ts"
 import { buttonClass } from "./ui/button.tsx"
 import * as C from "./ui/composer.ts"
@@ -68,7 +68,7 @@ export function NewSessionView({ model, seed }: { model: AppModel; seed: NewSess
   useLocale()
   const selected = useStore(model.selection).taskId
   const fallback = model.tasks.get()?.tasks.find((task) => task.id === selected)?.repo
-  const choice = useEngineChoice(model, seed.engine)
+  const choice = useEngineChoice(model, seed.engine, undefined, seed)
   const lastSaved = lastReply<{ repos: string[] }>(model, "repos.list")?.repos
   const startOf = (list?: readonly string[]) =>
     seed.ungrouped ? undefined : ((seed.machine ? undefined : seed.repo) ?? fallback ?? list?.[0])
@@ -210,6 +210,7 @@ export function NewSessionView({ model, seed }: { model: AppModel; seed: NewSess
         engineThere,
         model: modelValue,
       })
+      if (!engineThere) rememberPreferredEngine(model, engineId)
       keepDraft("")
       newSession.set(null)
       if (created) model.selectWhenListed(created)
@@ -281,6 +282,7 @@ export function NewSessionView({ model, seed }: { model: AppModel; seed: NewSess
         compared = res.groupId
         if (res.pendingStartId && !at) launched(res.pendingStartId)
       }
+      if (!sh.on && picks.ids.length <= 1) rememberPreferredEngine(model, engineId)
       if (at) toast(t("newSession.laterSet", { time: formatStartsAt(at) }))
       keepDraft("")
       clear()

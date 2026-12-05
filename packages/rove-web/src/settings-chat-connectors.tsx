@@ -1,11 +1,23 @@
 import { useEffect, useState } from "react"
 import { t } from "./i18n/index.ts"
+import { useNarrow } from "./layout.ts"
 import type { AppModel } from "./model.ts"
 import { lastReply, requestRemembered } from "./remembered.ts"
 import { page, toast } from "./ui.ts"
 import { Button } from "./ui/button.tsx"
+import {
+  PhoneConfirmSheet,
+  PhoneConnectorActionRow,
+  PhoneConnectorHeader,
+  PhoneConnectorInlineEdit,
+  PhoneConnectorLink,
+  PhoneConnectorRow,
+  PhoneConnectorSection,
+  PhoneConnectorStackRow,
+} from "./ui/connectors-phone.tsx"
 import { Fact } from "./ui/fact.tsx"
 import { Mark } from "./ui/glyph.tsx"
+import { PhoneFact, PhoneGroup } from "./ui/phone.tsx"
 import {
   BENTO,
   CARD_HEAD,
@@ -90,6 +102,7 @@ function InlineEdit(props: {
 }
 
 function ChatCard({ model, row, reload }: { model: AppModel; row: ChatStatus; reload: () => Promise<void> }) {
+  const narrow = useNarrow()
   const { client } = model
   const meta = CHAT[row.id] as { copy: string; command: string }
   const [busy, setBusy] = useState(false)
@@ -118,6 +131,134 @@ function ChatCard({ model, row, reload }: { model: AppModel; row: ChatStatus; re
   const openAgent = (taskId: string) => {
     page.set(null)
     model.select(taskId)
+  }
+
+  if (narrow) {
+    return (
+      <>
+        <PhoneGroup>
+          <PhoneConnectorHeader
+            icon={<ChatMark id={row.id} />}
+            title={c(`${meta.copy}Name`)}
+            note={c(`${meta.copy}Description`)}
+          />
+          {!row.connected && (next ?? !row.connectable) && (
+            <div className="px-3 py-2.5">
+              <p className="m-0 font-sans text-meta text-muted">
+                {c("chatRunInTerminal", { command: next ?? meta.command })}
+              </p>
+            </div>
+          )}
+          {!row.connected && row.connectable && (
+            <PhoneConnectorActionRow tone="accent" disabled={busy} onClick={() => void connect()}>
+              {busy ? c("chatConnecting") : c("connect")}
+            </PhoneConnectorActionRow>
+          )}
+          {row.connected && (
+            <>
+              {row.account && (
+                <PhoneFact label={c("chatBot")}>
+                  <span title={row.since ? c("chatSince", { date: row.since.slice(0, 10) }) : undefined}>
+                    {row.account}
+                  </span>
+                </PhoneFact>
+              )}
+              {row.agentTaskId ? (
+                <PhoneConnectorRow
+                  label={c("chatAgent")}
+                  value={c("chatOpen")}
+                  accent
+                  chevron
+                  onClick={() => openAgent(row.agentTaskId as string)}
+                />
+              ) : (
+                <PhoneFact label={c("chatAgent")}>
+                  <span className="text-muted">{c("chatAgentNotYet")}</span>
+                </PhoneFact>
+              )}
+              <PhoneConnectorStackRow
+                label={c("chatAllowed")}
+                trailing={
+                  editing === "allow" ? null : (
+                    <PhoneConnectorLink disabled={busy} onClick={() => setEditing("allow")}>
+                      {c("chatAdd")}
+                    </PhoneConnectorLink>
+                  )
+                }
+              >
+                <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
+                  <span>{row.owner ? c("chatYouNamed", { name: row.owner }) : c("chatYou")}</span>
+                  {allow.map((id) => (
+                    <span key={id} className="inline-flex min-w-0 items-center gap-1 text-muted">
+                      <span className="max-w-44 truncate" title={id}>
+                        {id}
+                      </span>
+                      <Button
+                        hit="tight"
+                        disabled={busy}
+                        aria-label={c("chatRemove", { id })}
+                        title={c("chatRemove", { id })}
+                        onClick={() => setAllow(allow.filter((a) => a !== id))}
+                      >
+                        <Mark is="close" />
+                      </Button>
+                    </span>
+                  ))}
+                </div>
+                {editing === "allow" && (
+                  <PhoneConnectorInlineEdit
+                    initial=""
+                    placeholder={c("chatAllowAdd")}
+                    saveLabel={t("dialog.save")}
+                    cancelLabel={t("dialog.cancel")}
+                    onCommit={(id) => id.trim() && setAllow([...allow, id.trim()])}
+                    onDone={() => setEditing(null)}
+                  />
+                )}
+              </PhoneConnectorStackRow>
+              {row.tone !== undefined && (
+                <PhoneConnectorStackRow
+                  label={c("chatTone")}
+                  trailing={
+                    editing === "tone" ? null : (
+                      <PhoneConnectorLink disabled={busy} onClick={() => setEditing("tone")}>
+                        {c("chatEdit")}
+                      </PhoneConnectorLink>
+                    )
+                  }
+                >
+                  {editing === "tone" ? (
+                    <PhoneConnectorInlineEdit
+                      initial={row.tone}
+                      saveLabel={t("dialog.save")}
+                      cancelLabel={t("dialog.cancel")}
+                      onCommit={(tone) => tone.trim() !== row.tone && void run("connectors.chatUpdate", { tone })}
+                      onDone={() => setEditing(null)}
+                    />
+                  ) : (
+                    row.tone
+                  )}
+                </PhoneConnectorStackRow>
+              )}
+              <PhoneConnectorActionRow tone="danger" disabled={busy} onClick={() => setConfirming(true)}>
+                {c("disconnect")}
+              </PhoneConnectorActionRow>
+            </>
+          )}
+        </PhoneGroup>
+        {confirming && (
+          <PhoneConfirmSheet
+            title={c(`${meta.copy}Name`)}
+            body={c("chatDisconnectBody", { name: c(`${meta.copy}Name`), command: meta.command })}
+            confirmLabel={c("disconnect")}
+            cancelLabel={t("dialog.cancel")}
+            busy={busy}
+            onConfirm={() => void run("connectors.chatDisconnect").then(() => setConfirming(false))}
+            onClose={() => setConfirming(false)}
+          />
+        )}
+      </>
+    )
   }
 
   return (
@@ -234,6 +375,7 @@ function ChatCard({ model, row, reload }: { model: AppModel; row: ChatStatus; re
 }
 
 export function ChatConnectors({ model }: { model: AppModel }) {
+  const narrow = useNarrow()
   const { client } = model
   const [rows, setRows] = useState(() => lastReply<{ connectors: ChatStatus[] }>(client, "connectors.chat")?.connectors)
   const reload = () =>
@@ -247,6 +389,15 @@ export function ChatConnectors({ model }: { model: AppModel }) {
   }, [client])
   const known = (rows ?? []).filter((row) => CHAT[row.id])
   if (known.length === 0) return null
+  if (narrow) {
+    return (
+      <PhoneConnectorSection label={c("chat")} hint={c("chatHint")}>
+        {known.map((row) => (
+          <ChatCard key={row.id} model={model} row={row} reload={reload} />
+        ))}
+      </PhoneConnectorSection>
+    )
+  }
   return (
     <section className="flex flex-col pt-4">
       <h2 className={SETTINGS_GROUP_LABEL}>{c("chat")}</h2>
