@@ -31,12 +31,19 @@ export interface UseTerminalSelectionOpts {
   snapshot: readonly TerminalRow[]
   snapshotWindow: TerminalSnapshotWindow | null
   wrapped: RowWrapFlags
+  latestFrame?: () => {
+    readonly snapshot: readonly TerminalRow[]
+    readonly snapshotWindow: TerminalSnapshotWindow | null
+    readonly wrapped: RowWrapFlags
+    readonly visibleRangeStart: number
+  }
   scrollBy: (lines: number, screenX: number, screenY: number) => boolean
   appOwnsMouse: boolean
 }
 
 export interface UseTerminalSelectionResult {
   selection: SelectionRange | null
+  hasActiveSelection: () => boolean
   cellFromEvent: (evt: { x?: number; y?: number }) => CellPoint | null
   beginSelection: (cell: CellPoint) => void
   dragTo: (evt: { x?: number; y?: number }) => void
@@ -63,7 +70,10 @@ export function useTerminalSelection(opts: UseTerminalSelectionOpts): UseTermina
   }, [selAnchor, selHead])
 
   const resolvePointer = (evt: { x?: number; y?: number }): { cell: CellPoint; edgePull: number } | null => {
-    const { bodyEl: body, bodyGeometry: geometry, bodyRows, visibleRangeStart, snapshot } = opts
+    const { bodyEl: body, bodyGeometry: geometry, bodyRows } = opts
+    const live = opts.latestFrame?.()
+    const visibleRangeStart = live ? live.visibleRangeStart : opts.visibleRangeStart
+    const snapshot = live ? live.snapshot : opts.snapshot
     if (!body || !geometry) return null
     return pointerCell(
       (evt.x ?? 0) - body.screenX,
@@ -81,12 +91,13 @@ export function useTerminalSelection(opts: UseTerminalSelectionOpts): UseTermina
   }
 
   const beginSelection = (cell: CellPoint): void => {
+    const live = opts.latestFrame?.()
     draggingRef.current = true
     captureDrag(opts.bodyEl)
     appScrolledRef.current = false
     shadowRef.current = EMPTY_SHADOW
-    lastSnapshotRef.current = opts.snapshot
-    lastWindowRef.current = opts.snapshotWindow
+    lastSnapshotRef.current = live ? live.snapshot : opts.snapshot
+    lastWindowRef.current = live ? live.snapshotWindow : opts.snapshotWindow
     anchorRef.current = cell
     setSelAnchor(cell)
     setSelHead(cell)
@@ -212,7 +223,10 @@ export function useTerminalSelection(opts: UseTerminalSelectionOpts): UseTermina
 
   const copySelection = (): void => {
     if (!selection) return
-    const text = extractShadowedSelection(opts.snapshot, shadowRef.current, selection, opts.wrapped)
+    const live = opts.latestFrame?.()
+    const snapshot = live ? live.snapshot : opts.snapshot
+    const wrapped = live ? live.wrapped : opts.wrapped
+    const text = extractShadowedSelection(snapshot, shadowRef.current, selection, wrapped)
     if (text.trim().length === 0) return
     void copyTextToSystemClipboard(text, (payload) => renderer?.copyToClipboardOSC52(payload)).then((copied) => {
       if (!copied) notifications?.notify({ kind: "error", taskId: "", tabId: "", title: t("tasks.toast.copyFailed") })
@@ -221,6 +235,7 @@ export function useTerminalSelection(opts: UseTerminalSelectionOpts): UseTermina
 
   return {
     selection,
+    hasActiveSelection: () => draggingRef.current || anchorRef.current !== null,
     cellFromEvent,
     beginSelection,
     dragTo,

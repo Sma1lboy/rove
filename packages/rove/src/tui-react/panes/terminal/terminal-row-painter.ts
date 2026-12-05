@@ -5,8 +5,8 @@ import type { RGB } from "../../../tui/panes/terminal/sgr"
 import {
   type TerminalRenderColors,
   chunkCellWidth,
-  resolveInverseAttributes,
-  sealRowEndAttributes,
+  resolveInverseRow,
+  sealRowEndRow,
   textPresentationRow,
 } from "../../../tui/panes/terminal/terminal-render"
 
@@ -74,15 +74,16 @@ export class TerminalRowPainter {
 
   private draw(cells: FrameBufferRenderable, row: TerminalRow, cols: number, colors: TerminalRenderColors): void {
     const chunks = profileSpan("styled", () => {
-      const resolved = resolveInverseAttributes([textPresentationRow(row)], colors.foreground, colors.background)
-      return sealRowEndAttributes(resolved, cols, colors.foreground, colors.background)[0] ?? []
+      const resolved = resolveInverseRow(textPresentationRow(row), colors.foreground, colors.background)
+      return sealRowEndRow(resolved, cols, colors.foreground, colors.background)
     })
     const buffer = cells.frameBuffer
     buffer.clear(CLEAR)
     const fg = rgba(colors.foreground)
     let x = 0
-    for (const chunk of chunks) {
+    for (let i = 0; i < chunks.length; i++) {
       if (x >= cols) break
+      const chunk = chunks[i] as (typeof chunks)[number]
       buffer.drawText(
         chunk.text,
         x,
