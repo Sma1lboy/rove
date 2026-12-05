@@ -230,6 +230,26 @@ describe("PtyHost", () => {
     expect(deaths[0]?.tail).toContain("dying-now")
   })
 
+  test("a stream of small writes reaches clients as fewer frames, bytes and offsets intact", async () => {
+    const host = makeHost()
+    const { frames, sink } = collector()
+    const script =
+      "for (let i = 0; i < 200; i++) { process.stdout.write(`l${i};`); await Bun.sleep(1) }; await Bun.sleep(5000)"
+    host.open("t1::tab1", { ...SPEC, command: [process.execPath, "-e", script] }, {}, sink)
+    await until(() => dataText(frames).includes("l199;"), 10_000)
+
+    const data = frames.filter((frame) => frame.type === "event" && frame.name === "pty.data")
+    expect(dataText(frames)).toBe(Array.from({ length: 200 }, (_, i) => `l${i};`).join(""))
+    expect(data.length).toBeLessThan(100)
+    let total = 0
+    for (const frame of data) {
+      const payload = frame.payload as { data: string; offset: number }
+      total += Buffer.from(payload.data, "base64").byteLength
+      expect(payload.offset).toBe(total)
+    }
+    expect(host.peek("t1::tab1").offset).toBe(total)
+  })
+
   test("tracks the child's last OSC window title in list()", async () => {
     const host = makeHost()
     host.open(

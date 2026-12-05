@@ -48,6 +48,8 @@ const MOUSE_ENCODINGS: Readonly<Record<number, MouseEncoding>> = { 1006: "sgr", 
 
 const MAX_CARRY = 64
 
+const MODE_FINALS = new Set([0x68, 0x6c, 0x70, 0x63])
+
 const DA1_REPLY = "\x1b[?1;2c"
 
 export function freshModeTrack(modes: TerminalModes = { ...DEFAULT_MODES }): TerminalModeTrack {
@@ -95,7 +97,8 @@ export function scanTerminalModes(track: TerminalModeTrack, chunk: string): stri
         if (text.length - i <= MAX_CARRY) track.carry = text.slice(i)
         break
       }
-      if (end >= 0) applyCsi(track.modes, text.slice(i + 2, end), text[end] as string, replies)
+      if (end >= 0 && MODE_FINALS.has(text.charCodeAt(end)))
+        applyCsi(track.modes, text.slice(i + 2, end), text[end] as string, replies)
       i = text.indexOf("\x1b", end >= 0 ? end + 1 : i + 2)
       continue
     }

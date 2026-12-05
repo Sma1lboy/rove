@@ -127,6 +127,7 @@ export class PtyHost {
     sincePid?: number,
     answersQueries = false,
   ): PtyAttachResult {
+    this.flushOutput()
     let session = this.sessions.get(key)
     let created = false
     let respawned = false
@@ -184,6 +185,10 @@ export class PtyHost {
     }
   }
 
+  flushOutput(): void {
+    this.childController.flushOutput()
+  }
+
   warm(cwd: string, shell?: string, cols = 80, rows = 24): void {
     this.warmSpare.warm(cwd, shell, cols, rows)
   }
@@ -238,6 +243,7 @@ export class PtyHost {
   }
 
   evict(key: string, expectedGeneration: string): { evicted: true } | { evicted: false; reason: string } {
+    this.flushOutput()
     const session = this.sessions.get(key)
     if (!session?.alive) return { evicted: false, reason: "not-live" }
     if (session.generation !== expectedGeneration) return { evicted: false, reason: "generation-mismatch" }
@@ -250,6 +256,7 @@ export class PtyHost {
   }
 
   rename(from: string, to: string): boolean {
+    this.flushOutput()
     const session = this.sessions.get(from)
     if (!session || from === to || this.sessions.has(to)) return false
     this.sessions.delete(from)
@@ -290,10 +297,12 @@ export class PtyHost {
   }
 
   list(): PtySessionInfo[] {
+    this.flushOutput()
     return Array.from(this.sessions.values(), (s) => sessionInfo(s))
   }
 
   peek(key: string, sinceOffset?: number, preamble = false): PtyPeekResult {
+    this.flushOutput()
     const session = this.sessions.get(key)
     const peek = { ...peekRing(session, sinceOffset), cols: session?.cols, rows: session?.rows }
     if (!preamble || !session || sinceOffset !== undefined) return peek
@@ -301,6 +310,7 @@ export class PtyHost {
   }
 
   stats(): PtyHostStats {
+    this.flushOutput()
     return hostStats(this.sessions.values(), this.scrollbackCap, this.parkRestoreDeltas, this.parkRestoreFallbacks)
   }
 
@@ -319,6 +329,7 @@ export class PtyHost {
   }
 
   flushFrozen(): void {
+    this.flushOutput()
     for (const session of this.sessions.values()) this.maybeFreeze(session, true)
   }
 
@@ -336,6 +347,7 @@ export class PtyHost {
   }
 
   handoffCandidates(): HandoffCandidate[] {
+    this.flushOutput()
     const candidates: HandoffCandidate[] = []
     for (const session of this.sessions.values()) {
       if (!session.alive) continue
