@@ -63,13 +63,14 @@ final class RecentPhotosModel {
 struct AttachSheet: View {
     var session: AttachSession
     var previewPhotos: [UIImage]? = nil
+    var previewSelected: [Int] = []
     var dismiss: () -> Void
 
     @State private var photos = RecentPhotosModel()
+    @State private var selection = AttachSelection()
     @State private var showPhotos = false
     @State private var showCamera = false
     @State private var showFiles = false
-    @State private var loadingAssetId: String?
     @State private var busy = false
     @State private var error: String?
     @State private var finished = false
@@ -107,7 +108,11 @@ struct AttachSheet: View {
         .presentationCornerRadius(24)
         .presentationBackground(Theme.surface)
         .task {
-            if previewPhotos == nil { await photos.loadIfNeeded() }
+            if previewPhotos == nil {
+                await photos.loadIfNeeded()
+            } else if selection.isEmpty {
+                for idx in previewSelected { selection.toggle("preview-\(idx)") }
+            }
         }
         .onDisappear {
             if !finished { session.deliver(.cancelled) }
@@ -149,7 +154,7 @@ struct AttachSheet: View {
                 .font(Theme.face(17, .semibold))
                 .foregroundStyle(Theme.ink)
                 .lineLimit(1)
-                .padding(.horizontal, 84)
+                .padding(.horizontal, 96)
             HStack {
                 Button {
                     Haptic.play()
@@ -167,20 +172,43 @@ struct AttachSheet: View {
                 .accessibilityLabel(labels.close)
                 .accessibilityIdentifier("attachCloseButton")
                 Spacer()
-                Button {
-                    Haptic.play()
-                    error = nil
-                    showPhotos = true
-                } label: {
-                    Text(labels.photos)
-                        .font(Theme.face(16, .medium))
-                        .foregroundStyle(Theme.ink)
-                        .padding(.horizontal, 4)
-                        .frame(minWidth: 44, minHeight: 44, alignment: .trailing)
+                if selection.isEmpty {
+                    Button {
+                        Haptic.play()
+                        error = nil
+                        showPhotos = true
+                    } label: {
+                        Text(labels.photos)
+                            .font(Theme.face(16, .medium))
+                            .foregroundStyle(Theme.ink)
+                            .padding(.horizontal, 4)
+                            .frame(minWidth: 44, minHeight: 44, alignment: .trailing)
+                    }
+                    .buttonStyle(.pressable)
+                    .disabled(busy)
+                    .accessibilityIdentifier("attachPhotosButton")
+                } else {
+                    Button {
+                        addSelectedPhotos()
+                    } label: {
+                        Group {
+                            if busy {
+                                BrailleSpinner(size: 13)
+                            } else {
+                                Text(selection.formatAddLabel(template: labels.addCount))
+                                    .font(Theme.face(15, .semibold))
+                                    .foregroundStyle(Theme.paper)
+                            }
+                        }
+                        .padding(.horizontal, 14)
+                        .frame(height: 36)
+                        .background(Theme.accent, in: Capsule())
+                        .frame(minHeight: 44, alignment: .trailing)
+                    }
+                    .buttonStyle(.pressable)
+                    .disabled(busy)
+                    .accessibilityIdentifier("attachAddSelectedButton")
                 }
-                .buttonStyle(.pressable)
-                .disabled(busy)
-                .accessibilityIdentifier("attachPhotosButton")
             }
         }
         .padding(.horizontal, 16)
@@ -193,8 +221,11 @@ struct AttachSheet: View {
         if let previewPhotos, !previewPhotos.isEmpty {
             ScrollView(.horizontal, showsIndicators: false) {
                 LazyHStack(spacing: 8) {
-                    ForEach(Array(previewPhotos.enumerated()), id: \.offset) { _, image in
-                        PhotoTileFrame(thumb: image, loading: false) {}
+                    ForEach(Array(previewPhotos.enumerated()), id: \.offset) { idx, image in
+                        let key = "preview-\(idx)"
+                        PhotoTileFrame(thumb: image, order: selection.order(of: key), loading: false) {
+                            toggleSelection(key)
+                        }
                     }
                 }
                 .padding(.horizontal, 16)
@@ -206,12 +237,15 @@ struct AttachSheet: View {
             ScrollView(.horizontal, showsIndicators: false) {
                 LazyHStack(spacing: 8) {
                     ForEach(photos.assets, id: \.localIdentifier) { asset in
+                        let id = asset.localIdentifier
+                        let order = selection.order(of: id)
                         RecentPhotoTile(
                             asset: asset,
                             manager: photos.manager,
-                            loading: loadingAssetId == asset.localIdentifier
+                            order: order,
+                            loading: busy && order != nil
                         ) {
-                            pickRecent(asset)
+                            toggleSelection(id)
                         }
                         .disabled(busy)
                     }
@@ -319,19 +353,34 @@ struct AttachSheet: View {
         .accessibilityIdentifier(identifier)
     }
 
-    private func pickRecent(_ asset: PHAsset) {
+    private func toggleSelection(_ id: String) {
         guard !busy else { return }
+        error = nil
+        if selection.toggle(id) {
+            Haptic.play()
+        } else {
+            Haptic.play("warning")
+        }
+    }
+
+    private func addSelectedPhotos() {
+        guard !busy, !selection.isEmpty else { return }
         Haptic.play()
         error = nil
+        let byId = Dictionary(uniqueKeysWithValues: photos.assets.map { ($0.localIdentifier, $0) })
+        let ordered = selection.ids.compactMap { byId[$0] }
+        guard !ordered.isEmpty else { return }
         busy = true
-        loadingAssetId = asset.localIdentifier
         Task {
             do {
-                let payload = try await photos.export(asset)
-                complete(.picked([payload]))
+                var payloads: [AttachPayload] = []
+                payloads.reserveCapacity(ordered.count)
+                for asset in ordered {
+                    payloads.append(try await photos.export(asset))
+                }
+                complete(.picked(payloads))
             } catch {
                 busy = false
-                loadingAssetId = nil
                 self.error = error.localizedDescription
             }
         }
@@ -422,34 +471,60 @@ private struct SheetHeightKey: PreferenceKey {
 
 private struct PhotoTileFrame: View {
     var thumb: UIImage?
+    var order: Int?
     var loading: Bool
     var onTap: () -> Void
 
     var body: some View {
         Button(action: onTap) {
-            ZStack {
-                Theme.inset
-                if let thumb {
-                    Image(uiImage: thumb)
-                        .resizable()
-                        .scaledToFill()
+            ZStack(alignment: .topTrailing) {
+                ZStack {
+                    Theme.inset
+                    if let thumb {
+                        Image(uiImage: thumb)
+                            .resizable()
+                            .scaledToFill()
+                    }
+                    if loading {
+                        Theme.scrim
+                        BrailleSpinner(size: 16)
+                    }
                 }
-                if loading {
-                    Theme.scrim
-                    BrailleSpinner(size: 16)
-                }
+                .frame(width: 100, height: 124)
+                .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 12, style: .continuous)
+                        .stroke(order != nil ? Theme.accent : Theme.line, lineWidth: order != nil ? 2 : 0.5)
+                )
+                selectionBadge
+                    .padding(6)
             }
-            .frame(width: 100, height: 124)
-            .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).stroke(Theme.line, lineWidth: 0.5))
         }
         .buttonStyle(.pressable)
+    }
+
+    @ViewBuilder
+    private var selectionBadge: some View {
+        if let order {
+            Text("\(order)")
+                .font(Theme.face(12, .bold))
+                .foregroundStyle(Theme.paper)
+                .frame(width: 24, height: 24)
+                .background(Theme.accent, in: Circle())
+                .overlay(Circle().stroke(Theme.Terminal.foreground, lineWidth: 1.5))
+        } else {
+            Circle()
+                .fill(Theme.scrim)
+                .frame(width: 22, height: 22)
+                .overlay(Circle().stroke(Theme.Terminal.foreground, lineWidth: 1.5))
+        }
     }
 }
 
 private struct RecentPhotoTile: View {
     var asset: PHAsset
     var manager: PHCachingImageManager
+    var order: Int?
     var loading: Bool
     var onTap: () -> Void
 
@@ -457,7 +532,7 @@ private struct RecentPhotoTile: View {
     @State private var requestId: PHImageRequestID = PHInvalidImageRequestID
 
     var body: some View {
-        PhotoTileFrame(thumb: thumb, loading: loading, onTap: onTap)
+        PhotoTileFrame(thumb: thumb, order: order, loading: loading, onTap: onTap)
             .onAppear(perform: loadThumb)
             .onDisappear(perform: cancelThumb)
     }
@@ -483,94 +558,5 @@ private struct RecentPhotoTile: View {
             manager.cancelImageRequest(requestId)
             requestId = PHInvalidImageRequestID
         }
-    }
-}
-
-private struct PhotoLibraryPicker: UIViewControllerRepresentable {
-    var onFinish: ([PHPickerResult]) -> Void
-
-    func makeCoordinator() -> Coordinator { Coordinator(onFinish: onFinish) }
-
-    func makeUIViewController(context: Context) -> PHPickerViewController {
-        var config = PHPickerConfiguration()
-        config.filter = .images
-        config.selectionLimit = 10
-        config.preferredAssetRepresentationMode = .compatible
-        let picker = PHPickerViewController(configuration: config)
-        picker.delegate = context.coordinator
-        return picker
-    }
-
-    func updateUIViewController(_ uiViewController: PHPickerViewController, context: Context) {}
-
-    final class Coordinator: NSObject, PHPickerViewControllerDelegate {
-        var onFinish: ([PHPickerResult]) -> Void
-        init(onFinish: @escaping ([PHPickerResult]) -> Void) { self.onFinish = onFinish }
-        func picker(_ picker: PHPickerViewController, didFinishPicking results: [PHPickerResult]) {
-            onFinish(results)
-        }
-    }
-}
-
-private struct CameraPicker: UIViewControllerRepresentable {
-    var onCapture: (UIImage) -> Void
-    var onCancel: () -> Void
-
-    func makeCoordinator() -> Coordinator { Coordinator(onCapture: onCapture, onCancel: onCancel) }
-
-    func makeUIViewController(context: Context) -> UIImagePickerController {
-        let picker = UIImagePickerController()
-        picker.sourceType = .camera
-        picker.delegate = context.coordinator
-        return picker
-    }
-
-    func updateUIViewController(_ uiViewController: UIImagePickerController, context: Context) {}
-
-    final class Coordinator: NSObject, UIImagePickerControllerDelegate, UINavigationControllerDelegate {
-        var onCapture: (UIImage) -> Void
-        var onCancel: () -> Void
-        init(onCapture: @escaping (UIImage) -> Void, onCancel: @escaping () -> Void) {
-            self.onCapture = onCapture
-            self.onCancel = onCancel
-        }
-
-        func imagePickerController(_ picker: UIImagePickerController,
-                                   didFinishPickingMediaWithInfo info: [UIImagePickerController.InfoKey: Any]) {
-            if let image = info[.originalImage] as? UIImage { onCapture(image) } else { onCancel() }
-        }
-
-        func imagePickerControllerDidCancel(_ picker: UIImagePickerController) { onCancel() }
-    }
-}
-
-private struct DocumentPicker: UIViewControllerRepresentable {
-    var onPick: ([URL]) -> Void
-    var onCancel: () -> Void
-
-    func makeCoordinator() -> Coordinator { Coordinator(onPick: onPick, onCancel: onCancel) }
-
-    func makeUIViewController(context: Context) -> UIDocumentPickerViewController {
-        let picker = UIDocumentPickerViewController(forOpeningContentTypes: [.item], asCopy: true)
-        picker.allowsMultipleSelection = true
-        picker.delegate = context.coordinator
-        return picker
-    }
-
-    func updateUIViewController(_ uiViewController: UIDocumentPickerViewController, context: Context) {}
-
-    final class Coordinator: NSObject, UIDocumentPickerDelegate {
-        var onPick: ([URL]) -> Void
-        var onCancel: () -> Void
-        init(onPick: @escaping ([URL]) -> Void, onCancel: @escaping () -> Void) {
-            self.onPick = onPick
-            self.onCancel = onCancel
-        }
-
-        func documentPicker(_ controller: UIDocumentPickerViewController, didPickDocumentsAt urls: [URL]) {
-            onPick(urls)
-        }
-
-        func documentPickerWasCancelled(_ controller: UIDocumentPickerViewController) { onCancel() }
     }
 }

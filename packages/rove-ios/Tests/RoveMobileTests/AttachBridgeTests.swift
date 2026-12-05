@@ -56,6 +56,29 @@ final class AttachBridgeTests: XCTestCase {
         XCTAssertNil(Theme.colorScheme(for: nil))
     }
 
+    func testSelectionMultiPickOrderCapAndFormat() {
+        var sel = AttachSelection()
+        XCTAssertTrue(sel.isEmpty)
+        XCTAssertTrue(sel.toggle("a"))
+        XCTAssertTrue(sel.toggle("b"))
+        XCTAssertTrue(sel.toggle("c"))
+        XCTAssertEqual(sel.order(of: "a"), 1)
+        XCTAssertEqual(sel.order(of: "b"), 2)
+        XCTAssertEqual(sel.order(of: "c"), 3)
+        XCTAssertEqual(sel.formatAddLabel(template: "添加 ({count})"), "添加 (3)")
+
+        XCTAssertTrue(sel.toggle("b"))
+        XCTAssertNil(sel.order(of: "b"))
+        XCTAssertEqual(sel.order(of: "a"), 1)
+        XCTAssertEqual(sel.order(of: "c"), 2)
+        XCTAssertEqual(sel.formatAddLabel(template: "Add ({count})"), "Add (2)")
+
+        for i in 0..<8 { XCTAssertTrue(sel.toggle("extra-\(i)")) }
+        XCTAssertEqual(sel.count, AttachSelection.maxCount)
+        XCTAssertFalse(sel.toggle("overflow"))
+        XCTAssertEqual(sel.count, AttachSelection.maxCount)
+    }
+
     @MainActor
     func testAttachSheetSnapshot() throws {
         guard let dir = ProcessInfo.processInfo.environment["ROVE_IOS_SHOT_DIR"], !dir.isEmpty else {
@@ -73,6 +96,7 @@ final class AttachBridgeTests: XCTestCase {
                 openSettings: "去设置",
                 selectMore: "更多",
                 noCamera: "当前设备没有可用相机",
+                addCount: "添加 ({count})",
                 close: "关闭"
             )
             : AttachLabels.defaults
@@ -86,21 +110,31 @@ final class AttachBridgeTests: XCTestCase {
             .split(separator: ":")
             .map(String.init)
         let previewPhotos = photoPaths.compactMap { UIImage(contentsOfFile: $0) }
+        let previewSelected = (ProcessInfo.processInfo.environment["ROVE_IOS_SHOT_SELECTED"] ?? "")
+            .split(separator: ",")
+            .compactMap { Int($0) }
         struct Host: View {
             let session: AttachSession
             let previewPhotos: [UIImage]
+            let previewSelected: [Int]
             @State private var shown = false
             var body: some View {
                 Theme.paper.ignoresSafeArea()
                     .onAppear { shown = true }
                     .sheet(isPresented: $shown) {
-                        AttachSheet(session: session, previewPhotos: previewPhotos.isEmpty ? nil : previewPhotos) {
+                        AttachSheet(
+                            session: session,
+                            previewPhotos: previewPhotos.isEmpty ? nil : previewPhotos,
+                            previewSelected: previewSelected
+                        ) {
                             shown = false
                         }
                     }
             }
         }
-        window.rootViewController = UIHostingController(rootView: Host(session: session, previewPhotos: previewPhotos))
+        window.rootViewController = UIHostingController(
+            rootView: Host(session: session, previewPhotos: previewPhotos, previewSelected: previewSelected)
+        )
         window.makeKeyAndVisible()
         let wait = expectation(description: "render")
         DispatchQueue.main.asyncAfter(deadline: .now() + 2.5) { wait.fulfill() }

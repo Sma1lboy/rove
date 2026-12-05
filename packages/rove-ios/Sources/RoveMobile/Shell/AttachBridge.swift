@@ -11,6 +11,7 @@ struct AttachLabels: Equatable {
     var openSettings: String
     var selectMore: String
     var noCamera: String
+    var addCount: String
     var close: String
 
     static var defaults: AttachLabels {
@@ -23,8 +24,36 @@ struct AttachLabels: Equatable {
             openSettings: String(localized: "Settings"),
             selectMore: String(localized: "More"),
             noCamera: String(localized: "No camera available on this device"),
+            addCount: String(localized: "Add ({count})"),
             close: String(localized: "Close")
         )
+    }
+}
+
+struct AttachSelection: Equatable {
+    static let maxCount = 10
+    private(set) var ids: [String] = []
+
+    var count: Int { ids.count }
+    var isEmpty: Bool { ids.isEmpty }
+
+    func order(of id: String) -> Int? {
+        ids.firstIndex(of: id).map { $0 + 1 }
+    }
+
+    @discardableResult
+    mutating func toggle(_ id: String) -> Bool {
+        if let idx = ids.firstIndex(of: id) {
+            ids.remove(at: idx)
+            return true
+        }
+        guard ids.count < Self.maxCount else { return false }
+        ids.append(id)
+        return true
+    }
+
+    func formatAddLabel(template: String) -> String {
+        template.replacingOccurrences(of: "{count}", with: "\(count)")
     }
 }
 
@@ -52,6 +81,7 @@ struct AttachRequest: Identifiable, Equatable {
                 openSettings: pick("openSettings", d.openSettings),
                 selectMore: pick("selectMore", d.selectMore),
                 noCamera: pick("noCamera", d.noCamera),
+                addCount: pick("addCount", d.addCount),
                 close: pick("close", d.close)
             )
         )
