@@ -80,16 +80,8 @@
   },
   "//": "biome.json + bunfig.toml live at the monorepo root since they apply repo-wide; bun.lock also lives at root (workspace-shared).",
   "dependencies": {
-    "@ansi-tools/parser": "^1.0.15",
-    "@xterm/addon-serialize": "^0.14.0",
-    "@xterm/addon-unicode11": "^0.9.0",
-    "@xterm/headless": "^6.0.0",
-    "e2b": "^2.67.1",
-    "react": "^19.2.8",
-    "smol-toml": "^1.7.1",
     "web-tree-sitter": "0.25.10",
-    "ws": "^8.21.3",
-    "yaml": "^2.9.0"
+    "ws": "^8.21.3"
   },
   "optionalDependencies": {
     "@opentui/core-darwin-arm64": "0.8.4",
@@ -105,6 +97,7 @@
     "node-pty": "^1.1.0"
   },
   "devDependencies": {
+    "@ansi-tools/parser": "^1.0.15",
     "@biomejs/biome": "1.9.4",
     "@opentui/core": "workspace:*",
     "@opentui/react": "workspace:*",
@@ -117,13 +110,20 @@
     "@types/node": "25.6.2",
     "@types/react": "^19.2.0",
     "@vitest/coverage-v8": "2.1.9",
+    "@xterm/addon-serialize": "^0.14.0",
+    "@xterm/addon-unicode11": "^0.9.0",
+    "@xterm/headless": "^6.0.0",
+    "e2b": "^2.67.1",
     "knip": "^6.14.2",
+    "react": "^19.2.8",
     "react-devtools-core": "^7.0.1",
     "rove-bridge": "0.0.82",
     "rove-lark": "0.0.17",
     "rove-weixin": "0.0.82",
+    "smol-toml": "^1.7.1",
     "typescript": "5.8.2",
-    "vitest": "2.1.9"
+    "vitest": "2.1.9",
+    "yaml": "^2.9.0"
   },
   "trustedDependencies": []
 }
