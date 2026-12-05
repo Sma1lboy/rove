@@ -77,13 +77,16 @@ export class AutomationsStore {
       }
       const nowMs = this.now()
       const iso = new Date(nowMs).toISOString()
-      const { schedule: _s, eventTriggers: _e, ...rest } = input
+      const envAllow = input.envAllow?.length ? [...input.envAllow] : undefined
+      const { schedule: _s, eventTriggers: _e, envAllow: _a, scrubEnv: _sc, ...rest } = input
       const automation: Automation = {
         ...rest,
         id: randomUUID(),
         enabled: input.enabled !== false,
         ...(schedule ? { schedule, nextRunAt: new Date(nextCronAfter(schedule, nowMs)).toISOString() } : {}),
         ...(eventTriggers ? { eventTriggers } : {}),
+        ...(input.scrubEnv === true ? { scrubEnv: true } : {}),
+        ...(envAllow ? { envAllow } : {}),
         createdAt: iso,
         updatedAt: iso,
       }
@@ -115,6 +118,14 @@ export class AutomationsStore {
               : undefined
             : current.eventTriggers
       const webhook = patch.webhook === null ? undefined : (patch.webhook ?? current.webhook)
+      const envAllow =
+        patch.envAllow === null
+          ? undefined
+          : patch.envAllow !== undefined
+            ? patch.envAllow.length > 0
+              ? [...patch.envAllow]
+              : undefined
+            : current.envAllow
       if (!schedule && !hasAutomationEventTrigger({ eventTriggers, webhook })) {
         throw new Error("a routine needs a schedule, an event trigger, or a webhook")
       }
@@ -138,6 +149,8 @@ export class AutomationsStore {
             : {}),
         ...(patch.script === null ? { script: undefined } : patch.script !== undefined ? { script: patch.script } : {}),
         ...(patch.notify !== undefined ? { notify: patch.notify } : {}),
+        ...(patch.scrubEnv !== undefined ? { scrubEnv: patch.scrubEnv } : {}),
+        ...(envAllow ? { envAllow } : { envAllow: undefined }),
         ...(webhook ? { webhook } : { webhook: undefined }),
         ...(reanchor ? { nextRunAt: new Date(nextCronAfter(schedule, nowMs)).toISOString() } : {}),
         updatedAt: new Date(nowMs).toISOString(),

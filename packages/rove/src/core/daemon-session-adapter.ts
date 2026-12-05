@@ -23,6 +23,7 @@ import type { PromptDeliveryIntent } from "@sma1lboy/rove-core/state/repo-init.t
 import { markCliTabSession, publishCliTabSnapshot, readDaemonTabs } from "@sma1lboy/rove-core/tabs/tab-snapshot.ts"
 import type { VendorId } from "@sma1lboy/rove-core/types/task.ts"
 import type { DaemonRpcClient } from "@sma1lboy/rove-daemon/client/rpc"
+import type { AutomationEnvPolicy } from "@sma1lboy/rove-daemon/daemon/automation-env"
 import { resolveSessionShell } from "@sma1lboy/rove-daemon/daemon/platform-shell"
 import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/protocol"
 import { type PtyScope, type TeardownScope, hostedKeyFor } from "@sma1lboy/rove-daemon/daemon/pty-alias"
@@ -82,7 +83,11 @@ export async function startTaskSessionWithPromptAdapter(
   link: DaemonRpcClient,
   taskId: string,
   prompt: string,
-  options: { readonly newConversation?: boolean; readonly resumedPrompt?: string } = {},
+  options: {
+    readonly newConversation?: boolean
+    readonly resumedPrompt?: string
+    readonly envPolicy?: AutomationEnvPolicy
+  } = {},
 ): Promise<{ started: boolean; error?: string; resumed?: boolean }> {
   const { task, worktreePath, repos } = await ensureTaskWorktree(link, taskId)
   await link.request("task.observeLanguage", { taskId, text: prompt }).catch(() => {})
@@ -96,13 +101,22 @@ export async function startTaskSessionWithPromptAdapter(
   const held = row?.kind === "engine" && row.spawned && row.sessionId ? row.sessionId : null
   const resumeArgv = held && !options.newConversation ? engineResumeArgv(base, task.vendor, held) : null
   const gateway = await fetchHeadlessGatewayEnv(link)
+  const envPolicy = options.envPolicy ?? (task.routine ? {} : undefined)
   const host = await ensureHostedSessionHost()
   try {
     const start = async (
       argv: readonly string[],
       text: string,
     ): Promise<{ started: boolean; error?: string; key: string }> => {
-      const launch = taskEngineLaunch(task, worktreePath, { kind: "new-task", prompt: text }, repos, argv, gateway)
+      const launch = taskEngineLaunch(
+        task,
+        worktreePath,
+        { kind: "new-task", prompt: text },
+        repos,
+        argv,
+        gateway,
+        envPolicy,
+      )
       const opened = await ensureHostedEngine(host.rpc, worktreePath, launch)
       if (!opened.alive) return { started: false, error: "hosted session did not open", key: launch.key }
       const wait = { initMarkerPath: launch.initMarkerPath, initTimeoutMs: launch.initTimeoutMs }
@@ -153,6 +167,7 @@ function taskEngineLaunch(
     model: task.model,
   }),
   gateway?: GatewayEndpointEnv,
+  envPolicy?: AutomationEnvPolicy,
 ) {
   trustEngineWorktree(task.vendor, worktreePath)
   trustExtraRepos(task.vendor, repos)
@@ -169,6 +184,7 @@ function taskEngineLaunch(
     argv,
     promptIntent,
     ...(gateway ? { gateway } : {}),
+    ...(envPolicy ? { envPolicy } : {}),
   })
 }
 

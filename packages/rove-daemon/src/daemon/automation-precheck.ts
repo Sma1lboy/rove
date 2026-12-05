@@ -1,5 +1,6 @@
 import { spawn } from "node:child_process"
 import { existsSync } from "node:fs"
+import { type AutomationEnvPolicy, automationEnvPolicy, filterAutomationEnv } from "./automation-env.ts"
 import type { Automation, AutomationPrecheck, AutomationPrecheckResult } from "./contracts.ts"
 import { logOncePerChange } from "./log-once.ts"
 import { resolveLoginShell } from "./platform-shell.js"
@@ -42,6 +43,7 @@ export function runAutomationPrecheck(
   cwd: string,
   shell = resolveLoginShell({ fallback: "/bin/sh" }),
   env?: Readonly<Record<string, string>>,
+  envPolicy?: AutomationEnvPolicy,
 ): Promise<AutomationPrecheckResult> {
   const startedAt = Date.now()
   const timeoutMs = Math.min(Math.max(precheck.timeoutSeconds, 1), MAX_TIMEOUT_SECONDS) * 1000
@@ -84,9 +86,13 @@ export function runAutomationPrecheck(
 
     let child: ReturnType<typeof spawn> | undefined
     try {
+      const childEnv = filterAutomationEnv(process.env, {
+        ...envPolicy,
+        ...(env ? { extraEnv: env } : {}),
+      })
       child = spawn(shell, ["-ilc", withWatchdog(precheck.command, timeoutMs / 1000 + 1)], {
         cwd,
-        ...(env ? { env: { ...process.env, ...env } } : {}),
+        env: childEnv,
         stdio: ["ignore", "pipe", "pipe"],
         detached: process.platform !== "win32",
       })
@@ -121,12 +127,12 @@ export function formatPrecheckSkip(result: AutomationPrecheckResult): string {
 }
 
 export async function precheckSkip(
-  routine: Pick<Automation, "id" | "name">,
+  routine: Pick<Automation, "id" | "name" | "scrubEnv" | "envAllow" | "webhook">,
   precheck: NonNullable<Automation["precheck"]>,
   cwd: string,
   env: Readonly<Record<string, string>> | undefined,
 ): Promise<{ readonly precheckResult: AutomationPrecheckResult; readonly reason: string } | undefined> {
-  const result = await runAutomationPrecheck(precheck, cwd, undefined, env)
+  const result = await runAutomationPrecheck(precheck, cwd, undefined, env, automationEnvPolicy(routine))
   if (precheckPassed(result)) {
     logOncePerChange(`precheck:${routine.id}`, "automation", undefined)
     return undefined

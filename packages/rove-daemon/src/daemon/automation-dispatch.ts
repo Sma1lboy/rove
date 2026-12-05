@@ -1,3 +1,4 @@
+import { type AutomationEnvPolicy, automationSessionEnvPolicy } from "./automation-env.ts"
 import { assertAutomationTargetTask, automationTarget } from "./automation-target.ts"
 import type { Automation, AutomationRunStatus, DaemonOrchestrator, DaemonTask } from "./contracts.ts"
 import { type GateLedger, carryOwedGateAnswers } from "./gate-handoff.ts"
@@ -92,7 +93,11 @@ async function spawnWithPrompt(
   prompt: string,
   taskId: string,
   status: AutomationRunStatus,
-  options: { readonly newConversation?: boolean; readonly resumedPrompt?: string } = {},
+  options: {
+    readonly newConversation?: boolean
+    readonly resumedPrompt?: string
+    readonly envPolicy?: AutomationEnvPolicy
+  } = {},
 ): Promise<DispatchOutcome> {
   if (deps.canDeliver?.() === false) return { status: "skipped_cancelled", taskId }
   const owed = carryOwedGateAnswers(deps.gates, taskId, null, prompt)
@@ -103,6 +108,7 @@ async function spawnWithPrompt(
   const outcome = await deps.runtime.startTaskSessionWithPrompt(deps.link(), taskId, owed.prompt, {
     ...(options.newConversation ? { newConversation: true } : {}),
     ...(resumedPrompt === undefined ? {} : { resumedPrompt }),
+    ...(options.envPolicy ? { envPolicy: options.envPolicy } : {}),
   })
   if (!outcome.started) {
     return { status: "dispatch_failed", taskId, error: outcome.error ?? "engine session did not start" }
@@ -172,6 +178,7 @@ export async function dispatchAutomation(
     return await liveDeliveryOutcome(deps, automation, task.id, result)
   }
   if (!automation.repo) await ensureRoutineCwd(automation)
+  const envPolicy = automationSessionEnvPolicy(automation)
   if (target.kind === "fresh") {
     const quota = blockedOutcome(deps.runnability?.freshQuota(automation.vendor), {})
     if (quota) return quota
@@ -181,6 +188,7 @@ export async function dispatchAutomation(
       await resolvePrompt(prompt, { taskId: task.id, tabId: "tab-1", fresh: true }),
       task.id,
       "dispatched",
+      envPolicy ? { envPolicy } : {},
     )
   }
 
@@ -194,6 +202,7 @@ export async function dispatchAutomation(
       await resolvePrompt(prompt, { taskId: task.id, tabId: "tab-1", fresh: true }),
       task.id,
       "dispatched",
+      envPolicy ? { envPolicy } : {},
     )
     return {
       ...outcome,
@@ -222,13 +231,10 @@ export async function dispatchAutomation(
     return await liveDeliveryOutcome(deps, automation, task.id, result)
   }
   const fullText = await resolvePrompt(prompt, { taskId: task.id, tabId: null, fresh: true })
-  return await spawnWithPrompt(
-    deps,
-    fullText,
-    task.id,
-    "revived",
-    automation.newConversation ? { newConversation: true } : { resumedPrompt: text },
-  )
+  return await spawnWithPrompt(deps, fullText, task.id, "revived", {
+    ...(automation.newConversation ? { newConversation: true } : { resumedPrompt: text }),
+    ...(envPolicy ? { envPolicy } : {}),
+  })
 }
 
 async function liveDeliveryOutcome(

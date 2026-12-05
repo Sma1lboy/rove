@@ -383,12 +383,14 @@ routine-create   --repo --no-repo --name(REQ) --prompt|--prompt-file --schedule
                  --vendor{claude|codex|copilot|kimi|pi|omp|bob} --model --effort
                  --base-branch --precheck --precheck-timeout(120) --script
                  --script-timeout(120) --notify --webhook --grace(60) --persistent-session
-                 --new-conversation --target-task --target-tab --disabled
+                 --new-conversation --scrub-env --env-allow <VAR1,VAR2> --target-task
+                 --target-tab --disabled
 routine-update   --id(REQ) --name --prompt|--prompt-file --schedule --event <KIND[,KIND…]>
                  --event-branch --event-name --event-action --vendor --model --effort
                  --base-branch --precheck --precheck-timeout(120) --script
                  --script-timeout(120) --notify --webhook --grace(60) --persistent-session
-                 --new-conversation --target-task --target-tab --enabled
+                 --new-conversation --scrub-env --env-allow <VAR1,VAR2> --target-task
+                 --target-tab --enabled
 routine-delete   --id(REQ)
 routine-run-now  --id(REQ)
 routine-respond  --run(REQ) --text --prompt-file
@@ -434,7 +436,11 @@ A bare `--enabled` means true, so pausing a routine is
 `update --pinned=false` uses).
 
 `routine-update --schedule` re-anchors the next run. `--precheck ''` clears it, as
-`--model ''` and `--effort ''` clear the routine's model and effort pins.
+`--model ''`, `--effort ''`, and `--env-allow ''` clear the routine's model pin,
+effort pin, and env allowlist. `--scrub-env` strips common sensitive host env vars
+(`*_SECRET*`, `*_TOKEN*`, `*_API_KEY*`, `*_PASSWORD*`, `*_PRIVATE_KEY*`, `AWS_*`,
+etc.) from precheck, `--script`, and routine session launches while keeping baseline
+and operational `ROVE_*` vars; `--env-allow VAR1,VAR2` keeps exact listed vars.
 `routine-run-now` skips the precheck deliberately (asking for it IS the answer)
 and does not shift the schedule. `routine-delete` leaves already-created tasks
 alone.

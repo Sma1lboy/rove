@@ -4,6 +4,7 @@ import { remoteKeyForRepo } from "@sma1lboy/rove-core/exec/resolve.ts"
 import { quoteShellArg, quoteShellArgv } from "@sma1lboy/rove-core/lib/shell-command.ts"
 import { isRemoteWorkspace, remoteBinDir } from "@sma1lboy/rove-core/machines/remote-workspace.ts"
 import type { VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
+import type { AutomationEnvPolicy } from "@sma1lboy/rove-daemon/daemon/automation-env"
 import { toPosixPath } from "@sma1lboy/rove-daemon/daemon/platform-shell"
 import { SHELL_SESSION_MARK } from "@sma1lboy/rove-daemon/daemon/pty-shell-session"
 import type { TaskRepoView } from "@sma1lboy/rove-daemon/task-tree"
@@ -153,6 +154,7 @@ export interface EngineSessionLaunchInput {
   readonly firstMessageDelivery?: "argv" | "paste"
   readonly inlineImages?: boolean
   readonly gateway?: { readonly baseUrl: string; readonly token: string }
+  readonly envPolicy?: AutomationEnvPolicy
 }
 
 export interface EngineSessionLaunch {
@@ -161,6 +163,7 @@ export interface EngineSessionLaunch {
   readonly firstMessage?: string
   readonly initMarkerPath?: string
   readonly initTimeoutMs?: number
+  readonly envPolicy?: AutomationEnvPolicy
 }
 
 export function engineSessionKey(taskId: string, tabId = "tab-1"): string {
@@ -231,5 +234,6 @@ export function buildEngineSessionLaunch(input: EngineSessionLaunchInput): Engin
     command: [input.shell, "-ilc", SHELL_SESSION_MARK + identity + script],
     ...(pasteFirstMessage ? { firstMessage: pasteFirstMessage } : {}),
     ...(markerPath ? { initMarkerPath: markerPath, initTimeoutMs } : {}),
+    ...(input.envPolicy ? { envPolicy: input.envPolicy } : {}),
   }
 }

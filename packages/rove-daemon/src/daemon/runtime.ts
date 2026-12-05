@@ -1,5 +1,6 @@
 import type { ApiEnvelope, ApiParams } from "@sma1lboy/rove-plugin-sdk/contract"
 import type { DaemonRpcClient } from "../client/rpc.ts"
+import type { AutomationEnvPolicy } from "./automation-env.ts"
 import type {
   AgentTurn,
   DaemonOrchestrator,
@@ -93,7 +94,11 @@ export interface DaemonRuntimeAdapter {
     link: DaemonRpcClient,
     taskId: string,
     prompt: string,
-    options?: { readonly newConversation?: boolean; readonly resumedPrompt?: string },
+    options?: {
+      readonly newConversation?: boolean
+      readonly resumedPrompt?: string
+      readonly envPolicy?: AutomationEnvPolicy
+    },
   ): Promise<{ started: boolean; error?: string; resumed?: boolean }>
   tearDownTaskSession(taskId: string, scope?: TeardownScope): Promise<void>
   stopTaskEngineTab(taskId: string, tabId: string, scope?: PtyScope): Promise<void>

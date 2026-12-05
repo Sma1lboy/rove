@@ -3,6 +3,7 @@ import { F } from "./flags.ts"
 import { simpleRpc } from "./handler-helpers.ts"
 import { requirePromptText } from "./handlers-tasks.ts"
 import { createEngineFields, updateEngineFields } from "./routine-engine-fields.ts"
+import { ENV_ISOLATION_CREATE_FLAGS, ENV_ISOLATION_UPDATE_FLAGS, envAllowPayload } from "./routine-env-fields.ts"
 import { EVENT_FLAGS, eventTriggersPayload } from "./routine-event-fields.ts"
 import { ApiError, type VerbSpec } from "./types.ts"
 
@@ -219,6 +220,7 @@ export const ROUTINE_VERBS: readonly VerbSpec[] = [
       GRACE_FLAG,
       PERSISTENT_FLAG,
       NEW_CONVERSATION_FLAG,
+      ...ENV_ISOLATION_CREATE_FLAGS,
       ...TARGET_FLAGS,
       { name: "disabled", type: "bool", description: "Create it paused instead of active." },
     ],
@@ -233,6 +235,7 @@ export const ROUTINE_VERBS: readonly VerbSpec[] = [
         throw new ApiError("pass --prompt or --script, not both", "BAD_FLAG")
       const schedule = ctx.args.str("schedule")
       const events = eventTriggersPayload(ctx)
+      const envAllow = envAllowPayload(ctx)
       const webhook = ctx.args.bool("webhook") === true
       if (!schedule && !events.eventTriggers?.length && !webhook) {
         throw new ApiError("pass --schedule, --event, or --webhook", "MISSING_FLAG")
@@ -254,6 +257,8 @@ export const ROUTINE_VERBS: readonly VerbSpec[] = [
           : {}),
         ...(ctx.args.bool("persistent-session") ? { persistentSession: true } : {}),
         ...(ctx.args.bool("new-conversation") ? { newConversation: true } : {}),
+        ...(ctx.args.bool("scrub-env") ? { scrubEnv: true } : {}),
+        ...(envAllow.envAllow?.length ? { envAllow: envAllow.envAllow } : {}),
         ...(ctx.args.bool("disabled") ? { enabled: false } : {}),
       })
     },
@@ -286,6 +291,7 @@ export const ROUTINE_VERBS: readonly VerbSpec[] = [
       GRACE_FLAG,
       PERSISTENT_FLAG,
       { ...NEW_CONVERSATION_FLAG, placeholder: "BOOL" },
+      ...ENV_ISOLATION_UPDATE_FLAGS,
       ...TARGET_FLAGS,
       { name: "enabled", type: "bool", placeholder: "BOOL", description: "false pauses the routine, true resumes it." },
     ],
@@ -311,6 +317,8 @@ export const ROUTINE_VERBS: readonly VerbSpec[] = [
           ? { persistentSession: ctx.args.bool("persistent-session") ?? true }
           : {}),
         ...(ctx.args.present("new-conversation") ? { newConversation: ctx.args.bool("new-conversation") ?? true } : {}),
+        ...(ctx.args.present("scrub-env") ? { scrubEnv: ctx.args.bool("scrub-env") ?? true } : {}),
+        ...envAllowPayload(ctx),
         ...(ctx.args.present("enabled") ? { enabled: ctx.args.bool("enabled") ?? true } : {}),
       })
     },

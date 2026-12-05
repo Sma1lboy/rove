@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto"
 import { StringDecoder } from "node:string_decoder"
+import type { AutomationEnvPolicy } from "./automation-env.ts"
 import { KittyTransmits } from "./kitty-transmits.ts"
 import type { DaemonFrame, PtySessionExit } from "./protocol.ts"
 import type { PtyChild, PtyDriver } from "./pty-driver.ts"
@@ -17,6 +18,7 @@ export interface PtySpawnSpec {
   readonly cols?: number
   readonly rows?: number
   readonly defaultColors?: TerminalDefaultColors
+  readonly envPolicy?: AutomationEnvPolicy
 }
 
 export interface PtyAttachResult {
@@ -45,6 +47,7 @@ export interface PtySessionState {
   cols: number
   rows: number
   command: readonly string[]
+  envPolicy?: AutomationEnvPolicy
   launchFile?: string
   title: string
   programStatusEvent?: import("./program-status-event").ProgramStatusEvent
@@ -94,6 +97,7 @@ export function freshSessionState(key: string, spec: PtySpawnSpec, argv: readonl
     cols: spec.cols ?? 80,
     rows: spec.rows ?? 24,
     command: argv,
+    ...(spec.envPolicy ? { envPolicy: spec.envPolicy } : {}),
     title: "",
     titleCarry: "",
     titleDecoder: new StringDecoder("utf8"),

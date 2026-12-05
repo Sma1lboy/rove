@@ -26,6 +26,7 @@ export class WarmSpare {
   }
 
   adopt(key: string, spec: PtySpawnSpec): PtySessionState | null {
+    if (spec.envPolicy) return null
     const spare = this.spare
     if (!spare?.alive || spare.cwd !== spec.cwd) return null
     const want = spec.command && spec.command.length > 0 ? spec.command : [spec.shell ?? resolveSessionShell()]

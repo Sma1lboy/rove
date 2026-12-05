@@ -19,6 +19,8 @@ export async function createAutomationOp(
     schedule?: string
     eventTriggers?: Automation["eventTriggers"]
     webhook?: boolean
+    scrubEnv?: boolean
+    envAllow?: readonly string[]
     target?: Automation["target"]
   },
 ): Promise<{ automation: Automation }> {
