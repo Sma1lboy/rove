@@ -130,16 +130,23 @@ export class RoveDaemonClient implements DaemonRpcClient {
   }
 
   subscribe(
-    opts: { channels?: readonly ChannelName[]; role?: SubscribeRole; cellPixelSize?: CellPixelSize | null } = {},
+    opts: {
+      channels?: readonly ChannelName[]
+      role?: SubscribeRole
+      cellPixelSize?: CellPixelSize | null
+      taskDelta?: boolean
+    } = {},
   ): Promise<unknown> {
     const payload: {
       channels?: readonly ChannelName[]
       role?: SubscribeRole
+      taskDelta?: boolean
       cellPixelWidth?: number
       cellPixelHeight?: number
     } = {}
     if (opts.channels) payload.channels = opts.channels
     if (opts.role) payload.role = opts.role
+    if (opts.taskDelta) payload.taskDelta = true
     if (opts.cellPixelSize) {
       payload.cellPixelWidth = opts.cellPixelSize.width
       payload.cellPixelHeight = opts.cellPixelSize.height
@@ -161,7 +168,7 @@ export class RoveDaemonClient implements DaemonRpcClient {
   }
 
   request<T = unknown>(name: DaemonRequestName, payload?: unknown): Promise<T> {
-    if (name !== "task.list") {
+    if (name !== "task.list" || (payload as { published?: unknown } | undefined)?.published === true) {
       this.taskListInflight = null
       return this.send<T>(name, payload)
     }

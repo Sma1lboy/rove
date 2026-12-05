@@ -250,7 +250,11 @@ export const BLOCKING_RPCS: ReadonlySet<DaemonRequestName> = new Set<DaemonReque
 
 export type SubscribeRole = "gui" | "pane"
 
-export type DaemonEventName = ChannelName | "daemon.stopping" | `pty.${"data" | "exit" | "size" | "programStatus"}`
+export type DaemonEventName =
+  | ChannelName
+  | "daemon.stopping"
+  | "task.delta"
+  | `pty.${"data" | "exit" | "size" | "programStatus"}`
 
 export interface DaemonError {
   readonly message: string

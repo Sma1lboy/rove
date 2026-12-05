@@ -28,6 +28,7 @@
     "./daemon/pty-alias": "./src/daemon/pty-alias.ts",
     "./daemon/pty-shell-session": "./src/daemon/pty-shell-session.ts",
     "./daemon/row-status": "./src/daemon/row-status.ts",
+    "./daemon/task-delta": "./src/daemon/task-delta.ts",
     "./daemon/row-status-store": "./src/daemon/row-status-store.ts",
     "./daemon/frame-check": "./src/daemon/frame-check.ts",
     "./daemon/viewers": "./src/daemon/viewers.ts",

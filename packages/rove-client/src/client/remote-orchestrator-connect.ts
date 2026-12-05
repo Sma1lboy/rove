@@ -124,8 +124,16 @@ export async function performInit(
     roveVersion: typeof hello.roveVersion === "string" ? hello.roveVersion : "",
   })
   signals.setDaemonRestartingSig(false)
-  if (hello.tasks && opts.subscribesTasks) signals.setTasks(hello.tasks.map(deserializeTask))
-  await client.subscribe({ role: opts.role, channels: opts.channels, cellPixelSize: opts.cellPixelSize })
+  if (hello.tasks && opts.subscribesTasks) {
+    if (signals.taskWire) signals.taskWire.reset(hello.tasks, undefined)
+    else signals.setTasks(hello.tasks.map(deserializeTask))
+  }
+  await client.subscribe({
+    role: opts.role,
+    channels: opts.channels,
+    cellPixelSize: opts.cellPixelSize,
+    ...(opts.subscribesTasks && signals.taskWire ? { taskDelta: true } : {}),
+  })
   if (hello.capabilities?.includes("worktree.changes")) {
     if (signals.worktreeChangesAcc() === null) signals.setWorktreeChangesSig(new Map())
   } else {

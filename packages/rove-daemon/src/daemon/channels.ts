@@ -46,7 +46,7 @@ import type { SharedStatePayload } from "./state-watcher.ts"
 import type { TabsChangedPayload } from "./tabs-store.ts"
 
 export interface ChannelPayloads {
-  "task.snapshot": { tasks: SerializedTask[] }
+  "task.snapshot": { tasks: SerializedTask[]; seq?: number }
   "issue.snapshot": RepoIssues
   "tabs.changed": TabsChangedPayload
   "row.status": RowStatusPayload

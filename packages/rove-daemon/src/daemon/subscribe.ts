@@ -9,6 +9,7 @@ import type { DaemonEventName } from "./protocol.ts"
 export interface SubscribingClient {
   readonly id: number
   subscribed: boolean
+  taskDelta?: boolean
   holdsLifetime: boolean
   channels: ReadonlySet<ChannelName> | null
   cellPixelSize: CellPixelSize | null
@@ -38,6 +39,7 @@ export function handleSubscribe(
 ): Record<string, never> {
   const wasSubscribed = client.subscribed
   client.subscribed = true
+  client.taskDelta = payload.taskDelta === true
   const role = payload.role === "gui" ? "gui" : "pane"
   client.holdsLifetime = role === "gui"
   client.channels = normalizeChannelFilter(payload.channels)

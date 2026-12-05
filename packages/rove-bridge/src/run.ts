@@ -263,6 +263,7 @@ export async function runBridge(argv: readonly string[], opts: RunBridgeOptions)
           .map((task) => ({ ...task, kind: task.kind ?? "task", pinned: task.pinned ?? false })),
       remoteLive: () => hub.liveSignal().get(),
       rowStatus: () => rowStatus.current(),
+      local: () => orchestrator.serializedTasks(),
     },
     api,
   )
