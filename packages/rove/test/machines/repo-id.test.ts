@@ -2,7 +2,7 @@ import { execFileSync } from "node:child_process"
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { computeRepoId, repoIdOf } from "@sma1lboy/rove-daemon/repo-id"
+import { NO_ID_TTL_MS, computeRepoId, repoIdOf } from "@sma1lboy/rove-daemon/repo-id"
 import { afterAll, describe, expect, test, vi } from "vitest"
 
 const scratch = mkdtempSync(join(tmpdir(), "rove-repo-id-"))
@@ -47,13 +47,25 @@ describe("repo id", () => {
     expect(computeRepoId(dir)).toBe("github.com/me/later")
   })
 
-  test("a folder that becomes a repo gets its id without a restart", () => {
+  test("a folder that becomes a repo gets its id without a restart", async () => {
     const dir = join(scratch, "init-later")
     mkdirSync(dir)
     expect(repoIdOf(dir, 0)).toBeUndefined()
     git(dir, "init", "-q")
     git(dir, "commit", "-q", "--allow-empty", "-m", "root")
-    expect(repoIdOf(dir, 60_000)).toBe(computeRepoId(dir))
+    expect(repoIdOf(dir, 1_000)).toBeUndefined()
+    repoIdOf(dir, NO_ID_TTL_MS)
+    await vi.waitFor(() => expect(repoIdOf(dir, NO_ID_TTL_MS)).toBe(computeRepoId(dir)))
+  })
+
+  test("a repo without an id is re-read off the request path as soon as it gains an origin", async () => {
+    const dir = join(scratch, "no-origin-yet")
+    mkdirSync(dir)
+    git(dir, "init", "-q")
+    expect(repoIdOf(dir, 0)).toBeUndefined()
+    git(dir, "remote", "add", "origin", "git@github.com:me/gained.git")
+    expect(repoIdOf(dir, 1_000)).toBeUndefined()
+    await vi.waitFor(() => expect(repoIdOf(dir, 1_000)).toBe("github.com/me/gained"))
   })
 
   test("daemon boot reuses cached ids until the repo's origin changes", async () => {
