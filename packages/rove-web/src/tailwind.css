@@ -467,6 +467,34 @@ button:focus-visible {
       transform: translateX(-50%);
     }
   }
+  --animate-pane-flash: pane-flash 900ms cubic-bezier(0.16, 1, 0.3, 1) 1;
+  @keyframes pane-flash {
+    0% {
+      opacity: 0.2;
+      transform: scale(0.992);
+    }
+    35% {
+      opacity: 1;
+      transform: scale(1);
+    }
+    68% {
+      opacity: 0.55;
+      transform: scale(1);
+    }
+    100% {
+      opacity: 1;
+      transform: scale(1);
+    }
+  }
+  --animate-pane-wash: pane-wash 760ms ease-out 1 forwards;
+  @keyframes pane-wash {
+    0% {
+      opacity: 1;
+    }
+    100% {
+      opacity: 0;
+    }
+  }
 
   /* Overlays: what appears fades in or rises 4px; what goes is a DOM copy (leave.ts) that sinks back out. */
   --animate-fade-in: fade-in 140ms ease-out;

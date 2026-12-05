@@ -1,6 +1,7 @@
 import { useEffect } from "react"
 import type { SplitView, TabRow } from "rove-bridge/protocol"
 import { registerCommands } from "./commands.ts"
+import { t, useLocale } from "./i18n/index.ts"
 import type { AppModel } from "./model.ts"
 import { usePrefs } from "./prefs.ts"
 import { openMenu } from "./rail-view.tsx"
@@ -17,11 +18,13 @@ import {
   splitLeaf,
   splitMenu,
 } from "./split-actions.tsx"
+import { acknowledgePaneFocus, useSplitAttention } from "./split-attention-store.ts"
+import { ALERT_GLYPH, visiblePaneRing } from "./split-attention.ts"
 import { type LeafBox, cycleLeaf, isSplit, layoutSplit, leafNames } from "./split-model.ts"
 import { useStore } from "./store.ts"
 import type { EngineExit } from "./term-notice.tsx"
 import { TerminalView } from "./terminal-view.tsx"
-import { SPLIT, splitLeafClass, splitName } from "./ui/shell.ts"
+import { SPLIT, splitAlertRing, splitAlertWash, splitLeafClass, splitName } from "./ui/shell.ts"
 
 const hasTab = (model: AppModel): boolean => selectedTab(model) !== null
 const splitNow = (model: AppModel): boolean => isSplit(selectedTab(model)?.tab.split)
@@ -95,8 +98,10 @@ const PANE_ENGINE_READ_MS = 4000
 const WHOLE: readonly LeafBox[] = [{ id: "leaf-1", x: 0, y: 0, w: 1, h: 1, left: false, top: false }]
 
 export function SplitPane({ model, taskId, tab }: { model: AppModel; taskId: string; tab: TabRow }) {
+  useLocale()
   const split = tab.split
   useStore(activeLeaves)
+  const { alertFor } = useSplitAttention(model)
   const active = split ? activeLeafOf(taskId, tab, split) : "leaf-1"
   const names = split ? leafNames(split, tabLabel(tab)) : new Map<string, string>()
   const several = isSplit(split)
@@ -116,51 +121,84 @@ export function SplitPane({ model, taskId, tab }: { model: AppModel; taskId: str
   const engineExit: EngineExit | null =
     deadSince !== null && tab.alive !== false ? { code: tab.exit?.code ?? null, since: deadSince } : null
   const usageLimit = tab.kind === "engine" && liveStatus?.reason === "rate_limited" ? { since: liveStatus.since } : null
+  const boxes = split ? layoutSplit(split.root) : WHOLE
   return (
     <div className={SPLIT}>
-      {(split ? layoutSplit(split.root) : WHOLE).map((box) => (
-        <div
-          key={box.id}
-          className={splitLeafClass(several ? prefs.splitStyle : null, {
-            left: box.left,
-            top: box.top,
-            active: box.id === active,
-          })}
-          style={{
-            left: `calc(${box.x * 100}% + var(--ml, 0px))`,
-            top: `calc(${box.y * 100}% + var(--mt, 0px))`,
-            width: `calc(${box.w * 100}% - var(--ml, 0px))`,
-            height: `calc(${box.h * 100}% - var(--mt, 0px))`,
-          }}
-        >
-          <TerminalView
-            client={model.client}
-            model={model}
-            engineExit={box.id === "leaf-1" ? engineExit : null}
-            usageLimit={box.id === "leaf-1" ? usageLimit : null}
-            composer={tab.kind === "engine" && box.id === "leaf-1"}
-            taskId={taskId}
-            tabId={tab.id}
-            leafId={box.id}
-            focused={box.id === active}
-            onActivate={() => split && setActiveLeaf(taskId, tab.id, split, box.id)}
-            onExit={() => {
-              if (several) void editSplit(model, { taskId, tabId: tab.id, action: "close", leafId: box.id })
-              else if (tab.kind !== "engine") {
-                void model.closeTab(taskId, tab.id).catch(() => {})
+      {boxes.map((box) => {
+        const isActive = box.id === active
+        const ring = visiblePaneRing(alertFor(taskId, tab.id, box.id), isActive, boxes.length)
+        return (
+          <div
+            key={box.id}
+            data-leaf-id={box.id}
+            data-pane-alert={ring?.kind}
+            className={splitLeafClass(several ? prefs.splitStyle : null, {
+              left: box.left,
+              top: box.top,
+              active: isActive,
+            })}
+            style={{
+              left: `calc(${box.x * 100}% + var(--ml, 0px))`,
+              top: `calc(${box.y * 100}% + var(--mt, 0px))`,
+              width: `calc(${box.w * 100}% - var(--ml, 0px))`,
+              height: `calc(${box.h * 100}% - var(--mt, 0px))`,
+            }}
+            onMouseDown={(e) => {
+              if (split && !isActive && e.button === 0) {
+                acknowledgePaneFocus(model, taskId, tab.id, box.id)
+                focusLeaf(taskId, tab, split, box.id)
               }
             }}
-          />
-          {several && (
-            <span
-              className={splitName(prefs.splitStyle === "rule", box.id === active)}
-              onContextMenu={(e) => openMenu(e, splitMenu(model, taskId, tab, box.id))}
-            >
-              {names.get(box.id)}
-            </span>
-          )}
-        </div>
-      ))}
+          >
+            <TerminalView
+              client={model.client}
+              model={model}
+              engineExit={box.id === "leaf-1" ? engineExit : null}
+              usageLimit={box.id === "leaf-1" ? usageLimit : null}
+              composer={tab.kind === "engine" && box.id === "leaf-1"}
+              taskId={taskId}
+              tabId={tab.id}
+              leafId={box.id}
+              focused={isActive}
+              onActivate={() => {
+                acknowledgePaneFocus(model, taskId, tab.id, box.id)
+                if (split) setActiveLeaf(taskId, tab.id, split, box.id)
+              }}
+              onExit={() => {
+                if (several) void editSplit(model, { taskId, tabId: tab.id, action: "close", leafId: box.id })
+                else if (tab.kind !== "engine") {
+                  void model.closeTab(taskId, tab.id).catch(() => {})
+                }
+              }}
+            />
+            {ring && (
+              <>
+                <span
+                  key={`wash:${ring.kind}:${ring.flashEpoch}`}
+                  className={splitAlertWash(ring.tone, prefs.splitStyle === "box")}
+                  aria-hidden="true"
+                />
+                <span
+                  key={`ring:${ring.kind}:${ring.flashEpoch}`}
+                  className={splitAlertRing(ring.tone, prefs.splitStyle === "box")}
+                  data-pane-alert-ring={ring.tone}
+                  aria-hidden="true"
+                />
+              </>
+            )}
+            {several && (
+              <span
+                className={splitName(prefs.splitStyle === "rule", isActive, ring?.tone)}
+                title={ring ? t(`workspace.paneAlert.${ring.kind}`) : undefined}
+                onContextMenu={(e) => openMenu(e, splitMenu(model, taskId, tab, box.id))}
+              >
+                {ring && <span aria-hidden="true">{ALERT_GLYPH[ring.kind]}</span>}
+                <span>{names.get(box.id)}</span>
+              </span>
+            )}
+          </div>
+        )
+      })}
     </div>
   )
 }

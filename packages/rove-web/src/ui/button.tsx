@@ -25,6 +25,9 @@ const VARIANT = {
   action: buttonClass({ secondary: true }),
   actionDanger: `${ACTION} text-error`,
   compact: `${SURFACE} px-2 py-0.5 text-ink`,
+  alertWarning: `${BUTTON_FRAME} h-6.5 gap-1.5 whitespace-nowrap border-warning bg-inset px-2 font-mono text-warning hover:bg-menu`,
+  alertError: `${BUTTON_FRAME} h-6.5 gap-1.5 whitespace-nowrap border-error bg-inset px-2 font-mono text-error hover:bg-menu`,
+  alertAccent: `${BUTTON_FRAME} h-6.5 gap-1.5 whitespace-nowrap border-accent bg-accent-soft px-2 font-mono text-accent hover:bg-menu`,
   floating:
     "whitespace-nowrap rounded-sm border-hairline border-line-active bg-float px-2 py-0.5 font-mono text-meta text-ink shadow-popover",
   row: "",

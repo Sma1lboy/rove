@@ -75,8 +75,27 @@ export const splitLeafClass = (style: string | null, o: { left: boolean; top: bo
   if (style === "rule") return `${base} ${edge("top", o.active)} ${lit} ${o.left ? "[--ml:8px]" : ""}`
   return base
 }
-export const splitName = (rule: boolean, active: boolean): string =>
-  `absolute right-2 z-3 bg-paper px-1 font-mono text-meta ${FONT_RESET} ${rule ? "-top-2" : "top-0.5"} ${active ? "text-accent" : "text-subtle"}`
+const ALERT_RING = {
+  warning: "border-warning shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--warning)_45%,transparent)]",
+  error: "border-error shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--error)_45%,transparent)]",
+  accent: "border-accent shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--accent)_30%,transparent)]",
+} as const
+const ALERT_WASH = {
+  warning: "bg-[color-mix(in_srgb,var(--warning)_11%,transparent)]",
+  error: "bg-[color-mix(in_srgb,var(--error)_11%,transparent)]",
+  accent: "bg-[color-mix(in_srgb,var(--accent)_10%,transparent)]",
+} as const
+const ALERT_LABEL = {
+  warning: "border-warning text-warning",
+  error: "border-error text-error",
+  accent: "border-accent text-accent",
+} as const
+export const splitAlertRing = (tone: keyof typeof ALERT_RING, boxStyle: boolean): string =>
+  `pointer-events-none absolute inset-0 z-4 border-hairline motion-safe:animate-pane-flash ${boxStyle ? "rounded-[calc(var(--radius)-1px)]" : "rounded-xs"} ${ALERT_RING[tone]}`
+export const splitAlertWash = (tone: keyof typeof ALERT_WASH, boxStyle: boolean): string =>
+  `pointer-events-none absolute inset-0 z-3 motion-safe:animate-pane-wash motion-reduce:hidden ${boxStyle ? "rounded-[calc(var(--radius)-1px)]" : "rounded-xs"} ${ALERT_WASH[tone]}`
+export const splitName = (rule: boolean, active: boolean, alert?: keyof typeof ALERT_LABEL): string =>
+  `absolute right-2 z-5 inline-flex items-center gap-1 bg-paper font-mono text-meta ${FONT_RESET} ${rule ? "-top-2" : alert ? "top-1.5" : "top-0.5"} ${alert ? `rounded-xs border-hairline px-1.5 ${ALERT_LABEL[alert]}` : `px-1 ${active ? "text-accent" : "text-subtle"}`}`
 
 export const TERM_SCROLLED =
   "absolute right-2.5 bottom-2.5 z-4 flex gap-3 rounded-sm border-hairline border-line bg-inset px-2.5 py-1 text-meta"
