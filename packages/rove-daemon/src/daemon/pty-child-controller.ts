@@ -7,7 +7,7 @@ import path from "node:path"
 import { filterAutomationEnv } from "./automation-env.ts"
 import { resolveSessionShell } from "./platform-shell.js"
 import type { PtySessionExit } from "./protocol.ts"
-import { type PtyDriver, type PtyExit, bunTerminalDriver } from "./pty-driver.ts"
+import { type PtyChild, type PtyDriver, type PtyExit, bunTerminalDriver } from "./pty-driver.ts"
 import { embeddedTerminalEnv } from "./pty-env.js"
 import { LAUNCH_PREFIX_FILE, type PtySessionState, type PtySpawnSpec, freshSessionState } from "./pty-host-types.ts"
 import { scanOscTitle } from "./pty-observability.ts"
@@ -81,6 +81,16 @@ export class PtyChildController {
       dropShellSessionFile(session.launchFile)
       this.deps.log?.("pty", `spawn failed for ${session.key}: ${err instanceof Error ? err.message : String(err)}`)
     }
+  }
+
+  adopt(session: PtySessionState, open: (onData: (data: Uint8Array) => void) => PtyChild): void {
+    const proc = open((data) => this.onData(session, data))
+    session.proc = proc
+    session.alive = true
+    void proc.exited.then(
+      (exit) => this.markExited(session, exit),
+      () => this.markExited(session),
+    )
   }
 
   async endChild(session: PtySessionState): Promise<void> {

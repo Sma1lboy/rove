@@ -51,7 +51,15 @@ flowchart TB
 
 - **Clients (TUI, web, desktop):** disposable viewports. Closing one only detaches.
 - **Daemon:** holds your session index, worktree records, Inbox, and routines. It stays alive while any client, live PTY session, or enabled routine is active. Restart it any time with `rove daemon restart` without touching running engines.
-- **PTY host:** owns every running engine and shell process plus its scrollback. It outlives daemon restarts (`rove doctor` shows its version; only `rove reset` replaces it) and exits on its own once zero live sessions remain.
+- **PTY host:** owns every running engine and shell process plus its scrollback. It outlives daemon restarts (`rove doctor` shows its version) and exits on its own once zero live sessions remain. `rove reset` replaces it and ends every session; `rove pty-host handoff` replaces it without ending any (see below).
+
+### Live handoff
+
+`rove pty-host handoff` starts a new PTY host from the currently installed Rove and moves every running session to it. Engines keep running with the same pid, scrollback and terminal size; open clients see the old host's socket close and reattach to the new one. On macOS and Linux the old host passes each terminal's master side to the new host when starting it, then sends the session state (screen ring, modes, title) over a private pipe, so no terminal output is written to disk.
+
+- **Fails safe before the switch:** until the new host reports it is ready to take over, the old host keeps serving. If the new host fails to start, crashes, or times out (20 s), the old host kills it and carries on; nothing is lost.
+- **After the switch:** the new host owns the sessions. It is not the parent of the moved processes, so it detects their exit by end-of-file on the terminal or the pid disappearing, and reports the exit code as unknown.
+- **Not supported:** Windows, and PTY hosts that cannot expose a raw terminal fd. The command answers `HANDOFF_UNSUPPORTED` and nothing changes; restarting the host there still ends live sessions and falls back to frozen screens. New sessions are refused with `HANDOFF_IN_PROGRESS` during the few hundred milliseconds a handoff takes.
 
 While running, the PTY host freezes session screens to disk (up to 64 MB restored newest-first on boot; frozen records expire after 14 days untouched). Each restored tab adds one Inbox notice until opened or cleared.
 

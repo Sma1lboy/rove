@@ -67,6 +67,7 @@ export interface PtySessionState {
   closedByRequest?: boolean
   restored: boolean
   evicted?: boolean
+  handedOff?: boolean
   lastFreezeAtMs: number
   frozenTotalBytes?: number
 }

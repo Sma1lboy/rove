@@ -1,3 +1,5 @@
+import { readdirSync } from "node:fs"
+import { isatty } from "node:tty"
 import { taskkillProcessTree } from "./process-tree.ts"
 import { PTY_JOB_ENV, PTY_JOB_OWNER_ENV, newPtyJobName } from "./win-pty-job.ts"
 
@@ -14,6 +16,13 @@ export interface PtyChild {
   close(): void
   kill(signal: NodeJS.Signals): void
   readonly endTree?: () => Promise<string>
+  readonly handoff?: PtyHandoffSource
+}
+
+export interface PtyHandoffSource {
+  readonly fds: readonly number[]
+  readonly slavePath?: string
+  release(): void
 }
 
 export interface PtySpawnRequest {
@@ -58,6 +67,7 @@ export function bunTerminalDriver(spawn?: BunTerminalSpawn): PtyDriver {
     // biome-ignore lint/suspicious/noExplicitAny: `terminal` is absent from Bun's public SpawnOptions type.
     ((argv, options) => (Bun.spawn as any)(argv, options) as BunTerminalProc)
   return (request) => {
+    const before = process.platform === "win32" ? null : openFds()
     const proc = spawnTerminal([...request.argv], {
       cwd: request.cwd,
       env: request.env,
@@ -68,6 +78,7 @@ export function bunTerminalDriver(spawn?: BunTerminalSpawn): PtyDriver {
         data: (_terminal: unknown, data: Uint8Array) => request.onData(data),
       },
     })
+    const fds = before ? [...openFds()].filter((fd) => !before.has(fd) && isatty(fd)) : []
     return {
       pid: proc.pid,
       exited: proc.exited.then(
@@ -78,7 +89,16 @@ export function bunTerminalDriver(spawn?: BunTerminalSpawn): PtyDriver {
       resize: (cols, rows) => proc.terminal?.resize(cols, rows),
       close: () => proc.terminal?.close(),
       kill: (signal) => proc.kill(signal),
+      ...(fds.length > 0 ? { handoff: { fds, release: () => proc.terminal?.close() } } : {}),
     }
+  }
+}
+
+function openFds(): Set<number> {
+  try {
+    return new Set(readdirSync("/dev/fd").map(Number))
+  } catch {
+    return new Set()
   }
 }
 

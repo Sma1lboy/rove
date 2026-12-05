@@ -9,6 +9,8 @@ import { defaultTasksIndexPath } from "./paths.ts"
 import {
   DAEMON_PROTOCOL_VERSION,
   type DaemonFrame,
+  HANDOFF_IN_PROGRESS,
+  HANDOFF_UNSUPPORTED,
   PTY_STOP_REFUSED,
   PTY_WRITE_FAILED,
   type PtyCheckedOpenResult,
@@ -32,10 +34,19 @@ export interface PtyVerbDeps {
   readonly requestStop: () => void
   readonly version?: string
   readonly restoreGate?: RestoreGate
+  readonly handingOff?: () => boolean
+  readonly handoff?: () => Promise<unknown>
 }
+
+const ADMISSION_VERBS = new Set(["pty.open", "pty.openChecked", "pty.warm"])
 
 export function dispatchPtyRequest(req: PtyRequest, client: PtyClientState, deps: PtyVerbDeps): unknown {
   const { ptys } = deps
+  if (ADMISSION_VERBS.has(req.name) && deps.handingOff?.()) {
+    throw Object.assign(new Error(`${HANDOFF_IN_PROGRESS}: pty host is handing off; retry on the new host`), {
+      name: HANDOFF_IN_PROGRESS,
+    })
+  }
   switch (req.name) {
     case "hello":
       return { protocolVersion: DAEMON_PROTOCOL_VERSION, ptyHost: true, pid: process.pid }
@@ -136,6 +147,13 @@ export function dispatchPtyRequest(req: PtyRequest, client: PtyClientState, deps
       )
       return {}
     }
+    case "pty.handoff":
+      if (!deps.handoff) {
+        throw Object.assign(new Error(`${HANDOFF_UNSUPPORTED}: this pty host cannot hand off live sessions`), {
+          name: HANDOFF_UNSUPPORTED,
+        })
+      }
+      return deps.handoff()
     case "spawn.detached": {
       if (process.platform !== "win32") throw new Error("spawn.detached is Windows-only")
       const payload = objectPayload(req.payload)

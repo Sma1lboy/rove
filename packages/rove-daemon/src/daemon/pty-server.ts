@@ -16,11 +16,12 @@ import {
   isWindowsPipePath,
   resolveDaemonHomeDir,
 } from "./paths.ts"
-import { type DaemonFrame, frameToLine } from "./protocol.ts"
+import { type DaemonFrame, HANDOFF_IN_PROGRESS, HANDOFF_UNSUPPORTED, frameToLine } from "./protocol.ts"
 import { migrateLegacyPtyHostData } from "./pty-data-migration.ts"
 import type { PtyDriver } from "./pty-driver.ts"
 import { recordPtyExit } from "./pty-exit-store.ts"
 import { FREEZE_RESTORE_MAX_BYTES, FREEZE_TTL_MS, fileFreezeSink, loadFrozenSessions } from "./pty-freeze-store.ts"
+import { handOffToSuccessor, handoffError, takeIncomingHandoff } from "./pty-handoff.ts"
 import { PtyHost } from "./pty-host.ts"
 import { RestoreGate } from "./pty-restore-gate.ts"
 import { type PtyClientState, type PtyVerbDeps, dispatchPtyRequest } from "./pty-server-verbs.ts"
@@ -56,6 +57,7 @@ export interface PtyHostServerOptions {
   readonly onStop?: () => void
   readonly log?: (event: string, message: string) => void
   readonly version?: string
+  readonly handoffCommand?: () => readonly string[]
 }
 
 export interface PtyHostServer {
@@ -75,6 +77,8 @@ export async function startPtyHostServer(options: PtyHostServerOptions = {}): Pr
   const bootedAtMs = Date.now()
   const log = options.log ?? (() => {})
   const clients = new Set<PtyClientState>()
+  const incoming = takeIncomingHandoff()
+  let handingOff = false
   let stopping = false
   let idleTimer: ReturnType<typeof setTimeout> | null = null
 
@@ -140,6 +144,14 @@ export async function startPtyHostServer(options: PtyHostServerOptions = {}): Pr
       log("freeze", notes.join(", "))
     }),
   )
+  if (incoming) {
+    try {
+      ptys.adoptHandedOff(await incoming.receive())
+    } catch (err) {
+      incoming.fail(err)
+      throw err
+    }
+  }
 
   const pipeSocket = isWindowsPipePath(socketPath)
   await ensureOwnerOnlyStateDir(resolveDaemonHomeDir())
@@ -176,6 +188,7 @@ export async function startPtyHostServer(options: PtyHostServerOptions = {}): Pr
     pidPath,
     ...(options.socketWatchMs !== undefined ? { watchMs: options.socketWatchMs } : {}),
     onLost: () => {
+      if (handingOff) return
       log("sock", "socket path was taken over or removed — exiting")
       void stop()
     },
@@ -200,13 +213,41 @@ export async function startPtyHostServer(options: PtyHostServerOptions = {}): Pr
     options.onStop?.()
   }
 
+  const requestStop = (): void => {
+    setTimeout(() => void stop(), 0).unref()
+  }
+
+  const handoffCommand = options.handoffCommand
+  const handoff = async (command: () => readonly string[]): Promise<unknown> => {
+    if (handingOff) throw handoffError(HANDOFF_IN_PROGRESS, "a handoff is already running")
+    if (pipeSocket) throw handoffError(HANDOFF_UNSUPPORTED, "live handoff needs POSIX PTYs")
+    const candidates = ptys.handoffCandidates()
+    handingOff = true
+    try {
+      await ptys.endWarmSpare()
+      ptys.flushFrozen()
+      const result = await handOffToSuccessor({
+        command: command(),
+        candidates,
+        commit: () => ptys.releaseForHandoff(candidates),
+        log,
+      })
+      requestStop()
+      return { handedOff: true, pid: result.pid, sessions: result.sessions }
+    } catch (err) {
+      if ((err as { committed?: boolean }).committed) requestStop()
+      else handingOff = false
+      throw err
+    }
+  }
+
   const verbDeps: PtyVerbDeps = {
     ptys,
     writeFrame,
     restoreGate: new RestoreGate(restoreGatePolicy()),
-    requestStop: () => {
-      setTimeout(() => void stop(), 0).unref()
-    },
+    requestStop,
+    handingOff: () => handingOff,
+    ...(handoffCommand ? { handoff: () => handoff(handoffCommand) } : {}),
     ...(options.version ? { version: options.version } : {}),
   }
 
@@ -248,17 +289,19 @@ export async function startPtyHostServer(options: PtyHostServerOptions = {}): Pr
   }
 
   try {
-    await listenOnUnixSocket(server, socketPath)
+    await listenOnUnixSocket(server, socketPath, { replaceLive: incoming !== null })
     await sockGuard.arm(server)
     await writeTextAtomic(pidPath, `${process.pid}\n`)
     if (!pipeSocket) await writeTextAtomic(endpointPathFor(pidPath), `${socketPath}\n`)
+    incoming?.ready()
   } catch (err) {
+    incoming?.fail(err)
     await api.close()
     throw err
   }
   if (!stopping) {
     orphanTimer = setInterval(() => {
-      if (stopping) return
+      if (stopping || handingOff) return
       const reason = orphaned()
       if (!reason) return
       log("orphan", `${reason} — exiting rather than outliving my owner`)

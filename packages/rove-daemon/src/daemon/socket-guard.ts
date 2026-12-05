@@ -225,7 +225,11 @@ export async function probeUnixSocket(
   }
 }
 
-export async function listenOnUnixSocket(server: Server, socketPath: string): Promise<void> {
+export async function listenOnUnixSocket(
+  server: Server,
+  socketPath: string,
+  options: { readonly replaceLive?: boolean } = {},
+): Promise<void> {
   if (isWindowsPipePath(socketPath)) {
     await bindServer(server, socketPath)
     return
@@ -238,6 +242,11 @@ export async function listenOnUnixSocket(server: Server, socketPath: string): Pr
     const st = await stat(tempPath)
     const stamp: OwnershipStamp = { dev: st.dev, ino: st.ino }
     await withSocketTakeoverLock(socketPath, async () => {
+      if (options.replaceLive) {
+        await rename(tempPath, socketPath)
+        boundStamps.set(server, stamp)
+        return
+      }
       try {
         await link(tempPath, socketPath)
         await unlink(tempPath).catch(() => {})

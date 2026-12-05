@@ -50,6 +50,14 @@ Checks install integrity, Bun version, terminal kitty-protocol support, git, eng
 
 See [Troubleshooting](./TROUBLESHOOTING.md).
 
+## pty-host handoff
+
+```bash
+rove pty-host handoff
+```
+
+Replaces the running PTY host with a fresh one from the installed Rove (for example after an upgrade) **without ending any session**. Prints the new host's pid and the number of sessions moved. macOS and Linux only; on other platforms it exits `1` with `HANDOFF_UNSUPPORTED`. If the new host fails before taking over, the old one keeps running and the command exits `1` with `HANDOFF_FAILED`. Details: [Sessions](./SESSIONS.md#live-handoff).
+
 ## reset
 
 ```bash
