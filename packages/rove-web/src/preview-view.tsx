@@ -53,6 +53,9 @@ export function PreviewView({
   const custom = view.scope === "task" ? picked_ : null
   const foreign = custom !== null
   const file = view.file === true
+  const [turnPick, setTurnPick] = useState<number | null>(null)
+  const turn = view.scope === "turn" ? turnPick : null
+  const [turnShown, setTurnShown] = useState<{ n: number; live: boolean } | null>(null)
   const params = {
     taskId: view.taskId,
     path: view.path,
@@ -60,6 +63,7 @@ export function PreviewView({
     ...(file ? { content: true } : {}),
     ...(ws ? { ignoreWhitespace: true } : {}),
     ...(custom ? { base: custom } : {}),
+    ...(turn !== null ? { turn } : {}),
   }
   const cacheId = diffCacheId(model, view.taskId)
   const cached = { ...params, taskId: cacheId }
@@ -87,9 +91,17 @@ export function PreviewView({
   useEffect(() => {
     let live = true
     c.request<unknown>("diff.file", params).then(
-      (data) => live && setLoaded(load(remember(c, "diff.file", cached, data), view.path, foreign)),
+      (data) => {
+        if (!live) return
+        setLoaded(load(remember(c, "diff.file", cached, data), view.path, foreign))
+        setTurnShown(data && typeof data === "object" && "turn" in data ? (data.turn as typeof turnShown) : null)
+      },
       (err) => {
         if (!live) return
+        if (err instanceof BridgeRequestError && err.code === "NO_CHECKPOINT") {
+          setLoaded({ kind: "text", text: t("review.turnNone") })
+          return
+        }
         if (custom && err instanceof BridgeRequestError && err.code === "BAD_REF") {
           pickBase(null)
           toast(err.message, "error")
@@ -101,7 +113,7 @@ export function PreviewView({
     return () => {
       live = false
     }
-  }, [c, view.taskId, view.path, view.scope, ws, custom, nonce, connState])
+  }, [c, view.taskId, view.path, view.scope, ws, custom, turn, nonce, connState])
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: nonce is the reload trigger.
   useEffect(() => {
@@ -362,20 +374,24 @@ export function PreviewView({
       onKeyDown={onKey}
     >
       {flips && <OtherViewLink taskId={view.taskId} path={view.path} file={file} />}
-      {isDiff && (
+      {(isDiff || view.path === "." || view.scope === "turn") && (
         <DiffToolbar
           picker={
-            base !== null && (
-              <DiffScopeMenu
-                taskId={view.taskId}
-                model={model}
-                scope={view.scope}
-                onScope={(scope) => openDiff({ taskId: view.taskId, path: view.path, scope })}
-                base={base}
-                custom={picked_}
-                onPick={pickBase}
-              />
-            )
+            <DiffScopeMenu
+              taskId={view.taskId}
+              model={model}
+              scope={view.scope}
+              onScope={(scope) => openDiff({ taskId: view.taskId, path: view.path, scope })}
+              base={base}
+              custom={picked_}
+              onPick={pickBase}
+              turn={
+                turnShown === null
+                  ? t("review.turnLatest")
+                  : t(turnShown.live ? "review.turnLive" : "review.turnNumber", { n: turnShown.n })
+              }
+              onTurn={setTurnPick}
+            />
           }
           ignoreWs={ws}
           onToggleWs={toggleWs}

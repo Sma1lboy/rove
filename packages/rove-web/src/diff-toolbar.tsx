@@ -28,19 +28,19 @@ export function DiffToolbar(props: {
       >
         {t("review.ignoreWs")}
       </Button>
-      <span className="flex min-w-0 basis-full flex-wrap items-center gap-x-1.5 text-muted">
-        {t(props.files === 1 ? "review.totalsOne" : "review.totals", {
-          files: props.files,
-          added: props.added,
-          removed: props.removed,
-        })}
-        {props.shape && <span>· {props.shape}</span>}
-        {props.files > 0 && (
+      {props.files > 0 && (
+        <span className="flex min-w-0 basis-full flex-wrap items-center gap-x-1.5 text-muted">
+          {t(props.files === 1 ? "review.totalsOne" : "review.totals", {
+            files: props.files,
+            added: props.added,
+            removed: props.removed,
+          })}
+          {props.shape && <span>· {props.shape}</span>}
           <span className="whitespace-nowrap">
             · {t("review.viewedCount", { done: props.viewed, files: props.files })}
           </span>
-        )}
-      </span>
+        </span>
+      )}
       <span className="ml-auto flex items-center gap-x-3">
         {props.files > 1 && (
           <Button hit="tight" onClick={props.onNextFile}>

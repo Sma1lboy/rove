@@ -10,11 +10,13 @@ import {
   worktreeDiff,
   worktreeRefs,
 } from "@sma1lboy/rove-client/worktree/review-read.ts"
+import { type TurnRef, worktreeTurnDiff, worktreeTurns } from "@sma1lboy/rove-client/worktree/turn-diff.ts"
 import { resetAvailableVendorsCache } from "@sma1lboy/rove-core/engine/account-detect.ts"
 import { sessionProtocol } from "@sma1lboy/rove-core/engine/engine-presets.ts"
 import { detectEngineStatus } from "@sma1lboy/rove-core/engine/engine-status.ts"
 import { engineDisplayName } from "@sma1lboy/rove-core/engine/interactive-command.ts"
 import { type EngineIcon, engineEntry } from "@sma1lboy/rove-core/engine/registry.ts"
+import { ApiError } from "@sma1lboy/rove-core/lib/api-error.ts"
 import { isUnlistedCheckout } from "@sma1lboy/rove-core/lib/worktree-only.ts"
 import { isRemoteWorkspace } from "@sma1lboy/rove-core/machines/remote-workspace.ts"
 import { getDisabledEngineIds, getEngineOrder, getSavedRepos, inEngineOrder } from "@sma1lboy/rove-core/state/repos.ts"
@@ -92,12 +94,13 @@ export interface RoveOps {
   diffFile(
     taskId: string,
     path: string,
-    scope: PreviewScope,
+    scope: PreviewScope | "turn",
     ignoreWhitespace?: boolean,
     base?: string,
     content?: boolean,
+    turn?: number,
   ): Promise<unknown>
-  diffRefs(taskId: string): Promise<DiffRefs>
+  diffRefs(taskId: string): Promise<DiffRefs & { turns?: readonly TurnRef[] }>
   dismissAttention(taskId: string, tabId?: string, deliveryId?: string): Promise<void>
 }
 
@@ -376,9 +379,13 @@ export function createRoveOps(
       const task = await getTask(taskId)
       if (!task.worktreePath) throw new BridgeError("NO_WORKTREE", `task ${taskId} has no worktree yet`)
       if (isRemoteWorkspace(task.worktreePath)) return api.verb<DiffRefs>("worktree-refs", [flag("task-id", taskId)])
-      return worktreeRefs(task.worktreePath)
+      const [refs, turns] = await Promise.all([
+        worktreeRefs(task.worktreePath),
+        worktreeTurns(task.worktreePath, task.sharesWorkspaceOf ?? task.id),
+      ])
+      return { ...refs, turns }
     },
-    async diffFile(taskId, path, scope, ignoreWhitespace, ref, content) {
+    async diffFile(taskId, path, scope, ignoreWhitespace, ref, content, turn) {
       if (isAbsolute(path) || normalize(path).split(/[\\/]/).includes("..")) {
         throw new BridgeError("BAD_ARGS", "path must be relative to the worktree")
       }
@@ -390,6 +397,7 @@ export function createRoveOps(
           flag("path", path),
           flag("scope", scope),
           ...(ref !== undefined ? [flag("base", ref)] : []),
+          ...(turn !== undefined ? [flag("turn", String(turn))] : []),
           ...(ignoreWhitespace ? ["--ignore-whitespace"] : []),
         ])
       if (api.machineOf?.(taskId)) return viaVerb()
@@ -397,6 +405,14 @@ export function createRoveOps(
       if (!task.worktreePath) throw new BridgeError("NO_WORKTREE", `task ${taskId} has no worktree yet`)
       if (isRemoteWorkspace(task.worktreePath)) return viaVerb()
       const opts = { ignoreWhitespace: ignoreWhitespace === true }
+      if (scope === "turn") {
+        return worktreeTurnDiff(task.worktreePath, task.sharesWorkspaceOf ?? task.id, path, {
+          ...opts,
+          ...(turn !== undefined ? { turn } : {}),
+        }).catch((err: unknown) => {
+          throw err instanceof ApiError ? new BridgeError(err.code, err.message) : err
+        })
+      }
       if (scope === "working" && content) return loadFileContent(task.worktreePath, path)
       if (scope === "working") return loadPreviewData(task.worktreePath, path, undefined, opts)
       let base: string | null

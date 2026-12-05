@@ -217,9 +217,9 @@ async function handle(
     case "diff.files":
       return ops.diffFiles(str(a, "taskId"))
     case "diff.file": {
-      const scope = oneOf(a, "scope", ["branch", "working", "task"])
+      const scope = oneOf(a, "scope", ["branch", "working", "task", "turn"])
       const flags = [optBool(a, "ignoreWhitespace"), optStr(a, "base"), optBool(a, "content")] as const
-      return ops.diffFile(str(a, "taskId"), str(a, "path"), scope, ...flags)
+      return ops.diffFile(str(a, "taskId"), str(a, "path"), scope, ...flags, optInt(a, "turn", 1, 1e9))
     }
     case "diff.refs":
       return ops.diffRefs(str(a, "taskId"))

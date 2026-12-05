@@ -88,8 +88,8 @@ review-comments     --task-id(REQ)
 worktree-files      --task-id(REQ)
 worktree-file       --task-id(REQ) --path(REQ)
 worktree-diff       --task-id(REQ)
-worktree-diff-file  --task-id(REQ) --path(REQ) --scope{branch|working|task}(REQ) --base
-                    --ignore-whitespace
+worktree-diff-file  --task-id(REQ) --path(REQ) --scope{branch|working|task|turn}(REQ)
+                    --turn --base --ignore-whitespace
 worktree-refs       --task-id(REQ)
 deliveries          --task-id(REQ) --limit
 should-run          --task-id(REQ) --tab

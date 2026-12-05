@@ -1,0 +1,77 @@
+import { execHostForWorktreePath } from "@sma1lboy/rove-core/exec/resolve.ts"
+import { ApiError } from "@sma1lboy/rove-core/lib/api-error.ts"
+import { READ_ONLY_GIT_ENV } from "@sma1lboy/rove-core/lib/git-env.ts"
+import {
+  type CheckpointDeps,
+  listCheckpoints,
+  snapshotTree,
+} from "@sma1lboy/rove-core/orchestrator/worktree/checkpoint.ts"
+import { runWorktreeGit } from "@sma1lboy/rove-core/worktree/content.ts"
+import type { PreviewData } from "@sma1lboy/rove-core/worktree/preview-core.ts"
+import { isWorktreeRelative } from "./review-read.ts"
+
+export interface TurnRef {
+  readonly n: number
+  readonly at: string
+}
+
+export type TurnDiff = PreviewData & { readonly turn: { readonly n: number; readonly live: boolean } }
+
+const deps: CheckpointDeps = {
+  async runGit(exec, args, opts) {
+    const env = opts.readOnly ? { ...opts.env, ...READ_ONLY_GIT_ENV } : opts.env
+    const r = await exec.run(["git", ...args], { cwd: opts.cwd, env })
+    return { stdout: r.stdout, stderr: r.stderr, exitCode: r.exitCode }
+  },
+}
+
+export async function worktreeTurns(worktreePath: string, ownerId: string): Promise<TurnRef[]> {
+  const list = await listCheckpoints(deps, execHostForWorktreePath(worktreePath), worktreePath, ownerId)
+  return list.map((c) => ({ n: c.n, at: c.at }))
+}
+
+async function parentOf(worktreePath: string, commit: string): Promise<string> {
+  const res = await runWorktreeGit(worktreePath, ["rev-parse", "--verify", "--quiet", `${commit}^`])
+  if (res.status === 0) return res.stdout.trim()
+  return (await runWorktreeGit(worktreePath, ["hash-object", "-t", "tree", "/dev/null"])).stdout.trim()
+}
+
+export async function worktreeTurnDiff(
+  worktreePath: string,
+  ownerId: string,
+  relPath: string,
+  opts: { turn?: number; ignoreWhitespace?: boolean } = {},
+): Promise<TurnDiff> {
+  if (!isWorktreeRelative(relPath)) throw new ApiError("path must be relative to the worktree", "BAD_ARGS")
+  const exec = execHostForWorktreePath(worktreePath)
+  const all = await listCheckpoints(deps, exec, worktreePath, ownerId)
+  const i = opts.turn === undefined ? all.length - 1 : all.findIndex((c) => c.n === opts.turn)
+  const at = all[i]
+  if (!at) {
+    if (opts.turn === undefined) throw new ApiError("this session has no turn checkpoints yet", "NO_CHECKPOINT")
+    throw new ApiError(`no checkpoint ${opts.turn} in this session`, "CHECKPOINT_NOT_FOUND")
+  }
+  let from = all[i - 1]?.commit ?? (await parentOf(worktreePath, at.commit))
+  let to = at.commit
+  let live = false
+  if (opts.turn === undefined) {
+    const { tree } = await snapshotTree(deps, exec, worktreePath, "HEAD")
+    if (tree !== at.tree) {
+      from = at.commit
+      to = tree
+      live = true
+    }
+  }
+  const res = await runWorktreeGit(worktreePath, [
+    "--literal-pathspecs",
+    "diff",
+    ...(opts.ignoreWhitespace ? ["-w"] : []),
+    from,
+    to,
+    "--",
+    relPath,
+  ])
+  const turn = { n: at.n, live }
+  if (res.status !== 0) return { kind: "error", message: res.stderr.trim() || `git diff exited ${res.status}`, turn }
+  return res.stdout.trim() ? { kind: "diff", text: res.stdout, turn } : { kind: "empty", turn }
+}

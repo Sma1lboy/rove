@@ -5,6 +5,7 @@ import {
   worktreeFiles,
   worktreeRefs,
 } from "@sma1lboy/rove-client/worktree/review-read.ts"
+import { worktreeTurnDiff, worktreeTurns } from "@sma1lboy/rove-client/worktree/turn-diff.ts"
 import { forwardVerb, requireMachine } from "@sma1lboy/rove-core/machines/forward.ts"
 import { linkedWorktree } from "@sma1lboy/rove-core/machines/remote-workspace.ts"
 import type { ApiParams, SerializedTask } from "@sma1lboy/rove-daemon/daemon/protocol"
@@ -12,7 +13,7 @@ import { F } from "./flags.ts"
 import { daemonOf } from "./handler-helpers.ts"
 import { ApiError, type VerbContext, type VerbSpec } from "./types.ts"
 
-async function taskWorktree(ctx: VerbContext): Promise<{ path: string; prBaseRef?: string }> {
+async function taskWorktree(ctx: VerbContext): Promise<{ path: string; owner: string; prBaseRef?: string }> {
   const taskId = ctx.args.require("task-id")
   const { task } = await daemonOf(ctx).request<{ task: SerializedTask }>("task.get", { taskId })
   if (!task.worktreePath) {
@@ -21,7 +22,7 @@ async function taskWorktree(ctx: VerbContext): Promise<{ path: string; prBaseRef
       nextCommandArgs: ["api", "ensure-worktree", "--task-id", taskId],
     })
   }
-  return { path: task.worktreePath, prBaseRef: task.prStatus?.baseRef }
+  return { path: task.worktreePath, owner: task.sharesWorkspaceOf ?? task.id, prBaseRef: task.prStatus?.baseRef }
 }
 
 type Worktree = Awaited<ReturnType<typeof taskWorktree>>
@@ -86,7 +87,7 @@ export const REVIEW_VERBS: readonly VerbSpec[] = [
     name: "worktree-diff-file",
     group: "read",
     summary:
-      "One changed file's preview in a task's worktree: its uncommitted diff (`--scope working`), its committed diff against the base (`--scope branch`) or everything since the base, uncommitted and untracked work included (`--scope task`). Returns the Files pane's preview data (diff hunks, or the file for a code/binary view).",
+      "One changed file's preview in a task's worktree: its uncommitted diff (`--scope working`), its committed diff against the base (`--scope branch`), everything since the base, uncommitted and untracked work included (`--scope task`), or one engine turn from its checkpoints (`--scope turn`, `NO_CHECKPOINT` before the first). Returns the Files pane's preview data (diff hunks, or the file for a code/binary view).",
     flags: [
       F.taskId(),
       {
@@ -99,10 +100,17 @@ export const REVIEW_VERBS: readonly VerbSpec[] = [
       {
         name: "scope",
         type: "enum",
-        values: ["branch", "working", "task"],
+        values: ["branch", "working", "task", "turn"],
         required: true,
         description:
-          "`working` = uncommitted changes; `branch` = commits since the base; `task` = commits and uncommitted work since the base.",
+          "`working` = uncommitted changes; `branch` = commits since the base; `task` = commits and uncommitted work since the base; `turn` = the work since the newest checkpoint, or the last turn when nothing changed since.",
+      },
+      {
+        name: "turn",
+        type: "int",
+        placeholder: "N",
+        description:
+          "With `--scope turn`: show checkpoint N's turn (against the checkpoint before it) instead of the latest.",
       },
       {
         name: "base",
@@ -118,11 +126,19 @@ export const REVIEW_VERBS: readonly VerbSpec[] = [
       },
     ],
     handler: (ctx) =>
-      readWorktree(ctx, "worktree-diff-file", ["path", "scope", "base", "ignore-whitespace"], (wt) => {
+      readWorktree(ctx, "worktree-diff-file", ["path", "scope", "base", "turn", "ignore-whitespace"], (wt) => {
         const asked = ctx.args.require("scope")
+        const ignoreWhitespace = ctx.args.bool("ignore-whitespace") === true
+        if (asked === "turn") {
+          const turn = ctx.args.int("turn")
+          return worktreeTurnDiff(wt.path, wt.owner, ctx.args.require("path"), {
+            ignoreWhitespace,
+            ...(turn !== undefined ? { turn } : {}),
+          })
+        }
         const scope = asked === "branch" || asked === "task" ? asked : "working"
         return worktreeDiffFile(wt.path, ctx.args.require("path"), scope, wt.prBaseRef, {
-          ignoreWhitespace: ctx.args.bool("ignore-whitespace") === true,
+          ignoreWhitespace,
           ...(ctx.args.str("base") ? { base: ctx.args.str("base") as string } : {}),
         })
       }),
@@ -131,8 +147,12 @@ export const REVIEW_VERBS: readonly VerbSpec[] = [
     name: "worktree-refs",
     group: "read",
     summary:
-      "What a task's diff can be compared against: its repository's local branches, remote branches and tags, plus the worktree branch's recent commits. Returns { branches, remotes, tags, commits[{ sha, subject }] }.",
+      "What a task's diff can be compared against: its repository's local branches, remote branches and tags, plus the worktree branch's recent commits and the session's turn checkpoints. Returns { branches, remotes, tags, commits[{ sha, subject }], turns[{ n, at }] }.",
     flags: [F.taskId()],
-    handler: (ctx) => readWorktree(ctx, "worktree-refs", [], (wt) => worktreeRefs(wt.path)),
+    handler: (ctx) =>
+      readWorktree(ctx, "worktree-refs", [], async (wt) => ({
+        ...(await worktreeRefs(wt.path)),
+        turns: await worktreeTurns(wt.path, wt.owner),
+      })),
   },
 ]
