@@ -5,6 +5,7 @@ import type { Server, ServerWebSocket } from "bun"
 import { admit } from "./admit.ts"
 import { DESTRUCTIVE_CORE, DESTRUCTIVE_VERBS, logDestructive, logDestructiveVerb } from "./audit.ts"
 import { PAIRED_PREFIX as PHONE_PREFIX, WEB_SUBPROTOCOL, offersWebSubprotocol } from "./auth.ts"
+import { batchTabs } from "./batch-tabs.ts"
 import { computerName } from "./computer-name.ts"
 import { taskPusher } from "./feed.ts"
 import { dismissHitsOnlyGates } from "./gates.ts"
@@ -35,6 +36,7 @@ import type { BridgeDeps, Conn, SocketConn } from "./server-types.ts"
 import { authOp } from "./sign-in.ts"
 import { type AttachResult, TerminalForwarder } from "./terminal.ts"
 import { serveThemeBundle } from "./theme-bundle.ts"
+import { subscribeTranscript, unsubscribeTranscript } from "./transcript-subs.ts"
 import { serveWebFile } from "./web-static.ts"
 
 export type { BridgeDeps } from "./server-types.ts"
@@ -135,6 +137,8 @@ async function handle(
     }
     case "task.tabs":
       return { tabs: await ops.tabs(str(a, "taskId")) }
+    case "tasks.tabs":
+      return batchTabs(ops, a)
     case "tab.new":
       return ops.newTab(str(a, "taskId"), newTabRequest(a))
     case "tab.close":
@@ -268,27 +272,10 @@ async function handle(
       deps.rowStatus?.setViewing(conn.viewer, taskId, tabId, viewingFields(a, conn.peer))
       return {}
     }
-    case "transcript.subscribe": {
-      const taskId = str(a, "taskId")
-      const tab = optStr(a, "tab")
-      const cursor = optStr(a, "cursor") ?? null
-      if (!deps.transcripts) return { streaming: false }
-      const key = `${taskId}::${tab ?? ""}`
-      conn.transcriptSubs.get(key)?.()
-      const unsub = deps.transcripts.subscribe({ taskId, tab, cursor }, (update) =>
-        ws.send(pushEvent("transcript.update", update)),
-      )
-      conn.transcriptSubs.set(key, unsub)
-      return { streaming: true }
-    }
-    case "transcript.unsubscribe": {
-      const taskId = str(a, "taskId")
-      const tab = optStr(a, "tab")
-      const key = `${taskId}::${tab ?? ""}`
-      conn.transcriptSubs.get(key)?.()
-      conn.transcriptSubs.delete(key)
-      return {}
-    }
+    case "transcript.subscribe":
+      return subscribeTranscript(deps, ws, a)
+    case "transcript.unsubscribe":
+      return unsubscribeTranscript(ws, a)
     default: {
       const spec = (deps.areaOps ?? AREA_OPS)[req.op]
       if (!spec) throw new BridgeError("UNKNOWN_OP", `unknown op: ${req.op}`)
