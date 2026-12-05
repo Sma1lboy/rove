@@ -30,7 +30,10 @@ export async function enablePush(client: BridgeClient): Promise<PushState> {
     await sub.unsubscribe()
     sub = null
   }
-  sub ??= await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: fromB64url(publicKey) })
+  sub ??= await reg.pushManager.subscribe({
+    userVisibleOnly: true,
+    applicationServerKey: fromB64url(publicKey) as BufferSource,
+  })
   await client.request("push.subscribe", { subscription: sub.toJSON() })
   return "on"
 }

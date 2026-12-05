@@ -291,7 +291,7 @@ export class LocalPortProxy {
       upstream = await this.fetchLoopback(target.port, target.targetPath, {
         method,
         headers,
-        body,
+        body: body as BodyInit | undefined,
         redirect: "manual",
         signal: req.signal,
       })

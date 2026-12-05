@@ -78,7 +78,10 @@ export function relayTransport(tunnel: Tunnel): RelayTransport {
         headers: Object.fromEntries(new Headers(init.headers).entries()),
         body,
       })
-      return new Response(NO_BODY.has(res.status) ? null : res.bytes(), { status: res.status, headers: res.headers })
+      return new Response(NO_BODY.has(res.status) ? null : (res.bytes() as BodyInit), {
+        status: res.status,
+        headers: res.headers,
+      })
     },
     async fetchStream(path: string, init: RelayStreamInit) {
       const bodyBytes =
