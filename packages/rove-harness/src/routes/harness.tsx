@@ -1,11 +1,10 @@
-import { createFileRoute } from "@tanstack/react-router"
 import { useEffect, useState } from "react"
 import { ChatTerminal, type WsStatus } from "../components/ChatTerminal.tsx"
 import { ReplayTerminal } from "../components/ReplayTerminal.tsx"
 import { resolveHarnessRenderer } from "../lib/harness-renderer.ts"
 import { withWebTokenQuery } from "../lib/web-token.ts"
 
-function PtyHarness() {
+export function PtyHarness() {
   const namedRun = new URLSearchParams(window.location.search)
     .get("run")
     ?.replace(/[^a-zA-Z0-9_-]/g, "")
@@ -86,5 +85,3 @@ function PtyHarness() {
     </div>
   )
 }
-
-export const Route = createFileRoute("/harness")({ component: PtyHarness })
