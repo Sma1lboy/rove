@@ -178,7 +178,7 @@ const contentsOf = (capsule: HTMLElement | null, content: HTMLElement | null): E
 function BarContent({ spec }: { spec: PhoneBarSpec }) {
   if (spec.wide)
     return (
-      <span className="flex h-full min-w-0 items-center gap-2 px-3.5 font-mono">
+      <span className="flex h-full min-w-0 items-center gap-2 pr-[17px] pl-[15px] font-mono">
         <span className="flex flex-none text-accent">
           <PlusGlyph />
         </span>
