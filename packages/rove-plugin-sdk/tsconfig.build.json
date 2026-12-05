@@ -2,6 +2,8 @@
   "extends": "./tsconfig.json",
   "compilerOptions": {
     "noEmit": false,
+    "incremental": true,
+    "tsBuildInfoFile": "../../.scratch/tsc-cache/rove-plugin-sdk-build.tsbuildinfo",
     "allowImportingTsExtensions": false,
     "rewriteRelativeImportExtensions": true,
     "outDir": "dist",

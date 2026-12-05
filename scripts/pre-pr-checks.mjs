@@ -34,7 +34,7 @@ export function parseArgs(argv) {
 
 export const DEDICATED = new Set(["@sma1lboy/rove", "rove-harness"])
 export const ALWAYS = ["rove-bridge", "rove-weixin", "rove-lark"]
-const SDK_BUILD_PREFIX = "bun --filter @sma1lboy/rove-plugin-sdk build && "
+const SDK_BUILD_PREFIXES = ["bun --filter @sma1lboy/rove-plugin-sdk build && ", "node scripts/ensure-sdk.mjs && "]
 
 export function missingChangeset(changedFiles, addedFiles) {
   const userFacing = changedFiles.some((f) =>
@@ -104,8 +104,9 @@ export function sdkNeedsBuild(root) {
 }
 
 export function stripSdkBuildPrefix(script) {
-  if (typeof script === "string" && script.startsWith(`${SDK_BUILD_PREFIX}bun `)) {
-    return script.slice(`${SDK_BUILD_PREFIX}bun `.length).trim().split(/\s+/)
+  if (typeof script !== "string") return null
+  for (const prefix of SDK_BUILD_PREFIXES) {
+    if (script.startsWith(`${prefix}bun `)) return script.slice(`${prefix}bun `.length).trim().split(/\s+/)
   }
   return null
 }
