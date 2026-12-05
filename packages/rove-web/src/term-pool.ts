@@ -3,11 +3,22 @@ import { type Notice, type TermHandle, streamKey } from "./term-contract.ts"
 import type { MountOpts } from "./term-mount.ts"
 import { TERM_BOX } from "./ui/shell.ts"
 
-const PARKED_MAX = 8
+const PARKED_MAX = 4
+const PARKED_IDLE_MS = 5 * 60_000
 const SNAPSHOTS_MAX = 32
 const LEAVING_MAX_MS = 3000
 const ADOPT_WITHIN_MS = 100
 const REST_AFTER_MS = 500
+
+let preloaded = false
+
+export function preloadTerminal(): void {
+  if (preloaded) return
+  preloaded = true
+  const warm = () => void import("./term-mount.ts").catch(() => {})
+  if (typeof requestIdleCallback === "function") requestIdleCallback(warm, { timeout: 2500 })
+  else window.setTimeout(warm, 800)
+}
 
 export type TermBinding = Pick<
   MountOpts,
@@ -27,6 +38,8 @@ interface Entry {
   readonly box: HTMLElement
   readonly slot: Slot
   leaving: number | null
+  restTimer: number | null
+  idleTimer: number | null
 }
 
 interface Pool {
@@ -85,8 +98,20 @@ function remember(pool: Pool, key: string, html: string): void {
   }
 }
 
+function clearParkTimers(entry: Entry): void {
+  if (entry.restTimer !== null) {
+    window.clearTimeout(entry.restTimer)
+    entry.restTimer = null
+  }
+  if (entry.idleTimer !== null) {
+    window.clearTimeout(entry.idleTimer)
+    entry.idleTimer = null
+  }
+}
+
 function drop(pool: Pool, entry: Entry, keepSnapshot: boolean): void {
   pool.entries.delete(entry.key)
+  clearParkTimers(entry)
   if (entry.leaving !== null) window.clearTimeout(entry.leaving)
   entry.leaving = null
   if (keepSnapshot) remember(pool, entry.key, entry.handle.snapshot())
@@ -125,6 +150,7 @@ export async function leaseTerminal(
     const { slot, handle, box } = parked
     slot.parkedAt = null
     slot.binding = binding
+    clearParkTimers(parked)
     if (parked.leaving !== null) {
       window.clearTimeout(parked.leaving)
       parked.leaving = null
@@ -184,7 +210,7 @@ export async function leaseTerminal(
       },
     }
   }
-  const leased: Entry = { key, handle, box, slot, leaving: null }
+  const leased: Entry = { key, handle, box, slot, leaving: null, restTimer: null, idleTimer: null }
   entry = leased
   pool.entries.set(key, leased)
   return { handle, release: () => park(pool, leased) }
@@ -200,7 +226,15 @@ function park(pool: Pool, entry: Entry): void {
   parkingLot().append(entry.box)
   pool.left = entry
   evict(pool)
-  window.setTimeout(() => rest(pool, entry), REST_AFTER_MS)
+  if (pool.entries.get(entry.key) !== entry) return
+  entry.restTimer = window.setTimeout(() => {
+    entry.restTimer = null
+    rest(pool, entry)
+  }, REST_AFTER_MS)
+  entry.idleTimer = window.setTimeout(() => {
+    entry.idleTimer = null
+    if (pool.entries.get(entry.key) === entry && entry.slot.parkedAt !== null) drop(pool, entry, true)
+  }, PARKED_IDLE_MS)
 }
 
 function rest(pool: Pool, entry: Entry): void {

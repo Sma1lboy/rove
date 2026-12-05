@@ -11,8 +11,16 @@ import { Mark } from "./ui/glyph.tsx"
 import { PEEK, PEEK_CHOICES, PEEK_FIELD, PEEK_QUESTION, PEEK_REPLY, PEEK_TAIL } from "./ui/inbox-peek.ts"
 
 const REFRESH_MS = 2000
+const BOTTOM_SLACK_PX = 24
 
 export type PeekMode = "reply" | "menu" | "gate" | "readonly"
+
+function sameTail(a: PeekTail, b: PeekTail): boolean {
+  if (a === b) return true
+  if (!Array.isArray(a) || !Array.isArray(b) || a.length !== b.length) return false
+  for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false
+  return true
+}
 
 function useTail(model: AppModel, taskId: string, tabId: string | null): { lines: PeekTail; refresh: () => void } {
   const [lines, setLines] = useState<PeekTail>(null)
@@ -23,18 +31,30 @@ function useTail(model: AppModel, taskId: string, tabId: string | null): { lines
     let live = true
     let timer = 0
     const poll = async () => {
+      if (typeof document !== "undefined" && document.hidden) return
       try {
         const next = await readTail(model.client, taskId, tabId)
-        if (live) setLines(next)
+        if (live) setLines((cur) => (sameTail(cur, next) ? cur : next))
       } catch {
         if (live) setLines((cur) => nextPeekTail(cur, "failed"))
       }
       if (live) timer = window.setTimeout(poll, REFRESH_MS)
     }
+    const onVisibility = () => {
+      if (document.hidden) {
+        window.clearTimeout(timer)
+        timer = 0
+        return
+      }
+      window.clearTimeout(timer)
+      void poll()
+    }
+    document.addEventListener("visibilitychange", onVisibility)
     void poll()
     return () => {
       live = false
       window.clearTimeout(timer)
+      document.removeEventListener("visibilitychange", onVisibility)
     }
   }, [model, taskId, tabId, tick])
   return { lines, refresh: () => setTick((n) => n + 1) }
@@ -52,13 +72,14 @@ export function InboxPeek(props: {
   const { model, taskId, tabId, mode, gate } = props
   const { lines, refresh } = useTail(model, taskId, tabId)
   const tail = useRef<HTMLPreElement>(null)
+  const pinned = useRef(true)
   const [text, setText] = useState("")
   const [busy, setBusy] = useState(false)
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: lines is the trigger
   useEffect(() => {
     const el = tail.current
-    if (el) el.scrollTop = el.scrollHeight
+    if (el && pinned.current) el.scrollTop = el.scrollHeight
   }, [lines])
 
   const run = async (act: () => Promise<boolean>) => {
@@ -85,7 +106,15 @@ export function InboxPeek(props: {
     <div className={PEEK}>
       {gate && <p className={PEEK_QUESTION}>{gate.question}</p>}
       {tabId && (
-        <pre ref={tail} className={PEEK_TAIL} data-peek-lines={PEEK_LINES}>
+        <pre
+          ref={tail}
+          className={PEEK_TAIL}
+          data-peek-lines={PEEK_LINES}
+          onScroll={(e) => {
+            const el = e.currentTarget
+            pinned.current = el.scrollHeight - el.scrollTop - el.clientHeight <= BOTTOM_SLACK_PX
+          }}
+        >
           {lines === null
             ? "…"
             : lines === "unreadable"

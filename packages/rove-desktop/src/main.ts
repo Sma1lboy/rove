@@ -301,7 +301,7 @@ async function chooseBinary(): Promise<string | null> {
 }
 
 async function boot(): Promise<void> {
-  let bin = findRove(binFile())
+  let bin = await findRove(binFile())
   log(bin ? `rove: ${bin}` : "rove: not found")
   if (!bin) {
     setup ??= openSetup({ find: () => findRove(binFile()), choose: chooseBinary, log })

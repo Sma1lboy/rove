@@ -53,6 +53,7 @@ import { SidePanel } from "./side-panel.tsx"
 import { useSkillStatus } from "./skill-status.ts"
 import { StatusBar } from "./status-bar.tsx"
 import { useStore } from "./store.ts"
+import { preloadTerminal } from "./term-pool.ts"
 import { ThemePackageBoundary, ThemePackageErrorBanner } from "./theme-package/boundaries.tsx"
 import { SlotExtrasProvider, ThemeSlot } from "./theme-package/declarative.tsx"
 import { packageView, showPackageView } from "./theme-package/package-view.ts"
@@ -104,6 +105,7 @@ function Shell({ model }: { model: AppModel }) {
   }, [hello, model.client])
   useEffect(() => {
     if (!hello) return
+    preloadTerminal()
     void maybeAskLegacyAdopt(model).then(() => maybeNudgeConnectors(model))
   }, [hello, model])
   usePluginChords(model)
