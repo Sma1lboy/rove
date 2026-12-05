@@ -1,5 +1,14 @@
 # rove-weixin
 
+## 0.0.82
+
+### Patch Changes
+
+- Updated dependencies [[`a327b93`](https://github.com/Sma1lboy/rove/commit/a327b9391be61a8fb988524c32e29e7c810214fb), [`be44e63`](https://github.com/Sma1lboy/rove/commit/be44e63e968800bedb8a73f9a73d111f9ec61a68), [`a54b0d0`](https://github.com/Sma1lboy/rove/commit/a54b0d0b60afe7f1f5bfe2ec7b6a0753ed9a4259), [`132fd2e`](https://github.com/Sma1lboy/rove/commit/132fd2e3aede06bf71d58205a2238ff0f26bb0e8), [`3df4d83`](https://github.com/Sma1lboy/rove/commit/3df4d837bfed4bb898fda096688f3c01635e888e), [`0d5d1bf`](https://github.com/Sma1lboy/rove/commit/0d5d1bfc8bc393729db8d6d9068c7a04c03b0185), [`d43ab23`](https://github.com/Sma1lboy/rove/commit/d43ab23221769df9ecf23ff53c1da7075b64ffe4), [`650ba77`](https://github.com/Sma1lboy/rove/commit/650ba77b43505da5acaf69b32c79287d6326f071), [`7eb7708`](https://github.com/Sma1lboy/rove/commit/7eb770825f4aa0abadfe42055d2cb52426965b09), [`f51828a`](https://github.com/Sma1lboy/rove/commit/f51828a4185ba74843a91d73504750cab9b85b0b), [`4afabbf`](https://github.com/Sma1lboy/rove/commit/4afabbf96f8ed5822bd4f8415abe5fff950a5b3d), [`6ffc985`](https://github.com/Sma1lboy/rove/commit/6ffc985a1ce0f13e447547ee914afe708b548439), [`969a881`](https://github.com/Sma1lboy/rove/commit/969a881a623581ca134dc4242394460bb00b90aa), [`d674b3b`](https://github.com/Sma1lboy/rove/commit/d674b3bc04e55e0aa950e0f3498ba77dccdd6628), [`0bdac44`](https://github.com/Sma1lboy/rove/commit/0bdac4418a8999be3418b8bd167c8ba1dd2b4732), [`7b85951`](https://github.com/Sma1lboy/rove/commit/7b8595111590a9f5586e958098f52d9ff0a92abb), [`7f65dbb`](https://github.com/Sma1lboy/rove/commit/7f65dbb45670415e8fc11bf647694fb882b637b9), [`a84b308`](https://github.com/Sma1lboy/rove/commit/a84b308f15d716460c07eb2b093d1d219faed67b), [`9821deb`](https://github.com/Sma1lboy/rove/commit/9821debb688494ff842a6f8bc65cca6bce09e91a), [`b15bb2b`](https://github.com/Sma1lboy/rove/commit/b15bb2be06c32d589895d797e824aa95fed8ed5c), [`361af85`](https://github.com/Sma1lboy/rove/commit/361af85a95680dd21739151806473582fc05a6cf), [`743d261`](https://github.com/Sma1lboy/rove/commit/743d26191312eb540ba6d613d0626e8060a94cd5)]:
+  - @sma1lboy/rove@0.9.321
+  - @sma1lboy/rove-api@0.0.12
+  - @sma1lboy/rove-core@0.0.12
+
 ## 0.0.81
 
 ### Patch Changes
