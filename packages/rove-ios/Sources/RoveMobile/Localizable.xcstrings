@@ -538,6 +538,16 @@
         }
       }
     },
+    "Add ({count})" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "添加 ({count})"
+          }
+        }
+      }
+    },
     "Add files" : {
       "localizations" : {
         "zh-Hans" : {

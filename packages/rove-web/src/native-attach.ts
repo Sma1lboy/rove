@@ -15,6 +15,7 @@ export interface NativeAttachLabels {
   readonly openSettings: string
   readonly selectMore: string
   readonly noCamera: string
+  readonly addCount: string
   readonly close: string
 }
 
@@ -89,6 +90,7 @@ export function attachLabels(): NativeAttachLabels {
     openSettings: t("layout.attachOpenSettings"),
     selectMore: t("layout.attachSelectMore"),
     noCamera: t("layout.attachNoCamera"),
+    addCount: t("layout.attachAddCount"),
     close: t("dialog.close"),
   }
 }
