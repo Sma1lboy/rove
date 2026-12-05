@@ -1,8 +1,7 @@
-import type { DaemonRpc } from "@sma1lboy/rove-core/client/daemon-session.ts"
+import { type DaemonRpc, resolveActiveTaskId } from "@sma1lboy/rove-core/client/daemon-session.ts"
 import { roveApiInvocation } from "@sma1lboy/rove-core/engine/interactive-command.ts"
 import { taskCwd } from "@sma1lboy/rove-core/orchestrator/task-tree.ts"
 import { deriveTitleFromPrompt } from "@sma1lboy/rove-core/orchestrator/title.ts"
-import { taskEngineArgv } from "@sma1lboy/rove-core/tabs/tab-snapshot.ts"
 import type { VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
 import { type SkipVerdict, deliveryFooter } from "@sma1lboy/rove-daemon/daemon/contracts"
 import type { IssueStatus } from "@sma1lboy/rove-daemon/daemon/issues-store"
@@ -22,14 +21,13 @@ import { F } from "./flags.ts"
 import { daemonOf, simpleRpc, taskToActOn } from "./handler-helpers.ts"
 import { markGateAnswersDelivered, takeOwedGateAnswers } from "./handlers-gates.ts"
 import { assertQueueFlags, queueIfBusy } from "./handlers-queue.ts"
-import { readRunnability } from "./handlers-runnability.ts"
 import { handoffBrief } from "./handoff-brief.ts"
 import { replaceDeadTab } from "./handoff-replace.ts"
-import { filterTaskList, listFields, listFilters, projectTasks } from "./list-filter.ts"
 import { ptyScopeOf } from "./pty-scope.ts"
-import { resolveActiveTaskId } from "./runtime.ts"
 import { awaitingChoiceError, tabsAwaitingChoice } from "./send-menu-guard.ts"
 import { ApiError, type VerbContext, type VerbSpec, helpStep, promptMayHaveLanded } from "./types.ts"
+export { getTask } from "./verb-get-task.ts"
+export { list } from "./verb-list.ts"
 
 export async function issueUpdate(ctx: VerbContext): Promise<unknown> {
   const title = ctx.args.str("title")
@@ -346,34 +344,6 @@ export async function note(ctx: VerbContext): Promise<unknown> {
   const taskId = ctx.args.require("task-id")
   const text = ctx.args.require("text")
   return await daemon.request("note.file", { taskId, text })
-}
-
-export async function getTask(ctx: VerbContext): Promise<unknown> {
-  const daemon = daemonOf(ctx)
-  const taskId = ctx.args.require("task-id")
-  const res = await daemon.request<{ task: SerializedTask }>("task.get", { taskId })
-  const { tabs, running } = await ctx.runtime.taskTabs(
-    taskId,
-    taskEngineArgv(res.task),
-    await ptyScopeOf(daemon, res.task),
-  )
-  const runnability = await readRunnability(daemon, taskId)
-  return { task: res.task, running, tabs, ...(runnability ? { runnability } : {}) }
-}
-
-export async function list(ctx: VerbContext): Promise<unknown> {
-  const daemon = daemonOf(ctx)
-  const local = await daemon.request<{ tasks: SerializedTask[] }>("task.list")
-  const { mergeTaskList } = await import("@sma1lboy/rove-core/machines/api-merge.ts")
-  const all = ctx.caller.cli ? await mergeTaskList(local) : local
-  const wantArchived = ctx.args.bool("archived") ?? false
-  const merged = { ...all, tasks: (all.tasks ?? []).filter((task) => (task.archived === true) === wantArchived) }
-  const filters = listFilters(ctx)
-  const fields = listFields(ctx)
-  const result = filters ? { ...merged, ...(await filterTaskList(ctx, daemon, merged.tasks ?? [], filters)) } : merged
-  if (!result.tasks) return result
-  const tasks = result.tasks.map((t) => (t.extraRepos?.length ? { ...t, repoCount: t.extraRepos.length + 1 } : t))
-  return { ...result, tasks: fields ? projectTasks(tasks, fields) : tasks }
 }
 
 export async function setActive(ctx: VerbContext): Promise<unknown> {

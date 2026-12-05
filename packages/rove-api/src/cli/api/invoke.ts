@@ -1,143 +1,40 @@
-import type { DaemonRpc } from "@sma1lboy/rove-core/client/daemon-session.ts"
 import { ensurePluginEnginesLoaded } from "@sma1lboy/rove-core/engine/plugin-engines.ts"
-import { errorMessage } from "@sma1lboy/rove-core/lib/error-message.ts"
-import { REPO_HAS_NO_COMMITS_CODE, REPO_HAS_NO_COMMITS_HINT } from "@sma1lboy/rove-core/orchestrator/errors.ts"
-import {
-  type ApiEnvelope,
-  type ApiErrorBody,
-  type ApiParams,
-  ROVE_API_VERSION,
-} from "@sma1lboy/rove-daemon/daemon/protocol"
-import { REPEAT_SEP, VerbArgs, parseFlags, validateAgainstSpec } from "./flags.ts"
+import type { ApiEnvelope, ApiParams } from "@sma1lboy/rove-daemon/daemon/protocol"
+import { parseFlags, validateAgainstSpec } from "./flags.ts"
 import { flagsToApiParams } from "./forward-cli.ts"
 import { normalizeWebArgv } from "./handlers-web.ts"
-import { defaultApiRuntime } from "./runtime.ts"
 import {
-  type ApiCaller,
-  ApiError,
-  type ApiRuntime,
-  type FlagSpec,
-  type Flags,
-  type VerbSpec,
-  cliCaller,
-  requireVerbInstalled,
-  splitDaemonCode,
-} from "./types.ts"
+  DAEMON_UNREACHABLE_MESSAGE,
+  type VerbDeps,
+  type VerbInput,
+  booleanFlagsOf,
+  callVerb,
+  errorBody,
+  errorEnvelope,
+  isDaemonUnreachable,
+  knownFlagsOf,
+  paramsToFlags,
+  repeatableFlagsOf,
+  successEnvelope,
+  toApiError,
+} from "./invoke-core.ts"
+import { ApiError, cliCaller } from "./types.ts"
 import { findVerb, unknownVerbError } from "./verbs.ts"
 
-export type VerbInput = { readonly argv: readonly string[] } | { readonly params: ApiParams }
-
-export interface VerbDeps {
-  readonly client: DaemonRpc | null
-  readonly runtime?: ApiRuntime
-  readonly caller?: ApiCaller
+export {
+  DAEMON_UNREACHABLE_MESSAGE,
+  booleanFlagsOf,
+  callVerb,
+  errorBody,
+  errorEnvelope,
+  isDaemonUnreachable,
+  knownFlagsOf,
+  paramsToFlags,
+  repeatableFlagsOf,
+  successEnvelope,
+  toApiError,
 }
-
-export const DAEMON_UNREACHABLE_MESSAGE =
-  "the rove daemon is not answering (restarting or stopped); nothing was changed, try again in a moment"
-
-export function isDaemonUnreachable(err: unknown): boolean {
-  if (!err || typeof err !== "object" || !("code" in err)) return false
-  if (err.code === "DAEMON_UNREACHABLE") return true
-  return "syscall" in err && err.syscall === "connect" && (err.code === "ENOENT" || err.code === "ECONNREFUSED")
-}
-
-export function toApiError(err: unknown): ApiError {
-  if (err instanceof ApiError) return err
-  if (isDaemonUnreachable(err)) return new ApiError(DAEMON_UNREACHABLE_MESSAGE, "DAEMON_UNREACHABLE")
-  const message = errorMessage(err)
-  if (/task not found/i.test(message)) {
-    return new ApiError(message, "TASK_NOT_FOUND", {
-      hint: "that task id does not exist (deleted or mistyped) — list live tasks and retry with a real id",
-      nextCommandArgs: ["api", "list"],
-    })
-  }
-  if (/unknown daemon request:/i.test(message)) return versionSkewError(message)
-  const coded = splitDaemonCode(message)
-  if (coded?.code === REPO_HAS_NO_COMMITS_CODE) {
-    return new ApiError(coded.rest, coded.code, { hint: REPO_HAS_NO_COMMITS_HINT })
-  }
-  if (coded) return new ApiError(coded.rest, coded.code)
-  return new ApiError(message, "RPC_ERROR")
-}
-
-function versionSkewError(message: string): ApiError {
-  return new ApiError(message, "DAEMON_VERSION_SKEW", {
-    hint: "the running daemon is a different build than this CLI, so it does not serve this verb — restart the daemon to pick up this build, then retry (if the verb is gone for good, `rove api schema` lists what this daemon actually serves)",
-    nextCommandArgs: ["daemon", "restart"],
-  })
-}
-
-export function errorBody(err: ApiError): ApiErrorBody {
-  return { message: err.message, code: err.code, ...err.data }
-}
-
-export function successEnvelope(result: unknown): ApiEnvelope {
-  return { apiVersion: ROVE_API_VERSION, ok: true, result }
-}
-
-export function errorEnvelope(err: unknown): ApiEnvelope {
-  return { apiVersion: ROVE_API_VERSION, ok: false, error: errorBody(toApiError(err)) }
-}
-
-function flagText(name: string, spec: FlagSpec | undefined, value: ApiParams[string]): string {
-  const type = spec?.type
-  if (typeof value === "string") return value
-  if (spec?.repeatable && Array.isArray(value) && value.every((item) => typeof item === "string")) {
-    return value.join(REPEAT_SEP)
-  }
-  if (typeof value === "boolean" && (type === "bool" || type === undefined)) return String(value)
-  if (typeof value === "number" && (type === "int" || type === "uint" || type === undefined)) return String(value)
-  if (Array.isArray(value) && (type === "csv" || type === undefined)) {
-    if (!value.every((item) => typeof item === "string" && !item.includes(","))) {
-      throw new ApiError(`param ${name} must be a list of strings without ","`, "BAD_FLAG")
-    }
-    return value.join(",")
-  }
-  throw new ApiError(`param ${name} does not fit its ${type} flag`, "BAD_FLAG")
-}
-
-export function paramsToFlags(verb: VerbSpec, params: ApiParams): Flags {
-  const flags: Flags = new Map()
-  for (const [name, value] of Object.entries(params)) {
-    flags.set(
-      name,
-      flagText(
-        name,
-        verb.flags.find((f) => f.name === name),
-        value,
-      ),
-    )
-  }
-  return flags
-}
-
-export function booleanFlagsOf(verb: VerbSpec): ReadonlySet<string> {
-  return new Set(verb.flags.filter((f) => f.type === "bool").map((f) => f.name))
-}
-
-export function repeatableFlagsOf(verb: VerbSpec): ReadonlySet<string> {
-  return new Set(verb.flags.filter((f) => f.repeatable).map((f) => f.name))
-}
-
-export function knownFlagsOf(verb: VerbSpec): ReadonlySet<string> {
-  return new Set(verb.flags.map((f) => f.name))
-}
-
-export async function callVerb(verb: VerbSpec, flags: Flags, deps: VerbDeps): Promise<unknown> {
-  requireVerbInstalled(verb)
-  const caller = deps.caller ?? cliCaller()
-  try {
-    return await verb.handler({
-      args: new VerbArgs(verb, flags, caller),
-      caller,
-      client: deps.client,
-      runtime: deps.runtime ?? defaultApiRuntime,
-    })
-  } catch (err) {
-    throw toApiError(err)
-  }
-}
+export type { VerbDeps, VerbInput }
 
 export async function runVerb(verbName: string, input: VerbInput, deps: VerbDeps): Promise<unknown> {
   ensurePluginEnginesLoaded()
