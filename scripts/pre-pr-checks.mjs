@@ -56,6 +56,7 @@ export function parseArgs(argv) {
     wsl: true,
     suitesOnly: false,
     touchedFile: null,
+    watch: false,
   }
   for (let i = 0; i < argv.length; i++) {
     const [flag, inline] = argv[i].split(/=(.*)/s)
@@ -66,6 +67,7 @@ export function parseArgs(argv) {
     else if (flag === "--no-cache") opts.cache = false
     else if (flag === "--no-wsl") opts.wsl = false
     else if (flag === "--suites-only") opts.suitesOnly = true
+    else if (flag === "--watch") opts.watch = true
     else if (flag === "--touched-file") opts.touchedFile = value()
     else if (flag === "--base") opts.base = value()
     else if (flag === "--body-file") opts.bodyFile = value()
