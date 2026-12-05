@@ -34,6 +34,7 @@ How `rove api` formats JSON responses, sets exit codes, and reports structured e
 | `INBOUND_DENIED` | Remote machine inbound policy refused verb |
 | `PUSH_FAILED` | Branch push failed during `publish` or `land` |
 | `MACHINE_VERSION_SKEW` | Remote Rove predates forwarded verbs |
+| `SESSION_MOVE_FORWARDED` | `session-move` run through another machine instead of the one that registered both ends |
 | `MISSING_TARGET` | No `--task-id`, calling session, or active task |
 | `NO_REPLY_ADDRESS` | Bare `send` with no recorded `dispatcher` |
 | `NOT_RATE_LIMITED` | `resume-quota` on non-rate-limited task |
