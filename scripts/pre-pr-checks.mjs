@@ -10,6 +10,7 @@ export function parseArgs(argv) {
     quick: false,
     full: false,
     fetch: true,
+    cache: true,
     jobs: Math.max(4, Math.floor(availableParallelism() / 2)),
     wsl: true,
     suitesOnly: false,
@@ -21,6 +22,7 @@ export function parseArgs(argv) {
     if (flag === "--quick") opts.quick = true
     else if (flag === "--full") opts.full = true
     else if (flag === "--no-fetch") opts.fetch = false
+    else if (flag === "--no-cache") opts.cache = false
     else if (flag === "--no-wsl") opts.wsl = false
     else if (flag === "--suites-only") opts.suitesOnly = true
     else if (flag === "--touched-file") opts.touchedFile = value()
