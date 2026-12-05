@@ -127,6 +127,10 @@ Only `ROVE_*` variables are read:
 | `ROVE_HOOK_DEBUG=1` | Print engine-hook errors to stderr |
 | `ROVE_TMUX_SHIM=1` / `0` | Turn the [tmux shim](#tmux-shim) on or off for engines launched from this environment; outranks `terminal.tmuxShim` |
 
+## `rove` inside engine sessions
+
+On macOS and Linux, an engine session started by an installed Rove gets `~/.rove/bin` at the front of `PATH`. The `rove` there is a small `sh` script that runs this install's `rove-run.js` on Bun directly, skipping the Node launcher npm installs (about 28 ms less CPU per call). Rove rewrites it when the install moves. If the recorded Bun or `rove-run.js` is gone, the script drops `~/.rove/bin` from `PATH` and runs the `rove` found there, so output stays the same. A source checkout and Windows get no script.
+
 ## tmux shim
 
 Some tools open panes by calling `tmux` when `$TMUX` is set, for example agent teams that run each teammate in its own pane. Set `terminal.tmuxShim` to `true` (or `ROVE_TMUX_SHIM=1`) and engine sessions started afterwards get a `tmux` command that opens those panes as Rove split panes instead, so you don't need a real tmux inside Rove.
