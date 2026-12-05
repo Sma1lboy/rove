@@ -112,10 +112,10 @@ describe("SpotlightManager", () => {
     writeRel(wtA, "live/after-ignored.txt", "synced\n")
     await vi.waitFor(() => {
       expect(existsRel(repo, "live/after-ignored.txt")).toBe(true)
+      expect(mgr.status({ repo }).spotlight?.syncCount ?? 0).toBeGreaterThan(countBeforeIgnored)
     })
     expect(existsRel(repo, "node_modules/other/x.js")).toBe(false)
     expect(existsRel(repo, "temp.log")).toBe(false)
-    expect(mgr.status({ repo }).spotlight?.syncCount ?? 0).toBeGreaterThan(countBeforeIgnored)
 
     const disabled = await mgr.disable({ repo })
     expect(disabled.active).toBe(false)
