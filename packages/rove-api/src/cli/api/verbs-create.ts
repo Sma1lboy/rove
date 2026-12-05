@@ -149,6 +149,13 @@ export const CREATE_VERBS: readonly VerbSpec[] = [
           "Model for the FIRST session and every rebuild, in the engine's own spelling (claude alias/full id, codex slug, pi/omp pattern or provider/id) — passed verbatim, so `engine-list`'s `models` are suggestions, not a closed list. Rejected (BAD_MODEL) on an engine that declares no model flag; with --agents, every engine in the plan must.",
       },
       {
+        name: "profile",
+        type: "string",
+        placeholder: "NAME",
+        description:
+          "Named engine profile from `engineProfiles.<name>` in state.json: isolates the engine's config directory under `~/.rove/profiles/<vendor>/<name>/`, symlinks declared shared subdirectories (such as skills/plugins), merges base JSON settings without touching credentials, and exports declared env vars. Validated against the resolved engine (PROFILE_NOT_FOUND / PROFILE_VENDOR_MISMATCH) and persisted on the task for restarts and revives.",
+      },
+      {
         name: "count",
         type: "int",
         placeholder: "N",

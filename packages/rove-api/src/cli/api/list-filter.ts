@@ -98,6 +98,7 @@ const TASK_FIELDS = {
   modelEffort: true,
   model: true,
   tier: true,
+  profile: true,
   groupId: true,
   observedLanguage: true,
   deletion: true,

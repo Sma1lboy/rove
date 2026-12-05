@@ -274,6 +274,7 @@ export function deserializeTask(s: SerializedTask): Task {
     modelEffort: s.modelEffort,
     model: s.model,
     tier: s.tier,
+    ...(s.profile ? { profile: s.profile } : {}),
     groupId: s.groupId,
     observedLanguage: s.observedLanguage,
     deletion: s.deletion,

@@ -102,6 +102,7 @@ export function replaceDeadTab(
       command: task.command,
       modelEffort: task.modelEffort,
       model: task.model,
+      ...(task.profile ? { profile: task.profile } : {}),
       repo: task.repo,
     }
     try {

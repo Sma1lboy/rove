@@ -88,6 +88,7 @@ export const TAB_REVIVE_VERB: VerbSpec = {
         command: task.command,
         modelEffort: task.modelEffort,
         model: task.model,
+        ...(task.profile ? { profile: task.profile } : {}),
         repo: task.repo,
       },
       tabId,

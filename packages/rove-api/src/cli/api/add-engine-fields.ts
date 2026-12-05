@@ -9,8 +9,13 @@ import {
 } from "@sma1lboy/rove-core/engine/auto-routing.ts"
 import { protocolEntry, resolveCommandProtocol } from "@sma1lboy/rove-core/engine/engine-presets.ts"
 import { detectEngineStatus } from "@sma1lboy/rove-core/engine/engine-status.ts"
-import type { VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
-import { assertEngineAcceptsEffort, assertEngineAcceptsModel, engineListIds } from "./handlers-engines.ts"
+import { DEFAULT_VENDOR, type VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
+import {
+  assertEngineAcceptsEffort,
+  assertEngineAcceptsModel,
+  assertEngineAcceptsProfile,
+  engineListIds,
+} from "./handlers-engines.ts"
 import { ApiError, type VerbContext, helpStep } from "./types.ts"
 
 export interface EngineChoice {
@@ -30,6 +35,7 @@ export function enginePayload(
   effort?: string,
   model?: string,
   tier?: string,
+  profile?: string,
 ): Record<string, string> {
   return {
     ...(choice.command ? { command: choice.command } : {}),
@@ -37,6 +43,7 @@ export function enginePayload(
     ...(effort ? { effort } : {}),
     ...(model ? { model } : {}),
     ...(tier ? { tier } : {}),
+    ...(profile ? { profile } : {}),
   }
 }
 
@@ -45,6 +52,7 @@ export interface EngineFields {
   readonly effort?: string
   readonly model?: string
   readonly tier?: string
+  readonly profile?: string
 }
 
 export interface TierOutcome {
@@ -164,6 +172,18 @@ export function effortFor(ctx: VerbContext, engines: readonly VendorId[]): strin
   return level
 }
 
+export function profileFor(ctx: VerbContext, engines: readonly VendorId[]): string | undefined {
+  const raw = ctx.args.str("profile")
+  if (raw === undefined) return undefined
+  const profile = raw.trim()
+  const targets = engines.length > 0 ? new Set(engines) : new Set<VendorId>([DEFAULT_VENDOR])
+  let canonical = profile
+  for (const engine of targets) {
+    canonical = assertEngineAcceptsProfile(engine, profile, ["api", "engine-list"])
+  }
+  return canonical
+}
+
 export function foreignModelWarnings(engines: readonly VendorId[], model: string | undefined): string[] {
   if (!model) return []
   return [...new Set(engines)]
@@ -179,11 +199,13 @@ export function launchedEngine(task: {
   readonly command?: string
   readonly model?: string
   readonly modelEffort?: string
+  readonly profile?: string
 }): Record<string, string | null> {
   return {
     vendor: task.vendor ?? null,
     command: task.command ?? null,
     model: task.model ?? null,
     effort: task.modelEffort ?? null,
+    ...(task.profile ? { profile: task.profile } : {}),
   }
 }

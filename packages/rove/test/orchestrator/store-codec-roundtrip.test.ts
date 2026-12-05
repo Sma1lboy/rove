@@ -51,6 +51,7 @@ const FULL_TASK: DeepRequired<Omit<Task, "origin" | "repoId" | "workspace">> & {
   modelEffort: "high",
   model: "opus",
   tier: "standard",
+  profile: "work",
   groupId: "01ARZ3NDEKTSV4RRFFQ69G5FB0",
   deletion: {
     phase: "error",

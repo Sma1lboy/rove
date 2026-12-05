@@ -50,6 +50,10 @@ export function promptAttachmentsDir(): string {
   return join(roveStateDir(), "attachments")
 }
 
+export function engineProfilesDir(): string {
+  return join(roveStateDir(), "profiles")
+}
+
 export function remoteControlSocketPath(host: string, user: string, port?: number): string {
   const hash = createHash("sha1")
     .update(`${user}@${host}:${port ?? 22}`)

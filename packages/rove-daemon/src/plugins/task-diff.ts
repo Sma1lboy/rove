@@ -11,6 +11,7 @@ const WATCHED_FIELDS = [
   "modelEffort",
   "model",
   "tier",
+  "profile",
   "linkedWorkItem",
   "noProject",
 ] as const

@@ -37,6 +37,48 @@ Each session has its own worktree and branch. Additional tabs in the same sessio
 
 **Session titles:** a session starts named after your first message. Later renames (`rove api update --title`, UI rename, or a changed terminal title from the engine) take precedence.
 
+## Engine profiles
+
+Define named profiles under `engineProfiles` in `~/.config/rove/state.json` to switch accounts or environment overrides on the same engine without wrapper scripts:
+
+```json
+{
+  "engineProfiles": {
+    "work": {
+      "vendor": "claude",
+      "description": "Work account",
+      "env": {
+        "ANTHROPIC_BASE_URL": "https://proxy.corp.example"
+      },
+      "settings": {
+        "model": "opus"
+      }
+    },
+    "codex-team": {
+      "vendor": "codex",
+      "env": {
+        "OPENAI_ORG_ID": "org-123"
+      }
+    }
+  }
+}
+```
+
+Pass `--profile <name>` when creating a session, and inspect configured profiles per engine with `engine-list`:
+
+```bash
+rove api engine-list --pretty
+rove api add --repo "$PWD" --command claude --profile work --prompt "audit auth flow"
+```
+
+Before launching, Rove idempotently materializes `<ROVE_HOME>/.rove/profiles/<vendor>/<name>/`:
+
+- **Isolated config directory:** exports the engine's declared config-directory variable (such as `CLAUDE_CONFIG_DIR` for `claude` or `CODEX_HOME` for `codex`) alongside any `env` entries declared on the profile. Account login state stays isolated inside that profile directory.
+- **Shared capabilities:** symlinks declared subdirectories from the engine's default config directory (for example `skills/` and `plugins/` for `claude`, or `skills/` for `codex`) when the source exists and the profile has not created its own copy.
+- **Non-destructive JSON settings merge:** shallow-merges declared JSON files (such as `settings.json` for `claude` or `hooks.json` for `codex`) from the default config directory into the profile directory via atomic temp-file rename. Profile-local keys and `engineProfiles.<name>.settings` overrides win; account credential files are never copied or overwritten.
+
+The chosen profile is persisted on the task metadata (`.task.profile`) and reused across session restarts and `tab-revive`. Unknown profiles fail with `PROFILE_NOT_FOUND`; passing a profile configured for another engine fails with `PROFILE_VENDOR_MISMATCH`.
+
 ## In this section
 
 - [Pick an engine](ENGINES-PICKING.md)

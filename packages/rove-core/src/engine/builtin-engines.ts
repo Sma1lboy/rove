@@ -86,6 +86,12 @@ export const BUILTIN_ENGINES: Record<BuiltinVendorId, EngineRegistryEntry> = {
     },
     foreignModel: isOpenAiFamilyModel,
     gatewayEnv: ({ baseUrl, token }) => ({ ANTHROPIC_BASE_URL: baseUrl, ANTHROPIC_API_KEY: token }),
+    profileConfig: {
+      configDirEnvVar: "CLAUDE_CONFIG_DIR",
+      defaultSourceDir: (deps) => vendorConfigHome("claude", deps),
+      sharedSubdirs: ["skills", "plugins"],
+      mergeJsonFiles: ["settings.json"],
+    },
     history: claudeHistoryReader,
     detectAccount: (deps) => detectClaudeAccount(deps),
     versionArgs: ["--version"],
@@ -150,6 +156,12 @@ export const BUILTIN_ENGINES: Record<BuiltinVendorId, EngineRegistryEntry> = {
     },
     foreignModel: isClaudeFamilyModel,
     gatewayEnv: ({ baseUrl, token }) => ({ OPENAI_BASE_URL: `${baseUrl}/v1`, OPENAI_API_KEY: token }),
+    profileConfig: {
+      configDirEnvVar: "CODEX_HOME",
+      defaultSourceDir: (deps) => vendorConfigHome("codex", deps),
+      sharedSubdirs: ["skills"],
+      mergeJsonFiles: ["hooks.json"],
+    },
     errorLine: /^\s*■\s+\S/,
     history: codexHistoryReader,
 
@@ -208,6 +220,11 @@ export const BUILTIN_ENGINES: Record<BuiltinVendorId, EngineRegistryEntry> = {
     versionArgs: ["--version"],
     createHookAdapter: () => new CopilotHookAdapter(),
     skillsDir: () => skillsDirUnder(vendorConfigHome("copilot")),
+    profileConfig: {
+      configDirEnvVar: "COPILOT_HOME",
+      defaultSourceDir: (deps) => vendorConfigHome("copilot", deps),
+      sharedSubdirs: ["skills"],
+    },
     createTurnDetector: () => new UnknownTurnDetector("copilot"),
     trustWorktree: trustCopilotWorktree,
     screenManifest: COPILOT_SCREEN_MANIFEST,
@@ -226,6 +243,10 @@ export const BUILTIN_ENGINES: Record<BuiltinVendorId, EngineRegistryEntry> = {
     detectAccount: (deps) => detectKimiAccount(deps),
     createHookAdapter: () => new KimiHookAdapter(),
     skillsDir: () => (existsSync(vendorConfigHome("kimi")) ? join(homedir(), ".agents", "skills") : null),
+    profileConfig: {
+      configDirEnvVar: "KIMI_CODE_HOME",
+      defaultSourceDir: (deps) => vendorConfigHome("kimi", deps),
+    },
     createTurnDetector: () => new UnknownTurnDetector("kimi"),
     sessionIdentity: {
       sessionControlFlags: ["-S", "--session", "-c", "--continue"],
@@ -246,6 +267,11 @@ export const BUILTIN_ENGINES: Record<BuiltinVendorId, EngineRegistryEntry> = {
     history: piHistoryReader,
     createHookAdapter: () => new PiFamilyHookAdapter("pi"),
     skillsDir: () => skillsDirUnder(vendorAgentDir("pi")),
+    profileConfig: {
+      configDirEnvVar: "PI_CODING_AGENT_DIR",
+      defaultSourceDir: (deps) => vendorAgentDir("pi", deps),
+      sharedSubdirs: ["skills"],
+    },
     createTurnDetector: () => new UnknownTurnDetector("pi"),
     capabilities: piCapabilities,
     identity: piIdentity,
@@ -274,6 +300,10 @@ export const BUILTIN_ENGINES: Record<BuiltinVendorId, EngineRegistryEntry> = {
     modelArgv: (base, model) => [...base, `--model=${model}`],
     history: ompHistoryReader,
     createHookAdapter: () => new PiFamilyHookAdapter("omp"),
+    profileConfig: {
+      configDirEnvVar: "PI_CODING_AGENT_DIR",
+      defaultSourceDir: (deps) => vendorAgentDir("omp", deps),
+    },
     createTurnDetector: () => new UnknownTurnDetector("omp"),
     capabilities: ompCapabilities,
     identity: ompIdentity,

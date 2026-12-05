@@ -75,6 +75,7 @@ export interface TerminalTabsProps {
   command: readonly string[]
   vendor: VendorId
   modelEffort?: string
+  profile?: string
   onEditorTabReady?: (open: (command: readonly string[], label: string) => void) => void
   onEngineSendReady?: (send: (text: string) => boolean) => void
   onEnginePasteReady?: (paste: (text: string) => boolean) => void
@@ -169,6 +170,7 @@ export function TerminalTabs(props: TerminalTabsProps): ReactNode {
         id: props.taskId,
         kind: props.taskKind,
         vendor: tab.vendor ?? props.vendor,
+        ...(props.profile && (!tab.vendor || tab.vendor === props.vendor) ? { profile: props.profile } : {}),
         repo: props.repo,
         repos: props.repos,
       },

@@ -29,6 +29,7 @@ export interface OpenDirectoryTaskInput {
   readonly title?: string
   readonly model?: string
   readonly modelEffort?: string
+  readonly profile?: string
   readonly routine?: TaskRoutineLink
   readonly workspace?: TaskWorkspace
 }
@@ -67,6 +68,7 @@ export async function createTaskRow(deps: CreateDeps, input: CreateTaskInput): P
     ...(input.modelEffort ? { modelEffort: input.modelEffort } : {}),
     ...(input.model?.trim() ? { model: input.model.trim() } : {}),
     ...(input.tier?.trim() ? { tier: input.tier.trim() } : {}),
+    ...(input.profile?.trim() ? { profile: input.profile.trim() } : {}),
     ...(input.groupId ? { groupId: input.groupId } : {}),
     ...(input.dispatcher ? { dispatcher: input.dispatcher } : {}),
     ...(parentTaskId ? { parentTaskId } : {}),
@@ -99,6 +101,7 @@ export async function openDirectoryTaskRow(deps: StoreDeps, input: OpenDirectory
     ...(input.workspace ? { workspace: input.workspace } : {}),
     ...(input.modelEffort ? { modelEffort: input.modelEffort } : {}),
     ...(input.model?.trim() ? { model: input.model.trim() } : {}),
+    ...(input.profile?.trim() ? { profile: input.profile.trim() } : {}),
     vendor: input.vendor ?? resolvePreferredVendor(),
   })
 }

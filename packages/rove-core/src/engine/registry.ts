@@ -33,6 +33,14 @@ import {
 } from "./terminal-title.ts"
 import type { EngineTurnDetector } from "./turn-detector.ts"
 import { UnknownTurnDetector } from "./turn-detector.ts"
+import type { VendorHomeDeps } from "./vendor-home.ts"
+
+export interface EngineProfileSpec {
+  readonly configDirEnvVar: string
+  readonly defaultSourceDir: (deps?: VendorHomeDeps) => string
+  readonly sharedSubdirs?: readonly string[]
+  readonly mergeJsonFiles?: readonly string[]
+}
 
 export interface EngineHistoryReader {
   listSessionIdsForWorktree(worktree: string): Promise<readonly string[]>
@@ -105,6 +113,7 @@ export interface EngineRegistryEntry {
   readonly gatewayEnv?: (gateway: { readonly baseUrl: string; readonly token: string }) => Readonly<
     Record<string, string>
   >
+  readonly profileConfig?: EngineProfileSpec
 }
 
 export { EMPTY_HISTORY }

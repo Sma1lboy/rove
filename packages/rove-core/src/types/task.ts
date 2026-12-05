@@ -91,6 +91,7 @@ export interface Task {
   readonly modelEffort?: string
   readonly model?: string
   readonly tier?: string
+  readonly profile?: string
   readonly groupId?: string
   readonly observedLanguage?: ObservedLanguage
   readonly deletion?: TaskDeletionState

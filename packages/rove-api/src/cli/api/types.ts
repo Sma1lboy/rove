@@ -136,6 +136,7 @@ export interface PromptTarget {
   readonly command?: string
   readonly modelEffort?: string
   readonly model?: string
+  readonly profile?: string
   readonly repo?: string
   readonly multiRepo?: boolean
   readonly tab?: string

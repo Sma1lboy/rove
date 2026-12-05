@@ -40,6 +40,7 @@ export interface RespawnTaskContext {
   readonly command?: string
   readonly modelEffort?: string
   readonly model?: string
+  readonly profile?: string
   readonly repos?: readonly TaskRepoView[]
 }
 
@@ -68,6 +69,7 @@ export function restoredTabLaunch(
       id: task.id,
       kind: task.kind === "task" ? "task" : "dir",
       vendor: tab.vendor ?? task.vendor,
+      ...(task.profile && (!tab.vendor || tab.vendor === task.vendor) ? { profile: task.profile } : {}),
       repo: task.repo,
       repos: task.repos,
     },

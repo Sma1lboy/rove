@@ -46,6 +46,7 @@ export interface ChildRowFields {
   readonly modelEffort?: string
   readonly model?: string
   readonly tier?: string
+  readonly profile?: string
   readonly groupId?: string
 }
 
@@ -64,6 +65,7 @@ export function sharedChildRow(parent: Task, workspace: string, fields: ChildRow
     ...(fields.modelEffort ? { modelEffort: fields.modelEffort } : {}),
     ...(fields.model ? { model: fields.model } : {}),
     ...(fields.tier ? { tier: fields.tier } : {}),
+    ...(fields.profile ? { profile: fields.profile } : {}),
     ...(fields.groupId ? { groupId: fields.groupId } : {}),
     ...(fields.dispatcher ? { dispatcher: fields.dispatcher } : {}),
     ...(parent.kind === "task" && parent.baseRef ? { baseRef: parent.baseRef } : {}),
@@ -97,6 +99,7 @@ export async function spawnChildTaskRow(deps: SpawnChildDeps, input: SpawnChildI
     modelEffort: input.modelEffort,
     model: input.model,
     tier: input.tier,
+    profile: input.profile ?? (inherit ? parent.profile : undefined),
     groupId: input.groupId,
   }
 
@@ -130,6 +133,7 @@ export async function spawnChildTaskRow(deps: SpawnChildDeps, input: SpawnChildI
     modelEffort: common.modelEffort,
     model: common.model,
     tier: common.tier,
+    profile: common.profile,
     groupId: common.groupId,
     branch: input.branch,
     worktreeName: input.worktreeName,

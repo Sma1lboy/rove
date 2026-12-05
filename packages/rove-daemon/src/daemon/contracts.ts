@@ -160,6 +160,7 @@ export interface DaemonTask {
   readonly modelEffort?: string
   readonly model?: string
   readonly tier?: string
+  readonly profile?: string
   readonly groupId?: string
   readonly deletion?: TaskDeletionState
   readonly quotaResume?: TaskQuotaResumeState
@@ -212,6 +213,7 @@ export interface DaemonOrchestrator extends CheckpointOrchestrator {
     modelEffort?: string
     model?: string
     tier?: string
+    profile?: string
     groupId?: string
     dispatcher?: TaskDispatcher
     routine?: TaskRoutineLink
@@ -229,6 +231,7 @@ export interface DaemonOrchestrator extends CheckpointOrchestrator {
     title?: string
     model?: string
     modelEffort?: string
+    profile?: string
     routine?: TaskRoutineLink
   }): Promise<DaemonTask>
   moveTaskToProject(id: string, repo: string | null): Promise<{ repo: string | null; moved: readonly string[] }>

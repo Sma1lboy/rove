@@ -247,6 +247,7 @@ async function sendNow(ctx: VerbContext, rollback: ReplaceRollback): Promise<unk
         command: res.task.command,
         modelEffort: res.task.modelEffort,
         model: res.task.model,
+        ...(res.task.profile ? { profile: res.task.profile } : {}),
         repo: res.task.repo,
         ...(res.task.extraRepos?.length || res.task.sharesWorkspaceOf ? { multiRepo: true } : {}),
         tab,
