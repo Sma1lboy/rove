@@ -3,6 +3,7 @@ import { constants, accessSync, existsSync, readFileSync, readdirSync, writeFile
 import { createServer } from "node:net"
 import { homedir } from "node:os"
 import { delimiter, dirname, join } from "node:path"
+import { wrapSpawnWithDisclaim } from "./disclaim"
 
 const WINDOWS = process.platform === "win32"
 
@@ -70,7 +71,8 @@ export function findRove(savedPathFile: string): string | null {
 function fromLoginShell(): string | null {
   const shell = process.env.SHELL || "/bin/zsh"
   try {
-    const found = spawnSync(shell, ["-lc", "command -v rove"], { encoding: "utf8", timeout: 5_000 })
+    const wrapped = wrapSpawnWithDisclaim(shell, ["-lc", "command -v rove"])
+    const found = spawnSync(wrapped.command, wrapped.args, { encoding: "utf8", timeout: 5_000 })
     const path = found.stdout.trim().split("\n").pop()?.trim()
     return path && isExecutable(path) ? path : null
   } catch {
@@ -81,7 +83,8 @@ function fromLoginShell(): string | null {
 function launch(bin: string, args: string[], env: NodeJS.ProcessEnv): ChildProcess {
   const stdio: ["ignore", "pipe", "pipe"] = ["ignore", "pipe", "pipe"]
   if (WINDOWS && /\.(cmd|bat)$/i.test(bin)) return spawn(`"${bin}"`, args, { stdio, env, shell: true })
-  return spawn(bin, args, { stdio, env })
+  const wrapped = wrapSpawnWithDisclaim(bin, args, { env })
+  return spawn(wrapped.command, wrapped.args, { stdio, env })
 }
 
 export function rememberRove(savedPathFile: string, path: string): void {

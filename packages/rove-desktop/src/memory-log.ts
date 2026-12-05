@@ -2,6 +2,7 @@ import { execFile } from "node:child_process"
 import { appendFileSync, renameSync, statSync } from "node:fs"
 import { readFile } from "node:fs/promises"
 import type { ProcessMetric } from "electron"
+import { wrapSpawnWithDisclaim } from "./disclaim"
 
 const MAX_BYTES = 5 * 1024 * 1024
 const FIRST_SAMPLE_MS = 5_000
@@ -81,10 +82,9 @@ export function parseMacFootprintSummary(stdout: string): string | null {
 
 export async function gpuFootprintSummary(pid: number): Promise<string | null> {
   if (process.platform !== "darwin") return null
+  const wrapped = wrapSpawnWithDisclaim("footprint", ["-p", String(pid)])
   const stdout = await new Promise<string>((resolve) => {
-    execFile("footprint", ["-p", String(pid)], { encoding: "utf8", timeout: 10_000 }, (_err, text) =>
-      resolve(text ?? ""),
-    )
+    execFile(wrapped.command, wrapped.args, { encoding: "utf8", timeout: 10_000 }, (_err, text) => resolve(text ?? ""))
   })
   return parseMacFootprintSummary(stdout)
 }
@@ -158,8 +158,11 @@ async function chargedMb(pids: number[]): Promise<Map<number, number>> {
   if (pids.length === 0) return out
   if (process.platform === "darwin") {
     const args = ["-l", "1", "-stats", "pid,mem", ...pids.flatMap((pid) => ["-pid", String(pid)])]
+    const wrapped = wrapSpawnWithDisclaim("top", args)
     const stdout = await new Promise<string>((resolve) => {
-      execFile("top", args, { encoding: "utf8", timeout: 10_000 }, (_err, text) => resolve(text ?? ""))
+      execFile(wrapped.command, wrapped.args, { encoding: "utf8", timeout: 10_000 }, (_err, text) =>
+        resolve(text ?? ""),
+      )
     })
     return parseMacTopMem(stdout)
   }
