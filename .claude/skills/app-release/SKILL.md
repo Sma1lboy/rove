@@ -40,6 +40,7 @@ bun scripts/asc.ts status             # waits nothing; shows store version state
 
 - **iPhone-only is set on the target.** xcodegen's target default overrides the project-level `TARGETED_DEVICE_FAMILY`, so it is `"1"` under the target in `project.yml`. A universal build makes Apple demand iPad 13" screenshots, and once released the device family can only grow.
 - **China mainland is excluded** from availability: it needs a generative-AI filing and ICP. Adding CHN back makes the review submission fail on App Compliance forms.
+- **App Groups are set up in the developer portal by hand.** `group.run.rove.app` is registered there and assigned to `run.rove.app` and `run.rove.app.widgets`. The App Store Connect API has no App Group endpoint and Xcode's API-key signing fails with "Authentication failed" when a group is missing, so a new group or a new extension bundle ID means a visit to developer.apple.com (Identifiers) first.
 - Age rating has a question set that changes: a 409 like "socialMedia required" means a new field to add, not a wrong answer.
 - From April 2027 uploads need the iOS 27 SDK (Xcode warns at upload).
 
