@@ -113,6 +113,15 @@ describe("pty host self-termination when its owner is gone", () => {
     expect(await stoppedWithin(3000)).toBe(true)
   })
 
+  it("a close() during the host's own shutdown waits for that shutdown to finish", async () => {
+    const server = await bootHost()
+    const first = server.close()
+    await server.close()
+    expect(existsSync(socketPath)).toBe(false)
+    expect(existsSync(pidPath)).toBe(false)
+    await first
+  })
+
   it("STAYS UP for an attached sandbox: pidfile still ours, sessions live", async () => {
     await bootHost()
     const client = await connect()
