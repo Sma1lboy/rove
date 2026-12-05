@@ -49,11 +49,13 @@ import type { IssuesStore } from "./issues-store.ts"
 import type { NotesStore } from "./notes-store.ts"
 import { defaultPtyHostSocketPath } from "./paths.ts"
 import type { PromptQueue } from "./prompt-queue.ts"
+import { isForeignDaemonHome } from "./protocol-compat.ts"
 import {
   CHANNEL_NAMES,
   DAEMON_PROTOCOL_VERSION,
   type DaemonError,
   type DaemonRequestName,
+  FOREIGN_HOME_STOP_REFUSED,
   MIN_COMPATIBLE_PROTOCOL_VERSION,
   ROVE_API_VERSION,
   isProtocolCompatible,
@@ -228,6 +230,16 @@ export function createDaemonHandlerRegistry(): ReadonlyMap<DaemonRequestName, Da
       name: "daemon.stop",
       async handle(payload, ctx) {
         const reason = parseDaemonStopReason(payload.reason) === "restart" ? "restart" : "stop"
+        const callerHome = typeof payload.homeDir === "string" ? payload.homeDir : ""
+        if (callerHome && isForeignDaemonHome(ctx.daemon.homeDir, callerHome)) {
+          logDaemonInfo("lifecycle", `daemon.stop refused: client #${ctx.clientId} uses home ${callerHome}`)
+          throw Object.assign(
+            new Error(
+              `this daemon serves ${ctx.daemon.homeDir}, but the caller uses ${callerHome}; refusing to stop it. ROVE_DAEMON_SOCKET_PATH points outside ROVE_HOME_DIR — unset it`,
+            ),
+            { name: FOREIGN_HOME_STOP_REFUSED },
+          )
+        }
         logDaemonInfo("lifecycle", `daemon.stop (${reason}) requested by client #${ctx.clientId}`)
         await ctx.daemon.stopSoon(reason)
         return {}

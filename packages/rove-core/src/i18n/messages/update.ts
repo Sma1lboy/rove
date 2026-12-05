@@ -64,6 +64,10 @@ export const en = {
     installGone:
       "This Rove was installed from a directory that no longer exists, so it cannot relaunch itself. Reinstall with `npm install -g @sma1lboy/rove`.",
   },
+  unresponsive: {
+    title: "✕ DAEMON NOT ANSWERING",
+    hint: "the daemon is running but has stopped answering; Rove keeps retrying and will not replace it on its own. Run `rove daemon restart` from a shell",
+  },
   staleInstall: {
     title: "✕ ROVE INSTALL IS GONE",
     hint: "this Rove is running from an install that no longer exists on disk, so it cannot start a daemon. Reinstall (`npm install -g @sma1lboy/rove`) and relaunch Rove",
@@ -147,6 +151,10 @@ export const zh: typeof en = {
     relaunching: "rove：正在以已安装的版本重新启动……",
     alreadyCurrent: "Rove 与 daemon 已经是同一个版本 —— 无需刷新。",
     installGone: "当前 Rove 的安装目录已不存在，无法重新启动自身。请运行 `npm install -g @sma1lboy/rove` 重新安装。",
+  },
+  unresponsive: {
+    title: "✕ DAEMON 没有响应",
+    hint: "daemon 进程还在，但已不再响应；Rove 会继续重试，不会自行替换它。请在终端运行 `rove daemon restart`",
   },
   staleInstall: {
     title: "✕ ROVE 安装已不存在",

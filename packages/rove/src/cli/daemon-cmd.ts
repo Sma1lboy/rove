@@ -12,8 +12,15 @@ import { CURRENT_VERSION } from "@sma1lboy/rove-core/version.ts"
 import { RoveDaemonClient } from "@sma1lboy/rove-daemon/client"
 import { daemonSpawnReason, restartDaemon } from "@sma1lboy/rove-daemon/client/daemon-process"
 import { installDaemonCrashHandlers, logDaemonError, logDaemonInfo } from "@sma1lboy/rove-daemon/daemon/crash-log"
+import { foreignHomeMessage, foreignHomeOf } from "@sma1lboy/rove-daemon/daemon/lifecycle"
 import { rotateLogIfNeeded } from "@sma1lboy/rove-daemon/daemon/log-rotate"
-import { defaultDaemonLogPath, defaultDaemonPidPath, defaultDaemonSocketPath } from "@sma1lboy/rove-daemon/daemon/paths"
+import {
+  defaultDaemonLogPath,
+  defaultDaemonPidPath,
+  defaultDaemonSocketPath,
+  resolveDaemonHomeDir,
+} from "@sma1lboy/rove-daemon/daemon/paths"
+import { FOREIGN_HOME_STOP_REFUSED } from "@sma1lboy/rove-daemon/daemon/protocol"
 import { dropParentAgentSession } from "@sma1lboy/rove-daemon/daemon/pty-env"
 import { readPidFile, startDaemonServer } from "@sma1lboy/rove-daemon/daemon/server"
 import { startChatConnectors } from "../connectors/registry.ts"
@@ -127,9 +134,20 @@ export async function runDaemonSubcommand(argv: readonly string[]): Promise<void
     const client = new RoveDaemonClient(socketPath)
     let requested = false
     try {
-      await client.request("daemon.stop")
+      const foreign = await foreignHomeOf(client)
+      if (foreign !== null) {
+        console.error(`${CLI_NAME} daemon: ${foreignHomeMessage(foreign, socketPath)}`)
+        process.exitCode = 1
+        return
+      }
+      await client.request("daemon.stop", { homeDir: resolveDaemonHomeDir() })
       requested = true
-    } catch {
+    } catch (err) {
+      if (err instanceof Error && err.name === FOREIGN_HOME_STOP_REFUSED) {
+        console.error(`${CLI_NAME} daemon: ${err.message}`)
+        process.exitCode = 1
+        return
+      }
       console.log(`${CLI_NAME} daemon: no daemon running at ${socketPath}`)
     } finally {
       client.close()

@@ -103,6 +103,7 @@ export class RemoteOrchestrator {
   private readonly keybindingsRevAcc = createStateCell<number | null>(null)
   private readonly connectionStateAcc = createStateCell<DaemonConnectionState>("online", "orchestrator.connection")
   private readonly staleInstallAcc = createStateCell<string | null>(null)
+  private readonly unresponsiveAcc = createStateCell<string | null>(null)
   private readonly ensureReachable: () => Promise<unknown>
   private readonly role: SubscribeRole
   private readonly cellPixelSize: CellPixelSize | null
@@ -130,6 +131,7 @@ export class RemoteOrchestrator {
       init: () => this.init(),
       shouldLogAttempt: shouldLogReconnectAttempt,
       onFatal: (err) => this.staleInstallAcc.set(err instanceof Error ? err.message : String(err)),
+      onUnresponsive: this.unresponsiveAcc.set,
     })
     this.tabs = new TabsChannel(client)
     this.rowStatus = new RowStatusChannel(client)
@@ -219,6 +221,10 @@ export class RemoteOrchestrator {
 
   staleInstallSignal(): ReadableState<string | null> {
     return this.staleInstallAcc
+  }
+
+  unresponsiveDaemonSignal(): ReadableState<string | null> {
+    return this.unresponsiveAcc
   }
 
   dispose(): void {
