@@ -1,10 +1,7 @@
 import type { DaemonRpc } from "@sma1lboy/rove-core/client/daemon-session.ts"
 import { sessionProtocol } from "@sma1lboy/rove-core/engine/engine-presets.ts"
-import {
-  type EngineHistoryReader,
-  protocolEntry,
-  supportsStructuredHistory,
-} from "@sma1lboy/rove-core/engine/registry.ts"
+import { structuredHistoryReader } from "@sma1lboy/rove-core/engine/history-loaders.ts"
+import type { EngineHistoryReader } from "@sma1lboy/rove-core/engine/registry.ts"
 import { readTabsSnapshot, taskEngineArgv } from "@sma1lboy/rove-core/tabs/tab-snapshot.ts"
 import type { Message } from "@sma1lboy/rove-core/types/engine.ts"
 import type { VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
@@ -53,10 +50,12 @@ export interface PinnedHistory {
   readonly sessionId: string
 }
 
+type TabHistory = PinnedHistory | FallbackReason | null
+
 export interface ReadOutputDeps {
   readonly history: EngineHistoryReader | null
-  tabHistory(tab: string): PinnedHistory | FallbackReason | null
-  ownHistory?(): PinnedHistory | FallbackReason | null
+  tabHistory(tab: string): TabHistory | Promise<TabHistory>
+  ownHistory?(): TabHistory | Promise<TabHistory>
   peekTerminal(tab: string | undefined, sinceOffset?: number): Promise<TerminalPeekPage | null | "host-unreachable">
 }
 
@@ -272,13 +271,14 @@ async function continueTerminal(
   }
 }
 
-function snapshotTabHistory(task: SerializedTask, tabId: string | undefined): PinnedHistory | FallbackReason | null {
+async function snapshotTabHistory(task: SerializedTask, tabId: string | undefined): Promise<TabHistory> {
   const tabs = readTabsSnapshot(task.id)?.tabs ?? []
   const tab = tabId ? tabs.find((t) => t.id === tabId) : canonicalEngineTab(tabs)
   if (!tab || tab.kind !== "engine") return null
   const vendor = tab.vendor ?? (task.vendor as VendorId | undefined)
-  if (!vendor || !supportsStructuredHistory(sessionProtocol(vendor))) return "engine_unsupported"
-  return tab.sessionId ? { reader: protocolEntry(vendor).history, sessionId: tab.sessionId } : "history_missing"
+  const reader = vendor ? await structuredHistoryReader(sessionProtocol(vendor)) : null
+  if (!reader) return "engine_unsupported"
+  return tab.sessionId ? { reader, sessionId: tab.sessionId } : "history_missing"
 }
 
 async function sharesDirectory(daemon: DaemonRpc, task: SerializedTask): Promise<boolean> {
@@ -309,7 +309,7 @@ async function handleReadOutput(ctx: VerbContext): Promise<unknown> {
   const engineBin = vendor || task.command ? taskEngineArgv(task)[0] : undefined
   const tab = ctx.args.str("tab")
   const deps: ReadOutputDeps = {
-    history: vendor && supportsStructuredHistory(sessionProtocol(vendor)) ? protocolEntry(vendor).history : null,
+    history: vendor ? await structuredHistoryReader(sessionProtocol(vendor)) : null,
     tabHistory: (tabId) => snapshotTabHistory(task, tabId),
     ownHistory: () => snapshotTabHistory(task, alias?.tabId),
     peekTerminal: async (tabId, sinceOffset) => {

@@ -1,7 +1,13 @@
 import { unlink } from "node:fs/promises"
 import type { EngineHistory, Message } from "@sma1lboy/rove-core/types/engine.ts"
 import { parseRolloutRaw } from "./history-parse"
-import { type HistoryDeps, defaultHistoryDeps, findLatestRolloutForWorktree, findRolloutFile } from "./session-files"
+import {
+  type HistoryDeps,
+  defaultHistoryDeps,
+  findLatestRolloutForWorktree,
+  findRolloutFile,
+  listSessionIdsForWorktree,
+} from "./session-files"
 
 export { deriveCodexUsageMetrics, parseJsonl } from "./history-parse"
 export {
@@ -13,6 +19,7 @@ export {
   listSessionIdsForWorktree,
   rolloutCwd,
 } from "./session-files"
+import type { EngineHistoryReader } from "../registry.ts"
 
 export async function latestTranscriptMtimeForWorktree(
   worktree: string,
@@ -52,4 +59,12 @@ export async function deleteHistory(sessionId: string, deps: HistoryDeps = defau
     if ((err as NodeJS.ErrnoException).code === "ENOENT") return
     throw err
   }
+}
+
+export const codexHistoryReader: EngineHistoryReader = {
+  listSessionIdsForWorktree: (worktree) => listSessionIdsForWorktree(worktree),
+  readHistory: (sessionId) => readHistory(sessionId),
+  readUsageSnapshot: async (sessionId) => (await readHistoryWithMetrics(sessionId)).usageMetrics,
+  transcriptPath: async (sessionId) => (await findRolloutFile(sessionId)) ?? null,
+  latestTranscriptMtimeForWorktree: (worktree) => latestTranscriptMtimeForWorktree(worktree),
 }
