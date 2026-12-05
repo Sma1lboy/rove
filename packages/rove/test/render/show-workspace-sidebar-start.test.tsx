@@ -1,5 +1,8 @@
 /** @jsxImportSource @opentui/react */
 import { afterEach, describe, expect, it, spyOn } from "bun:test"
+import { mkdtempSync } from "node:fs"
+import { tmpdir } from "node:os"
+import { join } from "node:path"
 import { RemoteOrchestrator } from "@sma1lboy/rove-client/client/remote-orchestrator.ts"
 import * as engines from "@sma1lboy/rove-core/engine/account-detect.ts"
 import { type Task, toTaskId } from "@sma1lboy/rove-core/types/task.ts"
@@ -11,6 +14,7 @@ import { requestNewTab, reviveEmptiedTabs, takeNewTab } from "../../src/tui-reac
 import { defaultShell } from "../../src/tui/panes/terminal/pty-types"
 import { act, renderComponent, waitForFrameText } from "./harness"
 
+const checkout = mkdtempSync(join(tmpdir(), "rove-sidebar-start-"))
 const restore: (() => void)[] = []
 afterEach(() => {
   for (const reset of restore.splice(0)) reset()
@@ -24,8 +28,8 @@ async function startFromSidebar(action: "shell" | "continue", timing: Timing) {
     id,
     kind: "dir",
     title: "Checkout",
-    repo: "/tmp/checkout",
-    worktreePath: "/tmp/checkout",
+    repo: checkout,
+    worktreePath: checkout,
     branch: "",
     status: "in_progress",
     vendor: "claude",
