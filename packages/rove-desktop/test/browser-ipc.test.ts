@@ -121,6 +121,45 @@ describe("browser-ipc", () => {
       error: { code: "UNKNOWN_METHOD", message: 'unsupported browser IPC method "bogus"' },
     })
   })
+
+  test("handles abrupt client disconnect during async work and closes immediately with idle clients", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "rove-desktop-ipc-"))
+    dirs.push(dir)
+    const socketPath = join(dir, "browser.sock")
+    let release!: () => void
+    const gate = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    const handler: BrowserIpcHandler = {
+      listTabs: () => ({ tabs: [], activeTabId: null }),
+      newTab: () => ({ id: "b-1", url: "", owner: "agent" }),
+      closeTab: (id) => ({ closed: true, id }),
+      focusTab: (id) => ({ id }),
+      handoffTab: () => ({ id: "b-1" }),
+      navigate: () => ({ id: "b-1" }),
+      snap: async () => {
+        await gate
+        return { id: "b-1", text: "", nodes: [] }
+      },
+      eval: () => ({ id: "b-1", value: null }),
+      batch: () => ({ id: "b-1", ok: true, completed: 0, total: 0, results: [] }),
+      fetch: () => ({ id: "b-1", url: "", status: 200, ok: true, body: "" }),
+    }
+    const server = await startBrowserIpcServer(handler, { socketPath })
+
+    const abrupt = createConnection(socketPath)
+    await new Promise<void>((resolve) => abrupt.once("connect", resolve))
+    abrupt.write(`${JSON.stringify({ id: "1", method: "snap" })}\n`)
+    abrupt.destroy()
+    release()
+
+    const idle = createConnection(socketPath)
+    await new Promise<void>((resolve) => idle.once("connect", resolve))
+    idle.on("error", () => {})
+
+    await server.close()
+    idle.destroy()
+  })
 })
 
 describe("browser-protocol", () => {

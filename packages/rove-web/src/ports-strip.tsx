@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
+import { everyVisible } from "./every-visible.ts"
 import { t, useLocale } from "./i18n/index.ts"
 import { approveProxyPort } from "./local-proxy-client.ts"
 import type { AppModel } from "./model.ts"
@@ -15,6 +16,14 @@ export interface PagePort {
 
 const POLL_MS = 5000
 
+function samePorts(a: readonly PagePort[], b: readonly PagePort[]): boolean {
+  if (a.length !== b.length) return false
+  for (let i = 0; i < a.length; i++) {
+    if (a[i]?.port !== b[i]?.port || a[i]?.url !== b[i]?.url || a[i]?.command !== b[i]?.command) return false
+  }
+  return true
+}
+
 export function usePagePorts(model: AppModel, taskId: string): PagePort[] {
   const [ports, setPorts] = useState<PagePort[]>([])
   useEffect(() => {
@@ -22,14 +31,14 @@ export function usePagePorts(model: AppModel, taskId: string): PagePort[] {
     let live = true
     const read = () =>
       model.client.request<{ ports: PagePort[] }>("browser.ports", { taskId }).then(
-        (res) => live && setPorts(res.ports),
+        (res) => live && setPorts((prev) => (samePorts(prev, res.ports) ? prev : res.ports)),
         () => {},
       )
     void read()
-    const timer = window.setInterval(() => void read(), POLL_MS)
+    const stop = everyVisible(POLL_MS, () => void read())
     return () => {
       live = false
-      window.clearInterval(timer)
+      stop()
     }
   }, [model, taskId])
   return ports

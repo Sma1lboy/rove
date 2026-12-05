@@ -1,0 +1,113 @@
+import { WebContentsView } from "electron"
+import type { AutomationTab } from "./browser-automation"
+import { type BrowserBounds, type BrowserOwner, type BrowserTabInfo, validateBrowserUrl } from "./browser-protocol"
+
+export const BROWSER_PARTITION = "persist:rove-browser"
+
+export interface ManagedTab extends AutomationTab {
+  readonly view: WebContentsView
+  panelKey?: string
+  taskId?: string
+  owner: BrowserOwner
+  handoffReason?: string
+  handoffAt?: number
+  visible: boolean
+  bounds: BrowserBounds
+  loading: boolean
+}
+
+export function tabInfoOf(tab: ManagedTab, activeId: string | null): BrowserTabInfo {
+  const wc = tab.view.webContents
+  const destroyed = wc.isDestroyed()
+  return {
+    id: tab.id,
+    ...(tab.panelKey ? { panelKey: tab.panelKey } : {}),
+    ...(tab.taskId ? { taskId: tab.taskId } : {}),
+    url: destroyed ? "" : wc.getURL(),
+    title: destroyed ? "" : wc.getTitle(),
+    loading: tab.loading,
+    canGoBack: destroyed ? false : wc.navigationHistory.canGoBack(),
+    canGoForward: destroyed ? false : wc.navigationHistory.canGoForward(),
+    visible: tab.visible,
+    active: activeId === tab.id,
+    owner: tab.owner,
+    ...(tab.handoffReason ? { handoffReason: tab.handoffReason } : {}),
+    ...(tab.handoffAt !== undefined ? { handoffAt: tab.handoffAt } : {}),
+  }
+}
+
+export function createManagedTab(
+  opts: {
+    readonly id: string
+    readonly panelKey?: string
+    readonly taskId?: string
+    readonly owner: BrowserOwner
+  },
+  hooks: {
+    readonly bridgeOrigin: () => string | null
+    readonly log: (message: string) => void
+    readonly onState: (tab: ManagedTab) => void
+    readonly onDestroyed: (tab: ManagedTab) => void
+  },
+): ManagedTab {
+  const view = new WebContentsView({
+    webPreferences: {
+      partition: BROWSER_PARTITION,
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true,
+      spellcheck: true,
+    },
+  })
+  view.setBackgroundColor("#141413")
+  view.setBounds({ x: 0, y: 0, width: 1280, height: 800 })
+  const tab: ManagedTab = {
+    id: opts.id,
+    view,
+    webContents: view.webContents,
+    refs: new Map(),
+    ...(opts.panelKey ? { panelKey: opts.panelKey } : {}),
+    ...(opts.taskId ? { taskId: opts.taskId } : {}),
+    owner: opts.owner,
+    visible: false,
+    bounds: { x: 0, y: 0, width: 0, height: 0 },
+    loading: false,
+  }
+  const wc = view.webContents
+  wc.setWindowOpenHandler(({ url }) => {
+    try {
+      const valid = validateBrowserUrl(url, hooks.bridgeOrigin())
+      void wc.loadURL(valid.href)
+    } catch {}
+    return { action: "deny" }
+  })
+  wc.on("will-navigate", (event, url) => {
+    try {
+      validateBrowserUrl(url, hooks.bridgeOrigin())
+    } catch {
+      event.preventDefault()
+    }
+  })
+  wc.on("did-start-loading", () => {
+    tab.loading = true
+    hooks.onState(tab)
+  })
+  wc.on("did-stop-loading", () => {
+    tab.loading = false
+    hooks.onState(tab)
+  })
+  wc.on("did-navigate", () => {
+    tab.refs = new Map()
+    hooks.onState(tab)
+  })
+  wc.on("did-navigate-in-page", () => hooks.onState(tab))
+  wc.on("page-title-updated", () => hooks.onState(tab))
+  wc.on("did-fail-load", (_e, code, description, failedUrl, isMainFrame) => {
+    if (!isMainFrame || code === -3) return
+    tab.loading = false
+    hooks.log(`browser ${opts.id} load failed (${code}): ${description} ${failedUrl}`)
+    hooks.onState(tab)
+  })
+  wc.once("destroyed", () => hooks.onDestroyed(tab))
+  return tab
+}

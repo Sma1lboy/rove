@@ -56,7 +56,7 @@ export interface Setup {
 }
 
 export function openSetup(deps: {
-  find: () => string | null
+  find: () => Promise<string | null> | string | null
   choose: () => Promise<string | null>
   log: (message: string) => void
 }): Setup {
@@ -98,16 +98,19 @@ export function openSetup(deps: {
     const print = (chunk: string) => show("busy", "Installing Rove…", plain(chunk))
     child.stdout.setEncoding("utf8").on("data", print)
     child.stderr.setEncoding("utf8").on("data", print)
-    const finish = (problem: string | null) => {
+    const finish = async (problem: string | null) => {
       if (!busy) return
       busy = false
-      const bin = problem === null ? deps.find() : null
+      const bin = problem === null ? await deps.find() : null
       deps.log(`install: ${problem ?? (bin ? `found ${bin}` : "finished, rove not found")}`)
       if (bin) return found(bin)
       show("failed", problem ?? "The installer finished, but the rove program is still not where the app looks for it.")
     }
-    child.once("error", (err) => finish(`The installer could not start: ${err.message}`))
-    child.once("close", (code) => finish(code === 0 ? null : `The installer stopped with an error (exit ${code}).`))
+    child.once("error", (err) => void finish(`The installer could not start: ${err.message}`))
+    child.once(
+      "close",
+      (code) => void finish(code === 0 ? null : `The installer stopped with an error (exit ${code}).`),
+    )
   }
 
   win.webContents.on("will-navigate", (event, url) => {

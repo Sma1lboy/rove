@@ -192,7 +192,11 @@ export async function startBrowserIpcServer(
     }
   }
 
+  const sockets = new Set<Socket>()
   const onSocket = (socket: Socket) => {
+    sockets.add(socket)
+    socket.on("error", () => {})
+    socket.once("close", () => sockets.delete(socket))
     socket.setEncoding("utf8")
     let buffer = ""
     socket.on("data", (chunk: string) => {
@@ -230,6 +234,8 @@ export async function startBrowserIpcServer(
   return {
     socketPath,
     async close() {
+      for (const socket of sockets) socket.destroy()
+      sockets.clear()
       await new Promise<void>((resolve) => server.close(() => resolve()))
       if (!isWindowsPipe(socketPath) && existsSync(socketPath)) {
         try {

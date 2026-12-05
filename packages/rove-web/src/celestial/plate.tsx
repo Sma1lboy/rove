@@ -12,7 +12,13 @@ const TOKEN = ["", "--color-subtle", "--color-muted", "--color-ink", "--color-ac
 const FRAMES = { orbit: orbitFrame, rings: ringsFrame, comet: cometFrame }
 const STILL_T = 7
 
-function paint(canvas: HTMLCanvasElement, cells: Uint8Array): void {
+function readColors(canvas: HTMLCanvasElement): readonly string[] {
+  const style = getComputedStyle(canvas)
+  const fallback = style.color
+  return TOKEN.map((token) => (token ? style.getPropertyValue(token).trim() || fallback : fallback))
+}
+
+function paint(canvas: HTMLCanvasElement, cells: Uint8Array, colors: readonly string[], buckets: number[][]): void {
   const ctx = canvas.getContext("2d")
   if (!ctx) return
   const dpr = window.devicePixelRatio || 1
@@ -23,20 +29,37 @@ function paint(canvas: HTMLCanvasElement, cells: Uint8Array): void {
   }
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
   ctx.clearRect(0, 0, COLS * PITCH, ROWS * PITCH)
-  const style = getComputedStyle(canvas)
+  for (let ink = SUBTLE; ink <= ACCENT; ink++) buckets[ink]!.length = 0
+  for (let i = 0; i < cells.length; i++) {
+    const ink = cells[i] ?? 0
+    if (ink >= SUBTLE && ink <= ACCENT) buckets[ink]!.push(i)
+  }
   for (let ink = SUBTLE; ink <= ACCENT; ink++) {
-    ctx.fillStyle = style.getPropertyValue(TOKEN[ink] ?? "") || style.color
-    for (let i = 0; i < cells.length; i++)
-      if (cells[i] === ink) ctx.fillRect((i % COLS) * PITCH, Math.floor(i / COLS) * PITCH, DOT, DOT)
+    const list = buckets[ink]!
+    if (list.length === 0) continue
+    ctx.fillStyle = colors[ink] ?? ""
+    ctx.beginPath()
+    for (let k = 0; k < list.length; k++) {
+      const idx = list[k]!
+      ctx.rect((idx % COLS) * PITCH, Math.floor(idx / COLS) * PITCH, DOT, DOT)
+    }
+    ctx.fill()
   }
 }
 
 function planetPainter(canvas: HTMLCanvasElement, scene: keyof typeof FRAMES) {
   const cells = new Uint8Array(COLS * ROWS)
+  const buckets: number[][] = [[], [], [], [], []]
   const frame = FRAMES[scene] ?? orbitFrame
-  return (time: number) => {
-    frame(cells, time)
-    paint(canvas, cells)
+  let colors = readColors(canvas)
+  return {
+    draw: (time: number) => {
+      frame(cells, time)
+      paint(canvas, cells, colors, buckets)
+    },
+    refreshColors: () => {
+      colors = readColors(canvas)
+    },
   }
 }
 
@@ -47,7 +70,8 @@ export function CelestialPlate({ scene }: { scene: SkyScene }) {
     if (!canvas) return
     const motion = window.matchMedia("(prefers-reduced-motion: reduce)")
     const flock = scene === "starlings"
-    const render = flock ? starlingPainter(canvas) : planetPainter(canvas, scene)
+    const planet = flock ? null : planetPainter(canvas, scene)
+    const render = flock ? starlingPainter(canvas) : planet!.draw
     const still = flock ? 8.7 : STILL_T
     let visible = false
     let timer = 0
@@ -77,6 +101,7 @@ export function CelestialPlate({ scene }: { scene: SkyScene }) {
     })
     seen.observe(canvas)
     const theme = new MutationObserver(() => {
+      planet?.refreshColors()
       if (visible && motion.matches) draw()
     })
     const size = flock

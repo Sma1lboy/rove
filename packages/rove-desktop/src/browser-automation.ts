@@ -74,9 +74,11 @@ export async function navigateContents(
       if (domReady) wc.removeListener("dom-ready", onLoad)
       else wc.removeListener("did-finish-load", onLoad)
       wc.removeListener("did-fail-load", onFail)
+      wc.removeListener("destroyed", onDestroyed)
       fn()
     }
     const onLoad = () => done(resolve)
+    const onDestroyed = () => done(() => reject(new Error("tab is closed")))
     const onFail = (_e: Electron.Event, code: number, desc: string, _url: string, isMainFrame: boolean) => {
       if (!isMainFrame || code === -3) return
       done(() => reject(new Error(`navigation failed (${code}): ${desc}`)))
@@ -88,6 +90,7 @@ export async function navigateContents(
     if (domReady) wc.once("dom-ready", onLoad)
     else wc.once("did-finish-load", onLoad)
     wc.on("did-fail-load", onFail)
+    wc.once("destroyed", onDestroyed)
     wc.loadURL(valid.href).catch((err: unknown) => {
       const msg = err instanceof Error ? err.message : String(err)
       if (/ERR_ABORTED|-3/.test(msg)) return

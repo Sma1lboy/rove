@@ -1,4 +1,4 @@
-import { type ChildProcess, spawn, spawnSync } from "node:child_process"
+import { type ChildProcess, execFile, spawn, spawnSync } from "node:child_process"
 import { constants, accessSync, existsSync, readFileSync, readdirSync, writeFileSync } from "node:fs"
 import { createServer } from "node:net"
 import { homedir } from "node:os"
@@ -54,7 +54,7 @@ function searchDirs(): string[] {
   ]
 }
 
-export function findRove(savedPathFile: string): string | null {
+export async function findRove(savedPathFile: string): Promise<string | null> {
   const saved = readIfAny(savedPathFile)?.trim()
   if (saved && isExecutable(saved)) return saved
   const fromEnv = process.env.ROVE_DESKTOP_BIN?.trim()
@@ -68,16 +68,15 @@ export function findRove(savedPathFile: string): string | null {
   return WINDOWS ? null : fromLoginShell()
 }
 
-function fromLoginShell(): string | null {
+function fromLoginShell(): Promise<string | null> {
   const shell = process.env.SHELL || "/bin/zsh"
-  try {
-    const wrapped = wrapSpawnWithDisclaim(shell, ["-lc", "command -v rove"])
-    const found = spawnSync(wrapped.command, wrapped.args, { encoding: "utf8", timeout: 5_000 })
-    const path = found.stdout.trim().split("\n").pop()?.trim()
-    return path && isExecutable(path) ? path : null
-  } catch {
-    return null
-  }
+  const wrapped = wrapSpawnWithDisclaim(shell, ["-lc", "command -v rove"])
+  return new Promise((resolve) => {
+    execFile(wrapped.command, wrapped.args, { encoding: "utf8", timeout: 5_000 }, (_err, stdout) => {
+      const path = (stdout ?? "").trim().split("\n").pop()?.trim()
+      resolve(path && isExecutable(path) ? path : null)
+    })
+  })
 }
 
 function launch(bin: string, args: string[], env: NodeJS.ProcessEnv): ChildProcess {
@@ -154,19 +153,9 @@ export async function start(opts: { bin: string; attempts?: number; port?: numbe
 function openLine(child: ChildProcess, port: number): Promise<string> {
   const { promise, resolve, reject } = Promise.withResolvers<string>()
   let settled = false
-  const done = (fn: () => void) => {
-    if (settled) return
-    settled = true
-    clearTimeout(timer)
-    fn()
-  }
-  const timer = setTimeout(
-    () => done(() => reject(new Error(`no page from rove --web after 45s (port ${port})`))),
-    45_000,
-  )
   let buffer = ""
-  child.stdout?.setEncoding("utf8")
-  child.stdout?.on("data", (chunk: string) => {
+  let stderr = ""
+  const onStdout = (chunk: string) => {
     buffer += chunk
     const lines = buffer.split("\n")
     buffer = lines.pop() ?? ""
@@ -174,17 +163,37 @@ function openLine(child: ChildProcess, port: number): Promise<string> {
       const url = OPEN_LINE.exec(line.trim())?.[1]
       if (url) done(() => resolve(url))
     }
-  })
-  let stderr = ""
-  child.stderr?.setEncoding("utf8")
-  child.stderr?.on("data", (chunk: string) => {
+  }
+  const onStderr = (chunk: string) => {
     stderr = `${stderr}${chunk}`.slice(-4000)
-  })
-  child.once("error", (err) => done(() => reject(new Error(`could not run ${child.spawnfile}: ${err.message}`))))
-  child.once("exit", (code, signal) => {
+  }
+  const onError = (err: Error) => done(() => reject(new Error(`could not run ${child.spawnfile}: ${err.message}`)))
+  const onExit = (code: number | null, signal: NodeJS.Signals | null) => {
     const tail = redact(stderr).trim().split("\n").slice(-6).join("\n")
     done(() => reject(new Error(tail || `rove --web exited (${signal ?? `code ${code}`})`)))
-  })
+  }
+  const done = (fn: () => void) => {
+    if (settled) return
+    settled = true
+    clearTimeout(timer)
+    child.stdout?.removeListener("data", onStdout)
+    child.stderr?.removeListener("data", onStderr)
+    child.removeListener("error", onError)
+    child.removeListener("exit", onExit)
+    child.stdout?.resume()
+    child.stderr?.resume()
+    fn()
+  }
+  const timer = setTimeout(
+    () => done(() => reject(new Error(`no page from rove --web after 45s (port ${port})`))),
+    45_000,
+  )
+  child.stdout?.setEncoding("utf8")
+  child.stdout?.on("data", onStdout)
+  child.stderr?.setEncoding("utf8")
+  child.stderr?.on("data", onStderr)
+  child.once("error", onError)
+  child.once("exit", onExit)
   return promise
 }
 

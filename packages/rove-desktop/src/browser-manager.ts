@@ -1,5 +1,5 @@
-import { type BrowserWindow, WebContentsView, session } from "electron"
-import { type AutomationTab, batchTab, evalTab, navigateContents, snapTab } from "./browser-automation"
+import { type BrowserWindow, session } from "electron"
+import { batchTab, evalTab, navigateContents, snapTab } from "./browser-automation"
 import { fetchFromTab } from "./browser-fetch"
 import {
   type BatchResult,
@@ -14,20 +14,9 @@ import {
   scaleBounds,
   validateBrowserUrl,
 } from "./browser-protocol"
+import { BROWSER_PARTITION, type ManagedTab, createManagedTab, tabInfoOf } from "./browser-tab"
 
-export const BROWSER_PARTITION = "persist:rove-browser"
-
-interface ManagedTab extends AutomationTab {
-  readonly view: WebContentsView
-  panelKey?: string
-  taskId?: string
-  owner: BrowserOwner
-  handoffReason?: string
-  handoffAt?: number
-  visible: boolean
-  bounds: BrowserBounds
-  loading: boolean
-}
+export { BROWSER_PARTITION }
 
 const ALLOWED_BROWSER_PERMISSIONS = new Set(["clipboard-sanitized-write", "fullscreen"])
 
@@ -43,9 +32,11 @@ export class BrowserManager {
   constructor(private readonly log: (message: string) => void) {}
 
   setWindow(win: BrowserWindow | null, bridgeOrigin: string | null): void {
-    if (this.window && this.window !== win && !this.window.isDestroyed()) {
+    if (this.window !== win) {
+      const prev = this.window && !this.window.isDestroyed() ? this.window : null
       for (const tab of this.tabs.values()) {
-        this.detachView(this.window, tab)
+        if (prev) this.detachView(prev, tab)
+        else tab.visible = false
       }
     }
     this.window = win
@@ -69,23 +60,7 @@ export class BrowserManager {
   }
 
   private infoOf(tab: ManagedTab): BrowserTabInfo {
-    const wc = tab.view.webContents
-    const destroyed = wc.isDestroyed()
-    return {
-      id: tab.id,
-      ...(tab.panelKey ? { panelKey: tab.panelKey } : {}),
-      ...(tab.taskId ? { taskId: tab.taskId } : {}),
-      url: destroyed ? "" : wc.getURL(),
-      title: destroyed ? "" : wc.getTitle(),
-      loading: tab.loading,
-      canGoBack: destroyed ? false : wc.navigationHistory.canGoBack(),
-      canGoForward: destroyed ? false : wc.navigationHistory.canGoForward(),
-      visible: tab.visible,
-      active: this.activeId === tab.id,
-      owner: tab.owner,
-      ...(tab.handoffReason ? { handoffReason: tab.handoffReason } : {}),
-      ...(tab.handoffAt !== undefined ? { handoffAt: tab.handoffAt } : {}),
-    }
+    return tabInfoOf(tab, this.activeId)
   }
 
   private pushState(tab: ManagedTab): void {
@@ -107,97 +82,55 @@ export class BrowserManager {
   }): ManagedTab {
     this.configurePartition()
     const id = `b-${this.nextNum++}`
-    const view = new WebContentsView({
-      webPreferences: {
-        partition: BROWSER_PARTITION,
-        contextIsolation: true,
-        nodeIntegration: false,
-        sandbox: true,
-        spellcheck: true,
+    const tab = createManagedTab(
+      { id, panelKey: opts.panelKey, taskId: opts.taskId, owner: opts.owner },
+      {
+        bridgeOrigin: () => this.bridgeOrigin,
+        log: this.log,
+        onState: (next) => this.pushState(next),
+        onDestroyed: (dead) => this.forgetTab(dead),
       },
-    })
-    view.setBackgroundColor("#141413")
-    view.setBounds({ x: 0, y: 0, width: 1280, height: 800 })
-    const tab: ManagedTab = {
-      id,
-      view,
-      webContents: view.webContents,
-      refs: new Map(),
-      ...(opts.panelKey ? { panelKey: opts.panelKey } : {}),
-      ...(opts.taskId ? { taskId: opts.taskId } : {}),
-      owner: opts.owner,
-      visible: false,
-      bounds: { x: 0, y: 0, width: 0, height: 0 },
-      loading: false,
-    }
+    )
     this.tabs.set(id, tab)
     if (opts.panelKey) this.byPanelKey.set(opts.panelKey, id)
     this.activeId = id
+    return tab
+  }
 
-    const wc = view.webContents
-    wc.setWindowOpenHandler(({ url }) => {
-      try {
-        const valid = validateBrowserUrl(url, this.bridgeOrigin)
-        void wc.loadURL(valid.href)
-      } catch {}
-      return { action: "deny" }
-    })
-    wc.on("will-navigate", (event, url) => {
-      try {
-        validateBrowserUrl(url, this.bridgeOrigin)
-      } catch {
-        event.preventDefault()
-      }
-    })
-    wc.on("did-start-loading", () => {
-      tab.loading = true
-      this.pushState(tab)
-    })
-    wc.on("did-stop-loading", () => {
-      tab.loading = false
-      this.pushState(tab)
-    })
-    wc.on("did-navigate", () => {
-      tab.refs = new Map()
-      this.pushState(tab)
-    })
-    wc.on("did-navigate-in-page", () => {
-      this.pushState(tab)
-    })
-    wc.on("page-title-updated", () => {
-      this.pushState(tab)
-    })
-    wc.on("did-fail-load", (_e, code, description, failedUrl, isMainFrame) => {
-      if (!isMainFrame || code === -3) return
-      tab.loading = false
-      this.log(`browser ${id} load failed (${code}): ${description} ${failedUrl}`)
-      this.pushState(tab)
-    })
+  private liveTab(tab: ManagedTab | undefined): ManagedTab | undefined {
+    if (!tab) return undefined
+    if (tab.view.webContents.isDestroyed()) {
+      this.forgetTab(tab)
+      return undefined
+    }
     return tab
   }
 
   private resolveTab(id?: string, taskId?: string): ManagedTab {
     if (id) {
-      const direct = this.tabs.get(id)
+      const direct = this.liveTab(this.tabs.get(id))
       if (direct) return direct
       if (taskId) {
         const byPanel = this.byPanelKey.get(`${taskId}:${id}`)
-        if (byPanel && this.tabs.has(byPanel)) return this.tabs.get(byPanel)!
+        const hit = byPanel ? this.liveTab(this.tabs.get(byPanel)) : undefined
+        if (hit) return hit
       }
-      for (const tab of this.tabs.values()) {
-        if (tab.panelKey === id) return tab
+      for (const tab of [...this.tabs.values()]) {
+        if (tab.panelKey === id && this.liveTab(tab)) return tab
       }
       throw new Error(`TAB_NOT_FOUND: browser tab "${id}" not found`)
     }
     if (taskId) {
-      const active = this.activeId ? this.tabs.get(this.activeId) : undefined
+      const active = this.activeId ? this.liveTab(this.tabs.get(this.activeId)) : undefined
       if (active?.taskId === taskId) return active
-      const matching = [...this.tabs.values()].find((t) => t.taskId === taskId)
+      const matching = [...this.tabs.values()].find((t) => t.taskId === taskId && this.liveTab(t))
       if (matching) return matching
     }
-    if (this.activeId && this.tabs.has(this.activeId)) return this.tabs.get(this.activeId)!
-    const first = this.tabs.values().next().value
-    if (first) return first
+    const active = this.activeId ? this.liveTab(this.tabs.get(this.activeId)) : undefined
+    if (active) return active
+    for (const tab of [...this.tabs.values()]) {
+      if (this.liveTab(tab)) return tab
+    }
     throw new Error("TAB_NOT_FOUND: no browser tab is open — open one with `rove api web tab new --url <url>`")
   }
 
@@ -341,18 +274,21 @@ export class BrowserManager {
     return true
   }
 
-  private destroyTab(tab: ManagedTab): void {
+  private forgetTab(tab: ManagedTab): void {
+    if (!this.tabs.delete(tab.id)) return
     if (this.window && !this.window.isDestroyed()) this.detachView(this.window, tab)
-    if (tab.panelKey) this.byPanelKey.delete(tab.panelKey)
-    this.tabs.delete(tab.id)
-    if (this.activeId === tab.id) {
-      this.activeId = this.tabs.keys().next().value ?? null
-    }
+    else tab.visible = false
+    if (tab.panelKey && this.byPanelKey.get(tab.panelKey) === tab.id) this.byPanelKey.delete(tab.panelKey)
+    if (this.activeId === tab.id) this.activeId = this.tabs.keys().next().value ?? null
+    this.emitToRenderer("rove-browser:closed", { id: tab.id, panelKey: tab.panelKey })
+  }
+
+  private destroyTab(tab: ManagedTab): void {
+    this.forgetTab(tab)
     if (!tab.view.webContents.isDestroyed()) {
       if (tab.view.webContents.debugger.isAttached()) tab.view.webContents.debugger.detach()
       tab.view.webContents.close()
     }
-    this.emitToRenderer("rove-browser:closed", { id: tab.id, panelKey: tab.panelKey })
   }
 
   focusTab(id: string, taskId?: string): BrowserTabInfo {
