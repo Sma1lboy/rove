@@ -34,5 +34,8 @@ export function registerBrowserRendererIpc(manager: BrowserManager, allowedOrigi
   handle("rove-browser:handoff", (opts: { id: string; owner?: BrowserOwner; reason?: string }) =>
     manager.handoffTab(opts),
   )
-  handle("rove-browser:capture", (id: string) => manager.capturePngBase64(id))
+  handle("rove-browser:capture", (id: string, rect?: BrowserBounds) => manager.capturePngBase64(id, rect))
+  handle("rove-browser:evaluate", (id: string, source: string, focus?: boolean) =>
+    manager.evaluateInTab(id, source, focus),
+  )
 }

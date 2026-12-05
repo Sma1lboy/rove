@@ -279,10 +279,16 @@ export class BrowserManager {
     this.activeId = tab.id
   }
 
-  async capturePngBase64(id: string): Promise<string> {
+  async capturePngBase64(id: string, rect?: BrowserBounds): Promise<string> {
     const tab = this.resolveTab(id)
-    const image = await tab.view.webContents.capturePage()
+    const image = await tab.view.webContents.capturePage(rect)
     return image.toPNG().toString("base64")
+  }
+
+  evaluateInTab(id: string, source: string, focus = false): Promise<unknown> {
+    const tab = this.resolveTab(id)
+    if (focus) tab.view.webContents.focus()
+    return tab.view.webContents.executeJavaScript(source, true)
   }
 
   listTabs(taskId?: string): { tabs: BrowserTabInfo[]; activeTabId: string | null } {

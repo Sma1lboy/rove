@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react"
 import { type BridgeClient, BridgeRequestError } from "./bridge.ts"
 import { BrowserAnnotate } from "./browser-annotate.tsx"
 import { canCapture } from "./browser-capture.ts"
+import { PickButton } from "./browser-pick.tsx"
 import { type BrowserTab, browserUrl } from "./browser-tabs.ts"
 import {
   canFrame,
@@ -200,6 +201,7 @@ export function BrowserView({
   const [annotating, setAnnotating] = useState(false)
   const [nativeBackdrop, setNativeBackdrop] = useState<string | undefined>(undefined)
   const stage = useRef<HTMLDivElement>(null)
+  const frame = useRef<HTMLIFrameElement>(null)
   const bar = useRef<HTMLInputElement>(null)
   const hello = useStore(model.client.conn).hello
   const peerLocal = hello?.peer?.local
@@ -384,6 +386,16 @@ export function BrowserView({
             <IconPencil aria-hidden="true" />
           </Button>
         )}
+        {path === null && (
+          <PickButton
+            model={model}
+            taskId={taskId}
+            url={url}
+            nativeId={native?.state?.id}
+            frame={frame}
+            framed={framed}
+          />
+        )}
         {externalHref && path === null ? (
           <a
             className={iconButton({ small: true })}
@@ -414,6 +426,7 @@ export function BrowserView({
         <div ref={stage} className={BROWSER_STAGE} data-native-browser={native?.state?.id ?? undefined}>
           {!isNative && (
             <iframe
+              ref={frame}
               key={`${frameSrc}#${reloads}`}
               className={BROWSER_FRAME}
               src={frameSrc}

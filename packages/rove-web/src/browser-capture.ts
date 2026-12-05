@@ -46,7 +46,11 @@ export function canCapture(): boolean {
   return typeof navigator.mediaDevices?.getDisplayMedia === "function"
 }
 
-export async function captureElement(el: HTMLElement, name: string): Promise<File> {
+export function captureElement(el: HTMLElement, name: string): Promise<File> {
+  return captureBox(el.getBoundingClientRect(), name)
+}
+
+export async function captureBox(box: Size & { left: number; top: number }, name: string): Promise<File> {
   const stream = await navigator.mediaDevices.getDisplayMedia({
     video: { displaySurface: "browser" },
     preferCurrentTab: true,
@@ -58,7 +62,6 @@ export async function captureElement(el: HTMLElement, name: string): Promise<Fil
     video.srcObject = stream
     await video.play()
     const frame = { width: video.videoWidth, height: video.videoHeight }
-    const box = el.getBoundingClientRect()
     const page = pageIn(stream.getVideoTracks()[0]?.getSettings().displaySurface, frame, window)
     const crop = cropRect(
       { left: box.left + page.left, top: box.top + page.top, width: box.width, height: box.height },

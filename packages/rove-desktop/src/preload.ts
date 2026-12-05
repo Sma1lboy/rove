@@ -11,7 +11,8 @@ export interface DesktopBrowserBridge {
   reload(id: string): Promise<BrowserTabInfo>
   closeByPanelKey(panelKey: string): Promise<boolean>
   handoff(id: string, owner?: BrowserOwner, reason?: string): Promise<BrowserHandoffEvent>
-  capture(id: string): Promise<string>
+  capture(id: string, rect?: BrowserBounds): Promise<string>
+  evaluate(id: string, source: string, focus?: boolean): Promise<unknown>
   onState(listener: (info: BrowserTabInfo) => void): () => void
   onHandoff(listener: (event: BrowserHandoffEvent) => void): () => void
   onFocus(listener: (info: BrowserTabInfo) => void): () => void
@@ -28,7 +29,8 @@ const browser: DesktopBrowserBridge = {
   reload: (id) => ipcRenderer.invoke("rove-browser:nav", { id, go: "reload" }),
   closeByPanelKey: (panelKey) => ipcRenderer.invoke("rove-browser:close-panel", panelKey),
   handoff: (id, owner, reason) => ipcRenderer.invoke("rove-browser:handoff", { id, owner, reason }),
-  capture: (id) => ipcRenderer.invoke("rove-browser:capture", id),
+  capture: (id, rect) => ipcRenderer.invoke("rove-browser:capture", id, rect),
+  evaluate: (id, source, focus) => ipcRenderer.invoke("rove-browser:evaluate", id, source, focus),
   onState(listener) {
     const fn = (_e: Electron.IpcRendererEvent, info: BrowserTabInfo) => listener(info)
     ipcRenderer.on("rove-browser:state", fn)
