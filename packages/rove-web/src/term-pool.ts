@@ -4,11 +4,12 @@ import type { MountOpts } from "./term-mount.ts"
 import { TERM_BOX } from "./ui/shell.ts"
 
 const PARKED_MAX = 4
+const LIVE_WEBGL_MAX = 4
 const PARKED_IDLE_MS = 5 * 60_000
 const SNAPSHOTS_MAX = 32
 const LEAVING_MAX_MS = 3000
 const ADOPT_WITHIN_MS = 100
-const REST_AFTER_MS = 500
+const REST_AFTER_MS = 30_000
 
 let preloaded = false
 
@@ -37,6 +38,7 @@ interface Entry {
   readonly handle: TermHandle
   readonly box: HTMLElement
   readonly slot: Slot
+  resting: boolean
   leaving: number | null
   restTimer: number | null
   idleTimer: number | null
@@ -46,6 +48,7 @@ interface Pool {
   readonly entries: Map<string, Entry>
   readonly snapshots: Map<string, string>
   left: Entry | null
+  trimScheduled: boolean
 }
 
 const pools = new WeakMap<BridgeClient, Pool>()
@@ -74,7 +77,7 @@ let parking: HTMLElement | null = null
 function poolOf(client: BridgeClient): Pool {
   let pool = pools.get(client)
   if (!pool) {
-    pool = { entries: new Map(), snapshots: new Map(), left: null }
+    pool = { entries: new Map(), snapshots: new Map(), left: null, trimScheduled: false }
     pools.set(client, pool)
   }
   return pool
@@ -150,6 +153,7 @@ export async function leaseTerminal(
     const { slot, handle, box } = parked
     slot.parkedAt = null
     slot.binding = binding
+    parked.resting = false
     clearParkTimers(parked)
     if (parked.leaving !== null) {
       window.clearTimeout(parked.leaving)
@@ -176,6 +180,8 @@ export async function leaseTerminal(
   let entry: Entry | null = null
   const snapshot = pooled ? pool.snapshots.get(key) : undefined
   if (snapshot) pool.snapshots.delete(key)
+  evict(pool)
+  trimWarm(pool, 1)
   const { mountTerminal } = await import("./term-mount.ts")
   const handle = mountTerminal({
     ...o,
@@ -210,7 +216,7 @@ export async function leaseTerminal(
       },
     }
   }
-  const leased: Entry = { key, handle, box, slot, leaving: null, restTimer: null, idleTimer: null }
+  const leased: Entry = { key, handle, box, slot, resting: false, leaving: null, restTimer: null, idleTimer: null }
   entry = leased
   pool.entries.set(key, leased)
   return { handle, release: () => park(pool, leased) }
@@ -225,8 +231,7 @@ function park(pool: Pool, entry: Entry): void {
   slot.parkedAt = performance.now()
   parkingLot().append(entry.box)
   pool.left = entry
-  evict(pool)
-  if (pool.entries.get(entry.key) !== entry) return
+  scheduleTrim(pool)
   entry.restTimer = window.setTimeout(() => {
     entry.restTimer = null
     rest(pool, entry)
@@ -237,8 +242,38 @@ function park(pool: Pool, entry: Entry): void {
   }, PARKED_IDLE_MS)
 }
 
+function scheduleTrim(pool: Pool): void {
+  if (pool.trimScheduled) return
+  pool.trimScheduled = true
+  queueMicrotask(() => {
+    pool.trimScheduled = false
+    evict(pool)
+    trimWarm(pool)
+  })
+}
+
+function trimWarm(pool: Pool, reserve = 0): void {
+  let live = reserve
+  const candidates: Entry[] = []
+  for (const entry of pool.entries.values()) {
+    if (entry.resting) continue
+    live++
+    if (entry.slot.parkedAt !== null && entry.leaving === null) candidates.push(entry)
+  }
+  const excess = live - LIVE_WEBGL_MAX
+  if (excess <= 0 || candidates.length === 0) return
+  candidates.sort((a, b) => (a.slot.parkedAt ?? 0) - (b.slot.parkedAt ?? 0))
+  for (const entry of candidates.slice(0, excess)) rest(pool, entry)
+}
+
 function rest(pool: Pool, entry: Entry): void {
-  if (pool.entries.get(entry.key) !== entry || entry.slot.parkedAt === null || entry.leaving !== null) return
+  if (pool.entries.get(entry.key) !== entry || entry.slot.parkedAt === null || entry.leaving !== null || entry.resting)
+    return
+  entry.resting = true
+  if (entry.restTimer !== null) {
+    window.clearTimeout(entry.restTimer)
+    entry.restTimer = null
+  }
   entry.handle.rest()
 }
 
@@ -258,7 +293,7 @@ function settle(pool: Pool, entry: Entry): void {
   entry.leaving = null
   entry.box.classList.remove("is-leaving")
   if (pool.entries.get(entry.key) === entry && entry.slot.parkedAt !== null) parkingLot().append(entry.box)
-  rest(pool, entry)
+  trimWarm(pool)
 }
 
 function settleLeaving(pool: Pool): void {

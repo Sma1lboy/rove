@@ -284,7 +284,8 @@ export function mountTerminal(o: MountOpts): TermHandle {
   if (screen) observer.observe(screen)
   const offMoving = layoutMoving.subscribe(refit)
   const offScroll = prefsStore.subscribe(() => {
-    term.options.scrollback = prefsStore.get().prefs.scrollbackRows
+    const next = prefsStore.get().prefs.scrollbackRows
+    if (term.options.scrollback !== next) term.options.scrollback = next
   })
   const paintHost = () => {
     el.style.backgroundColor = (terminalTheme.get() ?? XTERM_THEME).background ?? ""
