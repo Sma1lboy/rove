@@ -12,7 +12,6 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@sma1lboy/rove": "workspace:*",
     "@sma1lboy/rove-client": "workspace:*",
     "@sma1lboy/rove-core": "workspace:*",
     "@sma1lboy/rove-daemon": "workspace:*"

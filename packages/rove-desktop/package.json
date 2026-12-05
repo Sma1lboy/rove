@@ -19,6 +19,6 @@
   "devDependencies": {
     "electron": "^45.2.3",
     "electron-builder": "^26.18.0",
-    "@types/node": "^22.10.0"
+    "@types/node": "25.6.2"
   }
 }
