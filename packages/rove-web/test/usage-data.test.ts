@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test"
-import { byEngineModel, dayKey, lastDays, runway, topTasks } from "../src/usage-data.ts"
+import { byEngineModel, dayKey, lastDays, normalizeModel, runway, topTasks } from "../src/usage-data.ts"
 
 const HOUR = 3_600_000
 const NOW = new Date(2026, 10, 6, 15, 0, 0).getTime()
@@ -47,6 +47,24 @@ describe("the usage window", () => {
     expect(topTasks(turns, 2).map((row) => [row.taskId, row.tokens])).toEqual([
       ["b", 100],
       ["a", 5],
+    ])
+  })
+
+  test("normalizes redundant engine prefixes and filters zero-token synthetic turns", () => {
+    expect(normalizeModel("claude", "claude/claude-opus-5-5")).toBe("claude-opus-5-5")
+    expect(normalizeModel("claude", "group/tonight-fable-5-2")).toBe("group/tonight-fable-5-2")
+    expect(normalizeModel("claude", "<synthetic>")).toBe("unknown")
+    const turns = [
+      turn("a", 1, 100, { model: "claude-opus-5-5" }),
+      turn("b", 2, 50, { model: "claude/claude-opus-5-5" }),
+      turn("c", 3, 25, { model: "group/tonight-fable-5-2" }),
+      turn("d", 4, 0, { model: "<synthetic>" }),
+      turn("e", 5, 10, { model: "<synthetic>" }),
+    ]
+    expect(byEngineModel(turns).map((row) => [row.model, row.tokens, row.turns])).toEqual([
+      ["claude-opus-5-5", 150, 2],
+      ["group/tonight-fable-5-2", 25, 1],
+      ["unknown", 10, 1],
     ])
   })
 })

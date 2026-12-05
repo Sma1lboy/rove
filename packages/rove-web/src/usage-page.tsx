@@ -213,7 +213,9 @@ export function UsageView({ model }: { model: AppModel }) {
 
   const names = engines.kind === "ready" ? engines.value.engines : []
   const nameOf = (id: string) => names.find((engine) => engine.id === id)?.name ?? id
-  const titleOf = (taskId: string) => payload?.tasks.find((task) => task.id === taskId)?.label ?? t("usage.removedTask")
+  const findTask = (taskId: string) =>
+    payload?.tasks.find((task) => task.id === taskId) ?? payload?.archived?.find((task) => task.id === taskId)
+  const titleOf = (taskId: string) => findTask(taskId)?.label ?? t("usage.removedTask")
 
   const quotaBlock = quota.kind === "ready" && quota.value.usage && <Quota usage={quota.value.usage} nameOf={nameOf} />
 
