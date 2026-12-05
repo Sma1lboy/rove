@@ -133,6 +133,7 @@
     "./daemon/pty-exit-watch": "./src/daemon/pty-exit-watch.ts",
     "./plugins/task-diff": "./src/plugins/task-diff.ts",
     "./daemon/pr-gh-runner": "./src/daemon/pr-gh-runner.ts",
+    "./daemon/pr-repo-cache": "./src/daemon/pr-repo-cache.ts",
     "./daemon/serialize-task": "./src/daemon/serialize-task.ts",
     "./daemon/task-state-contracts": "./src/daemon/task-state-contracts.ts",
     "./daemon/auto-fix-ci": "./src/daemon/auto-fix-ci.ts",

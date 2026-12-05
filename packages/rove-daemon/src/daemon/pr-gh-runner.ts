@@ -2,6 +2,18 @@ import { execFile, spawn } from "node:child_process"
 import { existsSync } from "node:fs"
 import os from "node:os"
 import { decodeCapturedChunks } from "./poll-scheduling.ts"
+import {
+  Lru,
+  OPEN_LIST_FRESH_MS,
+  type OpenListEntry,
+  type OpenPr,
+  PR_CACHE_MAX,
+  type PrDetailEntry,
+  detailReusable,
+  githubRepoFromRemotes,
+  openPrsFromRest,
+  parseGhApiInclude,
+} from "./pr-repo-cache.ts"
 import type { GhPrView, PrUrlRunner, PrViewResult, PrViewRunner } from "./pr-status-collector.ts"
 import type { DaemonRuntimeAdapter } from "./runtime.ts"
 
@@ -98,7 +110,98 @@ async function ghJson(
   }
 }
 
-export function makeGhPrViewRunner(classify: GhFailureClassifier, viewFields: string): PrViewRunner {
+async function ghRaw(args: readonly string[], cwd: string): Promise<string | undefined> {
+  const controller = new AbortController()
+  const timer = setTimeout(() => controller.abort(), PR_VIEW_TIMEOUT_MS)
+  try {
+    const res = await spawnGh(args, cwd, controller.signal)
+    return controller.signal.aborted || res.spawnError ? undefined : res.stdout
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
+export interface PrViewRunnerOptions {
+  readonly now?: () => number
+  readonly cacheMax?: number
+}
+
+function makeOpenPrFastPath(
+  classify: GhFailureClassifier,
+  viewFields: string,
+  opts: PrViewRunnerOptions,
+): (worktreePath: string, branch: string) => Promise<PrViewResult | undefined> {
+  const now = opts.now ?? Date.now
+  const lists = new Lru<string, OpenListEntry>(opts.cacheMax ?? PR_CACHE_MAX)
+  const details = new Lru<string, PrDetailEntry>(opts.cacheMax ?? PR_CACHE_MAX)
+  const inflight = new Map<string, Promise<OpenListEntry | undefined>>()
+
+  const fetchList = async (slug: string, cwd: string): Promise<OpenListEntry | undefined> => {
+    const prev = lists.get(slug)
+    const args = ["api", "-i", `repos/${slug}/pulls?state=open&per_page=100`]
+    if (prev?.etag) args.push("-H", `If-None-Match: ${prev.etag}`)
+    const res = parseGhApiInclude((await ghRaw(args, cwd)) ?? "")
+    if (res?.status === 304 && prev) {
+      const entry = { ...prev, fetchedAt: now() }
+      lists.set(slug, entry)
+      return entry
+    }
+    const prs = res?.status === 200 ? openPrsFromRest(res.body) : undefined
+    if (!prs || res?.status !== 200) {
+      lists.delete(slug)
+      return undefined
+    }
+    const entry = { etag: res.etag, prs, fetchedAt: now() }
+    lists.set(slug, entry)
+    return entry
+  }
+
+  const openList = (slug: string, cwd: string): Promise<OpenListEntry | undefined> => {
+    const cached = lists.get(slug)
+    if (cached && now() - cached.fetchedAt < OPEN_LIST_FRESH_MS) return Promise.resolve(cached)
+    const running = inflight.get(slug)
+    if (running) return running
+    const p = fetchList(slug, cwd).finally(() => inflight.delete(slug))
+    inflight.set(slug, p)
+    return p
+  }
+
+  const detail = async (pr: OpenPr): Promise<PrViewResult> => {
+    const cached = details.get(pr.url)
+    if (cached && detailReusable(cached, pr, now())) return { kind: "pr", view: cached.view }
+    const res = await ghJson(classify, ["pr", "view", pr.url, "--json", viewFields], os.homedir())
+    if (!("json" in res)) return res
+    if (!res.json || typeof res.json !== "object" || Array.isArray(res.json)) {
+      return classify({ parseError: true }) as PrViewResult
+    }
+    const view = res.json as GhPrView
+    details.set(pr.url, { headSha: pr.headSha, updatedAt: pr.updatedAt, view, fetchedAt: now() })
+    return { kind: "pr", view }
+  }
+
+  return async (worktreePath, branch) => {
+    const slug = githubRepoFromRemotes(
+      (await gitOut(worktreePath, ["config", "--get-regexp", "^remote\\..*\\.(url|gh-resolved)$"])) ?? "",
+    )
+    if (!slug) return undefined
+    const list = await openList(slug, worktreePath)
+    const pr = list?.prs.find((p) => p.headRef === branch)
+    return pr ? detail(pr) : undefined
+  }
+}
+
+export function makeGhPrViewRunner(
+  classify: GhFailureClassifier,
+  viewFields: string,
+  opts: PrViewRunnerOptions = {},
+): PrViewRunner {
+  const fast = makeOpenPrFastPath(classify, viewFields, opts)
+  const legacy = makeLegacyGhPrViewRunner(classify, viewFields)
+  return async (worktreePath, branch, pinned) =>
+    (await fast(worktreePath, branch).catch(() => undefined)) ?? legacy(worktreePath, branch, pinned)
+}
+
+function makeLegacyGhPrViewRunner(classify: GhFailureClassifier, viewFields: string): PrViewRunner {
   const gh = (args: readonly string[], cwd: string) => ghJson(classify, args, cwd)
   const pick = (json: unknown): PrViewResult => {
     const picked = Array.isArray(json) ? pickPr(json as GhPrView[]) : undefined
@@ -149,11 +252,15 @@ export function makeGhPrUrlRunner(classify: GhFailureClassifier, viewFields: str
   }
 }
 
-function gitHead(cwd: string): Promise<string | undefined> {
+function gitOut(cwd: string, args: readonly string[]): Promise<string | undefined> {
   return new Promise((resolve) => {
-    execFile("git", ["rev-parse", "HEAD"], { cwd, timeout: PR_VIEW_TIMEOUT_MS }, (err, stdout) => {
-      const sha = String(stdout).trim()
-      resolve(!err && /^[0-9a-f]{40,64}$/.test(sha) ? sha : undefined)
+    execFile("git", args.slice(), { cwd, timeout: PR_VIEW_TIMEOUT_MS }, (err, stdout) => {
+      resolve(err ? undefined : String(stdout))
     })
   })
+}
+
+async function gitHead(cwd: string): Promise<string | undefined> {
+  const sha = (await gitOut(cwd, ["rev-parse", "HEAD"]))?.trim()
+  return sha && /^[0-9a-f]{40,64}$/.test(sha) ? sha : undefined
 }
