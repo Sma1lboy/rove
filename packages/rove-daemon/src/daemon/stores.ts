@@ -24,6 +24,7 @@ import { PendingStartsStore, defaultPendingStartsPath } from "./pending-starts-s
 import { QuotaUsageCache } from "./quota-usage-cache.ts"
 import { RowTokenStore } from "./row-tokens.ts"
 import type { DaemonRuntimeAdapter } from "./runtime.ts"
+import type { SpotlightController } from "./spotlight-contracts.ts"
 import { TabsStore } from "./tabs-store.ts"
 import { TaskDeletionRunner } from "./task-deletion-runner.ts"
 import { WorkItemCache } from "./work-items.ts"
@@ -48,6 +49,7 @@ export interface DaemonStores {
   readonly aliases: AliasKeeper
   readonly pendingStarts: PendingStartsStore
   readonly gateway: ProviderGatewayController
+  readonly spotlight?: SpotlightController
 }
 
 export async function initDaemonStores(
@@ -55,6 +57,7 @@ export async function initDaemonStores(
   runtime: DaemonRuntimeAdapter,
   bus: DaemonEventBus,
   homeDir: string | undefined,
+  onSpotlightChange?: () => void,
 ): Promise<DaemonStores> {
   const livenessAt: ActivityLivenessProbe = (taskId, vendor, transcriptPath) =>
     readActivityLiveness(orch, runtime, taskId, vendor, transcriptPath)
@@ -106,10 +109,17 @@ export async function initDaemonStores(
       logDaemonError("tabs-migration", err)
     }
   }
+  const spotlight = runtime.createSpotlightController?.({
+    log: (line) => logDaemonInfo("spotlight", line),
+    logError: (err) => logDaemonError("spotlight", err),
+    onStateChange: onSpotlightChange,
+  })
   const clearTaskState = (taskId: string) =>
-    gates
-      .withdrawTask(taskId)
-      .catch((err) => logDaemonError("gates-withdraw-task", err))
+    (spotlight
+      ? spotlight.stopForTask(taskId).catch((err) => logDaemonError("spotlight-stop-task", err))
+      : Promise.resolve()
+    )
+      .then(() => gates.withdrawTask(taskId).catch((err) => logDaemonError("gates-withdraw-task", err)))
       .then(() => inbox.deleteTaskBestEffort(taskId))
       .finally(() => deliveries.deleteTaskBestEffort(taskId))
       .finally(() => agentTurns.deleteTask(taskId).catch((err) => logDaemonError("agent-turns-delete", err)))
@@ -151,6 +161,7 @@ export async function initDaemonStores(
     aliases,
     pendingStarts,
     gateway,
+    ...(spotlight ? { spotlight } : {}),
   }
 }
 
@@ -160,4 +171,5 @@ export async function closeDaemonStores(stores: DaemonStores): Promise<void> {
   stores.tabs.flush()
   await stores.dispatches.close()
   await stores.gateway.close()
+  if (stores.spotlight) await stores.spotlight.closeAll()
 }

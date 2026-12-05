@@ -110,7 +110,11 @@ async function startOwnedServer(
     },
     idleGraceMs: resolveIdleGraceMs(),
     ...(process.env.ROVE_DAEMON_AUTOSPAWNED === "1" ? { firstGuiGraceMs: FIRST_GUI_GRACE_MS } : {}),
-    keepAlive: () => automations.hasEnabled() || ptyHold.isHeld() || (options.keepAlive?.() ?? false),
+    keepAlive: () =>
+      automations.hasEnabled() ||
+      ptyHold.isHeld() ||
+      (stores.spotlight?.hasActive() ?? false) ||
+      (options.keepAlive?.() ?? false),
     resident,
     onIdleStop: () => void stopSoon("idle").catch((err) => logDaemonError("daemon-idle-shutdown", err)),
   })
@@ -127,7 +131,7 @@ async function startOwnedServer(
     broadcast(clients, { type: "event", name: event.channel, payload: event.payload })
   })
 
-  const stores = await initDaemonStores(orch, runtime, bus, options.homeDir)
+  const stores = await initDaemonStores(orch, runtime, bus, options.homeDir, () => lifetime.reevaluateIdle())
   const { activity, deletions, automations, deliveries, quotaUsage, inbox, gates } = stores
   const deliveryDeps: DeliveryDeps = {
     deliveries,

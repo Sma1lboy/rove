@@ -47,6 +47,7 @@
     "./daemon/child-contracts": "./src/daemon/child-contracts.ts",
     "./daemon/checkpoint-contracts": "./src/daemon/checkpoint-contracts.ts",
     "./daemon/checkpoint-queue": "./src/daemon/checkpoint-queue.ts",
+    "./daemon/spotlight-contracts": "./src/daemon/spotlight-contracts.ts",
     "./daemon/contracts": "./src/daemon/contracts.ts",
     "./daemon/deliveries-store": "./src/daemon/deliveries-store.ts",
     "./daemon/delivery-ops": "./src/daemon/delivery-ops.ts",

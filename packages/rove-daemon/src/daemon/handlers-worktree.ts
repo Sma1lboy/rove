@@ -94,6 +94,9 @@ export const WORKTREE_HANDLERS: readonly DaemonRequestHandler[] = [
           .tearDownTaskSession(id)
           .catch((err) => logDaemonError("worktree-remove-session-teardown", err))
       }
+      if (ctx.spotlight) {
+        await ctx.spotlight.stopForWorktree(path).catch((err) => logDaemonError("spotlight-stop-worktree", err))
+      }
       const residue = await ctx.runtime.removeWorktree(path, force)
       if (taskId && ctx.orch) await ctx.orch.clearWorktreePath(taskId)
       return { removed: true, ...(residue ? { residue } : {}) }
