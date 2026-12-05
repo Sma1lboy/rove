@@ -257,6 +257,7 @@ export function createPrePrCache(root, manifests, enabled, base = "main", precom
       typecheckPlan: (pkgs) => ({ missed: pkgs, keys: new Map() }),
       recordTypecheck: () => {},
       filePlan: () => ({ unseen: null, commit: () => {} }),
+      flush: () => null,
     }
   }
   const tree = precomputed?.tree ?? buildTreeIndex(root)
@@ -268,6 +269,8 @@ export function createPrePrCache(root, manifests, enabled, base = "main", precom
     return closureCache.get(dir)
   }
   const entryFile = (name) => join(cacheDir, `${name.replace(/[^\w.-]+/g, "_")}.json`)
+  const pending = new Map()
+  const put = (name, data) => pending.set(name, `${JSON.stringify(data)}\n`)
 
   function has(name, key) {
     if (!key) return false
@@ -283,18 +286,25 @@ export function createPrePrCache(root, manifests, enabled, base = "main", precom
 
   function record(name, key, ok) {
     if (!key) return
-    const file = entryFile(name)
-    if (!ok) {
-      if (existsSync(file)) unlinkSync(file)
-      return
-    }
-    mkdirSync(cacheDir, { recursive: true })
-    writeFileSync(file, `${JSON.stringify({ key, ok: true, passedAt: new Date().toISOString() })}\n`)
+    if (!ok) return clear(name)
+    put(name, { key, ok: true, passedAt: new Date().toISOString() })
   }
 
   function clear(name) {
+    pending.delete(name)
     const file = entryFile(name)
     if (existsSync(file)) unlinkSync(file)
+  }
+
+  function flush(treeNow = buildTreeIndex(root)) {
+    const same = JSON.stringify(treeNow) === JSON.stringify(tree)
+    if (same && pending.size > 0) {
+      mkdirSync(cacheDir, { recursive: true })
+      for (const [name, text] of pending) writeFileSync(entryFile(name), text)
+    }
+    const kept = same ? pending.size : 0
+    pending.clear()
+    return { same, kept }
   }
 
   function pkgMatcher(pkgName) {
@@ -429,8 +439,7 @@ export function createPrePrCache(root, manifests, enabled, base = "main", precom
     } catch {}
     const commit = (ok) => {
       if (!ok) return clear(name)
-      mkdirSync(cacheDir, { recursive: true })
-      writeFileSync(entryFile(name), `${JSON.stringify({ cfg, files: Object.fromEntries(files) })}\n`)
+      put(name, { cfg, files: Object.fromEntries(files) })
     }
     return { unseen, commit }
   }
@@ -439,12 +448,10 @@ export function createPrePrCache(root, manifests, enabled, base = "main", precom
     const name = `typecheck:${pkg}`
     const files = ok ? programFiles(pkg) : null
     if (!files) return record(name, coarseKey, ok)
-    mkdirSync(cacheDir, { recursive: true })
-    const key = programKey(pkg, files)
-    writeFileSync(entryFile(name), `${JSON.stringify({ key, files, ok: true, passedAt: new Date().toISOString() })}\n`)
+    put(name, { key: programKey(pkg, files), files, ok: true, passedAt: new Date().toISOString() })
   }
 
-  return { enabled: true, keyFor, has, record, clear, typecheckPlan, recordTypecheck, filePlan }
+  return { enabled: true, keyFor, has, record, clear, typecheckPlan, recordTypecheck, filePlan, flush }
 }
 
 export async function createPrePrCacheAsync(root, manifests, enabled, base = "main") {

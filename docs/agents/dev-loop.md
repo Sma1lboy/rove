@@ -12,6 +12,8 @@ Run scripts via `bun --filter @sma1lboy/rove <script>` or `cd packages/rove && b
 
 The retired npm package `@sma1lboy/kobe` is frozen at 0.9.64; `rove-docs/` is the public docs site (Fumadocs on Next.js, static export, content synced from `docs/`).
 
+`bun run pre-pr -- --watch` (off by default) reruns the pre-pr checks 2 s after your last edit, one run at a time under `/tmp/rove-heavy.lock`, waiting while the 1-minute load is above 14. It only fills pre-pr's content-hash cache: a later `bun run pre-pr` takes a result only if it matches the current files, reruns anything that doesn't, and prints one `cache:` line saying which happened. It stops with the terminal that started it.
+
 ## Daemon boundaries
 
 Mechanics: [`docs/design/daemon.md`](../design/daemon.md).

@@ -79,6 +79,7 @@ test("editing a transitive dependency invalidates downstream package hash but no
     const keyB1 = cache1.keyFor("typecheck:pkg-b", "typecheck-pkg", "pkg-b")
     cache1.record("typecheck:pkg-a", keyA1, true)
     cache1.record("typecheck:pkg-b", keyB1, true)
+    cache1.flush()
     assert.equal(cache1.has("typecheck:pkg-a", keyA1), true)
     assert.equal(cache1.has("typecheck:pkg-b", keyB1), true)
 
@@ -111,6 +112,7 @@ test("cache only stores green results, red clears prior entries, and disabled mo
     assert.equal(existsSync(join(dir, ".scratch", "pre-pr-cache", "no_silent_catch.json")), false)
 
     cache.record("no silent catch", key, true)
+    cache.flush()
     assert.equal(cache.has("no silent catch", key), true)
 
     cache.record("no silent catch", key, false)
@@ -192,6 +194,7 @@ test("a typecheck entry stays valid until a file in its program, its config, or 
     const missed = () => createPrePrCache(dir, manifests, true).typecheckPlan(["pkg-b"]).missed
     const cache = createPrePrCache(dir, manifests, true)
     cache.recordTypecheck("pkg-b", cache.typecheckPlan(["pkg-b"]).keys.get("pkg-b"), true)
+    cache.flush()
     assert.deepEqual(missed(), [])
 
     writeFileSync(join(dir, "packages", "a", "src", "index.ts"), "export const a = 2\n")
@@ -210,12 +213,15 @@ test("a typecheck entry stays valid until a file in its program, its config, or 
 test("a file plan lists only files not yet passed, and starts over on a red run or a config change", () => {
   const dir = makeRepo()
   try {
-    const plan = () =>
-      createPrePrCache(dir, {}, true).filePlan(
+    const plan = () => {
+      const cache = createPrePrCache(dir, {}, true)
+      const p = cache.filePlan(
         "lint",
         (rel) => rel.startsWith("packages/"),
         (rel) => rel === "package.json",
       )
+      return { unseen: p.unseen, commit: (ok) => (p.commit(ok), cache.flush()) }
+    }
     assert.equal(plan().unseen, null)
     plan().commit(true)
     assert.deepEqual(plan().unseen, [])
@@ -231,6 +237,35 @@ test("a file plan lists only files not yet passed, and starts over on a red run 
     plan().commit(true)
     writeFileSync(join(dir, "package.json"), JSON.stringify({ name: "root2" }))
     assert.equal(plan().unseen, null)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test("a green result is not kept when the tree changed while the check ran", () => {
+  const dir = makeRepo()
+  try {
+    const cache = createPrePrCache(dir, {}, true)
+    const key = cache.keyFor("no silent catch", "no-silent-catch", null)
+    cache.record("no silent catch", key, true)
+    writeFileSync(join(dir, "scripts", "no-silent-catch.mjs"), "edited mid-run\n")
+    assert.deepEqual(cache.flush(), { same: false, kept: 0 })
+    writeFileSync(join(dir, "scripts", "no-silent-catch.mjs"), "v1\n")
+    assert.equal(createPrePrCache(dir, {}, true).has("no silent catch", key), false)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test("a result warmed earlier is not used once a file it covers changes", () => {
+  const dir = makeRepo()
+  try {
+    const warm = createPrePrCache(dir, {}, true)
+    warm.record("no silent catch", warm.keyFor("no silent catch", "no-silent-catch", null), true)
+    assert.equal(warm.flush().kept, 1)
+    writeFileSync(join(dir, "scripts", "no-silent-catch.mjs"), "v2\n")
+    const now = createPrePrCache(dir, {}, true)
+    assert.equal(now.has("no silent catch", now.keyFor("no silent catch", "no-silent-catch", null)), false)
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }

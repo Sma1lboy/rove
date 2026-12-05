@@ -26,6 +26,7 @@ import {
 } from "./pre-pr-checks.mjs"
 import { WINDOWS_HARNESS, buildHeavyJobs, createPool, pool } from "./pre-pr-suites.mjs"
 import { runTypecheck } from "./pre-pr-typecheck.mjs"
+import { watchPrePr, watcherPid } from "./pre-pr-watch.mjs"
 import { wslDistro, wslScript } from "./pre-pr-wsl.mjs"
 import { validateUiEvidence } from "./ui-evidence.mjs"
 import { check as checkWebUi } from "./web-ui-gate.mjs"
@@ -74,7 +75,7 @@ let LOGS
 
 function record(name, ok, start, log, note = "") {
   const secs = ((Date.now() - start) / 1000).toFixed(1)
-  results.push({ name, ok, secs, log })
+  results.push({ name, ok, secs, log, cached: note === "cached" })
   process.stdout.write(`${ok ? "✓" : "✗"} ${name} (${secs}s${note ? `, ${note}` : ""})\n`)
   return ok
 }
@@ -178,7 +179,10 @@ function canUseBunParallel() {
   return cachedParallel
 }
 
+const CACHEABLE = new Set()
+
 function cachedJob(cache, name, kind, target, commands) {
+  CACHEABLE.add(name)
   const key = cache?.keyFor(name, kind, target) ?? null
   if (key && cache.has(name, key)) {
     return async () => record(name, true, Date.now(), null, "cached")
@@ -192,6 +196,7 @@ function cachedJob(cache, name, kind, target, commands) {
 }
 
 function incrementalJob(cache, name, match, configMatch, full, partial) {
+  CACHEABLE.add(name)
   const plan = cache?.enabled ? cache.filePlan(name, match, configMatch) : { unseen: null, commit: () => {} }
   if (plan.unseen?.length === 0) return async () => record(name, true, Date.now(), null, "cached")
   const inner = job(name, [plan.unseen && plan.unseen.length <= 400 ? partial(plan.unseen) : full])
@@ -211,6 +216,7 @@ function packageTestJob(name, manifests, cache) {
 }
 
 function typecheckJob(typecheckArgs, manifests, cache) {
+  CACHEABLE.add("typecheck")
   const pkgs = parseTypecheckPackages(typecheckArgs)
   if (pkgs.length === 0) return job("typecheck", [bun(typecheckArgs)])
   const plan = cache?.enabled ? cache.typecheckPlan(pkgs) : { missed: pkgs, keys: new Map() }
@@ -339,6 +345,7 @@ function diffChecks(opts, body, state) {
 
 async function main() {
   const opts = parseArgs(process.argv.slice(2))
+  if (opts.watch) return watchPrePr(ROOT)
   LOGS = mkdtempSync(join(tmpdir(), "rove-pre-pr-"))
   const range = `origin/${opts.base}...HEAD`
   const typecheckArgs = rootScriptArgs("typecheck", ["run", "typecheck"])
@@ -463,6 +470,7 @@ async function main() {
   }
 
   await p.drain()
+  if (cache.enabled) console.log(cacheSummary(cache.flush()))
   if (!opts.quick) {
     if (opts.full) for (const note of skippedNotes(touched)) console.log(`skip ${note}`)
     else
@@ -471,6 +479,17 @@ async function main() {
       )
   }
   finish()
+}
+
+function cacheSummary({ same }) {
+  const mine = results.filter((r) => CACHEABLE.has(r.name))
+  const ran = mine.filter((r) => !r.cached).length
+  const pid = watcherPid(ROOT)
+  const line =
+    ran === 0
+      ? `cache: all ${mine.length} cacheable checks matched the current tree by content hash${pid ? ` (watcher pid ${pid})` : ""}`
+      : `cache: ${ran} of ${mine.length} cacheable checks had no result for the current tree and ran here${pid ? ` (watcher pid ${pid} had not caught up)` : ""}`
+  return same ? line : `${line}; files changed during the run, so its results were not cached`
 }
 
 function finish() {
