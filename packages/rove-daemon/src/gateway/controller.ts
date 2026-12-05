@@ -75,13 +75,15 @@ export class ProviderGatewayController {
     }
 
     try {
-      this.handle = await startProviderGateway({
+      const started = await startProviderGateway({
         config: next,
         credentialDeps: this.options.credentialDeps,
         fetchImpl: this.options.fetchImpl,
         onLog: this.onGatewayLog,
         now: this.options.now,
       })
+      if (this.closed) await started.close()
+      else this.handle = started
     } catch (err) {
       this.options.logError?.(err)
       this.handle = null
