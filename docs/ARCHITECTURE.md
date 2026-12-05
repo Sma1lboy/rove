@@ -304,6 +304,11 @@ the back. A path that finishes and becomes due again joins behind waiting paths,
 so continuously active tasks cannot starve the rest of the fleet. Completion starts
 waiting work without waiting for the next two-second tick.
 
+On macOS, when the first `git` on `PATH` is the `/usr/bin/git` xcrun shim, the
+status runners and PR runner call the git `xcrun --find git` names, resolved once
+per daemon; the shim costs about twice the CPU of the call it forwards. A git the
+user put earlier on `PATH` is used as is.
+
 Per-path timeouts, hard backoff, quiet fingerprints and active-engine cadence still
 apply. A path whose fingerprint (index, HEAD, refs, top-level entries) has not moved
 reruns `git status` only when its quiet interval ends; the interval starts at 60 s and

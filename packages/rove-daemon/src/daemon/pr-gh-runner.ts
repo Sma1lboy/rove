@@ -16,6 +16,7 @@ import {
 } from "./pr-repo-cache.ts"
 import type { GhPrView, PrUrlRunner, PrViewResult, PrViewRunner } from "./pr-status-collector.ts"
 import type { DaemonRuntimeAdapter } from "./runtime.ts"
+import { gitBinary } from "./git-binary.ts"
 import { readHeadSha, resolveGitDirs } from "./worktree-probe.ts"
 
 export const PR_VIEW_TIMEOUT_MS = 10_000
@@ -281,7 +282,7 @@ export function makeGhPrUrlRunner(classify: GhFailureClassifier, viewFields: str
 
 function gitOut(cwd: string, args: readonly string[]): Promise<string | undefined> {
   return new Promise((resolve) => {
-    execFile("git", args.slice(), { cwd, timeout: PR_VIEW_TIMEOUT_MS }, (err, stdout) => {
+    execFile(gitBinary(), args.slice(), { cwd, timeout: PR_VIEW_TIMEOUT_MS }, (err, stdout) => {
       resolve(err ? undefined : String(stdout))
     })
   })

@@ -39,6 +39,7 @@ import { conversationTitle } from "@sma1lboy/rove-core/tabs/terminal-tab-split.t
 import { DEFAULT_TASK_VENDOR, isTaskStatus } from "@sma1lboy/rove-core/types/task.ts"
 import type { VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
 import { CURRENT_VERSION, checkLatestVersion } from "@sma1lboy/rove-core/version.ts"
+import { gitBinary } from "@sma1lboy/rove-daemon/daemon/git-binary"
 import type { DaemonRuntimeAdapter } from "@sma1lboy/rove-daemon/daemon/runtime"
 import { parseAheadBehind } from "@sma1lboy/rove-daemon/daemon/worktree-changes-collector"
 import { latestTranscriptMtime } from "../monitor/activity.ts"
@@ -179,7 +180,7 @@ export const daemonRuntime: DaemonRuntimeAdapter = {
   conversationTitle: (tab, vendor, rawTitle) => conversationTitle(tab as unknown as TerminalTab, vendor, rawTitle),
   createEngineTurnDetector: (vendor) => createEngineTurnDetector(sessionProtocol(vendor)),
   async runWorktreeStatus(worktreePath, signal, baseRef) {
-    const result = await spawnCapture("git", ["status", "--porcelain=v1"], {
+    const result = await spawnCapture(gitBinary(), ["status", "--porcelain=v1"], {
       cwd: worktreePath,
       env: readOnlyGitProcessEnv(),
       signal,
@@ -189,7 +190,7 @@ export const daemonRuntime: DaemonRuntimeAdapter = {
     const base = await resolveBaseRefCached(worktreePath, baseRef, signal)
     if (!base) return counts
     const drift = await driftCached(worktreePath, base, async () => {
-      const out = await spawnCapture("git", ["rev-list", "--left-right", "--count", `${base}...HEAD`], {
+      const out = await spawnCapture(gitBinary(), ["rev-list", "--left-right", "--count", `${base}...HEAD`], {
         cwd: worktreePath,
         env: readOnlyGitProcessEnv(),
         signal,
