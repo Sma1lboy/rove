@@ -66,7 +66,7 @@ permissions:
 
 concurrency:
   group: next-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   publish:
@@ -146,8 +146,15 @@ jobs:
           git fetch --quiet origin main
           # shellcheck disable=SC2086 # SHIPPED is a list of pathspecs
           if [ "$GITHUB_EVENT_NAME" = "push" ] && ! git diff --quiet "$GITHUB_SHA" origin/main -- $SHIPPED; then
-            echo "main changed the package after $GITHUB_SHA — the newer run publishes; nothing to do"
-            exit 0
+            # Merges landing faster than a run would otherwise starve the tag: once
+            # next is 30 minutes stale, publish this tree and let the newer run follow.
+            LAST=$(npm view @sma1lboy/rove time --json | jq -r --arg v "$(npm view @sma1lboy/rove dist-tags.next)" '.[$v] // empty')
+            AGE=$(( $(date +%s) - $(date -d "${LAST:-1970-01-01T00:00:00Z}" +%s) ))
+            if [ "$AGE" -lt 1800 ]; then
+              echo "main changed the package after $GITHUB_SHA and next is ${AGE}s old — the newer run publishes; nothing to do"
+              exit 0
+            fi
+            echo "main moved on, but next is ${AGE}s old — publishing $GITHUB_SHA anyway"
           fi
           if npm view "@sma1lboy/rove@$VERSION" version >/dev/null 2>&1; then
             echo "@sma1lboy/rove@$VERSION already published — nothing to do"
