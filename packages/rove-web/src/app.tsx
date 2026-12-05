@@ -9,6 +9,7 @@ import { DocumentTitle } from "./document-title.tsx"
 import { useEscapeInterrupt } from "./esc-interrupt.ts"
 import { t, useLocale } from "./i18n/index.ts"
 import { InboxDialog } from "./inbox-view.tsx"
+import { followIosShell } from "./ios-widget.ts"
 import {
   CELL_PX,
   MIN_WORKSPACE_WIDTH,
@@ -122,6 +123,7 @@ function Shell({ model }: { model: AppModel }) {
     return off
   }, [model])
   useEffect(() => followTaskLinks(model), [model])
+  useEffect(() => followIosShell(model), [model])
   const selection = useStore(model.selection)
   const payload = useStore(model.tasks)
   const remote = useStore(model.remote)

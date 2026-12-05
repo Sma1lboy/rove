@@ -14,6 +14,9 @@ settings:
     TARGETED_DEVICE_FAMILY: "1"
     SWIFT_EMIT_LOC_STRINGS: YES
     LOCALIZATION_PREFERS_STRING_CATALOGS: YES
+    # The app and its widget extension must ship the same versions.
+    MARKETING_VERSION: "1.0"
+    CURRENT_PROJECT_VERSION: "2026120202"
 packages:
   SwiftTerm:
     url: https://github.com/migueldeicaza/SwiftTerm
@@ -24,6 +27,8 @@ targets:
     platform: iOS
     sources:
       - path: Sources/RoveMobile
+      # The palette, widget snapshot and Live Activity types, compiled into the app and RoveWidgets alike.
+      - path: Sources/RoveWidgetShared
       # The demo's page and the relay loader from scripts/build-demo-web.sh, run by hand (the archive Mac has no bun); a folder so its
       # assets/ keeps its paths.
       - path: DemoWeb
@@ -37,13 +42,16 @@ targets:
         basedOnDependencyAnalysis: false
     dependencies:
       - package: SwiftTerm
+      - target: RoveWidgets
+    entitlements:
+      path: Sources/RoveMobile/RoveMobile.entitlements
+      properties:
+        com.apple.security.application-groups: [group.run.rove.app]
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: run.rove.app
         PRODUCT_NAME: RoveMobile
-        MARKETING_VERSION: "1.0"
         TARGETED_DEVICE_FAMILY: "1"
-        CURRENT_PROJECT_VERSION: "2026120202"
         ENABLE_PREVIEWS: YES
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
     info:
@@ -72,6 +80,8 @@ targets:
         NSSpeechRecognitionUsageDescription: While you hold the talk button, Rove shows your words as you say them using Apple's speech recognition.
         # Only system TLS/WSS; no custom or non-exempt cryptography. Skips the export-compliance prompt per build.
         ITSAppUsesNonExemptEncryption: false
+        # The sessions activity on the Lock Screen and in the Dynamic Island (Shell/WidgetSync.swift).
+        NSSupportsLiveActivities: true
         CFBundleIconName: AppIcon
         CFBundleURLTypes:
           - CFBundleURLName: run.rove.app
@@ -81,6 +91,29 @@ targets:
         UIAppFonts:
           - MapleMono-NF-Regular.ttf
           - MapleMono-NF-Bold.ttf
+  RoveWidgets:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: Sources/RoveWidgets
+      - path: Sources/RoveWidgetShared
+    entitlements:
+      path: Sources/RoveWidgets/RoveWidgets.entitlements
+      properties:
+        com.apple.security.application-groups: [group.run.rove.app]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: run.rove.app.widgets
+        PRODUCT_NAME: RoveWidgets
+        SKIP_INSTALL: YES
+    info:
+      path: Sources/RoveWidgets/Info.plist
+      properties:
+        CFBundleDisplayName: Rove
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
   RoveMobileTests:
     type: bundle.unit-test
     platform: iOS
