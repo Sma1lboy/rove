@@ -1,0 +1,30 @@
+import type { ApiRuntime } from "./types.ts"
+
+let runtimePromise: Promise<ApiRuntime> | null = null
+
+function loadRuntime(): Promise<ApiRuntime> {
+  runtimePromise ??= import("./runtime.ts").then((m) => m.defaultApiRuntime)
+  return runtimePromise
+}
+
+export const lazyApiRuntime: ApiRuntime = {
+  isTaskRunning: async (...args) => (await loadRuntime()).isTaskRunning(...args),
+  taskTabs: async (...args) => (await loadRuntime()).taskTabs(...args),
+  liveTaskIds: async (...args) => (await loadRuntime()).liveTaskIds(...args),
+  closeTerminalTab: async (...args) => (await loadRuntime()).closeTerminalTab(...args),
+  deliverPrompt: async (...args) => (await loadRuntime()).deliverPrompt(...args),
+  openTab: async (...args) => (await loadRuntime()).openTab(...args),
+  launchTab: async (...args) => (await loadRuntime()).launchTab(...args),
+  splitTab: async (...args) => (await loadRuntime()).splitTab(...args),
+  reviveTab: async (...args) => (await loadRuntime()).reviveTab(...args),
+  resolveRepoRoot: async (...args) => (await loadRuntime()).resolveRepoRoot(...args),
+  isUsableRepo: async (...args) => (await loadRuntime()).isUsableRepo(...args),
+  inspectRepo: async (...args) => (await loadRuntime()).inspectRepo(...args),
+  isValidBranchName: async (...args) => (await loadRuntime()).isValidBranchName(...args),
+  defaultVendor: async (...args) => (await loadRuntime()).defaultVendor(...args),
+  readWorktreeChanges: async (...args) => (await loadRuntime()).readWorktreeChanges(...args),
+  readBranchSignals: async (...args) => (await loadRuntime()).readBranchSignals(...args),
+  tearDownSession: async (...args) => (await loadRuntime()).tearDownSession(...args),
+  listeningPorts: async (...args) => (await loadRuntime()).listeningPorts(...args),
+  measureCheckout: async (...args) => (await loadRuntime()).measureCheckout(...args),
+}

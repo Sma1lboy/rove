@@ -42,16 +42,19 @@ import { HermesHookAdapter, hermesConfigDir } from "./hermes-local/hook-adapter.
 import { MastracodeHookAdapter } from "./mastracode-local/hook-adapter.ts"
 import { listModelLines } from "./model-lists.ts"
 import { OpencodeFamilyHookAdapter } from "./opencode-local/hook-adapter.ts"
+import { CONTRIB_ENGINE_IDS, pluginEngineIds, pluginEngineMap } from "./plugin-engine-ids.ts"
 import { QodercliHookAdapter } from "./qodercli-local/hook-adapter.ts"
 import type { EngineRegistryEntry } from "./registry.ts"
 import type { EngineScreenManifest } from "./screen-state.ts"
 import { skillsDirUnder, xdgConfigHome } from "./vendor-home.ts"
 
+export { CONTRIB_ENGINE_IDS, pluginEngineIds }
+
 export type ContribEngineSpec = Pick<EngineRegistryEntry, "displayName" | "defaultCommand"> & {
   readonly screenManifest: EngineScreenManifest
 } & Partial<Omit<EngineRegistryEntry, "vendor" | "builtin" | "displayName" | "defaultCommand" | "screenManifest">>
 
-const pluginEngines = new Map<string, ContribEngineSpec>()
+const pluginEngines = pluginEngineMap as Map<string, ContribEngineSpec>
 
 export function registerPluginEngine(id: string, spec: ContribEngineSpec): boolean {
   if (Object.hasOwn(CONTRIB_ENGINES, id)) return false
@@ -61,10 +64,6 @@ export function registerPluginEngine(id: string, spec: ContribEngineSpec): boole
 
 export function clearPluginEngines(): void {
   pluginEngines.clear()
-}
-
-export function pluginEngineIds(): readonly string[] {
-  return [...pluginEngines.keys()]
 }
 
 export const CONTRIB_ENGINES: Record<string, ContribEngineSpec> = {
@@ -188,8 +187,6 @@ export const CONTRIB_ENGINES: Record<string, ContribEngineSpec> = {
 export function isContribEngine(id: string): boolean {
   return Object.hasOwn(CONTRIB_ENGINES, id) || pluginEngines.has(id)
 }
-
-export const CONTRIB_ENGINE_IDS: readonly string[] = Object.keys(CONTRIB_ENGINES)
 
 export function contribEngineEntry(id: string, base: EngineRegistryEntry): EngineRegistryEntry {
   const spec = CONTRIB_ENGINES[id] ?? pluginEngines.get(id)

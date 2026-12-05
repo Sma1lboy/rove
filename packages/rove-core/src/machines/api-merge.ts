@@ -1,4 +1,3 @@
-import { machineTasks } from "@sma1lboy/rove-core/machines/forward.ts"
 import { type MachineEntry, dedupeMachines, listMachines } from "@sma1lboy/rove-core/machines/registry.ts"
 import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/protocol"
 
@@ -16,7 +15,7 @@ export async function mergeTaskList(
 ): Promise<{ tasks: SerializedTask[]; unreachableMachines?: string[] }> {
   const machines = dedupeMachines((deps.machines ?? listMachines)())
   if (machines.length === 0) return local as { tasks: SerializedTask[] }
-  const tasksOf = deps.tasksOf ?? machineTasks
+  const tasksOf = deps.tasksOf ?? (await import("@sma1lboy/rove-core/machines/forward.ts")).machineTasks
   const deadlineMs = deps.deadlineMs ?? MACHINE_LIST_DEADLINE_MS
   const tasks: SerializedTask[] = (local.tasks ?? []).map((task) => ({
     ...task,

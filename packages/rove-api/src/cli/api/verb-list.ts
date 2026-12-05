@@ -1,0 +1,58 @@
+import { TASK_ACTIVITY_STATES } from "@sma1lboy/rove-core/engine/hook-events.ts"
+import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/protocol"
+import { F } from "./flags.ts"
+import { daemonOf } from "./handler-helpers.ts"
+import { filterTaskList, listFields, listFilters, projectTasks } from "./list-filter.ts"
+import { TASK_STATUSES } from "./task-statuses.ts"
+import type { VerbContext, VerbSpec } from "./types.ts"
+
+export async function list(ctx: VerbContext): Promise<unknown> {
+  const daemon = daemonOf(ctx)
+  const local = await daemon.request<{ tasks: SerializedTask[] }>("task.list")
+  const { mergeTaskList } = await import("@sma1lboy/rove-core/machines/api-merge.ts")
+  const all = ctx.caller.cli ? await mergeTaskList(local) : local
+  const wantArchived = ctx.args.bool("archived") ?? false
+  const merged = { ...all, tasks: (all.tasks ?? []).filter((task) => (task.archived === true) === wantArchived) }
+  const filters = listFilters(ctx)
+  const fields = listFields(ctx)
+  const result = filters ? { ...merged, ...(await filterTaskList(ctx, daemon, merged.tasks ?? [], filters)) } : merged
+  if (!result.tasks) return result
+  const tasks = result.tasks.map((t) => (t.extraRepos?.length ? { ...t, repoCount: t.extraRepos.length + 1 } : t))
+  return { ...result, tasks: fields ? projectTasks(tasks, fields) : tasks }
+}
+
+export const LIST_VERB: VerbSpec = {
+  name: "list",
+  group: "read",
+  summary:
+    "List all tasks. Returns { tasks, activeTaskId } — `activeTaskId` is the shared focus verbs default to when --task-id is omitted (null = no active task), the audit read for any implicit-target delivery. Archived tasks are left out unless --archived. Filters AND together: --repo, --status, --activity (comma lists match any value). --fields id,title,status trims each row to those keys. With --activity each task carries the `.activity` it matched; a task whose state Rove cannot read never matches. `unresolvableRepos` beside `tasks` names task repos --repo could not compare. `unreachableMachines` names registered machines that did not answer within 8s; their tasks are missing from this reply.",
+  flags: [
+    F.repo(false),
+    {
+      name: "status",
+      type: "csv",
+      placeholder: "S1,S2",
+      description: `Only tasks in these lifecycle statuses (${TASK_STATUSES.join(", ")}).`,
+    },
+    {
+      name: "activity",
+      type: "csv",
+      placeholder: "A1,A2",
+      description: `Only tasks whose engine is in these states (${TASK_ACTIVITY_STATES.join(", ")}). \`permission_needed,error\` = tasks waiting on you.`,
+    },
+    {
+      name: "archived",
+      type: "bool",
+      description:
+        "List ONLY archived tasks (`archive` hides a task from the default list; `unarchive` brings it back).",
+    },
+    {
+      name: "fields",
+      type: "csv",
+      placeholder: "F1,F2",
+      description:
+        "Keep only these keys on each task (e.g. `id,title,status,branch`), so a large fleet reads short; a key a task does not carry stays absent. `activeTaskId` and `unresolvableRepos` are unaffected. An unknown name is refused with BAD_FLAG and lists the valid ones.",
+    },
+  ],
+  handler: list,
+}

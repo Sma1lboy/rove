@@ -1,11 +1,10 @@
-import type { DaemonRpc } from "@sma1lboy/rove-core/client/daemon-session.ts"
+import { type DaemonRpc, resolveActiveTaskId } from "@sma1lboy/rove-core/client/daemon-session.ts"
 import { taskArchivedError } from "@sma1lboy/rove-core/lib/api-error.ts"
 import { taskCwd } from "@sma1lboy/rove-core/orchestrator/task-tree.ts"
 import type { VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
 import type { DaemonRequestName, SerializedTask } from "@sma1lboy/rove-daemon/daemon/protocol"
 import { samePath } from "@sma1lboy/rove-daemon/path-identity"
-import { resolveActiveTaskId } from "./runtime.ts"
-import { ApiError, type PromptTarget, type VerbContext } from "./types.ts"
+import { ApiError, type PromptTarget, type VerbContext, type VerbSpec } from "./types.ts"
 
 export function daemonOf(ctx: VerbContext): DaemonRpc {
   if (!ctx.client) throw new ApiError("daemon required", "BAD_DAEMON")
@@ -105,4 +104,14 @@ export async function handlePtyList(): Promise<unknown> {
   } finally {
     client.close()
   }
+}
+
+export const PTY_LIST_VERB: VerbSpec = {
+  name: "pty-list",
+  group: "read",
+  summary:
+    "List hosted PTY sessions (key, alive, pid, command, live OSC window title). Returns { sessions }: `[]` = a live pty host with nothing running (the fleet IS idle); `null` = no pty host to ask, so this is `couldn't look` and says NOTHING about what is running.",
+  flags: [],
+  offline: true,
+  handler: handlePtyList,
 }

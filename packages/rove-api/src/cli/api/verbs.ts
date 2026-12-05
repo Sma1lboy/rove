@@ -6,6 +6,7 @@ import { THEME_IMPORT_VERB } from "./handlers-theme.ts"
 import { TODO_VERB } from "./handlers-todo.ts"
 import { fullSchema, groupSchema, schemaIndex, verbSchema } from "./schema.ts"
 import { ApiError, VERB_GROUP_IDS, type VerbContext, type VerbGroup, type VerbSpec } from "./types.ts"
+import { VERB_ALIASES } from "./verb-loader.ts"
 import { ROUTINE_VERBS } from "./verbs-automations.ts"
 import { CREATE_VERBS } from "./verbs-create.ts"
 import { DRIVE_VERBS } from "./verbs-drive.ts"
@@ -37,7 +38,7 @@ async function handleSchema(ctx: VerbContext): Promise<unknown> {
   return schemaIndex()
 }
 
-export const VERB_ALIASES: Readonly<Record<string, string>> = { "spawn-task": "add" }
+export { VERB_ALIASES }
 
 const RETIRED_VERBS: Readonly<Record<string, { hint: string; nextCommandArgs: readonly string[] }>> = {
   "fan-out": {

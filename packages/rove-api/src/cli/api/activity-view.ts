@@ -1,6 +1,5 @@
 import type { DaemonRpc } from "@sma1lboy/rove-core/client/daemon-session.ts"
 import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/protocol"
-import { engineScreenError } from "./engine-screen.ts"
 
 interface ActivityEntry {
   readonly state: string
@@ -50,6 +49,7 @@ export async function activityView(
   }
   const atRest = AT_REST.has(entry.state)
   if (tab || !(atRest || entry.state === "running")) return base
+  const { engineScreenError } = await import("./engine-screen.ts")
   const note = await engineScreenError(task, { last: !atRest })
   return note ? { ...base, state: "error", detail: { failure: "other", note }, source: "screen" } : base
 }

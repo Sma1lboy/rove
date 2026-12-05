@@ -1,10 +1,10 @@
 import { readFileSync } from "node:fs"
 import { isAbsolute, resolve } from "node:path"
-import { registeredEngineIds } from "@sma1lboy/rove-core/engine/plugin-engines.ts"
+import { knownRegisteredEngineIds } from "@sma1lboy/rove-core/engine/plugin-engine-ids.ts"
 import { parseBoolLiteral } from "@sma1lboy/rove-core/lib/argv.ts"
 import { errorMessage } from "@sma1lboy/rove-core/lib/error-message.ts"
 import { expandTilde } from "@sma1lboy/rove-core/lib/path-home.ts"
-import { isRemoteRepoKey } from "@sma1lboy/rove-core/state/repos.ts"
+import { isRemoteRepoKey } from "@sma1lboy/rove-core/state/remote-repos.ts"
 import { ALL_VENDORS, type VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
 import {
   type ApiCaller,
@@ -202,7 +202,7 @@ export function validateAgainstSpec(verb: VerbSpec, flags: Flags): void {
     if (f.type === "enum" && f.values) {
       const raw = flags.get(f.name)
       if (raw !== undefined && !f.values.includes(raw)) {
-        if (f.name === "vendor" && registeredEngineIds().includes(raw)) continue
+        if (f.name === "vendor" && knownRegisteredEngineIds().includes(raw)) continue
         throw new ApiError(`--${f.name} must be one of ${f.values.join(", ")}`, "BAD_FLAG", helpStep(verb.name))
       }
     }
@@ -314,7 +314,7 @@ export class VerbArgs {
     if (value === undefined) return undefined
     const builtins = this.spec("vendor").values ?? ALL_VENDORS
     if (builtins.includes(value)) return value as VendorId
-    if (registeredEngineIds().includes(value)) return value as VendorId
+    if (knownRegisteredEngineIds().includes(value)) return value as VendorId
     throw new ApiError(
       `--vendor must be a built-in (${builtins.join(", ")}) or a registered engine id — see \`engine-list\``,
       "BAD_FLAG",
@@ -375,7 +375,7 @@ export function parseAgentsSpec(spec: string): VendorId[] {
     const colon = trimmed.indexOf(":")
     if (colon === -1) throw new ApiError(`--agents entry "${trimmed}" must be engine:count`, "BAD_FLAG", FANOUT_STEP)
     const vendor = trimmed.slice(0, colon)
-    if (!ALL_VENDORS.includes(vendor as VendorId) && !registeredEngineIds().includes(vendor)) {
+    if (!ALL_VENDORS.includes(vendor as VendorId) && !knownRegisteredEngineIds().includes(vendor)) {
       throw new ApiError(
         `--agents engine "${vendor}" must be a built-in (${ALL_VENDORS.join(", ")}) or a registered engine id — see \`engine-list\``,
         "BAD_FLAG",
