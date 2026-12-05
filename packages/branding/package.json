@@ -36,15 +36,15 @@
     "@remotion/cli": "4.0.524",
     "@remotion/google-fonts": "4.0.524",
     "@sma1lboy/rove-core": "workspace:*",
-    "react": "19.0.0",
-    "react-dom": "19.0.0",
+    "react": "^19.2.8",
+    "react-dom": "^19.2.8",
     "remotion": "4.0.524"
   },
   "devDependencies": {
     "@types/bun": "1.3.14",
     "@types/node": "25.6.2",
-    "@types/react": "19.0.0",
-    "@types/react-dom": "19.0.0",
+    "@types/react": "^19.2.17",
+    "@types/react-dom": "^19.2.0",
     "typescript": "5.8.2"
   }
 }
