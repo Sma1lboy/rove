@@ -12,6 +12,11 @@ export type SessionTitleDeriver = (vendor: VendorId, sessionId: string) => Promi
 
 export type ConversationOf = (taskId: string) => { readonly vendor?: VendorId; readonly sessionId: string } | undefined
 
+export interface TitleRetry {
+  readonly stamp: (vendor: VendorId, worktree: string) => Promise<number>
+  readonly failed: Map<string, number>
+}
+
 export interface SharedDirNaming {
   readonly conversationOf: ConversationOf
   readonly deriveById: SessionTitleDeriver
@@ -37,6 +42,7 @@ export async function runAutoTitlePass(
   placeholderTitle: string,
   defaultVendor: VendorId,
   shared?: SharedDirNaming,
+  retry?: TitleRetry,
 ): Promise<AutoTitled[]> {
   const renamed: AutoTitled[] = []
   const snapshot = orch.listTasks()
@@ -49,10 +55,16 @@ export async function runAutoTitlePass(
         isUnnamedUngrouped(task) || snapshot.some((t) => t.id !== task.id && t.worktreePath === task.worktreePath)
       const own = ownOnly ? shared?.conversationOf(task.id) : undefined
       if (ownOnly && !own) continue
+      const stamp = retry ? await retry.stamp(own?.vendor ?? task.vendor ?? defaultVendor, task.worktreePath) : 0
+      if (stamp > 0 && retry?.failed.get(task.id) === stamp) continue
       const derived = own
         ? await (shared as SharedDirNaming).deriveById(own.vendor ?? task.vendor ?? defaultVendor, own.sessionId)
         : await derive(task.worktreePath, task.vendor ?? defaultVendor)
-      if (!derived) continue
+      if (!derived) {
+        if (stamp > 0) retry?.failed.set(task.id, stamp)
+        continue
+      }
+      retry?.failed.delete(task.id)
       const title = withGroupOrdinal(derived, task.id, task.groupId, snapshot)
       const current = orch.getTask(task.id)
       if (!current || !unnamed(current)) continue
@@ -62,6 +74,7 @@ export async function runAutoTitlePass(
       logDaemonError("auto-title-poller", err)
     }
   }
+  if (retry) for (const id of retry.failed.keys()) if (!snapshot.some((t) => t.id === id)) retry.failed.delete(id)
   return renamed
 }
 
@@ -83,13 +96,18 @@ export function startAutoTitlePoller(
   orch: DaemonOrchestrator,
   runtime: Pick<
     DaemonRuntimeAdapter,
-    "deriveTitleFromSession" | "deriveTitleFromSessionId" | "placeholderTaskTitle" | "defaultTaskVendor"
+    | "deriveTitleFromSession"
+    | "deriveTitleFromSessionId"
+    | "placeholderTaskTitle"
+    | "defaultTaskVendor"
+    | "latestTranscriptMtime"
   >,
   intervalMs: number = DEFAULT_AUTO_TITLE_POLL_MS,
   hasSubscribers?: () => boolean,
   conversationOf?: ConversationOf,
 ): ReturnType<typeof startTicker> {
   const shared = conversationOf ? { conversationOf, deriveById: runtime.deriveTitleFromSessionId } : undefined
+  const retry: TitleRetry = { stamp: runtime.latestTranscriptMtime, failed: new Map() }
   return startTicker({
     name: "auto-title-poller",
     tickMs: intervalMs,
@@ -101,6 +119,7 @@ export function startAutoTitlePoller(
         runtime.placeholderTaskTitle,
         runtime.defaultTaskVendor,
         shared,
+        retry,
       ),
   })
 }

@@ -1,7 +1,12 @@
 import type { DaemonTask as Task, VendorId } from "./contracts.ts"
 import { logDaemonError } from "./crash-log.ts"
 import type { DaemonEventBus } from "./event-bus.ts"
-import { type PollCadenceConfig, type PollScheduleState, maybeStartScheduledRun } from "./poll-scheduling.ts"
+import {
+  type PollCadenceConfig,
+  type PollScheduleState,
+  maybeStartScheduledRun,
+  shouldPoll,
+} from "./poll-scheduling.ts"
 import type { TranscriptActivityPayload } from "./protocol.ts"
 import type { DaemonRuntimeAdapter, EngineTurnDetectorAdapter as EngineTurnDetector } from "./runtime.ts"
 import { startTicker } from "./ticker.ts"
@@ -79,7 +84,7 @@ export class TranscriptActivityCollector {
   private readonly entries = new Map<string, CollectorEntry>()
   private stopped = false
   private inFlight = 0
-  private deferred = false
+  private waiting: Array<[string, VendorId]> = []
 
   constructor(
     private readonly orch: TaskLister,
@@ -100,7 +105,7 @@ export class TranscriptActivityCollector {
         this.entries.delete(path)
       }
       if (pruned) this.publish()
-      this.deferred = false
+      this.waiting = []
       for (const [path, vendor] of tracked) this.maybeCollect(path, vendor)
     } catch (err) {
       logDaemonError("transcript-activity", err)
@@ -125,8 +130,8 @@ export class TranscriptActivityCollector {
       slowRetryMs: TRANSCRIPT_ACTIVITY_SLOW_RETRY_MS,
       minIntervalMs: TRANSCRIPT_ACTIVITY_MIN_INTERVAL_MS,
     }
-    if (this.inFlight >= (this.options.maxInFlight ?? TRANSCRIPT_ACTIVITY_MAX_IN_FLIGHT)) {
-      this.deferred = true
+    if (this.inFlight >= this.maxInFlight()) {
+      if (shouldPoll(entry, Date.now())) this.waiting.push([worktreePath, vendor])
       return
     }
     const run = this.options.run ?? runTranscriptActivity
@@ -140,7 +145,7 @@ export class TranscriptActivityCollector {
           return await run(worktreePath, current.vendor, current.detector, signal)
         } finally {
           this.inFlight--
-          if (this.deferred) setImmediate(() => this.tick())
+          if (this.waiting.length > 0) setImmediate(() => this.drain())
         }
       },
       (value) => {
@@ -151,6 +156,18 @@ export class TranscriptActivityCollector {
         this.publish()
       },
     )
+  }
+
+  private maxInFlight(): number {
+    return this.options.maxInFlight ?? TRANSCRIPT_ACTIVITY_MAX_IN_FLIGHT
+  }
+
+  private drain(): void {
+    while (!this.stopped && this.inFlight < this.maxInFlight()) {
+      const next = this.waiting.shift()
+      if (!next) return
+      if (this.entries.has(next[0])) this.maybeCollect(...next)
+    }
   }
 
   private publish(): void {
