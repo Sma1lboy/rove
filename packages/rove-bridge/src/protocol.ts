@@ -16,6 +16,7 @@ export const OPS = [
   "task.delete",
   "task.land",
   "task.tabs",
+  "tasks.tabs",
   "tab.new",
   "tab.close",
   "term.attach",

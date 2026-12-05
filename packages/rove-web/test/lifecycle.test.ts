@@ -1,5 +1,5 @@
 import { afterEach, expect, mock, spyOn, test } from "bun:test"
-import { BridgeClient } from "../src/bridge.ts"
+import { BridgeClient, BridgeRequestError } from "../src/bridge.ts"
 import * as i18n from "../src/i18n/index.ts"
 import { AppModel } from "../src/model.ts"
 import { createStore } from "../src/store.ts"
@@ -131,12 +131,45 @@ test("a task arriving during the tab debounce gets its live tab without another 
   model.select("B")
   expect(timers).toHaveLength(1)
   timers.shift()?.()
-  const requests = calls.filter((call) => call.op === "task.tabs")
-  expect(requests.map((call) => call.args.taskId)).toEqual(["A", "B"])
-  for (const call of requests) call.resolve({ tabs: [{ id: `${call.args.taskId}-tab`, alive: true }] })
+  const batch = calls.filter((call) => call.op === "tasks.tabs")
+  expect(batch.map((call) => call.args.taskIds)).toEqual([["A", "B"]])
+  batch[0].resolve({
+    tabsByTask: {
+      A: [{ id: "A-tab", alive: true }],
+      B: [{ id: "B-tab", alive: true }],
+    },
+  })
   await flush()
   expect(model.selection.get()).toEqual({ taskId: "B", tabId: "B-tab" })
   expect(timers).toHaveLength(0)
+})
+
+test("multi-task tab refresh falls back to task.tabs on older bridges without tasks.tabs", async () => {
+  const { model, calls, timers, push } = modelHarness()
+  calls[0].resolve({ tasks: [{ id: "A" }, { id: "B" }], attention: [] })
+  await flush()
+  timers.shift()?.()
+  const batch = calls.find((call) => call.op === "tasks.tabs")
+  expect(batch?.args.taskIds).toEqual(["A", "B"])
+  batch?.reject(new BridgeRequestError("UNKNOWN_OP", "unknown op: tasks.tabs"))
+  await flush()
+  const single = calls.filter((call) => call.op === "task.tabs")
+  expect(single.map((call) => call.args.taskId)).toEqual(["A", "B"])
+  for (const call of single) call.resolve({ tabs: [{ id: `${call.args.taskId}-tab`, alive: true }] })
+  await flush()
+  expect(model.tabs.get().A?.map((tab) => tab.id)).toEqual(["A-tab"])
+  expect(model.tabs.get().B?.map((tab) => tab.id)).toEqual(["B-tab"])
+
+  const before = calls.length
+  push("tabs", { taskIds: ["A", "B"] })
+  timers.shift()?.()
+  expect(calls.slice(before).filter((call) => call.op === "tasks.tabs")).toHaveLength(0)
+  expect(
+    calls
+      .slice(before)
+      .filter((call) => call.op === "task.tabs")
+      .map((call) => call.args.taskId),
+  ).toEqual(["A", "B"])
 })
 
 test("a tab read that resolves after a newer one of the same task changes neither tabs nor selection", async () => {

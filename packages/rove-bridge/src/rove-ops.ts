@@ -33,6 +33,7 @@ import { loadFileContent, loadPreviewData } from "@sma1lboy/rove-core/worktree/p
 import type { RoveDaemonClient } from "@sma1lboy/rove-daemon/client"
 import type { AttentionInboxItem } from "@sma1lboy/rove-daemon/daemon/contracts"
 import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/protocol"
+import { readLocalTabsBatch } from "./batch-tabs.ts"
 import { gateRows } from "./gates.ts"
 import { type NewTabRequest, newTabInvocation } from "./new-tab.ts"
 import { createBridgeApi } from "./ops/api.ts"
@@ -85,6 +86,7 @@ export interface RoveOps {
     published?: { branch: string; prUrl: string | null; prError: string | null }
   }>
   tabs(taskId: string): Promise<readonly TabRow[]>
+  tabsBatch?(taskIds: readonly string[]): Promise<Readonly<Record<string, readonly TabRow[]>>>
   newTab(taskId: string, tab: NewTabRequest): Promise<{ tabId: string; taskId?: string }>
   closeTab(taskId: string, tabId: string): Promise<void>
   reviveTab(taskId: string, tabId: string, restartExited?: boolean): Promise<{ revived: boolean; resumed: boolean }>
@@ -334,6 +336,31 @@ export function createRoveOps(
     async tabs(taskId) {
       const res = await api.verb<{ tabs?: readonly TaskTabRow[] }>("get-task", [flag("task-id", taskId)])
       return tabRows(res.tabs ?? [], signals?.rowStatus?.()?.[taskId]?.tabs)
+    },
+
+    async tabsBatch(taskIds) {
+      const localIds: string[] = []
+      const remoteIds: string[] = []
+      for (const id of taskIds) {
+        if (api.machineOf?.(id) === undefined) localIds.push(id)
+        else remoteIds.push(id)
+      }
+      const [local, remoteEntries] = await Promise.all([
+        readLocalTabsBatch(client, localIds, signals?.rowStatus?.(), tabRows),
+        Promise.all(
+          remoteIds.map(async (id): Promise<[string, TabRow[]] | null> => {
+            try {
+              const res = await api.verb<{ tabs?: readonly TaskTabRow[] }>("get-task", [flag("task-id", id)])
+              return [id, tabRows(res.tabs ?? [], signals?.rowStatus?.()?.[id]?.tabs)]
+            } catch {
+              return null
+            }
+          }),
+        ),
+      ])
+      const out: Record<string, TabRow[]> = { ...local }
+      for (const entry of remoteEntries) if (entry) out[entry[0]] = entry[1]
+      return out
     },
 
     async newTab(taskId, tab) {

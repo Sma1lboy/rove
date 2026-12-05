@@ -1,7 +1,7 @@
 import { type ModPaneView, parseModUiPayload } from "@sma1lboy/rove-core/lib/mods-core.ts"
 import type { TabRow, TaskRow, TasksPayload } from "rove-bridge/protocol"
 import { applyTasksPatch, isTasksPatch } from "rove-bridge/tasks-patch"
-import type { BridgeClient } from "./bridge.ts"
+import { type BridgeClient, BridgeRequestError } from "./bridge.ts"
 import { nextSky } from "./celestial/visits.ts"
 import { narrowPane } from "./layout.ts"
 import { type TasksEdit, taskEdit } from "./optimistic.ts"
@@ -82,6 +82,7 @@ export class AppModel {
   private tabScope: Set<string> | null = new Set()
   private readonly tabSets = new Map<string, string>()
   private readonly tabReads = new Map<string, number>()
+  private batchTabsSupported = true
   private syncing: Promise<void> | null = null
   private served: TasksPayload | null = null
   private readonly edits = new Map<TasksEdit, boolean>()
@@ -351,6 +352,43 @@ export class AppModel {
   }
 
   private async refreshTabs(taskIds: readonly string[]): Promise<void> {
+    if (taskIds.length > 1 && this.batchTabsSupported) {
+      const reads = new Map<string, number>()
+      for (const taskId of taskIds) {
+        const read = (this.tabReads.get(taskId) ?? 0) + 1
+        this.tabReads.set(taskId, read)
+        reads.set(taskId, read)
+      }
+      try {
+        const res = await this.client.request<{ tabsByTask?: Record<string, TabRow[]> }>("tasks.tabs", { taskIds })
+        if (res && typeof res.tabsByTask === "object" && res.tabsByTask !== null) {
+          const next = { ...this.tabs.get() }
+          const applied: string[] = []
+          for (const [taskId, tabs] of Object.entries(res.tabsByTask)) {
+            if (!Array.isArray(tabs) || this.tabReads.get(taskId) !== reads.get(taskId)) continue
+            next[taskId] = tabs
+            applied.push(taskId)
+          }
+          if (applied.length > 0) {
+            this.tabs.set(next)
+            for (const taskId of applied) this.reselectIfClosed(taskId)
+          }
+          if (!this.tabsSettled.get()) this.tabsSettled.set(true)
+          return
+        }
+        this.batchTabsSupported = false
+      } catch (err) {
+        if (
+          err instanceof BridgeRequestError &&
+          (err.code === "UNKNOWN_OP" || err.code === "BAD_ARGS" || err.code === "BAD_FRAME")
+        ) {
+          this.batchTabsSupported = false
+        } else {
+          if (!this.tabsSettled.get()) this.tabsSettled.set(true)
+          return
+        }
+      }
+    }
     const batched: [string, number, readonly TabRow[]][] = []
     await Promise.all(
       taskIds.map(async (taskId) => {
