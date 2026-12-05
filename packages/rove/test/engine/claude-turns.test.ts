@@ -118,4 +118,40 @@ describe("parseClaudeTurns", () => {
 
     expect(parseClaudeTurns(raw).map((t) => t.id)).toEqual(["msg_b"])
   })
+
+  test("synthetic assistant error records do not overwrite model or emit bogus turns", () => {
+    const raw = [
+      user("2026-08-15T10:00:00.000Z", "real turn"),
+      assistant("2026-08-15T10:00:02.000Z", "msg_a", {
+        model: "claude-opus-5-5",
+        usage: { input_tokens: 100, output_tokens: 500 },
+      }),
+      line({
+        type: "assistant",
+        isApiErrorMessage: true,
+        sessionId: SID,
+        timestamp: "2026-08-15T10:00:05.000Z",
+        message: {
+          role: "assistant",
+          id: "err_1",
+          model: "<synthetic>",
+          content: [{ type: "text", text: "You're out of usage credits." }],
+          usage: { input_tokens: 0, output_tokens: 0 },
+        },
+      }),
+      user("2026-08-15T10:01:00.000Z", "failed immediately"),
+      assistant("2026-08-15T10:01:01.000Z", "err_2", {
+        model: "<synthetic>",
+        usage: { input_tokens: 0, output_tokens: 0 },
+      }),
+    ].join("\n")
+
+    const turns = parseClaudeTurns(raw)
+    expect(turns).toHaveLength(1)
+    expect(turns[0]).toMatchObject({
+      id: "msg_a",
+      model: "claude-opus-5-5",
+      endedAt: Date.parse("2026-08-15T10:00:02.000Z"),
+    })
+  })
 })

@@ -97,6 +97,7 @@ export function parseClaudeTurns(raw: string, fallbackSessionId = ""): AgentTurn
       continue
     }
     if (inner.role !== "assistant" || !draft) continue
+    if (record.isApiErrorMessage === true || inner.model === "<synthetic>") continue
 
     draft.endedAt = at
     if (typeof inner.model === "string") draft.model = inner.model

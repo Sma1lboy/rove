@@ -25,6 +25,18 @@ const add = (sum: Sum, turn: TurnRecord): Sum => ({
 })
 
 export const UNKNOWN = "unknown"
+const SYNTHETIC_MODEL = "<synthetic>"
+
+export function normalizeModel(engine: string, model: string | undefined): string {
+  const trimmed = model?.trim() ?? ""
+  if (!trimmed || trimmed === SYNTHETIC_MODEL) return UNKNOWN
+  const prefix = `${engine.toLowerCase()}/`
+  if (engine !== UNKNOWN && trimmed.toLowerCase().startsWith(prefix)) {
+    const stripped = trimmed.slice(prefix.length).trim()
+    if (stripped) return stripped
+  }
+  return trimmed
+}
 
 export function dayKey(at: number): string {
   const d = new Date(at)
@@ -82,8 +94,9 @@ export interface ModelRow extends Sum {
 export function byEngineModel(turns: readonly TurnRecord[]): ModelRow[] {
   const rows = new Map<string, ModelRow>()
   for (const turn of turns) {
+    if (turn.model === SYNTHETIC_MODEL && tokensOf(turn) === 0) continue
     const engine = turn.vendor ?? UNKNOWN
-    const model = turn.model ?? UNKNOWN
+    const model = normalizeModel(engine, turn.model)
     const key = `${engine}\0${model}`
     rows.set(key, { engine, model, ...add(rows.get(key) ?? EMPTY, turn) })
   }

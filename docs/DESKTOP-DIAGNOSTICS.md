@@ -4,8 +4,8 @@ Find desktop logs, export a diagnostics bundle for bug reports, or override how 
 
 ## Logs and diagnostics
 
-- **Help › Show log file** opens `desktop.log` (`~/Library/Logs/Rove/` on macOS; the app user-data folder on Linux and Windows; rolls at 5 MB). It logs startup, bridge lifecycle, helper crashes, and per-minute memory usage, and never logs pairing tokens.
-- **Help › Export diagnostics…** saves a single file with app/OS/GPU versions, renderer errors, and `desktop.log` for bug reports.
+- **Help › Show log file** opens `desktop.log` (`~/Library/Logs/Rove/` on macOS; the app user-data folder on Linux and Windows; rolls at 5 MB). It logs startup, bridge lifecycle, helper crashes, per-minute memory usage, and on macOS a `gpu-detail` breakdown (`footprint -p`, including dirty, peak, and purgeable `recl` totals) when GPU memory exceeds 512 MB (or when `ROVE_DESKTOP_DEBUG=1`), and never logs pairing tokens.
+- **Help › Export diagnostics…** saves a single file with app/OS/GPU versions, per-process memory metrics, macOS GPU footprint categories, active terminal/canvas counts, renderer errors, and `desktop.log` for bug reports.
 
 ## Finding Rove and environment variables
 
@@ -18,6 +18,7 @@ On launch, the app searches for `rove` in this order: the path set in **Rove ›
 | `ROVE_DESKTOP_SMOKE` | Render to a PNG path, print summary, and quit |
 | `ROVE_DESKTOP_INSTALL_CMD` | Override the first-launch installer command |
 | `ROVE_DESKTOP_BROWSER_SOCKET_PATH` | Override the local browser IPC socket path |
+| `ROVE_DESKTOP_DEBUG` | Set to `1` to log renderer console messages and periodic macOS `gpu-detail` breakdowns |
 
 Example connecting to an existing bridge:
 
