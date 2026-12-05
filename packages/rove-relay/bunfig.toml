@@ -1,0 +1,2 @@
+[test]
+preload = ["../../scripts/strip-rove-session-env.mjs"]
