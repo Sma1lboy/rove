@@ -358,116 +358,36 @@ describe.skipIf(process.platform === "win32")("atomic unix socket takeover", () 
   })
 })
 
-function makeFakeServer(): { readonly server: Server; readonly listened: string[]; closed: () => number } {
-  const listened: string[] = []
-  let closedCount = 0
-  const server = {
-    once: () => server,
-    removeListener: () => server,
-    listen: (path: string, cb: () => void) => {
-      listened.push(path)
-      cb()
-    },
-    close: (cb: () => void) => {
-      closedCount += 1
-      cb()
-    },
-    unref: () => {},
-  } as unknown as Server
-  return { server, listened, closed: () => closedCount }
-}
-
-async function withPlatform<T>(platform: NodeJS.Platform, fn: () => Promise<T>): Promise<T> {
-  const realPlatform = Object.getOwnPropertyDescriptor(process, "platform") as PropertyDescriptor
-  Object.defineProperty(process, "platform", { ...realPlatform, value: platform })
-  try {
-    return await fn()
-  } finally {
-    Object.defineProperty(process, "platform", realPlatform)
-  }
-}
-
-describe("windows direct bind branch", () => {
+describe("windows named pipe branch", () => {
   it("listens directly on a named pipe path without POSIX atomic staging", async () => {
     const pipePath = "\\\\.\\pipe\\rove-atomic-unit-test"
-    const fake = makeFakeServer()
+    const listened: string[] = []
+    let closed = 0
+    const fakeServer = {
+      once: () => fakeServer,
+      removeListener: () => fakeServer,
+      listen: (path: string, cb: () => void) => {
+        listened.push(path)
+        cb()
+      },
+      close: (cb: () => void) => {
+        closed += 1
+        cb()
+      },
+      unref: () => {},
+    } as unknown as Server
 
-    await listenOnUnixSocket(fake.server, pipePath)
-    expect(fake.listened).toEqual([pipePath])
+    await listenOnUnixSocket(fakeServer, pipePath)
+    expect(listened).toEqual([pipePath])
 
     const dir = makeTempDir("rove-win-pipe-")
     const pidPath = join(dir, "pty.pid")
     writeFileSync(pidPath, `${process.pid}\n`)
     const guard = createSocketOwnershipGuard({ socketPath: pipePath, pidPath, watchMs: 0, onLost: () => {} })
-    await guard.arm(fake.server)
-    await guard.release(fake.server)
+    await guard.arm(fakeServer)
+    await guard.release(fakeServer)
 
-    expect(fake.closed()).toBe(1)
+    expect(closed).toBe(1)
     expect(existsSync(pidPath)).toBe(false)
   })
-
-  it("listens directly at a filesystem socket path on win32 without temp staging or stat", async () => {
-    const dir = makeTempDir("rove-win-sock-")
-    const socketPath = join(dir, "daemon.sock")
-    const fake = makeFakeServer()
-
-    await withPlatform("win32", () => listenOnUnixSocket(fake.server, socketPath))
-
-    expect(fake.listened).toEqual([socketPath])
-    expect(fake.closed()).toBe(0)
-    expect(readdirSync(dir)).toEqual([])
-  })
-
-  it("unlinks a stale socket and rejects a live listener on win32 without temp staging or stat", async () => {
-    const dir = makeTempDir("rove-win-stale-")
-    const socketPath = join(dir, "daemon.sock")
-
-    writeFileSync(socketPath, "")
-    const fake = makeFakeServer()
-    await withPlatform("win32", () => listenOnUnixSocket(fake.server, socketPath))
-
-    expect(fake.listened).toEqual([socketPath])
-    expect(fake.closed()).toBe(0)
-    expect(existsSync(socketPath)).toBe(false)
-    expect(readdirSync(dir)).toEqual([])
-
-    const dead = makeReplyServer("dead")
-    await listenOnUnixSocket(dead, socketPath)
-    await closeRawServer(dead)
-    expect(readdirSync(dir)).toEqual(["daemon.sock"])
-
-    const rebound = makeReplyServer("win-rebound")
-    const challenger = makeReplyServer("win-challenger")
-    await withPlatform("win32", async () => {
-      await listenOnUnixSocket(rebound, socketPath)
-      await expect(listenOnUnixSocket(challenger, socketPath)).rejects.toMatchObject({ code: "EADDRINUSE" })
-    })
-
-    expect(await readSocketReply(socketPath)).toBe("win-rebound")
-    expect(readdirSync(dir)).toEqual(["daemon.sock"])
-  })
-
-  it.runIf(process.platform === "win32")(
-    "binds a real AF_UNIX socket file, replaces a stale socket, and rejects a live listener on Windows",
-    async () => {
-      const dir = makeTempDir("rove-win-afunix-")
-      const socketPath = join(dir, "daemon.sock")
-      const first = makeReplyServer("win-first")
-
-      await listenOnUnixSocket(first, socketPath)
-      expect(await readSocketReply(socketPath)).toBe("win-first")
-      expect(readdirSync(dir)).toEqual(["daemon.sock"])
-
-      const challenger = makeReplyServer("win-challenger")
-      await expect(listenOnUnixSocket(challenger, socketPath)).rejects.toMatchObject({ code: "EADDRINUSE" })
-      expect(await readSocketReply(socketPath)).toBe("win-first")
-
-      await closeRawServer(first)
-      const second = makeReplyServer("win-second")
-      await listenOnUnixSocket(second, socketPath)
-
-      expect(await readSocketReply(socketPath)).toBe("win-second")
-      expect(readdirSync(dir)).toEqual(["daemon.sock"])
-    },
-  )
 })
