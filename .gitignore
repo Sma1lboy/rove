@@ -84,8 +84,7 @@ packages/auto-effort/
 # THIS environment. Not shared history (the durable record lives in git
 # commits, CHANGELOG.md, docs/, and the daemon issue store). Keep it local.
 HANDOFF.md
-# Skill-driven issue/PRD scratch tracker (docs/agents/issue-tracker.md) —
-# same local-working-state posture as HANDOFF.md.
+# Scratch for skill flows; local working state like HANDOFF.md.
 .scratch/
 .gstack/
 /.env

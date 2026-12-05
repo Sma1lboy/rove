@@ -10,10 +10,12 @@ import {
   ALWAYS,
   aiAttribution,
   bunSupportsParallel,
+  formChecks,
   missingChangeset,
   packageTestCommand,
   packagesToTest,
   parseArgs,
+  report,
   sdkNeedsBuild,
   stripSdkBuildPrefix,
   touchedAreas,
@@ -293,7 +295,8 @@ function fastJobs(touched, includeAlways = true) {
   const manifests = readManifests()
   const pkgs = packagesToTest(touched, manifests).filter((name) => includeAlways || !alwaysSet.has(name))
   const jobs = pkgs.map((name) => packageTestJob(name, manifests))
-  if (includeAlways) jobs.unshift(job("rove architecture guards", [bun(["x", "vitest", "run", "test/architecture"], ROVE)]))
+  if (includeAlways)
+    jobs.unshift(job("rove architecture guards", [bun(["x", "vitest", "run", "test/architecture"], ROVE)]))
   if (touchedAreas(touched).docs)
     jobs.push(job("docs site build", [bun(["run", "--filter", "@sma1lboy/rove-docs", "build"])]))
   return jobs
@@ -366,6 +369,14 @@ function diffChecks(opts, range, body) {
     )
     return false
   })
+  const form = formChecks({
+    subjects: git(["log", "--format=%s", `origin/${opts.base}..HEAD`]),
+    branch: git(["rev-parse", "--abbrev-ref", "HEAD"])[0] ?? "",
+    body,
+    added,
+    read: (f) => readFileSync(join(ROOT, f), "utf8"),
+  })
+  for (const [name, errors] of form) check(name, () => report(errors))
   if (!opts.quick) {
     check("ui-evidence", () => {
       if (body === null) {
@@ -426,6 +437,7 @@ async function main() {
     }
   }
 
+  p.add(job("agent text", [{ cmd: "node", args: ["scripts/agent-text-gate.mjs"] }]))
   p.add(job("comment-free paths", [bun(["scripts/comment-gate.mjs"])]))
   p.add(job("lint", [bun(["run", "lint"])]))
   if (!opts.quick) p.add(job("script tests", [{ cmd: "node", args: SCRIPT_TESTS }]))
@@ -434,7 +446,11 @@ async function main() {
 
   await fetchPromise
   const touched = diffChecks(opts, range, body)
-  p.add(job("opentui-submodule", [{ cmd: "node", args: ["scripts/ensure-opentui-submodule.mjs", "--check", "--base", opts.base] }]))
+  p.add(
+    job("opentui-submodule", [
+      { cmd: "node", args: ["scripts/ensure-opentui-submodule.mjs", "--check", "--base", opts.base] },
+    ]),
+  )
   p.add(job("web ui rules", [{ cmd: "node", args: ["scripts/web-ui-gate.mjs", range] }]))
   if (!opts.quick) {
     p.add(

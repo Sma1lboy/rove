@@ -7,6 +7,14 @@ const includeBehavior = process.env.ROVE_INCLUDE_BEHAVIOR === "1"
 const includeSocket = process.env.ROVE_INCLUDE_SOCKET === "1"
 const includeDaemonCoverage = process.env.ROVE_COVERAGE_DAEMON === "1"
 const exclude: string[] = ["test/render/**"]
+const asked = process.argv.slice(2).join(" ")
+if (asked.includes("test/render/")) throw new Error("test/render/** runs under bun, not vitest: bun test <file>")
+if (asked.includes("test/daemon/") && !includeSocket)
+  throw new Error(
+    "test/daemon/** needs the socket suite: bun run test:socket (or ROVE_INCLUDE_SOCKET=1 bun x vitest run <file>)",
+  )
+if (asked.includes("test/behavior/") && !includeBehavior)
+  throw new Error("test/behavior/** needs: bun run test:behavior (or ROVE_INCLUDE_BEHAVIOR=1 bun x vitest run <file>)")
 if (!includeBehavior) exclude.push("test/behavior/**")
 if (!includeSocket) {
   exclude.push("test/daemon/**")

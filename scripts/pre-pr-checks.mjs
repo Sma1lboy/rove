@@ -63,10 +63,71 @@ export function packagesToTest(files, manifests) {
   return [...names].sort()
 }
 
+export function unjustifiedBumps(addedFiles, read, body) {
+  const stated = new Set([...(body ?? "").matchAll(/^bump: (minor|major) — \S/gm)].map((m) => m[1]))
+  return addedFiles
+    .filter((f) => /^\.changeset\/[^/]+\.md$/.test(f) && !f.endsWith("README.md"))
+    .flatMap((f) => [...read(f).matchAll(/^"[^"]+":\s*["']?(minor|major)/gm)].map((m) => ({ file: f, bump: m[1] })))
+    .filter(({ bump }) => !stated.has(bump))
+}
+
 const AI_ATTRIBUTION = /co-authored-by:[^\n]*(claude|anthropic|codex|openai)|generated with \[?claude/i
 
 export function aiAttribution(text) {
   return text.split("\n").filter((line) => AI_ATTRIBUTION.test(line))
+}
+
+const COMMIT_SUBJECT =
+  /^(\[routine\] )?(feat|fix|chore|refactor|docs|test|perf|ci|build|style|revert|parity-[a-z]+)(\([^)]+\))?!?: \S/i
+
+export function badCommitSubjects(subjects) {
+  return subjects.filter((s) => !COMMIT_SUBJECT.test(s) && !/^(Merge|Revert) /.test(s))
+}
+
+export const PR_BODY_WORD_CAP = 150
+
+export function prBodyWords(body) {
+  const prose = body
+    .replace(/```[\s\S]*?```/g, " ")
+    .replace(/<!--[\s\S]*?-->/g, " ")
+    .replace(/!\[[^\]]*\]\([^)]*\)|<img[^>]*>/g, " ")
+    .replace(/\]\([^)]*\)/g, "]")
+  return prose.split(/\s+/).filter((w) => /[\p{L}\p{N}]/u.test(w)).length
+}
+
+export function badBranchName(branch) {
+  return /^(claude|codex|cursor)\//.test(branch) || (branch !== "" && branch !== "HEAD" && !branch.includes("/"))
+}
+
+export function report(errors) {
+  for (const e of errors) console.error(`  ${e}`)
+  return errors.length === 0
+}
+
+export function formChecks({ subjects, branch, body, added, read }) {
+  const bumps = unjustifiedBumps(added, read, body)
+  const words = body === null ? 0 : prBodyWords(body)
+  const bad = badCommitSubjects(subjects)
+  return [
+    [
+      "changeset bump",
+      bumps.map(({ file, bump }) => `${file}: ${bump} needs 'bump: ${bump} — <who asked and why>' in the PR body`),
+    ],
+    [
+      "commit subjects",
+      bad.map((s) => `'${s}' is not '<type>: <summary>' (feat, fix, chore, refactor, docs, test, perf, ci, build)`),
+    ],
+    [
+      "branch name",
+      badBranchName(branch) ? [`'${branch}' must be '<area>/<slug>' with no agent prefix (e.g. web/usage-footer)`] : [],
+    ],
+    [
+      "pr body length",
+      words > PR_BODY_WORD_CAP
+        ? [`the PR body is ${words} words outside screenshots and code blocks; the cap is ${PR_BODY_WORD_CAP}`]
+        : [],
+    ],
+  ]
 }
 
 export function touchedAreas(files) {

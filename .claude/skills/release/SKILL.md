@@ -7,218 +7,70 @@ metadata:
 
 # Release Rove
 
-Autonomous release driver for `@sma1lboy/rove`. This is the supervised loop the
-manual flow in [`docs/RELEASING.md`](../../../docs/RELEASING.md) describes — read
-that doc once if anything here is ambiguous; it is the source of truth and this
-skill must never contradict it.
+The flow and channels: `docs/RELEASING.md`; this skill must not contradict it. A stable release is cut only when the owner asks for one in that turn.
 
-> **Releases are on demand.** Merging a PR that changes the package publishes
-> it to npm `next` and banks its changeset; nothing ships to `latest` until
-> someone runs
-> `.github/workflows/changesets.yml`
-> (CI-green wait → version + commit → tag → dispatch `release.yml`). That
-> workflow is the default path: do Step 1 against `origin/main` (the workflow
-> releases whatever is banked there), then `gh workflow run changesets.yml
-> --ref main`, find the run with `gh run list --workflow=changesets.yml
-> --limit 1`, watch it with `gh run watch <run-id> --exit-status`, and go to
-> Step 4. Use the local `scripts/release.sh` flow (Steps 0–3) only when
-> Actions is unavailable or the user asks for it, and never while a
-> changesets.yml run is in flight on the same version (they'd race to tag it).
+Chain: **detect the bump → gate → release → watch CI → confirm published**, or stop with a precise report. Run it without hand-holding, but stop at the **⚠ ASK** gate.
 
-The job is: **detect the bump → gate → bump/tag/push → watch CI → confirm
-published, or stop with a precise report.** Do the whole chain without
-hand-holding, but stop and surface (never guess) at the two human-judgment gates
-marked **⚠ ASK** below.
+## Rules
 
-## Hard rules (non-negotiable)
+- **Never force-push, reset a shared branch or retag over an existing tag.** If a tag or push conflicts, stop and report.
+- **Default path is the workflow:** `gh workflow run changesets.yml --ref main`, find the run with `gh run list --workflow=changesets.yml --limit 1`, `gh run watch <run-id> --exit-status`, then Step 4. Use `scripts/release.sh` (steps in its header) only when Actions is unavailable or the user asks, and never while a changesets.yml run is in flight; they would race to tag the same version.
 
-- **Never force-push.** No `git push -f`, no `--force-with-lease`, no
-  `git reset --hard` on a shared branch, no retag-over-existing. If a tag or push
-  conflicts, stop and report — recovery is the user's call.
-- **Bump default is `patch`.** Per AGENTS.md: pre-1.0 Rove ships features as
-  patches. A `minor`/`major` only happens when the user *explicitly* said so this
-  turn, OR a pending changeset already carries that bump — and the second case is
-  exactly the trap to flag (see Step 1).
-- **Release lands on `main` only.** Verify branch before *and* after. A release on
-  a stray feature branch is the #1 historical failure — catch it early.
-- **No `--no-verify`, no skipping hooks.** If a gate fails, fix the cause or stop.
-- The release commit is `chore: release — X.Y.Z`. No AI/Claude attribution
-  anywhere (commit, tag, GitHub release body).
+## Step 1 — Detect the bump ⚠ ASK
 
-## Step 0 — Preflight
+The bump is the max of the pending changesets, against `origin/main` (the workflow releases what is banked there). `bun run changeset:status`, then read each pending file's frontmatter.
 
-Confirm the working tree is sane and you're where you think you are:
+- **None pending**: nothing to release. Offer to draft one (`changelog-generator`).
+- **All `patch`**: proceed.
+- **Any `minor` or `major`**: **stop and ask.** Quote the file and its bump line: "this carries a `minor`; the release will be X.(Y+1).0, not a patch. Intended?" Continue only on an explicit yes. Never edit someone's bump without permission.
+
+Record the predicted version (current `packages/rove/package.json` plus the bump) to check later.
+
+## Step 2 — Gates
+
+`release.sh` and `release.yml` run lint, typecheck, test, build and the behavior suite themselves. One gate they don't: run `cd packages/rove && bun run perf:golden` before releasing. Its ceilings are 2-3× reference, so a FAIL is a real regression; rerun once, then treat it like a red test.
+
+A failing gate: report the command and output, fix it if it's obvious and in scope, or stop. Never tag a red tree.
+
+## Step 3 — Local `release.sh` only
+
+- Confirm the printed `CURRENT → NEW (vX.Y.Z)` matches your Step 1 prediction. A mismatch means a changeset changed under you: stop and re-inspect.
+- At `Push now? [y/N]`, answer `y` only after the version line checks out; answer `N` for a review-before-push. Re-running later resumes.
+- If the CI wait comes back red, no tag exists and the version is not burned: land the fix on `main` (no new changeset) and re-run; it resumes and tags the same version.
+
+## Step 4 — Watch publish, then verify
+
+The tag push starts `release.yml`. Watch it to the end; a push is not success.
 
 ```bash
-git rev-parse --abbrev-ref HEAD          # MUST be main (see Step 3)
-git status --porcelain                    # working tree must be clean
-git fetch origin && git log --oneline origin/main..HEAD   # any unpushed commits?
-git log --oneline HEAD..origin/main       # are we behind? if so, surface — don't auto-merge
-gh auth status                            # gh must be authed for CI polling
+gh run list --workflow=release.yml --limit 5
+gh run watch <run-id> --exit-status
 ```
 
-`scripts/release.sh` itself refuses a dirty tree (except the files it rewrites),
-but do this first so you fail fast with a clear message instead of mid-script.
-
-If `origin/main` is ahead of HEAD, **stop and surface** — Rove main moves fast
-(often several releases/day); releasing from a stale base is how versions
-collide. Let the user decide whether to pull/rebase.
-
-## Step 1 — Detect the bump (and flag the surprise minor) ⚠ ASK
-
-The bump is **not** chosen by you — it's the max of the pending `.changeset/*.md`
-bump types, computed by `changeset version`. Inspect before consuming:
+On success, don't trust the green check alone:
 
 ```bash
-bun run changeset:status                  # shows pending changesets + resulting bump
-ls .changeset/*.md | grep -v README.md    # raw list
-# read each one — the first line frontmatter is the bump type:
-#   ---
-#   "@sma1lboy/rove": minor      ← THIS is the bump that file forces
-#   ---
+npm view @sma1lboy/rove@<new-version> version
+npm view @sma1lboy/rove-plugin-sdk@<sdk-version> version   # published when its version is new
+gh release view v<new-version> --json name -q .name
+git merge-base --is-ancestor v<new-version> origin/main
 ```
 
-Then decide:
+Report the version, the dist-tag (`latest` for plain semver) and the release URL.
 
-- **No pending changesets** → nothing to release. `release.sh` will abort. Tell
-  the user and offer to draft one (the `changelog-generator` skill does this).
-- **All pending are `patch`** → proceed silently; this is the normal case.
-- **Any pending is `minor` or `major`** → **⚠ STOP AND ASK.** This is the
-  documented annoyance: an upstream/peer changeset silently promotes the release
-  to a minor the user didn't intend. Quote the offending file + its bump line and
-  confirm: *"`.changeset/foo.md` carries a `minor` — the release will be X.(Y+1).0,
-  not a patch. Intended?"* Only continue on an explicit yes. Do **not** edit
-  someone's changeset bump without permission.
+## Step 5 — Diagnose a failure
 
-Record the predicted next version (current `packages/rove/package.json` version
-applied with the detected bump) so you can verify it later.
+`gh run view <run-id> --log-failed`, find the job and step, then:
 
-## Step 2 — Run the gates locally (abort on failure)
-
-`scripts/release.sh` enforces `lint && typecheck && (cd packages/rove && bun
-run test)` itself before touching version/CHANGELOG, and `release.yml`
-re-runs lint + typecheck + test + build + the behavior suite before
-`npm publish`. Running the same set here first just fails fast, before burning a
-`changeset version` cycle:
-
-```bash
-bun run lint
-bun run typecheck
-bun run test            # fast Vitest + unix-socket daemon/bridge suite
-bun run build
-cd packages/rove && bun run perf:golden   # golden perf doctor (~90s incl. binary compile smoke; docs/HARNESS.md §Performance measurement)
-```
-
-`perf:golden` ceilings are 2-3× the reference numbers, so a FAIL means a real
-structural regression (startup, PTY spawn/wake, per-tab memory, park reclaim)
-— treat it like a red test, not jitter; rerun once to confirm before digging.
-`perf:golden` is not part of the enforced `release.sh`/`release.yml` gate (opt-in,
-local/pre-release only per docs/HARNESS.md), so run it manually here.
-
-`bun run test:behavior` exercises the built CLI against an isolated daemon and
-standalone PTY Host with a fake `claude` shim; cases that drive the outer terminal
-also need native `node-pty` support. `release.yml` runs the same black-box suite
-before `npm publish`. Running it locally first is optional but catches a failure
-before the tag push.
-
-If a gate fails: report the exact failing command + output, fix it if it's an
-obvious in-scope issue (and re-run the full set), or stop. Never proceed to tag a
-red tree.
-
-## Step 3 — Verify branch, then bump/tag/push
-
-```bash
-git rev-parse --abbrev-ref HEAD     # MUST print: main
-```
-
-If not on `main`, **stop** — do not `checkout`/`merge` to "fix" it autonomously
-(concurrent sessions + branch juggling is the documented git-tangle failure).
-Surface the actual branch and ask.
-
-On `main` with gates green, run the release script. It is the single source of the
-bump→version→CHANGELOG→commit→tag→push sequence — don't reimplement those steps by
-hand:
-
-```bash
-scripts/release.sh
-```
-
-What it does (don't fight it): gate (`lint` → `typecheck` → `test` → `build` →
-`behavior`) → `changeset version` → `bun install` + `--frozen-lockfile` →
-`lint:fix` on the regenerated JSON → commits `chore: release — X.Y.Z` (**no tag
-yet**) → **prompts**, pushes the release commit to `main`, **waits for that
-commit's `ci.yml` run to go green** (the Linux/macOS gates the local macOS run
-can't prove — v0.8.66 died exactly there), and only then tags `vX.Y.Z` and
-pushes the tag.
-
-- Confirm the printed `CURRENT → NEW (vX.Y.Z)` matches your Step 1 prediction. A
-  mismatch means a changeset changed under you — stop and re-inspect.
-- The script asks `Push now? [y/N]`. Answer `y` only after the version line checks
-  out. If the user wanted a dry run / review-before-push, answer `N` — re-running
-  the script later resumes (push → wait CI → tag).
-- If the CI wait comes back RED, no tag exists and the version is NOT burned:
-  land the fix on `main` (no new changeset) and re-run `scripts/release.sh` —
-  with zero pending changesets and an untagged committed version it enters
-  resume mode and tags the same version at the fixed HEAD.
-
-The push of tag `vX.Y.Z` is what triggers `.github/workflows/release.yml`.
-
-## Step 4 — Poll CI until publish completes
-
-The tag push starts the **Release** workflow (`publish` job: gates → npm publish →
-GitHub release). npm is the sole distribution channel — standalone binaries were
-dropped 2026-08-02, so an empty release-assets list is normal. Watch the run to
-terminal state — don't declare success on push alone:
-
-```bash
-gh run list --workflow=release.yml --limit 5          # find the run for this tag
-gh run watch <run-id> --exit-status                    # blocks until done; nonzero on failure
-# or poll:  gh run view <run-id> --json status,conclusion,jobs
-```
-
-On success, verify the packages actually landed (don't trust the green check alone):
-
-```bash
-npm view @sma1lboy/rove@<new-version> version          # the published package; must echo the new version
-# Every Rove release checks the SDK's current version and publishes it if missing.
-npm view @sma1lboy/rove-plugin-sdk@<sdk-version> version
-gh release view v<new-version> --json name -q .name    # GitHub release exists
-```
-
-Confirm: `@sma1lboy/rove` and both SDK names report their expected versions,
-the Rove version matches the tag and `packages/rove/package.json`,
-and the release landed on `main` (`git merge-base --is-ancestor v<new-version> origin/main` succeeds; the tip is the `chore: release` commit, or its `(with main)` merge when main moved during the run).
-Then report done with the version, the npm dist-tag it went to (`latest` for
-plain semver), and the release URL.
-
-## Step 5 — Diagnose CI failure (auto-fix or stop precisely)
-
-If the run fails, identify the job + step before doing anything:
-
-```bash
-gh run view <run-id> --log-failed
-```
-
-Map the failure to a cause and act. **Never** retry blindly or force-push.
-
-| Symptom in the log | Likely cause | Action |
+| Symptom | Cause | Action |
 |---|---|---|
-| `npm publish` → `401`/`403`, `ENEEDAUTH`, `EOTP` | `NPM_TOKEN` secret missing/expired/wrong scope | Code is fine and the tag is published-or-not — **stop and report**. Token rotation is the user's job (Settings → secrets → `NPM_TOKEN`, automation token with `@sma1lboy` publish rights). After they fix it, a re-publish needs a *new* version (npm won't overwrite) — never retag the same version. |
-| `npm publish` → `404` on registry / scope | registry URL or scope access wrong | Report; check `.npmrc` auth line + `access: public`. Don't mutate published state. |
-| `Verify tag matches package.json` step fails | tag ≠ `package.json` version (retag drift) | Means the tag and the committed version disagree — surface it; do **not** force-retag. The fix is to bump+commit then tag fresh, which is the user's call. |
-| Typecheck / test / build red | real regression that local gates somehow missed | Reproduce locally (`bun run typecheck|test|build`), fix in-scope, and note that the tag already pushed — a fix needs a **new** patch release, not a force-push over the tag. |
-| `npm publish` → `E409`/`cannot publish over` | version already on npm | The version is already out — likely a double-run. Stop; the next release is a new version. |
-| A sibling job (`behavior`/`render-track`/`visual-ground-truth`) fails but `publish` succeeded | flake in a non-blocking rerun | npm already has the package; report it. `gh run rerun <run-id> --failed` is safe for those jobs; re-running `publish` is NOT — it'll hit E409. |
+| `npm publish` → `401`/`403`, `ENEEDAUTH`, `EOTP` | `NPM_TOKEN` missing, expired or wrong scope | Stop and report; rotating it is the owner's job. A re-publish needs a new version. |
+| `npm publish` → `404` | registry URL or scope access | Report; check `.npmrc` and `access: public`. |
+| "Verify tag matches package.json" fails | tag and committed version disagree | Surface it; never force-retag. |
+| typecheck / test / build red | regression local gates missed | Reproduce, fix in scope; the fix ships as a new patch release. |
+| `E409` / `cannot publish over` | version already on npm (double run) | Stop; the next release is a new version. |
+| `behavior`/`render-track`/`visual-ground-truth` fails but `publish` passed | flake | Report. `gh run rerun <run-id> --failed` is safe for those jobs, never for `publish`. |
 
-The principle: anything that *changes published artifacts or rewrites history*
-(retag, force-push, republish) is **stop-and-report**, not auto-fix. Anything
-local and idempotent (re-run a flaky binary matrix, fix a lint/type error for the
-*next* release) you may do.
+Anything that changes published artifacts or rewrites history (retag, force-push, republish) is stop-and-report. Local, idempotent fixes for the next release you may do.
 
-## Prerelease note
-
-For `vX.Y.Z-<id>.N` tags (e.g. `v0.7.0-experimental.0`), the workflow publishes to
-the npm dist-tag named after the identifier (`experimental`), so `latest` stays
-stable. These come from Changesets prerelease mode (`changeset pre enter <id>` …
-`changeset pre exit`), not `release.sh`. If the user asks for a prerelease, follow
-RELEASING.md's prerelease section rather than this default flow.
+Prereleases: `docs/RELEASING.md`, not this flow.

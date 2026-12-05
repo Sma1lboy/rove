@@ -110,8 +110,7 @@ brief's Node + Fleet shape, and it is read-only:
 
 `rove add --remote` follows the **opposite** topology: one local daemon
 drives git and the engine on a host with no Rove. It is experimental and off
-by default, and its engine launch regressed
-([`remote-topology-status.md`](./remote-topology-status.md)). The brief's Node
+by default, and its engine launch regressed. The brief's Node
 model makes it redundant.
 
 ## API — today vs. brief
@@ -230,7 +229,7 @@ plugins. Routines' page could follow; its scheduler stays core.
 
 - [`DESIGN.md`](../DESIGN.md) Mission: "Give one developer a terminal-native
   control plane…".
-- [`cli-api.md`](./cli-api.md) §2 non-goals: no auth, token or network
+- The original CLI API design's non-goals: no auth, token or network
   exposure on the daemon socket, and no "remote rove" mode (single-host
   scope).
 - [`daemon.md`](./daemon.md):

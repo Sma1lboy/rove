@@ -1,79 +1,38 @@
 # Rove
 
-Rove is a local-first terminal UI for running many AI coding sessions at once, with git worktrees and local engine processes. A Session is one agent conversation in a Workspace (usually one repo); it has its own git worktree + branch, or runs in an existing directory. Code and CLI still say Task for Session, repo/project for Workspace ([`docs/CONCEPTS.md`](./docs/CONCEPTS.md)). The TUI is the product; engine adapters (Claude Code default, Codex behind the same engine-owned contract) are execution backends.
+Rove is a local-first terminal UI for running many AI coding sessions at once, with git worktrees and local engine processes. A Session is one agent conversation in a Workspace; code and CLI still say Task for Session and repo/project for Workspace ([`docs/CONCEPTS.md`](./docs/CONCEPTS.md)). Bun-workspace monorepo under `packages/`; unqualified `src/…`/`test/…` paths mean `packages/rove/`.
 
-This codebase is yours: what it's for and how it's built are your call, and you'll keep building on it.
+**`bun run pre-pr -- --body-file <body>` is the gate.** Its failures say what to fix: commit, branch, PR-body and changeset form, AI attribution, comments, file size, UI evidence, web UI rules, stale paths in docs, architecture guards. A test run with the wrong runner says which one to use. This file holds only what no check can see.
 
-This file is boundaries and orientation only. Read what the task needs:
-- `HANDOFF.md` — last local handoff (gitignored, may be absent). Check its date: an old one describes shipped work.
-- `docs/DESIGN.md` decisions + stack lock-in · `docs/ARCHITECTURE.md` source map, ownership, `refs/` (§7) · `docs/HARNESS.md` self-test contract (**load-bearing**) · `docs/KEYBINDINGS.md` before any chord · `docs/agents/dev-loop.md` test runners, dev scripts, daemon, layout, file size, PR gate, live web preview · web: `rove-ui` skill, `docs/web/PARITY.md`.
-- Version and shipped behavior: `packages/rove/package.json`, `packages/rove/CHANGELOG.md` (over 1 MB: grep it or read the newest entries).
+## How work lands on `main`
 
-Docs are the source of truth. **If docs and implementation disagree, surface the mismatch before widening scope.**
-
-## Orientation
-
-- Bun-workspace monorepo under `packages/`: `rove/` (TUI/CLI, published `@sma1lboy/rove`), `rove-daemon/`, `rove-bridge/` + `rove-web/` (web client), `rove-harness/` (`/harness` + PTY sidecar), `rove-plugin-sdk/`, `rove-weixin/`, `rove-docs/`, `rove-landing/`, `branding/`, `promo-kit/`; native `rove-ios/`, `rove-android/`. Unqualified `src/…`/`test/…` paths mean `packages/rove/`.
-- **`packages/rove` has three test runners; the wrong one looks like a broken environment:** `test/render/**` → `bun test`, `test/daemon/**` → `bun run test:socket`, the rest → vitest (`vi.hoisted is not a function` = wrong runner). Other packages: their own `package.json` `test`. Details: dev-loop.
-- Develop with `dev:sandbox` (throwaway Rove state), never `dev`, which writes the real `~/.rove`.
-- **Tech stack is locked:** TypeScript + `@opentui/core` + `@opentui/react` + React 19 + Bun. React is the only UI; orchestrator/client reactivity is framework-free observable state.
-- **One visual ground truth for the TUI:** fixed-viewport browser `/harness` → xterm.js → PTY sidecar → real OpenTUI. Not Terminal screenshots, render tests or mocks. Live-state bugs: drive a REAL engine in the browser's xterm, read `rove api inspect`. A PR touching TUI/harness source keeps the template's **UI evidence** section with before/after harness screenshots, or `ui-evidence: none — <reason>` ([`docs/HARNESS.md`](./docs/HARNESS.md)). rove-web changes are checked in a real browser instead.
-- **The owner's live web is the test build:** a working rove-web change goes onto it at once. `rove-local-test` is install-only: merge, build, restart; no edit, stash, reset or branch switch. Steps: dev-loop § Live web preview.
-- After editing daemon/orchestrator/engine code, `rove daemon restart` (no hot reload); debug from `<ROVE_HOME>/.rove/daemon.log` first.
-- `refs/` is gitignored and **read-only**; clone list and use in [`docs/ARCHITECTURE.md`](./docs/ARCHITECTURE.md) §7.
-- Changing config keys, CLI or `rove api` verbs, engine support, worktree safety, or session/persistence behavior → update the matching `docs/` page in the same PR; a new user-facing page also goes in `SECTIONS` of `packages/rove-docs/scripts/sync-docs.mjs`.
-- Respond in the user's language. Don't assume their name.
-
-## Work tracking — local only
-
-No Linear. Backlog: `TODO.md`; with the Kanban mod, `rove api issue-*` ([`docs/WORK-TRACKING.md`](./docs/WORK-TRACKING.md)). Shipped: CHANGELOG, one Changeset per change ([`docs/RELEASING.md`](./docs/RELEASING.md)). Risks: `HANDOFF.md`. Decisions: `docs/`. Surface before filing anything externally.
-
-## Hard rules
-
-### How work lands on `main`
 - **Every change starts in your own checkout:** `git fetch`, then `rove api add --repo <repo> --worktree-only --base-branch origin/main`. Never `git worktree add`, switch branches or leave edits in a shared checkout. Merged → `rove api delete --task-id <id> --wait`.
-- **Default: PR → merge, no fresh approval needed.** Feature branch (`<area>/<slug>`, e.g. `web/usage-footer`, no `claude/` prefix) → commits → `bun run pre-pr -- --body-file <body>` green → `gh pr create --body-file <body>` → `rove api pr-attach --url <url>` → `gh pr merge --squash --delete-branch` at once. Run `pre-pr` alone or under `set -o pipefail` (piped, a red run still opens the PR). `gh pr merge` failed? Check `gh pr view <N> --json state` before retrying; its local half fails when another worktree holds `main`. The owner's PRs start no cloud CI: `pre-pr` IS the gate. Merges ship to npm `next` at once and `nightly` daily; a **stable release is cut only when the owner asks for it in that turn** ([`docs/RELEASING.md`](./docs/RELEASING.md)).
-- **Skipping the PR** (local merge/cherry-pick into `main`, or a direct push) needs the owner to say so **in that turn** — never inferred, never carried over. Same quality gates either way.
-- `git fetch` before pushing. Force-push ONLY your own unmerged PR branch, with `--force-with-lease`; never `main`, a shared branch, or reviewed commits.
+- **Default: PR → merge, no fresh approval needed.** Commits → `pre-pr` green → `gh pr create --body-file <body>` → `rove api pr-attach --url <url>` → `gh pr merge --squash --delete-branch` at once. Run `pre-pr` alone or under `set -o pipefail`. `gh pr merge` failed? Check `gh pr view <N> --json state` before retrying. The owner's PRs start no cloud CI. Merges ship to npm `next` at once; a **stable release is cut only when the owner asks for it in that turn** ([`docs/RELEASING.md`](./docs/RELEASING.md)).
+- **Skipping the PR** (local merge into `main`, direct push) needs the owner to say so **in that turn**.
+- `git fetch` before pushing. Force-push ONLY your own unmerged PR branch, with `--force-with-lease`.
+- **NEVER** use `--no-verify` / `--no-gpg-sign` or skip hooks.
+- A bump above `patch` needs the owner's explicit instruction that turn.
 
-### Commits and releases
-- Commit at the end of each green stream (pre-authorized). Message: `<type>: <summary>` + a 2-3 sentence body.
-- **NEVER** add `Co-Authored-By: Claude` / any AI/Anthropic/Claude/Codex/tool attribution or "Generated with" footers — commits, tags, release notes.
-- **NEVER** use `--no-verify` / `--no-gpg-sign` or skip hooks. Fix the underlying issue.
-- **Changeset bump is `patch` by default.** Only an EXPLICIT instruction that turn promotes it to `minor`/`major`. A pending changeset with a bigger bump overrides you: check before tagging and surface it.
+## Owner's calls
 
-### Deletion
-- **NEVER** delete files, branches, worktrees, or run `rm -rf` unless the user explicitly says "delete"/"remove" *in the same turn* — including stale-worktree cleanup (your own merged task excepted). Surface and ask first.
+- **NEVER** delete files, branches, worktrees, or run `rm -rf` unless the user says "delete"/"remove" *in the same turn* (your own merged task excepted). Surface and ask first.
+- **Every NEW or MOVED keybinding** ships only as PROPOSED: surface it, record it in `docs/design/keybinding-decisions.md`, update `docs/KEYBINDINGS.md`.
+- **Tech stack is locked:** TypeScript + `@opentui/core` + `@opentui/react` + React 19 + Bun.
+- Don't touch other agents' worktrees, `/Users/jacksonc/i/CLAUDE.md`, or global git config. `refs/` is read-only.
+- No Linear. Backlog: `TODO.md` ([`docs/WORK-TRACKING.md`](./docs/WORK-TRACKING.md)). GitHub Issues are inbound user reports only.
 
-### Scope
-- Edit only your declared slice; surface cross-slice changes.
+## Running it
+
+- Develop with `dev:sandbox` (throwaway state), never `dev`, which writes the real `~/.rove`.
+- After editing daemon/orchestrator/engine code, `rove daemon restart` (no hot reload); debug from `<ROVE_HOME>/.rove/daemon.log` first.
+- **One visual ground truth for the TUI:** browser `/harness` → xterm.js → PTY sidecar → real OpenTUI ([`docs/HARNESS.md`](./docs/HARNESS.md)), not screenshots of a terminal, render tests or mocks. rove-web changes are checked in a real browser.
+- **The owner's live web is the test build:** a working rove-web change goes onto it at once ([`docs/agents/dev-loop.md`](./docs/agents/dev-loop.md) § Live web preview).
+
+## Judgment
+
+- If docs and implementation disagree, surface the mismatch before widening scope. Changing config keys, CLI or `rove api` verbs, engine support, or session/persistence behavior → update the matching `docs/` page in the same PR.
 - Fixing one subcommand/file? Check every similar case before calling it done.
-- A file over ~500 lines is a refactor prompt: growing one means you own splitting it along a named seam (dev-loop § File size).
-
-### Don't touch
-Other agents' worktree slices (coordinate via the orchestrator), workspace-level config (`/Users/jacksonc/i/CLAUDE.md`, global git config).
-
-### Keybindings: every NEW or MOVED chord needs owner sign-off
-Ship it only as PROPOSED and surface it; record the decision in `docs/design/keybinding-decisions.md` and update `docs/KEYBINDINGS.md`.
-
-### UI: Tailwind in the TSX, controls from `packages/rove-web/src/ui/`
-Style with Tailwind token classes on the element; no CSS outside `src/tailwind.css`. A control used twice is a `src/ui/` component (add a variant, never a className override). TUI layout is Yoga flex-first (dev-loop § Layout). Rules, incl. other packages' UI: the `rove-ui` skill §0.
-
-### Engine-owned UI data
-The engine adapter owns agent/product identity, capabilities, history, and telemetry. Neutral layers (TUI, web, orchestrator) never hard-code Claude/Codex strings or derive vendor metrics; a pane needing engine data extends the engine contract first (dev-loop).
-
-### Tests: pin behavior, not implementation
-Test a boundary users hit or a contract code needs, once, at the highest level that sees it; a fix earns a test only if nothing else sees it. No change detectors (copied consts, re-exports, `tsc` shapes, mock-called), libraries or trivial code. Isolated; no fixed sleeps or if/for in tests.
-
-### Comments and PR text: short
-- A comment says what the code can't: an invariant, an ordering constraint, a non-obvious why. One line.
-- Never: history, PR/issue numbers, dates, code restated. `scripts/comment-gate.mjs` paths take none (`delete-comment` skill).
-- PR body: what changed + the evidence, ≤150 words outside screenshots and code blocks.
-
-## Agent skills
-
-Skill flows (`to-issues`/`triage`/`to-prd`/`qa`) write scratch to gitignored `.scratch/<feature>/`; GitHub Issues are inbound user reports only. Mechanics: [`docs/agents/`](./docs/agents/).
-
-## Maintaining this file
-
-Loaded whole into every session and subagent: **budget 2.5k tokens** (≤9000 bytes, `wc -c AGENTS.md`). Zero-sum — a new rule names what it replaces or moves mechanics to `docs/agents/dev-loop.md`. Broad (>1 session in 5) or safety-critical → here; narrow with a trigger → `.claude/skills/` (the `rove` skill's source is `.agents/skills/rove/`); mechanics → `docs/`. Add a rule only after the same mistake shows up in two sessions. No archaeology.
+- The engine adapter owns agent identity, capabilities, history and telemetry; a pane needing engine data extends the engine contract first.
+- Tests pin behavior at a boundary users hit, once, at the highest level that sees it. No change detectors, no fixed sleeps.
+- A comment says what the code can't, in one line. A rule that a check could enforce becomes the check, not a line here.
+- Respond in the user's language. Don't assume their name.

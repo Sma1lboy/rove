@@ -1,7 +1,7 @@
 #!/usr/bin/env bun
 
-import { readFileSync, readdirSync, existsSync } from "node:fs"
-import { join, basename } from "node:path"
+import { existsSync, readFileSync, readdirSync } from "node:fs"
+import { basename, join } from "node:path"
 import { fileURLToPath } from "node:url"
 
 const ROOT = fileURLToPath(new URL("..", import.meta.url))
@@ -69,6 +69,19 @@ function check(file) {
     if (!["patch", "minor", "major"].includes(bump.replace(/^["']|["']$/g, ""))) {
       problems.push(`${name}: bump "${bump}" is not patch/minor/major`)
     }
+  }
+  const text = source.slice(fm[0].length).split("\n")
+  let fenced = false
+  for (let i = 0; i < text.length; i++) {
+    const line = text[i]
+    if (/^\s*```/.test(line)) fenced = !fenced
+    if (fenced || line.trim() === "") continue
+    if (/^#{1,6} /.test(line)) problems.push(`${name}: no headings in a changeset body ("${line.trim()}")`)
+    const starts = /^\s*([-*] |\d+\. |#|```|\[|>)/.test(line)
+    if (i > 0 && text[i - 1].trim() !== "" && !/^\s*```/.test(text[i - 1]) && !starts)
+      problems.push(
+        `${name}: soft-wrapped line (keep each paragraph or bullet on one line): "${line.trim().slice(0, 60)}"`,
+      )
   }
 }
 

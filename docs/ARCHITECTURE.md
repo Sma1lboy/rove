@@ -99,15 +99,10 @@ worktree on the shared branch name. `taskRepos(task)` (in `rove-daemon`'s
     process entrypoints.
   - `src/engine/` — engine registry, command/capability/history adapters,
     protocols, turn detection, and shared session launch composition.
-  - `src/orchestrator/` — Task index and Worktree lifecycle. `workspace/` is the
-    backend seam (`git-worktree`, `borrowed`, and `cow-clone` for forks that keep uncommitted work): materialise and dispose go
-    through it, and lifecycle code asks `workspaceCapabilities(task)` rather
-    than testing `task.kind`.
+  - `src/orchestrator/` — the Task index (`index/`); the rest of the
+    orchestrator lives in `rove-core`.
   - `src/client/` — framework-free remote Orchestrator client and channel
     stores.
-  - `src/settings/` — the settings-dialog row model (`model.ts`),
-    framework-free so the bridge reads the same data as the TUI.
-  - `src/assets/` — bundled binary assets (the notification chime).
   - `src/tabs/` — the terminal-tab model (tabs, splits, argv, titles) shared
     by the TUI, `rove api` and the web client.
   - `src/tui/` — framework-free keymap, state, terminal, file, sidebar, and
@@ -129,6 +124,10 @@ worktree on the shared branch name. `taskRepos(task)` (in `rove-daemon`'s
   `env.ts`, `version.ts`, …), so a module is imported as
   `@sma1lboy/rove-core/<path>.ts`. It grows bottom-up: a file moves here only
   with everything it imports. Also here:
+  - `src/orchestrator/` — Worktree lifecycle. `workspace/` is the backend
+    seam (`git-worktree`, `borrowed`, and `cow-clone` for forks that keep
+    uncommitted work): materialise and dispose go through it, and lifecycle
+    code asks `workspaceCapabilities(task)` rather than testing `task.kind`.
   - `src/i18n/` — the message catalogs and `t()`, shared by the TUI, the CLI
     and the web client.
   - `src/theme/` — opentui-free theme data: the JSON shape, bundled palettes,
@@ -144,8 +143,10 @@ worktree on the shared branch name. `taskRepos(task)` (in `rove-daemon`'s
   - `src/keys/` — the keybinding model: bindings table, chord matching,
     prefix dispatch, user overrides and the pure workspace gates. Free of
     opentui and React; the TUI and the web client both read it.
-  - `src/settings/` — appearance choices (`appearance.ts`), shared by the TUI
-    and the web client.
+  - `src/settings/` — appearance choices (`appearance.ts`) and the
+    settings-dialog row model (`model.ts`), shared by the TUI, the bridge and
+    the web client.
+  - `src/assets/` — bundled binary assets (the notification chime).
   - `src/sidebar/` — sidebar view helpers (PR chips, row labels, project
     grouping) shared by the TUI and the bridge.
   - `src/tabs/` — terminal-tab persistence (`terminal-tabs-persist.ts`).
@@ -182,10 +183,10 @@ worktree on the shared branch name. `taskRepos(task)` (in `rove-daemon`'s
 - `packages/promo-kit/` — the team's promo asset site.
 - `packages/branding/` — Remotion assets and checked-in replay rendering.
 - `packages/rove-docs/` — public docs site (Fumadocs on Next.js, static
-  export). Content is synced from `docs/` by `scripts/sync-docs.mjs`
+  export). Content is synced from `docs/` by `packages/rove-docs/scripts/sync-docs.mjs`
   (frontmatter injection + link rewriting); edit the source in `docs/`,
   never the generated copies.
-- `vendor/opentui/` — git submodule tracking Rove's maintained OpenTUI fork (`Sma1lboy/opentui-rove`, branch `rove`). Its `packages/core` and `packages/react` join the Bun workspace as `@opentui/core` and `@opentui/react` and are bundled into `@sma1lboy/rove`'s `dist/cli/` at build time; native libraries ship as platform `optionalDependencies` (`@sma1lboy/opentui-rove-*`, with upstream `@opentui/core-*` fallback on uncovered platforms or under `ROVE_STOCK_OPENTUI=1`). `.rove/init.sh` and `bun run setup` initialize the submodule for fresh worktrees.
+- `vendor/opentui/` — git submodule tracking Rove's maintained OpenTUI fork (`Sma1lboy/opentui-rove`, branch `rove`). Its `core` and `react` packages join the Bun workspace as `@opentui/core` and `@opentui/react` and are bundled into `@sma1lboy/rove`'s `dist/cli/` at build time; native libraries ship as platform `optionalDependencies` (`@sma1lboy/opentui-rove-*`, with upstream `@opentui/core-*` fallback on uncovered platforms or under `ROVE_STOCK_OPENTUI=1`). `.rove/init.sh` and `bun run setup` initialize the submodule for fresh worktrees.
 - Official plugins live in the separate
   [Sma1lboy/rove-plugins](https://github.com/Sma1lboy/rove-plugins) repo
   (`rove plugin install Sma1lboy/rove-plugins/<name>`). New plugins use

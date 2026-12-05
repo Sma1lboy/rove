@@ -100,6 +100,9 @@ jobs:
       - name: No comments in comment-free paths
         run: node scripts/comment-gate.mjs
 
+      - name: Agent docs fit their budget and name real paths
+        run: node scripts/agent-text-gate.mjs
+
       - name: Typecheck (rove package)
         # Workspaces hoist deps; per-package commands run via `bun --filter`.
         run: bun run typecheck

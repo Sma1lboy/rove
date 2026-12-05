@@ -152,7 +152,6 @@ describe("Rove package distribution", () => {
 
   test.each([
     ".claude/skills/changelog-generator/SKILL.md",
-    ".claude/skills/recent-release/SKILL.md",
     "CONTRIBUTING.md",
     "README.md",
     "docs/themes.md",
