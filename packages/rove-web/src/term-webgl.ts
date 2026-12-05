@@ -193,7 +193,13 @@ export function loadTerminalRenderer(term: Terminal, refit: () => void): Termina
     term.refresh(0, term.rows - 1)
   }
   document.fonts.addEventListener("loadingdone", redraw)
-  const offWeight = prefsStore.subscribe(move)
+  let lastWeight = prefsStore.get().prefs.termFontWeight
+  const offWeight = prefsStore.subscribe(() => {
+    const next = prefsStore.get().prefs.termFontWeight
+    if (next === lastWeight) return
+    lastWeight = next
+    move()
+  })
   const el = term.element
   const ours = (e: Event) => e.target instanceof HTMLCanvasElement && e.target.className.startsWith("xterm-")
   let stuck = 0
@@ -225,9 +231,11 @@ export function loadTerminalRenderer(term: Terminal, refit: () => void): Termina
       if (webgl) drop()
     },
     resume() {
-      if (disposed || !parked) return
-      parked = false
-      if (!webgl && !canvas && !retrying) start()
+      if (disposed) return
+      if (parked) {
+        parked = false
+        if (!webgl && !canvas && !retrying) start()
+      }
       renderService()?._handleIntersectionChange?.({ isIntersecting: true, intersectionRatio: 1 })
     },
     dispose() {
