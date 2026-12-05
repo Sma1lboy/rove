@@ -69,6 +69,15 @@ describe("trackedWorktreePaths", () => {
     expect([...trackedWorktreePaths(tasks).keys()].sort()).toEqual(["/repo", "/wt/a"])
   })
 
+  test("skips archived sessions unless a live session shares the path", () => {
+    const paths = trackedWorktreePaths([
+      task({ id: "old", archived: true }),
+      task({ id: "shared", archived: true, worktreePath: "/wt/live" }),
+      task({ id: "live" }),
+    ])
+    expect([...paths.keys()]).toEqual(["/wt/live"])
+  })
+
   test("carries each path's recorded base ref, and the first task that has one wins", () => {
     const tasks = [
       task({ id: "main", kind: "dir", repo: "/repo", worktreePath: "/repo" }),

@@ -41,6 +41,7 @@ export type WorktreeStatusRunner = (
 export function trackedWorktreePaths(tasks: readonly Task[]): Map<string, string | undefined> {
   const paths = new Map<string, string | undefined>()
   for (const task of tasks) {
+    if (task.archived) continue
     for (const repo of [task, ...(task.extraRepos ?? [])]) {
       if (!repo.worktreePath) continue
       if (isRemoteRepoKey(repo.repo) || isRemoteRepoKey(repo.worktreePath)) continue

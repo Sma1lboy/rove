@@ -307,7 +307,8 @@ waiting work without waiting for the next two-second tick.
 Per-path timeouts, hard backoff, quiet fingerprints and active-engine cadence still
 apply. A path whose fingerprint (index, HEAD, refs, top-level entries) has not moved
 reruns `git status` only when its quiet interval ends; the interval starts at 60 s and
-doubles with each unchanged result up to 10 min. A path with no fingerprint (not a git
+doubles with each unchanged result up to 10 min. Archived sessions are not
+tracked unless a live session shares the path. A path with no fingerprint (not a git
 checkout) follows the same interval. A task with a recorded base ref fingerprints only
 that ref, not every default base candidate, and `resolveGitDirs` reuses its last answer
 while the `.git` entry's inode, mtime and size hold. A worktree with a working engine reruns at most
