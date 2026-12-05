@@ -4,6 +4,7 @@ import { availableParallelism } from "node:os"
 import { join } from "node:path"
 import { promisify } from "node:util"
 import { leadingClientTags } from "../.changeset/changelog.mjs"
+import { OWN_EXTERNAL_INPUTS, SOURCE_EXTERNAL_INPUTS } from "./pre-pr-cache.mjs"
 
 const execFileAsync = promisify(execFile)
 
@@ -97,6 +98,11 @@ export function untaggedChangesets(addedFiles, read) {
 
 export function packagesToTest(files, manifests) {
   const dirs = new Set(files.map((f) => f.match(/^packages\/([^/]+)\//)?.[1]).filter(Boolean))
+  for (const map of [SOURCE_EXTERNAL_INPUTS, OWN_EXTERNAL_INPUTS]) {
+    for (const [dir, inputs] of Object.entries(map)) {
+      if (files.some((f) => inputs.some((p) => f.startsWith(p)))) dirs.add(dir)
+    }
+  }
   const names = new Set(ALWAYS)
   for (const dir of dirs) {
     const pkg = manifests[dir]

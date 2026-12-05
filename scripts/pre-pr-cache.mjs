@@ -33,6 +33,23 @@ const LINT_PREFIXES = [
   "packages/rove-web/",
 ]
 
+export const SOURCE_EXTERNAL_INPUTS = {
+  "rove-bridge": ["scripts/voice/"],
+  "rove-core": [".agents/skills/rove/"],
+  "rove-daemon": ["packages/rove/"],
+  "rove-web": ["packages/rove-ios/Sources/RoveMobile/Demo/demo-fixture.json"],
+}
+export const OWN_EXTERNAL_INPUTS = {
+  rove: ["packages/rove-web/src/", "scripts/update.sh", "packages/rove-harness/e2e/", "docs/API-CONTRACT.md"],
+  "rove-bridge": ["docs/examples/themes/", "docs/assets/themes/", "packages/rove-landing/scripts/"],
+  "rove-landing": ["docs/examples/themes/", "docs/assets/themes/", "packages/rove-core/src/theme/"],
+  "rove-web": ["docs/examples/themes/", "scripts/update.sh"],
+}
+
+export function externalInputs(closure, dir) {
+  return [...closure.flatMap((d) => SOURCE_EXTERNAL_INPUTS[d] ?? []), ...(OWN_EXTERNAL_INPUTS[dir] ?? [])]
+}
+
 function sha256File(absPath) {
   try {
     return createHash("sha256").update(readFileSync(absPath)).digest("hex")
@@ -269,7 +286,9 @@ export function createPrePrCache(root, manifests, enabled, base = "main", precom
   function pkgMatcher(pkgName) {
     const dir = dirByName.get(pkgName)
     if (!dir) return () => true
-    const prefixes = closureOf(dir).map((d) => `packages/${d}/`)
+    const closure = closureOf(dir)
+    const prefixes = closure.map((d) => `packages/${d}/`)
+    prefixes.push(...externalInputs(closure, dir))
     return (rel) =>
       rel === "__submodule__/vendor/opentui" || prefixes.some((p) => rel.startsWith(p))
   }
