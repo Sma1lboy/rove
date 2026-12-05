@@ -168,6 +168,31 @@ export interface FetchResult {
   readonly truncated?: boolean
 }
 
+export interface ChromeProfileInfo {
+  readonly id: string
+  readonly name: string
+}
+
+export type ChromeCookieErrorCode =
+  | "UNSUPPORTED_PLATFORM"
+  | "CHROME_NOT_FOUND"
+  | "PROFILE_NOT_FOUND"
+  | "INVALID_DOMAIN"
+  | "PERMISSION_DENIED"
+  | "KEYCHAIN_DENIED"
+  | "KEYCHAIN_NOT_FOUND"
+  | "KEYCHAIN_ERROR"
+  | "SQLITE_ERROR"
+  | "IMPORT_FAILED"
+
+export type ChromeProfilesResult =
+  | { readonly ok: true; readonly profiles: readonly ChromeProfileInfo[] }
+  | { readonly ok: false; readonly code: ChromeCookieErrorCode; readonly message: string }
+
+export type ChromeCookieImportResult =
+  | { readonly ok: true; readonly imported: number; readonly skipped: number; readonly domains: readonly string[] }
+  | { readonly ok: false; readonly code: ChromeCookieErrorCode; readonly message: string }
+
 export interface IpcRequest {
   readonly id: string
   readonly method: string

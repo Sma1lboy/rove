@@ -1,5 +1,6 @@
-import { type IpcMainInvokeEvent, ipcMain } from "electron"
-import type { BrowserManager } from "./browser-manager"
+import { type IpcMainInvokeEvent, ipcMain, session } from "electron"
+import { importChromeCookiesSafe, listChromeProfilesSafe } from "./browser-cookies"
+import { BROWSER_PARTITION, type BrowserManager } from "./browser-manager"
 import type { BrowserBounds, BrowserOwner } from "./browser-protocol"
 
 export function registerBrowserRendererIpc(manager: BrowserManager, allowedOrigin: () => string | null): void {
@@ -37,5 +38,23 @@ export function registerBrowserRendererIpc(manager: BrowserManager, allowedOrigi
   handle("rove-browser:capture", (id: string, rect?: BrowserBounds) => manager.capturePngBase64(id, rect))
   handle("rove-browser:evaluate", (id: string, source: string, focus?: boolean) =>
     manager.evaluateInTab(id, source, focus),
+  )
+  handle("rove-browser:chrome-profiles", () => listChromeProfilesSafe())
+  handle(
+    "rove-browser:import-chrome-cookies",
+    async (opts: { profileId: string; domains: string | readonly string[]; tabId?: string }) => {
+      const ses = session.fromPartition(BROWSER_PARTITION)
+      const result = await importChromeCookiesSafe({
+        profileId: opts.profileId,
+        domains: opts.domains,
+        cookieStore: ses.cookies,
+      })
+      if (result.ok && result.imported > 0 && opts.tabId) {
+        try {
+          await manager.navigate({ id: opts.tabId, go: "reload", waitUntil: "none" })
+        } catch {}
+      }
+      return result
+    },
   )
 }
