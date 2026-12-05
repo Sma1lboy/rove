@@ -1,3 +1,4 @@
+import type { DaemonRpc } from "@sma1lboy/rove-core/client/daemon-session.ts"
 import { homeDir } from "@sma1lboy/rove-core/env.ts"
 import { isDiskFull } from "@sma1lboy/rove-core/lib/error-message.ts"
 import { deriveTitleFromPrompt } from "@sma1lboy/rove-core/orchestrator/title.ts"
@@ -265,7 +266,8 @@ async function addOne(
   const delivered = await withTierNote(tierNote, () => deliverArmed(ctx, daemon, taskId, target, brief)).catch(
     async (err: unknown) => {
       if (own) throw err
-      if (isDiskFull(err)) await daemon.request("task.delete", { taskId }).catch(() => undefined)
+      if (isDiskFull(err) || (placement.kind !== "shared" && (await neverMaterialized(daemon, taskId))))
+        await daemon.request("task.delete", { taskId }).catch(() => undefined)
       if (placement.kind === "shared") {
         const command = args.str("command")
         return failSharedChild(daemon, err, taskId, [
@@ -316,4 +318,9 @@ async function addOne(
     ...tierNote,
     ...warned,
   }
+}
+
+async function neverMaterialized(daemon: DaemonRpc, taskId: string): Promise<boolean> {
+  const got = await daemon.request<{ task: SerializedTask }>("task.get", { taskId }).catch(() => null)
+  return got?.task.kind === "task" && !got.task.worktreePath
 }

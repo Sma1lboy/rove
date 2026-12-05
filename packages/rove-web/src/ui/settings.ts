@@ -127,9 +127,9 @@ export const engStatusClass = (tone: EngTone): string =>
 export const engDotClass = (tone: EngTone): string => `size-1.75 flex-none rounded-full ${DOT[tone]}`
 
 export const ENG_PILL =
-  "rounded-full bg-accent-soft px-2.5 py-0.5 font-sans text-meta font-medium normal-nums capitalize text-accent"
+  "rounded-full bg-accent-soft px-3 py-0.5 font-sans text-meta font-medium normal-nums capitalize text-accent"
 export const ENG_MAKE_DEFAULT =
-  "rounded-full border-hairline border-line px-2.5 py-0.5 text-meta leading-[inherit] whitespace-nowrap text-muted opacity-0 transition-opacity duration-120 ease-[ease] group-hover/eng:opacity-100 group-focus-within/eng:opacity-100 hover:border-line-active hover:text-ink motion-reduce:transition-none touch:opacity-100"
+  "rounded-full border-hairline border-line px-3 py-0.5 text-meta leading-[inherit] whitespace-nowrap text-muted opacity-0 transition-opacity duration-120 ease-[ease] group-hover/eng:opacity-100 group-focus-within/eng:opacity-100 hover:border-line-active hover:text-ink motion-reduce:transition-none touch:opacity-100"
 
 export const ENG_PHONE_ROW = "relative flex min-h-13 items-center gap-3 px-3 py-2"
 export const ENG_PHONE_OPEN =
