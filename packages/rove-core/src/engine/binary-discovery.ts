@@ -27,6 +27,8 @@ const defaultBinaryDeps: BinaryDiscoveryDeps = {
     return homedir()
   },
   which(name) {
+    const bunWhich = (globalThis as { Bun?: { which?: (bin: string) => string | null } }).Bun?.which
+    if (typeof bunWhich === "function") return bunWhich(name) ?? undefined
     const cmd = process.platform === "win32" ? "where" : "which"
     const out = spawnSync(cmd, [name], { encoding: "utf8" })
     if (out.status !== 0) return undefined

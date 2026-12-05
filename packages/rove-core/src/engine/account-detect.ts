@@ -129,6 +129,7 @@ async function probeBinary(probe: () => Promise<string>): Promise<BinaryStatus> 
 const VENDOR_CACHE_TTL_MS = 5_000
 
 let cachedDefaultVendors: { at: number; promise: Promise<readonly VendorId[]> } | null = null
+let cachedContribVendors: { at: number; ids: readonly VendorId[] } | null = null
 
 async function probeAvailableVendors(deps: DetectDeps): Promise<readonly VendorId[]> {
   const probes: ReadonlyArray<readonly [VendorId, () => Promise<string>]> = [
@@ -163,11 +164,12 @@ export function detectAvailableVendors(deps: DetectDeps = defaultDeps): Promise<
 
 export function resetAvailableVendorsCache(): void {
   cachedDefaultVendors = null
+  cachedContribVendors = null
 }
 
 export async function installedEngineIds(deps: DetectDeps = defaultDeps): Promise<readonly VendorId[]> {
   const builtins = await detectAvailableVendors(deps)
-  const contrib = detectContribEngines()
+  const contrib = detectContribEngines(deps === defaultDeps)
   return inEngineOrder([...new Set([...builtins, ...getCustomEngineIds(), ...contrib])], getEngineOrder(), (id) => id)
 }
 
@@ -176,17 +178,22 @@ export async function availableEngineIds(deps: DetectDeps = defaultDeps): Promis
   return (await installedEngineIds(deps)).filter((id) => !disabled.has(id))
 }
 
-function detectContribEngines(): readonly VendorId[] {
-  const which: ((bin: string) => string | null) | undefined = globalThis.Bun?.which
-  return [
-    ...(which
+function detectContribEngines(useCache: boolean): readonly VendorId[] {
+  const now = Date.now()
+  let bins: readonly VendorId[]
+  if (useCache && cachedContribVendors && now - cachedContribVendors.at < VENDOR_CACHE_TTL_MS) {
+    bins = cachedContribVendors.ids
+  } else {
+    const which: ((bin: string) => string | null) | undefined = globalThis.Bun?.which
+    bins = which
       ? CONTRIB_ENGINE_IDS.filter((id) => {
           const bin = CONTRIB_ENGINES[id]?.defaultCommand[0]
           return bin ? which(bin) !== null : false
         })
-      : []),
-    ...pluginEngineIds(),
-  ]
+      : []
+    if (useCache) cachedContribVendors = { at: now, ids: bins }
+  }
+  return [...bins, ...pluginEngineIds()]
 }
 
 export async function detectClaudeAccount(deps: DetectDeps = defaultDeps): Promise<EngineAccountStatus<ClaudeAccount>> {

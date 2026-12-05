@@ -47,6 +47,19 @@ beforeEach(() => {
 })
 
 describe("findClaudeBinary — default deps", () => {
+  it("uses Bun.which when available without invoking spawnSync", async () => {
+    const g = globalThis as { Bun?: { which?: (bin: string) => string | null } }
+    const prev = g.Bun
+    g.Bun = { which: (name) => (name === "claude" ? "/vhome/bun/claude" : null) }
+    files.add("/vhome/bun/claude")
+    try {
+      await expect(findClaudeBinary()).resolves.toBe("/vhome/bun/claude")
+    } finally {
+      if (prev === undefined) Reflect.deleteProperty(g, "Bun")
+      else g.Bun = prev
+    }
+  })
+
   it("resolves a macOS `which` alias line to its target when the target exists", async () => {
     which = { status: 0, stdout: "claude: aliased to /vhome/u/real-claude\n" }
     files.add("/vhome/u/real-claude")
