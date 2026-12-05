@@ -1,12 +1,11 @@
 import type { ChatConnectorModule } from "@sma1lboy/rove-core/connectors/chat-connector.ts"
-import { runWeixinCli } from "./cli.ts"
 import { createWeixinConnector } from "./connector.ts"
 import { WeixinStore } from "./store.ts"
 
 const weixin: ChatConnectorModule = {
   id: "weixin",
   createConnector: createWeixinConnector,
-  runCli: runWeixinCli,
+  runCli: async (argv) => (await import("./cli.ts")).runWeixinCli(argv),
   status() {
     const store = new WeixinStore()
     const account = store.readAccount()
