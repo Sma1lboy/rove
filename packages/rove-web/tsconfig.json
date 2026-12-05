@@ -10,6 +10,8 @@
     "allowImportingTsExtensions": true,
     "verbatimModuleSyntax": true,
     "noEmit": true,
+    "incremental": true,
+    "tsBuildInfoFile": "../../.scratch/tsc-cache/rove-web.tsbuildinfo",
     "skipLibCheck": true,
     "strict": true,
     "noUnusedLocals": true,

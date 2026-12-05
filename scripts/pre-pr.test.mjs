@@ -112,5 +112,9 @@ test('stripSdkBuildPrefix removes the leading sdk build so pre-pr runs it once w
     stripSdkBuildPrefix('bun --filter @sma1lboy/rove-plugin-sdk build && bun --filter @sma1lboy/rove build'),
     ['--filter', '@sma1lboy/rove', 'build'],
   )
+  assert.deepEqual(
+    stripSdkBuildPrefix('node scripts/ensure-sdk.mjs && bun --filter @sma1lboy/rove typecheck'),
+    ['--filter', '@sma1lboy/rove', 'typecheck'],
+  )
   assert.equal(stripSdkBuildPrefix('bun --filter @sma1lboy/rove build'), null)
 })
