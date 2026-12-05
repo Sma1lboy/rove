@@ -173,3 +173,36 @@ test("computeEnvFingerprint ignores origin/main advancing alone but invalidates 
     rmSync(dir, { recursive: true, force: true })
   }
 })
+
+test("a typecheck entry stays valid until a file in its program, its config, or its directory listing changes", () => {
+  const dir = makeRepo()
+  try {
+    const manifests = { a: { name: "pkg-a" }, b: { name: "pkg-b", dependencies: { "pkg-a": "workspace:*" } } }
+    const info = join(dir, ".scratch", "tsc", "b.tsbuildinfo")
+    mkdirSync(join(dir, ".scratch", "tsc"), { recursive: true })
+    writeFileSync(join(dir, ".gitignore"), ".scratch/\n")
+    writeFileSync(
+      join(dir, "packages", "b", "tsconfig.json"),
+      JSON.stringify({ compilerOptions: { tsBuildInfoFile: "../../.scratch/tsc/b.tsbuildinfo" } }),
+    )
+    writeFileSync(
+      info,
+      JSON.stringify({ fileNames: ["../../packages/b/src/index.ts", "../../node_modules/x/index.d.ts"] }),
+    )
+    const missed = () => createPrePrCache(dir, manifests, true).typecheckPlan(["pkg-b"]).missed
+    const cache = createPrePrCache(dir, manifests, true)
+    cache.recordTypecheck("pkg-b", cache.typecheckPlan(["pkg-b"]).keys.get("pkg-b"), true)
+    assert.deepEqual(missed(), [])
+
+    writeFileSync(join(dir, "packages", "a", "src", "index.ts"), "export const a = 2\n")
+    assert.deepEqual(missed(), [], "a file outside the program does not invalidate")
+    writeFileSync(join(dir, "packages", "b", "src", "index.ts"), "export const b = 3\n")
+    assert.deepEqual(missed(), ["pkg-b"], "a program file does")
+    writeFileSync(join(dir, "packages", "b", "src", "index.ts"), "export const b = 2\n")
+    assert.deepEqual(missed(), [])
+    writeFileSync(join(dir, "packages", "b", "src", "new.ts"), "export const n = 1\n")
+    assert.deepEqual(missed(), ["pkg-b"], "a new file beside the program does")
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})

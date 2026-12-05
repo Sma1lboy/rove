@@ -215,7 +215,7 @@ function typecheckJob(typecheckArgs, manifests, cache) {
     await new Promise((r) => out.end(r))
     const allOk = perPkg.every((r) => r.ok)
     if (cache?.enabled) {
-      for (const r of perPkg) cache.record(`typecheck:${r.pkgName}`, plan.keys.get(r.pkgName), r.ok)
+      for (const r of perPkg) cache.recordTypecheck(r.pkgName, plan.keys.get(r.pkgName), r.ok)
     }
     return record("typecheck", allOk, start, log)
   }
