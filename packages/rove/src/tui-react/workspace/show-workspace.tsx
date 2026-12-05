@@ -7,7 +7,8 @@ import { remoteKeyForRepo } from "@sma1lboy/rove-core/exec/resolve.ts"
 import { taskCwd, taskRepos } from "@sma1lboy/rove-core/orchestrator/task-tree.ts"
 import { isUngrouped } from "@sma1lboy/rove-core/types/task-scratch.ts"
 import { DEFAULT_TASK_VENDOR, type Task } from "@sma1lboy/rove-core/types/task.ts"
-import type { ReactNode } from "react"
+import { existsSync } from "node:fs"
+import { type ReactNode, useState } from "react"
 import type { QuickTaskResult } from "../component/quick-task-composer"
 import { useOptionalKV } from "../context/kv"
 import { useTheme } from "../context/theme"
@@ -48,6 +49,7 @@ export function ShowWorkspace(props: {
   const localTask = props.worktree && props.task && (props.task.origin?.machineId ?? "local") === "local"
   const viewingTaskId = localTask && props.task ? String(props.task.id) : null
   useViewingReport(viewingTaskId, viewingTaskId ? (knownTaskTabs(kv, viewingTaskId)?.activeId ?? null) : null)
+  const [, recheckFolder] = useState(0)
   if (!props.worktree) {
     if (!tasks.some((task) => !task.deletion)) return <WelcomePane onQuickTask={props.onQuickFork} />
     return (
@@ -96,6 +98,16 @@ export function ShowWorkspace(props: {
         focused={props.focused}
         onNewTask={props.onNewTask}
       />
+    )
+  }
+  if (path && !existsSync(path)) {
+    return (
+      <box flexGrow={1} alignItems="center" justifyContent="center" flexDirection="column" gap={1}>
+        <text fg={theme.textMuted}>{t("workspace.empty.folderMissing", { path })}</text>
+        <text fg={theme.primary} onMouseUp={() => recheckFolder((n) => n + 1)}>
+          {t("workspace.empty.recheckFolder")}
+        </text>
+      </box>
     )
   }
   const known = props.task ? knownTaskTabs(kv, String(props.task.id)) : null

@@ -15,6 +15,8 @@ export const en = {
     remoteUnsupported: "Hosted engine launch over SSH is not implemented — this session's worktree is on {host}",
     archived: "Archived — no live terminal",
     unarchive: "[ Unarchive ]",
+    folderMissing: "This session's folder doesn't exist: {path}",
+    recheckFolder: "[ Check again ]",
   },
   welcome: {
     title: "Welcome to Rove",
@@ -81,6 +83,8 @@ export const zh: typeof en = {
     remoteUnsupported: "尚未实现通过 SSH 启动托管引擎——该会话的 worktree 在 {host} 上",
     archived: "已归档——没有在运行的终端",
     unarchive: "[ 取消归档 ]",
+    folderMissing: "该会话的目录不存在：{path}",
+    recheckFolder: "[ 重新检查 ]",
   },
   welcome: {
     title: "欢迎使用 Rove",
