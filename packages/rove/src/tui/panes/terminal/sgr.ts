@@ -32,23 +32,7 @@ const EMPTY_STYLE: Style = Object.freeze({
   attributes: 0,
 })
 
-export function ansi256ToRgb(index: number): RGB {
-  if (index < 0) return [0, 0, 0]
-  if (index < 16) return SYSTEM_PALETTE[index] ?? [0, 0, 0]
-  if (index < 232) {
-    const i = index - 16
-    const r = Math.floor(i / 36)
-    const g = Math.floor((i / 6) % 6)
-    const b = i % 6
-    const step = (n: number) => (n === 0 ? 0 : 55 + 40 * n)
-    return [step(r), step(g), step(b)]
-  }
-  if (index < 256) {
-    const gray = 8 + 10 * (index - 232)
-    return [gray, gray, gray]
-  }
-  return [0, 0, 0]
-}
+const BLACK: RGB = Object.freeze([0, 0, 0])
 
 const SYSTEM_PALETTE: readonly RGB[] = [
   [21, 22, 30],
@@ -68,6 +52,25 @@ const SYSTEM_PALETTE: readonly RGB[] = [
   [164, 218, 255],
   [192, 202, 245],
 ]
+
+const ANSI_256_PALETTE: readonly RGB[] = Array.from({ length: 256 }, (_, index) => {
+  if (index < 16) return SYSTEM_PALETTE[index] ?? BLACK
+  if (index < 232) {
+    const i = index - 16
+    const r = Math.floor(i / 36)
+    const g = Math.floor((i / 6) % 6)
+    const b = i % 6
+    const step = (n: number) => (n === 0 ? 0 : 55 + 40 * n)
+    return Object.freeze([step(r), step(g), step(b)] as const)
+  }
+  const gray = 8 + 10 * (index - 232)
+  return Object.freeze([gray, gray, gray] as const)
+})
+
+export function ansi256ToRgb(index: number): RGB {
+  if (index < 0 || index >= 256) return BLACK
+  return ANSI_256_PALETTE[index] ?? BLACK
+}
 
 function applySgr(prev: Style, rawParams: readonly string[]): Style {
   const params: number[] =
