@@ -16,6 +16,9 @@ struct WebShellView: UIViewRepresentable {
     var onLoaded: () -> Void = {}
     /// The page's computer, by the name its bridge gives (`host:<name>` on the shell channel).
     var onHost: (String) -> Void = { _ in }
+    /// A session a widget tap named (`rove://task/<id>`), opened once the page has its task list.
+    var openTask: String?
+    var onOpenedTask: () -> Void = {}
 
     func makeCoordinator() -> Coordinator { Coordinator(self) }
 
@@ -78,7 +81,7 @@ struct WebShellView: UIViewRepresentable {
         let changed = c.parent.computer.url != computer.url || c.parent.reloadToken != reloadToken
         if c.parent.computer.url != computer.url { c.failingSince = nil }
         c.parent = self
-        if changed { c.load(web) }
+        if changed { c.load(web) } else { c.openPending(web) }
     }
 
     final class Coordinator: NSObject, WKNavigationDelegate, WKUIDelegate, WKScriptMessageHandler, WKDownloadDelegate,
@@ -90,11 +93,14 @@ struct WebShellView: UIViewRepresentable {
         private static let failGrace: TimeInterval = 8
         /// Where each running download lands, for the share sheet once it finishes.
         private var saving: [WKDownload: URL] = [:]
+        /// The page has reported its sessions, so it is listening for `rove-open-task`.
+        private var listening = false
 
         init(_ parent: WebShellView) { self.parent = parent }
 
         func load(_ web: WKWebView) {
             parent.onFail(nil)
+            listening = false
             // Always the paired link, fragment included: rove-web re-reads the token from it, so a page whose
             // storage was cleared signs back in without the user re-pairing.
             let url = parent.computer.url
@@ -117,9 +123,21 @@ struct WebShellView: UIViewRepresentable {
             } else if message.name == "shell" {
                 if body == "computers" { parent.onSwitch() }
                 else if body.hasPrefix("host:") { parent.onHost(String(body.dropFirst(5))) }
+                else if body.hasPrefix("sessions:") {
+                    WidgetSync.shared.report(String(body.dropFirst(9)))
+                    listening = true
+                    if let web = message.webView { openPending(web) }
+                }
             } else {
                 Haptic.play(body)
             }
+        }
+
+        func openPending(_ web: WKWebView) {
+            guard listening, let id = parent.openTask else { return }
+            parent.onOpenedTask()
+            web.callAsyncJavaScript("window.dispatchEvent(new CustomEvent('rove-open-task', { detail: id }))",
+                                   arguments: ["id": id], in: nil, in: .page, completionHandler: nil)
         }
 
         private func sameOrigin(_ url: URL) -> Bool {

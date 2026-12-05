@@ -61,6 +61,7 @@ struct ShellRoot: View {
     /// For the can't-reach screen's details: when the page last loaded, and when this failure began.
     @State private var lastLoaded: Date?
     @State private var failedAt: Date?
+    @State private var openTask: String?
 
     var body: some View {
         Group {
@@ -71,7 +72,8 @@ struct ShellRoot: View {
                                  failure = msg
                              } },
                              onSwitch: { switching = true }, onPage: { page = $0 },
-                             onLoaded: { lastLoaded = Date() }, onHost: { model.name($0) })
+                             onLoaded: { lastLoaded = Date() }, onHost: { model.name($0) },
+                             openTask: openTask, onOpenedTask: { openTask = nil })
                     .ignoresSafeArea()
                     .overlay { if let failure { failed(computer, failure) } }
                     .sheet(isPresented: $switching) {
@@ -93,7 +95,9 @@ struct ShellRoot: View {
             }
         }
         .background(pageColor.ignoresSafeArea())
-        .onOpenURL { try? model.pair($0.absoluteString) }
+        .onOpenURL { url in
+            if let id = RoveTaskLink.taskId(url) { openTask = id } else { try? model.pair(url.absoluteString) }
+        }
     }
 
     private var pageColor: Color { page.map(Theme.color) ?? Theme.paper }

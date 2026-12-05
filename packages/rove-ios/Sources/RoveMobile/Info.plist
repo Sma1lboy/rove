@@ -48,6 +48,8 @@
 	<string>Rove records your voice while you hold the talk button, to type it into a session.</string>
 	<key>NSSpeechRecognitionUsageDescription</key>
 	<string>While you hold the talk button, Rove shows your words as you say them using Apple's speech recognition.</string>
+	<key>NSSupportsLiveActivities</key>
+	<true/>
 	<key>UIAppFonts</key>
 	<array>
 		<string>MapleMono-NF-Regular.ttf</string>
