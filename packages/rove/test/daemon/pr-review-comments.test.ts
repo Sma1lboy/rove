@@ -70,7 +70,7 @@ cat "${join(binDir, "first.json")}"
   })
 
   it("delivers paginated feedback beyond the default deadline without disconnecting", async () => {
-    vi.stubEnv("ROVE_RPC_TIMEOUT_MS", undefined)
+    vi.stubEnv("ROVE_RPC_TIMEOUT_MS", "40")
     for (const [name, cursor] of [
       ["first", "second"],
       ["second", "third"],
@@ -79,7 +79,7 @@ cat "${join(binDir, "first.json")}"
       writeFileSync(join(binDir, `${name}.json`), JSON.stringify(graphql([thread({ path: name })], cursor)))
     }
     fakeGh(`
-sleep 7
+sleep 0.05
 for arg in "$@"; do
   case "$arg" in
     cursor=second) cat "${join(binDir, "second.json")}"; exit 0;;
@@ -130,7 +130,7 @@ cat "${join(binDir, "first.json")}"
         })),
         totalUnresolved: 3,
       })
-      expect(Date.now() - started).toBeGreaterThan(20_000)
+      expect(Date.now() - started).toBeGreaterThan(40)
       expect(closes).toBe(0)
       expect(connections).toBe(1)
       expect(activeTask).toEqual({ taskId: "t1" })
@@ -140,7 +140,7 @@ cat "${join(binDir, "first.json")}"
       await new Promise<void>((resolve) => server.close(() => resolve()))
       vi.unstubAllEnvs()
     }
-  }, 30_000)
+  })
 
   it("asks GitHub for the PR's review threads in the worktree's repo", async () => {
     answer(graphql([]))
