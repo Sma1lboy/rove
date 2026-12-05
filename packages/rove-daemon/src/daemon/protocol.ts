@@ -131,6 +131,9 @@ export type DaemonRequestName =
   | "worktree.adopt"
   | "worktree.list"
   | "worktree.remove"
+  | "worktree.spotlightEnable"
+  | "worktree.spotlightDisable"
+  | "worktree.spotlightStatus"
   | "engine.reportEvent"
   | "attention.dismiss"
   | "attention.dismissRoutine"
@@ -237,6 +240,8 @@ export const BLOCKING_RPCS: ReadonlySet<DaemonRequestName> = new Set<DaemonReque
   "worktree.adopt",
   "worktree.list",
   "worktree.remove",
+  "worktree.spotlightEnable",
+  "worktree.spotlightDisable",
   "task.checkpoint",
   "task.rewind",
   "task.exportBranch",

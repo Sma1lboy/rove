@@ -325,6 +325,7 @@ rewind              --task-id(REQ) --to(REQ) --force
 export-branch       --task-id(REQ)
 worktree-usage      --task-id --idle-days --merged
 worktree-reclaim    --idle-days --merged --dry-run
+spotlight           --task-id --repo --on --off --status
 discover-adoptable  --repo(REQ)
 adopt               --repo(REQ) --worktree(REQ) --branch --command --title
 ```

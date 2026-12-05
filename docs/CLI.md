@@ -39,6 +39,16 @@ rove web        # serve web client on 127.0.0.1 (alias: rove --web)
 
 `rove web` accepts bridge flags (`--port`, `--preset`, `--rotate-token`, `--install`, `--start`, `--stop`, `--uninstall`); see [Web client](WEB-SECURITY.md#through-an-encrypted-relay). Unknown subcommands print usage and exit `2`.
 
+## Mirroring a worktree to the main repo (Spotlight)
+
+```bash
+rove api spotlight --task-id ID            # mirror worktree live into main repo (alias: --on)
+rove api spotlight --status [--repo PATH]  # check active spotlight(s)
+rove api spotlight --off [--repo PATH | --task-id ID]  # stop and restore main repo
+```
+
+Spotlight mirrors a local managed single-repo task's worktree into the main repository checkout without changing branches or `HEAD`, so fixed-path tools (Xcode, Android Studio, local servers) run the task's latest files. Requires a clean main repo and restores it losslessly on `--off`, task deletion, or daemon exit. See [Managing worktrees](WORKTREES.md#spotlight-main-repo-mirror).
+
 ## All commands
 
 ```text

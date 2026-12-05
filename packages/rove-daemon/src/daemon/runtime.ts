@@ -12,6 +12,7 @@ import type {
   WorktreeChanges,
 } from "./contracts.ts"
 import type { PtyScope, TeardownScope } from "./pty-alias.ts"
+import type { SpotlightController } from "./spotlight-contracts.ts"
 
 export interface EngineTurnDetectorAdapter {
   latestActivity(worktreePath: string): Promise<{
@@ -33,6 +34,11 @@ export interface DaemonRuntimeAdapter {
   startMachineHub?(bus: Pick<import("./event-bus.ts").DaemonEventBus, "publish" | "onPublish">): () => void
   startAttachmentSweep?(log: (line: string) => void): () => void
   startWorktreePoolSweep?(log: (line: string) => void): () => void
+  createSpotlightController?(opts?: {
+    readonly log?: (line: string) => void
+    readonly logError?: (err: unknown) => void
+    readonly onStateChange?: () => void
+  }): SpotlightController
   invokeApi?(
     verb: string,
     params: ApiParams,

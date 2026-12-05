@@ -33,6 +33,23 @@ Press `ctrl+q`, then `x` to open the Worktrees page (`↑`/`↓` select, `l` lan
 
 Adopt an untracked worktree via **New session → Adopt Worktree** or `rove adopt` before landing it. Remote and PR badges never bypass the dirty check.
 
+## Spotlight main-repo mirror
+
+Tools pinned to the main repository path (Xcode, Android Studio, single-port Docker or local dev servers) can run a managed task's latest worktree files in place with `rove api spotlight`:
+
+```bash
+rove api spotlight --task-id ID              # enable (or --on --task-id ID)
+rove api spotlight --status                  # list active spotlights (optional --repo / --task-id)
+rove api spotlight --off --task-id ID        # stop watching and restore main repo
+rove api spotlight --off --repo /path/to/repo
+```
+
+- **Scope:** local managed single-repo worktrees only. Remote, directory (`kind: "dir"`), LayerFS, and multi-repo tasks are rejected with `SPOTLIGHT_UNSUPPORTED`.
+- **One active task per main repo:** enabling Spotlight for a different task on a repo that already has an active Spotlight is refused with `SPOTLIGHT_ACTIVE` (disable the current one with `--off` first). Calling `--on` for the already-active task triggers an immediate sync.
+- **Safety and baseline restore:** enabling requires a clean main repo working tree (no tracked or untracked changes, no in-progress rebase/merge/cherry-pick/revert/bisect, no unresolved conflicts — otherwise `SPOTLIGHT_DIRTY_BASE` or `SPOTLIGHT_REFUSED`). Before writing any files, Rove saves the main repo's clean state to `refs/rove/spotlight/baseline`. Snapshots use temporary git index files so neither branch nor `HEAD` moves.
+- **Live incremental sync:** changes in the target worktree sync after a 300ms debounce, preserving unchanged file mtimes and ignoring `.git` and gitignored paths (`node_modules/`, build outputs, etc.).
+- **Automatic cleanup and recovery:** `--off`, deleting the task, removing its worktree, or stopping the daemon automatically stops the watcher, restores the main repo to its exact pre-spotlight clean tree, and deletes `refs/rove/spotlight/baseline`. If a daemon exits uncleanly leaving `refs/rove/spotlight/baseline` behind, `rove api spotlight --off --repo PATH` recovers and restores the main repo from that ref.
+
 ## Troubleshooting
 
 - **Land says worktree is not tracked:** adopt it first or merge manually.

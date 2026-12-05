@@ -34,6 +34,7 @@ import { QUEUE_HANDLERS } from "./handlers-queue.ts"
 import { QUOTA_RESUME_HANDLERS } from "./handlers-quota-resume.ts"
 import { ROW_STATUS_HANDLERS } from "./handlers-row-status.ts"
 import { RUNNABILITY_HANDLERS } from "./handlers-runnability.ts"
+import { SPOTLIGHT_HANDLERS } from "./handlers-spotlight.ts"
 import { TAB_HANDLERS } from "./handlers-tabs.ts"
 import { ARCHIVE_HANDLERS } from "./handlers-task-archive.ts"
 import { FIELD_HANDLERS } from "./handlers-task-fields.ts"
@@ -60,6 +61,7 @@ import {
 import type { QuotaUsageCache } from "./quota-usage-cache.ts"
 import type { DaemonRuntimeAdapter } from "./runtime.ts"
 import { serializeTask } from "./serialize-task.ts"
+import type { SpotlightController } from "./spotlight-contracts.ts"
 import { type DaemonStopReason, parseDaemonStopReason } from "./stop-reason.ts"
 import type { TabCloseBroker } from "./tab-close-broker.ts"
 import type { TaskDeletionScheduler } from "./task-deletion-runner.ts"
@@ -90,6 +92,7 @@ export interface DaemonHandlerContext {
   readonly promptQueue?: PromptQueue
   readonly deletions: TaskDeletionScheduler
   readonly checkpoints: CheckpointQueue
+  readonly spotlight?: SpotlightController
   readonly issues: IssuesStore
   readonly notes?: NotesStore
   readonly pendingStarts?: import("./pending-starts-store.ts").PendingStartsStore
@@ -242,6 +245,7 @@ export function createDaemonHandlerRegistry(): ReadonlyMap<DaemonRequestName, Da
     ...SCRATCH_HANDLERS,
     ...ATTACHMENT_HANDLERS,
     ...WORKTREE_HANDLERS,
+    ...SPOTLIGHT_HANDLERS,
     ...ATTENTION_HANDLERS,
     ...GATE_HANDLERS,
     ...GATEWAY_HANDLERS,
