@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react"
+import { memo, useEffect, useState } from "react"
 import type { BridgeClient } from "./bridge.ts"
 import { t } from "./i18n/index.ts"
 import { type AppModel, selectedRow } from "./model.ts"
@@ -24,19 +24,25 @@ export function useDownFor(client: BridgeClient, ms: number): boolean {
   return down && late
 }
 
-export function StatusBar({ model, narrow }: { model: AppModel; narrow: boolean }) {
+export const StatusBar = memo(function StatusBar({ model, narrow }: { model: AppModel; narrow: boolean }) {
   const client = model.client
   const conn = useStore(client.conn)
-  const payload = useStore(model.tasks)
-  const selection = useStore(model.selection)
   const pack = useActiveThemePackage()
-  const task = selectedRow(payload, selection.taskId)
   const ms = narrow ? PHONE_DOWN_GRACE_MS : conn.state === "connecting" ? CONNECTING_GRACE_MS : 0
   const late = useDownFor(client, ms)
   const mode = pack?.manifest.layout?.statusBar ?? "auto"
   const customStatusSlot = Boolean(pack?.manifest.slots?.["status.bar"])
   if (mode === "hidden" && !late) return null
   if (!late && mode !== "always" && !customStatusSlot) return null
+  return <StatusBarBody model={model} late={late} />
+})
+
+function StatusBarBody({ model, late }: { model: AppModel; late: boolean }) {
+  const client = model.client
+  const conn = useStore(client.conn)
+  const payload = useStore(model.tasks)
+  const selection = useStore(model.selection)
+  const task = selectedRow(payload, selection.taskId)
 
   const diffStats =
     task?.changes && !("unreadable" in task.changes)

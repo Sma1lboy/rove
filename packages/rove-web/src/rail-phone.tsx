@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react"
+import type { ThemePackageManifest } from "@sma1lboy/rove-core/theme/package/index.ts"
+import { type ReactNode, memo, useEffect, useState } from "react"
 import { openComputers } from "./computers-dialog.tsx"
 import { nameCurrentComputer } from "./computers.ts"
 import { t, useLocale } from "./i18n/index.ts"
@@ -9,7 +10,7 @@ import { useCopy, useReload } from "./pages-kit.ts"
 import { extPages, lastExtPage, rememberExtPage, sessionLine2 } from "./phone-rows.ts"
 import { PrChip } from "./pr-chip.tsx"
 import { agentless } from "./rail-glyphs.ts"
-import { groupSlotData, rowSlotData } from "./rail-row.tsx"
+import { groupSlotData, rowSlotData, sameRailRowProps } from "./rail-row.tsx"
 import { openViewMenu } from "./rail-sort.ts"
 import type { RailRowProps } from "./rail-view.tsx"
 import { relayed } from "./relay-transport.ts"
@@ -28,11 +29,24 @@ import { SHEET_LIST, SHEET_SEP, Sheet, SheetRow } from "./ui/sheet.tsx"
 import { StatusGlyph } from "./ui/status-orb.tsx"
 import { SwipeRow } from "./ui/swipe-row.tsx"
 
-export function PhoneRailRow(props: RailRowProps) {
+function PhoneRowThemedSlot({
+  props,
+  manifest,
+  fallback,
+}: {
+  props: RailRowProps
+  manifest: ThemePackageManifest
+  fallback: ReactNode
+}) {
+  const mode = useMode()
+  return <ThemeSlot slot="phone.row" data={rowSlotData(props, manifest, mode)} fallback={fallback} />
+}
+
+function PhoneRailRowInner(props: RailRowProps) {
+  useLocale()
   const { row } = props
   const returns = useStore(listReturns)
   const pack = useActiveThemePackage()
-  const mode = useMode()
   if (row.kind === "project" || row.kind === "state") {
     const section = row.kind === "state" && row.parent !== undefined
     const head = (
@@ -58,6 +72,7 @@ export function PhoneRailRow(props: RailRowProps) {
         />
       </h2>
     )
+    if (!pack?.manifest.slots?.["phone.groupHeader"]) return head
     return <ThemeSlot slot="phone.groupHeader" data={groupSlotData(props)} fallback={head} />
   }
   const task = row.task
@@ -96,7 +111,11 @@ export function PhoneRailRow(props: RailRowProps) {
       {...props.place}
     />
   )
-  const button = <ThemeSlot slot="phone.row" data={rowSlotData(props, pack?.manifest, mode)} fallback={native} />
+  const button = pack?.manifest.slots?.["phone.row"] ? (
+    <PhoneRowThemedSlot props={props} manifest={pack.manifest} fallback={native} />
+  ) : (
+    native
+  )
   return props.swipe ? (
     <SwipeRow left={props.swipe.left} right={props.swipe.right} ground="paper">
       {button}
@@ -105,6 +124,8 @@ export function PhoneRailRow(props: RailRowProps) {
     button
   )
 }
+
+export const PhoneRailRow = memo(PhoneRailRowInner, sameRailRowProps)
 
 export function PhoneRailNote({ model }: { model: AppModel }) {
   useLocale()

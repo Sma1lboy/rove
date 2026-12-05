@@ -1,8 +1,9 @@
 import { useLayoutEffect, useRef } from "react"
 import type { RowStatus } from "rove-bridge/protocol"
 import { drawOrb, orbMoves } from "../celestial/orb.ts"
-import { usePrefs } from "../prefs.ts"
+import { prefsStore } from "../prefs.ts"
 import { type DotLook, type Tone, statusMark } from "../rail-glyphs.ts"
+import { useSelector } from "../store.ts"
 import { StatusDots } from "./status-dots.tsx"
 import { TONE } from "./tone.ts"
 
@@ -174,5 +175,6 @@ export function StatusOrb({ status }: { status: RowStatus | undefined }) {
 }
 
 export function StatusGlyph({ status }: { status: RowStatus | undefined }) {
-  return usePrefs().prefs.statusGlyph === "moon" ? <StatusOrb status={status} /> : <StatusDots status={status} />
+  const moon = useSelector(prefsStore, (state) => state.prefs.statusGlyph === "moon")
+  return moon ? <StatusOrb status={status} /> : <StatusDots status={status} />
 }

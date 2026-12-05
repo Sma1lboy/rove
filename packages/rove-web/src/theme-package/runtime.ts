@@ -12,7 +12,7 @@ import * as jsxRuntime from "react/jsx-runtime"
 import type { BridgeClient } from "../bridge.ts"
 import { useNarrow } from "../layout.ts"
 import { setPref } from "../prefs.ts"
-import { createStore, useStore } from "../store.ts"
+import { createStore, useSelector, useStore } from "../store.ts"
 import { Button } from "../ui/button.tsx"
 import { Chevron } from "../ui/chevron.tsx"
 import { Chip } from "../ui/chip.tsx"
@@ -367,9 +367,9 @@ export function useThemePackages(): ThemePackageState {
 }
 
 export function useActiveThemePackage(): ThemePackageSummary | null {
-  const state = useStore(themePackageStore)
+  const active = useSelector(themePackageStore, (state) => (state.disabledByCrash ? null : state.activePack))
   const narrow = useNarrow()
-  return state.disabledByCrash || narrow ? null : state.activePack
+  return narrow ? null : active
 }
 
 export function useSlotSpec(slot: ThemeSlotId): ThemeSlotSpec | undefined {

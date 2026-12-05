@@ -79,29 +79,38 @@ export function useRowDrag(
   const slots = useRef(new Map<string, { top: number; gap: number; height: number }>())
   const blockHeight = useRef(0)
   const lastY = useRef(0)
+  const latest = useRef({ tasks, enabled, sortOf })
+  latest.current = { tasks, enabled, sortOf }
+  const dragCache = useRef(new Map<string, DragProps>())
   const set = (next: Drag | null) => {
     live.current = next
     setDrag(next)
   }
   const taskOf = (row: NavRow): TaskRow | null => {
-    if (!enabled || row.machine !== undefined) return null
+    const { enabled: isEnabled, tasks: allTasks, sortOf: getSort } = latest.current
+    if (!isEnabled || row.machine !== undefined) return null
     if (row.kind === "project")
-      return row.noProject ? null : (tasks.find((task) => task.repo === row.repo && !isNoProject(task)) ?? null)
-    return row.kind === "task" && row.depth === 1 && sortOf(row.task) !== null ? row.task : null
+      return row.noProject ? null : (allTasks.find((task) => task.repo === row.repo && !isNoProject(task)) ?? null)
+    return row.kind === "task" && row.depth === 1 && getSort(row.task) !== null ? row.task : null
   }
   const props = (row: NavRow): DragProps | undefined => {
-    const task = taskOf(row)
-    if (!task) return undefined
-    return {
+    if (!taskOf(row)) return undefined
+    const cached = dragCache.current.get(row.id)
+    if (cached) return cached
+    const rowId = row.id
+    const next: DragProps = {
       draggable: true,
       onDragStart: (e: DragEvent) => {
+        const rows = shown.current
+        const from = rows.findIndex((r) => r.id === rowId)
+        const current = from >= 0 ? rows[from] : undefined
+        const task = current ? taskOf(current) : null
+        if (!current || !task) return
         e.dataTransfer.effectAllowed = "move"
         e.dataTransfer.setDragImage(noGhost(), 0, 0)
         e.dataTransfer.setData("text/plain", task.id)
         railBody.current = e.currentTarget.closest("[data-rail-body]")
         measure(railBody.current)
-        const rows = shown.current
-        const from = rows.findIndex((r) => r.id === row.id)
         blockHeight.current = rows
           .slice(from, blockEnd(rows, from))
           .reduce(
@@ -109,10 +118,19 @@ export function useRowDrag(
             0,
           )
         lastY.current = e.clientY
-        set({ fromRow: row.id, from: task, toRow: row.id, to: task, side: "above", project: row.kind === "project" })
+        set({
+          fromRow: current.id,
+          from: task,
+          toRow: current.id,
+          to: task,
+          side: "above",
+          project: current.kind === "project",
+        })
       },
       onDragEnd: () => live.current && set(null),
     }
+    dragCache.current.set(rowId, next)
+    return next
   }
   const targetAt = (rows: readonly NavRow[], i: number, now: Drag): { row: string; task: TaskRow } | null => {
     let at = i

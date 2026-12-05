@@ -1,6 +1,6 @@
 import { en as tasksEn, zh as tasksZh } from "@sma1lboy/rove-core/i18n/messages/tasks.ts"
-import type { MouseEvent } from "react"
-import { useContext, useRef } from "react"
+import type { MouseEvent, ReactNode } from "react"
+import { memo, useCallback, useContext, useMemo, useRef } from "react"
 import type { TaskRow, TasksPayload } from "rove-bridge/protocol"
 import { useEngineIcons } from "./engine-icons.ts"
 import { t, useLocale } from "./i18n/index.ts"
@@ -26,7 +26,7 @@ import { withPanes } from "./rail-panes.ts"
 import { PhoneComputer, PhoneExtensions, PhoneRailNote, PhoneRailRow, PhoneRoutines } from "./rail-phone.tsx"
 import { pickClick, pickEscape, pickRowMenu, railPick } from "./rail-pick.tsx"
 import { RoundRowView } from "./rail-round-row.tsx"
-import { RailRow } from "./rail-row.tsx"
+import { RailRow, type RailRowProps } from "./rail-row.tsx"
 import { SearchChip } from "./rail-search.tsx"
 import { railLatestRows, railStateRows, rowRepo, splitWorkspacesByState } from "./rail-states.ts"
 import { inStatusBucket, useStatusFilter } from "./rail-status-filter.ts"
@@ -56,7 +56,53 @@ export function openMenu(e: MouseEvent, items: readonly MenuItem[]): void {
   menu.set({ x: e.clientX, y: e.clientY, items, target: e.currentTarget as Element, fromKeyboard: e.button !== 2 })
 }
 
-export function RailView({ model, narrow }: { model: AppModel; narrow: boolean }) {
+interface RowHandlers {
+  readonly onClick: (e?: MouseEvent) => void
+  readonly onMenu: (e: MouseEvent) => void
+  readonly onToggleFold: () => void
+  readonly onNewTask: () => void
+}
+
+function RailHeaderSlot({
+  model,
+  statusFilter,
+  taskCount,
+  unreadCount,
+  query,
+  onSearch,
+  onOpenInbox,
+  fallback,
+}: {
+  model: AppModel
+  statusFilter: ReturnType<typeof useStatusFilter>
+  taskCount: number
+  unreadCount: number
+  query: string
+  onSearch: (query: string) => void
+  onOpenInbox: () => void
+  fallback: ReactNode
+}) {
+  const pages = usePageNav(model)
+  return (
+    <ThemeSlot
+      slot="rail.header"
+      data={{
+        ...statusFilter,
+        taskCount,
+        unreadCount,
+        narrow: false,
+        query,
+        onSearch,
+        onNewSession: () => startNewUngrouped(),
+        onOpenInbox,
+        pages,
+      }}
+      fallback={fallback}
+    />
+  )
+}
+
+export const RailView = memo(function RailView({ model, narrow }: { model: AppModel; narrow: boolean }) {
   const locale = useLocale()
   const payload: TasksPayload | null = useStore(model.tasks)
   const remoteTasks = useStore(model.remote)
@@ -136,10 +182,11 @@ export function RailView({ model, narrow }: { model: AppModel; narrow: boolean }
   }
   const drag = useRowDrag(model, tasks, !filters.search.active && !byState, filters.sort, sortOf, workspaceOf)
   const { place, dragging } = drag.places(rows)
-  const openSettings = () => openSettingsPage(model)
-  const openInbox = () => dialog.set(<InboxDialog model={model} />)
+  const openSettings = useCallback(() => openSettingsPage(model), [model])
+  const openInbox = useCallback(() => dialog.set(<InboxDialog model={model} />), [model])
+  const inbox = useMemo(() => ({ count: unread, onClick: openInbox }), [unread, openInbox])
   const keys = useRailKeys(model, rows, filters, { selectedId, onNewTask: startNewTask, onSettings: openSettings })
-  const total = stops(build("").rows).length
+  const total = filters.search.active ? stops(build("").rows).length : 0
   const rail = useRef<HTMLElement>(null)
   const folded = useStore(railFolded) && !narrow
   const peek = useStore(railPeek) && folded
@@ -147,10 +194,69 @@ export function RailView({ model, narrow }: { model: AppModel; narrow: boolean }
   const Row = narrow ? PhoneRailRow : RailRow
   const pack = useActiveThemePackage()
   const paneCard = !narrow && !folded ? tpPaneCardClass(pack?.manifest.layout?.frame) : ""
-  const pages = usePageNav(model)
   const phoneBars = useContext(PhoneBarData)
   const ownHead = !narrow && !!pack?.manifest.slots?.["rail.header"]
   const ownTop = !narrow && !!pack?.manifest.slots?.["shell.topBar"]?.component
+  const rowsById = new Map(rows.map((row) => [row.id, row]))
+  const latestRef = useRef({ rows, rowsById, activeTaskId, keys, filters, model, projectInfo })
+  latestRef.current = { rows, rowsById, activeTaskId, keys, filters, model, projectInfo }
+  const handlersRef = useRef(new Map<string, RowHandlers>())
+  const handlersFor = (rowId: string): RowHandlers => {
+    const cached = handlersRef.current.get(rowId)
+    if (cached) return cached
+    const next: RowHandlers = {
+      onNewTask: () => {
+        const row = latestRef.current.rowsById.get(rowId)
+        if (row?.kind === "project" && !row.noProject) startNewTask(row.repo, row.machine)
+      },
+      onToggleFold: () => {
+        const cur = latestRef.current
+        const row = cur.rowsById.get(rowId)
+        if (row?.kind === "task") cur.filters.toggleTaskFold(row.id, row.fold?.collapsed === true)
+      },
+      onClick: (e) => {
+        const cur = latestRef.current
+        const row = cur.rowsById.get(rowId)
+        if (!row) return
+        if (row.kind === "task" && e && pickClick(e, row.id, cur.rows, cur.activeTaskId)) return
+        cur.keys.setCursor(row.id)
+        if (row.kind === "project" || row.kind === "state") cur.filters.toggleProject(row.id)
+        if (row.kind === "task") openTaskRow(cur.model, row.task.id)
+      },
+      onMenu: (e) => {
+        const cur = latestRef.current
+        const row = cur.rowsById.get(rowId)
+        if (!row) return
+        if (row.kind === "project" && row.machine !== undefined) return
+        if (row.kind === "project" && row.noProject) {
+          openMenu(e, ungroupedMenu(cur.model))
+          return
+        }
+        if (row.kind === "project") {
+          openMenu(e, projectMenu(cur.model, row.repo, cur.projectInfo(row.repo)))
+          return
+        }
+        if (row.kind !== "task") return
+        cur.keys.setCursor(row.id)
+        const many = pickRowMenu(cur.model, row.id, cur.rows)
+        if (many) return openMenu(e, many)
+        openMenu(
+          e,
+          tuckRare(
+            withSplitEntries(
+              withFoldEntry(taskMenu(cur.model, row.task, null), row.fold, () =>
+                cur.filters.toggleTaskFold(row.id, row.fold?.collapsed === true),
+              ),
+              taskSplitItems(cur.model, row.task.id),
+            ),
+            t("menu.more"),
+          ),
+        )
+      },
+    }
+    handlersRef.current.set(rowId, next)
+    return next
+  }
 
   const head = (
     <header className={RAIL_HEAD}>
@@ -206,22 +312,19 @@ export function RailView({ model, narrow }: { model: AppModel; narrow: boolean }
         ) : (
           head
         )
-      ) : (
-        <ThemeSlot
-          slot="rail.header"
-          data={{
-            ...statusFilter,
-            taskCount: allTasks.length + remoteTasks.length,
-            unreadCount: unread,
-            narrow,
-            query: filters.search.active ? filters.search.query : "",
-            onSearch: (query) => filters.setSearch((s) => ({ ...s, active: query !== "", query })),
-            onNewSession: () => startNewUngrouped(),
-            onOpenInbox: openInbox,
-            pages,
-          }}
+      ) : ownHead ? (
+        <RailHeaderSlot
+          model={model}
+          statusFilter={statusFilter}
+          taskCount={allTasks.length + remoteTasks.length}
+          unreadCount={unread}
+          query={filters.search.active ? filters.search.query : ""}
+          onSearch={(query) => filters.setSearch((s) => ({ ...s, active: query !== "", query }))}
+          onOpenInbox={openInbox}
           fallback={head}
         />
+      ) : (
+        head
       )}
       {narrow && (
         <div className="-mt-1 flex items-center gap-2 px-4 pb-2 empty:hidden">
@@ -307,11 +410,7 @@ export function RailView({ model, narrow }: { model: AppModel; narrow: boolean }
               dragging={dragging === row.id}
               place={place(row)}
               onNewTask={
-                row.kind === "project"
-                  ? row.noProject
-                    ? startNewUngrouped
-                    : () => startNewTask(row.repo, row.machine)
-                  : undefined
+                row.kind === "project" ? (row.noProject ? startNewUngrouped : handlersFor(row.id).onNewTask) : undefined
               }
               moving={
                 picked.has(row.id) ||
@@ -327,47 +426,14 @@ export function RailView({ model, narrow }: { model: AppModel; narrow: boolean }
                   ? mostUrgentStatus([row.task, ...row.fold.descendantIds.flatMap((id) => byId.get(id) ?? [])])
                   : undefined
               }
-              onToggleFold={() => {
-                if (row.kind === "task") filters.toggleTaskFold(row.id, row.fold?.collapsed === true)
-              }}
-              onClick={(e) => {
-                if (row.kind === "task" && e && pickClick(e, row.id, rows, activeTaskId)) return
-                keys.setCursor(row.id)
-                if (row.kind === "project" || row.kind === "state") filters.toggleProject(row.id)
-                if (row.kind === "task") openTaskRow(model, row.task.id)
-              }}
-              onMenu={(e) => {
-                if (row.kind === "project" && row.machine !== undefined) return
-                if (row.kind === "project" && row.noProject) {
-                  openMenu(e, ungroupedMenu(model))
-                  return
-                }
-                if (row.kind === "project") {
-                  openMenu(e, projectMenu(model, row.repo, projectInfo(row.repo)))
-                  return
-                }
-                if (row.kind !== "task") return
-                keys.setCursor(row.id)
-                const many = pickRowMenu(model, row.id, rows)
-                if (many) return openMenu(e, many)
-                openMenu(
-                  e,
-                  tuckRare(
-                    withSplitEntries(
-                      withFoldEntry(taskMenu(model, row.task, null), row.fold, () =>
-                        filters.toggleTaskFold(row.id, row.fold?.collapsed === true),
-                      ),
-                      taskSplitItems(model, row.task.id),
-                    ),
-                    t("menu.more"),
-                  ),
-                )
-              }}
+              onToggleFold={handlersFor(row.id).onToggleFold}
+              onClick={handlersFor(row.id).onClick}
+              onMenu={handlersFor(row.id).onMenu}
             />
           ),
         )}
       </div>
-      <RailFoot model={model} narrow={narrow} onSettings={openSettings} inbox={{ count: unread, onClick: openInbox }} />
+      <RailFoot model={model} narrow={narrow} onSettings={openSettings} inbox={inbox} />
       {!narrow && !folded && <RailGrip rail={rail} />}
     </nav>
   )
@@ -385,9 +451,9 @@ export function RailView({ model, narrow }: { model: AppModel; narrow: boolean }
       fallback={nav}
     />
   )
-}
+})
 
-export type RailRowProps = Parameters<typeof RailRow>[0]
+export type { RailRowProps }
 
 function withFoldEntry(items: MenuItem[], fold: RowFold | undefined, toggle: () => void): MenuItem[] {
   if (!fold) return items

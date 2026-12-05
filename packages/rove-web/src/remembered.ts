@@ -3,6 +3,7 @@ import type { BridgeClient } from "./bridge.ts"
 type Source = BridgeClient | { readonly client: BridgeClient }
 
 const replies = new WeakMap<BridgeClient, Map<string, unknown>>()
+const inflight = new WeakMap<BridgeClient, Map<string, Promise<unknown>>>()
 
 const MAX_REPLIES = 200
 
@@ -29,7 +30,21 @@ export function remember<T>(source: Source, op: string, params: Record<string, u
 }
 
 export function requestRemembered<T>(source: Source, op: string, params?: Record<string, unknown>): Promise<T> {
-  return clientOf(source)
+  const client = clientOf(source)
+  const key = keyOf(op, params)
+  let byKey = inflight.get(client)
+  const pending = byKey?.get(key)
+  if (pending) return pending as Promise<T>
+  if (!byKey) {
+    byKey = new Map()
+    inflight.set(client, byKey)
+  }
+  const req = client
     .request<T>(op, params)
     .then((reply) => remember(source, op, params, reply))
+    .finally(() => {
+      if (byKey.get(key) === req) byKey.delete(key)
+    })
+  byKey.set(key, req)
+  return req
 }
