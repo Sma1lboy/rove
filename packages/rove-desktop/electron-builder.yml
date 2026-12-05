@@ -9,6 +9,7 @@ directories:
   buildResources: build
 files:
   - dist/**
+  - "!dist/bin/**"
   - package.json
 asar: true
 # No version in the name: the landing page links to these files on the rolling `desktop` release.
@@ -19,6 +20,9 @@ npmRebuild: false
 publish: null
 mac:
   category: public.app-category.developer-tools
+  extraResources:
+    - from: dist/bin/rove-disclaim
+      to: rove-disclaim
   # Ad-hoc, not none: skipping signing leaves Electron's own signature, which no longer matches the bundle
   # (`codesign --verify` fails), and macOS keys notification permission to a bundle's signature.
   identity: "-"

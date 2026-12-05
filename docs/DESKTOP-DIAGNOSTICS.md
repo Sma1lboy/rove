@@ -19,6 +19,7 @@ On launch, the app searches for `rove` in this order: the path set in **Rove ›
 | `ROVE_DESKTOP_INSTALL_CMD` | Override the first-launch installer command |
 | `ROVE_DESKTOP_BROWSER_SOCKET_PATH` | Override the local browser IPC socket path |
 | `ROVE_DESKTOP_DEBUG` | Set to `1` to log renderer console messages and periodic macOS `gpu-detail` breakdowns |
+| `ROVE_DESKTOP_NO_DISCLAIM` | Set to `1` on macOS to disable TCC responsibility disclaiming (`rove-disclaim`) for spawned subprocesses |
 
 Example connecting to an existing bridge:
 

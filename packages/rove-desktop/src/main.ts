@@ -7,6 +7,7 @@ import { BrowserManager } from "./browser-manager"
 import { isSafeExternalUrl } from "./browser-protocol"
 import { registerBrowserRendererIpc } from "./browser-renderer-ipc"
 import { exportDiagnostics } from "./diagnostics"
+import { registerDisclaimSearchDir, resolveDisclaimHelper } from "./disclaim"
 import { watchFolders } from "./folders"
 import { openLog, watchMemory, writeLog } from "./memory-log"
 import { type MenuKeys, chordSet, cleanKeys, commandItem, menuTemplate, pageOwns } from "./menu-keys"
@@ -439,8 +440,10 @@ if (!app.requestSingleInstanceLock()) {
   app.setName(APP_NAME)
   app.setAboutPanelOptions({ applicationName: APP_NAME, applicationVersion: app.getVersion() })
   app.whenReady().then(() => {
+    if (!app.isPackaged) registerDisclaimSearchDir(join(app.getAppPath(), "dist", "bin"))
     openLog(logFile())
     log(`start ${app.getVersion()} (electron ${process.versions.electron}, ${process.platform}-${process.arch})`)
+    if (process.platform === "darwin") log(`disclaim: ${resolveDisclaimHelper() ?? "off"}`)
     buildMenu()
     watchMenuKeys()
     app.dock?.setMenu(Menu.buildFromTemplate([commandItem("New Session", "task.new.global", {}, runCommand)]))

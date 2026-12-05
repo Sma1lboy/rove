@@ -1,5 +1,6 @@
 import { spawn } from "node:child_process"
 import { BrowserWindow } from "electron"
+import { wrapSpawnWithDisclaim } from "./disclaim"
 
 const installCommand = (): string =>
   process.env.ROVE_DESKTOP_INSTALL_CMD?.trim() ||
@@ -87,7 +88,13 @@ export function openSetup(deps: {
     const command = installCommand()
     deps.log(`install: ${command}`)
     show("busy", "Installing Rove…", `$ ${command}\n`)
-    const child = spawn(command, { shell: true, stdio: ["ignore", "pipe", "pipe"] })
+    const child =
+      process.platform === "win32"
+        ? spawn(command, { shell: true, stdio: ["ignore", "pipe", "pipe"] })
+        : (() => {
+            const wrapped = wrapSpawnWithDisclaim("/bin/sh", ["-c", command])
+            return spawn(wrapped.command, wrapped.args, { stdio: ["ignore", "pipe", "pipe"] })
+          })()
     const print = (chunk: string) => show("busy", "Installing Rove…", plain(chunk))
     child.stdout.setEncoding("utf8").on("data", print)
     child.stderr.setEncoding("utf8").on("data", print)
