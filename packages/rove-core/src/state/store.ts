@@ -1,4 +1,4 @@
-import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs"
+import { mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from "node:fs"
 import { dirname } from "node:path"
 import { kvStatePath } from "../env.ts"
 import { acquireSync, releaseSync } from "../orchestrator/index/lockfile.ts"
@@ -13,8 +13,25 @@ export function readSavedRepos(state: StateSnapshot): readonly string[] {
   return raw.filter((entry): entry is string => typeof entry === "string")
 }
 
+let cached: { readonly stamp: string; readonly state: StateSnapshot } | null = null
+
+function deepFreeze<T>(value: T): T {
+  if (value && typeof value === "object" && !Object.isFrozen(value)) {
+    Object.freeze(value)
+    for (const child of Object.values(value)) deepFreeze(child)
+  }
+  return value
+}
+
+// Frozen because it is shared between calls until the file changes.
 export function loadStateFile(): StateSnapshot {
-  return readStateFile(false)
+  const path = kvStatePath()
+  const st = statSync(path, { bigint: true, throwIfNoEntry: false })
+  const stamp = st ? `${path}\0${st.ino}\0${st.mtimeNs}\0${st.size}` : null
+  if (stamp !== null && cached?.stamp === stamp) return cached.state
+  const state = deepFreeze(readStateFile(false))
+  cached = stamp === null ? null : { stamp, state }
+  return state
 }
 
 function readStateFile(ownsLock: boolean): StateSnapshot {
@@ -76,6 +93,7 @@ function writeStateFile(state: StateSnapshot): void {
   mkdirSync(dirname(path), { recursive: true })
   const nonce = Math.random().toString(36).slice(2)
   const tmp = `${path}.${process.pid}.${nonce}.tmp`
+  cached = null
   writeFileSync(tmp, JSON.stringify(state), { encoding: "utf8", mode: 0o600 })
   renameSync(tmp, path)
 }
