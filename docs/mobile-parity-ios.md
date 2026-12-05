@@ -40,7 +40,7 @@ tour 没覆盖、这轮也没打开的：任务页的 Chat、Files、Context、B
 | web 用到的能力 | web 代码 | 外壳 |
 |---|---|---|
 | 麦克风（按住说话） | `voice/` | 已接上：本页 origin 直接授权，iOS 问一次（#2272） |
-| 实时字幕（Web Speech） | `voice/captions.ts` | 已接上：`NSSpeechRecognitionUsageDescription` 已在 Info.plist（#2464） |
+| 实时字幕（Web Speech） | — | 不用：iOS 同时只给一路麦克风，识别器会让录音变静音；按住时的文字来自电脑端 `voice.stream` |
 | 触感反馈 | `ui/haptic.ts` → `messageHandlers.haptic` | 已接上 |
 | 页面底色、状态栏 | `theme-color` meta | 已接上：外壳读 meta 涂边缘 |
 | 外链在 Safari 打开 | `window.open`、`target=_blank` | 已接上：别的 origin 交给 Safari（#2463） |
