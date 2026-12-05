@@ -100,16 +100,6 @@ export function ShowWorkspace(props: {
       />
     )
   }
-  if (path && !existsSync(path)) {
-    return (
-      <box flexGrow={1} alignItems="center" justifyContent="center" flexDirection="column" gap={1}>
-        <text fg={theme.textMuted}>{t("workspace.empty.folderMissing", { path })}</text>
-        <text fg={theme.primary} onMouseUp={() => recheckFolder((n) => n + 1)}>
-          {t("workspace.empty.recheckFolder")}
-        </text>
-      </box>
-    )
-  }
   const known = props.task ? knownTaskTabs(kv, String(props.task.id)) : null
   if (props.task && (known ? known.tabs.length === 0 : !isUngrouped(props.task) && props.task.kind === "dir")) {
     const external = props.task.connector === "inbox"
@@ -132,6 +122,16 @@ export function ShowWorkspace(props: {
         focused={props.focused}
         fallback={empty}
       />
+    )
+  }
+  if (path && !existsSync(path)) {
+    return (
+      <box flexGrow={1} alignItems="center" justifyContent="center" flexDirection="column" gap={1}>
+        <text fg={theme.textMuted}>{t("workspace.empty.folderMissing", { path })}</text>
+        <text fg={theme.primary} onMouseUp={() => recheckFolder((n) => n + 1)}>
+          {t("workspace.empty.recheckFolder")}
+        </text>
+      </box>
     )
   }
   const taskReposView = props.task ? taskRepos(props.task, tasks) : undefined
