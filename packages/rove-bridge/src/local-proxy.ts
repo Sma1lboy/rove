@@ -8,7 +8,7 @@ import { BridgeError } from "./protocol.ts"
 
 export type { ProxyWsConn } from "./local-proxy-ws.ts"
 
-export const PROXY_PATH_PREFIX = "/__port/"
+const PROXY_PATH_PREFIX = "/__port/"
 const GRANT_PATTERN = /^[A-Za-z0-9_-]{16,64}$/
 const DEFAULT_GRANT_TTL_MS = 30 * 60_000
 const DEFAULT_SSE_KEEPALIVE_MS = 20_000
@@ -57,13 +57,13 @@ const ROVE_OWN_PREFIXES = [
 const encoder = new TextEncoder()
 const KEEPALIVE_BYTES = encoder.encode(": keepalive\n\n")
 
-export interface ProxyGrant {
+interface ProxyGrant {
   readonly grant: string
   readonly port: number
   readonly basePath: string
 }
 
-export interface ResolvedProxyTarget {
+interface ResolvedProxyTarget {
   readonly grant: string
   readonly port: number
   readonly credential: string
@@ -77,7 +77,7 @@ interface GrantRecord {
   expiresAt: number
 }
 
-export interface LocalPortProxyOptions {
+interface LocalPortProxyOptions {
   readonly blockedPorts?: () => ReadonlySet<number>
   readonly credentialValid?: (credential: string) => boolean
   readonly cookieJarPath?: string

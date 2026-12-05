@@ -1,13 +1,13 @@
 import type { EngineContextUsage, EngineQuotaUsage } from "@sma1lboy/rove-daemon/daemon/contracts"
 
-export interface UsageWindowRow {
+interface UsageWindowRow {
   readonly kind: string
   readonly label: string
   readonly percent: number
   readonly resetsAt: number | null
 }
 
-export interface UsageVendorRow {
+interface UsageVendorRow {
   readonly vendor: string
   readonly capturedAt: number
   readonly windows: readonly UsageWindowRow[]

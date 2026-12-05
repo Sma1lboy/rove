@@ -3,7 +3,7 @@ import { createInterface } from "node:readline/promises"
 import { addDevice, approveDevice, awaitingApproval, listDevices, revokeDevice } from "./auth.ts"
 import { type PairingRequest, describeAgent } from "./protocol.ts"
 
-export interface PairingInfo {
+interface PairingInfo {
   readonly userAgent?: string
   readonly name?: string
 }
@@ -13,7 +13,7 @@ export interface Where {
   readonly place?: string
 }
 
-export type ClaimReply =
+type ClaimReply =
   | { readonly state: "pending"; readonly verify: string }
   | { readonly state: "approved"; readonly token: string; readonly device: string }
   | { readonly state: "denied" }
@@ -37,7 +37,7 @@ interface Entry extends PairingRequest {
 const MAX_WAITING = 4
 const CLAIM_PREFIX = "code:"
 
-export const verifyDigits = (seed: string): string =>
+const verifyDigits = (seed: string): string =>
   String(Number.parseInt(createHash("sha256").update(seed).digest("hex").slice(0, 8), 16) % 1_000_000).padStart(6, "0")
 
 const clean = (text: string | undefined, max: number): string =>

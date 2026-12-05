@@ -91,13 +91,13 @@ import { channelOf } from "@sma1lboy/rove-core/version.ts"
 import { SESSION_SHELL_KEY, resolveSessionShell } from "@sma1lboy/rove-daemon/daemon/platform-shell"
 import { BridgeError } from "../protocol.ts"
 
-export type Scalar = string | number | boolean
-export type WorkspaceViewPref = {
+type Scalar = string | number | boolean
+type WorkspaceViewPref = {
   readonly group?: (typeof WORKSPACE_GROUPS)[number]
   readonly sort?: (typeof RAIL_SORTS)[number]
 }
-export type WorkspaceViewsPref = Readonly<Record<string, WorkspaceViewPref>>
-export type PrefValue = Scalar | WorkspaceViewsPref
+type WorkspaceViewsPref = Readonly<Record<string, WorkspaceViewPref>>
+type PrefValue = Scalar | WorkspaceViewsPref
 
 const KEY_HINTS_ENABLED_KEY = "hints.keyboard.enabled"
 const RAIL_SORTS = ["activity", "recent", "attention", "name", "default"] as const
@@ -166,7 +166,7 @@ interface Shared<T = PrefValue> {
   readonly read: (state: StateSnapshot) => T
   readonly write: (value: never, state: StateSnapshot) => StateSnapshot
 }
-export interface InstalledTheme {
+interface InstalledTheme {
   readonly name: string
   readonly theme: ThemeJson
 }

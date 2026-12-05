@@ -66,7 +66,7 @@ export interface EngineRow {
   readonly icon?: EngineIcon & { readonly image?: string }
 }
 
-export interface EngineQueryOptions {
+interface EngineQueryOptions {
   readonly fresh?: boolean
   readonly maxAgeMs?: number
 }
@@ -171,7 +171,7 @@ function knownEngineRows(): readonly EngineIdentityRow[] {
   return presets
 }
 
-export interface LiveRowSignals {
+interface LiveRowSignals {
   changes(): WorktreeChangesMap | null
   tokens(): RowTokenMap
   gates(): readonly ActiveGate[]

@@ -3,7 +3,7 @@ export interface PtyListClient {
   close(): void
 }
 
-export const SESSION_TITLES_POLL_MS = 2_000
+const SESSION_TITLES_POLL_MS = 2_000
 
 export class SessionTitles {
   private client: PtyListClient | null = null

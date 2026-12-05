@@ -11,7 +11,7 @@ import { BridgeError, optInt } from "../protocol.ts"
 import { absPath, bool, flag, optText, sendReason, tabId, taskId, text } from "./args.ts"
 import type { Args, BridgeApi, OpSpec, OpTable } from "./types.ts"
 
-export const MAX_FILES = 50_000
+const MAX_FILES = 50_000
 const MAX_NOTES = 200
 const NOTE_MAX = 4_000
 const PATH_MAX = 1_024
@@ -23,7 +23,7 @@ export interface NoteStore {
   update(taskId: string, mutate: (notes: readonly DiffComment[]) => readonly DiffComment[]): void
 }
 
-export const stateNoteStore: NoteStore = {
+const stateNoteStore: NoteStore = {
   read(id) {
     let notes: readonly DiffComment[] = []
     updateStateFile((state) => {
@@ -42,7 +42,7 @@ export const stateNoteStore: NoteStore = {
   },
 }
 
-export interface FilesDeps {
+interface FilesDeps {
   readonly listFiles: (worktree: string) => Promise<string[]>
   readonly notes: NoteStore
   readonly now: () => number

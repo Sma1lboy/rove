@@ -38,7 +38,7 @@ type AttachmentMime = keyof typeof ATTACHMENT_TYPES
 
 export const MAX_ATTACHMENT_BYTES = 5 * 1024 * 1024
 
-export const MAX_UPLOAD_BYTES = 500 * 1024 * 1024
+const MAX_UPLOAD_BYTES = 500 * 1024 * 1024
 
 const STALE_PART_MS = 24 * 60 * 60 * 1000
 

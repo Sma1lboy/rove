@@ -1,6 +1,6 @@
 export const PROXY_MAX_RELAY_FRAME_BYTES = 512 * 1024
 
-export interface LocalProxyShimOptions {
+interface LocalProxyShimOptions {
   readonly grant: string
   readonly port: number
   readonly relayed: boolean

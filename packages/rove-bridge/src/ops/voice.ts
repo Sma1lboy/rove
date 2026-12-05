@@ -37,7 +37,7 @@ export interface VoiceHealth {
   readonly error: string | null
 }
 
-export interface VoiceTranscript {
+interface VoiceTranscript {
   readonly text: string
   readonly raw: string
   readonly language: string | null
@@ -46,7 +46,7 @@ export interface VoiceTranscript {
   readonly reason?: string
 }
 
-export interface LearnedTerm {
+interface LearnedTerm {
   readonly term: string
   readonly spoken: string
   readonly created: boolean
@@ -124,7 +124,7 @@ interface OutputReply {
   readonly terminal?: { readonly tail?: readonly string[] }
 }
 
-export function conversationText(reply: OutputReply): string {
+function conversationText(reply: OutputReply): string {
   const lines: string[] = []
   for (const message of reply.history?.messages ?? []) {
     for (const block of message.blocks ?? []) {

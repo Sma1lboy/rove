@@ -1,7 +1,7 @@
 import { chmodSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs"
 import { dirname } from "node:path"
 
-export interface StoredCookie {
+interface StoredCookie {
   readonly name: string
   readonly value: string
   readonly path: string

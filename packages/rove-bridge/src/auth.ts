@@ -72,7 +72,7 @@ export function pairingUrl(opts: {
   return `${origin}/?token=${opts.token}${preset}`
 }
 
-export interface DeviceRecord {
+interface DeviceRecord {
   readonly name: string
   readonly sha256: string
   readonly createdAt: string
@@ -161,7 +161,7 @@ export function revokeDevice(path: string, name: string): boolean {
   return true
 }
 
-export function revokeAllDevices(path: string): number {
+function revokeAllDevices(path: string): number {
   const count = listDevices(path).length
   if (count > 0) writeDevices(path, [])
   return count

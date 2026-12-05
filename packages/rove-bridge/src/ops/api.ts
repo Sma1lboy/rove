@@ -31,7 +31,7 @@ async function acrossDaemonRestart<T>(run: () => Promise<T>, waitMs: number): Pr
   }
 }
 
-export interface RemoteVerbs {
+interface RemoteVerbs {
   machineOf(taskId: string): string | undefined
   forward(alias: string, verb: string, params: ApiParams): Promise<ApiEnvelope>
 }

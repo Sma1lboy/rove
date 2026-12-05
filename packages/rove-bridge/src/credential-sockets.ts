@@ -1,10 +1,10 @@
-export interface CredentialSocket {
+interface CredentialSocket {
   readonly data: { readonly credential: string }
   close(code?: number, reason?: string): void
   send?(frame: string): unknown
 }
 
-export const SIGNED_OUT_CLOSE_CODE = 4401
+const SIGNED_OUT_CLOSE_CODE = 4401
 
 export class CredentialSockets {
   private readonly byCredential = new Map<string, Set<CredentialSocket>>()

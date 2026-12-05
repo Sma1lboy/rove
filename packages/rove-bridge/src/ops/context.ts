@@ -21,7 +21,7 @@ export interface ContextMeter {
   readonly approximate: boolean
 }
 
-export function contextMeter(ctx: EngineContextUsage | null): ContextMeter | null {
+function contextMeter(ctx: EngineContextUsage | null): ContextMeter | null {
   if (!ctx || ctx.contextTokens <= 0) return null
   const used = ctx.contextTokens
   const window = ctx.contextWindowTokens ?? null
@@ -35,7 +35,7 @@ export function contextMeter(ctx: EngineContextUsage | null): ContextMeter | nul
   return { percent: window ? share(used) : null, used, window, rows, approximate: ctx.approximate === true }
 }
 
-export function createContextOps(usage: UsageStore): OpTable {
+function createContextOps(usage: UsageStore): OpTable {
   return {
     "context.usage": {
       kind: "read",

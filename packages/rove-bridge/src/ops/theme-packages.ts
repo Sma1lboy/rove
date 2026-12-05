@@ -24,7 +24,7 @@ export interface ThemePackagesReply {
   readonly errors: readonly ThemeLoadFailure[]
 }
 
-export interface ThemePackageOpsDeps {
+interface ThemePackageOpsDeps {
   readonly loadState: () => StateSnapshot
   readonly scan: () => ScannedThemes
 }

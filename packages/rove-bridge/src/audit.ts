@@ -1,6 +1,6 @@
 import type { Request } from "./protocol.ts"
 
-export interface AuditSink {
+interface AuditSink {
   readonly log?: (line: string) => void
   readonly who: string
 }

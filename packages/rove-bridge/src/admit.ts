@@ -3,7 +3,7 @@ import { LOCAL_CREDENTIAL } from "./local-access.ts"
 import { type Credential, sharedCredential } from "./push.ts"
 import type { BridgeDeps } from "./server.ts"
 
-export interface Admitted {
+interface Admitted {
   readonly name: string
   readonly credential: Credential
 }

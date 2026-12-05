@@ -9,10 +9,10 @@ import type { BridgeDeps } from "./server-types.ts"
 
 const ALPHABET = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"
 
-export const newPairCode = (): string =>
+const newPairCode = (): string =>
   Array.from({ length: PAIR_CODE_LENGTH }, () => ALPHABET[randomInt(ALPHABET.length)]).join("")
 
-export interface PairGrant {
+interface PairGrant {
   readonly server: string
   readonly code: string
   readonly name: string

@@ -16,7 +16,7 @@ export interface ThemeBundleError {
   readonly message: string
 }
 
-export type ThemeBundleResult =
+type ThemeBundleResult =
   | { readonly ok: true; readonly code: string; readonly fingerprint: string }
   | { readonly ok: false; readonly error: ThemeBundleError; readonly fingerprint: string }
 
