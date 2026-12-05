@@ -235,6 +235,24 @@ export async function listenOnUnixSocket(
     return
   }
 
+  if (process.platform === "win32") {
+    await withSocketTakeoverLock(socketPath, async () => {
+      if (options.replaceLive) {
+        await unlink(socketPath).catch(() => {})
+      } else {
+        const probe = await probeUnixSocket(socketPath)
+        if (probe.state === "stale") {
+          await unlink(socketPath).catch(() => {})
+        } else if (probe.state === "alive" || probe.state === "busy") {
+          const reason = probe.state === "alive" ? "active listener holds socket" : probe.reason
+          throw addressInUseError(socketPath, reason)
+        }
+      }
+      await bindServer(server, socketPath)
+    })
+    return
+  }
+
   const tempPath = tempSocketPathFor(socketPath)
   await bindServer(server, tempPath)
   try {
