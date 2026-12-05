@@ -1,5 +1,6 @@
 import type { DaemonRpcClient } from "../client/rpc.ts"
 import { type DispatchOutcome, type DispatchRunnability, dispatchAutomation } from "./automation-dispatch.ts"
+import { automationEnvPolicy } from "./automation-env.ts"
 import { formatPrecheckSkip, precheckPassed, precheckSkip, runAutomationPrecheck } from "./automation-precheck.ts"
 import { routineRepoMissing } from "./automation-repo-check.ts"
 import type { AutomationsStore } from "./automations-store.ts"
@@ -193,7 +194,13 @@ async function runScript(
   now: () => number,
   env?: Readonly<Record<string, string>>,
 ): Promise<AutomationRunStatus> {
-  const result = await runAutomationPrecheck(script, await ensureRoutineCwd(automation), undefined, env)
+  const result = await runAutomationPrecheck(
+    script,
+    await ensureRoutineCwd(automation),
+    undefined,
+    env,
+    automationEnvPolicy(automation),
+  )
   const stdout = result.stdout.trim()
   const response = stdout ? { response: { text: stdout, at: new Date(now()).toISOString() } } : {}
   if (precheckPassed(result)) return await record("ran", response)

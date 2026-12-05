@@ -1,4 +1,5 @@
 import { readFile } from "node:fs/promises"
+import { normalizeEnvAllow } from "./automation-env.ts"
 import { assertAutomationTargetOptions, readAutomationTarget } from "./automation-target.ts"
 import { type Automation, type AutomationPrecheck, type AutomationRun, normalizeEventTriggers } from "./contracts.ts"
 import { writeJsonAtomic } from "./json-file.ts"
@@ -50,6 +51,7 @@ function normalizeAutomation(value: unknown): Automation | null {
     return null
   }
   const precheck = readTimedCommand(raw.precheck)
+  const envAllow = normalizeEnvAllow(raw.envAllow)
   const lastOccurrenceAt = nonEmptyString(raw.lastOccurrenceAt ?? (value as { lastRunAt?: unknown }).lastRunAt)
   const grace = raw.missedRunGraceMinutes
   const now = new Date().toISOString()
@@ -73,6 +75,8 @@ function normalizeAutomation(value: unknown): Automation | null {
     ...(nonEmptyString(raw.baseRef) ? { baseRef: raw.baseRef } : {}),
     ...(raw.persistentSession === true ? { persistentSession: true } : {}),
     ...(raw.newConversation === true ? { newConversation: true } : {}),
+    ...(raw.scrubEnv === true ? { scrubEnv: true } : {}),
+    ...(envAllow ? { envAllow } : {}),
     ...(nonEmptyString(raw.sessionTaskId) ? { sessionTaskId: raw.sessionTaskId } : {}),
     ...(lastOccurrenceAt ? { lastOccurrenceAt } : {}),
     createdAt: nonEmptyString(raw.createdAt) ?? now,

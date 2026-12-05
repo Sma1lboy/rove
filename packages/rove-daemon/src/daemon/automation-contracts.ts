@@ -49,6 +49,8 @@ export interface Automation {
   readonly baseRef?: string
   readonly persistentSession?: boolean
   readonly newConversation?: boolean
+  readonly scrubEnv?: boolean
+  readonly envAllow?: readonly string[]
   readonly target?: { readonly kind: "existing-tab"; readonly taskId: string; readonly tabId: string }
   readonly webhook?: { readonly secret: string }
   readonly sessionTaskId?: string
@@ -145,6 +147,8 @@ export interface AutomationPatch {
   readonly missedRunGraceMinutes?: number
   readonly persistentSession?: boolean
   readonly newConversation?: boolean
+  readonly scrubEnv?: boolean
+  readonly envAllow?: readonly string[] | null
   readonly target?: Automation["target"] | null
   readonly webhook?: Automation["webhook"] | null
   readonly sessionTaskId?: string | null

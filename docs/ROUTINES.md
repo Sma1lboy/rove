@@ -17,7 +17,7 @@ Run prompts or shell scripts automatically on a schedule or when events arrive. 
 
 ![The New routine composer: name, repo picker and prompt above five labelled cron cells, with the hour cell selected and the schedule restated underneath as "weekdays at 12:00 · in 2d · Mon 12:00"](assets/routines-composer.png)
 
-The web detail panel lets you change engine, model, and effort via **Change**. All other edits (`--precheck`, `--base-branch`, `--grace`, `--persistent-session`, `--new-conversation`, `--enabled false` to pause) use `rove api routine-update`.
+The web detail panel lets you change engine, model, and effort via **Change**. All other edits (`--precheck`, `--base-branch`, `--grace`, `--persistent-session`, `--new-conversation`, `--scrub-env`, `--env-allow`, `--enabled false` to pause) use `rove api routine-update`.
 
 ![Walking the routines, pausing one, and composing a new one as the cron preview follows each cell](assets/routines.gif)
 
@@ -45,6 +45,26 @@ Pass `--prompt-file -` with a single-quoted heredoc when your prompt contains ba
 Use `--no-repo` instead of `--repo` for routines without a repository (such as a morning summary). Each run works in `<home>/.rove/routines/<id>/` with no worktree or branch.
 
 Pin an engine, model, or reasoning level with `--vendor`, `--model`, and `--effort` (clear pins with `--model ''` / `--effort ''`). Full flag list: `rove api schema --group routine` or [rove api](API-TRACKING.md#routine).
+
+## Environment isolation
+
+By default, routines stay backward-compatible and inherit your host environment, while **always** stripping the routine's own `webhook.secret` and internal Rove authentication tokens (such as `ROVE_WEB_TOKEN`, `ROVE_WEBHOOK_SECRET`, and `ROVE_GATEWAY_KEY_*`) before spawning any subprocess.
+
+To stop an unattended routine from inheriting cloud keys, database passwords, or unrelated API tokens, enable `--scrub-env` and optionally allow only the exact variable names it needs:
+
+```bash
+rove api routine-create --repo . \
+  --name "Triage public issues" \
+  --prompt "Summarize new issues opened in the last 24h." \
+  --schedule "0 9 * * *" \
+  --scrub-env \
+  --env-allow GITHUB_TOKEN,AWS_REGION
+```
+
+- `--scrub-env` strips sensitive credential variables (`*_SECRET*`, `*_TOKEN*`, `*_API_KEY*`, `*_PASSWORD*`, `*_PRIVATE_KEY*`, `*_ACCESS_KEY*`, `*_CREDENTIAL*`, `AWS_*`, `GITHUB_TOKEN`, `GH_TOKEN`, `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `PGPASSWORD`, `DATABASE_URL`, etc.) from prechecks, `--script` commands, and routine session launches.
+- Baseline system variables (`PATH`, `HOME`, `USER`, `SHELL`, `LANG`, `TERM`, etc.) and operational `ROVE_*` variables (`ROVE_HOME_DIR`, `ROVE_TASK_ID`, `ROVE_EVENT_*`, `ROVE_WEBHOOK_EVENT`, etc.) are always kept.
+- `--env-allow VAR1,VAR2` keeps exact listed variable names and takes precedence over scrub patterns (internal Rove auth secrets and `webhook.secret` remain blocked). If your engine authenticates through an API key env var rather than a local login, include that variable in `--env-allow`.
+- Toggle or clear later with `rove api routine-update --id <id> --scrub-env=false` or `--env-allow ''`.
 
 ## Manage routines
 

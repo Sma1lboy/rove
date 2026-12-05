@@ -330,6 +330,7 @@ export class PtyHost {
     session.evicted = false
     session.exit = null
     if (spec.command && spec.command.length > 0) session.command = [...spec.command]
+    if (spec.envPolicy !== undefined) session.envPolicy = spec.envPolicy
     session.cols = spec.cols ?? session.cols
     session.rows = spec.rows ?? session.rows
     session.defaultColors = parseTerminalDefaultColors(spec.defaultColors) ?? session.defaultColors

@@ -1,3 +1,4 @@
+import { parseEnvAllow } from "./automation-env.ts"
 import { dispatchAutomationEvent, webhookMatchesTriggers } from "./automation-events.ts"
 import { assertRoutineBaseRef, assertRoutineRepo } from "./automation-repo-check.ts"
 import { type RunnerDeps, runAutomationOnce } from "./automation-runner.ts"
@@ -157,6 +158,7 @@ export const AUTOMATION_HANDLERS: readonly DaemonRequestHandler[] = [
       const schedule = optionalSchedule(payload, "schedule") ?? undefined
       const eventTriggers =
         "eventTriggers" in payload ? (parseEventTriggers(payload.eventTriggers) ?? undefined) : undefined
+      const envAllow = "envAllow" in payload ? (parseEnvAllow(payload.envAllow) ?? undefined) : undefined
       const wantWebhook = optionalBoolean(payload, "webhook") === true || triggersWantWebhook(eventTriggers)
       if (
         !schedule &&
@@ -183,6 +185,8 @@ export const AUTOMATION_HANDLERS: readonly DaemonRequestHandler[] = [
         ...(baseRef ? { baseRef } : {}),
         ...(optionalBoolean(payload, "persistentSession") === true ? { persistentSession: true } : {}),
         ...(optionalBoolean(payload, "newConversation") === true ? { newConversation: true } : {}),
+        ...(optionalBoolean(payload, "scrubEnv") === true ? { scrubEnv: true } : {}),
+        ...(envAllow?.length ? { envAllow } : {}),
         ...(optionalBoolean(payload, "enabled") !== undefined ? { enabled: optionalBoolean(payload, "enabled") } : {}),
       })
       if (!repo) {
@@ -205,6 +209,7 @@ export const AUTOMATION_HANDLERS: readonly DaemonRequestHandler[] = [
       if (nextBaseRef && currentRepo) await assertRoutineBaseRef(currentRepo, nextBaseRef)
       const nextSchedule = optionalSchedule(payload, "schedule")
       const nextEvents = "eventTriggers" in payload ? parseEventTriggers(payload.eventTriggers) : undefined
+      const nextEnvAllow = "envAllow" in payload ? parseEnvAllow(payload.envAllow) : undefined
       let patch: AutomationPatch = {
         ...(optionalString(payload, "name") !== undefined ? { name: optionalString(payload, "name") } : {}),
         ...(optionalString(payload, "prompt") !== undefined ? { prompt: optionalString(payload, "prompt") } : {}),
@@ -229,6 +234,12 @@ export const AUTOMATION_HANDLERS: readonly DaemonRequestHandler[] = [
           : {}),
         ...(optionalBoolean(payload, "newConversation") !== undefined
           ? { newConversation: optionalBoolean(payload, "newConversation") }
+          : {}),
+        ...(optionalBoolean(payload, "scrubEnv") !== undefined
+          ? { scrubEnv: optionalBoolean(payload, "scrubEnv") }
+          : {}),
+        ...(nextEnvAllow !== undefined
+          ? { envAllow: nextEnvAllow && nextEnvAllow.length > 0 ? nextEnvAllow : null }
           : {}),
       }
       const current = ctx.automations.get(id)

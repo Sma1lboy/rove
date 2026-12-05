@@ -4,6 +4,7 @@ import { spawn } from "node:child_process"
 import { randomUUID } from "node:crypto"
 import { readFileSync } from "node:fs"
 import path from "node:path"
+import { filterAutomationEnv } from "./automation-env.ts"
 import { resolveSessionShell } from "./platform-shell.js"
 import type { PtySessionExit } from "./protocol.ts"
 import { type PtyDriver, type PtyExit, bunTerminalDriver } from "./pty-driver.ts"
@@ -48,17 +49,18 @@ export class PtyChildController {
       const launch = launchWrapper(session.cwd, session.generation)
       const shell = launch.prefix.length === 0 ? shellSession(session.command, session.generation) : null
       session.launchFile = shell?.file
+      const baseEnv = embeddedTerminalEnv(process.env, {
+        TERM: "xterm-256color",
+        COLUMNS: String(session.cols),
+        LINES: String(session.rows),
+        BASH_SILENCE_DEPRECATION_WARNING: "1",
+        ROVE_TERMINAL_PTY: "1",
+        ...(process.env.SHELL?.trim() ? {} : { SHELL: resolveSessionShell() }),
+      })
       session.proc = (this.deps.driver ?? bunTerminalDriver())({
         argv: shell?.argv ?? [...launch.prefix, ...session.command],
         cwd: session.cwd,
-        env: embeddedTerminalEnv(process.env, {
-          TERM: "xterm-256color",
-          COLUMNS: String(session.cols),
-          LINES: String(session.rows),
-          BASH_SILENCE_DEPRECATION_WARNING: "1",
-          ROVE_TERMINAL_PTY: "1",
-          ...(process.env.SHELL?.trim() ? {} : { SHELL: resolveSessionShell() }),
-        }),
+        env: session.envPolicy ? filterAutomationEnv(baseEnv, session.envPolicy) : baseEnv,
         cols: session.cols,
         rows: session.rows,
         onData: (data) => this.onData(session, data),

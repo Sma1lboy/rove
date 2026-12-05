@@ -29,6 +29,8 @@ const FULL: Omit<DeepRequired<Automation>, "id" | "nextRunAt" | "createdAt" | "u
   baseRef: "release/1.x",
   persistentSession: true,
   newConversation: true,
+  scrubEnv: true,
+  envAllow: ["GITHUB_TOKEN", "AWS_REGION"],
   sessionTaskId: "01ARZ3NDEKTSV4RRFFQ69G5FAV",
   enabled: true,
   missedRunGraceMinutes: 15,
@@ -52,6 +54,8 @@ const PATCH: Omit<DeepRequired<AutomationPatch>, "target"> = {
   missedRunGraceMinutes: 120,
   persistentSession: false,
   newConversation: false,
+  scrubEnv: false,
+  envAllow: ["OPENAI_API_KEY"],
   sessionTaskId: "01ARZ3NDEKTSV4RRFFQ69G5FAW",
 }
 
@@ -126,6 +130,7 @@ describe("Automation field round-trip", () => {
       modelEffort: null,
       webhook: null,
       eventTriggers: null,
+      envAllow: null,
     })
 
     const reborn = new AutomationsStore(path, () => NOW)
@@ -138,6 +143,7 @@ describe("Automation field round-trip", () => {
     expect(loaded).not.toHaveProperty("modelEffort")
     expect(loaded).not.toHaveProperty("webhook")
     expect(loaded).not.toHaveProperty("eventTriggers")
+    expect(loaded).not.toHaveProperty("envAllow")
   })
 
   it("an event-only routine (no schedule) survives a daemon restart", async () => {

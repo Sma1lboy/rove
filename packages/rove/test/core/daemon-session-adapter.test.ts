@@ -115,6 +115,34 @@ describe("daemon session adapter", () => {
     )
   })
 
+  it("forwards envPolicy and defaults routine tasks to baseline secret protection", async () => {
+    const policy = { scrubEnv: true, envAllow: ["GITHUB_TOKEN"], blockedValues: ["sec-1"] }
+    await expect(
+      startTaskSessionWithPromptAdapter(link(), "task-1", "do the thing", { envPolicy: policy }),
+    ).resolves.toEqual({ started: true })
+    expect(mocks.buildLaunch).toHaveBeenCalledWith(expect.objectContaining({ envPolicy: policy }))
+
+    const routineLink = {
+      request: vi.fn(async <T>(name: string) => {
+        if (name === "task.get") {
+          return {
+            task: {
+              id: "task-r",
+              repo: "/repo/rove",
+              kind: "task",
+              vendor: "claude",
+              worktreePath: "/worktrees/routine",
+              routine: { automationId: "auto-1" },
+            },
+          } as T
+        }
+        return {} as T
+      }),
+    } as unknown as DaemonRpcClient
+    await expect(startTaskSessionWithPromptAdapter(routineLink, "task-r", "check")).resolves.toEqual({ started: true })
+    expect(mocks.buildLaunch).toHaveBeenLastCalledWith(expect.objectContaining({ envPolicy: {} }))
+  })
+
   it("reports a start only once the engine process is seen, and says why when it isn't", async () => {
     mocks.awaitEngineProcess.mockResolvedValueOnce(null)
     await expect(startTaskSessionWithPromptAdapter(link(), "task-1", "do the thing")).resolves.toEqual({

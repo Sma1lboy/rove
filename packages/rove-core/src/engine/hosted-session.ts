@@ -252,6 +252,7 @@ export async function ensureHostedEngine(
     cwd,
     command: launch.command,
     defaultColors,
+    ...(launch.envPolicy ? { envPolicy: launch.envPolicy } : {}),
   })
   await rpc.request("pty.detach", { key: launch.key }).catch(() => {})
   return result

@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs"
 import type { Socket } from "node:net"
 import { spawnDetachedDaemon } from "../client/detached-spawn.ts"
+import { parseAutomationEnvPolicy } from "./automation-env.ts"
 import type { ClientWriter } from "./client-writer.ts"
 import { logDaemonError } from "./crash-log.ts"
 import { objectPayload, optionalBoolean, requireString } from "./handler-validators.ts"
@@ -175,6 +176,7 @@ function openPty(req: PtyRequest, client: PtyClientState, deps: PtyVerbDeps): un
   if ((!session || (!session.alive && session.restored)) && archivedTask(key)) {
     throw new Error(`TASK_ARCHIVED: task ${key.split("::")[0]} is archived; unarchive it to open a session`)
   }
+  const envPolicy = parseAutomationEnvPolicy(payload.envPolicy)
   const open = ptys.open(
     key,
     {
@@ -186,6 +188,7 @@ function openPty(req: PtyRequest, client: PtyClientState, deps: PtyVerbDeps): un
       cols: typeof payload.cols === "number" ? payload.cols : undefined,
       rows: typeof payload.rows === "number" ? payload.rows : undefined,
       defaultColors: parseTerminalDefaultColors(payload.defaultColors) ?? undefined,
+      ...(envPolicy ? { envPolicy } : {}),
     },
     client,
     (frame) => deps.writeFrame(client, frame),
