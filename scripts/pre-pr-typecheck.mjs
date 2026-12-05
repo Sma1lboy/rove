@@ -1,6 +1,8 @@
 import { spawn } from "node:child_process"
-import { appendFileSync, existsSync, mkdirSync } from "node:fs"
-import { dirname, join } from "node:path"
+import { appendFileSync, existsSync, mkdirSync, readFileSync, readdirSync } from "node:fs"
+import { dirname, join, resolve } from "node:path"
+import { fileURLToPath } from "node:url"
+import { parseTypecheckPackages } from "./pre-pr-cache.mjs"
 
 const DIAG_RE = /^([^\s(]+)\((\d+),(\d+)\):\s*error\s+(TS\d+):/gm
 
@@ -59,7 +61,7 @@ export function tsgoBinary(root) {
   return existsSync(bin) ? bin : null
 }
 
-export async function runDualTypecheck({ root, manifests, pkgs, logWriter }) {
+export async function runTypecheck({ root, manifests, pkgs, logWriter, compare = false }) {
   const dirByName = new Map(Object.entries(manifests).map(([dir, pkg]) => [pkg?.name, dir]))
   const tsgoBin = tsgoBinary(root)
   const divergenceLog = join(root, ".scratch", "tsgo-divergence.log")
@@ -71,22 +73,30 @@ export async function runDualTypecheck({ root, manifests, pkgs, logWriter }) {
       if (!dir) return { pkgName, ok: false, output: `unknown typecheck package: ${pkgName}\n` }
       const pkgCwd = join(root, "packages", dir)
       const tscCmd = existsSync(tscBin) ? [tscBin, ["--noEmit"]] : ["bun", ["x", "tsc", "--noEmit"]]
+      if (!compare) {
+        const [cmd, args] = tsgoBin ? [tsgoBin, ["--noEmit"]] : tscCmd
+        const res = await runCmd(cmd, args, pkgCwd)
+        return {
+          pkgName,
+          ok: res.ok,
+          output: res.ok ? "" : `[${tsgoBin ? "tsgo" : "tsc"} ${pkgName}]\n${res.output}\n`,
+        }
+      }
       const tsgoPromise = tsgoBin
         ? runCmd(tsgoBin, ["--noEmit", "--incremental", "false"], pkgCwd)
         : Promise.resolve({ ok: false, output: "tsgo binary missing in node_modules/.bin\n", diagnostics: [] })
       const [tscRes, tsgoRes] = await Promise.all([runCmd(tscCmd[0], tscCmd[1], pkgCwd), tsgoPromise])
       const diff = compareTypecheckResults(pkgName, tscRes, tsgoRes)
+      let out = ""
       if (diff.diverged) {
         appendDivergenceLog(divergenceLog, diff, tscRes, tsgoRes)
-        process.stderr.write(
-          `\n⚠ TSGO DIVERGENCE (${pkgName}): tsc=${tscRes.ok ? "PASS" : "FAIL"}(${tscRes.diagnostics.length}) vs tsgo=${tsgoRes.ok ? "PASS" : "FAIL"}(${tsgoRes.diagnostics.length}) — appended to .scratch/tsgo-divergence.log\n`,
-        )
+        out += `TSGO DIVERGENCE (${pkgName}): tsc=${tscRes.ok ? "PASS" : "FAIL"}(${tscRes.diagnostics.length}) vs tsgo=${tsgoRes.ok ? "PASS" : "FAIL"}(${tsgoRes.diagnostics.length})\n`
+        if (diff.tscOnly.length) out += `tsc-only:\n  ${diff.tscOnly.join("\n  ")}\n`
+        if (diff.tsgoOnly.length) out += `tsgo-only:\n  ${diff.tsgoOnly.join("\n  ")}\n`
       }
-      const ok = tscRes.ok && tsgoRes.ok
-      let out = ""
       if (!tscRes.ok) out += `[tsc ${pkgName}]\n${tscRes.output}\n`
       if (!tsgoRes.ok) out += `[tsgo ${pkgName}]\n${tsgoRes.output}\n`
-      return { pkgName, ok, output: out, diverged: diff.diverged }
+      return { pkgName, ok: tscRes.ok && tsgoRes.ok && !diff.diverged, output: out, diverged: diff.diverged }
     }),
   )
 
@@ -94,4 +104,29 @@ export async function runDualTypecheck({ root, manifests, pkgs, logWriter }) {
     if (r.output) logWriter(r.output)
   }
   return perPkg
+}
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  if (!process.argv.includes("--compare")) {
+    console.error(
+      "usage: node scripts/pre-pr-typecheck.mjs --compare   tsc and tsgo on every package in the root typecheck script; red on any error or any difference",
+    )
+    process.exit(2)
+  }
+  const root = resolve(dirname(fileURLToPath(import.meta.url)), "..")
+  const manifests = {}
+  for (const dir of readdirSync(join(root, "packages"))) {
+    const file = join(root, "packages", dir, "package.json")
+    if (existsSync(file)) manifests[dir] = JSON.parse(readFileSync(file, "utf8"))
+  }
+  const script = JSON.parse(readFileSync(join(root, "package.json"), "utf8")).scripts.typecheck
+  const pkgs = parseTypecheckPackages(script.split(/\s+/))
+  const results = await runTypecheck({
+    root,
+    manifests,
+    pkgs,
+    logWriter: (t) => process.stdout.write(t),
+    compare: true,
+  })
+  for (const r of results) console.log(`${r.ok ? "✓" : "✗"} ${r.pkgName}`)
+  process.exit(results.every((r) => r.ok) ? 0 : 1)
 }

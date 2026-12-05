@@ -94,8 +94,9 @@ jobs:
       - name: Lint
         run: bun run lint
 
-      - name: Typecheck
-        run: bun run typecheck
+      - name: Typecheck (tsc and tsgo; red on any difference)
+        # pre-pr runs only tsgo; this is where an error only tsc reports turns up.
+        run: node scripts/ensure-sdk.mjs && node scripts/pre-pr-typecheck.mjs --compare
 
       - name: Unit tests
         working-directory: packages/rove
