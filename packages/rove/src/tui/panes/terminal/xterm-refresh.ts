@@ -147,7 +147,7 @@ function sameMeta(a: SnapshotMeta, b: SnapshotMeta): boolean {
 export interface FrozenScrollback {
   readonly baseY: number
   readonly absBase: number
-  readonly cache: ReadonlyMap<number, TerminalRow>
+  readonly cache: { get(key: number): TerminalRow | undefined }
 }
 
 export function dirtyRowsMatchSnapshot(

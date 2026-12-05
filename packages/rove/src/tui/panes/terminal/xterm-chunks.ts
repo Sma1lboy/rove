@@ -5,6 +5,13 @@ const XTERM_COLOR_MODE_DEFAULT = 0
 const XTERM_COLOR_MODE_PALETTE = 1 << 24
 const XTERM_COLOR_MODE_RGB = 3 << 24
 
+const ANSI_256_PACKED = Int32Array.from({ length: 256 }, (_, i) => {
+  const rgb = ansi256ToRgb(i)
+  return (rgb[0] << 16) | (rgb[1] << 8) | rgb[2]
+})
+
+const EMPTY_CHUNKS: readonly Chunk[] = Object.freeze([])
+
 type XtermCellLike = {
   getChars(): string
   getWidth(): number
@@ -29,37 +36,40 @@ type XtermCellLike = {
   isStrikethrough(): boolean | number
 }
 
-type RenderStyle = {
-  fg: string
-  bg: string
-  attrs: number
+function packRgb(rgb: readonly [number, number, number]): number {
+  return (rgb[0] << 16) | (rgb[1] << 8) | rgb[2]
 }
 
-const DEFAULT_RENDER_STYLE: RenderStyle = Object.freeze({ fg: "", bg: "", attrs: 0 })
-
-function colorKeyToRGB(key: string): RGB | undefined {
-  if (key === "") return undefined
-  const sep = key.indexOf(":")
-  const value = Number(key.slice(sep + 1))
-  if (key.startsWith("rgb:")) return [(value >> 16) & 0xff, (value >> 8) & 0xff, value & 0xff]
-  if (key.startsWith("pal:")) return ansi256ToRgb(value)
-  return undefined
+function unpackRgb(packed: number): RGB {
+  return [(packed >> 16) & 0xff, (packed >> 8) & 0xff, packed & 0xff]
 }
 
-function colorKey(cell: XtermCellLike, kind: "fg" | "bg"): string {
-  const isDefault = kind === "fg" ? cell.isFgDefault() : cell.isBgDefault()
-  if (isDefault) return ""
-  const mode = kind === "fg" ? cell.getFgColorMode() : cell.getBgColorMode()
-  const color = kind === "fg" ? cell.getFgColor() : cell.getBgColor()
-  if (mode === XTERM_COLOR_MODE_RGB || (kind === "fg" ? cell.isFgRGB() : cell.isBgRGB())) return `rgb:${color}`
-  if (mode === XTERM_COLOR_MODE_PALETTE || (kind === "fg" ? cell.isFgPalette() : cell.isBgPalette())) {
-    return `pal:${color}`
+function cellFgPacked(cell: XtermCellLike): number {
+  if (cell.isFgDefault()) return -1
+  const mode = cell.getFgColorMode()
+  const color = cell.getFgColor()
+  if (mode === XTERM_COLOR_MODE_RGB || cell.isFgRGB()) return color & 0xffffff
+  if (mode === XTERM_COLOR_MODE_PALETTE || cell.isFgPalette()) {
+    return color >= 0 && color < 256 ? (ANSI_256_PACKED[color] as number) : 0
   }
-  if (mode === XTERM_COLOR_MODE_DEFAULT) return ""
-  return ""
+  if (mode === XTERM_COLOR_MODE_DEFAULT) return -1
+  return -1
+}
+
+function cellBgPacked(cell: XtermCellLike): number {
+  if (cell.isBgDefault()) return -1
+  const mode = cell.getBgColorMode()
+  const color = cell.getBgColor()
+  if (mode === XTERM_COLOR_MODE_RGB || cell.isBgRGB()) return color & 0xffffff
+  if (mode === XTERM_COLOR_MODE_PALETTE || cell.isBgPalette()) {
+    return color >= 0 && color < 256 ? (ANSI_256_PACKED[color] as number) : 0
+  }
+  if (mode === XTERM_COLOR_MODE_DEFAULT) return -1
+  return -1
 }
 
 function cellAttributes(cell: XtermCellLike): number {
+  if (cell.isAttributeDefault()) return 0
   let attrs = 0
   if (cell.isBold()) attrs |= ATTR.BOLD
   if (cell.isDim()) attrs |= ATTR.DIM
@@ -72,50 +82,21 @@ function cellAttributes(cell: XtermCellLike): number {
   return attrs
 }
 
-function matchingStyleRewrite(
-  cell: XtermCellLike,
+function findRewrite(
+  fg: number,
+  bg: number,
   styleRewrites: readonly TerminalStyleRewrite[] | undefined,
 ): TerminalStyleRewrite | undefined {
-  if (!styleRewrites || styleRewrites.length === 0 || !cell.isFgDefault() || cell.isBgDefault()) return undefined
-  const background = colorKeyToRGB(colorKey(cell, "bg"))
-  return styleRewrites.find((rewrite) => sameRgb(background, rewrite.matchBackground))
-}
-
-function rgbKey([red, green, blue]: readonly [number, number, number]): string {
-  return `rgb:${(red << 16) | (green << 8) | blue}`
-}
-
-function cellStyle(cell: XtermCellLike, styleRewrites?: readonly TerminalStyleRewrite[]): RenderStyle {
-  const style = {
-    fg: colorKey(cell, "fg"),
-    bg: colorKey(cell, "bg"),
-    attrs: cellAttributes(cell),
+  if (!styleRewrites || styleRewrites.length === 0 || fg !== -1 || bg === -1) return undefined
+  for (let i = 0; i < styleRewrites.length; i++) {
+    const rewrite = styleRewrites[i] as TerminalStyleRewrite
+    if (packRgb(rewrite.matchBackground) === bg) return rewrite
   }
-  const rewrite = matchingStyleRewrite(cell, styleRewrites)
-  return rewrite ? { ...style, fg: rgbKey(rewrite.foreground), bg: rgbKey(rewrite.background) } : style
-}
-
-function styleEquals(a: RenderStyle, b: RenderStyle): boolean {
-  return a.fg === b.fg && a.bg === b.bg && a.attrs === b.attrs
-}
-
-function renderStyleToChunkFields(style: RenderStyle): Pick<Chunk, "fg" | "bg" | "attributes"> {
-  const fg = colorKeyToRGB(style.fg)
-  const bg = colorKeyToRGB(style.bg)
-  return {
-    ...(fg ? { fg } : {}),
-    ...(bg ? { bg } : {}),
-    ...(style.attrs !== 0 ? { attributes: style.attrs } : {}),
-  }
+  return undefined
 }
 
 function isSolidBlock(chars: string): boolean {
   return chars === "▀" || chars === "▄" || chars === "█"
-}
-
-function paintsSamePixel(fg: RGB | undefined, bg: RGB | undefined): boolean {
-  if (fg === undefined || bg === undefined) return false
-  return fg[0] === bg[0] && fg[1] === bg[1] && fg[2] === bg[2]
 }
 
 function isVisibleCell(cell: XtermCellLike): boolean {
@@ -140,85 +121,83 @@ function getCellReusing(line: XtermLineLike, x: number): XtermCellLike | undefin
   return line.getCell(x, scratchCell)
 }
 
+function findLastVisible(line: XtermLineLike, minLast: number): number {
+  let last = Math.min(line.length - 1, minLast)
+  for (let x = line.length - 1; x > last; x--) {
+    const cell = getCellReusing(line, x)
+    if (!cell || cell.getWidth() === 0) continue
+    if (isVisibleCell(cell)) {
+      last = x
+      break
+    }
+  }
+  return last
+}
+
+function buildChunk(text: string, fg: number, bg: number, attrs: number): Chunk {
+  if (fg === -1 && bg === -1 && attrs === 0) return { text }
+  const chunk: { text: string; fg?: RGB; bg?: RGB; attributes?: number } = { text }
+  if (fg !== -1) chunk.fg = unpackRgb(fg)
+  if (bg !== -1) chunk.bg = unpackRgb(bg)
+  if (attrs !== 0) chunk.attributes = attrs
+  return chunk
+}
+
 export function xtermLineToChunks(
   line: XtermLineLike,
   minLast = -1,
   styleRewrites?: readonly TerminalStyleRewrite[],
 ): Chunk[] {
-  let last = Math.min(line.length - 1, minLast)
-  for (let x = 0; x < line.length; x++) {
-    const cell = getCellReusing(line, x)
-    if (!cell || cell.getWidth() === 0) continue
-    if (isVisibleCell(cell)) last = Math.max(last, x)
-  }
-  if (last === -1) return []
+  const last = findLastVisible(line, minLast)
+  if (last === -1) return EMPTY_CHUNKS as Chunk[]
 
+  const hasRewrites = styleRewrites !== undefined && styleRewrites.length > 0
   const out: Chunk[] = []
-  let active = DEFAULT_RENDER_STYLE
+  let activeFg = -1
+  let activeBg = -1
+  let activeAttrs = 0
   let activeIsFill = false
   let buf = ""
-  const flush = () => {
-    if (buf === "") return
-    out.push({ text: buf, ...renderStyleToChunkFields(active) })
-    buf = ""
-  }
+
   for (let x = 0; x <= last; x++) {
     const cell = getCellReusing(line, x)
     if (!cell || cell.getWidth() === 0) continue
-    const next = cellStyle(cell, styleRewrites)
-    if (!styleEquals(active, next)) {
-      flush()
-      active = next
-      activeIsFill = paintsSamePixel(colorKeyToRGB(next.fg), colorKeyToRGB(next.bg))
+
+    let fg: number
+    let bg: number
+    let attrs: number
+    if (cell.isAttributeDefault() && cell.isFgDefault() && cell.isBgDefault()) {
+      fg = -1
+      bg = -1
+      attrs = 0
+    } else {
+      fg = cellFgPacked(cell)
+      bg = cellBgPacked(cell)
+      attrs = cellAttributes(cell)
+      if (hasRewrites && fg === -1 && bg !== -1) {
+        const rewrite = findRewrite(fg, bg, styleRewrites)
+        if (rewrite) {
+          fg = packRgb(rewrite.foreground)
+          bg = packRgb(rewrite.background)
+        }
+      }
+    }
+
+    if (fg !== activeFg || bg !== activeBg || attrs !== activeAttrs) {
+      if (buf !== "") {
+        out.push(buildChunk(buf, activeFg, activeBg, activeAttrs))
+        buf = ""
+      }
+      activeFg = fg
+      activeBg = bg
+      activeAttrs = attrs
+      activeIsFill = fg !== -1 && fg === bg
     }
     const chars = cell.getChars() || " "
-    buf += isSolidBlock(chars) && activeIsFill ? " " : chars
+    buf += activeIsFill && isSolidBlock(chars) ? " " : chars
   }
-  flush()
+  if (buf !== "") out.push(buildChunk(buf, activeFg, activeBg, activeAttrs))
   return out
-}
-
-function chunkColorMatchesCell(rgb: RGB | undefined, cell: XtermCellLike, kind: "fg" | "bg"): boolean {
-  const isDefault = kind === "fg" ? cell.isFgDefault() : cell.isBgDefault()
-  if (isDefault) return rgb === undefined
-  if (!rgb) return false
-  const mode = kind === "fg" ? cell.getFgColorMode() : cell.getBgColorMode()
-  const color = kind === "fg" ? cell.getFgColor() : cell.getBgColor()
-  if (mode === XTERM_COLOR_MODE_RGB || (kind === "fg" ? cell.isFgRGB() : cell.isBgRGB())) {
-    return rgb[0] === ((color >> 16) & 0xff) && rgb[1] === ((color >> 8) & 0xff) && rgb[2] === (color & 0xff)
-  }
-  if (mode === XTERM_COLOR_MODE_PALETTE || (kind === "fg" ? cell.isFgPalette() : cell.isBgPalette())) {
-    const palette = ansi256ToRgb(color)
-    return rgb[0] === palette[0] && rgb[1] === palette[1] && rgb[2] === palette[2]
-  }
-  return false
-}
-
-function sameRgb(
-  a: readonly [number, number, number] | undefined,
-  b: readonly [number, number, number] | undefined,
-): boolean {
-  return Boolean(a && b && a[0] === b[0] && a[1] === b[1] && a[2] === b[2])
-}
-
-function chunkStyleMatchesCell(
-  chunk: Chunk,
-  cell: XtermCellLike,
-  styleRewrites?: readonly TerminalStyleRewrite[],
-): boolean {
-  const rewrite = matchingStyleRewrite(cell, styleRewrites)
-  if (rewrite) {
-    return (
-      (chunk.attributes ?? 0) === cellAttributes(cell) &&
-      sameRgb(chunk.fg, rewrite.foreground) &&
-      sameRgb(chunk.bg, rewrite.background)
-    )
-  }
-  return (
-    (chunk.attributes ?? 0) === cellAttributes(cell) &&
-    chunkColorMatchesCell(chunk.fg, cell, "fg") &&
-    chunkColorMatchesCell(chunk.bg, cell, "bg")
-  )
 }
 
 export function xtermLineMatchesChunks(
@@ -228,28 +207,65 @@ export function xtermLineMatchesChunks(
   styleRewrites?: readonly TerminalStyleRewrite[],
 ): boolean {
   if (!line) return row.length === 0
-  let last = Math.min(line.length - 1, minLast)
-  for (let x = 0; x < line.length; x++) {
-    const cell = getCellReusing(line, x)
-    if (!cell || cell.getWidth() === 0) continue
-    if (isVisibleCell(cell)) last = Math.max(last, x)
-  }
+  const last = findLastVisible(line, minLast)
   if (last === -1) return row.length === 0
+  if (row.length === 0) return false
 
+  const hasRewrites = styleRewrites !== undefined && styleRewrites.length > 0
   let chunkIndex = 0
   let textOffset = 0
+  let chunk = row[0] as Chunk
+  let chunkFg = chunk.fg ? packRgb(chunk.fg) : -1
+  let chunkBg = chunk.bg ? packRgb(chunk.bg) : -1
+  let chunkAttrs = chunk.attributes ?? 0
+  let chunkIsFill = chunkFg !== -1 && chunkFg === chunkBg
+
   for (let x = 0; x <= last; x++) {
     const cell = getCellReusing(line, x)
     if (!cell || cell.getWidth() === 0) continue
-    const chunk = row[chunkIndex]
-    if (!chunk || !chunkStyleMatchesCell(chunk, cell, styleRewrites)) return false
+    if (chunkIndex >= row.length) return false
+
+    let fg: number
+    let bg: number
+    let attrs: number
+    if (cell.isAttributeDefault() && cell.isFgDefault() && cell.isBgDefault()) {
+      fg = -1
+      bg = -1
+      attrs = 0
+    } else {
+      fg = cellFgPacked(cell)
+      bg = cellBgPacked(cell)
+      attrs = cellAttributes(cell)
+      if (hasRewrites && fg === -1 && bg !== -1) {
+        const rewrite = findRewrite(fg, bg, styleRewrites)
+        if (rewrite) {
+          fg = packRgb(rewrite.foreground)
+          bg = packRgb(rewrite.background)
+        }
+      }
+    }
+
+    if (fg !== chunkFg || bg !== chunkBg || attrs !== chunkAttrs) return false
+
     const raw = cell.getChars() || " "
-    const text = isSolidBlock(raw) && paintsSamePixel(chunk.fg, chunk.bg) ? " " : raw
-    if (!chunk.text.startsWith(text, textOffset)) return false
-    textOffset += text.length
+    const text = chunkIsFill && isSolidBlock(raw) ? " " : raw
+    if (text.length === 1) {
+      if (chunk.text.charCodeAt(textOffset) !== text.charCodeAt(0)) return false
+      textOffset += 1
+    } else {
+      if (!chunk.text.startsWith(text, textOffset)) return false
+      textOffset += text.length
+    }
     if (textOffset === chunk.text.length) {
       chunkIndex++
       textOffset = 0
+      if (chunkIndex < row.length) {
+        chunk = row[chunkIndex] as Chunk
+        chunkFg = chunk.fg ? packRgb(chunk.fg) : -1
+        chunkBg = chunk.bg ? packRgb(chunk.bg) : -1
+        chunkAttrs = chunk.attributes ?? 0
+        chunkIsFill = chunkFg !== -1 && chunkFg === chunkBg
+      }
     } else if (textOffset > chunk.text.length) {
       return false
     }
