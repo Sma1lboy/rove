@@ -12,11 +12,11 @@ export const CARD =
   "relative flex flex-col gap-2 rounded-md border-hairline border-line bg-surface px-3 py-2.5 shadow-popover focus-within:border-line-active"
 export const CARD_ACTIONS = "flex flex-wrap items-center justify-end gap-1.5"
 export const PROMPT = `${GROWS} min-h-[4.5em] w-full bg-transparent text-ink [border:0] [outline:0]`
-export const BAR = "group/bar flex items-center gap-1.5 order-first"
-export const TIGHT_WORD = "group-data-tight/bar:sr-only"
-export const TIGHT_MARK = "hidden group-data-tight/bar:contents"
-export const BAR_GROUP = "flex min-w-0 items-center gap-1.5 narrow:flex-1"
-export const BAR_GROUP_END = "group/end ml-auto flex min-w-0 flex-none items-center gap-1.5"
+export const BAR = "group/bar flex items-center gap-1.5 order-first narrow:flex-col narrow:items-stretch"
+export const TIGHT_WORD = "wide:group-data-tight/bar:sr-only"
+export const TIGHT_MARK = "hidden wide:group-data-tight/bar:contents narrow:contents"
+export const BAR_GROUP = "flex min-w-0 items-center gap-1.5 narrow:w-full"
+export const BAR_GROUP_END = "group/end ml-auto flex min-w-0 flex-none items-center gap-1.5 narrow:ml-0 narrow:w-full"
 export const GROW = "flex-1"
 export const cardIcon = (on = false): string =>
   `flex h-7 min-w-7 cursor-pointer items-center justify-center rounded-sm px-1 narrow:first:-ml-1.25 has-[:disabled]:opacity-60 disabled:opacity-60 hover:bg-hover hover:text-ink ${on ? "text-accent" : "text-muted"}`
@@ -30,7 +30,7 @@ const CHIP_PRESS =
   "transition-[scale,background-color,color] duration-150 ease-snap active:scale-97 active:bg-hover active:text-ink motion-reduce:transition-none motion-reduce:active:scale-none"
 
 export const chipClass = (on = false): string =>
-  `inline-flex max-w-[28ch] ${CHIP_FLOOR} items-center gap-1.5 overflow-hidden rounded-sm narrow:${SQUARE} ${CHIP_PRESS} border-hairline px-2.5 py-0.75 text-ellipsis whitespace-nowrap touch:py-1.75 narrow:min-h-11 narrow:text-[15px] hover:bg-hover hover:text-ink aria-expanded:bg-hover aria-expanded:text-ink ${
+  `inline-flex min-w-0 max-w-[28ch] narrow:max-w-full ${CHIP_FLOOR} items-center gap-1.5 overflow-hidden rounded-sm narrow:${SQUARE} ${CHIP_PRESS} border-hairline px-2.5 py-0.75 text-ellipsis whitespace-nowrap touch:py-1.75 narrow:min-h-11 narrow:text-[15px] hover:bg-hover hover:text-ink aria-expanded:bg-hover aria-expanded:text-ink ${
     on
       ? "border-[color-mix(in_srgb,var(--accent)_45%,transparent)] bg-accent-soft text-accent"
       : "border-line text-muted"
@@ -40,8 +40,21 @@ export const dictateChip = (recording: boolean): string =>
   `${chipClass(recording)} min-w-[9ch] justify-center ${TOGGLE_DISABLED}`
 export const DICTATE_PRESS = "touch-none select-none [-webkit-touch-callout:none]"
 
-export const chipWrap = (yields = false): string =>
-  `group/chip relative inline-flex ${CHIP_FLOOR} narrow:shrink-0 ${yields ? "group-data-tight/bar:shrink" : ""}`
+export type ChipYield = boolean | "high" | "keep" | "trail"
+
+export const chipWrap = (yields: ChipYield = false): string => {
+  if (yields === "trail") return `group/chip relative inline-flex ${CHIP_FLOOR} shrink-0 narrow:ml-auto`
+  if (yields === "keep") {
+    return `group/chip relative inline-flex ${CHIP_FLOOR} narrow:min-w-0 narrow:max-w-[50%] narrow:shrink-0 wide:group-data-tight/bar:min-w-0 wide:group-data-tight/bar:shrink`
+  }
+  if (yields === "high") {
+    return `group/chip relative inline-flex ${CHIP_FLOOR} narrow:min-w-0 narrow:shrink-[4] wide:group-data-tight/bar:min-w-0 wide:group-data-tight/bar:shrink`
+  }
+  if (yields) {
+    return `group/chip relative inline-flex ${CHIP_FLOOR} narrow:min-w-0 narrow:shrink wide:group-data-tight/bar:min-w-0 wide:group-data-tight/bar:shrink`
+  }
+  return `group/chip relative inline-flex ${CHIP_FLOOR} narrow:shrink-0`
+}
 export const POP =
   "absolute bottom-[calc(100%+6px)] left-0 z-20 flex max-h-[min(50vh,420px)] max-w-[min(52ch,calc(100vw-16px))] min-w-[min(34ch,calc(100vw-16px))] flex-col overflow-hidden rounded-md border-hairline border-line-active bg-float shadow-popover group-[&]/end:group-last-of-type/chip:right-0 group-[&]/end:group-last-of-type/chip:left-auto"
 

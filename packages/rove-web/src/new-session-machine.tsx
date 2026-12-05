@@ -342,7 +342,12 @@ export function RemoteBranchChip(props: { value: string; onPick: (ref: string) =
   const [query, setQuery] = useState("")
   const typed = query.trim()
   return (
-    <ChipPopover field="branch" title={t("newSession.branch")} label={props.value || t("newSession.branch")}>
+    <ChipPopover
+      field="branch"
+      yields="high"
+      title={t("newSession.branch")}
+      label={props.value || t("newSession.branch")}
+    >
       {(close) => (
         <SearchList
           placeholder={t("newSession.branchTypeRef")}

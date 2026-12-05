@@ -65,6 +65,7 @@ export function EngineChip(props: {
   return (
     <ChipPopover
       field="engine"
+      yields
       title={t("newSession.engine")}
       label={<TightLabel mark={marks} word={engineChipLabel(names) || t("newSession.engine")} />}
     >
@@ -119,6 +120,7 @@ export function ModelChip(props: {
   return (
     <ChipPopover
       field="model"
+      yields="high"
       title={t("newSession.model")}
       label={
         <TightLabel

@@ -287,6 +287,7 @@ export function createRoveOps(
       if (title) argv.push(flag("title", title))
       if (prompt) argv.push(flag("prompt", prompt))
       const res = await api.verb<{ taskId: string }>("add", argv)
+      if (engine) taskOpDeps.rememberEngine(engine)
       return { taskId: res.taskId }
     },
 

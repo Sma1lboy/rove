@@ -20,6 +20,7 @@ export function ComposerMore(props: {
   return (
     <ChipPopover
       field="more"
+      yields="trail"
       title={t("newSession.more")}
       label={
         <span>

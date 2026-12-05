@@ -88,7 +88,7 @@ export function BranchChips(props: {
         onClick={props.onToggleWorktree}
       />
       {repos.length > 1 ? (
-        <ChipPopover field="branch" title={t("newSession.branches")} label={t("newSession.branches")}>
+        <ChipPopover field="branch" yields="high" title={t("newSession.branches")} label={t("newSession.branches")}>
           {() => (
             <BranchesMenu
               repos={branchRepos}
@@ -102,7 +102,7 @@ export function BranchChips(props: {
         !inPlace &&
         probe?.ok &&
         label && (
-          <ChipPopover field="branch" title={t("newSession.branch")} label={label}>
+          <ChipPopover field="branch" yields="high" title={t("newSession.branch")} label={label}>
             {(close) => (
               <SearchList
                 placeholder={t("newSession.branchSearch")}

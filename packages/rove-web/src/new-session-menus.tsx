@@ -7,6 +7,7 @@ import {
   CHECK,
   CLIP,
   CLIP_HEAD,
+  type ChipYield,
   DIM,
   EMPTY_NOTE,
   FIELD,
@@ -33,7 +34,7 @@ export function ChipPopover(props: {
   title: string
   field: string
   disabled?: boolean
-  yields?: boolean
+  yields?: ChipYield
   onClose?: () => void
   children: (close: () => void) => ReactNode
 }) {
