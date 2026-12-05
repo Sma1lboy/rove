@@ -10,7 +10,9 @@
     "customConditions": ["browser"],
     "moduleResolution": "bundler",
     "allowImportingTsExtensions": true,
-    "noEmit": true
+    "noEmit": true,
+    "incremental": true,
+    "tsBuildInfoFile": "../../.scratch/tsc-cache/rove-daemon.tsbuildinfo"
   },
   "include": ["src/**/*"]
 }

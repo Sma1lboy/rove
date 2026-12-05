@@ -16,5 +16,19 @@ export default defineConfig({
     },
   },
   plugins: [react(), tailwindcss()],
-  build: { outDir: "dist", emptyOutDir: true },
+  build: {
+    outDir: "dist",
+    emptyOutDir: true,
+    assetsInlineLimit: 0,
+    rolldownOptions: {
+      output: {
+        codeSplitting: {
+          groups: [
+            { name: "vendor", test: /node_modules\/(?:\.bun\/)?(react|react-dom|scheduler)/, priority: 30 },
+            { name: "shared", minShareCount: 2, priority: 10 },
+          ],
+        },
+      },
+    },
+  },
 })

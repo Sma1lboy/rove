@@ -207,6 +207,14 @@ export function openNewSessionFor(task: TaskRow | null | undefined): void {
   else openNewSession(undefined, undefined, undefined, undefined, true)
 }
 
+export function startNewTask(repo?: string, machine?: string): void {
+  repo || machine ? openNewSession(repo, undefined, machine) : startNewUngrouped()
+}
+
+export function startNewUngrouped(): void {
+  openNewSession(undefined, undefined, undefined, undefined, true)
+}
+
 export function openNewSessionFrom(seed: NewSessionStart): void {
   page.set(null)
   launchFocus.set(null)

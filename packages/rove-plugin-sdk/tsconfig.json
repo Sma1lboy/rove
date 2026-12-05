@@ -10,6 +10,8 @@
     "skipLibCheck": true,
     "declaration": true,
     "noEmit": true,
+    "incremental": true,
+    "tsBuildInfoFile": "../../.scratch/tsc-cache/rove-plugin-sdk.tsbuildinfo",
     "allowImportingTsExtensions": true
   },
   "include": ["src", "test", "examples"]

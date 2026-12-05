@@ -1,0 +1,36 @@
+import { lazy } from "react"
+import { isNarrow } from "./layout.ts"
+import type { AppModel } from "./model.ts"
+import { FIRST_SECTION, type SettingsSection } from "./settings-sections.ts"
+import { dialog, settingsAt } from "./ui.ts"
+
+const loadSettings = () => import("./lazy-settings.tsx")
+const loadPages = () => import("./lazy-pages.tsx")
+const loadPanels = () => import("./lazy-panels.tsx")
+
+export const SettingsPage = lazy(() => loadSettings().then((m) => ({ default: m.SettingsPage })))
+export const SettingsDialog = lazy(() => loadSettings().then((m) => ({ default: m.SettingsDialog })))
+export const ConnectorsView = lazy(() => loadSettings().then((m) => ({ default: m.ConnectorsView })))
+export const InboxDialog = lazy(() => import("./inbox-view.tsx").then((m) => ({ default: m.InboxDialog })))
+export const NewSessionView = lazy(() => import("./new-session-view.tsx").then((m) => ({ default: m.NewSessionView })))
+export const CompareView = lazy(() => loadPages().then((m) => ({ default: m.CompareView })))
+export const IssuesView = lazy(() => loadPages().then((m) => ({ default: m.IssuesView })))
+export const KanbanView = lazy(() => loadPages().then((m) => ({ default: m.KanbanView })))
+export const ModsView = lazy(() => loadPages().then((m) => ({ default: m.ModsView })))
+export const RoutinesView = lazy(() => loadPages().then((m) => ({ default: m.RoutinesView })))
+export const SessionsView = lazy(() => loadPages().then((m) => ({ default: m.SessionsView })))
+export const UpdateView = lazy(() => loadPages().then((m) => ({ default: m.UpdateView })))
+export const UsageView = lazy(() => loadPages().then((m) => ({ default: m.UsageView })))
+export const WorktreesView = lazy(() => loadPages().then((m) => ({ default: m.WorktreesView })))
+export const BrowserView = lazy(() => loadPanels().then((m) => ({ default: m.BrowserView })))
+export const PreviewHost = lazy(() => loadPanels().then((m) => ({ default: m.PreviewHost })))
+export const TranscriptView = lazy(() => loadPanels().then((m) => ({ default: m.TranscriptView })))
+export const FilesView = lazy(() => loadPanels().then((m) => ({ default: m.FilesView })))
+export const ContextView = lazy(() => loadPanels().then((m) => ({ default: m.ContextView })))
+export const ArchivedPane = lazy(() => loadPanels().then((m) => ({ default: m.ArchivedPane })))
+export const ExternalMessage = lazy(() => loadPanels().then((m) => ({ default: m.ExternalMessage })))
+
+export function openSettings(model: AppModel, section?: SettingsSection, focus?: string): void {
+  if (isNarrow()) dialog.set(<SettingsDialog model={model} section={section} focus={focus} />)
+  else settingsAt.set({ section: section ?? settingsAt.get()?.section ?? FIRST_SECTION, focus })
+}

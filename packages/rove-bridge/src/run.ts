@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process"
-import { copyFileSync, existsSync, mkdirSync, readFileSync } from "node:fs"
+import { copyFileSync, existsSync, mkdirSync, readFileSync, statSync } from "node:fs"
 import { join } from "node:path"
 import { executeVerb } from "@sma1lboy/rove-api/cli/api-cmd.ts"
 import { REMOTE_CALLER } from "@sma1lboy/rove-api/cli/api/types.ts"
@@ -26,7 +26,7 @@ import {
   parseBridgeArgs,
   relayOriginOf,
 } from "./cli-args.ts"
-import { computerName } from "./computer-name.ts"
+import { computerName, warmComputerName } from "./computer-name.ts"
 import { CredentialSockets } from "./credential-sockets.ts"
 import { DispatchFeed } from "./dispatch-feed.ts"
 import { EngineEventFeed } from "./engine-events.ts"
@@ -63,7 +63,7 @@ import { watchThemePick } from "./theme-watch.ts"
 import { createBridgeTranscriptFeed } from "./transcript-feed.ts"
 import { usageStore } from "./usage-store.ts"
 import { createWebLogin, loginDeviceName } from "./web-login.ts"
-import type { WebRoot } from "./web-static.ts"
+import { type WebRoot, prewarmWebFiles } from "./web-static.ts"
 
 const TICK_MS = 15_000
 const TABS_DEBOUNCE_MS = 200
@@ -186,6 +186,7 @@ export async function runBridge(argv: readonly string[], opts: RunBridgeOptions)
   })
   if (revoked > 0) console.log(`${opts.name}: --rotate-token signed out ${revoked} device token(s)`)
 
+  void warmComputerName()
   const daemonSocket = await ensureDaemonReachable(undefined, "autospawn")
   await ensurePtyHostReachable()
   const orchestrator = new RemoteOrchestrator(new RoveDaemonClient(daemonSocket), {
@@ -297,10 +298,23 @@ export async function runBridge(argv: readonly string[], opts: RunBridgeOptions)
     subscribe: (listener) => modPanes.subscribe(() => listener(modPanes.get())),
   }
   const statePath = defaultUiPrefsStatePath()
+  let stateCache: { mtimeMs: number; size: number; ctimeMs: number; value: Record<string, unknown> } | null = null
   const readState = (): Record<string, unknown> => {
     try {
+      const info = statSync(statePath, { throwIfNoEntry: false })
+      if (!info) return {}
+      if (
+        stateCache &&
+        stateCache.mtimeMs === info.mtimeMs &&
+        stateCache.size === info.size &&
+        stateCache.ctimeMs === info.ctimeMs
+      ) {
+        return stateCache.value
+      }
       const raw: unknown = JSON.parse(readFileSync(statePath, "utf8"))
-      return raw && typeof raw === "object" ? (raw as Record<string, unknown>) : {}
+      const value = raw && typeof raw === "object" ? (raw as Record<string, unknown>) : {}
+      stateCache = { mtimeMs: info.mtimeMs, size: info.size, ctimeMs: info.ctimeMs, value }
+      return value
     } catch {
       return {}
     }
@@ -460,6 +474,8 @@ export async function runBridge(argv: readonly string[], opts: RunBridgeOptions)
       process.exit(2)
     }
   })
+  void feed.refresh().catch(() => {})
+  if (opts.web) void prewarmWebFiles(opts.web).catch(() => {})
   const relayServer = args.relayServer ?? (opts.web && config.relayServer ? relayOriginOf(config.relayServer) : null)
   if (relayServer && !claimRelay(bridgeDir))
     console.error(`${opts.name}: another bridge in ${home} holds the relay; this one is not the relay agent`)

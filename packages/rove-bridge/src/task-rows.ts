@@ -13,7 +13,13 @@ import { workspaceCapabilities } from "@sma1lboy/rove-daemon/workspace"
 import type { AttentionRow, MachineTag, PrChipKind, RowChanges, RowTokenChip, TaskRow, TaskRowPr } from "./protocol.ts"
 import type { EngineRow } from "./rove-ops.ts"
 
-export function engineFor(task: SerializedTask, engines: readonly EngineRow[], live?: string): TaskRow["engine"] {
+export type EngineIdentityRow = Pick<EngineRow, "id" | "name" | "command" | "protocol" | "builtin">
+
+export function engineFor(
+  task: SerializedTask,
+  engines: readonly EngineIdentityRow[],
+  live?: string,
+): TaskRow["engine"] {
   const command = task.command?.trim()
   const preset =
     (command ? engines.find((e) => e.id === command || e.command === command) : undefined) ??
@@ -150,7 +156,7 @@ function groupingInputs(status: RowStatusInput | null): {
 export function taskRows(
   tasks: readonly SerializedTask[],
   status: RowStatusInput | null,
-  engines: readonly EngineRow[],
+  engines: readonly EngineIdentityRow[],
   now: number,
   extras?: RowExtras,
 ): TaskRow[] {

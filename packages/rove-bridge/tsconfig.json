@@ -13,6 +13,8 @@
     "moduleResolution": "bundler",
     "allowImportingTsExtensions": true,
     "noEmit": true,
+    "incremental": true,
+    "tsBuildInfoFile": "../../.scratch/tsc-cache/rove-bridge.tsbuildinfo",
     "paths": {
       "@/*": ["../rove/src/*"],
       "@tui/*": ["../rove/src/tui/*"],

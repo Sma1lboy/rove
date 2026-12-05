@@ -1,6 +1,5 @@
 /// <reference types="vitest/config" />
 import tailwindcss from "@tailwindcss/vite"
-import { tanstackRouter } from "@tanstack/router-plugin/vite"
 import viteReact from "@vitejs/plugin-react"
 import { defineConfig } from "vite"
 import { configDefaults } from "vitest/config"
@@ -23,7 +22,6 @@ const config = defineConfig({
   },
   plugins: [
     tailwindcss(),
-    tanstackRouter({ target: "react", autoCodeSplitting: true }),
     viteReact(),
   ],
   test: { exclude: [...configDefaults.exclude, "e2e/**"] },

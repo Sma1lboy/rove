@@ -40,7 +40,12 @@ const SYNTAX_SLOTS = [
   "syntaxOperator",
 ] as const
 
+const paletteCache = new WeakMap<ThemeJson, Partial<Record<ThemeMode, Record<string, string>>>>()
+
 export function palette(theme: ThemeJson, mode: ThemeMode): Record<string, string> {
+  let byMode = paletteCache.get(theme)
+  const hit = byMode?.[mode]
+  if (hit) return hit
   const out: Record<string, string> = {}
   const slot = (name: string): string => {
     const known = out[name]
@@ -64,6 +69,11 @@ export function palette(theme: ThemeJson, mode: ThemeMode): Record<string, strin
   const cb = paletteInks(theme, mode)
   out.diffAddedColorblind = rgbToHex(cb.diffAddedColorblind)
   out.diffAddedBgColorblind = rgbToHex(cb.diffAddedBgColorblind)
+  if (!byMode) {
+    byMode = {}
+    paletteCache.set(theme, byMode)
+  }
+  byMode[mode] = out
   return out
 }
 

@@ -1,6 +1,6 @@
 import { useRenderer } from "@opentui/react"
 import { errorMessage } from "@sma1lboy/rove-core/lib/error-message.ts"
-import { useCallback, useEffect, useRef, useState } from "react"
+import { type RefObject, useCallback, useEffect, useRef, useState } from "react"
 import type {
   CursorPos,
   TaskPty,
@@ -18,6 +18,20 @@ const NO_ROWS: readonly TerminalRow[] = []
 
 const NO_WRAP: RowWrapFlags = []
 
+export interface TerminalFrame {
+  readonly snapshot: readonly TerminalRow[]
+  readonly cursor: CursorPos | null
+  readonly snapshotWindow: TerminalSnapshotWindow | null
+  readonly wrapped: RowWrapFlags
+}
+
+const EMPTY_FRAME: TerminalFrame = {
+  snapshot: NO_ROWS,
+  cursor: null,
+  snapshotWindow: null,
+  wrapped: NO_WRAP,
+}
+
 export interface UseTerminalPtyOpts {
   cwd: string | null
   taskId: string | null
@@ -30,6 +44,7 @@ export interface UseTerminalPtyOpts {
   alternateScreenStyleRewrites?: TaskPtyOpts["alternateScreenStyleRewrites"]
   resetToken?: number
   onExit?: (info?: { deadOnAttach?: boolean }) => void
+  onFrame?: (frame: TerminalFrame, pty: TaskPty) => boolean
   registry: PtyRegistry
   bodyGeometry: { cols: number; rows: number } | null
   onFreshPty: () => void
@@ -37,6 +52,7 @@ export interface UseTerminalPtyOpts {
 
 export interface UseTerminalPtyResult {
   pty: TaskPty | null
+  frameRef: RefObject<TerminalFrame>
   snapshot: readonly TerminalRow[]
   snapshotWindow: TerminalSnapshotWindow | null
   wrapped: RowWrapFlags
@@ -50,10 +66,9 @@ export function useTerminalPty(opts: UseTerminalPtyOpts): UseTerminalPtyResult {
   const scheduleRefreshRef = useLatest(terminalFrameScheduler(useRenderer()))
   const [pty, setPty] = useState<TaskPty | null>(null)
   const [acquireError, setAcquireError] = useState<string | null>(null)
-  const [snapshot, setSnapshot] = useDedupedState<readonly TerminalRow[]>(NO_ROWS)
-  const snapshotWindowRef = useRef<TerminalSnapshotWindow | null>(null)
-  const wrappedRef = useRef<RowWrapFlags>(NO_WRAP)
-  const [cursor, setCursor] = useDedupedState<CursorPos | null>(null)
+  const frameRef = useRef<TerminalFrame>(EMPTY_FRAME)
+  const [, setSnapshot] = useDedupedState<readonly TerminalRow[]>(NO_ROWS)
+  const [, setCursor] = useDedupedState<CursorPos | null>(null)
   const [exited, setExited] = useDedupedState(false)
 
   const commandRef = useLatest(opts.command)
@@ -66,6 +81,7 @@ export function useTerminalPty(opts: UseTerminalPtyOpts): UseTerminalPtyResult {
   const bodyGeometryRef = useLatest(opts.bodyGeometry)
   const registryRef = useLatest(opts.registry)
   const onExitRef = useLatest(opts.onExit)
+  const onFrameRef = useLatest(opts.onFrame)
   const onFreshPtyRef = useLatest(opts.onFreshPty)
   const cwdRef = useLatest(opts.cwd)
   const taskIdRef = useLatest(opts.taskId)
@@ -74,13 +90,16 @@ export function useTerminalPty(opts: UseTerminalPtyOpts): UseTerminalPtyResult {
   const cwd = opts.cwd
   const taskId = opts.taskId
 
+  const setFrameAndCommit = useCallback((next: TerminalFrame) => {
+    frameRef.current = next
+    setSnapshot(next.snapshot)
+    setCursor(next.cursor)
+  }, [])
+
   useEffect(() => {
     if (!cwd || !taskId || !geometryReady) {
       setPty(null)
-      setSnapshot(NO_ROWS)
-      snapshotWindowRef.current = null
-      wrappedRef.current = NO_WRAP
-      setCursor(null)
+      setFrameAndCommit(EMPTY_FRAME)
       setAcquireError(null)
       return
     }
@@ -103,36 +122,28 @@ export function useTerminalPty(opts: UseTerminalPtyOpts): UseTerminalPtyResult {
       const message = errorMessage(err)
       setAcquireError(message)
       setPty(null)
-      setSnapshot(NO_ROWS)
-      snapshotWindowRef.current = null
-      wrappedRef.current = NO_WRAP
-      setCursor(null)
+      setFrameAndCommit(EMPTY_FRAME)
       return
     }
     setAcquireError(null)
-    let primed: readonly TerminalRow[] = NO_ROWS
-    let primedCursor: CursorPos | null = null
-    snapshotWindowRef.current = null
-    wrappedRef.current = NO_WRAP
+    let primed: TerminalFrame = EMPTY_FRAME
     if (!handle.killed) {
       try {
-        primed = handle.capture()
-        primedCursor = handle.captureCursor()
-        snapshotWindowRef.current = handle.captureWindow()
-        wrappedRef.current = handle.captureWrapped?.() ?? NO_WRAP
+        primed = {
+          snapshot: handle.capture(),
+          cursor: handle.captureCursor(),
+          snapshotWindow: handle.captureWindow(),
+          wrapped: handle.captureWrapped?.() ?? NO_WRAP,
+        }
       } catch {
-        primed = NO_ROWS
-        primedCursor = null
-        snapshotWindowRef.current = null
-        wrappedRef.current = NO_WRAP
+        primed = EMPTY_FRAME
       }
     }
-    setSnapshot(primed)
-    setCursor(primedCursor)
+    setFrameAndCommit(primed)
     setExited(handle.killed)
     setPty(handle)
     onFreshPtyRef.current()
-  }, [cwd, taskId, geometryReady])
+  }, [cwd, taskId, geometryReady, setFrameAndCommit])
 
   useEffect(() => {
     const killed = pty ? pty.killed : false
@@ -147,17 +158,30 @@ export function useTerminalPty(opts: UseTerminalPtyOpts): UseTerminalPtyResult {
       onExitRef.current?.({ deadOnAttach: pty.deadOnAttach === true })
     })
     const unsubscribe = pty.onData((snap, c, window, wrapped) => {
-      snapshotWindowRef.current = window
-      wrappedRef.current = wrapped ?? NO_WRAP
+      const next: TerminalFrame = {
+        snapshot: snap,
+        cursor: c,
+        snapshotWindow: window,
+        wrapped: wrapped ?? NO_WRAP,
+      }
+      frameRef.current = next
+      if (onFrameRef.current?.(next, pty)) return
       setSnapshot(snap)
       setCursor(c)
     })
     try {
       const initial = pty.capture()
-      snapshotWindowRef.current = pty.captureWindow()
-      wrappedRef.current = pty.captureWrapped?.() ?? NO_WRAP
-      if (initial.length > 0) setSnapshot(initial)
-      setCursor(pty.captureCursor())
+      const next: TerminalFrame = {
+        snapshot: initial,
+        cursor: pty.captureCursor(),
+        snapshotWindow: pty.captureWindow(),
+        wrapped: pty.captureWrapped?.() ?? NO_WRAP,
+      }
+      frameRef.current = next
+      if (!onFrameRef.current?.(next, pty)) {
+        if (initial.length > 0) setSnapshot(initial)
+        setCursor(next.cursor)
+      }
     } catch {}
     return () => {
       unsubscribeExit()
@@ -183,22 +207,16 @@ export function useTerminalPty(opts: UseTerminalPtyOpts): UseTerminalPtyResult {
           : registryRef.current.reset(nextTaskId, nextCwd, opts)
         if (!fresh) return
         setPty(fresh)
-        setSnapshot(NO_ROWS)
-        snapshotWindowRef.current = null
-        wrappedRef.current = NO_WRAP
-        setCursor(null)
+        setFrameAndCommit(EMPTY_FRAME)
         onFreshPtyRef.current()
       } catch (err) {
         const message = errorMessage(err)
         setAcquireError(message)
         setPty(null)
-        setSnapshot(NO_ROWS)
-        snapshotWindowRef.current = null
-        wrappedRef.current = NO_WRAP
-        setCursor(null)
+        setFrameAndCommit(EMPTY_FRAME)
       }
     },
-    [],
+    [setFrameAndCommit],
   )
 
   const resetMountedRef = useRef(false)
@@ -214,12 +232,14 @@ export function useTerminalPty(opts: UseTerminalPtyOpts): UseTerminalPtyResult {
     if (nextCwd && nextTaskId && geometry) forceReacquire(nextCwd, nextTaskId, geometry)
   }, [opts.resetToken, forceReacquire])
 
+  const current = frameRef.current
   return {
     pty,
-    snapshot,
-    snapshotWindow: snapshotWindowRef.current,
-    wrapped: wrappedRef.current,
-    cursor,
+    frameRef,
+    snapshot: current.snapshot,
+    snapshotWindow: current.snapshotWindow,
+    wrapped: current.wrapped,
+    cursor: current.cursor,
     exited,
     acquireError,
     forceReacquire,

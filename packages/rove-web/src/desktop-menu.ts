@@ -1,8 +1,8 @@
 import { useEffect } from "react"
 import { allCommands, keyInit } from "./commands.ts"
 import type { AppModel } from "./model.ts"
-import { startNewTask } from "./new-session-view.tsx"
 import { useStore } from "./store.ts"
+import { startNewTask } from "./ui.ts"
 import { userKeys } from "./user-keys.ts"
 
 export function menuKeys(): Record<string, string> {

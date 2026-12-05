@@ -1,0 +1,112 @@
+import { existsSync, readdirSync, statSync } from "node:fs"
+import { availableParallelism } from "node:os"
+import { join } from "node:path"
+import { leadingClientTags } from "../.changeset/changelog.mjs"
+
+export function parseArgs(argv) {
+  const opts = {
+    base: "main",
+    bodyFile: null,
+    quick: false,
+    full: false,
+    fetch: true,
+    jobs: Math.max(4, Math.floor(availableParallelism() / 2)),
+    wsl: true,
+    suitesOnly: false,
+    touchedFile: null,
+  }
+  for (let i = 0; i < argv.length; i++) {
+    const [flag, inline] = argv[i].split(/=(.*)/s)
+    const value = () => inline ?? argv[++i]
+    if (flag === "--quick") opts.quick = true
+    else if (flag === "--full") opts.full = true
+    else if (flag === "--no-fetch") opts.fetch = false
+    else if (flag === "--no-wsl") opts.wsl = false
+    else if (flag === "--suites-only") opts.suitesOnly = true
+    else if (flag === "--touched-file") opts.touchedFile = value()
+    else if (flag === "--base") opts.base = value()
+    else if (flag === "--body-file") opts.bodyFile = value()
+    else if (flag === "--jobs") opts.jobs = Math.max(1, Number(value()) || 1)
+    else throw new Error(`unknown argument: ${argv[i]}`)
+  }
+  return opts
+}
+
+export const DEDICATED = new Set(["@sma1lboy/rove", "rove-harness"])
+export const ALWAYS = ["rove-bridge", "rove-weixin", "rove-lark"]
+const SDK_BUILD_PREFIXES = ["bun --filter @sma1lboy/rove-plugin-sdk build && ", "node scripts/ensure-sdk.mjs && "]
+
+export function missingChangeset(changedFiles, addedFiles) {
+  const userFacing = changedFiles.some(
+    (f) => /^packages\/(rove|rove-core|rove-client|rove-api|rove-daemon)\/src\//.test(f) || f === "vendor/opentui",
+  )
+  const added = addedFiles.some((f) => /^\.changeset\/[^/]+\.md$/.test(f) && !f.endsWith("README.md"))
+  return userFacing && !added
+}
+
+export function untaggedChangesets(addedFiles, read) {
+  return addedFiles
+    .filter((f) => /^\.changeset\/[^/]+\.md$/.test(f) && !f.endsWith("README.md"))
+    .filter((f) => {
+      const body = read(f).replace(/^---\n[\s\S]*?\n?---\n?/, "")
+      return body.trim() !== "" && leadingClientTags(body) === null
+    })
+}
+
+export function packagesToTest(files, manifests) {
+  const dirs = new Set(files.map((f) => f.match(/^packages\/([^/]+)\//)?.[1]).filter(Boolean))
+  const names = new Set(ALWAYS)
+  for (const dir of dirs) {
+    const pkg = manifests[dir]
+    if (pkg?.name && pkg.scripts?.test && !DEDICATED.has(pkg.name)) names.add(pkg.name)
+  }
+  return [...names].sort()
+}
+
+const AI_ATTRIBUTION = /co-authored-by:[^\n]*(claude|anthropic|codex|openai)|generated with \[?claude/i
+
+export function aiAttribution(text) {
+  return text.split("\n").filter((line) => AI_ATTRIBUTION.test(line))
+}
+
+export function touchedAreas(files) {
+  const any = (re) => files.some((f) => re.test(f))
+  return {
+    docs: any(/^(docs\/|packages\/rove-docs\/|\.github\/workflows\/docs-site\.yml$)/),
+    ios: any(/^(packages\/rove-ios\/|\.github\/workflows\/ios\.yml$)/),
+    pluginWindows: any(
+      /^(packages\/rove-daemon\/src\/plugins\/|packages\/rove-daemon\/src\/client\/detached-spawn\.ts$|packages\/rove\/test\/behavior\/plugin-process\/|packages\/rove-harness\/e2e\/plugin-windows|\.github\/workflows\/plugin-windows\.yml$)/,
+    ),
+  }
+}
+
+export function sdkNeedsBuild(root) {
+  const sdkDir = join(root, "packages", "rove-plugin-sdk")
+  const srcDir = join(sdkDir, "src")
+  const distDir = join(sdkDir, "dist")
+  if (!existsSync(srcDir) || !existsSync(distDir)) return true
+  const srcFiles = readdirSync(srcDir).filter((f) => f.endsWith(".ts"))
+  if (srcFiles.length === 0) return false
+  let newestInput = 0
+  for (const cfg of ["package.json", "tsconfig.json", "tsconfig.build.json"]) {
+    const p = join(sdkDir, cfg)
+    if (existsSync(p)) newestInput = Math.max(newestInput, statSync(p).mtimeMs)
+  }
+  for (const f of srcFiles) newestInput = Math.max(newestInput, statSync(join(srcDir, f)).mtimeMs)
+  for (const f of srcFiles) {
+    const stem = f.slice(0, -3)
+    for (const ext of [".js", ".d.ts"]) {
+      const out = join(distDir, `${stem}${ext}`)
+      if (!existsSync(out) || statSync(out).mtimeMs < newestInput) return true
+    }
+  }
+  return false
+}
+
+export function stripSdkBuildPrefix(script) {
+  if (typeof script !== "string") return null
+  for (const prefix of SDK_BUILD_PREFIXES) {
+    if (script.startsWith(`${prefix}bun `)) return script.slice(`${prefix}bun `.length).trim().split(/\s+/)
+  }
+  return null
+}

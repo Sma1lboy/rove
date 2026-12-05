@@ -1,6 +1,17 @@
 import assert from 'node:assert/strict'
+import { mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { test } from 'node:test'
-import { aiAttribution, missingChangeset, packagesToTest, touchedAreas, untaggedChangesets } from './pre-pr.mjs'
+import {
+  aiAttribution,
+  missingChangeset,
+  packagesToTest,
+  sdkNeedsBuild,
+  stripSdkBuildPrefix,
+  touchedAreas,
+  untaggedChangesets,
+} from './pre-pr.mjs'
 import { pickDistro, toWslPath, wslScript } from './pre-pr-wsl.mjs'
 
 const manifests = {
@@ -68,4 +79,44 @@ test('an added changeset needs leading client tags; empty ones and pending ones 
   const read = (f) => files[f]
   assert.deepEqual(untaggedChangesets(Object.keys(files), read), ['.changeset/untagged.md', '.changeset/unknown.md'])
   assert.deepEqual(untaggedChangesets(['.changeset/README.md', 'packages/rove/src/a.ts'], read), [])
+})
+
+test('sdkNeedsBuild skips rebuild only when every src .ts has fresher .js and .d.ts in dist', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'rove-sdk-fresh-'))
+  try {
+    const sdk = join(dir, 'packages', 'rove-plugin-sdk')
+    mkdirSync(join(sdk, 'src'), { recursive: true })
+    writeFileSync(join(sdk, 'src', 'index.ts'), 'export const a = 1\n')
+    assert.equal(sdkNeedsBuild(dir), true)
+
+    mkdirSync(join(sdk, 'dist'), { recursive: true })
+    writeFileSync(join(sdk, 'dist', 'index.js'), 'export const a = 1\n')
+    assert.equal(sdkNeedsBuild(dir), true)
+
+    writeFileSync(join(sdk, 'dist', 'index.d.ts'), 'export declare const a: 1\n')
+    const past = new Date(Date.now() - 10_000)
+    const now = new Date()
+    utimesSync(join(sdk, 'src', 'index.ts'), past, past)
+    utimesSync(join(sdk, 'dist', 'index.js'), now, now)
+    utimesSync(join(sdk, 'dist', 'index.d.ts'), now, now)
+    assert.equal(sdkNeedsBuild(dir), false)
+
+    const future = new Date(Date.now() + 10_000)
+    utimesSync(join(sdk, 'src', 'index.ts'), future, future)
+    assert.equal(sdkNeedsBuild(dir), true)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('stripSdkBuildPrefix removes the leading sdk build so pre-pr runs it once without racing', () => {
+  assert.deepEqual(
+    stripSdkBuildPrefix('bun --filter @sma1lboy/rove-plugin-sdk build && bun --filter @sma1lboy/rove build'),
+    ['--filter', '@sma1lboy/rove', 'build'],
+  )
+  assert.deepEqual(
+    stripSdkBuildPrefix('node scripts/ensure-sdk.mjs && bun --filter @sma1lboy/rove typecheck'),
+    ['--filter', '@sma1lboy/rove', 'typecheck'],
+  )
+  assert.equal(stripSdkBuildPrefix('bun --filter @sma1lboy/rove build'), null)
 })
