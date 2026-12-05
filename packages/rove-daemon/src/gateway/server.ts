@@ -417,6 +417,7 @@ export async function startProviderGateway(options: ProviderGatewayServerOptions
   const boundPort = addr.port
   const baseUrl = host === "::1" ? `http://[::1]:${boundPort}` : `http://${host}:${boundPort}`
   let closed = false
+  let closing: Promise<void> | null = null
 
   router.emitLog({ event: "started", reason: `listening on ${baseUrl}` })
 
@@ -453,11 +454,13 @@ export async function startProviderGateway(options: ProviderGatewayServerOptions
     resetCooldown(providerId) {
       return router.resetCooldown(providerId)
     },
-    async close() {
-      if (closed) return
-      closed = true
-      await new Promise<void>((resolve) => server.close(() => resolve()))
-      router.emitLog({ event: "stopped", reason: `closed ${baseUrl}` })
+    close() {
+      closing ??= (async () => {
+        closed = true
+        await new Promise<void>((resolve) => server.close(() => resolve()))
+        router.emitLog({ event: "stopped", reason: `closed ${baseUrl}` })
+      })()
+      return closing
     },
   }
 

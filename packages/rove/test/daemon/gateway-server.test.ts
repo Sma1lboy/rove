@@ -1,5 +1,6 @@
+import { once } from "node:events"
 import { type Server, createServer } from "node:http"
-import type { AddressInfo } from "node:net"
+import { type AddressInfo, connect } from "node:net"
 import { ProviderGatewayController } from "@sma1lboy/rove-daemon/gateway/controller"
 import type { GatewayCredentialDeps } from "@sma1lboy/rove-daemon/gateway/keychain"
 import { type ProviderGatewayHandle, startProviderGateway } from "@sma1lboy/rove-daemon/gateway/server"
@@ -362,5 +363,64 @@ describe("local loopback provider gateway server", () => {
 
     const reset = (await dispatch("gateway.resetCooldown", {}, withGw)) as { reset: number }
     expect(reset).toEqual({ reset: 0 })
+  })
+
+  it("a second close() waits for the first close to finish", async () => {
+    const logs: GatewayLogEvent[] = []
+    const gw = await startGw(
+      {
+        enabled: true,
+        host: "127.0.0.1",
+        port: 0,
+        injectMode: "headless",
+        cooldownMs: 30_000,
+        maxCooldownMs: 60_000,
+        requestTimeoutMs: 10_000,
+        providers: [],
+      },
+      {},
+      logs,
+    )
+    const sock = connect(gw.port, "127.0.0.1")
+    await once(sock, "connect")
+    const token = gw.sessionEnv().token as string
+    sock.write(
+      `POST /v1/messages HTTP/1.1\r\nHost: x\r\nx-api-key: ${token}\r\ncontent-type: application/json\r\ncontent-length: 100\r\nexpect: 100-continue\r\n\r\n{`,
+    )
+    sock.on("error", () => {})
+    await once(sock, "data")
+    void gw.close()
+    let secondDone = false
+    const second = gw.close().then(() => {
+      secondDone = true
+    })
+    await new Promise((resolve) => setImmediate(resolve))
+    expect(secondDone).toBe(false)
+    sock.destroy()
+    await second
+    expect(logs.some((e) => e.event === "stopped")).toBe(true)
+  })
+
+  it("closing the controller mid-restart leaves no gateway listening", async () => {
+    let rawConfig: unknown = { enabled: true, host: "127.0.0.1", port: 0, providers: [] }
+    const lines: string[] = []
+    const controller = new ProviderGatewayController({
+      loadConfig: () => rawConfig,
+      credentialDeps: credDepsWithKeys({}),
+      log: (line) => lines.push(line),
+    })
+    openServers.push({ close: () => controller.close() })
+    await controller.start()
+    const probe = createServer()
+    await new Promise<void>((resolve) => probe.listen(0, "127.0.0.1", resolve))
+    const freePort = (probe.address() as AddressInfo).port
+    await new Promise<void>((resolve) => probe.close(() => resolve()))
+    rawConfig = { enabled: true, host: "127.0.0.1", port: freePort, providers: [] }
+    const reloading = controller.reload()
+    await controller.close()
+    await reloading
+    const events = lines.map((line) => (JSON.parse(line) as { event: string }).event)
+    expect(events.filter((e) => e === "started").length).toBe(events.filter((e) => e === "stopped").length)
+    expect(controller.sessionEnv().running).toBe(false)
   })
 })
