@@ -15,6 +15,7 @@ import {
   type CellPixelSize,
   type ChannelName,
   type NoticeEventPayload,
+  type SerializedTask,
   type SubscribeRole,
   type TabClosePayload,
   type TabOpenPayload,
@@ -47,6 +48,7 @@ import {
 import { legacyAdoptedTasksOp, subscribeTasksOp } from "./remote-orchestrator-reads.ts"
 import { RowStatusChannel } from "./remote-orchestrator-row-status.ts"
 import { TabsChannel } from "./remote-orchestrator-tabs.ts"
+import { TaskWire } from "./remote-orchestrator-tasks.ts"
 import * as writes from "./remote-orchestrator-writes.ts"
 
 export type {
@@ -71,6 +73,9 @@ export type RoveOrchestrator = Orchestrator | RemoteOrchestrator
 
 export class RemoteOrchestrator {
   private readonly tasksAcc = createStateCell<Task[]>([], "orchestrator.tasks")
+  private readonly taskWire = new TaskWire(this.tasksAcc.set, () =>
+    this.client.request<{ tasks?: SerializedTask[]; seq?: number }>("task.list", { published: true }),
+  )
   private readonly activeTaskAcc = createStateCell<string | null>(null, "orchestrator.active-task")
   private readonly updateAcc = createStateCell<UpdateInfo | null>(null)
   private readonly daemonVersionAcc = createStateCell<string | null>(null)
@@ -139,6 +144,7 @@ export class RemoteOrchestrator {
       writeGraphics: options.graphicsOut ?? (this.role === "gui" ? writeGraphicsToStdout : () => {}),
       tasksAcc: this.tasksAcc,
       setTasks: this.tasksAcc.set,
+      taskWire: this.taskWire,
       setActiveTaskSig: this.activeTaskAcc.set,
       setUpdateSig: this.updateAcc.set,
       setDaemonVersionSig: this.daemonVersionAcc.set,
@@ -277,6 +283,7 @@ export class RemoteOrchestrator {
   }
 
   readonly listTasks = (): Task[] => this.tasksAcc()
+  readonly serializedTasks = (): readonly SerializedTask[] => this.taskWire.rows
   readonly getTask = (id: TaskId | string): Task | undefined => this.tasksAcc().find((task) => task.id === id)
 
   subscribeTasks(listener: (snapshot: readonly Task[]) => void): Unsubscribe {

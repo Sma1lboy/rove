@@ -176,6 +176,7 @@ interface LiveRowSignals {
   tokens(): RowTokenMap
   gates(): readonly ActiveGate[]
   rowStatus?(): RowStatuses | null
+  local?(): readonly SerializedTask[]
   remote?(): readonly SerializedTask[]
   remoteLive?(): {
     readonly activity: ReadonlyMap<string, ActivityEntry>
@@ -261,7 +262,7 @@ export function createRoveOps(
   return {
     async tasks() {
       const [{ tasks }, inbox] = await Promise.all([
-        client.request<{ tasks: SerializedTask[] }>("task.list"),
+        signals?.local ? { tasks: signals.local() } : client.request<{ tasks: SerializedTask[] }>("task.list"),
         tryRead(() => client.request<{ items: AttentionInboxItem[] }>("attention.list")),
       ])
       const engineRows = engineCache?.engines ?? knownEngineRows()

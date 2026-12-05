@@ -57,6 +57,7 @@ export interface OrchestratorSignals {
   readonly writeGraphics: (data: Buffer) => void
   readonly tasksAcc: ReadableState<Task[]>
   readonly setTasks: (next: Task[]) => void
+  readonly taskWire?: import("./remote-orchestrator-tasks.ts").TaskWire
   readonly setActiveTaskSig: (next: string | null) => void
   readonly setUpdateSig: (next: UpdateInfo | null) => void
   readonly setDaemonVersionSig: (next: string | null) => void

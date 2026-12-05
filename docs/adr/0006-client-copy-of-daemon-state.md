@@ -28,6 +28,8 @@
 12. A field an older daemon omits means "leave it alone", never a reset. `decodeUiPrefsPayload` owns these defaults: `locale` absent is unset, `transparentBackground` absent is true (matching the watcher and the persisted prefs), `theme: null` keeps the pane's theme and still applies the rest of the payload.
 13. `deserializeTask` still accepts `kind: "main"` and `scratch` from a daemon one version behind on another machine.
 
+11a. The task list arrives as deltas. A client that subscribes with `taskDelta: true` gets one full `task.snapshot` (with `seq`) on subscribe, then `task.delta` frames (`seq`, changed rows, removed ids, and the full id order only when membership or order changed) instead of further snapshots. A delta whose `seq` is not the next one makes the client re-read `task.list` with `published: true`, which returns the last published list and its `seq`; a delta at or below the current `seq` is ignored. An older daemon ignores the flag and keeps sending snapshots; a client that does not send it still gets snapshots from a newer daemon. Unchanged rows keep their `Task` object between updates.
+
 ### Reading events
 
 14. A malformed payload is dropped and logged, and the previous value stays. For `usage.context` and `usage.snapshot` one bad field drops the whole payload; nothing is coerced.

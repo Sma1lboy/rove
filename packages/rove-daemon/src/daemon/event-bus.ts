@@ -15,6 +15,10 @@ export class DaemonEventBus {
     for (const sink of this.sinks) sink(event)
   }
 
+  latest<C extends ChannelName>(channel: C): ChannelPayloads[C] | undefined {
+    return this.last.get(channel) as ChannelPayloads[C] | undefined
+  }
+
   snapshot(): ChannelEvent[] {
     return [...this.last].map(([channel, payload]) => ({ channel, payload }) as ChannelEvent)
   }

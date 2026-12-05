@@ -12,6 +12,7 @@ export type ClientState = DaemonClientConnection & {
   socket: Socket
   writer: ClientWriter
   subscribed: boolean
+  taskDelta?: boolean
   holdsLifetime: boolean
   channels: ReadonlySet<ChannelName> | null
   cellPixelSize: CellPixelSize | null
@@ -22,6 +23,7 @@ function replacementKey(frame: DaemonFrame): string | null {
   if (frame.type !== "event") return null
   switch (frame.name) {
     case "task.snapshot":
+    case "task.delta":
     case "active-task":
     case "update":
     case "attention.inbox":
@@ -49,7 +51,10 @@ export function broadcast(clients: ReadonlySet<ClientState>, frame: DaemonFrame)
   let line: string | null = null
   for (const client of clients) {
     if (!client.subscribed && frame.type === "event") continue
-    if (channel && client.channels && !client.channels.has(channel)) continue
+    if (channel === "task.snapshot" && client.taskDelta) continue
+    if (frame.type === "event" && frame.name === "task.delta") {
+      if (!client.taskDelta || (client.channels && !client.channels.has("task.snapshot"))) continue
+    } else if (channel && client.channels && !client.channels.has(channel)) continue
     line ??= frameToLine(frame)
     client.writer.write(line, replaceKey)
   }

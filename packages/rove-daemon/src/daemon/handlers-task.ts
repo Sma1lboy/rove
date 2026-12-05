@@ -81,7 +81,10 @@ function recordAddDispatch(ctx: DaemonHandlerContext, dispatcher: TaskDispatcher
 export const TASK_HANDLERS: readonly DaemonRequestHandler[] = [
   {
     name: "task.list",
-    handle(_payload, ctx: DaemonHandlerContext) {
+    handle(payload, ctx: DaemonHandlerContext) {
+      const published = (payload as { published?: unknown } | undefined)?.published === true
+      const state = published ? ctx.bus.latest("task.snapshot") : undefined
+      if (state) return { tasks: state.tasks, seq: state.seq, activeTaskId: ctx.orch.activeTaskSignal?.()?.() ?? null }
       return {
         tasks: ctx.orch.listTasks().map(serializeTask),
         activeTaskId: ctx.orch.activeTaskSignal?.()?.() ?? null,

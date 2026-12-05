@@ -17,6 +17,7 @@ import {
 import type { RowStatusPayload } from "@sma1lboy/rove-daemon/daemon/row-status-store"
 import { parseDaemonStopReason } from "@sma1lboy/rove-daemon/daemon/stop-reason"
 import type { TabsChangedPayload } from "@sma1lboy/rove-daemon/daemon/tabs-store"
+import type { TaskDelta } from "@sma1lboy/rove-daemon/daemon/task-delta"
 import { handleMapChannel } from "./remote-orchestrator-map-events.ts"
 import {
   type ActiveGate,
@@ -63,11 +64,18 @@ export function handleOrchestratorEvent(name: string, payload: unknown, signals:
   if (name === "task.snapshot") {
     const value = (payload as { tasks?: SerializedTask[] } | undefined)?.tasks
     if (Array.isArray(value)) {
-      signals.setTasks(value.map(deserializeTask))
+      if (signals.taskWire) signals.taskWire.reset(value, (payload as { seq?: number }).seq)
+      else signals.setTasks(value.map(deserializeTask))
       pruneDeadTasks(value, signals)
     } else {
       logClientError("orch", `dropped task.snapshot event: tasks is not an array (got ${describePayload(value)})`)
     }
+    return
+  }
+  if (name === "task.delta") {
+    const delta = payload as TaskDelta | undefined
+    if (!signals.taskWire || typeof delta?.seq !== "number" || !Array.isArray(delta.upsert)) return
+    if (signals.taskWire.apply(delta)) pruneDeadTasks(signals.taskWire.rows, signals)
     return
   }
   if (name === "daemon.stopping") {

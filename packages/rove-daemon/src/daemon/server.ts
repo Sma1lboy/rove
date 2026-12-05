@@ -56,6 +56,7 @@ import type { DaemonStopReason, DaemonStoppingPayload } from "./stop-reason.ts"
 import { closeDaemonStores, initDaemonStores } from "./stores.ts"
 import { handleSubscribe } from "./subscribe.ts"
 import { TabCloseBroker } from "./tab-close-broker.ts"
+import { TaskDeltaTracker } from "./task-delta.ts"
 
 export {
   blockingRpcNames,
@@ -253,8 +254,11 @@ async function startOwnedServer(
     orch.listTasks().map((task) => task.repo),
     defaultRepoIdsPath(options.homeDir),
   )
+  const taskDeltas = new TaskDeltaTracker()
   const unsubscribeStore = orch.subscribeTasks((snapshot) => {
-    bus.publish("task.snapshot", { tasks: snapshot.map(serializeTask) })
+    const { state, delta } = taskDeltas.next(snapshot.map(serializeTask))
+    bus.publish("task.snapshot", state)
+    broadcast(clients, { type: "event", name: "task.delta", payload: delta })
     scheduleSweep()
   })
   resources.defer(unsubscribeStore)
