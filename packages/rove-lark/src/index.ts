@@ -1,13 +1,11 @@
 import type { ChatConnectorModule } from "@sma1lboy/rove-core/connectors/chat-connector.ts"
-import { runLarkCli } from "./cli.ts"
-import { connectLark } from "./connect.ts"
 import { createLarkConnector } from "./connector.ts"
 import { DEFAULT_TONE, LarkStore } from "./store.ts"
 
 const lark: ChatConnectorModule = {
   id: "lark",
   createConnector: createLarkConnector,
-  runCli: runLarkCli,
+  runCli: async (argv) => (await import("./cli.ts")).runLarkCli(argv),
   status() {
     const store = new LarkStore()
     const config = store.readConfig()
@@ -25,6 +23,7 @@ const lark: ChatConnectorModule = {
   },
   disconnect: () => new LarkStore().clearConfig(),
   connect: async () => {
+    const { connectLark } = await import("./connect.ts")
     const out = await connectLark(new LarkStore(), { interactive: false })
     return out.ok ? { ok: true } : { ok: false, message: out.message }
   },
