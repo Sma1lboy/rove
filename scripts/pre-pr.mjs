@@ -8,6 +8,7 @@ import { fileURLToPath } from "node:url"
 import { CLIENTS } from "../.changeset/changelog.mjs"
 import { createPrePrCache, parseTypecheckPackages } from "./pre-pr-cache.mjs"
 import { WINDOWS_HARNESS, buildHeavyJobs } from "./pre-pr-suites.mjs"
+import { runDualTypecheck } from "./pre-pr-typecheck.mjs"
 import {
   ALWAYS,
   aiAttribution,
@@ -186,6 +187,7 @@ const SCRIPT_TESTS = [
   "scripts/ui-evidence.test.mjs",
   "scripts/pre-pr.test.mjs",
   "scripts/pre-pr-cache.test.mjs",
+  "scripts/pre-pr-typecheck.test.mjs",
   "scripts/web-ui-gate.test.mjs",
   "scripts/comment-gate.test.mjs",
   "scripts/next-version.test.mjs",
@@ -231,17 +233,27 @@ function packageTestJob(name, manifests, cache) {
   return cachedJob(cache, `${name} tests`, "pkg-test", name, cmds)
 }
 
-function typecheckJob(typecheckArgs, cache) {
+function typecheckJob(typecheckArgs, manifests, cache) {
   const pkgs = parseTypecheckPackages(typecheckArgs)
-  if (!cache?.enabled || pkgs.length === 0) return job("typecheck", [bun(typecheckArgs)])
-  const { missed, keys } = cache.typecheckPlan(pkgs)
-  if (missed.length === 0) return async () => record("typecheck", true, Date.now(), null, "cached")
-  const filteredArgs = [...missed.flatMap((pkg) => ["--filter", pkg]), "typecheck"]
-  const inner = job("typecheck", [bun(filteredArgs)])
+  if (pkgs.length === 0) return job("typecheck", [bun(typecheckArgs)])
+  const plan = cache?.enabled ? cache.typecheckPlan(pkgs) : { missed: pkgs, keys: new Map() }
+  if (plan.missed.length === 0) return async () => record("typecheck", true, Date.now(), null, "cached")
   return async () => {
-    const ok = await inner()
-    for (const pkg of missed) cache.record(`typecheck:${pkg}`, keys.get(pkg), ok)
-    return ok
+    const start = Date.now()
+    const log = join(LOGS, "typecheck.log")
+    const out = createWriteStream(log)
+    const perPkg = await runDualTypecheck({
+      root: ROOT,
+      manifests,
+      pkgs: plan.missed,
+      logWriter: (text) => out.write(text),
+    })
+    await new Promise((r) => out.end(r))
+    const allOk = perPkg.every((r) => r.ok)
+    if (cache?.enabled) {
+      for (const r of perPkg) cache.record(`typecheck:${r.pkgName}`, plan.keys.get(r.pkgName), r.ok)
+    }
+    return record("typecheck", allOk, start, log)
   }
 }
 
@@ -391,7 +403,7 @@ async function main() {
   let buildPromise = null
 
   if (!opts.quick && sdkOk) {
-    p.add(typecheckJob(typecheckArgs, cache))
+    p.add(typecheckJob(typecheckArgs, manifests, cache))
     if (opts.full) {
       buildPromise = job("build", [buildCmd])()
     } else if (!distro) {

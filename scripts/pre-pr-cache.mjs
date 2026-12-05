@@ -104,12 +104,13 @@ export function computeEnvFingerprint(root, env = process.env, toolVersions = nu
       "packages/rove/node_modules/typescript/package.json",
       "node_modules/typescript/package.json",
     ])
+  const tsgoVer = toolVersions?.tsgo ?? readPkgVersion(root, ["node_modules/@typescript/native-preview/package.json"])
   const biomeVer = toolVersions?.biome ?? readPkgVersion(root, ["node_modules/@biomejs/biome/package.json"])
   const baseSha = toolVersions?.baseSha ?? runGit(root, ["rev-parse", "--verify", `origin/${base}`]).trim()
   const mergeBase = toolVersions?.mergeBase ?? runGit(root, ["merge-base", `origin/${base}`, "HEAD"]).trim()
   const h = createHash("sha256")
   h.update(`${CACHE_SCHEMA}\0${process.platform}\0${process.arch}\0${process.version}\0`)
-  h.update(`bun:${bunVer}\0tsc:${tscVer}\0biome:${biomeVer}\0`)
+  h.update(`bun:${bunVer}\0tsc:${tscVer}\0tsgo:${tsgoVer}\0biome:${biomeVer}\0`)
   h.update(`base:${base}:${baseSha}\0mergeBase:${mergeBase}\0`)
   for (const k of ENV_KEYS) h.update(`${k}=${env[k] ?? ""}\0`)
   for (const rel of [
@@ -119,6 +120,7 @@ export function computeEnvFingerprint(root, env = process.env, toolVersions = nu
     "scripts/pre-pr-checks.mjs",
     "scripts/pre-pr-cache.mjs",
     "scripts/pre-pr-suites.mjs",
+    "scripts/pre-pr-typecheck.mjs",
   ]) {
     h.update(`${rel}:${sha256File(join(root, rel))}\0`)
   }

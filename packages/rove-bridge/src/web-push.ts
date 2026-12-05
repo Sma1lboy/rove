@@ -110,7 +110,7 @@ export async function sendPush(
       TTL: String(24 * 60 * 60),
       Urgency: "high",
     },
-    body,
+    body: body as BodyInit,
     signal: AbortSignal.timeout(10_000),
   })
   return res.status

@@ -87,7 +87,7 @@ export async function serveWebFile(web: WebRoot, req: Request): Promise<Response
     return new Response(req.method === "HEAD" ? null : file, { headers })
   }
   headers["Content-Encoding"] = "gzip"
-  return new Response(req.method === "HEAD" ? null : await gzipFile(path), { headers })
+  return new Response(req.method === "HEAD" ? null : ((await gzipFile(path)) as BodyInit), { headers })
 }
 
 function acceptsGzip(header: string): boolean {

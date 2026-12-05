@@ -164,7 +164,7 @@ export class LocalProxySockets {
       }
       for (const queued of conn.pending.splice(0)) {
         try {
-          upstream.send(queued)
+          upstream.send(queued as string | BufferSource)
         } catch {
           this.close(ws, 1011, "upstream flush failed")
           return

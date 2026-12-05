@@ -179,7 +179,7 @@ async function send(argv: string[]): Promise<void> {
     kind: values.kind ?? "notify",
     ...(values.image ? { images: values.image.map((file) => readFileSync(file).toString("base64")) } : {}),
   })
-  const res = await fetch(url, { method: "POST", body })
+  const res = await fetch(url, { method: "POST", body: body as BodyInit })
   const answer = (await res.text()).trim()
   console.log(`${res.status} ${answer}`)
   if (res.status !== 202) process.exitCode = 1
