@@ -1,0 +1,388 @@
+import { spawn, spawnSync } from "node:child_process"
+import { randomUUID } from "node:crypto"
+import { closeSync, fstatSync, statSync, writeSync } from "node:fs"
+import type { Readable, Writable } from "node:stream"
+import { StringDecoder } from "node:string_decoder"
+import { isatty } from "node:tty"
+import { type AutomationEnvPolicy, parseAutomationEnvPolicy } from "./automation-env.ts"
+import { KittyTransmits } from "./kitty-transmits.ts"
+import { HANDOFF_FAILED, HANDOFF_UNSUPPORTED } from "./protocol.ts"
+import type { PtyChild, PtyExit, PtyHandoffSource } from "./pty-driver.ts"
+import type { PtySessionState } from "./pty-host-types.ts"
+import { DEFAULT_TERMINAL_COLORS, parseTerminalDefaultColors } from "./terminal-colors.ts"
+import { freshModeTrack, normalizeTerminalModes } from "./terminal-modes.ts"
+
+export const HANDOFF_FDS_ENV = "ROVE_PTY_HANDOFF_FDS"
+const CONTROL_FD = 3
+const FIRST_MASTER_FD = 4
+const PREPARE_TIMEOUT_MS = 20_000
+const SNAPSHOT_TIMEOUT_MS = 20_000
+const READY_TIMEOUT_MS = 20_000
+const EXIT_POLL_MS = 1000
+const EXIT_DRAIN_MS = 200
+const WRITE_RETRY_MS = 10
+
+export interface HandoffSession {
+  readonly key: string
+  readonly generation: string
+  readonly pid: number
+  readonly slavePath: string
+  readonly cwd: string
+  readonly command: readonly string[]
+  readonly envPolicy?: AutomationEnvPolicy
+  readonly launchFile?: string
+  readonly cols: number
+  readonly rows: number
+  readonly title: string
+  readonly totalBytes: number
+  readonly ringB64: string
+  readonly ringModes: unknown
+  readonly modes: unknown
+  readonly defaultColors: unknown
+}
+
+export interface HandoffCandidate {
+  readonly session: PtySessionState
+  readonly fd: number
+  readonly slavePath: string
+  readonly source: PtyHandoffSource
+}
+
+type ControlMessage =
+  | { readonly t: "prepared"; readonly pid: number }
+  | { readonly t: "snapshot"; readonly sessions: readonly HandoffSession[] }
+  | { readonly t: "ready"; readonly pid: number }
+  | { readonly t: "error"; readonly message: string }
+
+export function handoffError(name: string, message: string, extra: Record<string, unknown> = {}): Error {
+  return Object.assign(new Error(`${name}: ${message}`), { name, ...extra })
+}
+
+function slavePathOf(pid: number): string | null {
+  const tty = spawnSync("ps", ["-o", "tty=", "-p", String(pid)], { encoding: "utf8" }).stdout?.trim()
+  return tty && !tty.startsWith("?") ? `/dev/${tty}` : null
+}
+
+export function handoffCandidate(session: PtySessionState): HandoffCandidate | string {
+  const source = session.proc?.handoff
+  const pid = session.proc?.pid
+  if (!source || !pid) return `${session.key}: its PTY driver cannot expose a raw master fd`
+  const slavePath = source.slavePath ?? slavePathOf(pid)
+  if (!slavePath) return `${session.key}: pid ${pid} has no controlling terminal`
+  let slaveRdev: number
+  try {
+    slaveRdev = statSync(slavePath).rdev
+  } catch {
+    return `${session.key}: cannot stat ${slavePath}`
+  }
+  for (const fd of source.fds) {
+    try {
+      if (fstatSync(fd).rdev !== slaveRdev) return { session, fd, slavePath, source }
+    } catch {}
+  }
+  return `${session.key}: no master fd found for ${slavePath}`
+}
+
+export function toHandoffSession(candidate: HandoffCandidate): HandoffSession {
+  const { session } = candidate
+  return {
+    key: session.key,
+    generation: session.generation,
+    pid: session.proc?.pid ?? 0,
+    slavePath: candidate.slavePath,
+    cwd: session.cwd,
+    command: [...session.command],
+    ...(session.envPolicy ? { envPolicy: session.envPolicy } : {}),
+    ...(session.launchFile ? { launchFile: session.launchFile } : {}),
+    cols: session.cols,
+    rows: session.rows,
+    title: session.title,
+    totalBytes: session.totalBytes,
+    ringB64: Buffer.concat(session.chunks).toString("base64"),
+    ringModes: session.ringModes.modes,
+    modes: session.modes.modes,
+    defaultColors: session.defaultColors,
+  }
+}
+
+export function fromHandoffSession(record: HandoffSession): PtySessionState {
+  const ring = Buffer.from(record.ringB64, "base64")
+  const kitty = new KittyTransmits()
+  kitty.push(ring)
+  const envPolicy = parseAutomationEnvPolicy(record.envPolicy)
+  return {
+    key: record.key,
+    generation: record.generation || randomUUID(),
+    cwd: record.cwd,
+    proc: null,
+    alive: false,
+    chunks: ring.byteLength > 0 ? [ring] : [],
+    bytes: ring.byteLength,
+    totalBytes: Math.max(record.totalBytes, ring.byteLength),
+    cols: record.cols,
+    rows: record.rows,
+    command: record.command,
+    ...(envPolicy ? { envPolicy } : {}),
+    ...(record.launchFile ? { launchFile: record.launchFile } : {}),
+    title: record.title,
+    titleCarry: "",
+    titleDecoder: new StringDecoder("utf8"),
+    colorQueryCarry: "",
+    defaultColors: parseTerminalDefaultColors(record.defaultColors) ?? DEFAULT_TERMINAL_COLORS,
+    modes: freshModeTrack(normalizeTerminalModes(record.modes)),
+    ringModes: freshModeTrack(normalizeTerminalModes(record.ringModes)),
+    kitty,
+    sinks: new Map(),
+    emulatorSinks: new Set(),
+    parked: false,
+    parkedScreenBytes: 0,
+    exit: null,
+    restored: false,
+    lastFreezeAtMs: 0,
+    frozenTotalBytes: record.totalBytes,
+  }
+}
+
+function pidAlive(pid: number): boolean {
+  try {
+    process.kill(pid, 0)
+    return true
+  } catch (err) {
+    return (err as NodeJS.ErrnoException).code !== "ESRCH"
+  }
+}
+
+export function adoptPtyChild(opts: {
+  readonly fd: number
+  readonly pid: number
+  readonly slavePath: string
+  readonly onData: (data: Uint8Array) => void
+}): PtyChild {
+  const { fd, pid, slavePath } = opts
+  let settle!: (exit: PtyExit) => void
+  const exited = new Promise<PtyExit>((resolve) => {
+    settle = resolve
+  })
+  let stopped = false
+  let pending: Buffer[] = []
+  let resizing: Promise<unknown> = Promise.resolve()
+  const reader = Bun.file(fd).stream().getReader()
+  const stop = (): void => {
+    if (stopped) return
+    stopped = true
+    clearInterval(poll)
+    void reader
+      .cancel()
+      .catch(() => {})
+      .finally(() => {
+        try {
+          closeSync(fd)
+        } catch {}
+      })
+  }
+  const finish = (): void => {
+    settle({ code: null, signal: null })
+  }
+  const poll = setInterval(() => {
+    if (pidAlive(pid)) return
+    clearInterval(poll)
+    setTimeout(finish, EXIT_DRAIN_MS)
+  }, EXIT_POLL_MS)
+  poll.unref?.()
+  void (async () => {
+    try {
+      for (;;) {
+        const { value, done } = await reader.read()
+        if (done) break
+        if (value) opts.onData(value)
+      }
+    } catch {}
+    if (!stopped) finish()
+  })()
+  const flush = (): void => {
+    while (pending.length > 0) {
+      const head = pending[0] as Buffer
+      let n: number
+      try {
+        n = writeSync(fd, head)
+      } catch (err) {
+        if ((err as NodeJS.ErrnoException).code !== "EAGAIN") {
+          pending = []
+          throw err
+        }
+        setTimeout(() => {
+          try {
+            flush()
+          } catch {}
+        }, WRITE_RETRY_MS)
+        return
+      }
+      if (n < head.byteLength) pending[0] = head.subarray(n)
+      else pending.shift()
+    }
+  }
+  return {
+    pid,
+    exited,
+    write(data) {
+      if (stopped) throw new Error("pty released")
+      const idle = pending.length === 0
+      pending.push(Buffer.from(data, "utf8"))
+      if (idle) flush()
+    },
+    resize(cols, rows) {
+      resizing = resizing.then(
+        () =>
+          new Promise<void>((resolve) => {
+            const proc = spawn("sh", ["-c", 'stty rows "$1" cols "$2" < "$0"', slavePath, String(rows), String(cols)], {
+              stdio: "ignore",
+            })
+            proc.once("exit", () => resolve())
+            proc.once("error", () => resolve())
+          }),
+      )
+    },
+    close: stop,
+    kill(signal) {
+      process.kill(pid, signal)
+    },
+    handoff: { fds: [fd], slavePath, release: stop },
+  }
+}
+
+async function* controlMessages(source: AsyncIterable<Uint8Array | string>): AsyncGenerator<ControlMessage> {
+  const decoder = new StringDecoder("utf8")
+  let buf = ""
+  for await (const chunk of source) {
+    buf += typeof chunk === "string" ? chunk : decoder.write(Buffer.from(chunk))
+    for (let nl = buf.indexOf("\n"); nl >= 0; nl = buf.indexOf("\n")) {
+      const line = buf.slice(0, nl)
+      buf = buf.slice(nl + 1)
+      if (line.trim()) yield JSON.parse(line) as ControlMessage
+    }
+  }
+}
+
+function nextMessage(
+  messages: AsyncIterator<ControlMessage>,
+  timeoutMs: number,
+  what: string,
+  gone?: Promise<string>,
+): Promise<ControlMessage> {
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const race: Promise<ControlMessage>[] = [
+    messages.next().then((r) => {
+      if (r.done) throw new Error(`control channel closed while waiting for ${what}`)
+      if (r.value.t === "error") throw new Error(`successor reported: ${r.value.message}`)
+      return r.value
+    }),
+    new Promise<never>((_, reject) => {
+      timer = setTimeout(() => reject(new Error(`no ${what} within ${timeoutMs}ms`)), timeoutMs)
+    }),
+  ]
+  if (gone) race.push(gone.then((why) => Promise.reject(new Error(`successor ${why} before ${what}`))))
+  return Promise.race(race).finally(() => clearTimeout(timer))
+}
+
+export interface HandOffOptions {
+  readonly command: readonly string[]
+  readonly candidates: readonly HandoffCandidate[]
+  readonly commit: () => readonly HandoffSession[]
+  readonly env?: NodeJS.ProcessEnv
+  readonly log?: (event: string, message: string) => void
+  readonly prepareTimeoutMs?: number
+  readonly readyTimeoutMs?: number
+}
+
+export async function handOffToSuccessor(opts: HandOffOptions): Promise<{ pid: number; sessions: number }> {
+  if (process.platform === "win32") throw handoffError(HANDOFF_UNSUPPORTED, "live handoff needs POSIX PTYs")
+  const [file, ...args] = opts.command
+  if (!file) throw handoffError(HANDOFF_FAILED, "no successor command")
+  const fds = opts.candidates.map((c) => c.fd)
+  const child = spawn(file, args, {
+    stdio: ["ignore", "inherit", "inherit", "pipe", ...fds],
+    detached: true,
+    env: { ...(opts.env ?? process.env), [HANDOFF_FDS_ENV]: String(fds.length) },
+  })
+  const control = child.stdio[3] as (Readable & Writable) | null
+  const gone = new Promise<string>((resolve) => {
+    child.once("exit", (code, signal) => resolve(`exited (${signal ?? `code ${code}`})`))
+    child.once("error", (err) => resolve(`failed to start (${err.message})`))
+  })
+  let committed = false
+  try {
+    if (!control) throw new Error("successor has no control channel")
+    const messages = controlMessages(control)
+    const prepared = await nextMessage(messages, opts.prepareTimeoutMs ?? PREPARE_TIMEOUT_MS, "prepared", gone)
+    if (prepared.t !== "prepared") throw new Error(`expected prepared, got ${prepared.t}`)
+    committed = true
+    const sessions = opts.commit()
+    control.write(`${JSON.stringify({ t: "snapshot", sessions } satisfies ControlMessage)}\n`)
+    const ready = await nextMessage(messages, opts.readyTimeoutMs ?? READY_TIMEOUT_MS, "ready", gone)
+    if (ready.t !== "ready") throw new Error(`expected ready, got ${ready.t}`)
+    opts.log?.("handoff", `pid ${ready.pid} took over ${sessions.length} live session(s)`)
+    return { pid: ready.pid, sessions: sessions.length }
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err)
+    if (!committed) {
+      try {
+        child.kill("SIGKILL")
+      } catch {}
+    }
+    opts.log?.("handoff", `${committed ? "failed after commit" : "aborted, still serving"}: ${message}`)
+    throw handoffError(HANDOFF_FAILED, message, { committed })
+  } finally {
+    control?.destroy()
+    child.unref()
+  }
+}
+
+export interface IncomingHandoff {
+  receive(): Promise<Array<{ readonly record: HandoffSession; readonly fd: number }>>
+  ready(): void
+  fail(err: unknown): void
+}
+
+export function takeIncomingHandoff(env: NodeJS.ProcessEnv = process.env): IncomingHandoff | null {
+  const raw = env[HANDOFF_FDS_ENV]
+  if (raw === undefined) return null
+  Reflect.deleteProperty(env, HANDOFF_FDS_ENV)
+  const count = Number(raw)
+  const send = (msg: ControlMessage): void => {
+    writeSync(CONTROL_FD, `${JSON.stringify(msg)}\n`)
+  }
+  const messages = controlMessages(Bun.file(CONTROL_FD).stream() as unknown as AsyncIterable<Uint8Array>)
+  const done = (): void => {
+    void messages.return(undefined).finally(() => {
+      try {
+        closeSync(CONTROL_FD)
+      } catch {}
+    })
+  }
+  return {
+    async receive() {
+      if (!Number.isInteger(count) || count < 0) throw new Error(`bad ${HANDOFF_FDS_ENV}=${raw}`)
+      for (let i = 0; i < count; i++) {
+        if (!isatty(FIRST_MASTER_FD + i)) throw new Error(`inherited fd ${FIRST_MASTER_FD + i} is not a terminal`)
+      }
+      send({ t: "prepared", pid: process.pid })
+      const msg = await nextMessage(messages, SNAPSHOT_TIMEOUT_MS, "snapshot")
+      if (msg.t !== "snapshot") throw new Error(`expected snapshot, got ${msg.t}`)
+      if (msg.sessions.length !== count)
+        throw new Error(`snapshot has ${msg.sessions.length} sessions for ${count} fds`)
+      return msg.sessions.map((record, i) => ({ record, fd: FIRST_MASTER_FD + i }))
+    },
+    ready() {
+      try {
+        send({ t: "ready", pid: process.pid })
+      } catch {}
+      done()
+    },
+    fail(err) {
+      try {
+        send({ t: "error", message: err instanceof Error ? err.message : String(err) })
+      } catch {}
+      done()
+    },
+  }
+}

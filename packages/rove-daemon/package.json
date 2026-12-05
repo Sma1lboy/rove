@@ -104,6 +104,7 @@
     "./daemon/pty-live-hold": "./src/daemon/pty-live-hold.ts",
     "./daemon/pty-observability": "./src/daemon/pty-observability.ts",
     "./daemon/pty-server": "./src/daemon/pty-server.ts",
+    "./daemon/pty-handoff": "./src/daemon/pty-handoff.ts",
     "./daemon/pty-termination": "./src/daemon/pty-termination.ts",
     "./daemon/quota-usage-cache": "./src/daemon/quota-usage-cache.ts",
     "./daemon/runtime": "./src/daemon/runtime.ts",

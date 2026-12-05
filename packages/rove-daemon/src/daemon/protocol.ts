@@ -219,6 +219,7 @@ export type DaemonRequestName =
   | "pty.rename"
   | "pty.peek"
   | "pty.warm"
+  | "pty.handoff"
   | "spawn.detached"
 
 export const BLOCKING_RPCS: ReadonlySet<DaemonRequestName> = new Set<DaemonRequestName>([
@@ -260,6 +261,12 @@ export interface DaemonError {
 export const PTY_STOP_REFUSED = "PtyStopRefused"
 
 export const PTY_WRITE_FAILED = "PtyWriteFailed"
+
+export const HANDOFF_UNSUPPORTED = "HANDOFF_UNSUPPORTED"
+
+export const HANDOFF_IN_PROGRESS = "HANDOFF_IN_PROGRESS"
+
+export const HANDOFF_FAILED = "HANDOFF_FAILED"
 
 export type { SerializedTask } from "./serialized-task-shape.ts"
 

@@ -1,8 +1,17 @@
 import { logDaemonError } from "./crash-log.ts"
-import type { DaemonFrame, PtyPeekResult } from "./protocol.ts"
+import { type DaemonFrame, HANDOFF_UNSUPPORTED, type PtyPeekResult } from "./protocol.ts"
 import { PtyChildController } from "./pty-child-controller.ts"
 import { shouldFreeze } from "./pty-freeze-policy.ts"
 import { type FrozenPtySession, freezeSession, thawSession } from "./pty-freeze-store.ts"
+import {
+  type HandoffCandidate,
+  type HandoffSession,
+  adoptPtyChild,
+  fromHandoffSession,
+  handoffCandidate,
+  handoffError,
+  toHandoffSession,
+} from "./pty-handoff.ts"
 import type { PtyAttachResult, PtyHostOptions, PtySessionState, PtySink, PtySpawnSpec } from "./pty-host-types.ts"
 import {
   type PtyHostStats,
@@ -70,6 +79,7 @@ export class PtyHost {
         this.maybeFreeze(session)
       },
       onExit: (session, exit) => {
+        if (session.handedOff) return
         const frame: DaemonFrame = {
           type: "event",
           name: "pty.exit",
@@ -323,6 +333,44 @@ export class PtyHost {
     }
     if (restoredCount > 0) this.opts.log?.("pty", `restored ${restoredCount} frozen session(s) from disk`)
     return restoredCount
+  }
+
+  handoffCandidates(): HandoffCandidate[] {
+    const candidates: HandoffCandidate[] = []
+    for (const session of this.sessions.values()) {
+      if (!session.alive) continue
+      const candidate = handoffCandidate(session)
+      if (typeof candidate === "string") throw handoffError(HANDOFF_UNSUPPORTED, candidate)
+      candidates.push(candidate)
+    }
+    return candidates
+  }
+
+  endWarmSpare(): Promise<void> {
+    return this.warmSpare.end()
+  }
+
+  releaseForHandoff(candidates: readonly HandoffCandidate[]): HandoffSession[] {
+    return candidates.map((candidate) => {
+      const { session } = candidate
+      candidate.source.release()
+      session.handedOff = true
+      session.closedByRequest = true
+      this.sessions.delete(session.key)
+      return toHandoffSession(candidate)
+    })
+  }
+
+  adoptHandedOff(entries: readonly { readonly record: HandoffSession; readonly fd: number }[]): void {
+    for (const { record, fd } of entries) {
+      const session = fromHandoffSession(record)
+      this.childController.adopt(session, (onData) =>
+        adoptPtyChild({ fd, pid: record.pid, slavePath: record.slavePath, onData }),
+      )
+      this.sessions.set(record.key, session)
+      this.opts.onSessionStart?.()
+    }
+    if (entries.length > 0) this.opts.log?.("pty", `adopted ${entries.length} live session(s) from the previous host`)
   }
 
   private respawn(session: PtySessionState, spec: PtySpawnSpec): void {
