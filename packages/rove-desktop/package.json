@@ -6,7 +6,6 @@
   "license": "MIT",
   "main": "dist/main.js",
   "scripts": {
-    "native:preview": "bun scripts/native-preview.ts",
     "build": "bun scripts/build.ts",
     "test": "bun test test",
     "start": "bun run build && electron .",
