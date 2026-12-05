@@ -19,7 +19,7 @@ const ENV_KEYS = [
   "LC_ALL",
   "LANG",
 ]
-const LINT_PREFIXES = [
+export const LINT_PREFIXES = [
   "docs/",
   "packages/rove/",
   "packages/rove-daemon/",
@@ -256,6 +256,7 @@ export function createPrePrCache(root, manifests, enabled, base = "main", precom
       clear: () => {},
       typecheckPlan: (pkgs) => ({ missed: pkgs, keys: new Map() }),
       recordTypecheck: () => {},
+      filePlan: () => ({ unseen: null, commit: () => {} }),
     }
   }
   const tree = precomputed?.tree ?? buildTreeIndex(root)
@@ -307,26 +308,6 @@ export function createPrePrCache(root, manifests, enabled, base = "main", precom
   }
 
   function keyFor(name, kind, target) {
-    if (kind === "lint") {
-      return hashScopedInputs(
-        tree,
-        envFp,
-        name,
-        (rel) => LINT_PREFIXES.some((p) => rel.startsWith(p)),
-        ["biome.json", "package.json"],
-      )
-    }
-    if (kind === "comment-gate") {
-      return hashScopedInputs(
-        tree,
-        envFp,
-        name,
-        (rel) =>
-          rel.startsWith("scripts/") ||
-          (rel.startsWith("packages/") && !rel.startsWith("packages/rove-plugin-sdk/")),
-        ["scripts/comment-gate.mjs"],
-      )
-    }
     if (kind === "no-silent-catch") {
       return hashScopedInputs(
         tree,
@@ -438,6 +419,22 @@ export function createPrePrCache(root, manifests, enabled, base = "main", precom
     return { missed, keys }
   }
 
+  function filePlan(name, match, configMatch) {
+    const files = tree.filter(([rel, val]) => val !== "deleted" && match(rel))
+    const cfg = hashScopedInputs(tree, envFp, name, configMatch)
+    let unseen = null
+    try {
+      const data = JSON.parse(readFileSync(entryFile(name), "utf8"))
+      if (data?.cfg === cfg) unseen = files.filter(([rel, val]) => data.files[rel] !== val).map(([rel]) => rel)
+    } catch {}
+    const commit = (ok) => {
+      if (!ok) return clear(name)
+      mkdirSync(cacheDir, { recursive: true })
+      writeFileSync(entryFile(name), `${JSON.stringify({ cfg, files: Object.fromEntries(files) })}\n`)
+    }
+    return { unseen, commit }
+  }
+
   function recordTypecheck(pkg, coarseKey, ok) {
     const name = `typecheck:${pkg}`
     const files = ok ? programFiles(pkg) : null
@@ -447,7 +444,7 @@ export function createPrePrCache(root, manifests, enabled, base = "main", precom
     writeFileSync(entryFile(name), `${JSON.stringify({ key, files, ok: true, passedAt: new Date().toISOString() })}\n`)
   }
 
-  return { enabled: true, keyFor, has, record, clear, typecheckPlan, recordTypecheck }
+  return { enabled: true, keyFor, has, record, clear, typecheckPlan, recordTypecheck, filePlan }
 }
 
 export async function createPrePrCacheAsync(root, manifests, enabled, base = "main") {

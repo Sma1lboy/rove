@@ -6,7 +6,7 @@ import { tmpdir } from "node:os"
 import { basename, dirname, join, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
 import { CLIENTS } from "../.changeset/changelog.mjs"
-import { createPrePrCacheAsync, parseTypecheckPackages } from "./pre-pr-cache.mjs"
+import { LINT_PREFIXES, createPrePrCacheAsync, parseTypecheckPackages } from "./pre-pr-cache.mjs"
 import {
   ALWAYS,
   aiAttribution,
@@ -185,6 +185,17 @@ function cachedJob(cache, name, kind, target, commands) {
   return async () => {
     const ok = await inner()
     if (key) cache.record(name, key, ok)
+    return ok
+  }
+}
+
+function incrementalJob(cache, name, match, configMatch, full, partial) {
+  const plan = cache?.enabled ? cache.filePlan(name, match, configMatch) : { unseen: null, commit: () => {} }
+  if (plan.unseen?.length === 0) return async () => record(name, true, Date.now(), null, "cached")
+  const inner = job(name, [plan.unseen && plan.unseen.length <= 400 ? partial(plan.unseen) : full])
+  return async () => {
+    const ok = await inner()
+    plan.commit(ok)
     return ok
   }
 }
@@ -377,8 +388,29 @@ async function main() {
   }
 
   p.add(cachedJob(cache, "agent text", "agent-text", null, [{ cmd: "node", args: ["scripts/agent-text-gate.mjs"] }]))
-  p.add(cachedJob(cache, "comment-free paths", "comment-gate", null, [bun(["scripts/comment-gate.mjs"])]))
-  p.add(cachedJob(cache, "lint", "lint", null, [bun(["run", "lint"])]))
+  p.add(
+    incrementalJob(
+      cache,
+      "comment-free paths",
+      (rel) => /^(packages|scripts)\//.test(rel) && !rel.startsWith("packages/rove-plugin-sdk/"),
+      (rel) => rel === "scripts/comment-gate.mjs",
+      bun(["scripts/comment-gate.mjs"]),
+      (files) => bun(["scripts/comment-gate.mjs", "--files", ...files]),
+    ),
+  )
+  p.add(
+    incrementalJob(
+      cache,
+      "lint",
+      (rel) => rel === "biome.json" || rel === "package.json" || LINT_PREFIXES.some((p) => rel.startsWith(p)),
+      (rel) => rel === "biome.json" || rel === "package.json" || rel.endsWith(".gitignore"),
+      bun(["run", "lint"]),
+      (files) => ({
+        cmd: join(ROOT, "node_modules", ".bin", process.platform === "win32" ? "biome.cmd" : "biome"),
+        args: ["check", "--config-path", "./biome.json", "--no-errors-on-unmatched", ...files],
+      }),
+    ),
+  )
   if (!opts.quick) p.add(cachedJob(cache, "script tests", "script-tests", null, [{ cmd: "node", args: SCRIPT_TESTS }]))
   p.add(cachedJob(cache, "no silent catch", "no-silent-catch", null, [{ cmd: "node", args: ["scripts/no-silent-catch.mjs"] }]))
   p.add(cachedJob(cache, "changeset frontmatter", "changeset-frontmatter", null, [bun(["scripts/check-changeset.mjs"])]))
