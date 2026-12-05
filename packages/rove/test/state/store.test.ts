@@ -43,6 +43,27 @@ afterEach(() => {
 })
 
 describe("loadStateFile", () => {
+  test("re-reads after every write, including an in-place rewrite by another process", () => {
+    writeDisk({ a: 1 })
+    expect(loadStateFile()).toEqual({ a: 1 })
+    expect(loadStateFile()).toBe(loadStateFile())
+    patchStateFile({ b: 2 })
+    expect(loadStateFile()).toEqual({ a: 1, b: 2 })
+    fs.writeFileSync(statePath(), JSON.stringify({ a: 30, b: 2 }), "utf8")
+    expect(loadStateFile()).toEqual({ a: 30, b: 2 })
+    fs.rmSync(statePath())
+    expect(loadStateFile()).toEqual({})
+  })
+
+  test("a returned snapshot can't be changed under the next caller", () => {
+    writeDisk({ a: { b: 1 } })
+    const first = loadStateFile() as { a: { b: number } }
+    expect(() => {
+      first.a.b = 2
+    }).toThrow()
+    expect(loadStateFile()).toEqual({ a: { b: 1 } })
+  })
+
   test("returns {} when the file does not exist", () => {
     expect(loadStateFile()).toEqual({})
   })
