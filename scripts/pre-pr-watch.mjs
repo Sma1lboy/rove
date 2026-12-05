@@ -83,3 +83,14 @@ export function watchPrePr(root, { debounceMs = 2000, maxLoad = 14, prePr = join
   console.log(`watch: pre-pr checks rerun ${debounceMs / 1000}s after the last edit; Ctrl-C or closing this terminal stops it`)
   tick()
 }
+
+export function cacheSummary(root, results, cacheable, { same }) {
+  const mine = results.filter((r) => cacheable.has(r.name))
+  const ran = mine.filter((r) => !r.cached).length
+  const pid = watcherPid(root)
+  const line =
+    ran === 0
+      ? `cache: all ${mine.length} cacheable checks matched the current tree by content hash${pid ? ` (watcher pid ${pid})` : ""}`
+      : `cache: ${ran} of ${mine.length} cacheable checks had no result for the current tree and ran here${pid ? ` (watcher pid ${pid} had not caught up)` : ""}`
+  return same ? line : `${line}; files changed during the run, so its results were not cached`
+}

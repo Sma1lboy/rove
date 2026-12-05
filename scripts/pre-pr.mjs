@@ -26,7 +26,7 @@ import {
 } from "./pre-pr-checks.mjs"
 import { WINDOWS_HARNESS, buildHeavyJobs, createPool, pool } from "./pre-pr-suites.mjs"
 import { runTypecheck } from "./pre-pr-typecheck.mjs"
-import { watchPrePr, watcherPid } from "./pre-pr-watch.mjs"
+import { cacheSummary, watchPrePr } from "./pre-pr-watch.mjs"
 import { wslDistro, wslScript } from "./pre-pr-wsl.mjs"
 import { validateUiEvidence } from "./ui-evidence.mjs"
 import { check as checkWebUi } from "./web-ui-gate.mjs"
@@ -470,7 +470,7 @@ async function main() {
   }
 
   await p.drain()
-  if (cache.enabled) console.log(cacheSummary(cache.flush()))
+  if (cache.enabled) console.log(cacheSummary(ROOT, results, CACHEABLE, cache.flush()))
   if (!opts.quick) {
     if (opts.full) for (const note of skippedNotes(touched)) console.log(`skip ${note}`)
     else
@@ -479,17 +479,6 @@ async function main() {
       )
   }
   finish()
-}
-
-function cacheSummary({ same }) {
-  const mine = results.filter((r) => CACHEABLE.has(r.name))
-  const ran = mine.filter((r) => !r.cached).length
-  const pid = watcherPid(ROOT)
-  const line =
-    ran === 0
-      ? `cache: all ${mine.length} cacheable checks matched the current tree by content hash${pid ? ` (watcher pid ${pid})` : ""}`
-      : `cache: ${ran} of ${mine.length} cacheable checks had no result for the current tree and ran here${pid ? ` (watcher pid ${pid} had not caught up)` : ""}`
-  return same ? line : `${line}; files changed during the run, so its results were not cached`
 }
 
 function finish() {
