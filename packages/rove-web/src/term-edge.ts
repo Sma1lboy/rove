@@ -108,7 +108,7 @@ export function createEdgeStrips(term: Terminal): EdgeStrips {
     if (!line) return
     const cellW = width / term.cols
     const family = term.options.fontFamily ?? "monospace"
-    const size = term.options.fontSize ?? 13
+    const size = term.options.fontSize ?? 15
     ctx.textBaseline = "middle"
     const cell = buffer.getNullCell()
     let font = ""

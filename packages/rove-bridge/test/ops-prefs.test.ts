@@ -147,13 +147,13 @@ describe("prefs.get", () => {
   test("font sizes default to 13, store only a changed size, and refuse one out of range", async () => {
     const { ops, s } = prefs({ "appearance.termFontSize": 400 })
     const initial = (await call(ops, "prefs.get")) as { prefs: State }
-    expect(initial.prefs).toMatchObject({ termFontSize: 13, uiFontSize: 13, railRowHeight: 32 })
+    expect(initial.prefs).toMatchObject({ termFontSize: 15, uiFontSize: 14, railRowHeight: 32 })
 
     await call(ops, "prefs.set", { key: "termFontSize", value: 16 })
     await call(ops, "prefs.set", { key: "uiFontSize", value: 15 })
     expect(s.state).toMatchObject({ "appearance.termFontSize": 16, "appearance.uiFontSize": 15 })
 
-    await call(ops, "prefs.set", { key: "uiFontSize", value: 13 })
+    await call(ops, "prefs.set", { key: "uiFontSize", value: 14 })
     expect(s.state["appearance.uiFontSize"]).toBeUndefined()
     await expect(call(ops, "prefs.set", { key: "uiFontSize", value: 40 })).rejects.toMatchObject({ code: "BAD_ARGS" })
   })
