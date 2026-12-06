@@ -155,7 +155,7 @@ rove weixin allow <user-id>
 rove weixin deny <user-id>
 rove weixin logout
 rove weixin send "text" [--file <path>] [--subject <text>] [--attach <path>]
-rove weixin agent [<task-id>]
+rove weixin agent [<task-id> [tab-N] | off]
 ```
 
 Control Rove and receive notifications from WeChat ([WeChat](./WEIXIN.md)).
