@@ -109,7 +109,7 @@ test("a take voice.send could not deliver comes back to the phone with its words
     name === "send" ? { delivered: false, reason: "tab is gone" } : {}) as BridgeApi["verb"]
   await voiceOps["voice.send"]?.run(
     { taskId: "t1", session: "take-2", wav: "00" },
-    { api: api(verb), notify: (event, data) => failed.resolve({ event, data }) },
+    { api: api(verb), notify: (event, data) => event !== "voice.stage" && failed.resolve({ event, data }) },
   )
   expect(await failed.promise).toEqual({
     event: "voice.sendFailed",
@@ -117,14 +117,27 @@ test("a take voice.send could not deliver comes back to the phone with its words
   })
 })
 
-test("a take voice.send delivered tells the phone it went out", async () => {
-  const told = Promise.withResolvers<unknown>()
+test("a take voice.send delivered marks its stages, then tells the phone it went out", async () => {
+  const told = Promise.withResolvers<void>()
+  const events: unknown[] = []
   const verb = (async (name: string) => (name === "send" ? { delivered: true } : {})) as BridgeApi["verb"]
   await voiceOps["voice.send"]?.run(
     { taskId: "t1", tabId: "tab-1", session: "take-3", wav: "00" },
-    { api: api(verb), notify: (event, data) => told.resolve({ event, data }) },
+    {
+      api: api(verb),
+      notify: (event, data) => {
+        events.push({ event, ...(data as object) })
+        if (event === "voice.sent") told.resolve()
+      },
+    },
   )
-  expect(await told.promise).toEqual({ event: "voice.sent", data: { taskId: "t1", tabId: "tab-1", session: "take-3" } })
+  await told.promise
+  const take = { taskId: "t1", tabId: "tab-1", session: "take-3" }
+  expect(events).toEqual([
+    { event: "voice.stage", ...take, stage: "recognizing", text: undefined },
+    { event: "voice.stage", ...take, stage: "typing", text: "heard" },
+    { event: "voice.sent", ...take },
+  ])
 })
 
 test("voice.takes reads the sidecar's recent takes with the shared token", async () => {

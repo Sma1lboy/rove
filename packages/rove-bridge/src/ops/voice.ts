@@ -201,22 +201,49 @@ const taken = new Set<string>()
 const TAKEN_MAX = 500
 const PREFIX_MAX = 100_000
 
+const PROGRESS_MS = 300
+
+function watchProgress(session: string, onStage: (stage: string, text: string) => void): () => void {
+  let seen = ""
+  let stopped = false
+  const tick = async () => {
+    if (stopped) return
+    const now = await post(`/progress?session=${encodeURIComponent(session)}`, undefined, false).catch(() => null)
+    if (!now || stopped) return
+    if (typeof now.stage === "string" && now.stage !== seen) {
+      seen = now.stage
+      onStage(now.stage, String(now.text ?? ""))
+    }
+    timer = setTimeout(tick, PROGRESS_MS)
+  }
+  let timer = setTimeout(tick, PROGRESS_MS)
+  return () => {
+    stopped = true
+    clearTimeout(timer)
+  }
+}
+
 async function sendTake(a: Args, { api, notify }: OpContext, prefix: string): Promise<void> {
   let said = ""
+  const stage = (name: string, text?: string) => notify?.("voice.stage", { ...target(a), stage: name, text })
   try {
+    stage("recognizing")
     const whole = a.wav !== undefined
     const vocabulary =
       whole || a.seq === 0
         ? { context: draftText(a.context), conversation: await conversation(a, api), language: language(a) }
         : {}
-    const body = whole
-      ? await post("/transcribe", { wav: a.wav, ...vocabulary })
-      : await post("/stream", { ...chunkArgs(a), final: true, ...vocabulary })
+    const stop = watchProgress(String(a.session), stage)
+    const body = await (whole
+      ? post("/transcribe", { wav: a.wav, session: a.session, ...vocabulary })
+      : post("/stream", { ...chunkArgs(a), final: true, ...vocabulary })
+    ).finally(stop)
     said = transcript(body).text.trim()
     if (!said) {
       notify?.("voice.sendFailed", { ...target(a), text: "", prefix, reason: "nothing was heard" })
       return
     }
+    stage("typing", said)
     const argv = [flag("task-id", taskId(a)), "--plain", flag("prompt", prefix ? `${prefix} ${said}` : said)]
     if (a.tabId !== undefined && a.tabId !== null) argv.push(flag("tab", tabId(a)))
     const res = await api.verb<{ delivered?: boolean; queued?: boolean; reason?: unknown; targetDetail?: unknown }>(
@@ -274,7 +301,7 @@ export const voiceOps: OpTable = {
     kind: "write",
     destructive: false,
     wraps:
-      "voice.transcribe (`wav`) or the last chunk of voice.stream (`seq` + `pcm`), then rove api send --plain, as tab.send; answers before either, then the requester gets the event `voice.sent`, or `voice.sendFailed` on a failure",
+      "voice.transcribe (`wav`) or the last chunk of voice.stream (`seq` + `pcm`), then rove api send --plain, as tab.send; answers before either, then the requester gets the event `voice.sent`, or `voice.sendFailed` on a failure; `voice.stage` events (recognizing, polishing with the recognized text, typing with the final text) mark the way",
     async run(a: Args, ctx) {
       taskId(a)
       if (a.tabId !== undefined && a.tabId !== null) tabId(a)

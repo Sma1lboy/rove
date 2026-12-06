@@ -11,11 +11,17 @@ import { PILL, PILL_BAR, PILL_HEARD, PILL_HINT, PILL_SLOT, PILL_STACK, PILL_WAVE
 import { words } from "../ui/term-composer.tsx"
 import { DICTATE_MAC as MAC, dictateCode, keyName, otherModifierHeld, recordingKey } from "./dictate-key.ts"
 import { useVoiceHosted } from "./dictation-button.tsx"
-import { Dictation, type DictationResult } from "./dictation.ts"
+import { Dictation, type DictationResult, type LandingStage, landed } from "./dictation.ts"
 import { voiceTouch } from "./this-browser.ts"
 
 const HOLD_MS = 300
 const DOUBLE_TAP_MS = 400
+const stageLabel = (stage?: string): string =>
+  stage === "polishing"
+    ? t("voice.stage.polishing")
+    : stage === "typing"
+      ? t("voice.stage.typing")
+      : t("voice.stage.recognizing")
 const BARS = Array.from({ length: 10 }, (_, i) => Math.sin((Math.PI * (i + 0.5)) / 10))
 
 async function sendTake(
@@ -93,10 +99,23 @@ export function CtrlDictation(props: {
   const view = useStore(d.view)
   const keyLabel = keyName(useStore(dictateCode))
   const [held, setHeld] = useState(false)
+  const [landing, setLanding] = useState<LandingStage | null>(null)
+  const landingFor = useRef("")
   const finish = async () => {
     await started.current
     const to = latest.current.to
-    await deliver(await d.stop(to ? async () => ({ ...to, prefix: "" }) : undefined))
+    const said = d.view.get().partial
+    const result = await d.stop(to ? async () => ({ ...to, prefix: "" }) : undefined)
+    if (result?.session) {
+      landingFor.current = result.session
+      const session = result.session
+      setLanding({ stage: "recognizing", text: said })
+      await landed(client, session, (now) => {
+        if (landingFor.current === session) setLanding((was) => ({ stage: now.stage, text: now.text || was?.text }))
+      })
+      if (landingFor.current === result.session) setLanding(null)
+    }
+    await deliver(result)
   }
   const drop = () => void started.current.then(() => d.cancel())
   const actions = useRef({ finish, drop })
@@ -182,14 +201,16 @@ export function CtrlDictation(props: {
     }
   }, [active, hosted, d])
 
-  const live = view.phase === "recording" || view.phase === "transcribing"
   const recording = view.phase === "recording"
-  const heard = view.partial.trim()
+  const busy = recording || view.phase === "transcribing"
+  const live = busy || landing !== null
+  const heard = (busy ? view.partial : (landing?.text ?? "")).trim()
   const pill = (
     <output className={PILL} aria-label={recording ? undefined : t("voice.working")}>
       {!recording ? (
-        <span className="px-2 text-muted">
+        <span className="flex items-center gap-1.5 px-2 text-meta text-muted">
           <Dots />
+          {stageLabel(landing?.stage)}
         </span>
       ) : held ? (
         <PillWave level={view.level} seconds={view.seconds} />
