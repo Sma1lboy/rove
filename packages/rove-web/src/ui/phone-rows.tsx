@@ -1,4 +1,4 @@
-import { IconApps, IconClock, IconFilter2, IconPlug, IconTerminal2 } from "@tabler/icons-react"
+import { IconApps, IconClock, IconFilter2, IconPlug, IconPlus, IconTerminal2 } from "@tabler/icons-react"
 import type { ComponentProps, MouseEvent, ReactNode } from "react"
 import { Chevron } from "./chevron.tsx"
 import { CountBadge, GlassButton } from "./nav-button.tsx"
@@ -83,12 +83,12 @@ export function PhoneGroupHead(props: {
           {props.add && (
             <button
               type="button"
-              className={`${HEAD_ACTION} font-sans text-display`}
+              className={HEAD_ACTION}
               aria-label={props.add.label}
               data-group-add
               onClick={props.add.onClick}
             >
-              +
+              <IconPlus className="size-4" stroke={2} aria-hidden="true" />
             </button>
           )}
         </span>

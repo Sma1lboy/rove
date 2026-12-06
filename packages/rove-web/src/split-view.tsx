@@ -19,11 +19,12 @@ import {
   splitMenu,
 } from "./split-actions.tsx"
 import { acknowledgePaneFocus, useSplitAttention } from "./split-attention-store.ts"
-import { ALERT_GLYPH, visiblePaneRing } from "./split-attention.ts"
+import { ALERT_MARK, visiblePaneRing } from "./split-attention.ts"
 import { type LeafBox, cycleLeaf, isSplit, layoutSplit, leafNames } from "./split-model.ts"
 import { useStore } from "./store.ts"
 import type { EngineExit } from "./term-notice.tsx"
 import { TerminalView } from "./terminal-view.tsx"
+import { Mark } from "./ui/glyph.tsx"
 import { SPLIT, splitAlertRing, splitAlertWash, splitLeafClass, splitName } from "./ui/shell.ts"
 
 const hasTab = (model: AppModel): boolean => selectedTab(model) !== null
@@ -192,7 +193,7 @@ export function SplitPane({ model, taskId, tab }: { model: AppModel; taskId: str
                 title={ring ? t(`workspace.paneAlert.${ring.kind}`) : undefined}
                 onContextMenu={(e) => openMenu(e, splitMenu(model, taskId, tab, box.id))}
               >
-                {ring && <span aria-hidden="true">{ALERT_GLYPH[ring.kind]}</span>}
+                {ring && <Mark is={ALERT_MARK[ring.kind]} />}
                 <span>{names.get(box.id)}</span>
               </span>
             )}

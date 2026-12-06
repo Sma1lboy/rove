@@ -62,4 +62,4 @@ export const PROJECT_TOGGLE = `group/toggle ${PROJECT_BUTTON}`
 export const projectChevron = (folded: boolean): string =>
   folded ? "" : "opacity-0 group-hover/head:opacity-100 group-focus-visible/toggle:opacity-100 touch:opacity-100"
 export const PROJECT_TOOLS = "-mr-[4.5px] ml-auto flex shrink-0 items-center narrow:-mr-0.5"
-export const PROJECT_ADD = `flex size-5 shrink-0 items-center justify-center cursor-pointer rounded-xs border-none bg-transparent text-muted opacity-0 [font:400_var(--fs-display)/1_var(--sans)] group-hover/head:opacity-100 hover:bg-hover hover:text-ink focus-visible:opacity-100 touch:opacity-100 ${HIT}`
+export const PROJECT_ADD = `flex size-5 shrink-0 items-center justify-center cursor-pointer rounded-xs border-none bg-transparent text-muted opacity-0 group-hover/head:opacity-100 hover:bg-hover hover:text-ink focus-visible:opacity-100 touch:opacity-100 ${HIT}`
