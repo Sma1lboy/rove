@@ -1,6 +1,9 @@
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs"
+import { tmpdir } from "node:os"
+import { join } from "node:path"
 import { RowStatusStore } from "@sma1lboy/rove-daemon/daemon/row-status-store"
 import type { DaemonHandlerContext } from "@sma1lboy/rove-daemon/daemon/server"
-import { afterEach, describe, expect, it } from "vitest"
+import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest"
 import { TASK, dispatch, fakeCtx } from "./handler-test-context.ts"
 
 interface Reply {
@@ -141,6 +144,21 @@ describe("panel.show", () => {
     const { ctx, rec } = harness()
     await expect(dispatch("panel.show", { taskId: "t1", ...payload }, ctx)).rejects.toThrow(message)
     expect(rec.published).toEqual([])
+  })
+
+  it("a file shown in Files is pushed again as a reload when it changes on disk", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "rove-panel-"))
+    onTestFinished(() => rmSync(dir, { recursive: true, force: true }))
+    writeFileSync(join(dir, "report.html"), "<p>one</p>")
+    const { ctx, rec } = fakeCtx({
+      getTask: (id: string) => (id === "t1" ? { ...TASK, worktreePath: dir } : undefined),
+    })
+    await dispatch("panel.show", { taskId: "t1", view: "files", path: "report.html" }, ctx)
+    const shows = () => rec.published.filter((e) => e.channel === "panel.show").map((e) => e.payload)
+    writeFileSync(join(dir, "report.html"), "<p>two</p>")
+    await vi.waitFor(() => expect(shows().length).toBeGreaterThan(1), { timeout: 3000 })
+    expect(shows()[1]).toMatchObject({ taskId: "t1", view: "files", path: "report.html", reload: true })
+    await dispatch("panel.show", { taskId: "t1", view: "diff" }, ctx)
   })
 
   it("an unknown task is an error", async () => {

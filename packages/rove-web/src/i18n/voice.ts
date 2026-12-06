@@ -29,7 +29,7 @@ export const en = {
       why: {
         off: "Dictation is off in this browser. Saved here only; other browsers keep their own choice.",
         insecure: "This page is not https or localhost, so the browser blocks the microphone.",
-        noService: "The computer Rove runs on has no voice service set up. Pick On this Mac or Cloud above.",
+        noService: "The computer Rove runs on has no voice service set up. Turn Dictation on above.",
         touch:
           "This browser reports a touch screen, so it gets hold-to-talk and no key dictation. Choose On for the keyboard.",
         ready: "Ready: the mic shows and {key} dictates.",
@@ -105,6 +105,7 @@ export const en = {
       starting: "Starting…",
       localTitle: "Whisper large-v3",
       localHint: "Runs on this Mac's GPU, about 3.5 GB to download. Audio never leaves the Mac.",
+      localUnsupported: "On-device dictation needs an Apple Silicon Mac. Use Cloud on this computer.",
       install: "Install",
       installing: "Installing…",
       installed: "Installed, about 4 GB on disk.",
@@ -158,7 +159,7 @@ export const zh: typeof en = {
       why: {
         off: "这个浏览器关掉了语音输入。只存在这个浏览器里，别的浏览器各自设置。",
         insecure: "这个页面不是 https 或 localhost，浏览器不给用麦克风。",
-        noService: "Rove 所在的电脑没有设置语音服务，请在上面选「本机」或「云端」。",
+        noService: "Rove 所在的电脑没有设置语音服务，请先在上面打开语音输入。",
         touch: "这个浏览器报告自己是触屏，所以只有按住说话，没有按键口述。选「开」就能用键盘。",
         ready: "就绪：会显示麦克风，按住{key}口述。",
       },
@@ -223,7 +224,7 @@ export const zh: typeof en = {
     },
     setup: {
       dictation: "语音输入",
-      backend: { off: "关闭", local: "本机", cloud: "云端" },
+      backend: { off: "关闭", local: "本机（Mac）", cloud: "云端" },
       unavailable: "这个 Rove 无法设置语音输入",
       offHint: "不显示麦克风，后台也不运行任何东西。",
       localNeeded: "在下面安装模型，就绪后显示麦克风。",
@@ -233,6 +234,7 @@ export const zh: typeof en = {
       starting: "启动中…",
       localTitle: "Whisper large-v3",
       localHint: "在这台 Mac 的 GPU 上运行，约需下载 3.5 GB。音频不离开这台 Mac。",
+      localUnsupported: "本机识别需要 Apple 芯片的 Mac。这台电脑请用云端。",
       install: "安装",
       installing: "安装中…",
       installed: "已安装，约占 4 GB 磁盘。",

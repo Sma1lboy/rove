@@ -88,7 +88,7 @@ export function VersionsPage(props: {
   const selectedNotes = selectedVersion === undefined ? undefined : notes[selectedVersion]
 
   return (
-    <box flexDirection="column" flexGrow={1} paddingTop={1} paddingLeft={2} paddingRight={2}>
+    <box flexDirection="column" flexGrow={1} paddingTop={1} paddingLeft={1} paddingRight={1}>
       <box flexDirection="row" justifyContent="space-between" flexShrink={0}>
         <text fg={theme.text} attributes={TextAttributes.BOLD} wrapMode="none">
           {t("update.versions.pageTitle")}

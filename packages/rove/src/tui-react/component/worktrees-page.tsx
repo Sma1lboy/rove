@@ -223,8 +223,8 @@ export function WorktreesPage(props: { orchestrator: RemoteOrchestrator | null; 
       flexGrow={1}
       backgroundColor={theme.background}
       paddingTop={1}
-      paddingLeft={2}
-      paddingRight={2}
+      paddingLeft={1}
+      paddingRight={1}
       paddingBottom={1}
       verticalScrollbarOptions={{ trackOptions: { foregroundColor: "transparent" } }}
     >

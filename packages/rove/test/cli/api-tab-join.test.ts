@@ -229,6 +229,14 @@ describe("joinTaskTabs", () => {
     expect(rows[0]?.exit).toMatchObject({ code: 143, signal: "SIGKILL", layer: "pty" })
   })
 
+  it("a restored session whose own exit is null does not inherit an older death record", () => {
+    const stale = { code: null, signal: "SIGKILL", at: "2026-11-26T12:46:52.251Z", tail: ["old"] }
+    const rows = joinTaskTabs(oneTabSnap("tab-1"), "t1", [{ key: "t1::tab-1", alive: false, exit: null }], {
+      "t1::tab-1": stale,
+    })
+    expect(rows[0]?.exit).toBeNull()
+  })
+
   it("keeps clean exits quiet: code 0 reports exit null — the no-noise rule", () => {
     const exit = { code: 0, signal: null, at: "2026-08-11T00:00:00.000Z" }
     const rows = joinTaskTabs(oneTabSnap("tab-1"), "t1", [{ key: "t1::tab-1", alive: false, exit }])

@@ -35,7 +35,7 @@ Verbs for sending prompts, queuing turns, managing tabs and splits, driving the 
 - `tab-new --task-id ID --kind shell|engine|editor|pane|viewport [--command CMD | --latest] [--type TEXT] [--own] [--file PATH] [--line N] [--pane PLUGIN.PANE] [--tab TAB] [--view-task ID]`: opens a shell/engine child (or own `tab-1` when empty/`--own`), editor tab, plugin pane, or viewport tab.
 - `tab-split --task-id ID --tab TAB --action open|close|rename|reset [--leaf leaf-N] [--direction right|down] [--title TEXT] [--cols N --rows N]`: manages split shell panes headless (`{ ok, taskId, tabId, leaf, changed, split, clients }`).
 - `tab-revive --task-id ID --tab TAB [--restart-exited]`: reopens a dead or frozen tab (resumes persisted `sessionId` when available; `--restart-exited` also relaunches exited engines sitting at a shell).
-- `panel-show --view browser|files|diff [--url URL] [--path FILE] [--task-id ID]`: opens or remembers a web side-panel view (`{ shown, remembered, viewers, url? }`).
+- `panel-show --view browser|files|diff [--url URL] [--path FILE] [--task-id ID]`: opens or remembers a web side-panel view (`{ shown, remembered, viewers, url? }`). A file shown with `--view files --path` is read again when it changes on disk, until the next `panel-show` for the task.
 - `web <tab|nav|snap|batch|eval|fetch|handoff> [flags]` (socket form: `--action <subcmd>`): drives Rove Desktop's native side-panel browser offline over `~/.rove/desktop-browser.sock` (`ROVE_DESKTOP_BROWSER_SOCKET_PATH`):
   - `web tab list|new|close|focus|handoff [--id ID] [--url URL] [--owner human|agent]` (`--tab-action` in socket form)
   - `web nav (<url>|back|forward|reload) [--id ID] [--wait-until load|domcontentloaded|none]` (`--url` / `--go`)

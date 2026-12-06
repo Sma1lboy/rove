@@ -24,6 +24,7 @@ interface VoiceStatus {
     readonly install: { readonly phase: "idle" | "running" | "done" | "failed"; readonly line: string | null }
     readonly backend: Backend
     readonly cloud: { readonly baseURL: string; readonly model: string; readonly hasKey: boolean } | null
+    readonly localSupported?: boolean
     readonly blocked: string | null
   }
 }
@@ -108,6 +109,7 @@ export function VoiceSection({ client }: { client: BridgeClient }) {
   if (!setup) return <p className={SETTINGS_STATUS}>{status.model ?? t("voice.setup.unavailable")}</p>
 
   const install = setup.install
+  const localOk = setup.localSupported !== false
   const installing = install.phase === "running"
   const shown: Backend = fillingCloud ? "cloud" : setup.backend
   const pick = (next: Backend) => {
@@ -117,7 +119,7 @@ export function VoiceSection({ client }: { client: BridgeClient }) {
   }
   const state =
     shown === "off"
-      ? t("voice.setup.offHint")
+      ? t(localOk ? "voice.setup.offHint" : "voice.setup.localUnsupported")
       : fillingCloud
         ? t("voice.setup.cloudNeeded")
         : shown === "local" && !setup.localInstalled
@@ -131,7 +133,9 @@ export function VoiceSection({ client }: { client: BridgeClient }) {
       ? t("voice.setup.failed", { line: install.line ?? "" })
       : setup.localInstalled
         ? t("voice.setup.installed")
-        : (setup.blocked ?? t("voice.setup.localHint"))
+        : !localOk
+          ? t("voice.setup.localUnsupported")
+          : (setup.blocked ?? t("voice.setup.localHint"))
   return (
     <>
       <Group>
@@ -140,10 +144,9 @@ export function VoiceSection({ client }: { client: BridgeClient }) {
           label={t("voice.setup.dictation")}
           hint={state}
           value={shown}
-          picks={(["off", "local", "cloud"] as const).map((value) => ({
-            value,
-            label: t(`voice.setup.backend.${value}`),
-          }))}
+          picks={(["off", "local", "cloud"] as const)
+            .filter((value) => value !== "local" || localOk || shown === "local")
+            .map((value) => ({ value, label: t(`voice.setup.backend.${value}`) }))}
           onPick={pick}
         />
         <ThisBrowserRow available={status.available === true} />

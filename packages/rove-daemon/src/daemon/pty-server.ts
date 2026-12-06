@@ -19,7 +19,7 @@ import {
 import { type DaemonFrame, HANDOFF_IN_PROGRESS, HANDOFF_UNSUPPORTED, frameToLine } from "./protocol.ts"
 import { migrateLegacyPtyHostData } from "./pty-data-migration.ts"
 import type { PtyDriver } from "./pty-driver.ts"
-import { recordPtyExit } from "./pty-exit-store.ts"
+import { forgetPtyExit, recordPtyExit } from "./pty-exit-store.ts"
 import { FREEZE_RESTORE_MAX_BYTES, FREEZE_TTL_MS, fileFreezeSink, loadFrozenSessions } from "./pty-freeze-store.ts"
 import { handOffToSuccessor, handoffError, takeIncomingHandoff } from "./pty-handoff.ts"
 import { PtyHost } from "./pty-host.ts"
@@ -121,6 +121,13 @@ export async function startPtyHostServer(options: PtyHostServerOptions = {}): Pr
       }
     },
     onSessionStart: cancelIdle,
+    onSessionSpawned: (key) => {
+      try {
+        forgetPtyExit(key)
+      } catch (err) {
+        log("pty", `exit record clear failed for ${key}: ${err instanceof Error ? err.message : String(err)}`)
+      }
+    },
     onSessionEnd: () => {
       if (ptys.liveCount() === 0) armIdle()
     },

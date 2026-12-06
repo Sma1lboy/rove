@@ -4,8 +4,10 @@ import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
 import {
   compareByExitAtDesc,
+  forgetPtyExit,
   plainTail,
   readPtyExitRecords,
+  recordEngineExit,
   recordPtyExit,
 } from "@sma1lboy/rove-daemon/daemon/pty-exit-store"
 import { afterEach, beforeEach, describe, expect, it } from "vitest"
@@ -59,6 +61,14 @@ describe("pty exit store", () => {
     recordPtyExit(endInfo({ exit: { code: 0, signal: null, at: "2026-08-11T00:00:00.000Z" } }), path)
     recordPtyExit(endInfo({ key: "::spare", exit: { code: null, signal: "SIGTERM", at: "x" } }), path)
     expect(readPtyExitRecords(path)).toEqual({})
+  })
+
+  it("forgets a session's death records when it starts again, and leaves other sessions' alone", () => {
+    recordPtyExit(endInfo(), path)
+    recordPtyExit(endInfo({ key: "t1::tab-2" }), path)
+    recordEngineExit({ key: "t1::tab-1", pid: 1, at: "2026-08-11T00:00:00.000Z", tail: "" }, path)
+    forgetPtyExit("t1::tab-1", path)
+    expect(Object.keys(readPtyExitRecords(path))).toEqual(["t1::tab-2"])
   })
 
   it("records a signal kill and an unknown cause (both nulls)", () => {

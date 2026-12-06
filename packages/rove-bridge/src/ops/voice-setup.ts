@@ -137,10 +137,10 @@ function voiceSetup(): VoiceSetup {
   const endpoint = cloudEndpoint(config)
   const blocked = !voiceCodeDir()
     ? "this Rove build does not include the voice sidecar"
-    : !uv
-      ? "uv is not installed: curl -LsSf https://astral.sh/uv/install.sh | sh"
-      : !localSupported
-        ? "the local recognizer needs an Apple Silicon Mac; a cloud endpoint works here"
+    : !localSupported
+      ? "the local recognizer needs an Apple Silicon Mac; a cloud endpoint works here"
+      : !uv
+        ? "uv is not installed: curl -LsSf https://astral.sh/uv/install.sh | sh"
         : free !== null && free < LOCAL_BYTES && !localInstalled
           ? `the local model needs ~3.5 GB free; ${(free / 1024 ** 3).toFixed(1)} GB is`
           : null

@@ -54,6 +54,15 @@ describe("PtyHost death records", () => {
     expect(h.records[0]?.tail).toContain("boom")
   })
 
+  it("reports a session each time it spawns, so its older death record can be dropped", async () => {
+    const spawned: string[] = []
+    const driver: PtyDriver = (request) => new FakeChild(request.onData) as unknown as PtyChild
+    const host = new PtyHost({ driver, onSessionSpawned: (key) => spawned.push(key) })
+    host.open("t1::tab-1", SPEC, {}, () => {})
+    host.open("t1::tab-1", SPEC, {}, () => {})
+    expect(spawned).toEqual(["t1::tab-1"])
+  })
+
   it("records NOTHING for a session that was killed on request", async () => {
     const h = harness()
     h.host.open("t1::tab-1", SPEC, {}, () => {})

@@ -10,8 +10,7 @@ import { useLatest } from "../lib/use-latest"
 import { useTerminalSize } from "../lib/use-terminal-size"
 
 export function useDialogPaddingX(): number {
-  const dims = useTerminalSize()
-  return isNarrowWidth(dims.width) ? 1 : 2
+  return 1
 }
 
 export type DialogSize = "small" | "medium" | "large" | "xlarge"

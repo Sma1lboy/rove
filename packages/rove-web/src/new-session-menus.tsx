@@ -246,6 +246,7 @@ export function SearchList(props: {
 }
 
 type Option = Choice & {
+  readonly mark?: ReactNode
   readonly dim?: boolean
   readonly disabled?: boolean
   readonly pinned?: boolean
@@ -271,6 +272,7 @@ function OptionRow(props: {
       onMouseMove={props.onHover}
       onClick={props.onPick}
     >
+      {props.option.mark && <span className="flex-none self-center">{props.option.mark}</span>}
       <span className={CLIP}>{props.option.label}</span>
       {props.checked ? (
         <span className={CHECK} aria-hidden="true">

@@ -147,7 +147,22 @@ export function recordEngineExit(info: EngineExitInfo, path = defaultPtyExitsPat
   )
 }
 
+export function forgetPtyExit(key: string, path = defaultPtyExitsPath()): void {
+  const keys = [key, `${key}#engine`]
+  const { records } = readPtyExitStore(path)
+  if (!keys.some((k) => k in records)) return
+  editRecords(path, (all) => {
+    for (const k of keys) delete all[k]
+  })
+}
+
 function writeRecord(storeKey: string, record: PtyExitRecord, path: string): void {
+  editRecords(path, (records) => {
+    records[storeKey] = record
+  })
+}
+
+function editRecords(path: string, edit: (records: Record<string, PtyExitRecord>) => void): void {
   const lockPath = `${path}.lock`
   let token: string | null = null
   try {
@@ -160,7 +175,7 @@ function writeRecord(storeKey: string, record: PtyExitRecord, path: string): voi
     if (store.status === "unreadable")
       throw new Error(`pty-exits store is unreadable (${path}) — refusing to overwrite it`)
     const records = store.records
-    records[storeKey] = record
+    edit(records)
     const newest = Object.entries(records)
       .sort(([, a], [, b]) => compareByExitAtDesc(a, b))
       .slice(0, MAX_RECORDS)

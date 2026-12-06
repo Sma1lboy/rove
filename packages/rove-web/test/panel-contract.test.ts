@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test"
-import { type PanelPush, isPanelPush, panelFields, planPanelPush } from "../src/panel-contract.ts"
+import { type PanelPush, applyPlan, isPanelPush, panelFields, planPanelPush } from "../src/panel-contract.ts"
 
 const push = (extra: Partial<PanelPush> = {}): PanelPush => ({ taskId: "T1", view: "browser", at: 1, ...extra })
 
@@ -69,6 +69,17 @@ describe("a panel push", () => {
     })
     expect(planPanelPush(push({ view: "diff" }), here)).toEqual({ tab: "diff", show: true })
     expect(planPanelPush(push({ view: "files" }), here)).toEqual({ tab: "files", show: true })
+  })
+
+  test("a changed file is read again in a tab already on it, and opens nothing", () => {
+    const here = { taskId: "T1", narrow: false }
+    const show = push({ view: "files", path: "r.html" })
+    const reload = planPanelPush({ ...show, reload: true }, here)
+    expect(reload).toEqual({ tab: "browser", path: "r.html", reload: true, show: false })
+    const empty = { columns: [], weights: {} }
+    expect(applyPlan(empty, reload, 9)).toBe(empty)
+    const open = applyPlan(empty, planPanelPush(show, here), 1)
+    expect(JSON.stringify(applyPlan(open, reload, 9))).toBe(JSON.stringify(open).replace('"read":1', '"read":9'))
   })
 
   test("a path means nothing to the Browser, an address nothing to Files", () => {
