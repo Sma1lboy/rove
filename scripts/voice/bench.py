@@ -3,7 +3,8 @@
 Clips come from `bench/clips.json` (`[term|other spelling]` marks a key term), spoken by macOS
 `say` at dictation speed and cached under ~/.cache/rove-voice-bench. They are synthetic speech:
 real recordings go in a directory of `<id>.wav` (16 kHz mono) + `<id>.txt` (same markup) passed
-with --recordings, and are scored the same way.
+with --recordings, and are scored the same way. `fetch_ascend.py` fills such a directory with real
+code-switched speech, where the guard prompt counts most (32 clips: 67 -> 78 of 93 English words with a mixed one).
 
 Run each through `uv run --project scripts/voice --extra local scripts/voice/bench.py …`:
 
