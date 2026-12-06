@@ -116,6 +116,25 @@ describe("archiveTaskAction", () => {
     expect(h.errors).toEqual([])
   })
 
+  test("a session that owns a sandbox is archived only after the owner agrees to close it", async () => {
+    const calls: unknown[] = []
+    const h = harness(async (...args) => void calls.push(args))
+    const asked: string[] = []
+    const deps = (agree: boolean) => ({
+      ...h.deps,
+      ownedSandbox: () => "box-1",
+      confirmSandbox: async (title: string, machine: string) => {
+        asked.push(`${title} ${machine}`)
+        return agree
+      },
+    })
+    expect(await archiveTaskAction(deps(false), { id: toTaskId("a"), title: "Fix" })).toBe(false)
+    expect(calls).toEqual([])
+    expect(await archiveTaskAction(deps(true), { id: toTaskId("a"), title: "Fix" })).toBe(true)
+    expect(await archiveTaskAction(deps(false), { id: toTaskId("a"), title: "Fix", archived: true })).toBe(true)
+    expect(asked).toEqual(["Fix box-1", "Fix box-1"])
+  })
+
   test("declining leaves the task as it was, with no toast", async () => {
     const calls: unknown[] = []
     const h = harness(async (...args) => {

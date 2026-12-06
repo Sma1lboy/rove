@@ -7,6 +7,8 @@ const REFUSAL_RE = /\bTASK_BUSY: ([\s\S]*)$/
 export interface ArchiveTaskDeps {
   readonly orchestrator: Pick<RemoteOrchestrator, "archiveTask">
   readonly confirmBusy: (title: string) => Promise<boolean>
+  readonly ownedSandbox?: (taskId: string) => string | undefined
+  readonly confirmSandbox?: (title: string, machine: string) => Promise<boolean>
   readonly pickChildren?: (title: string, count: number) => Promise<"promote" | "cascade" | undefined>
   readonly tasks?: () => readonly Pick<Task, "parentTaskId" | "archived" | "worktreeOnly">[]
   readonly notifyInfo: (message: string) => void
@@ -26,6 +28,8 @@ export async function archiveTaskAction(
         (row) => row.parentTaskId === task.id && row.archived !== true && row.worktreeOnly !== true,
       )
     : []
+  const box = archive ? deps.ownedSandbox?.(String(task.id)) : undefined
+  if (box !== undefined && deps.confirmSandbox && !(await deps.confirmSandbox(title, box))) return false
   let promote = false
   if (children.length > 0 && deps.pickChildren) {
     const choice = await deps.pickChildren(title, children.length)
