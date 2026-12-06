@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test"
+import { readFileSync } from "node:fs"
 import {
   contrast,
   cssVars,
@@ -9,6 +10,7 @@ import {
   terminalFontStack,
   xtermTheme,
 } from "../src/prefs-theme.ts"
+import { FONT_FAMILY, TERMINAL_SYMBOLS_FAMILY } from "../src/term-look.ts"
 
 const prefs = { focusAccent: "primary", colorblind: "off" } as const
 
@@ -93,6 +95,27 @@ test("fontFamilyFor reads a theme's optional fontFamily and stacks keep Rove Ner
   expect(resolveFontFamily("", "Berkeley Mono")).toBe("Berkeley Mono")
   expect(resolveFontFamily("  ,  ", "Berkeley Mono")).toBe("Berkeley Mono")
   expect(resolveFontFamily("", null)).toBeNull()
+})
+
+test("terminal and mono stacks include Rove Terminal Symbols before system monospace fallbacks", () => {
+  const stacks = [FONT_FAMILY, monoFontStack("Berkeley Mono"), terminalFontStack("Berkeley Mono")]
+  for (const stack of stacks) {
+    const sym = stack.indexOf(`"${TERMINAL_SYMBOLS_FAMILY}"`)
+    const consolas = stack.indexOf("Consolas")
+    const mono = stack.indexOf("monospace")
+    expect(sym).toBeGreaterThan(-1)
+    expect(sym).toBeLessThan(consolas)
+    expect(sym).toBeLessThan(mono)
+  }
+
+  const css = readFileSync(new URL("../src/tailwind.css", import.meta.url), "utf8")
+  expect(css).toContain(`font-family: "${TERMINAL_SYMBOLS_FAMILY}"`)
+  expect(css).toContain("U+23F8-23FA")
+  expect(css).toContain("U+2733-2734")
+
+  const woff2 = readFileSync(new URL("../src/fonts/terminal-symbols.woff2", import.meta.url))
+  expect(woff2.subarray(0, 4).toString("ascii")).toBe("wOF2")
+  expect(woff2.byteLength).toBeGreaterThan(500)
 })
 
 test("xtermTheme uses explicit cursor and ANSI 0-15 slots when present, and falls back otherwise", () => {

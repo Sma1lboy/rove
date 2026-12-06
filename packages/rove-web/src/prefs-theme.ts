@@ -40,8 +40,9 @@ const GENERIC_FAMILIES = new Set([
 ])
 
 const MONO_FALLBACK =
-  '"Rove Nerd Symbols", "JetBrains Mono", "IBM Plex Mono", "SF Mono", Menlo, Consolas, ui-monospace, monospace'
-const TERMINAL_FALLBACK = '"Rove Nerd Symbols", "JetBrains Mono", "SF Mono", ui-monospace, Menlo, monospace'
+  '"Rove Nerd Symbols", "JetBrains Mono", "IBM Plex Mono", "SF Mono", Menlo, "Rove Terminal Symbols", Consolas, ui-monospace, monospace'
+const TERMINAL_FALLBACK =
+  '"Rove Nerd Symbols", "JetBrains Mono", "SF Mono", Menlo, "Rove Terminal Symbols", Consolas, ui-monospace, monospace'
 const SANS_FALLBACK = '-apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif'
 
 function quoteCssFont(family: string): string {

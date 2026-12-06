@@ -19,6 +19,14 @@
   unicode-range: U+23FB-23FE, U+2665, U+26A1, U+2B58, U+E000-F8FF, U+F0000-FFFFD;
 }
 
+/* Monochrome text-presentation terminal symbols (⏺, ⏸, ⏹, spinners, prompt arrows) so Windows/Linux never fall back to color emoji. */
+@font-face {
+  font-family: "Rove Terminal Symbols";
+  src: url("./fonts/terminal-symbols.woff2") format("woff2");
+  font-display: block;
+  unicode-range: U+2194-2195, U+21A9-21AA, U+23BF, U+23F8-23FA, U+25AA-25AB, U+25B4, U+25B6, U+25B8, U+25BE, U+25C0, U+25C2, U+25FB-25FC, U+2611, U+2699, U+26A0, U+2713-2716, U+2722, U+2731, U+2733-2734, U+2736, U+273B, U+273D, U+276F;
+}
+
 :root {
   --paper: #141413;
   /* The docked rail: claude dark's page a hair darker (`sidebarOf`, prefs-theme.ts). */
@@ -63,7 +71,7 @@
   --error: #ec6f74;
   --success: #9aca86;
   --warning: #e8c96b;
-  --mono: "JetBrains Mono", "Rove Nerd Symbols", "IBM Plex Mono", "SF Mono", Menlo, Consolas, ui-monospace, monospace;
+  --mono: "JetBrains Mono", "Rove Nerd Symbols", "IBM Plex Mono", "SF Mono", Menlo, "Rove Terminal Symbols", Consolas, ui-monospace, monospace;
   /* The only four sizes: meta (chips, hints, lists), body, titles, and glyphs/inputs (16px keeps iOS from zooming a field). */
   --fs-shift: 0px;
   --rail-row: 32px;
