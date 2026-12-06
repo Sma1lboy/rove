@@ -47,6 +47,7 @@ export interface Prefs {
   readonly worktreeBase: "default" | "nextToProject" | "custom"
   readonly scrollbackRows: number
   readonly termEngine: "xterm" | "ghostty"
+  readonly termEngineNoticeSeen: boolean
   readonly worktreeCustom: string
   readonly shell: string
   readonly tabStrip: "always" | "multipleOnly" | "never"
@@ -154,7 +155,8 @@ const DEFAULTS: Prefs = {
   editorKind: "auto",
   worktreeBase: "default",
   scrollbackRows: 1000,
-  termEngine: "xterm",
+  termEngine: "ghostty",
+  termEngineNoticeSeen: true,
   worktreeCustom: "",
   shell: "",
   tabStrip: "never",

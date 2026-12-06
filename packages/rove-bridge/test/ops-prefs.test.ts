@@ -73,6 +73,8 @@ describe("prefs.get", () => {
       editorKind: "auto",
       worktreeBase: "default",
       scrollbackRows: 1000,
+      termEngine: "ghostty",
+      termEngineNoticeSeen: false,
       tabStrip: "never",
       prefixTap: "local",
       soundVolume: 0.4,
@@ -186,13 +188,16 @@ describe("prefs.get", () => {
     })
   })
 
-  test("termEngine defaults to xterm, accepts ghostty, and refuses unknown renderers", async () => {
+  test("termEngine defaults to ghostty, accepts xterm, persists notice seen, and refuses unknown renderers", async () => {
     const { ops, s } = prefs({ "web.terminal.engine": "invalid" })
     const initial = (await call(ops, "prefs.get")) as { prefs: State; options: State }
-    expect(initial.prefs.termEngine).toBe("xterm")
-    expect(initial.options.termEngine).toEqual(["xterm", "ghostty"])
-    await call(ops, "prefs.set", { key: "termEngine", value: "ghostty" })
-    expect(s.state["web.terminal.engine"]).toBe("ghostty")
+    expect(initial.prefs.termEngine).toBe("ghostty")
+    expect(initial.prefs.termEngineNoticeSeen).toBe(false)
+    expect(initial.options.termEngine).toEqual(["ghostty", "xterm"])
+    await call(ops, "prefs.set", { key: "termEngine", value: "xterm" })
+    expect(s.state["web.terminal.engine"]).toBe("xterm")
+    await call(ops, "prefs.set", { key: "termEngineNoticeSeen", value: true })
+    expect(s.state["hints.termEngine.seen"]).toBe(true)
     await expect(call(ops, "prefs.set", { key: "termEngine", value: "kitty" })).rejects.toMatchObject({
       code: "BAD_ARGS",
     })

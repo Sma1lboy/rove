@@ -37,6 +37,8 @@ Every key supported in `~/.config/rove/state.json`, with its valid values, defau
 | `layout.narrowBelow` | columns `0`–`1000` | `70` | TUI single-pane width (`0` disables) |
 | `locale` | `en` \| `zh` | `"en"` | Interface language |
 | `hints.statusMark.seen` | boolean | `false` | Web: hides one-time engine-icon notice |
+| `web.terminal.engine` | `ghostty` \| `xterm` | `"ghostty"` | Web: terminal renderer (Ghostty Worker default, xterm.js fallback) |
+| `hints.termEngine.seen` | boolean | `false` | Web: hides one-time Ghostty renderer notice |
 | `web.rail.sort` | `activity` \| `recent` \| `attention` \| `name` \| `default` | `"recent"` | Web rail sort order (`t` cycles) |
 | `web.rail.group` | `project` \| `state` \| `latest` | `"project"` | Web rail grouping mode |
 | `web.rail.views` | `{ [groupId]: { group?, sort? } }` | `{}` | Web per-workspace group/sort overrides |
