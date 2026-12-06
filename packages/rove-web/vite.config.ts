@@ -7,6 +7,7 @@ const bridgeHttp = bridge.replace(/^ws/, "http")
 
 export default defineConfig({
   resolve: { dedupe: ["react", "react-dom"] },
+  optimizeDeps: { exclude: ["@gespenst/core"] },
   server: {
     proxy: {
       "/ws": { target: bridge, ws: true },

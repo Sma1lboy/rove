@@ -76,6 +76,7 @@
       "editorKind": "auto",
       "worktreeBase": "default",
       "scrollbackRows": 1000,
+      "termEngine": "xterm",
       "worktreeCustom": "",
       "shell": "",
       "tabStrip": "never",
@@ -112,6 +113,7 @@
         "min": 100,
         "max": 100000
       },
+      "termEngine": ["xterm", "ghostty"],
       "tabStrip": ["always", "multipleOnly", "never"],
       "usageShow": ["used", "left"],
       "prefixTap": ["local", "guide"],

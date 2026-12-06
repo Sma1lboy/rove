@@ -93,6 +93,11 @@ export function buildWebSettingsCatalog(engines: readonly SearchEngineItem[] = [
       hint: ts("general.scrollbackRowHint"),
       keywords: ["scrollback", "terminal", "buffer", "history", "rows", "lines", "回滚"],
     }),
+    item("general", "general.termEngine", t("settings.general.termEngine"), {
+      groupLabel: gGeneralTerm,
+      hint: t("settings.general.termEngineNote"),
+      keywords: ["terminal", "renderer", "engine", "ghostty", "xterm", "wasm", "worker", "终端", "渲染器"],
+    }),
 
     item("appearance", "appearance.theme", ts("general.theme"), {
       hint: t("prefs.themePreviewHint"),

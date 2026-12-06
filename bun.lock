@@ -305,6 +305,7 @@
         "@fontsource/fira-code": "^5.3.0",
         "@fontsource/jetbrains-mono": "^5.2.8",
         "@fontsource/maple-mono": "^5.3.0",
+        "@gespenst/core": "0.2.0",
         "@sma1lboy/rove-client": "workspace:*",
         "@tabler/icons-react": "^3.55.0",
         "@xterm/addon-canvas": "^0.7.0",
@@ -649,6 +650,8 @@
     "@fumadocs/tailwind": ["@fumadocs/tailwind@0.1.1", "", { "peerDependencies": { "tailwindcss": "^4.0.0" }, "optionalPeers": ["tailwindcss"] }, "sha512-BnPe52UxSaG8yKlHMKBxXw8h6GpK5qO55ci6+Qd5JnquTvIw6SpfbC1P+qAi82PuPWv1KZAWY8bxRk4+x9ctXw=="],
 
     "@fumari/image-size": ["@fumari/image-size@0.1.0", "", {}, "sha512-x2o9u6P8uKUK15B8XgEoRhR3PgLoLSbQKK6FUCd14JzumEw+e8FXZPelij/dZ4VQVMp4r61VD3DcvSo3aEhLAA=="],
+
+    "@gespenst/core": ["@gespenst/core@0.2.0", "", {}, "sha512-jya8ug60fdzv3n7vzrFT0zVIa7ftsqLtHlJri5F41+kqxHDTQJWo3QOjS9VMtVcFQ2xAdSyGfj4AaYmz3PyuGg=="],
 
     "@hsinsekai-nanami/agent": ["@hsinsekai-nanami/agent@0.2.4", "", { "dependencies": { "@hsinsekai-nanami/core": "^0.2.2", "https-proxy-agent": "^9.1.0", "ws": "^8.18.0" }, "bin": { "relay-agent": "dist/cli.js" } }, "sha512-5O6VA+IWiOAie3iQPRBdjj7t+jHqYDpKTePXaKwmpVOZBJ30Ws3yq5FHY3S8UljSqZ5BJU2k2YyrWwf+Lb/0lg=="],
 

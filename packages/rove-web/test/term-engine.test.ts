@@ -1,0 +1,27 @@
+import { describe, expect, test } from "bun:test"
+import { resolveTermEngine, termScrollbackRows, urlTermEngine } from "../src/term-engine.ts"
+
+describe("term-engine", () => {
+  test("urlTermEngine recognizes ghostty and xterm query overrides", () => {
+    expect(urlTermEngine("")).toBeNull()
+    expect(urlTermEngine("?term=ghostty")).toBe("ghostty")
+    expect(urlTermEngine("?term=ghostty-worker")).toBe("ghostty")
+    expect(urlTermEngine("?term=xterm")).toBe("xterm")
+    expect(urlTermEngine("?term=unknown")).toBeNull()
+  })
+
+  test("resolveTermEngine prefers URL override over saved preference", () => {
+    expect(resolveTermEngine("xterm", "")).toBe("xterm")
+    expect(resolveTermEngine("ghostty", "")).toBe("ghostty")
+    expect(resolveTermEngine("xterm", "?term=ghostty")).toBe("ghostty")
+    expect(resolveTermEngine("ghostty", "?term=xterm")).toBe("xterm")
+  })
+
+  test("termScrollbackRows clamps URL override between 100 and 100000", () => {
+    expect(termScrollbackRows(5000, "")).toBe(5000)
+    expect(termScrollbackRows(1000, "?scrollback=100000")).toBe(100_000)
+    expect(termScrollbackRows(1000, "?scrollback=999999")).toBe(100_000)
+    expect(termScrollbackRows(1000, "?scrollback=10")).toBe(100)
+    expect(termScrollbackRows(1000, "?scrollback=abc")).toBe(1000)
+  })
+})

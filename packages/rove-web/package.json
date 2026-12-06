@@ -16,6 +16,7 @@
     "@fontsource/fira-code": "^5.3.0",
     "@fontsource/jetbrains-mono": "^5.2.8",
     "@fontsource/maple-mono": "^5.3.0",
+    "@gespenst/core": "0.2.0",
     "@sma1lboy/rove-client": "workspace:*",
     "@tabler/icons-react": "^3.55.0",
     "@xterm/addon-canvas": "^0.7.0",

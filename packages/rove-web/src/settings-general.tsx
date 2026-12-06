@@ -16,6 +16,8 @@ const WORKTREE_LABEL = {
   custom: "general.worktreeKindCustom",
 } as const
 
+const TERM_ENGINES: readonly Prefs["termEngine"][] = ["xterm", "ghostty"]
+
 export function GeneralSection({ model }: { model: AppModel }) {
   const { client } = model
   const state = usePrefs()
@@ -79,6 +81,17 @@ export function GeneralSection({ model }: { model: AppModel }) {
           onCommit={(next) => set("shell", next)}
         />
         <ScrollbackRow client={client} />
+        <Choice<Prefs["termEngine"]>
+          settingId="general.termEngine"
+          label={t("settings.general.termEngine")}
+          hint={t("settings.general.termEngineNote")}
+          value={prefs.termEngine}
+          picks={TERM_ENGINES.map((value) => ({
+            value,
+            label: t(`settings.general.termEngine_${value}`),
+          }))}
+          onPick={(next) => set("termEngine", next)}
+        />
       </Group>
     </>
   )
