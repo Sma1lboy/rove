@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test"
-import { shouldToastTermEngineNotice } from "../src/term-engine-notice.ts"
+import { shouldOpenTermEngineModal } from "../src/term-engine-notice.ts"
 import { resolveTermEngine, termScrollbackRows, urlTermEngine } from "../src/term-engine.ts"
 
 describe("term-engine", () => {
@@ -26,11 +26,12 @@ describe("term-engine", () => {
     expect(termScrollbackRows(1000, "?scrollback=abc")).toBe(1000)
   })
 
-  test("shouldToastTermEngineNotice fires once for existing sessions on ghostty only", () => {
-    expect(shouldToastTermEngineNotice(true, 2, "ghostty")).toBe(true)
-    expect(shouldToastTermEngineNotice(false, 2, "ghostty")).toBe(false)
-    expect(shouldToastTermEngineNotice(true, 0, "ghostty")).toBe(false)
-    expect(shouldToastTermEngineNotice(true, undefined, "ghostty")).toBe(false)
-    expect(shouldToastTermEngineNotice(true, 2, "xterm")).toBe(false)
+  test("shouldOpenTermEngineModal opens once for existing sessions on ghostty when no dialog is open", () => {
+    expect(shouldOpenTermEngineModal(true, 2, "ghostty", false)).toBe(true)
+    expect(shouldOpenTermEngineModal(true, 2, "ghostty", true)).toBe(false)
+    expect(shouldOpenTermEngineModal(false, 2, "ghostty", false)).toBe(false)
+    expect(shouldOpenTermEngineModal(true, 0, "ghostty", false)).toBe(false)
+    expect(shouldOpenTermEngineModal(true, undefined, "ghostty", false)).toBe(false)
+    expect(shouldOpenTermEngineModal(true, 2, "xterm", false)).toBe(false)
   })
 })

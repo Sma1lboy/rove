@@ -2,7 +2,14 @@ export const en = {
   rail: {
     markNotice: "Session rows now start with the engine's icon. Change it in Settings → Appearance.",
     markNoticeUndo: "Old look",
-    termEngineNotice: "Terminal now uses the Ghostty renderer. Change it in Settings → General.",
+    termEngineModalTitle: "New terminal renderer",
+    termEngineNotice:
+      "Rove now uses the Ghostty renderer in a background worker so heavy output stays smooth. You can switch anytime in Settings → General.",
+    termEngineBeforeTag: "Previous",
+    termEngineBeforeNote: "Runs parsing and rendering on the main thread.",
+    termEngineAfterTag: "New default",
+    termEngineAfterNote: "Offloads VT parsing to a Web Worker (-81% main-thread load).",
+    termEngineNoticeKeep: "Use new terminal",
     termEngineNoticeUndo: "Old renderer",
     inbox: "inbox {count}",
     empty: "no sessions yet",
@@ -107,7 +114,14 @@ export const zh: typeof en = {
   rail: {
     markNotice: "会话行现在以引擎图标开头。可在设置 → 外观里更改。",
     markNoticeUndo: "换回旧样式",
-    termEngineNotice: "终端现在默认使用 Ghostty 渲染器。可在设置 → 通用里更改。",
+    termEngineModalTitle: "全新终端渲染器",
+    termEngineNotice:
+      "Rove 网页终端现默认使用后台 Worker 驱动的 Ghostty 渲染器，大段刷屏时输入与滚动更顺滑。随时可在设置 → 通用里切换。",
+    termEngineBeforeTag: "旧版",
+    termEngineBeforeNote: "在主线程解析与绘制，大段输出时易阻塞交互。",
+    termEngineAfterTag: "新默认",
+    termEngineAfterNote: "后台 Worker 解析与离屏绘制，主线程负载降低 81%。",
+    termEngineNoticeKeep: "用新终端",
     termEngineNoticeUndo: "换回旧样式",
     inbox: "收件箱 {count}",
     empty: "还没有会话",

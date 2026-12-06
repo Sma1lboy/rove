@@ -56,14 +56,24 @@ export function preloadGhosttyRuntime(): Promise<{
     const wasmUrl = new URL(ghosttyWasmUrl, window.location.href)
     const callbacksUrl = new URL(callbacksWasmUrl, window.location.href)
     compiledWasm = Promise.all([preloadGhostty(wasmUrl), preloadGhostty(callbacksUrl)])
-      .then(([wasm, callbacksWasm]) => ({ wasm, callbacksWasm }))
+      .then(([wasm, callbacksWasm]) => {
+        void preloadWorkerFonts(terminalFontFamily.get() ?? FONT_FAMILY, prefsStore.get().prefs.termFontWeight)
+        return { wasm, callbacksWasm }
+      })
       .catch((err) => {
         compiledWasm = null
         throw err
       })
+  } else {
+    void compiledWasm.then(() =>
+      preloadWorkerFonts(terminalFontFamily.get() ?? FONT_FAMILY, prefsStore.get().prefs.termFontWeight),
+    )
   }
-  void preloadWorkerFonts(terminalFontFamily.get() ?? FONT_FAMILY, prefsStore.get().prefs.termFontWeight)
   return compiledWasm
+}
+
+export function repaintGhostty(gterm: BrowserTerminal): void {
+  void gterm.setTheme(toGhosttyTheme((terminalTheme.get() ?? XTERM_THEME) as typeof XTERM_THEME)).catch(() => {})
 }
 
 export interface GhosttyFacadeDeps {
@@ -76,6 +86,7 @@ export interface GhosttyFacadeDeps {
   readonly onData: (cb: (data: string) => void) => { dispose(): void }
   readonly input: (data: string) => void
   readonly paste: (data: string) => void
+  readonly refresh: () => void
 }
 
 export function createGhosttyFacade(d: GhosttyFacadeDeps): Terminal {
@@ -102,7 +113,7 @@ export function createGhosttyFacade(d: GhosttyFacadeDeps): Terminal {
     },
     focus: () => d.gterm.focus(),
     blur: () => d.gterm.blur(),
-    refresh: () => {},
+    refresh: d.refresh,
     input: d.input,
     paste: d.paste,
     onData: d.onData,
@@ -157,7 +168,13 @@ export function bindGhosttyAppearance(
     const run = () => {
       if (isDisposed()) return
       void syncWorkerFonts(gterm, family, loadedFonts, prefsStore.get().prefs.termFontWeight).then((changed) => {
-        if (!isDisposed() && changed) void gterm.setFont({ family }).catch(() => {})
+        if (isDisposed() || !changed) return
+        void gterm
+          .setFont({ family })
+          .then(() => {
+            if (!isDisposed()) repaintGhostty(gterm)
+          })
+          .catch(() => {})
       })
     }
     if (ready) void ready.then(run)
@@ -168,19 +185,32 @@ export function bindGhosttyAppearance(
   }
   paintHost()
   loadFontsFor(terminalFontFamily.get() ?? FONT_FAMILY)
+  void document.fonts?.ready.then(() => {
+    if (!isDisposed()) repaintGhostty(gterm)
+  })
 
   const offTheme = terminalTheme.subscribe(() => {
     paintHost()
-    void gterm.setTheme(toGhosttyTheme((terminalTheme.get() ?? XTERM_THEME) as typeof XTERM_THEME)).catch(() => {})
+    repaintGhostty(gterm)
     onThemeChange()
   })
   const offFontSize = terminalFontSize.subscribe(() => {
-    void gterm.setFont({ sizePx: termFontSize() }).catch(() => {})
+    void gterm
+      .setFont({ sizePx: termFontSize() })
+      .then(() => {
+        if (!isDisposed()) repaintGhostty(gterm)
+      })
+      .catch(() => {})
   })
   const offFontFamily = terminalFontFamily.subscribe(() => {
     const next = terminalFontFamily.get() ?? FONT_FAMILY
     loadFontsFor(next)
-    void gterm.setFont({ family: next }).catch(() => {})
+    void gterm
+      .setFont({ family: next })
+      .then(() => {
+        if (!isDisposed()) repaintGhostty(gterm)
+      })
+      .catch(() => {})
   })
   const offPrefs = prefsStore.subscribe(() => {
     const nextLook = termLook()
@@ -191,6 +221,9 @@ export function bindGhosttyAppearance(
         lineHeight: nextLook.lineHeight,
         letterSpacingPx: nextLook.letterSpacing,
         weight: prefsStore.get().prefs.termFontWeight,
+      })
+      .then(() => {
+        if (!isDisposed()) repaintGhostty(gterm)
       })
       .catch(() => {})
   })
