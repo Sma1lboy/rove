@@ -14,7 +14,7 @@ interface Pairing {
   readonly link: string
 }
 
-export function ShowPairCode({ model, here }: { model: AppModel; here: string }) {
+export function ShowPairCode({ model }: { model: AppModel }) {
   const [state, setState] = useState<"idle" | "making" | Pairing | { error: string }>("idle")
   const show = () => {
     setState("making")
@@ -24,7 +24,7 @@ export function ShowPairCode({ model, here }: { model: AppModel; here: string })
   return (
     <div className={`${FIELD} border-t-hairline border-t-line pt-3`}>
       <div className="flex min-w-0 items-center justify-between gap-3">
-        <span className={FIELD_LABEL}>{t("pairing.showLabel", { computer: here })}</span>
+        <span className={FIELD_LABEL}>{t("pairing.showLabel")}</span>
         {!pairing && (
           <Button className="flex-none" disabled={state === "making"} onClick={show}>
             {t("settings.connectors.phoneShow")}

@@ -127,7 +127,6 @@ function ComputersDialog({ model }: { model: AppModel }) {
   useLocale()
   const hello = useStore(model.client.conn).hello
   const [list, setList] = useState(savedComputers)
-  const here = hello?.name ?? hello?.host ?? t("rail.computer")
   const relay = relayed ? window.location.origin : hello?.relay
   return (
     <DialogShell title={t("pairing.computers")}>
@@ -164,7 +163,7 @@ function ComputersDialog({ model }: { model: AppModel }) {
           </ul>
         )}
         {relay && <PairByCode relay={relay} />}
-        <ShowPairCode model={model} here={here} />
+        <ShowPairCode model={model} />
       </div>
     </DialogShell>
   )
