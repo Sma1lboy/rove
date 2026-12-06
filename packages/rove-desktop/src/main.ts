@@ -6,6 +6,7 @@ import { type BrowserIpcServer, startBrowserIpcServer } from "./browser-ipc"
 import { BrowserManager } from "./browser-manager"
 import { isSafeExternalUrl } from "./browser-protocol"
 import { registerBrowserRendererIpc } from "./browser-renderer-ipc"
+import { fromRemote, watchComputers } from "./computers"
 import { exportDiagnostics } from "./diagnostics"
 import { registerDisclaimSearchDir, resolveDisclaimHelper } from "./disclaim"
 import { watchFolders } from "./folders"
@@ -131,12 +132,13 @@ function rememberBounds(window: BrowserWindow): void {
 function lockDown(origin: string): void {
   lockedOrigin = origin
   const ours = (url: string | undefined): boolean => fromPage(url)
+  const shown = (url: string | undefined): boolean => fromPage(url) || fromRemote(url)
   const allowed = new Set(["notifications", "clipboard-read", "clipboard-sanitized-write"])
   session.defaultSession.setPermissionRequestHandler((_contents, permission, callback, details) => {
-    callback(allowed.has(permission) && ours(details.requestingUrl))
+    callback(allowed.has(permission) && shown(details.requestingUrl))
   })
   session.defaultSession.setPermissionCheckHandler((_contents, permission, requestingOrigin) => {
-    return allowed.has(permission) && ours(requestingOrigin)
+    return allowed.has(permission) && shown(requestingOrigin)
   })
   if (!webContentsGuardInstalled) {
     webContentsGuardInstalled = true
@@ -177,6 +179,7 @@ function createWindow(started: Started): void {
         : {}),
     webPreferences: {
       preload: join(app.getAppPath(), "dist", "preload.js"),
+      additionalArguments: [`--rove-local-origin=${started.origin}`],
       contextIsolation: true,
       nodeIntegration: false,
       sandbox: true,
@@ -276,7 +279,7 @@ function createWindow(started: Started): void {
   rememberBounds(win)
   void win.loadURL(started.url)
   win.webContents.on("will-navigate", (event, url) => {
-    if (fromPage(url)) return
+    if (fromPage(url) || fromRemote(url)) return
     event.preventDefault()
     openExternalSafe(url)
   })
@@ -460,6 +463,7 @@ if (!app.requestSingleInstanceLock()) {
     if (process.platform === "darwin") log(`disclaim: ${resolveDisclaimHelper() ?? "off"}`)
     buildMenu()
     watchMenuKeys()
+    watchComputers({ window: () => win, home: () => bridge?.url, fromPage, log })
     app.dock?.setMenu(Menu.buildFromTemplate([commandItem("New Session", "task.new.global", {}, runCommand)]))
     startOnce()
     watchMemory(

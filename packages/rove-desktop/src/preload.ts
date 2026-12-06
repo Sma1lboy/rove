@@ -189,4 +189,16 @@ const terminal = {
   benchMetrics: (): Promise<unknown> => ipcRenderer.invoke("rove-term:bench-metrics"),
 }
 
-contextBridge.exposeInMainWorld("roveDesktop", { browser, menu, folders, terminal, platform: process.platform })
+const LOCAL_ORIGIN_ARG = "--rove-local-origin="
+const localOrigin = process.argv.find((arg) => arg.startsWith(LOCAL_ORIGIN_ARG))?.slice(LOCAL_ORIGIN_ARG.length)
+const computers = {
+  open: (url: string): Promise<boolean> => ipcRenderer.invoke("rove-computers:open", url),
+  home: (): Promise<boolean> => ipcRenderer.invoke("rove-computers:home"),
+}
+
+contextBridge.exposeInMainWorld(
+  "roveDesktop",
+  localOrigin && location.origin !== localOrigin
+    ? { menu, computers: { home: computers.home }, platform: process.platform }
+    : { browser, menu, folders, terminal, computers: { open: computers.open }, platform: process.platform },
+)

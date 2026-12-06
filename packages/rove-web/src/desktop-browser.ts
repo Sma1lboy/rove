@@ -106,6 +106,10 @@ declare global {
         pathOf(file: File): string
         onOpen(listener: (path: string) => void): () => void
       }
+      readonly computers?: {
+        open?(url: string): Promise<boolean>
+        home?(): Promise<boolean>
+      }
       readonly platform?: string
     }
   }
