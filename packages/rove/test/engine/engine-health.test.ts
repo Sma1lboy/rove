@@ -1,4 +1,9 @@
-import { type EngineHealthFacts, engineHealth, engineListed, engineLogin } from "@sma1lboy/rove-core/engine/engine-health.ts"
+import {
+  type EngineHealthFacts,
+  engineHealth,
+  engineListed,
+  engineLogin,
+} from "@sma1lboy/rove-core/engine/engine-health.ts"
 import { describe, expect, it } from "vitest"
 
 const ready: EngineHealthFacts = { binaryFound: true, login: "yes", hooks: "installed", commandChosen: false }
