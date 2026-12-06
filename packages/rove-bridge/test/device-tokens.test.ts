@@ -167,3 +167,37 @@ describe("per-device tokens", () => {
     }
   })
 })
+
+describe("devices.json with two writers", () => {
+  test("a revoke from one process survives the bridge marking another device seen at the same time", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "rove-devices-race-"))
+    try {
+      const path = join(dir, "devices.json")
+      const phone = addDevice(path, "phone")
+      addDevice(path, "laptop")
+      const auth = join(import.meta.dir, "../src/auth.ts")
+      const bridge = Bun.spawn(
+        [
+          process.execPath,
+          "-e",
+          `const { noteDeviceSeen } = await import(${JSON.stringify(auth)})
+          noteDeviceSeen(${JSON.stringify(path)}, "laptop")
+          console.log("ready")
+          for (let i = 0; i < 3000; i++) noteDeviceSeen(${JSON.stringify(path)}, "laptop")`,
+        ],
+        { stdout: "pipe", stderr: "inherit" },
+      )
+      const reader = bridge.stdout.getReader()
+      await reader.read()
+
+      expect(revokeDevice(path, "phone")).toBe(true)
+      expect(await bridge.exited).toBe(0)
+
+      expect(deviceOf(path, phone)).toBeNull()
+      expect(listDevices(path).map((d) => d.name)).toEqual(["laptop"])
+      expect(listDevices(path)[0]?.lastSeenAt).toBeDefined()
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  }, 30_000)
+})

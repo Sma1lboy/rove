@@ -137,6 +137,7 @@ needs numbers, not when you want to know what a task is doing.
 ```text
 send               --task-id --repo --prompt|--prompt-file --tab --replace --command
                    --respawn --plain --allow-empty --expect-report --if-runnable --queue
+                   --interrupt
 dispatch           --task-id(REQ) --prompt|--prompt-file(REQ) --tab
 interrupt          --task-id --task-ids <a,b,c> --group --all --tab
 resume-quota       --task-id --all

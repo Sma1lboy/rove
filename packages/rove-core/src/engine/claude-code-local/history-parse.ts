@@ -69,6 +69,8 @@ function parseLines(
 
 function extractMessage(record: Record<string, unknown>, fallbackSessionId: string): Message | null {
   if (isSyntheticClaudeRecord(record)) return null
+  if (record.type === "system" && record.subtype === "compact_boundary")
+    return compactionMessage(record, fallbackSessionId)
 
   const inner = isObject(record.message) ? (record.message as Record<string, unknown>) : record
 
@@ -88,6 +90,18 @@ function extractMessage(record: Record<string, unknown>, fallbackSessionId: stri
   return usage
     ? { role, blocks, timestamp: ts, sessionId: sid, usage }
     : { role, blocks, timestamp: ts, sessionId: sid }
+}
+
+function compactionMessage(record: Record<string, unknown>, fallbackSessionId: string): Message | null {
+  if (typeof record.timestamp !== "string") return null
+  const meta = isObject(record.compactMetadata) ? record.compactMetadata : {}
+  const tokensBefore = typeof meta.preTokens === "number" && meta.preTokens > 0 ? meta.preTokens : undefined
+  return {
+    role: "system",
+    blocks: [tokensBefore ? { type: "compaction", tokensBefore } : { type: "compaction" }],
+    timestamp: record.timestamp,
+    sessionId: typeof record.sessionId === "string" ? record.sessionId : fallbackSessionId,
+  }
 }
 
 export function foldSessionUsage(raw: string): {
