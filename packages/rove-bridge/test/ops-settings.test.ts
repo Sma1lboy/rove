@@ -307,6 +307,13 @@ describe("engines.settings", () => {
     expect(result.engines.find((e) => e.id === "codex")?.login).toBe("unknown")
   })
 
+  test("every built-in engine carries the command that installs it; other engines carry none", async () => {
+    const { ops } = engineHarness({ customEngineIds: ["mine"] })
+    const { result } = await run<{ engines: { id: string; install: string | null }[] }>(ops, "engines.settings", {})
+    expect(result.engines.filter((e) => e.install === null).map((e) => e.id)).toEqual(["mine", "gemini"])
+    expect(result.engines.find((e) => e.id === "bob")?.install).toBe("npm install -g @ibm/bob")
+  })
+
   test("names what a renamed engine was called, and nothing for a seeded custom name", async () => {
     const { ops } = engineHarness({
       customEngineIds: ["my-agent"],

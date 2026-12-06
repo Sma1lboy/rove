@@ -72,6 +72,7 @@ export interface EngineRegistryEntry {
   readonly displayName: string
   readonly icon?: EngineIcon
   readonly defaultCommand: readonly string[]
+  readonly installCommand?: string
   readonly effortLevels?: readonly string[]
   readonly effortArgv?: (base: readonly string[], level: string) => readonly string[]
   readonly listModels?: () => Promise<readonly EngineModel[]>

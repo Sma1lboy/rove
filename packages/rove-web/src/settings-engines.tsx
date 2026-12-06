@@ -8,6 +8,7 @@ import { engineIconsChanged, readIconFile, useEngineIcons } from "./engine-icons
 import { t } from "./i18n/index.ts"
 import { useNarrow } from "./layout.ts"
 import type { AppModel } from "./model.ts"
+import { startShell } from "./new-session-shell.ts"
 import { setPref, usePrefs } from "./prefs.ts"
 import { openMenu } from "./rail-view.tsx"
 import { ts, tt } from "./settings-copy.ts"
@@ -20,8 +21,12 @@ import { type MenuItem, toast } from "./ui.ts"
 import { Button } from "./ui/button.tsx"
 import { Chevron } from "./ui/chevron.tsx"
 import { EngineIcon, type EngineIconData } from "./ui/engine-icon.tsx"
+import { PhoneGroup } from "./ui/phone.tsx"
 import {
   ENG_ABOVE,
+  ENG_ABSENT_COMMAND,
+  ENG_ABSENT_HEAD,
+  ENG_ABSENT_ROW,
   ENG_ACTIONS,
   ENG_ACTION_END,
   ENG_COLLAPSE_INNER,
@@ -31,6 +36,7 @@ import {
   ENG_GRIP,
   ENG_LIST,
   ENG_MAKE_DEFAULT,
+  ENG_PHONE_ROW,
   ENG_PILL,
   ENG_ROW,
   ENG_SUB,
@@ -55,7 +61,8 @@ export function EnginesSection({ model }: { model: AppModel }) {
   const { value, failed, reload: load } = useSectionReply<{ engines: EngineSetting[] }>(client, "engines.settings")
   const [open, setOpen] = useState<string | null>(null)
   const [order, setOrder] = useState<readonly string[] | null>(null)
-  const listed = value?.engines.filter((e) => engineListed(e.binaryFound, e.custom || e.customized, e.isDefault))
+  const isListed = (e: EngineSetting) => engineListed(e.binaryFound, e.custom || e.customized, e.isDefault)
+  const listed = value?.engines.filter(isListed)
   const engines = listed && (order ? order.flatMap((id) => listed.find((e) => e.id === id) ?? []) : listed)
   const ids = engines?.map((e) => e.id) ?? []
   const run: Run = (op, args = {}) =>
@@ -128,6 +135,12 @@ export function EnginesSection({ model }: { model: AppModel }) {
           </div>
         </section>
       )}
+      <NotInstalled
+        engines={value?.engines.filter((e) => !isListed(e)) ?? []}
+        icons={icons}
+        model={model}
+        narrow={narrow}
+      />
       <Integrations engines={engines} run={run} />
       <SkillSection engines={engines} client={client} reload={load} />
       <PermissionBypass client={client} />
@@ -300,6 +313,52 @@ function IconPicker(props: { id: string; icon: EngineIconData | undefined; run: 
         </Button>
       ) : null}
     </>
+  )
+}
+
+function NotInstalled(props: {
+  engines: readonly EngineSetting[]
+  icons: ReadonlyMap<string, EngineIconData>
+  model: AppModel
+  narrow: boolean
+}) {
+  const [open, setOpen] = useState(false)
+  const bodyId = useId()
+  if (props.engines.length === 0) return null
+  const install = (command: string) =>
+    void startShell((op, args) => props.model.client.request(op, args), null, command)
+      .then((id) => id && props.model.selectWhenListed(id))
+      .catch((e) => toast(errorText(e), "error"))
+  const rows = props.engines.map((e) => (
+    <div key={e.id} className={props.narrow ? ENG_PHONE_ROW : ENG_ABSENT_ROW} data-engine-absent={e.id}>
+      <EngineIcon icon={props.icons.get(e.id)} seed={e.name} large />
+      <span className={ENG_TITLE}>
+        <span className={engNameClass(true)}>{e.name}</span>
+        {e.install ? <span className={ENG_ABSENT_COMMAND}>{e.install}</span> : null}
+      </span>
+      {e.install ? (
+        <Button variant="action" className={ENG_ACTION_END} onClick={() => install(e.install ?? "")}>
+          {ts("engines.install")}
+        </Button>
+      ) : null}
+    </div>
+  ))
+  return (
+    <section data-setting-id="engines.absent" className={SETTINGS_FLASH}>
+      <Button
+        variant="row"
+        className={ENG_ABSENT_HEAD}
+        aria-expanded={open}
+        aria-controls={bodyId}
+        onClick={() => setOpen(!open)}
+      >
+        <Chevron right={!open} className={engChevronClass(open)} />
+        {ts("engines.absentTitle", { count: props.engines.length })}
+      </Button>
+      <div id={bodyId} className={engCollapseClass(open)} inert={!open}>
+        <div className={ENG_COLLAPSE_INNER}>{props.narrow ? <PhoneGroup>{rows}</PhoneGroup> : rows}</div>
+      </div>
+    </section>
   )
 }
 

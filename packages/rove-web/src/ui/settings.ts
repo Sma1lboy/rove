@@ -144,6 +144,10 @@ export const ENG_DETAIL_AREA = "mr-1 mb-3 ml-10 flex flex-col gap-2.5 py-1"
 export const engCollapseClass = (open: boolean): string =>
   `col-span-full grid transition-[grid-template-rows,opacity] duration-200 ease-out motion-reduce:transition-none ${open ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0"}`
 export const ENG_COLLAPSE_INNER = "min-h-0 overflow-hidden"
+export const ENG_ABSENT_HEAD =
+  "flex w-full items-center gap-2 rounded-sm py-2 text-left text-meta text-subtle touch:min-h-11 touch:px-3"
+export const ENG_ABSENT_ROW = "flex min-w-0 items-center gap-3 py-1.5"
+export const ENG_ABSENT_COMMAND = "truncate font-mono text-meta text-subtle"
 export const ENG_FACTS = "m-0 grid grid-cols-[max-content_minmax(0,1fr)] gap-x-3.5 gap-y-1.5 text-meta leading-[1.5]"
 export const ENG_FACTS_RULED =
   "m-0 grid grid-cols-[max-content_minmax(0,1fr)] text-meta leading-[1.5] *:border-t-hairline *:border-t-line *:py-2 [&>dt]:pr-3.5 [&>:nth-child(-n+2)]:border-t-0 [&>:nth-child(-n+2)]:pt-0"

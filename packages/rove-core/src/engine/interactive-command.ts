@@ -38,6 +38,10 @@ export function defaultEngineCommand(vendor: VendorId | undefined): readonly str
   return engineSpec(coerceVendorId(vendor)).defaultCommand
 }
 
+export function engineInstallCommand(vendor: VendorId): string | undefined {
+  return engineSpec(coerceVendorId(vendor)).installCommand
+}
+
 export function parseEngineCommand(command: string): string[] {
   const out: string[] = []
   let token = ""

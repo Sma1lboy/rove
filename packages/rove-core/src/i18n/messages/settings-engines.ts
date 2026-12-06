@@ -9,6 +9,8 @@ export const en = {
     off: "off",
     defaultMark: "default",
     makeDefault: "Make default",
+    absentTitle: "Not installed ({count})",
+    install: "Install",
     status: {
       checking: "Checking…",
       unknown: "Status unknown",
@@ -133,6 +135,8 @@ export const zh: typeof en = {
     off: "已关",
     defaultMark: "默认",
     makeDefault: "设为默认",
+    absentTitle: "未安装（{count}）",
+    install: "安装",
     status: {
       checking: "检查中…",
       unknown: "状态未知",
