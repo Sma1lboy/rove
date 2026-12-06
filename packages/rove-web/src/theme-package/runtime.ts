@@ -12,6 +12,7 @@ import * as jsxRuntime from "react/jsx-runtime"
 import type { BridgeClient } from "../bridge.ts"
 import { useNarrow } from "../layout.ts"
 import { setPref } from "../prefs.ts"
+import { bridgeScriptUrl } from "../relay-transport.ts"
 import { createStore, useSelector, useStore } from "../store.ts"
 import { Button } from "../ui/button.tsx"
 import { Chevron } from "../ui/chevron.tsx"
@@ -149,7 +150,7 @@ async function importPackComponents(pack: ThemePackageSummary): Promise<{
   const sep = pack.bundleUrl.includes("?") ? "&" : "?"
   const url = `${pack.bundleUrl}${sep}boot=${PAGE_BOOT_NONCE}`
   try {
-    const mod = (await importOutsideBuild(url)) as { slots?: unknown }
+    const mod = (await importOutsideBuild(await bridgeScriptUrl(url))) as { slots?: unknown }
     if (!mod || typeof mod.slots !== "object" || mod.slots === null) {
       return {
         slots: {},
