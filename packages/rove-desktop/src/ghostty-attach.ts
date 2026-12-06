@@ -29,6 +29,7 @@ export interface AttachContext {
   readonly feedBytes: (id: string, buf: Buffer, isReplay: boolean) => void
   readonly emit: (event: NativeTerminalEvent) => void
   readonly markDirectAttached: () => void
+  readonly log: (message: string) => void
 }
 
 async function tryAttachDirect(
@@ -39,7 +40,11 @@ async function tryAttachDirect(
   rows: number,
 ): Promise<boolean> {
   const localSession = await ctx.directPty.findLiveSession(s.stream)
-  if (!localSession || s.destroyed || s.generation !== gen) return false
+  if (s.destroyed || s.generation !== gen) return false
+  if (!localSession) {
+    ctx.log(`ghostty ${s.stream}: bridge-ws transport (no live session on the local pty host)`)
+    return false
+  }
   const handle = await ctx.directPty.openStream(s.stream, localSession.cwd || homedir(), cols, rows, {
     onData: (b64) => {
       if (s.destroyed || s.generation !== gen) return
@@ -59,7 +64,11 @@ async function tryAttachDirect(
     handle?.close()
     return true
   }
-  if (!handle) return false
+  if (!handle) {
+    ctx.log(`ghostty ${s.stream}: bridge-ws transport (the local pty host refused pty.open)`)
+    return false
+  }
+  ctx.log(`ghostty ${s.stream}: direct transport (session is on the local pty host)`)
   s.transport = "direct"
   s.directHandle = handle
   s.live = handle.openResult.alive

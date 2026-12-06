@@ -198,6 +198,7 @@ export class GhosttyManager {
         markDirectAttached: () => {
           this.benchDirectCount++
         },
+        log: this.log,
       },
       s,
       (surface) => this.detachTransport(surface),
