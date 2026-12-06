@@ -8,6 +8,10 @@ reasoning is recorded so the next agent has the context.
 The user-facing vocabulary lives in [`../KEYBINDINGS.md`](../KEYBINDINGS.md).
 `F1` renders the live keymap and is authoritative over both.
 
+## PROPOSED: a recorded dictation key per browser
+
+**2026-12-05 — owner request.** Settings → Voice → Dictation key records any key (`KeyboardEvent.code`) as the web dictation key, saved in that browser's localStorage; the right `cmd` / right `alt` stays the default and Reset returns to it. The owner picks it per machine, so no default chord moved. Holding the recorded key does not open the hold-for-shortcuts guide.
+
 ## PROPOSED: right `alt` for web dictation off macOS
 
 **2026-12-05 — owner request.** Off macOS, dictation moved from the right `ctrl` to the right `alt` (`KeyboardEvent.code` `AltRight`), the key right of the space bar, where the right `cmd` sits on a Mac: on Windows laptops the right `ctrl` is far or missing. Its keydown and keyup are kept from the browser so a tap does not focus the browser menu. On AltGr layouts Windows sends a `ctrl` keydown first; dictation ignores a bare `ctrl` there.
