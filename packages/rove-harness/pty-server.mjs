@@ -30,7 +30,6 @@ const ptySessions = createPtySessionManager({
   scrollbackCap: SCROLLBACK_CAP,
   env: ptyEnv,
   createCast: process.env.ROVE_PTY_CAST === "1" ? createCast : null,
-  // ponytail: every tab parses its output twice; gate behind an env flag if sidecar CPU shows it.
   createScreen,
 })
 

@@ -13,12 +13,15 @@ export function createScreen({ cols, rows }) {
       term.dispose()
     },
     async snapshot() {
-      // xterm parses writes asynchronously; an empty write's callback fires after every queued byte.
-      await new Promise((resolve) => term.write("", resolve))
+      await afterQueuedWrites(term)
       const buf = term.buffer.active
       const lines = []
       for (let y = 0; y < term.rows; y++) lines.push(buf.getLine(buf.viewportY + y)?.translateToString(true) ?? "")
       return { cols: term.cols, rows: term.rows, cursor: { x: buf.cursorX, y: buf.cursorY }, lines }
     },
   }
+}
+
+function afterQueuedWrites(term) {
+  return new Promise((resolve) => term.write("", resolve))
 }
