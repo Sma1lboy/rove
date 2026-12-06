@@ -5,6 +5,7 @@ import { type Choice, digitRow } from "./new-session.ts"
 import {
   BRANCHES,
   CHECK,
+  CHECK_AFTER,
   CLIP,
   CLIP_HEAD,
   type ChipYield,
@@ -157,11 +158,15 @@ export function SearchList(props: {
       onMouseMove={() => setCursor(i)}
       onClick={(e) => props.onPick(item.key, e.shiftKey || e.metaKey || e.ctrlKey)}
     >
-      <span className={CHECK}>{item.checked && <Mark is="check" />}</span>
       <span className={NAME}>{item.text}</span>
       {item.dim && (
         <span className={`${DIM} text-muted ${item.dimPath ? CLIP_HEAD : CLIP}`}>
           {item.dimPath ? <bdi>{item.dim}</bdi> : item.dim}
+        </span>
+      )}
+      {item.checked && (
+        <span className={item.dim ? CHECK_AFTER : CHECK} aria-hidden="true">
+          <Mark is="check" />
         </span>
       )}
     </button>
@@ -238,10 +243,14 @@ function OptionRow(props: {
       onMouseMove={props.onHover}
       onClick={props.onPick}
     >
-      <span className={CHECK}>{props.checked && <Mark is="check" />}</span>
-      <span>{props.option.label}</span>
-      {!props.checked && props.digit !== undefined && !props.option.disabled && (
-        <span className={`${DIM} keys-only text-muted`}>{props.digit}</span>
+      <span className={CLIP}>{props.option.label}</span>
+      {props.checked ? (
+        <span className={CHECK} aria-hidden="true">
+          <Mark is="check" />
+        </span>
+      ) : (
+        props.digit !== undefined &&
+        !props.option.disabled && <span className={`${DIM} flex-none keys-only text-muted`}>{props.digit}</span>
       )}
     </button>
   )
