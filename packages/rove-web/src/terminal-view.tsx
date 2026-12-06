@@ -12,7 +12,7 @@ import { TermComposer } from "./term-composer.tsx"
 import { type Notice, SCROLL_PAGE_LINES, type TermHandle, streamKey } from "./term-contract.ts"
 import { focusedTerm, registerTerm, termFor } from "./term-control.ts"
 import { TermKeyRow } from "./term-key-row.tsx"
-import { NERD_SYMBOLS_FAMILY } from "./term-look.ts"
+import { NERD_SYMBOLS_FAMILY, TERMINAL_SYMBOLS_FAMILY } from "./term-look.ts"
 import { type EngineExit, TermNotice } from "./term-notice.tsx"
 import { type Leased, hasParked, leaseTerminal } from "./term-pool.ts"
 import { quoteSelection } from "./term-quote.ts"
@@ -111,7 +111,11 @@ function WebTerminal(props: TerminalViewProps) {
     if (!el) return
     let leased: Leased | null = null
     let cancelled = false
-    const fonts = [document.fonts.load('13px "JetBrains Mono"'), document.fonts.load('bold 13px "JetBrains Mono"')]
+    const fonts = [
+      document.fonts.load('13px "JetBrains Mono"'),
+      document.fonts.load('bold 13px "JetBrains Mono"'),
+      document.fonts.load(`13px "${TERMINAL_SYMBOLS_FAMILY}"`, "\u23fa"),
+    ]
     void document.fonts.load(`13px "${NERD_SYMBOLS_FAMILY}"`, String.fromCodePoint(0xe0a0)).catch(() => {})
     const mount = () => {
       if (cancelled) return

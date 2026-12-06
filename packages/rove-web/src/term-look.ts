@@ -69,11 +69,14 @@ export const XTERM_THEME = {
 }
 
 export const NERD_SYMBOLS_FAMILY = "Rove Nerd Symbols"
+export const TERMINAL_SYMBOLS_FAMILY = "Rove Terminal Symbols"
 export const FONT_FAMILY = [
   '"JetBrains Mono"',
   `"${NERD_SYMBOLS_FAMILY}"`,
   '"SF Mono"',
-  "ui-monospace",
   "Menlo",
+  `"${TERMINAL_SYMBOLS_FAMILY}"`,
+  "Consolas",
+  "ui-monospace",
   "monospace",
 ].join(", ")
