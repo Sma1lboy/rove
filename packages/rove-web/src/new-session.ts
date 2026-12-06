@@ -136,7 +136,13 @@ export function spawnArgs(input: StartInput): Record<string, unknown> {
 
 type Request = <T>(op: string, args?: Record<string, unknown>) => Promise<T>
 
-export async function startUngrouped(request: Request, engine: string, message: string, model = ""): Promise<string> {
+export async function startUngrouped(
+  request: Request,
+  engine: string,
+  message: string,
+  model = "",
+  onOpening?: (taskId: string) => () => void,
+): Promise<string> {
   const pick = engine ? { engine } : {}
   const title = message.trim() ? deriveTitleFromPrompt(message) : ""
   const { taskId } = await request<{ taskId: string }>("task.openScratch", {
@@ -144,8 +150,13 @@ export async function startUngrouped(request: Request, engine: string, message: 
     ...(model ? { model } : {}),
     ...(title ? { title } : {}),
   })
-  await request("tab.new", { taskId, kind: "engine", ...pick, prompt: message.trim() })
-  return taskId
+  const release = onOpening?.(taskId)
+  try {
+    await request("tab.new", { taskId, kind: "engine", ...pick, prompt: message.trim() })
+    return taskId
+  } finally {
+    release?.()
+  }
 }
 
 export async function startInCheckout(
@@ -157,6 +168,7 @@ export async function startInCheckout(
   at?: Date,
   model = "",
   onLaunch: (id: string) => void = () => {},
+  onOpening?: (taskId: string) => () => void,
 ): Promise<string | undefined> {
   const pick = engine ? { engine } : {}
   const title = prompt.trim() ? deriveTitleFromPrompt(prompt) : ""
@@ -170,6 +182,11 @@ export async function startInCheckout(
   })
   if (pendingStartId && !at) onLaunch(pendingStartId)
   if (at || !taskId) return undefined
-  await request("tab.new", { taskId, kind: "engine", ...pick, prompt: message })
-  return taskId
+  const release = onOpening?.(taskId)
+  try {
+    await request("tab.new", { taskId, kind: "engine", ...pick, prompt: message })
+    return taskId
+  } finally {
+    release?.()
+  }
 }

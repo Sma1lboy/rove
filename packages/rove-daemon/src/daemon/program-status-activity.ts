@@ -5,22 +5,39 @@ import { type DeliveryDeps, trackDeliveryTurn } from "./delivery-ops"
 import { statusActivity } from "./osc-signals"
 import type { ProgramStatusEvent } from "./program-status-event"
 
+const DEFAULT_AUTH_GRACE_MS = 3_000
+
+export interface ProgramStatusActivityOptions {
+  readonly authGraceMs?: number
+  readonly now?: () => number
+}
+
+function isStale(previous: ProgramStatusEvent | undefined, event: ProgramStatusEvent): boolean {
+  if (!previous) return false
+  if (previous.generation === event.generation && previous.revision >= event.revision) return true
+  return previous.generation !== event.generation && previous.at > event.at
+}
+
 export function programStatusActivity(
   activity: DaemonActivityRegistry,
   taskExists: (id: string) => boolean,
   inbox?: Pick<AttentionInboxStore, "record" | "deleteEpisode" | "claimStatus">,
   deliveries?: DeliveryDeps,
   ownerOf: (taskId: string, tabId: string) => string = (id) => id,
+  options?: ProgramStatusActivityOptions,
 ): (event: ProgramStatusEvent) => Promise<void> {
+  const authGraceMs = options?.authGraceMs ?? DEFAULT_AUTH_GRACE_MS
+  const now = options?.now ?? Date.now
   const seen = new Map<string, { event: ProgramStatusEvent; owns?: () => boolean }>()
-  return async (event) => {
-    const [keyTask, tabId, extra] = event.key.split("::")
-    if (!keyTask || !tabId || extra !== undefined || !/^tab-\d+$/.test(tabId)) return
-    const taskId = ownerOf(keyTask, tabId)
+  const pendingAuth = new Map<
+    string,
+    { event: ProgramStatusEvent; since: number; timer: ReturnType<typeof setTimeout> }
+  >()
+
+  const apply = async (event: ProgramStatusEvent, taskId: string, tabId: string): Promise<void> => {
     if (!taskExists(taskId)) return
     const previous = seen.get(event.key)
-    if (previous?.event.generation === event.generation && previous.event.revision >= event.revision) return
-    if (previous && previous.event.generation !== event.generation && previous.event.at > event.at) return
+    if (isStale(previous?.event, event)) return
     const ownClaim = previous?.owns?.() === true
     const next: { event: ProgramStatusEvent; owns?: () => boolean } = { event }
     seen.delete(event.key)
@@ -47,5 +64,33 @@ export function programStatusActivity(
     if (event.status.state === "idle") await inbox?.deleteEpisode(taskId, tabId)
     else if (!closed && (previous || (await fresh) !== false))
       await inbox?.record(taskId, report.kind, report.detail, tabId, event.at)
+  }
+
+  return async (event) => {
+    const [keyTask, tabId, extra] = event.key.split("::")
+    if (!keyTask || !tabId || extra !== undefined || !/^tab-\d+$/.test(tabId)) return
+    const taskId = ownerOf(keyTask, tabId)
+    if (!taskExists(taskId)) return
+    const pending = pendingAuth.get(event.key)
+    if (isStale(pending?.event ?? seen.get(event.key)?.event, event)) return
+    if (pending) {
+      clearTimeout(pending.timer)
+      pendingAuth.delete(event.key)
+    }
+    if (authGraceMs > 0 && event.status?.state === "blocked" && event.status.kind === "auth") {
+      const since = pending && pending.event.generation === event.generation ? pending.since : event.at
+      const delay = authGraceMs - Math.max(0, now() - since)
+      if (delay > 0) {
+        const timer = setTimeout(() => {
+          if (pendingAuth.get(event.key)?.timer !== timer) return
+          pendingAuth.delete(event.key)
+          void apply(event, taskId, tabId).catch((err) => logDaemonError("program-status-auth-grace", err))
+        }, delay)
+        timer.unref?.()
+        pendingAuth.set(event.key, { event, since, timer })
+        return
+      }
+    }
+    await apply(event, taskId, tabId)
   }
 }

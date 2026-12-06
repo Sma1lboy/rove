@@ -174,3 +174,24 @@ test("archiving or deleting a project's first row keeps the project in place bef
   expect(groupByProject(archived.tasks)[0]?.tasks.map((task) => task.id)).toEqual(["a2", "a3"])
   expect(projects(taskEdit("task.delete", { taskId: "a1" })?.(payload as never) as never)).toEqual(["/a", "/b"])
 })
+
+test("isOpen treats pendingSelect and markOpening tasks as open when tasks notifies subscribers", async () => {
+  const { model, calls, push } = modelHarness()
+  calls[0].resolve({ rev: 1, tasks: [{ id: "old" }], attention: [] })
+  await flush()
+
+  const release = model.markOpening("new-1")
+  expect(model.isOpen("new-1")).toBe(true)
+  release()
+  expect(model.isOpen("new-1")).toBe(false)
+
+  model.selectWhenListed("new-1")
+  let openDuringTasksPush = false
+  const off = model.tasks.subscribe(() => {
+    openDuringTasksPush = model.isOpen("new-1")
+  })
+  push("tasks", { rev: 2, tasks: [{ id: "old" }, { id: "new-1" }], attention: [] })
+  off()
+  expect(openDuringTasksPush).toBe(true)
+  expect(model.selection.get().taskId).toBe("new-1")
+})

@@ -12,7 +12,7 @@ import type { TasksPayload } from "rove-bridge/protocol"
 import { t } from "./i18n/index.ts"
 import type { AppModel } from "./model.ts"
 import { prefsStore } from "./prefs.ts"
-import { toast } from "./ui.ts"
+import { dismissTaskToasts, toast } from "./ui.ts"
 import { showTaskNotice } from "./web-push.ts"
 
 const GLYPH: Record<NotificationKind, string> = { done: "✓", needs_input: "?", error: "✕" }
@@ -51,15 +51,15 @@ export function useCrossTaskNotices(model: AppModel): void {
       previous.current = next
       const { prefs } = prefsStore.get()
       if (!prefs.crossTask) return
-      const open = model.selection.get().taskId
       const titles = new Map(payload.tasks.map((task) => [task.id, task.label]))
       for (const { key, kind } of edges) {
-        if (key === open || !shouldAlert({ kind, turnEnd: true }, prefs.finishedAlerts)) continue
+        if (model.isOpen(key) || !shouldAlert({ kind, turnEnd: true }, prefs.finishedAlerts)) continue
         const title = titles.get(key) ?? key
         if (shouldShowToast(kind, prefs.toast))
           toast(`${GLYPH[kind]} ${title}`, kind === "error" ? "error" : "info", {
             label: t("workspace.openTask"),
             run: () => model.select(key),
+            taskId: key,
           })
         if (shouldPlaySound({}, prefs.sound)) {
           chime(prefs.soundVolume)
@@ -67,7 +67,17 @@ export function useCrossTaskNotices(model: AppModel): void {
         }
       }
     }
+    const clearOpen = () => {
+      const open = model.selection.get().taskId
+      if (open) dismissTaskToasts(open)
+    }
     check()
-    return model.tasks.subscribe(check)
+    clearOpen()
+    const offTasks = model.tasks.subscribe(check)
+    const offSelection = model.selection.subscribe(clearOpen)
+    return () => {
+      offTasks()
+      offSelection()
+    }
   }, [model])
 }

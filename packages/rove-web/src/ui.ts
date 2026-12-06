@@ -72,6 +72,7 @@ export interface Toast {
 export interface ToastAction {
   readonly label: string
   readonly run: () => void
+  readonly taskId?: string
 }
 
 export const menu = createStore<MenuState | null>(null)
@@ -262,6 +263,12 @@ export function dismissToast(id: number): void {
   }
   toasts.set(toasts.get().map((t) => (t.id === id ? { ...t, leaving: true } : t)))
   window.setTimeout(drop, LEAVE_MS)
+}
+
+export function dismissTaskToasts(taskId: string): void {
+  for (const item of toasts.get()) {
+    if (item.action?.taskId === taskId && !item.leaving) dismissToast(item.id)
+  }
 }
 
 export function closeDialog(): void {
