@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.9.323
+
+### Patch Changes
+
+- [#2968](https://github.com/Sma1lboy/rove/pull/2968) [`f5a2b53`](https://github.com/Sma1lboy/rove/commit/f5a2b539424f5a29eb9289b7717267c897d28d38) **web** A computer you pair from this computer's own page (Rove Desktop, or `rove --web` opened locally) is now kept and listed under the computer name beside `[ rove ]`, with Open and Forget. It used to show only once, right after pairing. In Rove Desktop, Open shows that computer in the same window and This computer brings you back; this part needs the new desktop app. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#2969](https://github.com/Sma1lboy/rove/pull/2969) [`bc87d99`](https://github.com/Sma1lboy/rove/commit/bc87d996726a7d7a8557b7d0db823c29553b46b8) **web** After a dictation take the pill no longer disappears while the words are still on their way: it stays until they reach the session and names each step (Recognizing, Polishing with the recognized text, Typing with the final text). — [@Sma1lboy](https://github.com/Sma1lboy)
+
 ## 0.9.322
 
 ### Patch Changes
