@@ -4,6 +4,7 @@ import { t, useLocale } from "./i18n/index.ts"
 import { SettingsPaneBody, SettingsSearchPane } from "./lazy-views.tsx"
 import type { AppModel } from "./model.ts"
 import { ts, tt } from "./settings-copy.ts"
+import { SectionIcon } from "./settings-icons.tsx"
 import { sectionLabel } from "./settings-label.ts"
 import { clearSettingsSearch, runSettingsSearchKey, setSettingsQuery, settingsSearch } from "./settings-rail-state.ts"
 import { SECTION_GROUPS, type SettingsSection } from "./settings-sections.ts"
@@ -161,6 +162,7 @@ export function SettingsRail({ section, onClose }: { section: SettingsSection; o
                       settingsAt.set({ section: id })
                     }}
                   >
+                    <SectionIcon id={id} />
                     {sectionLabel(id)}
                   </Button>
                 )
