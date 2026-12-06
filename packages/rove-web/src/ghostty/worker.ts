@@ -1,6 +1,7 @@
 import { type CoreRuntime, type CoreTerminal, createCoreRuntime, resolveTerminalTheme } from "@gespenst/core/headless"
 import type { MainToWorker, WorkerToMain } from "./protocol.ts"
 import { GhosttyRenderer } from "./renderer.ts"
+import { SyncOutputGate } from "./sync-gate.ts"
 
 interface WorkerScopeLike {
   postMessage(message: WorkerToMain, transfer?: Transferable[]): void
@@ -15,27 +16,48 @@ let runtime: CoreRuntime | null = null
 let terminal: CoreTerminal | null = null
 let renderer: GhosttyRenderer | null = null
 let renderPending = false
+let forceNextRender = false
+let needFullSnapshot = false
 let waiters: Array<{ resolve(): void; reject(err: Error): void }> = []
 const fontFaces: FontFace[] = []
+
+const syncGate = new SyncOutputGate((forced) => {
+  if (!terminal || !renderer) return
+  void scheduleRender(forced)
+})
 
 function post(msg: WorkerToMain, transfer?: Transferable[]): void {
   scope.postMessage(msg, transfer ?? [])
 }
 
-function scheduleRender(): Promise<void> {
+function isSyncMode(t: CoreTerminal): boolean {
+  return t.bufferState().modes?.synchronizedOutputMode === true
+}
+
+function scheduleRender(force = false): Promise<void> {
+  if (force) forceNextRender = true
   const p = new Promise<void>((resolve, reject) => waiters.push({ resolve, reject }))
   p.catch(() => undefined)
   if (renderPending) return p
   renderPending = true
   const run = () => {
     renderPending = false
+    const forced = forceNextRender
+    forceNextRender = false
     const t = terminal
     const r = renderer
     if (!t || !r) return
     const batch = waiters
     waiters = []
+    if (!forced && syncGate.shouldDeferFrame(isSyncMode(t))) {
+      for (const w of batch) w.resolve()
+      return
+    }
+    syncGate.noteRendered()
+    const full = needFullSnapshot
+    needFullSnapshot = false
     try {
-      r.render(t.render())
+      r.render(full ? t.viewport() : t.render())
       post({ type: "rendered", state: t.bufferState() })
       for (const w of batch) w.resolve()
     } catch (err) {
@@ -83,14 +105,21 @@ async function handleMessage(msg: MainToWorker): Promise<void> {
   if (!t || !r) return
 
   switch (msg.type) {
-    case "write":
-      t.write(new Uint8Array(msg.data))
+    case "write": {
+      const bytes = new Uint8Array(msg.data)
+      t.write(bytes)
+      if (syncGate.observeWrite(bytes, isSyncMode(t))) {
+        if (msg.requestId !== undefined) post({ type: "written", requestId: msg.requestId })
+        return
+      }
       await scheduleRender()
       if (msg.requestId !== undefined) post({ type: "written", requestId: msg.requestId })
       return
+    }
     case "resize":
       t.resize(msg.cols, msg.rows, msg.metrics.cellWidth, msg.metrics.cellHeight)
       r.resize(msg.metrics)
+      needFullSnapshot = true
       await scheduleRender()
       return
     case "key":
@@ -135,11 +164,15 @@ async function handleMessage(msg: MainToWorker): Promise<void> {
       post({ type: "selection", requestId: msg.requestId, value: t.getSelection() })
       return
     case "viewport":
+      if (syncGate.holding || isSyncMode(t)) {
+        post({ type: "viewport", requestId: msg.requestId, value: r.snapshot ?? t.viewport() })
+        return
+      }
       if (renderPending) await scheduleRender()
-      post({ type: "viewport", requestId: msg.requestId, value: t.viewport() })
+      post({ type: "viewport", requestId: msg.requestId, value: r.snapshot ?? t.viewport() })
       return
     case "buffer":
-      if (renderPending) await scheduleRender()
+      if (renderPending && !syncGate.holding) await scheduleRender()
       post({ type: "buffer", requestId: msg.requestId, value: t.readBuffer(msg.range) })
       return
     case "loadFont": {
@@ -152,8 +185,12 @@ async function handleMessage(msg: MainToWorker): Promise<void> {
     }
     case "theme":
       await t.setTheme(msg.theme)
-      r.render(t.viewport())
-      post({ type: "rendered", state: t.bufferState() })
+      if (!syncGate.holding && !isSyncMode(t)) {
+        r.render(t.viewport())
+        post({ type: "rendered", state: t.bufferState() })
+      } else {
+        needFullSnapshot = true
+      }
       post({ type: "themed", requestId: msg.requestId })
       return
     case "scrollback":
@@ -164,10 +201,15 @@ async function handleMessage(msg: MainToWorker): Promise<void> {
       await scheduleRender()
       return
     case "repaint":
-      r.render(t.viewport())
-      post({ type: "rendered", state: t.bufferState() })
+      if (syncGate.holding || isSyncMode(t)) {
+        r.repaintAll()
+      } else {
+        r.render(t.viewport())
+        post({ type: "rendered", state: t.bufferState() })
+      }
       return
     case "dispose":
+      syncGate.dispose()
       for (const face of fontFaces.splice(0)) scope.fonts?.delete(face)
       for (const w of waiters.splice(0)) w.reject(new Error("Terminal disposed"))
       r.dispose()
