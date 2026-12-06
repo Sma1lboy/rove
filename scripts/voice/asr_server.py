@@ -109,6 +109,8 @@ def dictate(
     if final and polish.enabled(config):
         started = time.monotonic()
         polished, error = polish.polish(text, terms, config, conversation)
+        # The model copies a name's casing from whatever the session last showed ("rove api" -> rove).
+        polished = vocab.correct(polished, terms, fuzzy=False)
         out |= {"text": polished, "unpolished": text, "polishMs": round((time.monotonic() - started) * 1000)}
         if error:
             out["polishError"] = error
