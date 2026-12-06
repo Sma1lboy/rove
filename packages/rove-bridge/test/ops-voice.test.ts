@@ -16,6 +16,12 @@ beforeAll(() => {
   server = Bun.serve({
     port: 0,
     async fetch(req) {
+      if (req.method === "GET") {
+        const ok = req.headers.get("x-voice-token") === "secret"
+        return Response.json(ok ? { takes: [{ text: "heard", stages: [] }] } : { error: "bad_token" }, {
+          status: ok ? 200 : 401,
+        })
+      }
       sent = (await req.json()) as Record<string, unknown>
       return Response.json({ text: "heard", raw: "heard", language: "zh", seconds: 1, ms: 5 })
     },
@@ -119,4 +125,9 @@ test("a take voice.send delivered tells the phone it went out", async () => {
     { api: api(verb), notify: (event, data) => told.resolve({ event, data }) },
   )
   expect(await told.promise).toEqual({ event: "voice.sent", data: { taskId: "t1", tabId: "tab-1" } })
+})
+
+test("voice.takes reads the sidecar's recent takes with the shared token", async () => {
+  const reply = await voiceOps["voice.takes"]?.run({}, { api: api(async () => ({}) as never) })
+  expect(reply).toEqual({ takes: [{ text: "heard", stages: [] }] })
 })

@@ -13,6 +13,7 @@ Binds 127.0.0.1 only; the bridge is the one public surface.
   POST /stream {session, seq, pcm: hex int16, final?, conversation?, context?, language?}
        -> {partial} per chunk, the /transcribe reply at final (live.py)
   GET  /health
+  GET  /takes -> {takes}: the last finished takes, newest first, with each stage's text (memory only)
 """
 
 from __future__ import annotations
@@ -25,6 +26,7 @@ import sys
 import threading
 import time
 import wave
+from collections import deque
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
@@ -42,6 +44,8 @@ PORT = int(os.environ.get("ROVE_VOICE_PORT", "8791"))
 MIN_AUDIO_SEC = 0.25
 SILENCE_RMS = 0.004  # 16-bit speech sits far above this; fan noise and dead mics do not.
 MAX_AUDIO_SEC = 240
+# Settings → Dev → Voice takes. Words stay in this process: never logged, never written to disk.
+_takes: deque[dict[str, Any]] = deque(maxlen=30)
 
 _ready = threading.Event()
 _warm_ms: float | None = None
@@ -87,6 +91,7 @@ def dictate(
     language: str | None,
     config: dict[str, Any],
     final: bool = True,
+    trace: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """One dictation: rank the vocabulary, recognize, normalize the script, then fix the English:
     stored mishearings first, then whatever lands close to a term the recognizer was given. A final
@@ -100,21 +105,45 @@ def dictate(
     in_prompt = config.get("promptContext", not isinstance(backend, engine.LocalWhisper))
     hinted = terms if in_prompt else vocab.rank(None, draft, stored, backend.max_terms)
     raw, detected = backend.transcribe(pcm, hinted, language)
-    text = engine.simplified(raw) if config.get("simplified", True) else raw
+    stages = [{"stage": "raw", "text": raw}]
+    text = raw
+    if config.get("simplified", True):
+        text = engine.simplified(raw)
+        stages.append({"stage": "simplified", "text": text})
     text = vocab.correct(vocab.apply_spoken(text, stored), terms, fuzzy=config.get("fuzzy", True))
+    stages.append({"stage": "vocab", "text": text})
     # Bench: +1 to +3 terms when the conversation holds them, no change otherwise (phonetic.py).
     if config.get("phonetic", True):
         text = phonetic.correct(text, terms)
+        stages.append({"stage": "phonetic", "text": text})
     out = {"text": text, "raw": raw, "language": detected, "terms": len(terms)}
     if final and polish.enabled(config):
         started = time.monotonic()
         polished, error = polish.polish(text, terms, config, conversation)
+        stages.append({"stage": "polish", "text": polished})
         # The model copies a name's casing from whatever the session last showed ("rove api" -> rove).
         polished = vocab.correct(polished, terms, fuzzy=False)
+        stages.append({"stage": "casing", "text": polished})
         out |= {"text": polished, "unpolished": text, "polishMs": round((time.monotonic() - started) * 1000)}
         if error:
             out["polishError"] = error
             sys.stderr.write(f"voice: polish failed, kept the recognizer's text: {error}\n")
+        if trace is not None:
+            sent = polish.messages(text, terms, context=conversation)
+            trace["polish"] = {
+                "model": config["polish"].get("model"),
+                "promptChars": sum(len(m["content"]) for m in sent),
+                "contextChars": min(len((conversation or "").strip()), polish.CONTEXT_CHARS),
+                "ms": out["polishMs"],
+                "error": error,
+            }
+    if trace is not None:
+        prompted = set(hinted)
+        trace |= {
+            "backend": backend.name,
+            "terms": [{"term": t, "prompt": t in prompted} for t in terms],
+            "stages": stages,
+        }
     return out
 
 
@@ -151,6 +180,12 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(data)
 
     def do_GET(self) -> None:  # noqa: N802 - stdlib signature
+        if self.path == "/takes":
+            if self.headers.get("x-voice-token", "") != self.token:
+                self.reply(401, {"error": "bad_token"})
+                return
+            self.reply(200, {"takes": list(reversed(_takes))})
+            return
         # /health stays open: the bridge probes it before the user says anything.
         if self.path != "/health":
             self.reply(404, {"error": "not_found"})
@@ -199,25 +234,34 @@ class Handler(BaseHTTPRequestHandler):
 
     def finish_take(self, pcm: np.ndarray, conversation: str | None, draft: str | None, language: str | None) -> None:
         seconds = round(len(pcm) / engine.SAMPLE_RATE, 2)
-        if seconds < MIN_AUDIO_SEC:
-            self.reply(200, {"text": "", "reason": "too_short", "seconds": seconds})
-            return
-        if seconds > MAX_AUDIO_SEC:
-            self.reply(200, {"text": "", "reason": "too_long", "seconds": seconds})
-            return
-        if silent(pcm):
-            self.reply(200, {"text": "", "reason": "silent", "seconds": seconds})
+        trace: dict[str, Any] = {"at": round(time.time() * 1000), "seconds": seconds, "requested": language}
+        reason = (
+            "too_short"
+            if seconds < MIN_AUDIO_SEC
+            else "too_long"
+            if seconds > MAX_AUDIO_SEC
+            else "silent"
+            if silent(pcm)
+            else None
+        )
+        if reason:
+            _takes.append({**trace, "text": "", "reason": reason})
+            self.reply(200, {"text": "", "reason": reason, "seconds": seconds})
             return
         if _backend is None or not _ready.is_set():
             self.reply(503, {"error": _error or "warming up"})
             return
         started = time.monotonic()
         try:
-            out = dictate(_backend, pcm, conversation=conversation, draft=draft, language=language, config=_config)
+            out = dictate(
+                _backend, pcm, conversation=conversation, draft=draft, language=language, config=_config, trace=trace
+            )
         except Exception as err:  # noqa: BLE001 - report, never take the server down
+            _takes.append({**trace, "text": "", "error": str(err), "ms": round((time.monotonic() - started) * 1000)})
             self.reply(500, {"error": f"transcribe: {err}"})
             return
         ms = round((time.monotonic() - started) * 1000)
+        _takes.append({**trace, "text": out["text"], "language": out["language"], "ms": ms})
         # Counts only, never the words: enough to see the conversation arrived and what a take cost.
         heard = len(conversation or "")
         terms = out["terms"]
