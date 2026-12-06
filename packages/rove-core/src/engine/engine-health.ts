@@ -36,6 +36,14 @@ export function engineHealth(facts: EngineHealthFacts): EngineHealth {
   return { key: "settings.engines.status.ready", tone: "ready" }
 }
 
+export function engineListed(
+  binaryFound: boolean | null | undefined,
+  commandChosen: boolean,
+  isDefault: boolean,
+): boolean {
+  return binaryFound !== false || commandChosen || isDefault
+}
+
 export function engineLogin(status: StatusLike | null | undefined): EngineLogin {
   if (!status || status.account === null || status.accountError) return "unknown"
   return status.account.kind === "none" ? "no" : "yes"

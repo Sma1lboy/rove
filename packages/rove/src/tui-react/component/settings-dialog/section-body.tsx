@@ -33,6 +33,7 @@ export type SettingsSectionBodyProps = SectionCursorProps & {
   updateCheck: UpdateCheck
   usage: UsageSnapshotMap | null
   engines: ReturnType<typeof useEngineSettings>
+  engineList: readonly VendorId[]
   engineStatuses: ReturnType<typeof useAccountProbes>
   toggleEngine: (v: VendorId) => void
   chooseDefault: (v: VendorId) => void
@@ -83,7 +84,7 @@ export function SettingsSectionBody(props: SettingsSectionBodyProps) {
       return (
         <EngineSettingsSection
           {...cursorProps}
-          vendors={props.engines.engineList()}
+          vendors={props.engineList}
           statuses={props.engineStatuses}
           isCustom={props.engines.isCustomEngine}
           engineProtocol={props.engines.engineProtocol}
