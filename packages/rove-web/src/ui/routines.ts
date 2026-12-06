@@ -42,4 +42,4 @@ export const rtCronCellClass = (active: boolean): string =>
   `flex min-w-[5ch] flex-col gap-0.5 rounded-sm border-hairline px-1.5 py-1 text-left font-mono text-body normal-nums [&>span]:text-meta [&>span]:text-subtle ${active ? "border-accent font-bold text-accent" : "border-transparent font-normal"}`
 export const RT_CRON_STEP = "hidden gap-2 px-1 pt-0.5 pb-1.5 touch:flex"
 export const RT_CRON_STEP_BUTTON =
-  "h-8 w-11 touch-manipulation rounded-sm border-hairline border-line bg-inset font-mono text-display font-normal normal-nums text-ink"
+  "grid h-8 w-11 place-items-center touch-manipulation rounded-sm border-hairline border-line bg-inset text-display text-ink"

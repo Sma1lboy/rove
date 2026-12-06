@@ -24,6 +24,7 @@ import { SelectorField } from "./selector-field.tsx"
 import { closeDialog } from "./ui.ts"
 import { buttonClass } from "./ui/button.tsx"
 import { FIELD, FIELD_LABEL } from "./ui/form.ts"
+import { Mark } from "./ui/glyph.tsx"
 import { KB_DRAWER, KB_HINT, KB_LABEL, KB_LEGEND, KB_PLACES, kbPlaceClass } from "./ui/kanban.ts"
 import { Legend } from "./ui/legend.tsx"
 import { DIALOG_BODY, OVERLAY, dialogClass } from "./ui/overlay.ts"
@@ -290,7 +291,7 @@ export function RoutineComposer(props: {
                         refs.current.schedule?.focus()
                       }}
                     >
-                      {delta < 0 ? "−" : "+"}
+                      <Mark is={delta < 0 ? "minus" : "plus"} />
                     </button>
                   )
                 })}

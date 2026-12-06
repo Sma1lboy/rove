@@ -1,4 +1,4 @@
-import { IconFilter2 } from "@tabler/icons-react"
+import { IconFilter2, IconPlus } from "@tabler/icons-react"
 import { t } from "../i18n/index.ts"
 import { openSessions } from "../layout.ts"
 import { openViewMenu } from "../rail-sort.ts"
@@ -45,8 +45,14 @@ export function GroupActions(props: {
           <IconFilter2 className="size-3" stroke={2.5} aria-hidden="true" />
         </button>
         {props.onNewTask && (
-          <button type="button" className={PROJECT_ADD} title={t("rail.newTask")} onClick={props.onNewTask}>
-            +
+          <button
+            type="button"
+            className={PROJECT_ADD}
+            title={t("rail.newTask")}
+            aria-label={t("rail.newTask")}
+            onClick={props.onNewTask}
+          >
+            <IconPlus className="size-3.5" stroke={2.25} aria-hidden="true" />
           </button>
         )}
       </span>

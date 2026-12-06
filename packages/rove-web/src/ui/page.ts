@@ -27,7 +27,6 @@ export const RAIL_FOOT_ROW = "relative flex flex-col"
 export const RAIL_BAR_ICON = "size-5.5"
 export const railNavRowClass = (active: boolean): string =>
   `flex min-h-(--rail-row) items-center rounded-sm px-2 py-0.5 text-left touch:min-h-10 narrow:min-h-13 narrow:text-(length:--fs-title) ${active ? "bg-menu text-ink" : "text-muted hover:bg-hover"}`
-export const RAIL_NAV_PLUS =
-  "ml-auto -mr-[4.5px] w-5 text-center font-sans text-display leading-none font-normal text-accent normal-nums"
+export const RAIL_NAV_PLUS = "ml-auto -mr-[4.5px] grid size-5 flex-none place-items-center text-accent"
 export const RAIL_NAV_ICON = "mr-2 size-4 flex-none"
 export const RAIL_NAV_CUE = "ml-2 min-w-0 truncate text-meta text-subtle"

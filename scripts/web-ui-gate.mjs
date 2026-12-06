@@ -15,6 +15,7 @@ const BANNED = [
   [/\boutline-none\b(?!.*focus-visible:)/, "outline-none with no focus-visible: replacement"],
 ]
 const ARBITRARY = /(?:^|[\s"'`:])-?[a-z][\w-]*-\[[^\]\s]+\]/
+const TEXT_GLYPH = /^\s*[+×✕−✓✗◷⋯]\s*$|>[+×✕−✓✗◷⋯]<\/(?:button|Button|span)>/
 
 export function check(diff, sheets = []) {
   const errors = sheets
@@ -30,6 +31,8 @@ export function check(diff, sheets = []) {
     const text = line.slice(1)
     if (sign > 0 && file === SHEET && /[{,]\s*$/.test(text) && !SHEET_KEEP.test(text))
       errors.push(`${file}: new rule (tokens, reset, scrollbars and xterm only): ${text.trim()}`)
+    if (sign > 0 && file.endsWith(".tsx") && !text.includes("ui-ok:") && TEXT_GLYPH.test(text))
+      errors.push(`${file}: typed symbol glyph in JSX; use Mark or a Tabler icon: ${text.trim()}`)
     if (!/\.tsx?$/.test(file) || file.startsWith(UI) || text.includes("ui-ok:")) continue
     controls += sign * (text.match(RAW_CONTROL)?.length ?? 0)
     if (sign > 0 && ARBITRARY.test(text)) errors.push(`${file}: arbitrary value outside src/ui: ${text.trim()}`)

@@ -205,7 +205,9 @@ export function PhoneExtensions({ model }: { model: AppModel }) {
                   openPage("mods")
                 }}
               >
-                <span className="w-4 flex-none text-center text-accent">+</span>
+                <span className="grid size-4 flex-none place-items-center text-accent" aria-hidden="true">
+                  <Mark is="plus" className="size-3.5" />
+                </span>
                 <span className="min-w-0 flex-1 truncate">{t("rail.addExtension")}</span>
               </SheetRow>
             </div>

@@ -1,5 +1,6 @@
 import type { AttentionRow, SplitView, TabRow, TabStatus, TaskRow } from "rove-bridge/protocol"
 import { leafNames, leavesOf } from "./split-model.ts"
+import type { MarkName } from "./ui/glyph.tsx"
 
 export type PaneAlertKind = "permission_needed" | "error" | "rate_limited" | "completed"
 export type PaneAlertTone = "warning" | "error" | "accent"
@@ -59,11 +60,11 @@ export const ALERT_TONE: Readonly<Record<PaneAlertKind, PaneAlertTone>> = {
   completed: "accent",
 }
 
-export const ALERT_GLYPH: Readonly<Record<PaneAlertKind, string>> = {
-  permission_needed: "?",
-  error: "!",
-  rate_limited: "◷",
-  completed: "✓",
+export const ALERT_MARK: Readonly<Record<PaneAlertKind, MarkName>> = {
+  permission_needed: "question",
+  error: "alert",
+  rate_limited: "clock",
+  completed: "check",
 }
 
 export function paneKey(taskId: string, tabId: string, leafId: string): string {

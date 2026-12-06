@@ -39,3 +39,10 @@ test("hover selectors that stick on touch, transition-all and a bare outline-non
   assert.equal(bad('+<input className="outline-none">'), 1)
   assert.equal(bad('+<input className="outline-none focus-visible:ring-1">'), 0)
 })
+
+test("typed symbol glyphs in TSX are refused, including under src/ui", () => {
+  assert.equal(check(diff("packages/rove-web/src/ui/x.tsx", "+            +")).length, 1)
+  assert.equal(check(diff("packages/rove-web/src/x.tsx", '+<span className="a">+</span>')).length, 1)
+  assert.equal(check(diff("packages/rove-web/src/x.tsx", '+<button type="button">×</button>')).length, 2)
+  assert.equal(check(diff("packages/rove-web/src/ui/x.tsx", '+<span>+</span> {/* ui-ok: diff sign */}')).length, 0)
+})
