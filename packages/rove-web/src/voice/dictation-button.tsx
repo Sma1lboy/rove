@@ -92,6 +92,8 @@ export function DictationButton(props: {
   readonly look?: (recording: boolean, armed: boolean) => string
   readonly idle?: string
   readonly face?: (state: DictationFace) => ReactNode
+  readonly before?: (state: DictationFace, cancel: () => void) => ReactNode
+  readonly onRecording?: (recording: boolean) => void
 }) {
   useLocale()
   const latest = useRef(props)
@@ -193,51 +195,56 @@ export function DictationButton(props: {
         : (props.idle ?? t("voice.say"))
   const recording = view.phase === "recording"
   const armed = hold?.armed ?? false
+  useEffect(() => latest.current.onRecording?.(recording), [recording])
+  const state: DictationFace = {
+    phase: view.phase,
+    time: clock(view.seconds),
+    seconds: view.seconds,
+    level: view.level,
+    held: hold !== null,
+    armed,
+    partial: view.partial,
+  }
 
   if (hosted !== true) return null
   return (
-    <button
-      type="button"
-      className={`${(props.look ?? C.dictateChip)(recording, armed)} ${C.DICTATE_PRESS}`}
-      disabled={props.disabled || view.phase === "transcribing"}
-      data-recording={recording ? (armed ? "armed" : "on") : undefined}
-      title={view.error ?? t("voice.hint")}
-      aria-label={props.face ? label : undefined}
-      onPointerDown={down}
-      onPointerMove={move}
-      onPointerUp={() => void up()}
-      onPointerCancel={() => void cancel()}
-      onContextMenu={(e) => e.preventDefault()}
-      onClick={(e) => {
-        const held = afterHold.current
-        afterHold.current = false
-        if (props.onTap) return held ? undefined : props.onTap()
-        if (e.detail === 0) toggle()
-      }}
-    >
-      {props.face ? (
-        props.face({
-          phase: view.phase,
-          time: clock(view.seconds),
-          seconds: view.seconds,
-          level: view.level,
-          held: hold !== null,
-          armed,
-          partial: view.partial,
-        })
-      ) : (
-        <>
-          {label}
-          {recording && (
-            <span className="inline-flex items-center" aria-hidden="true">
-              <span
-                className="size-1.5 rounded-full bg-current"
-                style={{ opacity: 0.25 + Math.min(1, view.level * 12) * 0.75 }}
-              />
-            </span>
-          )}
-        </>
-      )}
-    </button>
+    <>
+      {props.before?.(state, () => dictation.current?.cancel())}
+      <button
+        type="button"
+        className={`${(props.look ?? C.dictateChip)(recording, armed)} ${C.DICTATE_PRESS}`}
+        disabled={props.disabled || view.phase === "transcribing"}
+        data-recording={recording ? (armed ? "armed" : "on") : undefined}
+        title={view.error ?? t("voice.hint")}
+        aria-label={props.face ? label : undefined}
+        onPointerDown={down}
+        onPointerMove={move}
+        onPointerUp={() => void up()}
+        onPointerCancel={() => void cancel()}
+        onContextMenu={(e) => e.preventDefault()}
+        onClick={(e) => {
+          const held = afterHold.current
+          afterHold.current = false
+          if (props.onTap) return held ? undefined : props.onTap()
+          if (e.detail === 0) toggle()
+        }}
+      >
+        {props.face ? (
+          props.face(state)
+        ) : (
+          <>
+            {label}
+            {recording && (
+              <span className="inline-flex items-center" aria-hidden="true">
+                <span
+                  className="size-1.5 rounded-full bg-current"
+                  style={{ opacity: 0.25 + Math.min(1, view.level * 12) * 0.75 }}
+                />
+              </span>
+            )}
+          </>
+        )}
+      </button>
+    </>
   )
 }
