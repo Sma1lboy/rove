@@ -1,5 +1,7 @@
 import type { FontFacePayload, GhosttyTerminal } from "./ghostty/terminal.ts"
-import { NERD_SYMBOLS_FAMILY } from "./term-look.ts"
+import { NERD_SYMBOLS_FAMILY, TERMINAL_SYMBOLS_FAMILY } from "./term-look.ts"
+
+const SYMBOL_FAMILIES = new Set([NERD_SYMBOLS_FAMILY.toLowerCase(), TERMINAL_SYMBOLS_FAMILY.toLowerCase()])
 
 const CSS_URL = /url\(\s*(?:"([^"]+)"|'([^']+)'|([^)\s]+))\s*\)/g
 const WOFF2_URL = /url\(\s*(?:"([^"]+\.woff2[^"]*)"|'([^']+\.woff2[^']*)'|([^)\s]+\.woff2[^)\s]*))\s*\)/i
@@ -18,7 +20,7 @@ export function parseFamilyNames(familyStack: string): Set<string> {
     const clean = unquote(part).toLowerCase()
     if (clean) out.add(clean)
   }
-  out.add(NERD_SYMBOLS_FAMILY.toLowerCase())
+  for (const family of SYMBOL_FAMILIES) out.add(family)
   return out
 }
 
@@ -58,7 +60,7 @@ export function primaryFontUrl(src: string, baseHref: string): string | null {
 const LATIN_SUBSET_RE = /\bU\+0000\b|\bU\+0020\b|\bU\+0021\b/i
 
 export function isEssentialRange(family: string, unicodeRange?: string): boolean {
-  if (family.toLowerCase() === NERD_SYMBOLS_FAMILY.toLowerCase()) return true
+  if (SYMBOL_FAMILIES.has(family.toLowerCase())) return true
   if (!unicodeRange) return true
   return LATIN_SUBSET_RE.test(unicodeRange)
 }
@@ -123,7 +125,7 @@ export function collectWorkerFontFaces(
     if (!wanted.has(rule.family.toLowerCase())) continue
     if (!isEssentialRange(rule.family, rule.unicodeRange)) continue
     if (
-      rule.family.toLowerCase() !== NERD_SYMBOLS_FAMILY.toLowerCase() &&
+      !SYMBOL_FAMILIES.has(rule.family.toLowerCase()) &&
       rule.weight &&
       !wantedWeights.has(rule.weight.toLowerCase())
     ) {
