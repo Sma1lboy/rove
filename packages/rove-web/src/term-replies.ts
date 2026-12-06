@@ -6,6 +6,7 @@ const XTERM_REPORTS = /\x1b\[[?>=]?[0-9;]*(?:[cnRt]|\$y)|\x1b\][^\x07\x1b]*(?:\x
 export interface ReplyGate {
   readonly forward: (data: string) => void
   readonly replay: (write: (parsed: () => void) => void) => void
+  readonly replaying: () => boolean
 }
 
 export function createReplyGate(send: (data: string) => void): ReplyGate {
@@ -15,6 +16,7 @@ export function createReplyGate(send: (data: string) => void): ReplyGate {
       const live = (replaying > 0 ? data.replace(XTERM_REPORTS, "") : data).replace(HOST_ANSWERED, "")
       if (live) send(live)
     },
+    replaying: () => replaying > 0,
     replay(write) {
       replaying++
       write(() => {

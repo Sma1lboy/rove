@@ -358,6 +358,7 @@ export async function mountGhosttyTerminal(o: MountOpts): Promise<TermHandle> {
       replies.forward(data)
     },
     copyText: o.copyText,
+    replaying: replies.replaying,
     pasteImage: o.pasteImage,
   })
 

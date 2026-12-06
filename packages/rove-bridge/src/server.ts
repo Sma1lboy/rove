@@ -2,7 +2,7 @@ import { hostname as osHostname } from "node:os"
 import { TASK_ARCHIVED } from "@sma1lboy/rove-core/lib/api-error.ts"
 import { type ApiParams, ROVE_API_VERSION } from "@sma1lboy/rove-daemon/daemon/protocol"
 import type { Server, ServerWebSocket } from "bun"
-import { admit } from "./admit.ts"
+import { admit, logDisconnect } from "./admit.ts"
 import { DESTRUCTIVE_CORE, DESTRUCTIVE_VERBS, logDestructive, logDestructiveVerb } from "./audit.ts"
 import { PAIRED_PREFIX as PHONE_PREFIX, WEB_SUBPROTOCOL, offersWebSubprotocol } from "./auth.ts"
 import { batchTabs } from "./batch-tabs.ts"
@@ -319,6 +319,7 @@ async function onMessage(
     send(ws, responseError(requestIdOf(err), e.code, e.message))
     return
   }
+  ws.data.lastOp = req.op
   try {
     send(ws, responseOk(req.id, await handle(deps, localProxy, ws, req)))
   } catch (err) {
@@ -398,6 +399,8 @@ export function startBridgeServer(deps: BridgeDeps, listen: { hostname: string; 
         viewer: `bridge-${++nextViewer}`,
         who: `device=${who.name} from=${from}`,
         credential: who.credential,
+        openedAt: Date.now(),
+        lastOp: "",
         enginesProbed: false,
         terminal: null,
         machineTerminals: new Map(),
@@ -461,6 +464,7 @@ export function startBridgeServer(deps: BridgeDeps, listen: { hostname: string; 
           return
         }
         const client = ws as ServerWebSocket<Conn>
+        if (!client.data.peer.local) logDisconnect(client.data, code, deps.log)
         deps.sockets?.remove(client)
         deps.phones?.seen(client.data.credential)
         deps.rowStatus?.setViewing(client.data.viewer, null, null)

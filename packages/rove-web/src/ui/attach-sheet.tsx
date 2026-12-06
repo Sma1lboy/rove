@@ -61,7 +61,7 @@ export function AttachSheet(props: { onFiles: (files: File[]) => void; onClose: 
             <label className={ROW} data-attach-action="photos" onPointerDown={() => haptic()}>
               <IconPhoto className={ICON} stroke={1.75} aria-hidden="true" />
               <span className="min-w-0 truncate">{t("layout.attachPhotos")}</span>
-              <input type="file" accept="image/*" multiple className="sr-only" onChange={pick(close)} />
+              <input type="file" accept="image/*,video/*" multiple className="sr-only" onChange={pick(close)} />
             </label>
             <label className={ROW} data-attach-action="camera" onPointerDown={() => haptic()}>
               <IconCamera className={ICON} stroke={1.75} aria-hidden="true" />

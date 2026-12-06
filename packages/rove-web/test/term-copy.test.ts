@@ -1,5 +1,7 @@
 import { expect, test } from "bun:test"
+import type { GhosttyTerminal } from "../src/ghostty/terminal.ts"
 import { createCopyHold } from "../src/term-copy.ts"
+import { attachGhosttyCopy } from "../src/term-ghostty-copy.ts"
 
 test("an engine's copy on mouse release waits for the copy chord; one after a key is written at once", () => {
   const copied: string[] = []
@@ -22,4 +24,38 @@ test("an engine's copy on mouse release waits for the copy chord; one after a ke
 
   hold.press()
   expect(hold.text()).toBe("")
+})
+
+test("a copy the engine made in the past is not copied again when its history replays", () => {
+  const g = globalThis as { document?: unknown }
+  const hadDocument = "document" in g
+  if (!hadDocument) g.document = { addEventListener() {}, removeEventListener() {} }
+  const copied: string[] = []
+  let onClipboard: (req: { contents: { mime: string; data: Uint8Array }[] }) => void = () => {}
+  let replaying = true
+  const detach = attachGhosttyCopy({
+    el: { addEventListener() {}, removeEventListener() {} } as unknown as HTMLElement,
+    gterm: {
+      on: (_: string, fn: typeof onClipboard) => {
+        onClipboard = fn
+        return { dispose() {} }
+      },
+    } as unknown as GhosttyTerminal,
+    getSelection: () => "",
+    clearSelection() {},
+    sendInput() {},
+    copyText: async (text) => copied.push(text) > 0,
+    pasteImage: async () => {},
+    replaying: () => replaying,
+  })
+  const write = (text: string) =>
+    onClipboard({ contents: [{ mime: "text/plain", data: new TextEncoder().encode(text) }] })
+
+  write("from history")
+  replaying = false
+  write("just now")
+  detach()
+  if (!hadDocument) g.document = undefined
+
+  expect(copied).toEqual(["just now"])
 })

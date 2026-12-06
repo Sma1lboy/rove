@@ -12,6 +12,7 @@ export interface GhosttyCopyOpts {
   readonly sendInput: (data: string) => void
   readonly copyText: (text: string) => Promise<boolean>
   readonly pasteImage: () => Promise<void>
+  readonly replaying: () => boolean
 }
 
 export function attachGhosttyCopy(o: GhosttyCopyOpts): () => void {
@@ -60,6 +61,7 @@ export function attachGhosttyCopy(o: GhosttyCopyOpts): () => void {
   document.addEventListener("mouseup", onUp)
 
   const offClipboard = o.gterm.on("clipboardWrite", (req) => {
+    if (o.replaying()) return
     const plain = req.contents.find((c) => c.mime === "text/plain") ?? req.contents[0]
     if (!plain || plain.data.byteLength === 0) return
     const text = utf8.decode(plain.data)
