@@ -122,7 +122,9 @@ describe("static client", () => {
     expect(await (await fetch(`${h.http}/tasks/abc`)).text()).toContain("shell")
     const asset = await fetch(`${h.http}/assets/app-abc.js`)
     expect(asset.headers.get("cache-control")).toContain("immutable")
-    expect((await fetch(`${h.http}/assets/missing.js`)).status).toBe(404)
+    const gone = await fetch(`${h.http}/assets/missing.js`)
+    expect(gone.status).toBe(404)
+    expect(gone.headers.get("cache-control")).toBe("no-store")
   })
 
   test("text goes out gzipped to a browser that accepts it; fonts and a rebuilt shell are served as they are", async () => {

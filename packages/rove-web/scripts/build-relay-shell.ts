@@ -1,11 +1,14 @@
 import { createHash } from "node:crypto"
-import { copyFileSync, existsSync, mkdirSync, writeFileSync } from "node:fs"
+import { copyFileSync, existsSync, mkdirSync, renameSync, rmSync, writeFileSync } from "node:fs"
 import { build } from "vite"
+
+const staged = process.argv[2]
+const out = staged ?? "dist"
 
 await build({
   base: "/relay-client/",
   logLevel: "warn",
-  build: { outDir: "dist/relay-client", emptyOutDir: true, rolldownOptions: { output: { codeSplitting: false } } },
+  build: { outDir: `${out}/relay-client`, emptyOutDir: true, rolldownOptions: { output: { codeSplitting: false } } },
 })
 
 const built = await Bun.build({ entrypoints: ["src/relay-shell.ts"], target: "browser", minify: true })
@@ -85,7 +88,14 @@ const html = `<!doctype html>
   </body>
 </html>
 `
-mkdirSync("dist/relay", { recursive: true })
-writeFileSync("dist/relay/index.html", html)
-if (existsSync("public/sw.js")) copyFileSync("public/sw.js", "dist/relay/sw.js")
+mkdirSync(`${out}/relay`, { recursive: true })
+writeFileSync(`${out}/relay/index.html`, html)
+if (existsSync("public/sw.js")) copyFileSync("public/sw.js", `${out}/relay/sw.js`)
+if (staged) {
+  const old = `${staged}-old`
+  rmSync(old, { recursive: true, force: true })
+  if (existsSync("dist")) renameSync("dist", old)
+  renameSync(staged, "dist")
+  rmSync(old, { recursive: true, force: true })
+}
 console.log(`dist/relay/index.html ${(html.length / 1024).toFixed(1)} kB`)
