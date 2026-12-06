@@ -2,6 +2,8 @@ import { Fragment, type ReactNode, useEffect, useLayoutEffect, useRef, useState 
 import { t } from "./i18n/index.ts"
 import { useNarrow } from "./layout.ts"
 import { type Choice, digitRow } from "./new-session.ts"
+import { hideTip } from "./tooltip.ts"
+import { reducedMotion } from "./ui.ts"
 import {
   BRANCHES,
   CHECK,
@@ -18,17 +20,19 @@ import {
   MENU,
   MENU_INPUT,
   NAME,
-  POP,
   ROWS,
   RULE,
   chipClass,
   chipWrap,
+  popClass,
   rowClass,
 } from "./ui/composer.ts"
 import { Mark } from "./ui/glyph.tsx"
 import { haptic } from "./ui/haptic.ts"
 import { Sheet } from "./ui/sheet.tsx"
 import { INPUT, KICKER } from "./ui/text.ts"
+
+const POP_LEAVE_MS = 140
 
 export function ChipPopover(props: {
   label: ReactNode
@@ -39,32 +43,46 @@ export function ChipPopover(props: {
   onClose?: () => void
   children: (close: () => void) => ReactNode
 }) {
-  const [open, setOpen] = useState(false)
+  const [phase, setPhase] = useState<"closed" | "open" | "leaving">("closed")
+  const open = phase === "open"
+  const leaving = phase === "leaving"
   const narrow = useNarrow()
   const onClose = useRef(props.onClose)
   onClose.current = props.onClose
   useEffect(() => {
-    if (!open) onClose.current?.()
-  }, [open])
+    if (phase === "closed") onClose.current?.()
+  }, [phase])
+  useEffect(() => {
+    if (!leaving) return
+    const timer = window.setTimeout(() => setPhase("closed"), POP_LEAVE_MS)
+    return () => window.clearTimeout(timer)
+  }, [leaving])
   const root = useRef<HTMLSpanElement>(null)
   const button = useRef<HTMLButtonElement>(null)
   const pop = useRef<HTMLDivElement>(null)
   useLayoutEffect(() => {
     const el = pop.current
     if (!open || !el) return
+    el.style.transform = ""
     const box = el.getBoundingClientRect()
-    const shift =
-      box.right > window.innerWidth - 8 ? window.innerWidth - 8 - box.right : box.left < 8 ? 8 - box.left : 0
+    const style = getComputedStyle(el)
+    const rightAligned = style.right !== "auto" && style.left === "auto"
+    const left = rightAligned ? box.right - el.offsetWidth : box.left
+    const right = rightAligned ? box.right : box.left + el.offsetWidth
+    const shift = right > window.innerWidth - 8 ? window.innerWidth - 8 - right : left < 8 ? 8 - left : 0
     if (shift) el.style.transform = `translateX(${Math.round(shift)}px)`
   }, [open])
-  const close = () => {
-    setOpen(false)
-    button.current?.focus()
+  const dismiss = (refocus: boolean) => {
+    if (narrow || reducedMotion()) setPhase("closed")
+    else setPhase((now) => (now === "open" ? "leaving" : now))
+    if (refocus) button.current?.focus()
   }
+  const close = () => dismiss(true)
   useEffect(() => {
     if (!open || narrow) return
     const away = (e: MouseEvent) => {
-      if (!root.current?.contains(e.target as Node)) setOpen(false)
+      if (!root.current?.contains(e.target as Node))
+        setPhase((now) => (reducedMotion() ? "closed" : now === "open" ? "leaving" : now))
     }
     window.addEventListener("mousedown", away)
     return () => window.removeEventListener("mousedown", away)
@@ -90,19 +108,29 @@ export function ChipPopover(props: {
         aria-expanded={open}
         disabled={props.disabled}
         onClick={() => {
-          if (narrow && !open) haptic()
-          setOpen((now) => !now)
+          if (open) return dismiss(false)
+          hideTip()
+          if (narrow) haptic()
+          setPhase("open")
         }}
       >
         {typeof props.label === "string" ? <span className={CLIP}>{props.label}</span> : props.label}
       </button>
-      {open &&
+      {phase !== "closed" &&
         (narrow ? (
           <Sheet label={props.title} onClose={close}>
             {(slide) => <div className="flex min-h-0 flex-col px-1.5">{props.children(slide)}</div>}
           </Sheet>
         ) : (
-          <div ref={pop} className={POP}>
+          <div
+            ref={pop}
+            className={popClass(leaving)}
+            inert={leaving || undefined}
+            aria-hidden={leaving || undefined}
+            onAnimationEnd={(e) => {
+              if (leaving && e.target === e.currentTarget) setPhase("closed")
+            }}
+          >
             {props.children(close)}
           </div>
         ))}
