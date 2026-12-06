@@ -31,9 +31,9 @@ export function compositionFix(before: string, start: number, after: string): st
 }
 
 export function attachDictationGuard(
-  term: Terminal,
+  term: Pick<Terminal, "textarea" | "element" | "onData">,
   send: (data: string) => void,
-  onKey: (listener: () => void) => { dispose(): void } = (listener) => term.onKey(listener),
+  onKey: (listener: () => void) => { dispose(): void } = (listener) => (term as Terminal).onKey(listener),
 ): () => void {
   const area = term.textarea
   const host = term.element

@@ -1,6 +1,7 @@
 import type { DesktopTerminalAppearance, DesktopTerminalKeyEvent } from "./desktop-terminal.ts"
 import { terminalFontFamily, terminalTheme } from "./prefs-theme.ts"
 import { prefsStore } from "./prefs.ts"
+import { attachDictationGuard } from "./term-dictation.ts"
 import { XTERM_THEME, termFontSize, termLook } from "./term-look.ts"
 
 const MODIFIER_KEYCODE: Readonly<Record<string, number>> = {
@@ -190,16 +191,56 @@ export function imeInput(send: { preedit(text: string | null): void; text(text: 
     update(data: string) {
       send.preedit(data)
     },
-    end(data: string, field: { value: string }) {
+    end(data: string) {
       composing = false
       send.preedit(null)
       if (data) send.text(data)
-      field.value = ""
     },
-    input(field: { value: string }) {
-      if (composing || !field.value) return
-      send.text(field.value.replace(/\r\n|\r|\n/g, "\r"))
-      field.value = ""
+    input(type: string, data: string | null) {
+      if (composing || type !== "insertText" || !data) return
+      send.text(data.replace(/\r\n|\r|\n/g, "\r"))
+    },
+  }
+}
+
+export function attachGhosttyInput(
+  area: HTMLTextAreaElement,
+  host: HTMLElement,
+  send: { preedit(text: string | null): void; text(text: string): void; bytes(data: string): void },
+): { composing(): boolean; typed(): void; dispose(): void } {
+  const onText = new Set<(data: string) => void>()
+  const onKey = new Set<() => void>()
+  const listen = <T>(set: Set<T>, fn: T) => {
+    set.add(fn)
+    return { dispose: () => void set.delete(fn) }
+  }
+  const ime = imeInput({
+    preedit: send.preedit,
+    text(text) {
+      send.text(text)
+      for (const fn of onText) fn(text)
+    },
+  })
+  const offGuard = attachDictationGuard(
+    { textarea: area, element: host, onData: (fn) => listen(onText, fn as (data: string) => void) },
+    send.bytes,
+    (fn) => listen(onKey, fn),
+  )
+  const handlers: Record<string, (e: Event) => void> = {
+    compositionstart: () => ime.start(),
+    compositionupdate: (e) => ime.update((e as CompositionEvent).data),
+    compositionend: (e) => ime.end((e as CompositionEvent).data),
+    input: (e) => ime.input((e as InputEvent).inputType, (e as InputEvent).data),
+  }
+  for (const [type, fn] of Object.entries(handlers)) area.addEventListener(type, fn)
+  return {
+    composing: ime.composing,
+    typed() {
+      for (const fn of onKey) fn()
+    },
+    dispose() {
+      offGuard()
+      for (const [type, fn] of Object.entries(handlers)) area.removeEventListener(type, fn)
     },
   }
 }
