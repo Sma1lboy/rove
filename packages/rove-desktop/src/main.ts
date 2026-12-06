@@ -158,6 +158,7 @@ const WIN_OVERLAY_CSS = `
 `
 
 function createWindow(started: Started): void {
+  lockDown(started.origin)
   const bounds = savedBounds()
   win = new BrowserWindow({
     ...bounds,
@@ -184,7 +185,6 @@ function createWindow(started: Started): void {
   })
   if (process.platform === "linux") win.setMenuBarVisibility(false)
   if (bounds.maximized) win.maximize()
-  lockDown(started.origin)
   browserManager.setWindow(win, started.origin)
   registerBrowserRendererIpc(browserManager, () => bridge?.origin ?? lockedOrigin)
   ghosttyManager.setWindow(win, started.url)
