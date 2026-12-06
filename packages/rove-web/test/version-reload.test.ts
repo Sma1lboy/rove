@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test"
 import type { BridgeClient, ConnView } from "../src/bridge.ts"
 import { createStore } from "../src/store.ts"
-import { reloadOnStaleChunk, versionAction, watchBridgeVersion } from "../src/version-reload.ts"
+import { importOutsideBuild, reloadOnStaleChunk, versionAction, watchBridgeVersion } from "../src/version-reload.ts"
 
 test("the first hello names the version the page was served with", () => {
   expect(versionAction(null, "0.9.264", null)).toBe("adopt")
@@ -83,4 +83,16 @@ test("a chunk the server no longer has reloads the page once, not in a loop", ()
   at += 60_000
   target.dispatchEvent(new Event("vite:preloadError"))
   expect(reloads).toBe(2)
+})
+
+test("a theme bundle that fails to import is not taken for a stale chunk", async () => {
+  const target = new EventTarget()
+  let reloads = 0
+  reloadOnStaleChunk(target, { storage: memoryStorage(), reload: () => reloads++ }, () => 100_000)
+  const loading = importOutsideBuild("data:text/javascript,throw new Error('broken bundle')")
+  target.dispatchEvent(new Event("vite:preloadError"))
+  await expect(loading).rejects.toThrow("broken bundle")
+  expect(reloads).toBe(0)
+  target.dispatchEvent(new Event("vite:preloadError"))
+  expect(reloads).toBe(1)
 })

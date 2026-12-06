@@ -18,6 +18,7 @@ import { Chevron } from "../ui/chevron.tsx"
 import { Chip } from "../ui/chip.tsx"
 import { EngineIcon } from "../ui/engine-icon.tsx"
 import { StatusDots } from "../ui/status-dots.tsx"
+import { importOutsideBuild } from "../version-reload.ts"
 import { HOST_CONTROLS } from "./host-controls.tsx"
 
 export interface ThemeBundleError {
@@ -148,7 +149,7 @@ async function importPackComponents(pack: ThemePackageSummary): Promise<{
   const sep = pack.bundleUrl.includes("?") ? "&" : "?"
   const url = `${pack.bundleUrl}${sep}boot=${PAGE_BOOT_NONCE}`
   try {
-    const mod = (await import(/* @vite-ignore */ url)) as { slots?: unknown }
+    const mod = (await importOutsideBuild(url)) as { slots?: unknown }
     if (!mod || typeof mod.slots !== "object" || mod.slots === null) {
       return {
         slots: {},
