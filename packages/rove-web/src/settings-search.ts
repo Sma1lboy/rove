@@ -305,6 +305,10 @@ export function buildWebSettingsCatalog(engines: readonly SearchEngineItem[] = [
       hint: t("settings.pages.voice"),
       keywords: ["voice", "dictation", "speech", "microphone", "whisper", "transcribe", "asr", "语音", "口述"],
     }),
+    item("voice", "voice.thisBrowser", t("voice.browser.label"), {
+      hint: t("settings.pages.voice"),
+      keywords: ["browser", "this device", "touch", "microphone", "浏览器", "本机", "触屏"],
+    }),
 
     item("about", "about.daemon", t("settings.about.daemon"), {
       groupLabel: gAboutRove,

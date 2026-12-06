@@ -3,7 +3,6 @@ import { flushSync } from "react-dom"
 import { AttachPicker, AttachmentThumbs, useAttachments, useFileDrop, withRefs } from "./attachments.tsx"
 import { type BridgeClient, BridgeRequestError } from "./bridge.ts"
 import { t } from "./i18n/index.ts"
-import { isTouch } from "./key-hints.ts"
 import type { AppModel } from "./model.ts"
 import { usePromptField } from "./prompt-field.ts"
 import { createStore, useStore } from "./store.ts"
@@ -22,6 +21,7 @@ import {
 } from "./ui/term-composer.tsx"
 import { DictationButton, useVoiceHosted } from "./voice/dictation-button.tsx"
 import { type Heard, afterTake, learnFromSend } from "./voice/learn.ts"
+import { voiceTouch } from "./voice/this-browser.ts"
 
 interface SendReply {
   readonly delivered: boolean
@@ -150,7 +150,7 @@ export function TermComposer({
     onText: (spoken: string) => void insertDictated(spoken),
     disabled: busy,
   }
-  const voiceFirst = hosted === true && isTouch() && !typing && text === ""
+  const voiceFirst = hosted === true && voiceTouch() && !typing && text === ""
   const toKeys = () => {
     flushSync(() => setTyping(true))
     field.current?.focus()

@@ -1,12 +1,12 @@
 import { type PointerEvent, type ReactNode, useEffect, useRef, useState } from "react"
 import type { BridgeClient } from "../bridge.ts"
 import { t, useLocale } from "../i18n/index.ts"
-import { isTouch } from "../key-hints.ts"
 import { type Store, createStore, useStore } from "../store.ts"
 import { toast } from "../ui.ts"
 import * as C from "../ui/composer.ts"
 import { type HapticKind, haptic } from "../ui/haptic.ts"
 import { Dictation, type DictationPhase, type DictationResult, type DictationScope, type Handoff } from "./dictation.ts"
+import { browserDictation, canRecord, voiceTouch } from "./this-browser.ts"
 
 const clock = (seconds: number) => `0:${String(Math.floor(seconds)).padStart(2, "0")}`
 const HOLD_MS = 300
@@ -46,9 +46,6 @@ function availableStore(client: BridgeClient): Store<boolean | null> {
   return store
 }
 
-const canRecord = (): boolean =>
-  typeof navigator !== "undefined" && typeof navigator.mediaDevices?.getUserMedia === "function"
-
 export function setVoiceAvailable(client: BridgeClient, available: boolean): void {
   availableStore(client).set(available && canRecord())
 }
@@ -65,6 +62,7 @@ export const isAvailable = (status: VoiceStatusReply): boolean =>
 export function useVoiceHosted(client: BridgeClient): boolean | null {
   const store = availableStore(client)
   const available = useStore(store)
+  const here = useStore(browserDictation)
   useEffect(() => {
     if (asked.has(client)) return
     asked.add(client)
@@ -75,10 +73,11 @@ export function useVoiceHosted(client: BridgeClient): boolean | null {
       )
     })
   }, [client, store])
-  return available
+  return here === "off" ? false : available
 }
 
-export const talksFirst = (client: BridgeClient): boolean => isTouch() && availableStore(client).get() !== false
+export const talksFirst = (client: BridgeClient): boolean =>
+  voiceTouch() && browserDictation.get() !== "off" && availableStore(client).get() !== false
 
 export function DictationButton(props: {
   readonly client: BridgeClient

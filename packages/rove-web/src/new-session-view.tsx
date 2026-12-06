@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from "react"
 import { AttachPicker, AttachmentThumbs, useAttachments, useFileDrop, withRefs } from "./attachments.tsx"
 import { CelestialPlate } from "./celestial/plate.tsx"
 import { t, useLocale } from "./i18n/index.ts"
-import { isTouch } from "./key-hints.ts"
 import { showLaunch } from "./launches.tsx"
 import { openCompare } from "./layout.ts"
 import { useLinkBadges } from "./link-badges.tsx"
@@ -64,6 +63,7 @@ import {
 import { useTightBar } from "./ui/tight-bar.ts"
 import { CtrlDictation } from "./voice/ctrl-dictation.tsx"
 import { DictationButton, talksFirst, useVoiceHosted } from "./voice/dictation-button.tsx"
+import { voiceTouch } from "./voice/this-browser.ts"
 
 export { startNewTask, startNewUngrouped }
 
@@ -115,7 +115,7 @@ export function NewSessionView({ model, seed }: { model: AppModel; seed: NewSess
   const voiceHosted = useVoiceHosted(model.client)
   const [listening, setListening] = useState(false)
 
-  const talks = isTouch() && voiceHosted === true
+  const talks = voiceTouch() && voiceHosted === true
   const at_ = useRemoteTarget(model, { machine: seed.machine, repo: seed.repo }, choice)
   const { machines, machine, remote, machineName, remoteList, engineThere, shown } = at_
   const { pick: remotePick, setPick: setRemotePick, base: remoteBase, setBase: setRemoteBase } = at_
