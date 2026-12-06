@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test"
 import type { BridgeClient, ConnView } from "../src/bridge.ts"
 import { createStore } from "../src/store.ts"
-import { versionAction, watchBridgeVersion } from "../src/version-reload.ts"
+import { reloadOnStaleChunk, versionAction, watchBridgeVersion } from "../src/version-reload.ts"
 
 test("the first hello names the version the page was served with", () => {
   expect(versionAction(null, "0.9.264", null)).toBe("adopt")
@@ -66,4 +66,21 @@ test("blocked storage still reloads at most once per version", () => {
   drop()
   hello("2")
   expect(reloads).toBe(1)
+})
+
+test("a chunk the server no longer has reloads the page once, not in a loop", () => {
+  const target = new EventTarget()
+  const storage = memoryStorage()
+  let reloads = 0
+  let at = 100_000
+  reloadOnStaleChunk(target, { storage, reload: () => reloads++ }, () => at)
+  target.dispatchEvent(new Event("vite:preloadError"))
+  expect(reloads).toBe(1)
+  const reloaded = new EventTarget()
+  reloadOnStaleChunk(reloaded, { storage, reload: () => reloads++ }, () => at + 2_000)
+  reloaded.dispatchEvent(new Event("vite:preloadError"))
+  expect(reloads).toBe(1)
+  at += 60_000
+  target.dispatchEvent(new Event("vite:preloadError"))
+  expect(reloads).toBe(2)
 })

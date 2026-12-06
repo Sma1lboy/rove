@@ -22,11 +22,12 @@ import { applyCachedTheme } from "./prefs-apply.ts"
 import { isPromptPush, openPrompt } from "./prompt-dialog.tsx"
 import { revealScrollbarsOnScroll } from "./scroll-reveal.ts"
 import { installTooltips } from "./tooltip.ts"
-import { watchBridgeVersion } from "./version-reload.ts"
+import { reloadOnStaleChunk, watchBridgeVersion } from "./version-reload.ts"
 import { followVisualViewport } from "./viewport.ts"
 import "./tailwind.css"
 
 captureErrors()
+reloadOnStaleChunk()
 applyCachedTheme()
 const root = createRoot(document.getElementById("root") as HTMLElement)
 followVisualViewport()
