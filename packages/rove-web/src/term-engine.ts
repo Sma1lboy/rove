@@ -16,7 +16,6 @@ export function urlTermEngine(search = windowSearch()): TermEngine | null {
 }
 
 export function resolveTermEngine(pref: TermEngine, search?: string, overRelay = relayed): TermEngine {
-  // ponytail: over the relay the client runs from blob: URLs, which the ghostty worker and its wasm cannot be resolved against; load them through the relay transport to lift this
   if (overRelay) return "xterm"
   return urlTermEngine(search) ?? pref
 }
