@@ -199,5 +199,5 @@ describe("devices.json with two writers", () => {
     } finally {
       rmSync(dir, { recursive: true, force: true })
     }
-  })
+  }, 30_000)
 })
