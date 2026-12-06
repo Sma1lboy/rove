@@ -2,36 +2,10 @@ import { describe, expect, test } from "bun:test"
 import type { PluginRowView } from "@sma1lboy/rove-client/lib/plugins-core.ts"
 import type { EngineStatus } from "@sma1lboy/rove-core/engine/engine-status.ts"
 import type { BuiltinModId } from "@sma1lboy/rove-daemon/plugins/builtin-mods"
-import { insightOps } from "../src/ops/insight.ts"
 import { type EngineDeps, createEngineOps } from "../src/ops/settings-engines.ts"
 import { type SettingsDeps, createSettingsOps } from "../src/ops/settings.ts"
-import type { Args, BridgeApi, OpTable } from "../src/ops/types.ts"
 import { UsageStore } from "../src/usage-store.ts"
-
-type Call = { kind: "verb" | "rpc"; name: string; payload: unknown }
-
-function fakeApi(replies: Record<string, unknown> = {}): { api: BridgeApi; calls: Call[] } {
-  const calls: Call[] = []
-  const api: BridgeApi = {
-    async verb(name, argv) {
-      calls.push({ kind: "verb", name, payload: argv })
-      return (replies[name] ?? {}) as never
-    },
-    async rpc(name, payload) {
-      calls.push({ kind: "rpc", name, payload })
-      return (replies[name] ?? {}) as never
-    },
-  }
-  return { api, calls }
-}
-
-async function run<T = unknown>(table: OpTable, op: string, args: Args, replies: Record<string, unknown> = {}) {
-  const spec = table[op]
-  if (!spec) throw new Error(`no op ${op}`)
-  const { api, calls } = fakeApi(replies)
-  const result = (await spec.run(args, { api })) as T
-  return { result, calls }
-}
+import { run } from "./ops-harness.ts"
 
 function settingsDeps(over: Partial<SettingsDeps> = {}): { deps: SettingsDeps; toggled: [string, boolean][] } {
   const toggled: [string, boolean][] = []
@@ -474,46 +448,5 @@ describe("engine switches keep the section's invariants", () => {
       .map(([name]) => name)
       .sort()
     expect(harmless).toEqual(["engines.settings", "skill.missing"])
-  })
-})
-
-describe("insight ops", () => {
-  test("read-output builds one verb call; a tab, cursor and limit pass validation", async () => {
-    const { calls } = await run(insightOps, "output.read", {
-      taskId: "T1",
-      tab: "tab-2",
-      source: "terminal",
-      cursor: "abc.DEF-1_2",
-      limit: 20,
-    })
-    expect(calls).toEqual([
-      {
-        kind: "verb",
-        name: "read-output",
-        payload: ["--task-id=T1", "--tab=tab-2", "--source=terminal", "--cursor=abc.DEF-1_2", "--limit=20"],
-      },
-    ])
-  })
-
-  test("read-output refuses a flag-like task, a foreign cursor, a bad source and an over-large page", async () => {
-    await expect(run(insightOps, "output.read", { taskId: "--task-id=x" })).rejects.toThrow("not a task id")
-    await expect(run(insightOps, "output.read", { taskId: "T1", cursor: "a b;c" })).rejects.toThrow("cursor")
-    await expect(run(insightOps, "output.read", { taskId: "T1", source: "shell" })).rejects.toThrow(
-      "auto|history|terminal",
-    )
-    await expect(run(insightOps, "output.read", { taskId: "T1", limit: 51 })).rejects.toThrow("1..50")
-    await expect(run(insightOps, "output.read", { taskId: "T1", tab: "tab-1; x" })).rejects.toThrow("not a tab id")
-  })
-
-  test("digest and agent-turns take their filters as --name=value", async () => {
-    const digest = await run(insightOps, "repo.digest", { repo: "/r", sinceDays: 14 })
-    expect(digest.calls[0]).toEqual({ kind: "verb", name: "digest", payload: ["--repo=/r", "--since-days=14"] })
-    const turns = await run(insightOps, "turns.list", { repo: "/r", limit: 50 })
-    expect(turns.calls[0]).toEqual({ kind: "verb", name: "agent-turns", payload: ["--repo=/r", "--limit=50"] })
-    expect(turns.result).toMatchObject({ readers: expect.arrayContaining(["claude"]) })
-    const all = await run(insightOps, "turns.list", {})
-    expect(all.calls[0]?.payload).toEqual([])
-    await expect(run(insightOps, "repo.digest", { repo: "r" })).rejects.toThrow("absolute path")
-    await expect(run(insightOps, "turns.list", { taskId: "--x" })).rejects.toThrow("not a task id")
   })
 })
