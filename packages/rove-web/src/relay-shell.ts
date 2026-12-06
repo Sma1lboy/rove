@@ -3,6 +3,7 @@ import { type Computer, PAIR_HASH, isCurrent, openComputer, rememberComputer, sa
 import { t } from "./i18n/index.ts"
 import { claimPairCode } from "./pair-claim.ts"
 import { relayTransport } from "./relay-adapters.ts"
+import { type ClientCache, cachingTransport, keepOnlyBuild, pairingCache } from "./relay-cache.ts"
 import { createRelayStatus } from "./relay-status.ts"
 import type { RelayTransport } from "./relay-transport.ts"
 
@@ -275,11 +276,12 @@ async function blobUrl(transport: RelayTransport, path: string, type: string): P
   return URL.createObjectURL(new Blob([await res.arrayBuffer()], { type }))
 }
 
-async function loadClient(transport: RelayTransport): Promise<void> {
+async function loadClient(transport: RelayTransport, cache: ClientCache | null): Promise<void> {
   const shell = await transport.fetch("/relay-client/index.html")
   const doc = new DOMParser().parseFromString(await shell.text(), "text/html")
   const script = doc.querySelector('script[type="module"][src]')?.getAttribute("src")
   if (!script) throw new Error(`no client script in the bridge's page (HTTP ${shell.status})`)
+  await keepOnlyBuild(cache, script)
   for (const link of doc.querySelectorAll('link[rel="stylesheet"][href]')) {
     const res = await transport.fetch(link.getAttribute("href") ?? "")
     let css = await res.text()
@@ -320,7 +322,8 @@ async function boot(): Promise<void> {
   try {
     await tunnel.connect()
     splash.loading(t("relay.loading"))
-    await loadClient(relayTransport(tunnel))
+    const cache = await pairingCache(found.code)
+    await loadClient(cachingTransport(relayTransport(tunnel), cache), cache)
     localStorage.setItem(LAST_OK_KEY, new Date().toISOString())
     stopThemeColor()
     splash.done()
