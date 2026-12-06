@@ -644,7 +644,7 @@ Run 1 (patched) exited 0, nothing past tolerance: firstFrame 416.1, boot.ready 1
 
 **Sandbox:** bun 1.3.14 from npm; dir symlinks `/tmp/pwshim/chromium_headless_shell-{1228,1243}` → `/opt/pw-browsers/chromium_headless_shell-1243` were enough (the harness asks for 1228). `bun install --frozen-lockfile` passed first try.
 
-## 2026-12-03 — idle.commit.root / .workspace, no-op poll setters (main 5ae3a20), PR opened
+## 2026-12-03 — idle.commit.root / .workspace, no-op poll setters (main 5ae3a20), landed as #2989
 
 **No regression.** Run 1 exited 1 on golden cli-startup 76.6, daemon-connect-replay 68, vt-1mb-parse 276 (every timing 2–3× in one run, the slow sandbox) plus the idle boot burst; run 2's golden numbers were back at baseline (46.9 / 10.7 / 84.4) and it exited 1 only on the idle burst (commit.root/workspace 5, sidebar 3, frame 3, stateNotify 4, stateListener 15). typing.echo 130 → 46 ✓ is the fast sandbox; baseline not moved. 85 commits since a099b81 (40 files under `packages/rove/src`), none moved a count. No open `perf:` issues. Tonight's history line is run 2.
 
