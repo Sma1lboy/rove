@@ -3,6 +3,7 @@ import { AccessDenied, type AccessVerifier } from "../src/cf-access.ts"
 import { TaskFeed } from "../src/feed.ts"
 import { GATE_OPS } from "../src/ops/gates.ts"
 import type { OpTable } from "../src/ops/types.ts"
+import { sendFrame } from "../src/peer.ts"
 import type { TasksPayload } from "../src/protocol.ts"
 import type { RoveOps } from "../src/rove-ops.ts"
 import { TabFeed } from "../src/tab-feed.ts"
@@ -479,5 +480,19 @@ describe("compression", () => {
     const ingress = start({ tokenInQuery: true })
     const relayed = await connect(`${ingress.url}ws?token=${TOKEN}`)
     expect(relayed.ws.extensions).toBe("")
+  })
+
+  test("a remote socket gets every frame compressed, short ones too: Safari closes one that mixes them", () => {
+    const sent: Array<[string, boolean | undefined]> = []
+    const socket = (local: boolean) => ({
+      data: { peer: { surface: "web" as const, local } },
+      send: (frame: string, compress?: boolean) => sent.push([frame, compress]),
+    })
+    sendFrame(socket(false), "{}")
+    sendFrame(socket(true), "{}")
+    expect(sent).toEqual([
+      ["{}", true],
+      ["{}", false],
+    ])
   })
 })

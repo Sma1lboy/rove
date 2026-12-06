@@ -1,4 +1,5 @@
 import { prefsStore, usePrefs } from "./prefs.ts"
+import { relayed } from "./relay-transport.ts"
 
 export type TermEngine = "xterm" | "ghostty"
 
@@ -14,7 +15,8 @@ export function urlTermEngine(search = windowSearch()): TermEngine | null {
   return null
 }
 
-export function resolveTermEngine(pref: TermEngine, search?: string): TermEngine {
+export function resolveTermEngine(pref: TermEngine, search?: string, overRelay = relayed): TermEngine {
+  if (overRelay) return "xterm"
   return urlTermEngine(search) ?? pref
 }
 

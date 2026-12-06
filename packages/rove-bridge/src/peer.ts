@@ -40,3 +40,10 @@ export function viewingFields(args: Readonly<Record<string, unknown>>, peer: Pee
     ...(narrow !== undefined ? { narrow } : {}),
   }
 }
+
+export function sendFrame(
+  ws: { readonly data: { readonly peer: Peer }; send(frame: string, compress?: boolean): unknown },
+  frame: string,
+): void {
+  ws.send(frame, !ws.data.peer.local)
+}

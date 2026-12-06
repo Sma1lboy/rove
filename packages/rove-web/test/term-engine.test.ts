@@ -18,6 +18,11 @@ describe("term-engine", () => {
     expect(resolveTermEngine("ghostty", "?term=xterm")).toBe("xterm")
   })
 
+  test("a client loaded through the relay always gets xterm", () => {
+    expect(resolveTermEngine("ghostty", "", true)).toBe("xterm")
+    expect(resolveTermEngine("xterm", "?term=ghostty", true)).toBe("xterm")
+  })
+
   test("termScrollbackRows clamps URL override between 100 and 100000", () => {
     expect(termScrollbackRows(5000, "")).toBe(5000)
     expect(termScrollbackRows(1000, "?scrollback=100000")).toBe(100_000)

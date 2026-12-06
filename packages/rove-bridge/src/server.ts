@@ -15,7 +15,7 @@ import { oneOf } from "./ops/args.ts"
 import { AREA_OPS } from "./ops/index.ts"
 import { taskOpDeps } from "./ops/tasks-shared.ts"
 import { pairHello } from "./pair-code.ts"
-import { peerOf, viewingFields } from "./peer.ts"
+import { peerOf, sendFrame, viewingFields } from "./peer.ts"
 import {
   BRIDGE_PROTOCOL_VERSION,
   BridgeError,
@@ -42,10 +42,8 @@ import { serveWebFile } from "./web-static.ts"
 export type { BridgeDeps } from "./server-types.ts"
 
 const ENGINES_LIST_CACHE_MS = 2_000
-const DEFLATE_MIN_BYTES = 1024
 
-const send = (ws: ServerWebSocket<Conn>, frame: string): void =>
-  void ws.send(frame, !ws.data.peer.local && frame.length >= DEFLATE_MIN_BYTES)
+const send = sendFrame
 
 async function handle(
   deps: BridgeDeps,
