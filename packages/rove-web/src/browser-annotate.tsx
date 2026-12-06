@@ -143,7 +143,7 @@ export function BrowserAnnotate({
           style={{ left: typing.x, top: typing.y - 14 }}
           aria-label={t("browser.text")}
           onBlur={(e) => commitText(e.target.value)}
-          onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
+          onKeyDown={(e) => e.key === "Enter" && !e.nativeEvent.isComposing && e.currentTarget.blur()}
         />
       )}
       {!busy && (

@@ -122,12 +122,12 @@ export function RoutineComposer(props: {
     if (next !== undefined) patch({ repo: next, target: undefined })
   }
   const lists = (step: (delta: number) => void) => (e: KeyboardEvent) => {
-    if (e.key !== "ArrowUp" && e.key !== "ArrowDown") return
+    if ((e.key !== "ArrowUp" && e.key !== "ArrowDown") || e.nativeEvent.isComposing) return
     e.preventDefault()
     step(e.key === "ArrowDown" ? 1 : -1)
   }
   const nextOnEnter = (next: string) => (e: KeyboardEvent) => {
-    if (e.key !== "Enter") return
+    if (e.key !== "Enter" || e.nativeEvent.isComposing) return
     e.preventDefault()
     refs.current[next]?.focus()
   }

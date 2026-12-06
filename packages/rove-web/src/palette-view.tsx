@@ -159,6 +159,7 @@ function PaletteDialog({
   }
 
   const onKeyDown = (e: React.KeyboardEvent) => {
+    if (e.nativeEvent.isComposing) return
     if (e.key === "ArrowDown") setSelected(Math.min(entries.length - 1, index + 1))
     else if (e.key === "ArrowUp") setSelected(Math.max(0, index - 1))
     else if (e.key === "Enter") {
