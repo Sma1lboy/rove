@@ -90,13 +90,13 @@ for (const page of RAIL_PAGES) {
     expect(titleSpan.fg?.toInts()).toEqual([...TEXT_RGB])
   })
 
-  test(`rail page ${page.title} starts its title and BODY at x=2`, async () => {
+  test(`rail page ${page.title} starts its title and BODY at x=1`, async () => {
     const { text, line: titleLine } = await renderPage(page.title, page.overrides, page.body.at(-1)!)
-    expect(titleLine.startsWith(`  ${page.title}`)).toBe(true)
+    expect(titleLine.startsWith(` ${page.title}`)).toBe(true)
     const insets = page.body.map((anchor) => {
       const line = text.split("\n").find((l) => l.includes(anchor)) ?? `<${anchor} not on screen>`
-      return /^ {2}\S/.test(line) ? "x=2" : line
+      return /^ \S/.test(line) ? "x=1" : line
     })
-    expect(insets).toEqual(page.body.map(() => "x=2"))
+    expect(insets).toEqual(page.body.map(() => "x=1"))
   })
 }

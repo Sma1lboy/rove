@@ -95,7 +95,7 @@ export function WelcomePane(props: {
 
   return (
     <scrollbox flexGrow={1} contentOptions={{ alignItems: "center" }}>
-      <box flexDirection="column" flexShrink={0} maxWidth={72} paddingLeft={2} paddingRight={2}>
+      <box flexDirection="column" flexShrink={0} maxWidth={72} paddingLeft={1} paddingRight={1}>
         <text fg={theme.primary} attributes={TextAttributes.BOLD} wrapMode="none">
           {t("workspace.welcome.title")}
         </text>

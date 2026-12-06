@@ -114,8 +114,8 @@ export function UpdatePage(props: { onClose: () => void }) {
       flexGrow={1}
       backgroundColor={theme.background}
       paddingTop={1}
-      paddingLeft={2}
-      paddingRight={2}
+      paddingLeft={1}
+      paddingRight={1}
     >
       <box flexDirection="row" justifyContent="space-between" flexShrink={0}>
         <text fg={theme.text} attributes={TextAttributes.BOLD} wrapMode="none">

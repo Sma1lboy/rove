@@ -125,7 +125,7 @@ function InboxCard(props: {
   return (
     <box
       flexDirection="row"
-      paddingRight={2}
+      paddingRight={1}
       backgroundColor={selection.backgroundColor}
       onMouseUp={(event: { stopPropagation(): void }) => {
         event.stopPropagation()

@@ -32,7 +32,7 @@ const ContextMenu = hostFn((h) => h.ui.ContextMenu)
 const useDialog = hostFn((h) => h.dialog.useDialog)
 const quickForkDefaultVendor = hostFn((h) => h.engines.quickForkDefaultVendor)
 
-const PAGE_PADDING_CELLS = 4
+const PAGE_PADDING_CELLS = 2
 
 export function KanbanPage(props: {
   orchestrator: RemoteOrchestrator | null
@@ -338,8 +338,8 @@ export function KanbanPage(props: {
       backgroundColor={theme.background}
       paddingTop={1}
       paddingBottom={1}
-      paddingLeft={2}
-      paddingRight={2}
+      paddingLeft={1}
+      paddingRight={1}
     >
       <box flexDirection="row" justifyContent="space-between" gap={2}>
         <text attributes={TextAttributes.BOLD} fg={theme.text} wrapMode="none" flexShrink={0}>
