@@ -10,7 +10,8 @@ import { type Task, toTaskId } from "@sma1lboy/rove-core/types/task.ts"
 import type { RowStatus } from "@sma1lboy/rove-daemon/daemon/row-status"
 import type { ReactNode } from "react"
 
-const AT = Date.now() - (22 * 60 + 30) * 1000
+export const SCENE_NOW = Date.parse("2026-08-03T00:00:00.000Z")
+const AT = SCENE_NOW - (22 * 60 + 30) * 1000
 
 export const SCENE_WIDTH = 30
 export const SCENE_HEIGHT = 22

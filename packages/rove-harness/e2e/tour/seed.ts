@@ -102,6 +102,7 @@ async function seed(h: Home, version: string, theme?: string): Promise<void> {
   await writeState(h, {
     "app.lastRunVersion": version,
     welcomed: true,
+    "sidebar.rowStyle": "twoLine",
     skillHintSeen: "1",
     "hints.statusMark.seen": true,
     "hints.termEngine.seen": true,

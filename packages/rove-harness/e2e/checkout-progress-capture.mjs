@@ -25,7 +25,7 @@ await writeFixtureWebToken(home)
 const version = JSON.parse(readFileSync(join(rove, "package.json"))).version
 const skillVersion = readFileSync(join(rove, "dist/skills/rove/SKILL.md"), "utf8").match(/rove-skill-version:\s*(\d+)/)[1]
 writeFileSync(join(home, ".config/rove/state.json"), JSON.stringify({
-  "app.lastRunVersion": version, welcomed: true, skillHintSeen: "1", [`skillHintSeen:v${skillVersion}`]: "1", savedRepos: [repo],
+  "app.lastRunVersion": version, welcomed: true, "sidebar.rowStyle": "twoLine", skillHintSeen: "1", [`skillHintSeen:v${skillVersion}`]: "1", savedRepos: [repo],
 }))
 function run(command, args, cwd = rove) {
   return execFileSync(command, args, { cwd, env, encoding: "utf8" }).trim()

@@ -40,6 +40,7 @@ function fakeOrchestrator() {
   const orchestrator = {
     connectionStateSignal: () => connection,
     staleInstallSignal: () => staleInstall,
+    unresponsiveDaemonSignal: () => NULL_CELL,
     daemonStaleSignal: () => stale,
     daemonVersionSignal: () => daemonVersion,
     daemonRestartingSignal: () => daemonRestarting,
@@ -76,7 +77,7 @@ async function mountHost(orchestrator: RemoteOrchestrator) {
   const handle = await renderComponent(<WorkspaceRoot orchestrator={orchestrator} />, {
     width: 80,
     height: 24,
-    providers: { kv: true, focus: true, dialog: true, notifications: true },
+    providers: { kv: "answered", focus: true, dialog: true, notifications: true },
   })
   return handle
 }

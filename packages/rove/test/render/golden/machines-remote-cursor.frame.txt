@@ -11,16 +11,16 @@
 |  Issues                      |
 |                              |
 |  rove                        |
-|  alpha                    ⠯⠇ |
-| ▏charlie on mac-mini … ⠮⠵ ⠯⠇ |
-| ▌delta                 ⠮⠵ ⠯⠇ |
+|  alpha                       |
+|  Claude · idle · 2d          |
+|                              |
+|  charlie                  ⠮⠵ |
+|  Claude · idle · 2d          |
+|                              |
+|  delta                    ⠮⠵ |
+|  Claude · idle · 2d          |
 |                              |
 |  api                         |
-|  echo                     ⠯⠇ |
-|                              |
-|                              |
-|                              |
-|                              |
-|                              |
-|                              |
+|  echo                        |
+|  Claude · idle · 2d          |
 |                              |

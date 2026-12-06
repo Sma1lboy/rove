@@ -11,11 +11,11 @@
 |  Issues                      |
 |                              |
 |  rove                        |
-| ▌alpha                    ~~ |
-|  bravo                    ~~ |
+|  alpha                     ~ |
+|  Claude · working · 22m      |
 |                              |
-|                              |
-|                              |
+|  bravo                       |
+|  Claude · idle · 2d          |
 |                              |
 |                              |
 |                              |

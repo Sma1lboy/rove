@@ -21,7 +21,7 @@ const child = join(repo, "packages/rove/test/behavior/plugin-process/child.mjs")
 const configDir = join(home, ".config/rove")
 mkdirSync(configDir, { recursive: true })
 writeFileSync(join(configDir, "state.json"), JSON.stringify({
-  welcomed: true, "app.lastRunVersion": JSON.parse(readFileSync(join(repo, "packages/rove/package.json"))).version,
+  welcomed: true, "sidebar.rowStyle": "twoLine", "app.lastRunVersion": JSON.parse(readFileSync(join(repo, "packages/rove/package.json"))).version,
   skillHintSeen: "1", ...Object.fromEntries(Array.from({ length: 100 }, (_, i) => [`skillHintSeen:v${i}`, "1"])),
 }))
 await writeFixtureWebToken(home)

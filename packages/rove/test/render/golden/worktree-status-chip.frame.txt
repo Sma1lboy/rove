@@ -11,16 +11,16 @@
 |  Issues                      |
 |                              |
 |  rove                        |
-| ▌review                   ⠯⠇ |
-|  stuck                    ⠯⠇ |
-|  shipped                  ⠯⠇ |
-|  dropped                  ⠯⠇ |
-|  broke                    ⠯⠇ |
-|  quiet                    ⠯⠇ |
+|  review                      |
+|  Claude · idle · 2d          |
 |                              |
+|  stuck                       |
+|  Claude · idle · 2d          |
 |                              |
+|  shipped                     |
+|  Claude · idle · 2d          |
 |                              |
-|                              |
-|                              |
+|  dropped                     |
+|  Claude · idle · 2d          |
 |                              |
 |                              |

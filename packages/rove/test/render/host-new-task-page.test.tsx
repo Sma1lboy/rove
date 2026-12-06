@@ -38,6 +38,7 @@ const RUNNING = createStateCell(new Map([["t1", Object.freeze({ state: "running"
 const orchestrator = {
   connectionStateSignal: () => createStateCell("online"),
   staleInstallSignal: () => NULL_CELL,
+  unresponsiveDaemonSignal: () => NULL_CELL,
   daemonStaleSignal: () => createStateCell(false),
   daemonVersionSignal: () => NULL_CELL,
   daemonRestartingSignal: () => createStateCell(false),
@@ -72,7 +73,7 @@ test("clicking New task from a running task clears the task's title and takes th
   const { frame, mockMouse, mockInput } = await renderComponent(<WorkspaceRoot orchestrator={orchestrator} />, {
     width: 120,
     height: 40,
-    providers: { kv: true, focus: true, dialog: true, notifications: true },
+    providers: { kv: "answered", focus: true, dialog: true, notifications: true },
   })
   const before = await waitForFrameText(frame, "Fix the flaky login · running")
   const row = before.split("\n").findIndex((line) => line.includes("New session"))
@@ -83,11 +84,11 @@ test("clicking New task from a running task clears the task's title and takes th
   expect(await frame()).toContain("hello there")
 })
 
-test("38 rows: the sky draws above the title without pushing it out", async () => {
+test("39 rows: the sky draws above the title without pushing it out", async () => {
   const { frame, mockMouse } = await renderComponent(<WorkspaceRoot orchestrator={orchestrator} />, {
     width: 120,
-    height: 38,
-    providers: { kv: true, focus: true, dialog: true, notifications: true },
+    height: 39,
+    providers: { kv: "answered", focus: true, dialog: true, notifications: true },
   })
   const before = await waitForFrameText(frame, "Fix the flaky login · running")
   await mockMouse.click(
@@ -114,7 +115,7 @@ test("the global New task opens on No folder and starts a no-folder session with
   const { frame, mockMouse, mockInput } = await renderComponent(<WorkspaceRoot orchestrator={orch} />, {
     width: 120,
     height: 40,
-    providers: { kv: true, focus: true, dialog: true, notifications: true },
+    providers: { kv: "answered", focus: true, dialog: true, notifications: true },
   })
   const before = await waitForFrameText(frame, "Fix the flaky login · running")
   await mockMouse.click(
@@ -149,7 +150,7 @@ test("a project's + pressed while the New task page is open moves the page to th
   const { frame, mockMouse } = await renderComponent(<WorkspaceRoot orchestrator={orchestrator} />, {
     width: 120,
     height: 40,
-    providers: { kv: true, focus: true, dialog: true, notifications: true },
+    providers: { kv: "answered", focus: true, dialog: true, notifications: true },
   })
   const before = await waitForFrameText(frame, "Fix the flaky login · running")
   const lines = before.split("\n")

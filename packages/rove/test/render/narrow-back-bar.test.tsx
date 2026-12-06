@@ -34,6 +34,7 @@ function fakeOrchestrator(): RemoteOrchestrator {
   return {
     connectionStateSignal: () => createStateCell("online"),
     staleInstallSignal: () => NULL_CELL,
+    unresponsiveDaemonSignal: () => NULL_CELL,
     daemonStaleSignal: () => createStateCell(false),
     daemonVersionSignal: () => NULL_CELL,
     daemonRestartingSignal: () => createStateCell(false),
@@ -69,7 +70,7 @@ test("a narrow workspace shows a back row whose click returns to the task list",
   const { frame, mockMouse } = await renderComponent(<WorkspaceRoot orchestrator={fakeOrchestrator()} />, {
     width: 46,
     height: 30,
-    providers: { kv: true, focus: true, dialog: true, notifications: true },
+    providers: { kv: "answered", focus: true, dialog: true, notifications: true },
   })
   await waitForFrameText(frame, "Select a session with a worktree")
   await act(async () => {

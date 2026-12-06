@@ -13,11 +13,11 @@
 |  Issues                      |
 |                              |
 |  rove                        |
-| ▌alpha                  v ⠯⠇ |
-|  ╰ check types            ⠯⠇ |
-|                              |
-|                              |
-|                              |
+|  alpha                     v |
+|  Claude · idle · 2d          |
+|  │                           |
+|  ╰ check types               |
+|    Claude · idle · 2d        |
 |                              |
 |                              |
 |                              |

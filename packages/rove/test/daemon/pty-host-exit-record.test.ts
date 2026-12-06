@@ -4,7 +4,7 @@ import type { PtySessionEndInfo } from "@sma1lboy/rove-daemon/daemon/pty-observa
 import { describe, expect, it } from "vitest"
 
 class FakeChild {
-  static nextPid = 2000
+  static nextPid = -2000
   readonly pid = FakeChild.nextPid++
   private settle!: (exit: PtyExit) => void
   readonly exited = new Promise<PtyExit>((resolve) => {

@@ -6,7 +6,7 @@ import type { TerminalRow } from "../../src/tui/panes/terminal/pty-types"
 import { ATTR } from "../../src/tui/panes/terminal/sgr"
 import { rowsToStyledText } from "../../src/tui/panes/terminal/sgr-to-text-chunk"
 import { resolveInverseAttributes, sealRowEndAttributes } from "../../src/tui/panes/terminal/terminal-render"
-import { renderComponent } from "./harness"
+import { colorsJson, renderComponent } from "./harness"
 
 const colors = { foreground: [234, 231, 223], background: [20, 20, 19] } as const
 
@@ -97,7 +97,7 @@ test("width and theme changes repaint rows; destroying the grid releases them sa
     expect(narrow).toContain("inverse-an")
     expect(narrow).not.toContain("inverse-and")
     painter.paint(rows, 10, { foreground: [255, 0, 0], background: [0, 0, 255] })
-    expect(JSON.stringify(await handle.spans())).toContain('"0":255,"1":0,"2":0,"3":255')
+    expect(colorsJson(await handle.spans())).toContain('"255,0,0,255"')
     const node = grid.getChildren()[0]
     grid.destroyRecursively()
     painter.paint(rows, 10, colors)
