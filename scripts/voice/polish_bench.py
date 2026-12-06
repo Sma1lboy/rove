@@ -74,7 +74,7 @@ def main() -> None:
     def one(case: dict) -> tuple[str, float]:
         started = time.monotonic()
         try:
-            out = polish.complete(block, case["in"], case.get("vocab", []), system)
+            out = polish.complete(block, case["in"], case.get("vocab", []), system, case.get("context"))
         except Exception as err:  # noqa: BLE001 - a failed call is a failed case
             out = f"ERROR {err}"
         return out, time.monotonic() - started

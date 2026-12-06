@@ -7,7 +7,12 @@ Two sources feed one ranked list per dictation:
     recognizer wrote instead ("cottling" for "Kotlin"), which are rewritten after the decode.
 
 Only term-like words are boosted. A plain English word the model already spells ("pipeline") gains
-nothing from the prompt and can only be inserted where it was not said.
+nothing from the prompt and can only be inserted where it was not said, unless the conversation keeps
+writing it as a name ("Rove", "Magpie").
+
+The store is shared by every session running at once, so a stored term joins a take's list only when
+that take's own conversation or draft shows it; otherwise one session's branch names would be
+correction targets in all the others.
 """
 
 from __future__ import annotations
@@ -27,6 +32,9 @@ WORD = re.compile(r"[A-Za-z0-9]+(?:[-_.][A-Za-z0-9]+)*")
 # Between the pieces of one term the recognizer split: "Graph QL", "Graph, Q, L", "crash loop".
 SPLIT = re.compile(r"[ ,]*")
 CONTEXT_CHARS = 20_000
+# A capitalized word after this is at a sentence start, not a name.
+SENTENCE_END = re.compile(r"[.!?。！？:：\n#>*\-\s]*$")
+NAME_MIN = 2
 FUZZY_RATIO = 0.7
 
 
@@ -66,9 +74,16 @@ def context_terms(text: str | None, limit: int) -> list[str]:
     last: dict[str, int] = {}
     spelled: dict[str, str] = {}
     counts: Counter[str] = Counter()
-    for index, match in enumerate(WORD.finditer(text)):
+    names: Counter[str] = Counter()
+    matches = list(WORD.finditer(text))
+    for match in matches:
         word = match.group()
-        if not term_like(word):
+        before = text[max(0, match.start() - 3) : match.start()]
+        if word[:1].isupper() and word[1:].islower() and not SENTENCE_END.fullmatch(before or "\n"):
+            names[word] += 1
+    for index, match in enumerate(matches):
+        word = match.group()
+        if not term_like(word) and names[word] < NAME_MIN:
             continue
         key = word.lower()
         counts[key] += 1
@@ -106,11 +121,9 @@ def save(data: dict[str, Any]) -> None:
     tmp.replace(store_path())
 
 
-def rank(
-    conversation: str | None, draft: str | None, stored: list[dict[str, Any]], limit: int, *, rest: bool = True
-) -> list[str]:
-    """One list for the recognizer: stored terms the user is looking at, then the conversation's own
-    terms, then (with `rest`) the rest of the store, newest first. Case-insensitive duplicates keep the first."""
+def rank(conversation: str | None, draft: str | None, stored: list[dict[str, Any]], limit: int) -> list[str]:
+    """One list for the recognizer: stored terms the conversation or draft shows, newest first, then the
+    conversation's own terms. Case-insensitive duplicates keep the first."""
     haystack = f"{conversation or ''}\n{draft or ''}".lower()
     seen: set[str] = set()
     out: list[str] = []
@@ -126,8 +139,6 @@ def rank(
             push(entry["term"])
     for term in context_terms(f"{conversation or ''}\n{draft or ''}", limit):
         push(term)
-    for entry in newest if rest else []:
-        push(entry["term"])
     return out[:limit]
 
 

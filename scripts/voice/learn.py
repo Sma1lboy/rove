@@ -9,7 +9,7 @@ Most edits are not lessons, so every gate here errs on learning nothing:
   - casing: a case-only fix is learned only when it is a term's casing (github -> GitHub, ios -> iOS),
     never a capital at the start of a word (the -> The);
   - the fix must land on term-like words (vocab.term_like): "pipe line" -> "pipeline" is the user's
-    style, not a mishearing;
+    style, not a mishearing. Chinese fixed to one capitalized word mid-sentence is a name ("肉夫" -> "Rove");
   - a rewrite teaches nothing: past REWRITE_SHARE of the dictated words changed, or more than
     MAX_TERMS fixes, and the whole send is ignored.
 """
@@ -69,10 +69,13 @@ def _heard_fits(run: list[Token]) -> bool:
     return 0 < len(run) and cjk <= MAX_HEARD_CJK and len(run) - cjk <= MAX_HEARD_WORDS
 
 
-def _term_fits(run: list[Token]) -> bool:
+def _term_fits(run: list[Token], heard: list[Token], sent: str) -> bool:
     if not run or len(run) > MAX_TERM_WORDS or any(t.cjk for t in run):
         return False
-    return any(vocab.term_like(t.text) for t in run)
+    before = sent[max(0, run[0].start - 3) : run[0].start] or "\n"
+    name = len(run) == 1 and run[0].text[:1].isupper() and all(t.cjk for t in heard)
+    name = name and not vocab.SENTENCE_END.fullmatch(before)
+    return name or any(vocab.term_like(t.text) for t in run)
 
 
 def _words(run: list[Token]) -> float:
@@ -106,7 +109,7 @@ def fixes(base: str, spans: list[tuple[int, int]], sent: str) -> list[dict[str, 
         if not inside:
             continue
         changed += max(_words(inside), _words(said))
-        if op == "replace" and len(inside) == len(heard) and _heard_fits(heard) and _term_fits(said):
+        if op == "replace" and len(inside) == len(heard) and _heard_fits(heard) and _term_fits(said, heard, sent):
             found.append({"term": sent[said[0].start : said[-1].end], "spoken": base[heard[0].start : heard[-1].end]})
     # One or two words fixed in a short take is still a fix, not a rewrite.
     if changed > max(REWRITE_FLOOR, REWRITE_SHARE * _words(dictated)) or len(found) > MAX_TERMS:

@@ -30,5 +30,8 @@
  {"id": "agent_path", "in": "那个 term composer 点 tsx 里面 toast 的颜色改成 error，别动别的文件", "vocab": ["term-composer.tsx", "packages/rove-web/src/term-composer.tsx", "toast"], "expect": {"has": ["term-composer.tsx", "toast", "error", "别动"], "not": ["term composer 点"], "list": false}},
  {"id": "agent_steps", "in": "你先跑一下 bun run typecheck，然后把挂掉的测试修了，再跑一遍 pre pr，最后绿了就开个 PR", "vocab": ["pre-pr", "typecheck"], "expect": {"has": ["bun run typecheck", "pre-pr", "PR"], "list": "numbered"}},
  {"id": "agent_fix", "in": "把 retry 改成三次，不对，五次，timeout 别动", "expect": {"has": ["retry", "五次|5 次|5次", "timeout"], "not": ["三次", "不对"], "list": false}},
- {"id": "agent_short", "in": "嗯继续吧", "expect": {"has": ["继续"], "not": ["嗯"], "list": false, "max_len": 6}}
+ {"id": "agent_short", "in": "嗯继续吧", "expect": {"has": ["继续"], "not": ["嗯"], "list": false, "max_len": 6}},
+ {"id": "ctx_name", "in": "那你在罗孚里面再开一个 session 然后用麦格派跑一下", "context": "Rove 的 daemon 重启了。在 Magpie 里切到 DeepSeek 再试一次 rove api send。Ghostty 里看着还是旧版本。", "expect": {"has": ["Rove", "Magpie"], "not": ["罗孚", "麦格派", "Rover"], "list": false}},
+ {"id": "ctx_name_en", "in": "ghosty 里面还是旧的那个版本吗", "context": "Rove 的 daemon 重启了。在 Magpie 里切到 DeepSeek 再试一次 rove api send。Ghostty 里看着还是旧版本。", "expect": {"has": ["Ghostty"], "list": false}},
+ {"id": "ctx_no_leak", "in": "帮我看一下这个测试为什么挂了", "context": "Rove 的 daemon 重启了。在 Magpie 里切到 DeepSeek 再试一次 rove api send。Ghostty 里看着还是旧版本。", "expect": {"has": ["测试"], "not": ["Rove", "Magpie", "DeepSeek", "daemon"], "list": false, "max_len": 20}}
 ]

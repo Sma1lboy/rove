@@ -98,7 +98,7 @@ def dictate(
     # conversation's, 68 -> 64 with 15 learned ones) and gain less (70) than using them only to correct
     # (72, and 68 when not said). Cloud recognizers take the prompt without that cost, so they get it by default.
     in_prompt = config.get("promptContext", not isinstance(backend, engine.LocalWhisper))
-    hinted = terms if in_prompt else vocab.rank(None, draft, stored, backend.max_terms, rest=False)
+    hinted = terms if in_prompt else vocab.rank(None, draft, stored, backend.max_terms)
     raw, detected = backend.transcribe(pcm, hinted, language)
     text = engine.simplified(raw) if config.get("simplified", True) else raw
     text = vocab.correct(vocab.apply_spoken(text, stored), terms, fuzzy=config.get("fuzzy", True))
@@ -108,7 +108,7 @@ def dictate(
     out = {"text": text, "raw": raw, "language": detected, "terms": len(terms)}
     if final and polish.enabled(config):
         started = time.monotonic()
-        polished, error = polish.polish(text, terms, config)
+        polished, error = polish.polish(text, terms, config, conversation)
         out |= {"text": polished, "unpolished": text, "polishMs": round((time.monotonic() - started) * 1000)}
         if error:
             out["polishError"] = error
