@@ -254,6 +254,7 @@ export const MANIFEST: readonly Entry[] = [
   ),
   { id: "settings-engine-claude", caption: "Settings › Engines › Claude", pages: 2, steps: settings("engines", [{ click: "Claude" }]) },
   { id: "connectors-pair-phone", caption: "Connectors › pair a phone (QR)", storage: page("connectors"), steps: [{ click: { css: "[role=tab]:nth-child(3)" } }, { click: "Show code" }] },
+  { id: "connectors-pair-narrow", caption: "Connectors › pair a device, on a phone", on: ["phone"], steps: [{ click: { css: 'button[aria-label="Connectors"]' } }, { click: { css: "[role=tab]:nth-child(3)" } }, { click: "Show code" }] },
 
   { id: "bridge-lost", caption: "The bridge went away", on: ["desktop", "phone"], offline: true },
 

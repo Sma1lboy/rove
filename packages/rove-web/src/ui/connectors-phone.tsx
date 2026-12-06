@@ -1,6 +1,7 @@
 import { type ReactNode, useState } from "react"
 import { Chevron } from "./chevron.tsx"
 import { cn } from "./cn.ts"
+import { PAIR_SHORT_CODE } from "./pairing.ts"
 import { SHEET_LIST, SHEET_SEP, Sheet, SheetRow } from "./sheet.tsx"
 
 export function PhoneConnectorSection(props: {
@@ -112,6 +113,22 @@ const LINK_TONE = {
   danger: "text-error",
   muted: "text-muted",
 } as const
+
+export function PairCodeButton(props: { label: string; onClick: () => void; children: ReactNode }) {
+  return (
+    <button
+      type="button"
+      title={props.label}
+      className={cn(
+        PAIR_SHORT_CODE,
+        "-mx-1.5 cursor-pointer rounded-xs px-1.5 hover:bg-hover active:bg-hover focus-visible:outline-1 focus-visible:outline-focus",
+      )}
+      onClick={props.onClick}
+    >
+      {props.children}
+    </button>
+  )
+}
 
 export function PhoneConnectorLink(props: {
   tone?: keyof typeof LINK_TONE
