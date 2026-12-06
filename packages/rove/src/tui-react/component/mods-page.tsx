@@ -191,7 +191,7 @@ export function ModsPage(props: {
   }))
 
   return (
-    <box flexDirection="column" flexGrow={1} paddingTop={1} paddingLeft={2} paddingRight={2}>
+    <box flexDirection="column" flexGrow={1} paddingTop={1} paddingLeft={1} paddingRight={1}>
       <box flexDirection="row" gap={1} flexShrink={0}>
         <text attributes={TextAttributes.BOLD} fg={theme.text} wrapMode="none" flexShrink={0}>
           {panes[0]?.name ?? t("mods.title")}

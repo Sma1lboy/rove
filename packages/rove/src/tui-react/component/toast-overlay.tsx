@@ -10,7 +10,7 @@ import { useTerminalSize } from "../lib/use-terminal-size"
 
 const MAX_VISIBLE = 3
 const CARD_WIDTH = 44
-const RIGHT_MARGIN = 2
+const RIGHT_MARGIN = 1
 
 export function ToastOverlay({ onOpenTask }: { onOpenTask?: (taskId: string, tabId: string | null) => void }) {
   const { surfaceTheme: theme } = useTheme()

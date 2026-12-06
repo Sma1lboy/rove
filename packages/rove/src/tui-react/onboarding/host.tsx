@@ -23,7 +23,7 @@ export interface OnboardingChoices {
 type StepId = "completions" | "skill"
 type WelcomePageKind = "engine" | "questions" | "keys"
 
-const PAD_X = 2
+const PAD_X = 1
 
 export function WelcomeDialogView(props: {
   shell: ShellKind | null

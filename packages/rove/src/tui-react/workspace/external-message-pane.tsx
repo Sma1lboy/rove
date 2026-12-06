@@ -46,7 +46,7 @@ export function ExternalMessagePane(props: {
   if (thread === "none") return props.fallback
   if (!shown) return <box flexGrow={1} />
   return (
-    <box flexGrow={1} flexDirection="column" paddingLeft={2} paddingRight={2} paddingTop={1}>
+    <box flexGrow={1} flexDirection="column" paddingLeft={1} paddingRight={1} paddingTop={1}>
       <text fg={theme.primary}>{thread.messages[0]?.from}</text>
       <scrollbox flexGrow={1} paddingTop={1}>
         {thread.messages.map((message) => (
