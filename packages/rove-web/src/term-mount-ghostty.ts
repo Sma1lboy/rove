@@ -1,79 +1,52 @@
-import { type BrowserTerminal, type TerminalBufferState, type TerminalTheme, createTerminal } from "@gespenst/core"
+import { type BrowserTerminal, type TerminalBufferState, createTerminal } from "@gespenst/core"
 import "@gespenst/core/style.css"
-import callbacksWasmUrl from "@gespenst/core/ghostty-callbacks.wasm?url"
-import ghosttyWasmUrl from "@gespenst/core/ghostty-vt.wasm?url"
-import type { Terminal } from "@xterm/xterm"
 import { BridgeRequestError } from "./bridge.ts"
-import { whenBundledFontReady } from "./bundled-fonts.ts"
-import { terminalFontFamily, terminalFontSize, terminalTheme } from "./prefs-theme.ts"
+import { terminalFontFamily, terminalTheme } from "./prefs-theme.ts"
 import { prefsStore } from "./prefs.ts"
 import { markScrolling } from "./scroll-reveal.ts"
 import { type TermHandle, streamKey } from "./term-contract.ts"
+import { attachDictationGuard } from "./term-dictation.ts"
 import { termScrollbackRows } from "./term-engine.ts"
+import { attachGhosttyCopy } from "./term-ghostty-copy.ts"
+import { createGhosttyCover } from "./term-ghostty-cover.ts"
+import { attachGhosttyImages } from "./term-ghostty-images.ts"
+import { attachGhosttyLinks } from "./term-ghostty-links.ts"
+import {
+  bindGhosttyAppearance,
+  claimGhosttyStream,
+  createGhosttyFacade,
+  preloadGhosttyRuntime,
+  toGhosttyTheme,
+  withReset,
+} from "./term-ghostty-runtime.ts"
+import { attachGhosttyScroll } from "./term-ghostty-scroll.ts"
 import { ctrlChord } from "./term-keys.ts"
 import { FONT_FAMILY, XTERM_THEME, termFontSize, termLook } from "./term-look.ts"
 import type { MountOpts } from "./term-mount.ts"
 import { createReplyGate } from "./term-replies.ts"
 import { createAcks, decode, resetPayload, streamPayload } from "./term-wire.ts"
-import { syncWorkerFonts } from "./term-worker-fonts.ts"
 import { activeStream, layoutMoving } from "./ui.ts"
 
-const attachments = new WeakMap<MountOpts["client"], Map<string, { owners: number; attached: boolean }>>()
-const RIS = new Uint8Array([0x1b, 0x63])
+export { preloadGhosttyRuntime }
+
 const utf8 = new TextDecoder()
-
-function withReset(bytes: Uint8Array): Uint8Array {
-  const out = new Uint8Array(RIS.length + bytes.length)
-  out.set(RIS)
-  out.set(bytes, RIS.length)
-  return out
-}
-
-function toGhosttyTheme(theme: typeof XTERM_THEME): TerminalTheme {
-  return {
-    background: theme.background,
-    foreground: theme.foreground,
-    cursor: theme.cursor,
-    cursorAccent: theme.cursorAccent,
-    selectionBackground: theme.selectionBackground,
-    black: theme.black,
-    red: theme.red,
-    green: theme.green,
-    yellow: theme.yellow,
-    blue: theme.blue,
-    magenta: theme.magenta,
-    cyan: theme.cyan,
-    white: theme.white,
-    brightBlack: theme.brightBlack,
-    brightRed: theme.brightRed,
-    brightGreen: theme.brightGreen,
-    brightYellow: theme.brightYellow,
-    brightBlue: theme.brightBlue,
-    brightMagenta: theme.brightMagenta,
-    brightCyan: theme.brightCyan,
-    brightWhite: theme.brightWhite,
-  }
-}
 
 export async function mountGhosttyTerminal(o: MountOpts): Promise<TermHandle> {
   const { client, el, taskId, tabId } = o
   if (el.dataset) el.dataset.termEngine = "ghostty"
   const look = termLook()
   const theme = (terminalTheme.get() ?? XTERM_THEME) as typeof XTERM_THEME
-  const paintHost = () => {
-    el.style.backgroundColor = (terminalTheme.get() ?? XTERM_THEME).background ?? ""
-  }
-  paintHost()
+  el.style.backgroundColor = theme.background ?? ""
 
   const sized = () => el.clientWidth > 0 && el.clientHeight > 0
-  const initialFamily = terminalFontFamily.get() ?? FONT_FAMILY
+  const { wasm, callbacksWasm } = await preloadGhosttyRuntime()
   const gterm: BrowserTerminal = await createTerminal({
     container: el,
     worker: "dedicated",
     renderer: "auto",
-    wasm: new URL(ghosttyWasmUrl, window.location.href),
-    callbacksWasm: new URL(callbacksWasmUrl, window.location.href),
-    fontFamily: initialFamily,
+    wasm,
+    callbacksWasm,
+    fontFamily: terminalFontFamily.get() ?? FONT_FAMILY,
     fontSizePx: termFontSize(),
     lineHeight: look.lineHeight,
     fontWeight: prefsStore.get().prefs.termFontWeight,
@@ -87,39 +60,31 @@ export async function mountGhosttyTerminal(o: MountOpts): Promise<TermHandle> {
   })
 
   let disposed = false
-  const loadedFonts = new Set<string>()
-  const loadFontsFor = (family: string) => {
-    const ready = whenBundledFontReady(family)
-    const run = () => {
-      if (disposed) return
-      void syncWorkerFonts(gterm, family, loadedFonts).then((changed) => {
-        if (!disposed && changed) void gterm.setFont({ family }).catch(() => {})
-      })
-    }
-    if (ready) void ready.then(run)
-    else run()
-  }
-  loadFontsFor(initialFamily)
-
+  const cover = createGhosttyCover(gterm, el, () => terminalFontFamily.get() ?? FONT_FAMILY)
+  let replayed = false
+  if (o.snapshot) cover.raise(o.snapshot)
   if (o.focusOnMount) gterm.focus()
 
   const expected = streamKey(taskId, tabId, o.leafId)
-  let owned = attachments.get(client)
-  if (!owned) {
-    owned = new Map()
-    attachments.set(client, owned)
-  }
-  const ownership = owned.get(expected) ?? { owners: 0, attached: false }
-  ownership.owners++
-  owned.set(expected, ownership)
-  const detach = () => void client.request("term.detach", { stream: expected }).catch(() => {})
+  const ownership = claimGhosttyStream(client, expected)
 
   let stream: string | null = null
   let alive = false
   let held: Array<{ bytes: Uint8Array; chars: number }> | null = null
   let lastState: TerminalBufferState | null = null
+  let lastScrolled = -1
   let cachedSelection = ""
   const selectionListeners = new Set<() => void>()
+  const dataListeners = new Set<(data: string) => void>()
+  const keyListeners = new Set<() => void>()
+
+  const notifyKey = () => {
+    for (const fn of keyListeners) fn()
+  }
+  const onKey = (listener: () => void) => {
+    keyListeners.add(listener)
+    return { dispose: () => void keyListeners.delete(listener) }
+  }
 
   const replies = createReplyGate((data) => {
     if (stream && alive) void client.request("term.input", { stream, data }).catch(() => {})
@@ -127,8 +92,10 @@ export async function mountGhosttyTerminal(o: MountOpts): Promise<TermHandle> {
   const acks = createAcks((chars) => {
     if (stream) void client.request("term.ack", { stream, chars }).catch(() => {})
   })
+  const images = attachGhosttyImages(gterm, () => (terminalTheme.get() ?? XTERM_THEME).background ?? "#000")
 
   const writeAcked = (bytes: Uint8Array, chars: number, parsed?: () => void) => {
+    images.push(bytes)
     void gterm
       .writeAsync(bytes)
       .then(() => {
@@ -176,9 +143,17 @@ export async function mountGhosttyTerminal(o: MountOpts): Promise<TermHandle> {
   const painted = (drawn: boolean) => {
     if (paintedOnce) return
     paintedOnce = true
+    if (el.dataset) el.dataset.termPainted = "1"
     if (drawn) requestAnimationFrame(() => requestAnimationFrame(() => o.onPainted?.()))
     else o.onPainted?.()
   }
+
+  const smooth = attachGhosttyScroll(
+    el,
+    gterm,
+    () => lastState,
+    (data) => replies.forward(data),
+  )
 
   const attach = async (): Promise<void> => {
     held = []
@@ -200,12 +175,14 @@ export async function mountGhosttyTerminal(o: MountOpts): Promise<TermHandle> {
         rows,
         acks: true,
       })
-      const current = owned.get(expected)
-      if (current) current.attached = true
-      else detach()
+      ownership.markAttached()
       if (disposed) return
+      smooth.reset()
+      if (replayed && !cover.raised) cover.raise(cover.snapshot())
+      replayed = true
       replies.replay((parsed) => {
         const bytes = decode(res.replay)
+        images.push(bytes)
         void gterm
           .writeAsync(withReset(bytes))
           .then(() => {
@@ -218,7 +195,11 @@ export async function mountGhosttyTerminal(o: MountOpts): Promise<TermHandle> {
       for (const h of held) writeAcked(h.bytes, h.chars)
       stream = res.stream
       alive = res.alive
-      if (res.alive && gterm.geometry.rows > 2) void nudgeRepaint(res.stream).catch(() => {})
+      if (res.alive && gterm.geometry.rows > 2) {
+        void nudgeRepaint(res.stream)
+          .then(() => window.setTimeout(cover.lower, 250))
+          .catch(cover.lower)
+      } else cover.lower()
       const textarea = gterm.element.querySelector("textarea")
       if (res.alive && document.activeElement === textarea) activeStream.set(res.stream)
       o.setNotice(res.alive ? { kind: "none" } : res.restored ? { kind: "restored" } : { kind: "exited", code: null })
@@ -230,7 +211,10 @@ export async function mountGhosttyTerminal(o: MountOpts): Promise<TermHandle> {
       }
     } finally {
       held = null
-      if (!stream) painted(false)
+      if (!stream) {
+        cover.lower()
+        painted(false)
+      }
     }
   }
 
@@ -249,21 +233,38 @@ export async function mountGhosttyTerminal(o: MountOpts): Promise<TermHandle> {
     void client.request("term.resize", { stream, cols, rows }).catch(() => {})
   }
 
+  const followInput = () => {
+    smooth.reset()
+    if (lastScrolled > 0) gterm.scrollToBottom()
+  }
+
   const offInput = gterm.on("input", ({ data, source }) => {
     const text = utf8.decode(data)
-    if ((source === "key" || source === "text") && Date.now() - claimedAt > 1000) claimSize()
+    if (source === "key" || source === "text") {
+      notifyKey()
+      followInput()
+      if (Date.now() - claimedAt > 1000) claimSize()
+    }
     if (ctrlNext && text.length === 1 && (source === "key" || source === "text")) {
       const used = ctrlNext
       ctrlNext = null
       used()
-      replies.forward(ctrlChord(text))
+      const chord = ctrlChord(text)
+      for (const fn of dataListeners) fn(chord)
+      replies.forward(chord)
     } else {
+      for (const fn of dataListeners) fn(text)
       replies.forward(text)
     }
   })
 
+  const openLink = (uri: string) => void window.open(uri, "_blank", "noopener")
+  const links = attachGhosttyLinks(el, gterm, openLink, () => cachedSelection.length > 0)
+
   let resizeTimer: number | null = null
   const offResize = gterm.on("resize", ({ cols, rows }) => {
+    links.invalidate()
+    images.redraw()
     if (resizeTimer !== null) window.clearTimeout(resizeTimer)
     resizeTimer = window.setTimeout(() => {
       if (stream && alive) void client.request("term.resize", { stream, cols, rows }).catch(() => {})
@@ -282,34 +283,18 @@ export async function mountGhosttyTerminal(o: MountOpts): Promise<TermHandle> {
   observer.observe(el)
   const offMoving = layoutMoving.subscribe(refit)
 
-  const offTheme = terminalTheme.subscribe(() => {
-    paintHost()
-    void gterm.setTheme(toGhosttyTheme((terminalTheme.get() ?? XTERM_THEME) as typeof XTERM_THEME)).catch(() => {})
-  })
-  const offFontSize = terminalFontSize.subscribe(() => {
-    void gterm.setFont({ sizePx: termFontSize() }).catch(() => {})
-  })
-  const offFontFamily = terminalFontFamily.subscribe(() => {
-    const next = terminalFontFamily.get() ?? FONT_FAMILY
-    loadFontsFor(next)
-    void gterm.setFont({ family: next }).catch(() => {})
-  })
-  const offPrefs = prefsStore.subscribe(() => {
-    const nextLook = termLook()
-    gterm.setScrollbackLines(termScrollbackRows())
-    gterm.setDefaultCursor(nextLook.cursorStyle, nextLook.cursorBlink)
-    void gterm
-      .setFont({
-        lineHeight: nextLook.lineHeight,
-        letterSpacingPx: nextLook.letterSpacing,
-        weight: prefsStore.get().prefs.termFontWeight,
-      })
-      .catch(() => {})
-  })
+  const offAppearance = bindGhosttyAppearance(
+    el,
+    gterm,
+    () => disposed,
+    () => images.redraw(),
+  )
 
-  let lastScrolled = -1
   const offViewport = gterm.on("viewportChange", ({ state }) => {
     lastState = state
+    links.invalidate()
+    images.redraw()
+    cover.scheduleCapture()
     const back = Math.max(0, state.scrollbackRows - state.viewportY)
     if (back !== lastScrolled) {
       lastScrolled = back
@@ -317,27 +302,39 @@ export async function mountGhosttyTerminal(o: MountOpts): Promise<TermHandle> {
     }
   })
 
-  const offSelection = gterm.on("selectionChange", () => {
+  const refreshSelection = () => {
     void gterm
       .getSelection()
       .then((text) => {
-        if (disposed) return
+        if (disposed || text === cachedSelection) return
         cachedSelection = text
         for (const fn of selectionListeners) fn()
       })
       .catch(() => {})
-  })
-
-  const onCopyKey = (e: KeyboardEvent) => {
-    const isMacCopy = e.metaKey && !e.ctrlKey && !e.altKey && e.key.toLowerCase() === "c"
-    const isLinuxCopy = e.ctrlKey && e.shiftKey && !e.metaKey && !e.altKey && e.key.toLowerCase() === "c"
-    if ((isMacCopy || isLinuxCopy) && cachedSelection.length > 0) {
-      e.preventDefault()
-      e.stopPropagation()
-      void o.copyText(cachedSelection)
-    }
   }
-  el.addEventListener("keydown", onCopyKey, { capture: true })
+  const offSelection = gterm.on("selectionChange", refreshSelection)
+  const onSelectUp = () => refreshSelection()
+  el.addEventListener("mouseup", onSelectUp)
+
+  const clearSelection = () => {
+    cachedSelection = ""
+    gterm.clearSelection()
+    for (const fn of selectionListeners) fn()
+  }
+
+  const detachCopy = attachGhosttyCopy({
+    el,
+    gterm,
+    getSelection: () => cachedSelection,
+    clearSelection,
+    sendInput: (data) => {
+      notifyKey()
+      followInput()
+      replies.forward(data)
+    },
+    copyText: o.copyText,
+    pasteImage: o.pasteImage,
+  })
 
   const revealSlider = () => markScrolling(el)
   el.addEventListener("wheel", revealSlider, { capture: true, passive: true })
@@ -349,86 +346,83 @@ export async function mountGhosttyTerminal(o: MountOpts): Promise<TermHandle> {
     claimSize()
     o.onFocusChange(true)
   }
-  const blurred = () => o.onFocusChange(false)
+  const blurred = () => {
+    cover.captureNow()
+    o.onFocusChange(false)
+  }
   textarea?.addEventListener("focus", focused)
   textarea?.addEventListener("blur", blurred)
+  textarea?.addEventListener("paste", followInput)
+  textarea?.addEventListener("compositionend", followInput)
 
-  const facade = {
-    get cols() {
-      return gterm.geometry.cols
+  const facade = createGhosttyFacade({
+    gterm,
+    textarea,
+    getState: () => lastState,
+    getSelection: () => cachedSelection,
+    clearSelection,
+    onSelectionChange: (cb) => {
+      selectionListeners.add(cb)
+      return { dispose: () => void selectionListeners.delete(cb) }
     },
-    get rows() {
-      return gterm.geometry.rows
+    onData: (cb) => {
+      dataListeners.add(cb)
+      return { dispose: () => void dataListeners.delete(cb) }
     },
-    get element() {
-      return gterm.element
-    },
-    get textarea() {
-      return textarea ?? undefined
-    },
-    get modes() {
-      return {
-        applicationCursorKeysMode: lastState?.modes?.applicationCursorKeysMode ?? false,
-        bracketedPasteMode: lastState?.modes?.bracketedPasteMode ?? false,
-        mouseTrackingMode: lastState?.modes?.mouseTrackingMode ?? "none",
-      }
-    },
-    focus: () => gterm.focus(),
-    blur: () => gterm.blur(),
-    refresh: () => {},
-    input: (data: string) => {
+    input: (data) => {
+      notifyKey()
+      followInput()
       replies.forward(data)
     },
-    paste: (data: string) => gterm.paste(data),
-    hasSelection: () => cachedSelection.length > 0,
-    getSelection: () => cachedSelection,
-    clearSelection: () => {
-      cachedSelection = ""
-      gterm.clearSelection()
-      for (const fn of selectionListeners) fn()
+    paste: (data) => {
+      followInput()
+      gterm.paste(data)
     },
-    onSelectionChange: (cb: () => void) => {
-      selectionListeners.add(cb)
-      return { dispose: () => selectionListeners.delete(cb) }
-    },
-    scrollLines: (lines: number) => gterm.scrollLines(lines),
-    scrollToTop: () => gterm.scrollToTop(),
-    scrollToBottom: () => gterm.scrollToBottom(),
-    dispose: () => gterm.dispose(),
-  } as unknown as Terminal
+  })
+  const detachDictation = attachDictationGuard(facade, (data) => replies.forward(data), onKey)
+
+  const userScroll = (move: () => void) => {
+    smooth.reset()
+    move()
+  }
 
   return {
     term: facade,
     stream: expected,
-    scrollLines: (lines) => gterm.scrollLines(lines),
-    scrollToTop: () => gterm.scrollToTop(),
-    scrollToBottom: () => gterm.scrollToBottom(),
+    scrollLines: (lines) => userScroll(() => gterm.scrollLines(lines)),
+    scrollToTop: () => userScroll(() => gterm.scrollToTop()),
+    scrollToBottom: () => userScroll(() => gterm.scrollToBottom()),
     armCtrl: (onUsed) => {
       ctrlNext = onUsed
     },
     reattach: attach,
-    snapshot: () => "",
-    rest: () => {},
+    snapshot: cover.snapshot,
+    rest: () => cover.captureNow(),
     wake: () => {
       gterm.fit()
     },
     dispose() {
       disposed = true
+      cover.dispose()
       observer.disconnect()
       offMoving()
-      offTheme()
-      offFontSize()
-      offFontFamily()
-      offPrefs()
+      offAppearance()
       offViewport.dispose()
       offSelection.dispose()
       offInput.dispose()
       offResize.dispose()
-      el.removeEventListener("keydown", onCopyKey, { capture: true })
+      smooth.dispose()
+      detachCopy()
+      detachDictation()
+      links.dispose()
+      images.dispose()
+      el.removeEventListener("mouseup", onSelectUp)
       el.removeEventListener("wheel", revealSlider, { capture: true })
       el.removeEventListener("touchmove", revealSlider, { capture: true })
       textarea?.removeEventListener("focus", focused)
       textarea?.removeEventListener("blur", blurred)
+      textarea?.removeEventListener("paste", followInput)
+      textarea?.removeEventListener("compositionend", followInput)
       if (resizeTimer !== null) window.clearTimeout(resizeTimer)
       offOpen()
       offData()
@@ -436,11 +430,7 @@ export async function mountGhosttyTerminal(o: MountOpts): Promise<TermHandle> {
       offReset()
       acks.dispose()
       if (stream && activeStream.get() === stream) activeStream.set(null)
-      ownership.owners--
-      if (ownership.owners === 0) {
-        owned.delete(expected)
-        if (ownership.attached) detach()
-      }
+      ownership.release()
       gterm.dispose()
     },
   }

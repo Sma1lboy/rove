@@ -1,0 +1,80 @@
+import { describe, expect, test } from "bun:test"
+import type { RenderCell } from "@gespenst/core"
+import { type LinkViewportLike, findGhosttyLinkAt } from "../src/term-ghostty-links.ts"
+
+const PLAIN_STYLE = {
+  bold: false,
+  italic: false,
+  faint: false,
+  blink: false,
+  inverse: false,
+  invisible: false,
+  strikethrough: false,
+  overline: false,
+  underline: 0,
+}
+
+function makeRow(
+  text: string,
+  opts?: { wrapContinuation?: boolean; osc8?: { start: number; end: number; uri: string } },
+): LinkViewportLike["rows"][number] {
+  const cells: RenderCell[] = []
+  for (let x = 0; x < text.length; x++) {
+    const inOsc8 = opts?.osc8 && x >= opts.osc8.start && x < opts.osc8.end
+    cells.push({
+      x,
+      text: text[x]!,
+      width: "narrow",
+      style: PLAIN_STYLE,
+      foreground: null,
+      background: null,
+      hyperlink: Boolean(inOsc8),
+      hyperlinkUri: inOsc8 ? opts!.osc8!.uri : null,
+      semanticContent: "output",
+    })
+  }
+  return {
+    cells,
+    wrapContinuation: opts?.wrapContinuation ?? false,
+  }
+}
+
+describe("term-ghostty-links", () => {
+  test("detects OSC 8 hyperlink spans directly from Ghostty buffer cell metadata", () => {
+    const vp: LinkViewportLike = {
+      cols: 40,
+      rows: [makeRow("see Ghostty docs here", { osc8: { start: 4, end: 16, uri: "https://ghostty.org/docs" } })],
+    }
+    expect(findGhosttyLinkAt(vp, 8, 0)).toEqual({
+      uri: "https://ghostty.org/docs",
+      startX: 4,
+      startY: 0,
+      endX: 16,
+      endY: 0,
+    })
+    expect(findGhosttyLinkAt(vp, 1, 0)).toBeNull()
+  })
+
+  test("ignores unsafe non-http(s) OSC 8 URIs", () => {
+    const vp: LinkViewportLike = {
+      cols: 30,
+      rows: [makeRow("click me", { osc8: { start: 0, end: 8, uri: "javascript:alert(1)" } })],
+    }
+    expect(findGhosttyLinkAt(vp, 2, 0)).toBeNull()
+  })
+
+  test("detects plain URLs including soft-wrapped multi-line URLs", () => {
+    const vp: LinkViewportLike = {
+      cols: 24,
+      rows: [makeRow("open https://example.com"), makeRow("/very/long/path here", { wrapContinuation: true })],
+    }
+    expect(findGhosttyLinkAt(vp, 3, 1)).toEqual({
+      uri: "https://example.com/very/long/path",
+      startX: 5,
+      startY: 0,
+      endX: 15,
+      endY: 1,
+    })
+    expect(findGhosttyLinkAt(vp, 18, 1)).toBeNull()
+  })
+})

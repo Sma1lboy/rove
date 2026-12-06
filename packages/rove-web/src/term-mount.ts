@@ -165,6 +165,7 @@ export function mountTerminal(o: MountOpts): TermHandle {
       return
     }
     paintedOnce = true
+    if (el.dataset) el.dataset.termPainted = "1"
     awaitingInk?.dispose()
     if (drawn) requestAnimationFrame(() => requestAnimationFrame(() => o.onPainted?.()))
     else o.onPainted?.()
