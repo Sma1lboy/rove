@@ -10,7 +10,7 @@ import { LINK } from "./ui/text.ts"
 import { TP_STATUS_BAR } from "./ui/theme-package.ts"
 
 const CONNECTING_GRACE_MS = 1500
-export const PHONE_DOWN_GRACE_MS = 8000
+export const DOWN_GRACE_MS = 8000
 
 export function useDownFor(client: BridgeClient, ms: number): boolean {
   const down = useStore(client.conn).state !== "open"
@@ -28,7 +28,7 @@ export const StatusBar = memo(function StatusBar({ model, narrow }: { model: App
   const client = model.client
   const conn = useStore(client.conn)
   const pack = useActiveThemePackage()
-  const ms = narrow ? PHONE_DOWN_GRACE_MS : conn.state === "connecting" ? CONNECTING_GRACE_MS : 0
+  const ms = !narrow && conn.state === "connecting" ? CONNECTING_GRACE_MS : DOWN_GRACE_MS
   const late = useDownFor(client, ms)
   const mode = pack?.manifest.layout?.statusBar ?? "auto"
   const customStatusSlot = Boolean(pack?.manifest.slots?.["status.bar"])
