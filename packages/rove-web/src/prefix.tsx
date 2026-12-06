@@ -20,7 +20,7 @@ import { fixChecksFlow, openEditorFlow, syncBaseFlow } from "./task-flows.tsx"
 import { startNewTask } from "./ui.ts"
 import { dialog, toast } from "./ui.ts"
 import { defaultPrefixKeys, prefixKey, userKeys } from "./user-keys.ts"
-import { DICTATE_CODE } from "./voice/dictate-key.ts"
+import { dictateCode } from "./voice/dictate-key.ts"
 
 interface PrefixAction {
   readonly id: string
@@ -224,7 +224,7 @@ export function usePrefixLayer(model: AppModel): void {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === HOLD_KEY) {
-        if (!e.repeat && e.code !== DICTATE_CODE) startHold()
+        if (!e.repeat && e.code !== dictateCode.get()) startHold()
         return
       }
       cancelHold()

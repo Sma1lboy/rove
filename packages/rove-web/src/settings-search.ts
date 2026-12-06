@@ -314,6 +314,14 @@ export function buildWebSettingsCatalog(engines: readonly SearchEngineItem[] = [
       hint: t("settings.pages.voice"),
       keywords: ["browser", "this device", "touch", "microphone", "浏览器", "本机", "触屏"],
     }),
+    item("voice", "voice.mic", t("voice.mic.label"), {
+      hint: t("settings.pages.voice"),
+      keywords: ["microphone", "mic", "input", "device", "headset", "麦克风", "输入", "设备"],
+    }),
+    item("voice", "voice.key", t("voice.key.label"), {
+      hint: t("settings.pages.voice"),
+      keywords: ["shortcut", "hotkey", "push to talk", "key", "快捷键", "按键"],
+    }),
 
     item("about", "about.daemon", t("settings.about.daemon"), {
       groupLabel: gAboutRove,

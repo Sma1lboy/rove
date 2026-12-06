@@ -9,7 +9,7 @@ import { Button } from "../ui/button.tsx"
 import { Dots } from "../ui/dots.tsx"
 import { PILL, PILL_BAR, PILL_HEARD, PILL_HINT, PILL_SLOT, PILL_STACK, PILL_WAVE } from "../ui/shell.ts"
 import { words } from "../ui/term-composer.tsx"
-import { DICTATE_CODE as CODE, DICTATE_LABEL as KEY_LABEL, DICTATE_MAC as MAC } from "./dictate-key.ts"
+import { DICTATE_MAC as MAC, dictateCode, keyName, otherModifierHeld, recordingKey } from "./dictate-key.ts"
 import { useVoiceHosted } from "./dictation-button.tsx"
 import { Dictation, type DictationResult } from "./dictation.ts"
 import { voiceTouch } from "./this-browser.ts"
@@ -91,6 +91,7 @@ export function CtrlDictation(props: {
     )
   const d = dictation.current
   const view = useStore(d.view)
+  const keyLabel = keyName(useStore(dictateCode))
   const [held, setHeld] = useState(false)
   const finish = async () => {
     await started.current
@@ -129,10 +130,12 @@ export function CtrlDictation(props: {
         backOut()
         return actions.current.drop()
       }
-      if (!MAC && e.key === "Control") return
-      if (e.code !== CODE) return backOut()
-      if (!MAC) e.preventDefault()
-      if (e.repeat || press || e.shiftKey || (MAC ? e.altKey || e.ctrlKey : e.metaKey)) return
+      if (recordingKey.get()) return
+      const code = dictateCode.get()
+      if (!MAC && code === "AltRight" && e.key === "Control") return
+      if (e.code !== code) return backOut()
+      if (!code.startsWith("Meta")) e.preventDefault()
+      if (e.repeat || press || otherModifierHeld(e, code)) return
       const p: Press = { timer: 0, held: false }
       if (!d.recording && d.view.get().phase !== "transcribing") {
         p.timer = window.setTimeout(() => {
@@ -144,8 +147,9 @@ export function CtrlDictation(props: {
       press = p
     }
     const onUp = (e: KeyboardEvent) => {
-      if (e.code !== CODE) return
-      if (!MAC) e.preventDefault()
+      const code = dictateCode.get()
+      if (e.code !== code) return
+      if (!code.startsWith("Meta")) e.preventDefault()
       if (!press) return
       const p = press
       press = null
@@ -195,7 +199,7 @@ export function CtrlDictation(props: {
             <IconX className="size-3" aria-hidden="true" />
           </Button>
           <PillWave level={view.level} seconds={view.seconds} />
-          <Button variant="pillSend" title={t("voice.pillSend", { key: KEY_LABEL })} onClick={() => void finish()}>
+          <Button variant="pillSend" title={t("voice.pillSend", { key: keyLabel })} onClick={() => void finish()}>
             <IconCheck className="size-3" aria-hidden="true" />
           </Button>
         </>
@@ -211,8 +215,7 @@ export function CtrlDictation(props: {
             <span className={`truncate text-meta ${recording ? "text-ink" : "text-muted"}`}>{heard}</span>
           </>
         ) : (
-          hosted === true &&
-          !voiceTouch() && <span className={PILL_HINT}>{t("voice.keyHint", { key: KEY_LABEL })}</span>
+          hosted === true && !voiceTouch() && <span className={PILL_HINT}>{t("voice.keyHint", { key: keyLabel })}</span>
         )}
       </span>
     )

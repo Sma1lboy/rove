@@ -3,6 +3,7 @@ import { t } from "../i18n/index.ts"
 import { bridgeScriptUrl, relayed } from "../relay-transport.ts"
 import { type Store, createStore } from "../store.ts"
 import { toast } from "../ui.ts"
+import { browserMic } from "./this-browser.ts"
 
 const WORKLET_URL = "/dictation-worklet.js"
 
@@ -177,6 +178,17 @@ interface StreamReply {
   readonly partial?: string | null
 }
 
+function openMic(deviceId: string): Promise<MediaStream> {
+  const audio = { channelCount: 1, echoCancellation: true, noiseSuppression: true }
+  if (!deviceId) return navigator.mediaDevices.getUserMedia({ audio })
+  return navigator.mediaDevices
+    .getUserMedia({ audio: { ...audio, deviceId: { exact: deviceId } } })
+    .catch((err: Error) => {
+      if (!["OverconstrainedError", "NotFoundError"].includes(err.name)) throw err
+      return navigator.mediaDevices.getUserMedia({ audio })
+    })
+}
+
 export class Dictation {
   readonly view: Store<DictationView> = createStore<DictationView>(IDLE)
 
@@ -220,9 +232,7 @@ export class Dictation {
       }, MIC_WAIT_MS)
       let stream: MediaStream
       try {
-        stream = await navigator.mediaDevices.getUserMedia({
-          audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true },
-        })
+        stream = await openMic(browserMic.get())
       } finally {
         window.clearTimeout(waiting)
       }

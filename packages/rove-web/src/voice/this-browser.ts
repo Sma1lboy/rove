@@ -27,3 +27,23 @@ export const canRecord = (): boolean =>
   typeof navigator !== "undefined" && typeof navigator.mediaDevices?.getUserMedia === "function"
 
 export const voiceTouch = (): boolean => browserDictation.get() !== "on" && isTouch()
+
+const MIC_KEY = "rove.mic"
+
+function readMic(): string {
+  try {
+    return localStorage.getItem(MIC_KEY) ?? ""
+  } catch {
+    return ""
+  }
+}
+
+export const browserMic = createStore<string>(readMic())
+
+export function setBrowserMic(deviceId: string): void {
+  try {
+    if (deviceId) localStorage.setItem(MIC_KEY, deviceId)
+    else localStorage.removeItem(MIC_KEY)
+  } catch {}
+  browserMic.set(deviceId)
+}
