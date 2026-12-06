@@ -21,6 +21,7 @@ import { toast } from "./ui.ts"
 import { Button } from "./ui/button.tsx"
 import { TERM_BODY, TERM_HOST, TERM_PANE, TERM_QUOTE, TERM_SCROLLED } from "./ui/shell.ts"
 import { LINK } from "./ui/text.ts"
+import { CtrlDictation } from "./voice/ctrl-dictation.tsx"
 import { talksFirst, useVoiceHosted } from "./voice/dictation-button.tsx"
 
 export interface TerminalViewProps {
@@ -270,6 +271,9 @@ function WebTerminal(props: TerminalViewProps) {
           >
             {t("quote.action")}
           </Button>
+        )}
+        {props.composer && (
+          <CtrlDictation client={client} taskId={taskId} tabId={tabId} active={props.focused !== false} />
         )}
         {scrolled > 0 && handle && (
           <div className={`mono ${TERM_SCROLLED}`}>

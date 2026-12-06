@@ -53,6 +53,10 @@ Tap `ctrl+a`, then press the second key within 5 seconds. Press `esc` to cancel.
 
 Hold Ctrl (Command on macOS Desktop) for 400 ms to display available direct shortcuts for the current focus. Release or press any key to close it. Requires a terminal supporting the kitty keyboard protocol ([Troubleshooting](./TROUBLESHOOTING-TERMINAL.md#holding-ctrl-does-not-open-the-direct-shortcut-guide)).
 
+## Dictate with one key (web)
+
+When dictation is set up (Settings → Voice), a focused session pane in the browser takes speech from a bare `cmd` on macOS (`ctrl` elsewhere). Hold it, talk, and let go to send. Or tap it to start, talk as long as you like, and tap it again to send; `esc` drops the take. Pressing any other key while the modifier is down is an ordinary shortcut and records nothing.
+
 ## One-press keys
 
 | Key | Action |
