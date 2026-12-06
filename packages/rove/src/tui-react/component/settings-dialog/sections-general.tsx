@@ -165,6 +165,7 @@ export function GeneralSettingsSection(
   const tabStripHideSingleRow = rowIdx("tab-strip-hide-single")
   const usageShowRow = rowIdx("usage-show")
   const sidebarRowsRow = rowIdx("sidebar-rows")
+  const archiveOnLastTabCloseRow = rowIdx("sidebar-archive-on-last-tab-close")
 
   return (
     <box flexDirection="row" gap={2}>
@@ -366,6 +367,16 @@ export function GeneralSettingsSection(
             {t("settings.general.sidebarRowsRow", {
               mode: t(`settings.general.sidebarRowsMode.${prefs.sidebarRows()}`),
             })}
+          </Row>
+          <Row
+            cursor={isBodyCursor(archiveOnLastTabCloseRow)}
+            rowRef={props.rowRef(archiveOnLastTabCloseRow)}
+            onMouseUp={activate(archiveOnLastTabCloseRow, prefs.toggleArchiveOnLastTabClose)}
+            fg={prefs.archiveOnLastTabClose() ? theme.accent : theme.textMuted}
+            bold={true}
+            hint={hint("settings.general.archiveOnLastTabCloseHint")}
+          >
+            {pad(`${check(prefs.archiveOnLastTabClose())} ${t("settings.general.archiveOnLastTabClose")}`)}
           </Row>
         </SubSection>
         <SubSection title={t("settings.general.usageShowTitle")} hint={t("settings.general.usageShowHint")}>

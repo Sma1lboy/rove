@@ -1,6 +1,7 @@
 import { useRenderer } from "@opentui/react"
 import type { RemoteOrchestrator } from "@sma1lboy/rove-client/client/remote-orchestrator.ts"
 import { userFacingErrorMessage } from "@sma1lboy/rove-core/lib/error-message.ts"
+import type { ToastOptions } from "@sma1lboy/rove-core/lib/notify-state.ts"
 import { listMachines } from "@sma1lboy/rove-core/machines/registry.ts"
 import type { Task } from "@sma1lboy/rove-core/types/task.ts"
 import { workspaceCapabilities } from "@sma1lboy/rove-daemon/workspace"
@@ -23,6 +24,7 @@ import { FieldNotesDialog } from "../component/field-notes-dialog"
 import { ProjectPickerDialog } from "../component/project-picker-dialog"
 import { RunAgainDialog } from "../component/run-again-dialog"
 import { StatusPickerDialog } from "../component/status-picker-dialog"
+import { useLatest } from "../lib/use-latest"
 import type { DialogContext } from "../ui/dialog"
 import { DialogChoice } from "../ui/dialog-choice"
 import { DialogConfirm } from "../ui/dialog-confirm"
@@ -38,8 +40,9 @@ export type WorkspaceTaskActionDeps = {
   tasks: () => readonly Task[]
   dialog: DialogContext
   notifyError: (message: string) => void
-  notifyInfo: (message: string) => void
+  notifyInfo: (message: string, opts?: ToastOptions) => void
   notifyNeedsInput: (message: string) => void
+  onTaskUnarchived?: (taskId: string) => void
   t: (key: string, params?: Record<string, string | number>) => string
   selectedId: () => string | null
   setSelectedId: (id: string | null) => void
@@ -79,6 +82,7 @@ export function useWorkspaceTaskActions(deps: WorkspaceTaskActionDeps): Workspac
   const { orchestrator, tasks, dialog, notifyError } = deps
   const renderer = useRenderer()
   const t = deps.t
+  const onTaskUnarchivedRef = useLatest(deps.onTaskUnarchived)
 
   const taskActions: CreateTaskContext = {
     ...buildBaseCreateTaskContext({
@@ -201,6 +205,7 @@ export function useWorkspaceTaskActions(deps: WorkspaceTaskActionDeps): Workspac
         tasks,
         notifyInfo: deps.notifyInfo,
         notifyError,
+        onUnarchived: (taskId) => onTaskUnarchivedRef.current?.(taskId),
         t,
       },
       task,

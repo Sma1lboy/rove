@@ -216,6 +216,11 @@ export function buildTuiSettingsCatalog(
       hint: t("settings.general.sidebarHint"),
       keywords: ["sidebar", "session rows", "two-line", "single-line", "compact", "density", "侧栏", "两行", "单行"],
     }),
+    item("general", "sidebar-archive-on-last-tab-close", t("settings.general.archiveOnLastTabClose"), {
+      groupLabel: t("settings.general.sidebarTitle"),
+      hint: t("settings.general.archiveOnLastTabCloseHint"),
+      keywords: ["sidebar", "archive", "close", "last tab", "ctrl+w", "侧栏", "归档", "关闭标签"],
+    }),
     item("general", "usage-show", t("settings.general.usageShowTitle"), {
       hint: t("settings.general.usageShowHint"),
       keywords: ["usage", "quota", "percentage", "used", "left", "context", "用量"],

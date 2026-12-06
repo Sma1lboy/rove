@@ -1,4 +1,5 @@
 import type { RemoteOrchestrator } from "@sma1lboy/rove-client/client/remote-orchestrator.ts"
+import type { ToastOptions } from "@sma1lboy/rove-core/lib/notify-state.ts"
 import type { Task } from "@sma1lboy/rove-core/types/task.ts"
 
 const BUSY_RE = /\bTASK_BUSY: /
@@ -11,8 +12,9 @@ export interface ArchiveTaskDeps {
   readonly confirmSandbox?: (title: string, machine: string) => Promise<boolean>
   readonly pickChildren?: (title: string, count: number) => Promise<"promote" | "cascade" | undefined>
   readonly tasks?: () => readonly Pick<Task, "parentTaskId" | "archived" | "worktreeOnly">[]
-  readonly notifyInfo: (message: string) => void
+  readonly notifyInfo: (message: string, opts?: ToastOptions) => void
   readonly notifyError: (message: string) => void
+  readonly onUnarchived?: (taskId: string) => void
   readonly t: (key: string, params?: Record<string, string | number>) => string
 }
 
@@ -36,27 +38,47 @@ export async function archiveTaskAction(
     if (choice === undefined) return false
     promote = choice === "promote"
   }
-  const run = async (force: boolean): Promise<boolean> => {
-    await deps.orchestrator.archiveTask(task.id, archive, force, promote)
-    deps.notifyInfo(archive ? t("tasks.archive.done", { title }) : t("tasks.archive.restored", { title }))
-    return true
-  }
-  const fail = (err: unknown): false => {
+  const fail = (err: unknown, archiving: boolean): false => {
     const msg = err instanceof Error ? err.message : String(err)
     const error = REFUSAL_RE.exec(msg)?.[1] ?? msg
-    deps.notifyError(archive ? t("tasks.archive.failed", { error }) : t("tasks.archive.restoreFailed", { error }))
+    deps.notifyError(archiving ? t("tasks.archive.failed", { error }) : t("tasks.archive.restoreFailed", { error }))
     return false
+  }
+  const restore = async (): Promise<void> => {
+    try {
+      await deps.orchestrator.archiveTask(task.id, false, false, false)
+      deps.onUnarchived?.(String(task.id))
+      deps.notifyInfo(t("tasks.archive.restored", { title }))
+    } catch (err) {
+      fail(err, false)
+    }
+  }
+  const run = async (force: boolean): Promise<boolean> => {
+    await deps.orchestrator.archiveTask(task.id, archive, force, promote)
+    if (archive) {
+      deps.notifyInfo(t("tasks.archive.done", { title }), {
+        key: `archive:${task.id}`,
+        action: {
+          label: t("tasks.archive.undo"),
+          onPress: () => void restore(),
+        },
+      })
+    } else {
+      deps.onUnarchived?.(String(task.id))
+      deps.notifyInfo(t("tasks.archive.restored", { title }))
+    }
+    return true
   }
   try {
     return await run(false)
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err)
-    if (!archive || !BUSY_RE.test(msg)) return fail(err)
+    if (!archive || !BUSY_RE.test(msg)) return fail(err, archive)
     if (!(await deps.confirmBusy(title))) return false
     try {
       return await run(true)
     } catch (retryErr) {
-      return fail(retryErr)
+      return fail(retryErr, archive)
     }
   }
 }

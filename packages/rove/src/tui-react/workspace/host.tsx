@@ -151,6 +151,7 @@ export function WorkspaceRoot(props: { orchestrator: RemoteOrchestrator } & Boot
     notifyError,
     notifyInfo,
     notifyNeedsInput,
+    onTaskUnarchived: (id) => openTaskOnTab(pages.closePage, activateTask)(id),
     t,
     selectedId: () => selectedId,
     setSelectedId,
@@ -401,6 +402,7 @@ export function WorkspaceRoot(props: { orchestrator: RemoteOrchestrator } & Boot
                   initialPrompt={quickFork.initialPromptFor(selectedTask?.id)}
                   onTabVisited={inbox.resolveVisited}
                   onNewTask={() => void taskActions.createTask(selectedTask?.repo)}
+                  onArchiveTask={(id) => void taskActions.archiveTask(id)}
                   onOpenSettings={pages.openSettings}
                 />
               </RenderProfiler>

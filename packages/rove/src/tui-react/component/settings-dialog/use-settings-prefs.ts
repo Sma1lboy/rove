@@ -40,6 +40,7 @@ import {
   SCROLLBACK_ROWS_KEY,
   normalizeScrollbackRows,
 } from "@sma1lboy/rove-core/state/scrollback.ts"
+import { ARCHIVE_ON_LAST_TAB_CLOSE_KEY, isArchiveOnLastTabClose } from "@sma1lboy/rove-core/state/sidebar-archive.ts"
 import { RAIL_FOLD_STYLE_KEY } from "@sma1lboy/rove-core/state/sidebar-collapsed.ts"
 import { SIDEBAR_ROWS_KEY, type SidebarRowStyle, normalizeSidebarRows } from "@sma1lboy/rove-core/state/sidebar-rows.ts"
 import {
@@ -176,6 +177,12 @@ export function useSettingsPrefs(kv: KVContext, dialog: DialogContext) {
   }
   function cycleSidebarRows(): void {
     kv.set(SIDEBAR_ROWS_KEY, sidebarRows() === "twoLine" ? "single" : "twoLine")
+  }
+  function archiveOnLastTabClose(): boolean {
+    return isArchiveOnLastTabClose(kv.get(ARCHIVE_ON_LAST_TAB_CLOSE_KEY, false))
+  }
+  function toggleArchiveOnLastTabClose(): void {
+    kv.set(ARCHIVE_ON_LAST_TAB_CLOSE_KEY, !archiveOnLastTabClose())
   }
   function usageShow(): UsageShow {
     return normalizeUsageShow(kv.get(USAGE_SHOW_KEY, undefined))
@@ -405,6 +412,8 @@ export function useSettingsPrefs(kv: KVContext, dialog: DialogContext) {
     usageShow,
     sidebarRows,
     cycleSidebarRows,
+    archiveOnLastTabClose,
+    toggleArchiveOnLastTabClose,
     cycleUsageShow,
     worktreeKind,
     worktreeKindLabel,

@@ -64,6 +64,7 @@ export const en = {
   archive: {
     done: "Archived {title}",
     restored: "Restored {title}",
+    undo: "Undo",
     busyTitle: "Archive while it's working?",
     busyBody: "An engine in {title} is still working or waiting on you. Archiving stops it.",
     busyConfirm: "Archive anyway",
@@ -253,6 +254,7 @@ export const zh: typeof en = {
   archive: {
     done: "已归档 {title}",
     restored: "已恢复 {title}",
+    undo: "撤销",
     busyTitle: "它还在工作，仍要归档？",
     busyBody: "{title} 里有引擎仍在工作或在等你。归档会把它停掉。",
     busyConfirm: "仍要归档",

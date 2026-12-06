@@ -57,7 +57,7 @@ Worktrees outlive everything else: quitting the TUI, dropping SSH, killing an en
 
 Each Session starts with one engine tab (`tab-1`) and can hold additional shell, editor, or read-only file/diff tabs, plus splits inside a tab. Exiting the engine CLI returns the tab to its shell prompt; the hosted terminal ends when that shell exits.
 
-Closing every tab of a worktree session leaves its row in the sidebar; reopening it starts a fresh tab in the same worktree. Closing the last tab of a directory session hides the row without deleting its record.
+Closing every tab of a worktree session leaves its row in the sidebar; reopening it starts a fresh tab in the same worktree. Enable `sidebar.archiveOnLastTabClose` in **Settings → General → Sidebar** to archive a worktree session when `ctrl+w` closes its last tab (with an Undo toast). Closing the last tab of a directory session hides the row without deleting its record.
 
 Deleting a parent session promotes its children; `rove api delete --cascade` removes the whole subtree.
 

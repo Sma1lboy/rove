@@ -1,3 +1,4 @@
+import type { ToastOptions } from "@sma1lboy/rove-core/lib/notify-state.ts"
 import type { Task } from "@sma1lboy/rove-core/types/task.ts"
 import { toTaskId } from "@sma1lboy/rove-core/types/task.ts"
 import { describe, expect, test, vi } from "vitest"
@@ -71,19 +72,25 @@ describe("the row menu", () => {
 describe("archiveTaskAction", () => {
   function harness(archiveTask: (id: string, archived: boolean, force?: boolean) => Promise<void>, confirm = true) {
     const info: string[] = []
+    const infoOpts: (ToastOptions | undefined)[] = []
     const errors: string[] = []
     const asked: string[] = []
+    const unarchived: string[] = []
     const deps = {
       orchestrator: { archiveTask },
       confirmBusy: async (title: string) => {
         asked.push(title)
         return confirm
       },
-      notifyInfo: (m: string) => void info.push(m),
+      notifyInfo: (m: string, opts?: ToastOptions) => {
+        info.push(m)
+        infoOpts.push(opts)
+      },
       notifyError: (m: string) => void errors.push(m),
+      onUnarchived: (id: string) => void unarchived.push(id),
       t: (key: string, params?: Record<string, string | number>) => (params ? `${key} ${JSON.stringify(params)}` : key),
     }
-    return { deps, info, errors, asked }
+    return { deps, info, infoOpts, errors, asked, unarchived }
   }
   const busy = () => {
     throw new Error("TASK_BUSY: an engine is still working or waiting on you in a")
@@ -98,6 +105,23 @@ describe("archiveTaskAction", () => {
       ["a", true, false, false],
       ["a", false, false, false],
     ])
+    expect(h.info).toEqual(['tasks.archive.done {"title":"Fix"}', 'tasks.archive.restored {"title":"Fix"}'])
+  })
+
+  test("the archive toast offers an Undo action that unarchives and notifies", async () => {
+    const calls: unknown[] = []
+    const h = harness(async (...args) => void calls.push(args))
+    expect(await archiveTaskAction(h.deps, { id: toTaskId("a"), title: "Fix" })).toBe(true)
+    const action = h.infoOpts[0]?.action
+    expect(action?.label).toBe("tasks.archive.undo")
+    action?.onPress()
+    await Promise.resolve()
+    await Promise.resolve()
+    expect(calls).toEqual([
+      ["a", true, false, false],
+      ["a", false, false, false],
+    ])
+    expect(h.unarchived).toEqual(["a"])
     expect(h.info).toEqual(['tasks.archive.done {"title":"Fix"}', 'tasks.archive.restored {"title":"Fix"}'])
   })
 

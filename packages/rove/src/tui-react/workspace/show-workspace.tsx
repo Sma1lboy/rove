@@ -38,6 +38,7 @@ export function ShowWorkspace(props: {
   initialPrompt?: string
   onTabVisited?: (taskId: string, tabId: string) => void
   onNewTask?: () => void
+  onArchiveTask?: (taskId: string) => void
   onOpenSettings?: (section: SectionId) => void
 }): ReactNode {
   const { theme } = useTheme()
@@ -145,6 +146,7 @@ export function ShowWorkspace(props: {
       repo={props.task?.repo}
       taskKind={props.task?.kind}
       onNewTask={props.onNewTask}
+      onArchiveTask={props.onArchiveTask}
       command={engineLaunchArgv({
         command: props.task?.command,
         vendor: props.task?.vendor,

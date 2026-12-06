@@ -52,6 +52,11 @@ export function ToastOverlay({ onOpenTask }: { onOpenTask?: (taskId: string, tab
                   ▌
                 </text>
               ) : null}
+              {toast.action ? (
+                <text fg={accent} wrapMode="none">
+                  ▌
+                </text>
+              ) : null}
             </box>
             <box flexDirection="column" flexBasis={0} flexGrow={1} flexShrink={1} paddingLeft={1} paddingRight={1}>
               <box flexDirection="row">
@@ -73,6 +78,22 @@ export function ToastOverlay({ onOpenTask }: { onOpenTask?: (taskId: string, tab
                 <box flexDirection="row" paddingLeft={2}>
                   <text fg={theme.textMuted} wrapMode="none" flexBasis={0} flexGrow={1} flexShrink={1}>
                     {truncateEndCells(toast.body, textBudget, charWidth)}
+                  </text>
+                </box>
+              ) : null}
+              {toast.action ? (
+                <box flexDirection="row" paddingLeft={2}>
+                  <text
+                    fg={theme.primary}
+                    attributes={TextAttributes.BOLD}
+                    wrapMode="none"
+                    onMouseUp={(event: { stopPropagation(): void }) => {
+                      event.stopPropagation()
+                      notif.dismiss(toast.id)
+                      toast.action?.onPress()
+                    }}
+                  >
+                    {`[ ${toast.action.label} ]`}
                   </text>
                 </box>
               ) : null}
