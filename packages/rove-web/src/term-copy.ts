@@ -32,6 +32,7 @@ export function attachCopy(
   typing: ReturnType<typeof createTyping>,
   copyText: (text: string) => Promise<boolean>,
   pasteImage: () => Promise<void>,
+  replaying: () => boolean,
 ): () => void {
   const hold = createCopyHold((text) => void copyText(text))
   term.attachCustomKeyEventHandler((e) => {
@@ -63,7 +64,7 @@ export function attachCopy(
   document.addEventListener("mouseup", onUp)
   const osc52 = term.parser.registerOscHandler(52, (data) => {
     const text = osc52Text(data)
-    if (text) hold.osc52(text)
+    if (text && !replaying()) hold.osc52(text)
     return true
   })
   return () => {

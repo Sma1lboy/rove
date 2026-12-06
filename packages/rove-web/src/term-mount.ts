@@ -299,7 +299,7 @@ export function mountTerminal(o: MountOpts): TermHandle {
     paintHost()
   })
 
-  const detachCopy = attachCopy(term, el, typing, o.copyText, o.pasteImage)
+  const detachCopy = attachCopy(term, el, typing, o.copyText, o.pasteImage, replies.replaying)
 
   const textarea = term.textarea
   let heldBack: number | null = null

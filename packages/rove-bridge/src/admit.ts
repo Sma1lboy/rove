@@ -33,3 +33,14 @@ export function admit(
   at.log(`[rove-bridge] 401 from ${at.from}: missing or wrong bearer token`)
   return new Response("unauthorized\n", { status: 401 })
 }
+
+export function logDisconnect(
+  conn: { readonly who: string; readonly openedAt: number; readonly lastOp: string },
+  code: number,
+  log: (line: string) => void = (line) => console.error(line),
+): void {
+  const secs = ((Date.now() - conn.openedAt) / 1000).toFixed(1)
+  log(
+    `[rove-bridge] ${new Date().toISOString()} ${conn.who} disconnected code=${code} after ${secs}s last=${conn.lastOp || "-"}`,
+  )
+}
