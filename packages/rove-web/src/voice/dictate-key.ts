@@ -1,4 +1,4 @@
-const MAC = typeof navigator !== "undefined" && /Mac/.test(navigator.platform)
+export const DICTATE_MAC = typeof navigator !== "undefined" && /Mac/.test(navigator.platform)
 
-export const DICTATE_CODE = MAC ? "MetaRight" : "ControlRight"
-export const DICTATE_LABEL = MAC ? "⌘" : "Ctrl"
+export const DICTATE_CODE = DICTATE_MAC ? "MetaRight" : "AltRight"
+export const DICTATE_LABEL = DICTATE_MAC ? "⌘" : "Alt"

@@ -10,7 +10,7 @@ import { Button } from "../ui/button.tsx"
 import { Dots } from "../ui/dots.tsx"
 import { PILL, PILL_BAR, PILL_HEARD, PILL_HINT, PILL_SLOT, PILL_STACK, PILL_WAVE } from "../ui/shell.ts"
 import { words } from "../ui/term-composer.tsx"
-import { DICTATE_CODE as CODE, DICTATE_LABEL as KEY_LABEL } from "./dictate-key.ts"
+import { DICTATE_CODE as CODE, DICTATE_LABEL as KEY_LABEL, DICTATE_MAC as MAC } from "./dictate-key.ts"
 import { useVoiceHosted } from "./dictation-button.tsx"
 import { Dictation, type DictationResult } from "./dictation.ts"
 
@@ -129,8 +129,10 @@ export function CtrlDictation(props: {
         backOut()
         return actions.current.drop()
       }
+      if (!MAC && e.key === "Control") return
       if (e.code !== CODE) return backOut()
-      if (e.repeat || press || e.shiftKey || e.altKey || (CODE === "MetaRight" ? e.ctrlKey : e.metaKey)) return
+      if (!MAC) e.preventDefault()
+      if (e.repeat || press || e.shiftKey || (MAC ? e.altKey || e.ctrlKey : e.metaKey)) return
       const p: Press = { timer: 0, held: false }
       if (!d.recording && d.view.get().phase !== "transcribing") {
         p.timer = window.setTimeout(() => {
@@ -142,7 +144,9 @@ export function CtrlDictation(props: {
       press = p
     }
     const onUp = (e: KeyboardEvent) => {
-      if (e.code !== CODE || !press) return
+      if (e.code !== CODE) return
+      if (!MAC) e.preventDefault()
+      if (!press) return
       const p = press
       press = null
       window.clearTimeout(p.timer)
