@@ -13,6 +13,7 @@ import { t, useLocale } from "./i18n/index.ts"
 import type { AppModel } from "./model.ts"
 import { claimPairCode } from "./pair-claim.ts"
 import { relayed } from "./relay-transport.ts"
+import { ShowPairCode } from "./show-pair-code.tsx"
 import { useStore } from "./store.ts"
 import { dialog } from "./ui.ts"
 import { Button } from "./ui/button.tsx"
@@ -163,6 +164,7 @@ function ComputersDialog({ model }: { model: AppModel }) {
           <p>{t("pairing.localBody", { computer: here })}</p>
         )}
         {relay && <PairByCode relay={relay} />}
+        <ShowPairCode model={model} here={here} />
       </div>
     </DialogShell>
   )
