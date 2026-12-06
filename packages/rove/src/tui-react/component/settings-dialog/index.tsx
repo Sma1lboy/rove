@@ -16,6 +16,7 @@ import {
   rowAt,
   sectionRows,
 } from "@sma1lboy/rove-client/settings/model.ts"
+import { engineListed } from "@sma1lboy/rove-core/engine/engine-health.ts"
 import { enginesNeedingHookInstall, enginesWithHooksInstalled } from "@sma1lboy/rove-core/engine/integration-status.ts"
 import { createStateCell } from "@sma1lboy/rove-core/lib/external-store.ts"
 import { LOCALE_KEY } from "@sma1lboy/rove-core/lib/persisted-ui-prefs.ts"
@@ -119,7 +120,15 @@ export function SettingsDialog(props: SettingsDialogProps) {
   const plugins = usePluginSettings(section, dialog)
   const marketplace = useMarketplace(section, dialog, plugins)
 
-  const engineList = engines.engineList()
+  const engineList = engines
+    .engineList()
+    .filter((v) =>
+      engineListed(
+        engineStatuses?.find((s) => s.vendor === v)?.binary.found,
+        engines.isCustomEngine(v) || engines.engineHasCommandOverride(v),
+        engines.defaultEngine === v,
+      ),
+    )
   const rowsInput = useMemo<SettingsRowsInput>(
     () => ({
       engineList,
@@ -395,6 +404,7 @@ export function SettingsDialog(props: SettingsDialogProps) {
               updateCheck={updateCheck}
               usage={usage}
               engines={engines}
+              engineList={engineList}
               engineStatuses={engineStatuses}
               toggleEngine={toggleEngine}
               chooseDefault={chooseDefault}

@@ -1,3 +1,4 @@
+import { engineListed } from "@sma1lboy/rove-core/engine/engine-health.ts"
 import { IconGripVertical } from "@tabler/icons-react"
 import { type HTMLAttributes, useId, useRef, useState } from "react"
 import type { BridgeClient } from "./bridge.ts"
@@ -54,7 +55,8 @@ export function EnginesSection({ model }: { model: AppModel }) {
   const { value, failed, reload: load } = useSectionReply<{ engines: EngineSetting[] }>(client, "engines.settings")
   const [open, setOpen] = useState<string | null>(null)
   const [order, setOrder] = useState<readonly string[] | null>(null)
-  const engines = value && (order ? order.flatMap((id) => value.engines.find((e) => e.id === id) ?? []) : value.engines)
+  const listed = value?.engines.filter((e) => engineListed(e.binaryFound, e.custom || e.customized, e.isDefault))
+  const engines = listed && (order ? order.flatMap((id) => listed.find((e) => e.id === id) ?? []) : listed)
   const ids = engines?.map((e) => e.id) ?? []
   const run: Run = (op, args = {}) =>
     void client

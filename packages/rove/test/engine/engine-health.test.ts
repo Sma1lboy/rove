@@ -1,4 +1,4 @@
-import { type EngineHealthFacts, engineHealth, engineLogin } from "@sma1lboy/rove-core/engine/engine-health.ts"
+import { type EngineHealthFacts, engineHealth, engineListed, engineLogin } from "@sma1lboy/rove-core/engine/engine-health.ts"
 import { describe, expect, it } from "vitest"
 
 const ready: EngineHealthFacts = { binaryFound: true, login: "yes", hooks: "installed", commandChosen: false }
@@ -36,5 +36,15 @@ describe("engineLogin", () => {
     expect(engineLogin({ account: { kind: "oauth" }, accountError: "boom" })).toBe("unknown")
     expect(engineLogin({ account: { kind: "none" } })).toBe("no")
     expect(engineLogin({ account: { kind: "apikey" } })).toBe("yes")
+  })
+})
+
+describe("engineListed", () => {
+  it("hides an engine that is not installed, unless the user set it up or it is the default", () => {
+    expect(engineListed(false, false, false)).toBe(false)
+    expect(engineListed(false, true, false)).toBe(true)
+    expect(engineListed(false, false, true)).toBe(true)
+    expect(engineListed(true, false, false)).toBe(true)
+    expect(engineListed(undefined, false, false)).toBe(true)
   })
 })

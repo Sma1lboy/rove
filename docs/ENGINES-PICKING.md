@@ -6,6 +6,8 @@ Choose an engine on the New session page or press `v` on a sidebar row. New sess
 
 Uninstalled engines and engines toggled off in Settings → Engines stay hidden in New session. Custom engines always appear.
 
+Settings → Engines lists only the engines installed on this machine; a built-in engine appears there once its CLI is installed. Your default engine and engines you added or gave a command are listed even when their program is missing.
+
 ## Reasoning effort
 
 | Engine | Levels | Flag |
