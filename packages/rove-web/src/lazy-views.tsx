@@ -1,6 +1,7 @@
 import { lazy } from "react"
 import { isNarrow } from "./layout.ts"
 import type { AppModel } from "./model.ts"
+import { prefsStore } from "./prefs.ts"
 import { railFolded } from "./rail-layout.ts"
 import { FIRST_SECTION, type SettingsSection } from "./settings-sections.ts"
 import { dialog, settingsAt } from "./ui.ts"
@@ -38,7 +39,8 @@ export const ExternalMessage = lazy(() => loadPanels().then((m) => ({ default: m
 
 export function openSettings(model: AppModel, section?: SettingsSection, focus?: string): void {
   preloadSettings()
-  if (isNarrow()) {
+  if (isNarrow() || prefsStore.get().prefs.settingsStyle === "window") {
+    settingsAt.set(null)
     dialog.set(<SettingsDialog model={model} section={section} focus={focus} />)
     return
   }

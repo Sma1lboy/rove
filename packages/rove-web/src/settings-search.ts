@@ -204,6 +204,11 @@ export function buildWebSettingsCatalog(engines: readonly SearchEngineItem[] = [
       groupLabel: gAppTasks,
       keywords: ["task list", "rail", "sidebar", "group", "project", "state", "任务列表"],
     }),
+    item("appearance", "appearance.settingsStyle", t("settings.appearance.settingsStyle"), {
+      groupLabel: gAppTasks,
+      hint: t("settings.appearance.settingsStyleNote"),
+      keywords: ["settings", "window", "dialog", "float", "page", "full page", "设置", "浮窗", "整页"],
+    }),
     item("appearance", "appearance.statusMark", t("settings.appearance.statusMark"), {
       groupLabel: gAppTasks,
       keywords: ["task status", "icon", "dots", "status mark", "engine icon", "任务状态"],

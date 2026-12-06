@@ -38,6 +38,7 @@ Every key supported in `~/.config/rove/state.json`, with its valid values, defau
 | `locale` | `en` \| `zh` | `"en"` | Interface language |
 | `hints.statusMark.seen` | boolean | `false` | Web: hides one-time engine-icon notice |
 | `web.terminal.engine` | `ghostty` \| `xterm` | `"ghostty"` | Web: terminal renderer (Ghostty Worker default, xterm.js fallback) |
+| `web.settings.style` | `window` \| `page` | `"window"` | Web: Settings opens as a window over the app, or as a full page |
 | `hints.termEngine.seen` | boolean | `false` | Web: hides one-time Ghostty renderer notice |
 | `web.rail.sort` | `activity` \| `recent` \| `attention` \| `name` \| `default` | `"recent"` | Web rail sort order (`t` cycles) |
 | `web.rail.group` | `project` \| `state` \| `latest` | `"project"` | Web rail grouping mode |

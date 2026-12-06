@@ -2,6 +2,8 @@ import { type ReactNode, useState } from "react"
 import { BUNDLED_MONO_FONTS } from "./bundled-fonts.ts"
 import { chatSidebar, setChatSidebar } from "./chat-mode.ts"
 import { t } from "./i18n/index.ts"
+import { useNarrow } from "./layout.ts"
+import { openSettings } from "./lazy-views.tsx"
 import type { AppModel } from "./model.ts"
 import { type Mode, fontFamilyFor, resolveFontFamily, themeFor, themesFor } from "./prefs-theme.ts"
 import { type PrefKey, type Prefs, choicesOf, setPref, usePrefs } from "./prefs.ts"
@@ -14,6 +16,7 @@ import { STATUS_MARKS, type StatusMarkStyle, setStatusMarkStyle, useStatusMarkSt
 import { useStore } from "./store.ts"
 import { useMode } from "./task-colors.ts"
 import { ThemePackageNotes } from "./theme-package/settings-errors.tsx"
+import { closeDialog, settingsAt } from "./ui.ts"
 import { Segmented } from "./ui/segmented.tsx"
 
 const CHOICE_LABEL: Partial<Record<PrefKey, Record<string, string>>> = {
@@ -43,6 +46,7 @@ const STATUS_MARK_LABEL: Record<StatusMarkStyle, string> = {
   dots: "settings.appearance.statusMarkDots",
 }
 
+const SETTINGS_STYLES: readonly Prefs["settingsStyle"][] = ["window", "page"]
 const STATUS_GLYPHS: readonly Prefs["statusGlyph"][] = ["dots", "moon"]
 const TERM_FONT_WEIGHTS: readonly Prefs["termFontWeight"][] = [400, 500, 600]
 const TERM_CURSOR_STYLES: readonly Prefs["termCursorStyle"][] = ["block", "bar", "underline"]
@@ -106,6 +110,7 @@ export function AppearanceSection({ model }: { model: AppModel }) {
   const { client } = model
   const state = usePrefs()
   const grouping = useStore(railGroup)
+  const narrow = useNarrow()
   const sidebar = useStore(chatSidebar)
   const mark = useStatusMarkStyle()
   const pick = <K extends PrefKey>(key: K, value: Prefs[K]) => void setPref(client, key, value)
@@ -249,6 +254,24 @@ export function AppearanceSection({ model }: { model: AppModel }) {
         {choice("runningTitle", "general.runningTitle", undefined, <RunningTitleSample />)}
         {choice("splitStyle", "general.splitStyle")}
         {choice("railFold", "general.railFold", ts("general.railFoldHint"))}
+        {!narrow && (
+          <Choice<Prefs["settingsStyle"]>
+            settingId="appearance.settingsStyle"
+            label={t("settings.appearance.settingsStyle")}
+            hint={t("settings.appearance.settingsStyleNote")}
+            value={state.prefs.settingsStyle}
+            picks={SETTINGS_STYLES.map((value) => ({
+              value,
+              label: t(`settings.appearance.settingsStyle_${value}`),
+            }))}
+            onPick={(next) => {
+              pick("settingsStyle", next)
+              closeDialog()
+              settingsAt.set(null)
+              openSettings(model, "appearance", "appearance.settingsStyle")
+            }}
+          />
+        )}
         <Choice<RailGroup>
           settingId="appearance.railGroup"
           label={t("settings.appearance.railGroup")}

@@ -75,6 +75,7 @@ describe("prefs.get", () => {
       scrollbackRows: 1000,
       termEngine: "ghostty",
       termEngineNoticeSeen: false,
+      settingsStyle: "window",
       tabStrip: "never",
       prefixTap: "local",
       soundVolume: 0.4,

@@ -110,6 +110,7 @@ const STATUS_GLYPHS = ["dots", "moon"] as const
 const TERM_FONT_WEIGHTS = [400, 500, 600] as const
 const TERM_CURSOR_STYLES = ["block", "bar", "underline"] as const
 const TERM_ENGINES = ["ghostty", "xterm"] as const
+const SETTINGS_STYLES = ["window", "page"] as const
 const oneOf =
   (choices: readonly string[], fallback: string) =>
   (raw: unknown): string =>
@@ -430,6 +431,7 @@ export const PREF_DEFS: Readonly<Record<string, PrefDef>> = {
   },
   termEngine: choice("web.terminal.engine", TERM_ENGINES, oneOf(TERM_ENGINES, "ghostty")),
   termEngineNoticeSeen: bool("hints.termEngine.seen", false),
+  settingsStyle: choice("web.settings.style", SETTINGS_STYLES, oneOf(SETTINGS_STYLES, "window")),
   tabStrip: {
     kind: "enum",
     choices: () => TAB_STRIP_MODES,
