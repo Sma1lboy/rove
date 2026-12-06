@@ -89,14 +89,14 @@ export function Workspace({ model, narrow }: { model: AppModel; narrow: boolean 
   useEffect(() => trackNav(model), [model])
   if (settingsOn) {
     return (
-      <main data-tp-region="workspace" className={`${WORKSPACE} ${WORKSPACE_FRAME} ${paneCard}`}>
+      <main key="settings" data-tp-region="workspace" className={`${WORKSPACE} ${WORKSPACE_FRAME} ${paneCard}`}>
         <SettingsWorkspacePane model={model} section={settingsOpen.section} focus={settingsOpen.focus} />
       </main>
     )
   }
   if (pageOn === "worktrees") {
     return (
-      <main data-tp-region="workspace" className={`${WORKSPACE} ${WORKSPACE_FRAME}`}>
+      <main key="worktrees" data-tp-region="workspace" className={`${WORKSPACE} ${WORKSPACE_FRAME}`}>
         {narrow && <PhoneSlot slot="phone.sessionHeader" fallback={<NarrowBackBar client={model.client} />} />}
         <Suspense fallback={null}>
           <WorktreesView model={model} />
@@ -106,7 +106,7 @@ export function Workspace({ model, narrow }: { model: AppModel; narrow: boolean 
   }
   if (pageOn) {
     return (
-      <main data-tp-region="workspace" className={`${WORKSPACE} ${WORKSPACE_FRAME}`}>
+      <main key="page" data-tp-region="workspace" className={`${WORKSPACE} ${WORKSPACE_FRAME}`}>
         {narrow && <PhoneSlot slot="phone.sessionHeader" fallback={<NarrowBackBar client={model.client} />} />}
         <PagesHost model={model} page={pageOn} />
       </main>
@@ -114,7 +114,7 @@ export function Workspace({ model, narrow }: { model: AppModel; narrow: boolean 
   }
   if (launching && !composing) {
     return (
-      <main data-tp-region="workspace" className={`${WORKSPACE} ${WORKSPACE_FRAME}`}>
+      <main key="launch" data-tp-region="workspace" className={`${WORKSPACE} ${WORKSPACE_FRAME}`}>
         {narrow && <PhoneSlot slot="phone.sessionHeader" fallback={<NarrowBackBar client={model.client} />} />}
         <LaunchView model={model} id={launching} />
       </main>
@@ -122,7 +122,7 @@ export function Workspace({ model, narrow }: { model: AppModel; narrow: boolean 
   }
   if (shell && ownView !== null && drawsView) {
     return (
-      <main data-tp-region="workspace" className={`${WORKSPACE} ${WORKSPACE_FRAME}`}>
+      <main key="package" data-tp-region="workspace" className={`${WORKSPACE} ${WORKSPACE_FRAME}`}>
         {narrow && <PhoneSlot slot="phone.sessionHeader" fallback={<NarrowBackBar client={model.client} />} />}
         <ThemeSlot
           slot="package.view"
@@ -145,7 +145,7 @@ export function Workspace({ model, narrow }: { model: AppModel; narrow: boolean 
   const seed = composing ?? (blank ? NO_FOLDER : null)
   if (seed) {
     return (
-      <main data-tp-region="workspace" className={`${WORKSPACE} ${WORKSPACE_FRAME}`}>
+      <main key="compose" data-tp-region="workspace" className={`${WORKSPACE} ${WORKSPACE_FRAME}`}>
         {narrow && <PhoneSlot slot="phone.sessionHeader" fallback={<NarrowBackBar client={model.client} />} />}
         <div className={PANE}>
           <Suspense fallback={null}>
@@ -157,7 +157,7 @@ export function Workspace({ model, narrow }: { model: AppModel; narrow: boolean 
   }
   if (task?.archived) {
     return (
-      <main data-tp-region="workspace" className={`${WORKSPACE} ${WORKSPACE_FRAME}`}>
+      <main key="archived" data-tp-region="workspace" className={`${WORKSPACE} ${WORKSPACE_FRAME}`}>
         {narrow && (
           <PhoneSlot slot="phone.sessionHeader" fallback={<NarrowBackBar client={model.client} title={task.title} />} />
         )}
