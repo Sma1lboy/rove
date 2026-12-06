@@ -11,11 +11,11 @@
 |  Issues                      |
 |                              |
 |  rove                        |
-|  alpha                    ⠢⠃ |
-| ▌bravo                    ⠯⠇ |
+|  alpha                     ⠞ |
+|  Claude · turn done · 22m    |
 |                              |
-|                              |
-|                              |
+|  bravo                       |
+|  Claude · idle · 2d          |
 |                              |
 |                              |
 |                              |

@@ -48,7 +48,7 @@ describe.skipIf(!nodePty)("Pure TUI open-worktree keys (behavior)", () => {
     marker = join(env.home, "editor-opens.log")
     const stateDir = join(env.home, ".config", "rove")
     await mkdir(stateDir, { recursive: true })
-    await writeFile(join(stateDir, "state.json"), JSON.stringify({ welcomed: true }))
+    await writeFile(join(stateDir, "state.json"), JSON.stringify({ welcomed: true, "sidebar.rowStyle": "twoLine" }))
     const codeShim = join(env.bin, "code")
     await writeFile(codeShim, `#!/bin/sh\nprintf '%s\\n' "$1" >> "${marker}"\n`)
     await chmod(codeShim, 0o755)

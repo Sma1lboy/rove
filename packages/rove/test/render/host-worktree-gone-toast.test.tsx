@@ -58,6 +58,7 @@ function fakeOrchestrator(initial: readonly Task[]) {
     setActiveTask: async () => {},
     connectionStateSignal: () => createStateCell("online"),
     staleInstallSignal: () => NULL_CELL,
+    unresponsiveDaemonSignal: () => NULL_CELL,
     daemonStaleSignal: () => createStateCell(false),
     daemonVersionSignal: () => NULL_CELL,
     daemonRestartingSignal: () => FALSE_CELL,
@@ -92,7 +93,7 @@ test("a worktree vanishing under an unselected task raises the host's toast", as
   const { frame } = await renderComponent(<WorkspaceRoot orchestrator={orchestrator} />, {
     width: 80,
     height: 24,
-    providers: { kv: true, focus: true, dialog: true, notifications: true },
+    providers: { kv: "answered", focus: true, dialog: true, notifications: true },
   })
   expect(await frame()).not.toContain("is gone")
 

@@ -33,6 +33,7 @@ async function host() {
   const orchestrator = {
     connectionStateSignal: () => createStateCell("online"),
     staleInstallSignal: () => NULL_CELL,
+    unresponsiveDaemonSignal: () => NULL_CELL,
     daemonStaleSignal: () => createStateCell(false),
     daemonVersionSignal: () => NULL_CELL,
     daemonRestartingSignal: () => createStateCell(false),
@@ -69,7 +70,7 @@ async function host() {
   const { frame, mockInput } = await renderComponent(<WorkspaceRoot orchestrator={orchestrator} />, {
     width: 120,
     height: 40,
-    providers: { kv: true, focus: true, dialog: true, notifications: true },
+    providers: { kv: "answered", focus: true, dialog: true, notifications: true },
   })
   await waitForFrameText(frame, "Fix the flaky login · running")
   const list = (next: readonly object[]) => act(async () => tasks.set(Object.freeze(next)))

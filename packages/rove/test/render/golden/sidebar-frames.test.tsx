@@ -1,6 +1,6 @@
 /** @jsxImportSource @opentui/react */
 
-import { afterAll, beforeAll, expect, test } from "bun:test"
+import { afterAll, beforeAll, expect, setSystemTime, test } from "bun:test"
 import { setMachineHub } from "@/tui-react/workspace/hub-singleton"
 import type { MachineLayerEntry } from "@/tui/panes/sidebar/machine-layer"
 import type { MachineFeed } from "@sma1lboy/rove-client/machines/feed.ts"
@@ -8,7 +8,7 @@ import { DEFAULT_SPINNER_FRAMES } from "@sma1lboy/rove-core/engine/spinner-frame
 import { currentLang, setLocaleLang } from "@sma1lboy/rove-core/i18n/index.ts"
 import { goldenPath, matchGolden } from "../../golden/golden-file"
 import { act, renderComponent, settle } from "../harness"
-import { SCENES, SCENE_HEIGHT, SCENE_WIDTH, type Scene } from "./sidebar-scenes"
+import { SCENES, SCENE_HEIGHT, SCENE_NOW, SCENE_WIDTH, type Scene } from "./sidebar-scenes"
 
 const SETTLE_MS = 90
 
@@ -44,6 +44,7 @@ beforeAll(() => {
   setLocaleLang("en")
   restorePlatform = process.platform
   setPlatform("linux")
+  setSystemTime(SCENE_NOW)
 })
 function sceneHub(machines: readonly MachineLayerEntry[] | undefined): MachineFeed | null {
   if (!machines) return null
@@ -63,6 +64,7 @@ afterAll(() => {
   setMachineHub(null)
   setLocaleLang(restoreLang as Parameters<typeof setLocaleLang>[0])
   setPlatform(restorePlatform)
+  setSystemTime()
 })
 
 for (const scene of SCENES) {

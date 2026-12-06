@@ -11,12 +11,12 @@
 |  Issues                      |
 |                              |
 |  Ungrouped                   |
-|  …deep/nested/project-dir ⠯⠇ |
+|  …deep/nested/project-dir    |
+|  Claude · idle · 2d          |
 |                              |
 |  rove                        |
-| ▌alpha                    ⠯⠇ |
-|                              |
-|                              |
+|  alpha                       |
+|  Claude · idle · 2d          |
 |                              |
 |                              |
 |                              |

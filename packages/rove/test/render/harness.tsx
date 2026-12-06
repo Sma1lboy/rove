@@ -5,13 +5,14 @@ import { EventEmitter } from "node:events"
 import { mkdtempSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import type { CapturedFrame } from "@opentui/core"
+import { type CapturedFrame, RGBA } from "@opentui/core"
 import type { MockInput, MockMouse, TestRenderer } from "@opentui/core/testing"
 import { testRender } from "@opentui/react/test-utils"
 import { setPrefixHudClock } from "@sma1lboy/rove-client/keys/prefix-hud.ts"
+import { SIDEBAR_ROWS_KEY } from "@sma1lboy/rove-core/state/sidebar-rows.ts"
 import { type ReactNode, act } from "react"
 import { FocusProvider } from "../../src/tui-react/context/focus"
-import { KVProvider } from "../../src/tui-react/context/kv"
+import { KVProvider, useKV } from "../../src/tui-react/context/kv"
 import { NotificationsProvider } from "../../src/tui-react/context/notifications"
 import { ThemeProvider } from "../../src/tui-react/context/theme"
 import { registerBundledPlugins } from "../../src/tui-react/pages/bundled-pages"
@@ -25,7 +26,7 @@ export { act }
 
 export interface ProviderFlags {
   theme?: boolean
-  kv?: boolean
+  kv?: boolean | "answered"
   focus?: boolean
   dialog?: boolean
   notifications?: boolean
@@ -91,15 +92,26 @@ export function installAdvanceablePrefixHudClock(): { advance(ms: number): void 
   }
 }
 
+function AnsweredPrompts(props: { children: ReactNode }): ReactNode {
+  const kv = useKV()
+  if (kv.get(SIDEBAR_ROWS_KEY, undefined) === undefined) kv.setQuiet(SIDEBAR_ROWS_KEY, "twoLine")
+  return props.children
+}
+
 function withProviders(ui: ReactNode, flags: ProviderFlags | undefined): ReactNode {
   const { theme = true, kv = false, focus = false, dialog = false, notifications = false } = flags ?? {}
   let node = ui
   if (notifications) node = <NotificationsProvider>{node}</NotificationsProvider>
   if (dialog) node = <DialogProvider>{node}</DialogProvider>
   if (focus) node = <FocusProvider>{node}</FocusProvider>
+  if (kv === "answered") node = <AnsweredPrompts>{node}</AnsweredPrompts>
   if (kv) node = <KVProvider>{node}</KVProvider>
   if (theme) node = <ThemeProvider theme="claude">{node}</ThemeProvider>
   return node
+}
+
+export function colorsJson(value: unknown): string {
+  return JSON.stringify(value, (_key, v) => (v instanceof RGBA ? v.toInts().join(",") : v))
 }
 
 export function settle(ms = 60): Promise<void> {

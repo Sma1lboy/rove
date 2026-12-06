@@ -4,7 +4,7 @@ import { PtyHost } from "@sma1lboy/rove-daemon/daemon/pty-host"
 import { describe, expect, it, vi } from "vitest"
 
 class FakeChild {
-  static nextPid = 1000
+  static nextPid = -1000
   readonly pid = FakeChild.nextPid++
   readonly written: string[] = []
   resized: { cols: number; rows: number } | null = null

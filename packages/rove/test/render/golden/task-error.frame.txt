@@ -11,11 +11,11 @@
 |  Issues                      |
 |                              |
 |  rove                        |
-| ▌alpha                    ⠕⠅ |
-|  bravo                    ⠯⠇ |
+|  alpha                     ⠭ |
+|  Claude · error · 22m        |
 |                              |
-|                              |
-|                              |
+|  bravo                       |
+|  Claude · idle · 2d          |
 |                              |
 |                              |
 |                              |

@@ -39,7 +39,7 @@ export function NewTaskDialogView(props: NewTaskDialogProps) {
   const padX = useDialogPaddingX()
   const vm = useNewTaskViewModel(props)
   const pickerOpen = vm.field !== "prompt" && vm.field !== "confirm"
-  const plateFits = useTerminalSize().height >= PLATE_ROWS + (pickerOpen ? 26 : 18)
+  const plateFits = useTerminalSize().height >= PLATE_ROWS + (pickerOpen ? 27 : 19)
 
   const tabLabel: Record<DialogTab, string> = {
     existing: t("newTask.tabs.existing"),

@@ -89,7 +89,7 @@ it("routes repository tasks through real dispatch, hosted paste, hook normalizat
   const children: SimulatedProvider[] = []
   const host = new PtyHost({
     driver: (request) => {
-      const child = new SimulatedProvider(40000 + children.length, (text) => request.onData(text))
+      const child = new SimulatedProvider(-40000 - children.length, (text) => request.onData(text))
       children.push(child)
       return child
     },

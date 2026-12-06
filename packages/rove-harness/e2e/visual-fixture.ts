@@ -120,6 +120,7 @@ async function seedStartupState(): Promise<void> {
   const state: Record<string, string | boolean | string[]> = {
     "app.lastRunVersion": packageJson.version,
     welcomed: true,
+    "sidebar.rowStyle": "twoLine",
     skillHintSeen: "1",
     savedRepos: [VISUAL_REPO],
   }

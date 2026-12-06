@@ -82,9 +82,9 @@ test.each(["hairline", "glyphs", "initials"] as const)(
       height: 10,
     })
     const lines = (await frame()).split("\n")
-    expect(lines[0]).toContain("r─")
-    expect(lines[2]).toContain("中")
-    expect(lines[3]?.trim().length).toBeGreaterThan(0)
+    expect(lines[1]).toContain("r─")
+    expect(lines[3]).toContain("中")
+    expect(lines[4]?.trim().length).toBeGreaterThan(0)
   },
 )
 
@@ -101,7 +101,7 @@ test("a child task folds under its parent with its marker", async () => {
     width: 10,
     height: 10,
   })
-  const rows = (await frame()).split("\n").slice(1, 5)
+  const rows = (await frame()).split("\n").slice(2, 6)
   const shape = rows.map((line) => [line.search(/\S/), line.includes("⑂") ? "⑂" : line.includes("⎇") ? "⎇" : ""])
   expect(shape).toEqual([
     [0, ""],

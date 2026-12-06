@@ -11,16 +11,16 @@
 |  Issues                      |
 |                              |
 |  rove                        |
-| ▌alpha                  v ~~ |
-|  │ check types            ~~ |
-|  ╰ port tree builder    v ~~ |
-|    │ wire fold glyph    v ~~ |
-|    │ cover depth cap  v 4 ~~ |
-|    ╰ fifth generation   5 ~~ |
-|  bravo                    ~~ |
-|                              |
-|                              |
-|                              |
-|                              |
-|                              |
+|  alpha                     v |
+|  Claude · idle · 2d          |
+|  │                           |
+|  │ check types             ~ |
+|  │ Claude · needs you · 2d   |
+|  │                           |
+|  ╰ port tree builder     v ~ |
+|    Claude · working · 2d     |
+|    │                         |
+|    │ wire fold glyph       v |
+|    │ Claude · idle · 2d      |
+|    │                         |
 |                              |

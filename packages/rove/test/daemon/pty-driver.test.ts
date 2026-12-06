@@ -8,7 +8,7 @@ function recordingDriver() {
   const calls: string[] = []
   let settleExit: (exit?: PtyExit) => void = () => {}
   const child: PtyChild = {
-    pid: 4242,
+    pid: -4242,
     exited: new Promise<PtyExit>((resolve) => {
       settleExit = (exit) => resolve(exit ?? { code: 0, signal: null })
     }),
@@ -33,7 +33,7 @@ describe("PtyHost driver seam", () => {
     const opened = host.open("t::tab-1", { cwd: "/wt", command: ["bash", "-il"], cols: 90, rows: 30 }, client, () => {})
 
     expect(opened.alive).toBe(true)
-    expect(opened.pid).toBe(4242)
+    expect(opened.pid).toBe(-4242)
     expect(rec.requests).toHaveLength(1)
     expect(rec.requests[0]?.argv).toEqual(["bash", "-il"])
     expect(rec.requests[0]?.cwd).toBe("/wt")
@@ -99,7 +99,7 @@ describe("PtyHost driver seam", () => {
     expect(host.liveCount()).toBe(0)
     expect(rec.calls).toContain("close")
     const exit = frames.find((f) => f.name === "pty.exit")
-    expect(exit?.payload).toMatchObject({ key: "t::tab-1", pid: 4242, code: 0, signal: null })
+    expect(exit?.payload).toMatchObject({ key: "t::tab-1", pid: -4242, code: 0, signal: null })
     expect((exit?.payload as { at?: string }).at).toBeTruthy()
   })
 
@@ -122,7 +122,7 @@ describe("PtyHost driver seam", () => {
     expect(host.list()[0]?.exit).toMatchObject({ code: 1, signal: null })
     expect(logs.some((line) => line.includes("session t::tab-1 exited (code 1)"))).toBe(true)
     expect(deaths).toHaveLength(1)
-    expect(deaths[0]).toMatchObject({ key: "t::tab-1", pid: 4242, exit: { code: 1, signal: null } })
+    expect(deaths[0]).toMatchObject({ key: "t::tab-1", pid: -4242, exit: { code: 1, signal: null } })
     expect(deaths[0]?.tail).toContain("boom: config missing")
     expect(host.peek("t::tab-1").exit).toMatchObject({ code: 1, signal: null })
   })
