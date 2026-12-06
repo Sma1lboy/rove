@@ -31,6 +31,8 @@ const VARIANT = {
   pill: "inline-flex flex-none items-center gap-1.5 whitespace-nowrap font-mono text-meta text-muted hover:text-ink aria-[current=true]:text-accent",
   icon: iconButton({ small: true }),
   iconOn: iconButton({ small: true, on: true }),
+  pillDrop: "grid size-5 place-items-center rounded-full bg-hover text-muted hover:text-ink",
+  pillSend: "grid size-5 place-items-center rounded-full bg-ink text-paper",
   card: "flex min-w-0 flex-col gap-1.5 rounded-sm border-hairline p-1.5 text-left focus-visible:outline-1 focus-visible:outline-offset-1 focus-visible:outline-focus",
 } as const
 

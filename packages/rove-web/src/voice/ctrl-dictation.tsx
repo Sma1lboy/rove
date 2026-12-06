@@ -7,8 +7,9 @@ import { isTouch } from "../key-hints.ts"
 import { cancelHold } from "../prefix.tsx"
 import { useStore } from "../store.ts"
 import { toast } from "../ui.ts"
+import { Button } from "../ui/button.tsx"
 import { Dots } from "../ui/dots.tsx"
-import { PILL, PILL_BAR, PILL_DROP, PILL_SEND, PILL_WAVE } from "../ui/shell.ts"
+import { PILL, PILL_BAR, PILL_WAVE } from "../ui/shell.ts"
 import { useVoiceHosted } from "./dictation-button.tsx"
 import { Dictation, type DictationResult } from "./dictation.ts"
 
@@ -164,18 +165,13 @@ export function CtrlDictation(props: {
         <PillWave level={view.level} seconds={view.seconds} />
       ) : (
         <>
-          <button type="button" className={PILL_DROP} title={t("voice.pillDrop")} onClick={drop}>
+          <Button variant="pillDrop" title={t("voice.pillDrop")} onClick={drop}>
             <IconX className="size-3" aria-hidden="true" />
-          </button>
+          </Button>
           <PillWave level={view.level} seconds={view.seconds} />
-          <button
-            type="button"
-            className={PILL_SEND}
-            title={t("voice.pillSend", { key: KEY_LABEL })}
-            onClick={() => void finish()}
-          >
+          <Button variant="pillSend" title={t("voice.pillSend", { key: KEY_LABEL })} onClick={() => void finish()}>
             <IconCheck className="size-3" aria-hidden="true" />
-          </button>
+          </Button>
         </>
       )}
     </output>,
