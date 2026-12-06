@@ -1,4 +1,5 @@
-import type { BrowserTerminal, RenderCell, TerminalBufferRow, TerminalBufferSnapshot } from "@gespenst/core"
+import type { RenderCell, TerminalBufferRow, TerminalBufferSnapshot } from "@gespenst/core/headless"
+import type { GhosttyTerminal } from "./ghostty/terminal.ts"
 import { type Rows, linksAt } from "./term-links.ts"
 import { TERM_LINK_BAR } from "./ui/shell.ts"
 
@@ -107,7 +108,7 @@ function toViewportLike(snap: TerminalBufferSnapshot, cols: number): LinkViewpor
 
 export function attachGhosttyLinks(
   el: HTMLElement,
-  gterm: BrowserTerminal,
+  gterm: GhosttyTerminal,
   openLink: (uri: string) => void,
   hasSelection: () => boolean,
 ): { invalidate(): void; dispose(): void } {

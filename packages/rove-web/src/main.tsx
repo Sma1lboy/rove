@@ -18,6 +18,7 @@ import { openWithoutToken, passwordLoginOn } from "./login.ts"
 import { longPressOpensMenus } from "./long-press.ts"
 import { AppModel } from "./model.ts"
 import { watchPanel } from "./panel-report.ts"
+import { applyCachedTheme } from "./prefs-apply.ts"
 import { isPromptPush, openPrompt } from "./prompt-dialog.tsx"
 import { revealScrollbarsOnScroll } from "./scroll-reveal.ts"
 import { installTooltips } from "./tooltip.ts"
@@ -26,6 +27,7 @@ import { followVisualViewport } from "./viewport.ts"
 import "./tailwind.css"
 
 captureErrors()
+applyCachedTheme()
 const root = createRoot(document.getElementById("root") as HTMLElement)
 followVisualViewport()
 longPressOpensMenus()

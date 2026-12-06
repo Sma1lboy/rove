@@ -1,6 +1,7 @@
-import { type BrowserTerminal, type TerminalBufferState, createTerminal } from "@gespenst/core"
+import type { TerminalBufferState } from "@gespenst/core/headless"
 import "@gespenst/core/style.css"
 import { BridgeRequestError } from "./bridge.ts"
+import { type GhosttyTerminal, createGhosttyTerminal } from "./ghostty/terminal.ts"
 import { terminalFontFamily, terminalTheme } from "./prefs-theme.ts"
 import { prefsStore } from "./prefs.ts"
 import { markScrolling } from "./scroll-reveal.ts"
@@ -15,6 +16,7 @@ import {
   bindGhosttyAppearance,
   claimGhosttyStream,
   createGhosttyFacade,
+  paintGhosttyHost,
   preloadGhosttyRuntime,
   repaintGhostty,
   toGhosttyTheme,
@@ -34,29 +36,31 @@ const utf8 = new TextDecoder()
 
 export async function mountGhosttyTerminal(o: MountOpts): Promise<TermHandle> {
   const { client, el, taskId, tabId } = o
-  if (el.dataset) el.dataset.termEngine = "ghostty"
+  if (el.dataset) {
+    el.dataset.termEngine = "ghostty"
+    el.dataset.termReady = "0"
+  }
   const look = termLook()
-  const theme = (terminalTheme.get() ?? XTERM_THEME) as typeof XTERM_THEME
-  el.style.backgroundColor = theme.background ?? ""
+  paintGhosttyHost(el)
 
   const sized = () => el.clientWidth > 0 && el.clientHeight > 0
   const { wasm, callbacksWasm } = await preloadGhosttyRuntime()
-  const gterm: BrowserTerminal = await createTerminal({
+  const theme = (terminalTheme.get() ?? XTERM_THEME) as typeof XTERM_THEME
+  paintGhosttyHost(el)
+  const gterm: GhosttyTerminal = await createGhosttyTerminal({
     container: el,
-    worker: "dedicated",
-    renderer: "auto",
     wasm,
     callbacksWasm,
     fontFamily: terminalFontFamily.get() ?? FONT_FAMILY,
     fontSizePx: termFontSize(),
     lineHeight: look.lineHeight,
     fontWeight: prefsStore.get().prefs.termFontWeight,
+    fontWeightBold: "bold",
     letterSpacingPx: look.letterSpacing,
     scrollbackLines: termScrollbackRows(),
     defaultCursorStyle: look.cursorStyle,
     defaultCursorBlink: look.cursorBlink,
     theme: toGhosttyTheme(theme),
-    accessibility: "basic",
     ...(sized() ? {} : { cols: 80, rows: 24 }),
   })
   if (sized()) gterm.fit()
@@ -141,13 +145,17 @@ export async function mountGhosttyTerminal(o: MountOpts): Promise<TermHandle> {
     o.onExit(p.code ?? null)
   })
 
+  const reveal = () => {
+    if (el.dataset) el.dataset.termReady = "1"
+    o.onPainted?.()
+  }
   let paintedOnce = false
   const painted = (drawn: boolean) => {
     if (paintedOnce) return
     paintedOnce = true
     if (el.dataset) el.dataset.termPainted = "1"
-    if (drawn) requestAnimationFrame(() => requestAnimationFrame(() => o.onPainted?.()))
-    else o.onPainted?.()
+    if (drawn) requestAnimationFrame(() => requestAnimationFrame(reveal))
+    else reveal()
   }
 
   const smooth = attachGhosttyScroll(
@@ -198,7 +206,9 @@ export async function mountGhosttyTerminal(o: MountOpts): Promise<TermHandle> {
               }),
             )
           })
-          .catch(() => {})
+          .catch(() => {
+            if (!disposed) painted(false)
+          })
       })
       for (const h of held) writeAcked(h.bytes, h.chars)
       stream = res.stream

@@ -166,7 +166,7 @@ export const TERM_HOST = "term-host relative min-h-0 min-w-0 flex-1 touch-none o
 export const TERM_IMAGES = "pointer-events-none absolute inset-0 z-5 h-full w-full"
 export const TERM_LINK_BAR = "pointer-events-none absolute z-4 h-px bg-accent opacity-90"
 export const TERM_BOX =
-  "relative h-full [&.is-leaving]:pointer-events-none [&.is-leaving]:absolute [&.is-leaving]:inset-0 [&.is-leaving]:z-6"
+  "relative h-full [&[data-term-ready='0']_.gespenst]:opacity-0 [&.is-leaving]:pointer-events-none [&.is-leaving]:absolute [&.is-leaving]:inset-0 [&.is-leaving]:z-6"
 export const TERM_SNAPSHOT =
   "pointer-events-none absolute inset-0 z-1 overflow-hidden [&_pre]:m-0 [&_pre>div>div]:overflow-hidden [&_pre>div>div]:[height:var(--row-h,1.15em)] [&_pre>div>div]:[line-height:var(--row-h,1.15em)]"
 export const termNotice = (error: boolean): string =>

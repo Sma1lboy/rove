@@ -9,6 +9,7 @@ import {
   monoFontStack,
   paletteFor,
   resolveFontFamily,
+  resolveMode,
   sansFontStack,
   terminalFontFamily,
   terminalFontSize,
@@ -18,13 +19,36 @@ import {
   themePreview,
   xtermTheme,
 } from "./prefs-theme.ts"
-import { loadPrefs, usePrefs } from "./prefs.ts"
+import { loadPrefs, prefsStore, usePrefs } from "./prefs.ts"
 import { useStore } from "./store.ts"
 import { useMode, useTaskColorFeed } from "./task-colors.ts"
 import { applyThemePackage } from "./theme-package/apply.ts"
 import { loadThemePackages, setThemePackageMode, useActiveThemePackage } from "./theme-package/runtime.ts"
 
 const ATTRS = ["runningTitle", "taskColors", "colorblind", "fontLigatures"] as const
+
+export function applyCachedTheme(): void {
+  if (typeof document === "undefined") return
+  const state = prefsStore.get()
+  if (state.themes.length === 0) return
+  const systemDark = typeof matchMedia === "function" ? matchMedia("(prefers-color-scheme: dark)").matches : true
+  const mode = resolveMode(state.prefs.themeMode, systemDark)
+  const themeName = themeFor(state.prefs, mode)
+  const palette = paletteFor(state.themes, themeName, mode)
+  if (!palette) return
+  const root = document.documentElement
+  const vars = cssVars(palette, state.prefs)
+  for (const [name, value] of Object.entries(vars)) root.style.setProperty(name, value)
+  root.style.colorScheme = mode
+  for (const key of ATTRS) root.dataset[key] = String(state.prefs[key])
+  terminalTheme.set(xtermTheme(palette))
+  const themeFont = fontFamilyFor(state.themes, themeName)
+  const monoFont = resolveFontFamily(state.prefs.monoFont, themeFont)
+  const uiFont = resolveFontFamily(state.prefs.uiFont, null)
+  if (monoFont) root.style.setProperty("--mono", monoFontStack(monoFont))
+  if (uiFont) root.style.setProperty("--sans", sansFontStack(uiFont))
+  terminalFontSize.set(state.prefs.termFontSize)
+}
 
 export function usePrefsApply(model: AppModel): void {
   const { client } = model

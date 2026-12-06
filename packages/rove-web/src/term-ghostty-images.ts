@@ -1,4 +1,5 @@
-import type { BrowserTerminal, RenderCell, ViewportSnapshot } from "@gespenst/core"
+import type { RenderCell, ViewportSnapshot } from "@gespenst/core/headless"
+import type { GhosttyTerminal } from "./ghostty/terminal.ts"
 import { KittyImages, type PlaceholderCell, placeholderDiacritics, resolvePlaceholder } from "./term-kitty.ts"
 import { TERM_IMAGES } from "./ui/shell.ts"
 
@@ -53,7 +54,7 @@ export interface GhosttyTermImages {
   dispose(): void
 }
 
-export function attachGhosttyImages(gterm: BrowserTerminal, getBackground: () => string): GhosttyTermImages {
+export function attachGhosttyImages(gterm: GhosttyTerminal, getBackground: () => string): GhosttyTermImages {
   let canvas: HTMLCanvasElement | null = null
   let frame = 0
   let active = false
