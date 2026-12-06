@@ -3,7 +3,7 @@ const TOK = "auth:tok/"
 const USER = "auth:user/"
 const VERSIONS = "meta:versions/"
 const EVENTS = "meta:events/"
-const ACTIONS = new Set(["send", "download", "copy"])
+const ACTIONS = new Set(["send", "download", "copy", "draft"])
 
 const json = (obj, status = 200) =>
   new Response(JSON.stringify(obj), {
@@ -169,18 +169,31 @@ async function api(req, env, url, writer, viewer) {
 
   if (m && req.method === "PUT") {
     const item = await req.json()
+    const validArticle =
+      item.article &&
+      typeof item.article.markdown === "string" &&
+      Array.isArray(item.article.blocks) &&
+      item.article.blocks.length > 0 &&
+      item.article.blocks.every(
+        (b) =>
+          (b?.kind === "html" && typeof b.html === "string" && typeof b.check === "string") ||
+          (b?.kind === "image" && validKey(b.key)) ||
+          (b?.kind === "code" && typeof b.code === "string"),
+      )
+    const maxMedia = validArticle ? 16 : 8
     const hasMedia =
       Array.isArray(item.media) &&
       item.media.length > 0 &&
-      item.media.length <= 8 &&
+      item.media.length <= maxMedia &&
       item.media.every((x) => validKey(x?.key) && (x.kind === "video" || x.kind === "image"))
     if (
       !item.title ||
-      !(hasMedia || validKey(item.video?.key)) ||
+      (item.article && !validArticle) ||
+      !(hasMedia || validKey(item.video?.key) || validArticle) ||
       !Array.isArray(item.posts) ||
-      (item.media && !hasMedia)
+      (item.media && item.media.length > 0 && !hasMedia)
     )
-      return json({ error: "need title, media[] of {key, kind: video|image} (or video.key), posts[]" }, 400)
+      return json({ error: "need title, media[] of {key, kind: video|image} (or video.key / article), posts[]" }, 400)
     item.id = m[1]
     const now = new Date().toISOString()
     item.updated = now
@@ -193,6 +206,7 @@ async function api(req, env, url, writer, viewer) {
       idx.items[i] = { ...idx.items[i], ...item }
       if (hasMedia && !item.video) delete idx.items[i].video
       if (!item.cover) delete idx.items[i].cover
+      if (!item.article) delete idx.items[i].article
       await saveVersion(env, idx.items[i], posts, writer)
     } else idx.items.unshift({ ...item, created: now })
     await writeIndex(env, idx)

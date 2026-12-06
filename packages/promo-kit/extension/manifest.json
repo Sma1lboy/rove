@@ -1,0 +1,18 @@
+{
+  "manifest_version": 3,
+  "name": "Rove Kit to X Draft",
+  "version": "1.0.0",
+  "description": "One-click save long-form articles from kit.sma1lboy.me into your X Articles Drafts.",
+  "permissions": ["tabs", "scripting"],
+  "host_permissions": ["https://kit.sma1lboy.me/*", "http://localhost/*", "http://127.0.0.1/*", "https://x.com/*"],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "content_scripts": [
+    {
+      "matches": ["https://kit.sma1lboy.me/*", "http://localhost/*", "http://127.0.0.1/*"],
+      "js": ["content-kit.js"],
+      "run_at": "document_idle"
+    }
+  ]
+}

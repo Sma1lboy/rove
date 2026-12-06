@@ -20,10 +20,13 @@ Rove 宣发包（团队的 X 宣发素材库）：https://kit.sma1lboy.me。每�
 cd packages/promo-kit
 bun run kit push video.mp4 --title "标题" --copy copy.md [--cover cover.jpg] [--id slug]
 bun run kit push 1.png 2.png 3.png --title "标题" --copy copy.md --id slug   # 图片，按给的顺序；也可以图片和 mp4 混放
+bun run kit push 01.png 02.png --article article.md --title "标题" --subtitle "副标题" --cover 00-cover.jpg [--copy hooks.md] --id slug
 bun run kit copy <id> --copy copy.md [--title "新标题"]   # 只改文案或标题
 bun run kit rm <id>                                      # 下架，同时删掉 R2 里的视频和图片
 bun run kit ls
 ```
+
+长文（X Articles）可在站点左下角「存草稿扩展」页（`#/extension`）下载独立打包的 Chrome 扩展（`promo-kit-x-draft-extension.zip`，源码在 `extension/`，构建时由 `scripts/pack-extension.ts` 自动打包进 `public/`）。装好后在长文详情页点「一键存到 X 草稿」即可用本机 Chrome 登录态把封面、标题、正文、代码块与内联配图写入 X Articles 草稿箱（不自动发布）；未装扩展时也可一键复制带排版富文本并打开 X Articles。
 
 `copy.md` 里每条推文是一段，段与段之间用单独一行 `---` 隔开。CLI 会按 X 的规则打印每条的字数（中文算 2，链接算 23，上限 280）。视频超过 2:20、大于 512 MB 或者不是 H.264 时，CLI 和网页都会提示。图片超过 5 MB（GIF 15 MB）或一条超过 4 个附件时也会提示。`id` 默认取第一个文件的文件名，同一个 id 再 push 一次会覆盖原来那条，文案有变化时记成一个新版本。
 

@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test"
 import { classify, probe } from "../kit.ts"
+import { parseArticleMarkdown } from "../src/article-md.ts"
 import { xLength } from "../src/xcount.ts"
 
 test("xLength follows X weighting: CJK 2, URL 23, emoji 2", () => {
@@ -34,4 +35,29 @@ test("classify takes mp4 videos and common images, and refuses the rest", () => 
   expect(classify("photo.JPEG")).toEqual({ kind: "image", mime: "image/jpeg" })
   expect(classify("notes.pdf")).toBeNull()
   expect(classify("clip.mov")).toBeNull()
+})
+
+test("parseArticleMarkdown splits headings, images, quotes, and fenced code blocks", () => {
+  const md = [
+    "**Stop putting your agent inside the sandbox.**",
+    "",
+    "![diptych](01.png)",
+    "",
+    "## 1. Why it breaks",
+    "",
+    "- **First:** `code` and [Rove](https://rove.run)",
+    "",
+    "> Keep keys outside.",
+    "",
+    "```bash",
+    "rove api add --sandbox e2b",
+    "```",
+  ].join("\n")
+  const blocks = parseArticleMarkdown(md, (src) => (src === "01.png" ? "slug/01.png" : undefined), "Sub")
+  expect(blocks.map((b) => b.kind)).toEqual(["html", "image", "html", "code"])
+  expect(blocks[0].kind === "html" && blocks[0].html).toContain("<em>Sub</em>")
+  expect(blocks[1]).toEqual({ kind: "image", key: "slug/01.png", caption: "diptych" })
+  expect(blocks[2].kind === "html" && blocks[2].html).toContain('<a href="https://rove.run">Rove</a>')
+  expect(blocks[2].kind === "html" && blocks[2].html).toContain("<blockquote>Keep keys outside.</blockquote>")
+  expect(blocks[3]).toEqual({ kind: "code", lang: "bash", code: "rove api add --sandbox e2b" })
 })

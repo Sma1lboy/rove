@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState, useSyncExternalStore } from "react"
 import { Detail } from "./detail.tsx"
+import { ExtensionPage } from "./extension.tsx"
 import {
   type Item,
   SORTS,
@@ -51,6 +52,7 @@ export function App() {
   const item = data?.items.find((x) => x.id === route)
   let body: React.ReactNode = null
   if (route === "token") body = <TokenPage />
+  else if (route === "extension") body = <ExtensionPage />
   else if (error) body = <p className="text-meta text-error">加载失败：{error}。刷新重试，还不行就重新登录。</p>
   else if (!data) body = null
   else if (item) body = <Detail key={item.id} item={item} me={data.me} onChange={reload} />
@@ -177,10 +179,14 @@ function Sidebar({
                 <div className="truncate text-title text-ink">{it.title}</div>
                 <div className="mt-0.5 flex gap-2 font-mono text-meta text-subtle">
                   <span>{fmtDay(it[field])}</span>
-                  <span>{mediaLabel(mediaOf(it))}</span>
-                  {it.posts.length > 1 && <span>{it.posts.length} 条</span>}
+                  <span>
+                    {it.article ? `长文 · ${mediaOf(it).length + (it.cover ? 1 : 0)} 图` : mediaLabel(mediaOf(it))}
+                  </span>
+                  {!it.article && it.posts.length > 1 && <span>{it.posts.length} 条</span>}
                   {mine ? <span className="text-success">✓ 你已发</span> : people > 0 && <span>{people} 人已发</span>}
-                  {mediaWarnings(mediaOf(it)).length > 0 && <span className="text-warning">!</span>}
+                  {mediaWarnings(mediaOf(it), undefined, Boolean(it.article)).length > 0 && (
+                    <span className="text-warning">!</span>
+                  )}
                 </div>
               </div>
             </a>
@@ -192,6 +198,9 @@ function Sidebar({
       </nav>
       <div className="flex flex-none items-center gap-3 border-t border-line px-4 py-3 text-meta">
         <span className="min-w-0 flex-1 truncate text-subtle">{me}</span>
+        <a href="#/extension" className="text-accent hover:underline">
+          存草稿扩展
+        </a>
         <a href="#/token" className="text-accent hover:underline">
           上传令牌
         </a>

@@ -1,6 +1,9 @@
+import type { Article } from "./article-md.ts"
+
+export type { Article, ArticleBlock } from "./article-md.ts"
 export type Video = { key: string; size: number; duration?: number; codec?: string }
 export type Media = Video & { kind: "video" | "image" }
-export type Action = "send" | "download" | "copy"
+export type Action = "send" | "download" | "copy" | "draft"
 export type Event = { action: Action; post: number; by: string; at: string }
 export type Version = { posts: string[]; by: string; at?: string }
 export type Item = {
@@ -9,6 +12,7 @@ export type Item = {
   video?: Video
   media?: Media[]
   cover?: string
+  article?: Article
   posts: string[]
   sends: Event[]
   kind?: string
@@ -114,9 +118,9 @@ export function videoWarnings(v: Video, dims?: { w: number; h: number }) {
   return w
 }
 
-export function mediaWarnings(list: Media[], dims?: { w: number; h: number }) {
+export function mediaWarnings(list: Media[], dims?: { w: number; h: number }, isArticle = false) {
   const w: string[] = []
-  if (list.length > 4) w.push(`一共 ${list.length} 个附件，X 一条最多带 4 个`)
+  if (!isArticle && list.length > 4) w.push(`一共 ${list.length} 个附件，X 一条最多带 4 个`)
   let first = true
   for (const m of list) {
     if (m.kind === "video") {

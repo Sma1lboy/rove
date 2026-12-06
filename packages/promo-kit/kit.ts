@@ -2,6 +2,7 @@
 import { homedir } from "node:os"
 import { basename, extname } from "node:path"
 import { parseArgs } from "node:util"
+import { parseArticleMarkdown } from "./src/article-md.ts"
 import { X_MAX, xLength } from "./src/xcount.ts"
 
 for (const line of (
@@ -100,7 +101,9 @@ if (import.meta.main) {
     allowPositionals: true,
     options: {
       title: { type: "string" },
+      subtitle: { type: "string" },
       copy: { type: "string" },
+      article: { type: "string" },
       cover: { type: "string" },
       id: { type: "string" },
       kind: { type: "string" },
@@ -111,18 +114,29 @@ if (import.meta.main) {
   if (!process.env.PROMO_KIT_TOKEN) throw new Error("PROMO_KIT_TOKEN missing (put it in ~/.env)")
 
   if (cmd === "push") {
-    if (!arg || !o.title || !o.copy)
-      throw new Error("usage: kit push <file> [file…] --title ... --copy copy.md [--cover img] [--id slug]")
-    const id = (o.id || basename(arg, extname(arg))).toLowerCase().replace(/[^\w-]+/g, "-")
-    if (args.length > 4) console.warn(`  !! ${args.length} files: X takes at most 4 per post`)
-    const posts = readPosts(await Bun.file(o.copy).text())
+    const isArticle = Boolean(o.article)
+    if ((!arg && !isArticle) || !o.title || (!o.copy && !isArticle))
+      throw new Error(
+        "usage: kit push <file…> --title ... --copy copy.md [--cover img] [--id slug]\n" +
+          "   or: kit push [img…] --article article.md --title ... [--subtitle ...] [--cover img] [--copy hooks.md] [--id slug]",
+      )
+    const idSource = o.id || (arg ? basename(arg, extname(arg)) : basename(o.article!, extname(o.article!)))
+    const id = idSource.toLowerCase().replace(/[^\w-]+/g, "-")
+    if (!isArticle && args.length > 4) console.warn(`  !! ${args.length} files: X takes at most 4 per post`)
+    const posts = o.copy ? readPosts(await Bun.file(o.copy).text()) : [o.title]
     const media = []
+    const byName = new Map<string, string>()
     for (const [n, file] of args.entries()) {
       const what = classify(file)
       if (!what) throw new Error(`${file}: not a video (.mp4) or an image (.png .jpg .webp .gif)`)
       const f = Bun.file(file)
       const ext = extname(file).toLowerCase()
-      const key = args.length === 1 && what.kind === "video" ? `${id}/video.mp4` : `${id}/${n + 1}${ext}`
+      const base = basename(file).replace(/[^\w.-]+/g, "-")
+      const key = isArticle
+        ? `${id}/${base}`
+        : args.length === 1 && what.kind === "video"
+          ? `${id}/video.mp4`
+          : `${id}/${n + 1}${ext}`
       if (what.kind === "video") {
         const meta = probe(new Uint8Array(await f.arrayBuffer()))
         if (!meta) throw new Error(`${file}: not an MP4 (no moov/mvhd box)`)
@@ -138,6 +152,9 @@ if (import.meta.main) {
         if (f.size > cap * 1024 * 1024) console.warn(`  !! X may reject ${file}: larger than ${cap} MB`)
         media.push({ key, size: f.size, kind: what.kind })
       }
+      byName.set(basename(file), key)
+      byName.set(base, key)
+      byName.set(String(n + 1), key)
       await upload(file, key, what.mime)
     }
     const video = media.find((m) => m.kind === "video")
@@ -146,11 +163,18 @@ if (import.meta.main) {
       cover = `${id}/cover${extname(o.cover).toLowerCase()}`
       await upload(o.cover, cover, Bun.file(o.cover).type)
     }
-    const lang = o.lang ?? (/[\u4e00-\u9fff]/.test(posts.join("")) ? "zh" : "en")
-    const kind = o.kind ?? "功能发布"
+    let article
+    if (o.article) {
+      const markdown = await Bun.file(o.article).text()
+      const blocks = parseArticleMarkdown(markdown, (src) => byName.get(src) || byName.get(basename(src)), o.subtitle)
+      article = { subtitle: o.subtitle || undefined, markdown, blocks }
+    }
+    const sampleText = article ? article.markdown : posts.join("")
+    const lang = o.lang ?? (/[\u4e00-\u9fff]/.test(sampleText) ? "zh" : "en")
+    const kind = o.kind ?? (isArticle ? "长文" : "功能发布")
     await call(`/api/items/${id}`, {
       method: "PUT",
-      body: JSON.stringify({ title: o.title, media, video, cover, posts, kind, lang }),
+      body: JSON.stringify({ title: o.title, media, video, cover, article, posts, kind, lang }),
     })
     console.log(`pushed ${BASE}/#/${id}`)
   } else if (cmd === "copy") {
