@@ -1,7 +1,7 @@
 import { RelayTunnelClient, type TunnelDiagEvent } from "@hsinsekai-nanami/client"
-import { normalizePairCode, pairRoom } from "rove-bridge/protocol"
 import { type Computer, PAIR_HASH, isCurrent, openComputer, rememberComputer, savedComputers } from "./computers.ts"
 import { t } from "./i18n/index.ts"
+import { claimPairCode } from "./pair-claim.ts"
 import { relayTransport } from "./relay-adapters.ts"
 import { createRelayStatus } from "./relay-status.ts"
 import type { RelayTransport } from "./relay-transport.ts"
@@ -137,56 +137,11 @@ function pairing(): Pairing | null {
   return null
 }
 
-const CLAIM_POLL_MS = 2000
-
-type Claim =
-  | { state: "pending"; verify: string; name: string }
-  | { state: "approved"; server: string; code: string; token: string; name: string }
-  | { state: "denied" }
-
-async function claim(typed: string, say: (text: string, tone: "loading" | "error") => void): Promise<Computer | null> {
-  const code = normalizePairCode(typed)
-  if (!code) {
-    say(t("pairing.codeInvalid"), "error")
-    return null
-  }
-  say(t("pairing.codeFinding"), "loading")
-  const tunnel = new RelayTunnelClient({ serverUrl: location.origin, code: pairRoom(code), quiet: true })
-  const id = Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, "0")).join("")
-  try {
-    await tunnel.connect()
-    for (;;) {
-      const res = await tunnel.fetch("/pair/claim", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ id, userAgent: navigator.userAgent }),
-      })
-      const reply = res.json() as Claim
-      if (reply.state === "approved") {
-        return { server: reply.server, code: reply.code, token: reply.token, name: reply.name }
-      }
-      if (reply.state !== "pending") {
-        say(t("pairing.codeDenied"), "error")
-        return null
-      }
-      showVerify(`${reply.verify.slice(0, 3)} ${reply.verify.slice(3)}`)
-      say(t("pairing.codeWaiting", { computer: reply.name }), "loading")
-      await new Promise((done) => setTimeout(done, CLAIM_POLL_MS))
-    }
-  } catch {
-    say(t("pairing.codeNoAnswer"), "error")
-    return null
-  } finally {
-    showVerify(null)
-    tunnel.close()
-  }
-}
-
 function showVerify(code: string | null): void {
   const el = document.getElementById("relay-verify")
   const form = document.getElementById("relay-pair")
   if (!el || !form) return
-  el.textContent = code ?? ""
+  el.textContent = code ? `${code.slice(0, 3)} ${code.slice(3)}` : ""
   el.hidden = code === null
   form.hidden = code !== null
 }
@@ -227,7 +182,7 @@ function showPairForm(say: (text: string, tone: "info" | "loading" | "error") =>
   form.addEventListener("submit", (e) => {
     e.preventDefault()
     go.disabled = true
-    void claim(input.value, say).then((computer) => {
+    void claimPairCode(location.origin, input.value, { say, verify: showVerify }).then((computer) => {
       if (computer) open(computer)
       else go.disabled = false
     })

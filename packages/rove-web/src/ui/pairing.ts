@@ -1,3 +1,5 @@
+import { INPUT } from "./text.ts"
+
 export const PAIR_MORE = "font-sans text-meta text-subtle"
 export const PAIR_SHORT_CODE = "font-mono text-[20px] leading-[1.3] font-semibold tracking-[0.1em] text-ink select-all"
 export const COMPUTER_LIST = "m-0 flex list-none flex-col p-0 [&>li+li]:border-t-hairline [&>li+li]:border-t-line"
@@ -6,3 +8,5 @@ export const COMPUTER_NAME = "min-w-0 flex-1 truncate font-mono text-meta text-i
 export const COMPUTER_NOTE = "flex-none font-sans text-meta text-subtle"
 export const PAIR_VERIFY = "flex flex-wrap items-center gap-x-3.5 gap-y-2"
 export const PAIR_ADDRESS = "font-mono text-subtle"
+export const PAIR_CODE_ROW = "flex min-w-0 items-stretch gap-2"
+export const PAIR_CODE_INPUT = `${INPUT} min-w-0 flex-1 uppercase tracking-[0.1em] placeholder:tracking-normal`
