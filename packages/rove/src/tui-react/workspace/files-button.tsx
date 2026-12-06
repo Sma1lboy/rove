@@ -10,7 +10,7 @@ export type FilesToggle = { readonly open: boolean; readonly toggle: () => void 
 
 export function TopBar(props: { readonly files: FilesToggle | null }) {
   return (
-    <box flexDirection="row" flexShrink={0} height={1} paddingRight={1} justifyContent="flex-end">
+    <box flexDirection="row" flexShrink={0} height={2} paddingTop={1} paddingRight={1} justifyContent="flex-end">
       {props.files ? <FilesButton files={props.files} /> : null}
     </box>
   )

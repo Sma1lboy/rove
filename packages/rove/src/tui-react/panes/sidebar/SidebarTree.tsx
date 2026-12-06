@@ -2,7 +2,6 @@
 
 import type { BoxRenderable, ScrollBoxRenderable } from "@opentui/core"
 import { subscribeBackgroundPolls } from "@sma1lboy/rove-core/lib/background-poll.ts"
-import { isNarrowWidth } from "@sma1lboy/rove-core/lib/narrow-mode.ts"
 import { SIDEBAR_ROWS_KEY, normalizeSidebarRows } from "@sma1lboy/rove-core/state/sidebar-rows.ts"
 import type { Task } from "@sma1lboy/rove-core/types/task.ts"
 import { type MutableRefObject, useCallback, useEffect, useMemo, useRef, useState } from "react"
@@ -259,7 +258,7 @@ export function SidebarTree(props: SidebarTreeProps) {
       minHeight={0}
       flexDirection="column"
       backgroundColor={theme.backgroundPanel}
-      paddingTop={isNarrowWidth(dims.width) ? 1 : 0}
+      paddingTop={1}
       paddingBottom={1}
       paddingLeft={RAIL_GUTTER}
     >

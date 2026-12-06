@@ -5,6 +5,7 @@ import type { RemoteOrchestrator } from "@sma1lboy/rove-client/client/remote-orc
 import { createStateCell } from "@sma1lboy/rove-core/lib/external-store.ts"
 import { patchStateFile } from "@sma1lboy/rove-core/state/store.ts"
 import type { EngineQuotaUsage } from "@sma1lboy/rove-core/types/engine.ts"
+import { TopBar } from "../../src/tui-react/workspace/files-button"
 import { WorkspaceFrame } from "../../src/tui-react/workspace/host-footer"
 import { isolateHome, renderComponent } from "./harness"
 
@@ -94,27 +95,24 @@ test("with usage set to read what is left, the context chip counts down", async 
   expect(footer).toContain("ctx 38%")
 })
 
-test("sidebar starts on the same top row as the topBar instead of below it", async () => {
+test("TopBar and a top-padded sidebar align Files with the wordmark on row 1 above the workspace", async () => {
   const { frame } = await renderComponent(
     <WorkspaceFrame
       orchestrator={orchestratorWith(null)}
       sidebar={
-        <box width={16} flexShrink={0} flexDirection="column">
+        <box width={16} flexShrink={0} flexDirection="column" paddingTop={1}>
           <text>[ rove ]</text>
         </box>
       }
-      topBar={
-        <box height={1} flexShrink={0} flexDirection="row" justifyContent="flex-end">
-          <text>Files</text>
-        </box>
-      }
+      topBar={<TopBar files={{ open: false, toggle: () => {} }} />}
     >
       <text>workspace</text>
     </WorkspaceFrame>,
     { width: 60, height: 6 },
   )
   const lines = (await frame()).split("\n")
-  expect(lines[0]).toContain("[ rove ]")
-  expect(lines[0]).toContain("Files")
-  expect(lines[1]).toContain("workspace")
+  expect(lines[0]?.trim()).toBe("")
+  expect(lines[1]).toContain("[ rove ]")
+  expect(lines[1]).toContain("Files")
+  expect(lines[2]).toContain("workspace")
 })
