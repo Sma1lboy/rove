@@ -1,11 +1,15 @@
+import { IconCheck, IconX } from "@tabler/icons-react"
 import { useEffect, useRef, useState } from "react"
+import { createPortal } from "react-dom"
 import type { BridgeClient } from "../bridge.ts"
 import { t, useLocale } from "../i18n/index.ts"
 import { isTouch } from "../key-hints.ts"
 import { cancelHold } from "../prefix.tsx"
 import { useStore } from "../store.ts"
 import { toast } from "../ui.ts"
-import { TERM_DICTATE } from "../ui/shell.ts"
+import { Button } from "../ui/button.tsx"
+import { Dots } from "../ui/dots.tsx"
+import { PILL, PILL_BAR, PILL_WAVE } from "../ui/shell.ts"
 import { useVoiceHosted } from "./dictation-button.tsx"
 import { Dictation, type DictationResult } from "./dictation.ts"
 
@@ -13,7 +17,7 @@ const HOLD_MS = 300
 const MAC = typeof navigator !== "undefined" && /Mac/.test(navigator.platform)
 const KEY = MAC ? "Meta" : "Control"
 const KEY_LABEL = MAC ? "⌘" : "Ctrl"
-const clock = (seconds: number) => `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, "0")}`
+const BARS = Array.from({ length: 10 }, (_, i) => Math.sin((Math.PI * (i + 0.5)) / 10))
 
 async function sendTake(
   client: BridgeClient,
@@ -29,6 +33,24 @@ async function sendTake(
   await client.request("tab.send", { ...to, prompt: result.text }).catch((err: unknown) => {
     toast(t("voice.failed", { error: err instanceof Error ? err.message : String(err) }), "error")
   })
+}
+
+function PillWave({ level, seconds }: { level: number; seconds: number }) {
+  const loud = Math.min(1, level * 12)
+  return (
+    <span className={PILL_WAVE} aria-hidden="true">
+      {BARS.map((envelope, i) => (
+        <i
+          // biome-ignore lint/suspicious/noArrayIndexKey: a bar is its position in the wave
+          key={i}
+          className={PILL_BAR}
+          style={{
+            transform: `scaleY(${Math.max(0.16, loud * envelope * (0.65 + 0.35 * Math.sin(seconds * 14 + i * 1.3)))})`,
+          }}
+        />
+      ))}
+    </span>
+  )
 }
 
 interface Press {
@@ -47,6 +69,7 @@ export function CtrlDictation(props: {
   const hosted = useVoiceHosted(client)
   const latest = useRef({ taskId, tabId })
   latest.current = { taskId, tabId }
+  const started = useRef<Promise<unknown>>(Promise.resolve())
   const dictation = useRef<Dictation | null>(null)
   if (dictation.current === null)
     dictation.current = new Dictation(
@@ -57,31 +80,33 @@ export function CtrlDictation(props: {
         void sendTake(client, latest.current, result)
       },
     )
-  const view = useStore(dictation.current.view)
+  const d = dictation.current
+  const view = useStore(d.view)
   const [held, setHeld] = useState(false)
+  const finish = async () => {
+    await started.current
+    await sendTake(client, latest.current, await d.stop(async () => ({ ...latest.current, prefix: "" })))
+  }
+  const drop = () => void started.current.then(() => d.cancel())
+  const actions = useRef({ finish, drop })
+  actions.current = { finish, drop }
 
   useEffect(() => {
     if (view.error) toast(t("voice.failed", { error: view.error }), "error")
   }, [view.error])
 
   useEffect(() => {
-    const d = dictation.current
-    if (!active || hosted !== true || isTouch() || !d) return
+    if (!active || hosted !== true || isTouch()) return
     let press: Press | null = null
-    let started: Promise<unknown> = Promise.resolve()
     const begin = () => {
-      started = d.start(true)
-    }
-    const finish = async () => {
-      await started
-      await sendTake(client, latest.current, await d.stop(async () => ({ ...latest.current, prefix: "" })))
+      started.current = d.start(true)
     }
     const backOut = () => {
       if (!press) return
       window.clearTimeout(press.timer)
       if (press.held) {
         setHeld(false)
-        void started.then(() => d.cancel())
+        actions.current.drop()
       }
       press = null
     }
@@ -90,7 +115,7 @@ export function CtrlDictation(props: {
         e.preventDefault()
         e.stopPropagation()
         backOut()
-        return void started.then(() => d.cancel())
+        return actions.current.drop()
       }
       if (e.key !== KEY) return backOut()
       if (e.repeat || press || e.shiftKey || e.altKey || (MAC ? e.ctrlKey : e.metaKey)) return
@@ -111,7 +136,7 @@ export function CtrlDictation(props: {
       press = null
       window.clearTimeout(p.timer)
       if (p.held) setHeld(false)
-      if (p.held || d.recording) void finish()
+      if (p.held || d.recording) void actions.current.finish()
       else if (d.view.get().phase !== "transcribing") begin()
     }
     window.addEventListener("keydown", onDown, true)
@@ -126,25 +151,30 @@ export function CtrlDictation(props: {
       window.removeEventListener("blur", backOut)
       d.cancel()
     }
-  }, [active, hosted, client])
+  }, [active, hosted, d])
 
   if (view.phase !== "recording" && view.phase !== "transcribing") return null
-  const time = clock(view.seconds)
-  return (
-    <output className={TERM_DICTATE}>
-      {view.phase === "transcribing" ? (
-        t("voice.working")
+  const recording = view.phase === "recording"
+  return createPortal(
+    <output className={PILL} aria-label={recording ? undefined : t("voice.working")}>
+      {!recording ? (
+        <span className="px-2 text-muted">
+          <Dots />
+        </span>
+      ) : held ? (
+        <PillWave level={view.level} seconds={view.seconds} />
       ) : (
         <>
-          <span
-            className="size-1.5 rounded-full bg-error"
-            style={{ opacity: 0.25 + Math.min(1, view.level * 12) * 0.75 }}
-            aria-hidden="true"
-          />
-          {t(held ? "voice.ctrlRelease" : "voice.ctrlAgain", { key: KEY_LABEL, time })}
-          {view.partial && <span className="max-w-96 truncate text-muted">{view.partial}</span>}
+          <Button variant="pillDrop" title={t("voice.pillDrop")} onClick={drop}>
+            <IconX className="size-3" aria-hidden="true" />
+          </Button>
+          <PillWave level={view.level} seconds={view.seconds} />
+          <Button variant="pillSend" title={t("voice.pillSend", { key: KEY_LABEL })} onClick={() => void finish()}>
+            <IconCheck className="size-3" aria-hidden="true" />
+          </Button>
         </>
       )}
-    </output>
+    </output>,
+    document.body,
   )
 }

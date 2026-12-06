@@ -55,7 +55,7 @@ Hold Ctrl (Command on macOS Desktop) for 400 ms to display available direct shor
 
 ## Dictate with one key (web)
 
-When dictation is set up (Settings → Voice), a focused session pane in the browser takes speech from a bare `cmd` on macOS (`ctrl` elsewhere). Hold it, talk, and let go to send. Or tap it to start, talk as long as you like, and tap it again to send; `esc` drops the take. Pressing any other key while the modifier is down is an ordinary shortcut and records nothing.
+When dictation is set up (Settings → Voice), a focused session pane in the browser takes speech from a bare `cmd` on macOS (`ctrl` elsewhere). Hold it, talk, and let go to send. Or tap it to start, talk as long as you like, and tap it again to send; `esc` drops the take. A pill at the bottom center of the window shows the live waveform; in tap mode its ✓ and ✕ send and drop. Pressing any other key while the modifier is down is an ordinary shortcut and records nothing.
 
 ## One-press keys
 
