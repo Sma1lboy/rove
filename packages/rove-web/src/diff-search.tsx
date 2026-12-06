@@ -45,6 +45,7 @@ export type DiffSearch = ReturnType<typeof useDiffSearch>
 export function DiffSearchField({ search, onDone }: { search: DiffSearch; onDone: () => void }) {
   const onKey = (e: KeyboardEvent<HTMLInputElement>) => {
     e.stopPropagation()
+    if (e.nativeEvent.isComposing) return
     if (e.key === "Enter") search.step(e.shiftKey ? -1 : 1)
     else if (e.key === "Escape") {
       search.change("")

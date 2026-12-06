@@ -297,6 +297,7 @@ export function SettingsDialog({
   useSettingHighlight(scrollRef, highlight, showSection && !searching, view.section)
 
   const onSearchKeyDown = (e: ReactKeyboardEvent<HTMLInputElement>) => {
+    if (e.nativeEvent.isComposing) return
     if (e.key === "ArrowDown" && results.length > 0) {
       e.preventDefault()
       setSelected(Math.min(results.length - 1, activeIndex + 1))
