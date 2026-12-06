@@ -16,7 +16,7 @@ import type { RailRowProps } from "./rail-view.tsx"
 import { relayed } from "./relay-transport.ts"
 import { lastReply, requestRemembered } from "./remembered.ts"
 import { type RoutinesReply, routineNeedsYou } from "./routines-data.ts"
-import { PHONE_DOWN_GRACE_MS, useDownFor } from "./status-bar.tsx"
+import { DOWN_GRACE_MS, useDownFor } from "./status-bar.tsx"
 import { useStore } from "./store.ts"
 import { useMode } from "./task-colors.ts"
 import { ThemeSlot } from "./theme-package/declarative.tsx"
@@ -130,7 +130,7 @@ export const PhoneRailRow = memo(PhoneRailRowInner, sameRailRowProps)
 export function PhoneRailNote({ model }: { model: AppModel }) {
   useLocale()
   const conn = useStore(model.client.conn)
-  if (!useDownFor(model.client, PHONE_DOWN_GRACE_MS)) return null
+  if (!useDownFor(model.client, DOWN_GRACE_MS)) return null
   return (
     <div className="relative z-1 h-0">
       <p
