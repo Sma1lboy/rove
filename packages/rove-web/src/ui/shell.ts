@@ -108,6 +108,8 @@ export const PILL_HEARD =
   "flex max-h-[4.35em] w-fit max-w-full flex-col justify-end overflow-hidden rounded-[14px] border-hairline border-line bg-float/90 px-3.5 py-2 text-body leading-[1.45] shadow-dialog backdrop-blur-md motion-safe:animate-bubble-in"
 export const PILL =
   "pointer-events-auto flex h-7.5 items-center gap-1 rounded-full border-hairline border-line bg-float px-1.5 shadow-dialog motion-safe:animate-bubble-in"
+export const PILL_SLOT = "flex min-w-0 flex-1 items-center gap-2 px-1.5"
+export const PILL_HINT = "truncate text-meta text-subtle"
 export const PILL_WAVE = "flex h-3.5 items-center gap-[2px] px-1.5 text-ink"
 export const PILL_BAR =
   "block h-full w-[2px] rounded-full bg-current transition-transform duration-100 ease-linear motion-reduce:transition-none"

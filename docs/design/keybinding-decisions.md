@@ -8,6 +8,10 @@ reasoning is recorded so the next agent has the context.
 The user-facing vocabulary lives in [`../KEYBINDINGS.md`](../KEYBINDINGS.md).
 `F1` renders the live keymap and is authoritative over both.
 
+## PROPOSED: the right `cmd` (right `ctrl` off macOS) for web dictation
+
+**2026-12-05 — owner request.** Dictation moved from a bare `cmd` to the **right** `cmd` only (`KeyboardEvent.code` `MetaRight`, `ControlRight` off macOS): the owner uses the left one for many desktop shortcuts. It also works on the New session page, where the words go into the prompt and the key's grey hint and pill sit in the prompt box. Holding the right key no longer opens the hold-for-shortcuts guide; the left one still does.
+
 ## PROPOSED: a bare `cmd` (`ctrl` off macOS) dictates into the focused web session
 
 **2026-12-05 — PROPOSED, the owner asked for a key for dictation; the key itself awaits sign-off.** In rove-web on a desktop browser, with voice hosted, the focused engine pane listens for the modifier pressed alone. Held past 300 ms it records and sends the take to that session on release; double-tapped (within 400 ms), it starts recording and the next single tap sends (a single tap used to start it, and stray taps sent silence that Whisper turned into "Thank you for watching"); `esc` while recording drops the take and is not passed on to the engine. Another key or a click during the press backs out, so `ctrl+c`, `cmd+k` and the rest keep working.

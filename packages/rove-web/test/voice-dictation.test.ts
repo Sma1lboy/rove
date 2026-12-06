@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, expect, jest, test } from "bun:test"
 import { type BridgeClient, BridgeRequestError } from "../src/bridge.ts"
+import { toasts } from "../src/ui.ts"
 import { Dictation, Downsampler } from "../src/voice/dictation.ts"
 
 let grant: (() => void) | null = null
@@ -208,6 +209,7 @@ test("a take whose socket drops while it is transcribed is sent again once the b
       reopen = hook
       return () => {}
     },
+    on: () => () => {},
   } as unknown as BridgeClient
   const dictation = new Dictation(flaky, () => ({ draft: "" }))
   const starting = dictation.start()
@@ -232,6 +234,7 @@ test("a held take handed to the computer is done once the audio is accepted, wit
       sent.push({ op, args })
       return { accepted: true }
     },
+    on: () => () => {},
   } as unknown as BridgeClient
   const dictation = new Dictation(host, () => ({ draft: "" }))
   const starting = dictation.start()
@@ -253,6 +256,7 @@ test("a bridge without voice.send still gets the take transcribed for the phone 
       if (op === "voice.send") throw new BridgeRequestError("UNKNOWN_OP", "unknown op: voice.send")
       return { text: "hello", seconds: 1, ms: 5 }
     },
+    on: () => () => {},
   } as unknown as BridgeClient
   const dictation = new Dictation(old, () => ({ draft: "" }))
   const starting = dictation.start(true)
@@ -333,4 +337,36 @@ test("a take that recorded only silence says so, unlike one released too soon", 
   grant?.()
   await again
   expect((await dictation.stop())?.reason).toBe("short")
+})
+
+test("a take the computer could not send goes again with its audio, then offers a resend", async () => {
+  const sent: Record<string, unknown>[] = []
+  const handlers = new Map<string, (data: unknown) => void>()
+  const host = {
+    request: async (_op: string, args: Record<string, unknown>) => {
+      sent.push(args)
+      return { accepted: true }
+    },
+    on: (event: string, run: (data: unknown) => void) => handlers.set(event, run),
+  } as unknown as BridgeClient
+  const dictation = new Dictation(host, () => ({ draft: "" }))
+  const starting = dictation.start(true)
+  grant?.()
+  await starting
+  lastNode?.port.onmessage?.({ data: new Float32Array(24_000).fill(0.2) })
+  await dictation.stop(async () => ({ taskId: "t1", tabId: "tab-1", prefix: "" }))
+
+  handlers.get("voice.sendFailed")?.({ session: sent[0]?.session, text: "", reason: "the sidecar is not answering" })
+  await Promise.resolve()
+  expect(sent).toHaveLength(2)
+  expect(sent[1]).toMatchObject({ taskId: "t1", tabId: "tab-1" })
+  expect(typeof sent[1]?.wav).toBe("string")
+  expect(sent[1]?.session).not.toBe(sent[0]?.session)
+
+  handlers.get("voice.sendFailed")?.({ session: sent[1]?.session, text: "", reason: "still down" })
+  const offer = toasts.get().at(-1)
+  expect(offer?.tone).toBe("error")
+  offer?.action?.run()
+  expect(sent).toHaveLength(3)
+  toasts.set([])
 })
