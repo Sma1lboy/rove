@@ -9,7 +9,7 @@ import {
 } from "@sma1lboy/rove-core/lib/attachments.ts"
 import { type VendorId, nextVendorWithin, prevVendorWithin } from "@sma1lboy/rove-core/types/vendor.ts"
 import type { AdoptableWorktree } from "@sma1lboy/rove-core/types/worktree.ts"
-import { DEFAULT_BASE_REF, validateRepoPath } from "@sma1lboy/rove-core/worktree/git-snapshot.ts"
+import { DEFAULT_BASE_REF, isPlainFolder, validateRepoPath } from "@sma1lboy/rove-core/worktree/git-snapshot.ts"
 import { useEffect, useMemo, useRef, useState } from "react"
 import {
   type DialogTab,
@@ -159,9 +159,12 @@ export function useNewTaskViewModel(props: NewTaskDialogProps) {
 
   function commitExisting(): void {
     const model = modelVisible ? modelField.value.trim() : ""
-    if (noFolder) {
+    const r = expandedRepo
+    const plain = !noFolder && r !== "" && isPlainFolder(r)
+    if (noFolder || plain) {
       props.onSubmit({
         mode: "scratch",
+        ...(plain ? { dir: r } : {}),
         vendor,
         ...(firstMessage ? { prompt: firstMessage } : {}),
         ...(model ? { model } : {}),
@@ -169,7 +172,6 @@ export function useNewTaskViewModel(props: NewTaskDialogProps) {
       })
       return
     }
-    const r = expandedRepo
     if (!r) return
     const reason = validateRepoPath(r)
     if (reason) {

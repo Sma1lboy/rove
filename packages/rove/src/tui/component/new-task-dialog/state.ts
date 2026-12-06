@@ -30,6 +30,7 @@ export type NewTaskInput =
     }
   | {
       mode: "scratch"
+      dir?: string
       vendor: VendorId
       prompt?: string
       model?: string

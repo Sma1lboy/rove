@@ -6,7 +6,7 @@ import { recordSpawn } from "../lib/spawn-profile"
 export const DEFAULT_BASE_REF = "main"
 
 function notAGitRepoReason(path: string): string {
-  return `This folder isn't a git repository yet, and a task needs a git branch to work in. To fix it, turn ${path} into a repo:  git init && git add -A && git commit -m "init"  — then create the task again. (Working in non-git folders is coming soon.)`
+  return `This folder isn't a git repository yet, and a task needs a git branch to work in. To fix it, turn ${path} into a repo:  git init && git add -A && git commit -m "init"  — then create the task again.`
 }
 
 function gitMissingReason(): string {
@@ -49,6 +49,13 @@ export function validateRepoPath(repo: string): string | null {
   if (early !== undefined) return early
   const repoCheck = git(trimmed, ["rev-parse", "--git-dir"])
   return repoProblem(trimmed, repoCheck, () => hasNoCommits(trimmed))
+}
+
+export function isPlainFolder(repo: string): boolean {
+  const trimmed = repo.trim()
+  if (pathProblem(trimmed) !== undefined) return false
+  const repoCheck = git(trimmed, ["rev-parse", "--git-dir"])
+  return repoCheck.spawned && !repoCheck.missing && repoCheck.status !== 0
 }
 
 export type GitAnswer = ReturnType<typeof git>

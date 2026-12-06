@@ -29,7 +29,11 @@ export interface CreateTaskContext extends TaskActionContext {
   readonly enterTask?: (id: string) => void | Promise<void>
   readonly startWithPrompt?: (repo: string, start: FirstPromptStart) => void
   readonly openEngine?: (taskId: string) => Promise<void>
-  readonly openScratch?: (vendor: VendorId, prompt?: string, pick?: { model?: string; modelEffort?: string }) => void
+  readonly openScratch?: (
+    vendor: VendorId,
+    prompt?: string,
+    pick?: { model?: string; modelEffort?: string; dir?: string },
+  ) => void
 }
 
 const CREATE_TOAST = "task-create"
@@ -70,10 +74,12 @@ export async function createTaskFlow(ctx: CreateTaskContext, seed?: CreateTaskSe
   if (!result) return
   if (result.mode === "scratch") {
     ctx.rememberVendor(result.vendor)
-    const { model, modelEffort } = result
+    const { model, modelEffort, dir } = result
+    if (dir) ctx.notifyInfo?.(t("newTask.plainFolder"))
     ctx.openScratch?.(result.vendor, result.prompt, {
       ...(model ? { model } : {}),
       ...(modelEffort ? { modelEffort } : {}),
+      ...(dir ? { dir } : {}),
     })
     return
   }
