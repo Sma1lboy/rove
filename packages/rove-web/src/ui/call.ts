@@ -3,7 +3,7 @@ export const CALL_MAIN = "flex min-h-0 min-w-0 flex-1 flex-col"
 
 export const CALL_PANEL =
   "flex w-90 flex-none flex-col bg-surface font-sans text-body [border-left:var(--hairline)_solid_var(--line-faint)]"
-export const CALL_HEAD = "flex min-h-8 items-center gap-2 px-3 pt-2 pb-1.5 font-mono text-meta text-muted"
+export const CALL_HEAD = "flex h-10 flex-none items-center gap-2 px-3 font-mono text-meta text-muted"
 export const CALL_TITLE = "min-w-0 flex-1 truncate text-ink"
 export const callDot = (o: { speaking: boolean; on: boolean }): string =>
   `size-2 flex-none rounded-full ${o.speaking ? "bg-success motion-safe:animate-pulse" : o.on ? "bg-accent" : "bg-subtle"}`

@@ -31,7 +31,10 @@ Noise, a half sentence or speech not meant for you (talking to someone else): re
 Never edit files, never delete anything, never land or merge. This folder is not a project.
 `
 
-const SETTINGS = { permissions: { allow: ["Bash(rove api:*)", "Bash(rove:*)"] } }
+const SETTINGS = {
+  permissions: { allow: ["Bash(rove api:*)", "Bash(rove:*)"] },
+  env: { CLAUDE_CODE_DISABLE_TERMINAL_TITLE: "1" },
+}
 
 let ensuring: Promise<{ taskId: string }> | null = null
 
@@ -62,7 +65,11 @@ async function ensure(api: BridgeApi): Promise<{ taskId: string }> {
     title: "Voice assistant",
     noProject: true,
   })
-  await api.verb("send", [flag("task-id", taskId), "--plain", flag("prompt", "Read CLAUDE.md. Reply with one word: ready.")])
+  await api.verb("send", [
+    flag("task-id", taskId),
+    "--plain",
+    flag("prompt", "Read CLAUDE.md. Reply with one word: ready."),
+  ])
   writeFileSync(idFile, `${taskId}\n`)
   return { taskId }
 }
