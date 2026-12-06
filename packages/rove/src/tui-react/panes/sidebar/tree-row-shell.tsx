@@ -6,7 +6,7 @@ import type { TreeGuide } from "@sma1lboy/rove-core/lib/tree-guides.ts"
 import { type ReactNode, memo } from "react"
 import { mixInk } from "../../../tui/lib/breathe"
 import { SIDEBAR_WIDTH } from "../../../tui/panes/sidebar/view-core"
-import { useTheme } from "../../context/theme"
+import { SurfaceThemeProvider, useTheme } from "../../context/theme"
 import { useT } from "../../i18n"
 import { useHoverFill } from "../../ui/use-hover-fill"
 
@@ -124,7 +124,7 @@ export function RowShell(props: {
             (props.twoLine ? `\n${props.guides.map((guide) => BELOW_CELLS[guide]).join("")}` : "")}
         </text>
       ) : null}
-      {props.children}
+      {fill ? <SurfaceThemeProvider>{props.children}</SurfaceThemeProvider> : props.children}
     </box>
   )
 }

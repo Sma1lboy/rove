@@ -2,9 +2,16 @@ import { FitAddon } from "@xterm/addon-fit"
 import type { Terminal } from "@xterm/xterm"
 import { useEffect, useRef, useState } from "react"
 import {
+  buildTerminalTheme,
   loadTerminalFont,
   openHarnessTerminal,
+  wireColorSchemeProtocol,
 } from "../lib/harness-terminal.ts"
+import {
+  DEFAULT_DARK_XTERM_THEME,
+  type HarnessThemeMode,
+  type HarnessXtermTheme,
+} from "../lib/harness-theme.ts"
 import { type PtyMode, ptyUrl } from "../lib/terminal.ts"
 import type { TerminalRendererMode } from "../lib/terminal-renderer.ts"
 
@@ -20,6 +27,8 @@ type ChatTerminalProps = {
   renderer?: TerminalRendererMode
   transparent?: boolean
   hostBackground?: string
+  terminalTheme?: Readonly<HarnessXtermTheme>
+  themeMode?: HarnessThemeMode
   onStatusChange?: (status: WsStatus) => void
   onBufferChange?: (text: string) => void
 }
@@ -43,11 +52,25 @@ export function ChatTerminal({
   renderer = "automatic",
   transparent = false,
   hostBackground,
+  terminalTheme = DEFAULT_DARK_XTERM_THEME,
+  themeMode = "dark",
   onStatusChange,
   onBufferChange,
 }: ChatTerminalProps) {
   const ref = useRef<HTMLDivElement>(null)
   const wsRef = useRef<WebSocket | null>(null)
+  const termRef = useRef<Terminal | null>(null)
+  const colorSchemeRef = useRef<ReturnType<
+    typeof wireColorSchemeProtocol
+  > | null>(null)
+  const themeRef = useRef<Readonly<HarnessXtermTheme>>(terminalTheme)
+  const themeModeRef = useRef<HarnessThemeMode>(themeMode)
+  const appliedThemeRef = useRef<{
+    background: string
+    mode: HarnessThemeMode
+  } | null>(null)
+  themeRef.current = terminalTheme
+  themeModeRef.current = themeMode
   const [status, setStatus] = useState<WsStatus>("connecting")
   const [epoch, setEpoch] = useState(0)
 
@@ -61,6 +84,7 @@ export function ChatTerminal({
     let ws: WebSocket | null = null
     let resizeObserver: ResizeObserver | null = null
     let bufferFrame: number | null = null
+    let colorScheme: ReturnType<typeof wireColorSchemeProtocol> | null = null
     setStatus("connecting")
     onStatusChange?.("connecting")
 
@@ -76,21 +100,40 @@ export function ChatTerminal({
       await loadTerminalFont()
       if (disposed) return
 
+      const initialTheme = themeRef.current
+      const initialMode = themeModeRef.current
       term = openHarnessTerminal(el, {
         renderer,
         transparent,
         hostBackground,
+        terminalTheme: initialTheme,
         cursorBlink: true,
       })
+      termRef.current = term
+      appliedThemeRef.current = {
+        background: initialTheme.background,
+        mode: initialMode,
+      }
       const fit = new FitAddon()
       term.loadAddon(fit)
       try {
         fit.fit()
-      } catch {}
+      } catch {
+        // silent-catch-ok: hidden/zero-size element during initial mount before ResizeObserver fires
+      }
 
       ws = new WebSocket(ptyUrl(tabId, taskId, mode, term.cols, term.rows))
       wsRef.current = ws
       ws.binaryType = "arraybuffer"
+      const sendToPty = (data: string): void => {
+        if (ws?.readyState === WebSocket.OPEN) ws.send(data)
+      }
+      colorScheme = wireColorSchemeProtocol(
+        term,
+        () => themeModeRef.current,
+        sendToPty,
+      )
+      colorSchemeRef.current = colorScheme
       ws.onopen = () => {
         if (!disposed) {
           setStatus("open")
@@ -116,9 +159,7 @@ export function ChatTerminal({
           onStatusChange?.("closed")
         }
       }
-      term.onData((d) => {
-        if (ws?.readyState === WebSocket.OPEN) ws.send(d)
-      })
+      term.onData(sendToPty)
 
       const sendResize = (): void => {
         if (!term) return
@@ -145,8 +186,12 @@ export function ChatTerminal({
       disposed = true
       resizeObserver?.disconnect()
       if (bufferFrame !== null) cancelAnimationFrame(bufferFrame)
+      colorScheme?.dispose()
+      colorSchemeRef.current = null
       ws?.close()
       term?.dispose()
+      termRef.current = null
+      appliedThemeRef.current = null
       wsRef.current = null
     }
   }, [
@@ -160,6 +205,27 @@ export function ChatTerminal({
     onStatusChange,
     onBufferChange,
   ])
+
+  useEffect(() => {
+    const term = termRef.current
+    if (!term) return
+    term.options.theme = buildTerminalTheme(
+      terminalTheme,
+      transparent,
+      hostBackground,
+    )
+    const prev = appliedThemeRef.current
+    appliedThemeRef.current = {
+      background: terminalTheme.background,
+      mode: themeMode,
+    }
+    if (
+      prev &&
+      (prev.mode !== themeMode || prev.background !== terminalTheme.background)
+    ) {
+      colorSchemeRef.current?.notifyModeChange(themeMode)
+    }
+  }, [terminalTheme, themeMode, transparent, hostBackground])
 
   return (
     <div className="flex h-full w-full flex-col">

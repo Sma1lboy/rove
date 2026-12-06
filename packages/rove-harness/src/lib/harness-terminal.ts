@@ -4,33 +4,16 @@ import { WebLinksAddon } from "@xterm/addon-web-links"
 import { Terminal } from "@xterm/xterm"
 import "@xterm/xterm/css/xterm.css"
 import {
+  DEFAULT_DARK_XTERM_THEME,
+  type HarnessXtermTheme,
+  wireColorSchemeProtocol,
+} from "./harness-theme.ts"
+import {
   loadTerminalRenderer,
   type TerminalRendererMode,
 } from "./terminal-renderer.ts"
 
-const CLAUDE_XTERM_THEME = {
-  background: "#141413",
-  foreground: "#eae7df",
-  cursor: "#cc785c",
-  cursorAccent: "#141413",
-  selectionBackground: "#33312e",
-  black: "#141413",
-  red: "#ec6f74",
-  green: "#9aca86",
-  yellow: "#e8c96b",
-  blue: "#61aaf2",
-  magenta: "#9b87f5",
-  cyan: "#d4967e",
-  white: "#a9a39a",
-  brightBlack: "#6b665f",
-  brightRed: "#ec6f74",
-  brightGreen: "#9aca86",
-  brightYellow: "#e8c96b",
-  brightBlue: "#61aaf2",
-  brightMagenta: "#9b87f5",
-  brightCyan: "#e0ab96",
-  brightWhite: "#eae7df",
-} as const
+export { wireColorSchemeProtocol }
 
 const TERMINAL_FONT_FAMILY =
   '"JetBrains Mono", "JetBrainsMono Nerd Font", "MesloLGS NF", "Symbols Nerd Font Mono", "SF Mono", ui-monospace, Menlo, monospace'
@@ -51,15 +34,31 @@ export async function loadTerminalFont(): Promise<void> {
   )
   try {
     await document.fonts.ready
-  } catch {}
+  } catch {
+    return
+  }
 }
 
 export type HarnessTerminalOptions = {
   renderer: TerminalRendererMode
   transparent: boolean
   hostBackground?: string
+  terminalTheme?: Readonly<HarnessXtermTheme>
   cursorBlink: boolean
   fontScale?: number
+}
+
+export function buildTerminalTheme(
+  base: Readonly<HarnessXtermTheme>,
+  transparent: boolean,
+  hostBackground?: string,
+): HarnessXtermTheme {
+  return transparent
+    ? {
+        ...base,
+        background: hostBackground ?? "rgba(0,0,0,0.01)",
+      }
+    : { ...base }
 }
 
 export function openHarnessTerminal(
@@ -68,17 +67,13 @@ export function openHarnessTerminal(
     renderer,
     transparent,
     hostBackground,
+    terminalTheme = DEFAULT_DARK_XTERM_THEME,
     cursorBlink,
     fontScale = 1,
   }: HarnessTerminalOptions,
 ): Terminal {
   const term = new Terminal({
-    theme: transparent
-      ? {
-          ...CLAUDE_XTERM_THEME,
-          background: hostBackground ?? "rgba(0,0,0,0.01)",
-        }
-      : CLAUDE_XTERM_THEME,
+    theme: buildTerminalTheme(terminalTheme, transparent, hostBackground),
     allowTransparency: transparent,
     fontFamily: TERMINAL_FONT_FAMILY,
     fontSize: 12 * fontScale,

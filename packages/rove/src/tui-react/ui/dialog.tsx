@@ -4,7 +4,7 @@ import type { Renderable } from "@opentui/core"
 import { useRenderer } from "@opentui/react"
 import { isNarrowWidth } from "@sma1lboy/rove-core/lib/narrow-mode.ts"
 import { type ReactNode, createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react"
-import { useTheme } from "../context/theme"
+import { SurfaceThemeProvider, useTheme } from "../context/theme"
 import { ModalScopeContext, useBindings } from "../lib/keymap"
 import { useLatest } from "../lib/use-latest"
 import { useTerminalSize } from "../lib/use-terminal-size"
@@ -78,7 +78,7 @@ function Dialog(props: {
         backgroundColor={theme.backgroundDialog}
         paddingTop={1}
       >
-        {props.children}
+        <SurfaceThemeProvider>{props.children}</SurfaceThemeProvider>
       </box>
     </box>
   )
