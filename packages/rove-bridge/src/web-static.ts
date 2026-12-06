@@ -14,7 +14,6 @@ const BASE_HEADERS: Readonly<Record<string, string>> = {
   "Referrer-Policy": "no-referrer",
 }
 
-// The relay is the one outside origin the page may reach: the Computers dialog claims a pairing code through it.
 const csp = (relay?: string): string => {
   const connect = relay ? `'self' ${relay} ${relay.replace(/^http/, "ws")}` : "'self'"
   return `default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src ${connect}; worker-src 'self'; frame-src https: http://localhost:* http://127.0.0.1:* 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'`
