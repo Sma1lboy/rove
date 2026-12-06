@@ -173,7 +173,7 @@ function createWindow(started: Started): void {
             titleBarStyle: "hidden" as const,
             titleBarOverlay: { color: "#00000000", symbolColor: "#a8a499", height: 34 },
           }
-        : { autoHideMenuBar: false }),
+        : {}),
     webPreferences: {
       preload: join(app.getAppPath(), "dist", "preload.js"),
       contextIsolation: true,
@@ -182,6 +182,7 @@ function createWindow(started: Started): void {
       spellcheck: true,
     },
   })
+  if (process.platform === "linux") win.setMenuBarVisibility(false)
   if (bounds.maximized) win.maximize()
   lockDown(started.origin)
   browserManager.setWindow(win, started.origin)

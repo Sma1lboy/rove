@@ -70,6 +70,7 @@ export function openSetup(deps: {
     ...(process.platform === "darwin" ? { titleBarStyle: "hiddenInset" as const } : {}),
     webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true },
   })
+  if (process.platform === "linux") win.setMenuBarVisibility(false)
   win.on("closed", () => resolve(null))
 
   const show = (phase: "idle" | "busy" | "failed" | "done", status: string, line?: string) => {
