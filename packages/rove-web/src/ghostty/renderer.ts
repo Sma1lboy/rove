@@ -1,0 +1,277 @@
+import type { RenderCell, RenderColor, RenderFrame, RenderRow, ViewportSnapshot } from "@gespenst/core/headless"
+import { drawBlockOrPowerlineGlyph } from "./glyphs-block.ts"
+import { drawBoxDrawingGlyph } from "./glyphs-box.ts"
+import type { RenderMetrics, RendererBackend } from "./protocol.ts"
+import { type BackgroundPainter, collectBgRects, colorCss, createBackgroundPainter } from "./renderer-bg.ts"
+
+const DIM_OPACITY = 0.5
+const IS_FIREFOX = typeof navigator !== "undefined" && /firefox/i.test(navigator.userAgent)
+const TEXT_BASELINE: CanvasTextBaseline = IS_FIREFOX ? "bottom" : "ideographic"
+
+function blankRow(y: number, cols: number): RenderRow {
+  return { y, text: " ".repeat(cols), cells: [], wrapped: false, wrapContinuation: false, selection: null }
+}
+
+function drawCustomGlyph(
+  ctx: OffscreenCanvasRenderingContext2D,
+  text: string,
+  cellX: number,
+  cellY: number,
+  metrics: RenderMetrics,
+): boolean {
+  if (text.length !== 1) return false
+  const code = text.charCodeAt(0)
+  if ((code < 0x2500 || code > 0x259f) && (code < 0xe0b0 || code > 0xe0bf)) return false
+  const x0 = cellX * metrics.cellWidth
+  const y0 = cellY * metrics.cellHeight
+  return (
+    drawBlockOrPowerlineGlyph(ctx, code, x0, y0, metrics.cellWidth, metrics.cellHeight, metrics.devicePixelRatio) ||
+    drawBoxDrawingGlyph(ctx, code, x0, y0, metrics.cellWidth, metrics.cellHeight, metrics.devicePixelRatio)
+  )
+}
+
+function effectiveForeground(
+  cell: RenderCell,
+  rowY: number,
+  frame: ViewportSnapshot,
+  selected: boolean,
+  focused: boolean,
+): RenderColor {
+  const rawFg = cell.foreground ?? frame.colors.foreground
+  const rawBg = cell.background ?? frame.colors.background
+  const fg = cell.style.inverse ? rawBg : rawFg
+  const cursorCell =
+    focused &&
+    frame.cursor.visible &&
+    frame.cursor.style === "block" &&
+    frame.cursor.x === cell.x &&
+    frame.cursor.y === rowY
+  if (cursorCell) return frame.colors.cursorAccent ?? frame.colors.background
+  if (selected) return frame.colors.selectionForeground ?? fg
+  return fg
+}
+
+function drawDecoration(
+  ctx: OffscreenCanvasRenderingContext2D,
+  cell: RenderCell,
+  x: number,
+  y: number,
+  w: number,
+  metrics: RenderMetrics,
+): void {
+  const line = Math.max(1, Math.round(metrics.devicePixelRatio))
+  const ch = metrics.cellHeight
+  if (cell.style.underline > 0) {
+    const uy = y + ch - line * 2
+    if (cell.style.underline === 2) {
+      ctx.fillRect(x, uy - line * 2, w, line)
+      ctx.fillRect(x, uy, w, line)
+    } else if (cell.style.underline === 3) {
+      ctx.save()
+      ctx.strokeStyle = ctx.fillStyle
+      ctx.lineWidth = line
+      ctx.beginPath()
+      const amp = Math.max(1, line)
+      for (let px = 0; px <= w; px += Math.max(2, line * 2)) {
+        const py = uy + (Math.floor(px / Math.max(2, line * 2)) % 2 === 0 ? -amp / 2 : amp / 2)
+        if (px === 0) ctx.moveTo(x + px, py)
+        else ctx.lineTo(x + px, py)
+      }
+      ctx.stroke()
+      ctx.restore()
+    } else {
+      ctx.fillRect(x, uy, w, line)
+    }
+  }
+  if (cell.style.strikethrough) ctx.fillRect(x, y + Math.floor(ch * 0.5), w, line)
+  if (cell.style.overline) ctx.fillRect(x, y, w, line)
+}
+
+function hasBlinking(frame: ViewportSnapshot): boolean {
+  return frame.cursor.blinking || frame.viewportRows.some((r) => r.cells.some((c) => c.style.blink))
+}
+
+export class GhosttyRenderer {
+  private readonly text: OffscreenCanvasRenderingContext2D
+  private readonly rowCache = new Map<number, RenderRow>()
+  private lastFrame: ViewportSnapshot | null = null
+  private lastCursorRow: number | null = null
+  private surfacesSized = false
+  private blinkVisible = true
+  private focused = false
+  private disposed = false
+  private readonly blinkTimer: ReturnType<typeof setInterval>
+
+  private constructor(
+    private readonly textCanvas: OffscreenCanvas,
+    private readonly background: BackgroundPainter,
+    readonly surfaceIndex: number,
+    private metrics: RenderMetrics,
+    initialBg: RenderColor,
+  ) {
+    const ctx = textCanvas.getContext("2d", { alpha: true })
+    if (!ctx) throw new Error("No 2D text context")
+    this.text = ctx
+    this.resize(metrics)
+    this.ensureSurfacesSized()
+    this.background.clear(initialBg)
+    this.blinkTimer = setInterval(() => {
+      const frame = this.lastFrame
+      if (!frame || !this.focused || !hasBlinking(frame)) return
+      this.blinkVisible = !this.blinkVisible
+      const rows = new Set<number>()
+      if (frame.cursor.y !== null) rows.add(frame.cursor.y)
+      for (const row of frame.viewportRows) {
+        if (row.cells.some((c) => c.style.blink)) rows.add(row.y)
+      }
+      this.paint(frame, rows)
+    }, 500)
+  }
+
+  static async create(
+    backgrounds: readonly OffscreenCanvas[],
+    textCanvas: OffscreenCanvas,
+    metrics: RenderMetrics,
+    initialBg: RenderColor,
+  ): Promise<GhosttyRenderer> {
+    const { painter, surfaceIndex } = await createBackgroundPainter(backgrounds)
+    return new GhosttyRenderer(textCanvas, painter, surfaceIndex, metrics, initialBg)
+  }
+
+  get backend(): RendererBackend {
+    return this.background.backend
+  }
+
+  resize(metrics: RenderMetrics): void {
+    this.metrics = metrics
+    this.surfacesSized = false
+    this.rowCache.clear()
+    this.lastCursorRow = null
+  }
+
+  setFocused(focused: boolean): void {
+    if (this.focused === focused) return
+    this.focused = focused
+    this.blinkVisible = true
+    if (this.lastFrame) this.repaintAll()
+  }
+
+  repaintAll(): void {
+    const frame = this.lastFrame
+    if (!frame || this.disposed) return
+    this.paint(frame, new Set(frame.viewportRows.map((r) => r.y)))
+  }
+
+  render(frame: ViewportSnapshot | RenderFrame): void {
+    if (this.disposed) return
+    const changed = "viewportRows" in frame ? frame.viewportRows : frame.changedRows
+    for (const row of changed) this.rowCache.set(row.y, row)
+    for (const y of [...this.rowCache.keys()]) {
+      if (y >= frame.rows) this.rowCache.delete(y)
+    }
+    const snapshot: ViewportSnapshot =
+      "viewportRows" in frame
+        ? frame
+        : {
+            ...frame,
+            viewportRows: Array.from({ length: frame.rows }, (_, y) => this.rowCache.get(y) ?? blankRow(y, frame.cols)),
+          }
+    this.lastFrame = snapshot
+    this.blinkVisible = true
+    const damage = new Set<number>()
+    if (!this.surfacesSized || "viewportRows" in frame || frame.dirty === "full") {
+      for (let y = 0; y < frame.rows; y++) damage.add(y)
+    } else {
+      for (const row of changed) damage.add(row.y)
+    }
+    if (this.lastCursorRow !== null) damage.add(this.lastCursorRow)
+    if (frame.cursor.y !== null) damage.add(frame.cursor.y)
+    this.lastCursorRow = frame.cursor.y
+    this.paint(snapshot, damage)
+  }
+
+  dispose(): void {
+    if (this.disposed) return
+    this.disposed = true
+    clearInterval(this.blinkTimer)
+    this.lastFrame = null
+    this.rowCache.clear()
+    this.background.dispose()
+    this.textCanvas.width = 1
+    this.textCanvas.height = 1
+  }
+
+  private ensureSurfacesSized(): void {
+    if (this.surfacesSized) return
+    this.surfacesSized = true
+    this.background.resize(this.metrics.width, this.metrics.height)
+    this.textCanvas.width = this.metrics.width
+    this.textCanvas.height = this.metrics.height
+  }
+
+  private paint(frame: ViewportSnapshot, damage: ReadonlySet<number>): void {
+    this.ensureSurfacesSized()
+    const m = this.metrics
+    const rects = collectBgRects(frame, m, this.blinkVisible, this.focused)
+    this.background.render(frame.colors.background, rects, m.width, m.height)
+
+    const ctx = this.text
+    ctx.textBaseline = TEXT_BASELINE
+    ctx.textAlign = "left"
+    const yOffset = Math.round((m.cellHeight - m.charHeight) / 2)
+    const letterPad = Math.floor(m.letterSpacing / 2)
+
+    for (const row of frame.viewportRows) {
+      if (!damage.has(row.y)) continue
+      const rowY = row.y * m.cellHeight
+      ctx.clearRect(0, rowY, m.width, m.cellHeight)
+      const baseline = rowY + yOffset + m.charHeight
+
+      for (let i = 0; i < row.cells.length; i++) {
+        const cell = row.cells[i]
+        if (!cell) break
+        if (
+          !cell.text ||
+          cell.style.invisible ||
+          (cell.style.blink && !this.blinkVisible) ||
+          cell.width === "spacer-tail" ||
+          cell.width === "spacer-head"
+        ) {
+          continue
+        }
+        const selected = Boolean(row.selection && cell.x >= row.selection.start && cell.x < row.selection.end)
+        const fg = effectiveForeground(
+          cell,
+          row.y,
+          frame,
+          selected,
+          this.focused && (!frame.cursor.blinking || this.blinkVisible),
+        )
+        const spanCols = cell.width === "wide" ? 2 : 1
+        const cellX = cell.x * m.cellWidth
+        const cellW = spanCols * m.cellWidth
+
+        ctx.fillStyle = colorCss(fg)
+        ctx.globalAlpha = cell.style.faint ? DIM_OPACITY : 1
+
+        if (drawCustomGlyph(ctx, cell.text, cell.x, row.y, m)) {
+          if (cell.style.underline > 0 || cell.style.strikethrough || cell.style.overline) {
+            drawDecoration(ctx, cell, cellX, rowY, cellW, m)
+          }
+          continue
+        }
+
+        const italic = cell.style.italic ? "italic " : ""
+        const weight = cell.style.bold ? m.fontWeightBold : m.fontWeight
+        const font = `${italic}${weight} ${m.fontSize}px ${m.fontFamily}`
+        if (ctx.font !== font) ctx.font = font
+        ctx.fillText(cell.text, cellX + letterPad, baseline)
+
+        if (cell.style.underline > 0 || cell.style.strikethrough || cell.style.overline) {
+          drawDecoration(ctx, cell, cellX, rowY, cellW, m)
+        }
+      }
+    }
+    ctx.globalAlpha = 1
+  }
+}

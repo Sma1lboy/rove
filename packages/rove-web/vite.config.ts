@@ -17,6 +17,7 @@ export default defineConfig({
     },
   },
   plugins: [react(), tailwindcss()],
+  worker: { format: "es" },
   build: {
     outDir: "dist",
     emptyOutDir: true,

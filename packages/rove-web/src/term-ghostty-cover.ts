@@ -1,4 +1,5 @@
-import type { BrowserTerminal, ViewportSnapshot } from "@gespenst/core"
+import type { ViewportSnapshot } from "@gespenst/core/headless"
+import type { GhosttyTerminal } from "./ghostty/terminal.ts"
 import { terminalTheme } from "./prefs-theme.ts"
 import { FONT_FAMILY, XTERM_THEME, termFontSize } from "./term-look.ts"
 import { TERM_SNAPSHOT } from "./ui/shell.ts"
@@ -28,7 +29,7 @@ export interface GhosttyCover {
 }
 
 export function createGhosttyCover(
-  gterm: BrowserTerminal,
+  gterm: GhosttyTerminal,
   host: HTMLElement,
   getFontFamily: () => string,
 ): GhosttyCover {

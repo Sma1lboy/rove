@@ -1,4 +1,4 @@
-import type { BrowserTerminal } from "@gespenst/core"
+import type { GhosttyTerminal } from "./ghostty/terminal.ts"
 import { createCopyHold } from "./term-copy.ts"
 import { SHIFT_ENTER, isCopyChord, isShiftEnter } from "./term-keys.ts"
 
@@ -6,7 +6,7 @@ const utf8 = new TextDecoder()
 
 export interface GhosttyCopyOpts {
   readonly el: HTMLElement
-  readonly gterm: BrowserTerminal
+  readonly gterm: GhosttyTerminal
   readonly getSelection: () => string
   readonly clearSelection: () => void
   readonly sendInput: (data: string) => void

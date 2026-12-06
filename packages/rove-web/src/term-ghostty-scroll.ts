@@ -1,4 +1,5 @@
-import type { BrowserTerminal, TerminalBufferState } from "@gespenst/core"
+import type { TerminalBufferState } from "@gespenst/core/headless"
+import type { GhosttyTerminal } from "./ghostty/terminal.ts"
 import {
   type CoastState,
   appWheel,
@@ -25,7 +26,7 @@ export interface GhosttyScrollHandle {
 
 export function attachGhosttyScroll(
   el: HTMLElement,
-  gterm: BrowserTerminal,
+  gterm: GhosttyTerminal,
   getState: () => TerminalBufferState | null,
   sendInput: (data: string) => void,
 ): GhosttyScrollHandle {

@@ -1,9 +1,10 @@
-import { type BrowserTerminal, type TerminalBufferState, type TerminalTheme, preloadGhostty } from "@gespenst/core"
 import callbacksWasmUrl from "@gespenst/core/ghostty-callbacks.wasm?url"
 import ghosttyWasmUrl from "@gespenst/core/ghostty-vt.wasm?url"
+import { type TerminalBufferState, type TerminalTheme, preloadGhostty } from "@gespenst/core/headless"
 import type { Terminal } from "@xterm/xterm"
 import type { BridgeClient } from "./bridge.ts"
 import { whenBundledFontReady } from "./bundled-fonts.ts"
+import type { GhosttyTerminal } from "./ghostty/terminal.ts"
 import { terminalFontFamily, terminalFontSize, terminalTheme } from "./prefs-theme.ts"
 import { prefsStore } from "./prefs.ts"
 import { termScrollbackRows } from "./term-engine.ts"
@@ -72,12 +73,21 @@ export function preloadGhosttyRuntime(): Promise<{
   return compiledWasm
 }
 
-export function repaintGhostty(gterm: BrowserTerminal): void {
-  void gterm.setTheme(toGhosttyTheme((terminalTheme.get() ?? XTERM_THEME) as typeof XTERM_THEME)).catch(() => {})
+export function paintGhosttyHost(el: HTMLElement): void {
+  const current = (terminalTheme.get() ?? XTERM_THEME) as typeof XTERM_THEME
+  const bg = current.background ?? ""
+  const fg = current.foreground ?? ""
+  el.style.backgroundColor = bg
+  el.style.setProperty("--gespenst-terminal-background", bg)
+  el.style.setProperty("--gespenst-terminal-foreground", fg)
+}
+
+export function repaintGhostty(gterm: GhosttyTerminal): void {
+  gterm.repaint()
 }
 
 export interface GhosttyFacadeDeps {
-  readonly gterm: BrowserTerminal
+  readonly gterm: GhosttyTerminal
   readonly textarea: HTMLTextAreaElement | null
   readonly getState: () => TerminalBufferState | null
   readonly getSelection: () => string
@@ -158,7 +168,7 @@ export function claimGhosttyStream(client: BridgeClient, stream: string) {
 
 export function bindGhosttyAppearance(
   el: HTMLElement,
-  gterm: BrowserTerminal,
+  gterm: GhosttyTerminal,
   isDisposed: () => boolean,
   onThemeChange: () => void,
 ): () => void {
@@ -180,18 +190,15 @@ export function bindGhosttyAppearance(
     if (ready) void ready.then(run)
     else run()
   }
-  const paintHost = () => {
-    el.style.backgroundColor = (terminalTheme.get() ?? XTERM_THEME).background ?? ""
-  }
-  paintHost()
+  paintGhosttyHost(el)
   loadFontsFor(terminalFontFamily.get() ?? FONT_FAMILY)
   void document.fonts?.ready.then(() => {
     if (!isDisposed()) repaintGhostty(gterm)
   })
 
   const offTheme = terminalTheme.subscribe(() => {
-    paintHost()
-    repaintGhostty(gterm)
+    paintGhosttyHost(el)
+    void gterm.setTheme(toGhosttyTheme((terminalTheme.get() ?? XTERM_THEME) as typeof XTERM_THEME)).catch(() => {})
     onThemeChange()
   })
   const offFontSize = terminalFontSize.subscribe(() => {

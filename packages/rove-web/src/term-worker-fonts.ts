@@ -1,4 +1,4 @@
-import type { BrowserTerminal, TerminalFontFace } from "@gespenst/core"
+import type { FontFacePayload, GhosttyTerminal } from "./ghostty/terminal.ts"
 import { NERD_SYMBOLS_FAMILY } from "./term-look.ts"
 
 const CSS_URL = /url\(\s*(?:"([^"]+)"|'([^']+)'|([^)\s]+))\s*\)/g
@@ -173,7 +173,7 @@ function faceKey(face: ResolvedWorkerFont): string {
 }
 
 export async function syncWorkerFonts(
-  gterm: BrowserTerminal,
+  gterm: GhosttyTerminal,
   familyStack: string,
   loaded: Set<string>,
   activeWeight?: number,
@@ -185,7 +185,7 @@ export async function syncWorkerFonts(
     if (loaded.has(key)) continue
     loaded.add(key)
     const loadOne = async () => {
-      const payload: TerminalFontFace = face.url
+      const payload: FontFacePayload = face.url
         ? {
             family: face.family,
             source: (await fetchFontBytes(face.url)).slice(0),
