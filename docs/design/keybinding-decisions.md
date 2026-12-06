@@ -8,6 +8,10 @@ reasoning is recorded so the next agent has the context.
 The user-facing vocabulary lives in [`../KEYBINDINGS.md`](../KEYBINDINGS.md).
 `F1` renders the live keymap and is authoritative over both.
 
+## PROPOSED: right `alt` for web dictation off macOS
+
+**2026-12-05 — owner request.** Off macOS, dictation moved from the right `ctrl` to the right `alt` (`KeyboardEvent.code` `AltRight`), the key right of the space bar, where the right `cmd` sits on a Mac: on Windows laptops the right `ctrl` is far or missing. Its keydown and keyup are kept from the browser so a tap does not focus the browser menu. On AltGr layouts Windows sends a `ctrl` keydown first; dictation ignores a bare `ctrl` there.
+
 ## PROPOSED: the right `cmd` (right `ctrl` off macOS) for web dictation
 
 **2026-12-05 — owner request.** Dictation moved from a bare `cmd` to the **right** `cmd` only (`KeyboardEvent.code` `MetaRight`, `ControlRight` off macOS): the owner uses the left one for many desktop shortcuts. It also works on the New session page, where the words go into the prompt and the key's grey hint and pill sit in the prompt box. Holding the right key no longer opens the hold-for-shortcuts guide; the left one still does.
