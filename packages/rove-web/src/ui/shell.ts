@@ -102,6 +102,8 @@ export const splitName = (rule: boolean, active: boolean, alert?: keyof typeof A
 
 export const TERM_SCROLLED =
   "absolute right-2.5 bottom-2.5 z-4 flex gap-3 rounded-sm border-hairline border-line bg-inset px-2.5 py-1 text-meta"
+export const TERM_DICTATE =
+  "absolute bottom-2.5 left-1/2 z-4 flex -translate-x-1/2 items-center gap-2 rounded-sm border-hairline border-line bg-inset px-2.5 py-1 text-meta"
 export const TERM_QUOTE = "absolute top-2.5 right-2.5 z-4"
 
 export const TERM_KEY_ROW = `mx-0.5 mb-1.5 keyboard:mb-0 hidden gap-2 keyboard:gap-0 overflow-x-auto scrollbar-none rounded-[14px] px-px py-0.5 touch:flex ${glass()}`

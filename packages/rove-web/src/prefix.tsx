@@ -204,7 +204,7 @@ export function runPrefixStroke(model: AppModel, stroke: string | readonly strin
 let holdTimer: number | null = null
 const HOLD_KEY = MAC_DESKTOP ? "Meta" : "Control"
 
-function cancelHold(): void {
+export function cancelHold(): void {
   if (holdTimer !== null) window.clearTimeout(holdTimer)
   holdTimer = null
   const state = hud.get()
