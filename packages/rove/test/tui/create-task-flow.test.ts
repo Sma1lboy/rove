@@ -385,4 +385,18 @@ describe("createTaskFlow — No folder", () => {
     expect(mockAddSavedRepo).not.toHaveBeenCalled()
     expect(createTask).not.toHaveBeenCalled()
   })
+
+  test("a non-git folder opens a session in that folder, with no worktree task and no saved project", async () => {
+    mockAddSavedRepo.mockClear()
+    const openScratch = vi.fn()
+    const { ctx, createTask } = makeCreateCtx({
+      promptNewTask: async () => ({ mode: "scratch", dir: "/home/u/Work", vendor: "claude", prompt: "hello" }),
+    })
+
+    await createTaskFlow({ ...ctx, openScratch })
+
+    expect(openScratch).toHaveBeenCalledWith("claude", "hello", { dir: "/home/u/Work" })
+    expect(mockAddSavedRepo).not.toHaveBeenCalled()
+    expect(createTask).not.toHaveBeenCalled()
+  })
 })

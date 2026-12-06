@@ -9,7 +9,7 @@ import type { VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
 import { defaultDaemonLogPath } from "@sma1lboy/rove-daemon/daemon/paths"
 import { shellScratchTasks } from "./terminal-tabs-shared"
 
-export type ScratchModelPick = { readonly model?: string; readonly modelEffort?: string }
+export type ScratchModelPick = { readonly model?: string; readonly modelEffort?: string; readonly dir?: string }
 
 export function useScratchShell(deps: {
   readonly orchestrator: RemoteOrchestrator
@@ -23,11 +23,11 @@ export function useScratchShell(deps: {
   const { orchestrator, enterTask, notifyError } = deps
 
   const openScratchShell = (vendor: VendorId | undefined, prompt?: string, pick?: ScratchModelPick): void => {
+    const { dir, ...modelPick } = pick ?? {}
     void orchestrator
       .openDirectoryTask({
-        dir: homedir(),
-        noProject: true,
-        ...(vendor ? { vendor, ...pick } : {}),
+        ...(dir ? { dir } : { dir: homedir(), noProject: true }),
+        ...(vendor ? { vendor, ...modelPick } : {}),
         ...(prompt?.trim() ? { title: deriveTitleFromPrompt(prompt) } : {}),
       })
       .then((task) => {

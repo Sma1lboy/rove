@@ -2,7 +2,12 @@ import { spawnSync } from "node:child_process"
 import * as fs from "node:fs"
 import * as os from "node:os"
 import * as path from "node:path"
-import { getCurrentBranch, listLocalBranches, validateRepoPath } from "@sma1lboy/rove-core/worktree/git-snapshot.ts"
+import {
+  getCurrentBranch,
+  isPlainFolder,
+  listLocalBranches,
+  validateRepoPath,
+} from "@sma1lboy/rove-core/worktree/git-snapshot.ts"
 import { afterAll, beforeAll, describe, expect, it, onTestFinished, vi } from "vitest"
 
 let root: string
@@ -47,6 +52,13 @@ describe("validateRepoPath", () => {
     const nonRepo = validateRepoPath(notRepo)
     expect(nonRepo).toContain("isn't a git repository")
     expect(nonRepo).toContain("git init")
+  })
+
+  it("tells a plain folder, which takes a session without a worktree, from a repo or a bad path", () => {
+    expect(isPlainFolder(notRepo)).toBe(true)
+    expect([repo, emptyRepo, subdir, plainFile, path.join(root, "missing"), ""].map(isPlainFolder)).toEqual(
+      Array(6).fill(false),
+    )
   })
 
   it("returns null for a usable git repo", () => {
