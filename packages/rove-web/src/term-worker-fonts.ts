@@ -2,6 +2,7 @@ import type { BrowserTerminal, TerminalFontFace } from "@gespenst/core"
 import { NERD_SYMBOLS_FAMILY } from "./term-look.ts"
 
 const CSS_URL = /url\(\s*(?:"([^"]+)"|'([^']+)'|([^)\s]+))\s*\)/g
+const WOFF2_URL = /url\(\s*(?:"([^"]+\.woff2[^"]*)"|'([^']+\.woff2[^']*)'|([^)\s]+\.woff2[^)\s]*))\s*\)/i
 
 function unquote(value: string): string {
   const trimmed = value.trim()
@@ -31,6 +32,35 @@ export function absolutizeCssUrls(src: string, baseHref: string): string {
       return `url("${raw}")`
     }
   })
+}
+
+export function primaryFontUrl(src: string, baseHref: string): string | null {
+  const woff2 = WOFF2_URL.exec(src)
+  const preferred = woff2?.[1] ?? woff2?.[2] ?? woff2?.[3]
+  if (preferred) {
+    try {
+      return new URL(preferred, baseHref).href
+    } catch {
+      return null
+    }
+  }
+  CSS_URL.lastIndex = 0
+  const any = CSS_URL.exec(src)
+  const raw = any?.[1] ?? any?.[2] ?? any?.[3]
+  if (!raw) return null
+  try {
+    return new URL(raw, baseHref).href
+  } catch {
+    return null
+  }
+}
+
+const LATIN_SUBSET_RE = /\bU\+0000\b|\bU\+0020\b|\bU\+0021\b/i
+
+export function isEssentialRange(family: string, unicodeRange?: string): boolean {
+  if (family.toLowerCase() === NERD_SYMBOLS_FAMILY.toLowerCase()) return true
+  if (!unicodeRange) return true
+  return LATIN_SUBSET_RE.test(unicodeRange)
 }
 
 export interface FontFaceRuleLike {
@@ -71,16 +101,34 @@ function readDocumentFontRules(baseHref: string): FontFaceRuleLike[] {
   return out
 }
 
+export interface ResolvedWorkerFont {
+  readonly family: string
+  readonly source: string
+  readonly url: string | null
+  readonly descriptors?: FontFaceDescriptors
+}
+
 export function collectWorkerFontFaces(
   familyStack: string,
   rules?: readonly FontFaceRuleLike[],
   baseHref = typeof window !== "undefined" ? window.location.href : "http://localhost/",
-): TerminalFontFace[] {
+  activeWeight?: number,
+): ResolvedWorkerFont[] {
   const wanted = parseFamilyNames(familyStack)
+  const wantedWeights = new Set(["400", "700", "normal", "bold"])
+  if (activeWeight) wantedWeights.add(String(activeWeight))
   const sourceRules = rules ?? readDocumentFontRules(baseHref)
-  const faces: TerminalFontFace[] = []
+  const faces: ResolvedWorkerFont[] = []
   for (const rule of sourceRules) {
     if (!wanted.has(rule.family.toLowerCase())) continue
+    if (!isEssentialRange(rule.family, rule.unicodeRange)) continue
+    if (
+      rule.family.toLowerCase() !== NERD_SYMBOLS_FAMILY.toLowerCase() &&
+      rule.weight &&
+      !wantedWeights.has(rule.weight.toLowerCase())
+    ) {
+      continue
+    }
     const descriptors: FontFaceDescriptors = {}
     if (rule.weight) descriptors.weight = rule.weight
     if (rule.style) descriptors.style = rule.style
@@ -88,30 +136,70 @@ export function collectWorkerFontFaces(
     faces.push({
       family: rule.family,
       source: absolutizeCssUrls(rule.src, rule.baseHref),
+      url: primaryFontUrl(rule.src, rule.baseHref),
       ...(Object.keys(descriptors).length > 0 ? { descriptors } : {}),
     })
   }
   return faces
 }
 
-function faceKey(face: TerminalFontFace): string {
+const fontBytesCache = new Map<string, Promise<ArrayBuffer>>()
+
+function fetchFontBytes(url: string): Promise<ArrayBuffer> {
+  let pending = fontBytesCache.get(url)
+  if (!pending) {
+    pending = fetch(url)
+      .then((res) => {
+        if (!res.ok) throw new Error(`font fetch ${res.status}`)
+        return res.arrayBuffer()
+      })
+      .catch((err) => {
+        fontBytesCache.delete(url)
+        throw err
+      })
+    fontBytesCache.set(url, pending)
+  }
+  return pending
+}
+
+export function preloadWorkerFonts(familyStack: string, activeWeight?: number): Promise<void> {
+  const faces = collectWorkerFontFaces(familyStack, undefined, undefined, activeWeight)
+  return Promise.allSettled(faces.filter((f) => f.url).map((f) => fetchFontBytes(f.url!))).then(() => undefined)
+}
+
+function faceKey(face: ResolvedWorkerFont): string {
   const d = face.descriptors
-  return `${face.family}|${typeof face.source === "string" ? face.source : "buf"}|${d?.weight ?? ""}|${d?.style ?? ""}|${d?.unicodeRange ?? ""}`
+  return `${face.family}|${face.url ?? face.source}|${d?.weight ?? ""}|${d?.style ?? ""}|${d?.unicodeRange ?? ""}`
 }
 
 export async function syncWorkerFonts(
   gterm: BrowserTerminal,
   familyStack: string,
   loaded: Set<string>,
+  activeWeight?: number,
 ): Promise<boolean> {
-  const faces = collectWorkerFontFaces(familyStack)
+  const faces = collectWorkerFontFaces(familyStack, undefined, undefined, activeWeight)
   const pending: Promise<void>[] = []
   for (const face of faces) {
     const key = faceKey(face)
     if (loaded.has(key)) continue
     loaded.add(key)
+    const loadOne = async () => {
+      const payload: TerminalFontFace = face.url
+        ? {
+            family: face.family,
+            source: (await fetchFontBytes(face.url)).slice(0),
+            ...(face.descriptors ? { descriptors: face.descriptors } : {}),
+          }
+        : {
+            family: face.family,
+            source: face.source,
+            ...(face.descriptors ? { descriptors: face.descriptors } : {}),
+          }
+      await gterm.loadFont(payload)
+    }
     pending.push(
-      gterm.loadFont(face).catch(() => {
+      loadOne().catch(() => {
         loaded.delete(key)
       }),
     )

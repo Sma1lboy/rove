@@ -12,12 +12,19 @@ const LEAVING_MAX_MS = 3000
 const ADOPT_WITHIN_MS = 100
 const REST_AFTER_MS = 30_000
 
-let preloaded = false
+let preloadedEngine: TermEngine | null = null
 
 export function preloadTerminal(): void {
-  if (preloaded || activeTermEngine() !== "xterm") return
-  preloaded = true
-  const warm = () => void import("./term-mount.ts").catch(() => {})
+  const engine = activeTermEngine()
+  if (preloadedEngine === engine) return
+  preloadedEngine = engine
+  const warm = () => {
+    if (activeTermEngine() === "ghostty") {
+      void import("./term-mount-ghostty.ts").then((m) => m.preloadGhosttyRuntime()).catch(() => {})
+    } else {
+      void import("./term-mount.ts").catch(() => {})
+    }
+  }
   if (typeof requestIdleCallback === "function") requestIdleCallback(warm, { timeout: 2500 })
   else window.setTimeout(warm, 800)
 }
