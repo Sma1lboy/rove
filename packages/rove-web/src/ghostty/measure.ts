@@ -18,14 +18,31 @@ export interface TerminalLayout {
 }
 
 const SAMPLE_CHARS = "W".repeat(32)
+const domCellCache = new Map<string, { readonly width: number; readonly height: number }>()
+let fontsHooked = false
+
+export function invalidateFontMeasureCache(): void {
+  domCellCache.clear()
+}
+
+function hookFontEvents(doc: Document): void {
+  if (fontsHooked) return
+  fontsHooked = true
+  doc.fonts?.addEventListener?.("loadingdone", () => domCellCache.clear())
+}
 
 function measureDomCell(
   doc: Document,
   family: string,
   sizePx: number,
   weight: string | number,
+  dpr: number,
 ): { readonly width: number; readonly height: number } | null {
   if (!doc.body) return null
+  hookFontEvents(doc)
+  const key = `${family}|${sizePx}|${weight}|${dpr}`
+  const cached = domCellCache.get(key)
+  if (cached) return cached
   const span = doc.createElement("span")
   span.textContent = SAMPLE_CHARS
   span.style.position = "absolute"
@@ -48,7 +65,10 @@ function measureDomCell(
   const width = ow > 0 ? ow / SAMPLE_CHARS.length : rect && rect.width > 0 ? rect.width / SAMPLE_CHARS.length : 0
   const height = oh > 0 ? oh : rect && rect.height > 0 ? Math.ceil(rect.height) : 0
   if (width <= 0 || height <= 0) return null
-  return { width, height }
+  const result = { width, height }
+  if (domCellCache.size >= 64) domCellCache.clear()
+  domCellCache.set(key, result)
+  return result
 }
 
 function measureCanvasCell(
@@ -72,7 +92,7 @@ export function measureTerminalLayout(root: HTMLElement, opts: FontMeasureOption
   const dpr = Math.max(1, globalThis.devicePixelRatio || 1)
   const doc = root.ownerDocument ?? document
   const base =
-    measureDomCell(doc, opts.fontFamily, opts.fontSizePx, opts.fontWeight) ??
+    measureDomCell(doc, opts.fontFamily, opts.fontSizePx, opts.fontWeight, dpr) ??
     measureCanvasCell(doc, opts.fontFamily, opts.fontSizePx, opts.fontWeight)
 
   const charWidth = Math.max(1, Math.floor(base.width * dpr))

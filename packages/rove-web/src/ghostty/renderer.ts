@@ -220,6 +220,9 @@ export class GhosttyRenderer {
     ctx.textAlign = "left"
     const yOffset = Math.round((m.cellHeight - m.charHeight) / 2)
     const letterPad = Math.floor(m.letterSpacing / 2)
+    let lastFill = ""
+    let lastAlpha = -1
+    let lastFont = ""
 
     for (const row of frame.viewportRows) {
       if (!damage.has(row.y)) continue
@@ -239,6 +242,9 @@ export class GhosttyRenderer {
         ) {
           continue
         }
+        const decorated = cell.style.underline > 0 || cell.style.strikethrough || cell.style.overline
+        if (cell.text === " " && !decorated) continue
+
         const selected = Boolean(row.selection && cell.x >= row.selection.start && cell.x < row.selection.end)
         const fg = effectiveForeground(
           cell,
@@ -251,27 +257,39 @@ export class GhosttyRenderer {
         const cellX = cell.x * m.cellWidth
         const cellW = spanCols * m.cellWidth
 
-        ctx.fillStyle = colorCss(fg)
-        ctx.globalAlpha = cell.style.faint ? DIM_OPACITY : 1
+        const fill = colorCss(fg)
+        if (fill !== lastFill) {
+          ctx.fillStyle = fill
+          lastFill = fill
+        }
+        const alpha = cell.style.faint ? DIM_OPACITY : 1
+        if (alpha !== lastAlpha) {
+          ctx.globalAlpha = alpha
+          lastAlpha = alpha
+        }
+
+        if (cell.text === " ") {
+          drawDecoration(ctx, cell, cellX, rowY, cellW, m)
+          continue
+        }
 
         if (drawCustomGlyph(ctx, cell.text, cell.x, row.y, m)) {
-          if (cell.style.underline > 0 || cell.style.strikethrough || cell.style.overline) {
-            drawDecoration(ctx, cell, cellX, rowY, cellW, m)
-          }
+          if (decorated) drawDecoration(ctx, cell, cellX, rowY, cellW, m)
           continue
         }
 
         const italic = cell.style.italic ? "italic " : ""
         const weight = cell.style.bold ? m.fontWeightBold : m.fontWeight
         const font = `${italic}${weight} ${m.fontSize}px ${m.fontFamily}`
-        if (ctx.font !== font) ctx.font = font
+        if (font !== lastFont) {
+          ctx.font = font
+          lastFont = font
+        }
         ctx.fillText(cell.text, cellX + letterPad, baseline)
 
-        if (cell.style.underline > 0 || cell.style.strikethrough || cell.style.overline) {
-          drawDecoration(ctx, cell, cellX, rowY, cellW, m)
-        }
+        if (decorated) drawDecoration(ctx, cell, cellX, rowY, cellW, m)
       }
     }
-    ctx.globalAlpha = 1
+    if (lastAlpha !== 1) ctx.globalAlpha = 1
   }
 }

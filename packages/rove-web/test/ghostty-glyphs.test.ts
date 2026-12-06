@@ -103,6 +103,37 @@ describe("procedural block & powerline glyphs", () => {
     }
   })
 
+  test("uses CanvasPattern fast path for shade blocks when supported", () => {
+    const mock = makeMockCtx()
+    let patternsCreated = 0
+    const fakePattern = { kind: "pattern" } as unknown as CanvasPattern
+    const origOffscreen = globalThis.OffscreenCanvas
+    ;(globalThis as unknown as { OffscreenCanvas: unknown }).OffscreenCanvas = class {
+      constructor(
+        public width: number,
+        public height: number,
+      ) {}
+      getContext() {
+        return { fillStyle: "", fillRect() {} }
+      }
+    }
+    ;(mock.ctx as unknown as { createPattern: () => CanvasPattern }).createPattern = () => {
+      patternsCreated++
+      return fakePattern
+    }
+    try {
+      drawBlockOrPowerlineGlyph(mock.ctx, 0x2591, 10, 20, 11, 28, 1.25)
+      drawBlockOrPowerlineGlyph(mock.ctx, 0x2592, 21, 20, 11, 28, 1.25)
+      drawBlockOrPowerlineGlyph(mock.ctx, 0x2593, 32, 20, 11, 28, 1.25)
+      drawBlockOrPowerlineGlyph(mock.ctx, 0x2592, 43, 20, 11, 28, 1.25)
+      expect(patternsCreated).toBe(3)
+      expect(mock.rects).toHaveLength(4)
+      expect(mock.ctx.fillStyle).toBe("#ffffff")
+    } finally {
+      ;(globalThis as unknown as { OffscreenCanvas: unknown }).OffscreenCanvas = origOffscreen
+    }
+  })
+
   test("draws powerline separators U+E0B0-U+E0B7 and ignores regular text", () => {
     for (const code of [0xe0b0, 0xe0b1, 0xe0b2, 0xe0b3, 0xe0b4, 0xe0b5, 0xe0b6, 0xe0b7]) {
       const mock = makeMockCtx()
