@@ -455,6 +455,13 @@ shortcut around it silently measures nothing.
 
 What actually works:
 
+- **Read and drive the TUI over the PTY sidecar.** With `/harness?run=<id>`
+  open (tab `visual-<id>`), `GET /pty/screen?tab=visual-<id>` returns the
+  visible rows as text plus `cols`, `rows` and `cursor`, and `POST /pty/keys`
+  with `{"tab","data"}` writes raw bytes: `"\u0001h"` is `C-a` `h`, and
+  `"\u001b[<0;3;20M\u001b[<0;3;20m"` clicks column 3, row 20. Send
+  `Authorization: Bearer <home>/.rove/web-token`. The page must stay open,
+  since closing it starts the detach grace that kills the tab.
 - **Drive keys through the browser.** Chrome MCP over HTTP works even when a
   tool session has expired — `initialize`, keep the `mcp-session-id` header,
   then `tools/call`. Read the screen from `.xterm-rows`, and send keys by

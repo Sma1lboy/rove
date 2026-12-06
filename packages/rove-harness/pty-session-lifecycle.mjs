@@ -56,6 +56,7 @@ export function createPtySessionManager({
   detachGraceMs = DEFAULT_DETACH_GRACE_MS,
   backpressure = DEFAULT_BACKPRESSURE,
   createCast = null,
+  createScreen = null,
 }) {
   const sessions = new Map()
   const pendingSpawns = new Map()
@@ -141,10 +142,12 @@ export function createPtySessionManager({
       drainTimer: null,
       detachTimer: null,
       cast,
+      screen: createScreen ? createScreen({ cols, rows }) : null,
     }
     pty.onData((data) => {
       entry.scrollback.push(data)
       entry.cast?.output(data)
+      entry.screen?.output(data)
       for (const ws of entry.sockets) {
         if (ws.readyState === ws.OPEN) ws.send(data)
       }
@@ -152,6 +155,7 @@ export function createPtySessionManager({
     })
     pty.onExit(() => {
       clearDrainTimer(entry)
+      entry.screen?.dispose()
       for (const ws of entry.sockets) {
         if (ws.readyState === ws.OPEN) ws.close(1000, "engine exited")
       }
@@ -214,6 +218,7 @@ export function createPtySessionManager({
     safePty(tabId, entry, (pty) => {
       pty.resize(cols, rows)
       entry.cast?.resize(cols, rows)
+      entry.screen?.resize(cols, rows)
     })
   }
 
@@ -256,6 +261,7 @@ export function createPtySessionManager({
     clearDrainTimer(entry)
     clearDetachTimer(entry)
     sessions.delete(tabId)
+    entry.screen?.dispose()
     try {
       terminatePty(entry.pty)
     } catch {
@@ -276,6 +282,17 @@ export function createPtySessionManager({
     const pasteDelay = spawned ? submitDelays.spawnedPasteMs : submitDelays.existingPasteMs
     schedulePaste(target, text, pasteDelay)
     return { sent: true, spawned }
+  }
+
+  function sendKeys(tabId, data) {
+    const entry = sessions.get(tabId)
+    if (!entry) return false
+    safePty(tabId, entry, (pty) => pty.write(data))
+    return true
+  }
+
+  function readScreen(tabId) {
+    return sessions.get(tabId)?.screen?.snapshot() ?? null
   }
 
   function markCast(tabId, label) {
@@ -303,6 +320,8 @@ export function createPtySessionManager({
     closeSession,
     ensureSession,
     sendText,
+    sendKeys,
+    readScreen,
     markCast,
     takeCast,
     shutdown,
