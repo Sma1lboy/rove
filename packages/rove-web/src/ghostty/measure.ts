@@ -133,6 +133,11 @@ export function measureTerminalLayout(root: HTMLElement, opts: FontMeasureOption
   }
 }
 
+export function fitTerminalLayout(root: HTMLElement, opts: FontMeasureOptions): TerminalLayout | null {
+  const box = root.getBoundingClientRect()
+  return box.width > 0 && box.height > 0 ? measureTerminalLayout(root, opts, true) : null
+}
+
 export function sameRenderMetrics(a: RenderMetrics, b: RenderMetrics): boolean {
   return (
     a.width === b.width &&
