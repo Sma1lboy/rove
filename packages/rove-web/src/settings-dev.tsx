@@ -5,6 +5,7 @@ import { t } from "./i18n/index.ts"
 import { type PrefKey, type Prefs, setPref, usePrefs } from "./prefs.ts"
 import { ts } from "./settings-copy.ts"
 import { Group, Row, Toggle } from "./settings-rows.tsx"
+import { VoiceTakes } from "./settings-voice-takes.tsx"
 import { toast } from "./ui.ts"
 import { Button } from "./ui/button.tsx"
 import { CONFIRM_INLINE, SETTINGS_ACTIONS } from "./ui/settings.ts"
@@ -89,6 +90,7 @@ export function DevSection({ client }: { client: BridgeClient }) {
         {ask("restart", ts("dev.restart"), t("prefs.restartHint"), t("prefs.restartButton"), false)}
         {ask("reset", ts("dev.reset"), t("prefs.resetHint"), t("prefs.resetButton"), true)}
       </Group>
+      <VoiceTakes client={client} />
     </>
   )
 }

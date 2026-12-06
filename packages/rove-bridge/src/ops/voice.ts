@@ -98,15 +98,15 @@ export async function voiceHealth(): Promise<VoiceHealth> {
   }
 }
 
-async function post(path: string, payload: unknown): Promise<Record<string, unknown>> {
+async function post(path: string, payload?: unknown): Promise<Record<string, unknown>> {
   const token = voiceToken()
   if (!token) throw new BridgeError("VOICE_DOWN", "the voice sidecar has never run on this host")
   let res: Response
   try {
     res = await fetch(`http://127.0.0.1:${voicePort()}${path}`, {
-      method: "POST",
+      method: payload === undefined ? "GET" : "POST",
       headers: { "content-type": "application/json", "x-voice-token": token },
-      body: JSON.stringify(payload),
+      ...(payload === undefined ? {} : { body: JSON.stringify(payload) }),
       signal: AbortSignal.timeout(TIMEOUT_MS),
     })
   } catch {
@@ -290,6 +290,16 @@ export const voiceOps: OpTable = {
         void sendTake(a, ctx, prefix.trim())
       }
       return { accepted: true }
+    },
+  },
+  "voice.takes": {
+    kind: "read",
+    destructive: false,
+    wraps:
+      "GET :8791/takes of scripts/voice/asr_server.py: the sidecar's last 30 finished takes, newest first, with the text after each stage (raw, simplified, vocab, phonetic, polish, casing); kept in the sidecar's memory only",
+    async run() {
+      const body = await post("/takes")
+      return { takes: Array.isArray(body.takes) ? body.takes : [] }
     },
   },
   "voice.learn": {
