@@ -5,7 +5,7 @@ import { ChipPopover, ChoiceMenu } from "./new-session-menus.tsx"
 import { SHELL } from "./new-session-shell.ts"
 import { type Choice, engineChipLabel, modelChipLabel, toggleEngine } from "./new-session.ts"
 import { Button } from "./ui/button.tsx"
-import { CHECK, CLIP, ICON, RULE, TIGHT_MARK, TIGHT_WORD, rowClass } from "./ui/composer.ts"
+import { CLIP, ICON, RULE, TIGHT_MARK, TIGHT_WORD, rowClass } from "./ui/composer.ts"
 import { EngineIcon, type EngineIconData } from "./ui/engine-icon.tsx"
 
 interface EngineRow {
@@ -100,7 +100,6 @@ export function EngineChip(props: {
                   data-field="compare-engines"
                   onClick={() => picks.setComparing(!picks.comparing)}
                 >
-                  <span className={CHECK} />
                   {t(picks.comparing ? "compare.oneEngine" : "compare.severalEngines")}
                 </Button>
               </>

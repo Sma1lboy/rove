@@ -5,6 +5,7 @@ import { splitRepoRow, stripTrailingSlash } from "./new-task-paths.ts"
 import { Button } from "./ui/button.tsx"
 import {
   CHECK,
+  CHECK_AFTER,
   CLIP_HEAD,
   DIM,
   EMPTY_NOTE,
@@ -193,9 +194,13 @@ export function FolderBrowser(props: {
                 onMouseMove={() => setCursor(i)}
                 onClick={(e) => open(row.key, withAdd(e))}
               >
-                <span className={CHECK}>{checked && <Mark is="check" />}</span>
                 <span className={NAME}>{row.text}</span>
                 {row.dim && <span className={`${DIM} text-muted`}>{row.dim}</span>}
+                {checked && (
+                  <span className={row.dim ? CHECK_AFTER : CHECK} aria-hidden="true">
+                    <Mark is="check" />
+                  </span>
+                )}
               </Button>
             </Fragment>
           )
