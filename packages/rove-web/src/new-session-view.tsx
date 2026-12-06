@@ -49,11 +49,18 @@ import { formatStartsAt } from "./schedule-start.ts"
 import { useStore } from "./store.ts"
 import { rememberPreferredEngine, useEngineChoice } from "./task-dialogs.tsx"
 import { type NewSessionStart, newSession, startNewTask, startNewUngrouped, toast } from "./ui.ts"
-import { buttonClass } from "./ui/button.tsx"
 import * as C from "./ui/composer.ts"
 import { useGrow } from "./ui/grow.ts"
 import { FIELD } from "./ui/link-badge.ts"
-import { CardMicFace, ClipGlyph, DropHint, SendButton, composerAttach, composerHold } from "./ui/term-composer.tsx"
+import {
+  CardMicFace,
+  CardTake,
+  ClipGlyph,
+  DropHint,
+  SendButton,
+  composerAttach,
+  composerHold,
+} from "./ui/term-composer.tsx"
 import { useTightBar } from "./ui/tight-bar.ts"
 import { DictationButton, talksFirst, useVoiceHosted } from "./voice/dictation-button.tsx"
 
@@ -105,6 +112,7 @@ export function NewSessionView({ model, seed }: { model: AppModel; seed: NewSess
   const area = useRef<HTMLTextAreaElement>(null)
   const grow = useGrow(prompt, area)
   const voiceHosted = useVoiceHosted(model.client)
+  const [listening, setListening] = useState(false)
 
   const talks = isTouch() && voiceHosted === true
   const at_ = useRemoteTarget(model, { machine: seed.machine, repo: seed.repo }, choice)
@@ -325,7 +333,9 @@ export function NewSessionView({ model, seed }: { model: AppModel; seed: NewSess
               className={`${C.PROMPT} ${FIELD}`}
               rows={4}
               spellCheck={false}
-              placeholder={t(sh.on ? "newSession.shellPlaceholder" : "newSession.placeholder")}
+              placeholder={t(
+                listening ? "voice.listening" : sh.on ? "newSession.shellPlaceholder" : "newSession.placeholder",
+              )}
               value={prompt}
               disabled={busy}
               {...badges.field}
@@ -344,6 +354,7 @@ export function NewSessionView({ model, seed }: { model: AppModel; seed: NewSess
                 <ClipGlyph />
               </AttachPicker>
             )}
+            {!talks && <span className={C.GROW} />}
             <DictationButton
               client={model.client}
               context={() => ({
@@ -351,18 +362,20 @@ export function NewSessionView({ model, seed }: { model: AppModel; seed: NewSess
               })}
               onText={(text) => badges.insert(text, !talks)}
               disabled={busy}
-              look={talks ? composerHold : C.cardIcon}
+              look={talks ? composerHold : (recording) => (recording ? C.cardKey() : C.cardIcon())}
               idle={talks ? t("voice.hold") : undefined}
               face={(state) => (
                 <CardMicFace state={state} hold={talks} idle={t("voice.hold")} working={t("voice.working")} />
               )}
+              before={
+                talks
+                  ? undefined
+                  : (state, cancel) => <CardTake state={state} cancel={t("voice.cancel")} onCancel={cancel} />
+              }
+              onRecording={setListening}
             />
-            {!talks && <span className={C.GROW} />}
-            {talks && <SendButton label={t("newSession.start")} disabled={busy || !(prompt.trim() || sh.on)} />}
-            {!talks && (
-              <button type="submit" className={buttonClass()} disabled={busy}>
-                {t("newSession.start")}
-              </button>
+            {!(listening && !talks) && (
+              <SendButton label={t("newSession.start")} disabled={busy || !(prompt.trim() || sh.on)} card={!talks} />
             )}
           </div>
         </div>

@@ -1,4 +1,4 @@
-import { IconArrowUp, IconMicrophone, IconPaperclip } from "@tabler/icons-react"
+import { IconArrowUp, IconCheck, IconMicrophone, IconPaperclip, IconX } from "@tabler/icons-react"
 import {
   type ChangeEvent,
   type ClipboardEvent,
@@ -11,6 +11,7 @@ import {
   useState,
 } from "react"
 import type { DictationFace } from "../voice/dictation-button.tsx"
+import { cardKey } from "./composer.ts"
 import { Dots } from "./dots.tsx"
 import { PRESS, SQUARE, glass } from "./glass.ts"
 import { GROW, useGrow } from "./grow.ts"
@@ -52,9 +53,17 @@ export function ClipGlyph() {
   return <IconPaperclip className={GLYPH} aria-hidden="true" />
 }
 
-export function SendButton(props: { label: string; disabled: boolean }) {
+const CARD_SEND =
+  "flex size-7 flex-none items-center justify-center rounded-sm narrow:size-11 narrow:rounded-[12px] bg-accent text-paper transition-[scale] duration-150 active:scale-95 disabled:bg-hover disabled:text-muted motion-reduce:transition-none motion-reduce:active:scale-none"
+
+export function SendButton(props: { label: string; disabled: boolean; card?: boolean }) {
   return (
-    <button type="submit" className={send(!props.disabled)} title={props.label} disabled={props.disabled}>
+    <button
+      type="submit"
+      className={props.card ? CARD_SEND : send(!props.disabled)}
+      title={props.label}
+      disabled={props.disabled}
+    >
       <span className="sr-only">{props.label}</span>
       <IconArrowUp className={GLYPH} aria-hidden="true" />
     </button>
@@ -234,8 +243,27 @@ export function MicFace({ state }: { state: DictationFace }) {
 }
 
 export function CardMicFace(props: { state: DictationFace; hold: boolean; idle: string; working: string }) {
-  if (!props.hold) return <MicFace state={props.state} />
-  return <HoldFace state={props.state} idle={props.idle} working={props.working} />
+  if (props.hold) return <HoldFace state={props.state} idle={props.idle} working={props.working} />
+  if (props.state.phase === "recording") return <IconCheck className={GLYPH} aria-hidden="true" />
+  if (props.state.phase === "transcribing") return <Dots />
+  return <IconMicrophone className={GLYPH} aria-hidden="true" />
+}
+
+export function CardTake(props: { state: DictationFace; cancel: string; onCancel: () => void }) {
+  if (props.state.phase !== "recording") return null
+  return (
+    <>
+      <span className="flex w-28 flex-none text-muted">
+        <Wave level={props.state.level} seconds={props.state.seconds} />
+      </span>
+      {!props.state.held && (
+        <button type="button" className={cardKey()} title={props.cancel} onClick={props.onCancel}>
+          <span className="sr-only">{props.cancel}</span>
+          <IconX className={GLYPH} aria-hidden="true" />
+        </button>
+      )}
+    </>
+  )
 }
 
 export function TermComposerBar(props: {
