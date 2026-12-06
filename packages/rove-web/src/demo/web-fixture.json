@@ -78,6 +78,7 @@
       "scrollbackRows": 1000,
       "termEngine": "ghostty",
       "termEngineNoticeSeen": true,
+      "settingsStyle": "window",
       "worktreeCustom": "",
       "shell": "",
       "tabStrip": "never",
@@ -115,6 +116,7 @@
         "max": 100000
       },
       "termEngine": ["ghostty", "xterm"],
+      "settingsStyle": ["window", "page"],
       "tabStrip": ["always", "multipleOnly", "never"],
       "usageShow": ["used", "left"],
       "prefixTap": ["local", "guide"],

@@ -48,6 +48,7 @@ export interface Prefs {
   readonly scrollbackRows: number
   readonly termEngine: "xterm" | "ghostty"
   readonly termEngineNoticeSeen: boolean
+  readonly settingsStyle: "window" | "page"
   readonly worktreeCustom: string
   readonly shell: string
   readonly tabStrip: "always" | "multipleOnly" | "never"
@@ -157,6 +158,7 @@ const DEFAULTS: Prefs = {
   scrollbackRows: 1000,
   termEngine: "ghostty",
   termEngineNoticeSeen: true,
+  settingsStyle: "window",
   worktreeCustom: "",
   shell: "",
   tabStrip: "never",
