@@ -119,7 +119,7 @@ export function CollapsedRail(props: CollapsedRailProps) {
   const sections = useRailSections(props)
   const width = COLLAPSED_RAIL_WIDTH[props.style]
   return (
-    <box width={width} flexShrink={0} flexDirection="column" backgroundColor={theme.backgroundPanel}>
+    <box width={width} flexShrink={0} flexDirection="column" backgroundColor={theme.backgroundPanel} paddingTop={1}>
       {sections.map((section) => (
         <Fragment key={section.key}>
           <text fg={theme.textMuted} attributes={TextAttributes.BOLD} wrapMode="none" flexShrink={0}>
