@@ -1,6 +1,7 @@
 import { useRenderer } from "@opentui/react"
 import type { RemoteOrchestrator } from "@sma1lboy/rove-client/client/remote-orchestrator.ts"
 import { userFacingErrorMessage } from "@sma1lboy/rove-core/lib/error-message.ts"
+import { listMachines } from "@sma1lboy/rove-core/machines/registry.ts"
 import type { Task } from "@sma1lboy/rove-core/types/task.ts"
 import { workspaceCapabilities } from "@sma1lboy/rove-daemon/workspace"
 import { copyTextToSystemClipboard } from "../../tui/lib/clipboard-copy"
@@ -176,6 +177,15 @@ export function useWorkspaceTaskActions(deps: WorkspaceTaskActionDeps): Workspac
             t("tasks.archive.busyBody", { title }),
             t("common.cancel"),
             t("tasks.archive.busyConfirm"),
+          ).then((ok: unknown) => ok === true),
+        ownedSandbox: (taskId) => listMachines().find((m) => m.sandbox?.owner === taskId)?.alias,
+        confirmSandbox: (title, machine) =>
+          DialogConfirm.show(
+            dialog,
+            t("tasks.confirm.archiveSandboxTitle", { title }),
+            t("tasks.confirm.archiveSandboxBody", { machine }),
+            t("common.cancel"),
+            t("tasks.confirm.archiveSandboxConfirm"),
           ).then((ok: unknown) => ok === true),
         pickChildren: (title, count) =>
           DialogChoice.show<"promote" | "cascade">(dialog, {
