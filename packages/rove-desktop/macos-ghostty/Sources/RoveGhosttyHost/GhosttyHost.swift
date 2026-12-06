@@ -294,20 +294,29 @@ private func makeGhosttyConfig(
     if let bg = bgHex, bg.count == 7, bg.first == "#" {
         lines.append("background = \(bg)")
     }
-    if let pJson = paletteJson,
-       let pData = pJson.data(using: .utf8),
-       let arr = try? JSONSerialization.jsonObject(with: pData) as? [String]
+    let isHex = { (hex: String?) -> Bool in hex?.count == 7 && hex?.first == "#" }
+    // The palette slot carries either the 16 ANSI colors or an object with them and the cursor look.
+    let parsed = paletteJson.flatMap { $0.data(using: .utf8) }.flatMap { try? JSONSerialization.jsonObject(with: $0) }
+    let look = parsed as? [String: Any] ?? [:]
+    for (idx, hex) in ((parsed as? [String]) ?? (look["palette"] as? [String]) ?? []).prefix(16).enumerated()
+        where isHex(hex)
     {
-        for (idx, hex) in arr.prefix(16).enumerated() where hex.count == 7 && hex.first == "#" {
-            lines.append("palette = \(idx)=\(hex)")
-        }
+        lines.append("palette = \(idx)=\(hex)")
     }
+    if let cursor = look["cursor"] as? String, isHex(cursor) {
+        lines.append("cursor-color = \(cursor)")
+    }
+    if let selection = look["selection"] as? String, isHex(selection) {
+        lines.append("selection-background = \(selection)")
+    }
+    let cursorStyle = look["cursorStyle"] as? String ?? "bar"
+    lines.append("cursor-style = \(["block", "bar", "underline"].contains(cursorStyle) ? cursorStyle : "bar")")
+    lines.append("cursor-style-blink = \((look["cursorBlink"] as? Bool) ?? true)")
     let limitBytes = max(10_000_000, min(200_000_000, max(scrollbackRows, 1000) * 1024))
     lines.append("scrollback-limit = \(limitBytes)")
     lines.append("clipboard-read = deny")
-    lines.append("clipboard-write = deny")
-    lines.append("cursor-style = bar")
-    lines.append("cursor-style-blink = true")
+    lines.append("clipboard-write = allow")
+    lines.append("clipboard-paste-protection = false")
     lines.append("window-padding-x = 6")
     lines.append("window-padding-y = 4")
     lines.append("macos-option-as-alt = true")
@@ -378,9 +387,12 @@ private let ghosttyActionCb: ghostty_runtime_action_cb = { _, target, action in
         ])
         return true
     case GHOSTTY_ACTION_SELECTION_CHANGED:
-        if target.tag == GHOSTTY_TARGET_SURFACE, let s = target.target.surface {
-            let hasSel = ghostty_surface_has_selection(s)
-            bus.emitEvent(["id": surfaceId, "action": "selection", "selected": hasSel])
+        // libghostty raises this while it holds the surface lock that has_selection takes: ask after it returns.
+        let id = surfaceId
+        DispatchQueue.main.async {
+            MainActor.assumeIsolated {
+                GhosttyHost.shared.reportSelection(id: id)
+            }
         }
         return true
     case GHOSTTY_ACTION_MOUSE_SHAPE:
@@ -748,6 +760,11 @@ final class GhosttyHost {
         return action.withCString { cstr in
             ghostty_surface_binding_action(surf, cstr, UInt(action.utf8.count))
         }
+    }
+
+    func reportSelection(id: String) {
+        guard let surf = surfaces[id]?.surface else { return }
+        bus.emitEvent(["id": id, "action": "selection", "selected": ghostty_surface_has_selection(surf)])
     }
 
     func getSelection(id: String) -> String {

@@ -1,6 +1,7 @@
 import { type CyclePaneId, nextFocusedPane } from "@sma1lboy/rove-client/keys/keybinding-gates.ts"
+import { TERMINAL_INPUT } from "./term-focus.ts"
 
-const ACTIVE_TERMINAL = ".split-leaf.is-active textarea.xterm-helper-textarea"
+const ACTIVE_TERMINAL = `.split-leaf.is-active :is(${TERMINAL_INPUT})`
 
 const PANES: Record<CyclePaneId, readonly [string, string]> = {
   sidebar: [".rail", ".rail"],

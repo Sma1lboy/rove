@@ -9,6 +9,10 @@ export interface DesktopTerminalAppearance {
   readonly fontSize: number
   readonly scrollback: number
   readonly palette?: readonly string[]
+  readonly cursor?: string
+  readonly selection?: string
+  readonly cursorStyle?: "block" | "bar" | "underline"
+  readonly cursorBlink?: boolean
 }
 
 export interface DesktopTerminalKeyEvent {
@@ -23,7 +27,16 @@ export interface DesktopTerminalKeyEvent {
 
 export interface DesktopTerminalEvent {
   readonly id: string
-  readonly action: "size" | "scrollbar" | "selection" | "cursor" | "title" | "bell" | "notice" | "exit"
+  readonly action:
+    | "size"
+    | "scrollbar"
+    | "selection"
+    | "cursor"
+    | "title"
+    | "bell"
+    | "notice"
+    | "exit"
+    | "clipboardWrite"
   readonly cols?: number
   readonly rows?: number
   readonly total?: number
@@ -32,6 +45,7 @@ export interface DesktopTerminalEvent {
   readonly selected?: boolean
   readonly cursor?: string
   readonly title?: string
+  readonly text?: string
   readonly code?: number | null
   readonly notice?:
     | { readonly kind: "none" }

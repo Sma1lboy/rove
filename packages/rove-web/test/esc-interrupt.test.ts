@@ -39,8 +39,10 @@ describe("who holds focus", () => {
     expect(focusOwner(element("BUTTON"))).toBe("loose")
   })
 
-  test("xterm's helper textarea is the terminal, not a field", () => {
+  test("every terminal renderer's hidden textarea is the terminal, not a field", () => {
     expect(focusOwner(element("TEXTAREA", [".xterm"]))).toBe("terminal")
+    expect(focusOwner(element("TEXTAREA", [".gespenst"]))).toBe("terminal")
+    expect(focusOwner(element("TEXTAREA", ["[data-native-ghostty]"]))).toBe("terminal")
     expect(focusOwner(element("TEXTAREA"))).toBe("field")
     expect(focusOwner(element("INPUT"))).toBe("field")
     expect(focusOwner(element("DIV", [], true))).toBe("field")

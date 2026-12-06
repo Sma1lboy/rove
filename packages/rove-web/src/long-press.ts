@@ -1,6 +1,8 @@
+import { TERMINAL } from "./term-focus.ts"
+
 const HOLD_MS = 500
 const SLOP_PX = 10
-const NATIVE = "input, textarea, select, [contenteditable], .xterm"
+const NATIVE = `input, textarea, select, [contenteditable], ${TERMINAL}`
 const RELEASE = ["mousedown", "mouseup", "click", "contextmenu"] as const
 
 export function longPressOpensMenus(): void {

@@ -1,0 +1,5 @@
+---
+"@sma1lboy/rove": patch
+---
+
+[web] Rove Desktop's native terminal on macOS no longer freezes the app when you drag to select text, and a click in it keeps the keyboard there. Pasting several lines into a program without bracketed paste (`cat`, a REPL) goes through instead of being dropped; a program's own copy (OSC 52) reaches the clipboard; Ctrl+C with a selection copies it and Ctrl+V pastes a clipboard image, as in the web terminal. The numeric keypad's Enter works, a drag that ends outside the terminal stops selecting, holding ⌘ over a URL shows it as a link, and each terminal query gets one answer, not two. After the bridge or the PTY host restarts, the terminal attaches again by itself. It follows the cursor shape, blink, cursor color and selection color from Settings, and a font size change. With the keyboard in the Ghostty terminal (native or in the browser), F5, the scroll shortcuts, pane cycling and Esc-to-interrupt act as they do with xterm.js: the app used to treat that terminal as a plain text field.

@@ -1,5 +1,6 @@
-import { clipboard, shell } from "electron"
+import { shell } from "electron"
 import { isSafeExternalUrl } from "./browser-protocol"
+import { withoutHostAnswered } from "./ghostty-replies"
 import type { NativeTerminalEvent } from "./ghostty-types"
 
 export interface NativeEventSink {
@@ -21,7 +22,7 @@ export function dispatchNativeGhosttyEvent(json: string, sink: NativeEventSink):
   if (!id || !action) return
   if (action === "input" && typeof ev.dataBase64 === "string") {
     if (!sink.isSurfaceLive(id)) return
-    const text = Buffer.from(ev.dataBase64, "base64").toString("utf8")
+    const text = withoutHostAnswered(Buffer.from(ev.dataBase64, "base64").toString("utf8"))
     if (text.length > 0) sink.onInput(id, text)
     return
   }
@@ -46,7 +47,8 @@ export function dispatchNativeGhosttyEvent(json: string, sink: NativeEventSink):
     if (isSafeExternalUrl(ev.url)) void shell.openExternal(ev.url)
     return
   }
-  if (action === "clipboardWrite" && typeof ev.text === "string") return void clipboard.writeText(ev.text)
+  if (action === "clipboardWrite" && typeof ev.text === "string")
+    return void sink.emit({ id, action: "clipboardWrite", text: ev.text })
   if (action === "bell") return void sink.emit({ id, action: "bell" })
   if (action === "title" && typeof ev.title === "string") sink.emit({ id, action: "title", title: ev.title })
 }

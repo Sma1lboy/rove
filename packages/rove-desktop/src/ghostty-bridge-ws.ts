@@ -2,6 +2,7 @@ export interface BridgeStreamCallbacks {
   readonly onData: (stream: string, dataBase64: string) => void
   readonly onReset: (stream: string, replayBase64: string) => void
   readonly onExit: (stream: string, code: number | null) => void
+  readonly onClose: () => void
 }
 
 function extractBridgeAuth(bridgeUrl: string): { wsUrl: string; token: string | null } {
@@ -64,6 +65,7 @@ export class GhosttyBridgeWs {
       }
       ws.onmessage = (ev) => this.handleMessage(String(ev.data))
       ws.onclose = () => {
+        const lost = this.ws === ws && this.open
         if (this.ws === ws) {
           this.ws = null
           this.open = false
@@ -71,6 +73,7 @@ export class GhosttyBridgeWs {
         for (const p of this.pending.values()) p.reject(new Error("NOT_CONNECTED"))
         this.pending.clear()
         done(false)
+        if (lost) this.callbacks.onClose()
       }
       ws.onerror = () => done(false)
     })

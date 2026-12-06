@@ -70,6 +70,16 @@ export function handleGhosttyPaste(
   }
   e.preventDefault()
   e.stopPropagation()
+  pasteGhosttyClipboardImage(client, taskId, surfaceId, bridge, refocus)
+}
+
+export function pasteGhosttyClipboardImage(
+  client: BridgeClient,
+  taskId: string,
+  surfaceId: string,
+  bridge: DesktopTerminalBridge | null,
+  refocus: () => void,
+): void {
   void readClipboardFiles()
     .then((clipFiles) => {
       if (clipFiles.length === 0) toast(t("layout.pasteNoImage"), "error")
