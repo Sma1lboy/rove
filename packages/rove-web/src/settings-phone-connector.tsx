@@ -8,7 +8,9 @@ import type { AppModel } from "./model.ts"
 import { phoneLabel } from "./phone-label.ts"
 import { toast } from "./ui.ts"
 import { Button } from "./ui/button.tsx"
+import { cn } from "./ui/cn.ts"
 import {
+  PairCodeButton,
   PhoneConfirmSheet,
   PhoneConnectorActionRow,
   PhoneConnectorHeader,
@@ -17,7 +19,6 @@ import {
   PhoneConnectorStackRow,
 } from "./ui/connectors-phone.tsx"
 import { Dots } from "./ui/dots.tsx"
-import { PAIR_SHORT_CODE } from "./ui/pairing.ts"
 import { PhoneGroup } from "./ui/phone.tsx"
 import {
   BENTO,
@@ -163,6 +164,33 @@ function PhoneRow({ phone, model, onForgot }: { phone: PairedPhone; model: AppMo
   )
 }
 
+function PairCode({ pairing, narrow = false }: { pairing: Pairing; narrow?: boolean }) {
+  const copy = (text: string, done: string) =>
+    navigator.clipboard.writeText(text).then(
+      () => toast(done),
+      () => {},
+    )
+  const code = pairing.code ? `${pairing.code.slice(0, 4)}-${pairing.code.slice(4)}` : null
+  const copyLink = () => copy(pairing.link, c("phoneCopied"))
+  return (
+    <div className={cn("flex flex-col gap-0.5", narrow && "items-center")}>
+      {code && <span>{c("phoneCode", { host: pairing.server ? new URL(pairing.server).host : "" })}</span>}
+      <div className={cn("flex flex-wrap items-center gap-x-3 gap-y-1", narrow && "justify-center")}>
+        {code && (
+          <PairCodeButton label={c("phoneCodeCopy")} onClick={() => copy(code, c("phoneCodeCopied"))}>
+            {code}
+          </PairCodeButton>
+        )}
+        {narrow ? (
+          <PhoneConnectorLink onClick={copyLink}>{c("phoneCopy")}</PhoneConnectorLink>
+        ) : (
+          <Button onClick={copyLink}>{c("phoneCopy")}</Button>
+        )}
+      </div>
+    </div>
+  )
+}
+
 export function PhoneConnector({ model }: { model: AppModel }) {
   const narrow = useNarrow()
   const { phones, load } = usePairedPhones(model)
@@ -201,26 +229,9 @@ export function PhoneConnector({ model }: { model: AppModel }) {
               )}
               {pairing && (
                 <div className="flex w-full min-w-0 flex-col items-center gap-2 text-meta text-muted motion-safe:animate-rise-in">
-                  {pairing.code && (
-                    <p className="m-0 flex flex-col items-center gap-0.5">
-                      <span>{c("phoneCode", { host: pairing.server ? new URL(pairing.server).host : "" })}</span>
-                      <span className={PAIR_SHORT_CODE}>
-                        {pairing.code.slice(0, 4)}-{pairing.code.slice(4)}
-                      </span>
-                    </p>
-                  )}
+                  <PairCode pairing={pairing} narrow />
                   <p className="m-0">{c("phoneSecret")}</p>
                   <p className="m-0">{c("phoneDevice", { device: pairing.device })}</p>
-                  <PhoneConnectorLink
-                    onClick={() =>
-                      navigator.clipboard.writeText(pairing.link).then(
-                        () => toast(c("phoneCopied")),
-                        () => {},
-                      )
-                    }
-                  >
-                    {c("phoneCopy")}
-                  </PhoneConnectorLink>
                 </div>
               )}
             </div>
@@ -281,28 +292,9 @@ export function PhoneConnector({ model }: { model: AppModel }) {
                 )}
                 {pairing && (
                   <div className="flex min-w-0 flex-1 flex-col gap-2 text-meta text-muted motion-safe:animate-rise-in">
-                    {pairing.code && (
-                      <p className="flex flex-col gap-0.5">
-                        <span>{c("phoneCode", { host: pairing.server ? new URL(pairing.server).host : "" })}</span>
-                        <span className={PAIR_SHORT_CODE}>
-                          {pairing.code.slice(0, 4)}-{pairing.code.slice(4)}
-                        </span>
-                      </p>
-                    )}
+                    <PairCode pairing={pairing} />
                     <p>{c("phoneSecret")}</p>
                     <p>{c("phoneDevice", { device: pairing.device })}</p>
-                    <div>
-                      <Button
-                        onClick={() =>
-                          navigator.clipboard.writeText(pairing.link).then(
-                            () => toast(c("phoneCopied")),
-                            () => {},
-                          )
-                        }
-                      >
-                        {c("phoneCopy")}
-                      </Button>
-                    </div>
                   </div>
                 )}
               </div>
