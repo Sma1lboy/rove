@@ -1,12 +1,13 @@
 import { engineEntry, stripEngineStatusPrefix } from "@sma1lboy/rove-core/engine/registry.ts"
 import type { TabsState } from "@sma1lboy/rove-core/tabs/terminal-tabs-core.ts"
 import type { VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
-import { useCallback, useEffect, useRef, useState } from "react"
+import { useCallback, useEffect, useRef } from "react"
 import { startTurnStatusPoll } from "../../tui/ops/activity-monitor"
 import { getDefaultPtyRegistry } from "../../tui/panes/terminal/registry"
 import { getDefaultLiveEngines } from "../../tui/workspace/live-engine"
 import type { HookTabState } from "../../tui/workspace/turn-state-merge"
 import { soloKey, targetFor } from "../../tui/workspace/turn-target"
+import { sameEntries, useDedupedState } from "../lib/use-deduped-state"
 import { useLatest } from "../lib/use-latest"
 import { type TitleSubscriptions, createTitleSubscriptions } from "./title-subscriptions"
 
@@ -24,9 +25,9 @@ export function useTurnPolls(deps: {
   rawTitles: ReadonlyMap<string, string>
   turnVendors: ReadonlyMap<string, VendorId>
 } {
-  const [liveTitles, setLiveTitles] = useState<ReadonlyMap<string, string>>(new Map())
-  const [rawTitles, setRawTitles] = useState<ReadonlyMap<string, string>>(new Map())
-  const [turnVendors, setTurnVendors] = useState<ReadonlyMap<string, VendorId>>(new Map())
+  const [liveTitles, setLiveTitles] = useDedupedState<ReadonlyMap<string, string>>(() => new Map(), sameEntries)
+  const [rawTitles, setRawTitles] = useDedupedState<ReadonlyMap<string, string>>(() => new Map(), sameEntries)
+  const [turnVendors, setTurnVendors] = useDedupedState<ReadonlyMap<string, VendorId>>(() => new Map(), sameEntries)
   const turnPollsRef = useRef(new Map<string, { dispose: () => void; vendor: VendorId; key: string }>())
   const titleStoreRef = useRef<TitleSubscriptions | null>(null)
   if (titleStoreRef.current === null) titleStoreRef.current = createTitleSubscriptions()
@@ -53,25 +54,16 @@ export function useTurnPolls(deps: {
       if (key) soloKeys.set(key, tab.id)
     }
     titleStore.reconcile(soloKeys.keys())
-    setRawTitles((prev) => {
-      const next = new Map<string, string>()
-      for (const [key, tabId] of soloKeys) {
-        const title = titleStore.get(key)
-        if (title !== undefined) next.set(tabId, title)
-      }
-      if (next.size === prev.size && [...next].every(([id, v]) => prev.get(id) === v)) return prev
-      return next
-    })
-    setLiveTitles((prev) => {
-      const next = new Map<string, string>()
-      for (const [key, tabId] of soloKeys) {
-        const title = titleStore.get(key)
-        if (title === undefined) continue
-        next.set(tabId, stripEngineStatusPrefix(title, liveEngines.resolve(key)))
-      }
-      if (next.size === prev.size && [...next].every(([id, v]) => prev.get(id) === v)) return prev
-      return next
-    })
+    const nextRaw = new Map<string, string>()
+    const nextLive = new Map<string, string>()
+    for (const [key, tabId] of soloKeys) {
+      const title = titleStore.get(key)
+      if (title === undefined) continue
+      nextRaw.set(tabId, title)
+      nextLive.set(tabId, stripEngineStatusPrefix(title, liveEngines.resolve(key)))
+    }
+    setRawTitles(nextRaw)
+    setLiveTitles(nextLive)
 
     for (const tab of state.tabs) {
       const target = targetFor(taskId, tab, vendorRef.current, (key) => liveEngines.resolve(key))
@@ -130,12 +122,9 @@ export function useTurnPolls(deps: {
       turnPolls.delete(id)
     }
 
-    setTurnVendors((prev) => {
-      const next = new Map<string, VendorId>()
-      for (const [id, poll] of turnPolls) next.set(id, poll.vendor)
-      if (next.size === prev.size && [...next].every(([id, v]) => prev.get(id) === v)) return prev
-      return next
-    })
+    const nextVendors = new Map<string, VendorId>()
+    for (const [id, poll] of turnPolls) nextVendors.set(id, poll.vendor)
+    setTurnVendors(nextVendors)
   }, [])
 
   useEffect(() => {
