@@ -25,6 +25,11 @@ import engine
 # Decoding again for less new audio than this changes little on screen and keeps the GPU busy.
 PARTIAL_EVERY_SEC = 0.8
 PARTIAL_MIN_SEC = 1.0
+# Whisper invents a sentence ("订阅 转发 打赏支持…") for a window that is mostly silence, so the first
+# partial waits for this much speech, counted in 30 ms frames louder than room noise.
+PARTIAL_MIN_VOICED_SEC = 0.8
+FRAME = 480
+VOICED_RMS = 0.01
 # A take whose page went away (a dropped socket, a closed tab) is forgotten after this.
 IDLE_SEC = 120
 MAX_SESSIONS = 8
@@ -41,6 +46,7 @@ class Take:
     samples: int = 0
     seq: int = 0
     decoded: int = 0
+    voiced: int = 0
     conversation: str | None = None
     draft: str | None = None
     language: str | None = None
@@ -75,6 +81,8 @@ def append(session: str, seq: int, pcm: np.ndarray, first: dict[str, Any]) -> Ta
             _takes.pop(session, None)
             raise Gap("take is longer than a dictation")
         if len(pcm):
+            frames = pcm[: len(pcm) // FRAME * FRAME].reshape(-1, FRAME)
+            take.voiced += int(np.count_nonzero(np.sqrt(np.mean(np.square(frames), axis=1)) > VOICED_RMS)) * FRAME
             take.chunks.append(pcm)
             take.samples += len(pcm)
         take.seq += 1
@@ -92,4 +100,5 @@ def due(take: Take, backend: engine.Backend) -> bool:
     if not isinstance(backend, engine.LocalWhisper):
         return False
     new = (take.samples - take.decoded) / engine.SAMPLE_RATE
-    return take.samples / engine.SAMPLE_RATE >= PARTIAL_MIN_SEC and new >= PARTIAL_EVERY_SEC
+    speech = take.voiced / engine.SAMPLE_RATE >= PARTIAL_MIN_VOICED_SEC
+    return speech and take.samples / engine.SAMPLE_RATE >= PARTIAL_MIN_SEC and new >= PARTIAL_EVERY_SEC
