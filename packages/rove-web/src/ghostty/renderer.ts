@@ -142,6 +142,10 @@ export class GhosttyRenderer {
     return this.background.backend
   }
 
+  get snapshot(): ViewportSnapshot | null {
+    return this.lastFrame
+  }
+
   resize(metrics: RenderMetrics): void {
     this.metrics = metrics
     this.surfacesSized = false
