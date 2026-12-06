@@ -6,8 +6,9 @@ again and the text so far goes back as a partial. The final chunk decodes the bu
 through the same pipeline as a one-shot take, so a streamed take ends with the same text it would
 have had without streaming.
 
-Partials are a local recognizer's only: a cloud one is billed per request, so its takes are buffered
-and decoded once, at the end. A partial never waits for the GPU; the final one does.
+Partials come from a local recognizer only: a cloud one is billed per request, so beside it a local
+Whisper already on disk decodes the partials (engine.partial_backend) and the cloud decodes the final
+take once. A partial never waits for the GPU; the final one does.
 """
 
 from __future__ import annotations
@@ -44,6 +45,7 @@ class Take:
     draft: str | None = None
     language: str | None = None
     touched: float = field(default_factory=time.monotonic)
+    partials: list[dict[str, Any]] = field(default_factory=list)
 
     def pcm(self) -> np.ndarray:
         return np.concatenate(self.chunks) if self.chunks else np.zeros(0, dtype=np.float32)

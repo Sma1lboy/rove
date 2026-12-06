@@ -83,7 +83,7 @@ function useLinger<T>(value: T | null, ms: number): { shown: T | null; leaving: 
   return { shown: value ?? (gone ? null : last.current), leaving: absent && !gone }
 }
 
-function words(text: string): string[] {
+export function words(text: string): string[] {
   if (typeof Intl.Segmenter !== "function") return text.split(/(\s+)/)
   return [...new Intl.Segmenter(undefined, { granularity: "word" }).segment(text)].map((part) => part.segment)
 }
