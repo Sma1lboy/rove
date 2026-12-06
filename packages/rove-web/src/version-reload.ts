@@ -50,6 +50,17 @@ export function watchBridgeVersion(client: BridgeClient, deps: VersionWatchDeps 
 const CHUNK_RELOAD_AT = "rove-web.chunkReloadAt"
 const CHUNK_RELOAD_GAP_MS = 10_000
 
+let outsideBuild = 0
+
+export async function importOutsideBuild(url: string): Promise<unknown> {
+  outsideBuild++
+  try {
+    return await import(/* @vite-ignore */ url)
+  } finally {
+    outsideBuild--
+  }
+}
+
 export function reloadOnStaleChunk(
   target: Pick<EventTarget, "addEventListener"> = window,
   deps: VersionWatchDeps = browserDeps(),
@@ -57,6 +68,7 @@ export function reloadOnStaleChunk(
 ): void {
   let last = 0
   target.addEventListener("vite:preloadError", () => {
+    if (outsideBuild > 0) return
     try {
       last = Number(deps.storage?.getItem(CHUNK_RELOAD_AT) ?? last)
     } catch {}
