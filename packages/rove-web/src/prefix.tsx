@@ -20,6 +20,7 @@ import { fixChecksFlow, openEditorFlow, syncBaseFlow } from "./task-flows.tsx"
 import { startNewTask } from "./ui.ts"
 import { dialog, toast } from "./ui.ts"
 import { defaultPrefixKeys, prefixKey, userKeys } from "./user-keys.ts"
+import { DICTATE_CODE } from "./voice/dictate-key.ts"
 
 interface PrefixAction {
   readonly id: string
@@ -204,7 +205,7 @@ export function runPrefixStroke(model: AppModel, stroke: string | readonly strin
 let holdTimer: number | null = null
 const HOLD_KEY = MAC_DESKTOP ? "Meta" : "Control"
 
-export function cancelHold(): void {
+function cancelHold(): void {
   if (holdTimer !== null) window.clearTimeout(holdTimer)
   holdTimer = null
   const state = hud.get()
@@ -223,7 +224,7 @@ export function usePrefixLayer(model: AppModel): void {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === HOLD_KEY) {
-        if (!e.repeat) startHold()
+        if (!e.repeat && e.code !== DICTATE_CODE) startHold()
         return
       }
       cancelHold()

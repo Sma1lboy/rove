@@ -110,7 +110,6 @@ async function post(path: string, payload?: unknown, revive = true): Promise<Rec
       signal: AbortSignal.timeout(TIMEOUT_MS),
     })
   } catch {
-    // Nothing else restarts a sidecar that died between two voice.status calls.
     if (revive && (await (await import("./voice-setup.ts")).reviveSidecar())) return post(path, payload, false)
     throw new BridgeError("VOICE_DOWN", "the voice sidecar is not answering on this host")
   }

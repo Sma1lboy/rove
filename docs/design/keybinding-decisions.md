@@ -10,7 +10,7 @@ The user-facing vocabulary lives in [`../KEYBINDINGS.md`](../KEYBINDINGS.md).
 
 ## PROPOSED: the right `cmd` (right `ctrl` off macOS) for web dictation
 
-**2026-12-05 — owner request.** Dictation moved from a bare `cmd` to the **right** `cmd` only (`KeyboardEvent.code` `MetaRight`, `ControlRight` off macOS): the owner uses the left one for many desktop shortcuts. It also works on the New session page, where the words go into the prompt and the key's grey hint and pill sit in the prompt box.
+**2026-12-05 — owner request.** Dictation moved from a bare `cmd` to the **right** `cmd` only (`KeyboardEvent.code` `MetaRight`, `ControlRight` off macOS): the owner uses the left one for many desktop shortcuts. It also works on the New session page, where the words go into the prompt and the key's grey hint and pill sit in the prompt box. Holding the right key no longer opens the hold-for-shortcuts guide; the left one still does.
 
 ## PROPOSED: a bare `cmd` (`ctrl` off macOS) dictates into the focused web session
 

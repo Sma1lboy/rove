@@ -4,21 +4,18 @@ import { createPortal } from "react-dom"
 import type { BridgeClient } from "../bridge.ts"
 import { t, useLocale } from "../i18n/index.ts"
 import { isTouch } from "../key-hints.ts"
-import { cancelHold } from "../prefix.tsx"
 import { useStore } from "../store.ts"
 import { toast } from "../ui.ts"
 import { Button } from "../ui/button.tsx"
 import { Dots } from "../ui/dots.tsx"
 import { PILL, PILL_BAR, PILL_HEARD, PILL_HINT, PILL_SLOT, PILL_STACK, PILL_WAVE } from "../ui/shell.ts"
 import { words } from "../ui/term-composer.tsx"
+import { DICTATE_CODE as CODE, DICTATE_LABEL as KEY_LABEL } from "./dictate-key.ts"
 import { useVoiceHosted } from "./dictation-button.tsx"
 import { Dictation, type DictationResult } from "./dictation.ts"
 
 const HOLD_MS = 300
 const DOUBLE_TAP_MS = 400
-const MAC = typeof navigator !== "undefined" && /Mac/.test(navigator.platform)
-const CODE = MAC ? "MetaRight" : "ControlRight"
-const KEY_LABEL = MAC ? "⌘" : "Ctrl"
 const BARS = Array.from({ length: 10 }, (_, i) => Math.sin((Math.PI * (i + 0.5)) / 10))
 
 async function sendTake(
@@ -133,12 +130,11 @@ export function CtrlDictation(props: {
         return actions.current.drop()
       }
       if (e.code !== CODE) return backOut()
-      if (e.repeat || press || e.shiftKey || e.altKey || (MAC ? e.ctrlKey : e.metaKey)) return
+      if (e.repeat || press || e.shiftKey || e.altKey || (CODE === "MetaRight" ? e.ctrlKey : e.metaKey)) return
       const p: Press = { timer: 0, held: false }
       if (!d.recording && d.view.get().phase !== "transcribing") {
         p.timer = window.setTimeout(() => {
           p.held = true
-          cancelHold()
           setHeld(true)
           begin()
         }, HOLD_MS)
