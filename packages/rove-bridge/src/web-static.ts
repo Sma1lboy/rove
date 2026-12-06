@@ -58,6 +58,9 @@ export async function prewarmWebFiles(web: WebRoot): Promise<void> {
   await Promise.allSettled(paths.map((p) => gzipFile(p)))
 }
 
+const NO_STORE = { "Cache-Control": "no-store" }
+const missing = () => new Response("not found\n", { status: 404, headers: NO_STORE })
+
 export async function serveWebFile(web: WebRoot, req: Request, relay?: string): Promise<Response | null> {
   if (req.method !== "GET" && req.method !== "HEAD") return null
   const root = resolve(web.root)
@@ -68,16 +71,16 @@ export async function serveWebFile(web: WebRoot, req: Request, relay?: string): 
     return new Response("bad path\n", { status: 400 })
   }
   const target = resolve(root, `.${pathname}`)
-  if (target !== root && !target.startsWith(root + sep)) return new Response("not found\n", { status: 404 })
+  if (target !== root && !target.startsWith(root + sep)) return missing()
   const isFile = await stat(target).then(
     (s) => s.isFile(),
     () => false,
   )
   let path = target
   if (!isFile) {
-    if (pathname.startsWith("/assets/")) return new Response("not found\n", { status: 404 })
+    if (pathname.startsWith("/assets/")) return missing()
     path = resolve(root, "index.html")
-    if (!(await Bun.file(path).exists())) return new Response("web client not built\n", { status: 503 })
+    if (!(await Bun.file(path).exists())) return new Response("web client not built\n", { status: 503, headers: NO_STORE })
   }
   const file = Bun.file(path)
   const cache = target.startsWith(resolve(root, "assets") + sep) ? "public, max-age=31536000, immutable" : "no-cache"
