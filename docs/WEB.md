@@ -29,7 +29,7 @@ Open the first link on this computer (no token needed; see [Sign-in modes](WEB-S
 
 ## Chat, side panel, and tools
 
-- **Chat view.** Click **Chat** in the top bar to switch between the terminal and the conversation (enable **Settings → Appearance → Chat as a side column** to view both side by side). Shows Markdown turns, collapsible tool calls, inline image thumbnails, and live Claude Code turns with clickable choice cards.
+- **Chat view.** Click **Chat** in the top bar to switch between the terminal and the conversation (enable **Settings → Appearance → Chat as a side column** to view both side by side). Shows Markdown turns, collapsible tool calls, inline image thumbnails, and live Claude Code turns with clickable choice cards. Where the engine compacted the conversation, a "Context compacted" divider marks the spot, with the token count when the engine records one.
 - **Side panel.** Use the top-right **Files**, **Diff**, **Browser**, and **Context** buttons (or the phone view switcher):
   - **Files & Diff:** browse files, review diffs, leave line notes, watch PR checks, and run Auto-fix CI ([Diff review and PR checks](REVIEW.md)).
   - **Browser & previews:** open detected dev servers (proxied over tunnels and the relay), mark up screenshots, and preview Markdown, HTML, SVG, images, and PDFs ([Side-panel browser and previews](BROWSER.md)).

@@ -47,6 +47,7 @@ export type RawBlock = {
   readonly input?: unknown
   readonly output?: unknown
   readonly isError?: boolean
+  readonly tokensBefore?: number
 }
 
 export interface ToolLine {
@@ -66,6 +67,7 @@ export interface Entry {
   readonly tools: readonly ToolLine[]
   readonly images?: readonly string[]
   readonly notice?: Notice
+  readonly compaction?: { readonly tokensBefore?: number }
 }
 
 export interface Notice {
@@ -220,6 +222,19 @@ function parsePage(
     const texts: string[] = []
     const tools: ToolLine[] = []
     const images: string[] = []
+    const compaction = message.blocks?.find((b) => b.type === "compaction")
+    if (compaction) {
+      const tokensBefore = compaction.tokensBefore
+      entries.push({
+        index: firstIndex + offset,
+        role: "system",
+        at: message.timestamp ?? "",
+        text: "",
+        tools: [],
+        compaction: typeof tokensBefore === "number" ? { tokensBefore } : {},
+      })
+      return
+    }
     const thought = (message.blocks ?? []).flatMap((b) =>
       b.type === "thinking" && b.text?.trim() ? [b.text.trim()] : [],
     )
