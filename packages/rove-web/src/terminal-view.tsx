@@ -272,9 +272,7 @@ function WebTerminal(props: TerminalViewProps) {
             {t("quote.action")}
           </Button>
         )}
-        {props.composer && (
-          <CtrlDictation client={client} taskId={taskId} tabId={tabId} active={props.focused !== false} />
-        )}
+        {props.composer && <CtrlDictation client={client} to={{ taskId, tabId }} active={props.focused !== false} />}
         {scrolled > 0 && handle && (
           <div className={`mono ${TERM_SCROLLED}`}>
             <span className="text-warning">{terminalText("scrolledBack", { lines: scrolled })}</span>
