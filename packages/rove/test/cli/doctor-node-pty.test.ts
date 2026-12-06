@@ -11,6 +11,10 @@ describe("spawnHelperDoctorLines", () => {
     expect(result.lines).toContain("          → chmod 755 /nm/prebuilds/darwin-arm64/spawn-helper")
     expect(result.broken).toEqual(["/nm/prebuilds/darwin-arm64/spawn-helper"])
   })
+
+  test("prints nothing when node-pty is not installed, as on a published macOS install", () => {
+    expect(spawnHelperDoctorLines([])).toEqual({ lines: [], broken: [] })
+  })
 })
 
 test.runIf(process.platform === "darwin")("this checkout's node-pty helpers are executable after postinstall", () => {

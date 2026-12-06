@@ -3,5 +3,5 @@
   "entry": ["src/cli/launcher.ts!", "test/**/*.{ts,tsx}"],
   "project": ["src/**/*.{ts,tsx}", "scripts/**/*.ts"],
   "ignoreBinaries": ["tmux", "wslpath", "ps"],
-  "ignoreDependencies": ["node-pty"]
+  "ignoreDependencies": ["@sma1lboy/rove-pty-win32"]
 }

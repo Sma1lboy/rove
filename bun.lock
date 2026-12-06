@@ -99,7 +99,7 @@
         "@opentui/core-win32-x64": "0.8.4",
         "@sma1lboy/opentui-rove-darwin-arm64": "0.8.4-rove.1",
         "@sma1lboy/opentui-rove-linux-x64": "0.8.4-rove.1",
-        "node-pty": "^1.1.0",
+        "@sma1lboy/rove-pty-win32": "1.1.0",
       },
     },
     "packages/rove-api": {
