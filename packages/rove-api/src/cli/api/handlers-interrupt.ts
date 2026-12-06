@@ -19,7 +19,7 @@ interface InterruptTask {
   readonly ptyAlias?: AliasRef
 }
 
-function interruptSequenceFor(task: InterruptTask): string {
+export function interruptSequenceFor(task: InterruptTask): string {
   const vendor = task.vendor as VendorId | undefined
   const sequence = vendor ? getCapabilities(vendor)?.interruptSequence : undefined
   if (sequence) return sequence
@@ -119,7 +119,7 @@ async function interruptMany(
   }
 }
 
-async function interruptOne(ctx: VerbContext, taskId: string, tabFlag: string | undefined) {
+export async function interruptOne(ctx: VerbContext, taskId: string, tabFlag: string | undefined) {
   const { task } = await daemonOf(ctx).request<{ task: InterruptTask }>("task.get", { taskId })
   const sequence = interruptSequenceFor({ ...task, id: taskId })
 

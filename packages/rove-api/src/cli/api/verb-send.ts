@@ -80,6 +80,13 @@ export const SEND_VERB: VerbSpec = {
       description:
         "Wait for a running turn instead of landing in it. A tab that is idle takes the prompt now, as without the flag; one that is working, waiting on a permission menu or rate-limited has it held by the daemon and pasted when its turn ends, one held prompt per turn, in order. The reply is then `{queued:true, queueId, position, tabId}`. Without it a prompt sent mid-turn lands in that turn: Codex drops the work in flight, Claude Code folds it in. A report (`--expect-report`) is armed when the prompt is pasted, not when it is held. See `queue-list`, `queue-edit`, `queue-cancel`; a daemon restart drops held prompts.",
     },
+    {
+      name: "interrupt",
+      type: "bool",
+      required: false,
+      description:
+        "Redirect a working engine: stop its running turn and send this prompt as soon as it stops. Implies --queue: the prompt is held the same way, then the engine's own interrupt key is pressed, so the reply is `{queued:true, queueId, position, tabId, interrupted:true}`. An idle tab takes the prompt now; a tab waiting on a permission menu or rate-limited is not interrupted (`interrupted:false`, `state`) and gets the prompt when that turn ends. Engines that have not declared an interrupt key are refused with UNSUPPORTED before anything is held.",
+    },
   ],
   handler: send,
 }
