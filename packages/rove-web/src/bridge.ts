@@ -38,6 +38,8 @@ interface Pending {
 
 const BACKOFF_MS = [500, 1000, 2000, 4000, 8000, 15000]
 const WAKE_PROBE_MS = 4000
+const LISTEN_MS = 3000
+const SILENT_TICKS_BEFORE_PROBE = 3
 const CONNECT_DEADLINE_MS = 10_000
 const SEND_ON_RECONNECT = new Set(["task.spawn", "task.create", "task.openScratch"])
 
@@ -51,6 +53,9 @@ export class BridgeClient {
   private queued: Array<{ readonly send: () => void; readonly reject: (err: Error) => void }> = []
   private retryTimer: number | null = null
   private deadline: number | null = null
+  private listening: number | null = null
+  private heard = false
+  private silentTicks = 0
 
   constructor(
     private readonly url: string,
@@ -81,6 +86,16 @@ export class BridgeClient {
         if (e instanceof BridgeRequestError && e.code !== "NOT_CONNECTED") this.clearDeadline()
       },
     )
+  }
+
+  private listen(): void {
+    if (this.listening !== null) window.clearTimeout(this.listening)
+    this.listening = window.setTimeout(() => {
+      this.silentTicks = this.heard ? 0 : this.silentTicks + 1
+      this.heard = false
+      if (this.silentTicks >= SILENT_TICKS_BEFORE_PROBE) this.checkNow()
+      this.listen()
+    }, LISTEN_MS)
   }
 
   private armDeadline(ws: WebSocket, ms: number): void {
@@ -119,6 +134,7 @@ export class BridgeClient {
       }
       return Promise.reject(new BridgeRequestError("NOT_CONNECTED", "not connected to rove"))
     }
+    if (this.silentTicks > 0) this.checkNow()
     const id = this.nextId++
     return new Promise<T>((resolve, reject) => {
       this.pending.set(id, { resolve: (v) => resolve(v as T), reject, progress: onProgress })
@@ -137,6 +153,9 @@ export class BridgeClient {
         (hello) => {
           this.clearDeadline()
           this.conn.set({ state: "open", hello, failures: 0 })
+          this.silentTicks = 0
+          this.heard = false
+          this.listen()
           for (const hook of this.openHooks) hook()
           const queued = this.queued
           this.queued = []
@@ -152,6 +171,8 @@ export class BridgeClient {
     if (this.ws !== ws) return
     this.ws = null
     this.clearDeadline()
+    if (this.listening !== null) window.clearTimeout(this.listening)
+    this.listening = null
     ws.onopen = null
     ws.onclose = null
     ws.onmessage = null
@@ -172,6 +193,8 @@ export class BridgeClient {
   }
 
   private receive(raw: string): void {
+    this.heard = true
+    this.silentTicks = 0
     let frame: unknown
     try {
       frame = JSON.parse(raw)
