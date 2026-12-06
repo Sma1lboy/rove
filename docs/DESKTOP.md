@@ -30,6 +30,14 @@ Rove and the desktop shell update separately:
 - **Rove CLI and daemon:** use the **Update** page in the app to install the new package and restart the daemon and bridge.
 - **Desktop app:** checks the `desktop` GitHub release on launch and every six hours, or on demand via **Check for Updates…** (**Rove** menu on macOS, **Help** elsewhere). Download and install over the old app; running sessions stay alive in the daemon.
 
+## Native Ghostty terminal (macOS)
+
+On macOS, Rove Desktop includes an opt-in native `libghostty` terminal renderer (off by default). Turn it on under **Settings → General → Terminal → Native Ghostty terminal** (or set `ROVE_DESKTOP_GHOSTTY=1` when launching from source):
+
+- Renders with Metal into an `IOSurface` composited inside Chromium via `sharedTexture`, so floating overlays, selection quotes, dictation controls, and modals stay above the terminal.
+- Connects local live sessions directly to `pty-host` with separate control (keystroke/resize) and per-pane stream sockets, falling back to the bridge WebSocket for remote or restored sessions.
+- Windows, Linux, and browser tabs continue to use the standard web terminal.
+
 ## Side-panel browser
 
 Inside the desktop app, the side-panel **Browser** uses a native Chromium view instead of an iframe:

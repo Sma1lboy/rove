@@ -1,0 +1,187 @@
+import type { DesktopTerminalAppearance, DesktopTerminalKeyEvent } from "./desktop-terminal.ts"
+import { terminalFontFamily, terminalTheme } from "./prefs-theme.ts"
+import { prefsStore } from "./prefs.ts"
+import { XTERM_THEME, termFontSize } from "./term-look.ts"
+
+const MAC_KEYCODE: Readonly<Record<string, number>> = {
+  KeyA: 0,
+  KeyS: 1,
+  KeyD: 2,
+  KeyF: 3,
+  KeyH: 4,
+  KeyG: 5,
+  KeyZ: 6,
+  KeyX: 7,
+  KeyC: 8,
+  KeyV: 9,
+  KeyB: 11,
+  KeyQ: 12,
+  KeyW: 13,
+  KeyE: 14,
+  KeyR: 15,
+  KeyY: 16,
+  KeyT: 17,
+  Digit1: 18,
+  Digit2: 19,
+  Digit3: 20,
+  Digit4: 21,
+  Digit6: 22,
+  Digit5: 23,
+  Equal: 24,
+  Digit9: 25,
+  Digit7: 26,
+  Minus: 27,
+  Digit8: 28,
+  Digit0: 29,
+  BracketRight: 30,
+  KeyO: 31,
+  KeyU: 32,
+  BracketLeft: 33,
+  KeyI: 34,
+  KeyP: 35,
+  Enter: 36,
+  KeyL: 37,
+  KeyJ: 38,
+  Quote: 39,
+  KeyK: 40,
+  Semicolon: 41,
+  Backslash: 42,
+  Comma: 43,
+  Slash: 44,
+  KeyN: 45,
+  KeyM: 46,
+  Period: 47,
+  Tab: 48,
+  Space: 49,
+  Backquote: 50,
+  Backspace: 51,
+  Escape: 53,
+  F5: 96,
+  F6: 97,
+  F7: 98,
+  F3: 99,
+  F8: 100,
+  F9: 101,
+  F11: 103,
+  F10: 109,
+  F12: 111,
+  Home: 115,
+  PageUp: 116,
+  Delete: 117,
+  F4: 118,
+  End: 119,
+  F2: 120,
+  PageDown: 121,
+  F1: 122,
+  ArrowLeft: 123,
+  ArrowRight: 124,
+  ArrowDown: 125,
+  ArrowUp: 126,
+}
+
+const UNSHIFTED_CODEPOINT: Readonly<Record<string, number>> = {
+  Backquote: 96,
+  Minus: 45,
+  Equal: 61,
+  BracketLeft: 91,
+  BracketRight: 93,
+  Backslash: 92,
+  Semicolon: 59,
+  Quote: 39,
+  Comma: 44,
+  Period: 46,
+  Slash: 47,
+}
+
+export function domMods(e: { shiftKey: boolean; ctrlKey: boolean; altKey: boolean; metaKey: boolean }): number {
+  return (e.shiftKey ? 1 : 0) | (e.ctrlKey ? 2 : 0) | (e.altKey ? 4 : 0) | (e.metaKey ? 8 : 0)
+}
+
+export function domMouseButton(button: number): number {
+  if (button === 0) return 1
+  if (button === 1) return 3
+  if (button === 2) return 2
+  return button + 1
+}
+
+function unshiftedOf(code: string, key: string): number {
+  if (code.startsWith("Key") && code.length === 4) return code.charCodeAt(3) + 32
+  if (code.startsWith("Digit") && code.length === 6) return code.charCodeAt(5)
+  if (UNSHIFTED_CODEPOINT[code] !== undefined) return UNSHIFTED_CODEPOINT[code]!
+  if (key.length === 1) return key.codePointAt(0) ?? 0
+  return 0
+}
+
+export function translateKeyEvent(
+  e: {
+    readonly code: string
+    readonly key: string
+    readonly repeat: boolean
+    readonly shiftKey: boolean
+    readonly ctrlKey: boolean
+    readonly altKey: boolean
+    readonly metaKey: boolean
+    readonly isComposing: boolean
+  },
+  action: 0 | 1 | 2,
+): DesktopTerminalKeyEvent | null {
+  const keycode = MAC_KEYCODE[e.code]
+  const printable = e.key.length === 1 && !e.ctrlKey && !e.metaKey
+  if (keycode === undefined && !printable) return null
+  const mods = domMods(e)
+  const text = printable ? e.key : undefined
+  const consumedMods = text && e.shiftKey ? 1 : 0
+  return {
+    action: action === 1 && e.repeat ? 2 : action,
+    keycode: keycode ?? 0,
+    mods,
+    consumedMods,
+    ...(text ? { text } : {}),
+    unshiftedCodepoint: unshiftedOf(e.code, e.key),
+    composing: e.isComposing,
+  }
+}
+
+const ANSI_KEYS = [
+  "black",
+  "red",
+  "green",
+  "yellow",
+  "blue",
+  "magenta",
+  "cyan",
+  "white",
+  "brightBlack",
+  "brightRed",
+  "brightGreen",
+  "brightYellow",
+  "brightBlue",
+  "brightMagenta",
+  "brightCyan",
+  "brightWhite",
+] as const
+
+function primaryFontFamily(raw: string | null): string {
+  if (!raw) return ""
+  const first = raw.split(",")[0]?.trim() ?? ""
+  return first.replace(/^["']|["']$/g, "")
+}
+
+export function readGhosttyAppearance(): DesktopTerminalAppearance {
+  const theme = terminalTheme.get() ?? XTERM_THEME
+  const style = getComputedStyle(document.documentElement)
+  const palette: string[] = []
+  for (const k of ANSI_KEYS) {
+    const val = theme[k]
+    if (typeof val === "string") palette.push(val)
+  }
+  return {
+    dark: style.colorScheme !== "light",
+    foreground: theme.foreground ?? "#e6e4de",
+    background: theme.background ?? "#141413",
+    fontFamily: primaryFontFamily(terminalFontFamily.get()),
+    fontSize: termFontSize(),
+    scrollback: prefsStore.get().prefs.scrollbackRows,
+    palette,
+  }
+}

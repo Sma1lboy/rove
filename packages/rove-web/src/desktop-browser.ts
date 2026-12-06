@@ -1,3 +1,5 @@
+import type { DesktopTerminalBridge } from "./desktop-terminal.ts"
+
 export type DesktopBrowserOwner = "human" | "agent"
 
 export interface DesktopBrowserBounds {
@@ -93,6 +95,7 @@ declare global {
   interface Window {
     roveDesktop?: {
       readonly browser?: DesktopBrowserBridge
+      readonly terminal?: DesktopTerminalBridge
       readonly menu?: {
         setKeys(keys: Record<string, string>): void
         onCommand(listener: (id: string) => void): () => void
