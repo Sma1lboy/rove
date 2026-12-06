@@ -18,7 +18,7 @@ const WORKTREE_LABEL = {
   custom: "general.worktreeKindCustom",
 } as const
 
-const TERM_ENGINES: readonly Prefs["termEngine"][] = ["xterm", "ghostty"]
+const TERM_ENGINES: readonly Prefs["termEngine"][] = ["ghostty", "xterm"]
 
 export function GeneralSection({ model }: { model: AppModel }) {
   const { client } = model

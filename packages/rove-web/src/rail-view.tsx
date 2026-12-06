@@ -37,6 +37,7 @@ import { SettingsRail, blurSettingsField } from "./settings-rail.tsx"
 import { paneEdits, taskSplitItems } from "./split-actions.tsx"
 import { useStatusMarkNotice } from "./status-mark-notice.ts"
 import { useStore } from "./store.ts"
+import { useTermEngineNotice } from "./term-engine-notice.ts"
 import { ThemeSlot } from "./theme-package/declarative.tsx"
 import { PhoneBarData } from "./theme-package/phone-slots.tsx"
 import { useActiveThemePackage } from "./theme-package/runtime.ts"
@@ -79,6 +80,7 @@ export const RailView = memo(function RailView({ model, narrow }: { model: AppMo
   const tabs = useStore(model.tabs)
   const engineIcons = useEngineIcons(model)
   useStatusMarkNotice(model, payload?.tasks.length)
+  useTermEngineNotice(model, payload?.tasks.length)
   const selection = useStore(model.selection)
   const allTasks = payload?.tasks ?? []
   const statusFilter = useStatusFilter(allTasks)

@@ -2,6 +2,8 @@ export const en = {
   rail: {
     markNotice: "Session rows now start with the engine's icon. Change it in Settings → Appearance.",
     markNoticeUndo: "Old look",
+    termEngineNotice: "Terminal now uses the Ghostty renderer. Change it in Settings → General.",
+    termEngineNoticeUndo: "Old renderer",
     inbox: "inbox {count}",
     empty: "no sessions yet",
     skillCue: "skill missing",
@@ -105,6 +107,8 @@ export const zh: typeof en = {
   rail: {
     markNotice: "会话行现在以引擎图标开头。可在设置 → 外观里更改。",
     markNoticeUndo: "换回旧样式",
+    termEngineNotice: "终端现在默认使用 Ghostty 渲染器。可在设置 → 通用里更改。",
+    termEngineNoticeUndo: "换回旧样式",
     inbox: "收件箱 {count}",
     empty: "还没有会话",
     skillCue: "缺少技能",
