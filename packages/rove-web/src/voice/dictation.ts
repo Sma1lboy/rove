@@ -30,6 +30,7 @@ export interface DictationResult {
   readonly ms: number
   readonly reason?: string
   readonly sent?: boolean
+  readonly session?: string
 }
 
 export interface Handoff {
@@ -162,6 +163,35 @@ function watchHandoffs(client: BridgeClient): void {
     if (failed.reason === "nothing was heard") return
     if (!failed.text && !take.retried) return resend(client, take)
     offerResend(client, take, failed.reason ?? "")
+  })
+}
+
+export interface LandingStage {
+  readonly stage: string
+  readonly text?: string
+}
+
+export function landed(
+  client: BridgeClient,
+  session: string,
+  onStage: (now: LandingStage) => void,
+  waitMs = 20_000,
+): Promise<void> {
+  return new Promise((resolve) => {
+    const mine = (data: unknown) => (data as { session?: string }).session === session
+    const offStage = client.on("voice.stage", (data) => {
+      if (mine(data)) onStage(data as LandingStage)
+    })
+    const offSent = client.on("voice.sent", (data) => mine(data) && finish())
+    const offFailed = client.on("voice.sendFailed", (data) => mine(data) && finish())
+    const timer = window.setTimeout(() => finish(), waitMs)
+    const finish = () => {
+      window.clearTimeout(timer)
+      offStage()
+      offSent()
+      offFailed()
+      resolve()
+    }
   })
 }
 
@@ -340,9 +370,10 @@ export class Dictation {
       return { text: "", seconds, ms: 0, reason: seconds < 0.3 ? "short" : "silent" }
     }
     try {
-      if (handoff && (await this.sendOnHost(wav, await handoff()))) {
+      const session = handoff ? await this.sendOnHost(wav, await handoff()) : null
+      if (session) {
         this.view.set(IDLE)
-        return { text: "", seconds, ms: 0, sent: true }
+        return { text: "", seconds, ms: 0, sent: true, session }
       }
       const streamed = this.live ? await this.pump(true) : null
       this.live = null
@@ -356,7 +387,7 @@ export class Dictation {
     }
   }
 
-  private async sendOnHost(wav: Uint8Array, to: Handoff): Promise<boolean> {
+  private async sendOnHost(wav: Uint8Array, to: Handoff): Promise<string | null> {
     const live = this.live
     this.live = null
     if (live?.inFlight) await live.inFlight.catch(() => {})
@@ -371,10 +402,10 @@ export class Dictation {
       try {
         await this.client.request("voice.send", args)
         hold(String(base.session), { args: whole(), retried: false })
-        return true
+        return String(base.session)
       } catch (err) {
         const code = err instanceof BridgeRequestError ? err.code : undefined
-        if (code === "UNKNOWN_OP") return false
+        if (code === "UNKNOWN_OP") return null
         if (code === "NOT_CONNECTED" && attempt < 2 && (await this.reconnected())) continue
         if ("wav" in args) throw err
         args = whole()

@@ -36,6 +36,11 @@ export const en = {
       },
     },
     resend: "Resend",
+    stage: {
+      recognizing: "Recognizing…",
+      polishing: "Polishing…",
+      typing: "Typing…",
+    },
     notSent: "Your take was not sent: {reason}",
     pillDrop: "Drop (Esc)",
     working: "Hearing…",
@@ -159,6 +164,11 @@ export const zh: typeof en = {
       },
     },
     resend: "重发",
+    stage: {
+      recognizing: "识别中…",
+      polishing: "润色中…",
+      typing: "打字中…",
+    },
     notSent: "刚才说的没发出去：{reason}",
     pillDrop: "放弃（Esc）",
     working: "在听…",

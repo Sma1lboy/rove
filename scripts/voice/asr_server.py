@@ -9,12 +9,13 @@ under `~/.rove/voice`.
 Run: `uv run --project scripts/voice --extra local scripts/voice/asr_server.py` (or Settings → Voice).
 Binds 127.0.0.1 only; the bridge is the one public surface.
 
-  POST /transcribe {wav: hex, conversation?, context?, language?} -> {text, raw, language, ...}
+  POST /transcribe {wav: hex, session?, conversation?, context?, language?} -> {text, raw, language, ...}
   POST /stream {session, seq, pcm: hex int16, final?, conversation?, context?, language?}
        -> {partial} per chunk, the /transcribe reply at final (live.py)
   GET  /health
   GET  /takes -> {takes}: the last finished takes, newest first, with each stage's text and a streamed
        take's partials (memory only)
+  GET  /progress?session=<id> -> {stage: "polishing", text} while that take is being polished, else {}
 """
 
 from __future__ import annotations
@@ -30,7 +31,8 @@ import wave
 from collections import deque
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable
+from urllib.parse import parse_qs, urlsplit
 
 import numpy as np
 
@@ -47,6 +49,7 @@ SILENCE_RMS = 0.004  # 16-bit speech sits far above this; fan noise and dead mic
 MAX_AUDIO_SEC = 240
 # Settings → Dev → Voice takes. Words stay in this process: never logged, never written to disk.
 _takes: deque[dict[str, Any]] = deque(maxlen=30)
+_progress: dict[str, dict[str, str]] = {}
 
 _ready = threading.Event()
 _warm_ms: float | None = None
@@ -94,6 +97,7 @@ def dictate(
     config: dict[str, Any],
     final: bool = True,
     trace: dict[str, Any] | None = None,
+    on_stage: Callable[[str, str], None] | None = None,
 ) -> dict[str, Any]:
     """One dictation: rank the vocabulary, recognize, normalize the script, then fix the English:
     stored mishearings first, then whatever lands close to a term the recognizer was given. A final
@@ -122,6 +126,8 @@ def dictate(
         stages.append({"stage": "phonetic", "text": text})
     out = {"text": text, "raw": raw, "language": detected, "terms": len(terms)}
     if final and polish.enabled(config):
+        if on_stage:
+            on_stage("polishing", text)
         started = time.monotonic()
         polished, error = polish.polish(text, terms, config, conversation)
         stages.append({"stage": "polish", "text": polished})
@@ -186,11 +192,15 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(data)
 
     def do_GET(self) -> None:  # noqa: N802 - stdlib signature
-        if self.path == "/takes":
+        if self.path == "/takes" or self.path.startswith("/progress?"):
             if self.headers.get("x-voice-token", "") != self.token:
                 self.reply(401, {"error": "bad_token"})
                 return
-            self.reply(200, {"takes": list(reversed(_takes))})
+            if self.path == "/takes":
+                self.reply(200, {"takes": list(reversed(_takes))})
+            else:
+                session = parse_qs(urlsplit(self.path).query).get("session", [""])[0]
+                self.reply(200, _progress.get(session, {}))
             return
         # /health stays open: the bridge probes it before the user says anything.
         if self.path != "/health":
@@ -236,7 +246,14 @@ class Handler(BaseHTTPRequestHandler):
         except Exception as err:  # noqa: BLE001 - every failure is the caller's audio
             self.reply(400, {"error": f"bad_audio: {err}"})
             return
-        self.finish_take(pcm, request.get("conversation"), request.get("context"), request.get("language"))
+        session = request.get("session")
+        self.finish_take(
+            pcm,
+            request.get("conversation"),
+            request.get("context"),
+            request.get("language"),
+            session=session if isinstance(session, str) else None,
+        )
 
     def finish_take(
         self,
@@ -245,6 +262,7 @@ class Handler(BaseHTTPRequestHandler):
         draft: str | None,
         language: str | None,
         streamed: live.Take | None = None,
+        session: str | None = None,
     ) -> None:
         seconds = round(len(pcm) / engine.SAMPLE_RATE, 2)
         trace: dict[str, Any] = {"at": round(time.time() * 1000), "seconds": seconds, "requested": language}
@@ -271,14 +289,29 @@ class Handler(BaseHTTPRequestHandler):
             self.reply(503, {"error": _error or "warming up"})
             return
         started = time.monotonic()
+        key = session
+
+        def on_stage(stage: str, text: str) -> None:
+            if key:
+                _progress[key] = {"stage": stage, "text": text}
+
         try:
             out = dictate(
-                _backend, pcm, conversation=conversation, draft=draft, language=language, config=_config, trace=trace
+                _backend,
+                pcm,
+                conversation=conversation,
+                draft=draft,
+                language=language,
+                config=_config,
+                trace=trace,
+                on_stage=on_stage,
             )
         except Exception as err:  # noqa: BLE001 - report, never take the server down
+            _progress.pop(key or "", None)
             _takes.append({**trace, "text": "", "error": str(err), "ms": round((time.monotonic() - started) * 1000)})
             self.reply(500, {"error": f"transcribe: {err}"})
             return
+        _progress.pop(key or "", None)
         ms = round((time.monotonic() - started) * 1000)
         _takes.append({**trace, "text": out["text"], "language": out["language"], "ms": ms})
         # Counts only, never the words: enough to see the conversation arrived and what a take cost.
@@ -305,7 +338,7 @@ class Handler(BaseHTTPRequestHandler):
             return
         if request.get("final"):
             live.finish(session)
-            self.finish_take(take.pcm(), take.conversation, take.draft, take.language, take)
+            self.finish_take(take.pcm(), take.conversation, take.draft, take.language, take, session=session)
             return
         backend = _partial
         if backend is None or not _ready.is_set() or not live.due(take, backend):
