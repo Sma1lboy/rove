@@ -11,6 +11,7 @@ files:
   - dist/**
   - "!dist/bin/**"
   - "!dist/native/**"
+  - "!dist/native/**"
   - package.json
 asar: true
 # No version in the name: the landing page links to these files on the rolling `desktop` release.
@@ -24,6 +25,9 @@ mac:
   extraResources:
     - from: dist/bin/rove-disclaim
       to: rove-disclaim
+    # main.ts loads the native terminal from Resources/native; a dylib cannot be dlopened from inside the asar.
+    - from: dist/native
+      to: native
     - from: dist/native
       to: native
   # Ad-hoc, not none: skipping signing leaves Electron's own signature, which no longer matches the bundle
