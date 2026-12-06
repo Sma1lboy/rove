@@ -37,7 +37,6 @@ export const appearanceEn = {
   fontClear: "Reset font to default",
   taskColorsNote: "Gives each session its own hue on the working border and in the list.",
   colorblindNote: "Shows added and removed lines in blue and red instead of green and red.",
-  workingBorderNote: "The pane's border while the selected session is working.",
   railGroup: "Session list",
   chatSidebar: "Chat as a side column",
   chatSidebarNote:
@@ -107,7 +106,6 @@ export const appearanceZh: typeof appearanceEn = {
   fontClear: "恢复默认字体",
   taskColorsNote: "让每个会话在工作边框和列表里有自己的色调。",
   colorblindNote: "新增和删除的行用蓝色和红色，而不是绿色和红色。",
-  workingBorderNote: "所选会话工作时，面板边框的样子。",
   railGroup: "会话列表",
   chatSidebar: "对话放在侧栏",
   chatSidebarNote: "关闭时，对话按钮在终端和对话之间切换整个会话视图；打开时，对话在终端旁边单独一栏。",

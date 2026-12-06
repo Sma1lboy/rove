@@ -58,7 +58,6 @@ export const SETTINGS_GROUP = "flex flex-col"
 export const SETTINGS_SAMPLE = "mt-1.5 flex min-w-0"
 export const SETTINGS_SAMPLE_ROWS = "flex min-w-0 flex-wrap gap-x-4 text-meta"
 export const SETTINGS_SAMPLE_ROW = "inline-flex min-h-6.5 min-w-0 items-center gap-2"
-export const SETTINGS_SAMPLE_PANE = "block h-7 w-36 rounded-md border-hairline border-line bg-paper w-narrow:hidden"
 export const SETTINGS_GROUP_LABEL =
   "m-0 pb-1.5 font-sans text-meta font-medium normal-nums text-muted w-narrow:px-3 w-narrow:font-normal w-narrow:text-subtle"
 export const SETTINGS_GROUP_HINT =

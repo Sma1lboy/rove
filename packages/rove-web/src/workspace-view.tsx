@@ -34,8 +34,7 @@ import { themePackageStore, useActiveThemePackage } from "./theme-package/runtim
 import { type NewSessionStart, launchFocus, newSession, openNewSessionFor, page, settingsAt, toast } from "./ui.ts"
 import { Button } from "./ui/button.tsx"
 import { DitherWave } from "./ui/dither-wave.tsx"
-import { FlowRing } from "./ui/flow-ring.tsx"
-import { CHAT_HEAD_FLOAT, CHAT_MAIN, PANE, PLACEHOLDER_BOX, WORKSPACE, WORKSPACE_FRAME } from "./ui/shell.ts"
+import { CHAT_MAIN, HEAD_FLOAT, PANE, PLACEHOLDER_BOX, WORKSPACE, WORKSPACE_FRAME } from "./ui/shell.ts"
 import { tpPaneCardClass } from "./ui/theme-package.ts"
 import { WelcomePane } from "./welcome-view.tsx"
 
@@ -55,7 +54,6 @@ export function Workspace({ model, narrow }: { model: AppModel; narrow: boolean 
   const settingsOpen = useStore(settingsAt)
   const settingsOn = settingsOpen !== null && !narrow
   const taskInk = useTaskColor(task?.id)
-  const working = task?.rowStatus?.kind === "running"
   const composing = useStore(newSession)
   const launching = useStore(launchFocus)
   const pack = useActiveThemePackage()
@@ -197,10 +195,7 @@ export function Workspace({ model, narrow }: { model: AppModel; narrow: boolean 
   const withBody = (pane: ReactNode) =>
     session && !panelOn ? <ThemeSlot slot="session.body" data={session} fallback={pane} /> : pane
   return (
-    <main
-      data-tp-region="workspace"
-      className={`${WORKSPACE} ${WORKSPACE_FRAME} ${paneCard} ${chatOn ? "relative" : ""}`}
-    >
+    <main data-tp-region="workspace" className={`${WORKSPACE} ${WORKSPACE_FRAME} ${paneCard} relative`}>
       {narrow && (
         <PhoneSlot
           slot="phone.sessionHeader"
@@ -210,7 +205,7 @@ export function Workspace({ model, narrow }: { model: AppModel; narrow: boolean 
         />
       )}
       {task && (
-        <div className={chatOn ? CHAT_HEAD_FLOAT : "contents"}>
+        <div className={chatOn || !narrow ? HEAD_FLOAT : "contents"}>
           <TabStrip model={model} task={task} tabs={tabs} narrow={narrow} />
         </div>
       )}
@@ -218,7 +213,6 @@ export function Workspace({ model, narrow }: { model: AppModel; narrow: boolean 
       {task?.groupId && <AttemptsStrip model={model} taskId={task.id} groupId={task.groupId} />}
       {withBody(
         <div className={PANE} style={taskInk ? ({ "--task-ink": taskInk } as CSSProperties) : undefined}>
-          {working && !chatOn && !narrow && <FlowRing />}
           {task && <DitherWave key={task.id} id={task.id} createdAt={task.createdAt} />}
           {!narrow && !task && !remoteTask && payload && payload.tasks.length + remote.length === 0 && (
             <WelcomePane model={model} />
