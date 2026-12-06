@@ -1,28 +1,27 @@
-import { useEffect } from "react"
-import { t } from "./i18n/index.ts"
+import { createElement, useEffect, useRef } from "react"
 import type { AppModel } from "./model.ts"
-import { setPref, usePrefs } from "./prefs.ts"
+import { usePrefs } from "./prefs.ts"
+import { TermEngineModal } from "./term-engine-modal.tsx"
 import { type TermEngine, useTermEngine } from "./term-engine.ts"
-import { toast } from "./ui.ts"
+import { dialog } from "./ui.ts"
 
-const NOTICE_MS = 20_000
-
-export function shouldToastTermEngineNotice(owed: boolean, taskCount: number | undefined, engine: TermEngine): boolean {
-  return owed && taskCount !== undefined && taskCount > 0 && engine === "ghostty"
+export function shouldOpenTermEngineModal(
+  owed: boolean,
+  taskCount: number | undefined,
+  engine: TermEngine,
+  dialogOpen: boolean,
+): boolean {
+  return owed && taskCount !== undefined && taskCount > 0 && engine === "ghostty" && !dialogOpen
 }
 
 export function useTermEngineNotice(model: AppModel, taskCount: number | undefined): void {
   const owed = usePrefs().prefs.termEngineNoticeSeen === false
   const engine = useTermEngine()
+  const opened = useRef(false)
   useEffect(() => {
-    if (!owed || taskCount === undefined) return
-    void setPref(model.client, "termEngineNoticeSeen", true)
-    if (!shouldToastTermEngineNotice(owed, taskCount, engine)) return
-    toast(
-      t("rail.termEngineNotice"),
-      "info",
-      { label: t("rail.termEngineNoticeUndo"), run: () => void setPref(model.client, "termEngine", "xterm") },
-      NOTICE_MS,
-    )
+    if (opened.current) return
+    if (!shouldOpenTermEngineModal(owed, taskCount, engine, dialog.get() !== null)) return
+    opened.current = true
+    dialog.set(createElement(TermEngineModal, { model }))
   }, [model, owed, taskCount, engine])
 }

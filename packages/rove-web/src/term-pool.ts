@@ -162,6 +162,7 @@ export async function leaseTerminal(
   o: Omit<MountOpts, keyof TermBinding | "el" | "snapshot" | "onPainted"> & {
     readonly host: HTMLElement
     readonly engine?: TermEngine
+    readonly cancelled?: () => boolean
   },
   binding: TermBinding,
 ): Promise<Leased> {
@@ -230,11 +231,22 @@ export async function leaseTerminal(
     copyText: (text) => slot.binding?.copyText(text) ?? Promise.resolve(false),
     pasteImage: () => slot.binding?.pasteImage() ?? Promise.resolve(),
   }
-  const handle =
-    engine === "ghostty"
-      ? await (await import("./term-mount-ghostty.ts")).mountGhosttyTerminal(mountOpts)
-      : (await import("./term-mount.ts")).mountTerminal(mountOpts)
-  if (!pooled) {
+  let handle: TermHandle
+  try {
+    handle =
+      engine === "ghostty"
+        ? await (await import("./term-mount-ghostty.ts")).mountGhosttyTerminal(mountOpts)
+        : (await import("./term-mount.ts")).mountTerminal(mountOpts)
+  } catch (err) {
+    box.remove()
+    throw err
+  }
+  if (o.cancelled?.()) {
+    handle.dispose()
+    box.remove()
+    return { handle, release: () => {} }
+  }
+  if (!pooled || pool.entries.has(key)) {
     return {
       handle,
       release: () => {

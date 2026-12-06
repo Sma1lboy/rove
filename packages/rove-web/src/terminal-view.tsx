@@ -129,6 +129,7 @@ function WebTerminal(props: TerminalViewProps) {
           tabId,
           leafId,
           engine: termEngine,
+          cancelled: () => cancelled,
           focusOnMount: latest.current.focused !== false && !quietNow.current,
         },
         {

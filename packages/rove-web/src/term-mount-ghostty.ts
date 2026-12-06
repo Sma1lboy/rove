@@ -16,6 +16,7 @@ import {
   claimGhosttyStream,
   createGhosttyFacade,
   preloadGhosttyRuntime,
+  repaintGhostty,
   toGhosttyTheme,
   withReset,
 } from "./term-ghostty-runtime.ts"
@@ -58,6 +59,7 @@ export async function mountGhosttyTerminal(o: MountOpts): Promise<TermHandle> {
     accessibility: "basic",
     ...(sized() ? {} : { cols: 80, rows: 24 }),
   })
+  if (sized()) gterm.fit()
 
   let disposed = false
   const cover = createGhosttyCover(gterm, el, () => terminalFontFamily.get() ?? FONT_FAMILY)
@@ -187,8 +189,14 @@ export async function mountGhosttyTerminal(o: MountOpts): Promise<TermHandle> {
           .writeAsync(withReset(bytes))
           .then(() => {
             if (disposed) return
+            if (sized()) gterm.fit()
             parsed()
             painted(true)
+            requestAnimationFrame(() =>
+              requestAnimationFrame(() => {
+                if (!disposed) repaintGhostty(gterm)
+              }),
+            )
           })
           .catch(() => {})
       })
@@ -282,6 +290,13 @@ export async function mountGhosttyTerminal(o: MountOpts): Promise<TermHandle> {
   const observer = new ResizeObserver(refit)
   observer.observe(el)
   const offMoving = layoutMoving.subscribe(refit)
+  const onVisible = () => {
+    if (document.visibilityState === "visible" && !disposed) {
+      refit()
+      repaintGhostty(gterm)
+    }
+  }
+  document.addEventListener("visibilitychange", onVisible)
 
   const offAppearance = bindGhosttyAppearance(
     el,
@@ -378,6 +393,9 @@ export async function mountGhosttyTerminal(o: MountOpts): Promise<TermHandle> {
       followInput()
       gterm.paste(data)
     },
+    refresh: () => {
+      if (!disposed) repaintGhostty(gterm)
+    },
   })
   const detachDictation = attachDictationGuard(facade, (data) => replies.forward(data), onKey)
 
@@ -399,10 +417,13 @@ export async function mountGhosttyTerminal(o: MountOpts): Promise<TermHandle> {
     snapshot: cover.snapshot,
     rest: () => cover.captureNow(),
     wake: () => {
-      gterm.fit()
+      refit()
+      if (!stream && client.conn.get().state === "open" && sized()) void attach()
+      repaintGhostty(gterm)
     },
     dispose() {
       disposed = true
+      document.removeEventListener("visibilitychange", onVisible)
       cover.dispose()
       observer.disconnect()
       offMoving()
