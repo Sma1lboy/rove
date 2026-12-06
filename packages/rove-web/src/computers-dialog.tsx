@@ -43,11 +43,20 @@ function reloadTo(hash: string): void {
 const relayLink = (c: Computer): string =>
   `${c.server}/#${new URLSearchParams({ code: c.code, relay: c.server, token: c.token })}`
 
-function PairByCode({ relay }: { relay: string }) {
+function openElsewhere(c: Computer): void {
+  const desktop = window.roveDesktop?.computers?.open
+  if (desktop) void desktop(relayLink(c))
+  else window.open(relayLink(c), "_blank", "noopener")
+}
+
+interface Paired {
+  readonly computers: Computer[]
+}
+
+function PairByCode({ relay, onPaired }: { relay: string; onPaired: (computer: Computer) => void }) {
   const [code, setCode] = useState("")
   const [status, setStatus] = useState<{ text: string; tone: "loading" | "error" } | null>(null)
   const [verify, setVerify] = useState<string | null>(null)
-  const [paired, setPaired] = useState<Computer | null>(null)
   const stop = useRef<AbortController | null>(null)
   useEffect(() => () => stop.current?.abort(), [])
   const busy = status?.tone === "loading"
@@ -62,23 +71,14 @@ function PairByCode({ relay }: { relay: string }) {
       if (!computer || run.signal.aborted) return
       if (!relayed) {
         setStatus(null)
-        setPaired(computer)
+        setCode("")
+        onPaired(computer)
         return
       }
       rememberComputer(computer)
       openComputer(computer)
       reloadTo("")
     })
-  }
-  if (paired) {
-    return (
-      <div className={COMPUTER_ROW}>
-        <span className={COMPUTER_NAME}>{paired.name ?? new URL(paired.server).host}</span>
-        <Button variant="filled" onClick={() => window.open(relayLink(paired), "_blank", "noopener")}>
-          {t("pairing.open")}
-        </Button>
-      </div>
-    )
   }
   return (
     <form
@@ -126,21 +126,42 @@ function PairByCode({ relay }: { relay: string }) {
 function ComputersDialog({ model }: { model: AppModel }) {
   useLocale()
   const hello = useStore(model.client.conn).hello
-  const [list, setList] = useState(savedComputers)
+  const [list, setList] = useState(relayed ? savedComputers : [])
   const relay = relayed ? window.location.origin : hello?.relay
+  const home = relayed ? window.roveDesktop?.computers?.home : undefined
+  const { client } = model
+  const kept = (ask: Promise<Paired>, otherwise: (old: Computer[]) => Computer[] = (old) => old) =>
+    void ask.then(
+      (reply) => setList(reply.computers),
+      () => setList(otherwise),
+    )
+  useEffect(() => {
+    if (relayed) return
+    void client.request<Paired>("computers.list").then(
+      (reply) => setList(reply.computers),
+      () => setList([]),
+    )
+  }, [client])
   return (
     <DialogShell title={t("pairing.computers")}>
       <div className={DIALOG_BODY}>
-        {relayed && (
+        {(list.length > 0 || home) && (
           <ul className={COMPUTER_LIST}>
+            {home && (
+              <li className={COMPUTER_ROW}>
+                <span className={COMPUTER_NAME}>{t("pairing.thisComputer")}</span>
+                <Button onClick={() => void home()}>{t("pairing.open")}</Button>
+              </li>
+            )}
             {list.map((c) => (
               <li key={`${c.server} ${c.code}`} className={COMPUTER_ROW}>
                 <span className={COMPUTER_NAME}>{c.name ?? new URL(c.server).host}</span>
-                {isCurrent(c) ? (
+                {relayed && isCurrent(c) ? (
                   <span className={COMPUTER_NOTE}>{t("pairing.current")}</span>
                 ) : (
                   <Button
                     onClick={() => {
+                      if (!relayed) return openElsewhere(c)
                       openComputer(c)
                       reloadTo("")
                     }}
@@ -150,6 +171,8 @@ function ComputersDialog({ model }: { model: AppModel }) {
                 )}
                 <Button
                   onClick={() => {
+                    if (!relayed)
+                      return kept(client.request<Paired>("computers.forget", { server: c.server, code: c.code }))
                     const current = isCurrent(c)
                     forgetComputer(c)
                     if (current) reloadTo(PAIR_HASH)
@@ -162,7 +185,12 @@ function ComputersDialog({ model }: { model: AppModel }) {
             ))}
           </ul>
         )}
-        {relay && <PairByCode relay={relay} />}
+        {relay && (
+          <PairByCode
+            relay={relay}
+            onPaired={(c) => kept(client.request<Paired>("computers.remember", { ...c }), (old) => [...old, c])}
+          />
+        )}
         <ShowPairCode model={model} />
       </div>
     </DialogShell>

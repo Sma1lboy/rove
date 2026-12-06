@@ -23,6 +23,10 @@ If Rove is not installed, the app shows an **Install Rove** button that runs the
 
 With no sessions yet, an onboarding checklist lets you set up an engine, sign in, and pick a workspace in place.
 
+## Other computers
+
+Click the computer name beside `[ rove ]` to pair another computer with a code and to open one you paired before. The window then shows that computer through the relay, and **This computer** in the same list brings it back. While another computer is shown, the parts that belong to this machine are off: the native browser panel, the native terminal and the system folder picker. The window can load only this computer's own page and the relay of the computer you opened; every other link goes to your browser.
+
 ## Updates
 
 Rove and the desktop shell update separately:
