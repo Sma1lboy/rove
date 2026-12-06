@@ -1,5 +1,12 @@
 import { describe, expect, test } from "bun:test"
-import { domMods, domMouseButton, imeInput, isModifierKey, translateKeyEvent } from "../src/desktop-ghostty-keys.ts"
+import {
+  attachGhosttyInput,
+  domMods,
+  domMouseButton,
+  imeInput,
+  isModifierKey,
+  translateKeyEvent,
+} from "../src/desktop-ghostty-keys.ts"
 import { hasDesktopTerminal, nativeGhosttyPref } from "../src/desktop-terminal.ts"
 
 describe("desktop-ghostty-keys", () => {
@@ -185,40 +192,65 @@ describe("desktop ghostty input method", () => {
     return { sent, ime }
   }
 
-  test("a pinyin composition leaves the field alone until it commits, then sends the word once", () => {
+  test("a pinyin composition sends nothing but the preedit until it commits, then sends the word once", () => {
     const { sent, ime } = record()
-    const field = { value: "" }
     ime.start()
     ime.update("w")
-    field.value = "w"
-    ime.input(field)
-    expect(field.value).toBe("w")
+    ime.input("insertCompositionText", "w")
     ime.update("wo")
-    field.value = "wo"
-    ime.input(field)
-    expect(field.value).toBe("wo")
-    field.value = "我"
-    ime.input(field)
-    ime.end("我", field)
+    ime.input("insertCompositionText", "wo")
+    ime.input("insertCompositionText", "我")
+    ime.end("我")
     expect(sent).toEqual(["preedit:w", "preedit:wo", "preedit:null", "text:我"])
-    expect(field.value).toBe("")
     expect(ime.composing()).toBe(false)
   })
 
   test("text the system inserts without a composition reaches the terminal", () => {
     const { sent, ime } = record()
-    const field = { value: "，" }
-    ime.input(field)
+    ime.input("insertText", "，")
     expect(sent).toEqual(["text:，"])
-    expect(field.value).toBe("")
   })
 
   test("a cancelled composition clears the preedit and sends nothing", () => {
     const { sent, ime } = record()
-    const field = { value: "w" }
     ime.start()
     ime.update("w")
-    ime.end("", field)
+    ime.end("")
     expect(sent).toEqual(["preedit:w", "preedit:null"])
+  })
+})
+
+describe("desktop ghostty dictation", () => {
+  const DEL = "\x7f"
+  const wire = () => {
+    const area = Object.assign(new EventTarget(), { value: "" })
+    const sent: string[] = []
+    const input = attachGhosttyInput(area as unknown as HTMLTextAreaElement, area as unknown as HTMLElement, {
+      preedit: () => {},
+      text: (text) => sent.push(text),
+      bytes: (data) => sent.push(data),
+    })
+    const edit = (inputType: string, data: string | null, value: string) => {
+      area.dispatchEvent(new Event("beforeinput"))
+      area.value = value
+      area.dispatchEvent(Object.assign(new Event("input"), { inputType, data, isComposing: false }))
+    }
+    return { area, sent, input, edit }
+  }
+
+  test("dictation that rewrites the word it just typed sends backspaces and the new word, not the phrase again", () => {
+    const { sent, edit } = wire()
+    edit("insertText", "hello wurld", "hello wurld")
+    edit("insertReplacementText", "world", "hello world")
+    expect(sent).toEqual(["hello wurld", `${DEL.repeat(4)}orld`])
+  })
+
+  test("a typed key ends the dictated run: the next insertion is not diffed against the old one", () => {
+    const { area, sent, input, edit } = wire()
+    edit("insertText", "first", "first")
+    input.typed()
+    expect(area.value).toBe("")
+    edit("insertText", "second", "second")
+    expect(sent).toEqual(["first", "second"])
   })
 })
