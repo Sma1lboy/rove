@@ -54,7 +54,7 @@ export function NumberField(props: {
     <div className="inline-flex w-24 flex-none items-stretch overflow-hidden rounded-sm border-hairline border-line focus-within:border-line-active touch:w-36">
       <input
         ref={field}
-        className="min-w-0 flex-1 border-0 bg-transparent py-1.5 pr-1 pl-2.5 text-right font-sans text-body text-ink tabular-nums outline-none touch:min-h-10"
+        className="min-w-0 flex-1 border-0 bg-transparent py-1.5 pr-1 pl-2.5 text-right font-sans text-meta text-ink tabular-nums outline-none touch:min-h-10"
         role="spinbutton"
         inputMode="numeric"
         autoComplete="off"

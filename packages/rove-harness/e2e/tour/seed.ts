@@ -104,6 +104,7 @@ async function seed(h: Home, version: string, theme?: string): Promise<void> {
     welcomed: true,
     skillHintSeen: "1",
     "hints.statusMark.seen": true,
+    "hints.termEngine.seen": true,
     customEngineIds: ["helper"],
     "engineCommand.helper": "bash --noprofile --norc -i",
     "engineName.helper": "Helper",
