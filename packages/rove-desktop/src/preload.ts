@@ -1,4 +1,4 @@
-import { contextBridge, ipcRenderer, webUtils } from "electron"
+import { contextBridge, ipcRenderer, sharedTexture, webUtils } from "electron"
 import type {
   BrowserBounds,
   BrowserHandoffEvent,
@@ -7,6 +7,12 @@ import type {
   ChromeCookieImportResult,
   ChromeProfilesResult,
 } from "./browser-protocol"
+import type {
+  NativeTerminalAppearance,
+  NativeTerminalCreateOpts,
+  NativeTerminalEvent,
+  NativeTerminalKeyEvent,
+} from "./ghostty-manager"
 
 export interface DesktopBrowserBridge {
   attach(opts: { panelKey: string; taskId?: string; url?: string; adoptTabId?: string }): Promise<BrowserTabInfo>
@@ -88,4 +94,99 @@ const folders = {
   },
 }
 
-contextBridge.exposeInMainWorld("roveDesktop", { browser, menu, folders, platform: process.platform })
+const terminalAvailable = Boolean(ipcRenderer.sendSync("rove-term:available"))
+const terminalForceEnabled = Boolean(ipcRenderer.sendSync("rove-term:force-enabled"))
+const frameListeners = new Map<string, Set<() => void>>()
+const canvasCache = new Map<string, HTMLCanvasElement>()
+
+function findGhosttyCanvas(id: string): HTMLCanvasElement | null {
+  const cached = canvasCache.get(id)
+  if (cached?.isConnected) return cached
+  canvasCache.delete(id)
+  const el = document.querySelector<HTMLCanvasElement>(`canvas[data-ghostty-id="${CSS.escape(id)}"]`)
+  if (el) canvasCache.set(id, el)
+  return el
+}
+
+if (terminalAvailable && typeof sharedTexture?.setSharedTextureReceiver === "function") {
+  sharedTexture.setSharedTextureReceiver(async (data, slot: string) => {
+    const imported = data.importedSharedTexture
+    let vf: VideoFrame | null = null
+    try {
+      vf = imported.getVideoFrame()
+      const canvas = typeof slot === "string" ? findGhosttyCanvas(slot) : null
+      if (canvas) {
+        if (canvas.width !== vf.displayWidth || canvas.height !== vf.displayHeight) {
+          canvas.width = vf.displayWidth
+          canvas.height = vf.displayHeight
+        }
+        canvas.getContext("2d", { alpha: false })?.drawImage(vf, 0, 0)
+        const listeners = frameListeners.get(slot)
+        if (listeners) {
+          for (const fn of listeners) fn()
+        }
+      }
+    } finally {
+      vf?.close()
+      imported.release()
+    }
+  })
+}
+
+const terminal = {
+  available: terminalAvailable,
+  forceEnabled: terminalForceEnabled,
+  create: (opts: NativeTerminalCreateOpts): Promise<boolean> => ipcRenderer.invoke("rove-term:create", opts),
+  resize: (id: string, width: number, height: number, scale: number): Promise<void> =>
+    ipcRenderer.invoke("rove-term:resize", id, width, height, scale),
+  setAppearance: (id: string, appearance: NativeTerminalAppearance): Promise<void> =>
+    ipcRenderer.invoke("rove-term:appearance", id, appearance),
+  setFocus: (id: string, focused: boolean): void => ipcRenderer.send("rove-term:focus", id, focused),
+  setVisible: (id: string, visible: boolean): void => ipcRenderer.send("rove-term:visible", id, visible),
+  sendKey: (id: string, ev: NativeTerminalKeyEvent): void => ipcRenderer.send("rove-term:key", id, ev),
+  sendText: (id: string, text: string): void => ipcRenderer.send("rove-term:text", id, text),
+  sendPreedit: (id: string, text: string | null): void => ipcRenderer.send("rove-term:preedit", id, text),
+  sendPaste: (id: string, text: string): void => ipcRenderer.send("rove-term:paste", id, text),
+  mousePos: (id: string, x: number, y: number, mods: number): void =>
+    ipcRenderer.send("rove-term:mouse-pos", id, x, y, mods),
+  mouseButton: (id: string, pressed: boolean, button: number, mods: number): void =>
+    ipcRenderer.send("rove-term:mouse-button", id, pressed, button, mods),
+  mouseScroll: (id: string, dx: number, dy: number, precision: boolean, momentum?: number): void =>
+    ipcRenderer.send("rove-term:mouse-scroll", id, dx, dy, precision, momentum ?? 0),
+  performAction: (id: string, name: string): Promise<boolean> => ipcRenderer.invoke("rove-term:action", id, name),
+  input: (id: string, data: string): void => ipcRenderer.send("rove-term:input", id, data),
+  reattach: (id: string): Promise<void> => ipcRenderer.invoke("rove-term:reattach", id),
+  getSelection: (id: string): Promise<string> => ipcRenderer.invoke("rove-term:selection", id),
+  getImePoint: (id: string): Promise<{ x: number; y: number; width: number; height: number }> =>
+    ipcRenderer.invoke("rove-term:ime-point", id),
+  destroy: (id: string): Promise<void> => {
+    canvasCache.delete(id)
+    frameListeners.delete(id)
+    return ipcRenderer.invoke("rove-term:destroy", id)
+  },
+  onEvent(listener: (event: NativeTerminalEvent) => void) {
+    const fn = (_e: Electron.IpcRendererEvent, event: NativeTerminalEvent) => listener(event)
+    ipcRenderer.on("rove-term:event", fn)
+    return () => ipcRenderer.removeListener("rove-term:event", fn)
+  },
+  onFrame(id: string, listener: () => void) {
+    let set = frameListeners.get(id)
+    if (!set) {
+      set = new Set()
+      frameListeners.set(id, set)
+    }
+    set.add(listener)
+    return () => {
+      set?.delete(listener)
+      if (set?.size === 0) frameListeners.delete(id)
+    }
+  },
+  benchList: (): Promise<
+    Array<{ id: string; stream: string; cols: number; rows: number; live: boolean; transport: string }>
+  > => ipcRenderer.invoke("rove-term:bench-list"),
+  benchViewport: (id: string): Promise<string> => ipcRenderer.invoke("rove-term:bench-viewport", id),
+  benchResetMetrics: (): Promise<boolean> => ipcRenderer.invoke("rove-term:bench-reset-metrics"),
+  benchMetrics: (): Promise<unknown> => ipcRenderer.invoke("rove-term:bench-metrics"),
+}
+
+contextBridge.exposeInMainWorld("roveDesktop", { browser, menu, folders, terminal, platform: process.platform })

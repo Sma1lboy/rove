@@ -9,6 +9,8 @@ import { registerBrowserRendererIpc } from "./browser-renderer-ipc"
 import { exportDiagnostics } from "./diagnostics"
 import { registerDisclaimSearchDir, resolveDisclaimHelper } from "./disclaim"
 import { watchFolders } from "./folders"
+import { GhosttyManager } from "./ghostty-manager"
+import { registerGhosttyRendererIpc } from "./ghostty-renderer-ipc"
 import { openLog, watchMemory, writeLog } from "./memory-log"
 import { type MenuKeys, chordSet, cleanKeys, commandItem, menuTemplate, pageOwns } from "./menu-keys"
 import { findUpdate } from "./self-update"
@@ -33,6 +35,10 @@ let booting: Promise<void> | null = null
 let lockedOrigin: string | null = null
 let webContentsGuardInstalled = false
 const browserManager = new BrowserManager(log)
+const ghosttyNativeDir = app.isPackaged
+  ? join(process.resourcesPath, "native")
+  : join(app.getAppPath(), "dist", "native")
+const ghosttyManager = new GhosttyManager(log, ghosttyNativeDir)
 let browserIpc: BrowserIpcServer | null = null
 let menuKeys: MenuKeys = {}
 let menuChords: ReadonlySet<string> = new Set()
@@ -180,6 +186,8 @@ function createWindow(started: Started): void {
   lockDown(started.origin)
   browserManager.setWindow(win, started.origin)
   registerBrowserRendererIpc(browserManager, () => bridge?.origin ?? lockedOrigin)
+  ghosttyManager.setWindow(win, started.url)
+  registerGhosttyRendererIpc(ghosttyManager, () => bridge?.origin ?? lockedOrigin)
   win.once("ready-to-show", () => win?.show())
   const fallback = setTimeout(() => win?.show(), 5_000)
   win.once("closed", () => clearTimeout(fallback))
@@ -216,6 +224,7 @@ function createWindow(started: Started): void {
   smokeTest(win)
   win.on("closed", () => {
     browserManager.setWindow(null, bridge?.origin ?? null)
+    ghosttyManager.setWindow(null, null)
     win = null
     if (!quitting && process.platform !== "darwin") app.quit()
   })
@@ -431,6 +440,10 @@ function startOnce(): void {
   })
 }
 
+if (process.env.ROVE_DESKTOP_USER_DATA) {
+  app.setPath("userData", process.env.ROVE_DESKTOP_USER_DATA)
+}
+
 if (!app.requestSingleInstanceLock()) {
   app.quit()
 } else {
@@ -465,6 +478,7 @@ if (!app.requestSingleInstanceLock()) {
   })
   app.on("before-quit", () => {
     quitting = true
+    ghosttyManager.dispose()
     browserManager.dispose()
     void browserIpc?.close()
     browserIpc = null

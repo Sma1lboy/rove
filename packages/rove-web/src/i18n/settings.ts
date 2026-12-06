@@ -49,6 +49,9 @@ export const en = {
       worktreeCustomNote:
         "A full path, or one that starts with ~ or $project_dir. Setting it switches the location to Custom.",
       clearField: "Reset to default",
+      nativeTerminal: "Native Ghostty terminal",
+      nativeTerminalNote:
+        "Render terminals with macOS native libghostty (Metal) instead of the web renderer. Off by default while in rollout.",
     },
     appearance: appearanceEn,
 
@@ -297,6 +300,8 @@ export const zh: typeof en = {
       worktreeCustom: "自定义 worktree 文件夹",
       worktreeCustomNote: "填完整路径，或以 ~ 或 $project_dir 开头的路径。填了之后位置会切到「自定义」。",
       clearField: "恢复默认",
+      nativeTerminal: "原生 Ghostty 终端",
+      nativeTerminalNote: "在 macOS 桌面端用原生 libghostty（Metal）渲染终端，替代网页渲染器。灰度阶段默认关闭。",
     },
     appearance: appearanceZh,
 

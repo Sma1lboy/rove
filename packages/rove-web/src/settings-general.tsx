@@ -1,9 +1,11 @@
 import type { BridgeClient } from "./bridge.ts"
+import { hasDesktopTerminal, nativeGhosttyPref, setNativeGhosttyPref } from "./desktop-terminal.ts"
 import { t } from "./i18n/index.ts"
 import type { AppModel } from "./model.ts"
 import { type PrefKey, type Prefs, choicesOf, setPref, usePrefs } from "./prefs.ts"
 import { ts } from "./settings-copy.ts"
-import { Choice, Group, IntRow, TextRow } from "./settings-rows.tsx"
+import { Choice, Group, IntRow, TextRow, Toggle } from "./settings-rows.tsx"
+import { useStore } from "./store.ts"
 
 const LANGUAGES = [
   { value: "en", label: "English" },
@@ -92,8 +94,22 @@ export function GeneralSection({ model }: { model: AppModel }) {
           }))}
           onPick={(next) => set("termEngine", next)}
         />
+        {hasDesktopTerminal() && <NativeTerminalRow />}
       </Group>
     </>
+  )
+}
+
+function NativeTerminalRow() {
+  const enabled = useStore(nativeGhosttyPref)
+  return (
+    <Toggle
+      settingId="general.nativeTerminal"
+      label={t("settings.general.nativeTerminal")}
+      hint={t("settings.general.nativeTerminalNote")}
+      checked={enabled}
+      onChange={setNativeGhosttyPref}
+    />
   )
 }
 

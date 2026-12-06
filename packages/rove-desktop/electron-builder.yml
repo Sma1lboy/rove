@@ -10,6 +10,7 @@ directories:
 files:
   - dist/**
   - "!dist/bin/**"
+  - "!dist/native/**"
   - package.json
 asar: true
 # No version in the name: the landing page links to these files on the rolling `desktop` release.
@@ -23,6 +24,8 @@ mac:
   extraResources:
     - from: dist/bin/rove-disclaim
       to: rove-disclaim
+    - from: dist/native
+      to: native
   # Ad-hoc, not none: skipping signing leaves Electron's own signature, which no longer matches the bundle
   # (`codesign --verify` fails), and macOS keys notification permission to a bundle's signature.
   identity: "-"

@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from "react"
 import type { BridgeClient } from "./bridge.ts"
+import { DesktopGhosttyTerminal } from "./desktop-ghostty-terminal.tsx"
+import { useNativeGhosttyEnabled } from "./desktop-terminal.ts"
 import { t, useLocale } from "./i18n/index.ts"
 import { PART_BYTES, putAttachment } from "./kanban-attach.ts"
 import { terminalText } from "./keymap-text.ts"
@@ -87,6 +89,8 @@ async function copyText(text: string): Promise<boolean> {
 }
 
 export function TerminalView(props: TerminalViewProps) {
+  const nativeGhostty = useNativeGhosttyEnabled()
+  if (nativeGhostty) return <DesktopGhosttyTerminal {...props} />
   return macHost ? <MacTerminal {...props} /> : <WebTerminal {...props} />
 }
 
