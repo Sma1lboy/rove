@@ -42,10 +42,8 @@ import { serveWebFile } from "./web-static.ts"
 export type { BridgeDeps } from "./server-types.ts"
 
 const ENGINES_LIST_CACHE_MS = 2_000
-const DEFLATE_MIN_BYTES = 1024
 
-const send = (ws: ServerWebSocket<Conn>, frame: string): void =>
-  void ws.send(frame, !ws.data.peer.local && frame.length >= DEFLATE_MIN_BYTES)
+const send = (ws: ServerWebSocket<Conn>, frame: string): void => void ws.send(frame)
 
 async function handle(
   deps: BridgeDeps,
@@ -445,7 +443,7 @@ export function startBridgeServer(deps: BridgeDeps, listen: { hostname: string; 
         }
       },
       maxPayloadLength: 8 * 1024 * 1024,
-      perMessageDeflate: deps.tokenInQuery !== true,
+      perMessageDeflate: false,
       message(ws, message) {
         if (isProxyWs(ws)) {
           localProxy.messageProxySocket(ws, message)
