@@ -124,6 +124,8 @@ export function useWorkspaceSelection(args: {
   }, [tasks, kv])
 
   const activationGenerationRef = useRef(0)
+  const selectedIdRef = useLatest(selectedId)
+  const tasksRef = useLatest(tasks)
 
   function selectTask(id: string): void {
     activationGenerationRef.current++
@@ -132,13 +134,15 @@ export function useWorkspaceSelection(args: {
 
   function commitSelection(id: string): void {
     userPickedRef.current = true
-    if (selectedId === id) {
+    const current = selectedIdRef.current
+    if (current === id) {
       if (orch.activeTaskSignal()() !== id)
         // silent-catch-ok: focus bookkeeping, see above.
         void orch.setActiveTask(id).catch((error) => console.error("[rove workspace] setActiveTask failed:", error))
       return
     }
-    if (selectedId !== null) previousIdRef.current = selectedId
+    if (current !== null) previousIdRef.current = current
+    selectedIdRef.current = id
     setSelectedId(id)
     // silent-catch-ok: same focus-bookkeeping write as above.
     void orch.setActiveTask(id).catch((error) => console.error("[rove workspace] setActiveTask failed:", error))
@@ -150,7 +154,7 @@ export function useWorkspaceSelection(args: {
     reviveEmptiedTabs(kv, id, defaultShell())
     await activateWorkspaceTask(
       {
-        getTask: (taskId) => tasks.find((task) => task.id === taskId),
+        getTask: (taskId) => tasksRef.current.find((task) => task.id === taskId),
         ensureWorktree: (taskId) => orch.ensureWorktree(taskId),
         selectTask: commitSelection,
         focusWorkspace: args.focusWorkspace,

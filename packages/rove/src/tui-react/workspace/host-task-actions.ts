@@ -24,6 +24,7 @@ import { FieldNotesDialog } from "../component/field-notes-dialog"
 import { ProjectPickerDialog } from "../component/project-picker-dialog"
 import { RunAgainDialog } from "../component/run-again-dialog"
 import { StatusPickerDialog } from "../component/status-picker-dialog"
+import { useLatest } from "../lib/use-latest"
 import type { DialogContext } from "../ui/dialog"
 import { DialogChoice } from "../ui/dialog-choice"
 import { DialogConfirm } from "../ui/dialog-confirm"
@@ -81,6 +82,7 @@ export function useWorkspaceTaskActions(deps: WorkspaceTaskActionDeps): Workspac
   const { orchestrator, tasks, dialog, notifyError } = deps
   const renderer = useRenderer()
   const t = deps.t
+  const onTaskUnarchivedRef = useLatest(deps.onTaskUnarchived)
 
   const taskActions: CreateTaskContext = {
     ...buildBaseCreateTaskContext({
@@ -203,7 +205,7 @@ export function useWorkspaceTaskActions(deps: WorkspaceTaskActionDeps): Workspac
         tasks,
         notifyInfo: deps.notifyInfo,
         notifyError,
-        onUnarchived: deps.onTaskUnarchived,
+        onUnarchived: (taskId) => onTaskUnarchivedRef.current?.(taskId),
         t,
       },
       task,
