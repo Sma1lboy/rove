@@ -208,6 +208,15 @@ function toPointerInput(
   }
 }
 
+const TAP_SLOP_PX = 6
+
+export function isTap(
+  down: { readonly x: number; readonly y: number },
+  up: { readonly x: number; readonly y: number },
+) {
+  return Math.abs(up.x - down.x) < TAP_SLOP_PX && Math.abs(up.y - down.y) < TAP_SLOP_PX
+}
+
 export function bindTerminalDom(dom: DomParts, cb: DomCallbacks): () => void {
   const { root, input } = dom
   const cleanups: Array<() => void> = []
@@ -225,8 +234,10 @@ export function bindTerminalDom(dom: DomParts, cb: DomCallbacks): () => void {
     cleanups.push(() => el.removeEventListener(type, fn, opts))
   }
 
+  let touchDown: { readonly id: number; readonly x: number; readonly y: number } | null = null
   on(root, "pointerdown", (e) => {
-    cb.focus()
+    if (e.pointerType === "touch") touchDown = { id: e.pointerId, x: e.clientX, y: e.clientY }
+    else cb.focus()
     root.setPointerCapture(e.pointerId)
     cb.onPointer(toPointerInput(e, "press", cb.getLayout()))
     e.preventDefault()
@@ -235,6 +246,8 @@ export function bindTerminalDom(dom: DomParts, cb: DomCallbacks): () => void {
     cb.onPointer(toPointerInput(e, "motion", cb.getLayout()))
   })
   on(root, "pointerup", (e) => {
+    if (touchDown?.id === e.pointerId && isTap(touchDown, { x: e.clientX, y: e.clientY })) cb.focus()
+    touchDown = null
     cb.onPointer(toPointerInput(e, "release", cb.getLayout()))
     cb.onPointerRelease()
     if (root.hasPointerCapture(e.pointerId)) root.releasePointerCapture(e.pointerId)
