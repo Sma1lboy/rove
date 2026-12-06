@@ -93,7 +93,9 @@ function Partials({ take }: { take: VoiceTake }) {
         ))}
         {take.stages?.[0] && (
           <li className="flex items-baseline gap-2.5">
-            <span className="w-28 flex-none whitespace-nowrap font-mono text-meta text-accent">{t("voice.takes.final")}</span>
+            <span className="w-28 flex-none whitespace-nowrap font-mono text-meta text-accent">
+              {t("voice.takes.final")}
+            </span>
             <Revision before={last} after={take.stages[0].text} />
           </li>
         )}
