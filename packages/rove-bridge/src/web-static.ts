@@ -80,7 +80,8 @@ export async function serveWebFile(web: WebRoot, req: Request, relay?: string): 
   if (!isFile) {
     if (pathname.startsWith("/assets/")) return missing()
     path = resolve(root, "index.html")
-    if (!(await Bun.file(path).exists())) return new Response("web client not built\n", { status: 503, headers: NO_STORE })
+    if (!(await Bun.file(path).exists()))
+      return new Response("web client not built\n", { status: 503, headers: NO_STORE })
   }
   const file = Bun.file(path)
   const cache = target.startsWith(resolve(root, "assets") + sep) ? "public, max-age=31536000, immutable" : "no-cache"
