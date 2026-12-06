@@ -14,6 +14,7 @@ import { useVoiceHosted } from "./dictation-button.tsx"
 import { Dictation, type DictationResult } from "./dictation.ts"
 
 const HOLD_MS = 300
+const DOUBLE_TAP_MS = 400
 const MAC = typeof navigator !== "undefined" && /Mac/.test(navigator.platform)
 const KEY = MAC ? "Meta" : "Control"
 const KEY_LABEL = MAC ? "⌘" : "Ctrl"
@@ -98,10 +99,12 @@ export function CtrlDictation(props: {
   useEffect(() => {
     if (!active || hosted !== true || isTouch()) return
     let press: Press | null = null
+    let lastTap = 0
     const begin = () => {
       started.current = d.start(true)
     }
     const backOut = () => {
+      lastTap = 0
       if (!press) return
       window.clearTimeout(press.timer)
       if (press.held) {
@@ -136,8 +139,18 @@ export function CtrlDictation(props: {
       press = null
       window.clearTimeout(p.timer)
       if (p.held) setHeld(false)
-      if (p.held || d.recording) void actions.current.finish()
-      else if (d.view.get().phase !== "transcribing") begin()
+      if (p.held || d.recording) {
+        lastTap = 0
+        return void actions.current.finish()
+      }
+      if (d.view.get().phase === "transcribing") return
+      const now = Date.now()
+      if (now - lastTap > DOUBLE_TAP_MS) {
+        lastTap = now
+        return
+      }
+      lastTap = 0
+      begin()
     }
     window.addEventListener("keydown", onDown, true)
     window.addEventListener("keyup", onUp, true)

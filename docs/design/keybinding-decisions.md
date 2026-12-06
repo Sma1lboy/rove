@@ -10,7 +10,7 @@ The user-facing vocabulary lives in [`../KEYBINDINGS.md`](../KEYBINDINGS.md).
 
 ## PROPOSED: a bare `cmd` (`ctrl` off macOS) dictates into the focused web session
 
-**2026-12-05 — PROPOSED, the owner asked for a key for dictation; the key itself awaits sign-off.** In rove-web on a desktop browser, with voice hosted, the focused engine pane listens for the modifier pressed alone. Held past 300 ms it records and sends the take to that session on release; tapped, it starts recording and the next tap sends; `esc` while recording drops the take and is not passed on to the engine. Another key or a click during the press backs out, so `ctrl+c`, `cmd+k` and the rest keep working.
+**2026-12-05 — PROPOSED, the owner asked for a key for dictation; the key itself awaits sign-off.** In rove-web on a desktop browser, with voice hosted, the focused engine pane listens for the modifier pressed alone. Held past 300 ms it records and sends the take to that session on release; double-tapped (within 400 ms), it starts recording and the next single tap sends (a single tap used to start it, and stray taps sent silence that Whisper turned into "Thank you for watching"); `esc` while recording drops the take and is not passed on to the engine. Another key or a click during the press backs out, so `ctrl+c`, `cmd+k` and the rest keep working.
 
 **Why `cmd` on macOS.** The owner named `ctrl` or `cmd`. In the browser, holding `ctrl` already opens the direct-shortcut guide, and a bare `cmd` does nothing in Rove or the browser. Off macOS `cmd` is the Windows key, so there it is `ctrl`, and a dictation hold closes the guide's pending timer. The Mac desktop app draws terminals natively and is not covered.
 
