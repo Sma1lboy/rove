@@ -46,3 +46,25 @@ export function watchBridgeVersion(client: BridgeClient, deps: VersionWatchDeps 
     deps.reload()
   })
 }
+
+const CHUNK_RELOAD_AT = "rove-web.chunkReloadAt"
+const CHUNK_RELOAD_GAP_MS = 10_000
+
+export function reloadOnStaleChunk(
+  target: Pick<EventTarget, "addEventListener"> = window,
+  deps: VersionWatchDeps = browserDeps(),
+  now: () => number = Date.now,
+): void {
+  let last = 0
+  target.addEventListener("vite:preloadError", () => {
+    try {
+      last = Number(deps.storage?.getItem(CHUNK_RELOAD_AT) ?? last)
+    } catch {}
+    if (now() - last < CHUNK_RELOAD_GAP_MS) return
+    last = now()
+    try {
+      deps.storage?.setItem(CHUNK_RELOAD_AT, String(last))
+    } catch {}
+    deps.reload()
+  })
+}
