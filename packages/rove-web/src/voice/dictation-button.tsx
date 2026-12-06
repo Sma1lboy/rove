@@ -97,7 +97,15 @@ export function DictationButton(props: {
   const latest = useRef(props)
   latest.current = props
   const dictation = useRef<Dictation | null>(null)
-  if (dictation.current === null) dictation.current = new Dictation(props.client, () => latest.current.context())
+  if (dictation.current === null)
+    dictation.current = new Dictation(
+      props.client,
+      () => latest.current.context(),
+      (result, why) => {
+        if (why === "stalled") toast(t("voice.micLost"), "error")
+        deliver(result, false)
+      },
+    )
   const view = useStore(dictation.current.view)
   const hosted = useVoiceHosted(props.client)
   const press = useRef<Press | null>(null)
@@ -116,8 +124,13 @@ export function DictationButton(props: {
     [],
   )
 
-  const deliver = (result: DictationResult | null, send: boolean) => {
-    if (!result?.text) return
+  function deliver(result: DictationResult | null, send: boolean) {
+    if (!result || result.sent) return
+    if (!result.text) {
+      if (result.reason === "silent") toast(t("voice.silent"), "error")
+      else if (result.reason !== "short") toast(t("voice.nothing", { reason: result.reason ?? "" }))
+      return
+    }
     const { onSend, onText } = latest.current
     if (send && onSend) onSend(result.text)
     else onText(result.text)

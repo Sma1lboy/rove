@@ -281,3 +281,56 @@ test("a microphone that never answers leaves the button usable again", async () 
   await Promise.resolve()
   expect(liveTracks).toBe(0)
 })
+
+const hearing = { request: async () => ({ text: "kept words", seconds: 1, ms: 1 }) } as unknown as BridgeClient
+
+test("a microphone that goes quiet mid-take ends the take and hands over what was recorded", async () => {
+  jest.useFakeTimers()
+  const auto = Promise.withResolvers<[string | undefined, string]>()
+  const dictation = new Dictation(
+    hearing,
+    () => ({ draft: "" }),
+    (result, why) => auto.resolve([result?.text, why]),
+  )
+  const starting = dictation.start()
+  grant?.()
+  await starting
+  lastNode?.port.onmessage?.({ data: new Float32Array(24_000).fill(0.2) })
+  jest.advanceTimersByTime(1600)
+
+  expect(await auto.promise).toEqual(["kept words", "stalled"])
+  expect(liveTracks).toBe(0)
+})
+
+test("a take that reaches the time limit hands over its words instead of dropping them", async () => {
+  jest.useFakeTimers()
+  const auto = Promise.withResolvers<[string | undefined, string]>()
+  const dictation = new Dictation(
+    hearing,
+    () => ({ draft: "" }),
+    (result, why) => auto.resolve([result?.text, why]),
+  )
+  const starting = dictation.start()
+  grant?.()
+  await starting
+  for (let i = 0; i < 600; i++) {
+    lastNode?.port.onmessage?.({ data: new Float32Array(4800).fill(0.2) })
+    jest.advanceTimersByTime(100)
+  }
+
+  expect(await auto.promise).toEqual(["kept words", "limit"])
+})
+
+test("a take that recorded only silence says so, unlike one released too soon", async () => {
+  const dictation = new Dictation(hearing, () => ({ draft: "" }))
+  const starting = dictation.start()
+  grant?.()
+  await starting
+  lastNode?.port.onmessage?.({ data: new Float32Array(24_000) })
+  expect((await dictation.stop())?.reason).toBe("silent")
+
+  const again = dictation.start()
+  grant?.()
+  await again
+  expect((await dictation.stop())?.reason).toBe("short")
+})
