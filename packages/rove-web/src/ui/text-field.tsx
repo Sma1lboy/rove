@@ -25,7 +25,7 @@ export function TextField(props: {
     >
       <input
         ref={props.inputRef}
-        className="min-w-0 flex-1 border-0 bg-transparent py-1.5 pr-1 pl-2.5 font-sans text-body text-ink outline-none placeholder:text-subtle w-narrow:min-h-10"
+        className="min-w-0 flex-1 border-0 bg-transparent py-1.5 pr-1 pl-2.5 font-sans text-meta text-ink outline-none placeholder:text-subtle w-narrow:min-h-10"
         value={props.value}
         spellCheck={false}
         autoComplete="off"
