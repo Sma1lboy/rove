@@ -103,6 +103,7 @@ export function setThemeMode(mode: ThemeModePreference): void {
 
 export type ThemeContextValue = {
   theme: Theme
+  surfaceTheme: Theme
   selected: string
   picks: Readonly<Record<ThemeMode, string>>
   transparentBackground: boolean
@@ -170,31 +171,40 @@ export function ThemeProvider(props: { children?: ReactNode; mode?: ThemeModePre
 
   const [hostBackground, setHostBackground] = useState<RGBA | null>(null)
   useEffect(() => {
-    if (!state.transparentBackground) return
+    if (!state.transparentBackground) {
+      setHostBackground(null)
+      return
+    }
     if (renderer?.screenMode === "split-footer") return
     if (!renderer) return
     let cancelled = false
+    const applyPalette = (colors: { defaultBackground?: string | null } | null | undefined) => {
+      if (cancelled || !colors?.defaultBackground) return
+      setHostBackground(RGBA.fromHex(colors.defaultBackground))
+    }
+    renderer.on("palette", applyPalette)
     renderer
       .getPalette({ timeout: HOST_PALETTE_QUERY_TIMEOUT_MS })
-      .then((colors) => {
-        if (cancelled || !colors.defaultBackground) return
-        setHostBackground(RGBA.fromHex(colors.defaultBackground))
+      .then(applyPalette)
+      .catch(() => {
+        // silent-catch-ok: terminals that ignore OSC 11 fall back to unshifted theme inks
       })
-      .catch(() => {})
     return () => {
       cancelled = true
+      renderer.off("palette", applyPalette)
     }
   }, [renderer, state.transparentBackground])
 
+  const baseTheme = useMemo(() => resolveActive(state, mode), [state, mode])
+
+  const surfaceTheme = useMemo(
+    () => applyDisplayOverlay(baseTheme, state.focusAccent, state.transparentBackground),
+    [baseTheme, state.focusAccent, state.transparentBackground],
+  )
+
   const theme = useMemo(
-    () =>
-      applyDisplayOverlay(
-        resolveActive(state, mode),
-        state.focusAccent,
-        state.transparentBackground,
-        hostBackground ?? undefined,
-      ),
-    [state, mode, hostBackground],
+    () => applyDisplayOverlay(baseTheme, state.focusAccent, state.transparentBackground, hostBackground ?? undefined),
+    [baseTheme, state.focusAccent, state.transparentBackground, hostBackground],
   )
 
   useEffect(() => {
@@ -205,6 +215,7 @@ export function ThemeProvider(props: { children?: ReactNode; mode?: ThemeModePre
   const value = useMemo<ThemeContextValue>(
     () => ({
       theme,
+      surfaceTheme,
       selected: state.picks[mode],
       picks: state.picks,
       transparentBackground: state.transparentBackground,
@@ -236,9 +247,18 @@ export function ThemeProvider(props: { children?: ReactNode; mode?: ThemeModePre
       all: listThemes,
       has: hasTheme,
     }),
-    [theme, state, mode, hostMode, hostBackground],
+    [theme, surfaceTheme, state, mode, hostMode, hostBackground],
   )
 
+  return <ThemeContext.Provider value={value}>{props.children}</ThemeContext.Provider>
+}
+
+export function SurfaceThemeProvider(props: { children?: ReactNode }) {
+  const ctx = useTheme()
+  const value = useMemo<ThemeContextValue>(
+    () => (ctx.theme === ctx.surfaceTheme ? ctx : { ...ctx, theme: ctx.surfaceTheme }),
+    [ctx],
+  )
   return <ThemeContext.Provider value={value}>{props.children}</ThemeContext.Provider>
 }
 

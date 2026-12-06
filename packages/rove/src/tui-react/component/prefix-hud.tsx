@@ -58,7 +58,7 @@ function groupPrefixGuideOptions(options: readonly { stroke: string; action: str
 }
 
 export function PrefixHud(props: { left: number; width: number }) {
-  const { theme } = useTheme()
+  const { surfaceTheme: theme } = useTheme()
   const t = useT()
   const dims = useTerminalSize()
   const hud = useAccessor(prefixHudState)

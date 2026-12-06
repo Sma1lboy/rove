@@ -13,7 +13,7 @@ const CARD_WIDTH = 44
 const RIGHT_MARGIN = 2
 
 export function ToastOverlay({ onOpenTask }: { onOpenTask?: (taskId: string, tabId: string | null) => void }) {
-  const { theme } = useTheme()
+  const { surfaceTheme: theme } = useTheme()
   const t = useT()
   const dims = useTerminalSize()
   const notif = useNotifications()

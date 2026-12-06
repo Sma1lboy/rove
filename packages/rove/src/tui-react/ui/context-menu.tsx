@@ -58,7 +58,7 @@ function MenuList(props: {
   readonly onPick: (id: string) => void
   readonly onHover?: (index: number) => void
 }) {
-  const { theme } = useTheme()
+  const { surfaceTheme: theme } = useTheme()
   const { layout } = props
   const hoverFill =
     theme.text.intent === "rgb" && theme.backgroundMenu.intent === "rgb"

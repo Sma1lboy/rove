@@ -11,6 +11,7 @@ import { watchParent } from "./pty-parent-watch.mjs"
 import { createPtySessionManager } from "./pty-session-lifecycle.mjs"
 import { createSpecFetcher } from "./pty-spec.mjs"
 import { createCast } from "./pty-cast.mjs"
+import { createHarnessThemeWatcher } from "./pty-theme.mjs"
 import { killPtyTree } from "./pty-tree-kill.mjs"
 
 const PORT = Number.parseInt(process.env.ROVE_PTY_PORT ?? "5175", 10)
@@ -21,6 +22,8 @@ const HOST = process.env.ROVE_WEB_HOST?.trim() || "127.0.0.1"
 const ALLOWED_HOST = allowedHostForBindHost(HOST)
 
 const fetchSpec = createSpecFetcher()
+const themeWatcher = createHarnessThemeWatcher()
+const themeStreams = new Set()
 
 const ptySessions = createPtySessionManager({
   fetchSpec,
@@ -170,6 +173,50 @@ const server = createServer((req, res) => {
     })
     return
   }
+  if (req.method === "GET" && url.pathname === "/pty/theme") {
+    const denial = ptyRouteDenial(req, url)
+    if (denial) {
+      res.writeHead(denial)
+      res.end()
+      return
+    }
+    res.writeHead(200, {
+      "content-type": "application/json",
+      "cache-control": "no-store",
+    })
+    res.end(JSON.stringify(themeWatcher.read()))
+    return
+  }
+  if (req.method === "GET" && url.pathname === "/pty/theme/stream") {
+    const denial = ptyRouteDenial(req, url)
+    if (denial) {
+      res.writeHead(denial)
+      res.end()
+      return
+    }
+    res.writeHead(200, {
+      "content-type": "text/event-stream",
+      "cache-control": "no-cache",
+      connection: "keep-alive",
+      "x-accel-buffering": "no",
+    })
+    res.write(`data: ${JSON.stringify(themeWatcher.read())}\n\n`)
+    const unsubscribe = themeWatcher.subscribe((_snapshot, json) => {
+      if (!res.writableEnded) res.write(`data: ${json}\n\n`)
+    })
+    const cleanup = () => {
+      unsubscribe()
+      themeStreams.delete(closeStream)
+    }
+    const closeStream = () => {
+      cleanup()
+      if (!res.writableEnded) res.end()
+    }
+    themeStreams.add(closeStream)
+    req.on("close", cleanup)
+    res.on("close", cleanup)
+    return
+  }
   if (req.method === "GET" && url.pathname === "/pty/cast") {
     const denial = ptyRouteDenial(req, url)
     if (denial) {
@@ -255,6 +302,8 @@ const shutdown = () => {
   if (stopping) return
   stopping = true
   stopParentWatch()
+  for (const closeStream of [...themeStreams]) closeStream()
+  themeWatcher.close()
   ptySessions.shutdown()
   for (const ws of wss.clients) ws.terminate()
   wss.close()
