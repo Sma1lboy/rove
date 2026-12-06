@@ -142,7 +142,7 @@ export function CtrlDictation(props: {
             aria-hidden="true"
           />
           {t(held ? "voice.ctrlRelease" : "voice.ctrlAgain", { key: KEY_LABEL, time })}
-          {view.partial && <span className="max-w-[40ch] truncate text-muted">{view.partial}</span>}
+          {view.partial && <span className="max-w-96 truncate text-muted">{view.partial}</span>}
         </>
       )}
     </output>
