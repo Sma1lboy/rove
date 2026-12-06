@@ -2,7 +2,7 @@
 
 Verbs for sending prompts, queuing turns, managing tabs and splits, driving the desktop browser, and reporting outcomes.
 
-- `send [--task-id ID] [--repo PATH] (--prompt TEXT | --prompt-file PATH) [--tab TAB] [--respawn] [--replace [--command CMD]] [--plain] [--allow-empty] [--expect-report] [--if-runnable] [--queue]`: pastes and submits a prompt unconditionally into a live engine tab.
+- `send [--task-id ID] [--repo PATH] (--prompt TEXT | --prompt-file PATH) [--tab TAB] [--respawn] [--replace [--command CMD]] [--plain] [--allow-empty] [--expect-report] [--if-runnable] [--queue | --interrupt]`: pastes and submits a prompt unconditionally into a live engine tab.
   - **Target:** defaults to recorded `dispatcher` inside a Rove session (else active task outside one). `--repo PATH` starts a fresh session in that checkout (`newSession: true`). Archived tasks refuse with `TASK_ARCHIVED`; tabs at permission menus refuse with `AWAITING_PERMISSION`.
   - `--prompt-file PATH|-`: reads prompt without shell expansion.
   - `--plain`: skips `[ROVE PEER]` provenance header.
@@ -11,6 +11,7 @@ Verbs for sending prompts, queuing turns, managing tabs and splits, driving the 
   - `--expect-report`: appends a `[ROVE]` report footer and returns `deliveryId`.
   - `--if-runnable`: atomically checks `should-run`; exits `3` with `{ skipped }` if blocked.
   - `--queue`: holds prompt in daemon memory until the current running turn ends (`queueId`, `position`).
+  - `--interrupt`: redirects a working engine. Holds the prompt like `--queue`, then presses the engine's interrupt key so the prompt lands as soon as the turn stops (`interrupted: true`). Idle tabs take it at once; tabs on a permission menu or rate-limited are not interrupted (`interrupted: false`, `state`). Engines with no declared interrupt key are refused (`UNSUPPORTED`).
   - `succeeded:` prompts from a managed task with 0 commits require `--allow-empty`.
   - Respects `engine.maxLiveSessions` when starting a new session (`ENGINE_LIMIT`).
   - Result fields: `engineReady`, `delivered`, `bytes`, `promptEcho` (`"confirmed"|"unconfirmed"`), `reason?`, `frozenTabs?`.

@@ -2,8 +2,10 @@ import type { DaemonRpc } from "@sma1lboy/rove-core/client/daemon-session.ts"
 import { readTabsSnapshot } from "@sma1lboy/rove-core/tabs/tab-snapshot.ts"
 import { canonicalEngineTab } from "@sma1lboy/rove-daemon/daemon/engine-tabs"
 import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/protocol"
+import { readActivityRegistry } from "./activity-view.ts"
 import { F } from "./flags.ts"
 import { simpleRpc } from "./handler-helpers.ts"
+import { interruptOne, interruptSequenceFor } from "./handlers-interrupt.ts"
 import { ApiError, type VerbContext, type VerbSpec, helpStep } from "./types.ts"
 
 interface QueueAddReply {
@@ -12,8 +14,10 @@ interface QueueAddReply {
   readonly position?: number
 }
 
+const holds = (ctx: VerbContext): boolean => ctx.args.bool("queue") === true || ctx.args.bool("interrupt") === true
+
 export function assertQueueFlags(ctx: VerbContext): void {
-  if (!ctx.args.bool("queue")) return
+  if (!holds(ctx)) return
   const clash = ctx.args.bool("replace")
     ? "--replace"
     : ctx.args.bool("if-runnable")
@@ -23,7 +27,7 @@ export function assertQueueFlags(ctx: VerbContext): void {
         : null
   if (clash)
     throw new ApiError(
-      `--queue waits for a running turn; it does not combine with ${clash}`,
+      `${ctx.args.bool("interrupt") ? "--interrupt" : "--queue"} waits for a running turn; it does not combine with ${clash}`,
       "BAD_FLAG",
       helpStep("send"),
     )
@@ -36,9 +40,11 @@ export async function queueIfBusy(
   tab: string | undefined,
   text: string,
 ): Promise<object | null> {
-  if (!ctx.args.bool("queue")) return null
+  if (!holds(ctx)) return null
   const tabId = tab ?? canonicalEngineTab(readTabsSnapshot(task.id)?.tabs ?? [])?.id
   if (!tabId) return null
+  const interrupt = ctx.args.bool("interrupt") === true
+  if (interrupt) interruptSequenceFor(task)
   const reply = await daemon.request<QueueAddReply>("queue.add", {
     taskId: task.id,
     tabId,
@@ -46,7 +52,17 @@ export async function queueIfBusy(
     expectReport: ctx.args.bool("expect-report") === true,
   })
   if (!reply.queued || !reply.item) return null
-  return { ok: true, taskId: task.id, tabId, queued: true, queueId: reply.item.id, position: reply.position }
+  const held = { ok: true, taskId: task.id, tabId, queued: true, queueId: reply.item.id, position: reply.position }
+  if (!interrupt) return held
+  const state = (await readActivityRegistry(daemon))?.tabs[task.id]?.[tabId]?.state
+  if (state !== "running") return { ...held, interrupted: false, ...(state ? { state } : {}) }
+  try {
+    await interruptOne(ctx, task.id, tabId)
+  } catch (err) {
+    await daemon.request("queue.cancel", { id: reply.item.id }).catch(() => {})
+    throw err
+  }
+  return { ...held, interrupted: true }
 }
 
 export const QUEUE_LIST_VERB: VerbSpec = {
