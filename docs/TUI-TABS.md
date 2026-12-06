@@ -1,6 +1,6 @@
 # Tabs and splits
 
-`ctrl+[` / `ctrl+]` switch tabs, `F2` renames, and `ctrl+w` closes the active split or tab (closing the last tab leaves an empty pane; press `enter` to reopen).
+`ctrl+[` / `ctrl+]` switch tabs, `F2` renames, and `ctrl+w` closes the active split or tab (closing the last tab leaves an empty pane — press `enter` to reopen — or archives a worktree session with an Undo toast when `sidebar.archiveOnLastTabClose` is enabled in **Settings → General → Sidebar**).
 
 ![A session split into two side-by-side terminal panes running git log and bun test alongside the Files pane](assets/sessions/tui-tabs-splits.png)
 

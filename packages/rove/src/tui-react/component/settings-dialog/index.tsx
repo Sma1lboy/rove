@@ -234,6 +234,7 @@ export function SettingsDialog(props: SettingsDialogProps) {
     tabStripHideSingle: () => prefs.cycleTabStripMode(),
     usageShow: () => prefs.cycleUsageShow(),
     sidebarRows: () => prefs.cycleSidebarRows(),
+    sidebarArchiveOnLastTabClose: () => prefs.toggleArchiveOnLastTabClose(),
     engine: (row) => void engines.editEngine(row.vendor),
     engineAdd: () => void engines.addEngineFlow(),
     engineHooksInstall: () => void runHookInstall(),

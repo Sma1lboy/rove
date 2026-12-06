@@ -9,6 +9,10 @@ import { terminalTabsKey } from "@sma1lboy/rove-client/tabs/terminal-tabs-persis
 import { repoEnv } from "@sma1lboy/rove-core/engine/multi-repo-launch.ts"
 import { getCapabilities } from "@sma1lboy/rove-core/engine/registry.ts"
 import { linkedWorktree } from "@sma1lboy/rove-core/machines/remote-workspace.ts"
+import {
+  ARCHIVE_ON_LAST_TAB_CLOSE_KEY,
+  shouldArchiveOnLastTabClose,
+} from "@sma1lboy/rove-core/state/sidebar-archive.ts"
 import { resolvePreferredVendor } from "@sma1lboy/rove-core/state/vendor-prefs.ts"
 import { engineTabSpawnFor } from "@sma1lboy/rove-core/tabs/terminal-tab-argv.ts"
 import { shellTabInput } from "@sma1lboy/rove-core/tabs/terminal-tab-spawn.ts"
@@ -71,6 +75,7 @@ export interface TerminalTabsProps {
   repos?: readonly TaskRepoView[]
   taskKind?: "task" | "dir"
   onNewTask?: () => void
+  onArchiveTask?: (taskId: string) => void
   onOpenSettings?: (section: SectionId) => void
   command: readonly string[]
   vendor: VendorId
@@ -251,6 +256,11 @@ export function TerminalTabs(props: TerminalTabsProps): ReactNode {
     resumeTriedRef,
     notifyCannotCloseLast: (tabId) =>
       notif.notify({ kind: "error", taskId: props.taskId, tabId, title: t("terminal.tab.cannotCloseLast") }),
+    onLastTabClosed: () => {
+      if (shouldArchiveOnLastTabClose(kv.get(ARCHIVE_ON_LAST_TAB_CLOSE_KEY, false), propsRef.current.taskKind)) {
+        propsRef.current.onArchiveTask?.(propsRef.current.taskId)
+      }
+    },
   })
   const tabCloseRef = useLatest(tabClose)
 

@@ -6,6 +6,7 @@ vi.mock("../../src/tui/panes/terminal/registry.ts", () => ({
   getDefaultPtyRegistry: () => ({ release: () => {} }),
 }))
 
+import { shouldArchiveOnLastTabClose } from "@sma1lboy/rove-core/state/sidebar-archive.ts"
 import {
   type TabsState,
   type TerminalTab,
@@ -17,7 +18,7 @@ import {
 import { useTabClose } from "../../src/tui-react/workspace/use-tab-close.ts"
 
 function harness(state: TabsState) {
-  const calls = { cannotCloseLast: 0, updates: [] as TabsState[] }
+  const calls = { cannotCloseLast: 0, lastTabClosed: 0, updates: [] as TabsState[] }
   const active = state.tabs.find((tab) => tab.id === state.activeId) as TerminalTab
   const close = useTabClose({
     stateRef: { current: state },
@@ -30,17 +31,53 @@ function harness(state: TabsState) {
     notifyCannotCloseLast: () => {
       calls.cannotCloseLast += 1
     },
+    onLastTabClosed: () => {
+      calls.lastTabClosed += 1
+    },
   })
   return { close, calls }
 }
 
 describe("closeActive on the only tab", () => {
-  it("closes it, leaving the task with no tabs", () => {
+  it("closes it, leaving the task with no tabs and signaling last-tab-closed", () => {
     const { close, calls } = harness(initialShellTabs("/bin/zsh"))
     close.closeActive()
     expect(calls.cannotCloseLast).toBe(0)
+    expect(calls.lastTabClosed).toBe(1)
     expect(calls.updates).toHaveLength(1)
     expect(calls.updates[0]?.tabs).toEqual([])
+  })
+
+  it("does not signal last-tab-closed when another tab survives", () => {
+    const twoTabs: TabsState = {
+      tabs: [
+        { kind: "engine", id: "tab-1", title: null, ordinal: 1 },
+        { kind: "command", id: "tab-2", title: null, ordinal: 2, command: ["/bin/zsh"] },
+      ],
+      activeId: "tab-2",
+      nextOrdinal: 3,
+    }
+    const { close, calls } = harness(twoTabs)
+    close.closeActive()
+    expect(calls.lastTabClosed).toBe(0)
+    expect(calls.updates[0]?.tabs.map((tab) => tab.id)).toEqual(["tab-1"])
+  })
+
+  it("does not signal last-tab-closed from closeById", () => {
+    const { close, calls } = harness(initialShellTabs("/bin/zsh"))
+    close.closeById("tab-1")
+    expect(calls.lastTabClosed).toBe(0)
+    expect(calls.updates[0]?.tabs).toEqual([])
+  })
+})
+
+describe("shouldArchiveOnLastTabClose", () => {
+  it("is off by default and ignores directory sessions even when enabled", () => {
+    expect(shouldArchiveOnLastTabClose(undefined, "task")).toBe(false)
+    expect(shouldArchiveOnLastTabClose(false, "task")).toBe(false)
+    expect(shouldArchiveOnLastTabClose(true, "task")).toBe(true)
+    expect(shouldArchiveOnLastTabClose(true, undefined)).toBe(true)
+    expect(shouldArchiveOnLastTabClose(true, "dir")).toBe(false)
   })
 })
 

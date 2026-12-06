@@ -21,7 +21,7 @@ import { writeThroughRenderer } from "../../tui/lib/screen-refresh"
 import { pulse as pulseSound } from "../../tui/lib/sound"
 import { useOptionalKV } from "./kv"
 
-export type { NotificationKind, Toast, NotifyInput } from "@sma1lboy/rove-core/lib/notify-state.ts"
+export type { NotificationKind, Toast, ToastAction, NotifyInput } from "@sma1lboy/rove-core/lib/notify-state.ts"
 
 export interface NotificationsContext {
   readonly toasts: readonly Toast[]

@@ -1,6 +1,7 @@
 import { useRenderer } from "@opentui/react"
 import type { RemoteOrchestrator } from "@sma1lboy/rove-client/client/remote-orchestrator.ts"
 import { userFacingErrorMessage } from "@sma1lboy/rove-core/lib/error-message.ts"
+import type { ToastOptions } from "@sma1lboy/rove-core/lib/notify-state.ts"
 import { listMachines } from "@sma1lboy/rove-core/machines/registry.ts"
 import type { Task } from "@sma1lboy/rove-core/types/task.ts"
 import { workspaceCapabilities } from "@sma1lboy/rove-daemon/workspace"
@@ -38,8 +39,9 @@ export type WorkspaceTaskActionDeps = {
   tasks: () => readonly Task[]
   dialog: DialogContext
   notifyError: (message: string) => void
-  notifyInfo: (message: string) => void
+  notifyInfo: (message: string, opts?: ToastOptions) => void
   notifyNeedsInput: (message: string) => void
+  onTaskUnarchived?: (taskId: string) => void
   t: (key: string, params?: Record<string, string | number>) => string
   selectedId: () => string | null
   setSelectedId: (id: string | null) => void
@@ -201,6 +203,7 @@ export function useWorkspaceTaskActions(deps: WorkspaceTaskActionDeps): Workspac
         tasks,
         notifyInfo: deps.notifyInfo,
         notifyError,
+        onUnarchived: deps.onTaskUnarchived,
         t,
       },
       task,

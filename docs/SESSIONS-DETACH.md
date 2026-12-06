@@ -14,7 +14,7 @@ Multiple clients can attach at once: terminal output mirrors to all of them, whi
 
 - **Exiting the engine CLI** drops that tab back to its login shell with the same PTY and scrollback intact.
 - **Exiting the shell** closes an extra tab. If it was the session's only tab, Rove opens a fresh engine tab so you still have a working slot.
-- **Closing a tab** kills its PTY and drops its frozen screen. Closing the last tab leaves the session with zero tabs; press `enter` or `ctrl+t` to reopen one.
+- **Closing a tab** kills its PTY and drops its frozen screen. Closing the last tab leaves the session with zero tabs; press `enter` or `ctrl+t` to reopen one. Enable `sidebar.archiveOnLastTabClose` in **Settings → General → Sidebar** to archive a worktree session when `ctrl+w` closes its last tab (with an Undo toast).
 - **Deleting a session** kills all its tabs and removes the session record.
 - **`F5`** confirms, kills, and replaces only the active terminal PTY.
 

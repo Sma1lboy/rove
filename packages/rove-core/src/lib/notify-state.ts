@@ -1,5 +1,10 @@
 export type NotificationKind = "done" | "needs_input" | "error"
 
+export interface ToastAction {
+  readonly label: string
+  readonly onPress: () => void
+}
+
 export interface Toast {
   readonly id: number
   readonly kind: NotificationKind
@@ -9,6 +14,7 @@ export interface Toast {
   readonly body?: string
   readonly key?: string
   readonly hint?: string
+  readonly action?: ToastAction
 }
 
 export interface NotifyInput {
@@ -21,9 +27,10 @@ export interface NotifyInput {
   readonly turnEnd?: boolean
   readonly key?: string
   readonly hint?: string
+  readonly action?: ToastAction
 }
 
-export type ToastOptions = Pick<NotifyInput, "key" | "hint">
+export type ToastOptions = Pick<NotifyInput, "key" | "hint" | "action">
 
 export const TOAST_DURATION_MS = 4500
 
