@@ -390,7 +390,7 @@ export const RailView = memo(function RailView({ model, narrow }: { model: AppMo
           <RailFoot model={model} narrow={narrow} onSettings={openSettings} inbox={inbox} />
         </>
       )}
-      {!narrow && !folded && <RailGrip rail={rail} />}
+      {!narrow && !folded && !settingsOn && <RailGrip rail={rail} />}
     </nav>
   )
   if (settingsOn && pack?.manifest.slots?.["rail.frame"]) return nav

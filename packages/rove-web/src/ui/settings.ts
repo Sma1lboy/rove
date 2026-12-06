@@ -15,8 +15,9 @@ export const settingsPageClass = (swiping: boolean): string =>
 
 export const SETTINGS_NAV =
   "flex w-56 flex-none flex-col gap-5 overflow-y-auto scrollbar-none [border-right:var(--hairline)_solid_var(--line)] px-2.5 py-4"
-export const SETTINGS_RAIL_HEAD = "flex flex-none px-1.5 pt-2.5 pb-1.5"
-export const SETTINGS_RAIL_NAV = "flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto scrollbar-none px-1.5 pt-1 pb-4"
+export const SETTINGS_RAIL_HEAD = "ml-auto flex w-(--rail-open-w) flex-none px-1.5 pt-2.5 pb-1.5"
+export const SETTINGS_RAIL_NAV =
+  "ml-auto flex min-h-0 w-(--rail-open-w) flex-1 flex-col gap-5 overflow-y-auto scrollbar-none px-1.5 pt-1 pb-4"
 export const SETTINGS_RAIL_BACK =
   "flex min-h-(--rail-row) w-full items-center gap-2 rounded-sm px-2 text-left font-sans text-body font-medium text-ink hover:bg-hover focus-visible:outline-1 focus-visible:outline-focus"
 export const SETTINGS_RAIL_BACK_MARK = "size-4 flex-none text-muted"
@@ -48,7 +49,7 @@ export const SETTINGS_USAGE_CARD = "rounded-[12px] bg-surface px-3 py-1"
 
 export const SETTINGS_SCROLL = "min-h-0 min-w-0 flex-1 overflow-y-auto scrollbar-none"
 export const SETTINGS_COLUMN =
-  "mx-auto flex w-full max-w-[760px] flex-col gap-7 px-10 pt-7 pb-10 rail-folded:pt-11 w-narrow:gap-4 w-narrow:px-3 w-narrow:pt-0 w-narrow:pb-10"
+  "flex w-full max-w-[760px] flex-col gap-7 px-10 pt-7 pb-10 rail-folded:mx-auto rail-folded:pt-11 w-narrow:gap-4 w-narrow:px-3 w-narrow:pt-0 w-narrow:pb-10"
 export const SETTINGS_HEAD = "flex flex-col gap-1 pr-8 w-narrow:pr-0"
 export const SETTINGS_TITLE = "m-0 font-sans text-display font-semibold normal-nums text-ink"
 export const SETTINGS_DESC = "m-0 text-body text-muted w-narrow:px-3 w-narrow:text-meta"

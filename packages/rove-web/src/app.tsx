@@ -176,7 +176,7 @@ function Shell({ model }: { model: AppModel }) {
     `max(${PANEL_MIN_PX}px, min(calc((100% - var(--rail-w)) * ${share} / ${share + 2}), ` +
     `calc(100% - var(--rail-w) - ${MIN_WORKSPACE_WIDTH * CELL_PX}px)))`
   const railVars = {
-    "--rail-w": `${folded ? 0 : openPx}px`,
+    "--rail-w": folded ? "0px" : settingsOn ? `max(${openPx}px, calc(50% - ${380 - openPx / 2}px))` : `${openPx}px`,
     "--rail-open-w": `${folded ? clampRailWidth(RAIL_DEFAULT_PX) : openPx}px`,
     "--panel-w": panelPx !== null ? `${panelPx}px` : autoW,
   } as CSSProperties
