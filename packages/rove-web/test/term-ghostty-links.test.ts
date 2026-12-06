@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test"
 import type { RenderCell } from "@gespenst/core"
-import { type LinkViewportLike, findGhosttyLinkAt } from "../src/term-ghostty-links.ts"
+import { type LinkViewportLike, attachGhosttyLinks, findGhosttyLinkAt } from "../src/term-ghostty-links.ts"
 
 const PLAIN_STYLE = {
   bold: false,
@@ -16,7 +16,7 @@ const PLAIN_STYLE = {
 
 function makeRow(
   text: string,
-  opts?: { wrapContinuation?: boolean; osc8?: { start: number; end: number; uri: string } },
+  opts?: { wrapContinuation?: boolean; underline?: number; osc8?: { start: number; end: number; uri: string } },
 ): LinkViewportLike["rows"][number] {
   const cells: RenderCell[] = []
   for (let x = 0; x < text.length; x++) {
@@ -25,7 +25,7 @@ function makeRow(
       x,
       text: text[x]!,
       width: "narrow",
-      style: PLAIN_STYLE,
+      style: { ...PLAIN_STYLE, underline: opts?.underline ?? 0 },
       foreground: null,
       background: null,
       hyperlink: Boolean(inOsc8),
@@ -76,5 +76,36 @@ describe("term-ghostty-links", () => {
       endY: 1,
     })
     expect(findGhosttyLinkAt(vp, 18, 1)).toBeNull()
+  })
+
+  test("a link under a still pointer survives a repaint and opens on click", async () => {
+    const box = { left: 0, top: 0, width: 400, height: 20 }
+    const canvas = { getBoundingClientRect: () => box }
+    const element = {
+      style: { cursor: "" },
+      title: "",
+      removeAttribute: () => {},
+      querySelector: () => canvas,
+      getBoundingClientRect: () => box,
+    }
+    const snap = { rows: [makeRow("see https://example.com/pr now", { underline: 1 })] }
+    const gterm = { element, geometry: { cols: 40, rows: 1 }, readBuffer: async () => snap }
+    const el = new EventTarget()
+    const opened: string[] = []
+    const links = attachGhosttyLinks(
+      el as unknown as HTMLElement,
+      gterm as unknown as Parameters<typeof attachGhosttyLinks>[1],
+      (uri) => opened.push(uri),
+      () => false,
+    )
+    const mouse = (type: string) => Object.assign(new Event(type), { clientX: 105, clientY: 10, button: 0, buttons: 0 })
+
+    el.dispatchEvent(mouse("mousemove"))
+    await Bun.sleep(0)
+    links.invalidate()
+    el.dispatchEvent(mouse("click"))
+
+    expect(opened).toEqual(["https://example.com/pr"])
+    links.dispose()
   })
 })

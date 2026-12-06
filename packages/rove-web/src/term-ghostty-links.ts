@@ -112,9 +112,11 @@ export function attachGhosttyLinks(
   hasSelection: () => boolean,
 ): { invalidate(): void; dispose(): void } {
   let cached: LinkViewportLike | null = null
-  let fetching: Promise<void> | null = null
+  let fetching = false
+  let stale = false
   let disposed = false
   let hovered: GhosttyLinkHit | null = null
+  let at: MouseEvent | null = null
   let downAt: { x: number; y: number } | null = null
   const bars: HTMLDivElement[] = []
 
@@ -125,77 +127,80 @@ export function attachGhosttyLinks(
     for (const bar of bars.splice(0)) bar.remove()
   }
 
-  const showHover = (hit: GhosttyLinkHit) => {
+  const grid = () => {
+    const { cols, rows } = gterm.geometry
+    const canvas = gterm.element.querySelector("canvas") ?? gterm.element
+    const box = canvas.getBoundingClientRect()
+    if (cols <= 0 || rows <= 0 || box.width <= 0 || box.height <= 0) return null
+    return { cols, rows, box, cw: box.width / cols, ch: box.height / rows }
+  }
+
+  const showHover = (hit: GhosttyLinkHit, underlined: boolean) => {
     clearHover()
     hovered = hit
     gterm.element.style.cursor = "pointer"
     gterm.element.title = hit.uri
-    const { cols, rows } = gterm.geometry
-    const w = gterm.element.clientWidth
-    const h = gterm.element.clientHeight
-    if (cols <= 0 || rows <= 0 || w <= 0 || h <= 0) return
-    const cw = w / cols
-    const ch = h / rows
+    const g = grid()
+    if (!g || underlined) return
+    const origin = gterm.element.getBoundingClientRect()
     for (let r = hit.startY; r <= hit.endY; r++) {
       const sx = r === hit.startY ? hit.startX : 0
-      const ex = r === hit.endY ? hit.endX : cols
+      const ex = r === hit.endY ? hit.endX : g.cols
       if (ex <= sx) continue
       const bar = document.createElement("div")
       bar.className = TERM_LINK_BAR
-      bar.style.left = `${sx * cw}px`
-      bar.style.top = `${(r + 1) * ch - 2}px`
-      bar.style.width = `${(ex - sx) * cw}px`
+      bar.style.left = `${g.box.left - origin.left + sx * g.cw}px`
+      bar.style.top = `${Math.round(g.box.top - origin.top + (r + 1) * g.ch) - 2}px`
+      bar.style.width = `${(ex - sx) * g.cw}px`
       gterm.element.append(bar)
       bars.push(bar)
     }
   }
 
-  const cellAt = (e: MouseEvent): { col: number; row: number } | null => {
-    const box = gterm.element.getBoundingClientRect()
-    const { cols, rows } = gterm.geometry
-    if (box.width <= 0 || box.height <= 0 || cols <= 0 || rows <= 0) return null
-    const col = Math.floor(((e.clientX - box.left) / box.width) * cols)
-    const row = Math.floor(((e.clientY - box.top) / box.height) * rows)
-    if (col < 0 || col >= cols || row < 0 || row >= rows) return null
-    return { col, row }
-  }
-
-  const updateAt = (e: MouseEvent) => {
-    if (disposed || e.buttons !== 0 || !cached) return
-    const pos = cellAt(e)
-    if (!pos) {
-      clearHover()
-      return
-    }
-    const hit = findGhosttyLinkAt(cached, pos.col, pos.row)
+  const updateAt = (viewport: LinkViewportLike, e: MouseEvent) => {
+    const g = grid()
+    const col = g ? Math.floor((e.clientX - g.box.left) / g.cw) : -1
+    const row = g ? Math.floor((e.clientY - g.box.top) / g.ch) : -1
+    const hit = findGhosttyLinkAt(viewport, col, row)
     if (!hit) clearHover()
     else if (!hovered || hovered.uri !== hit.uri || hovered.startX !== hit.startX || hovered.startY !== hit.startY) {
-      showHover(hit)
+      const underlined = (viewport.rows[row]?.cells.find((c) => c.x === col)?.style.underline ?? 0) !== 0
+      showHover(hit, underlined)
     }
+  }
+
+  const refresh = () => {
+    if (fetching || disposed) return
+    fetching = true
+    stale = false
+    gterm
+      .readBuffer()
+      .then((snap) => {
+        fetching = false
+        if (disposed) return
+        const viewport = toViewportLike(snap, gterm.geometry.cols)
+        cached = stale ? null : viewport
+        if (at) updateAt(viewport, at)
+        if (stale && hovered) refresh()
+      })
+      .catch(() => {
+        fetching = false
+      })
   }
 
   const onMove = (e: MouseEvent) => {
     if (e.buttons !== 0) {
+      at = null
       clearHover()
       return
     }
-    if (cached) {
-      updateAt(e)
-      return
-    }
-    if (!fetching) {
-      fetching = gterm
-        .readBuffer()
-        .then((snap) => {
-          fetching = null
-          if (disposed) return
-          cached = toViewportLike(snap, gterm.geometry.cols)
-          updateAt(e)
-        })
-        .catch(() => {
-          fetching = null
-        })
-    }
+    at = e
+    if (cached) updateAt(cached, e)
+    else refresh()
+  }
+  const onLeave = () => {
+    at = null
+    clearHover()
   }
 
   const onDown = (e: MouseEvent) => {
@@ -210,21 +215,22 @@ export function attachGhosttyLinks(
   }
 
   el.addEventListener("mousemove", onMove)
-  el.addEventListener("mouseleave", clearHover)
-  el.addEventListener("mousedown", onDown)
+  el.addEventListener("mouseleave", onLeave)
+  el.addEventListener("pointerdown", onDown)
   el.addEventListener("click", onClick)
 
   return {
     invalidate() {
       cached = null
-      if (hovered) clearHover()
+      stale = true
+      if (hovered) refresh()
     },
     dispose() {
       disposed = true
       clearHover()
       el.removeEventListener("mousemove", onMove)
-      el.removeEventListener("mouseleave", clearHover)
-      el.removeEventListener("mousedown", onDown)
+      el.removeEventListener("mouseleave", onLeave)
+      el.removeEventListener("pointerdown", onDown)
       el.removeEventListener("click", onClick)
     },
   }
