@@ -14,14 +14,12 @@ import {
   SETTINGS_NAV_LABEL,
   SETTINGS_NAV_TITLE,
   SETTINGS_NAV_TOP,
-  SETTINGS_RAIL_NAV,
   settingsNavItemClass,
 } from "./ui/settings.ts"
 
 export function SectionList(props: {
   current: SettingsSection
   narrow: boolean
-  rail?: boolean
   searching: boolean
   searchField: ReactNode
   phoneResults?: ReactNode
@@ -60,7 +58,7 @@ export function SectionList(props: {
       </nav>
     )
   return (
-    <nav className={props.rail ? SETTINGS_RAIL_NAV : SETTINGS_NAV} aria-label={t("settings.title")}>
+    <nav className={SETTINGS_NAV} aria-label={t("settings.title")}>
       <div className={SETTINGS_NAV_TOP}>
         <h1 className={SETTINGS_NAV_TITLE}>{t("settings.title")}</h1>
         {props.searchField}

@@ -1,5 +1,5 @@
 import type { PhoneBarSlotData, SlotShellData } from "@sma1lboy/rove-core/theme/package/index.ts"
-import { type CSSProperties, Suspense, useEffect, useState } from "react"
+import { type CSSProperties, useEffect, useState } from "react"
 import { backSwiping } from "./back-swipe.ts"
 import { maybeNudgeConnectors } from "./connect-nudge.tsx"
 import { ConnectScreen } from "./connect-view.tsx"
@@ -18,7 +18,7 @@ import {
   surfaceFor,
   useNarrow,
 } from "./layout.ts"
-import { InboxDialog, SettingsDialog, SettingsPage, openSettings } from "./lazy-views.tsx"
+import { InboxDialog, SettingsDialog, openSettings } from "./lazy-views.tsx"
 import { maybeAskLegacyAdopt } from "./legacy-adopt-prompt.tsx"
 import { LoginScreen } from "./login-view.tsx"
 import { passwordLoginOn } from "./login.ts"
@@ -130,7 +130,7 @@ function Shell({ model }: { model: AppModel }) {
   const narrow = useNarrow()
   const settingsOpen = useStore(settingsAt)
   const settingsOn = settingsOpen !== null && !narrow
-  const folded = useStore(railFolded) && !settingsOn
+  const folded = useStore(railFolded)
   useEffect(() => {
     if (!narrow || !settingsOpen) return
     settingsAt.set(null)
@@ -202,16 +202,8 @@ function Shell({ model }: { model: AppModel }) {
           onMouseUp={() => railFolded.set(false)}
         />
       )}
-      {settingsOn ? (
-        <Suspense fallback={null}>
-          <SettingsPage model={model} />
-        </Suspense>
-      ) : (
-        <>
-          <RailView model={model} narrow={narrow} />
-          <Workspace model={model} narrow={narrow} />
-        </>
-      )}
+      <RailView model={model} narrow={narrow} />
+      <Workspace model={model} narrow={narrow} />
       {surface && !ownTabs && <PhoneBarHost show={surface === "sidebar" ? "list" : "page"} />}
       {!narrow && !settingsOn && <SidePanel model={model} task={task} remoteHost={remoteTask?.machine?.label} />}
       <StatusBar model={model} narrow={narrow} />

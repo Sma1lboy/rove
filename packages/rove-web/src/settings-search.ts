@@ -3,25 +3,13 @@ import { type SettingsSearchEntry, filterSettingsEntries } from "@sma1lboy/rove-
 import { t } from "./i18n/index.ts"
 import { actionDesc, categoryName } from "./keymap-text.ts"
 import { ts, tt } from "./settings-copy.ts"
+import { sectionLabel } from "./settings-label.ts"
 import type { SettingsSection } from "./settings-sections.ts"
 
+export { sectionLabel }
 export type WebSettingHit = SettingsSearchEntry<SettingsSection>
 
 const TERMINAL_ONLY: ReadonlySet<string> = new Set(["app.quit", "view.redraw"])
-
-const TUI_SECTION_NAME: Partial<Record<SettingsSection, string>> = {
-  general: "sections.general",
-  engines: "sections.engines",
-  autoRouting: "sections.autoRouting",
-  keys: "sections.keys",
-  feedback: "sections.feedback",
-  dev: "sections.dev",
-}
-
-export const sectionLabel = (id: SettingsSection): string => {
-  const tui = TUI_SECTION_NAME[id]
-  return tui ? ts(tui) : t(`settings.sections.${id}`)
-}
 
 export interface SearchEngineItem {
   readonly id: string

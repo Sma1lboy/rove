@@ -216,6 +216,7 @@ export function startNewUngrouped(): void {
 }
 
 export function openNewSessionFrom(seed: NewSessionStart): void {
+  settingsAt.set(null)
   page.set(null)
   launchFocus.set(null)
   dialog.set(null)

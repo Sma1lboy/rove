@@ -9,21 +9,27 @@ export const RAIL_DEFAULT_PX = 280
 const WIDTH_KEY = "rove.web.railWidth"
 const FOLD_KEY = "rove.web.railFolded"
 
+function storage(): Storage | null {
+  return typeof localStorage !== "undefined" ? localStorage : null
+}
+
 function loadWidth(): number | null {
-  const raw = Number(localStorage.getItem(WIDTH_KEY))
+  const raw = Number(storage()?.getItem(WIDTH_KEY))
   return Number.isFinite(raw) && raw > 0 ? raw : null
 }
 
 export const railWidth = createStore<number | null>(loadWidth())
 railWidth.subscribe(() => {
+  const s = storage()
+  if (!s) return
   const width = railWidth.get()
-  if (width === null) localStorage.removeItem(WIDTH_KEY)
-  else localStorage.setItem(WIDTH_KEY, String(Math.round(width)))
+  if (width === null) s.removeItem(WIDTH_KEY)
+  else s.setItem(WIDTH_KEY, String(Math.round(width)))
 })
 railWidth.subscribe(slideLayout)
 
-export const railFolded = createStore<boolean>(localStorage.getItem(FOLD_KEY) === "1")
-railFolded.subscribe(() => localStorage.setItem(FOLD_KEY, railFolded.get() ? "1" : "0"))
+export const railFolded = createStore<boolean>(storage()?.getItem(FOLD_KEY) === "1")
+railFolded.subscribe(() => storage()?.setItem(FOLD_KEY, railFolded.get() ? "1" : "0"))
 
 export const railPeek = createStore<boolean>(false)
 let peekTimer: number | null = null
