@@ -23,7 +23,7 @@ export function ShowPairCode({ model, here }: { model: AppModel; here: string })
   }
   const pairing = typeof state === "object" && "link" in state ? state : null
   return (
-    <div className={FIELD}>
+    <div className={`${FIELD} border-t-hairline border-t-line pt-3`}>
       <span className={FIELD_LABEL}>{t("pairing.showLabel", { computer: here })}</span>
       {pairing ? (
         <div className="flex flex-wrap items-start gap-4">
