@@ -133,6 +133,38 @@ describe("a page coming back from sleep", () => {
   })
 })
 
+describe("a socket that dies without closing while the page stays open", () => {
+  test("is noticed after a spell of silence and replaced", async () => {
+    const client = await connected()
+    for (let i = 0; i < 3; i++) advance(3000)
+    expect(FakeSocket.all[0].sent.filter((s) => s.op === "hello")).toHaveLength(2)
+    advance(4000)
+    expect(client.conn.get().state).toBe("retrying")
+    advance(500)
+    expect(FakeSocket.all).toHaveLength(2)
+  })
+
+  test("is noticed within seconds of the next thing the user does", async () => {
+    const client = await connected()
+    advance(3000)
+    client.request("task.tabs").catch(() => {})
+    expect(FakeSocket.all[0].sent.map((s) => s.op)).toEqual(["hello", "hello", "task.tabs"])
+    advance(4000)
+    expect(client.conn.get().state).toBe("retrying")
+  })
+
+  test("a quiet socket that still answers is kept", async () => {
+    const client = await connected()
+    for (let i = 0; i < 30; i++) {
+      advance(3000)
+      FakeSocket.all[0].answerHello()
+      await Promise.resolve()
+    }
+    expect(client.conn.get().state).toBe("open")
+    expect(FakeSocket.all).toHaveLength(1)
+  })
+})
+
 describe("a socket that never finishes connecting", () => {
   test("is dropped after 10s and retried", () => {
     const client = new BridgeClient("ws://x/ws", "t")
