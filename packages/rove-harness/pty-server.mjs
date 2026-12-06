@@ -5,6 +5,7 @@ import { WebSocketServer } from "ws"
 import { allowedHostForBindHost, originAllowed } from "./origin-policy.mjs"
 import { ptyRequestAuthorized } from "./pty-auth.mjs"
 import { ptyEnv } from "./pty-env.mjs"
+import { createScreen } from "./pty-screen.mjs"
 import { createScrollback } from "./pty-scrollback.mjs"
 import { watchParent } from "./pty-parent-watch.mjs"
 import { createPtySessionManager } from "./pty-session-lifecycle.mjs"
@@ -29,6 +30,7 @@ const ptySessions = createPtySessionManager({
   scrollbackCap: SCROLLBACK_CAP,
   env: ptyEnv,
   createCast: process.env.ROVE_PTY_CAST === "1" ? createCast : null,
+  createScreen,
 })
 
 function ptyRouteDenial(req, url) {
@@ -98,6 +100,49 @@ const server = createServer((req, res) => {
         return
       }
       respond(200, { sent: true, spawned: result.spawned })
+    })
+    return
+  }
+  if (req.method === "GET" && url.pathname === "/pty/screen") {
+    const denial = ptyRouteDenial(req, url)
+    if (denial) {
+      res.writeHead(denial)
+      res.end()
+      return
+    }
+    const pending = ptySessions.readScreen(url.searchParams.get("tab") ?? "")
+    if (!pending) {
+      res.writeHead(404, { "content-type": "application/json" })
+      res.end(JSON.stringify({ error: "no such tab" }))
+      return
+    }
+    pending.then((snap) => {
+      res.writeHead(200, { "content-type": "application/json" })
+      res.end(JSON.stringify(snap))
+    })
+    return
+  }
+  if (req.method === "POST" && url.pathname === "/pty/keys") {
+    const denial = ptyRouteDenial(req, url)
+    if (denial) {
+      res.writeHead(denial)
+      res.end()
+      return
+    }
+    let body = ""
+    req.on("data", (c) => {
+      body += c
+    })
+    req.on("end", () => {
+      let tab
+      let data
+      try {
+        ;({ tab, data } = JSON.parse(body || "{}"))
+      } catch {
+      }
+      const ok = typeof tab === "string" && typeof data === "string" && data !== "" && ptySessions.sendKeys(tab, data)
+      res.writeHead(ok ? 200 : 404, { "content-type": "application/json" })
+      res.end(JSON.stringify({ sent: ok }))
     })
     return
   }
