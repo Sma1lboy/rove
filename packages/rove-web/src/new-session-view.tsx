@@ -236,6 +236,7 @@ export function NewSessionView({ model, seed }: { model: AppModel; seed: NewSess
       let compared: string | undefined
       const request = model.client.request.bind(model.client)
       const launched = (id: string) => showLaunch(model.client, id)
+      const mark = (id: string) => model.markOpening(id)
       const picked = list.map((path, i) => ({ repo: fresh[i]?.repo ?? path, baseRef: bases[path] ?? "" }))
       const only = (list.length + clones.length === 1 && !worktree) || plainNow
       const checkout = only ? (picked[0]?.repo ?? clones[0] ?? "") : null
@@ -243,9 +244,9 @@ export function NewSessionView({ model, seed }: { model: AppModel; seed: NewSess
       else if (sh.on) {
         const place = ungrouped ? null : (checkout ?? { repos: picked, branch: branchName.trim() })
         created = await startShell(request, place, text)
-      } else if (ungrouped) created = await startUngrouped(request, engineId, first, modelValue)
+      } else if (ungrouped) created = await startUngrouped(request, engineId, first, modelValue, mark)
       else if (checkout !== null)
-        created = await startInCheckout(request, checkout, engineId, text, first, at, modelValue, launched)
+        created = await startInCheckout(request, checkout, engineId, text, first, at, modelValue, launched, mark)
       else {
         const commandFrom = retryCommandFrom(seed, engineId)
         const alone = list.length === 1 && clones.length === 0

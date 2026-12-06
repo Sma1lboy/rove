@@ -6,7 +6,7 @@ import { AttentionInboxStore } from "@sma1lboy/rove-daemon/daemon/attention-inbo
 import { DaemonEventBus } from "@sma1lboy/rove-daemon/daemon/event-bus"
 import { programStatusActivity } from "@sma1lboy/rove-daemon/daemon/program-status-activity"
 import type { ProgramStatusEvent } from "@sma1lboy/rove-daemon/daemon/program-status-event"
-import { expect, it } from "vitest"
+import { expect, it, vi } from "vitest"
 
 it("retains same-millisecond transitions, deduplicates recovery, and protects newer hooks on clear", async () => {
   const bus = new DaemonEventBus()
@@ -161,5 +161,71 @@ it("a restarted daemon files only the statuses the one before it never took", as
     expect(after.inbox.snapshot().map((item) => item.tabId)).toEqual(["tab-2", "tab-3", "tab-4"])
   } finally {
     after.activity.close()
+  }
+})
+
+it("holds transient auth-blocked statuses during startup grace and surfaces them once they stick", async () => {
+  vi.useFakeTimers()
+  const bus = new DaemonEventBus()
+  let now = 10_000
+  const activity = new DaemonActivityRegistry(bus, 60_000, () => now)
+  const inbox = new AttentionInboxStore(
+    join(await mkdtemp(join(tmpdir(), "rove-status-")), "inbox.json"),
+    bus,
+    () => now,
+  )
+  await inbox.init()
+  const accept = programStatusActivity(activity, () => true, inbox, undefined, undefined, {
+    authGraceMs: 3_000,
+    now: () => now,
+  })
+  const state = (tab: string) => activity.replaySnapshot().find((s) => s.tabId === tab)?.state
+  const auth = (tab: string, revision: number, at: number): ProgramStatusEvent => ({
+    key: `task::${tab}`,
+    generation: "one",
+    revision,
+    at,
+    status: { id: "", state: "blocked", kind: "auth", msg: "Sign in required", at },
+  })
+  try {
+    await accept(auth("tab-1", 1, now))
+    expect(state("tab-1")).toBeUndefined()
+    expect(inbox.snapshot()).toEqual([])
+
+    now += 1_200
+    await vi.advanceTimersByTimeAsync(1_200)
+    await accept({
+      key: "task::tab-1",
+      generation: "one",
+      revision: 2,
+      at: now,
+      status: { id: "", state: "idle", at: now },
+    })
+    now += 3_000
+    await vi.advanceTimersByTimeAsync(3_000)
+    expect(state("tab-1")).toBeUndefined()
+    expect(inbox.snapshot()).toEqual([])
+
+    await accept(auth("tab-2", 1, now))
+    now += 2_000
+    await vi.advanceTimersByTimeAsync(2_000)
+    await accept(auth("tab-2", 2, now))
+    expect(state("tab-2")).toBeUndefined()
+    const recorded = new Promise<void>((resolve) => {
+      bus.onPublish((e) => {
+        e.channel === "attention.inbox" && resolve()
+      })
+    })
+    now += 1_000
+    await vi.advanceTimersByTimeAsync(1_000)
+    await recorded
+    expect(state("tab-2")).toBe("permission_needed")
+    expect(inbox.snapshot().map((row) => row.tabId)).toEqual(["tab-2"])
+
+    await accept(auth("tab-3", 1, now - 5_000))
+    expect(state("tab-3")).toBe("permission_needed")
+  } finally {
+    activity.close()
+    vi.useRealTimers()
   }
 })

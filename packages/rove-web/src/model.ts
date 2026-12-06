@@ -87,6 +87,7 @@ export class AppModel {
   private served: TasksPayload | null = null
   private readonly edits = new Map<TasksEdit, boolean>()
   private pendingSelect: string | null = null
+  private readonly opening = new Set<string>()
   private selectIntent = 0
   private readonly provisioning = new Map<string, { intent: number; tabId: string | null }>()
   private viewingSent = NOTHING_SHOWN
@@ -214,6 +215,17 @@ export class AppModel {
   selectWhenListed(taskId: string): void {
     if (this.tasks.get()?.tasks.some((task) => task.id === taskId)) this.select(taskId)
     else this.pendingSelect = taskId
+  }
+
+  markOpening(taskId: string): () => void {
+    this.opening.add(taskId)
+    return () => {
+      this.opening.delete(taskId)
+    }
+  }
+
+  isOpen(taskId: string): boolean {
+    return this.selection.get().taskId === taskId || this.pendingSelect === taskId || this.opening.has(taskId)
   }
 
   engineTarget(taskId: string): { taskId: string; tabId?: string } {
