@@ -1,4 +1,5 @@
-import { isAbsolute, normalize } from "node:path"
+import { type FSWatcher, watch } from "node:fs"
+import { basename, dirname, isAbsolute, join, normalize } from "node:path"
 import { checkFrame, isLoopbackHost } from "./frame-check.ts"
 import { objectPayload, optionalString, requireString } from "./handler-validators.ts"
 import type { DaemonRequestHandler } from "./handlers.ts"
@@ -45,6 +46,23 @@ async function judgeUrl(url: URL, viewers: readonly Viewer[]) {
   }
 }
 
+const RELOAD_DEBOUNCE_MS = 150
+const watchers = new Map<string, FSWatcher>()
+
+function watchFile(taskId: string, file: string, publish: (at: number) => void): void {
+  let timer: ReturnType<typeof setTimeout> | undefined
+  try {
+    const w = watch(dirname(file), (_event, name) => {
+      if (name && basename(name.toString()) !== basename(file)) return
+      clearTimeout(timer)
+      timer = setTimeout(() => publish(Date.now()), RELOAD_DEBOUNCE_MS)
+    })
+    w.on("error", () => watchers.get(taskId) === w && watchers.delete(taskId))
+    w.unref()
+    watchers.set(taskId, w)
+  } catch {}
+}
+
 export const PANEL_HANDLERS: readonly DaemonRequestHandler[] = [
   {
     name: "panel.show",
@@ -58,16 +76,23 @@ export const PANEL_HANDLERS: readonly DaemonRequestHandler[] = [
       const rawPath = optionalString(p, "path")
       if (rawUrl !== undefined && view !== "browser") throw new Error("url is for the browser view only")
       if (rawPath !== undefined && view === "browser") throw new Error("path is for the files and diff views only")
-      if (!ctx.orch.getTask(taskId)) throw new Error(`task not found: ${taskId}`)
+      const task = ctx.orch.getTask(taskId)
+      if (!task) throw new Error(`task not found: ${taskId}`)
       const url = rawUrl === undefined ? undefined : validUrl(rawUrl)
       const path = rawPath === undefined ? undefined : validPath(rawPath)
-      ctx.bus.publish("panel.show", {
+      const event = {
         taskId,
         view: view as (typeof PANEL_VIEWS)[number],
         ...(url ? { url: url.href } : {}),
         ...(path ? { path } : {}),
-        at: Date.now(),
-      })
+      }
+      watchers.get(taskId)?.close()
+      watchers.delete(taskId)
+      if (view === "files" && path && task.worktreePath)
+        watchFile(taskId, join(task.worktreePath, path), (at) =>
+          ctx.bus.publish("panel.show", { ...event, reload: true, at }),
+        )
+      ctx.bus.publish("panel.show", { ...event, at: Date.now() })
       const all = ctx.rowStatus?.viewers() ?? []
       const viewers = all.filter((v) => v.taskId === taskId)
       return {

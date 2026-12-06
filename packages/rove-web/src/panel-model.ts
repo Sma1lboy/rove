@@ -1,4 +1,4 @@
-import { type BrowserColumn, blankBrowser, openFileTab, openUrl } from "./browser-tabs.ts"
+import { type BrowserColumn, blankBrowser, openFileTab, openUrl, rereadFileTab } from "./browser-tabs.ts"
 import { fileAddress } from "./browser-url.ts"
 
 export const PANEL_KINDS = ["quota", "files", "diff", "chat", "browser"] as const
@@ -56,6 +56,10 @@ export function showFile(panel: TaskPanel, path: string, at?: number): TaskPanel
   if (open?.kind !== "browser") return addColumn(panel, openFileTab(blankBrowser(), fileAddress(path), at))
   const next = openFileTab(open, fileAddress(path), at)
   return next === open ? panel : replaceColumn(panel, next)
+}
+
+export function rereadFile(panel: TaskPanel, path: string, at: number): TaskPanel {
+  return editBrowser(panel, (col) => rereadFileTab(col, fileAddress(path), at))
 }
 
 export function showDiff(panel: TaskPanel, path: string, scope: DiffScope, at?: number): TaskPanel {

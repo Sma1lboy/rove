@@ -3,6 +3,7 @@ export interface PanelShowPayload {
   readonly view: "browser" | "files" | "diff"
   readonly url?: string
   readonly path?: string
+  readonly reload?: true
   readonly at: number
 }
 

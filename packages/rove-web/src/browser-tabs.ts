@@ -99,6 +99,11 @@ export function openFileTab(col: BrowserColumn, url: string, read?: number): Bro
   return read === undefined || !tab || tab.read === read ? next : replaceTab(next, { ...tab, read })
 }
 
+export function rereadFileTab(col: BrowserColumn, url: string, read: number): BrowserColumn {
+  const tab = col.tabs.find((t) => browserUrl(t) === url)
+  return tab ? replaceTab(col, { ...tab, read }) : col
+}
+
 function dropTab(col: BrowserColumn, id: string): BrowserColumn | null {
   const tabs = col.tabs.filter((tab) => tab.id !== id)
   if (tabs.length === 0) return null

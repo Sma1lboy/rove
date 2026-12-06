@@ -74,10 +74,12 @@ export function EngineChip(props: {
           heading={t("newSession.engine")}
           options={engines.map((e) => {
             const pinned = e.id === SHELL
-            if (!props.missing) return { id: e.id, label: e.name, dim: e.ready === false, pinned }
+            const mark = pinned ? undefined : <EngineIcon key={e.id} icon={e.icon} seed={e.name} />
+            if (!props.missing) return { id: e.id, mark, label: e.name, dim: e.ready === false, pinned }
             const gone = props.missing.has(e.id)
             return {
               id: e.id,
+              mark,
               pinned,
               label: gone ? t("newSession.engineMissing", { engine: e.name }) : e.name,
               disabled: gone,

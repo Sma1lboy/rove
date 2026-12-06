@@ -150,7 +150,10 @@ export function recordEngineExit(info: EngineExitInfo, path = defaultPtyExitsPat
 export function forgetPtyExit(key: string, path = defaultPtyExitsPath()): void {
   const keys = [key, `${key}#engine`]
   const { records } = readPtyExitStore(path)
-  if (keys.some((k) => k in records)) editRecords(path, (all) => keys.forEach((k) => delete all[k]))
+  if (!keys.some((k) => k in records)) return
+  editRecords(path, (all) => {
+    for (const k of keys) delete all[k]
+  })
 }
 
 function writeRecord(storeKey: string, record: PtyExitRecord, path: string): void {
