@@ -445,11 +445,21 @@ button:focus-visible {
       translate: -4px 0;
     }
   }
-  /* Fade only: the card sits on whichever side Floating UI picked, so it must not slide. */
-  --animate-tip-in: tip-in 120ms ease-out;
-  @keyframes tip-in {
+  /* Popovers rise out of the chip underneath and settle back on close. */
+  --animate-pop-in: pop-in 170ms cubic-bezier(0.16, 1, 0.3, 1);
+  --animate-pop-out: pop-out 110ms ease-in forwards;
+  @keyframes pop-in {
     from {
       opacity: 0;
+      translate: 0 6px;
+      scale: 0.96;
+    }
+  }
+  @keyframes pop-out {
+    to {
+      opacity: 0;
+      translate: 0 4px;
+      scale: 0.97;
     }
   }
 

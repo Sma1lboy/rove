@@ -57,8 +57,11 @@ export const chipWrap = (yields: ChipYield = false): string => {
   }
   return `group/chip relative inline-flex ${CHIP_FLOOR} narrow:shrink-0`
 }
-export const POP =
-  "absolute bottom-[calc(100%+6px)] left-0 z-20 flex max-h-[min(50vh,420px)] w-max max-w-[min(52ch,calc(100vw-16px))] min-w-[min(34ch,calc(100vw-16px))] flex-col overflow-hidden rounded-md border-hairline border-line-active bg-float shadow-popover group-[&]/end:group-last-of-type/chip:right-0 group-[&]/end:group-last-of-type/chip:left-auto"
+export const popClass = (leaving = false): string =>
+  `absolute bottom-[calc(100%+6px)] left-0 z-20 flex max-h-[min(50vh,420px)] w-max max-w-[min(52ch,calc(100vw-16px))] min-w-[min(34ch,calc(100vw-16px))] origin-bottom-left flex-col overflow-hidden rounded-md border-hairline border-line-active bg-float shadow-popover group-[&]/end:group-last-of-type/chip:right-0 group-[&]/end:group-last-of-type/chip:left-auto group-[&]/end:group-last-of-type/chip:origin-bottom-right ${
+    leaving ? "pointer-events-none motion-safe:animate-pop-out" : "motion-safe:animate-pop-in"
+  }`
+export const POP = popClass(false)
 
 export const MENU = "flex min-h-0 flex-col gap-1 overflow-x-hidden overflow-y-auto p-1.5 [outline:0]"
 export const WIDE_MENU = `${MENU} w-[52ch] max-w-full`

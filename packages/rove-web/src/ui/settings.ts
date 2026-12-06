@@ -48,7 +48,7 @@ export const SETTINGS_USAGE_CARD = "rounded-[12px] bg-surface px-3 py-1"
 
 export const SETTINGS_SCROLL = "min-h-0 min-w-0 flex-1 overflow-y-auto scrollbar-none"
 export const SETTINGS_COLUMN =
-  "mx-auto flex w-full max-w-[824px] flex-col gap-7 px-8 pt-7 pb-10 w-narrow:gap-4 w-narrow:px-3 w-narrow:pt-0 w-narrow:pb-10"
+  "flex w-full max-w-[760px] flex-col gap-7 px-10 pt-7 pb-10 rail-folded:mx-auto rail-folded:pt-11 w-narrow:gap-4 w-narrow:px-3 w-narrow:pt-0 w-narrow:pb-10"
 export const SETTINGS_HEAD = "flex flex-col gap-1 pr-8 w-narrow:pr-0"
 export const SETTINGS_TITLE = "m-0 font-sans text-display font-semibold normal-nums text-ink"
 export const SETTINGS_DESC = "m-0 text-body text-muted w-narrow:px-3 w-narrow:text-meta"

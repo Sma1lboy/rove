@@ -1,16 +1,20 @@
 import { type Placement, autoUpdate, computePosition, flip, offset, shift } from "@floating-ui/dom"
+import { reducedMotion } from "./ui.ts"
 import { TIP } from "./ui/tip.ts"
 
 const SHOW_MS = 500
 const WARM_MS = 400
+const HIDE_MS = 120
 const ID = "rove-tip"
 
 let card: HTMLDivElement | null = null
 let anchor: HTMLElement | null = null
 let stopFollow: (() => void) | null = null
 let timer: number | null = null
+let hideTimer: number | null = null
 let closedAt = 0
 let keyed = false
+let seq = 0
 
 export const lastInputWasKey = (): boolean => keyed
 
@@ -20,6 +24,7 @@ function cardEl(): HTMLDivElement {
   card.id = ID
   card.setAttribute("role", "tooltip")
   card.className = TIP
+  card.dataset.open = "false"
   card.hidden = true
   document.body.append(card)
   return card
@@ -30,23 +35,48 @@ function cancel(): void {
   timer = null
 }
 
+function cancelHide(): void {
+  if (hideTimer !== null) window.clearTimeout(hideTimer)
+  hideTimer = null
+}
+
 export function showTip(el: HTMLElement, text: string, placement: Placement = "top"): void {
   cancel()
-  hideTip()
+  cancelHide()
+  if (anchor) {
+    stopFollow?.()
+    stopFollow = null
+    if (anchor.getAttribute("aria-describedby") === ID) anchor.removeAttribute("aria-describedby")
+    anchor = null
+  }
+  const run = ++seq
   const tip = cardEl()
   tip.textContent = text
+  tip.dataset.open = "false"
   tip.hidden = false
   anchor = el
   el.setAttribute("aria-describedby", ID)
+  let revealed = false
   const place = () => {
+    if (run !== seq || anchor !== el) return
     if (!el.isConnected) return hideTip()
     void computePosition(el, tip, {
       strategy: "fixed",
       placement,
       middleware: [offset(6), flip(), shift({ padding: 8 })],
-    }).then(({ x, y }) => {
-      tip.style.left = `${x}px`
-      tip.style.top = `${y}px`
+    }).then(({ x, y, placement: actual }) => {
+      if (run !== seq || anchor !== el || !el.isConnected) return
+      tip.style.left = `${Math.round(x)}px`
+      tip.style.top = `${Math.round(y)}px`
+      tip.dataset.side = actual.split("-")[0]
+      if (!revealed) {
+        revealed = true
+        tip.style.transition = "none"
+        tip.dataset.open = "false"
+        void tip.offsetWidth
+        tip.style.transition = ""
+        tip.dataset.open = "true"
+      }
     })
   }
   stopFollow = autoUpdate(el, tip, place)
@@ -55,12 +85,24 @@ export function showTip(el: HTMLElement, text: string, placement: Placement = "t
 export function hideTip(): void {
   cancel()
   if (!anchor) return
+  seq++
   stopFollow?.()
   stopFollow = null
   if (anchor.getAttribute("aria-describedby") === ID) anchor.removeAttribute("aria-describedby")
   anchor = null
-  if (card) card.hidden = true
   closedAt = performance.now()
+  if (!card) return
+  const wasOpen = card.dataset.open === "true"
+  card.dataset.open = "false"
+  cancelHide()
+  if (!wasOpen || reducedMotion()) {
+    card.hidden = true
+    return
+  }
+  hideTimer = window.setTimeout(() => {
+    hideTimer = null
+    if (card && !anchor) card.hidden = true
+  }, HIDE_MS)
 }
 
 function tipped(target: EventTarget | null): HTMLElement | null {
@@ -74,6 +116,7 @@ function tipped(target: EventTarget | null): HTMLElement | null {
     el.dataset.tip = title
     if (!el.hasAttribute("aria-label") && !el.textContent?.trim()) el.setAttribute("aria-label", title)
   }
+  if (el.getAttribute("aria-expanded") === "true") return null
   return el.dataset.tip ? el : null
 }
 
