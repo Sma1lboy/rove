@@ -47,8 +47,9 @@ export function ShowPairCode({ model, here }: { model: AppModel; here: string })
           </div>
         </div>
       ) : (
-        <div>
-          <Button disabled={state === "making"} onClick={show}>
+        <div className="flex min-w-0 items-center justify-between gap-3">
+          <p className={HINT}>{t("pairing.showHint")}</p>
+          <Button className="flex-none" disabled={state === "making"} onClick={show}>
             {t("settings.connectors.phoneShow")}
             {state === "making" && <Dots />}
           </Button>
@@ -59,7 +60,6 @@ export function ShowPairCode({ model, here }: { model: AppModel; here: string })
           {t("settings.connectors.phoneFailed", { error: state.error })}
         </p>
       )}
-      {state === "idle" && <p className={HINT}>{t("pairing.showHint")}</p>}
     </div>
   )
 }
