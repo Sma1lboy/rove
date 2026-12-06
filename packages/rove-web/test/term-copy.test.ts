@@ -28,7 +28,7 @@ test("an engine's copy on mouse release waits for the copy chord; one after a ke
 
 test("a copy the engine made in the past is not copied again when its history replays", () => {
   const g = globalThis as { document?: unknown }
-  const hadDocument = "document" in g
+  const hadDocument = g.document !== undefined
   if (!hadDocument) g.document = { addEventListener() {}, removeEventListener() {} }
   const copied: string[] = []
   let onClipboard: (req: { contents: { mime: string; data: Uint8Array }[] }) => void = () => {}
