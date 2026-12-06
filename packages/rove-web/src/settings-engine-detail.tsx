@@ -29,6 +29,7 @@ export interface EngineSetting {
   readonly renamedFrom?: string | null
   readonly protocol?: string | null
   readonly binaryFound: boolean | null
+  readonly install?: string | null
   readonly binaryPath?: string | null
   readonly login: "yes" | "no" | "unknown"
   readonly hooks: "installed" | "outdated" | "not-installed" | "unsupported"

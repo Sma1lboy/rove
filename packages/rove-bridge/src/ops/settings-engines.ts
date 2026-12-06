@@ -4,6 +4,7 @@ import { type EngineIntegration, engineIntegrations } from "@sma1lboy/rove-core/
 import {
   defaultEngineCommand,
   engineDisplayName,
+  engineInstallCommand,
   engineRenamedFrom,
 } from "@sma1lboy/rove-core/engine/interactive-command.ts"
 import { installSkillErrors, missingSkillNames } from "@sma1lboy/rove-core/lib/skill-install.ts"
@@ -138,6 +139,7 @@ export function createEngineOps(deps: EngineDeps): OpTable {
               renamedFrom: engineRenamedFrom(id, trimmed(state, `engineName.${id}`)) ?? null,
               protocol: trimmed(state, `engineProtocol.${id}`) || null,
               binaryFound: status ? status.binary.found : null,
+              install: engineInstallCommand(id) ?? null,
               binaryPath: status?.binary.found ? (status.binary.path ?? null) : null,
               login:
                 !status || account === null || account === undefined || status.accountError

@@ -1,0 +1,44 @@
+import { describe, expect, test } from "bun:test"
+import { insightOps } from "../src/ops/insight.ts"
+import { run } from "./ops-harness.ts"
+
+describe("insight ops", () => {
+  test("read-output builds one verb call; a tab, cursor and limit pass validation", async () => {
+    const { calls } = await run(insightOps, "output.read", {
+      taskId: "T1",
+      tab: "tab-2",
+      source: "terminal",
+      cursor: "abc.DEF-1_2",
+      limit: 20,
+    })
+    expect(calls).toEqual([
+      {
+        kind: "verb",
+        name: "read-output",
+        payload: ["--task-id=T1", "--tab=tab-2", "--source=terminal", "--cursor=abc.DEF-1_2", "--limit=20"],
+      },
+    ])
+  })
+
+  test("read-output refuses a flag-like task, a foreign cursor, a bad source and an over-large page", async () => {
+    await expect(run(insightOps, "output.read", { taskId: "--task-id=x" })).rejects.toThrow("not a task id")
+    await expect(run(insightOps, "output.read", { taskId: "T1", cursor: "a b;c" })).rejects.toThrow("cursor")
+    await expect(run(insightOps, "output.read", { taskId: "T1", source: "shell" })).rejects.toThrow(
+      "auto|history|terminal",
+    )
+    await expect(run(insightOps, "output.read", { taskId: "T1", limit: 51 })).rejects.toThrow("1..50")
+    await expect(run(insightOps, "output.read", { taskId: "T1", tab: "tab-1; x" })).rejects.toThrow("not a tab id")
+  })
+
+  test("digest and agent-turns take their filters as --name=value", async () => {
+    const digest = await run(insightOps, "repo.digest", { repo: "/r", sinceDays: 14 })
+    expect(digest.calls[0]).toEqual({ kind: "verb", name: "digest", payload: ["--repo=/r", "--since-days=14"] })
+    const turns = await run(insightOps, "turns.list", { repo: "/r", limit: 50 })
+    expect(turns.calls[0]).toEqual({ kind: "verb", name: "agent-turns", payload: ["--repo=/r", "--limit=50"] })
+    expect(turns.result).toMatchObject({ readers: expect.arrayContaining(["claude"]) })
+    const all = await run(insightOps, "turns.list", {})
+    expect(all.calls[0]?.payload).toEqual([])
+    await expect(run(insightOps, "repo.digest", { repo: "r" })).rejects.toThrow("absolute path")
+    await expect(run(insightOps, "turns.list", { taskId: "--x" })).rejects.toThrow("not a task id")
+  })
+})

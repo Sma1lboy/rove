@@ -6,7 +6,7 @@ Choose an engine on the New session page or press `v` on a sidebar row. New sess
 
 Uninstalled engines and engines toggled off in Settings → Engines stay hidden in New session. Custom engines always appear.
 
-Settings → Engines lists only the engines installed on this machine; a built-in engine appears there once its CLI is installed. Your default engine and engines you added or gave a command are listed even when their program is missing.
+Settings → Engines lists the engines installed on this machine. Your default engine and engines you added or gave a command are listed even when their program is missing. In the web and desktop apps, built-in engines that are not installed sit in a folded **Not installed** group under the list; **Install** opens a terminal that runs the engine's install command (for example `npm install -g @github/copilot`). The terminal UI leaves them out.
 
 ## Reasoning effort
 
