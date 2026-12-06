@@ -6,10 +6,11 @@
   "type": "module",
   "scripts": {
     "kit": "bun kit.ts",
-    "build": "vite build",
-    "dev": "vite build && bunx wrangler dev",
-    "dev:ui": "vite",
-    "deploy": "vite build && bunx wrangler deploy",
+    "pack:ext": "bun scripts/pack-extension.ts",
+    "build": "bun scripts/pack-extension.ts && vite build",
+    "dev": "bun scripts/pack-extension.ts && vite build && bunx wrangler dev",
+    "dev:ui": "bun scripts/pack-extension.ts && vite",
+    "deploy": "bun scripts/pack-extension.ts && vite build && bunx wrangler deploy",
     "typecheck": "tsc --noEmit",
     "test": "bun test test"
   },

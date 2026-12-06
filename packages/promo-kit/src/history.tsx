@@ -1,6 +1,6 @@
 import { type Event, type Version, fmtTime, who } from "./lib.ts"
 
-const ACTION = { send: "点了发到 X", download: "下载了素材", copy: "复制了文案" }
+const ACTION = { send: "点了发到 X", download: "下载了素材", copy: "复制了文案", draft: "存到了 X 草稿" }
 
 export function SendStatus({ sends, me }: { sends: Event[]; me: string }) {
   const mine = sends.filter((e) => e.by === me).at(-1)

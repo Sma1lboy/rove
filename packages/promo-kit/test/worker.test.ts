@@ -160,3 +160,48 @@ test("an item can carry images, or images and a video; one with no attachment is
   expect(swapped.video).toBeUndefined()
   expect(swapped.media).toHaveLength(2)
 })
+
+test("an article item stores structured blocks and accepts draft events", async () => {
+  const env = baseEnv()
+  const writer = { authorization: "Bearer w", "content-type": "application/json" }
+  const put = (id: string, body: object) =>
+    worker.fetch(
+      new Request(`https://kit/api/items/${id}`, { method: "PUT", headers: writer, body: JSON.stringify(body) }),
+      env,
+    )
+  const valid = await put("essay", {
+    title: "Agent With Sandbox",
+    cover: "essay/cover.jpg",
+    media: [{ key: "essay/01.png", size: 100, kind: "image" }],
+    article: {
+      subtitle: "Keep credentials outside.",
+      markdown: "## One\n\n![fig](01.png)",
+      blocks: [
+        { kind: "html", html: "<h2>One</h2>", check: "One" },
+        { kind: "image", key: "essay/01.png", caption: "fig" },
+        { kind: "code", lang: "bash", code: "rove api add --sandbox e2b" },
+      ],
+    },
+    posts: ["Hook tweet"],
+    kind: "长文",
+    lang: "en",
+  })
+  expect(valid.status).toBe(200)
+  const bad = await put("bad-essay", {
+    title: "Bad",
+    article: { markdown: "x", blocks: [] },
+    posts: ["x"],
+  })
+  expect(bad.status).toBe(400)
+
+  const cookie = `CF_Authorization=${await sign({ aud: ["aud1"], exp, email: "a@x.com" })}`
+  const ev = await worker.fetch(
+    new Request("https://kit/api/items/essay/events", {
+      method: "POST",
+      headers: { cookie, "content-type": "application/json" },
+      body: JSON.stringify({ action: "draft" }),
+    }),
+    env,
+  )
+  expect(ev.status).toBe(200)
+})

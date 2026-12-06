@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react"
+import { ArticleDetail } from "./article.tsx"
 import { Activity, SendStatus, Versions } from "./history.tsx"
 import {
   type Action,
@@ -28,6 +29,11 @@ import { X_MAX, xLength } from "./xcount.ts"
 type History = { versions: Version[]; events: Event[] }
 
 export function Detail({ item, me, onChange }: { item: Item; me: string; onChange: () => void }) {
+  if (item.article) return <ArticleDetail item={item} me={me} onChange={onChange} />
+  return <PostDetail item={item} me={me} onChange={onChange} />
+}
+
+function PostDetail({ item, me, onChange }: { item: Item; me: string; onChange: () => void }) {
   const [history, setHistory] = useState<History>({ versions: [{ posts: item.posts, by: "" }], events: [] })
   const [posts, setPosts] = useState(item.posts)
   const [viewing, setViewing] = useState(-1)
