@@ -3,6 +3,7 @@ import { AccessDenied, type AccessVerifier } from "../src/cf-access.ts"
 import { TaskFeed } from "../src/feed.ts"
 import { GATE_OPS } from "../src/ops/gates.ts"
 import type { OpTable } from "../src/ops/types.ts"
+import { sendFrame } from "../src/peer.ts"
 import type { TasksPayload } from "../src/protocol.ts"
 import type { RoveOps } from "../src/rove-ops.ts"
 import { TabFeed } from "../src/tab-feed.ts"
@@ -468,12 +469,30 @@ describe("engines.list", () => {
 })
 
 describe("compression", () => {
-  test("a tunneled socket is not offered permessage-deflate, and a large snapshot arrives intact", async () => {
+  test("a tunneled socket negotiates permessage-deflate and a large snapshot arrives intact; the relay ingress does not", async () => {
     const h = start()
     const tasks = Array.from({ length: 400 }, (_, i) => ({ ...ROWS, id: `T${i}`, title: `session ${i}` }))
     h.setRows({ tasks, attention: [], gates: [] } as unknown as TasksPayload)
     const c = await connect(h.url, { ...AUTH, "X-Forwarded-For": "203.0.113.7" })
-    expect(c.ws.extensions).toBe("")
+    expect(c.ws.extensions).toContain("permessage-deflate")
     expect(((await c.call("tasks.subscribe")).result as TasksPayload).tasks).toHaveLength(400)
+
+    const ingress = start({ tokenInQuery: true })
+    const relayed = await connect(`${ingress.url}ws?token=${TOKEN}`)
+    expect(relayed.ws.extensions).toBe("")
+  })
+
+  test("a remote socket gets every frame compressed, short ones too: Safari closes one that mixes them", () => {
+    const sent: Array<[string, boolean | undefined]> = []
+    const socket = (local: boolean) => ({
+      data: { peer: { surface: "web" as const, local } },
+      send: (frame: string, compress?: boolean) => sent.push([frame, compress]),
+    })
+    sendFrame(socket(false), "{}")
+    sendFrame(socket(true), "{}")
+    expect(sent).toEqual([
+      ["{}", true],
+      ["{}", false],
+    ])
   })
 })

@@ -1,4 +1,5 @@
 import type { ServerWebSocket } from "bun"
+import { sendFrame } from "./peer.ts"
 import { optStr, pushEvent, str } from "./protocol.ts"
 import type { BridgeDeps, Conn } from "./server-types.ts"
 
@@ -14,7 +15,7 @@ export function subscribeTranscript(
   const key = `${taskId}::${tab ?? ""}`
   ws.data.transcriptSubs.get(key)?.()
   const unsub = deps.transcripts.subscribe({ taskId, tab, cursor }, (update) =>
-    ws.send(pushEvent("transcript.update", update)),
+    sendFrame(ws, pushEvent("transcript.update", update)),
   )
   ws.data.transcriptSubs.set(key, unsub)
   return { streaming: true }

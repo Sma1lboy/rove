@@ -15,7 +15,7 @@ import { oneOf } from "./ops/args.ts"
 import { AREA_OPS } from "./ops/index.ts"
 import { taskOpDeps } from "./ops/tasks-shared.ts"
 import { pairHello } from "./pair-code.ts"
-import { peerOf, viewingFields } from "./peer.ts"
+import { peerOf, sendFrame, viewingFields } from "./peer.ts"
 import {
   BRIDGE_PROTOCOL_VERSION,
   BridgeError,
@@ -43,7 +43,7 @@ export type { BridgeDeps } from "./server-types.ts"
 
 const ENGINES_LIST_CACHE_MS = 2_000
 
-const send = (ws: ServerWebSocket<Conn>, frame: string): void => void ws.send(frame)
+const send = sendFrame
 
 async function handle(
   deps: BridgeDeps,
@@ -443,7 +443,7 @@ export function startBridgeServer(deps: BridgeDeps, listen: { hostname: string; 
         }
       },
       maxPayloadLength: 8 * 1024 * 1024,
-      perMessageDeflate: false,
+      perMessageDeflate: deps.tokenInQuery !== true,
       message(ws, message) {
         if (isProxyWs(ws)) {
           localProxy.messageProxySocket(ws, message)
