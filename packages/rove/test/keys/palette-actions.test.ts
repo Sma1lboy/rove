@@ -10,6 +10,11 @@ describe("palette actions", () => {
     expect(matchesHelpAction("xyz", "Open worktrees", "x")).toBe(false)
     expect(matchesHelpAction("  ", "Open worktrees", "x")).toBe(true)
   })
+  it("matches query words in any order", () => {
+    expect(matchesHelpAction("branch merge", "Merge base branch into worktree", "u")).toBe(true)
+    expect(matchesHelpAction("pr crt", "Create PR", "p")).toBe(true)
+    expect(matchesHelpAction("branch delete", "Merge base branch into worktree", "u")).toBe(false)
+  })
   it("executes a typed live action once and refuses stale owners and disabled handlers", () => {
     let calls = 0
     let enabled = true
