@@ -7,7 +7,6 @@ import { Button } from "./ui/button.tsx"
 import { Dots } from "./ui/dots.tsx"
 import { FIELD, FIELD_LABEL } from "./ui/form.ts"
 import { PAIR_SHORT_CODE } from "./ui/pairing.ts"
-import { HINT } from "./ui/text.ts"
 
 interface Pairing {
   readonly code?: string
@@ -15,7 +14,7 @@ interface Pairing {
   readonly link: string
 }
 
-export function ShowPairCode({ model, here }: { model: AppModel; here: string }) {
+export function ShowPairCode({ model }: { model: AppModel }) {
   const [state, setState] = useState<"idle" | "making" | Pairing | { error: string }>("idle")
   const show = () => {
     setState("making")
@@ -24,8 +23,16 @@ export function ShowPairCode({ model, here }: { model: AppModel; here: string })
   const pairing = typeof state === "object" && "link" in state ? state : null
   return (
     <div className={`${FIELD} border-t-hairline border-t-line pt-3`}>
-      <span className={FIELD_LABEL}>{t("pairing.showLabel", { computer: here })}</span>
-      {pairing ? (
+      <div className="flex min-w-0 items-center justify-between gap-3">
+        <span className={FIELD_LABEL}>{t("pairing.showLabel")}</span>
+        {!pairing && (
+          <Button className="flex-none" disabled={state === "making"} onClick={show}>
+            {t("settings.connectors.phoneShow")}
+            {state === "making" && <Dots />}
+          </Button>
+        )}
+      </div>
+      {pairing && (
         <div className="flex flex-wrap items-start gap-4">
           <img
             className="size-32 flex-none rounded-sm bg-white p-1.5"
@@ -43,16 +50,7 @@ export function ShowPairCode({ model, here }: { model: AppModel; here: string })
                 </span>
               </p>
             )}
-            <p>{t("settings.connectors.phoneSecret")}</p>
           </div>
-        </div>
-      ) : (
-        <div className="flex min-w-0 items-center justify-between gap-3">
-          <p className={HINT}>{t("pairing.showHint")}</p>
-          <Button className="flex-none" disabled={state === "making"} onClick={show}>
-            {t("settings.connectors.phoneShow")}
-            {state === "making" && <Dots />}
-          </Button>
         </div>
       )}
       {typeof state === "object" && "error" in state && (
