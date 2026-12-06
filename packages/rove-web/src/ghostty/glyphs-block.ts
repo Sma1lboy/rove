@@ -58,8 +58,48 @@ function snap(base: number, span: number, eighths: number): number {
   return base + Math.round((span * eighths) / 8)
 }
 
+const SHADE_PATTERN_CAP = 64
+const shadePatterns = new Map<string, CanvasPattern>()
+
+function getShadePattern(ctx: GlyphContext, code: number, color: string, dot: number): CanvasPattern | null {
+  if (typeof OffscreenCanvas === "undefined" || typeof ctx.createPattern !== "function") return null
+  const key = `${code}|${color}|${dot}`
+  const cached = shadePatterns.get(key)
+  if (cached) return cached
+  const tileW = dot * 2
+  const tileH = code === 0x2592 ? dot * 2 : dot * 4
+  const tile = new OffscreenCanvas(tileW, tileH)
+  const tctx = tile.getContext("2d")
+  if (!tctx) return null
+  tctx.fillStyle = color
+  for (let iy = 0; iy < tileH / dot; iy++) {
+    for (let ix = 0; ix < tileW / dot; ix++) {
+      const on =
+        code === 0x2592
+          ? (ix + iy) % 2 === 0
+          : code === 0x2591
+            ? iy % 2 === 0 && (ix + (iy >> 1)) % 2 === 0
+            : !(iy % 2 === 0 && (ix + (iy >> 1)) % 2 === 0)
+      if (on) tctx.fillRect(ix * dot, iy * dot, dot, dot)
+    }
+  }
+  const pattern = ctx.createPattern(tile, "repeat")
+  if (!pattern) return null
+  if (shadePatterns.size >= SHADE_PATTERN_CAP) shadePatterns.clear()
+  shadePatterns.set(key, pattern)
+  return pattern
+}
+
 function drawShade(ctx: GlyphContext, code: number, x0: number, y0: number, w: number, h: number, dpr: number): void {
   const dot = Math.max(1, Math.round(dpr))
+  const prevFill = ctx.fillStyle
+  const pattern = typeof prevFill === "string" ? getShadePattern(ctx, code, prevFill, dot) : null
+  if (pattern) {
+    ctx.fillStyle = pattern
+    ctx.fillRect(x0, y0, w, h)
+    ctx.fillStyle = prevFill
+    return
+  }
   for (let iy = 0, py = y0; py < y0 + h; iy++, py += dot) {
     const dh = Math.min(dot, y0 + h - py)
     for (let ix = 0, px = x0; px < x0 + w; ix++, px += dot) {

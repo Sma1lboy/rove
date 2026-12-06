@@ -16,7 +16,7 @@ import {
   sizeCanvasesCss,
   watchDevicePixelRatio,
 } from "./dom.ts"
-import { type TerminalLayout, measureTerminalLayout, sameRenderMetrics } from "./measure.ts"
+import { type TerminalLayout, invalidateFontMeasureCache, measureTerminalLayout, sameRenderMetrics } from "./measure.ts"
 import {
   type FontFacePayload,
   type GhosttyEventMap,
@@ -122,7 +122,10 @@ export class GhosttyTerminal {
     const dom = buildDom(doc, theme)
     options.container.append(dom.root)
     try {
-      await doc.fonts?.load(`${font.weight} ${font.sizePx}px ${font.family}`).catch(() => undefined)
+      const fontSpec = `${font.weight} ${font.sizePx}px ${font.family}`
+      if (!doc.fonts?.check(fontSpec)) {
+        await doc.fonts?.load(fontSpec).catch(() => undefined)
+      }
       const layout = measureTerminalLayout(
         dom.root,
         {
@@ -302,6 +305,7 @@ export class GhosttyTerminal {
     if (this.disposed) return
     this.element.ownerDocument.fonts.add(loaded)
     this.fontFaces.add(loaded)
+    invalidateFontMeasureCache()
     await this.request(
       (requestId) => ({ type: "loadFont", face: { ...face, source: copy }, requestId }),
       typeof copy === "string" ? [] : [copy],
@@ -312,9 +316,10 @@ export class GhosttyTerminal {
     if (this.disposed) return this.geometryValue
     this.font = { ...this.font, ...update }
     this.applyInputFont()
-    await this.element.ownerDocument.fonts
-      ?.load(`${this.font.weight} ${this.font.sizePx}px ${this.font.family}`)
-      .catch(() => undefined)
+    const fontSpec = `${this.font.weight} ${this.font.sizePx}px ${this.font.family}`
+    if (!this.element.ownerDocument.fonts?.check(fontSpec)) {
+      await this.element.ownerDocument.fonts?.load(fontSpec).catch(() => undefined)
+    }
     this.fit()
     return this.geometryValue
   }

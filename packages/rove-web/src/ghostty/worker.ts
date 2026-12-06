@@ -53,7 +53,12 @@ async function handleMessage(msg: MainToWorker): Promise<void> {
   if (msg.type === "init") {
     const o = msg.options
     const resolvedTheme = resolveTerminalTheme(o.theme)
-    runtime = await createCoreRuntime({ wasm: o.wasm, callbacksWasm: o.callbacksWasm })
+    const [nextRuntime, nextRenderer] = await Promise.all([
+      createCoreRuntime({ wasm: o.wasm, callbacksWasm: o.callbacksWasm }),
+      GhosttyRenderer.create(o.backgroundCanvases, o.textCanvas, o.metrics, resolvedTheme.background),
+    ])
+    runtime = nextRuntime
+    renderer = nextRenderer
     terminal = runtime.createTerminal({
       cols: o.cols,
       rows: o.rows,
@@ -69,7 +74,6 @@ async function handleMessage(msg: MainToWorker): Promise<void> {
       post({ type: "input", data: copy, source }, [copy])
     })
     terminal.on("clipboardWrite", (request) => post({ type: "clipboardWrite", request }))
-    renderer = await GhosttyRenderer.create(o.backgroundCanvases, o.textCanvas, o.metrics, resolvedTheme.background)
     post({ type: "ready", backend: renderer.backend, surfaceIndex: renderer.surfaceIndex })
     return
   }
