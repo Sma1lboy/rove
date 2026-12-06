@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test"
-import { domMods, domMouseButton, translateKeyEvent } from "../src/desktop-ghostty-keys.ts"
+import { domMods, domMouseButton, imeInput, translateKeyEvent } from "../src/desktop-ghostty-keys.ts"
 import { hasDesktopTerminal, nativeGhosttyPref } from "../src/desktop-terminal.ts"
 
 describe("desktop-ghostty-keys", () => {
@@ -133,5 +133,53 @@ describe("desktop-ghostty-keys", () => {
   test("defaults native Ghostty preference to OFF and hides availability outside desktop", () => {
     expect(hasDesktopTerminal()).toBe(false)
     expect(nativeGhosttyPref.get()).toBe(false)
+  })
+})
+
+describe("desktop ghostty input method", () => {
+  const record = () => {
+    const sent: string[] = []
+    const ime = imeInput({
+      preedit: (text) => sent.push(`preedit:${text}`),
+      text: (text) => sent.push(`text:${text}`),
+    })
+    return { sent, ime }
+  }
+
+  test("a pinyin composition leaves the field alone until it commits, then sends the word once", () => {
+    const { sent, ime } = record()
+    const field = { value: "" }
+    ime.start()
+    ime.update("w")
+    field.value = "w"
+    ime.input(field)
+    expect(field.value).toBe("w")
+    ime.update("wo")
+    field.value = "wo"
+    ime.input(field)
+    expect(field.value).toBe("wo")
+    field.value = "我"
+    ime.input(field)
+    ime.end("我", field)
+    expect(sent).toEqual(["preedit:w", "preedit:wo", "preedit:null", "text:我"])
+    expect(field.value).toBe("")
+    expect(ime.composing()).toBe(false)
+  })
+
+  test("text the system inserts without a composition reaches the terminal", () => {
+    const { sent, ime } = record()
+    const field = { value: "，" }
+    ime.input(field)
+    expect(sent).toEqual(["text:，"])
+    expect(field.value).toBe("")
+  })
+
+  test("a cancelled composition clears the preedit and sends nothing", () => {
+    const { sent, ime } = record()
+    const field = { value: "w" }
+    ime.start()
+    ime.update("w")
+    ime.end("", field)
+    expect(sent).toEqual(["preedit:w", "preedit:null"])
   })
 })

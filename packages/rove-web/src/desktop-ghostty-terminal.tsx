@@ -1,6 +1,13 @@
 import { useEffect, useRef, useState } from "react"
 import { copyGhosttyText, handleGhosttyPaste, uploadAndPasteGhosttyFiles } from "./desktop-ghostty-io.ts"
-import { domMods, domMouseButton, readGhosttyAppearance, translateKeyEvent } from "./desktop-ghostty-keys.ts"
+import {
+  domMods,
+  domMouseButton,
+  imeInput,
+  readGhosttyAppearance,
+  translateKeyEvent,
+  typedText,
+} from "./desktop-ghostty-keys.ts"
 import { desktopTerminal } from "./desktop-terminal.ts"
 import { t, useLocale } from "./i18n/index.ts"
 import { terminalText } from "./keymap-text.ts"
@@ -43,6 +50,12 @@ export function DesktopGhosttyTerminal(props: TerminalViewProps) {
   const [cursor, setCursor] = useState("text")
   const [revive, setRevive] = useState<{ busy: boolean; error: string | null }>({ busy: false, error: null })
   const [surfaceId] = useState(() => `gt-${crypto.randomUUID()}`)
+  const [ime] = useState(() =>
+    imeInput({
+      preedit: (text) => desktopTerminal()?.sendPreedit(surfaceId, text),
+      text: (text) => desktopTerminal()?.sendKey(surfaceId, typedText(text)),
+    }),
+  )
   const expected = streamKey(taskId, tabId, leafId)
 
   useEffect(() => {
@@ -338,7 +351,7 @@ export function DesktopGhosttyTerminal(props: TerminalViewProps) {
                 }
                 return
               }
-              if (e.nativeEvent.isComposing || e.keyCode === 229) return
+              if (ime.composing() || e.nativeEvent.isComposing || e.keyCode === 229) return
               const translated = translateKeyEvent(
                 {
                   code: e.code,
@@ -357,7 +370,7 @@ export function DesktopGhosttyTerminal(props: TerminalViewProps) {
               bridge?.sendKey(surfaceId, translated)
             }}
             onKeyUp={(e) => {
-              if (e.metaKey || e.nativeEvent.isComposing || e.keyCode === 229) return
+              if (e.metaKey || ime.composing() || e.nativeEvent.isComposing || e.keyCode === 229) return
               const translated = translateKeyEvent(
                 {
                   code: e.code,
@@ -374,21 +387,16 @@ export function DesktopGhosttyTerminal(props: TerminalViewProps) {
               if (translated) bridge?.sendKey(surfaceId, translated)
             }}
             onCompositionStart={() => {
+              ime.start()
               void bridge?.getImePoint(surfaceId).then((pt) => {
                 if (!imeRef.current) return
                 imeRef.current.style.left = `${Math.max(0, pt.x)}px`
                 imeRef.current.style.top = `${Math.max(0, pt.y)}px`
               })
             }}
-            onCompositionUpdate={(e) => bridge?.sendPreedit(surfaceId, e.data)}
-            onCompositionEnd={(e) => {
-              bridge?.sendPreedit(surfaceId, null)
-              if (e.data) bridge?.sendText(surfaceId, e.data)
-              if (imeRef.current) imeRef.current.value = ""
-            }}
-            onInput={() => {
-              if (imeRef.current?.value) imeRef.current.value = ""
-            }}
+            onCompositionUpdate={(e) => ime.update(e.data)}
+            onCompositionEnd={(e) => ime.end(e.data, e.currentTarget)}
+            onInput={(e) => ime.input(e.currentTarget)}
           />
         </div>
         <TermNotice

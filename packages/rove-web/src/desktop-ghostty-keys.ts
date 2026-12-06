@@ -142,6 +142,34 @@ export function translateKeyEvent(
   }
 }
 
+export function typedText(text: string): DesktopTerminalKeyEvent {
+  return { action: 1, keycode: 0xffff, mods: 0, consumedMods: 0, text, unshiftedCodepoint: 0, composing: false }
+}
+
+export function imeInput(send: { preedit(text: string | null): void; text(text: string): void }) {
+  let composing = false
+  return {
+    composing: () => composing,
+    start() {
+      composing = true
+    },
+    update(data: string) {
+      send.preedit(data)
+    },
+    end(data: string, field: { value: string }) {
+      composing = false
+      send.preedit(null)
+      if (data) send.text(data)
+      field.value = ""
+    },
+    input(field: { value: string }) {
+      if (composing || !field.value) return
+      send.text(field.value.replace(/\r\n|\r|\n/g, "\r"))
+      field.value = ""
+    },
+  }
+}
+
 const ANSI_KEYS = [
   "black",
   "red",
