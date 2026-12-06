@@ -388,7 +388,7 @@ export function startBridgeServer(deps: BridgeDeps, listen: { hostname: string; 
         return localProxy.handleHttp(req, proxied, { relayed })
       }
       if (!upgrade && deps.web) {
-        const file = await serveWebFile(deps.web, req)
+        const file = await serveWebFile(deps.web, req, deps.relayOrigin?.())
         if (file) return file
       }
       const who = admit(req, { local, from, log }, deps)
