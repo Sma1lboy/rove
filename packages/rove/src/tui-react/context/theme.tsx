@@ -253,11 +253,12 @@ export function ThemeProvider(props: { children?: ReactNode; mode?: ThemeModePre
   return <ThemeContext.Provider value={value}>{props.children}</ThemeContext.Provider>
 }
 
-export function SurfaceThemeProvider(props: { children?: ReactNode }) {
+export function SurfaceThemeProvider(props: { active?: boolean; children?: ReactNode }) {
   const ctx = useTheme()
+  const active = props.active ?? true
   const value = useMemo<ThemeContextValue>(
-    () => (ctx.theme === ctx.surfaceTheme ? ctx : { ...ctx, theme: ctx.surfaceTheme }),
-    [ctx],
+    () => (!active || ctx.theme === ctx.surfaceTheme ? ctx : { ...ctx, theme: ctx.surfaceTheme }),
+    [active, ctx],
   )
   return <ThemeContext.Provider value={value}>{props.children}</ThemeContext.Provider>
 }
