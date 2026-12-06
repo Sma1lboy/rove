@@ -124,7 +124,7 @@ export function RowShell(props: {
             (props.twoLine ? `\n${props.guides.map((guide) => BELOW_CELLS[guide]).join("")}` : "")}
         </text>
       ) : null}
-      {fill ? <SurfaceThemeProvider>{props.children}</SurfaceThemeProvider> : props.children}
+      <SurfaceThemeProvider active={fill !== undefined}>{props.children}</SurfaceThemeProvider>
     </box>
   )
 }
