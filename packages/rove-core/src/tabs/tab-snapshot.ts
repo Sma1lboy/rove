@@ -175,7 +175,8 @@ export function joinTaskTabs(
   const sessionExits = new Map(rows0.map((s) => [s.key, s.exit]))
   const liveTitles = new Map(rows0.filter((s) => s.alive && s.title?.trim()).map((s) => [s.key, s.title as string]))
   const deadExit = (key: string): TaskTabRow["exit"] => {
-    const ex = abnormalExit(sessionExits.get(key) ?? persistedExits[key])
+    const own = sessionExits.get(key)
+    const ex = own === null ? null : abnormalExit(own ?? persistedExits[key])
     if (!ex) return null
     const record = persistedExits[key]
     const sameDeath = record?.at === ex.at

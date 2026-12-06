@@ -146,6 +146,7 @@ export class PtyHost {
     ) {
       this.resize(key, spec.cols, spec.rows)
     }
+    if (created || respawned) this.opts.onSessionSpawned?.(key)
     const defaultColors = parseTerminalDefaultColors(spec.defaultColors)
     if (defaultColors) session.defaultColors = defaultColors
     session.sinks.set(token, sink)

@@ -77,6 +77,7 @@ export type { PtyFreezeSink }
 export interface PtyHostOptions {
   readonly onProgramStatus?: (event: import("./program-status-event").ProgramStatusEvent) => void
   readonly onSessionStart?: () => void
+  readonly onSessionSpawned?: (key: string) => void
   readonly onSessionEnd?: () => void
   readonly onSessionExit?: (info: PtySessionEndInfo) => void
   readonly freeze?: PtyFreezeSink
