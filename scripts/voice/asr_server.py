@@ -13,7 +13,8 @@ Binds 127.0.0.1 only; the bridge is the one public surface.
   POST /stream {session, seq, pcm: hex int16, final?, conversation?, context?, language?}
        -> {partial} per chunk, the /transcribe reply at final (live.py)
   GET  /health
-  GET  /takes -> {takes}: the last finished takes, newest first, with each stage's text (memory only)
+  GET  /takes -> {takes}: the last finished takes, newest first, with each stage's text and a streamed
+       take's partials (memory only)
 """
 
 from __future__ import annotations
@@ -51,6 +52,7 @@ _ready = threading.Event()
 _warm_ms: float | None = None
 _error: str | None = None
 _backend: engine.Backend | None = None
+_partial: engine.Backend | None = None
 _config: dict[str, Any] = {}
 
 
@@ -104,7 +106,9 @@ def dictate(
     # (72, and 68 when not said). Cloud recognizers take the prompt without that cost, so they get it by default.
     in_prompt = config.get("promptContext", not isinstance(backend, engine.LocalWhisper))
     hinted = terms if in_prompt else vocab.rank(None, draft, stored, backend.max_terms)
+    recognizing = time.monotonic()
     raw, detected = backend.transcribe(pcm, hinted, language)
+    recognizer_ms = round((time.monotonic() - recognizing) * 1000)
     stages = [{"stage": "raw", "text": raw}]
     text = raw
     if config.get("simplified", True):
@@ -141,6 +145,7 @@ def dictate(
         prompted = set(hinted)
         trace |= {
             "backend": backend.name,
+            "recognizerMs": recognizer_ms,
             "terms": [{"term": t, "prompt": t in prompted} for t in terms],
             "stages": stages,
         }
@@ -149,13 +154,14 @@ def dictate(
 
 def warm() -> None:
     """A cold graph costs seconds; pay it at boot, not on the first press."""
-    global _warm_ms, _error, _backend, _config
+    global _warm_ms, _error, _backend, _config, _partial
     started = time.monotonic()
     try:
         _config = engine.load_config()
         _backend = engine.backend(_config)
-        if isinstance(_backend, engine.LocalWhisper):
-            _backend.transcribe(np.zeros(engine.SAMPLE_RATE, dtype=np.float32), [], "en")
+        _partial = engine.partial_backend(_backend, _config)
+        if _partial is not None:
+            _partial.transcribe(np.zeros(engine.SAMPLE_RATE, dtype=np.float32), [], "en")
         engine.simplified("說")
     except Exception as err:  # noqa: BLE001 - surfaced on /health, the server stays up
         _error = str(err)
@@ -232,9 +238,22 @@ class Handler(BaseHTTPRequestHandler):
             return
         self.finish_take(pcm, request.get("conversation"), request.get("context"), request.get("language"))
 
-    def finish_take(self, pcm: np.ndarray, conversation: str | None, draft: str | None, language: str | None) -> None:
+    def finish_take(
+        self,
+        pcm: np.ndarray,
+        conversation: str | None,
+        draft: str | None,
+        language: str | None,
+        streamed: live.Take | None = None,
+    ) -> None:
         seconds = round(len(pcm) / engine.SAMPLE_RATE, 2)
         trace: dict[str, Any] = {"at": round(time.time() * 1000), "seconds": seconds, "requested": language}
+        if streamed is not None:
+            trace |= {
+                "chunks": streamed.seq,
+                "partialBackend": _partial.name if _partial else None,
+                "partials": streamed.partials,
+            }
         reason = (
             "too_short"
             if seconds < MIN_AUDIO_SEC
@@ -286,9 +305,9 @@ class Handler(BaseHTTPRequestHandler):
             return
         if request.get("final"):
             live.finish(session)
-            self.finish_take(take.pcm(), take.conversation, take.draft, take.language)
+            self.finish_take(take.pcm(), take.conversation, take.draft, take.language, take)
             return
-        backend = _backend
+        backend = _partial
         if backend is None or not _ready.is_set() or not live.due(take, backend):
             self.reply(200, {"partial": None})
             return
@@ -296,6 +315,8 @@ class Handler(BaseHTTPRequestHandler):
         if not engine.GPU.acquire(blocking=False):
             self.reply(200, {"partial": None})
             return
+        decoding = time.monotonic()
+        failed = None
         try:
             take.decoded = take.samples
             pcm = take.pcm()
@@ -315,8 +336,19 @@ class Handler(BaseHTTPRequestHandler):
         except Exception as err:  # noqa: BLE001 - a failed partial only means no partial
             sys.stderr.write(f"voice: partial failed: {err}\n")
             text = None
+            failed = str(err)
         finally:
             engine.GPU.release()
+        # A decode cut off mid-character leaves U+FFFD; the next partial has the whole word.
+        text = text.replace("\ufffd", "") if text else text
+        take.partials.append(
+            {
+                "audio": round(take.decoded / engine.SAMPLE_RATE, 2),
+                "text": text or "",
+                "ms": round((time.monotonic() - decoding) * 1000),
+                **({"error": failed} if failed else {}),
+            }
+        )
         self.reply(200, {"partial": text})
 
     def learn_edit(self, request: dict[str, Any]) -> None:

@@ -113,7 +113,7 @@ test("a take voice.send could not deliver comes back to the phone with its words
   )
   expect(await failed.promise).toEqual({
     event: "voice.sendFailed",
-    data: { taskId: "t1", tabId: null, text: "heard", prefix: "", reason: "tab is gone" },
+    data: { taskId: "t1", tabId: null, session: "take-2", text: "heard", prefix: "", reason: "tab is gone" },
   })
 })
 
@@ -124,7 +124,7 @@ test("a take voice.send delivered tells the phone it went out", async () => {
     { taskId: "t1", tabId: "tab-1", session: "take-3", wav: "00" },
     { api: api(verb), notify: (event, data) => told.resolve({ event, data }) },
   )
-  expect(await told.promise).toEqual({ event: "voice.sent", data: { taskId: "t1", tabId: "tab-1" } })
+  expect(await told.promise).toEqual({ event: "voice.sent", data: { taskId: "t1", tabId: "tab-1", session: "take-3" } })
 })
 
 test("voice.takes reads the sidecar's recent takes with the shared token", async () => {

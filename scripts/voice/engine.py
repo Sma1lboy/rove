@@ -6,6 +6,8 @@ config.json, all keys optional:
   {"backend": "cloud", "baseURL": "https://openrouter.ai/api/v1", "model": "microsoft/mai-transcribe-2",
    "apiKeyEnv": "OPENROUTER_API_KEY"}            # or "apiKey": "..."; the key never leaves this Mac
   {"simplified": false}                         # keep Traditional characters as recognized
+  {"partialModel": null}                        # with a cloud backend: no live partials (default: a local
+                                                # turbo already on disk shows them, the cloud one has the final say)
 """
 
 from __future__ import annotations
@@ -30,6 +32,8 @@ SAMPLE_RATE = 16_000
 # Code-switch bench (bench.py, 82 terms): large-v3 68, 74 with the conversation's terms, p50 1.8 s;
 # turbo 63, 69 at best, p50 1.0 s. Turbo is the faster pick in config.json; it loses most when context is thin.
 LOCAL_MODEL = "mlx-community/whisper-large-v3-mlx"
+# Partials beside a cloud recognizer: only shown while talking, so the faster model wins.
+PARTIAL_MODEL = "mlx-community/whisper-large-v3-turbo"
 # A Simplified, code-switched sentence: without one large-v3 answers Mandarin in Traditional script, and
 # a pure-Mandarin one ("以下是普通话的句子") makes it translate real speakers' English (parents -> 父母).
 ZH_GUARD = "我们今天 review 一下这个 PR，然后 deploy 到 production。"
@@ -155,6 +159,24 @@ class CloudASR:
         except urllib.error.HTTPError as err:
             raise RuntimeError(f"{self.name} answered {err.code}: {err.read()[:200]!r}") from err
         return str(body.get("text") or "").strip(), body.get("language")
+
+
+def partial_backend(main: Backend, config: dict[str, Any]) -> Backend | None:
+    """What decodes a live take's partials: the recognizer itself when it is local; with a cloud one
+    (billed per request) a local Whisper already on disk, never one downloaded in the middle of a take."""
+    if isinstance(main, LocalWhisper):
+        return main
+    model = config.get("partialModel", PARTIAL_MODEL)
+    if not model:
+        return None
+    try:
+        import mlx_whisper  # noqa: F401
+        from huggingface_hub import try_to_load_from_cache
+    except ImportError:
+        return None
+    if not isinstance(try_to_load_from_cache(str(model), "config.json"), str):
+        return None
+    return LocalWhisper(str(model))
 
 
 def backend(config: dict[str, Any]) -> Backend:

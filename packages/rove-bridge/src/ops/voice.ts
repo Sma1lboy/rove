@@ -98,7 +98,7 @@ export async function voiceHealth(): Promise<VoiceHealth> {
   }
 }
 
-async function post(path: string, payload?: unknown): Promise<Record<string, unknown>> {
+async function post(path: string, payload?: unknown, revive = true): Promise<Record<string, unknown>> {
   const token = voiceToken()
   if (!token) throw new BridgeError("VOICE_DOWN", "the voice sidecar has never run on this host")
   let res: Response
@@ -110,6 +110,7 @@ async function post(path: string, payload?: unknown): Promise<Record<string, unk
       signal: AbortSignal.timeout(TIMEOUT_MS),
     })
   } catch {
+    if (revive && (await (await import("./voice-setup.ts")).reviveSidecar())) return post(path, payload, false)
     throw new BridgeError("VOICE_DOWN", "the voice sidecar is not answering on this host")
   }
   const body = (await res.json().catch(() => ({}))) as Record<string, unknown>
@@ -233,7 +234,7 @@ async function sendTake(a: Args, { api, notify }: OpContext, prefix: string): Pr
   }
 }
 
-const target = (a: Args) => ({ taskId: a.taskId, tabId: a.tabId ?? null })
+const target = (a: Args) => ({ taskId: a.taskId, tabId: a.tabId ?? null, session: a.session })
 
 export const voiceOps: OpTable = {
   "voice.transcribe": {

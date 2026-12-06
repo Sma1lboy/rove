@@ -1,6 +1,8 @@
 import { type BridgeClient, BridgeRequestError } from "../bridge.ts"
+import { t } from "../i18n/index.ts"
 import { bridgeScriptUrl, relayed } from "../relay-transport.ts"
 import { type Store, createStore } from "../store.ts"
+import { toast } from "../ui.ts"
 
 export const WORKLET_URL = "/dictation-worklet.js"
 
@@ -115,6 +117,52 @@ export function toHex(bytes: Uint8Array): string {
 }
 
 export const takeId = () => `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 10)}`
+
+interface Held {
+  readonly args: Record<string, unknown>
+  readonly retried: boolean
+}
+
+const HELD_MAX = 8
+const held = new Map<string, Held>()
+const watching = new WeakSet<BridgeClient>()
+
+function hold(session: string, take: Held): void {
+  held.set(session, take)
+  for (const old of held.keys()) if (held.size > HELD_MAX) held.delete(old)
+}
+
+function resend(client: BridgeClient, take: Held): void {
+  const session = takeId()
+  const args = { ...take.args, session }
+  hold(session, { args, retried: true })
+  client.request("voice.send", args).catch((err: unknown) => {
+    held.delete(session)
+    offerResend(client, { args, retried: true }, err instanceof Error ? err.message : String(err))
+  })
+}
+
+function offerResend(client: BridgeClient, take: Held, reason: string): void {
+  toast(t("voice.notSent", { reason }), "error", { label: t("voice.resend"), run: () => resend(client, take) }, 30_000)
+}
+
+function watchHandoffs(client: BridgeClient): void {
+  if (watching.has(client)) return
+  watching.add(client)
+  client.on("voice.sent", (data) => {
+    const session = (data as { session?: string }).session
+    if (session) held.delete(session)
+  })
+  client.on("voice.sendFailed", (data) => {
+    const failed = data as { session?: string; text?: string; reason?: string }
+    const take = failed.session ? held.get(failed.session) : undefined
+    if (!take || !failed.session) return
+    held.delete(failed.session)
+    if (failed.reason === "nothing was heard") return
+    if (!failed.text && !take.retried) return resend(client, take)
+    offerResend(client, take, failed.reason ?? "")
+  })
+}
 
 interface LiveTake {
   readonly id: string
@@ -308,9 +356,11 @@ export class Dictation {
       live && !live.dead
         ? { ...base, seq: live.seq, pcm: toHex(pcmBytes(live.resample.push(this.chunks.slice(live.sent)))) }
         : whole()
+    watchHandoffs(this.client)
     for (let attempt = 0; ; attempt++) {
       try {
         await this.client.request("voice.send", args)
+        hold(String(base.session), { args: whole(), retried: false })
         return true
       } catch (err) {
         const code = err instanceof BridgeRequestError ? err.code : undefined

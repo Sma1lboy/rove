@@ -47,7 +47,6 @@ function restoreUnsentTakes(client: BridgeClient): void {
     const words = [key ? getDraft(key) : "", take.prefix, take.text].filter(Boolean).join(" ")
     if (key && words) setDraft(key, words)
     if (key) settle(key)
-    toast(t("layout.composerNotSent", { reason: take.reason ?? "" }), "error")
   })
   client.on("voice.sent", (data) => {
     const take = data as { taskId?: string; tabId?: string | null }

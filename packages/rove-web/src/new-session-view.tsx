@@ -62,6 +62,7 @@ import {
   composerHold,
 } from "./ui/term-composer.tsx"
 import { useTightBar } from "./ui/tight-bar.ts"
+import { CtrlDictation } from "./voice/ctrl-dictation.tsx"
 import { DictationButton, talksFirst, useVoiceHosted } from "./voice/dictation-button.tsx"
 
 export { startNewTask, startNewUngrouped }
@@ -354,7 +355,7 @@ export function NewSessionView({ model, seed }: { model: AppModel; seed: NewSess
                 <ClipGlyph />
               </AttachPicker>
             )}
-            {!talks && <span className={C.GROW} />}
+            {!talks && <CtrlDictation client={model.client} onText={badges.insert} active={!busy} inline />}
             <DictationButton
               client={model.client}
               context={() => ({

@@ -10,6 +10,7 @@ import { type VoiceHealth, voiceDir, voiceHealth, voicePort } from "./voice.ts"
 
 const LOCAL_BYTES = 3.5 * 1024 ** 3
 const SPAWN_GAP_MS = 30_000
+const REVIVE_POLLS = 60
 const TEXT_MAX = 300
 
 function voiceCodeDir(): string | null {
@@ -189,6 +190,16 @@ function startSidecar(force = false): boolean {
     "sidecar.log",
   )
   return true
+}
+
+export async function reviveSidecar(): Promise<boolean> {
+  if (!configured(voiceSetup())) return false
+  if (!(await voiceHealth()).up) startSidecar()
+  for (let i = 0; i < REVIVE_POLLS; i++) {
+    if ((await voiceHealth()).ready) return true
+    await sleep(500)
+  }
+  return false
 }
 
 async function stopSidecar(): Promise<void> {

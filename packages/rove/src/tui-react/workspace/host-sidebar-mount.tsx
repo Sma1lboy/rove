@@ -10,7 +10,6 @@ import type { FocusContextValue } from "../context/focus"
 import { useKV } from "../context/kv"
 import {
   COLLAPSED_RAIL_STYLES,
-  COLLAPSED_RAIL_WIDTH,
   type CollapsedRailStyle,
   DEFAULT_COLLAPSED_RAIL_STYLE,
 } from "../panes/sidebar/collapsed-rail"
@@ -51,15 +50,6 @@ export interface HostSidebarMountProps {
   readonly cursorTaskIdRef: MutableRefObject<() => string | null>
   readonly openTaskWorktree: (taskId: string) => void
   readonly t: (key: string, params?: Record<string, string | number>) => string
-}
-
-export function useSidebarColumns(): number {
-  const kv = useKV()
-  const [collapsed] = useSidebarCollapsed()
-  const { width } = useSidebarWidth()
-  return collapsed
-    ? COLLAPSED_RAIL_WIDTH[railFoldStyle(kv.get(RAIL_FOLD_STYLE_KEY, DEFAULT_COLLAPSED_RAIL_STYLE))]
-    : width
 }
 
 function railFoldStyle(raw: unknown): CollapsedRailStyle {
