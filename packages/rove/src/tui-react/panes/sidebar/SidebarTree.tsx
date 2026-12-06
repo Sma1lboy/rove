@@ -34,6 +34,12 @@ import { useTreeState } from "./use-tree-state"
 
 const RAIL_GUTTER = 1
 
+function useStableCallback<A extends unknown[], R>(fn: (...args: A) => R): (...args: A) => R {
+  const ref = useRef(fn)
+  ref.current = fn
+  return useCallback((...args: A) => ref.current(...args), [])
+}
+
 export type SidebarTreeProps = SidebarProps & {
   onNewTab?: (taskId: string, kind: "chat" | "shell" | "continue") => void
   recentTask?: Task | null
@@ -220,28 +226,31 @@ export function SidebarTree(props: SidebarTreeProps) {
     el.minHeight = 0
   }, [effectiveWidth])
 
-  const shared: TreeRowShared = {
-    width: innerWidth,
-    cursorIndex,
-    activeRowId: tree.activeRowId,
-    selectedTaskId: props.selectedId,
-    movingRowId: moveMode ? cursorMove.rowId : null,
-    rowEls,
-    onPress: (flatIndex, rowId) => {
-      menu.close()
-      setCursorIndex(flatIndex)
-      activateRow(rowId)
-    },
-    onContextMenu: menu.openForRow,
-    onToggleFold: tree.toggleTaskFold,
-    branchTick,
-    engineTabState: props.engineTabState,
-    engineLifecycle: props.engineLifecycle,
-    taskJobs: props.taskJobs,
-    rowTokens: props.rowTokens,
-    worktreeChanges: props.worktreeChanges,
-    twoLine: normalizeSidebarRows(kv?.get(SIDEBAR_ROWS_KEY, undefined)) === "twoLine",
-  }
+  const onPress = useStableCallback((flatIndex: number, rowId: string): void => {
+    menu.close()
+    setCursorIndex(flatIndex)
+    activateRow(rowId)
+  })
+  const onContextMenu = useStableCallback(menu.openForRow)
+  const twoLine = normalizeSidebarRows(kv?.get(SIDEBAR_ROWS_KEY, undefined)) === "twoLine"
+  const shared = useMemo(
+    (): TreeRowShared => ({
+      width: innerWidth,
+      rowEls,
+      onPress,
+      onContextMenu,
+      onToggleFold: tree.toggleTaskFold,
+      branchTick,
+      twoLine,
+    }),
+    [innerWidth, rowEls, onPress, onContextMenu, tree.toggleTaskFold, branchTick, twoLine],
+  )
+  const onToggleProject = useStableCallback(tree.toggleProject)
+  const onAddTask = useStableCallback((repo: string) => props.onAddTask?.(repo))
+  const onProjectContextMenu = useStableCallback(menu.openForProject)
+  const setScrollRef = useCallback((r: ScrollBoxRenderable | null) => {
+    scrollRef.current = r
+  }, [])
 
   return (
     <box
@@ -272,14 +281,19 @@ export function SidebarTree(props: SidebarTreeProps) {
         flatIndexOf={flatIndexOf}
         searching={search.active && search.query.trim().length > 0}
         shared={shared}
+        cursorIndex={cursorIndex}
+        activeRowId={tree.activeRowId}
+        movingRowId={moveMode ? cursorMove.rowId : null}
+        engineTabState={props.engineTabState}
+        engineLifecycle={props.engineLifecycle}
+        taskJobs={props.taskJobs}
+        rowTokens={props.rowTokens}
         collapsedProjects={search.active ? undefined : tree.collapsedProjects}
-        onToggleProject={search.active ? undefined : tree.toggleProject}
-        onAddTask={props.onAddTask}
-        onProjectContextMenu={menu.openForProject}
+        onToggleProject={search.active ? undefined : onToggleProject}
+        onAddTask={props.onAddTask ? onAddTask : undefined}
+        onProjectContextMenu={onProjectContextMenu}
         movingProjectId={moveMode ? cursorMove.projectId : null}
-        setScrollRef={(r) => {
-          scrollRef.current = r
-        }}
+        setScrollRef={setScrollRef}
       />
       {props.usage ? (
         <box flexShrink={0} paddingTop={1}>

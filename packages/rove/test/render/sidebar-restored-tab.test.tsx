@@ -5,7 +5,7 @@ import type { BoxRenderable } from "@opentui/core"
 import type { Task } from "@sma1lboy/rove-core/types/task.ts"
 import { toTaskId } from "@sma1lboy/rove-core/types/task.ts"
 import type { TabStatus } from "@sma1lboy/rove-daemon/daemon/row-status"
-import type { TreeRowShared } from "../../src/tui-react/panes/sidebar/tree-row-shell"
+import { NO_MARKS, type TreeRowShared } from "../../src/tui-react/panes/sidebar/tree-row-shell"
 import { WorktreeTreeRow } from "../../src/tui-react/panes/sidebar/tree-rows"
 import { resetRowStatusForTests } from "../../src/tui-react/workspace/row-status-sync"
 import { dotsGlyph, litDots } from "../../src/tui/lib/status-dots"
@@ -28,9 +28,6 @@ const TASK: Task = {
 function shared(): TreeRowShared {
   return {
     width: 30,
-    cursorIndex: -1,
-    activeRowId: null,
-    selectedTaskId: null,
     rowEls: new Map<number, BoxRenderable>(),
     onPress: () => {},
     branchTick: 0,
@@ -40,7 +37,7 @@ function shared(): TreeRowShared {
 async function glyphOf(status: TabStatus): Promise<string> {
   resetRowStatusForTests({ alpha: { task: status, tabs: { "tab-1": status } } })
   const { frame } = await renderComponent(
-    <WorktreeTreeRow rowId="alpha" flatIndex={0} task={TASK} shared={shared()} />,
+    <WorktreeTreeRow rowId="alpha" flatIndex={0} task={TASK} shared={shared()} marks={NO_MARKS} />,
     { width: 30, height: 4 },
   )
   return await frame()

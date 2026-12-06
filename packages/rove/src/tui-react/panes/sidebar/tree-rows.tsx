@@ -1,7 +1,7 @@
 /** @jsxImportSource @opentui/react */
 
 import { TextAttributes } from "@opentui/core"
-import { type TaskEngineState, liveRowTokens } from "@sma1lboy/rove-client/client/remote-orchestrator.ts"
+import type { RowToken, TaskEngineState } from "@sma1lboy/rove-client/client/remote-orchestrator.ts"
 import { GENERIC_PROTOCOL } from "@sma1lboy/rove-core/engine/engine-presets.ts"
 import { engineDisplayName } from "@sma1lboy/rove-core/engine/interactive-command.ts"
 import { charWidth, displayWidth } from "@sma1lboy/rove-core/lib/display-width.ts"
@@ -17,8 +17,9 @@ import {
 } from "@sma1lboy/rove-core/state/running-title.ts"
 import type { Task } from "@sma1lboy/rove-core/types/task.ts"
 import type { RowStatus } from "@sma1lboy/rove-daemon/daemon/row-status"
-import { useMemo, useState } from "react"
+import { memo, useMemo, useState, useSyncExternalStore } from "react"
 import { breathColor } from "../../../tui/lib/breathe"
+import { subscribeSidebarPollClock } from "../../../tui/lib/sidebar-poll-clock"
 import { dotsDip, dotsGlyph, litDots } from "../../../tui/lib/status-dots"
 import { currentBranch, pollCurrentBranch } from "../../../tui/panes/sidebar/git-head"
 import { remoteMarkLive, remoteRowCaption } from "../../../tui/panes/sidebar/machine-layer"
@@ -40,7 +41,7 @@ import { useTabRowStatus, useTaskRowStatus } from "../../workspace/row-status-sy
 import { CHEVRON_FOLDED, CHEVRON_OPEN } from "./chrome"
 import { moreUrgent, useMostUrgentStatus } from "./fold-summary"
 import { completionStampOf, useClockTick, useDonePulse, usePollOnClock, useSpinnerFrame } from "./row-cards"
-import { MoveChip, RowShell, type TreeRowShared, clusterCells, treeLabelBudget } from "./tree-row-shell"
+import { MoveChip, type RowMarks, RowShell, type TreeRowShared, clusterCells, treeLabelBudget } from "./tree-row-shell"
 
 const REMOTE_TITLE_CELLS = 12
 
@@ -49,6 +50,18 @@ export const WORKTREE_MARK = "⎇"
 const NO_IDS: readonly string[] = []
 const FOLD_OPEN = CHEVRON_OPEN
 const FOLD_CLOSED = CHEVRON_FOLDED
+
+const NO_TOKENS: readonly RowToken[] = []
+const liveTokens = (tokens: readonly RowToken[] | undefined, now: number): readonly RowToken[] =>
+  tokens?.length ? tokens.filter((token) => token.expiresAt > now) : NO_TOKENS
+
+export function rowActivity(
+  task: Task,
+  tabStates: ReadonlyMap<string, ReadonlyMap<string, TaskEngineState>> | undefined,
+): { readonly completionAt: number | undefined; readonly at: number | undefined } {
+  const activity = conversationActivity(task, tabStates)
+  return { completionAt: completionStampOf(activity), at: activity && activity.at > 0 ? activity.at : undefined }
+}
 
 function conversationActivity(
   task: Task,
@@ -63,31 +76,27 @@ function conversationActivity(
   return latest
 }
 
-function rowCaption(
-  task: Task,
-  look: DotLook,
-  activity: TaskEngineState | undefined,
-  engineName: string | null,
-  t: ReturnType<typeof useT>,
-  now: number,
-): string {
-  const since = activity && activity.at > 0 ? activity.at : Date.parse(task.updatedAt)
-  return [engineName, t(`tasks.look.${look}`), Number.isFinite(since) ? relativeAge(since, now) : null]
-    .filter((part) => part)
-    .join(" · ")
+function rowCaption(look: DotLook, age: string, engineName: string | null, t: ReturnType<typeof useT>): string {
+  return [engineName, t(`tasks.look.${look}`), age].filter((part) => part).join(" · ")
 }
+
+function useAgeText(since: number | undefined, active: boolean): string {
+  const read = () => (active && since !== undefined && Number.isFinite(since) ? relativeAge(since) : "")
+  return useSyncExternalStore(active ? subscribeSidebarPollClock : NO_SUBSCRIBE, read, read)
+}
+const NO_SUBSCRIBE = () => () => {}
 
 function useStateCell(args: {
   readonly task: Task
   readonly status: RowStatus | undefined
   readonly lifecycle: { readonly subagents: number } | undefined
-  readonly activity: TaskEngineState | undefined
+  readonly completionAt: number | undefined
 }) {
   const { theme } = useTheme()
   const baseView = useTabRowBaseView({ task: args.task, status: args.status, lifecycle: args.lifecycle })
   const frame = useSpinnerFrame(baseView.loading)
   const rowView = withSpinnerFrame(baseView, () => frame)
-  const pulsing = useDonePulse(completionStampOf(args.activity))
+  const pulsing = useDonePulse(args.completionAt)
   const fg = pulsing
     ? theme.success
     : rowView.loading && rowView.tone === "primary"
@@ -96,19 +105,19 @@ function useStateCell(args: {
   return { rowView, fg, pulsing, frame }
 }
 
-function useTaskStateCell(task: Task, shared: TreeRowShared, fold: TreeFold | undefined) {
+function useTaskStateCell(
+  task: Task,
+  fold: TreeFold | undefined,
+  lifecycle: { readonly subagents: number } | undefined,
+  completionAt: number | undefined,
+) {
   const alias = task.ptyAlias
   const rollup = useTaskRowStatus(task.id)
   const aliased = useTabRowStatus(alias?.taskId ?? task.id, alias?.tabId ?? "")
   const own = alias && rollup?.kind !== "busy" ? aliased : rollup
   const hidden = useMostUrgentStatus(fold?.descendantIds ?? NO_IDS, fold?.collapsed === true)
   const status = useMemo(() => moreUrgent(own, hidden), [own, hidden])
-  const cell = useStateCell({
-    task,
-    status,
-    lifecycle: shared.engineLifecycle?.get(task.id),
-    activity: conversationActivity(task, shared.engineTabState),
-  })
+  const cell = useStateCell({ task, status, lifecycle, completionAt })
   return { status, ...cell }
 }
 
@@ -137,7 +146,7 @@ function FoldCluster(props: { readonly task: Task; readonly fold: TreeFold; read
   )
 }
 
-export function WorktreeTreeRow(props: {
+export const WorktreeTreeRow = memo(function WorktreeTreeRow(props: {
   readonly rowId: string
   readonly flatIndex: number
   readonly task: Task
@@ -147,6 +156,12 @@ export function WorktreeTreeRow(props: {
   readonly fold?: TreeFold
   readonly remote?: RemoteMark
   readonly shared: TreeRowShared
+  readonly marks: RowMarks
+  readonly lifecycle?: { readonly subagents: number }
+  readonly completionAt?: number
+  readonly activityAt?: number
+  readonly jobProgress?: number
+  readonly tokens?: readonly RowToken[]
 }) {
   const { theme } = useTheme()
   const t = useT()
@@ -157,18 +172,22 @@ export function WorktreeTreeRow(props: {
   const livePath = rowLiveBranchPath(task)
   usePollOnClock(livePath, pollCurrentBranch)
   const label = worktreeRowLabel(task, livePath ? { liveBranch: currentBranch(livePath) } : {})
-  const moving = shared.movingRowId === props.rowId
-  const { status, rowView, fg, pulsing, frame } = useTaskStateCell(task, shared, props.fold)
+  const moving = props.marks.moving
+  const { status, rowView, fg, pulsing, frame } = useTaskStateCell(
+    task,
+    props.fold,
+    props.lifecycle,
+    props.completionAt,
+  )
   const deletionPhase = task.deletion?.phase
   const deleting = deletionPhase === "queued" || deletionPhase === "running"
   const deleteFailed = deletionPhase === "error"
-  const checkoutPercent =
-    status?.kind === "busy" && status.reason === "job" ? shared.taskJobs?.get(task.id)?.progress : undefined
+  const checkoutPercent = status?.kind === "busy" && status.reason === "job" ? props.jobProgress : undefined
   const checkoutText = checkoutPercent === undefined ? null : `${checkoutPercent}%`
   const deletionWord =
     deleting || deleteFailed ? t(deleteFailed ? "tasks.subtitle.deleteFailed" : "tasks.subtitle.deleting") : null
-  useClockTick((shared.rowTokens?.get(task.id)?.length ?? 0) > 0)
-  const tokens = liveRowTokens(shared.rowTokens, task.id, Date.now())
+  useClockTick((props.tokens?.length ?? 0) > 0)
+  const tokens = liveTokens(props.tokens, Date.now())
   const remote = props.remote
   const remoteLive = remote ? remoteMarkLive(remote) : true
   const [hovered, setHovered] = useState(false)
@@ -187,10 +206,10 @@ export function WorktreeTreeRow(props: {
   }[look]
   const twoLine = shared.twoLine === true
   const engineName = task.vendor && task.vendor !== GENERIC_PROTOCOL ? engineDisplayName(task.vendor) : null
-  useClockTick(twoLine)
+  const age = useAgeText(props.activityAt ?? Date.parse(task.updatedAt), twoLine)
   const caption = twoLine
     ? truncateEndCells(
-        rowCaption(task, look, conversationActivity(task, shared.engineTabState), engineName, t, now),
+        rowCaption(look, age, engineName, t),
         treeLabelBudget(shared, 2 * ((props.depth ?? 1) - 1) + 1),
         charWidth,
       )
@@ -222,7 +241,14 @@ export function WorktreeTreeRow(props: {
     normalizeRunningTitle(kv?.get(RUNNING_TITLE_KEY, DEFAULT_RUNNING_TITLE)) === "shimmer"
   const clipped = truncateEndCells(label, budget - (remoteText ? displayWidth(remoteText) + 1 : 0), charWidth)
   return (
-    <RowShell rowId={props.rowId} flatIndex={props.flatIndex} guides={props.guides} shared={shared} twoLine={twoLine}>
+    <RowShell
+      rowId={props.rowId}
+      flatIndex={props.flatIndex}
+      guides={props.guides}
+      shared={shared}
+      marks={props.marks}
+      twoLine={twoLine}
+    >
       {/* biome-ignore lint/a11y/useKeyWithMouseEvents: a terminal box takes no focus; where a task runs is a mouse-over detail */}
       <box
         flexDirection="column"
@@ -266,7 +292,7 @@ export function WorktreeTreeRow(props: {
               {deletionWord}
             </text>
           ) : null}
-          <MoveChip rowId={props.rowId} shared={shared} />
+          <MoveChip moving={moving} />
           {checkoutText ? (
             <text fg={theme.textMuted} wrapMode="none" flexShrink={0}>
               {checkoutText}
@@ -312,7 +338,7 @@ export function WorktreeTreeRow(props: {
       </box>
     </RowShell>
   )
-}
+})
 
 export function useTabRowBaseView(args: {
   readonly task: Task
@@ -336,16 +362,17 @@ export function useTabRowBaseView(args: {
   }, [task, status, lifecycle, t, glyphs])
 }
 
-export function RecentJumpRow(props: {
+export const RecentJumpRow = memo(function RecentJumpRow(props: {
   readonly rowId: string
   readonly flatIndex: number
   readonly task: Task
   readonly shared: TreeRowShared
+  readonly marks: RowMarks
 }) {
   const { theme } = useTheme()
   const t = useT()
   return (
-    <RowShell rowId={props.rowId} flatIndex={props.flatIndex} shared={props.shared}>
+    <RowShell rowId={props.rowId} flatIndex={props.flatIndex} shared={props.shared} marks={props.marks}>
       <text fg={theme.accent} wrapMode="none" width={2} flexShrink={0}>
         {"↩ "}
       </text>
@@ -354,4 +381,4 @@ export function RecentJumpRow(props: {
       </text>
     </RowShell>
   )
-}
+})
