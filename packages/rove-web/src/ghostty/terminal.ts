@@ -16,7 +16,13 @@ import {
   sizeCanvasesCss,
   watchDevicePixelRatio,
 } from "./dom.ts"
-import { type TerminalLayout, invalidateFontMeasureCache, measureTerminalLayout, sameRenderMetrics } from "./measure.ts"
+import {
+  type TerminalLayout,
+  fitTerminalLayout,
+  invalidateFontMeasureCache,
+  measureTerminalLayout,
+  sameRenderMetrics,
+} from "./measure.ts"
 import {
   type FontFacePayload,
   type GhosttyEventMap,
@@ -229,18 +235,15 @@ export class GhosttyTerminal {
 
   fit(): void {
     if (this.disposed) return
-    const next = measureTerminalLayout(
-      this.dom.root,
-      {
-        fontFamily: this.font.family,
-        fontSizePx: this.font.sizePx,
-        lineHeight: this.font.lineHeight,
-        fontWeight: this.font.weight,
-        fontWeightBold: this.font.boldWeight,
-        letterSpacingPx: this.font.letterSpacingPx,
-      },
-      true,
-    )
+    const next = fitTerminalLayout(this.dom.root, {
+      fontFamily: this.font.family,
+      fontSizePx: this.font.sizePx,
+      lineHeight: this.font.lineHeight,
+      fontWeight: this.font.weight,
+      fontWeightBold: this.font.boldWeight,
+      letterSpacingPx: this.font.letterSpacingPx,
+    })
+    if (!next) return
     if (
       next.cols === this.layout.cols &&
       next.rows === this.layout.rows &&
