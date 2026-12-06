@@ -186,6 +186,18 @@ describe("prefs.get", () => {
     })
   })
 
+  test("termEngine defaults to xterm, accepts ghostty, and refuses unknown renderers", async () => {
+    const { ops, s } = prefs({ "web.terminal.engine": "invalid" })
+    const initial = (await call(ops, "prefs.get")) as { prefs: State; options: State }
+    expect(initial.prefs.termEngine).toBe("xterm")
+    expect(initial.options.termEngine).toEqual(["xterm", "ghostty"])
+    await call(ops, "prefs.set", { key: "termEngine", value: "ghostty" })
+    expect(s.state["web.terminal.engine"]).toBe("ghostty")
+    await expect(call(ops, "prefs.set", { key: "termEngine", value: "kitty" })).rejects.toMatchObject({
+      code: "BAD_ARGS",
+    })
+  })
+
   test("shell takes a program's full path, clears to the login shell, and refuses anything else", async () => {
     const { ops, s } = prefs()
     await call(ops, "prefs.set", { key: "shell", value: " /bin/sh " })

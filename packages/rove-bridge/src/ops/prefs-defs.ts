@@ -109,6 +109,7 @@ const MAX_FONT_FAMILY = 200
 const STATUS_GLYPHS = ["dots", "moon"] as const
 const TERM_FONT_WEIGHTS = [400, 500, 600] as const
 const TERM_CURSOR_STYLES = ["block", "bar", "underline"] as const
+const TERM_ENGINES = ["xterm", "ghostty"] as const
 const oneOf =
   (choices: readonly string[], fallback: string) =>
   (raw: unknown): string =>
@@ -427,6 +428,7 @@ export const PREF_DEFS: Readonly<Record<string, PrefDef>> = {
     read: (s) => normalizeScrollbackRows(s[SCROLLBACK_ROWS_KEY] ?? DEFAULT_SCROLLBACK_ROWS),
     write: ((v: number) => ({ [SCROLLBACK_ROWS_KEY]: normalizeScrollbackRows(v) })) as Shared["write"],
   },
+  termEngine: choice("web.terminal.engine", TERM_ENGINES, oneOf(TERM_ENGINES, "xterm")),
   tabStrip: {
     kind: "enum",
     choices: () => TAB_STRIP_MODES,

@@ -11,6 +11,7 @@ import { useStore } from "./store.ts"
 import { TermComposer } from "./term-composer.tsx"
 import { type Notice, SCROLL_PAGE_LINES, type TermHandle, streamKey } from "./term-contract.ts"
 import { focusedTerm, registerTerm, termFor } from "./term-control.ts"
+import { useTermEngine } from "./term-engine.ts"
 import { TermKeyRow } from "./term-key-row.tsx"
 import { NERD_SYMBOLS_FAMILY } from "./term-look.ts"
 import { type EngineExit, TermNotice } from "./term-notice.tsx"
@@ -91,6 +92,7 @@ export function TerminalView(props: TerminalViewProps) {
 
 function WebTerminal(props: TerminalViewProps) {
   const { client, taskId, tabId, leafId } = props
+  const termEngine = useTermEngine()
   const atMenu =
     useStore(props.model.tasks)?.tasks.find((t) => t.id === taskId)?.tabStatus?.[tabId]?.kind === "needs-input"
   useLocale()
@@ -122,6 +124,7 @@ function WebTerminal(props: TerminalViewProps) {
           taskId,
           tabId,
           leafId,
+          engine: termEngine,
           focusOnMount: latest.current.focused !== false && !quietNow.current,
         },
         {
@@ -151,14 +154,14 @@ function WebTerminal(props: TerminalViewProps) {
         }
       })
     }
-    if (hasParked(client, taskId, tabId, leafId)) mount()
+    if (hasParked(client, taskId, tabId, leafId, termEngine)) mount()
     else void Promise.allSettled(fonts).then(mount)
     return () => {
       cancelled = true
       setHandle(null)
       leased?.release()
     }
-  }, [client, taskId, tabId, leafId])
+  }, [client, taskId, tabId, leafId, termEngine])
 
   const [selected, setSelected] = useState(false)
   useEffect(() => {

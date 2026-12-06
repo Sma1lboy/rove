@@ -10,6 +10,7 @@ import { type Notice, type TermHandle, streamKey } from "./term-contract.ts"
 import { attachCopy } from "./term-copy.ts"
 import { createCover } from "./term-cover.ts"
 import { attachDictationGuard } from "./term-dictation.ts"
+import { termScrollbackRows } from "./term-engine.ts"
 import { OverlayFitAddon } from "./term-fit.ts"
 import { attachKittyImages } from "./term-images.ts"
 import { ctrlChord } from "./term-keys.ts"
@@ -56,12 +57,13 @@ function withReset(bytes: Uint8Array): Uint8Array {
 
 export function mountTerminal(o: MountOpts): TermHandle {
   const { client, el, taskId, tabId } = o
+  if (el.dataset) el.dataset.termEngine = "xterm"
   const term = new Terminal({
     fontFamily: terminalFontFamily.get() ?? FONT_FAMILY,
     fontSize: termFontSize(),
     ...termLook(),
     theme: terminalTheme.get() ?? XTERM_THEME,
-    scrollback: prefsStore.get().prefs.scrollbackRows,
+    scrollback: termScrollbackRows(),
     allowProposedApi: true,
     overviewRuler: { width: SCROLLBAR_WIDTH },
     scrollOnUserInput: false,
@@ -284,7 +286,7 @@ export function mountTerminal(o: MountOpts): TermHandle {
   if (screen) observer.observe(screen)
   const offMoving = layoutMoving.subscribe(refit)
   const offScroll = prefsStore.subscribe(() => {
-    const next = prefsStore.get().prefs.scrollbackRows
+    const next = termScrollbackRows()
     if (term.options.scrollback !== next) term.options.scrollback = next
   })
   const paintHost = () => {

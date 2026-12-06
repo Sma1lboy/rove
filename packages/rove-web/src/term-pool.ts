@@ -1,5 +1,6 @@
 import type { BridgeClient } from "./bridge.ts"
 import { type Notice, type TermHandle, streamKey } from "./term-contract.ts"
+import { type TermEngine, activeTermEngine } from "./term-engine.ts"
 import type { MountOpts } from "./term-mount.ts"
 import { TERM_BOX } from "./ui/shell.ts"
 
@@ -14,7 +15,7 @@ const REST_AFTER_MS = 30_000
 let preloaded = false
 
 export function preloadTerminal(): void {
-  if (preloaded) return
+  if (preloaded || activeTermEngine() !== "xterm") return
   preloaded = true
   const warm = () => void import("./term-mount.ts").catch(() => {})
   if (typeof requestIdleCallback === "function") requestIdleCallback(warm, { timeout: 2500 })
@@ -35,6 +36,7 @@ interface Slot {
 
 interface Entry {
   readonly key: string
+  readonly engine: TermEngine
   readonly handle: TermHandle
   readonly box: HTMLElement
   readonly slot: Slot
@@ -138,16 +140,31 @@ export interface Leased {
   release(): void
 }
 
-export function hasParked(client: BridgeClient, taskId: string, tabId: string, leafId?: string): boolean {
-  return poolOf(client).entries.get(streamKey(taskId, tabId, leafId))?.slot.parkedAt != null
+export function hasParked(
+  client: BridgeClient,
+  taskId: string,
+  tabId: string,
+  leafId?: string,
+  engine: TermEngine = activeTermEngine(),
+): boolean {
+  const entry = poolOf(client).entries.get(streamKey(taskId, tabId, leafId))
+  return entry?.slot.parkedAt != null && entry.engine === engine
 }
 
 export async function leaseTerminal(
-  o: Omit<MountOpts, keyof TermBinding | "el" | "snapshot" | "onPainted"> & { readonly host: HTMLElement },
+  o: Omit<MountOpts, keyof TermBinding | "el" | "snapshot" | "onPainted"> & {
+    readonly host: HTMLElement
+    readonly engine?: TermEngine
+  },
   binding: TermBinding,
 ): Promise<Leased> {
   const pool = poolOf(o.client)
   const key = streamKey(o.taskId, o.tabId, o.leafId)
+  const engine = o.engine ?? activeTermEngine()
+  const existing = pool.entries.get(key)
+  if (existing && existing.slot.parkedAt !== null && existing.engine !== engine) {
+    drop(pool, existing, false)
+  }
   const parked = pool.entries.get(key)
   if (parked && parked.slot.parkedAt !== null) {
     const { slot, handle, box } = parked
@@ -182,8 +199,7 @@ export async function leaseTerminal(
   if (snapshot) pool.snapshots.delete(key)
   evict(pool)
   trimWarm(pool, 1)
-  const { mountTerminal } = await import("./term-mount.ts")
-  const handle = mountTerminal({
+  const mountOpts: MountOpts = {
     ...o,
     el: box,
     snapshot,
@@ -206,7 +222,11 @@ export async function leaseTerminal(
     },
     copyText: (text) => slot.binding?.copyText(text) ?? Promise.resolve(false),
     pasteImage: () => slot.binding?.pasteImage() ?? Promise.resolve(),
-  })
+  }
+  const handle =
+    engine === "ghostty"
+      ? await (await import("./term-mount-ghostty.ts")).mountGhosttyTerminal(mountOpts)
+      : (await import("./term-mount.ts")).mountTerminal(mountOpts)
   if (!pooled) {
     return {
       handle,
@@ -216,7 +236,17 @@ export async function leaseTerminal(
       },
     }
   }
-  const leased: Entry = { key, handle, box, slot, resting: false, leaving: null, restTimer: null, idleTimer: null }
+  const leased: Entry = {
+    key,
+    engine,
+    handle,
+    box,
+    slot,
+    resting: false,
+    leaving: null,
+    restTimer: null,
+    idleTimer: null,
+  }
   entry = leased
   pool.entries.set(key, leased)
   return { handle, release: () => park(pool, leased) }

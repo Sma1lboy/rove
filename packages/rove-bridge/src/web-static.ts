@@ -16,10 +16,10 @@ const BASE_HEADERS: Readonly<Record<string, string>> = {
 
 const csp = (relay?: string): string => {
   const connect = relay ? `'self' ${relay} ${relay.replace(/^http/, "ws")}` : "'self'"
-  return `default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src ${connect}; worker-src 'self'; frame-src https: http://localhost:* http://127.0.0.1:* 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'`
+  return `default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src ${connect}; worker-src 'self' blob:; frame-src https: http://localhost:* http://127.0.0.1:* 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'`
 }
 
-const COMPRESSIBLE = new Set([".html", ".js", ".mjs", ".css", ".json", ".svg", ".map", ".txt"])
+const COMPRESSIBLE = new Set([".html", ".js", ".mjs", ".css", ".json", ".svg", ".map", ".txt", ".wasm"])
 
 const gzipped = new Map<string, { mtimeMs: number; size: number; body: Uint8Array }>()
 const inflight = new Map<string, Promise<Uint8Array>>()
