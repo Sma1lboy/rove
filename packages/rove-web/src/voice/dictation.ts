@@ -35,6 +35,8 @@ export interface Handoff {
   readonly prefix: string
 }
 
+export type AutoStop = "limit" | "stalled"
+
 export interface DictationScope {
   readonly draft: string
   readonly taskId?: string
@@ -43,6 +45,7 @@ export interface DictationScope {
 
 const LIVE_MS = 1000
 const MIC_WAIT_MS = 5000
+const STALL_MS = 1500
 
 export class Downsampler {
   private emitted = 0
@@ -137,6 +140,7 @@ export class Dictation {
   private capTimer: number | null = null
   private peak = 0
   private recent = 0
+  private lastBlock = 0
   private session = 0
   private live: LiveTake | null = null
   private liveTimer: number | null = null
@@ -144,6 +148,7 @@ export class Dictation {
   constructor(
     private readonly client: BridgeClient,
     private readonly scope: () => DictationScope,
+    private readonly onAutoStop: (result: DictationResult | null, why: AutoStop) => void = () => {},
   ) {}
 
   get recording(): boolean {
@@ -186,6 +191,7 @@ export class Dictation {
       this.recent = 0
       this.node.port.onmessage = (event: MessageEvent<Float32Array>) => {
         const block = event.data
+        this.lastBlock = Date.now()
         this.chunks.push(block)
         let sum = 0
         for (let i = 0; i < block.length; i++) sum += block[i] * block[i]
@@ -199,11 +205,13 @@ export class Dictation {
       this.node.connect(mute)
       mute.connect(context.destination)
       const started = Date.now()
+      this.lastBlock = started
       this.timer = window.setInterval(() => {
         this.view.set({ ...this.view.get(), seconds: (Date.now() - started) / 1000, level: this.recent })
         this.recent = 0
+        if (Date.now() - this.lastBlock > STALL_MS) this.autoStop("stalled")
       }, 100)
-      this.capTimer = window.setTimeout(() => void this.stop(), MAX_SECONDS * 1000)
+      this.capTimer = window.setTimeout(() => this.autoStop("limit"), MAX_SECONDS * 1000)
       if (live) {
         this.live = {
           id: takeId(),
@@ -222,6 +230,10 @@ export class Dictation {
       this.fail(err)
       return null
     }
+  }
+
+  private autoStop(why: AutoStop): void {
+    void this.stop().then((result) => this.onAutoStop(result, why))
   }
 
   private async pump(final: boolean): Promise<DictationResult | null> {
@@ -267,7 +279,7 @@ export class Dictation {
     if (seconds < 0.3 || this.peak < SILENCE_LEVEL) {
       this.live = null
       this.view.set(IDLE)
-      return { text: "", seconds, ms: 0, reason: "silent" }
+      return { text: "", seconds, ms: 0, reason: seconds < 0.3 ? "short" : "silent" }
     }
     try {
       if (handoff && (await this.sendOnHost(wav, await handoff()))) {
