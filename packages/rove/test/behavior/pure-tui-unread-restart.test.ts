@@ -19,7 +19,7 @@ const nodePty = await loadNodePty()
 const COLS = 140
 const ROWS = 40
 const UNREAD = dotsGlyph(litDots("done", 0))
-const SEEN = dotsGlyph(litDots("idle", 0))
+const seen = (row: string): boolean => row.trim() !== "" && !/[\u2801-\u28ff]/.test(row)
 
 function alive(pid: number): boolean {
   try {
@@ -114,8 +114,8 @@ describe.skipIf(!nodePty)("Pure TUI unread lamp across a restart (behavior)", ()
         screen().some((line) => line.includes("scratch-repo")),
         "the rail never hydrated",
       ).toBe(true)
-      await poll(() => taskRow(screen()).includes(SEEN), 30_000)
-      expect(taskRow(screen()), "launch #1 never saw its read reach the daemon").toContain(SEEN)
+      await poll(() => seen(taskRow(screen())), 30_000)
+      expect(seen(taskRow(screen())), "launch #1 never saw its read reach the daemon").toBe(true)
     })
 
     expect(alive(lastTuiPid), "launch #1 was still running before launch #2").toBe(false)
@@ -126,11 +126,11 @@ describe.skipIf(!nodePty)("Pure TUI unread lamp across a restart (behavior)", ()
     await withTui(async (screen) => {
       await poll(() => {
         const row = taskRow(screen())
-        return row.includes(SEEN) || row.includes(UNREAD)
+        return seen(row) || row.includes(UNREAD)
       }, 30_000)
       const row = taskRow(screen())
       expect(row, "a completion already read came back unread after the restart").not.toContain(UNREAD)
-      expect(row, "A's row never received the daemon's activity").toContain(SEEN)
+      expect(seen(row), "A's row never received the daemon's activity").toBe(true)
     })
   }, 120_000)
 })
