@@ -1155,3 +1155,9 @@ The owner asked for every remaining terminal-style operation in the desktop app 
 - **`/` with the web diff view focused moves the cursor into its search field**, as `/` already searches the Files pane and Settings. It is scoped to the focused diff view, so it never reaches a terminal or a global chord.
 - **In the field, `enter` / `shift+enter` go to the next / previous match and `esc` clears the search and returns focus to the diff.** These keys stay inside the text field.
 - Waiting on owner sign-off.
+
+## `esc` hangs up a voice-assistant call (2026-12-05, PROPOSED)
+
+- **While a voice-assistant call is on in the web client, `esc` hangs up**, wherever focus is, like the red button. It is taken before the page sees it, so during a call `esc` no longer reaches a session's engine (it would otherwise interrupt the engine). Outside a call nothing changes.
+- Starting a call has no key yet: the Voice assistant row in the sidebar foot starts one.
+- Prototype on a branch; waiting on owner sign-off.

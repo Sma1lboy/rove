@@ -58,12 +58,14 @@ import { packageView, showPackageView } from "./theme-package/package-view.ts"
 import { PhoneBarData, PhoneSlot, ShellData, usePackageDraws } from "./theme-package/phone-slots.tsx"
 import { useActiveThemePackage } from "./theme-package/runtime.ts"
 import { dialog, layoutMoving, newSession, openNewSessionFromLink, page, settingsAt, startNewUngrouped } from "./ui.ts"
+import { CALL_MAIN, CALL_ROW } from "./ui/call.ts"
 import { PhoneBarHost } from "./ui/phone.tsx"
 import { APP_SHELL, RAIL_PEEK_EDGE, appClass } from "./ui/shell.ts"
 import { tpShellClass } from "./ui/theme-package.ts"
 import { maybeAskToUpdate } from "./update-prompt.tsx"
 import { checkForUpdate, maybeShowWhatsNew } from "./update-view.tsx"
 import { useUserKeys } from "./user-keys.ts"
+import { CallPanel } from "./voice/call-panel.tsx"
 import { followTaskLinks } from "./web-push.ts"
 import { useWorkspaceKeys } from "./workspace-keys.tsx"
 import { Workspace } from "./workspace-view.tsx"
@@ -269,7 +271,12 @@ function Shell({ model }: { model: AppModel }) {
             <ThemeSlot
               slot="shell.frame"
               data={{ ...shell, panelOpen: (panelShown || framed) && !narrow, narrow }}
-              fallback={grid}
+              fallback={
+                <div className={CALL_ROW}>
+                  <div className={CALL_MAIN}>{grid}</div>
+                  {!narrow && <CallPanel model={model} />}
+                </div>
+              }
             />
             {ownTabs && <PhoneSlot slot="phone.tabs" fallback={null} />}
           </div>

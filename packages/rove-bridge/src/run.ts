@@ -214,6 +214,10 @@ export async function runBridge(argv: readonly string[], opts: RunBridgeOptions)
   statusClient.onChannel("panel.show", (panel) => panels.push(panel))
   const engineEvents = new EngineEventFeed()
   statusClient.onChannel("engine.event", (event) => engineEvents.push(event))
+  const activeTaskListeners = new Set<(event: { taskId: string | null }) => void>()
+  statusClient.onChannel("active-task", (event) => {
+    for (const listener of activeTaskListeners) listener({ taskId: event?.taskId ?? null })
+  })
   let statusRetryMs = STATUS_RECONNECT_MS
   const syncStatus = async (): Promise<void> => {
     try {
@@ -226,6 +230,7 @@ export async function runBridge(argv: readonly string[], opts: RunBridgeOptions)
           "engine-state",
           "engine.lifecycle",
           "engine.event",
+          "active-task",
         ],
         role: "pane",
       })
@@ -387,6 +392,12 @@ export async function runBridge(argv: readonly string[], opts: RunBridgeOptions)
     prompts,
     panels,
     engineEvents,
+    activeTask: {
+      subscribe(listener: (event: { taskId: string | null }) => void) {
+        activeTaskListeners.add(listener)
+        return () => activeTaskListeners.delete(listener)
+      },
+    },
     mods,
     tabs,
     transcripts,

@@ -2,10 +2,10 @@ import { type BridgeClient, BridgeRequestError } from "../bridge.ts"
 import { bridgeScriptUrl, relayed } from "../relay-transport.ts"
 import { type Store, createStore } from "../store.ts"
 
-const WORKLET_URL = "/dictation-worklet.js"
+export const WORKLET_URL = "/dictation-worklet.js"
 
 const MAX_SECONDS = 60
-const TARGET_RATE = 16_000
+export const TARGET_RATE = 16_000
 const SILENCE_LEVEL = 0.004
 const RECONNECT_WAIT_MS = 30_000
 
@@ -72,7 +72,7 @@ export class Downsampler {
   }
 }
 
-function pcmBytes(samples: Int16Array): Uint8Array {
+export function pcmBytes(samples: Int16Array): Uint8Array {
   const out = new Uint8Array(samples.length * 2)
   const view = new DataView(out.buffer)
   for (let i = 0; i < samples.length; i++) view.setInt16(i * 2, samples[i], true)
@@ -108,13 +108,13 @@ function drop(stream: MediaStream): null {
   return null
 }
 
-function toHex(bytes: Uint8Array): string {
+export function toHex(bytes: Uint8Array): string {
   const parts = new Array<string>(bytes.length)
   for (let i = 0; i < bytes.length; i++) parts[i] = bytes[i].toString(16).padStart(2, "0")
   return parts.join("")
 }
 
-const takeId = () => `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 10)}`
+export const takeId = () => `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 10)}`
 
 interface LiveTake {
   readonly id: string

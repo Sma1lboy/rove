@@ -42,6 +42,7 @@ export interface BridgeDeps {
   readonly prompts?: Pick<PromptFeed, "subscribe">
   readonly panels?: Pick<PanelFeed, "subscribe">
   readonly engineEvents?: Pick<EngineEventFeed, "subscribe">
+  readonly activeTask?: { subscribe(listener: (event: { taskId: string | null }) => void): () => void }
   readonly mods?: {
     current(): readonly ModPaneView[]
     subscribe(listener: (panes: readonly ModPaneView[]) => void): () => void
@@ -86,5 +87,6 @@ export interface Conn {
   unsubscribeDispatches: (() => void) | null
   unsubscribePanels: (() => void) | null
   unsubscribeEngineEvents: (() => void) | null
+  unsubscribeActiveTask: (() => void) | null
   transcriptSubs: Map<string, () => void>
 }

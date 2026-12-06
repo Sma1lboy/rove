@@ -410,6 +410,7 @@ export function startBridgeServer(deps: BridgeDeps, listen: { hostname: string; 
         unsubscribeDispatches: null,
         unsubscribePanels: null,
         unsubscribeEngineEvents: null,
+        unsubscribeActiveTask: null,
         transcriptSubs: new Map(),
       }
       const headers = offersWebSubprotocol(req) ? { "Sec-WebSocket-Protocol": WEB_SUBPROTOCOL } : undefined
@@ -429,6 +430,8 @@ export function startBridgeServer(deps: BridgeDeps, listen: { hostname: string; 
         client.data.unsubscribePanels = deps.panels?.subscribe((p) => send(client, pushEvent("panel", p))) ?? null
         client.data.unsubscribeEngineEvents =
           deps.engineEvents?.subscribe((e) => send(client, pushEvent("engine.event", e))) ?? null
+        client.data.unsubscribeActiveTask =
+          deps.activeTask?.subscribe((e) => send(client, pushEvent("active-task", e))) ?? null
         if (deps.mods) {
           send(client, pushEvent("mods", { panes: deps.mods.current() }))
           client.data.unsubscribeMods = deps.mods.subscribe((panes) => send(client, pushEvent("mods", { panes })))
@@ -473,6 +476,7 @@ export function startBridgeServer(deps: BridgeDeps, listen: { hostname: string; 
         client.data.unsubscribeDispatches?.()
         client.data.unsubscribePanels?.()
         client.data.unsubscribeEngineEvents?.()
+        client.data.unsubscribeActiveTask?.()
         for (const unsub of client.data.transcriptSubs.values()) unsub()
         client.data.transcriptSubs.clear()
         client.data.terminal?.dispose()

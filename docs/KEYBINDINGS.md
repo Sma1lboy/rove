@@ -57,6 +57,8 @@ Hold Ctrl (Command on macOS Desktop) for 400 ms to display available direct shor
 
 When dictation is set up (Settings → Voice), a focused session pane in the browser takes speech from a bare `cmd` on macOS (`ctrl` elsewhere). Hold it, talk, and let go to send. Or double-tap it to start, talk as long as you like, and tap it once to send; `esc` drops the take. A pill at the bottom center of the window shows the live waveform; after a double-tap its ✓ and ✕ send and drop. Pressing any other key while the modifier is down is an ordinary shortcut and records nothing.
 
+During a voice-assistant call (the Voice assistant row in the sidebar foot, PROPOSED), `esc` hangs up the call instead of reaching the session.
+
 ## One-press keys
 
 | Key | Action |

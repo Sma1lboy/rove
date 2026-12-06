@@ -33,6 +33,10 @@ const VARIANT = {
   iconOn: iconButton({ small: true, on: true }),
   pillDrop: "grid size-5 place-items-center rounded-full bg-hover text-muted hover:text-ink",
   pillSend: "grid size-5 place-items-center rounded-full bg-ink text-paper",
+  hangUp:
+    "grid size-9 flex-none place-items-center rounded-full bg-error text-paper hover:opacity-90 active:scale-95 focus-visible:outline-1 focus-visible:outline-offset-1 focus-visible:outline-focus [&_svg]:size-4.5",
+  callStart:
+    "grid size-9 flex-none place-items-center rounded-full bg-success text-paper hover:opacity-90 active:scale-95 focus-visible:outline-1 focus-visible:outline-offset-1 focus-visible:outline-focus [&_svg]:size-4.5",
   card: "flex min-w-0 flex-col gap-1.5 rounded-sm border-hairline p-1.5 text-left focus-visible:outline-1 focus-visible:outline-offset-1 focus-visible:outline-focus",
 } as const
 

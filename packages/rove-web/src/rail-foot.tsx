@@ -15,6 +15,7 @@ import { RAIL_BAR_ICON, RAIL_FOOT, RAIL_FOOT_ROW, RAIL_NAV_CUE, RAIL_NAV_ICON, r
 import { ICON_BUTTON_DOT } from "./ui/panel.ts"
 import { usePhoneBar } from "./ui/phone.tsx"
 import { UsageChips } from "./usage-view.tsx"
+import { CallButton } from "./voice/call-panel.tsx"
 
 export const RailFoot = memo(function RailFoot({
   model,
@@ -56,6 +57,7 @@ export const RailFoot = memo(function RailFoot({
   const defaultFoot = (
     <div className={RAIL_FOOT}>
       {!narrow && <UsageChips client={model.client} />}
+      <CallButton model={model} />
       <div className={RAIL_FOOT_ROW}>
         <button
           type="button"

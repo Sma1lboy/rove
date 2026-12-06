@@ -1,4 +1,5 @@
 import { BridgeError } from "../protocol.ts"
+import { assistantOps } from "./assistant.ts"
 import { connectorOps } from "./connectors.ts"
 import { contextOps } from "./context.ts"
 import { devOps } from "./dev.ts"
@@ -78,5 +79,6 @@ export const AREA_OPS: OpTable = mergeOpTables(
   PR_CHECKS_OPS,
   contextOps,
   voiceOps,
+  assistantOps,
   voiceSetupOps,
 )
