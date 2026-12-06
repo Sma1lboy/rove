@@ -192,7 +192,12 @@ function Shell({ model }: { model: AppModel }) {
       })} ${!narrow ? tpShellClass(packFrame) : ""}`}
       style={narrow ? undefined : railVars}
     >
-      {!narrow && <RailBar model={model} hidden={!!pack?.manifest.slots?.["shell.topBar"]?.component} />}
+      {!narrow && (
+        <RailBar
+          model={model}
+          hidden={(settingsOn && !folded) || !!pack?.manifest.slots?.["shell.topBar"]?.component}
+        />
+      )}
       {folded && !narrow && (
         <div
           className={RAIL_PEEK_EDGE}

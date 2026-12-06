@@ -19,8 +19,6 @@ import {
   SETTINGS_HEAD,
   SETTINGS_NAV_GROUP,
   SETTINGS_NAV_LABEL,
-  SETTINGS_NAV_TITLE,
-  SETTINGS_NAV_TOP,
   SETTINGS_PAGE_PANE,
   SETTINGS_RAIL_BACK,
   SETTINGS_RAIL_BACK_MARK,
@@ -114,39 +112,36 @@ export function SettingsRail({ section, onClose }: { section: SettingsSection; o
         </Button>
       </div>
       <div className={SETTINGS_RAIL_NAV}>
-        <div className={SETTINGS_NAV_TOP}>
-          <h1 className={SETTINGS_NAV_TITLE}>{t("settings.title")}</h1>
-          <div className={SETTINGS_SEARCH_WRAP}>
-            <IconSearch className={SETTINGS_SEARCH_ICON} aria-hidden="true" />
-            <input
-              ref={searchRef}
-              type="text"
-              role="searchbox"
-              className={SETTINGS_SEARCH_INPUT}
-              value={query}
-              placeholder={ts("search.placeholder")}
-              aria-label={ts("search.placeholder")}
-              spellCheck={false}
-              autoComplete="off"
-              data-settings-search
-              onChange={(e) => setSettingsQuery(e.target.value)}
-              onKeyDown={onSearchKeyDown}
-            />
-            {query !== "" && (
-              <Button
-                variant="row"
-                className={SETTINGS_SEARCH_CLEAR}
-                aria-label={ts("search.clear")}
-                title={ts("search.clear")}
-                onClick={() => {
-                  clearSettingsSearch()
-                  searchRef.current?.focus()
-                }}
-              >
-                <Mark is="close" />
-              </Button>
-            )}
-          </div>
+        <div className={SETTINGS_SEARCH_WRAP}>
+          <IconSearch className={SETTINGS_SEARCH_ICON} aria-hidden="true" />
+          <input
+            ref={searchRef}
+            type="text"
+            role="searchbox"
+            className={SETTINGS_SEARCH_INPUT}
+            value={query}
+            placeholder={ts("search.placeholder")}
+            aria-label={ts("search.placeholder")}
+            spellCheck={false}
+            autoComplete="off"
+            data-settings-search
+            onChange={(e) => setSettingsQuery(e.target.value)}
+            onKeyDown={onSearchKeyDown}
+          />
+          {query !== "" && (
+            <Button
+              variant="row"
+              className={SETTINGS_SEARCH_CLEAR}
+              aria-label={ts("search.clear")}
+              title={ts("search.clear")}
+              onClick={() => {
+                clearSettingsSearch()
+                searchRef.current?.focus()
+              }}
+            >
+              <Mark is="close" />
+            </Button>
+          )}
         </div>
         {SECTION_GROUPS.map((group) => (
           <div key={group.id} className={SETTINGS_NAV_GROUP}>

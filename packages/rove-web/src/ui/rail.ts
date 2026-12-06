@@ -1,4 +1,4 @@
-import { RAIL_FRAME } from "./shell.ts"
+import { railFrame } from "./shell.ts"
 
 export const CHILD_INDENT = "-mr-0.5 ml-0 flex flex-none self-stretch"
 
@@ -37,7 +37,9 @@ export const PR_LIST_STATS = "ml-auto flex gap-1.5 pl-3 tabular-nums"
 export const CLOUD_MARK = "inline-flex flex-none items-center text-subtle"
 export const CLOUD_ICON = "size-3.5 flex-none"
 
-export const RAIL = `group/rail rail @container row-1 flex min-h-0 flex-col focus:outline-none ${RAIL_FRAME}`
+export const railClass = (flushTop = false): string =>
+  `group/rail rail @container row-1 flex min-h-0 flex-col focus:outline-none ${railFrame(flushTop)}`
+export const RAIL = railClass(false)
 export const RAIL_HEAD =
   "flex min-w-0 items-center gap-2.5 overflow-hidden px-3.5 pt-3.5 pb-2.5 whitespace-nowrap narrow:px-4"
 export const RAIL_SEARCH = "flex gap-1 px-3.5 pb-2 text-meta"

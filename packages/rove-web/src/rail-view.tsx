@@ -53,7 +53,7 @@ import {
   tuckRare,
 } from "./ui.ts"
 import { Legend } from "./ui/legend.tsx"
-import { RAIL, RAIL_EMPTY, RAIL_SEARCH, railBody } from "./ui/rail.ts"
+import { RAIL_EMPTY, RAIL_SEARCH, railBody, railClass } from "./ui/rail.ts"
 import { RefreshRoveButton } from "./ui/refresh-rove-button.tsx"
 import { tpPaneCardClass } from "./ui/theme-package.ts"
 import { UpdateChip } from "./update-view.tsx"
@@ -238,7 +238,7 @@ export const RailView = memo(function RailView({ model, narrow }: { model: AppMo
   const nav = (
     <nav
       data-tp-region="rail"
-      className={`${RAIL} ${paneCard} ${folded ? "is-folded" : ""}`}
+      className={`${railClass(settingsOn)} ${paneCard} ${folded ? "is-folded" : ""}`}
       ref={rail}
       style={ownTop ? { paddingTop: 0 } : undefined}
       aria-label={settingsOn ? t("settings.title") : undefined}
