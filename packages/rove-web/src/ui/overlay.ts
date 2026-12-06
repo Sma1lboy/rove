@@ -33,7 +33,7 @@ export const MENU_CHECK = `${MENU_META} text-accent`
 export const MENU_SEP = "-mx-1 my-1 h-px flex-none border-none bg-line"
 
 export const TOASTS =
-  "fixed right-3.5 bottom-8.5 z-40 flex flex-col gap-1.5 narrow:pointer-events-none narrow:top-12 narrow:bottom-auto narrow:left-3.5 narrow:items-end narrow:*:pointer-events-auto"
+  "fixed right-3.5 bottom-8.5 z-40 in-[html:has([data-call-panel])]:right-94 flex flex-col gap-1.5 narrow:pointer-events-none narrow:top-12 narrow:bottom-auto narrow:left-3.5 narrow:items-end narrow:*:pointer-events-auto"
 export const TOAST_WITH_ACTION = "flex cursor-default items-baseline gap-x-3"
 export const TOAST_TEXT = "min-w-0 flex-1"
 export const TOAST_ACTION = "flex-none whitespace-nowrap font-mono"

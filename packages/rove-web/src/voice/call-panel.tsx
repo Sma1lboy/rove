@@ -199,7 +199,7 @@ export function CallPanel({ model }: { model: AppModel }) {
         ? t("voice.call.failed", { error: failed })
         : null
   return (
-    <aside className={CALL_PANEL} aria-label={t("voice.call.title")}>
+    <aside data-call-panel className={CALL_PANEL} aria-label={t("voice.call.title")}>
       <div className={CALL_HEAD}>
         <span className={callDot({ speaking: view.speaking, on })} />
         <span className={CALL_TITLE}>{t("voice.call.title")}</span>
