@@ -2,6 +2,8 @@ package run.rove.mobile.shell
 
 import android.Manifest
 import android.annotation.SuppressLint
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Intent
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
@@ -47,6 +49,7 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
+import androidx.webkit.WebMessageCompat
 import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
 import run.rove.mobile.ui.Rove
@@ -135,6 +138,18 @@ fun WebShellView(
             CookieManager.getInstance().apply {
                 setAcceptCookie(true)
                 setAcceptThirdPartyCookies(wv, !isDemo)
+            }
+            if (WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) {
+                WebViewCompat.addWebMessageListener(this, "_roveClipboard", setOf("*")) { _, message, origin, isMainFrame, _ ->
+                    // Only the page itself: the browser panel's frames are other people's sites.
+                    if (!isMainFrame || message.type != WebMessageCompat.TYPE_STRING || !ShellLink.sameOrigin(origin.toString(), currentComputer.origin)) {
+                        return@addWebMessageListener
+                    }
+                    val text = message.data ?: return@addWebMessageListener
+                    runCatching {
+                        context.getSystemService(ClipboardManager::class.java)?.setPrimaryClip(ClipData.newPlainText("Rove", text))
+                    }
+                }
             }
             if (WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) {
                 WebViewCompat.addDocumentStartJavaScript(this, SHELL_SHIM_SCRIPT, setOf("*"))

@@ -40,6 +40,17 @@ internal val SHELL_SHIM_SCRIPT = """
       postMessage: function(kind) { bridge.postHaptic(String(kind)); }
     };
   }
+  // A LAN http:// page is no secure context, so WebView leaves out navigator.clipboard and every Copy throws.
+  // read (terminal paste) stays out.
+  if (!navigator.clipboard && window.top === window) {
+    Object.defineProperty(navigator, 'clipboard', { value: {
+      writeText: function(text) {
+        if (!window._roveClipboard) return Promise.reject(new Error('clipboard unavailable'));
+        window._roveClipboard.postMessage(String(text));
+        return Promise.resolve();
+      }
+    } });
+  }
   function initDom() {
     var m = document.querySelector('meta[name=viewport]');
     if (m) {
