@@ -2,6 +2,7 @@ import { type RoveBinding, RoveKeymap } from "@sma1lboy/rove-client/keys/keybind
 import { macDesktopKeys } from "@sma1lboy/rove-client/keys/mac-desktop-keys.ts"
 import { MAC_DESKTOP } from "./desktop-browser.ts"
 import type { AppModel } from "./model.ts"
+import { TERMINAL } from "./term-focus.ts"
 import { keysOf, userChordsOf } from "./user-keys.ts"
 
 export type Surface = "sidebar" | "workspace" | "files" | "terminal"
@@ -70,7 +71,7 @@ export function specificity(command: WebCommand, surface: Surface | null): numbe
 export function currentSurface(): Surface | null {
   const el = document.activeElement
   if (!(el instanceof Element)) return null
-  if (el.closest(".xterm")) return "terminal"
+  if (el.closest(TERMINAL)) return "terminal"
   if (el.closest(".rail")) return "sidebar"
   if (el.closest(".files")) return "files"
   if (el.closest(".workspace, .side-panel")) return "workspace"

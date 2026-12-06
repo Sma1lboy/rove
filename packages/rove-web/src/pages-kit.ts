@@ -10,6 +10,7 @@ import type { AppModel } from "./model.ts"
 import { pathParts } from "./rail-labels.ts"
 import { isNoProject } from "./rail.ts"
 import { useStore } from "./store.ts"
+import { TERMINAL } from "./term-focus.ts"
 import { dialog, menu } from "./ui.ts"
 
 export function useCopy() {
@@ -96,7 +97,7 @@ export function usePageKeys(onKey: (e: KeyboardEvent) => boolean): void {
     const handle = (e: KeyboardEvent) => {
       if (e.defaultPrevented || dialog.get() || menu.get()) return
       const target = e.target instanceof HTMLElement ? e.target : null
-      if (typingInField(target) || target?.closest(".rail, .side-panel, .xterm")) return
+      if (typingInField(target) || target?.closest(`.rail, .side-panel, ${TERMINAL}`)) return
       if (e.metaKey || e.altKey) return
       if (e.ctrlKey && e.key.toLowerCase() === "c" && window.getSelection()?.toString()) return
       if (latest.current(e)) {

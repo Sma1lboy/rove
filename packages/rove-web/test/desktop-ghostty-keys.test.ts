@@ -1,8 +1,47 @@
 import { describe, expect, test } from "bun:test"
-import { domMods, domMouseButton, imeInput, translateKeyEvent } from "../src/desktop-ghostty-keys.ts"
+import { domMods, domMouseButton, imeInput, isModifierKey, translateKeyEvent } from "../src/desktop-ghostty-keys.ts"
 import { hasDesktopTerminal, nativeGhosttyPref } from "../src/desktop-terminal.ts"
 
 describe("desktop-ghostty-keys", () => {
+  test("the numeric keypad types: its Enter is a key, and a key with no macOS keycode is not sent as A", () => {
+    const press = (code: string, key: string) =>
+      translateKeyEvent(
+        {
+          code,
+          key,
+          repeat: false,
+          shiftKey: false,
+          ctrlKey: false,
+          altKey: false,
+          metaKey: false,
+          isComposing: false,
+        },
+        1,
+      )
+    expect(press("NumpadEnter", "Enter")).toMatchObject({ keycode: 76 })
+    expect(press("Numpad5", "5")).toMatchObject({ keycode: 87, text: "5" })
+    expect(press("", "é")).toMatchObject({ keycode: 0xffff, text: "é" })
+  })
+
+  test("a modifier pressed alone reaches the terminal, so ⌘ lights up the link under the pointer", () => {
+    const meta = translateKeyEvent(
+      {
+        code: "MetaLeft",
+        key: "Meta",
+        repeat: false,
+        shiftKey: false,
+        ctrlKey: false,
+        altKey: false,
+        metaKey: true,
+        isComposing: false,
+      },
+      1,
+    )
+    expect(meta).toMatchObject({ keycode: 55, mods: 8 })
+    expect(isModifierKey("MetaLeft")).toBe(true)
+    expect(isModifierKey("KeyA")).toBe(false)
+  })
+
   test("translates printable letters, shifted keys, and control keys into macOS virtual keycodes", () => {
     const a = translateKeyEvent(
       {

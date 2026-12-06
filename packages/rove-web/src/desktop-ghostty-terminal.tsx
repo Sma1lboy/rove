@@ -1,9 +1,15 @@
 import { useEffect, useRef, useState } from "react"
-import { copyGhosttyText, handleGhosttyPaste, uploadAndPasteGhosttyFiles } from "./desktop-ghostty-io.ts"
+import {
+  copyGhosttyText,
+  handleGhosttyPaste,
+  pasteGhosttyClipboardImage,
+  uploadAndPasteGhosttyFiles,
+} from "./desktop-ghostty-io.ts"
 import {
   domMods,
   domMouseButton,
   imeInput,
+  isModifierKey,
   readGhosttyAppearance,
   translateKeyEvent,
   typedText,
@@ -11,23 +17,27 @@ import {
 import { desktopTerminal } from "./desktop-terminal.ts"
 import { t, useLocale } from "./i18n/index.ts"
 import { terminalText } from "./keymap-text.ts"
-import { terminalFontFamily, terminalTheme } from "./prefs-theme.ts"
+import { terminalFontFamily, terminalFontSize, terminalTheme } from "./prefs-theme.ts"
 import { prefsStore } from "./prefs.ts"
 import { exitIsReset } from "./reset-guard.ts"
 import { useStore } from "./store.ts"
 import { TermComposer } from "./term-composer.tsx"
 import { type Notice, SCROLL_PAGE_LINES, streamKey } from "./term-contract.ts"
 import { focusedTerm, registerTerm } from "./term-control.ts"
+import { createCopyHold } from "./term-copy.ts"
 import { appendQuote, draftKey } from "./term-drafts.ts"
+import { isCopyChord } from "./term-keys.ts"
 import { TermNotice } from "./term-notice.tsx"
 import { fenceQuote } from "./term-quote.ts"
 import { confirmTerminalReset } from "./terminal-reset.tsx"
 import type { TerminalViewProps } from "./terminal-view.tsx"
-import { toast } from "./ui.ts"
+import { activeStream, toast } from "./ui.ts"
 import { Button } from "./ui/button.tsx"
 import { TERM_BODY, TERM_HOST, TERM_PANE, TERM_QUOTE, TERM_SCROLLED } from "./ui/shell.ts"
 import { CtrlDictation } from "./voice/ctrl-dictation.tsx"
 import { talksFirst, useVoiceHosted } from "./voice/dictation-button.tsx"
+
+const keepFocusFromMovingToBody = (e: React.MouseEvent) => e.preventDefault()
 
 export function DesktopGhosttyTerminal(props: TerminalViewProps) {
   const { client, taskId, tabId, leafId } = props
@@ -56,6 +66,7 @@ export function DesktopGhosttyTerminal(props: TerminalViewProps) {
       text: (text) => desktopTerminal()?.sendKey(surfaceId, typedText(text)),
     }),
   )
+  const [hold] = useState(() => createCopyHold((text) => void copyGhosttyText(text)))
   const expected = streamKey(taskId, tabId, leafId)
 
   useEffect(() => {
@@ -66,6 +77,7 @@ export function DesktopGhosttyTerminal(props: TerminalViewProps) {
     let cols = 0
     let rows = 0
     let hasSel = false
+    let back = 0
     let disposed = false
 
     const focusIme = () => {
@@ -87,7 +99,10 @@ export function DesktopGhosttyTerminal(props: TerminalViewProps) {
     const control = {
       stream: expected,
       focus: focusIme,
-      input: (data: string) => bridge.input(surfaceId, data),
+      input: (data: string) => {
+        bridge.input(surfaceId, data)
+        if (back > 0) void bridge.performAction(surfaceId, "scroll_to_bottom")
+      },
       reattach: () => bridge.reattach(surfaceId),
       scrollPages: (direction: 1 | -1) =>
         void bridge.performAction(surfaceId, `scroll_page_lines:${direction * SCROLL_PAGE_LINES}`),
@@ -115,12 +130,15 @@ export function DesktopGhosttyTerminal(props: TerminalViewProps) {
         cols = ev.cols
         rows = ev.rows
       } else if (ev.action === "scrollbar") {
-        setScrolled(Math.max(0, (ev.total ?? 0) - (ev.offset ?? 0) - (ev.len ?? 0)))
+        back = Math.max(0, (ev.total ?? 0) - (ev.offset ?? 0) - (ev.len ?? 0))
+        setScrolled(back)
       } else if (ev.action === "selection") {
         hasSel = ev.selected === true
         setSelected(hasSel)
       } else if (ev.action === "cursor" && ev.cursor) {
         setCursor(ev.cursor)
+      } else if (ev.action === "clipboardWrite" && ev.text) {
+        hold.osc52(ev.text)
       } else if (ev.action === "notice" && ev.notice) {
         setNotice(ev.notice)
       } else if (ev.action === "exit") {
@@ -168,6 +186,7 @@ export function DesktopGhosttyTerminal(props: TerminalViewProps) {
     const refreshAppearance = () => void bridge.setAppearance(surfaceId, readGhosttyAppearance())
     const offTheme = terminalTheme.subscribe(refreshAppearance)
     const offFont = terminalFontFamily.subscribe(refreshAppearance)
+    const offSize = terminalFontSize.subscribe(refreshAppearance)
     const offPrefs = prefsStore.subscribe(refreshAppearance)
 
     const onWheel = (e: WheelEvent) => {
@@ -187,6 +206,7 @@ export function DesktopGhosttyTerminal(props: TerminalViewProps) {
     const onTaFocus = () => {
       bridge.setFocus(surfaceId, true)
       focusedTerm.set(control)
+      activeStream.set(expected)
       latest.current.onActivate?.()
       syncImePosition()
     }
@@ -208,13 +228,15 @@ export function DesktopGhosttyTerminal(props: TerminalViewProps) {
       ta?.removeEventListener("blur", onTaBlur)
       offTheme()
       offFont()
+      offSize()
       offPrefs()
       offEvent()
       unregister()
       if (focusedTerm.get() === control) focusedTerm.set(null)
+      if (activeStream.get() === expected) activeStream.set(null)
       void bridge.destroy(surfaceId)
     }
-  }, [client, taskId, tabId, leafId, expected, surfaceId])
+  }, [client, taskId, tabId, leafId, expected, surfaceId, hold])
 
   useEffect(() => {
     if (props.focused && !quiet && imeRef.current && document.activeElement !== imeRef.current) {
@@ -276,6 +298,11 @@ export function DesktopGhosttyTerminal(props: TerminalViewProps) {
 
   const bridge = desktopTerminal()
   const refocus = () => imeRef.current?.focus({ preventScroll: true })
+  const copySelected = (fallback: string) =>
+    void (selected ? bridge?.getSelection(surfaceId) : Promise.resolve(fallback))?.then((text) => {
+      if (text.trim().length > 0) void copyGhosttyText(text)
+      if (selected) void bridge?.performAction(surfaceId, "clear_selection")
+    })
 
   return (
     <div
@@ -298,7 +325,10 @@ export function DesktopGhosttyTerminal(props: TerminalViewProps) {
           ref={hostRef}
           data-native-ghostty={surfaceId}
           style={{ position: "relative", overflow: "hidden", cursor }}
+          onPointerDown={(e) => e.currentTarget.setPointerCapture(e.pointerId)}
           onMouseDown={(e) => {
+            keepFocusFromMovingToBody(e)
+            if (e.button === 0) hold.press()
             refocus()
             const p = relPos(e)
             const mods = domMods(e)
@@ -306,6 +336,7 @@ export function DesktopGhosttyTerminal(props: TerminalViewProps) {
             bridge?.mouseButton(surfaceId, true, domMouseButton(e.button), mods)
           }}
           onMouseUp={(e) => {
+            if (e.button === 0) hold.release()
             const p = relPos(e)
             const mods = domMods(e)
             bridge?.mousePos(surfaceId, p.x, p.y, mods)
@@ -341,16 +372,21 @@ export function DesktopGhosttyTerminal(props: TerminalViewProps) {
               pointerEvents: "none",
             }}
             onKeyDown={(e) => {
-              if (e.metaKey) {
-                if (e.key.toLowerCase() === "c" && selected) {
-                  e.preventDefault()
-                  void bridge?.getSelection(surfaceId).then((text) => {
-                    if (text.trim().length > 0) void copyGhosttyText(text)
-                    void bridge.performAction(surfaceId, "clear_selection")
-                  })
-                }
+              hold.key()
+              if (e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey && e.key.toLowerCase() === "v") {
+                e.preventDefault()
+                pasteGhosttyClipboardImage(client, taskId, surfaceId, bridge, refocus)
                 return
               }
+              const chord = isCopyChord(e.nativeEvent)
+              const held = chord === "copy" ? hold.text() : ""
+              if (chord && (selected || held)) {
+                e.preventDefault()
+                copySelected(held)
+                return
+              }
+              if (chord === "copy" && e.ctrlKey) return e.preventDefault()
+              if (e.metaKey && !isModifierKey(e.code)) return
               if (ime.composing() || e.nativeEvent.isComposing || e.keyCode === 229) return
               const translated = translateKeyEvent(
                 {
@@ -366,7 +402,7 @@ export function DesktopGhosttyTerminal(props: TerminalViewProps) {
                 1,
               )
               if (!translated) return
-              e.preventDefault()
+              if (!isModifierKey(e.code)) e.preventDefault()
               bridge?.sendKey(surfaceId, translated)
             }}
             onKeyUp={(e) => {

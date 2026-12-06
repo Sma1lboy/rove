@@ -22,6 +22,11 @@ export type {
   NativeTerminalKeyEvent,
 } from "./ghostty-types"
 
+function lookJson(a: NativeTerminalAppearance): string {
+  const { palette = [], cursor, selection, cursorStyle, cursorBlink } = a
+  return JSON.stringify({ palette, cursor, selection, cursorStyle, cursorBlink })
+}
+
 export class GhosttyManager {
   private addon: GhosttyAddon | null = null
   private loadAttempted = false
@@ -33,6 +38,7 @@ export class GhosttyManager {
   private readonly bridgeByStream = new Map<string, Set<string>>()
   private benchBytesFed = 0
   private benchDirectCount = 0
+  private lostTimer: ReturnType<typeof setTimeout> | null = null
 
   constructor(
     private readonly log: (message: string) => void,
@@ -43,6 +49,7 @@ export class GhosttyManager {
       onData: (stream, dataBase64) => this.handleBridgeData(stream, dataBase64),
       onReset: (stream, replayBase64) => this.handleBridgeReset(stream, replayBase64),
       onExit: (stream, code) => this.handleBridgeExit(stream, code),
+      onClose: () => this.handleBridgeClosed(),
     })
   }
 
@@ -122,6 +129,24 @@ export class GhosttyManager {
     }
   }
 
+  private handleBridgeClosed(): void {
+    for (const s of this.surfaces.values()) if (s.transport === "bridge") s.live = false
+    this.reattachLost()
+  }
+
+  private reattachLost(): void {
+    if (this.lostTimer) return
+    this.lostTimer = setTimeout(() => {
+      this.lostTimer = null
+      const down = [...this.surfaces.values()].filter((s) => !s.destroyed && s.attached && !s.live)
+      if (down.length === 0 || !this.window) return
+      void this.bridgeWs.ensureConnected().then((up) => {
+        if (!up) return this.reattachLost()
+        for (const s of down) void this.attachSurface(s)
+      })
+    }, 1000)
+  }
+
   private handleNativeEvent(json: string): void {
     dispatchNativeGhosttyEvent(json, {
       isSurfaceLive: (id) => {
@@ -199,6 +224,7 @@ export class GhosttyManager {
           this.benchDirectCount++
         },
         log: this.log,
+        onDirectLost: () => this.reattachLost(),
       },
       s,
       (surface) => this.detachTransport(surface),
@@ -244,7 +270,7 @@ export class GhosttyManager {
       opts.appearance.fontFamily ?? "",
       opts.appearance.fontSize,
       opts.appearance.scrollback,
-      JSON.stringify(opts.appearance.palette ?? []),
+      lookJson(opts.appearance),
     )
     if (!ok) {
       this.destroy(opts.id)
@@ -272,12 +298,15 @@ export class GhosttyManager {
       appearance.fontFamily ?? "",
       appearance.fontSize,
       appearance.scrollback,
-      JSON.stringify(appearance.palette ?? []),
+      lookJson(appearance),
     )
   }
 
   setFocus(id: string, focused: boolean): void {
-    if (this.surfaces.has(id)) this.addon?.setFocus(id, focused)
+    const s = this.surfaces.get(id)
+    if (!s) return
+    this.addon?.setFocus(id, focused)
+    if (focused && s.live && s.cols >= 10 && s.rows >= 4) this.sendPtyResize(s, s.cols, s.rows)
   }
 
   setVisible(id: string, visible: boolean): void {
@@ -396,6 +425,7 @@ export class GhosttyManager {
   }
 
   dispose(): void {
+    if (this.lostTimer) clearTimeout(this.lostTimer)
     this.destroyAllSurfaces()
     this.directPty.dispose()
     this.bridgeWs.dispose()

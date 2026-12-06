@@ -21,11 +21,12 @@ import { tabLabel } from "./rail.ts"
 import { jumpToAlertPane, jumpToNextAlertPane, splitAlertsOf } from "./split-attention-store.ts"
 import { isSplit } from "./split-model.ts"
 import { openTab } from "./task-dialogs.tsx"
+import { TERMINAL } from "./term-focus.ts"
 import { dialog, openNewSessionFor, page, toast } from "./ui.ts"
 
 export function typingInField(target: EventTarget | null): boolean {
   if (!(target instanceof HTMLElement)) return false
-  if (target.closest(".xterm")) return false
+  if (target.closest(TERMINAL)) return false
   return target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName)
 }
 

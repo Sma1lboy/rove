@@ -30,6 +30,7 @@ export interface AttachContext {
   readonly emit: (event: NativeTerminalEvent) => void
   readonly markDirectAttached: () => void
   readonly log: (message: string) => void
+  readonly onDirectLost: (surface: ManagedSurface) => void
 }
 
 async function tryAttachDirect(
@@ -58,6 +59,7 @@ async function tryAttachDirect(
     onClose: () => {
       if (s.destroyed || s.generation !== gen) return
       s.live = false
+      ctx.onDirectLost(s)
     },
   })
   if (s.destroyed || s.generation !== gen) {

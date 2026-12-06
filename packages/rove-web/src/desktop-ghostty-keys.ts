@@ -1,7 +1,22 @@
 import type { DesktopTerminalAppearance, DesktopTerminalKeyEvent } from "./desktop-terminal.ts"
 import { terminalFontFamily, terminalTheme } from "./prefs-theme.ts"
 import { prefsStore } from "./prefs.ts"
-import { XTERM_THEME, termFontSize } from "./term-look.ts"
+import { XTERM_THEME, termFontSize, termLook } from "./term-look.ts"
+
+const MODIFIER_KEYCODE: Readonly<Record<string, number>> = {
+  MetaRight: 54,
+  MetaLeft: 55,
+  ShiftLeft: 56,
+  AltLeft: 58,
+  ControlLeft: 59,
+  ShiftRight: 60,
+  AltRight: 61,
+  ControlRight: 62,
+}
+
+export const isModifierKey = (code: string): boolean => MODIFIER_KEYCODE[code] !== undefined
+
+const NO_KEYCODE = 0xffff
 
 const MAC_KEYCODE: Readonly<Record<string, number>> = {
   KeyA: 0,
@@ -77,6 +92,25 @@ const MAC_KEYCODE: Readonly<Record<string, number>> = {
   ArrowRight: 124,
   ArrowDown: 125,
   ArrowUp: 126,
+  IntlBackslash: 10,
+  NumpadDecimal: 65,
+  NumpadMultiply: 67,
+  NumpadAdd: 69,
+  NumpadDivide: 75,
+  NumpadEnter: 76,
+  NumpadSubtract: 78,
+  NumpadEqual: 81,
+  Numpad0: 82,
+  Numpad1: 83,
+  Numpad2: 84,
+  Numpad3: 85,
+  Numpad4: 86,
+  Numpad5: 87,
+  Numpad6: 88,
+  Numpad7: 89,
+  Numpad8: 91,
+  Numpad9: 92,
+  ...MODIFIER_KEYCODE,
 }
 
 const UNSHIFTED_CODEPOINT: Readonly<Record<string, number>> = {
@@ -133,7 +167,7 @@ export function translateKeyEvent(
   const consumedMods = text && e.shiftKey ? 1 : 0
   return {
     action: action === 1 && e.repeat ? 2 : action,
-    keycode: keycode ?? 0,
+    keycode: keycode ?? NO_KEYCODE,
     mods,
     consumedMods,
     ...(text ? { text } : {}),
@@ -143,7 +177,7 @@ export function translateKeyEvent(
 }
 
 export function typedText(text: string): DesktopTerminalKeyEvent {
-  return { action: 1, keycode: 0xffff, mods: 0, consumedMods: 0, text, unshiftedCodepoint: 0, composing: false }
+  return { action: 1, keycode: NO_KEYCODE, mods: 0, consumedMods: 0, text, unshiftedCodepoint: 0, composing: false }
 }
 
 export function imeInput(send: { preedit(text: string | null): void; text(text: string): void }) {
@@ -211,5 +245,9 @@ export function readGhosttyAppearance(): DesktopTerminalAppearance {
     fontSize: termFontSize(),
     scrollback: prefsStore.get().prefs.scrollbackRows,
     palette,
+    cursor: theme.cursor,
+    selection: theme.selectionBackground,
+    cursorStyle: termLook().cursorStyle,
+    cursorBlink: termLook().cursorBlink,
   }
 }

@@ -1,6 +1,7 @@
 import { useEffect } from "react"
 import { shownTerminalInput } from "./pane-focus.ts"
 import { termFor } from "./term-control.ts"
+import { TERMINAL } from "./term-focus.ts"
 import { dialog, menu, newSession, page } from "./ui.ts"
 
 export type FocusOwner = "none" | "loose" | "terminal" | "field" | "pane"
@@ -16,7 +17,7 @@ const PANES = ".rail, .side-panel, dialog, [role=dialog], [role=menu], [role=lis
 
 export function focusOwner(el: FocusProbe | null): FocusOwner {
   if (!el || el.tagName === "BODY" || el.tagName === "HTML") return "none"
-  if (el.closest(".xterm")) return "terminal"
+  if (el.closest(TERMINAL)) return "terminal"
   if (FIELDS[el.tagName] === true || el.isContentEditable) return "field"
   return el.closest(PANES) ? "pane" : "loose"
 }
