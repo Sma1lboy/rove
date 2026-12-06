@@ -93,3 +93,28 @@ test("with usage set to read what is left, the context chip counts down", async 
   const footer = (await frame()).trimEnd().split("\n").at(-1) ?? ""
   expect(footer).toContain("ctx 38%")
 })
+
+test("sidebar starts on the same top row as the topBar instead of below it", async () => {
+  const { frame } = await renderComponent(
+    <WorkspaceFrame
+      orchestrator={orchestratorWith(null)}
+      sidebar={
+        <box width={16} flexShrink={0} flexDirection="column">
+          <text>[ rove ]</text>
+        </box>
+      }
+      topBar={
+        <box height={1} flexShrink={0} flexDirection="row" justifyContent="flex-end">
+          <text>Files</text>
+        </box>
+      }
+    >
+      <text>workspace</text>
+    </WorkspaceFrame>,
+    { width: 60, height: 6 },
+  )
+  const lines = (await frame()).split("\n")
+  expect(lines[0]).toContain("[ rove ]")
+  expect(lines[0]).toContain("Files")
+  expect(lines[1]).toContain("workspace")
+})

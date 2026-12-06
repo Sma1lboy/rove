@@ -34,7 +34,7 @@ import { FullWindowPage, useHostBanner } from "./host-banner"
 import { WorkspaceFrame } from "./host-footer"
 import { useWorkspaceKeybindings } from "./host-keybindings"
 import { type BootDialogs, openTaskOnTab, useHostPagesRender, useHostPagesState, useNewTaskPage } from "./host-pages"
-import { HostSidebarMount, useSidebarColumns } from "./host-sidebar-mount"
+import { HostSidebarMount } from "./host-sidebar-mount"
 import { useWorkspaceTaskActions } from "./host-task-actions"
 import { NarrowBackBar } from "./narrow-back-bar"
 import { openTaskWorktreeFor } from "./open-task-worktree"
@@ -71,7 +71,6 @@ export function WorkspaceRoot(props: { orchestrator: RemoteOrchestrator } & Boot
   const focus = useFocus()
   const dims = useTerminalSize()
   const sidebarWidth = useSidebarWidth()
-  const sidebarColumns = useSidebarColumns()
   const [sidebarCollapsed] = useSidebarCollapsed()
   const sidebarResize = useSidebarResizeGesture({
     width: sidebarWidth.width,
@@ -297,63 +296,74 @@ export function WorkspaceRoot(props: { orchestrator: RemoteOrchestrator } & Boot
       </FullWindowPage>
     )
 
+  const sidebarElement = pageRender.showSidebar ? (
+    <RenderProfiler id="sidebar">
+      <PaneErrorBoundary region="sidebar" width={pageRender.showContent ? sidebarWidth.width : dims.width}>
+        <HostSidebarMount
+          terminalWidth={dims.width}
+          showContent={pageRender.showContent}
+          recentTask={pageRender.recentTask}
+          tasks={tasks}
+          selectedId={selectedId}
+          selectTask={selectTask}
+          activateTask={activateTask}
+          daemon={{
+            engineState,
+            engineTabState,
+            engineLifecycle,
+            taskJobs,
+            rowTokens,
+            worktreeChanges,
+          }}
+          actions={taskActions}
+          pages={pages}
+          focus={focus}
+          inbox={inbox}
+          update={banner.update}
+          onFixChecks={editor.onFixChecks}
+          onResolveConflicts={editor.onResolveConflicts}
+          runAgain={quickFork.runAgain}
+          openScratch={scratch.openScratchShell}
+          activePane={activePane}
+          usage={orch.usageSnapshotSignal()}
+          sortMode={sortMode}
+          moveMode={moveMode}
+          exitMoveMode={() => setMoveMode(false)}
+          onLocalMergeRequest={onLocalMergeRequest}
+          onSearchActiveChange={setSearchActive}
+          cursorTaskIdRef={cursorTaskIdRef}
+          openTaskWorktree={openTaskWorktree}
+          t={t}
+        />
+      </PaneErrorBoundary>
+    </RenderProfiler>
+  ) : null
+
   return (
     <WorkspaceFrame
       orchestrator={orch}
       banner={banner.element}
+      sidebar={pageRender.showContent ? sidebarElement : null}
       topBar={
         isNarrowWidth(dims.width) ? undefined : (
           <TopBar files={pageRender.contentPage == null && pageRender.showContent ? filesPane : null} />
         )
       }
-      sideColumns={pageRender.showSidebar && pageRender.showContent ? sidebarColumns : 0}
+      overlays={
+        <>
+          <ToastOverlay onOpenTask={inbox.openTask} />
+          <PrefixHud left={1} width={sidebarWidth.width - 2} />
+          {pageRender.showSidebar && pageRender.showContent && !sidebarCollapsed ? (
+            <SidebarResizeGrip width={sidebarWidth.width} onGripDown={sidebarResize.onGripDown} />
+          ) : null}
+        </>
+      }
       activeTaskId={selectedId}
       activeTabId={selectedTabId}
       onPaneDrag={sidebarResize.onPaneDrag}
       onPaneRelease={sidebarResize.onPaneRelease}
     >
-      {pageRender.showSidebar ? (
-        <RenderProfiler id="sidebar">
-          <PaneErrorBoundary region="sidebar" width={pageRender.showContent ? sidebarWidth.width : dims.width}>
-            <HostSidebarMount
-              terminalWidth={dims.width}
-              showContent={pageRender.showContent}
-              recentTask={pageRender.recentTask}
-              tasks={tasks}
-              selectedId={selectedId}
-              selectTask={selectTask}
-              activateTask={activateTask}
-              daemon={{
-                engineState,
-                engineTabState,
-                engineLifecycle,
-                taskJobs,
-                rowTokens,
-                worktreeChanges,
-              }}
-              actions={taskActions}
-              pages={pages}
-              focus={focus}
-              inbox={inbox}
-              update={banner.update}
-              onFixChecks={editor.onFixChecks}
-              onResolveConflicts={editor.onResolveConflicts}
-              runAgain={quickFork.runAgain}
-              openScratch={scratch.openScratchShell}
-              activePane={activePane}
-              usage={orch.usageSnapshotSignal()}
-              sortMode={sortMode}
-              moveMode={moveMode}
-              exitMoveMode={() => setMoveMode(false)}
-              onLocalMergeRequest={onLocalMergeRequest}
-              onSearchActiveChange={setSearchActive}
-              cursorTaskIdRef={cursorTaskIdRef}
-              openTaskWorktree={openTaskWorktree}
-              t={t}
-            />
-          </PaneErrorBoundary>
-        </RenderProfiler>
-      ) : null}
+      {!pageRender.showContent ? sidebarElement : null}
 
       {pageRender.showContent ? (
         <WorkspacePaneFrame
@@ -417,12 +427,6 @@ export function WorkspaceRoot(props: { orchestrator: RemoteOrchestrator } & Boot
               : linkedWorktree(selectedTask?.worktreePath)
           }
         />
-      ) : null}
-
-      <ToastOverlay onOpenTask={inbox.openTask} />
-      <PrefixHud left={1} width={sidebarWidth.width - 2} />
-      {pageRender.showSidebar && pageRender.showContent && !sidebarCollapsed ? (
-        <SidebarResizeGrip width={sidebarWidth.width} onGripDown={sidebarResize.onGripDown} />
       ) : null}
     </WorkspaceFrame>
   )
