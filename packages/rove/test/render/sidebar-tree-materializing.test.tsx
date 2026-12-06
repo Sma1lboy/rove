@@ -8,7 +8,7 @@ import { tabsByTask } from "../../src/tui-react/workspace/terminal-tabs-shared"
 import { dotsGlyph, litDots } from "../../src/tui/lib/status-dots"
 import { renderComponent } from "./harness"
 
-const WORKING = [dotsGlyph(litDots("working", 950))]
+const WORKING = Array.from({ length: 6 }, (_, step) => dotsGlyph(litDots("working", step * 160)))
 beforeEach(() => setSystemTime(new Date(1760000000150)))
 afterAll(() => setSystemTime())
 

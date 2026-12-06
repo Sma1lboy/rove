@@ -61,7 +61,7 @@ test("a collapsed parent shows its child count, and one mark with the most urgen
   expect(folded).not.toContain("check types")
   expect(folded).not.toContain("port tree builder")
   const summary = lineWith(folded, "parent")
-  expect(summary.trimEnd()).toMatch(/› 2 [\u2801-\u28ff][\u2800-\u28ff]$/)
+  expect(summary.trimEnd()).toMatch(/› 2 [\u2801-\u28ff]$/)
 })
 
 test("a child that has children of its own truncates its title before the fold glyph", async () => {

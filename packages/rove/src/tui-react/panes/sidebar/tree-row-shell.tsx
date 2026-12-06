@@ -6,10 +6,10 @@ import type { WorktreeChanges } from "@sma1lboy/rove-client/worktree/worktree-ch
 import { charWidth } from "@sma1lboy/rove-core/lib/display-width.ts"
 import type { TreeGuide } from "@sma1lboy/rove-core/lib/tree-guides.ts"
 import type { ReactNode } from "react"
+import { mixInk } from "../../../tui/lib/breathe"
 import { SIDEBAR_WIDTH } from "../../../tui/panes/sidebar/view-core"
 import { useTheme } from "../../context/theme"
 import { useT } from "../../i18n"
-import { resolveRowSelectionChrome } from "../../ui/row-selection-chrome"
 import { useHoverFill } from "../../ui/use-hover-fill"
 
 const GUIDE_CELLS: Readonly<Record<TreeGuide, string>> = { pipe: "│ ", blank: "  ", tee: "│ ", elbow: "╰ " }
@@ -80,11 +80,16 @@ export function RowShell(props: {
 }) {
   const { theme } = useTheme()
   const shared = props.shared
-  const selection = resolveRowSelectionChrome(theme, {
-    cursor: shared.cursorIndex === props.flatIndex,
-    selected: shared.activeRowId === props.rowId,
-  })
   const hover = useHoverFill()
+  const strong = theme.backgroundElement
+  const fill =
+    shared.cursorIndex === props.flatIndex || hover.hovered
+      ? strong
+      : shared.activeRowId === props.rowId
+        ? theme.backgroundPanel.a === 0
+          ? strong
+          : mixInk(strong, theme.backgroundPanel, 0.5)
+        : undefined
   return (
     <box
       ref={(renderable: BoxRenderable | null) => {
@@ -97,7 +102,7 @@ export function RowShell(props: {
       width="100%"
       flexDirection="row"
       gap={0}
-      backgroundColor={selection.backgroundColor ?? hover.fill}
+      backgroundColor={fill}
       {...hover.handlers}
       onMouseUp={(evt: { button: number; x: number; y: number; stopPropagation(): void }) => {
         evt.stopPropagation()
@@ -108,9 +113,7 @@ export function RowShell(props: {
         shared.onPress(props.flatIndex, props.rowId)
       }}
     >
-      <text fg={selection.markerColor ?? theme.border} wrapMode="none">
-        {twice(selection.marker === " " && hover.hovered ? "▏" : selection.marker, props.twoLine)}
-      </text>
+      <text wrapMode="none">{props.twoLine ? " \n " : " "}</text>
       {props.guides?.length ? (
         <text fg={theme.border} wrapMode="none" flexShrink={0}>
           {props.guides.map((guide) => GUIDE_CELLS[guide]).join("") +
@@ -120,8 +123,4 @@ export function RowShell(props: {
       {props.children}
     </box>
   )
-}
-
-function twice(marker: string, twoLine: boolean | undefined): string {
-  return twoLine ? `${marker}\n${marker}` : marker
 }

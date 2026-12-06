@@ -1,12 +1,13 @@
 import { dotsGlyph, litDots } from "@/tui/lib/status-dots"
 import { expect, test } from "vitest"
 
-test("the 3×3 grid lands in two braille cells, and work always lights something", () => {
-  expect(dotsGlyph([0])).toBe("\u2801\u2800")
-  expect(dotsGlyph([4])).toBe("\u2810\u2800")
-  expect(dotsGlyph([8])).toBe("\u2800\u2804")
-  const settled = (["idle", "done", "error", "waiting"] as const).map((look) => dotsGlyph(litDots(look, 0)))
-  expect(new Set(settled).size).toBe(4)
-  const working = Array.from({ length: 30 }, (_, step) => litDots("working", step * 40).length)
-  expect(Math.min(...working)).toBeGreaterThan(0)
+test("each state is one braille cell, idle draws nothing, and work always lights something", () => {
+  const glyph = (look: "idle" | "done" | "error" | "waiting") => dotsGlyph(litDots(look, 0))
+  expect(glyph("idle")).toBe("⠀")
+  expect(glyph("waiting")).toBe("⠿")
+  expect(glyph("error")).toBe("⠭")
+  expect(glyph("done")).toBe("⠞")
+  const working = new Set(Array.from({ length: 12 }, (_, step) => dotsGlyph(litDots("working", step * 160))))
+  expect(working.size).toBe(6)
+  for (const frame of working) expect([...frame]).toHaveLength(1)
 })

@@ -14,7 +14,7 @@ Session rows show worktree status:
 
 By default each session row takes two lines, with a blank line between sessions. The second line reads `engine · activity · age`, for example `Claude · working · 12s`: the engine that runs the session, what it is doing now (`working`, `needs you`, `error`, `turn done`, `idle`), and how long ago that last changed. Settings → General → Sidebar switches back to one line per session.
 
-Tab rows show live engine state (drawn as a 3×3 dot grid in the default glyph preset, or a single symbol in other presets; remote sessions add a cloud mark):
+Tab rows show live engine state (drawn as one braille cell in the default glyph preset: two dots circling while working, all six blinking when it needs you, `⠭` on error, `⠞` for a finished turn, and nothing when idle; other presets draw a single symbol; remote sessions add a cloud mark). The row under the mouse, the cursor row and the open session get a filled background:
 
 | Glyph | Meaning |
 |---|---|

@@ -195,7 +195,7 @@ export function WorktreeTreeRow(props: {
         charWidth,
       )
     : null
-  const quiet = !dots && rowView.stateGlyph === glyphs.idle
+  const quiet = dots ? look === "idle" : rowView.stateGlyph === glyphs.idle
   const stateText = dots ? dotsGlyph(litDots(look, now)) : rowView.stateGlyph
   const extraRepoText = task.extraRepos?.length ? `+${task.extraRepos.length}` : null
   const fold = props.fold

@@ -95,7 +95,7 @@ test("a task row draws the daemon's status for its conversation", async () => {
   expect(unseen.text).toBe(mark("done"))
 
   const idle = await statusCell({ kind: "idle", since: NOW, state: "turn_complete" })
-  expect(idle.text).toBe(mark("idle"))
+  expect(idle.text).toBe("")
 })
 
 test("a migrated child draws the status of the parent's tab its conversation lives in", async () => {
