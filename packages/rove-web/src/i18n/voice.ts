@@ -39,6 +39,11 @@ export const en = {
       terms: "{count} terms",
       termsOne: "{count} term",
       promptLegend: "bright ones went into the recognizer's prompt",
+      live: "Streamed in {chunks} chunks · {partials} partials by {by}",
+      noPartials: "no partial recognizer",
+      final: "final",
+      liveLegend:
+        "What showed while talking. Grey is kept from the line above, struck red was taken back, the rest is new. The last line is the final recognizer's text against the last partial.",
       polish: "{model} · {ms} ms · prompt {prompt} chars · context {context} chars",
       reason: { silent: "Silent", too_short: "Too short", too_long: "Too long" },
       stage: {
@@ -125,6 +130,11 @@ export const zh: typeof en = {
       terms: "{count} 个词",
       termsOne: "{count} 个词",
       promptLegend: "亮的那些进了识别器的提示词",
+      live: "分 {chunks} 段上传 · {by} 出了 {partials} 次中间结果",
+      noPartials: "没有中间结果识别器",
+      final: "最终",
+      liveLegend:
+        "说话时屏幕上显示的内容。灰色沿用上一行，红色删除线是被撤回的，其余是新出的。最后一行是最终识别结果和最后一次中间结果的对比。",
       polish: "{model} · {ms} ms · 提示词 {prompt} 字 · 上下文 {context} 字",
       reason: { silent: "没有声音", too_short: "太短", too_long: "太长" },
       stage: {

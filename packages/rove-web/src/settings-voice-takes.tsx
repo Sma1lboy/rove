@@ -11,6 +11,13 @@ interface Stage {
   readonly text: string
 }
 
+interface Partial {
+  readonly audio: number
+  readonly text: string
+  readonly ms: number
+  readonly error?: string
+}
+
 export interface VoiceTake {
   readonly at: number
   readonly seconds: number
@@ -22,6 +29,10 @@ export interface VoiceTake {
   readonly language?: string | null
   readonly terms?: readonly { term: string; prompt: boolean }[]
   readonly stages?: readonly Stage[]
+  readonly recognizerMs?: number
+  readonly chunks?: number
+  readonly partialBackend?: string | null
+  readonly partials?: readonly Partial[]
   readonly polish?: { model?: string; promptChars: number; contextChars: number; ms: number; error?: string | null }
 }
 
@@ -34,6 +45,62 @@ function summary(take: VoiceTake): string {
   if (take.reason) return t(`voice.takes.reason.${take.reason}`)
   if (take.error) return t("voice.takes.failed", { error: take.error })
   return take.text || t("voice.takes.noText")
+}
+
+const shared = (a: string, b: string): number => {
+  let i = 0
+  while (i < a.length && i < b.length && a[i] === b[i]) i++
+  return i
+}
+
+function Revision({ before, after }: { before: string; after: string }) {
+  const kept = shared(before, after)
+  const dropped = before.slice(kept)
+  return (
+    <span className="whitespace-pre-wrap text-body">
+      <span className="text-muted">{after.slice(0, kept)}</span>
+      {dropped && <del className="text-error">{dropped}</del>}
+      <span className="text-ink">{after.slice(kept)}</span>
+    </span>
+  )
+}
+
+function Partials({ take }: { take: VoiceTake }) {
+  const partials = take.partials ?? []
+  const shown = partials.filter((p) => p.text || p.error)
+  const last = shown.at(-1)?.text ?? ""
+  return (
+    <div className="flex flex-col gap-1.5">
+      <p className="m-0 font-mono text-meta text-subtle">
+        {t("voice.takes.live", {
+          chunks: take.chunks ?? 0,
+          partials: shown.length,
+          by: take.partialBackend ?? t("voice.takes.noPartials"),
+        })}
+      </p>
+      <ol className="m-0 flex list-none flex-col gap-1 border-l-2 border-line p-0 pl-2.5">
+        {shown.map((partial, i) => (
+          <li key={partial.audio} className="flex items-baseline gap-2.5">
+            <span className="w-28 flex-none whitespace-nowrap font-mono text-meta text-subtle tabular-nums">
+              {partial.audio.toFixed(1)}s · {partial.ms} ms
+            </span>
+            {partial.error ? (
+              <span className="text-meta text-error">{partial.error}</span>
+            ) : (
+              <Revision before={shown[i - 1]?.text ?? ""} after={partial.text} />
+            )}
+          </li>
+        ))}
+        {take.stages?.[0] && (
+          <li className="flex items-baseline gap-2.5">
+            <span className="w-28 flex-none whitespace-nowrap font-mono text-meta text-accent">{t("voice.takes.final")}</span>
+            <Revision before={last} after={take.stages[0].text} />
+          </li>
+        )}
+      </ol>
+      <p className="m-0 text-meta text-subtle">{t("voice.takes.liveLegend")}</p>
+    </div>
+  )
 }
 
 function TakeRow({ take }: { take: VoiceTake }) {
@@ -53,7 +120,12 @@ function TakeRow({ take }: { take: VoiceTake }) {
       {stages.length > 0 && (
         <div className="mt-2.5 flex flex-col gap-2.5 pl-1">
           <p className="m-0 font-mono text-meta text-subtle">
-            {[take.backend, take.language, take.terms && t("voice.takes.terms", { count: take.terms.length })]
+            {[
+              take.backend,
+              take.recognizerMs !== undefined && `${take.recognizerMs} ms`,
+              take.language,
+              take.terms && t("voice.takes.terms", { count: take.terms.length }),
+            ]
               .filter(Boolean)
               .join(" · ")}
           </p>
@@ -67,6 +139,7 @@ function TakeRow({ take }: { take: VoiceTake }) {
               <span className="text-subtle">— {t("voice.takes.promptLegend")}</span>
             </p>
           )}
+          {take.chunks !== undefined && <Partials take={take} />}
           <ol className="m-0 flex list-none flex-col gap-2 p-0">
             {stages.map((stage, i) => {
               const changed = i > 0 && stage.text !== stages[i - 1]?.text

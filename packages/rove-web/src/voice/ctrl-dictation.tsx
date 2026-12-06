@@ -9,7 +9,8 @@ import { useStore } from "../store.ts"
 import { toast } from "../ui.ts"
 import { Button } from "../ui/button.tsx"
 import { Dots } from "../ui/dots.tsx"
-import { PILL, PILL_BAR, PILL_WAVE } from "../ui/shell.ts"
+import { PILL, PILL_BAR, PILL_HEARD, PILL_STACK, PILL_WAVE } from "../ui/shell.ts"
+import { words } from "../ui/term-composer.tsx"
 import { useVoiceHosted } from "./dictation-button.tsx"
 import { Dictation, type DictationResult } from "./dictation.ts"
 
@@ -168,26 +169,41 @@ export function CtrlDictation(props: {
 
   if (view.phase !== "recording" && view.phase !== "transcribing") return null
   const recording = view.phase === "recording"
+  const heard = view.partial.trim()
   return createPortal(
-    <output className={PILL} aria-label={recording ? undefined : t("voice.working")}>
-      {!recording ? (
-        <span className="px-2 text-muted">
-          <Dots />
+    <div className={PILL_STACK}>
+      {heard && (
+        <span className={`${PILL_HEARD} ${recording ? "text-ink" : "text-muted"}`}>
+          <span>
+            {words(heard).map((word, i) => (
+              // biome-ignore lint/suspicious/noArrayIndexKey: a word is its place in the take; only new ones mount
+              <span key={i} className="motion-safe:animate-fade-in">
+                {word}
+              </span>
+            ))}
+          </span>
         </span>
-      ) : held ? (
-        <PillWave level={view.level} seconds={view.seconds} />
-      ) : (
-        <>
-          <Button variant="pillDrop" title={t("voice.pillDrop")} onClick={drop}>
-            <IconX className="size-3" aria-hidden="true" />
-          </Button>
-          <PillWave level={view.level} seconds={view.seconds} />
-          <Button variant="pillSend" title={t("voice.pillSend", { key: KEY_LABEL })} onClick={() => void finish()}>
-            <IconCheck className="size-3" aria-hidden="true" />
-          </Button>
-        </>
       )}
-    </output>,
+      <output className={PILL} aria-label={recording ? undefined : t("voice.working")}>
+        {!recording ? (
+          <span className="px-2 text-muted">
+            <Dots />
+          </span>
+        ) : held ? (
+          <PillWave level={view.level} seconds={view.seconds} />
+        ) : (
+          <>
+            <Button variant="pillDrop" title={t("voice.pillDrop")} onClick={drop}>
+              <IconX className="size-3" aria-hidden="true" />
+            </Button>
+            <PillWave level={view.level} seconds={view.seconds} />
+            <Button variant="pillSend" title={t("voice.pillSend", { key: KEY_LABEL })} onClick={() => void finish()}>
+              <IconCheck className="size-3" aria-hidden="true" />
+            </Button>
+          </>
+        )}
+      </output>
+    </div>,
     document.body,
   )
 }
