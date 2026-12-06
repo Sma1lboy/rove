@@ -235,7 +235,7 @@ export const terminalTheme = createStore<Record<string, string> | null>(null)
 
 export const terminalFontFamily = createStore<string | null>(null)
 export const UI_FONT_SIZE = 13
-export const terminalFontSize = createStore(13)
+export const terminalFontSize = createStore(15)
 
 export type PreviewTheme = Pick<ThemeEntry, "name" | "dark" | "light" | "fontFamily" | "mode">
 

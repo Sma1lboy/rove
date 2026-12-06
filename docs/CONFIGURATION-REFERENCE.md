@@ -25,8 +25,8 @@ Every key supported in `~/.config/rove/state.json`, with its valid values, defau
 | `appearance.sessionWave` | boolean | `true` | Web: opening wave on new sessions |
 | `appearance.monoFont` | font list (≤200 chars) | `""` | Web/Desktop terminal and code font |
 | `appearance.uiFont` | font list (≤200 chars) | `""` | Web/Desktop interface font |
-| `appearance.termFontSize` | integer `9`–`32` | `13` | Web/Desktop terminal font size (px) |
-| `appearance.uiFontSize` | integer `11`–`20` | `13` | Web/Desktop interface body size (px) |
+| `appearance.termFontSize` | integer `9`–`32` | `15` | Web/Desktop terminal font size (px) |
+| `appearance.uiFontSize` | integer `11`–`20` | `14` | Web/Desktop interface body size (px) |
 | `appearance.termFontWeight` | `400` \| `500` \| `600` | `400` | Web/Desktop terminal font weight |
 | `appearance.termLineHeight` | integer `100`–`200` | `115` | Web/Desktop terminal line height, percent of the font size |
 | `appearance.termLetterSpacing` | integer `0`–`8` | `0` | Web/Desktop extra pixels between terminal characters |

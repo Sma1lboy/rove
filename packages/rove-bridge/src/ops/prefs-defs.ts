@@ -360,8 +360,8 @@ export const PREF_DEFS: Readonly<Record<string, PrefDef>> = {
   sessionWave: bool("appearance.sessionWave", true),
   monoFont: fontPref("appearance.monoFont"),
   uiFont: fontPref("appearance.uiFont"),
-  termFontSize: sizePref("appearance.termFontSize", 13, 9, 32),
-  uiFontSize: sizePref("appearance.uiFontSize", 13, 11, 20),
+  termFontSize: sizePref("appearance.termFontSize", 15, 9, 32),
+  uiFontSize: sizePref("appearance.uiFontSize", 14, 11, 20),
   termFontWeight: choice("appearance.termFontWeight", TERM_FONT_WEIGHTS, (raw) =>
     (TERM_FONT_WEIGHTS as readonly unknown[]).includes(raw) ? (raw as number) : 400,
   ),
