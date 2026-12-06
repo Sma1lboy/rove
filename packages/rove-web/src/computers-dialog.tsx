@@ -110,13 +110,15 @@ function PairByCode({ relay }: { relay: string }) {
           </Button>
         </div>
       )}
-      <p
-        className={status?.tone === "error" ? "text-error" : HINT}
-        role={status?.tone === "error" ? "alert" : "status"}
-      >
-        {status?.text ?? t("pairing.codeHint")}
-        {busy && <Dots />}
-      </p>
+      {status && (
+        <p
+          className={status.tone === "error" ? "text-error" : HINT}
+          role={status.tone === "error" ? "alert" : "status"}
+        >
+          {status.text}
+          {busy && <Dots />}
+        </p>
+      )}
     </form>
   )
 }
@@ -130,7 +132,7 @@ function ComputersDialog({ model }: { model: AppModel }) {
   return (
     <DialogShell title={t("pairing.computers")}>
       <div className={DIALOG_BODY}>
-        {relayed ? (
+        {relayed && (
           <ul className={COMPUTER_LIST}>
             {list.map((c) => (
               <li key={`${c.server} ${c.code}`} className={COMPUTER_ROW}>
@@ -160,8 +162,6 @@ function ComputersDialog({ model }: { model: AppModel }) {
               </li>
             ))}
           </ul>
-        ) : (
-          <p>{t("pairing.localBody", { computer: here })}</p>
         )}
         {relay && <PairByCode relay={relay} />}
         <ShowPairCode model={model} here={here} />
