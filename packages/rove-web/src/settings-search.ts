@@ -182,11 +182,6 @@ export function buildWebSettingsCatalog(engines: readonly SearchEngineItem[] = [
       hint: t("settings.appearance.railRowHeightNote"),
       keywords: ["sidebar", "row height", "density", "compact", "spacing", "侧栏", "行高", "密度", "间距"],
     }),
-    item("appearance", "appearance.workingBorder", ts("general.workingBorder"), {
-      groupLabel: gAppTasks,
-      hint: t("settings.appearance.workingBorderNote"),
-      keywords: ["working border", "gradient", "flow", "still", "border", "边框"],
-    }),
     item("appearance", "appearance.runningTitle", ts("general.runningTitle"), {
       groupLabel: gAppTasks,
       keywords: ["running title", "shimmer", "still", "title", "流光"],

@@ -7,7 +7,7 @@ import { type Mode, fontFamilyFor, resolveFontFamily, themeFor, themesFor } from
 import { type PrefKey, type Prefs, choicesOf, setPref, usePrefs } from "./prefs.ts"
 import { RAIL_GROUPS, RAIL_GROUP_LABEL, type RailGroup, railGroup, setRailGroup } from "./rail-group.ts"
 import { ts } from "./settings-copy.ts"
-import { FontSample, RunningTitleSample, StatusMarkSample, WorkingBorderSample } from "./settings-preview.tsx"
+import { FontSample, RunningTitleSample, StatusMarkSample } from "./settings-preview.tsx"
 import { Choice, Group, IntRow, TextRow, Toggle } from "./settings-rows.tsx"
 import { ThemeGallery } from "./settings-theme-gallery.tsx"
 import { STATUS_MARKS, type StatusMarkStyle, setStatusMarkStyle, useStatusMarkStyle } from "./status-mark.ts"
@@ -34,7 +34,6 @@ const CHOICE_LABEL: Partial<Record<PrefKey, Record<string, string>>> = {
     initials: "general.railFoldInitials",
     hairline: "general.railFoldHairline",
   },
-  workingBorder: { flow: "appearance.borderFlow", still: "appearance.borderStill" },
   runningTitle: { shimmer: "appearance.titleShimmer", still: "appearance.titleStill" },
 }
 
@@ -247,12 +246,6 @@ export function AppearanceSection({ model }: { model: AppModel }) {
       </Group>
       <Group title={t("settings.appearance.groupTasks")}>
         <SizeRow client={client} prefKey="railRowHeight" hint={t("settings.appearance.railRowHeightNote")} />
-        {choice(
-          "workingBorder",
-          "general.workingBorder",
-          t("settings.appearance.workingBorderNote"),
-          <WorkingBorderSample />,
-        )}
         {choice("runningTitle", "general.runningTitle", undefined, <RunningTitleSample />)}
         {choice("splitStyle", "general.splitStyle")}
         {choice("railFold", "general.railFold", ts("general.railFoldHint"))}

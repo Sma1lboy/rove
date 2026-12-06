@@ -8,12 +8,10 @@ import { monoFontStack, sansFontStack } from "./prefs-theme.ts"
 import { statusMark } from "./rail-glyphs.ts"
 import { useStatusMarkStyle } from "./status-mark.ts"
 import { EngineIcon } from "./ui/engine-icon.tsx"
-import { FlowRing } from "./ui/flow-ring.tsx"
 import { ROW_TITLE_RAIL, ROW_TITLE_RUNNING } from "./ui/row.ts"
 import {
   SETTINGS_FONT_SAMPLE_MONO,
   SETTINGS_FONT_SAMPLE_UI,
-  SETTINGS_SAMPLE_PANE,
   SETTINGS_SAMPLE_ROW,
   SETTINGS_SAMPLE_ROWS,
 } from "./ui/settings.ts"
@@ -47,17 +45,6 @@ export function RunningTitleSample() {
   return (
     <span className={`${SETTINGS_SAMPLE_ROW} ${ROW_TITLE_RAIL} ${ROW_TITLE_RUNNING}`} aria-hidden="true">
       {t("settings.appearance.previewTitle")}
-    </span>
-  )
-}
-
-export function WorkingBorderSample() {
-  return (
-    <span
-      className={`${SETTINGS_SAMPLE_PANE} relative overflow-hidden working-flow:border-transparent`}
-      aria-hidden="true"
-    >
-      <FlowRing />
     </span>
   )
 }

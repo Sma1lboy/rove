@@ -445,7 +445,7 @@ button:focus-visible {
     }
   }
 
-  /* Appearance prefs: a light band sweeps a running row's title; the working pane's border flows. */
+  /* Appearance prefs: a light band sweeps a running row's title. */
   --animate-shimmer: shimmer 2.4s linear infinite;
   @keyframes shimmer {
     from {
@@ -459,12 +459,6 @@ button:focus-visible {
   @keyframes mark-pulse {
     50% {
       opacity: 0.3;
-    }
-  }
-  --animate-flow-band: flow-band 3s linear infinite;
-  @keyframes flow-band {
-    to {
-      transform: translateX(-50%);
     }
   }
   --animate-pane-flash: pane-flash 900ms cubic-bezier(0.16, 1, 0.3, 1) 1;
@@ -613,7 +607,6 @@ button:focus-visible {
     }
   }
 }
-@custom-variant working-flow (html[data-working-border="flow"] &);
 
 /* Phones and tablets: where a control grows an invisible hit area. */
 @custom-variant touch (@media (hover: none) and (pointer: coarse));

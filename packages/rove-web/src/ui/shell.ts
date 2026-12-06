@@ -147,11 +147,7 @@ export const PLACEHOLDER_BOX = `${PLACEHOLDER} flex flex-col items-center gap-3 
 export const WORKSPACE = "workspace isolate row-1 flex min-h-0 min-w-0 flex-col gap-1.5 px-1 pt-2 pb-1 keyboard:pb-0"
 export const PANE =
   "relative flex min-h-0 flex-1 overflow-hidden rounded-md border-hairline border-transparent bg-paper narrow:rounded-none narrow:border-0"
-export const FLOW_RING =
-  "pointer-events-none absolute inset-0 z-10 hidden overflow-hidden rounded-[inherit] p-(--hairline) [mask:linear-gradient(var(--ink)_0_0)_content-box_exclude,linear-gradient(var(--ink)_0_0)] working-flow:block"
 export const DITHER_WAVE = "pointer-events-none absolute inset-0 z-20 size-full rounded-[inherit]"
-export const FLOW_BAND =
-  "absolute inset-y-0 left-0 w-[300%] bg-[linear-gradient(90deg,var(--line),var(--task-ink,var(--focus)),var(--line),var(--task-ink,var(--focus)),var(--line))] will-change-transform motion-safe:animate-flow-band"
 
 export const TERM_PANE = "relative flex min-w-0 flex-1 flex-col"
 export const TERM_BODY = "relative flex min-h-0 min-w-0 flex-1 flex-col"
@@ -189,4 +185,4 @@ export const CONNECT_CARD =
 
 export const REMOTE_NOTICE = `flex flex-col gap-2 p-3.5 text-left font-sans text-meta ${FONT_RESET} leading-[1.5]`
 export const CHAT_MAIN = "flex min-h-0 min-w-0 flex-1"
-export const CHAT_HEAD_FLOAT = "absolute top-2 right-1 z-20"
+export const HEAD_FLOAT = "absolute top-2 right-1 z-20 rounded-sm bg-paper"
