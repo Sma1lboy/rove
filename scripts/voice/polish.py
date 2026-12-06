@@ -29,6 +29,8 @@ from typing import Any
 HERE = Path(__file__).resolve().parent
 TIMEOUT_S = 8
 MAX_VOCAB = 60
+# The session's last words: enough to spell its names ("罗孚" -> Rove) without paying for the whole history.
+CONTEXT_CHARS = 1500
 
 
 @cache
@@ -41,20 +43,24 @@ def enabled(config: dict[str, Any]) -> bool:
     return isinstance(block, dict) and bool(block.get("model")) and block.get("enabled", True) is not False
 
 
-def messages(text: str, terms: list[str], system: str | None = None) -> list[dict[str, str]]:
+def messages(text: str, terms: list[str], system: str | None = None, context: str | None = None) -> list[dict[str, str]]:
     vocabulary = f"\n<CUSTOM_VOCABULARY>\n{', '.join(terms[:MAX_VOCAB])}\n</CUSTOM_VOCABULARY>" if terms else ""
+    tail = (context or "").strip()[-CONTEXT_CHARS:]
+    session = f"\n<SESSION_CONTEXT>\n{tail}\n</SESSION_CONTEXT>" if tail else ""
     return [
         {"role": "system", "content": system or prompt()},
-        {"role": "user", "content": f"{vocabulary}\n<TRANSCRIPT>\n{text}\n</TRANSCRIPT>"},
+        {"role": "user", "content": f"{session}{vocabulary}\n<TRANSCRIPT>\n{text}\n</TRANSCRIPT>"},
     ]
 
 
-def request(block: dict[str, Any], text: str, terms: list[str], system: str | None = None) -> urllib.request.Request:
+def request(
+    block: dict[str, Any], text: str, terms: list[str], system: str | None = None, context: str | None = None
+) -> urllib.request.Request:
     base = str(block.get("baseURL") or "https://api.openai.com/v1").rstrip("/")
     key = block.get("apiKey") or os.environ.get(str(block.get("apiKeyEnv") or "OPENAI_API_KEY"))
     if not key:
         raise RuntimeError("polish has no API key: set apiKey or apiKeyEnv in config.json")
-    body: dict[str, Any] = {"model": block["model"], "messages": messages(text, terms, system)}
+    body: dict[str, Any] = {"model": block["model"], "messages": messages(text, terms, system, context)}
     extra = block.get("body")
     if isinstance(extra, dict):
         body.update(extra)
@@ -62,9 +68,11 @@ def request(block: dict[str, Any], text: str, terms: list[str], system: str | No
     return urllib.request.Request(f"{base}/chat/completions", json.dumps(body).encode(), headers)
 
 
-def complete(block: dict[str, Any], text: str, terms: list[str], system: str | None = None) -> str:
+def complete(
+    block: dict[str, Any], text: str, terms: list[str], system: str | None = None, context: str | None = None
+) -> str:
     try:
-        with urllib.request.urlopen(request(block, text, terms, system), timeout=TIMEOUT_S) as res:
+        with urllib.request.urlopen(request(block, text, terms, system, context), timeout=TIMEOUT_S) as res:
             reply = json.loads(res.read())
     except urllib.error.HTTPError as err:
         raise RuntimeError(f"polish answered {err.code}: {err.read()[:200]!r}") from err
@@ -74,11 +82,11 @@ def complete(block: dict[str, Any], text: str, terms: list[str], system: str | N
     return out
 
 
-def polish(text: str, terms: list[str], config: dict[str, Any]) -> tuple[str, str | None]:
+def polish(text: str, terms: list[str], config: dict[str, Any], context: str | None = None) -> tuple[str, str | None]:
     """The cleaned take, or the take unchanged and why."""
     if not text.strip() or not enabled(config):
         return text, None
     try:
-        return complete(config["polish"], text, terms), None
+        return complete(config["polish"], text, terms, context=context), None
     except Exception as err:  # noqa: BLE001 - any failure keeps the recognizer's text
         return text, str(err)

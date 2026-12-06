@@ -18,5 +18,8 @@
  {"id": "too-many", "base": "aa bb cc dd ee ff gg hh ii jj kk ll", "sent": "Aa1 Bb1 Cc1 Dd1 Ee1 ff gg hh ii jj kk ll", "learns": []},
  {"id": "outside-take", "base": "Jithub 前缀 后缀", "spans": [[10, 12]], "sent": "GitHub 前缀 后缀", "learns": []},
  {"id": "added-after", "base": "把 Jithub 改一下", "spans": [[0, 11]], "sent": "把 Jithub 改一下, also bump Turborepo", "learns": []},
- {"id": "unchanged", "base": "把 GitHub 的 pipeline 改一下", "sent": "把 GitHub 的 pipeline 改一下", "learns": []}
+ {"id": "unchanged", "base": "把 GitHub 的 pipeline 改一下", "sent": "把 GitHub 的 pipeline 改一下", "learns": []},
+ {"id": "name-cjk", "base": "用肉夫开一个新的 session", "sent": "用 Rove 开一个新的 session", "learns": [["Rove", "肉夫"]]},
+ {"id": "name-sentence-start", "base": "当然我知道了", "sent": "Sure 我知道了", "learns": []},
+ {"id": "name-lowercase", "base": "用肉夫开一个", "sent": "用 rove 开一个", "learns": []}
 ]
