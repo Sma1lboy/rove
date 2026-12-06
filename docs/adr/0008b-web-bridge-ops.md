@@ -42,6 +42,7 @@
 23. `servesPage` (`ops/panel.ts`) rewrites `http://localhost:` probes to `127.0.0.1` or `[::1]` matching the listener's address family because `localhost` may resolve to the other family, caches each `pid:port` answer once in `answered`, and skips remote tasks (`pagePorts` returns `[]`).
 24. `MachineStore` (`ops/machines.ts`) drops duplicate aliases for the same machine and exposes only `reason` (never raw `error` text with hosts, users or paths). `machines.repos` and `machines.engines` return early when the hub already reports the machine offline, avoiding doomed SSH calls; an empty `engines` list means "cannot say", never "nothing installed".
 25. `theme.hosted` (`ops/theme-hosted.ts`) caches fetched catalogue entries for the process lifetime and checks each package manifest in `packageEntry` before offering it.
+26. `computers.*` (`ops/computers.ts`) keeps paired computers in `bridge/computers.json` rather than in the page's storage because Rove Desktop serves its page from a new port on every launch, which gives the page a new origin and empty storage. The file holds the credentials the other computers issued, so it is written 0600 like `devices.json`.
 
 ## Consequences
 

@@ -88,13 +88,18 @@ function failureDetails(found: Pairing, err: unknown, diag: TunnelDiagEvent | nu
   return lines.map(([k, v]) => `${k}: ${v}`).join("\n")
 }
 
+function desktopHome(): (() => Promise<boolean>) | undefined {
+  return window.roveDesktop?.computers?.home
+}
+
 function showFailureActions(details: string): void {
   const shell = iosShell()
+  const home = desktopHome()
   const switchEl = document.getElementById("relay-switch")
-  if (switchEl && shell) {
-    switchEl.textContent = t("relay.switchComputer")
+  if (switchEl && (shell || home)) {
+    switchEl.textContent = shell ? t("relay.switchComputer") : t("pairing.thisComputer")
     switchEl.hidden = false
-    switchEl.addEventListener("click", () => shell.postMessage("computers"))
+    switchEl.addEventListener("click", () => (shell ? shell.postMessage("computers") : void home?.()))
   }
   const detailsEl = document.getElementById("relay-details")
   const text = document.getElementById("relay-detail-text")
@@ -196,6 +201,15 @@ function showPairForm(say: (text: string, tone: "info" | "loading" | "error") =>
       : (computer.name ?? new URL(computer.server).host)
     back.addEventListener("click", () => open(computer))
     list.append(back)
+  }
+  const home = desktopHome()
+  if (home) {
+    const local = document.createElement("button")
+    local.type = "button"
+    local.className = "ghost"
+    local.textContent = t("pairing.thisComputer")
+    local.addEventListener("click", () => void home())
+    list.append(local)
   }
   list.hidden = list.childElementCount === 0
 }
