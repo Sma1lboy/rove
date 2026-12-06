@@ -1,6 +1,7 @@
 import { lazy } from "react"
 import { isNarrow } from "./layout.ts"
 import type { AppModel } from "./model.ts"
+import { railFolded } from "./rail-layout.ts"
 import { FIRST_SECTION, type SettingsSection } from "./settings-sections.ts"
 import { dialog, settingsAt } from "./ui.ts"
 
@@ -8,7 +9,12 @@ const loadSettings = () => import("./lazy-settings.tsx")
 const loadPages = () => import("./lazy-pages.tsx")
 const loadPanels = () => import("./lazy-panels.tsx")
 
-export const SettingsPage = lazy(() => loadSettings().then((m) => ({ default: m.SettingsPage })))
+export function preloadSettings(): void {
+  void loadSettings().catch(() => {})
+}
+
+export const SettingsPaneBody = lazy(() => loadSettings().then((m) => ({ default: m.SettingsPaneBody })))
+export const SettingsSearchPane = lazy(() => loadSettings().then((m) => ({ default: m.SettingsSearchPane })))
 export const SettingsDialog = lazy(() => loadSettings().then((m) => ({ default: m.SettingsDialog })))
 export const ConnectorsView = lazy(() => loadSettings().then((m) => ({ default: m.ConnectorsView })))
 export const InboxDialog = lazy(() => import("./inbox-view.tsx").then((m) => ({ default: m.InboxDialog })))
@@ -31,6 +37,11 @@ export const ArchivedPane = lazy(() => loadPanels().then((m) => ({ default: m.Ar
 export const ExternalMessage = lazy(() => loadPanels().then((m) => ({ default: m.ExternalMessage })))
 
 export function openSettings(model: AppModel, section?: SettingsSection, focus?: string): void {
-  if (isNarrow()) dialog.set(<SettingsDialog model={model} section={section} focus={focus} />)
-  else settingsAt.set({ section: section ?? settingsAt.get()?.section ?? FIRST_SECTION, focus })
+  preloadSettings()
+  if (isNarrow()) {
+    dialog.set(<SettingsDialog model={model} section={section} focus={focus} />)
+    return
+  }
+  if (railFolded.get()) railFolded.set(false)
+  settingsAt.set({ section: section ?? settingsAt.get()?.section ?? FIRST_SECTION, focus })
 }

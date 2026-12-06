@@ -16,6 +16,7 @@ import { showPanel } from "./panel-state.ts"
 import { NarrowBackBar, VIEWS, showNarrowView } from "./rail-chrome.tsx"
 import { composerKey } from "./retry-seed.ts"
 import { useChatReadable } from "./screen-chat.ts"
+import { SettingsWorkspacePane } from "./settings-rail.tsx"
 import { SidePanel } from "./side-panel.tsx"
 import { SplitPane } from "./split-view.tsx"
 import { StackStrip } from "./stack-strip.tsx"
@@ -30,7 +31,7 @@ import { ThemeSlot } from "./theme-package/declarative.tsx"
 import { packageView } from "./theme-package/package-view.ts"
 import { PhoneSlot, ShellData, usePackageDraws } from "./theme-package/phone-slots.tsx"
 import { themePackageStore, useActiveThemePackage } from "./theme-package/runtime.ts"
-import { type NewSessionStart, launchFocus, newSession, openNewSessionFor, page, toast } from "./ui.ts"
+import { type NewSessionStart, launchFocus, newSession, openNewSessionFor, page, settingsAt, toast } from "./ui.ts"
 import { Button } from "./ui/button.tsx"
 import { DitherWave } from "./ui/dither-wave.tsx"
 import { FlowRing } from "./ui/flow-ring.tsx"
@@ -51,6 +52,8 @@ export function Workspace({ model, narrow }: { model: AppModel; narrow: boolean 
   const tabs = task ? (allTabs[task.id] ?? []) : []
   const tabsKnown = task ? task.id in allTabs : false
   const pageOn = useStore(page)
+  const settingsOpen = useStore(settingsAt)
+  const settingsOn = settingsOpen !== null && !narrow
   const taskInk = useTaskColor(task?.id)
   const working = task?.rowStatus?.kind === "running"
   const composing = useStore(newSession)
@@ -74,6 +77,7 @@ export function Workspace({ model, narrow }: { model: AppModel; narrow: boolean 
     let last = model.selection.get()
     openNarrowView(last.taskId, last.tabId)
     return model.selection.subscribe(() => {
+      settingsAt.set(null)
       page.set(null)
       newSession.set(null)
       launchFocus.set(null)
@@ -85,6 +89,13 @@ export function Workspace({ model, narrow }: { model: AppModel; narrow: boolean 
     })
   }, [model])
   useEffect(() => trackNav(model), [model])
+  if (settingsOn) {
+    return (
+      <main data-tp-region="workspace" className={`${WORKSPACE} ${WORKSPACE_FRAME} ${paneCard}`}>
+        <SettingsWorkspacePane model={model} section={settingsOpen.section} focus={settingsOpen.focus} />
+      </main>
+    )
+  }
   if (pageOn === "worktrees") {
     return (
       <main data-tp-region="workspace" className={`${WORKSPACE} ${WORKSPACE_FRAME}`}>

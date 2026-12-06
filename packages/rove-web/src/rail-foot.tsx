@@ -1,6 +1,7 @@
 import { IconSettings } from "@tabler/icons-react"
 import { memo } from "react"
 import { t, useLocale } from "./i18n/index.ts"
+import { preloadSettings } from "./lazy-views.tsx"
 import type { AppModel } from "./model.ts"
 import { newTaskMode } from "./new-session-draft.ts"
 import { ShortcutBadge } from "./prefix-guide.tsx"
@@ -56,7 +57,13 @@ export const RailFoot = memo(function RailFoot({
     <div className={RAIL_FOOT}>
       {!narrow && <UsageChips client={model.client} />}
       <div className={RAIL_FOOT_ROW}>
-        <button type="button" className={`rail-nav-row ${railNavRowClass(false)}`} onClick={onSettings}>
+        <button
+          type="button"
+          className={`rail-nav-row ${railNavRowClass(false)}`}
+          onMouseEnter={preloadSettings}
+          onFocus={preloadSettings}
+          onClick={onSettings}
+        >
           <IconSettings className={RAIL_NAV_ICON} aria-hidden="true" />
           <span>{t("rail.settings")}</span>
           {gap.length > 0 && (

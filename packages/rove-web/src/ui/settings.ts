@@ -15,10 +15,11 @@ export const settingsPageClass = (swiping: boolean): string =>
 
 export const SETTINGS_NAV =
   "flex w-56 flex-none flex-col gap-5 overflow-y-auto scrollbar-none [border-right:var(--hairline)_solid_var(--line)] px-2.5 py-4"
-export const SETTINGS_RAIL_NAV = "flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto scrollbar-none px-2.5 pt-1 pb-4"
+export const SETTINGS_RAIL_HEAD = "flex flex-none px-1.5 pt-2.5 pb-1"
+export const SETTINGS_RAIL_NAV = "flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto scrollbar-none px-1.5 pt-2 pb-4"
 export const SETTINGS_RAIL_BACK =
-  "mx-2.5 mt-3 flex items-center gap-1.5 self-start rounded-sm px-2 py-1 font-sans text-meta text-muted hover:bg-hover hover:text-ink focus-visible:outline-1 focus-visible:outline-focus"
-export const SETTINGS_RAIL_BACK_MARK = "rotate-90"
+  "flex w-full items-center gap-1.5 rounded-sm px-2 py-1 text-left font-sans text-meta text-muted hover:bg-hover hover:text-ink focus-visible:outline-1 focus-visible:outline-focus"
+export const SETTINGS_RAIL_BACK_MARK = "size-3.5 flex-none"
 export const SETTINGS_PAGE_PANE = "flex min-h-0 flex-1 flex-col overflow-hidden rounded-md bg-paper"
 export const SETTINGS_NAV_TITLE = "m-0 px-2 pb-0.5 font-sans text-title font-semibold normal-nums text-ink"
 export const SETTINGS_NAV_TOP = "flex flex-col gap-2.5"

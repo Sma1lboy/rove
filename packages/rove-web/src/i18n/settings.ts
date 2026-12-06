@@ -5,6 +5,7 @@ export const en = {
   settings: {
     title: "Settings",
     back: "Back to sessions",
+    backTo: "Back to {page}",
     open: "settings",
     sections: {
       connectors: "Connectors",
@@ -250,6 +251,7 @@ export const zh: typeof en = {
   settings: {
     title: "设置",
     back: "返回会话",
+    backTo: "返回{page}",
     open: "设置",
     sections: {
       connectors: "连接器",

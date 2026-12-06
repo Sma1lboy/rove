@@ -1,18 +1,22 @@
-import { openPage } from "./layout.ts"
+import { isNarrow, openPage } from "./layout.ts"
 import type { AppModel } from "./model.ts"
+import { railFolded } from "./rail-layout.ts"
+import type { SettingsSection } from "./settings-sections.ts"
 import { createStore } from "./store.ts"
-import { type NewSessionStart, type PageId, newSession, page } from "./ui.ts"
+import { type NewSessionStart, type PageId, newSession, page, settingsAt } from "./ui.ts"
 
 export type NavPlace =
   | { readonly kind: "task"; readonly taskId: string; readonly tabId: string | null }
   | { readonly kind: "page"; readonly id: PageId }
   | { readonly kind: "new"; readonly start: NewSessionStart }
+  | { readonly kind: "settings"; readonly section: SettingsSection }
 
 const MAX = 50
 
 export function samePlace(a: NavPlace, b: NavPlace): boolean {
   if (a.kind === "task" && b.kind === "task") return a.taskId === b.taskId
   if (a.kind === "page" && b.kind === "page") return a.id === b.id
+  if (a.kind === "settings" && b.kind === "settings") return true
   return a.kind === "new" && b.kind === "new"
 }
 
@@ -44,7 +48,16 @@ export function step(state: NavState, dir: -1 | 1, live: (place: NavPlace) => bo
 
 export const navState = createStore<NavState>(emptyNav)
 
+function currentSettings() {
+  const at = settingsAt.get()
+  if (!at) return null
+  if (typeof window !== "undefined" && typeof window.matchMedia === "function" && isNarrow()) return null
+  return at
+}
+
 function currentPlace(model: AppModel): NavPlace | null {
+  const at = currentSettings()
+  if (at) return { kind: "settings", section: at.section }
   const id = page.get()
   if (id) return { kind: "page", id }
   const start = newSession.get()
@@ -74,7 +87,12 @@ export function trackNav(model: AppModel): () => void {
     })
   }
   record()
-  const offs = [model.selection.subscribe(record), page.subscribe(record), newSession.subscribe(record)]
+  const offs = [
+    model.selection.subscribe(record),
+    page.subscribe(record),
+    newSession.subscribe(record),
+    settingsAt.subscribe(record),
+  ]
   return () => {
     for (const off of offs) off()
   }
@@ -86,14 +104,20 @@ export function go(model: AppModel, dir: -1 | 1): void {
   const place = state.entries[to]
   if (!place) return
   traversing = true
-  if (place.kind === "task") {
+  if (place.kind === "settings") {
+    if (railFolded.get()) railFolded.set(false)
+    settingsAt.set({ section: place.section })
+  } else if (place.kind === "task") {
+    settingsAt.set(null)
     page.set(null)
     newSession.set(null)
     model.select(place.taskId, place.tabId)
   } else if (place.kind === "page") {
+    settingsAt.set(null)
     newSession.set(null)
     openPage(place.id)
   } else {
+    settingsAt.set(null)
     page.set(null)
     newSession.set(place.start)
   }

@@ -1,29 +1,29 @@
 import { en as tasksEn, zh as tasksZh } from "@sma1lboy/rove-core/i18n/messages/tasks.ts"
-import type { MouseEvent, ReactNode } from "react"
-import { memo, useCallback, useContext, useMemo, useRef } from "react"
+import type { MouseEvent } from "react"
+import { memo, useCallback, useContext, useLayoutEffect, useMemo, useRef } from "react"
 import type { TaskRow, TasksPayload } from "rove-bridge/protocol"
 import { useEngineIcons } from "./engine-icons.ts"
 import { t, useLocale } from "./i18n/index.ts"
 import { LaunchRows, useLaunches } from "./launches.tsx"
-import { enterWorkspace, openConnectors } from "./layout.ts"
+import { enterWorkspace } from "./layout.ts"
 import { InboxDialog, openSettings as openSettingsPage } from "./lazy-views.tsx"
 import { rowCloud, useMachines } from "./machines-view.tsx"
 import type { AppModel } from "./model.ts"
 import { moveMode } from "./move-mode.ts"
-import { PageNav, usePageNav } from "./pages-host.tsx"
-import { ShortcutBadge } from "./prefix-guide.tsx"
+import { PageNav } from "./pages-host.tsx"
 import { treeGuides } from "./rail-blocks.ts"
 import { RailGrip, RecentRow } from "./rail-chrome.tsx"
 import { useRowDrag } from "./rail-drag.ts"
 import { RailFoot } from "./rail-foot.tsx"
 import { mostUrgentStatus } from "./rail-glyphs.ts"
 import { railGroup } from "./rail-group.ts"
+import { RailHead } from "./rail-head.tsx"
 import { openTaskRow, useRailFilters, useRailKeys } from "./rail-keys.ts"
 import { repoLabel } from "./rail-labels.ts"
 import { peekRail, railFolded, railPeek } from "./rail-layout.ts"
 import { PaneRowView, openPane } from "./rail-pane-row.tsx"
 import { withPanes } from "./rail-panes.ts"
-import { PhoneComputer, PhoneExtensions, PhoneRailNote, PhoneRailRow, PhoneRoutines } from "./rail-phone.tsx"
+import { PhoneRailNote, PhoneRailRow } from "./rail-phone.tsx"
 import { pickClick, pickEscape, pickRowMenu, railPick } from "./rail-pick.tsx"
 import { RoundRowView } from "./rail-round-row.tsx"
 import { RailRow, type RailRowProps } from "./rail-row.tsx"
@@ -33,6 +33,7 @@ import { inStatusBucket, useStatusFilter } from "./rail-status-filter.ts"
 import { railViews } from "./rail-views.ts"
 import { type NavRow, type RowFold, type SortMode, foldProjects, railRows } from "./rail.ts"
 import { type ProjectInfo, projectMenu, rowSwipe, taskMenu, ungroupedMenu } from "./row-actions.tsx"
+import { SettingsRail, blurSettingsField } from "./settings-rail.tsx"
 import { paneEdits, taskSplitItems } from "./split-actions.tsx"
 import { useStatusMarkNotice } from "./status-mark-notice.ts"
 import { useStore } from "./store.ts"
@@ -40,13 +41,20 @@ import { ThemeSlot } from "./theme-package/declarative.tsx"
 import { PhoneBarData } from "./theme-package/phone-slots.tsx"
 import { useActiveThemePackage } from "./theme-package/runtime.ts"
 import { tc } from "./tui-copy.ts"
-import { type MenuItem, dialog, launchFocus, menu, page, startNewTask, startNewUngrouped, tuckRare } from "./ui.ts"
+import {
+  type MenuItem,
+  dialog,
+  launchFocus,
+  menu,
+  page,
+  settingsAt,
+  startNewTask,
+  startNewUngrouped,
+  tuckRare,
+} from "./ui.ts"
 import { Legend } from "./ui/legend.tsx"
-import { INBOX_CHIP } from "./ui/overlay.ts"
-import { ConnectorsButton } from "./ui/phone-rows.tsx"
-import { RAIL, RAIL_EMPTY, RAIL_HEAD, RAIL_SEARCH, railBody } from "./ui/rail.ts"
+import { RAIL, RAIL_EMPTY, RAIL_SEARCH, railBody } from "./ui/rail.ts"
 import { RefreshRoveButton } from "./ui/refresh-rove-button.tsx"
-import { BRACKET, HEAD_CHIP, WORDMARK } from "./ui/shell.ts"
 import { tpPaneCardClass } from "./ui/theme-package.ts"
 import { UpdateChip } from "./update-view.tsx"
 import { WelcomePane } from "./welcome-view.tsx"
@@ -61,45 +69,6 @@ interface RowHandlers {
   readonly onMenu: (e: MouseEvent) => void
   readonly onToggleFold: () => void
   readonly onNewTask: () => void
-}
-
-function RailHeaderSlot({
-  model,
-  statusFilter,
-  taskCount,
-  unreadCount,
-  query,
-  onSearch,
-  onOpenInbox,
-  fallback,
-}: {
-  model: AppModel
-  statusFilter: ReturnType<typeof useStatusFilter>
-  taskCount: number
-  unreadCount: number
-  query: string
-  onSearch: (query: string) => void
-  onOpenInbox: () => void
-  fallback: ReactNode
-}) {
-  const pages = usePageNav(model)
-  return (
-    <ThemeSlot
-      slot="rail.header"
-      data={{
-        ...statusFilter,
-        taskCount,
-        unreadCount,
-        narrow: false,
-        query,
-        onSearch,
-        onNewSession: () => startNewUngrouped(),
-        onOpenInbox,
-        pages,
-      }}
-      fallback={fallback}
-    />
-  )
 }
 
 export const RailView = memo(function RailView({ model, narrow }: { model: AppModel; narrow: boolean }) {
@@ -183,11 +152,19 @@ export const RailView = memo(function RailView({ model, narrow }: { model: AppMo
   const drag = useRowDrag(model, tasks, !filters.search.active && !byState, filters.sort, sortOf, workspaceOf)
   const { place, dragging } = drag.places(rows)
   const openSettings = useCallback(() => openSettingsPage(model), [model])
+  const closeSettings = useCallback(() => settingsAt.set(null), [])
+  const settingsOpen = useStore(settingsAt)
+  const settingsOn = settingsOpen !== null && !narrow
   const openInbox = useCallback(() => dialog.set(<InboxDialog model={model} />), [model])
   const inbox = useMemo(() => ({ count: unread, onClick: openInbox }), [unread, openInbox])
   const keys = useRailKeys(model, rows, filters, { selectedId, onNewTask: startNewTask, onSettings: openSettings })
   const total = filters.search.active ? stops(build("").rows).length : 0
   const rail = useRef<HTMLElement>(null)
+  const bodyRef = useRef<HTMLDivElement>(null)
+  const savedScroll = useRef(0)
+  useLayoutEffect(() => {
+    if (!settingsOn && bodyRef.current) bodyRef.current.scrollTop = savedScroll.current
+  }, [settingsOn])
   const folded = useStore(railFolded) && !narrow
   const peek = useStore(railPeek) && folded
   const recent = narrow ? (tasks.find((task) => task.id === selection.taskId && !task.deleting) ?? null) : null
@@ -258,185 +235,163 @@ export const RailView = memo(function RailView({ model, narrow }: { model: AppMo
     return next
   }
 
-  const head = (
-    <header className={RAIL_HEAD}>
-      <span className={WORDMARK} data-wordmark>
-        <span className={BRACKET}>[</span> rove <span className={BRACKET}>]</span>
-      </span>
-      <PhoneComputer model={model} />
-      <span className="mr-auto" />
-      {!narrow && (
-        <span className="relative">
-          <button
-            type="button"
-            className={`m-0 text-meta font-medium normal-nums inbox-chip relative ${INBOX_CHIP} ${HEAD_CHIP} ${unread > 0 ? "text-accent" : "text-muted"}`}
-            onClick={openInbox}
-          >
-            {t("rail.inbox", { count: unread })}
-          </button>
-          <ShortcutBadge model={model} bindingId="inbox.show" head />
-        </span>
-      )}
-      {!narrow && <UpdateChip />}
-      {!narrow && <RefreshRoveButton client={model.client} railBar />}
-      {narrow && <PhoneRoutines model={model} />}
-      {narrow && <ConnectorsButton label={t("settings.sections.connectors")} onClick={() => openConnectors()} />}
-      {narrow && <PhoneExtensions model={model} />}
-    </header>
-  )
   const nav = (
     <nav
       data-tp-region="rail"
       className={`${RAIL} ${paneCard} ${folded ? "is-folded" : ""}`}
       ref={rail}
       style={ownTop ? { paddingTop: 0 } : undefined}
+      aria-label={settingsOn ? t("settings.title") : undefined}
       inert={folded && !peek}
       aria-hidden={folded && !peek}
       onMouseEnter={folded ? () => peekRail(true) : undefined}
       onMouseLeave={folded ? () => peekRail(false) : undefined}
-      // biome-ignore lint/a11y/noNoninteractiveTabindex: the rail takes the TUI sidebar's keys while focused
-      tabIndex={0}
-      onKeyDown={(e) => pickEscape(e) || keys.onKeyDown(e)}
+      tabIndex={settingsOn ? undefined : 0}
+      onKeyDown={settingsOn ? blurSettingsField : (e) => pickEscape(e) || keys.onKeyDown(e)}
     >
-      {narrow ? (
-        phoneBars ? (
-          <ThemeSlot
-            slot="phone.listHeader"
-            data={{
-              ...phoneBars,
-              query: filters.search.active ? filters.search.query : "",
-              onSearch: (query) => filters.setSearch((s) => ({ ...s, active: query !== "", query })),
-            }}
-            fallback={head}
-          />
-        ) : (
-          head
-        )
-      ) : ownHead ? (
-        <RailHeaderSlot
-          model={model}
-          statusFilter={statusFilter}
-          taskCount={allTasks.length + remoteTasks.length}
-          unreadCount={unread}
-          query={filters.search.active ? filters.search.query : ""}
-          onSearch={(query) => filters.setSearch((s) => ({ ...s, active: query !== "", query }))}
-          onOpenInbox={openInbox}
-          fallback={head}
-        />
+      {settingsOn ? (
+        <SettingsRail section={settingsOpen.section} onClose={closeSettings} />
       ) : (
-        head
-      )}
-      {narrow && (
-        <div className="-mt-1 flex items-center gap-2 px-4 pb-2 empty:hidden">
-          <UpdateChip />
-          <RefreshRoveButton client={model.client} />
-        </div>
-      )}
-      {narrow && payload && <PhoneRailNote model={model} />}
-      {moving && (
-        <div className={`${RAIL_SEARCH} mono`}>
-          <span className="text-accent">{tc("tasks", "moveChip").trim()}</span>
-          <span className="keys-only ml-1.5 text-muted">
-            <Legend text={t("taskops.moveHint")} />
-          </span>
-        </div>
-      )}
-      {filters.search.active && (
-        <SearchChip
-          query={filters.search.query}
-          count={`${stops(rows).length}/${total}`}
-          onChange={(query) => filters.setSearch((s) => ({ ...s, query }))}
-        />
-      )}
-      {!narrow && !ownHead && <PageNav model={model} />}
-      <div data-rail-body className={railBody(dragging !== null)} {...drag.body} onPointerDownCapture={keys.onPress}>
-        {payload && tasks.length + remoteTasks.length + launches.length === 0 && narrow && (
-          <WelcomePane model={model} />
-        )}
-        {payload && tasks.length + remoteTasks.length + launches.length === 0 && !narrow && (
-          <p className={RAIL_EMPTY}>{t("rail.empty")}</p>
-        )}
-        {recent && <RecentRow title={recent.title} />}
-        <LaunchRows launches={launches} narrow={narrow} />
-        {rows.map((row, i) =>
-          row.kind === "round" ? (
-            <RoundRowView
-              key={row.id}
-              row={row}
-              guides={row.depth > 1 ? treeGuides(rows, i) : undefined}
-              repo={byState && row.depth === 1 ? rowRepo(row.tasks[0]) : undefined}
-              cursor={row.id === keys.cursor}
-              place={place(row)}
-              onClick={() => keys.setCursor(row.id)}
+        <>
+          <RailHead
+            model={model}
+            narrow={narrow}
+            ownHead={ownHead}
+            phoneBars={phoneBars}
+            statusFilter={statusFilter}
+            taskCount={allTasks.length + remoteTasks.length}
+            unread={unread}
+            query={filters.search.active ? filters.search.query : ""}
+            onSearch={(query) => filters.setSearch((s) => ({ ...s, active: query !== "", query }))}
+            onOpenInbox={openInbox}
+          />
+          {narrow && (
+            <div className="-mt-1 flex items-center gap-2 px-4 pb-2 empty:hidden">
+              <UpdateChip />
+              <RefreshRoveButton client={model.client} />
+            </div>
+          )}
+          {narrow && payload && <PhoneRailNote model={model} />}
+          {moving && (
+            <div className={`${RAIL_SEARCH} mono`}>
+              <span className="text-accent">{tc("tasks", "moveChip").trim()}</span>
+              <span className="keys-only ml-1.5 text-muted">
+                <Legend text={t("taskops.moveHint")} />
+              </span>
+            </div>
+          )}
+          {filters.search.active && (
+            <SearchChip
+              query={filters.search.query}
+              count={`${stops(rows).length}/${total}`}
+              onChange={(query) => filters.setSearch((s) => ({ ...s, query }))}
             />
-          ) : row.kind === "pane" ? (
-            <PaneRowView
-              key={row.id}
-              selectedTabId={row.task.id === activeTaskId ? selection.tabId : null}
-              row={row}
-              guides={treeGuides(rows, i)}
-              cursor={row.id === keys.cursor}
-              place={place(row)}
-              onClick={() => {
-                keys.setCursor(row.id)
-                openPane(model, row)
-                enterWorkspace()
-              }}
-              onMenu={(e) => {
-                keys.setCursor(row.id)
-                openMenu(e, paneEdits(model, row.task.id, row.tab, row.leaf))
-              }}
-            />
-          ) : (
-            <Row
-              key={row.id}
-              row={row}
-              guides={row.kind === "task" && row.depth > 1 ? treeGuides(rows, i) : undefined}
-              cloud={rowCloud(row, machines, words)}
-              repo={byState && row.kind === "task" && row.depth === 1 ? rowRepo(row.task) : undefined}
-              tabs={row.kind === "task" ? tabs[row.task.id] : undefined}
-              engineIcon={row.kind === "task" ? engineIcons.get(row.task.engine?.id ?? "") : undefined}
-              selected={row.id === activeTaskId}
-              cursor={row.id === keys.cursor && dragging === null}
-              stale={row.machine !== undefined && offline.has(row.machine)}
-              collapsed={(row.kind === "project" || row.kind === "state") && filters.collapsed.has(row.id)}
-              count={groupCounts.get(row.id)}
-              drag={drag.props(row)}
-              swipe={
-                narrow && row.kind === "task" && row.machine === undefined && !row.task.archived
-                  ? rowSwipe(model, row.task)
-                  : undefined
-              }
-              dragging={dragging === row.id}
-              place={place(row)}
-              onNewTask={
-                row.kind === "project" ? (row.noProject ? startNewUngrouped : handlersFor(row.id).onNewTask) : undefined
-              }
-              moving={
-                picked.has(row.id) ||
-                (moving && row.machine === undefined && row.kind !== "project" && row.id === keys.cursor)
-              }
-              prTasks={
-                row.kind === "task" && row.fold?.collapsed
-                  ? [row.task, ...row.fold.descendantIds.flatMap((id) => byId.get(id) ?? [])]
-                  : undefined
-              }
-              rollup={
-                row.kind === "task" && row.fold?.collapsed
-                  ? mostUrgentStatus([row.task, ...row.fold.descendantIds.flatMap((id) => byId.get(id) ?? [])])
-                  : undefined
-              }
-              onToggleFold={handlersFor(row.id).onToggleFold}
-              onClick={handlersFor(row.id).onClick}
-              onMenu={handlersFor(row.id).onMenu}
-            />
-          ),
-        )}
-      </div>
-      <RailFoot model={model} narrow={narrow} onSettings={openSettings} inbox={inbox} />
+          )}
+          {!narrow && !ownHead && <PageNav model={model} />}
+          <div
+            ref={bodyRef}
+            data-rail-body
+            className={railBody(dragging !== null)}
+            {...drag.body}
+            onScroll={(e) => {
+              savedScroll.current = e.currentTarget.scrollTop
+            }}
+            onPointerDownCapture={keys.onPress}
+          >
+            {payload && tasks.length + remoteTasks.length + launches.length === 0 && narrow && (
+              <WelcomePane model={model} />
+            )}
+            {payload && tasks.length + remoteTasks.length + launches.length === 0 && !narrow && (
+              <p className={RAIL_EMPTY}>{t("rail.empty")}</p>
+            )}
+            {recent && <RecentRow title={recent.title} />}
+            <LaunchRows launches={launches} narrow={narrow} />
+            {rows.map((row, i) =>
+              row.kind === "round" ? (
+                <RoundRowView
+                  key={row.id}
+                  row={row}
+                  guides={row.depth > 1 ? treeGuides(rows, i) : undefined}
+                  repo={byState && row.depth === 1 ? rowRepo(row.tasks[0]) : undefined}
+                  cursor={row.id === keys.cursor}
+                  place={place(row)}
+                  onClick={() => keys.setCursor(row.id)}
+                />
+              ) : row.kind === "pane" ? (
+                <PaneRowView
+                  key={row.id}
+                  selectedTabId={row.task.id === activeTaskId ? selection.tabId : null}
+                  row={row}
+                  guides={treeGuides(rows, i)}
+                  cursor={row.id === keys.cursor}
+                  place={place(row)}
+                  onClick={() => {
+                    keys.setCursor(row.id)
+                    openPane(model, row)
+                    enterWorkspace()
+                  }}
+                  onMenu={(e) => {
+                    keys.setCursor(row.id)
+                    openMenu(e, paneEdits(model, row.task.id, row.tab, row.leaf))
+                  }}
+                />
+              ) : (
+                <Row
+                  key={row.id}
+                  row={row}
+                  guides={row.kind === "task" && row.depth > 1 ? treeGuides(rows, i) : undefined}
+                  cloud={rowCloud(row, machines, words)}
+                  repo={byState && row.kind === "task" && row.depth === 1 ? rowRepo(row.task) : undefined}
+                  tabs={row.kind === "task" ? tabs[row.task.id] : undefined}
+                  engineIcon={row.kind === "task" ? engineIcons.get(row.task.engine?.id ?? "") : undefined}
+                  selected={row.id === activeTaskId}
+                  cursor={row.id === keys.cursor && dragging === null}
+                  stale={row.machine !== undefined && offline.has(row.machine)}
+                  collapsed={(row.kind === "project" || row.kind === "state") && filters.collapsed.has(row.id)}
+                  count={groupCounts.get(row.id)}
+                  drag={drag.props(row)}
+                  swipe={
+                    narrow && row.kind === "task" && row.machine === undefined && !row.task.archived
+                      ? rowSwipe(model, row.task)
+                      : undefined
+                  }
+                  dragging={dragging === row.id}
+                  place={place(row)}
+                  onNewTask={
+                    row.kind === "project"
+                      ? row.noProject
+                        ? startNewUngrouped
+                        : handlersFor(row.id).onNewTask
+                      : undefined
+                  }
+                  moving={
+                    picked.has(row.id) ||
+                    (moving && row.machine === undefined && row.kind !== "project" && row.id === keys.cursor)
+                  }
+                  prTasks={
+                    row.kind === "task" && row.fold?.collapsed
+                      ? [row.task, ...row.fold.descendantIds.flatMap((id) => byId.get(id) ?? [])]
+                      : undefined
+                  }
+                  rollup={
+                    row.kind === "task" && row.fold?.collapsed
+                      ? mostUrgentStatus([row.task, ...row.fold.descendantIds.flatMap((id) => byId.get(id) ?? [])])
+                      : undefined
+                  }
+                  onToggleFold={handlersFor(row.id).onToggleFold}
+                  onClick={handlersFor(row.id).onClick}
+                  onMenu={handlersFor(row.id).onMenu}
+                />
+              ),
+            )}
+          </div>
+          <RailFoot model={model} narrow={narrow} onSettings={openSettings} inbox={inbox} />
+        </>
+      )}
       {!narrow && !folded && <RailGrip rail={rail} />}
     </nav>
   )
+  if (settingsOn && pack?.manifest.slots?.["rail.frame"]) return nav
   return (
     <ThemeSlot
       slot="rail.frame"
