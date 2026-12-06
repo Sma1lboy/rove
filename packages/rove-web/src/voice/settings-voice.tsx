@@ -7,6 +7,7 @@ import { Button } from "../ui/button.tsx"
 import { FIELD_LABEL } from "../ui/form.ts"
 import { SETTINGS_ACTIONS, SETTINGS_FIELD, SETTINGS_INPUT, SETTINGS_STATUS, SETTINGS_VALUE } from "../ui/settings.ts"
 import { setVoiceAvailable } from "./dictation-button.tsx"
+import { ThisBrowserRow } from "./this-browser-row.tsx"
 
 const POLL_MS = 2000
 
@@ -145,6 +146,7 @@ export function VoiceSection({ client }: { client: BridgeClient }) {
           }))}
           onPick={pick}
         />
+        <ThisBrowserRow available={status.available === true} />
       </Group>
       {(shown === "local" || setup.localInstalled || installing) && (
         <Group title={t("voice.setup.backend.local")}>

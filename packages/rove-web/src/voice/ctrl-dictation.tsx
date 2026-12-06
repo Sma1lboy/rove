@@ -3,7 +3,6 @@ import { useEffect, useRef, useState } from "react"
 import { createPortal } from "react-dom"
 import type { BridgeClient } from "../bridge.ts"
 import { t, useLocale } from "../i18n/index.ts"
-import { isTouch } from "../key-hints.ts"
 import { useStore } from "../store.ts"
 import { toast } from "../ui.ts"
 import { Button } from "../ui/button.tsx"
@@ -13,6 +12,7 @@ import { words } from "../ui/term-composer.tsx"
 import { DICTATE_CODE as CODE, DICTATE_LABEL as KEY_LABEL, DICTATE_MAC as MAC } from "./dictate-key.ts"
 import { useVoiceHosted } from "./dictation-button.tsx"
 import { Dictation, type DictationResult } from "./dictation.ts"
+import { voiceTouch } from "./this-browser.ts"
 
 const HOLD_MS = 300
 const DOUBLE_TAP_MS = 400
@@ -106,7 +106,7 @@ export function CtrlDictation(props: {
   }, [view.error])
 
   useEffect(() => {
-    if (!active || hosted !== true || isTouch()) return
+    if (!active || hosted !== true || voiceTouch()) return
     let press: Press | null = null
     let lastTap = 0
     const begin = () => {
@@ -211,7 +211,8 @@ export function CtrlDictation(props: {
             <span className={`truncate text-meta ${recording ? "text-ink" : "text-muted"}`}>{heard}</span>
           </>
         ) : (
-          hosted === true && !isTouch() && <span className={PILL_HINT}>{t("voice.keyHint", { key: KEY_LABEL })}</span>
+          hosted === true &&
+          !voiceTouch() && <span className={PILL_HINT}>{t("voice.keyHint", { key: KEY_LABEL })}</span>
         )}
       </span>
     )
