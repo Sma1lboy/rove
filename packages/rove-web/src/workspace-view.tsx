@@ -76,7 +76,7 @@ export function Workspace({ model, narrow }: { model: AppModel; narrow: boolean 
   const chatPicked = useChatMode(task?.id, isBot(task))
   const chatSide = useStore(chatSidebar)
   const chatReadable = useChatReadable(model, task?.id)
-  const chatOn = chatPicked && chatReadable && !chatSide && !narrow && !!task
+  const chatOn = chatPicked && (chatReadable || (isBot(task) && !tabsKnown)) && !chatSide && !narrow && !!task
   const selectedTab = tabs.find((tab) => tab.id === selection.tabId)
   const tabKind = task && selectedTab ? task.tabStatus?.[selectedTab.id]?.kind : undefined
   const chatKeys = tabKind === "running" || tabKind === "needs-input"
