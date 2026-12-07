@@ -139,6 +139,9 @@ export async function runRepoSubcommand(args: readonly string[]): Promise<void> 
         console.log(`  ${`${source.rel}:`.padEnd(22)}${describeSource(group, index)}`)
       })
     }
+    const { readBranchPrefix } = await import("@sma1lboy/rove-core/orchestrator/branch-prefix.ts")
+    const prefix = readBranchPrefix(repo)
+    console.log(`  ${".rove/branch-prefix:".padEnd(22)}${prefix ? `"${prefix}"` : "(none)"}`)
     console.log(`  override initScript:  ${override.initScript ? quotePreview(override.initScript) : "(unset)"}`)
     console.log(`  override initPrompt:  ${override.initPrompt ? quotePreview(override.initPrompt) : "(unset)"}`)
     return

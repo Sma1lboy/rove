@@ -21,7 +21,8 @@ import { type TaskTodo, type TodoOp, applyTodoOps, checkNotes } from "@sma1lboy/
 import { childrenOf, lineageRootId, subtreeIds } from "@sma1lboy/rove-daemon/task-tree"
 import { workspaceCapabilities } from "@sma1lboy/rove-daemon/workspace"
 import { samePrStatus } from "../monitor/pr-status.ts"
-import { deriveConventionBranch, inferBranchStyle, uniqueBranchName } from "./branch-style.ts"
+import { deriveRepoBranch, readBranchPrefix, stripBranchPrefix } from "./branch-prefix.ts"
+import { uniqueBranchName } from "./branch-style.ts"
 import {
   IllegalTransitionError,
   REMOTE_PARENT_UNSUPPORTED_CODE,
@@ -61,10 +62,11 @@ export class TaskEditor {
 
   private async followBranchToTitle(taskBefore: Task, newTitle: string): Promise<void> {
     if (!workspaceCapabilities(taskBefore).ownsBranch || !taskBefore.worktreePath) return
-    if (!isPlaceholderDerivedBranch(taskBefore.branch, taskBefore.id)) return
+    const prefix = readBranchPrefix(taskBefore.repo)
+    if (!isPlaceholderDerivedBranch(stripBranchPrefix(prefix, taskBefore.branch), taskBefore.id)) return
     try {
       const names = await this.worktrees.listBranchNames(taskBefore.repo)
-      const base = deriveConventionBranch(newTitle, inferBranchStyle(names), taskBefore.id)
+      const base = deriveRepoBranch(taskBefore.repo, newTitle, names, taskBefore.id)
       if (base === taskBefore.branch) return
       if (await this.worktrees.branchHasUpstream(taskBefore.worktreePath, taskBefore.branch)) return
       const taken = new Set(names.filter((n) => n !== taskBefore.branch))
