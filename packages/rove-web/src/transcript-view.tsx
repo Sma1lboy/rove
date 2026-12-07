@@ -232,7 +232,7 @@ export function TranscriptView({
 
   const ready = state.kind === "ready" ? state : null
   const entries = useMemo(
-    () => foldToolRuns((ready?.transcript.entries ?? []).filter((e) => !botHidden(e))),
+    () => foldToolRuns(ready?.transcript.entries ?? []).filter((e) => !botHidden(e)),
     [ready?.transcript],
   )
   const failed = ready?.transcript.failed ?? new Set<string>()
