@@ -49,6 +49,8 @@ export const ENGINES = {
     ["Hermes", "hermes"],
     ["Kilo", "kilo"],
     ["MastraCode", "mastracode"],
+    ["Qwen Code", "qwen"],
+    ["CodeBuddy Code", "codebuddy"],
   ],
 } as const
 

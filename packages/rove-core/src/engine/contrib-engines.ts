@@ -10,6 +10,7 @@ import {
   AMP_ICON,
   ANTIGRAVITY_ICON,
   CLINE_ICON,
+  CODEBUDDY_ICON,
   CURSOR_ICON,
   DEVIN_ICON,
   DROID_ICON,
@@ -20,6 +21,7 @@ import {
   KIRO_ICON,
   OPENCODE_ICON,
   QODER_ICON,
+  QWEN_ICON,
 } from "./engine-icons.ts"
 import { CONTRIB_ENGINE_SPECS, type ContribEngineSpec, isContribEngine } from "./engine-spec.ts"
 import { GrokHookAdapter, grokConfigDir } from "./grok-local/hook-adapter.ts"
@@ -111,11 +113,13 @@ export const CONTRIB_ENGINES: Record<string, ContribEngineSpec> = {
   mastracode: { ...S.mastracode!, createHookAdapter: () => new MastracodeHookAdapter() },
   qwen: {
     ...S.qwen!,
+    icon: QWEN_ICON,
     createHookAdapter: () => new ClaudeStyleHookAdapter("qwen", () => claudeStyleConfigDir("QWEN_HOME", ".qwen")),
     skillsDir: () => skillsDirUnder(claudeStyleConfigDir("QWEN_HOME", ".qwen")),
   },
   codebuddy: {
     ...S.codebuddy!,
+    icon: CODEBUDDY_ICON,
     createHookAdapter: () =>
       new ClaudeStyleHookAdapter("codebuddy", () => claudeStyleConfigDir("CODEBUDDY_CONFIG_DIR", ".codebuddy")),
     skillsDir: () => skillsDirUnder(claudeStyleConfigDir("CODEBUDDY_CONFIG_DIR", ".codebuddy")),
