@@ -57,8 +57,8 @@ export function StatusDots({ status }: { status: RowStatus | undefined }) {
   return <Dots key={look} look={look} tone={tone} since={status?.since ?? 0} />
 }
 
-export function LookDots({ look }: { look: DotLook }) {
-  return <Dots key={look} look={look} tone={LOOK_TONE[look]} since={0} />
+export function LookDots({ look, animate = false }: { look: DotLook; animate?: boolean }) {
+  return <Dots key={look} look={look} tone={LOOK_TONE[look]} since={animate ? Date.now() : 0} />
 }
 
 const DOT_TONE = (tone: Tone): string => (tone === "muted" ? "text-muted" : tone === "ink" ? "text-ink" : TONE[tone])
