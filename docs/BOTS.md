@@ -74,7 +74,7 @@ Bots sit in their own **Bots** group at the top of the session list, each with a
 
 ### Its face
 
-A bot's face shows what it is doing: idle, working, waiting on you, or done with something you have not looked at yet. The Rove bot is the orange-haired character. Every other bot's face is built in the New bot dialog, and changed later under **Face** in the Bot panel, from a hairstyle, a hair colour and extras such as glasses or headphones.
+A bot's face shows what it is doing: idle, working, waiting on you, or done with something you have not looked at yet. The Rove bot is the orange-haired character. Every other bot's face is built in the New bot dialog, and changed later with **Change look** in the bot's right-click menu in the sidebar, from a hairstyle, a hair colour and extras such as glasses or headphones.
 
 A bot can also bring its own picture. Put `avatar/idle.svg` (or `.png`, `.webp`, `.gif`, `.jpg`; under 512 KB) in the bot's home and Rove shows it, moving it a little for working, waiting and done. `avatar/working.*`, `avatar/waiting.*` and `avatar/done.*` replace that motion with pictures of their own. An SVG may carry its own CSS animation. The Rove bot knows this layout: ask it to draw a face for itself or for another bot.
 

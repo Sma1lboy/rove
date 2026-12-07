@@ -1,8 +1,14 @@
+import type { TaskRow } from "rove-bridge/protocol"
 import { BotAvatar } from "./bot-avatar.tsx"
-import { ACCS, type BotLook, HAIRS, HAIR_COLORS } from "./bots.ts"
+import { ACCS, type BotLook, HAIRS, HAIR_COLORS, botFaces, loadBotFace } from "./bots.ts"
+import { DialogShell } from "./dialogs.tsx"
 import { t } from "./i18n/index.ts"
-import { BOT_HEAD, BOT_LOOK, BOT_LOOK_ROW, botLookPart, botLookSwatch } from "./ui/bot.ts"
+import type { AppModel } from "./model.ts"
+import { useStore } from "./store.ts"
+import { closeDialog, dialog, toast } from "./ui.ts"
+import { BOT_AVATAR_NEW, BOT_EMPTY, BOT_HEAD, BOT_LOOK, BOT_LOOK_ROW, botLookPart, botLookSwatch } from "./ui/bot.ts"
 import { Button } from "./ui/button.tsx"
+import { DIALOG_BODY } from "./ui/overlay.ts"
 
 const NOBODY = { repo: "" }
 export const FIRST_LOOK: BotLook = { hair: "short", color: HAIR_COLORS[0] }
@@ -58,4 +64,34 @@ export function BotLookPicker(props: { look: BotLook | null; onChange: (look: Bo
       </div>
     </div>
   )
+}
+
+function BotLookDialog({ model, task }: { model: AppModel; task: TaskRow }) {
+  const face = useStore(botFaces)[task.id]
+  const setLook = (look: BotLook): void => {
+    botFaces.set({ ...botFaces.get(), [task.id]: { images: face?.images ?? {}, look } })
+    model.client
+      .request("bots.lookSet" as never, { taskId: task.id, look })
+      .catch((err) => toast(err instanceof Error ? err.message : String(err)))
+  }
+  return (
+    <DialogShell title={t("bots.faceEdit")}>
+      <div className={DIALOG_BODY}>
+        <BotAvatar task={task} className={BOT_AVATAR_NEW} />
+        {face?.images.idle ? (
+          <p className={BOT_EMPTY}>{t("bots.faceOwn")}</p>
+        ) : (
+          <BotLookPicker look={face?.look ?? null} onChange={setLook} />
+        )}
+        <Button variant="filled" className="self-end" onClick={closeDialog}>
+          {t("dialog.close")}
+        </Button>
+      </div>
+    </DialogShell>
+  )
+}
+
+export function openBotLook(model: AppModel, task: TaskRow): void {
+  void loadBotFace(model, task.id)
+  dialog.set(<BotLookDialog model={model} task={task} />)
 }

@@ -1,5 +1,7 @@
 import { legendCap } from "@sma1lboy/rove-client/keys/help-groups.ts"
 import type { TabRow, TaskRow } from "rove-bridge/protocol"
+import { openBotLook } from "./bot-look.tsx"
+import { isBot, isRoveBot } from "./bots.ts"
 import { ContinueChatDialog } from "./continue-chat-dialog.tsx"
 import { ChoiceDialog, ConfirmDialog, TextDialog } from "./dialogs.tsx"
 import { openChangeEngine } from "./engine-dialog.tsx"
@@ -171,6 +173,8 @@ export function taskMenu(model: AppModel, task: TaskRow, tab: TabRow | null): Me
     items.push(...splitMenu(model, task.id, tab))
   }
 
+  if (isBot(task) && !isRoveBot(task))
+    items.push({ label: t("bots.faceEdit"), section: "open", run: () => openBotLook(model, task) })
   items.push({
     label: t("menu.newChat"),
     section: "open",
