@@ -46,4 +46,5 @@ Commit these optional files under `<repo>/.rove/` (they override `rove repo set`
 - **`.rove/init.sh`:** Runs once in each new worktree before the engine starts (for example `bun install`).
 - **`.rove/init-prompt.md`:** Sent as the engine's first message (must be non-empty).
 - **`.rove/teardown.sh`:** Best-effort cleanup (60-second limit) run right before Rove removes a worktree.
+- **`.rove/branch-prefix`:** One line prepended to every branch name Rove derives in this repo (for example `jc/`); see [Worktrees](./WORKTREES.md).
 - **`.rove/pr-instructions.md`:** Prompt template for the PR action (`{{branch}}`, `{{targetBranch}}`, `{{dirtyCountSentence}}`, `{{upstreamSentence}}`).
