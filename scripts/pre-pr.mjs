@@ -24,6 +24,7 @@ import {
   touchedAreas,
   untaggedChangesets,
 } from "./pre-pr-checks.mjs"
+import { buildRoveFastTestJob } from "./pre-pr-rove-tests.mjs"
 import { WINDOWS_HARNESS, buildHeavyJobs, createPool, pool } from "./pre-pr-suites.mjs"
 import { runTypecheck } from "./pre-pr-typecheck.mjs"
 import { cacheSummary, watchPrePr } from "./pre-pr-watch.mjs"
@@ -149,6 +150,7 @@ const SCRIPT_TESTS = [
   "scripts/strip-rove-session-env.test.mjs",
   "scripts/ui-evidence.test.mjs",
   "scripts/pre-pr.test.mjs",
+  "scripts/pre-pr-rove-tests.test.mjs",
   "scripts/pre-pr-cache.test.mjs",
   "scripts/pre-pr-typecheck.test.mjs",
   "scripts/web-ui-gate.test.mjs",
@@ -251,8 +253,9 @@ function fastJobs(touched, includeAlways = true, cache = null) {
         bun(["x", "vitest", "run", "test/architecture"], ROVE),
       ]),
     )
-  if (touchedAreas(touched).docs)
-    jobs.push(job("docs site build", [bun(["run", "--filter", "@sma1lboy/rove-docs", "build"])]))
+  const roveJob = buildRoveFastTestJob({ root: ROOT, roveDir: ROVE, touched, bun, cache, cachedJob })
+  if (roveJob) jobs.push(roveJob)
+  if (touchedAreas(touched).docs) jobs.push(job("docs site build", [bun(["run", "--filter", "@sma1lboy/rove-docs", "build"])]))
   return jobs
 }
 
@@ -475,7 +478,7 @@ async function main() {
     if (opts.full) for (const note of skippedNotes(touched)) console.log(`skip ${note}`)
     else
       console.log(
-        "fast tier: unit, render, behavior, visual and the cross-OS suites run on main's batch and before release (--full runs them here)",
+        "fast tier: affected rove tests ran here; full unit/socket run in PR unit-gate, render/behavior/visual/cross-OS run on main's batch and before release (--full runs them here)",
       )
   }
   finish()

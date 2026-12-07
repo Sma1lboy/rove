@@ -89,7 +89,7 @@ jobs:
         run: bun run lint
 
       - name: Mod scanner and pre-pr tests
-        run: node --test scripts/scan-mods.test.mjs scripts/pre-pr.test.mjs
+        run: node --test scripts/scan-mods.test.mjs scripts/pre-pr.test.mjs scripts/pre-pr-rove-tests.test.mjs
 
       - name: No silent catch handlers in the TUI
         # Under an alternate screen a bare `console.error` in a catch reaches
@@ -140,7 +140,9 @@ jobs:
     #
     # Four ways, not eight: at ~23s a shard the fixed cost (checkout + install,
     # ~10s warm) starts to dominate, so more slices buy less each time.
-    if: github.event_name != 'pull_request' || github.event.pull_request.author_association != 'OWNER'
+    # Pull requests (owner and external alike) run unit-tests in unit-gate.yml;
+    # ci.yml keeps running them on main's scheduled batch and pre-release dispatches.
+    if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -170,7 +172,9 @@ jobs:
     # The socket suite (test/daemon) drove a real daemon + PTY host over unix
     # sockets and ran ONLY in release.yml: a PR could break the daemon protocol
     # and every gate still went green. Two shards (~45s locally at 4 workers).
-    if: github.event_name != 'pull_request' || github.event.pull_request.author_association != 'OWNER'
+    # Pull requests (owner and external alike) run daemon-tests in unit-gate.yml;
+    # ci.yml keeps running them on main's scheduled batch and pre-release dispatches.
+    if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
