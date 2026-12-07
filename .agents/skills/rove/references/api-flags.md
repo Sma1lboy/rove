@@ -95,6 +95,7 @@ deliveries          --task-id(REQ) --limit
 should-run          --task-id(REQ) --tab
 gates               --repo --task-id --status{open|answered|withdrawn|all}(open)
 page-list           --task-id
+bots                (none)
 github-status       (none)
 ```
 <!-- generated:end -->
@@ -279,6 +280,7 @@ update          --task-id --task-ids <a,b,c> --title --tab --branch --parent --p
                 --report-branch --report-pr --report-summary --progress
 theme-import    --list --terminal{ghostty|kitty|alacritty|wezterm} --name --force
                 --no-switch
+bot-create      --name --id --engine --prompt --template{rove} --hello --no-hello
 todo            --task-id --add --check --uncheck --edit --text --remove --notes
                 --clear-notes
 land            --task-id(REQ) --dry-run --strategy{merge|squash}(merge) --delete-branch

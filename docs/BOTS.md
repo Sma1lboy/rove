@@ -16,10 +16,13 @@ From a shell:
 
 ```bash
 rove bot create "Butler"
-rove bot open butler
 ```
 
-`create` writes the bot's home, `~/.rove/bots/butler/`. `open` gives it a pinned session in that directory and prints the session's task id. Running `open` again prints the same id; if the session was deleted, it makes a new one.
+`create` writes the bot's home, `~/.rove/bots/butler/`, gives it a pinned session in that directory, sends it its first message and prints the session's task id. The bot greets you and asks what you want its help with, as it does from the dialog; you do not send anything to start it. `--no-hello` skips the first message and leaves the bot waiting for yours.
+
+`rove bot open butler` prints the task id again; if the session was deleted, it makes a new one.
+
+An agent or a script does the same with `rove api bot-create --name "Butler"`, which returns `{ bot, home, taskId, created, greeted }`. `--prompt TEXT` says what the bot is for, `--hello TEXT` replaces the first message, and `--template rove` adds the Rove bot. `rove api bots` lists the bots on the machine.
 
 Talk to it from the session's tab in Rove, or from a shell:
 

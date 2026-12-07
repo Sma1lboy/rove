@@ -38,4 +38,5 @@ Key modes and flags:
   - `--progress TEXT`: passive ≤300-char status line shown in `context` (`''` clears).
 - `pr-attach --url URL|N [--task-id ID]`: attaches a GitHub PR URL or number to a session (keeps newest 20).
 - `todo [--task-id ID] [--add TEXT] [--check ID] [--uncheck ID] [--edit ID --text T] [--remove ID] [--notes TEXT | --clear-notes]`: reads or updates session checklist (`≤100` items, `≤500` chars) and notes (`≤20,000` chars).
+- `bot-create --name NAME [--id ID] [--engine ENGINE] [--prompt TEXT] [--template rove] [--hello TEXT] [--no-hello]`: makes a bot, opens its pinned session and sends its first message, so it greets the owner without a `send`; returns `{ bot, home, taskId, created, greeted }` ([Bots](./BOTS.md)). `bots` *(offline)* lists them.
 - `theme-import [--list] [--terminal ghostty|kitty|alacritty|wezterm] [--name NAME] [--force] [--no-switch]` *(offline)*: imports a local terminal color scheme into `~/.rove/themes/` and switches to it unless `--no-switch` ([Themes](./themes.md)).
