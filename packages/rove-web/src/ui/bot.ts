@@ -37,3 +37,34 @@ export const BOT_FILE_EDIT =
 export const BOT_FILE_ACTIONS = "flex justify-end gap-1.5"
 export const BOT_FILE_NAME = "font-mono text-meta text-ink"
 export const BOT_FILE_BODY = "m-0 line-clamp-3 whitespace-pre-wrap text-meta text-muted"
+
+export const BOT_FACE = "relative inline-block"
+export const BOT_FACE_BODY = "absolute inset-0 origin-[50%_85%]"
+export const BOT_FACE_LAYER = "absolute inset-0 size-full object-contain"
+export const BOT_FACE_HAIR = "absolute inset-0 isolate"
+export const BOT_FACE_SHADE = `${BOT_FACE_LAYER} mix-blend-multiply brightness-[1.75]`
+export const BOT_FACE_BADGE =
+  "absolute right-0 top-0 grid size-[38%] place-items-center rounded-full border-[1.5px] border-white shadow-[0_0_0_1px_#111]"
+export const BOT_FACE_ICON = "size-[72%]"
+const FACE_MOTION = {
+  idle: "",
+  working: "motion-safe:animate-bot-work",
+  waiting: "motion-safe:animate-bot-wait",
+  done: "motion-safe:animate-bot-done",
+} as const
+const FACE_BADGE = {
+  idle: "",
+  working: "bg-[#c9ccd3] text-[#111]",
+  waiting: "bg-[#f5c400] text-[#111]",
+  done: "bg-[#19b24b] text-white",
+} as const
+export const botFaceMotion = (action: keyof typeof FACE_MOTION): string => FACE_MOTION[action]
+export const botFaceBadge = (action: keyof typeof FACE_BADGE): string => FACE_BADGE[action]
+
+export const BOT_LOOK = "flex flex-col gap-2"
+export const BOT_LOOK_ON = "border-line-active bg-menu"
+export const BOT_LOOK_ROW = "flex flex-wrap items-center gap-1.5"
+export const botLookPart = (on: boolean): string =>
+  `size-11 flex-none rounded-md bg-surface p-0.5 ${on ? "outline-2 outline-line-active" : "outline-1 outline-line"}`
+export const botLookSwatch = (on: boolean): string =>
+  `size-6 flex-none rounded-full ${on ? "outline-2 outline-offset-2 outline-line-active" : "outline-1 outline-line"}`

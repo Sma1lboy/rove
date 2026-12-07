@@ -2,7 +2,7 @@ import { afterEach, expect, test } from "bun:test"
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { createBot, getBot, readBotFile, updateBot } from "@sma1lboy/rove-core/bots/store.ts"
+import { botHome, createBot, getBot, readBotFile, updateBot } from "@sma1lboy/rove-core/bots/store.ts"
 import { chatDeps, chatOps } from "../src/ops/chat.ts"
 import { fakeApi } from "./task-ops-harness.ts"
 
@@ -35,6 +35,19 @@ test("a bot's soul and memory are read and saved through its session, and no oth
 
   await expect(run("bots.fileSave", { taskId: "T-BOT", file: "AGENTS.md", text: "x" })).rejects.toThrow("file must be")
   await expect(run("bots.files", { taskId: "T-OTHER" })).rejects.toThrow("not a bot's session")
+
+  expect(await run("bots.avatar", { taskId: "T-BOT" })).toEqual({ id: "alfred", images: {} })
+  await run("bots.lookSet", { taskId: "T-BOT", look: { hair: "bob", color: "#f58a4b", acc: ["glasses"] } })
+  mkdirSync(join(botHome("alfred"), "avatar"))
+  writeFileSync(join(botHome("alfred"), "avatar", "idle.svg"), "<svg/>")
+  expect(await run("bots.avatar", { taskId: "T-BOT" })).toEqual({
+    id: "alfred",
+    images: { idle: `data:image/svg+xml;base64,${Buffer.from("<svg/>").toString("base64")}` },
+    look: { hair: "bob", color: "#f58a4b", acc: ["glasses"] },
+  })
+  await expect(run("bots.lookSet", { taskId: "T-BOT", look: { hair: "../x" } })).rejects.toThrow("look: bad hair")
+  await run("bots.lookSet", { taskId: "T-BOT", look: null })
+  expect(getBot("alfred")?.look).toBeUndefined()
 })
 
 test("bots.create makes a bot from a name and a purpose, opens its session and greets it once", async () => {

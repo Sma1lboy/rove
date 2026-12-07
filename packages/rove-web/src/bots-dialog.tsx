@@ -1,5 +1,7 @@
 import { useState } from "react"
-import { BOT_WAKE, botAvatar, isBot } from "./bots.ts"
+import { BotAvatar } from "./bot-avatar.tsx"
+import { BotLookPicker } from "./bot-look.tsx"
+import { BOT_WAKE, type BotLook, isBot, loadBotFace } from "./bots.ts"
 import { DialogActions, DialogShell, useSubmit } from "./dialogs.tsx"
 import { t } from "./i18n/index.ts"
 import type { AppModel } from "./model.ts"
@@ -16,13 +18,15 @@ const ROVE_HOME = /[\\/]bots[\\/]rove$/
 function NewBotDialog({ model }: { model: AppModel }) {
   const hasRove = (useStore(model.tasks)?.tasks ?? []).some((task) => isBot(task) && ROVE_HOME.test(task.repo))
   const [name, setName] = useState("")
+  const [look, setLook] = useState<BotLook | null>(null)
   const { busy, error, submit } = useSubmit()
-  const create = (args: Record<string, string>, wake: string) =>
+  const create = (args: Record<string, unknown>, wake: string) =>
     submit(async () => {
       const { taskId } = await model.client.request<{ taskId: string }>("bots.create", {
         ...args,
         hello: `${BOT_WAKE}${wake}`,
       })
+      void loadBotFace(model, taskId)
       launchPanel(taskId, "bot")
       model.selectWhenListed(taskId)
     })
@@ -32,10 +36,14 @@ function NewBotDialog({ model }: { model: AppModel }) {
         className={DIALOG_BODY}
         onSubmit={(e) => {
           e.preventDefault()
-          if (name.trim() && !busy) void create({ name: name.trim() }, t("bots.wake"))
+          if (name.trim() && !busy) void create({ name: name.trim(), ...(look ? { look } : {}) }, t("bots.wake"))
         }}
       >
-        <img className={BOT_AVATAR_NEW} src={botAvatar({ repo: name.trim() })} alt="" />
+        <BotAvatar
+          task={{ repo: name.trim() }}
+          className={BOT_AVATAR_NEW}
+          {...(look ? { face: { images: {}, look } } : {})}
+        />
         <input
           className={`${INPUT} text-center`}
           aria-label={t("bots.name")}
@@ -46,9 +54,10 @@ function NewBotDialog({ model }: { model: AppModel }) {
           value={name}
           onChange={(e) => setName(e.target.value)}
         />
+        <BotLookPicker look={look} onChange={setLook} />
         {!hasRove && (
           <div className={BOT_CARD}>
-            <img className={BOT_AVATAR_ROW} src={botAvatar({ repo: "rove" })} alt="" />
+            <BotAvatar task={{ repo: "rove" }} className={BOT_AVATAR_ROW} />
             <span className={BOT_ROW_TEXT}>
               Rove
               <span className={BOT_ROW_SUB}>{t("bots.roveHint")}</span>

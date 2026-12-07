@@ -1,9 +1,9 @@
 import { en as tasksEn, zh as tasksZh } from "@sma1lboy/rove-core/i18n/messages/tasks.ts"
 import type { MouseEvent } from "react"
-import { memo, useCallback, useContext, useLayoutEffect, useMemo, useRef } from "react"
+import { memo, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef } from "react"
 import type { TaskRow, TasksPayload } from "rove-bridge/protocol"
 import { openNewBot } from "./bots-dialog.tsx"
-import { isBot, openAsks } from "./bots.ts"
+import { isBot, loadBotFace, openAsks } from "./bots.ts"
 import { useEngineIcons } from "./engine-icons.ts"
 import { t, useLocale } from "./i18n/index.ts"
 import { LaunchRows, useLaunches } from "./launches.tsx"
@@ -87,6 +87,13 @@ export const RailView = memo(function RailView({ model, narrow }: { model: AppMo
   useTermEngineNotice(model, payload?.tasks.length)
   const selection = useStore(model.selection)
   const allTasks = payload?.tasks ?? []
+  const botIds = allTasks
+    .filter(isBot)
+    .map((task) => task.id)
+    .join(",")
+  useEffect(() => {
+    for (const id of botIds ? botIds.split(",") : []) void loadBotFace(model, id)
+  }, [model, botIds])
   const statusFilter = useStatusFilter(allTasks)
   const tasks = statusFilter.filter
     ? allTasks.filter((task) => inStatusBucket(task, statusFilter.filter ?? ""))
