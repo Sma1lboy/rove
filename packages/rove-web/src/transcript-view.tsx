@@ -25,7 +25,7 @@ import { transcriptTarget } from "./transcript-focus.ts"
 import { ImageRef } from "./transcript-image.tsx"
 import { useLiveChat } from "./transcript-live.tsx"
 import { type TranscriptState, useChatPending, useTranscript } from "./transcript-load.ts"
-import { TaskTitlesFrom, Thinking, ToolRow, type TranscriptShow } from "./transcript-parts.tsx"
+import { NoticeRow, TaskTitlesFrom, Thinking, ToolRow, type TranscriptShow } from "./transcript-parts.tsx"
 import { toast } from "./ui.ts"
 import { Button } from "./ui/button.tsx"
 import { JumpToLatest } from "./ui/chat-composer.tsx"
@@ -99,20 +99,7 @@ function EntryView(props: {
       </div>
     )
   }
-  if (entry.notice) {
-    const { kind, status, summary, details } = entry.notice
-    return (
-      <details className={s.chatNoticeClass(props)} data-index={entry.index} data-tp-part="notice" data-status={status}>
-        <summary className={s.CHAT_NOTICE_HEAD}>
-          <span className={s.CHAT_NOTICE_KIND}>{kind}</span>
-          {status && <span className={s.chatNoticeStatus(status)}>{status}</span>}
-          <span className={s.CHAT_NOTICE_TEXT}>{summary}</span>
-          <span className={s.CHAT_WHEN}>{timeOf(entry.at)}</span>
-        </summary>
-        <pre className={s.CHAT_TOOL_FULL}>{details}</pre>
-      </details>
-    )
-  }
+  if (entry.notice) return <NoticeRow entry={entry} flash={props.flash} when={timeOf(entry.at)} />
   return (
     <article
       className={s.chatTurnClass({ ...props, role: entry.role })}
