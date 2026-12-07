@@ -1,7 +1,7 @@
 import { mkdtempSync, rmSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { ensureBotSession } from "@sma1lboy/rove-core/bots/session.ts"
+import { botCommand, ensureBotSession } from "@sma1lboy/rove-core/bots/session.ts"
 import { BOT_CONNECTOR, botHome, createBot, getBot } from "@sma1lboy/rove-core/bots/store.ts"
 import type { DaemonRpc } from "@sma1lboy/rove-core/client/daemon-session.ts"
 import { afterEach, beforeEach, describe, expect, it } from "vitest"
@@ -21,7 +21,7 @@ afterEach(() => {
   rmSync(home, { recursive: true, force: true })
 })
 
-function daemon(tasks: { id: string }[]) {
+function daemon(tasks: { id: string; command?: string; vendor?: string }[]) {
   const calls: [string, unknown][] = []
   const client = {
     request: async (name: string, payload?: unknown) => {
@@ -41,6 +41,7 @@ describe("ensureBotSession", () => {
     expect(await ensureBotSession(client, bot)).toBe("T-new")
     expect(calls).toEqual([
       ["task.openDir", { dir: botHome("butler"), title: "Butler", vendor: "codex" }],
+      ["task.setCommand", { taskId: "T-new", command: botCommand("codex"), vendor: "codex" }],
       ["task.pin", { taskId: "T-new", pinned: true }],
       ["task.connector", { taskId: "T-new", connector: BOT_CONNECTOR }],
     ])
@@ -49,9 +50,12 @@ describe("ensureBotSession", () => {
 
   it("keeps a live session and replaces a deleted one", async () => {
     createBot({ name: "Butler" })
-    const live = daemon([{ id: "T-old" }])
+    const live = daemon([{ id: "T-old", command: botCommand("claude"), vendor: "claude" }])
     expect(await ensureBotSession(live.client, { ...getBot("butler")!, taskId: "T-old" })).toBe("T-old")
     expect(live.calls.map(([name]) => name)).toEqual(["task.list"])
+    const stale = daemon([{ id: "T-old", command: "rove _claude-sdk", vendor: "claude-sdk" }])
+    expect(await ensureBotSession(stale.client, { ...getBot("butler")!, taskId: "T-old" })).toBe("T-old")
+    expect(stale.calls.map(([name]) => name)).toEqual(["task.list", "task.setCommand"])
     const gone = daemon([])
     expect(await ensureBotSession(gone.client, { ...getBot("butler")!, taskId: "T-old" })).toBe("T-new")
   })
