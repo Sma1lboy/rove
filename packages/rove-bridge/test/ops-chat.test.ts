@@ -46,6 +46,9 @@ test("a bot's soul and memory are read and saved through its session, and no oth
     look: { hair: "bob", color: "#f58a4b", acc: ["glasses"] },
   })
   await expect(run("bots.lookSet", { taskId: "T-BOT", look: { hair: "../x" } })).rejects.toThrow("look: bad hair")
+  const many = ["glasses", "headphones", "cap", "bow", "cat", "crown", "scarf", "star", "sunglasses", "beret"]
+  await run("bots.lookSet", { taskId: "T-BOT", look: { hair: "bob", acc: many } })
+  expect(getBot("alfred")?.look?.acc).toEqual(many)
   await run("bots.lookSet", { taskId: "T-BOT", look: null })
   expect(getBot("alfred")?.look).toBeUndefined()
 })

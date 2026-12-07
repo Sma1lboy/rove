@@ -1,3 +1,5 @@
+import { EASE_COLORS } from "./motion.tsx"
+
 export const BOT_AVATAR = "block flex-none object-contain"
 export const BOT_AVATAR_ROW = `${BOT_AVATAR} size-8`
 export const BOT_AVATAR_HERO = `${BOT_AVATAR} size-16`
@@ -5,8 +7,9 @@ export const BOT_ROW = "min-h-[calc(var(--rail-row)+14px)] gap-2.5"
 export const BOT_ROW_TEXT = "flex min-w-0 flex-auto flex-col leading-[1.3]"
 export const BOT_ROW_SUB = "truncate text-meta text-subtle"
 
-export const BOT_AVATAR_NEW = `${BOT_AVATAR} mx-auto my-2 size-28`
+export const BOT_AVATAR_NEW = `${BOT_AVATAR} mx-auto my-1 size-28 short:my-0 short:size-18`
 export const BOT_FIRST = "flex flex-col items-center gap-0.5 text-center"
+export const BOT_DIALOG_BODY = "flex min-h-0 flex-1 flex-col gap-3 [&_p]:m-0"
 
 export const BOT_PANEL = "flex min-h-0 flex-1 flex-col overflow-y-auto pb-4 font-sans text-body"
 export const BOT_HERO = "flex items-center gap-3 border-b-hairline border-line px-3.5 py-3.5"
@@ -75,9 +78,25 @@ export const botFaceMotion = (action: keyof typeof FACE_MOTION): string => FACE_
 export const botFaceBadge = (action: keyof typeof FACE_BADGE): string => FACE_BADGE[action]
 
 export const BOT_LOOK = "flex flex-col gap-2"
+export const botLookWrap = (moreBelow: boolean): string =>
+  `relative flex min-h-0 flex-1 flex-col border-b-hairline transition-colors duration-150 ease-out motion-reduce:transition-none ${
+    moreBelow ? "border-line" : "border-transparent"
+  }`
+export const BOT_LOOK_SCROLL = "-mx-2.5 min-h-0 flex-1 overflow-y-auto px-2.5 pt-1 pb-2.5"
+export const botLookFade = (edge: "top" | "bottom", on: boolean): string =>
+  `pointer-events-none absolute -inset-x-2.5 ${
+    edge === "top" ? "top-0 h-5 bg-gradient-to-b" : "bottom-0 h-8 bg-gradient-to-t"
+  } from-float to-transparent transition-opacity duration-150 ease-out motion-reduce:transition-none ${
+    on ? "opacity-100" : "opacity-0"
+  }`
 export const BOT_LOOK_ON = "border-line-active bg-menu"
-export const BOT_LOOK_ROW = "flex flex-wrap items-center gap-1.5"
+export const BOT_LOOK_GRID = "grid grid-cols-[repeat(auto-fill,minmax(2.625rem,1fr))] gap-1.5"
+export const BOT_LOOK_SWATCHES = "flex flex-wrap items-center gap-1.5 py-0.5"
 export const botLookPart = (on: boolean): string =>
-  `size-11 flex-none rounded-md bg-surface p-0.5 ${on ? "outline-2 outline-line-active" : "outline-1 outline-line"}`
+  `block aspect-square w-full rounded-md bg-surface p-0.5 ${EASE_COLORS} hover:bg-hover active:scale-95 motion-reduce:active:scale-none ${
+    on ? "outline-2 outline-line-active" : "outline-1 outline-line"
+  }`
 export const botLookSwatch = (on: boolean): string =>
-  `size-6 flex-none rounded-full ${on ? "outline-2 outline-offset-2 outline-line-active" : "outline-1 outline-line"}`
+  `size-6 flex-none rounded-full ${EASE_COLORS} active:scale-92 motion-reduce:active:scale-none ${
+    on ? "outline-2 outline-offset-2 outline-line-active" : "outline-1 outline-line"
+  }`

@@ -8,7 +8,7 @@ import type { AppModel } from "./model.ts"
 import { launchPanel } from "./panel-state.ts"
 import { useStore } from "./store.ts"
 import { dialog } from "./ui.ts"
-import { BOT_AVATAR_NEW, BOT_FIRST, BOT_ROW_SUB } from "./ui/bot.ts"
+import { BOT_AVATAR_NEW, BOT_DIALOG_BODY, BOT_FIRST, BOT_ROW_SUB } from "./ui/bot.ts"
 import { Button } from "./ui/button.tsx"
 import { DIALOG_BODY } from "./ui/overlay.ts"
 import { INPUT } from "./ui/text.ts"
@@ -57,7 +57,7 @@ function NewBotDialog({ model }: { model: AppModel }) {
   return (
     <DialogShell title={t("bots.fresh")}>
       <form
-        className={DIALOG_BODY}
+        className={BOT_DIALOG_BODY}
         onSubmit={(e) => {
           e.preventDefault()
           if (name.trim() && !busy) void create({ name: name.trim(), look }, t("bots.wake"))
@@ -65,7 +65,7 @@ function NewBotDialog({ model }: { model: AppModel }) {
       >
         <BotAvatar task={{ repo: name.trim() }} className={BOT_AVATAR_NEW} face={{ images: {}, look }} followEyes />
         <input
-          className={`${INPUT} text-center`}
+          className={`${INPUT} flex-none text-center`}
           aria-label={t("bots.name")}
           placeholder={t("bots.name")}
           // biome-ignore lint/a11y/noAutofocus: a dialog's only field
@@ -75,7 +75,7 @@ function NewBotDialog({ model }: { model: AppModel }) {
           onChange={(e) => setName(e.target.value)}
         />
         <BotLookPicker look={look} onChange={setLook} />
-        {error && <p className="text-error">{error}</p>}
+        {error && <p className="flex-none text-error">{error}</p>}
         <DialogActions busy={busy || !name.trim()} submitLabel={t("bots.create")} />
       </form>
     </DialogShell>

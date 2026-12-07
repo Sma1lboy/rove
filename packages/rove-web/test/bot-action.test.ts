@@ -1,5 +1,24 @@
 import { expect, test } from "bun:test"
-import { botAction, botAvatar, botHidden } from "../src/bots.ts"
+import { existsSync } from "node:fs"
+import { join } from "node:path"
+import { ACCS, HAIRS, botAction, botAvatar, botHidden } from "../src/bots.ts"
+import { en, zh } from "../src/i18n/bots.ts"
+
+test("every bot hair and accessory part has a webp asset and en/zh labels", () => {
+  const partsDir = join(import.meta.dir, "..", "src", "bot-avatars", "parts")
+  const enBots = en.bots as Record<string, string>
+  const zhBots = zh.bots as Record<string, string>
+  for (const hair of HAIRS) {
+    expect(existsSync(join(partsDir, `hair-${hair}.webp`))).toBe(true)
+    expect(enBots[`part_${hair}`]?.trim()).toBeTruthy()
+    expect(zhBots[`part_${hair}`]?.trim()).toBeTruthy()
+  }
+  for (const acc of ACCS) {
+    expect(existsSync(join(partsDir, `acc-${acc}.webp`))).toBe(true)
+    expect(enBots[`part_${acc}`]?.trim()).toBeTruthy()
+    expect(zhBots[`part_${acc}`]?.trim()).toBeTruthy()
+  }
+})
 
 test("a bot's avatar follows what it is doing", () => {
   expect(botAction("running")).toBe("working")
