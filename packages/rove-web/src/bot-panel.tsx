@@ -68,7 +68,8 @@ const seen = {
   },
 }
 
-function useRead<T>(model: AppModel, op: string, args: Record<string, unknown>, key: string): T | null {
+function useRead<T>(model: AppModel, op: string, args: Record<string, unknown>): T | null {
+  const key = `${op} ${JSON.stringify(args)}`
   const [value, setValue] = useState<T | null>(() => (seen.get(key) as T | undefined) ?? null)
   // biome-ignore lint/correctness/useExhaustiveDependencies: `key` stands for op and args
   useEffect(() => {
@@ -176,16 +177,15 @@ export function BotPanel({ model, task }: { model: AppModel; task: TaskRow }) {
   const payload = useStore(model.tasks)
   const family = botFamily(task, payload?.tasks ?? [])
   const gates = openAsks(task, payload?.tasks ?? [], payload?.gates)
-  const routines = useRead<RoutinesReply>(model, "routine.list", {}, "routines")
+  const routines = useRead<RoutinesReply>(model, "routine.list", {})
   const chat = useRead<{ connectors: { id: string; connected: boolean; account?: string }[] }>(
     model,
     "connectors.chat",
     {},
-    "chat",
   )
-  const hub = useRead<{ status: { account: string | null } | null }>(model, "github.status", {}, "github")
+  const hub = useRead<{ status: { account: string | null } | null }>(model, "github.status", {})
   const github = hub?.status
-  const files = useRead<{ files: Record<string, string> }>(model, "bots.files", { taskId: task.id }, task.id)
+  const files = useRead<{ files: Record<string, string> }>(model, "bots.files", { taskId: task.id })
   const face = useStore(botFaces)[task.id]
   useEffect(() => void loadBotFace(model, task.id), [model, task.id])
   const setLook = (look: BotLook | null): void => {
@@ -194,7 +194,7 @@ export function BotPanel({ model, task }: { model: AppModel; task: TaskRow }) {
       .request("bots.lookSet" as never, { taskId: task.id, look })
       .catch((err) => toast(err instanceof Error ? err.message : String(err)))
   }
-  const wake = useRead<{ on?: boolean; nextRunAt?: string }>(model, "bots.wake", { taskId: task.id }, task.id)
+  const wake = useRead<{ on?: boolean; nextRunAt?: string }>(model, "bots.wake", { taskId: task.id })
   const [wakeOn, setWakeOn] = useState<boolean | null>(null)
   const checkin = wakeOn ?? wake?.on
   const setWake = (on: boolean): void => {
@@ -311,7 +311,7 @@ export function BotPanel({ model, task }: { model: AppModel; task: TaskRow }) {
           <BotLookPicker look={face?.look ?? null} onChange={setLook} />
         )}
       </section>
-      {files && (
+      {files?.files && (
         <section className={BOT_SECTION}>
           <h3 className={BOT_HEAD}>{t("bots.files")}</h3>
           {FILES.map((name) => (
