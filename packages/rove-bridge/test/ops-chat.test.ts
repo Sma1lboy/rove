@@ -1,5 +1,5 @@
 import { afterEach, expect, test } from "bun:test"
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { botHome, createBot, getBot, readBotFile, updateBot } from "@sma1lboy/rove-core/bots/store.ts"
@@ -113,4 +113,21 @@ test("commands.list reads the task's directory for the engine named", async () =
   expect(listed.commands).toContainEqual({ name: "ship", source: "project", description: "Ship it" })
   expect(listed.commands[0]).toEqual({ name: "clear", source: "builtin" })
   expect(await run("commands.list", { taskId: "T-1", protocol: "codex" })).toEqual({ commands: [] })
+})
+
+test("a connector turned off for a bot is kept, written into its rules, and comes back when turned on", async () => {
+  home = mkdtempSync(join(tmpdir(), "rove-chat-ops-"))
+  process.env.ROVE_HOME_DIR = home
+  createBot({ name: "Alfred" })
+  updateBot("alfred", { taskId: "T-BOT" })
+  const rules = () => readFileSync(join(botHome("alfred"), "AGENTS.md"), "utf8")
+
+  expect(await run("bots.connectorSet", { taskId: "T-BOT", id: "lark", on: false })).toEqual({ off: ["lark"] })
+  expect(((await run("bots.avatar", { taskId: "T-BOT" })) as { off: string[] }).off).toEqual(["lark"])
+  expect(rules()).toContain("turned these off for you: Lark")
+
+  expect(await run("bots.connectorSet", { taskId: "T-BOT", id: "lark", on: true })).toEqual({ off: [] })
+  expect(getBot("alfred")?.off).toBeUndefined()
+  expect(rules()).not.toContain("turned these off")
+  await expect(run("bots.connectorSet", { taskId: "T-BOT", id: "slack", on: false })).rejects.toThrow()
 })

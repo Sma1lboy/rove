@@ -28,7 +28,7 @@ export const BOT_CONNS = "grid grid-cols-[repeat(auto-fill,minmax(9.5rem,1fr))] 
 export const botConn = (on: boolean): string =>
   `flex min-h-12 min-w-0 items-center gap-2 rounded-md px-2.5 py-2 ${on ? "bg-surface" : "border-hairline border-dashed border-line text-muted"}`
 export const BOT_CONN_ICON = "size-4 flex-none"
-export const BOT_CONN_OK = "size-4 flex-none text-success"
+export const BOT_CONN_MOVE = "max-w-full self-start truncate text-meta"
 export const BOT_CONN_TEXT = "flex min-w-0 flex-auto flex-col leading-[1.25]"
 export const BOT_CONN_SUB = "truncate text-meta text-subtle"
 export const BOT_FILE = "flex flex-col gap-1 rounded-md bg-surface px-3 py-2.5"

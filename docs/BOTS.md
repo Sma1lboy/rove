@@ -80,6 +80,8 @@ A bot can also bring its own picture. Put `avatar/idle.svg` (or `.png`, `.webp`,
 
 The **Bot** panel on the right lists the questions it is waiting on (answer them there or from the card above the message box), the sessions it started, the routines that wake it, which of Lark, WeChat and GitHub are connected, and `SOUL.md` and `MEMORY.md`. The pencil on a file opens it for editing; Save writes it to the bot's home.
 
+Each connected connector has a switch on its card. Off means this bot does not use it: the bot's `AGENTS.md` lists the connectors turned off, and a bot that is running is told at once in a message you do not see. The connector itself stays connected for everything else. This is an instruction to the bot, not a lock: the bot's machine still holds the credentials. The WeChat card also says where WeChat messages go; press that line to send them to this bot or back.
+
 ## Check-ins
 
 A bot is woken three times a day, at 10:00, 14:00 and 18:00 local time, without you writing to it. It reads `SOUL.md`: if that names things it looks after, it checks those; otherwise it looks at what your connected connectors hold for you. If something needs you it says so in the chat and the bot shows as unread. If nothing does, it stays silent: the wake-up message and its empty answer are not shown, and the bot's face does not change.
