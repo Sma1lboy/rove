@@ -1,3 +1,4 @@
+export { BotsView } from "./bots-view.tsx"
 export { CompareView } from "./compare-view.tsx"
 export { IssuesView } from "./issues-view.tsx"
 export { KanbanView } from "./kanban-view.tsx"

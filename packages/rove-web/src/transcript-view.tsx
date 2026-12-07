@@ -3,6 +3,7 @@ import { type ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState }
 import type { TaskRow } from "rove-bridge/protocol"
 import { useBlobUrl } from "./artifact-view.tsx"
 import { blobType } from "./artifact.ts"
+import { BOT_WAKE } from "./bots.ts"
 import { replyQuote } from "./chat-picker.ts"
 import { t, useLocale } from "./i18n/index.ts"
 import { MarkdownView } from "./markdown-view.tsx"
@@ -255,7 +256,11 @@ export function TranscriptView({
   const target = useStore(transcriptTarget)
 
   const ready = state.kind === "ready" ? state : null
-  const entries = useMemo(() => foldToolRuns(ready?.transcript.entries ?? []), [ready?.transcript])
+  const entries = useMemo(
+    () =>
+      foldToolRuns((ready?.transcript.entries ?? []).filter((e) => e.role !== "user" || !e.text.startsWith(BOT_WAKE))),
+    [ready?.transcript],
+  )
   const failed = ready?.transcript.failed ?? new Set<string>()
   const outputs = ready?.transcript.outputs ?? NO_TEXT
   const toolImages = ready?.transcript.toolImages ?? NO_IMAGES

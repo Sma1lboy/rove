@@ -4,6 +4,8 @@ const AVATARS = [
   new URL("./bot-avatars/2.png", import.meta.url).href,
 ]
 
+export const BOT_WAKE = "[wake] "
+
 export const isBot = (task: Pick<TaskRow, "connector"> | null | undefined): boolean => task?.connector === "bot"
 
 export function botAvatar(task: Pick<TaskRow, "repo">): string {

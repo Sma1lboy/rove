@@ -111,6 +111,7 @@ export const PAGE_IDS = [
   "compare",
   "usage",
   "sessions",
+  "bots",
 ] as const
 export type PageId = (typeof PAGE_IDS)[number]
 

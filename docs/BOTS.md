@@ -6,11 +6,11 @@ Use one for the work that is not a single coding task: "what is waiting on me to
 
 ## Make one
 
-In Rove on the web, **Bots** in the side list (or the **+** on the Bots group) opens the bot manager. It lists your bots, offers the **Rove** bot, and has a form for a new one: a name and a few lines on what the bot is for. Add starts the bot's session and asks it to introduce itself, so the first thing you see is what you can ask it.
+In Rove on the web, **Bots** in the side list (or the **+** on the Bots group) opens the Bots page. Type a name and press Add bot. Rove opens the new bot's session and the bot speaks first: it says hello and asks what you most want its help with. Pick an answer, or type your own, and it writes that into its `SOUL.md`. The page also lists the bots you have and offers the **Rove** bot.
 
 The **Rove** bot is a ready-made one for Rove itself. Ask it what your sessions are doing, have it start one, set up a routine or connect a chat app, or ask how something in Rove works; it does these with `rove api` and tells you what it did. It is a good first bot if you are new to Rove.
 
-Adding a bot needs Claude Code installed on the machine. Without it the manager says so and makes nothing.
+Adding a bot needs Claude Code installed on the machine. Without it the page says so and makes nothing.
 
 From a shell:
 
@@ -45,7 +45,7 @@ The **Bot** panel on the right lists the questions it is waiting on (answer them
 
 | File | What it is | Who edits it |
 | --- | --- | --- |
-| `SOUL.md` | Who the bot is, what it is for (the lines you typed when adding it), how it talks, what it never does | You. The bot changes it only when you ask |
+| `SOUL.md` | Who the bot is, what it is for (your answer to its first question), how it talks, what it never does | You. The bot changes it only when you ask |
 | `MEMORY.md` | What it has learned, one line per fact | The bot, and you |
 | `memory/<topic>.md` | Detail behind a line in `MEMORY.md` | The bot |
 | `AGENTS.md` | How it works: read the two files first, send code changes to a worker, ask before anything irreversible | You, rarely |
