@@ -1,3 +1,4 @@
+import { IconArrowUp } from "@tabler/icons-react"
 import { useEffect, useMemo, useState } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
 import { BridgeRequestError } from "./bridge.ts"
@@ -7,8 +8,10 @@ import type { AppModel } from "./model.ts"
 import { useStore } from "./store.ts"
 import { TranscriptView } from "./transcript-view.tsx"
 import { Button } from "./ui/button.tsx"
-import { BRACKET, CHAT_MAIN, CONNECT, CONNECT_CARD, WORDMARK } from "./ui/shell.ts"
-import { INPUT, KICKER } from "./ui/text.ts"
+import { GUEST_ASK_CARD, GUEST_ASK_FIELD, GUEST_DOT, GUEST_HEAD, GUEST_THREAD, GUEST_TITLE } from "./ui/guest.ts"
+import { BRACKET, CONNECT, CONNECT_CARD, WORDMARK } from "./ui/shell.ts"
+import { KICKER } from "./ui/text.ts"
+import { CHAT_FLOAT } from "./ui/transcript.ts"
 
 export const GUEST_TOKEN_PREFIX = "guest-"
 const NAME_KEY = "rove.guest.name"
@@ -60,40 +63,51 @@ function AskBox({ model }: { model: AppModel }) {
   }
   return (
     <form
-      className="flex flex-none flex-col gap-2 border-t-hairline border-t-line p-3"
+      className={`${CHAT_FLOAT} pb-3`}
       onSubmit={(e) => {
         e.preventDefault()
         send()
       }}
     >
-      {note && <output className={note.error ? "text-meta text-error" : "text-meta text-muted"}>{note.text}</output>}
-      <textarea
-        className={`${INPUT} min-h-16 resize-none`}
-        rows={2}
-        maxLength={400}
-        placeholder={t("guest.askPlaceholder")}
-        aria-label={t("guest.askPlaceholder")}
-        value={text}
-        onChange={(e) => setText(e.target.value)}
-        onKeyDown={(e) => {
-          if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) {
-            e.preventDefault()
-            send()
-          }
-        }}
-      />
-      <div className="flex min-w-0 items-center gap-2">
-        <input
-          className={`${INPUT} min-w-0 flex-1`}
-          maxLength={40}
-          placeholder={t("guest.namePlaceholder")}
-          aria-label={t("guest.namePlaceholder")}
-          value={name}
-          onChange={(e) => setName(e.target.value)}
+      {note && (
+        <output className={`mb-2 px-1 text-meta ${note.error ? "text-error" : "text-muted"}`}>{note.text}</output>
+      )}
+      <div className={GUEST_ASK_CARD}>
+        <textarea
+          className={`${GUEST_ASK_FIELD} min-h-12 resize-none text-body`}
+          rows={2}
+          maxLength={400}
+          placeholder={t("guest.askPlaceholder")}
+          aria-label={t("guest.askPlaceholder")}
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) {
+              e.preventDefault()
+              send()
+            }
+          }}
         />
-        <Button variant="filled" type="submit" className="flex-none" disabled={busy || !text.trim()}>
-          {t("guest.send")}
-        </Button>
+        <div className="flex min-w-0 items-center gap-2">
+          <input
+            className={`${GUEST_ASK_FIELD} min-w-0 flex-1 text-meta`}
+            maxLength={40}
+            placeholder={t("guest.namePlaceholder")}
+            aria-label={t("guest.namePlaceholder")}
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+          />
+          <Button
+            variant="filled"
+            type="submit"
+            className="grid size-8 min-h-0 flex-none place-items-center rounded-full! border-0 p-0!"
+            disabled={busy || !text.trim()}
+            aria-label={t("guest.send")}
+            title={t("guest.send")}
+          >
+            <IconArrowUp aria-hidden="true" size={18} />
+          </Button>
+        </div>
       </div>
     </form>
   )
@@ -127,21 +141,23 @@ export function GuestApp({ model }: { model: AppModel }) {
   )
   const [stopped, setStopped] = useState(false)
   useEffect(() => model.client.on("guest.ended", () => setStopped(true)), [model])
+  useEffect(() => document.documentElement.style.setProperty("--fs-shift", "2px"), [])
   const ended = stopped || (conn.state === "retrying" && conn.hello === null && conn.failures >= 2)
   if (ended) return <Notice title={t("guest.ended")} body={t("guest.endedBody")} />
   if (!task || !guest) return <Notice title={t("guest.offline")} />
+  const live = conn.state === "open"
   return (
-    <div className="flex h-full min-h-0 flex-col">
-      <header className="flex flex-none flex-wrap items-baseline gap-x-3 border-b-hairline border-b-line px-3 py-2">
-        <h1 className="m-0 min-w-0 flex-1 basis-40 truncate text-body font-medium">{guest.title}</h1>
-        <span className="text-meta text-muted">
-          {conn.state === "open"
-            ? `${t("guest.viewing", { name: conn.hello?.name ?? "" })} · ${t("guest.until", { time: timeOf(guest.expiresAt) })}`
-            : t("guest.offline")}
-        </span>
+    <div className="relative flex h-full min-h-0 flex-col font-sans">
+      <header className={GUEST_HEAD}>
+        <h1 className={GUEST_TITLE}>{guest.title}</h1>
+        <p className="relative mt-2.5 mb-0 flex flex-wrap gap-x-3 pl-3.5 text-meta text-muted">
+          <span className={`${GUEST_DOT} ${live ? "bg-success" : "bg-subtle"}`} aria-hidden="true" />
+          <span>{live ? t("guest.viewing", { name: conn.hello?.name ?? "" }) : t("guest.offline")}</span>
+          {live && <span className="text-subtle">{t("guest.until", { time: timeOf(guest.expiresAt) })}</span>}
+        </p>
       </header>
-      <div className={CHAT_MAIN}>
-        <TranscriptView model={model} task={task} active />
+      <div className={GUEST_THREAD}>
+        <TranscriptView model={model} task={task} active footer={<span />} />
       </div>
       <AskBox model={model} />
     </div>
