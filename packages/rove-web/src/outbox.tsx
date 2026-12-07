@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef } from "react"
+import { useEffect } from "react"
 import { flyFromComposer } from "./bot-hello.tsx"
 import { BridgeRequestError } from "./bridge.ts"
 import { liveKey } from "./headless-live.ts"
@@ -10,6 +10,7 @@ import { draftKey, getDraft, setDraft } from "./term-drafts.ts"
 import { type Entry, splitImageRefs } from "./transcript-data.ts"
 import { ImageRef } from "./transcript-image.tsx"
 import { Button } from "./ui/button.tsx"
+import { QueueRows } from "./ui/chat-composer.tsx"
 import * as s from "./ui/transcript.ts"
 
 export interface Unsent {
@@ -27,6 +28,8 @@ export interface SendReply {
 
 export const outbox = createStore<Readonly<Record<string, readonly Unsent[]>>>({})
 const shown = new Set<string>()
+const since = new Map<number, number>()
+const tip = new Map<string, number>()
 const squash = (text: string): string => text.replace(/\s+/g, "")
 let ids = 0
 
@@ -44,9 +47,9 @@ export function sendError(err: unknown): string {
   return err instanceof Error ? err.message : String(err)
 }
 
-export function landed(waiting: readonly Unsent[], since: ReadonlyMap<number, number>, entries: readonly Entry[]) {
+export function landed(waiting: readonly Unsent[], from: ReadonlyMap<number, number>, entries: readonly Entry[]) {
   return waiting.filter((item) => {
-    const after = entries.filter((entry) => entry.index > (since.get(item.id) ?? -1))
+    const after = entries.filter((entry) => entry.index > (from.get(item.id) ?? -1))
     return after.some(
       (entry) =>
         (entry.role === "assistant" && !item.waits) ||
@@ -66,6 +69,7 @@ export async function deliver(
   const key = liveKey(taskId, tabId)
   const id = again ?? ++ids
   shown.add(squash(prompt))
+  since.set(id, tip.get(key) ?? -1)
   edit(key, (items) => [...items.filter((item) => item.id !== id), { id, text: prompt, ...(waits ? { waits } : {}) }])
   const fail = (failed: string) =>
     edit(key, (items) => items.map((item) => (item.id === id ? { ...item, failed } : item)))
@@ -96,30 +100,24 @@ function Sent({ model, text }: { model: AppModel; text: string }) {
   )
 }
 
-export function Outbox(props: {
-  model: AppModel
-  taskId: string
-  tabId: string
-  entries: readonly Entry[]
-  waiting: boolean
-}) {
-  const { model, taskId, tabId, entries } = props
+export function Outbox({
+  model,
+  taskId,
+  tabId,
+  entries,
+}: { model: AppModel; taskId: string; tabId: string; entries: readonly Entry[] }) {
   const key = liveKey(taskId, tabId)
   const all = useStore(outbox)[key]
-  const items = useMemo(
-    () => (all ?? []).filter((item) => (item.waits === true) === props.waiting),
-    [all, props.waiting],
-  )
-  const since = useRef(new Map<number, number>()).current
-  for (const item of items) if (!since.has(item.id)) since.set(item.id, entries.at(-1)?.index ?? -1)
   useEffect(() => {
+    tip.set(key, entries.at(-1)?.index ?? -1)
     const done = landed(
-      items.filter((item) => !item.failed),
+      (all ?? []).filter((item) => !item.failed),
       since,
       entries,
     )
     if (done.length > 0) edit(key, (old) => old.filter((item) => !done.includes(item)))
-  }, [items, entries, key, since])
+  }, [all, entries, key])
+  const items = (all ?? []).filter((item) => !item.waits || item.failed !== undefined)
   const back = (item: Unsent): void => {
     const draft = draftKey(taskId, tabId)
     const typed = getDraft(draft)
@@ -136,11 +134,10 @@ export function Outbox(props: {
           if (thread) thread.scrollTop = thread.scrollHeight
           flyFromComposer(el)
         }}
-        className={s.chatBubble(item.failed !== undefined || item.waits === true)}
+        className={s.chatBubble(item.failed !== undefined)}
       >
         <Sent model={model} text={item.text} />
       </div>
-      {item.waits && item.failed === undefined && <div className={s.CHAT_WAITS}>{t("chatbar.waits")}</div>}
       {item.failed !== undefined && (
         <div className={s.CHAT_UNSENT} role="alert">
           <span className="min-w-0 truncate">{item.failed}</span>
@@ -157,4 +154,18 @@ export function Outbox(props: {
       )}
     </article>
   ))
+}
+
+export function OutboxWaiting({ model, taskId, tabId }: { model: AppModel; taskId: string; tabId: string }) {
+  const all = useStore(outbox)[liveKey(taskId, tabId)] ?? []
+  const items = all
+    .filter((item) => item.waits && item.failed === undefined)
+    .map((item) => ({ id: String(item.id), ...splitImageRefs(item.text) }))
+  return (
+    <QueueRows
+      items={items}
+      tag={t("chatbar.waits")}
+      before={(item) => item.images.map((path) => <ImageRef key={path} model={model} path={path} tiny />)}
+    />
+  )
 }

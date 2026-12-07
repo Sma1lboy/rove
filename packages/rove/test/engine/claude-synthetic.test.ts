@@ -1,3 +1,4 @@
+import { parseSessionRaw } from "@sma1lboy/rove-core/engine/claude-code-local/history-parse.ts"
 import { type HistoryDeps, parseJsonl, readHistory } from "@sma1lboy/rove-core/engine/claude-code-local/history.ts"
 import { isSyntheticClaudeRecord } from "@sma1lboy/rove-core/engine/claude-code-local/synthetic.ts"
 import { describe, expect, it } from "vitest"
@@ -188,5 +189,24 @@ describe("parseJsonl reads a message sent while a turn was running", () => {
     const messages = parseJsonl(raw, "s1")
     expect(messages.map((m) => m.role)).toEqual(["user", "user", "assistant"])
     expect(messages[1]).toMatchObject({ timestamp: "2026-12-07T21:34:10.000Z", blocks: [{ text: "one more thing" }] })
+  })
+
+  it("keeps a message sent mid-turn after what the agent wrote before reading it, so a live reader's positions never shift", () => {
+    const line = (type: string, timestamp: string, more: Record<string, unknown>) =>
+      JSON.stringify({ type, timestamp, ...more })
+    const raw = [
+      line("user", "2026-12-07T22:19:35.000Z", { message: { role: "user", content: "start" } }),
+      line("assistant", "2026-12-07T22:19:50.000Z", {
+        message: { role: "assistant", content: [{ type: "text", text: "still on the first one" }] },
+      }),
+      line("attachment", "2026-12-07T22:19:43.000Z", {
+        attachment: { type: "queued_command", prompt: "one more thing" },
+      }),
+    ].join("\n")
+    const lines = raw.split("\n")
+    const texts = (r: string) =>
+      parseSessionRaw("/t/mid-turn.jsonl", r, "s1").map((m) => (m.blocks[0] as { text: string }).text)
+    expect(texts(`${lines.slice(0, 2).join("\n")}\n`)).toEqual(["start", "still on the first one"])
+    expect(texts(`${raw}\n`)).toEqual(["start", "still on the first one", "one more thing"])
   })
 })

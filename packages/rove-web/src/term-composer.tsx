@@ -7,7 +7,7 @@ import { GateAsks } from "./gate-asks.tsx"
 import { headlessLive, liveKey } from "./headless-live.ts"
 import { t } from "./i18n/index.ts"
 import type { AppModel } from "./model.ts"
-import { type SendReply, deliver, sendError } from "./outbox.tsx"
+import { OutboxWaiting, type SendReply, deliver, sendError } from "./outbox.tsx"
 import { usePromptField } from "./prompt-field.ts"
 import { createStore, useStore } from "./store.ts"
 import { draftKey, getDraft, setDraft, subscribeDrafts } from "./term-drafts.ts"
@@ -237,11 +237,14 @@ export function TermComposer({
       menu={picker.menu}
       queue={
         chat && (
-          <QueueList
-            items={queue.items}
-            onEdit={(item) => void editHeld(item)}
-            onRemove={(item) => void queue.cancel(item.id)}
-          />
+          <>
+            <OutboxWaiting model={model} taskId={taskId} tabId={tabId} />
+            <QueueList
+              items={queue.items}
+              onEdit={(item) => void editHeld(item)}
+              onRemove={(item) => void queue.cancel(item.id)}
+            />
+          </>
         )
       }
       bar={

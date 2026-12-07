@@ -2,6 +2,7 @@ import type { ScreenBlock } from "@sma1lboy/rove-core/types/screen-chat.ts"
 import type { ReactNode } from "react"
 import { useEffect, useMemo } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
+import { botTab, isBot } from "./bots.ts"
 import { TypedMarkdown } from "./decode-text.tsx"
 import { doing, unsettled, useHeadlessLive } from "./headless-live.ts"
 import { t } from "./i18n/index.ts"
@@ -68,7 +69,10 @@ export function useLiveChat(o: {
     return out
   }, [tail, transcript])
   const rows = useStore(model.tasks)
-  const last = entries.at(-1)?.tools.at(-1)
+  const last = entries
+    .slice(-3)
+    .flatMap((entry) => entry.tools)
+    .at(-1)
   const open =
     last &&
     transcript &&
@@ -89,6 +93,7 @@ export function useLiveChat(o: {
     const { [task.id]: _old, ...rest } = doing.get()
     doing.set(busy && step ? { ...rest, [task.id]: step } : rest)
   }, [busy, step, task.id])
+  const sendTab = engineTab ?? (isBot(task) ? botTab([]) : null)
   if (headless && engineTab) {
     const texts = [unsettled(headless, entries), headless.text].filter((text) => text !== "")
     return {
@@ -97,7 +102,7 @@ export function useLiveChat(o: {
       from: null,
       thread: (
         <>
-          <Outbox model={model} taskId={task.id} tabId={engineTab} entries={entries} waiting={false} />
+          <Outbox model={model} taskId={task.id} tabId={engineTab} entries={entries} />
           {texts.map((text, i) => (
             // biome-ignore lint/suspicious/noArrayIndexKey: at most the finished block and the one being written, in that order
             <article key={i} className={s.chatTurnClass({ flash: false, role: "assistant" })} data-tp-part="live-text">
@@ -122,7 +127,6 @@ export function useLiveChat(o: {
                 .catch((e) => toast(String(e), "error"))
             }
           />
-          <Outbox model={model} taskId={task.id} tabId={engineTab} entries={entries} waiting />
         </>
       ),
       status: headless.working && !headless.ask && <LiveStatus text={doingNow} />,
@@ -134,7 +138,7 @@ export function useLiveChat(o: {
     from: tail?.from ?? null,
     thread: (
       <>
-        {engineTab && <Outbox model={model} taskId={task.id} tabId={engineTab} entries={entries} waiting={false} />}
+        {sendTab && <Outbox model={model} taskId={task.id} tabId={sendTab} entries={entries} />}
         {tail && (
           <ScreenBlocks
             blocks={tail.blocks}
@@ -147,9 +151,6 @@ export function useLiveChat(o: {
                 .catch((e) => toast(String(e), "error"))
             }
           />
-        )}
-        {engineTab && !tail?.blocks.some((block) => block.kind === "user" && block.queued) && (
-          <Outbox model={model} taskId={task.id} tabId={engineTab} entries={entries} waiting />
         )}
       </>
     ),

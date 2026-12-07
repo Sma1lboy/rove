@@ -30,6 +30,9 @@ export interface TypedInput {
   echo(text: string): void
 }
 
+export const askPick = (ask: HeadlessLive["ask"], words: string) =>
+  ask && /^\d+$/.test(words) ? ask.options[Number(words) - 1] : undefined
+
 export function typedInput(on: TypedInput): (chunk: string) => void {
   let typed = ""
   let pasting = false
@@ -336,11 +339,8 @@ export async function runHeadlessSubcommand(argv: readonly string[]): Promise<vo
     line: (text) => {
       say("\n")
       const words = text.trim()
-      if (state.ask) {
-        const picked = state.ask.options[Number.parseInt(words, 10) - 1]
-        if (picked) answer?.(picked.key)
-        return
-      }
+      const picked = askPick(state.ask, words)
+      if (picked) return void answer?.(picked.key)
       if (words) submit(words)
     },
   })

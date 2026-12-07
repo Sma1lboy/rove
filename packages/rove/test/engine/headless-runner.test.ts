@@ -2,7 +2,7 @@ import { parseAcpHeadlessArgs } from "@sma1lboy/rove-core/engine/acp-local/headl
 import { parseClaudeHeadlessArgs } from "@sma1lboy/rove-core/engine/claude-code-local/headless.ts"
 import { parseCodexHeadlessArgs } from "@sma1lboy/rove-core/engine/codex-local/headless.ts"
 import { engineSpec } from "@sma1lboy/rove-core/engine/engine-spec.ts"
-import { typedInput } from "@sma1lboy/rove-core/engine/headless/host.ts"
+import { askPick, typedInput } from "@sma1lboy/rove-core/engine/headless/host.ts"
 import { headlessEngineIds } from "@sma1lboy/rove-core/engine/registry.ts"
 import { describe, expect, it } from "vitest"
 
@@ -34,6 +34,14 @@ describe("headless runner input", () => {
     feed("\x03")
     feed("hi\x7f\x7fok\r")
     expect(seen).toEqual(["esc", "cycle", "ctrl-c", "line:ok"])
+  })
+
+  it("takes only a bare number as the answer to an open question, so a message sent meanwhile is not swallowed", () => {
+    const ask = { id: "a", title: "Pick", body: [], options: [{ key: "x", label: "X" }] }
+    expect(askPick(ask, "1")?.key).toBe("x")
+    expect(askPick(ask, "1 more thing")).toBeUndefined()
+    expect(askPick(ask, "the popup is cut off")).toBeUndefined()
+    expect(askPick(null, "1")).toBeUndefined()
   })
 
   it("reads the flags Rove adds for a Claude session", () => {

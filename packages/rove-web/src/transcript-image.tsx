@@ -25,13 +25,18 @@ function ImageDialog({ url, name }: { url: string; name: string }) {
   )
 }
 
-export function ImageRef({ model, path, large }: { model: AppModel; path: string; large?: boolean }) {
+export function ImageRef({
+  model,
+  path,
+  large,
+  tiny,
+}: { model: AppModel; path: string; large?: boolean; tiny?: boolean }) {
   const [base64, setBase64] = useState<string | null>(null)
   const [failed, setFailed] = useState(false)
   useEffect(() => {
     let live = true
     model.client.request<{ base64: string }>("attachment.get", { path }).then(
-      (file) => live && setBase64(file.base64),
+      (file) => live && (typeof file.base64 === "string" ? setBase64(file.base64) : setFailed(true)),
       () => live && setFailed(true),
     )
     return () => {
@@ -40,12 +45,12 @@ export function ImageRef({ model, path, large }: { model: AppModel; path: string
   }, [model, path])
   const url = useBlobUrl(base64, blobType("image", path))
   const name = path.split("/").pop() ?? path
-  if (failed) return <span className={s.CHAT_TOOL}>{path}</span>
-  if (!url) return <span className={s.CHAT_IMAGE} />
-  return <ImageThumb url={url} name={name} large={large} />
+  if (failed) return tiny ? null : <span className={s.CHAT_TOOL}>{path}</span>
+  if (!url) return <span className={tiny ? s.CHAT_IMAGE_TINY : s.CHAT_IMAGE} />
+  return <ImageThumb url={url} name={name} large={large} tiny={tiny} />
 }
 
-function ImageThumb({ url, name, large }: { url: string; name: string; large?: boolean }) {
+function ImageThumb({ url, name, large, tiny }: { url: string; name: string; large?: boolean; tiny?: boolean }) {
   return (
     <Button
       variant="row"
@@ -53,7 +58,7 @@ function ImageThumb({ url, name, large }: { url: string; name: string; large?: b
       title={name}
       onClick={() => dialog.set(<ImageDialog url={url} name={name} />)}
     >
-      <img src={url} alt={name} className={large ? s.CHAT_IMAGE_LARGE : s.CHAT_IMAGE} />
+      <img src={url} alt={name} className={tiny ? s.CHAT_IMAGE_TINY : large ? s.CHAT_IMAGE_LARGE : s.CHAT_IMAGE} />
     </Button>
   )
 }
