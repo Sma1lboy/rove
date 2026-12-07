@@ -356,7 +356,7 @@ export function ToastTile() {
   const t = useT(5200)
   const which = Math.floor(t / 2667) % 3
   return (
-    <div className="flex h-full items-center">
+    <div className="flex h-full items-center justify-center">
       <div key={which} className={`${TOAST_TILE_CARD} motion-safe:animate-rise-in`}>
         <span className="min-w-0 flex-1">{TOASTS[which]}</span>
         <span className={TOAST_TILE_ACTION}>Open</span>
