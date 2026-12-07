@@ -1,7 +1,7 @@
 import { parsePorcelain } from "@sma1lboy/rove-client/worktree/worktree-changes.ts"
 import { availableEngineIds } from "@sma1lboy/rove-core/engine/account-detect.ts"
 import { engineProtocolKey, engineResumeArgv, sessionProtocol } from "@sma1lboy/rove-core/engine/engine-presets.ts"
-import { foregroundEngineIn, parsePsSnapshot, psSnapshot } from "@sma1lboy/rove-core/engine/foreground.ts"
+import { foregroundEngineIn, parsePsSnapshot } from "@sma1lboy/rove-core/engine/foreground.ts"
 import { affectsActivityState, isEngineActivityKind } from "@sma1lboy/rove-core/engine/hook-events.ts"
 import { engineDisplayName, roveApiInvocation } from "@sma1lboy/rove-core/engine/interactive-command.ts"
 import { magpieQuotaOverlay } from "@sma1lboy/rove-core/engine/magpie.ts"
@@ -46,6 +46,7 @@ import { logDaemonInfo } from "@sma1lboy/rove-daemon/daemon/crash-log"
 import { gitBinary } from "@sma1lboy/rove-daemon/daemon/git-binary"
 import type { DaemonRuntimeAdapter } from "@sma1lboy/rove-daemon/daemon/runtime"
 import { parseAheadBehind } from "@sma1lboy/rove-daemon/daemon/worktree-changes-collector"
+import { descendantSnapshot } from "../engine/proc-descendants.ts"
 import { latestTranscriptMtime } from "../monitor/activity.ts"
 import { deriveTitleFromSession, deriveTitleFromSessionId } from "../monitor/auto-title.ts"
 import { maybeAutoStart } from "../monitor/status-rules.ts"
@@ -161,7 +162,7 @@ export const daemonRuntime: DaemonRuntimeAdapter = {
   isEngineActivityKind,
   affectsActivityState,
   async foregroundEngines(pids) {
-    const rows = parsePsSnapshot(await psSnapshot([...pids]))
+    const rows = parsePsSnapshot(await descendantSnapshot([...pids]))
     const out = new Map<number, { vendor: VendorId; pid: number } | null>()
     for (const pid of pids) {
       const found = foregroundEngineIn(rows, pid)
