@@ -4,7 +4,7 @@ import { parseBoolLiteral, switchFlag } from "@sma1lboy/rove-core/lib/argv.ts"
 import { errorMessage } from "@sma1lboy/rove-core/lib/error-message.ts"
 import { type MachineEntry, listMachines } from "@sma1lboy/rove-core/machines/registry.ts"
 import { type ApiEnvelope, type ApiParams, ROVE_API_VERSION } from "@sma1lboy/rove-daemon/daemon/protocol"
-import { loadPluginRegistry } from "@sma1lboy/rove-daemon/plugins/registry"
+import { loadModRegistry } from "@sma1lboy/rove-daemon/mods/registry"
 import { parseFlags, validateAgainstSpec } from "./api/flags.ts"
 import { forwardParams, takeMachineFlag } from "./api/forward-cli.ts"
 import {
@@ -120,10 +120,10 @@ function splitLeadingGlobalFlags(argv: readonly string[]): {
   return { verbName, args: [...leading, ...argv.slice(i + 1)] }
 }
 
-async function maybeLoadPluginEngines(): Promise<void> {
-  if (!loadPluginRegistry().plugins.some((entry) => entry.enabled)) return
-  const { ensurePluginEnginesLoaded } = await import("@sma1lboy/rove-core/engine/plugin-engines.ts")
-  ensurePluginEnginesLoaded()
+async function maybeLoadModEngines(): Promise<void> {
+  if (!loadModRegistry().mods.some((entry) => entry.enabled)) return
+  const { ensureModEnginesLoaded } = await import("@sma1lboy/rove-core/engine/mod-engines.ts")
+  ensureModEnginesLoaded()
 }
 
 export async function runApiSubcommand(argv: readonly string[]): Promise<void> {
@@ -156,7 +156,7 @@ export async function runApiSubcommand(argv: readonly string[]): Promise<void> {
     return
   }
 
-  await maybeLoadPluginEngines()
+  await maybeLoadModEngines()
   const verb = await loadVerb(verbName)
   if (!verb) {
     const { unknownVerbError } = await import("./api/verbs.ts")

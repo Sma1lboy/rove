@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs"
 import { isAbsolute, resolve } from "node:path"
-import { knownRegisteredEngineIds } from "@sma1lboy/rove-core/engine/plugin-engine-ids.ts"
+import { knownRegisteredEngineIds } from "@sma1lboy/rove-core/engine/mod-engine-ids.ts"
 import { parseBoolLiteral } from "@sma1lboy/rove-core/lib/argv.ts"
 import { errorMessage } from "@sma1lboy/rove-core/lib/error-message.ts"
 import { expandTilde } from "@sma1lboy/rove-core/lib/path-home.ts"

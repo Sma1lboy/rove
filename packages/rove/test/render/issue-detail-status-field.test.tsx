@@ -3,7 +3,7 @@
 import { expect, test } from "bun:test"
 import type { Issue } from "@sma1lboy/rove-daemon/daemon/issues-store"
 import type { ReactNode } from "react"
-import { IssueDetailDialogView, type IssueDetailOutcome } from "../../src/bundled-plugins/kanban/issue-detail-dialog"
+import { IssueDetailDialogView, type IssueDetailOutcome } from "../../src/bundled-mods/kanban/issue-detail-dialog"
 import { act, renderComponent, settle } from "./harness"
 
 const OPEN_ISSUE: Issue = {

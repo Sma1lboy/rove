@@ -12,7 +12,7 @@ Press `ctrl+a` `,` (or `s` in the sidebar). Use `j`/`k` and `h`/`l` to navigate,
 - **Engines:** detected binaries and login status (`space` enable/disable, `enter` edit launch command, `r` rename, `d` set default, `x` reset built-in or remove custom). Includes a row to install missing or outdated hooks.
 - **Auto routing:** the classifier and model tier that pick an engine for a new session ([Pick an engine](ENGINES-PICKING.md)).
 - **Mods:** install/uninstall first-party mods, toggle registered mods live, and edit manifest settings.
-- **Marketplace:** browse GitHub `rove-plugin` repos. Pressing `enter` previews every declared build command, hook, and action before asking to confirm.
+- **Marketplace:** browse GitHub `rove-mod` repos. Pressing `enter` previews every declared build command, hook, and action before asking to confirm.
 - **Keybindings:** shows active prefix, loaded YAML overrides, and warnings (reloads live on save).
 - **Feedback:** files a GitHub issue via `gh` (or prints a prefilled link). Use **Report a problem** in the command palette to draft one with an agent.
 - **Dev:** **Reload settings**, **Reset** (clears state and session index after confirmation; keeps worktrees and engine history), and experimental switches.

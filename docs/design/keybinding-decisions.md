@@ -423,7 +423,7 @@ chords spreading three orthogonal switches (destination × context × engine)
 across separate flows. The resolution:
 
 - **`ctrl+e` stays the direct entry and its default state is byte-for-byte
-  the old picker**: engine list (+ shell + plugin panes), enter = fresh tab
+  the old picker**: engine list (+ shell + mod panes), enter = fresh tab
   in this worktree. Existing muscle memory pays zero cost.
 - **`tab` (in-dialog) toggles the destination** — new tab here ⇄ fork a
   child task worktree. `tab` is the natural "next option" key inside a
@@ -593,14 +593,14 @@ engine a doomed `gh pr create`.
   here → fork → Scratch, so a Scratch task opens straight onto the picked
   engine instead of a bare shell the user has to type `omp` into (`shell`
   stays a pick there). No new chord; the engine row is back to engines,
-  shell, and plugin panes, so `ctrl+e`→`enter` is unchanged.
+  shell, and mod panes, so `ctrl+e`→`enter` is unchanged.
 - **2026-08-16 — Scratch shell gets NO chord; entry is the ctrl+e dialog's
   tail.** The PROPOSED `prefix+t` (issue #33 PR-2) was rejected: an unproven
   gesture doesn't earn a chord — Scratch entry joins the unified
   new-conversation dialog (`chat.tab.chooseEngine`) as a choice instead,
   reusing the real dialog per the "no simplified stand-in dialogs" rule.
   Placement inside the dialog is also deliberate: LAST in the choice
-  sequence, after shell and plugin panes, with the default highlight and
+  sequence, after shell and mod panes, with the default highlight and
   every existing choice's position untouched — `ctrl+e`→`enter` muscle
   memory must keep opening a fresh engine tab. Promotion to a direct or
   prefix chord (and forward in the sequence) waits on observed frequency.
@@ -627,13 +627,13 @@ engine a doomed `gh pr create`.
   there; it cannot shadow input or embedded-terminal shortcuts outside the
   dialog.
 
-## Plugin chords
+## Mod chords
 
-**2026-07-28 — Rove ships no default plugin chords.** Every plugin chord is
+**2026-07-28 — Rove ships no default mod chords.** Every mod chord is
 the user's own placement call, so the catalogue/help surfaces don't list
 them. They register at the workspace-host level with the same open-page
 gating as global rows; a chord that shadows a catalogue binding applies with
-a warning. Fire path is a detached `rove plugin pane open|action invoke` —
+a warning. Fire path is a detached `rove mod pane open|action invoke` —
 chord-fired actions have no terminal, so interactive pickers belong in panes.
 
 ## Discoverability surfaces
@@ -972,7 +972,7 @@ picker, or whether the model input should instead sit behind a letter.
 
 ## Mods page keys (2026-10-19, PROPOSED)
 
-The rail's Mods page (design/mods.md) takes page-local keys while the content
+The rail's Mods page (design/mod-process.md) takes page-local keys while the content
 pane has focus, as Kanban and Routines do: `↑`/`↓` and `tab`/`shift+tab` move
 between mod buttons, `enter` presses the focused one, `esc`/`q`/`ctrl+c`
 leave (the shared `pageCloseBindings`). While a mod field has focus, `q`
@@ -1093,7 +1093,7 @@ These sat as comments beside the rows in `packages/rove-client/src/keys/` until 
 
 ## Kanban status moves have no board chord (2026-12-01)
 
-Moved out of comments in `packages/rove/src/bundled-plugins/kanban/` under [ADR 0004](../adr/0004-comment-free-paths.md).
+Moved out of comments in `packages/rove/src/bundled-mods/kanban/` under [ADR 0004](../adr/0004-comment-free-paths.md).
 
 - **Status changes live in `IssueDetailDialog` and the right-click card menu (`useKanbanCardMenu`), with no board chord on purpose.** Board keys only steer (`h`/`j`/`k`/`l`, arrows), open (`enter`), create (`n`), refresh (`r`), and delete (`d`). Putting status in the drawer reuses its existing `tab` + `←`/`→` cycle and keeps the right-click menu verb chord-free instead of introducing a new board chord.
 

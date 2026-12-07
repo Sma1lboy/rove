@@ -28,12 +28,12 @@ darwin:                  # replaces the same id's `bindings:` entry on this plat
 - Uppercase letters (`shift+p` or `P`) are distinct chords; `ctrl+shift+<letter>` is invalid.
 - Unknown ids and invalid entries show warnings in Settings without breaking the rest of the keymap.
 
-## Plugin chords
+## Mod chords
 
-Rove ships no default plugin chords. Bind them under `plugins:`:
+Rove ships no default mod chords. Bind them under `mods:`:
 
 ```yaml
-plugins:
+mods:
   ctrl+g: pane:examples.lazygit.git
   f6: action:examples.notify.test
 ```

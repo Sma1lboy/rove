@@ -29,7 +29,7 @@ status. Zero new dependencies, zero new auth: if `gh` works in your terminal,
 this works.
 
 A second provider is a real project — its own auth, pagination, and field
-model — so no plugin layer is pre-built for one implementation. Adding Linear
+model — so no mod layer is pre-built for one implementation. Adding Linear
 or Jira later means writing that provider, not filling in a hook.
 
 `gh` failures are classified into the three fixes that differ

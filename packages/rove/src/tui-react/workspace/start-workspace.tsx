@@ -8,9 +8,9 @@ import { queryCellPixelSize, takePrimedCellPixelSize } from "../../tui/lib/cell-
 import { createTerminalGraphics, installTerminalGraphics } from "../../tui/lib/terminal-graphics"
 import { getDefaultPtyRegistry } from "../../tui/panes/terminal/registry"
 import { bootPaneHost } from "../lib/host-boot"
-import { followBundledPlugins, registerBundledPlugins } from "../pages/bundled-pages"
+import { followBundledMods, registerBundledMods } from "../pages/bundled-pages"
 import { registerCorePages } from "../pages/core-pages"
-import { loadPluginPages } from "../pages/load-plugin-pages"
+import { loadModPages } from "../pages/load-mod-pages"
 import { registerModsPage } from "../pages/mods-pages"
 import { WorkspaceRoot } from "./host"
 import type { BootDialogs } from "./host-pages"
@@ -47,9 +47,9 @@ export async function startWorkspaceHost(
       const stopRemoteStatus = followRemoteActivity(machines.liveSignal())
       registerCorePages()
       const stopModsPage = registerModsPage(orchestrator)
-      registerBundledPlugins()
-      const stopBundledPlugins = followBundledPlugins()
-      void loadPluginPages()
+      registerBundledMods()
+      const stopBundledMods = followBundledMods()
+      void loadModPages()
       return {
         root: () => (
           <WorkspaceRoot
@@ -59,7 +59,7 @@ export async function startWorkspaceHost(
           />
         ),
         onDestroy: () => {
-          stopBundledPlugins()
+          stopBundledMods()
           stopModsPage()
           stopRemoteStatus()
           setMachineHub(null)

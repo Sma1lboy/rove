@@ -2,7 +2,7 @@
 
 An **engine** is the AI coding CLI a session runs inside its hosted terminal: `claude`, `codex`, `bob`, `copilot`, `kimi`, `pi`, `omp`, a shipped contrib CLI, or any custom command you register.
 
-![Built-in engines, catalog CLIs detected on PATH, and custom or plugin engines supported by Rove](assets/sessions/engines.svg)
+![Built-in engines, catalog CLIs detected on PATH, and custom or mod engines supported by Rove](assets/sessions/engines.svg)
 
 Each session has its own worktree and branch. Additional tabs in the same session share that directory, so start a separate session when you need git isolation.
 
@@ -33,7 +33,7 @@ Each session has its own worktree and branch. Additional tabs in the same sessio
 - **IBM Bob** launches as `bob chat --trust` with pasted first messages. Restarting a Bob tab starts a new conversation rather than resuming.
 - **GitHub Copilot** and **Antigravity** receive their first prompt via `-i <prompt>`. **OpenCode** and **Kilo** paste the first prompt after launch (waiting up to 20 s for startup dialogs to clear).
 - **Kimi** supports activity badges and cross-engine handoff, but `rove api read-output` returns `engine_unsupported`.
-- **Plugins** can also register engines via `[[engines]]` in their manifest ([Plugin authoring](PLUGIN-AUTHORING.md)).
+- **Mods** can also register engines via `[[engines]]` in their manifest ([Mod authoring](MOD-AUTHORING.md)).
 
 **Session titles:** a session starts named after your first message. Later renames (`rove api update --title`, UI rename, or a changed terminal title from the engine) take precedence.
 
@@ -106,4 +106,4 @@ Not covered yet: Magpie accounts that report only a balance, and a session sent 
 
 - [Configuration](CONFIGURATION.md)
 - [API reference](API.md)
-- [Plugin authoring](PLUGIN-AUTHORING.md)
+- [Mod authoring](MOD-AUTHORING.md)

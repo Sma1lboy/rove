@@ -4,7 +4,7 @@ import { mkdtempSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import type { TaskEngineState } from "@sma1lboy/rove-client/client/remote-orchestrator-payloads.ts"
-import { KanbanPage } from "../../src/bundled-plugins/kanban/kanban-page"
+import { KanbanPage } from "../../src/bundled-mods/kanban/kanban-page"
 import { setTransparentBackground } from "../../src/tui-react/context/theme"
 import { act, renderComponent, settle } from "./harness"
 

@@ -152,8 +152,8 @@ sed -i '' 's/Demo project./Demo project, now with safe redirects./' README.md`,
   const routines = api(h, ["routine-list"]) as { automations: { id: string; enabled: boolean }[] }
   for (const r of routines.automations.filter((a) => a.enabled)) api(h, ["routine-run-now", "--id", r.id])
 
-  rove(h, ["plugin", "install", "kanban"])
-  rove(h, ["plugin", "install", "issues"])
+  rove(h, ["mod", "install", "kanban"])
+  rove(h, ["mod", "install", "issues"])
   const issue = (title: string) =>
     (api(h, ["issue-create", "--repo", api$, "--title", title, "--body", `Details for: ${title}`]) as { issues: { id: number }[] }).issues.at(-1)!.id
   issue("Retry failed webhooks")

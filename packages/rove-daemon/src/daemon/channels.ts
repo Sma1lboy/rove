@@ -1,4 +1,4 @@
-import { DAEMON_CHANNELS, type ModPaneView } from "@sma1lboy/rove-plugin-sdk/contract"
+import { DAEMON_CHANNELS, type ModPaneView } from "@sma1lboy/rove-mod-sdk/contract"
 import type {
   EngineEventPayload,
   EngineLifecyclePayload,

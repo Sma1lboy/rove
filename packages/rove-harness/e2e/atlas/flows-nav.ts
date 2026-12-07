@@ -141,7 +141,7 @@ export const FLOWS_NAV: readonly Flow[] = [
   },
   {
     name: "settings",
-    summary: "Settings sections — general, keybindings, feedback, dev (engines/plugins skipped: personal data)",
+    summary: "Settings sections — general, keybindings, feedback, dev (engines/mods skipped: personal data)",
     steps: [
       {
         name: "general",

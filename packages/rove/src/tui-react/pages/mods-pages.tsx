@@ -10,13 +10,13 @@ const LazyModsPage = lazyPage(() => import("../component/mods-page").then((m) =>
 const MODS_ORDER = 90
 const components = new Map<string, PageComponent>()
 
-function modPage(plugin: string): PageComponent {
-  let component = components.get(plugin)
+function modPage(mod: string): PageComponent {
+  let component = components.get(mod)
   if (!component) {
     component = (props: PageProps) => (
-      <LazyModsPage orchestrator={props.orchestrator} focused={props.focused} onClose={props.onClose} plugin={plugin} />
+      <LazyModsPage orchestrator={props.orchestrator} focused={props.focused} onClose={props.onClose} mod={mod} />
     )
-    components.set(plugin, component)
+    components.set(mod, component)
   }
   return component
 }
@@ -33,11 +33,11 @@ export function registerModsPage(orchestrator: RemoteOrchestrator): () => void {
       "mods",
       rows.map(
         (row, i): PageEntry => ({
-          id: `mod:${row.plugin}`,
+          id: `mod:${row.mod}`,
           title: () => row.name,
           order: MODS_ORDER + i,
-          component: modPage(row.plugin),
-          pluginId: row.plugin,
+          component: modPage(row.mod),
+          modId: row.mod,
         }),
       ),
     )

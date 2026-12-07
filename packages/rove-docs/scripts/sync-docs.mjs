@@ -269,31 +269,31 @@ const MODULES = [
     ],
   },
   {
-    dir: "plugins",
-    title: "Plugins",
-    description: "Find, write and publish Rove plugins",
+    dir: "mods",
+    title: "Mods",
+    description: "Find, write and publish Rove mods",
     sections: [
       {
-        title: "Finding plugins",
+        title: "Finding mods",
         pages: [
-          ["PLUGIN-DIRECTORY.md", "plugins/directory"],
+          ["MOD-DIRECTORY.md", "mods/directory"],
         ],
       },
       {
-        title: "Plugin development",
+        title: "Mod development",
         pages: [
           {
             title: "Authoring",
             pages: [
-              ["PLUGIN-AUTHORING.md", "plugins/authoring"],
-              ["PLUGIN-MANIFEST.md", "plugins/authoring/manifest"],
-              ["PLUGIN-CALLBACKS.md", "plugins/authoring/events"],
-              ["PLUGIN-UI.md", "plugins/authoring/ui"],
-              ["PLUGIN-MODS.md", "plugins/authoring/mods"],
+              ["MOD-AUTHORING.md", "mods/authoring"],
+              ["MOD-MANIFEST.md", "mods/authoring/manifest"],
+              ["MOD-CALLBACKS.md", "mods/authoring/events"],
+              ["MOD-UI.md", "mods/authoring/ui"],
+              ["MOD-PROCESS.md", "mods/authoring/process"],
             ],
           },
-          ["PLUGIN-EVENTS.md", "plugins/events"],
-          ["PLUGIN-SDK.md", "plugins/sdk"],
+          ["MOD-EVENTS.md", "mods/events"],
+          ["MOD-SDK.md", "mods/sdk"],
         ],
       },
     ],

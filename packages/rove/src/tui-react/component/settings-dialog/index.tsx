@@ -49,7 +49,7 @@ import { useClassifierSettings } from "./use-classifier-settings"
 import { useEngineSettings } from "./use-engine-settings"
 import { useFeedbackForm } from "./use-feedback-form"
 import { useKeybindingEditor } from "./use-keybinding-editor"
-import { useAccountProbes, useEngineIntegrations, useMarketplace, usePluginSettings } from "./use-section-data"
+import { useAccountProbes, useEngineIntegrations, useMarketplace, useModSettings } from "./use-section-data"
 import { useSettingsPrefs } from "./use-settings-prefs"
 import { useSettingsSearch } from "./use-settings-search"
 import { useUpdateCheck } from "./use-update-check"
@@ -126,17 +126,17 @@ export function SettingsDialog(props: SettingsDialogProps) {
   const autoRouting = useAutoRoutingSettings(props.kv, dialog, engines.engineList, engineStatuses)
   const classifier = useClassifierSettings(props.kv, dialog, section === "autoRouting")
   const keyEditor = useKeybindingEditor()
-  const plugins = usePluginSettings(section, dialog)
-  const marketplace = useMarketplace(section, dialog, plugins)
+  const mods = useModSettings(section, dialog)
+  const marketplace = useMarketplace(section, dialog, mods)
 
   const rowsInput = useMemo<SettingsRowsInput>(
     () => ({
       engineList,
-      plugins: plugins.rows.map((p) => ({ id: p.id, settingKeys: p.settings.map((s) => s.key) })),
+      mods: mods.rows.map((p) => ({ id: p.id, settingKeys: p.settings.map((s) => s.key) })),
       marketplace: marketplace.rows.map((r) => r.ref),
       hasDaemon,
     }),
-    [engineList, plugins.rows, marketplace.rows, hasDaemon],
+    [engineList, mods.rows, marketplace.rows, hasDaemon],
   )
 
   const search = useSettingsSearch({
@@ -247,9 +247,9 @@ export function SettingsDialog(props: SettingsDialogProps) {
     autoRoutingClassifierThreshold: () => void classifier.editThreshold(),
     autoRoutingClassifierKey: () => void classifier.editKey(),
     keybinding: (row) => keyEditor.record(row.bindingId),
-    pluginToggle: (row) => plugins.toggle(row.pluginId),
-    pluginSetting: (row) => void plugins.editSetting(row.pluginId, row.key),
-    pluginInstall: (row) => void marketplace.install(row.ref),
+    modToggle: (row) => mods.toggle(row.modId),
+    modSetting: (row) => void mods.editSetting(row.modId, row.key),
+    modInstall: (row) => void marketplace.install(row.ref),
     feedbackTitle: () => setBodyRow(0),
     feedbackBody: () => setBodyRow(1),
     feedbackSend: () => feedback.send(),
@@ -427,7 +427,7 @@ export function SettingsDialog(props: SettingsDialogProps) {
               onTogglePermissionBypass={() => props.kv.set(PERMISSION_BYPASS_KEY, !permissionBypass())}
               autoRouting={autoRouting}
               classifier={classifier}
-              plugins={plugins}
+              mods={mods}
               marketplace={marketplace}
               keyEditor={keyEditor}
               feedback={feedback}

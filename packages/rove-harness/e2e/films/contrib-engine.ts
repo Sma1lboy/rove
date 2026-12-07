@@ -1,8 +1,8 @@
 
 import { look, press } from "../hero-capture.ts"
-import { openWorkspace, pickBackwards, pluginFilm } from "./plugin-shared.ts"
+import { openWorkspace, pickBackwards, modFilm } from "./mod-shared.ts"
 
-export const contribEngine = pluginFilm({
+export const contribEngine = modFilm({
   name: "contrib-engine",
   rate: 2,
   storyboard: async (page) => {

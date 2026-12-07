@@ -84,8 +84,8 @@ describe("Rove package distribution", () => {
     const commands = Object.values(root.scripts)
 
     expect(commands.some((command) => command.includes("--filter @sma1lboy/rove"))).toBe(true)
-    expect(root.scripts.postinstall).toMatch(/bun --filter @sma1lboy\/rove-plugin-sdk build$/)
-    expect(root.scripts.build).toMatch(/^bun --filter @sma1lboy\/rove-plugin-sdk build && /)
+    expect(root.scripts.postinstall).toMatch(/bun --filter @sma1lboy\/rove-mod-sdk build$/)
+    expect(root.scripts.build).toMatch(/^bun --filter @sma1lboy\/rove-mod-sdk build && /)
   })
 
   test("the published package pulls node-pty in through the Windows-only wrapper, never directly", () => {
@@ -114,27 +114,27 @@ describe("Rove package distribution", () => {
     expect(daemon.devDependencies["@types/node"]).toBe(rove.devDependencies["@types/node"])
   })
 
-  test("the plugin SDK workspace and daemon dependency use the canonical Rove package", () => {
+  test("the mod SDK workspace and daemon dependency use the canonical Rove package", () => {
     const sdk = json<{
       name: string
       exports: Record<string, { types: string; default: string }>
-    }>("packages/rove-plugin-sdk/package.json")
+    }>("packages/rove-mod-sdk/package.json")
     const daemon = json<{ dependencies: Record<string, string> }>("packages/rove-daemon/package.json")
 
-    expect(sdk.name).toBe("@sma1lboy/rove-plugin-sdk")
+    expect(sdk.name).toBe("@sma1lboy/rove-mod-sdk")
     expect(sdk.exports["./contract"]).toEqual({
       types: "./dist/contract.d.ts",
       default: "./dist/contract.js",
     })
-    expect(daemon.dependencies["@sma1lboy/rove-plugin-sdk"]).toBe("workspace:*")
+    expect(daemon.dependencies["@sma1lboy/rove-mod-sdk"]).toBe("workspace:*")
   })
 
-  test("release publishes only the canonical plugin SDK", () => {
+  test("release publishes only the canonical mod SDK", () => {
     const workflow = read(".github/workflows/release.yml")
-    const publish = workflow.indexOf("Publish canonical plugin SDK")
+    const publish = workflow.indexOf("Publish canonical mod SDK")
     expect(publish).toBeGreaterThanOrEqual(0)
     expect(workflow.indexOf("Create GitHub release")).toBeGreaterThan(publish)
-    expect(workflow).not.toContain("Publish plugin SDK compatibility alias")
+    expect(workflow).not.toContain("Publish mod SDK compatibility alias")
   })
 
   test("pending changesets version the canonical package", () => {
@@ -151,7 +151,7 @@ describe("Rove package distribution", () => {
     "packages/rove/README.md",
     "packages/rove-landing/index.html",
     "packages/rove-landing/changelog.html",
-    "packages/rove-landing/plugins.html",
+    "packages/rove-landing/mods.html",
     "packages/rove-landing/themes.html",
   ])("install surface %s points new users at Rove", (path) => {
     expect(read(path).toLowerCase()).not.toContain(preRenameStateDir("").slice(1))
@@ -162,15 +162,15 @@ describe("Rove package distribution", () => {
     "CONTRIBUTING.md",
     "README.md",
     "docs/themes.md",
-    "packages/rove-plugin-sdk/README.md",
-    "packages/rove-plugin-sdk/package.json",
+    "packages/rove-mod-sdk/README.md",
+    "packages/rove-mod-sdk/package.json",
     "packages/rove-docs/lib/layout.shared.tsx",
     "packages/rove-docs/scripts/sync-docs.mjs",
     "packages/rove-landing/TODOS.md",
     "packages/rove-landing/changelog.html",
     "packages/rove-landing/index.html",
     "packages/rove-landing/index.js",
-    "packages/rove-landing/plugins.html",
+    "packages/rove-landing/mods.html",
     "packages/rove-landing/themes.html",
     "packages/rove-landing/themes/catppuccin.json",
     "packages/rove-landing/themes/everforest.json",

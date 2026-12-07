@@ -86,7 +86,7 @@ export const ENGINE_REPORT_HANDLER: DaemonRequestHandler = {
     if (kind === "pre-compact" || kind === "post-compact" || kind === "subagent-start" || kind === "subagent-stop") {
       ctx.bus.publish("engine.lifecycle", { taskId, kind, ...(tabId ? { tabId } : {}), at: Date.now() })
     }
-    const pluginReport = {
+    const modReport = {
       kind,
       taskId,
       ...(detail ? { detail: detail as unknown as Record<string, unknown> } : {}),
@@ -94,7 +94,7 @@ export const ENGINE_REPORT_HANDLER: DaemonRequestHandler = {
       ...(tabId ? { tabId } : {}),
       ...(sessionId ? { sessionId } : {}),
     }
-    if (kind !== "turn-complete") ctx.plugins?.handleEngineReport(pluginReport)
+    if (kind !== "turn-complete") ctx.mods?.handleEngineReport(modReport)
     if (kind === "turn-complete") {
       ingestAgentTurnsBestEffort(
         ctx.agentTurns,
@@ -107,8 +107,8 @@ export const ENGINE_REPORT_HANDLER: DaemonRequestHandler = {
           ...(transcriptPath ? { transcriptPath } : {}),
         },
         (latest) =>
-          ctx.plugins?.handleEngineReport(
-            latest ? { ...pluginReport, detail: { ...(pluginReport.detail ?? {}), turn: latest } } : pluginReport,
+          ctx.mods?.handleEngineReport(
+            latest ? { ...modReport, detail: { ...(modReport.detail ?? {}), turn: latest } } : modReport,
           ),
       )
     }
@@ -136,7 +136,7 @@ export const ENGINE_REPORT_HANDLER: DaemonRequestHandler = {
     if (failure === "rate_limit" || failure === "billing") {
       const armed =
         failure === "rate_limit"
-          ? scheduleQuotaResume(ctx.orch, ctx.runtime, ctx.quotaUsage, taskId, undefined, () => ctx.plugins ?? null)
+          ? scheduleQuotaResume(ctx.orch, ctx.runtime, ctx.quotaUsage, taskId, undefined, () => ctx.mods ?? null)
           : Promise.resolve()
       void armed
         .catch((err) => logDaemonError("quota-resume", err))

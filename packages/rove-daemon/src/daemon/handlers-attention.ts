@@ -27,7 +27,7 @@ export const ATTENTION_HANDLERS: readonly DaemonRequestHandler[] = [
         : await ctx.inbox.deleteEpisode(taskId, tabId, at)
       if (deliveryId) await ctx.deliveries.dismiss(deliveryId)
       if (deleted) {
-        ctx.plugins?.handleUiReport({
+        ctx.mods?.handleUiReport({
           kind: "attention.handled",
           taskId,
           detail: { how: "dismissed", ...(tabId ? { tabId } : {}) },
@@ -50,7 +50,7 @@ export const ATTENTION_HANDLERS: readonly DaemonRequestHandler[] = [
       const at = requireNumber(payload, "at")
       const updated = await ctx.inbox.markRead(taskId, tabId, at)
       if (updated) {
-        ctx.plugins?.handleUiReport({
+        ctx.mods?.handleUiReport({
           kind: "attention.handled",
           taskId,
           detail: { how: "read", ...(tabId ? { tabId } : {}) },

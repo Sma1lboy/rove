@@ -99,7 +99,7 @@ describe("RowTokenStore", () => {
     expect(store.snapshot().t1).toHaveLength(1)
   })
 
-  it("caps a single plugin's slots, evicting the label it stopped refreshing", () => {
+  it("caps a single mod's slots, evicting the label it stopped refreshing", () => {
     const { store } = harness()
     for (const [i, key] of ["a", "b", "c"].entries()) {
       store.set({ taskId: "t1", source: "p", key, text: key, ttlMs: 10_000 + i * 1_000 })
@@ -109,7 +109,7 @@ describe("RowTokenStore", () => {
     expect(live.map((t) => t.key).sort()).toEqual(["b", "c"])
   })
 
-  it("does not let one plugin's quota evict another's label", () => {
+  it("does not let one mod's quota evict another's label", () => {
     const { store } = harness()
     store.set({ taskId: "t1", source: "other", key: "k", text: "theirs" })
     for (const key of ["a", "b", "c"]) store.set({ taskId: "t1", source: "p", key, text: key })

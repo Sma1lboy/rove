@@ -9,7 +9,7 @@ import {
   MOD_NOT_INSTALLED,
   builtinModMissingMessage,
   isBuiltinModInstalled,
-} from "@sma1lboy/rove-daemon/plugins/builtin-mods"
+} from "@sma1lboy/rove-daemon/mods/builtin-mods"
 import type { VerbArgs } from "./flags.ts"
 import type { ListeningSocket } from "./listening-ports.ts"
 import type { LaunchSpec, Launched } from "./tab-launch.ts"
@@ -124,7 +124,7 @@ export function requireVerbInstalled(verb: VerbSpec): void {
   if (mod === undefined || isBuiltinModInstalled(mod)) return
   throw new ApiError(`${verb.name}: ${builtinModMissingMessage(mod)}`, MOD_NOT_INSTALLED, {
     hint: `install the ${mod} mod, then retry`,
-    nextCommandArgs: ["plugin", "install", mod],
+    nextCommandArgs: ["mod", "install", mod],
   })
 }
 

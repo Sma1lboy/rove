@@ -24,24 +24,24 @@ import { CONTRIB_ENGINE_SPECS, type ContribEngineSpec, isContribEngine } from ".
 import { GrokHookAdapter, grokConfigDir } from "./grok-local/hook-adapter.ts"
 import { HermesHookAdapter, hermesConfigDir } from "./hermes-local/hook-adapter.ts"
 import { MastracodeHookAdapter } from "./mastracode-local/hook-adapter.ts"
+import { CONTRIB_ENGINE_IDS, modEngineIds, modEngineMap } from "./mod-engine-ids.ts"
 import { OpencodeFamilyHookAdapter } from "./opencode-local/hook-adapter.ts"
-import { CONTRIB_ENGINE_IDS, pluginEngineIds, pluginEngineMap } from "./plugin-engine-ids.ts"
 import { QodercliHookAdapter } from "./qodercli-local/hook-adapter.ts"
 import type { EngineRegistryEntry } from "./registry.ts"
 import { skillsDirUnder, xdgConfigHome } from "./vendor-home.ts"
 
-export { CONTRIB_ENGINE_IDS, type ContribEngineSpec, isContribEngine, pluginEngineIds }
+export { CONTRIB_ENGINE_IDS, type ContribEngineSpec, isContribEngine, modEngineIds }
 
-const pluginEngines = pluginEngineMap as Map<string, ContribEngineSpec>
+const modEngines = modEngineMap as Map<string, ContribEngineSpec>
 
-export function registerPluginEngine(id: string, spec: ContribEngineSpec): boolean {
+export function registerModEngine(id: string, spec: ContribEngineSpec): boolean {
   if (Object.hasOwn(CONTRIB_ENGINES, id)) return false
-  pluginEngines.set(id, spec)
+  modEngines.set(id, spec)
   return true
 }
 
-export function clearPluginEngines(): void {
-  pluginEngines.clear()
+export function clearModEngines(): void {
+  modEngines.clear()
 }
 
 const S = CONTRIB_ENGINE_SPECS
@@ -111,7 +111,7 @@ export const CONTRIB_ENGINES: Record<string, ContribEngineSpec> = {
 }
 
 export function contribEngineEntry(id: string, base: EngineRegistryEntry): EngineRegistryEntry {
-  const spec = CONTRIB_ENGINES[id] ?? pluginEngines.get(id)
+  const spec = CONTRIB_ENGINES[id] ?? modEngines.get(id)
   if (!spec) return base
   const declared = Object.fromEntries(Object.entries(spec).filter(([, v]) => v !== undefined))
   return { ...base, ...declared }

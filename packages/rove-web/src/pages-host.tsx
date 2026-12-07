@@ -53,9 +53,9 @@ export function usePageNav(
   const focus = useStore(modFocus)
   const installed = useStore(model.installedMods)
   const mods = modRailRows(useStore(model.mods))
-  const focused = mods.some((mod) => mod.plugin === focus)
-  const openMods = (plugin: string | null) => () => {
-    modFocus.set(plugin)
+  const focused = mods.some((mod) => mod.mod === focus)
+  const openMods = (mod: string | null) => () => {
+    modFocus.set(mod)
     openPage("mods")
   }
   return [
@@ -80,11 +80,11 @@ export function usePageNav(
         : []),
     ]),
     ...mods.map((mod) => ({
-      id: `mod:${mod.plugin}`,
+      id: `mod:${mod.mod}`,
       label: mod.name,
       icon: IconPuzzle,
-      active: open === "mods" && focus === mod.plugin,
-      onOpen: openMods(mod.plugin),
+      active: open === "mods" && focus === mod.mod,
+      onOpen: openMods(mod.mod),
     })),
     {
       id: MODS_NAV.id,

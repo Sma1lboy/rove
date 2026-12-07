@@ -8,7 +8,7 @@ const ROOT = fileURLToPath(new URL("../../../../", import.meta.url))
 
 const ALLOWED_HITS: Array<(line: string) => boolean> = [
   (line) => line.startsWith("bun.lock:"),
-  (line) => /^docs\/PLUGIN-DIRECTORY\.md:\d+:\| /.test(line),
+  (line) => /^docs\/MOD-DIRECTORY\.md:\d+:\| /.test(line),
   (line) => /^packages\/[^/]+\/CHANGELOG\.md:/.test(line),
   (line) => line.startsWith("docs/agents/dev-loop.md:") && line.includes("frozen at 0.9.64"),
   (line) =>
@@ -16,7 +16,7 @@ const ALLOWED_HITS: Array<(line: string) => boolean> = [
     line.includes("const LEGACY_PRE_RENAME_RUNTIME_NAME ="),
 ]
 
-test("the retired name appears only in history, external plugin metadata and migration references", () => {
+test("the retired name appears only in history, external mod metadata and migration references", () => {
   const retired = basename(preRenameStateDir("")).slice(1)
   const result = execFileSync("git", ["grep", "-Iin", retired], { cwd: ROOT, encoding: "utf8" })
   const unexpected = result.split("\n").filter((line) => line && !ALLOWED_HITS.some((allowed) => allowed(line)))

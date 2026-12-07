@@ -36,7 +36,7 @@ import { INPUT } from "./ui/text.ts"
 const SPACE_PX = [0, 10, 14, 20] as const
 
 function controlId(ref: ModControlRef): string {
-  return `mod-${ref.kind}:${ref.plugin}/${ref.pane}/${ref.key}`
+  return `mod-${ref.kind}:${ref.mod}/${ref.pane}/${ref.key}`
 }
 
 interface TreeProps {
@@ -96,7 +96,7 @@ function ModTree(props: TreeProps): ReactNode {
     )
   }
   if (node.type === "input") {
-    const ref = { kind: "input" as const, plugin: props.pane.plugin, pane: props.pane.id, key: node.key }
+    const ref = { kind: "input" as const, mod: props.pane.plugin, pane: props.pane.id, key: node.key }
     return (
       <ModField
         key={node.value ?? ""}
@@ -109,7 +109,7 @@ function ModTree(props: TreeProps): ReactNode {
     )
   }
   if (node.type === "button") {
-    const ref = { kind: "button" as const, plugin: props.pane.plugin, pane: props.pane.id, key: node.key }
+    const ref = { kind: "button" as const, mod: props.pane.plugin, pane: props.pane.id, key: node.key }
     return (
       <Button
         variant={node.tone === "error" ? "actionDanger" : "action"}
@@ -170,7 +170,7 @@ function ModPanes({ model, open, phone }: { model: AppModel; open: readonly ModP
     if (pressing.current) return
     pressing.current = true
     model.client
-      .request(op, { plugin: ref.plugin, pane: ref.pane, key: ref.key, ...extra })
+      .request(op, { plugin: ref.mod, pane: ref.pane, key: ref.key, ...extra })
       .catch((err: unknown) => toast(err instanceof Error ? err.message : String(err), "error"))
       .finally(() => {
         pressing.current = false

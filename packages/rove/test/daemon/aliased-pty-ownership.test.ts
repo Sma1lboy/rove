@@ -65,14 +65,14 @@ describe("a migrated child owns its parent-keyed PTY", () => {
     expect(of("parent", "tab-2")).toEqual([])
   })
 
-  it("badges that PTY's death on the child and tells plugins it was the child's; the parent's own tab still dies as the parent's", async () => {
+  it("badges that PTY's death on the child and tells mods it was the child's; the parent's own tab still dies as the parent's", async () => {
     const { activity, of } = rig()
     const path = join(mkdtempSync(join(tmpdir(), "rove-alias-exit-")), "pty-exits.json")
     dirs.push(join(path, ".."))
     const reports: Array<{ taskId?: string; detail?: Record<string, unknown> }> = []
     const stop = startPtyExitWatch({
       path,
-      plugins: () => ({ handleUiReport: (r) => reports.push(r) }),
+      mods: () => ({ handleUiReport: (r) => reports.push(r) }),
       activity,
       ownerOf,
     })

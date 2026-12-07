@@ -23,6 +23,7 @@ import { InboxDialog, SettingsDialog, openSettings } from "./lazy-views.tsx"
 import { maybeAskLegacyAdopt } from "./legacy-adopt-prompt.tsx"
 import { LoginScreen } from "./login-view.tsx"
 import { passwordLoginOn } from "./login.ts"
+import { useModChords } from "./mod-keys.ts"
 import { type AppModel, selectedRow } from "./model.ts"
 import { Overlays } from "./overlays.tsx"
 import { usePageNav } from "./pages-host.tsx"
@@ -37,7 +38,6 @@ import {
   panelWidth,
 } from "./panel-layout.ts"
 import { usePanelShown, useTaskPanel } from "./panel-state.ts"
-import { usePluginChords } from "./plugin-keys.ts"
 import { PrefixHud } from "./prefix-guide.tsx"
 import { usePrefixLayer } from "./prefix.tsx"
 import { usePrefsApply } from "./prefs-apply.ts"
@@ -107,7 +107,7 @@ function Shell({ model }: { model: AppModel }) {
     preloadTerminal()
     void maybeAskLegacyAdopt(model).then(() => maybeNudgeConnectors(model))
   }, [hello, model])
-  usePluginChords(model)
+  useModChords(model)
   useWorkspaceKeys(model)
   useDesktopMenu(model)
   useDesktopSnapshot(model)

@@ -43,7 +43,7 @@
 21. A platform section replaces the same id's base entry whole. One bad chord in a list drops that chord and keeps the rest.
 22. Conflicts are reported only for chords an override introduced. Default pairs on one chord (`sidebar.select` and `sidebar.search.submit`) are gated by mode on purpose.
 23. A row with no chords left loses its `hint`: a legend showing a dead chord is worse than none.
-24. Plugin chords have no defaults. A chord that collides with a built-in one is applied with a warning; that placement is the user's call.
+24. Mod chords have no defaults. A chord that collides with a built-in one is applied with a warning; that placement is the user's call.
 25. Left and right modifier keys cannot be told apart by terminal protocols, so there is no `lctrl` syntax.
 
 ## Consequences

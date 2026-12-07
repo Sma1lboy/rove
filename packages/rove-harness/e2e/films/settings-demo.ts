@@ -1,8 +1,8 @@
 
 import { look, press } from "../hero-capture.ts"
-import { openPluginsSection, pluginFilm } from "./plugin-shared.ts"
+import { openModsSection, modFilm } from "./mod-shared.ts"
 
-export const settingsDemo = pluginFilm({
+export const settingsDemo = modFilm({
   name: "settings-demo",
   rate: 2,
   storyboard: async (page) => {
@@ -11,7 +11,7 @@ export const settingsDemo = pluginFilm({
     await press(page, ",")
     await look(page, "Settings", 15_000)
     await page.waitForTimeout(2_000)
-    await openPluginsSection(page)
+    await openModsSection(page)
     await look(page, "examples.settings-demo", 10_000)
     await page.waitForTimeout(4_000)
 

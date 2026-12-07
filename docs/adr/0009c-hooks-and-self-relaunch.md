@@ -15,7 +15,7 @@
 2. `runHookSubcommand` merges `--payload <json>` into the stdin payload and silently drops malformed JSON. Engines whose exec helper cannot pipe stdin (such as pi's `pi.exec`) pass their payload through that flag.
 3. Without `--task-id`, `runHookSubcommand` drops events when any adapter's `isUnattendedSession(process.env)` is true. A nested headless engine inherits the tab's `ROVE_TASK_ID`/`ROVE_TAB_ID` and would otherwise report its own turns as the parent tab's completion.
 4. `cwd` resolves in authority order: payload `cwd`, then the adapter's own field (Cursor runs hooks in `~/.cursor` and puts the workspace in `workspace_roots`), then `process.cwd()`. Explicit `--task-id` beats `ROVE_TASK_ID`, which beats the daemon's cwd map because tabs in one worktree share a cwd.
-5. `ensureGlobalRoveHooks` skips settings-managed activity hooks for an engine whose hooks another mechanism already carries (both would double-fire), except when `pluginsWantToolEvents` is true because `tool.*` hooks are settings-managed only. Legacy installs are only reported, never silently removed; removal belongs to `rove hook cleanup` (`runHookCleanup`).
+5. `ensureGlobalRoveHooks` skips settings-managed activity hooks for an engine whose hooks another mechanism already carries (both would double-fire), except when `modsWantToolEvents` is true because `tool.*` hooks are settings-managed only. Legacy installs are only reported, never silently removed; removal belongs to `rove hook cleanup` (`runHookCleanup`).
 
 ### Process self-relaunch (`self-relaunch.ts`)
 
@@ -26,4 +26,4 @@
 ### CLI subcommand lists (`subcommands.ts`)
 
 9. `TOP_LEVEL_SUBCOMMANDS` is kept separate from the CLI dispatch table and checked against `topLevelUsage` (`packages/rove/src/cli/usage.ts`) by `packages/rove/test/cli/usage.test.ts` so shell completions and help text cannot drift apart.
-10. `SUBCOMMAND_VERBS` (`VerbedSubcommand`) stays import-free so each subcommand module (`daemon-cmd.ts`, `gateway-cmd.ts`, `machine-cmd.ts`, `plugin-cmd.ts`, `repo-cmd.ts`, `skill-cmd.ts`, `theme.ts`, `packages/rove-lark/src/cli.ts`, `packages/rove-weixin/src/cli.ts`) validates argv against it directly. `api` is excluded because its verbs load lazily from `VERBS`.
+10. `SUBCOMMAND_VERBS` (`VerbedSubcommand`) stays import-free so each subcommand module (`daemon-cmd.ts`, `gateway-cmd.ts`, `machine-cmd.ts`, `mod-cmd.ts`, `repo-cmd.ts`, `skill-cmd.ts`, `theme.ts`, `packages/rove-lark/src/cli.ts`, `packages/rove-weixin/src/cli.ts`) validates argv against it directly. `api` is excluded because its verbs load lazily from `VERBS`.

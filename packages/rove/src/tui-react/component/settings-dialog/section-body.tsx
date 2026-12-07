@@ -11,14 +11,14 @@ import { GeneralSettingsSection } from "./sections-general"
 import { KeybindingsSettingsSection } from "./sections-keybindings"
 import { MarketplaceSettingsSection } from "./sections-marketplace"
 import { DevSettingsSection, FeedbackSettingsSection } from "./sections-misc"
-import { PluginSettingsSection } from "./sections-plugins"
+import { ModSettingsSection } from "./sections-mods"
 import type { AppearanceSettings } from "./use-appearance-settings"
 import type { AutoRoutingSettings } from "./use-auto-routing-settings"
 import type { ClassifierSettings } from "./use-classifier-settings"
 import type { useEngineSettings } from "./use-engine-settings"
 import type { useFeedbackForm } from "./use-feedback-form"
 import type { KeybindingEditor } from "./use-keybinding-editor"
-import type { MarketplaceSection, PluginSettings, useAccountProbes, useEngineIntegrations } from "./use-section-data"
+import type { MarketplaceSection, ModSettings, useAccountProbes, useEngineIntegrations } from "./use-section-data"
 import type { SettingsPrefs } from "./use-settings-prefs"
 import type { UpdateCheck } from "./use-update-check"
 
@@ -48,7 +48,7 @@ export type SettingsSectionBodyProps = SectionCursorProps & {
   onTogglePermissionBypass: () => void
   autoRouting: AutoRoutingSettings
   classifier: ClassifierSettings
-  plugins: PluginSettings
+  mods: ModSettings
   marketplace: MarketplaceSection
   keyEditor: KeybindingEditor
   feedback: ReturnType<typeof useFeedbackForm>
@@ -114,13 +114,13 @@ export function SettingsSectionBody(props: SettingsSectionBodyProps) {
       return (
         <AutoRoutingSettingsSection {...cursorProps} autoRouting={props.autoRouting} classifier={props.classifier} />
       )
-    case "plugins":
+    case "mods":
       return (
-        <PluginSettingsSection
+        <ModSettingsSection
           {...cursorProps}
-          plugins={props.plugins.rows}
-          toggle={props.plugins.toggle}
-          editSetting={(id, key) => void props.plugins.editSetting(id, key)}
+          mods={props.mods.rows}
+          toggle={props.mods.toggle}
+          editSetting={(id, key) => void props.mods.editSetting(id, key)}
         />
       )
     case "marketplace":

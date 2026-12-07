@@ -13,7 +13,7 @@ const KNOWN = new Set<string>([
   "rove-web/src/demo/transport.ts",
   "rove-web/src/wall/icons.ts",
   "rove/test/engine/chat-transcript-shape.test.ts",
-  "rove/test/plugins/example-plugins.test.ts",
+  "rove/test/mods/example-mods.test.ts",
 ])
 
 function sources(dir: string, acc: string[] = []): string[] {

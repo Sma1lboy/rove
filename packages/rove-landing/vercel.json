@@ -12,6 +12,11 @@
   ],
   "redirects": [
     {
+      "source": "/plugins",
+      "destination": "/mods",
+      "permanent": true
+    },
+    {
       "source": "/docs",
       "destination": "https://docs.rove.run/",
       "permanent": true

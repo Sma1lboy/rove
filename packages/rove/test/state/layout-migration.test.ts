@@ -40,7 +40,7 @@ describe("migrateRoveStateLayout", () => {
     write(`${preRenameStateDir("")}/settings/keybindings.yaml`, "ctrl+x: task.close")
     write(`${preRenameStateDir("")}/issues.json`, "legacy issues")
     write(`${preRenameStateDir("")}/worktrees/repo/task/file`, "worktree")
-    write(`${preRenameStateDir("")}/plugins/demo/state/value`, "plugin")
+    write(`${preRenameStateDir("")}/plugins/demo/state/value`, "mod")
     write(`${preRenameStateDir("")}/daemon.sock`, "stale socket")
     write(`${preRenameConfigDir("")}/state.json`, "legacy prefs")
 
@@ -52,7 +52,7 @@ describe("migrateRoveStateLayout", () => {
     expect(readFileSync(join(root, ".rove/issues.json"), "utf8")).toBe("legacy issues")
     expect(readFileSync(join(root, ".config/rove/state.json"), "utf8")).toBe("legacy prefs")
     expect(existsSync(join(root, ".rove/worktrees"))).toBe(false)
-    expect(readFileSync(join(root, ".rove/plugins/demo/state/value"), "utf8")).toBe("plugin")
+    expect(readFileSync(join(root, ".rove/mods/demo/state/value"), "utf8")).toBe("mod")
     expect(existsSync(join(root, ".rove/daemon.pid"))).toBe(false)
     expect(existsSync(join(preRenameStateDir(root), "tasks.json"))).toBe(false)
     expect(readFileSync(join(root, ".rove/migration-conflicts/state/tasks.json"), "utf8")).toBe("legacy tasks")
@@ -140,36 +140,61 @@ describe("migrateRoveStateLayout", () => {
     expect(existsSync(join(root, ".rove/.layout-client-migration-v1"))).toBe(true)
   })
 
-  test("retries a plugin tree left behind after its registry already moved", () => {
+  test("retries a mod tree left behind after its registry already moved", () => {
     root = mkdtempSync(join(tmpdir(), "rove-layout-partial-"))
-    write(".rove/plugins.json", '{"plugins":[{"id":"demo"}]}')
+    write(".rove/mods.json", '{"mods":[{"id":"demo"}]}')
     write(`${preRenameStateDir("")}/plugins/demo/config/.env`, "TOKEN=preserved")
 
     const result = migrateRoveDaemonStateLayout({ ROVE_HOME_DIR: root })
 
     expect(result.warnings).toEqual([])
-    expect(readFileSync(join(root, ".rove/plugins/demo/config/.env"), "utf8")).toBe("TOKEN=preserved")
+    expect(readFileSync(join(root, ".rove/mods/demo/config/.env"), "utf8")).toBe("TOKEN=preserved")
     expect(existsSync(join(preRenameStateDir(root), "plugins"))).toBe(false)
     expect(migrateRoveDaemonStateLayout({ ROVE_HOME_DIR: root }).attempted).toBe(false)
   })
 
-  test("plugins MOVE to the canonical layout — one registry, not two", () => {
+  test("mods MOVE to the canonical layout — one registry, not two", () => {
     root = mkdtempSync(join(tmpdir(), "rove-layout-"))
     write(`${preRenameStateDir("")}/plugins.json`, '{"plugins":[{"id":"demo"}]}')
     write(`${preRenameStateDir("")}/plugins/demo/config/.env`, "TOKEN=1")
 
     const first = migrateRoveDaemonStateLayout({ ROVE_HOME_DIR: root })
     expect(first.warnings).toEqual([])
-    expect(readFileSync(join(root, ".rove/plugins.json"), "utf8")).toContain("demo")
-    expect(readFileSync(join(root, ".rove/plugins/demo/config/.env"), "utf8")).toBe("TOKEN=1")
+    expect(readFileSync(join(root, ".rove/mods.json"), "utf8")).toContain("demo")
+    expect(readFileSync(join(root, ".rove/mods/demo/config/.env"), "utf8")).toBe("TOKEN=1")
     expect(existsSync(join(preRenameStateDir(root), "plugins.json"))).toBe(false)
     expect(existsSync(join(preRenameStateDir(root), "plugins"))).toBe(false)
     expect(migrateRoveDaemonStateLayout({ ROVE_HOME_DIR: root }).attempted).toBe(false)
   })
 })
 
+describe("the plugins-to-mods rename", () => {
+  test("carries installed mods over in place and points each checkout at its new directory", () => {
+    root = mkdtempSync(join(tmpdir(), "rove-layout-"))
+    const entry = (dir: string) => ({
+      id: "demo",
+      root: join(root, dir, "demo/checkout"),
+      source: { kind: "github", spec: "a/b" },
+    })
+    write(
+      ".rove/plugins.json",
+      JSON.stringify({ plugins: [entry(".rove/plugins"), { id: "linked", root: "/elsewhere" }] }),
+    )
+    write(".rove/plugins/demo/config/.env", "TOKEN=1")
+
+    expect(migrateRoveDaemonStateLayout({ ROVE_HOME_DIR: root }).warnings).toEqual([])
+
+    expect(JSON.parse(readFileSync(join(root, ".rove/mods.json"), "utf8"))).toEqual({
+      mods: [entry(".rove/mods"), { id: "linked", root: "/elsewhere" }],
+    })
+    expect(readFileSync(join(root, ".rove/mods/demo/config/.env"), "utf8")).toBe("TOKEN=1")
+    expect(existsSync(join(root, ".rove/plugins.json"))).toBe(false)
+    expect(existsSync(join(root, ".rove/plugins"))).toBe(false)
+  })
+})
+
 describe("a blank ROVE_HOME_DIR is unset, not a home", () => {
-  test("never moves a plugin registry relative to the process cwd", () => {
+  test("never moves a mod registry relative to the process cwd", () => {
     root = mkdtempSync(join(tmpdir(), "rove-layout-"))
     write(`${preRenameStateDir("")}/plugins.json`, '{"plugins":[{"id":"real-home"}]}')
 
@@ -189,7 +214,7 @@ describe("a blank ROVE_HOME_DIR is unset, not a home", () => {
       expect(lstatSync(join(repoCwd, `${preRenameStateDir("")}/plugins.json`)).isSymbolicLink()).toBe(false)
       expect(readFileSync(join(repoCwd, `${preRenameStateDir("")}/plugins.json`), "utf8")).toContain("users-repo")
       expect(existsSync(join(repoCwd, ".rove"))).toBe(false)
-      expect(readFileSync(join(root, ".rove/plugins.json"), "utf8")).toContain("real-home")
+      expect(readFileSync(join(root, ".rove/mods.json"), "utf8")).toContain("real-home")
     } finally {
       rmSync(repoCwd, { recursive: true, force: true })
     }

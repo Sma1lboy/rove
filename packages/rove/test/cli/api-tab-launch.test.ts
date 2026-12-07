@@ -1,7 +1,7 @@
 import { mkdirSync, mkdtempSync, readFileSync, symlinkSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { savePluginRegistry } from "@sma1lboy/rove-daemon/plugins/registry"
+import { saveModRegistry } from "@sma1lboy/rove-daemon/mods/registry"
 import { afterEach, beforeEach, expect, it, vi } from "vitest"
 
 const host = vi.hoisted(() => ({
@@ -153,22 +153,22 @@ it("a viewport tab is a spawned engine row onto the other task's first session, 
 })
 
 function installPane(placement: "split" | "tab"): void {
-  const root = join(home, "plugin")
+  const root = join(home, "mod")
   mkdirSync(root)
   writeFileSync(
-    join(root, "rove-plugin.toml"),
+    join(root, "rove-mod.toml"),
     `id = "p"\nname = "P"\nversion = "1.0.0"\nmin_rove_version = "0.1.0"\n[[panes]]\nid = "git"\ntitle = "lazygit"\nplacement = "${placement}"\ncommand = ["lazygit"]`,
   )
   mkdirSync(join(home, ".rove"), { recursive: true })
-  savePluginRegistry(
-    { plugins: [{ id: "p", source: { kind: "link" }, root, enabled: true, version: "1.0.0", installedAt: 1 }] },
+  saveModRegistry(
+    { mods: [{ id: "p", source: { kind: "link" }, root, enabled: true, version: "1.0.0", installedAt: 1 }] },
     home,
   )
 }
 const pane = (name: string, hostTab?: string) =>
   defaultApiRuntime.launchTab(daemon.client, { kind: "pane", taskId: "t", worktree: wt, pane: name, hostTab })
 
-it("a split pane joins the tab's split tree as a titled leaf running the plugin's argv", async () => {
+it("a split pane joins the tab's split tree as a titled leaf running the mod's argv", async () => {
   installPane("split")
   const launched = await pane("p.git", "tab-1")
 

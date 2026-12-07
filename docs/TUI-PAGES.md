@@ -1,6 +1,6 @@
 # Kanban, Routines and Issues pages
 
-Pages replace the workspace pane while keeping the sidebar visible (`esc` or `q` closes). **Kanban** (`1`) and **Issues** (`3`) appear once installed via `rove plugin install kanban` / `issues` or **Settings → Mods**.
+Pages replace the workspace pane while keeping the sidebar visible (`esc` or `q` closes). **Kanban** (`1`) and **Issues** (`3`) appear once installed via `rove mod install kanban` / `issues` or **Settings → Mods**.
 
 ## Kanban (`ctrl+a` `1`)
 
@@ -35,4 +35,4 @@ Press `ctrl+a` `/` to open the command palette: searches commands, session title
 
 ## Mods
 
-Enabled mods with open panes appear in the sidebar under their own name. Click to open (`↑`/`↓`/`tab` move, `enter` press or submit, `esc` leave). Actions sync live with the web client ([Plugin authoring](PLUGIN-MODS.md)).
+Enabled mods with open panes appear in the sidebar under their own name. Click to open (`↑`/`↓`/`tab` move, `enter` press or submit, `esc` leave). Actions sync live with the web client ([Mod process](MOD-PROCESS.md)).

@@ -14,13 +14,13 @@ const page = (id: string, order: number, action?: "kanban.open") => ({
 
 afterEach(() => {
   setPageSource("core", [])
-  replacePageSources("plugin:", new Map())
+  replacePageSources("mod:", new Map())
 })
 
 describe("page registry", () => {
   it("orders the rail by `order`, and a chord two pages claim goes to the lower order", () => {
     setPageSource("core", [page("routines", 20), page("kanban", 10, "kanban.open")])
-    replacePageSources("plugin:", new Map([["demo", [page("demo.board", 5, "kanban.open")]]]))
+    replacePageSources("mod:", new Map([["demo", [page("demo.board", 5, "kanban.open")]]]))
 
     expect(pageEntries().map((entry) => [entry.id, entry.action ?? null])).toEqual([
       ["demo.board", "kanban.open"],
@@ -29,15 +29,15 @@ describe("page registry", () => {
     ])
   })
 
-  it("a plugin reload drops the pages of plugins no longer loaded", () => {
+  it("a mod reload drops the pages of mods no longer loaded", () => {
     replacePageSources(
-      "plugin:",
+      "mod:",
       new Map([
         ["a", [page("a.x", 1)]],
         ["b", [page("b.y", 2)]],
       ]),
     )
-    replacePageSources("plugin:", new Map([["b", [page("b.y", 2)]]]))
+    replacePageSources("mod:", new Map([["b", [page("b.y", 2)]]]))
     expect(pageEntries().map((entry) => entry.id)).toEqual(["b.y"])
   })
 })

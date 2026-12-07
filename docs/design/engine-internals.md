@@ -64,7 +64,7 @@ task and folds the event into the task's activity badge.
 flowchart LR
     A[engine hook fires<br/>in any session] --> B[rove hook &lt;verb&gt;<br/>never spawns daemon, always exits 0]
     B --> C[daemon: cwd/env → task]
-    C --> D[task activity badge<br/>+ plugin events]
+    C --> D[task activity badge<br/>+ mod events]
 ```
 
 Install is **default-on and global**: on every Rove launch,
@@ -146,9 +146,9 @@ nothing is written to their config.
 
 The tool-family hooks fire on **every tool call of every session
 machine-wide**. They're written into the engine config **only while an
-enabled plugin declares a `tool.*` event hook** (`pluginsWantToolEvents` in
+enabled mod declares a `tool.*` event hook** (`modsWantToolEvents` in
 `src/cli/hook-cmd.ts`, re-synced on every launch, so installing or removing
-such a plugin takes effect on the next Rove start). The other activity hooks
+such a mod takes effect on the next Rove start). The other activity hooks
 are always installed.
 
 ### Retired worktree hooks
@@ -200,7 +200,7 @@ merged hook-wins (`src/tui/workspace/turn-state-merge.ts`):
 4. **Screen manifests** — a declarative last resort for engines with no
    transcript at all: the poll classifies the captured screen against the
    engine's own `screenManifest` rules (`src/engine/screen-state.ts`). This
-   is what badges the contrib catalog and plugin engines, and it is the
+   is what badges the contrib catalog and mod engines, and it is the
    *whole* reason contrib is a category — a catalog entry is a name, a
    launch command, and these rules. An engine with no manifest and no
    history reader (a genuinely custom one, registered with only a launch
@@ -209,7 +209,7 @@ merged hook-wins (`src/tui/workspace/turn-state-merge.ts`):
 
 Which engine gets which tier is decided by the tab's LIVE process identity,
 not its recorded vendor (`engine/foreground.ts`) — so that walk must be able
-to name every engine that can badge, contrib and plugin ids included.
+to name every engine that can badge, contrib and mod ids included.
 
 Because hook delivery can lapse (daemon restart, dropped event), a ~10-minute
 watchdog caps how long a stale "working" badge survives without confirmation.

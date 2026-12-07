@@ -9,7 +9,7 @@ import { RoveLife } from "./life/RoveLife"
 import { LIFE } from "./life/timeline"
 import { PromoDetach } from "./promo/PromoDetach"
 import { PromoEngines } from "./promo/PromoEngines"
-import { PromoPlugins } from "./promo/PromoPlugins"
+import { PromoMods } from "./promo/PromoMods"
 import { PromoSocial } from "./promo/PromoSocial"
 import { PromoSurfacesHero } from "./promo/PromoSurfacesHero"
 import { TypedFilm } from "./typed/TypedFilm"
@@ -65,8 +65,8 @@ export const RemotionRoot: React.FC = () => {
         height={900}
       />
       <Composition
-        id="promo-plugins"
-        component={PromoPlugins}
+        id="promo-mods"
+        component={PromoMods}
         durationInFrames={1}
         fps={30}
         width={1600}

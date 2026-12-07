@@ -37,7 +37,7 @@ export function runnerDepsOf(ctx: DaemonHandlerContext): RunnerDeps {
     orch: ctx.orch,
     runtime: ctx.runtime,
     link: ctx.selfLink,
-    ...(ctx.plugins ? { plugins: () => ctx.plugins ?? null } : {}),
+    ...(ctx.mods ? { mods: () => ctx.mods ?? null } : {}),
     inbox: ctx.inbox,
   }
 }

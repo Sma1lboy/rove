@@ -6,7 +6,7 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import type { RemoteOrchestrator } from "@sma1lboy/rove-client/client/remote-orchestrator.ts"
 import { createStateCell } from "@sma1lboy/rove-core/lib/external-store.ts"
-import type { ModPaneView } from "@sma1lboy/rove-daemon/plugins/mod-tree"
+import type { ModPaneView } from "@sma1lboy/rove-daemon/mods/mod-tree"
 import { ModsPage } from "../../src/tui-react/component/mods-page"
 import { act, renderComponent } from "./harness"
 
@@ -50,19 +50,19 @@ async function renderPage() {
   let closed = false
   const orchestrator = {
     modPanesSignal: () => PANES,
-    pressMod: async (plugin: string, pane: string, key: string) => {
-      sent.push(`press ${plugin}/${pane}/${key}`)
+    pressMod: async (mod: string, pane: string, key: string) => {
+      sent.push(`press ${mod}/${pane}/${key}`)
       return { ok: true }
     },
-    submitMod: async (plugin: string, pane: string, key: string, value: string) => {
-      sent.push(`submit ${plugin}/${pane}/${key}=${value}`)
+    submitMod: async (mod: string, pane: string, key: string, value: string) => {
+      sent.push(`submit ${mod}/${pane}/${key}=${value}`)
       return { ok: true }
     },
   } as unknown as RemoteOrchestrator
   const rendered = await renderComponent(
     <ModsPage
       orchestrator={orchestrator}
-      plugin="examples.counter-mod"
+      mod="examples.counter-mod"
       focused
       onClose={() => {
         closed = true

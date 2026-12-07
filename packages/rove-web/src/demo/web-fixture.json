@@ -38,7 +38,7 @@
       "firstStrokes": ["ctrl+a"],
       "timeoutMs": 5000
     },
-    "plugins": [],
+    "mods": [],
     "applied": [],
     "warnings": []
   },

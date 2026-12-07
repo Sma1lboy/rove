@@ -75,7 +75,7 @@ export const PromoEngines: React.FC = () => (
         <span style={yours}>any command you register</span>
         <span style={yours}>
           <span style={{ fontFamily: MONO, fontSize: 23, fontWeight: 400, marginRight: 10 }}>[[engines]]</span>from a
-          plugin
+          mod
         </span>
       </Group>
     </div>

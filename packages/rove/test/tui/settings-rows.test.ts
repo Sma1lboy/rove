@@ -5,9 +5,9 @@ import {
   engineRowId,
   engineRows,
   generalRows,
-  pluginRowId,
-  pluginRows,
-  pluginSettingRowId,
+  modRowId,
+  modRows,
+  modSettingRowId,
   rowAt,
   rowIndex,
   sectionRows,
@@ -22,11 +22,11 @@ const LANG = LOCALES.length
 function input(overrides: Partial<SettingsRowsInput> = {}): SettingsRowsInput {
   return {
     engineList: [...ALL_VENDORS],
-    plugins: [
+    mods: [
       { id: "example.notify", settingKeys: ["ROVE_NOTIFY_SOUND"] },
       { id: "acme.layout", settingKeys: [] },
     ],
-    marketplace: ["Sma1lboy/rove-plugins/notify", "you/rove-thing"],
+    marketplace: ["Sma1lboy/rove-mods/notify", "you/rove-thing"],
     hasDaemon: true,
     ...overrides,
   }
@@ -70,22 +70,22 @@ describe("devRows", () => {
   })
 })
 
-describe("pluginRows", () => {
-  it("nests each plugin's declared settings right under its toggle row", () => {
-    const rows = pluginRows([
+describe("modRows", () => {
+  it("nests each mod's declared settings right under its toggle row", () => {
+    const rows = modRows([
       { id: "example.notify", settingKeys: ["SOUND", "DELAY"] },
       { id: "acme.layout", settingKeys: [] },
     ])
-    expect(rows.map((r) => r.kind)).toEqual(["pluginToggle", "pluginSetting", "pluginSetting", "pluginToggle"])
-    expect(rowIndex(rows, pluginSettingRowId("example.notify", "DELAY"))).toBe(2)
-    expect(rowIndex(rows, pluginRowId("acme.layout"))).toBe(3)
+    expect(rows.map((r) => r.kind)).toEqual(["modToggle", "modSetting", "modSetting", "modToggle"])
+    expect(rowIndex(rows, modSettingRowId("example.notify", "DELAY"))).toBe(2)
+    expect(rowIndex(rows, modRowId("acme.layout"))).toBe(3)
     const setting = rowAt(rows, 1)
-    expect(setting?.kind === "pluginSetting" && setting.key).toBe("SOUND")
+    expect(setting?.kind === "modSetting" && setting.key).toBe("SOUND")
   })
 
-  it("is one row per plugin when nothing declares settings, and empty for an empty registry", () => {
-    expect(pluginRows([{ id: "a", settingKeys: [] }]).map((r) => r.kind)).toEqual(["pluginToggle"])
-    expect(pluginRows([])).toEqual([])
+  it("is one row per mod when nothing declares settings, and empty for an empty registry", () => {
+    expect(modRows([{ id: "a", settingKeys: [] }]).map((r) => r.kind)).toEqual(["modToggle"])
+    expect(modRows([])).toEqual([])
   })
 })
 

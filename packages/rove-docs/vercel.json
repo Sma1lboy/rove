@@ -10,6 +10,11 @@
       "permanent": false
     },
     {
+      "source": "/plugins/:path*",
+      "destination": "/mods/:path*",
+      "permanent": true
+    },
+    {
       "source": "/docs/rove",
       "destination": "/rove/quick-start",
       "permanent": true
@@ -141,27 +146,27 @@
     },
     {
       "source": "/docs/plugins",
-      "destination": "/plugins/authoring",
+      "destination": "/mods/authoring",
       "permanent": true
     },
     {
       "source": "/docs/plugin-authoring",
-      "destination": "/plugins/authoring",
+      "destination": "/mods/authoring",
       "permanent": true
     },
     {
       "source": "/docs/plugin-directory",
-      "destination": "/plugins/directory",
+      "destination": "/mods/directory",
       "permanent": true
     },
     {
       "source": "/docs/plugin-events",
-      "destination": "/plugins/events",
+      "destination": "/mods/events",
       "permanent": true
     },
     {
       "source": "/docs/plugin-sdk",
-      "destination": "/plugins/sdk",
+      "destination": "/mods/sdk",
       "permanent": true
     },
     {

@@ -35,7 +35,7 @@ describe("file.openInEditor", () => {
   )
 })
 
-describe("plugin panes", () => {
+describe("mod panes", () => {
   test("the list carries ids, titles and placements, never an argv", async () => {
     launchDeps.panes = () => [{ id: "p.git", title: "lazygit", placement: "split" }]
     const { result } = await run("plugin.panes", {})

@@ -16,11 +16,11 @@ describe("buildReportBundle", () => {
   it("redacts the value of an unknown ROVE_/ROVE_ var while keeping it listed", () => {
     const lines = reportEnvLines({
       ROVE_GH_PAT: "ghp_realtokenvaluehere",
-      ROVE_PLUGIN_OPENAI_KEY: "sk-live-abc123",
+      ROVE_MOD_OPENAI_KEY: "sk-live-abc123",
       ROVE_HOME_DIR: "/tmp/rove-home",
     })
     expect(lines).toContain("ROVE_GH_PAT=(set)")
-    expect(lines).toContain("ROVE_PLUGIN_OPENAI_KEY=(set)")
+    expect(lines).toContain("ROVE_MOD_OPENAI_KEY=(set)")
     const text = lines.join("\n")
     expect(text).not.toContain("ghp_realtokenvaluehere")
     expect(text).not.toContain("sk-live-abc123")

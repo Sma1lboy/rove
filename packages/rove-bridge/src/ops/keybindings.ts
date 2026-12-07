@@ -36,9 +36,9 @@ const realDeps: KeybindingsDeps = {
   create: createKeybindingsFile,
   write: (edits) => writeKeybindingEdits(edits),
   fireAction(target) {
-    const [cmd, ...rest] = [...roveCliInvocation(), "plugin", "action", "invoke", target]
+    const [cmd, ...rest] = [...roveCliInvocation(), "mod", "action", "invoke", target]
     return spawnDetached(cmd as string, rest, {
-      onError: (err) => console.warn(`[rove/plugins] ${target}: ${String(err)}`),
+      onError: (err) => console.warn(`[rove/mods] ${target}: ${String(err)}`),
     })
   },
   platform: process.platform,
@@ -112,7 +112,7 @@ export function createKeybindingsOps(deps: KeybindingsDeps = realDeps): OpTable 
           exists: report.exists,
           rows: changed,
           prefix: { key: prefix.key, firstStrokes: prefixFirstStrokes(prefix), timeoutMs: prefix.timeoutMs },
-          plugins: report.plugins,
+          mods: report.mods,
           applied: report.applied,
           warnings: report.warnings,
         }
@@ -153,16 +153,16 @@ export function createKeybindingsOps(deps: KeybindingsDeps = realDeps): OpTable 
       kind: "write",
       destructive: false,
       wraps:
-        "rove plugin action invoke <target> (detached), only for an `action:` bound to this chord in keybindings.yaml",
+        "rove mod action invoke <target> (detached), only for an `action:` bound to this chord in keybindings.yaml",
       async run(a: Args) {
         const chord = str(a, "chord")
         if (chord.length > CHORD_MAX) throw new BridgeError("BAD_ARGS", "chord is too long")
         const file = deps.read()
         const { report } = resolveUserKeybindings(file, copyKeymap(), deps.platform)
-        const bound = report.plugins.find((p) => p.chord === chord && p.kind === "action")
-        if (!bound) throw new BridgeError("NOT_BOUND", `${chord} is not bound to a plugin action`)
+        const bound = report.mods.find((p) => p.chord === chord && p.kind === "action")
+        if (!bound) throw new BridgeError("NOT_BOUND", `${chord} is not bound to a mod action`)
         if (!deps.fireAction(bound.target)) {
-          throw new BridgeError("SESSION_FAILED", `could not start plugin action ${bound.target}`)
+          throw new BridgeError("SESSION_FAILED", `could not start mod action ${bound.target}`)
         }
         return { target: bound.target }
       },

@@ -1,19 +1,19 @@
 import type { KeybindingsFile } from "@sma1lboy/rove-core/state/keybindings-file.ts"
 import { DEFAULT_PREFIX_CONFIGURATION, type PrefixConfiguration, prefixFirstStrokes } from "./keymap-dispatch"
+import { type ModKeyBinding, extractModKeybindings } from "./keymap-mod-bindings"
 import {
   type AppliedOverride,
   type OverridableBinding,
   applyKeymapOverrides,
   extractKeybindingOverrides,
 } from "./keymap-overrides"
-import { type PluginKeyBinding, extractPluginKeybindings } from "./keymap-plugin-bindings"
 import { applyPrefixKeymapOverrides, extractPrefixKeybindings } from "./keymap-prefix-overrides"
 
 export type UserKeybindingsReport = {
   path: string
   exists: boolean
   applied: AppliedOverride[]
-  plugins: PluginKeyBinding[]
+  mods: ModKeyBinding[]
   warnings: string[]
 }
 
@@ -29,7 +29,7 @@ export function resolveUserKeybindings(
 ): ResolvedKeybindings {
   if (!file.exists) {
     return {
-      report: { path: file.path, exists: false, applied: [], plugins: [], warnings: [] },
+      report: { path: file.path, exists: false, applied: [], mods: [], warnings: [] },
       prefix: { ...DEFAULT_PREFIX_CONFIGURATION },
     }
   }
@@ -53,15 +53,15 @@ export function resolveUserKeybindings(
   warnings.push(...prefixResult.warnings)
   applied.push(...prefixResult.applied)
 
-  const plugins = extractPluginKeybindings(file.doc, platform)
-  warnings.push(...plugins.warnings)
-  for (const p of plugins.entries) {
+  const mods = extractModKeybindings(file.doc, platform)
+  warnings.push(...mods.warnings)
+  for (const p of mods.entries) {
     const owner = keymap.find((row) => row.keys.includes(p.chord))
-    if (owner) warnings.push(`plugins: ${p.chord} shadows ${owner.id}`)
+    if (owner) warnings.push(`mods: ${p.chord} shadows ${owner.id}`)
   }
 
   return {
-    report: { path: file.path, exists: true, applied, plugins: plugins.entries, warnings },
+    report: { path: file.path, exists: true, applied, mods: mods.entries, warnings },
     prefix: prefixConfiguration,
   }
 }

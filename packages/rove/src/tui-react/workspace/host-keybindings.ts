@@ -18,7 +18,7 @@ import { usePageEntries } from "../pages/registry"
 import type { DialogContext } from "../ui/dialog"
 import { DialogConfirm } from "../ui/dialog-confirm"
 import type { HostPagesState } from "./host-pages"
-import { usePluginKeybindings } from "./use-plugin-keybindings"
+import { useModKeybindings } from "./use-mod-keybindings"
 
 export type WorkspaceKeybindingDeps = {
   focus: FocusContextValue
@@ -181,5 +181,5 @@ export function useWorkspaceKeybindings(deps: WorkspaceKeybindingDeps): void {
       "sidebar.sort": prefixAction(() => deps.toggleSortMode()),
     }),
   }))
-  usePluginKeybindings(pagesClosed)
+  useModKeybindings(pagesClosed)
 }

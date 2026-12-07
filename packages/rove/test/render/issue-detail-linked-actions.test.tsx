@@ -3,7 +3,7 @@
 import { expect, test } from "bun:test"
 import type { RemoteOrchestrator } from "@sma1lboy/rove-client/client/remote-orchestrator.ts"
 import type { ReactNode } from "react"
-import { IssueDetailDialogView, type IssueDetailOutcome } from "../../src/bundled-plugins/kanban/issue-detail-dialog"
+import { IssueDetailDialogView, type IssueDetailOutcome } from "../../src/bundled-mods/kanban/issue-detail-dialog"
 import { act, renderComponent } from "./harness"
 
 const LINKED_ISSUE = {

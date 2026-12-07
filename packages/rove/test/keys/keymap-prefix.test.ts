@@ -230,7 +230,7 @@ describe("invokeArmedPrefixAction (click path out of the local reveal)", () => {
     stack.push({
       id: 2,
       config: () => ({
-        bindings: [{ key: "f", prefix: true, id: "plugin.shadow", cmd: () => {}, action: prefixAction(() => {}) }],
+        bindings: [{ key: "f", prefix: true, id: "mod.shadow", cmd: () => {}, action: prefixAction(() => {}) }],
       }),
     })
 

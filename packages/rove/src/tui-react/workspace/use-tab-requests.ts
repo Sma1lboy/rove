@@ -9,7 +9,7 @@ import {
 } from "@sma1lboy/rove-core/tabs/terminal-tabs-core.ts"
 import { useEffect } from "react"
 import { getDefaultPtyRegistry } from "../../tui/panes/terminal/registry"
-import { closePluginPanes, openPluginPane } from "../../tui/workspace/pane-split"
+import { closeModPanes, openModPane } from "../../tui/workspace/pane-split"
 import {
   tabActivationListeners,
   takeNewTab,
@@ -58,13 +58,13 @@ export function useTabRequests(io: TabRequestIO): void {
       if (open) {
         const size = activeLeafSizeRef.current()
         updateRef.current(
-          openPluginPane(stateRef.current, open.argv, open.title, open.placement, open.direction, size, open.tabId),
+          openModPane(stateRef.current, open.argv, open.title, open.placement, open.direction, size, open.tabId),
         )
       }
       const paneClose = takePaneClose(taskId)
       if (paneClose) {
         const prev = stateRef.current
-        const { next, closedLeaves, closedTabIds } = closePluginPanes(prev, paneClose.title, paneClose.tabId)
+        const { next, closedLeaves, closedTabIds } = closeModPanes(prev, paneClose.title, paneClose.tabId)
         if (next !== prev) updateRef.current(next)
         for (const { tabId: id, leafId } of closedLeaves) {
           const tab = prev.tabs.find((x) => x.id === id)

@@ -10,7 +10,7 @@
     "still:bracket": "remotion still src/index.ts bracket-chip ../../docs/assets/brand/bracket-chip.png --frame=52",
     "still:docs": "remotion still src/index.ts docs-fan-out ../../docs/assets/fan-out.png && remotion still src/index.ts docs-task-model ../../docs/assets/task-model.png && remotion still src/index.ts docs-detach-survives ../../docs/assets/detach-survives.png",
     "still:surfaces": "remotion still src/index.ts promo-surfaces ../../docs/assets/brand/promo-surfaces.jpg --image-format=jpeg --jpeg-quality=90",
-    "still:promo": "remotion still src/index.ts promo-social ../../docs/assets/brand/promo-social.png && remotion still src/index.ts promo-engines ../../docs/assets/brand/promo-engines.png && remotion still src/index.ts promo-plugins ../../docs/assets/brand/promo-plugins.jpg --image-format=jpeg --jpeg-quality=90 && remotion still src/index.ts promo-detach ../../docs/assets/brand/promo-detach.png",
+    "still:promo": "remotion still src/index.ts promo-social ../../docs/assets/brand/promo-social.png && remotion still src/index.ts promo-engines ../../docs/assets/brand/promo-engines.png && remotion still src/index.ts promo-mods ../../docs/assets/brand/promo-mods.jpg --image-format=jpeg --jpeg-quality=90 && remotion still src/index.ts promo-detach ../../docs/assets/brand/promo-detach.png",
     "gif:bracket": "remotion render src/index.ts bracket-chip ../../docs/assets/brand/bracket-chip.gif --codec=gif --every-nth-frame=3",
     "mp4:bracket": "remotion render src/index.ts bracket-chip ../../docs/assets/brand/bracket-chip.mp4",
     "stills:all": "bun run still:bracket",

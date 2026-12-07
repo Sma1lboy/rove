@@ -30,7 +30,7 @@ text{font-family:"JBM","JetBrains Mono",ui-monospace,Menlo,monospace;font-size:1
 <rect class="inset" x="42" y="108" width="32" height="24" rx="5"/><text class="acc s" x="58" y="124" text-anchor="middle">01</text>
 <text class="cap" x="86" y="120">PRESET OR ACP MATCH</text>
 <text class="s" x="86" y="142">claude · codex · aider (engineProtocol: "acp")</text>
-<text class="dim xs" x="86" y="159">matches built-in, contrib, plugin, or custom preset</text>
+<text class="dim xs" x="86" y="159">matches built-in, contrib, mod, or custom preset</text>
 <rect class="inset" x="444" y="112" width="138" height="40" rx="6"/>
 <text class="s" x="513" y="130" text-anchor="middle">preset / acp</text>
 <text class="ok xs" x="513" y="145" text-anchor="middle">● full adapter</text></g>

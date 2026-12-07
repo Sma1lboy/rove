@@ -80,7 +80,7 @@ export const en = {
       profileNamePlaceholder: "work",
       profileRemove: "Remove profile {name}",
     },
-    plugins: {
+    mods: {
       builtIn: "Built in",
       registered: "Registered mods",
       empty: "No other mods registered.",
@@ -165,8 +165,8 @@ export const en = {
     reset: "Reset",
     recordFor: "Record a key for {name}",
     removeFor: "Remove the key for {name}",
-    pluginNoTask: "Select a session before using a mod chord.",
-    pluginChords: "Mod chords",
+    modNoTask: "Select a session before using a mod chord.",
+    modChords: "Mod chords",
     agent: "Change them with an agent",
     agentHint: "opens a Scratch session; reopen Settings to see what it changed.",
     agentFailed: "couldn't open the session; try again.",
@@ -314,7 +314,7 @@ export const zh: typeof en = {
       profileNamePlaceholder: "work",
       profileRemove: "移除配置档 {name}",
     },
-    plugins: {
+    mods: {
       builtIn: "内置",
       registered: "已注册的模组",
       empty: "没有其他已注册的模组。",
@@ -393,8 +393,8 @@ export const zh: typeof en = {
     reset: "恢复默认",
     recordFor: "为「{name}」录入按键",
     removeFor: "删掉「{name}」的按键",
-    pluginNoTask: "使用模组快捷键前请先选中一个会话。",
-    pluginChords: "模组快捷键",
+    modNoTask: "使用模组快捷键前请先选中一个会话。",
+    modChords: "模组快捷键",
     agent: "让 agent 来改",
     agentHint: "会开一个 Scratch 会话；改好后重新打开设置就能看到。",
     agentFailed: "会话没打开，再试一次。",

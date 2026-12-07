@@ -74,7 +74,7 @@ On attach (and after every reconnect) the TUI reloads all tasks' tabs with
 
 Verbs that change tabs call `tabs.apply` (and `tabs.get` to read the current
 state) instead of locking and rewriting state.json. `terminalTab.close` still
-asks a mounted TUI to run its close flow (kill the PTY, plugin events); the
+asks a mounted TUI to run its close flow (kill the PTY, mod events); the
 state change itself is the daemon's.
 
 ## Not covered

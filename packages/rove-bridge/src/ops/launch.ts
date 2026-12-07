@@ -1,6 +1,6 @@
 import { ROVE_PRODUCT_NAME } from "@sma1lboy/rove-core/product.ts"
 import { defaultDaemonSocketPath } from "@sma1lboy/rove-daemon/daemon/paths"
-import { listPaneLaunches } from "@sma1lboy/rove-daemon/plugins/pane-command"
+import { listPaneLaunches } from "@sma1lboy/rove-daemon/mods/pane-command"
 import { BridgeError, optStr, str } from "../protocol.ts"
 import { flag, tabId, taskId } from "./args.ts"
 import type { OpTable } from "./types.ts"
@@ -17,7 +17,7 @@ interface PaneRow {
 export const launchDeps = {
   panes(): readonly PaneRow[] {
     return listPaneLaunches({ socketPath: defaultDaemonSocketPath(), binPath: ROVE_PRODUCT_NAME }).map((p) => ({
-      id: `${p.pluginId}.${p.paneId}`,
+      id: `${p.modId}.${p.paneId}`,
       title: p.title,
       placement: p.placement,
     }))
@@ -64,7 +64,7 @@ export const launchOps: OpTable = {
   "plugin.panes": {
     kind: "read",
     destructive: false,
-    wraps: "helper listPaneLaunches (panes of enabled plugins)",
+    wraps: "helper listPaneLaunches (panes of enabled mods)",
     async run() {
       return { panes: launchDeps.panes() }
     },
@@ -73,10 +73,10 @@ export const launchOps: OpTable = {
   "plugin.paneOpen": {
     kind: "write",
     destructive: false,
-    wraps: "rove api tab-new --kind pane (a registered plugin pane; its argv comes from the manifest)",
+    wraps: "rove api tab-new --kind pane (a registered mod pane; its argv comes from the manifest)",
     async run(a, { api }) {
       const pane = str(a, "pane")
-      if (!PANE_ID.test(pane)) throw new BridgeError("BAD_ARGS", "pane is not a plugin pane id")
+      if (!PANE_ID.test(pane)) throw new BridgeError("BAD_ARGS", "pane is not a mod pane id")
       const extra = [flag("pane", pane)]
       if (a.tabId !== undefined && a.tabId !== null) extra.push(flag("tab", tabId(a)))
       return tabNew(api, taskId(a), "pane", extra)

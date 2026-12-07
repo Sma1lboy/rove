@@ -6,8 +6,8 @@ import { flagValue } from "@sma1lboy/rove-core/lib/argv.ts"
 import { getPersistedString, setPersistedString } from "@sma1lboy/rove-core/state/repos.ts"
 import { connectIfRunning } from "@sma1lboy/rove-daemon/client/daemon-process"
 import { readRoveEnv } from "@sma1lboy/rove-daemon/compat-env"
-import { readPluginManifest } from "@sma1lboy/rove-daemon/plugins/manifest"
-import { loadPluginRegistry } from "@sma1lboy/rove-daemon/plugins/registry"
+import { readModManifest } from "@sma1lboy/rove-daemon/mods/manifest"
+import { loadModRegistry } from "@sma1lboy/rove-daemon/mods/registry"
 
 const STDIN_READ_TIMEOUT_MS = 500
 
@@ -93,7 +93,7 @@ export async function runHookSubcommand(argv: readonly string[]): Promise<void> 
         "Usage: rove hook <cleanup|setup>",
         "",
         "User-facing hook maintenance (activity verbs are invoked internally by engines):",
-        "  cleanup   Remove settings-managed activity hooks after an engine plugin takes over",
+        "  cleanup   Remove settings-managed activity hooks after an engine mod takes over",
         "  setup     Deprecated no-op that cleans up legacy WorktreeCreate sync hooks",
         "",
       ].join("\n"),
@@ -187,7 +187,7 @@ function persistedSyncPath(stored: string | undefined): string | undefined {
 export async function ensureGlobalRoveHooks(opts: { quiet?: boolean } = {}): Promise<string[]> {
   const notices: string[] = []
   try {
-    const toolEvents = pluginsWantToolEvents()
+    const toolEvents = modsWantToolEvents()
     for (const a of activityHookAdapters()) {
       const external = await a.externallyManagedHooks?.()
       if (external) {
@@ -207,12 +207,12 @@ export async function ensureGlobalRoveHooks(opts: { quiet?: boolean } = {}): Pro
   return notices
 }
 
-function pluginsWantToolEvents(): boolean {
+function modsWantToolEvents(): boolean {
   try {
-    for (const entry of loadPluginRegistry().plugins) {
+    for (const entry of loadModRegistry().mods) {
       if (!entry.enabled) continue
       try {
-        if (readPluginManifest(entry.root).manifest.events.some((e) => e.on.startsWith("tool."))) return true
+        if (readModManifest(entry.root).manifest.events.some((e) => e.on.startsWith("tool."))) return true
       } catch {}
     }
   } catch {}
@@ -252,7 +252,7 @@ async function runHookCleanup(): Promise<void> {
     [
       `rove hook cleanup: removed Rove's settings-managed hooks from ${cleanedPaths.join(", ")}.`,
       "Only Rove's own entries were touched; your other hooks are intact.",
-      "The engine plugin's hooks now carry these events (if the plugin",
+      "The engine mod's hooks now carry these events (if the mod",
       "is not installed, the next Rove launch reinstalls the settings-managed set).",
       "",
     ].join("\n"),

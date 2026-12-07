@@ -21,7 +21,7 @@ function publishablePackages() {
 
 const RENAMED = new Map([
   ["@sma1lboy/rove", "@sma1lboy/rove"],
-  ["@sma1lboy/rove-plugin-sdk", "@sma1lboy/rove-plugin-sdk"],
+  ["@sma1lboy/rove-mod-sdk", "@sma1lboy/rove-mod-sdk"],
 ])
 
 function renameHint(pkg, allowed) {

@@ -27,7 +27,7 @@ import { startChatConnectors } from "../connectors/registry.ts"
 import { daemonRuntime } from "../core/daemon-runtime.ts"
 import { type RoveCore, createRoveCore } from "../core/index.ts"
 import { sweepIndexLeftovers } from "../orchestrator/index/sweep.ts"
-import { resolvePluginBinPath } from "./plugin-bin-path.ts"
+import { resolveModBinPath } from "./mod-bin-path.ts"
 
 const CLI_NAME = ROVE_PRODUCT_NAME
 
@@ -196,7 +196,7 @@ export async function runDaemonSubcommand(argv: readonly string[]): Promise<void
       runtime: daemonRuntime,
       socketPath,
       pidPath,
-      plugins: { binPath: resolvePluginBinPath() },
+      mods: { binPath: resolveModBinPath() },
       keepAlive: () => connectors.some((connector) => connector.keepAlive()),
       resident,
       onStop: async () => {

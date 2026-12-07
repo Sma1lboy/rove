@@ -9,10 +9,10 @@ import { TASK, dispatch, fakeCtx } from "./handler-test-context.ts"
 
 describe("daemon handler registry", () => {
   describe("ui.reportEvent", () => {
-    it("feeds valid UI kinds to the plugin sink and rejects unknown kinds", async () => {
+    it("feeds valid UI kinds to the mod sink and rejects unknown kinds", async () => {
       const { ctx } = fakeCtx({ getTask: () => TASK })
       const seen: unknown[] = []
-      ;(ctx as { plugins?: unknown }).plugins = {
+      ;(ctx as { mods?: unknown }).mods = {
         handleEngineReport: () => {},
         handleUiReport: (r: unknown) => seen.push(r),
       }
@@ -26,7 +26,7 @@ describe("daemon handler registry", () => {
       const bus = new DaemonEventBus()
       const activity = new DaemonActivityRegistry(bus, 60_000)
       ;(ctx as { activity: DaemonActivityRegistry }).activity = activity
-      ;(ctx as { plugins?: unknown }).plugins = { handleEngineReport: () => {}, handleUiReport: () => {} }
+      ;(ctx as { mods?: unknown }).mods = { handleEngineReport: () => {}, handleUiReport: () => {} }
       try {
         activity.report("t1", "turn-start", undefined, "tab-1")
         expect(activity.debugSnapshot().tabs.t1?.["tab-1"]?.state).toBe("running")

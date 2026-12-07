@@ -11,13 +11,13 @@
 
 ### Dispatch, flags, and errors (`api-cmd.ts`, `invoke.ts`, `flags.ts`, `verbs.ts`, `forward-cli.ts`)
 
-1. `invokeVerb` and `runVerb` call `ensurePluginEnginesLoaded` before running any verb. Without it, `--command` for a plugin engine resolves as `generic` and loses the identity and screen rules `engine-list` advertised.
+1. `invokeVerb` and `runVerb` call `ensureModEnginesLoaded` before running any verb. Without it, `--command` for a mod engine resolves as `generic` and loses the identity and screen rules `engine-list` advertised.
 2. `takeIdentityWarning` merges an unverified `$ROVE_TASK_ID` notice only into a plain JSON object result. Merging into an array would spread it into numeric keys, and writing to stderr would break the single-error-JSON contract.
 3. `parsePositiveInt` and `parseNonNegativeInt` (`flags.ts`) require the entire trimmed input to be digits. Bare `parseInt` would turn `--id 5abc` into `5` (a real wrong issue) and `--count 1e3` into `1` (bypassing `FANOUT_CAP`).
 4. `parseAgentsSpec` and `buildCountPlan` check `FANOUT_CAP` (10) before allocating the result array. Checking afterward lets a huge count such as `claude:1000000000` run out of memory first.
 5. `VerbArgs.promptText` memoizes its result because `--prompt-file -` drains stdin and a second read would hit EOF. `VerbArgs.present` distinguishes `--flag ''` from an absent flag so clear-by-empty flags (`routine-update`, `update --progress`, `--base-branch ''`) do not collapse into "leave alone" the way `VerbArgs.str` does.
 6. `VerbArgs.requireRepo` passes remote `ssh://…` keys through unchanged. `VerbArgs.requirePath` calls `resolve`, which would turn them into broken paths under `$PWD`.
-7. `VerbArgs.vendor` and `displayValues` (`schema.ts`) treat `--vendor` as an open set rather than a closed enum, reading `registeredEngineIds` lazily. Custom presets and plugin engines stay valid without forcing a state read on built-in ids.
+7. `VerbArgs.vendor` and `displayValues` (`schema.ts`) treat `--vendor` as an open set rather than a closed enum, reading `registeredEngineIds` lazily. Custom presets and mod engines stay valid without forcing a state read on built-in ids.
 8. `forwardParams` (`forward-cli.ts`) reads `--prompt-file` on the calling machine before forwarding a verb to another machine. The file or stdin belongs to the local process, not the remote host.
 9. `toApiError` (`invoke.ts`) lifts any `CODE: ` prefix from daemon errors via `splitDaemonCode` (`types.ts`) and strips it from the message instead of keeping an allowlist. New daemon refusal codes reach callers typed rather than as `RPC_ERROR`, and callers are not encouraged to parse prose.
 10. `RETIRED_VERBS` (`verbs.ts`) fail with `UNKNOWN_VERB` and `nextCommandArgs` instead of living in `VERB_ALIASES`, because their successors changed flag contracts and aliases would accept superseded flags. `handleSchema` and `unknownVerbError` live in `verbs.ts` rather than `schema.ts` or `api-cmd.ts` to avoid a load-order cycle over `VERBS`.

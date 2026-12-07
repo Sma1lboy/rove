@@ -38,13 +38,13 @@ accepted:
     size: [1600, 900]
     checksum_sha256: 869d67b4d32aef94834935e5da48f0b3bee9632ee827a61aa973c540185d6e2f
     accepted_at: "2026-09-22"
-  - id: promo-plugins
+  - id: promo-mods
     concept: "Make it yours — one sentence to an agent, and the GitHub Flow board it built"
-    round: "rove-promo-plugins · round 1"
+    round: "rove-promo-mods · round 1"
     modality: image
     asset_type: promo-image
-    path: docs/assets/brand/promo-plugins.jpg
-    source: packages/branding/src/promo/PromoPlugins.tsx
+    path: docs/assets/brand/promo-mods.jpg
+    source: packages/branding/src/promo/PromoMods.tsx
     mime_type: image/jpeg
     size: [1600, 900]
     checksum_sha256: 75cccb3bb1af3e82884f3d1306634222ef83d705f1bb2c0fd97d9ab6de0ba7dd

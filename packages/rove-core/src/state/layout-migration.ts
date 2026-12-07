@@ -13,6 +13,7 @@ import {
   lstatSync,
   mkdirSync,
   openSync,
+  readFileSync,
   readdirSync,
   readlinkSync,
   renameSync,
@@ -22,12 +23,12 @@ import {
   writeFileSync,
 } from "node:fs"
 import { homedir } from "node:os"
-import { dirname, join } from "node:path"
+import { dirname, join, sep } from "node:path"
 import { ROVE_CONFIG_DIR_BASENAME, ROVE_STATE_DIR_BASENAME } from "@sma1lboy/rove-core/product.ts"
 import { readRoveHomeDirEnv } from "@sma1lboy/rove-daemon/compat-env"
 
 const CLIENT_MIGRATION_MARKER = ".layout-client-migration-v1"
-const PLUGIN_MIGRATION_MARKER = ".layout-plugins-migration-v1"
+const MOD_MIGRATION_MARKER = ".layout-mods-migration-v1"
 export const DAEMON_MIGRATION_MARKER = ".layout-daemon-migration-v1"
 
 const CLIENT_STATE_ENTRIES = ["attachments", "settings", "themes"] as const
@@ -199,42 +200,65 @@ function migrateStateEntries(
   return { attempted: true, copied, warnings }
 }
 
-const PLUGIN_ENTRIES = ["plugins.json", "plugins", "plugins-outdated.json"] as const
+const MOD_ENTRIES = [
+  ["plugins", "mods"],
+  ["plugins-outdated.json", "mods-outdated.json"],
+] as const
 
-function migrateLegacyPluginTree(env: NodeJS.ProcessEnv): StateLayoutMigrationResult {
+function moveModRegistry(from: string, roveState: string): boolean {
+  const source = join(from, "plugins.json")
+  const destination = join(roveState, "mods.json")
+  if (!lstatIfExists(source) || lstatIfExists(destination)) return false
+  const raw = JSON.parse(readFileSync(source, "utf8")) as { plugins?: unknown }
+  const oldRoot = join(from, "plugins") + sep
+  const mods = (Array.isArray(raw.plugins) ? raw.plugins : []).map((entry: unknown) => {
+    const root = (entry as { root?: unknown } | null)?.root
+    if (typeof root !== "string" || !root.startsWith(oldRoot)) return entry
+    return { ...(entry as object), root: join(roveState, "mods", root.slice(oldRoot.length)) }
+  })
+  writeFileSync(destination, `${JSON.stringify({ mods }, null, 2)}\n`, { flag: "wx", mode: 0o600 })
+  unlinkSync(source)
+  return true
+}
+
+function migrateLegacyModTree(env: NodeJS.ProcessEnv): StateLayoutMigrationResult {
   const home = readRoveHomeDirEnv(env) ?? homedir()
-  const legacyState = preRenameStateDir(home)
   const roveState = join(home, ROVE_STATE_DIR_BASENAME)
-  const marker = join(roveState, PLUGIN_MIGRATION_MARKER)
+  const sources = [preRenameStateDir(home), roveState]
+  const marker = join(roveState, MOD_MIGRATION_MARKER)
   try {
-    if (lstatIfExists(marker)) {
-      return { attempted: false, copied: 0, warnings: [] }
-    }
-    if (!lstatIfExists(join(legacyState, "plugins.json")) && !lstatIfExists(join(roveState, "plugins.json"))) {
+    if (lstatIfExists(marker)) return { attempted: false, copied: 0, warnings: [] }
+    const old = ["plugins.json", ...MOD_ENTRIES.map(([name]) => name)]
+    if (!sources.some((dir) => old.some((name) => lstatIfExists(join(dir, name))))) {
       return { attempted: false, copied: 0, warnings: [] }
     }
   } catch (err) {
-    return { attempted: true, copied: 0, warnings: [`plugin migration preflight: ${errorText(err)}`] }
+    return { attempted: true, copied: 0, warnings: [`mod migration preflight: ${errorText(err)}`] }
   }
   mkdirSync(roveState, { recursive: true })
   let moved = 0
   const warnings: string[] = []
-  for (const name of PLUGIN_ENTRIES) {
-    const source = join(legacyState, name)
-    const destination = join(roveState, name)
+  for (const from of sources) {
+    for (const [oldName, newName] of MOD_ENTRIES) {
+      try {
+        if (!lstatIfExists(join(from, oldName)) || lstatIfExists(join(roveState, newName))) continue
+        renameSync(join(from, oldName), join(roveState, newName))
+        moved += 1
+      } catch (err) {
+        warnings.push(`${oldName}: ${errorText(err)}`)
+      }
+    }
     try {
-      if (!lstatIfExists(source) || lstatIfExists(destination)) continue
-      renameSync(source, destination)
-      moved += 1
+      if (moveModRegistry(from, roveState)) moved += 1
     } catch (err) {
-      warnings.push(`${name}: ${errorText(err)}`)
+      warnings.push(`plugins.json: ${errorText(err)}`)
     }
   }
   if (warnings.length === 0) {
     try {
       writeMarker(marker)
     } catch (err) {
-      warnings.push(`plugin migration marker: ${errorText(err)}`)
+      warnings.push(`mod migration marker: ${errorText(err)}`)
     }
   }
   return { attempted: true, copied: moved, warnings }
@@ -246,15 +270,15 @@ export function migrateRoveClientStateLayout(env: NodeJS.ProcessEnv = process.en
 
 export function migrateRoveDaemonStateLayout(env: NodeJS.ProcessEnv = process.env): StateLayoutMigrationResult {
   const state = migrateStateEntries(DAEMON_STATE_ENTRIES, DAEMON_MIGRATION_MARKER, false, env)
-  const plugins = migrateLegacyPluginTree(env)
+  const mods = migrateLegacyModTree(env)
   const retirement =
-    state.warnings.length + plugins.warnings.length === 0
+    state.warnings.length + mods.warnings.length === 0
       ? retirePreRenameLayout(readRoveHomeDirEnv(env) ?? homedir())
       : { retired: 0, warnings: [] }
   return {
-    attempted: state.attempted || plugins.attempted || retirement.retired > 0,
-    copied: state.copied + plugins.copied,
-    warnings: [...state.warnings, ...plugins.warnings, ...retirement.warnings],
+    attempted: state.attempted || mods.attempted || retirement.retired > 0,
+    copied: state.copied + mods.copied,
+    warnings: [...state.warnings, ...mods.warnings, ...retirement.warnings],
   }
 }
 

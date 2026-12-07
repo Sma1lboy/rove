@@ -4,10 +4,10 @@ import { type KeyPress, chordCandidates } from "../src/chord.ts"
 import { allCommands, registerCommands } from "../src/commands.ts"
 import {
   DEFAULT_USER_KEYS,
-  type PluginChord,
+  type ModChord,
   type UserKeys,
-  pluginChordsLive,
-  pluginHit,
+  modChordsLive,
+  modHit,
   prefixHint,
   setUserKeys,
   userKeys,
@@ -121,28 +121,28 @@ describe("the user's keybindings.yaml on the page", () => {
   })
 })
 
-describe("plugin chords against the TUI's dispatch", () => {
-  const ping: PluginChord = { chord: "ctrl+k", kind: "action", target: "acme.ping" }
-  const board: PluginChord = { chord: "f8", kind: "pane", target: "acme.board" }
-  const upper: PluginChord = { chord: "shift+p", kind: "pane", target: "acme.upper" }
-  const lower: PluginChord = { chord: "p", kind: "pane", target: "acme.lower" }
+describe("mod chords against the TUI's dispatch", () => {
+  const ping: ModChord = { chord: "ctrl+k", kind: "action", target: "acme.ping" }
+  const board: ModChord = { chord: "f8", kind: "pane", target: "acme.board" }
+  const upper: ModChord = { chord: "shift+p", kind: "pane", target: "acme.upper" }
+  const lower: ModChord = { chord: "p", kind: "pane", target: "acme.lower" }
 
   test("a press is matched by candidate order, not by the order of the file: shift+p beats p", () => {
-    expect(pluginHit([lower, upper], chordCandidates(press("P", { shiftKey: true })))).toBe(upper)
-    expect(pluginHit([lower, upper], chordCandidates(press("p")))).toBe(lower)
+    expect(modHit([lower, upper], chordCandidates(press("P", { shiftKey: true })))).toBe(upper)
+    expect(modHit([lower, upper], chordCandidates(press("p")))).toBe(lower)
   })
 
   test("a chord the file does not bind is no hit, and a modifier is part of the chord", () => {
-    expect(pluginHit([ping, board], chordCandidates(press("k")))).toBeUndefined()
-    expect(pluginHit([ping, board], chordCandidates(press("k", { ctrlKey: true })))).toBe(ping)
-    expect(pluginHit([ping, board], chordCandidates(press("F8")))).toBe(board)
+    expect(modHit([ping, board], chordCandidates(press("k")))).toBeUndefined()
+    expect(modHit([ping, board], chordCandidates(press("k", { ctrlKey: true })))).toBe(ping)
+    expect(modHit([ping, board], chordCandidates(press("F8")))).toBe(board)
   })
 
   test("live like the TUI's pagesClosed: off under a dialog, Worktrees or Update; Kanban and the rest stay live", () => {
-    expect(pluginChordsLive({ dialog: false, page: null })).toBe(true)
-    expect(pluginChordsLive({ dialog: false, page: "kanban" })).toBe(true)
-    expect(pluginChordsLive({ dialog: true, page: null })).toBe(false)
-    expect(pluginChordsLive({ dialog: false, page: "worktrees" })).toBe(false)
-    expect(pluginChordsLive({ dialog: false, page: "update" })).toBe(false)
+    expect(modChordsLive({ dialog: false, page: null })).toBe(true)
+    expect(modChordsLive({ dialog: false, page: "kanban" })).toBe(true)
+    expect(modChordsLive({ dialog: true, page: null })).toBe(false)
+    expect(modChordsLive({ dialog: false, page: "worktrees" })).toBe(false)
+    expect(modChordsLive({ dialog: false, page: "update" })).toBe(false)
   })
 })

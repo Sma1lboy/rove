@@ -24,7 +24,7 @@ Web 手机版（`packages/rove-web`，390 宽）是功能和布局的参照，�
 | Inbox | `inbox` |
 | New session 和它的项目、引擎菜单 | `new-task`、`new-task-project`、`new-task-project-menu`、`new-task-engine-menu` |
 | Routines（含空态）、Kanban、Issues、Extensions | `routines`、`empty-routines`、`kanban`、`issues`、`extensions` |
-| Settings 各节 | `settings-general`、`-appearance`、`-notifications`、`-keys`、`-engines`、`-autoRouting`、`-voice`、`-connectors`、`-plugins`、`-about`、`-feedback`、`-dev` |
+| Settings 各节 | `settings-general`、`-appearance`、`-notifications`、`-keys`、`-engines`、`-autoRouting`、`-voice`、`-connectors`、`-mods`、`-about`、`-feedback`、`-dev` |
 | 断线 | `bridge-lost` |
 
 tour 没覆盖、这轮也没打开的：任务页的 Chat、Files、Context、Browser 面板，Sessions、Search、Machines、Usage、Update 页。第 5 轮的表里有它们的入口和状态。

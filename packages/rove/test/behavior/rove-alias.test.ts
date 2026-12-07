@@ -39,7 +39,7 @@ describe("rove CLI compatibility entry", () => {
     ["doctor", "Usage: rove doctor"],
     ["export", "Usage: rove export"],
     ["feedback", "Usage: rove feedback"],
-    ["plugin", "usage: rove plugin"],
+    ["mod", "usage: rove mod"],
     ["repo", "Usage: rove repo"],
     ["reset", "Usage: rove reset"],
     ["skill", "usage: rove skill"],

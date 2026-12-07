@@ -1,14 +1,14 @@
-import type { MarketEntry } from "@sma1lboy/rove-client/lib/plugin-market.ts"
-import type { PluginRowView } from "@sma1lboy/rove-client/lib/plugins-core.ts"
+import type { MarketEntry } from "@sma1lboy/rove-client/lib/mod-market.ts"
+import type { ModRowView } from "@sma1lboy/rove-client/lib/mods-core.ts"
 import { describe, expect, it } from "vitest"
 import {
   installedSpecIds,
   marketplaceRowViews,
 } from "../../src/tui-react/component/settings-dialog/marketplace-core.ts"
 
-function plugin(overrides: Partial<PluginRowView>): PluginRowView {
+function mod(overrides: Partial<ModRowView>): ModRowView {
   return {
-    id: "example.plugin",
+    id: "example.mod",
     name: "Example",
     description: "",
     icon: "",
@@ -30,27 +30,27 @@ function plugin(overrides: Partial<PluginRowView>): PluginRowView {
 
 const LISTING: readonly MarketEntry[] = [
   { ref: "you/rove-thing", desc: "a thing", stars: 12 },
-  { ref: "Sma1lboy/rove-plugins/notify", desc: "notifications", firstParty: true },
+  { ref: "Sma1lboy/rove-mods/notify", desc: "notifications", firstParty: true },
 ]
 
 describe("marketplace row views", () => {
   it("marks a listed ref that the registry already has, by its registry id", () => {
-    const rows = marketplaceRowViews(LISTING, [plugin({ id: "acme.thing", source: "you/rove-thing" })])
+    const rows = marketplaceRowViews(LISTING, [mod({ id: "acme.thing", source: "you/rove-thing" })])
 
     expect(rows.map((r) => [r.ref, r.installedId])).toEqual([
       ["you/rove-thing", "acme.thing"],
-      ["Sma1lboy/rove-plugins/notify", null],
+      ["Sma1lboy/rove-mods/notify", null],
     ])
   })
 
   it("matches regardless of the case GitHub reports the owner in", () => {
-    const rows = marketplaceRowViews([{ ref: "You/Rove-Thing", desc: "" }], [plugin({ source: "you/rove-thing" })])
+    const rows = marketplaceRowViews([{ ref: "You/Rove-Thing", desc: "" }], [mod({ source: "you/rove-thing" })])
 
-    expect(rows[0]?.installedId).toBe("example.plugin")
+    expect(rows[0]?.installedId).toBe("example.mod")
   })
 
-  it("ignores linked plugins, whose source is a directory and never a ref", () => {
-    const linked = plugin({ id: "local.dev", linked: true, source: "/home/me/plugins/rove-thing" })
+  it("ignores linked mods, whose source is a directory and never a ref", () => {
+    const linked = mod({ id: "local.dev", linked: true, source: "/home/me/mods/rove-thing" })
 
     expect(installedSpecIds([linked]).size).toBe(0)
     expect(marketplaceRowViews(LISTING, [linked]).every((r) => r.installedId === null)).toBe(true)

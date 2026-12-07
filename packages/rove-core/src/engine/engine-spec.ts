@@ -38,6 +38,7 @@ import { COPILOT_SCREEN_MANIFEST } from "./copilot-local/screen.ts"
 import { trustCopilotWorktree } from "./copilot-local/trust.ts"
 import { KIMI_SCREEN_MANIFEST } from "./kimi-local/screen.ts"
 import { trustKimiWorktree } from "./kimi-local/trust.ts"
+import { CONTRIB_ENGINE_IDS, modEngineIds, modEngineMap } from "./mod-engine-ids.ts"
 import {
   CLAUDE_MODELS,
   CODEX_MODELS,
@@ -56,7 +57,6 @@ import {
   PI_STATUS_PREFIXES,
 } from "./pi-local/terminal-title.ts"
 import { trustPiWorktree } from "./pi-local/trust.ts"
-import { CONTRIB_ENGINE_IDS, pluginEngineIds, pluginEngineMap } from "./plugin-engine-ids.ts"
 import type { EngineRegistryEntry } from "./registry.ts"
 import type { EngineScreenManifest } from "./screen-state.ts"
 import { stripStatusPrefix, titleIsPlaceholder, titleSessionId, titleTurnHint } from "./terminal-title.ts"
@@ -375,10 +375,10 @@ export const CONTRIB_ENGINE_SPECS: Record<string, ContribEngineSpec> = {
   },
 }
 
-const pluginEngines = pluginEngineMap as Map<string, ContribEngineSpec>
+const modEngines = modEngineMap as Map<string, ContribEngineSpec>
 
 export function isContribEngine(id: string): boolean {
-  return Object.hasOwn(CONTRIB_ENGINE_SPECS, id) || pluginEngines.has(id)
+  return Object.hasOwn(CONTRIB_ENGINE_SPECS, id) || modEngines.has(id)
 }
 
 export function customEngineSpec(vendor: VendorId): EngineSpec {
@@ -386,7 +386,7 @@ export function customEngineSpec(vendor: VendorId): EngineSpec {
 }
 
 export function declaredContribFields(id: string): Partial<EngineRegistryEntry> | null {
-  const spec = CONTRIB_ENGINE_SPECS[id] ?? pluginEngines.get(id)
+  const spec = CONTRIB_ENGINE_SPECS[id] ?? modEngines.get(id)
   return spec ? Object.fromEntries(Object.entries(spec).filter(([, v]) => v !== undefined)) : null
 }
 
@@ -403,7 +403,7 @@ export function remoteNotesFiles(): readonly RemoteNotesFile[] {
 }
 
 export function identifiableEngineIds(): readonly VendorId[] {
-  return [...BUILTIN_VENDORS, ...CONTRIB_ENGINE_IDS, ...pluginEngineIds()]
+  return [...BUILTIN_VENDORS, ...CONTRIB_ENGINE_IDS, ...modEngineIds()]
 }
 
 const ALL_STATUS_PREFIXES: readonly string[] = [

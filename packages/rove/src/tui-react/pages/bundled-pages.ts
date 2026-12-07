@@ -1,31 +1,31 @@
 import { unwatchFile, watchFile } from "node:fs"
-import type { BuiltinModId } from "@sma1lboy/rove-daemon/plugins/builtin-mods"
-import { builtinModsPath } from "@sma1lboy/rove-daemon/plugins/plugin-paths"
-import { BUNDLED_PLUGINS, isBundledPluginInstalled } from "../../bundled-plugins"
+import type { BuiltinModId } from "@sma1lboy/rove-daemon/mods/builtin-mods"
+import { builtinModsPath } from "@sma1lboy/rove-daemon/mods/mod-paths"
+import { BUNDLED_MODS, isBundledModInstalled } from "../../bundled-mods"
 import { pageHost } from "./host-api"
 import { setPageSource } from "./registry"
 
-export function registerBundledPlugins(installed: (id: BuiltinModId) => boolean = isBundledPluginInstalled): void {
-  for (const plugin of BUNDLED_PLUGINS) {
+export function registerBundledMods(installed: (id: BuiltinModId) => boolean = isBundledModInstalled): void {
+  for (const mod of BUNDLED_MODS) {
     setPageSource(
-      `bundled:${plugin.id}`,
-      installed(plugin.id)
-        ? plugin.pages.map((page) => ({
-            id: `${plugin.id}.${page.id}`,
+      `bundled:${mod.id}`,
+      installed(mod.id)
+        ? mod.pages.map((page) => ({
+            id: `${mod.id}.${page.id}`,
             title: () => page.title(pageHost),
             order: page.order,
             ...(page.action ? { action: page.action } : {}),
             component: page.factory(pageHost),
-            pluginId: plugin.id,
+            modId: mod.id,
           }))
         : [],
     )
   }
 }
 
-export function followBundledPlugins(): () => void {
+export function followBundledMods(): () => void {
   const path = builtinModsPath()
-  const reload = () => registerBundledPlugins()
+  const reload = () => registerBundledMods()
   watchFile(path, { interval: 2000, persistent: false }, reload)
   return () => unwatchFile(path, reload)
 }

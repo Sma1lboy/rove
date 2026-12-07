@@ -13,7 +13,7 @@ const HELP = `Comment-free paths (.claude/skills/delete-comment/SKILL.md, docs/a
   node scripts/comment-gate.mjs --count [path]  comment lines per package
   node scripts/comment-gate.mjs --verify [base] fail unless every file changed since base (default origin/main) compiles to the same JavaScript`
 
-export const CLEAN = ["packages/", "scripts/", ":(exclude)packages/rove-plugin-sdk/"]
+export const CLEAN = ["packages/", "scripts/", ":(exclude)packages/rove-mod-sdk/"]
 
 const SOURCE = /\.(tsx?|mts|jsx?|mjs)$/
 const checked = (f) => SOURCE.test(f) && !/\.d\.[cm]?ts$|\.(generated|gen|min)\.|\/vendor\//.test(f)

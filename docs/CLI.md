@@ -89,7 +89,7 @@ Commands:
   reset [--hard]          Stop runtimes; optionally wipe task/UI state
   theme <verb>            Manage user themes (list|add|import|use|remove)
   skill <verb>            Install the rove agent skill (install|status|print)
-  plugin <verb>           Install and run plugins (install|link|list|search|…)
+  mod <verb>           Install and run mods (install|link|list|search|…)
   web [bridge flags]      Serve the browser client on 127.0.0.1 and print its link
   feedback                File a GitHub issue on the Rove repo
   update [version|channel|list]   Self-update rove, switch channel, or list versions
@@ -152,7 +152,7 @@ Any other command goes to the real `tmux` with `TMUX` cleared, or fails with a m
 
 ## Where state lives
 
-Data lives under `~/.rove/` (or `$ROVE_HOME_DIR`): `tasks.json`, `worktrees/<repo-key>/<task-slug>/`, `weixin/`, `themes/`, `settings/keybindings.yaml`, issues, notes, routines, sockets, pidfiles, logs, and plugin data. Preferences live in `~/.config/rove/state.json`.
+Data lives under `~/.rove/` (or `$ROVE_HOME_DIR`): `tasks.json`, `worktrees/<repo-key>/<task-slug>/`, `weixin/`, `themes/`, `settings/keybindings.yaml`, issues, notes, routines, sockets, pidfiles, logs, and mod data. Preferences live in `~/.config/rove/state.json`.
 
 ## In this section
 
