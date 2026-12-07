@@ -258,7 +258,7 @@ export function Workspace({ model, narrow }: { model: AppModel; narrow: boolean 
             </div>
           )}
           {task && chatOn && (
-            <div className={CHAT_MAIN}>
+            <div key={task.id} className={`${CHAT_MAIN} motion-safe:animate-fade-in`}>
               <Suspense fallback={null}>
                 <TranscriptView
                   model={model}

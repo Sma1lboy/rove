@@ -13,7 +13,7 @@ import { type Entry, entryCopyText, foldToolRuns, hitIsOlder, locateHit, splitIm
 import { transcriptTarget } from "./transcript-focus.ts"
 import { ImageRef } from "./transcript-image.tsx"
 import { useLiveChat } from "./transcript-live.tsx"
-import { useTranscript } from "./transcript-load.ts"
+import { useChatPending, useTranscript } from "./transcript-load.ts"
 import { Thinking, ToolRow, type TranscriptShow } from "./transcript-parts.tsx"
 import { toast } from "./ui.ts"
 import { Button } from "./ui/button.tsx"
@@ -208,6 +208,7 @@ export function TranscriptView({
 }) {
   const locale = useLocale()
   const loader = useTranscript(model, task.id, active)
+  useChatPending(task.id, loader.state.kind === "loading")
   const loadedHere = useRef(loader.state.kind === "loading")
   if (loader.state.kind === "loading") loadedHere.current = true
   const arrived = loadedHere.current && loader.state.kind !== "loading"

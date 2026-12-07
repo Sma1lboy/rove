@@ -43,6 +43,7 @@ import { useTermEngineNotice } from "./term-engine-notice.ts"
 import { ThemeSlot } from "./theme-package/declarative.tsx"
 import { PhoneBarData } from "./theme-package/phone-slots.tsx"
 import { useActiveThemePackage } from "./theme-package/runtime.ts"
+import { warmTranscript } from "./transcript-load.ts"
 import { tc } from "./tui-copy.ts"
 import {
   type MenuItem,
@@ -69,6 +70,7 @@ export function openMenu(e: MouseEvent, items: readonly MenuItem[]): void {
 
 interface RowHandlers {
   readonly onClick: (e?: MouseEvent) => void
+  readonly onWarm: () => void
   readonly onMenu: (e: MouseEvent) => void
   readonly onToggleFold: () => void
   readonly onNewTask: () => void
@@ -204,6 +206,11 @@ export const RailView = memo(function RailView({ model, narrow }: { model: AppMo
         cur.keys.setCursor(row.id)
         if (row.kind === "project" || row.kind === "state") cur.filters.toggleProject(row.id)
         if (row.kind === "task") openTaskRow(cur.model, row.task.id)
+      },
+      onWarm: () => {
+        const cur = latestRef.current
+        const row = cur.rowsById.get(rowId)
+        if (row?.kind === "task") warmTranscript(cur.model, row.task.id)
       },
       onMenu: (e) => {
         const cur = latestRef.current
@@ -390,6 +397,7 @@ export const RailView = memo(function RailView({ model, narrow }: { model: AppMo
                   }
                   onToggleFold={handlersFor(row.id).onToggleFold}
                   onClick={handlersFor(row.id).onClick}
+                  onWarm={row.kind === "task" && isBot(row.task) ? handlersFor(row.id).onWarm : undefined}
                   onMenu={handlersFor(row.id).onMenu}
                 />
               ),

@@ -56,6 +56,7 @@ export interface RailRowProps {
   collapsed?: boolean
   onNewTask?: () => void
   onClick: (e?: MouseEvent) => void
+  onWarm?: (() => void) | undefined
   onMenu: (e: MouseEvent) => void
   prTasks?: readonly TaskRow[]
   rollup?: RowStatus | undefined
@@ -213,7 +214,10 @@ function RailRowInner(props: RailRowProps) {
       className={`group/row ${rowClass({ selected: props.selected, moving: props.moving, lifted: props.dragging, grab: props.drag !== undefined, size: "rail" })} ${cursor} ${bot ? BOT_ROW : ""}`}
       onClick={props.onClick}
       onContextMenu={props.onMenu}
-      onPointerEnter={tip.onPointerEnter}
+      onPointerEnter={(e) => {
+        tip.onPointerEnter(e)
+        props.onWarm?.()
+      }}
       onPointerLeave={tip.onPointerLeave}
       {...props.place}
       {...props.drag}

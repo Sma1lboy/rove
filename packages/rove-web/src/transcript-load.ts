@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useRef, useState } from "react"
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react"
 import { errorText } from "./dialogs.tsx"
 import type { AppModel } from "./model.ts"
+import { createStore } from "./store.ts"
 import {
   EMPTY,
   type RawMessage,
@@ -104,6 +105,33 @@ function keptState(taskId: string): TranscriptState | null {
 }
 
 const firstState = (taskId: string): TranscriptState => seen.get(taskId) ?? keptState(taskId) ?? { kind: "loading" }
+
+export const chatPending = createStore<string | null>(null)
+
+export function useChatPending(taskId: string, loading: boolean): void {
+  useLayoutEffect(() => {
+    if (loading) chatPending.set(taskId)
+    else if (chatPending.get() === taskId) chatPending.set(null)
+    return () => {
+      if (chatPending.get() === taskId) chatPending.set(null)
+    }
+  }, [taskId, loading])
+}
+
+const warming = new Set<string>()
+
+export function warmTranscript(model: AppModel, taskId: string): void {
+  if (seen.has(taskId) || warming.has(taskId)) return
+  warming.add(taskId)
+  model.client
+    .request<ReadReply>("output.read", { taskId, limit: PAGE })
+    .then((reply) => {
+      const ready = readyFrom(reply)
+      if (ready && !seen.has(taskId)) remember(taskId, ready)
+    })
+    .catch(() => {})
+    .finally(() => warming.delete(taskId))
+}
 
 export function useTranscript(model: AppModel, taskId: string, active = true): TranscriptLoader {
   const [state, setState] = useState<TranscriptState>(() => firstState(taskId))
