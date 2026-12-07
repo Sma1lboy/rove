@@ -44,6 +44,24 @@ describe("contrib engine catalog", () => {
     ])
   })
 
+  it("qwen starts interactive with -i and resumes by id; codebuddy takes its prompt as an argument, an effort and a fork", () => {
+    const qwen = engineEntry("qwen")
+    expect(qwen.firstMessageArgv?.(["qwen"], "hi")).toEqual(["qwen", "-i", "hi"])
+    expect(qwen.sessionIdentity?.resumeArgv?.(["qwen"], "s1")).toEqual(["qwen", "--resume", "s1"])
+    expect(qwen.createHookAdapter().globalSettingsPath()).toMatch(/[\\/]\.qwen[\\/]settings\.json$/)
+
+    const codebuddy = engineEntry("codebuddy")
+    expect(codebuddy.firstMessageArgv).toBeUndefined()
+    expect(codebuddy.effortArgv?.(["codebuddy"], "high")).toEqual(["codebuddy", "--effort", "high"])
+    expect(codebuddy.sessionIdentity?.forkArgv?.(["codebuddy"], "s1")).toEqual([
+      "codebuddy",
+      "--resume",
+      "s1",
+      "--fork-session",
+    ])
+    expect(codebuddy.createHookAdapter().globalSettingsPath()).toMatch(/[\\/]\.codebuddy[\\/]settings\.json$/)
+  })
+
   it.each(Object.entries(CONTRIB_ENGINES))("%s's manifest declares blocked rules before working rules", (_id, spec) => {
     expect(spec.screenManifest.rules.map((r) => r.state).join(" ")).not.toMatch(/working.*blocked/)
   })

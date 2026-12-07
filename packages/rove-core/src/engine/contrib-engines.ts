@@ -1,6 +1,7 @@
 import { homedir } from "node:os"
 import { join } from "node:path"
 import { antigravityHistoryReader } from "./antigravity-local/history.ts"
+import { ClaudeStyleHookAdapter, claudeStyleConfigDir } from "./claude-style-hook-adapter.ts"
 import { cursorHistoryReader } from "./cursor-local/history.ts"
 import { CursorHookAdapter } from "./cursor-local/hook-adapter.ts"
 import { DevinHookAdapter } from "./devin-local/hook-adapter.ts"
@@ -108,6 +109,17 @@ export const CONTRIB_ENGINES: Record<string, ContribEngineSpec> = {
     skillsDir: () => skillsDirUnder(join(homedir(), ".kilo")),
   },
   mastracode: { ...S.mastracode!, createHookAdapter: () => new MastracodeHookAdapter() },
+  qwen: {
+    ...S.qwen!,
+    createHookAdapter: () => new ClaudeStyleHookAdapter("qwen", () => claudeStyleConfigDir("QWEN_HOME", ".qwen")),
+    skillsDir: () => skillsDirUnder(claudeStyleConfigDir("QWEN_HOME", ".qwen")),
+  },
+  codebuddy: {
+    ...S.codebuddy!,
+    createHookAdapter: () =>
+      new ClaudeStyleHookAdapter("codebuddy", () => claudeStyleConfigDir("CODEBUDDY_CONFIG_DIR", ".codebuddy")),
+    skillsDir: () => skillsDirUnder(claudeStyleConfigDir("CODEBUDDY_CONFIG_DIR", ".codebuddy")),
+  },
 }
 
 export function contribEngineEntry(id: string, base: EngineRegistryEntry): EngineRegistryEntry {

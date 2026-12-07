@@ -1,9 +1,8 @@
 import { homedir } from "node:os"
 import { join } from "node:path"
-import type { EngineActivityDetail, EngineActivityKind } from "@sma1lboy/rove-core/engine/hook-events.ts"
-import { CLAUDE_HOOK_EVENT_MAP, ClaudeHookAdapter } from "../claude-code-local/hook-adapter.ts"
+import { CLAUDE_HOOK_EVENT_MAP } from "../claude-code-local/hook-adapter.ts"
+import { ClaudeStyleHookAdapter, claudeStyleConfigDir } from "../claude-style-hook-adapter.ts"
 import type { HookEventSpec } from "../json-hooks.ts"
-import { SessionStartHookAdapter } from "../session-hook-adapter.ts"
 
 export const QODERCLI_HOOK_EVENT_MAP: readonly HookEventSpec[] = CLAUDE_HOOK_EVENT_MAP.map((spec) => ({
   ...spec,
@@ -11,24 +10,11 @@ export const QODERCLI_HOOK_EVENT_MAP: readonly HookEventSpec[] = CLAUDE_HOOK_EVE
 }))
 
 export function qodercliSettingsPath(home: string = homedir()): string {
-  const override = process.env.QODER_CONFIG_DIR?.trim()
-  return join(override || join(home, ".qoder"), "settings.json")
+  return join(claudeStyleConfigDir("QODER_CONFIG_DIR", ".qoder", home), "settings.json")
 }
 
-const claude = new ClaudeHookAdapter()
-
-export class QodercliHookAdapter extends SessionStartHookAdapter {
-  readonly vendor = "qodercli" as const
-  protected readonly eventMap = QODERCLI_HOOK_EVENT_MAP
-
-  globalSettingsPath(): string {
-    return qodercliSettingsPath()
-  }
-
-  override activityDetailFromPayload(
-    kind: EngineActivityKind,
-    payload: Record<string, unknown>,
-  ): EngineActivityDetail | undefined {
-    return claude.activityDetailFromPayload(kind, payload)
+export class QodercliHookAdapter extends ClaudeStyleHookAdapter {
+  constructor() {
+    super("qodercli", () => claudeStyleConfigDir("QODER_CONFIG_DIR", ".qoder"), QODERCLI_HOOK_EVENT_MAP)
   }
 }

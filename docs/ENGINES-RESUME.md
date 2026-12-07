@@ -6,7 +6,7 @@ Reopen an engine's native conversation history on restart, fork it natively, or 
 
 ## Resuming and forking
 
-**Resume:** restarting a tab reopens the same conversation on `claude`, `codex`, `kimi`, `pi`, `omp`, `acp`, `antigravity`, `cursor`, and `qodercli` engines. `copilot`, `bob`, and generic custom engines launch fresh. Tabs that never sent a message start fresh.
+**Resume:** restarting a tab reopens the same conversation on `claude`, `codex`, `kimi`, `pi`, `omp`, `acp`, `antigravity`, `cursor`, `qodercli`, `qwen`, and `codebuddy` engines. `copilot`, `bob`, and generic custom engines launch fresh. Tabs that never sent a message start fresh.
 
 Some engines take a session id at launch. The rest (`codex`, `antigravity`, `cursor` among them) pick their own, so Rove reads it back from the engine's saved conversations for the worktree. When a tab is reopened before that happened, Rove resumes the newest conversation saved for the worktree, and only when no other session shares that directory.
 

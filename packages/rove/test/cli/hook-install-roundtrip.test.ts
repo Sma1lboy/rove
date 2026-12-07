@@ -19,6 +19,7 @@ import { DevinHookAdapter } from "@sma1lboy/rove-core/engine/devin-local/hook-ad
 import { DroidHookAdapter } from "@sma1lboy/rove-core/engine/droid-local/hook-adapter.ts"
 import type { EngineHookAdapter } from "@sma1lboy/rove-core/engine/hook-adapter.ts"
 import { QodercliHookAdapter } from "@sma1lboy/rove-core/engine/qodercli-local/hook-adapter.ts"
+import { engineEntry } from "@sma1lboy/rove-core/engine/registry.ts"
 
 function installedHookArgv(file: string): string[][] {
   const text = readFileSync(file, "utf8")
@@ -90,6 +91,20 @@ const ENGINES: readonly Roundtrip[] = [
     relPath: [".config", "devin", "config.json"],
     sessionId: "devin-44de",
     cwd: "/repo/worktrees/stoat",
+  },
+  {
+    vendor: "qwen",
+    adapter: () => engineEntry("qwen").createHookAdapter(),
+    relPath: [".qwen", "settings.json"],
+    sessionId: "qwen-5c1e",
+    cwd: "/repo/worktrees/lynx",
+  },
+  {
+    vendor: "codebuddy",
+    adapter: () => engineEntry("codebuddy").createHookAdapter(),
+    relPath: [".codebuddy", "settings.json"],
+    sessionId: "codebuddy-82fa",
+    cwd: "/repo/worktrees/ibis",
   },
 ]
 
