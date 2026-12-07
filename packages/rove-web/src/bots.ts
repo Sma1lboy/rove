@@ -1,18 +1,20 @@
 import type { GateRow, TaskRow } from "rove-bridge/protocol"
 import { reducedMotion } from "./ui.ts"
 
-export type BotAction = "idle" | "working" | "waiting"
+export type BotAction = "idle" | "working" | "waiting" | "done"
 
 const AVATARS: Record<BotAction, string>[] = [
   {
     idle: new URL("./bot-avatars/1.png", import.meta.url).href,
     working: new URL("./bot-avatars/1-working.webp", import.meta.url).href,
     waiting: new URL("./bot-avatars/1-waiting.webp", import.meta.url).href,
+    done: new URL("./bot-avatars/1-done.webp", import.meta.url).href,
   },
   {
     idle: new URL("./bot-avatars/2.png", import.meta.url).href,
     working: new URL("./bot-avatars/2-working.webp", import.meta.url).href,
     waiting: new URL("./bot-avatars/2-waiting.webp", import.meta.url).href,
+    done: new URL("./bot-avatars/2-done.webp", import.meta.url).href,
   },
 ]
 
@@ -22,7 +24,7 @@ export const isBot = (task: Pick<TaskRow, "connector"> | null | undefined): bool
 
 export function botAction(kind: string | undefined, asks = 0): BotAction {
   if (asks > 0 || kind === "needs-input") return "waiting"
-  return kind === "running" ? "working" : "idle"
+  return kind === "running" ? "working" : kind === "unseen" ? "done" : "idle"
 }
 
 export function botAvatar(task: Pick<TaskRow, "repo">, action: BotAction = "idle"): string {
