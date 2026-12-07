@@ -15,8 +15,21 @@ export class TabFeed {
     for (const id of this.latest.keys()) if (!next.has(id)) changed.add(id)
     this.latest = next
     if (changed.size === 0) return
-    const taskIds = [...changed]
+    this.notify([...changed])
+  }
+
+  notify(taskIds: readonly string[]): void {
     for (const listener of this.listeners) listener(taskIds)
+  }
+
+  followRemote(live: { get(): { tabs: ReadonlyMap<string, number> }; subscribe(listener: () => void): unknown }): void {
+    let seen = live.get().tabs
+    live.subscribe(() => {
+      const next = live.get().tabs
+      const changed = [...next].filter(([id, rev]) => seen.get(id) !== rev).map(([id]) => id)
+      seen = next
+      if (changed.length > 0) this.notify(changed)
+    })
   }
 
   subscribe(listener: (taskIds: readonly string[]) => void): () => void {
