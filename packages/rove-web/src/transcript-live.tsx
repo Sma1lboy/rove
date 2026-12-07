@@ -1,14 +1,16 @@
 import type { ScreenBlock } from "@sma1lboy/rove-core/types/screen-chat.ts"
 import type { ReactNode } from "react"
-import { useMemo } from "react"
+import { useEffect, useMemo } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
 import { TypedMarkdown } from "./decode-text.tsx"
-import { unsettled, useHeadlessLive } from "./headless-live.ts"
+import { doing, unsettled, useHeadlessLive } from "./headless-live.ts"
 import { t } from "./i18n/index.ts"
 import type { AppModel } from "./model.ts"
 import { Outbox } from "./outbox.tsx"
+import { roveApiBrief } from "./rove-api-brief.ts"
 import { LiveStatus, ScreenBlocks } from "./screen-chat-view.tsx"
 import { liveTail, noteDetails, screenIsLive, useEngineTab, useScreenChat } from "./screen-chat.ts"
+import { useStore } from "./store.ts"
 import { streamKey } from "./term-contract.ts"
 import type { Entry, Transcript } from "./transcript-data.ts"
 import { ToolRow, type TranscriptShow } from "./transcript-parts.tsx"
@@ -65,6 +67,20 @@ export function useLiveChat(o: {
     }
     return out
   }, [tail, transcript])
+  const rows = useStore(model.tasks)
+  const last = entries.at(-1)?.tools.at(-1)
+  const open =
+    last &&
+    transcript &&
+    !transcript.outputs.has(last.callId) &&
+    !transcript.ended.has(last.callId) &&
+    !transcript.failed.has(last.callId)
+  const brief = open ? roveApiBrief(last.input, (id) => rows?.tasks.find((row) => row.id === id)?.label) : null
+  const doingNow = brief?.summary ?? (headless?.tool || t("bots.thinking"))
+  const busy = headless?.working === true && !headless.ask
+  useEffect(() => {
+    if (busy) doing.set({ ...doing.get(), [task.id]: doingNow })
+  }, [busy, doingNow, task.id])
   if (headless && engineTab) {
     const texts = [unsettled(headless, entries), headless.text].filter((text) => text !== "")
     return {
@@ -73,7 +89,7 @@ export function useLiveChat(o: {
       from: null,
       thread: (
         <>
-          <Outbox model={model} taskId={task.id} tabId={engineTab} entries={entries} />
+          <Outbox model={model} taskId={task.id} tabId={engineTab} entries={entries} waiting={false} />
           {texts.map((text, i) => (
             // biome-ignore lint/suspicious/noArrayIndexKey: at most the finished block and the one being written, in that order
             <article key={i} className={s.chatTurnClass({ flash: false, role: "assistant" })} data-tp-part="live-text">
@@ -98,9 +114,10 @@ export function useLiveChat(o: {
                 .catch((e) => toast(String(e), "error"))
             }
           />
+          <Outbox model={model} taskId={task.id} tabId={engineTab} entries={entries} waiting />
         </>
       ),
-      status: headless.working && !headless.ask && <LiveStatus text={headless.tool || t("bots.thinking")} />,
+      status: headless.working && !headless.ask && <LiveStatus text={doingNow} />,
     }
   }
   return {
@@ -109,7 +126,7 @@ export function useLiveChat(o: {
     from: tail?.from ?? null,
     thread: (
       <>
-        {engineTab && <Outbox model={model} taskId={task.id} tabId={engineTab} entries={entries} />}
+        {engineTab && <Outbox model={model} taskId={task.id} tabId={engineTab} entries={entries} waiting={false} />}
         {tail && (
           <ScreenBlocks
             blocks={tail.blocks}
@@ -122,6 +139,9 @@ export function useLiveChat(o: {
                 .catch((e) => toast(String(e), "error"))
             }
           />
+        )}
+        {engineTab && !tail?.blocks.some((block) => block.kind === "user" && block.queued) && (
+          <Outbox model={model} taskId={task.id} tabId={engineTab} entries={entries} waiting />
         )}
       </>
     ),

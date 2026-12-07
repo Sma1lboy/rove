@@ -126,21 +126,26 @@ export function TermComposer({
       setDraft(key, "")
       clear()
     }
+    let prompt = ""
+    const undo = (): void => {
+      if (hold && chat) setDraft(key, getDraft(key).trim() ? `${prompt}\n${getDraft(key)}` : prompt)
+    }
     setBusy(true)
     try {
-      const prompt = withRefs(draft.trim(), await ready()).trim()
+      prompt = withRefs(draft.trim(), await ready()).trim()
       if (!prompt) return false
       const going = ahead
-        ? deliver(model, taskId, tabId, prompt)
+        ? deliver(model, taskId, tabId, prompt, running)
         : model.client.request<SendReply>("tab.send", { taskId, tabId, prompt, ...(hold ? { queue: true } : {}) })
-      if (ahead) wipe()
+      if (chat) wipe()
       const res = await going
       if (res.queued) toast(t("chatbar.queuedToast"))
       else if (!res.delivered) {
         if (!ahead) toast(t("layout.composerNotSent", { reason: res.reason ?? "" }), "error")
+        undo()
         return ahead
       }
-      if (!ahead) wipe()
+      if (!chat) wipe()
       sent.current = res.queued ? sent.current : prompt
       if (res.queued) void queue.refresh()
       window.setTimeout(() => setTyping(false), GROW_MS)
@@ -149,6 +154,7 @@ export function TermComposer({
       return true
     } catch (err) {
       if (!ahead) toast(sendError(err), "error")
+      undo()
       return ahead
     } finally {
       setBusy(false)
