@@ -11,7 +11,6 @@ export interface FirstPromptStart {
   readonly vendor: VendorId
   readonly baseRef: string
   readonly modelEffort?: string
-  readonly profile?: string
   readonly model?: string
   readonly tier?: string
   readonly extraRepos?: readonly string[]
@@ -33,7 +32,7 @@ export interface CreateTaskContext extends TaskActionContext {
   readonly openScratch?: (
     vendor: VendorId,
     prompt?: string,
-    pick?: { model?: string; modelEffort?: string; profile?: string; dir?: string },
+    pick?: { model?: string; modelEffort?: string; dir?: string },
   ) => void
 }
 
@@ -75,12 +74,11 @@ export async function createTaskFlow(ctx: CreateTaskContext, seed?: CreateTaskSe
   if (!result) return
   if (result.mode === "scratch") {
     ctx.rememberVendor(result.vendor)
-    const { model, modelEffort, profile, dir } = result
+    const { model, modelEffort, dir } = result
     if (dir) ctx.notifyInfo?.(t("newTask.plainFolder"))
     ctx.openScratch?.(result.vendor, result.prompt, {
       ...(model ? { model } : {}),
       ...(modelEffort ? { modelEffort } : {}),
-      ...(profile ? { profile } : {}),
       ...(dir ? { dir } : {}),
     })
     return
@@ -112,7 +110,6 @@ export async function createTaskFlow(ctx: CreateTaskContext, seed?: CreateTaskSe
       vendor: result.vendor,
       baseRef: result.baseRef,
       ...(result.modelEffort ? { modelEffort: result.modelEffort } : {}),
-      ...(result.profile ? { profile: result.profile } : {}),
       ...(result.model ? { model: result.model } : {}),
       ...(result.tier ? { tier: result.tier } : {}),
       ...(extraRepos.length > 0 ? { extraRepos } : {}),
@@ -154,7 +151,6 @@ export async function createTaskFlow(ctx: CreateTaskContext, seed?: CreateTaskSe
         baseRef: result.baseRef,
         vendor: result.vendor,
         ...(result.modelEffort ? { modelEffort: result.modelEffort } : {}),
-        ...(result.profile ? { profile: result.profile } : {}),
         ...(result.model ? { model: result.model } : {}),
         ...(result.tier ? { tier: result.tier } : {}),
         ...(extraRepos.length > 0 ? { extraRepos: extraRepos.map((repo) => ({ repo })) } : {}),

@@ -1,4 +1,4 @@
-import { IconSparkles, IconUserCircle } from "@tabler/icons-react"
+import { IconSparkles } from "@tabler/icons-react"
 import { type ReactNode, useState } from "react"
 import { t } from "./i18n/index.ts"
 import { ChipPopover, ChoiceMenu } from "./new-session-menus.tsx"
@@ -107,43 +107,6 @@ export function EngineChip(props: {
               </>
             ) : null
           }
-        />
-      )}
-    </ChipPopover>
-  )
-}
-
-export function ProfileChip(props: {
-  profiles: readonly string[]
-  profile: string
-  onProfile: (name: string) => void
-}) {
-  const options = [
-    { id: "", label: t("newSession.profileDefault") },
-    ...props.profiles.map((id) => ({ id, label: id })),
-  ]
-  return (
-    <ChipPopover
-      field="profile"
-      yields="high"
-      title={t("newSession.profile")}
-      label={
-        <TightLabel
-          mark={<IconUserCircle className={ICON} aria-hidden="true" />}
-          word={props.profile || t("newSession.profileDefault")}
-        />
-      }
-    >
-      {(close) => (
-        <ChoiceMenu
-          heading={t("newSession.profileHeading")}
-          options={options}
-          value={props.profile}
-          digits
-          onPick={(id) => {
-            props.onProfile(id)
-            close()
-          }}
         />
       )}
     </ChipPopover>

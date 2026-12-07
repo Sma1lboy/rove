@@ -28,7 +28,6 @@ export function useCloneState(args: {
   defaultCloneParent: string | undefined
   vendor: VendorId
   modelEffort?: string
-  profile?: string
   model?: string
   tier?: string
   onSubmit: (v: NewTaskInput) => void
@@ -145,7 +144,6 @@ export function useCloneState(args: {
       baseRef: b,
       vendor: args.vendor,
       ...(args.modelEffort ? { modelEffort: args.modelEffort } : {}),
-      ...(args.profile ? { profile: args.profile } : {}),
       ...(args.model ? { model: args.model } : {}),
       ...(args.tier ? { tier: args.tier } : {}),
       cloned: { parentDir: expandHome(cloneParent.trim()) },

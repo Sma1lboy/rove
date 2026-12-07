@@ -13,7 +13,6 @@ export type NewTaskInput =
       modelEffort?: string
       model?: string
       tier?: string
-      profile?: string
       prompt?: string
       extraRepos?: readonly string[]
       cloned?: { parentDir: string }
@@ -36,7 +35,6 @@ export type NewTaskInput =
       prompt?: string
       model?: string
       modelEffort?: string
-      profile?: string
     }
 
 export type NewTaskDialogOptions = {
@@ -67,7 +65,6 @@ export type Field =
   | "tier"
   | "engine"
   | "effort"
-  | "profile"
   | "model"
   | "repo"
   | "extras"
@@ -132,7 +129,6 @@ export function nextField(
     extrasVisible?: boolean
     effortVisible?: boolean
     modelVisible?: boolean
-    profileVisible?: boolean
     tierVisible?: boolean
   } = {},
 ): Field {
@@ -140,11 +136,9 @@ export function nextField(
   if (field === "tabs" && tab === "existing") return "prompt"
   if (field === "tabs" || field === "prompt") return opts.tierVisible ? "tier" : "engine"
   if (field === "tier") return "engine"
-  const afterEffort = opts.profileVisible ? "profile" : firstFieldFor(tab)
-  if (field === "engine") return opts.modelVisible ? "model" : opts.effortVisible ? "effort" : afterEffort
-  if (field === "model") return opts.effortVisible ? "effort" : afterEffort
-  if (field === "effort") return afterEffort
-  if (field === "profile") return firstFieldFor(tab)
+  if (field === "engine") return opts.modelVisible ? "model" : opts.effortVisible ? "effort" : firstFieldFor(tab)
+  if (field === "model") return opts.effortVisible ? "effort" : firstFieldFor(tab)
+  if (field === "effort") return firstFieldFor(tab)
   if (tab === "clone") {
     if (field === "cloneUrl") return "cloneParent"
     if (field === "cloneParent") return "cloneFolder"

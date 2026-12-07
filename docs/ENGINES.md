@@ -64,7 +64,7 @@ Define named profiles under `engineProfiles` in `~/.config/rove/state.json` to s
 }
 ```
 
-You can also add and remove profiles without editing the file: in the terminal UI, **Settings → Engines**, move to an engine and press `p`; in the browser, **Settings → Engines → the engine → Profiles**. Both write only the name and the engine; `env`, `settings` and the other fields stay hand-edited. Removing a profile drops its entry from `state.json`; its directory and sign-in stay on disk. Once an engine has a profile, the new-session dialog (terminal and browser) offers a **Profile** choice next to the engine, with **Default sign-in** first.
+You can also add and remove profiles without editing the file: in the terminal UI, **Settings → Engines**, move to an engine and press `p`; in the browser, **Settings → Engines → the engine → Profiles**. Both write only the name and the engine; `env`, `settings` and the other fields stay hand-edited. Removing a profile drops its entry from `state.json`; its directory and sign-in stay on disk. A session uses a profile when it is started with `--profile <name>`; the new-session dialog does not offer one.
 
 Pass `--profile <name>` when creating a session, and inspect configured profiles per engine with `engine-list`:
 

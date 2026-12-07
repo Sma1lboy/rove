@@ -2,8 +2,6 @@ import { execFile } from "node:child_process"
 import { mkdirSync, statSync } from "node:fs"
 import { dirname } from "node:path"
 import { sendFileToMachine } from "@sma1lboy/rove-client/machines/send-file.ts"
-import { sessionProtocol } from "@sma1lboy/rove-core/engine/engine-presets.ts"
-import { resolveEngineProfile } from "@sma1lboy/rove-core/engine/profiles.ts"
 import { promptAttachmentsDir } from "@sma1lboy/rove-core/env.ts"
 import { autoMachineFor, requireMachine } from "@sma1lboy/rove-core/machines/forward.ts"
 import { repoIdentity } from "@sma1lboy/rove-core/machines/repo-identity.ts"
@@ -115,14 +113,6 @@ export function model(args: Args, name = "model"): string {
 export function optModel(args: Args, name = "model"): string | undefined {
   const v = args[name]
   return v === undefined || v === null || v === "" ? undefined : model(args, name)
-}
-
-export function optProfile(args: Args, engine: string | undefined): string | undefined {
-  const v = args.profile
-  if (v === undefined || v === null || v === "") return undefined
-  const found = typeof v === "string" && engine ? resolveEngineProfile(sessionProtocol(engine), v) : undefined
-  if (!found?.ok) throw new BridgeError("BAD_ARGS", "profile is not one of this engine's profiles")
-  return found.profile.name
 }
 
 export function effortLevel(args: Args, name = "level"): string {

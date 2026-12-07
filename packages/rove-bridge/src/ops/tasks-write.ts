@@ -18,7 +18,6 @@ import {
   model,
   optGitRef,
   optModel,
-  optProfile,
   parseAgents,
   promptOn,
   remoteRepoRef,
@@ -130,10 +129,6 @@ async function spawn(raw: Args, ctx: OpContext): Promise<unknown> {
   }
   const shell = optBool(args, "shell")
   const shellLine = shell ? optShellLine(args, "type") : undefined
-  const profile = optProfile(args, typeof args.engine === "string" ? args.engine : taskOpDeps.preferredEngine())
-  if (profile && (parallel || machine || shell)) {
-    throw new BridgeError("BAD_ARGS", "profile takes one engine on this machine")
-  }
   if (shell && (parallel || prompt || machine || later || start || engineGiven || mdl || effort)) {
     throw new BridgeError("BAD_ARGS", "shell takes no prompt, engine, model, effort, machine or scheduled start")
   }
@@ -158,7 +153,6 @@ async function spawn(raw: Args, ctx: OpContext): Promise<unknown> {
   if (engine) argv.push(flag("command", carried ?? engine))
   if (effort) argv.push(flag("effort", effort))
   if (mdl) argv.push(flag("model", mdl))
-  if (profile) argv.push(flag("profile", profile))
   if (count !== undefined) argv.push(flag("count", count))
   if (plan) argv.push(flag("agents", plan.map((p) => `${p.id}:${p.n}`).join(",")))
   if (status) argv.push(flag("status", status))
@@ -437,7 +431,6 @@ export const TASK_WRITE_OPS: OpTable = {
     const engineGiven = a.engine !== undefined && a.engine !== null && a.engine !== ""
     const engine = engineGiven ? await engineId(a, "engine", c) : undefined
     const mdl = optModel(a)
-    const profile = optProfile(a, engine ?? taskOpDeps.preferredEngine())
     const prompt = optText(a, "prompt", PROMPT_MAX)
     if (clones.length > 0 && !prompt && !a.scheduleAt)
       throw new BridgeError("BAD_ARGS", "a repo to clone needs a prompt")
@@ -455,7 +448,6 @@ export const TASK_WRITE_OPS: OpTable = {
           project: !problem,
           ...(vendor ? { vendor } : {}),
           ...(mdl ? { model: mdl } : {}),
-          ...(profile ? { profile } : {}),
         },
         ...(clones.length > 0 ? { clones } : {}),
         ...(!a.scheduleAt ? { launch: true } : {}),
@@ -469,7 +461,6 @@ export const TASK_WRITE_OPS: OpTable = {
       vendor: engine ?? taskOpDeps.preferredEngine(),
       ...(title ? { title } : {}),
       ...(mdl ? { model: mdl } : {}),
-      ...(profile ? { profile } : {}),
     })
     if (engine) taskOpDeps.rememberEngine(engine)
     return { taskId: res.taskId }

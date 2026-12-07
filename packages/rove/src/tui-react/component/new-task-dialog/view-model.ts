@@ -1,7 +1,5 @@
 import { usePaste } from "@opentui/react"
 import { AUTO_ROUTING_TIERS, readAutoRoutingTable } from "@sma1lboy/rove-core/engine/auto-routing.ts"
-import { sessionProtocol } from "@sma1lboy/rove-core/engine/engine-presets.ts"
-import { listProfilesForVendor } from "@sma1lboy/rove-core/engine/profiles.ts"
 import { engineEntry } from "@sma1lboy/rove-core/engine/registry.ts"
 import { t } from "@sma1lboy/rove-core/i18n/index.ts"
 import {
@@ -67,10 +65,6 @@ export function useNewTaskViewModel(props: NewTaskDialogProps) {
   const effortLevels = engineEntry(vendor).effortLevels ?? []
   const [effortPick, setEffortPick] = useState("")
   const effort = effortLevels.includes(effortPick) ? effortPick : ""
-  const profileNames = useMemo(() => listProfilesForVendor(sessionProtocol(vendor)).map((p) => p.name), [vendor])
-  const profileChoices = profileNames.length > 0 ? ["", ...profileNames] : []
-  const [profilePick, setProfilePick] = useState("")
-  const profile = profileNames.includes(profilePick) ? profilePick : ""
   const tierTable = useMemo(() => readAutoRoutingTable(), [])
   const [tierPick, setTierPick] = useState<TierChoice>("manual")
   const tierApplied = useRef<{ vendor: VendorId; effort: string; model: string } | null>(null)
@@ -143,7 +137,6 @@ export function useNewTaskViewModel(props: NewTaskDialogProps) {
     defaultCloneParent: props.defaultCloneParent,
     vendor,
     modelEffort: effort || undefined,
-    profile: profile || undefined,
     model: modelVisible ? modelField.value.trim() || undefined : undefined,
     tier: tier !== "manual" ? tier : undefined,
     onSubmit: props.onSubmit,
@@ -176,7 +169,6 @@ export function useNewTaskViewModel(props: NewTaskDialogProps) {
         ...(firstMessage ? { prompt: firstMessage } : {}),
         ...(model ? { model } : {}),
         ...(effort ? { modelEffort: effort } : {}),
-        ...(profile ? { profile } : {}),
       })
       return
     }
@@ -197,7 +189,6 @@ export function useNewTaskViewModel(props: NewTaskDialogProps) {
       baseRef: b,
       vendor,
       ...(effort ? { modelEffort: effort } : {}),
-      ...(profile ? { profile } : {}),
       ...(model ? { model } : {}),
       ...(tier !== "manual" ? { tier } : {}),
       ...(firstMessage ? { prompt: firstMessage } : {}),
@@ -252,7 +243,6 @@ export function useNewTaskViewModel(props: NewTaskDialogProps) {
         extras.extraCandidates.length > 0 &&
         !(intent === "project" && canOpenProject),
       effortVisible: effortChoices.length > 0,
-      profileVisible: profileChoices.length > 0,
       modelVisible,
       tierVisible: false,
     }
@@ -292,11 +282,6 @@ export function useNewTaskViewModel(props: NewTaskDialogProps) {
     setEffortPick(effortChoices[Math.max(0, Math.min(effortChoices.length - 1, i + dir))] ?? "")
   }
 
-  function stepProfile(dir: 1 | -1): void {
-    const i = Math.max(0, profileChoices.indexOf(profile))
-    setProfilePick(profileChoices[Math.max(0, Math.min(profileChoices.length - 1, i + dir))] ?? "")
-  }
-
   function completeFocusedField(): boolean {
     if (tab === "existing" && field === "repo") return repoField.completeRepo()
     if (tab === "clone" && field === "cloneParent") return clone.completeCloneParent()
@@ -333,7 +318,6 @@ export function useNewTaskViewModel(props: NewTaskDialogProps) {
     else if (field === "tier") cycleTier(dir)
     else if (field === "engine") cycleEngine(dir)
     else if (field === "effort") stepEffort(dir)
-    else if (field === "profile") stepProfile(dir)
     else setIntent(dir === 1 ? "project" : "task")
   }
 
@@ -374,12 +358,7 @@ export function useNewTaskViewModel(props: NewTaskDialogProps) {
         : []),
       { key: "up", cmd: () => moveCursor(-1) },
       { key: "down", cmd: () => moveCursor(1) },
-      ...(field === "tabs" ||
-      field === "tier" ||
-      field === "engine" ||
-      field === "effort" ||
-      field === "profile" ||
-      field === "intent"
+      ...(field === "tabs" || field === "tier" || field === "engine" || field === "effort" || field === "intent"
         ? [
             { key: "left", cmd: () => stepSelector(-1) },
             { key: "right", cmd: () => stepSelector(1) },
@@ -412,9 +391,6 @@ export function useNewTaskViewModel(props: NewTaskDialogProps) {
     effort,
     effortChoices,
     setEffort: setEffortPick,
-    profile,
-    profileChoices,
-    setProfile: setProfilePick,
     prompt,
     setPrompt: (v: string) => setPrompt(stripNewlines(v)),
     attachments,

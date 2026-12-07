@@ -16,11 +16,6 @@ import { CONTRIB_ENGINE_IDS } from "@sma1lboy/rove-core/engine/contrib-engines.t
 import { describePreset, listEnginePresets, sessionProtocol } from "@sma1lboy/rove-core/engine/engine-presets.ts"
 import { detectEngineStatus } from "@sma1lboy/rove-core/engine/engine-status.ts"
 import { engineDisplayName } from "@sma1lboy/rove-core/engine/interactive-command.ts"
-import {
-  ENGINE_PROFILES_STATE_KEY,
-  listProfilesForVendor,
-  parseEngineProfiles,
-} from "@sma1lboy/rove-core/engine/profiles.ts"
 import { type EngineIcon, engineEntry } from "@sma1lboy/rove-core/engine/registry.ts"
 import { ApiError } from "@sma1lboy/rove-core/lib/api-error.ts"
 import { isUnlistedCheckout } from "@sma1lboy/rove-core/lib/worktree-only.ts"
@@ -67,7 +62,6 @@ export interface EngineRow {
   readonly models?: ReadonlyArray<{ readonly id: string; readonly label?: string }> | null
   readonly effortLevels?: readonly string[]
   readonly acceptsModel?: boolean
-  readonly profiles?: readonly string[]
   readonly ready?: boolean
   readonly icon?: EngineIcon & { readonly image?: string }
 }
@@ -221,18 +215,11 @@ export function createRoveOps(
     const state = loadStateFile()
     const off = stringList(state.disabledEngineIds)
     const order = stringList(state.engineOrder)
-    const allProfiles = parseEngineProfiles(state[ENGINE_PROFILES_STATE_KEY])
     return inEngineOrder(rows, order, (row) => row.id).map((row) => {
       const image = state[`engineIcon.${row.id}`]
       const icon =
         typeof image === "string" ? { viewBox: row.icon?.viewBox ?? "0 0 14 14", paths: [], image } : row.icon
-      const profiles = listProfilesForVendor(row.protocol, allProfiles).map((profile) => profile.name)
-      return {
-        ...row,
-        enabled: !off.includes(row.id),
-        ...(icon ? { icon } : {}),
-        ...(profiles.length > 0 ? { profiles } : {}),
-      }
+      return { ...row, enabled: !off.includes(row.id), ...(icon ? { icon } : {}) }
     })
   }
 

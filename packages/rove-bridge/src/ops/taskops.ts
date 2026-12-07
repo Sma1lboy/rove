@@ -29,7 +29,7 @@ import type { SharedTabs, TabOp } from "@sma1lboy/rove-daemon/daemon/tabs-ops"
 import { BridgeError, optStr } from "../protocol.ts"
 import { flag, isAbsPath, oneOf, tabId, taskId } from "./args.ts"
 import { attempt, machineOf } from "./machine-outcome.ts"
-import { effortLevel, engineId, model, optModel, optProfile, taskOpDeps } from "./tasks-shared.ts"
+import { effortLevel, engineId, model, optModel, taskOpDeps } from "./tasks-shared.ts"
 import type { Args, BridgeApi, OpContext, OpTable } from "./types.ts"
 
 const SUBDIR_CAP = 200
@@ -285,14 +285,12 @@ export function taskOps(deps: TaskOpsDeps = realDeps): OpTable {
         const home = deps.homeDir()
         const picked = optStr(a, "engine") === undefined ? undefined : await engineId(a, "engine", ctx)
         const mdl = optModel(a)
-        const profile = optProfile(a, picked ?? taskOpDeps.preferredEngine())
         const title = optStr(a, "title")
         const res = await ctx.api.rpc<{ taskId: string }>("task.openDir", {
           dir: home,
           noProject: true,
           vendor: picked ?? taskOpDeps.preferredEngine(),
           ...(mdl ? { model: mdl } : {}),
-          ...(profile ? { profile } : {}),
           ...(title ? { title } : {}),
         })
         if (picked) taskOpDeps.rememberEngine(picked)
