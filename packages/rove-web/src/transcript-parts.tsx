@@ -1,9 +1,10 @@
 import { type ReactNode, createContext, useContext } from "react"
 import { t } from "./i18n/index.ts"
+import { MarkdownView } from "./markdown-view.tsx"
 import type { AppModel } from "./model.ts"
 import { ownFileBrief, roveApiBrief } from "./rove-api-brief.ts"
 import { useStore } from "./store.ts"
-import type { ToolLine } from "./transcript-data.ts"
+import type { Entry, ToolLine } from "./transcript-data.ts"
 import * as s from "./ui/transcript.ts"
 
 export interface TranscriptShow {
@@ -60,6 +61,45 @@ export function TaskTitlesFrom({ model, children }: { model: AppModel; children:
     <TaskTitles.Provider value={(id) => rows?.tasks.find((row) => row.id === id)?.label}>
       {children}
     </TaskTitles.Provider>
+  )
+}
+
+export function NoticeRow({ entry, flash, when }: { entry: Entry; flash: boolean; when: string }) {
+  const titleOf = useContext(TaskTitles)
+  const notice = entry.notice
+  if (!notice) return null
+  const kind = !notice.rove
+    ? notice.kind
+    : notice.rove === "peer"
+      ? t("transcript.rovePeer", { who: (notice.from && titleOf(notice.from)) ?? t("transcript.roveSession") })
+      : t(
+          notice.rove === "report"
+            ? "transcript.roveReport"
+            : notice.rove === "worker"
+              ? "transcript.roveWorker"
+              : "transcript.roveGate",
+        )
+  return (
+    <details
+      className={s.chatNoticeClass({ flash })}
+      data-index={entry.index}
+      data-tp-part="notice"
+      data-status={notice.status}
+    >
+      <summary className={s.CHAT_NOTICE_HEAD}>
+        <span className={s.CHAT_NOTICE_KIND}>{kind}</span>
+        {notice.status && <span className={s.chatNoticeStatus(notice.status)}>{notice.status}</span>}
+        <span className={s.CHAT_NOTICE_TEXT}>{notice.summary}</span>
+        <span className={s.CHAT_WHEN}>{when}</span>
+      </summary>
+      {notice.rove ? (
+        <div className={s.CHAT_NOTICE_BODY}>
+          <MarkdownView source={notice.details} />
+        </div>
+      ) : (
+        <pre className={s.CHAT_TOOL_FULL}>{notice.details}</pre>
+      )}
+    </details>
   )
 }
 

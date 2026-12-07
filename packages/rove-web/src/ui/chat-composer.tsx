@@ -150,11 +150,14 @@ export function QueueRows<T extends { readonly id: string; readonly text: string
   const { onEdit, onRemove } = props
   if (props.items.length === 0) return null
   return (
-    <ul className="m-0 flex basis-full list-none flex-col gap-0.5 px-1.5 pt-1.5 pb-0" data-tp-part="composer-queue">
+    <ul
+      className="m-0 flex min-w-0 max-w-full basis-full list-none flex-col gap-0.5 px-1.5 pt-1.5 pb-0"
+      data-tp-part="composer-queue"
+    >
       {props.items.map((item) => (
         <li
           key={item.id}
-          className="flex min-h-8 min-w-0 items-center gap-1.5 rounded-sm bg-hover pl-2 font-sans text-meta text-muted"
+          className={`flex min-h-8 min-w-0 items-center gap-1.5 rounded-sm bg-hover pl-2 font-sans text-meta text-muted ${onEdit && onRemove ? "" : "pr-2"}`}
         >
           <span className="flex-none font-mono text-subtle">{props.tag}</span>
           {props.before?.(item)}

@@ -75,6 +75,8 @@ export interface Notice {
   readonly status?: string
   readonly summary: string
   readonly details: string
+  readonly rove?: "peer" | "report" | "worker" | "gate"
+  readonly from?: string
 }
 
 export interface Transcript {
@@ -143,7 +145,28 @@ export function briefCommand(command: string): string {
   return line.length > SUMMARY_CHARS ? `${line.slice(0, SUMMARY_CHARS - 1)}…` : line
 }
 
+function parseRove(text: string): Notice | null {
+  const hit = text.match(/^\[ROVE (PEER|REPORT|WORKER|GATE)\b[^\]]*\] ?([\s\S]*)$/)
+  if (!hit) return null
+  const rove = (hit[1] as string).toLowerCase() as NonNullable<Notice["rove"]>
+  const from = rove === "peer" ? hit[2]?.match(/^from task (\S+)/)?.[1] : undefined
+  const body = (rove === "peer" ? (hit[2] as string).replace(/^[^\n]*\n*/, "") : (hit[2] as string)).trim()
+  const first = body.split("\n").find((line) => line.trim()) ?? ""
+  const status = first.match(/\b(succeeded|failed)\b/)?.[1]
+  const said = first.replace(/^(succeeded|failed):\s*/, "").replace(/^#+\s*/, "")
+  return {
+    kind: rove,
+    ...(status ? { status } : {}),
+    summary: clip(said),
+    details: body,
+    rove,
+    ...(from ? { from } : {}),
+  }
+}
+
 export function parseNotice(text: string): Notice | null {
+  const rove = parseRove(text.trim())
+  if (rove) return rove
   const block = text.trim().match(/^<([a-z][a-z0-9]*(?:-[a-z0-9]+)+)>([\s\S]*)<\/\1>$/)
   if (!block) return null
   const [, tag = "", inner = ""] = block
