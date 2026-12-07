@@ -1,8 +1,12 @@
 import { contextBridge, ipcRenderer, sharedTexture, webUtils } from "electron"
 import type {
   BrowserBounds,
+  BrowserCookieClearResult,
+  BrowserCookieSummaryResult,
   BrowserHandoffEvent,
+  BrowserImportSourceId,
   BrowserOwner,
+  BrowserSourcesResult,
   BrowserTabInfo,
   ChromeCookieImportResult,
   ChromeProfilesResult,
@@ -32,6 +36,17 @@ export interface DesktopBrowserBridge {
     domains: string | readonly string[]
     tabId?: string
   }): Promise<ChromeCookieImportResult>
+  listBrowserSources(opts?: { includeCounts?: boolean }): Promise<BrowserSourcesResult>
+  importBrowserCookies(opts: {
+    sourceId: BrowserImportSourceId
+    profileId: string
+    domains?: string | readonly string[]
+    tabId?: string
+  }): Promise<ChromeCookieImportResult>
+  getCookieSummary(): Promise<BrowserCookieSummaryResult>
+  clearBrowserCookies(): Promise<BrowserCookieClearResult>
+  checkFullDiskAccess(): Promise<boolean>
+  openFullDiskAccessSettings(): Promise<boolean>
   onState(listener: (info: BrowserTabInfo) => void): () => void
   onHandoff(listener: (event: BrowserHandoffEvent) => void): () => void
   onFocus(listener: (info: BrowserTabInfo) => void): () => void
@@ -52,6 +67,12 @@ const browser: DesktopBrowserBridge = {
   evaluate: (id, source, focus) => ipcRenderer.invoke("rove-browser:evaluate", id, source, focus),
   listChromeProfiles: () => ipcRenderer.invoke("rove-browser:chrome-profiles"),
   importChromeCookies: (opts) => ipcRenderer.invoke("rove-browser:import-chrome-cookies", opts),
+  listBrowserSources: (opts) => ipcRenderer.invoke("rove-browser:sources", opts),
+  importBrowserCookies: (opts) => ipcRenderer.invoke("rove-browser:import-cookies", opts),
+  getCookieSummary: () => ipcRenderer.invoke("rove-browser:cookie-summary"),
+  clearBrowserCookies: () => ipcRenderer.invoke("rove-browser:clear-cookies"),
+  checkFullDiskAccess: () => ipcRenderer.invoke("rove-browser:check-fda"),
+  openFullDiskAccessSettings: () => ipcRenderer.invoke("rove-browser:open-fda-settings"),
   onState(listener) {
     const fn = (_e: Electron.IpcRendererEvent, info: BrowserTabInfo) => listener(info)
     ipcRenderer.on("rove-browser:state", fn)

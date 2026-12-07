@@ -1,5 +1,6 @@
 import { IconCookie } from "@tabler/icons-react"
 import { useState } from "react"
+import { formatBrowserImportError, openBrowserImportWizard } from "./browser-import-wizard.tsx"
 import {
   type DesktopChromeCookieErrorCode,
   type DesktopChromeProfile,
@@ -27,24 +28,7 @@ export function defaultCookieDomain(url: string): string {
 }
 
 export function formatCookieImportError(code: DesktopChromeCookieErrorCode, fallback: string): string {
-  switch (code) {
-    case "UNSUPPORTED_PLATFORM":
-      return t("browser.cookieErrUnsupported")
-    case "CHROME_NOT_FOUND":
-      return t("browser.cookieErrNotFound")
-    case "PROFILE_NOT_FOUND":
-      return t("browser.cookieErrProfileNotFound")
-    case "INVALID_DOMAIN":
-      return t("browser.cookieErrInvalidDomain")
-    case "PERMISSION_DENIED":
-      return t("browser.cookieErrPermission")
-    case "KEYCHAIN_DENIED":
-      return t("browser.cookieErrKeychainDenied")
-    case "KEYCHAIN_NOT_FOUND":
-      return t("browser.cookieErrKeychainNotFound")
-    default:
-      return t("browser.cookieErrFailed", { error: fallback || code })
-  }
+  return formatBrowserImportError(code, fallback)
 }
 
 function ChromeCookiesDialog({
@@ -166,12 +150,21 @@ export function CookieImportButton({ url, nativeId }: { url: string; nativeId: s
 
   const open = async () => {
     const bridge = desktopBrowser()
-    if (!bridge?.listChromeProfiles || !bridge.importChromeCookies) {
+    if (!bridge) {
       toast(t("browser.cookieErrUnavailable"), "error")
       return
     }
     setLoading(true)
     try {
+      const openedMulti = await openBrowserImportWizard({
+        initialDomain: defaultCookieDomain(url),
+        tabId: nativeId,
+      })
+      if (openedMulti) return
+      if (!bridge.listChromeProfiles || !bridge.importChromeCookies) {
+        toast(t("browser.cookieErrUnavailable"), "error")
+        return
+      }
       const res = await bridge.listChromeProfiles()
       if (!res.ok) {
         toast(formatCookieImportError(res.code, res.message), "error")
@@ -200,8 +193,8 @@ export function CookieImportButton({ url, nativeId }: { url: string; nativeId: s
     <Button
       variant="icon"
       disabled={loading}
-      title={t("browser.cookieImport")}
-      aria-label={t("browser.cookieImport")}
+      title={t("browserImport.toolbarLabel")}
+      aria-label={t("browserImport.toolbarLabel")}
       onClick={() => void open()}
     >
       <IconCookie aria-hidden="true" />

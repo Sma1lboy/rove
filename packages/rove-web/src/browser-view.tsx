@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react"
 import { BrowserAnnotate } from "./browser-annotate.tsx"
 import { canCapture } from "./browser-capture.ts"
 import { CookieImportButton } from "./browser-cookies-dialog.tsx"
+import { openBrowserImportWizard } from "./browser-import-wizard.tsx"
 import { PickButton } from "./browser-pick.tsx"
 import { useLocalProxyFrame } from "./browser-proxy-frame.ts"
 import { type BrowserTab, browserUrl } from "./browser-tabs.ts"
@@ -63,6 +64,11 @@ function BlankTab(props: { model: AppModel; taskId: string; hostKey?: string; on
         </div>
       )}
       <p>{t(ports.length > 0 ? "browser.empty" : "browser.emptyPorts")}</p>
+      {hasDesktopBrowser() && (
+        <Button variant="action" onClick={() => void openBrowserImportWizard()}>
+          {t("browserImport.emptyTabAction")}
+        </Button>
+      )}
     </div>
   )
 }

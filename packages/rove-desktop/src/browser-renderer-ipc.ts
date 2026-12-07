@@ -1,7 +1,17 @@
-import { type IpcMainInvokeEvent, ipcMain, session } from "electron"
-import { importChromeCookiesSafe, listChromeProfilesSafe } from "./browser-cookies"
+import { type IpcMainInvokeEvent, ipcMain, session, shell } from "electron"
+import {
+  checkSafariFullDiskAccess,
+  clearSessionCookiesSafe,
+  importBrowserCookiesSafe,
+  importChromeCookiesSafe,
+  listBrowserSourcesSafe,
+  listChromeProfilesSafe,
+  summarizeSessionCookiesSafe,
+} from "./browser-cookies"
 import { BROWSER_PARTITION, type BrowserManager } from "./browser-manager"
-import type { BrowserBounds, BrowserOwner } from "./browser-protocol"
+import type { BrowserBounds, BrowserImportSourceId, BrowserOwner } from "./browser-protocol"
+
+const FULL_DISK_ACCESS_SETTINGS_URL = "x-apple.systempreferences:com.apple.preference.security?Privacy_AllFiles"
 
 export function registerBrowserRendererIpc(manager: BrowserManager, allowedOrigin: () => string | null): void {
   const assertAllowed = (event: IpcMainInvokeEvent): void => {
@@ -57,4 +67,48 @@ export function registerBrowserRendererIpc(manager: BrowserManager, allowedOrigi
       return result
     },
   )
+  handle("rove-browser:sources", (opts?: { includeCounts?: boolean }) =>
+    listBrowserSourcesSafe({ includeCounts: opts?.includeCounts ?? true }),
+  )
+  handle(
+    "rove-browser:import-cookies",
+    async (opts: {
+      sourceId: BrowserImportSourceId
+      profileId: string
+      domains?: string | readonly string[]
+      tabId?: string
+    }) => {
+      const ses = session.fromPartition(BROWSER_PARTITION)
+      const result = await importBrowserCookiesSafe({
+        sourceId: opts.sourceId,
+        profileId: opts.profileId,
+        ...(opts.domains !== undefined ? { domains: opts.domains } : {}),
+        cookieStore: ses.cookies,
+      })
+      if (result.ok && result.imported > 0 && opts.tabId) {
+        try {
+          await manager.navigate({ id: opts.tabId, go: "reload", waitUntil: "none" })
+        } catch {}
+      }
+      return result
+    },
+  )
+  handle("rove-browser:cookie-summary", () => {
+    const ses = session.fromPartition(BROWSER_PARTITION)
+    return summarizeSessionCookiesSafe(ses.cookies)
+  })
+  handle("rove-browser:clear-cookies", () => {
+    const ses = session.fromPartition(BROWSER_PARTITION)
+    return clearSessionCookiesSafe(ses)
+  })
+  handle("rove-browser:check-fda", () => checkSafariFullDiskAccess())
+  handle("rove-browser:open-fda-settings", async () => {
+    if (process.platform !== "darwin") return false
+    try {
+      await shell.openExternal(FULL_DISK_ACCESS_SETTINGS_URL)
+      return true
+    } catch {
+      return false
+    }
+  })
 }

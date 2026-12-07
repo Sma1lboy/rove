@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test"
 import * as artifact from "../src/i18n/artifact.ts"
+import * as browserImport from "../src/i18n/browser-import.ts"
 import * as compare from "../src/i18n/compare.ts"
 import * as dialogs from "../src/i18n/dialogs.ts"
 import * as guest from "../src/i18n/guest.ts"
@@ -27,6 +28,7 @@ const parts = {
   transcript,
   machines,
   artifact,
+  browserImport,
   review,
   guest,
 }

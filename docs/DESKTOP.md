@@ -47,6 +47,7 @@ On macOS, Rove Desktop includes an opt-in native `libghostty` terminal renderer 
 Inside the desktop app, the side-panel **Browser** uses a native Chromium view instead of an iframe:
 
 - Sites that block iframes render normally, with real Back/Forward history and persistent logins across restarts.
+- Import existing logins from Chrome, Arc, Brave, Edge, Firefox, Zen, or Safari under **Settings → Browser** (or from the Browser toolbar and blank tab), and clear saved cookies there any time.
 - Page markup captures the browser view directly with no screen-share prompt.
 - Local agents can drive and hand off live tabs with `rove api web` (override the local socket path with `ROVE_DESKTOP_BROWSER_SOCKET_PATH`).
 

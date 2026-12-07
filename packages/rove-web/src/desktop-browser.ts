@@ -37,6 +37,39 @@ export interface DesktopBrowserHandoffEvent {
   readonly at: number
 }
 
+export type DesktopBrowserImportSourceId =
+  | "chrome"
+  | "arc"
+  | "brave"
+  | "edge"
+  | "safari"
+  | "firefox"
+  | "zen"
+  | "chromium"
+  | "vivaldi"
+  | "opera"
+  | "dia"
+  | "helium"
+
+export type DesktopBrowserEngineKind = "chromium" | "firefox" | "safari"
+
+export type DesktopBrowserSourceStatus = "ready" | "needs_full_disk_access" | "app_bound_unsupported"
+
+export interface DesktopBrowserProfile {
+  readonly id: string
+  readonly name: string
+  readonly cookieCount?: number
+}
+
+export interface DesktopBrowserSource {
+  readonly id: DesktopBrowserImportSourceId
+  readonly name: string
+  readonly engine: DesktopBrowserEngineKind
+  readonly profiles: readonly DesktopBrowserProfile[]
+  readonly status: DesktopBrowserSourceStatus
+  readonly running: boolean
+}
+
 export interface DesktopChromeProfile {
   readonly id: string
   readonly name: string
@@ -45,22 +78,45 @@ export interface DesktopChromeProfile {
 export type DesktopChromeCookieErrorCode =
   | "UNSUPPORTED_PLATFORM"
   | "CHROME_NOT_FOUND"
+  | "SOURCE_NOT_FOUND"
   | "PROFILE_NOT_FOUND"
   | "INVALID_DOMAIN"
   | "PERMISSION_DENIED"
+  | "NEEDS_FULL_DISK_ACCESS"
   | "KEYCHAIN_DENIED"
   | "KEYCHAIN_NOT_FOUND"
   | "KEYCHAIN_ERROR"
+  | "BROWSER_LOCKED"
+  | "APP_BOUND_UNSUPPORTED"
   | "SQLITE_ERROR"
+  | "READ_FAILED"
   | "IMPORT_FAILED"
+
+export type DesktopBrowserSourcesResult =
+  | { readonly ok: true; readonly sources: readonly DesktopBrowserSource[] }
+  | { readonly ok: false; readonly code: DesktopChromeCookieErrorCode; readonly message: string }
 
 export type DesktopChromeProfilesResult =
   | { readonly ok: true; readonly profiles: readonly DesktopChromeProfile[] }
   | { readonly ok: false; readonly code: DesktopChromeCookieErrorCode; readonly message: string }
 
 export type DesktopChromeCookieImportResult =
-  | { readonly ok: true; readonly imported: number; readonly skipped: number; readonly domains: readonly string[] }
+  | {
+      readonly ok: true
+      readonly imported: number
+      readonly skipped: number
+      readonly domains: readonly string[]
+      readonly totalDomains?: number
+    }
   | { readonly ok: false; readonly code: DesktopChromeCookieErrorCode; readonly message: string }
+
+export type DesktopBrowserCookieSummaryResult =
+  | { readonly ok: true; readonly count: number; readonly totalDomains: number; readonly domains: readonly string[] }
+  | { readonly ok: false; readonly message: string }
+
+export type DesktopBrowserCookieClearResult =
+  | { readonly ok: true; readonly cleared: number }
+  | { readonly ok: false; readonly message: string }
 
 export interface DesktopBrowserBridge {
   attach(opts: {
@@ -85,6 +141,17 @@ export interface DesktopBrowserBridge {
     domains: string | readonly string[]
     tabId?: string
   }): Promise<DesktopChromeCookieImportResult>
+  listBrowserSources?(opts?: { includeCounts?: boolean }): Promise<DesktopBrowserSourcesResult>
+  importBrowserCookies?(opts: {
+    sourceId: DesktopBrowserImportSourceId
+    profileId: string
+    domains?: string | readonly string[]
+    tabId?: string
+  }): Promise<DesktopChromeCookieImportResult>
+  getCookieSummary?(): Promise<DesktopBrowserCookieSummaryResult>
+  clearBrowserCookies?(): Promise<DesktopBrowserCookieClearResult>
+  checkFullDiskAccess?(): Promise<boolean>
+  openFullDiskAccessSettings?(): Promise<boolean>
   onState(listener: (info: DesktopBrowserTabInfo) => void): () => void
   onHandoff(listener: (event: DesktopBrowserHandoffEvent) => void): () => void
   onFocus(listener: (info: DesktopBrowserTabInfo) => void): () => void

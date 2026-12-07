@@ -168,6 +168,39 @@ export interface FetchResult {
   readonly truncated?: boolean
 }
 
+export type BrowserImportSourceId =
+  | "chrome"
+  | "arc"
+  | "brave"
+  | "edge"
+  | "safari"
+  | "firefox"
+  | "zen"
+  | "chromium"
+  | "vivaldi"
+  | "opera"
+  | "dia"
+  | "helium"
+
+export type BrowserEngineKind = "chromium" | "firefox" | "safari"
+
+export type BrowserImportSourceStatus = "ready" | "needs_full_disk_access" | "app_bound_unsupported"
+
+export interface BrowserProfileInfo {
+  readonly id: string
+  readonly name: string
+  readonly cookieCount?: number
+}
+
+export interface BrowserImportSourceInfo {
+  readonly id: BrowserImportSourceId
+  readonly name: string
+  readonly engine: BrowserEngineKind
+  readonly profiles: readonly BrowserProfileInfo[]
+  readonly status: BrowserImportSourceStatus
+  readonly running: boolean
+}
+
 export interface ChromeProfileInfo {
   readonly id: string
   readonly name: string
@@ -176,22 +209,51 @@ export interface ChromeProfileInfo {
 export type ChromeCookieErrorCode =
   | "UNSUPPORTED_PLATFORM"
   | "CHROME_NOT_FOUND"
+  | "SOURCE_NOT_FOUND"
   | "PROFILE_NOT_FOUND"
   | "INVALID_DOMAIN"
   | "PERMISSION_DENIED"
+  | "NEEDS_FULL_DISK_ACCESS"
   | "KEYCHAIN_DENIED"
   | "KEYCHAIN_NOT_FOUND"
   | "KEYCHAIN_ERROR"
+  | "BROWSER_LOCKED"
+  | "APP_BOUND_UNSUPPORTED"
   | "SQLITE_ERROR"
+  | "READ_FAILED"
   | "IMPORT_FAILED"
+
+export type BrowserSourcesResult =
+  | { readonly ok: true; readonly sources: readonly BrowserImportSourceInfo[] }
+  | { readonly ok: false; readonly code: ChromeCookieErrorCode; readonly message: string }
 
 export type ChromeProfilesResult =
   | { readonly ok: true; readonly profiles: readonly ChromeProfileInfo[] }
   | { readonly ok: false; readonly code: ChromeCookieErrorCode; readonly message: string }
 
 export type ChromeCookieImportResult =
-  | { readonly ok: true; readonly imported: number; readonly skipped: number; readonly domains: readonly string[] }
+  | {
+      readonly ok: true
+      readonly imported: number
+      readonly skipped: number
+      readonly domains: readonly string[]
+      readonly totalDomains?: number
+    }
   | { readonly ok: false; readonly code: ChromeCookieErrorCode; readonly message: string }
+
+export interface BrowserCookieSummary {
+  readonly count: number
+  readonly totalDomains: number
+  readonly domains: readonly string[]
+}
+
+export type BrowserCookieSummaryResult =
+  | ({ readonly ok: true } & BrowserCookieSummary)
+  | { readonly ok: false; readonly message: string }
+
+export type BrowserCookieClearResult =
+  | { readonly ok: true; readonly cleared: number }
+  | { readonly ok: false; readonly message: string }
 
 export interface IpcRequest {
   readonly id: string

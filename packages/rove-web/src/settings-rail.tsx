@@ -7,7 +7,7 @@ import { ts, tt } from "./settings-copy.ts"
 import { SectionIcon } from "./settings-icons.tsx"
 import { sectionLabel } from "./settings-label.ts"
 import { clearSettingsSearch, runSettingsSearchKey, setSettingsQuery, settingsSearch } from "./settings-rail-state.ts"
-import { SECTION_GROUPS, type SettingsSection } from "./settings-sections.ts"
+import { type SettingsSection, visibleSectionGroups } from "./settings-sections.ts"
 import { useStore } from "./store.ts"
 import { type PageId, dialog, menu, page, settingsAt } from "./ui.ts"
 import { Button } from "./ui/button.tsx"
@@ -144,7 +144,7 @@ export function SettingsRail({ section, onClose }: { section: SettingsSection; o
             </Button>
           )}
         </div>
-        {SECTION_GROUPS.map((group) => (
+        {visibleSectionGroups().map((group) => (
           <div key={group.id} className={SETTINGS_NAV_GROUP}>
             <p className={SETTINGS_NAV_LABEL}>{t(`settings.groups.${group.id}`)}</p>
             <div className={SETTINGS_CARD}>

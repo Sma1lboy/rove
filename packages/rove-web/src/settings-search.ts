@@ -1,5 +1,6 @@
 import { editableBindings } from "@sma1lboy/rove-client/keys/editable-bindings.ts"
 import { type SettingsSearchEntry, filterSettingsEntries } from "@sma1lboy/rove-client/settings/search.ts"
+import { hasDesktopBrowser } from "./desktop-browser.ts"
 import { t } from "./i18n/index.ts"
 import { actionDesc, categoryName } from "./keymap-text.ts"
 import { ts, tt } from "./settings-copy.ts"
@@ -222,6 +223,38 @@ export function buildWebSettingsCatalog(engines: readonly SearchEngineItem[] = [
       hint: t("settings.appearance.sessionWaveNote"),
       keywords: ["wave", "dither", "animation", "new session", "波纹", "动画"],
     }),
+
+    ...(hasDesktopBrowser()
+      ? [
+          item("browser", "browser.import", t("browserImport.groupSources"), {
+            groupLabel: sectionLabel("browser"),
+            hint: t("browserImport.groupSourcesHint"),
+            keywords: [
+              "browser",
+              "cookie",
+              "cookies",
+              "import",
+              "login",
+              "session",
+              "chrome",
+              "arc",
+              "brave",
+              "edge",
+              "firefox",
+              "safari",
+              "zen",
+              "浏览器",
+              "导入",
+              "登录态",
+            ],
+          }),
+          item("browser", "browser.clearCookies", t("browserImport.clearLabel"), {
+            groupLabel: t("browserImport.groupData"),
+            hint: t("browserImport.clearHint"),
+            keywords: ["browser", "cookie", "clear", "logout", "sign out", "清除", "退出登录"],
+          }),
+        ]
+      : []),
 
     item("notifications", "notifications.toast", ts("general.toast"), {
       hint: t("settings.notifications.toastNote"),
