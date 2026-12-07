@@ -30,6 +30,7 @@ export const CHAT_FOOT =
 export const CHAT_TOOL = "m-0 mt-1 flex min-w-0 items-baseline gap-2 font-mono text-meta text-subtle"
 export const CHAT_TOOL_NAME = "flex-none text-muted"
 export const CHAT_TOOL_TEXT = "min-w-0 flex-1 truncate"
+export const CHAT_TOOL_TEXT_RUNNING = `${CHAT_TOOL_TEXT} bg-[linear-gradient(90deg,var(--muted)_0%,var(--muted)_35%,var(--ink)_50%,var(--muted)_65%,var(--muted)_100%)] bg-size-[300%_100%] bg-clip-text text-transparent motion-safe:animate-shimmer motion-reduce:text-muted`
 export const CHAT_TOOL_FAILED = "flex-none text-error"
 export const CHAT_TOOL_FOLD = "group/tool fold-ease mt-1"
 export const CHAT_TOOL_OPEN = `${CHAT_TOOL} -mx-1.5 mt-0 cursor-pointer list-none rounded-sm px-1.5 py-0.5 transition-colors duration-140 select-none hover:bg-hover hover:text-muted focus-visible:outline focus-visible:outline-1 focus-visible:outline-focus [&::-webkit-details-marker]:hidden`
