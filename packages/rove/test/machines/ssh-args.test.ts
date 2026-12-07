@@ -13,6 +13,8 @@ const POSIX = process.platform !== "win32"
 describe.skipIf(!POSIX)("machineSshArgs", () => {
   it("multiplexes one connection per machine and fails fast", () => {
     const argv = machineSshArgs("narwhal", config, { home: HOME })
+    expect(argv).toContain("ConnectTimeout=10")
+    expect(argv).toContain("ServerAliveInterval=15")
     expect(argv[0]).toBe("ssh")
     expect(argv).toContain("BatchMode=yes")
     expect(argv).toContain("ControlMaster=auto")

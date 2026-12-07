@@ -43,6 +43,15 @@ export function machineIdentityFile(config: MachineConfig, home = homeDir()): st
   return existsSync(hubKey) ? hubKey : undefined
 }
 
+export const SSH_LIVENESS = [
+  "-o",
+  "ConnectTimeout=10",
+  "-o",
+  "ServerAliveInterval=15",
+  "-o",
+  "ServerAliveCountMax=3",
+] as const
+
 export function machineSshArgs(
   alias: string,
   config: MachineConfig,
@@ -61,7 +70,7 @@ export function machineSshArgs(
       `ControlPersist=${CONTROL_PERSIST_SECONDS}`,
     )
   }
-  argv.push("-o", "StrictHostKeyChecking=accept-new")
+  argv.push(...SSH_LIVENESS, "-o", "StrictHostKeyChecking=accept-new")
   if (config.port) argv.push("-p", String(config.port))
   const identity = machineIdentityFile(config, opts.home)
   if (identity) argv.push("-i", identity)
