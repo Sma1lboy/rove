@@ -113,6 +113,14 @@ describe("antigravity screen manifest", () => {
     expect(classifyScreen(agy, "❯ \n · 2 tasks running")).toBe("working")
   })
 
+  it("reads the spinner as working whatever the status line says, cut short or not", () => {
+    expect(classifyScreen(agy, "\n\n⣯  Session resets leak engine-specific configurations unexpectedly")).toBe(
+      "working",
+    )
+    expect(classifyScreen(agy, "\n⣾  Runnin")).toBe("working")
+    expect(classifyScreen(agy, "❯ ")).toBeNull()
+  })
+
   it("does not claim blocked on a permission banner with no answer row", () => {
     expect(classifyScreen(agy, "Requesting permission for: run_command\n  $ git push --force")).toBeNull()
   })
