@@ -38,7 +38,7 @@ export const BOT_FILE_ACTIONS = "flex justify-end gap-1.5"
 export const BOT_FILE_NAME = "font-mono text-meta text-ink"
 export const BOT_FILE_BODY = "m-0 line-clamp-3 whitespace-pre-wrap text-meta text-muted"
 
-export const BOT_FACE = "relative inline-block"
+export const BOT_FACE = "relative inline-block motion-safe:animate-fade-in"
 export const BOT_FACE_BODY = "absolute inset-0 origin-[50%_85%]"
 export const BOT_FACE_LAYER = "absolute inset-0 size-full object-contain"
 export const BOT_FACE_HAIR = "absolute inset-0 isolate"
