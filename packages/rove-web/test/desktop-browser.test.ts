@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, test } from "bun:test"
 import { defaultCookieDomain, formatCookieImportError } from "../src/browser-cookies-dialog.tsx"
-import { formatCookieDomainsPreview, resolveInitialSource } from "../src/browser-import-wizard.tsx"
+import { formatCookieDomainsPreview, resolveInitialSelection } from "../src/browser-import-wizard.tsx"
 import { canFrame } from "../src/browser-url.ts"
 import {
   type DesktopBrowserSource,
@@ -75,7 +75,7 @@ describe("native desktop browser rules", () => {
     expect(formatCookieImportError("APP_BOUND_UNSUPPORTED", "")).toContain("应用绑定加密")
   })
 
-  test("resolves preferred or first ready browser source and formats domain previews", () => {
+  test("resolves default and preferred multi-browser selections and formats domain previews", () => {
     const sources: DesktopBrowserSource[] = [
       {
         id: "safari",
@@ -89,13 +89,36 @@ describe("native desktop browser rules", () => {
         id: "arc",
         name: "Arc",
         engine: "chromium",
-        profiles: [{ id: "Default", name: "Work" }],
+        profiles: [
+          { id: "Default", name: "Work" },
+          { id: "Profile 1", name: "Personal" },
+        ],
         status: "ready",
         running: true,
       },
+      {
+        id: "firefox",
+        name: "Firefox",
+        engine: "firefox",
+        profiles: [{ id: "Profiles/main", name: "Main" }],
+        status: "ready",
+        running: false,
+      },
     ]
-    expect(resolveInitialSource(sources)?.id).toBe("arc")
-    expect(resolveInitialSource(sources, "safari")?.id).toBe("safari")
+    expect(resolveInitialSelection(sources)).toEqual({
+      selectedIds: ["arc"],
+      profileBySource: { safari: ".", arc: "Default", firefox: "Profiles/main" },
+    })
+    expect(
+      resolveInitialSelection(sources, [
+        { sourceId: "safari" },
+        { sourceId: "arc", profileId: "Profile 1" },
+        { sourceId: "firefox" },
+      ]),
+    ).toEqual({
+      selectedIds: ["arc", "firefox"],
+      profileBySource: { safari: ".", arc: "Profile 1", firefox: "Profiles/main" },
+    })
 
     locale.set("en")
     expect(formatCookieDomainsPreview(["github.com", "vercel.com"])).toBe("Including github.com, vercel.com")

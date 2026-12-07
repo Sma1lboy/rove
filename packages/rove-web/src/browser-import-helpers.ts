@@ -7,31 +7,59 @@ import { t } from "./i18n/index.ts"
 
 const LAST_IMPORT_STORAGE_KEY = "rove.desktop.lastCookieImport"
 
-export interface LastCookieImportRecord {
+export interface LastCookieImportItem {
   readonly sourceId: DesktopBrowserImportSourceId
   readonly sourceName: string
   readonly profileId: string
   readonly profileName: string
   readonly imported: number
+}
+
+export interface LastCookieImportRecord {
+  readonly items: readonly LastCookieImportItem[]
+  readonly imported: number
   readonly at: number
+}
+
+function isValidItem(raw: unknown): raw is LastCookieImportItem {
+  if (!raw || typeof raw !== "object") return false
+  const item = raw as Partial<LastCookieImportItem>
+  return (
+    typeof item.sourceId === "string" &&
+    typeof item.sourceName === "string" &&
+    typeof item.profileId === "string" &&
+    typeof item.profileName === "string" &&
+    typeof item.imported === "number"
+  )
 }
 
 export function loadLastCookieImport(): LastCookieImportRecord | null {
   try {
     const raw = localStorage.getItem(LAST_IMPORT_STORAGE_KEY)
     if (!raw) return null
-    const parsed = JSON.parse(raw) as Partial<LastCookieImportRecord>
-    if (
-      typeof parsed.sourceId !== "string" ||
-      typeof parsed.sourceName !== "string" ||
-      typeof parsed.profileId !== "string" ||
-      typeof parsed.profileName !== "string" ||
-      typeof parsed.imported !== "number" ||
-      typeof parsed.at !== "number"
-    ) {
-      return null
+    const parsed = JSON.parse(raw) as Partial<LastCookieImportRecord> & Partial<LastCookieImportItem>
+    if (Array.isArray(parsed.items)) {
+      const items = parsed.items.filter(isValidItem)
+      if (items.length === 0 || typeof parsed.imported !== "number" || typeof parsed.at !== "number") return null
+      return { items, imported: parsed.imported, at: parsed.at }
     }
-    return parsed as LastCookieImportRecord
+    const at = typeof parsed.at === "number" ? parsed.at : null
+    if (at !== null && isValidItem(parsed)) {
+      return {
+        items: [
+          {
+            sourceId: parsed.sourceId,
+            sourceName: parsed.sourceName,
+            profileId: parsed.profileId,
+            profileName: parsed.profileName,
+            imported: parsed.imported,
+          },
+        ],
+        imported: parsed.imported,
+        at,
+      }
+    }
+    return null
   } catch {
     return null
   }
@@ -90,13 +118,36 @@ export function formatCookieDomainsPreview(domains: readonly string[], totalDoma
     : t("browserImport.savedSitesSample", { sites: shown })
 }
 
-export function resolveInitialSource(
+export function resolveInitialSelection(
   sources: readonly DesktopBrowserSource[],
-  preferred?: DesktopBrowserImportSourceId,
-): DesktopBrowserSource | undefined {
-  if (preferred) {
-    const exact = sources.find((s) => s.id === preferred)
-    if (exact) return exact
+  preferred?: readonly { readonly sourceId: DesktopBrowserImportSourceId; readonly profileId?: string }[],
+): {
+  readonly selectedIds: readonly DesktopBrowserImportSourceId[]
+  readonly profileBySource: Readonly<Record<string, string>>
+} {
+  const profileBySource: Record<string, string> = {}
+  for (const source of sources) {
+    profileBySource[source.id] = source.profiles[0]?.id ?? "Default"
   }
-  return sources.find((s) => s.status === "ready") ?? sources[0]
+  const readySet = new Set(sources.filter((s) => s.status === "ready").map((s) => s.id))
+  const selectedIds: DesktopBrowserImportSourceId[] = []
+  if (preferred && preferred.length > 0) {
+    for (const item of preferred) {
+      const match = sources.find((s) => s.id === item.sourceId)
+      if (!match) continue
+      if (item.profileId && match.profiles.some((p) => p.id === item.profileId)) {
+        profileBySource[match.id] = item.profileId
+      }
+      if (readySet.has(match.id) && !selectedIds.includes(match.id)) selectedIds.push(match.id)
+    }
+  }
+  if (selectedIds.length === 0) {
+    const firstReady = sources.find((s) => s.status === "ready")
+    if (firstReady) selectedIds.push(firstReady.id)
+  }
+  return { selectedIds, profileBySource }
+}
+
+export function formatSourcesList(names: readonly string[]): string {
+  return names.join(", ")
 }

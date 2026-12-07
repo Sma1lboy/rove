@@ -2,22 +2,20 @@ import { useCallback, useEffect, useState } from "react"
 import { createPortal } from "react-dom"
 import {
   BrowserImportWizard,
+  type LastCookieImportItem,
   type LastCookieImportRecord,
   clearLastCookieImport,
   formatBrowserImportError,
   formatCookieDomainsPreview,
+  formatSourcesList,
   loadLastCookieImport,
 } from "./browser-import-wizard.tsx"
-import {
-  type DesktopBrowserImportSourceId,
-  type DesktopBrowserSource,
-  desktopBrowser,
-  hasDesktopBrowser,
-} from "./desktop-browser.ts"
+import { type DesktopBrowserSource, desktopBrowser, hasDesktopBrowser } from "./desktop-browser.ts"
 import { DialogShell } from "./dialogs.tsx"
 import { t, useLocale } from "./i18n/index.ts"
 import { Group, Row } from "./settings-rows.tsx"
 import { toast } from "./ui.ts"
+import { BrowserLogo } from "./ui/browser-logo.tsx"
 import { Button } from "./ui/button.tsx"
 import { DIALOG_BODY } from "./ui/overlay.ts"
 import { SETTINGS_STATUS } from "./ui/settings.ts"
@@ -29,19 +27,9 @@ interface CookieSummaryState {
   readonly domains: readonly string[]
 }
 
-interface WizardTarget {
-  readonly sourceId?: DesktopBrowserImportSourceId
-  readonly profileId?: string
+interface WizardSession {
+  readonly initialSelection?: readonly Pick<LastCookieImportItem, "sourceId" | "profileId">[]
   readonly seq: number
-}
-
-function sourceSubtitle(source: DesktopBrowserSource): string {
-  const parts: string[] = [t("browserImport.profileCount", { count: source.profiles.length })]
-  if (source.status === "needs_full_disk_access") parts.push(t("browserImport.statusNeedsFda"))
-  else if (source.status === "app_bound_unsupported") parts.push(t("browserImport.statusAppBound"))
-  else if (source.running) parts.push(t("browserImport.statusRunning"))
-  else parts.push(t("browserImport.statusReady"))
-  return parts.join(" · ")
 }
 
 function ClearCookiesDialog({
@@ -87,7 +75,7 @@ export function BrowserSettingsSection() {
   const [lastImport, setLastImport] = useState<LastCookieImportRecord | null>(() => loadLastCookieImport())
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState<string | null>(null)
-  const [wizard, setWizard] = useState<WizardTarget | null>(null)
+  const [wizard, setWizard] = useState<WizardSession | null>(null)
   const [clearingDialog, setClearingDialog] = useState(false)
 
   const bridge = desktopBrowser()
@@ -145,9 +133,9 @@ export function BrowserSettingsSection() {
     return <p className={SETTINGS_STATUS}>{t("browserImport.updateRequired")}</p>
   }
 
-  const handleImport = (source?: DesktopBrowserSource, profileId?: string) => {
+  const openWizard = (initialSelection?: readonly Pick<LastCookieImportItem, "sourceId" | "profileId">[]) => {
     if (!sources || sources.length === 0) return
-    setWizard({ sourceId: source?.id, profileId, seq: Date.now() })
+    setWizard({ initialSelection, seq: Date.now() })
   }
 
   const clearAllCookies = async () => {
@@ -179,6 +167,27 @@ export function BrowserSettingsSection() {
       ? formatCookieDomainsPreview(summary.domains, summary.totalDomains)
       : undefined
 
+  const detectedHint =
+    loading && sources === null
+      ? t("browserImport.detecting")
+      : loadError
+        ? t("settings.loadFailed", { error: loadError })
+        : !sources || sources.length === 0
+          ? t("browserImport.noBrowsers")
+          : t("browserImport.detectedSummary", { count: sources.length })
+
+  const detectedLogos =
+    sources && sources.length > 0 ? (
+      <span className="mt-1 flex flex-wrap items-center gap-2">
+        {sources.map((source) => (
+          <span key={source.id} className="inline-flex items-center gap-1.5 text-meta text-muted" title={source.name}>
+            <BrowserLogo id={source.id} size="sm" />
+            <span>{source.name}</span>
+          </span>
+        ))}
+      </span>
+    ) : undefined
+
   return (
     <>
       <Group
@@ -186,61 +195,43 @@ export function BrowserSettingsSection() {
         title={t("browserImport.groupSources")}
         hint={t("browserImport.groupSourcesHint")}
       >
+        <Row label={t("browserImport.importRowLabel")} hint={detectedHint} sample={detectedLogos}>
+          {loadError ? (
+            <Button variant="action" onClick={() => void refresh()}>
+              {t("settings.retry")}
+            </Button>
+          ) : (
+            <div className="flex items-center gap-2">
+              <Button variant="link" onClick={() => void refresh()} disabled={loading}>
+                {t("browserImport.refresh")}
+              </Button>
+              <Button
+                variant="filled"
+                disabled={loading || !sources || sources.length === 0}
+                onClick={() => openWizard()}
+              >
+                {t("browserImport.importAction")}
+              </Button>
+            </div>
+          )}
+        </Row>
         {lastImport && (
           <Row
             settingId="browser.reimport"
             label={t("browserImport.reimportLabel")}
             hint={t("browserImport.reimportHint", {
-              source: lastImport.sourceName,
-              profile: lastImport.profileName,
+              sources: formatSourcesList(lastImport.items.map((item) => item.sourceName)),
               count: lastImport.imported,
             })}
           >
             <Button
               variant="action"
-              disabled={loading}
-              onClick={() => {
-                const match = sources?.find((s) => s.id === lastImport.sourceId)
-                handleImport(match, lastImport.profileId)
-              }}
+              disabled={loading || !sources || sources.length === 0}
+              onClick={() => openWizard(lastImport.items.map(({ sourceId, profileId }) => ({ sourceId, profileId })))}
             >
               {t("browserImport.reimportAction")}
             </Button>
           </Row>
-        )}
-        {loading && sources === null ? (
-          <Row label={t("browserImport.detecting")} />
-        ) : loadError ? (
-          <Row label={t("settings.loadFailed", { error: loadError })}>
-            <Button variant="action" onClick={() => void refresh()}>
-              {t("settings.retry")}
-            </Button>
-          </Row>
-        ) : !sources || sources.length === 0 ? (
-          <Row label={t("browserImport.noBrowsers")}>
-            <Button variant="action" onClick={() => void refresh()} disabled={loading}>
-              {t("browserImport.refresh")}
-            </Button>
-          </Row>
-        ) : (
-          <>
-            {sources.map((source) => (
-              <Row key={source.id} label={source.name} hint={sourceSubtitle(source)}>
-                <Button
-                  variant="action"
-                  disabled={source.status === "app_bound_unsupported"}
-                  onClick={() => handleImport(source)}
-                >
-                  {t("browserImport.importAction")}
-                </Button>
-              </Row>
-            ))}
-            <Row label="">
-              <Button variant="link" onClick={() => void refresh()} disabled={loading}>
-                {t("browserImport.refresh")}
-              </Button>
-            </Row>
-          </>
         )}
       </Group>
 
@@ -267,10 +258,9 @@ export function BrowserSettingsSection() {
         sources.length > 0 &&
         createPortal(
           <BrowserImportWizard
-            key={`${wizard.sourceId ?? "auto"}:${wizard.profileId ?? ""}:${wizard.seq}`}
+            key={`settings:${wizard.seq}`}
             sources={sources}
-            initialSourceId={wizard.sourceId}
-            initialProfileId={wizard.profileId}
+            initialSelection={wizard.initialSelection}
             onImported={() => void refresh()}
             onClose={() => setWizard(null)}
           />,

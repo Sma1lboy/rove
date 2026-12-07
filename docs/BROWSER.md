@@ -22,7 +22,7 @@ Every web window on that session opens the view. It does not steal focus.
 In Rove Desktop, you can copy signed-in cookies from your installed browsers into Rove's embedded Chromium session (`persist:rove-browser`) so staging sites, GitHub, Vercel, or local dashboards open already signed in:
 
 - Open **Settings → Browser** (or click the cookie button in the Browser toolbar / the prompt on a blank Browser tab).
-- Pick any detected browser and profile (Chrome, Arc, Brave, Microsoft Edge, Firefox, Zen, Safari, Chromium, Vivaldi, Opera, Dia, Helium) and choose **All sites** or **Specific domains**.
+- Check one or more detected browsers (Chrome, Arc, Brave, Microsoft Edge, Firefox, Zen, Safari, Chromium, Vivaldi, Opera, Dia, Helium), pick a profile for any multi-profile browser, and choose **All sites** or **Specific domains** to import them all in one pass.
 - This is a one-time local copy — source browsers are never modified, cookie values are never written to logs or synced externally, and agents cannot trigger cookie imports over `rove api web`.
 - Clear saved logins any time under **Settings → Browser → Clear embedded browser cookies** before starting fresh or re-importing.
 
