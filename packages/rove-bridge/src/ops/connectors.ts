@@ -71,13 +71,23 @@ export const connectorOps: OpTable = {
   "connectors.chatUpdate": {
     kind: "write",
     destructive: false,
-    wraps: "`rove <id> allow|deny|tone`: allowed senders and the agent's tone",
+    wraps:
+      "`rove <id> allow|deny|tone`: allowed senders and the agent's tone; `rove weixin agent <task-id>|off`: which session answers",
     run: async (args) => {
       const allow = allowOf(args)
       const tone = optStr(args, "tone")
       await updateChatConnector(str(args, "id"), {
         ...(allow ? { allow } : {}),
         ...(tone !== undefined ? { tone } : {}),
+        ...(args.agentTaskId === null ? { agent: null } : {}),
+        ...(typeof args.agentTaskId === "string"
+          ? {
+              agent: {
+                taskId: str(args, "agentTaskId"),
+                ...(optStr(args, "agentTab") ? { tab: optStr(args, "agentTab") } : {}),
+              },
+            }
+          : {}),
       })
       return {}
     },

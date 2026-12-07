@@ -47,6 +47,8 @@ rove weixin agent 0042 [tab-2]    # bind to an existing session
 rove weixin agent off             # return to the default WeChat session
 ```
 
+In the web app, a bot's panel has the same switch on its WeChat card: on sends WeChat messages to that bot, off sends them back to the session that had them before.
+
 ## Unbind
 
 ```bash

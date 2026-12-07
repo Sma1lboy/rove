@@ -3,12 +3,14 @@ import { useEffect, useRef, useState } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
 import { BotAvatar } from "./bot-avatar.tsx"
 import { botAction, botFamily, loadBotFace, openAsks } from "./bots.ts"
+import { ConfirmDialog } from "./dialogs.tsx"
 import { GateAsks } from "./gate-asks.tsx"
 import { t, useLocale } from "./i18n/index.ts"
+import { openConnectors } from "./layout.ts"
 import type { AppModel } from "./model.ts"
 import type { RoutinesReply } from "./routines-data.ts"
 import { useStore } from "./store.ts"
-import { toast } from "./ui.ts"
+import { dialog, toast } from "./ui.ts"
 import {
   BOT_AVATAR_HERO,
   BOT_CONNS,
@@ -43,6 +45,7 @@ interface Conn {
   readonly id: "lark" | "weixin" | "github"
   readonly on: boolean
   readonly account?: string
+  readonly agent?: string
 }
 const CONN_ICON: Record<Conn["id"], TablerIcon> = {
   lark: IconFeather,
@@ -177,11 +180,10 @@ export function BotPanel({ model, task }: { model: AppModel; task: TaskRow }) {
   const family = botFamily(task, payload?.tasks ?? [])
   const gates = openAsks(task, payload?.tasks ?? [], payload?.gates)
   const routines = useRead<RoutinesReply>(model, "routine.list", {})
-  const chat = useRead<{ connectors: { id: string; connected: boolean; account?: string }[] }>(
-    model,
-    "connectors.chat",
-    {},
-  )
+  const chat = useRead<{
+    connectors: { id: string; connected: boolean; account?: string; agentTaskId?: string }[]
+  }>(model, "connectors.chat", {})
+  const [moved, setMoved] = useState<Record<string, string | null>>({})
   const hub = useRead<{ status: { account: string | null } | null }>(model, "github.status", {})
   const github = hub?.status
   const files = useRead<{ files: Record<string, string> }>(model, "bots.files", { taskId: task.id })
@@ -200,11 +202,48 @@ export function BotPanel({ model, task }: { model: AppModel; task: TaskRow }) {
   const conns: Conn[] = [
     ...(["lark", "weixin"] as const).map((id) => {
       const row = chat?.connectors.find((c) => c.id === id)
-      return { id, on: row?.connected === true, ...(row?.account ? { account: row.account } : {}) }
+      const agent = id in moved ? moved[id] : row?.agentTaskId
+      return {
+        id,
+        on: row?.connected === true,
+        ...(row?.account ? { account: row.account } : {}),
+        ...(agent ? { agent } : {}),
+      }
     }),
     { id: "github", on: !!github?.account, ...(github?.account ? { account: github.account } : {}) },
   ]
   const state = botAction(task.rowStatus?.kind, gates.length)
+  const titleOf = (id: string): string => payload?.tasks.find((row) => row.id === id)?.label ?? t("bots.weixinProject")
+  const route = (conn: Conn, here: boolean): void => {
+    const go = async (): Promise<void> => {
+      await model.client.request("connectors.chatUpdate" as never, {
+        id: conn.id,
+        agentTaskId: here ? task.id : null,
+        agentTab: Object.keys(task.tabStatus ?? {})[0] ?? "tab-1",
+      })
+      const fresh = await model.client.request<NonNullable<typeof chat>>("connectors.chat", {})
+      const now = fresh.connectors.find((row) => row.id === conn.id)?.agentTaskId ?? null
+      setMoved((old) => ({ ...old, [conn.id]: now }))
+    }
+    if (here && conn.agent)
+      dialog.set(
+        <ConfirmDialog
+          title={t("bots.connMoveTitle", { name: t(`bots.${conn.id}`), bot: task.label })}
+          body={t("bots.connMoveBody", { who: titleOf(conn.agent) })}
+          confirmLabel={t("bots.connMove")}
+          onConfirm={go}
+        />,
+      )
+    else go().catch((err) => toast(err instanceof Error ? err.message : String(err), "error"))
+  }
+  const connSub = (conn: Conn): string =>
+    !conn.on
+      ? t("bots.connect")
+      : conn.id !== "weixin"
+        ? (conn.account ?? "")
+        : conn.agent === task.id
+          ? t("bots.connHere")
+          : t("bots.connElsewhere", { who: conn.agent ? titleOf(conn.agent) : t("bots.weixinProject") })
   return (
     <div className={BOT_PANEL}>
       <header className={BOT_HERO}>
@@ -263,12 +302,25 @@ export function BotPanel({ model, task }: { model: AppModel; task: TaskRow }) {
           {conns.map((conn) => {
             const ConnIcon = CONN_ICON[conn.id]
             return (
-              <div key={conn.id} className={botConn(conn.on)}>
+              <div key={conn.id} className={botConn(conn.on, conn.on && conn.id === "weixin")}>
                 <ConnIcon className={BOT_CONN_ICON} aria-hidden="true" />
                 <span className={BOT_CONN_TEXT}>
                   {t(`bots.${conn.id}`)}
-                  <span className={BOT_CONN_SUB}>{conn.on ? (conn.account ?? "") : t("bots.connect")}</span>
+                  {conn.on ? (
+                    <span className={BOT_CONN_SUB}>{connSub(conn)}</span>
+                  ) : (
+                    <Button variant="link" className="self-start" onClick={() => openConnectors(conn.id)}>
+                      {connSub(conn)}
+                    </Button>
+                  )}
                 </span>
+                {conn.on && conn.id === "weixin" && (
+                  <Switch
+                    on={conn.agent === task.id}
+                    aria-label={t("bots.connSwitch", { name: t(`bots.${conn.id}`) })}
+                    onClick={() => route(conn, conn.agent !== task.id)}
+                  />
+                )}
               </div>
             )
           })}
