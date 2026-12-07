@@ -319,6 +319,10 @@ export const CONTRIB_ENGINE_SPECS: Record<string, ContribEngineSpec> = {
     screenManifest: CURSOR,
     modelArgv: (base, model) => [...base, "--model", model],
     permissionBypass: bypassFlag("--force", "-f", "--yolo"),
+    sessionIdentity: {
+      sessionControlFlags: ["--resume", "--continue"],
+      resumeArgv: (base, id) => [...base, "--resume", id],
+    },
   },
   grok: { displayName: "Grok CLI", defaultCommand: ["grok"], screenManifest: GROK },
   droid: { displayName: "Droid", defaultCommand: ["droid"], screenManifest: DROID },
@@ -345,6 +349,10 @@ export const CONTRIB_ENGINE_SPECS: Record<string, ContribEngineSpec> = {
     effortLevels: ["low", "medium", "high", "xhigh", "max"],
     effortArgv: (base, level) => [...base, "--effort", level],
     permissionBypass: bypassFlag("--dangerously-skip-permissions"),
+    sessionIdentity: {
+      sessionControlFlags: ["--conversation", "-r", "--resume", "--continue", "-c"],
+      resumeArgv: (base, id) => [...base, "--conversation", id],
+    },
   },
   hermes: {
     displayName: "Hermes Agent",
