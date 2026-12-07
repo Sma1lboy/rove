@@ -1,4 +1,11 @@
-import { IconBrandGithub, IconBrandWechat, IconFeather, IconPencil, type Icon as TablerIcon } from "@tabler/icons-react"
+import {
+  IconBrandGithub,
+  IconBrandWechat,
+  IconCheck,
+  IconFeather,
+  IconPencil,
+  type Icon as TablerIcon,
+} from "@tabler/icons-react"
 import { useEffect, useRef, useState } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
 import { BotAvatar } from "./bot-avatar.tsx"
@@ -16,6 +23,7 @@ import {
   BOT_AVATAR_HERO,
   BOT_CONNS,
   BOT_CONN_ICON,
+  BOT_CONN_OK,
   BOT_CONN_SUB,
   BOT_CONN_TEXT,
   BOT_COUNT,
@@ -310,18 +318,23 @@ export function BotPanel({ model, task }: { model: AppModel; task: TaskRow }) {
           {conns.map((conn) => {
             const ConnIcon = CONN_ICON[conn.id]
             return (
-              <div key={conn.id} className={botConn(conn.on, conn.on && conn.id === "weixin")}>
+              <div key={conn.id} className={botConn(conn.on)}>
                 <ConnIcon className={BOT_CONN_ICON} aria-hidden="true" />
                 <span className={BOT_CONN_TEXT}>
                   {t(`bots.${conn.id}`)}
                   {conn.on ? (
-                    <span className={BOT_CONN_SUB}>{connSub(conn)}</span>
+                    <span className={BOT_CONN_SUB} title={connSub(conn)}>
+                      {connSub(conn)}
+                    </span>
                   ) : (
                     <Button variant="link" className="self-start" onClick={() => openConnectors(conn.id)}>
                       {connSub(conn)}
                     </Button>
                   )}
                 </span>
+                {conn.on && conn.id !== "weixin" && (
+                  <IconCheck className={BOT_CONN_OK} role="img" aria-label={t("bots.connOn")} />
+                )}
                 {conn.on && conn.id === "weixin" && (
                   <Switch
                     on={conn.agent === task.id}
