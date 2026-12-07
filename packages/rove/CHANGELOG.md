@@ -1,5 +1,81 @@
 # Changelog
 
+## 0.9.325
+
+### Patch Changes
+
+- [#2994](https://github.com/Sma1lboy/rove/pull/2994) [`87a26f6`](https://github.com/Sma1lboy/rove/commit/87a26f64a948fe081d7b93daa51268af25ebef1a) **web · tui · cli** Antigravity and Cursor Agent sessions come back in the same conversation after their terminal is lost, for example after a reboot. Before, Rove restarted them as a new, empty conversation. A reopened tab with no conversation id recorded now resumes the newest conversation the engine saved for its worktree, unless another session shares that directory; this also covers Codex. Engines also keep their colours when Rove Desktop was the first thing to start Rove: its helper runs with `NO_COLOR=1`, every engine launched afterwards inherited it, and logos and output turned black and white. No terminal Rove opens inherits `NO_COLOR` or `FORCE_COLOR=0` any more. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#2991](https://github.com/Sma1lboy/rove/pull/2991) [`6f62872`](https://github.com/Sma1lboy/rove/commit/6f62872e1abf8edbe63a2bb03d90fc464755faa6) **android** Copy buttons work in the Android app when it is paired to a computer over a local `http://` address: copying a pairing link, a connector code, a chat message or the terminal selection now puts the text on the phone's clipboard. Before, the page had no clipboard on a plain-http address and every copy failed. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#2990](https://github.com/Sma1lboy/rove/pull/2990) [`9f49231`](https://github.com/Sma1lboy/rove/commit/9f492313cb6332cad850badd8e6a863c088b2d42) **web** **Chat marks where the context was compacted** — a "Context compacted" divider sits at the point Claude or Codex compacted the conversation, with the token count it was compacted from when Claude records it. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#2988](https://github.com/Sma1lboy/rove/pull/2988) [`c714294`](https://github.com/Sma1lboy/rove/commit/c71429453c14dbf17915b88050fd6dc8339be137) **web** A page whose connection died without closing, as happens when a phone changes network or loses signal for a moment, now notices within about ten seconds and reconnects. Before, it stayed on screen but nothing responded until you left the page and came back. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#2980](https://github.com/Sma1lboy/rove/pull/2980) [`2c622d3`](https://github.com/Sma1lboy/rove/commit/2c622d3fa855c60a7f392ebb62bd5f5663162527) **web** In Rove Desktop's native terminal on macOS, system dictation and spell-check that rewrite a word they just typed now replace it: the terminal sends backspaces and the new word. It used to type the corrected phrase a second time after the first. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#2979](https://github.com/Sma1lboy/rove/pull/2979) [`1a99ebc`](https://github.com/Sma1lboy/rove/commit/1a99ebc50ccadabf879cf452de763599b5b6ebb4) **web** Rove Desktop's native terminal on macOS no longer freezes the app when you drag to select text, and a click in it keeps the keyboard there. Pasting several lines into a program without bracketed paste (`cat`, a REPL) goes through instead of being dropped; a program's own copy (OSC 52) reaches the clipboard; Ctrl+C with a selection copies it and Ctrl+V pastes a clipboard image, as in the web terminal. The numeric keypad's Enter works, a drag that ends outside the terminal stops selecting, holding ⌘ over a URL shows it as a link, and each terminal query gets one answer, not two. After the bridge or the PTY host restarts, the terminal attaches again by itself. It follows the cursor shape, blink, cursor color and selection color from Settings, and a font size change. With the keyboard in the Ghostty terminal (native or in the browser), F5, the scroll shortcuts, pane cycling and Esc-to-interrupt act as they do with xterm.js: the app used to treat that terminal as a plain text field. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#2993](https://github.com/Sma1lboy/rove/pull/2993) [`ed786e3`](https://github.com/Sma1lboy/rove/commit/ed786e313342d81a396beba84c75e34f54e7371f) **web** Rove Desktop on macOS gets SnapShot: turn it on under Settings → General, switch to any window and press both Shift keys together. Rove attaches a screenshot of that window, plus its visible text and controls as a `.md` file, to the session you used last and comes to the front. With no session open the screenshot goes to the clipboard. Off by default; needs Screen Recording, and Accessibility for the app text. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#2990](https://github.com/Sma1lboy/rove/pull/2990) [`9f49231`](https://github.com/Sma1lboy/rove/commit/9f492313cb6332cad850badd8e6a863c088b2d42) **web** Revoking a device token with `--revoke-device` while the web bridge is running now sticks: the bridge marking another device as seen at the same moment no longer writes the revoked token back. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#2995](https://github.com/Sma1lboy/rove/pull/2995) [`3ff4560`](https://github.com/Sma1lboy/rove/commit/3ff4560f44548f5300c1d89fc279e6b5980c82bd) **web** Share one session with someone who doesn't use Rove: right-click a session → More → Share with a guest. The link shows that session's conversation live for 24 hours, with no sign-in, and nothing else on your computer. A question the guest types waits in your Inbox, and the agent sees it only if you click Send to the session. Stop sharing ends the link at once.
+
+  An agent can publish an HTML file as a link with `rove api page-publish --file report.html`. Readers leave notes on the page, the notes come to your Inbox, and the ones you send on reach the session that published it. This needs an artifact-share server set in `pages.server` ([Sharing](https://docs.rove.run/rove/sharing)). — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#2991](https://github.com/Sma1lboy/rove/pull/2991) [`6f62872`](https://github.com/Sma1lboy/rove/commit/6f62872e1abf8edbe63a2bb03d90fc464755faa6) **ios** Copy buttons work in the iPhone app when it is paired to a computer over a local `http://` address: copying a pairing link, a connector code, a chat message or the terminal selection now puts the text on the iPhone's clipboard. Before, the page had no clipboard on a plain-http address and every copy failed. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#2987](https://github.com/Sma1lboy/rove/pull/2987) [`f78414e`](https://github.com/Sma1lboy/rove/commit/f78414ee99b14bf2ed53c078861f1be6e49738d5) **web** A page opened while Rove's web client was being rebuilt or updated no longer stays half-loaded for hours. A file the server could not find was being cached by the browser and by a tunnel such as Cloudflare, so sessions kept failing to open after the file was back; such answers are now never cached. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#2976](https://github.com/Sma1lboy/rove/pull/2976) [`5020c05`](https://github.com/Sma1lboy/rove/commit/5020c059d9713093fbc31755e14f48a4803889af) **web · ios** On the pairing card, Copy link sits next to the code instead of under the notes, and clicking the code copies it. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#2986](https://github.com/Sma1lboy/rove/pull/2986) [`adc1b88`](https://github.com/Sma1lboy/rove/commit/adc1b88a5c9c3010c5fed1fcff592cfa47ae7172) **web** A file opened with `rove api panel-show --view files --path` is read again when it changes on disk, so a page an agent keeps rewriting stays current without another `panel-show`. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#2982](https://github.com/Sma1lboy/rove/pull/2982) [`ce83da4`](https://github.com/Sma1lboy/rove/commit/ce83da4e01728913363c124488ce077d6da6843e) **web** An iPhone or iPad on the public web address no longer drops and reconnects every second or so while a session is open. Safari closes a connection that gets an uncompressed message after a compressed one, so Rove now compresses every message it sends to a remote browser.
+
+  [web] Opening a session on a phone or browser paired through the relay shows the terminal again instead of a blank page. The relay uses the xterm terminal for now. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#2864](https://github.com/Sma1lboy/rove/pull/2864) [`8a9d707`](https://github.com/Sma1lboy/rove/commit/8a9d7070d2098fd472d94cf41ff66ab0fe2bc149) **daemon** A live PTY host handoff no longer drops the last few milliseconds of terminal output: the outgoing host flushes its coalesced output before it hands each session's screen to the new host, so the restored tab shows everything the engine printed. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#2996](https://github.com/Sma1lboy/rove/pull/2996) [`361513b`](https://github.com/Sma1lboy/rove/commit/361513b2aad016747310e1f0a2b03a1317947f91) **tui · web** The quota slot in the sidebar footer now shows the engine of the session you are in, and a click lists every account Rove can read: the engine's own sign-in, each engine profile, and the accounts in a local Magpie pool when Magpie is running. Settings → General and the web Usage page list the same accounts. Engine profiles can be added and removed in Settings → Engines (press `p` on an engine in the terminal). — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#2974](https://github.com/Sma1lboy/rove/pull/2974) [`404a45b`](https://github.com/Sma1lboy/rove/commit/404a45b3408957da1a6cb9ce5f0a714744709354) **web · ios** A paired connection opens faster after the first time. The page keeps the client it downloaded from your computer and fetches it again only after Rove on that computer is updated; before, every open pulled about 3 MB through the relay. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#2981](https://github.com/Sma1lboy/rove/pull/2981) [`5b51b7a`](https://github.com/Sma1lboy/rove/commit/5b51b7a7d161b56efcce16e42c5040ad1d14d79c) **web** Reopening or reconnecting to a terminal no longer copies again whatever the agent copied earlier in that session. On a phone this showed up as "the browser refused the clipboard" each time the connection came back.
+
+  [web] The Photos row of the phone attach sheet now lists videos as well as pictures. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#2986](https://github.com/Sma1lboy/rove/pull/2986) [`adc1b88`](https://github.com/Sma1lboy/rove/commit/adc1b88a5c9c3010c5fed1fcff592cfa47ae7172) **daemon · cli · web** A session that was started again no longer shows the death record of its earlier run. Before, `rove api get-task`, `rove api inspect` and the web tab rows could report a days-old SIGKILL and its terminal tail for a tab that had since been restored. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#2997](https://github.com/Sma1lboy/rove/pull/2997) [`4b2f1ce`](https://github.com/Sma1lboy/rove/commit/4b2f1ce14adc4287d8e1b513fd758624ae9cff93) **cli · daemon · web** Add an opt-in `rove mcp` server (disabled by default) exposing the live `rove api` registry over stdio (`rove mcp`) and loopback HTTP (`127.0.0.1:7879/mcp` with Bearer token auth), defaulting to `full` mode (with optional `standard` and `readonly` restrictions), a Settings → Connectors card, and documentation in `docs/MCP.md`. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#2744](https://github.com/Sma1lboy/rove/pull/2744) [`fcc9fb6`](https://github.com/Sma1lboy/rove/commit/fcc9fb6cf153ba18666b0028d11b450bbc4a5598) **tui · web** The command palette, `F1` filter and session search match the words you type in any order, so `branch merge` finds "Merge base branch into worktree". — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#2990](https://github.com/Sma1lboy/rove/pull/2990) [`9f49231`](https://github.com/Sma1lboy/rove/commit/9f492313cb6332cad850badd8e6a863c088b2d42) **cli** `rove api send --interrupt` redirects a working session in one call: it stops the running turn with the engine's own interrupt key and the new prompt goes in as soon as the turn stops. An idle session takes the prompt at once, and one waiting on a permission menu is left alone and gets it when that turn ends. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#2989](https://github.com/Sma1lboy/rove/pull/2989) [`7a775f0`](https://github.com/Sma1lboy/rove/commit/7a775f0344aa6128566b05ab85d99a36fb0e70be) **tui** Switching sessions no longer paints the terminal twice: a frame already drawn by the live paint path is not drawn again when the pane re-renders. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#2973](https://github.com/Sma1lboy/rove/pull/2973) [`5c80109`](https://github.com/Sma1lboy/rove/commit/5c8010944fd1abaf9e6fbef757840c9c23d1f5f6) **web · ios** A theme pack's own components now show up over a paired connection. They were blocked there, so the phone and a paired desktop fell back to the plain theme and asked for the bundle again on every refocus. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#2983](https://github.com/Sma1lboy/rove/pull/2983) [`28b6c4b`](https://github.com/Sma1lboy/rove/commit/28b6c4b5412d6acda4de4853bccbd2f1ef75c9a2) **web** Scrolling a terminal with a finger no longer brings up the phone keyboard. The keyboard opens when you tap the terminal, not when you start a swipe. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#2986](https://github.com/Sma1lboy/rove/pull/2986) [`adc1b88`](https://github.com/Sma1lboy/rove/commit/adc1b88a5c9c3010c5fed1fcff592cfa47ae7172) **tui** The terminal UI leaves one column of space at the left and right of pages, workspace panes, dialogs and toasts, down from two. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#2986](https://github.com/Sma1lboy/rove/pull/2986) [`adc1b88`](https://github.com/Sma1lboy/rove/commit/adc1b88a5c9c3010c5fed1fcff592cfa47ae7172) **tui** The New session dialog now accepts a folder that is not a git repository. The session runs in the folder itself, with no worktree or branch, the same as `rove api add --repo <folder>`. Before, the dialog refused and told you to run `git init`. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#2989](https://github.com/Sma1lboy/rove/pull/2989) [`7a775f0`](https://github.com/Sma1lboy/rove/commit/7a775f0344aa6128566b05ab85d99a36fb0e70be) **tui** The terminal pane no longer redraws on its two-second title and turn checks when nothing changed. That redraw happened once after most other updates, so an idle Rove does less work at startup. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#2999](https://github.com/Sma1lboy/rove/pull/2999) [`61a9bef`](https://github.com/Sma1lboy/rove/commit/61a9bef31139811a70ce4fa9c449abb7fc902c64) **web · tui · ios · android** Uninstalled built-in engines such as IBM Bob or Copilot no longer show up in engine pickers (New session, Continue chat, Kanban, mobile apps, and Auto routing) even when they were never manually switched off in Settings.
+
+  [tui][web] Switching off your last installed engine in Settings is now refused instead of handing the default engine over to an uninstalled built-in, and the terminal UI now detects an installed IBM Bob CLI alongside the other built-in engines. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#2986](https://github.com/Sma1lboy/rove/pull/2986) [`adc1b88`](https://github.com/Sma1lboy/rove/commit/adc1b88a5c9c3010c5fed1fcff592cfa47ae7172) **web** On Windows, Linux and Intel Macs, Settings › Voice no longer offers the on-device recognizer or tells you to install uv. It says on-device dictation needs an Apple Silicon Mac and to use Cloud. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#2986](https://github.com/Sma1lboy/rove/pull/2986) [`adc1b88`](https://github.com/Sma1lboy/rove/commit/adc1b88a5c9c3010c5fed1fcff592cfa47ae7172) **web** The engine menu on the new-session page shows each engine's logo before its name. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#2975](https://github.com/Sma1lboy/rove/pull/2975) [`a9d3071`](https://github.com/Sma1lboy/rove/commit/a9d3071419d670b70796c87e620dcbacd14c5a64) **web** Typing with a Chinese or Japanese input method no longer submits or jumps away when you press Enter or an arrow key to pick a candidate. This covered the command palette, the Settings search and text settings, the routine form, the diff search and the browser note field. — [@Sma1lboy](https://github.com/Sma1lboy)
+
 ## 0.9.324
 
 ### Patch Changes
