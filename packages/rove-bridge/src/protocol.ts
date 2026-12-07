@@ -44,6 +44,9 @@ export const OPS = [
   "pairing.pending",
   "pairing.decide",
   "browser.proxyGrant",
+  "guest.share",
+  "guest.stop",
+  "guest.list",
 ] as const
 
 export type Op = (typeof OPS)[number]

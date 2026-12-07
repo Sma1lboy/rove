@@ -12,6 +12,7 @@ import { ConnectScreen } from "./connect-view.tsx"
 import { captureErrors } from "./crash-log.ts"
 import { CrashBoundary } from "./crash-screen.tsx"
 import { trapDialogFocus } from "./focus-trap.ts"
+import { GUEST_TOKEN_PREFIX, GuestApp } from "./guest-view.tsx"
 import { watchLeaving } from "./leave.ts"
 import { LoginScreen } from "./login-view.tsx"
 import { openWithoutToken, passwordLoginOn } from "./login.ts"
@@ -55,8 +56,16 @@ function start(token: string): void {
   show(<App model={model} />)
 }
 
+function startGuest(token: string): void {
+  const client = new BridgeClient(bridgeUrl(), token)
+  const model = new AppModel(client)
+  client.start()
+  show(<GuestApp model={model} />)
+}
+
 const token = storedToken()
-if (token) start(token)
+if (token?.startsWith(GUEST_TOKEN_PREFIX)) startGuest(token)
+else if (token) start(token)
 else {
   void Promise.all([openWithoutToken(), passwordLoginOn()]).then(([open, password]) => {
     if (open) start("")

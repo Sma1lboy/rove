@@ -31,6 +31,7 @@ import { CredentialSockets } from "./credential-sockets.ts"
 import { DispatchFeed } from "./dispatch-feed.ts"
 import { EngineEventFeed } from "./engine-events.ts"
 import { TaskFeed } from "./feed.ts"
+import { guestDeps } from "./guest.ts"
 import { startInboxAgent } from "./inbox-agent.ts"
 import { LOCAL_CREDENTIAL, plainLocalRun } from "./local-access.ts"
 import { LocalPortProxy } from "./local-proxy.ts"
@@ -443,6 +444,7 @@ export async function runBridge(argv: readonly string[], opts: RunBridgeOptions)
       }),
     ...(args.cloudflare ? { access: createAccessVerifier(args.cloudflare) } : {}),
     ...(opts.web ? { web: opts.web } : {}),
+    ...guestDeps({ dir: bridgeDir, web: opts.web, api, transcripts, relay: () => relay?.server }),
     ...(signIn ? { signIn } : {}),
     ...(opts.web
       ? {

@@ -94,6 +94,7 @@ worktree-refs       --task-id(REQ)
 deliveries          --task-id(REQ) --limit
 should-run          --task-id(REQ) --tab
 gates               --repo --task-id --status{open|answered|withdrawn|all}(open)
+page-list           --task-id
 github-status       (none)
 ```
 <!-- generated:end -->
@@ -178,6 +179,7 @@ attention-dismiss  --delivery(REQ)
 gate-raise         --task-id(REQ) --tab --question(REQ) --option --recommend --context
 gate-answer        --gate(REQ) --option --text
 gate-withdraw      --gate(REQ)
+page-publish       --file(REQ) --title --task-id --tab
 ```
 <!-- generated:end -->
 

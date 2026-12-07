@@ -9,6 +9,7 @@ import { batchTabs } from "./batch-tabs.ts"
 import { computerName } from "./computer-name.ts"
 import { taskPusher } from "./feed.ts"
 import { dismissHitsOnlyGates } from "./gates.ts"
+import { guestOp } from "./guest.ts"
 import { LocalPortProxy, type ProxyWsConn } from "./local-proxy.ts"
 import { newTabRequest } from "./new-tab.ts"
 import { oneOf } from "./ops/args.ts"
@@ -274,6 +275,10 @@ async function handle(
       deps.rowStatus?.setViewing(conn.viewer, taskId, tabId, viewingFields(a, conn.peer))
       return {}
     }
+    case "guest.share":
+    case "guest.stop":
+    case "guest.list":
+      return guestOp(deps.guests, req.op, a)
     case "transcript.subscribe":
       return subscribeTranscript(deps, ws, a)
     case "transcript.unsubscribe":

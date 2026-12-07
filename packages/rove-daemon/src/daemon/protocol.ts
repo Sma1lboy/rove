@@ -144,6 +144,8 @@ export type DaemonRequestName =
   | "gate.list"
   | "gate.takeUndelivered"
   | "gate.markDelivered"
+  | "page.publish"
+  | "page.list"
   | "task.rowToken"
   | "attention.read"
   | "automation.list"

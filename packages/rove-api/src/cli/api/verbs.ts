@@ -17,6 +17,7 @@ import { GITHUB_VERBS } from "./verbs-github.ts"
 import { ISSUE_VERBS } from "./verbs-issues.ts"
 import { LIFECYCLE_VERBS } from "./verbs-lifecycle.ts"
 import { MACHINE_UPDATE_VERB, SESSION_MOVE_VERB } from "./verbs-machine.ts"
+import { PAGE_VERBS } from "./verbs-pages.ts"
 import { PR_ATTACH_VERB } from "./verbs-pr.ts"
 import { PUBLISH_VERB } from "./verbs-publish.ts"
 import { READ_VERBS } from "./verbs-read.ts"
@@ -171,6 +172,7 @@ export const VERBS: readonly VerbSpec[] = [
   REPORT_VERB,
   ATTENTION_DISMISS_VERB,
   ...GATE_VERBS,
+  ...PAGE_VERBS,
   ...FEEDBACK_VERBS,
   ...ISSUE_VERBS,
   ...ROUTINE_VERBS,

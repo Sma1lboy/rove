@@ -20,6 +20,7 @@ import type { DaemonEventBus } from "./event-bus.ts"
 import { GatesStore, defaultGatesStorePath } from "./gates-store.ts"
 import { IssuesStore, defaultIssuesStorePath } from "./issues-store.ts"
 import { NotesStore, defaultNotesStorePath } from "./notes-store.ts"
+import { PagesStore, checkPageNotes, defaultPagesStorePath } from "./pages.ts"
 import { defaultDeliveriesPath, defaultDispatchesPath, defaultRowTokensPath } from "./paths.ts"
 import { PendingStartsStore, defaultPendingStartsPath } from "./pending-starts-store.ts"
 import { QuotaUsageCache } from "./quota-usage-cache.ts"
@@ -28,10 +29,12 @@ import type { DaemonRuntimeAdapter } from "./runtime.ts"
 import type { SpotlightController } from "./spotlight-contracts.ts"
 import { TabsStore } from "./tabs-store.ts"
 import { TaskDeletionRunner } from "./task-deletion-runner.ts"
+import { startTicker } from "./ticker.ts"
 import { WorkItemCache } from "./work-items.ts"
 
 export interface DaemonStores {
   readonly gates: GatesStore
+  readonly pages: PagesStore
   readonly activity: DaemonActivityRegistry
   readonly inbox: AttentionInboxStore
   readonly agentTurns: AgentTurnsStore
@@ -53,6 +56,8 @@ export interface DaemonStores {
   readonly mcp: McpServerController
   readonly spotlight?: SpotlightController
 }
+
+const PAGE_NOTES_TICK_MS = 60_000
 
 export async function initDaemonStores(
   orch: DaemonOrchestrator,
@@ -81,6 +86,18 @@ export async function initDaemonStores(
     inbox.publish()
   })
   await gates.init().catch((err) => logDaemonError("gates-init", err))
+  const pages = new PagesStore(defaultPagesStorePath(homeDir))
+  await pages.init().catch((err) => logDaemonError("pages-init", err))
+  startTicker({
+    name: "page-notes",
+    tickMs: PAGE_NOTES_TICK_MS,
+    run: () =>
+      checkPageNotes({
+        pages,
+        alive: (taskId) => orch.getTask(taskId) !== undefined,
+        raise: (input) => gates.raise(input),
+      }),
+  })
   const agentTurns = new AgentTurnsStore(defaultAgentTurnsPath(homeDir))
   await agentTurns.init().catch((err) => logDaemonError("agent-turns-init", err))
   const deliveries = new DeliveriesStore(defaultDeliveriesPath(homeDir))
@@ -158,6 +175,7 @@ export async function initDaemonStores(
   return {
     activity,
     gates,
+    pages,
     inbox,
     agentTurns,
     deletions,

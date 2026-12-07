@@ -3,6 +3,7 @@ import type { TabRow, TaskRow } from "rove-bridge/protocol"
 import { ContinueChatDialog } from "./continue-chat-dialog.tsx"
 import { ChoiceDialog, ConfirmDialog, TextDialog } from "./dialogs.tsx"
 import { ChangeEngineDialog, type EngineCurrent } from "./engine-dialog.tsx"
+import { GuestShareDialog } from "./guest-share-dialog.tsx"
 import { t } from "./i18n/index.ts"
 import { openCompare, openSessions } from "./layout.ts"
 import type { AppModel } from "./model.ts"
@@ -383,6 +384,14 @@ export function taskMenu(model: AppModel, task: TaskRow, tab: TabRow | null): Me
         .catch((e) => toast(String(e), "error")),
   })
   items.push({ label: t("menu.copy"), section: "copy", children: copies })
+  if (!task.archived && !task.machine) {
+    items.push({
+      label: t("guest.menuShare"),
+      section: "copy",
+      rare: true,
+      run: () => dialog.set(<GuestShareDialog model={model} task={task} />),
+    })
+  }
 
   items.push({
     label: tc("tasks", task.archived ? "menu.unarchive" : "menu.archive"),

@@ -35,12 +35,12 @@ const model = { client: { request: async () => ({}) } } as unknown as AppModel
 const labels = (row: TaskRow) => taskMenu(model, row, null).map((item) => item.label)
 
 describe("a task on another machine keeps its menu", () => {
-  test("it drops only what this machine alone can do: editor, rail order, engine pick, sync with base, move to project, a task from its branch", () => {
+  test("it drops only what this machine alone can do: editor, rail order, engine pick, sync with base, move to project, a task from its branch, a guest link", () => {
     const here = labels(task())
     const there = labels(task({ machine: { id: "mac", label: "mac" } }))
     const dropped = here.filter((label) => !there.includes(label))
-    expect(dropped).toHaveLength(6)
-    expect(there.length).toBe(here.length - 6)
+    expect(dropped).toHaveLength(7)
+    expect(there.length).toBe(here.length - 7)
     expect(there).toEqual(here.filter((label) => !dropped.includes(label)))
   })
 })

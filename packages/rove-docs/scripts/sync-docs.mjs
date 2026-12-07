@@ -132,6 +132,7 @@ const MODULES = [
             ],
           },
           ["WORK-TRACKING.md", "rove/work-tracking"],
+          ["SHARING.md", "rove/sharing"],
         ],
       },
       {

@@ -1,6 +1,6 @@
 /** @jsxImportSource @opentui/react */
 
-import type { GateInboxDetail } from "@sma1lboy/rove-daemon/daemon/contracts"
+import { GATE_REVIEW_MAX, type GateInboxDetail } from "@sma1lboy/rove-daemon/daemon/contracts"
 import { useState } from "react"
 import { clampCursor, isBlankText, stripNewlines } from "../../tui/component/new-task-dialog/state"
 import type { PickerWindow } from "../../tui/component/new-task-dialog/state"
@@ -12,7 +12,7 @@ import { DialogField, DialogFooter, DialogHeader, DialogSection } from "../ui/di
 import { INPUT_SCROLL } from "../ui/input-scroll"
 import { PickerList } from "./new-task-dialog/picker-list"
 
-const CONTEXT_MAX_CHARS = 400
+const CONTEXT_MAX_CHARS = GATE_REVIEW_MAX
 
 export interface GateAnswerInput {
   readonly option?: string

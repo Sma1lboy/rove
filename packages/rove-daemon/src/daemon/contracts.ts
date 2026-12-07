@@ -56,6 +56,7 @@ export type {
   GateStatus,
   GatesPayload,
 } from "./gate-contracts.ts"
+export { GATE_REVIEW_MAX } from "./gate-contracts.ts"
 export type {
   LandPreflightResult,
   LandRepoPreflight,

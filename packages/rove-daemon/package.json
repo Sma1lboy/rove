@@ -44,6 +44,7 @@
     "./daemon/attention-inbox": "./src/daemon/attention-inbox.ts",
     "./daemon/gates-store": "./src/daemon/gates-store.ts",
     "./daemon/gate-handoff": "./src/daemon/gate-handoff.ts",
+    "./daemon/pages": "./src/daemon/pages.ts",
     "./daemon/row-tokens": "./src/daemon/row-tokens.ts",
     "./daemon/automations-store": "./src/daemon/automations-store.ts",
     "./daemon/child-contracts": "./src/daemon/child-contracts.ts",

@@ -5,6 +5,8 @@ import { ROVE_STATE_DIR_BASENAME, readRoveHomeDirEnv } from "../compat-env.ts"
 import type { AttentionInboxItem } from "./attention-contracts.ts"
 import {
   GATE_CONTEXT_MAX,
+  GATE_FORWARD_MAX,
+  GATE_FORWARD_SEND,
   GATE_OPTIONS_MAX,
   GATE_QUESTION_MAX,
   type Gate,
@@ -38,6 +40,7 @@ export interface RaiseGateInput {
   readonly options?: readonly GateOption[]
   readonly recommended?: string
   readonly context?: string
+  readonly forward?: string
 }
 
 export interface GateFilter {
@@ -84,6 +87,8 @@ function validateRaise(input: RaiseGateInput): { options: GateOption[]; question
   if (question.length > GATE_QUESTION_MAX) throw new Error(`question is over ${GATE_QUESTION_MAX} characters`)
   if (input.context !== undefined && input.context.length > GATE_CONTEXT_MAX)
     throw new Error(`context is over ${GATE_CONTEXT_MAX} characters`)
+  if (input.forward !== undefined && input.forward.length > GATE_FORWARD_MAX)
+    throw new Error(`forward is over ${GATE_FORWARD_MAX} characters`)
   const options = [...(input.options ?? [])]
   if (options.length > GATE_OPTIONS_MAX) throw new Error(`at most ${GATE_OPTIONS_MAX} options`)
   const keys = new Set<string>()
@@ -172,6 +177,7 @@ export class GatesStore {
         options,
         ...(input.recommended ? { recommended: input.recommended } : {}),
         ...(input.context ? { context: input.context } : {}),
+        ...(input.forward !== undefined ? { forward: input.forward } : {}),
         status: "open",
         createdAt: this.now().toISOString(),
       }
@@ -189,6 +195,8 @@ export class GatesStore {
       const gate = gates.find((g) => g.id === id)
       if (!gate) throw new Error(`GATE_NOT_FOUND: no gate ${id}`)
       if (gate.status !== "open") throw new Error(`GATE_NOT_OPEN: ${id} is already ${gate.status}`)
+      if (gate.forward !== undefined && input.option === undefined)
+        throw new Error(`BAD_OPTION: ${id} takes one of its options, not text`)
       if (input.option !== undefined && !gate.options.some((o) => o.key === input.option)) {
         const keys = gate.options.map((o) => o.key).join(", ")
         throw new Error(
@@ -198,7 +206,7 @@ export class GatesStore {
       const next: Gate = {
         ...gate,
         status: "answered",
-        handoff: "undelivered",
+        handoff: gate.forward !== undefined && input.option !== GATE_FORWARD_SEND ? "delivered" : "undelivered",
         answer: {
           ...(input.option !== undefined ? { option: input.option } : {}),
           ...(text !== undefined ? { text } : {}),

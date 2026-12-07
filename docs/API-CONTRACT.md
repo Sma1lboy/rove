@@ -55,7 +55,11 @@ How `rove api` formats JSON responses, sets exit codes, and reports structured e
 | `DELIVERY_NOT_FOUND` | Delivery id unknown or pruned |
 | `GATE_NOT_FOUND` | Named gate id not found |
 | `GATE_NOT_OPEN` | Gate already answered or withdrawn |
-| `BAD_OPTION` | `gate-answer --option` not in gate options |
+| `BAD_OPTION` | `gate-answer --option` not in gate options, or `--text` on a page-note or guest-question decision |
+| `PAGES_NOT_CONFIGURED` | `page-publish` with no `pages.server` set |
+| `PAGES_UNAUTHORIZED` | Page server refused `pages.token` |
+| `PAGES_SERVER` | Page server answered with an error status |
+| `PAGE_EMPTY` / `PAGE_TOO_LARGE` | `page-publish --file` is empty or over 4 MB |
 | `NO_ENGINE_TAB` | Task has live tabs, none is an engine |
 | `NOT_A_REPO` | `--repo` invalid or non-repo with git-only flag |
 | `NOT_A_GIT_REPO` | Target path or extra repo is not a git repo |

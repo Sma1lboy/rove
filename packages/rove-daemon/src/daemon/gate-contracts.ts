@@ -1,6 +1,9 @@
 export const GATE_QUESTION_MAX = 500
 export const GATE_CONTEXT_MAX = 4000
 export const GATE_OPTIONS_MAX = 6
+export const GATE_FORWARD_MAX = 20_000
+export const GATE_FORWARD_SEND = "send"
+export const GATE_REVIEW_MAX = 400
 
 export type GateStatus = "open" | "answered" | "withdrawn"
 
@@ -28,6 +31,7 @@ export interface Gate {
   readonly options: readonly GateOption[]
   readonly recommended?: string
   readonly context?: string
+  readonly forward?: string
   readonly status: GateStatus
   readonly answer?: GateAnswer
   readonly handoff?: "delivered" | "undelivered"

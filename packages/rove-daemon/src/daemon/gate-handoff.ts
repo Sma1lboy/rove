@@ -2,6 +2,7 @@ import type { Gate } from "./gate-contracts.ts"
 import type { GatesStore } from "./gates-store.ts"
 
 export function formatGateAnswer(gate: Gate): string {
+  if (gate.forward !== undefined) return gate.forward
   const lines = [`[ROVE GATE ${gate.id} answered] ${gate.question}`]
   const optionKey = gate.answer?.option
   const label = gate.options.find((o) => o.key === optionKey)?.label
