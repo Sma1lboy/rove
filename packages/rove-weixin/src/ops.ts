@@ -41,12 +41,16 @@ export function createRoveOps(client: DaemonRpc): RoveOps {
     send: async (taskId, tab, prompt) => {
       const result = await invokeVerb(
         "send",
-        ["--task-id", taskId, ...(tab ? ["--tab", tab] : []), "--plain", "--prompt", prompt],
+        ["--task-id", taskId, ...(tab ? ["--tab", tab, "--respawn"] : []), "--plain", "--prompt", prompt],
         { client },
       )
       const session = stringField(result, "session")
       const landedTab = session?.split("::")[1]
-      const started = Boolean(result && typeof result === "object" && Reflect.get(result, "started") === true)
+      const started = Boolean(
+        result &&
+          typeof result === "object" &&
+          (Reflect.get(result, "started") === true || Reflect.get(result, "respawned") === true),
+      )
       return { ...(landedTab ? { tab: landedTab } : {}), started }
     },
 
