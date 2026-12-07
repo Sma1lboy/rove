@@ -28,8 +28,8 @@ export const CHAT_TOOL = "m-0 mt-1 flex min-w-0 items-baseline gap-2 font-mono t
 export const CHAT_TOOL_NAME = "flex-none text-muted"
 export const CHAT_TOOL_TEXT = "min-w-0 flex-1 truncate"
 export const CHAT_TOOL_FAILED = "flex-none text-error"
-export const CHAT_TOOL_FOLD = "group/tool mt-1"
-export const CHAT_TOOL_OPEN = `${CHAT_TOOL} mt-0 cursor-pointer list-none hover:text-muted focus-visible:outline focus-visible:outline-1 focus-visible:outline-focus [&::-webkit-details-marker]:hidden`
+export const CHAT_TOOL_FOLD = "group/tool fold-ease mt-1"
+export const CHAT_TOOL_OPEN = `${CHAT_TOOL} -mx-1.5 mt-0 cursor-pointer list-none rounded-sm px-1.5 py-0.5 transition-colors duration-140 select-none hover:bg-hover hover:text-muted focus-visible:outline focus-visible:outline-1 focus-visible:outline-focus [&::-webkit-details-marker]:hidden`
 export const CHAT_TOOL_FULL =
   "m-0 mt-1 mb-1 max-h-60 overflow-auto rounded-sm border-hairline border-line bg-inset px-2.5 py-1.5 font-mono text-meta leading-[1.45] whitespace-pre-wrap text-muted wrap-anywhere"
 
@@ -38,7 +38,7 @@ export const CHAT_EDIT_DEL = "text-diff-removed"
 export const CHAT_THINKING = "m-0 mt-1 mb-1 line-clamp-3 font-mono text-meta text-subtle italic"
 
 export const chatNoticeClass = (o: { flash: boolean }): string =>
-  `group/notice mt-3 rounded-sm border-hairline px-2.5 py-1 ${o.flash ? "border-accent bg-accent-soft" : "border-line bg-inset"}`
+  `group/notice fold-ease mt-3 rounded-sm border-hairline px-2.5 py-1 ${o.flash ? "border-accent bg-accent-soft" : "border-line bg-inset"}`
 export const CHAT_NOTICE_HEAD =
   "flex min-w-0 cursor-pointer list-none items-baseline gap-2 font-mono text-meta text-muted focus-visible:outline focus-visible:outline-1 focus-visible:outline-focus [&::-webkit-details-marker]:hidden"
 export const CHAT_NOTICE_KIND = "flex-none text-subtle"
@@ -51,10 +51,12 @@ export const chatCompactionClass = (o: { flash: boolean }): string =>
 export const CHAT_COMPACTION_TEXT = "min-w-0 truncate"
 export const CHAT_COMPACTION_WHEN = "flex-none whitespace-nowrap text-subtle"
 
-export const CHAT_FOLD = "group/fold mt-1.5"
+export const CHAT_FOLD = "group/fold fold-ease mt-1.5"
+export const CHAT_FOLD_BODY = "pl-4.5"
 export const CHAT_FOLD_SUMMARY =
-  "flex cursor-pointer list-none items-baseline gap-1.5 font-mono text-meta text-subtle hover:text-muted focus-visible:outline focus-visible:outline-1 focus-visible:outline-focus [&::-webkit-details-marker]:hidden"
-export const CHAT_FOLD_CHEVRON = "inline-block flex-none group-open/fold:rotate-90"
+  "-ml-1.5 flex h-7 w-fit max-w-full cursor-pointer list-none items-center gap-1.5 rounded-sm px-1.5 font-mono text-meta text-subtle transition-colors duration-140 select-none hover:bg-hover hover:text-ink active:bg-inset focus-visible:outline focus-visible:outline-1 focus-visible:outline-focus [&::-webkit-details-marker]:hidden"
+export const CHAT_FOLD_CHEVRON =
+  "inline-block flex-none transition-transform duration-140 ease-snap group-open/fold:rotate-90"
 
 export const CHAT_IMAGE_OPEN = "cursor-zoom-in rounded-sm p-0"
 export const CHAT_IMAGE_OVERLAY =
@@ -117,7 +119,7 @@ export const liveCheck = (on: boolean): string =>
   `inline-block size-3 flex-none rounded-xs border-hairline ${on ? "border-accent bg-accent" : "border-line-active"}`
 export const chatBubble = (queued: boolean): string => (queued ? `${CHAT_BUBBLE} opacity-60` : CHAT_BUBBLE)
 export const LIVE_WORD = "motion-safe:animate-fade-in"
-export const LIVE_NOTE_FOLD = "group/fold mt-2.5"
+export const LIVE_NOTE_FOLD = "group/fold fold-ease mt-2.5"
 export const LIVE_THOUGHT = "m-0 mt-1 mb-1 whitespace-pre-wrap font-mono text-meta text-subtle italic wrap-anywhere"
 export const CHAT_LOADING =
   "m-auto flex items-center text-subtle opacity-0 motion-safe:animate-[fade-in_200ms_ease-out_300ms_forwards] motion-reduce:opacity-100"

@@ -133,7 +133,7 @@ function EntryView(props: {
             {t("transcript.tools", { count: entry.tools.length })}
             {bad > 0 && <span className={s.CHAT_TOOL_FAILED}>{t("transcript.toolsFailed", { count: bad })}</span>}
           </summary>
-          {lines}
+          <div className={s.CHAT_FOLD_BODY}>{lines}</div>
         </details>
       ) : (
         lines

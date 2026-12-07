@@ -673,6 +673,25 @@ button:focus-visible {
 @custom-variant rt-narrow (@container (max-width: 720px));
 
 /* A long-press opens the element's own menu (long-press.ts), not iOS's callout. */
+@utility fold-ease {
+  interpolate-size: allow-keywords;
+  &::details-content {
+    block-size: 0;
+    overflow: clip;
+    opacity: 0;
+    transition: block-size 180ms cubic-bezier(0.2, 0, 0, 1), opacity 140ms ease-out, content-visibility 180ms allow-discrete;
+  }
+  &[open]::details-content {
+    block-size: auto;
+    opacity: 1;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    &::details-content {
+      transition: none;
+    }
+  }
+}
+
 @utility touch-callout-none {
   -webkit-touch-callout: none;
 }
