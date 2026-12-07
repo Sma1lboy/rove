@@ -83,9 +83,10 @@ function remember(taskId: string, state: TranscriptState): void {
 
 const LAST_KEY = "rove.web.transcript"
 
-function keepReply(taskId: string, reply: ReadReply): void {
+function keepReply(taskId: string, reply: ReadReply | null): void {
   try {
-    sessionStorage.setItem(LAST_KEY, JSON.stringify({ taskId, reply }))
+    if (reply) sessionStorage.setItem(LAST_KEY, JSON.stringify({ taskId, reply }))
+    else if (sessionStorage.getItem(LAST_KEY)?.includes(JSON.stringify(taskId))) sessionStorage.removeItem(LAST_KEY)
   } catch {}
 }
 
@@ -155,7 +156,7 @@ export function useTranscript(model: AppModel, taskId: string, active = true): T
       const reply = await read({})
       if (mine !== turn.current) return
       const ready = readyFrom(reply)
-      if (ready) keepReply(taskId, reply)
+      keepReply(taskId, ready ? reply : null)
       setState(ready ?? { kind: "terminal", tail: reply.terminal?.tail ?? [] })
     } catch (err) {
       if (mine === turn.current) setState({ kind: "error", message: errorText(err) })
