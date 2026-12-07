@@ -4,9 +4,10 @@ import { engineSpec } from "../engine/engine-spec.ts"
 import { HEADLESS_SUBCOMMAND } from "../engine/headless/live.ts"
 import { engineCommandKey, engineNameKey } from "../engine/interactive-command.ts"
 import { roveCliInvocation } from "../lib/invocation.ts"
+import { ROVE_PRODUCT_NAME } from "../product.ts"
 import { getCustomEngineIds } from "../state/repos.ts"
 import { patchStateFile } from "../state/store.ts"
-import { BOT_CONNECTOR, type BotRecord, botHome, installBotSkill, updateBot } from "./store.ts"
+import { BOT_CONNECTOR, type BotRecord, botHome, installBotSkill, refreshBotRules, updateBot } from "./store.ts"
 
 export const DEFAULT_BOT_ENGINE = "claude"
 const LEGACY_ENGINE = "claude-sdk"
@@ -50,6 +51,7 @@ export async function ensureBotSession(client: Pick<DaemonRpc, "request">, bot: 
   if (bot.engine !== engine) updateBot(bot.id, { engine })
   dropLegacyEngines()
   installBotSkill(bot.id)
+  refreshBotRules(bot, ROVE_PRODUCT_NAME)
   const command = botCommand(engine)
   if (bot.taskId) {
     const { tasks } = await client.request<{ tasks: TaskRow[] }>("task.list")

@@ -7,6 +7,7 @@ import {
   getBot,
   listBots,
   readBotFile,
+  refreshBotRules,
   updateBot,
   writeBotFile,
 } from "@sma1lboy/rove-core/bots/store.ts"
@@ -34,6 +35,21 @@ describe("bot store", () => {
     for (const root of [".claude", ".agents"])
       expect(existsSync(join(botHome(bot.id, h), root, "skills", "rove", "SKILL.md"))).toBe(true)
     expect(listBots(h).map((b) => b.id)).toEqual(["rove-butler"])
+  })
+
+  it("brings an old bot's AGENTS.md up to date and keeps what was there", () => {
+    const h = home()
+    const bot = createBot({ name: "Butler" }, h)
+    const path = join(botHome(bot.id, h), "AGENTS.md")
+    const fresh = readFileSync(path, "utf8")
+    expect(fresh).toContain("rove api panel-show --view browser")
+    expect(fresh).toContain("rove lark status")
+    refreshBotRules(bot, "rove", h)
+    expect(existsSync(`${path}.prev`)).toBe(false)
+    writeFileSync(path, "old rules")
+    refreshBotRules(bot, "rove", h)
+    expect(readFileSync(path, "utf8")).toBe(fresh)
+    expect(readFileSync(`${path}.prev`, "utf8")).toBe("old rules")
   })
 
   it("gives a name with no ASCII letters a generated id, and refuses a taken one", () => {
