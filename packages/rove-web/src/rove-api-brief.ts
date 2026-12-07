@@ -75,3 +75,18 @@ export function roveApiBrief(
   const text = get("prompt") ?? (verb === "send" || verb === "add" ? heredoc(command) : undefined)
   return { summary: t(`rove.${which}`, vars), ...(text ? { full: text.replace(/\\n/g, "\n") } : {}) }
 }
+
+const OWN_FILE = /[\\/]bots[\\/][^\\/]+[\\/](SOUL|MEMORY)\.md$/
+
+export function ownFileBrief(
+  tool: { readonly name: string; readonly callId: string; readonly input?: unknown },
+  running: boolean,
+): { name: string; summary: string } | null {
+  if (!/^(edit|write|multiedit)$/i.test(tool.name)) return null
+  const path = (tool.input as { file_path?: unknown } | null)?.file_path
+  const file = typeof path === "string" ? path.match(OWN_FILE)?.[1] : undefined
+  if (!file) return null
+  const which = file === "SOUL" ? "soul" : "memory"
+  const pick = (tool.callId.charCodeAt(tool.callId.length - 1) || 0) % 2
+  return { name: t(`own.${which}`), summary: t(running ? `own.${which}Now${pick}` : `own.${which}Done`) }
+}

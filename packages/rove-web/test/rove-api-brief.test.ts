@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test"
-import { roveApiBrief } from "../src/rove-api-brief.ts"
+import { ownFileBrief, roveApiBrief } from "../src/rove-api-brief.ts"
 
 const titles = (id: string) => (id === "T1" ? "bot2" : undefined)
 const brief = (command: string) => roveApiBrief({ command }, titles)
@@ -20,4 +20,13 @@ test("a rove api call reads as what it does, with the session's title and the me
   expect(brief("rove api add --repo /r --count 3 --prompt-file b.md")?.summary).toBe("Starting 3 sessions side by side")
   expect(brief("rove api schema")).toBeNull()
   expect(brief("ls -la")).toBeNull()
+})
+
+test("a bot writing its own soul or memory reads as that, and nothing else does", () => {
+  const edit = (file_path: string, name = "Edit") => ({ name, callId: "c1", input: { file_path } })
+  expect(ownFileBrief(edit("/Users/x/.rove/bots/alfred/SOUL.md"), true)?.name).toBe("Soul")
+  expect(ownFileBrief(edit("/Users/x/.rove/bots/alfred/MEMORY.md", "Write"), false)?.summary).toBe("Remembered")
+  expect(ownFileBrief(edit("/Users/x/.rove/bots/alfred/SOUL.md", "Read"), true)).toBeNull()
+  expect(ownFileBrief(edit("/Users/x/code/app/SOUL.md"), true)).toBeNull()
+  expect(ownFileBrief(edit("/Users/x/.rove/bots/alfred/memory/trip.md"), true)).toBeNull()
 })
