@@ -9,7 +9,7 @@ import { openMachines } from "./machines-dialog.tsx"
 import type { AppModel } from "./model.ts"
 import { BranchChips } from "./new-session-branch.tsx"
 import { ATTACHMENTS_KEY, WORKTREE_KEY, keepDraft, promptDraft } from "./new-session-draft.ts"
-import { EngineChip, ModelChip, useEnginePicks } from "./new-session-engines.tsx"
+import { EngineChip, ModelChip, ProfileChip, useEnginePicks } from "./new-session-engines.tsx"
 import { FolderIcon } from "./new-session-icons.tsx"
 import {
   AUTO,
@@ -100,6 +100,7 @@ export function NewSessionView({ model, seed }: { model: AppModel; seed: NewSess
     setPromptState(text)
   }
   const [pickedModel, setPickedModel] = useState("")
+  const [pickedProfile, setPickedProfile] = useState("")
   const [busy, setBusy] = useState(false)
   const [progress, setProgress] = useState("")
   const [worktree, setWorktreeState] = useState(() => seed.worktree ?? localStorage.getItem(WORKTREE_KEY) !== "0")
@@ -166,6 +167,8 @@ export function NewSessionView({ model, seed }: { model: AppModel; seed: NewSess
   const engineName = shown.engines.find((e) => e.id === engineId)?.name ?? engineId
   const models = modelChoices(engine, t("newSession.modelDefault"))
   const modelValue = models.some((m) => m.id === pickedModel) ? pickedModel : ""
+  const profiles = remote || at_.sandbox || picks.comparing || sh.on ? [] : (engine?.profiles ?? [])
+  const profileValue = profiles.includes(pickedProfile) ? pickedProfile : ""
 
   const cloneInto = async (url: string): Promise<string> => {
     setProgress(t("newSession.cloning", { source: url }))
@@ -244,9 +247,20 @@ export function NewSessionView({ model, seed }: { model: AppModel; seed: NewSess
       else if (sh.on) {
         const place = ungrouped ? null : (checkout ?? { repos: picked, branch: branchName.trim() })
         created = await startShell(request, place, text)
-      } else if (ungrouped) created = await startUngrouped(request, engineId, first, modelValue, mark)
+      } else if (ungrouped) created = await startUngrouped(request, engineId, first, modelValue, mark, profileValue)
       else if (checkout !== null)
-        created = await startInCheckout(request, checkout, engineId, text, first, at, modelValue, launched, mark)
+        created = await startInCheckout(
+          request,
+          checkout,
+          engineId,
+          text,
+          first,
+          at,
+          modelValue,
+          launched,
+          mark,
+          profileValue,
+        )
       else {
         const commandFrom = retryCommandFrom(seed, engineId)
         const alone = list.length === 1 && clones.length === 0
@@ -261,6 +275,7 @@ export function NewSessionView({ model, seed }: { model: AppModel; seed: NewSess
             prompt: first,
             ...(at ? { at } : {}),
             model: modelValue,
+            profile: profileValue,
             clones,
           }),
           ...(place ? { machine: AUTO } : {}),
@@ -481,6 +496,9 @@ export function NewSessionView({ model, seed }: { model: AppModel; seed: NewSess
             <EngineChip choice={engineMenu} picks={picks} available={compareAvailable} missing={shown.missing} />
             {!(remote && engineThere) && !picks.comparing && !sh.on && models.length > 0 && (
               <ModelChip models={models} model={modelValue} onModel={setPickedModel} />
+            )}
+            {profiles.length > 0 && (
+              <ProfileChip profiles={profiles} profile={profileValue} onProfile={setPickedProfile} />
             )}
             <ComposerMore
               busy={busy}

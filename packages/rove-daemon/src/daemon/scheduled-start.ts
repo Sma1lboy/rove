@@ -127,6 +127,7 @@ async function createPendingStart(deps: ScheduledStartDeps, start: PendingStart)
     dir,
     ...(create.vendor ? { vendor: create.vendor as DaemonTask["vendor"] } : {}),
     ...(create.model ? { model: create.model } : {}),
+    ...(create.profile ? { profile: create.profile } : {}),
     ...(start.title ? { title: start.title } : {}),
   })
   await deps.orch.setPrompt(task.id, start.prompt)

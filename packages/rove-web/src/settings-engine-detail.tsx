@@ -37,6 +37,8 @@ export interface EngineSetting {
   readonly screen: boolean
   readonly configIssue?: string
   readonly skill: "installed" | "outdated" | "not-installed" | "unsupported"
+  readonly profilable?: boolean
+  readonly profiles?: readonly { readonly name: string; readonly description: string }[]
 }
 
 export type Run = (op: string, args?: Record<string, unknown>) => void

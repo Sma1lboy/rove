@@ -1,5 +1,5 @@
 import { engineListed } from "@sma1lboy/rove-core/engine/engine-health.ts"
-import { IconGripVertical } from "@tabler/icons-react"
+import { IconGripVertical, IconTrash } from "@tabler/icons-react"
 import { type HTMLAttributes, useId, useRef, useState } from "react"
 import type { BridgeClient } from "./bridge.ts"
 import { errorText } from "./dialogs.tsx"
@@ -227,6 +227,8 @@ function EngineDetail(props: { id: string; engine: EngineSetting; icon: EngineIc
   const { engine: e, run } = props
   const [renaming, setRenaming] = useState(false)
   const [editing, setEditing] = useState(false)
+  const [adding, setAdding] = useState(false)
+  const profiles = e.profiles ?? []
   return (
     <div id={props.id} className={ENG_DETAIL_AREA}>
       <EngineFacts
@@ -260,6 +262,44 @@ function EngineDetail(props: { id: string; engine: EngineSetting; icon: EngineIc
             <IconPicker id={e.id} icon={props.icon} run={run} />
           </div>
         </dd>
+        {e.profilable ? (
+          <>
+            <dt className={ENG_FACT_TERM}>{t("settings.engines.profiles")}</dt>
+            <dd className={engFactClass(false, profiles.length === 0)}>
+              {profiles.length === 0 && !adding ? <div>{t("settings.engines.profilesNone")}</div> : null}
+              {profiles.map((profile) => (
+                <div key={profile.name} className={ENG_ACTIONS}>
+                  <span className={ENG_FACT_PATH}>{profile.name}</span>
+                  <Button
+                    variant="icon"
+                    title={t("settings.engines.profileRemove", { name: profile.name })}
+                    aria-label={t("settings.engines.profileRemove", { name: profile.name })}
+                    onClick={() => run("engine.profile.remove", { name: profile.name })}
+                  >
+                    <IconTrash aria-hidden="true" />
+                  </Button>
+                </div>
+              ))}
+              {adding ? (
+                <EngineRename
+                  mono
+                  name=""
+                  label={t("settings.engines.profileName")}
+                  placeholder={t("settings.engines.profileNamePlaceholder")}
+                  onCancel={() => setAdding(false)}
+                  onSave={(name) => {
+                    run("engine.profile.save", { id: e.id, name })
+                    setAdding(false)
+                  }}
+                />
+              ) : (
+                <Button variant="link" onClick={() => setAdding(true)}>
+                  {t("settings.engines.profileAdd")}
+                </Button>
+              )}
+            </dd>
+          </>
+        ) : null}
       </EngineFacts>
       {renaming ? (
         <EngineRename

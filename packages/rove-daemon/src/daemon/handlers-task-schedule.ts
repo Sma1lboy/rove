@@ -22,12 +22,14 @@ function parseCreate(raw: unknown, launch: boolean): PendingStartCreate {
   if (create.via === "dir") {
     const vendor = optionalString(create, "vendor")
     const model = optionalString(create, "model")
+    const profile = optionalString(create, "profile")
     return {
       via: "dir",
       dir: requireString(create, "dir"),
       project: optionalBoolean(create, "project") === true,
       ...(vendor ? { vendor } : {}),
       ...(model ? { model } : {}),
+      ...(profile ? { profile } : {}),
     }
   }
   if (create.via !== "add") throw new Error("create.via must be add or dir")

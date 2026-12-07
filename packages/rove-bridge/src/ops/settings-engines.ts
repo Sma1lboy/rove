@@ -7,6 +7,13 @@ import {
   engineInstallCommand,
   engineRenamedFrom,
 } from "@sma1lboy/rove-core/engine/interactive-command.ts"
+import {
+  ENGINE_PROFILES_STATE_KEY,
+  isValidProfileName,
+  listProfilesForVendor,
+  parseEngineProfiles,
+} from "@sma1lboy/rove-core/engine/profiles.ts"
+import { engineSpec } from "@sma1lboy/rove-core/engine/registry.ts"
 import { installSkillErrors, missingSkillNames } from "@sma1lboy/rove-core/lib/skill-install.ts"
 import { inEngineOrder } from "@sma1lboy/rove-core/state/repos.ts"
 import { type StateSnapshot, loadStateFile, updateStateFile } from "@sma1lboy/rove-core/state/store.ts"
@@ -20,6 +27,21 @@ const NAME_MAX = 60
 const COMMAND_MAX = 500
 
 const ICON_MAX = 200_000
+
+const PROFILE_NOTE_MAX = 120
+
+function rawProfiles(state: StateSnapshot): Record<string, unknown> {
+  const raw = state[ENGINE_PROFILES_STATE_KEY]
+  return raw && typeof raw === "object" && !Array.isArray(raw) ? { ...(raw as Record<string, unknown>) } : {}
+}
+
+function profileName(args: Args): string {
+  const name = typeof args.name === "string" ? args.name.trim() : ""
+  if (!isValidProfileName(name)) {
+    throw new BridgeError("BAD_ARGS", "a profile name is 1-64 letters, digits, dots, dashes or underscores")
+  }
+  return name
+}
 
 export interface EngineDeps {
   readonly load: () => StateSnapshot
@@ -119,6 +141,7 @@ export function createEngineOps(deps: EngineDeps): OpTable {
         return {
           defaultId: current,
           engines: ids.map((id) => {
+            const profiles = listProfilesForVendor(id, parseEngineProfiles(state[ENGINE_PROFILES_STATE_KEY]))
             const status = statuses.find((s) => s.vendor === id)
             const integration = integrations.find((i) => i.vendor === id)
             const override = trimmed(state, `engineCommand.${id}`)
@@ -152,6 +175,8 @@ export function createEngineOps(deps: EngineDeps): OpTable {
               screen: integration?.screen ?? false,
               ...(integration?.configIssue ? { configIssue: integration.configIssue } : {}),
               skill: integration?.skillDir ? integration.skillState : "unsupported",
+              profilable: Boolean(engineSpec(id).profileConfig),
+              profiles: profiles.map(({ name, description }) => ({ name, description: description ?? "" })),
             }
           }),
         }
@@ -279,6 +304,47 @@ export function createEngineOps(deps: EngineDeps): OpTable {
         }
         deps.update(() => ({ [`engineIcon.${id}`]: image || undefined }))
         return { id }
+      },
+    },
+    "engine.profile.save": {
+      kind: "write",
+      destructive: true,
+      wraps: "state.json engineProfiles.<name> (vendor + description); env and settings on an existing entry are kept",
+      async run(args) {
+        const id = listedId(args, await engineIds(deps, deps.load()))
+        if (!engineSpec(id).profileConfig) throw new BridgeError("BAD_ARGS", `${id} has no config directory to isolate`)
+        const name = profileName(args)
+        const description = typeof args.description === "string" ? args.description.trim() : ""
+        // biome-ignore lint/suspicious/noControlCharactersInRegex: refusing control characters is the point
+        if (description.length > PROFILE_NOTE_MAX || /[\u0000-\u001f\u007f]/.test(description)) {
+          throw new BridgeError("BAD_ARGS", `description must be at most ${PROFILE_NOTE_MAX} printable characters`)
+        }
+        deps.update((fresh) => {
+          const all = rawProfiles(fresh)
+          const was = all[name] && typeof all[name] === "object" ? (all[name] as Record<string, unknown>) : {}
+          const owner = was.vendor ?? was.engine
+          if (owner !== undefined && owner !== id) {
+            throw new BridgeError("PROFILE_TAKEN", `profile ${name} already belongs to ${String(owner)}`)
+          }
+          const { description: _old, ...kept } = was
+          all[name] = { ...kept, vendor: id, ...(description ? { description } : {}) }
+          return { [ENGINE_PROFILES_STATE_KEY]: all }
+        })
+        return { id, name }
+      },
+    },
+    "engine.profile.remove": {
+      kind: "write",
+      destructive: true,
+      wraps: "state.json engineProfiles.<name>; the profile's directory and its sign-in stay on disk",
+      async run(args) {
+        const name = profileName(args)
+        deps.update((fresh) => {
+          const all = rawProfiles(fresh)
+          delete all[name]
+          return { [ENGINE_PROFILES_STATE_KEY]: Object.keys(all).length > 0 ? all : undefined }
+        })
+        return { name }
       },
     },
     "engine.reset": {

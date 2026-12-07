@@ -6,6 +6,7 @@ export interface ComposerEngine {
   readonly id: string
   readonly models?: ReadonlyArray<{ readonly id: string; readonly label?: string }> | null
   readonly acceptsModel?: boolean
+  readonly profiles?: readonly string[]
   readonly ready?: boolean
   readonly enabled?: boolean
 }
@@ -97,6 +98,7 @@ export interface StartInput {
   readonly prompt: string
   readonly at?: Date
   readonly model: string
+  readonly profile?: string
   readonly clones?: readonly string[]
 }
 
@@ -131,6 +133,7 @@ export function spawnArgs(input: StartInput): Record<string, unknown> {
     ...(!compare && input.engine ? { engine: input.engine } : {}),
     ...(!compare && input.engine && input.commandFrom ? { commandFrom: input.commandFrom } : {}),
     ...(!compare && input.model ? { model: input.model } : {}),
+    ...(!compare && input.profile ? { profile: input.profile } : {}),
   }
 }
 
@@ -142,12 +145,14 @@ export async function startUngrouped(
   message: string,
   model = "",
   onOpening?: (taskId: string) => () => void,
+  profile = "",
 ): Promise<string> {
   const pick = engine ? { engine } : {}
   const title = message.trim() ? deriveTitleFromPrompt(message) : ""
   const { taskId } = await request<{ taskId: string }>("task.openScratch", {
     ...pick,
     ...(model ? { model } : {}),
+    ...(profile ? { profile } : {}),
     ...(title ? { title } : {}),
   })
   const release = onOpening?.(taskId)
@@ -169,6 +174,7 @@ export async function startInCheckout(
   model = "",
   onLaunch: (id: string) => void = () => {},
   onOpening?: (taskId: string) => () => void,
+  profile = "",
 ): Promise<string | undefined> {
   const pick = engine ? { engine } : {}
   const title = prompt.trim() ? deriveTitleFromPrompt(prompt) : ""
@@ -178,6 +184,7 @@ export async function startInCheckout(
     ...pick,
     ...(title ? { title } : {}),
     ...(model ? { model } : {}),
+    ...(profile ? { profile } : {}),
     ...(at ? { scheduleAt: at.toISOString(), schedulePrompt: message } : {}),
   })
   if (pendingStartId && !at) onLaunch(pendingStartId)

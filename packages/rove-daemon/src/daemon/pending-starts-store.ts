@@ -15,6 +15,7 @@ export type PendingStartCreate =
       readonly project: boolean
       readonly vendor?: string
       readonly model?: string
+      readonly profile?: string
     }
 
 export interface PendingClone {
