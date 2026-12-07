@@ -52,6 +52,7 @@ import {
   runway,
   topTasks,
 } from "./usage-data.ts"
+import type { UsageRow } from "./usage-view.tsx"
 
 const DAYS = 14
 const LIMIT = 500
@@ -69,14 +70,7 @@ interface EngineRow {
 }
 
 interface UsageReply {
-  readonly usage:
-    | readonly {
-        readonly vendor: string
-        readonly name: string
-        readonly capturedAt: number
-        readonly windows: readonly QuotaWindow[]
-      }[]
-    | null
+  readonly usage: readonly UsageRow[] | null
 }
 
 type Load<T> =
@@ -156,31 +150,51 @@ function Barcode({ sum }: { sum: Sum }) {
 
 function Quota({ usage, nameOf }: { usage: NonNullable<UsageReply["usage"]>; nameOf: (id: string) => string }) {
   const now = Date.now()
-  const lines = usage.flatMap((row) =>
-    row.windows.map((window) => {
-      const pace = runway(window, now)
-      const soon = pace?.kind === "full" && pace.at - now < 20 * 3_600_000
-      const note =
-        pace?.kind === "full"
-          ? fill(t("usage.full"), {
-              time: new Date(pace.at).toLocaleString([], {
-                ...(soon ? {} : { weekday: "short" }),
-                hour: "2-digit",
-                minute: "2-digit",
-              }),
-            })
-          : pace
-            ? t("usage.lasts")
-            : ""
-      return {
-        key: `${row.vendor}:${window.kind}`,
-        name: `${row.name || nameOf(row.vendor)} ${window.label}`,
-        percent: Math.round(window.percent),
-        tone: narrowUsageChip({ capturedAt: row.capturedAt, windows: [window] }, now)?.tone ?? "ok",
-        note,
-      }
-    }),
-  )
+  const lines = usage.flatMap((row) => {
+    const engine = row.name || nameOf(row.vendor)
+    const accounts = row.accounts?.filter((account) => account.windows.length > 0) ?? []
+    const pools =
+      accounts.length > 1
+        ? accounts.map((account) => ({
+            id: account.id,
+            name: `${engine} · ${account.label || t(`usage.source.${account.source}`)}`,
+            tag: [
+              account.active ? t("usage.inUse") : "",
+              account.plan ?? "",
+              account.label ? t(`usage.source.${account.source}`) : "",
+              account.stale ? t("usage.stale") : "",
+            ]
+              .filter(Boolean)
+              .join(" · "),
+            windows: account.windows,
+          }))
+        : [{ id: "", name: engine, tag: row.via ? t("usage.viaMagpie") : "", windows: row.windows }]
+    return pools.flatMap((pool) =>
+      pool.windows.map((window: QuotaWindow) => {
+        const pace = runway(window, now)
+        const soon = pace?.kind === "full" && pace.at - now < 20 * 3_600_000
+        const note =
+          pace?.kind === "full"
+            ? fill(t("usage.full"), {
+                time: new Date(pace.at).toLocaleString([], {
+                  ...(soon ? {} : { weekday: "short" }),
+                  hour: "2-digit",
+                  minute: "2-digit",
+                }),
+              })
+            : pace
+              ? t("usage.lasts")
+              : ""
+        return {
+          key: `${row.vendor}:${pool.id}:${window.kind}`,
+          name: `${pool.name} ${window.label}`,
+          percent: Math.round(window.percent),
+          tone: narrowUsageChip({ capturedAt: row.capturedAt, windows: [window] }, now)?.tone ?? "ok",
+          note: [pool.tag, note].filter(Boolean).join(" · "),
+        }
+      }),
+    )
+  })
   if (lines.length === 0) return null
   return (
     <section>

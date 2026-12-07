@@ -20,6 +20,12 @@ export const en = {
     removedTask: "(removed session)",
     full: "at this pace full around {time}, before it resets",
     lasts: "at this pace it lasts until the reset",
+    quotaDetails: "{engine} quota, {count} accounts",
+    accounts: "{count} accounts",
+    viaMagpie: "via Magpie",
+    inUse: "in use",
+    stale: "old reading",
+    source: { direct: "signed in", profile: "profile", magpie: "Magpie" },
   },
 }
 
@@ -45,5 +51,11 @@ export const zh: typeof en = {
     removedTask: "（已删除的会话）",
     full: "按当前速度约 {time} 用完，早于重置时间",
     lasts: "按当前速度可撑到重置",
+    quotaDetails: "{engine} 额度，{count} 个账号",
+    accounts: "{count} 个账号",
+    viaMagpie: "经 Magpie",
+    inUse: "使用中",
+    stale: "旧读数",
+    source: { direct: "已登录", profile: "配置档", magpie: "Magpie" },
   },
 }

@@ -1,32 +1,97 @@
-import { narrowUsageChip } from "@sma1lboy/rove-core/lib/usage-core.ts"
-import { type CSSProperties, useEffect, useState } from "react"
-import type { BridgeClient } from "./bridge.ts"
+import { quotaGroups, quotaSlot } from "@sma1lboy/rove-core/lib/usage-core.ts"
+import type { EngineQuotaUsage } from "@sma1lboy/rove-core/types/engine.ts"
+import { type CSSProperties, useEffect, useRef, useState } from "react"
 import { everyVisible } from "./every-visible.ts"
 import { t } from "./i18n/index.ts"
 import { openPage } from "./layout.ts"
+import type { AppModel } from "./model.ts"
 import { useStore } from "./store.ts"
 import { closeDialog } from "./ui.ts"
 import { Button } from "./ui/button.tsx"
-import { USAGE_LINE, USAGE_LINES, USAGE_TONE, usageBar } from "./ui/shell.ts"
+import {
+  QUOTA_ACCOUNT,
+  QUOTA_ACCOUNT_HEAD,
+  QUOTA_ACCOUNT_LIVE,
+  QUOTA_ACCOUNT_NAME,
+  QUOTA_FIGURE,
+  QUOTA_GROUP,
+  QUOTA_GROUP_HEAD,
+  QUOTA_POP,
+  QUOTA_RESET,
+  QUOTA_SLOT,
+  QUOTA_TAG,
+  QUOTA_WINDOW,
+  USAGE_LINE,
+  USAGE_LINES,
+  USAGE_TONE,
+  usageBar,
+} from "./ui/shell.ts"
 
 const POLL_MS = 10_000
 
-interface UsageRow {
+export interface UsageRow extends EngineQuotaUsage {
   readonly vendor: string
   readonly name: string
-  readonly capturedAt: number
-  readonly windows: readonly { kind: string; label: string; percent: number; resetsAt: number | null }[]
+}
+
+const fillOf = (percent: number) => ({ "--fill": `${Math.min(100, Math.max(0, percent))}%` }) as CSSProperties
+
+function openUsage() {
+  closeDialog()
+  openPage("usage")
+}
+
+export function QuotaAccounts({ usage, now }: { usage: readonly UsageRow[]; now: number }) {
+  const names = new Map(usage.map((row) => [row.vendor, row.name]))
+  return quotaGroups(new Map(usage.map((row) => [row.vendor, row])), now).map((group) => (
+    <section key={group.vendor} className={QUOTA_GROUP}>
+      <div className={QUOTA_GROUP_HEAD}>
+        <span>{names.get(group.vendor) || group.vendor}</span>
+        {group.via && <span className={QUOTA_TAG}>{t("usage.viaMagpie")}</span>}
+      </div>
+      {group.accounts.map((account) => (
+        <div key={account.id} className={QUOTA_ACCOUNT}>
+          <div className={QUOTA_ACCOUNT_HEAD}>
+            <span className={`${QUOTA_ACCOUNT_NAME} ${account.active ? QUOTA_ACCOUNT_LIVE : ""}`}>
+              {account.label || t(`usage.source.${account.source}`)}
+            </span>
+            <span className={QUOTA_TAG}>
+              {[
+                account.active ? t("usage.inUse") : "",
+                account.plan ?? "",
+                account.label ? t(`usage.source.${account.source}`) : "",
+                account.stale ? t("usage.stale") : "",
+              ]
+                .filter(Boolean)
+                .join(" · ")}
+            </span>
+          </div>
+          {account.windows.map((window) => (
+            <div key={window.label} className={QUOTA_WINDOW}>
+              <span>{window.label}</span>
+              <span className={usageBar(window.tone)} style={fillOf(window.percent)} />
+              <span className={`${QUOTA_FIGURE} ${USAGE_TONE[window.tone]}`}>{window.percentText}</span>
+              <span className={QUOTA_RESET}>{window.resetText}</span>
+            </div>
+          ))}
+        </div>
+      ))}
+    </section>
+  ))
 }
 
 export function UsageChips({
-  client,
+  model,
   inset = true,
-}: {
-  client: BridgeClient
-  inset?: boolean
-}) {
+  popover = true,
+}: { model: AppModel; inset?: boolean; popover?: boolean }) {
+  const { client } = model
   const conn = useStore(client.conn)
+  const selected = useStore(model.selection).taskId
+  const tasks = useStore(model.tasks)
   const [usage, setUsage] = useState<readonly UsageRow[] | null>(null)
+  const [open, setOpen] = useState(false)
+  const root = useRef<HTMLDivElement>(null)
   useEffect(() => {
     if (conn.state !== "open") return
     let live = true
@@ -44,37 +109,64 @@ export function UsageChips({
       stop()
     }
   }, [client, conn.state])
+  useEffect(() => {
+    if (!open) return
+    const away = (e: MouseEvent) => {
+      if (!root.current?.contains(e.target as Node)) setOpen(false)
+    }
+    window.addEventListener("mousedown", away)
+    return () => window.removeEventListener("mousedown", away)
+  }, [open])
 
   const now = Date.now()
-  const quota = (usage ?? []).flatMap((row) => {
-    const chip = narrowUsageChip({ capturedAt: row.capturedAt, windows: row.windows }, now)
-    return chip ? [{ vendor: row.vendor, name: row.name, chip }] : []
-  })
-  if (quota.length === 0) return null
+  const rows = usage ?? []
+  const engine = tasks?.tasks.find((task) => task.id === selected)?.engine?.id ?? undefined
+  const slot = quotaSlot(new Map(rows.map((row) => [row.vendor, row])), engine, now)
+  if (!slot) return null
+  const name = rows.find((row) => row.vendor === slot.vendor)?.name || slot.vendor
+  const pooled = slot.accounts > 1
   return (
-    <div className={`${USAGE_LINES} ${inset ? "px-2" : ""}`}>
-      {quota.map(({ vendor, name, chip }) => {
-        const fill = Math.min(100, Math.max(0, Number.parseInt(chip.percentText, 10) || 0))
-        return (
-          <Button
-            variant="row"
-            key={vendor}
-            className={USAGE_LINE}
-            title={`${name} · ${chip.label} ${chip.percentText} ${chip.resetText}`.trim()}
-            aria-label={`${t("usage.open")}: ${name}`}
-            onClick={() => {
-              closeDialog()
-              openPage("usage")
-            }}
-          >
-            <span className="truncate">{name}</span>
-            <span className={usageBar(chip.tone)} style={{ "--fill": `${fill}%` } as CSSProperties} />
-            <span>
-              {chip.label} <span className={USAGE_TONE[chip.tone]}>{chip.percentText}</span>
+    <div
+      ref={root}
+      className={`${QUOTA_SLOT} ${USAGE_LINES} ${inset ? "px-2" : ""}`}
+      onKeyDown={(e) => {
+        if (e.key !== "Escape" || !open) return
+        e.stopPropagation()
+        setOpen(false)
+      }}
+    >
+      <Button
+        variant="row"
+        className={USAGE_LINE}
+        title={`${name} · ${slot.chip.label} ${slot.chip.percentText} ${slot.chip.resetText}`.trim()}
+        aria-label={
+          popover ? t("usage.quotaDetails", { engine: name, count: slot.accounts }) : `${t("usage.open")}: ${name}`
+        }
+        aria-haspopup={popover ? "true" : undefined}
+        aria-expanded={popover ? open : undefined}
+        onClick={() => (popover ? setOpen((was) => !was) : openUsage())}
+      >
+        <span className="truncate">
+          {name}
+          {(slot.via || pooled) && (
+            <span className={QUOTA_TAG}>
+              {` · ${slot.via ? t("usage.viaMagpie") : t("usage.accounts", { count: slot.accounts })}`}
             </span>
+          )}
+        </span>
+        <span className={usageBar(slot.chip.tone)} style={fillOf(slot.percent)} />
+        <span>
+          {slot.chip.label} <span className={USAGE_TONE[slot.chip.tone]}>{slot.chip.percentText}</span>
+        </span>
+      </Button>
+      {open && (
+        <section className={QUOTA_POP} aria-label={t("usage.quota")}>
+          <QuotaAccounts usage={rows} now={now} />
+          <Button variant="link" onClick={openUsage}>
+            {t("usage.open")}
           </Button>
-        )
-      })}
+        </section>
+      )}
     </div>
   )
 }

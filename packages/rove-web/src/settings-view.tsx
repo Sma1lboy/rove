@@ -377,7 +377,7 @@ export function SettingsDialog({
             foot={
               narrow && (
                 <div className={SETTINGS_USAGE_CARD}>
-                  <UsageChips client={model.client} inset={false} />
+                  <UsageChips model={model} inset={false} popover={false} />
                 </div>
               )
             }

@@ -42,6 +42,7 @@ export interface HostSidebarMountProps {
   readonly openScratch: (vendor: VendorId | undefined) => void
   readonly activePane: string | null
   readonly usage: HostSidebarProps["usage"]
+  readonly usageVendor: string | undefined
   readonly sortMode: TaskSortMode
   readonly moveMode: boolean
   readonly exitMoveMode: () => void
@@ -131,6 +132,7 @@ export function HostSidebarMount(props: HostSidebarMountProps) {
       updateChip={props.update?.hasUpdate ? { label: t("update.chip", { version: props.update.latest }) } : null}
       onUpdateChipClick={pages.openUpdate}
       usage={props.usage}
+      usageVendor={props.usageVendor}
       onOpenSettings={pages.openSettings}
       onFocusRequest={() => focus.setFocused("sidebar")}
       recentTask={props.recentTask}

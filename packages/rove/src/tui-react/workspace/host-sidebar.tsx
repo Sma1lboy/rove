@@ -41,6 +41,7 @@ export interface HostSidebarProps
   readonly updateChip?: { label: string } | null
   readonly onUpdateChipClick?: () => void
   readonly usage?: SidebarProps["usage"]
+  readonly usageVendor?: SidebarProps["usageVendor"]
   readonly onOpenSettings?: () => void
   readonly onFocusRequest: () => void
   readonly recentTask?: Task | null

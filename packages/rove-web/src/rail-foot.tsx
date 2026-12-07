@@ -55,7 +55,7 @@ export const RailFoot = memo(function RailFoot({
   if (narrow) return null
   const defaultFoot = (
     <div className={RAIL_FOOT}>
-      {!narrow && <UsageChips client={model.client} />}
+      {!narrow && <UsageChips model={model} />}
       <div className={RAIL_FOOT_ROW}>
         <button
           type="button"

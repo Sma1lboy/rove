@@ -1,4 +1,4 @@
-import { type MagpieDeps, magpieQuotaOverlay } from "@sma1lboy/rove-core/engine/magpie"
+import { type MagpieDeps, magpieQuotaOverlay } from "@sma1lboy/rove-core/engine/magpie.ts"
 import type { EngineQuotaUsage } from "@sma1lboy/rove-daemon/daemon/contracts"
 import type { DaemonEventBus } from "@sma1lboy/rove-daemon/daemon/event-bus"
 import { QuotaUsageCache } from "@sma1lboy/rove-daemon/daemon/quota-usage-cache"

@@ -327,6 +327,7 @@ export function WorkspaceRoot(props: { orchestrator: RemoteOrchestrator } & Boot
           openScratch={scratch.openScratchShell}
           activePane={activePane}
           usage={orch.usageSnapshotSignal()}
+          usageVendor={selectedTask?.vendor}
           sortMode={sortMode}
           moveMode={moveMode}
           exitMoveMode={() => setMoveMode(false)}

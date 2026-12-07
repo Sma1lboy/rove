@@ -12,11 +12,8 @@ import {
   languageRowId,
   rowIndex,
 } from "@sma1lboy/rove-client/settings/model.ts"
-import { engineDisplayName } from "@sma1lboy/rove-core/engine/interactive-command.ts"
 import { LOCALES, type LocaleId } from "@sma1lboy/rove-core/i18n/catalog.ts"
 import { displayWidth } from "@sma1lboy/rove-core/lib/display-width.ts"
-import { usageRows } from "@sma1lboy/rove-core/lib/usage-core.ts"
-import type { UsageShow } from "@sma1lboy/rove-core/state/usage-show.ts"
 import { useMemo } from "react"
 import { keyHintsToggleOn, toggleKeyHints } from "../../../tui/lib/keyboard-hints"
 import { useKV } from "../../context/kv"
@@ -24,6 +21,7 @@ import { useTheme } from "../../context/theme"
 import { useT } from "../../i18n"
 import { useTerminalSize } from "../../lib/use-terminal-size"
 import { useDialogPaddingX } from "../../ui/dialog"
+import { QuotaPoolView } from "../quota-pool-dialog"
 import { Row, type SectionCursorProps, SubSection } from "./rows"
 import { AppearanceSettingsSection } from "./sections-appearance"
 import type { AppearanceSettings } from "./use-appearance-settings"
@@ -67,39 +65,6 @@ export function SettingsSectionSidebar(props: {
           </box>
         )
       })}
-    </box>
-  )
-}
-
-function UsageDashboard(props: { usage: UsageSnapshotMap; show: UsageShow }) {
-  const { theme } = useTheme()
-  const t = useT()
-  const toneColor = { ok: theme.success, warn: theme.warning, crit: theme.error } as const
-  const now = Date.now()
-  return (
-    <box flexDirection="column" flexShrink={0} alignSelf="flex-start" gap={0}>
-      {[...props.usage.entries()].map(([vendor, usage]) => (
-        <box key={vendor} flexDirection="column" gap={0}>
-          <text fg={theme.text} attributes={TextAttributes.BOLD} wrapMode="none">
-            {`${engineDisplayName(vendor).toUpperCase()} ${t("settings.general.usage")}`}
-          </text>
-          {usageRows(usage, now, props.show).map((row) => (
-            <box key={row.label} flexDirection="row" gap={1}>
-              <text fg={theme.textMuted} wrapMode="none">
-                {row.label}
-              </text>
-              <text fg={toneColor[row.tone]} wrapMode="none">
-                {`${row.bar} ${row.percentText}`}
-              </text>
-              {row.resetText ? (
-                <text fg={theme.textMuted} wrapMode="none">
-                  {row.resetText}
-                </text>
-              ) : null}
-            </box>
-          ))}
-        </box>
-      ))}
     </box>
   )
 }
@@ -393,7 +358,7 @@ export function GeneralSettingsSection(
           </Row>
         </SubSection>
       </box>
-      {props.usage && props.usage.size > 0 ? <UsageDashboard usage={props.usage} show={prefs.usageShow()} /> : null}
+      {props.usage && props.usage.size > 0 ? <QuotaPoolView usage={props.usage} /> : null}
     </box>
   )
 }

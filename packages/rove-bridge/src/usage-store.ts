@@ -1,4 +1,4 @@
-import type { EngineContextUsage, EngineQuotaUsage } from "@sma1lboy/rove-daemon/daemon/contracts"
+import type { EngineContextUsage, EngineQuotaAccount, EngineQuotaUsage } from "@sma1lboy/rove-daemon/daemon/contracts"
 
 interface UsageWindowRow {
   readonly kind: string
@@ -11,6 +11,8 @@ interface UsageVendorRow {
   readonly vendor: string
   readonly capturedAt: number
   readonly windows: readonly UsageWindowRow[]
+  readonly accounts?: readonly EngineQuotaAccount[]
+  readonly via?: "magpie"
 }
 
 export class UsageStore {
@@ -26,6 +28,8 @@ export class UsageStore {
               vendor,
               capturedAt: usage.capturedAt,
               windows: usage.windows.map(({ kind, label, percent, resetsAt }) => ({ kind, label, percent, resetsAt })),
+              ...(usage.accounts ? { accounts: usage.accounts } : {}),
+              ...(usage.via ? { via: usage.via } : {}),
             }))
             .sort((a, b) => a.vendor.localeCompare(b.vendor))
   }

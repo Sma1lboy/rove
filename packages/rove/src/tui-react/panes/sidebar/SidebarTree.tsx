@@ -296,7 +296,7 @@ export function SidebarTree(props: SidebarTreeProps) {
       />
       {props.usage ? (
         <box flexShrink={0} paddingTop={1}>
-          <SidebarUsageLines usage={props.usage} width={innerWidth} />
+          <SidebarUsageLines usage={props.usage} width={innerWidth} vendor={props.usageVendor} />
         </box>
       ) : null}
       {props.onOpenSettings || props.onToggleCollapsed ? (
