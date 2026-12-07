@@ -359,7 +359,16 @@ export class AppModel {
       this.tabsReadAt = Date.now()
       const scope = this.tabScope
       this.tabScope = new Set()
-      void this.refreshTabs(scope ? [...scope] : this.tabbedTasks().map((task) => task.id))
+      const ids = scope ? [...scope] : this.tabbedTasks().map((task) => task.id)
+      const open = this.selection.get().taskId
+      const far = new Set(this.remote.get().map((task) => task.id))
+      const rest = ids.filter((id) => id !== open)
+      for (const group of [
+        ids.filter((id) => id === open),
+        rest.filter((id) => !far.has(id)),
+        rest.filter((id) => far.has(id)),
+      ])
+        if (group.length > 0) void this.refreshTabs(group)
     }, delay)
   }
 
