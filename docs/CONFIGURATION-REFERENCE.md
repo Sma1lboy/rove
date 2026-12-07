@@ -295,6 +295,19 @@ Each entry in `providerGateway.providers`:
 
 Store keys with `rove gateway set-key <id>` on macOS (Keychain service `rove-provider-gateway`), or export `ROVE_GATEWAY_KEY_<ID>` in the daemon environment on Linux and Windows. Rove rejects plaintext keys in `state.json`. The gateway translates between Anthropic `/v1/messages` and OpenAI `/v1/chat/completions` when needed, fails over on `429`/`5xx`/timeouts, and passes other `4xx` responses through. See [CLI → gateway](./CLI-COMMANDS.md#gateway).
 
+## MCP server
+
+Opt-in loopback HTTP MCP server inside `rove-daemon`, **disabled by default**. Exposes the live `rove api` registry over `POST /mcp` with Bearer token authentication (`~/.rove/mcp-token`, mode `0600`). Stdio mode (`rove mcp`) runs on demand without using these HTTP settings.
+
+| Key | Values | Default | Effect |
+|---|---|---|---|
+| `mcp.enabled` | boolean | `false` | Start loopback HTTP MCP server |
+| `mcp.host` | `"127.0.0.1"` \| `"::1"` | `"127.0.0.1"` | Loopback bind address |
+| `mcp.port` | integer `0`–`65535` | `7879` | Listening port (`0` picks an ephemeral port) |
+| `mcp.mode` | `"full"` \| `"standard"` \| `"readonly"` | `"full"` | Tool permission tier (`full` includes destructive verbs; `standard` blocks them; `readonly` allows reads only) |
+
+Manage via `rove mcp enable|disable|status|token|config` or **Settings → Connectors → Messaging → MCP server**. See [MCP server](./MCP.md).
+
 ## Machines
 
 `machines` maps aliases to SSH hosts and E2B sandboxes. Manage entries with `rove machine` rather than by hand ([Machines](./MACHINES.md)).

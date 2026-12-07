@@ -8,6 +8,7 @@ export const TOP_LEVEL_SUBCOMMANDS = [
   "api",
   "daemon",
   "gateway",
+  "mcp",
   "machine",
   "weixin",
   "lark",
@@ -26,6 +27,7 @@ export const TOP_LEVEL_SUBCOMMANDS = [
 export type VerbedSubcommand =
   | "daemon"
   | "gateway"
+  | "mcp"
   | "machine"
   | "plugin"
   | "repo"
@@ -38,6 +40,7 @@ export type VerbedSubcommand =
 export const SUBCOMMAND_VERBS: Readonly<Record<VerbedSubcommand, readonly string[]>> = {
   daemon: ["status", "start", "stop", "restart", "relay", "autostart"],
   gateway: ["status", "enable", "disable", "list", "add", "remove", "set-key", "delete-key", "reset-cooldown"],
+  mcp: ["serve", "status", "enable", "disable", "token", "config", "tools"],
   machine: [
     "add",
     "doctor",

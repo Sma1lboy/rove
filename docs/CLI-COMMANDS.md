@@ -31,7 +31,7 @@ rove completions zsh --path             # print pre-generated file path
 source <(rove completions zsh)          # generate dynamically
 ```
 
-Completes top-level commands and subcommand verbs (`api`, `daemon`, `gateway`, `machine`, `plugin`, `repo`, `skill`, `theme`, `weixin`, `lark`, `inbox`). Re-run after upgrading Rove to pick up new verbs.
+Completes top-level commands and subcommand verbs (`api`, `daemon`, `gateway`, `mcp`, `machine`, `plugin`, `repo`, `skill`, `theme`, `weixin`, `lark`, `inbox`). Re-run after upgrading Rove to pick up new verbs.
 
 ## export
 
@@ -67,6 +67,23 @@ rove gateway reset-cooldown [id]
 ```
 
 `set-key` stores the key in macOS Keychain via hidden prompt or `--stdin`. On Linux and Windows it prints the environment variable to export for the daemon.
+
+## mcp
+
+Opt-in MCP server that exposes `rove api` to external clients without shell access ([MCP server](./MCP.md)):
+
+```bash
+rove mcp                                                       # run stdio MCP server (full mode)
+rove mcp serve [--mode readonly|standard|full] [--readonly] [--allow-destructive]
+rove mcp status [--json]
+rove mcp enable [--port 7879] [--host 127.0.0.1] [--mode readonly|standard|full]
+rove mcp disable
+rove mcp token [--rotate] [--json]
+rove mcp config [--client claude-desktop|cursor|codex|claude-code|generic] [--transport stdio|http] [--show-token]
+rove mcp tools [--mode readonly|standard|full] [--json]
+```
+
+Disabled by default. Distinct from `rove machine mcp`, which forwards remote machines' MCP servers locally.
 
 ## theme
 

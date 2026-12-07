@@ -6,6 +6,7 @@ import { parseFeedbackArgs } from "../../src/cli/feedback-cmd.ts"
 import { runGatewaySubcommand } from "../../src/cli/gateway-cmd.ts"
 import { runInboxSubcommand } from "../../src/cli/inbox-cmd.ts"
 import { runMachineSubcommand } from "../../src/cli/machine-cmd.ts"
+import { runMcpSubcommand } from "../../src/cli/mcp-cmd.ts"
 import { runRepoSubcommand } from "../../src/cli/repo-cmd.ts"
 import { runSkillSubcommand } from "../../src/cli/skill-cmd.ts"
 import { runThemeSubcommand } from "../../src/cli/theme.ts"
@@ -41,6 +42,10 @@ describe("CLI verb --help, =value, and exit-code consistency", () => {
     await runMachineSubcommand(["add", "--help"])
     await runInboxSubcommand(["token", "--help"])
     await runGatewaySubcommand(["add", "--help"], {
+      stdout: { write: () => true },
+      stderr: { write: () => true },
+    })
+    await runMcpSubcommand(["enable", "--help"], {
       stdout: { write: () => true },
       stderr: { write: () => true },
     })

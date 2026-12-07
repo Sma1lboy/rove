@@ -182,6 +182,7 @@ const MODULES = [
             ],
           },
           ["LARK.md", "rove/lark"],
+          ["MCP.md", "rove/mcp"],
         ],
       },
       {

@@ -201,6 +201,12 @@
     "./gateway/router": "./src/gateway/router.ts",
     "./gateway/server": "./src/gateway/server.ts",
     "./gateway/controller": "./src/gateway/controller.ts",
+    "./mcp/types": "./src/mcp/types.ts",
+    "./mcp/config": "./src/mcp/config.ts",
+    "./mcp/token": "./src/mcp/token.ts",
+    "./mcp/server": "./src/mcp/server.ts",
+    "./mcp/controller": "./src/mcp/controller.ts",
+    "./daemon/handlers-mcp": "./src/daemon/handlers-mcp.ts",
     "./daemon/serialized-task-shape": "./src/daemon/serialized-task-shape.ts"
   },
   "scripts": {

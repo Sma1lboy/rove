@@ -4,7 +4,7 @@
 
 ![A rove api call parses flags in the CLI, invokes rove-daemon over daemon.sock, and returns JSON on stdout with exit 0 or an error object on stderr](assets/reference/api-call-flow.svg)
 
-Run `rove api schema` (or `rove api schema --verb <name>`) for the live machine-readable spec, and `rove skill install` to teach an agent this surface. For non-API commands, see [CLI reference](./CLI.md).
+Run `rove api schema` (or `rove api schema --verb <name>`) for the live machine-readable spec, and `rove skill install` to teach an agent this surface. External clients without shell access can use the opt-in [MCP server](./MCP.md) (`rove mcp`), which exposes the same registry. For non-API commands, see [CLI reference](./CLI.md).
 
 ## One contract, three transports
 

@@ -6,6 +6,7 @@ import { ChatConnectors } from "./settings-chat-connectors.tsx"
 import { GithubCard, MachinesConnector } from "./settings-connectors.tsx"
 import { E2bConnector } from "./settings-e2b-connector.tsx"
 import { InboxConnector } from "./settings-inbox-connector.tsx"
+import { McpConnector } from "./settings-mcp-connector.tsx"
 import { PhoneConnector } from "./settings-phone-connector.tsx"
 import { useStore } from "./store.ts"
 import { connectorFocus } from "./ui.ts"
@@ -23,12 +24,12 @@ import { Tabs } from "./ui/tabs.tsx"
 
 const FLASH_MS = 1800
 
-type ConnectorId = "github" | "e2b" | "chat" | "phone" | "inbox" | "machines"
+type ConnectorId = "github" | "e2b" | "chat" | "phone" | "inbox" | "mcp" | "machines"
 type GroupId = "accounts" | "messaging" | "devices"
 
 const GROUPS: readonly { id: GroupId; items: readonly ConnectorId[] }[] = [
   { id: "accounts", items: ["github", "e2b"] },
-  { id: "messaging", items: ["chat", "inbox"] },
+  { id: "messaging", items: ["chat", "inbox", "mcp"] },
   { id: "devices", items: ["machines", "phone"] },
 ]
 
@@ -39,6 +40,7 @@ const BODY: Readonly<Record<ConnectorId, (model: AppModel) => ReactNode>> = {
   phone: (m) => <PhoneConnector model={m} />,
   machines: (m) => <MachinesConnector model={m} />,
   inbox: (m) => <InboxConnector model={m} />,
+  mcp: (m) => <McpConnector model={m} />,
 }
 
 const groupOf = (id: string): GroupId | undefined => GROUPS.find((g) => g.items.some((item) => item === id))?.id
