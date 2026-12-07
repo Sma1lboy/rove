@@ -80,7 +80,30 @@ function remember(taskId: string, state: TranscriptState): void {
   if (seen.size > SEEN_KEPT) seen.delete(seen.keys().next().value as string)
 }
 
-const firstState = (taskId: string): TranscriptState => seen.get(taskId) ?? { kind: "loading" }
+const LAST_KEY = "rove.web.transcript"
+
+function keepReply(taskId: string, reply: ReadReply): void {
+  try {
+    sessionStorage.setItem(LAST_KEY, JSON.stringify({ taskId, reply }))
+  } catch {}
+}
+
+function readyFrom(reply: ReadReply): TranscriptState | null {
+  if (reply.source === "terminal" || !reply.history) return null
+  const transcript = addPage(EMPTY, reply.history.messages ?? [], reply.history.firstIndex ?? 0)
+  return { kind: "ready", transcript, cursor: reply.cursor ?? null, older: reply.olderCursor ?? null }
+}
+
+function keptState(taskId: string): TranscriptState | null {
+  try {
+    const kept = JSON.parse(sessionStorage.getItem(LAST_KEY) ?? "null") as { taskId?: string; reply?: ReadReply } | null
+    return kept?.taskId === taskId && kept.reply ? readyFrom(kept.reply) : null
+  } catch {
+    return null
+  }
+}
+
+const firstState = (taskId: string): TranscriptState => seen.get(taskId) ?? keptState(taskId) ?? { kind: "loading" }
 
 export function useTranscript(model: AppModel, taskId: string, active = true): TranscriptLoader {
   const [state, setState] = useState<TranscriptState>(() => firstState(taskId))
@@ -103,18 +126,15 @@ export function useTranscript(model: AppModel, taskId: string, active = true): T
     try {
       const reply = await read({})
       if (mine !== turn.current) return
-      if (reply.source === "terminal" || !reply.history) {
-        setState({ kind: "terminal", tail: reply.terminal?.tail ?? [] })
-        return
-      }
-      const transcript = addPage(EMPTY, reply.history.messages ?? [], reply.history.firstIndex ?? 0)
-      setState({ kind: "ready", transcript, cursor: reply.cursor ?? null, older: reply.olderCursor ?? null })
+      const ready = readyFrom(reply)
+      if (ready) keepReply(taskId, reply)
+      setState(ready ?? { kind: "terminal", tail: reply.terminal?.tail ?? [] })
     } catch (err) {
       if (mine === turn.current) setState({ kind: "error", message: errorText(err) })
     } finally {
       if (mine === turn.current) busy.current = false
     }
-  }, [read])
+  }, [read, taskId])
 
   useEffect(() => {
     setState(firstState(taskId))
