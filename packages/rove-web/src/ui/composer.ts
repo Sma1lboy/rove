@@ -57,8 +57,15 @@ export const chipWrap = (yields: ChipYield = false): string => {
   }
   return `group/chip relative inline-flex ${CHIP_FLOOR} narrow:shrink-0`
 }
-export const popClass = (leaving = false): string =>
-  `absolute bottom-[calc(100%+6px)] left-0 z-20 flex max-h-[min(50vh,420px)] w-max max-w-[min(52ch,calc(100vw-16px))] min-w-[min(34ch,calc(100vw-16px))] origin-bottom-left flex-col overflow-hidden rounded-md border-hairline border-line-active bg-float shadow-popover group-[&]/end:group-last-of-type/chip:right-0 group-[&]/end:group-last-of-type/chip:left-auto group-[&]/end:group-last-of-type/chip:origin-bottom-right ${
+export const popClass = (
+  leaving = false,
+  o: { readonly align?: "start" | "end"; readonly sans?: boolean } = {},
+): string =>
+  `fixed top-0 left-0 z-30 flex max-h-[min(50vh,420px)] w-max max-w-[min(52ch,calc(100vw-16px))] min-w-[min(34ch,calc(100vw-16px))] flex-col overflow-hidden rounded-md border-hairline border-line-active bg-float shadow-popover ${
+    o.sans
+      ? "font-sans text-body leading-[1.4]"
+      : "font-mono text-meta leading-[1.5] font-normal not-italic normal-nums"
+  } ${o.align === "end" ? "origin-bottom-right" : "origin-bottom-left"} ${
     leaving ? "pointer-events-none motion-safe:animate-pop-out" : "motion-safe:animate-pop-in"
   }`
 export const POP = popClass(false)
