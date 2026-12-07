@@ -36,6 +36,7 @@ const TASK: Task = {
 interface RowOpts {
   readonly active?: boolean
   readonly viewed?: boolean
+  readonly autoResumes?: boolean
   readonly transcript?: { readonly mtimeMs: number }
 }
 
@@ -65,6 +66,7 @@ function harness(opts: { staleMs?: number; probe?: ActivityLivenessProbe } = {})
       const status = tabStatus({
         ...(activity ? { activity: { state: activity.state, at: activity.at } } : {}),
         ...(activity?.state === "turn_complete" ? { pending: { state: "turn_complete", at: activity.at } } : {}),
+        ...(o.autoResumes ? { autoResumes: true } : {}),
         viewed: o.viewed === true,
       })
       const view = buildSidebarRowView({
@@ -173,7 +175,19 @@ describe("golden: session events → sidebar running state", () => {
 
     const limited = track(harness())
     limited.registry.report(TASK_ID, "turn-failed", { failure: "rate_limit" }, "tab-1")
-    expect(limited.row("tab-1")).toMatchObject({ loading: false, glyph: "!", tone: "warning" })
+    expect(limited.row("tab-1")).toMatchObject({
+      activity: expect.objectContaining({ state: "rate_limited" }),
+      loading: false,
+      glyph: "!",
+      tone: "error",
+    })
+    expect(limited.row("tab-1", { autoResumes: true })).toMatchObject({
+      loading: false,
+      glyph: "◷",
+      tone: "textMuted",
+    })
+    expect(limited.registry.debugSnapshot().tasks[TASK_ID]?.lapseArmed).toBe(false)
+    expect(limited.registry.debugSnapshot().tabs[TASK_ID]?.["tab-1"]?.lapseArmed).toBe(false)
 
     const errored = track(harness())
     errored.registry.report(TASK_ID, "turn-failed", { failure: "other" }, "tab-1")
