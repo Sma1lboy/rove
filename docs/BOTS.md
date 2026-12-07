@@ -31,7 +31,7 @@ rove api send --task-id <task id> --prompt "what is waiting on me today?"
 
 A new bot runs Claude Code without its terminal screen. Rove starts your installed `claude` through the Claude Agent SDK and gets the conversation as data: each piece of the reply as it is written, each tool call, each permission question. Chat draws from that, so a reply appears word by word and does not jump when the terminal redraws. Your login, settings, hooks, skills and `CLAUDE.md` are the ones `claude` already uses. The engine is listed as **Claude (headless)**.
 
-In Chat, the mode chip switches between Ask first, Accept edits, Plan and Auto, Stop interrupts the turn, and a permission question or a question from the bot shows as a card with its choices. The bot's terminal tab shows the same conversation as plain text; you can type there too, `Esc` interrupts, and a number answers a question.
+A bot starts in Bypass permissions, so it does not stop to ask before running a tool. In Chat, the mode chip switches it to Ask first, Accept edits, Plan or Auto, Stop interrupts the turn, and a permission question or a question from the bot shows as a card with its choices. The bot's terminal tab shows the same conversation as plain text; you can type there too, `Esc` interrupts, and a number answers a question.
 
 `--engine` on `create` picks another engine: `--engine claude` for Claude Code in its usual terminal, `--engine codex` for Codex. Those bots use the Chat every other session uses, which reads the engine's terminal.
 

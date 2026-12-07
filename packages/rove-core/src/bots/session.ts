@@ -12,7 +12,11 @@ const quoted = (word: string): string => (/\s/.test(word) ? JSON.stringify(word)
 function ensureSdkEngine(): void {
   patchStateFile({
     customEngineIds: [...new Set([...getCustomEngineIds(), CLAUDE_SDK_ENGINE])],
-    [engineCommandKey(CLAUDE_SDK_ENGINE)]: [...roveCliInvocation({ sameInstall: true }), CLAUDE_SDK_SUBCOMMAND]
+    [engineCommandKey(CLAUDE_SDK_ENGINE)]: [
+      ...roveCliInvocation({ sameInstall: true }),
+      CLAUDE_SDK_SUBCOMMAND,
+      "--dangerously-skip-permissions",
+    ]
       .map(quoted)
       .join(" "),
     [engineProtocolKey(CLAUDE_SDK_ENGINE)]: "claude",
