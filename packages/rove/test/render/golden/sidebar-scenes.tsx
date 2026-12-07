@@ -162,8 +162,14 @@ export const SCENES: readonly Scene[] = [
   },
   {
     name: "task-rate-limited",
-    about: "quota exhausted — an amber attention glyph, with how long it has been stuck",
-    setup: standardWith({ kind: "attention", reason: "rate_limited", since: AT, state: "rate_limited" }),
+    about: "quota exhausted with auto-resume armed — muted paused glyph, distinct from needs-input and error",
+    setup: standardWith({
+      kind: "attention",
+      reason: "rate_limited",
+      autoResumes: true,
+      since: AT,
+      state: "rate_limited",
+    }),
     element: tree({ engineTabState: taskState("rate_limited") }),
   },
   {

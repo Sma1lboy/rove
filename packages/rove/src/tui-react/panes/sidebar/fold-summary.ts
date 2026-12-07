@@ -28,12 +28,17 @@ export function mostUrgentStatus(map: RowStatusMap, taskIds: readonly string[]):
 export function useMostUrgentStatus(taskIds: readonly string[], enabled: boolean): RowStatus | undefined {
   const read = (): string => {
     const status = enabled ? mostUrgentStatus(rowStatusCell.get(), taskIds) : undefined
-    return status ? `${status.kind}|${status.reason ?? ""}` : ""
+    return status ? `${status.kind}|${status.reason ?? ""}|${status.autoResumes ? "1" : ""}` : ""
   }
   const key = useSyncExternalStore(enabled ? rowStatusCell.subscribe : NO_SUBSCRIBE, read, read)
   return useMemo((): RowStatus | undefined => {
     if (key === "") return undefined
-    const [kind, reason] = key.split("|")
-    return { kind: kind as RowStatusKind, since: 0, ...(reason ? { reason: reason as RowStatusReason } : {}) }
+    const [kind, reason, autoResumes] = key.split("|")
+    return {
+      kind: kind as RowStatusKind,
+      since: 0,
+      ...(reason ? { reason: reason as RowStatusReason } : {}),
+      ...(autoResumes === "1" ? { autoResumes: true } : {}),
+    }
   }, [key])
 }

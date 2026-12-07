@@ -10,6 +10,7 @@ export interface RowStatus {
   readonly reason?: RowStatusReason
   readonly since: number
   readonly state?: TaskActivityState
+  readonly autoResumes?: boolean
 }
 
 export interface TabStatus extends RowStatus {
@@ -31,6 +32,7 @@ export interface TabStatusInput {
   readonly handledAt?: number
   readonly session?: { readonly alive: boolean; readonly restored: boolean }
   readonly engine?: string
+  readonly autoResumes?: boolean
 }
 
 const ATTENTION_STATES: ReadonlySet<string> = new Set(["rate_limited", "error", "dead"])
@@ -48,7 +50,14 @@ export function tabStatus(input: TabStatusInput): TabStatus {
     return { kind: "attention", reason: "restored", since: input.pending.at, ...session }
   }
   if (a && ATTENTION_STATES.has(a.state) && !handled) {
-    return { kind: "attention", reason: a.state as RowStatusReason, since: a.at, state: a.state, ...session }
+    return {
+      kind: "attention",
+      reason: a.state as RowStatusReason,
+      since: a.at,
+      state: a.state,
+      ...(a.state === "rate_limited" && input.autoResumes ? { autoResumes: true } : {}),
+      ...session,
+    }
   }
   if (a?.state === "running") return { kind: "running", since: a.at, state: a.state, ...session }
   if (a?.state === "permission_needed" && !handled) {
@@ -75,13 +84,15 @@ export function taskStatus(
   for (const status of [...Object.values(tabs), ...(extra.tabless ? [extra.tabless] : [])]) {
     const better =
       STATUS_PRIORITY[status.kind] < STATUS_PRIORITY[best.kind] ||
-      (status.kind === best.kind && status.since > best.since)
+      (status.kind === best.kind &&
+        (Boolean(best.autoResumes) !== Boolean(status.autoResumes) ? !status.autoResumes : status.since > best.since))
     if (better)
       best = {
         kind: status.kind,
         since: status.since,
         ...(status.reason ? { reason: status.reason } : {}),
         ...(status.state ? { state: status.state } : {}),
+        ...(status.autoResumes ? { autoResumes: true } : {}),
       }
   }
   return best

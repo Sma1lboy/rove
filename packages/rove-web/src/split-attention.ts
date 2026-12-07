@@ -93,7 +93,7 @@ export function classifyLiveAlert(
   } else if (s?.state === "error" || s?.reason === "error") {
     candidates.push({ kind: "error", since: s.since || input.attentionAt || 0 })
   } else if (s?.state === "rate_limited" || s?.reason === "rate_limited") {
-    candidates.push({ kind: "rate_limited", since: s.since || input.attentionAt || 0 })
+    candidates.push({ kind: s.autoResumes ? "rate_limited" : "error", since: s.since || input.attentionAt || 0 })
   } else if (s?.kind === "unseen") {
     candidates.push({ kind: "completed", since: s.since || input.attentionAt || 0 })
   }

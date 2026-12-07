@@ -222,8 +222,11 @@ export class RowStatusStore {
     for (const item of this.inbox) {
       if (item.taskId !== null) pending.set(episodeKey(item), { state: item.state, at: item.at })
     }
+    const now = this.now()
     const next: Record<string, TaskStatus> = {}
     for (const task of this.tasks) {
+      const resumeAt = task.quotaResume?.resumeAt ? Date.parse(task.quotaResume.resumeAt) : Number.NaN
+      const autoResumes = Number.isFinite(resumeAt) && resumeAt > now
       const alias = task.ptyAlias
       const tabIds = new Set<string>()
       for (const key of [...this.tabActivity.keys(), ...this.sessions.keys(), ...pending.keys()]) {
@@ -248,6 +251,7 @@ export class RowStatusStore {
           handledAt: this.handledAt(key),
           ...(session ? { session } : {}),
           ...(this.engines.has(key) ? { engine: this.engines.get(key) } : {}),
+          ...(autoResumes ? { autoResumes: true } : {}),
         })
       }
       const tablessActivity = this.taskActivity.get(task.id)
@@ -256,7 +260,12 @@ export class RowStatusStore {
         tablessPending && !this.isViewed(task.id, null) && tablessPending.state === "turn_complete"
           ? { kind: "unseen", since: tablessPending.at }
           : tablessActivity
-            ? tabStatus({ activity: tablessActivity, viewed: false, handledAt: this.handledAt(`${task.id}::`) })
+            ? tabStatus({
+                activity: tablessActivity,
+                viewed: false,
+                handledAt: this.handledAt(`${task.id}::`),
+                ...(autoResumes ? { autoResumes: true } : {}),
+              })
             : undefined
       const deletion = task.deletion
       const job = this.jobs.get(task.id)

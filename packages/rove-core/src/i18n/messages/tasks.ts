@@ -158,6 +158,7 @@ export const en = {
   look: {
     working: "working",
     waiting: "needs you",
+    paused: "paused",
     error: "error",
     done: "turn done",
     idle: "idle",
@@ -348,6 +349,7 @@ export const zh: typeof en = {
   look: {
     working: "运行中",
     waiting: "等你处理",
+    paused: "限流暂停",
     error: "出错",
     done: "这轮完成",
     idle: "空闲",

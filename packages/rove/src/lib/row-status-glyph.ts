@@ -6,6 +6,7 @@ export interface RowGlyphSet {
   readonly unseen: string
   readonly needsInput: string
   readonly attention: string
+  readonly rateLimited?: string
 }
 
 export type RowTone = "accent" | "warning" | "error" | "muted"
@@ -25,7 +26,7 @@ export function rowStatusTone(status: RowStatus | undefined): RowTone {
     case "needs-input":
       return "warning"
     case "attention":
-      return status.reason === "rate_limited" ? "warning" : "error"
+      return status.reason === "rate_limited" && status.autoResumes ? "muted" : "error"
     default:
       return "muted"
   }
@@ -40,7 +41,14 @@ export function rowStatusGlyph(status: RowStatus | undefined, glyphs: RowGlyphSe
     case "needs-input":
       return { glyph: glyphs.needsInput, tone, spinning: false }
     case "attention":
-      return { glyph: glyphs.attention, tone, spinning: false }
+      return {
+        glyph:
+          status.reason === "rate_limited" && status.autoResumes && glyphs.rateLimited
+            ? glyphs.rateLimited
+            : glyphs.attention,
+        tone,
+        spinning: false,
+      }
     case "unseen":
       return { glyph: glyphs.unseen, tone, spinning: false }
     default:

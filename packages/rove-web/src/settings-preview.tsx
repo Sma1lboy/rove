@@ -22,6 +22,10 @@ const SAMPLES: readonly { readonly label: string; readonly status: RowStatus }[]
   { label: "settings.appearance.previewDone", status: { kind: "unseen", since: 0 } },
   { label: "settings.appearance.previewIdle", status: { kind: "idle", since: 0 } },
   { label: "settings.appearance.previewWaiting", status: { kind: "needs-input", since: 0 } },
+  {
+    label: "settings.appearance.previewPaused",
+    status: { kind: "attention", reason: "rate_limited", autoResumes: true, since: 0 },
+  },
   { label: "settings.appearance.previewBroken", status: { kind: "attention", reason: "error", since: 0 } },
 ]
 

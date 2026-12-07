@@ -22,7 +22,7 @@ function lattice(count: number) {
   return made
 }
 
-const PACE: Record<DotLook, number> = { idle: 0.35, waiting: 0.8, working: 1.5, done: 0.15, error: 0.2 }
+const PACE: Record<DotLook, number> = { idle: 0.35, paused: 0.25, waiting: 0.8, working: 1.5, done: 0.15, error: 0.2 }
 const SHADES = 16
 const DARK = 0.2
 
@@ -33,6 +33,7 @@ export function orbMoves(look: DotLook): boolean {
 function moonPhase(look: DotLook, t: number): number {
   if (look === "working") return 0.6 + t * 2.1
   if (look === "waiting") return 0.3 + 0.28 * Math.sin(t * 2.6)
+  if (look === "paused") return 1.57
   if (look === "idle") return 1.95 + 0.14 * Math.sin(t * 0.55)
   return 0
 }

@@ -1,6 +1,8 @@
-export type DotLook = "working" | "waiting" | "error" | "done" | "idle"
+export type DotLook = "working" | "waiting" | "paused" | "error" | "done" | "idle"
 
-export function dotLook(status: { readonly kind: string; readonly reason?: string } | undefined): DotLook {
+export function dotLook(
+  status: { readonly kind: string; readonly reason?: string; readonly autoResumes?: boolean } | undefined,
+): DotLook {
   switch (status?.kind) {
     case "busy":
     case "running":
@@ -8,7 +10,7 @@ export function dotLook(status: { readonly kind: string; readonly reason?: strin
     case "needs-input":
       return "waiting"
     case "attention":
-      return status.reason === "rate_limited" ? "waiting" : "error"
+      return status.reason === "rate_limited" && status.autoResumes ? "paused" : "error"
     case "unseen":
       return "done"
     default:
@@ -17,6 +19,7 @@ export function dotLook(status: { readonly kind: string; readonly reason?: strin
 }
 
 export const DOT_SHAPE = {
+  paused: [0, 3, 6, 2, 5, 8],
   error: [0, 4, 8, 2, 6],
   done: [3, 7, 5, 2],
   idle: [1, 2, 5, 8, 7, 6, 3, 0],
@@ -39,6 +42,7 @@ const FADE = 2
 const STAGGER = 1
 
 const SHAPE: Partial<Record<DotLook, { readonly dots: readonly number[]; readonly bright: number }>> = {
+  paused: { dots: DOT_SHAPE.paused, bright: 1 },
   error: { dots: DOT_SHAPE.error, bright: 1 },
   done: { dots: DOT_SHAPE.done, bright: 1 },
   idle: { dots: DOT_SHAPE.idle, bright: 0.6 },

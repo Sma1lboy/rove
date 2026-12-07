@@ -31,13 +31,13 @@ export function EngineIcon(props: {
   const CELL = props.large ? LARGE : SMALL
   if (props.blank) return <span className={CELL} aria-hidden="true" />
   const look = props.status?.look
-  if (look === "waiting" || look === "error") {
+  if (look === "waiting" || look === "paused" || look === "error") {
     return (
       <span
         className={`${CELL} text-center font-mono text-meta leading-4 font-semibold ${TONE_CLASS[props.status?.tone ?? "muted"]}`}
         aria-hidden="true"
       >
-        {look === "waiting" ? "?" : "!"}
+        {look === "waiting" ? "?" : look === "paused" ? "‖" : "!"}
       </span>
     )
   }

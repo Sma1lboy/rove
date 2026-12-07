@@ -7,11 +7,22 @@ import { notifyTurns } from "../../src/tui-react/workspace/use-tab-turn-state"
 
 const SESSION = { alive: true, restored: false, tracked: true } as const
 
-const attention = (reason: TabStatus["reason"]): TabStatus => ({ kind: "attention", reason, since: 1, ...SESSION })
+const attention = (reason: TabStatus["reason"], autoResumes?: boolean): TabStatus => ({
+  kind: "attention",
+  reason,
+  ...(autoResumes ? { autoResumes: true } : {}),
+  since: 1,
+  ...SESSION,
+})
 
 describe("tab strip status agrees with the sidebar rail", () => {
-  it("draws a rate limit amber and an error or dead engine red", () => {
-    expect(rowStatusGlyph(attention("rate_limited"), DEFAULT_GLYPHS).tone).toBe("warning")
+  it("draws an auto-resuming rate limit muted and an unscheduled rate limit, error or dead engine red", () => {
+    expect(rowStatusGlyph(attention("rate_limited", true), DEFAULT_GLYPHS)).toEqual({
+      glyph: DEFAULT_GLYPHS.rateLimited,
+      tone: "muted",
+      spinning: false,
+    })
+    expect(rowStatusGlyph(attention("rate_limited"), DEFAULT_GLYPHS).tone).toBe("error")
     expect(rowStatusGlyph(attention("error"), DEFAULT_GLYPHS).tone).toBe("error")
     expect(rowStatusGlyph(attention("dead"), DEFAULT_GLYPHS).tone).toBe("error")
   })
