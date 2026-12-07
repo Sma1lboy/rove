@@ -1,6 +1,6 @@
 import { useState } from "react"
 import { BotAvatar } from "./bot-avatar.tsx"
-import { BotLookPicker } from "./bot-look.tsx"
+import { BotLookPicker, FIRST_LOOK } from "./bot-look.tsx"
 import { BOT_WAKE, type BotLook, isBot, loadBotFace } from "./bots.ts"
 import { DialogActions, DialogShell, useSubmit } from "./dialogs.tsx"
 import { t } from "./i18n/index.ts"
@@ -8,7 +8,7 @@ import type { AppModel } from "./model.ts"
 import { launchPanel } from "./panel-state.ts"
 import { useStore } from "./store.ts"
 import { dialog } from "./ui.ts"
-import { BOT_AVATAR_NEW, BOT_AVATAR_ROW, BOT_CARD, BOT_ROW_SUB, BOT_ROW_TEXT } from "./ui/bot.ts"
+import { BOT_AVATAR_NEW, BOT_FIRST, BOT_ROW_SUB } from "./ui/bot.ts"
 import { Button } from "./ui/button.tsx"
 import { DIALOG_BODY } from "./ui/overlay.ts"
 import { INPUT } from "./ui/text.ts"
@@ -18,7 +18,8 @@ const ROVE_HOME = /[\\/]bots[\\/]rove$/
 function NewBotDialog({ model }: { model: AppModel }) {
   const hasRove = (useStore(model.tasks)?.tasks ?? []).some((task) => isBot(task) && ROVE_HOME.test(task.repo))
   const [name, setName] = useState("")
-  const [look, setLook] = useState<BotLook | null>(null)
+  const [first, setFirst] = useState(!hasRove)
+  const [look, setLook] = useState<BotLook | null>(FIRST_LOOK)
   const { busy, error, submit } = useSubmit()
   const create = (args: Record<string, unknown>, wake: string) =>
     submit(async () => {
@@ -30,6 +31,29 @@ function NewBotDialog({ model }: { model: AppModel }) {
       launchPanel(taskId, "bot")
       model.selectWhenListed(taskId)
     })
+  if (first)
+    return (
+      <DialogShell title={t("bots.first")}>
+        <form
+          className={DIALOG_BODY}
+          onSubmit={(e) => {
+            e.preventDefault()
+            if (!busy) void create({ template: "rove" }, t("bots.wakeRove"))
+          }}
+        >
+          <BotAvatar task={{ repo: "rove" }} className={BOT_AVATAR_NEW} />
+          <p className={BOT_FIRST}>
+            Rove
+            <span className={BOT_ROW_SUB}>{t("bots.roveHint")}</span>
+          </p>
+          <Button variant="link" className="self-center" disabled={busy} onClick={() => setFirst(false)}>
+            {t("bots.other")}
+          </Button>
+          {error && <p className="text-error">{error}</p>}
+          <DialogActions busy={busy} submitLabel={t("bots.use")} />
+        </form>
+      </DialogShell>
+    )
   return (
     <DialogShell title={t("bots.fresh")}>
       <form
@@ -55,18 +79,6 @@ function NewBotDialog({ model }: { model: AppModel }) {
           onChange={(e) => setName(e.target.value)}
         />
         <BotLookPicker look={look} onChange={setLook} />
-        {!hasRove && (
-          <div className={BOT_CARD}>
-            <BotAvatar task={{ repo: "rove" }} className={BOT_AVATAR_ROW} />
-            <span className={BOT_ROW_TEXT}>
-              Rove
-              <span className={BOT_ROW_SUB}>{t("bots.roveHint")}</span>
-            </span>
-            <Button disabled={busy} onClick={() => void create({ template: "rove" }, t("bots.wakeRove"))}>
-              {t("bots.use")}
-            </Button>
-          </div>
-        )}
         {error && <p className="text-error">{error}</p>}
         <DialogActions busy={busy || !name.trim()} submitLabel={t("bots.create")} />
       </form>
