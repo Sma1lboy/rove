@@ -1,10 +1,10 @@
-import { HEADLESS_SUBCOMMAND } from "./headless/live.ts"
 import { randomUUID } from "node:crypto"
 import { getCustomEngineIds, getPersistedString } from "@sma1lboy/rove-core/state/repos.ts"
 import { BUILTIN_VENDORS, type VendorId, isBuiltinVendor } from "@sma1lboy/rove-core/types/vendor.ts"
 import { ACP_PROTOCOL } from "./acp-local/adapter.ts"
 import { type EngineSpec, engineSpec, isContribEngine } from "./engine-spec.ts"
 import { vendorFromArgv } from "./foreground.ts"
+import { HEADLESS_SUBCOMMAND } from "./headless/live.ts"
 import {
   defaultEngineCommand,
   engineCommandKey,

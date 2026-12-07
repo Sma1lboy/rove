@@ -56,7 +56,7 @@ test("bots.create makes a bot from a name and a purpose, opens its session and g
     chatDeps.claude = async () => "/bin/claude"
     expect(await create({ name: "Scout", prompt: "Watch my pull requests.", hello: "hi" })).toEqual({ taskId: "T-NEW" })
     expect(readBotFile("scout", "SOUL.md")).toContain("## What I am for\n\nWatch my pull requests.")
-    expect(getBot("scout")).toMatchObject({ engine: "claude-sdk", taskId: "T-NEW" })
+    expect(getBot("scout")).toMatchObject({ engine: "claude", taskId: "T-NEW" })
 
     expect(await create({ template: "rove", hello: "hi" })).toEqual({ taskId: "T-NEW" })
     expect(readBotFile("rove", "SOUL.md")).toContain("rove api list")

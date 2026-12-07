@@ -68,7 +68,7 @@ export function useLiveChat(o: {
     const texts = [unsettled(headless, entries), headless.text].filter((text) => text !== "")
     return {
       live: headless.working || headless.ask !== null,
-      screen: headless,
+      screen: texts.length > 0 ? headless : null,
       from: null,
       thread: (
         <>

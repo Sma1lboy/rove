@@ -31,7 +31,9 @@ function dropLegacyEngines(): void {
   patchStateFile({
     customEngineIds: ids.filter((id) => !isLegacy(id)),
     ...Object.fromEntries(
-      legacy.flatMap((id) => [engineCommandKey(id), engineProtocolKey(id), engineNameKey(id)].map((k) => [k, undefined])),
+      legacy.flatMap((id) =>
+        [engineCommandKey(id), engineProtocolKey(id), engineNameKey(id)].map((k) => [k, undefined]),
+      ),
     ),
   })
 }

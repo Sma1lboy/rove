@@ -3,8 +3,11 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { invokeVerb } from "@sma1lboy/rove-api/cli/api-cmd.ts"
 import { BOT_WAKE, botDeps } from "@sma1lboy/rove-api/cli/api/handlers-bots.ts"
-import { botHome } from "@sma1lboy/rove-core/bots/store.ts"
+import { ensureBotSession } from "@sma1lboy/rove-core/bots/session.ts"
+import { botHome, createBot, getBot, updateBot } from "@sma1lboy/rove-core/bots/store.ts"
 import type { DaemonRpc } from "@sma1lboy/rove-core/client/daemon-session.ts"
+import { getCustomEngineIds } from "@sma1lboy/rove-core/state/repos.ts"
+import { patchStateFile } from "@sma1lboy/rove-core/state/store.ts"
 import { afterEach, beforeEach, expect, it } from "vitest"
 
 let home: string
@@ -55,3 +58,27 @@ it("--no-hello sends nothing, and a taken id is refused", async () => {
   expect(sent).toEqual([])
   await expect(invokeVerb("bot-create", ["--name", "Butler"], { client })).rejects.toMatchObject({ code: "BAD_BOT" })
 })
+
+it("a bot from the old claude-sdk engines keeps its session and moves to headless Claude", async () => {
+  patchStateFile({ customEngineIds: ["claude-sdk", "claude-sdk-claudecpa", "mine"] })
+  createBot({ name: "Old", engine: "claude-sdk-claudecpa", cli: "rove" })
+  updateBot("old", { taskId: "T-OLD" })
+  const asked: [string, Record<string, unknown>][] = []
+  const old = {
+    request: async (name: string, payload: Record<string, unknown>) => {
+      asked.push([name, payload])
+      return name === "task.list" ? { tasks: [{ id: "T-OLD", vendor: "claude-sdk-claudecpa" }] } : {}
+    },
+  } as unknown as DaemonRpc
+  expect(await ensureBotSession(old, getBot("old") ?? never())).toBe("T-OLD")
+  const [, set] = asked.find(([name]) => name === "task.setCommand") ?? never()
+  expect(set).toMatchObject({ taskId: "T-OLD", vendor: "claude" })
+  expect(String(set.command)).toMatch(/ _headless claude --dangerously-skip-permissions$/)
+  expect(asked.map(([name]) => name)).not.toContain("task.openDir")
+  expect(getBot("old")?.engine).toBe("claude")
+  expect(getCustomEngineIds()).toEqual(["mine"])
+})
+
+function never(): never {
+  throw new Error("missing")
+}

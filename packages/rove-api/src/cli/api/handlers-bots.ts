@@ -1,7 +1,7 @@
-import { ensureBotSession } from "@sma1lboy/rove-core/bots/session.ts"
+import { DEFAULT_BOT_ENGINE, ensureBotSession } from "@sma1lboy/rove-core/bots/session.ts"
 import { ROVE_BOT, botHome, createBot, getBot, listBots, roveBotPrompt } from "@sma1lboy/rove-core/bots/store.ts"
 import { findClaudeBinary } from "@sma1lboy/rove-core/engine/claude-code-local/binary.ts"
-import { CLAUDE_SDK_ENGINE } from "@sma1lboy/rove-core/engine/claude-code-local/sdk-live.ts"
+import { engineEntry } from "@sma1lboy/rove-core/engine/registry.ts"
 import { ROVE_PRODUCT_NAME } from "@sma1lboy/rove-core/product.ts"
 import { daemonOf } from "./handler-helpers.ts"
 import { ApiError, type VerbContext, type VerbSpec, helpStep } from "./types.ts"
@@ -30,8 +30,10 @@ async function botCreate(ctx: VerbContext): Promise<unknown> {
   const name = args.str("name")
   if (!rove && !name)
     throw new ApiError("pass --name NAME (or --template rove)", "MISSING_FLAG", helpStep("bot-create"))
-  const engine = args.str("engine") ?? CLAUDE_SDK_ENGINE
-  if (engine === CLAUDE_SDK_ENGINE)
+  const engine = args.str("engine") ?? DEFAULT_BOT_ENGINE
+  if (!engineEntry(engine).headless)
+    throw new ApiError(`${engine} cannot run a bot: it has no headless mode`, "BAD_BOT")
+  if (engine === "claude")
     await botDeps.claude().catch(() => {
       throw new ApiError(
         "Claude Code is not installed on this machine. Install it, or pass --engine.",
@@ -88,7 +90,7 @@ export const BOT_VERBS: readonly VerbSpec[] = [
         name: "engine",
         type: "string",
         placeholder: "ENGINE",
-        description: "Engine id from `engine-list`. Default: Claude Code without its terminal screen.",
+        description: "Engine id from `engine-list` that can run headless (claude, codex). Default: claude.",
       },
       {
         name: "prompt",
