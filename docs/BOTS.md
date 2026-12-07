@@ -32,13 +32,22 @@ rove api send --task-id <task id> --prompt "what is waiting on me today?"
 
 ## The engine
 
-A new bot runs Claude Code without its terminal screen. Rove starts your installed `claude` through the Claude Agent SDK and gets the conversation as data: each piece of the reply as it is written, each tool call, each permission question. Chat draws from that, so a reply appears word by word and does not jump when the terminal redraws. Your login, settings, hooks, skills and `CLAUDE.md` are the ones `claude` already uses. The engine is listed as **Claude (headless)**.
+A bot runs Claude Code or Codex without its terminal screen. Rove gets the conversation from the engine as data: each piece of the reply as it is written, each tool call, each permission question. Chat draws from that, so a reply appears word by word and does not jump when the terminal redraws. Your login, settings, hooks, skills and instruction files are the ones the engine already uses.
 
+- **Claude** (the default) runs your installed `claude` through the Claude Agent SDK.
+- **Codex** runs your installed `codex` through `codex app-server`.
 
-By default a bot uses the account Claude Code is signed in to. To send bots somewhere else, such as your own gateway, open Settings → Engines → Bots and fill in the endpoint (an Anthropic-compatible address), its key and, if the endpoint wants its own model names, a model. A running bot uses the change the next time its engine starts. In a bot's chat, the chip next to the mode switches the model for that conversation; engines other than Claude are not offered to bots yet. `/clear` restarts the bot's engine with an empty conversation.
-A bot starts in Bypass permissions, so it does not stop to ask before running a tool. In Chat, the mode chip switches it to Ask first, Accept edits, Plan or Auto, Stop interrupts the turn, and a permission question or a question from the bot shows as a card with its choices. The bot's terminal tab shows the same conversation as plain text; you can type there too, `Esc` interrupts, and a number answers a question.
+Engines that cannot run this way are not offered to bots. `rove bot create --engine codex` or `rove api bot-create --engine codex` picks Codex; any other engine is refused.
 
-`--engine` on `create` picks another engine: `--engine claude` for Claude Code in its usual terminal, `--engine codex` for Codex. Those bots use the Chat every other session uses, which reads the engine's terminal.
+A bot starts in Bypass permissions, so it does not stop to ask before running a tool. In Chat, the mode chip switches the mode: Claude has Ask first, Accept edits, Plan and Auto; Codex has Ask first (asks before commands that leave its sandbox) and Auto (never asks, stays in the sandbox). Stop interrupts the turn, and a permission question or a question from the bot shows as a card with its choices. The bot's terminal tab shows the same conversation as plain text; you can type there too, `Esc` interrupts, and a number answers a question.
+
+The chip next to the mode shows the bot's engine and model. Pick **Model** to switch the model; the next message uses it. Pick the other engine to move the bot to it. Rove says what happens first: the conversation stays with the engine it was on, and the bot continues in the other engine's own conversation. Codex picks up the last conversation it had with this bot; Claude starts a new one. `SOUL.md`, `MEMORY.md` and the rest of the home do not change. Only installed engines are listed.
+
+`/clear` starts an empty conversation on the same engine.
+
+By default a Claude bot uses the account Claude Code is signed in to. To send Claude bots somewhere else, such as your own gateway, open Settings → Engines → Claude bots and fill in the endpoint (an Anthropic-compatible address), its key and, if the endpoint wants its own model names, a model. A running bot uses the change the next time its engine starts. Codex bots use Codex's own sign-in and `~/.codex/config.toml`.
+
+Bots made with an earlier Rove ran on an engine called **Claude (headless)**. Rove moves them to Claude the next time it opens their session, and they keep their conversation.
 
 ## In Rove on the web
 

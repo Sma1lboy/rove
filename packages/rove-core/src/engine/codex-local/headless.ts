@@ -1,4 +1,5 @@
 import { spawn } from "node:child_process"
+import { basename } from "node:path"
 import { createInterface } from "node:readline"
 import type { HeadlessHost, HeadlessMode, HeadlessRunner } from "../headless/live.ts"
 import { findCodexBinary } from "./binary.ts"
@@ -239,7 +240,9 @@ export const runCodexHeadless: HeadlessRunner = async (argv, host) => {
     send: (text) => {
       const start =
         text === "/clear"
-          ? open().then(() => host.turnEnd())
+          ? open()
+              .then(() => call("thread/name/set", { threadId: thread, name: basename(host.cwd) }))
+              .then(() => host.turnEnd())
           : call("turn/start", {
               threadId: thread,
               input: [{ type: "text", text, text_elements: [] }],

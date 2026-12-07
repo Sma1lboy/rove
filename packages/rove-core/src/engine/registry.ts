@@ -153,6 +153,12 @@ export function supportsStructuredHistory(vendor: VendorId): boolean {
   return engineEntry(vendor).history.readHistory !== EMPTY_HISTORY.readHistory
 }
 
+export function headlessEngineIds(): readonly VendorId[] {
+  return Object.values(BUILTIN_ENGINES)
+    .filter((entry) => entry.headless)
+    .map((entry) => entry.vendor)
+}
+
 export function vendorsWithQuotaProbe(): readonly VendorId[] {
   return Object.values(BUILTIN_ENGINES)
     .filter((entry) => entry.quotaUsage)

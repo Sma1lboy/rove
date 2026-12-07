@@ -13,7 +13,7 @@ import { useStore } from "./store.ts"
 import { tc } from "./tui-copy.ts"
 import { toast } from "./ui.ts"
 import { Button } from "./ui/button.tsx"
-import { RULE, rowClass } from "./ui/composer.ts"
+import { MENU_NOTE, RULE, rowClass } from "./ui/composer.ts"
 
 let known: readonly PickerEngine[] = []
 
@@ -34,38 +34,7 @@ export function ChatEngineChip({ model, task, label }: { model: AppModel; task: 
   }, [model])
   const current = task.engine?.id ?? ""
   const tab = useEngineTab(model, task.id)
-  const live = useStore(headlessLive)[liveKey(task.id, tab ?? "")]
-  if (isBot(task)) {
-    const picked = live?.model ?? ""
-    const ids = [...new Set([picked, ...(engines.find((e) => e.id === "claude")?.models ?? []).map((m) => m.id)])]
-    return (
-      <ChipPopover
-        field="chat-engine"
-        title={t("chatbar.model")}
-        label={
-          <>
-            <IconCpu className="block size-4 flex-none" stroke={1.75} aria-hidden="true" />
-            <span className="min-w-0 truncate font-sans text-meta leading-4">{picked || label}</span>
-          </>
-        }
-      >
-        {(close) => (
-          <ChoiceMenu
-            heading={t("chatbar.model")}
-            options={ids.filter(Boolean).map((id) => ({ id, label: id }))}
-            value={picked}
-            onPick={(id) => {
-              close()
-              if (!tab || id === picked) return
-              model.client
-                .request("live.control", { taskId: task.id, tabId: tab, op: "model", model: id })
-                .catch((e) => toast(e instanceof Error ? e.message : String(e), "error"))
-            }}
-          />
-        )}
-      </ChipPopover>
-    )
-  }
+  if (isBot(task)) return <BotEngineChip model={model} task={task} tab={tab} engines={engines} label={label} />
   return (
     <ChipPopover
       field="chat-engine"
@@ -108,6 +77,116 @@ export function ChatEngineChip({ model, task, label }: { model: AppModel; task: 
           }
         />
       )}
+    </ChipPopover>
+  )
+}
+
+let headless: readonly string[] = []
+
+function BotEngineChip(props: {
+  model: AppModel
+  task: TaskRow
+  tab: string | undefined
+  engines: readonly PickerEngine[]
+  label: string
+}) {
+  const { model, task, tab, engines } = props
+  const [offered, setOffered] = useState(headless)
+  const [view, setView] = useState<"engine" | "model" | string>("engine")
+  useEffect(() => {
+    let on = true
+    model.client.request<{ engines: string[] }>("bots.engines").then(
+      (reply) => {
+        headless = reply.engines
+        if (on) setOffered(headless)
+      },
+      () => {},
+    )
+    return () => {
+      on = false
+    }
+  }, [model])
+  const live = useStore(headlessLive)[liveKey(task.id, props.tab ?? "")]
+  const current = task.engine?.id ?? ""
+  const name = (id: string) => engines.find((e) => e.id === id)?.name ?? id
+  const picked = live?.model ?? ""
+  const models = [...new Set([picked, ...(engines.find((e) => e.id === current)?.models ?? []).map((m) => m.id)])]
+  const choices = engines.filter((e) => offered.includes(e.id) && (e.ready !== false || e.id === current))
+  const fail = (e: unknown) => toast(e instanceof Error ? e.message : String(e), "error")
+  return (
+    <ChipPopover
+      field="chat-engine"
+      title={t("chatbar.engine")}
+      label={
+        <>
+          <IconCpu className="block size-4 flex-none" stroke={1.75} aria-hidden="true" />
+          <span className="min-w-0 truncate font-sans text-meta leading-4">
+            {picked ? `${name(current)} · ${picked}` : name(current) || props.label}
+          </span>
+        </>
+      }
+    >
+      {(close) => {
+        const done = () => {
+          close()
+          setView("engine")
+        }
+        if (view === "model")
+          return (
+            <ChoiceMenu
+              heading={t("chatbar.model")}
+              options={models.filter(Boolean).map((id) => ({ id, label: id }))}
+              value={picked}
+              onBack={() => setView("engine")}
+              onPick={(id) => {
+                done()
+                if (!tab || id === picked) return
+                model.client
+                  .request("live.control", { taskId: task.id, tabId: tab, op: "model", model: id })
+                  .catch(fail)
+              }}
+            />
+          )
+        if (view !== "engine")
+          return (
+            <ChoiceMenu
+              heading={t("bots.engine")}
+              options={[{ id: view, label: t("bots.engineSwitch", { engine: name(view) }) }]}
+              value=""
+              onBack={() => setView("engine")}
+              footer={
+                <p className={MENU_NOTE}>{t("bots.engineSwitchNote", { engine: name(view), from: name(current) })}</p>
+              }
+              onPick={(id) => {
+                done()
+                if (!tab) return
+                model.client
+                  .request("bots.setEngine", { taskId: task.id, tabId: tab, engine: id })
+                  .then(() => toast(t("bots.engineSwitched", { engine: name(id) })), fail)
+              }}
+            />
+          )
+        return (
+          <ChoiceMenu
+            heading={t("bots.engine")}
+            options={choices.map((e) => ({ id: e.id, label: e.name }))}
+            value={current}
+            onPick={(id) => (id === current ? done() : setView(id))}
+            footer={
+              <>
+                <div className={RULE} />
+                <Button
+                  variant="row"
+                  className={`${rowClass({ cursor: false })} hover:bg-hover`}
+                  onClick={() => setView("model")}
+                >
+                  {t("chatbar.model")}
+                </Button>
+              </>
+            }
+          />
+        )
+      }}
     </ChipPopover>
   )
 }

@@ -1,5 +1,6 @@
+import { OLD_CONVERSATION } from "@sma1lboy/rove-api/cli/api/handoff-replace.ts"
 import { botEndpoint, setBotEndpoint } from "@sma1lboy/rove-core/bots/endpoint.ts"
-import { DEFAULT_BOT_ENGINE, ensureBotSession } from "@sma1lboy/rove-core/bots/session.ts"
+import { DEFAULT_BOT_ENGINE, botEngine, ensureBotSession } from "@sma1lboy/rove-core/bots/session.ts"
 import {
   BOT_FILES,
   ROVE_BOT,
@@ -8,6 +9,7 @@ import {
   listBots,
   readBotFile,
   roveBotPrompt,
+  updateBot,
   writeBotFile,
 } from "@sma1lboy/rove-core/bots/store.ts"
 import { findClaudeBinary } from "@sma1lboy/rove-core/engine/claude-code-local/binary.ts"
@@ -18,6 +20,7 @@ import {
   readHeadlessLive,
   sendHeadlessControl,
 } from "@sma1lboy/rove-core/engine/headless/live.ts"
+import { headlessEngineIds } from "@sma1lboy/rove-core/engine/registry.ts"
 import { slashCommands } from "@sma1lboy/rove-core/engine/slash-commands.ts"
 import { isRemoteWorkspace } from "@sma1lboy/rove-core/machines/remote-workspace.ts"
 import { ROVE_PRODUCT_NAME } from "@sma1lboy/rove-core/product.ts"
@@ -26,6 +29,19 @@ import { flag, oneOf, optText, tabId, taskId, text } from "./args.ts"
 import type { Args, OpTable } from "./types.ts"
 
 const FILE_MAX = 256 * 1024
+const STOP_MS = 5000
+
+async function stopped(pid: number): Promise<void> {
+  process.kill(pid, "SIGTERM")
+  for (let waited = 0; waited < STOP_MS; waited += 100) {
+    try {
+      process.kill(pid, 0)
+    } catch {
+      return
+    }
+    await Bun.sleep(100)
+  }
+}
 
 export const chatDeps = { claude: (): Promise<string> => findClaudeBinary() }
 
@@ -70,6 +86,35 @@ export const chatOps: OpTable = {
             ? ({ op: "mode", mode: oneOf(args, "mode", HEADLESS_MODES) } as const)
             : ({ op: "answer", id: text(args, "id", 200), key: text(args, "key", 40) } as const)
       sendHeadlessControl(headlessControlPath(task, tab), control)
+      return {}
+    },
+  },
+
+  "bots.engines": {
+    kind: "read",
+    destructive: false,
+    wraps: "headlessEngineIds: the engines whose adapter can run a bot without its terminal screen",
+    async run() {
+      return { engines: headlessEngineIds() }
+    },
+  },
+
+  "bots.setEngine": {
+    kind: "write",
+    destructive: false,
+    wraps:
+      "updateBot + ensureBotSession + tab-revive: move the bot whose session is the task to another headless engine, in a new conversation on that engine",
+    async run(args, { api }) {
+      const task = taskId(args)
+      const tab = tabId(args)
+      const engine = oneOf(args, "engine", headlessEngineIds())
+      const bot = getBot(botOf(args))
+      if (!bot || botEngine(bot) === engine) return {}
+      const live = readHeadlessLive(headlessLivePath(task, tab))
+      await ensureBotSession({ request: api.rpc.bind(api) }, updateBot(bot.id, { engine }))
+      await api.rpc("tabs.apply", { taskId: task, ops: [{ op: "patch", id: tab, unset: OLD_CONVERSATION }] })
+      if (live) await stopped(live.pid)
+      await api.verb("tab-revive", [flag("task-id", task), flag("tab", tab), "--restart-exited"])
       return {}
     },
   },

@@ -68,6 +68,26 @@ test("bots.create makes a bot from a name and a purpose, opens its session and g
   }
 })
 
+test("a bot moves to another headless engine in a fresh conversation on its tab, and only headless engines are offered", async () => {
+  home = mkdtempSync(join(tmpdir(), "rove-chat-ops-"))
+  process.env.ROVE_HOME_DIR = home
+  createBot({ name: "Cody", engine: "claude" })
+  updateBot("cody", { taskId: "T-BOT" })
+  const { api, calls } = fakeApi({ "task.list": () => ({ tasks: [{ id: "T-BOT", vendor: "claude" }] }) })
+  const op = (name: string, args: Record<string, unknown>) => chatOps[name]?.run(args, { api })
+  expect(await op("bots.engines", {})).toEqual({ engines: ["claude", "codex"] })
+  await expect(op("bots.setEngine", { taskId: "T-BOT", tabId: "tab-1", engine: "gemini" })).rejects.toThrow()
+
+  await op("bots.setEngine", { taskId: "T-BOT", tabId: "tab-1", engine: "codex" })
+  expect(getBot("cody")?.engine).toBe("codex")
+  const set = calls.find((c) => "rpc" in c && c.rpc === "task.setCommand") as { payload: Record<string, unknown> }
+  expect(set.payload).toMatchObject({ taskId: "T-BOT", vendor: "codex" })
+  expect(String(set.payload.command)).toContain("_headless codex")
+  const patch = calls.find((c) => "rpc" in c && c.rpc === "tabs.apply") as { payload: { ops: { unset: string[] }[] } }
+  expect(patch.payload.ops[0]?.unset).toContain("sessionId")
+  expect(calls.at(-1)).toMatchObject({ verb: "tab-revive" })
+})
+
 test("commands.list reads the task's directory for the engine named", async () => {
   home = mkdtempSync(join(tmpdir(), "rove-chat-ops-"))
   mkdirSync(join(home, "work", ".claude", "commands"), { recursive: true })
