@@ -7,7 +7,8 @@ import { MarkdownView } from "./markdown-view.tsx"
 import type { AppModel } from "./model.ts"
 import { createStore, useStore } from "./store.ts"
 import { draftKey, getDraft, setDraft } from "./term-drafts.ts"
-import type { Entry } from "./transcript-data.ts"
+import { type Entry, splitImageRefs } from "./transcript-data.ts"
+import { ImageRef } from "./transcript-image.tsx"
 import { Button } from "./ui/button.tsx"
 import * as s from "./ui/transcript.ts"
 
@@ -79,6 +80,22 @@ export async function deliver(
   }
 }
 
+function Sent({ model, text }: { model: AppModel; text: string }) {
+  const said = splitImageRefs(text)
+  return (
+    <>
+      {said.text !== "" && <MarkdownView source={said.text} />}
+      {said.images.length > 0 && (
+        <div className={s.CHAT_IMAGES}>
+          {said.images.map((path) => (
+            <ImageRef key={path} model={model} path={path} />
+          ))}
+        </div>
+      )}
+    </>
+  )
+}
+
 export function Outbox(props: {
   model: AppModel
   taskId: string
@@ -121,7 +138,7 @@ export function Outbox(props: {
         }}
         className={s.chatBubble(item.failed !== undefined || item.waits === true)}
       >
-        <MarkdownView source={item.text} />
+        <Sent model={model} text={item.text} />
       </div>
       {item.waits && item.failed === undefined && <div className={s.CHAT_WAITS}>{t("chatbar.waits")}</div>}
       {item.failed !== undefined && (

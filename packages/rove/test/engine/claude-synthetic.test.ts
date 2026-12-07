@@ -163,3 +163,30 @@ describe("parseJsonl keeps a pasted image", () => {
     ])
   })
 })
+
+describe("parseJsonl reads a message sent while a turn was running", () => {
+  it("shows it as the user's message where the agent read it", () => {
+    const raw = [
+      JSON.stringify({
+        type: "user",
+        timestamp: "2026-12-07T21:30:00.000Z",
+        message: { role: "user", content: "start" },
+      }),
+      JSON.stringify({ type: "queue-operation", operation: "enqueue", content: "one more thing" }),
+      JSON.stringify({
+        type: "attachment",
+        timestamp: "2026-12-07T21:34:10.000Z",
+        attachment: { type: "queued_command", prompt: "one more thing", timestamp: "2026-12-07T21:34:04.000Z" },
+      }),
+      JSON.stringify({ type: "attachment", attachment: { type: "todo_reminder" } }),
+      JSON.stringify({
+        type: "assistant",
+        timestamp: "2026-12-07T21:35:00.000Z",
+        message: { role: "assistant", content: [{ type: "text", text: "both done" }] },
+      }),
+    ].join("\n")
+    const messages = parseJsonl(raw, "s1")
+    expect(messages.map((m) => m.role)).toEqual(["user", "user", "assistant"])
+    expect(messages[1]).toMatchObject({ timestamp: "2026-12-07T21:34:10.000Z", blocks: [{ text: "one more thing" }] })
+  })
+})
