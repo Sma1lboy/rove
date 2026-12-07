@@ -84,7 +84,7 @@ The **Bot** panel on the right lists the questions it is waiting on (answer them
 
 A bot is woken three times a day, at 10:00, 14:00 and 18:00 local time, without you writing to it. It reads `SOUL.md`: if that names things it looks after, it checks those; otherwise it looks at what your connected connectors hold for you. If something needs you it says so in the chat and the bot shows as unread. If nothing does, it stays silent: the wake-up message and its empty answer are not shown, and the bot's face does not change.
 
-- The check-in is a routine named `<bot> check-in`. It is listed under **Up next** in the Bot panel with a switch that turns it off, and it can be rescheduled or deleted on the Routines page. Rove creates it once and does not bring it back after you turn it off or delete it.
+- **Daily check-ins** under **Up next** in the Bot panel has a switch that turns them off. The routine behind it belongs to the bot and is not listed on the Routines page or by `rove api routine-list`.
 - A check-in that comes due while the bot is working or waiting on a question card is skipped, not queued.
 - Each check-in is one model call on the bot's engine, so three a day for every bot. Turn it off for bots that do not need it.
 

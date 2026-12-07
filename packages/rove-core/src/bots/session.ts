@@ -10,6 +10,7 @@ import { patchStateFile } from "../state/store.ts"
 import {
   BOT_CHECKIN_SCHEDULE,
   BOT_CONNECTOR,
+  BOT_ROUTINE_TAG,
   type BotRecord,
   botCheckinPrompt,
   botHome,
@@ -66,7 +67,7 @@ export function botCheckinScript(taskId: string): { command: string; timeoutSeco
 async function ensureBotWake(client: Pick<DaemonRpc, "request">, bot: BotRecord, taskId: string): Promise<void> {
   const script = botCheckinScript(taskId)
   if (bot.wake) {
-    await client.request("automation.update", { id: bot.wake, script }).catch(() => null)
+    await client.request("automation.update", { id: bot.wake, script, tag: BOT_ROUTINE_TAG }).catch(() => null)
     return
   }
   const made = await client
@@ -74,6 +75,7 @@ async function ensureBotWake(client: Pick<DaemonRpc, "request">, bot: BotRecord,
       name: `${bot.name} check-in`,
       schedule: BOT_CHECKIN_SCHEDULE,
       script,
+      tag: BOT_ROUTINE_TAG,
     })
     .catch(() => null)
   if (made?.automation?.id) updateBot(bot.id, { wake: made.automation.id })

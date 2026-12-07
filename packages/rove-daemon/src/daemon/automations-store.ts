@@ -149,6 +149,7 @@ export class AutomationsStore {
             : {}),
         ...(patch.script === null ? { script: undefined } : patch.script !== undefined ? { script: patch.script } : {}),
         ...(patch.notify !== undefined ? { notify: patch.notify } : {}),
+        ...(patch.tag ? { tag: patch.tag } : {}),
         ...(patch.scrubEnv !== undefined ? { scrubEnv: patch.scrubEnv } : {}),
         ...(envAllow ? { envAllow } : { envAllow: undefined }),
         ...(webhook ? { webhook } : { webhook: undefined }),
