@@ -7,7 +7,16 @@ import { roveCliInvocation } from "../lib/invocation.ts"
 import { ROVE_PRODUCT_NAME } from "../product.ts"
 import { getCustomEngineIds } from "../state/repos.ts"
 import { patchStateFile } from "../state/store.ts"
-import { BOT_CONNECTOR, type BotRecord, botHome, installBotSkill, refreshBotRules, updateBot } from "./store.ts"
+import {
+  BOT_CHECKIN_SCHEDULE,
+  BOT_CONNECTOR,
+  type BotRecord,
+  botCheckinPrompt,
+  botHome,
+  installBotSkill,
+  refreshBotRules,
+  updateBot,
+} from "./store.ts"
 
 export const DEFAULT_BOT_ENGINE = "claude"
 const LEGACY_ENGINE = "claude-sdk"
@@ -46,6 +55,23 @@ interface TaskRow {
   readonly deletion?: { readonly phase?: string }
 }
 
+async function ensureBotWake(client: Pick<DaemonRpc, "request">, bot: BotRecord, taskId: string): Promise<void> {
+  const target = { kind: "existing-tab", taskId, tabId: "tab-1" }
+  if (bot.wake) {
+    if (bot.taskId !== taskId) await client.request("automation.update", { id: bot.wake, target }).catch(() => null)
+    return
+  }
+  const made = await client
+    .request<{ automation: { id: string } }>("automation.create", {
+      name: `${bot.name} check-in`,
+      prompt: botCheckinPrompt(),
+      schedule: BOT_CHECKIN_SCHEDULE,
+      target,
+    })
+    .catch(() => null)
+  if (made?.automation?.id) updateBot(bot.id, { wake: made.automation.id })
+}
+
 export async function ensureBotSession(client: Pick<DaemonRpc, "request">, bot: BotRecord): Promise<string> {
   const engine = botEngine(bot)
   if (bot.engine !== engine) updateBot(bot.id, { engine })
@@ -59,6 +85,7 @@ export async function ensureBotSession(client: Pick<DaemonRpc, "request">, bot: 
     if (task && task.deletion?.phase !== "queued" && task.deletion?.phase !== "running") {
       if (task.command !== command || task.vendor !== engine)
         await client.request("task.setCommand", { taskId: task.id, command, vendor: engine })
+      await ensureBotWake(client, bot, task.id)
       return task.id
     }
   }
@@ -71,5 +98,6 @@ export async function ensureBotSession(client: Pick<DaemonRpc, "request">, bot: 
   await client.request("task.pin", { taskId, pinned: true })
   await client.request("task.connector", { taskId, connector: BOT_CONNECTOR })
   updateBot(bot.id, { taskId })
+  await ensureBotWake(client, bot, taskId)
   return taskId
 }

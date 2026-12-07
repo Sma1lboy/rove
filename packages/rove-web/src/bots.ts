@@ -71,6 +71,12 @@ export function loadBotFace(model: AppModel, taskId: string): Promise<void> {
 const ROVE_HOME = /(^|[\\/]bots[\\/])rove$/
 
 export const BOT_WAKE = "[wake] "
+const BOT_CHECKIN = "[check-in] "
+const BOT_QUIET = "[quiet]"
+export const botHidden = (entry: { role: string; text: string }): boolean =>
+  entry.role === "user"
+    ? entry.text.startsWith(BOT_WAKE) || entry.text.includes(BOT_CHECKIN)
+    : entry.role === "assistant" && entry.text.trim() === BOT_QUIET
 
 export const isBot = (task: Pick<TaskRow, "connector"> | null | undefined): boolean => task?.connector === "bot"
 

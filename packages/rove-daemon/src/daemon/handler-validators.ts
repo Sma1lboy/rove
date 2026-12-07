@@ -54,12 +54,14 @@ export function optionalActivityDetail(payload: Record<string, unknown>): Engine
     compact?: { trigger?: "manual" | "auto" }
     subagent?: { type?: string; id?: string }
     note?: string
+    speaks?: true
   } = {}
   if (d.failure === "rate_limit" || d.failure === "billing" || d.failure === "transient" || d.failure === "other") {
     out.failure = d.failure
   }
   if (d.waiting === "permission" || d.waiting === "input") out.waiting = d.waiting
   if (typeof d.note === "string") out.note = d.note
+  if (d.speaks === true) out.speaks = true
   const tool = d.tool as Record<string, unknown> | undefined
   if (tool && typeof tool === "object" && !Array.isArray(tool)) {
     out.tool = {

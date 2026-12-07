@@ -61,7 +61,7 @@ export const ENGINE_REPORT_HANDLER: DaemonRequestHandler = {
       if (kind === "session-start" && tabId) ctx.rowStatus?.setAnswered(taskId, tabId)
       if (explicitId) {
         const closed = await trackDeliveryTurn(deliveryDepsOf(ctx), taskId, tabId ?? null, kind, detail)
-        if (!closed) {
+        if (!closed || detail?.speaks) {
           await ctx.inbox
             .record(taskId, kind, detail, tabId ?? null)
             .catch((err) => logDaemonError("attention-inbox-record", err))
