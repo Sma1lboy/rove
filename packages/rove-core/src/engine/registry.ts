@@ -21,7 +21,7 @@ import type { EngineTurnReader } from "./agent-turn.ts"
 import { ACP_ENGINE_ENTRY, BUILTIN_ENGINES } from "./builtin-engines.ts"
 import { contribEngineEntry } from "./contrib-engines.ts"
 import { sessionProtocol } from "./engine-presets.ts"
-import { customEngineSpec, isContribEngine } from "./engine-spec.ts"
+import { CONTRIB_ENGINE_SPECS, customEngineSpec, isContribEngine } from "./engine-spec.ts"
 import type { HeadlessEngine } from "./headless/live.ts"
 import { EMPTY_HISTORY } from "./history-readers.ts"
 import { type EngineHookAdapter, NoopHookAdapter } from "./hook-adapter.ts"
@@ -154,9 +154,9 @@ export function supportsStructuredHistory(vendor: VendorId): boolean {
 }
 
 export function headlessEngineIds(): readonly VendorId[] {
-  return Object.values(BUILTIN_ENGINES)
-    .filter((entry) => entry.headless)
-    .map((entry) => entry.vendor)
+  return [...Object.keys(BUILTIN_ENGINES), ...Object.keys(CONTRIB_ENGINE_SPECS)].filter(
+    (id) => engineEntry(id).headless,
+  )
 }
 
 export function vendorsWithQuotaProbe(): readonly VendorId[] {

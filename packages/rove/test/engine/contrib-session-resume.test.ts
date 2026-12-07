@@ -4,6 +4,7 @@ import { join } from "node:path"
 import {
   antigravityHistoryReader,
   antigravityMetadataPath,
+  parseAntigravityTranscript,
 } from "@sma1lboy/rove-core/engine/antigravity-local/history.ts"
 import { cursorChatsDir, cursorHistoryReader } from "@sma1lboy/rove-core/engine/cursor-local/history.ts"
 import { engineResumeArgv } from "@sma1lboy/rove-core/engine/engine-presets.ts"
@@ -51,5 +52,26 @@ describe("resuming a contrib engine's saved conversation", () => {
     expect(await cursorHistoryReader(home).listSessionIdsForWorktree("/wt")).toEqual(["chat-old", "chat-new"])
     expect(await cursorHistoryReader(home).listSessionIdsForWorktree("/unknown")).toEqual([])
     expect(engineResumeArgv(["cursor-agent"], "cursor", "chat-new")).toEqual(["cursor-agent", "--resume", "chat-new"])
+  })
+
+  it("reads an Antigravity conversation's turns from its transcript", () => {
+    const steps = [
+      {
+        type: "USER_INPUT",
+        created_at: "t0",
+        content: "<USER_REQUEST>\nhi\n</USER_REQUEST>\n<ADDITIONAL_METADATA>x</ADDITIONAL_METADATA>",
+      },
+      { type: "PLANNER_RESPONSE", created_at: "t1", tool_calls: [{ name: "read_file", args: { Path: "a" } }] },
+      { type: "GENERIC", created_at: "t2", content: "file body" },
+      { type: "PLANNER_RESPONSE", created_at: "t3", content: "hello" },
+    ]
+    const turns = parseAntigravityTranscript(steps.map((s) => JSON.stringify(s)).join("\n"), "C")
+    expect(turns.map((m) => [m.role, m.blocks.map((b) => b.type)])).toEqual([
+      ["user", ["text"]],
+      ["assistant", ["tool_call"]],
+      ["user", ["tool_result"]],
+      ["assistant", ["text"]],
+    ])
+    expect(turns[0]?.blocks[0]).toEqual({ type: "text", text: "hi" })
   })
 })

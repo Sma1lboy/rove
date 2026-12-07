@@ -27,7 +27,7 @@ export const en = {
       "OK, starting over. I no longer remember what we just talked about, but I still know who I am and what I have learned from you. What would you like to do next?",
     endpoint: "Claude bots",
     endpointHint:
-      "Where Claude bots send their requests. Leave the address empty and they use the account Claude Code is signed in to. Codex bots use Codex's own sign-in and ~/.codex/config.toml.",
+      "Where Claude bots send their requests. Leave the address empty and they use the account Claude Code is signed in to. Codex bots use Codex's own sign-in and ~/.codex/config.toml; Antigravity bots use the account agy is signed in to.",
     endpointUrl: "Endpoint",
     endpointUrlHint: "An Anthropic-compatible address, such as your own gateway. Clearing it also removes the key.",
     endpointKey: "Key",
@@ -81,7 +81,7 @@ export const zh: typeof en = {
     hello: "好，从头开始。刚才聊的内容我不记得了，但我是谁、跟你学到过什么，都还在。接下来想做点什么？",
     endpoint: "Claude Bot",
     endpointHint:
-      "Claude Bot 的请求发到哪里。地址留空时，用 Claude Code 当前登录的账号。Codex Bot 用 Codex 自己的登录和 ~/.codex/config.toml。",
+      "Claude Bot 的请求发到哪里。地址留空时，用 Claude Code 当前登录的账号。Codex Bot 用 Codex 自己的登录和 ~/.codex/config.toml，Antigravity Bot 用 agy 登录的账号。",
     endpointUrl: "端点",
     endpointUrlHint: "兼容 Anthropic 接口的地址，比如你自己的网关。清空地址会同时删掉 key。",
     endpointKey: "Key",

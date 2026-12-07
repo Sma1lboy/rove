@@ -1,7 +1,9 @@
+import { parseAcpHeadlessArgs } from "@sma1lboy/rove-core/engine/acp-local/headless.ts"
 import { parseClaudeHeadlessArgs } from "@sma1lboy/rove-core/engine/claude-code-local/headless.ts"
 import { parseCodexHeadlessArgs } from "@sma1lboy/rove-core/engine/codex-local/headless.ts"
 import { engineSpec } from "@sma1lboy/rove-core/engine/engine-spec.ts"
 import { typedInput } from "@sma1lboy/rove-core/engine/headless/host.ts"
+import { headlessEngineIds } from "@sma1lboy/rove-core/engine/registry.ts"
 import { describe, expect, it } from "vitest"
 
 function typing() {
@@ -76,5 +78,17 @@ describe("headless runner input", () => {
       "--yolo",
       "T-2",
     ])
+  })
+
+  it("an Antigravity bot resumes, picks its model and starts from the flags Rove adds", () => {
+    const base = ["rove", "_headless", "antigravity", "--dangerously-skip-permissions", "--model", "gemini-4-neon-low"]
+    const argv = engineSpec("antigravity").sessionIdentity?.resumeArgv?.(base, "C-1") ?? []
+    expect(parseAcpHeadlessArgs([...argv.slice(3), "-i", "hello there"])).toEqual({
+      resume: "C-1",
+      model: "gemini-4-neon-low",
+      mode: "bypassPermissions",
+      prompt: "hello there",
+    })
+    expect(headlessEngineIds()).toEqual(expect.arrayContaining(["claude", "codex", "antigravity"]))
   })
 })

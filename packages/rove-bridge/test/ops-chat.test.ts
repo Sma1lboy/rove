@@ -75,7 +75,7 @@ test("a bot moves to another headless engine in a fresh conversation on its tab,
   updateBot("cody", { taskId: "T-BOT" })
   const { api, calls } = fakeApi({ "task.list": () => ({ tasks: [{ id: "T-BOT", vendor: "claude" }] }) })
   const op = (name: string, args: Record<string, unknown>) => chatOps[name]?.run(args, { api })
-  expect(await op("bots.engines", {})).toEqual({ engines: ["claude", "codex"] })
+  expect(await op("bots.engines", {})).toEqual({ engines: ["claude", "codex", "antigravity"] })
   await expect(op("bots.setEngine", { taskId: "T-BOT", tabId: "tab-1", engine: "gemini" })).rejects.toThrow()
 
   await op("bots.setEngine", { taskId: "T-BOT", tabId: "tab-1", engine: "codex" })

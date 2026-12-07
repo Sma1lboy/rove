@@ -358,9 +358,14 @@ export const CONTRIB_ENGINE_SPECS: Record<string, ContribEngineSpec> = {
     effortLevels: ["low", "medium", "high", "xhigh", "max"],
     effortArgv: (base, level) => [...base, "--effort", level],
     permissionBypass: bypassFlag("--dangerously-skip-permissions"),
+    capabilities: { interruptSequence: "\u001b" },
     sessionIdentity: {
       sessionControlFlags: ["--conversation", "-r", "--resume", "--continue", "-c"],
       resumeArgv: (base, id) => [...base, "--conversation", id],
+    },
+    headless: {
+      modes: ["default", "acceptEdits", "auto", "plan", "bypassPermissions"],
+      load: () => import("./acp-local/headless.ts").then((m) => m.acpHeadless(["agy", "acp"])),
     },
   },
   hermes: {
