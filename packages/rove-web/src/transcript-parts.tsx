@@ -94,9 +94,9 @@ export function NoticeRow({ entry, flash, when }: { entry: Entry; flash: boolean
       data-tp-part="notice"
       data-status={notice.status}
     >
-      <summary className={s.CHAT_FOLD_SUMMARY}>
-        <Mark is="fold" className={s.CHAT_FOLD_CHEVRON} />
-        <span className="flex-none">{kind}</span>
+      <summary className={s.CHAT_TOOL_OPEN}>
+        <Mark is="fold" className={s.CHAT_NOTICE_MARK} />
+        <span className={s.CHAT_TOOL_NAME}>{kind}</span>
         {notice.status && <span className={s.chatNoticeStatus(notice.status)}>{notice.status}</span>}
         <span className={s.CHAT_TOOL_TEXT}>{notice.summary}</span>
         <span className="flex-none">{when}</span>
