@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto"
-import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, writeFileSync } from "node:fs"
+import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, statSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { ROVE_STATE_DIR_BASENAME } from "@sma1lboy/rove-daemon/compat-env"
 import { resolveDaemonHomeDir } from "@sma1lboy/rove-daemon/daemon/paths"
@@ -9,6 +9,31 @@ export const BOT_CONNECTOR = "bot"
 export const BOT_FILES = ["SOUL.md", "MEMORY.md"] as const
 export type BotFile = (typeof BOT_FILES)[number]
 
+export const BOT_ACTIONS = ["idle", "working", "waiting", "done"] as const
+export type BotAction = (typeof BOT_ACTIONS)[number]
+
+export interface BotLook {
+  readonly hair?: string
+  readonly color?: string
+  readonly acc?: readonly string[]
+}
+
+const PART = /^[a-z0-9-]{1,24}$/
+const COLOR = /^#[0-9a-f]{6}$/i
+
+export function botLook(value: unknown): BotLook {
+  if (!value || typeof value !== "object") throw new Error("a look is { hair?, color?, acc? }")
+  const { hair, color, acc } = value as Record<string, unknown>
+  if (hair !== undefined && (typeof hair !== "string" || !PART.test(hair))) throw new Error("bad hair")
+  if (color !== undefined && (typeof color !== "string" || !COLOR.test(color))) throw new Error("bad color")
+  if (
+    acc !== undefined &&
+    !(Array.isArray(acc) && acc.length <= 8 && acc.every((a) => typeof a === "string" && PART.test(a)))
+  )
+    throw new Error("bad acc")
+  return { ...(hair ? { hair } : {}), ...(color ? { color } : {}), ...(acc ? { acc: acc as string[] } : {}) }
+}
+
 export interface BotRecord {
   readonly id: string
   readonly name: string
@@ -16,11 +41,14 @@ export interface BotRecord {
   readonly paused?: boolean
   readonly engine?: string
   readonly taskId?: string
+  readonly look?: BotLook
 }
 
 const RECORD = "bot.json"
 const ID = /^[a-z0-9][a-z0-9_-]{0,31}$/
 const FILE_LIMIT = 256 * 1024
+const AVATAR_LIMIT = 512 * 1024
+const AVATAR_TYPES = { svg: "image/svg+xml", webp: "image/webp", png: "image/png", gif: "image/gif", jpg: "image/jpeg" }
 
 export function botsDir(homeDir?: string): string {
   return join(resolveDaemonHomeDir(homeDir), ROVE_STATE_DIR_BASENAME, "bots")
@@ -126,7 +154,13 @@ also the guide to it.
 - Asked how to do something, I name the button or the command, then offer to do it.
 - \`${cli} --help\`, \`${cli} api --help\` and the rove skill are my reference. I check them before I answer; I do not guess
   a flag.
-- In my first conversation I say what I can do in three lines, each with one thing the owner can ask me right now.`
+- In my first conversation I say what I can do in three lines, each with one thing the owner can ask me right now.
+- Asked to give a bot its own face (mine included), I make the picture the way the owner asks, with an image tool I
+  have or as an SVG I write, which may carry its own CSS animation. I save it in that bot's home as
+  \`avatar/idle.svg\` (or \`.png\`, \`.webp\`, \`.gif\`, \`.jpg\`; square, transparent background, under 512 KB). One file is
+  enough: Rove moves it for working, waiting and done. \`avatar/working.*\`, \`avatar/waiting.*\` and \`avatar/done.*\`
+  replace that motion with a picture of their own. \`${cli} bot show <id>\` prints a bot's home. Deleting the files
+  brings the built-in face back; I ask before I delete.`
 }
 
 function soulMd(name: string, prompt?: string): string {
@@ -163,6 +197,10 @@ function readRecord(dir: string): BotRecord | null {
     if (!raw || typeof raw !== "object") return null
     const r = raw as Partial<BotRecord>
     if (typeof r.id !== "string" || !ID.test(r.id) || typeof r.name !== "string" || !r.name) return null
+    let look: BotLook | undefined
+    try {
+      look = r.look === undefined ? undefined : botLook(r.look)
+    } catch {}
     return {
       id: r.id,
       name: r.name,
@@ -170,6 +208,7 @@ function readRecord(dir: string): BotRecord | null {
       ...(r.paused === true ? { paused: true } : {}),
       ...(typeof r.engine === "string" && r.engine ? { engine: r.engine } : {}),
       ...(typeof r.taskId === "string" && r.taskId ? { taskId: r.taskId } : {}),
+      ...(look ? { look } : {}),
     }
   } catch {
     return null
@@ -207,6 +246,7 @@ export interface CreateBotInput {
   readonly engine?: string
   readonly cli?: string
   readonly prompt?: string
+  readonly look?: BotLook
 }
 
 export function createBot(input: CreateBotInput, homeDir?: string): BotRecord {
@@ -227,6 +267,7 @@ export function createBot(input: CreateBotInput, homeDir?: string): BotRecord {
     name,
     createdAt: new Date().toISOString(),
     ...(input.engine ? { engine: input.engine } : {}),
+    ...(input.look ? { look: input.look } : {}),
   }
   writeRecord(record, homeDir)
   return record
@@ -239,23 +280,41 @@ export function updateBot(
     readonly paused?: boolean
     readonly engine?: string
     readonly taskId?: string | null
+    readonly look?: BotLook | null
   },
   homeDir?: string,
 ): BotRecord {
   const bot = getBot(id, homeDir)
   if (!bot) throw new Error(`no bot "${id}"`)
-  const { paused: _p, taskId: _t, ...rest } = bot
+  const { paused: _p, taskId: _t, look: _l, ...rest } = bot
+  const look = patch.look === null ? undefined : (patch.look ?? bot.look)
   const paused = patch.paused ?? bot.paused
   const taskId = patch.taskId === null ? undefined : (patch.taskId ?? bot.taskId)
   const next: BotRecord = {
     ...rest,
     ...(patch.name?.trim() ? { name: patch.name.trim() } : {}),
     ...(patch.engine ? { engine: patch.engine } : {}),
+    ...(look ? { look } : {}),
     ...(paused ? { paused: true } : {}),
     ...(taskId ? { taskId } : {}),
   }
   writeRecord(next, homeDir)
   return next
+}
+
+export function readBotAvatar(id: string, homeDir?: string): Partial<Record<BotAction, string>> {
+  const dir = join(botHome(id, homeDir), "avatar")
+  const out: Partial<Record<BotAction, string>> = {}
+  for (const action of BOT_ACTIONS)
+    for (const [ext, type] of Object.entries(AVATAR_TYPES)) {
+      const path = join(dir, `${action}.${ext}`)
+      try {
+        if (statSync(path).size > AVATAR_LIMIT) continue
+        out[action] = `data:${type};base64,${readFileSync(path).toString("base64")}`
+        break
+      } catch {}
+    }
+  return out
 }
 
 function botFilePath(id: string, file: string, homeDir?: string): string {

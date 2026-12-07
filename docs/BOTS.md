@@ -72,6 +72,12 @@ Bots made with an earlier Rove ran on an engine called **Claude (headless)**. Ro
 
 Bots sit in their own **Bots** group at the top of the session list, each with a face and one line that says what it is doing: working, idle, or how many questions are waiting on you. A bot opens in the Chat view; the Chat button switches to its terminal.
 
+### Its face
+
+A bot's face shows what it is doing: idle, working, waiting on you, or done with something you have not looked at yet. A new bot gets one of the built-in characters. **Make your own** in the New bot dialog, or under **Face** in the Bot panel, builds one from a hairstyle, a hair colour and extras such as glasses or headphones.
+
+A bot can also bring its own picture. Put `avatar/idle.svg` (or `.png`, `.webp`, `.gif`, `.jpg`; under 512 KB) in the bot's home and Rove shows it, moving it a little for working, waiting and done. `avatar/working.*`, `avatar/waiting.*` and `avatar/done.*` replace that motion with pictures of their own. An SVG may carry its own CSS animation. The Rove bot knows this layout: ask it to draw a face for itself or for another bot.
+
 The **Bot** panel on the right lists the questions it is waiting on (answer them there or from the card above the message box), the sessions it started, the routines that wake it, which of Lark, WeChat and GitHub are connected, and `SOUL.md` and `MEMORY.md`. The pencil on a file opens it for editing; Save writes it to the bot's home.
 
 ## What is in the home

@@ -3,10 +3,13 @@ import { botEndpoint, setBotEndpoint } from "@sma1lboy/rove-core/bots/endpoint.t
 import { DEFAULT_BOT_ENGINE, botEngine, ensureBotSession } from "@sma1lboy/rove-core/bots/session.ts"
 import {
   BOT_FILES,
+  type BotLook,
   ROVE_BOT,
+  botLook,
   createBot,
   getBot,
   listBots,
+  readBotAvatar,
   readBotFile,
   roveBotPrompt,
   updateBot,
@@ -44,6 +47,14 @@ async function stopped(pid: number): Promise<void> {
 }
 
 export const chatDeps = { claude: (): Promise<string> => findClaudeBinary() }
+
+function lookOf(args: Args): BotLook {
+  try {
+    return botLook(args.look)
+  } catch (err) {
+    throw new BridgeError("BAD_ARGS", `look: ${err instanceof Error ? err.message : String(err)}`)
+  }
+}
 
 function botOf(args: Args): string {
   const id = taskId(args)
@@ -137,7 +148,12 @@ export const chatOps: OpTable = {
         old ??
         (args.template === ROVE_BOT
           ? createBot({ ...base, name: "Rove", id: ROVE_BOT, prompt: roveBotPrompt(ROVE_PRODUCT_NAME) })
-          : createBot({ ...base, name: text(args, "name", 80), prompt: optText(args, "prompt", 8000) ?? "" }))
+          : createBot({
+              ...base,
+              name: text(args, "name", 80),
+              prompt: optText(args, "prompt", 8000) ?? "",
+              ...(args.look === undefined ? {} : { look: lookOf(args) }),
+            }))
       const id = await ensureBotSession({ request: api.rpc.bind(api) }, bot)
       const hello = optText(args, "hello", 400)
       if (hello && !old) void api.verb("send", [flag("task-id", id), "--plain", flag("prompt", hello)]).catch(() => {})
@@ -176,6 +192,29 @@ export const chatOps: OpTable = {
     async run(args) {
       const bot = botOf(args)
       return { files: Object.fromEntries(BOT_FILES.map((file) => [file, readBotFile(bot, file)])) }
+    },
+  },
+
+  "bots.avatar": {
+    kind: "read",
+    destructive: false,
+    wraps:
+      "readBotAvatar + the bot record's look: the bot's own pictures from avatar/ in its home, as data: URLs by action, and the parts its built face is made of",
+    async run(args) {
+      const id = botOf(args)
+      const look = getBot(id)?.look
+      return { id, images: readBotAvatar(id), ...(look ? { look } : {}) }
+    },
+  },
+
+  "bots.lookSet": {
+    kind: "write",
+    destructive: false,
+    wraps:
+      "updateBot: the hair, hair colour and accessories of the bot whose pinned session is the task; a null look brings the built-in face back",
+    async run(args) {
+      updateBot(botOf(args), { look: args.look === null ? null : lookOf(args) })
+      return {}
     },
   },
 
