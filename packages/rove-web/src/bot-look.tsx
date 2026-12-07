@@ -77,7 +77,7 @@ function BotLookDialog({ model, task }: { model: AppModel; task: TaskRow }) {
   return (
     <DialogShell title={t("bots.faceEdit")}>
       <div className={DIALOG_BODY}>
-        <BotAvatar task={task} className={BOT_AVATAR_NEW} />
+        <BotAvatar task={task} className={BOT_AVATAR_NEW} followEyes />
         {face?.images.idle ? (
           <p className={BOT_EMPTY}>{t("bots.faceOwn")}</p>
         ) : (

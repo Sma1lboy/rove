@@ -1,19 +1,26 @@
 import { IconCheck, IconDeviceLaptop, IconQuestionMark } from "@tabler/icons-react"
 import type { TaskRow } from "rove-bridge/protocol"
-import { type BotAction, type BotFace, botAvatar, botFaces, botPart, isRoveBot } from "./bots.ts"
+import {
+  BuiltFaceDone,
+  BuiltFaceEyes,
+  BuiltFaceWaiting,
+  BuiltFaceWorking,
+  BuiltinEyeOverlay,
+  useEyeGaze,
+} from "./bot-avatar-art.tsx"
+import { type BotAction, type BotFace, botAvatar, botBuiltinIndex, botFaces, botPart, isRoveBot } from "./bots.ts"
 import { useSelector } from "./store.ts"
+import { reducedMotion } from "./ui.ts"
 import {
   BOT_FACE,
   BOT_FACE_BADGE,
   BOT_FACE_BODY,
   BOT_FACE_HAIR,
-  BOT_FACE_HANDS,
   BOT_FACE_ICON,
   BOT_FACE_LAYER,
   BOT_FACE_SHADE,
   BOT_FACE_UNKNOWN,
   botFaceBadge,
-  botFaceHand,
   botFaceMotion,
 } from "./ui/bot.ts"
 
@@ -24,27 +31,44 @@ export function BotAvatar(props: {
   action?: BotAction
   className: string
   face?: BotFace
+  followEyes?: boolean
 }) {
-  const { task, className } = props
+  const { task, className, followEyes = false } = props
   const action = props.action ?? "idle"
   const kept = useSelector(botFaces, (faces) => (task.id ? faces[task.id] : undefined))
   const face = props.face ?? kept
   const own = face?.images[action]
-  if (own) return <img className={className} src={own} alt="" />
-  if (!face && task.id && !isRoveBot(task)) return <span className={`${BOT_FACE_UNKNOWN} ${className}`} />
+  const unknown = !own && !face && Boolean(task.id) && !isRoveBot(task)
   const one = face?.images.idle
   const look = face?.look
-  if (!one && !look) return <img className={className} src={botAvatar(task, action)} alt="" />
-  const typing = action === "working" && !one
-  const Badge = action === "idle" || typing ? null : BADGE[action]
+  const builtin = !own && !unknown && !one && !look
+  const built = !own && !unknown && !one && Boolean(look)
+  const trackBuiltin = followEyes && builtin && action === "idle" && !reducedMotion()
+  const trackBuilt = followEyes && built && (action === "idle" || action === "working")
+  const { hostRef, gaze } = useEyeGaze(trackBuiltin || trackBuilt, builtin ? 2.0 : 3.4, builtin ? 1.6 : 2.6)
+  if (own) return <img className={className} src={own} alt="" />
+  if (unknown) return <span className={`${BOT_FACE_UNKNOWN} ${className}`} />
+  if (builtin) {
+    const src = botAvatar(task, action)
+    if (!trackBuiltin) return <img className={className} src={src} alt="" />
+    return (
+      <span ref={hostRef} className={`${BOT_FACE} ${className}`} aria-hidden="true">
+        <img className={BOT_FACE_LAYER} src={src} alt="" />
+        <BuiltinEyeOverlay index={botBuiltinIndex(task)} gaze={gaze} />
+      </span>
+    )
+  }
+  const Badge = action === "idle" || built ? null : BADGE[action]
+  const bodyAction = built && action === "working" ? "idle" : action
   return (
-    <span className={`${BOT_FACE} ${className}`} aria-hidden="true">
-      <span className={`${BOT_FACE_BODY} ${botFaceMotion(typing ? "idle" : action)}`}>
+    <span ref={hostRef} className={`${BOT_FACE} ${className}`} aria-hidden="true">
+      <span className={`${BOT_FACE_BODY} ${botFaceMotion(bodyAction)}`}>
         {one ? (
           <img className={BOT_FACE_LAYER} src={one} alt="" />
         ) : (
           <>
             <img className={BOT_FACE_LAYER} src={botPart(look?.hair ? "base-under" : "base")} alt="" />
+            <BuiltFaceEyes action={action} gaze={gaze} />
             {look?.hair && (
               <span className={BOT_FACE_HAIR}>
                 <span
@@ -66,24 +90,9 @@ export function BotAvatar(props: {
           </>
         )}
       </span>
-      {typing && (
-        <svg className={BOT_FACE_HANDS} viewBox="0 0 192 192" aria-hidden="true" data-tp-part="bot-hands">
-          {[66, 102].map((x, i) => (
-            <rect
-              key={x}
-              className={botFaceHand(i === 1)}
-              x={x}
-              y={170}
-              width={24}
-              height={20}
-              rx={9}
-              fill="#fbede0"
-              stroke="#5f504c"
-              strokeWidth={2}
-            />
-          ))}
-        </svg>
-      )}
+      {built && action === "working" && <BuiltFaceWorking />}
+      {built && action === "waiting" && <BuiltFaceWaiting />}
+      {built && action === "done" && <BuiltFaceDone />}
       {Badge && (
         <span className={`${BOT_FACE_BADGE} ${botFaceBadge(action)}`}>
           <Badge className={BOT_FACE_ICON} stroke={3} />
