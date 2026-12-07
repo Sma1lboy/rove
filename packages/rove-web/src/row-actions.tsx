@@ -283,6 +283,7 @@ export function taskMenu(model: AppModel, task: TaskRow, tab: TabRow | null): Me
   items.push({
     label: t("menu.setStatus"),
     section: "edit",
+    rare: true,
     children: STATUSES.map(
       (s): MenuItem => ({
         label: t(STATUS_KEYS[s]),

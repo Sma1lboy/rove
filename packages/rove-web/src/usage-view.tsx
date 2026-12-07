@@ -121,8 +121,8 @@ export function UsageChips({
       const target = e.target as Node
       if (!root.current?.contains(target) && !pop.current?.contains(target)) setOpen(false)
     }
-    window.addEventListener("mousedown", away)
-    return () => window.removeEventListener("mousedown", away)
+    window.addEventListener("pointerdown", away, true)
+    return () => window.removeEventListener("pointerdown", away, true)
   }, [open])
 
   const now = Date.now()

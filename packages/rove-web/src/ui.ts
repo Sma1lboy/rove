@@ -19,10 +19,14 @@ export interface MenuItem {
 }
 
 export function tuckRare(items: readonly MenuItem[], label: string): MenuItem[] {
-  const rare = items.filter((item) => item.rare && !item.children)
+  const rare = items.filter((item) => item.rare)
   if (rare.length === 0) return [...items]
   const rest = items.filter((item) => !rare.includes(item))
-  const more: MenuItem = { label, section: "more", children: rare.map(({ section: _, ...item }) => item) }
+  const tucked = ({ section: _, children, ...item }: MenuItem): MenuItem =>
+    children
+      ? { ...item, label: `${item.label}…`, run: () => lastMenu && menu.set({ ...lastMenu, items: children }) }
+      : item
+  const more: MenuItem = { label, section: "more", children: rare.map(tucked) }
   const at = rest.findIndex((item) => item.section === "danger")
   return at < 0 ? [...rest, more] : [...rest.slice(0, at), more, ...rest.slice(at)]
 }
@@ -78,6 +82,10 @@ export interface ToastAction {
 }
 
 export const menu = createStore<MenuState | null>(null)
+let lastMenu: MenuState | null = null
+menu.subscribe(() => {
+  lastMenu = menu.get() ?? lastMenu
+})
 export const dialog = createStore<ReactNode | null>(null)
 
 let dialogOrigin: HTMLElement | null = null
