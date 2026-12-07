@@ -1,6 +1,8 @@
 import { type ReactNode, createContext, useContext } from "react"
 import { t } from "./i18n/index.ts"
+import type { AppModel } from "./model.ts"
 import { roveApiBrief } from "./rove-api-brief.ts"
+import { useStore } from "./store.ts"
 import type { ToolLine } from "./transcript-data.ts"
 import * as s from "./ui/transcript.ts"
 
@@ -50,13 +52,23 @@ function EditBlock({ before, after }: { before: string; after: string }) {
   )
 }
 
-export const TaskTitles = createContext<(taskId: string) => string | undefined>(() => undefined)
+const TaskTitles = createContext<(taskId: string) => string | undefined>(() => undefined)
+
+export function TaskTitlesFrom({ model, children }: { model: AppModel; children: ReactNode }) {
+  const rows = useStore(model.tasks)
+  return (
+    <TaskTitles.Provider value={(id) => rows?.tasks.find((row) => row.id === id)?.label}>
+      {children}
+    </TaskTitles.Provider>
+  )
+}
 
 export function ToolRow(props: {
   tool: ToolLine
   failed: boolean
   output?: string
   ran?: number
+  running?: boolean
   show: TranscriptShow
 }) {
   const titleOf = useContext(TaskTitles)
@@ -71,7 +83,7 @@ export function ToolRow(props: {
       <span key="name" className={s.CHAT_TOOL_NAME} data-tp-part="tool-name">
         {tool.name}
       </span>
-      <span key="text" className={s.CHAT_TOOL_TEXT} data-tp-part="tool-arg">
+      <span key="text" className={props.running ? s.CHAT_TOOL_TEXT_RUNNING : s.CHAT_TOOL_TEXT} data-tp-part="tool-arg">
         {tool.summary}
       </span>
       {show.duration && props.ran !== undefined && (

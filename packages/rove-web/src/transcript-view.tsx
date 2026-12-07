@@ -24,7 +24,7 @@ import { transcriptTarget } from "./transcript-focus.ts"
 import { ImageRef } from "./transcript-image.tsx"
 import { useLiveChat } from "./transcript-live.tsx"
 import { type TranscriptState, useChatPending, useTranscript } from "./transcript-load.ts"
-import { TaskTitles, Thinking, ToolRow, type TranscriptShow } from "./transcript-parts.tsx"
+import { TaskTitlesFrom, Thinking, ToolRow, type TranscriptShow } from "./transcript-parts.tsx"
 import { toast } from "./ui.ts"
 import { Button } from "./ui/button.tsx"
 import { JumpToLatest } from "./ui/chat-composer.tsx"
@@ -53,6 +53,7 @@ function EntryView(props: {
   outputs: ReadonlyMap<string, string>
   toolImages: ReadonlyMap<string, readonly string[]>
   ended: ReadonlyMap<string, string>
+  live: boolean
   thinking?: string
   show: TranscriptShow
   flash: boolean
@@ -71,6 +72,7 @@ function EntryView(props: {
         failed={props.failed.has(tool.callId)}
         output={props.outputs.get(tool.callId)}
         ran={ended >= began ? ended - began : undefined}
+        running={props.live && !props.ended.has(tool.callId) && !props.outputs.has(tool.callId)}
         show={props.show}
       />
     )
@@ -224,7 +226,6 @@ export function TranscriptView({
   footer?: ReactNode
 }) {
   const locale = useLocale()
-  const taskRows = useStore(model.tasks)
   const loader = useTranscript(model, task.id, active)
   useChatPending(task.id, loader.state.kind === "loading")
   const loadedHere = useRef(loader.state.kind === "loading")
@@ -382,6 +383,7 @@ export function TranscriptView({
           outputs={outputs}
           toolImages={toolImages}
           ended={ended}
+          live={live}
           thinking={thinking.get(entry.index)}
           show={show}
           flash={flash === entry.index}
@@ -390,7 +392,7 @@ export function TranscriptView({
         />
       </Fragment>
     ))
-  }, [settled, model, failed, outputs, toolImages, ended, thinking, show, flash, locale, draft, task])
+  }, [settled, model, failed, outputs, toolImages, ended, live, thinking, show, flash, locale, draft, task])
 
   if (state.kind === "loading")
     return (
@@ -434,9 +436,8 @@ export function TranscriptView({
   )
   const blank = entries.length === 0 && !screen
   const hello = blank && !live && isBot(task)
-  const titleOf = (id: string): string | undefined => taskRows?.tasks.find((row) => row.id === id)?.label
   return (
-    <TaskTitles.Provider value={titleOf}>
+    <TaskTitlesFrom model={model}>
       <div
         className={s.CHAT}
         data-tp-part="transcript"
@@ -493,6 +494,6 @@ export function TranscriptView({
           </>
         )}
       </div>
-    </TaskTitles.Provider>
+    </TaskTitlesFrom>
   )
 }
