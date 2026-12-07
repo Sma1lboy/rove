@@ -2,6 +2,7 @@ import { spawn, spawnSync } from "node:child_process"
 import { existsSync } from "node:fs"
 import { mkdir, readFile as readFileAsync, readdir as readdirAsync } from "node:fs/promises"
 import { quoteShellArg, quoteShellArgv } from "../lib/shell-command"
+import { SSH_LIVENESS } from "../machines/ssh-args.ts"
 
 export type RemoteAuth =
   | { readonly kind: "key"; readonly keyPath?: string }
@@ -63,7 +64,7 @@ export function sshConnectArgs(spec: RemoteSpec, opts: { tty?: boolean; batch?: 
   if (opts.tty) argv.push("-tt")
   if (opts.batch) argv.push("-o", "BatchMode=yes")
   argv.push("-o", "ControlMaster=auto", "-o", `ControlPath=${spec.controlPath}`, "-o", "ControlPersist=300")
-  argv.push("-o", "StrictHostKeyChecking=accept-new")
+  argv.push(...SSH_LIVENESS, "-o", "StrictHostKeyChecking=accept-new")
   if (spec.port) argv.push("-p", String(spec.port))
   if (spec.auth.kind === "key" && spec.auth.keyPath) argv.push("-i", spec.auth.keyPath)
   argv.push(`${spec.user}@${spec.host}`)

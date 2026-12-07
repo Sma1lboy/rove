@@ -5,7 +5,7 @@ export const MACHINE_LIST_DEADLINE_MS = 8_000
 
 export interface MergeDeps {
   readonly machines: () => readonly MachineEntry[]
-  readonly tasksOf: (entry: MachineEntry) => Promise<SerializedTask[] | null>
+  readonly tasksOf: (entry: MachineEntry, signal: AbortSignal) => Promise<SerializedTask[] | null>
   readonly deadlineMs: number
 }
 
@@ -24,8 +24,14 @@ export async function mergeTaskList(
   const answers = await Promise.all(
     machines.map((entry) => {
       const late = Promise.withResolvers<null>()
-      const timer = setTimeout(() => late.resolve(null), deadlineMs)
-      return Promise.race([tasksOf(entry).catch(() => null), late.promise]).finally(() => clearTimeout(timer))
+      const abort = new AbortController()
+      const timer = setTimeout(() => {
+        abort.abort()
+        late.resolve(null)
+      }, deadlineMs)
+      return Promise.race([tasksOf(entry, abort.signal).catch(() => null), late.promise]).finally(() =>
+        clearTimeout(timer),
+      )
     }),
   )
   const unreachableMachines: string[] = []

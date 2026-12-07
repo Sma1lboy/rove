@@ -84,10 +84,11 @@ async function answers(socketPath: string): Promise<boolean> {
   }
 }
 
-export async function machineTasks(entry: MachineEntry): Promise<SerializedTask[] | null> {
+export async function machineTasks(entry: MachineEntry, signal?: AbortSignal): Promise<SerializedTask[] | null> {
   const socketPath = await machineDaemonSocket(entry)
-  if (!socketPath) return null
+  if (!socketPath || signal?.aborted) return null
   const client = new RoveDaemonClient(socketPath)
+  signal?.addEventListener("abort", () => client.close(), { once: true })
   try {
     const res = await client.request<{ tasks?: SerializedTask[] }>("task.list")
     return res.tasks ?? []
