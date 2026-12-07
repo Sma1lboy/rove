@@ -2,13 +2,7 @@
 
 A theme package is a directory under `~/.rove/themes/<name>/` (overrides `<name>.json` on collision):
 
-```text
-~/.rove/themes/ticket-cards/
-├── theme.json
-└── components/
-    ├── TicketRow.tsx
-    └── StatusStrip.tsx
-```
+![A theme package directory under ~/.rove/themes/ overrides a single-file theme JSON with theme.json tokens validated by rove-core and components/*.tsx bundled by rove-bridge, applying colors on TUI and Phone and full layouts plus custom slot components on Web and Desktop](assets/reference/theme-packages-anatomy.svg)
 
 `theme.json` is strictly validated (unknown keys reject the package). Provide either `defs` + `theme` or `"extends": "<name>"`, never both:
 

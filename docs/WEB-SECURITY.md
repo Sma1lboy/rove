@@ -2,7 +2,7 @@
 
 **By default `rove --web` listens on `127.0.0.1` only.** Expose it remotely only through a preset or tunnel.
 
-![A phone scans or enters the 8-character code through the end-to-end encrypted relay, then waits until the host approves the 6-digit match code or rejects it](assets/clients/relay-pairing.svg)
+![Trust boundaries for rove --web: local loopback, Tailscale or Cloudflare Access, and the E2E encrypted relay with match-code approval all pass through rove-bridge token, Origin, lockout, and audit gates before reaching daemon.sock or pty.sock](assets/clients/web-security-boundary.svg)
 
 - Tokens ride in the URL `#fragment` (never sent to servers), and cross-origin WebSocket upgrades are refused even with a valid token.
 - Destructive actions (delete, land, close tab, remove worktree, delete routine) log to stderr with timestamp and device name ([Troubleshooting](TROUBLESHOOTING-SESSIONS.md#who-deleted-my-task)).
@@ -51,6 +51,8 @@ rove --web --public-host rove.example.com
 ```
 
 ## Through an encrypted relay
+
+![A phone scans or enters the 8-character code through the end-to-end encrypted relay, then waits until the host approves the 6-digit match code or rejects it](assets/clients/relay-pairing.svg)
 
 Reach this computer from a phone or another computer with no VPN or tunnel: open **Connectors → Other devices** and click **Show code**. Scan the QR code on a phone, or open the relay page on another computer and enter the 8-character code (valid 15 minutes).
 

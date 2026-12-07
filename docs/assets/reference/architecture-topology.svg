@@ -1,0 +1,131 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 400" role="img" aria-label="Stateless clients connect to rove-daemon for tasks, worktrees, and routines, while the standalone PTY Host independently owns live engine CLIs and survives TUI exits and daemon restarts">
+<style>
+@font-face{font-family:"JBM";src:url(data:font/woff2;base64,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) format("woff2")}
+text{font-family:"JBM","JetBrains Mono",ui-monospace,Menlo,monospace;font-size:12px;fill:#ece8df}
+.panel{fill:#121210;stroke:#26241f}.card{fill:#1a1917;stroke:#2c2a25}.term{fill:#0a0a09;stroke:#2c2a25}.inset{fill:#22201c;stroke:#34312b}
+.cap{font-size:10px;letter-spacing:.2em;fill:#6b665e}.h{font-size:15px}.big{font-size:19px;letter-spacing:.04em}
+.mut{fill:#8a857c}.dim{fill:#5e5a53}.acc{fill:#c67b5c}.ok{fill:#9bc27a}.bad{fill:#d9705f}.info{fill:#61aaf2}
+.wire{fill:none;stroke:#c67b5c;stroke-width:1.5;stroke-linecap:round}.hair{stroke:#2c2a25;stroke-dasharray:2 4}
+.s{font-size:11px}.xs{font-size:10px}
+.w{stroke-dasharray:1;stroke-dashoffset:1}
+.wire-ok{fill:none;stroke:#9bc27a;stroke-width:1.5;stroke-linecap:round}
+.wire-io{fill:none;stroke:#61aaf2;stroke-width:1.5;stroke-linecap:round}
+#wc1{animation:wc 11s linear infinite}#wc2{animation:wc 11s linear infinite .15s}#wc3{animation:wc 11s linear infinite .3s}#wc4{animation:wc 11s linear infinite .45s}
+#wdp{animation:wdp 11s linear infinite}#wio{animation:wio 11s linear infinite}
+#wpe1{animation:wpe 11s linear infinite}#wpe2{animation:wpe 11s linear infinite .15s}#wpe3{animation:wpe 11s linear infinite .3s}
+#daemon-box{animation:dmn 11s linear infinite}
+#daemon-state{animation:dst 11s linear infinite}
+#pty-badge{animation:pbg 11s linear infinite}
+@keyframes wc{0%,3%{stroke-dashoffset:1}18%,94%{stroke-dashoffset:0}98%,100%{stroke-dashoffset:1}}
+@keyframes wdp{0%,18%{stroke-dashoffset:1}32%,62%{stroke-dashoffset:0;opacity:1}66%,78%{stroke-dashoffset:0;opacity:.25}84%,94%{stroke-dashoffset:0;opacity:1}98%,100%{stroke-dashoffset:1}}
+@keyframes wio{0%,22%{stroke-dashoffset:1}38%,94%{stroke-dashoffset:0}98%,100%{stroke-dashoffset:1}}
+@keyframes wpe{0%,32%{stroke-dashoffset:1}48%,94%{stroke-dashoffset:0}98%,100%{stroke-dashoffset:1}}
+@keyframes dmn{0%,62%{opacity:1}67%,77%{opacity:.42}83%,100%{opacity:1}}
+@keyframes dst{0%,62%{fill:#9bc27a}67%,77%{fill:#c67b5c}83%,100%{fill:#9bc27a}}
+@keyframes pbg{0%,62%{stroke:#34312b}67%,82%{stroke:#9bc27a}88%,100%{stroke:#34312b}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important}.w{stroke-dashoffset:0}#daemon-box{opacity:1}#daemon-state{fill:#9bc27a}#pty-badge{stroke:#9bc27a}}
+</style>
+<rect class="panel" x=".5" y=".5" width="799" height="399" rx="14"/>
+<text class="cap" x="24" y="32">CLIENTS · STATELESS</text>
+<text class="cap" x="220" y="32">CONTROL PLANE</text>
+<text class="cap" x="454" y="32">PROCESS PLANE</text>
+<text class="cap" x="652" y="32">ENGINE CLIS</text>
+
+<!-- Clients to Daemon wires -->
+<path id="wc1" class="wire w" pathLength="1" d="M180,74 C200,74 200,118 220,118"/>
+<path id="wc2" class="wire w" pathLength="1" d="M180,136 C200,136 200,152 220,152"/>
+<path id="wc3" class="wire w" pathLength="1" d="M180,198 C200,198 200,186 220,186"/>
+<path id="wc4" class="wire w" pathLength="1" d="M180,260 C200,260 200,220 220,220"/>
+
+<!-- Direct terminal I/O bypass wire (Clients <-> PTY Host) -->
+<path id="wio" class="wire-io w" pathLength="1" d="M102,286 V314 H536 V286"/>
+<rect class="inset" x="206" y="302" width="246" height="24" rx="12"/>
+<text class="xs info" x="329" y="318" text-anchor="middle">TUI &amp; bridge ⇄ pty.sock (I/O)</text>
+
+<!-- Daemon <-> PTY Host wire -->
+<path id="wdp" class="wire w" pathLength="1" d="M412,168 H454"/>
+
+<!-- PTY Host -> Engine CLIs wires -->
+<path id="wpe1" class="wire-ok w" pathLength="1" d="M618,128 C636,128 636,84 652,84"/>
+<path id="wpe2" class="wire-ok w" pathLength="1" d="M618,168 H652"/>
+<path id="wpe3" class="wire-ok w" pathLength="1" d="M618,208 C636,208 636,252 652,252"/>
+
+<!-- Clients column -->
+<rect class="card" x="24" y="48" width="156" height="52" rx="8"/>
+<circle class="acc" cx="40" cy="68" r="3.5"/>
+<text class="s" x="52" y="72">iOS · Android</text>
+<text class="xs mut" x="38" y="89">relay or tunnel</text>
+
+<rect class="card" x="24" y="110" width="156" height="52" rx="8"/>
+<circle class="acc" cx="40" cy="130" r="3.5"/>
+<text class="s" x="52" y="134">WeChat · Lark</text>
+<text class="xs mut" x="38" y="151">daemon connectors</text>
+
+<rect class="card" x="24" y="172" width="156" height="52" rx="8"/>
+<circle class="info" cx="40" cy="192" r="3.5"/>
+<text class="s" x="52" y="196">TUI · rove api</text>
+<text class="xs mut" x="38" y="213">direct unix sockets</text>
+
+<rect class="card" x="24" y="234" width="156" height="52" rx="8"/>
+<circle class="info" cx="40" cy="254" r="3.5"/>
+<text class="s" x="52" y="258">Web · Desktop</text>
+<text class="xs mut" x="38" y="275">via rove-bridge</text>
+
+<!-- Control Plane: Daemon -->
+<g id="daemon-box">
+  <rect class="term" x="220" y="48" width="192" height="238" rx="10"/>
+  <circle id="daemon-state" cx="238" cy="74" r="4" fill="#9bc27a"/>
+  <text class="h" x="250" y="79">rove-daemon</text>
+  <text class="xs dim" x="236" y="98">~/.rove/daemon.sock</text>
+  <line class="hair" x1="236" y1="110" x2="396" y2="110"/>
+  <rect class="inset" x="234" y="122" width="164" height="30" rx="6"/>
+  <text class="xs" x="246" y="141">tasks.json · task index</text>
+  <rect class="inset" x="234" y="158" width="164" height="30" rx="6"/>
+  <text class="xs" x="246" y="177">git worktree manager</text>
+  <rect class="inset" x="234" y="194" width="164" height="30" rx="6"/>
+  <text class="xs" x="246" y="213">routines · PR poller</text>
+  <rect class="inset" x="234" y="230" width="164" height="30" rx="6"/>
+  <text class="xs" x="246" y="249">SSH machine hub · RPC</text>
+  <text class="xs dim" x="236" y="276">refcounted · idle-exits</text>
+</g>
+
+<!-- Process Plane: Standalone PTY Host -->
+<rect class="card" x="454" y="48" width="164" height="238" rx="10" stroke="#c67b5c"/>
+<circle class="ok" cx="472" cy="74" r="4"/>
+<text class="h" x="484" y="79">pty-host</text>
+<text class="xs dim" x="468" y="98">~/.rove/pty.sock</text>
+<line class="hair" x1="468" y1="110" x2="604" y2="110"/>
+<text class="xs" x="468" y="132">child CLI lifetime</text>
+<text class="xs mut" x="468" y="150">buffered screen rings</text>
+<text class="xs mut" x="468" y="168">pty-sessions/ freeze</text>
+<text class="xs dim" x="468" y="186">idempotent pty.open</text>
+<rect id="pty-badge" class="inset" x="466" y="206" width="140" height="44" rx="6"/>
+<text class="ok xs" x="536" y="225" text-anchor="middle">outlives TUI</text>
+<text class="ok xs" x="536" y="241" text-anchor="middle">&amp; daemon restart</text>
+<text class="xs dim" x="468" y="274">exits only at 0 tabs</text>
+
+<!-- Engine CLIs -->
+<rect class="card" x="652" y="48" width="124" height="72" rx="8"/>
+<circle class="ok" cx="668" cy="70" r="3.5"/>
+<text class="s" x="679" y="74">claude</text>
+<text class="xs mut" x="666" y="93">wt: feat/auth</text>
+<text class="xs dim" x="666" y="108">tab-1 · alive</text>
+
+<rect class="card" x="652" y="132" width="124" height="72" rx="8"/>
+<circle class="ok" cx="668" cy="154" r="3.5"/>
+<text class="s" x="679" y="158">codex</text>
+<text class="xs mut" x="666" y="177">wt: fix/sync</text>
+<text class="xs dim" x="666" y="192">tab-1 · alive</text>
+
+<rect class="card" x="652" y="216" width="124" height="72" rx="8"/>
+<circle class="acc" cx="668" cy="238" r="3.5"/>
+<text class="s" x="679" y="242">pi · shell</text>
+<text class="xs mut" x="666" y="261">wt: refactor</text>
+<text class="xs dim" x="666" y="276">tab-2 · split</text>
+
+<!-- Bottom invariant strip -->
+<rect class="term" x="24" y="340" width="752" height="42" rx="8"/>
+<circle class="ok" cx="44" cy="361" r="4"/>
+<text class="s" x="56" y="365">Daemon owns state; PTY Host owns children — daemon restarts never kill engines</text>
+<text class="xs dim" x="760" y="365" text-anchor="end">&lt;taskId&gt;::tab-1</text>
+</svg>

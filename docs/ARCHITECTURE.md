@@ -1,5 +1,7 @@
 # Architecture
 
+![Stateless clients connect to rove-daemon for tasks, worktrees, and routines, while the standalone PTY Host independently owns live engine CLIs and survives TUI exits and daemon restarts](assets/reference/architecture-topology.svg)
+
 ## Where things run
 
 ```mermaid
