@@ -111,7 +111,7 @@ function BotEngineChip(props: {
   }, [model])
   const liveTab = props.tab ?? botTab([])
   const live = useStore(headlessLive)[liveKey(task.id, liveTab)]
-  const current = task.engine?.id ?? ""
+  const current = live?.engine || task.engine?.id || ""
   const name = (id: string) => engines.find((e) => e.id === id)?.name ?? id
   const [optimistic, setOptimistic] = useState<{ engine: string; from: string; model: string } | null>(null)
   const serverModel = live?.model || task.model || ""
@@ -124,6 +124,12 @@ function BotEngineChip(props: {
     }
     lastModelErr.current = err
   }, [live?.modelError])
+  const lastTurnErr = useRef<string | null>(null)
+  useEffect(() => {
+    const err = live?.error ?? null
+    if (err && err !== lastTurnErr.current) toast(err, "error")
+    lastTurnErr.current = err
+  }, [live?.error])
   const picked =
     optimistic && optimistic.engine === current && optimistic.from === serverModel ? optimistic.model : serverModel
   const sourceModels =

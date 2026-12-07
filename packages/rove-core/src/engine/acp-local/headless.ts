@@ -142,8 +142,16 @@ export function acpHeadless(command: readonly string[]): HeadlessRunner {
       syncModels(opened)
       await client.request("session/set_mode", { sessionId: session, modeId: acpMode(mode) }).catch(() => {})
       if (model && model !== opened?.models?.currentModelId) {
-        await client.setModel(session, model)
-        host.update({ model })
+        const want = model
+        try {
+          await client.setModel(session, want)
+          host.update({ model: want, modelError: null })
+        } catch (err) {
+          const msg = err instanceof Error ? err.message : String(err)
+          model = opened?.models?.currentModelId ?? null
+          host.note(`model "${want}" not applied: ${msg}`)
+          host.update({ ...(model ? { model } : {}), modelError: `Model "${want}" is not available: ${msg}` })
+        }
       }
     }
     await open(args.resume).catch(async (err) => {

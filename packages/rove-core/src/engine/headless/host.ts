@@ -191,7 +191,7 @@ export async function runHeadlessSubcommand(argv: readonly string[]): Promise<vo
   let checkin = false
   const turnStart = (): void => {
     if (state.working || checkin) return
-    set({ working: true })
+    set({ working: true, error: null })
     title(true)
     report("turn-start")
   }
@@ -229,7 +229,7 @@ export async function runHeadlessSubcommand(argv: readonly string[]): Promise<vo
       fresh()
       if (interrupted) note("Interrupted.")
       else if (error) say(`\x1b[31m${error}\x1b[0m\n`)
-      set({ working: false, tool: null, text: "", ask: null })
+      set({ working: false, tool: null, text: "", ask: null, error: interrupted ? null : (error ?? null) })
       title(false)
       if (!checkin) report(interrupted ? "turn-interrupted" : error ? "turn-failed" : "turn-complete")
       checkin = false

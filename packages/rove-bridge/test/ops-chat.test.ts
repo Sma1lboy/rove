@@ -188,4 +188,17 @@ test("bots.setModel persists the model, pushes live control when running, and cl
     vendor: "antigravity",
     model: "",
   })
+
+  const edited = updateBot("cody", { engine: "codex", model: "gpt-6.2-sol" })
+  const synced = fakeApi({
+    "task.list": () => ({
+      tasks: [{ id: "T-BOT", vendor: "antigravity", model: "gpt-6.2-sol" }],
+    }),
+  })
+  const { ensureBotSession } = await import("@sma1lboy/rove-core/bots/session.ts")
+  await ensureBotSession({ request: synced.api.rpc.bind(synced.api) }, edited)
+  expect(synced.calls.find((c) => "rpc" in c && c.rpc === "task.setVendor")).toEqual({
+    rpc: "task.setVendor",
+    payload: { taskId: "T-BOT", vendor: "codex", model: "gpt-6.2-sol" },
+  })
 })

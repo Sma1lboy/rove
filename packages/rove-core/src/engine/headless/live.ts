@@ -33,6 +33,7 @@ export interface HeadlessLive {
   readonly model?: string | null
   readonly models?: readonly HeadlessModel[]
   readonly modelError?: string | null
+  readonly error?: string | null
 }
 
 export type HeadlessControl =
