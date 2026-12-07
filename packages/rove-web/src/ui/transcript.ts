@@ -63,18 +63,31 @@ export const CHAT_FOLD_SUMMARY =
 export const CHAT_FOLD_CHEVRON =
   "inline-block flex-none transition-transform duration-140 ease-snap group-open/fold:rotate-90"
 
-export const CHAT_IMAGE_OPEN = "cursor-zoom-in rounded-sm p-0"
+export const CHAT_IMAGE_OPEN =
+  "cursor-zoom-in rounded-sm p-0 transition-transform duration-120 ease-out active:scale-97 motion-reduce:transition-none motion-reduce:active:scale-none"
 export const CHAT_IMAGE_OVERLAY =
   "overlay fixed inset-0 z-20 grid cursor-zoom-out place-items-center bg-(--scrim) motion-safe:animate-fade-in [&.is-leaving]:pointer-events-none [&.is-leaving]:animate-fade-out"
-export const CHAT_IMAGE_DIALOG = "dialog static m-0 cursor-default border-0 bg-transparent p-0"
+export const CHAT_IMAGE_DIALOG =
+  "dialog static m-0 cursor-default border-0 bg-transparent p-0 motion-safe:animate-pop-in [.is-leaving_&]:animate-pop-out"
 export const CHAT_IMAGE_FULL =
   "block max-h-[calc(100dvh-32px)] max-w-[calc(100vw-32px)] rounded-sm object-contain shadow-dialog"
 export const CHAT_IMAGES = "mt-1 flex flex-wrap gap-1.5"
 export const CHAT_IMAGE =
-  "block h-20 min-w-20 max-w-48 rounded-sm border-hairline border-line bg-inset object-cover hover:border-line-active"
+  "block h-20 min-w-20 max-w-48 rounded-sm border-hairline border-line bg-inset object-cover transition-colors duration-120 ease-out hover:border-line-active motion-reduce:transition-none"
+export const CHAT_IMAGE_READY = `${CHAT_IMAGE} motion-safe:animate-fade-in`
+export const CHAT_IMAGE_LOADING =
+  "block h-20 w-24 rounded-sm border-hairline border-line bg-inset motion-safe:animate-mark-pulse"
+export const CHAT_IMAGE_FAILED =
+  "inline-flex h-20 min-w-28 max-w-48 flex-col items-center justify-center gap-1 rounded-sm border-hairline border-line bg-inset px-2.5 text-center font-sans text-meta text-muted"
+export const CHAT_IMAGE_FAILED_LABEL = "flex items-center gap-1 text-error"
 
 export const CHAT_IMAGE_LARGE =
-  "block max-h-80 max-w-full rounded-sm border-hairline border-line bg-inset object-contain hover:border-line-active"
+  "block max-h-80 max-w-full rounded-sm border-hairline border-line bg-inset object-contain transition-colors duration-120 ease-out hover:border-line-active motion-reduce:transition-none"
+export const CHAT_IMAGE_LARGE_READY = `${CHAT_IMAGE_LARGE} motion-safe:animate-fade-in`
+export const CHAT_IMAGE_LARGE_LOADING =
+  "block h-40 w-56 max-w-full rounded-sm border-hairline border-line bg-inset motion-safe:animate-mark-pulse"
+export const CHAT_IMAGE_LARGE_FAILED =
+  "inline-flex h-28 min-w-40 max-w-full flex-col items-center justify-center gap-1.5 rounded-sm border-hairline border-line bg-inset px-3 text-center font-sans text-meta text-muted"
 
 export const MD = "leading-[1.5] select-text wrap-anywhere"
 export const MD_P = "m-0 mb-2 whitespace-pre-wrap last:mb-0"
