@@ -6,7 +6,7 @@ import type {
 import type { MouseEvent, ReactNode } from "react"
 import { memo } from "react"
 import type { RowStatus, TabRow, TaskRow } from "rove-bridge/protocol"
-import { botAvatar, isBot } from "./bots.ts"
+import { botAction, botAvatar, isBot } from "./bots.ts"
 import { t, useLocale } from "./i18n/index.ts"
 import { CloudMark } from "./machines-view.tsx"
 import { PrChip } from "./pr-chip.tsx"
@@ -27,9 +27,8 @@ import { ThemeSlot } from "./theme-package/declarative.tsx"
 import { useActiveThemePackage } from "./theme-package/runtime.ts"
 import { ownWorktree } from "./theme-package/slot-extras.ts"
 import { tc } from "./tui-copy.ts"
-import { BOT_AVATAR_ROW, BOT_ROW, BOT_ROW_DOTS, BOT_ROW_SUB, BOT_ROW_TEXT } from "./ui/bot.ts"
+import { BOT_AVATAR_ROW, BOT_ROW, BOT_ROW_SUB, BOT_ROW_TEXT } from "./ui/bot.ts"
 import { Chevron } from "./ui/chevron.tsx"
-import { Dots } from "./ui/dots.tsx"
 import { EngineIcon, type EngineIconData } from "./ui/engine-icon.tsx"
 import { Mark } from "./ui/glyph.tsx"
 import { GroupActions } from "./ui/project-actions.tsx"
@@ -204,9 +203,8 @@ function RailRowInner(props: RailRowProps) {
       {row.attempt ?? task.label}
     </span>
   )
-  const botState = props.asks
-    ? t("bots.asks", { count: props.asks })
-    : t(`bots.${status?.kind === "needs-input" ? "waiting" : status?.kind === "running" ? "working" : "idle"}`)
+  const action = botAction(status?.kind, props.asks)
+  const botState = props.asks ? t("bots.asks", { count: props.asks }) : t(`bots.${action}`)
   const button = (
     <button
       type="button"
@@ -230,14 +228,7 @@ function RailRowInner(props: RailRowProps) {
           ))}
         </span>
       )}
-      {bot &&
-        (running ? (
-          <span className={BOT_ROW_DOTS}>
-            <Dots />
-          </span>
-        ) : (
-          <img className={BOT_AVATAR_ROW} src={botAvatar(task)} alt="" />
-        ))}
+      {bot && <img className={BOT_AVATAR_ROW} src={botAvatar(task, action)} alt="" />}
       {!bot && markStyle !== "dots" && (
         <EngineIcon
           icon={props.engineIcon}

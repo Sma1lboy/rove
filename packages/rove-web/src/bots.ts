@@ -1,17 +1,35 @@
 import type { GateRow, TaskRow } from "rove-bridge/protocol"
-const AVATARS = [
-  new URL("./bot-avatars/1.png", import.meta.url).href,
-  new URL("./bot-avatars/2.png", import.meta.url).href,
+import { reducedMotion } from "./ui.ts"
+
+export type BotAction = "idle" | "working" | "waiting"
+
+const AVATARS: Record<BotAction, string>[] = [
+  {
+    idle: new URL("./bot-avatars/1.png", import.meta.url).href,
+    working: new URL("./bot-avatars/1-working.gif", import.meta.url).href,
+    waiting: new URL("./bot-avatars/1-waiting.gif", import.meta.url).href,
+  },
+  {
+    idle: new URL("./bot-avatars/2.png", import.meta.url).href,
+    working: new URL("./bot-avatars/2-working.gif", import.meta.url).href,
+    waiting: new URL("./bot-avatars/2-waiting.gif", import.meta.url).href,
+  },
 ]
 
 export const BOT_WAKE = "[wake] "
 
 export const isBot = (task: Pick<TaskRow, "connector"> | null | undefined): boolean => task?.connector === "bot"
 
-export function botAvatar(task: Pick<TaskRow, "repo">): string {
+export function botAction(kind: string | undefined, asks = 0): BotAction {
+  if (asks > 0 || kind === "needs-input") return "waiting"
+  return kind === "running" ? "working" : "idle"
+}
+
+export function botAvatar(task: Pick<TaskRow, "repo">, action: BotAction = "idle"): string {
   let sum = 0
   for (const ch of task.repo) sum = (sum * 31 + ch.charCodeAt(0)) >>> 0
-  return AVATARS[sum % AVATARS.length] as string
+  const set = AVATARS[sum % AVATARS.length] as Record<BotAction, string>
+  return set[reducedMotion() ? "idle" : action]
 }
 
 export function botFamily(bot: TaskRow, tasks: readonly TaskRow[]): TaskRow[] {

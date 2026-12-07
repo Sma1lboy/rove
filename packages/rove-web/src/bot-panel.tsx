@@ -1,7 +1,7 @@
 import { IconBrandGithub, IconBrandWechat, IconFeather, IconPencil, type Icon as TablerIcon } from "@tabler/icons-react"
 import { useEffect, useRef, useState } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
-import { botAvatar, botFamily, openAsks } from "./bots.ts"
+import { botAction, botAvatar, botFamily, openAsks } from "./bots.ts"
 import { GateAsks } from "./gate-asks.tsx"
 import { t, useLocale } from "./i18n/index.ts"
 import type { AppModel } from "./model.ts"
@@ -193,12 +193,11 @@ export function BotPanel({ model, task }: { model: AppModel; task: TaskRow }) {
     }),
     { id: "github", on: !!github?.account, ...(github?.account ? { account: github.account } : {}) },
   ]
-  const kind = task.rowStatus?.kind
-  const state = gates.length > 0 ? "waiting" : kind === "running" ? "working" : "idle"
+  const state = botAction(task.rowStatus?.kind, gates.length)
   return (
     <div className={BOT_PANEL}>
       <header className={BOT_HERO}>
-        <img className={BOT_AVATAR_HERO} src={botAvatar(task)} alt="" />
+        <img className={BOT_AVATAR_HERO} src={botAvatar(task, state)} alt="" />
         <div className="min-w-0">
           <h2 className={BOT_NAME}>{task.label}</h2>
           <div className={BOT_STATE}>

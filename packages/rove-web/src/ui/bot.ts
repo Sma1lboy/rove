@@ -1,7 +1,6 @@
 export const BOT_AVATAR = "block flex-none rounded-[28%] object-cover"
 export const BOT_AVATAR_ROW = `${BOT_AVATAR} size-8`
 export const BOT_AVATAR_HERO = `${BOT_AVATAR} size-16 -scale-x-100`
-export const BOT_ROW_DOTS = "grid size-8 flex-none place-items-center text-accent"
 export const BOT_ROW = "min-h-[calc(var(--rail-row)+14px)] gap-2.5"
 export const BOT_ROW_TEXT = "flex min-w-0 flex-auto flex-col leading-[1.3]"
 export const BOT_ROW_SUB = "truncate text-meta text-subtle"
