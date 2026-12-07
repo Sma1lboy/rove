@@ -302,6 +302,7 @@ export async function runHeadlessSubcommand(argv: readonly string[]): Promise<vo
   }
 
   const submit = (text: string): void => {
+    if (text === "/clear") set({ settled: "", text: "" })
     turnStart()
     session.send(text)
   }
