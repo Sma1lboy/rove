@@ -21,6 +21,10 @@ export const aboutEn = {
   passwordField: "New password",
   passwordSave: "Save",
   signOut: "Sign out",
+  build: "Web build",
+  buildCurrent: "{build} · this is the newest one",
+  buildOld: "{build} · a newer one is ready",
+  buildReload: "Reload",
 }
 
 export const aboutZh: typeof aboutEn = {
@@ -46,4 +50,8 @@ export const aboutZh: typeof aboutEn = {
   passwordField: "新密码",
   passwordSave: "保存",
   signOut: "退出登录",
+  build: "网页版本",
+  buildCurrent: "{build} · 已是最新",
+  buildOld: "{build} · 有更新的版本",
+  buildReload: "刷新",
 }

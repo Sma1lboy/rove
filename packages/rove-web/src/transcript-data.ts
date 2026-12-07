@@ -75,7 +75,7 @@ export interface Notice {
   readonly status?: string
   readonly summary: string
   readonly details: string
-  readonly rove?: "peer" | "report" | "worker" | "gate"
+  readonly rove?: "peer" | "report" | "worker" | "gate" | "routine"
   readonly from?: string
 }
 
@@ -146,12 +146,13 @@ export function briefCommand(command: string): string {
 }
 
 function parseRove(text: string): Notice | null {
-  const hit = text.match(/^\[ROVE (PEER|REPORT|WORKER|GATE)\b[^\]]*\] ?([\s\S]*)$/)
+  const hit = text.match(/^\[ROVE (PEER|REPORT|WORKER|GATE|ROUTINE)\b[^\]]*\] ?([\s\S]*)$/)
   if (!hit) return null
   const rove = (hit[1] as string).toLowerCase() as NonNullable<Notice["rove"]>
   const from = rove === "peer" ? hit[2]?.match(/^from task (\S+)/)?.[1] : undefined
-  const body = (rove === "peer" ? (hit[2] as string).replace(/^[^\n]*\n*/, "") : (hit[2] as string)).trim()
-  const first = body.split("\n").find((line) => line.trim()) ?? ""
+  const run = rove === "routine" ? hit[2]?.match(/^"(.*)" run #\d+/)?.[1] : undefined
+  const body = (rove === "peer" || run ? (hit[2] as string).replace(/^[^\n]*\n*/, "") : (hit[2] as string)).trim()
+  const first = run ?? body.split("\n").find((line) => line.trim()) ?? ""
   const status = first.match(/\b(succeeded|failed)\b/)?.[1]
   const said = first.replace(/^(succeeded|failed):\s*/, "").replace(/^#+\s*/, "")
   return {

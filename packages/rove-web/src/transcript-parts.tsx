@@ -65,6 +65,13 @@ export function TaskTitlesFrom({ model, children }: { model: AppModel; children:
   )
 }
 
+const ROVE_LABEL = {
+  report: "transcript.roveReport",
+  worker: "transcript.roveWorker",
+  gate: "transcript.roveGate",
+  routine: "transcript.roveRoutine",
+} as const
+
 export function useNoticeLabel(): (notice: Notice) => string {
   const titleOf = useContext(TaskTitles)
   return (notice) =>
@@ -72,13 +79,7 @@ export function useNoticeLabel(): (notice: Notice) => string {
       ? notice.kind
       : notice.rove === "peer"
         ? t("transcript.rovePeer", { who: (notice.from && titleOf(notice.from)) ?? t("transcript.roveSession") })
-        : t(
-            notice.rove === "report"
-              ? "transcript.roveReport"
-              : notice.rove === "worker"
-                ? "transcript.roveWorker"
-                : "transcript.roveGate",
-          )
+        : t(ROVE_LABEL[notice.rove])
 }
 
 export function NoticeRow({ entry, flash, when }: { entry: Entry; flash: boolean; when: string }) {

@@ -151,7 +151,7 @@ function EntryView(props: {
           ))}
         </div>
       )}
-      {said.text !== "" && (
+      {said.text !== "" && entry.role !== "user" && (
         <footer className={s.CHAT_FOOT} data-tp-part="entry-head">
           <Button
             variant="icon"

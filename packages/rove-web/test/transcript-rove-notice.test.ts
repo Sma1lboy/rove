@@ -16,5 +16,8 @@ test("a message another session sent reads as a row naming the sender, without t
     rove: "report",
     status: "failed",
   })
+  expect(
+    parseNotice('[ROVE ROUTINE] "Morning brief" run #4 — when done, report with: rove api report …\n\nList open PRs.'),
+  ).toMatchObject({ rove: "routine", summary: "Morning brief", details: "List open PRs." })
   expect(parseNotice("I saw [ROVE PEER] in the log")).toBeNull()
 })
