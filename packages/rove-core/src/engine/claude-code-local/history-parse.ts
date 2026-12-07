@@ -72,7 +72,13 @@ function extractMessage(record: Record<string, unknown>, fallbackSessionId: stri
   if (record.type === "system" && record.subtype === "compact_boundary")
     return compactionMessage(record, fallbackSessionId)
 
-  const inner = isObject(record.message) ? (record.message as Record<string, unknown>) : record
+  const queued = record.type === "attachment" && isObject(record.attachment) ? record.attachment : null
+  const inner =
+    queued?.type === "queued_command" && typeof queued.prompt === "string"
+      ? { role: "user", content: queued.prompt }
+      : isObject(record.message)
+        ? (record.message as Record<string, unknown>)
+        : record
 
   const role = inner.role
   if (role !== "user" && role !== "assistant" && role !== "system") return null
