@@ -1,5 +1,5 @@
 import { botEndpoint, setBotEndpoint } from "@sma1lboy/rove-core/bots/endpoint.ts"
-import { ensureBotSession } from "@sma1lboy/rove-core/bots/session.ts"
+import { DEFAULT_BOT_ENGINE, ensureBotSession } from "@sma1lboy/rove-core/bots/session.ts"
 import {
   BOT_FILES,
   ROVE_BOT,
@@ -12,7 +12,6 @@ import {
 } from "@sma1lboy/rove-core/bots/store.ts"
 import { findClaudeBinary } from "@sma1lboy/rove-core/engine/claude-code-local/binary.ts"
 import {
-  CLAUDE_SDK_ENGINE,
   HEADLESS_MODES,
   headlessControlPath,
   headlessLivePath,
@@ -87,7 +86,7 @@ export const chatOps: OpTable = {
           "Claude Code is not installed on this machine. Install it, then add the bot.",
         )
       })
-      const base = { engine: CLAUDE_SDK_ENGINE, cli: ROVE_PRODUCT_NAME }
+      const base = { engine: DEFAULT_BOT_ENGINE, cli: ROVE_PRODUCT_NAME }
       const old = args.template === ROVE_BOT ? getBot(ROVE_BOT) : null
       const bot =
         old ??

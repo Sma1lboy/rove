@@ -4,8 +4,6 @@ import { ROVE_STATE_DIR_BASENAME } from "@sma1lboy/rove-daemon/compat-env"
 import { resolveDaemonHomeDir } from "@sma1lboy/rove-daemon/daemon/paths"
 
 export const HEADLESS_SUBCOMMAND = "_headless"
-export const CLAUDE_SDK_SUBCOMMAND = "_claude-sdk"
-export const CLAUDE_SDK_ENGINE = "claude-sdk"
 
 export const HEADLESS_MODES = ["default", "acceptEdits", "plan", "auto", "bypassPermissions"] as const
 export type HeadlessMode = (typeof HEADLESS_MODES)[number]

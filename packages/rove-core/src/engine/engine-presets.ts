@@ -1,3 +1,4 @@
+import { HEADLESS_SUBCOMMAND } from "./headless/live.ts"
 import { randomUUID } from "node:crypto"
 import { getCustomEngineIds, getPersistedString } from "@sma1lboy/rove-core/state/repos.ts"
 import { BUILTIN_VENDORS, type VendorId, isBuiltinVendor } from "@sma1lboy/rove-core/types/vendor.ts"
@@ -72,6 +73,9 @@ export function resolveCommandProtocol(command: string | undefined): VendorId {
   const trimmed = command?.trim()
   if (!trimmed) return GENERIC_PROTOCOL
   if (isPresetId(trimmed)) return getEngineProtocol(trimmed) ?? GENERIC_PROTOCOL
+  const words = parseEngineCommand(trimmed)
+  const at = words.findIndex((word) => word === HEADLESS_SUBCOMMAND)
+  if (at >= 0 && words[at + 1]) return words[at + 1] as VendorId
   const fromArgv = vendorFromArgv(trimmed)
   if (fromArgv) return fromArgv
   const argv0 = parseEngineCommand(trimmed)[0]

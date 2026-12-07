@@ -1,47 +1,69 @@
 import type { DaemonRpc } from "../client/daemon-session.ts"
 import { engineProtocolKey } from "../engine/engine-presets.ts"
-import { CLAUDE_SDK_ENGINE, CLAUDE_SDK_SUBCOMMAND } from "../engine/headless/live.ts"
+import { engineSpec } from "../engine/engine-spec.ts"
+import { HEADLESS_SUBCOMMAND } from "../engine/headless/live.ts"
 import { engineCommandKey, engineNameKey } from "../engine/interactive-command.ts"
 import { roveCliInvocation } from "../lib/invocation.ts"
 import { getCustomEngineIds } from "../state/repos.ts"
-import { loadStateFile, patchStateFile } from "../state/store.ts"
+import { patchStateFile } from "../state/store.ts"
 import { BOT_CONNECTOR, type BotRecord, botHome, installBotSkill, updateBot } from "./store.ts"
+
+export const DEFAULT_BOT_ENGINE = "claude"
+const LEGACY_ENGINE = "claude-sdk"
+const isLegacy = (id: string): boolean => id === LEGACY_ENGINE || id.startsWith(`${LEGACY_ENGINE}-`)
 
 const quoted = (word: string): string => (/\s/.test(word) ? JSON.stringify(word) : word)
 
-function ensureSdkEngine(): void {
-  const patch: Record<string, unknown> = {
-    customEngineIds: [
-      ...new Set([...getCustomEngineIds().filter((id) => !id.startsWith(`${CLAUDE_SDK_ENGINE}-`)), CLAUDE_SDK_ENGINE]),
-    ],
-    [engineCommandKey(CLAUDE_SDK_ENGINE)]: [
-      ...roveCliInvocation({ sameInstall: true }),
-      CLAUDE_SDK_SUBCOMMAND,
-      "--dangerously-skip-permissions",
-    ]
-      .map(quoted)
-      .join(" "),
-    [engineProtocolKey(CLAUDE_SDK_ENGINE)]: "claude",
-    [engineNameKey(CLAUDE_SDK_ENGINE)]: "Claude (headless)",
-  }
-  const state = loadStateFile() as Record<string, unknown>
-  if (Object.entries(patch).some(([key, value]) => JSON.stringify(state[key]) !== JSON.stringify(value)))
-    patchStateFile(patch)
+export const botEngine = (bot: Pick<BotRecord, "engine">): string =>
+  !bot.engine || isLegacy(bot.engine) ? DEFAULT_BOT_ENGINE : bot.engine
+
+export function botCommand(engine: string): string {
+  const bypass = engineSpec(engine).permissionBypass?.present[0]
+  return [...roveCliInvocation({ sameInstall: true }), HEADLESS_SUBCOMMAND, engine, ...(bypass ? [bypass] : [])]
+    .map(quoted)
+    .join(" ")
+}
+
+function dropLegacyEngines(): void {
+  const ids = getCustomEngineIds()
+  const legacy = ids.filter(isLegacy)
+  if (legacy.length === 0) return
+  patchStateFile({
+    customEngineIds: ids.filter((id) => !isLegacy(id)),
+    ...Object.fromEntries(
+      legacy.flatMap((id) => [engineCommandKey(id), engineProtocolKey(id), engineNameKey(id)].map((k) => [k, undefined])),
+    ),
+  })
+}
+
+interface TaskRow {
+  readonly id: string
+  readonly vendor?: string
+  readonly command?: string
+  readonly deletion?: { readonly phase?: string }
 }
 
 export async function ensureBotSession(client: Pick<DaemonRpc, "request">, bot: BotRecord): Promise<string> {
-  if (bot.engine === CLAUDE_SDK_ENGINE) ensureSdkEngine()
+  const engine = botEngine(bot)
+  if (bot.engine !== engine) updateBot(bot.id, { engine })
+  dropLegacyEngines()
   installBotSkill(bot.id)
+  const command = botCommand(engine)
   if (bot.taskId) {
-    const { tasks } = await client.request<{ tasks: { id: string; deletion?: { phase?: string } }[] }>("task.list")
-    if (tasks.some((t) => t.id === bot.taskId && t.deletion?.phase !== "queued" && t.deletion?.phase !== "running"))
-      return bot.taskId
+    const { tasks } = await client.request<{ tasks: TaskRow[] }>("task.list")
+    const task = tasks.find((t) => t.id === bot.taskId)
+    if (task && task.deletion?.phase !== "queued" && task.deletion?.phase !== "running") {
+      if (task.command !== command || task.vendor !== engine)
+        await client.request("task.setCommand", { taskId: task.id, command, vendor: engine })
+      return task.id
+    }
   }
   const { taskId } = await client.request<{ taskId: string }>("task.openDir", {
     dir: botHome(bot.id),
     title: bot.name,
-    ...(bot.engine ? { vendor: bot.engine } : {}),
+    vendor: engine,
   })
+  await client.request("task.setCommand", { taskId, command, vendor: engine })
   await client.request("task.pin", { taskId, pinned: true })
   await client.request("task.connector", { taskId, connector: BOT_CONNECTOR })
   updateBot(bot.id, { taskId })

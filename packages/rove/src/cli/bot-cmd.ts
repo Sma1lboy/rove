@@ -1,10 +1,10 @@
 import { parseArgs } from "node:util"
 import { invokeVerb } from "@sma1lboy/rove-api/cli/api-cmd.ts"
 import { SUBCOMMAND_VERBS } from "@sma1lboy/rove-api/cli/subcommands.ts"
-import { ensureBotSession } from "@sma1lboy/rove-core/bots/session.ts"
-import { type BotRecord, botHome, getBot, listBots, updateBot } from "@sma1lboy/rove-core/bots/store.ts"
+import { DEFAULT_BOT_ENGINE, ensureBotSession } from "@sma1lboy/rove-core/bots/session.ts"
+import { type BotRecord, botHome, createBot, getBot, listBots, updateBot } from "@sma1lboy/rove-core/bots/store.ts"
 import { openDaemonSession } from "@sma1lboy/rove-core/client/daemon-session.ts"
-import { CLAUDE_SDK_ENGINE } from "@sma1lboy/rove-core/engine/headless/live.ts"
+import { engineEntry } from "@sma1lboy/rove-core/engine/registry.ts"
 import { hasHelpFlag } from "@sma1lboy/rove-core/lib/argv.ts"
 import { ROVE_PRODUCT_NAME } from "@sma1lboy/rove-core/product.ts"
 
@@ -61,24 +61,15 @@ export async function runBotSubcommand(argv: readonly string[]): Promise<void> {
     const [arg] = positionals
     if (verb === "create") {
       if (!arg) throw new UsageError("create needs a NAME")
-      const session = await openDaemonSession()
-      try {
-        const made = (await invokeVerb(
-          "bot-create",
-          [
-            "--name",
-            arg,
-            ...(values.id ? ["--id", values.id] : []),
-            ...(values.engine ? ["--engine", values.engine] : []),
-            ...(values["no-hello"] ? ["--no-hello"] : []),
-          ],
-          { client: session.client },
-        )) as { bot: BotRecord; home: string; taskId: string; greetError?: string }
-        print(values.json, made, `Created ${made.bot.id} in ${made.home}\n${made.taskId}`)
-        if (made.greetError) process.stderr.write(`${CLI}: the first message did not go out: ${made.greetError}\n`)
-      } finally {
-        session.close()
-      }
+      const engine = values.engine ?? DEFAULT_BOT_ENGINE
+      if (!engineEntry(engine).headless) throw new UsageError(`${engine} cannot run a bot (it has no headless mode)`)
+      const bot = createBot({
+        name: arg,
+        ...(values.id ? { id: values.id } : {}),
+        engine,
+        cli: ROVE_PRODUCT_NAME,
+      })
+      print(values.json, { bot, home: botHome(bot.id) }, `Created ${bot.id} in ${botHome(bot.id)}`)
       return
     }
     if (verb === "list") {
