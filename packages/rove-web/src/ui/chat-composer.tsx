@@ -141,11 +141,13 @@ export const GATE_STACK = "flex flex-col gap-1.5 px-0.5 pb-1.5"
 export function QueueRows<T extends { readonly id: string; readonly text: string }>(props: {
   items: readonly T[]
   tag: string
-  editLabel: string
-  removeLabel: string
-  onEdit: (item: T) => void
-  onRemove: (item: T) => void
+  editLabel?: string
+  removeLabel?: string
+  onEdit?: (item: T) => void
+  onRemove?: (item: T) => void
+  before?: (item: T) => ReactNode
 }) {
+  const { onEdit, onRemove } = props
   if (props.items.length === 0) return null
   return (
     <ul className="m-0 flex basis-full list-none flex-col gap-0.5 px-1.5 pt-1.5 pb-0" data-tp-part="composer-queue">
@@ -155,25 +157,30 @@ export function QueueRows<T extends { readonly id: string; readonly text: string
           className="flex min-h-8 min-w-0 items-center gap-1.5 rounded-sm bg-hover pl-2 font-sans text-meta text-muted"
         >
           <span className="flex-none font-mono text-subtle">{props.tag}</span>
+          {props.before?.(item)}
           <span className="min-w-0 flex-auto truncate">{item.text}</span>
-          <button
-            type="button"
-            className={chatTool()}
-            title={props.editLabel}
-            aria-label={props.editLabel}
-            onClick={() => props.onEdit(item)}
-          >
-            <IconPencil aria-hidden="true" />
-          </button>
-          <button
-            type="button"
-            className={chatTool()}
-            title={props.removeLabel}
-            aria-label={props.removeLabel}
-            onClick={() => props.onRemove(item)}
-          >
-            <IconX aria-hidden="true" />
-          </button>
+          {onEdit && onRemove && (
+            <>
+              <button
+                type="button"
+                className={chatTool()}
+                title={props.editLabel}
+                aria-label={props.editLabel}
+                onClick={() => onEdit(item)}
+              >
+                <IconPencil aria-hidden="true" />
+              </button>
+              <button
+                type="button"
+                className={chatTool()}
+                title={props.removeLabel}
+                aria-label={props.removeLabel}
+                onClick={() => onRemove(item)}
+              >
+                <IconX aria-hidden="true" />
+              </button>
+            </>
+          )}
         </li>
       ))}
     </ul>

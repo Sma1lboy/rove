@@ -165,8 +165,10 @@ export const runClaudeHeadless: HeadlessRunner = async (argv, host) => {
           if (block.type === "text" && block.text) host.settle(block.text)
           else if (block.type === "tool_use" && block.name) host.tool(toolLabel(block.name, block.input ?? {}))
         }
-      } else if (m.type === "user") host.tool(null)
-      else if (m.type === "result")
+      } else if (m.type === "user") {
+        const parts: unknown = m.message?.content
+        if (Array.isArray(parts) && parts.some((part) => part?.type === "tool_result")) host.tool(null)
+      } else if (m.type === "result")
         host.turnEnd(m.is_error ? m.errors?.join("\n") || m.result || m.subtype || "failed" : undefined)
     }
   }

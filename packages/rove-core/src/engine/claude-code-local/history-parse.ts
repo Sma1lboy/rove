@@ -19,7 +19,7 @@ interface ParseState {
 const cache = createAppendParseCache<ParseState, string>({
   initial: () => ({ messages: [], side: new Set() }),
   parseChunk: (chunk, prev, sessionId) => {
-    const next = parseLines(chunk, sessionId, prev.side)
+    const next = parseLines(chunk, sessionId, prev.side, prev.messages.at(-1))
     if (!next.messages.length && next.side === prev.side) return prev
     return { messages: prev.messages.concat(next.messages), side: next.side }
   },
@@ -37,6 +37,7 @@ function parseLines(
   raw: string,
   sessionId: string,
   sideIn: ReadonlySet<string>,
+  earlier?: Message,
 ): { messages: Message[]; side: ReadonlySet<string> } {
   const out: Message[] = []
   let side = sideIn
@@ -62,7 +63,8 @@ function parseLines(
       continue
     }
     const msg = extractMessage(parsed, sessionId)
-    if (msg) out.push(msg)
+    const last = out.at(-1) ?? earlier
+    if (msg) out.push(last && msg.timestamp < last.timestamp ? { ...msg, timestamp: last.timestamp } : msg)
   }
   return { messages: out, side }
 }
