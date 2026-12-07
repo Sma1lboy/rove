@@ -5,7 +5,7 @@ import { BOT_HEAD, BOT_LOOK, BOT_LOOK_ON, BOT_LOOK_ROW, botLookPart, botLookSwat
 import { Button } from "./ui/button.tsx"
 
 const NOBODY = { repo: "" }
-const FIRST: BotLook = { hair: "short", color: HAIR_COLORS[0] }
+export const FIRST_LOOK: BotLook = { hair: "short", color: HAIR_COLORS[0] }
 
 export function BotLookPicker(props: { look: BotLook | null; onChange: (look: BotLook | null) => void }) {
   const { look, onChange } = props
@@ -29,7 +29,7 @@ export function BotLookPicker(props: { look: BotLook | null; onChange: (look: Bo
         <Button aria-pressed={!look} className={look ? "" : BOT_LOOK_ON} onClick={() => onChange(null)}>
           {t("bots.faceBuiltin")}
         </Button>
-        <Button aria-pressed={!!look} className={look ? BOT_LOOK_ON : ""} onClick={() => onChange(look ?? FIRST)}>
+        <Button aria-pressed={!!look} className={look ? BOT_LOOK_ON : ""} onClick={() => onChange(look ?? FIRST_LOOK)}>
           {t("bots.faceCustom")}
         </Button>
       </div>
