@@ -80,6 +80,14 @@ A bot can also bring its own picture. Put `avatar/idle.svg` (or `.png`, `.webp`,
 
 The **Bot** panel on the right lists the questions it is waiting on (answer them there or from the card above the message box), the sessions it started, the routines that wake it, which of Lark, WeChat and GitHub are connected, and `SOUL.md` and `MEMORY.md`. The pencil on a file opens it for editing; Save writes it to the bot's home.
 
+## Check-ins
+
+A bot is woken three times a day, at 10:00, 14:00 and 18:00 local time, without you writing to it. It reads `SOUL.md`: if that names things it looks after, it checks those; otherwise it looks at what your connected connectors hold for you. If something needs you it says so in the chat and the bot shows as unread. If nothing does, it stays silent: the wake-up message and its empty answer are not shown, and the bot's face does not change.
+
+- The check-in is a routine named `<bot> check-in`. It is listed under **Up next** in the Bot panel with a switch that turns it off, and it can be rescheduled or deleted on the Routines page. Rove creates it once and does not bring it back after you turn it off or delete it.
+- A check-in that comes due while the bot is working or waiting on a question card is skipped, not queued.
+- Each check-in is one model call on the bot's engine, so three a day for every bot. Turn it off for bots that do not need it.
+
 ## What is in the home
 
 | File | What it is | Who edits it |

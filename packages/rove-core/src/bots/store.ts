@@ -9,6 +9,12 @@ export const BOT_CONNECTOR = "bot"
 export const BOT_FILES = ["SOUL.md", "MEMORY.md"] as const
 export type BotFile = (typeof BOT_FILES)[number]
 
+export const BOT_CHECKIN = "[check-in] "
+export const BOT_QUIET = "[quiet]"
+export const BOT_CHECKIN_SCHEDULE = "0 10,14,18 * * *"
+export const botCheckinPrompt = (): string =>
+  `${BOT_CHECKIN}Nobody wrote this: it is your scheduled check-in, and the owner does not see it. Read \`SOUL.md\`. If it names things you look after, check them now. If it names none, check each connected connector the way the Connectors section of \`AGENTS.md\` says and gather what needs the owner. If something does, tell them in a few lines, most pressing first. If nothing does, or \`SOUL.md\` names nothing and no connector is connected, reply with exactly ${BOT_QUIET} and nothing else.`
+
 export const BOT_ACTIONS = ["idle", "working", "waiting", "done"] as const
 export type BotAction = (typeof BOT_ACTIONS)[number]
 
@@ -42,6 +48,7 @@ export interface BotRecord {
   readonly engine?: string
   readonly taskId?: string
   readonly look?: BotLook
+  readonly wake?: string
 }
 
 const RECORD = "bot.json"
@@ -209,6 +216,7 @@ function readRecord(dir: string): BotRecord | null {
       ...(typeof r.engine === "string" && r.engine ? { engine: r.engine } : {}),
       ...(typeof r.taskId === "string" && r.taskId ? { taskId: r.taskId } : {}),
       ...(look ? { look } : {}),
+      ...(typeof r.wake === "string" && r.wake ? { wake: r.wake } : {}),
     }
   } catch {
     return null
@@ -281,6 +289,7 @@ export function updateBot(
     readonly engine?: string
     readonly taskId?: string | null
     readonly look?: BotLook | null
+    readonly wake?: string
   },
   homeDir?: string,
 ): BotRecord {
@@ -297,6 +306,7 @@ export function updateBot(
     ...(look ? { look } : {}),
     ...(paused ? { paused: true } : {}),
     ...(taskId ? { taskId } : {}),
+    ...(patch.wake ? { wake: patch.wake } : {}),
   }
   writeRecord(next, homeDir)
   return next
