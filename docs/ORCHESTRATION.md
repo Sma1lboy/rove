@@ -2,16 +2,11 @@
 
 Run several agents in parallel from a shell or from inside a Rove session. When an agent spawns workers with `rove api`, Rove records the spawning tab as each worker's **dispatcher** so results route back automatically.
 
-![Spawning work chooses an isolation level from a fresh worktree off main, a child worktree off the current branch, a shared-directory child conversation, or a split pane](assets/automation/orchestration-isolation.svg)
+![A dispatcher session fans out parallel isolated worktrees with rove api add --count N, workers report back to the dispatcher tab with rove api report or bare send, and collect, land, and delete merge the winner and clean up losers](assets/automation/orchestration-overview.svg)
 
 ## Pick the right isolation level
 
-```text
-new Session         → own worktree + own branch (safe parallel work)
-child, own worktree → own worktree cut from parent's branch tip (`add` inside session)
-child, shared dir   → own conversation, SAME files (`add --no-worktree`)
-split pane          → layout only, shares terminal directory (`pane-open`)
-```
+![Spawning work chooses an isolation level from a fresh worktree off main, a child worktree off the current branch, a shared-directory child conversation, or a split pane](assets/automation/orchestration-isolation.svg)
 
 | Goal | Use | Why |
 |---|---|---|

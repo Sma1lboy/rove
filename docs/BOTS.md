@@ -4,6 +4,8 @@ A bot is a personal agent that stays around. It has its own directory, a file th
 
 Use one for the work that is not a single coding task: "what is waiting on me today", a summary every evening, a question from a colleague. When a request needs code changed, the bot starts a normal Rove session for it and passes the result back.
 
+![A personal bot stores SOUL.md, memory, and skills in its home directory under ~/.rove/bots/, wakes quietly three times a day, answers everyday chat directly, and spawns standard Rove worktree sessions via rove api for code changes](assets/automation/bots-lifecycle.svg)
+
 ## Make one
 
 In Rove on the web, **Bots** in the side list (or the **+** on the Bots group) opens the New bot dialog. Type a name and press Create. Rove opens the new bot's session and the bot speaks first: it says hello and asks what you most want its help with. Pick an answer, or type your own, and it writes that into its `SOUL.md`. The dialog also offers the **Rove** bot until you have added it.

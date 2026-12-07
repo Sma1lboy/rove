@@ -4,6 +4,8 @@
 
 **Disabled by default.** Installing or running Rove opens no MCP port and starts no background listener until you opt in.
 
+![Three distinct surfaces: in-session coding agents run rove api and rove skill over shell, external MCP clients opt into rove mcp over stdio or loopback HTTP, and rove machine mcp forwards remote MCP servers over SSH into local sessions](assets/reference/mcp-surfaces.svg)
+
 ## When to use `rove skill` vs `rove mcp`
 
 | Caller | Recommended surface | Why |

@@ -2,6 +2,8 @@
 
 Two ways to show a session's work to someone with only a browser: a **page** the agent publishes, and a **guest link** to watch one session live. In both, anything the outside person writes stops in your Inbox, and the agent sees it only after you click **Send to the session**.
 
+![Published HTML pages and guest live links let outside browser readers view work and write notes or questions, which stop in the Owner Inbox until a human clicks Send to the session](assets/clients/sharing-flow.svg)
+
 ## Pages
 
 An agent publishes one self-contained HTML file and gets back a link to send:

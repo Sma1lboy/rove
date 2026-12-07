@@ -38,6 +38,8 @@ Each session has its own worktree and branch. Additional tabs in the same sessio
 - **Kimi** supports activity badges and cross-engine handoff, but `rove api read-output` returns `engine_unsupported`.
 - **Mods** can also register engines via `[[engines]]` in their manifest ([Mod authoring](MOD-AUTHORING.md)).
 
+![Built-in CLIs, contrib and mod engines, headless SDK and ACP engines, and auto-routing tiers all pass through the unified Engine Adapter contract for auth, models, trust, hooks, and history before launching in the Hosted PTY](assets/sessions/engines-routing.svg)
+
 **Session titles:** a session starts named after your first message. Later renames (`rove api update --title`, UI rename, or a changed terminal title from the engine) take precedence.
 
 ## Engine profiles
