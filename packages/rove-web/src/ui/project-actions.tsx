@@ -2,6 +2,7 @@ import { IconFilter2, IconPlus } from "@tabler/icons-react"
 import { t } from "../i18n/index.ts"
 import { openSessions } from "../layout.ts"
 import { openViewMenu } from "../rail-sort.ts"
+import { BOTS_KEY } from "../rail.ts"
 import { Chevron } from "./chevron.tsx"
 import { PROJECT_ADD, PROJECT_NAME, PROJECT_TOGGLE, PROJECT_TOOLS, projectChevron } from "./rail.ts"
 
@@ -14,6 +15,7 @@ export function GroupActions(props: {
   onNewTask?: (() => void) | undefined
 }) {
   const { repo, label, collapsed } = props
+  const addLabel = t(props.view === `project:${BOTS_KEY}` ? "bots.add" : "rail.newTask")
   const foldLabel = t(collapsed ? "rail.expandGroup" : "rail.collapseGroup", { name: label })
   return (
     <>
@@ -48,8 +50,8 @@ export function GroupActions(props: {
           <button
             type="button"
             className={PROJECT_ADD}
-            title={t("rail.newTask")}
-            aria-label={t("rail.newTask")}
+            title={addLabel}
+            aria-label={addLabel}
             onClick={props.onNewTask}
           >
             <IconPlus className="size-3.5" stroke={2.25} aria-hidden="true" />

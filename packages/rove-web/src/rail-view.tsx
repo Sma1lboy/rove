@@ -2,6 +2,7 @@ import { en as tasksEn, zh as tasksZh } from "@sma1lboy/rove-core/i18n/messages/
 import type { MouseEvent } from "react"
 import { memo, useCallback, useContext, useLayoutEffect, useMemo, useRef } from "react"
 import type { TaskRow, TasksPayload } from "rove-bridge/protocol"
+import { openBots } from "./bots-dialog.tsx"
 import { isBot, openAsks } from "./bots.ts"
 import { useEngineIcons } from "./engine-icons.ts"
 import { t, useLocale } from "./i18n/index.ts"
@@ -32,7 +33,7 @@ import { SearchChip } from "./rail-search.tsx"
 import { railLatestRows, railStateRows, rowRepo, splitWorkspacesByState } from "./rail-states.ts"
 import { inStatusBucket, useStatusFilter } from "./rail-status-filter.ts"
 import { railViews } from "./rail-views.ts"
-import { type NavRow, type RowFold, type SortMode, foldProjects, railRows } from "./rail.ts"
+import { BOTS_KEY, type NavRow, type RowFold, type SortMode, foldProjects, railRows } from "./rail.ts"
 import { type ProjectInfo, projectMenu, rowSwipe, taskMenu, ungroupedMenu } from "./row-actions.tsx"
 import { SettingsRail, blurSettingsField } from "./settings-rail.tsx"
 import { paneEdits, taskSplitItems } from "./split-actions.tsx"
@@ -187,7 +188,8 @@ export const RailView = memo(function RailView({ model, narrow }: { model: AppMo
     const next: RowHandlers = {
       onNewTask: () => {
         const row = latestRef.current.rowsById.get(rowId)
-        if (row?.kind === "project" && !row.noProject) startNewTask(row.repo, row.machine)
+        if (row?.id === `project:${BOTS_KEY}`) openBots(latestRef.current.model)
+        else if (row?.kind === "project" && !row.noProject) startNewTask(row.repo, row.machine)
       },
       onToggleFold: () => {
         const cur = latestRef.current

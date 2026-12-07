@@ -2,8 +2,8 @@ import { afterEach, expect, test } from "bun:test"
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { createBot, updateBot } from "@sma1lboy/rove-core/bots/store.ts"
-import { chatOps } from "../src/ops/chat.ts"
+import { createBot, getBot, readBotFile, updateBot } from "@sma1lboy/rove-core/bots/store.ts"
+import { chatDeps, chatOps } from "../src/ops/chat.ts"
 import { fakeApi } from "./task-ops-harness.ts"
 
 const before = process.env.ROVE_HOME_DIR
@@ -35,6 +35,37 @@ test("a bot's soul and memory are read and saved through its session, and no oth
 
   await expect(run("bots.fileSave", { taskId: "T-BOT", file: "AGENTS.md", text: "x" })).rejects.toThrow("file must be")
   await expect(run("bots.files", { taskId: "T-OTHER" })).rejects.toThrow("not a bot's session")
+})
+
+test("bots.create makes a bot from a name and a purpose, opens its session and greets it once", async () => {
+  home = mkdtempSync(join(tmpdir(), "rove-chat-ops-"))
+  process.env.ROVE_HOME_DIR = home
+  const found = chatDeps.claude
+  const { api, calls } = fakeApi({
+    "task.openDir": { taskId: "T-NEW" },
+    "task.list": () => ({ tasks: [{ id: "T-NEW" }] }),
+  })
+  const create = (args: Record<string, unknown>) => chatOps["bots.create"]?.run(args, { api })
+  try {
+    chatDeps.claude = async () => {
+      throw new Error("not found")
+    }
+    await expect(create({ name: "Scout" })).rejects.toThrow("Claude Code is not installed")
+    expect(getBot("scout")).toBeNull()
+
+    chatDeps.claude = async () => "/bin/claude"
+    expect(await create({ name: "Scout", prompt: "Watch my pull requests.", hello: "hi" })).toEqual({ taskId: "T-NEW" })
+    expect(readBotFile("scout", "SOUL.md")).toContain("## What I am for\n\nWatch my pull requests.")
+    expect(getBot("scout")).toMatchObject({ engine: "claude-sdk", taskId: "T-NEW" })
+
+    expect(await create({ template: "rove", hello: "hi" })).toEqual({ taskId: "T-NEW" })
+    expect(readBotFile("rove", "SOUL.md")).toContain("rove api list")
+    await create({ template: "rove", hello: "hi" })
+    expect(calls.filter((c) => "verb" in c && c.verb === "send")).toHaveLength(2)
+    await expect(create({ name: "Scout" })).rejects.toThrow("already exists")
+  } finally {
+    chatDeps.claude = found
+  }
 })
 
 test("commands.list reads the task's directory for the engine named", async () => {

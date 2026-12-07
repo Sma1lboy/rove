@@ -1,10 +1,10 @@
 import { mkdtempSync, rmSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
+import { ensureBotSession } from "@sma1lboy/rove-core/bots/session.ts"
 import { BOT_CONNECTOR, botHome, createBot, getBot } from "@sma1lboy/rove-core/bots/store.ts"
 import type { DaemonRpc } from "@sma1lboy/rove-core/client/daemon-session.ts"
 import { afterEach, beforeEach, describe, expect, it } from "vitest"
-import { ensureBotSession } from "../../src/cli/bot-cmd.ts"
 
 let home: string
 let before: string | undefined

@@ -1,5 +1,17 @@
-import { BOT_FILES, listBots, readBotFile, writeBotFile } from "@sma1lboy/rove-core/bots/store.ts"
+import { ensureBotSession } from "@sma1lboy/rove-core/bots/session.ts"
 import {
+  BOT_FILES,
+  ROVE_BOT,
+  createBot,
+  getBot,
+  listBots,
+  readBotFile,
+  roveBotPrompt,
+  writeBotFile,
+} from "@sma1lboy/rove-core/bots/store.ts"
+import { findClaudeBinary } from "@sma1lboy/rove-core/engine/claude-code-local/binary.ts"
+import {
+  CLAUDE_SDK_ENGINE,
   SDK_MODES,
   readSdkLive,
   sdkControlPath,
@@ -8,11 +20,14 @@ import {
 } from "@sma1lboy/rove-core/engine/claude-code-local/sdk-live.ts"
 import { slashCommands } from "@sma1lboy/rove-core/engine/slash-commands.ts"
 import { isRemoteWorkspace } from "@sma1lboy/rove-core/machines/remote-workspace.ts"
+import { ROVE_PRODUCT_NAME } from "@sma1lboy/rove-core/product.ts"
 import { BridgeError } from "../protocol.ts"
 import { flag, oneOf, optText, tabId, taskId, text } from "./args.ts"
 import type { Args, OpTable } from "./types.ts"
 
 const FILE_MAX = 256 * 1024
+
+export const chatDeps = { claude: (): Promise<string> => findClaudeBinary() }
 
 function botOf(args: Args): string {
   const id = taskId(args)
@@ -53,6 +68,32 @@ export const chatOps: OpTable = {
           : ({ op: "answer", id: text(args, "id", 200), key: text(args, "key", 40) } as const)
       sendSdkControl(sdkControlPath(task, tab), control)
       return {}
+    },
+  },
+
+  "bots.create": {
+    kind: "write",
+    destructive: false,
+    wraps:
+      "createBot + ensureBotSession: make a bot from a name and what it does (or the Rove template), open its pinned session and send it a first message",
+    async run(args, { api }) {
+      await chatDeps.claude().catch(() => {
+        throw new BridgeError(
+          "NOT_FOUND",
+          "Claude Code is not installed on this machine. Install it, then add the bot.",
+        )
+      })
+      const base = { engine: CLAUDE_SDK_ENGINE, cli: ROVE_PRODUCT_NAME }
+      const old = args.template === ROVE_BOT ? getBot(ROVE_BOT) : null
+      const bot =
+        old ??
+        (args.template === ROVE_BOT
+          ? createBot({ ...base, name: "Rove", id: ROVE_BOT, prompt: roveBotPrompt(ROVE_PRODUCT_NAME) })
+          : createBot({ ...base, name: text(args, "name", 80), prompt: optText(args, "prompt", 8000) ?? "" }))
+      const id = await ensureBotSession({ request: api.rpc.bind(api) }, bot)
+      const hello = optText(args, "hello", 400)
+      if (hello && !old) void api.verb("send", [flag("task-id", id), "--plain", flag("prompt", hello)]).catch(() => {})
+      return { taskId: id }
     },
   },
 

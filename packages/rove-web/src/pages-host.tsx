@@ -7,9 +7,11 @@ import {
   IconPlugConnected,
   IconPuzzle,
   IconRepeat,
+  IconRobot,
   type Icon as TablerIcon,
 } from "@tabler/icons-react"
 import { Suspense, memo } from "react"
+import { openBots } from "./bots-dialog.tsx"
 import { t } from "./i18n/index.ts"
 import { openConnectors, openPage } from "./layout.ts"
 import {
@@ -102,6 +104,9 @@ export const PageNav = memo(function PageNav({ model }: { model: AppModel }) {
     <div className={RAIL_NAV}>
       <RailNavRow plus icon={IconEdit} onSelect={() => startNewTask()}>
         {t("rail.newTask")}
+      </RailNavRow>
+      <RailNavRow icon={IconRobot} onSelect={() => openBots(model)}>
+        {t("bots.manager")}
       </RailNavRow>
       {items.map((item) => (
         <RailNavRow key={item.id} icon={item.icon} active={item.active} onSelect={item.onOpen}>
