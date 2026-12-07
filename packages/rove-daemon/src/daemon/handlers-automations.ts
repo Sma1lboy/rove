@@ -112,7 +112,8 @@ export const AUTOMATION_HANDLERS: readonly DaemonRequestHandler[] = [
     name: "automation.list",
     async handle(payload, ctx) {
       const mode = readModeFilter(payload)
-      const all = ctx.automations.list()
+      const tag = optionalString(payload, "tag")
+      const all = ctx.automations.list().filter((a) => a.tag === tag)
       const automations = mode ? all.filter((a) => automationTriggerMode(a) === mode) : all
       const lastRunStatus: Record<string, AutomationRunStatus> = {}
       const lastFailure: Record<string, RoutineFailure> = {}
@@ -174,6 +175,7 @@ export const AUTOMATION_HANDLERS: readonly DaemonRequestHandler[] = [
         prompt: script ? "" : prompt,
         ...(script ? { script } : {}),
         ...(optionalBoolean(payload, "notify") === true ? { notify: true } : {}),
+        ...(optionalString(payload, "tag") ? { tag: optionalString(payload, "tag") } : {}),
         ...(wantWebhook ? { webhook: { secret: newWebhookSecret() } } : {}),
         ...(schedule ? { schedule } : {}),
         ...(eventTriggers?.length ? { eventTriggers } : {}),
@@ -226,6 +228,7 @@ export const AUTOMATION_HANDLERS: readonly DaemonRequestHandler[] = [
         ...(readPrecheck(payload) !== undefined ? { precheck: readPrecheck(payload) } : {}),
         ...(readPrecheck(payload, "script") !== undefined ? { script: readPrecheck(payload, "script") } : {}),
         ...(optionalBoolean(payload, "notify") !== undefined ? { notify: optionalBoolean(payload, "notify") } : {}),
+        ...(optionalString(payload, "tag") ? { tag: optionalString(payload, "tag") } : {}),
         ...("baseRef" in payload ? { baseRef: optionalString(payload, "baseRef") ?? null } : {}),
         ...(optionalBoolean(payload, "enabled") !== undefined ? { enabled: optionalBoolean(payload, "enabled") } : {}),
         ...(readGraceMinutes(payload) !== undefined ? { missedRunGraceMinutes: readGraceMinutes(payload) } : {}),

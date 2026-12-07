@@ -78,6 +78,7 @@ function normalizeAutomation(value: unknown): Automation | null {
     ...(raw.scrubEnv === true ? { scrubEnv: true } : {}),
     ...(envAllow ? { envAllow } : {}),
     ...(nonEmptyString(raw.sessionTaskId) ? { sessionTaskId: raw.sessionTaskId } : {}),
+    ...(nonEmptyString(raw.tag) ? { tag: raw.tag } : {}),
     ...(lastOccurrenceAt ? { lastOccurrenceAt } : {}),
     createdAt: nonEmptyString(raw.createdAt) ?? now,
     updatedAt: nonEmptyString(raw.updatedAt) ?? now,

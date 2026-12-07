@@ -54,6 +54,7 @@ export interface Automation {
   readonly target?: { readonly kind: "existing-tab"; readonly taskId: string; readonly tabId: string }
   readonly webhook?: { readonly secret: string }
   readonly sessionTaskId?: string
+  readonly tag?: string
   readonly enabled: boolean
   readonly nextRunAt?: string
   readonly missedRunGraceMinutes: number
@@ -132,6 +133,7 @@ export function routineRunResponseState(
 }
 
 export interface AutomationPatch {
+  readonly tag?: string
   readonly name?: string
   readonly prompt?: string
   readonly vendor?: VendorId | null
