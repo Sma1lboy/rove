@@ -59,7 +59,7 @@ describe("headless runner input", () => {
 
   it("resumes a headless Codex conversation with the flags Rove adds", () => {
     const base = ["bun", "rove.ts", "_headless", "codex", "--dangerously-bypass-approvals-and-sandbox"]
-    const argv = engineSpec("codex").sessionIdentity?.resumeArgv(
+    const argv = engineSpec("codex").sessionIdentity?.resumeArgv?.(
       [...base, "-c", "model_reasoning_effort=high", "--model", "gpt-x"],
       "T-1",
     )
@@ -70,7 +70,7 @@ describe("headless runner input", () => {
       effort: "high",
       mode: "bypassPermissions",
     })
-    expect(engineSpec("codex").sessionIdentity?.resumeArgv(["codex", "--yolo"], "T-2")).toEqual([
+    expect(engineSpec("codex").sessionIdentity?.resumeArgv?.(["codex", "--yolo"], "T-2")).toEqual([
       "codex",
       "resume",
       "--yolo",
