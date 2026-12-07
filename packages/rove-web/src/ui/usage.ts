@@ -30,20 +30,28 @@ export const USG_ENGINE_TONES = ["bg-accent", "bg-info", "bg-merged", "bg-subtle
 export const USG_LEGEND = "flex flex-wrap gap-x-[2ch] font-normal tracking-normal normal-case"
 export const USG_SWATCH = "mr-[1ch] inline-block size-2 align-baseline"
 
-export const USG_QUOTA_HEAD = "mb-2 flex flex-wrap items-baseline justify-between gap-x-[4ch] gap-y-1"
-export const USG_CARDS = "grid grid-cols-[repeat(auto-fit,minmax(min(100%,56ch),1fr))] items-start gap-4"
-export const USG_CARD = "flex min-w-0 flex-col gap-2 rounded-sm border-hairline border-line-active p-3"
+export const USG_QUOTA_HEAD = "mb-2 flex flex-wrap items-center justify-between gap-x-[4ch] gap-y-1"
+export const USG_QUOTA_TOOLS = "flex items-center gap-[1ch]"
+export const USG_CARDS = "columns-[56ch] gap-4"
+export const USG_CARD =
+  "mb-4 flex min-w-0 break-inside-avoid flex-col gap-1.5 rounded-sm border-hairline border-line-active p-3"
 export const USG_CARD_HEAD = "flex items-baseline justify-between gap-[2ch]"
-export const USG_ALL = "flex flex-col gap-0.5 rounded-sm bg-hover px-[1ch] py-1.5"
-export const USG_METER_HEAD = "flex items-baseline justify-between gap-[2ch]"
-export const USG_FULL = "flex flex-col gap-1.5 pb-2"
-export const USG_FULL_HEAD = "flex w-full rounded-sm py-0.5 text-left hover:bg-hover"
-export const USG_BRIEF =
-  "flex w-full flex-wrap items-center gap-x-[2ch] rounded-sm py-0.5 text-left whitespace-nowrap hover:bg-hover"
-export const USG_BRIEF_NAME = "min-w-[min(100%,20ch)] flex-1 truncate"
-export const USG_BRIEF_CELLS = "ml-auto flex gap-x-[2ch]"
-export const USG_ALL_CELL = "grid grid-cols-[3ch_minmax(3ch,1fr)_5ch] items-center gap-x-[1ch] whitespace-nowrap"
-export const USG_BRIEF_CELL = `w-[15ch] ${USG_ALL_CELL}`
+const USG_ROW = "flex w-full flex-wrap items-center gap-x-[2ch] rounded-sm py-0.5 text-left whitespace-nowrap"
+export const USG_ROW_OPEN = `${USG_ROW} hover:bg-hover`
+export const USG_ROW_NAME = "flex min-w-[min(100%,20ch)] flex-1 items-center gap-[1ch]"
+export const USG_ROW_NAME_TIGHT = `${USG_ROW_NAME} narrow:min-w-full`
+export const USG_AVG = `${USG_ROW} mb-0.5 border-b-hairline border-line pb-1.5`
+export const USG_AVG_NAME = "min-w-[min(100%,20ch)] flex-1 truncate pl-[calc(0.625rem+1ch)] text-muted"
+export const USG_CELLS = "ml-auto flex gap-x-[2ch]"
+export const USG_CELL = "grid w-[15ch] grid-cols-[3ch_minmax(3ch,1fr)_5ch] items-center gap-x-[1ch] whitespace-nowrap"
+const USG_WINDOWS_BASE = "grid items-center gap-x-[2ch] gap-y-0.5 pb-1.5 whitespace-nowrap"
+const USG_WINDOWS_3 = "grid-cols-[auto_minmax(4ch,1fr)_5ch]"
+const USG_WINDOWS_4 = "grid-cols-[auto_minmax(4ch,1fr)_5ch_auto] narrow:grid-cols-[auto_minmax(4ch,1fr)_5ch]"
+export const usgWindows = (dated: boolean, inset: boolean): string =>
+  `${USG_WINDOWS_BASE} ${dated ? USG_WINDOWS_4 : USG_WINDOWS_3} ${inset ? "pl-[calc(0.625rem+1ch)]" : ""}`
+export const USG_WINDOW = "col-span-full grid grid-cols-subgrid items-center"
+export const USG_WINDOW_RESET = "text-right text-subtle narrow:col-span-full narrow:text-left"
+export const USG_PACE = "col-span-full text-right text-warning narrow:text-left"
 export const USG_LIVE = "text-success"
 export const USG_SPENT = "opacity-55"
 
