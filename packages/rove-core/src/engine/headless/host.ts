@@ -341,6 +341,7 @@ export async function runHeadlessSubcommand(argv: readonly string[]): Promise<vo
   process.on("SIGHUP", () => shutdown(0))
 
   say(`${name} (headless). Type a message and press Enter.\n`)
+  report("session-start")
   process.stdout.write("\x1b[?2004h")
   write()
   title(false)
