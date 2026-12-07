@@ -300,18 +300,12 @@ var ROVE_I18N = (function () {
   var mq = document.getElementById('engineMarquee');
   if (mq && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
     var track = mq.firstElementChild;
-    var pin = document.createElement('ul');
-    pin.className = 'marquee-track marquee-pin';
-    pin.appendChild(track.firstElementChild);
     var copy = track.cloneNode(true);
     copy.setAttribute('aria-hidden', 'true');
-    var view = document.createElement('div');
-    view.className = 'marquee-view';
-    view.appendChild(track);
-    view.appendChild(copy);
-    mq.appendChild(pin);
-    mq.appendChild(view);
+    mq.appendChild(copy);
     mq.classList.add('is-on');
+    var w = track.offsetWidth;
+    if (w) mq.style.setProperty('--mq-delay', -64 * (w - mq.clientWidth * 0.42) / w + 's');
   }
 
   return { t: t };
