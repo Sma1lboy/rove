@@ -21,7 +21,24 @@ const AVATARS: Record<BotAction, string>[] = [
 ]
 
 export const HAIRS = ["short", "long", "bob", "twin", "spiky", "pony", "curly"] as const
-export const ACCS = ["glasses", "headphones", "cap", "bow", "cat", "crown", "scarf", "star"] as const
+export const ACCS = [
+  "glasses",
+  "headphones",
+  "cap",
+  "bow",
+  "cat",
+  "crown",
+  "scarf",
+  "star",
+  "sunglasses",
+  "mask",
+  "beret",
+  "beanie",
+  "bunny",
+  "flower",
+  "halo",
+  "bowtie",
+] as const
 export const HAIR_COLORS = [
   "#17474f",
   "#f58a4b",

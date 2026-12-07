@@ -1,22 +1,61 @@
+import { useCallback, useEffect, useRef, useState } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
 import { BotAvatar } from "./bot-avatar.tsx"
-import { ACCS, type BotLook, HAIRS, HAIR_COLORS, botFaces, loadBotFace } from "./bots.ts"
+import { ACCS, type BotLook, HAIRS, HAIR_COLORS, botFaces, loadBotFace, warmBotParts } from "./bots.ts"
 import { DialogShell } from "./dialogs.tsx"
 import { t } from "./i18n/index.ts"
 import type { AppModel } from "./model.ts"
+import { markScrolling } from "./scroll-reveal.ts"
 import { useStore } from "./store.ts"
 import { closeDialog, dialog, toast } from "./ui.ts"
-import { BOT_AVATAR_NEW, BOT_EMPTY, BOT_HEAD, BOT_LOOK, BOT_LOOK_ROW, botLookPart, botLookSwatch } from "./ui/bot.ts"
+import {
+  BOT_AVATAR_NEW,
+  BOT_DIALOG_BODY,
+  BOT_EMPTY,
+  BOT_HEAD,
+  BOT_LOOK,
+  BOT_LOOK_GRID,
+  BOT_LOOK_SCROLL,
+  BOT_LOOK_SWATCHES,
+  botLookFade,
+  botLookPart,
+  botLookSwatch,
+  botLookWrap,
+} from "./ui/bot.ts"
 import { Button } from "./ui/button.tsx"
-import { DIALOG_BODY } from "./ui/overlay.ts"
+import { ACTIONS } from "./ui/text.ts"
 
 const NOBODY = { repo: "" }
+const SCROLL_EPS = 2
 export const FIRST_LOOK: BotLook = { hair: "short", color: HAIR_COLORS[0] }
 
 export function BotLookPicker(props: { look: BotLook | null; onChange: (look: BotLook) => void }) {
   const look = props.look ?? FIRST_LOOK
   const { onChange } = props
   const acc = look?.acc ?? []
+  const scrollRef = useRef<HTMLDivElement>(null)
+  const flashedRef = useRef(false)
+  const [edge, setEdge] = useState({ top: false, bottom: false })
+  const syncScroll = useCallback(() => {
+    const el = scrollRef.current
+    if (!el) return
+    const top = el.scrollTop > SCROLL_EPS
+    const bottom = el.scrollTop + el.clientHeight < el.scrollHeight - SCROLL_EPS
+    if (bottom && !flashedRef.current) {
+      flashedRef.current = true
+      markScrolling(el)
+    }
+    setEdge((prev) => (prev.top === top && prev.bottom === bottom ? prev : { top, bottom }))
+  }, [])
+  useEffect(() => {
+    const el = scrollRef.current
+    if (!el) return
+    syncScroll()
+    const observer = new ResizeObserver(syncScroll)
+    observer.observe(el)
+    if (el.firstElementChild) observer.observe(el.firstElementChild)
+    return () => observer.disconnect()
+  }, [syncScroll])
   const part = (id: string, on: boolean, next: BotLook, show: BotLook) => (
     <Button
       variant="row"
@@ -31,37 +70,43 @@ export function BotLookPicker(props: { look: BotLook | null; onChange: (look: Bo
     </Button>
   )
   return (
-    <div className={BOT_LOOK}>
-      <h4 className={BOT_HEAD}>{t("bots.hair")}</h4>
-      <div className={BOT_LOOK_ROW}>
-        {part("none", !look.hair, { ...look, hair: undefined }, {})}
-        {HAIRS.map((hair) => part(hair, look.hair === hair, { ...look, hair }, { hair, color: look.color }))}
+    <div className={botLookWrap(edge.bottom)}>
+      <div ref={scrollRef} className={BOT_LOOK_SCROLL} onScroll={syncScroll}>
+        <div className={BOT_LOOK}>
+          <h4 className={BOT_HEAD}>{t("bots.hair")}</h4>
+          <div className={BOT_LOOK_GRID}>
+            {part("none", !look.hair, { ...look, hair: undefined }, {})}
+            {HAIRS.map((hair) => part(hair, look.hair === hair, { ...look, hair }, { hair, color: look.color }))}
+          </div>
+          <h4 className={BOT_HEAD}>{t("bots.hairColor")}</h4>
+          <div className={BOT_LOOK_SWATCHES}>
+            {HAIR_COLORS.map((color) => (
+              <Button
+                variant="row"
+                key={color}
+                className={botLookSwatch(look.color === color)}
+                style={{ backgroundColor: color }}
+                aria-label={color}
+                aria-pressed={look.color === color}
+                onClick={() => onChange({ ...look, color })}
+              />
+            ))}
+          </div>
+          <h4 className={BOT_HEAD}>{t("bots.acc")}</h4>
+          <div className={BOT_LOOK_GRID}>
+            {ACCS.map((id) =>
+              part(
+                id,
+                acc.includes(id),
+                { ...look, acc: acc.includes(id) ? acc.filter((a) => a !== id) : [...acc, id] },
+                { acc: [id] },
+              ),
+            )}
+          </div>
+        </div>
       </div>
-      <h4 className={BOT_HEAD}>{t("bots.hairColor")}</h4>
-      <div className={BOT_LOOK_ROW}>
-        {HAIR_COLORS.map((color) => (
-          <Button
-            variant="row"
-            key={color}
-            className={botLookSwatch(look.color === color)}
-            style={{ backgroundColor: color }}
-            aria-label={color}
-            aria-pressed={look.color === color}
-            onClick={() => onChange({ ...look, color })}
-          />
-        ))}
-      </div>
-      <h4 className={BOT_HEAD}>{t("bots.acc")}</h4>
-      <div className={BOT_LOOK_ROW}>
-        {ACCS.map((id) =>
-          part(
-            id,
-            acc.includes(id),
-            { ...look, acc: acc.includes(id) ? acc.filter((a) => a !== id) : [...acc, id] },
-            { acc: [id] },
-          ),
-        )}
-      </div>
+      <div className={botLookFade("top", edge.top)} aria-hidden="true" />
+      <div className={botLookFade("bottom", edge.bottom)} aria-hidden="true" />
     </div>
   )
 }
@@ -76,22 +121,25 @@ function BotLookDialog({ model, task }: { model: AppModel; task: TaskRow }) {
   }
   return (
     <DialogShell title={t("bots.faceEdit")}>
-      <div className={DIALOG_BODY}>
+      <div className={BOT_DIALOG_BODY}>
         <BotAvatar task={task} className={BOT_AVATAR_NEW} followEyes />
         {face?.images.idle ? (
           <p className={BOT_EMPTY}>{t("bots.faceOwn")}</p>
         ) : (
           <BotLookPicker look={face?.look ?? null} onChange={setLook} />
         )}
-        <Button variant="filled" className="self-end" onClick={closeDialog}>
-          {t("dialog.close")}
-        </Button>
+        <div className={ACTIONS}>
+          <Button variant="filled" onClick={closeDialog}>
+            {t("dialog.close")}
+          </Button>
+        </div>
       </div>
     </DialogShell>
   )
 }
 
 export function openBotLook(model: AppModel, task: TaskRow): void {
+  warmBotParts()
   void loadBotFace(model, task.id)
   dialog.set(<BotLookDialog model={model} task={task} />)
 }

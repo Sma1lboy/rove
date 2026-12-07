@@ -41,7 +41,7 @@ export function botLook(value: unknown): BotLook {
   if (color !== undefined && (typeof color !== "string" || !COLOR.test(color))) throw new Error("bad color")
   if (
     acc !== undefined &&
-    !(Array.isArray(acc) && acc.length <= 8 && acc.every((a) => typeof a === "string" && PART.test(a)))
+    !(Array.isArray(acc) && acc.length <= 16 && acc.every((a) => typeof a === "string" && PART.test(a)))
   )
     throw new Error("bad acc")
   return { ...(hair ? { hair } : {}), ...(color ? { color } : {}), ...(acc ? { acc: acc as string[] } : {}) }
