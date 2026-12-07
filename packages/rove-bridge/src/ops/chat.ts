@@ -1,4 +1,4 @@
-import { ensureBotSession } from "@sma1lboy/rove-core/bots/session.ts"
+import { ensureBotSession, ensureSdkEngine, sdkEngineForNewBot } from "@sma1lboy/rove-core/bots/session.ts"
 import {
   BOT_FILES,
   ROVE_BOT,
@@ -11,7 +11,6 @@ import {
 } from "@sma1lboy/rove-core/bots/store.ts"
 import { findClaudeBinary } from "@sma1lboy/rove-core/engine/claude-code-local/binary.ts"
 import {
-  CLAUDE_SDK_ENGINE,
   SDK_MODES,
   readSdkLive,
   sdkControlPath,
@@ -83,7 +82,8 @@ export const chatOps: OpTable = {
           "Claude Code is not installed on this machine. Install it, then add the bot.",
         )
       })
-      const base = { engine: CLAUDE_SDK_ENGINE, cli: ROVE_PRODUCT_NAME }
+      ensureSdkEngine()
+      const base = { engine: sdkEngineForNewBot(), cli: ROVE_PRODUCT_NAME }
       const old = args.template === ROVE_BOT ? getBot(ROVE_BOT) : null
       const bot =
         old ??
@@ -102,6 +102,7 @@ export const chatOps: OpTable = {
     destructive: false,
     wraps: "readBotFile: SOUL.md and MEMORY.md of the bot whose pinned session is the task",
     async run(args) {
+      ensureSdkEngine()
       const bot = botOf(args)
       return { files: Object.fromEntries(BOT_FILES.map((file) => [file, readBotFile(bot, file)])) }
     },

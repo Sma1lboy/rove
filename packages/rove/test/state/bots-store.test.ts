@@ -31,6 +31,8 @@ describe("bot store", () => {
     for (const file of ["AGENTS.md", "CLAUDE.md", "SOUL.md", "MEMORY.md", "bot.json"])
       expect(existsSync(join(botHome(bot.id, h), file))).toBe(true)
     expect(readFileSync(join(botHome(bot.id, h), "AGENTS.md"), "utf8")).toContain("SOUL.md")
+    for (const root of [".claude", ".agents"])
+      expect(existsSync(join(botHome(bot.id, h), root, "skills", "rove", "SKILL.md"))).toBe(true)
     expect(listBots(h).map((b) => b.id)).toEqual(["rove-butler"])
   })
 

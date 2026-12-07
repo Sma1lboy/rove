@@ -5,6 +5,9 @@ import { resolveDaemonHomeDir } from "@sma1lboy/rove-daemon/daemon/paths"
 
 export const CLAUDE_SDK_SUBCOMMAND = "_claude-sdk"
 export const CLAUDE_SDK_ENGINE = "claude-sdk"
+export const sdkEngineOver = (base: string): string => `${CLAUDE_SDK_ENGINE}-${base}`
+export const isSdkEngine = (id: string | undefined): boolean =>
+  id === CLAUDE_SDK_ENGINE || id?.startsWith(`${CLAUDE_SDK_ENGINE}-`) === true
 
 export const SDK_MODES = ["default", "acceptEdits", "plan", "auto", "bypassPermissions"] as const
 export type SdkMode = (typeof SDK_MODES)[number]

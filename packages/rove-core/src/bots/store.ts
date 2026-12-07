@@ -3,6 +3,7 @@ import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, writeFile
 import { join } from "node:path"
 import { ROVE_STATE_DIR_BASENAME } from "@sma1lboy/rove-daemon/compat-env"
 import { resolveDaemonHomeDir } from "@sma1lboy/rove-daemon/daemon/paths"
+import { copyBundledSkill } from "../lib/skill-install.ts"
 
 export const BOT_CONNECTOR = "bot"
 export const BOT_FILES = ["SOUL.md", "MEMORY.md"] as const
@@ -50,6 +51,12 @@ machine. This directory is your home; it is not a code repository.
 1. Read \`SOUL.md\` (who you are, what you are for, how you talk, what you never do) and \`MEMORY.md\` (what you have
    learned). What \`SOUL.md\` says you are for comes before the general rules below.
 2. Answer in the language the owner wrote in, short and conclusion first.
+3. Before you touch Rove, load the rove skill (\`.claude/skills/rove/SKILL.md\` in this directory, also under
+   \`.agents/skills/rove\`). Never guess what a command does from its name.
+4. Before you show the owner something, run \`${cli} api viewers\` to see which client they are looking at. "The web
+   in Rove" or "the browser in Rove" means the Browser panel beside a session
+   (\`${cli} api panel-show --view browser\`). \`${cli} web\` starts the web client and \`${cli} api web\` drives the browser
+   inside the desktop app; neither is what they mean.
 
 ## Memory
 
@@ -103,6 +110,14 @@ ${prompt ? `\n## What I am for\n\n${prompt}\n` : ""}
 
 - I ask before merging, publishing, deleting, or messaging anyone else.
 `
+}
+
+export function installBotSkill(id: string, homeDir?: string): void {
+  for (const root of [".claude", ".agents"]) {
+    try {
+      copyBundledSkill(join(botHome(id, homeDir), root, "skills", "rove"))
+    } catch {}
+  }
 }
 
 function writeNew(path: string, text: string): void {
@@ -173,6 +188,7 @@ export function createBot(input: CreateBotInput, homeDir?: string): BotRecord {
   writeNew(join(dir, "CLAUDE.md"), "@AGENTS.md\n")
   writeNew(join(dir, "SOUL.md"), soulMd(name, input.prompt?.trim()))
   writeNew(join(dir, "MEMORY.md"), "")
+  installBotSkill(id, homeDir)
   const record: BotRecord = {
     id,
     name,

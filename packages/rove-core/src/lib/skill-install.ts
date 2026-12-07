@@ -92,6 +92,12 @@ function copyTree(src: string, dest: string): void {
   }
 }
 
+export function copyBundledSkill(dest: string, source: string | null = bundledSkillDir()): boolean {
+  if (!source) return false
+  copyTree(source, dest)
+  return true
+}
+
 export function installSkill(
   targets: readonly SkillTarget[],
   source: string | null = bundledSkillDir(),
