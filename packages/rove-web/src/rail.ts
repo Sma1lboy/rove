@@ -374,6 +374,7 @@ export function railRows(input: RailInput): { rows: NavRow[]; groups: ProjectGro
     project.key === BOTS_KEY ? -1 : Number(project.tasks.some((task) => task.connector !== undefined))
   labelled.sort((a, b) => connector(a) - connector(b))
   labelled.sort((a, b) => Number(b.noProject === true) - Number(a.noProject === true))
+  labelled.sort((a, b) => Number(b.key === BOTS_KEY) - Number(a.key === BOTS_KEY))
   const rows = navRows(labelled, input.query, input.fold)
   const groups = parts
     .filter((part) => part.machine === undefined)
