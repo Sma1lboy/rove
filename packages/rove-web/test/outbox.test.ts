@@ -12,3 +12,10 @@ test("a message shown ahead of its send leaves once the session has it, not for 
   expect(landed([ok], since, [entry(5, "user", "something else")])).toEqual([])
   expect(landed([ok], since, [entry(5, "assistant", "on it")])).toEqual([ok])
 })
+
+test("a message sent while a turn runs stays until its own copy arrives, whatever the agent says meanwhile", () => {
+  const later = { id: 2, text: "one more thing", waits: true }
+  const since = new Map([[2, 4]])
+  expect(landed([later], since, [entry(5, "assistant", "still on the first one")])).toEqual([])
+  expect(landed([later], since, [entry(6, "user", "one more thing")])).toEqual([later])
+})

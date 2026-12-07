@@ -5,6 +5,7 @@ import { BotAvatar } from "./bot-avatar.tsx"
 import { botAction, botFamily, loadBotFace, openAsks } from "./bots.ts"
 import { ConfirmDialog } from "./dialogs.tsx"
 import { GateAsks } from "./gate-asks.tsx"
+import { doing } from "./headless-live.ts"
 import { t, useLocale } from "./i18n/index.ts"
 import { openConnectors } from "./layout.ts"
 import type { AppModel } from "./model.ts"
@@ -213,6 +214,7 @@ export function BotPanel({ model, task }: { model: AppModel; task: TaskRow }) {
     { id: "github", on: !!github?.account, ...(github?.account ? { account: github.account } : {}) },
   ]
   const state = botAction(task.rowStatus?.kind, gates.length)
+  const now = useStore(doing)[task.id]
   const titleOf = (id: string): string => payload?.tasks.find((row) => row.id === id)?.label ?? t("bots.weixinProject")
   const route = (conn: Conn, here: boolean): void => {
     const go = async (): Promise<void> => {
@@ -266,7 +268,13 @@ export function BotPanel({ model, task }: { model: AppModel; task: TaskRow }) {
       )}
       <section className={BOT_SECTION}>
         <h3 className={BOT_HEAD}>{t("bots.doing")}</h3>
-        {family.length === 0 && <p className={BOT_EMPTY}>{t("bots.doingEmpty")}</p>}
+        {state === "working" && (
+          <div className={BOT_LINE}>
+            <StatusGlyph status={task.rowStatus} />
+            <span className={BOT_LINE_TEXT}>{now ?? t("bots.thinking")}</span>
+          </div>
+        )}
+        {family.length === 0 && state !== "working" && <p className={BOT_EMPTY}>{t("bots.doingEmpty")}</p>}
         {family.map((row) => (
           <Button key={row.id} variant="row" className={BOT_LINE} onClick={() => model.select(row.id)}>
             <StatusGlyph status={row.rowStatus} />

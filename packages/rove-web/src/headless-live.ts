@@ -6,6 +6,7 @@ import { createStore, useStore } from "./store.ts"
 import type { Entry } from "./transcript-data.ts"
 
 export const headlessLive = createStore<Readonly<Record<string, HeadlessLive | null>>>({})
+export const doing = createStore<Readonly<Record<string, string>>>({})
 export const liveKey = (taskId: string, tabId: string): string => `${taskId}/${tabId}`
 
 interface LiveUpdate {

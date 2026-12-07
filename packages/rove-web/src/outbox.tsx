@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react"
+import { useEffect, useMemo, useRef } from "react"
 import { flyFromComposer } from "./bot-hello.tsx"
 import { BridgeRequestError } from "./bridge.ts"
 import { liveKey } from "./headless-live.ts"
@@ -15,6 +15,7 @@ export interface Unsent {
   readonly id: number
   readonly text: string
   readonly failed?: string
+  readonly waits?: boolean
 }
 
 export interface SendReply {
@@ -47,7 +48,8 @@ export function landed(waiting: readonly Unsent[], since: ReadonlyMap<number, nu
     const after = entries.filter((entry) => entry.index > (since.get(item.id) ?? -1))
     return after.some(
       (entry) =>
-        entry.role === "assistant" || (entry.role === "user" && squash(entry.text).includes(squash(item.text))),
+        (entry.role === "assistant" && !item.waits) ||
+        (entry.role === "user" && squash(entry.text).includes(squash(item.text))),
     )
   })
 }
@@ -57,12 +59,13 @@ export async function deliver(
   taskId: string,
   tabId: string,
   prompt: string,
+  waits: boolean,
   again?: number,
 ): Promise<SendReply> {
   const key = liveKey(taskId, tabId)
   const id = again ?? ++ids
   shown.add(squash(prompt))
-  edit(key, (items) => [...items.filter((item) => item.id !== id), { id, text: prompt }])
+  edit(key, (items) => [...items.filter((item) => item.id !== id), { id, text: prompt, ...(waits ? { waits } : {}) }])
   const fail = (failed: string) =>
     edit(key, (items) => items.map((item) => (item.id === id ? { ...item, failed } : item)))
   try {
@@ -76,10 +79,20 @@ export async function deliver(
   }
 }
 
-export function Outbox(props: { model: AppModel; taskId: string; tabId: string; entries: readonly Entry[] }) {
+export function Outbox(props: {
+  model: AppModel
+  taskId: string
+  tabId: string
+  entries: readonly Entry[]
+  waiting: boolean
+}) {
   const { model, taskId, tabId, entries } = props
   const key = liveKey(taskId, tabId)
-  const items = useStore(outbox)[key] ?? []
+  const all = useStore(outbox)[key]
+  const items = useMemo(
+    () => (all ?? []).filter((item) => (item.waits === true) === props.waiting),
+    [all, props.waiting],
+  )
   const since = useRef(new Map<number, number>()).current
   for (const item of items) if (!since.has(item.id)) since.set(item.id, entries.at(-1)?.index ?? -1)
   useEffect(() => {
@@ -106,14 +119,18 @@ export function Outbox(props: { model: AppModel; taskId: string; tabId: string; 
           if (thread) thread.scrollTop = thread.scrollHeight
           flyFromComposer(el)
         }}
-        className={s.chatBubble(item.failed !== undefined)}
+        className={s.chatBubble(item.failed !== undefined || item.waits === true)}
       >
         <MarkdownView source={item.text} />
       </div>
+      {item.waits && item.failed === undefined && <div className={s.CHAT_WAITS}>{t("chatbar.waits")}</div>}
       {item.failed !== undefined && (
         <div className={s.CHAT_UNSENT} role="alert">
           <span className="min-w-0 truncate">{item.failed}</span>
-          <Button variant="link" onClick={() => void deliver(model, taskId, tabId, item.text, item.id).catch(() => {})}>
+          <Button
+            variant="link"
+            onClick={() => void deliver(model, taskId, tabId, item.text, item.waits === true, item.id).catch(() => {})}
+          >
             {t("chatbar.resend")}
           </Button>
           <Button variant="link" onClick={() => back(item)}>

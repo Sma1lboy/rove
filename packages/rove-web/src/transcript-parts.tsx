@@ -79,7 +79,7 @@ export function ToolRow(props: {
   const tail = show.output && props.output ? props.output.trimEnd().split("\n") : null
   const line: ReactNode = (
     <>
-      <span key="dot" className={s.toolDot(props.failed ? "failed" : "ok")} />
+      <span key="dot" className={s.toolDot(props.failed ? "failed" : props.running ? "running" : "ok")} />
       <span key="name" className={s.CHAT_TOOL_NAME} data-tp-part="tool-name">
         {tool.name}
       </span>
