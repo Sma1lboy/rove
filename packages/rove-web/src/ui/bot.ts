@@ -24,10 +24,11 @@ export const BOT_LINE_TEXT = "min-w-0 flex-auto truncate"
 export const BOT_LINE_META = "ml-auto flex flex-none items-center gap-2 text-meta text-subtle"
 export const BOT_WHEN = "w-16 flex-none text-meta text-muted tabular-nums"
 export const BOT_EMPTY = "m-0 text-meta text-subtle"
-export const BOT_CONNS = "grid grid-cols-2 gap-2"
-export const botConn = (on: boolean, wide = false): string =>
-  `flex min-w-0 items-center gap-2 rounded-md px-2.5 py-2 ${wide ? "col-span-2" : ""} ${on ? "bg-surface" : "border-hairline border-dashed border-line text-muted"}`
+export const BOT_CONNS = "grid grid-cols-[repeat(auto-fill,minmax(9.5rem,1fr))] gap-2"
+export const botConn = (on: boolean): string =>
+  `flex min-h-12 min-w-0 items-center gap-2 rounded-md px-2.5 py-2 ${on ? "bg-surface" : "border-hairline border-dashed border-line text-muted"}`
 export const BOT_CONN_ICON = "size-4 flex-none"
+export const BOT_CONN_OK = "size-4 flex-none text-success"
 export const BOT_CONN_TEXT = "flex min-w-0 flex-auto flex-col leading-[1.25]"
 export const BOT_CONN_SUB = "truncate text-meta text-subtle"
 export const BOT_FILE = "flex flex-col gap-1 rounded-md bg-surface px-3 py-2.5"
