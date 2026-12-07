@@ -21,8 +21,8 @@ export function noteTyped(text: string, shown: number, now = Date.now()): void {
   last = { head: headOf(text), shown, at: now }
 }
 
-export function useTyped(text: string, fromStart = false): string {
-  const shown = useRef(fromStart ? (typedFrom(text) ?? 0) : text.length)
+export function useTyped(text: string, typeFromMountIfTrue = false): string {
+  const shown = useRef(typeFromMountIfTrue ? (typedFrom(text) ?? 0) : text.length)
   const [, tick] = useState(0)
   if (shown.current > text.length) shown.current = 0
   const behind = shown.current < text.length
