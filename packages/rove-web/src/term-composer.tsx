@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react"
 import { flushSync } from "react-dom"
 import { AttachPicker, AttachmentThumbs, useAttachments, useFileDrop, withRefs } from "./attachments.tsx"
-import { type BridgeClient, BridgeRequestError } from "./bridge.ts"
+import type { BridgeClient } from "./bridge.ts"
 import { EngineChips, ModeChip, QueueList, reclaimStopped, useChatPicker, useQueue } from "./chat-tools.tsx"
 import { GateAsks } from "./gate-asks.tsx"
 import { headlessLive, liveKey } from "./headless-live.ts"
 import { t } from "./i18n/index.ts"
 import type { AppModel } from "./model.ts"
+import { type SendReply, deliver, sendError } from "./outbox.tsx"
 import { usePromptField } from "./prompt-field.ts"
 import { createStore, useStore } from "./store.ts"
 import { draftKey, getDraft, setDraft, subscribeDrafts } from "./term-drafts.ts"
@@ -26,12 +27,6 @@ import {
 import { DictationButton, useVoiceHosted } from "./voice/dictation-button.tsx"
 import { type Heard, afterTake, learnFromSend } from "./voice/learn.ts"
 import { voiceTouch } from "./voice/this-browser.ts"
-
-interface SendReply {
-  readonly delivered: boolean
-  readonly queued?: boolean
-  readonly reason?: string
-}
 
 const MOD_KEY = /Mac|iPhone|iPad/.test(navigator.platform) ? "⌘" : "Ctrl"
 
@@ -126,23 +121,26 @@ export function TermComposer({
     heard.current = null
   }
   const send = async (draft = text, hold = false): Promise<boolean> => {
+    const ahead = chat === true && !hold
+    const wipe = (): void => {
+      setDraft(key, "")
+      clear()
+    }
     setBusy(true)
     try {
       const prompt = withRefs(draft.trim(), await ready()).trim()
       if (!prompt) return false
-      const res = await model.client.request<SendReply>("tab.send", {
-        taskId,
-        tabId,
-        prompt,
-        ...(hold ? { queue: true } : {}),
-      })
+      const going = ahead
+        ? deliver(model, taskId, tabId, prompt)
+        : model.client.request<SendReply>("tab.send", { taskId, tabId, prompt, ...(hold ? { queue: true } : {}) })
+      if (ahead) wipe()
+      const res = await going
       if (res.queued) toast(t("chatbar.queuedToast"))
       else if (!res.delivered) {
-        toast(t("layout.composerNotSent", { reason: res.reason ?? "" }), "error")
-        return false
+        if (!ahead) toast(t("layout.composerNotSent", { reason: res.reason ?? "" }), "error")
+        return ahead
       }
-      setDraft(key, "")
-      clear()
+      if (!ahead) wipe()
       sent.current = res.queued ? sent.current : prompt
       if (res.queued) void queue.refresh()
       window.setTimeout(() => setTyping(false), GROW_MS)
@@ -150,17 +148,8 @@ export function TermComposer({
       heard.current = null
       return true
     } catch (err) {
-      const code = err instanceof BridgeRequestError ? err.code : undefined
-      const message =
-        code === "UNKNOWN_OP"
-          ? t("layout.composerOldBridge")
-          : code === "AWAITING_PERMISSION"
-            ? t("layout.composerAtMenu")
-            : err instanceof Error
-              ? err.message
-              : String(err)
-      toast(message, "error")
-      return false
+      if (!ahead) toast(sendError(err), "error")
+      return ahead
     } finally {
       setBusy(false)
     }

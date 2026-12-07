@@ -6,6 +6,7 @@ import { TypedMarkdown } from "./decode-text.tsx"
 import { unsettled, useHeadlessLive } from "./headless-live.ts"
 import { t } from "./i18n/index.ts"
 import type { AppModel } from "./model.ts"
+import { Outbox } from "./outbox.tsx"
 import { LiveStatus, ScreenBlocks } from "./screen-chat-view.tsx"
 import { liveTail, noteDetails, screenIsLive, useEngineTab, useScreenChat } from "./screen-chat.ts"
 import { streamKey } from "./term-contract.ts"
@@ -72,6 +73,7 @@ export function useLiveChat(o: {
       from: null,
       thread: (
         <>
+          <Outbox model={model} taskId={task.id} tabId={engineTab} entries={entries} />
           {texts.map((text, i) => (
             // biome-ignore lint/suspicious/noArrayIndexKey: at most the finished block and the one being written, in that order
             <article key={i} className={s.chatTurnClass({ flash: false, role: "assistant" })} data-tp-part="live-text">
@@ -105,18 +107,23 @@ export function useLiveChat(o: {
     live,
     screen: tail ? screen : null,
     from: tail?.from ?? null,
-    thread: tail && (
-      <ScreenBlocks
-        blocks={tail.blocks}
-        details={details}
-        menu={screen?.menu ?? null}
-        onAnswer={(keys) =>
-          engineTab &&
-          void model.client
-            .request("term.input", { stream: streamKey(task.id, engineTab), data: keys })
-            .catch((e) => toast(String(e), "error"))
-        }
-      />
+    thread: (
+      <>
+        {engineTab && <Outbox model={model} taskId={task.id} tabId={engineTab} entries={entries} />}
+        {tail && (
+          <ScreenBlocks
+            blocks={tail.blocks}
+            details={details}
+            menu={screen?.menu ?? null}
+            onAnswer={(keys) =>
+              engineTab &&
+              void model.client
+                .request("term.input", { stream: streamKey(task.id, engineTab), data: keys })
+                .catch((e) => toast(String(e), "error"))
+            }
+          />
+        )}
+      </>
     ),
     status: screen && live && screen.working && <LiveStatus text={screen.status?.text ?? ""} />,
   }
