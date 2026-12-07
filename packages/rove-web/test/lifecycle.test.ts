@@ -1,4 +1,4 @@
-import { afterEach, expect, mock, spyOn, test } from "bun:test"
+import { afterAll, afterEach, expect, mock, spyOn, test } from "bun:test"
 import { BridgeClient, BridgeRequestError } from "../src/bridge.ts"
 import * as i18n from "../src/i18n/index.ts"
 import { AppModel } from "../src/model.ts"
@@ -76,6 +76,9 @@ afterEach(() => {
     if (descriptor) Object.defineProperty(globalThis, key, descriptor)
     else Reflect.deleteProperty(globalThis, key)
   }
+})
+afterAll(() => {
+  mock.module("../src/i18n/index.ts", () => realI18n)
 })
 function install(key: string, value: unknown) {
   Object.defineProperty(globalThis, key, { configurable: true, writable: true, value })

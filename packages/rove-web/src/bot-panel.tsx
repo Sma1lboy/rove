@@ -7,18 +7,19 @@ import {
   type Icon as TablerIcon,
 } from "@tabler/icons-react"
 import { useEffect, useRef, useState } from "react"
-import type { TaskRow } from "rove-bridge/protocol"
+import type { RowStatus, TabRow, TaskRow } from "rove-bridge/protocol"
 import { BotAvatar } from "./bot-avatar.tsx"
-import { botAction, botFaces, botFamily, botTab, loadBotFace, openAsks } from "./bots.ts"
+import { botAction, botActiveWorkers, botFaces, botTab, loadBotFace, openAsks } from "./bots.ts"
 import { ConfirmDialog } from "./dialogs.tsx"
 import { GateAsks } from "./gate-asks.tsx"
-import { doing } from "./headless-live.ts"
+import { doing, headlessLive, liveKey } from "./headless-live.ts"
 import { t, useLocale } from "./i18n/index.ts"
 import { openConnectors } from "./layout.ts"
 import type { AppModel } from "./model.ts"
 import { deliver } from "./outbox.tsx"
 import type { RoutinesReply } from "./routines-data.ts"
-import { useStore } from "./store.ts"
+import { isRoveApiCommand, liveToolBrief } from "./rove-api-brief.ts"
+import { createStore, useStore } from "./store.ts"
 import { dialog, toast } from "./ui.ts"
 import {
   BOT_AVATAR_HERO,
@@ -49,8 +50,12 @@ import {
   botConn,
 } from "./ui/bot.ts"
 import { Button } from "./ui/button.tsx"
+import { Swap } from "./ui/motion.tsx"
 import { StatusGlyph } from "./ui/status-orb.tsx"
 import { Switch } from "./ui/switch.tsx"
+
+const EMPTY_TABS = createStore<Readonly<Record<string, readonly TabRow[]>>>({})
+const RUNNING_STATUS: RowStatus = { kind: "running", since: 0 }
 
 interface Conn {
   readonly id: "lark" | "weixin" | "github"
@@ -237,7 +242,8 @@ function BotFile(props: { model: AppModel; taskId: string; name: string; text: s
 export function BotPanel({ model, task }: { model: AppModel; task: TaskRow }) {
   useLocale()
   const payload = useStore(model.tasks)
-  const family = botFamily(task, payload?.tasks ?? [])
+  const tabs = useStore(model.tabs ?? EMPTY_TABS)[task.id] ?? []
+  const workers = botActiveWorkers(task, payload?.tasks ?? [])
   const gates = openAsks(task, payload?.tasks ?? [], payload?.gates)
   const routines = useRead<RoutinesReply>(model, "routine.list", {})
   const chat = useRead<{
@@ -275,8 +281,16 @@ export function BotPanel({ model, task }: { model: AppModel; task: TaskRow }) {
     { id: "github", on: !!github?.account, ...(github?.account ? { account: github.account } : {}) },
   ]
   const state = botAction(task.rowStatus?.kind, gates.length)
+  const live = useStore(headlessLive)[liveKey(task.id, botTab(tabs))]
+  const working = live ? live.working && !live.ask : task.rowStatus?.kind === "running"
   const now = useStore(doing)[task.id]
-  const titleOf = (id: string): string => payload?.tasks.find((row) => row.id === id)?.label ?? t("bots.weixinProject")
+  const taskTitle = (id: string): string | undefined => payload?.tasks.find((row) => row.id === id)?.label
+  const step = live?.tool
+    ? (liveToolBrief(live.tool, taskTitle) ?? (isRoveApiCommand(live.tool) ? now : undefined) ?? live.tool)
+    : live?.text
+      ? t("bots.writing")
+      : (now ?? t("bots.reading"))
+  const titleOf = (id: string): string => taskTitle(id) ?? t("bots.weixinProject")
   const route = (conn: Conn, here: boolean): void => {
     const go = async (): Promise<void> => {
       await model.client.request("connectors.chatUpdate" as never, {
@@ -347,17 +361,21 @@ export function BotPanel({ model, task }: { model: AppModel; task: TaskRow }) {
       )}
       <section className={BOT_SECTION}>
         <h3 className={BOT_HEAD}>{t("bots.doing")}</h3>
-        {state === "working" && (
+        {working && (
           <div className={BOT_LINE}>
-            <StatusGlyph status={task.rowStatus} />
-            <span className={BOT_LINE_TEXT}>{now ?? t("bots.reading")}</span>
+            <StatusGlyph status={task.rowStatus?.kind === "running" ? task.rowStatus : RUNNING_STATUS} />
+            <Swap on={step} className={BOT_LINE_TEXT}>
+              <span title={step}>{step}</span>
+            </Swap>
           </div>
         )}
-        {family.length === 0 && state !== "working" && <p className={BOT_EMPTY}>{t("bots.doingEmpty")}</p>}
-        {family.map((row) => (
+        {workers.length === 0 && !working && <p className={BOT_EMPTY}>{t("bots.doingEmpty")}</p>}
+        {workers.map((row) => (
           <Button key={row.id} variant="row" className={BOT_LINE} onClick={() => model.select(row.id)}>
             <StatusGlyph status={row.rowStatus} />
-            <span className={BOT_LINE_TEXT}>{row.label}</span>
+            <span className={BOT_LINE_TEXT} title={row.label}>
+              {row.label}
+            </span>
             {row.pr && <span className={BOT_LINE_META}>#{row.pr.number}</span>}
           </Button>
         ))}
@@ -434,7 +452,7 @@ export function BotPanel({ model, task }: { model: AppModel; task: TaskRow }) {
               taskId={task.id}
               name={name}
               text={files.files[name] ?? ""}
-              busy={state === "working"}
+              busy={working}
             />
           ))}
         </section>

@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test"
-import { ownFileBrief, roveApiBrief } from "../src/rove-api-brief.ts"
+import { liveToolBrief, ownFileBrief, roveApiBrief } from "../src/rove-api-brief.ts"
 
 const titles = (id: string) => (id === "T1" ? "bot2" : undefined)
 const brief = (command: string) => roveApiBrief({ command }, titles)
@@ -29,4 +29,10 @@ test("a bot writing its own soul or memory reads as that, and nothing else does"
   expect(ownFileBrief(edit("/Users/x/.rove/bots/alfred/SOUL.md", "Read"), true)).toBeNull()
   expect(ownFileBrief(edit("/Users/x/code/app/SOUL.md"), true)).toBeNull()
   expect(ownFileBrief(edit("/Users/x/.rove/bots/alfred/memory/trip.md"), true)).toBeNull()
+})
+
+test("live headless tool labels resolve rove api and own-file actions to plain words", () => {
+  expect(liveToolBrief('Bash rove api send --task-id T1 --prompt "hi"', titles)).toBe("Messaging bot2")
+  expect(liveToolBrief("Edit /Users/x/.rove/bots/alfred/SOUL.md", titles)).toMatch(/soul/i)
+  expect(liveToolBrief("Read /Users/x/code/app/README.md", titles)).toBeNull()
 })

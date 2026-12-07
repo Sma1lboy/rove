@@ -25,3 +25,21 @@ test.each([
   const [row] = taskRows([source], null, [], Date.now())
   expect(row?.ownsBranch).toBe(owns)
 })
+
+test("exposes dispatcherTaskId from task.dispatcher for dispatched workers", () => {
+  const source = {
+    id: "worker-1",
+    title: "Fix bug",
+    repo: "/w/app",
+    kind: "task",
+    branch: "fix/bug",
+    status: "in_progress",
+    pinned: false,
+    worktreePath: "/w/worker-1",
+    dispatcher: { taskId: "bot-1", tabId: "tab-1" },
+    createdAt: new Date(0).toISOString(),
+    updatedAt: new Date(0).toISOString(),
+  } as SerializedTask
+  const [row] = taskRows([source], null, [], Date.now())
+  expect(row?.dispatcherTaskId).toBe("bot-1")
+})

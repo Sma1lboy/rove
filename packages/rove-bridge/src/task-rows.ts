@@ -226,6 +226,7 @@ export function taskRows(
         ...(task.repoId ? { repoId: task.repoId } : {}),
         ...(task.extraRepos?.length ? { extraRepoCount: task.extraRepos.length } : {}),
         ...(task.parentTaskId ? { parentTaskId: task.parentTaskId } : {}),
+        ...(task.dispatcher?.taskId ? { dispatcherTaskId: task.dispatcher.taskId } : {}),
         ...(task.baseRef ? { baseRef: task.baseRef } : {}),
         ...(task.sharesWorkspaceOf ? { sharesWorkspaceOf: task.sharesWorkspaceOf } : {}),
         ...(changes ? { changes } : {}),

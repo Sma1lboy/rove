@@ -1,7 +1,8 @@
 import { expect, test } from "bun:test"
 import { existsSync } from "node:fs"
 import { join } from "node:path"
-import { ACCS, HAIRS, botAction, botAvatar, botHidden } from "../src/bots.ts"
+import type { TaskRow } from "rove-bridge/protocol"
+import { ACCS, HAIRS, botAction, botActiveWorkers, botAvatar, botFamily, botHidden } from "../src/bots.ts"
 import { en, zh } from "../src/i18n/bots.ts"
 
 test("every bot hair and accessory part has a webp asset and en/zh labels", () => {
@@ -38,4 +39,37 @@ test("check-ins and a reply that is only the quiet mark stay out of the chat", (
   expect(botHidden({ role: "user", text: "what is new?" })).toBe(false)
   expect(botHidden({ role: "assistant", text: " [quiet]\n" })).toBe(true)
   expect(botHidden({ role: "assistant", text: "[quiet] but the build is red" })).toBe(false)
+})
+
+test("botFamily follows both dispatcherTaskId and parentTaskId, and botActiveWorkers excludes finished tasks", () => {
+  const row = (id: string, patch: Partial<TaskRow> = {}): TaskRow =>
+    ({ id, title: id, label: id, status: "in_progress", deleting: false, pr: null, ...patch }) as TaskRow
+  const bot = row("BOT-1")
+  const tasks = [
+    bot,
+    row("W-DISPATCHED", { dispatcherTaskId: "BOT-1" }),
+    row("W-CHILD", { parentTaskId: "BOT-1" }),
+    row("W-GRANDCHILD", { dispatcherTaskId: "W-DISPATCHED" }),
+    row("W-DONE", { dispatcherTaskId: "BOT-1", status: "done" }),
+    row("W-CANCELED", { dispatcherTaskId: "BOT-1", status: "canceled" }),
+    row("W-ARCHIVED", { dispatcherTaskId: "BOT-1", archived: true }),
+    row("W-DELETING", { dispatcherTaskId: "BOT-1", deleting: true }),
+    row("W-MERGED", {
+      dispatcherTaskId: "BOT-1",
+      pr: { number: 10, lifecycle: "merged", checkState: "passing" },
+      rowStatus: { kind: "idle", since: 0 },
+    }),
+    row("OTHER"),
+  ]
+  expect(botFamily(bot, tasks).map((t) => t.id)).toEqual([
+    "W-DISPATCHED",
+    "W-CHILD",
+    "W-GRANDCHILD",
+    "W-DONE",
+    "W-CANCELED",
+    "W-ARCHIVED",
+    "W-DELETING",
+    "W-MERGED",
+  ])
+  expect(botActiveWorkers(bot, tasks).map((t) => t.id)).toEqual(["W-DISPATCHED", "W-CHILD", "W-GRANDCHILD"])
 })

@@ -161,6 +161,7 @@ export interface TaskRow {
   readonly repoId?: string
   readonly extraRepoCount?: number
   readonly parentTaskId?: string
+  readonly dispatcherTaskId?: string
   readonly baseRef?: string
   readonly sharesWorkspaceOf?: string
   readonly workspace?: string
