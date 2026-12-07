@@ -16,7 +16,7 @@ export const CHAT_HEAD = "mb-0.5 flex items-center gap-2 font-mono text-meta"
 export const chatWho = (role: string): string => (role === "user" ? "text-accent" : "text-muted")
 export const CHAT_WHEN = "text-subtle"
 export const chatTurnClass = (o: { flash: boolean; role: string }): string =>
-  `group/entry relative -mx-1.5 mt-4 flex min-w-0 flex-col rounded-sm px-1.5 py-0.5 first:mt-1 ${o.role === "user" ? "items-end" : "items-stretch"} ${o.flash ? "bg-accent-soft" : ""}`
+  `group/entry relative -mx-1.5 mt-4 flex min-w-0 flex-col rounded-sm px-1.5 py-0.5 first:mt-1 [[data-tp-part=notice]+&[data-lead=tool]]:mt-0 ${o.role === "user" ? "items-end" : "items-stretch"} ${o.flash ? "bg-accent-soft" : ""}`
 const BOT_WIDTH = "group-data-bot/chat:w-fit group-data-bot/chat:max-w-[min(80%,35rem)]"
 export const CHAT_BUBBLE = `max-w-[88%] min-w-0 rounded-md bg-inset px-3 py-2 [&_code]:bg-hover ${BOT_WIDTH} group-data-bot/chat:rounded-[18px] group-data-bot/chat:bg-accent group-data-bot/chat:px-4 group-data-bot/chat:py-2.5 group-data-bot/chat:text-paper`
 export const CHAT_SAID = `min-w-0 ${BOT_WIDTH} group-data-bot/chat:rounded-[18px] group-data-bot/chat:bg-surface group-data-bot/chat:px-4 group-data-bot/chat:py-2.5`
@@ -42,7 +42,9 @@ export const CHAT_EDIT_DEL = "text-diff-removed"
 export const CHAT_THINKING = "m-0 mt-1 mb-1 line-clamp-3 font-mono text-meta text-subtle italic"
 
 export const chatNoticeClass = (o: { flash: boolean }): string =>
-  `group/fold fold-ease mt-3 ${o.flash ? "rounded-sm bg-accent-soft" : ""}`
+  `group/fold fold-ease mt-4 ${o.flash ? "rounded-sm bg-accent-soft" : ""}`
+export const CHAT_NOTICE_MARK =
+  "inline-flex w-1.5 flex-none justify-center self-center transition-transform duration-140 ease-snap group-open/fold:rotate-90"
 export const CHAT_NOTICE_BODY = "mb-1 font-sans text-body text-ink"
 export const chatNoticeStatus = (status: string): string =>
   `flex-none ${/fail|error|kill|cancel/i.test(status) ? "text-error" : /complet|succe|done|pass/i.test(status) ? "text-success" : "text-warning"}`

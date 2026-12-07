@@ -106,6 +106,7 @@ function EntryView(props: {
       data-index={entry.index}
       data-tp-part="entry"
       data-role={entry.role}
+      data-lead={said.text === "" && images.length === 0 ? "tool" : undefined}
     >
       {props.thinking && <Thinking text={props.thinking} />}
       {entry.role === "system" && (
