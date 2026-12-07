@@ -50,7 +50,13 @@ export const BOT_FACE_SHADE = `${BOT_FACE_LAYER} mix-blend-multiply brightness-[
 export const BOT_FACE_BADGE =
   "absolute right-0 top-0 grid size-[38%] place-items-center rounded-full border-[1.5px] border-white shadow-[0_0_0_1px_#111]"
 export const BOT_FACE_ICON = "size-[72%]"
-export const BOT_FACE_HANDS = "absolute inset-0 size-full overflow-visible"
+export const BOT_FACE_HANDS = "pointer-events-none absolute inset-0 size-full overflow-visible"
+export const BOT_FACE_EYE_TRACK = "transition-transform duration-150 ease-out motion-reduce:transition-none"
+export const BOT_FACE_WAIT_OPEN = "motion-safe:animate-bot-wait-open"
+export const BOT_FACE_WAIT_SQUINT = "opacity-0 motion-safe:animate-bot-wait-squint motion-reduce:hidden"
+export const BOT_FACE_MARK = "origin-[162px_30px] motion-safe:animate-bot-mark"
+export const BOT_FACE_THUMB = "origin-[44px_170px] motion-safe:animate-bot-thumb"
+export const BOT_FACE_SPARK = "origin-[28px_32px] opacity-0 motion-safe:animate-bot-spark motion-reduce:hidden"
 export const botFaceHand = (second: boolean): string =>
   `motion-safe:animate-bot-tap ${second ? "[animation-delay:-150ms]" : ""}`
 const FACE_MOTION = {

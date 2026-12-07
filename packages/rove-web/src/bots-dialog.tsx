@@ -41,7 +41,7 @@ function NewBotDialog({ model }: { model: AppModel }) {
             if (!busy) void create({ template: "rove" }, t("bots.wakeRove"))
           }}
         >
-          <BotAvatar task={{ repo: "rove" }} className={BOT_AVATAR_NEW} />
+          <BotAvatar task={{ repo: "rove" }} className={BOT_AVATAR_NEW} followEyes />
           <p className={BOT_FIRST}>
             Rove
             <span className={BOT_ROW_SUB}>{t("bots.roveHint")}</span>
@@ -63,7 +63,7 @@ function NewBotDialog({ model }: { model: AppModel }) {
           if (name.trim() && !busy) void create({ name: name.trim(), look }, t("bots.wake"))
         }}
       >
-        <BotAvatar task={{ repo: name.trim() }} className={BOT_AVATAR_NEW} face={{ images: {}, look }} />
+        <BotAvatar task={{ repo: name.trim() }} className={BOT_AVATAR_NEW} face={{ images: {}, look }} followEyes />
         <input
           className={`${INPUT} text-center`}
           aria-label={t("bots.name")}

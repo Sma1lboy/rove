@@ -326,9 +326,9 @@ export function BotPanel({ model, task }: { model: AppModel; task: TaskRow }) {
             ? t("bots.connHere")
             : t("bots.connElsewhere", { who: conn.agent ? titleOf(conn.agent) : t("bots.weixinProject") })
   return (
-    <div className={BOT_PANEL}>
+    <div className={BOT_PANEL} data-bot-panel="">
       <header className={BOT_HERO}>
-        <BotAvatar task={task} action={state} className={BOT_AVATAR_HERO} />
+        <BotAvatar task={task} action={state} className={BOT_AVATAR_HERO} followEyes />
         <div className="min-w-0">
           <h2 className={BOT_NAME}>{task.label}</h2>
           <div className={BOT_STATE}>
