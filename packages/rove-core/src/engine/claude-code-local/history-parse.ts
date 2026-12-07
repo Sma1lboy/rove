@@ -63,7 +63,7 @@ function parseLines(
       continue
     }
     const msg = extractMessage(parsed, sessionId)
-    const last = out.at(-1) ?? earlier
+    const last = parsed.type === "attachment" ? (out.at(-1) ?? earlier) : undefined
     if (msg) out.push(last && msg.timestamp < last.timestamp ? { ...msg, timestamp: last.timestamp } : msg)
   }
   return { messages: out, side }
