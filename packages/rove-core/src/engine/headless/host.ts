@@ -1,5 +1,6 @@
 import { closeSync, mkdirSync, openSync, readSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs"
 import { dirname } from "node:path"
+import { setRoveEnv } from "@sma1lboy/rove-daemon/compat-env"
 import { startFileWatchTrigger } from "@sma1lboy/rove-daemon/daemon/file-watch-trigger"
 import { createDaemonReporter } from "../daemon-reporter.ts"
 import type { EngineActivityDetail, EngineActivityKind } from "../hook-events.ts"
@@ -130,6 +131,7 @@ export async function runHeadlessSubcommand(argv: readonly string[]): Promise<vo
     process.exit(2)
   }
   const modes = entry.headless.modes
+  setRoveEnv("HEADLESS", "1")
   const name = entry.displayName
   const cwd = process.cwd()
   const taskId = process.env.ROVE_TASK_ID?.trim()

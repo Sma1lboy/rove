@@ -1,4 +1,6 @@
 import { parseClaudeHeadlessArgs } from "@sma1lboy/rove-core/engine/claude-code-local/headless.ts"
+import { parseCodexHeadlessArgs } from "@sma1lboy/rove-core/engine/codex-local/headless.ts"
+import { engineSpec } from "@sma1lboy/rove-core/engine/engine-spec.ts"
 import { typedInput } from "@sma1lboy/rove-core/engine/headless/host.ts"
 import { describe, expect, it } from "vitest"
 
@@ -53,5 +55,26 @@ describe("headless runner input", () => {
       addDirs: ["/tmp/x"],
       prompt: "do this",
     })
+  })
+
+  it("resumes a headless Codex conversation with the flags Rove adds", () => {
+    const base = ["bun", "rove.ts", "_headless", "codex", "--dangerously-bypass-approvals-and-sandbox"]
+    const argv = engineSpec("codex").sessionIdentity?.resumeArgv(
+      [...base, "-c", "model_reasoning_effort=high", "--model", "gpt-x"],
+      "T-1",
+    )
+    expect(argv?.slice(0, 5)).toEqual(["bun", "rove.ts", "_headless", "codex", "resume"])
+    expect(parseCodexHeadlessArgs(argv?.slice(4) ?? [])).toEqual({
+      resume: "T-1",
+      model: "gpt-x",
+      effort: "high",
+      mode: "bypassPermissions",
+    })
+    expect(engineSpec("codex").sessionIdentity?.resumeArgv(["codex", "--yolo"], "T-2")).toEqual([
+      "codex",
+      "resume",
+      "--yolo",
+      "T-2",
+    ])
   })
 })
