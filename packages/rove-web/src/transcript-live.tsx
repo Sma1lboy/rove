@@ -76,7 +76,7 @@ export function useLiveChat(o: {
             // biome-ignore lint/suspicious/noArrayIndexKey: at most the finished block and the one being written, in that order
             <article key={i} className={s.chatTurnClass({ flash: false, role: "assistant" })} data-tp-part="live-text">
               <div className={s.CHAT_SAID}>
-                <TypedMarkdown source={text} fromStart />
+                <TypedMarkdown source={text} fromStart={headless.working} />
               </div>
             </article>
           ))}
