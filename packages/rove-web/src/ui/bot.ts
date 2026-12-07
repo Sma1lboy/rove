@@ -1,11 +1,11 @@
 export const BOT_AVATAR = "block flex-none rounded-[28%] object-cover"
-export const BOT_AVATAR_ROW = `${BOT_AVATAR} size-7`
-export const BOT_AVATAR_HERO = `${BOT_AVATAR} size-11 -scale-x-100`
+export const BOT_AVATAR_ROW = `${BOT_AVATAR} size-8`
+export const BOT_AVATAR_HERO = `${BOT_AVATAR} size-16 -scale-x-100`
 export const BOT_ROW = "min-h-[calc(var(--rail-row)+14px)] gap-2.5"
 export const BOT_ROW_TEXT = "flex min-w-0 flex-auto flex-col leading-[1.3]"
 export const BOT_ROW_SUB = "truncate text-meta text-subtle"
 
-export const BOT_AVATAR_NEW = `${BOT_AVATAR} mx-auto my-2 size-20`
+export const BOT_AVATAR_NEW = `${BOT_AVATAR} mx-auto my-2 size-28`
 export const BOT_CARD = "flex min-h-12 w-full min-w-0 items-center gap-2.5 rounded-md bg-surface px-3 py-2 text-left"
 
 export const BOT_PANEL = "flex min-h-0 flex-1 flex-col overflow-y-auto pb-4 font-sans text-body"

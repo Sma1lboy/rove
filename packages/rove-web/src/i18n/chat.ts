@@ -11,6 +11,7 @@ export const en = {
     context: "{percent}% of context used",
     engine: "Engine and model",
     modeSwitch: "{mode} · click to switch",
+    modelEffort: "Model and effort…",
     mode: {
       ask: "Ask first",
       acceptEdits: "Accept edits",
@@ -48,6 +49,7 @@ export const zh: typeof en = {
     context: "上下文已用 {percent}%",
     engine: "引擎与模型",
     modeSwitch: "{mode} · 点击切换",
+    modelEffort: "模型和推理强度…",
     mode: {
       ask: "先问我",
       acceptEdits: "自动接受编辑",

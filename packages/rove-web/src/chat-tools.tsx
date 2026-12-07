@@ -1,6 +1,7 @@
-import { IconCpu, IconShieldCheck } from "@tabler/icons-react"
+import { IconShieldCheck } from "@tabler/icons-react"
 import { type KeyboardEvent, type RefObject, useCallback, useEffect, useMemo, useState } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
+import { ChatEngineChip } from "./chat-engine-chip.tsx"
 import {
   type PickerCommand,
   type PickerItem,
@@ -9,7 +10,6 @@ import {
   pickerItems,
   pickerTrigger,
 } from "./chat-picker.ts"
-import { openChangeEngine } from "./engine-dialog.tsx"
 import { everyVisible } from "./every-visible.ts"
 import { t } from "./i18n/index.ts"
 import type { AppModel } from "./model.ts"
@@ -124,7 +124,11 @@ function useContextPercent(model: AppModel, taskId: string, tabId: string, cue: 
 export function ModeChip({ model, task, tabId }: { model: AppModel; task: TaskRow; tabId: string }) {
   const sdk = useStore(sdkLive)[liveKey(task.id, tabId)]?.mode
   const seen = useStore(screenFacts)[`${task.id}/${tabId}`]?.mode
-  const mode = sdk ? modeName(sdk) : seen
+  const [want, setWant] = useState<typeof sdk | null>(null)
+  useEffect(() => {
+    if (want && want === sdk) setWant(null)
+  }, [want, sdk])
+  const mode = sdk ? modeName(want ?? sdk) : seen
   if (!mode) return null
   const modeLabel = t(`chatbar.mode.${mode}`)
   return (
@@ -133,13 +137,18 @@ export function ModeChip({ model, task, tabId }: { model: AppModel; task: TaskRo
       label={modeLabel}
       title={t("chatbar.modeSwitch", { mode: modeLabel })}
       part={`composer-mode-${mode}`}
-      onClick={() =>
+      onClick={() => {
+        const next = sdk ? nextMode(want ?? sdk) : null
+        if (next) setWant(next)
         void (
-          sdk
-            ? model.client.request("live.control", { taskId: task.id, tabId, op: "mode", mode: nextMode(sdk) })
+          next
+            ? model.client.request("live.control", { taskId: task.id, tabId, op: "mode", mode: next })
             : model.client.request("term.input", { stream: streamKey(task.id, tabId), data: SHIFT_TAB })
-        ).catch((e) => toast(String(e), "error"))
-      }
+        ).catch((e) => {
+          setWant(null)
+          toast(String(e), "error")
+        })
+      }}
     />
   )
 }
@@ -149,15 +158,7 @@ export function EngineChips({ model, task, tabId }: { model: AppModel; task: Tas
   const engine = task.model || task.engine?.name
   return (
     <>
-      {engine && (
-        <ChatChip
-          icon={<IconCpu aria-hidden="true" />}
-          label={engine}
-          title={t("chatbar.engine")}
-          part="composer-engine"
-          onClick={() => openChangeEngine(model, task.id)}
-        />
-      )}
+      {engine && <ChatEngineChip model={model} task={task} label={engine} />}
       {percent !== null && (
         <ContextRing
           percent={percent}

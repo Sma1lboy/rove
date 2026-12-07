@@ -49,14 +49,20 @@ const CONN_ICON: Record<Conn["id"], TablerIcon> = {
 }
 const FILES = ["SOUL.md", "MEMORY.md"] as const
 
+const seen = new Map<string, unknown>()
+
 function useRead<T>(model: AppModel, op: string, args: Record<string, unknown>, key: string): T | null {
-  const [value, setValue] = useState<T | null>(null)
+  const [value, setValue] = useState<T | null>(() => (seen.get(key) as T | undefined) ?? null)
   // biome-ignore lint/correctness/useExhaustiveDependencies: `key` stands for op and args
   useEffect(() => {
     let live = true
+    setValue((seen.get(key) as T | undefined) ?? null)
     model.client.request<T>(op as never, args).then(
-      (reply) => live && setValue(reply),
-      () => live && setValue(null),
+      (reply) => {
+        seen.set(key, reply)
+        if (live) setValue(reply)
+      },
+      () => live && setValue((seen.get(key) as T | undefined) ?? null),
     )
     return () => {
       live = false
