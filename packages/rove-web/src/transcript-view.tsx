@@ -464,7 +464,7 @@ export function TranscriptView({
             </Button>
           </p>
         )}
-        {isBot(task) && !ready?.older ? (
+        {isBot(task) && !ready?.older && entries.find((e) => e.role !== "system")?.role !== "assistant" ? (
           <BotHello typed={hello} />
         ) : (
           blank && <p className={s.CHAT_NOTE}>{t("transcript.empty")}</p>
