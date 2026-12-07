@@ -28,6 +28,7 @@ import {
 } from "./ui/shell.ts"
 
 const POLL_MS = 10_000
+const LEAVE_MS = 140
 
 export interface UsageRow extends EngineQuotaUsage {
   readonly vendor: string
@@ -128,6 +129,11 @@ export function UsageChips({
     window.addEventListener("pointerdown", away, true)
     return () => window.removeEventListener("pointerdown", away, true)
   }, [open])
+  useEffect(() => {
+    if (phase !== "leaving") return
+    const timer = window.setTimeout(() => setPhase("closed"), LEAVE_MS)
+    return () => window.clearTimeout(timer)
+  }, [phase])
 
   const now = Date.now()
   const rows = usage ?? []
@@ -178,9 +184,6 @@ export function UsageChips({
             style={above(root.current)}
             aria-label={t("usage.quota")}
             inert={!open || undefined}
-            onAnimationEnd={(e) => {
-              if (!open && e.target === e.currentTarget) setPhase("closed")
-            }}
           >
             <QuotaAccounts usage={rows} now={now} />
             <Button variant="link" onClick={openUsage}>
