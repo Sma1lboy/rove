@@ -380,6 +380,10 @@ export function buildWebSettingsCatalog(engines: readonly SearchEngineItem[] = [
       groupLabel: gAboutAccess,
       keywords: ["sign in", "login", "password", "token", "auth", "access", "security", "登录", "密码"],
     }),
+    item("about", "about.build", t("settings.about.build"), {
+      groupLabel: gAboutBrowser,
+      keywords: ["build", "version", "bundle", "reload", "refresh", "版本", "刷新"],
+    }),
     item("about", "about.signOut", t("settings.about.signOut"), {
       groupLabel: gAboutBrowser,
       hint: t("settings.about.browserHint"),

@@ -165,6 +165,36 @@ function SignInRows({ client }: { client: BridgeClient }) {
   )
 }
 
+function BuildRow() {
+  const mine = document
+    .querySelector<HTMLScriptElement>('script[src*="assets/index-"]')
+    ?.src.match(/index-([\w-]+)\.js/)?.[1]
+  const [served, setServed] = useState<string | null>(null)
+  useEffect(() => {
+    void fetch(document.baseURI, { cache: "no-store" })
+      .then((res) => res.text())
+      .then(
+        (html) => setServed(html.match(/assets\/index-([\w-]+)\.js/)?.[1] ?? null),
+        () => setServed(null),
+      )
+  }, [])
+  if (!mine) return null
+  const old = served !== null && served !== mine
+  return (
+    <Row
+      settingId="about.build"
+      label={t("settings.about.build")}
+      hint={t(old ? "settings.about.buildOld" : "settings.about.buildCurrent", { build: mine })}
+    >
+      {old && (
+        <Button variant="action" onClick={() => window.location.reload()}>
+          {t("settings.about.buildReload")}
+        </Button>
+      )}
+    </Row>
+  )
+}
+
 export function AboutSection({ client }: { client: BridgeClient }) {
   const host = useStore(client.conn).hello?.host
   const [daemon, setDaemon] = useState<DaemonInfo | null>(() => lastReply<DaemonInfo>(client, "daemon.info") ?? null)
@@ -188,6 +218,7 @@ export function AboutSection({ client }: { client: BridgeClient }) {
       </Group>
       <SignInRows client={client} />
       <Group title={t("settings.about.browser")}>
+        <BuildRow />
         <Row settingId="about.signOut" label={t("settings.about.signOut")} hint={t("settings.about.browserHint")}>
           <Button variant="action" onClick={() => void signOut().then(() => window.location.reload())}>
             {t("settings.about.signOut")}
