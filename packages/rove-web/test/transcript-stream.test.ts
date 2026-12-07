@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test"
+import { botHidden } from "../src/bots.ts"
 import {
   EMPTY,
   addPage,
@@ -106,6 +107,18 @@ test("tool-only agent messages join the agent message before them, and a user me
     [1, "", "a,b"],
     [3, "done", "c"],
     [5, "more", ""],
+  ])
+})
+
+test("a turn started by a hidden check-in keeps its first call out of the reply before it", () => {
+  const say = (role: string, text: string) => ({ role, blocks: [{ type: "text", text }] })
+  const call = { role: "assistant", blocks: [{ type: "tool_call", callId: "a", name: "a" }] }
+  const page = [say("assistant", "earlier"), say("user", "[check-in] 09:00"), call, say("assistant", "nothing new")]
+  const rows = foldToolRuns(addPage(EMPTY, page, 0).entries).filter((row) => !botHidden(row))
+  expect(rows.map((row) => [row.text, row.tools.length])).toEqual([
+    ["earlier", 0],
+    ["", 1],
+    ["nothing new", 0],
   ])
 })
 
