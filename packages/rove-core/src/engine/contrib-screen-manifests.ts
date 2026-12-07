@@ -102,6 +102,7 @@ export const ANTIGRAVITY: EngineScreenManifest = {
     { state: "blocked", all: ["requesting permission for:", "tab amend", "edit command"] },
     { state: "working", lineRegex: ["^\\s*[\\u2800-\\u28FF]+\\s+[A-Za-z]+\\w*ing\\b"] },
     { state: "working", bottomLines: 5, lineRegex: ["·\\s*[1-9][0-9]*\\s+task"] },
+    { state: "working", bottomLines: 5, lineRegex: ["^\\s*[\\u2800-\\u28FF]+\\s+\\S"] },
   ],
 }
 
