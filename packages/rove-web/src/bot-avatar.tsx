@@ -7,10 +7,12 @@ import {
   BOT_FACE_BADGE,
   BOT_FACE_BODY,
   BOT_FACE_HAIR,
+  BOT_FACE_HANDS,
   BOT_FACE_ICON,
   BOT_FACE_LAYER,
   BOT_FACE_SHADE,
   botFaceBadge,
+  botFaceHand,
   botFaceMotion,
 } from "./ui/bot.ts"
 
@@ -31,10 +33,11 @@ export function BotAvatar(props: {
   const one = face?.images.idle
   const look = face?.look
   if (!one && !look) return <img className={className} src={botAvatar(task, action)} alt="" />
-  const Badge = action === "idle" ? null : BADGE[action]
+  const typing = action === "working" && !one
+  const Badge = action === "idle" || typing ? null : BADGE[action]
   return (
     <span className={`${BOT_FACE} ${className}`} aria-hidden="true">
-      <span className={`${BOT_FACE_BODY} ${botFaceMotion(action)}`}>
+      <span className={`${BOT_FACE_BODY} ${botFaceMotion(typing ? "idle" : action)}`}>
         {one ? (
           <img className={BOT_FACE_LAYER} src={one} alt="" />
         ) : (
@@ -61,6 +64,24 @@ export function BotAvatar(props: {
           </>
         )}
       </span>
+      {typing && (
+        <svg className={BOT_FACE_HANDS} viewBox="0 0 192 192" aria-hidden="true" data-tp-part="bot-hands">
+          {[66, 102].map((x, i) => (
+            <rect
+              key={x}
+              className={botFaceHand(i === 1)}
+              x={x}
+              y={170}
+              width={24}
+              height={20}
+              rx={9}
+              fill="#fbede0"
+              stroke="#5f504c"
+              strokeWidth={2}
+            />
+          ))}
+        </svg>
+      )}
       {Badge && (
         <span className={`${BOT_FACE_BADGE} ${botFaceBadge(action)}`}>
           <Badge className={BOT_FACE_ICON} stroke={3} />
