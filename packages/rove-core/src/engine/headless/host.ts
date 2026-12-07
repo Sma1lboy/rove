@@ -241,7 +241,7 @@ export async function runHeadlessSubcommand(argv: readonly string[]): Promise<vo
     session: (id) => {
       if (id === sessionId) return
       sessionId = id
-      report("session-start")
+      report(state.working ? "turn-start" : "session-start")
     },
   }
 
