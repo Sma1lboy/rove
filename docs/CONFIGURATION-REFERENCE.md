@@ -295,6 +295,13 @@ Each entry in `providerGateway.providers`:
 
 Store keys with `rove gateway set-key <id>` on macOS (Keychain service `rove-provider-gateway`), or export `ROVE_GATEWAY_KEY_<ID>` in the daemon environment on Linux and Windows. Rove rejects plaintext keys in `state.json`. The gateway translates between Anthropic `/v1/messages` and OpenAI `/v1/chat/completions` when needed, fails over on `429`/`5xx`/timeouts, and passes other `4xx` responses through. See [CLI → gateway](./CLI-COMMANDS.md#gateway).
 
+## Pages
+
+| Key | Values | Default | Effect |
+|---|---|---|---|
+| `pages.server` | `https://` origin | unset | The [artifact-share](https://github.com/Sma1lboy/artifact-share) server `rove api page-publish` sends to ([Sharing](./SHARING.md#pages)) |
+| `pages.token` | string | unset | That server's publish token; `ROVE_PAGES_TOKEN` in the daemon environment overrides it |
+
 ## Machines
 
 `machines` maps aliases to SSH hosts and E2B sandboxes. Manage entries with `rove machine` rather than by hand ([Machines](./MACHINES.md)).

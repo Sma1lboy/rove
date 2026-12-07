@@ -16,6 +16,7 @@ const loadRead = () => import("./verbs-read.ts").then((m) => m.READ_VERBS)
 const loadReview = () => import("./verbs-review.ts").then((m) => m.REVIEW_VERBS)
 const loadCreate = () => import("./verbs-create.ts").then((m) => m.CREATE_VERBS)
 const loadDrive = () => import("./verbs-drive.ts").then((m) => m.DRIVE_VERBS)
+const loadPages = () => import("./verbs-pages.ts").then((m) => m.PAGE_VERBS)
 const loadGates = () => import("./verbs-gates.ts").then((m) => m.GATE_VERBS)
 const loadFeedback = () => import("./verbs-feedback.ts").then((m) => m.FEEDBACK_VERBS)
 const loadIssues = () => import("./verbs-issues.ts").then((m) => m.ISSUE_VERBS)
@@ -83,6 +84,7 @@ export const VERB_LOADERS: Readonly<Record<string, VerbLoader>> = {
   "row-token": () => import("./handlers-row-token.ts").then((m) => m.ROW_TOKEN_VERB),
   batch: () => import("./handlers-batch.ts").then((m) => m.BATCH_VERB),
   ...groupLoaders(loadGates, ["gate-raise", "gate-answer", "gate-withdraw", "gates"]),
+  ...groupLoaders(loadPages, ["page-publish", "page-list"]),
   ...groupLoaders(loadFeedback, ["feedback"]),
   ...groupLoaders(loadIssues, ["issue-list", "issue-create", "issue-update", "issue-delete"]),
   ...groupLoaders(loadRoutines, [

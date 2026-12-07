@@ -27,6 +27,7 @@ import { GATEWAY_HANDLERS } from "./handlers-gateway.ts"
 import { GRAPHICS_HANDLERS } from "./handlers-graphics.ts"
 import { INBOX_HANDLERS } from "./handlers-inbox.ts"
 import { ISSUE_HANDLERS } from "./handlers-issues.ts"
+import { PAGE_HANDLERS } from "./handlers-pages.ts"
 import { PANEL_HANDLERS } from "./handlers-panel.ts"
 import { PR_HANDLERS } from "./handlers-pr.ts"
 import { PROJECT_FORGET_HANDLERS } from "./handlers-project-forget.ts"
@@ -86,6 +87,7 @@ export interface DaemonHandlerContext {
   readonly activity: DaemonActivityRegistry
   readonly inbox: AttentionInboxStore
   readonly gates: GatesStore
+  readonly pages?: import("./pages.ts").PagesStore
   readonly gateway?: import("../gateway/controller.ts").ProviderGatewayController
   readonly rowTokens?: import("./row-tokens.ts").RowTokenStore
   readonly tabs?: import("./tabs-store.ts").TabsStore
@@ -260,6 +262,7 @@ export function createDaemonHandlerRegistry(): ReadonlyMap<DaemonRequestName, Da
     ...SPOTLIGHT_HANDLERS,
     ...ATTENTION_HANDLERS,
     ...GATE_HANDLERS,
+    ...PAGE_HANDLERS,
     ...GATEWAY_HANDLERS,
     ...AUTOMATION_HANDLERS,
     ...INBOX_HANDLERS,

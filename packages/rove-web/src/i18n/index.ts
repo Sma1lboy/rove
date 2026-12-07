@@ -3,6 +3,7 @@ import * as artifact from "./artifact.ts"
 import * as compare from "./compare.ts"
 import * as context from "./context.ts"
 import * as dialogs from "./dialogs.ts"
+import * as guest from "./guest.ts"
 import * as machines from "./machines.ts"
 import * as mods from "./mods.ts"
 import * as pairing from "./pairing.ts"
@@ -37,6 +38,7 @@ const parts = [
   voice,
   mods,
   pairing,
+  guest,
 ]
 
 export const en = Object.assign({}, ...parts.map((part) => part.en)) as typeof rail.en &
@@ -55,7 +57,8 @@ export const en = Object.assign({}, ...parts.map((part) => part.en)) as typeof r
   typeof review.en &
   typeof context.en &
   typeof voice.en &
-  typeof pairing.en
+  typeof pairing.en &
+  typeof guest.en
 export const zh: typeof en = Object.assign({}, ...parts.map((part) => part.zh))
 
 const CATALOGS: Record<Locale, typeof en> = { en, zh }

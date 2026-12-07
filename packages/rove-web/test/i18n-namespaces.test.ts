@@ -2,6 +2,7 @@ import { expect, test } from "bun:test"
 import * as artifact from "../src/i18n/artifact.ts"
 import * as compare from "../src/i18n/compare.ts"
 import * as dialogs from "../src/i18n/dialogs.ts"
+import * as guest from "../src/i18n/guest.ts"
 import * as machines from "../src/i18n/machines.ts"
 import * as panel from "../src/i18n/panel.ts"
 import * as prompts from "../src/i18n/prompts.ts"
@@ -27,6 +28,7 @@ const parts = {
   machines,
   artifact,
   review,
+  guest,
 }
 
 test.each(["en", "zh"] as const)("no two %s i18n files declare the same top-level namespace", (locale) => {

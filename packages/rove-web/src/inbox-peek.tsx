@@ -8,7 +8,7 @@ import type { AppModel } from "./model.ts"
 import { MENU_KEYS } from "./term-keys.ts"
 import { Button } from "./ui/button.tsx"
 import { Mark } from "./ui/glyph.tsx"
-import { PEEK, PEEK_CHOICES, PEEK_FIELD, PEEK_QUESTION, PEEK_REPLY, PEEK_TAIL } from "./ui/inbox-peek.ts"
+import { PEEK, PEEK_CHOICES, PEEK_CONTEXT, PEEK_FIELD, PEEK_QUESTION, PEEK_REPLY, PEEK_TAIL } from "./ui/inbox-peek.ts"
 
 const REFRESH_MS = 2000
 const BOTTOM_SLACK_PX = 24
@@ -105,6 +105,7 @@ export function InboxPeek(props: {
   return (
     <div className={PEEK}>
       {gate && <p className={PEEK_QUESTION}>{gate.question}</p>}
+      {gate?.context && <p className={PEEK_CONTEXT}>{gate.context}</p>}
       {tabId && (
         <pre
           ref={tail}

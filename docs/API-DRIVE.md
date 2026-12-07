@@ -26,9 +26,10 @@ Verbs for sending prompts, queuing turns, managing tabs and splits, driving the 
 - `note-delete --repo PATH --id N`: deletes one field note (`{ deleted }`).
 - `set-active [--task-id ID] [--none]`: sets or clears the shared active session across attached UIs.
 - `gate-raise --task-id ID [--tab T] --question TEXT [--option KEY=LABEL]… [--recommend KEY] [--context TEXT]`: raises a decision gate in Inbox (`≤6` options, `g-N`).
-- `gate-answer --gate g-N [--option KEY] [--text TEXT]`: persists answer and delivers it to the gate's tab (or holds as `undelivered` until next `send`/routine).
+- `gate-answer --gate g-N [--option KEY] [--text TEXT]`: persists answer and delivers it to the gate's tab (or holds as `undelivered` until next `send`/routine). Decisions raised for page notes and guest questions take `--option send` or `--option dismiss` only.
 - `gate-withdraw --gate g-N`: closes an open or undelivered gate.
 - `gates [--repo PATH] [--task-id ID] [--status open|answered|withdrawn|all]`: lists decision gates (default `open`).
+- `page-publish --file PATH [--title TEXT] [--task-id ID] [--tab TAB]`: publishes a self-contained HTML file (`≤4 MB`) to the page server in `pages.server` and returns `{ page }` with the `url` to send; the same file from the same session again is the next round behind the same link ([Sharing](SHARING.md#pages)).
 - `pane-open [--task-id ID] [--tab TAB] [--command CMD] [--direction right|down] [--placement split|tab] [--title TEXT]`: asks attached TUIs to open a split or command tab (`reached: false` when headless).
 - `pane-close [--task-id ID] --title TEXT [--tab TAB]`: closes matching non-engine panes (`reached: false` when headless).
 - `pane-graphics [--task-id ID] --tab TAB [--image-id N]`: writes opaque terminal graphics bytes from stdin to attached TUIs (empty stdin allocates `imageId` and cell pixel dimensions).

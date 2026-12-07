@@ -47,7 +47,7 @@ async function pasteGateAnswer(ctx: DaemonHandlerContext, gate: Gate): Promise<b
   }
   let armed: GateAnswerDelivery | null = null
   try {
-    armed = await armGateAnswerDelivery(ctx, task, gate)
+    armed = gate.forward === undefined ? await armGateAnswerDelivery(ctx, task, gate) : null
     const text = armed ? `${handoff.text}\n\n${armed.footer}` : handoff.text
     const result = gate.tabId
       ? await ctx.runtime.deliverPromptToLiveEngineTabDetailed({ ...target, tabId: gate.tabId }, text)
@@ -75,6 +75,7 @@ export const GATE_HANDLERS: readonly DaemonRequestHandler[] = [
       if (!task || task.deletion) throw new Error(`task not found: ${taskId}`)
       const recommended = optionalString(payload, "recommended")
       const context = optionalString(payload, "context")
+      const forward = optionalString(payload, "forward")
       const gate = await ctx.gates.raise({
         taskId,
         tabId: optionalString(payload, "tabId") ?? null,
@@ -82,7 +83,9 @@ export const GATE_HANDLERS: readonly DaemonRequestHandler[] = [
         options: parseOptions(payload.options),
         ...(recommended ? { recommended } : {}),
         ...(context ? { context } : {}),
+        ...(forward ? { forward } : {}),
       })
+      if (forward) return { gate }
       const reported = await countGateRaiseAsReport(ctx, gate)
       return { gate: reported ? await ctx.gates.attachDelivery(gate.id, reported.id) : gate }
     },
@@ -100,7 +103,7 @@ export const GATE_HANDLERS: readonly DaemonRequestHandler[] = [
         ...(text !== undefined ? { text } : {}),
         by: by as GateAnswerSurface,
       })
-      const delivered = await deliverGateAnswer(ctx, gate)
+      const delivered = gate.handoff === "delivered" || (await deliverGateAnswer(ctx, gate))
       return { gate: ctx.gates.get(gateId) ?? gate, delivered }
     },
   },
