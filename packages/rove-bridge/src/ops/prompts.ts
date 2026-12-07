@@ -8,7 +8,7 @@ export const promptOps: OpTable = {
   "ui.promptReply": {
     kind: "write",
     destructive: false,
-    wraps: "daemon RPC ui.promptReply (answers or cancels a plugin's input dialog; first answer wins)",
+    wraps: "daemon RPC ui.promptReply (answers or cancels a mod's input dialog; first answer wins)",
     async run(a, { api }) {
       const promptId = a.promptId
       if (typeof promptId !== "string" || !PROMPT_ID.test(promptId)) {

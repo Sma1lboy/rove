@@ -15,7 +15,7 @@ The repo's `docs/` folder is the **only** source of truth. Nothing under
 
 - copies the user-facing `docs/*.md` pages to `content/docs/*.mdx`,
 - injects `title:` frontmatter from each file's first H1 (then strips it),
-- rewrites links: synced pages → `/<module>/<slug>` site paths (for example `/rove/quick-start`, `/plugins/sdk`), repo files →
+- rewrites links: synced pages → `/<module>/<slug>` site paths (for example `/rove/quick-start`, `/mods/sdk`), repo files →
   github.com blob URLs,
 - copies the quick start to `index.mdx` so the docs home IS the quick start,
   and writes `meta.json` with the sidebar order.

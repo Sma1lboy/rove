@@ -2,14 +2,14 @@ import { PREFIX_KEY_ID } from "@sma1lboy/rove-client/keys/chord-recorder.ts"
 import { editableBindings } from "@sma1lboy/rove-client/keys/editable-bindings.ts"
 import { APPEARANCE_SETTINGS, type AppearanceSetting } from "@sma1lboy/rove-client/settings/appearance.ts"
 import {
-  type PluginRowsEntry,
+  type ModRowsEntry,
   type SectionId,
   type SettingsRowsInput,
   engineRowId,
   keybindingRowId,
   languageRowId,
-  pluginRowId,
-  pluginSettingRowId,
+  modRowId,
+  modSettingRowId,
   prefixTapPresentationRowId,
 } from "@sma1lboy/rove-client/settings/model.ts"
 import { type SettingsSearchEntry, filterSettingsEntries } from "@sma1lboy/rove-client/settings/search.ts"
@@ -93,34 +93,34 @@ export function buildTuiSettingsCatalog(
   const firstLocale = LOCALES[0]?.id ?? "en"
   const engineLabel = (v: VendorId) => input.engineName?.(v) ?? engineDisplayName(v)
 
-  const pluginEntries: TuiSettingHit[] =
-    input.plugins.length > 0
-      ? input.plugins.flatMap((plugin: PluginRowsEntry) => [
-          item("plugins", pluginRowId(plugin.id), plugin.id, {
-            keywords: ["plugin", "extension", plugin.id, "模组"],
+  const modEntries: TuiSettingHit[] =
+    input.mods.length > 0
+      ? input.mods.flatMap((mod: ModRowsEntry) => [
+          item("mods", modRowId(mod.id), mod.id, {
+            keywords: ["mod", "extension", mod.id, "模组"],
           }),
-          ...plugin.settingKeys.map((key) =>
-            item("plugins", pluginSettingRowId(plugin.id, key), `${plugin.id}: ${key}`, {
-              groupLabel: plugin.id,
-              keywords: ["plugin", "setting", plugin.id, key, "模组"],
+          ...mod.settingKeys.map((key) =>
+            item("mods", modSettingRowId(mod.id, key), `${mod.id}: ${key}`, {
+              groupLabel: mod.id,
+              keywords: ["mod", "setting", mod.id, key, "模组"],
             }),
           ),
         ])
       : [
-          item("plugins", "", sectionName("plugins"), {
-            hint: t("settings.plugins.hint"),
-            keywords: ["plugins", "extensions", "mods", "模组"],
+          item("mods", "", sectionName("mods"), {
+            hint: t("settings.mods.hint"),
+            keywords: ["mods", "extensions", "mods", "模组"],
           }),
         ]
 
   const marketplaceEntries: TuiSettingHit[] = [
     item("marketplace", "", sectionName("marketplace"), {
       hint: t("settings.marketplace.hint"),
-      keywords: ["marketplace", "install", "plugin", "store", "模组市场"],
+      keywords: ["marketplace", "install", "mod", "store", "模组市场"],
     }),
     ...input.marketplace.map((ref) =>
       item("marketplace", `market:${ref}`, ref, {
-        keywords: ["marketplace", "install", "plugin", ref],
+        keywords: ["marketplace", "install", "mod", ref],
       }),
     ),
   ]
@@ -295,7 +295,7 @@ export function buildTuiSettingsCatalog(
       keywords: ["api key", "secret", "classifier", "密钥"],
     }),
 
-    ...pluginEntries,
+    ...modEntries,
     ...marketplaceEntries,
 
     item("feedback", "feedback-title", t("settings.feedback.title"), {

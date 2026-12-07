@@ -1,7 +1,7 @@
 /** @jsxImportSource @opentui/react */
 
 import { expect, test } from "bun:test"
-import { IssueDetailDialogView } from "../../src/bundled-plugins/kanban/issue-detail-dialog"
+import { IssueDetailDialogView } from "../../src/bundled-mods/kanban/issue-detail-dialog"
 import { renderComponent } from "./harness"
 
 test("engine choices keep a breathing row between their labels and lower borders", async () => {

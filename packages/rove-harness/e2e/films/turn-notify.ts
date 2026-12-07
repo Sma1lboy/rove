@@ -1,9 +1,9 @@
 
 import { look } from "../hero-capture.ts"
 import { heroApi } from "../hero-fixture.ts"
-import { openWorkspace, pluginFilm } from "./plugin-shared.ts"
+import { openWorkspace, modFilm } from "./mod-shared.ts"
 
-export const turnNotify = pluginFilm({
+export const turnNotify = modFilm({
   name: "turn-notify",
   rate: 2,
   storyboard: async (page) => {

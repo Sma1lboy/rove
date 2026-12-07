@@ -184,10 +184,10 @@ export const DYNAMIC_COMMANDS = new Map<string, CommandHandler>([
     },
   ],
   [
-    "plugin",
+    "mod",
     async (args) => {
-      const { runPluginSubcommand } = await import("./plugin-cmd.ts")
-      await runPluginSubcommand(args)
+      const { runModSubcommand } = await import("./mod-cmd.ts")
+      await runModSubcommand(args)
     },
   ],
   [

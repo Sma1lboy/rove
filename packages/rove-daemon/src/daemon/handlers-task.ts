@@ -1,4 +1,4 @@
-import { isBuiltinModInstalled } from "../plugins/builtin-mods.ts"
+import { isBuiltinModInstalled } from "../mods/builtin-mods.ts"
 import { deletionTargets, pickRepos } from "../task-tree.ts"
 import type { DaemonTask, TaskDispatcher } from "./contracts.ts"
 import { logDaemonError } from "./crash-log.ts"
@@ -279,7 +279,7 @@ export const TASK_HANDLERS: readonly DaemonRequestHandler[] = [
           data: { stopped: result.stopped, repos: result.repos },
         })
       }
-      ctx.plugins?.handleUiReport({
+      ctx.mods?.handleUiReport({
         kind: "task.landed",
         taskId,
         detail: { strategy: result.strategy, landedOn: result.landedOn, commit: result.commit },

@@ -5,7 +5,7 @@
 
 ## Context
 
-`packages/rove-core/src/engine/` holds local adapters for `acp-local/`, `bob-local/`, `copilot-local/`, `kimi-local/`, and `pi-local/`. These rules were comments in that code until ADR 0004 moved them here. High-level engine tables, transcript locations, and hook summaries live in [`docs/ENGINES.md`](../ENGINES.md), [`docs/design/engine-internals.md`](../design/engine-internals.md), and [`docs/design/plugin-events.md`](../design/plugin-events.md).
+`packages/rove-core/src/engine/` holds local adapters for `acp-local/`, `bob-local/`, `copilot-local/`, `kimi-local/`, and `pi-local/`. These rules were comments in that code until ADR 0004 moved them here. High-level engine tables, transcript locations, and hook summaries live in [`docs/ENGINES.md`](../ENGINES.md), [`docs/design/engine-internals.md`](../design/engine-internals.md), and [`docs/design/mod-events.md`](../design/mod-events.md).
 
 ## Decision
 

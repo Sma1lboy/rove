@@ -45,7 +45,7 @@ How `rove api` formats JSON responses, sets exit codes, and reports structured e
 | `TAB_COLLISION` | Newly allocated tab id already running |
 | `FILE_NOT_FOUND` | `tab-new --kind editor --file` missing |
 | `NO_EDITOR` | No configured or installed TTY editor found |
-| `PANE_NOT_FOUND` | Plugin pane not found on enabled plugins |
+| `PANE_NOT_FOUND` | Mod pane not found on enabled mods |
 | `TAB_NOT_SPLITTABLE` | `tab-split` on a non-terminal tab |
 | `LAST_LEAF` | `tab-split --action close` on sole pane |
 | `RESET_ENGINE` | `tab-split --action reset` on engine pane |

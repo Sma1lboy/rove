@@ -38,7 +38,7 @@
 19. `generalLabelLayout`: a General row sits right of the 14-cell section list and is cut without an ellipsis. Enough room gives a 30-cell label column and the hint; less gives the hint 18 cells and the label the rest; less than that drops the hint and stops padding. A flat 30-cell pad cut the label itself at 46 columns.
 20. Settings search matches a long description by substring only. Fuzzy matching over prose finds `sound` in "Transparent background".
 
-### Plugin settings
+### Mod settings
 
 21. A `secret` value never reaches the renderer; a fixed run of dots hides its length. An unset secret shows as unset, since dots would claim a key exists.
 22. Turning a boolean off removes the key, unless the manifest default is truthy; then it writes `0`, or the setting reads back as on.

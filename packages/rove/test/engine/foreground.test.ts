@@ -1,7 +1,7 @@
 import { mkdirSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { clearPluginEngines, registerPluginEngine } from "@sma1lboy/rove-core/engine/contrib-engines.ts"
+import { clearModEngines, registerModEngine } from "@sma1lboy/rove-core/engine/contrib-engines.ts"
 import {
   engineProcessIn,
   foregroundEngine,
@@ -175,7 +175,7 @@ describe("hasAncestor (env inherits, a pid chain doesn't)", () => {
 })
 
 describe("vendorFromArgv covers every engine the registry can name state-free", () => {
-  afterEach(() => clearPluginEngines())
+  afterEach(() => clearModEngines())
 
   it("identifies a shipped contrib engine, not just the built-ins", () => {
     expect(vendorFromArgv("/usr/local/bin/opencode")).toBe("opencode")
@@ -183,10 +183,10 @@ describe("vendorFromArgv covers every engine the registry can name state-free", 
     expect(vendorFromArgv("cursor-agent")).toBe("cursor")
   })
 
-  it("identifies a plugin-registered engine, and forgets it when the plugin unloads", () => {
-    registerPluginEngine("aider", { displayName: "Aider", defaultCommand: ["aider"], screenManifest: { rules: [] } })
+  it("identifies a mod-registered engine, and forgets it when the mod unloads", () => {
+    registerModEngine("aider", { displayName: "Aider", defaultCommand: ["aider"], screenManifest: { rules: [] } })
     expect(vendorFromArgv("/usr/local/bin/aider --model gpt-5")).toBe("aider")
-    clearPluginEngines()
+    clearModEngines()
     expect(vendorFromArgv("/usr/local/bin/aider --model gpt-5")).toBeNull()
   })
 

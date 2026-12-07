@@ -1,18 +1,18 @@
-import { MOD_INPUT_MAX, MOD_KEY_PATTERN, MOD_PANE_ID_PATTERN } from "@sma1lboy/rove-daemon/plugins/mod-tree"
+import { MOD_INPUT_MAX, MOD_KEY_PATTERN, MOD_PANE_ID_PATTERN } from "@sma1lboy/rove-daemon/mods/mod-tree"
 import { BridgeError } from "../protocol.ts"
 import { text } from "./args.ts"
 import type { Args, OpTable } from "./types.ts"
 
-const PLUGIN_ID = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/
+const MOD_ID = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/
 
 function control(a: Args): { plugin: string; pane: string; key: string } {
-  const plugin = text(a, "plugin", 128)
+  const mod = text(a, "plugin", 128)
   const pane = text(a, "pane", 64)
   const key = text(a, "key", 64)
-  if (!PLUGIN_ID.test(plugin) || !MOD_PANE_ID_PATTERN.test(pane) || !MOD_KEY_PATTERN.test(key)) {
+  if (!MOD_ID.test(mod) || !MOD_PANE_ID_PATTERN.test(pane) || !MOD_KEY_PATTERN.test(key)) {
     throw new BridgeError("BAD_ARGS", "plugin, pane or key is not a mod id")
   }
-  return { plugin, pane, key }
+  return { plugin: mod, pane, key }
 }
 
 function delivered(res: { ok: boolean; reason?: string }): Record<string, never> {

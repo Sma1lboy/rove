@@ -27,7 +27,7 @@ export const QUOTA_RESUME_HANDLERS: readonly DaemonRequestHandler[] = [
               ctx.runtime,
               task,
               ctx.deliveries.claims,
-              () => ctx.plugins ?? null,
+              () => ctx.mods ?? null,
               runnability,
             ),
           )

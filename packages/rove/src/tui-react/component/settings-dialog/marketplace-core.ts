@@ -1,5 +1,5 @@
-import type { MarketEntry } from "@sma1lboy/rove-client/lib/plugin-market.ts"
-import type { PluginRowView } from "@sma1lboy/rove-client/lib/plugins-core.ts"
+import type { MarketEntry } from "@sma1lboy/rove-client/lib/mod-market.ts"
+import type { ModRowView } from "@sma1lboy/rove-client/lib/mods-core.ts"
 
 export interface MarketplaceRowView {
   readonly ref: string
@@ -9,20 +9,20 @@ export interface MarketplaceRowView {
   readonly installedId: string | null
 }
 
-export function installedSpecIds(plugins: readonly PluginRowView[]): Map<string, string> {
+export function installedSpecIds(mods: readonly ModRowView[]): Map<string, string> {
   const map = new Map<string, string>()
-  for (const plugin of plugins) {
-    if (plugin.linked) continue
-    map.set(plugin.source.toLowerCase(), plugin.id)
+  for (const mod of mods) {
+    if (mod.linked) continue
+    map.set(mod.source.toLowerCase(), mod.id)
   }
   return map
 }
 
 export function marketplaceRowViews(
   entries: readonly MarketEntry[],
-  plugins: readonly PluginRowView[],
+  mods: readonly ModRowView[],
 ): MarketplaceRowView[] {
-  const installed = installedSpecIds(plugins)
+  const installed = installedSpecIds(mods)
   return entries.map((entry) => ({
     ref: entry.ref,
     desc: entry.desc,

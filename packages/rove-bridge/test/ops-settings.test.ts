@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test"
-import type { PluginRowView } from "@sma1lboy/rove-client/lib/plugins-core.ts"
+import type { ModRowView } from "@sma1lboy/rove-client/lib/mods-core.ts"
 import type { EngineStatus } from "@sma1lboy/rove-core/engine/engine-status.ts"
-import type { BuiltinModId } from "@sma1lboy/rove-daemon/plugins/builtin-mods"
+import type { BuiltinModId } from "@sma1lboy/rove-daemon/mods/builtin-mods"
 import { type EngineDeps, createEngineOps } from "../src/ops/settings-engines.ts"
 import { type SettingsDeps, createSettingsOps } from "../src/ops/settings.ts"
 import { UsageStore } from "../src/usage-store.ts"
@@ -14,12 +14,12 @@ function settingsDeps(over: Partial<SettingsDeps> = {}): { deps: SettingsDeps; t
     usage: new UsageStore(),
     bridgeVersion: "0.9.240",
     engineName: (id) => id.toUpperCase(),
-    listPlugins: () => [],
-    pluginIds: () => ["notes"],
-    setPluginEnabled: (id, enabled) => toggled.push([id, enabled]),
-    installPlugin: async () => {},
+    listMods: () => [],
+    modIds: () => ["notes"],
+    setModEnabled: (id, enabled) => toggled.push([id, enabled]),
+    installMod: async () => {},
     market: async () => ({ entries: [], offline: false }),
-    removePlugin: () => ({ linked: false }),
+    removeMod: () => ({ linked: false }),
     installedMods: () => [...mods],
     setModInstalled: (id, installed) => (installed ? mods.add(id) : mods.delete(id)),
     ...over,
@@ -109,18 +109,16 @@ describe("daemon.info", () => {
   })
 })
 
-describe("plugins and feedback", () => {
-  test("only an installed plugin id can be switched, and the switch is destructive", async () => {
+describe("mods and feedback", () => {
+  test("only an installed mod id can be switched, and the switch is destructive", async () => {
     const { deps, toggled } = settingsDeps()
     const ops = createSettingsOps(deps)
     expect(ops["plugin.setEnabled"]?.destructive).toBe(true)
     await run(ops, "plugin.setEnabled", { id: "notes", enabled: false })
     expect(toggled).toEqual([["notes", false]])
-    await expect(run(ops, "plugin.setEnabled", { id: "ghost", enabled: true })).rejects.toThrow(
-      "not an installed plugin",
-    )
+    await expect(run(ops, "plugin.setEnabled", { id: "ghost", enabled: true })).rejects.toThrow("not an installed mod")
     await expect(run(ops, "plugin.setEnabled", { id: "../notes", enabled: true })).rejects.toThrow(
-      "not an installed plugin",
+      "not an installed mod",
     )
     await expect(run(ops, "plugin.setEnabled", { id: "notes", enabled: "on" })).rejects.toThrow("boolean")
     expect(toggled).toHaveLength(1)
@@ -148,8 +146,8 @@ describe("plugins and feedback", () => {
     const installed: string[] = []
     const removed: string[] = []
     const { deps } = settingsDeps({
-      installPlugin: async (spec) => void installed.push(spec),
-      removePlugin: (id) => {
+      installMod: async (spec) => void installed.push(spec),
+      removeMod: (id) => {
         removed.push(id)
         return { linked: true }
       },
@@ -160,19 +158,17 @@ describe("plugins and feedback", () => {
     await expect(run(ops, "plugin.install", { spec: "you/mods; rm -rf ~" })).rejects.toThrow("owner/repo")
     expect(installed).toEqual(["you/mods/board"])
     expect((await run(ops, "plugin.remove", { id: "notes" })).result).toEqual({ id: "notes", linked: true })
-    await expect(run(ops, "plugin.remove", { id: "ghost" })).rejects.toThrow("not an installed plugin")
+    await expect(run(ops, "plugin.remove", { id: "ghost" })).rejects.toThrow("not an installed mod")
     expect(removed).toEqual(["notes"])
   })
 
   test("the market marks what is already installed and says when GitHub was unreachable", async () => {
     const deps = settingsDeps({
-      listPlugins: () => [
-        { id: "rove.notify", linked: false, source: "Sma1lboy/rove-plugins/notify" } as PluginRowView,
-      ],
+      listMods: () => [{ id: "rove.notify", linked: false, source: "Sma1lboy/rove-mods/notify" } as ModRowView],
       market: async () => ({
         offline: true,
         entries: [
-          { ref: "sma1lboy/rove-plugins/notify", desc: "Notifications", firstParty: true },
+          { ref: "sma1lboy/rove-mods/notify", desc: "Notifications", firstParty: true },
           { ref: "you/board", desc: "A board", stars: 3 },
         ],
       }),
@@ -180,14 +176,14 @@ describe("plugins and feedback", () => {
     expect((await run(createSettingsOps(deps), "plugins.market", {})).result).toEqual({
       offline: true,
       entries: [
-        { ref: "sma1lboy/rove-plugins/notify", desc: "Notifications", stars: null, firstParty: true, installed: true },
+        { ref: "sma1lboy/rove-mods/notify", desc: "Notifications", stars: null, firstParty: true, installed: true },
         { ref: "you/board", desc: "A board", stars: 3, firstParty: false, installed: false },
       ],
     })
   })
 
-  test("the plugin list drops install paths and manifest settings", async () => {
-    const row: PluginRowView = {
+  test("the mod list drops install paths and manifest settings", async () => {
+    const row: ModRowView = {
       id: "notes",
       name: "Notes",
       description: "Keeps notes",
@@ -205,9 +201,9 @@ describe("plugins and feedback", () => {
       pageErrors: [],
       builtIn: false,
     }
-    const ops = createSettingsOps(settingsDeps({ listPlugins: () => [row] }).deps)
+    const ops = createSettingsOps(settingsDeps({ listMods: () => [row] }).deps)
     const wire = JSON.stringify((await run(ops, "plugins.list", {})).result)
-    expect(wire).toContain('"id":"notes"')
+    expect(wire).toContain('{"plugins":[{"id":"notes"')
     expect(wire).not.toContain("secret")
   })
 

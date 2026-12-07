@@ -13,7 +13,7 @@ const project = (over: { id?: string; label?: string; connector?: string }) => (
   ...(over.connector ? { connector: over.connector } : {}),
 })
 
-test("a chat connector's project is named by its app, not its folder; a plugin's keeps the folder", () => {
+test("a chat connector's project is named by its app, not its folder; a mod's keeps the folder", () => {
   expect(projectHeaderLabel(project({ connector: "weixin" }), t)).toBe("WeChat")
   expect(projectHeaderLabel(project({ connector: "lark", label: "agent" }), t)).toBe("Lark")
   expect(projectHeaderLabel(project({ connector: "acme", label: "acme-bot" }), t)).toBe("acme-bot")

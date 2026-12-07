@@ -109,12 +109,12 @@ worktree on the shared branch name. `taskRepos(task)` (in `rove-daemon`'s
     workspace cores.
   - `src/tui-react/` — the only UI implementation: React 19 over opentui.
     `tui-react/pages/` is the page registry the rail and content pane read,
-    the host API a page receives, and the loader for installed plugins'
+    the host API a page receives, and the loader for installed mods'
     `[[pages]]`.
-  - `src/bundled-plugins/` — Kanban and Issues, shipped as first-party mods
-    that show only once installed (`rove-daemon/src/plugins/builtin-mods.ts`):
+  - `src/bundled-mods/` — Kanban and Issues, shipped as first-party mods
+    that show only once installed (`rove-daemon/src/mods/builtin-mods.ts`):
     page factories that reach Rove only through the host API
-    (`test/architecture/bundled-plugins.test.ts`). The board logic and copy
+    (`test/architecture/bundled-mods.test.ts`). The board logic and copy
     they share with `rove --web` stay in core (`state/issue-board.ts`, the
     `kanban` / `workItems` catalogs).
 - `packages/rove-core/` — `@sma1lboy/rove-core`, the UI-free core the CLI,
@@ -159,9 +159,9 @@ worktree on the shared branch name. `taskRepos(task)` (in `rove-daemon`'s
   - `src/cli/` — `api-cmd.ts`, `hook-cmd.ts`, `self-relaunch.ts` and
     `subcommands.ts`.
 - `packages/rove-daemon/` — Unix-socket daemon protocol/server, standalone
-  PTY Host implementation, and the plugin core
-  (`src/plugins/`: manifest, registry, event derivation, daemon-side host —
-  see [docs/design/plugins.md](./design/plugins.md)).
+  PTY Host implementation, and the mod core
+  (`src/mods/`: manifest, registry, event derivation, daemon-side host —
+  see [docs/design/mods.md](./design/mods.md)).
 - `packages/rove-harness/` — the `/harness` capture page and its PTY sidecar (see docs/HARNESS.md).
   **Frozen (2026-07-25):** no new features. It survives because its `/harness`
   route is the only sanctioned visual ground truth for OpenTUI work, not
@@ -175,8 +175,8 @@ worktree on the shared branch name. `taskRepos(task)` (in `rove-daemon`'s
 - `packages/rove-desktop/` — the desktop app: rove-web in its own Electron
   window against the local Rove (see [docs/DESKTOP.md](./DESKTOP.md)).
 - `packages/rove-weixin/` — the WeChat chat connector, bundled into the CLI.
-- `packages/rove-plugin-sdk/` — the typed plugin SDK, published as
-  `@sma1lboy/rove-plugin-sdk`.
+- `packages/rove-mod-sdk/` — the typed mod SDK, published as
+  `@sma1lboy/rove-mod-sdk`.
 - `packages/rove-android/`, `packages/rove-ios/` — the native phone apps.
 - `packages/rove-landing/` — the rove.run landing page.
 - `packages/rove-relay/` — the hosted end-to-end encrypted relay at `relay.sma1lboy.me`: relay-kit's Cloudflare Worker (vendored, MIT) with per-IP, per-pairing and daily byte limits. `bun run deploy` there ships it with `rove-web`'s loader page.
@@ -187,10 +187,10 @@ worktree on the shared branch name. `taskRepos(task)` (in `rove-daemon`'s
   (frontmatter injection + link rewriting); edit the source in `docs/`,
   never the generated copies.
 - `vendor/opentui/` — git submodule tracking Rove's maintained OpenTUI fork (`Sma1lboy/opentui-rove`, branch `rove`). Its `core` and `react` packages join the Bun workspace as `@opentui/core` and `@opentui/react` and are bundled into `@sma1lboy/rove`'s `dist/cli/` at build time; native libraries ship as platform `optionalDependencies` (`@sma1lboy/opentui-rove-*`, with upstream `@opentui/core-*` fallback on uncovered platforms or under `ROVE_STOCK_OPENTUI=1`). `.rove/init.sh` and `bun run setup` initialize the submodule for fresh worktrees.
-- Official plugins live in the separate
-  [Sma1lboy/rove-plugins](https://github.com/Sma1lboy/rove-plugins) repo
-  (`rove plugin install Sma1lboy/rove-plugins/<name>`). New plugins use
-  `rove-plugin.toml` and `@sma1lboy/rove-plugin-sdk`.
+- Official mods live in the separate
+  [Sma1lboy/rove-mods](https://github.com/Sma1lboy/rove-mods) repo
+  (`rove mod install Sma1lboy/rove-mods/<name>`). New mods use
+  `rove-mod.toml` and `@sma1lboy/rove-mod-sdk`.
 
 ## 3. Launch and lifetime
 
@@ -256,7 +256,7 @@ this capability refuse capped launches rather than opening without admission.
   not attach to or replace standalone-host sessions.
 - React components render and wire events; reusable policy/state belongs in
   framework-free `src/tui/**` modules.
-- Core code (`src/**` outside `tui/`, `tui-react/`, `bundled-plugins/` and the
+- Core code (`src/**` outside `tui/`, `tui-react/`, `bundled-mods/` and the
   `cli/*.ts` entry files) never imports `src/tui*`, so it can split into its own
   package (`test/architecture/core-off-tui.test.ts`).
 - Clients (`rove-web`, `rove-bridge`, `rove-lark`, `rove-weixin`) never import
@@ -286,13 +286,13 @@ this capability refuse capped launches rather than opening without admission.
   `pty-exits.json` abnormal-exit tails: derived independently from the same home
 - Engine conversation history: engine-owned locations such as
   `~/.claude/projects/**`
-- Plugins: registry `<ROVE_HOME>/.rove/plugins.json` (written under
-  a lock by the CLI, TUIs and the bridge; daemon-watched); per-plugin
+- Mods: registry `<ROVE_HOME>/.rove/mods.json` (written under
+  a lock by the CLI, TUIs and the bridge; daemon-watched); per-mod
   checkout/config/state/log under
-  `<ROVE_HOME>/.rove/plugins/<id>/`. Plugin paths resolve only there: the
+  `<ROVE_HOME>/.rove/mods/<id>/`. Mod paths resolve only there: the
   daemon's start MOVES a pre-rename install across
   (`state/layout-migration.ts`), and until that move succeeds the old tree is
-  not read. Commands receive `ROVE_PLUGIN_*` variables.
+  not read. Commands receive `ROVE_MOD_*` variables.
 
 Never treat browser storage as authoritative for local product state.
 

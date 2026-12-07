@@ -10,7 +10,7 @@ import {
 export type PanePlacement = "split" | "tab"
 export type PaneDirection = "right" | "down"
 
-export function openPluginPane(
+export function openModPane(
   state: TabsState,
   argv: readonly string[],
   title: string,
@@ -31,7 +31,7 @@ export function openPluginPane(
   return setTabSplit(state, host.id, renameLeaf(split, split.activeLeafId, title))
 }
 
-export function closePluginPanes(
+export function closeModPanes(
   state: TabsState,
   title: string,
   tabId?: string,

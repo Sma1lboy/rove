@@ -4,8 +4,8 @@ import { mkdir } from "node:fs/promises"
 import { dirname, join } from "node:path"
 import { readRoveEnv } from "@sma1lboy/rove-daemon/compat-env"
 import { stopDaemonProcess } from "@sma1lboy/rove-daemon/daemon/lifecycle"
-import { setBuiltinModInstalled } from "@sma1lboy/rove-daemon/plugins/builtin-mods"
-import { pluginStateDir } from "@sma1lboy/rove-daemon/plugins/plugin-paths"
+import { setBuiltinModInstalled } from "@sma1lboy/rove-daemon/mods/builtin-mods"
+import { modStateDir } from "@sma1lboy/rove-daemon/mods/mod-paths"
 import { parseSandboxArgs } from "./dev-sandbox-args.ts"
 import { sandboxChildEnv, sandboxRuntimePaths } from "./dev-sandbox-env.ts"
 import { LEASE_HEARTBEAT_MS, dropLease, expiredLeases, isThrowawayHome, touchLease } from "./dev-sandbox-lease.ts"
@@ -162,13 +162,13 @@ if (mode === "seed") await seed()
 
 async function smoketest(): Promise<never> {
   const repoRoot = dirname(await gitCommonDir())
-  const exampleDir = join(repoRoot, "packages", "rove-plugin-sdk", "examples", "hello-events")
-  const linked = runRove(["plugin", "link", exampleDir])
+  const exampleDir = join(repoRoot, "packages", "rove-mod-sdk", "examples", "hello-events")
+  const linked = runRove(["mod", "link", exampleDir])
   if (linked.code !== 0) {
-    console.error(`[rove ${label}] SMOKETEST FAIL -- plugin link exited ${linked.code}`)
+    console.error(`[rove ${label}] SMOKETEST FAIL -- mod link exited ${linked.code}`)
     process.exit(1)
   }
-  const eventsFile = join(pluginStateDir("examples.hello-events", home), "events.jsonl")
+  const eventsFile = join(modStateDir("examples.hello-events", home), "events.jsonl")
 
   const repo = join(home, "smoke-repo")
   if (!existsSync(join(repo, ".git"))) {
@@ -196,7 +196,7 @@ async function smoketest(): Promise<never> {
   }
   const fail = (why: string): never => {
     console.error(`[rove ${label}] SMOKETEST FAIL -- ${why}`)
-    console.error(`[rove ${label}] check ${join(home, ".rove", "daemon.log")} and the plugin's log.jsonl`)
+    console.error(`[rove ${label}] check ${join(home, ".rove", "daemon.log")} and the mod's log.jsonl`)
     process.exit(1)
   }
 

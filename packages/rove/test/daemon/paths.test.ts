@@ -22,7 +22,7 @@ import {
 } from "@sma1lboy/rove-daemon/daemon/paths"
 import { migrateLegacyPtyHostData } from "@sma1lboy/rove-daemon/daemon/pty-data-migration"
 import { defaultUiPrefsStatePath } from "@sma1lboy/rove-daemon/daemon/ui-prefs-watcher"
-import { pluginConfigDir, pluginRegistryPath, pluginStateDir } from "@sma1lboy/rove-daemon/plugins/plugin-paths"
+import { modConfigDir, modRegistryPath, modStateDir } from "@sma1lboy/rove-daemon/mods/mod-paths"
 import { afterEach, beforeEach, describe, expect, test } from "vitest"
 
 const PREV = {
@@ -152,9 +152,9 @@ describe("ROVE_HOME_DIR compatibility state matrix", () => {
       issues: defaultIssuesStorePath(),
       keybindings: defaultKeybindingsPath(),
       notes: defaultNotesStorePath(),
-      pluginConfig: pluginConfigDir("demo"),
-      pluginRegistry: pluginRegistryPath(),
-      pluginState: pluginStateDir("demo"),
+      modConfig: modConfigDir("demo"),
+      modRegistry: modRegistryPath(),
+      modState: modStateDir("demo"),
       ptyExits: defaultPtyExitsPath(),
       ptyLog: defaultPtyHostLogPath(),
       ptyPid: defaultPtyHostPidPath(),
@@ -171,9 +171,9 @@ describe("ROVE_HOME_DIR compatibility state matrix", () => {
       issues: "/tmp/rove-home/.rove/issues.json",
       keybindings: "/tmp/rove-home/.rove/settings/keybindings.yaml",
       notes: "/tmp/rove-home/.rove/notes.json",
-      pluginConfig: "/tmp/rove-home/.rove/plugins/demo/config",
-      pluginRegistry: "/tmp/rove-home/.rove/plugins.json",
-      pluginState: "/tmp/rove-home/.rove/plugins/demo/state",
+      modConfig: "/tmp/rove-home/.rove/mods/demo/config",
+      modRegistry: "/tmp/rove-home/.rove/mods.json",
+      modState: "/tmp/rove-home/.rove/mods/demo/state",
       ptyExits: "/tmp/rove-home/.rove/pty-exits.json",
       ptyLog: "/tmp/rove-home/.rove/pty.log",
       ptyPid: "/tmp/rove-home/.rove/pty.pid",

@@ -4,7 +4,7 @@ Verbs for managing local Kanban issues, GitHub work items, scheduled or event-dr
 
 ## issues
 
-Daemon-owned backlog; requires the Kanban mod (`rove plugin install kanban`, else `MOD_NOT_INSTALLED`). Statuses: `open`, `doing`, `hold`, `done` ([Work tracking](./WORK-TRACKING.md)).
+Daemon-owned backlog; requires the Kanban mod (`rove mod install kanban`, else `MOD_NOT_INSTALLED`). Statuses: `open`, `doing`, `hold`, `done` ([Work tracking](./WORK-TRACKING.md)).
 
 - `issue-list --repo PATH [--status S1,S2] [--search Q]`: lists filtered issues plus `nextId` and `skipped`.
 - `issue-create --repo PATH --title T [--body TEXT]`: creates an issue.
@@ -13,7 +13,7 @@ Daemon-owned backlog; requires the Kanban mod (`rove plugin install kanban`, els
 
 ## workitems
 
-Read-only GitHub issues via `gh`; requires the Issues mod (`rove plugin install issues`, else `MOD_NOT_INSTALLED`).
+Read-only GitHub issues via `gh`; requires the Issues mod (`rove mod install issues`, else `MOD_NOT_INSTALLED`).
 
 - `workitem-list --repo PATH [--state open|closed|all] [--limit N] [--search Q] [--assignee USER] [--author USER] [--label L]`: lists GitHub issues (`@me` supported).
 - `workitem-start --repo PATH --number N [--vendor V] [--base-branch B]`: starts a session seeded with the issue title, body, and URL.

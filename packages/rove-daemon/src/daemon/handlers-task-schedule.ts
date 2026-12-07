@@ -1,5 +1,5 @@
 import { isAbsolute } from "node:path"
-import type { ApiParams } from "@sma1lboy/rove-plugin-sdk/contract"
+import type { ApiParams } from "@sma1lboy/rove-mod-sdk/contract"
 import { optionalBoolean, optionalString, requireString } from "./handler-validators.ts"
 import type { DaemonRequestHandler } from "./handlers.ts"
 import type { PendingClone, PendingStartCreate, PendingStartsStore } from "./pending-starts-store.ts"

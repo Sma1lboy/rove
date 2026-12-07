@@ -87,11 +87,11 @@ rove api get-task --task-id <id>
 rove update
 ```
 
-## A plugin installs cleanly, but Rove never loads it
+## A mod installs cleanly, but Rove never loads it
 
-If `rove plugin list` shows a plugin enabled but the TUI ignores it, restart the daemon so it re-reads `plugins.json` (fixed in 0.8.198+):
+If `rove mod list` shows a mod enabled but the TUI ignores it, restart the daemon so it re-reads `mods.json` (fixed in 0.8.198+):
 
 ```bash
 rove daemon restart
-rove plugin list
+rove mod list
 ```

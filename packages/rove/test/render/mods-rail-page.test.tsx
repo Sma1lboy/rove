@@ -3,7 +3,7 @@
 import { expect, test } from "bun:test"
 import type { RemoteOrchestrator } from "@sma1lboy/rove-client/client/remote-orchestrator.ts"
 import { createStateCell } from "@sma1lboy/rove-core/lib/external-store.ts"
-import type { ModPaneView } from "@sma1lboy/rove-daemon/plugins/mod-tree"
+import type { ModPaneView } from "@sma1lboy/rove-daemon/mods/mod-tree"
 import { registerModsPage } from "../../src/tui-react/pages/mods-pages"
 import { pageEntries } from "../../src/tui-react/pages/registry"
 

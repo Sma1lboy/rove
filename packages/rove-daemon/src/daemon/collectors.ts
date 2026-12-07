@@ -72,7 +72,7 @@ export interface AutomationCollectorDeps {
   readonly store: AutomationsStore
   readonly deliveryDeps: DeliveryDeps
   readonly link: DaemonRpcClient | (() => DaemonRpcClient)
-  readonly plugins?: () => import("../plugins/runtime.ts").PluginHost | null
+  readonly mods?: () => import("../mods/runtime.ts").ModRuntime | null
   readonly inbox?: import("./automation-runner.ts").RunnerInbox
   readonly gates?: import("./gate-handoff.ts").GateLedger
   readonly runnability?: DispatchRunnability
@@ -309,7 +309,7 @@ export function startDaemonCollectors(
     runtime,
     options.quotaResumeTickMs ?? DEFAULT_QUOTA_RESUME_TICK_MS,
     undefined,
-    automations?.plugins,
+    automations?.mods,
     automations?.runnability,
     automations?.deliveryDeps.deliveries.claims,
   )
@@ -340,7 +340,7 @@ export function startDaemonCollectors(
         orch,
         runtime,
         link: automations.link,
-        ...(automations.plugins ? { plugins: automations.plugins } : {}),
+        ...(automations.mods ? { mods: automations.mods } : {}),
         ...(automations.inbox ? { inbox: automations.inbox } : {}),
         ...(automations.gates ? { gates: automations.gates } : {}),
         ...(automations.runnability ? { runnability: automations.runnability } : {}),

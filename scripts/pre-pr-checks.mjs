@@ -79,7 +79,7 @@ export function parseArgs(argv) {
 
 export const DEDICATED = new Set(["@sma1lboy/rove", "rove-harness"])
 export const ALWAYS = ["rove-bridge", "rove-weixin", "rove-lark"]
-const SDK_BUILD_PREFIXES = ["bun --filter @sma1lboy/rove-plugin-sdk build && ", "node scripts/ensure-sdk.mjs && "]
+const SDK_BUILD_PREFIXES = ["bun --filter @sma1lboy/rove-mod-sdk build && ", "node scripts/ensure-sdk.mjs && "]
 
 export function missingChangeset(changedFiles, addedFiles) {
   const userFacing = changedFiles.some(
@@ -185,14 +185,14 @@ export function touchedAreas(files) {
   return {
     docs: any(/^(docs\/|packages\/rove-docs\/|\.github\/workflows\/docs-site\.yml$)/),
     ios: any(/^(packages\/rove-ios\/|\.github\/workflows\/ios\.yml$)/),
-    pluginWindows: any(
-      /^(packages\/rove-daemon\/src\/plugins\/|packages\/rove-daemon\/src\/client\/detached-spawn\.ts$|packages\/rove\/test\/behavior\/plugin-process\/|packages\/rove-harness\/e2e\/plugin-windows|\.github\/workflows\/plugin-windows\.yml$)/,
+    modWindows: any(
+      /^(packages\/rove-daemon\/src\/mods\/|packages\/rove-daemon\/src\/client\/detached-spawn\.ts$|packages\/rove\/test\/behavior\/mod-process\/|packages\/rove-harness\/e2e\/mod-windows|\.github\/workflows\/mod-windows\.yml$)/,
     ),
   }
 }
 
 export function sdkNeedsBuild(root) {
-  const sdkDir = join(root, "packages", "rove-plugin-sdk")
+  const sdkDir = join(root, "packages", "rove-mod-sdk")
   const srcDir = join(sdkDir, "src")
   const distDir = join(sdkDir, "dist")
   if (!existsSync(srcDir) || !existsSync(distDir)) return true

@@ -29,7 +29,7 @@
 
 11. `migrateRoveClientStateLayout` copies `CLIENT_STATE_ENTRIES` while a pre-upgrade daemon may still run, whereas `migrateRoveDaemonStateLayout` copies single-writer `DAEMON_STATE_ENTRIES` only when the new daemon starts. Existing destination files win, symlinks are not followed, and `DAEMON_MIGRATION_MARKER` (`.layout-daemon-migration-v1`) is written atomically only after every entry succeeds so any failure retries on the next launch.
 12. `syncFile` opens the temp file writable (widening mode bits and restoring them after if the source had no write bit) because Windows `FlushFileBuffers` returns `EPERM` on read-only handles.
-13. `PLUGIN_ENTRIES` (`plugins.json`, `plugins`, `plugins-outdated.json`) are moved rather than copied at daemon start and only while the canonical registry is absent, because plugin checkouts are hundreds of MB and one writer must own `plugins.json`. `retirePreRenameLayout` (`retire-layout.ts`) retires old sources without overwriting canonical data or relocating occupied git worktrees.
+13. `MOD_ENTRIES` (`mods.json`, `mods`, `mods-outdated.json`) are moved rather than copied at daemon start and only while the canonical registry is absent, because mod checkouts are hundreds of MB and one writer must own `mods.json`. `retirePreRenameLayout` (`retire-layout.ts`) retires old sources without overwriting canonical data or relocating occupied git worktrees.
 
 ### Saved projects and eligibility (`repos.ts`, `project-eligibility.ts`, `remote-repos.ts`)
 

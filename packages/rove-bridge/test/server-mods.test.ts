@@ -57,7 +57,7 @@ describe("mods", () => {
   })
 })
 
-describe("plugin input dialog", () => {
+describe("mod input dialog", () => {
   test("a new prompt reaches every client once, a replay does not, and an answer goes back by id", async () => {
     const prompts = new PromptFeed()
     const rpcs: unknown[] = []

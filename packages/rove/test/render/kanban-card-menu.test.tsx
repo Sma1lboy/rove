@@ -1,7 +1,7 @@
 /** @jsxImportSource @opentui/react */
 
 import { expect, test } from "bun:test"
-import { KanbanPage } from "../../src/bundled-plugins/kanban/kanban-page"
+import { KanbanPage } from "../../src/bundled-mods/kanban/kanban-page"
 import { act, isolateHome, renderComponent, settle, waitForFrameText } from "./harness"
 
 isolateHome()

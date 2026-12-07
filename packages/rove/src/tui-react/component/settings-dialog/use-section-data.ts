@@ -1,29 +1,29 @@
-import { type MarketEntry, fetchMarketplace } from "@sma1lboy/rove-client/lib/plugin-market.ts"
+import { type MarketEntry, fetchMarketplace } from "@sma1lboy/rove-client/lib/mod-market.ts"
 import {
   nextEnumValue,
   normalizeNumberInput,
   toggledBooleanValue,
-} from "@sma1lboy/rove-client/lib/plugin-settings-core.ts"
+} from "@sma1lboy/rove-client/lib/mod-settings-core.ts"
 import {
-  type BuiltInPluginInfo,
-  type PluginRowView,
-  readPluginRows,
-  setPluginEnabled,
-  setPluginSetting,
-} from "@sma1lboy/rove-client/lib/plugins-core.ts"
+  type BuiltInModInfo,
+  type ModRowView,
+  readModRows,
+  setModEnabled,
+  setModSetting,
+} from "@sma1lboy/rove-client/lib/mods-core.ts"
 import type { SectionId } from "@sma1lboy/rove-client/settings/model.ts"
 import { type EngineStatus, detectEngineStatuses } from "@sma1lboy/rove-core/engine/engine-status.ts"
 import { withEngineVersions } from "@sma1lboy/rove-core/engine/engine-version.ts"
 import { type EngineIntegration, engineIntegrations } from "@sma1lboy/rove-core/engine/integration-status.ts"
-import { reloadPluginEngines } from "@sma1lboy/rove-core/engine/plugin-engines.ts"
+import { reloadModEngines } from "@sma1lboy/rove-core/engine/mod-engines.ts"
 import { errorMessage } from "@sma1lboy/rove-core/lib/error-message.ts"
 import type { VendorId } from "@sma1lboy/rove-core/types/task.ts"
 import { useCallback, useEffect, useRef, useState } from "react"
-import { BUNDLED_PLUGINS, isBundledPluginInstalled, setBundledPluginInstalled } from "../../../bundled-plugins"
-import { type PluginInstallPreview, preparePluginInstall } from "../../../cli/plugin-install"
+import { BUNDLED_MODS, isBundledModInstalled, setBundledModInstalled } from "../../../bundled-mods"
+import { type ModInstallPreview, prepareModInstall } from "../../../cli/mod-install"
 import { useT } from "../../i18n"
-import { registerBundledPlugins } from "../../pages/bundled-pages"
-import { loadPluginPages } from "../../pages/load-plugin-pages"
+import { registerBundledMods } from "../../pages/bundled-pages"
+import { loadModPages } from "../../pages/load-mod-pages"
 import type { DialogContext } from "../../ui/dialog"
 import { DialogConfirm } from "../../ui/dialog-confirm"
 import { RenameTaskDialog } from "../rename-task-dialog"
@@ -65,67 +65,67 @@ export function useEngineIntegrations(
   return { rows, reprobe: read }
 }
 
-export interface PluginSettings {
-  readonly rows: readonly PluginRowView[]
+export interface ModSettings {
+  readonly rows: readonly ModRowView[]
   readonly refresh: () => void
   readonly toggle: (id: string) => void
-  readonly editSetting: (pluginId: string, key: string) => Promise<void>
+  readonly editSetting: (modId: string, key: string) => Promise<void>
 }
 
-function builtInPlugins(): BuiltInPluginInfo[] {
-  return BUNDLED_PLUGINS.map((plugin) => ({
-    id: plugin.id,
-    description: plugin.description,
-    pages: plugin.pages.length,
-    enabled: isBundledPluginInstalled(plugin.id),
+function builtInMods(): BuiltInModInfo[] {
+  return BUNDLED_MODS.map((mod) => ({
+    id: mod.id,
+    description: mod.description,
+    pages: mod.pages.length,
+    enabled: isBundledModInstalled(mod.id),
   }))
 }
 
-export function usePluginSettings(section: SectionId, dialog: DialogContext): PluginSettings {
-  const [rows, setRows] = useState<readonly PluginRowView[]>([])
+export function useModSettings(section: SectionId, dialog: DialogContext): ModSettings {
+  const [rows, setRows] = useState<readonly ModRowView[]>([])
   const t = useT()
   useEffect(() => {
-    if (section !== "plugins") return
-    setRows(readPluginRows(builtInPlugins()))
+    if (section !== "mods") return
+    setRows(readModRows(builtInMods()))
   }, [section])
 
-  function store(pluginId: string, key: string, value: string): void {
+  function store(modId: string, key: string, value: string): void {
     try {
-      setPluginSetting(pluginId, key, value)
+      setModSetting(modId, key, value)
     } catch {}
-    setRows(readPluginRows(builtInPlugins()))
+    setRows(readModRows(builtInMods()))
   }
 
   return {
     rows,
-    refresh: () => setRows(readPluginRows(builtInPlugins())),
+    refresh: () => setRows(readModRows(builtInMods())),
     toggle: (id: string) => {
       const row = rows.find((p) => p.id === id)
       if (!row) return
-      const bundled = BUNDLED_PLUGINS.find((plugin) => plugin.id === id)
+      const bundled = BUNDLED_MODS.find((mod) => mod.id === id)
       if (row.builtIn && bundled) {
         try {
-          setBundledPluginInstalled(bundled.id, !row.enabled)
+          setBundledModInstalled(bundled.id, !row.enabled)
         } catch {}
-        registerBundledPlugins()
-        setRows(readPluginRows(builtInPlugins()))
+        registerBundledMods()
+        setRows(readModRows(builtInMods()))
         return
       }
       try {
-        setPluginEnabled(id, !row.enabled)
+        setModEnabled(id, !row.enabled)
       } catch {}
-      setRows(readPluginRows(builtInPlugins()))
-      void loadPluginPages().then(() => setRows(readPluginRows(builtInPlugins())))
+      setRows(readModRows(builtInMods()))
+      void loadModPages().then(() => setRows(readModRows(builtInMods())))
     },
-    editSetting: async (pluginId: string, key: string) => {
-      const setting = rows.find((p) => p.id === pluginId)?.settings.find((s) => s.key === key)
+    editSetting: async (modId: string, key: string) => {
+      const setting = rows.find((p) => p.id === modId)?.settings.find((s) => s.key === key)
       if (!setting) return
       if (setting.type === "enum") {
-        store(pluginId, key, nextEnumValue(setting.options, setting.value))
+        store(modId, key, nextEnumValue(setting.options, setting.value))
         return
       }
       if (setting.type === "boolean") {
-        store(pluginId, key, toggledBooleanValue(setting))
+        store(modId, key, toggledBooleanValue(setting))
         return
       }
       const initial = setting.type === "secret" ? "" : setting.value
@@ -138,20 +138,20 @@ export function usePluginSettings(section: SectionId, dialog: DialogContext): Pl
       })
       if (next === undefined) return
       if (setting.type !== "number") {
-        store(pluginId, key, next.trim())
+        store(modId, key, next.trim())
         return
       }
       const numeric = normalizeNumberInput(next)
       if (numeric === null) {
         await DialogConfirm.show(
           dialog,
-          t("settings.plugins.settingInvalidTitle"),
-          t("settings.plugins.settingInvalidBody", { label: setting.label }),
+          t("settings.mods.settingInvalidTitle"),
+          t("settings.mods.settingInvalidBody", { label: setting.label }),
           "cancel",
         )
         return
       }
-      store(pluginId, key, numeric)
+      store(modId, key, numeric)
     },
   }
 }
@@ -164,7 +164,7 @@ export interface MarketplaceSection {
   readonly install: (ref: string) => Promise<void>
 }
 
-export function useMarketplace(section: SectionId, dialog: DialogContext, plugins: PluginSettings): MarketplaceSection {
+export function useMarketplace(section: SectionId, dialog: DialogContext, mods: ModSettings): MarketplaceSection {
   const t = useT()
   const [entries, setEntries] = useState<readonly MarketEntry[] | null>(null)
   const [offline, setOffline] = useState(false)
@@ -185,7 +185,7 @@ export function useMarketplace(section: SectionId, dialog: DialogContext, plugin
     }
   }, [section])
 
-  function previewMessage(preview: PluginInstallPreview): string {
+  function previewMessage(preview: ModInstallPreview): string {
     const lines = [`${preview.name} (${preview.id}) v${preview.version}`]
     if (preview.description) lines.push(preview.description)
     lines.push(t("settings.marketplace.previewSource", { source: preview.source }), "")
@@ -201,13 +201,13 @@ export function useMarketplace(section: SectionId, dialog: DialogContext, plugin
   }
 
   return {
-    rows: marketplaceRowViews(entries ?? [], plugins.rows),
+    rows: marketplaceRowViews(entries ?? [], mods.rows),
     loading: entries === null,
     offline,
     status,
     install: async (ref: string) => {
       if (busy.current) return
-      const already = installedSpecIds(plugins.rows).get(ref.toLowerCase())
+      const already = installedSpecIds(mods.rows).get(ref.toLowerCase())
       if (already) {
         setStatus(t("settings.marketplace.alreadyInstalled", { id: already }))
         return
@@ -215,7 +215,7 @@ export function useMarketplace(section: SectionId, dialog: DialogContext, plugin
       busy.current = true
       setStatus(t("settings.marketplace.preparing", { ref }))
       try {
-        const prepared = await preparePluginInstall(ref)
+        const prepared = await prepareModInstall(ref)
         const approved = await DialogConfirm.show(
           dialog,
           t("settings.marketplace.confirmTitle", { name: prepared.preview.name }),
@@ -231,8 +231,8 @@ export function useMarketplace(section: SectionId, dialog: DialogContext, plugin
         }
         setStatus(t("settings.marketplace.installing", { name: prepared.preview.name }))
         const id = await prepared.commit()
-        reloadPluginEngines()
-        plugins.refresh()
+        reloadModEngines()
+        mods.refresh()
         setStatus(t("settings.marketplace.installed", { id, version: prepared.preview.version }))
       } catch (err) {
         setStatus(t("settings.marketplace.failed", { error: errorMessage(err) }))

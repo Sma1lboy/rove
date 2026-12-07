@@ -1,8 +1,8 @@
 /** @jsxImportSource @opentui/react */
 import { expect, test } from "bun:test"
 import { createStateCell } from "@sma1lboy/rove-core/lib/external-store.ts"
-import { WorkItemsPage } from "../../src/bundled-plugins/issues/work-items-page"
-import { KanbanPage } from "../../src/bundled-plugins/kanban/kanban-page"
+import { WorkItemsPage } from "../../src/bundled-mods/issues/work-items-page"
+import { KanbanPage } from "../../src/bundled-mods/kanban/kanban-page"
 import { AutomationsPage } from "../../src/tui-react/component/automations-page"
 import { ToastOverlay } from "../../src/tui-react/component/toast-overlay"
 import { isolateHome, renderComponent, settle, waitForFrameText } from "./harness"

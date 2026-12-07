@@ -63,9 +63,9 @@ export function KeysSection({ model }: { model: AppModel }) {
         </Group>
       )}
       <BindingRows editor={editor} keys={keys} />
-      {keys.plugins.length > 0 && (
-        <Group title={t("keys.pluginChords")}>
-          {keys.plugins.map((p) => (
+      {keys.mods.length > 0 && (
+        <Group title={t("keys.modChords")}>
+          {keys.mods.map((p) => (
             <Row
               key={p.chord}
               label={<span className="font-mono">{p.chord}</span>}

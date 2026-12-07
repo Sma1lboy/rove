@@ -11,7 +11,7 @@
 
   var buildSec = document.getElementById('build');
   var OFFICIAL = 'Sma1lboy';
-  var KIND = { mod: 'page', pages: 'page', panes: 'tab', actions: 'actions', events: 'events', engines: 'agent' };
+  var KIND = { process: 'page', pages: 'page', panes: 'tab', actions: 'actions', events: 'events', engines: 'agent' };
 
   var items = [];
   var readmes = {};
@@ -70,7 +70,7 @@
   }
 
   function card(it) {
-    var cmd = 'rove plugin install ' + it.ref;
+    var cmd = 'rove mod install ' + it.ref;
     var pattern = patternOf(it.ref);
     var chips = kindsOf(it).map(function (k) {
       return '<span class="mk-chip"><canvas data-fx data-grid="3" data-pattern="' + pattern + '" aria-hidden="true"></canvas>' + esc(k) + '</span>';
@@ -195,7 +195,7 @@
   }
 
   function detailHtml(it) {
-    var cmd = 'rove plugin install ' + it.ref;
+    var cmd = 'rove mod install ' + it.ref;
     var facts = [ratingHtml(it)];
     facts.push('<span>' + esc(ROVE_I18N.t(it.firstParty ? 'mk.firstParty' : 'mk.community')) + '</span>');
     kindsOf(it).forEach(function (k) { facts.push('<span>' + esc(k) + '</span>'); });
@@ -272,12 +272,12 @@
       .catch(function () { return null; });
   }
 
-  fetch('/plugins.json')
+  fetch('/mods.json')
     .then(function (r) { if (!r.ok) throw new Error('http ' + r.status); return r.json(); })
     .then(function (mods) {
       items = mods.map(fromScan);
       route(false);
-      return searchTopic('rove-plugin');
+      return searchTopic('rove-mod');
     })
     .then(function (found) {
       if (!found) return;

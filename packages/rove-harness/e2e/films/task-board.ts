@@ -2,9 +2,9 @@
 import { look, press } from "../hero-capture.ts"
 import { HERO_REPO } from "../hero-env.ts"
 import { heroApi } from "../hero-fixture.ts"
-import { BOARD_TASK_TITLE, openWorkspace, pickBackwards, pluginFilm } from "./plugin-shared.ts"
+import { BOARD_TASK_TITLE, openWorkspace, pickBackwards, modFilm } from "./mod-shared.ts"
 
-export const taskBoard = pluginFilm({
+export const taskBoard = modFilm({
   name: "task-board",
   rate: 2,
   storyboard: async (page) => {

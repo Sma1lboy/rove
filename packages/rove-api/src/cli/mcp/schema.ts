@@ -1,4 +1,4 @@
-import { registeredEngineIds } from "@sma1lboy/rove-core/engine/plugin-engines.ts"
+import { registeredEngineIds } from "@sma1lboy/rove-core/engine/mod-engines.ts"
 import { CURRENT_VERSION } from "@sma1lboy/rove-core/version.ts"
 import { type ApiParams, ROVE_API_VERSION } from "@sma1lboy/rove-daemon/daemon/protocol"
 import type { McpMode } from "@sma1lboy/rove-daemon/mcp/types"

@@ -5,7 +5,7 @@ Read-only `rove api` verbs for inspecting schema, engines, sessions, output, dif
 ## discover
 
 - `schema [--verb NAME] [--group GROUP] [--all]` *(offline)*: returns compact API index by default, full verb/group spec with flags, and `apiVersion`.
-- `engine-list [--status]` *(offline)*: lists launchable engines (built-ins, contrib on `PATH`, custom presets, plugin engines) with raw `command`, `protocol`, and suggested `models`. `--status` adds `installed`, `ready`, and `version`. Returns `{ engines }`.
+- `engine-list [--status]` *(offline)*: lists launchable engines (built-ins, contrib on `PATH`, custom presets, mod engines) with raw `command`, `protocol`, and suggested `models`. `--status` adds `installed`, `ready`, and `version`. Returns `{ engines }`.
 - `repo-match (--origin URL | --root SHA | --path DIR) [--allow-fork]`: resolves a local checkout by origin, root commit, or directory. Returns `{ repo, fork?, folder?, checkouts, searched }`.
 - `repo-list`: lists local repos grouped by id (`host/owner/name` or `root:<sha>`). Returns `{ repos: [{ id, primary, checkouts }] }`.
 

@@ -24,7 +24,7 @@ import {
   type UiPromptPayload,
   isDaemonVersionStale,
 } from "@sma1lboy/rove-daemon/daemon/protocol"
-import type { ModPaneView } from "@sma1lboy/rove-daemon/plugins/mod-tree"
+import type { ModPaneView } from "@sma1lboy/rove-daemon/mods/mod-tree"
 import { performInit, singleFlightReconnect } from "./remote-orchestrator-connect.ts"
 import { handleOrchestratorEvent, writeGraphicsToStdout } from "./remote-orchestrator-events.ts"
 import {
@@ -274,10 +274,10 @@ export class RemoteOrchestrator {
     await restartDaemon().catch(() => {})
   }
 
-  readonly pressMod = (plugin: string, pane: string, key: string): Promise<unknown> =>
-    this.client.request("mod.press", { plugin, pane, key })
-  readonly submitMod = (plugin: string, pane: string, key: string, value: string): Promise<unknown> =>
-    this.client.request("mod.submit", { plugin, pane, key, value })
+  readonly pressMod = (mod: string, pane: string, key: string): Promise<unknown> =>
+    this.client.request("mod.press", { plugin: mod, pane, key })
+  readonly submitMod = (mod: string, pane: string, key: string, value: string): Promise<unknown> =>
+    this.client.request("mod.submit", { plugin: mod, pane, key, value })
   readonly reportScreenInput = async (taskId: string, tabId: string, blocked: boolean): Promise<void> => {
     await this.client.request("engine.reportEvent", { source: "screen", taskId, tabId, blocked })
   }

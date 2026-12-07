@@ -5,14 +5,7 @@ import { t, useLocale } from "./i18n/index.ts"
 import { useNarrow } from "./layout.ts"
 import type { AppModel } from "./model.ts"
 import { usePageFocus, usePageKeys } from "./pages-kit.ts"
-import {
-  InstallForm,
-  type PluginRow,
-  askInstall,
-  askRemove,
-  setPluginEnabled,
-  useBuiltinMods,
-} from "./settings-plugins.tsx"
+import { InstallForm, type ModRow, askInstall, askRemove, setModEnabled, useBuiltinMods } from "./settings-mods.tsx"
 import { SectionPending, useSectionReply } from "./settings-rows.tsx"
 import { page } from "./ui.ts"
 import { Button } from "./ui/button.tsx"
@@ -90,11 +83,11 @@ function ModCard(props: {
   )
 }
 
-function pluginMeta(p: PluginRow): string {
+function modMeta(p: ModRow): string {
   return [
     p.version ? `v${p.version}` : null,
-    p.linked ? t("settings.plugins.linked") : null,
-    p.platformOk === false ? t("settings.plugins.unsupportedPlatform") : null,
+    p.linked ? t("settings.mods.linked") : null,
+    p.platformOk === false ? t("settings.mods.unsupportedPlatform") : null,
   ]
     .filter(Boolean)
     .join(" · ")
@@ -216,41 +209,41 @@ function PhoneModRow(props: {
 function PhoneMods(props: {
   model: AppModel
   title: string
-  plugins: PluginRow[] | undefined
+  mods: ModRow[] | undefined
   pending: ReactNode
   builtin: ReturnType<typeof useBuiltinMods>
   reload: () => void
   rootRef: ReturnType<typeof usePageFocus>
 }) {
-  const { model, plugins, builtin, reload } = props
+  const { model, mods, builtin, reload } = props
   const [adding, setAdding] = useState(false)
-  const [shown, setShown] = useState<PluginRow | null>(null)
-  const about = (p: PluginRow) => (p.declares === null ? t("mods.manage.unreadable") : (p.description ?? ""))
+  const [shown, setShown] = useState<ModRow | null>(null)
+  const about = (p: ModRow) => (p.declares === null ? t("mods.manage.unreadable") : (p.description ?? ""))
   return (
     <PhonePage
       title={props.title}
       primary={{ label: t("rail.addExtension"), onClick: () => setAdding(true) }}
       rootRef={props.rootRef}
     >
-      {!plugins
+      {!mods
         ? props.pending
-        : plugins.length > 0 && (
-            <PhoneGroup label={t("settings.plugins.registered")}>
-              {plugins.map((p) => (
+        : mods.length > 0 && (
+            <PhoneGroup label={t("settings.mods.registered")}>
+              {mods.map((p) => (
                 <PhoneModRow
                   key={p.id}
                   name={p.name ?? p.id}
-                  meta={[pluginMeta(p), about(p)].filter(Boolean).join(" · ")}
+                  meta={[modMeta(p), about(p)].filter(Boolean).join(" · ")}
                   icon={p.icon}
                   on={p.enabled}
-                  onFlip={() => setPluginEnabled(model, p, reload)}
+                  onFlip={() => setModEnabled(model, p, reload)}
                   onOpen={() => setShown(p)}
                 />
               ))}
             </PhoneGroup>
           )}
       {builtin.mods && builtin.mods.length > 0 && (
-        <PhoneGroup label={t("settings.plugins.builtIn")}>
+        <PhoneGroup label={t("settings.mods.builtIn")}>
           {builtin.mods.map((mod) => (
             <PhoneModRow
               key={mod.id}
@@ -268,7 +261,7 @@ function PhoneMods(props: {
             <div className={SHEET_LIST}>
               <p className="m-0 px-2 pb-1 font-sans text-body text-muted">{codeText(about(shown))}</p>
               <p className={`m-0 px-2 pb-2 ${MOD_CARD_META}`}>
-                {[shown.id, pluginMeta(shown)].filter(Boolean).join(" · ")}
+                {[shown.id, modMeta(shown)].filter(Boolean).join(" · ")}
               </p>
               <hr className={SHEET_SEP} />
               <SheetRow
@@ -324,15 +317,15 @@ export function ModsManager({ model }: { model: AppModel }) {
   })
   const [tab, setTab] = useState<"installed" | "market">("installed")
   const builtin = useBuiltinMods(model)
-  const { value, failed, reload } = useSectionReply<{ plugins: PluginRow[] }>(model.client, "plugins.list")
-  const plugins = value?.plugins
+  const { value, failed, reload } = useSectionReply<{ plugins: ModRow[] }>(model.client, "plugins.list")
+  const mods = value?.plugins
   const phone = useNarrow()
   if (phone)
     return (
       <PhoneMods
         model={model}
         title={copy.title}
-        plugins={plugins}
+        mods={mods}
         pending={<SectionPending failed={failed} onRetry={reload} />}
         builtin={builtin}
         reload={reload}
@@ -367,22 +360,22 @@ export function ModsManager({ model }: { model: AppModel }) {
       ) : (
         <>
           <section className={MOD_GROUP}>
-            <h2 className={MOD_GROUP_LABEL}>{t("settings.plugins.registered")}</h2>
-            {!plugins ? (
+            <h2 className={MOD_GROUP_LABEL}>{t("settings.mods.registered")}</h2>
+            {!mods ? (
               <SectionPending failed={failed} onRetry={reload} />
-            ) : plugins.length === 0 ? (
-              <p className={SETTINGS_STATUS}>{t("settings.plugins.empty")}</p>
+            ) : mods.length === 0 ? (
+              <p className={SETTINGS_STATUS}>{t("settings.mods.empty")}</p>
             ) : (
               <div className={MOD_GRID}>
-                {plugins.map((p) => (
+                {mods.map((p) => (
                   <ModCard
                     key={p.id}
                     name={p.name ?? p.id}
-                    meta={pluginMeta(p)}
+                    meta={modMeta(p)}
                     description={p.declares === null ? t("mods.manage.unreadable") : (p.description ?? "")}
                     icon={p.icon}
                     on={p.enabled}
-                    onFlip={() => setPluginEnabled(model, p, reload)}
+                    onFlip={() => setModEnabled(model, p, reload)}
                     foot={
                       <>
                         <span className={MOD_CARD_META} title={p.id}>
@@ -404,13 +397,13 @@ export function ModsManager({ model }: { model: AppModel }) {
           </section>
           {builtin.mods && builtin.mods.length > 0 && (
             <section className={MOD_GROUP}>
-              <h2 className={MOD_GROUP_LABEL}>{t("settings.plugins.builtIn")}</h2>
+              <h2 className={MOD_GROUP_LABEL}>{t("settings.mods.builtIn")}</h2>
               <div className={MOD_GRID}>
                 {builtin.mods.map((mod) => (
                   <ModCard
                     key={mod.id}
                     name={mod.name}
-                    meta={t("settings.plugins.builtIn")}
+                    meta={t("settings.mods.builtIn")}
                     description={mod.description}
                     on={builtin.installed.has(mod.id)}
                     onFlip={() => builtin.flip(mod)}

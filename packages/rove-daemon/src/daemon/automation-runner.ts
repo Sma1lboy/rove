@@ -65,7 +65,7 @@ export interface RunnerDeps {
   readonly orch: AutomationOrchestrator
   readonly runtime: AutomationRuntime
   readonly link: DaemonRpcClient | (() => DaemonRpcClient)
-  readonly plugins?: () => { handleUiReport(report: PluginRunReport): void } | null
+  readonly mods?: () => { handleUiReport(report: ModRunReport): void } | null
   readonly inbox?: RunnerInbox
   readonly gates?: GateLedger
   readonly runnability?: DispatchRunnability
@@ -83,13 +83,13 @@ export interface RunnerInbox {
   deleteRoutineEpisode?(automationId: string, state?: "routine_failed"): Promise<void>
 }
 
-type PluginRunReport = {
-  readonly kind: import("../plugins/manifest.ts").PluginEventName
+type ModRunReport = {
+  readonly kind: import("../mods/manifest.ts").ModEventName
   readonly taskId?: string
   readonly detail?: Record<string, unknown>
 }
 
-function runEventFor(status: AutomationRunStatus): PluginRunReport["kind"] {
+function runEventFor(status: AutomationRunStatus): ModRunReport["kind"] {
   if (status === "dispatched" || status === "revived" || status === "ran") return "automation.dispatched"
   if (status === "dispatch_failed" || status === "script_failed") return "automation.failed"
   return "automation.skipped"
@@ -117,7 +117,7 @@ function emitRunEvent(
       ...(extra.error ? { reason: extra.error } : {}),
     })
   }
-  deps.plugins?.()?.handleUiReport({
+  deps.mods?.()?.handleUiReport({
     kind: runEventFor(status),
     ...(extra.taskId ? { taskId: extra.taskId } : {}),
     detail: {

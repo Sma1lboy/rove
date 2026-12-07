@@ -7,7 +7,7 @@ import { createStateCell } from "@sma1lboy/rove-core/lib/external-store.ts"
 import { patchStateFile } from "@sma1lboy/rove-core/state/store.ts"
 import { type Task, toTaskId } from "@sma1lboy/rove-core/types/task.ts"
 import { pathIdentity } from "@sma1lboy/rove-daemon/path-identity"
-import { useKanbanBoards } from "../../src/bundled-plugins/kanban/use-kanban-boards"
+import { useKanbanBoards } from "../../src/bundled-mods/kanban/use-kanban-boards"
 import { renderComponent, settle } from "./harness"
 
 const previousHome = process.env.ROVE_HOME_DIR

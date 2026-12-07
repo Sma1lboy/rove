@@ -7,7 +7,7 @@ description: Empty one package or directory of code comments and add it to the c
 
 The rule and why: `docs/adr/0004-comment-free-paths.md`. Commands: `node scripts/comment-gate.mjs --help`.
 
-Every path under `packages/` and `scripts/` is already comment-free except `packages/rove-plugin-sdk`. Do not empty it until its doc comments are in `docs/PLUGIN-SDK.md`: outside plugin authors read them in their editor. Once they are, empty it in one PR and drop its exclusion from `CLEAN` in the gate.
+Every path under `packages/` and `scripts/` is already comment-free except `packages/rove-plugin-sdk`. Do not empty it until its doc comments are in `docs/MOD-SDK.md`: outside plugin authors read them in their editor. Once they are, empty it in one PR and drop its exclusion from `CLEAN` in the gate.
 
 ## Sort every comment
 

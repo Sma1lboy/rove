@@ -1,8 +1,8 @@
-import { registeredEngineIds } from "@sma1lboy/rove-core/engine/plugin-engines.ts"
+import { registeredEngineIds } from "@sma1lboy/rove-core/engine/mod-engines.ts"
 import { ROVE_PRODUCT_NAME } from "@sma1lboy/rove-core/product.ts"
 import { CURRENT_VERSION } from "@sma1lboy/rove-core/version.ts"
 import { ROVE_API_VERSION } from "@sma1lboy/rove-daemon/daemon/protocol"
-import { isBuiltinModInstalled } from "@sma1lboy/rove-daemon/plugins/builtin-mods"
+import { isBuiltinModInstalled } from "@sma1lboy/rove-daemon/mods/builtin-mods"
 import {
   ApiError,
   type FlagSpec,

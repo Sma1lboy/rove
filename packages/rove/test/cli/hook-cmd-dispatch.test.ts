@@ -7,7 +7,7 @@ const mocks = vi.hoisted(() => ({
   connectIfRunning: vi.fn(),
   request: vi.fn(),
   close: vi.fn(),
-  rovePluginEnabled: vi.fn(() => false),
+  roveModEnabled: vi.fn(() => false),
   adapter: {
     supportsHooks: vi.fn(() => true),
     supportsWorktreeSync: vi.fn(() => true),
@@ -33,9 +33,7 @@ vi.mock("@sma1lboy/rove-core/engine/hook-adapter.ts", () => ({
     HOOK_VENDORS.map((vendor) => ({
       ...mocks.adapter,
       vendor,
-      ...(vendor === "claude"
-        ? { externallyManagedHooks: async () => (mocks.rovePluginEnabled() ? {} : undefined) }
-        : {}),
+      ...(vendor === "claude" ? { externallyManagedHooks: async () => (mocks.roveModEnabled() ? {} : undefined) } : {}),
     })),
   ),
 }))
@@ -63,7 +61,7 @@ beforeEach(() => {
   mocks.connectIfRunning.mockReset().mockResolvedValue({ request: mocks.request, close: mocks.close })
   mocks.request.mockReset().mockResolvedValue({})
   mocks.close.mockReset()
-  mocks.rovePluginEnabled.mockClear().mockReturnValue(false)
+  mocks.roveModEnabled.mockClear().mockReturnValue(false)
   mocks.adapter.supportsHooks.mockClear().mockReturnValue(true)
   mocks.adapter.supportsWorktreeSync.mockClear().mockReturnValue(true)
   mocks.adapter.activityDetailFromPayload.mockClear().mockReturnValue(undefined)
@@ -273,7 +271,7 @@ describe("ensureGlobalRoveHooks (default-ON global install)", () => {
   })
 
   it("plugin mode skips the claude settings install but keeps other engines", async () => {
-    mocks.rovePluginEnabled.mockReturnValue(true)
+    mocks.roveModEnabled.mockReturnValue(true)
     await ensureGlobalRoveHooks()
     const installedVendors = mocks.adapter.installActivityHooks.mock.contexts.map(
       (ctx) => (ctx as { vendor: string }).vendor,
@@ -283,7 +281,7 @@ describe("ensureGlobalRoveHooks (default-ON global install)", () => {
   })
 })
 
-describe("runHookSubcommand cleanup (plugin migration path)", () => {
+describe("runHookSubcommand cleanup (mod migration path)", () => {
   it("removes the claude settings-managed hooks and only those", async () => {
     const outSpy = vi.spyOn(process.stdout, "write").mockImplementation(() => true)
     await runHookSubcommand(["cleanup"])

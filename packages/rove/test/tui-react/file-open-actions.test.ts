@@ -1,13 +1,13 @@
 import { beforeEach, describe, expect, test, vi } from "vitest"
 
 const mocks = vi.hoisted(() => ({
-  tryPluginFileOpen: vi.fn(),
+  tryModFileOpen: vi.fn(),
   resolveEditorLaunch: vi.fn(),
   openExternally: vi.fn(),
 }))
 
-vi.mock("../../src/tui-react/workspace/plugin-file-open", () => ({
-  tryPluginFileOpen: mocks.tryPluginFileOpen,
+vi.mock("../../src/tui-react/workspace/mod-file-open", () => ({
+  tryModFileOpen: mocks.tryModFileOpen,
 }))
 vi.mock("@sma1lboy/rove-core/lib/editor-launch.ts", () => ({ resolveEditorLaunch: mocks.resolveEditorLaunch }))
 vi.mock("@sma1lboy/rove-core/lib/open-path-external.ts", () => ({ openExternally: mocks.openExternally }))
@@ -36,13 +36,13 @@ function setup(overrides: Partial<Deps> = {}) {
 
 beforeEach(() => {
   vi.clearAllMocks()
-  mocks.tryPluginFileOpen.mockReturnValue(false)
+  mocks.tryModFileOpen.mockReturnValue(false)
   mocks.resolveEditorLaunch.mockResolvedValue({ command: "vim /wt/a.ts", label: "a.ts" })
 })
 
 describe("openFileInEditor", () => {
-  test("a plugin handler wins over the editor and the OS opener", async () => {
-    mocks.tryPluginFileOpen.mockReturnValue(true)
+  test("a mod handler wins over the editor and the OS opener", async () => {
+    mocks.tryModFileOpen.mockReturnValue(true)
     const { actions, openEditorTab } = setup()
     await actions.openFileInEditor("a.ts")
     expect(openEditorTab).not.toHaveBeenCalled()

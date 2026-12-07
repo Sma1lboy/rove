@@ -65,7 +65,7 @@ Recall rides the same `experimental.dispatcher` switch and the same single injec
 
 The live relay cost 1+N turns per note: one on the main session, then a `dispatch "[dispatcher] FYI from …"` to each task the dispatcher picked. The launch-time recall already carries every note to the next session, so v3 drops the relay:
 
-- `note.file` persists and returns `{ ok, persisted }`. It publishes nothing on `session.deliver` and starts no turn anywhere. The plugin `note.filed` event loses its `routed` field.
+- `note.file` persists and returns `{ ok, persisted }`. It publishes nothing on `session.deliver` and starts no turn anywhere. The mod `note.filed` event loses its `routed` field.
 - The main session gets the same recall block as worktree sessions, appended to its `dispatcherProtocol`.
 - `dispatcherProtocol` no longer mentions field notes or relaying. It keeps `collect`, `dispatch` (no fallback to `send`), no conflict actions and no git in other worktrees.
 

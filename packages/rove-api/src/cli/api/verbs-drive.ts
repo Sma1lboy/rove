@@ -116,7 +116,7 @@ export const DRIVE_VERBS: readonly VerbSpec[] = [
     name: "prompt",
     group: "drive",
     summary:
-      "Ask the human for a line of text through the attached TUI's input dialog (plugins' host-provided prompt). Blocks until answered, cancelled, or timed out; returns { value } or { cancelled, reason }. With no front-end attached it returns at once with reason `no-gui`.",
+      "Ask the human for a line of text through the attached TUI's input dialog (mods' host-provided prompt). Blocks until answered, cancelled, or timed out; returns { value } or { cancelled, reason }. With no front-end attached it returns at once with reason `no-gui`.",
     flags: [
       {
         name: "title",
@@ -149,7 +149,7 @@ export const DRIVE_VERBS: readonly VerbSpec[] = [
     name: "engine-report",
     group: "drive",
     summary:
-      "Report a normalized engine-activity verb for a task — the public face of the same engine.reportEvent RPC the built-in hook adapters use. Lets a plugin-contributed engine (or any wrapper script) drive the sidebar badge, attention inbox, and plugin event stream without a built-in hook adapter. Kinds: session-start|turn-start|turn-complete|turn-failed|turn-interrupted|awaiting-input|session-end (state kinds) plus tool-pre|tool-post|tool-failed|pre-compact|post-compact|subagent-start|subagent-stop (plugin-only).",
+      "Report a normalized engine-activity verb for a task — the public face of the same engine.reportEvent RPC the built-in hook adapters use. Lets a mod-contributed engine (or any wrapper script) drive the sidebar badge, attention inbox, and mod event stream without a built-in hook adapter. Kinds: session-start|turn-start|turn-complete|turn-failed|turn-interrupted|awaiting-input|session-end (state kinds) plus tool-pre|tool-post|tool-failed|pre-compact|post-compact|subagent-start|subagent-stop (mod-only).",
     flags: [
       F.taskId(false),
       {
@@ -164,7 +164,7 @@ export const DRIVE_VERBS: readonly VerbSpec[] = [
         name: "engine",
         type: "string",
         placeholder: "ID",
-        description: "Engine id producing the report (a plugin engine id, or a built-in vendor).",
+        description: "Engine id producing the report (a mod engine id, or a built-in vendor).",
       },
       {
         name: "tab",

@@ -5,7 +5,7 @@
 
 ## Context
 
-`packages/rove/src/tui/panes/terminal/` and `packages/rove/src/tui/workspace/` own the embedded PTY handles, xterm snapshot conversion, input encoding, grid selection and per-tab engine tracking. These rules were comments in that code until ADR 0004 moved them here. Kitty graphics forwarding rules live in [`docs/design/kitty-graphics-plugin-path.md`](../design/kitty-graphics-plugin-path.md), and PTY host freeze/restore rules live in [`docs/design/pty-freeze.md`](../design/pty-freeze.md).
+`packages/rove/src/tui/panes/terminal/` and `packages/rove/src/tui/workspace/` own the embedded PTY handles, xterm snapshot conversion, input encoding, grid selection and per-tab engine tracking. These rules were comments in that code until ADR 0004 moved them here. Kitty graphics forwarding rules live in [`docs/design/kitty-graphics-mod-path.md`](../design/kitty-graphics-mod-path.md), and PTY host freeze/restore rules live in [`docs/design/pty-freeze.md`](../design/pty-freeze.md).
 
 ## Decision
 
@@ -50,7 +50,7 @@
 28. `closed-tab-suppress.ts` suppresses orphan-tab re-adoption for recently closed `taskId::tabId` keys (including split leaf suffixes) for a bounded TTL covering the 2-second `useHostSessions` poll, while letting a truly unkilled session reappear if the kill failed.
 29. `engineExitOf` (`engine-exit.ts`) derives "engine exited" only from daemon row status (`reason: "dead"`), never terminal text, suppresses the banner for an already-retried `retriedSince` timestamp, and lets a live `engineRunning` process probe outrank any recorded death.
 30. `buildIssueChatBackgroundSpawn` and `buildIssueTabSpawn` (`issue-chat-spawn.ts`) mirror `TerminalTabs`' first-tab spawn and persist `spawned: true` in `tabsSnapshot` so visiting the task later attaches instead of respawning; `buildIssueTabSpawn` composes from an unspawned single-tab view so appended story tabs pass the first-tab prompt policy.
-31. `paneBoxProps` (`split-chrome.ts`) omits `borderColor` completely on edgeless boxes because OpenTUI coerces `border: false` into a full border whenever any border prop is passed, even `undefined`. `closePluginPanes` (`pane-split.ts`) never closes the engine leaf (`null` content) and closes the whole tab when its last leaf matches.
+31. `paneBoxProps` (`split-chrome.ts`) omits `borderColor` completely on edgeless boxes because OpenTUI coerces `border: false` into a full border whenever any border prop is passed, even `undefined`. `closeModPanes` (`pane-split.ts`) never closes the engine leaf (`null` content) and closes the whole tab when its last leaf matches.
 
 ## Consequences
 

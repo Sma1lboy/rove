@@ -11,7 +11,7 @@ import type { VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
 
 export type NavLevel = "sidebar" | "body"
 
-export type SectionId = "general" | "engines" | "autoRouting" | "plugins" | "marketplace" | "keys" | "feedback" | "dev"
+export type SectionId = "general" | "engines" | "autoRouting" | "mods" | "marketplace" | "keys" | "feedback" | "dev"
 
 export type SectionGroup = "preferences" | "agents" | "more"
 
@@ -20,7 +20,7 @@ export const SECTIONS: ReadonlyArray<{ id: SectionId; label: string; group: Sect
   { id: "keys", label: "Keybindings", group: "preferences" },
   { id: "engines", label: "Engines", group: "agents" },
   { id: "autoRouting", label: "Auto routing", group: "agents" },
-  { id: "plugins", label: "Plugins", group: "agents" },
+  { id: "mods", label: "Mods", group: "agents" },
   { id: "marketplace", label: "Marketplace", group: "agents" },
   { id: "feedback", label: "Feedback", group: "more" },
   { id: "dev", label: "Dev", group: "more" },
@@ -60,9 +60,9 @@ export type SettingsRow =
   | { id: "auto-routing-threshold"; kind: "autoRoutingClassifierThreshold" }
   | { id: "auto-routing-key"; kind: "autoRoutingClassifierKey" }
   | { id: string; kind: "keybinding"; bindingId: string }
-  | { id: string; kind: "pluginToggle"; pluginId: string }
-  | { id: string; kind: "pluginSetting"; pluginId: string; key: string }
-  | { id: string; kind: "pluginInstall"; ref: string }
+  | { id: string; kind: "modToggle"; modId: string }
+  | { id: string; kind: "modSetting"; modId: string; key: string }
+  | { id: string; kind: "modInstall"; ref: string }
   | { id: "feedback-title"; kind: "feedbackTitle" }
   | { id: "feedback-body"; kind: "feedbackBody" }
   | { id: "feedback-send"; kind: "feedbackSend" }
@@ -89,12 +89,12 @@ export function prefixTapPresentationRowId(presentation: PrefixTapPresentation):
   return `prefix-tap:${presentation}`
 }
 
-export function pluginRowId(pluginId: string): string {
-  return `plugin:${pluginId}`
+export function modRowId(modId: string): string {
+  return `mod:${modId}`
 }
 
-export function pluginSettingRowId(pluginId: string, key: string): string {
-  return `plugin:${pluginId}:${key}`
+export function modSettingRowId(modId: string, key: string): string {
+  return `mod:${modId}:${key}`
 }
 
 function marketplaceRowId(ref: string): string {
@@ -103,12 +103,12 @@ function marketplaceRowId(ref: string): string {
 
 export type SettingsRowsInput = {
   engineList: readonly VendorId[]
-  plugins: readonly PluginRowsEntry[]
+  mods: readonly ModRowsEntry[]
   marketplace: readonly string[]
   hasDaemon: boolean
 }
 
-export type PluginRowsEntry = {
+export type ModRowsEntry = {
   id: string
   settingKeys: readonly string[]
 }
@@ -151,17 +151,15 @@ export function engineRows(engineList: readonly VendorId[]): SettingsRow[] {
   ]
 }
 
-export function pluginRows(plugins: readonly PluginRowsEntry[]): SettingsRow[] {
-  return plugins.flatMap(({ id, settingKeys }): SettingsRow[] => [
-    { id: pluginRowId(id), kind: "pluginToggle", pluginId: id },
-    ...settingKeys.map(
-      (key): SettingsRow => ({ id: pluginSettingRowId(id, key), kind: "pluginSetting", pluginId: id, key }),
-    ),
+export function modRows(mods: readonly ModRowsEntry[]): SettingsRow[] {
+  return mods.flatMap(({ id, settingKeys }): SettingsRow[] => [
+    { id: modRowId(id), kind: "modToggle", modId: id },
+    ...settingKeys.map((key): SettingsRow => ({ id: modSettingRowId(id, key), kind: "modSetting", modId: id, key })),
   ])
 }
 
 function marketplaceRows(refs: readonly string[]): SettingsRow[] {
-  return refs.map((ref): SettingsRow => ({ id: marketplaceRowId(ref), kind: "pluginInstall", ref }))
+  return refs.map((ref): SettingsRow => ({ id: marketplaceRowId(ref), kind: "modInstall", ref }))
 }
 
 export function autoRoutingRows(): SettingsRow[] {
@@ -230,8 +228,8 @@ export function sectionRows(section: SectionId, input: SettingsRowsInput): Setti
       return autoRoutingRows()
     case "keys":
       return keybindingRows()
-    case "plugins":
-      return pluginRows(input.plugins)
+    case "mods":
+      return modRows(input.mods)
     case "marketplace":
       return marketplaceRows(input.marketplace)
     case "feedback":

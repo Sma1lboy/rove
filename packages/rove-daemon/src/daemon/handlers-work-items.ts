@@ -1,4 +1,4 @@
-import { requireBuiltinMod } from "../plugins/builtin-mods.ts"
+import { requireBuiltinMod } from "../mods/builtin-mods.ts"
 import { optionalNumber, requireString } from "./handler-validators.ts"
 import type { DaemonRequestHandler } from "./handlers.ts"
 import { startWorkItem } from "./work-item-start.ts"

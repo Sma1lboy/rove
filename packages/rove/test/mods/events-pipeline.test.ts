@@ -1,0 +1,60 @@
+import { spawnSync } from "node:child_process"
+import fs from "node:fs"
+import os from "node:os"
+import path from "node:path"
+import { Orchestrator } from "@sma1lboy/rove-core/orchestrator/core.ts"
+import { TaskIndexStore } from "@sma1lboy/rove-core/orchestrator/index/store.ts"
+import { GitWorktreeManager } from "@sma1lboy/rove-core/orchestrator/worktree/manager.ts"
+import { serializeTask } from "@sma1lboy/rove-daemon/daemon/serialize-task"
+import { type ModEvent, ModEventReducer } from "@sma1lboy/rove-daemon/mods/events"
+import { afterEach, beforeEach, describe, expect, test } from "vitest"
+
+const REPO_INIT = path.resolve(__dirname, "../orchestrator/fixtures/repo-init.sh")
+
+let tmpRoot: string
+let repo: string
+let orch: Orchestrator
+let events: ModEvent[]
+let unsubscribe: () => void
+
+beforeEach(async () => {
+  tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), "rove-mod-pipeline-"))
+  repo = path.join(tmpRoot, "repo")
+  const r = spawnSync("bash", [REPO_INIT, repo], { encoding: "utf8" })
+  if (r.status !== 0) throw new Error(`repo-init.sh failed: ${r.stderr}\n${r.stdout}`)
+  const store = new TaskIndexStore({ homeDir: path.join(tmpRoot, "home") })
+  await store.load()
+  orch = new Orchestrator({ store, worktrees: new GitWorktreeManager() })
+  const reducer = new ModEventReducer()
+  events = []
+  unsubscribe = orch.subscribeTasks((snapshot) => {
+    events.push(
+      ...reducer.reduce({
+        channel: "task.snapshot",
+        payload: { tasks: snapshot.map((t) => serializeTask(t as never)) },
+      } as never),
+    )
+  })
+  events.length = 0
+})
+
+afterEach(() => {
+  unsubscribe()
+  try {
+    fs.rmSync(tmpRoot, { recursive: true, force: true })
+  } catch {}
+})
+
+describe("dropped-path regressions through the real orchestrator", () => {
+  test("adoptWorktree fires task.created AND worktree.created", async () => {
+    const ext = path.join(tmpRoot, "ext-feat")
+    const r = spawnSync("git", ["worktree", "add", "-b", "feat", ext], { cwd: repo, encoding: "utf8" })
+    expect(r.status, r.stderr).toBe(0)
+
+    const task = await orch.adoptWorktree({ repo, worktreePath: ext, branch: "feat" })
+
+    const mine = events.filter((e) => e.taskId === task.id)
+    expect(mine.map((e) => e.event)).toEqual(["task.created", "worktree.created"])
+    expect(mine[1]?.task?.worktreePath).toBe(fs.realpathSync(ext))
+  })
+})

@@ -16,7 +16,7 @@ export {
   type ApiEnvelope,
   type ApiErrorBody,
   type ApiParams,
-} from "@sma1lboy/rove-plugin-sdk/contract"
+} from "@sma1lboy/rove-mod-sdk/contract"
 
 export {
   CHANNEL_NAMES,

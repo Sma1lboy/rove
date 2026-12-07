@@ -22,7 +22,7 @@ export function localeState(): ReadableState<LocaleId> {
   return langState
 }
 
-const pluginNamespaces = new Set<string>()
+const modNamespaces = new Set<string>()
 
 export function registerMessages(
   namespace: string,
@@ -30,10 +30,10 @@ export function registerMessages(
 ): void {
   const en = CATALOGS.en as unknown as Record<string, unknown>
   const zh = CATALOGS.zh as unknown as Record<string, unknown>
-  if (namespace in en && !pluginNamespaces.has(namespace)) {
+  if (namespace in en && !modNamespaces.has(namespace)) {
     throw new Error(`i18n namespace "${namespace}" belongs to the host`)
   }
-  pluginNamespaces.add(namespace)
+  modNamespaces.add(namespace)
   en[namespace] = messages.en
   if (messages.zh) zh[namespace] = messages.zh
   else delete zh[namespace]

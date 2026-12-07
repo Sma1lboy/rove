@@ -6,7 +6,7 @@ import { ApiError, type VerbContext, type VerbSpec } from "./types.ts"
 const DEFAULT_TTL_SECONDS = 60
 
 function sourceOf(env: NodeJS.ProcessEnv = process.env): string {
-  return env.ROVE_PLUGIN_ID ?? "cli"
+  return env.ROVE_MOD_ID ?? "cli"
 }
 
 async function rowToken(ctx: VerbContext): Promise<unknown> {
@@ -32,7 +32,7 @@ async function rowToken(ctx: VerbContext): Promise<unknown> {
 export const ROW_TOKEN_VERB: VerbSpec = {
   name: "row-token",
   group: "drive",
-  summary: `Put one short label on a task's sidebar/board row, with a TTL — the surface a coordination plugin paints its own state on. A token EXPIRES (default ${DEFAULT_TTL_SECONDS}s, max 1h): a plugin refreshes the label to keep it, and one that dies has its labels fade instead of leaving stale state on screen. --keep writes one with no deadline that survives a daemon restart, there until replaced, cleared or the task is deleted: for a fact someone set once (an agent told to label its task), not for state a process must be alive to vouch for. A plugin writes into its own slot (\`ROVE_PLUGIN_ID\` + --key, 2 slots per plugin per task) and can say nothing else: the derived group, the activity badge, the PR chip, the title and the branch are host-owned. \`--tone\` names a ROLE, not a colour, so the active theme still decides how it looks. Text is trimmed to ${ROW_TOKEN_MAX_TEXT} characters. Returns { ok, token } (or { ok, cleared } with --clear).`,
+  summary: `Put one short label on a task's sidebar/board row, with a TTL — the surface a coordination mod paints its own state on. A token EXPIRES (default ${DEFAULT_TTL_SECONDS}s, max 1h): a mod refreshes the label to keep it, and one that dies has its labels fade instead of leaving stale state on screen. --keep writes one with no deadline that survives a daemon restart, there until replaced, cleared or the task is deleted: for a fact someone set once (an agent told to label its task), not for state a process must be alive to vouch for. A mod writes into its own slot (\`ROVE_MOD_ID\` + --key, 2 slots per mod per task) and can say nothing else: the derived group, the activity badge, the PR chip, the title and the branch are host-owned. \`--tone\` names a ROLE, not a colour, so the active theme still decides how it looks. Text is trimmed to ${ROW_TOKEN_MAX_TEXT} characters. Returns { ok, token } (or { ok, cleared } with --clear).`,
   flags: [
     F.taskId(true),
     {

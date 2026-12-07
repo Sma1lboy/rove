@@ -4,7 +4,7 @@ const SITE = 'https://docs.rove.run';
 
 const MODULE_TITLES: Record<string, string> = {
   rove: 'Rove',
-  plugins: 'Plugins',
+  mods: 'Mods',
 };
 
 export function pageSchema(page: { url: string; title: string; description?: string }) {

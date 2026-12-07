@@ -81,7 +81,7 @@ All running TUI and web windows redraw live without a reload. See [Themes](./the
 
 ## Keybindings
 
-Edit `~/.rove/settings/keybindings.yaml` (or record bindings in **Settings → Keys**). Changes reload live with warnings shown in Settings. Direct overrides replace a binding's chord list (`null` or `[]` unbinds it); platform blocks (`darwin:`, etc.) override per chord; `plugins:` binds chords to plugin actions and panes. Full reference: [Keybindings](./KEYBINDINGS.md).
+Edit `~/.rove/settings/keybindings.yaml` (or record bindings in **Settings → Keys**). Changes reload live with warnings shown in Settings. Direct overrides replace a binding's chord list (`null` or `[]` unbinds it); platform blocks (`darwin:`, etc.) override per chord; `mods:` binds chords to mod actions and panes. Full reference: [Keybindings](./KEYBINDINGS.md).
 
 ## In this section
 

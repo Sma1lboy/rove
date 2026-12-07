@@ -13,7 +13,7 @@ export interface RowOverride {
   readonly hint?: { readonly keys: string }
 }
 
-export interface PluginChord {
+export interface ModChord {
   readonly chord: string
   readonly kind: "pane" | "action"
   readonly target: string
@@ -24,7 +24,7 @@ export interface UserKeys {
   readonly exists: boolean
   readonly rows: readonly RowOverride[]
   readonly prefix: { readonly key: string | null; readonly firstStrokes: readonly string[]; readonly timeoutMs: number }
-  readonly plugins: readonly PluginChord[]
+  readonly mods: readonly ModChord[]
   readonly applied: ReadonlyArray<{ id: string; keys: readonly string[]; defaultKeys: readonly string[] }>
   readonly warnings: readonly string[]
 }
@@ -34,7 +34,7 @@ export const DEFAULT_USER_KEYS: UserKeys = {
   exists: false,
   rows: [],
   prefix: { key: "ctrl+a", firstStrokes: ["ctrl+a"], timeoutMs: 5000 },
-  plugins: [],
+  mods: [],
   applied: [],
   warnings: [],
 }
@@ -127,14 +127,14 @@ export function userChordsOf(id: string, kind: "direct" | "prefix"): readonly st
   return mine && JSON.stringify(mine) !== JSON.stringify(theirs ?? []) ? mine : undefined
 }
 
-export function pluginHit(plugins: readonly PluginChord[], candidates: readonly string[]): PluginChord | undefined {
+export function modHit(mods: readonly ModChord[], candidates: readonly string[]): ModChord | undefined {
   for (const candidate of candidates) {
-    const hit = plugins.find((binding) => binding.chord === candidate)
+    const hit = mods.find((binding) => binding.chord === candidate)
     if (hit) return hit
   }
   return undefined
 }
 
-export function pluginChordsLive(open: { dialog: boolean; page: string | null }): boolean {
+export function modChordsLive(open: { dialog: boolean; page: string | null }): boolean {
   return !open.dialog && open.page !== "worktrees" && open.page !== "update"
 }

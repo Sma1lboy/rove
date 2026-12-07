@@ -1,6 +1,6 @@
 # Rove product identity and compatibility boundary
 
-Rove is the canonical product name and `rove` is the canonical CLI command. Product data, distribution, and new git conventions use the Rove name; protocol, runtime-process, and plugin compatibility identifiers remain stable. Existing installations must open the same tasks and keep working with old integrations.
+Rove is the canonical product name and `rove` is the canonical CLI command. Product data, distribution, and new git conventions use the Rove name; protocol, runtime-process, and mod compatibility identifiers remain stable. Existing installations must open the same tasks and keep working with old integrations.
 
 ## Canonical surfaces
 
@@ -14,8 +14,8 @@ Rove is the canonical product name and `rove` is the canonical CLI command. Prod
 | Product state and config | `~/.rove`, `~/.config/rove/state.json` |
 | New worktrees and branches | `~/.rove/worktrees/…`, `rove/…` |
 | Per-repo init | `.rove/init.sh`, `.rove/init-prompt.md` |
-| Plugin SDK | `@sma1lboy/rove-plugin-sdk` |
-| Plugin authoring | `rove-plugin.toml`, `min_rove_version`, `rove-plugin` topic, `ROVE_PLUGIN_*` env |
+| Mod SDK | `@sma1lboy/rove-mod-sdk` |
+| Mod authoring | `rove-mod.toml`, `min_rove_version`, `rove-mod` topic, `ROVE_MOD_*` env |
 | Agent skill id | `rove` |
 
 ## Compatibility surfaces
@@ -24,13 +24,13 @@ Rove is the canonical product name and `rove` is the canonical CLI command. Prod
 |---|---|---|
 | Legacy executable | `rove` | Existing scripts and global installs keep working |
 | Legacy npm package | `@sma1lboy/rove` | Was published from the same build/version as `@sma1lboy/rove`. Frozen at 0.9.64 — releases no longer publish it |
-| Plugin SDK package | `@sma1lboy/rove-plugin-sdk` | Published from the same SDK artifact/version as the Rove-named package |
+| Mod SDK package | `@sma1lboy/rove-mod-sdk` | Published from the same SDK artifact/version as the Rove-named package |
 | Existing state and config | `~/.rove`, `~/.config/rove` | First Rove launch copies supported product data without overwriting or removing the legacy source |
 | Existing worktrees and branches | `~/.rove/worktrees/…`, repo-local `.rove`/`.claude`, `rove/…` | Task records pin absolute paths and branch names; discovery recognizes every legacy root |
 | Runtime process paths | daemon/PTY sockets, pidfiles, and logs under `.rove` | Keeps an upgraded client attached to the same daemon and preserves hosted PTYs across upgrades |
-| Environment and hook variables | `ROVE_*` | Engine-hook, daemon, and automation contracts stay stable; plugin commands receive both namespaces and SDK readers prefer `ROVE_*` |
+| Environment and hook variables | `ROVE_*` | Engine-hook, daemon, and automation contracts stay stable; mod commands receive both namespaces and SDK readers prefer `ROVE_*` |
 | Protocol and persisted field names | `roveVersion`, `minRoveVersion`, related established identifiers | Wire and manifest compatibility |
-| Plugin discovery | `rove-plugin.toml`, `min_rove_version`, `rove-plugin` topic | Canonical-first manifest resolution and dual-topic search keep existing plugins discoverable |
+| Mod discovery | `rove-mod.toml`, `min_rove_version`, `rove-mod` topic | Canonical-first manifest resolution and dual-topic search keep existing mods discoverable |
 | Agent skill id and install paths | `rove` | Existing installs are still detected and versioned; new installs use the `rove` id |
 | Existing repository redirects and deployed website domains | `github.com/Sma1lboy/rove`, `rove.sma1lboy.me`, `docs.rove.sma1lboy.me` | Old repository links keep redirecting and deployed domains remain reachable; new repository links use `github.com/Sma1lboy/rove` |
 
@@ -45,9 +45,9 @@ starts, after confirming that no old daemon still owns the socket; this prevents
 a late legacy write from leaving the canonical store stale. Neither phase moves
 or deletes the source or overwrites an existing Rove file. Worktrees are not
 copied: existing task records continue pointing at their absolute legacy paths,
-while new worktrees use the canonical root. Plugin directories and daemon/PTY
-runtime files and plugin checkout/config/state directories remain under `.rove`
-because their absolute paths are part of the running-plugin compatibility contract.
+while new worktrees use the canonical root. Mod directories and daemon/PTY
+runtime files and mod checkout/config/state directories remain under `.rove`
+because their absolute paths are part of the running-mod compatibility contract.
 
 ## Package distribution migration
 
@@ -59,14 +59,14 @@ Both packages contain the `rove` and `rove` bins and use the same version and
 dist-tag. The updater migrates legacy global installs to `@sma1lboy/rove`,
 while users who never run it continue receiving releases through the alias.
 
-## Plugin ecosystem migration
+## Mod ecosystem migration
 
-New plugins author `rove-plugin.toml` with `min_rove_version`, use the
-`rove-plugin` GitHub topic, import `@sma1lboy/rove-plugin-sdk`, and receive
-`ROVE_PLUGIN_*` variables. Every established Rove spelling remains additive:
+New mods author `rove-mod.toml` with `min_rove_version`, use the
+`rove-mod` GitHub topic, import `@sma1lboy/rove-mod-sdk`, and receive
+`ROVE_MOD_*` variables. Every established Rove spelling remains additive:
 the host resolves both manifests with Rove winning, searches both topics,
-injects identical `ROVE_PLUGIN_*` aliases, detects old `rove` skill installs,
-and publishes the same SDK artifact under both package names. Plugin data is
+injects identical `ROVE_MOD_*` aliases, detects old `rove` skill installs,
+and publishes the same SDK artifact under both package names. Mod data is
 not copied or moved, so installed checkouts, config, state, and logs keep their
 stable `.rove` paths.
 

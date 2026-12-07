@@ -224,7 +224,7 @@ Always screenshot headed. Cost one round of three wrong fixes.
 - **Left in sandboxes (not cleaned, no deletion approved):** worktrees
   `/private/tmp/wt-*` were removed by the page itself; the `Land me` task was
   landed into `/private/tmp/rove-web-demo` main; fake machine `ghostbox` and
-  `fakeremote` registered in sandboxes; `w3demo` plugin and
+  `fakeremote` registered in sandboxes; `w3demo` mod and
   `/tmp/w3-editor.sh` fixtures; the slice worktrees `jaguar-*`.
 - **Open for the owner:** #24 `ctx %` needs a Codex tab whose session reaches
   the daemon, i.e. Rove's hooks trusted in the global `~/.codex/hooks.json`;
@@ -259,5 +259,5 @@ Always screenshot headed. Cost one round of three wrong fixes.
     A user override replaces only the kind (direct or prefix) it changed, so
     browser-reserved defaults are never adopted wholesale.
   - Live reload is a re-read on window focus; the TUI's is a daemon push.
-  - Plugin `action:` chords go through `plugin.chordAction`, which resolves the target
+  - Mod `action:` chords go through `plugin.chordAction`, which resolves the target
     from the Mac's own file; `pane:` chords use `plugin.paneOpen`.

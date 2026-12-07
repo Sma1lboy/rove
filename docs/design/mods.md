@@ -1,103 +1,210 @@
 # Mods
 
-Status: v0 shipped. A mod is one long-lived process in a plugin that draws
-native UI, and the TUI and the web draw the same UI from the same data.
-Author-facing contract: [../PLUGIN-AUTHORING.md](../PLUGIN-MODS.md).
+Status: v1 shipped (manifest + CLI + daemon runtime + marketplace page).
+Developer-facing contract/reference: [../MOD-AUTHORING.md](../MOD-AUTHORING.md).
+Native UI that the TUI and the web both draw: [mod-process.md](./mod-process.md).
+Model: a manifest plus argv commands, with the host CLI as the mod API.
 
-## Why
+## Philosophy
 
-Before mods, a plugin could put custom UI on screen only as a `[[panes]]`
-terminal program. That already shows in both clients, because the web hosts
-an xterm, but it is a terminal in a box: it cannot draw in the rail, take
-web-native input, or look like the host. Every host-drawn plugin surface
-(`rove api prompt`, row tokens) had to be implemented twice, once per client.
-Until this change `ui.prompt` existed only in the TUI.
+A mod is a directory with a `rove-mod.toml` manifest and argv commands
+Rove can launch. There is **no required mod SDK**: the whole `rove` CLI
+(every `rove api` verb) and the daemon socket are the mod API. Rove owns the host
+surface — install, validation, event dispatch, env injection, run logs. The
+mod owns its language, dependencies, and durable state.
 
-Claude Code mods (2.1.287) show the shape that fixes this: a mod returns a
-**declarative element tree**, and each client renders it with its own
-primitives. Rove takes that idea, not its runtime. A Claude Code mod runs
-inside the one process that draws it. Rove has a hub (the daemon) and several
-clients (TUI, web, phones), so a Rove mod runs once, beside the daemon, and
-every client draws its last tree.
+Mods exist so the core stays lean: workflows that don't belong in every
+install (notifications, issue-tracker bridges, layout bootstrap) become
+shareable packages instead of feature requests.
 
-## Shape
+The manifest shape follows the convention the wider terminal-agent plugin
+ecosystem already uses (~400 public repos as of 2026-07), which keeps porting
+an existing plugin to a manifest rename plus swapping the callback CLI for
+`ROVE_*`/`rove api`.
 
-```mermaid
-flowchart LR
-  M["mod process<br/>(any language; SDK runMod)"]
-  H["daemon ModHost<br/>validate + cache"]
-  T["TUI<br/>OpenTUI renderer"]
-  B["rove-bridge"]
-  W["web<br/>DOM renderer"]
-  M -- "pane tree (JSON line)" --> H
-  H -- "mod.ui channel" --> T
-  H -- "mod.ui channel" --> B
-  B -- "mods push" --> W
-  T -- "mod.press RPC" --> H
-  W -- "mod.press op" --> B
-  B -- "mod.press RPC" --> H
-  H -- "press (JSON line)" --> M
+## Manifest — `rove-mod.toml`
+
+```toml
+id = "example.notify"            # letters/digits/dot/colon/underscore/hyphen
+name = "Notify"
+version = "0.1.0"
+min_rove_version = "0.8.23"      # oldest Rove this mod works on; install refuses older
+description = "…"                # optional
+platforms = ["macos", "linux"]   # optional; item-level `platforms` overrides
+
+[[build]]                        # GitHub install only, after preview confirm
+command = ["bun", "install"]
+
+[[startup]]                      # once per daemon start, after socket is ready
+command = ["node", "restore.js"]
+
+[[actions]]                      # invoked on demand: rove mod action invoke <id>.<action>
+id = "test"                      # local id, no dots
+title = "Send a test notification"
+command = ["sh", "notify.sh", "test"]
+
+[[events]]                       # fired by the daemon on derived events
+on = "agent.turn-complete"
+command = ["sh", "notify.sh"]
+
+[[panes]]                        # a terminal tab in the task workspace
+id = "git"
+title = "lazygit"
+command = ["lazygit"]            # cwd = the task worktree; use $ROVE_MOD_ROOT/... for mod files
+
+[[pages]]                        # a React page in the content pane, listed on the rail
+id = "board"
+title = "Board"
+entry = "page.tsx"               # default export: (host) => Page
 ```
 
-- **One process per mod, out of the daemon.** `[mod] command = [...]` is
-  spawned by the plugin host, restarted with backoff when it dies, stopped on
-  disable. A mod that spins costs its own panes, not the daemon that every
-  task depends on. The wire is JSON lines on stdio, so the "no required SDK"
-  rule from [plugins.md](./plugins.md) still holds.
-- **Events in, controls out.** A mod subscribes to plugin events over the
-  same pipe and gets the `[[events]]` envelopes without a process per event;
-  a press or a submitted field goes back as one line.
-- **Push, not pull.** A mod sends a new tree when its state changes. The
-  daemon keeps the last valid tree per pane and publishes the full list on
-  `mod.ui` (last-value, so a late client draws what is open now). Asking a
-  remote process for a tree on every frame of every client would cost more
-  than it buys.
-- **One state, every client.** The mod owns its state; clients hold only what
-  is local to them (which button has focus). A press in the browser redraws
-  the TUI.
-- **A closed vocabulary, validated twice.** `box` / `text` / `button` / `input`, with
-  spacing steps 0–3 and semantic tones, defined once in the SDK contract
-  (`rove-plugin-sdk/src/mod-tree.ts`). The daemon refuses a tree with an
-  unknown element or prop (the last good tree stays and the refusal goes to
-  the plugin log). Each client validates again before drawing, as it does
-  for row tokens. Every element must be drawable by every client; anything
-  narrower needs a fallback before it joins.
-- **Text is text.** The web sets mod strings as DOM text, never markup.
+`[[pages]]` is the one in-process surface: the TUI imports the module
+(`tui-react/pages/load-mod-pages.ts`) and renders it from the page
+registry (`tui-react/pages/registry.ts`) that also holds the host's own
+pages. OpenTUI's Bun runtime plugin maps the module's `react` /
+`@opentui/*` imports onto the host's instances, so there is one React. The
+rest of Rove reaches a page only through the host API object
+(`tui-react/pages/host-api.ts`).
 
-## Where it draws
+Kanban and Issues are **first-party mods** (`src/bundled-mods/`): the
+same `(host) => Page` factories, compiled into Rove instead of imported at
+runtime, registered as `bundled:<id>` only while installed. Installed ids live
+in `~/.rove/builtin-mods.json` (`rove-daemon/src/mods/builtin-mods.ts`), so
+the TUI, the web and the daemon agree; none is installed by default. An architecture test keeps them to the
+installed-mod contract (runtime imports: the shared runtime and their own
+files). The issue-board columns, the event-feed rows and the copy they share
+with `rove --web` stay in core and reach them through `host.issues`.
 
-v0 has one site: the rail's **Mods** page, in the TUI and the web. Its rail
-row appears only while some mod has a pane open, so nothing changes for users
-without mods. Page keys: `↑`/`↓` (and `tab` in the TUI) move between controls,
-`enter` presses a button or submits a field, `esc`/`q` leave, a click presses;
-while a field has focus only movement and `esc` stay page keys. These are page-local
-keys on the content pane, like the other rail pages' keys; they are recorded
-as PROPOSED in [keybinding-decisions.md](./keybinding-decisions.md).
+`command` is argv — never run through a shell. Parsing/validation:
+`packages/rove-daemon/src/mods/manifest.ts` (unknown event names are a
+warning, not an error, for forward compat).
 
-## Mods and `[[pages]]`
+## Events (v1)
 
-`[[pages]]` (experimental) landed alongside: a plugin module loaded into the
-TUI process that renders OpenTUI React with the full host API (theme, keymap,
-dialogs, tasks). The two answer different questions and coexist:
+Beyond the product-layer table below, mods subscribe to the full
+engine-agnostic agent lifecycle — `session.*`, `turn.*`, `tool.*`,
+`attention.*`, `context.*-compact`, `subagent.*` — normalized across
+Claude Code and Codex. Catalog, payload envelope, and gating:
+[mod-events.md](./mod-events.md).
 
-| | `[[pages]]` | `[mod]` |
-|---|---|---|
-| where it draws | TUI only | TUI and web (phones later), same tree |
-| what runs | a module in the TUI process | its own process, beside the daemon |
-| UI vocabulary | anything OpenTUI React can draw | `box`/`text`/`button`/`input` |
-| state | per TUI | one per mod, shared by every client |
+Derived from daemon push channels by `mods/events.ts` (channels are
+last-value state; the reducer emits edges, and the first `task.snapshot`
+after daemon start is baseline — no replay storms):
 
-The Mods page itself is registered in the same page registry (`mods` source,
-`tui-react/pages/mods-pages.tsx`), so it sits on the rail like any page.
-Whether pages should later render mod trees in the web, or mods should grow a
-page-sized surface of their own, is an open owner decision.
+| event | source |
+|---|---|
+| `task.created` / `task.deleted` | `task.snapshot` diff |
+| `worktree.created` | `task.jobs` ensureWorktree → done |
+| `agent.running` / `agent.idle` / `agent.turn-complete` / `agent.permission-needed` / `agent.rate-limited` / `agent.error` | `engine-state` transitions, per task+tab |
+| `agent.rate-limit-recovered` | first `turn_complete` after `rate_limited`, per task+tab |
 
-## Not yet
+## Runtime env contract
 
-- Select, markdown/code and link elements.
-- More render sites: a task-workspace tab, a footer segment, palette entries.
-- Native renderers in the iOS/Android apps (the bridge already pushes `mods`).
-- Restyling host-drawn sites. Rove mods stay at the orchestration layer;
-  intercepting an engine's tool calls belongs to that engine's own extension
-  system (for Claude Code, its mods), which already draws inside Rove's
-  terminal tabs.
+Injected for every mod command (`mods/env.ts`; shared by the daemon
+host and `rove mod action invoke`):
+
+- `ROVE_BIN_PATH` — exec this to call back into Rove (portable across dev/packaged)
+- `ROVE_SOCKET_PATH` — daemon socket, for raw JSON requests
+- `ROVE_HOME_DIR` — passed through so sandbox daemons keep their isolation
+- `ROVE_MOD_ID`, `ROVE_MOD_ROOT`
+- `ROVE_MOD_CONFIG_DIR` — user-editable config (`.env` etc.); survives reinstall
+- `ROVE_MOD_STATE_DIR` — mod-owned runtime state; survives reinstall
+- events: `ROVE_MOD_EVENT`, `ROVE_MOD_EVENT_JSON`, plus plain
+  `ROVE_MOD_TASK_ID` / `ROVE_MOD_TASK_TITLE` so shell mods skip JSON
+- startup: `ROVE_MOD_EVENT=startup`
+- actions: `ROVE_MOD_ACTION_ID`, `ROVE_MOD_INVOKE_CWD` (where the user
+  ran the invoke — "the repo I mean"), extra CLI args appended to argv
+
+Do not store durable state under `ROVE_MOD_ROOT`: GitHub installs are
+managed checkouts, replaced on reinstall.
+
+## Install / registry / layout
+
+`rove mod install owner/repo[/subdir]` (GitHub shorthand only): clone →
+parse manifest → preview commands + confirm (`--yes` to skip, refused
+non-interactively without it) → run `[[build]]` → move under
+`~/.rove/mods/<id>/checkout/` → register. `rove mod link <dir>` for
+local authoring (no build; your tree, your build). `uninstall` removes the
+managed checkout but keeps `config/` + `state/`; `unlink` never touches files.
+`mod outdated` compares a GitHub install's checkout HEAD with the remote
+HEAD, and `mod update` reinstalls it; linked mods are never touched.
+
+Registry: `~/.rove/mods.json`, written by the CLI, every TUI and the web
+bridge through `updateModRegistry` (one lock, each change applied to the
+file as it is then). The daemon
+(`mods/runtime.ts`, wired in `daemon/server.ts`) stat-polls it (not
+`fs.watch` — macOS FSEvents can permanently drop writes landing in its async
+startup window), so install/enable/disable apply to a running daemon without
+a restart. Run log:
+`~/.rove/mods/<id>/log.jsonl` (`rove mod log <id>`), stdout/stderr
+capped at 8 KB per run.
+
+Trust model: mods are ordinary code running as you; Rove validates the
+manifest and previews commands but does not sandbox or review.
+
+## Marketplace
+
+Zero infrastructure: the GitHub topic is **`rove-mod`**.
+The landing page (`packages/rove-landing/mods.html`, rove.run)
+queries GitHub's repo search client-side and lists tagged public repos;
+first-party examples live in [Sma1lboy/rove-mods](https://github.com/Sma1lboy/rove-mods) (topic-tagged, so the repo auto-lists) and also seed the list per-mod. No
+submission, no review queue. If the unauthenticated search rate limit ever
+bites, the upgrade path is a small Cloudflare worker index (~400 lines).
+
+## Panes
+
+`rove mod pane open <mod-id>.<pane-id>` (defaults to the active task)
+→ `tab.open` RPC → the daemon validates and broadcasts → the TUI hosting the
+task places the pane. Default placement is **`split`** (owner semantics
+2026-07-29): the pane joins the focused chattab's split group beside the
+engine. `placement = "tab"` opens a separate
+self-closing command tab instead; overlay/popup are tolerated with a warning
+and treated as split. Falls back to a tab when the active tab can't host a
+split (content tab / min-pane-size gate). The pane's cwd is the task
+worktree;
+`$ROVE_MOD_ROOT` in command elements is expanded by the CLI, and the
+mod env contract rides an `env` prefix inside one script run by the
+user's login shell with `-ilc`, so no
+tab/PTY schema knows about mods. Trust: same boundary as `pty.open` —
+the daemon socket already grants argv execution.
+
+## In-TUI entry points
+
+`ctrl+e` (the tab picker) lists every enabled mod's panes after the
+engines and the shell — picking one opens it with the pane's placement.
+Launch composition is shared with the CLI (`mods/pane-command.ts`).
+
+## Keybindings
+
+Users bind their own chords to mod panes/actions via the `mods:`
+section of `~/.rove/settings/keybindings.yaml`
+(`ctrl+g: pane:examples.lazygit.git`) — Rove ships no default mod chords.
+Mechanics + resolution record: docs/KEYBINDINGS.md §Mod chords.
+
+## Deferred (v2+, deliberate)
+
+- **Pane placements** beyond `split`/`tab` (overlay / popup) and Windows
+  pane support (the wrap is a POSIX login shell's `-ilc`).
+- **Link handlers** — needs the terminal URL-click plumbing.
+- **Richer context JSON** (active task, selection) on action invokes.
+
+## What the ecosystem says people actually build
+
+Survey of ~400 public terminal-agent plugin repos (2026-07-28), by demand
+signal:
+
+1. **Notifications / remote monitoring** — the biggest cluster by far
+   (ntfy/Telegram bridges, macOS toasts, phone PWAs, mobile relays; top repos
+   1.2k/325/148/145 stars). Rove: `examples.notify`; the attention inbox
+   covers the in-TUI half natively.
+2. **Worktree/workspace bootstrap** — declarative layouts, worktree-from-PR/
+   issue/Linear, copy-env-into-worktree, per-project setup. Rove:
+   `examples.github-start`, `examples.worktree-include`; `.rove/init.sh`
+   already covers in-worktree setup.
+3. **Sidebar tools in panes** — file viewers, lazygit, kanban boards, PR
+   review TUIs. Mod panes (`[[panes]]`) host these.
+4. **Session/agent management** — handoff between engines, session parking,
+   auto-rename, usage dashboards. Rove ships auto-title, quota-resume, and
+   telemetry natively; the gap is third-party experimentation space.
+5. **Navigation/pickers** — fuzzy switchers, vim-style pane nav. Mostly
+   TUI-internal for Rove; revisit with panes.

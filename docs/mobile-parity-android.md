@@ -56,7 +56,7 @@ States seeded in run 3: a failing `--script` routine run twice under one name fo
 | Settings › Auto routing | Settings | opened | none | missing |
 | Settings › Voice | Settings | opened | none | missing |
 | Settings › Connectors | Settings | opened (tour) | none | missing; now also paired phones, Lark and the Encrypted inbox |
-| Settings › Plugins | Settings | opened | Plugins | has |
+| Settings › Mods | Settings | opened | Mods | has |
 | Settings › Keybindings, Dev | Settings | opened | none | not applicable: chords and desktop reset |
 | Settings › About | Settings | opened | About | has |
 | Settings › Feedback | Settings | opened | Feedback | has, no agent report entry |

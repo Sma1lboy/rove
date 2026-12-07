@@ -1,5 +1,5 @@
 import { profileMark } from "@sma1lboy/rove-core/lib/render-profile.ts"
-import { loadPluginRegistry } from "@sma1lboy/rove-daemon/plugins/registry"
+import { loadModRegistry } from "@sma1lboy/rove-daemon/mods/registry"
 import { enforceResetGate } from "../cli/reset-gate.ts"
 import { takeWelcome } from "../cli/welcome.ts"
 import { takeWhatsNew } from "../cli/whats-new.ts"
@@ -21,9 +21,9 @@ export async function startTui(): Promise<void> {
   const hostMod = await import("../tui-react/workspace/start-workspace.tsx")
   profileMark("hostImported")
 
-  if (loadPluginRegistry().plugins.some((entry) => entry.enabled)) {
-    const { loadPluginEngines } = await import("@sma1lboy/rove-core/engine/plugin-engines.ts")
-    loadPluginEngines()
+  if (loadModRegistry().mods.some((entry) => entry.enabled)) {
+    const { loadModEngines } = await import("@sma1lboy/rove-core/engine/mod-engines.ts")
+    loadModEngines()
   }
 
   await hostMod.startWorkspaceHost({ whatsNewFrom, welcome, daemon, afterFirstFrame: startBackgroundChecks })

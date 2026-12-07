@@ -9,7 +9,7 @@ import {
   resolveModCursor,
   sameModControl,
 } from "@sma1lboy/rove-core/lib/mods-core.ts"
-import type { ModNode, ModPaneView, ModTone } from "@sma1lboy/rove-daemon/plugins/mod-tree"
+import type { ModNode, ModPaneView, ModTone } from "@sma1lboy/rove-daemon/mods/mod-tree"
 import { type ReactNode, useRef, useState } from "react"
 import { useNotifications } from "../context/notifications"
 import { useTheme } from "../context/theme"
@@ -41,7 +41,7 @@ function toneColor(tone: ModTone | undefined, theme: Theme): Theme["text"] {
 }
 
 function draftKey(ref: ModControlRef): string {
-  return `${ref.plugin}/${ref.pane}/${ref.key}`
+  return `${ref.mod}/${ref.pane}/${ref.key}`
 }
 
 interface TreeProps {
@@ -67,7 +67,7 @@ function ModTree(props: TreeProps): ReactNode {
     )
   }
   if (node.type === "input") {
-    const ref = { kind: "input" as const, plugin: props.pane.plugin, pane: props.pane.id, key: node.key }
+    const ref = { kind: "input" as const, mod: props.pane.plugin, pane: props.pane.id, key: node.key }
     const focused = sameModControl(ref, props.cursor)
     return (
       <box flexShrink={0} flexGrow={1} minWidth={12} backgroundColor={theme.backgroundElement}>
@@ -85,7 +85,7 @@ function ModTree(props: TreeProps): ReactNode {
     )
   }
   if (node.type === "button") {
-    const ref = { kind: "button" as const, plugin: props.pane.plugin, pane: props.pane.id, key: node.key }
+    const ref = { kind: "button" as const, mod: props.pane.plugin, pane: props.pane.id, key: node.key }
     const focused = sameModControl(ref, props.cursor)
     return (
       <text
@@ -126,13 +126,13 @@ export function ModsPage(props: {
   orchestrator: RemoteOrchestrator
   focused: boolean
   onClose: () => void
-  plugin: string
+  mod: string
 }) {
   const { theme } = useTheme()
   const t = useT()
   const dims = useTerminalSize()
   const notif = useNotifications()
-  const panes = useAccessor(props.orchestrator.modPanesSignal()).filter((pane) => pane.plugin === props.plugin)
+  const panes = useAccessor(props.orchestrator.modPanesSignal()).filter((pane) => pane.plugin === props.mod)
   const controls = modControls(panes)
   const [rawCursor, setCursor] = useState<ModControlRef | null>(null)
   const cursor = resolveModCursor(controls, rawCursor)
@@ -151,7 +151,7 @@ export function ModsPage(props: {
             kind: "error",
             taskId: "",
             tabId: "",
-            title: t("mods.pressFailed", { plugin: ref.plugin, reason }),
+            title: t("mods.pressFailed", { mod: ref.mod, reason }),
           })
       })
       .catch((err: unknown) =>
@@ -159,21 +159,21 @@ export function ModsPage(props: {
           kind: "error",
           taskId: "",
           tabId: "",
-          title: t("mods.pressFailed", { plugin: ref.plugin, reason: String(err) }),
+          title: t("mods.pressFailed", { mod: ref.mod, reason: String(err) }),
         }),
       )
   }
 
   const press = (ref: ModControlRef): void => {
     setCursor(ref)
-    report(ref, props.orchestrator.pressMod(ref.plugin, ref.pane, ref.key))
+    report(ref, props.orchestrator.pressMod(ref.mod, ref.pane, ref.key))
   }
 
   const submit = (ref: ModControlRef, value: string): void => {
     setCursor(ref)
     drafts.delete(draftKey(ref))
     setEpoch((n) => n + 1)
-    report(ref, props.orchestrator.submitMod(ref.plugin, ref.pane, ref.key, value))
+    report(ref, props.orchestrator.submitMod(ref.mod, ref.pane, ref.key, value))
   }
 
   const inField = cursor?.kind === "input"

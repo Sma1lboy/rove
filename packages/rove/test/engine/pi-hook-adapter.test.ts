@@ -117,7 +117,7 @@ describe("PiFamilyHookAdapter", () => {
       await expect(pi.removeActivityHooks(installPath())).resolves.toBeUndefined()
     })
 
-    it("carries the tool family only under the plugin volume gate", async () => {
+    it("carries the tool family only under the mod volume gate", async () => {
       await mkdir(agentDir, { recursive: true })
       await pi.installActivityHooks(installPath())
       expect(await readFile(installPath(), "utf8")).not.toContain('"tool-pre"')

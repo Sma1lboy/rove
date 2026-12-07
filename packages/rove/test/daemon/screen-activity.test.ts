@@ -5,7 +5,7 @@ import { startTurnStatusPoll } from "../../src/tui/ops/activity-monitor"
 import { bootDaemonHarness, fakeOrchestrator } from "./harness"
 
 describe("attached screen approval", () => {
-  it("publishes a blocked-only plugin screen to activity and inbox, then clears on an unmatched screen", async () => {
+  it("publishes a blocked-only mod screen to activity and inbox, then clears on an unmatched screen", async () => {
     const h = await bootDaemonHarness({ orchestrator: fakeOrchestrator({ getTask: () => ({ id: "task" }) }) })
     const client = h.client()
     let pane = "Allow command?"

@@ -15,12 +15,12 @@ import { FocusProvider } from "../../src/tui-react/context/focus"
 import { KVProvider, useKV } from "../../src/tui-react/context/kv"
 import { NotificationsProvider } from "../../src/tui-react/context/notifications"
 import { ThemeProvider } from "../../src/tui-react/context/theme"
-import { registerBundledPlugins } from "../../src/tui-react/pages/bundled-pages"
+import { registerBundledMods } from "../../src/tui-react/pages/bundled-pages"
 import { registerCorePages } from "../../src/tui-react/pages/core-pages"
 import { DialogProvider } from "../../src/tui-react/ui/dialog"
 
 registerCorePages()
-registerBundledPlugins(() => true)
+registerBundledMods(() => true)
 
 export { act }
 

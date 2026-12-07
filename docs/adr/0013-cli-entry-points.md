@@ -5,7 +5,7 @@
 
 ## Context
 
-`packages/rove/src/cli/` holds the Node-to-Bun launcher, top-level CLI dispatch, and the local subcommands (`daemon`, `doctor`, `reset`, `plugin`, `machine`, `remote-workspace`, `update`, `completions`, `theme`, `repo`, `export`, `config`, `gateway`, `web`). These rules were comments in that code until ADR 0004 moved them here.
+`packages/rove/src/cli/` holds the Node-to-Bun launcher, top-level CLI dispatch, and the local subcommands (`daemon`, `doctor`, `reset`, `mod`, `machine`, `remote-workspace`, `update`, `completions`, `theme`, `repo`, `export`, `config`, `gateway`, `web`). These rules were comments in that code until ADR 0004 moved them here.
 
 ## Decision
 
@@ -26,7 +26,7 @@
 10. `runRemoveSubcommand` validates `--purge-credentials` before forgetting and reads the keychain ref before `forgetProject` removes the `remoteRepos` entry. Without `--purge-credentials`, the SSH password stays in the keychain and the output names the flag, because the ref is gone after removal.
 11. `runAdoptSubcommand` validates `--vendor` before creating tasks (`coerceVendorId` rejects only `""`, so a typo would fail at launch) and discovers worktrees locally without booting a daemon. Adopting prefers an already-running daemon so a live TUI updates without split-brain index writes.
 12. `formatCliFailure` prefixes the subcommand (`failureSubject`, ignoring flags and paths) rather than saying "failed to start", collapses only git not-a-repository errors via `summarizeCliGitError`, passes unrecognized errors through verbatim, and keeps full stacks when `ROVE_DEBUG=1`.
-13. Subcommand routers (`daemon-cmd.ts`, `machine-cmd.ts`, `plugin-cmd.ts`, `repo-cmd.ts`, `theme.ts`) gate verbs against `SUBCOMMAND_VERBS` so every dispatched verb is completable in shells and an added verb with no branch fails loudly.
+13. Subcommand routers (`daemon-cmd.ts`, `machine-cmd.ts`, `mod-cmd.ts`, `repo-cmd.ts`, `theme.ts`) gate verbs against `SUBCOMMAND_VERBS` so every dispatched verb is completable in shells and an added verb with no branch fails loudly.
 
 ### Boot gates and onboarding (`welcome.ts`, `whats-new.ts`, `reset-gate.ts`, `onboarding.ts`)
 
@@ -56,12 +56,12 @@
 31. `doctor-cmd.ts` flags a missing PTY host only when wedged (no pidfile and no socket is normal before the first tab), and `describeInstall` treats only `StaleInstallError` from the spawn resolver as an install finding. `probeEngines` in `env-checks.ts` counts one usable engine as healthy and separates `signedOut` from nothing-installed so `noEngineAction` gives the right fix.
 32. `isMissingServer` in `legacy-tmux.ts` matches tmux's stderr strings rather than stat-ing a guessed socket path, because tmux exits 1 for both missing servers and real failures and a wrong socket guess would hide live sessions.
 
-### Plugins, machines, remote workspaces, and misc subcommands
+### Mods, machines, remote workspaces, and misc subcommands
 
-33. `makeStagingDir` in `plugin-install.ts` stages clones inside the plugins root rather than `/tmp`, because `/tmp` is often tmpfs (always on WSL2) where cross-device `rename(2)` fails with `EXDEV`; `movePluginTree` still falls back to copy-and-delete. `pluginConfigDir` is created with mode `0o700` on first creation because `mkdirSync` never changes the mode of an existing directory.
-34. `preparePluginInstall` runs every refusal before approval and `commit()` re-reads the manifest after `[[build]]` so a build that edits `rove-plugin.toml` voids the approved preview. Subprocesses run asynchronously (`run`) so TUI installs never freeze rendering, and `link` warns rather than refuses on a platform mismatch so cross-platform authoring works.
-35. `findByLongestPluginPrefix` in `plugin-cmd.ts` matches the longest registered plugin id prefix because plugin ids may contain dots. Enabling or disabling a first-party mod writes `builtin-mods.json` directly because built-in mods have no disabled-but-installed state.
-36. `migrateRenamedPlugin` in `plugin-update.ts` copies `config/` and `state/` without overwriting fresh files and unregisters the old id (leaving and reporting the old checkout) so a rename neither loses config nor fires hooks twice. `updatePlugins` calls `listOutdated` after reinstalling so the Settings cache clears without the TUI touching the network.
+33. `makeStagingDir` in `mod-install.ts` stages clones inside the mods root rather than `/tmp`, because `/tmp` is often tmpfs (always on WSL2) where cross-device `rename(2)` fails with `EXDEV`; `moveModTree` still falls back to copy-and-delete. `modConfigDir` is created with mode `0o700` on first creation because `mkdirSync` never changes the mode of an existing directory.
+34. `prepareModInstall` runs every refusal before approval and `commit()` re-reads the manifest after `[[build]]` so a build that edits `rove-mod.toml` voids the approved preview. Subprocesses run asynchronously (`run`) so TUI installs never freeze rendering, and `link` warns rather than refuses on a platform mismatch so cross-platform authoring works.
+35. `findByLongestModPrefix` in `mod-cmd.ts` matches the longest registered mod id prefix because mod ids may contain dots. Enabling or disabling a first-party mod writes `builtin-mods.json` directly because built-in mods have no disabled-but-installed state.
+36. `migrateRenamedMod` in `mod-update.ts` copies `config/` and `state/` without overwriting fresh files and unregisters the old id (leaving and reporting the old checkout) so a rename neither loses config nor fires hooks twice. `updateMods` calls `listOutdated` after reinstalling so the Settings cache clears without the TUI touching the network.
 37. `inboundRefusal` in `api/inbound.ts` judges every forwarded `api.invoke` call against a deny list of verb classes in this machine's own `state.json`, never trusting the hub. Classes are the verb groups plus `land` (`land`, `publish`) and `credentials`, and everything is allowed until denied.
 38. `machine-cmd.ts` probes a host before saving (`add`) so unreachable hosts fail with a specific fix, then runs `ensureForwards` immediately so `rove api list` sees the machine before a TUI opens. `confirmHostKey` prompts interactively on a TTY and prints the trusted fingerprint to stderr in non-interactive runs.
 39. `bashHookReply` in `remote-workspace-cmd.ts` rewrites shell commands through `rx` without a permission decision (leaving approval to the engine's own rules) and returns `""` for commands starting with `rove` (`ROVE_COMMAND`, env assignments allowed ahead) so Rove CLI calls stay on the local daemon and avoid Git Bash path mangling.

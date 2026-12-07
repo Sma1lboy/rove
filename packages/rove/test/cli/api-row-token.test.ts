@@ -29,16 +29,16 @@ describe("row-token", () => {
     expect(lastPayload(c)).not.toHaveProperty("ttlMs")
   })
 
-  it("takes the source from ROVE_PLUGIN_ID, not from a flag", async () => {
+  it("takes the source from ROVE_MOD_ID, not from a flag", async () => {
     const c = client()
-    vi.stubEnv("ROVE_PLUGIN_ID", "examples.row-tokens")
+    vi.stubEnv("ROVE_MOD_ID", "examples.row-tokens")
     await invokeVerb("row-token", ["--task-id", "t1", "--text", "@ana"], { client: c, runtime })
     expect(lastPayload(c)).toMatchObject({ source: "examples.row-tokens" })
   })
 
   it("writes as `cli` from a plain shell", async () => {
     const c = client()
-    vi.stubEnv("ROVE_PLUGIN_ID", undefined)
+    vi.stubEnv("ROVE_MOD_ID", undefined)
     await invokeVerb("row-token", ["--task-id", "t1", "--text", "@ana"], { client: c, runtime })
     expect(lastPayload(c)).toMatchObject({ source: "cli" })
   })

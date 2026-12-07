@@ -1,5 +1,5 @@
-import { ROVE_API_VERSION } from "@sma1lboy/rove-plugin-sdk/contract"
-import type { ApiEnvelope, ApiParams } from "@sma1lboy/rove-plugin-sdk/contract"
+import { ROVE_API_VERSION } from "@sma1lboy/rove-mod-sdk/contract"
+import type { ApiEnvelope, ApiParams } from "@sma1lboy/rove-mod-sdk/contract"
 import { optionalBoolean, optionalString, requireString } from "./handler-validators.ts"
 import type { DaemonRequestHandler } from "./handlers.ts"
 

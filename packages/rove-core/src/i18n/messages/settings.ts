@@ -2,7 +2,7 @@ import { en as appearanceEn, zh as appearanceZh } from "./settings-appearance"
 import { en as autoRoutingEn, zh as autoRoutingZh } from "./settings-auto-routing"
 import { en as devEn, zh as devZh } from "./settings-dev"
 import { en as engineCard, zh as engineCardZh } from "./settings-engines"
-import { en as pluginsEn, zh as pluginsZh } from "./settings-plugins"
+import { en as modsEn, zh as modsZh } from "./settings-mods"
 
 export const en = {
   ...appearanceEn,
@@ -29,7 +29,7 @@ export const en = {
     general: "General",
     engines: "Engines",
     autoRouting: "Auto routing",
-    plugins: "Mods",
+    mods: "Mods",
     marketplace: "Marketplace",
     keys: "Keybindings",
     feedback: "Feedback",
@@ -194,7 +194,7 @@ export const en = {
   },
   ...autoRoutingEn,
   ...engineCard,
-  ...pluginsEn,
+  ...modsEn,
   keybindings: {
     title: "Keybindings",
     hint: "Press enter on a binding, then the key you want. To put it behind the prefix, press the prefix key first. Changes are saved to the file below and apply at once.",
@@ -257,7 +257,7 @@ export const zh: typeof en = {
     general: "通用",
     autoRouting: "自动路由",
     engines: "引擎",
-    plugins: "模组",
+    mods: "模组",
     marketplace: "模组市场",
     keys: "快捷键",
     feedback: "反馈",
@@ -417,7 +417,7 @@ export const zh: typeof en = {
   },
   ...autoRoutingZh,
   ...engineCardZh,
-  ...pluginsZh,
+  ...modsZh,
   keybindings: {
     title: "快捷键",
     hint: "在某一行按 enter，再按你想要的键。想放到 prefix 后面，就先按 prefix 键。改动会写进下面的文件，立即生效。",

@@ -1,4 +1,4 @@
-import type { ApiEnvelope, ApiParams } from "@sma1lboy/rove-plugin-sdk/contract"
+import type { ApiEnvelope, ApiParams } from "@sma1lboy/rove-mod-sdk/contract"
 import type { DaemonRpcClient } from "../client/rpc.ts"
 import type { DaemonOrchestrator, DaemonTask } from "./contracts.ts"
 import { logDaemonError, logDaemonInfo } from "./crash-log.ts"

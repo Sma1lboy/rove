@@ -4,8 +4,8 @@ import { join } from "node:path"
 import { AgentTurnsStore } from "@sma1lboy/rove-daemon/daemon/agent-turns-store"
 import { recordPtyExit } from "@sma1lboy/rove-daemon/daemon/pty-exit-store"
 import { fileFreezeSink, freezeSession } from "@sma1lboy/rove-daemon/daemon/pty-freeze-store"
-import { pluginConfigDir } from "@sma1lboy/rove-daemon/plugins/plugin-paths"
-import { writePluginSettings } from "@sma1lboy/rove-daemon/plugins/settings-env"
+import { modConfigDir } from "@sma1lboy/rove-daemon/mods/mod-paths"
+import { writeModSettings } from "@sma1lboy/rove-daemon/mods/settings-env"
 import { afterEach, describe, expect, it } from "vitest"
 
 const dirs: string[] = []
@@ -57,11 +57,11 @@ describe("stores that hold agent output or credentials are owner-only", () => {
     expect(mode(path)).toBe(0o600)
   })
 
-  it("writes a plugin's settings .env as 0600 inside a 0700 config dir", () => {
-    const home = tmp("rove-modes-plugin-")
-    writePluginSettings("p", { API_KEY: "sk-live-123" }, home)
-    expect(mode(join(pluginConfigDir("p", home), ".env"))).toBe(0o600)
-    expect(mode(pluginConfigDir("p", home))).toBe(0o700)
+  it("writes a mod's settings .env as 0600 inside a 0700 config dir", () => {
+    const home = tmp("rove-modes-mod-")
+    writeModSettings("p", { API_KEY: "sk-live-123" }, home)
+    expect(mode(join(modConfigDir("p", home), ".env"))).toBe(0o600)
+    expect(mode(modConfigDir("p", home))).toBe(0o700)
   })
 
   it("writes agent-turns.json as 0600", async () => {
