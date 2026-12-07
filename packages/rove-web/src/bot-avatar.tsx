@@ -1,6 +1,6 @@
 import { IconCheck, IconDeviceLaptop, IconQuestionMark } from "@tabler/icons-react"
 import type { TaskRow } from "rove-bridge/protocol"
-import { type BotAction, type BotFace, botAvatar, botFaces, botPart } from "./bots.ts"
+import { type BotAction, type BotFace, botAvatar, botFaces, botPart, isRoveBot } from "./bots.ts"
 import { useSelector } from "./store.ts"
 import {
   BOT_FACE,
@@ -11,6 +11,7 @@ import {
   BOT_FACE_ICON,
   BOT_FACE_LAYER,
   BOT_FACE_SHADE,
+  BOT_FACE_UNKNOWN,
   botFaceBadge,
   botFaceHand,
   botFaceMotion,
@@ -30,6 +31,7 @@ export function BotAvatar(props: {
   const face = props.face ?? kept
   const own = face?.images[action]
   if (own) return <img className={className} src={own} alt="" />
+  if (!face && task.id && !isRoveBot(task)) return <span className={`${BOT_FACE_UNKNOWN} ${className}`} />
   const one = face?.images.idle
   const look = face?.look
   if (!one && !look) return <img className={className} src={botAvatar(task, action)} alt="" />
