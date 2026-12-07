@@ -2,7 +2,7 @@ export const en = {
   mods: {
     manage: {
       installLabel: "Install from GitHub",
-      installHint: "A repository with a rove-plugin.toml, or a folder in one: owner/repo/folder.",
+      installHint: "A repository with a rove-mod.toml, or a folder in one: owner/repo/folder.",
       install: "Install",
       installTitle: "Install {spec}?",
       installBody:
@@ -11,7 +11,7 @@ export const en = {
       remove: "Remove",
       removeLinked: "Rove forgets this mod. Its folder stays where it is.",
       removeInstalled: "Rove forgets this mod and deletes the copy it downloaded. Its settings and saved data stay.",
-      unreadable: "Rove cannot read this mod's rove-plugin.toml.",
+      unreadable: "Rove cannot read this mod's rove-mod.toml.",
       tabInstalled: "Installed",
       tabMarket: "Market",
       installed: "Installed",
@@ -25,7 +25,7 @@ export const zh: typeof en = {
   mods: {
     manage: {
       installLabel: "从 GitHub 安装",
-      installHint: "带 rove-plugin.toml 的仓库，或仓库里的一个目录：owner/repo/目录。",
+      installHint: "带 rove-mod.toml 的仓库，或仓库里的一个目录：owner/repo/目录。",
       install: "安装",
       installTitle: "安装 {spec}？",
       installBody:
@@ -34,7 +34,7 @@ export const zh: typeof en = {
       remove: "移除",
       removeLinked: "Rove 不再加载这个模组，它的目录原样保留。",
       removeInstalled: "Rove 不再加载这个模组，并删掉下载的那份副本。它的设置和保存的数据会保留。",
-      unreadable: "Rove 读不了这个模组的 rove-plugin.toml。",
+      unreadable: "Rove 读不了这个模组的 rove-mod.toml。",
       tabInstalled: "已安装",
       tabMarket: "市场",
       installed: "已安装",

@@ -40,9 +40,9 @@ test('a diff touching only a file a package reads from outside its directory run
 })
 
 test('path-filtered suites follow their workflow paths', () => {
-  assert.deepEqual(touchedAreas(['docs/HARNESS.md']), { docs: true, ios: false, pluginWindows: false })
-  assert.deepEqual(touchedAreas(['packages/rove-ios/App.swift', 'packages/rove-daemon/src/plugins/mod-host.ts']), { docs: false, ios: true, pluginWindows: true })
-  assert.deepEqual(touchedAreas(['packages/rove-daemon/src/client/other.ts']), { docs: false, ios: false, pluginWindows: false })
+  assert.deepEqual(touchedAreas(['docs/HARNESS.md']), { docs: true, ios: false, modWindows: false })
+  assert.deepEqual(touchedAreas(['packages/rove-ios/App.swift', 'packages/rove-daemon/src/mods/mod-host.ts']), { docs: false, ios: true, modWindows: true })
+  assert.deepEqual(touchedAreas(['packages/rove-daemon/src/client/other.ts']), { docs: false, ios: false, modWindows: false })
 })
 
 test('published-package source needs an added changeset', () => {
@@ -92,7 +92,7 @@ test('an added changeset needs leading client tags; empty ones and pending ones 
 test('sdkNeedsBuild skips rebuild only when every src .ts has fresher .js and .d.ts in dist', () => {
   const dir = mkdtempSync(join(tmpdir(), 'rove-sdk-fresh-'))
   try {
-    const sdk = join(dir, 'packages', 'rove-plugin-sdk')
+    const sdk = join(dir, 'packages', 'rove-mod-sdk')
     mkdirSync(join(sdk, 'src'), { recursive: true })
     writeFileSync(join(sdk, 'src', 'index.ts'), 'export const a = 1\n')
     assert.equal(sdkNeedsBuild(dir), true)
@@ -119,7 +119,7 @@ test('sdkNeedsBuild skips rebuild only when every src .ts has fresher .js and .d
 
 test('stripSdkBuildPrefix removes the leading sdk build so pre-pr runs it once without racing', () => {
   assert.deepEqual(
-    stripSdkBuildPrefix('bun --filter @sma1lboy/rove-plugin-sdk build && bun --filter @sma1lboy/rove build'),
+    stripSdkBuildPrefix('bun --filter @sma1lboy/rove-mod-sdk build && bun --filter @sma1lboy/rove build'),
     ['--filter', '@sma1lboy/rove', 'build'],
   )
   assert.deepEqual(

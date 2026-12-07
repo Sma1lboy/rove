@@ -1,4 +1,4 @@
-import { requireBuiltinMod } from "../plugins/builtin-mods.ts"
+import { requireBuiltinMod } from "../mods/builtin-mods.ts"
 import { requireString } from "./handler-validators.ts"
 import type { DaemonHandlerContext, DaemonRequestHandler } from "./handlers.ts"
 import type { RepoIssues } from "./issues-store.ts"
@@ -38,7 +38,7 @@ export const ISSUE_HANDLERS: readonly DaemonRequestHandler[] = [
       }
       const state = await ctx.issues.mutate(repoRoot, payload.op)
       publishIssueSnapshot(ctx, state)
-      ctx.plugins?.handleUiReport({
+      ctx.mods?.handleUiReport({
         kind: "issue.changed",
         detail: {
           repo: repoRoot,

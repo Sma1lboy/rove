@@ -125,7 +125,7 @@ describe("who a report about an aliased PTY speaks for", () => {
     const path = join(dir, "pty-exits.json")
     const stop = startPtyExitWatch({
       path,
-      plugins: () => ({ handleUiReport: () => {} }),
+      mods: () => ({ handleUiReport: () => {} }),
       activity,
       ownerOf: (taskId, tabId, at) => r.keeper.ownerOf(taskId, tabId, at),
     })

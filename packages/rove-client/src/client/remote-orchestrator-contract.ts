@@ -13,7 +13,7 @@ import type {
 } from "@sma1lboy/rove-daemon/daemon/protocol"
 import type { RowStatusPayload } from "@sma1lboy/rove-daemon/daemon/row-status-store"
 import type { TabsChangedPayload } from "@sma1lboy/rove-daemon/daemon/tabs-store"
-import type { ModPaneView } from "@sma1lboy/rove-daemon/plugins/mod-tree"
+import type { ModPaneView } from "@sma1lboy/rove-daemon/mods/mod-tree"
 import type {
   ActiveGate,
   AttentionInboxItem,

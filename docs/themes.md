@@ -82,4 +82,4 @@ rove theme remove darkside                             # remove a user theme or 
 
 - [Configuration](CONFIGURATION.md)
 - [Web client](WEB.md)
-- [Plugin authoring](PLUGIN-AUTHORING.md)
+- [Mod authoring](MOD-AUTHORING.md)

@@ -26,7 +26,7 @@ export const LINT_PREFIXES = [
   "packages/rove-core/",
   "packages/rove-client/",
   "packages/rove-api/",
-  "packages/rove-plugin-sdk/",
+  "packages/rove-mod-sdk/",
   "packages/rove-bridge/",
   "packages/rove-weixin/",
   "packages/rove-lark/",

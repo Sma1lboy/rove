@@ -76,7 +76,7 @@
     "knip": "knip-bun",
     "check:preview-deps": "bun run scripts/check-preview-deps.ts",
     "prepublishOnly": "bun run typecheck && bun run build",
-    "plugin-sandbox": "bun run scripts/plugin-sandbox.ts"
+    "mod-sandbox": "bun run scripts/mod-sandbox.ts"
   },
   "//": "biome.json + bunfig.toml live at the monorepo root since they apply repo-wide; bun.lock also lives at root (workspace-shared).",
   "dependencies": {

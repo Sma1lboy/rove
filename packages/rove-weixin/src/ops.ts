@@ -2,7 +2,7 @@ import { invokeVerb } from "@sma1lboy/rove-api/cli/api-cmd.ts"
 import { loadContext } from "@sma1lboy/rove-api/cli/api/handlers-context.ts"
 import { defaultApiRuntime } from "@sma1lboy/rove-api/cli/api/runtime.ts"
 import type { DaemonRpc } from "@sma1lboy/rove-core/client/daemon-session.ts"
-import { ensurePluginEnginesLoaded } from "@sma1lboy/rove-core/engine/plugin-engines.ts"
+import { ensureModEnginesLoaded } from "@sma1lboy/rove-core/engine/mod-engines.ts"
 import { getSavedRepos } from "@sma1lboy/rove-core/state/repos.ts"
 import type { Automation, AutomationRun, Gate } from "@sma1lboy/rove-daemon/daemon/contracts"
 import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/protocol"
@@ -105,7 +105,7 @@ export function createRoveOps(client: DaemonRpc): RoveOps {
     },
 
     add: async (repo, prompt) => {
-      ensurePluginEnginesLoaded()
+      ensureModEnginesLoaded()
       const result = await invokeVerb("add", ["--repo", repo, "--prompt", prompt], { client })
       const taskId = stringField(result, "taskId")
       if (!taskId) throw new Error("add returned no task id")

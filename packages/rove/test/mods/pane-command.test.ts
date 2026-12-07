@@ -1,0 +1,75 @@
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
+import { tmpdir } from "node:os"
+import { join } from "node:path"
+import { resolveSessionShell } from "@sma1lboy/rove-daemon/daemon/platform-shell"
+import { buildPaneArgv, listPaneLaunches } from "@sma1lboy/rove-daemon/mods/pane-command"
+import { saveModRegistry } from "@sma1lboy/rove-daemon/mods/registry"
+import { afterEach, describe, expect, it } from "vitest"
+
+const dirs: string[] = []
+function tmp(prefix: string): string {
+  const dir = mkdtempSync(join(tmpdir(), prefix))
+  dirs.push(dir)
+  return dir
+}
+afterEach(() => {
+  for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true })
+})
+
+const OPTS = { socketPath: "/tmp/x.sock", binPath: "rove" }
+
+describe("buildPaneArgv", () => {
+  it("wraps the command in the login shell's -ilc with the env contract and root expansion", () => {
+    const argv = buildPaneArgv(
+      "p.id",
+      "/plug/root",
+      { id: "b", title: "B", placement: "split", command: ["sh", "$ROVE_MOD_ROOT/run.sh", "it's"] },
+      OPTS,
+    )
+    expect(argv.slice(0, 2)).toEqual([resolveSessionShell(), "-ilc"])
+    const script = argv[2] as string
+    expect(script.startsWith("exec env ")).toBe(true)
+    const fragments = [
+      "'ROVE_MOD_ID=p.id'",
+      "'ROVE_MOD_ROOT=/plug/root'",
+      "'ROVE_SOCKET_PATH=/tmp/x.sock'",
+      "'ROVE_BIN_PATH=rove'",
+      "'ROVE_MOD_ENTRYPOINT_ID=b'",
+      "'/plug/root/run.sh'",
+      "'it'\\''s'",
+    ]
+    expect(fragments.filter((frag) => !script.includes(frag))).toEqual([])
+  })
+
+  it("injects the task id so a pane can name its own task", () => {
+    const pane = { id: "b", title: "B", placement: "split" as const, command: ["run"] }
+    const script = buildPaneArgv("p.id", "/plug/root", pane, { ...OPTS, taskId: "01TASK" })[2] as string
+    expect(script).toContain("'ROVE_MOD_TASK_ID=01TASK'")
+    expect(buildPaneArgv("p.id", "/plug/root", pane, OPTS)[2] as string).not.toContain("MOD_TASK_ID")
+  })
+})
+
+describe("listPaneLaunches", () => {
+  it("lists panes of enabled mods only, launch-ready", () => {
+    const home = tmp("rove-pane-home-")
+    const root = tmp("rove-pane-root-")
+    writeFileSync(
+      join(root, "rove-mod.toml"),
+      'id = "p"\nname = "P"\nversion = "1.0.0"\nmin_rove_version = "0.1.0"\n[[panes]]\nid = "git"\ntitle = "lazygit"\ncommand = ["lazygit"]',
+    )
+    mkdirSync(join(home, ".rove"), { recursive: true })
+    saveModRegistry(
+      {
+        mods: [
+          { id: "p", source: { kind: "link" }, root, enabled: true, version: "1.0.0", installedAt: 1 },
+          { id: "off", source: { kind: "link" }, root, enabled: false, version: "1.0.0", installedAt: 1 },
+        ],
+      },
+      home,
+    )
+    const launches = listPaneLaunches({ ...OPTS, homeDir: home })
+    expect(launches).toHaveLength(1)
+    expect(launches[0]).toMatchObject({ modId: "p", paneId: "git", title: "lazygit", placement: "split" })
+    expect(launches[0]?.argv[0]).toBe(resolveSessionShell())
+  })
+})

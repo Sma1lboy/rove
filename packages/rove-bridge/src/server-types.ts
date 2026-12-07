@@ -1,5 +1,5 @@
 import type { ApiEnvelope, ApiParams } from "@sma1lboy/rove-daemon/daemon/protocol"
-import type { ModPaneView } from "@sma1lboy/rove-daemon/plugins/mod-tree"
+import type { ModPaneView } from "@sma1lboy/rove-daemon/mods/mod-tree"
 import type { AccessVerifier } from "./cf-access.ts"
 import type { CredentialSockets } from "./credential-sockets.ts"
 import type { DispatchFeed } from "./dispatch-feed.ts"

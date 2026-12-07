@@ -5,7 +5,7 @@
 
 ## Context
 
-`packages/rove-core/src/engine/claude-code-local/` and `packages/rove-core/src/engine/codex-local/` implement Rove's local adapters for Claude Code and Codex. These rules were comments in that code until ADR 0004 moved them here. High-level hook tables, trust store paths, and quota summaries live in [`docs/ENGINES.md`](../ENGINES.md), [`docs/design/engine-internals.md`](../design/engine-internals.md), and [`docs/design/plugin-events.md`](../design/plugin-events.md); remote-workspace CLI hook replies live in [ADR 0013](./0013-cli-entry-points.md).
+`packages/rove-core/src/engine/claude-code-local/` and `packages/rove-core/src/engine/codex-local/` implement Rove's local adapters for Claude Code and Codex. These rules were comments in that code until ADR 0004 moved them here. High-level hook tables, trust store paths, and quota summaries live in [`docs/ENGINES.md`](../ENGINES.md), [`docs/design/engine-internals.md`](../design/engine-internals.md), and [`docs/design/mod-events.md`](../design/mod-events.md); remote-workspace CLI hook replies live in [ADR 0013](./0013-cli-entry-points.md).
 
 ## Decision
 

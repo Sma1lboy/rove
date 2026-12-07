@@ -69,7 +69,7 @@ export const UI_HANDLERS: readonly DaemonRequestHandler[] = [
             : { reason: outcome.outcome === "no-session" ? "broadcast" : outcome.outcome }),
         })
       }
-      ctx.plugins?.handleUiReport({
+      ctx.mods?.handleUiReport({
         kind: "message.delivered",
         taskId,
         detail: {
@@ -112,8 +112,8 @@ export const UI_HANDLERS: readonly DaemonRequestHandler[] = [
           ctx.graphics?.clearTab(taskId, closedTabId)
         }
       }
-      ctx.plugins?.handleUiReport({
-        kind: kind as import("../plugins/manifest.ts").PluginEventName,
+      ctx.mods?.handleUiReport({
+        kind: kind as import("../mods/manifest.ts").ModEventName,
         ...(taskId ? { taskId } : {}),
         ...(eventDetail ? { detail: eventDetail } : {}),
       })
@@ -164,22 +164,22 @@ export const UI_HANDLERS: readonly DaemonRequestHandler[] = [
   {
     name: "mod.press",
     async handle(payload, ctx) {
-      const plugin = requireString(payload, "plugin")
+      const mod = requireString(payload, "plugin")
       const pane = requireString(payload, "pane")
       const key = requireString(payload, "key")
-      const outcome = ctx.plugins?.pressMod(plugin, pane, key) ?? "no-mod"
+      const outcome = ctx.mods?.pressMod(mod, pane, key) ?? "no-mod"
       return outcome === "sent" ? { ok: true } : { ok: false, reason: outcome }
     },
   },
   {
     name: "mod.submit",
     async handle(payload, ctx) {
-      const plugin = requireString(payload, "plugin")
+      const mod = requireString(payload, "plugin")
       const pane = requireString(payload, "pane")
       const key = requireString(payload, "key")
       const value = (payload as { value?: unknown }).value
       if (typeof value !== "string") throw new Error("value must be a string")
-      const outcome = ctx.plugins?.submitMod(plugin, pane, key, value) ?? "no-mod"
+      const outcome = ctx.mods?.submitMod(mod, pane, key, value) ?? "no-mod"
       return outcome === "sent" ? { ok: true } : { ok: false, reason: outcome }
     },
   },
@@ -304,7 +304,7 @@ export const UI_HANDLERS: readonly DaemonRequestHandler[] = [
           ?.append(author.repo, { at: new Date().toISOString(), text, taskId, author: label })
           .then(() => true)
           .catch(() => false)) ?? false
-      ctx.plugins?.handleUiReport({
+      ctx.mods?.handleUiReport({
         kind: "note.filed",
         taskId,
         detail: {

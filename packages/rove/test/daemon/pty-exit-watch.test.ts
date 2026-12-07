@@ -41,7 +41,7 @@ describe("startPtyExitWatch", () => {
     const reports: { kind: string; taskId?: string; detail?: Record<string, unknown> }[] = []
     const stop = startPtyExitWatch({
       path,
-      plugins: () => ({ handleUiReport: (r) => reports.push(r) }),
+      mods: () => ({ handleUiReport: (r) => reports.push(r) }),
     })
     try {
       recordPtyExit(exitInfo("task-9::tab-3", "2026-01-02T00:00:00.000Z"), path)
@@ -77,7 +77,7 @@ describe("startPtyExitWatch", () => {
     const deaths: string[] = []
     const stop = startPtyExitWatch({
       path,
-      plugins: () => ({ handleUiReport: (r) => reports.push(r) }),
+      mods: () => ({ handleUiReport: (r) => reports.push(r) }),
       activity: { recordEngineDeath: (taskId, tabId) => void deaths.push(`${taskId}::${tabId}`) },
     })
     try {
@@ -101,7 +101,7 @@ describe("startPtyExitWatch", () => {
     writeFileSync(path, "{not json", "utf8")
 
     const reports: { kind: string }[] = []
-    const stop = startPtyExitWatch({ path, plugins: () => ({ handleUiReport: (r) => reports.push(r) }) })
+    const stop = startPtyExitWatch({ path, mods: () => ({ handleUiReport: (r) => reports.push(r) }) })
     try {
       recordPtyExit(exitInfo("old-task::tab-1", "2026-01-01T00:00:00.000Z"), path)
       settle()
@@ -126,7 +126,7 @@ describe("startPtyExitWatch → activity registry", () => {
     const activity = new DaemonActivityRegistry(bus)
     const stop = startPtyExitWatch({
       path,
-      plugins: () => ({ handleUiReport: () => {} }),
+      mods: () => ({ handleUiReport: () => {} }),
       activity,
     })
     try {
@@ -160,7 +160,7 @@ describe("startPtyExitWatch → activity registry", () => {
     const activity = new DaemonActivityRegistry(bus)
     const stop = startPtyExitWatch({
       path,
-      plugins: () => ({ handleUiReport: () => {} }),
+      mods: () => ({ handleUiReport: () => {} }),
       activity,
     })
     try {
@@ -190,7 +190,7 @@ describe("startPtyExitWatch: a quit is not a death", () => {
     const inboxed: string[] = []
     const stop = startPtyExitWatch({
       path,
-      plugins: () => ({ handleUiReport: () => {} }),
+      mods: () => ({ handleUiReport: () => {} }),
       activity,
       inbox: { recordEngineDeath: async (taskId) => void inboxed.push(taskId) },
     })
@@ -225,7 +225,7 @@ describe("startPtyExitWatch with engine-layer records", () => {
   it("fires an engine death exactly once, however many sweeps follow", () => {
     const path = join(tmp(), "pty-exits.json")
     const reports: { detail?: Record<string, unknown> }[] = []
-    const stop = startPtyExitWatch({ path, plugins: () => ({ handleUiReport: (r) => reports.push(r) }) })
+    const stop = startPtyExitWatch({ path, mods: () => ({ handleUiReport: (r) => reports.push(r) }) })
     try {
       recordEngineExit(
         { key: "task-1::tab-1", pid: 7, at: "2026-02-01T00:00:00.000Z", tail: "quota exhausted\n", vendor: "claude" },

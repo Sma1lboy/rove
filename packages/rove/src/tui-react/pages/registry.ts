@@ -23,7 +23,7 @@ export interface PageEntry {
   readonly order: number
   readonly action?: PageAction
   readonly component: PageComponent
-  readonly pluginId?: string
+  readonly modId?: string
 }
 
 const sources = createStateCell<ReadonlyMap<string, readonly PageEntry[]>>(new Map(), "pages")

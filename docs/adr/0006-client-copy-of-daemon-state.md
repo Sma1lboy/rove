@@ -34,7 +34,7 @@
 
 14. A malformed payload is dropped and logged, and the previous value stays. For `usage.context` and `usage.snapshot` one bad field drops the whole payload; nothing is coerced.
 15. The Inbox and gates are filtered per item: one row this build cannot read costs only that row. If every item is unreadable the previous snapshot stays; an empty Inbox arrives as `items: []`.
-16. Plugin-published channels (`task.tokens`, `mod.ui`) are checked field by field. Their publishers are third parties.
+16. Mod-published channels (`task.tokens`, `mod.ui`) are checked field by field. Their publishers are third parties.
 17. The daemon replays every channel on reconnect. A map channel writes its cell only when the value changed, so a replay does not re-render every reader. Adding a map channel is one row in `remote-orchestrator-map-events.ts`.
 18. `tabs.changed` reaches listeners one event at a time and is never coalesced like the state cells, so two quick changes both land.
 19. `graphics.write` is written straight to fd 1 by a gui and nowhere by a pane. It is not stored, because a stored picture would replay on every reconnect, and it is skipped when stdout is not a TTY.

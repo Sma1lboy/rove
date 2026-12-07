@@ -1,4 +1,4 @@
-import type { PluginHost } from "../plugins/runtime.ts"
+import type { ModRuntime } from "../mods/runtime.ts"
 import type { ObservedLanguage } from "../prompts/observed-language.ts"
 import type { TaskActivityState } from "./attention-contracts.ts"
 import type { DispatchRunnability } from "./automation-dispatch.ts"
@@ -59,7 +59,7 @@ export async function scheduleQuotaResume(
   cache: QuotaUsageCache,
   taskId: string,
   now: () => number = Date.now,
-  plugins?: () => Pick<PluginHost, "handleUiReport"> | null,
+  mods?: () => Pick<ModRuntime, "handleUiReport"> | null,
 ): Promise<void> {
   const task = orch.getTask(taskId)
   if (!task || !task.worktreePath || task.deletion) return
@@ -74,7 +74,7 @@ export async function scheduleQuotaResume(
     requestedAt: new Date(now()).toISOString(),
   })
   logDaemonInfo("quota-resume", `armed task=${taskId} resumeAt=${resumeAt}`)
-  plugins?.()?.handleUiReport({
+  mods?.()?.handleUiReport({
     kind: "quota.exhausted",
     taskId,
     detail: { vendor: task.vendor ?? runtime.defaultTaskVendor, resumeAt },
@@ -86,7 +86,7 @@ export async function resumeQuotaTask(
   runtime: DaemonRuntimeAdapter,
   task: DaemonTask,
   claims: InflightClaims,
-  plugins?: () => Pick<PluginHost, "handleUiReport"> | null,
+  mods?: () => Pick<ModRuntime, "handleUiReport"> | null,
   runnability?: Pick<DispatchRunnability, "check">,
 ): Promise<QuotaResumeOutcome> {
   if (claims.isClaimed(task.id, null)) return { taskId: task.id, status: "declined", reason: "busy" }
@@ -111,7 +111,7 @@ export async function resumeQuotaTask(
       quotaResumeContinuePrompt(task.observedLanguage),
     )
     logDaemonInfo("quota-resume", `resume task=${task.id} delivered=${delivered}`)
-    plugins?.()?.handleUiReport({ kind: "quota.resumed", taskId: task.id, detail: { delivered } })
+    mods?.()?.handleUiReport({ kind: "quota.resumed", taskId: task.id, detail: { delivered } })
     return { taskId: task.id, status: delivered ? "resumed" : "not-delivered" }
   } finally {
     claims.release(claimId, delivered)
@@ -123,7 +123,7 @@ export function startQuotaResumeRunner(
   runtime: DaemonRuntimeAdapter,
   tickMs: number = DEFAULT_QUOTA_RESUME_TICK_MS,
   now: () => number = Date.now,
-  plugins?: () => Pick<PluginHost, "handleUiReport"> | null,
+  mods?: () => Pick<ModRuntime, "handleUiReport"> | null,
   runnability?: DispatchRunnability,
   claims: InflightClaims = new InflightClaims(),
 ): ReturnType<typeof startTicker> {
@@ -132,7 +132,7 @@ export function startQuotaResumeRunner(
     tickMs,
     run: async () => {
       for (const task of dueQuotaResumes(orch.listTasks(), now())) {
-        await resumeQuotaTask(orch, runtime, task, claims, plugins, runnability).catch((err) =>
+        await resumeQuotaTask(orch, runtime, task, claims, mods, runnability).catch((err) =>
           logDaemonError("quota-resume", err),
         )
       }

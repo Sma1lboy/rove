@@ -2,8 +2,8 @@ import { mkdir } from "node:fs/promises"
 import { type Server, createServer } from "node:net"
 import { dirname } from "node:path"
 import { ptyHostHasLiveSessions, sweepPtyHostSessions } from "../client/pty-process.ts"
-import { tightenInstalledPluginPermissions } from "../plugins/permissions.ts"
-import { maybeStartPluginHost } from "../plugins/runtime.ts"
+import { tightenInstalledModPermissions } from "../mods/permissions.ts"
+import { maybeStartModRuntime } from "../mods/runtime.ts"
 import { warmRepoIds } from "../repo-id.ts"
 import { createActivityObserverIo } from "./activity-observer-io.ts"
 import type { CellPixelSize } from "./channels-events.ts"
@@ -179,7 +179,7 @@ async function startOwnedServer(
   await ensureOwnerOnlyStateDir(homeDir)
   if (!isWindowsPipePath(socketPath)) await mkdir(dirname(socketPath), { recursive: true })
   await mkdir(dirname(pidPath), { recursive: true })
-  tightenInstalledPluginPermissions(options.homeDir)
+  tightenInstalledModPermissions(options.homeDir)
 
   const server: Server = createServer((socket) => {
     const client: ClientState = {
@@ -287,7 +287,7 @@ async function startOwnedServer(
       store: automations,
       deliveryDeps,
       link: () => selfLink,
-      plugins: () => pluginHost,
+      mods: () => modRuntime,
       inbox,
       gates,
       runnability,
@@ -301,17 +301,17 @@ async function startOwnedServer(
 
   resources.defer(stopCollectors)
 
-  const pluginHost = maybeStartPluginHost(bus, options, socketPath, (line) => logDaemonInfo("plugin-host", line))
-  resources.defer(() => pluginHost?.stop())
-  const stopPtyExitWatch = pluginHost
+  const modRuntime = maybeStartModRuntime(bus, options, socketPath, (line) => logDaemonInfo("mod-runtime", line))
+  resources.defer(() => modRuntime?.stop())
+  const stopPtyExitWatch = modRuntime
     ? startPtyExitWatch({
         ...(options.homeDir ? { homeDir: options.homeDir } : {}),
-        plugins: () => pluginHost,
+        mods: () => modRuntime,
         activity,
         inbox,
         deliveries: deliveryDeps,
         ownerOf,
-        log: (line) => logDaemonInfo("plugin-host", line),
+        log: (line) => logDaemonInfo("mod-runtime", line),
       })
     : () => {}
 
@@ -362,7 +362,7 @@ async function startOwnedServer(
       rowStatus,
       selfLink,
       promptQueue,
-      ...(pluginHost ? { plugins: pluginHost } : {}),
+      ...(modRuntime ? { mods: modRuntime } : {}),
       prompts,
       tabCloses,
       graphics,

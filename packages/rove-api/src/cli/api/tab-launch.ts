@@ -7,8 +7,8 @@ import { type TerminalTab, findEditorTab } from "@sma1lboy/rove-core/tabs/termin
 import { readPersistedTerminalDefaultColors } from "@sma1lboy/rove-core/theme/terminal-colors.ts"
 import { defaultDaemonSocketPath } from "@sma1lboy/rove-daemon/daemon/paths"
 import type { PtyOpenResult } from "@sma1lboy/rove-daemon/daemon/protocol"
+import { type PaneLaunch, listPaneLaunches } from "@sma1lboy/rove-daemon/mods/pane-command"
 import { pathWithin } from "@sma1lboy/rove-daemon/path-identity"
-import { type PaneLaunch, listPaneLaunches } from "@sma1lboy/rove-daemon/plugins/pane-command"
 import { ensureHostFor, sessionFailed } from "./session-failed.ts"
 import { collision, createdFresh } from "./tab-new.ts"
 import type { SplitOutcome } from "./tab-split.ts"
@@ -145,10 +145,10 @@ async function launchEditor(client: TabsRpc, spec: Extract<LaunchSpec, { kind: "
 
 export function findPane(taskId: string, pane: string): PaneLaunch {
   const launches = listPaneLaunches({ socketPath: defaultDaemonSocketPath(), binPath: ROVE_PRODUCT_NAME, taskId })
-  const found = launches.find((p) => `${p.pluginId}.${p.paneId}` === pane)
+  const found = launches.find((p) => `${p.modId}.${p.paneId}` === pane)
   if (!found) {
-    throw new ApiError(`no enabled plugin pane named ${pane}`, "PANE_NOT_FOUND", {
-      hint: "panes of enabled plugins only; `rove plugin list` shows what is installed",
+    throw new ApiError(`no enabled mod pane named ${pane}`, "PANE_NOT_FOUND", {
+      hint: "panes of enabled mods only; `rove mod list` shows what is installed",
     })
   }
   return found

@@ -5,7 +5,7 @@ import { describe, expect, test } from "vitest"
 import { API_SRC, CLIENT_SRC, CORE_SRC } from "../core-package.ts"
 
 const SRC = fileURLToPath(new URL("../../src", import.meta.url))
-const UI_DIRS = ["tui", "tui-react", "bundled-plugins"]
+const UI_DIRS = ["tui", "tui-react", "bundled-mods"]
 const UI_ROOTS = ["tui", "tui-react"].map((dir) => join(SRC, dir))
 
 const SPEC = /(?:from|import\()\s*["']([^"']+)["']/g

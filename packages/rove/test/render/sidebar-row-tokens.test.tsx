@@ -45,7 +45,7 @@ async function render(
   return await frame()
 }
 
-test("a plugin's row token reaches the cells beside the branch", async () => {
+test("a mod's row token reaches the cells beside the branch", async () => {
   const tokens = new Map([
     ["claimed", [{ source: "examples.row-tokens", key: "claim", text: "@ana", expiresAt: NOW + 600_000 }]],
   ])

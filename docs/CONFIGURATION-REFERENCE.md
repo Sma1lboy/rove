@@ -236,14 +236,14 @@ Press `t` in the TUI sidebar to cycle sort order (`default` manual, `recent` new
 
 ## First-party mods
 
-Kanban and Issues ship with Rove, both off by default. Install them from the **Mods** page in the web/desktop sidebar, TUI **Settings → Plugins**, or the CLI:
+Kanban and Issues ship with Rove, both off by default. Install them from the **Mods** page in the web/desktop sidebar, TUI **Settings → Mods**, or the CLI:
 
 ```bash
-rove plugin install kanban
-rove plugin install issues
+rove mod install kanban
+rove mod install issues
 ```
 
-Installed ids live in `~/.rove/builtin-mods.json`. Uninstalling keeps your issue store on disk. See [Plugin authoring](./PLUGIN-MODS.md).
+Installed ids live in `~/.rove/builtin-mods.json`. Uninstalling keeps your issue store on disk. See [Mod authoring](./MOD-AUTHORING.md).
 
 ## Provider gateway
 

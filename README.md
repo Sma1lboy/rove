@@ -43,7 +43,7 @@ Press `n` to create your first task. You need git and at least one agent CLI on 
 ## What you get
 
 <p align="center">
-  <img src="docs/assets/brand/promo-engines.png" alt="Any agent CLI. Pick one per task. Built in: Claude Code, Codex, GitHub Copilot, Kimi Code, Pi, OMP, IBM Bob. From the catalog, when the CLI is on your PATH: Gemini CLI, OpenCode, Cursor Agent, Grok CLI, Droid, Amp, Devin, Qoder CLI, Cline, Kiro CLI, Maki, Antigravity, Hermes, Kilo, MastraCode. Yours: any command you register, or an engine from a plugin." />
+  <img src="docs/assets/brand/promo-engines.png" alt="Any agent CLI. Pick one per task. Built in: Claude Code, Codex, GitHub Copilot, Kimi Code, Pi, OMP, IBM Bob. From the catalog, when the CLI is on your PATH: Gemini CLI, OpenCode, Cursor Agent, Grok CLI, Droid, Amp, Devin, Qoder CLI, Cline, Kiro CLI, Maki, Antigravity, Hermes, Kilo, MastraCode. Yours: any command you register, or an engine from a mod." />
 </p>
 
 - **A worktree and branch per task.** A refactor, a bug fix and a review run at the same time without overwriting each other's files ([Concepts](./docs/CONCEPTS.md)).
@@ -51,7 +51,7 @@ Press `n` to create your first task. You need git and at least one agent CLI on 
 - **Sessions that outlive the terminal.** Quit the TUI or drop SSH, then reattach. The agents keep working on the host ([Sessions](./docs/SESSIONS.md)).
 - **Review and follow-up.** Diff views with inline notes that go back as one prompt, an Inbox of agents waiting for you, and a PR from a finished task ([TUI guide](./docs/TUI.md)).
 - **Read the conversation, not just the terminal.** In the browser, desktop app and phone, Chat shows a session as messages, with its tool calls folded, and you can answer it from there ([Web](./docs/WEB.md)).
-- **A board for the work ahead.** Kanban keeps issues per project and starts a session from a card; an agent can file and move cards with `rove api issue-*`. Install it with `rove plugin install kanban` ([Work tracking](./docs/WORK-TRACKING.md)).
+- **A board for the work ahead.** Kanban keeps issues per project and starts a session from a card; an agent can file and move cards with `rove api issue-*`. Install it with `rove mod install kanban` ([Work tracking](./docs/WORK-TRACKING.md)).
 - **Unattended work.** A prompt on a schedule, or when CI fails or a review is requested ([Routines](./docs/ROUTINES.md)).
 - **Every computer you code on.** Register a second machine over SSH and its sessions show up in the same sidebar ([Machines](./docs/MACHINES.md)).
 - **Your colours.** Themes for the TUI and the web, from one JSON file up to a package with its own layout ([Themes](./docs/themes.md)).
@@ -97,20 +97,20 @@ rove api land --task-id <id>
 
 `rove skill install` teaches a coding agent to drive that loop. Every verb, flag and exit code is in the [Agent API reference](https://docs.rove.run/rove/api).
 
-## Plugins
+## Mods
 
 <p align="center">
-  <img src="docs/assets/brand/promo-plugins.jpg" alt="Make it yours: you ask your agent for a board of a repo's issues and PRs, and Rove shows the GitHub Flow mod it wrote, four columns of cards by the step each is at." />
+  <img src="docs/assets/brand/promo-mods.jpg" alt="Make it yours: you ask your agent for a board of a repo's issues and PRs, and Rove shows the GitHub Flow mod it wrote, four columns of cards by the step each is at." />
 </p>
 
-A plugin is a directory with a `rove-plugin.toml` manifest and commands in any language. It can add panes, react to events, register commands and settings, contribute engines, and ship a mod: one process whose pane the TUI and the browser both draw.
+A mod is a directory with a `rove-mod.toml` manifest and commands in any language. It can add panes, react to events, register commands and settings, contribute engines, and run a process: a long-lived program whose pane the TUI and the browser both draw.
 
 ```bash
-rove plugin search
-rove plugin install owner/repo
+rove mod search
+rove mod install owner/repo
 ```
 
-The catalog is also on [rove.run/plugins](https://rove.run/plugins). To write one, see [plugin authoring](./docs/PLUGIN-AUTHORING.md).
+The catalog is also on [rove.run/mods](https://rove.run/mods). To write one, see [mod authoring](./docs/MOD-AUTHORING.md).
 
 ## Help and development
 

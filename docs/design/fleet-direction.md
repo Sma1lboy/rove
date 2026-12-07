@@ -118,7 +118,7 @@ model makes it redundant.
 - **One contract (done).** The `rove api` verb registry is the contract, run
   by one executor (`src/cli/api/invoke.ts`) over three transports: the CLI,
   the daemon's `api.invoke` request and the bridge's `api.invoke` op. One
-  `ROVE_API_VERSION` (`rove-plugin-sdk/src/contract.ts`) is reported by
+  `ROVE_API_VERSION` (`rove-mod-sdk/src/contract.ts`) is reported by
   `schema`, both `hello`s and every envelope ([`API.md`](../API.md#one-contract-three-transports)).
   The daemon's granular RPCs (protocol v5) stay as internal plumbing, and the
   bridge's older per-op wrappers stay for the shipped phone apps.
@@ -129,8 +129,8 @@ model makes it redundant.
   `NOT_YET_SUPPORTED_REMOTE`.
 - **Events.** `watch` streams engine-state transitions only. Its own header
   calls it "deliberately not a general event bus". There are no sequence
-  numbers and no replay (`daemon.md` D4, deferred). The plugin event
-  vocabulary (`rove-plugin-sdk/src/contract.ts`) names what the brief lists:
+  numbers and no replay (`daemon.md` D4, deferred). The mod event
+  vocabulary (`rove-mod-sdk/src/contract.ts`) names what the brief lists:
 
   | Brief event | Existing event |
   |---|---|
@@ -159,7 +159,7 @@ Neutrality already ships:
 
 - 7 built-in full adapters (`src/types/vendor.ts`)
 - 12 contrib screen-scraped engines (`engine/contrib-engines.ts`)
-- user and plugin engines
+- user and mod engines
 
 Gemini is contrib-only: it has no history and no usage. The race primitive
 also exists: `add --count N`, `--agents claude:2,codex:1`, `collect --group`,
@@ -168,16 +168,16 @@ review only needs the judge.
 
 ## Shrinking the surface
 
-Plugins can now contribute React pages (`[[pages]]`, [`plugins.md`](./plugins.md)),
+Mods can now contribute React pages (`[[pages]]`, [`mods.md`](./mods.md)),
 rendered in the content pane on the TUI's own React through a versioned
-host API. **Kanban and Issues have moved out of core** into built-in plugins
-(`src/bundled-plugins/`) that use only that API and can be turned off in
-Settings → Plugins. The board logic and copy they share with `rove --web`
+host API. **Kanban and Issues have moved out of core** into built-in mods
+(`src/bundled-mods/`) that use only that API and can be turned off in
+Settings → Mods. The board logic and copy they share with `rove --web`
 stay in core.
 
 | Feature | Size | Coupling | Recommendation |
 |---|---|---|---|
-| Kanban, Issues | ~1.2k + ~0.3k lines of page UI | **Done**: built-in plugins behind the page host API | The issue store is this repo's own backlog ([`WORK-TRACKING.md`](../WORK-TRACKING.md)), so it stays in the daemon. |
+| Kanban, Issues | ~1.2k + ~0.3k lines of page UI | **Done**: built-in mods behind the page host API | The issue store is this repo's own backlog ([`WORK-TRACKING.md`](../WORK-TRACKING.md)), so it stays in the daemon. |
 | Routines | ~2k daemon + ~2.4k UI/CLI | Imported by daemon collectors, handlers and contracts; one of the daemon's idle-stop holds | Scheduled dispatch is arguably core to a dispatch layer. Keep the daemon scheduler and move only the page. |
 | Themes | ~1.7k | Theme context used across ~110 files; user themes already load as data | Keep in core. Moving it buys nothing. |
 | Web/bridge, weixin | ~19k, ~1.4k | Already separate, lazy-loaded packages | Nothing to move. |
@@ -217,13 +217,13 @@ so the TUI stops being a second actor.
 
 - A version on every output. *Done:* one contract over CLI, socket and
   bridge, one `ROVE_API_VERSION`.
-- One event stream with sequence numbers and replay that reuses the plugin
+- One event stream with sequence numbers and replay that reuses the mod
   event names.
 - Idempotency keys on `add`, `send` and `land`.
 - A fleet task address (`machine:taskId`), so child reports cross machines.
 
-**Step 4: shrink.** Plugin pages exist; Kanban and Issues are built-in
-plugins. Routines' page could follow; its scheduler stays core.
+**Step 4: shrink.** Mod pages exist; Kanban and Issues are built-in
+mods. Routines' page could follow; its scheduler stays core.
 
 ## Docs this supersedes on acceptance
 
@@ -262,6 +262,6 @@ plugins. Routines' page could follow; its scheduler stays core.
    without push credentials.
 4. **`rove add --remote`:** freeze and retire in favor of Machines, or repair
    the engine launch? *Recommendation: freeze.*
-5. **Routines:** core dispatch scheduling or a plugin? *Recommendation: the
+5. **Routines:** core dispatch scheduling or a mod? *Recommendation: the
    scheduler stays core and the page moves.*
-6. **Kanban:** add page-level plugin UI, or rewrite as a PTY pane?
+6. **Kanban:** add page-level mod UI, or rewrite as a PTY pane?

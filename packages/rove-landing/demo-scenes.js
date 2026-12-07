@@ -227,7 +227,7 @@ window.RoveDemoScenes = {
         k.status('a', 'work');
         await k.think('a', 900);
         await k.burst('a', [
-          ['<b>Write</b>(github-flow/rove-plugin.toml)', 'is-tool'],
+          ['<b>Write</b>(github-flow/rove-mod.toml)', 'is-tool'],
           ['<b>Write</b>(github-flow/mod.mjs)', 'is-tool'],
           ['<b>Write</b>(github-flow/dispatch.sh)', 'is-tool'],
         ]);

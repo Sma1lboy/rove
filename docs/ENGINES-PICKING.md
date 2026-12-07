@@ -54,7 +54,7 @@ Before launching into a Rove-created worktree, Rove pre-trusts that directory in
 | `antigravity` | `~/.gemini/antigravity-cli/settings.json` | — |
 | `omp`, `opencode` | None required | — |
 
-Other contrib, plugin, and custom engines (including Cursor Agent) may show their own interactive trust prompt once in the terminal.
+Other contrib, mod, and custom engines (including Cursor Agent) may show their own interactive trust prompt once in the terminal.
 
 ## Engine update prompts
 
@@ -71,7 +71,7 @@ Rove launches Codex with `-c check_for_update_on_startup=false` so startup updat
 | `antigravity` | `--dangerously-skip-permissions` |
 | `cursor` | `--force` |
 
-If your custom launch command already specifies a permission flag (`--permission-mode`, `--yolo`, `--full-auto`, `-a`, `-s`, `-f`), Rove adds nothing. Plugin engines can opt in via `permission_bypass_flag`.
+If your custom launch command already specifies a permission flag (`--permission-mode`, `--yolo`, `--full-auto`, `-a`, `-s`, `-f`), Rove adds nothing. Mod engines can opt in via `permission_bypass_flag`.
 
 ## Custom launch commands
 

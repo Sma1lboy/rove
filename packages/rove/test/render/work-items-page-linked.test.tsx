@@ -1,7 +1,7 @@
 /** @jsxImportSource @opentui/react */
 
 import { expect, test } from "bun:test"
-import { WorkItemsPage } from "../../src/bundled-plugins/issues/work-items-page"
+import { WorkItemsPage } from "../../src/bundled-mods/issues/work-items-page"
 import { renderComponent, settle, waitForFrameText } from "./harness"
 
 const REPO = "/x/rove"

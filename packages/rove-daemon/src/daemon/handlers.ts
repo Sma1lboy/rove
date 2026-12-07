@@ -112,8 +112,8 @@ export interface DaemonHandlerContext {
   readonly prompts?: import("./prompt-broker.ts").PromptBroker
   readonly graphics?: import("./graphics-ids.ts").GraphicsImageIds
   readonly tabCloses?: TabCloseBroker
-  readonly plugins?: Pick<
-    import("../plugins/runtime.ts").PluginHost,
+  readonly mods?: Pick<
+    import("../mods/runtime.ts").ModRuntime,
     "handleEngineReport" | "handleUiReport" | "pressMod" | "submitMod"
   >
   readonly daemon: {

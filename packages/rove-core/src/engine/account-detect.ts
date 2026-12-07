@@ -12,7 +12,7 @@ import { BinaryNotFoundError } from "./binary-discovery"
 import { findBobBinary } from "./bob-local/binary"
 import { findClaudeBinary } from "./claude-code-local/binary"
 import { findCodexBinary } from "./codex-local/binary"
-import { CONTRIB_ENGINES, CONTRIB_ENGINE_IDS, pluginEngineIds } from "./contrib-engines"
+import { CONTRIB_ENGINES, CONTRIB_ENGINE_IDS, modEngineIds } from "./contrib-engines"
 import { findCopilotBinary } from "./copilot-local/binary"
 import { readTextFileSyncBounded } from "./file-bounds"
 import { findKimiBinary } from "./kimi-local/binary"
@@ -197,7 +197,7 @@ function detectContribEngines(useCache: boolean): readonly VendorId[] {
       : []
     if (useCache) cachedContribVendors = { at: now, ids: bins }
   }
-  return [...bins, ...pluginEngineIds()]
+  return [...bins, ...modEngineIds()]
 }
 
 export async function detectClaudeAccount(deps: DetectDeps = defaultDeps): Promise<EngineAccountStatus<ClaudeAccount>> {

@@ -27,7 +27,7 @@ import {
 } from "@sma1lboy/rove-core/engine/acp-local/normalize.ts"
 import { extractAcpToolOutput } from "@sma1lboy/rove-core/engine/acp-local/protocol.ts"
 import { ACP_ENGINE_ENTRY } from "@sma1lboy/rove-core/engine/builtin-engines.ts"
-import { clearPluginEngines, isContribEngine } from "@sma1lboy/rove-core/engine/contrib-engines.ts"
+import { clearModEngines, isContribEngine } from "@sma1lboy/rove-core/engine/contrib-engines.ts"
 import {
   ENGINE_PROTOCOLS,
   engineLaunchArgv,
@@ -35,11 +35,11 @@ import {
   resolveCommandProtocol,
 } from "@sma1lboy/rove-core/engine/engine-presets.ts"
 import { foregroundEngineIn } from "@sma1lboy/rove-core/engine/foreground.ts"
-import { loadPluginEngines } from "@sma1lboy/rove-core/engine/plugin-engines.ts"
+import { loadModEngines } from "@sma1lboy/rove-core/engine/mod-engines.ts"
 import { engineEntry, supportsStructuredHistory } from "@sma1lboy/rove-core/engine/registry.ts"
 import { buildEngineSessionLaunch } from "@sma1lboy/rove-core/engine/session-launch.ts"
-import { parsePluginManifest } from "@sma1lboy/rove-daemon/plugins/manifest"
-import { savePluginRegistry } from "@sma1lboy/rove-daemon/plugins/registry"
+import { parseModManifest } from "@sma1lboy/rove-daemon/mods/manifest"
+import { saveModRegistry } from "@sma1lboy/rove-daemon/mods/registry"
 import { afterEach, beforeEach, describe, expect, it } from "vitest"
 
 let home: string
@@ -59,7 +59,7 @@ beforeEach(() => {
 })
 
 afterEach(() => {
-  clearPluginEngines()
+  clearModEngines()
   if (originalHome === undefined) {
     // biome-ignore lint/performance/noDelete: restore truly unset env var
     delete process.env.ROVE_HOME_DIR
@@ -361,7 +361,7 @@ describe("ACP history store and turn detector", () => {
   })
 })
 
-describe("ACP registry, preset, plugin, and launch wiring", () => {
+describe("ACP registry, preset, mod, and launch wiring", () => {
   it("registers acp as a supported engine protocol with structured history and bridge wrapping", () => {
     expect(ENGINE_PROTOCOLS).toContain(ACP_PROTOCOL)
     const entry = engineEntry(ACP_PROTOCOL)
@@ -430,8 +430,8 @@ describe("ACP registry, preset, plugin, and launch wiring", () => {
     expect(isTranscriptAcpUpdate({ sessionUpdate: "available_commands_update" })).toBe(false)
   })
 
-  it("loads plugin [[engines]] with protocol = 'acp' without requiring screen rules", () => {
-    const manifestDir = join(home, ".rove", "plugins", "acp.demo")
+  it("loads mod [[engines]] with protocol = 'acp' without requiring screen rules", () => {
+    const manifestDir = join(home, ".rove", "mods", "acp.demo")
     mkdirSync(manifestDir, { recursive: true })
     const toml = [
       'id = "acp.demo"',
@@ -445,11 +445,11 @@ describe("ACP registry, preset, plugin, and launch wiring", () => {
       'command = ["demo-acp-bin", "--acp"]',
       'protocol = "acp"',
     ].join("\n")
-    expect(parsePluginManifest(toml).manifest.engines[0]?.protocol).toBe("acp")
-    writeFileSync(join(manifestDir, "rove-plugin.toml"), toml, "utf8")
-    savePluginRegistry(
+    expect(parseModManifest(toml).manifest.engines[0]?.protocol).toBe("acp")
+    writeFileSync(join(manifestDir, "rove-mod.toml"), toml, "utf8")
+    saveModRegistry(
       {
-        plugins: [
+        mods: [
           {
             id: "acp.demo",
             source: { kind: "link" },
@@ -463,7 +463,7 @@ describe("ACP registry, preset, plugin, and launch wiring", () => {
       home,
     )
 
-    expect(loadPluginEngines(home)).toEqual(["demo-acp"])
+    expect(loadModEngines(home)).toEqual(["demo-acp"])
     expect(isContribEngine("demo-acp")).toBe(true)
     expect(supportsStructuredHistory("demo-acp")).toBe(true)
     expect(engineEntry("demo-acp").createTurnDetector().supportsCompletionMarkers()).toBe(true)

@@ -248,12 +248,12 @@ so the coordinate and lifetime work above is unchanged.
 The constraints to design against are the three named above — transmit inside the
 alternate screen, derive rows from the cell pixel size, namespace image ids.
 
-**Swapping the carbonyl Browser plugin for terminal-browser: the host side is
+**Swapping the carbonyl Browser mod for terminal-browser: the host side is
 unblocked.** Its embedded-mode contract needs the host to (a) report cell pixel size,
 (b) print `U+10EEEE` placeholder cells with the image id in the fg channels, and
 (c) leave those cells alone across repaints. Q1 proves (b) byte-for-byte, Q2 proves (c)
-with no new machinery, and (a) is a `CSI 16 t` query. That plugin lives in
-`Sma1lboy/rove-plugins`, so its actual replacement is a report to that repo, not a
+with no new machinery, and (a) is a `CSI 16 t` query. That mod lives in
+`Sma1lboy/rove-mods`, so its actual replacement is a report to that repo, not a
 change here.
 
 **Not blocked on the opentui upgrade.** The upgrade buys native image rendering and a

@@ -210,7 +210,7 @@ export const TAB_NEW_VERB: VerbSpec = {
   name: "tab-new",
   group: "drive",
   summary:
-    "Open a new Terminal Tab with no first message: a login `shell`, or an `engine` conversation that starts idle (the TUI's sidebar \"New shell\" and picker Enter). An `engine` starts in the task's own `tab-1` while the task has no conversation yet, else in a new shared child task of --task-id (same directory; the reply then carries `childTaskId`) whose engine starts in its own `tab-1`, never a second engine tab on one task; it respects engine.maxLiveSessions. Unlike `add --no-worktree` it needs no prompt. A `shell` is always its own row: a new shared child task of --task-id (same directory, title `shell`; the reply carries `childTaskId`) whose own `tab-1` runs the login shell, spawned in the task's worktree (creating it if needed). A fresh, tab-less Ungrouped (scratch) task is the exception: its shell is its `tab-1`, no child. When the shell exits the row stays, empty, and ⏎ starts a fresh shell; nothing deletes it. Three more kinds run something Rove resolves itself, never a command line from the caller: `editor` opens `--file` (relative to the worktree, at `--line` when given) in the editor from Settings → General → Editor / $VISUAL / $EDITOR, in the task's one editor slot (a previous editor tab is closed once the new one is up); `pane` opens a registered plugin pane (`--pane <plugin>.<pane>`), split into `--tab` (default: the active tab) or as its own tab as the pane's manifest says; `viewport` adds a tab onto another task's first engine session (`--view-task`, same project) without starting anything. Broadcast over the daemon's tab.add channel so an attached TUI absorbs the row (`clients` = attached connections; the non-engine kinds and an Ungrouped task's own shell only). Returns the new `tabId` and its pty `session` key; the tab then lists in get-task .tabs[].",
+    "Open a new Terminal Tab with no first message: a login `shell`, or an `engine` conversation that starts idle (the TUI's sidebar \"New shell\" and picker Enter). An `engine` starts in the task's own `tab-1` while the task has no conversation yet, else in a new shared child task of --task-id (same directory; the reply then carries `childTaskId`) whose engine starts in its own `tab-1`, never a second engine tab on one task; it respects engine.maxLiveSessions. Unlike `add --no-worktree` it needs no prompt. A `shell` is always its own row: a new shared child task of --task-id (same directory, title `shell`; the reply carries `childTaskId`) whose own `tab-1` runs the login shell, spawned in the task's worktree (creating it if needed). A fresh, tab-less Ungrouped (scratch) task is the exception: its shell is its `tab-1`, no child. When the shell exits the row stays, empty, and ⏎ starts a fresh shell; nothing deletes it. Three more kinds run something Rove resolves itself, never a command line from the caller: `editor` opens `--file` (relative to the worktree, at `--line` when given) in the editor from Settings → General → Editor / $VISUAL / $EDITOR, in the task's one editor slot (a previous editor tab is closed once the new one is up); `pane` opens a registered mod pane (`--pane <mod>.<pane>`), split into `--tab` (default: the active tab) or as its own tab as the pane's manifest says; `viewport` adds a tab onto another task's first engine session (`--view-task`, same project) without starting anything. Broadcast over the daemon's tab.add channel so an attached TUI absorbs the row (`clients` = attached connections; the non-engine kinds and an Ungrouped task's own shell only). Returns the new `tabId` and its pty `session` key; the tab then lists in get-task .tabs[].",
   flags: [
     F.taskId(true),
     {
@@ -220,7 +220,7 @@ export const TAB_NEW_VERB: VerbSpec = {
       required: true,
       placeholder: "KIND",
       description:
-        "`shell` = the user's login shell; `engine` = an idle engine in a new shared child task; `editor` = a file in the user's editor; `pane` = a plugin pane; `viewport` = another task's engine session.",
+        "`shell` = the user's login shell; `engine` = an idle engine in a new shared child task; `editor` = a file in the user's editor; `pane` = a mod pane; `viewport` = another task's engine session.",
     },
     {
       name: "command",
@@ -252,7 +252,7 @@ export const TAB_NEW_VERB: VerbSpec = {
       name: "pane",
       type: "string",
       placeholder: "ID",
-      description: "Pane tabs only: `<plugin id>.<pane id>` of an enabled plugin's pane.",
+      description: "Pane tabs only: `<mod id>.<pane id>` of an enabled mod's pane.",
     },
     {
       name: "tab",

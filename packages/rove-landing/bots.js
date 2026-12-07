@@ -3,7 +3,7 @@ var ROVE_I18N = (function () {
     'meta.title': 'Rove：Bots',
     'meta.desc': 'Rove Bot 市场：跑在你自己电脑上的个人助手，有独立目录、SOUL.md 和 MEMORY.md。一条命令安装，也可以把别家的助手搬过来。',
     'sheet.skip': '跳到正文',
-    'sheet.nav.docs': '文档', 'sheet.nav.bots': 'Bots', 'sheet.nav.plugins': '模组', 'sheet.nav.themes': '主题', 'sheet.nav.changelog': '更新日志', 'sheet.nav.github': 'GitHub',
+    'sheet.nav.docs': '文档', 'sheet.nav.bots': 'Bots', 'sheet.nav.mods': '模组', 'sheet.nav.themes': '主题', 'sheet.nav.changelog': '更新日志', 'sheet.nav.github': 'GitHub',
     'hero.h1': 'Bots <span class="thin">常驻你电脑的<span class="nb">个人助手</span></span>',
     'hero.lede': '每个 bot 有自己的目录、SOUL.md 和 MEMORY.md，直接用你已有的引擎和订阅跑在本机。一条命令装好，它会自动开口跟你打招呼。',
     'hero.hint': '点击复制',
@@ -57,14 +57,14 @@ var ROVE_I18N = (function () {
     'bring.s2': '<b>放到任何能直链访问的地方。</b>公开 GitHub 仓库（点 <b>Raw</b> 复制地址）、GitHub Gist 或你自己的服务器都可以。',
     'bring.s3': '<b>运行 <code>rove bot install &lt;地址&gt;</code>。</b>Rove 会在本机建好这个 bot，把提示词写进 <code>SOUL.md</code>，装完它就会自己开口打招呼。',
     'bring.p3': '想让更多人在这里看到？把包文件加到 <span class="mono">packages/rove-landing/bots/</span> 并在 <span class="mono">bots.json</span> 里补一条，提一个 PR 就行。更多用法见 <a href="https://docs.rove.run/rove/bots">docs.rove.run/rove/bots</a>。',
-    'footer.docs': '文档', 'footer.bots': 'Bots', 'footer.plugins': '模组', 'footer.themesLink': '主题', 'footer.changelog': '更新日志', 'footer.keybindings': '快捷键',
+    'footer.docs': '文档', 'footer.bots': 'Bots', 'footer.mods': '模组', 'footer.themesLink': '主题', 'footer.changelog': '更新日志', 'footer.keybindings': '快捷键',
     'ga.copyright': '© 2026 Sma1lboy。MIT 许可。',
   };
   var en = {
     'meta.title': 'Rove: bots',
     'meta.desc': 'Personal bots for Rove: standing assistants that run on your machine with your existing engine and subscription. Install one with a single command or bring one from another tool.',
     'sheet.skip': 'Skip to content',
-    'sheet.nav.docs': 'Docs', 'sheet.nav.bots': 'Bots', 'sheet.nav.plugins': 'Mods', 'sheet.nav.themes': 'Themes', 'sheet.nav.changelog': 'Changelog', 'sheet.nav.github': 'GitHub',
+    'sheet.nav.docs': 'Docs', 'sheet.nav.bots': 'Bots', 'sheet.nav.mods': 'Mods', 'sheet.nav.themes': 'Themes', 'sheet.nav.changelog': 'Changelog', 'sheet.nav.github': 'GitHub',
     'hero.h1': 'Bots <span class="thin">that stay around on your machine</span>',
     'hero.lede': 'Personal assistants with their own folder, SOUL.md and MEMORY.md, running on the engine and subscription you already use. Install one with a single command and it greets you on its own.',
     'hero.hint': 'click to copy',
@@ -112,7 +112,7 @@ var ROVE_I18N = (function () {
     'bring.s2': '<b>Put the file at any direct HTTPS link.</b> A public GitHub repository (click <b>Raw</b>), a GitHub Gist, or your own host all work.',
     'bring.s3': '<b>Run <code>rove bot install &lt;url&gt;</code>.</b> Rove creates the bot on your machine, writes your prompt into <code>SOUL.md</code>, and the bot greets you on its own.',
     'bring.p3': 'Want your bot listed on this page? Open a PR adding your JSON under <span class="mono">packages/rove-landing/bots/</span> and an entry in <span class="mono">bots.json</span>. More on how bots work: <a href="https://docs.rove.run/rove/bots">docs.rove.run/rove/bots</a>.',
-    'footer.docs': 'Docs', 'footer.bots': 'Bots', 'footer.plugins': 'Mods', 'footer.themesLink': 'Themes', 'footer.changelog': 'Changelog', 'footer.keybindings': 'Keybindings',
+    'footer.docs': 'Docs', 'footer.bots': 'Bots', 'footer.mods': 'Mods', 'footer.themesLink': 'Themes', 'footer.changelog': 'Changelog', 'footer.keybindings': 'Keybindings',
     'ga.copyright': '© 2026 Sma1lboy. MIT license.',
   };
   var dicts = { en: en, zh: zh };

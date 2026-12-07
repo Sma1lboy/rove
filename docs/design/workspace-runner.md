@@ -188,7 +188,7 @@ runner?: string                                             // machine alias; ab
 - `TaskOrigin` (client-stamped) stays the *display* of where a row came from.
   `runner` is the *routing* fact the hub persists for tasks it dispatched.
 - `worktreePath` keeps its meaning (the materialized path on the Runner), so
-  the plugin SDK's `PluginEventTask.worktreePath` stays valid. The plugin runs
+  the mod SDK's `ModEventTask.worktreePath` stays valid. The mod runs
   on the Runner, where that path is real.
 
 ## Checkpoints: the first user-visible payoff, no new infra

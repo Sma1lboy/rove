@@ -4,7 +4,7 @@ import { afterAll, expect, test } from "bun:test"
 import { mkdtempSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { savePluginRegistry } from "@sma1lboy/rove-daemon/plugins/registry"
+import { saveModRegistry } from "@sma1lboy/rove-daemon/mods/registry"
 import { SettingsDialog } from "../../src/tui-react/component/settings-dialog"
 import { useKV } from "../../src/tui-react/context/kv"
 import { act, renderComponent, waitForFrameText } from "./harness"
@@ -26,16 +26,16 @@ function Driver() {
   return <SettingsDialog kv={kv} onClose={NOOP} />
 }
 
-test("Marketplace marks installed plugins and reports an install it refused", async () => {
+test("Marketplace marks installed mods and reports an install it refused", async () => {
   const home = mkdtempSync(join(tmpdir(), "rove-marketplace-"))
   process.env.ROVE_HOME_DIR = home
-  savePluginRegistry(
+  saveModRegistry(
     {
-      plugins: [
+      mods: [
         {
           id: "acme.thing",
           source: { kind: "github", spec: "you/rove-thing" },
-          root: join(home, ".rove", "plugins", "acme.thing"),
+          root: join(home, ".rove", "mods", "acme.thing"),
           enabled: true,
           version: "1.0.0",
           installedAt: 0,

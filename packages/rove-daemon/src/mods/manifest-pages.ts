@@ -1,0 +1,37 @@
+import { isAbsolute, normalize, sep } from "node:path"
+import { asString, asTableArray, fail } from "./manifest-coerce.ts"
+
+export interface ModPage {
+  readonly id: string
+  readonly title: string
+  readonly entry: string
+  readonly order: number
+  readonly action?: string
+}
+
+const DEFAULT_PAGE_ORDER = 100
+
+function insideMod(entry: string): boolean {
+  if (isAbsolute(entry)) return false
+  const first = normalize(entry).split(/[\\/]/)[0]
+  return first !== ".." && !normalize(entry).startsWith(`..${sep}`)
+}
+
+export function parsePages(raw: unknown, localId: RegExp): ModPage[] {
+  const pages = asTableArray(raw, "pages").map((t, i) => {
+    const id = asString(t.id, `pages[${i}].id`)
+    if (!localId.test(id)) fail(`page id \`${id}\` may not contain dots`)
+    const entry = asString(t.entry, `pages[${i}].entry`)
+    if (!insideMod(entry)) fail(`page \`${id}\` entry \`${entry}\` must be a path inside the mod`)
+    const order = t.order ?? DEFAULT_PAGE_ORDER
+    if (typeof order !== "number" || !Number.isInteger(order)) fail(`\`pages[${i}].order\` must be an integer`)
+    const action = t.action === undefined ? undefined : asString(t.action, `pages[${i}].action`)
+    return { id, title: asString(t.title, `pages[${i}].title`), entry, order, ...(action ? { action } : {}) }
+  })
+  const seen = new Set<string>()
+  for (const page of pages) {
+    if (seen.has(page.id)) fail(`duplicate page id \`${page.id}\``)
+    seen.add(page.id)
+  }
+  return pages
+}

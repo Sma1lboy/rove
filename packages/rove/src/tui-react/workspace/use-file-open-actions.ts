@@ -5,7 +5,7 @@ import { openExternally } from "@sma1lboy/rove-core/lib/open-path-external.ts"
 import { pathLeaf } from "@sma1lboy/rove-core/lib/path-helpers.ts"
 import type { RefObject } from "react"
 import type { FocusContextValue } from "../context/focus"
-import { tryPluginFileOpen } from "./plugin-file-open"
+import { tryModFileOpen } from "./mod-file-open"
 
 export type FileOpenActions = {
   openFileInEditor: (relPath: string) => Promise<void>
@@ -29,7 +29,7 @@ export function useFileOpenActions(deps: {
     const abs = join(wt, relPath)
     orch.reportUiEvent("file.will-open", selectedId ?? undefined, { path: abs })
     const opened = (via: string) => orch.reportUiEvent("file.opened", selectedId ?? undefined, { path: abs, via })
-    if (tryPluginFileOpen(abs)) return opened("plugin")
+    if (tryModFileOpen(abs)) return opened("mod")
     const openEditorTab = openEditorTabFn.current
     const launch = openEditorTab ? await resolveEditorLaunch(wt, abs) : null
     if (!launch) {

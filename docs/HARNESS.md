@@ -264,11 +264,11 @@ bun e2e/hero-shot.ts --out=/tmp/probe.png ctrl+a l   # one ad-hoc frame
 bun e2e/film.ts take kanban       # records e2e/films/kanban.cast.gz (no quota)
 bun e2e/film.ts render kanban     # kanban.mp4 + kanban.gif from the cast — no stack needed
 bun e2e/film.ts take routines     # routines.cast.gz (no quota; idempotent)
-bun e2e/film.ts render            # every film that has a cast, 3× (routines) / 2× (plugin demos)
+bun e2e/film.ts render            # every film that has a cast, 3× (routines) / 2× (mod demos)
 
-bun e2e/hero-plugins.ts           # link the five SDK examples (BEFORE serve)
+bun e2e/hero-mods.ts           # link the five SDK examples (BEFORE serve)
 bun e2e/film.ts take task-board   # also contrib-engine, settings-demo, hello-events, turn-notify
-                                  # → docs/assets/plugins/<name>.gif (render [name…] to re-encode)
+                                  # → docs/assets/mods/<name>.gif (render [name…] to re-encode)
 
 # landing hero + README demo: three repos, Claude Code + Codex, close/reopen, the Inbox, a diff
 HERO_ROOT=/tmp/rove-hero-multi bun e2e/film.ts setup multirepo   # its own 3-repo fixture (stops the old stack)
@@ -380,21 +380,21 @@ the same take to encoder noise.
   If opaque WebGL cannot initialize or loses its context, `ChatTerminal` tries
   Canvas before it falls back to DOM. Transparent Canvas failures fall back to
   DOM rather than failing the take.
-- **The plugin films need their plugins linked BEFORE the harness boots.** The
-  TUI reads the plugin registry once at start (`loadPluginEngines()`, and the
-  pane/settings sections alongside it), so a plugin linked mid-take contributes
-  nothing the running TUI can see — `hero-plugins.ts` runs before
+- **The mod films need their mods linked BEFORE the harness boots.** The
+  TUI reads the mod registry once at start (`loadModEngines()`, and the
+  pane/settings sections alongside it), so a mod linked mid-take contributes
+  nothing the running TUI can see — `hero-mods.ts` runs before
   `hero-serve.ts`, and the storyboards only ever USE what is installed. They
   file real records (a story, a task), so each one's `afterTake` removes
-  what it made; `resetTakeState()` (`films/plugin-shared.ts`, run at the start
+  what it made; `resetTakeState()` (`films/mod-shared.ts`, run at the start
   of each take AND as `afterTake`) also clears what accumulates BETWEEN takes
   (a leaf pane, run logs, edited settings). A fresh
-  `hero-fixture.ts --fresh && hero-plugins.ts` is still the safest start.
+  `hero-fixture.ts --fresh && hero-mods.ts` is still the safest start.
 - **Settings → Engines must never be filmed.** `HOME` stays the operator's, so
   that page renders their real engine accounts — e-mail address, login state,
   subscription. Selecting a section renders it immediately, so stepping DOWN
-  the rail from General films Engines in passing; the plugin films click the
-  Plugins row by its text instead (`openPluginsSection`), which crosses
+  the rail from General films Engines in passing; the mod films click the
+  Mods row by its text instead (`openModsSection`), which crosses
   nothing personal and survives new rail entries. `hero-capture.ts` polls the
   buffer during `record` takes and aborts on an e-mail address, and a film's
   take refuses to save a cast that contains one, so this is enforced rather

@@ -19,7 +19,7 @@
 #   - The `chore: release` commit changesets.yml pushes uses GITHUB_TOKEN, so
 #     it does not fire this workflow; the stable version it carries is
 #     reached through `latest`, not `next`.
-#   - Publishes ONLY @sma1lboy/rove (the compat aliases and the plugin SDK
+#   - Publishes ONLY @sma1lboy/rove (the compat aliases and the mod SDK
 #     ride stable releases).
 #   - Releases page: every published build gets its own prerelease entry,
 #     tagged `v<version>`, listing the changesets it adds over the previous
@@ -43,7 +43,7 @@ on:
       - "packages/rove-bridge/**"
       - "packages/rove-web/**"
       - "packages/rove-harness/**"
-      - "packages/rove-plugin-sdk/**"
+      - "packages/rove-mod-sdk/**"
       - "packages/rove-weixin/**"
       - "packages/rove-lark/**"
       - ".agents/skills/rove/**"
@@ -58,7 +58,7 @@ env:
   # The same set as `paths` above, as git pathspecs.
   SHIPPED: >-
     packages/rove packages/rove-daemon packages/rove-core packages/rove-client packages/rove-api packages/rove-bridge packages/rove-web packages/rove-harness
-    packages/rove-plugin-sdk packages/rove-weixin packages/rove-lark .agents/skills/rove scripts/voice vendor/opentui bun.lock
+    packages/rove-mod-sdk packages/rove-weixin packages/rove-lark .agents/skills/rove scripts/voice vendor/opentui bun.lock
     scripts/next-version.mjs .github/workflows/next.yml
 
 permissions:

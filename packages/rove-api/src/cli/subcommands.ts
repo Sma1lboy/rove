@@ -19,7 +19,7 @@ export const TOP_LEVEL_SUBCOMMANDS = [
   "reset",
   "theme",
   "skill",
-  "plugin",
+  "mod",
   "web",
   "feedback",
   "update",
@@ -30,7 +30,7 @@ export type VerbedSubcommand =
   | "gateway"
   | "mcp"
   | "machine"
-  | "plugin"
+  | "mod"
   | "repo"
   | "skill"
   | "theme"
@@ -56,7 +56,7 @@ export const SUBCOMMAND_VERBS: Readonly<Record<VerbedSubcommand, readonly string
     "sandbox",
     "sandbox-exec",
   ],
-  plugin: [
+  mod: [
     "install",
     "link",
     "list",

@@ -14,6 +14,6 @@ if (
   if ((r.status ?? 1) !== 0) process.exit(r.status ?? 1)
 }
 if (sdkNeedsBuild(ROOT)) {
-  const r = spawnSync("bun", ["--filter", "@sma1lboy/rove-plugin-sdk", "build"], { cwd: ROOT, stdio: "inherit" })
+  const r = spawnSync("bun", ["--filter", "@sma1lboy/rove-mod-sdk", "build"], { cwd: ROOT, stdio: "inherit" })
   process.exit(r.status ?? 1)
 }

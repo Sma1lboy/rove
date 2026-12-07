@@ -5,7 +5,7 @@
 
 ## Context
 
-`packages/rove/src/` holds small domain modules outside `cli/`, `core/`, `tui/`, and `bundled-plugins/` (`client/`, `connectors/`, `engine/`, `keys/`, `lib/`, `machines/`, `monitor/`, `orchestrator/`, `state/`, `tabs/`). These rules were comments in that code until ADR 0004 moved them here. Auto-routing rubric measurements live in [`docs/design/auto-routing-classifier-interface.md`](../design/auto-routing-classifier-interface.md), and terminal/workspace session rules live in [ADR 0012c](./0012c-tui-terminal-and-workspace.md).
+`packages/rove/src/` holds small domain modules outside `cli/`, `core/`, `tui/`, and `bundled-mods/` (`client/`, `connectors/`, `engine/`, `keys/`, `lib/`, `machines/`, `monitor/`, `orchestrator/`, `state/`, `tabs/`). These rules were comments in that code until ADR 0004 moved them here. Auto-routing rubric measurements live in [`docs/design/auto-routing-classifier-interface.md`](../design/auto-routing-classifier-interface.md), and terminal/workspace session rules live in [ADR 0012c](./0012c-tui-terminal-and-workspace.md).
 
 ## Decision
 

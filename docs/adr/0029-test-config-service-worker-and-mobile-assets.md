@@ -5,7 +5,7 @@
 
 ## Context
 
-The last comments outside `packages/rove-plugin-sdk` sat in five files that belong to no larger topic. These rules were comments there until ADR 0004 moved them here.
+The last comments outside `packages/rove-mod-sdk` sat in five files that belong to no larger topic. These rules were comments there until ADR 0004 moved them here.
 
 ## Decision
 

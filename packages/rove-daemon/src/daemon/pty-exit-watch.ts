@@ -1,4 +1,4 @@
-import type { PluginHost } from "../plugins/runtime.ts"
+import type { ModRuntime } from "../mods/runtime.ts"
 import type { DaemonActivityRegistry } from "./activity-registry.ts"
 import type { AttentionInboxStore } from "./attention-inbox.ts"
 import { type DeliveryDeps, markDeliveryMissing } from "./delivery-ops.ts"
@@ -18,7 +18,7 @@ const KEY_RE = /^(.+?)::(.+)$/
 
 export interface PtyExitWatchOptions {
   readonly homeDir?: string
-  readonly plugins: () => Pick<PluginHost, "handleUiReport"> | null
+  readonly mods: () => Pick<ModRuntime, "handleUiReport"> | null
   readonly activity?: Pick<DaemonActivityRegistry, "recordEngineDeath">
   readonly inbox?: Pick<AttentionInboxStore, "recordEngineDeath">
   readonly deliveries?: DeliveryDeps
@@ -34,7 +34,7 @@ export function startPtyExitWatch(opts: PtyExitWatchOptions): () => void {
   let baselined = false
 
   const sweep = (): void => {
-    const host = opts.plugins()
+    const host = opts.mods()
     if (!host) return
     const { records, readable } = readPtyExitStore(path)
     if (!readable) return

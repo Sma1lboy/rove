@@ -418,7 +418,7 @@ export const EDIT_VERBS: readonly VerbSpec[] = [
         type: "string",
         placeholder: "ID",
         description:
-          "Marks the task as the session a chat connector answers through (`weixin`, a plugin's id such as `lark`): its project sorts below every other in the sidebar. `none` clears it.",
+          "Marks the task as the session a chat connector answers through (`weixin`, a mod's id such as `lark`): its project sorts below every other in the sidebar. `none` clears it.",
       },
       {
         name: "require-report",

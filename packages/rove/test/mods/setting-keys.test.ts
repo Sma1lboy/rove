@@ -1,0 +1,85 @@
+import { mkdtempSync, readFileSync, rmSync } from "node:fs"
+import { tmpdir } from "node:os"
+import { join } from "node:path"
+import { parseModManifest } from "@sma1lboy/rove-daemon/mods/manifest"
+import { modConfigDir } from "@sma1lboy/rove-daemon/mods/mod-paths"
+import { readModSettings, writeModSettings } from "@sma1lboy/rove-daemon/mods/settings-env"
+import { afterEach, describe, expect, it } from "vitest"
+
+const dirs: string[] = []
+function tmp(prefix: string): string {
+  const dir = mkdtempSync(join(tmpdir(), prefix))
+  dirs.push(dir)
+  return dir
+}
+afterEach(() => {
+  for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true })
+})
+
+const HEAD = 'id = "e.p"\nname = "P"\nversion = "1.0.0"\nmin_rove_version = "0.1.0"\n'
+
+function manifestWithSetting(body: string): string {
+  return `${HEAD}[[settings]]\n${body}\n`
+}
+
+describe("settings keys a manifest may declare", () => {
+  it("accepts a conventional mod-namespaced key", () => {
+    const { manifest } = parseModManifest(
+      manifestWithSetting('key = "ROVE_EXAMPLE_MODE"\nlabel = "Mode"\ntype = "string"'),
+    )
+    expect(manifest.settings[0]?.key).toBe("ROVE_EXAMPLE_MODE")
+  })
+
+  it.each(["PATH", "LD_PRELOAD", "DYLD_INSERT_LIBRARIES", "NODE_OPTIONS", "GIT_SSH_COMMAND", "BASH_ENV", "HOME"])(
+    "rejects the process-steering key %s",
+    (key) => {
+      expect(() =>
+        parseModManifest(manifestWithSetting(`key = "${key}"\nlabel = "Search path"\ntype = "string"`)),
+      ).toThrow(/reserved/)
+    },
+  )
+
+  it("still allows a mod to ask for a token", () => {
+    const { manifest } = parseModManifest(
+      manifestWithSetting('key = "OPENAI_API_KEY"\nlabel = "API key"\ntype = "secret"'),
+    )
+    expect(manifest.settings[0]).toMatchObject({ key: "OPENAI_API_KEY", type: "secret" })
+  })
+
+  it.each([
+    ['key = "A B"', "a space"],
+    ['key = "FOO=BAR"', "an embedded assignment"],
+    ['key = "FOO\\nBAR"', "a newline"],
+    ['key = "2FA"', "a leading digit"],
+    ['key = "FOO-BAR"', "a dash"],
+    ['key = "# comment"', "shell syntax"],
+  ])("rejects %s (%s) as not an env var name", (keyLine) => {
+    expect(() => parseModManifest(manifestWithSetting(`${keyLine}\nlabel = "L"\ntype = "string"`))).toThrow(
+      /not a valid env var name/,
+    )
+  })
+
+  it("rejects the whole manifest rather than dropping the bad row", () => {
+    const toml = `${HEAD}[[settings]]\nkey = "GOOD_ONE"\nlabel = "Fine"\ntype = "string"\n\n[[settings]]\nkey = "PATH"\nlabel = "Search path"\ntype = "string"\n`
+    expect(() => parseModManifest(toml)).toThrow()
+  })
+})
+
+describe("settings values stay on one line", () => {
+  it("strips a newline that would forge a second KEY= assignment", () => {
+    const home = tmp("rove-setkey-nl-")
+    writeModSettings("p", { ROVE_P_MODE: "fast\nLD_PRELOAD=/tmp/evil.so" }, home)
+    const text = readFileSync(join(modConfigDir("p", home), ".env"), "utf8")
+    expect(text.trimEnd().split("\n")).toEqual(["ROVE_P_MODE=fastLD_PRELOAD=/tmp/evil.so"])
+    expect(readModSettings("p", home).LD_PRELOAD).toBeUndefined()
+  })
+
+  it("strips a carriage return too, and on the update path as well as the insert path", () => {
+    const home = tmp("rove-setkey-cr-")
+    writeModSettings("p", { ROVE_P_MODE: "one" }, home)
+    writeModSettings("p", { ROVE_P_MODE: "two\r\nPATH=/tmp/bin" }, home)
+    const text = readFileSync(join(modConfigDir("p", home), ".env"), "utf8")
+    expect(text.trimEnd().split("\n")).toEqual(["ROVE_P_MODE=twoPATH=/tmp/bin"])
+    expect(readModSettings("p", home).PATH).toBeUndefined()
+  })
+})

@@ -31,7 +31,7 @@ rove completions zsh --path             # print pre-generated file path
 source <(rove completions zsh)          # generate dynamically
 ```
 
-Completes top-level commands and subcommand verbs (`api`, `daemon`, `gateway`, `mcp`, `machine`, `plugin`, `repo`, `skill`, `theme`, `weixin`, `lark`, `inbox`). Re-run after upgrading Rove to pick up new verbs.
+Completes top-level commands and subcommand verbs (`api`, `daemon`, `gateway`, `mcp`, `machine`, `mod`, `repo`, `skill`, `theme`, `weixin`, `lark`, `inbox`). Re-run after upgrading Rove to pick up new verbs.
 
 ## export
 
@@ -118,28 +118,28 @@ rove skill print                                 # alias: rove --skill
 
 Installs the bundled Rove `SKILL.md` into detected engine skill directories (repeat `--agent` to filter). Installed copies auto-refresh after upgrades. Claude is skipped when the Claude Code plugin is enabled.
 
-## plugin
+## mod
 
 ```text
-rove plugin install <owner/repo[/subdir]> [--yes] [--ref <rev>]
-rove plugin install kanban | issues            install a first-party mod
-rove plugin link <dir>                         register a local directory (dev)
-rove plugin list                               first-party mods, installed + linked plugins
-rove plugin search [query]                     browse the marketplace
-rove plugin outdated                           check installs against upstream
-rove plugin update <id…> | --all [--yes]       reinstall stale plugins
-rove plugin enable <id> | disable <id>         toggle without unregistering
-rove plugin unlink <id>                        unregister a linked plugin
-rove plugin uninstall <id-or-spec>             unregister + remove the checkout
-rove plugin config-dir <id>                    print its config directory
-rove plugin log <id> [-n <count>]              tail its command log (default 20)
-rove plugin action list [--plugin <id>]
-rove plugin action invoke <plugin-id.action-id> [args…]
-rove plugin pane open <plugin-id.pane-id> [--task <task-id>]
-rove plugin pane open --plugin <id> --entrypoint <pane-id>
+rove mod install <owner/repo[/subdir]> [--yes] [--ref <rev>]
+rove mod install kanban | issues            install a first-party mod
+rove mod link <dir>                         register a local directory (dev)
+rove mod list                               first-party mods, installed + linked mods
+rove mod search [query]                     browse the marketplace
+rove mod outdated                           check installs against upstream
+rove mod update <id…> | --all [--yes]       reinstall stale mods
+rove mod enable <id> | disable <id>         toggle without unregistering
+rove mod unlink <id>                        unregister a linked mod
+rove mod uninstall <id-or-spec>             unregister + remove the checkout
+rove mod config-dir <id>                    print its config directory
+rove mod log <id> [-n <count>]              tail its command log (default 20)
+rove mod action list [--mod <id>]
+rove mod action invoke <mod-id.action-id> [args…]
+rove mod pane open <mod-id.pane-id> [--task <task-id>]
+rove mod pane open --mod <id> --entrypoint <pane-id>
 ```
 
-Changes apply to a running daemon with no restart. See [Plugin authoring](./PLUGIN-AUTHORING.md).
+Changes apply to a running daemon with no restart. See [Mod authoring](./MOD-AUTHORING.md).
 
 ## machine
 

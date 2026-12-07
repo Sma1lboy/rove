@@ -119,7 +119,7 @@ test("groups a patch-only release by client scope, drops Patch Changes and inlin
         "",
         `- [#2529](https://github.com/Sma1lboy/rove/pull/2529) **web** Chat keeps every paragraph. — [@Sma1lboy](https://github.com/Sma1lboy)`,
         "",
-        `- [#2514](https://github.com/Sma1lboy/rove/pull/2514) **tui · web · cli** Plugin writes serialize. — [@Sma1lboy](https://github.com/Sma1lboy)`,
+        `- [#2514](https://github.com/Sma1lboy/rove/pull/2514) **tui · web · cli** Mod writes serialize. — [@Sma1lboy](https://github.com/Sma1lboy)`,
         "",
         `- [#2498](https://github.com/Sma1lboy/rove/pull/2498) **cli** Help matches accepted verbs. — [@Sma1lboy](https://github.com/Sma1lboy)`,
         "",

@@ -54,7 +54,7 @@ test.each([
   ])
 })
 
-test("a built-in chat connector's project is named by its app; a plugin's keeps its folder", () => {
+test("a built-in chat connector's project is named by its app; a mod's keeps its folder", () => {
   const rows = [
     task("wechat", { kind: "dir", repo: "/home/.rove/weixin/agent", connector: "weixin" }),
     task("bot", { kind: "dir", repo: "/home/acme-bot", connector: "acme" }),

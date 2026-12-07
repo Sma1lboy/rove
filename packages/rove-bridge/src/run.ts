@@ -5,7 +5,7 @@ import { executeVerb } from "@sma1lboy/rove-api/cli/api-cmd.ts"
 import { REMOTE_CALLER } from "@sma1lboy/rove-api/cli/api/types.ts"
 import { RemoteOrchestrator } from "@sma1lboy/rove-client/client/remote-orchestrator.ts"
 import { MachineFeed } from "@sma1lboy/rove-client/machines/feed.ts"
-import { ensurePluginEnginesLoaded } from "@sma1lboy/rove-core/engine/plugin-engines.ts"
+import { ensureModEnginesLoaded } from "@sma1lboy/rove-core/engine/mod-engines.ts"
 import { forwardVerb, invokeRouted, machineDaemonSocket, requireMachine } from "@sma1lboy/rove-core/machines/forward.ts"
 import { localPtySocketPath } from "@sma1lboy/rove-core/machines/ssh-args.ts"
 import { CURRENT_VERSION } from "@sma1lboy/rove-core/version.ts"
@@ -132,7 +132,7 @@ export async function runBridge(argv: readonly string[], opts: RunBridgeOptions)
 
   Reflect.deleteProperty(process.env, "ROVE_TASK_ID")
   Reflect.deleteProperty(process.env, "ROVE_TAB_ID")
-  ensurePluginEnginesLoaded()
+  ensureModEnginesLoaded()
 
   const devicesPath = join(bridgeDir, "devices.json")
   if (args.action === "list-devices") {

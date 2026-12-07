@@ -40,7 +40,7 @@ export function topLevelUsage(cliName: ProductCliName = ROVE_PRODUCT_NAME): stri
     "  reset [--hard]          Stop runtimes; optionally wipe task/UI state",
     `  theme <verb>            Manage user themes ${verbs("theme")}`,
     `  skill <verb>            Install the ${cliName} agent skill ${verbs("skill")}`,
-    `  plugin <verb>           Install and run plugins ${verbs("plugin")}`,
+    `  mod <verb>              Install and run mods ${verbs("mod")}`,
     "  web [bridge flags]      Serve the browser client on 127.0.0.1 and print its link",
     "  feedback                File a GitHub issue on the Rove repo",
     `  update [version|channel|list]   Self-update ${cliName}, switch channel, or list versions`,

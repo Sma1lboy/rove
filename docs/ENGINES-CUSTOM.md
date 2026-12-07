@@ -28,7 +28,7 @@ Rove separates **command** (what runs, such as `claude` or `codex --search`) fro
 
 Protocol resolution order:
 
-1. If the command's first token matches a built-in, contrib, plugin, or custom preset, use that preset's protocol.
+1. If the command's first token matches a built-in, contrib, mod, or custom preset, use that preset's protocol.
 2. Otherwise, check wrappers (such as `env FOO=1 claude` or `node …/codex.js`) for a known engine binary.
 3. Otherwise start as **generic**. If a running generic tab later spawns a recognized built-in engine, Rove upgrades its protocol in place (and saves `engineProtocol.<id>` for custom presets).
 

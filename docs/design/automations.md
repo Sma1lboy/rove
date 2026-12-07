@@ -42,7 +42,7 @@ row. Both sort into the sidebar's **Ungrouped** group with No folder sessions
 
 No `baseRef` (refused at save), and `update` cannot add or drop `repo`; the
 loader keeps repo-less entries. The default engine skips the per-repo layer.
-An existing-tab target only checks that the task exists. Plugin run events
+An existing-tab target only checks that the task exists. Mod run events
 omit `repo`.
 
 ## Data model

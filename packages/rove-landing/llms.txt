@@ -31,8 +31,8 @@ Install: `npm i -g @sma1lboy/rove`, `bun add -g @sma1lboy/rove`, `npx @sma1lboy/
 
 ## Extending Rove
 
-- [Plugin authoring](https://docs.rove.run/plugins/authoring): Event catalog, sandboxes, lifecycle hooks.
-- [Plugin SDK](https://docs.rove.run/plugins/sdk): Typed SDK surface for plugin authors.
+- [Mod authoring](https://docs.rove.run/mods/authoring): Event catalog, sandboxes, lifecycle hooks.
+- [Mod SDK](https://docs.rove.run/mods/sdk): Typed SDK surface for mod authors.
 
 ## Optional
 

@@ -3,7 +3,7 @@ name: rove
 description: Use when controlling Rove tasks, parallel coding attempts, hosted agent sessions, task lifecycle, or the daemon-owned issue tracker from a shell. Also use when asked to build or change a Rove mod (模组): actions, events, panes, settings, a native panel, built in one turn from a one-line request. Also use when asked to change how Rove looks (外观, 主题, a theme, "make Rove cyberpunk"): write the theme and switch Rove to it in the same turn. Also the ONLY channel for messaging another agent session on this machine — `rove api send`, never a peer/MCP side channel.
 ---
 
-<!-- rove-skill-version: 165 — bump in lockstep with ROVE_SKILL_VERSION (src/lib/skill-install.ts). -->
+<!-- rove-skill-version: 166 — bump in lockstep with ROVE_SKILL_VERSION (src/lib/skill-install.ts). -->
 
 # Rove shell control
 
@@ -504,20 +504,20 @@ you are running.
 
 ### Asked for a new piece of UI? Write a mod
 
-"Add a panel that shows X", "give me a button that does Y": that is a mod, a
+"Add a panel that shows X", "give me a button that does Y": that is a mod with a `[process]`, a
 small program of yours that Rove draws natively in the TUI and the web at
 once. No daemon restart, no Rove source change. Put it in its own directory
 (`~/.config/rove/mods/<name>/` unless the user names one), two files:
 
 ```toml
-# rove-plugin.toml
+# rove-mod.toml
 id = "local.todo-board"
 name = "Todo board"
 version = "0.1.0"
 min_rove_version = "0.9.0"
 platforms = ["linux", "macos", "windows"]
 
-[mod]
+[process]
 command = ["node", "mod.mjs"]
 ```
 
@@ -545,8 +545,8 @@ draw()
 ```
 
 ```bash
-rove plugin link ~/.config/rove/mods/todo-board   # once; it appears in the rail under its `name` within a second
-rove plugin log local.todo-board                  # a refused tree or a crash says why here
+rove mod link ~/.config/rove/mods/todo-board   # once; it appears in the rail under its `name` within a second
+rove mod log local.todo-board                  # a refused tree or a crash says why here
 ```
 
 - The whole vocabulary: `box` (`direction` row/column, `gap`, `padding` 0-3,
@@ -557,11 +557,11 @@ rove plugin log local.todo-board                  # a refused tree or a crash sa
   from boxes. If the request needs more than this, say so instead of faking it.
 - Saving the file named in `command` restarts the mod on the new code; so does
   editing the manifest. Nothing else to run. The mod's state is its process's:
-  keep what must survive a restart in `$ROVE_PLUGIN_STATE_DIR`.
+  keep what must survive a restart in `$ROVE_MOD_STATE_DIR`.
 - A mod draws on its own rail page only. It cannot add to a task row (that is
   `row-token`, above) or change an existing Rove screen.
 - Any language works; it is only the wire. Details:
-  `docs/PLUGIN-AUTHORING.md` § Mods.
+  `docs/MOD-PROCESS.md`.
 
 ### Asked for a mod? Build it now
 
@@ -571,48 +571,48 @@ contract, write the files, link it, run it, then report. Pick the most likely re
 and say which one you took. Ask only when the request depends on a fact or access
 only the owner has (a repo, a token, which tasks to touch).
 
-Working order, traps and the testing rule: [`references/plugins.md`](references/plugins.md)
-(read it first). Contract: `docs/PLUGIN-AUTHORING.md` in the Rove repo (manifest, every
+Working order, traps and the testing rule: [`references/mods.md`](references/mods.md)
+(read it first). Contract: `docs/MOD-AUTHORING.md` in the Rove repo (manifest, every
 event, env vars, callbacks). Surfaces, pick the smallest that fits:
 
 | The request | Declare |
 |---|---|
-| a command the user runs on demand | `[[actions]]` (`id` has no dots, `command` is argv); `rove plugin action invoke <plugin>.<action> [args]` |
+| a command the user runs on demand | `[[actions]]` (`id` has no dots, `command` is argv); `rove mod action invoke <mod>.<action> [args]` |
 | react to something that happened | `[[events]]` with `on = "task.created"` etc. (async, never blocks the event) |
 | a terminal pane beside the engine | `[[panes]]` (cwd is the task worktree) |
-| a setting the user edits | `[[settings]]` (read it with `. "$ROVE_PLUGIN_CONFIG_DIR/.env"`) |
-| a native panel that stays live | `[mod]`, see the mod section above |
+| a setting the user edits | `[[settings]]` (read it with `. "$ROVE_MOD_CONFIG_DIR/.env"`) |
+| a native panel that stays live | `[process]`, see the section above |
 
-Layout: one directory with `rove-plugin.toml` plus the scripts it calls. Put it outside
+Layout: one directory with `rove-mod.toml` plus the scripts it calls. Put it outside
 the repo it works on (default `~/.config/rove/mods/<name>/`), so the repo does not carry
-the plugin. Declare `platforms` at the top level; without it `plugin link` warns.
+the mod. Declare `platforms` at the top level; without it `mod link` warns.
 
 Steps:
 
 ```bash
-rove plugin link <dir>                       # register; daemon picks up edits in about half a second
-rove plugin action list --plugin <id>        # confirm the declared actions
-rove plugin action invoke <id>.<action> ...  # run it; read the output
-rove plugin log <id>                         # exit code, output, timing of every run
-rove plugin unlink <id>                      # when the user drops it; files stay
+rove mod link <dir>                       # register; daemon picks up edits in about half a second
+rove mod action list --mod <id>        # confirm the declared actions
+rove mod action invoke <id>.<action> ...  # run it; read the output
+rove mod log <id>                         # exit code, output, timing of every run
+rove mod unlink <id>                      # when the user drops it; files stay
 ```
 
 Rules that bite:
 
 - `command` is argv, never a shell: no pipes, no globs, no `$VAR` expansion. For a
   pipeline, call a script. Panes are the exception (they run through `sh -ilc`).
-- Actions run with the user's invoke directory in `$ROVE_PLUGIN_INVOKE_CWD`; `cd` there
+- Actions run with the user's invoke directory in `$ROVE_MOD_INVOKE_CWD`; `cd` there
   before any git or `gh` call.
-- No durable state under `$ROVE_PLUGIN_ROOT` (managed checkouts are replaced). Use
-  `$ROVE_PLUGIN_STATE_DIR`.
+- No durable state under `$ROVE_MOD_ROOT` (managed checkouts are replaced). Use
+  `$ROVE_MOD_STATE_DIR`.
 - Call back into Rove only through `"$ROVE_BIN_PATH"`, never a bare `rove`.
 - Test the read-only actions first. Do not invoke an action that creates or deletes a
   task, or writes to GitHub, just to test it: say what it would do and ask, unless the
   user has already named that action in this turn.
 - For GitHub work, `gh` is the source of truth (issues, PRs). Do not route it through
   the daemon issue store, which belongs to the Kanban mod.
-- Publishing for others: a public repo with the topic `rove-plugin`, installed by
-  `rove plugin install owner/repo`. Only when the user asks.
+- Publishing for others: a public repo with the topic `rove-mod`, installed by
+  `rove mod install owner/repo`. Only when the user asks.
 
 ### Asked for a new look? Make the theme and switch to it
 
@@ -722,7 +722,7 @@ two flags are never implied by one another.
 
 Issues are daemon-owned, not repo files. The store belongs to the Kanban mod
 and `workitem-*` to the Issues mod; a `MOD_NOT_INSTALLED` error means the user
-has not installed it: tell them (`rove plugin install kanban`), never install it
+has not installed it: tell them (`rove mod install kanban`), never install it
 yourself.
 
 ```bash

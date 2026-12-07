@@ -1,4 +1,4 @@
-import { ensurePluginEnginesLoaded } from "@sma1lboy/rove-core/engine/plugin-engines.ts"
+import { ensureModEnginesLoaded } from "@sma1lboy/rove-core/engine/mod-engines.ts"
 import type { ApiEnvelope, ApiParams } from "@sma1lboy/rove-daemon/daemon/protocol"
 import { parseFlags, validateAgainstSpec } from "./flags.ts"
 import { flagsToApiParams } from "./forward-cli.ts"
@@ -37,7 +37,7 @@ export {
 export type { VerbDeps, VerbInput }
 
 export async function runVerb(verbName: string, input: VerbInput, deps: VerbDeps): Promise<unknown> {
-  ensurePluginEnginesLoaded()
+  ensureModEnginesLoaded()
   const verb = findVerb(verbName)
   if (!verb) throw unknownVerbError(verbName)
   if (verb.cliOnly && !(deps.caller ?? cliCaller()).cli) {

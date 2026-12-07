@@ -145,7 +145,7 @@ const heavyJobs = (touched) =>
 
 const SCRIPT_TESTS = [
   "--test",
-  "scripts/scan-plugins.test.mjs",
+  "scripts/scan-mods.test.mjs",
   "scripts/strip-rove-session-env.test.mjs",
   "scripts/ui-evidence.test.mjs",
   "scripts/pre-pr.test.mjs",
@@ -163,7 +163,7 @@ function rootScriptArgs(key, fallback) {
 
 async function ensureSdk() {
   if (!sdkNeedsBuild(ROOT)) return true
-  return job("rove-plugin-sdk build", [bun(["--filter", "@sma1lboy/rove-plugin-sdk", "build"])])()
+  return job("rove-mod-sdk build", [bun(["--filter", "@sma1lboy/rove-mod-sdk", "build"])])()
 }
 
 let cachedParallel = null
@@ -256,14 +256,14 @@ function fastJobs(touched, includeAlways = true, cache = null) {
   return jobs
 }
 
-async function pluginWindowsAcceptance() {
-  const evidenceClean = git(["status", "--porcelain", "--", "plugin-evidence"]).length === 0
-  await job("plugin-windows acceptance", [
-    bun(["packages/rove/test/behavior/plugin-process/compare.mjs"], ROOT, {
+async function modWindowsAcceptance() {
+  const evidenceClean = git(["status", "--porcelain", "--", "mod-evidence"]).length === 0
+  await job("mod-windows acceptance", [
+    bun(["packages/rove/test/behavior/mod-process/compare.mjs"], ROOT, {
       BASE_SHA: "61c4532cc642039ce4ce3f6739d1ee35f2c58cd0",
     }),
   ])()
-  if (evidenceClean) git(["checkout", "--", "plugin-evidence"])
+  if (evidenceClean) git(["checkout", "--", "mod-evidence"])
 }
 
 function wslJob(touched, distro, jobs, full) {
@@ -283,8 +283,8 @@ function skippedNotes(touched) {
   if (process.platform === "win32" || spawnSync("docker", ["info"], { stdio: "ignore" }).status !== 0)
     notes.push("clean-linux-install: needs docker on Linux/macOS; runs on push to main")
   if (areas.ios) notes.push("iOS simulator suite: run it in Xcode; ios.yml runs it on push to main")
-  if (areas.pluginWindows && process.platform !== "win32")
-    notes.push("plugin-windows acceptance: needs Windows; run plugin-windows.yml by hand")
+  if (areas.modWindows && process.platform !== "win32")
+    notes.push("mod-windows acceptance: needs Windows; run mod-windows.yml by hand")
   return notes
 }
 
@@ -401,7 +401,7 @@ async function main() {
     incrementalJob(
       cache,
       "comment-free paths",
-      (rel) => /^(packages|scripts)\//.test(rel) && !rel.startsWith("packages/rove-plugin-sdk/"),
+      (rel) => /^(packages|scripts)\//.test(rel) && !rel.startsWith("packages/rove-mod-sdk/"),
       (rel) => rel === "scripts/comment-gate.mjs",
       bun(["scripts/comment-gate.mjs"]),
       (files) => bun(["scripts/comment-gate.mjs", "--files", ...files]),
@@ -464,7 +464,7 @@ async function main() {
       for (const j of fastJobs(touched, false, cache)) p.add(j)
     } else if (opts.full && sdkOk && (await buildPromise)) {
       for (const j of distro ? [harnessJob(WINDOWS_HARNESS)] : heavyJobs(touched)) p.add(j)
-      if (touchedAreas(touched).pluginWindows && process.platform === "win32") p.add(pluginWindowsAcceptance)
+      if (touchedAreas(touched).modWindows && process.platform === "win32") p.add(modWindowsAcceptance)
     }
     await wsl
   }

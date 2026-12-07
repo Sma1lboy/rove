@@ -1,11 +1,11 @@
 import { execFile } from "node:child_process"
 import { existsSync, rmSync } from "node:fs"
 import { isAbsolute } from "node:path"
-import { type MarketplaceResult, fetchMarketplace } from "@sma1lboy/rove-client/lib/plugin-market.ts"
-import { type PluginRowView, readPluginRows, setPluginEnabled } from "@sma1lboy/rove-client/lib/plugins-core.ts"
+import { type MarketplaceResult, fetchMarketplace } from "@sma1lboy/rove-client/lib/mod-market.ts"
+import { type ModRowView, readModRows, setModEnabled } from "@sma1lboy/rove-client/lib/mods-core.ts"
 import { engineDisplayName } from "@sma1lboy/rove-core/engine/interactive-command.ts"
 import { FEEDBACK_KINDS, isFeedbackKind } from "@sma1lboy/rove-core/lib/feedback.ts"
-import { updatePluginRegistry } from "@sma1lboy/rove-core/state/plugin-registry.ts"
+import { updateModRegistry } from "@sma1lboy/rove-core/state/mod-registry.ts"
 import { CURRENT_VERSION } from "@sma1lboy/rove-core/version.ts"
 import { isDaemonVersionStale } from "@sma1lboy/rove-daemon/daemon/protocol"
 import {
@@ -14,16 +14,16 @@ import {
   installedBuiltinMods,
   isBuiltinModId,
   setBuiltinModInstalled,
-} from "@sma1lboy/rove-daemon/plugins/builtin-mods"
-import { pluginCheckoutDir } from "@sma1lboy/rove-daemon/plugins/plugin-paths"
-import { loadPluginRegistry, removePluginEntry } from "@sma1lboy/rove-daemon/plugins/registry"
+} from "@sma1lboy/rove-daemon/mods/builtin-mods"
+import { modCheckoutDir } from "@sma1lboy/rove-daemon/mods/mod-paths"
+import { loadModRegistry, removeModEntry } from "@sma1lboy/rove-daemon/mods/registry"
 import { BridgeError } from "../protocol.ts"
 import { type UsageStore, usageStore } from "../usage-store.ts"
 import { bool, flag, optText, tabId, taskId, text } from "./args.ts"
 import type { OpTable } from "./types.ts"
 
-const PLUGIN_ID = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/
-const PLUGIN_SPEC = /^[A-Za-z0-9][\w.-]*\/[\w.-]+(\/[\w.-]+)*$/
+const MOD_ID = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/
+const MOD_SPEC = /^[A-Za-z0-9][\w.-]*\/[\w.-]+(\/[\w.-]+)*$/
 
 const INSTALL_TIMEOUT_MS = 180_000
 
@@ -32,28 +32,28 @@ function roveCli(): string[] {
   return entry && isAbsolute(entry) && existsSync(entry) ? [process.execPath, entry] : [process.execPath]
 }
 
-function installPlugin(spec: string): Promise<void> {
+function installMod(spec: string): Promise<void> {
   const [bin, ...head] = roveCli()
   return new Promise((resolve, reject) => {
     execFile(
       bin as string,
-      [...head, "plugin", "install", spec, "--yes"],
+      [...head, "mod", "install", spec, "--yes"],
       { timeout: INSTALL_TIMEOUT_MS },
       (err, stdout, stderr) => {
         if (!err) return resolve()
         const reason = (stderr || stdout || err.message).trim().split("\n").pop() ?? "install failed"
-        reject(new BridgeError("PLUGIN_FAILED", reason))
+        reject(new BridgeError("MOD_FAILED", reason))
       },
     )
   })
 }
 
-function removePlugin(id: string): { linked: boolean } {
-  const entry = loadPluginRegistry().plugins.find((p) => p.id === id)
-  if (!entry) throw new BridgeError("BAD_ARGS", `${id} is not an installed plugin`)
-  updatePluginRegistry((registry) => removePluginEntry(registry, id))
+function removeMod(id: string): { linked: boolean } {
+  const entry = loadModRegistry().mods.find((p) => p.id === id)
+  if (!entry) throw new BridgeError("BAD_ARGS", `${id} is not an installed mod`)
+  updateModRegistry((registry) => removeModEntry(registry, id))
   const linked = entry.source.kind === "link"
-  if (!linked) rmSync(pluginCheckoutDir(id), { recursive: true, force: true })
+  if (!linked) rmSync(modCheckoutDir(id), { recursive: true, force: true })
   return { linked }
 }
 
@@ -61,12 +61,12 @@ export interface SettingsDeps {
   readonly usage: UsageStore
   readonly bridgeVersion: string
   readonly engineName: (id: string) => string
-  readonly listPlugins: () => readonly PluginRowView[]
-  readonly pluginIds: () => readonly string[]
-  readonly setPluginEnabled: (id: string, enabled: boolean) => void
-  readonly installPlugin: (spec: string) => Promise<void>
+  readonly listMods: () => readonly ModRowView[]
+  readonly modIds: () => readonly string[]
+  readonly setModEnabled: (id: string, enabled: boolean) => void
+  readonly installMod: (spec: string) => Promise<void>
   readonly market: (query?: string) => Promise<MarketplaceResult>
-  readonly removePlugin: (id: string) => { linked: boolean }
+  readonly removeMod: (id: string) => { linked: boolean }
   readonly installedMods: () => readonly BuiltinModId[]
   readonly setModInstalled: (id: BuiltinModId, installed: boolean) => void
 }
@@ -75,12 +75,12 @@ const realDeps: SettingsDeps = {
   usage: usageStore,
   bridgeVersion: CURRENT_VERSION,
   engineName: engineDisplayName,
-  listPlugins: () => readPluginRows(),
-  pluginIds: () => loadPluginRegistry().plugins.map((p) => p.id),
-  setPluginEnabled: (id, enabled) => setPluginEnabled(id, enabled),
-  installPlugin,
+  listMods: () => readModRows(),
+  modIds: () => loadModRegistry().mods.map((p) => p.id),
+  setModEnabled: (id, enabled) => setModEnabled(id, enabled),
+  installMod,
   market: fetchMarketplace,
-  removePlugin,
+  removeMod,
   installedMods: () => installedBuiltinMods(),
   setModInstalled: (id, installed) => setBuiltinModInstalled(id, installed),
 }
@@ -129,10 +129,10 @@ export function createSettingsOps(deps: SettingsDeps): OpTable {
     "plugins.list": {
       kind: "read",
       destructive: false,
-      wraps: "settings Plugins section's readPluginRows (registry + manifest + last run)",
+      wraps: "settings Mods section's readModRows (registry + manifest + last run)",
       async run() {
         return {
-          plugins: deps.listPlugins().map((p) => ({
+          plugins: deps.listMods().map((p) => ({
             id: p.id,
             name: p.name,
             description: p.description,
@@ -154,27 +154,27 @@ export function createSettingsOps(deps: SettingsDeps): OpTable {
     "plugin.setEnabled": {
       kind: "write",
       destructive: true,
-      wraps: "settings Plugins section's setPluginEnabled (plugins.json; the daemon file-watches it)",
+      wraps: "settings Mods section's setModEnabled (mods.json; the daemon file-watches it)",
       async run(args) {
         const id = text(args, "id", 64)
-        if (!PLUGIN_ID.test(id) || !deps.pluginIds().includes(id)) {
-          throw new BridgeError("BAD_ARGS", `${id} is not an installed plugin`)
+        if (!MOD_ID.test(id) || !deps.modIds().includes(id)) {
+          throw new BridgeError("BAD_ARGS", `${id} is not an installed mod`)
         }
         const enabled = bool(args, "enabled")
-        deps.setPluginEnabled(id, enabled)
+        deps.setModEnabled(id, enabled)
         return { id, enabled }
       },
     },
     "plugins.market": {
       kind: "read",
       destructive: false,
-      wraps: "`rove plugin search`: Rove's own mods plus GitHub repositories tagged rove-plugin",
+      wraps: "`rove mod search`: Rove's own mods plus GitHub repositories tagged rove-mod",
       async run(args) {
         const query = typeof args.query === "string" ? args.query.trim().slice(0, 80) : ""
         const { entries, offline } = await deps.market(query || undefined)
         const installed = new Set(
           deps
-            .listPlugins()
+            .listMods()
             .filter((p) => !p.linked)
             .map((p) => p.source.toLowerCase()),
         )
@@ -193,24 +193,24 @@ export function createSettingsOps(deps: SettingsDeps): OpTable {
     "plugin.install": {
       kind: "write",
       destructive: true,
-      wraps: "`rove plugin install <owner/repo[/subdir]> --yes`: clones, runs the build commands, registers",
+      wraps: "`rove mod install <owner/repo[/subdir]> --yes`: clones, runs the build commands, registers",
       async run(args) {
         const spec = text(args, "spec", 200)
-        if (!PLUGIN_SPEC.test(spec)) throw new BridgeError("BAD_ARGS", `${spec} is not an owner/repo spec`)
-        await deps.installPlugin(spec)
+        if (!MOD_SPEC.test(spec)) throw new BridgeError("BAD_ARGS", `${spec} is not an owner/repo spec`)
+        await deps.installMod(spec)
         return { spec }
       },
     },
     "plugin.remove": {
       kind: "write",
       destructive: true,
-      wraps: "`rove plugin unlink` for a linked plugin (files stay), `rove plugin uninstall` for an installed one",
+      wraps: "`rove mod unlink` for a linked mod (files stay), `rove mod uninstall` for an installed one",
       async run(args) {
         const id = text(args, "id", 64)
-        if (!PLUGIN_ID.test(id) || !deps.pluginIds().includes(id)) {
-          throw new BridgeError("BAD_ARGS", `${id} is not an installed plugin`)
+        if (!MOD_ID.test(id) || !deps.modIds().includes(id)) {
+          throw new BridgeError("BAD_ARGS", `${id} is not an installed mod`)
         }
-        return { id, ...deps.removePlugin(id) }
+        return { id, ...deps.removeMod(id) }
       },
     },
     "builtinMods.list": {

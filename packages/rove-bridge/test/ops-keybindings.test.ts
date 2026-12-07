@@ -10,7 +10,7 @@ interface Got {
   readonly exists: boolean
   readonly rows: ReadonlyArray<{ id: string; keys: string[]; prefixKeys?: string[] }>
   readonly prefix: { key: string | null; firstStrokes: string[]; timeoutMs: number }
-  readonly plugins: unknown[]
+  readonly mods: unknown[]
   readonly warnings: string[]
 }
 
@@ -53,21 +53,21 @@ function recorder() {
 describe("keybindings.get", () => {
   test("no file is the plain defaults: nothing overridden, the default prefix", async () => {
     const got = await get(undefined)
-    expect(got).toMatchObject({ path: FILE, exists: false, rows: [], plugins: [], warnings: [] })
+    expect(got).toMatchObject({ path: FILE, exists: false, rows: [], mods: [], warnings: [] })
     expect(got.prefix).toEqual({ key: "ctrl+a", firstStrokes: ["ctrl+a"], timeoutMs: 5000 })
   })
 
-  test("carries the TUI parser's result: a direct chord, a prefix stroke, the prefix key and a plugin chord", async () => {
+  test("carries the TUI parser's result: a direct chord, a prefix stroke, the prefix key and a mod chord", async () => {
     const got = await get({
       bindings: { "chat.fork.new": "ctrl+g" },
       prefix: { key: "ctrl+b", timeoutMs: 2000, bindings: { "chat.tab.fork": "t" } },
-      plugins: { "ctrl+k": "action:acme.notify.ping", f6: "pane:acme.git.main" },
+      mods: { "ctrl+k": "action:acme.notify.ping", f6: "pane:acme.git.main" },
     })
     const row = (id: string) => got.rows.find((r) => r.id === id)
     expect(row("chat.fork.new")?.keys).toEqual(["ctrl+g"])
     expect(row("chat.tab.fork")?.prefixKeys).toEqual(["t"])
     expect(got.prefix).toEqual({ key: "ctrl+b", firstStrokes: ["ctrl+b"], timeoutMs: 2000 })
-    expect(got.plugins).toEqual([
+    expect(got.mods).toEqual([
       { chord: "ctrl+k", kind: "action", target: "acme.notify.ping" },
       { chord: "f6", kind: "pane", target: "acme.git.main" },
     ])
@@ -101,7 +101,7 @@ describe("keybindings.createFile", () => {
 })
 
 describe("plugin.chordAction", () => {
-  const doc = { plugins: { "ctrl+k": "action:acme.notify.ping", f6: "pane:acme.git.main" } }
+  const doc = { mods: { "ctrl+k": "action:acme.notify.ping", f6: "pane:acme.git.main" } }
 
   test("fires the action the Mac's own YAML binds to the chord", async () => {
     const fired = recorder()

@@ -1,6 +1,6 @@
 import { chmod, mkdir, readFile, rm, writeFile } from "node:fs/promises"
 import { isProcessAlive } from "@sma1lboy/rove-daemon/daemon/lifecycle"
-import { BUILTIN_MOD_IDS, setBuiltinModInstalled } from "@sma1lboy/rove-daemon/plugins/builtin-mods"
+import { BUILTIN_MOD_IDS, setBuiltinModInstalled } from "@sma1lboy/rove-daemon/mods/builtin-mods"
 import { basename, join, relative, resolve, sep } from "node:path"
 import {
   assertFixtureIsolation,
