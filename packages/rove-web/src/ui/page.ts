@@ -30,3 +30,5 @@ export const railNavRowClass = (active: boolean): string =>
 export const RAIL_NAV_PLUS = "ml-auto -mr-[4.5px] grid size-5 flex-none place-items-center text-accent"
 export const RAIL_NAV_ICON = "mr-2 size-4 flex-none"
 export const RAIL_NAV_CUE = "ml-2 min-w-0 truncate text-meta text-subtle"
+export const RAIL_NAV_BADGE =
+  "ml-1.5 rounded-xs bg-accent-soft px-1 py-px font-mono text-meta leading-none text-accent uppercase"

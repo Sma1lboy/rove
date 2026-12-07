@@ -3,11 +3,11 @@ import {
   IconApps,
   IconCircleDot,
   IconEdit,
+  IconGhost2,
   IconLayoutKanban,
   IconPlugConnected,
   IconPuzzle,
   IconRepeat,
-  IconRobot,
   type Icon as TablerIcon,
 } from "@tabler/icons-react"
 import { Suspense, memo } from "react"
@@ -29,7 +29,7 @@ import type { AppModel } from "./model.ts"
 import { useCopy } from "./pages-kit.ts"
 import { useStore } from "./store.ts"
 import { type PageId, modFocus, page, startNewTask } from "./ui.ts"
-import { RAIL_NAV } from "./ui/page.ts"
+import { RAIL_NAV, RAIL_NAV_BADGE } from "./ui/page.ts"
 import { RailNavRow } from "./ui/rail-nav.tsx"
 
 interface NavItem {
@@ -105,8 +105,9 @@ export const PageNav = memo(function PageNav({ model }: { model: AppModel }) {
       <RailNavRow plus icon={IconEdit} onSelect={() => startNewTask()}>
         {t("rail.newTask")}
       </RailNavRow>
-      <RailNavRow icon={IconRobot} onSelect={() => openNewBot(model)}>
+      <RailNavRow icon={IconGhost2} onSelect={() => openNewBot(model)}>
         {t("bots.manager")}
+        <span className={RAIL_NAV_BADGE}>{t("bots.beta")}</span>
       </RailNavRow>
       {items.map((item) => (
         <RailNavRow key={item.id} icon={item.icon} active={item.active} onSelect={item.onOpen}>
