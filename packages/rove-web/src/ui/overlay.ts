@@ -32,20 +32,6 @@ export const MENU_CHECK = `${MENU_META} text-accent`
 
 export const MENU_SEP = "-mx-1 my-1 h-px flex-none border-none bg-line"
 
-export const TOASTS =
-  "fixed right-3.5 bottom-8.5 z-40 flex flex-col gap-1.5 narrow:pointer-events-none narrow:top-12 narrow:bottom-auto narrow:left-3.5 narrow:items-end narrow:*:pointer-events-auto"
-export const TOAST_WITH_ACTION = "flex cursor-default items-baseline gap-x-3"
-export const TOAST_TEXT = "min-w-0 flex-1"
-export const TOAST_ACTION = "flex-none whitespace-nowrap font-mono"
-const TUCKED = [
-  "",
-  "pointer-fine:tucked:-mb-2 pointer-fine:tucked:max-h-0 pointer-fine:tucked:origin-bottom pointer-fine:tucked:pb-0 pointer-fine:tucked:scale-x-[.95] pointer-fine:tucked:overflow-hidden",
-  "pointer-fine:tucked:-mb-2 pointer-fine:tucked:max-h-0 pointer-fine:tucked:origin-bottom pointer-fine:tucked:pb-0 pointer-fine:tucked:scale-x-[.9] pointer-fine:tucked:overflow-hidden",
-] as const
-export const toastTuckClass = (behind: number): string => TUCKED[Math.min(behind, TUCKED.length - 1)] ?? ""
-export const toastClass = (error: boolean): string =>
-  `toast max-w-105 cursor-pointer rounded-sm border-hairline border-line bg-inset px-3 py-1.5 text-left font-sans text-meta normal-nums wrap-anywhere ${error ? "text-error" : "text-ink"} motion-safe:animate-rise-in [&.is-leaving]:pointer-events-none [&.is-leaving]:animate-sink-out`
-
 export const INBOX_HINTS = "text-subtle"
 export const INBOX_HINTS_ROW = "flex items-baseline justify-between gap-3 pr-2"
 export const INBOX_KICKER = "mt-1"

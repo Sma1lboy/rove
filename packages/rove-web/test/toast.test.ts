@@ -27,3 +27,16 @@ test("dismissTaskToasts dismisses only notices belonging to the opened task", ()
       .map((t) => t.text),
   ).toEqual(["? second"])
 })
+
+test("semantic toast tones are preserved and deduplicated per tone", () => {
+  toasts.set([])
+  toast("build green", "success")
+  toast("build green", "success")
+  toast("need answer", "question")
+  toast("build green", "error")
+  expect(toasts.get().map((t) => [t.text, t.tone])).toEqual([
+    ["build green", "success"],
+    ["need answer", "question"],
+    ["build green", "error"],
+  ])
+})
