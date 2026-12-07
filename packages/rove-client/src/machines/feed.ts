@@ -4,7 +4,7 @@ import type { Task } from "@sma1lboy/rove-core/types/task.ts"
 import type { RemoteOrchestrator } from "../client/remote-orchestrator.ts"
 import { type MachineStatus, type RemoteLive, stampOrigin } from "./hub.ts"
 
-const NO_LIVE: RemoteLive = { activity: new Map(), changes: new Map(), tokens: new Map() }
+const NO_LIVE: RemoteLive = { activity: new Map(), changes: new Map(), tokens: new Map(), tabs: new Map() }
 
 interface Remote {
   readonly machines: readonly MachineStatus[]
@@ -20,7 +20,12 @@ export function decodeMachines(payload: unknown): Remote | null {
   return {
     machines: p.machines as MachineStatus[],
     tasks: p.tasks as Task[],
-    live: { activity: map(p.live.activity), changes: map(p.live.changes), tokens: map(p.live.tokens) },
+    live: {
+      activity: map(p.live.activity),
+      changes: map(p.live.changes),
+      tokens: map(p.live.tokens),
+      tabs: map(p.live.tabs),
+    },
   }
 }
 
