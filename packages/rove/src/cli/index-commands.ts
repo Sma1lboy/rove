@@ -9,6 +9,13 @@ export const DYNAMIC_COMMANDS = new Map<string, CommandHandler>([
     },
   ],
   [
+    "_claude-sdk",
+    async (args) => {
+      const { runClaudeSdkSubcommand } = await import("@sma1lboy/rove-core/engine/claude-code-local/sdk-runner.ts")
+      await runClaudeSdkSubcommand(args)
+    },
+  ],
+  [
     "_tmux-shim",
     async (args) => {
       const { runTmuxShim } = await import("@sma1lboy/rove-api/cli/tmux-shim/run.ts")

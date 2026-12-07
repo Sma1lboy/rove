@@ -10,8 +10,14 @@ import {
   updateBot,
 } from "@sma1lboy/rove-core/bots/store.ts"
 import { type DaemonRpc, openDaemonSession } from "@sma1lboy/rove-core/client/daemon-session.ts"
+import { CLAUDE_SDK_ENGINE, CLAUDE_SDK_SUBCOMMAND } from "@sma1lboy/rove-core/engine/claude-code-local/sdk-live.ts"
+import { engineProtocolKey } from "@sma1lboy/rove-core/engine/engine-presets.ts"
+import { engineCommandKey, engineNameKey } from "@sma1lboy/rove-core/engine/interactive-command.ts"
 import { hasHelpFlag } from "@sma1lboy/rove-core/lib/argv.ts"
+import { roveCliInvocation } from "@sma1lboy/rove-core/lib/invocation.ts"
 import { ROVE_PRODUCT_NAME } from "@sma1lboy/rove-core/product.ts"
+import { getCustomEngineIds } from "@sma1lboy/rove-core/state/repos.ts"
+import { patchStateFile } from "@sma1lboy/rove-core/state/store.ts"
 
 const CLI = `${ROVE_PRODUCT_NAME} bot`
 
@@ -29,7 +35,21 @@ language); ID is lowercase ASCII, made from NAME when not given.`
 
 class UsageError extends Error {}
 
+const quoted = (word: string): string => (/\s/.test(word) ? JSON.stringify(word) : word)
+
+function ensureSdkEngine(): void {
+  patchStateFile({
+    customEngineIds: [...new Set([...getCustomEngineIds(), CLAUDE_SDK_ENGINE])],
+    [engineCommandKey(CLAUDE_SDK_ENGINE)]: [...roveCliInvocation({ sameInstall: true }), CLAUDE_SDK_SUBCOMMAND]
+      .map(quoted)
+      .join(" "),
+    [engineProtocolKey(CLAUDE_SDK_ENGINE)]: "claude",
+    [engineNameKey(CLAUDE_SDK_ENGINE)]: "Claude (headless)",
+  })
+}
+
 export async function ensureBotSession(client: DaemonRpc, bot: BotRecord): Promise<string> {
+  if (bot.engine === CLAUDE_SDK_ENGINE) ensureSdkEngine()
   if (bot.taskId) {
     const { tasks } = await client.request<{ tasks: { id: string; deletion?: { phase?: string } }[] }>("task.list")
     if (tasks.some((t) => t.id === bot.taskId && t.deletion?.phase !== "queued" && t.deletion?.phase !== "running"))
@@ -80,7 +100,7 @@ export async function runBotSubcommand(argv: readonly string[]): Promise<void> {
       const bot = createBot({
         name: arg,
         ...(values.id ? { id: values.id } : {}),
-        ...(values.engine ? { engine: values.engine } : {}),
+        engine: values.engine ?? CLAUDE_SDK_ENGINE,
         cli: ROVE_PRODUCT_NAME,
       })
       print(values.json, { bot, home: botHome(bot.id) }, `Created ${bot.id} in ${botHome(bot.id)}`)

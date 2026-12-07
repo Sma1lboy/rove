@@ -14,6 +14,7 @@ import { everyVisible } from "./every-visible.ts"
 import { t } from "./i18n/index.ts"
 import type { AppModel } from "./model.ts"
 import { screenFacts } from "./screen-chat.ts"
+import { liveKey, modeName, nextMode, sdkLive } from "./sdk-live.ts"
 import { useStore } from "./store.ts"
 import { streamKey } from "./term-contract.ts"
 import { toast } from "./ui.ts"
@@ -76,6 +77,7 @@ const STEP_MS = 150
 const pause = (ms: number) => new Promise((done) => window.setTimeout(done, ms))
 
 export async function reclaimStopped(model: AppModel, taskId: string, tabId: string): Promise<string | null> {
+  if (sdkLive.get()[liveKey(taskId, tabId)]) return null
   const facts = () => screenFacts.get()[`${taskId}/${tabId}`]
   const key = (data: string) => model.client.request("term.input", { stream: streamKey(taskId, tabId), data })
   let quiet = 0
@@ -120,7 +122,9 @@ function useContextPercent(model: AppModel, taskId: string, tabId: string, cue: 
 }
 
 export function ModeChip({ model, task, tabId }: { model: AppModel; task: TaskRow; tabId: string }) {
-  const mode = useStore(screenFacts)[`${task.id}/${tabId}`]?.mode
+  const sdk = useStore(sdkLive)[liveKey(task.id, tabId)]?.mode
+  const seen = useStore(screenFacts)[`${task.id}/${tabId}`]?.mode
+  const mode = sdk ? modeName(sdk) : seen
   if (!mode) return null
   const modeLabel = t(`chatbar.mode.${mode}`)
   return (
@@ -130,9 +134,11 @@ export function ModeChip({ model, task, tabId }: { model: AppModel; task: TaskRo
       title={t("chatbar.modeSwitch", { mode: modeLabel })}
       part={`composer-mode-${mode}`}
       onClick={() =>
-        void model.client
-          .request("term.input", { stream: streamKey(task.id, tabId), data: SHIFT_TAB })
-          .catch((e) => toast(String(e), "error"))
+        void (
+          sdk
+            ? model.client.request("live.control", { taskId: task.id, tabId, op: "mode", mode: nextMode(sdk) })
+            : model.client.request("term.input", { stream: streamKey(task.id, tabId), data: SHIFT_TAB })
+        ).catch((e) => toast(String(e), "error"))
       }
     />
   )

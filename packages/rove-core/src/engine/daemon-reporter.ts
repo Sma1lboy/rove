@@ -1,0 +1,57 @@
+import { connectIfRunning } from "@sma1lboy/rove-daemon/client/daemon-process"
+import type { EngineActivityDetail, EngineActivityKind } from "./hook-events.ts"
+
+export function createDaemonReporter(cwd: string, engine: string) {
+  const taskId = process.env.ROVE_TASK_ID?.trim()
+  const tabId = process.env.ROVE_TAB_ID?.trim()
+  let rpc: Awaited<ReturnType<typeof connectIfRunning>> = null
+  let connecting: Promise<Awaited<ReturnType<typeof connectIfRunning>>> | null = null
+
+  const ensureClient = async () => {
+    if (!taskId) return null
+    if (rpc) return rpc
+    if (!connecting) {
+      connecting = connectIfRunning()
+        .then((client) => {
+          rpc = client
+          return client
+        })
+        .catch(() => null)
+        .finally(() => {
+          connecting = null
+        })
+    }
+    return connecting
+  }
+
+  return {
+    async report(
+      kind: EngineActivityKind,
+      sessionId: string,
+      transcriptPath: string,
+      detail?: EngineActivityDetail,
+    ): Promise<void> {
+      const client = await ensureClient()
+      if (!client || !taskId) return
+      try {
+        await client.request("engine.reportEvent", {
+          taskId,
+          ...(tabId ? { tabId } : {}),
+          cwd,
+          engine,
+          kind,
+          ...(sessionId ? { sessionId } : {}),
+          ...(transcriptPath ? { transcriptPath } : {}),
+          ...(detail ? { detail } : {}),
+        })
+      } catch {
+        rpc?.close()
+        rpc = null
+      }
+    },
+    close(): void {
+      rpc?.close()
+      rpc = null
+    },
+  }
+}

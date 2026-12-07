@@ -1,8 +1,15 @@
 import { BOT_FILES, listBots, readBotFile, writeBotFile } from "@sma1lboy/rove-core/bots/store.ts"
+import {
+  SDK_MODES,
+  readSdkLive,
+  sdkControlPath,
+  sdkLivePath,
+  sendSdkControl,
+} from "@sma1lboy/rove-core/engine/claude-code-local/sdk-live.ts"
 import { slashCommands } from "@sma1lboy/rove-core/engine/slash-commands.ts"
 import { isRemoteWorkspace } from "@sma1lboy/rove-core/machines/remote-workspace.ts"
 import { BridgeError } from "../protocol.ts"
-import { flag, oneOf, optText, taskId } from "./args.ts"
+import { flag, oneOf, optText, tabId, taskId, text } from "./args.ts"
 import type { Args, OpTable } from "./types.ts"
 
 const FILE_MAX = 256 * 1024
@@ -28,6 +35,24 @@ export const chatOps: OpTable = {
       const cwd = got?.task.worktreePath
       const here = cwd && !api.machineOf?.(id) && !isRemoteWorkspace(cwd) ? { cwd } : {}
       return { commands: slashCommands(optText(args, "protocol", 32), here) }
+    },
+  },
+
+  "live.control": {
+    kind: "write",
+    destructive: false,
+    wraps:
+      "sendSdkControl: answer the open question of a headless Claude session, or switch its permission mode (the session's runner reads the line)",
+    async run(args) {
+      const task = taskId(args)
+      const tab = tabId(args)
+      if (!readSdkLive(sdkLivePath(task, tab))) throw new BridgeError("NOT_FOUND", "no headless session on this tab")
+      const control =
+        oneOf(args, "op", ["answer", "mode"]) === "mode"
+          ? ({ op: "mode", mode: oneOf(args, "mode", SDK_MODES) } as const)
+          : ({ op: "answer", id: text(args, "id", 200), key: text(args, "key", 40) } as const)
+      sendSdkControl(sdkControlPath(task, tab), control)
+      return {}
     },
   },
 

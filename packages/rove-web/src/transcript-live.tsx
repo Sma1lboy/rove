@@ -1,10 +1,12 @@
-import type { ScreenChat } from "@sma1lboy/rove-core/types/screen-chat.ts"
+import type { ScreenBlock } from "@sma1lboy/rove-core/types/screen-chat.ts"
 import type { ReactNode } from "react"
 import { useMemo } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
+import { MarkdownView } from "./markdown-view.tsx"
 import type { AppModel } from "./model.ts"
 import { LiveStatus, ScreenBlocks } from "./screen-chat-view.tsx"
 import { liveTail, noteDetails, screenIsLive, useEngineTab, useScreenChat } from "./screen-chat.ts"
+import { unsettled, useSdkLive } from "./sdk-live.ts"
 import { streamKey } from "./term-contract.ts"
 import type { Entry, Transcript } from "./transcript-data.ts"
 import { ToolRow, type TranscriptShow } from "./transcript-parts.tsx"
@@ -12,6 +14,7 @@ import { toast } from "./ui.ts"
 import * as s from "./ui/transcript.ts"
 
 const NOTE_SHOW: TranscriptShow = { output: true, edits: true }
+const NO_BLOCKS: readonly ScreenBlock[] = []
 
 export function useLiveChat(o: {
   model: AppModel
@@ -19,11 +22,18 @@ export function useLiveChat(o: {
   active: boolean
   entries: readonly Entry[]
   transcript: Transcript | null
-}): { live: boolean; from: number | null; thread: ReactNode; status: ReactNode; screen: ScreenChat | null } {
+}): { live: boolean; from: number | null; thread: ReactNode; status: ReactNode; screen: object | null } {
   const { model, task, entries, transcript } = o
   const kind = task.rowStatus?.kind
   const engineTab = useEngineTab(model, task.id)
-  const screen = useScreenChat(model, task.id, engineTab, task.engine?.protocol, o.active && transcript !== null)
+  const sdk = useSdkLive(model, task.id, engineTab, o.active)
+  const screen = useScreenChat(
+    model,
+    task.id,
+    engineTab,
+    task.engine?.protocol,
+    o.active && transcript !== null && !sdk,
+  )
   const live = screen ? screenIsLive(screen) : kind === "running" || kind === "needs-input"
   const tail = useMemo(() => (screen && live ? liveTail(entries, screen.blocks) : null), [screen, live, entries])
   const details = useMemo(() => {
@@ -53,6 +63,41 @@ export function useLiveChat(o: {
     }
     return out
   }, [tail, transcript])
+  if (sdk && engineTab) {
+    const texts = [unsettled(sdk, entries), sdk.text].filter((text) => text !== "")
+    return {
+      live: sdk.working || sdk.ask !== null,
+      screen: sdk,
+      from: null,
+      thread: (
+        <>
+          {texts.map((text, i) => (
+            // biome-ignore lint/suspicious/noArrayIndexKey: at most the finished block and the one being written, in that order
+            <article key={i} className={s.chatTurnClass({ flash: false, role: "assistant" })} data-tp-part="live-text">
+              <MarkdownView source={text} />
+            </article>
+          ))}
+          <ScreenBlocks
+            blocks={NO_BLOCKS}
+            details={details}
+            menu={
+              sdk.ask && {
+                title: sdk.ask.title,
+                body: sdk.ask.body,
+                options: sdk.ask.options.map((option) => ({ ...option, keys: option.key })),
+              }
+            }
+            onAnswer={(key) =>
+              void model.client
+                .request("live.control", { taskId: task.id, tabId: engineTab, op: "answer", id: sdk.ask?.id, key })
+                .catch((e) => toast(String(e), "error"))
+            }
+          />
+        </>
+      ),
+      status: sdk.working && !sdk.ask && <LiveStatus text={sdk.tool ?? ""} />,
+    }
+  }
   return {
     live,
     screen: tail ? screen : null,

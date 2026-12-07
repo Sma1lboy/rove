@@ -1,4 +1,5 @@
 import type { ServerWebSocket } from "bun"
+import { liveSub } from "./live-subs.ts"
 import { sendFrame } from "./peer.ts"
 import { optStr, pushEvent, str } from "./protocol.ts"
 import type { BridgeDeps, Conn } from "./server-types.ts"
@@ -31,4 +32,15 @@ export function unsubscribeTranscript(
   ws.data.transcriptSubs.get(key)?.()
   ws.data.transcriptSubs.delete(key)
   return {}
+}
+
+export function subscription(
+  deps: BridgeDeps,
+  ws: ServerWebSocket<Conn>,
+  op: string,
+  args: Readonly<Record<string, unknown>>,
+) {
+  if (op === "transcript.subscribe") return subscribeTranscript(deps, ws, args)
+  if (op === "transcript.unsubscribe") return unsubscribeTranscript(ws, args)
+  return liveSub(ws, op, args)
 }

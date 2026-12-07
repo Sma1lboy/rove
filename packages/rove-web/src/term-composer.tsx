@@ -7,6 +7,7 @@ import { GateAsks } from "./gate-asks.tsx"
 import { t } from "./i18n/index.ts"
 import type { AppModel } from "./model.ts"
 import { usePromptField } from "./prompt-field.ts"
+import { liveKey, sdkLive } from "./sdk-live.ts"
 import { createStore, useStore } from "./store.ts"
 import { draftKey, getDraft, setDraft, subscribeDrafts } from "./term-drafts.ts"
 import { toast } from "./ui.ts"
@@ -83,6 +84,7 @@ export function TermComposer({
   const [busy, setBusy] = useState(false)
   const [stopping, setStopping] = useState(false)
   const turn = task?.tabStatus?.[tabId]?.kind
+  const live = useStore(sdkLive)[liveKey(taskId, tabId)]
   const queue = useQueue(model, taskId, tabId, turn, chat)
   const { attachments, attach, remove, ready, clear } = useAttachments(
     model,
@@ -187,7 +189,7 @@ export function TermComposer({
       field.current?.focus()
     } else toast(t("chatbar.queuePasting"), "error")
   }
-  const running = turn === "running"
+  const running = turn === "running" || live?.working === true
   const empty = text.trim() === "" && attachments.length === 0
   const gates = chat ? (payload?.gates ?? []).filter((gate) => gate.status === "open" && gate.taskId === taskId) : []
   const onFiles = attach

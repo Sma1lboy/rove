@@ -1,3 +1,4 @@
+import { sessionProtocol } from "@sma1lboy/rove-core/engine/engine-presets.ts"
 import { getCapabilities } from "@sma1lboy/rove-core/engine/engine-spec.ts"
 import { openHostedSessionHost } from "@sma1lboy/rove-core/engine/hosted-session.ts"
 import { findHostedEngineKey, listHostedSessions } from "@sma1lboy/rove-core/engine/hosted-session.ts"
@@ -21,7 +22,9 @@ interface InterruptTask {
 
 export function interruptSequenceFor(task: InterruptTask): string {
   const vendor = task.vendor as VendorId | undefined
-  const sequence = vendor ? getCapabilities(vendor)?.interruptSequence : undefined
+  const sequence = vendor
+    ? (getCapabilities(vendor) ?? getCapabilities(sessionProtocol(vendor)))?.interruptSequence
+    : undefined
   if (sequence) return sequence
   throw new ApiError(`engine ${vendor ?? "(unknown)"} has not declared how it is interrupted`, "UNSUPPORTED", {
     taskId: task.id,
