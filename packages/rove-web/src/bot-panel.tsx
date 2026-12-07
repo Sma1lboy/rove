@@ -194,12 +194,19 @@ export function BotPanel({ model, task }: { model: AppModel; task: TaskRow }) {
       .request("bots.lookSet" as never, { taskId: task.id, look })
       .catch((err) => toast(err instanceof Error ? err.message : String(err)))
   }
+  const wake = useRead<{ on?: boolean; nextRunAt?: string }>(model, "bots.wake", { taskId: task.id }, task.id)
+  const [wakeOn, setWakeOn] = useState<boolean | null>(null)
+  const checkin = wakeOn ?? wake?.on
+  const setWake = (on: boolean): void => {
+    setWakeOn(on)
+    model.client.request("bots.wakeSet" as never, { taskId: task.id, on }).catch((err) => {
+      setWakeOn(!on)
+      toast(err instanceof Error ? err.message : String(err))
+    })
+  }
   const [flipped, setFlipped] = useState<Record<string, boolean>>({})
   const next = (routines?.automations ?? []).filter(
-    (routine) =>
-      routine.sessionTaskId === task.id ||
-      routine.target?.taskId === task.id ||
-      routine.script?.command.includes(task.id),
+    (routine) => routine.sessionTaskId === task.id || routine.target?.taskId === task.id,
   )
   const setRoutine = (id: string, enabled: boolean): void => {
     setFlipped((old) => ({ ...old, [id]: enabled }))
@@ -249,7 +256,18 @@ export function BotPanel({ model, task }: { model: AppModel; task: TaskRow }) {
       </section>
       <section className={BOT_SECTION}>
         <h3 className={BOT_HEAD}>{t("bots.next")}</h3>
-        {next.length === 0 && <p className={BOT_EMPTY}>{t("bots.nextEmpty")}</p>}
+        {next.length === 0 && checkin === undefined && <p className={BOT_EMPTY}>{t("bots.nextEmpty")}</p>}
+        {checkin !== undefined && (
+          <div className={BOT_LINE}>
+            <span className={BOT_WHEN}>
+              {checkin && wake?.nextRunAt
+                ? new Date(wake.nextRunAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
+                : t("bots.off")}
+            </span>
+            <span className={BOT_LINE_TEXT}>{t("bots.checkin")}</span>
+            <Switch on={checkin} aria-label={t("bots.checkin")} onClick={() => setWake(!checkin)} />
+          </div>
+        )}
         {next.map((routine) => (
           <div key={routine.id} className={BOT_LINE}>
             <span className={BOT_WHEN}>

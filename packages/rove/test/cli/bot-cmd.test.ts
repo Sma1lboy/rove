@@ -47,7 +47,7 @@ describe("ensureBotSession", () => {
       ["task.connector", { taskId: "T-new", connector: BOT_CONNECTOR }],
       [
         "automation.create",
-        { name: "Butler check-in", schedule: BOT_CHECKIN_SCHEDULE, script: botCheckinScript("T-new") },
+        { name: "Butler check-in", schedule: BOT_CHECKIN_SCHEDULE, script: botCheckinScript("T-new"), tag: "bot" },
       ],
     ])
     expect(getBot("butler")).toMatchObject({ taskId: "T-new", wake: "A1" })
@@ -64,7 +64,10 @@ describe("ensureBotSession", () => {
     expect(stale.calls.map(([name]) => name)).toEqual(["task.list", "task.setCommand", "automation.update"])
     const gone = daemon([])
     expect(await ensureBotSession(gone.client, { ...getBot("butler")!, taskId: "T-old" })).toBe("T-new")
-    expect(gone.calls.at(-1)).toEqual(["automation.update", { id: "A1", script: botCheckinScript("T-new") }])
+    expect(gone.calls.at(-1)).toEqual([
+      "automation.update",
+      { id: "A1", script: botCheckinScript("T-new"), tag: "bot" },
+    ])
     expect(gone.calls.map(([name]) => name)).not.toContain("automation.create")
   })
 })

@@ -114,3 +114,24 @@ test("commands.list reads the task's directory for the engine named", async () =
   expect(listed.commands[0]).toEqual({ name: "clear", source: "builtin" })
   expect(await run("commands.list", { taskId: "T-1", protocol: "codex" })).toEqual({ commands: [] })
 })
+
+test("a bot's check-in is read and switched through its session", async () => {
+  home = mkdtempSync(join(tmpdir(), "rove-chat-ops-"))
+  process.env.ROVE_HOME_DIR = home
+  createBot({ name: "Alfred" })
+  updateBot("alfred", { taskId: "T-BOT", wake: "A1" })
+  const sent: [string, unknown][] = []
+  const api = {
+    rpc: async (name: string, payload: unknown) => {
+      sent.push([name, payload])
+      return { automations: [{ id: "A1", enabled: true, nextRunAt: "2026-12-07T22:00:00.000Z" }] }
+    },
+  }
+  const go = (op: string, args: Record<string, unknown>) => chatOps[op]?.run(args, { api } as never)
+  expect(await go("bots.wake", { taskId: "T-BOT" })).toEqual({ on: true, nextRunAt: "2026-12-07T22:00:00.000Z" })
+  await go("bots.wakeSet", { taskId: "T-BOT", on: false })
+  expect(sent).toEqual([
+    ["automation.list", { tag: "bot" }],
+    ["automation.update", { id: "A1", enabled: false }],
+  ])
+})
