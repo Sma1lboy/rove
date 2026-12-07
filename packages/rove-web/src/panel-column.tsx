@@ -2,6 +2,7 @@ import { IconArrowsDiagonal, IconArrowsDiagonalMinimize2, IconX } from "@tabler/
 import { type PointerEvent, type RefObject, Suspense, useRef } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
 import { BotPanel } from "./bot-panel.tsx"
+import { botTab, isBot } from "./bots.ts"
 import { type BrowserColumn, browserUrl, mountedTabs, navigate, stepTab } from "./browser-tabs.ts"
 import { t, useLocale } from "./i18n/index.ts"
 import { BrowserView, ContextView, FilesView, PreviewHost, TranscriptView } from "./lazy-views.tsx"
@@ -73,7 +74,9 @@ function WindowButtons({ taskId, kind, expand }: { taskId: string; kind: PanelKi
 }
 
 function ChatComposer({ model, taskId }: { model: AppModel; taskId: string }) {
-  const tabId = useEngineTab(model, taskId)
+  const engineTab = useEngineTab(model, taskId)
+  const bot = isBot(useStore(model.tasks)?.tasks.find((row) => row.id === taskId))
+  const tabId = engineTab ?? (bot ? botTab([]) : undefined)
   return tabId ? <TermComposer model={model} taskId={taskId} tabId={tabId} inPackage={{}} chat /> : null
 }
 
