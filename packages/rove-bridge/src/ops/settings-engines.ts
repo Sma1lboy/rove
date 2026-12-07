@@ -1,4 +1,5 @@
 import { installedEngineIds, resetAvailableVendorsCache } from "@sma1lboy/rove-core/engine/account-detect.ts"
+import { engineListed } from "@sma1lboy/rove-core/engine/engine-health.ts"
 import { type EngineStatus, detectEngineStatuses } from "@sma1lboy/rove-core/engine/engine-status.ts"
 import { type EngineIntegration, engineIntegrations } from "@sma1lboy/rove-core/engine/integration-status.ts"
 import {
@@ -97,11 +98,25 @@ function canBeDefault(state: StateSnapshot, id: string): boolean {
   return isBuiltinVendor(id) || strings(state, "customEngineIds").includes(id)
 }
 
-function effectiveDefault(state: StateSnapshot, ids: readonly string[]): string | null {
+function isPresent(state: StateSnapshot, id: string, statuses: readonly EngineStatus[]): boolean {
+  return engineListed(
+    statuses.find((s) => s.vendor === id)?.binary.found,
+    strings(state, "customEngineIds").includes(id) || trimmed(state, `engineCommand.${id}`).length > 0,
+    false,
+  )
+}
+
+function effectiveDefault(
+  state: StateSnapshot,
+  ids: readonly string[],
+  statuses: readonly EngineStatus[],
+): string | null {
   const off = strings(state, "disabledEngineIds")
+  const present = ids.filter((id) => isPresent(state, id, statuses))
+  const pool = present.length > 0 ? present : ids
   const stored = trimmed(state, "defaultVendor")
-  if (stored && canBeDefault(state, stored) && !off.includes(stored)) return stored
-  const unsorted = inEngineOrder(ids, [...ALL_VENDORS, ...strings(state, "customEngineIds")], (id) => id)
+  if (stored && canBeDefault(state, stored) && !off.includes(stored) && pool.includes(stored)) return stored
+  const unsorted = inEngineOrder(pool, [...ALL_VENDORS, ...strings(state, "customEngineIds")], (id) => id)
   return unsorted.find((id) => canBeDefault(state, id) && !off.includes(id)) ?? null
 }
 
@@ -114,10 +129,16 @@ function listedId(args: Args, ids: readonly string[]): string {
 export function createEngineOps(deps: EngineDeps): OpTable {
   const without = (list: readonly string[], id: string): string[] => list.filter((x) => x !== id)
 
-  function afterLeaving(state: StateSnapshot, ids: readonly string[], id: string, off: readonly string[]) {
-    const remaining = ids.filter((x) => x !== id && !off.includes(x))
+  function afterLeaving(
+    state: StateSnapshot,
+    ids: readonly string[],
+    id: string,
+    off: readonly string[],
+    statuses: readonly EngineStatus[],
+  ) {
+    const remaining = ids.filter((x) => x !== id && !off.includes(x) && isPresent(state, x, statuses))
     if (remaining.length === 0) throw new BridgeError("LAST_ENGINE", "this is the last enabled engine; it stays on")
-    if (effectiveDefault(state, ids) !== id) return {}
+    if (effectiveDefault(state, ids, statuses) !== id) return {}
     const next = remaining.find((x) => canBeDefault(state, x))
     if (!next) throw new BridgeError("LAST_ENGINE", "no other enabled engine can take over as the default")
     return { defaultVendor: next }
@@ -137,7 +158,7 @@ export function createEngineOps(deps: EngineDeps): OpTable {
         ])
         const off = strings(state, "disabledEngineIds")
         const custom = strings(state, "customEngineIds")
-        const current = effectiveDefault(state, ids)
+        const current = effectiveDefault(state, ids, statuses)
         return {
           defaultId: current,
           engines: ids.map((id) => {
@@ -207,11 +228,12 @@ export function createEngineOps(deps: EngineDeps): OpTable {
         const ids = await engineIds(deps, state)
         const id = listedId(args, ids)
         const enabled = bool(args, "enabled")
+        const statuses = enabled ? [] : await deps.statuses(ids).catch((): readonly EngineStatus[] => [])
         deps.update((fresh) => {
           const off = strings(fresh, "disabledEngineIds")
           if (enabled) return { disabledEngineIds: without(off, id) }
           if (off.includes(id)) return {}
-          return { disabledEngineIds: [...off, id], ...afterLeaving(fresh, ids, id, off) }
+          return { disabledEngineIds: [...off, id], ...afterLeaving(fresh, ids, id, off, statuses) }
         })
         return { id, enabled }
       },
@@ -356,13 +378,16 @@ export function createEngineOps(deps: EngineDeps): OpTable {
         const ids = await engineIds(deps, state)
         const id = listedId(args, ids)
         const clear = { [`engineCommand.${id}`]: undefined, [`engineName.${id}`]: undefined }
+        const statuses = strings(state, "customEngineIds").includes(id)
+          ? await deps.statuses(ids).catch((): readonly EngineStatus[] => [])
+          : []
         let removed = false
         deps.update((fresh) => {
           const custom = strings(fresh, "customEngineIds")
           if (!custom.includes(id)) return clear
           removed = true
           const off = strings(fresh, "disabledEngineIds")
-          const handoff = off.includes(id) ? {} : afterLeaving(fresh, ids, id, off)
+          const handoff = off.includes(id) ? {} : afterLeaving(fresh, ids, id, off, statuses)
           return {
             ...clear,
             [`engineProtocol.${id}`]: undefined,
@@ -375,6 +400,15 @@ export function createEngineOps(deps: EngineDeps): OpTable {
       },
     },
   }
+}
+
+export function preferredOfferableEngine(
+  engines: readonly { readonly id: string; readonly enabled: boolean }[],
+  preferred: string,
+  all?: boolean,
+): string {
+  const offerable = all ? engines.filter((e) => e.enabled) : engines
+  return offerable.some((e) => e.id === preferred) ? preferred : (offerable[0]?.id ?? preferred)
 }
 
 export const engineOps: OpTable = createEngineOps(realDeps)

@@ -7,6 +7,7 @@ import {
   readAutoRoutingTable,
   tierBlock,
 } from "@sma1lboy/rove-core/engine/auto-routing.ts"
+import { engineOfferable } from "@sma1lboy/rove-core/engine/engine-health.ts"
 import { protocolSpec } from "@sma1lboy/rove-core/engine/engine-presets.ts"
 import { secretStatus } from "@sma1lboy/rove-core/state/secrets.ts"
 import { BridgeError } from "../protocol.ts"
@@ -74,6 +75,18 @@ export function createRoutingOps(deps: RoutingDeps): OpTable {
         const statuses = await deps.statuses(ids).catch(() => [])
         const table = readAutoRoutingTable((key) => state[key])
         const engineSet = new Set(ids)
+        const off = Array.isArray(state.disabledEngineIds) ? state.disabledEngineIds : []
+        const custom = Array.isArray(state.customEngineIds) ? state.customEngineIds : []
+        const pinned = new Set(table ? AUTO_ROUTING_TIERS.map((tier) => table[tier].engine) : [])
+        const offerable = ids.filter(
+          (id) =>
+            pinned.has(id) ||
+            engineOfferable({
+              installed: statuses.find((s) => s.vendor === id)?.binary?.found,
+              custom: custom.includes(id),
+              disabled: off.includes(id),
+            }),
+        )
         return {
           configured: table !== null,
           tiers: table
@@ -81,6 +94,7 @@ export function createRoutingOps(deps: RoutingDeps): OpTable {
                 const target = table[tier]
                 const block = tierBlock(target, {
                   engineIds: engineSet,
+                  binaryFound: (engine) => statuses.find((s) => s.vendor === engine)?.binary?.found,
                   accountKind: (engine) => statuses.find((s) => s.vendor === engine)?.account?.kind ?? null,
                 })
                 return {
@@ -93,7 +107,7 @@ export function createRoutingOps(deps: RoutingDeps): OpTable {
                 }
               })
             : [],
-          engines: await pickable(deps, ids),
+          engines: await pickable(deps, offerable),
           classifier: classifierView(deps, state),
         }
       },
@@ -108,6 +122,11 @@ export function createRoutingOps(deps: RoutingDeps): OpTable {
         const engines = await pickable(deps, await engineIds(deps, state))
         const engine = engines.find((e) => e.id === args.engine)
         if (!engine) throw new BridgeError("BAD_ARGS", "engine is not a listed engine")
+        const custom = Array.isArray(state.customEngineIds) ? state.customEngineIds : []
+        const statuses = await deps.statuses([engine.id]).catch(() => [])
+        if (statuses[0]?.binary?.found === false && !custom.includes(engine.id)) {
+          throw new BridgeError("BAD_ARGS", `${engine.id} is not installed`)
+        }
         const model = optModel(args, "model") ?? ""
         if (model && !engine.takesModel) throw new BridgeError("BAD_ARGS", `${engine.id} takes no model`)
         const effort = typeof args.effort === "string" ? args.effort : ""

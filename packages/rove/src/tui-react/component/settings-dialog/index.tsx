@@ -91,9 +91,18 @@ export function SettingsDialog(props: SettingsDialogProps) {
   const usage = useAccessor(remote ? remote.usageSnapshotSignal() : EMPTY_USAGE_SIGNAL)
 
   const engineStatuses = useAccountProbes(section, engines.engineList())
+  const engineList = engines
+    .engineList()
+    .filter((v) =>
+      engineListed(
+        engineStatuses?.find((s) => s.vendor === v)?.binary.found,
+        engines.isCustomEngine(v) || engines.engineHasCommandOverride(v),
+        engines.defaultEngine === v,
+      ),
+    )
   const startable = (v: VendorId) => engineStatuses?.find((s) => s.vendor === v)?.binary.found !== false
   const toggleEngine = (v: VendorId) => {
-    if (startable(v)) engines.toggleEngineEnabled(v)
+    if (startable(v)) engines.toggleEngineEnabled(v, engineList)
   }
   const chooseDefault = (v: VendorId) => {
     if (startable(v)) engines.chooseDefaultEngine(v)
@@ -120,15 +129,6 @@ export function SettingsDialog(props: SettingsDialogProps) {
   const plugins = usePluginSettings(section, dialog)
   const marketplace = useMarketplace(section, dialog, plugins)
 
-  const engineList = engines
-    .engineList()
-    .filter((v) =>
-      engineListed(
-        engineStatuses?.find((s) => s.vendor === v)?.binary.found,
-        engines.isCustomEngine(v) || engines.engineHasCommandOverride(v),
-        engines.defaultEngine === v,
-      ),
-    )
   const rowsInput = useMemo<SettingsRowsInput>(
     () => ({
       engineList,

@@ -47,6 +47,12 @@ describe("tierBlock", () => {
     expect(tierBlock({ engine: "aider" }, deps())).toEqual({ kind: "engine", engine: "aider" })
   })
 
+  it("blocks an uninstalled built-in engine", () => {
+    const block = tierBlock({ engine: "copilot" }, deps({ binaryFound: () => false }))
+    expect(block).toEqual({ kind: "installed", engine: "copilot" })
+    expect(describeTierBlock(block!)).toContain("not installed")
+  })
+
   it("blocks a detected logged-out engine, but lets an undetectable one through", () => {
     expect(tierBlock({ engine: "claude" }, deps({ accountKind: () => "none" }))).toEqual({
       kind: "account",

@@ -57,18 +57,21 @@ export function readAutoRoutingTable(get: Getter = getPersistedString): AutoRout
 
 export type TierBlock =
   | { readonly kind: "engine"; readonly engine: string }
+  | { readonly kind: "installed"; readonly engine: string }
   | { readonly kind: "account"; readonly engine: string }
   | { readonly kind: "model"; readonly engine: string; readonly model: string }
   | { readonly kind: "effort"; readonly engine: string; readonly effort: string; readonly levels: readonly string[] }
 
 export interface TierGateDeps {
   readonly engineIds: ReadonlySet<string>
+  readonly binaryFound?: (engine: VendorId) => boolean | null | undefined
   readonly accountKind: (engine: VendorId) => string | null
 }
 
 export function tierBlock(target: TierTarget, deps: TierGateDeps): TierBlock | null {
   const { engine } = target
   if (!deps.engineIds.has(engine)) return { kind: "engine", engine }
+  if (deps.binaryFound?.(engine) === false) return { kind: "installed", engine }
   if (deps.accountKind(engine) === "none") return { kind: "account", engine }
   const entry = protocolSpec(engine)
   if (target.model && !entry.modelArgv) return { kind: "model", engine, model: target.model }
@@ -83,6 +86,8 @@ export function describeTierBlock(block: TierBlock): string {
   switch (block.kind) {
     case "engine":
       return `engine ${block.engine} is not one engine-list names`
+    case "installed":
+      return `engine ${block.engine} is not installed`
     case "account":
       return `engine ${block.engine} is not logged in`
     case "model":

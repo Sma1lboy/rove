@@ -13,8 +13,9 @@ import {
 import { type TurnRef, worktreeTurnDiff, worktreeTurns } from "@sma1lboy/rove-client/worktree/turn-diff.ts"
 import { resetAvailableVendorsCache } from "@sma1lboy/rove-core/engine/account-detect.ts"
 import { CONTRIB_ENGINE_IDS } from "@sma1lboy/rove-core/engine/contrib-engines.ts"
+import { engineOfferable } from "@sma1lboy/rove-core/engine/engine-health.ts"
 import { describePreset, listEnginePresets, sessionProtocol } from "@sma1lboy/rove-core/engine/engine-presets.ts"
-import { detectEngineStatus } from "@sma1lboy/rove-core/engine/engine-status.ts"
+import { type EngineStatus, detectEngineStatus } from "@sma1lboy/rove-core/engine/engine-status.ts"
 import { engineDisplayName } from "@sma1lboy/rove-core/engine/interactive-command.ts"
 import { type EngineIcon, engineEntry } from "@sma1lboy/rove-core/engine/registry.ts"
 import { ApiError } from "@sma1lboy/rove-core/lib/api-error.ts"
@@ -59,6 +60,7 @@ export interface EngineRow {
   readonly protocol: string
   readonly builtin: boolean
   readonly enabled: boolean
+  readonly installed?: boolean
   readonly models?: ReadonlyArray<{ readonly id: string; readonly label?: string }> | null
   readonly effortLevels?: readonly string[]
   readonly acceptsModel?: boolean
@@ -69,6 +71,7 @@ export interface EngineRow {
 interface EngineQueryOptions {
   readonly fresh?: boolean
   readonly maxAgeMs?: number
+  readonly all?: boolean
 }
 
 export interface RoveOps {
@@ -189,6 +192,7 @@ export function createRoveOps(
   client: RoveDaemonClient,
   signals?: LiveRowSignals,
   api: BridgeApi = createBridgeApi(client),
+  probeStatus: (id: VendorId) => Promise<EngineStatus | null> = (id) => tryRead(() => detectEngineStatus(id)),
 ): RoveOps {
   let engineCache: { at: number; freshAt: number; engines: readonly Omit<EngineRow, "enabled">[] } | null = null
   let engineLoad: { fresh: boolean; promise: Promise<readonly Omit<EngineRow, "enabled">[]> } | null = null
@@ -214,13 +218,20 @@ export function createRoveOps(
     }
     const state = loadStateFile()
     const off = stringList(state.disabledEngineIds)
+    const custom = stringList(state.customEngineIds)
     const order = stringList(state.engineOrder)
-    return inEngineOrder(rows, order, (row) => row.id).map((row) => {
+    const mapped = inEngineOrder(rows, order, (row) => row.id).map((row) => {
       const image = state[`engineIcon.${row.id}`]
       const icon =
         typeof image === "string" ? { viewBox: row.icon?.viewBox ?? "0 0 14 14", paths: [], image } : row.icon
-      return { ...row, enabled: !off.includes(row.id), ...(icon ? { icon } : {}) }
+      const enabled = engineOfferable({
+        installed: row.installed,
+        custom: custom.includes(row.id),
+        disabled: off.includes(row.id),
+      })
+      return { ...row, enabled, ...(icon ? { icon } : {}) }
     })
+    return opts?.all === true ? mapped : mapped.filter((row) => row.enabled)
   }
 
   const loadEngines = async (fresh: boolean): Promise<readonly Omit<EngineRow, "enabled">[]> => {
@@ -228,7 +239,7 @@ export function createRoveOps(
     const res = await api.verb<{ engines: ReadonlyArray<Omit<EngineRow, "enabled">> }>("engine-list", [])
     const rows = await Promise.all(
       res.engines.map(async ({ id, name, command, protocol, builtin, models }) => {
-        const status = await tryRead(() => detectEngineStatus(id as VendorId))
+        const status = await probeStatus(id as VendorId)
         return {
           id,
           name,
@@ -239,7 +250,12 @@ export function createRoveOps(
           effortLevels: [...(engineEntry(protocol).effortLevels ?? [])],
           acceptsModel: engineEntry(protocol).modelArgv !== undefined,
           ...(engineEntry(protocol).icon ? { icon: engineEntry(protocol).icon } : {}),
-          ...(status ? { ready: status.binary.found && status.account?.kind !== "none" } : {}),
+          ...(status
+            ? {
+                installed: status.binary.found,
+                ready: status.binary.found && status.account?.kind !== "none",
+              }
+            : {}),
         }
       }),
     )

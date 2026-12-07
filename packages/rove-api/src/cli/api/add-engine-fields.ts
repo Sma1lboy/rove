@@ -119,6 +119,7 @@ export async function tierFields(ctx: VerbContext, prompt?: string): Promise<Tie
   const status = await detectEngineStatus(target.engine)
   const block = tierBlock(target, {
     engineIds: new Set(await engineListIds()),
+    binaryFound: () => status.binary.found,
     accountKind: () => status.account?.kind ?? null,
   })
   if (block) {

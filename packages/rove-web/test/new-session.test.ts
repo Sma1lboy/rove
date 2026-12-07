@@ -28,8 +28,13 @@ describe("engines a picker offers", () => {
     { id: "bob", name: "Bob" },
   ]
 
-  test("an engine switched off in Settings is not offered; an older bridge's row with no flag still is", () => {
+  test("an engine switched off in Settings or not installed is not offered; an older bridge's row with no flag still is", () => {
     expect(offeredEngines(list).map((e) => e.id)).toEqual(["claude", "pi", "bob"])
+    expect(offeredEngines([...list, { id: "copilot", name: "Copilot", installed: false }]).map((e) => e.id)).toEqual([
+      "claude",
+      "pi",
+      "bob",
+    ])
   })
 
   test("a task's own engine stays pickable even when it is switched off", () => {

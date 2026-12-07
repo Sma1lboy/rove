@@ -7,7 +7,7 @@ import {
   getEngineOrder,
   inEngineOrder,
 } from "@sma1lboy/rove-core/state/repos.ts"
-import type { VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
+import { BUILTIN_VENDORS, type BuiltinVendorId, type VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
 import { BinaryNotFoundError } from "./binary-discovery"
 import { findBobBinary } from "./bob-local/binary"
 import { findClaudeBinary } from "./claude-code-local/binary"
@@ -131,19 +131,23 @@ const VENDOR_CACHE_TTL_MS = 5_000
 let cachedDefaultVendors: { at: number; promise: Promise<readonly VendorId[]> } | null = null
 let cachedContribVendors: { at: number; ids: readonly VendorId[] } | null = null
 
+const BUILTIN_BINARY_PROBES: Readonly<Record<BuiltinVendorId, (deps: DetectDeps) => Promise<string>>> = {
+  claude: (deps) => deps.findClaudeBinary(),
+  codex: (deps) => deps.findCodexBinary(),
+  copilot: (deps) => deps.findCopilotBinary(),
+  kimi: (deps) => deps.findKimiBinary(),
+  pi: (deps) => deps.findPiBinary(),
+  omp: (deps) => deps.findOmpBinary(),
+  bob: (deps) => deps.findBobBinary(),
+}
+
 async function probeAvailableVendors(deps: DetectDeps): Promise<readonly VendorId[]> {
-  const probes: ReadonlyArray<readonly [VendorId, () => Promise<string>]> = [
-    ["claude", () => deps.findClaudeBinary()],
-    ["codex", () => deps.findCodexBinary()],
-    ["copilot", () => deps.findCopilotBinary()],
-    ["kimi", () => deps.findKimiBinary()],
-    ["pi", () => deps.findPiBinary()],
-    ["omp", () => deps.findOmpBinary()],
-  ]
   const detected = await Promise.all(
-    probes.map(async ([vendor, probe]) => ((await probeBinary(probe)).found ? vendor : null)),
+    BUILTIN_VENDORS.map(async (vendor) =>
+      (await probeBinary(() => BUILTIN_BINARY_PROBES[vendor](deps))).found ? vendor : null,
+    ),
   )
-  return detected.filter((v): v is VendorId => v !== null)
+  return detected.filter((v): v is BuiltinVendorId => v !== null)
 }
 
 export function detectAvailableVendors(deps: DetectDeps = defaultDeps): Promise<readonly VendorId[]> {
