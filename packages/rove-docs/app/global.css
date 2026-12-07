@@ -2,61 +2,108 @@
 @import 'fumadocs-ui/css/neutral.css';
 @import 'fumadocs-ui/css/preset.css';
 
-/*
- * rove brand theme — terracotta on warm dark/graphite, flat + hairlines.
- * Values derive from packages/rove-landing/tokens.css (OKLCH brand palette),
- * mapped onto Fumadocs' official --color-fd-* theme variables.
- */
-
 @theme {
-  --font-sans: var(--font-space-grotesk), ui-sans-serif, system-ui, sans-serif;
-  --font-mono: var(--font-jetbrains-mono), ui-monospace, monospace;
+  --font-sans: var(--font-ibm-plex-sans), -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+  --font-mono: var(--font-jetbrains-mono), 'IBM Plex Mono', 'SF Mono', Menlo, Consolas, ui-monospace, monospace;
 }
 
-/* Light: warm off-white paper, graphite ink, darkened terracotta accent. */
+/* Light tokens synced with packages/branding/design-system/tokens.css. */
 :root {
-  --color-fd-background: oklch(96.5% 0.005 95);
-  --color-fd-foreground: oklch(27% 0.012 90);
-  --color-fd-muted: oklch(93% 0.006 95);
-  --color-fd-muted-foreground: oklch(48% 0.015 90);
-  --color-fd-popover: oklch(98% 0.004 95);
-  --color-fd-popover-foreground: oklch(27% 0.012 90);
-  --color-fd-card: oklch(94.5% 0.006 95);
-  --color-fd-card-foreground: oklch(27% 0.012 90);
-  --color-fd-border: oklch(87% 0.008 90);
-  --color-fd-primary: oklch(52% 0.105 41);
-  --color-fd-primary-foreground: oklch(97% 0.005 95);
-  --color-fd-secondary: oklch(93% 0.006 95);
-  --color-fd-secondary-foreground: oklch(32% 0.014 90);
-  --color-fd-accent: oklch(65% 0.107 41 / 0.1);
-  --color-fd-accent-foreground: oklch(48% 0.1 41);
-  --color-fd-ring: oklch(55% 0.1 41);
+  --rove-paper: #faf9f5;
+  --rove-sidebar: #f4f2eb;
+  --rove-surface: #f0eee6;
+  --rove-inset: #eae7df;
+  --rove-menu: #e2ded4;
+  --rove-line: #d9d5cc;
+  --rove-line-faint: rgb(217 213 204 / 65%);
+  --rove-line-active: #8d877d;
+  --rove-ink: #1a1917;
+  --rove-muted: #5e5953;
+  --rove-subtle: #66615a;
+  --rove-accent: #b5532f;
+  --rove-accent-soft: rgb(201 100 66 / 14%);
+  --rove-secondary: #b85f3d;
+  --rove-scrim: rgb(20 20 19 / 76%);
+  --rove-shadow-card: 0 2px 10px rgb(26 25 23 / 7%);
+  --rove-shadow-dialog: 0 16px 48px rgb(26 25 23 / 24%);
+  --rove-radius-xs: 4px;
+  --rove-radius-sm: 6px;
+  --rove-radius: 8px;
+  --rove-radius-lg: 12px;
+  --rove-hairline: 1px;
+
+  --color-fd-background: var(--rove-paper);
+  --color-fd-foreground: var(--rove-ink);
+  --color-fd-muted: var(--rove-inset);
+  --color-fd-muted-foreground: var(--rove-muted);
+  --color-fd-popover: var(--rove-paper);
+  --color-fd-popover-foreground: var(--rove-ink);
+  --color-fd-card: var(--rove-surface);
+  --color-fd-card-foreground: var(--rove-ink);
+  --color-fd-border: var(--rove-line);
+  --color-fd-primary: var(--rove-accent);
+  --color-fd-primary-foreground: var(--rove-paper);
+  --color-fd-secondary: var(--rove-inset);
+  --color-fd-secondary-foreground: var(--rove-ink);
+  --color-fd-accent: var(--rove-accent-soft);
+  --color-fd-accent-foreground: var(--rove-accent);
+  --color-fd-ring: var(--rove-accent);
 }
 
-/* Dark (default): warm near-black paper, bone ink, terracotta accent. */
+/* Dark tokens (default) synced with packages/branding/design-system/tokens.css. */
 .dark {
-  --color-fd-background: oklch(17.5% 0.003 100);
-  --color-fd-foreground: oklch(92.5% 0.011 95);
-  --color-fd-muted: oklch(20% 0.004 95);
-  --color-fd-muted-foreground: oklch(69.5% 0.015 90);
-  --color-fd-popover: oklch(14% 0.003 95);
-  --color-fd-popover-foreground: oklch(92.5% 0.011 95);
-  --color-fd-card: oklch(18.6% 0.004 95);
-  --color-fd-card-foreground: oklch(92.5% 0.011 95);
-  --color-fd-border: oklch(25.7% 0.01 85);
-  --color-fd-primary: oklch(65% 0.107 41);
-  --color-fd-primary-foreground: oklch(14% 0.02 45);
-  --color-fd-secondary: oklch(20% 0.004 95);
-  --color-fd-secondary-foreground: oklch(85.7% 0.014 95);
-  --color-fd-accent: oklch(65% 0.107 41 / 0.12);
-  --color-fd-accent-foreground: oklch(83.5% 0.045 45);
-  --color-fd-ring: oklch(70.5% 0.095 41);
+  --rove-paper: #141413;
+  --rove-sidebar: #121211;
+  --rove-surface: #1a1917;
+  --rove-inset: #2b2a27;
+  --rove-menu: #33312e;
+  --rove-line: #3a3835;
+  --rove-line-faint: rgb(58 56 53 / 55%);
+  --rove-line-active: #75706a;
+  --rove-ink: #eae7df;
+  --rove-muted: #a9a39a;
+  --rove-subtle: #9d9a95;
+  --rove-accent: #cc785c;
+  --rove-accent-soft: rgb(204 120 92 / 14%);
+  --rove-secondary: #d4967e;
+  --rove-scrim: rgb(10 10 9 / 82%);
+  --rove-shadow-card: 0 2px 10px rgb(0 0 0 / 28%);
+  --rove-shadow-dialog: 0 16px 48px rgb(0 0 0 / 55%);
+
+  --color-fd-background: var(--rove-paper);
+  --color-fd-foreground: var(--rove-ink);
+  --color-fd-muted: var(--rove-inset);
+  --color-fd-muted-foreground: var(--rove-muted);
+  --color-fd-popover: var(--rove-surface);
+  --color-fd-popover-foreground: var(--rove-ink);
+  --color-fd-card: var(--rove-surface);
+  --color-fd-card-foreground: var(--rove-ink);
+  --color-fd-border: var(--rove-line);
+  --color-fd-primary: var(--rove-accent);
+  --color-fd-primary-foreground: var(--rove-paper);
+  --color-fd-secondary: var(--rove-inset);
+  --color-fd-secondary-foreground: var(--rove-ink);
+  --color-fd-accent: var(--rove-accent-soft);
+  --color-fd-accent-foreground: var(--rove-secondary);
+  --color-fd-ring: var(--rove-secondary);
 }
 
-/* Flat + hairlines: kill default radii/shadows, sharpen the docs frame. */
+#nd-sidebar {
+  --color-fd-card: var(--rove-sidebar);
+  --color-fd-muted: var(--rove-inset);
+  --color-fd-secondary: var(--rove-surface);
+  --color-fd-muted-foreground: var(--rove-muted);
+}
+
+.dark #nd-sidebar {
+  --color-fd-card: var(--rove-sidebar);
+  --color-fd-muted: var(--rove-inset);
+  --color-fd-secondary: var(--rove-surface);
+  --color-fd-muted-foreground: var(--rove-muted);
+}
+
 @layer base {
-  /* The library sets the grid inline with a 1fr gutter on each side, which
-     floats the sidebar mid-screen on wide windows; !important is the only way in. */
+  /* Override Fumadocs' centered 1fr side gutters so the sidebar docks to the viewport edge. */
   #nd-docs-layout {
     grid-template-columns:
       0 var(--fd-sidebar-col) minmax(0, 1fr) var(--fd-toc-width) 0 !important;
@@ -64,46 +111,44 @@
 
   #nd-docs-layout,
   #nd-page {
-    --fd-radius: 0px;
+    --fd-radius: var(--rove-radius);
   }
 
   .prose {
     --tw-prose-body: var(--color-fd-foreground);
   }
 
-  /* Prose links wear the terracotta primary. */
   .prose :where(a):not(:where(h1 a, h2 a, h3 a, h4 a, h5 a, h6 a)) {
     color: var(--color-fd-primary);
-    text-decoration-color: var(--color-fd-primary);
+    text-decoration-color: color-mix(in srgb, var(--color-fd-primary) 55%, transparent);
     text-underline-offset: 3px;
   }
 
   .prose :where(a):hover {
     color: var(--color-fd-ring);
+    text-decoration-color: var(--color-fd-ring);
   }
 
-  /* Inline code reads as a hairline chip, not a shaded box. */
   .prose :where(code):not(:where(pre code)) {
-    border: 1px solid var(--color-fd-border);
-    border-radius: 4px;
-    background-color: var(--color-fd-muted);
+    border: var(--rove-hairline) solid var(--rove-line-faint);
+    border-radius: var(--rove-radius-xs);
+    background-color: var(--rove-inset);
+    color: var(--rove-ink);
     font-weight: 400;
     padding: 0.1em 0.35em;
   }
 
-  /* Code blocks: flat card, hairline border, no shadow; warm card bg wins
-     over the Shiki theme's own (bluish) background. */
   .prose pre,
   figure[data-rehype-pretty-code-figure] {
-    border-radius: 8px;
+    border-radius: var(--rove-radius);
     box-shadow: none;
   }
 
   .prose pre {
-    background-color: var(--color-fd-card);
+    background-color: var(--rove-surface);
+    border-color: var(--rove-line);
   }
 
-  /* Headings in Space Grotesk, slightly tightened. */
   .prose :where(h1, h2, h3, h4, h5, h6) {
     font-family: var(--font-sans);
     letter-spacing: -0.015em;
@@ -119,8 +164,6 @@ html > body[data-scroll-locked] {
   --removed-body-scroll-bar-size: 0px !important;
 }
 
-/* The nav wordmark's terminal cursor — a thick primary-colored bar that
-   blinks like a terminal caret (steps() = hard on/off, no fade). */
 .rove-cursor {
   display: inline-block;
   width: 0.5em;
@@ -137,8 +180,252 @@ html > body[data-scroll-locked] {
   }
 }
 
+/* Rove DocFigure card + click-to-zoom lightbox */
+.rove-figure {
+  margin: 1.5rem 0;
+  background: var(--rove-surface);
+  border: var(--rove-hairline) solid var(--rove-line);
+  border-radius: var(--rove-radius-lg);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  box-shadow: var(--rove-shadow-card);
+  transition: border-color 160ms ease;
+}
+
+.rove-figure:hover {
+  border-color: var(--rove-line-active);
+}
+
+.rove-figure-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 9px 14px;
+  background: var(--rove-sidebar);
+  border-bottom: var(--rove-hairline) solid var(--rove-line);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  line-height: 1.3;
+}
+
+.rove-figure-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  color: var(--rove-ink);
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rove-figure-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--color-fd-primary);
+  flex: none;
+}
+
+.rove-figure-hint {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex: none;
+  color: var(--rove-subtle);
+  font-size: 11px;
+  transition: color 140ms ease;
+}
+
+.rove-figure:hover .rove-figure-hint {
+  color: var(--rove-ink);
+}
+
+.rove-figure-stage {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  padding: 0;
+  margin: 0;
+  border: 0;
+  background: #141413;
+  cursor: zoom-in;
+  overflow: hidden;
+  appearance: none;
+}
+
+.rove-figure-stage.is-svg {
+  padding: 14px;
+}
+
+.rove-figure-stage:focus-visible {
+  outline: 2px solid var(--color-fd-primary);
+  outline-offset: -2px;
+}
+
+.rove-figure-stage img {
+  display: block;
+  width: 100%;
+  height: auto;
+  margin: 0 !important;
+  border-radius: 0 !important;
+  object-fit: contain;
+}
+
+.rove-figure-caption {
+  margin: 0 !important;
+  padding: 10px 14px;
+  background: var(--rove-surface);
+  border-top: var(--rove-hairline) solid var(--rove-line);
+  color: var(--rove-muted);
+  font-size: 13px;
+  line-height: 1.55;
+}
+
+.rove-figure-caption code,
+.rove-lightbox-caption code {
+  font-family: var(--font-mono);
+  font-size: 0.86em;
+  border: var(--rove-hairline) solid var(--rove-line-faint);
+  border-radius: var(--rove-radius-xs);
+  background-color: var(--rove-inset);
+  color: var(--rove-ink);
+  padding: 0.08em 0.35em;
+}
+
+.rove-lightbox {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: clamp(12px, 3vw, 28px);
+  background: var(--rove-scrim);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  cursor: zoom-out;
+  outline: none;
+  animation: rove-lightbox-fade 140ms ease-out;
+}
+
+.rove-lightbox-panel {
+  width: fit-content;
+  max-width: min(1400px, 95vw);
+  max-height: 92vh;
+  background: var(--rove-surface);
+  border: var(--rove-hairline) solid var(--rove-line-active);
+  border-radius: var(--rove-radius-lg);
+  overflow: hidden;
+  box-shadow: var(--rove-shadow-dialog);
+  display: flex;
+  flex-direction: column;
+  cursor: default;
+  animation: rove-lightbox-pop 160ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.rove-lightbox-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 9px 14px;
+  background: var(--rove-sidebar);
+  border-bottom: var(--rove-hairline) solid var(--rove-line);
+  font-family: var(--font-mono);
+  font-size: 12px;
+}
+
+.rove-lightbox-close {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  line-height: 1;
+  color: var(--rove-ink);
+  background: var(--rove-inset);
+  border: var(--rove-hairline) solid var(--rove-line);
+  border-radius: var(--rove-radius-xs);
+  padding: 5px 10px;
+  cursor: pointer;
+  transition: border-color 140ms ease, background-color 140ms ease;
+}
+
+.rove-lightbox-close:hover {
+  border-color: var(--rove-line-active);
+  background: var(--rove-menu);
+}
+
+.rove-lightbox-close:focus-visible {
+  outline: 2px solid var(--color-fd-primary);
+  outline-offset: 2px;
+}
+
+.rove-lightbox-media {
+  background: #141413;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: auto;
+  min-height: 0;
+}
+
+.rove-lightbox-media.is-svg {
+  padding: 18px;
+}
+
+.rove-lightbox-media img {
+  display: block;
+  max-width: 100%;
+  max-height: calc(92vh - 110px);
+  width: auto;
+  height: auto;
+  object-fit: contain;
+}
+
+.rove-lightbox-media.is-svg img {
+  width: min(1200px, 88vw);
+  max-width: 100%;
+  max-height: calc(92vh - 120px);
+}
+
+.rove-lightbox-caption {
+  padding: 10px 14px;
+  background: var(--rove-surface);
+  border-top: var(--rove-hairline) solid var(--rove-line);
+  color: var(--rove-muted);
+  font-size: 13px;
+  line-height: 1.55;
+}
+
+@keyframes rove-lightbox-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes rove-lightbox-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.98);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .rove-cursor {
+  .rove-cursor,
+  .rove-lightbox,
+  .rove-lightbox-panel {
     animation: none;
+  }
+  .rove-figure,
+  .rove-figure-hint,
+  .rove-lightbox-close {
+    transition: none;
   }
 }
