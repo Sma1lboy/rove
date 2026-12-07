@@ -688,7 +688,7 @@ Run 1 (patched) exited 0, nothing past tolerance: firstFrame 416.1, boot.ready 1
 
 **2026-12-04 follow-up: PR #2742 closed, not landed (owner, 12-06).** #2917 made the sidebar read each tab's activity time (`rowActivity` returns `at`), which `sameHostTabView` ignored, so row ages would have stopped updating; #2917 also redraws only the row whose session changed, covering most of the saving. Do not retry a host-level equality on `engineTabStatesSignal` that drops `at`; measure idle.commit.sidebar again on a main that has #2917 first.
 
-## 2026-12-07 — idle.spawns / switch.perOp.spawns, daemon foreground walk through /proc (main 9133501), PR #3020 opened
+## 2026-12-07 — idle.spawns / switch.perOp.spawns, daemon foreground walk through /proc (main 9133501), landed as #3020
 
 **No regression.** Both runs exited 1 only on the idle burst: commit.sidebar/root 7–8, frame 6–7 (#2897's per-second sidebar age, bisected 12-06, still an owner call), commit.workspace 3 (down from 5: #2989 landed #2972 + #2627 together), stateNotify 4, stateListener 15, spawns 2. switch overlay 3 and paintRow 1.3–2.2 confirm #2972's fix is on main. typing.echo 130 → 41 ✓ is the fast sandbox; baseline not moved. 44 commits since 38de656; none moved a count. No open `perf:` issues. Tonight's history line is run 2.
 
