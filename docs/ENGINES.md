@@ -83,7 +83,7 @@ The chosen profile is persisted on the task metadata (`.task.profile`) and reuse
 
 ## Quota across accounts
 
-The sidebar footer shows one quota slot: the engine of the selected session (the default engine when none is selected), with its tightest window and reset time. Click it for every account Rove can read for every engine:
+The sidebar footer shows one quota slot: the engine of the selected session (the first engine with a reading when none is selected), with its tightest window and reset time. Click it for every account Rove can read for every engine:
 
 - the engine's own sign-in,
 - each profile's sign-in (read from the profile's config directory),
