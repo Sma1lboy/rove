@@ -29,6 +29,7 @@
     },
     skip: { en: "Skip to content", zh: "跳到正文" },
     "nav.docs": { en: "Docs", zh: "文档" },
+    "nav.bots": { en: "Bots", zh: "Bots" },
     "nav.plugins": { en: "Plugins", zh: "插件" },
     "nav.themes": { en: "Themes", zh: "主题" },
     "nav.changelog": { en: "Changelog", zh: "更新日志" },
@@ -97,6 +98,7 @@
     },
 
     "footer.allReleases": { en: "All releases", zh: "全部版本" },
+    "footer.bots": { en: "Bots", zh: "Bots" },
     "footer.plugins": { en: "Plugins", zh: "插件" },
     "footer.themesLink": { en: "Themes", zh: "主题" },
     "footer.docs": { en: "docs.rove.run", zh: "docs.rove.run" },
