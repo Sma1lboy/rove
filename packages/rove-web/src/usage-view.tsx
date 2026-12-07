@@ -1,6 +1,7 @@
 import { quotaGroups, quotaSlot } from "@sma1lboy/rove-core/lib/usage-core.ts"
 import type { EngineQuotaUsage } from "@sma1lboy/rove-core/types/engine.ts"
 import { type CSSProperties, useEffect, useRef, useState } from "react"
+import { createPortal } from "react-dom"
 import { everyVisible } from "./every-visible.ts"
 import { t } from "./i18n/index.ts"
 import { openPage } from "./layout.ts"
@@ -18,7 +19,6 @@ import {
   QUOTA_GROUP_HEAD,
   QUOTA_POP,
   QUOTA_RESET,
-  QUOTA_SLOT,
   QUOTA_TAG,
   QUOTA_WINDOW,
   USAGE_LINE,
@@ -39,6 +39,11 @@ const fillOf = (percent: number) => ({ "--fill": `${Math.min(100, Math.max(0, pe
 function openUsage() {
   closeDialog()
   openPage("usage")
+}
+
+function above(slot: HTMLElement | null): CSSProperties {
+  const box = slot?.getBoundingClientRect()
+  return box ? { left: Math.max(8, box.left), bottom: window.innerHeight - box.top + 4 } : {}
 }
 
 export function QuotaAccounts({ usage, now }: { usage: readonly UsageRow[]; now: number }) {
@@ -92,6 +97,7 @@ export function UsageChips({
   const [usage, setUsage] = useState<readonly UsageRow[] | null>(null)
   const [open, setOpen] = useState(false)
   const root = useRef<HTMLDivElement>(null)
+  const pop = useRef<HTMLElement>(null)
   useEffect(() => {
     if (conn.state !== "open") return
     let live = true
@@ -112,7 +118,8 @@ export function UsageChips({
   useEffect(() => {
     if (!open) return
     const away = (e: MouseEvent) => {
-      if (!root.current?.contains(e.target as Node)) setOpen(false)
+      const target = e.target as Node
+      if (!root.current?.contains(target) && !pop.current?.contains(target)) setOpen(false)
     }
     window.addEventListener("mousedown", away)
     return () => window.removeEventListener("mousedown", away)
@@ -128,7 +135,7 @@ export function UsageChips({
   return (
     <div
       ref={root}
-      className={`${QUOTA_SLOT} ${USAGE_LINES} ${inset ? "px-2" : ""}`}
+      className={`${USAGE_LINES} ${inset ? "px-2" : ""}`}
       onKeyDown={(e) => {
         if (e.key !== "Escape" || !open) return
         e.stopPropagation()
@@ -159,14 +166,16 @@ export function UsageChips({
           {slot.chip.label} <span className={USAGE_TONE[slot.chip.tone]}>{slot.chip.percentText}</span>
         </span>
       </Button>
-      {open && (
-        <section className={QUOTA_POP} aria-label={t("usage.quota")}>
-          <QuotaAccounts usage={rows} now={now} />
-          <Button variant="link" onClick={openUsage}>
-            {t("usage.open")}
-          </Button>
-        </section>
-      )}
+      {open &&
+        createPortal(
+          <section ref={pop} className={QUOTA_POP} style={above(root.current)} aria-label={t("usage.quota")}>
+            <QuotaAccounts usage={rows} now={now} />
+            <Button variant="link" onClick={openUsage}>
+              {t("usage.open")}
+            </Button>
+          </section>,
+          document.body,
+        )}
     </div>
   )
 }
