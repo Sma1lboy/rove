@@ -98,6 +98,7 @@ export function DesktopGhosttyTerminal(props: TerminalViewProps) {
         bridge.input(surfaceId, data)
         if (back > 0) void bridge.performAction(surfaceId, "scroll_to_bottom")
       },
+      paste: (text: string) => bridge.sendPaste(surfaceId, text),
       reattach: () => bridge.reattach(surfaceId),
       scrollPages: (direction: 1 | -1) =>
         void bridge.performAction(surfaceId, `scroll_page_lines:${direction * SCROLL_PAGE_LINES}`),

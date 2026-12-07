@@ -120,6 +120,7 @@ export function MacTerminal(props: TerminalViewProps) {
     const control = {
       stream: expected,
       input,
+      paste: input,
       focus: () => post("focus"),
       size: () => ({ cols, rows }),
       reattach: attach,

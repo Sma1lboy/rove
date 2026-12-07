@@ -5,6 +5,7 @@ export interface TermControl {
   readonly stream: string
   focus(): void
   input(data: string): void
+  paste(text: string): void
   scrollPages(direction: 1 | -1): void
   hasSelection(): boolean
   copySelection(): boolean

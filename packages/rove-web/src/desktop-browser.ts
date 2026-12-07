@@ -158,6 +158,36 @@ export interface DesktopBrowserBridge {
   onClosed(listener: (payload: { id: string; panelKey?: string }) => void): () => void
 }
 
+export type SnapshotModifier = "shift" | "control" | "option" | "command"
+
+export interface SnapshotSettings {
+  readonly enabled: boolean
+  readonly modifier: SnapshotModifier
+  readonly includeText: boolean
+  readonly sound: boolean
+}
+
+export interface SnapshotState {
+  readonly settings: SnapshotSettings
+  readonly permissions: { readonly screen: string; readonly accessibility: boolean }
+  readonly available: boolean
+}
+
+export interface SnapshotCapture {
+  readonly app: string
+  readonly png: Uint8Array
+  readonly imageName: string
+  readonly notes?: { readonly name: string; readonly markdown: string }
+}
+
+export interface DesktopSnapshotBridge {
+  get(): Promise<SnapshotState>
+  set(patch: Partial<SnapshotSettings>): Promise<SnapshotState>
+  openPrivacy(pane: "screen" | "accessibility"): Promise<void>
+  onCaptured(listener: (capture: SnapshotCapture) => void): () => void
+  onFailed(listener: (reason: string) => void): () => void
+}
+
 declare global {
   interface Window {
     roveDesktop?: {
@@ -177,6 +207,7 @@ declare global {
         open?(url: string): Promise<boolean>
         home?(): Promise<boolean>
       }
+      readonly snapshot?: DesktopSnapshotBridge
       readonly platform?: string
     }
   }

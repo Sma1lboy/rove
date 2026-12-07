@@ -21,6 +21,7 @@ Actions that only had a function key or a bare key also get a Mac key. The old k
 
 `cmd+=` no longer splits: it zooms in, as in other Mac apps. `cmd+shift+d` and `cmd+shift+i` are built in only. Settings cannot record Shift with Command and a letter, because the shared keybindings file has no such key.
 
+- Both Shift keys together, from any app, capture that window into Rove when [SnapShot](DESKTOP.md#snapshot-macos) is on (off by default; the pair can be Control, Option or Command instead).
 - The prefix stays `ctrl+a`.
 - `ctrl+c` interrupts the engine (or copies a selection); `cmd+c` copies.
 - `cmd+q` quits the app (`ctrl+q` is unused); **Close Window** moves to `cmd+shift+w`.
