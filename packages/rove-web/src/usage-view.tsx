@@ -7,7 +7,7 @@ import { t } from "./i18n/index.ts"
 import { openPage } from "./layout.ts"
 import type { AppModel } from "./model.ts"
 import { useStore } from "./store.ts"
-import { closeDialog } from "./ui.ts"
+import { closeDialog, reducedMotion } from "./ui.ts"
 import { Button } from "./ui/button.tsx"
 import {
   QUOTA_ACCOUNT,
@@ -17,13 +17,13 @@ import {
   QUOTA_FIGURE,
   QUOTA_GROUP,
   QUOTA_GROUP_HEAD,
-  QUOTA_POP,
   QUOTA_RESET,
   QUOTA_TAG,
   QUOTA_WINDOW,
   USAGE_LINE,
   USAGE_LINES,
   USAGE_TONE,
+  quotaPop,
   usageBar,
 } from "./ui/shell.ts"
 
@@ -35,6 +35,9 @@ export interface UsageRow extends EngineQuotaUsage {
 }
 
 const fillOf = (percent: number) => ({ "--fill": `${Math.min(100, Math.max(0, percent))}%` }) as CSSProperties
+
+type Phase = "closed" | "open" | "leaving"
+const leave = (now: Phase): Phase => (now !== "open" ? now : reducedMotion() ? "closed" : "leaving")
 
 function openUsage() {
   closeDialog()
@@ -95,7 +98,8 @@ export function UsageChips({
   const selected = useStore(model.selection).taskId
   const tasks = useStore(model.tasks)
   const [usage, setUsage] = useState<readonly UsageRow[] | null>(null)
-  const [open, setOpen] = useState(false)
+  const [phase, setPhase] = useState<Phase>("closed")
+  const open = phase === "open"
   const root = useRef<HTMLDivElement>(null)
   const pop = useRef<HTMLElement>(null)
   useEffect(() => {
@@ -119,7 +123,7 @@ export function UsageChips({
     if (!open) return
     const away = (e: MouseEvent) => {
       const target = e.target as Node
-      if (!root.current?.contains(target) && !pop.current?.contains(target)) setOpen(false)
+      if (!root.current?.contains(target) && !pop.current?.contains(target)) setPhase(leave)
     }
     window.addEventListener("pointerdown", away, true)
     return () => window.removeEventListener("pointerdown", away, true)
@@ -139,7 +143,7 @@ export function UsageChips({
       onKeyDown={(e) => {
         if (e.key !== "Escape" || !open) return
         e.stopPropagation()
-        setOpen(false)
+        setPhase(leave)
       }}
     >
       <Button
@@ -151,7 +155,7 @@ export function UsageChips({
         }
         aria-haspopup={popover ? "true" : undefined}
         aria-expanded={popover ? open : undefined}
-        onClick={() => (popover ? setOpen((was) => !was) : openUsage())}
+        onClick={() => (!popover ? openUsage() : open ? setPhase(leave) : setPhase("open"))}
       >
         <span className="truncate">
           {name}
@@ -166,9 +170,18 @@ export function UsageChips({
           {slot.chip.label} <span className={USAGE_TONE[slot.chip.tone]}>{slot.chip.percentText}</span>
         </span>
       </Button>
-      {open &&
+      {phase !== "closed" &&
         createPortal(
-          <section ref={pop} className={QUOTA_POP} style={above(root.current)} aria-label={t("usage.quota")}>
+          <section
+            ref={pop}
+            className={quotaPop(!open)}
+            style={above(root.current)}
+            aria-label={t("usage.quota")}
+            inert={!open || undefined}
+            onAnimationEnd={(e) => {
+              if (!open && e.target === e.currentTarget) setPhase("closed")
+            }}
+          >
             <QuotaAccounts usage={rows} now={now} />
             <Button variant="link" onClick={openUsage}>
               {t("usage.open")}
