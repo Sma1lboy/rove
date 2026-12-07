@@ -184,7 +184,15 @@ const MODULES = [
           },
           ["LARK.md", "rove/lark"],
           ["MCP.md", "rove/mcp"],
-          ["BOTS.md", "rove/bots"],
+          {
+            title: "Bots",
+            pages: [
+              ["BOTS.md", "rove/bots"],
+              ["BOTS-ENGINES.md", "rove/bots/engines"],
+              ["BOTS-PANEL.md", "rove/bots/panel"],
+              ["BOTS-CHECKINS.md", "rove/bots/check-ins"],
+            ],
+          },
         ],
       },
       {

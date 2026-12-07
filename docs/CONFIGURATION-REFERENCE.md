@@ -315,6 +315,15 @@ Opt-in loopback HTTP MCP server inside `rove-daemon`, **disabled by default**. E
 
 Manage via `rove mcp enable|disable|status|token|config` or **Settings → Connectors → Messaging → MCP server**. See [MCP server](./MCP.md).
 
+## Bots
+
+Optional custom Anthropic-compatible endpoint for Claude bots (configured in **Settings → Engines → Claude bots**; see [Bots → Headless engines](./BOTS-ENGINES.md#custom-endpoint-for-claude-bots)). The bearer token is stored in Rove's secrets file as `ROVE_BOT_AUTH_TOKEN`, never in `state.json`.
+
+| Key | Values | Default | Effect |
+|---|---|---|---|
+| `bots.baseUrl` | `http://` or `https://` URL | unset | Endpoint for Claude bots; empty uses Claude Code sign-in |
+| `bots.model` | model name | unset | Model name sent to `bots.baseUrl` |
+
 ## Machines
 
 `machines` maps aliases to SSH hosts and E2B sandboxes. Manage entries with `rove machine` rather than by hand ([Machines](./MACHINES.md)).
