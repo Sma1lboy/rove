@@ -64,8 +64,7 @@
 
 .look-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(420px,100%),1fr));gap:24px}
 .look-art{display:block;flex:none;width:100%;aspect-ratio:16/10;padding:0;background:#141413;cursor:zoom-in}
-.look-art img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:left top;transition:transform .5s var(--ease)}
-.mk-card:hover .look-art img{transform:scale(1.03)}
+.look-art img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:left top}
 .look-card .tc-name{margin:0}
 .look-card .mk-say,.look-card .tc-cmd{margin-top:auto}
 .mk-tag{align-self:flex-start;padding:1px 8px;border:var(--hair) solid var(--accent-line);border-radius:6px;font-size:var(--fs-s);color:var(--accent-text)}
@@ -83,8 +82,8 @@
   .mk-sculpt{height:150px}
 }
 @media (prefers-reduced-motion:reduce){
-  .mk-card,.look-art img{transition:none}
-  .mk-card:hover,.mk-card:hover .look-art img{transform:none}
+  .mk-card{transition:none}
+  .mk-card:hover{transform:none}
 }
 .look-card .tc-note{margin:0}
 .look-card .sw span{height:6px}
