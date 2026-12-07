@@ -181,10 +181,10 @@ function ContextMenu() {
       if (!inside) close()
     }
     window.addEventListener("keydown", onKey, true)
-    window.addEventListener("mousedown", onDown)
+    window.addEventListener("pointerdown", onDown, true)
     return () => {
       window.removeEventListener("keydown", onKey, true)
-      window.removeEventListener("mousedown", onDown)
+      window.removeEventListener("pointerdown", onDown, true)
     }
   }, [state, index, sub, subIndex, inSub])
 
