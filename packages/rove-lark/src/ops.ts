@@ -32,7 +32,9 @@ export function createLarkOps(client: DaemonRpc): LarkOps {
       return { tab }
     },
     send: async (taskId, tab, prompt) => {
-      await invokeVerb("send", ["--task-id", taskId, "--tab", tab, "--plain", "--prompt", prompt], { client })
+      await invokeVerb("send", ["--task-id", taskId, "--tab", tab, "--respawn", "--plain", "--prompt", prompt], {
+        client,
+      })
     },
     taskRunning: async (taskId) => {
       const { payload } = await loadContext(client, defaultApiRuntime, { repo: null, limit: STATUS_TASK_LIMIT })
