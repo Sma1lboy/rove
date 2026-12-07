@@ -1,5 +1,5 @@
 import { parseAcpHeadlessArgs } from "@sma1lboy/rove-core/engine/acp-local/headless.ts"
-import { parseClaudeHeadlessArgs } from "@sma1lboy/rove-core/engine/claude-code-local/headless.ts"
+import { parseClaudeHeadlessArgs, resolveClaudeModels } from "@sma1lboy/rove-core/engine/claude-code-local/headless.ts"
 import { parseCodexHeadlessArgs } from "@sma1lboy/rove-core/engine/codex-local/headless.ts"
 import { engineSpec } from "@sma1lboy/rove-core/engine/engine-spec.ts"
 import { askPick, typedInput } from "@sma1lboy/rove-core/engine/headless/host.ts"
@@ -98,5 +98,38 @@ describe("headless runner input", () => {
       prompt: "hello there",
     })
     expect(headlessEngineIds()).toEqual(expect.arrayContaining(["claude", "codex", "antigravity"]))
+  })
+
+  it("flags an unrecognized Claude model on standard Anthropic while allowing overflow and custom-endpoint models", () => {
+    const raw = [
+      { value: "default", resolvedModel: "claude-opus-5-5", displayName: "Default", description: "Best" },
+      { value: "opus", resolvedModel: "claude-opus-5-5", displayName: "Opus 5.5", description: "Complex" },
+      { value: "sonnet", resolvedModel: "claude-sonnet-5-5", displayName: "Sonnet 5.5", description: "Fast" },
+      {
+        value: "claude-opus-4-6",
+        resolvedModel: "claude-opus-4-6",
+        displayName: "Opus 4.6",
+        description: "Older",
+        overflow: true,
+      },
+      {
+        value: "nonexistent-bogus-model-xyz",
+        resolvedModel: "nonexistent-bogus-model-xyz",
+        displayName: "nonexistent-bogus-model-xyz",
+        description: "Custom model",
+      },
+    ]
+    const bad = resolveClaudeModels(raw, "nonexistent-bogus-model-xyz", false)
+    expect(bad.unrecognized).toBe("nonexistent-bogus-model-xyz")
+    expect(bad.fallback).toBe("claude-opus-5-5")
+    expect(bad.models.map((m) => m.id)).toEqual(["claude-opus-5-5", "claude-sonnet-5-5"])
+
+    const older = resolveClaudeModels(raw, "claude-opus-4-6", false)
+    expect(older.unrecognized).toBeUndefined()
+    expect(older.resolved).toBe("claude-opus-4-6")
+
+    const custom = resolveClaudeModels(raw, "nonexistent-bogus-model-xyz", true)
+    expect(custom.unrecognized).toBeUndefined()
+    expect(custom.models.map((m) => m.id)).toContain("nonexistent-bogus-model-xyz")
   })
 })
