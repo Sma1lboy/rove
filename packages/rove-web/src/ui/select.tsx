@@ -47,7 +47,7 @@ export function Select<T extends string | number>({
         type="button"
         aria-label={`${label}: ${picks.find((pick) => pick.value === value)?.label ?? value}`}
         aria-haspopup="menu"
-        className="relative inline-flex max-w-full min-w-0 items-center rounded-sm border-hairline border-line bg-inset py-1.5 pr-7 pl-2.5 text-left font-sans text-meta text-ink hover:border-line-active focus-visible:border-line-active focus-visible:outline-none data-menu-open:border-line-active touch:min-h-10 w-narrow:border-0 w-narrow:bg-transparent w-narrow:pr-5 w-narrow:pl-0 w-narrow:text-body w-narrow:text-muted"
+        className="relative inline-flex max-w-full min-w-0 items-center rounded-sm border-hairline border-line bg-inset py-1.5 pr-7 pl-2.5 text-left font-sans text-meta text-ink transition-colors duration-120 motion-reduce:transition-none hover:border-line-active focus-visible:border-line-active focus-visible:outline-none data-menu-open:border-line-active touch:min-h-10 w-narrow:border-0 w-narrow:bg-transparent w-narrow:pr-5 w-narrow:pl-0 w-narrow:text-body w-narrow:text-muted"
         onMouseDown={(e) => {
           wasOpen.current = e.currentTarget.hasAttribute("data-menu-open")
         }}

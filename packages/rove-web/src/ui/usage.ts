@@ -52,12 +52,6 @@ export const usgWindows = (dated: boolean, inset: boolean): string =>
 export const USG_WINDOW = "col-span-full grid grid-cols-subgrid items-center"
 export const USG_WINDOW_RESET = "text-right text-subtle narrow:col-span-full narrow:text-left"
 export const USG_PACE = "col-span-full text-right text-warning narrow:text-left"
-export const USG_FOLD =
-  "grid transition-[grid-template-rows,opacity] duration-180 ease-snap motion-reduce:transition-none"
-export const USG_FOLD_OPEN = `${USG_FOLD} grid-rows-[1fr]`
-export const USG_FOLD_SHUT = `${USG_FOLD} grid-rows-[0fr] opacity-0`
-export const USG_FOLD_BODY = "min-h-0 overflow-hidden"
-export const USG_SWAP = "animate-blur-in motion-reduce:animate-none"
 export const USG_LIVE = "text-success"
 export const USG_SPENT = "opacity-55"
 

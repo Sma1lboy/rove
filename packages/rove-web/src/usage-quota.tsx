@@ -8,6 +8,7 @@ import { fill } from "./pages-kit.ts"
 import { setPref, usePrefs } from "./prefs.ts"
 import { Button } from "./ui/button.tsx"
 import { Chevron } from "./ui/chevron.tsx"
+import { Fold, Swap } from "./ui/motion.tsx"
 import { Segmented } from "./ui/segmented.tsx"
 import { USAGE_TONE, usageBar } from "./ui/shell.ts"
 import {
@@ -20,9 +21,6 @@ import {
   USG_CELL,
   USG_CELLS,
   USG_FAINT,
-  USG_FOLD_BODY,
-  USG_FOLD_OPEN,
-  USG_FOLD_SHUT,
   USG_HEAD,
   USG_LIVE,
   USG_NAME,
@@ -33,7 +31,6 @@ import {
   USG_ROW_NAME_TIGHT,
   USG_ROW_OPEN,
   USG_SPENT,
-  USG_SWAP,
   USG_WINDOW,
   USG_WINDOW_RESET,
   usgWindows,
@@ -205,10 +202,7 @@ function Card({
               <Button variant="row" className={USG_ROW_OPEN} aria-expanded={open} onClick={() => flip(account.id)}>
                 <span className={tight ? USG_ROW_NAME_TIGHT : USG_ROW_NAME}>
                   <Chevron right={!open} className={USG_FAINT} />
-                  <span
-                    key={String(masked)}
-                    className={`${USG_NAME} ${account.label ? USG_SWAP : ""} ${row === lead ? "text-ink" : ""}`}
-                  >
+                  <Swap on={account.label ? masked : false} className={`${USG_NAME} ${row === lead ? "text-ink" : ""}`}>
                     {account.label
                       ? masked
                         ? maskName(account.label)
@@ -221,7 +215,7 @@ function Card({
                       </span>
                     )}
                     {tags && <span className={USG_FAINT}>{`${account.active || tight ? " · " : " "}${tags}`}</span>}
-                  </span>
+                  </Swap>
                 </span>
                 {!open && (
                   <span className={`${USG_CELLS} animate-fade-in motion-reduce:animate-none`}>
@@ -234,11 +228,9 @@ function Card({
                   </span>
                 )}
               </Button>
-              <div className={open ? USG_FOLD_OPEN : USG_FOLD_SHUT} inert={!open}>
-                <div className={USG_FOLD_BODY}>
-                  <Windows row={row} now={now} inset />
-                </div>
-              </div>
+              <Fold open={open}>
+                <Windows row={row} now={now} inset />
+              </Fold>
             </div>
           )
         })}
@@ -308,9 +300,9 @@ export function Quota({
             title={t("usage.maskNames")}
             onClick={() => setMasked(!masked)}
           >
-            <span key={String(masked)} className={`grid ${USG_SWAP}`}>
+            <Swap on={masked} className="grid">
               {masked ? <IconEyeOff aria-hidden="true" /> : <IconEye aria-hidden="true" />}
-            </span>
+            </Swap>
           </Button>
         </span>
       </div>
