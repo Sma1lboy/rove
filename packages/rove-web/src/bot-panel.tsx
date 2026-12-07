@@ -1,15 +1,8 @@
-import {
-  IconBrandGithub,
-  IconBrandWechat,
-  IconCheck,
-  IconFeather,
-  IconPencil,
-  type Icon as TablerIcon,
-} from "@tabler/icons-react"
+import { IconBrandGithub, IconBrandWechat, IconFeather, IconPencil, type Icon as TablerIcon } from "@tabler/icons-react"
 import { useEffect, useRef, useState } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
 import { BotAvatar } from "./bot-avatar.tsx"
-import { botAction, botFamily, loadBotFace, openAsks } from "./bots.ts"
+import { botAction, botFaces, botFamily, botTab, loadBotFace, openAsks } from "./bots.ts"
 import { ConfirmDialog } from "./dialogs.tsx"
 import { GateAsks } from "./gate-asks.tsx"
 import { doing } from "./headless-live.ts"
@@ -23,7 +16,7 @@ import {
   BOT_AVATAR_HERO,
   BOT_CONNS,
   BOT_CONN_ICON,
-  BOT_CONN_OK,
+  BOT_CONN_MOVE,
   BOT_CONN_SUB,
   BOT_CONN_TEXT,
   BOT_COUNT,
@@ -197,6 +190,8 @@ export function BotPanel({ model, task }: { model: AppModel; task: TaskRow }) {
   const github = hub?.status
   const files = useRead<{ files: Record<string, string> }>(model, "bots.files", { taskId: task.id })
   useEffect(() => void loadBotFace(model, task.id), [model, task.id])
+  const face = useStore(botFaces)[task.id]
+  const off = face?.off ?? []
   const [flipped, setFlipped] = useState<Record<string, boolean>>({})
   const next = (routines?.automations ?? []).filter(
     (routine) => routine.sessionTaskId === task.id || routine.target?.taskId === task.id,
@@ -246,14 +241,32 @@ export function BotPanel({ model, task }: { model: AppModel; task: TaskRow }) {
       )
     else go().catch((err) => toast(err instanceof Error ? err.message : String(err), "error"))
   }
+  const allow = (conn: Conn, on: boolean): void => {
+    const old = face ?? { images: {} }
+    const put = (list: readonly string[]) => botFaces.set({ ...botFaces.get(), [task.id]: { ...old, off: list } })
+    const next = on ? off.filter((id) => id !== conn.id) : [...off, conn.id]
+    put(next)
+    if (!on && conn.agent === task.id) route(conn, false)
+    model.client
+      .request<{ off: string[] }>("bots.connectorSet" as never, { taskId: task.id, tabId: botTab([]), id: conn.id, on })
+      .then(
+        (reply) => put(reply.off ?? next),
+        (err) => {
+          put(off)
+          toast(err instanceof Error ? err.message : String(err), "error")
+        },
+      )
+  }
   const connSub = (conn: Conn): string =>
     !conn.on
       ? t("bots.connect")
-      : conn.id !== "weixin"
-        ? (conn.account ?? "")
-        : conn.agent === task.id
-          ? t("bots.connHere")
-          : t("bots.connElsewhere", { who: conn.agent ? titleOf(conn.agent) : t("bots.weixinProject") })
+      : off.includes(conn.id)
+        ? t("bots.connOff")
+        : conn.id !== "weixin"
+          ? (conn.account ?? "")
+          : conn.agent === task.id
+            ? t("bots.connHere")
+            : t("bots.connElsewhere", { who: conn.agent ? titleOf(conn.agent) : t("bots.weixinProject") })
   return (
     <div className={BOT_PANEL}>
       <header className={BOT_HERO}>
@@ -322,7 +335,16 @@ export function BotPanel({ model, task }: { model: AppModel; task: TaskRow }) {
                 <ConnIcon className={BOT_CONN_ICON} aria-hidden="true" />
                 <span className={BOT_CONN_TEXT}>
                   {t(`bots.${conn.id}`)}
-                  {conn.on ? (
+                  {conn.on && conn.id === "weixin" && !off.includes(conn.id) ? (
+                    <Button
+                      variant="link"
+                      className={BOT_CONN_MOVE}
+                      title={t(conn.agent === task.id ? "bots.connGiveBack" : "bots.connTake", { who: connSub(conn) })}
+                      onClick={() => route(conn, conn.agent !== task.id)}
+                    >
+                      {connSub(conn)}
+                    </Button>
+                  ) : conn.on ? (
                     <span className={BOT_CONN_SUB} title={connSub(conn)}>
                       {connSub(conn)}
                     </span>
@@ -332,14 +354,11 @@ export function BotPanel({ model, task }: { model: AppModel; task: TaskRow }) {
                     </Button>
                   )}
                 </span>
-                {conn.on && conn.id !== "weixin" && (
-                  <IconCheck className={BOT_CONN_OK} role="img" aria-label={t("bots.connOn")} />
-                )}
-                {conn.on && conn.id === "weixin" && (
+                {conn.on && (
                   <Switch
-                    on={conn.agent === task.id}
+                    on={!off.includes(conn.id)}
                     aria-label={t("bots.connSwitch", { name: t(`bots.${conn.id}`) })}
-                    onClick={() => route(conn, conn.agent !== task.id)}
+                    onClick={() => allow(conn, off.includes(conn.id))}
                   />
                 )}
               </div>

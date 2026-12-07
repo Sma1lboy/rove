@@ -2,15 +2,19 @@ import { OLD_CONVERSATION } from "@sma1lboy/rove-api/cli/api/handoff-replace.ts"
 import { botEndpoint, setBotEndpoint } from "@sma1lboy/rove-core/bots/endpoint.ts"
 import { DEFAULT_BOT_ENGINE, botEngine, ensureBotSession } from "@sma1lboy/rove-core/bots/session.ts"
 import {
+  BOT_CONNECTORS,
   BOT_FILES,
+  type BotConnector,
   type BotLook,
   ROVE_BOT,
+  botConnectorNote,
   botLook,
   createBot,
   getBot,
   listBots,
   readBotAvatar,
   readBotFile,
+  refreshBotRules,
   roveBotPrompt,
   updateBot,
   writeBotFile,
@@ -202,8 +206,36 @@ export const chatOps: OpTable = {
       "readBotAvatar + the bot record's look: the bot's own pictures from avatar/ in its home, as data: URLs by action, and the parts its built face is made of",
     async run(args) {
       const id = botOf(args)
-      const look = getBot(id)?.look
-      return { id, images: readBotAvatar(id), ...(look ? { look } : {}) }
+      const bot = getBot(id)
+      return {
+        id,
+        images: readBotAvatar(id),
+        ...(bot?.look ? { look: bot.look } : {}),
+        ...(bot?.off ? { off: bot.off } : {}),
+      }
+    },
+  },
+
+  "bots.connectorSet": {
+    kind: "write",
+    destructive: false,
+    wraps:
+      "updateBot + refreshBotRules + rove api send: whether the bot whose session is the task may use Lark, WeChat or GitHub; its AGENTS.md says which are off, and a running bot is told at once in a message the owner does not see",
+    async run(args, { api }) {
+      const id = oneOf(args, "id", Object.keys(BOT_CONNECTORS) as BotConnector[])
+      const on = args.on === true
+      const old = getBot(botOf(args))
+      if (!old) return {}
+      const off = [...(old.off ?? []).filter((one) => one !== id), ...(on ? [] : [id])]
+      const bot = updateBot(old.id, { off })
+      refreshBotRules(bot, ROVE_PRODUCT_NAME)
+      const task = taskId(args)
+      const tab = typeof args.tabId === "string" ? tabId(args) : "tab-1"
+      if (readHeadlessLive(headlessLivePath(task, tab)))
+        await api
+          .verb("send", [flag("task-id", task), flag("tab", tab), "--plain", flag("prompt", botConnectorNote(id, on))])
+          .catch(() => {})
+      return { off: bot.off ?? [] }
     },
   },
 
