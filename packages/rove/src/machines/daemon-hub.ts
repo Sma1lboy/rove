@@ -21,6 +21,7 @@ export function startDaemonMachineHub(bus: Pick<DaemonEventBus, "publish" | "onP
         activity: Object.fromEntries(live.activity),
         changes: Object.fromEntries(live.changes),
         tokens: Object.fromEntries(live.tokens),
+        tabs: Object.fromEntries(live.tabs),
       },
     }
     bus.publish("machines", payload)

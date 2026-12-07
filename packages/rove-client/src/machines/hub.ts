@@ -60,9 +60,10 @@ export interface RemoteLive {
   readonly activity: ReadonlyMap<string, TaskEngineState>
   readonly changes: WorktreeChangesMap
   readonly tokens: RowTokenMap
+  readonly tabs: ReadonlyMap<string, number>
 }
 
-const NO_LIVE: RemoteLive = { activity: new Map(), changes: new Map(), tokens: new Map() }
+const NO_LIVE: RemoteLive = { activity: new Map(), changes: new Map(), tokens: new Map(), tabs: new Map() }
 
 interface MachineSlot {
   entry: MachineEntry
@@ -79,6 +80,7 @@ export class MachineHub {
   private readonly machinesAcc = createStateCell<readonly MachineStatus[]>([], "machines.status")
   private readonly tasksAcc = createStateCell<Task[]>([], "machines.tasks")
   private readonly liveAcc = createStateCell<RemoteLive>(NO_LIVE, "machines.live")
+  private readonly tabRevs = new Map<string, number>()
   private disposed = false
 
   machinesSignal(): ReadableState<readonly MachineStatus[]> {
@@ -218,6 +220,12 @@ export class MachineHub {
       orchestrator.worktreeChangesSignal(),
       orchestrator.rowTokensSignal(),
     ].map((signal) => signal.subscribe(() => this.republishLive()))
+    live.push(
+      orchestrator.tabs.onChanged(({ taskId }) => {
+        this.tabRevs.set(taskId, (this.tabRevs.get(taskId) ?? 0) + 1)
+        this.republishLive()
+      }),
+    )
     slot.unsubscribe = () => {
       stopTasks()
       stopConnection()
@@ -246,7 +254,7 @@ export class MachineHub {
       for (const [path, change] of o.worktreeChangesSignal().get() ?? []) changes.set(path, change)
       for (const [id, chips] of o.rowTokensSignal().get()) tokens.set(id, chips)
     }
-    this.liveAcc.set({ activity, changes, tokens })
+    this.liveAcc.set({ activity, changes, tokens, tabs: new Map(this.tabRevs) })
   }
 
   private onPeerIdentity(

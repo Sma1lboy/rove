@@ -322,6 +322,7 @@ export async function runBridge(argv: readonly string[], opts: RunBridgeOptions)
     }
   }
   const tabs = new TabFeed(readState)
+  tabs.followRemote(hub.liveSignal())
   statusClient.onChannel("tabs.changed", () => {
     tabs.check()
     feed.poke()
