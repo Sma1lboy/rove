@@ -183,8 +183,10 @@ export const USAGE_TONE: Readonly<Record<string, string>> = {
   warn: "text-warning",
   crit: "text-error",
 }
-export const QUOTA_POP =
-  "fixed z-20 flex max-h-[min(28rem,70vh)] w-[min(22rem,calc(100vw-1rem))] flex-col gap-2.5 overflow-y-auto rounded-sm border-hairline border-line-active bg-float p-2.5 font-sans text-meta text-muted normal-nums shadow-popover"
+export const quotaPop = (leaving: boolean): string =>
+  `fixed z-20 flex max-h-[min(28rem,70vh)] w-[min(22rem,calc(100vw-1rem))] origin-bottom-left flex-col gap-2.5 overflow-y-auto rounded-sm border-hairline border-line-active bg-float p-2.5 font-sans text-meta text-muted normal-nums shadow-popover ${
+    leaving ? "pointer-events-none motion-safe:animate-pop-out" : "motion-safe:animate-pop-in"
+  }`
 export const QUOTA_GROUP = "flex flex-col gap-1.5"
 export const QUOTA_GROUP_HEAD = "flex items-baseline justify-between gap-2 font-bold text-ink"
 export const QUOTA_TAG = "font-normal whitespace-nowrap text-subtle"
@@ -199,7 +201,7 @@ export const QUOTA_FIGURE = "text-right"
 
 const BAR_TONE: Readonly<Record<string, string>> = { ok: "text-success", warn: "text-warning", crit: "text-error" }
 export const usageBar = (tone: string): string =>
-  `relative h-0.75 overflow-hidden rounded-full bg-[color-mix(in_srgb,currentColor_18%,transparent)] after:absolute after:inset-y-0 after:left-0 after:w-(--fill) after:rounded-full after:bg-current after:content-[''] ${BAR_TONE[tone] ?? BAR_TONE.ok}`
+  `relative h-0.75 overflow-hidden rounded-full bg-[color-mix(in_srgb,currentColor_18%,transparent)] after:absolute after:inset-y-0 after:left-0 after:w-(--fill) after:rounded-full after:bg-current after:content-[''] after:transition-[width] after:duration-300 after:ease-snap motion-reduce:after:transition-none ${BAR_TONE[tone] ?? BAR_TONE.ok}`
 
 export const WORDMARK =
   "font-mono text-title font-bold normal-nums tracking-[0.02em] whitespace-nowrap narrow:text-[22px]"

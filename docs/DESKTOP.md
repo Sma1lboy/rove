@@ -53,6 +53,20 @@ Inside the desktop app, the side-panel **Browser** uses a native Chromium view i
 
 See [Side-panel browser and previews](BROWSER.md) for the full workflow.
 
+## SnapShot (macOS)
+
+Capture any window on your Mac and drop it into the session you used last. Off by default.
+
+1. Turn on **Settings → General → SnapShot → Capture with a shortcut**.
+2. Allow **Screen Recording** for Rove (the row there opens the right System Settings page), then quit and reopen Rove.
+3. Switch to any window and press both Shift keys together.
+
+Rove saves a screenshot of that window, and with **Include app text** a `snapshot-<app>.md` file with the app name, window title and the text and controls it can read through Accessibility. It pastes both paths into the session's prompt, unsent, and comes to the front. With no session open, it copies the screenshot to the clipboard instead.
+
+- **Shortcut:** both Shift keys by default; Control, Option or Command pairs in Settings.
+- **App text** needs Accessibility too. Password fields and password managers are never read, and an app that answers slowly gets a screenshot only after 3 seconds.
+- **Play a sound** turns the capture sound off.
+
 ## In this section
 
 - [Desktop shortcuts](DESKTOP-SHORTCUTS.md)

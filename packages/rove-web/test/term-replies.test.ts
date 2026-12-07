@@ -16,6 +16,7 @@ test("replies xterm makes while it parses the replayed ring never reach the app"
   g.forward("\x1b[?1;2c")
   g.forward("\x1b[12;1R")
   g.forward("\x1b[?2004;2$y")
+  g.forward("\x1b[?0u")
   g.forward("\x1b]11;rgb:1414/1414/1313\x1b\\")
   g.forward("\x1bP>|xterm.js(6.0.0)\x1b\\")
   parsed()
@@ -29,9 +30,10 @@ test("keys typed while a replay parses still reach the app", () => {
 
   g.forward("\x03")
   g.forward("\x1b[A")
+  g.forward("\x1b[27u")
   g.forward("q")
 
-  expect(g.sent).toEqual(["\x03", "\x1b[A", "q"])
+  expect(g.sent).toEqual(["\x03", "\x1b[A", "\x1b[27u", "q"])
 })
 
 test("keys and cursor-position replies go through once the replay is parsed", () => {

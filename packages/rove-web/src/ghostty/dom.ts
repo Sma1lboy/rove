@@ -161,14 +161,12 @@ function keyCodeOf(e: KeyboardEvent): string {
   }
 }
 
-function keyModifiers(e: KeyboardEvent): number {
+export function keyModifiers(e: Pick<KeyboardEvent, "shiftKey" | "ctrlKey" | "altKey" | "metaKey">): number {
   return (
     (e.shiftKey ? KeyModifiers.shift : 0) |
     (e.ctrlKey ? KeyModifiers.control : 0) |
     (e.altKey ? KeyModifiers.alt : 0) |
-    (e.metaKey ? KeyModifiers.meta : 0) |
-    (e.getModifierState("CapsLock") ? KeyModifiers.capsLock : 0) |
-    (e.getModifierState("NumLock") ? KeyModifiers.numLock : 0)
+    (e.metaKey ? KeyModifiers.meta : 0)
   )
 }
 

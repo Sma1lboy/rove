@@ -115,6 +115,23 @@ const folders = {
   },
 }
 
+const snapshot = {
+  get: (): Promise<unknown> => ipcRenderer.invoke("rove-snapshot:get"),
+  set: (patch: Record<string, unknown>): Promise<unknown> => ipcRenderer.invoke("rove-snapshot:set", patch),
+  openPrivacy: (pane: "screen" | "accessibility"): Promise<void> =>
+    ipcRenderer.invoke("rove-snapshot:open-privacy", pane),
+  onCaptured(listener: (capture: unknown) => void) {
+    const fn = (_e: Electron.IpcRendererEvent, capture: unknown) => listener(capture)
+    ipcRenderer.on("rove-snapshot:captured", fn)
+    return () => ipcRenderer.removeListener("rove-snapshot:captured", fn)
+  },
+  onFailed(listener: (reason: string) => void) {
+    const fn = (_e: Electron.IpcRendererEvent, reason: string) => listener(reason)
+    ipcRenderer.on("rove-snapshot:failed", fn)
+    return () => ipcRenderer.removeListener("rove-snapshot:failed", fn)
+  },
+}
+
 const terminalAvailable = Boolean(ipcRenderer.sendSync("rove-term:available"))
 const terminalForceEnabled = Boolean(ipcRenderer.sendSync("rove-term:force-enabled"))
 const frameListeners = new Map<string, Set<() => void>>()
@@ -221,5 +238,13 @@ contextBridge.exposeInMainWorld(
   "roveDesktop",
   localOrigin && location.origin !== localOrigin
     ? { menu, computers: { home: computers.home }, platform: process.platform }
-    : { browser, menu, folders, terminal, computers: { open: computers.open }, platform: process.platform },
+    : {
+        browser,
+        menu,
+        folders,
+        terminal,
+        computers: { open: computers.open },
+        platform: process.platform,
+        ...(process.platform === "darwin" ? { snapshot } : {}),
+      },
 )

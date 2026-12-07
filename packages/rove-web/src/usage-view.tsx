@@ -1,4 +1,5 @@
 import { quotaGroups, quotaSlot } from "@sma1lboy/rove-core/lib/usage-core.ts"
+import { type UsageShow, normalizeUsageShow } from "@sma1lboy/rove-core/state/usage-show.ts"
 import type { EngineQuotaUsage } from "@sma1lboy/rove-core/types/engine.ts"
 import { type CSSProperties, useEffect, useRef, useState } from "react"
 import { createPortal } from "react-dom"
@@ -6,8 +7,9 @@ import { everyVisible } from "./every-visible.ts"
 import { t } from "./i18n/index.ts"
 import { openPage } from "./layout.ts"
 import type { AppModel } from "./model.ts"
+import { usePrefs } from "./prefs.ts"
 import { useStore } from "./store.ts"
-import { closeDialog } from "./ui.ts"
+import { closeDialog, reducedMotion } from "./ui.ts"
 import { Button } from "./ui/button.tsx"
 import {
   QUOTA_ACCOUNT,
@@ -17,17 +19,20 @@ import {
   QUOTA_FIGURE,
   QUOTA_GROUP,
   QUOTA_GROUP_HEAD,
-  QUOTA_POP,
   QUOTA_RESET,
   QUOTA_TAG,
   QUOTA_WINDOW,
   USAGE_LINE,
   USAGE_LINES,
   USAGE_TONE,
+  quotaPop,
   usageBar,
 } from "./ui/shell.ts"
+import { maskName } from "./usage-data.ts"
+import { useMasked } from "./usage-mask.ts"
 
 const POLL_MS = 10_000
+const LEAVE_MS = 140
 
 export interface UsageRow extends EngineQuotaUsage {
   readonly vendor: string
@@ -35,6 +40,9 @@ export interface UsageRow extends EngineQuotaUsage {
 }
 
 const fillOf = (percent: number) => ({ "--fill": `${Math.min(100, Math.max(0, percent))}%` }) as CSSProperties
+
+type Phase = "closed" | "open" | "leaving"
+const leave = (now: Phase): Phase => (now !== "open" ? now : reducedMotion() ? "closed" : "leaving")
 
 function openUsage() {
   closeDialog()
@@ -46,9 +54,14 @@ function above(slot: HTMLElement | null): CSSProperties {
   return box ? { left: Math.max(8, box.left), bottom: window.innerHeight - box.top + 4 } : {}
 }
 
-export function QuotaAccounts({ usage, now }: { usage: readonly UsageRow[]; now: number }) {
+export function QuotaAccounts({
+  usage,
+  now,
+  show = "used",
+}: { usage: readonly UsageRow[]; now: number; show?: UsageShow }) {
+  const masked = useMasked()
   const names = new Map(usage.map((row) => [row.vendor, row.name]))
-  return quotaGroups(new Map(usage.map((row) => [row.vendor, row])), now).map((group) => (
+  return quotaGroups(new Map(usage.map((row) => [row.vendor, row])), now, show).map((group) => (
     <section key={group.vendor} className={QUOTA_GROUP}>
       <div className={QUOTA_GROUP_HEAD}>
         <span>{names.get(group.vendor) || group.vendor}</span>
@@ -58,7 +71,7 @@ export function QuotaAccounts({ usage, now }: { usage: readonly UsageRow[]; now:
         <div key={account.id} className={QUOTA_ACCOUNT}>
           <div className={QUOTA_ACCOUNT_HEAD}>
             <span className={`${QUOTA_ACCOUNT_NAME} ${account.active ? QUOTA_ACCOUNT_LIVE : ""}`}>
-              {account.label || t(`usage.source.${account.source}`)}
+              {account.label ? (masked ? maskName(account.label) : account.label) : t(`usage.source.${account.source}`)}
             </span>
             <span className={QUOTA_TAG}>
               {[
@@ -95,7 +108,8 @@ export function UsageChips({
   const selected = useStore(model.selection).taskId
   const tasks = useStore(model.tasks)
   const [usage, setUsage] = useState<readonly UsageRow[] | null>(null)
-  const [open, setOpen] = useState(false)
+  const [phase, setPhase] = useState<Phase>("closed")
+  const open = phase === "open"
   const root = useRef<HTMLDivElement>(null)
   const pop = useRef<HTMLElement>(null)
   useEffect(() => {
@@ -119,16 +133,22 @@ export function UsageChips({
     if (!open) return
     const away = (e: MouseEvent) => {
       const target = e.target as Node
-      if (!root.current?.contains(target) && !pop.current?.contains(target)) setOpen(false)
+      if (!root.current?.contains(target) && !pop.current?.contains(target)) setPhase(leave)
     }
-    window.addEventListener("mousedown", away)
-    return () => window.removeEventListener("mousedown", away)
+    window.addEventListener("pointerdown", away, true)
+    return () => window.removeEventListener("pointerdown", away, true)
   }, [open])
+  useEffect(() => {
+    if (phase !== "leaving") return
+    const timer = window.setTimeout(() => setPhase("closed"), LEAVE_MS)
+    return () => window.clearTimeout(timer)
+  }, [phase])
 
+  const show = normalizeUsageShow(usePrefs().prefs.usageShow)
   const now = Date.now()
   const rows = usage ?? []
   const engine = tasks?.tasks.find((task) => task.id === selected)?.engine?.id ?? undefined
-  const slot = quotaSlot(new Map(rows.map((row) => [row.vendor, row])), engine, now)
+  const slot = quotaSlot(new Map(rows.map((row) => [row.vendor, row])), engine, now, show)
   if (!slot) return null
   const name = rows.find((row) => row.vendor === slot.vendor)?.name || slot.vendor
   const pooled = slot.accounts > 1
@@ -139,7 +159,7 @@ export function UsageChips({
       onKeyDown={(e) => {
         if (e.key !== "Escape" || !open) return
         e.stopPropagation()
-        setOpen(false)
+        setPhase(leave)
       }}
     >
       <Button
@@ -151,7 +171,7 @@ export function UsageChips({
         }
         aria-haspopup={popover ? "true" : undefined}
         aria-expanded={popover ? open : undefined}
-        onClick={() => (popover ? setOpen((was) => !was) : openUsage())}
+        onClick={() => (!popover ? openUsage() : open ? setPhase(leave) : setPhase("open"))}
       >
         <span className="truncate">
           {name}
@@ -164,13 +184,26 @@ export function UsageChips({
         <span className={usageBar(slot.chip.tone)} style={fillOf(slot.percent)} />
         <span>
           {slot.chip.label} <span className={USAGE_TONE[slot.chip.tone]}>{slot.chip.percentText}</span>
+          {show === "left" && ` ${t("usage.left")}`}
         </span>
       </Button>
-      {open &&
+      {phase !== "closed" &&
         createPortal(
-          <section ref={pop} className={QUOTA_POP} style={above(root.current)} aria-label={t("usage.quota")}>
-            <QuotaAccounts usage={rows} now={now} />
-            <Button variant="link" onClick={openUsage}>
+          <section
+            ref={pop}
+            className={quotaPop(!open)}
+            style={above(root.current)}
+            aria-label={t("usage.quota")}
+            inert={!open || undefined}
+          >
+            <QuotaAccounts usage={rows} now={now} show={show} />
+            <Button
+              variant="link"
+              onClick={() => {
+                setPhase(leave)
+                openUsage()
+              }}
+            >
               {t("usage.open")}
             </Button>
           </section>,

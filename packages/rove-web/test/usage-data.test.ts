@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test"
-import { byEngineModel, dayKey, lastDays, normalizeModel, runway, topTasks } from "../src/usage-data.ts"
+import { byEngineModel, dayKey, lastDays, maskName, normalizeModel, runway, topTasks } from "../src/usage-data.ts"
 
 const HOUR = 3_600_000
 const NOW = new Date(2026, 10, 6, 15, 0, 0).getTime()
@@ -92,4 +92,10 @@ describe("quota runway", () => {
     expect(runway(window(50, 2, "opus"), NOW)).toBeNull()
     expect(runway({ kind: "session", label: "5h", percent: 50, resetsAt: null }, NOW)).toBeNull()
   })
+})
+
+test("a masked account name keeps two letters and the mail domain", () => {
+  expect(maskName("someone@example.com")).toBe("so•••@example.com")
+  expect(maskName("Work profile")).toBe("Wo•••")
+  expect(maskName("")).toBe("")
 })

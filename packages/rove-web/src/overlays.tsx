@@ -2,24 +2,11 @@ import { Fragment, Suspense, useEffect, useLayoutEffect, useRef, useState } from
 import { useNarrow } from "./layout.ts"
 import { MenuSheet } from "./menu-sheet.tsx"
 import { useStore } from "./store.ts"
-import { type MenuItem, dialog, dismissToast, menu, menuKeyHit, toasts } from "./ui.ts"
-import { Button } from "./ui/button.tsx"
+import { type MenuItem, dialog, menu, menuKeyHit } from "./ui.ts"
 import { Chevron } from "./ui/chevron.tsx"
 import { Mark } from "./ui/glyph.tsx"
-import {
-  MENU_CHECK,
-  MENU_SEP,
-  TOASTS,
-  TOAST_ACTION,
-  TOAST_TEXT,
-  TOAST_WITH_ACTION,
-  menuChevronClass,
-  menuClass,
-  menuItemClass,
-  menuKeyClass,
-  toastClass,
-  toastTuckClass,
-} from "./ui/overlay.ts"
+import { MENU_CHECK, MENU_SEP, menuChevronClass, menuClass, menuItemClass, menuKeyClass } from "./ui/overlay.ts"
+import { ToastHost } from "./ui/toaster.tsx"
 
 const SUB_OPEN_MS = 120
 const TYPE_AHEAD_MS = 500
@@ -194,10 +181,10 @@ function ContextMenu() {
       if (!inside) close()
     }
     window.addEventListener("keydown", onKey, true)
-    window.addEventListener("mousedown", onDown)
+    window.addEventListener("pointerdown", onDown, true)
     return () => {
       window.removeEventListener("keydown", onKey, true)
-      window.removeEventListener("mousedown", onDown)
+      window.removeEventListener("pointerdown", onDown, true)
     }
   }, [state, index, sub, subIndex, inSub])
 
@@ -270,37 +257,13 @@ function ContextMenu() {
 
 export function Overlays() {
   const current = useStore(dialog)
-  const list = useStore(toasts)
   const open = useStore(menu)
   const narrow = useNarrow()
   return (
     <>
       {narrow && open ? <MenuSheet state={open} /> : <ContextMenu />}
       <Suspense fallback={null}>{current}</Suspense>
-      <div className={TOASTS} aria-live="polite" data-toasts>
-        {list.map((item, index) => {
-          const card = `${toastClass(item.tone === "error")} ${toastTuckClass(list.length - 1 - index)} ${item.leaving ? "is-leaving" : ""}`
-          const action = item.action
-          return action ? (
-            <div key={item.id} className={`${card} ${TOAST_WITH_ACTION}`}>
-              <span className={TOAST_TEXT}>{item.text}</span>
-              <Button
-                className={TOAST_ACTION}
-                onClick={() => {
-                  dismissToast(item.id)
-                  action.run()
-                }}
-              >
-                {action.label}
-              </Button>
-            </div>
-          ) : (
-            <button type="button" key={item.id} className={card} onClick={() => dismissToast(item.id)}>
-              {item.text}
-            </button>
-          )
-        })}
-      </div>
+      <ToastHost />
     </>
   )
 }

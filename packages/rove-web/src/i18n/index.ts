@@ -16,6 +16,7 @@ import * as rail from "./rail.ts"
 import * as review from "./review.ts"
 import * as runLog from "./run-log.ts"
 import * as settings from "./settings.ts"
+import * as snapshot from "./snapshot.ts"
 import * as transcript from "./transcript.ts"
 import * as usage from "./usage.ts"
 import * as voice from "./voice.ts"
@@ -45,6 +46,7 @@ const parts = [
   browserImport,
   bots,
   chat,
+  snapshot,
 ]
 
 export const en = Object.assign({}, ...parts.map((part) => part.en)) as typeof rail.en &
@@ -67,7 +69,8 @@ export const en = Object.assign({}, ...parts.map((part) => part.en)) as typeof r
   typeof guest.en &
   typeof browserImport.en &
   typeof bots.en &
-  typeof chat.en
+  typeof chat.en &
+  typeof snapshot.en
 export const zh: typeof en = Object.assign({}, ...parts.map((part) => part.zh))
 
 const CATALOGS: Record<Locale, typeof en> = { en, zh }

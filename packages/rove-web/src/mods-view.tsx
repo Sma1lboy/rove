@@ -149,7 +149,8 @@ export function ModsView({ model }: { model: AppModel }) {
   const focus = useStore(modFocus)
   const all = useStore(model.mods)
   const open = phone ? all : all.filter((pane) => pane.plugin === focus)
-  if (!phone && open.length === 0) return <ModsManager model={model} />
+  const only = useStore(modPane)
+  if (open.length === 0 || (phone && only === null)) return <ModsManager model={model} />
   return <ModPanes model={model} open={open} phone={phone} />
 }
 

@@ -1,9 +1,9 @@
 import type { ComponentProps } from "react"
 import { cn } from "./cn.ts"
+import { EASE_COLORS } from "./motion.tsx"
 import { iconButton } from "./panel.ts"
 
-const BUTTON_FRAME =
-  "inline-flex items-center justify-center rounded-sm border-hairline text-center font-sans text-meta not-italic normal-nums no-underline active:scale-97 motion-reduce:active:scale-none disabled:cursor-default disabled:opacity-50 touch:min-h-10 focus-visible:outline-1 focus-visible:outline-offset-1 focus-visible:outline-focus"
+const BUTTON_FRAME = `inline-flex items-center justify-center rounded-sm border-hairline text-center font-sans text-meta not-italic normal-nums no-underline ${EASE_COLORS} active:scale-97 motion-reduce:active:scale-none disabled:cursor-default disabled:opacity-50 touch:min-h-10 focus-visible:outline-1 focus-visible:outline-offset-1 focus-visible:outline-focus`
 
 const ROOMY = "px-3.5 py-1.5"
 const SURFACE = `${BUTTON_FRAME} border-line bg-inset hover:border-line-active hover:bg-menu`
@@ -28,10 +28,11 @@ const VARIANT = {
   floating:
     "whitespace-nowrap rounded-sm border-hairline border-line-active bg-float px-2 py-0.5 font-mono text-meta text-ink shadow-popover",
   row: "",
-  pill: "inline-flex flex-none items-center gap-1.5 whitespace-nowrap font-mono text-meta text-muted hover:text-ink aria-[current=true]:text-accent",
+  pill: "transition-colors duration-120 motion-reduce:transition-none inline-flex flex-none items-center gap-1.5 whitespace-nowrap font-mono text-meta text-muted hover:text-ink aria-[current=true]:text-accent",
   icon: iconButton({ small: true }),
   iconOn: iconButton({ small: true, on: true }),
-  pillDrop: "grid size-5 place-items-center rounded-full bg-hover text-muted hover:text-ink",
+  pillDrop:
+    "transition-colors duration-120 motion-reduce:transition-none grid size-5 place-items-center rounded-full bg-hover text-muted hover:text-ink",
   pillSend: "grid size-5 place-items-center rounded-full bg-ink text-paper",
   card: "flex min-w-0 flex-col gap-1.5 rounded-sm border-hairline p-1.5 text-left focus-visible:outline-1 focus-visible:outline-offset-1 focus-visible:outline-focus",
 } as const

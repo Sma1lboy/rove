@@ -12,10 +12,11 @@ import type { TasksPayload } from "rove-bridge/protocol"
 import { t } from "./i18n/index.ts"
 import type { AppModel } from "./model.ts"
 import { prefsStore } from "./prefs.ts"
-import { dismissTaskToasts, toast } from "./ui.ts"
+import { type ToastTone, dismissTaskToasts, toast } from "./ui.ts"
 import { showTaskNotice } from "./web-push.ts"
 
 const GLYPH: Record<NotificationKind, string> = { done: "✓", needs_input: "?", error: "✕" }
+const TONE: Record<NotificationKind, ToastTone> = { done: "success", needs_input: "question", error: "error" }
 
 export function chime(volume: number): void {
   const audio = new Audio(pulseUrl)
@@ -56,7 +57,7 @@ export function useCrossTaskNotices(model: AppModel): void {
         if (model.isOpen(key) || !shouldAlert({ kind, turnEnd: true }, prefs.finishedAlerts)) continue
         const title = titles.get(key) ?? key
         if (shouldShowToast(kind, prefs.toast))
-          toast(`${GLYPH[kind]} ${title}`, kind === "error" ? "error" : "info", {
+          toast(title, TONE[kind], {
             label: t("workspace.openTask"),
             run: () => model.select(key),
             taskId: key,

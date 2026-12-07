@@ -1,31 +1,42 @@
 import { type QuotaAccountView, quotaGroups } from "@sma1lboy/rove-core/lib/usage-core.ts"
-import { type CSSProperties, useState } from "react"
+import { type UsageShow, normalizeUsageShow, shownPercent } from "@sma1lboy/rove-core/state/usage-show.ts"
+import { IconEye, IconEyeOff } from "@tabler/icons-react"
+import { type CSSProperties, Fragment, useState } from "react"
 import { t } from "./i18n/index.ts"
+import type { AppModel } from "./model.ts"
 import { fill } from "./pages-kit.ts"
+import { setPref, usePrefs } from "./prefs.ts"
 import { Button } from "./ui/button.tsx"
+import { Chevron } from "./ui/chevron.tsx"
+import { Fold, Swap } from "./ui/motion.tsx"
+import { Segmented } from "./ui/segmented.tsx"
 import { USAGE_TONE, usageBar } from "./ui/shell.ts"
 import {
-  USG_ALL,
-  USG_ALL_CELL,
-  USG_BRIEF,
-  USG_BRIEF_CELL,
-  USG_BRIEF_CELLS,
-  USG_BRIEF_NAME,
+  USG_AVG,
+  USG_AVG_NAME,
   USG_CAPS,
   USG_CARD,
   USG_CARDS,
   USG_CARD_HEAD,
-  USG_DIM,
+  USG_CELL,
+  USG_CELLS,
   USG_FAINT,
-  USG_FULL,
-  USG_FULL_HEAD,
   USG_HEAD,
   USG_LIVE,
-  USG_METER_HEAD,
+  USG_NAME,
+  USG_PACE,
   USG_QUOTA_HEAD,
+  USG_QUOTA_TOOLS,
+  USG_ROW_NAME,
+  USG_ROW_NAME_TIGHT,
+  USG_ROW_OPEN,
   USG_SPENT,
+  USG_WINDOW,
+  USG_WINDOW_RESET,
+  usgWindows,
 } from "./ui/usage.ts"
-import { type QuotaWindow, runway } from "./usage-data.ts"
+import { type QuotaWindow, maskName, runway } from "./usage-data.ts"
+import { setMasked, useMasked } from "./usage-mask.ts"
 import type { UsageRow } from "./usage-view.tsx"
 
 const FOLD_OVER = 8
@@ -33,6 +44,7 @@ const FOLD_TO = 5
 const CORE_KINDS = ["session", "weekly_all"]
 
 type WindowView = QuotaAccountView["windows"][number]
+type Gauge = Pick<WindowView, "tone" | "percent" | "percentText">
 interface Row {
   readonly account: QuotaAccountView
   readonly raw: readonly QuotaWindow[]
@@ -50,31 +62,59 @@ function until(ms: number): string {
   return minutes < 48 * 60 ? `${Math.round(minutes / 60)}h` : `${Math.round(minutes / 1440)}d`
 }
 
-function Meter({ view, raw, now }: { view: WindowView; raw: QuotaWindow | undefined; now: number }) {
-  const pace = raw ? runway(raw, now) : null
-  const early =
-    raw && pace?.kind === "full" && raw.percent < 100
-      ? fill(t("usage.full"), {
-          time: new Date(pace.at).toLocaleString([], {
-            ...(pace.at - now < 20 * 3_600_000 ? {} : { weekday: "short" }),
-            hour: "2-digit",
-            minute: "2-digit",
-            hourCycle: "h23",
-          }),
-        })
-      : ""
+function Cell({ label, view }: { label: string; view: Gauge | undefined }) {
   return (
-    <div>
-      <div className={USG_METER_HEAD}>
-        <span>{view.label}</span>
-        <span className={USAGE_TONE[view.tone]}>{view.percentText}</span>
-      </div>
-      <Track view={view} />
-      <div className={USG_FAINT}>
-        {raw?.resetsAt != null &&
-          fill(t("usage.resets"), { time: view.resetText.replace(/^\D+/, ""), until: until(raw.resetsAt - now) })}
-        {early && <span className="text-warning">{` · ${early}`}</span>}
-      </div>
+    <span className={USG_CELL}>
+      {view && (
+        <>
+          <span className={USG_FAINT}>{label}</span>
+          <Track view={view} />
+          <span className={`text-right ${USAGE_TONE[view.tone]}`}>{view.percentText}</span>
+        </>
+      )}
+    </span>
+  )
+}
+
+function Windows({ row, now, inset }: { row: Row; now: number; inset: boolean }) {
+  const dated = row.account.windows.some((view) => view.resetText)
+  return (
+    <div className={usgWindows(dated, inset)}>
+      {row.account.windows.map((view, i) => {
+        const raw = row.raw[i]
+        const pace = raw && raw.percent < 100 ? runway(raw, now) : null
+        return (
+          <Fragment key={view.label}>
+            <div className={USG_WINDOW}>
+              <span>{view.label}</span>
+              <Track view={view} />
+              <span className={`text-right ${USAGE_TONE[view.tone]}`}>{view.percentText}</span>
+              {dated && (
+                <span className={USG_WINDOW_RESET}>
+                  {raw?.resetsAt != null &&
+                    view.resetText &&
+                    fill(t("usage.resets"), {
+                      time: view.resetText.replace(/^\D+/, ""),
+                      until: until(raw.resetsAt - now),
+                    })}
+                </span>
+              )}
+            </div>
+            {pace?.kind === "full" && (
+              <div className={USG_PACE}>
+                {fill(t("usage.full"), {
+                  time: new Date(pace.at).toLocaleString([], {
+                    ...(pace.at - now < 20 * 3_600_000 ? {} : { weekday: "short" }),
+                    hour: "2-digit",
+                    minute: "2-digit",
+                    hourCycle: "h23",
+                  }),
+                })}
+              </div>
+            )}
+          </Fragment>
+        )
+      })}
     </div>
   )
 }
@@ -88,7 +128,14 @@ const tagsOf = (account: QuotaAccountView, via: boolean) =>
     .filter(Boolean)
     .join(" · ")
 
-function Card({ name, via, rows, now }: { name: string; via: boolean; rows: readonly Row[]; now: number }) {
+function Card({
+  name,
+  via,
+  rows,
+  now,
+  show,
+  masked,
+}: { name: string; via: boolean; rows: readonly Row[]; now: number; show: UsageShow; masked: boolean }) {
   const [flipped, setFlipped] = useState<ReadonlySet<string>>(new Set())
   const [more, setMore] = useState(false)
   const [spentOpen, setSpentOpen] = useState(false)
@@ -111,17 +158,12 @@ function Card({ name, via, rows, now }: { name: string; via: boolean; rows: read
     ),
   ]
   const labels = (core.length > 0 ? core : (lead?.account.windows.map((w) => w.label) ?? [])).slice(0, 2)
-  const cell = (account: QuotaAccountView, label: string) => {
-    const view = account.windows.find((w) => w.label === label)
-    return view ? (
-      <span key={label} className={USG_BRIEF_CELL} title={`${label} ${view.percentText} ${view.resetText}`}>
-        <span className={USG_FAINT}>{label}</span>
-        <Track view={view} />
-        <span className={`text-right ${USAGE_TONE[view.tone]}`}>{view.percentText}</span>
-      </span>
-    ) : (
-      <span key={label} />
-    )
+  const average = (label: string): Gauge | undefined => {
+    const all = rows.flatMap((row) => row.raw.filter((w) => w.label === label))
+    if (all.length === 0) return undefined
+    const used = Math.round(all.reduce((sum, w) => sum + w.percent, 0) / all.length)
+    const percent = shownPercent(used, show)
+    return { tone: used >= 95 ? "crit" : used >= 75 ? "warn" : "ok", percent, percentText: `${percent}%` }
   }
   return (
     <div className={USG_CARD}>
@@ -134,57 +176,62 @@ function Card({ name, via, rows, now }: { name: string; via: boolean; rows: read
         </span>
       </div>
       {rows.length > 1 && (
-        <div className={USG_ALL}>
-          <span className={USG_DIM}>{fill(t("usage.allAccounts"), { count: rows.length })}</span>
-          {labels.map((label) => {
-            const all = rows.flatMap((row) => row.account.windows.filter((w) => w.label === label))
-            const percent = Math.round(all.reduce((sum, w) => sum + w.percent, 0) / Math.max(1, all.length))
-            const tone = percent >= 90 ? "crit" : percent >= 70 ? "warn" : "ok"
-            return (
-              <span key={label} className={USG_ALL_CELL}>
-                <span className={USG_FAINT}>{label}</span>
-                <Track view={{ tone, percent }} />
-                <span className={`text-right ${USAGE_TONE[tone]}`}>{`${percent}%`}</span>
-              </span>
-            )
-          })}
+        <div className={USG_AVG}>
+          <span className={USG_AVG_NAME}>{fill(t("usage.allAccounts"), { count: rows.length })}</span>
+          <span className={USG_CELLS}>
+            {labels.map((label) => (
+              <Cell key={label} label={label} view={average(label)} />
+            ))}
+          </span>
         </div>
       )}
       <div>
         {shown.map((row) => {
           const { account } = row
-          const title = account.label || t(`usage.source.${account.source}`)
-          const head = (
-            <span className={`${USG_BRIEF_NAME} ${row === lead ? "text-ink" : ""}`}>
-              {title}
-              {account.active && <span className={USG_LIVE}>{` ${t("usage.inUse")}`}</span>}
-              <span className={USG_FAINT}>{` ${tagsOf(account, via)}`}</span>
-            </span>
-          )
-          if (rows.length === 1 || inFull(row))
-            return (
-              <div key={account.id} className={`${USG_FULL} ${row.worst >= 100 ? USG_SPENT : ""}`}>
-                {rows.length > 1 && (
-                  <Button variant="row" className={USG_FULL_HEAD} aria-expanded="true" onClick={() => flip(account.id)}>
-                    {head}
-                  </Button>
-                )}
-                {account.windows.map((view, i) => (
-                  <Meter key={view.label} view={view} raw={row.raw[i]} now={now} />
-                ))}
-              </div>
-            )
+          if (rows.length === 1) return <Windows key={account.id} row={row} now={now} inset={false} />
+          const open = inFull(row)
+          const tags = tagsOf(account, via)
+          const tight = open
+            ? undefined
+            : account.windows
+                .map((view, i) => ({ view, used: row.raw[i]?.percent ?? 0 }))
+                .filter(({ view }) => !labels.includes(view.label) && view.tone !== "ok")
+                .sort((a, b) => b.used - a.used)[0]?.view
           return (
-            <Button
-              key={account.id}
-              variant="row"
-              className={`${USG_BRIEF} ${row.worst >= 100 ? USG_SPENT : ""}`}
-              aria-expanded="false"
-              onClick={() => flip(account.id)}
-            >
-              {head}
-              <span className={USG_BRIEF_CELLS}>{labels.map((label) => cell(account, label))}</span>
-            </Button>
+            <div key={account.id} className={row.worst >= 100 ? USG_SPENT : ""}>
+              <Button variant="row" className={USG_ROW_OPEN} aria-expanded={open} onClick={() => flip(account.id)}>
+                <span className={tight ? USG_ROW_NAME_TIGHT : USG_ROW_NAME}>
+                  <Chevron right={!open} className={USG_FAINT} />
+                  <Swap on={account.label ? masked : false} className={`${USG_NAME} ${row === lead ? "text-ink" : ""}`}>
+                    {account.label
+                      ? masked
+                        ? maskName(account.label)
+                        : account.label
+                      : t(`usage.source.${account.source}`)}
+                    {account.active && <span className={USG_LIVE}>{` ${t("usage.inUse")}`}</span>}
+                    {tight && (
+                      <span className={USAGE_TONE[tight.tone]}>
+                        {` ${tight.label.split(" · ").at(-1)} ${tight.percentText}`}
+                      </span>
+                    )}
+                    {tags && <span className={USG_FAINT}>{`${account.active || tight ? " · " : " "}${tags}`}</span>}
+                  </Swap>
+                </span>
+                {!open && (
+                  <span className={`${USG_CELLS} animate-fade-in motion-reduce:animate-none`}>
+                    {labels
+                      .map((label) => ({ label, view: account.windows.find((w) => w.label === label) }))
+                      .filter((cell, i, all) => cell.view || all.slice(0, i).some((before) => before.view))
+                      .map((cell) => (
+                        <Cell key={cell.label} label={cell.label} view={cell.view} />
+                      ))}
+                  </span>
+                )}
+              </Button>
+              <Fold open={open}>
+                <Windows row={row} now={now} inset />
+              </Fold>
+            </div>
           )
         })}
       </div>
@@ -202,37 +249,67 @@ function Card({ name, via, rows, now }: { name: string; via: boolean; rows: read
   )
 }
 
-export function Quota({ usage, nameOf }: { usage: readonly UsageRow[]; nameOf: (id: string) => string }) {
+export function Quota({
+  model,
+  usage,
+  nameOf,
+}: { model: AppModel; usage: readonly UsageRow[]; nameOf: (id: string) => string }) {
   const now = Date.now()
-  const groups = quotaGroups(new Map(usage.map((row) => [row.vendor, row])), now)
+  const show = normalizeUsageShow(usePrefs().prefs.usageShow)
+  const masked = useMasked()
+  const groups = quotaGroups(new Map(usage.map((row) => [row.vendor, row])), now, show)
   if (groups.length === 0) return null
+  const cards = groups
+    .map((group) => {
+      const row = usage.find((entry) => entry.vendor === group.vendor)
+      const raw = (row?.accounts ?? [{ windows: row?.windows ?? [] }])
+        .map((account) => account.windows)
+        .filter((windows) => windows.length > 0)
+      const rows = group.accounts
+        .map((account, i) => {
+          const windows = raw[i] ?? []
+          const core = windows.filter((window) => CORE_KINDS.includes(window.kind))
+          return {
+            account,
+            raw: windows,
+            worst: Math.max(0, ...(core.length > 0 ? core : windows).map((w) => w.percent)),
+          }
+        })
+        .sort((a, b) => Number(b.account.active) - Number(a.account.active) || a.worst - b.worst)
+      return { group, name: row?.name || nameOf(group.vendor), rows, size: raw.flat().length }
+    })
+    .sort((a, b) => b.size - a.size)
   return (
     <section>
       <div className={USG_QUOTA_HEAD}>
         <h2 className={`${USG_HEAD} mb-0`}>{t("usage.quota")}</h2>
-        <span className={USG_FAINT}>{t("usage.quotaHint")}</span>
+        <span className={USG_QUOTA_TOOLS}>
+          <Segmented
+            label={t("usage.showLabel")}
+            value={show}
+            picks={[
+              { value: "used", label: t("usage.showUsed") },
+              { value: "left", label: t("usage.showLeft") },
+            ]}
+            onPick={(next) => void setPref(model.client, "usageShow", next)}
+          />
+          <Button
+            variant={masked ? "iconOn" : "icon"}
+            aria-pressed={masked}
+            aria-label={t("usage.maskNames")}
+            title={t("usage.maskNames")}
+            onClick={() => setMasked(!masked)}
+          >
+            <Swap on={masked} className="grid">
+              {masked ? <IconEyeOff aria-hidden="true" /> : <IconEye aria-hidden="true" />}
+            </Swap>
+          </Button>
+        </span>
       </div>
       <div className={USG_CARDS}>
-        {groups.map((group) => {
-          const row = usage.find((entry) => entry.vendor === group.vendor)
-          const raw = (row?.accounts ?? [{ windows: row?.windows ?? [] }])
-            .map((account) => account.windows)
-            .filter((windows) => windows.length > 0)
-          const rows = group.accounts
-            .map((account, i) => {
-              const windows = raw[i] ?? []
-              const core = windows.filter((window) => CORE_KINDS.includes(window.kind))
-              return {
-                account,
-                raw: windows,
-                worst: Math.max(0, ...(core.length > 0 ? core : windows).map((w) => w.percent)),
-              }
-            })
-            .sort((a, b) => Number(b.account.active) - Number(a.account.active) || a.worst - b.worst)
-          return (
-            <Card key={group.vendor} name={row?.name || nameOf(group.vendor)} via={!!group.via} rows={rows} now={now} />
-          )
-        })}
+        {cards.map(({ group, name, rows }) => (
+          <Card key={group.vendor} name={name} via={!!group.via} rows={rows} now={now} show={show} masked={masked} />
+        ))}
       </div>
     </section>
   )

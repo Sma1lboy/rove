@@ -19,10 +19,14 @@ export interface MenuItem {
 }
 
 export function tuckRare(items: readonly MenuItem[], label: string): MenuItem[] {
-  const rare = items.filter((item) => item.rare && !item.children)
+  const rare = items.filter((item) => item.rare)
   if (rare.length === 0) return [...items]
   const rest = items.filter((item) => !rare.includes(item))
-  const more: MenuItem = { label, section: "more", children: rare.map(({ section: _, ...item }) => item) }
+  const tucked = ({ section: _, children, ...item }: MenuItem): MenuItem =>
+    children
+      ? { ...item, label: `${item.label}…`, run: () => lastMenu && menu.set({ ...lastMenu, items: children }) }
+      : item
+  const more: MenuItem = { label, section: "more", children: rare.map(tucked) }
   const at = rest.findIndex((item) => item.section === "danger")
   return at < 0 ? [...rest, more] : [...rest.slice(0, at), more, ...rest.slice(at)]
 }
@@ -61,10 +65,12 @@ export interface MenuState {
   readonly start?: number
 }
 
+export type ToastTone = "info" | "success" | "warning" | "error" | "question"
+
 export interface Toast {
   readonly id: number
   readonly text: string
-  readonly tone: "info" | "error"
+  readonly tone: ToastTone
   readonly action?: ToastAction
   readonly leaving?: boolean
 }
@@ -76,6 +82,10 @@ export interface ToastAction {
 }
 
 export const menu = createStore<MenuState | null>(null)
+let lastMenu: MenuState | null = null
+menu.subscribe(() => {
+  lastMenu = menu.get() ?? lastMenu
+})
 export const dialog = createStore<ReactNode | null>(null)
 
 let dialogOrigin: HTMLElement | null = null
@@ -239,13 +249,33 @@ export function openNewSessionFromLink(): void {
 let nextToast = 1
 const TOAST_MS = 4000
 const ACTION_TOAST_MS = 8000
-const TOASTS_SHOWN = 3
 
-export function toast(text: string, tone: Toast["tone"] = "info", action?: ToastAction, ms?: number): void {
+export interface ToastDriver {
+  readonly push: (item: Toast, duration: number, onGone: (id: number) => void) => void
+  readonly dismiss: (id: number) => void
+}
+
+let toastDriver: ToastDriver | null = null
+
+export function setToastDriver(next: ToastDriver | null): void {
+  toastDriver = next
+  if (!next) return
+  for (const item of toasts.get()) {
+    next.push(item, item.action ? ACTION_TOAST_MS : TOAST_MS, removeToastRecord)
+  }
+}
+
+function removeToastRecord(id: number): void {
+  if (!toasts.get().some((t) => t.id === id)) return
+  toasts.set(toasts.get().filter((t) => t.id !== id))
+}
+
+export function toast(text: string, tone: ToastTone = "info", action?: ToastAction, ms?: number): void {
   if (toasts.get().some((t) => t.text === text && t.tone === tone && !t.leaving)) return
   const id = nextToast++
-  toasts.set([...toasts.get(), { id, text, tone, ...(action ? { action } : {}) }].slice(-TOASTS_SHOWN))
-  window.setTimeout(() => dismissToast(id), ms ?? (action ? ACTION_TOAST_MS : TOAST_MS))
+  const item: Toast = { id, text, tone, ...(action ? { action } : {}) }
+  toasts.set([...toasts.get(), item])
+  toastDriver?.push(item, ms ?? (action ? ACTION_TOAST_MS : TOAST_MS), removeToastRecord)
 }
 
 export const LEAVE_MS = 140
@@ -255,19 +285,14 @@ export function reducedMotion(): boolean {
 }
 
 export function dismissToast(id: number): void {
-  if (!toasts.get().some((t) => t.id === id && !t.leaving)) return
-  const drop = () => toasts.set(toasts.get().filter((t) => t.id !== id))
-  if (reducedMotion()) {
-    drop()
-    return
-  }
-  toasts.set(toasts.get().map((t) => (t.id === id ? { ...t, leaving: true } : t)))
-  window.setTimeout(drop, LEAVE_MS)
+  if (!toasts.get().some((t) => t.id === id)) return
+  removeToastRecord(id)
+  toastDriver?.dismiss(id)
 }
 
 export function dismissTaskToasts(taskId: string): void {
   for (const item of toasts.get()) {
-    if (item.action?.taskId === taskId && !item.leaving) dismissToast(item.id)
+    if (item.action?.taskId === taskId) dismissToast(item.id)
   }
 }
 

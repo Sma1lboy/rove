@@ -126,6 +126,11 @@ export interface QuotaWindow {
   readonly resetsAt: number | null
 }
 
+export function maskName(name: string): string {
+  const at = name.lastIndexOf("@")
+  return name ? `${(at > 0 ? name.slice(0, at) : name).slice(0, 2)}•••${at > 0 ? name.slice(at) : ""}` : name
+}
+
 export type Runway = { readonly kind: "full"; readonly at: number } | { readonly kind: "lasts" }
 
 const MIN_ELAPSED = 0.1

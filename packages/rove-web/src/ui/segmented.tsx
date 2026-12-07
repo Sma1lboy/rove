@@ -1,3 +1,4 @@
+import { type CSSProperties, useLayoutEffect, useRef, useState } from "react"
 import { cn } from "./cn.ts"
 
 export function Segmented<T extends string | number>({
@@ -11,11 +12,37 @@ export function Segmented<T extends string | number>({
   picks: readonly { readonly value: T; readonly label: string }[]
   onPick: (next: T) => void
 }) {
+  const box = useRef<HTMLFieldSetElement>(null)
+  const [thumb, setThumb] = useState<CSSProperties>()
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the picked value is what moves the thumb
+  useLayoutEffect(() => {
+    const el = box.current
+    if (!el) return
+    const place = () => {
+      const on = el.querySelector<HTMLElement>('[aria-pressed="true"]')
+      setThumb(
+        on ? { left: on.offsetLeft, top: on.offsetTop, width: on.offsetWidth, height: on.offsetHeight } : undefined,
+      )
+    }
+    place()
+    if (typeof ResizeObserver === "undefined") return
+    const watch = new ResizeObserver(place)
+    watch.observe(el)
+    return () => watch.disconnect()
+  }, [value])
   return (
     <fieldset
+      ref={box}
       aria-label={label}
-      className="m-0 inline-flex min-w-0 flex-wrap gap-0.5 rounded-sm border-hairline border-line bg-inset p-0.5"
+      className="relative m-0 inline-flex min-w-0 flex-wrap gap-0.5 rounded-sm border-hairline border-line bg-inset p-0.5"
     >
+      {thumb && (
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute rounded-xs bg-menu transition-[left,top,width,height] duration-180 ease-snap motion-reduce:transition-none"
+          style={thumb}
+        />
+      )}
       {picks.map((pick) => {
         const on = pick.value === value
         return (
@@ -24,9 +51,10 @@ export function Segmented<T extends string | number>({
             key={pick.value}
             aria-pressed={on}
             className={cn(
-              "rounded-xs px-2.5 py-1 font-sans text-meta whitespace-nowrap touch:min-h-9",
+              "relative rounded-xs px-2.5 py-1 font-sans text-meta whitespace-nowrap transition-colors duration-150 touch:min-h-9",
+              "active:scale-97 motion-reduce:active:scale-none",
               "focus-visible:outline-1 focus-visible:outline-offset-1 focus-visible:outline-focus",
-              on ? "bg-menu text-ink" : "text-muted hover:bg-hover",
+              on ? (thumb ? "text-ink" : "bg-menu text-ink") : "text-muted hover:bg-hover",
             )}
             onClick={() => !on && onPick(pick.value)}
           >

@@ -1,7 +1,7 @@
 import { PANE_HAIRLINE, SIDE_PANEL_FRAME } from "./shell.ts"
 
 export const iconButton = (o: { tool?: boolean; small?: boolean; on?: boolean } = {}): string =>
-  `relative grid cursor-pointer place-items-center rounded-sm border-none p-0 disabled:cursor-default disabled:opacity-35 touch:after:absolute touch:after:-inset-x-px touch:after:-top-2 touch:after:-bottom-1.25 touch:after:content-[''] touch:first:after:-left-2 ${o.tool ? "size-5.5 flex-none" : "size-6.5"} ${o.tool || o.small ? "[&_svg]:size-3.5" : "[&_svg]:size-4"} ${o.on ? "bg-accent-soft text-accent" : "bg-transparent text-subtle enabled:hover:bg-hover enabled:hover:text-ink"}`
+  `relative grid cursor-pointer place-items-center rounded-sm border-none p-0 transition-[color,background-color,scale] duration-120 ease-out active:scale-92 motion-reduce:transition-none motion-reduce:active:scale-none disabled:cursor-default disabled:opacity-35 touch:after:absolute touch:after:-inset-x-px touch:after:-top-2 touch:after:-bottom-1.25 touch:after:content-[''] touch:first:after:-left-2 ${o.tool ? "size-5.5 flex-none" : "size-6.5"} ${o.tool || o.small ? "[&_svg]:size-3.5" : "[&_svg]:size-4"} ${o.on ? "bg-accent-soft text-accent" : "bg-transparent text-subtle enabled:hover:bg-hover enabled:hover:text-ink"}`
 
 export const ICON_BUTTON_DOT = "absolute top-0.75 right-0.75 size-1.5 rounded-full bg-accent"
 
