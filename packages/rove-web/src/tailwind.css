@@ -492,6 +492,12 @@ button:focus-visible {
       rotate: -2deg;
     }
   }
+  --animate-bot-tap: bot-tap 300ms ease-in-out infinite;
+  @keyframes bot-tap {
+    50% {
+      translate: 0 -5%;
+    }
+  }
   @keyframes bot-wait {
     0%,
     100% {

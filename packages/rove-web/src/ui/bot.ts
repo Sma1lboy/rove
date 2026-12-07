@@ -46,6 +46,9 @@ export const BOT_FACE_SHADE = `${BOT_FACE_LAYER} mix-blend-multiply brightness-[
 export const BOT_FACE_BADGE =
   "absolute right-0 top-0 grid size-[38%] place-items-center rounded-full border-[1.5px] border-white shadow-[0_0_0_1px_#111]"
 export const BOT_FACE_ICON = "size-[72%]"
+export const BOT_FACE_HANDS = "absolute inset-0 size-full overflow-visible"
+export const botFaceHand = (second: boolean): string =>
+  `motion-safe:animate-bot-tap ${second ? "[animation-delay:-150ms]" : ""}`
 const FACE_MOTION = {
   idle: "",
   working: "motion-safe:animate-bot-work",
