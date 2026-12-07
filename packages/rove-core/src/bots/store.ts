@@ -53,6 +53,7 @@ export interface BotRecord {
   readonly createdAt: string
   readonly paused?: boolean
   readonly engine?: string
+  readonly model?: string
   readonly taskId?: string
   readonly look?: BotLook
   readonly wake?: string
@@ -227,6 +228,7 @@ function readRecord(dir: string): BotRecord | null {
       createdAt: typeof r.createdAt === "string" ? r.createdAt : "",
       ...(r.paused === true ? { paused: true } : {}),
       ...(typeof r.engine === "string" && r.engine ? { engine: r.engine } : {}),
+      ...(typeof r.model === "string" && r.model ? { model: r.model } : {}),
       ...(typeof r.taskId === "string" && r.taskId ? { taskId: r.taskId } : {}),
       ...(look ? { look } : {}),
       ...(typeof r.wake === "string" && r.wake ? { wake: r.wake } : {}),
@@ -301,6 +303,7 @@ export function updateBot(
     readonly name?: string
     readonly paused?: boolean
     readonly engine?: string
+    readonly model?: string | null
     readonly taskId?: string | null
     readonly look?: BotLook | null
     readonly wake?: string
@@ -310,15 +313,17 @@ export function updateBot(
 ): BotRecord {
   const bot = getBot(id, homeDir)
   if (!bot) throw new Error(`no bot "${id}"`)
-  const { paused: _p, taskId: _t, look: _l, off: _o, ...rest } = bot
+  const { paused: _p, model: _m, taskId: _t, look: _l, off: _o, ...rest } = bot
   const off = patch.off ?? bot.off
   const look = patch.look === null ? undefined : (patch.look ?? bot.look)
   const paused = patch.paused ?? bot.paused
+  const model = patch.model === null ? undefined : patch.model?.trim() || bot.model
   const taskId = patch.taskId === null ? undefined : (patch.taskId ?? bot.taskId)
   const next: BotRecord = {
     ...rest,
     ...(patch.name?.trim() ? { name: patch.name.trim() } : {}),
     ...(patch.engine ? { engine: patch.engine } : {}),
+    ...(model ? { model } : {}),
     ...(look ? { look } : {}),
     ...(paused ? { paused: true } : {}),
     ...(taskId ? { taskId } : {}),

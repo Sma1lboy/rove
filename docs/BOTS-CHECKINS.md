@@ -36,7 +36,7 @@ Every bot lives at `~/.rove/bots/<id>/`. All files are plain text. Edit `SOUL.md
 | `AGENTS.md` | Bot rules, Rove skill, disabled connectors | Rove (rewritten on update) |
 | `CLAUDE.md` | Points Claude Code at `AGENTS.md` | Rove |
 | `.claude/skills/rove`, `.agents/skills/rove` | Bundled Rove skill for CLI calls | Rove |
-| `bot.json` | Name, engine, session id, `wake` id, pause state | `rove bot` |
+| `bot.json` | Name, engine, model, session id, `wake` id, pause state | `rove bot` |
 
 Put personal rules in `SOUL.md` instead of `AGENTS.md`, because Rove rewrites `AGENTS.md` when it updates.
 

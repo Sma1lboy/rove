@@ -88,6 +88,8 @@ export const en = {
     engineSwitchNote:
       "{engine} starts its own conversation; this one stays with {from}. SOUL.md and MEMORY.md carry over.",
     engineSwitched: "Now on {engine}",
+    modelDefault: "Default",
+    modelNone: "{engine} does not expose a selectable model list here.",
     add: "Add bot",
     name: "Name",
     use: "Add",
@@ -190,6 +192,8 @@ export const zh: typeof en = {
     engineSwitch: "换成 {engine}",
     engineSwitchNote: "{engine} 会开自己的对话，这段对话留在 {from}。SOUL.md 和 MEMORY.md 照旧。",
     engineSwitched: "已换成 {engine}",
+    modelDefault: "默认",
+    modelNone: "{engine} 暂不支持在这里切换模型。",
     add: "添加 Bot",
     name: "名字",
     use: "添加",

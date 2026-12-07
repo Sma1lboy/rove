@@ -291,8 +291,12 @@ export async function runHeadlessSubcommand(argv: readonly string[]): Promise<vo
     else if (got.op === "mode" && HEADLESS_MODES.includes(got.mode)) setMode(got.mode)
     else if (got.op === "model" && typeof got.model === "string" && got.model)
       session.setModel(got.model).then(
-        () => set({ model: got.model }),
-        (err) => note(`model not changed: ${errorText(err)}`),
+        () => set({ model: got.model, modelError: null }),
+        (err) => {
+          const message = errorText(err)
+          note(`model not changed: ${message}`)
+          set({ modelError: message })
+        },
       )
   }
   const stopControl = controlPath ? watchControl(controlPath, control) : () => {}

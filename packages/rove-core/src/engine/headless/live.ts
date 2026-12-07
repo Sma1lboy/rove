@@ -15,6 +15,11 @@ export interface HeadlessAsk {
   readonly options: readonly { readonly key: string; readonly label: string; readonly detail?: string }[]
 }
 
+export interface HeadlessModel {
+  readonly id: string
+  readonly label?: string
+}
+
 export interface HeadlessLive {
   readonly pid: number
   readonly engine: string
@@ -26,6 +31,8 @@ export interface HeadlessLive {
   readonly tool: string | null
   readonly ask: HeadlessAsk | null
   readonly model?: string | null
+  readonly models?: readonly HeadlessModel[]
+  readonly modelError?: string | null
 }
 
 export type HeadlessControl =
@@ -76,7 +83,12 @@ export interface HeadlessHost {
   stream(delta: string): void
   settle(text: string): void
   tool(label: string | null): void
-  update(patch: { readonly mode?: HeadlessMode; readonly model?: string }): void
+  update(patch: {
+    readonly mode?: HeadlessMode
+    readonly model?: string
+    readonly models?: readonly HeadlessModel[]
+    readonly modelError?: string | null
+  }): void
   turnStart(): void
   turnEnd(error?: string): void
   ask(card: HeadlessAsk): Promise<string>

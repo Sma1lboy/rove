@@ -60,12 +60,20 @@ type SdkMessage = {
   subtype?: string
   parent_tool_use_id?: string | null
   permissionMode?: HeadlessMode
+  model?: string
   session_id?: string
   event?: { type: string; delta?: { type: string; text?: string } }
   message?: { content?: unknown }
   is_error?: boolean
   result?: string
   errors?: readonly string[]
+}
+
+interface SupportedModel {
+  readonly value: string
+  readonly resolvedModel?: string
+  readonly displayName?: string
+  readonly overflow?: boolean
 }
 
 export const runClaudeHeadless: HeadlessRunner = async (argv, host) => {
@@ -140,12 +148,35 @@ export const runClaudeHeadless: HeadlessRunner = async (argv, host) => {
     ...(Object.keys(endpoint).length > 0 ? { env: { ...(process.env as Record<string, string>), ...endpoint } } : {}),
   }
   const session = query({ prompt: prompts(), options })
+  let currentModel: string | null = args.model ?? endpoint.ANTHROPIC_MODEL ?? null
+  void session
+    .supportedModels()
+    .then((raw) => {
+      const list = raw as readonly SupportedModel[]
+      const models = list
+        .filter((m) => m.value !== "default" && !m.overflow)
+        .map((m) => {
+          const id = m.resolvedModel || m.value
+          return { id, ...(m.displayName ? { label: m.displayName } : {}) }
+        })
+      const matched = currentModel ? list.find((m) => m.value === currentModel)?.resolvedModel : undefined
+      const fallback = !currentModel ? list.find((m) => m.value === "default")?.resolvedModel : undefined
+      const resolved = matched ?? fallback
+      if (resolved) currentModel = resolved
+      if (models.length > 0 || resolved)
+        host.update({ ...(models.length > 0 ? { models } : {}), ...(resolved ? { model: resolved } : {}) })
+    })
+    .catch(() => {})
 
   const read = async (): Promise<void> => {
     for await (const message of session) {
       const m = message as SdkMessage
       if (m.type === "system") {
         if (m.subtype === "init" && m.session_id) host.session(m.session_id)
+        if (m.subtype === "init" && typeof m.model === "string" && m.model) {
+          currentModel = m.model
+          host.update({ model: m.model })
+        }
         if ((m.subtype === "init" || m.subtype === "status") && isMode(m.permissionMode))
           host.update({ mode: m.permissionMode })
         continue
@@ -175,7 +206,7 @@ export const runClaudeHeadless: HeadlessRunner = async (argv, host) => {
 
   return {
     mode: args.mode ?? null,
-    model: args.model ?? endpoint.ANTHROPIC_MODEL ?? null,
+    model: currentModel,
     ...(args.prompt ? { prompt: args.prompt } : {}),
     done: read(),
     send: (text) => {
@@ -184,7 +215,10 @@ export const runClaudeHeadless: HeadlessRunner = async (argv, host) => {
     },
     interrupt: () => session.interrupt(),
     setMode: (mode) => session.setPermissionMode(mode as PermissionMode),
-    setModel: (model) => session.setModel(model),
+    setModel: async (model) => {
+      await session.setModel(model)
+      currentModel = model
+    },
     close: () => {
       closed = true
       wake?.()

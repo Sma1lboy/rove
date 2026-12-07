@@ -60,8 +60,8 @@ export class AcpClient {
     return this.request<AcpNewSessionResult>("session/new", { cwd, mcpServers })
   }
 
-  async loadSession(sessionId: string, cwd: string, mcpServers: readonly unknown[] = []): Promise<void> {
-    await this.request("session/load", { sessionId, cwd, mcpServers })
+  loadSession(sessionId: string, cwd: string, mcpServers: readonly unknown[] = []): Promise<AcpNewSessionResult> {
+    return this.request<AcpNewSessionResult>("session/load", { sessionId, cwd, mcpServers })
   }
 
   async setModel(sessionId: string, modelId: string): Promise<void> {

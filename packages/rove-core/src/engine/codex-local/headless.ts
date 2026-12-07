@@ -205,6 +205,20 @@ export const runCodexHeadless: HeadlessRunner = async (argv, host) => {
 
   await call("initialize", { clientInfo: { name: "rove", title: "Rove", version: "1" }, capabilities: null })
   write({ method: "initialized" })
+  void call("model/list", {})
+    .then((reply) => {
+      const data = Array.isArray(reply.data)
+        ? (reply.data as readonly { id?: string; model?: string; displayName?: string; hidden?: boolean }[])
+        : []
+      const models = data
+        .filter((m) => m.hidden !== true && (m.model || m.id))
+        .map((m) => {
+          const id = (m.model || m.id) as string
+          return { id, ...(m.displayName ? { label: m.displayName } : {}) }
+        })
+      if (models.length > 0) host.update({ models })
+    })
+    .catch(() => {})
   const settings = (): Json => ({
     cwd: host.cwd,
     approvalPolicy: POLICY[mode]?.approval,

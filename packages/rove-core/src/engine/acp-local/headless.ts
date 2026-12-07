@@ -2,7 +2,7 @@ import { spawn } from "node:child_process"
 import type { HeadlessAsk, HeadlessMode, HeadlessRunner } from "../headless/live.ts"
 import { pickAutoApproveOption } from "./bridge-runner.ts"
 import { AcpClient } from "./client.ts"
-import { type AcpSessionUpdate, extractAcpText } from "./protocol.ts"
+import { type AcpNewSessionResult, type AcpSessionUpdate, extractAcpText } from "./protocol.ts"
 
 export interface AcpHeadlessArgs {
   readonly resume?: string
@@ -65,6 +65,7 @@ export function acpHeadless(command: readonly string[]): HeadlessRunner {
       child.on("exit", (code) => (code ? reject(new Error(`${bin} exited with code ${code}`)) : resolve()))
     })
     let mode = args.mode
+    let model: string | null = args.model ?? null
     let session = ""
     let replaying = false
     let asked: readonly Question[] = []
@@ -113,19 +114,37 @@ export function acpHeadless(command: readonly string[]): HeadlessRunner {
     child.stderr.resume()
 
     await client.initialize()
+    const syncModels = (res: AcpNewSessionResult | undefined): void => {
+      const available = res?.models?.availableModels ?? []
+      const models = available
+        .filter((m) => typeof m.modelId === "string" && m.modelId)
+        .map((m) => ({ id: m.modelId, ...(m.name ? { label: m.name } : {}) }))
+      if (!model && typeof res?.models?.currentModelId === "string" && res.models.currentModelId)
+        model = res.models.currentModelId
+      if (models.length > 0 || model)
+        host.update({ ...(models.length > 0 ? { models } : {}), ...(model ? { model } : {}) })
+    }
     const open = async (resume?: string): Promise<void> => {
+      let opened: AcpNewSessionResult | undefined
       if (resume) {
         replaying = true
         try {
-          await client.loadSession(resume, host.cwd)
+          opened = await client.loadSession(resume, host.cwd)
         } finally {
           replaying = false
         }
         session = resume
-      } else session = (await client.newSession(host.cwd)).sessionId
+      } else {
+        opened = await client.newSession(host.cwd)
+        session = opened.sessionId
+      }
       host.session(session)
+      syncModels(opened)
       await client.request("session/set_mode", { sessionId: session, modeId: acpMode(mode) }).catch(() => {})
-      if (args.model) await client.setModel(session, args.model)
+      if (model && model !== opened?.models?.currentModelId) {
+        await client.setModel(session, model)
+        host.update({ model })
+      }
     }
     await open(args.resume).catch(async (err) => {
       if (!args.resume) throw err
@@ -170,7 +189,7 @@ export function acpHeadless(command: readonly string[]): HeadlessRunner {
 
     return {
       mode,
-      model: args.model ?? null,
+      model,
       ...(args.prompt ? { prompt: args.prompt } : {}),
       done,
       send,
@@ -179,7 +198,10 @@ export function acpHeadless(command: readonly string[]): HeadlessRunner {
         await client.request("session/set_mode", { sessionId: session, modeId: acpMode(want) })
         mode = want
       },
-      setModel: (want) => client.setModel(session, want),
+      setModel: async (want) => {
+        await client.setModel(session, want)
+        model = want
+      },
       close: () => {
         client.close()
         child.kill()
