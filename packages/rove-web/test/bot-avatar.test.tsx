@@ -16,8 +16,10 @@ test("a built face layers eyes under hair and shows laptop, waiting and done art
     <BotAvatar task={{ repo: "b1" }} action="working" className="size-16" face={{ images: {}, look }} />,
   )
   expect(working).toContain('data-tp-part="bot-laptop"')
+  expect(working).toContain('data-tp-part="bot-laptop-lid"')
   expect(working).toContain('data-tp-part="bot-hands"')
   expect(working).toContain('data-tp-part="bot-eyes"')
+  expect(working.indexOf("animate-bot-tap")).toBeLessThan(working.indexOf('data-tp-part="bot-laptop-lid"'))
 
   const waiting = renderToStaticMarkup(
     <BotAvatar task={{ repo: "b1" }} action="waiting" className="size-16" face={{ images: {}, look }} />,
