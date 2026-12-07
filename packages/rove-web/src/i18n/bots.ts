@@ -23,7 +23,7 @@ export const en = {
     manager: "Bots",
     beta: "Beta",
     hello:
-      "Fresh start. I still know what is in my SOUL.md and MEMORY.md, but nothing we said before this. What can I do for you?",
+      "OK, starting over. I no longer remember what we just talked about, but I still know who I am and what I have learned from you. What would you like to do next?",
     endpoint: "Claude bots",
     endpointHint:
       "Where Claude bots send their requests. Leave the address empty and they use the account Claude Code is signed in to. Codex bots use Codex's own sign-in and ~/.codex/config.toml.",
@@ -76,7 +76,7 @@ export const zh: typeof en = {
     github: "GitHub",
     manager: "Bots",
     beta: "Beta",
-    hello: "上下文清空了。SOUL.md 和 MEMORY.md 里写的我还记得，之前聊的不记得了。想让我做什么？",
+    hello: "好，从头开始。刚才聊的内容我不记得了，但我是谁、跟你学到过什么，都还在。接下来想做点什么？",
     endpoint: "Claude Bot",
     endpointHint:
       "Claude Bot 的请求发到哪里。地址留空时，用 Claude Code 当前登录的账号。Codex Bot 用 Codex 自己的登录和 ~/.codex/config.toml。",
