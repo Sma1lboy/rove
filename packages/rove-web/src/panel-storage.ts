@@ -4,14 +4,14 @@ import { type Column, type DiffScope, type TaskPanel, inKindOrder, newPanel, sho
 
 export const REMEMBERED_TASKS = 50
 
-const KINDS: readonly string[] = ["files", "chat", "diff", "browser", "quota"] satisfies readonly PanelKind[]
+const KINDS: readonly string[] = ["files", "chat", "diff", "browser", "quota", "bot"] satisfies readonly PanelKind[]
 
 const scopeOf = (raw: unknown): DiffScope => (raw === "branch" || raw === "task" || raw === "turn" ? raw : "working")
 
 function parseColumn(raw: unknown): Column | null {
   if (!raw || typeof raw !== "object") return null
   const r = raw as Record<string, unknown>
-  if (r.kind === "files" || r.kind === "chat" || r.kind === "quota") return { kind: r.kind }
+  if (r.kind === "files" || r.kind === "chat" || r.kind === "quota" || r.kind === "bot") return { kind: r.kind }
   if (r.kind === "diff" && typeof r.path === "string" && r.path !== "") {
     return { kind: "diff", path: r.path, scope: scopeOf(r.scope) }
   }
@@ -46,7 +46,7 @@ function fromGroups(r: Record<string, unknown>): TaskPanel | null {
   const kinds = [...new Set(old.tabs.map((tab) => tab.kind))]
   const columns: Column[] = []
   for (const kind of kinds) {
-    if (kind === "files" || kind === "chat" || kind === "quota") columns.push({ kind })
+    if (kind === "files" || kind === "chat" || kind === "quota" || kind === "bot") columns.push({ kind })
     if (kind === "diff") {
       const diffs = old.tabs.filter((tab) => tab.kind === "diff" && typeof tab.path === "string" && tab.path !== "")
       const shown = [...old.recent].reverse().map((id) => diffs.find((tab) => tab.id === id))

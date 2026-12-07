@@ -1,6 +1,8 @@
 import { createStore, useStore } from "../store.ts"
 import * as artifact from "./artifact.ts"
+import * as bots from "./bots.ts"
 import * as browserImport from "./browser-import.ts"
+import * as chat from "./chat.ts"
 import * as compare from "./compare.ts"
 import * as context from "./context.ts"
 import * as dialogs from "./dialogs.ts"
@@ -41,6 +43,8 @@ const parts = [
   pairing,
   guest,
   browserImport,
+  bots,
+  chat,
 ]
 
 export const en = Object.assign({}, ...parts.map((part) => part.en)) as typeof rail.en &
@@ -61,7 +65,9 @@ export const en = Object.assign({}, ...parts.map((part) => part.en)) as typeof r
   typeof voice.en &
   typeof pairing.en &
   typeof guest.en &
-  typeof browserImport.en
+  typeof browserImport.en &
+  typeof bots.en &
+  typeof chat.en
 export const zh: typeof en = Object.assign({}, ...parts.map((part) => part.zh))
 
 const CATALOGS: Record<Locale, typeof en> = { en, zh }

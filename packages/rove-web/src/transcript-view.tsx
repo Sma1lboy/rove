@@ -1,12 +1,15 @@
-import { IconCopy } from "@tabler/icons-react"
+import { IconCopy, IconQuote } from "@tabler/icons-react"
 import { type ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
 import { useBlobUrl } from "./artifact-view.tsx"
 import { blobType } from "./artifact.ts"
+import { replyQuote } from "./chat-picker.ts"
 import { t, useLocale } from "./i18n/index.ts"
 import { MarkdownView } from "./markdown-view.tsx"
 import type { AppModel } from "./model.ts"
+import { useEngineTab } from "./screen-chat.ts"
 import { useStore } from "./store.ts"
+import { appendQuote, draftKey } from "./term-drafts.ts"
 import { type Entry, entryCopyText, foldToolRuns, hitIsOlder, locateHit, splitImageRefs } from "./transcript-data.ts"
 import { transcriptTarget } from "./transcript-focus.ts"
 import { useLiveChat } from "./transcript-live.tsx"
@@ -14,6 +17,7 @@ import { useTranscript } from "./transcript-load.ts"
 import { Thinking, ToolRow, type TranscriptShow } from "./transcript-parts.tsx"
 import { closeDialog, dialog, toast } from "./ui.ts"
 import { Button } from "./ui/button.tsx"
+import { JumpToLatest } from "./ui/chat-composer.tsx"
 import { Dots } from "./ui/dots.tsx"
 import { Mark } from "./ui/glyph.tsx"
 import * as s from "./ui/transcript.ts"
@@ -22,6 +26,7 @@ import { compactTokens } from "./usage-data.ts"
 const LIVE_MS = 3000
 const FALLBACK_POLL_MS = 15_000
 const EDGE_PX = 80
+const AWAY_PX = 400
 const FLASH_MS = 2500
 const NO_TEXT: ReadonlyMap<string, string> = new Map()
 const NO_IMAGES: ReadonlyMap<string, readonly string[]> = new Map()
@@ -94,6 +99,7 @@ function EntryView(props: {
   show: TranscriptShow
   flash: boolean
   onCopy: () => void
+  onQuote?: () => void
 }) {
   const { entry } = props
   const lines = entry.tools.map((tool, i) => {
@@ -201,6 +207,17 @@ function EntryView(props: {
           >
             <IconCopy aria-hidden="true" />
           </Button>
+          {props.onQuote && (
+            <Button
+              variant="icon"
+              aria-label={t("chatbar.quote")}
+              title={t("chatbar.quote")}
+              data-tp-part="entry-quote"
+              onClick={props.onQuote}
+            >
+              <IconQuote aria-hidden="true" />
+            </Button>
+          )}
         </footer>
       )}
     </article>
@@ -231,6 +248,9 @@ export function TranscriptView({
   const [flash, setFlash] = useState<number | null>(null)
   const thread = useRef<HTMLDivElement>(null)
   const pinned = useRef(true)
+  const [away, setAway] = useState(false)
+  const engineTab = useEngineTab(model, task.id)
+  const draft = engineTab ? draftKey(task.id, engineTab) : null
   const anchor = useRef<{ height: number; top: number } | null>(null)
   const target = useStore(transcriptTarget)
 
@@ -295,6 +315,22 @@ export function TranscriptView({
     } else if (pinned.current) el.scrollTop = el.scrollHeight
   }, [entries, screen])
 
+  const float = useRef<HTMLDivElement>(null)
+  const shown = state.kind === "ready"
+  useLayoutEffect(() => {
+    const over = float.current
+    const list = thread.current
+    if (!shown || !over || !list) return
+    const fit = () => {
+      list.style.paddingBottom = `${over.offsetHeight}px`
+      if (pinned.current) list.scrollTop = list.scrollHeight
+    }
+    const watch = new ResizeObserver(fit)
+    watch.observe(over)
+    fit()
+    return () => watch.disconnect()
+  }, [shown])
+
   const older = async () => {
     const el = thread.current
     if (el) anchor.current = { height: el.scrollHeight, top: el.scrollTop }
@@ -331,6 +367,16 @@ export function TranscriptView({
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: EntryView reads the locale through t()
   const historyOutlivesScreenRepaints = useMemo(() => {
+    const quote = (entry: Entry) => {
+      const lines = replyQuote(entryCopyText(entry, failed))
+      if (!lines || !draft) return
+      appendQuote(draft, lines)
+      const field = document.querySelector<HTMLTextAreaElement>(`[data-composer="${CSS.escape(draft)}"] textarea`)
+      requestAnimationFrame(() => {
+        field?.focus()
+        field?.setSelectionRange(field.value.length, field.value.length)
+      })
+    }
     const copy = (entry: Entry) =>
       void navigator.clipboard.writeText(entryCopyText(entry, failed)).then(
         () => toast(t("transcript.copied")),
@@ -349,9 +395,10 @@ export function TranscriptView({
         show={show}
         flash={flash === entry.index}
         onCopy={() => copy(entry)}
+        onQuote={draft ? () => quote(entry) : undefined}
       />
     ))
-  }, [settled, model, failed, outputs, toolImages, ended, thinking, show, flash, locale])
+  }, [settled, model, failed, outputs, toolImages, ended, thinking, show, flash, locale, draft])
 
   if (state.kind === "loading")
     return (
@@ -381,6 +428,17 @@ export function TranscriptView({
     )
   }
 
+  const latest = away && (
+    <JumpToLatest
+      label={t("chatbar.latest")}
+      onClick={() => {
+        const el = thread.current
+        if (!el) return
+        pinned.current = true
+        el.scrollTop = el.scrollHeight
+      }}
+    />
+  )
   return (
     <div className={s.CHAT} data-tp-part="transcript" data-live={live || undefined}>
       <div
@@ -389,7 +447,9 @@ export function TranscriptView({
         data-tp-part="transcript-thread"
         onScroll={(e) => {
           const el = e.currentTarget
-          pinned.current = el.scrollHeight - el.scrollTop - el.clientHeight < EDGE_PX
+          const below = el.scrollHeight - el.scrollTop - el.clientHeight
+          pinned.current = below < EDGE_PX
+          setAway(below > AWAY_PX)
           if (el.scrollTop < EDGE_PX && canOlder) void older()
         }}
         onWheel={(e) => {
@@ -415,12 +475,16 @@ export function TranscriptView({
         {liveThread}
       </div>
       {footer ? (
-        <div className={s.CHAT_FLOAT}>
+        <div ref={float} className={s.CHAT_FLOAT}>
+          {latest}
           {liveStatus}
           {footer}
         </div>
       ) : (
-        liveStatus
+        <>
+          {latest && <div className={s.CHAT_JUMP}>{latest}</div>}
+          {liveStatus}
+        </>
       )}
     </div>
   )

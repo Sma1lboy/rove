@@ -1,6 +1,7 @@
 import { type CSSProperties, type ReactNode, Suspense, useContext, useEffect } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
 import { AttemptsStrip } from "./attempts-strip.tsx"
+import { isBot } from "./bots.ts"
 import { chatSidebar, useChatMode } from "./chat-mode.ts"
 import { t } from "./i18n/index.ts"
 import { LaunchView } from "./launches.tsx"
@@ -34,7 +35,15 @@ import { themePackageStore, useActiveThemePackage } from "./theme-package/runtim
 import { type NewSessionStart, launchFocus, newSession, openNewSessionFor, page, settingsAt, toast } from "./ui.ts"
 import { Button } from "./ui/button.tsx"
 import { DitherWave } from "./ui/dither-wave.tsx"
-import { CHAT_MAIN, HEAD_FLOAT, PANE, PLACEHOLDER_BOX, WORKSPACE, WORKSPACE_FRAME } from "./ui/shell.ts"
+import {
+  CHAT_MAIN,
+  HEAD_FLOAT,
+  PANE,
+  PLACEHOLDER_BOX,
+  TERM_UNDER_CHAT,
+  WORKSPACE,
+  WORKSPACE_FRAME,
+} from "./ui/shell.ts"
 import { tpPaneCardClass } from "./ui/theme-package.ts"
 import { WelcomePane } from "./welcome-view.tsx"
 
@@ -64,7 +73,7 @@ export function Workspace({ model, narrow }: { model: AppModel; narrow: boolean 
   const shell = useContext(ShellData)
   const drawsView = usePackageDraws("package.view")
   const panelOn = view !== "terminal" && narrow && !!task
-  const chatPicked = useChatMode(task?.id)
+  const chatPicked = useChatMode(task?.id, isBot(task))
   const chatSide = useStore(chatSidebar)
   const chatReadable = useChatReadable(model, task?.id)
   const chatOn = chatPicked && chatReadable && !chatSide && !narrow && !!task
@@ -257,7 +266,7 @@ export function Workspace({ model, narrow }: { model: AppModel; narrow: boolean 
                   active
                   footer={
                     selectedTab?.kind === "engine" ? (
-                      <TermComposer model={model} taskId={task.id} tabId={selectedTab.id} inPackage={{}} faint />
+                      <TermComposer model={model} taskId={task.id} tabId={selectedTab.id} inPackage={{}} faint chat />
                     ) : (
                       <span />
                     )
@@ -267,7 +276,7 @@ export function Workspace({ model, narrow }: { model: AppModel; narrow: boolean 
             </div>
           )}
           {task && selection.tabId && tabs.some((tab) => tab.id === selection.tabId) && (
-            <div className={`min-w-0 flex-1 ${panelOn || chatOn ? "hidden" : "flex"}`}>
+            <div className={panelOn ? "hidden" : chatOn ? TERM_UNDER_CHAT : "flex min-w-0 flex-1"}>
               <SplitPane
                 key={`${task.id}::${selection.tabId}`}
                 model={model}

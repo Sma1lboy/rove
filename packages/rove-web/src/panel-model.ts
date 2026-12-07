@@ -1,13 +1,13 @@
 import { type BrowserColumn, blankBrowser, openFileTab, openUrl, rereadFileTab } from "./browser-tabs.ts"
 import { fileAddress } from "./browser-url.ts"
 
-export const PANEL_KINDS = ["quota", "files", "diff", "chat", "browser"] as const
+export const PANEL_KINDS = ["bot", "quota", "files", "diff", "chat", "browser"] as const
 export type PanelKind = (typeof PANEL_KINDS)[number]
 
 export type DiffScope = "working" | "branch" | "task" | "turn"
 
 export type Column =
-  | { readonly kind: "files" | "chat" | "quota" }
+  | { readonly kind: "files" | "chat" | "quota" | "bot" }
   | { readonly kind: "diff"; readonly path: string; readonly scope: DiffScope; readonly at?: number }
   | BrowserColumn
 

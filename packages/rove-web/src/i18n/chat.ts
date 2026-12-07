@@ -1,0 +1,73 @@
+export const en = {
+  chatbar: {
+    send: "Send",
+    sendOrQueue: "Send · {key} Enter holds it until this turn ends",
+    stop: "Stop",
+    queued: "Queued",
+    queuedToast: "Held until this turn ends",
+    queueEdit: "Edit",
+    queueRemove: "Remove",
+    queuePasting: "Already going in",
+    context: "{percent}% of context used",
+    engine: "Engine and model",
+    modeSwitch: "{mode} · click to switch",
+    mode: {
+      ask: "Ask first",
+      acceptEdits: "Accept edits",
+      plan: "Plan",
+      auto: "Auto",
+      bypass: "Bypass permissions",
+    },
+    pick: {
+      command: "Commands",
+      file: "Files",
+      session: "Sessions",
+      none: "No match",
+    },
+    command: {
+      clear: "Start over with an empty conversation",
+      compact: "Summarize the conversation to free context",
+      init: "Write a CLAUDE.md for this folder",
+      review: "Review the current changes",
+    },
+    latest: "Latest",
+    quote: "Quote in reply",
+  },
+}
+
+export const zh: typeof en = {
+  chatbar: {
+    send: "发送",
+    sendOrQueue: "发送 · {key} Enter 等这一轮结束再发",
+    stop: "停止",
+    queued: "排队中",
+    queuedToast: "已排队，这一轮结束后发出",
+    queueEdit: "编辑",
+    queueRemove: "移除",
+    queuePasting: "已经在发了",
+    context: "上下文已用 {percent}%",
+    engine: "引擎与模型",
+    modeSwitch: "{mode} · 点击切换",
+    mode: {
+      ask: "先问我",
+      acceptEdits: "自动接受编辑",
+      plan: "计划模式",
+      auto: "自动模式",
+      bypass: "跳过权限",
+    },
+    pick: {
+      command: "命令",
+      file: "文件",
+      session: "会话",
+      none: "没有匹配项",
+    },
+    command: {
+      clear: "清空对话，重新开始",
+      compact: "压缩对话，腾出上下文",
+      init: "给这个目录写一份 CLAUDE.md",
+      review: "审查当前改动",
+    },
+    latest: "最新",
+    quote: "引用回复",
+  },
+}

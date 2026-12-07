@@ -1,0 +1,203 @@
+import { IconArrowDown, IconArrowUp, IconAt, IconPencil, IconPlayerStopFilled, IconX } from "@tabler/icons-react"
+import type { ReactNode } from "react"
+
+export const CHAT_BAR = "flex basis-full items-center gap-0.5 px-1 pb-1"
+export const CHAT_BAR_END = "ml-auto flex min-w-0 items-center gap-0.5"
+const TOOL =
+  "relative grid size-8 flex-none cursor-pointer place-items-center rounded-md border-none bg-transparent p-0 transition-colors duration-150 disabled:cursor-default disabled:opacity-40 has-[:disabled]:opacity-40 [&_svg]:size-4"
+export const chatTool = (on = false): string =>
+  `${TOOL} ${on ? "text-accent" : "text-muted enabled:hover:bg-hover enabled:hover:text-ink has-[:enabled]:hover:bg-hover"}`
+export const chatMic = (recording: boolean): string =>
+  recording
+    ? "flex h-8 flex-none cursor-pointer items-center rounded-md border-none bg-accent-soft px-2 text-accent [&_svg]:size-4"
+    : chatTool()
+const CHAT_CHIP =
+  "flex h-8 min-w-0 flex-initial cursor-pointer items-center gap-1.5 rounded-md border-none bg-transparent px-2 font-sans text-meta text-muted transition-colors duration-150 hover:bg-hover hover:text-ink [&_svg]:size-3.5 [&_svg]:flex-none"
+
+export function ChatChip(props: { icon: ReactNode; label: string; title: string; part: string; onClick: () => void }) {
+  return (
+    <button type="button" className={CHAT_CHIP} title={props.title} data-tp-part={props.part} onClick={props.onClick}>
+      {props.icon}
+      <span className="min-w-0 truncate">{props.label}</span>
+    </button>
+  )
+}
+const SEND =
+  "grid size-8 flex-none cursor-pointer place-items-center rounded-full border-none p-0 transition-[scale,background-color,color] duration-150 active:scale-95 motion-reduce:transition-none motion-reduce:active:scale-none [&_svg]:size-4"
+
+export function SendOrStop(props: {
+  stops: boolean
+  ready: boolean
+  busy: boolean
+  sendLabel: string
+  stopLabel: string
+  onStop: () => void
+}) {
+  if (props.stops)
+    return (
+      <button
+        type="button"
+        className={`${SEND} bg-hover text-ink`}
+        title={props.stopLabel}
+        aria-label={props.stopLabel}
+        disabled={props.busy}
+        onClick={props.onStop}
+      >
+        <IconPlayerStopFilled aria-hidden="true" />
+      </button>
+    )
+  return (
+    <button
+      type="submit"
+      className={`${SEND} ${props.ready ? "bg-accent text-paper" : "bg-hover text-subtle"}`}
+      title={props.sendLabel}
+      aria-label={props.sendLabel}
+      disabled={!props.ready || props.busy}
+    >
+      <IconArrowUp aria-hidden="true" />
+    </button>
+  )
+}
+
+const RING_R = 7
+const RING_LEN = 2 * Math.PI * RING_R
+
+export function ContextRing(props: { percent: number; label: string; onClick: () => void }) {
+  const share = Math.max(0, Math.min(100, props.percent))
+  const tone = share >= 90 ? "text-error" : share >= 70 ? "text-warning" : "text-muted"
+  return (
+    <button
+      type="button"
+      className={`${chatTool()} ${tone}`}
+      title={props.label}
+      aria-label={props.label}
+      onClick={props.onClick}
+    >
+      <svg viewBox="0 0 18 18" aria-hidden="true" className="-rotate-90">
+        <circle cx="9" cy="9" r={RING_R} fill="none" stroke="currentColor" strokeWidth="2" opacity="0.25" />
+        <circle
+          cx="9"
+          cy="9"
+          r={RING_R}
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2"
+          strokeLinecap="round"
+          strokeDasharray={`${(share / 100) * RING_LEN} ${RING_LEN}`}
+        />
+      </svg>
+    </button>
+  )
+}
+
+const PICKER =
+  "absolute inset-x-0 bottom-[calc(100%+6px)] z-20 flex max-h-72 flex-col overflow-y-auto rounded-md border-hairline border-line bg-float p-1 font-sans text-body shadow-popover"
+const pickerRow = (on: boolean): string =>
+  `flex min-h-7 w-full min-w-0 flex-none cursor-pointer items-center gap-2 rounded-sm border-none px-2 py-1 text-left ${on ? "bg-hover text-ink" : "bg-transparent text-muted"}`
+
+export interface PickerRow {
+  readonly key: string
+  readonly head?: string
+  readonly name: string
+  readonly note: string
+  readonly session: boolean
+}
+
+export function PickerMenu(props: {
+  rows: readonly PickerRow[]
+  at: number
+  empty: string
+  onHover: (index: number) => void
+  onPick: (index: number) => void
+}) {
+  return (
+    <div className={PICKER} data-tp-part="composer-picker">
+      {props.rows.length === 0 && <p className="m-0 px-2 py-1.5 text-meta text-subtle">{props.empty}</p>}
+      {props.rows.map((row, i) => (
+        <div key={row.key} className="contents">
+          {row.head && <div className="px-2 pt-1.5 pb-1 font-mono text-meta text-subtle">{row.head}</div>}
+          <button
+            type="button"
+            tabIndex={-1}
+            className={pickerRow(i === props.at)}
+            data-on={i === props.at || undefined}
+            ref={i === props.at ? (el) => el?.scrollIntoView({ block: "nearest" }) : undefined}
+            onMouseDown={(e) => e.preventDefault()}
+            onMouseMove={() => i !== props.at && props.onHover(i)}
+            onClick={() => props.onPick(i)}
+          >
+            {row.session && <IconAt className="size-3.5 flex-none" aria-hidden="true" />}
+            <span className="min-w-0 max-w-[60%] flex-none truncate text-ink">{row.name}</span>
+            <span className="min-w-0 flex-auto truncate text-meta text-subtle">{row.note}</span>
+          </button>
+        </div>
+      ))}
+    </div>
+  )
+}
+
+export const GATE_STACK = "flex flex-col gap-1.5 px-0.5 pb-1.5"
+
+export function QueueRows<T extends { readonly id: string; readonly text: string }>(props: {
+  items: readonly T[]
+  tag: string
+  editLabel: string
+  removeLabel: string
+  onEdit: (item: T) => void
+  onRemove: (item: T) => void
+}) {
+  if (props.items.length === 0) return null
+  return (
+    <ul className="m-0 flex basis-full list-none flex-col gap-0.5 px-1.5 pt-1.5 pb-0" data-tp-part="composer-queue">
+      {props.items.map((item) => (
+        <li
+          key={item.id}
+          className="flex min-h-8 min-w-0 items-center gap-1.5 rounded-sm bg-hover pl-2 font-sans text-meta text-muted"
+        >
+          <span className="flex-none font-mono text-subtle">{props.tag}</span>
+          <span className="min-w-0 flex-auto truncate">{item.text}</span>
+          <button
+            type="button"
+            className={chatTool()}
+            title={props.editLabel}
+            aria-label={props.editLabel}
+            onClick={() => props.onEdit(item)}
+          >
+            <IconPencil aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            className={chatTool()}
+            title={props.removeLabel}
+            aria-label={props.removeLabel}
+            onClick={() => props.onRemove(item)}
+          >
+            <IconX aria-hidden="true" />
+          </button>
+        </li>
+      ))}
+    </ul>
+  )
+}
+
+export function JumpToLatest(props: { label: string; onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      className="mx-auto mb-1.5 flex h-7 cursor-pointer items-center gap-1 rounded-full border-hairline border-line bg-float px-2.5 font-sans text-meta text-muted shadow-popover hover:text-ink motion-safe:animate-fade-in [&_svg]:size-3.5"
+      onClick={props.onClick}
+    >
+      <IconArrowDown aria-hidden="true" />
+      {props.label}
+    </button>
+  )
+}
+
+export function ChatBar(props: { start: ReactNode; end: ReactNode }) {
+  return (
+    <div className={CHAT_BAR} data-tp-part="composer-toolbar">
+      {props.start}
+      <div className={CHAT_BAR_END}>{props.end}</div>
+    </div>
+  )
+}

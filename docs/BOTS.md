@@ -21,6 +21,12 @@ rove api send --task-id <task id> --prompt "what is waiting on me today?"
 
 `--engine codex` on `create` picks the engine. Without it the bot uses your default.
 
+## In Rove on the web
+
+Bots sit in their own **Bots** group at the top of the session list, each with a face and one line that says what it is doing: working, idle, or how many questions are waiting on you. A bot opens in the Chat view; the Chat button switches to its terminal.
+
+The **Bot** panel on the right lists the questions it is waiting on (answer them there or from the card above the message box), the sessions it started, the routines that wake it, which of Lark, WeChat and GitHub are connected, and `SOUL.md` and `MEMORY.md`. The pencil on a file opens it for editing; Save writes it to the bot's home.
+
 ## What is in the home
 
 | File | What it is | Who edits it |

@@ -58,3 +58,10 @@ test("only the conversation's tab names the task, and a product-name title is no
   await syncEngineTitle(deps(), id, "tab-1", "Claude Code")
   expect(orch.getTask(id)?.title).toBe("first words of the prompt")
 })
+
+test("a bot's session keeps the bot's name", async () => {
+  const { id } = await orch.openDirectoryTask({ dir: tmpRoot, title: "Alfred" })
+  await orch.setConnector(id, "bot")
+  await syncEngineTitle(deps(), id, "tab-1", "✳ Morning brief on Lark")
+  expect(orch.getTask(id)?.title).toBe("Alfred")
+})

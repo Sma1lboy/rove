@@ -2,6 +2,8 @@ import { useEffect, useRef, useState, useSyncExternalStore } from "react"
 import { flushSync } from "react-dom"
 import { AttachPicker, AttachmentThumbs, useAttachments, useFileDrop, withRefs } from "./attachments.tsx"
 import { type BridgeClient, BridgeRequestError } from "./bridge.ts"
+import { EngineChips, ModeChip, QueueList, reclaimStopped, useChatPicker, useQueue } from "./chat-tools.tsx"
+import { GateAsks } from "./gate-asks.tsx"
 import { t } from "./i18n/index.ts"
 import type { AppModel } from "./model.ts"
 import { usePromptField } from "./prompt-field.ts"
@@ -9,6 +11,7 @@ import { createStore, useStore } from "./store.ts"
 import { draftKey, getDraft, setDraft, subscribeDrafts } from "./term-drafts.ts"
 import { toast } from "./ui.ts"
 import { Button } from "./ui/button.tsx"
+import { GATE_STACK, SendOrStop, chatMic, chatTool } from "./ui/chat-composer.tsx"
 import { GROW_MS } from "./ui/grow.ts"
 import {
   ClipGlyph,
@@ -25,8 +28,11 @@ import { voiceTouch } from "./voice/this-browser.ts"
 
 interface SendReply {
   readonly delivered: boolean
+  readonly queued?: boolean
   readonly reason?: string
 }
+
+const MOD_KEY = /Mac|iPhone|iPad/.test(navigator.platform) ? "⌘" : "Ctrl"
 
 const restoring = new WeakSet<BridgeClient>()
 const onTheirWay = createStore<Readonly<Record<string, number>>>({})
@@ -60,18 +66,24 @@ export function TermComposer({
   tabId,
   inPackage,
   faint,
+  chat = false,
 }: {
   model: AppModel
   taskId: string
   tabId: string
   inPackage?: { readonly placeholder?: string; readonly sendLabel?: string }
   faint?: boolean
+  chat?: boolean
 }) {
-  const task = useStore(model.tasks)?.tasks.find((row) => row.id === taskId)
+  const payload = useStore(model.tasks)
+  const task = payload?.tasks.find((row) => row.id === taskId)
   const local = task !== undefined
   const key = draftKey(taskId, tabId)
   const text = useSyncExternalStore(subscribeDrafts, () => getDraft(key))
   const [busy, setBusy] = useState(false)
+  const [stopping, setStopping] = useState(false)
+  const turn = task?.tabStatus?.[tabId]?.kind
+  const queue = useQueue(model, taskId, tabId, turn, chat)
   const { attachments, attach, remove, ready, clear } = useAttachments(
     model,
     (message) => toast(message, "error"),
@@ -83,6 +95,8 @@ export function TermComposer({
   const [typing, setTyping] = useState(false)
   const prompt = usePromptField({ onChange: (next) => setDraft(key, next), onEnter: () => void send() })
   const heard = useRef<Heard | null>(null)
+  const sent = useRef("")
+  const picker = useChatPicker({ model, task, on: chat, text, setText: (next) => setDraft(key, next), field })
   const insertDictated = (spoken: string): void => {
     const el = field.current
     const at = el?.selectionStart ?? text.length
@@ -109,18 +123,26 @@ export function TermComposer({
     clear()
     heard.current = null
   }
-  const send = async (draft = text): Promise<boolean> => {
+  const send = async (draft = text, hold = false): Promise<boolean> => {
     setBusy(true)
     try {
       const prompt = withRefs(draft.trim(), await ready()).trim()
       if (!prompt) return false
-      const res = await model.client.request<SendReply>("tab.send", { taskId, tabId, prompt })
-      if (!res.delivered) {
+      const res = await model.client.request<SendReply>("tab.send", {
+        taskId,
+        tabId,
+        prompt,
+        ...(hold ? { queue: true } : {}),
+      })
+      if (res.queued) toast(t("chatbar.queuedToast"))
+      else if (!res.delivered) {
         toast(t("layout.composerNotSent", { reason: res.reason ?? "" }), "error")
         return false
       }
       setDraft(key, "")
       clear()
+      sent.current = res.queued ? sent.current : prompt
+      if (res.queued) void queue.refresh()
       window.setTimeout(() => setTyping(false), GROW_MS)
       if (heard.current) void learnFromSend(model.client, heard.current, draft)
       heard.current = null
@@ -142,7 +164,32 @@ export function TermComposer({
     }
   }
   const fileDrop = useFileDrop(attach)
-  if (!local) return null
+  if (!local || !task) return null
+  const stop = async () => {
+    setStopping(true)
+    try {
+      await model.client.request("tab.interrupt", { taskId, tabId })
+      const left = await reclaimStopped(model, taskId, tabId)
+      if (left === null) return
+      const squash = (words: string) => words.replace(/\s+/g, "")
+      const back = squash(left) === squash(sent.current) ? sent.current : left
+      const typed = getDraft(key)
+      setDraft(key, typed.trim() ? `${back}\n${typed}` : back)
+    } catch (e) {
+      toast(e instanceof Error ? e.message : String(e), "error")
+    } finally {
+      setStopping(false)
+    }
+  }
+  const editHeld = async (item: { id: string; text: string }) => {
+    if (await queue.cancel(item.id)) {
+      setDraft(key, text.trim() ? `${text.trimEnd()}\n${item.text}` : item.text)
+      field.current?.focus()
+    } else toast(t("chatbar.queuePasting"), "error")
+  }
+  const running = turn === "running"
+  const empty = text.trim() === "" && attachments.length === 0
+  const gates = chat ? (payload?.gates ?? []).filter((gate) => gate.status === "open" && gate.taskId === taskId) : []
   const onFiles = attach
   const talk = {
     client: model.client,
@@ -155,7 +202,7 @@ export function TermComposer({
     flushSync(() => setTyping(true))
     field.current?.focus()
   }
-  return (
+  const bar = (
     <TermComposerBar
       value={text}
       placeholder={inPackage?.placeholder ?? t("layout.composerPlaceholder")}
@@ -177,12 +224,52 @@ export function TermComposer({
       busy={busy}
       attached={attachments.length > 0 && <AttachmentThumbs attachments={attachments} onRemove={remove} />}
       attach={
-        <AttachPicker className={composerAttach()} title={t("layout.composerAttach")} disabled={busy} onFiles={onFiles}>
+        <AttachPicker
+          className={chat ? chatTool() : composerAttach()}
+          title={t("layout.composerAttach")}
+          disabled={busy}
+          onFiles={onFiles}
+        >
           <span className="sr-only">{t("layout.composerAttach")}</span>
           <ClipGlyph />
         </AttachPicker>
       }
-      dictate={<DictationButton {...talk} look={composerMic} face={(state) => <MicFace state={state} />} />}
+      dictate={
+        chat ? undefined : <DictationButton {...talk} look={composerMic} face={(state) => <MicFace state={state} />} />
+      }
+      menu={picker.menu}
+      queue={
+        chat && (
+          <QueueList
+            items={queue.items}
+            onEdit={(item) => void editHeld(item)}
+            onRemove={(item) => void queue.cancel(item.id)}
+          />
+        )
+      }
+      bar={
+        chat
+          ? {
+              start: <ModeChip model={model} task={task} tabId={tabId} />,
+              end: (
+                <>
+                  <EngineChips model={model} task={task} tabId={tabId} />
+                  {!voiceFirst && (
+                    <DictationButton {...talk} look={chatMic} face={(state) => <MicFace state={state} />} />
+                  )}
+                  <SendOrStop
+                    stops={running && empty}
+                    ready={!empty}
+                    busy={busy || stopping}
+                    sendLabel={running ? t("chatbar.sendOrQueue", { key: MOD_KEY }) : t("chatbar.send")}
+                    stopLabel={t("chatbar.stop")}
+                    onStop={() => void stop()}
+                  />
+                </>
+              ),
+            }
+          : undefined
+      }
       voice={
         voiceFirst ? (
           <DictationButton
@@ -208,12 +295,35 @@ export function TermComposer({
       faint={faint}
       composerKey={key}
       fieldRef={field}
-      {...prompt}
+      onChange={(e) => {
+        prompt.onChange(e)
+        picker.track(e.currentTarget)
+      }}
+      onSelect={(e) => picker.track(e.currentTarget)}
+      onKeyDown={(e) => {
+        if (picker.onKeyDown(e)) return
+        if (chat && e.key === "Enter" && (e.metaKey || e.ctrlKey) && !e.nativeEvent.isComposing) {
+          e.preventDefault()
+          void send(text, true)
+        } else prompt.onKeyDown(e)
+      }}
       onPaste={fileDrop.onPaste}
       drop={fileDrop.drop}
       dropHint={fileDrop.over ? t("layout.composerDrop") : undefined}
-      onBlur={() => text === "" && setTyping(false)}
+      onBlur={() => {
+        picker.blur()
+        if (text === "") setTyping(false)
+      }}
       onSend={() => void send()}
     />
+  )
+  if (gates.length === 0) return bar
+  return (
+    <>
+      <div className={GATE_STACK}>
+        <GateAsks model={model} gates={gates} />
+      </div>
+      {bar}
+    </>
   )
 }

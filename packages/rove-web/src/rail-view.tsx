@@ -2,6 +2,7 @@ import { en as tasksEn, zh as tasksZh } from "@sma1lboy/rove-core/i18n/messages/
 import type { MouseEvent } from "react"
 import { memo, useCallback, useContext, useLayoutEffect, useMemo, useRef } from "react"
 import type { TaskRow, TasksPayload } from "rove-bridge/protocol"
+import { isBot, openAsks } from "./bots.ts"
 import { useEngineIcons } from "./engine-icons.ts"
 import { t, useLocale } from "./i18n/index.ts"
 import { LaunchRows, useLaunches } from "./launches.tsx"
@@ -378,6 +379,11 @@ export const RailView = memo(function RailView({ model, narrow }: { model: AppMo
                   rollup={
                     row.kind === "task" && row.fold?.collapsed
                       ? mostUrgentStatus([row.task, ...row.fold.descendantIds.flatMap((id) => byId.get(id) ?? [])])
+                      : undefined
+                  }
+                  asks={
+                    row.kind === "task" && isBot(row.task)
+                      ? openAsks(row.task, allTasks, payload?.gates).length
                       : undefined
                   }
                   onToggleFold={handlersFor(row.id).onToggleFold}

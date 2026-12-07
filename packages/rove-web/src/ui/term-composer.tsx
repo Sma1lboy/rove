@@ -11,6 +11,7 @@ import {
   useState,
 } from "react"
 import type { DictationFace } from "../voice/dictation-button.tsx"
+import { ChatBar } from "./chat-composer.tsx"
 import { cardKey } from "./composer.ts"
 import { Dots } from "./dots.tsx"
 import { PRESS, SQUARE, glass } from "./glass.ts"
@@ -286,6 +287,9 @@ export function TermComposerBar(props: {
   onSend: () => void
   inPackage?: { readonly send?: ReactNode }
   faint?: boolean
+  bar?: { readonly start?: ReactNode; readonly end: ReactNode }
+  menu?: ReactNode
+  queue?: ReactNode
 }) {
   const grow = useGrow(props.value, props.fieldRef)
   return (
@@ -305,11 +309,13 @@ export function TermComposerBar(props: {
           </div>
         )}
         {props.dropHint && <DropHint label={props.dropHint} />}
-        {props.attach}
+        {props.menu}
+        {props.queue}
+        {!props.bar && props.attach}
         {props.voice}
-        {props.voice && <span className="size-11 shrink-0" aria-hidden="true" />}
+        {props.voice && !props.bar && <span className="size-11 shrink-0" aria-hidden="true" />}
         {!props.voice && (
-          <div className={FIELD_BOX} data-tp-part="composer-field">
+          <div className={props.bar ? `${FIELD_BOX} basis-full px-2` : FIELD_BOX} data-tp-part="composer-field">
             <textarea
               ref={grow}
               className={FIELD}
@@ -328,7 +334,19 @@ export function TermComposerBar(props: {
             {props.dictate}
           </div>
         )}
-        {props.inPackage?.send}
+        {props.bar ? (
+          <ChatBar
+            start={
+              <>
+                {props.attach}
+                {props.bar.start}
+              </>
+            }
+            end={props.bar.end}
+          />
+        ) : (
+          props.inPackage?.send
+        )}
       </div>
     </form>
   )

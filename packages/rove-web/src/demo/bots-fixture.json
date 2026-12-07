@@ -1,0 +1,576 @@
+{
+  "tasks": [
+    {
+      "id": "B-ALFRED",
+      "kind": "task",
+      "status": "in_progress",
+      "repo": "/Users/demo/.rove/bots/alfred",
+      "deleting": false,
+      "pinned": true,
+      "pr": null,
+      "report": null,
+      "title": "Alfred",
+      "label": "Alfred",
+      "branch": "",
+      "rank": 0,
+      "order": 0,
+      "activity": {
+        "state": "running",
+        "forMs": 60000,
+        "since": {
+          "$ago_min": 1,
+          "$as": "ms"
+        }
+      },
+      "engine": {
+        "id": "claude",
+        "name": "Claude",
+        "protocol": "claude"
+      },
+      "createdAt": {
+        "$ago_min": 601
+      },
+      "updatedAt": {
+        "$ago_min": 1
+      },
+      "rowStatus": {
+        "kind": "running",
+        "state": "running",
+        "since": {
+          "$ago_min": 1,
+          "$as": "ms"
+        }
+      },
+      "tabStatus": {
+        "tab-1": {
+          "kind": "running",
+          "state": "running",
+          "since": {
+            "$ago_min": 1,
+            "$as": "ms"
+          },
+          "alive": true,
+          "restored": false,
+          "tracked": true
+        }
+      },
+      "prChip": null,
+      "prChipStale": false,
+      "connector": "bot"
+    },
+    {
+      "id": "B-MOMO",
+      "kind": "task",
+      "status": "in_progress",
+      "repo": "/Users/demo/.rove/bots/yuzu",
+      "deleting": false,
+      "pinned": true,
+      "pr": null,
+      "report": null,
+      "title": "Yuzu",
+      "label": "Yuzu",
+      "branch": "",
+      "rank": 0,
+      "order": 0,
+      "activity": {
+        "state": "turn_complete",
+        "forMs": 8400000,
+        "since": {
+          "$ago_min": 140,
+          "$as": "ms"
+        }
+      },
+      "engine": {
+        "id": "claude",
+        "name": "Claude",
+        "protocol": "claude"
+      },
+      "createdAt": {
+        "$ago_min": 740
+      },
+      "updatedAt": {
+        "$ago_min": 140
+      },
+      "rowStatus": {
+        "kind": "idle",
+        "state": "turn_complete",
+        "since": {
+          "$ago_min": 140,
+          "$as": "ms"
+        }
+      },
+      "tabStatus": {
+        "tab-1": {
+          "kind": "idle",
+          "state": "turn_complete",
+          "since": {
+            "$ago_min": 140,
+            "$as": "ms"
+          },
+          "alive": true,
+          "restored": false,
+          "tracked": true
+        }
+      },
+      "prChip": null,
+      "prChipStale": false,
+      "connector": "bot"
+    },
+    {
+      "id": "B-W1",
+      "kind": "task",
+      "status": "in_progress",
+      "repo": "/work/payments-api",
+      "deleting": false,
+      "pinned": false,
+      "pr": null,
+      "report": null,
+      "title": "Fix flaky refund webhook test",
+      "label": "Fix flaky refund webhook test",
+      "branch": "fix/flaky-refund-test",
+      "rank": 0,
+      "order": 0,
+      "activity": {
+        "state": "running",
+        "forMs": 180000,
+        "since": {
+          "$ago_min": 3,
+          "$as": "ms"
+        }
+      },
+      "engine": {
+        "id": "claude",
+        "name": "Claude",
+        "protocol": "claude"
+      },
+      "createdAt": {
+        "$ago_min": 603
+      },
+      "updatedAt": {
+        "$ago_min": 3
+      },
+      "rowStatus": {
+        "kind": "running",
+        "state": "running",
+        "since": {
+          "$ago_min": 3,
+          "$as": "ms"
+        }
+      },
+      "tabStatus": {
+        "tab-1": {
+          "kind": "running",
+          "state": "running",
+          "since": {
+            "$ago_min": 3,
+            "$as": "ms"
+          },
+          "alive": true,
+          "restored": false,
+          "tracked": true
+        }
+      },
+      "prChip": null,
+      "prChipStale": false,
+      "parentTaskId": "B-ALFRED",
+      "changes": {
+        "added": 24,
+        "deleted": 6,
+        "ahead": 1,
+        "behind": 0
+      }
+    },
+    {
+      "id": "B-W2",
+      "kind": "task",
+      "status": "in_progress",
+      "repo": "/work/payments-api",
+      "deleting": false,
+      "pinned": false,
+      "pr": {
+        "number": 236,
+        "url": "https://github.com/acme/payments-api/pull/236",
+        "lifecycle": "open",
+        "checkState": "passing",
+        "reviewDecision": null,
+        "mergeable": "MERGEABLE"
+      },
+      "report": null,
+      "title": "Bump stripe SDK to 19",
+      "label": "Bump stripe SDK to 19",
+      "branch": "chore/stripe-19",
+      "rank": 0,
+      "order": 0,
+      "activity": {
+        "state": "turn_complete",
+        "forMs": 2100000,
+        "since": {
+          "$ago_min": 35,
+          "$as": "ms"
+        }
+      },
+      "engine": {
+        "id": "claude",
+        "name": "Claude",
+        "protocol": "claude"
+      },
+      "createdAt": {
+        "$ago_min": 635
+      },
+      "updatedAt": {
+        "$ago_min": 35
+      },
+      "rowStatus": {
+        "kind": "idle",
+        "state": "turn_complete",
+        "since": {
+          "$ago_min": 35,
+          "$as": "ms"
+        }
+      },
+      "tabStatus": {
+        "tab-1": {
+          "kind": "idle",
+          "state": "turn_complete",
+          "since": {
+            "$ago_min": 35,
+            "$as": "ms"
+          },
+          "alive": true,
+          "restored": false,
+          "tracked": true
+        }
+      },
+      "prChip": null,
+      "prChipStale": false,
+      "parentTaskId": "B-ALFRED"
+    },
+    {
+      "id": "B-W3",
+      "kind": "task",
+      "status": "in_progress",
+      "repo": "/work/payments-api",
+      "deleting": false,
+      "pinned": false,
+      "pr": null,
+      "report": null,
+      "title": "Triage issue #412: duplicate charge",
+      "label": "Triage issue #412: duplicate charge",
+      "branch": "fix/duplicate-charge",
+      "rank": 0,
+      "order": 0,
+      "activity": {
+        "state": "permission_needed",
+        "forMs": 480000,
+        "since": {
+          "$ago_min": 8,
+          "$as": "ms"
+        }
+      },
+      "engine": {
+        "id": "claude",
+        "name": "Claude",
+        "protocol": "claude"
+      },
+      "createdAt": {
+        "$ago_min": 608
+      },
+      "updatedAt": {
+        "$ago_min": 8
+      },
+      "rowStatus": {
+        "kind": "needs-input",
+        "state": "permission_needed",
+        "since": {
+          "$ago_min": 8,
+          "$as": "ms"
+        }
+      },
+      "tabStatus": {
+        "tab-1": {
+          "kind": "needs-input",
+          "state": "permission_needed",
+          "since": {
+            "$ago_min": 8,
+            "$as": "ms"
+          },
+          "alive": true,
+          "restored": false,
+          "tracked": true
+        }
+      },
+      "prChip": null,
+      "prChipStale": false,
+      "parentTaskId": "B-ALFRED"
+    }
+  ],
+  "gates": [
+    {
+      "id": "g-b1",
+      "taskId": "B-ALFRED",
+      "tabId": "tab-1",
+      "question": "PR #236 is green. Merge it now?",
+      "context": "Stripe SDK 18 → 19. 212 tests pass; the changelog lists no breaking change for the calls we use.",
+      "options": [
+        {
+          "key": "merge",
+          "label": "Merge",
+          "detail": "Squash into main"
+        },
+        {
+          "key": "wait",
+          "label": "Wait for review"
+        },
+        {
+          "key": "close",
+          "label": "Close it"
+        }
+      ],
+      "recommended": "merge",
+      "status": "open",
+      "createdAt": {
+        "$ago_min": 12
+      },
+      "label": "Alfred"
+    },
+    {
+      "id": "g-b2",
+      "taskId": "B-W3",
+      "tabId": "tab-1",
+      "question": "Issue #412 touches the ledger. Refund the two customers first, or fix the cause first?",
+      "options": [
+        {
+          "key": "cause",
+          "label": "Fix the cause"
+        },
+        {
+          "key": "refund",
+          "label": "Refund first"
+        }
+      ],
+      "recommended": "cause",
+      "status": "open",
+      "createdAt": {
+        "$ago_min": 8
+      },
+      "label": "Triage issue #412"
+    }
+  ],
+  "tabs": {
+    "B-ALFRED": {
+      "tabs": [
+        {
+          "id": "tab-1",
+          "kind": "engine",
+          "title": "claude",
+          "engineName": "Claude",
+          "engineProtocol": "claude",
+          "alive": true,
+          "engineAlive": true,
+          "conversation": null,
+          "status": {
+            "kind": "running",
+            "state": "running",
+            "since": {
+              "$ago_min": 1,
+              "$as": "ms"
+            },
+            "alive": true,
+            "restored": false,
+            "tracked": true
+          }
+        }
+      ]
+    },
+    "B-MOMO": {
+      "tabs": [
+        {
+          "id": "tab-1",
+          "kind": "engine",
+          "title": "claude",
+          "engineName": "Claude",
+          "engineProtocol": "claude",
+          "alive": true,
+          "engineAlive": true,
+          "conversation": null,
+          "status": {
+            "kind": "idle",
+            "state": "turn_complete",
+            "since": {
+              "$ago_min": 140,
+              "$as": "ms"
+            },
+            "alive": true,
+            "restored": false,
+            "tracked": true
+          }
+        }
+      ]
+    },
+    "B-W1": {
+      "tabs": [
+        {
+          "id": "tab-1",
+          "kind": "engine",
+          "title": "claude",
+          "engineName": "Claude",
+          "engineProtocol": "claude",
+          "alive": true,
+          "engineAlive": true,
+          "conversation": null,
+          "status": {
+            "kind": "running",
+            "state": "running",
+            "since": {
+              "$ago_min": 3,
+              "$as": "ms"
+            },
+            "alive": true,
+            "restored": false,
+            "tracked": true
+          }
+        }
+      ]
+    },
+    "B-W2": {
+      "tabs": [
+        {
+          "id": "tab-1",
+          "kind": "engine",
+          "title": "claude",
+          "engineName": "Claude",
+          "engineProtocol": "claude",
+          "alive": true,
+          "engineAlive": true,
+          "conversation": null,
+          "status": {
+            "kind": "idle",
+            "state": "turn_complete",
+            "since": {
+              "$ago_min": 35,
+              "$as": "ms"
+            },
+            "alive": true,
+            "restored": false,
+            "tracked": true
+          }
+        }
+      ]
+    },
+    "B-W3": {
+      "tabs": [
+        {
+          "id": "tab-1",
+          "kind": "engine",
+          "title": "claude",
+          "engineName": "Claude",
+          "engineProtocol": "claude",
+          "alive": true,
+          "engineAlive": true,
+          "conversation": null,
+          "status": {
+            "kind": "needs-input",
+            "state": "permission_needed",
+            "since": {
+              "$ago_min": 8,
+              "$as": "ms"
+            },
+            "alive": true,
+            "restored": false,
+            "tracked": true
+          }
+        }
+      ]
+    }
+  },
+  "routines": [
+    {
+      "id": "r-b1",
+      "name": "Morning brief: PRs, CI, inbox",
+      "repo": "/Users/demo/.rove/bots/alfred",
+      "prompt": "",
+      "schedule": "0 9 * * *",
+      "enabled": true,
+      "nextRunAt": {
+        "$in_min": 190
+      },
+      "missedRunGraceMinutes": 60,
+      "persistentSession": true,
+      "sessionTaskId": "B-ALFRED"
+    },
+    {
+      "id": "r-b2",
+      "name": "Sweep new GitHub issues",
+      "repo": "/Users/demo/.rove/bots/alfred",
+      "prompt": "",
+      "schedule": "*/30 * * * *",
+      "enabled": true,
+      "nextRunAt": {
+        "$in_min": 22
+      },
+      "missedRunGraceMinutes": 60,
+      "persistentSession": true,
+      "sessionTaskId": "B-ALFRED"
+    },
+    {
+      "id": "r-b3",
+      "name": "Friday week review",
+      "repo": "/Users/demo/.rove/bots/alfred",
+      "prompt": "",
+      "schedule": "0 17 * * FRI",
+      "enabled": true,
+      "nextRunAt": {
+        "$in_min": 2900
+      },
+      "missedRunGraceMinutes": 60,
+      "persistentSession": true,
+      "sessionTaskId": "B-ALFRED"
+    }
+  ],
+  "ops": {
+    "connectors.chat": {
+      "connectors": [
+        {
+          "id": "lark",
+          "connected": true,
+          "account": "Acme workspace"
+        },
+        {
+          "id": "weixin",
+          "connected": false
+        }
+      ]
+    },
+    "github.status": {
+      "status": {
+        "git": "2.50.1",
+        "gh": "2.63.0",
+        "account": "demo-dev",
+        "host": "github.com",
+        "protocol": "https",
+        "scopes": ["repo"],
+        "gitUsesGh": true,
+        "ssh": {
+          "ok": true,
+          "user": "demo-dev"
+        },
+        "login": "demo-dev"
+      }
+    },
+    "bots.files": {
+      "$by": "taskId",
+      "B-ALFRED": {
+        "files": {
+          "SOUL.md": "I am Alfred. I work for one person, on their machine.\nShort, conclusion first. I say when I am not sure.\nI ask before merging, publishing, deleting, or messaging anyone else.",
+          "MEMORY.md": "- payments-api: main is protected, squash only\n- Refund webhook test flakes on CI when the clock crosses midnight UTC\n- Owner reads the morning brief on Lark, not email"
+        }
+      },
+      "B-MOMO": {
+        "files": {
+          "SOUL.md": "I am Yuzu. I keep the personal side tidy: reading list, notes, reminders.",
+          "MEMORY.md": ""
+        }
+      }
+    }
+  }
+}

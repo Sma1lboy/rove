@@ -2,7 +2,7 @@ import { legendCap } from "@sma1lboy/rove-client/keys/help-groups.ts"
 import type { TabRow, TaskRow } from "rove-bridge/protocol"
 import { ContinueChatDialog } from "./continue-chat-dialog.tsx"
 import { ChoiceDialog, ConfirmDialog, TextDialog } from "./dialogs.tsx"
-import { ChangeEngineDialog, type EngineCurrent } from "./engine-dialog.tsx"
+import { openChangeEngine } from "./engine-dialog.tsx"
 import { GuestShareDialog } from "./guest-share-dialog.tsx"
 import { t } from "./i18n/index.ts"
 import { openCompare, openSessions } from "./layout.ts"
@@ -313,24 +313,7 @@ export function taskMenu(model: AppModel, task: TaskRow, tab: TabRow | null): Me
       section: "edit",
       rare: true,
       ...bound("tasks.cycleEngine"),
-      run: () =>
-        dialog.set(
-          <ChangeEngineDialog
-            model={model}
-            current={async () =>
-              (await model.client.request<{ task: EngineCurrent }>("task.get", { taskId: task.id })).task
-            }
-            onSet={async (pick) => {
-              await model.client.request("task.setEngine", {
-                taskId: task.id,
-                engine: pick.engine.id,
-                ...(pick.effort === undefined ? {} : { effort: pick.effort }),
-                ...(pick.model === undefined ? {} : { model: pick.model }),
-              })
-              toast(tc("tasks", "toast.engineSwitched", { engine: pick.engine.name }))
-            }}
-          />,
-        ),
+      run: () => openChangeEngine(model, task.id),
     })
   }
 

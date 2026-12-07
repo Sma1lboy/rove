@@ -1,3 +1,4 @@
+import type { ScreenRow } from "@sma1lboy/rove-core/types/screen-chat.ts"
 import type { Terminal } from "@xterm/xterm"
 
 export const SCROLL_PAGE_LINES = 10
@@ -11,6 +12,7 @@ export type Notice =
 
 export interface TermHandle {
   readonly term: Terminal
+  readonly screen?: { read(): Promise<ScreenRow[]>; onWrite(cb: () => void): { dispose(): void } }
   readonly stream: string
   scrollLines(lines: number): void
   scrollToTop(): void

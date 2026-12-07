@@ -1,0 +1,249 @@
+import { IconBrandGithub, IconBrandWechat, IconFeather, IconPencil, type Icon as TablerIcon } from "@tabler/icons-react"
+import { useEffect, useRef, useState } from "react"
+import type { TaskRow } from "rove-bridge/protocol"
+import { botAvatar, botFamily, openAsks } from "./bots.ts"
+import { GateAsks } from "./gate-asks.tsx"
+import { t, useLocale } from "./i18n/index.ts"
+import type { AppModel } from "./model.ts"
+import type { RoutinesReply } from "./routines-data.ts"
+import { useStore } from "./store.ts"
+import { toast } from "./ui.ts"
+import {
+  BOT_AVATAR_HERO,
+  BOT_CONNS,
+  BOT_CONN_ICON,
+  BOT_CONN_SUB,
+  BOT_CONN_TEXT,
+  BOT_COUNT,
+  BOT_EMPTY,
+  BOT_FILE,
+  BOT_FILE_ACTIONS,
+  BOT_FILE_BODY,
+  BOT_FILE_EDIT,
+  BOT_FILE_NAME,
+  BOT_FILE_TOP,
+  BOT_HEAD,
+  BOT_HERO,
+  BOT_LINE,
+  BOT_LINE_META,
+  BOT_LINE_TEXT,
+  BOT_NAME,
+  BOT_PANEL,
+  BOT_SECTION,
+  BOT_STATE,
+  BOT_WHEN,
+  botConn,
+} from "./ui/bot.ts"
+import { Button } from "./ui/button.tsx"
+import { StatusGlyph } from "./ui/status-orb.tsx"
+
+interface Conn {
+  readonly id: "lark" | "weixin" | "github"
+  readonly on: boolean
+  readonly account?: string
+}
+const CONN_ICON: Record<Conn["id"], TablerIcon> = {
+  lark: IconFeather,
+  weixin: IconBrandWechat,
+  github: IconBrandGithub,
+}
+const FILES = ["SOUL.md", "MEMORY.md"] as const
+
+function useRead<T>(model: AppModel, op: string, args: Record<string, unknown>, key: string): T | null {
+  const [value, setValue] = useState<T | null>(null)
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `key` stands for op and args
+  useEffect(() => {
+    let live = true
+    model.client.request<T>(op as never, args).then(
+      (reply) => live && setValue(reply),
+      () => live && setValue(null),
+    )
+    return () => {
+      live = false
+    }
+  }, [model, key])
+  return value
+}
+
+function BotFile(props: { model: AppModel; taskId: string; name: string; text: string }) {
+  const { model, taskId, name } = props
+  const [saved, setSaved] = useState<string | null>(null)
+  const [draft, setDraft] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
+  const field = useRef<HTMLTextAreaElement>(null)
+  const editing = draft !== null
+  useEffect(() => {
+    const el = field.current
+    if (!editing || !el) return
+    el.focus()
+    el.setSelectionRange(el.value.length, el.value.length)
+  }, [editing])
+  const text = saved ?? props.text
+  const during = async (work: () => Promise<void>) => {
+    setBusy(true)
+    try {
+      await work()
+    } catch (err) {
+      toast(err instanceof Error ? err.message : String(err), "error")
+    } finally {
+      setBusy(false)
+    }
+  }
+  const edit = () =>
+    during(async () => {
+      const fresh = await model.client.request<{ files: Record<string, string> }>("bots.files", { taskId })
+      setSaved(fresh.files[name] ?? "")
+      setDraft(fresh.files[name] ?? "")
+    })
+  const save = () =>
+    during(async () => {
+      if (draft === null) return
+      await model.client.request("bots.fileSave", { taskId, file: name, text: draft })
+      setSaved(draft)
+      setDraft(null)
+    })
+  return (
+    <div className={BOT_FILE} data-tp-part="bot-file">
+      <div className={BOT_FILE_TOP}>
+        <span className={BOT_FILE_NAME}>{name}</span>
+        {draft === null && (
+          <Button
+            variant="icon"
+            aria-label={t("bots.fileEdit", { name })}
+            title={t("bots.fileEdit", { name })}
+            disabled={busy}
+            onClick={() => void edit()}
+          >
+            <IconPencil aria-hidden="true" />
+          </Button>
+        )}
+      </div>
+      {draft === null ? (
+        <p className={BOT_FILE_BODY}>{text.trim() || t("bots.fileEmpty")}</p>
+      ) : (
+        <>
+          <textarea
+            className={BOT_FILE_EDIT}
+            aria-label={name}
+            value={draft}
+            disabled={busy}
+            ref={field}
+            onChange={(e) => setDraft(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Escape") setDraft(null)
+              if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) void save()
+            }}
+          />
+          <div className={BOT_FILE_ACTIONS}>
+            <Button disabled={busy} onClick={() => setDraft(null)}>
+              {t("dialog.cancel")}
+            </Button>
+            <Button variant="filled" disabled={busy || draft === text} onClick={() => void save()}>
+              {t("dialog.save")}
+            </Button>
+          </div>
+        </>
+      )}
+    </div>
+  )
+}
+
+export function BotPanel({ model, task }: { model: AppModel; task: TaskRow }) {
+  useLocale()
+  const payload = useStore(model.tasks)
+  const family = botFamily(task, payload?.tasks ?? [])
+  const gates = openAsks(task, payload?.tasks ?? [], payload?.gates)
+  const routines = useRead<RoutinesReply>(model, "routine.list", {}, "routines")
+  const chat = useRead<{ connectors: { id: string; connected: boolean; account?: string }[] }>(
+    model,
+    "connectors.chat",
+    {},
+    "chat",
+  )
+  const github = useRead<{ status: { account: string | null } | null }>(model, "github.status", {}, "github")?.status
+  const files = useRead<{ files: Record<string, string> }>(model, "bots.files", { taskId: task.id }, task.id)
+  const next = (routines?.automations ?? []).filter(
+    (routine) => routine.enabled && (routine.sessionTaskId === task.id || routine.target?.taskId === task.id),
+  )
+  const conns: Conn[] = [
+    ...(["lark", "weixin"] as const).map((id) => {
+      const row = chat?.connectors.find((c) => c.id === id)
+      return { id, on: row?.connected === true, ...(row?.account ? { account: row.account } : {}) }
+    }),
+    { id: "github", on: !!github?.account, ...(github?.account ? { account: github.account } : {}) },
+  ]
+  const kind = task.rowStatus?.kind
+  const state = gates.length > 0 ? "waiting" : kind === "running" ? "working" : "idle"
+  return (
+    <div className={BOT_PANEL}>
+      <header className={BOT_HERO}>
+        <img className={BOT_AVATAR_HERO} src={botAvatar(task)} alt="" />
+        <div className="min-w-0">
+          <h2 className={BOT_NAME}>{task.label}</h2>
+          <div className={BOT_STATE}>
+            <StatusGlyph status={task.rowStatus} />
+            {t(`bots.${state}`)}
+          </div>
+        </div>
+      </header>
+      {gates.length > 0 && (
+        <section className={BOT_SECTION}>
+          <h3 className={BOT_HEAD}>
+            {t("bots.needsYou")} <span className={BOT_COUNT}>{gates.length}</span>
+          </h3>
+          <GateAsks model={model} gates={gates} />
+        </section>
+      )}
+      <section className={BOT_SECTION}>
+        <h3 className={BOT_HEAD}>{t("bots.doing")}</h3>
+        {family.length === 0 && <p className={BOT_EMPTY}>{t("bots.doingEmpty")}</p>}
+        {family.map((row) => (
+          <Button key={row.id} variant="row" className={BOT_LINE} onClick={() => model.select(row.id)}>
+            <StatusGlyph status={row.rowStatus} />
+            <span className={BOT_LINE_TEXT}>{row.label}</span>
+            {row.pr && <span className={BOT_LINE_META}>#{row.pr.number}</span>}
+          </Button>
+        ))}
+      </section>
+      <section className={BOT_SECTION}>
+        <h3 className={BOT_HEAD}>{t("bots.next")}</h3>
+        {next.length === 0 && <p className={BOT_EMPTY}>{t("bots.nextEmpty")}</p>}
+        {next.map((routine) => (
+          <div key={routine.id} className={BOT_LINE}>
+            <span className={BOT_WHEN}>
+              {routine.nextRunAt
+                ? new Date(routine.nextRunAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
+                : t("bots.onEvent")}
+            </span>
+            <span className={BOT_LINE_TEXT}>{routine.name}</span>
+          </div>
+        ))}
+      </section>
+      <section className={BOT_SECTION}>
+        <h3 className={BOT_HEAD}>{t("bots.connectors")}</h3>
+        <div className={BOT_CONNS}>
+          {conns.map((conn) => {
+            const ConnIcon = CONN_ICON[conn.id]
+            return (
+              <div key={conn.id} className={botConn(conn.on)}>
+                <ConnIcon className={BOT_CONN_ICON} aria-hidden="true" />
+                <span className={BOT_CONN_TEXT}>
+                  {t(`bots.${conn.id}`)}
+                  <span className={BOT_CONN_SUB}>{conn.on ? (conn.account ?? "") : t("bots.connect")}</span>
+                </span>
+              </div>
+            )
+          })}
+        </div>
+      </section>
+      {files && (
+        <section className={BOT_SECTION}>
+          <h3 className={BOT_HEAD}>{t("bots.files")}</h3>
+          {FILES.map((name) => (
+            <BotFile key={name} model={model} taskId={task.id} name={name} text={files.files[name] ?? ""} />
+          ))}
+        </section>
+      )}
+    </div>
+  )
+}
