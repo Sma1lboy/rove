@@ -24,3 +24,5 @@ rove machine mcp win chrome --clear                      # remove forward
 ```
 
 Stored per machine in `state.json` (`machines.<alias>.mcp`).
+
+This forwards *other* MCP servers from a remote machine into Rove sessions. To expose **Rove itself** as an MCP server for external clients, see [MCP server](./MCP.md) (`rove mcp`).

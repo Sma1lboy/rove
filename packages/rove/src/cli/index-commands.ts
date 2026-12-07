@@ -93,6 +93,13 @@ export const DYNAMIC_COMMANDS = new Map<string, CommandHandler>([
     },
   ],
   [
+    "mcp",
+    async (args) => {
+      const { runMcpSubcommand } = await import("./mcp-cmd.ts")
+      await runMcpSubcommand(args)
+    },
+  ],
+  [
     "machine",
     async (args) => {
       const { runMachineSubcommand } = await import("./machine-cmd.ts")

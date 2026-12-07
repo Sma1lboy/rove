@@ -156,6 +156,13 @@ export interface DaemonRuntimeAdapter {
   setPersistedString(key: string, value: string): void
   getSavedRepos(): readonly string[]
   loadProviderGatewayConfig?(): unknown
+  loadMcpConfig?(): unknown
+  patchMcpConfig?(patch: import("../mcp/types.ts").McpConfigurePatch): unknown
+  handleMcpPayload?(
+    payload: unknown,
+    mode: import("../mcp/types.ts").McpMode,
+    socketPath: string,
+  ): Promise<unknown | null>
   engineEntry(vendor: VendorId): { effortLevels?: readonly string[] }
   prStatus: {
     viewFields: string

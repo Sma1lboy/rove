@@ -69,6 +69,28 @@ test("Settings changes a connector's allowed senders and tone, and disconnects i
   })
 })
 
+test("mcp.* bridge ops forward status, configure, token, and rotateToken to the daemon", async () => {
+  const { api, calls } = fakeApi({
+    "mcp.status": { enabled: false, running: false, mode: "standard" },
+    "mcp.configure": { enabled: true, running: true, mode: "readonly" },
+    "mcp.token": { token: "tok-1", endpointUrl: "http://127.0.0.1:7879/mcp" },
+    "mcp.rotateToken": { token: "tok-2", endpointUrl: "http://127.0.0.1:7879/mcp" },
+  })
+  expect(await connectorOps["mcp.status"]?.run({}, { api })).toMatchObject({ enabled: false })
+  expect(await connectorOps["mcp.configure"]?.run({ enabled: true, mode: "readonly" }, { api })).toMatchObject({
+    enabled: true,
+    mode: "readonly",
+  })
+  expect(await connectorOps["mcp.token"]?.run({}, { api })).toMatchObject({ token: "tok-1" })
+  expect(await connectorOps["mcp.rotateToken"]?.run({}, { api })).toMatchObject({ token: "tok-2" })
+  expect(calls.map((c) => ("rpc" in c ? c.rpc : c.verb))).toEqual([
+    "mcp.status",
+    "mcp.configure",
+    "mcp.token",
+    "mcp.rotateToken",
+  ])
+})
+
 function restoreEnv(key: string, prev: string | undefined): void {
   if (prev === undefined) Reflect.deleteProperty(process.env, key)
   else process.env[key] = prev
