@@ -30,30 +30,22 @@ export const USG_ENGINE_TONES = ["bg-accent", "bg-info", "bg-merged", "bg-subtle
 export const USG_LEGEND = "flex flex-wrap gap-x-[2ch] font-normal tracking-normal normal-case"
 export const USG_SWATCH = "mr-[1ch] inline-block size-2 align-baseline"
 
-export const USG_POOLS = "flex flex-col gap-5"
-export const USG_POOL_HEAD = "mb-1 flex flex-wrap items-center gap-x-[2ch] gap-y-1"
-export const USG_POOL_STRIP = "flex h-2.5 gap-px"
-export const USG_POOL_CELL = "w-[1ch] bg-current"
-export const USG_POOL_TONE: Readonly<Record<string, string>> = {
-  ok: "text-success",
-  warn: "text-warning",
-  crit: "text-error",
-}
-export const USG_ACCOUNT =
-  "-mx-[1ch] flex flex-col gap-x-[3ch] gap-y-0.5 rounded-sm px-[1ch] py-1 hover:bg-hover sm:flex-row sm:items-center"
-export const USG_WINDOWS =
-  "grid min-w-0 flex-1 grid-cols-[repeat(auto-fill,minmax(min(100%,38ch),1fr))] gap-x-[3ch] gap-y-0.5"
-export const USG_ACCOUNT_SPENT = "opacity-55"
-export const USG_ACCOUNT_NAME = "flex min-w-0 flex-col sm:w-[26ch] sm:flex-none"
-export const USG_WINDOW =
-  "grid min-w-0 grid-cols-[10ch_minmax(4ch,1fr)_5ch_15ch] items-center gap-x-[1ch] whitespace-nowrap"
-const GAUGE =
-  "relative h-2.5 border-hairline border-current after:absolute after:inset-y-0 after:left-0 after:w-(--fill) after:bg-current after:content-['']"
-export const USG_GAUGE: Readonly<Record<string, string>> = {
-  ok: `${GAUGE} text-success`,
-  warn: `${GAUGE} text-warning`,
-  crit: `${GAUGE} text-error`,
-}
+export const USG_QUOTA_HEAD = "mb-2 flex flex-wrap items-baseline justify-between gap-x-[4ch] gap-y-1"
+export const USG_CARDS = "grid grid-cols-[repeat(auto-fit,minmax(min(100%,56ch),1fr))] items-start gap-4"
+export const USG_CARD = "flex min-w-0 flex-col gap-2 rounded-sm border-hairline border-line-active p-3"
+export const USG_CARD_HEAD = "flex items-baseline justify-between gap-[2ch]"
+export const USG_ALL = "flex flex-col gap-0.5 rounded-sm bg-hover px-[1ch] py-1.5"
+export const USG_METER_HEAD = "flex items-baseline justify-between gap-[2ch]"
+export const USG_FULL = "flex flex-col gap-1.5 pb-2"
+export const USG_FULL_HEAD = "flex w-full rounded-sm py-0.5 text-left hover:bg-hover"
+export const USG_BRIEF =
+  "flex w-full flex-wrap items-center gap-x-[2ch] rounded-sm py-0.5 text-left whitespace-nowrap hover:bg-hover"
+export const USG_BRIEF_NAME = "min-w-[min(100%,20ch)] flex-1 truncate"
+export const USG_BRIEF_CELLS = "ml-auto flex gap-x-[2ch]"
+export const USG_ALL_CELL = "grid grid-cols-[3ch_minmax(3ch,1fr)_5ch] items-center gap-x-[1ch] whitespace-nowrap"
+export const USG_BRIEF_CELL = `w-[15ch] ${USG_ALL_CELL}`
+export const USG_LIVE = "text-success"
+export const USG_SPENT = "opacity-55"
 
 export const USG_BARCODE = "flex h-9 flex-none items-stretch text-ink"
 export const USG_STRIPE = "flex-none bg-current"
