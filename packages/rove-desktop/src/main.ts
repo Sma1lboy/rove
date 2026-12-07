@@ -3,6 +3,7 @@ import { join } from "node:path"
 import { BrowserWindow, Menu, app, dialog, ipcMain, screen, session, shell } from "electron"
 import { type Started, findRove, redact, rememberRove, start } from "./bridge"
 import { type BrowserIpcServer, startBrowserIpcServer } from "./browser-ipc"
+import { registerKeychainNativeDir } from "./browser-keychain"
 import { BrowserManager } from "./browser-manager"
 import { isSafeExternalUrl } from "./browser-protocol"
 import { registerBrowserRendererIpc } from "./browser-renderer-ipc"
@@ -39,6 +40,7 @@ const browserManager = new BrowserManager(log)
 const ghosttyNativeDir = app.isPackaged
   ? join(process.resourcesPath, "native")
   : join(app.getAppPath(), "dist", "native")
+registerKeychainNativeDir(ghosttyNativeDir)
 const ghosttyManager = new GhosttyManager(log, ghosttyNativeDir)
 let browserIpc: BrowserIpcServer | null = null
 let menuKeys: MenuKeys = {}

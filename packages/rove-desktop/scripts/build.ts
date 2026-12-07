@@ -90,6 +90,49 @@ function buildMacDisclaim(): string | null {
   return out
 }
 
+function buildMacKeychain(): string | null {
+  if (process.platform !== "darwin") return null
+  const root = resolve(import.meta.dir, "..")
+  const outDir = resolve(root, "dist", "native")
+  mkdirSync(outDir, { recursive: true })
+  const addonSrc = resolve(root, "native", "keychain_addon.c")
+  const addonOut = resolve(outDir, "rove-keychain.node")
+  if (!existsSync(addonSrc)) return null
+  if (isStale(addonOut, [addonSrc])) {
+    const inc = findNodeIncludeDir()
+    if (!inc) {
+      console.warn("rove-keychain: node_api.h not found; falling back to security CLI")
+      return null
+    }
+    const cc = spawnSync(
+      "cc",
+      [
+        "-O2",
+        "-Wall",
+        "-Wextra",
+        "-Werror",
+        "-shared",
+        "-undefined",
+        "dynamic_lookup",
+        `-I${inc}`,
+        "-framework",
+        "Security",
+        "-framework",
+        "CoreFoundation",
+        "-o",
+        addonOut,
+        addonSrc,
+      ],
+      { encoding: "utf8" },
+    )
+    if (cc.status !== 0) {
+      console.warn(`rove-keychain: addon compile failed: ${cc.stderr}`)
+      return null
+    }
+  }
+  return addonOut
+}
+
 const result = await Bun.build({
   entrypoints: ["src/main.ts", "src/preload.ts"],
   outdir: "dist",
@@ -106,5 +149,7 @@ if (!result.success) {
 const outputs = result.outputs.map((o) => o.path.replace(`${process.cwd()}/`, ""))
 const helper = buildMacDisclaim()
 if (helper) outputs.push(helper.replace(`${process.cwd()}/`, ""))
+const keychainAddon = buildMacKeychain()
+if (keychainAddon) outputs.push(keychainAddon.replace(`${process.cwd()}/`, ""))
 for (const native of buildMacGhostty()) outputs.push(native.replace(`${process.cwd()}/`, ""))
 console.log(`built ${outputs.join(", ")}`)

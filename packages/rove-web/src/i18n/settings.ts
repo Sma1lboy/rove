@@ -1,3 +1,4 @@
+import { aboutEn, aboutZh } from "./settings-about.ts"
 import { appearanceEn, appearanceZh } from "./settings-appearance.ts"
 import { connectorsEn, connectorsZh } from "./settings-connectors.ts"
 
@@ -10,6 +11,7 @@ export const en = {
     sections: {
       connectors: "Connectors",
       appearance: "Appearance",
+      browser: "Browser",
       notifications: "Notifications",
       about: "About",
       voice: "Voice",
@@ -18,6 +20,7 @@ export const en = {
     pages: {
       general: "Language, layout, and where Rove opens files and creates worktrees.",
       appearance: "Theme, colours, and how sessions and panes look.",
+      browser: "Import cookies from your local browsers into Rove Desktop's embedded browser.",
       notifications: "When Rove tells you a session finished or needs you.",
       keys: "Rebind chords in your own file, and how the prefix guide behaves.",
       engines: "The coding agents Rove can start, and how it plugs into them.",
@@ -54,35 +57,11 @@ export const en = {
         "Render terminals with macOS native libghostty (Metal) instead of the web renderer. Off by default while in rollout.",
     },
     appearance: appearanceEn,
-
     notifications: {
       toastNote: "A popup in the corner of this page.",
       volume: "Chime volume",
     },
-    about: {
-      groupRove: "Rove",
-      computer: "Computer",
-      daemon: "Daemon",
-      daemonCurrent: "rove {version}, same build as this page",
-      daemonStale: "rove {version} is out of date; run `rove daemon restart`",
-      updates: "Updates",
-      browser: "This browser",
-      browserHint: "Forget this browser's token. A login token is revoked on the host too.",
-      access: "Access",
-      signIn: "Sign-in",
-      signInMode: { open: "None", password: "Password", token: "Token link" },
-      signInHint: {
-        open: "A browser on this computer opens Rove with no link or password. Phones and other computers still need a token.",
-        password: "A browser without a token signs in with the password. Token links keep working.",
-        token: "Only the link rove printed, or a device token, gets in. Password sign-in is off.",
-      },
-      passwordSet: "Set a password",
-      passwordChange: "Change the password",
-      passwordHint: "At least {min} characters. It is stored hashed on this computer.",
-      passwordField: "New password",
-      passwordSave: "Save",
-      signOut: "Sign out",
-    },
+    about: aboutEn,
     engines: {
       enabled: "Offer {name} when picking an engine",
       default: "Make {name} the default engine",
@@ -263,6 +242,7 @@ export const zh: typeof en = {
     sections: {
       connectors: "连接器",
       appearance: "外观",
+      browser: "浏览器",
       notifications: "通知",
       about: "关于",
       voice: "语音",
@@ -271,6 +251,7 @@ export const zh: typeof en = {
     pages: {
       general: "语言、布局，以及 Rove 在哪里打开文件、创建 worktree。",
       appearance: "主题、颜色，以及会话和面板的外观。",
+      browser: "从本机浏览器导入登录态到 Rove Desktop 内置浏览器，并管理已保存的 Cookie。",
       notifications: "会话完成或需要你时，Rove 怎么提醒。",
       keys: "在你自己的文件里重绑快捷键，以及前缀引导的行为。",
       engines: "Rove 能启动的编码智能体，以及它如何接入它们。",
@@ -304,35 +285,11 @@ export const zh: typeof en = {
       nativeTerminalNote: "在 macOS 桌面端用原生 libghostty（Metal）渲染终端，替代网页渲染器。灰度阶段默认关闭。",
     },
     appearance: appearanceZh,
-
     notifications: {
       toastNote: "本页角落里的弹出提示。",
       volume: "提示音音量",
     },
-    about: {
-      groupRove: "Rove",
-      computer: "电脑",
-      daemon: "守护进程",
-      daemonCurrent: "rove {version}，与本页同一版本",
-      daemonStale: "rove {version} 版本过旧；运行 `rove daemon restart`",
-      updates: "更新",
-      browser: "此浏览器",
-      browserHint: "忘掉此浏览器的令牌。登录得到的令牌也会在主机上吊销。",
-      access: "访问",
-      signIn: "登录方式",
-      signInMode: { open: "免登录", password: "密码", token: "Token 链接" },
-      signInHint: {
-        open: "本机浏览器不用链接或密码就能打开 Rove。手机和其他电脑仍然需要 token。",
-        password: "没有 token 的浏览器用密码登录。Token 链接照常可用。",
-        token: "只有 rove 打印的链接或设备 token 能进。密码登录关闭。",
-      },
-      passwordSet: "设置密码",
-      passwordChange: "修改密码",
-      passwordHint: "至少 {min} 个字符。以哈希形式存在本机。",
-      passwordField: "新密码",
-      passwordSave: "保存",
-      signOut: "退出登录",
-    },
+    about: aboutZh,
     engines: {
       enabled: "选引擎时列出 {name}",
       default: "把 {name} 设为默认引擎",

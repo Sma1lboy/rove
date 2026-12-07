@@ -30,7 +30,7 @@ export interface Entry {
   readonly phoneSteps?: readonly Step[]
   readonly pages?: number
   readonly variants?: true
-  readonly electron?: "only"
+  readonly electron?: "only" | "desktop"
   readonly offline?: true
   readonly installCmd?: string
   readonly theme?: true
@@ -245,8 +245,9 @@ export const MANIFEST: readonly Entry[] = [
       (section): Entry => ({
         id: `settings-${section}`,
         caption: `Settings › ${section}`,
-        on: ["desktop", "phone"],
+        on: section === "browser" ? ["desktop"] : ["desktop", "phone"],
         pages: 6,
+        ...(section === "browser" ? { electron: "desktop" as const } : {}),
         ...(section === "general" || section === "appearance" ? { variants: true as const } : {}),
         steps: settings(section),
       }),

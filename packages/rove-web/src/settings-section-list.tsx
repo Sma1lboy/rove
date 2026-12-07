@@ -2,7 +2,7 @@ import type { ReactNode } from "react"
 import { t } from "./i18n/index.ts"
 import { SectionIcon } from "./settings-icons.tsx"
 import { sectionLabel } from "./settings-search.ts"
-import { SECTION_GROUPS, type SettingsSection } from "./settings-sections.ts"
+import { type SettingsSection, visibleSectionGroups } from "./settings-sections.ts"
 import { Button } from "./ui/button.tsx"
 import { Chevron } from "./ui/chevron.tsx"
 import { PHONE_LIST, PHONE_ROW, PhoneGroup, PhoneTitle } from "./ui/phone.tsx"
@@ -26,6 +26,7 @@ export function SectionList(props: {
   onPick: (id: SettingsSection) => void
   foot?: ReactNode
 }) {
+  const groups = visibleSectionGroups()
   if (props.narrow)
     return (
       <nav className={PHONE_LIST} aria-label={t("settings.title")}>
@@ -35,7 +36,7 @@ export function SectionList(props: {
           props.phoneResults
         ) : (
           <>
-            {SECTION_GROUPS.map((group) => (
+            {groups.map((group) => (
               <PhoneGroup key={group.id} label={t(`settings.groups.${group.id}`)}>
                 {group.sections.map((id) => (
                   <Button
@@ -63,7 +64,7 @@ export function SectionList(props: {
         <h1 className={SETTINGS_NAV_TITLE}>{t("settings.title")}</h1>
         {props.searchField}
       </div>
-      {SECTION_GROUPS.map((group) => (
+      {groups.map((group) => (
         <div key={group.id} className={SETTINGS_NAV_GROUP}>
           <p className={SETTINGS_NAV_LABEL}>{t(`settings.groups.${group.id}`)}</p>
           <div className={SETTINGS_CARD}>

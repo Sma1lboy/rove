@@ -17,6 +17,21 @@ rove api panel-show --view files --path README.md
 
 Every web window on that session opens the view. It does not steal focus.
 
+## Import local browser logins (Rove Desktop)
+
+In Rove Desktop, you can copy signed-in cookies from your installed browsers into Rove's embedded Chromium session (`persist:rove-browser`) so staging sites, GitHub, Vercel, or local dashboards open already signed in:
+
+- Open **Settings → Browser** (or click the cookie button in the Browser toolbar / the prompt on a blank Browser tab).
+- Pick any detected browser and profile (Chrome, Arc, Brave, Microsoft Edge, Firefox, Zen, Safari, Chromium, Vivaldi, Opera, Dia, Helium) and choose **All sites** or **Specific domains**.
+- This is a one-time local copy — source browsers are never modified, cookie values are never written to logs or synced externally, and agents cannot trigger cookie imports over `rove api web`.
+- Clear saved logins any time under **Settings → Browser → Clear embedded browser cookies** before starting fresh or re-importing.
+
+**Platform notes:**
+- **macOS (Chromium browsers):** macOS prompts to unlock that browser's Keychain entry so Rove can decrypt its cookies.
+- **macOS (Safari):** requires temporary **Full Disk Access** (`System Settings → Privacy & Security → Full Disk Access`), which you can revoke immediately after importing.
+- **Windows:** supports Firefox, Zen, and Chromium profiles using standard DPAPI encryption; Chrome/Edge 127+ profiles using App-Bound Encryption cannot be read by other apps.
+- If a browser holds an exclusive lock on its cookie database, quit it and retry from the import wizard.
+
 ## In this section
 
 - [Dev servers](BROWSER-DEV-SERVERS.md)

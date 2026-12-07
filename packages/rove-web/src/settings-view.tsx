@@ -15,6 +15,7 @@ import type { AppModel } from "./model.ts"
 import { lastReply, requestRemembered } from "./remembered.ts"
 import { AboutSection } from "./settings-about.tsx"
 import { AppearanceSection } from "./settings-appearance.tsx"
+import { BrowserSettingsSection } from "./settings-browser.tsx"
 import { DevSection } from "./settings-dev.tsx"
 import { EnginesSection } from "./settings-engines.tsx"
 import { FeedbackSection } from "./settings-feedback.tsx"
@@ -58,6 +59,7 @@ import { VoiceSection } from "./voice/settings-voice.tsx"
 const BODY: Record<SettingsSection, (model: AppModel) => ReactNode> = {
   general: (m) => <GeneralSection model={m} />,
   appearance: (m) => <AppearanceSection model={m} />,
+  browser: () => <BrowserSettingsSection />,
   notifications: (m) => <NotificationsSection model={m} />,
   keys: (m) => <KeysSection model={m} />,
   engines: (m) => <EnginesSection model={m} />,

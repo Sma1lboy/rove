@@ -1,8 +1,16 @@
 import { afterEach, describe, expect, test } from "bun:test"
 import { defaultCookieDomain, formatCookieImportError } from "../src/browser-cookies-dialog.tsx"
+import { formatCookieDomainsPreview, resolveInitialSource } from "../src/browser-import-wizard.tsx"
 import { canFrame } from "../src/browser-url.ts"
-import { browserPanelKey, hasDesktopBrowser, queueAdoptedTab, takeAdoptedTab } from "../src/desktop-browser.ts"
+import {
+  type DesktopBrowserSource,
+  browserPanelKey,
+  hasDesktopBrowser,
+  queueAdoptedTab,
+  takeAdoptedTab,
+} from "../src/desktop-browser.ts"
 import { locale } from "../src/i18n/index.ts"
+import { visibleSectionGroups } from "../src/settings-sections.ts"
 
 const local = { origin: "http://127.0.0.1:7961", hostname: "127.0.0.1" }
 const remote = { origin: "https://rove.example.com", hostname: "rove.example.com" }
@@ -53,11 +61,53 @@ describe("native desktop browser rules", () => {
     expect(formatCookieImportError("CHROME_NOT_FOUND", "")).toContain("Chrome")
     expect(formatCookieImportError("UNSUPPORTED_PLATFORM", "")).toContain("macOS")
     expect(formatCookieImportError("PERMISSION_DENIED", "")).toContain("Permission denied")
+    expect(formatCookieImportError("NEEDS_FULL_DISK_ACCESS", "")).toContain("Full Disk Access")
+    expect(formatCookieImportError("BROWSER_LOCKED", "")).toContain("locked")
+    expect(formatCookieImportError("APP_BOUND_UNSUPPORTED", "")).toContain("App-Bound")
 
     locale.set("zh")
     expect(formatCookieImportError("KEYCHAIN_DENIED", "")).toContain("钥匙串")
     expect(formatCookieImportError("CHROME_NOT_FOUND", "")).toContain("Chrome")
     expect(formatCookieImportError("UNSUPPORTED_PLATFORM", "")).toContain("macOS")
     expect(formatCookieImportError("PERMISSION_DENIED", "")).toContain("权限")
+    expect(formatCookieImportError("NEEDS_FULL_DISK_ACCESS", "")).toContain("完全磁盘访问权限")
+    expect(formatCookieImportError("BROWSER_LOCKED", "")).toContain("占用")
+    expect(formatCookieImportError("APP_BOUND_UNSUPPORTED", "")).toContain("应用绑定加密")
+  })
+
+  test("resolves preferred or first ready browser source and formats domain previews", () => {
+    const sources: DesktopBrowserSource[] = [
+      {
+        id: "safari",
+        name: "Safari",
+        engine: "safari",
+        profiles: [{ id: ".", name: "Safari" }],
+        status: "needs_full_disk_access",
+        running: false,
+      },
+      {
+        id: "arc",
+        name: "Arc",
+        engine: "chromium",
+        profiles: [{ id: "Default", name: "Work" }],
+        status: "ready",
+        running: true,
+      },
+    ]
+    expect(resolveInitialSource(sources)?.id).toBe("arc")
+    expect(resolveInitialSource(sources, "safari")?.id).toBe("safari")
+
+    locale.set("en")
+    expect(formatCookieDomainsPreview(["github.com", "vercel.com"])).toBe("Including github.com, vercel.com")
+    expect(formatCookieDomainsPreview(["a.com", "b.com", "c.com", "d.com", "e.com"], 7)).toBe(
+      "Including a.com, b.com, c.com, d.com and 3 more",
+    )
+  })
+
+  test("shows Settings → Browser only when Rove Desktop browser bridge is present", () => {
+    const webSections = visibleSectionGroups(false).flatMap((g) => g.sections)
+    const desktopSections = visibleSectionGroups(true).flatMap((g) => g.sections)
+    expect(webSections).not.toContain("browser")
+    expect(desktopSections).toContain("browser")
   })
 })

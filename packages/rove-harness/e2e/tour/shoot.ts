@@ -108,7 +108,7 @@ export async function shoot(opts: ShootOptions, log: (line: string) => void): Pr
   const browser: Browser | null = opts.window ? null : await chromium.launch()
 
   for (const variant of opts.variants) {
-    const entries = wanted.filter((e) => (variant === "default" || e.variants) && (opts.window ? true : e.electron !== "only"))
+    const entries = wanted.filter((e) => (variant === "default" || e.variants) && (opts.window ? true : !e.electron))
     const kinds = [...new Set(entries.filter((e) => e.electron !== "only").map((e) => e.home ?? "full"))]
     const homes = new Map<HomeKind, Home>()
     const bridges = new Map<HomeKind, Bridge>()
