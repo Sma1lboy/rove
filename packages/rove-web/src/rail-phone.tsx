@@ -7,7 +7,7 @@ import { listReturns, openPage } from "./layout.ts"
 import { CloudMark } from "./machines-view.tsx"
 import type { AppModel } from "./model.ts"
 import { useCopy, useReload } from "./pages-kit.ts"
-import { extPages, lastExtPage, rememberExtPage, sessionLine2 } from "./phone-rows.ts"
+import { extPages, lastExtPage, modPane, rememberExtPage, sessionLine2 } from "./phone-rows.ts"
 import { PrChip } from "./pr-chip.tsx"
 import { agentless } from "./rail-glyphs.ts"
 import { groupSlotData, rowSlotData, sameRailRowProps } from "./rail-row.tsx"
@@ -202,6 +202,7 @@ export function PhoneExtensions({ model }: { model: AppModel }) {
                 data-ext-row="add"
                 onClick={() => {
                   close()
+                  modPane.set(null)
                   openPage("mods")
                 }}
               >

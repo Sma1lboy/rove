@@ -12,6 +12,7 @@ interface EngineRow {
   readonly id: string
   readonly name: string
   readonly ready?: boolean
+  readonly installed?: boolean
   readonly icon?: EngineIconData
 }
 
@@ -75,7 +76,15 @@ export function EngineChip(props: {
           options={engines.map((e) => {
             const pinned = e.id === SHELL
             const mark = pinned ? undefined : <EngineIcon key={e.id} icon={e.icon} seed={e.name} />
-            if (!props.missing) return { id: e.id, mark, label: e.name, dim: e.ready === false, pinned }
+            if (!props.missing)
+              return {
+                id: e.id,
+                mark,
+                label: e.name,
+                dim: e.ready === false,
+                pinned,
+                note: e.installed === true && e.ready === false ? t("newSession.engineSignIn") : undefined,
+              }
             const gone = props.missing.has(e.id)
             return {
               id: e.id,
