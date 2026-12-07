@@ -32,6 +32,7 @@ const FULL: Omit<DeepRequired<Automation>, "id" | "nextRunAt" | "createdAt" | "u
   scrubEnv: true,
   envAllow: ["GITHUB_TOKEN", "AWS_REGION"],
   sessionTaskId: "01ARZ3NDEKTSV4RRFFQ69G5FAV",
+  tag: "bot",
   enabled: true,
   missedRunGraceMinutes: 15,
   lastOccurrenceAt: "2026-07-30T09:00:00.000Z",
@@ -57,6 +58,7 @@ const PATCH: Omit<DeepRequired<AutomationPatch>, "target"> = {
   scrubEnv: false,
   envAllow: ["OPENAI_API_KEY"],
   sessionTaskId: "01ARZ3NDEKTSV4RRFFQ69G5FAW",
+  tag: "mine",
 }
 
 const BOUND: DeepRequired<Pick<Automation, "target">> = {
