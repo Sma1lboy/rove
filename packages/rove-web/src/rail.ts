@@ -110,8 +110,16 @@ export const NO_PROJECT_KEY = "~scratch"
 
 export const isNoProject = (task: TaskRow): boolean => isUngrouped(task)
 
+export function childrenFixed(sorted: readonly TaskRow[]): TaskRow[] {
+  const ids = new Set(sorted.map((task) => task.id))
+  const isChild = (task: TaskRow) => task.parentTaskId !== undefined && ids.has(task.parentTaskId)
+  const oldest = (a: TaskRow, b: TaskRow) => createdTime(a) - createdTime(b) || a.id.localeCompare(b.id)
+  return [...sorted.filter((task) => !isChild(task)), ...sorted.filter(isChild).sort(oldest)]
+}
+
 export function orderTasks(tasks: readonly TaskRow[], sort: SortMode): TaskRow[] {
-  return [...tasks].sort((a, b) => (a.order ?? a.rank) - (b.order ?? b.rank)).sort(headFirst(COMPARE[sort]))
+  const sorted = [...tasks].sort((a, b) => (a.order ?? a.rank) - (b.order ?? b.rank)).sort(headFirst(COMPARE[sort]))
+  return sort === "activity" ? childrenFixed(sorted) : sorted
 }
 export function groupByProject(tasks: readonly TaskRow[], sort: SortMode = "default"): ProjectGroup[] {
   const ordered = [...tasks].sort((a, b) => (a.order ?? a.rank) - (b.order ?? b.rank))
@@ -124,7 +132,7 @@ export function groupByProject(tasks: readonly TaskRow[], sort: SortMode = "defa
   }
   const compare = COMPARE[sort]
   const built = [...groups].map(([bucket, rows]): ProjectGroup => {
-    const sorted = rows.sort(headFirst(compare))
+    const sorted = sort === "activity" ? childrenFixed(rows.sort(headFirst(compare))) : rows.sort(headFirst(compare))
     if (bucket === NO_PROJECT_KEY && rows.every(isNoProject)) {
       return { repo: "", label: t("rail.noProject"), tasks: sorted, key: NO_PROJECT_KEY, noProject: true }
     }

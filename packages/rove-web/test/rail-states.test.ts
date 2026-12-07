@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test"
 import type { RowStatus, TaskRow } from "rove-bridge/protocol"
 import { railLatestRows, railStateRows, stateOf } from "../src/rail-states.ts"
-import { foldProjects } from "../src/rail.ts"
+import { foldProjects, orderTasks } from "../src/rail.ts"
 
 const status = (kind: RowStatus["kind"]): RowStatus => ({ kind, since: 0 })
 const task = (id: string, extra: Partial<TaskRow> = {}): TaskRow =>
@@ -90,5 +90,18 @@ describe("the latest-activity rail", () => {
         task("never", { updatedAt: "1970-01-01T00:00:00.020Z" }),
       ]),
     ).toEqual(["pin", "p", "c", "new", "never", "old"])
+  })
+
+  test("child sessions keep their created order under the parent, whichever changed last", () => {
+    const child = (id: string, createdAt: string, since: number) =>
+      task(id, { parentTaskId: "p", createdAt, ...at(since) } as Partial<TaskRow>)
+    const tasks = [
+      task("p", at(5)),
+      child("second", "2026-01-02T00:00:00Z", 10),
+      child("first", "2026-01-01T00:00:00Z", 90),
+      child("third", "2026-01-03T00:00:00Z", 50),
+    ]
+    expect(order(tasks)).toEqual(["p", "first", "second", "third"])
+    expect(orderTasks(tasks, "activity").map((row) => row.id)).toEqual(["p", "first", "second", "third"])
   })
 })

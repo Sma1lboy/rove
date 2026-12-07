@@ -7,6 +7,7 @@ import {
   type NavRow,
   type ProjectGroup,
   type RailInput,
+  childrenFixed,
   indexChildren,
   isNoProject,
   navRows,
@@ -99,7 +100,7 @@ function latestGroup(tasks: readonly TaskRow[]): ProjectGroup {
   const ordered = [...tasks].sort(
     (a, b) => (a.pinned ? 0 : 1) - (b.pinned ? 0 : 1) || rank(b) - rank(a) || a.id.localeCompare(b.id),
   )
-  return { repo: "", label: "", key: `${KEY_PREFIX}latest`, tasks: ordered }
+  return { repo: "", label: "", key: `${KEY_PREFIX}latest`, tasks: childrenFixed(ordered) }
 }
 
 export function railLatestRows(input: RailInput): { rows: NavRow[]; groups: ProjectGroup[] } {
