@@ -196,7 +196,10 @@ export function BotPanel({ model, task }: { model: AppModel; task: TaskRow }) {
   }
   const [flipped, setFlipped] = useState<Record<string, boolean>>({})
   const next = (routines?.automations ?? []).filter(
-    (routine) => routine.sessionTaskId === task.id || routine.target?.taskId === task.id,
+    (routine) =>
+      routine.sessionTaskId === task.id ||
+      routine.target?.taskId === task.id ||
+      routine.script?.command.includes(task.id),
   )
   const setRoutine = (id: string, enabled: boolean): void => {
     setFlipped((old) => ({ ...old, [id]: enabled }))

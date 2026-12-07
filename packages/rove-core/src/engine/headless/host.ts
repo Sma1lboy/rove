@@ -185,9 +185,9 @@ export async function runHeadlessSubcommand(argv: readonly string[]): Promise<vo
   }
 
   let interrupted = false
-  let checkin: "quiet" | "spoke" | null = null
+  let checkin = false
   const turnStart = (): void => {
-    if (state.working || checkin === "quiet") return
+    if (state.working || checkin) return
     set({ working: true })
     title(true)
     report("turn-start")
@@ -202,12 +202,12 @@ export async function runHeadlessSubcommand(argv: readonly string[]): Promise<vo
       if (state.text === "") fresh()
       say(delta)
       turnStart()
-      if (checkin !== "quiet") set({ text: state.text + delta })
+      if (!checkin) set({ text: state.text + delta })
     },
     settle: (text) => {
-      if (checkin === "quiet") {
+      if (checkin) {
         if (text.trim() === BOT_QUIET) return
-        checkin = "spoke"
+        checkin = false
         turnStart()
       }
       set({ settled: text, text: "" })
@@ -218,7 +218,7 @@ export async function runHeadlessSubcommand(argv: readonly string[]): Promise<vo
         note(`[tool] ${label}`)
         turnStart()
       }
-      if (checkin !== "quiet") set({ tool: label })
+      if (!checkin) set({ tool: label })
     },
     update: (patch) => set(patch),
     turnStart,
@@ -228,12 +228,8 @@ export async function runHeadlessSubcommand(argv: readonly string[]): Promise<vo
       else if (error) say(`\x1b[31m${error}\x1b[0m\n`)
       set({ working: false, tool: null, text: "", ask: null })
       title(false)
-      if (checkin === "quiet") report("turn-start")
-      report(
-        interrupted ? "turn-interrupted" : error ? "turn-failed" : "turn-complete",
-        checkin === "spoke" ? { speaks: true } : undefined,
-      )
-      checkin = null
+      if (!checkin) report(interrupted ? "turn-interrupted" : error ? "turn-failed" : "turn-complete")
+      checkin = false
       interrupted = false
     },
     ask: (card: HeadlessAsk) => {
@@ -319,7 +315,7 @@ export async function runHeadlessSubcommand(argv: readonly string[]): Promise<vo
 
   const submit = (text: string): void => {
     if (text === "/clear") set({ settled: "", text: "" })
-    if (!state.working && text.includes(BOT_CHECKIN)) checkin = "quiet"
+    if (!state.working && text.includes(BOT_CHECKIN)) checkin = true
     turnStart()
     session.send(text)
   }

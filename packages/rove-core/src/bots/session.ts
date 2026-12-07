@@ -55,18 +55,25 @@ interface TaskRow {
   readonly deletion?: { readonly phase?: string }
 }
 
+export function botCheckinScript(taskId: string): { command: string; timeoutSeconds: number } {
+  const send = [...roveCliInvocation({ sameInstall: true }), "api", "send", "--task-id", taskId].map(quoted).join(" ")
+  return {
+    command: `${send} --if-runnable --plain --prompt '${botCheckinPrompt()}' || [ $? -eq 3 ]`,
+    timeoutSeconds: 120,
+  }
+}
+
 async function ensureBotWake(client: Pick<DaemonRpc, "request">, bot: BotRecord, taskId: string): Promise<void> {
-  const target = { kind: "existing-tab", taskId, tabId: "tab-1" }
+  const script = botCheckinScript(taskId)
   if (bot.wake) {
-    if (bot.taskId !== taskId) await client.request("automation.update", { id: bot.wake, target }).catch(() => null)
+    await client.request("automation.update", { id: bot.wake, script }).catch(() => null)
     return
   }
   const made = await client
     .request<{ automation: { id: string } }>("automation.create", {
       name: `${bot.name} check-in`,
-      prompt: botCheckinPrompt(),
       schedule: BOT_CHECKIN_SCHEDULE,
-      target,
+      script,
     })
     .catch(() => null)
   if (made?.automation?.id) updateBot(bot.id, { wake: made.automation.id })
