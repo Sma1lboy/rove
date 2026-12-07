@@ -4,10 +4,10 @@ import { AttachPicker, AttachmentThumbs, useAttachments, useFileDrop, withRefs }
 import { type BridgeClient, BridgeRequestError } from "./bridge.ts"
 import { EngineChips, ModeChip, QueueList, reclaimStopped, useChatPicker, useQueue } from "./chat-tools.tsx"
 import { GateAsks } from "./gate-asks.tsx"
+import { headlessLive, liveKey } from "./headless-live.ts"
 import { t } from "./i18n/index.ts"
 import type { AppModel } from "./model.ts"
 import { usePromptField } from "./prompt-field.ts"
-import { liveKey, sdkLive } from "./sdk-live.ts"
 import { createStore, useStore } from "./store.ts"
 import { draftKey, getDraft, setDraft, subscribeDrafts } from "./term-drafts.ts"
 import { toast } from "./ui.ts"
@@ -84,7 +84,7 @@ export function TermComposer({
   const [busy, setBusy] = useState(false)
   const [stopping, setStopping] = useState(false)
   const turn = task?.tabStatus?.[tabId]?.kind
-  const live = useStore(sdkLive)[liveKey(taskId, tabId)]
+  const live = useStore(headlessLive)[liveKey(taskId, tabId)]
   const queue = useQueue(model, taskId, tabId, turn, chat)
   const { attachments, attach, remove, ready, clear } = useAttachments(
     model,

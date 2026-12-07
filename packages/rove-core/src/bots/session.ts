@@ -1,6 +1,6 @@
 import type { DaemonRpc } from "../client/daemon-session.ts"
-import { CLAUDE_SDK_ENGINE, CLAUDE_SDK_SUBCOMMAND } from "../engine/claude-code-local/sdk-live.ts"
 import { engineProtocolKey } from "../engine/engine-presets.ts"
+import { CLAUDE_SDK_ENGINE, CLAUDE_SDK_SUBCOMMAND } from "../engine/headless/live.ts"
 import { engineCommandKey, engineNameKey } from "../engine/interactive-command.ts"
 import { roveCliInvocation } from "../lib/invocation.ts"
 import { getCustomEngineIds } from "../state/repos.ts"

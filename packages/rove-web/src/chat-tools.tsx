@@ -11,10 +11,10 @@ import {
   pickerTrigger,
 } from "./chat-picker.ts"
 import { everyVisible } from "./every-visible.ts"
+import { headlessLive, liveKey, modeName, nextMode } from "./headless-live.ts"
 import { t } from "./i18n/index.ts"
 import type { AppModel } from "./model.ts"
 import { screenFacts } from "./screen-chat.ts"
-import { liveKey, modeName, nextMode, sdkLive } from "./sdk-live.ts"
 import { useStore } from "./store.ts"
 import { streamKey } from "./term-contract.ts"
 import { toast } from "./ui.ts"
@@ -77,7 +77,7 @@ const STEP_MS = 150
 const pause = (ms: number) => new Promise((done) => window.setTimeout(done, ms))
 
 export async function reclaimStopped(model: AppModel, taskId: string, tabId: string): Promise<string | null> {
-  if (sdkLive.get()[liveKey(taskId, tabId)]) return null
+  if (headlessLive.get()[liveKey(taskId, tabId)]) return null
   const facts = () => screenFacts.get()[`${taskId}/${tabId}`]
   const key = (data: string) => model.client.request("term.input", { stream: streamKey(taskId, tabId), data })
   let quiet = 0
@@ -130,13 +130,14 @@ const MODE_ICON = {
 } as const
 
 export function ModeChip({ model, task, tabId }: { model: AppModel; task: TaskRow; tabId: string }) {
-  const sdk = useStore(sdkLive)[liveKey(task.id, tabId)]?.mode
+  const live = useStore(headlessLive)[liveKey(task.id, tabId)]
+  const headless = live?.mode
   const seen = useStore(screenFacts)[`${task.id}/${tabId}`]?.mode
-  const [want, setWant] = useState<typeof sdk | null>(null)
+  const [want, setWant] = useState<typeof headless | null>(null)
   useEffect(() => {
-    if (want && want === sdk) setWant(null)
-  }, [want, sdk])
-  const mode = sdk ? modeName(want ?? sdk) : seen
+    if (want && want === headless) setWant(null)
+  }, [want, headless])
+  const mode = headless ? modeName(want ?? headless) : seen
   if (!mode) return null
   const modeLabel = t(`chatbar.mode.${mode}`)
   const ModeIcon = MODE_ICON[mode]
@@ -147,7 +148,7 @@ export function ModeChip({ model, task, tabId }: { model: AppModel; task: TaskRo
       title={t("chatbar.modeSwitch", { mode: modeLabel })}
       part={`composer-mode-${mode}`}
       onClick={() => {
-        const next = sdk ? nextMode(want ?? sdk) : null
+        const next = headless ? nextMode(want ?? headless, live?.modes) : null
         if (next) setWant(next)
         void (
           next

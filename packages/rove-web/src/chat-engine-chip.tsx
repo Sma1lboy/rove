@@ -3,12 +3,12 @@ import { useEffect, useState } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
 import { isBot } from "./bots.ts"
 import { type PickerEngine, openChangeEngine } from "./engine-dialog.tsx"
+import { headlessLive, liveKey } from "./headless-live.ts"
 import { t } from "./i18n/index.ts"
 import type { AppModel } from "./model.ts"
 import { ChipPopover, ChoiceMenu } from "./new-session-menus.tsx"
 import { offeredEngines } from "./new-session.ts"
 import { useEngineTab } from "./screen-chat.ts"
-import { liveKey, sdkLive } from "./sdk-live.ts"
 import { useStore } from "./store.ts"
 import { tc } from "./tui-copy.ts"
 import { toast } from "./ui.ts"
@@ -34,7 +34,7 @@ export function ChatEngineChip({ model, task, label }: { model: AppModel; task: 
   }, [model])
   const current = task.engine?.id ?? ""
   const tab = useEngineTab(model, task.id)
-  const live = useStore(sdkLive)[liveKey(task.id, tab ?? "")]
+  const live = useStore(headlessLive)[liveKey(task.id, tab ?? "")]
   if (isBot(task)) {
     const picked = live?.model ?? ""
     const ids = [...new Set([picked, ...(engines.find((e) => e.id === "claude")?.models ?? []).map((m) => m.id)])]

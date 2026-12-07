@@ -13,12 +13,12 @@ import {
 import { findClaudeBinary } from "@sma1lboy/rove-core/engine/claude-code-local/binary.ts"
 import {
   CLAUDE_SDK_ENGINE,
-  SDK_MODES,
-  readSdkLive,
-  sdkControlPath,
-  sdkLivePath,
-  sendSdkControl,
-} from "@sma1lboy/rove-core/engine/claude-code-local/sdk-live.ts"
+  HEADLESS_MODES,
+  headlessControlPath,
+  headlessLivePath,
+  readHeadlessLive,
+  sendHeadlessControl,
+} from "@sma1lboy/rove-core/engine/headless/live.ts"
 import { slashCommands } from "@sma1lboy/rove-core/engine/slash-commands.ts"
 import { isRemoteWorkspace } from "@sma1lboy/rove-core/machines/remote-workspace.ts"
 import { ROVE_PRODUCT_NAME } from "@sma1lboy/rove-core/product.ts"
@@ -58,18 +58,19 @@ export const chatOps: OpTable = {
     kind: "write",
     destructive: false,
     wraps:
-      "sendSdkControl: answer the open question of a headless Claude session, or switch its permission mode (the session's runner reads the line)",
+      "sendHeadlessControl: answer the open question of a headless Claude session, or switch its permission mode (the session's runner reads the line)",
     async run(args) {
       const task = taskId(args)
       const tab = tabId(args)
-      if (!readSdkLive(sdkLivePath(task, tab))) throw new BridgeError("NOT_FOUND", "no headless session on this tab")
+      if (!readHeadlessLive(headlessLivePath(task, tab)))
+        throw new BridgeError("NOT_FOUND", "no headless session on this tab")
       const control =
         args.op === "model"
           ? ({ op: "model", model: text(args, "model", 200) } as const)
           : oneOf(args, "op", ["answer", "mode"]) === "mode"
-            ? ({ op: "mode", mode: oneOf(args, "mode", SDK_MODES) } as const)
+            ? ({ op: "mode", mode: oneOf(args, "mode", HEADLESS_MODES) } as const)
             : ({ op: "answer", id: text(args, "id", 200), key: text(args, "key", 40) } as const)
-      sendSdkControl(sdkControlPath(task, tab), control)
+      sendHeadlessControl(headlessControlPath(task, tab), control)
       return {}
     },
   },

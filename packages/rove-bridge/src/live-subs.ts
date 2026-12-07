@@ -1,6 +1,6 @@
 import { mkdirSync, watch } from "node:fs"
 import { basename, dirname } from "node:path"
-import { readSdkLive, sdkLivePath } from "@sma1lboy/rove-core/engine/claude-code-local/sdk-live.ts"
+import { headlessLivePath, readHeadlessLive } from "@sma1lboy/rove-core/engine/headless/live.ts"
 import type { ServerWebSocket } from "bun"
 import { sendFrame } from "./peer.ts"
 import { BridgeError, pushEvent, str } from "./protocol.ts"
@@ -12,7 +12,7 @@ function target(args: Readonly<Record<string, unknown>>): { taskId: string; tabI
   const taskId = str(args, "taskId")
   const tabId = str(args, "tabId")
   try {
-    return { taskId, tabId, path: sdkLivePath(taskId, tabId), key: `live::${taskId}::${tabId}` }
+    return { taskId, tabId, path: headlessLivePath(taskId, tabId), key: `live::${taskId}::${tabId}` }
   } catch {
     throw new BridgeError("BAD_ARGS", "bad taskId or tabId")
   }
@@ -21,10 +21,10 @@ function target(args: Readonly<Record<string, unknown>>): { taskId: string; tabI
 function subscribeLive(ws: ServerWebSocket<Conn>, args: Readonly<Record<string, unknown>>) {
   const { taskId, tabId, path, key } = target(args)
   ws.data.transcriptSubs.get(key)?.()
-  let live = readSdkLive(path)
+  let live = readHeadlessLive(path)
   let sent = JSON.stringify(live)
   const check = (): void => {
-    live = readSdkLive(path)
+    live = readHeadlessLive(path)
     const now = JSON.stringify(live)
     if (now === sent) return
     sent = now

@@ -1,4 +1,5 @@
-import { parseSdkRunnerArgs, typedInput } from "@sma1lboy/rove-core/engine/claude-code-local/sdk-runner.ts"
+import { parseClaudeHeadlessArgs } from "@sma1lboy/rove-core/engine/claude-code-local/headless.ts"
+import { typedInput } from "@sma1lboy/rove-core/engine/headless/host.ts"
 import { describe, expect, it } from "vitest"
 
 function typing() {
@@ -12,7 +13,7 @@ function typing() {
   return { seen, feed }
 }
 
-describe("headless Claude runner input", () => {
+describe("headless runner input", () => {
   it("takes a bracketed paste with newlines as one message, even split across chunks", () => {
     const { seen, feed } = typing()
     feed("\x1b[200~first line\nsecond")
@@ -33,7 +34,7 @@ describe("headless Claude runner input", () => {
 
   it("reads the flags Rove adds for a Claude session", () => {
     expect(
-      parseSdkRunnerArgs([
+      parseClaudeHeadlessArgs([
         "--model",
         "opus",
         "--dangerously-skip-permissions",

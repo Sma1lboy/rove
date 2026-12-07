@@ -36,6 +36,7 @@ import {
 } from "./contrib-screen-manifests.ts"
 import { COPILOT_SCREEN_MANIFEST } from "./copilot-local/screen.ts"
 import { trustCopilotWorktree } from "./copilot-local/trust.ts"
+import { HEADLESS_MODES } from "./headless/live.ts"
 import { KIMI_SCREEN_MANIFEST } from "./kimi-local/screen.ts"
 import { trustKimiWorktree } from "./kimi-local/trust.ts"
 import {
@@ -109,6 +110,10 @@ export const BUILTIN_ENGINE_SPECS: Record<BuiltinVendorId, EngineSpec> = {
     versionArgs: ["--version"],
     capabilities: claudeCapabilities,
     identity: claudeIdentity,
+    headless: {
+      modes: HEADLESS_MODES,
+      load: () => import("./claude-code-local/headless.ts").then((m) => m.runClaudeHeadless),
+    },
     trustWorktreeArgv: (paths) => [...roveCliInvocation({ sameInstall: true }), "_trust-claude-worktree", ...paths],
     terminalTitle: {
       ownsStatus: true,

@@ -9,10 +9,17 @@ export const DYNAMIC_COMMANDS = new Map<string, CommandHandler>([
     },
   ],
   [
+    "_headless",
+    async (args) => {
+      const { runHeadlessSubcommand } = await import("@sma1lboy/rove-core/engine/headless/host.ts")
+      await runHeadlessSubcommand(args)
+    },
+  ],
+  [
     "_claude-sdk",
     async (args) => {
-      const { runClaudeSdkSubcommand } = await import("@sma1lboy/rove-core/engine/claude-code-local/sdk-runner.ts")
-      await runClaudeSdkSubcommand(args)
+      const { runHeadlessSubcommand } = await import("@sma1lboy/rove-core/engine/headless/host.ts")
+      await runHeadlessSubcommand(["claude", ...args])
     },
   ],
   [

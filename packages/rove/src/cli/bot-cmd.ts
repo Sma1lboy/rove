@@ -4,6 +4,7 @@ import { SUBCOMMAND_VERBS } from "@sma1lboy/rove-api/cli/subcommands.ts"
 import { ensureBotSession } from "@sma1lboy/rove-core/bots/session.ts"
 import { type BotRecord, botHome, getBot, listBots, updateBot } from "@sma1lboy/rove-core/bots/store.ts"
 import { openDaemonSession } from "@sma1lboy/rove-core/client/daemon-session.ts"
+import { CLAUDE_SDK_ENGINE } from "@sma1lboy/rove-core/engine/headless/live.ts"
 import { hasHelpFlag } from "@sma1lboy/rove-core/lib/argv.ts"
 import { ROVE_PRODUCT_NAME } from "@sma1lboy/rove-core/product.ts"
 

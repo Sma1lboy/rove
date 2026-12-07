@@ -3,11 +3,11 @@ import type { ReactNode } from "react"
 import { useMemo } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
 import { DecodingMarkdown } from "./decode-text.tsx"
+import { unsettled, useHeadlessLive } from "./headless-live.ts"
 import { t } from "./i18n/index.ts"
 import type { AppModel } from "./model.ts"
 import { LiveStatus, ScreenBlocks } from "./screen-chat-view.tsx"
 import { liveTail, noteDetails, screenIsLive, useEngineTab, useScreenChat } from "./screen-chat.ts"
-import { unsettled, useSdkLive } from "./sdk-live.ts"
 import { streamKey } from "./term-contract.ts"
 import type { Entry, Transcript } from "./transcript-data.ts"
 import { ToolRow, type TranscriptShow } from "./transcript-parts.tsx"
@@ -27,13 +27,13 @@ export function useLiveChat(o: {
   const { model, task, entries, transcript } = o
   const kind = task.rowStatus?.kind
   const engineTab = useEngineTab(model, task.id)
-  const sdk = useSdkLive(model, task.id, engineTab, o.active)
+  const headless = useHeadlessLive(model, task.id, engineTab, o.active)
   const screen = useScreenChat(
     model,
     task.id,
     engineTab,
     task.engine?.protocol,
-    o.active && transcript !== null && !sdk,
+    o.active && transcript !== null && !headless,
   )
   const live = screen ? screenIsLive(screen) : kind === "running" || kind === "needs-input"
   const tail = useMemo(() => (screen && live ? liveTail(entries, screen.blocks) : null), [screen, live, entries])
@@ -64,11 +64,11 @@ export function useLiveChat(o: {
     }
     return out
   }, [tail, transcript])
-  if (sdk && engineTab) {
-    const texts = [unsettled(sdk, entries), sdk.text].filter((text) => text !== "")
+  if (headless && engineTab) {
+    const texts = [unsettled(headless, entries), headless.text].filter((text) => text !== "")
     return {
-      live: sdk.working || sdk.ask !== null,
-      screen: texts.length > 0 ? sdk : null,
+      live: headless.working || headless.ask !== null,
+      screen: headless,
       from: null,
       thread: (
         <>
@@ -84,21 +84,21 @@ export function useLiveChat(o: {
             blocks={NO_BLOCKS}
             details={details}
             menu={
-              sdk.ask && {
-                title: sdk.ask.title,
-                body: sdk.ask.body,
-                options: sdk.ask.options.map((option) => ({ ...option, keys: option.key })),
+              headless.ask && {
+                title: headless.ask.title,
+                body: headless.ask.body,
+                options: headless.ask.options.map((option) => ({ ...option, keys: option.key })),
               }
             }
             onAnswer={(key) =>
               void model.client
-                .request("live.control", { taskId: task.id, tabId: engineTab, op: "answer", id: sdk.ask?.id, key })
+                .request("live.control", { taskId: task.id, tabId: engineTab, op: "answer", id: headless.ask?.id, key })
                 .catch((e) => toast(String(e), "error"))
             }
           />
         </>
       ),
-      status: sdk.working && !sdk.ask && <LiveStatus text={sdk.tool || t("bots.thinking")} />,
+      status: headless.working && !headless.ask && <LiveStatus text={headless.tool || t("bots.thinking")} />,
     }
   }
   return {
