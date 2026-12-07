@@ -2,11 +2,12 @@ import { en as tasksEn, zh as tasksZh } from "@sma1lboy/rove-core/i18n/messages/
 import type { MouseEvent } from "react"
 import { memo, useCallback, useContext, useLayoutEffect, useMemo, useRef } from "react"
 import type { TaskRow, TasksPayload } from "rove-bridge/protocol"
+import { openNewBot } from "./bots-dialog.tsx"
 import { isBot, openAsks } from "./bots.ts"
 import { useEngineIcons } from "./engine-icons.ts"
 import { t, useLocale } from "./i18n/index.ts"
 import { LaunchRows, useLaunches } from "./launches.tsx"
-import { enterWorkspace, openPage } from "./layout.ts"
+import { enterWorkspace } from "./layout.ts"
 import { InboxDialog, openSettings as openSettingsPage } from "./lazy-views.tsx"
 import { rowCloud, useMachines } from "./machines-view.tsx"
 import type { AppModel } from "./model.ts"
@@ -187,7 +188,7 @@ export const RailView = memo(function RailView({ model, narrow }: { model: AppMo
     const next: RowHandlers = {
       onNewTask: () => {
         const row = latestRef.current.rowsById.get(rowId)
-        if (row?.id === `project:${BOTS_KEY}`) openPage("bots")
+        if (row?.id === `project:${BOTS_KEY}`) openNewBot(latestRef.current.model)
         else if (row?.kind === "project" && !row.noProject) startNewTask(row.repo, row.machine)
       },
       onToggleFold: () => {

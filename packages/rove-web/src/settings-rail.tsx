@@ -46,7 +46,6 @@ function backLabel(openPage: PageId | null): string {
     compare: t("compare.title"),
     update: t("rail.update"),
     worktrees: t("settings.general.groupFiles"),
-    bots: t("bots.manager"),
   }
   return t("settings.backTo", { page: name[openPage] })
 }

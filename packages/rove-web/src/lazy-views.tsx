@@ -24,7 +24,6 @@ export const CompareView = lazy(() => loadPages().then((m) => ({ default: m.Comp
 export const IssuesView = lazy(() => loadPages().then((m) => ({ default: m.IssuesView })))
 export const KanbanView = lazy(() => loadPages().then((m) => ({ default: m.KanbanView })))
 export const ModsView = lazy(() => loadPages().then((m) => ({ default: m.ModsView })))
-export const BotsView = lazy(() => loadPages().then((m) => ({ default: m.BotsView })))
 export const RoutinesView = lazy(() => loadPages().then((m) => ({ default: m.RoutinesView })))
 export const SessionsView = lazy(() => loadPages().then((m) => ({ default: m.SessionsView })))
 export const UpdateView = lazy(() => loadPages().then((m) => ({ default: m.UpdateView })))

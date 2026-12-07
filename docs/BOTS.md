@@ -6,11 +6,11 @@ Use one for the work that is not a single coding task: "what is waiting on me to
 
 ## Make one
 
-In Rove on the web, **Bots** in the side list (or the **+** on the Bots group) opens the Bots page. Type a name and press Add bot. Rove opens the new bot's session and the bot speaks first: it says hello and asks what you most want its help with. Pick an answer, or type your own, and it writes that into its `SOUL.md`. The page also lists the bots you have and offers the **Rove** bot.
+In Rove on the web, **Bots** in the side list (or the **+** on the Bots group) opens the New bot dialog. Type a name and press Create. Rove opens the new bot's session and the bot speaks first: it says hello and asks what you most want its help with. Pick an answer, or type your own, and it writes that into its `SOUL.md`. The dialog also offers the **Rove** bot until you have added it.
 
 The **Rove** bot is a ready-made one for Rove itself. Ask it what your sessions are doing, have it start one, set up a routine or connect a chat app, or ask how something in Rove works; it does these with `rove api` and tells you what it did. It is a good first bot if you are new to Rove.
 
-Adding a bot needs Claude Code installed on the machine. Without it the page says so and makes nothing.
+Adding a bot needs Claude Code installed on the machine. Without it the dialog says so and makes nothing.
 
 From a shell:
 

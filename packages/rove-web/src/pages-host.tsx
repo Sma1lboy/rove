@@ -11,10 +11,10 @@ import {
   type Icon as TablerIcon,
 } from "@tabler/icons-react"
 import { Suspense, memo } from "react"
+import { openNewBot } from "./bots-dialog.tsx"
 import { t } from "./i18n/index.ts"
 import { openConnectors, openPage } from "./layout.ts"
 import {
-  BotsView,
   CompareView,
   ConnectorsView,
   IssuesView,
@@ -100,13 +100,12 @@ export function usePageNav(
 
 export const PageNav = memo(function PageNav({ model }: { model: AppModel }) {
   const items = usePageNav(model)
-  const open = useStore(page)
   return (
     <div className={RAIL_NAV}>
       <RailNavRow plus icon={IconEdit} onSelect={() => startNewTask()}>
         {t("rail.newTask")}
       </RailNavRow>
-      <RailNavRow icon={IconRobot} active={open === "bots"} onSelect={() => openPage("bots")}>
+      <RailNavRow icon={IconRobot} onSelect={() => openNewBot(model)}>
         {t("bots.manager")}
       </RailNavRow>
       {items.map((item) => (
@@ -135,8 +134,6 @@ export function PagesHost({ model, page: current }: { model: AppModel; page: Pag
       <CompareView model={model} />
     ) : current === "usage" ? (
       <UsageView model={model} />
-    ) : current === "bots" ? (
-      <BotsView model={model} />
     ) : current === "sessions" ? (
       <SessionsView model={model} />
     ) : current === "update" ? (
