@@ -152,7 +152,9 @@ export function UsageView({ model }: { model: AppModel }) {
     payload?.tasks.find((task) => task.id === taskId) ?? payload?.archived?.find((task) => task.id === taskId)
   const titleOf = (taskId: string) => findTask(taskId)?.label ?? t("usage.removedTask")
 
-  const quotaBlock = quota.kind === "ready" && quota.value.usage && <Quota usage={quota.value.usage} nameOf={nameOf} />
+  const quotaBlock = quota.kind === "ready" && quota.value.usage && (
+    <Quota model={model} usage={quota.value.usage} nameOf={nameOf} />
+  )
 
   const body = () => {
     if (turns.kind === "loading") return <p className={`m-0 ${USG_DIM}`}>{t("usage.loading")}</p>

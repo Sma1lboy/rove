@@ -52,6 +52,7 @@ export interface Prefs {
   readonly worktreeCustom: string
   readonly shell: string
   readonly tabStrip: "always" | "multipleOnly" | "never"
+  readonly usageShow: "used" | "left"
   readonly prefixTap: "local" | "guide"
   readonly remoteProjects: boolean
   readonly autoStatus: boolean
@@ -162,6 +163,7 @@ const DEFAULTS: Prefs = {
   worktreeCustom: "",
   shell: "",
   tabStrip: "never",
+  usageShow: "used",
   prefixTap: "local",
   remoteProjects: false,
   autoStatus: false,
