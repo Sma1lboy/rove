@@ -12,6 +12,8 @@ const CLI = `${ROVE_PRODUCT_NAME} bot`
 const USAGE = `Usage:
   ${CLI} create NAME [--id ID] [--engine ENGINE] [--no-hello] [--json]
                                       make the bot, open its session and have it greet you
+  ${CLI} install URL|PATH [--id ID] [--engine ENGINE] [--no-hello] [--json]
+                                      the same, from a bot package: JSON { name, id?, prompt? }
   ${CLI} list [--json]
   ${CLI} show ID [--json]
   ${CLI} open ID [--json]             make sure the bot has its pinned session; prints the task id
@@ -58,14 +60,14 @@ export async function runBotSubcommand(argv: readonly string[]): Promise<void> {
       },
     })
     const [arg] = positionals
-    if (verb === "create") {
-      if (!arg) throw new UsageError("create needs a NAME")
+    if (verb === "create" || verb === "install") {
+      if (!arg) throw new UsageError(verb === "create" ? "create needs a NAME" : "install needs a URL or a path")
       const session = await openDaemonSession()
       try {
         const made = (await invokeVerb(
           "bot-create",
           [
-            "--name",
+            verb === "create" ? "--name" : "--from",
             arg,
             ...(values.id ? ["--id", values.id] : []),
             ...(values.engine ? ["--engine", values.engine] : []),

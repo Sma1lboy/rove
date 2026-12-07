@@ -24,6 +24,24 @@ rove bot create "Butler"
 
 An agent or a script does the same with `rove api bot-create --name "Butler"`, which returns `{ bot, home, taskId, created, greeted }`. `--prompt TEXT` says what the bot is for, `--hello TEXT` replaces the first message, and `--template rove` adds the Rove bot. `rove api bots` lists the bots on the machine.
 
+## Install one from a package
+
+A bot package is one JSON file that says what a bot is:
+
+```json
+{ "name": "Scout", "id": "scout", "prompt": "Each morning, tell me which of my pull requests need me." }
+```
+
+```bash
+rove bot install https://example.com/scout.json
+```
+
+`install` reads the file over https, or from a path on disk, and then does what `create` does: home, session, first message. `prompt` goes into the bot's `SOUL.md` under "What I am for"; `id` is optional. Other keys are ignored, so a package can also carry a description or an avatar for a page that lists it. `rove api bot-create --from <address>` is the same for an agent or a script.
+
+A package tells an agent what to do on your machine, and a new bot starts in Bypass permissions. Read the `prompt` before you install a package someone else wrote.
+
+To bring over an assistant you set up in another product, paste its instructions into the `prompt` of a package and install that.
+
 Talk to it from the session's tab in Rove, or from a shell:
 
 ```bash

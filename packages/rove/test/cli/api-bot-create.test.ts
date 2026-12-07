@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync } from "node:fs"
+import { mkdtempSync, readFileSync, rmSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { invokeVerb } from "@sma1lboy/rove-api/cli/api-cmd.ts"
@@ -82,3 +82,22 @@ it("a bot from the old claude-sdk engines keeps its session and moves to headles
 function never(): never {
   throw new Error("missing")
 }
+
+it("--from installs a bot package, and a package of the wrong shape is refused", async () => {
+  botDeps.read = async (src) =>
+    src.endsWith("ok.json") ? JSON.stringify({ name: "Scout", id: "scout", prompt: "Watch my pull requests." }) : "[1]"
+  expect(await invokeVerb("bot-create", ["--from", "https://example.test/ok.json"], { client })).toMatchObject({
+    bot: { id: "scout", name: "Scout" },
+    greeted: true,
+  })
+  expect(readFileSync(join(botHome("scout"), "SOUL.md"), "utf8")).toContain("Watch my pull requests.")
+  await expect(invokeVerb("bot-create", ["--from", "https://example.test/bad.json"], { client })).rejects.toMatchObject(
+    {
+      code: "BAD_BOT_PACKAGE",
+    },
+  )
+  Object.assign(botDeps, { read: real.read })
+  await expect(invokeVerb("bot-create", ["--from", "http://example.test/x.json"], { client })).rejects.toMatchObject({
+    code: "BAD_BOT_PACKAGE",
+  })
+})
