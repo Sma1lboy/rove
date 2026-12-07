@@ -5,6 +5,7 @@ import type { AppModel } from "./model.ts"
 import { ownFileBrief, roveApiBrief } from "./rove-api-brief.ts"
 import { useStore } from "./store.ts"
 import type { Entry, Notice, ToolLine } from "./transcript-data.ts"
+import { Mark } from "./ui/glyph.tsx"
 import * as s from "./ui/transcript.ts"
 
 export interface TranscriptShow {
@@ -92,19 +93,22 @@ export function NoticeRow({ entry, flash, when }: { entry: Entry; flash: boolean
       data-tp-part="notice"
       data-status={notice.status}
     >
-      <summary className={s.CHAT_NOTICE_HEAD}>
-        <span className={s.CHAT_NOTICE_KIND}>{kind}</span>
+      <summary className={s.CHAT_FOLD_SUMMARY}>
+        <Mark is="fold" className={s.CHAT_FOLD_CHEVRON} />
+        <span className="flex-none">{kind}</span>
         {notice.status && <span className={s.chatNoticeStatus(notice.status)}>{notice.status}</span>}
-        <span className={s.CHAT_NOTICE_TEXT}>{notice.summary}</span>
-        <span className={s.CHAT_WHEN}>{when}</span>
+        <span className={s.CHAT_TOOL_TEXT}>{notice.summary}</span>
+        <span className="flex-none">{when}</span>
       </summary>
-      {notice.rove ? (
-        <div className={s.CHAT_NOTICE_BODY}>
-          <MarkdownView source={notice.details} />
-        </div>
-      ) : (
-        <pre className={s.CHAT_TOOL_FULL}>{notice.details}</pre>
-      )}
+      <div className={s.CHAT_FOLD_BODY}>
+        {notice.rove ? (
+          <div className={s.CHAT_NOTICE_BODY}>
+            <MarkdownView source={notice.details} />
+          </div>
+        ) : (
+          <pre className={s.CHAT_TOOL_FULL}>{notice.details}</pre>
+        )}
+      </div>
     </details>
   )
 }
