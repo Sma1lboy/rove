@@ -1,4 +1,5 @@
 import { cn } from "./cn.ts"
+import { EASE_COLORS } from "./motion.tsx"
 
 export function Tabs<Id extends string>({
   tabs,
@@ -36,6 +37,7 @@ export function Tabs<Id extends string>({
             key={tab.id}
             aria-selected={on}
             className={cn(
+              EASE_COLORS,
               full
                 ? "min-h-9 flex-1 rounded-[7px] px-2 py-1.5 font-sans text-body font-medium"
                 : "relative rounded-sm px-2.5 py-0.75 font-mono text-meta font-semibold touch:after:absolute touch:after:content-[''] touch:after:-inset-x-0.5 touch:after:-top-2 touch:after:-bottom-1.5",
