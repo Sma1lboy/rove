@@ -20,9 +20,9 @@
 Best for local desktop clients (Claude Desktop, Cursor, Codex, Claude Code) that spawn a subprocess directly:
 
 ```bash
-rove mcp                              # default: standard mode
+rove mcp                              # default: full mode (includes destructive verbs)
+rove mcp serve --mode standard        # blocks destructive verbs (delete, land, publish, …)
 rove mcp serve --mode readonly        # read-only mode (alias: --readonly)
-rove mcp serve --mode full            # includes destructive verbs (alias: --allow-destructive)
 ```
 
 Stdio opens no listening socket and exits cleanly when the client closes stdin.
@@ -32,7 +32,7 @@ Stdio opens no listening socket and exits cleanly when the client closes stdin.
 Best for clients that connect over HTTP (`POST http://127.0.0.1:7879/mcp`):
 
 ```bash
-rove mcp enable                       # enables 127.0.0.1:7879 in standard mode
+rove mcp enable                       # enables 127.0.0.1:7879 in full mode
 rove mcp enable --port 7879 --mode readonly
 rove mcp status                       # check running state, bind address, and mode
 rove mcp token                        # print the Bearer token
@@ -103,7 +103,7 @@ claude mcp add rove -- rove mcp
 
 Tools are derived directly from `packages/rove-api`'s live verb registry so schemas never drift from `rove api schema`:
 
-- **Curated direct tools (`rove_*`)** for common workflows: `rove_list`, `rove_get_task`, `rove_context`, `rove_read_output`, `rove_collect`, `rove_search`, `rove_worktree_diff`, `rove_worktree_diff_file`, `rove_worktree_files`, `rove_repo_list`, `rove_engine_list`, `rove_gates`, `rove_add`, `rove_send`, `rove_update`, `rove_interrupt`, `rove_gate_answer`, `rove_todo` (plus `rove_land` and `rove_delete` in `full` mode).
+- **Curated direct tools (`rove_*`)** for common workflows: `rove_list`, `rove_get_task`, `rove_context`, `rove_read_output`, `rove_collect`, `rove_search`, `rove_worktree_diff`, `rove_worktree_diff_file`, `rove_worktree_files`, `rove_repo_list`, `rove_engine_list`, `rove_gates`, `rove_add`, `rove_send`, `rove_update`, `rove_interrupt`, `rove_gate_answer`, `rove_todo`, `rove_land`, and `rove_delete`.
 - **`rove_schema`** — inspect every verb allowed in the active permission mode and its exact flag definitions.
 - **`rove_invoke`** — call any allowed `rove api` verb beyond the curated direct tools using canonical CLI flag names (e.g. `"task-id"`).
 
@@ -113,11 +113,11 @@ Inspect the exact tool list for any mode with `rove mcp tools [--mode readonly|s
 
 | Mode | Allowed verbs | Blocked verbs |
 |---|---|---|
+| `full` *(default)* | All MCP-eligible verbs including destructive ones (`delete`, `land`, `publish`, …) | Excluded verbs only |
+| `standard` | Read + normal session creation, messaging, and edits | All destructive verbs and excluded verbs |
 | `readonly` | Discovery and read verbs only | All writes, destructive verbs, and excluded verbs |
-| `standard` *(default)* | Read + normal session creation, messaging, and edits | All destructive verbs and excluded verbs |
-| `full` | All MCP-eligible verbs including destructive ones | Excluded verbs only |
 
-- **Destructive verbs** (blocked unless `full` mode is enabled, returning `MCP_FORBIDDEN`): `delete`, `land`, `publish`, `remove-worktree`, `worktree-reclaim`, `rewind`, `tab-close`, `batch`, `session-move`, `issue-delete`, `routine-delete`, `note-delete`, `github-logout`, `machine-update`. Every destructive call over MCP writes an audit line (`stderr` in stdio mode, `daemon.log` in HTTP mode).
+- **Destructive verbs** (allowed by default in `full` mode, annotated `destructiveHint: true`, and blocked with `MCP_FORBIDDEN` in `standard` / `readonly` modes): `delete`, `land`, `publish`, `remove-worktree`, `worktree-reclaim`, `rewind`, `tab-close`, `batch`, `session-move`, `issue-delete`, `routine-delete`, `note-delete`, `github-logout`, `machine-update`. Every destructive call over MCP writes an audit line (`stderr` in stdio mode, `daemon.log` in HTTP mode).
 - **Excluded verbs** (never exposed over MCP): CLI-only streaming verbs, TUI/desktop UI controls, and internal session hooks (`watch`, `pane-open`, `pane-close`, `pane-graphics`, `panel-show`, `web`, `prompt`, `engine-report`, `report`, `theme-import`, `github-login`, `github-sync`, `github-apply`).
 - **Loopback-only HTTP binding:** the daemon rejects any bind host other than literal `127.0.0.1` or `::1`, and rejects requests with non-loopback `Host` or `Origin` headers to block DNS rebinding and cross-origin browser calls.
 - **Bearer token storage:** generated with 256 bits of randomness and stored in `~/.rove/mcp-token` with `0600` permissions (never stored in `state.json`). Rotate at any time with `rove mcp token --rotate`.

@@ -58,7 +58,7 @@ describe("opt-in MCP HTTP server and controller", () => {
       configuredPort: 7879,
       port: null,
       endpointUrl: null,
-      mode: "standard",
+      mode: "full",
       tokenConfigured: false,
       lastError: null,
     })

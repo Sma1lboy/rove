@@ -2,7 +2,7 @@ import type { McpBindHost, McpMode, McpServerConfig } from "./types.ts"
 
 export const DEFAULT_MCP_HOST: McpBindHost = "127.0.0.1"
 export const DEFAULT_MCP_PORT = 7879
-export const DEFAULT_MCP_MODE: McpMode = "standard"
+export const DEFAULT_MCP_MODE: McpMode = "full"
 
 export const DEFAULT_MCP_CONFIG: McpServerConfig = {
   enabled: false,

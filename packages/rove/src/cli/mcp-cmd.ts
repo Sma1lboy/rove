@@ -56,9 +56,9 @@ function usage(): string {
     "                                   List MCP tools exposed for a permission mode",
     "",
     "Modes:",
+    "  full       All MCP-eligible verbs including destructive ones (delete, land, publish, …; default)",
+    "  standard   Read + normal task/session writes; blocks destructive verbs",
     "  readonly   Discovery and read verbs only (no mutations)",
-    "  standard   Read + normal task/session writes; blocks destructive verbs (default)",
-    "  full       All MCP-eligible verbs including destructive ones (delete, land, publish, …)",
     "",
   ].join("\n")
 }

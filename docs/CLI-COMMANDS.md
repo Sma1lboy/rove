@@ -73,7 +73,7 @@ rove gateway reset-cooldown [id]
 Opt-in MCP server that exposes `rove api` to external clients without shell access ([MCP server](./MCP.md)):
 
 ```bash
-rove mcp                                                       # run stdio MCP server (standard mode)
+rove mcp                                                       # run stdio MCP server (full mode)
 rove mcp serve [--mode readonly|standard|full] [--readonly] [--allow-destructive]
 rove mcp status [--json]
 rove mcp enable [--port 7879] [--host 127.0.0.1] [--mode readonly|standard|full]

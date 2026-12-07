@@ -80,12 +80,12 @@ function clientJsonSnippet(status: McpStatus, token: string | null): string {
       2,
     )
   }
-  const args = status.mode === "standard" ? ["mcp"] : ["mcp", "serve", "--mode", status.mode]
+  const args = status.mode === "full" ? ["mcp"] : ["mcp", "serve", "--mode", status.mode]
   return JSON.stringify({ mcpServers: { rove: { command: "rove", args } } }, null, 2)
 }
 
 function stdioCommand(mode: McpMode): string {
-  return mode === "standard" ? "rove mcp" : `rove mcp serve --mode ${mode}`
+  return mode === "full" ? "rove mcp" : `rove mcp serve --mode ${mode}`
 }
 
 export function McpConnector({ model }: { model: AppModel }) {
@@ -155,9 +155,9 @@ export function McpConnector({ model }: { model: AppModel }) {
   }
 
   const modePicks = [
-    { value: "readonly", label: c("mcpModeReadonly") },
-    { value: "standard", label: c("mcpModeStandard") },
     { value: "full", label: c("mcpModeFull") },
+    { value: "standard", label: c("mcpModeStandard") },
+    { value: "readonly", label: c("mcpModeReadonly") },
   ]
 
   const badge = !status

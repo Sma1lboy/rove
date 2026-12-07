@@ -116,7 +116,7 @@ export function mcpPolicyDenialReason(verb: VerbSpec, mode: McpMode): string | n
     return `verb "${verb.name}" is blocked in readonly MCP mode (enable standard or full mode to allow writes)`
   }
   if (mode === "standard" && tier === "destructive") {
-    return `destructive verb "${verb.name}" is blocked in standard MCP mode (enable full mode or pass --allow-destructive)`
+    return `destructive verb "${verb.name}" is blocked in standard MCP mode (switch to full mode to allow destructive verbs)`
   }
   return null
 }

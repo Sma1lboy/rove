@@ -74,9 +74,9 @@ describe("rove mcp CLI", () => {
 
     expect((await cli.run([])).exitCode).toBeNull()
     expect((await cli.run(["--readonly"])).exitCode).toBeNull()
+    expect((await cli.run(["serve", "--mode", "standard"])).exitCode).toBeNull()
     expect((await cli.run(["serve", "--allow-destructive"])).exitCode).toBeNull()
-    expect((await cli.run(["serve", "--mode", "readonly"])).exitCode).toBeNull()
-    expect(served).toEqual(["standard", "readonly", "full", "readonly"])
+    expect(served).toEqual(["full", "readonly", "standard", "full"])
 
     expect((await cli.run(["serve", "--readonly", "--allow-destructive"])).exitCode).toBe(2)
     expect((await cli.run(["enable", "--host", "0.0.0.0"])).exitCode).toBe(2)
@@ -88,7 +88,7 @@ describe("rove mcp CLI", () => {
 
     const initial = await cli.run(["status", "--json"])
     expect(initial.exitCode).toBeNull()
-    expect(JSON.parse(initial.out)).toMatchObject({ enabled: false, running: false, mode: "standard" })
+    expect(JSON.parse(initial.out)).toMatchObject({ enabled: false, running: false, mode: "full" })
 
     const enabled = await cli.run(["enable", "--port", "7890", "--mode", "readonly"])
     expect(enabled.exitCode).toBeNull()

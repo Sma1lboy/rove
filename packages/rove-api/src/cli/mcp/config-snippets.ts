@@ -21,7 +21,7 @@ export interface McpSnippetInput {
 }
 
 function stdioArgs(mode: McpMode): string[] {
-  return mode === "standard" ? ["mcp"] : ["mcp", "serve", "--mode", mode]
+  return mode === "full" ? ["mcp"] : ["mcp", "serve", "--mode", mode]
 }
 
 export function renderMcpClientConfig(input: McpSnippetInput): string {
