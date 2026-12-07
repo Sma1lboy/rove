@@ -70,21 +70,21 @@ function buildMacGhostty(): string[] {
   return built
 }
 
-function buildMacDisclaim(): string | null {
+function buildMacHelper(name: string, source: string, flags: readonly string[] = []): string | null {
   if (process.platform !== "darwin") return null
   const root = resolve(import.meta.dir, "..")
-  const source = resolve(root, "macos", "rove-disclaim.c")
-  const out = resolve(root, "dist", "bin", "rove-disclaim")
+  const out = resolve(root, "dist", "bin", name)
   mkdirSync(dirname(out), { recursive: true })
-  const common = ["-mmacosx-version-min=11.0", "-O2", "-Wall", "-Wextra", "-Werror", "-o", out, source]
+  const src = resolve(root, "macos", source)
+  const common = ["-mmacosx-version-min=11.0", "-O2", "-Wall", "-Wextra", "-Werror", ...flags, "-o", out, src]
   const universal = spawnSync("cc", ["-arch", "arm64", "-arch", "x86_64", ...common], { encoding: "utf8" })
   if (universal.status !== 0) {
     const native = spawnSync("cc", common, { encoding: "utf8" })
     if (native.status !== 0) {
-      console.error(universal.stderr || native.stderr || "failed to compile rove-disclaim")
+      console.error(universal.stderr || native.stderr || `failed to compile ${name}`)
       process.exit(1)
     }
-    console.warn("rove-disclaim: universal build failed; built native architecture only")
+    console.warn(`${name}: universal build failed; built native architecture only`)
   }
   chmodSync(out, 0o755)
   return out
@@ -147,8 +147,18 @@ if (!result.success) {
   process.exit(1)
 }
 const outputs = result.outputs.map((o) => o.path.replace(`${process.cwd()}/`, ""))
-const helper = buildMacDisclaim()
-if (helper) outputs.push(helper.replace(`${process.cwd()}/`, ""))
+for (const helper of [
+  buildMacHelper("rove-disclaim", "rove-disclaim.c"),
+  buildMacHelper("rove-snapshot", "rove-snapshot.m", [
+    "-fobjc-arc",
+    "-framework",
+    "AppKit",
+    "-framework",
+    "ApplicationServices",
+  ]),
+]) {
+  if (helper) outputs.push(helper.replace(`${process.cwd()}/`, ""))
+}
 const keychainAddon = buildMacKeychain()
 if (keychainAddon) outputs.push(keychainAddon.replace(`${process.cwd()}/`, ""))
 for (const native of buildMacGhostty()) outputs.push(native.replace(`${process.cwd()}/`, ""))

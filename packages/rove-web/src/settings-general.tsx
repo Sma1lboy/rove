@@ -1,4 +1,5 @@
 import type { BridgeClient } from "./bridge.ts"
+import { SnapshotGroup } from "./desktop-snapshot.tsx"
 import { hasDesktopTerminal, nativeGhosttyPref, setNativeGhosttyPref } from "./desktop-terminal.ts"
 import { t } from "./i18n/index.ts"
 import type { AppModel } from "./model.ts"
@@ -96,6 +97,7 @@ export function GeneralSection({ model }: { model: AppModel }) {
         />
         {hasDesktopTerminal() && <NativeTerminalRow />}
       </Group>
+      <SnapshotGroup />
     </>
   )
 }

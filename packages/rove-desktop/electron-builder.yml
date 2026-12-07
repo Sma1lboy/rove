@@ -25,6 +25,8 @@ mac:
   extraResources:
     - from: dist/bin/rove-disclaim
       to: rove-disclaim
+    - from: dist/bin/rove-snapshot
+      to: rove-snapshot
     # main.ts loads the native terminal from Resources/native; a dylib cannot be dlopened from inside the asar.
     - from: dist/native
       to: native

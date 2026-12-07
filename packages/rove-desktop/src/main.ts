@@ -17,6 +17,7 @@ import { openLog, watchMemory, writeLog } from "./memory-log"
 import { type MenuKeys, chordSet, cleanKeys, commandItem, menuTemplate, pageOwns } from "./menu-keys"
 import { findUpdate } from "./self-update"
 import { type Setup, openSetup } from "./setup"
+import { watchSnapshots } from "./snapshot"
 
 const APP_NAME = "Rove"
 const PAPER = "#141413"
@@ -455,6 +456,7 @@ if (!app.requestSingleInstanceLock()) {
 } else {
   app.on("second-instance", showWindow)
   watchFolders({ window: () => win, fromPage, show: showWindow })
+  let stopSnapshots = () => {}
   app.on("child-process-gone", (_event, gone) => writeLog(`gone: ${gone.type} ${gone.reason} exit=${gone.exitCode}`))
   app.setName(APP_NAME)
   app.setAboutPanelOptions({ applicationName: APP_NAME, applicationVersion: app.getVersion() })
@@ -466,6 +468,7 @@ if (!app.requestSingleInstanceLock()) {
     buildMenu()
     watchMenuKeys()
     watchComputers({ window: () => win, home: () => bridge?.url, fromPage, log })
+    stopSnapshots = watchSnapshots({ window: () => win, fromPage, show: showWindow, log })
     app.dock?.setMenu(Menu.buildFromTemplate([commandItem("New Session", "task.new.global", {}, runCommand)]))
     startOnce()
     watchMemory(
@@ -485,6 +488,7 @@ if (!app.requestSingleInstanceLock()) {
   })
   app.on("before-quit", () => {
     quitting = true
+    stopSnapshots()
     ghosttyManager.dispose()
     browserManager.dispose()
     void browserIpc?.close()

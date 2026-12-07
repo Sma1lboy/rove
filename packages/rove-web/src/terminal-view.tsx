@@ -190,6 +190,7 @@ function WebTerminal(props: TerminalViewProps) {
       stream,
       focus: () => term.focus(),
       input: (data: string) => term.input(data, true),
+      paste: (text: string) => term.paste(text),
       reattach: () => handle.reattach(),
       scrollPages: (direction: 1 | -1) => handle.scrollLines(direction * SCROLL_PAGE_LINES),
       hasSelection: () => term.hasSelection(),

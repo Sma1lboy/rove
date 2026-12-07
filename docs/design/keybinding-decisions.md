@@ -1171,3 +1171,9 @@ The owner asked for every remaining terminal-style operation in the desktop app 
 - **`/` with the web diff view focused moves the cursor into its search field**, as `/` already searches the Files pane and Settings. It is scoped to the focused diff view, so it never reaches a terminal or a global chord.
 - **In the field, `enter` / `shift+enter` go to the next / previous match and `esc` clears the search and returns focus to the diff.** These keys stay inside the text field.
 - Waiting on owner sign-off.
+
+## SnapShot: both Shift keys capture a window, from any app (2026-12-06, owner decision)
+
+- **Pressing the left and right Shift together captures the frontmost window into Rove**, in Rove Desktop on macOS only, when SnapShot is turned on in Settings (off by default). The owner picked this over a double-tap of Shift (clashes with JetBrains' Search Everywhere) and a `ctrl+alt+cmd` chord.
+- **Settings can switch the pair to Control, Option or Command**; no other chord can be recorded.
+- **Typing never triggers it**: a pair held while other keys went down, as when rolling Shifts over capitals, is ignored.
