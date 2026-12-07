@@ -3,7 +3,7 @@
 .hero-cta-wrap{display:flex;flex-direction:column;align-items:center;gap:12px}
 .hero-cta-wrap .desk{margin-top:0;gap:16px}
 .desk-dl{
-  background:var(--ink);color:var(--paper);border-color:var(--ink);
+  background:var(--ink-2);color:var(--paper);border-color:var(--ink-2);
   font-weight:500;padding:11px 22px;border-radius:999px;
   transition:transform .18s var(--ease),background .18s var(--ease),border-color .18s var(--ease),box-shadow .18s var(--ease);
 }

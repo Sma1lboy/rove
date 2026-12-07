@@ -193,6 +193,7 @@ select{
 /* The tabs sit over the backdrop, so an unpressed one carries the page's paper. */
 .scenes button{position:relative}
 .scenes button[aria-pressed="false"]{background:var(--paper)}
+.scenes button[aria-pressed="true"]{background:var(--paper-2);color:var(--ink);border-color:var(--ink-3)}
 .scenes button[aria-pressed="true"]::after{content:"";position:absolute;left:0;right:0;bottom:0;height:2px;background:var(--accent);transform-origin:left;transform:scaleX(var(--p,0))}
 .get-req{margin:0 0 12px;max-width:80ch}
 .hero-c h1,.hero-c .lede,.hero-c .install-wrap{margin-left:auto;margin-right:auto}
