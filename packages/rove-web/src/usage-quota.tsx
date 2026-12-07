@@ -20,6 +20,9 @@ import {
   USG_CELL,
   USG_CELLS,
   USG_FAINT,
+  USG_FOLD_BODY,
+  USG_FOLD_OPEN,
+  USG_FOLD_SHUT,
   USG_HEAD,
   USG_LIVE,
   USG_NAME,
@@ -30,6 +33,7 @@ import {
   USG_ROW_NAME_TIGHT,
   USG_ROW_OPEN,
   USG_SPENT,
+  USG_SWAP,
   USG_WINDOW,
   USG_WINDOW_RESET,
   usgWindows,
@@ -201,7 +205,10 @@ function Card({
               <Button variant="row" className={USG_ROW_OPEN} aria-expanded={open} onClick={() => flip(account.id)}>
                 <span className={tight ? USG_ROW_NAME_TIGHT : USG_ROW_NAME}>
                   <Chevron right={!open} className={USG_FAINT} />
-                  <span className={`${USG_NAME} ${row === lead ? "text-ink" : ""}`}>
+                  <span
+                    key={String(masked)}
+                    className={`${USG_NAME} ${account.label ? USG_SWAP : ""} ${row === lead ? "text-ink" : ""}`}
+                  >
                     {account.label
                       ? masked
                         ? maskName(account.label)
@@ -217,7 +224,7 @@ function Card({
                   </span>
                 </span>
                 {!open && (
-                  <span className={USG_CELLS}>
+                  <span className={`${USG_CELLS} animate-fade-in motion-reduce:animate-none`}>
                     {labels
                       .map((label) => ({ label, view: account.windows.find((w) => w.label === label) }))
                       .filter((cell, i, all) => cell.view || all.slice(0, i).some((before) => before.view))
@@ -227,7 +234,11 @@ function Card({
                   </span>
                 )}
               </Button>
-              {open && <Windows row={row} now={now} inset />}
+              <div className={open ? USG_FOLD_OPEN : USG_FOLD_SHUT} inert={!open}>
+                <div className={USG_FOLD_BODY}>
+                  <Windows row={row} now={now} inset />
+                </div>
+              </div>
             </div>
           )
         })}
@@ -297,7 +308,9 @@ export function Quota({
             title={t("usage.maskNames")}
             onClick={() => setMasked(!masked)}
           >
-            {masked ? <IconEyeOff aria-hidden="true" /> : <IconEye aria-hidden="true" />}
+            <span key={String(masked)} className={`grid ${USG_SWAP}`}>
+              {masked ? <IconEyeOff aria-hidden="true" /> : <IconEye aria-hidden="true" />}
+            </span>
           </Button>
         </span>
       </div>
