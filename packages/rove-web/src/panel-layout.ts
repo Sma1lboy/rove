@@ -36,17 +36,9 @@ export const PANEL_MIN_PX = 280
 const PANEL_WIDTH_KEY = "rove.web.panelWidth"
 const PANEL_OPEN_KEY = "rove.web.panelOpen"
 
-export const panelWidth = createStore<number | null>(
-  (() => {
-    const raw = Number(localStorage.getItem(PANEL_WIDTH_KEY))
-    return Number.isFinite(raw) && raw > 0 ? raw : null
-  })(),
-)
-panelWidth.subscribe(() => {
-  const width = panelWidth.get()
-  if (width === null) localStorage.removeItem(PANEL_WIDTH_KEY)
-  else localStorage.setItem(PANEL_WIDTH_KEY, String(Math.round(width)))
-})
+export const PANEL_BOT_PX = 380
+localStorage.removeItem(PANEL_WIDTH_KEY)
+export const panelWidth = createStore<number | null>(null)
 panelWidth.subscribe(slideLayout)
 
 export const panelOpen = createStore<boolean>(localStorage.getItem(PANEL_OPEN_KEY) === "1")

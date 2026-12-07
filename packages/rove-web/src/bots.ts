@@ -69,6 +69,7 @@ export function loadBotFace(model: AppModel, taskId: string): Promise<void> {
 }
 
 const ROVE_HOME = /(^|[\\/]bots[\\/])rove$/
+export const isRoveBot = (task: Pick<TaskRow, "repo">): boolean => ROVE_HOME.test(task.repo)
 
 export const BOT_WAKE = "[wake] "
 const BOT_CHECKIN = "[check-in] "
