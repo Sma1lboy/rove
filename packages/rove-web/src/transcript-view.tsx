@@ -4,6 +4,7 @@ import type { TaskRow } from "rove-bridge/protocol"
 import { BotHello, flyFromComposer } from "./bot-hello.tsx"
 import { BOT_WAKE, isBot } from "./bots.ts"
 import { replyQuote } from "./chat-picker.ts"
+import { TypedMarkdown, typedFrom } from "./decode-text.tsx"
 import { t, useLocale } from "./i18n/index.ts"
 import { MarkdownView } from "./markdown-view.tsx"
 import type { AppModel } from "./model.ts"
@@ -76,6 +77,9 @@ function EntryView(props: {
   })
   const said = useMemo(() => splitImageRefs(entry.text), [entry.text])
   const fresh = useRef(entry.role === "user" && Date.now() - Date.parse(entry.at) < 6000).current
+  const typing = useRef(
+    entry.role === "assistant" && (typedFrom(said.text) ?? said.text.length) < said.text.length,
+  ).current
   const images = [...new Set([...said.images, ...(entry.images ?? [])])]
   const shots = [...new Set(entry.tools.flatMap((tool) => props.toolImages.get(tool.callId) ?? []))]
   const bad = entry.tools.filter((tool) => props.failed.has(tool.callId)).length
@@ -126,7 +130,7 @@ function EntryView(props: {
         >
           {said.text !== "" && (
             <div data-tp-part="entry-text">
-              <MarkdownView source={said.text} />
+              {typing ? <TypedMarkdown source={said.text} fromStart /> : <MarkdownView source={said.text} />}
             </div>
           )}
           {images.length > 0 && (

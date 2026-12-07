@@ -482,6 +482,33 @@ button:focus-visible {
       background-position: -100% 0;
     }
   }
+  /* A bot's built or single-picture face: one motion per thing it is doing. */
+  --animate-bot-work: bot-work 560ms ease-in-out infinite;
+  --animate-bot-wait: bot-wait 1.6s ease-in-out infinite;
+  --animate-bot-done: bot-done 1.1s ease-in-out infinite;
+  @keyframes bot-work {
+    50% {
+      translate: 0 4%;
+      rotate: -2deg;
+    }
+  }
+  @keyframes bot-wait {
+    0%,
+    100% {
+      rotate: -7deg;
+    }
+    50% {
+      rotate: 7deg;
+    }
+  }
+  @keyframes bot-done {
+    30% {
+      translate: 0 -6%;
+    }
+    60% {
+      translate: 0 0;
+    }
+  }
   --animate-mark-pulse: mark-pulse 1.6s ease-in-out infinite;
   @keyframes mark-pulse {
     50% {

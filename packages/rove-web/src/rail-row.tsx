@@ -6,7 +6,8 @@ import type {
 import type { MouseEvent, ReactNode } from "react"
 import { memo } from "react"
 import type { RowStatus, TabRow, TaskRow } from "rove-bridge/protocol"
-import { botAction, botAvatar, isBot } from "./bots.ts"
+import { BotAvatar } from "./bot-avatar.tsx"
+import { botAction, isBot } from "./bots.ts"
 import { t, useLocale } from "./i18n/index.ts"
 import { CloudMark } from "./machines-view.tsx"
 import { PrChip } from "./pr-chip.tsx"
@@ -228,7 +229,7 @@ function RailRowInner(props: RailRowProps) {
           ))}
         </span>
       )}
-      {bot && <img className={BOT_AVATAR_ROW} src={botAvatar(task, action)} alt="" />}
+      {bot && <BotAvatar task={task} action={action} className={BOT_AVATAR_ROW} />}
       {!bot && markStyle !== "dots" && (
         <EngineIcon
           icon={props.engineIcon}

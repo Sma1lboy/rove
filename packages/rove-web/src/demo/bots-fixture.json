@@ -571,6 +571,23 @@
           "MEMORY.md": ""
         }
       }
+    },
+    "bots.avatar": {
+      "$by": "taskId",
+      "B-ALFRED": {
+        "images": {},
+        "look": {
+          "hair": "curly",
+          "color": "#7a5ad6",
+          "acc": ["headphones"]
+        }
+      },
+      "B-MOMO": {
+        "images": {}
+      }
+    },
+    "bots.engines": {
+      "engines": ["claude", "codex"]
     }
   }
 }
