@@ -9,11 +9,19 @@ import type { AppModel } from "./model.ts"
 import { useEngineTab } from "./screen-chat.ts"
 import { useStore } from "./store.ts"
 import { appendQuote, draftKey } from "./term-drafts.ts"
-import { type Entry, entryCopyText, foldToolRuns, hitIsOlder, locateHit, splitImageRefs } from "./transcript-data.ts"
+import {
+  EMPTY,
+  type Entry,
+  entryCopyText,
+  foldToolRuns,
+  hitIsOlder,
+  locateHit,
+  splitImageRefs,
+} from "./transcript-data.ts"
 import { transcriptTarget } from "./transcript-focus.ts"
 import { ImageRef } from "./transcript-image.tsx"
 import { useLiveChat } from "./transcript-live.tsx"
-import { useChatPending, useTranscript } from "./transcript-load.ts"
+import { type TranscriptState, useChatPending, useTranscript } from "./transcript-load.ts"
 import { Thinking, ToolRow, type TranscriptShow } from "./transcript-parts.tsx"
 import { toast } from "./ui.ts"
 import { Button } from "./ui/button.tsx"
@@ -174,6 +182,7 @@ function EntryView(props: {
 }
 
 const PLAIN: TranscriptShow = {}
+const NEW_CHAT: TranscriptState = { kind: "ready", transcript: EMPTY, cursor: null, older: null }
 
 const DAY_GAP_MS = 30 * 60_000
 
@@ -212,7 +221,8 @@ export function TranscriptView({
   const loadedHere = useRef(loader.state.kind === "loading")
   if (loader.state.kind === "loading") loadedHere.current = true
   const arrived = loadedHere.current && loader.state.kind !== "loading"
-  const { state, streaming } = loader
+  const { streaming } = loader
+  const state = loader.state.kind === "terminal" && isBot(task) ? NEW_CHAT : loader.state
   const [flash, setFlash] = useState<number | null>(null)
   const thread = useRef<HTMLDivElement>(null)
   const pinned = useRef(true)

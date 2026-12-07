@@ -1,4 +1,5 @@
-import { ensureBotSession, ensureSdkEngine, sdkEngineForNewBot } from "@sma1lboy/rove-core/bots/session.ts"
+import { botEndpoint, setBotEndpoint } from "@sma1lboy/rove-core/bots/endpoint.ts"
+import { ensureBotSession } from "@sma1lboy/rove-core/bots/session.ts"
 import {
   BOT_FILES,
   ROVE_BOT,
@@ -11,6 +12,7 @@ import {
 } from "@sma1lboy/rove-core/bots/store.ts"
 import { findClaudeBinary } from "@sma1lboy/rove-core/engine/claude-code-local/binary.ts"
 import {
+  CLAUDE_SDK_ENGINE,
   SDK_MODES,
   readSdkLive,
   sdkControlPath,
@@ -62,9 +64,11 @@ export const chatOps: OpTable = {
       const tab = tabId(args)
       if (!readSdkLive(sdkLivePath(task, tab))) throw new BridgeError("NOT_FOUND", "no headless session on this tab")
       const control =
-        oneOf(args, "op", ["answer", "mode"]) === "mode"
-          ? ({ op: "mode", mode: oneOf(args, "mode", SDK_MODES) } as const)
-          : ({ op: "answer", id: text(args, "id", 200), key: text(args, "key", 40) } as const)
+        args.op === "model"
+          ? ({ op: "model", model: text(args, "model", 200) } as const)
+          : oneOf(args, "op", ["answer", "mode"]) === "mode"
+            ? ({ op: "mode", mode: oneOf(args, "mode", SDK_MODES) } as const)
+            : ({ op: "answer", id: text(args, "id", 200), key: text(args, "key", 40) } as const)
       sendSdkControl(sdkControlPath(task, tab), control)
       return {}
     },
@@ -82,8 +86,7 @@ export const chatOps: OpTable = {
           "Claude Code is not installed on this machine. Install it, then add the bot.",
         )
       })
-      ensureSdkEngine()
-      const base = { engine: sdkEngineForNewBot(), cli: ROVE_PRODUCT_NAME }
+      const base = { engine: CLAUDE_SDK_ENGINE, cli: ROVE_PRODUCT_NAME }
       const old = args.template === ROVE_BOT ? getBot(ROVE_BOT) : null
       const bot =
         old ??
@@ -97,12 +100,35 @@ export const chatOps: OpTable = {
     },
   },
 
+  "bots.endpoint": {
+    kind: "read",
+    destructive: false,
+    wraps: "botEndpoint: the address and model headless bots send to, and whether a key is saved",
+    async run() {
+      return botEndpoint()
+    },
+  },
+
+  "bots.endpointSet": {
+    kind: "write",
+    destructive: false,
+    wraps: "setBotEndpoint: state.json bots.baseUrl and bots.model, and the key in the secrets file",
+    async run(args) {
+      const field = (name: string) =>
+        typeof args[name] === "string" ? (args[name] as string).slice(0, 2000) : undefined
+      try {
+        return setBotEndpoint({ baseUrl: field("baseUrl"), model: field("model"), token: field("token") })
+      } catch (err) {
+        throw new BridgeError("BAD_ARGS", err instanceof Error ? err.message : String(err))
+      }
+    },
+  },
+
   "bots.files": {
     kind: "read",
     destructive: false,
     wraps: "readBotFile: SOUL.md and MEMORY.md of the bot whose pinned session is the task",
     async run(args) {
-      ensureSdkEngine()
       const bot = botOf(args)
       return { files: Object.fromEntries(BOT_FILES.map((file) => [file, readBotFile(bot, file)])) }
     },

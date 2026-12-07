@@ -1,11 +1,15 @@
 import { IconCpu } from "@tabler/icons-react"
 import { useEffect, useState } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
+import { isBot } from "./bots.ts"
 import { type PickerEngine, openChangeEngine } from "./engine-dialog.tsx"
 import { t } from "./i18n/index.ts"
 import type { AppModel } from "./model.ts"
 import { ChipPopover, ChoiceMenu } from "./new-session-menus.tsx"
 import { offeredEngines } from "./new-session.ts"
+import { useEngineTab } from "./screen-chat.ts"
+import { liveKey, sdkLive } from "./sdk-live.ts"
+import { useStore } from "./store.ts"
 import { tc } from "./tui-copy.ts"
 import { toast } from "./ui.ts"
 import { Button } from "./ui/button.tsx"
@@ -29,6 +33,39 @@ export function ChatEngineChip({ model, task, label }: { model: AppModel; task: 
     }
   }, [model])
   const current = task.engine?.id ?? ""
+  const tab = useEngineTab(model, task.id)
+  const live = useStore(sdkLive)[liveKey(task.id, tab ?? "")]
+  if (isBot(task)) {
+    const picked = live?.model ?? ""
+    const ids = [...new Set([picked, ...(engines.find((e) => e.id === "claude")?.models ?? []).map((m) => m.id)])]
+    return (
+      <ChipPopover
+        field="chat-engine"
+        title={t("chatbar.model")}
+        label={
+          <>
+            <IconCpu className="block size-4 flex-none" stroke={1.75} aria-hidden="true" />
+            <span className="min-w-0 truncate font-sans text-meta leading-4">{picked || label}</span>
+          </>
+        }
+      >
+        {(close) => (
+          <ChoiceMenu
+            heading={t("chatbar.model")}
+            options={ids.filter(Boolean).map((id) => ({ id, label: id }))}
+            value={picked}
+            onPick={(id) => {
+              close()
+              if (!tab || id === picked) return
+              model.client
+                .request("live.control", { taskId: task.id, tabId: tab, op: "model", model: id })
+                .catch((e) => toast(e instanceof Error ? e.message : String(e), "error"))
+            }}
+          />
+        )}
+      </ChipPopover>
+    )
+  }
   return (
     <ChipPopover
       field="chat-engine"

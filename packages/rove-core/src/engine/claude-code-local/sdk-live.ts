@@ -5,9 +5,6 @@ import { resolveDaemonHomeDir } from "@sma1lboy/rove-daemon/daemon/paths"
 
 export const CLAUDE_SDK_SUBCOMMAND = "_claude-sdk"
 export const CLAUDE_SDK_ENGINE = "claude-sdk"
-export const sdkEngineOver = (base: string): string => `${CLAUDE_SDK_ENGINE}-${base}`
-export const isSdkEngine = (id: string | undefined): boolean =>
-  id === CLAUDE_SDK_ENGINE || id?.startsWith(`${CLAUDE_SDK_ENGINE}-`) === true
 
 export const SDK_MODES = ["default", "acceptEdits", "plan", "auto", "bypassPermissions"] as const
 export type SdkMode = (typeof SDK_MODES)[number]
@@ -27,11 +24,13 @@ export interface SdkLive {
   readonly settled: string
   readonly tool: string | null
   readonly ask: SdkAsk | null
+  readonly model?: string | null
 }
 
 export type SdkControl =
   | { readonly op: "answer"; readonly id: string; readonly key: string }
   | { readonly op: "mode"; readonly mode: SdkMode }
+  | { readonly op: "model"; readonly model: string }
 
 const SAFE = /^[A-Za-z0-9_-]{1,64}$/
 

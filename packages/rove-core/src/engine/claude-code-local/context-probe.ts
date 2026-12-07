@@ -1,8 +1,7 @@
-
 import { spawn } from "node:child_process"
 import { homedir } from "node:os"
-import type { ContextPart } from "@sma1lboy/rove-core/types/engine.ts"
 import { isObject } from "@sma1lboy/rove-core/lib/is-object.ts"
+import type { ContextPart } from "@sma1lboy/rove-core/types/engine.ts"
 import { findClaudeBinary } from "./binary.ts"
 
 export interface ProbedContext {
@@ -55,7 +54,8 @@ function itemsFor(id: string, reply: Record<string, unknown>): Items {
   if (id === "system_tools_deferred")
     return items(reply.deferredBuiltinTools, (row) => (row.isLoaded === false ? row.name : undefined))
   if (id === "custom_agents") return items(reply.agents, (row) => row.agentType)
-  if (id === "skills") return items(isObject(reply.skills) ? reply.skills.skillFrontmatter : undefined, (row) => row.name)
+  if (id === "skills")
+    return items(isObject(reply.skills) ? reply.skills.skillFrontmatter : undefined, (row) => row.name)
   return {}
 }
 

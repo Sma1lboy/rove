@@ -42,8 +42,6 @@ describe("headless Claude runner input", () => {
         "--resume",
         "abc",
         "--add-dir=/tmp/x",
-        "--via",
-        "claudecpa",
         "do",
         "this",
       ]),
@@ -51,7 +49,6 @@ describe("headless Claude runner input", () => {
       resume: "abc",
       model: "opus",
       mode: "bypassPermissions",
-      via: "claudecpa",
       addDirs: ["/tmp/x"],
       prompt: "do this",
     })

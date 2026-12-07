@@ -2,6 +2,7 @@ import { closeSync, mkdirSync, openSync, readSync, renameSync, rmSync, statSync,
 import { dirname } from "node:path"
 import { type CanUseTool, type Options, type PermissionMode, query } from "@anthropic-ai/claude-agent-sdk"
 import { startFileWatchTrigger } from "@sma1lboy/rove-daemon/daemon/file-watch-trigger"
+import { botEndpointEnv } from "../../bots/endpoint.ts"
 import { createDaemonReporter } from "../daemon-reporter.ts"
 import type { EngineActivityDetail, EngineActivityKind } from "../hook-events.ts"
 import { findClaudeBinary } from "./binary.ts"
@@ -14,7 +15,6 @@ import {
   sdkControlPath,
   sdkLivePath,
 } from "./sdk-live.ts"
-import { spawnThrough } from "./sdk-via.ts"
 
 const PASTE_START = "\x1b[200~"
 const PASTE_END = "\x1b[201~"
@@ -28,7 +28,6 @@ export interface SdkRunnerArgs {
   readonly effort?: string
   readonly mode?: SdkMode
   readonly addDirs: readonly string[]
-  readonly via?: string
   readonly prompt?: string
 }
 
@@ -40,7 +39,6 @@ const VALUE_FLAGS = new Set([
   "--effort",
   "--permission-mode",
   "--settings",
-  "--via",
 ])
 const isMode = (value: string | undefined): value is SdkMode => SDK_MODES.includes(value as SdkMode)
 
@@ -65,7 +63,6 @@ export function parseSdkRunnerArgs(argv: readonly string[]): SdkRunnerArgs {
     ...(values.get("--model") ? { model: values.get("--model") } : {}),
     ...(values.get("--effort") ? { effort: values.get("--effort") } : {}),
     ...(mode ? { mode } : {}),
-    ...(values.get("--via") ? { via: values.get("--via") } : {}),
     addDirs,
     ...(words.length > 0 ? { prompt: words.join(" ") } : {}),
   }
@@ -189,6 +186,7 @@ export async function runClaudeSdkSubcommand(argv: readonly string[]): Promise<v
     settled: "",
     tool: null,
     ask: null,
+    model: args.model ?? botEndpointEnv().ANTHROPIC_MODEL ?? null,
   }
   let timer: ReturnType<typeof setTimeout> | null = null
   const write = (): void => {
@@ -283,6 +281,7 @@ export async function runClaudeSdkSubcommand(argv: readonly string[]): Promise<v
     return { behavior: "deny", message: "The user denied this." }
   }
 
+  const endpoint = botEndpointEnv()
   const options: Options = {
     cwd,
     pathToClaudeCodeExecutable: await findClaudeBinary(),
@@ -297,7 +296,7 @@ export async function runClaudeSdkSubcommand(argv: readonly string[]): Promise<v
     ...(args.mode ? { permissionMode: args.mode as PermissionMode } : {}),
     ...(args.mode === "bypassPermissions" ? { allowDangerouslySkipPermissions: true } : {}),
     stderr: (data) => dim(data.trimEnd()),
-    ...(args.via ? { spawnClaudeCodeProcess: spawnThrough(args.via, (text) => dim(text.trimEnd())) } : {}),
+    ...(Object.keys(endpoint).length > 0 ? { env: { ...(process.env as Record<string, string>), ...endpoint } } : {}),
   }
   const session = query({ prompt: prompts(), options })
 
@@ -319,6 +318,11 @@ export async function runClaudeSdkSubcommand(argv: readonly string[]): Promise<v
     }
     if (got.op === "answer" && state.ask?.id === got.id) answer?.(got.key)
     else if (got.op === "mode" && SDK_MODES.includes(got.mode)) setMode(got.mode)
+    else if (got.op === "model" && typeof got.model === "string" && got.model)
+      void session.setModel(got.model).then(
+        () => set({ model: got.model }),
+        (err) => dim(`model not changed: ${err instanceof Error ? err.message : String(err)}`),
+      )
   }
 
   let read = 0
