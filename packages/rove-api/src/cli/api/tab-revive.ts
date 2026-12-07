@@ -1,6 +1,8 @@
-import { engineResumeArgv, withPinnedSessionId } from "@sma1lboy/rove-core/engine/engine-presets.ts"
+import { engineResumeArgv, protocolSpec, withPinnedSessionId } from "@sma1lboy/rove-core/engine/engine-presets.ts"
 import { awaitEngineProcess } from "@sma1lboy/rove-core/engine/hosted-session-readiness.ts"
 import type { HostedSessionRpc } from "@sma1lboy/rove-core/engine/hosted-session.ts"
+import { protocolEntry } from "@sma1lboy/rove-core/engine/registry.ts"
+import { pickUnclaimedSessionId } from "@sma1lboy/rove-core/engine/session-identity.ts"
 import { RemoteEngineLaunchError, buildEngineSessionLaunch } from "@sma1lboy/rove-core/engine/session-launch.ts"
 import { trustEngineWorktree } from "@sma1lboy/rove-core/engine/trust-worktree.ts"
 import { persistedMaxLiveEngines } from "@sma1lboy/rove-core/state/engine-limit.ts"
@@ -59,6 +61,28 @@ function engineRelaunch(target: PromptTarget, row: EngineTab, worktree: string, 
   return { launch, resumed: resumeArgv !== null, sessionId: resumeArgv ? row.sessionId : pinned?.sessionId }
 }
 
+async function withDiscoveredSession(
+  client: TabsRpc,
+  target: PromptTarget,
+  row: EngineTab,
+  worktree: string,
+): Promise<EngineTab> {
+  const vendor = row.vendor ?? target.vendor
+  const identity = protocolSpec(vendor).sessionIdentity
+  if (row.sessionId || !identity?.resumeArgv || identity.pinFlag) return row
+  try {
+    const { tasks } = await client.request<{ tasks: { id: string; worktreePath?: string }[] }>("task.list", {})
+    if (tasks.some((task) => task.id !== target.id && task.worktreePath === worktree)) return row
+    const tabs = (await readDaemonTabs(client, target.id))?.tabs ?? []
+    const claimed = new Set(tabs.flatMap((tab) => (tab.kind === "engine" && tab.sessionId ? [tab.sessionId] : [])))
+    const ids = await protocolEntry(vendor).history.listSessionIdsForWorktree(worktree)
+    const sessionId = pickUnclaimedSessionId(ids, claimed)
+    return sessionId ? { ...row, sessionId, spawned: true } : row
+  } catch {
+    return row
+  }
+}
+
 async function openEngineTab(
   client: TabsRpc,
   rpc: HostedSessionRpc,
@@ -67,7 +91,8 @@ async function openEngineTab(
   worktree: string,
 ): Promise<RevivedTab> {
   const gateway = await fetchHeadlessGatewayEnv(client)
-  const { launch, resumed, sessionId } = engineRelaunch(target, row, worktree, gateway)
+  const held = await withDiscoveredSession(client, target, row, worktree)
+  const { launch, resumed, sessionId } = engineRelaunch(target, held, worktree, gateway)
   const open = await openAdmittedEngine(
     rpc,
     { key: launch.key, cwd: worktree, command: launch.command, defaultColors: readPersistedTerminalDefaultColors() },

@@ -23,6 +23,13 @@ const inboxRpc = (name: string, wraps: string, destructive = false): OpTable[str
   run: (args, ctx) => ctx.api.rpc(name as Parameters<typeof ctx.api.rpc>[0], args),
 })
 
+const mcpRpc = (name: string, wraps: string, kind: "read" | "write", destructive = false): OpTable[string] => ({
+  kind,
+  destructive,
+  wraps,
+  run: (args, ctx) => ctx.api.rpc(name as Parameters<typeof ctx.api.rpc>[0], args),
+})
+
 export const connectorOps: OpTable = {
   "inbox.status": inboxRpc("inbox.status", "`rove inbox token list`: the address, tokens and recent deliveries"),
   "inbox.tokenAdd": inboxRpc("inbox.tokenAdd", "`rove inbox token add`: a new token, shown once"),
@@ -30,6 +37,19 @@ export const connectorOps: OpTable = {
   "inbox.rotate": inboxRpc("inbox.rotate", "`rove inbox rotate`: new id and key, every old address stops", true),
   "inbox.message": inboxRpc("inbox.message", "the text of an external message's row, by its task id"),
   "inbox.toAgent": inboxRpc("inbox.toAgent", "start an agent on an external message, in its own row"),
+  "mcp.status": mcpRpc("mcp.status", "`rove mcp status`: opt-in local MCP server state", "read"),
+  "mcp.configure": mcpRpc(
+    "mcp.configure",
+    "`rove mcp enable|disable`: toggle or configure local HTTP MCP server",
+    "write",
+  ),
+  "mcp.token": mcpRpc("mcp.token", "`rove mcp token`: read the loopback HTTP MCP Bearer token", "read"),
+  "mcp.rotateToken": mcpRpc(
+    "mcp.rotateToken",
+    "`rove mcp token --rotate`: rotate the loopback HTTP MCP Bearer token",
+    "write",
+    true,
+  ),
   "connectors.chat": {
     kind: "read",
     destructive: false,

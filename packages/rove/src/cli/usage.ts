@@ -29,6 +29,7 @@ export function topLevelUsage(cliName: ProductCliName = ROVE_PRODUCT_NAME): stri
     `  api <verb>              Scriptable RPC surface for agents (see \`${cliName} api --help\`)`,
     `  daemon <verb>           Manage the daemon ${verbs("daemon")}`,
     `  gateway <verb>          Optional local loopback provider gateway ${verbs("gateway")}`,
+    `  mcp <verb>              Opt-in MCP server for external clients ${verbs("mcp")}`,
     `  machine <verb>          Other computers running Rove ${verbs("machine")}`,
     `  weixin <verb>           Talk to Rove from WeChat ${verbs("weixin")}`,
     `  lark <verb>             Talk to Rove from Lark ${verbs("lark")}`,

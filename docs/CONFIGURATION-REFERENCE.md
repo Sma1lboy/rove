@@ -302,6 +302,19 @@ Store keys with `rove gateway set-key <id>` on macOS (Keychain service `rove-pro
 | `pages.server` | `https://` origin | unset | The [artifact-share](https://github.com/Sma1lboy/artifact-share) server `rove api page-publish` sends to ([Sharing](./SHARING.md#pages)) |
 | `pages.token` | string | unset | That server's publish token; `ROVE_PAGES_TOKEN` in the daemon environment overrides it |
 
+## MCP server
+
+Opt-in loopback HTTP MCP server inside `rove-daemon`, **disabled by default**. Exposes the live `rove api` registry over `POST /mcp` with Bearer token authentication (`~/.rove/mcp-token`, mode `0600`). Stdio mode (`rove mcp`) runs on demand without using these HTTP settings.
+
+| Key | Values | Default | Effect |
+|---|---|---|---|
+| `mcp.enabled` | boolean | `false` | Start loopback HTTP MCP server |
+| `mcp.host` | `"127.0.0.1"` \| `"::1"` | `"127.0.0.1"` | Loopback bind address |
+| `mcp.port` | integer `0`–`65535` | `7879` | Listening port (`0` picks an ephemeral port) |
+| `mcp.mode` | `"full"` \| `"standard"` \| `"readonly"` | `"full"` | Tool permission tier (`full` includes destructive verbs; `standard` blocks them; `readonly` allows reads only) |
+
+Manage via `rove mcp enable|disable|status|token|config` or **Settings → Connectors → Messaging → MCP server**. See [MCP server](./MCP.md).
+
 ## Machines
 
 `machines` maps aliases to SSH hosts and E2B sandboxes. Manage entries with `rove machine` rather than by hand ([Machines](./MACHINES.md)).

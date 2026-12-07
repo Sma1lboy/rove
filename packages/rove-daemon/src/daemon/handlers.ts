@@ -27,6 +27,7 @@ import { GATEWAY_HANDLERS } from "./handlers-gateway.ts"
 import { GRAPHICS_HANDLERS } from "./handlers-graphics.ts"
 import { INBOX_HANDLERS } from "./handlers-inbox.ts"
 import { ISSUE_HANDLERS } from "./handlers-issues.ts"
+import { MCP_HANDLERS } from "./handlers-mcp.ts"
 import { PAGE_HANDLERS } from "./handlers-pages.ts"
 import { PANEL_HANDLERS } from "./handlers-panel.ts"
 import { PR_HANDLERS } from "./handlers-pr.ts"
@@ -89,6 +90,7 @@ export interface DaemonHandlerContext {
   readonly gates: GatesStore
   readonly pages?: import("./pages.ts").PagesStore
   readonly gateway?: import("../gateway/controller.ts").ProviderGatewayController
+  readonly mcp?: import("../mcp/controller.ts").McpServerController
   readonly rowTokens?: import("./row-tokens.ts").RowTokenStore
   readonly tabs?: import("./tabs-store.ts").TabsStore
   readonly rowStatus?: import("./row-status-store.ts").RowStatusStore
@@ -225,6 +227,19 @@ export function createDaemonHandlerRegistry(): ReadonlyMap<DaemonRequestName, Da
                 })(),
               }
             : {}),
+          ...(ctx.mcp
+            ? {
+                mcp: (() => {
+                  const status = ctx.mcp.status()
+                  return {
+                    enabled: status.enabled,
+                    running: status.running,
+                    endpointUrl: status.endpointUrl,
+                    mode: status.mode,
+                  }
+                })(),
+              }
+            : {}),
         }
       },
     },
@@ -264,6 +279,7 @@ export function createDaemonHandlerRegistry(): ReadonlyMap<DaemonRequestName, Da
     ...GATE_HANDLERS,
     ...PAGE_HANDLERS,
     ...GATEWAY_HANDLERS,
+    ...MCP_HANDLERS,
     ...AUTOMATION_HANDLERS,
     ...INBOX_HANDLERS,
     ...DELIVERY_HANDLERS,

@@ -32,6 +32,7 @@ How `rove api` formats JSON responses, sets exit codes, and reports structured e
 | `CLONE_FAILED` | `add --clone` failed during `git clone` |
 | `UNPUSHED_BASE` | `--base-branch` commits missing on remote |
 | `INBOUND_DENIED` | Remote machine inbound policy refused verb |
+| `MCP_FORBIDDEN` | Verb disallowed by the active `rove mcp` permission mode or excluded from MCP |
 | `PUSH_FAILED` | Branch push failed during `publish` or `land` |
 | `MACHINE_VERSION_SKEW` | Remote Rove predates forwarded verbs |
 | `SESSION_MOVE_FORWARDED` | `session-move` run through another machine instead of the one that registered both ends |

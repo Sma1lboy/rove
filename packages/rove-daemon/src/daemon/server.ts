@@ -118,6 +118,7 @@ async function startOwnedServer(
       automations.hasEnabled() ||
       ptyHold.isHeld() ||
       (stores.spotlight?.hasActive() ?? false) ||
+      stores.mcp.isRunning() ||
       (options.keepAlive?.() ?? false),
     resident,
     onIdleStop: () => void stopSoon("idle").catch((err) => logDaemonError("daemon-idle-shutdown", err)),
@@ -135,7 +136,14 @@ async function startOwnedServer(
     broadcast(clients, { type: "event", name: event.channel, payload: event.payload })
   })
 
-  const stores = await initDaemonStores(orch, runtime, bus, options.homeDir, () => lifetime.reevaluateIdle())
+  const stores = await initDaemonStores(
+    orch,
+    runtime,
+    bus,
+    options.homeDir,
+    () => lifetime.reevaluateIdle(),
+    socketPath,
+  )
   const { activity, deletions, automations, deliveries, quotaUsage, inbox, gates } = stores
   const deliveryDeps: DeliveryDeps = {
     deliveries,

@@ -24,6 +24,7 @@ import {
 import { type Orchestrator, PLACEHOLDER_TASK_TITLE } from "@sma1lboy/rove-core/orchestrator/core.ts"
 import { startWorktreePoolSweep } from "@sma1lboy/rove-core/orchestrator/worktree/pool.ts"
 import { SpotlightManager } from "@sma1lboy/rove-core/orchestrator/worktree/spotlight.ts"
+import { patchMcpConfig, readRawMcpConfig } from "@sma1lboy/rove-core/state/mcp.ts"
 import { readRawProviderGatewayConfig } from "@sma1lboy/rove-core/state/provider-gateway.ts"
 import {
   getCustomEngineIds,
@@ -39,6 +40,7 @@ import { conversationTitle } from "@sma1lboy/rove-core/tabs/terminal-tab-split.t
 import { DEFAULT_TASK_VENDOR, isTaskStatus } from "@sma1lboy/rove-core/types/task.ts"
 import type { VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
 import { CURRENT_VERSION, checkLatestVersion } from "@sma1lboy/rove-core/version.ts"
+import { logDaemonInfo } from "@sma1lboy/rove-daemon/daemon/crash-log"
 import { gitBinary } from "@sma1lboy/rove-daemon/daemon/git-binary"
 import type { DaemonRuntimeAdapter } from "@sma1lboy/rove-daemon/daemon/runtime"
 import { parseAheadBehind } from "@sma1lboy/rove-daemon/daemon/worktree-changes-collector"
@@ -251,6 +253,18 @@ export const daemonRuntime: DaemonRuntimeAdapter = {
   setPersistedString,
   getSavedRepos: () => [...getSavedRepos()],
   loadProviderGatewayConfig: readRawProviderGatewayConfig,
+  loadMcpConfig: readRawMcpConfig,
+  patchMcpConfig,
+  async handleMcpPayload(payload, mode, socketPath) {
+    const { handleMcpPayload } = await import("@sma1lboy/rove-api/cli/mcp/server.ts")
+    return handleMcpPayload(payload, {
+      mode,
+      transportLabel: "http",
+      onAudit: (line) => logDaemonInfo("mcp", line),
+      invoke: (verb, params, machine) =>
+        daemonRuntime.invokeApi!(verb, params, socketPath, { ...(machine ? { machine } : {}) }),
+    })
+  },
   prStatus: {
     viewFields: GH_PR_VIEW_FIELDS,
     mapView: (view, at) => mapGhPrView(view as never, at),

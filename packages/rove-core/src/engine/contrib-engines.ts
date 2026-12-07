@@ -1,5 +1,7 @@
 import { homedir } from "node:os"
 import { join } from "node:path"
+import { antigravityHistoryReader } from "./antigravity-local/history.ts"
+import { cursorHistoryReader } from "./cursor-local/history.ts"
 import { CursorHookAdapter } from "./cursor-local/hook-adapter.ts"
 import { DevinHookAdapter } from "./devin-local/hook-adapter.ts"
 import { DroidHookAdapter } from "./droid-local/hook-adapter.ts"
@@ -56,6 +58,7 @@ export const CONTRIB_ENGINES: Record<string, ContribEngineSpec> = {
     ...S.cursor!,
     icon: CURSOR_ICON,
     createHookAdapter: () => new CursorHookAdapter(),
+    history: cursorHistoryReader(),
     skillsDir: () => skillsDirUnder(join(homedir(), ".cursor")),
   },
   grok: {
@@ -89,6 +92,7 @@ export const CONTRIB_ENGINES: Record<string, ContribEngineSpec> = {
   antigravity: {
     ...S.antigravity!,
     icon: ANTIGRAVITY_ICON,
+    history: antigravityHistoryReader(),
     skillsDir: () => skillsDirUnder(join(homedir(), ".gemini", "antigravity")),
   },
   hermes: {

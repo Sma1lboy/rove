@@ -1,5 +1,6 @@
 import { hasFrozenPtySessions, listPtyHostSessions } from "../client/pty-process.ts"
 import { ProviderGatewayController } from "../gateway/controller.ts"
+import { McpServerController } from "../mcp/controller.ts"
 import { readActivityLiveness } from "./activity-liveness.ts"
 import { type ActivityLivenessProbe, DaemonActivityRegistry } from "./activity-registry.ts"
 import { AgentTurnsStore, defaultAgentTurnsPath } from "./agent-turns-store.ts"
@@ -52,6 +53,7 @@ export interface DaemonStores {
   readonly aliases: AliasKeeper
   readonly pendingStarts: PendingStartsStore
   readonly gateway: ProviderGatewayController
+  readonly mcp: McpServerController
   readonly spotlight?: SpotlightController
 }
 
@@ -63,6 +65,7 @@ export async function initDaemonStores(
   bus: DaemonEventBus,
   homeDir: string | undefined,
   onSpotlightChange?: () => void,
+  socketPath?: string,
 ): Promise<DaemonStores> {
   const livenessAt: ActivityLivenessProbe = (taskId, vendor, transcriptPath) =>
     readActivityLiveness(orch, runtime, taskId, vendor, transcriptPath)
@@ -158,6 +161,17 @@ export async function initDaemonStores(
     logError: (err) => logDaemonError("provider-gateway", err),
   })
   await gateway.start()
+  const mcp = new McpServerController({
+    loadConfig: () => runtime.loadMcpConfig?.(),
+    ...(runtime.handleMcpPayload && socketPath
+      ? { handlePayload: (payload, mode) => runtime.handleMcpPayload!(payload, mode, socketPath) }
+      : {}),
+    homeDir,
+    log: (line) => logDaemonInfo("mcp", line),
+    logError: (err) => logDaemonError("mcp", err),
+    onStateChange: onSpotlightChange,
+  })
+  await mcp.start()
   return {
     activity,
     gates,
@@ -179,6 +193,7 @@ export async function initDaemonStores(
     aliases,
     pendingStarts,
     gateway,
+    mcp,
     ...(spotlight ? { spotlight } : {}),
   }
 }
@@ -189,5 +204,6 @@ export async function closeDaemonStores(stores: DaemonStores): Promise<void> {
   stores.tabs.flush()
   await stores.dispatches.close()
   await stores.gateway.close()
+  await stores.mcp.close()
   if (stores.spotlight) await stores.spotlight.closeAll()
 }

@@ -79,6 +79,7 @@ Commands:
   api <verb>              Scriptable RPC surface for agents (see `rove api --help`)
   daemon <verb>           Manage the daemon (status|start|stop|restart|relay|autostart)
   gateway <verb>          Optional local loopback provider gateway (status|enable|disable|list|…)
+  mcp <verb>              Opt-in MCP server for external clients (serve|status|enable|disable|token|config|tools)
   machine <verb>          Other computers running Rove (add|doctor|update|remove|…)
   weixin <verb>           Talk to Rove from WeChat (login|logout|status|allow|deny|send|agent)
   lark <verb>             Talk to Rove from Lark (connect|disconnect|status|allow|deny|tone)
