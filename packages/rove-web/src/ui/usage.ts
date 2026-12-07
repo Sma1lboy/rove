@@ -30,8 +30,23 @@ export const USG_ENGINE_TONES = ["bg-accent", "bg-info", "bg-merged", "bg-subtle
 export const USG_LEGEND = "flex flex-wrap gap-x-[2ch] font-normal tracking-normal normal-case"
 export const USG_SWATCH = "mr-[1ch] inline-block size-2 align-baseline"
 
-export const USG_QUOTA =
-  "grid grid-cols-[minmax(0,1fr)_minmax(8ch,14ch)_5ch] items-center gap-x-[1ch] whitespace-nowrap"
+export const USG_POOLS = "flex flex-col gap-5"
+export const USG_POOL_HEAD = "mb-1 flex flex-wrap items-center gap-x-[2ch] gap-y-1"
+export const USG_POOL_STRIP = "flex h-2.5 gap-px"
+export const USG_POOL_CELL = "w-[1ch] bg-current"
+export const USG_POOL_TONE: Readonly<Record<string, string>> = {
+  ok: "text-success",
+  warn: "text-warning",
+  crit: "text-error",
+}
+export const USG_ACCOUNT =
+  "-mx-[1ch] flex flex-col gap-x-[3ch] gap-y-0.5 rounded-sm px-[1ch] py-1 hover:bg-hover sm:flex-row sm:items-center"
+export const USG_WINDOWS =
+  "grid min-w-0 flex-1 grid-cols-[repeat(auto-fill,minmax(min(100%,38ch),1fr))] gap-x-[3ch] gap-y-0.5"
+export const USG_ACCOUNT_SPENT = "opacity-55"
+export const USG_ACCOUNT_NAME = "flex min-w-0 flex-col sm:w-[26ch] sm:flex-none"
+export const USG_WINDOW =
+  "grid min-w-0 grid-cols-[10ch_minmax(4ch,1fr)_5ch_15ch] items-center gap-x-[1ch] whitespace-nowrap"
 const GAUGE =
   "relative h-2.5 border-hairline border-current after:absolute after:inset-y-0 after:left-0 after:w-(--fill) after:bg-current after:content-['']"
 export const USG_GAUGE: Readonly<Record<string, string>> = {

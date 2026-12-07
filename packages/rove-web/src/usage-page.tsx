@@ -1,4 +1,4 @@
-import { narrowUsageChip } from "@sma1lboy/rove-core/lib/usage-core.ts"
+import { type QuotaGroupView, quotaGroups } from "@sma1lboy/rove-core/lib/usage-core.ts"
 import { type CSSProperties, type ReactNode, useEffect, useState } from "react"
 import { t, useLocale } from "./i18n/index.ts"
 import type { AppModel } from "./model.ts"
@@ -11,6 +11,9 @@ import { Button } from "./ui/button.tsx"
 import { PAGE_SCROLL } from "./ui/page.ts"
 import { BRACKET, USAGE_TONE } from "./ui/shell.ts"
 import {
+  USG_ACCOUNT,
+  USG_ACCOUNT_NAME,
+  USG_ACCOUNT_SPENT,
   USG_BAR,
   USG_BARCODE,
   USG_CAPS,
@@ -33,7 +36,11 @@ import {
   USG_MARK,
   USG_NAME,
   USG_PAGE,
-  USG_QUOTA,
+  USG_POOLS,
+  USG_POOL_CELL,
+  USG_POOL_HEAD,
+  USG_POOL_STRIP,
+  USG_POOL_TONE,
   USG_RULE,
   USG_SEG,
   USG_STRIPE,
@@ -41,6 +48,8 @@ import {
   USG_SWATCH,
   USG_TOP,
   USG_TOTAL,
+  USG_WINDOW,
+  USG_WINDOWS,
 } from "./ui/usage.ts"
 import {
   type QuotaWindow,
@@ -148,70 +157,136 @@ function Barcode({ sum }: { sum: Sum }) {
   )
 }
 
+const QUOTA_FOLD = 8
+const CORE_KINDS = ["session", "weekly_all"]
+
+function QuotaPool({
+  name,
+  group,
+  raw,
+  now,
+}: { name: string; group: QuotaGroupView; raw: readonly (readonly QuotaWindow[])[]; now: number }) {
+  const [all, setAll] = useState(false)
+  const labels = [...new Set(group.accounts.flatMap((account) => account.windows.map((window) => window.label)))]
+  const rows = group.accounts
+    .map((account, i) => {
+      const windows = raw[i] ?? []
+      const core = windows.filter((window) => CORE_KINDS.includes(window.kind))
+      const worst = (core.length > 0 ? core : windows).reduce((a, b) => (b.percent > a.percent ? b : a), windows[0])
+      return {
+        account,
+        windows,
+        worst: worst?.percent ?? 0,
+        tone: account.windows[worst ? windows.indexOf(worst) : 0]?.tone ?? "ok",
+      }
+    })
+    .sort((a, b) => Number(b.account.active) - Number(a.account.active) || a.worst - b.worst)
+  const spent = rows.filter((row) => row.worst >= 100).length
+  const paceOf = (window: QuotaWindow | undefined) => {
+    const pace = window ? runway(window, now) : null
+    if (pace?.kind !== "full" || !window || window.percent >= 100) return ""
+    const soon = pace.at - now < 20 * 3_600_000
+    return fill(t("usage.full"), {
+      time: new Date(pace.at).toLocaleString([], {
+        ...(soon ? {} : { weekday: "short" }),
+        hour: "2-digit",
+        minute: "2-digit",
+        hourCycle: "h23",
+      }),
+    })
+  }
+  return (
+    <div>
+      <div className={USG_POOL_HEAD}>
+        <span className={USG_CAPS}>{name}</span>
+        {group.via && <span className={USG_FAINT}>{t("usage.viaMagpie")}</span>}
+        {rows.length > 1 && (
+          <>
+            <span className={USG_POOL_STRIP} aria-hidden="true">
+              {rows.map((row) => (
+                <span
+                  key={row.account.id}
+                  className={`${USG_POOL_CELL} ${USG_POOL_TONE[row.tone] ?? USG_POOL_TONE.ok}`}
+                  title={row.account.label}
+                />
+              ))}
+            </span>
+            <span className={USG_DIM}>
+              {[
+                fill(t("usage.poolFree"), { free: rows.length - spent, count: rows.length }),
+                spent > 0 ? fill(t("usage.poolSpent"), { count: spent }) : "",
+              ]
+                .filter(Boolean)
+                .join(" · ")}
+            </span>
+          </>
+        )}
+      </div>
+      {(all ? rows : rows.slice(0, QUOTA_FOLD)).map(({ account, windows, worst }) => (
+        <div key={account.id} className={`${USG_ACCOUNT} ${worst >= 100 ? USG_ACCOUNT_SPENT : ""}`}>
+          <div className={USG_ACCOUNT_NAME}>
+            <span className={`${USG_NAME} ${account.active ? "text-ink" : USG_DIM}`}>
+              {account.label || t(`usage.source.${account.source}`)}
+            </span>
+            <span className={`${USG_NAME} ${USG_FAINT}`}>
+              {[
+                account.active ? t("usage.inUse") : "",
+                account.plan ?? "",
+                account.label ? t(`usage.source.${account.source}`) : "",
+                account.stale ? t("usage.stale") : "",
+              ]
+                .filter(Boolean)
+                .join(" · ")}
+            </span>
+          </div>
+          <div className={USG_WINDOWS}>
+            {labels.map((label) => {
+              const i = account.windows.findIndex((window) => window.label === label)
+              const window = account.windows[i]
+              if (!window) return <div key={label} className={USG_WINDOW} />
+              const pace = paceOf(windows[i])
+              return (
+                <div key={label} className={USG_WINDOW}>
+                  <span className={`${USG_NAME} ${USG_FAINT}`}>{label}</span>
+                  <span
+                    className={USG_GAUGE[window.tone] ?? USG_GAUGE.ok}
+                    style={{ "--fill": `${Math.min(100, Math.max(0, window.percent))}%` } as CSSProperties}
+                  />
+                  <span className={`text-right ${USAGE_TONE[window.tone]}`}>{window.percentText}</span>
+                  <span className={`${USG_NAME} ${pace ? "text-warning" : USG_FAINT}`}>{pace || window.resetText}</span>
+                </div>
+              )
+            })}
+          </div>
+        </div>
+      ))}
+      {rows.length > QUOTA_FOLD && (
+        <Button variant="link" onClick={() => setAll((was) => !was)}>
+          {all ? t("usage.showFewer") : fill(t("usage.showAll"), { count: rows.length })}
+        </Button>
+      )}
+    </div>
+  )
+}
+
 function Quota({ usage, nameOf }: { usage: NonNullable<UsageReply["usage"]>; nameOf: (id: string) => string }) {
   const now = Date.now()
-  const lines = usage.flatMap((row) => {
-    const engine = row.name || nameOf(row.vendor)
-    const accounts = row.accounts?.filter((account) => account.windows.length > 0) ?? []
-    const pools =
-      accounts.length > 1
-        ? accounts.map((account) => ({
-            id: account.id,
-            name: `${engine} · ${account.label || t(`usage.source.${account.source}`)}`,
-            tag: [
-              account.active ? t("usage.inUse") : "",
-              account.plan ?? "",
-              account.label ? t(`usage.source.${account.source}`) : "",
-              account.stale ? t("usage.stale") : "",
-            ]
-              .filter(Boolean)
-              .join(" · "),
-            windows: account.windows,
-          }))
-        : [{ id: "", name: engine, tag: row.via ? t("usage.viaMagpie") : "", windows: row.windows }]
-    return pools.flatMap((pool) =>
-      pool.windows.map((window: QuotaWindow) => {
-        const pace = runway(window, now)
-        const soon = pace?.kind === "full" && pace.at - now < 20 * 3_600_000
-        const note =
-          pace?.kind === "full"
-            ? fill(t("usage.full"), {
-                time: new Date(pace.at).toLocaleString([], {
-                  ...(soon ? {} : { weekday: "short" }),
-                  hour: "2-digit",
-                  minute: "2-digit",
-                }),
-              })
-            : pace
-              ? t("usage.lasts")
-              : ""
-        return {
-          key: `${row.vendor}:${pool.id}:${window.kind}`,
-          name: `${pool.name} ${window.label}`,
-          percent: Math.round(window.percent),
-          tone: narrowUsageChip({ capturedAt: row.capturedAt, windows: [window] }, now)?.tone ?? "ok",
-          note: [pool.tag, note].filter(Boolean).join(" · "),
-        }
-      }),
-    )
-  })
-  if (lines.length === 0) return null
+  const groups = quotaGroups(new Map(usage.map((row) => [row.vendor, row])), now)
+  if (groups.length === 0) return null
   return (
     <section>
       <h2 className={USG_HEAD}>{t("usage.quota")}</h2>
-      {lines.map((line) => (
-        <div key={line.key} className="py-0.5">
-          <div className={USG_QUOTA}>
-            <span className={USG_NAME}>{line.name}</span>
-            <span
-              className={USG_GAUGE[line.tone] ?? USG_GAUGE.ok}
-              style={{ "--fill": `${Math.min(100, Math.max(0, line.percent))}%` } as CSSProperties}
-            />
-            <span className={`text-right ${USAGE_TONE[line.tone]}`}>{`${line.percent}%`}</span>
-          </div>
-          {line.note && <div className={USG_SUB}>{line.note}</div>}
-        </div>
-      ))}
+      <div className={USG_POOLS}>
+        {groups.map((group) => {
+          const row = usage.find((entry) => entry.vendor === group.vendor)
+          const raw = (row?.accounts ?? [{ windows: row?.windows ?? [] }])
+            .map((account) => account.windows)
+            .filter((windows) => windows.length > 0)
+          return (
+            <QuotaPool key={group.vendor} name={row?.name || nameOf(group.vendor)} group={group} raw={raw} now={now} />
+          )
+        })}
+      </div>
     </section>
   )
 }
@@ -383,8 +458,9 @@ export function UsageView({ model }: { model: AppModel }) {
                   )
                 })}
               </section>
-              {quotaBlock}
             </div>
+            {quotaBlock && <Rule />}
+            {quotaBlock}
           </>
         )}
 
