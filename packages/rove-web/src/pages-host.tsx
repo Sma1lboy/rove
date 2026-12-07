@@ -10,8 +10,9 @@ import {
   IconRepeat,
   type Icon as TablerIcon,
 } from "@tabler/icons-react"
-import { Suspense, memo } from "react"
+import { Suspense, memo, useEffect } from "react"
 import { openNewBot } from "./bots-dialog.tsx"
+import { warmBotParts } from "./bots.ts"
 import { t } from "./i18n/index.ts"
 import { openConnectors, openPage } from "./layout.ts"
 import {
@@ -100,6 +101,10 @@ export function usePageNav(
 
 export const PageNav = memo(function PageNav({ model }: { model: AppModel }) {
   const items = usePageNav(model)
+  useEffect(() => {
+    const timer = setTimeout(warmBotParts, 1200)
+    return () => clearTimeout(timer)
+  }, [])
   return (
     <div className={RAIL_NAV}>
       <RailNavRow plus icon={IconEdit} onSelect={() => startNewTask()}>

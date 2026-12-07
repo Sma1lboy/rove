@@ -47,6 +47,18 @@ export interface BotFace {
 
 export const botPart = (name: string): string => new URL(`./bot-avatars/parts/${name}.webp`, import.meta.url).href
 
+const warmed: HTMLImageElement[] = []
+
+export function warmBotParts(): void {
+  if (warmed.length > 0) return
+  for (const name of ["base", "base-under", ...HAIRS.map((h) => `hair-${h}`), ...ACCS.map((x) => `acc-${x}`)]) {
+    const img = new Image()
+    img.src = botPart(name)
+    void img.decode().catch(() => {})
+    warmed.push(img)
+  }
+}
+
 export const botFaces = createStore<Readonly<Record<string, BotFace>>>({})
 
 export function loadBotFace(model: AppModel, taskId: string): Promise<void> {
