@@ -2,7 +2,7 @@ import type { ScreenBlock } from "@sma1lboy/rove-core/types/screen-chat.ts"
 import type { ReactNode } from "react"
 import { useMemo } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
-import { DecodingMarkdown } from "./decode-text.tsx"
+import { TypedMarkdown } from "./decode-text.tsx"
 import { unsettled, useHeadlessLive } from "./headless-live.ts"
 import { t } from "./i18n/index.ts"
 import type { AppModel } from "./model.ts"
@@ -76,7 +76,7 @@ export function useLiveChat(o: {
             // biome-ignore lint/suspicious/noArrayIndexKey: at most the finished block and the one being written, in that order
             <article key={i} className={s.chatTurnClass({ flash: false, role: "assistant" })} data-tp-part="live-text">
               <div className={s.CHAT_SAID}>
-                <DecodingMarkdown source={text} />
+                <TypedMarkdown source={text} />
               </div>
             </article>
           ))}

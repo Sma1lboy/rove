@@ -22,7 +22,8 @@ export const en = {
     github: "GitHub",
     manager: "Bots",
     beta: "Beta",
-    hello: "What can I do for you?",
+    hello:
+      "Fresh start. I still know what is in my SOUL.md and MEMORY.md, but nothing we said before this. What can I do for you?",
     endpoint: "Bots",
     endpointHint:
       "Where bots send their requests. Leave the address empty and they use the account Claude Code is signed in to.",
@@ -70,7 +71,7 @@ export const zh: typeof en = {
     github: "GitHub",
     manager: "Bots",
     beta: "Beta",
-    hello: "想让我做什么？",
+    hello: "上下文清空了。SOUL.md 和 MEMORY.md 里写的我还记得，之前聊的不记得了。想让我做什么？",
     endpoint: "Bots",
     endpointHint: "Bot 的请求发到哪里。地址留空时，用 Claude Code 当前登录的账号。",
     endpointUrl: "端点",

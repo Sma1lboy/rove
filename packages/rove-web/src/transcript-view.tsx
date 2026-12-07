@@ -461,7 +461,7 @@ export function TranscriptView({
             </Button>
           </p>
         )}
-        {hello ? <BotHello task={task} /> : blank && <p className={s.CHAT_NOTE}>{t("transcript.empty")}</p>}
+        {hello ? <BotHello /> : blank && <p className={s.CHAT_NOTE}>{t("transcript.empty")}</p>}
         {historyOutlivesScreenRepaints}
         {liveThread}
       </div>

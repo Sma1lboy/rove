@@ -1,22 +1,14 @@
-import type { TaskRow } from "rove-bridge/protocol"
-import { botAvatar } from "./bots.ts"
+import { TypedMarkdown } from "./decode-text.tsx"
 import { t } from "./i18n/index.ts"
-import { BOT_HELLO, BOT_HELLO_AVATAR, BOT_HELLO_CHAR, BOT_HELLO_LINE, charDelay } from "./ui/bot.ts"
+import { CHAT_HELLO, CHAT_SAID } from "./ui/transcript.ts"
 
-export function BotHello({ task }: { task: TaskRow }) {
-  const line = t("bots.hello")
+export function BotHello() {
   return (
-    <div className={BOT_HELLO}>
-      <img className={BOT_HELLO_AVATAR} src={botAvatar(task)} alt="" />
-      <p className={BOT_HELLO_LINE} aria-label={line}>
-        {Array.from(line, (ch, i) => (
-          // biome-ignore lint/suspicious/noArrayIndexKey: a letter's place is its identity
-          <span key={i} aria-hidden="true" className={BOT_HELLO_CHAR} style={charDelay(i)}>
-            {ch}
-          </span>
-        ))}
-      </p>
-    </div>
+    <article className={CHAT_HELLO} data-tp-part="hello">
+      <div className={CHAT_SAID}>
+        <TypedMarkdown fromStart source={t("bots.hello")} />
+      </div>
+    </article>
   )
 }
 
