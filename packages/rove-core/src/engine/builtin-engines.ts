@@ -16,7 +16,7 @@ import { isRovePluginEnabled } from "./claude-code-local/plugin-migration.ts"
 import { fetchClaudeQuotaUsage } from "./claude-code-local/quota.ts"
 import { readClaudeTurns } from "./claude-code-local/turns.ts"
 import { CodexHookAdapter } from "./codex-local/hook-adapter.ts"
-import { fetchCodexQuotaUsage } from "./codex-local/quota.ts"
+import { codexProfileQuotaDeps, fetchCodexQuotaUsage } from "./codex-local/quota.ts"
 import { readCodexTurns } from "./codex-local/turns.ts"
 import { CopilotHookAdapter } from "./copilot-local/hook-adapter.ts"
 import { BOB_ICON, CLAUDE_ICON, CODEX_ICON, COPILOT_ICON, KIMI_ICON, OMP_ICON, PI_ICON } from "./engine-icons.ts"
@@ -46,7 +46,7 @@ export const BUILTIN_ENGINES: Record<BuiltinVendorId, EngineRegistryEntry> = {
     createHookAdapter: () => new ClaudeHookAdapter(),
     skillsDir: () => (isRovePluginEnabled() ? null : skillsDirUnder(vendorConfigHome("claude"))),
     createTurnDetector: () => new ClaudeTurnDetector(),
-    quotaUsage: () => fetchClaudeQuotaUsage(),
+    quotaUsage: (configDir) => fetchClaudeQuotaUsage(Date.now, configDir),
     readTurns: readClaudeTurns,
   },
   codex: {
@@ -58,7 +58,7 @@ export const BUILTIN_ENGINES: Record<BuiltinVendorId, EngineRegistryEntry> = {
     skillsDir: () => skillsDirUnder(vendorConfigHome("codex")),
     createTurnDetector: () => new CodexTurnDetector(),
     readTurns: readCodexTurns,
-    quotaUsage: () => fetchCodexQuotaUsage(),
+    quotaUsage: (configDir) => fetchCodexQuotaUsage(Date.now, configDir ? codexProfileQuotaDeps(configDir) : undefined),
   },
   bob: {
     ...BUILTIN_ENGINE_SPECS.bob,

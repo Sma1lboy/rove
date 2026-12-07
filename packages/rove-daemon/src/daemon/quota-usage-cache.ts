@@ -1,5 +1,6 @@
-import type { EngineQuotaUsage, VendorId } from "./contracts.ts"
+import type { EngineQuotaOverlay, EngineQuotaUsage, VendorId } from "./contracts.ts"
 import type { DaemonEventBus } from "./event-bus.ts"
+import { mergeQuota } from "./quota-merge.ts"
 import type { DaemonRuntimeAdapter } from "./runtime.ts"
 import { startTicker } from "./ticker.ts"
 
@@ -9,6 +10,7 @@ export const MIN_FETCH_INTERVAL_MS = 60 * 1000
 
 interface VendorEntry {
   usage: EngineQuotaUsage | null
+  remote: EngineQuotaUsage | null
   attemptedAt: number
   failures: number
   inFlight: Promise<EngineQuotaUsage | null> | null
@@ -16,6 +18,8 @@ interface VendorEntry {
 
 export class QuotaUsageCache {
   private readonly entries = new Map<string, VendorEntry>()
+  private overlay: ReadonlyMap<string, EngineQuotaOverlay> = new Map()
+  private overlayInFlight: Promise<void> | null = null
 
   constructor(
     private readonly runtime: DaemonRuntimeAdapter,
@@ -44,10 +48,35 @@ export class QuotaUsageCache {
     await this.fetch(vendor, entry)
   }
 
+  refreshOverlay(): Promise<void> {
+    if (!this.runtime.quotaOverlay) return Promise.resolve()
+    this.overlayInFlight ??= this.runtime
+      .quotaOverlay()
+      .catch(() => new Map<string, EngineQuotaOverlay>())
+      .then((overlay) => {
+        this.overlayInFlight = null
+        const gone = [...this.overlay.keys()].filter((vendor) => !overlay.has(vendor))
+        this.overlay = overlay
+        let changed = false
+        for (const vendor of [...overlay.keys(), ...gone]) changed = this.settle(vendor) || changed
+        if (changed) this.publish()
+      })
+    return this.overlayInFlight
+  }
+
+  private settle(vendor: string): boolean {
+    const entry = this.entry(vendor)
+    const next = mergeQuota(entry.remote, this.overlay.get(vendor))
+    const { capturedAt: _a, ...was } = entry.usage ?? { capturedAt: 0 }
+    const { capturedAt: _b, ...now } = next ?? { capturedAt: 0 }
+    entry.usage = next
+    return JSON.stringify(was) !== JSON.stringify(now)
+  }
+
   private entry(vendor: VendorId): VendorEntry {
     const existing = this.entries.get(vendor)
     if (existing) return existing
-    const fresh: VendorEntry = { usage: null, attemptedAt: 0, failures: 0, inFlight: null }
+    const fresh: VendorEntry = { usage: null, remote: null, attemptedAt: 0, failures: 0, inFlight: null }
     this.entries.set(vendor, fresh)
     return fresh
   }
@@ -62,9 +91,8 @@ export class QuotaUsageCache {
         entry.inFlight = null
         if (usage) {
           entry.failures = 0
-          const changed = JSON.stringify(usage.windows) !== JSON.stringify(entry.usage?.windows)
-          entry.usage = usage
-          if (changed) this.publish()
+          entry.remote = usage
+          if (this.settle(vendor)) this.publish()
         } else {
           entry.failures += 1
         }
@@ -94,6 +122,7 @@ export function startQuotaUsagePoller(
     gate: hasSubscribers,
     immediate: true,
     run: () => {
+      void cache.refreshOverlay()
       for (const vendor of new Set(listVendors())) void cache.refreshIfDue(vendor)
     },
   })

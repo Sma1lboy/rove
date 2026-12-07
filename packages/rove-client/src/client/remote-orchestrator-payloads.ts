@@ -3,6 +3,7 @@ import type { Task } from "@sma1lboy/rove-core/types/task.ts"
 import { toTaskId } from "@sma1lboy/rove-core/types/task.ts"
 import type {
   ChannelPayloads,
+  EngineQuotaAccount,
   EngineQuotaUsage,
   EngineQuotaWindow,
   SerializedTask,
@@ -172,21 +173,55 @@ export interface RecentTaskEvent {
   readonly at: number
 }
 
+function parseQuotaWindows(raw: unknown): EngineQuotaWindow[] | null {
+  if (!Array.isArray(raw)) return null
+  const windows: EngineQuotaWindow[] = []
+  for (const item of raw) {
+    const w = item as { kind?: unknown; label?: unknown; percent?: unknown; resetsAt?: unknown } | undefined
+    if (typeof w?.kind !== "string" || typeof w.label !== "string" || typeof w.percent !== "number") return null
+    if (w.resetsAt !== null && typeof w.resetsAt !== "number") return null
+    windows.push({ kind: w.kind, label: w.label, percent: w.percent, resetsAt: w.resetsAt })
+  }
+  return windows
+}
+
+const QUOTA_SOURCES = ["direct", "profile", "magpie"] as const
+
+function parseQuotaAccounts(raw: unknown): EngineQuotaAccount[] {
+  if (!Array.isArray(raw)) return []
+  return raw.flatMap((item) => {
+    const a = item as Partial<Record<keyof EngineQuotaAccount, unknown>> | undefined
+    const windows = parseQuotaWindows(a?.windows)
+    const source = QUOTA_SOURCES.find((s) => s === a?.source)
+    if (!windows || !source || typeof a?.id !== "string" || typeof a.label !== "string") return []
+    return {
+      id: a.id,
+      label: a.label,
+      source,
+      ...(typeof a.plan === "string" ? { plan: a.plan } : {}),
+      ...(a.active === true ? { active: true } : {}),
+      ...(a.stale === true ? { stale: true } : {}),
+      windows,
+      capturedAt: typeof a.capturedAt === "number" ? a.capturedAt : 0,
+    }
+  })
+}
+
 export function parseUsageSnapshotPayload(payload: unknown): Map<string, EngineQuotaUsage> | null {
   const usage = (payload as { usage?: unknown } | undefined)?.usage
   if (!usage || typeof usage !== "object" || Array.isArray(usage)) return null
   const map = new Map<string, EngineQuotaUsage>()
   for (const [vendor, value] of Object.entries(usage as Record<string, unknown>)) {
-    const snapshot = value as { windows?: unknown; capturedAt?: unknown } | undefined
-    if (typeof snapshot?.capturedAt !== "number" || !Array.isArray(snapshot.windows)) return null
-    const windows: EngineQuotaWindow[] = []
-    for (const raw of snapshot.windows) {
-      const w = raw as { kind?: unknown; label?: unknown; percent?: unknown; resetsAt?: unknown } | undefined
-      if (typeof w?.kind !== "string" || typeof w.label !== "string" || typeof w.percent !== "number") return null
-      if (w.resetsAt !== null && typeof w.resetsAt !== "number") return null
-      windows.push({ kind: w.kind, label: w.label, percent: w.percent, resetsAt: w.resetsAt })
-    }
-    map.set(vendor, { windows, capturedAt: snapshot.capturedAt })
+    const snapshot = value as { windows?: unknown; capturedAt?: unknown; accounts?: unknown; via?: unknown } | undefined
+    const windows = parseQuotaWindows(snapshot?.windows)
+    if (typeof snapshot?.capturedAt !== "number" || !windows) return null
+    const accounts = parseQuotaAccounts(snapshot.accounts)
+    map.set(vendor, {
+      windows,
+      capturedAt: snapshot.capturedAt,
+      ...(accounts.length > 0 ? { accounts } : {}),
+      ...(snapshot.via === "magpie" ? { via: "magpie" as const } : {}),
+    })
   }
   return map
 }
@@ -195,13 +230,7 @@ export function sameUsageSnapshotMap(a: UsageSnapshotMap, b: UsageSnapshotMap): 
   if (a.size !== b.size) return false
   for (const [vendor, usage] of a) {
     const other = b.get(vendor)
-    if (!other || other.capturedAt !== usage.capturedAt || other.windows.length !== usage.windows.length) return false
-    for (let i = 0; i < usage.windows.length; i++) {
-      const x = usage.windows[i]
-      const y = other.windows[i]
-      if (!x || !y || x.kind !== y.kind || x.label !== y.label || x.percent !== y.percent || x.resetsAt !== y.resetsAt)
-        return false
-    }
+    if (!other || JSON.stringify(other) !== JSON.stringify(usage)) return false
   }
   return true
 }

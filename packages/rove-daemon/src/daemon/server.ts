@@ -427,6 +427,7 @@ async function startOwnedServer(
         writeEvent: (target, name, payload) => writeFrame(target as ClientState, { type: "event", name, payload }),
       })
       if (!hadSubscribers && lifetime.hasSubscribers()) {
+        void quotaUsage.refreshOverlay()
         for (const vendor of runtime.vendorsWithQuotaProbe()) void quotaUsage.refreshIfDue(vendor)
       }
       return result

@@ -4,10 +4,12 @@ import { engineProtocolKey, engineResumeArgv, sessionProtocol } from "@sma1lboy/
 import { foregroundEngineIn, parsePsSnapshot, psSnapshot } from "@sma1lboy/rove-core/engine/foreground.ts"
 import { affectsActivityState, isEngineActivityKind } from "@sma1lboy/rove-core/engine/hook-events.ts"
 import { engineDisplayName, roveApiInvocation } from "@sma1lboy/rove-core/engine/interactive-command.ts"
+import { magpieQuotaOverlay } from "@sma1lboy/rove-core/engine/magpie.ts"
 import {
   protocolUpgradeFromLiveSession,
   protocolWriteBackFromLiveSession,
 } from "@sma1lboy/rove-core/engine/protocol-sniff.ts"
+import { collectQuotaUsage } from "@sma1lboy/rove-core/engine/quota-pool.ts"
 import { protocolEntry } from "@sma1lboy/rove-core/engine/registry.ts"
 import { engineEntry, engineTitleTurnHint, vendorsWithQuotaProbe } from "@sma1lboy/rove-core/engine/registry.ts"
 import { createEngineTurnDetector } from "@sma1lboy/rove-core/engine/turn-detector.ts"
@@ -243,7 +245,8 @@ export const daemonRuntime: DaemonRuntimeAdapter = {
     }
   },
   probeEngineContext: async (vendor, sessionId) => protocolEntry(vendor).history.probeContext?.(sessionId),
-  quotaUsage: (vendor) => engineEntry(vendor).quotaUsage?.() ?? Promise.resolve(null),
+  quotaUsage: collectQuotaUsage,
+  quotaOverlay: () => magpieQuotaOverlay(),
   vendorsWithQuotaProbe,
   deliverPromptToLiveEngine: deliverPromptToLiveEngineAdapter,
   deliverPromptToLiveEngineDetailed: deliverPromptToLiveEngineDetailedAdapter,

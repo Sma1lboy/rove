@@ -97,7 +97,7 @@ export interface EngineRegistryEntry {
   readonly identity?: EngineIdentity
   readonly terminalTitle?: EngineTerminalTitle
   readonly sessionIdentity?: EngineSessionIdentity
-  readonly quotaUsage?: () => Promise<EngineQuotaUsage | null>
+  readonly quotaUsage?: (configDir?: string) => Promise<EngineQuotaUsage | null>
   readonly firstMessageDelivery?: "argv" | "paste"
   readonly firstMessageArgv?: (argv: readonly string[], text: string) => readonly string[]
   readonly processNames?: readonly string[]
