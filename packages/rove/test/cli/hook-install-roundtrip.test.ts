@@ -99,12 +99,13 @@ describe.each(ENGINES)("$vendor: installed command → dispatcher → daemon", (
     mkdirSync(join(home, ...e.relPath.slice(0, -1)), { recursive: true })
     await e.adapter().installActivityHooks(file, { quiet: true })
 
-    const argvs = installedHookArgv(file)
-    expect(argvs).toHaveLength(1)
-    expect((argvs[0] as string[]).join(" ")).toContain(`--engine ${e.vendor}`)
+    const argvs = installedHookArgv(file) as string[][]
+    expect(argvs.length).toBeGreaterThan(0)
+    for (const argv of argvs) expect(argv.join(" ")).toContain(`--engine ${e.vendor}`)
+    const start = argvs.find((argv) => argv.includes("session-start")) as string[]
 
     stubStdin({ hook_event_name: "SessionStart", session_id: e.sessionId, cwd: e.cwd })
-    await runHookSubcommand(argvs[0] as string[])
+    await runHookSubcommand(start)
 
     expect(mocks.request).toHaveBeenCalledWith("engine.reportEvent", {
       cwd: e.cwd,

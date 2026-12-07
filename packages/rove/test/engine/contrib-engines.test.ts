@@ -30,6 +30,20 @@ describe("contrib engine catalog", () => {
     expect(engineEntry("antigravity").firstMessageArgv?.(["agy"], "hi")).toEqual(["agy", "-i", "hi"])
   })
 
+  it("qoder starts interactive with -i, and takes a model, an effort, a resume and a fork", () => {
+    const qoder = engineEntry("qodercli")
+    expect(qoder.firstMessageArgv?.(["qodercli"], "hi")).toEqual(["qodercli", "-i", "hi"])
+    expect(qoder.modelArgv?.(["qodercli"], "performance")).toEqual(["qodercli", "--model", "performance"])
+    expect(qoder.effortArgv?.(["qodercli"], "high")).toEqual(["qodercli", "--reasoning-effort", "high"])
+    expect(qoder.sessionIdentity?.resumeArgv?.(["qodercli"], "s1")).toEqual(["qodercli", "--resume", "s1"])
+    expect(qoder.sessionIdentity?.forkArgv?.(["qodercli"], "s1")).toEqual([
+      "qodercli",
+      "--resume",
+      "s1",
+      "--fork-session",
+    ])
+  })
+
   it.each(Object.entries(CONTRIB_ENGINES))("%s's manifest declares blocked rules before working rules", (_id, spec) => {
     expect(spec.screenManifest.rules.map((r) => r.state).join(" ")).not.toMatch(/working.*blocked/)
   })
