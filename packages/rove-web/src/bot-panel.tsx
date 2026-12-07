@@ -1,6 +1,7 @@
 import {
   IconBrandGithub,
   IconBrandWechat,
+  IconClock,
   IconFeather,
   IconPencil,
   IconSparkles,
@@ -381,7 +382,9 @@ export function BotPanel({ model, task }: { model: AppModel; task: TaskRow }) {
         ))}
       </section>
       <section className={BOT_SECTION}>
-        <h3 className={BOT_HEAD}>{t("bots.next")}</h3>
+        <h3 className={BOT_HEAD} aria-label={t("bots.next")} title={t("bots.next")}>
+          <IconClock className={BOT_CONN_ICON} aria-hidden="true" />
+        </h3>
         {next.length === 0 && <p className={BOT_EMPTY}>{t("bots.nextEmpty")}</p>}
         {next.map((routine) => (
           <div key={routine.id} className={BOT_LINE}>
