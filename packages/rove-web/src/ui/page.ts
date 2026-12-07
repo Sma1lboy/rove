@@ -3,7 +3,8 @@ export const PAGE =
 export const PAGE_SCROLL = `${PAGE} overflow-y-auto`
 export const PAGE_TITLE = "page-title mx-0 mt-0 mb-1.5 font-sans text-title font-bold normal-nums"
 
-export const PG_TOP = "flex items-baseline justify-between gap-4 [&_.page-title]:m-0"
+export const PG_TOP =
+  "flex items-baseline justify-between gap-4 panel-closed:pr-[var(--shell-inset-right,0px)] [&_.page-title]:m-0"
 export const pgHintClass = (mono: boolean): string => `min-w-0 truncate text-meta ${mono ? "" : "leading-[inherit]"}`
 export const PG_ACTIONS = "flex flex-wrap items-center gap-2"
 export const PG_ACTION_LINK = {

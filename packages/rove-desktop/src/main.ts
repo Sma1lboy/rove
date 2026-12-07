@@ -156,12 +156,6 @@ function lockDown(origin: string): void {
   }
 }
 
-const WIN_OVERLAY_CSS = `
-.app::before { content: ""; position: absolute; inset: 0 0 auto; height: 34px; pointer-events: none; -webkit-app-region: drag; }
-:is(button, a, input, select, textarea, [role="button"], [contenteditable]) { -webkit-app-region: no-drag; }
-:is(.workspace, .side-col:not(:first-child)) { padding-top: 34px !important; }
-`
-
 function createWindow(started: Started): void {
   lockDown(started.origin)
   const bounds = savedBounds()
@@ -210,12 +204,11 @@ function createWindow(started: Started): void {
     if (!isMainFrame || code === -3) return
     log(`page failed to load: ${code} ${description}`)
   })
-  if (process.platform === "win32") {
-    win.webContents.on("dom-ready", () => void win?.webContents.insertCSS(WIN_OVERLAY_CSS))
-  }
-  if (process.platform === "darwin") {
+  if (process.platform === "darwin" || process.platform === "win32") {
     const markShell = () => {
-      const shell = win?.isFullScreen() ? "mac-full" : "mac-inset"
+      const full = win?.isFullScreen() ?? false
+      const shell =
+        process.platform === "darwin" ? (full ? "mac-full" : "mac-inset") : full ? "win-full" : "win-overlay"
       void win?.webContents.executeJavaScript(`document.documentElement.dataset.shell = "${shell}"`)
     }
     win.webContents.on("dom-ready", markShell)

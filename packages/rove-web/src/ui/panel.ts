@@ -21,7 +21,7 @@ export const SIDE_BODY = `grid min-h-0 flex-1 grid-rows-[minmax(0,1fr)] [--divid
 export const SIDE_COLUMN = "side-col row-1 flex min-h-0 min-w-0 flex-col"
 
 export const sideHeadClass = (narrow: boolean): string =>
-  `side-head flex min-h-6.5 min-w-0 wide:min-h-8 rail-folded:panel-expanded:in-[.side-col:first-child]:pl-[calc(--spacing(23)+var(--shell-inset-left,0px))] items-center gap-0.5 pb-1.5 font-mono text-meta normal-nums ${narrow ? "px-2 pt-0" : "narrow:px-2 narrow:pt-0"}`
+  `side-head flex min-h-6.5 min-w-0 wide:min-h-8 rail-folded:panel-expanded:in-[.side-col:first-child]:pl-[calc(--spacing(23)+var(--shell-inset-left,0px))] wide:in-[.side-col:last-of-type]:pr-[var(--shell-inset-right,0px)] items-center gap-0.5 pb-1.5 font-mono text-meta normal-nums ${narrow ? "px-2 pt-0" : "narrow:px-2 narrow:pt-0"}`
 
 export const COLUMN_TITLE = "min-w-0 flex-1 truncate px-2 text-ink"
 
