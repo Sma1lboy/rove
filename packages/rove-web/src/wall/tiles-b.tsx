@@ -24,7 +24,6 @@ import {
   menuClass,
   menuItemClass,
   menuKeyClass,
-  toastClass,
 } from "../ui/overlay.ts"
 import {
   PR_LIST_GLYPH,
@@ -45,6 +44,7 @@ import {
   searchRowClass,
 } from "../ui/search.ts"
 import { INPUT, KICKER } from "../ui/text.ts"
+import { TOAST_TILE_ACTION, TOAST_TILE_CARD } from "../ui/toaster.tsx"
 import { USG_BAR, USG_DAY, USG_SEG } from "../ui/usage.ts"
 import { at, typed, useT } from "./clock.ts"
 import { CLAUDE_ICON, CODEX_ICON, COPILOT_ICON, KIMI_ICON } from "./icons.ts"
@@ -357,9 +357,9 @@ export function ToastTile() {
   const which = Math.floor(t / 2667) % 3
   return (
     <div className="flex h-full items-center">
-      <div key={which} className={`${toastClass(false)} flex w-full items-baseline justify-between gap-3`}>
-        {TOASTS[which]}
-        <span className="font-mono text-accent">[ open ]</span>
+      <div key={which} className={`${TOAST_TILE_CARD} motion-safe:animate-rise-in`}>
+        <span className="min-w-0 flex-1">{TOASTS[which]}</span>
+        <span className={TOAST_TILE_ACTION}>Open</span>
       </div>
     </div>
   )

@@ -656,9 +656,6 @@ button:focus-visible {
 /* The phone layout (app.tsx `is-narrow`). */
 @custom-variant narrow (:where(.app.is-narrow) &);
 
-/* A toast behind the newest one, until the pointer or focus is on the list (ui/overlay.ts pairs it with `pointer-fine`). */
-@custom-variant tucked (:where(.app:not(.is-narrow) [data-toasts]:not(:hover, :focus-within)) &);
-
 /* Where glass (ui/glass.ts) must be solid: the system asks for less transparency, or the browser cannot blur. */
 @custom-variant opaque {
   @media (prefers-reduced-transparency: reduce) {
