@@ -100,6 +100,15 @@ export function ContextView({ model, task, active }: { model: AppModel; task: Ta
     const key = `context.part.${row.key}`
     return t(key) === key ? (row.label ?? row.key) : t(key)
   }
+  const top = Math.max(1, ...shared.map((row) => row.tokens))
+  const fill = (row: ContextRow) => {
+    const tint = colour(row)
+    if (!tint) return undefined
+    const width = Math.max(2, (row.tokens / top) * 100)
+    return {
+      background: `linear-gradient(to right, color-mix(in srgb, ${tint} 16%, transparent) ${width}%, transparent ${width}%)`,
+    }
+  }
   const lit = shared.some((row) => row.key === pointed) ? pointed : null
   const point = (row: ContextRow) => (row.share === undefined ? undefined : () => setPointed(row.key))
   const unpoint = () => setPointed(null)
@@ -107,7 +116,7 @@ export function ContextView({ model, task, active }: { model: AppModel; task: Ta
   return (
     <div className={s.CTX}>
       <div className={s.CTX_HEAD}>
-        <span className="text-ink">
+        <span className={s.CTX_HEAD_USED}>
           {meter.percent === null
             ? t("context.usedTokens", { tokens: used })
             : t("context.used", { percent: percentText(meter.percent) })}
@@ -161,7 +170,9 @@ export function ContextView({ model, task, active }: { model: AppModel; task: Ta
           if (!row.items) {
             return (
               <li key={row.key} className={gap} {...hover}>
-                <div className={s.CTX_ROW}>{cells}</div>
+                <div className={s.CTX_ROW} style={fill(row)}>
+                  {cells}
+                </div>
               </li>
             )
           }
@@ -170,7 +181,9 @@ export function ContextView({ model, task, active }: { model: AppModel; task: Ta
           return (
             <li key={row.key} className={gap} {...hover}>
               <details className={s.CTX_FOLD}>
-                <summary className={s.CTX_SUMMARY}>{cells}</summary>
+                <summary className={s.CTX_SUMMARY} style={fill(row)}>
+                  {cells}
+                </summary>
                 <ul className={s.CTX_ITEMS}>
                   {row.items.map((item) => (
                     <Item key={item.name} name={item.name} tokens={item.tokens} />

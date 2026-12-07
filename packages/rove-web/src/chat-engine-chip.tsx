@@ -35,8 +35,8 @@ export function ChatEngineChip({ model, task, label }: { model: AppModel; task: 
       title={t("chatbar.engine")}
       label={
         <>
-          <IconCpu className="size-3.5 flex-none" aria-hidden="true" />
-          <span className="min-w-0 truncate">{label}</span>
+          <IconCpu className="block size-4 flex-none" stroke={1.75} aria-hidden="true" />
+          <span className="min-w-0 truncate font-sans text-meta leading-4">{label}</span>
         </>
       }
     >

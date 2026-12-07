@@ -1,4 +1,4 @@
-import { IconShieldCheck } from "@tabler/icons-react"
+import { IconBolt, IconHandStop, IconListCheck, IconPencilCheck, IconShieldOff } from "@tabler/icons-react"
 import { type KeyboardEvent, type RefObject, useCallback, useEffect, useMemo, useState } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
 import { ChatEngineChip } from "./chat-engine-chip.tsx"
@@ -121,6 +121,14 @@ function useContextPercent(model: AppModel, taskId: string, tabId: string, cue: 
   return percent
 }
 
+const MODE_ICON = {
+  ask: IconHandStop,
+  acceptEdits: IconPencilCheck,
+  plan: IconListCheck,
+  auto: IconBolt,
+  bypass: IconShieldOff,
+} as const
+
 export function ModeChip({ model, task, tabId }: { model: AppModel; task: TaskRow; tabId: string }) {
   const sdk = useStore(sdkLive)[liveKey(task.id, tabId)]?.mode
   const seen = useStore(screenFacts)[`${task.id}/${tabId}`]?.mode
@@ -131,9 +139,10 @@ export function ModeChip({ model, task, tabId }: { model: AppModel; task: TaskRo
   const mode = sdk ? modeName(want ?? sdk) : seen
   if (!mode) return null
   const modeLabel = t(`chatbar.mode.${mode}`)
+  const ModeIcon = MODE_ICON[mode]
   return (
     <ChatChip
-      icon={<IconShieldCheck aria-hidden="true" />}
+      icon={<ModeIcon stroke={1.75} aria-hidden="true" />}
       label={modeLabel}
       title={t("chatbar.modeSwitch", { mode: modeLabel })}
       part={`composer-mode-${mode}`}

@@ -12,13 +12,13 @@ export const chatMic = (recording: boolean): string =>
     ? "flex h-8 flex-none cursor-pointer items-center rounded-md border-none bg-accent-soft px-2 text-accent [&_svg]:size-4"
     : chatTool()
 const CHAT_CHIP =
-  "flex h-8 min-w-0 flex-initial cursor-pointer items-center gap-1.5 rounded-md border-none bg-transparent px-2 font-sans text-meta text-muted transition-colors duration-150 hover:bg-hover hover:text-ink [&_svg]:size-3.5 [&_svg]:flex-none"
+  "flex h-8 min-w-0 flex-initial cursor-pointer items-center gap-1.5 rounded-md border-none bg-transparent px-2 font-sans text-meta text-muted transition-colors duration-150 hover:bg-hover hover:text-ink [&_svg]:block [&_svg]:size-4 [&_svg]:flex-none"
 
 export function ChatChip(props: { icon: ReactNode; label: string; title: string; part: string; onClick: () => void }) {
   return (
     <button type="button" className={CHAT_CHIP} title={props.title} data-tp-part={props.part} onClick={props.onClick}>
       {props.icon}
-      <span className="min-w-0 truncate">{props.label}</span>
+      <span className="min-w-0 truncate leading-4">{props.label}</span>
     </button>
   )
 }
