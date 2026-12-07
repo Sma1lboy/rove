@@ -1,5 +1,61 @@
 # Changelog
 
+## 0.9.326
+
+### Patch Changes
+
+- [#3026](https://github.com/Sma1lboy/rove/pull/3026) [`f22f315`](https://github.com/Sma1lboy/rove/commit/f22f31584dfe7fdba23c238d131439f3b8f64367) **web · daemon** A bot checks in three times a day (10:00, 14:00, 18:00) without being asked: it looks at what its `SOUL.md` says it cares about, or else at your connectors, and speaks up only when something needs you. Each check-in is one model call per bot; the switch under Up next in the Bot panel turns it off. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3021](https://github.com/Sma1lboy/rove/pull/3021) [`6f21dbd`](https://github.com/Sma1lboy/rove/commit/6f21dbdc240c9f66fd855ed3b9c1a65eaf487980) **web** A bot's face can be put together from a hairstyle, a hair colour and extras, when you add the bot or later from its panel. A bot can also carry its own picture: put `avatar/idle.svg` (or png, webp, gif, jpg) in its home. The Rove bot is always the orange-haired one. A bot's reply is now written out at a steady pace instead of appearing all at once. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3024](https://github.com/Sma1lboy/rove/pull/3024) [`78d7492`](https://github.com/Sma1lboy/rove/commit/78d749234f7502aac281663f20875b04b262ce50) **web** Adding a bot when you have none offers Rove as your first agent, with one button to add it. Once Rove is there, the New bot dialog opens on Make your own instead of a built-in character. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3000](https://github.com/Sma1lboy/rove/pull/3000) [`a2eb677`](https://github.com/Sma1lboy/rove/commit/a2eb6770560f75f341389ad25d1305017f637cca) **web · cli** Bots are in beta. A bot runs its engine without the terminal screen, so Chat gets the reply, tool calls and questions as data: text comes in as it is written, a question shows as a card with buttons, and the mode chip and Stop talk to the session directly. Claude Code, Codex and Antigravity can run this way, and the button in a bot's message box switches between them and lists the chosen engine's models. Switching engine starts that engine's own conversation; `SOUL.md` and `MEMORY.md` stay.
+
+  [web] Settings → Engines has a **Claude bots** group: an endpoint, a key and a model. Fill it in and Claude bots send their requests there; leave the address empty and they use the account Claude Code is signed in to. Codex and Antigravity bots use their own sign-in.
+
+  [web] `/clear` in a bot's chat empties the conversation and the bot says what it kept. A bot's words rise in as they arrive, and a message you send flies up from the message box.
+
+  [cli] `rove api interrupt` works on a custom engine that speaks a built-in engine's protocol. Before, it failed with "has not declared how it is interrupted". — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3000](https://github.com/Sma1lboy/rove/pull/3000) [`a2eb677`](https://github.com/Sma1lboy/rove/commit/a2eb6770560f75f341389ad25d1305017f637cca) **web** Bots can be added from the web. **Bots** in the side list, or the **+** on the Bots group, opens a New bot dialog: type a name, press Create, and Rove opens the new bot's session. The bot speaks first. It says hello, asks what you most want its help with, and writes your answer into its `SOUL.md`. The dialog also offers **Rove**, a ready-made bot that looks after your sessions, routines and connectors and answers questions about how Rove works. If Claude Code is not installed, the dialog says so instead of making a bot that cannot start. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3019](https://github.com/Sma1lboy/rove/pull/3019) [`7127b52`](https://github.com/Sma1lboy/rove/commit/7127b52658494d72843ec18f639c1029ee273c30) **web** Under Latest activity, only top-level sessions move when something changes. Child sessions stay in the order they were created under their parent. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3007](https://github.com/Sma1lboy/rove/pull/3007) [`68dfafc`](https://github.com/Sma1lboy/rove/commit/68dfafcf1ac4aa4b3d4f9d8532fb9b5143b4d8da) **web** Replace generic Tabler icons in web toasts with Rove's bespoke 3x3 dot-matrix status marks (`LookDots`), matching the rail's done, waiting, and error glyphs with draw-in animation. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3004](https://github.com/Sma1lboy/rove/pull/3004) [`b46485d`](https://github.com/Sma1lboy/rove/commit/b46485da21404e0fc4807e2d1d7e142cff178f10) **web** Ghostty terminals no longer attach NumLock or CapsLock modifier bits to encoded keys (which turned Kitty-protocol Escape into `\x1b[27;129u` on Windows) and drop replayed Kitty keyboard query replies (`\x1b[?0u`) during terminal attach. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3012](https://github.com/Sma1lboy/rove/pull/3012) [`042218f`](https://github.com/Sma1lboy/rove/commit/042218fedb6ae945bc3897a95e9564fc451e162c) **web** A right-click menu now closes when you click the terminal. The Ghostty terminal swallowed the click the menu was waiting for, so the menu stayed open; the engine and usage popovers had the same fault. Set status moved under More in the session menu. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3000](https://github.com/Sma1lboy/rove/pull/3000) [`a2eb677`](https://github.com/Sma1lboy/rove/commit/a2eb6770560f75f341389ad25d1305017f637cca) **cli** `rove bot create <name>` makes a standing personal agent: a home directory under `~/.rove/bots/<id>/` with `SOUL.md` (who it is), `MEMORY.md` (what it has learned) and `AGENTS.md` (how it works), opens its pinned session and has it greet you. `rove bot install <url or path>` makes one from a bot package, such as the ones on https://rove.run/bots . `rove bot list`, `show`, `open`, `pause` and `resume` manage them, and `rove api bot-create` and `rove api bots` do the same for an agent. Every bot carries the rove skill and rules for what Rove can show you (the Browser panel, a file, a diff, a published page) and how to check which connectors are connected. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3017](https://github.com/Sma1lboy/rove/pull/3017) [`03b7339`](https://github.com/Sma1lboy/rove/commit/03b733960c569723aa87ec50056d0553603b53b3) **web** The Usage page's quota controls move when pressed: the `% used` / `% left` switch slides and the bars glide to their new length, hiding or showing account names blurs the names into place, and an account's limits ease open and closed. Every other switch of the same kind in rove-web slides too. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3013](https://github.com/Sma1lboy/rove/pull/3013) [`39f0dce`](https://github.com/Sma1lboy/rove/commit/39f0dce804138728021be63021e0df0bba1fe64c) **web** The quota popover above the sidebar fades out when you click away or press Esc, the way it rises in, where it used to vanish at once. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3023](https://github.com/Sma1lboy/rove/pull/3023) [`bc45d04`](https://github.com/Sma1lboy/rove/commit/bc45d047813f7274464f028d76c3099c82ba189e) **web** A session on another machine shows its tabs as they open and close there, with any engine. Before, the page could say "no open tabs in this session" for a running session until you reloaded it. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3005](https://github.com/Sma1lboy/rove/pull/3005) [`7acbb8d`](https://github.com/Sma1lboy/rove/commit/7acbb8d251d2c247c25bd83bbc31abe33be52f60) **web** Restyle Sonner toasts as compact Rove Pill capsules using `bg-float`, `border-line`, `shadow-popover`, thin outline icons, and tonal pill actions. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3002](https://github.com/Sma1lboy/rove/pull/3002) [`25053ff`](https://github.com/Sma1lboy/rove/commit/25053ff35f2d049c5f62b1fda878219da6136825) **web** Replace the custom toast stack with Sonner, adding semantic icons, elevated light/dark theme styling, high-contrast action buttons, hover-to-expand stacking, and swipe-to-dismiss. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3016](https://github.com/Sma1lboy/rove/pull/3016) [`45ca369`](https://github.com/Sma1lboy/rove/commit/45ca3690869d7dfe24f8727f679c4a06187b75c2) **web** The Usage page's quota cards line up: every limit is one row with its reset time, short cards stack beside a tall one, and a collapsed account says so when a limit you can't see is nearly used up. A `% used` / `% left` switch changes how the percentages read, on the page, in the sidebar bar and its popover, and an eye button hides account names for screenshots. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3000](https://github.com/Sma1lboy/rove/pull/3000) [`a2eb677`](https://github.com/Sma1lboy/rove/commit/a2eb6770560f75f341389ad25d1305017f637cca) **web** Bots get their own group in the session list, open in Chat, and have a Bot panel: the questions waiting on you, the sessions a bot started, its routines and connectors, and `SOUL.md` / `MEMORY.md` with an edit button.
+
+  [web] The Chat message box has a toolbar: permission mode (Claude Code), engine and model, a context ring, the microphone, and Send, which becomes Stop while the engine works. `⌘ Enter` holds a message until the running turn ends and lists it above the field with edit and remove. `/` opens the engine's commands, `@` picks a file or a session. Messages have a quote button, a Latest button appears when you scroll up, and a question raised for you shows as a card above the field.
+
+  [web] Chat reads the live conversation when a page opens straight into it, and under the Ghostty terminal. Before, the hidden terminal never attached, so Chat only caught up from the saved history and choice cards did nothing.
+
+  [web] Stopping a turn from Chat no longer leaves the stopped message in Claude Code's own input, where it was glued to the front of the next message you sent. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3018](https://github.com/Sma1lboy/rove/pull/3018) [`9133501`](https://github.com/Sma1lboy/rove/commit/913350155fd03c04bd5fdd4b6f93aa18e3af8bed) **web** Buttons, icon buttons, tabs and dropdowns ease between their resting, hovered, pressed and selected colours instead of switching at once. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3008](https://github.com/Sma1lboy/rove/pull/3008) [`d6d8644`](https://github.com/Sma1lboy/rove/commit/d6d864491f22a63372ed7763f97ca1c7781e4b60) **web** The engine menu on New session says "sign in first" next to an engine that is installed but not signed in, instead of only greying it out. The line under the title no longer tells you to pick a workspace first, since a session starts without a folder by default.
+
+  [web] On a phone, Add mod opens the mods page instead of an empty one. The page is a single list with a switch on each row; Add mod at the bottom opens a sheet to install from GitHub or pick from the market, and tapping a mod shows its description and Remove. — [@Sma1lboy](https://github.com/Sma1lboy)
+
 ## 0.9.325
 
 ### Patch Changes
