@@ -7,7 +7,7 @@ import { doing, unsettled, useHeadlessLive } from "./headless-live.ts"
 import { t } from "./i18n/index.ts"
 import type { AppModel } from "./model.ts"
 import { Outbox } from "./outbox.tsx"
-import { roveApiBrief } from "./rove-api-brief.ts"
+import { ownFileBrief, roveApiBrief } from "./rove-api-brief.ts"
 import { LiveStatus, ScreenBlocks } from "./screen-chat-view.tsx"
 import { liveTail, noteDetails, screenIsLive, useEngineTab, useScreenChat } from "./screen-chat.ts"
 import { useStore } from "./store.ts"
@@ -76,11 +76,19 @@ export function useLiveChat(o: {
     !transcript.ended.has(last.callId) &&
     !transcript.failed.has(last.callId)
   const brief = open ? roveApiBrief(last.input, (id) => rows?.tasks.find((row) => row.id === id)?.label) : null
-  const doingNow = brief?.summary ?? (headless?.tool || t("bots.thinking"))
+  const own = open ? ownFileBrief(last, true) : null
+  const step = open
+    ? (brief?.summary ?? own?.summary ?? `${last.name} ${last.summary}`)
+    : headless?.text
+      ? t("bots.writing")
+      : null
+  const doingNow = brief?.summary ?? own?.summary ?? (headless?.tool || t("bots.thinking"))
   const busy = headless?.working === true && !headless.ask
   useEffect(() => {
-    if (busy) doing.set({ ...doing.get(), [task.id]: doingNow })
-  }, [busy, doingNow, task.id])
+    if (busy ? step === null : !(task.id in doing.get())) return
+    const { [task.id]: _old, ...rest } = doing.get()
+    doing.set(busy && step ? { ...rest, [task.id]: step } : rest)
+  }, [busy, step, task.id])
   if (headless && engineTab) {
     const texts = [unsettled(headless, entries), headless.text].filter((text) => text !== "")
     return {

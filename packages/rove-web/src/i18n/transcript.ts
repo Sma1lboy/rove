@@ -18,6 +18,16 @@ export const en = {
     compacted: "Context compacted",
     compactedFrom: "Compacted from {tokens} tokens",
   },
+  own: {
+    soul: "Soul",
+    soulNow0: "Reshaping its own soul",
+    soulNow1: "Kneading its soul into a new shape",
+    soulDone: "Soul reshaped",
+    memory: "Memory",
+    memoryNow0: "Taking in what you like",
+    memoryNow1: "Committing this to memory",
+    memoryDone: "Remembered",
+  },
   rove: {
     someone: "a session",
     browser: "Opening the browser panel",
@@ -67,6 +77,16 @@ export const zh: typeof en = {
     tail: "终端末尾",
     compacted: "上下文已压缩",
     compactedFrom: "已从 {tokens} tokens 压缩上下文",
+  },
+  own: {
+    soul: "灵魂",
+    soulNow0: "正在揉造自己的灵魂",
+    soulNow1: "正在把灵魂捏成新的样子",
+    soulDone: "灵魂更新了",
+    memory: "记忆",
+    memoryNow0: "正在领悟你的偏好",
+    memoryNow1: "正在把这件事记下来",
+    memoryDone: "记住了",
   },
   rove: {
     someone: "一个会话",

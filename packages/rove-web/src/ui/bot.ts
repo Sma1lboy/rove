@@ -36,6 +36,8 @@ export const BOT_FILE_TOP = "flex min-h-7 items-center justify-between gap-2"
 export const BOT_FILE_EDIT =
   "min-h-48 w-full resize-y rounded-sm border-hairline border-line bg-paper px-2 py-1.5 font-mono text-meta leading-[1.5] text-ink outline-none focus-visible:border-line-active"
 export const BOT_FILE_ACTIONS = "flex justify-end gap-1.5"
+export const BOT_FILE_ASK =
+  "min-h-16 w-full resize-y rounded-sm border-hairline border-line bg-paper px-2 py-1.5 font-sans text-body leading-[1.4] text-ink outline-none focus-visible:border-line-active"
 export const BOT_FILE_NAME = "font-mono text-meta text-ink"
 export const BOT_FILE_BODY = "m-0 line-clamp-3 whitespace-pre-wrap text-meta text-muted"
 

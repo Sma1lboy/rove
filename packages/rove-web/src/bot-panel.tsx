@@ -1,4 +1,11 @@
-import { IconBrandGithub, IconBrandWechat, IconFeather, IconPencil, type Icon as TablerIcon } from "@tabler/icons-react"
+import {
+  IconBrandGithub,
+  IconBrandWechat,
+  IconFeather,
+  IconPencil,
+  IconSparkles,
+  type Icon as TablerIcon,
+} from "@tabler/icons-react"
 import { useEffect, useRef, useState } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
 import { BotAvatar } from "./bot-avatar.tsx"
@@ -9,6 +16,7 @@ import { doing } from "./headless-live.ts"
 import { t, useLocale } from "./i18n/index.ts"
 import { openConnectors } from "./layout.ts"
 import type { AppModel } from "./model.ts"
+import { deliver } from "./outbox.tsx"
 import type { RoutinesReply } from "./routines-data.ts"
 import { useStore } from "./store.ts"
 import { dialog, toast } from "./ui.ts"
@@ -23,6 +31,7 @@ import {
   BOT_EMPTY,
   BOT_FILE,
   BOT_FILE_ACTIONS,
+  BOT_FILE_ASK,
   BOT_FILE_BODY,
   BOT_FILE_EDIT,
   BOT_FILE_NAME,
@@ -93,10 +102,24 @@ function useRead<T>(model: AppModel, op: string, args: Record<string, unknown>):
   return value
 }
 
-function BotFile(props: { model: AppModel; taskId: string; name: string; text: string }) {
+function BotFile(props: { model: AppModel; taskId: string; name: string; text: string; busy: boolean }) {
   const { model, taskId, name } = props
   const [saved, setSaved] = useState<string | null>(null)
   const [draft, setDraft] = useState<string | null>(null)
+  const [ask, setAsk] = useState<string | null>(null)
+  useEffect(() => {
+    if (props.busy) return
+    model.client.request<{ files: Record<string, string> }>("bots.files", { taskId }).then(
+      (fresh) => setSaved(fresh.files[name] ?? ""),
+      () => {},
+    )
+  }, [props.busy, model, taskId, name])
+  const send = (): void => {
+    const what = ask?.trim()
+    if (!what) return
+    setAsk(null)
+    void deliver(model, taskId, botTab([]), t("bots.fileAskPrompt", { name, what }), props.busy).catch(() => {})
+  }
   const [busy, setBusy] = useState(false)
   const field = useRef<HTMLTextAreaElement>(null)
   const editing = draft !== null
@@ -134,19 +157,54 @@ function BotFile(props: { model: AppModel; taskId: string; name: string; text: s
     <div className={BOT_FILE} data-tp-part="bot-file">
       <div className={BOT_FILE_TOP}>
         <span className={BOT_FILE_NAME}>{name}</span>
-        {draft === null && (
-          <Button
-            variant="icon"
-            aria-label={t("bots.fileEdit", { name })}
-            title={t("bots.fileEdit", { name })}
-            disabled={busy}
-            onClick={() => void edit()}
-          >
-            <IconPencil aria-hidden="true" />
-          </Button>
+        {draft === null && ask === null && (
+          <span className="flex items-center gap-1">
+            <Button
+              variant="icon"
+              aria-label={t("bots.fileAsk", { name })}
+              title={t("bots.fileAsk", { name })}
+              onClick={() => setAsk("")}
+            >
+              <IconSparkles aria-hidden="true" />
+            </Button>
+            <Button
+              variant="icon"
+              aria-label={t("bots.fileEdit", { name })}
+              title={t("bots.fileEdit", { name })}
+              disabled={busy}
+              onClick={() => void edit()}
+            >
+              <IconPencil aria-hidden="true" />
+            </Button>
+          </span>
         )}
       </div>
-      {draft === null ? (
+      {ask !== null ? (
+        <>
+          <textarea
+            className={BOT_FILE_ASK}
+            aria-label={t("bots.fileAsk", { name })}
+            placeholder={t(name === "SOUL.md" ? "bots.fileAskSoul" : "bots.fileAskMemory")}
+            value={ask}
+            // biome-ignore lint/a11y/noAutofocus: opened by the press that asked for this field
+            autoFocus
+            onChange={(e) => setAsk(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Escape") setAsk(null)
+              if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+                e.preventDefault()
+                send()
+              }
+            }}
+          />
+          <div className={BOT_FILE_ACTIONS}>
+            <Button onClick={() => setAsk(null)}>{t("dialog.cancel")}</Button>
+            <Button variant="filled" disabled={ask.trim() === ""} onClick={send}>
+              {t("bots.fileAskSend")}
+            </Button>
+          </div>
+        </>
+      ) : draft === null ? (
         <p className={BOT_FILE_BODY}>{text.trim() || t("bots.fileEmpty")}</p>
       ) : (
         <>
@@ -292,7 +350,7 @@ export function BotPanel({ model, task }: { model: AppModel; task: TaskRow }) {
         {state === "working" && (
           <div className={BOT_LINE}>
             <StatusGlyph status={task.rowStatus} />
-            <span className={BOT_LINE_TEXT}>{now ?? t("bots.thinking")}</span>
+            <span className={BOT_LINE_TEXT}>{now ?? t("bots.reading")}</span>
           </div>
         )}
         {family.length === 0 && state !== "working" && <p className={BOT_EMPTY}>{t("bots.doingEmpty")}</p>}
@@ -370,7 +428,14 @@ export function BotPanel({ model, task }: { model: AppModel; task: TaskRow }) {
         <section className={BOT_SECTION}>
           <h3 className={BOT_HEAD}>{t("bots.files")}</h3>
           {FILES.map((name) => (
-            <BotFile key={name} model={model} taskId={task.id} name={name} text={files.files[name] ?? ""} />
+            <BotFile
+              key={name}
+              model={model}
+              taskId={task.id}
+              name={name}
+              text={files.files[name] ?? ""}
+              busy={state === "working"}
+            />
           ))}
         </section>
       )}

@@ -1,7 +1,7 @@
 import { type ReactNode, createContext, useContext } from "react"
 import { t } from "./i18n/index.ts"
 import type { AppModel } from "./model.ts"
-import { roveApiBrief } from "./rove-api-brief.ts"
+import { ownFileBrief, roveApiBrief } from "./rove-api-brief.ts"
 import { useStore } from "./store.ts"
 import type { ToolLine } from "./transcript-data.ts"
 import * as s from "./ui/transcript.ts"
@@ -73,7 +73,12 @@ export function ToolRow(props: {
 }) {
   const titleOf = useContext(TaskTitles)
   const rove = props.failed ? null : roveApiBrief(props.tool.input, titleOf)
-  const tool = rove ? { ...props.tool, name: "Rove", summary: rove.summary, full: rove.full } : props.tool
+  const own = props.failed ? null : ownFileBrief(props.tool, props.running === true)
+  const tool = rove
+    ? { ...props.tool, name: "Rove", summary: rove.summary, full: rove.full }
+    : own
+      ? { ...props.tool, ...own }
+      : props.tool
   const { show } = props
   const edit = show.edits ? editSides(tool.input) : null
   const tail = show.output && props.output ? props.output.trimEnd().split("\n") : null
