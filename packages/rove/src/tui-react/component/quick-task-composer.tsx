@@ -30,6 +30,7 @@ export interface QuickTaskResult {
   readonly attachments: readonly string[]
   readonly attempts: number
   readonly modelEffort?: string
+  readonly profile?: string
   readonly model?: string
   readonly tier?: string
   readonly extraRepos?: readonly string[]

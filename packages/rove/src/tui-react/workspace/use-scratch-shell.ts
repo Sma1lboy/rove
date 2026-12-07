@@ -9,7 +9,12 @@ import type { VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
 import { defaultDaemonLogPath } from "@sma1lboy/rove-daemon/daemon/paths"
 import { shellScratchTasks } from "./terminal-tabs-shared"
 
-export type ScratchModelPick = { readonly model?: string; readonly modelEffort?: string; readonly dir?: string }
+export type ScratchModelPick = {
+  readonly model?: string
+  readonly modelEffort?: string
+  readonly profile?: string
+  readonly dir?: string
+}
 
 export function useScratchShell(deps: {
   readonly orchestrator: RemoteOrchestrator

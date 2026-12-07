@@ -112,6 +112,26 @@ export function NewTaskDialogView(props: NewTaskDialogProps) {
         />
       </DialogSection>
     ) : null
+  const profileText = (choice: string) => (choice === "" ? t("newTask.profileDefault") : choice)
+  const profileSection =
+    vm.profileChoices.length > 0 && shown("profile") ? (
+      <DialogSection
+        label={t("newTask.field.profile")}
+        focused={vm.field === "profile"}
+        hint="←/→"
+        onPress={() => vm.setField("profile")}
+      >
+        <ChipRow
+          choices={vm.profileChoices}
+          selected={vm.profile}
+          display={profileText}
+          onPick={(choice) => {
+            vm.setProfile(choice)
+            vm.setField("profile")
+          }}
+        />
+      </DialogSection>
+    ) : null
   const error = vm.submitError ? (
     <box>
       <text fg={theme.error} wrapMode="word" flexShrink={0}>
@@ -164,6 +184,7 @@ export function NewTaskDialogView(props: NewTaskDialogProps) {
         <EngineHookReadiness vendor={vm.vendor} />
         {modelSection}
         {effortSection}
+        {profileSection}
         <ExistingTab vm={vm} only />
         {project ? null : (
           <DialogField focused={vm.field === "prompt"}>
@@ -212,6 +233,9 @@ export function NewTaskDialogView(props: NewTaskDialogProps) {
             {vm.effortChoices.length > 0
               ? chip("effort", vm.effort === "" ? t("newTask.field.effort").toLowerCase() : effortText(vm.effort))
               : null}
+            {vm.profileChoices.length > 0
+              ? chip("profile", vm.profile === "" ? t("newTask.field.profile").toLowerCase() : vm.profile)
+              : null}
             {chip("tabs", "⋯")}
           </box>
         </box>
@@ -233,6 +257,7 @@ export function NewTaskDialogView(props: NewTaskDialogProps) {
         <EngineHookReadiness vendor={vm.vendor} />
         {modelSection}
         {effortSection}
+        {profileSection}
         {vm.tab === "clone" ? <CloneTab vm={vm} /> : null}
         {vm.tab === "adopt" ? <AdoptTab vm={vm} /> : null}
       </DialogBody>

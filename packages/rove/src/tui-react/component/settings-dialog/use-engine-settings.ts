@@ -1,5 +1,6 @@
 import { installedEngineIds } from "@sma1lboy/rove-core/engine/account-detect.ts"
 import { ENGINE_PROTOCOLS, engineProtocolKey } from "@sma1lboy/rove-core/engine/engine-presets.ts"
+import { engineSpec } from "@sma1lboy/rove-core/engine/engine-spec.ts"
 import {
   defaultEngineCommand,
   engineCommandKey,
@@ -7,7 +8,14 @@ import {
   engineRenamedFrom,
   humanizeSlug,
 } from "@sma1lboy/rove-core/engine/interactive-command.ts"
+import {
+  ENGINE_PROFILES_STATE_KEY,
+  isValidProfileName,
+  listProfilesForVendor,
+  parseEngineProfiles,
+} from "@sma1lboy/rove-core/engine/profiles.ts"
 import { engineEntry } from "@sma1lboy/rove-core/engine/registry.ts"
+import { isObject } from "@sma1lboy/rove-core/lib/is-object.ts"
 import { inEngineOrder } from "@sma1lboy/rove-core/state/repos.ts"
 import { getGlobalDefaultVendor, setGlobalDefaultVendor } from "@sma1lboy/rove-core/state/vendor-prefs.ts"
 import { DEFAULT_TASK_VENDOR, type VendorId } from "@sma1lboy/rove-core/types/task.ts"
@@ -16,6 +24,7 @@ import { useEffect, useState } from "react"
 import type { KVContext } from "../../context/kv"
 import { t } from "../../i18n"
 import type { DialogContext } from "../../ui/dialog"
+import { EngineProfilesDialog } from "../engine-profiles-dialog"
 import { EngineProtocolPickerDialog } from "../engine-protocol-picker-dialog"
 import { RenameTaskDialog } from "../rename-task-dialog"
 
@@ -136,6 +145,41 @@ export function useEngineSettings(
     if (next === undefined) return
     kv.set(engineNameKey(vendor), next.trim())
   }
+  function engineProfiles(vendor: VendorId): readonly { name: string; description?: string }[] | undefined {
+    if (!engineSpec(vendor).profileConfig) return undefined
+    return listProfilesForVendor(vendor, parseEngineProfiles(kv.get(ENGINE_PROFILES_STATE_KEY, {})))
+  }
+  function writeProfiles(mutate: (all: Record<string, unknown>) => void): void {
+    kv.update(ENGINE_PROFILES_STATE_KEY, (current) => {
+      const all = isObject(current) ? { ...current } : {}
+      mutate(all)
+      return all
+    })
+  }
+  async function manageProfiles(vendor: VendorId): Promise<void> {
+    for (;;) {
+      const profiles = engineProfiles(vendor)
+      if (!profiles) return
+      const pick = await EngineProfilesDialog.show(dialog, { engineName: engineName(vendor), profiles })
+      if (!pick) return
+      if ("remove" in pick) {
+        writeProfiles((all) => {
+          delete all[pick.remove]
+        })
+        continue
+      }
+      const typed = await RenameTaskDialog.show(dialog, "", {
+        dialogTitle: t("settings.engines.profiles.addTitle", { name: engineName(vendor) }),
+        fieldLabel: t("settings.engines.profiles.nameField"),
+        submitLabel: t("settings.action.add"),
+      })
+      const name = typed?.trim() ?? ""
+      if (!isValidProfileName(name)) continue
+      writeProfiles((all) => {
+        if (all[name] === undefined) all[name] = { vendor }
+      })
+    }
+  }
   function resetEngine(vendor: VendorId): void {
     kv.set(engineCommandKey(vendor), "")
     kv.set(engineNameKey(vendor), "")
@@ -195,5 +239,7 @@ export function useEngineSettings(
     renameEngine,
     resetEngine,
     addEngineFlow,
+    engineProfiles,
+    manageProfiles,
   }
 }

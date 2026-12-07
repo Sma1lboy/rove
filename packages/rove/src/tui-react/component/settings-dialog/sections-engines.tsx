@@ -24,6 +24,7 @@ export function EngineSettingsSection(
     hasCommandOverride: (vendor: VendorId) => boolean
     isCustom: (vendor: VendorId) => boolean
     engineProtocol: (vendor: VendorId) => VendorId | undefined
+    engineProfiles: (vendor: VendorId) => readonly { name: string }[] | undefined
     isEnabled: (vendor: VendorId) => boolean
     isDefaultEngine: (vendor: VendorId) => boolean
     editEngine: (vendor: VendorId) => void
@@ -209,6 +210,7 @@ export function EngineSettingsSection(
           integration={integrationByVendor.get(focused) ?? null}
           commandText={props.commandText(focused)}
           commandIsOwn={props.isCustom(focused) || props.hasCommandOverride(focused)}
+          profiles={props.engineProfiles(focused)?.map((p) => p.name)}
           protocol={props.isCustom(focused) ? { declared: props.engineProtocol(focused) ?? null } : undefined}
         />
       ) : null}

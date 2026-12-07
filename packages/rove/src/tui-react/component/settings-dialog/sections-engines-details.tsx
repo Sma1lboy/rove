@@ -23,6 +23,7 @@ export function EngineDetails(props: {
   integration: EngineIntegration | null
   commandText: string
   commandIsOwn: boolean
+  profiles?: readonly string[]
   protocol?: { declared: string | null }
 }): ReactNode {
   const { theme } = useTheme()
@@ -45,6 +46,15 @@ export function EngineDetails(props: {
     },
     { label: t("settings.engines.detail.signIn"), lines: [signInLine(props, t, theme)] },
   ]
+  if (props.profiles)
+    facts.push({
+      label: t("settings.engines.detail.profiles"),
+      lines: [
+        props.profiles.length > 0
+          ? { text: props.profiles.join(", ") }
+          : { text: t("settings.engines.detail.profilesNone"), fg: theme.textMuted },
+      ],
+    })
   if (props.integration)
     facts.push({ label: t("settings.engines.detail.reporting"), lines: reportingLines(props, t, theme) })
   if (props.integration?.skillDir) {

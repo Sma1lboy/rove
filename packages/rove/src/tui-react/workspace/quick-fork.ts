@@ -39,6 +39,7 @@ export function quickForkDefaultVendor(detected: readonly VendorId[]): VendorId 
 
 interface EngineFields {
   readonly modelEffort?: string
+  readonly profile?: string
   readonly model?: string
   readonly tier?: string
   readonly title?: string
@@ -77,6 +78,7 @@ async function createQuickForkTask(
     baseRef,
     vendor,
     ...(fields.modelEffort ? { modelEffort: fields.modelEffort } : {}),
+    ...(fields.profile ? { profile: fields.profile } : {}),
     ...(fields.model ? { model: fields.model } : {}),
     ...(fields.tier ? { tier: fields.tier } : {}),
     ...(fields.title ? { title: fields.title } : {}),

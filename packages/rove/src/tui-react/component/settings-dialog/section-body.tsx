@@ -88,6 +88,7 @@ export function SettingsSectionBody(props: SettingsSectionBodyProps) {
           statuses={props.engineStatuses}
           isCustom={props.engines.isCustomEngine}
           engineProtocol={props.engines.engineProtocol}
+          engineProfiles={props.engines.engineProfiles}
           isEnabled={props.engines.isEngineEnabled}
           toggleEngine={props.toggleEngine}
           chooseDefault={props.chooseDefault}
