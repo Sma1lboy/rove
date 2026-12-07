@@ -364,9 +364,11 @@ export class AppModel {
     }
     for (const id of this.tabSets.keys()) if (!kept.has(id)) this.tabSets.delete(id)
     const changed = listed.filter((task) => {
-      const set = Object.keys(task.tabStatus ?? {})
-        .sort()
-        .join(" ")
+      const set = task.machine
+        ? (task.activity?.state ?? "")
+        : Object.keys(task.tabStatus ?? {})
+            .sort()
+            .join(" ")
       if (this.tabSets.get(task.id) === set) return false
       this.tabSets.set(task.id, set)
       return true

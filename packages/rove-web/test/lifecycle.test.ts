@@ -451,3 +451,21 @@ test("a tasks push re-reads tabs only for a task whose set of tabs changed", asy
   const reads = calls.slice(before).filter((call) => call.op === "task.tabs")
   expect(reads.map((call) => call.args.taskId)).toEqual(["B"])
 })
+
+test("a session on another machine re-reads its tabs once its engine starts", async () => {
+  const { calls, timers, push } = modelHarness()
+  const rows = (activity: unknown) => ({
+    tasks: [{ id: "R", machine: { id: "mini", label: "mini" }, activity }],
+    attention: [],
+  })
+  calls[0].resolve(rows(null))
+  await flush()
+  timers.shift()?.()
+  const before = calls.length
+  push("tasks", rows(null))
+  expect(timers).toHaveLength(0)
+  push("tasks", rows({ state: "running", forMs: 0 }))
+  timers.shift()?.()
+  const reads = calls.slice(before).filter((call) => call.op === "task.tabs")
+  expect(reads.map((call) => call.args.taskId)).toEqual(["R"])
+})
