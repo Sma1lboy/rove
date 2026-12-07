@@ -46,6 +46,14 @@ export function useFileDrop(attach: (files: File[]) => void) {
   return { over, ...fileTargets(attach, setOver) }
 }
 
+function iosBrowser(): boolean {
+  if (typeof navigator === "undefined") return false
+  return (
+    /iP(hone|ad|od)/.test(navigator.userAgent) ||
+    (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1)
+  )
+}
+
 export function AttachPicker(props: {
   className: string
   title: string
@@ -57,7 +65,7 @@ export function AttachPicker(props: {
   const narrow = useNarrow()
   const [sheet, setSheet] = useState(false)
   const native = hasNativeAttach()
-  if (!native && !narrow && !isTouch()) {
+  if (!native && (iosBrowser() || (!narrow && !isTouch()))) {
     return (
       <label className={props.className} title={props.title} data-tp-part="composer-attach">
         {props.children}
