@@ -22,6 +22,13 @@ describe("embeddedTerminalEnv", () => {
     expect(base.TERM_PROGRAM).toBe("iTerm.app")
   })
 
+  it("drops a colour-off switch inherited from whichever client started the host", () => {
+    const result = embeddedTerminalEnv({ NO_COLOR: "1", FORCE_COLOR: "0", HOME: "/home/test" })
+
+    expect(result).toEqual({ HOME: "/home/test" })
+    expect(embeddedTerminalEnv({ FORCE_COLOR: "3" })).toEqual({ FORCE_COLOR: "3" })
+  })
+
   it("removes fallback identity channels apps use once TERM_PROGRAM is gone", () => {
     const result = embeddedTerminalEnv({
       LC_TERMINAL: "iTerm2",

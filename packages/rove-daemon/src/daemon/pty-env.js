@@ -38,6 +38,7 @@ export function embeddedTerminalEnv(base, overrides = {}) {
   for (const [key, value] of Object.entries(base)) {
     if (IDENTITY_VARS.has(key) || PARENT_AGENT_VARS.has(key)) continue
     if (IDENTITY_PREFIXES.some((prefix) => key.startsWith(prefix))) continue
+    if (key === "NO_COLOR" || (key === "FORCE_COLOR" && (value === "0" || value === "false"))) continue
     env[key] = value
   }
   return { ...env, ...overrides }
