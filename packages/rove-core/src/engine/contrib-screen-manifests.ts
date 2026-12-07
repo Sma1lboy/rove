@@ -187,3 +187,10 @@ export const KILO: EngineScreenManifest = {
 }
 
 export const MASTRACODE: EngineScreenManifest = { rules: [] }
+
+export const CODEBUDDY: EngineScreenManifest = {
+  rules: [
+    { state: "blocked", all: ["do you want to proceed"], any: ["yes"] },
+    { state: "working", any: ["esc to interrupt"] },
+  ],
+}

@@ -16,6 +16,8 @@ export const CONTRIB_ENGINE_IDS: readonly string[] = [
   "hermes",
   "kilo",
   "mastracode",
+  "qwen",
+  "codebuddy",
 ]
 
 export const modEngineMap = new Map<string, unknown>()
