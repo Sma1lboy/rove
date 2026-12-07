@@ -2,6 +2,7 @@ import { en as modsEn, zh as modsZh } from "@sma1lboy/rove-core/i18n/messages/mo
 import { IconTrash } from "@tabler/icons-react"
 import { type ReactNode, useState } from "react"
 import { t, useLocale } from "./i18n/index.ts"
+import { useNarrow } from "./layout.ts"
 import type { AppModel } from "./model.ts"
 import { usePageFocus, usePageKeys } from "./pages-kit.ts"
 import {
@@ -35,7 +36,9 @@ import {
   MOD_INSTALL_TEXT,
 } from "./ui/mods.ts"
 import { PAGE_SCROLL, PAGE_TITLE, PG_TOP } from "./ui/page.ts"
+import { PHONE_ROW, PhoneGroup, PhonePage } from "./ui/phone.tsx"
 import { SETTINGS_STATUS } from "./ui/settings.ts"
+import { SHEET_LIST, SHEET_SEP, Sheet, SheetRow } from "./ui/sheet.tsx"
 import { Switch } from "./ui/switch.tsx"
 import { Tabs } from "./ui/tabs.tsx"
 
@@ -105,12 +108,32 @@ interface MarketRow {
   readonly installed: boolean
 }
 
-function Market({ model, onDone }: { model: AppModel; onDone: () => void }) {
+function Market({ model, onDone, phone }: { model: AppModel; onDone: () => void; phone?: (ref: string) => void }) {
   const { value, failed, reload } = useSectionReply<{ entries: MarketRow[]; offline: boolean }>(
     model.client,
     "plugins.market",
   )
   if (!value) return <SectionPending failed={failed} onRetry={reload} />
+  if (phone)
+    return (
+      <PhoneGroup label={value.offline ? t("mods.manage.offline") : t("mods.manage.tabMarket")} inset>
+        {value.entries.map((e) => (
+          <div key={e.ref} className="flex min-h-13 items-center gap-3 px-3 py-2">
+            <span className="flex min-w-0 flex-1 flex-col">
+              <span className={MOD_CARD_NAME}>{e.ref.split("/").slice(-1)[0] ?? e.ref}</span>
+              <span className={MOD_CARD_DESC}>{e.desc}</span>
+            </span>
+            {e.installed ? (
+              <span className={`flex-none ${MOD_CARD_META}`}>{t("mods.manage.installed")}</span>
+            ) : (
+              <Button variant="action" onClick={() => phone(e.ref)}>
+                {t("mods.manage.install")}
+              </Button>
+            )}
+          </div>
+        ))}
+      </PhoneGroup>
+    )
   return (
     <section className={MOD_GROUP}>
       {value.offline && <p className={MOD_GROUP_LABEL}>{t("mods.manage.offline")}</p>}
@@ -150,6 +173,147 @@ function Market({ model, onDone }: { model: AppModel; onDone: () => void }) {
   )
 }
 
+function PhoneModRow(props: {
+  name: string
+  meta: string
+  icon?: string
+  on: boolean
+  onFlip: () => void
+  onOpen?: () => void
+}) {
+  const text = (
+    <>
+      <span className="w-full truncate font-sans text-body text-ink">{props.name}</span>
+      <span className="w-full truncate font-sans text-meta text-muted">{props.meta}</span>
+    </>
+  )
+  const TEXT = "flex min-h-11 min-w-0 flex-1 flex-col justify-center text-left"
+  return (
+    <div className={PHONE_ROW}>
+      {props.icon ? (
+        <img className={MOD_CARD_ICON} src={props.icon} alt="" />
+      ) : (
+        <span className={MOD_CARD_MARK} aria-hidden="true">
+          {monogram(props.name)}
+        </span>
+      )}
+      {props.onOpen ? (
+        <Button
+          variant="row"
+          className={`${TEXT} cursor-pointer border-none bg-transparent p-0`}
+          onClick={props.onOpen}
+        >
+          {text}
+        </Button>
+      ) : (
+        <span className={TEXT}>{text}</span>
+      )}
+      <Switch on={props.on} aria-label={props.name} onClick={props.onFlip} />
+    </div>
+  )
+}
+
+function PhoneMods(props: {
+  model: AppModel
+  title: string
+  plugins: PluginRow[] | undefined
+  pending: ReactNode
+  builtin: ReturnType<typeof useBuiltinMods>
+  reload: () => void
+  rootRef: ReturnType<typeof usePageFocus>
+}) {
+  const { model, plugins, builtin, reload } = props
+  const [adding, setAdding] = useState(false)
+  const [shown, setShown] = useState<PluginRow | null>(null)
+  const about = (p: PluginRow) => (p.declares === null ? t("mods.manage.unreadable") : (p.description ?? ""))
+  return (
+    <PhonePage
+      title={props.title}
+      primary={{ label: t("rail.addExtension"), onClick: () => setAdding(true) }}
+      rootRef={props.rootRef}
+    >
+      {!plugins
+        ? props.pending
+        : plugins.length > 0 && (
+            <PhoneGroup label={t("settings.plugins.registered")}>
+              {plugins.map((p) => (
+                <PhoneModRow
+                  key={p.id}
+                  name={p.name ?? p.id}
+                  meta={[pluginMeta(p), about(p)].filter(Boolean).join(" · ")}
+                  icon={p.icon}
+                  on={p.enabled}
+                  onFlip={() => setPluginEnabled(model, p, reload)}
+                  onOpen={() => setShown(p)}
+                />
+              ))}
+            </PhoneGroup>
+          )}
+      {builtin.mods && builtin.mods.length > 0 && (
+        <PhoneGroup label={t("settings.plugins.builtIn")}>
+          {builtin.mods.map((mod) => (
+            <PhoneModRow
+              key={mod.id}
+              name={mod.name}
+              meta={mod.description}
+              on={builtin.installed.has(mod.id)}
+              onFlip={() => builtin.flip(mod)}
+            />
+          ))}
+        </PhoneGroup>
+      )}
+      {shown && (
+        <Sheet label={shown.name ?? shown.id} title={shown.name ?? shown.id} onClose={() => setShown(null)}>
+          {(close) => (
+            <div className={SHEET_LIST}>
+              <p className="m-0 px-2 pb-1 font-sans text-body text-muted">{codeText(about(shown))}</p>
+              <p className={`m-0 px-2 pb-2 ${MOD_CARD_META}`}>
+                {[shown.id, pluginMeta(shown)].filter(Boolean).join(" · ")}
+              </p>
+              <hr className={SHEET_SEP} />
+              <SheetRow
+                tone="danger"
+                onClick={() => {
+                  close()
+                  askRemove(model, shown, reload)
+                }}
+              >
+                {t("mods.manage.remove")}
+              </SheetRow>
+            </div>
+          )}
+        </Sheet>
+      )}
+      {adding && (
+        <Sheet label={t("rail.addExtension")} title={t("rail.addExtension")} onClose={() => setAdding(false)}>
+          {(close) => (
+            <div className={`${SHEET_LIST} gap-4 pb-4`} data-add-mod>
+              <div className="flex flex-col gap-2 px-2">
+                <p className="m-0 font-sans text-meta text-muted">{t("mods.manage.installHint")}</p>
+                <InstallForm
+                  model={model}
+                  onDone={() => {
+                    close()
+                    reload()
+                  }}
+                />
+              </div>
+              <Market
+                model={model}
+                onDone={reload}
+                phone={(ref) => {
+                  close()
+                  askInstall(model, ref, reload)
+                }}
+              />
+            </div>
+          )}
+        </Sheet>
+      )}
+    </PhonePage>
+  )
+}
+
 export function ModsManager({ model }: { model: AppModel }) {
   const copy = useLocale() === "zh" ? modsZh : modsEn
   const root = usePageFocus()
@@ -162,6 +326,19 @@ export function ModsManager({ model }: { model: AppModel }) {
   const builtin = useBuiltinMods(model)
   const { value, failed, reload } = useSectionReply<{ plugins: PluginRow[] }>(model.client, "plugins.list")
   const plugins = value?.plugins
+  const phone = useNarrow()
+  if (phone)
+    return (
+      <PhoneMods
+        model={model}
+        title={copy.title}
+        plugins={plugins}
+        pending={<SectionPending failed={failed} onRetry={reload} />}
+        builtin={builtin}
+        reload={reload}
+        rootRef={root}
+      />
+    )
   return (
     // biome-ignore lint/a11y/noNoninteractiveTabindex: the page takes the TUI page keys while focused
     <div className={`${PAGE_SCROLL} ${MODS_MANAGER}`} tabIndex={0} ref={root}>

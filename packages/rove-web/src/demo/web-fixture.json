@@ -1,5 +1,7 @@
 {
-  "pairing.pending": { "pending": [] },
+  "pairing.pending": {
+    "pending": []
+  },
   "hello": {
     "protocol": 1,
     "apiVersion": 3,
@@ -551,8 +553,9 @@
             }
           ]
         },
-        "ready": true,
-        "enabled": true
+        "ready": false,
+        "enabled": true,
+        "installed": true
       },
       {
         "id": "kimi",
@@ -4754,5 +4757,31 @@
   },
   "browser.ports": {
     "ports": []
+  },
+  "plugins.market": {
+    "offline": false,
+    "entries": [
+      {
+        "ref": "rove-run/mod-standup",
+        "desc": "A morning summary of what every session did yesterday.",
+        "stars": null,
+        "firstParty": true,
+        "installed": false
+      },
+      {
+        "ref": "rove-run/mod-notes",
+        "desc": "Notes per session, kept next to the diff.",
+        "stars": null,
+        "firstParty": true,
+        "installed": true
+      },
+      {
+        "ref": "acme/rove-linear",
+        "desc": "Start a session from a Linear issue.",
+        "stars": 212,
+        "firstParty": false,
+        "installed": false
+      }
+    ]
   }
 }

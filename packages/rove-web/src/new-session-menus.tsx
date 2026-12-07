@@ -250,6 +250,7 @@ type Option = Choice & {
   readonly dim?: boolean
   readonly disabled?: boolean
   readonly pinned?: boolean
+  readonly note?: string
 }
 
 function OptionRow(props: {
@@ -274,6 +275,7 @@ function OptionRow(props: {
     >
       {props.option.mark && <span className="flex-none self-center">{props.option.mark}</span>}
       <span className={CLIP}>{props.option.label}</span>
+      {props.option.note && <span className={`${DIM} ml-auto flex-none text-warning`}>{props.option.note}</span>}
       {props.checked ? (
         <span className={CHECK} aria-hidden="true">
           <Mark is="check" />

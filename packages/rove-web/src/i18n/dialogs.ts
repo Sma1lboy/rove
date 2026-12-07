@@ -104,7 +104,7 @@ export const en = {
   },
   newSession: {
     title: "New session",
-    tagline: "Pick a workspace and a model, then describe the task. The session starts with your first message.",
+    tagline: "Describe the task. Pick a folder if it works on code. The session starts with your first message.",
     placeholder: "Describe a task or ask a question",
     start: "Start session",
     later: "Start later…",
@@ -178,6 +178,7 @@ export const en = {
     cloningOn: "Cloning {source} on {machine}",
     startingOn: "Starting the session on {machine}",
     engineMissing: "{engine} · not installed",
+    engineSignIn: "sign in first",
     engineMissingOn: "{engine} is not installed on {machine}. Install it there, or pick another engine.",
     repoSearchRemote: "Search or type owner/repo",
     remoteOffline: "{machine} is offline",
@@ -333,7 +334,7 @@ export const zh: typeof en = {
   },
   newSession: {
     title: "新会话",
-    tagline: "选好工作区和模型，再描述任务。会话从你的第一条消息开始。",
+    tagline: "描述任务。要动代码就选一个文件夹。发出第一条消息，会话就开始。",
     placeholder: "描述一个任务，或提个问题",
     start: "开始会话",
     later: "稍后启动…",
@@ -407,6 +408,7 @@ export const zh: typeof en = {
     cloningOn: "正在 {machine} 上克隆 {source}",
     startingOn: "正在 {machine} 上启动会话",
     engineMissing: "{engine} · 未安装",
+    engineSignIn: "先登录",
     engineMissingOn: "{machine} 上没有安装 {engine}。在那台机器上装好，或者换一个引擎。",
     repoSearchRemote: "搜索，或输入 owner/repo",
     remoteOffline: "{machine} 已离线",
