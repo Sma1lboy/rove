@@ -42,12 +42,8 @@ export const CHAT_EDIT_DEL = "text-diff-removed"
 export const CHAT_THINKING = "m-0 mt-1 mb-1 line-clamp-3 font-mono text-meta text-subtle italic"
 
 export const chatNoticeClass = (o: { flash: boolean }): string =>
-  `group/notice fold-ease mt-3 rounded-sm border-hairline px-2.5 py-1 ${o.flash ? "border-accent bg-accent-soft" : "border-line bg-inset"}`
-export const CHAT_NOTICE_HEAD =
-  "flex min-w-0 cursor-pointer list-none items-baseline gap-2 font-mono text-meta text-muted focus-visible:outline focus-visible:outline-1 focus-visible:outline-focus [&::-webkit-details-marker]:hidden"
-export const CHAT_NOTICE_KIND = "flex-none text-subtle"
-export const CHAT_NOTICE_BODY = "mt-1 border-t-hairline border-line pt-2 font-sans text-body text-ink"
-export const CHAT_NOTICE_TEXT = "min-w-0 flex-1 truncate font-sans text-body text-ink"
+  `group/fold fold-ease mt-3 ${o.flash ? "rounded-sm bg-accent-soft" : ""}`
+export const CHAT_NOTICE_BODY = "mb-1 font-sans text-body text-ink"
 export const chatNoticeStatus = (status: string): string =>
   `flex-none ${/fail|error|kill|cancel/i.test(status) ? "text-error" : /complet|succe|done|pass/i.test(status) ? "text-success" : "text-warning"}`
 
