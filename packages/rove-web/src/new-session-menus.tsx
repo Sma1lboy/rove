@@ -1,4 +1,6 @@
+import { type Placement, autoUpdate, computePosition, flip, offset, shift } from "@floating-ui/dom"
 import { Fragment, type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react"
+import { createPortal } from "react-dom"
 import { t } from "./i18n/index.ts"
 import { useNarrow } from "./layout.ts"
 import { type Choice, digitRow } from "./new-session.ts"
@@ -33,6 +35,32 @@ import { Sheet } from "./ui/sheet.tsx"
 import { INPUT, KICKER } from "./ui/text.ts"
 
 const POP_LEAVE_MS = 140
+const POP_PAD = 8
+const POP_GAP = 6
+
+function clipRightEdge(el: HTMLElement): number {
+  let edge = window.innerWidth - POP_PAD
+  for (let node = el.parentElement; node && node !== document.body; node = node.parentElement) {
+    const overflow = getComputedStyle(node).overflowX
+    if (overflow === "hidden" || overflow === "clip" || overflow === "auto" || overflow === "scroll") {
+      edge = Math.min(edge, node.getBoundingClientRect().right - POP_PAD)
+    }
+  }
+  return edge
+}
+
+function preferredAlign(
+  anchor: HTMLElement,
+  width: number,
+  align?: "start" | "end",
+  yields?: ChipYield,
+): "start" | "end" {
+  if (align === "end" || yields === "trail") return "end"
+  const box = anchor.getBoundingClientRect()
+  const rightEdge = clipRightEdge(anchor)
+  if (box.left + width > rightEdge && box.right - width >= POP_PAD) return "end"
+  return align ?? "start"
+}
 
 export function ChipPopover(props: {
   label: ReactNode
@@ -40,10 +68,15 @@ export function ChipPopover(props: {
   field: string
   disabled?: boolean
   yields?: ChipYield
+  align?: "start" | "end"
+  sans?: boolean
   onClose?: () => void
   children: (close: () => void) => ReactNode
 }) {
   const [phase, setPhase] = useState<"closed" | "open" | "leaving">("closed")
+  const [resolvedAlign, setResolvedAlign] = useState<"start" | "end">(
+    props.align === "end" || props.yields === "trail" ? "end" : "start",
+  )
   const open = phase === "open"
   const leaving = phase === "leaving"
   const narrow = useNarrow()
@@ -61,17 +94,40 @@ export function ChipPopover(props: {
   const button = useRef<HTMLButtonElement>(null)
   const pop = useRef<HTMLDivElement>(null)
   useLayoutEffect(() => {
+    const anchor = button.current
     const el = pop.current
-    if (!open || !el) return
-    el.style.transform = ""
-    const box = el.getBoundingClientRect()
-    const style = getComputedStyle(el)
-    const rightAligned = style.right !== "auto" && style.left === "auto"
-    const left = rightAligned ? box.right - el.offsetWidth : box.left
-    const right = rightAligned ? box.right : box.left + el.offsetWidth
-    const shift = right > window.innerWidth - 8 ? window.innerWidth - 8 - right : left < 8 ? 8 - left : 0
-    if (shift) el.style.transform = `translateX(${Math.round(shift)}px)`
-  }, [open])
+    if (!open || narrow || !anchor || !el) return
+    const side = preferredAlign(anchor, el.offsetWidth, props.align, props.yields)
+    setResolvedAlign(side)
+    const box = anchor.getBoundingClientRect()
+    const rawX = side === "end" ? box.right - el.offsetWidth : box.left
+    const x0 = Math.max(POP_PAD, Math.min(window.innerWidth - POP_PAD - el.offsetWidth, rawX))
+    const rawY = box.top - POP_GAP - el.offsetHeight
+    const y0 = rawY >= POP_PAD ? rawY : Math.min(window.innerHeight - POP_PAD - el.offsetHeight, box.bottom + POP_GAP)
+    el.style.left = `${Math.round(x0)}px`
+    el.style.top = `${Math.round(Math.max(POP_PAD, y0))}px`
+    const placement: Placement = side === "end" ? "top-end" : "top-start"
+    const fallbackPlacements: Placement[] =
+      side === "end" ? ["top-start", "bottom-end", "bottom-start"] : ["top-end", "bottom-start", "bottom-end"]
+    let live = true
+    const update = () => {
+      void computePosition(anchor, el, {
+        strategy: "fixed",
+        placement,
+        middleware: [offset(POP_GAP), flip({ fallbackPlacements, padding: POP_PAD }), shift({ padding: POP_PAD })],
+      }).then((pos) => {
+        if (!live) return
+        el.style.left = `${Math.round(pos.x)}px`
+        el.style.top = `${Math.round(pos.y)}px`
+        setResolvedAlign(pos.placement.endsWith("-end") ? "end" : "start")
+      })
+    }
+    const stop = autoUpdate(anchor, el, update)
+    return () => {
+      live = false
+      stop()
+    }
+  }, [open, narrow, props.align, props.yields])
   const dismiss = (refocus: boolean) => {
     if (narrow || reducedMotion()) setPhase("closed")
     else setPhase((now) => (now === "open" ? "leaving" : now))
@@ -81,7 +137,8 @@ export function ChipPopover(props: {
   useEffect(() => {
     if (!open || narrow) return
     const away = (e: MouseEvent) => {
-      if (!root.current?.contains(e.target as Node))
+      const target = e.target as Node
+      if (!root.current?.contains(target) && !pop.current?.contains(target))
         setPhase((now) => (reducedMotion() ? "closed" : now === "open" ? "leaving" : now))
     }
     window.addEventListener("pointerdown", away, true)
@@ -122,17 +179,20 @@ export function ChipPopover(props: {
             {(slide) => <div className="flex min-h-0 flex-col px-1.5">{props.children(slide)}</div>}
           </Sheet>
         ) : (
-          <div
-            ref={pop}
-            className={popClass(leaving)}
-            inert={leaving || undefined}
-            aria-hidden={leaving || undefined}
-            onAnimationEnd={(e) => {
-              if (leaving && e.target === e.currentTarget) setPhase("closed")
-            }}
-          >
-            {props.children(close)}
-          </div>
+          createPortal(
+            <div
+              ref={pop}
+              className={popClass(leaving, { align: resolvedAlign, sans: props.sans })}
+              inert={leaving || undefined}
+              aria-hidden={leaving || undefined}
+              onAnimationEnd={(e) => {
+                if (leaving && e.target === e.currentTarget) setPhase("closed")
+              }}
+            >
+              {props.children(close)}
+            </div>,
+            document.body,
+          )
         ))}
     </span>
   )

@@ -2,6 +2,8 @@ import { afterAll, expect, test } from "bun:test"
 import { renderToStaticMarkup } from "react-dom/server"
 import type { TaskRow } from "rove-bridge/protocol"
 import { BotPanel } from "../src/bot-panel.tsx"
+import { doing, headlessLive, liveKey } from "../src/headless-live.ts"
+import { locale } from "../src/i18n/index.ts"
 import type { AppModel } from "../src/model.ts"
 import { createStore } from "../src/store.ts"
 
@@ -23,4 +25,103 @@ test("each panel read has its own cache slot, and a wrong-shaped one does not cr
   expect(() => renderToStaticMarkup(<BotPanel model={model} task={task} />)).not.toThrow()
   expect(keys.length).toBeGreaterThan(1)
   expect(new Set(keys).size).toBe(keys.length)
+})
+
+test("Working on shows plain-word action and active dispatched workers, and empty copy only when both are empty", () => {
+  const prevLocale = locale.get()
+  locale.set("en")
+  try {
+    const bot = {
+      id: "BOT-1",
+      label: "Alfred",
+      title: "Alfred",
+      repo: "/bots/alfred",
+      rowStatus: { kind: "running", since: 0 },
+    } as TaskRow
+    const activeWorker = {
+      id: "W-ACTIVE-999",
+      label: "Fix login timeout",
+      title: "Fix login timeout",
+      repo: "/work/app",
+      status: "in_progress",
+      deleting: false,
+      pr: null,
+      dispatcherTaskId: "BOT-1",
+      rowStatus: { kind: "running", since: 0 },
+    } as TaskRow
+    const doneWorker = {
+      id: "W-DONE-888",
+      label: "Already done task",
+      title: "Already done task",
+      repo: "/work/app",
+      status: "done",
+      deleting: false,
+      pr: null,
+      dispatcherTaskId: "BOT-1",
+      rowStatus: { kind: "idle", since: 0 },
+    } as TaskRow
+    const peer = { id: "T-BOT2", label: "bot2", title: "bot2", repo: "/bots/bot2" } as TaskRow
+    const model = {
+      tasks: createStore({
+        tasks: [bot, activeWorker, doneWorker, peer],
+        gates: [{ id: "g-1", taskId: "W-ACTIVE-999", status: "open", question: "Proceed?", options: [] }],
+      }),
+      tabs: createStore({ "BOT-1": [{ id: "tab-1", kind: "engine" }] }),
+    } as unknown as AppModel
+
+    headlessLive.set({
+      [liveKey("BOT-1", "tab-1")]: {
+        pid: 1,
+        engine: "claude",
+        working: true,
+        mode: "bypassPermissions",
+        modes: ["default"],
+        text: "",
+        settled: "",
+        tool: 'Bash rove api send --task-id T-BOT2 --prompt "check status"',
+        ask: null,
+      },
+    })
+    doing.set({})
+
+    const workingHtml = renderToStaticMarkup(<BotPanel model={model} task={bot} />)
+    expect(workingHtml).toContain("Messaging bot2")
+    expect(workingHtml).not.toContain("Putting it together")
+    expect(workingHtml).toContain("Fix login timeout")
+    expect(workingHtml).not.toContain("W-ACTIVE-999")
+    expect(workingHtml).not.toContain("Already done task")
+    expect(workingHtml).not.toContain("Nothing running.")
+
+    headlessLive.set({
+      [liveKey("BOT-1", "tab-1")]: {
+        pid: 1,
+        engine: "claude",
+        working: false,
+        mode: "bypassPermissions",
+        modes: ["default"],
+        text: "",
+        settled: "",
+        tool: null,
+        ask: null,
+      },
+    })
+    const idleWithWorkerHtml = renderToStaticMarkup(
+      <BotPanel model={model} task={{ ...bot, rowStatus: { kind: "idle", since: 0 } }} />,
+    )
+    expect(idleWithWorkerHtml).toContain("Fix login timeout")
+    expect(idleWithWorkerHtml).not.toContain("Nothing running.")
+
+    const idleEmptyModel = {
+      tasks: createStore({ tasks: [bot, doneWorker], gates: [] }),
+      tabs: createStore({ "BOT-1": [{ id: "tab-1", kind: "engine" }] }),
+    } as unknown as AppModel
+    const idleEmptyHtml = renderToStaticMarkup(
+      <BotPanel model={idleEmptyModel} task={{ ...bot, rowStatus: { kind: "idle", since: 0 } }} />,
+    )
+    expect(idleEmptyHtml).toContain("Nothing running.")
+  } finally {
+    headlessLive.set({})
+    doing.set({})
+    locale.set(prevLocale)
+  }
 })

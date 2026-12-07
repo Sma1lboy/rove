@@ -90,3 +90,18 @@ export function ownFileBrief(
   const pick = (tool.callId.charCodeAt(tool.callId.length - 1) || 0) % 2
   return { name: t(`own.${which}`), summary: t(running ? `own.${which}Now${pick}` : `own.${which}Done`) }
 }
+
+export function isRoveApiCommand(tool: string): boolean {
+  return CALL.test(tool)
+}
+
+export function liveToolBrief(tool: string, titleOf: (taskId: string) => string | undefined): string | null {
+  const rove = roveApiBrief({ command: tool }, titleOf)
+  if (rove) return rove.summary
+  const edit = tool.match(/^(edit|write|multiedit)\s+(.+)$/i)
+  if (edit) {
+    const own = ownFileBrief({ name: edit[1] as string, callId: tool, input: { file_path: edit[2]?.trim() } }, true)
+    if (own) return own.summary
+  }
+  return null
+}

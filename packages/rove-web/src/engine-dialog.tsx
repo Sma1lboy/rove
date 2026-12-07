@@ -19,7 +19,7 @@ export interface PickerEngine {
   readonly enabled?: boolean
   readonly effortLevels?: readonly string[]
   readonly acceptsModel?: boolean
-  readonly models?: ReadonlyArray<{ readonly id: string }> | null
+  readonly models?: ReadonlyArray<{ readonly id: string; readonly label?: string }> | null
 }
 
 export interface EngineCurrent {

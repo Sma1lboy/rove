@@ -1,6 +1,12 @@
 import { type CanUseTool, type Options, type PermissionMode, query } from "@anthropic-ai/claude-agent-sdk"
 import { botEndpointEnv } from "../../bots/endpoint.ts"
-import { HEADLESS_MODES, type HeadlessMode, type HeadlessRunner, toolLabel } from "../headless/live.ts"
+import {
+  HEADLESS_MODES,
+  type HeadlessMode,
+  type HeadlessModel,
+  type HeadlessRunner,
+  toolLabel,
+} from "../headless/live.ts"
 import { findClaudeBinary } from "./binary.ts"
 
 export interface ClaudeHeadlessArgs {
@@ -60,12 +66,52 @@ type SdkMessage = {
   subtype?: string
   parent_tool_use_id?: string | null
   permissionMode?: HeadlessMode
+  model?: string
   session_id?: string
   event?: { type: string; delta?: { type: string; text?: string } }
   message?: { content?: unknown }
   is_error?: boolean
   result?: string
   errors?: readonly string[]
+}
+
+export interface ClaudeSupportedModel {
+  readonly value: string
+  readonly resolvedModel?: string
+  readonly displayName?: string
+  readonly description?: string
+  readonly overflow?: boolean
+}
+
+export interface ClaudeModelsResolution {
+  readonly models: readonly HeadlessModel[]
+  readonly resolved?: string
+  readonly unrecognized?: string
+  readonly fallback?: string
+}
+
+const isKnownClaudeModel = (model: string, known: readonly ClaudeSupportedModel[]): boolean =>
+  known.some((m) => m.value === model || m.resolvedModel === model)
+
+export function resolveClaudeModels(
+  list: readonly ClaudeSupportedModel[],
+  currentModel: string | null,
+  customEndpoint: boolean,
+): ClaudeModelsResolution {
+  const known = customEndpoint ? list : list.filter((m) => m.description !== "Custom model")
+  const models = known
+    .filter((m) => m.value !== "default" && !m.overflow)
+    .map((m) => {
+      const id = m.resolvedModel || m.value
+      return { id, ...(m.displayName ? { label: m.displayName } : {}) }
+    })
+  const defaultModel = known.find((m) => m.value === "default")?.resolvedModel
+  if (!currentModel) return { models, ...(defaultModel ? { resolved: defaultModel } : {}) }
+  const match = known.find((m) => m.value === currentModel || m.resolvedModel === currentModel)
+  if (match) return { models, ...(match.resolvedModel ? { resolved: match.resolvedModel } : {}) }
+  if (!customEndpoint && known.length > 0)
+    return { models, unrecognized: currentModel, ...(defaultModel ? { fallback: defaultModel } : {}) }
+  return { models }
 }
 
 export const runClaudeHeadless: HeadlessRunner = async (argv, host) => {
@@ -123,6 +169,14 @@ export const runClaudeHeadless: HeadlessRunner = async (argv, host) => {
   }
 
   const endpoint = botEndpointEnv()
+  const customEndpoint =
+    Object.keys(endpoint).length > 0 ||
+    Boolean(
+      process.env.ANTHROPIC_BASE_URL ||
+        process.env.CLAUDE_CODE_USE_BEDROCK ||
+        process.env.CLAUDE_CODE_USE_VERTEX ||
+        process.env.CLAUDE_CODE_USE_FOUNDRY,
+    )
   const options: Options = {
     cwd: host.cwd,
     pathToClaudeCodeExecutable: await findClaudeBinary(),
@@ -140,12 +194,62 @@ export const runClaudeHeadless: HeadlessRunner = async (argv, host) => {
     ...(Object.keys(endpoint).length > 0 ? { env: { ...(process.env as Record<string, string>), ...endpoint } } : {}),
   }
   const session = query({ prompt: prompts(), options })
+  let currentModel: string | null = args.model ?? endpoint.ANTHROPIC_MODEL ?? null
+  let knownModels: readonly ClaudeSupportedModel[] = []
+  let unrecognizedModel: string | null = null
+  const syncModels = session
+    .supportedModels()
+    .then(async (raw) => {
+      const list = raw as readonly ClaudeSupportedModel[]
+      knownModels = customEndpoint ? list : list.filter((m) => m.description !== "Custom model")
+      const res = resolveClaudeModels(list, currentModel, customEndpoint)
+      if (res.unrecognized) {
+        const want = res.unrecognized
+        let msg = `Model "${want}" is not available on Claude`
+        try {
+          await session.setModel("default")
+          currentModel = res.fallback ?? null
+          msg = `Model "${want}" is not available on Claude; using ${res.fallback ?? "default"}`
+        } catch (err) {
+          unrecognizedModel = want
+          msg = `Model "${want}" is not available on Claude: ${err instanceof Error ? err.message : String(err)}`
+        }
+        host.note(msg)
+        host.update({
+          ...(res.models.length > 0 ? { models: res.models } : {}),
+          ...(currentModel ? { model: currentModel } : {}),
+          modelError: msg,
+        })
+        return
+      }
+      if (res.resolved) currentModel = res.resolved
+      if (res.models.length > 0 || res.resolved)
+        host.update({
+          ...(res.models.length > 0 ? { models: res.models } : {}),
+          ...(res.resolved ? { model: res.resolved } : {}),
+        })
+    })
+    .catch(() => {})
+  if (args.model && !customEndpoint) {
+    let timer: ReturnType<typeof setTimeout> | undefined
+    await Promise.race([
+      syncModels,
+      new Promise<void>((resolve) => {
+        timer = setTimeout(resolve, 5000)
+      }),
+    ])
+    if (timer) clearTimeout(timer)
+  }
 
   const read = async (): Promise<void> => {
     for await (const message of session) {
       const m = message as SdkMessage
       if (m.type === "system") {
         if (m.subtype === "init" && m.session_id) host.session(m.session_id)
+        if (m.subtype === "init" && typeof m.model === "string" && m.model) {
+          currentModel = m.model
+          host.update({ model: m.model })
+        }
         if ((m.subtype === "init" || m.subtype === "status") && isMode(m.permissionMode))
           host.update({ mode: m.permissionMode })
         continue
@@ -168,14 +272,20 @@ export const runClaudeHeadless: HeadlessRunner = async (argv, host) => {
       } else if (m.type === "user") {
         const parts: unknown = m.message?.content
         if (Array.isArray(parts) && parts.some((part) => part?.type === "tool_result")) host.tool(null)
-      } else if (m.type === "result")
-        host.turnEnd(m.is_error ? m.errors?.join("\n") || m.result || m.subtype || "failed" : undefined)
+      } else if (m.type === "result") {
+        const rawErr = m.is_error ? m.errors?.join("\n") || m.result || m.subtype || "failed" : undefined
+        const err =
+          rawErr && unrecognizedModel && rawErr === "Prompt is too long"
+            ? `Model "${unrecognizedModel}" is not available on Claude`
+            : rawErr
+        host.turnEnd(err)
+      }
     }
   }
 
   return {
     mode: args.mode ?? null,
-    model: args.model ?? endpoint.ANTHROPIC_MODEL ?? null,
+    model: currentModel,
     ...(args.prompt ? { prompt: args.prompt } : {}),
     done: read(),
     send: (text) => {
@@ -184,7 +294,13 @@ export const runClaudeHeadless: HeadlessRunner = async (argv, host) => {
     },
     interrupt: () => session.interrupt(),
     setMode: (mode) => session.setPermissionMode(mode as PermissionMode),
-    setModel: (model) => session.setModel(model),
+    setModel: async (model) => {
+      if (!customEndpoint && knownModels.length > 0 && !isKnownClaudeModel(model, knownModels))
+        throw new Error(`Model "${model}" is not available on Claude`)
+      await session.setModel(model)
+      currentModel = model
+      unrecognizedModel = null
+    },
     close: () => {
       closed = true
       wake?.()

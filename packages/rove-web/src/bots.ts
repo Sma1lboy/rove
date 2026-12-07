@@ -146,13 +146,27 @@ export function botFamily(bot: TaskRow, tasks: readonly TaskRow[]): TaskRow[] {
   for (let grew = true; grew; ) {
     grew = false
     for (const task of tasks) {
-      if (ids.has(task.id) || !task.parentTaskId || !ids.has(task.parentTaskId)) continue
+      if (ids.has(task.id)) continue
+      const fromParent = task.parentTaskId !== undefined && ids.has(task.parentTaskId)
+      const fromDispatcher = task.dispatcherTaskId !== undefined && ids.has(task.dispatcherTaskId)
+      if (!fromParent && !fromDispatcher) continue
       ids.add(task.id)
       out.push(task)
       grew = true
     }
   }
   return out
+}
+
+export function isActiveWorker(row: TaskRow): boolean {
+  if (row.archived || row.deleting) return false
+  if (row.status === "done" || row.status === "canceled") return false
+  if (row.pr?.lifecycle === "merged" && row.rowStatus?.kind !== "running") return false
+  return true
+}
+
+export function botActiveWorkers(bot: TaskRow, tasks: readonly TaskRow[]): TaskRow[] {
+  return botFamily(bot, tasks).filter(isActiveWorker)
 }
 
 export function openAsks(bot: TaskRow, tasks: readonly TaskRow[], gates: readonly GateRow[] | undefined): GateRow[] {

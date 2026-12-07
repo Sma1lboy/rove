@@ -3,6 +3,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { botHome, createBot, getBot, readBotFile, updateBot } from "@sma1lboy/rove-core/bots/store.ts"
+import { headlessControlPath, headlessLivePath } from "@sma1lboy/rove-core/engine/headless/live.ts"
 import { chatDeps, chatOps } from "../src/ops/chat.ts"
 import { fakeApi } from "./task-ops-harness.ts"
 
@@ -133,4 +134,71 @@ test("a connector turned off for a bot is kept, written into its rules, and come
   expect(getBot("alfred")?.off).toBeUndefined()
   expect(rules()).not.toContain("turned these off")
   await expect(run("bots.connectorSet", { taskId: "T-BOT", id: "slack", on: false })).rejects.toThrow()
+})
+
+test("bots.setModel persists the model, pushes live control when running, and clears on engine switch", async () => {
+  home = mkdtempSync(join(tmpdir(), "rove-chat-ops-"))
+  process.env.ROVE_HOME_DIR = home
+  createBot({ name: "Cody", engine: "claude" })
+  updateBot("cody", { taskId: "T-BOT" })
+  const { api, calls } = fakeApi({
+    "task.list": () => ({
+      tasks: [
+        {
+          id: "T-BOT",
+          vendor: getBot("cody")?.engine ?? "claude",
+          model: getBot("cody")?.model === "claude-sonnet-5-5" ? undefined : "claude-opus-5-5",
+        },
+      ],
+    }),
+  })
+  const op = (name: string, args: Record<string, unknown>) => chatOps[name]?.run(args, { api })
+  const setVendorCalls = () =>
+    calls.filter(
+      (c): c is { rpc: string; payload: Record<string, unknown> } => "rpc" in c && c.rpc === "task.setVendor",
+    )
+
+  expect(await op("bots.setModel", { taskId: "T-BOT", tabId: "tab-1", model: "claude-sonnet-5-5" })).toEqual({
+    model: "claude-sonnet-5-5",
+    live: false,
+  })
+  expect(getBot("cody")?.model).toBe("claude-sonnet-5-5")
+  expect(setVendorCalls().at(-1)?.payload).toEqual({
+    taskId: "T-BOT",
+    vendor: "claude",
+    model: "claude-sonnet-5-5",
+  })
+
+  const livePath = headlessLivePath("T-BOT", "tab-1")
+  mkdirSync(join(home, ".rove", "headless-live"), { recursive: true })
+  writeFileSync(livePath, JSON.stringify({ pid: process.pid, engine: "claude", working: false }))
+  expect(await op("bots.setModel", { taskId: "T-BOT", tabId: "tab-1", model: "claude-opus-5-5" })).toEqual({
+    model: "claude-opus-5-5",
+    live: true,
+  })
+  const control = readFileSync(headlessControlPath("T-BOT", "tab-1"), "utf8").trim()
+  expect(JSON.parse(control)).toEqual({ op: "model", model: "claude-opus-5-5" })
+
+  rmSync(livePath, { force: true })
+  await op("bots.setEngine", { taskId: "T-BOT", tabId: "tab-1", engine: "antigravity" })
+  expect(getBot("cody")?.engine).toBe("antigravity")
+  expect(getBot("cody")?.model).toBeUndefined()
+  expect(setVendorCalls().at(-1)?.payload).toEqual({
+    taskId: "T-BOT",
+    vendor: "antigravity",
+    model: "",
+  })
+
+  const edited = updateBot("cody", { engine: "codex", model: "gpt-6.2-sol" })
+  const synced = fakeApi({
+    "task.list": () => ({
+      tasks: [{ id: "T-BOT", vendor: "antigravity", model: "gpt-6.2-sol" }],
+    }),
+  })
+  const { ensureBotSession } = await import("@sma1lboy/rove-core/bots/session.ts")
+  await ensureBotSession({ request: synced.api.rpc.bind(synced.api) }, edited)
+  expect(synced.calls.find((c) => "rpc" in c && c.rpc === "task.setVendor")).toEqual({
+    rpc: "task.setVendor",
+    payload: { taskId: "T-BOT", vendor: "codex", model: "gpt-6.2-sol" },
+  })
 })

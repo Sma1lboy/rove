@@ -53,6 +53,7 @@ interface TaskRow {
   readonly id: string
   readonly vendor?: string
   readonly command?: string
+  readonly model?: string
   readonly deletion?: { readonly phase?: string }
 }
 
@@ -92,8 +93,12 @@ export async function ensureBotSession(client: Pick<DaemonRpc, "request">, bot: 
     const { tasks } = await client.request<{ tasks: TaskRow[] }>("task.list")
     const task = tasks.find((t) => t.id === bot.taskId)
     if (task && task.deletion?.phase !== "queued" && task.deletion?.phase !== "running") {
-      if (task.command !== command || task.vendor !== engine)
+      const vendorChanged = task.vendor !== engine
+      if (task.command !== command || vendorChanged)
         await client.request("task.setCommand", { taskId: task.id, command, vendor: engine })
+      const wantModel = bot.model ?? ""
+      if ((vendorChanged ? "" : (task.model ?? "")) !== wantModel)
+        await client.request("task.setVendor", { taskId: task.id, vendor: engine, model: wantModel })
       await ensureBotWake(client, bot, task.id)
       return task.id
     }
@@ -104,6 +109,7 @@ export async function ensureBotSession(client: Pick<DaemonRpc, "request">, bot: 
     vendor: engine,
   })
   await client.request("task.setCommand", { taskId, command, vendor: engine })
+  if (bot.model) await client.request("task.setVendor", { taskId, vendor: engine, model: bot.model })
   await client.request("task.pin", { taskId, pinned: true })
   await client.request("task.connector", { taskId, connector: BOT_CONNECTOR })
   updateBot(bot.id, { taskId })

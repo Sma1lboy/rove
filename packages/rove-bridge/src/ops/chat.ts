@@ -126,11 +126,29 @@ export const chatOps: OpTable = {
       const bot = getBot(botOf(args))
       if (!bot || botEngine(bot) === engine) return {}
       const live = readHeadlessLive(headlessLivePath(task, tab))
-      await ensureBotSession({ request: api.rpc.bind(api) }, updateBot(bot.id, { engine }))
+      await ensureBotSession({ request: api.rpc.bind(api) }, updateBot(bot.id, { engine, model: null }))
       await api.rpc("tabs.apply", { taskId: task, ops: [{ op: "patch", id: tab, unset: OLD_CONVERSATION }] })
       if (live) await stopped(live.pid)
       await api.verb("tab-revive", [flag("task-id", task), flag("tab", tab), "--restart-exited"])
       return {}
+    },
+  },
+
+  "bots.setModel": {
+    kind: "write",
+    destructive: false,
+    wraps:
+      "updateBot + ensureBotSession + sendHeadlessControl: persist the bot's model for future launches and apply it live when the headless session is running",
+    async run(args, { api }) {
+      const task = taskId(args)
+      const tab = typeof args.tabId === "string" ? tabId(args) : "tab-1"
+      const model = text(args, "model", 200)
+      const bot = getBot(botOf(args))
+      if (!bot) return {}
+      await ensureBotSession({ request: api.rpc.bind(api) }, updateBot(bot.id, { model }))
+      const live = readHeadlessLive(headlessLivePath(task, tab))
+      if (live) sendHeadlessControl(headlessControlPath(task, tab), { op: "model", model })
+      return { model, live: live !== null }
     },
   },
 
