@@ -8,5 +8,5 @@ test("a bot's avatar follows what it is doing", () => {
   expect(botAction(undefined)).toBe("idle")
   const bot = { repo: "rove" }
   expect(botAvatar(bot)).toEndWith(".png")
-  expect(botAvatar(bot, "working")).toEndWith("-working.gif")
+  expect(botAvatar(bot, "working")).toEndWith("-working.webp")
 })

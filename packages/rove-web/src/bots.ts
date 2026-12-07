@@ -6,13 +6,13 @@ export type BotAction = "idle" | "working" | "waiting"
 const AVATARS: Record<BotAction, string>[] = [
   {
     idle: new URL("./bot-avatars/1.png", import.meta.url).href,
-    working: new URL("./bot-avatars/1-working.gif", import.meta.url).href,
-    waiting: new URL("./bot-avatars/1-waiting.gif", import.meta.url).href,
+    working: new URL("./bot-avatars/1-working.webp", import.meta.url).href,
+    waiting: new URL("./bot-avatars/1-waiting.webp", import.meta.url).href,
   },
   {
     idle: new URL("./bot-avatars/2.png", import.meta.url).href,
-    working: new URL("./bot-avatars/2-working.gif", import.meta.url).href,
-    waiting: new URL("./bot-avatars/2-waiting.gif", import.meta.url).href,
+    working: new URL("./bot-avatars/2-working.webp", import.meta.url).href,
+    waiting: new URL("./bot-avatars/2-waiting.webp", import.meta.url).href,
   },
 ]
 
