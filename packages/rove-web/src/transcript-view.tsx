@@ -8,6 +8,7 @@ import { TypedMarkdown, typedFrom } from "./decode-text.tsx"
 import { t, useLocale } from "./i18n/index.ts"
 import { MarkdownView } from "./markdown-view.tsx"
 import type { AppModel } from "./model.ts"
+import { flies } from "./outbox.tsx"
 import { useEngineTab } from "./screen-chat.ts"
 import { useStore } from "./store.ts"
 import { appendQuote, draftKey } from "./term-drafts.ts"
@@ -78,7 +79,7 @@ function EntryView(props: {
     )
   })
   const said = useMemo(() => splitImageRefs(entry.text), [entry.text])
-  const fresh = useRef(entry.role === "user" && Date.now() - Date.parse(entry.at) < 6000).current
+  const fresh = useRef(flies(entry)).current
   const typing = useRef(
     entry.role === "assistant" && (typedFrom(said.text) ?? said.text.length) < said.text.length,
   ).current
