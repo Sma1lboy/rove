@@ -38,6 +38,7 @@ import {
 } from "./ui/bot.ts"
 import { Button } from "./ui/button.tsx"
 import { StatusGlyph } from "./ui/status-orb.tsx"
+import { Switch } from "./ui/switch.tsx"
 
 interface Conn {
   readonly id: "lark" | "weixin" | "github"
@@ -193,9 +194,20 @@ export function BotPanel({ model, task }: { model: AppModel; task: TaskRow }) {
       .request("bots.lookSet" as never, { taskId: task.id, look })
       .catch((err) => toast(err instanceof Error ? err.message : String(err)))
   }
+  const [flipped, setFlipped] = useState<Record<string, boolean>>({})
   const next = (routines?.automations ?? []).filter(
-    (routine) => routine.enabled && (routine.sessionTaskId === task.id || routine.target?.taskId === task.id),
+    (routine) =>
+      routine.sessionTaskId === task.id ||
+      routine.target?.taskId === task.id ||
+      routine.script?.command.includes(task.id),
   )
+  const setRoutine = (id: string, enabled: boolean): void => {
+    setFlipped((old) => ({ ...old, [id]: enabled }))
+    model.client.request("routine.setEnabled" as never, { id, enabled }).catch((err) => {
+      setFlipped((old) => ({ ...old, [id]: !enabled }))
+      toast(err instanceof Error ? err.message : String(err))
+    })
+  }
   const conns: Conn[] = [
     ...(["lark", "weixin"] as const).map((id) => {
       const row = chat?.connectors.find((c) => c.id === id)
@@ -241,11 +253,18 @@ export function BotPanel({ model, task }: { model: AppModel; task: TaskRow }) {
         {next.map((routine) => (
           <div key={routine.id} className={BOT_LINE}>
             <span className={BOT_WHEN}>
-              {routine.nextRunAt
-                ? new Date(routine.nextRunAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
-                : t("bots.onEvent")}
+              {!(flipped[routine.id] ?? routine.enabled)
+                ? t("bots.off")
+                : routine.nextRunAt
+                  ? new Date(routine.nextRunAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
+                  : t("bots.onEvent")}
             </span>
             <span className={BOT_LINE_TEXT}>{routine.name}</span>
+            <Switch
+              on={flipped[routine.id] ?? routine.enabled}
+              aria-label={routine.name}
+              onClick={() => setRoutine(routine.id, !(flipped[routine.id] ?? routine.enabled))}
+            />
           </div>
         ))}
       </section>

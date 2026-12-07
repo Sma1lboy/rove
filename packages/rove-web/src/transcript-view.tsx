@@ -2,7 +2,7 @@ import { IconCopy, IconQuote } from "@tabler/icons-react"
 import { Fragment, type ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
 import { BotHello, flyFromComposer } from "./bot-hello.tsx"
-import { BOT_WAKE, isBot } from "./bots.ts"
+import { botHidden, isBot } from "./bots.ts"
 import { replyQuote } from "./chat-picker.ts"
 import { TypedMarkdown, typedFrom } from "./decode-text.tsx"
 import { t, useLocale } from "./i18n/index.ts"
@@ -242,8 +242,7 @@ export function TranscriptView({
 
   const ready = state.kind === "ready" ? state : null
   const entries = useMemo(
-    () =>
-      foldToolRuns((ready?.transcript.entries ?? []).filter((e) => e.role !== "user" || !e.text.startsWith(BOT_WAKE))),
+    () => foldToolRuns((ready?.transcript.entries ?? []).filter((e) => !botHidden(e))),
     [ready?.transcript],
   )
   const failed = ready?.transcript.failed ?? new Set<string>()

@@ -1,7 +1,7 @@
 import { useState } from "react"
 import { BotAvatar } from "./bot-avatar.tsx"
 import { BotLookPicker, FIRST_LOOK } from "./bot-look.tsx"
-import { BOT_WAKE, type BotLook, isBot, loadBotFace } from "./bots.ts"
+import { BOT_WAKE, type BotLook, isBot, loadBotFace, warmBotParts } from "./bots.ts"
 import { DialogActions, DialogShell, useSubmit } from "./dialogs.tsx"
 import { t } from "./i18n/index.ts"
 import type { AppModel } from "./model.ts"
@@ -87,5 +87,6 @@ function NewBotDialog({ model }: { model: AppModel }) {
 }
 
 export function openNewBot(model: AppModel): void {
+  warmBotParts()
   dialog.set(<NewBotDialog model={model} />)
 }
