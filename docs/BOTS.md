@@ -1,0 +1,55 @@
+# Bots
+
+A bot is a personal agent that stays around. It has its own directory, a file that says who it is, a file where it keeps what it has learned, and one pinned session it always answers in. It runs on your machine with the engine and subscription you already use.
+
+Use one for the work that is not a single coding task: "what is waiting on me today", a summary every evening, a question from a colleague. When a request needs code changed, the bot starts a normal Rove session for it and passes the result back.
+
+## Make one
+
+```bash
+rove bot create "Butler"
+rove bot open butler
+```
+
+`create` writes the bot's home, `~/.rove/bots/butler/`. `open` gives it a pinned session in that directory and prints the session's task id. Running `open` again prints the same id; if the session was deleted, it makes a new one.
+
+Talk to it from the session's tab in Rove, or from a shell:
+
+```bash
+rove api send --task-id <task id> --prompt "what is waiting on me today?"
+```
+
+`--engine codex` on `create` picks the engine. Without it the bot uses your default.
+
+## What is in the home
+
+| File | What it is | Who edits it |
+| --- | --- | --- |
+| `SOUL.md` | Who the bot is, how it talks, what it never does | You. The bot changes it only when you ask |
+| `MEMORY.md` | What it has learned, one line per fact | The bot, and you |
+| `memory/<topic>.md` | Detail behind a line in `MEMORY.md` | The bot |
+| `AGENTS.md` | How it works: read the two files first, send code changes to a worker, ask before anything irreversible | You, rarely |
+| `CLAUDE.md` | One line that points Claude Code at `AGENTS.md` | Nobody |
+| `bot.json` | The bot's record: name, engine, session, paused | `rove bot` |
+
+All of it is plain text. Edit `SOUL.md` in any editor and the bot reads the new version at the start of its next conversation.
+
+## Commands
+
+```bash
+rove bot create NAME [--id ID] [--engine ENGINE] [--json]
+rove bot list [--json]
+rove bot show ID [--json]
+rove bot open ID [--json]
+rove bot pause ID
+rove bot resume ID
+```
+
+`NAME` can be in any language. `ID` is lowercase ASCII and is made from `NAME` when you do not give one; a name with no ASCII letters gets `bot-<hex>`.
+
+`pause` marks the bot as paused and `list` shows it. A message you send yourself still goes through.
+
+## Related
+
+- [WeChat](WEIXIN.md) and [Lark](LARK.md): message an agent from a chat app
+- [Routines](ROUTINES.md): run a prompt on a schedule or an event

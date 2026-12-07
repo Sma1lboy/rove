@@ -202,6 +202,19 @@ rove inbox send <url> --pubkey <key> --token <token> [--kind notify|agent] [--te
 
 Encrypted relay inbox for external agents. `notify` messages from one token share one row under **External messages** until handed to an agent; `--agent` tokens can start sessions automatically ([Routines → the inbox](ROUTINES-INBOX.md)).
 
+## bot
+
+```bash
+rove bot create <name> [--id <id>] [--engine <engine>] [--json]
+rove bot list [--json]
+rove bot show <id> [--json]
+rove bot open <id> [--json]
+rove bot pause <id>
+rove bot resume <id>
+```
+
+Standing personal agents, each with a home under `~/.rove/bots/<id>/` and one pinned session ([Bots](./BOTS.md)).
+
 ## feedback
 
 ```bash

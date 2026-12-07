@@ -1,0 +1,71 @@
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { tmpdir } from "node:os"
+import { join } from "node:path"
+import {
+  botHome,
+  createBot,
+  getBot,
+  listBots,
+  readBotFile,
+  updateBot,
+  writeBotFile,
+} from "@sma1lboy/rove-core/bots/store.ts"
+import { afterEach, describe, expect, it } from "vitest"
+
+const homes: string[] = []
+function home(): string {
+  const dir = mkdtempSync(join(tmpdir(), "rove-bots-"))
+  homes.push(dir)
+  return dir
+}
+
+afterEach(() => {
+  while (homes.length) rmSync(homes.pop()!, { recursive: true, force: true })
+})
+
+describe("bot store", () => {
+  it("creates a home an engine can start in, and lists the bot", () => {
+    const h = home()
+    const bot = createBot({ name: "Rove Butler" }, h)
+    expect(bot.id).toBe("rove-butler")
+    for (const file of ["AGENTS.md", "CLAUDE.md", "SOUL.md", "MEMORY.md", "bot.json"])
+      expect(existsSync(join(botHome(bot.id, h), file))).toBe(true)
+    expect(readFileSync(join(botHome(bot.id, h), "AGENTS.md"), "utf8")).toContain("SOUL.md")
+    expect(listBots(h).map((b) => b.id)).toEqual(["rove-butler"])
+  })
+
+  it("gives a name with no ASCII letters a generated id, and refuses a taken one", () => {
+    const h = home()
+    expect(createBot({ name: "管家" }, h).id).toMatch(/^bot-[0-9a-f]{6}$/)
+    createBot({ name: "x", id: "life" }, h)
+    expect(() => createBot({ name: "y", id: "life" }, h)).toThrow(/already exists/)
+    expect(() => createBot({ name: "z", id: "../up" }, h)).toThrow(/bad bot id/)
+  })
+
+  it("keeps the owner's SOUL.md when edited, and only serves the two bot files", () => {
+    const h = home()
+    const { id } = createBot({ name: "a" }, h)
+    writeBotFile(id, "SOUL.md", "terse", h)
+    expect(readBotFile(id, "SOUL.md", h)).toBe("terse")
+    expect(() => readBotFile(id, "bot.json", h)).toThrow(/not a bot file/)
+    expect(() => writeBotFile(id, "../../x", "", h)).toThrow(/not a bot file/)
+  })
+
+  it("pauses, resumes and forgets a session without losing the rest of the record", () => {
+    const h = home()
+    const { id } = createBot({ name: "a", engine: "codex" }, h)
+    updateBot(id, { paused: true, taskId: "T1" }, h)
+    expect(getBot(id, h)).toMatchObject({ paused: true, taskId: "T1", engine: "codex" })
+    const next = updateBot(id, { paused: false, taskId: null }, h)
+    expect(next.paused).toBeUndefined()
+    expect(next.taskId).toBeUndefined()
+    expect(next.engine).toBe("codex")
+  })
+
+  it("skips a directory whose record is unreadable", () => {
+    const h = home()
+    const { id } = createBot({ name: "a" }, h)
+    writeFileSync(join(botHome(id, h), "bot.json"), "{")
+    expect(listBots(h)).toEqual([])
+  })
+})

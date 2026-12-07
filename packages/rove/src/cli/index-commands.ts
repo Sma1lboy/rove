@@ -128,6 +128,13 @@ export const DYNAMIC_COMMANDS = new Map<string, CommandHandler>([
     },
   ],
   [
+    "bot",
+    async (args) => {
+      const { runBotSubcommand } = await import("./bot-cmd.ts")
+      await runBotSubcommand(args)
+    },
+  ],
+  [
     "doctor",
     async (args) => {
       const { runDoctorSubcommand } = await import("./doctor-cmd.ts")
