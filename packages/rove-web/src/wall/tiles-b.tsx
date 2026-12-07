@@ -43,6 +43,7 @@ import {
   SEARCH_SNIPPET,
   searchRowClass,
 } from "../ui/search.ts"
+import { LookDots } from "../ui/status-dots.tsx"
 import { INPUT, KICKER } from "../ui/text.ts"
 import { TOAST_TILE_ACTION, TOAST_TILE_CARD } from "../ui/toaster.tsx"
 import { USG_BAR, USG_DAY, USG_SEG } from "../ui/usage.ts"
@@ -358,6 +359,7 @@ export function ToastTile() {
   return (
     <div className="flex h-full items-center justify-center">
       <div key={which} className={`${TOAST_TILE_CARD} motion-safe:animate-rise-in`}>
+        <LookDots look="done" />
         <span className="min-w-0 flex-1">{TOASTS[which]}</span>
         <span className={TOAST_TILE_ACTION}>Open</span>
       </div>

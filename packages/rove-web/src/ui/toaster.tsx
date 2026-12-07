@@ -1,9 +1,10 @@
-import { IconAlertCircle, IconAlertTriangle, IconCheck, IconHelpCircle, IconX } from "@tabler/icons-react"
+import { IconX } from "@tabler/icons-react"
 import { type CSSProperties, useEffect } from "react"
 import { Toaster, toast as sonnerToast } from "sonner"
 import { useNarrow } from "../layout.ts"
 import { useMode } from "../task-colors.ts"
 import { type Toast, type ToastTone, setToastDriver } from "../ui.ts"
+import { LookDots } from "./status-dots.tsx"
 
 const TOASTER_STYLE = { "--width": "380px" } as CSSProperties
 
@@ -21,14 +22,9 @@ export const TOAST_TILE_ACTION =
   "flex-none whitespace-nowrap rounded-full bg-hover px-2.5 py-[3px] font-sans text-meta font-medium text-ink"
 
 function ToneIcon({ tone }: { readonly tone: ToastTone }) {
-  if (tone === "success")
-    return <IconCheck className="size-3.5 flex-none text-success" stroke={2.2} aria-hidden="true" />
-  if (tone === "question")
-    return <IconHelpCircle className="size-[15px] flex-none text-warning" stroke={1.9} aria-hidden="true" />
-  if (tone === "warning")
-    return <IconAlertTriangle className="size-[15px] flex-none text-warning" stroke={1.9} aria-hidden="true" />
-  if (tone === "error")
-    return <IconAlertCircle className="size-[15px] flex-none text-error" stroke={1.9} aria-hidden="true" />
+  if (tone === "success") return <LookDots look="done" animate />
+  if (tone === "question" || tone === "warning") return <LookDots look="waiting" />
+  if (tone === "error") return <LookDots look="error" animate />
   return null
 }
 
