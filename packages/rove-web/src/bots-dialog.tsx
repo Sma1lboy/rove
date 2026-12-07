@@ -19,7 +19,7 @@ function NewBotDialog({ model }: { model: AppModel }) {
   const hasRove = (useStore(model.tasks)?.tasks ?? []).some((task) => isBot(task) && ROVE_HOME.test(task.repo))
   const [name, setName] = useState("")
   const [first, setFirst] = useState(!hasRove)
-  const [look, setLook] = useState<BotLook | null>(FIRST_LOOK)
+  const [look, setLook] = useState<BotLook>(FIRST_LOOK)
   const { busy, error, submit } = useSubmit()
   const create = (args: Record<string, unknown>, wake: string) =>
     submit(async () => {
@@ -60,14 +60,10 @@ function NewBotDialog({ model }: { model: AppModel }) {
         className={DIALOG_BODY}
         onSubmit={(e) => {
           e.preventDefault()
-          if (name.trim() && !busy) void create({ name: name.trim(), ...(look ? { look } : {}) }, t("bots.wake"))
+          if (name.trim() && !busy) void create({ name: name.trim(), look }, t("bots.wake"))
         }}
       >
-        <BotAvatar
-          task={{ repo: name.trim() }}
-          className={BOT_AVATAR_NEW}
-          {...(look ? { face: { images: {}, look } } : {})}
-        />
+        <BotAvatar task={{ repo: name.trim() }} className={BOT_AVATAR_NEW} face={{ images: {}, look }} />
         <input
           className={`${INPUT} text-center`}
           aria-label={t("bots.name")}

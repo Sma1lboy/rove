@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
 import { BotAvatar } from "./bot-avatar.tsx"
 import { BotLookPicker } from "./bot-look.tsx"
-import { type BotLook, botAction, botFaces, botFamily, loadBotFace, openAsks } from "./bots.ts"
+import { type BotLook, botAction, botFaces, botFamily, isRoveBot, loadBotFace, openAsks } from "./bots.ts"
 import { GateAsks } from "./gate-asks.tsx"
 import { t, useLocale } from "./i18n/index.ts"
 import type { AppModel } from "./model.ts"
@@ -188,8 +188,8 @@ export function BotPanel({ model, task }: { model: AppModel; task: TaskRow }) {
   const files = useRead<{ files: Record<string, string> }>(model, "bots.files", { taskId: task.id })
   const face = useStore(botFaces)[task.id]
   useEffect(() => void loadBotFace(model, task.id), [model, task.id])
-  const setLook = (look: BotLook | null): void => {
-    botFaces.set({ ...botFaces.get(), [task.id]: { images: face?.images ?? {}, ...(look ? { look } : {}) } })
+  const setLook = (look: BotLook): void => {
+    botFaces.set({ ...botFaces.get(), [task.id]: { images: face?.images ?? {}, look } })
     model.client
       .request("bots.lookSet" as never, { taskId: task.id, look })
       .catch((err) => toast(err instanceof Error ? err.message : String(err)))
@@ -303,14 +303,16 @@ export function BotPanel({ model, task }: { model: AppModel; task: TaskRow }) {
           })}
         </div>
       </section>
-      <section className={BOT_SECTION}>
-        <h3 className={BOT_HEAD}>{t("bots.face")}</h3>
-        {face?.images.idle ? (
-          <p className={BOT_EMPTY}>{t("bots.faceOwn")}</p>
-        ) : (
-          <BotLookPicker look={face?.look ?? null} onChange={setLook} />
-        )}
-      </section>
+      {!isRoveBot(task) && (
+        <section className={BOT_SECTION}>
+          <h3 className={BOT_HEAD}>{t("bots.face")}</h3>
+          {face?.images.idle ? (
+            <p className={BOT_EMPTY}>{t("bots.faceOwn")}</p>
+          ) : (
+            <BotLookPicker look={face?.look ?? null} onChange={setLook} />
+          )}
+        </section>
+      )}
       {files?.files && (
         <section className={BOT_SECTION}>
           <h3 className={BOT_HEAD}>{t("bots.files")}</h3>

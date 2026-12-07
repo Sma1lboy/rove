@@ -31,6 +31,7 @@ import { PairWaitScreen, usePairWait } from "./pair-wait.tsx"
 import { PairingPrompt } from "./pairing-prompt.tsx"
 import {
   type NarrowView,
+  PANEL_BOT_PX,
   PANEL_MIN_PX,
   clampPanelWidth,
   narrowView,
@@ -151,7 +152,9 @@ function Shell({ model }: { model: AppModel }) {
   const task = selectedRow(payload, selection.taskId) ?? reachable ?? null
   const remoteTask = reachable ? undefined : remote.find((row) => row.id === selection.taskId)
   const panelShown = usePanelShown(task?.id ?? null)
-  const panelColumns = useTaskPanel(task?.id ?? "").columns.length
+  const sideCols = useTaskPanel(task?.id ?? "").columns
+  const panelColumns = sideCols.length
+  const botOnly = panelColumns > 0 && sideCols.every((col) => col.kind === "bot")
   const ownView = useStore(packageView)
   const viewOn = usePackageDraws("package.view") && ownView !== null
   const surface = narrow ? surfaceFor(pane, !!task || !!remoteTask, pageOn !== null || composing || viewOn) : null
@@ -171,7 +174,7 @@ function Shell({ model }: { model: AppModel }) {
   useEffect(() => packageView.set(null), [pack?.id])
   const pages = usePageNav(model)
   const openPx = clampRailWidth(pinned ?? packRailWidth ?? RAIL_DEFAULT_PX)
-  const panelWant = panelPinned ?? packPanelWidth ?? null
+  const panelWant = panelPinned ?? packPanelWidth ?? (botOnly ? PANEL_BOT_PX : null)
   const panelPx = panelWant === null ? null : clampPanelWidth(panelWant, folded ? 0 : openPx)
   const share = Math.max(1, panelColumns)
   const autoW =
