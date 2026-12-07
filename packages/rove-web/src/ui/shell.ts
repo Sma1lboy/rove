@@ -26,7 +26,7 @@ export const appClass = (o: {
     o.surface
       ? `is-narrow narrow-${o.surface} grid-cols-[minmax(0,1fr)]`
       : o.panel
-        ? "grid-cols-[var(--rail-w,minmax(220px,280px))_minmax(0,1fr)_minmax(0,var(--panel-w,33%))]"
+        ? "is-panel-open grid-cols-[var(--rail-w,minmax(220px,280px))_minmax(0,1fr)_minmax(0,var(--panel-w,33%))]"
         : "grid-cols-[var(--rail-w,minmax(220px,280px))_1fr]",
     o.expanded ? "is-panel-expanded" : "",
     o.folded ? "is-rail-folded" : "",
@@ -214,4 +214,5 @@ export const CONNECT_CARD =
 export const REMOTE_NOTICE = `flex flex-col gap-2 p-3.5 text-left font-sans text-meta ${FONT_RESET} leading-[1.5]`
 export const CHAT_MAIN = "flex min-h-0 min-w-0 flex-1"
 export const TERM_UNDER_CHAT = "invisible absolute inset-0 flex"
-export const HEAD_FLOAT = "absolute top-2 right-1 z-20 rounded-sm bg-paper"
+export const HEAD_FLOAT =
+  "absolute top-2 right-1 panel-closed:right-[calc(--spacing(1)+var(--shell-inset-right,0px))] z-20 rounded-sm bg-paper transition-[right] duration-220 ease-snap motion-reduce:transition-none"
