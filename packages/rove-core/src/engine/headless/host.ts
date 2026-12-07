@@ -326,7 +326,7 @@ export async function runHeadlessSubcommand(argv: readonly string[]): Promise<vo
     },
     cycle: () => setMode(modes[(modes.indexOf(state.mode ?? "default") + 1) % modes.length] as HeadlessMode),
     interrupt: (hard) => {
-      if (state.ask) return answer?.("deny")
+      if (state.ask) answer?.("deny")
       if (state.working) {
         interrupted = true
         return void session.interrupt().catch(() => {})
