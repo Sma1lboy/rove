@@ -2,6 +2,7 @@ import type { ScreenBlock, ScreenMenu, ScreenPart } from "@sma1lboy/rove-core/ty
 import { Fragment, type ReactNode } from "react"
 import { type LiveInline, splitWords, useTyped } from "./screen-chat.ts"
 import { Button } from "./ui/button.tsx"
+import { Dots } from "./ui/dots.tsx"
 import { Mark } from "./ui/glyph.tsx"
 import * as s from "./ui/transcript.ts"
 
@@ -173,11 +174,16 @@ function Menu({ menu, onAnswer }: { menu: ScreenMenu; onAnswer: (keys: string) =
           aria-checked={option.checked}
           onClick={() => onAnswer(option.keys)}
         >
-          <span className={s.LIVE_MENU_LABEL}>
-            {option.checked !== undefined && <span className={s.liveCheck(option.checked)} />}
-            {option.label}
+          <span className={s.LIVE_MENU_BADGE} aria-hidden="true">
+            {String.fromCharCode(65 + i)}
           </span>
-          {option.detail && <span className={s.LIVE_MENU_DETAIL}>{option.detail}</span>}
+          <span className={s.LIVE_MENU_TEXT}>
+            <span className={s.LIVE_MENU_LABEL}>
+              {option.checked !== undefined && <span className={s.liveCheck(option.checked)} />}
+              {option.label}
+            </span>
+            {option.detail && <span className={s.LIVE_MENU_DETAIL}>{option.detail}</span>}
+          </span>
         </Button>
       ))}
     </section>
@@ -210,7 +216,10 @@ export function ScreenBlocks({
 export function LiveStatus({ text }: { text: string }) {
   return (
     <p className={s.LIVE_STATUS} data-tp-part="live-status">
-      <span className={s.toolDot("running")} />
+      <span className={`${s.toolDot("running")} ${s.LIVE_STATUS_DOT}`} />
+      <span className={s.LIVE_STATUS_DOTS}>
+        <Dots />
+      </span>
       <span className={s.LIVE_STATUS_TEXT}>{text}</span>
     </p>
   )

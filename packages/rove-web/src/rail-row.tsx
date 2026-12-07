@@ -27,8 +27,9 @@ import { ThemeSlot } from "./theme-package/declarative.tsx"
 import { useActiveThemePackage } from "./theme-package/runtime.ts"
 import { ownWorktree } from "./theme-package/slot-extras.ts"
 import { tc } from "./tui-copy.ts"
-import { BOT_AVATAR_ROW, BOT_ROW, BOT_ROW_SUB, BOT_ROW_TEXT } from "./ui/bot.ts"
+import { BOT_AVATAR_ROW, BOT_ROW, BOT_ROW_DOTS, BOT_ROW_SUB, BOT_ROW_TEXT } from "./ui/bot.ts"
 import { Chevron } from "./ui/chevron.tsx"
+import { Dots } from "./ui/dots.tsx"
 import { EngineIcon, type EngineIconData } from "./ui/engine-icon.tsx"
 import { Mark } from "./ui/glyph.tsx"
 import { GroupActions } from "./ui/project-actions.tsx"
@@ -225,7 +226,14 @@ function RailRowInner(props: RailRowProps) {
           ))}
         </span>
       )}
-      {bot && <img className={BOT_AVATAR_ROW} src={botAvatar(task)} alt="" />}
+      {bot &&
+        (running ? (
+          <span className={BOT_ROW_DOTS}>
+            <Dots />
+          </span>
+        ) : (
+          <img className={BOT_AVATAR_ROW} src={botAvatar(task)} alt="" />
+        ))}
       {!bot && markStyle !== "dots" && (
         <EngineIcon
           icon={props.engineIcon}

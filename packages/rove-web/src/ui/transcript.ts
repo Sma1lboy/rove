@@ -1,4 +1,4 @@
-export const CHAT = "relative flex min-h-0 min-w-0 flex-1 flex-col font-sans text-body"
+export const CHAT = "group/chat relative flex min-h-0 min-w-0 flex-1 flex-col font-sans text-body"
 export const CHAT_BAR = "flex flex-none flex-wrap items-center gap-x-3 gap-y-1 px-3 pb-1.5 font-mono text-meta"
 export const CHAT_THREAD = "min-h-0 flex-1 select-text overflow-y-auto px-3 pb-3"
 export const CHAT_THREAD_WIDE =
@@ -16,7 +16,11 @@ export const chatWho = (role: string): string => (role === "user" ? "text-accent
 export const CHAT_WHEN = "text-subtle"
 export const chatTurnClass = (o: { flash: boolean; role: string }): string =>
   `group/entry relative -mx-1.5 mt-4 flex min-w-0 flex-col rounded-sm px-1.5 py-0.5 first:mt-1 ${o.role === "user" ? "items-end" : "items-stretch"} ${o.flash ? "bg-accent-soft" : ""}`
-export const CHAT_BUBBLE = "max-w-[88%] min-w-0 rounded-md bg-inset px-3 py-2 [&_code]:bg-hover"
+const BOT_WIDTH = "group-data-bot/chat:w-fit group-data-bot/chat:max-w-[min(80%,35rem)]"
+export const CHAT_BUBBLE = `max-w-[88%] min-w-0 rounded-md bg-inset px-3 py-2 [&_code]:bg-hover ${BOT_WIDTH} group-data-bot/chat:rounded-[18px] group-data-bot/chat:bg-accent group-data-bot/chat:px-4 group-data-bot/chat:py-2.5 group-data-bot/chat:text-paper`
+export const CHAT_SAID = `min-w-0 ${BOT_WIDTH} group-data-bot/chat:rounded-[18px] group-data-bot/chat:bg-surface group-data-bot/chat:px-4 group-data-bot/chat:py-2.5`
+export const CHAT_DAY = "m-0 mt-5 mb-1 text-center font-sans text-meta text-subtle first:mt-0"
+export const CHAT_BUBBLE_IN = `${CHAT_BUBBLE} origin-bottom-right motion-safe:animate-bubble-in`
 export const CHAT_FOOT =
   "absolute right-1 -bottom-5.5 z-1 flex opacity-0 group-hover/entry:opacity-100 focus-within:opacity-100 touch:static touch:mt-0.5 touch:opacity-100"
 
@@ -91,14 +95,20 @@ export const liveDiffLine = (kind: "add" | "del" | "ctx"): string =>
   `block px-2 ${kind === "add" ? "bg-diff-added-bg text-diff-added" : kind === "del" ? "bg-diff-removed-bg text-diff-removed" : "text-muted"}`
 export const toolDot = (state: "running" | "ok" | "failed"): string =>
   `inline-block size-1.5 flex-none self-center rounded-full ${state === "ok" ? "bg-line-active" : state === "failed" ? "bg-error" : "bg-accent motion-safe:animate-mark-pulse"}`
-export const LIVE_STATUS = "m-0 flex min-h-7 min-w-0 flex-none items-center gap-2 px-3 font-mono text-meta"
+export const LIVE_STATUS =
+  "m-0 flex min-h-7 min-w-0 flex-none items-center gap-2 px-3 font-mono text-meta group-data-bot/chat:gap-2.5 group-data-bot/chat:font-sans group-data-bot/chat:text-body"
+export const LIVE_STATUS_DOT = "group-data-bot/chat:hidden"
+export const LIVE_STATUS_DOTS = "hidden text-accent group-data-bot/chat:inline-flex"
 export const LIVE_STATUS_TEXT =
   "min-w-0 truncate bg-[linear-gradient(90deg,var(--muted)_0%,var(--muted)_35%,var(--ink)_50%,var(--muted)_65%,var(--muted)_100%)] bg-size-[300%_100%] bg-clip-text text-transparent motion-safe:animate-shimmer motion-reduce:text-muted"
 
-export const LIVE_MENU = "mt-3 flex flex-col gap-1 rounded-md border-hairline border-line bg-inset p-1.5"
-export const LIVE_MENU_TITLE = "m-0 px-2 pt-1 pb-0.5 font-semibold"
+export const LIVE_MENU = `mt-3 flex flex-col gap-1 rounded-md border-hairline border-line bg-inset p-1.5 ${BOT_WIDTH} group-data-bot/chat:min-w-[min(100%,22rem)] group-data-bot/chat:rounded-3xl group-data-bot/chat:border-none group-data-bot/chat:bg-surface group-data-bot/chat:p-3`
+export const LIVE_MENU_TITLE = "m-0 px-2 pt-1 pb-0.5 font-semibold group-data-bot/chat:pb-2.5"
 export const LIVE_MENU_OPTION =
-  "flex min-w-0 cursor-pointer flex-col items-start gap-0.5 rounded-sm px-2 py-1.5 text-left hover:bg-hover active:scale-99 touch:min-h-11 touch:justify-center"
+  "flex min-w-0 cursor-pointer items-start gap-2.5 rounded-sm px-2 py-1.5 text-left hover:bg-hover active:scale-99 touch:min-h-11 touch:items-center group-data-bot/chat:rounded-[10px]"
+export const LIVE_MENU_BADGE =
+  "hidden size-6 flex-none place-items-center rounded-md bg-hover font-sans text-meta font-semibold text-muted group-data-bot/chat:grid"
+export const LIVE_MENU_TEXT = "flex min-w-0 flex-col items-start gap-0.5 group-data-bot/chat:pt-0.5"
 export const LIVE_MENU_DETAIL = "text-meta text-muted"
 export const LIVE_MENU_BODY =
   "m-0 max-h-40 overflow-y-auto px-2 pb-1 font-mono text-meta whitespace-pre-wrap text-muted wrap-anywhere"

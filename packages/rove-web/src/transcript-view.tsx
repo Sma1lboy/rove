@@ -1,9 +1,7 @@
 import { IconCopy, IconQuote } from "@tabler/icons-react"
-import { type ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
+import { Fragment, type ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
-import { useBlobUrl } from "./artifact-view.tsx"
-import { blobType } from "./artifact.ts"
-import { BOT_WAKE } from "./bots.ts"
+import { BOT_WAKE, isBot } from "./bots.ts"
 import { replyQuote } from "./chat-picker.ts"
 import { t, useLocale } from "./i18n/index.ts"
 import { MarkdownView } from "./markdown-view.tsx"
@@ -13,10 +11,11 @@ import { useStore } from "./store.ts"
 import { appendQuote, draftKey } from "./term-drafts.ts"
 import { type Entry, entryCopyText, foldToolRuns, hitIsOlder, locateHit, splitImageRefs } from "./transcript-data.ts"
 import { transcriptTarget } from "./transcript-focus.ts"
+import { ImageRef } from "./transcript-image.tsx"
 import { useLiveChat } from "./transcript-live.tsx"
 import { useTranscript } from "./transcript-load.ts"
 import { Thinking, ToolRow, type TranscriptShow } from "./transcript-parts.tsx"
-import { closeDialog, dialog, toast } from "./ui.ts"
+import { toast } from "./ui.ts"
 import { Button } from "./ui/button.tsx"
 import { JumpToLatest } from "./ui/chat-composer.tsx"
 import { Dots } from "./ui/dots.tsx"
@@ -35,58 +34,6 @@ const NO_IMAGES: ReadonlyMap<string, readonly string[]> = new Map()
 const timeOf = (at: string): string => {
   const when = new Date(at)
   return Number.isNaN(when.getTime()) ? "" : when.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
-}
-
-function ImageDialog({ url, name }: { url: string; name: string }) {
-  useEffect(() => {
-    const onKey = (e: globalThis.KeyboardEvent) => {
-      if (e.key !== "Escape") return
-      e.preventDefault()
-      closeDialog()
-    }
-    window.addEventListener("keydown", onKey)
-    return () => window.removeEventListener("keydown", onKey)
-  }, [])
-  return (
-    <div className={s.CHAT_IMAGE_OVERLAY} onMouseDown={(e) => e.target === e.currentTarget && closeDialog()}>
-      <dialog open aria-label={name} className={s.CHAT_IMAGE_DIALOG}>
-        <img src={url} alt={name} className={s.CHAT_IMAGE_FULL} />
-      </dialog>
-    </div>
-  )
-}
-
-export function ImageRef({ model, path, large }: { model: AppModel; path: string; large?: boolean }) {
-  const [base64, setBase64] = useState<string | null>(null)
-  const [failed, setFailed] = useState(false)
-  useEffect(() => {
-    let live = true
-    model.client.request<{ base64: string }>("attachment.get", { path }).then(
-      (file) => live && setBase64(file.base64),
-      () => live && setFailed(true),
-    )
-    return () => {
-      live = false
-    }
-  }, [model, path])
-  const url = useBlobUrl(base64, blobType("image", path))
-  const name = path.split("/").pop() ?? path
-  if (failed) return <span className={s.CHAT_TOOL}>{path}</span>
-  if (!url) return <span className={s.CHAT_IMAGE} />
-  return <ImageThumb url={url} name={name} large={large} />
-}
-
-function ImageThumb({ url, name, large }: { url: string; name: string; large?: boolean }) {
-  return (
-    <Button
-      variant="row"
-      className={s.CHAT_IMAGE_OPEN}
-      title={name}
-      onClick={() => dialog.set(<ImageDialog url={url} name={name} />)}
-    >
-      <img src={url} alt={name} className={large ? s.CHAT_IMAGE_LARGE : s.CHAT_IMAGE} />
-    </Button>
-  )
 }
 
 function EntryView(props: {
@@ -119,6 +66,7 @@ function EntryView(props: {
     )
   })
   const said = useMemo(() => splitImageRefs(entry.text), [entry.text])
+  const fresh = useRef(entry.role === "user" && Date.now() - Date.parse(entry.at) < 6000).current
   const images = [...new Set([...said.images, ...(entry.images ?? [])])]
   const shots = [...new Set(entry.tools.flatMap((tool) => props.toolImages.get(tool.callId) ?? []))]
   const bad = entry.tools.filter((tool) => props.failed.has(tool.callId)).length
@@ -163,7 +111,7 @@ function EntryView(props: {
         </span>
       )}
       {(said.text !== "" || images.length > 0) && (
-        <div className={entry.role === "user" ? s.CHAT_BUBBLE : "min-w-0"}>
+        <div className={entry.role === "user" ? (fresh ? s.CHAT_BUBBLE_IN : s.CHAT_BUBBLE) : s.CHAT_SAID}>
           {said.text !== "" && (
             <div data-tp-part="entry-text">
               <MarkdownView source={said.text} />
@@ -226,6 +174,24 @@ function EntryView(props: {
 }
 
 const PLAIN: TranscriptShow = {}
+
+const DAY_GAP_MS = 30 * 60_000
+
+function dayBreak(prev: Entry | undefined, entry: Entry): boolean {
+  const at = Date.parse(entry.at)
+  if (entry.role === "system" || Number.isNaN(at)) return false
+  return !prev || at - Date.parse(prev.at) > DAY_GAP_MS
+}
+
+function dayLabel(at: string, locale: string): string {
+  const when = new Date(at)
+  const days = Math.round((new Date().setHours(0, 0, 0, 0) - new Date(when).setHours(0, 0, 0, 0)) / 86_400_000)
+  const day =
+    days <= 1
+      ? new Intl.RelativeTimeFormat(locale, { numeric: "auto" }).format(-days, "day")
+      : when.toLocaleDateString(locale, { month: "short", day: "numeric" })
+  return `${day.charAt(0).toUpperCase()}${day.slice(1)} ${when.toLocaleTimeString(locale, { hour: "numeric", minute: "2-digit" })}`
+}
 
 export function TranscriptView({
   model,
@@ -370,7 +336,6 @@ export function TranscriptView({
     return () => clearTimeout(timer)
   }, [flash])
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: EntryView reads the locale through t()
   const historyOutlivesScreenRepaints = useMemo(() => {
     const quote = (entry: Entry) => {
       const lines = replyQuote(entryCopyText(entry, failed))
@@ -387,23 +352,26 @@ export function TranscriptView({
         () => toast(t("transcript.copied")),
         () => toast(t("menu.copyFailed"), "error"),
       )
-    return settled.map((entry) => (
-      <EntryView
-        key={entry.index}
-        model={model}
-        entry={entry}
-        failed={failed}
-        outputs={outputs}
-        toolImages={toolImages}
-        ended={ended}
-        thinking={thinking.get(entry.index)}
-        show={show}
-        flash={flash === entry.index}
-        onCopy={() => copy(entry)}
-        onQuote={draft ? () => quote(entry) : undefined}
-      />
+    const day = isBot(task)
+    return settled.map((entry, i) => (
+      <Fragment key={entry.index}>
+        {day && dayBreak(settled[i - 1], entry) && <p className={s.CHAT_DAY}>{dayLabel(entry.at, locale)}</p>}
+        <EntryView
+          model={model}
+          entry={entry}
+          failed={failed}
+          outputs={outputs}
+          toolImages={toolImages}
+          ended={ended}
+          thinking={thinking.get(entry.index)}
+          show={show}
+          flash={flash === entry.index}
+          onCopy={() => copy(entry)}
+          onQuote={draft ? () => quote(entry) : undefined}
+        />
+      </Fragment>
     ))
-  }, [settled, model, failed, outputs, toolImages, ended, thinking, show, flash, locale, draft])
+  }, [settled, model, failed, outputs, toolImages, ended, thinking, show, flash, locale, draft, task])
 
   if (state.kind === "loading")
     return (
@@ -412,6 +380,7 @@ export function TranscriptView({
           <Dots />
           <span className="sr-only">{t("transcript.loading")}</span>
         </output>
+        {footer && <div className={s.CHAT_FLOAT}>{footer}</div>}
       </div>
     )
   if (state.kind === "error") {
@@ -445,7 +414,7 @@ export function TranscriptView({
     />
   )
   return (
-    <div className={s.CHAT} data-tp-part="transcript" data-live={live || undefined}>
+    <div className={s.CHAT} data-tp-part="transcript" data-live={live || undefined} data-bot={isBot(task) || undefined}>
       <div
         ref={thread}
         className={`${footer ? s.CHAT_THREAD_WIDE : s.CHAT_THREAD} ${arrived ? s.CHAT_ARRIVED : ""}`}

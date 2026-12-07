@@ -2,7 +2,8 @@ import type { ScreenBlock } from "@sma1lboy/rove-core/types/screen-chat.ts"
 import type { ReactNode } from "react"
 import { useMemo } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
-import { MarkdownView } from "./markdown-view.tsx"
+import { DecodingMarkdown } from "./decode-text.tsx"
+import { t } from "./i18n/index.ts"
 import type { AppModel } from "./model.ts"
 import { LiveStatus, ScreenBlocks } from "./screen-chat-view.tsx"
 import { liveTail, noteDetails, screenIsLive, useEngineTab, useScreenChat } from "./screen-chat.ts"
@@ -74,7 +75,9 @@ export function useLiveChat(o: {
           {texts.map((text, i) => (
             // biome-ignore lint/suspicious/noArrayIndexKey: at most the finished block and the one being written, in that order
             <article key={i} className={s.chatTurnClass({ flash: false, role: "assistant" })} data-tp-part="live-text">
-              <MarkdownView source={text} />
+              <div className={s.CHAT_SAID}>
+                <DecodingMarkdown source={text} />
+              </div>
             </article>
           ))}
           <ScreenBlocks
@@ -95,7 +98,7 @@ export function useLiveChat(o: {
           />
         </>
       ),
-      status: sdk.working && !sdk.ask && <LiveStatus text={sdk.tool ?? ""} />,
+      status: sdk.working && !sdk.ask && <LiveStatus text={sdk.tool || t("bots.thinking")} />,
     }
   }
   return {

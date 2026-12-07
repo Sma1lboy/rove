@@ -49,7 +49,21 @@ const CONN_ICON: Record<Conn["id"], TablerIcon> = {
 }
 const FILES = ["SOUL.md", "MEMORY.md"] as const
 
-const seen = new Map<string, unknown>()
+const KEPT = "rove.web.botPanel."
+const seen = {
+  get(key: string): unknown {
+    try {
+      return JSON.parse(sessionStorage.getItem(KEPT + key) ?? "null") ?? undefined
+    } catch {
+      return undefined
+    }
+  },
+  set(key: string, value: unknown): void {
+    try {
+      sessionStorage.setItem(KEPT + key, JSON.stringify(value))
+    } catch {}
+  },
+}
 
 function useRead<T>(model: AppModel, op: string, args: Record<string, unknown>, key: string): T | null {
   const [value, setValue] = useState<T | null>(() => (seen.get(key) as T | undefined) ?? null)
@@ -166,7 +180,8 @@ export function BotPanel({ model, task }: { model: AppModel; task: TaskRow }) {
     {},
     "chat",
   )
-  const github = useRead<{ status: { account: string | null } | null }>(model, "github.status", {}, "github")?.status
+  const hub = useRead<{ status: { account: string | null } | null }>(model, "github.status", {}, "github")
+  const github = hub?.status
   const files = useRead<{ files: Record<string, string> }>(model, "bots.files", { taskId: task.id }, task.id)
   const next = (routines?.automations ?? []).filter(
     (routine) => routine.enabled && (routine.sessionTaskId === task.id || routine.target?.taskId === task.id),
@@ -225,7 +240,7 @@ export function BotPanel({ model, task }: { model: AppModel; task: TaskRow }) {
           </div>
         ))}
       </section>
-      <section className={BOT_SECTION}>
+      <section className={chat && hub ? BOT_SECTION : "hidden"}>
         <h3 className={BOT_HEAD}>{t("bots.connectors")}</h3>
         <div className={BOT_CONNS}>
           {conns.map((conn) => {
