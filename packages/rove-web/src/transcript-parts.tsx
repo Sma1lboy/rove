@@ -1,5 +1,6 @@
-import type { ReactNode } from "react"
+import { type ReactNode, createContext, useContext } from "react"
 import { t } from "./i18n/index.ts"
+import { roveApiBrief } from "./rove-api-brief.ts"
 import type { ToolLine } from "./transcript-data.ts"
 import * as s from "./ui/transcript.ts"
 
@@ -49,6 +50,8 @@ function EditBlock({ before, after }: { before: string; after: string }) {
   )
 }
 
+export const TaskTitles = createContext<(taskId: string) => string | undefined>(() => undefined)
+
 export function ToolRow(props: {
   tool: ToolLine
   failed: boolean
@@ -56,7 +59,10 @@ export function ToolRow(props: {
   ran?: number
   show: TranscriptShow
 }) {
-  const { tool, show } = props
+  const titleOf = useContext(TaskTitles)
+  const rove = props.failed ? null : roveApiBrief(props.tool.input, titleOf)
+  const tool = rove ? { ...props.tool, name: "Rove", summary: rove.summary, full: rove.full } : props.tool
+  const { show } = props
   const edit = show.edits ? editSides(tool.input) : null
   const tail = show.output && props.output ? props.output.trimEnd().split("\n") : null
   const line: ReactNode = (

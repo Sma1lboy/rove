@@ -1,0 +1,77 @@
+import { t } from "./i18n/index.ts"
+
+const CALL = /(?:^|[\s;&|(])(?:\S*\/)?rove(?:\.ts)?\s+api\s+([a-z][a-z-]*)/
+
+function flag(command: string, name: string): string | undefined {
+  const m = command.match(new RegExp(`--${name}(?:=|\\s+)(?:"((?:[^"\\\\]|\\\\.)*)"|'([^']*)'|([^\\s-]\\S*))`))
+  return m ? (m[1] ?? m[2] ?? m[3]) : undefined
+}
+
+function heredoc(command: string): string | undefined {
+  return command.match(/<<-?\s*['"]?(\w+)['"]?[^\n]*\n([\s\S]*?)\n\s*\1\s*$/m)?.[2]
+}
+
+const base = (path: string): string => path.replace(/\/+$/, "").split("/").pop() ?? path
+
+function key(verb: string, has: (name: string) => boolean, get: (name: string) => string | undefined): string | null {
+  switch (verb) {
+    case "panel-show": {
+      const view = get("view")
+      if (view === "browser") return get("url") ? "browserUrl" : "browser"
+      if (view === "files") return get("path") ? "file" : "files"
+      if (view === "diff") return "diff"
+      return "panel"
+    }
+    case "send":
+      return has("repo") ? "sendRepo" : has("task-id") ? "send" : "sendBack"
+    case "add":
+      return has("count") ? "addMany" : "add"
+    case "get-task":
+    case "read-output":
+    case "collect":
+      return verb
+    case "context":
+      return "list"
+    case "update":
+      return has("progress") ? "progress" : has("title") ? "rename" : null
+    case "delete":
+    case "archive":
+    case "land":
+    case "notify":
+    case "page-publish":
+    case "gate-raise":
+    case "list":
+    case "viewers":
+    case "report":
+      return verb
+    default:
+      return null
+  }
+}
+
+export function roveApiBrief(
+  input: unknown,
+  titleOf: (taskId: string) => string | undefined,
+): { summary: string; full?: string } | null {
+  const command = (input as { command?: unknown } | null)?.command
+  if (typeof command !== "string") return null
+  const verb = command.match(CALL)?.[1]
+  if (!verb) return null
+  const get = (name: string): string | undefined => flag(command, name)
+  const has = (name: string): boolean => new RegExp(`--${name}(?:[=\\s]|$)`).test(command)
+  const which = key(verb, has, get)
+  if (!which) return null
+  const id = get("task-id")
+  const vars = {
+    who: (id && titleOf(id)) || t("rove.someone"),
+    title: get("title") ?? "",
+    question: get("question") ?? "",
+    url: get("url") ?? "",
+    path: get("path") ? base(get("path") as string) : "",
+    repo: get("repo") ? base(get("repo") as string) : "",
+    count: get("count") ?? "",
+    progress: get("progress") ?? "",
+  }
+  const text = get("prompt") ?? (verb === "send" || verb === "add" ? heredoc(command) : undefined)
+  return { summary: t(`rove.${which}`, vars), ...(text ? { full: text.replace(/\\n/g, "\n") } : {}) }
+}
