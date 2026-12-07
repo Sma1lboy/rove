@@ -7,7 +7,7 @@ Rove is a local-first terminal UI for running many AI coding sessions at once, w
 ## How work lands on `main`
 
 - **Every change starts in your own checkout:** `git fetch`, then `rove api add --repo <repo> --worktree-only --base-branch origin/main`. Never `git worktree add`, switch branches or leave edits in a shared checkout. Merged → `rove api delete --task-id <id> --wait`.
-- **Default: PR → merge, no fresh approval needed.** Commits → `pre-pr` green → `gh pr create --body-file <body>` → `rove api pr-attach --url <url>` → `gh pr merge --squash --delete-branch` at once. Run `pre-pr` alone or under `set -o pipefail`. `gh pr merge` failed? Check `gh pr view <N> --json state` before retrying. The owner's PRs start no cloud CI. Merges ship to npm `next` at once; a **stable release is cut only when the owner asks for it in that turn** ([`docs/RELEASING.md`](./docs/RELEASING.md)).
+- **Default: PR → merge, no fresh approval needed.** Commits → `pre-pr` green → `gh pr create --body-file <body>` → `rove api pr-attach --url <url>` → `gh pr merge --squash --delete-branch` (or `--auto` when `unit-gate` is required on `main`). Run `pre-pr` alone or under `set -o pipefail`. `gh pr merge` failed? Check `gh pr view <N> --json state` before retrying. On owner PRs, only `unit-gate` runs in cloud CI; the rest of `ci.yml` batches on `main`. Merges ship to npm `next` at once; a **stable release is cut only when the owner asks for it in that turn** ([`docs/RELEASING.md`](./docs/RELEASING.md)).
 - **Skipping the PR** (local merge into `main`, direct push) needs the owner to say so **in that turn**.
 - `git fetch` before pushing. Force-push ONLY your own unmerged PR branch, with `--force-with-lease`.
 - **NEVER** use `--no-verify` / `--no-gpg-sign` or skip hooks.

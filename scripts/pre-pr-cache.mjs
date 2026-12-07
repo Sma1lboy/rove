@@ -172,6 +172,7 @@ export function computeEnvFingerprint(root, env = process.env, toolVersions = nu
     "package.json",
     "scripts/pre-pr.mjs",
     "scripts/pre-pr-checks.mjs",
+    "scripts/pre-pr-rove-tests.mjs",
     "scripts/pre-pr-cache.mjs",
     "scripts/pre-pr-suites.mjs",
     "scripts/pre-pr-typecheck.mjs",
