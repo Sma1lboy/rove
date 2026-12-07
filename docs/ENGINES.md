@@ -22,6 +22,8 @@ Each session has its own worktree and branch. Additional tabs in the same sessio
 | OpenCode | `opencode` | Binary only | Screen + plugin | — | — | `--model` |
 | Gemini CLI | `gemini` | Binary only | Screen | — | — | `--model` |
 | Qoder CLI | `qodercli` | Binary only | Hooks + screen | — | `low`–`max` | `--model` |
+| Qwen Code | `qwen` | Binary only | Hooks + screen | — | — | `--model` |
+| CodeBuddy Code | `codebuddy` | Binary only | Hooks + screen | — | `minimal`–`max` | `--model` |
 | Droid, Devin, Grok, Hermes | contrib | Binary only | Screen + hook | — | — | — |
 | Kilo | `kilo` | Binary only | Screen + plugin | — | — | — |
 | MastraCode | `mastracode` | Binary only | Hooks | — | — | — |
@@ -30,9 +32,9 @@ Each session has its own worktree and branch. Additional tabs in the same sessio
 | Custom | custom | Binary only | — | — | — | — |
 
 - **Claude Code** is the default engine and powers quota tracking, rate-limit auto-resume, and the Settings usage panel. **Codex** also reports quota from its local rollout logs.
-- **Contrib engines** (`gemini`, `opencode`, `cursor`, `grok`, `droid`, `amp`, `devin`, `qodercli`, `cline`, `kiro`, `maki`, `antigravity`, `hermes`, `kilo`, `mastracode`) appear automatically when their binary is on `PATH`. They provide launch commands and activity badges without account detection or history.
+- **Contrib engines** (`gemini`, `opencode`, `cursor`, `grok`, `droid`, `amp`, `devin`, `qodercli`, `cline`, `kiro`, `maki`, `antigravity`, `hermes`, `kilo`, `mastracode`, `qwen`, `codebuddy`) appear automatically when their binary is on `PATH`. They provide launch commands and activity badges without account detection or history.
 - **IBM Bob** launches as `bob chat --trust` with pasted first messages. Restarting a Bob tab starts a new conversation rather than resuming.
-- **GitHub Copilot**, **Antigravity** and **Qoder CLI** receive their first prompt via `-i <prompt>`. **OpenCode** and **Kilo** paste the first prompt after launch (waiting up to 20 s for startup dialogs to clear).
+- **GitHub Copilot**, **Antigravity**, **Qoder CLI** and **Qwen Code** receive their first prompt via `-i <prompt>`. **OpenCode** and **Kilo** paste the first prompt after launch (waiting up to 20 s for startup dialogs to clear).
 - **Kimi** supports activity badges and cross-engine handoff, but `rove api read-output` returns `engine_unsupported`.
 - **Mods** can also register engines via `[[engines]]` in their manifest ([Mod authoring](MOD-AUTHORING.md)).
 

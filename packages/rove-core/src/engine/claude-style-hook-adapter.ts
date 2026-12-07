@@ -1,0 +1,34 @@
+import { homedir } from "node:os"
+import { join } from "node:path"
+import type { EngineActivityDetail, EngineActivityKind } from "@sma1lboy/rove-core/engine/hook-events.ts"
+import type { VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
+import { CLAUDE_HOOK_EVENT_MAP, ClaudeHookAdapter } from "./claude-code-local/hook-adapter.ts"
+import type { HookEventSpec } from "./json-hooks.ts"
+import { SessionStartHookAdapter } from "./session-hook-adapter.ts"
+
+const claude = new ClaudeHookAdapter()
+
+export function claudeStyleConfigDir(envVar: string, dirName: string, home: string = homedir()): string {
+  return process.env[envVar]?.trim() || join(home, dirName)
+}
+
+export class ClaudeStyleHookAdapter extends SessionStartHookAdapter {
+  constructor(
+    readonly vendor: VendorId,
+    private readonly configDir: () => string,
+    protected readonly eventMap: readonly HookEventSpec[] = CLAUDE_HOOK_EVENT_MAP,
+  ) {
+    super()
+  }
+
+  globalSettingsPath(): string {
+    return join(this.configDir(), "settings.json")
+  }
+
+  override activityDetailFromPayload(
+    kind: EngineActivityKind,
+    payload: Record<string, unknown>,
+  ): EngineActivityDetail | undefined {
+    return claude.activityDetailFromPayload(kind, payload)
+  }
+}
