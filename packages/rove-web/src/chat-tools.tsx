@@ -17,6 +17,8 @@ import type { AppModel } from "./model.ts"
 import { screenFacts } from "./screen-chat.ts"
 import { useStore } from "./store.ts"
 import { streamKey } from "./term-contract.ts"
+import { parseNotice } from "./transcript-data.ts"
+import { useNoticeLabel } from "./transcript-parts.tsx"
 import { toast } from "./ui.ts"
 import { ChatChip, ContextRing, PickerMenu, QueueRows } from "./ui/chat-composer.tsx"
 
@@ -60,10 +62,18 @@ export function QueueList(props: {
   onEdit: (item: QueueItem) => void
   onRemove: (item: QueueItem) => void
 }) {
+  const label = useNoticeLabel()
+  const sent = new Map(props.items.map((item) => [item.id, parseNotice(item.text)]))
+  const from = (item: QueueItem) => sent.get(item.id) ?? null
   return (
     <QueueRows
       {...props}
-      tag={t("chatbar.queued")}
+      items={props.items.map((item) => ({ ...item, text: from(item)?.summary ?? item.text }))}
+      tag={(item) => {
+        const notice = from(item)
+        return notice ? label(notice) : t("chatbar.queued")
+      }}
+      fixed={(item) => from(item) !== null}
       editLabel={t("chatbar.queueEdit")}
       removeLabel={t("chatbar.queueRemove")}
     />
