@@ -1,0 +1,48 @@
+# Check-ins and home files
+
+Every bot wakes on its own three times a day to check what needs you, and keeps all of its identity, rules, and memory as plain files under `~/.rove/bots/<id>/`.
+
+![Daily 10:00, 14:00, and 18:00 check-ins wake the bot, hide quiet replies, and mark the bot unread when something needs you](assets/automation/bots-checkins.svg)
+
+**Each check-in makes one model call on the bot's engine** (three calls a day per bot). Turn check-ins off for bots that only answer when you message them.
+
+## Automatic check-ins
+
+By default, a bot wakes at **10:00, 14:00, and 18:00** local time (`0 10,14,18 * * *`):
+
+1. It reads `SOUL.md`. If `SOUL.md` names things to watch, it checks those; otherwise it checks your connected connectors (WeChat, Lark, GitHub).
+2. If something needs you, it posts a short summary in Chat and marks the bot unread.
+3. If nothing needs you, it replies `[quiet]`. Rove hides both the wake-up prompt and the quiet reply, and leaves the bot's face unchanged.
+
+If a check-in fires while the bot is busy or waiting on a question card, Rove skips it without queuing it.
+
+### Turn check-ins off
+
+A bot's check-in routine stays hidden from **Up next**, the Routines page, and `rove api routine-list`. To turn it off, ask the bot in Chat, or read the `wake` id from `~/.rove/bots/<id>/bot.json` and run:
+
+```bash
+rove api routine-update --id <wake-id> --enabled false
+```
+
+## Bot home directory
+
+Every bot lives at `~/.rove/bots/<id>/`. All files are plain text. Edit `SOUL.md` or `MEMORY.md` in any editor, and the bot reads the new version on its next conversation.
+
+| File | Purpose | Who edits it |
+| --- | --- | --- |
+| `SOUL.md` | Identity, goals, tone, and hard rules | You (bot only when asked) |
+| `MEMORY.md` | Learned facts, one line each | Bot and you |
+| `memory/<topic>.md` | Detailed notes behind `MEMORY.md` lines | Bot |
+| `AGENTS.md` | Bot rules, Rove skill, disabled connectors | Rove (rewritten on update) |
+| `CLAUDE.md` | Points Claude Code at `AGENTS.md` | Rove |
+| `.claude/skills/rove`, `.agents/skills/rove` | Bundled Rove skill for CLI calls | Rove |
+| `bot.json` | Name, engine, session id, `wake` id, pause state | `rove bot` |
+
+Put personal rules in `SOUL.md` instead of `AGENTS.md`, because Rove rewrites `AGENTS.md` when it updates.
+
+## See also
+
+- [Bots overview](BOTS.md)
+- [Headless engines and endpoints](BOTS-ENGINES.md)
+- [Web sidebar, faces, and Bot panel](BOTS-PANEL.md)
+- [Routines](ROUTINES.md)

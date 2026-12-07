@@ -1,0 +1,50 @@
+# Headless engines and endpoints
+
+A bot runs Claude Code, Codex, or Antigravity without a terminal screen. Rove reads replies, tool calls, and questions as structured data, so Chat streams text smoothly and shows permission or choice prompts as clickable cards.
+
+![Bots run Claude, Codex, or Antigravity without a terminal screen and keep SOUL.md and MEMORY.md when you switch engines](assets/automation/bots-engines.svg)
+
+**New bots start in Bypass permissions** so they do not stall waiting for approval. Click the mode chip in Chat at any time to switch to a stricter mode.
+
+## Supported engines
+
+Only engines with a headless protocol can run a bot; any other `--engine` fails with `BAD_BOT`.
+
+```bash
+rove bot create "Butler" --engine codex
+rove bot create "Scout" --engine antigravity
+```
+
+| Engine | Flag | Protocol | Chat modes | Sign-in |
+| --- | --- | --- | --- | --- |
+| Claude Code (default) | `--engine claude` | Claude Agent SDK | Ask first, Accept edits, Plan, Auto | Claude Code sign-in or custom endpoint |
+| Codex | `--engine codex` | `codex app-server` | Ask first, Auto (sandbox) | Codex sign-in and `~/.codex/config.toml` |
+| Antigravity | `--engine antigravity` | `agy acp` | Ask first, Accept edits, Auto, Plan | `agy` sign-in |
+
+Your existing login, settings, hooks, skills, and instruction files apply as usual. Click **Stop** in Chat to interrupt a turn. The bot's **Terminal** tab shows the same conversation as plain text (`Esc` interrupts, a number answers a question).
+
+## Switch engine, model, or reset chat
+
+Click the engine and model chip next to the mode chip in Chat:
+
+- **Switch model:** picks the model used on the next message.
+- **Switch engine:** moves the bot to another installed headless engine. Each engine keeps its own conversation (`codex` resumes its previous conversation with this bot; `claude` starts a fresh one). `SOUL.md`, `MEMORY.md`, and the bot's home directory stay unchanged.
+- **Clear conversation:** type `/clear` to start an empty chat on the same engine while keeping `SOUL.md` and `MEMORY.md`.
+
+Legacy bots created on **Claude (headless)** migrate to `claude` automatically the next time their session opens and keep their conversation.
+
+## Custom endpoint for Claude bots
+
+By default, Claude bots use the account Claude Code is signed in to. To route Claude bots through your own Anthropic-compatible gateway:
+
+1. Open **Settings → Engines → Claude bots**.
+2. Enter **Endpoint** (`bots.baseUrl`), **Key** (stored in Rove's secrets file as `ROVE_BOT_AUTH_TOKEN`), and an optional **Model** (`bots.model`).
+3. Leave **Endpoint** empty (or click **Clear**) to return to Claude Code's sign-in and remove the saved key.
+
+Running bots pick up endpoint changes the next time their engine starts. Codex and Antigravity bots always use their own sign-in.
+
+## See also
+
+- [Bots overview](BOTS.md)
+- [Engines](ENGINES.md)
+- [Configuration reference](CONFIGURATION-REFERENCE.md#bots)
