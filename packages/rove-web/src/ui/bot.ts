@@ -45,6 +45,7 @@ export const BOT_FACE_HAIR = "absolute inset-0 isolate"
 export const BOT_FACE_SHADE = `${BOT_FACE_LAYER} mix-blend-multiply brightness-[1.75]`
 export const BOT_FACE_BADGE =
   "absolute right-0 top-0 grid size-[38%] place-items-center rounded-full border-[1.5px] border-white shadow-[0_0_0_1px_#111]"
+export const BOT_FACE_ICON = "size-[72%]"
 const FACE_MOTION = {
   idle: "",
   working: "motion-safe:animate-bot-work",

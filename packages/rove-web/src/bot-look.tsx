@@ -11,9 +11,9 @@ export function BotLookPicker(props: { look: BotLook | null; onChange: (look: Bo
   const { look, onChange } = props
   const acc = look?.acc ?? []
   const part = (id: string, on: boolean, next: BotLook, show: BotLook) => (
-    <button
+    <Button
+      variant="row"
       key={id}
-      type="button"
       className={botLookPart(on)}
       aria-label={t(`bots.part_${id}`)}
       title={t(`bots.part_${id}`)}
@@ -21,7 +21,7 @@ export function BotLookPicker(props: { look: BotLook | null; onChange: (look: Bo
       onClick={() => onChange(next)}
     >
       <BotAvatar task={NOBODY} className="block size-full" face={{ images: {}, look: show }} />
-    </button>
+    </Button>
   )
   return (
     <div className={BOT_LOOK}>
@@ -43,9 +43,9 @@ export function BotLookPicker(props: { look: BotLook | null; onChange: (look: Bo
           <h4 className={BOT_HEAD}>{t("bots.hairColor")}</h4>
           <div className={BOT_LOOK_ROW}>
             {HAIR_COLORS.map((color) => (
-              <button
+              <Button
+                variant="row"
                 key={color}
-                type="button"
                 className={botLookSwatch(look.color === color)}
                 style={{ backgroundColor: color }}
                 aria-label={color}

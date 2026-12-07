@@ -7,6 +7,7 @@ import {
   BOT_FACE_BADGE,
   BOT_FACE_BODY,
   BOT_FACE_HAIR,
+  BOT_FACE_ICON,
   BOT_FACE_LAYER,
   BOT_FACE_SHADE,
   botFaceBadge,
@@ -62,7 +63,7 @@ export function BotAvatar(props: {
       </span>
       {Badge && (
         <span className={`${BOT_FACE_BADGE} ${botFaceBadge(action)}`}>
-          <Badge className="size-[72%]" stroke={3} />
+          <Badge className={BOT_FACE_ICON} stroke={3} />
         </span>
       )}
     </span>
