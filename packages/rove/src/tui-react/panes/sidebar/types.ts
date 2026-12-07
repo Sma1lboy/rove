@@ -57,6 +57,7 @@ export type SidebarProps = SidebarTaskCallbacks & {
   onUpdateChipClick?: () => void
   onAddTask?: (repo?: string) => void
   usage?: ReadableState<UsageSnapshotMap | null>
+  usageVendor?: string
   onOpenSettings?: () => void
   engineState?: ReadonlyMap<string, TaskEngineState>
   engineTabState?: ReadonlyMap<string, ReadonlyMap<string, TaskEngineState>>

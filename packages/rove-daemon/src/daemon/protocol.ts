@@ -10,7 +10,7 @@ export type {
 } from "./pty-protocol.ts"
 
 export { attentionInboxItemKey, isAttentionInboxState, isRoutineInboxState } from "./contracts.ts"
-export type { EngineQuotaUsage, EngineQuotaWindow } from "./contracts.ts"
+export type { EngineQuotaAccount, EngineQuotaOverlay, EngineQuotaUsage, EngineQuotaWindow } from "./contracts.ts"
 export {
   ROVE_API_VERSION,
   type ApiEnvelope,

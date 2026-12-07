@@ -1,0 +1,52 @@
+import type { EngineQuotaAccount, EngineQuotaOverlay, EngineQuotaUsage } from "./contracts.ts"
+
+const CORE_KINDS = new Set(["session", "weekly_all"])
+
+function rank(account: EngineQuotaAccount): readonly [number, number] {
+  const core = account.windows.filter((w) => CORE_KINDS.has(w.kind))
+  const windows = core.length > 0 ? core : account.windows
+  const spent = windows.filter((w) => w.percent >= 100)
+  if (spent.length > 0) return [2, Math.max(...spent.map((w) => w.resetsAt ?? Number.POSITIVE_INFINITY))]
+  const peak = Math.max(0, ...windows.map((w) => w.percent))
+  return [account.active ? 0 : 1, peak]
+}
+
+export function headlineAccount(accounts: readonly EngineQuotaAccount[]): EngineQuotaAccount | null {
+  let best: EngineQuotaAccount | null = null
+  let bestRank: readonly [number, number] = [3, 0]
+  for (const account of accounts) {
+    if (account.windows.length === 0) continue
+    const r = rank(account)
+    if (r[0] < bestRank[0] || (r[0] === bestRank[0] && r[1] < bestRank[1])) {
+      best = account
+      bestRank = r
+    }
+  }
+  return best
+}
+
+const key = (account: EngineQuotaAccount): string => account.label.trim().toLowerCase()
+
+function without(accounts: readonly EngineQuotaAccount[], taken: readonly EngineQuotaAccount[]) {
+  const seen = new Set(taken.map(key).filter(Boolean))
+  return accounts.filter((a) => !seen.has(key(a))).map((a) => (a.active ? { ...a, active: false } : a))
+}
+
+export function mergeQuota(
+  remote: EngineQuotaUsage | null,
+  overlay: EngineQuotaOverlay | undefined,
+): EngineQuotaUsage | null {
+  if (!overlay || overlay.accounts.length === 0) return remote
+  const mine = remote?.accounts ?? []
+  const head = overlay.routed || !remote || remote.windows.length === 0 ? headlineAccount(overlay.accounts) : null
+  if (!head) {
+    if (!remote) return null
+    return { ...remote, accounts: [...mine, ...without(overlay.accounts, mine)] }
+  }
+  return {
+    windows: head.windows,
+    capturedAt: head.capturedAt,
+    accounts: [...overlay.accounts, ...without(mine, overlay.accounts)],
+    via: "magpie",
+  }
+}

@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto"
 import { homedir, userInfo } from "node:os"
 import path from "node:path"
 import { spawnCapture } from "@sma1lboy/rove-core/lib/poll-scheduling.ts"
@@ -105,14 +106,17 @@ async function readFileCredentials(dir: string): Promise<OAuthCredentials | null
   }
 }
 
-async function readKeychainCredentials(): Promise<OAuthCredentials | null> {
+async function readKeychainCredentials(configDir?: string): Promise<OAuthCredentials | null> {
   if (process.platform !== "darwin") return null
+  const service = configDir
+    ? `${KEYCHAIN_SERVICE}-${createHash("sha256").update(configDir).digest("hex").slice(0, 8)}`
+    : KEYCHAIN_SERVICE
   const controller = new AbortController()
   const timeout = setTimeout(() => controller.abort(), 3000)
   try {
     const result = await spawnCapture(
       "security",
-      ["find-generic-password", "-a", userInfo().username, "-w", "-s", KEYCHAIN_SERVICE],
+      ["find-generic-password", "-a", userInfo().username, "-w", "-s", service],
       {
         cwd: homedir(),
         signal: controller.signal,
@@ -124,18 +128,20 @@ async function readKeychainCredentials(): Promise<OAuthCredentials | null> {
   }
 }
 
-async function readAccessToken(): Promise<string | null> {
-  const configDir = process.env.CLAUDE_CONFIG_DIR?.trim()
-  if (configDir) {
-    const fromFile = await readFileCredentials(configDir)
-    return fromFile && isFresh(fromFile) ? fromFile.accessToken : null
-  }
-  const candidates = [await readKeychainCredentials(), await readFileCredentials(vendorConfigHome("claude"))]
+async function readAccessToken(profileDir?: string): Promise<string | null> {
+  const configDir = profileDir ?? process.env.CLAUDE_CONFIG_DIR?.trim()
+  const candidates = [
+    await readKeychainCredentials(configDir || undefined),
+    await readFileCredentials(configDir || vendorConfigHome("claude")),
+  ]
   return candidates.find((c): c is OAuthCredentials => c != null && isFresh(c))?.accessToken ?? null
 }
 
-export async function fetchClaudeQuotaUsage(now: () => number = Date.now): Promise<EngineQuotaUsage | null> {
-  const token = await readAccessToken().catch(() => null)
+export async function fetchClaudeQuotaUsage(
+  now: () => number = Date.now,
+  configDir?: string,
+): Promise<EngineQuotaUsage | null> {
+  const token = await readAccessToken(configDir).catch(() => null)
   if (!token) return null
 
   const controller = new AbortController()

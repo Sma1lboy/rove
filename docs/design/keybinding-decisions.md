@@ -8,6 +8,10 @@ reasoning is recorded so the next agent has the context.
 The user-facing vocabulary lives in [`../KEYBINDINGS.md`](../KEYBINDINGS.md).
 `F1` renders the live keymap and is authoritative over both.
 
+## PROPOSED: `p` on an engine row opens its profiles
+
+**2026-12-06 — PROPOSED, awaits owner sign-off.** In the terminal UI, Settings → Engines, `p` on an engine row opens that engine's profile list (only for engines with a config directory to isolate: Claude Code, Codex). Inside the list, `enter` on the last row adds a profile and `x` removes the one under the cursor, the same letter that resets or removes an engine one level up. `p` was unbound in Settings; `r`, `x`, `d`, `space` and `enter` on the row keep their meaning. The account list opened from the sidebar quota slot has no key yet: it opens by click only.
+
 ## PROPOSED: a recorded dictation key per browser
 
 **2026-12-05 — owner request.** Settings → Voice → Dictation key records any key (`KeyboardEvent.code`) as the web dictation key, saved in that browser's localStorage; the right `cmd` / right `alt` stays the default and Reset returns to it. The owner picks it per machine, so no default chord moved. Holding the recorded key does not open the hold-for-shortcuts guide.

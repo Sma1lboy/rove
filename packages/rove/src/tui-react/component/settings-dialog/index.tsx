@@ -303,6 +303,13 @@ export function SettingsDialog(props: SettingsDialogProps) {
         },
       },
       {
+        key: "p",
+        cmd: () => {
+          const v = currentEngineRow()
+          if (v) void engines.manageProfiles(v)
+        },
+      },
+      {
         key: "x",
         cmd: () => {
           const v = currentEngineRow()

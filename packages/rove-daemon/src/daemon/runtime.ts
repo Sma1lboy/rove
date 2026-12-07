@@ -7,6 +7,7 @@ import type {
   DaemonTask,
   EngineActivityKind,
   EngineContextUsage,
+  EngineQuotaOverlay,
   EngineQuotaUsage,
   UpdateInfo,
   VendorId,
@@ -103,6 +104,7 @@ export interface DaemonRuntimeAdapter {
   tearDownTaskSession(taskId: string, scope?: TeardownScope): Promise<void>
   stopTaskEngineTab(taskId: string, tabId: string, scope?: PtyScope): Promise<void>
   quotaUsage(vendor: VendorId): Promise<EngineQuotaUsage | null>
+  quotaOverlay?(): Promise<ReadonlyMap<string, EngineQuotaOverlay>>
   vendorsWithQuotaProbe(): readonly VendorId[]
   deliverPromptToLiveEngine(
     task: {

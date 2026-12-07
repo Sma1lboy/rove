@@ -37,6 +37,14 @@ export const en = {
   },
   general: {
     usage: "USAGE",
+    quota: {
+      title: "Quota",
+      viaMagpie: "via Magpie",
+      accounts: "{count} accounts",
+      inUse: "in use",
+      stale: "old reading",
+      source: { direct: "signed in", profile: "profile", magpie: "Magpie" },
+    },
     theme: "Theme",
     themeLight: "Light theme",
     themeDark: "Dark theme",
@@ -257,6 +265,14 @@ export const zh: typeof en = {
   },
   general: {
     usage: "用量",
+    quota: {
+      title: "额度",
+      viaMagpie: "经 Magpie",
+      accounts: "{count} 个账号",
+      inUse: "使用中",
+      stale: "旧读数",
+      source: { direct: "已登录", profile: "配置档", magpie: "Magpie" },
+    },
     theme: "主题",
     themeLight: "浅色主题",
     themeDark: "深色主题",

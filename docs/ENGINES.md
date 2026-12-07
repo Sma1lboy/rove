@@ -64,6 +64,8 @@ Define named profiles under `engineProfiles` in `~/.config/rove/state.json` to s
 }
 ```
 
+You can also add and remove profiles without editing the file: in the terminal UI, **Settings → Engines**, move to an engine and press `p`; in the browser, **Settings → Engines → the engine → Profiles**. Both write only the name and the engine; `env`, `settings` and the other fields stay hand-edited. Removing a profile drops its entry from `state.json`; its directory and sign-in stay on disk. A session uses a profile when it is started with `--profile <name>`; the new-session dialog does not offer one.
+
 Pass `--profile <name>` when creating a session, and inspect configured profiles per engine with `engine-list`:
 
 ```bash
@@ -78,6 +80,20 @@ Before launching, Rove idempotently materializes `<ROVE_HOME>/.rove/profiles/<ve
 - **Non-destructive JSON settings merge:** shallow-merges declared JSON files (such as `settings.json` for `claude` or `hooks.json` for `codex`) from the default config directory into the profile directory via atomic temp-file rename. Profile-local keys and `engineProfiles.<name>.settings` overrides win; account credential files are never copied or overwritten.
 
 The chosen profile is persisted on the task metadata (`.task.profile`) and reused across session restarts and `tab-revive`. Unknown profiles fail with `PROFILE_NOT_FOUND`; passing a profile configured for another engine fails with `PROFILE_VENDOR_MISMATCH`.
+
+## Quota across accounts
+
+The sidebar footer shows one quota slot: the engine of the selected session (the first engine with a reading when none is selected), with its tightest window and reset time. Click it for every account Rove can read for every engine:
+
+- the engine's own sign-in,
+- each profile's sign-in (read from the profile's config directory),
+- the accounts in a local Magpie pool, when Magpie is running on this machine.
+
+**Settings → General** (terminal) and the **Usage** page (browser) list the same accounts.
+
+Rove finds Magpie from `~/.config/magpie/gateway.json` and asks its loopback gateway for the readings it already holds; this makes no request to a vendor. If the gateway is down, Rove falls back to Magpie's saved `quotas.json` and marks those accounts stale. When an engine is pointed at Magpie (`ANTHROPIC_BASE_URL` for Claude Code, `openai_base_url` or `model_provider = "magpie"` in Codex's `config.toml`), the slot shows the pool's best account and says it runs through Magpie; otherwise the direct sign-in stays in the slot and the pool is listed under it. Rove reads plan, usage and reset times only, never Magpie's credentials.
+
+Not covered yet: Magpie accounts that report only a balance, and a session sent to Magpie only through a profile's `env`.
 
 ## In this section
 

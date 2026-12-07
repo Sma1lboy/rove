@@ -1,5 +1,5 @@
 import { type UsageShow, shownPercent } from "../state/usage-show.ts"
-import type { EngineQuotaUsage } from "../types/engine.ts"
+import type { EngineQuotaAccount, EngineQuotaUsage, EngineQuotaWindow } from "../types/engine.ts"
 import { approxCharCells, charWidth, displayWidth, padEndCells } from "./display-width.ts"
 import { ratioBar } from "./progress-bar.ts"
 import { truncateEndCells } from "./truncate.ts"
@@ -35,13 +35,89 @@ export interface UsageChipView {
   readonly tone: UsageTone
 }
 
+const chipOf = (w: EngineQuotaWindow, nowMs: number, show: UsageShow): UsageChipView => ({
+  label: w.label,
+  percentText: `${shownPercent(w.percent, show)}%`,
+  resetText: formatReset(w.resetsAt, nowMs),
+  tone: toneOf(w.percent),
+})
+
 function usageChips(usage: EngineQuotaUsage, nowMs: number, show: UsageShow): UsageChipView[] {
-  return usage.windows.map((w) => ({
-    label: w.label,
-    percentText: `${shownPercent(w.percent, show)}%`,
-    resetText: formatReset(w.resetsAt, nowMs),
-    tone: toneOf(w.percent),
-  }))
+  return usage.windows.map((w) => chipOf(w, nowMs, show))
+}
+
+export interface QuotaAccountView {
+  readonly id: string
+  readonly label: string
+  readonly source: EngineQuotaAccount["source"]
+  readonly plan?: string
+  readonly active: boolean
+  readonly stale: boolean
+  readonly windows: readonly (UsageChipView & { readonly percent: number })[]
+}
+
+export interface QuotaGroupView {
+  readonly vendor: string
+  readonly via?: "magpie"
+  readonly accounts: readonly QuotaAccountView[]
+}
+
+export function quotaGroups(
+  usage: ReadonlyMap<string, EngineQuotaUsage>,
+  nowMs: number,
+  show: UsageShow = "used",
+): QuotaGroupView[] {
+  return [...usage.entries()].flatMap(([vendor, reading]) => {
+    const accounts: readonly EngineQuotaAccount[] = reading.accounts ?? [
+      {
+        id: "direct",
+        label: "",
+        source: "direct",
+        active: true,
+        windows: reading.windows,
+        capturedAt: reading.capturedAt,
+      },
+    ]
+    const views = accounts
+      .filter((account) => account.windows.length > 0)
+      .map((account) => ({
+        id: account.id,
+        label: account.label,
+        source: account.source,
+        ...(account.plan ? { plan: account.plan } : {}),
+        active: account.active === true,
+        stale: account.stale === true,
+        windows: account.windows.map((w) => ({ ...chipOf(w, nowMs, show), percent: shownPercent(w.percent, show) })),
+      }))
+    return views.length > 0 ? [{ vendor, ...(reading.via ? { via: reading.via } : {}), accounts: views }] : []
+  })
+}
+
+export interface QuotaSlotView {
+  readonly vendor: string
+  readonly via?: "magpie"
+  readonly accounts: number
+  readonly chip: UsageChipView
+  readonly percent: number
+}
+
+export function quotaSlot(
+  usage: ReadonlyMap<string, EngineQuotaUsage>,
+  activeVendor: string | undefined,
+  nowMs: number,
+  show: UsageShow = "used",
+): QuotaSlotView | null {
+  const readings = [...usage.entries()].filter(([, reading]) => reading.windows.length > 0)
+  const [vendor, reading] = readings.find(([id]) => id === activeVendor) ?? readings[0] ?? []
+  if (!vendor || !reading) return null
+  const tightest = reading.windows.reduce((a, b) => (b.percent > a.percent ? b : a))
+  return {
+    vendor,
+    ...(reading.via ? { via: reading.via } : {}),
+    accounts: reading.accounts?.length ?? 1,
+    chip: chipOf(tightest, nowMs, show),
+    percent: shownPercent(tightest.percent, show),
+  }
 }
 
 export function narrowUsageChip(

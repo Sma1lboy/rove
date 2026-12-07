@@ -441,6 +441,29 @@ describe("engine switches keep the section's invariants", () => {
     expect(only.state.customEngineIds).toEqual(["mine"])
   })
 
+  test("a profile is saved under its engine, keeps hand-written env on edit, and is listed and removed by name", async () => {
+    const { ops, state } = engineHarness({
+      engineProfiles: { work: { vendor: "claude", env: { ANTHROPIC_BASE_URL: "http://x" } } },
+    })
+    await run(ops, "engine.profile.save", { id: "claude", name: "work", description: "team seat" })
+    await run(ops, "engine.profile.save", { id: "codex", name: "side" })
+    expect(state.engineProfiles).toEqual({
+      work: { vendor: "claude", env: { ANTHROPIC_BASE_URL: "http://x" }, description: "team seat" },
+      side: { vendor: "codex" },
+    })
+    const listed = (await run(ops, "engines.settings", {})).result as {
+      engines: { id: string; profilable: boolean; profiles: unknown[] }[]
+    }
+    expect(listed.engines.find((e) => e.id === "claude")?.profiles).toEqual([
+      { name: "work", description: "team seat" },
+    ])
+    await expect(run(ops, "engine.profile.save", { id: "codex", name: "work" })).rejects.toThrow("belongs to claude")
+    await expect(run(ops, "engine.profile.save", { id: "claude", name: "../x" })).rejects.toThrow("profile name")
+    await run(ops, "engine.profile.remove", { name: "work" })
+    await run(ops, "engine.profile.remove", { name: "side" })
+    expect(state).not.toHaveProperty(["engineProfiles"])
+  })
+
   test("every engine write is destructive", () => {
     const { ops } = engineHarness()
     const harmless = Object.entries(ops)

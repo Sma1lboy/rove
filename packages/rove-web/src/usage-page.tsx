@@ -1,4 +1,3 @@
-import { narrowUsageChip } from "@sma1lboy/rove-core/lib/usage-core.ts"
 import { type CSSProperties, type ReactNode, useEffect, useState } from "react"
 import { t, useLocale } from "./i18n/index.ts"
 import type { AppModel } from "./model.ts"
@@ -9,7 +8,7 @@ import { useStore } from "./store.ts"
 import { page } from "./ui.ts"
 import { Button } from "./ui/button.tsx"
 import { PAGE_SCROLL } from "./ui/page.ts"
-import { BRACKET, USAGE_TONE } from "./ui/shell.ts"
+import { BRACKET } from "./ui/shell.ts"
 import {
   USG_BAR,
   USG_BARCODE,
@@ -20,7 +19,6 @@ import {
   USG_ENGINE_TONES,
   USG_FAINT,
   USG_FOOT,
-  USG_GAUGE,
   USG_HEAD,
   USG_HEAD_SPLIT,
   USG_ITEM,
@@ -33,7 +31,6 @@ import {
   USG_MARK,
   USG_NAME,
   USG_PAGE,
-  USG_QUOTA,
   USG_RULE,
   USG_SEG,
   USG_STRIPE,
@@ -42,16 +39,9 @@ import {
   USG_TOP,
   USG_TOTAL,
 } from "./ui/usage.ts"
-import {
-  type QuotaWindow,
-  type Sum,
-  type TurnRecord,
-  byEngineModel,
-  compactTokens,
-  lastDays,
-  runway,
-  topTasks,
-} from "./usage-data.ts"
+import { type Sum, type TurnRecord, byEngineModel, compactTokens, lastDays, topTasks } from "./usage-data.ts"
+import { Quota } from "./usage-quota.tsx"
+import type { UsageRow } from "./usage-view.tsx"
 
 const DAYS = 14
 const LIMIT = 500
@@ -69,14 +59,7 @@ interface EngineRow {
 }
 
 interface UsageReply {
-  readonly usage:
-    | readonly {
-        readonly vendor: string
-        readonly name: string
-        readonly capturedAt: number
-        readonly windows: readonly QuotaWindow[]
-      }[]
-    | null
+  readonly usage: readonly UsageRow[] | null
 }
 
 type Load<T> =
@@ -151,54 +134,6 @@ function Barcode({ sum }: { sum: Sum }) {
         />
       ))}
     </div>
-  )
-}
-
-function Quota({ usage, nameOf }: { usage: NonNullable<UsageReply["usage"]>; nameOf: (id: string) => string }) {
-  const now = Date.now()
-  const lines = usage.flatMap((row) =>
-    row.windows.map((window) => {
-      const pace = runway(window, now)
-      const soon = pace?.kind === "full" && pace.at - now < 20 * 3_600_000
-      const note =
-        pace?.kind === "full"
-          ? fill(t("usage.full"), {
-              time: new Date(pace.at).toLocaleString([], {
-                ...(soon ? {} : { weekday: "short" }),
-                hour: "2-digit",
-                minute: "2-digit",
-              }),
-            })
-          : pace
-            ? t("usage.lasts")
-            : ""
-      return {
-        key: `${row.vendor}:${window.kind}`,
-        name: `${row.name || nameOf(row.vendor)} ${window.label}`,
-        percent: Math.round(window.percent),
-        tone: narrowUsageChip({ capturedAt: row.capturedAt, windows: [window] }, now)?.tone ?? "ok",
-        note,
-      }
-    }),
-  )
-  if (lines.length === 0) return null
-  return (
-    <section>
-      <h2 className={USG_HEAD}>{t("usage.quota")}</h2>
-      {lines.map((line) => (
-        <div key={line.key} className="py-0.5">
-          <div className={USG_QUOTA}>
-            <span className={USG_NAME}>{line.name}</span>
-            <span
-              className={USG_GAUGE[line.tone] ?? USG_GAUGE.ok}
-              style={{ "--fill": `${Math.min(100, Math.max(0, line.percent))}%` } as CSSProperties}
-            />
-            <span className={`text-right ${USAGE_TONE[line.tone]}`}>{`${line.percent}%`}</span>
-          </div>
-          {line.note && <div className={USG_SUB}>{line.note}</div>}
-        </div>
-      ))}
-    </section>
   )
 }
 
@@ -369,8 +304,9 @@ export function UsageView({ model }: { model: AppModel }) {
                   )
                 })}
               </section>
-              {quotaBlock}
             </div>
+            {quotaBlock && <Rule />}
+            {quotaBlock}
           </>
         )}
 

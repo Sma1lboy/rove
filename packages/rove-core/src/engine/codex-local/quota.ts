@@ -1,3 +1,4 @@
+import path from "node:path"
 import type { EngineQuotaUsage, EngineQuotaWindow } from "@sma1lboy/rove-core/types/engine.ts"
 import { isJsonlLineWithinBound } from "../file-bounds"
 import { type HistoryDeps, defaultHistoryDeps, listRolloutFiles } from "./history"
@@ -51,6 +52,17 @@ export function usageFromRolloutRaw(raw: string, nowMs: number): EngineQuotaUsag
     if (windows.length) return { windows, capturedAt: nowMs }
   }
   return null
+}
+
+const profileDeps = new Map<string, HistoryDeps>()
+
+export function codexProfileQuotaDeps(configDir: string): HistoryDeps {
+  let deps = profileDeps.get(configDir)
+  if (!deps) {
+    deps = { ...defaultHistoryDeps, sessionsDir: () => path.join(configDir, "sessions") }
+    profileDeps.set(configDir, deps)
+  }
+  return deps
 }
 
 export async function fetchCodexQuotaUsage(

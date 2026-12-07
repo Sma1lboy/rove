@@ -77,9 +77,27 @@ export interface EngineQuotaWindow {
   readonly resetsAt: number | null
 }
 
+export interface EngineQuotaAccount {
+  readonly id: string
+  readonly label: string
+  readonly source: "direct" | "profile" | "magpie"
+  readonly plan?: string
+  readonly active?: boolean
+  readonly stale?: boolean
+  readonly windows: readonly EngineQuotaWindow[]
+  readonly capturedAt: number
+}
+
 export interface EngineQuotaUsage {
   readonly windows: readonly EngineQuotaWindow[]
   readonly capturedAt: number
+  readonly accounts?: readonly EngineQuotaAccount[]
+  readonly via?: "magpie"
+}
+
+export interface EngineQuotaOverlay {
+  readonly accounts: readonly EngineQuotaAccount[]
+  readonly routed: boolean
 }
 
 export interface TaskPRStatus {
