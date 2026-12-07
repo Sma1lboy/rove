@@ -3,7 +3,6 @@ import { botEndpoint, setBotEndpoint } from "@sma1lboy/rove-core/bots/endpoint.t
 import { DEFAULT_BOT_ENGINE, botEngine, ensureBotSession } from "@sma1lboy/rove-core/bots/session.ts"
 import {
   BOT_FILES,
-  BOT_ROUTINE_TAG,
   type BotLook,
   ROVE_BOT,
   botLook,
@@ -29,7 +28,7 @@ import { slashCommands } from "@sma1lboy/rove-core/engine/slash-commands.ts"
 import { isRemoteWorkspace } from "@sma1lboy/rove-core/machines/remote-workspace.ts"
 import { ROVE_PRODUCT_NAME } from "@sma1lboy/rove-core/product.ts"
 import { BridgeError } from "../protocol.ts"
-import { bool, flag, oneOf, optText, tabId, taskId, text } from "./args.ts"
+import { flag, oneOf, optText, tabId, taskId, text } from "./args.ts"
 import type { Args, OpTable } from "./types.ts"
 
 const FILE_MAX = 256 * 1024
@@ -205,33 +204,6 @@ export const chatOps: OpTable = {
       const id = botOf(args)
       const look = getBot(id)?.look
       return { id, images: readBotAvatar(id), ...(look ? { look } : {}) }
-    },
-  },
-
-  "bots.wake": {
-    kind: "read",
-    destructive: false,
-    wraps: "the bot's daily check-in routine: whether it is on and when it next runs; empty when there is none",
-    async run(args, { api }) {
-      const id = getBot(botOf(args))?.wake
-      const { automations } = await api.rpc<{ automations: { id: string; enabled: boolean; nextRunAt?: string }[] }>(
-        "automation.list",
-        { tag: BOT_ROUTINE_TAG },
-      )
-      const wake = automations.find((a) => a.id === id)
-      return wake ? { on: wake.enabled, ...(wake.nextRunAt ? { nextRunAt: wake.nextRunAt } : {}) } : {}
-    },
-  },
-
-  "bots.wakeSet": {
-    kind: "write",
-    destructive: false,
-    wraps: "turn the bot's daily check-in routine on or off",
-    async run(args, { api }) {
-      const id = getBot(botOf(args))?.wake
-      if (!id) throw new BridgeError("NOT_FOUND", "this bot has no check-in")
-      await api.rpc("automation.update", { id, enabled: bool(args, "on") })
-      return {}
     },
   },
 

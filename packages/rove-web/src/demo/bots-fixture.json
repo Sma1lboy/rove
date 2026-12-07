@@ -572,11 +572,6 @@
         }
       }
     },
-    "bots.wake": {
-      "$by": "taskId",
-      "B-ALFRED": { "on": true, "nextRunAt": "2026-12-07T22:00:00.000Z" },
-      "B-MOMO": { "on": false }
-    },
     "bots.avatar": {
       "$by": "taskId",
       "B-ALFRED": {

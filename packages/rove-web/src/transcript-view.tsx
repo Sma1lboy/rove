@@ -24,7 +24,7 @@ import { transcriptTarget } from "./transcript-focus.ts"
 import { ImageRef } from "./transcript-image.tsx"
 import { useLiveChat } from "./transcript-live.tsx"
 import { type TranscriptState, useChatPending, useTranscript } from "./transcript-load.ts"
-import { Thinking, ToolRow, type TranscriptShow } from "./transcript-parts.tsx"
+import { TaskTitles, Thinking, ToolRow, type TranscriptShow } from "./transcript-parts.tsx"
 import { toast } from "./ui.ts"
 import { Button } from "./ui/button.tsx"
 import { JumpToLatest } from "./ui/chat-composer.tsx"
@@ -224,6 +224,7 @@ export function TranscriptView({
   footer?: ReactNode
 }) {
   const locale = useLocale()
+  const taskRows = useStore(model.tasks)
   const loader = useTranscript(model, task.id, active)
   useChatPending(task.id, loader.state.kind === "loading")
   const loadedHere = useRef(loader.state.kind === "loading")
@@ -433,57 +434,65 @@ export function TranscriptView({
   )
   const blank = entries.length === 0 && !screen
   const hello = blank && !live && isBot(task)
+  const titleOf = (id: string): string | undefined => taskRows?.tasks.find((row) => row.id === id)?.label
   return (
-    <div className={s.CHAT} data-tp-part="transcript" data-live={live || undefined} data-bot={isBot(task) || undefined}>
+    <TaskTitles.Provider value={titleOf}>
       <div
-        ref={thread}
-        className={`${footer ? s.CHAT_THREAD_WIDE : s.CHAT_THREAD} ${arrived ? s.CHAT_ARRIVED : ""}`}
-        data-tp-part="transcript-thread"
-        onScroll={(e) => {
-          const el = e.currentTarget
-          const below = el.scrollHeight - el.scrollTop - el.clientHeight
-          pinned.current = below < EDGE_PX
-          setAway(below > AWAY_PX)
-          if (el.scrollTop < EDGE_PX && canOlder) void older()
-        }}
-        onWheel={(e) => {
-          if (e.deltaY < 0 && e.currentTarget.scrollTop === 0 && canOlder) void older()
-        }}
-        onTouchStart={(e) => {
-          touchY.current = e.touches[0]?.clientY ?? 0
-        }}
-        onTouchMove={(e) => {
-          const pull = (e.touches[0]?.clientY ?? 0) - touchY.current
-          if (pull > 24 && e.currentTarget.scrollTop === 0 && canOlder) void older()
-        }}
+        className={s.CHAT}
+        data-tp-part="transcript"
+        data-live={live || undefined}
+        data-bot={isBot(task) || undefined}
       >
-        {ready?.older && (
-          <p className={s.CHAT_NOTE}>
-            <Button onClick={() => void older()} disabled={loader.paging}>
-              {t("transcript.older")}
-            </Button>
-          </p>
-        )}
-        {isBot(task) && !ready?.older && entries.find((e) => e.role !== "system")?.role !== "assistant" ? (
-          <BotHello typed={hello} />
-        ) : (
-          blank && <p className={s.CHAT_NOTE}>{t("transcript.empty")}</p>
-        )}
-        {historyOutlivesScreenRepaints}
-        {liveThread}
-      </div>
-      {footer ? (
-        <div ref={float} className={hello ? s.CHAT_FLOAT_IN : s.CHAT_FLOAT}>
-          {latest}
-          {liveStatus}
-          {footer}
+        <div
+          ref={thread}
+          className={`${footer ? s.CHAT_THREAD_WIDE : s.CHAT_THREAD} ${arrived ? s.CHAT_ARRIVED : ""}`}
+          data-tp-part="transcript-thread"
+          onScroll={(e) => {
+            const el = e.currentTarget
+            const below = el.scrollHeight - el.scrollTop - el.clientHeight
+            pinned.current = below < EDGE_PX
+            setAway(below > AWAY_PX)
+            if (el.scrollTop < EDGE_PX && canOlder) void older()
+          }}
+          onWheel={(e) => {
+            if (e.deltaY < 0 && e.currentTarget.scrollTop === 0 && canOlder) void older()
+          }}
+          onTouchStart={(e) => {
+            touchY.current = e.touches[0]?.clientY ?? 0
+          }}
+          onTouchMove={(e) => {
+            const pull = (e.touches[0]?.clientY ?? 0) - touchY.current
+            if (pull > 24 && e.currentTarget.scrollTop === 0 && canOlder) void older()
+          }}
+        >
+          {ready?.older && (
+            <p className={s.CHAT_NOTE}>
+              <Button onClick={() => void older()} disabled={loader.paging}>
+                {t("transcript.older")}
+              </Button>
+            </p>
+          )}
+          {isBot(task) && !ready?.older && entries.find((e) => e.role !== "system")?.role !== "assistant" ? (
+            <BotHello typed={hello} />
+          ) : (
+            blank && <p className={s.CHAT_NOTE}>{t("transcript.empty")}</p>
+          )}
+          {historyOutlivesScreenRepaints}
+          {liveThread}
         </div>
-      ) : (
-        <>
-          {latest && <div className={s.CHAT_JUMP}>{latest}</div>}
-          {liveStatus}
-        </>
-      )}
-    </div>
+        {footer ? (
+          <div ref={float} className={hello ? s.CHAT_FLOAT_IN : s.CHAT_FLOAT}>
+            {latest}
+            {liveStatus}
+            {footer}
+          </div>
+        ) : (
+          <>
+            {latest && <div className={s.CHAT_JUMP}>{latest}</div>}
+            {liveStatus}
+          </>
+        )}
+      </div>
+    </TaskTitles.Provider>
   )
 }
