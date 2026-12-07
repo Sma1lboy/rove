@@ -8,6 +8,7 @@ export type { DotLook }
 export const LOOK_TONE: Readonly<Record<DotLook, Tone>> = {
   working: "info",
   waiting: "warning",
+  paused: "muted",
   error: "attention",
   done: "success",
   idle: "muted",
@@ -35,8 +36,15 @@ export function agentless(task: TaskRow, tabs: readonly TabRow[] | undefined): b
   return !!tabs?.length && !tabs.some((tab) => tab.kind === "engine")
 }
 
+function isPausedRateLimit(status: RowStatus | undefined): boolean {
+  return status?.kind === "attention" && status.reason === "rate_limited" && status.autoResumes === true
+}
+
 export function needsPerson(task: TaskRow): boolean {
-  return task.rowStatus?.kind === "needs-input" || task.rowStatus?.kind === "attention"
+  const status = task.rowStatus
+  if (!status) return false
+  if (status.kind === "needs-input") return true
+  return status.kind === "attention" && !isPausedRateLimit(status)
 }
 
 const URGENCY: Readonly<Record<RowStatus["kind"], number>> = {
@@ -48,12 +56,16 @@ const URGENCY: Readonly<Record<RowStatus["kind"], number>> = {
   idle: 5,
 }
 
+function urgencyOf(status: RowStatus): number {
+  return isPausedRateLimit(status) ? 3.5 : URGENCY[status.kind]
+}
+
 export function mostUrgentStatus(tasks: readonly TaskRow[]): RowStatus | undefined {
   let best: RowStatus | undefined
   for (const { rowStatus: status } of tasks) {
     if (!status) continue
-    if (!best || URGENCY[status.kind] < URGENCY[best.kind]) best = status
-    else if (status.kind === best.kind && status.since > best.since) best = status
+    if (!best || urgencyOf(status) < urgencyOf(best)) best = status
+    else if (urgencyOf(status) === urgencyOf(best) && status.since > best.since) best = status
   }
   return best
 }

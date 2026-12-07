@@ -61,6 +61,7 @@ export const appearanceEn = {
   previewDone: "Finished, unread",
   previewIdle: "Idle",
   previewWaiting: "Waiting for you",
+  previewPaused: "Paused",
   previewBroken: "Broken",
   previewTitle: "Fix the login redirect",
   themePackageNote:
@@ -133,6 +134,7 @@ export const appearanceZh: typeof appearanceEn = {
   previewDone: "完成未读",
   previewIdle: "空闲",
   previewWaiting: "等你回答",
+  previewPaused: "限流暂停",
   previewBroken: "出错",
   previewTitle: "修复登录跳转",
   themePackageNote: "主题包是主题目录里的一个文件夹。在这里它还能改布局和组件；TUI 只画它的配色。改完硬刷新就能看到。",

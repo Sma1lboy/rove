@@ -104,7 +104,11 @@ describe("row status marks (the daemon's, through row-status-glyph)", () => {
     expect(statusMark(st("running"))).toEqual({ look: "working", tone: "info" })
     expect(statusMark({ kind: "busy", reason: "deleting", since: 1 })).toEqual({ look: "working", tone: "info" })
     expect(statusMark(st("needs-input"))).toEqual({ look: "waiting", tone: "warning" })
-    expect(statusMark(st("attention", "rate_limited"))).toEqual({ look: "waiting", tone: "warning" })
+    expect(statusMark(st("attention", "rate_limited"))).toEqual({ look: "error", tone: "attention" })
+    expect(statusMark({ kind: "attention", reason: "rate_limited", autoResumes: true, since: 1 })).toEqual({
+      look: "paused",
+      tone: "muted",
+    })
     expect(statusMark(st("attention", "error"))).toEqual({ look: "error", tone: "attention" })
     expect(statusMark(st("attention", "dead"))).toEqual({ look: "error", tone: "attention" })
     expect(statusMark(st("unseen"))).toEqual({ look: "done", tone: "success" })
@@ -113,8 +117,15 @@ describe("row status marks (the daemon's, through row-status-glyph)", () => {
   })
 
   test("a fold counts rows that need a person", () => {
-    const rows = [st("needs-input"), st("attention", "rate_limited"), st("unseen"), st("running"), undefined]
-    expect(rows.map((s) => needsPerson(rowWith(s)))).toEqual([true, true, false, false, false])
+    const rows = [
+      st("needs-input"),
+      st("attention", "rate_limited"),
+      { kind: "attention" as const, reason: "rate_limited" as const, autoResumes: true, since: 1 },
+      st("unseen"),
+      st("running"),
+      undefined,
+    ]
+    expect(rows.map((s) => needsPerson(rowWith(s)))).toEqual([true, true, false, false, false, false])
   })
 })
 
@@ -162,6 +173,10 @@ describe("status dots (ELYTerminal's orb)", () => {
     const idle = dotLevels("idle", 0, 9)
     expect(idle[4]).toBe(0.12)
     expect([1, 2, 5, 8, 7, 6, 3, 0].map((dot) => idle[dot])).toEqual(new Array(8).fill(0.6))
+    const paused = dotLevels("paused", 0, 10)
+    expect([0, 3, 6, 2, 5, 8].map((dot) => paused[dot])).toEqual(new Array(6).fill(1))
+    expect([1, 4, 7].map((dot) => paused[dot])).toEqual(new Array(3).fill(0.12))
+    expect(dotsMove("paused", 10)).toBe(false)
     expect(dotsMove("working", 1_000_000) && dotsMove("waiting", 1_000_000)).toBe(true)
   })
 })

@@ -82,11 +82,14 @@ test("a task row draws the daemon's status for its conversation", async () => {
   expect(asks.text).toBe(mark("waiting"))
 
   const limited = await statusCell({ kind: "attention", reason: "rate_limited", since: NOW })
+  const paused = await statusCell({ kind: "attention", reason: "rate_limited", autoResumes: true, since: NOW })
   const errored = await statusCell({ kind: "attention", reason: "error", since: NOW })
-  expect(limited.text).toBe(mark("waiting"))
+  expect(limited.text).toBe(mark("error"))
+  expect(limited.fg).toEqual(errored.fg)
+  expect(paused.text).toBe(mark("paused"))
+  expect(paused.fg).not.toEqual(asks.fg)
+  expect(paused.fg).not.toEqual(errored.fg)
   expect(errored.text).toBe(mark("error"))
-  expect(limited.fg).toEqual(asks.fg)
-  expect(limited.fg).not.toEqual(errored.fg)
 
   const unseen = await statusCell({ kind: "unseen", since: NOW, state: "turn_complete" })
   expect(unseen.text).toBe(mark("done"))

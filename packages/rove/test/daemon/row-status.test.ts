@@ -4,7 +4,7 @@ import { RowStatusStore, type StatusSession } from "@sma1lboy/rove-daemon/daemon
 import { describe, expect, it, vi } from "vitest"
 import { rowStatusGlyph } from "../../src/lib/row-status-glyph"
 
-const glyphs = { spinner: ["⠋", "⠙"], idle: "○", unseen: "●", needsInput: "?", attention: "!" }
+const glyphs = { spinner: ["⠋", "⠙"], idle: "○", unseen: "●", needsInput: "?", attention: "!", rateLimited: "◷" }
 
 describe("tab status", () => {
   it.each([false, true])("agrees with the ledger for dead tab and newer completion, viewed=%s", (viewed) => {
@@ -87,7 +87,16 @@ describe("one glyph mapping for every client", () => {
       spinning: true,
     })
     expect(rowStatusGlyph({ kind: "needs-input", since: 0 }, glyphs).glyph).toBe("?")
-    expect(rowStatusGlyph({ kind: "attention", reason: "rate_limited", since: 0 }, glyphs).tone).toBe("warning")
+    expect(rowStatusGlyph({ kind: "attention", reason: "rate_limited", since: 0 }, glyphs)).toEqual({
+      glyph: "!",
+      tone: "error",
+      spinning: false,
+    })
+    expect(rowStatusGlyph({ kind: "attention", reason: "rate_limited", autoResumes: true, since: 0 }, glyphs)).toEqual({
+      glyph: "◷",
+      tone: "muted",
+      spinning: false,
+    })
     expect(rowStatusGlyph({ kind: "attention", reason: "dead", since: 0 }, glyphs).tone).toBe("error")
     expect(rowStatusGlyph({ kind: "unseen", since: 0 }, glyphs).glyph).toBe("●")
     expect(rowStatusGlyph(undefined, glyphs)).toEqual({ glyph: "○", tone: "muted", spinning: false })
@@ -201,6 +210,40 @@ describe("the store", () => {
     await flush()
     expect(Object.keys(latest().tabs)).toEqual(["tab-1"])
     expect(latest().task.kind).toBe("running")
+    store.close()
+    vi.useRealTimers()
+  })
+
+  it("marks rate_limited autoResumes only while task.quotaResume.resumeAt is in the future", async () => {
+    const { store, emit, latest, flush } = harness()
+    emit("engine-state", { taskId: "t", tabId: "tab-1", state: "rate_limited", at: 10 })
+    await flush()
+    expect(latest().task).toMatchObject({ kind: "attention", reason: "rate_limited" })
+    expect((latest().task as { autoResumes?: boolean }).autoResumes).toBeUndefined()
+
+    emit("task.snapshot", {
+      tasks: [
+        {
+          id: "t",
+          repo: "/r",
+          quotaResume: { resumeAt: new Date(5000).toISOString(), requestedAt: new Date(10).toISOString() },
+        },
+      ],
+    })
+    await flush()
+    expect(latest().task).toMatchObject({ kind: "attention", reason: "rate_limited", autoResumes: true })
+
+    emit("task.snapshot", {
+      tasks: [
+        {
+          id: "t",
+          repo: "/r",
+          quotaResume: { resumeAt: new Date(500).toISOString(), requestedAt: new Date(10).toISOString() },
+        },
+      ],
+    })
+    await flush()
+    expect((latest().task as { autoResumes?: boolean }).autoResumes).toBeUndefined()
     store.close()
     vi.useRealTimers()
   })

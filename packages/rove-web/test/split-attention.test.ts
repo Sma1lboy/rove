@@ -42,7 +42,19 @@ describe("split pane alert triggers and clearing", () => {
           taskId: "t3",
           tabId: "tab-1",
           leafId: "leaf-1",
-          status: status({ kind: "attention", reason: "rate_limited", state: "rate_limited", since: 100 }),
+          status: status({
+            kind: "attention",
+            reason: "rate_limited",
+            autoResumes: true,
+            state: "rate_limited",
+            since: 100,
+          }),
+        }),
+        pane({
+          taskId: "t4",
+          tabId: "tab-1",
+          leafId: "leaf-1",
+          status: status({ kind: "attention", reason: "rate_limited", state: "rate_limited", since: 180 }),
         }),
       ],
       300,
@@ -51,6 +63,7 @@ describe("split pane alert triggers and clearing", () => {
     expect(alerts.map((a) => [a.taskId, a.kind, a.tone])).toEqual([
       ["t1", "permission_needed", "warning"],
       ["t2", "error", "error"],
+      ["t4", "error", "error"],
       ["t3", "rate_limited", "warning"],
     ])
     expect(alerts.every((a) => visiblePaneRing(a, false, 2) !== null)).toBe(true)
@@ -260,7 +273,7 @@ describe("priority ordering and cycling", () => {
           taskId: "rate",
           tabId: "tab-1",
           leafId: "leaf-1",
-          status: status({ kind: "attention", reason: "rate_limited", since: 20 }),
+          status: status({ kind: "attention", reason: "rate_limited", autoResumes: true, since: 20 }),
         }),
         pane({
           taskId: "err-2",
@@ -362,7 +375,13 @@ describe("collectPaneInputs", () => {
         title: "Auth",
         label: "Auth",
         tabStatus: {
-          "tab-1": status({ kind: "attention", reason: "rate_limited", state: "rate_limited", since: 900 }),
+          "tab-1": status({
+            kind: "attention",
+            reason: "rate_limited",
+            autoResumes: true,
+            state: "rate_limited",
+            since: 900,
+          }),
         },
       },
     ] as unknown as TaskRow[]

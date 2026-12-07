@@ -200,6 +200,7 @@ export const WorktreeTreeRow = memo(function WorktreeTreeRow(props: {
   const dotInk = {
     working: theme.info,
     waiting: theme.warning,
+    paused: theme.textMuted,
     error: theme.error,
     done: theme.success,
     idle: theme.textMuted,
