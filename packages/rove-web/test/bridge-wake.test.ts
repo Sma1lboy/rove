@@ -178,14 +178,29 @@ describe("a socket that never finishes connecting", () => {
   })
 })
 
+test("a request made before the first connection answers is sent once it does", async () => {
+  const client = new BridgeClient("ws://x/ws", "t")
+  client.start()
+  void client.request("engines.list")
+  const ws = FakeSocket.all[0]
+  ws.open()
+  ws.answerHello()
+  await Promise.resolve()
+  expect(ws.sent.map((s) => s.op)).toEqual(["hello", "engines.list"])
+})
+
 describe("task creation while disconnected", () => {
   test("waits for the socket and sends once it is back", async () => {
     const client = new BridgeClient("ws://x/ws", "t")
     client.start()
     const made = client.request<{ taskIds: string[] }>("task.spawn", { title: "x" })
+    const early = client.request("repos.list")
+    FakeSocket.all[0].onclose?.()
+    await expect(early).rejects.toMatchObject({ code: "NOT_CONNECTED" })
     await expect(client.request("repos.list")).rejects.toMatchObject({ code: "NOT_CONNECTED" })
+    advance(500)
 
-    const ws = FakeSocket.all[0]
+    const ws = FakeSocket.all[1]
     ws.open()
     expect(ws.sent.map((s) => s.op)).toEqual(["hello"])
     ws.answerHello()

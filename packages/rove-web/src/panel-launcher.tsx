@@ -1,3 +1,4 @@
+import { isBot } from "./bots.ts"
 import { chatSidebar, setChatMode, useChatMode } from "./chat-mode.ts"
 import { t, useLocale } from "./i18n/index.ts"
 import type { AppModel } from "./model.ts"
@@ -14,11 +15,12 @@ export function PanelLauncher({ model, taskId }: { model: AppModel; taskId: stri
   const panel = useTaskPanel(taskId)
   const shown = usePanelShown(taskId)
   const sidebar = useStore(chatSidebar)
-  const mode = useChatMode(taskId)
   const readable = useChatReadable(model, taskId)
+  const bot = isBot(useStore(model.tasks)?.tasks.find((task) => task.id === taskId))
+  const mode = useChatMode(taskId, bot)
   return (
     <div className={PANEL_LAUNCH}>
-      {LAUNCHED_KINDS.filter((kind) => kind !== "chat" || readable).map((kind) => {
+      {LAUNCHED_KINDS.filter((kind) => (kind !== "chat" || readable) && (kind !== "bot" || bot)).map((kind) => {
         const inMain = kind === "chat" && !sidebar
         const on = inMain ? mode : shown && !!columnOf(panel, kind)
         const KindIcon = ICONS[kind]

@@ -65,6 +65,7 @@ export const POP = popClass(false)
 
 export const MENU = "flex min-h-0 flex-col gap-1 overflow-x-hidden overflow-y-auto p-1.5 [outline:0]"
 export const WIDE_MENU = `${MENU} w-[52ch] max-w-full`
+export const MENU_NOTE = "max-w-[34ch] px-2 pb-1 text-meta text-muted"
 export const ROWS = "flex min-h-0 flex-col overflow-x-hidden overflow-y-auto"
 export const RULE = "mx-2 my-1 flex-none border-t border-t-line"
 export const MENU_INPUT =

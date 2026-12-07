@@ -184,6 +184,7 @@ const MODULES = [
           },
           ["LARK.md", "rove/lark"],
           ["MCP.md", "rove/mcp"],
+          ["BOTS.md", "rove/bots"],
         ],
       },
       {

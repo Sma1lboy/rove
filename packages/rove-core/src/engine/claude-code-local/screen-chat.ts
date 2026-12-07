@@ -5,6 +5,7 @@ import type {
   ScreenInline,
   ScreenMenu,
   ScreenMenuOption,
+  ScreenMode,
   ScreenPart,
   ScreenRow,
 } from "@sma1lboy/rove-core/types/screen-chat.ts"
@@ -204,6 +205,25 @@ const newTool = (name: string, arg: string, state: Tool["state"]): Draft => ({
   diff: [],
   hung: false,
 })
+
+const MODES: readonly (readonly [RegExp, ScreenMode])[] = [
+  [/\bplan mode on\b/, "plan"],
+  [/\baccept edits on\b/, "acceptEdits"],
+  [/\bbypass permissions on\b/, "bypass"],
+  [/\bauto mode on\b/, "auto"],
+]
+function typedDraft(screen: readonly ScreenRow[], lastRule: number): string {
+  let top = lastRule - 1
+  while (top >= 0 && !RULE.test(textOf(screen[top] as ScreenRow))) top--
+  const box = screen.slice(top + 1, lastRule)
+  if (top < 0 || !textOf(box[0] ?? []).startsWith("❯")) return ""
+  const hint = inked(box[0] ?? []).filter((run) => run.text.trim() !== "❯")
+  if (hint.length > 0 && hint.every(grey)) return ""
+  return box
+    .map((row) => textOf(row).slice(2).trimEnd())
+    .join("\n")
+    .trim()
+}
 
 const INTERRUPTIBLE = /·\s*(?:esc|ctrl\+c)(?:\s|…|$)|\b(?:esc|ctrl\+c) to inter/
 const OWN_ROWS = 8
@@ -438,7 +458,8 @@ export function parseClaudeScreen(screen: readonly ScreenRow[]): ScreenChat {
     return [{ kind: "text", parts, ...(draft.partial ? { partial: true as const } : {}) }]
   })
   const lines = screen.map(textOf)
-  const footer = lines.slice(lines.map((line) => RULE.test(line)).lastIndexOf(true) + 1).join(" ")
+  const lastRule = lines.map((line) => RULE.test(line)).lastIndexOf(true)
+  const footer = lines.slice(lastRule + 1).join(" ")
   const working = status?.working === true || INTERRUPTIBLE.test(footer)
   const resting = status !== null && !working
   const settled = resting
@@ -446,5 +467,7 @@ export function parseClaudeScreen(screen: readonly ScreenRow[]): ScreenChat {
         block.kind === "tool" && block.state === "running" ? { ...block, state: "ok" as const } : block,
       )
     : blocks
-  return { blocks: settled, status, menu, working }
+  const mode = lastRule === -1 ? undefined : (MODES.find(([said]) => said.test(footer))?.[1] ?? "ask")
+  const draft = menu ? "" : typedDraft(screen, lastRule)
+  return { blocks: settled, status, menu, working, ...(mode ? { mode } : {}), ...(draft ? { draft } : {}) }
 }

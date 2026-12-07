@@ -1,5 +1,6 @@
 import fixture from "../../../rove-ios/Sources/RoveMobile/Demo/demo-fixture.json"
 import type { RelayTransport } from "../relay-transport.ts"
+import bots from "./bots-fixture.json"
 import extras from "./web-fixture.json"
 
 type Json = null | boolean | number | string | Json[] | { [key: string]: Json }
@@ -8,6 +9,19 @@ type Obj = { [key: string]: Json }
 const ops: Obj = { ...(fixture as unknown as Obj), ...(extras as unknown as Obj) }
 
 const isObj = (v: Json | undefined): v is Obj => v !== null && typeof v === "object" && !Array.isArray(v)
+
+const also = (key: string, field: string, more: Json[]): void => {
+  const entry = ops[key]
+  if (isObj(entry) && Array.isArray(entry[field])) ops[key] = { ...entry, [field]: [...entry[field], ...more] }
+}
+if (new URLSearchParams(globalThis.location?.search).has("bots")) {
+  const extra = bots as unknown as { tasks: Json[]; gates: Json[]; routines: Json[]; tabs: Obj; ops: Obj }
+  also("tasks.subscribe", "tasks", extra.tasks)
+  also("tasks.subscribe", "gates", extra.gates)
+  also("routine.list", "automations", extra.routines)
+  if (isObj(ops["task.tabs"])) ops["task.tabs"] = { ...ops["task.tabs"], ...extra.tabs }
+  Object.assign(ops, extra.ops)
+}
 
 function base64(text: string): string {
   return btoa(String.fromCharCode(...new TextEncoder().encode(text)))

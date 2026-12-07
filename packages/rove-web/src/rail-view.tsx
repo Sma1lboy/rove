@@ -2,6 +2,8 @@ import { en as tasksEn, zh as tasksZh } from "@sma1lboy/rove-core/i18n/messages/
 import type { MouseEvent } from "react"
 import { memo, useCallback, useContext, useLayoutEffect, useMemo, useRef } from "react"
 import type { TaskRow, TasksPayload } from "rove-bridge/protocol"
+import { openNewBot } from "./bots-dialog.tsx"
+import { isBot, openAsks } from "./bots.ts"
 import { useEngineIcons } from "./engine-icons.ts"
 import { t, useLocale } from "./i18n/index.ts"
 import { LaunchRows, useLaunches } from "./launches.tsx"
@@ -31,7 +33,7 @@ import { SearchChip } from "./rail-search.tsx"
 import { railLatestRows, railStateRows, rowRepo, splitWorkspacesByState } from "./rail-states.ts"
 import { inStatusBucket, useStatusFilter } from "./rail-status-filter.ts"
 import { railViews } from "./rail-views.ts"
-import { type NavRow, type RowFold, type SortMode, foldProjects, railRows } from "./rail.ts"
+import { BOTS_KEY, type NavRow, type RowFold, type SortMode, foldProjects, railRows } from "./rail.ts"
 import { type ProjectInfo, projectMenu, rowSwipe, taskMenu, ungroupedMenu } from "./row-actions.tsx"
 import { SettingsRail, blurSettingsField } from "./settings-rail.tsx"
 import { paneEdits, taskSplitItems } from "./split-actions.tsx"
@@ -41,6 +43,7 @@ import { useTermEngineNotice } from "./term-engine-notice.ts"
 import { ThemeSlot } from "./theme-package/declarative.tsx"
 import { PhoneBarData } from "./theme-package/phone-slots.tsx"
 import { useActiveThemePackage } from "./theme-package/runtime.ts"
+import { warmTranscript } from "./transcript-load.ts"
 import { tc } from "./tui-copy.ts"
 import {
   type MenuItem,
@@ -67,6 +70,7 @@ export function openMenu(e: MouseEvent, items: readonly MenuItem[]): void {
 
 interface RowHandlers {
   readonly onClick: (e?: MouseEvent) => void
+  readonly onWarm: () => void
   readonly onMenu: (e: MouseEvent) => void
   readonly onToggleFold: () => void
   readonly onNewTask: () => void
@@ -186,7 +190,8 @@ export const RailView = memo(function RailView({ model, narrow }: { model: AppMo
     const next: RowHandlers = {
       onNewTask: () => {
         const row = latestRef.current.rowsById.get(rowId)
-        if (row?.kind === "project" && !row.noProject) startNewTask(row.repo, row.machine)
+        if (row?.id === `project:${BOTS_KEY}`) openNewBot(latestRef.current.model)
+        else if (row?.kind === "project" && !row.noProject) startNewTask(row.repo, row.machine)
       },
       onToggleFold: () => {
         const cur = latestRef.current
@@ -201,6 +206,11 @@ export const RailView = memo(function RailView({ model, narrow }: { model: AppMo
         cur.keys.setCursor(row.id)
         if (row.kind === "project" || row.kind === "state") cur.filters.toggleProject(row.id)
         if (row.kind === "task") openTaskRow(cur.model, row.task.id)
+      },
+      onWarm: () => {
+        const cur = latestRef.current
+        const row = cur.rowsById.get(rowId)
+        if (row?.kind === "task") warmTranscript(cur.model, row.task.id)
       },
       onMenu: (e) => {
         const cur = latestRef.current
@@ -380,8 +390,14 @@ export const RailView = memo(function RailView({ model, narrow }: { model: AppMo
                       ? mostUrgentStatus([row.task, ...row.fold.descendantIds.flatMap((id) => byId.get(id) ?? [])])
                       : undefined
                   }
+                  asks={
+                    row.kind === "task" && isBot(row.task)
+                      ? openAsks(row.task, allTasks, payload?.gates).length
+                      : undefined
+                  }
                   onToggleFold={handlersFor(row.id).onToggleFold}
                   onClick={handlersFor(row.id).onClick}
+                  onWarm={row.kind === "task" && isBot(row.task) ? handlersFor(row.id).onWarm : undefined}
                   onMenu={handlersFor(row.id).onMenu}
                 />
               ),

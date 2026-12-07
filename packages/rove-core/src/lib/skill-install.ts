@@ -4,7 +4,7 @@ import { fileURLToPath } from "node:url"
 import type { VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
 import { engineEntry, identifiableEngineIds } from "../engine/registry.ts"
 
-export const ROVE_SKILL_VERSION = 163
+export const ROVE_SKILL_VERSION = 165
 
 const SKILL_NAME = "rove"
 
@@ -90,6 +90,12 @@ function copyTree(src: string, dest: string): void {
     if (entry.isDirectory()) copyTree(from, to)
     else writeFileSync(to, readFileSync(from))
   }
+}
+
+export function copyBundledSkill(dest: string, source: string | null = bundledSkillDir()): boolean {
+  if (!source) return false
+  copyTree(source, dest)
+  return true
 }
 
 export function installSkill(

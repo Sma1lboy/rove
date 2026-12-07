@@ -16,6 +16,7 @@ import { engineColorForPack } from "./theme-package/apply.ts"
 import { ThemeSlot } from "./theme-package/declarative.tsx"
 import { useActiveThemePackage } from "./theme-package/runtime.ts"
 import { ownWorktree } from "./theme-package/slot-extras.ts"
+import { chatPending } from "./transcript-load.ts"
 import { dragLayout } from "./ui.ts"
 import { SIDE_BODY, SIDE_COLUMN, sidePanelClass } from "./ui/panel.ts"
 import { ResizeGrip } from "./ui/resize-grip.tsx"
@@ -80,8 +81,13 @@ function TaskPanel({ model, task, narrow }: { model: AppModel; task: TaskRow; na
   const framed = !narrow && pack?.manifest.slots?.["panel.frame"]?.component !== undefined
   const changes = task.changes && !("unreadable" in task.changes) ? task.changes : undefined
 
+  const waiting = useStore(chatPending) === task.id && !narrow
   const columns = (
-    <div className={SIDE_BODY} ref={body} style={{ gridTemplateColumns: tracks }}>
+    <div
+      className={`${SIDE_BODY} ${waiting ? "invisible" : "motion-safe:animate-fade-in"}`}
+      ref={body}
+      style={{ gridTemplateColumns: tracks }}
+    >
       {visible.map((col, index) => (
         <section
           key={col.kind}

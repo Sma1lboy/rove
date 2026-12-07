@@ -38,6 +38,24 @@ function isTasksPayload(data: unknown): data is TasksPayload {
   return !!data && typeof data === "object" && "tasks" in data && Array.isArray(data.tasks)
 }
 
+const BOOT_KEY = "rove.web.boot"
+
+interface Boot {
+  readonly tasks: TasksPayload | null
+  readonly remote: readonly TaskRow[]
+  readonly tabs: Readonly<Record<string, readonly TabRow[]>>
+}
+
+function loadBoot(): Boot {
+  try {
+    const raw = typeof sessionStorage === "undefined" ? null : sessionStorage.getItem(BOOT_KEY)
+    const boot = raw ? (JSON.parse(raw) as Partial<Boot>) : null
+    if (boot && isTasksPayload(boot.tasks) && Array.isArray(boot.remote) && boot.tabs && typeof boot.tabs === "object")
+      return boot as Boot
+  } catch {}
+  return { tasks: null, remote: [], tabs: {} }
+}
+
 export interface Visit {
   readonly taskId: string
   readonly tabId: string | null
@@ -95,6 +113,10 @@ export class AppModel {
   viewingExtras: () => Readonly<Record<string, boolean>> = () => ({})
 
   constructor(readonly client: BridgeClient) {
+    const boot = loadBoot()
+    this.tasks.set(boot.tasks)
+    this.remote.set(boot.remote)
+    this.tabs.set(boot.tabs)
     client.onOpen(() => {
       void this.resync()
       this.viewingSent = NOTHING_SHOWN
@@ -109,7 +131,21 @@ export class AppModel {
       })
     }
     if (typeof window !== "undefined" && typeof window.addEventListener === "function") {
-      window.addEventListener("pagehide", () => this.reportViewing(true))
+      window.addEventListener("pagehide", () => {
+        this.reportViewing(true)
+        const open = this.selection.get().taskId
+        const tabs = open ? this.tabs.get()[open] : undefined
+        try {
+          sessionStorage.setItem(
+            BOOT_KEY,
+            JSON.stringify({
+              tasks: this.tasks.get(),
+              remote: this.remote.get(),
+              tabs: open && tabs ? { [open]: tabs } : {},
+            }),
+          )
+        } catch {}
+      })
     }
     client.on("tasks", (data) => {
       if (isTasksPayload(data)) this.acceptTasks(data)
@@ -359,7 +395,16 @@ export class AppModel {
       this.tabsReadAt = Date.now()
       const scope = this.tabScope
       this.tabScope = new Set()
-      void this.refreshTabs(scope ? [...scope] : this.tabbedTasks().map((task) => task.id))
+      const ids = scope ? [...scope] : this.tabbedTasks().map((task) => task.id)
+      const open = this.selection.get().taskId
+      const far = new Set(this.remote.get().map((task) => task.id))
+      const rest = ids.filter((id) => id !== open)
+      for (const group of [
+        ids.filter((id) => id === open),
+        rest.filter((id) => !far.has(id)),
+        rest.filter((id) => far.has(id)),
+      ])
+        if (group.length > 0) void this.refreshTabs(group)
     }, delay)
   }
 

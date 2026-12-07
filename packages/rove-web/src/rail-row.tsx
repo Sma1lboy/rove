@@ -6,6 +6,7 @@ import type {
 import type { MouseEvent, ReactNode } from "react"
 import { memo } from "react"
 import type { RowStatus, TabRow, TaskRow } from "rove-bridge/protocol"
+import { botAction, botAvatar, isBot } from "./bots.ts"
 import { t, useLocale } from "./i18n/index.ts"
 import { CloudMark } from "./machines-view.tsx"
 import { PrChip } from "./pr-chip.tsx"
@@ -26,6 +27,7 @@ import { ThemeSlot } from "./theme-package/declarative.tsx"
 import { useActiveThemePackage } from "./theme-package/runtime.ts"
 import { ownWorktree } from "./theme-package/slot-extras.ts"
 import { tc } from "./tui-copy.ts"
+import { BOT_AVATAR_ROW, BOT_ROW, BOT_ROW_SUB, BOT_ROW_TEXT } from "./ui/bot.ts"
 import { Chevron } from "./ui/chevron.tsx"
 import { EngineIcon, type EngineIconData } from "./ui/engine-icon.tsx"
 import { Mark } from "./ui/glyph.tsx"
@@ -53,9 +55,11 @@ export interface RailRowProps {
   collapsed?: boolean
   onNewTask?: () => void
   onClick: (e?: MouseEvent) => void
+  onWarm?: (() => void) | undefined
   onMenu: (e: MouseEvent) => void
   prTasks?: readonly TaskRow[]
   rollup?: RowStatus | undefined
+  asks?: number
   onToggleFold: () => void
   swipe?: { left: SwipeAction; right: SwipeAction }
 }
@@ -115,6 +119,7 @@ export function sameRailRowProps(a: RailRowProps, b: RailRowProps): boolean {
     a.dragging === b.dragging &&
     a.collapsed === b.collapsed &&
     a.count === b.count &&
+    a.asks === b.asks &&
     a.cloud === b.cloud &&
     a.repo === b.repo &&
     a.tabs === b.tabs &&
@@ -192,14 +197,25 @@ function RailRowInner(props: RailRowProps) {
   const noAgent = agentless(task, props.tabs)
   const byEngine = markStyle === "engine" && !noAgent
   const status = row.fold?.collapsed ? props.rollup : task.rowStatus
+  const bot = isBot(task)
+  const title = (
+    <span className={`${ROW_TITLE_RAIL} ${props.stale ? "text-subtle" : ""} ${running ? ROW_TITLE_RUNNING : ""}`}>
+      {row.attempt ?? task.label}
+    </span>
+  )
+  const action = botAction(status?.kind, props.asks)
+  const botState = props.asks ? t("bots.asks", { count: props.asks }) : t(`bots.${action}`)
   const button = (
     <button
       type="button"
       ref={tip.ref}
-      className={`group/row ${rowClass({ selected: props.selected, moving: props.moving, lifted: props.dragging, grab: props.drag !== undefined, size: "rail" })} ${cursor}`}
+      className={`group/row ${rowClass({ selected: props.selected, moving: props.moving, lifted: props.dragging, grab: props.drag !== undefined, size: "rail" })} ${cursor} ${bot ? BOT_ROW : ""}`}
       onClick={props.onClick}
       onContextMenu={props.onMenu}
-      onPointerEnter={tip.onPointerEnter}
+      onPointerEnter={(e) => {
+        tip.onPointerEnter(e)
+        props.onWarm?.()
+      }}
       onPointerLeave={tip.onPointerLeave}
       {...props.place}
       {...props.drag}
@@ -212,7 +228,8 @@ function RailRowInner(props: RailRowProps) {
           ))}
         </span>
       )}
-      {markStyle !== "dots" && (
+      {bot && <img className={BOT_AVATAR_ROW} src={botAvatar(task, action)} alt="" />}
+      {!bot && markStyle !== "dots" && (
         <EngineIcon
           icon={props.engineIcon}
           name={task.engine?.name}
@@ -220,9 +237,14 @@ function RailRowInner(props: RailRowProps) {
           blank={noAgent}
         />
       )}
-      <span className={`${ROW_TITLE_RAIL} ${props.stale ? "text-subtle" : ""} ${running ? ROW_TITLE_RUNNING : ""}`}>
-        {row.attempt ?? task.label}
-      </span>
+      {bot ? (
+        <span className={BOT_ROW_TEXT}>
+          {title}
+          <span className={BOT_ROW_SUB}>{botState}</span>
+        </span>
+      ) : (
+        title
+      )}
       <span className={`${CHIPS} ml-auto items-center`}>
         <RowTokens tokens={task.rowTokens} />
         {props.repo && <span className="max-w-24 truncate text-subtle">{props.repo}</span>}

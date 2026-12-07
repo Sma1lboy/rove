@@ -25,6 +25,7 @@ Install: `npm i -g @sma1lboy/rove`, `bun add -g @sma1lboy/rove`, `npx @sma1lboy/
 - [CLI](https://docs.rove.run/rove/cli): Every `rove` subcommand.
 - [API](https://docs.rove.run/rove/api): `rove api` verbs for scripting the daemon — inspect, send, task lifecycle.
 - [Routines](https://docs.rove.run/rove/routines): Scheduled and recurring agent work.
+- [Bots](https://rove.run/bots): Personal bot market (docs at [docs.rove.run/rove/bots](https://docs.rove.run/rove/bots)). Standing personal assistants on your machine with their own folder, SOUL.md, MEMORY.md, and one pinned session; install any bot package URL with `rove bot install <url>`.
 - [Engines](https://docs.rove.run/rove/engines): Engine adapter contract; Claude Code and Codex support.
 - [Work tracking](https://docs.rove.run/rove/work-tracking): The daemon-owned issue store.
 

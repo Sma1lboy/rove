@@ -12,6 +12,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@anthropic-ai/claude-agent-sdk": "0.3.337",
     "@sma1lboy/rove": "workspace:*",
     "@sma1lboy/rove-daemon": "workspace:*",
     "@xterm/headless": "^6.0.0",

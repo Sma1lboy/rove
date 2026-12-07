@@ -2,8 +2,7 @@ import { spawn } from "node:child_process"
 import { existsSync } from "node:fs"
 import { createInterface } from "node:readline"
 import { flagValue, switchFlag } from "@sma1lboy/rove-core/lib/argv.ts"
-import { connectIfRunning } from "@sma1lboy/rove-daemon/client/daemon-process"
-import type { EngineActivityDetail, EngineActivityKind } from "../hook-events.ts"
+import { createDaemonReporter } from "../daemon-reporter.ts"
 import { AcpClient } from "./client.ts"
 import { acpSessionFilePath, appendAcpTranscriptRecord } from "./history.ts"
 import { activityFromAcpStopReason, activityFromAcpUpdate } from "./normalize.ts"
@@ -68,61 +67,6 @@ function oscTitle(title: string): void {
   process.stdout.write(`\x1b]0;${title}\x07`)
 }
 
-function createDaemonReporter(cwd: string) {
-  const taskId = process.env.ROVE_TASK_ID?.trim()
-  const tabId = process.env.ROVE_TAB_ID?.trim()
-  let rpc: Awaited<ReturnType<typeof connectIfRunning>> = null
-  let connecting: Promise<Awaited<ReturnType<typeof connectIfRunning>>> | null = null
-
-  const ensureClient = async () => {
-    if (!taskId) return null
-    if (rpc) return rpc
-    if (!connecting) {
-      connecting = connectIfRunning()
-        .then((client) => {
-          rpc = client
-          return client
-        })
-        .catch(() => null)
-        .finally(() => {
-          connecting = null
-        })
-    }
-    return connecting
-  }
-
-  return {
-    async report(
-      kind: EngineActivityKind,
-      sessionId: string,
-      transcriptPath: string,
-      detail?: EngineActivityDetail,
-    ): Promise<void> {
-      const client = await ensureClient()
-      if (!client || !taskId) return
-      try {
-        await client.request("engine.reportEvent", {
-          taskId,
-          ...(tabId ? { tabId } : {}),
-          cwd,
-          engine: "acp",
-          kind,
-          ...(sessionId ? { sessionId } : {}),
-          ...(transcriptPath ? { transcriptPath } : {}),
-          ...(detail ? { detail } : {}),
-        })
-      } catch {
-        rpc?.close()
-        rpc = null
-      }
-    },
-    close(): void {
-      rpc?.close()
-      rpc = null
-    },
-  }
-}
-
 export async function runAcpBridgeSubcommand(argv: readonly string[]): Promise<void> {
   const parsed = parseAcpBridgeArgs(argv)
   const [cmd, ...cmdArgs] = parsed.agentArgv
@@ -143,7 +87,7 @@ export async function runAcpBridgeSubcommand(argv: readonly string[]): Promise<v
     process.exit(1)
   }
 
-  const reporter = createDaemonReporter(cwd)
+  const reporter = createDaemonReporter(cwd, "acp")
   let activeSessionId = ""
   let transcriptPath = ""
   let turnActive = false

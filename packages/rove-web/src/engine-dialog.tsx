@@ -4,6 +4,7 @@ import { t } from "./i18n/index.ts"
 import type { AppModel } from "./model.ts"
 import { offeredEngines } from "./new-session.ts"
 import { tc } from "./tui-copy.ts"
+import { dialog, toast } from "./ui.ts"
 import { CHIPS_ROW, CHOICES, FIELD, FIELD_LABEL, chipClass } from "./ui/form.ts"
 import { Mark } from "./ui/glyph.tsx"
 import { Legend } from "./ui/legend.tsx"
@@ -201,5 +202,23 @@ export function ChangeEngineDialog(props: {
         <DialogActions busy={busy || !loaded} submitLabel={t("taskops.set")} />
       </form>
     </DialogShell>
+  )
+}
+
+export function openChangeEngine(model: AppModel, taskId: string): void {
+  dialog.set(
+    <ChangeEngineDialog
+      model={model}
+      current={async () => (await model.client.request<{ task: EngineCurrent }>("task.get", { taskId })).task}
+      onSet={async (pick) => {
+        await model.client.request("task.setEngine", {
+          taskId,
+          engine: pick.engine.id,
+          ...(pick.effort === undefined ? {} : { effort: pick.effort }),
+          ...(pick.model === undefined ? {} : { model: pick.model }),
+        })
+        toast(tc("tasks", "toast.engineSwitched", { engine: pick.engine.name }))
+      }}
+    />,
   )
 }

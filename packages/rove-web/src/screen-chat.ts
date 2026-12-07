@@ -3,6 +3,7 @@ import type {
   ScreenBlock,
   ScreenChat,
   ScreenInline,
+  ScreenMode,
   ScreenPart,
   ScreenRow,
   ScreenRun,
@@ -10,8 +11,8 @@ import type {
 import type { Terminal } from "@xterm/xterm"
 import { useEffect, useRef, useState } from "react"
 import type { AppModel } from "./model.ts"
-import { useStore } from "./store.ts"
-import { streamKey } from "./term-contract.ts"
+import { createStore, useStore } from "./store.ts"
+import { type TermHandle, streamKey } from "./term-contract.ts"
 import { liveHandle } from "./term-pool.ts"
 import type { Entry, ToolLine } from "./transcript-data.ts"
 
@@ -323,6 +324,13 @@ export function useEngineTab(model: AppModel, taskId: string): string | undefine
     ?.id
 }
 
+export interface ScreenFacts {
+  readonly mode?: ScreenMode
+  readonly draft: string
+  readonly working: boolean
+}
+export const screenFacts = createStore<Readonly<Record<string, ScreenFacts>>>({})
+
 export function useScreenChat(
   model: AppModel,
   taskId: string,
@@ -337,7 +345,8 @@ export function useScreenChat(
       setChat(null)
       return
     }
-    let term: Terminal | null = null
+    let handle: TermHandle | null = null
+    let gone = false
     let written: { dispose(): void } | null = null
     let timer: number | null = null
     let shown = ""
@@ -346,8 +355,23 @@ export function useScreenChat(
     let settle: number | null = null
     const read = () => {
       timer = null
-      if (!term) return
-      const parsed = parse(screenRows(term))
+      const from = handle
+      if (!from) return
+      if (!from.screen) return show(screenRows(from.term))
+      void from.screen.read().then(
+        (rows) => {
+          if (!gone && from === handle) show(rows)
+        },
+        () => {},
+      )
+    }
+    const show = (rows: ScreenRow[]) => {
+      const parsed = parse(rows)
+      const at = `${taskId}/${tabId}`
+      const was = screenFacts.get()[at]
+      const now = { mode: parsed.mode ?? was?.mode, draft: parsed.draft ?? "", working: parsed.working }
+      if (was?.mode !== now.mode || was?.draft !== now.draft || was?.working !== now.working)
+        screenFacts.set({ ...screenFacts.get(), [at]: now })
       const words = JSON.stringify(parsed.blocks)
       if (said !== null && words !== said) {
         busyUntil = performance.now() + BUSY_MS
@@ -362,19 +386,20 @@ export function useScreenChat(
       setChat(next)
     }
     const find = () => {
-      const found = liveHandle(model.client, streamKey(taskId, tabId))?.term ?? null
-      if (found === term) return
+      const found = liveHandle(model.client, streamKey(taskId, tabId))
+      if (found === handle) return
       written?.dispose()
-      term = found
-      written =
-        term?.onWriteParsed(() => {
-          timer ??= window.setTimeout(read, READ_MS)
-        }) ?? null
+      handle = found
+      const later = () => {
+        timer ??= window.setTimeout(read, READ_MS)
+      }
+      written = found ? (found.screen ? found.screen.onWrite(later) : found.term.onWriteParsed(later)) : null
       read()
     }
     find()
     const finder = window.setInterval(find, FIND_MS)
     return () => {
+      gone = true
       window.clearInterval(finder)
       if (timer !== null) window.clearTimeout(timer)
       if (settle !== null) window.clearTimeout(settle)

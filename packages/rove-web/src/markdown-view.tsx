@@ -1,4 +1,4 @@
-import { Children, Fragment, type ReactNode, useMemo } from "react"
+import { Children, Fragment, type ReactNode, createContext, useContext, useMemo } from "react"
 import { type Block, type Inline, parseMarkdown } from "./markdown-parse.ts"
 import { SEARCH_MARK } from "./ui/search.ts"
 import * as s from "./ui/transcript.ts"
@@ -22,6 +22,22 @@ export function markText(text: string, needle: string): ReactNode {
   return Children.toArray(parts)
 }
 
+const Rise = createContext(false)
+const PIECES = /\s+|[\u2e80-\uffff]|[^\s\u2e80-\uffff]+/g
+
+function riseText(text: string): ReactNode {
+  return (text.match(PIECES) ?? []).map((piece, i) =>
+    piece.trim() === "" ? (
+      piece
+    ) : (
+      // biome-ignore lint/suspicious/noArrayIndexKey: a word's place is its identity, so only new words mount
+      <span key={i} className={s.MD_RISE}>
+        {piece}
+      </span>
+    ),
+  )
+}
+
 const HEADINGS = ["h3", "h3", "h4", "h5", "h6", "h6"] as const
 
 function Heading({ level, children }: { level: number; children: ReactNode }) {
@@ -35,8 +51,9 @@ function each<T>(items: readonly T[], render: (item: T) => ReactNode): ReactNode
 }
 
 function InlineView({ nodes, needle }: { nodes: readonly Inline[]; needle: string }): ReactNode {
+  const rise = useContext(Rise)
   return each(nodes, (node) => {
-    if (node.t === "text") return markText(node.v, needle)
+    if (node.t === "text") return rise ? riseText(node.v) : markText(node.v, needle)
     if (node.t === "code") return <code className={s.MD_CODE}>{markText(node.v, needle)}</code>
     if (node.t === "bold") {
       return (
@@ -119,13 +136,19 @@ function BlockView({ block, needle }: { block: Block; needle: string }) {
   }
 }
 
-export function MarkdownView({ source, needle = "" }: { source: string; needle?: string }) {
+export function MarkdownView({
+  source,
+  needle = "",
+  rise = false,
+}: { source: string; needle?: string; rise?: boolean }) {
   const blocks = useMemo(() => parseMarkdown(source), [source])
   return (
-    <div className={s.MD}>
-      {each(blocks, (block) => (
-        <BlockView block={block} needle={needle} />
-      ))}
-    </div>
+    <Rise.Provider value={rise}>
+      <div className={s.MD}>
+        {each(blocks, (block) => (
+          <BlockView block={block} needle={needle} />
+        ))}
+      </div>
+    </Rise.Provider>
   )
 }

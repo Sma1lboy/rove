@@ -36,6 +36,7 @@ import {
 } from "./contrib-screen-manifests.ts"
 import { COPILOT_SCREEN_MANIFEST } from "./copilot-local/screen.ts"
 import { trustCopilotWorktree } from "./copilot-local/trust.ts"
+import { HEADLESS_MODES, HEADLESS_SUBCOMMAND } from "./headless/live.ts"
 import { KIMI_SCREEN_MANIFEST } from "./kimi-local/screen.ts"
 import { trustKimiWorktree } from "./kimi-local/trust.ts"
 import {
@@ -78,6 +79,12 @@ export type ContribEngineSpec = Pick<EngineRegistryEntry, "displayName" | "defau
   readonly screenManifest: EngineScreenManifest
 } & Partial<Omit<EngineRegistryEntry, "vendor" | "builtin" | "displayName" | "defaultCommand" | "screenManifest">>
 
+function codexVerbArgv(base: readonly string[], verb: string, id: string): readonly string[] {
+  const at = base.findIndex((word) => word === HEADLESS_SUBCOMMAND)
+  const bin = at >= 0 ? at + 2 : 1
+  return [...base.slice(0, bin), verb, ...base.slice(bin), id]
+}
+
 export const BUILTIN_ENGINE_SPECS: Record<BuiltinVendorId, EngineSpec> = {
   claude: {
     vendor: "claude",
@@ -109,6 +116,10 @@ export const BUILTIN_ENGINE_SPECS: Record<BuiltinVendorId, EngineSpec> = {
     versionArgs: ["--version"],
     capabilities: claudeCapabilities,
     identity: claudeIdentity,
+    headless: {
+      modes: HEADLESS_MODES,
+      load: () => import("./claude-code-local/headless.ts").then((m) => m.runClaudeHeadless),
+    },
     trustWorktreeArgv: (paths) => [...roveCliInvocation({ sameInstall: true }), "_trust-claude-worktree", ...paths],
     terminalTitle: {
       ownsStatus: true,
@@ -182,14 +193,12 @@ export const BUILTIN_ENGINE_SPECS: Record<BuiltinVendorId, EngineSpec> = {
       sessionIdFromTitle: codexSessionIdFromTitle,
     },
     sessionIdentity: {
-      resumeArgv: (base, id) => {
-        const [bin, ...rest] = base
-        return bin ? [bin, "resume", ...rest, id] : base
-      },
-      forkArgv: (base, sourceId) => {
-        const [bin, ...rest] = base
-        return bin ? [bin, "fork", ...rest, sourceId] : null
-      },
+      resumeArgv: (base, id) => (base.length > 0 ? codexVerbArgv(base, "resume", id) : base),
+      forkArgv: (base, sourceId) => (base.length > 0 ? codexVerbArgv(base, "fork", sourceId) : null),
+    },
+    headless: {
+      modes: ["default", "auto", "bypassPermissions"],
+      load: () => import("./codex-local/headless.ts").then((m) => m.runCodexHeadless),
     },
   },
   bob: {
@@ -349,9 +358,14 @@ export const CONTRIB_ENGINE_SPECS: Record<string, ContribEngineSpec> = {
     effortLevels: ["low", "medium", "high", "xhigh", "max"],
     effortArgv: (base, level) => [...base, "--effort", level],
     permissionBypass: bypassFlag("--dangerously-skip-permissions"),
+    capabilities: { interruptSequence: "\u001b" },
     sessionIdentity: {
       sessionControlFlags: ["--conversation", "-r", "--resume", "--continue", "-c"],
       resumeArgv: (base, id) => [...base, "--conversation", id],
+    },
+    headless: {
+      modes: ["default", "acceptEdits", "auto", "plan", "bypassPermissions"],
+      load: () => import("./acp-local/headless.ts").then((m) => m.acpHeadless(["agy", "acp"])),
     },
   },
   hermes: {

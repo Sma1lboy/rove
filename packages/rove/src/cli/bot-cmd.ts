@@ -1,0 +1,117 @@
+import { parseArgs } from "node:util"
+import { invokeVerb } from "@sma1lboy/rove-api/cli/api-cmd.ts"
+import { SUBCOMMAND_VERBS } from "@sma1lboy/rove-api/cli/subcommands.ts"
+import { ensureBotSession } from "@sma1lboy/rove-core/bots/session.ts"
+import { type BotRecord, botHome, getBot, listBots, updateBot } from "@sma1lboy/rove-core/bots/store.ts"
+import { openDaemonSession } from "@sma1lboy/rove-core/client/daemon-session.ts"
+import { hasHelpFlag } from "@sma1lboy/rove-core/lib/argv.ts"
+import { ROVE_PRODUCT_NAME } from "@sma1lboy/rove-core/product.ts"
+
+const CLI = `${ROVE_PRODUCT_NAME} bot`
+
+const USAGE = `Usage:
+  ${CLI} create NAME [--id ID] [--engine ENGINE] [--no-hello] [--json]
+                                      make the bot, open its session and have it greet you
+  ${CLI} install URL|PATH [--id ID] [--engine ENGINE] [--no-hello] [--json]
+                                      the same, from a bot package: JSON { name, id?, prompt? }
+  ${CLI} list [--json]
+  ${CLI} show ID [--json]
+  ${CLI} open ID [--json]             make sure the bot has its pinned session; prints the task id
+  ${CLI} pause ID | resume ID
+
+A bot is a standing personal agent: a home directory under ~/.rove/bots/<id>/ with SOUL.md (who it
+is), MEMORY.md (what it has learned) and AGENTS.md (how it works), plus one pinned session there.
+A new bot is sent its first message at once; --no-hello leaves it waiting for yours. Talk to it with \`${ROVE_PRODUCT_NAME} api send --task-id <its task id>\`. NAME is what you read (any
+language); ID is lowercase ASCII, made from NAME when not given.`
+
+class UsageError extends Error {}
+
+function need(id: string | undefined): BotRecord {
+  if (!id) throw new UsageError("which bot? give its ID")
+  const bot = getBot(id)
+  if (!bot) throw new Error(`no bot "${id}" (see \`${CLI} list\`)`)
+  return bot
+}
+
+function line(bot: BotRecord): string {
+  return [bot.id, bot.name, bot.paused ? "paused" : "active", bot.taskId ?? "no session"].join("  ")
+}
+
+function print(json: boolean | undefined, value: unknown, text: string): void {
+  console.log(json ? JSON.stringify(value) : text)
+}
+
+export async function runBotSubcommand(argv: readonly string[]): Promise<void> {
+  const [verb, ...rest] = argv
+  try {
+    if (!verb || verb === "--help" || verb === "-h" || verb === "help" || hasHelpFlag(rest)) {
+      console.log(USAGE)
+      return
+    }
+    if (!SUBCOMMAND_VERBS.bot.includes(verb)) throw new UsageError(`unknown verb: ${verb}`)
+    const { values, positionals } = parseArgs({
+      args: rest,
+      allowPositionals: true,
+      options: {
+        id: { type: "string" },
+        engine: { type: "string" },
+        "no-hello": { type: "boolean" },
+        json: { type: "boolean" },
+      },
+    })
+    const [arg] = positionals
+    if (verb === "create" || verb === "install") {
+      if (!arg) throw new UsageError(verb === "create" ? "create needs a NAME" : "install needs a URL or a path")
+      const session = await openDaemonSession()
+      try {
+        const made = (await invokeVerb(
+          "bot-create",
+          [
+            verb === "create" ? "--name" : "--from",
+            arg,
+            ...(values.id ? ["--id", values.id] : []),
+            ...(values.engine ? ["--engine", values.engine] : []),
+            ...(values["no-hello"] ? ["--no-hello"] : []),
+          ],
+          { client: session.client },
+        )) as { bot: BotRecord; home: string; taskId: string; greetError?: string }
+        print(values.json, made, `Created ${made.bot.id} in ${made.home}\n${made.taskId}`)
+        if (made.greetError) process.stderr.write(`${CLI}: the first message did not go out: ${made.greetError}\n`)
+      } finally {
+        session.close()
+      }
+      return
+    }
+    if (verb === "list") {
+      const bots = listBots()
+      print(values.json, { bots }, bots.length ? bots.map(line).join("\n") : `No bots. Make one: ${CLI} create NAME`)
+      return
+    }
+    const bot = need(arg)
+    if (verb === "show") {
+      print(values.json, { bot, home: botHome(bot.id) }, `${line(bot)}\n${botHome(bot.id)}`)
+      return
+    }
+    if (verb === "open") {
+      const session = await openDaemonSession()
+      try {
+        const taskId = await ensureBotSession(session.client, bot)
+        print(values.json, { taskId }, taskId)
+      } finally {
+        session.close()
+      }
+      return
+    }
+    const next = updateBot(bot.id, { paused: verb === "pause" })
+    print(values.json, { bot: next }, line(next))
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err)
+    const code = (err as { code?: string }).code
+    process.stderr.write(`${CLI}: ${message}\n`)
+    if (err instanceof UsageError || code?.startsWith("ERR_PARSE_ARGS")) {
+      process.stderr.write(`\n${USAGE}\n`)
+      process.exit(2)
+    }
+    process.exit(1)
+  }
+}

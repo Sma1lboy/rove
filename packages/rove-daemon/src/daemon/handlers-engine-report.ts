@@ -58,6 +58,7 @@ export const ENGINE_REPORT_HANDLER: DaemonRequestHandler = {
     const alreadyWalled = limitHit && ctx.activity.stateOf(taskId, tabId ?? null) === "rate_limited"
     if (isStateKind) {
       ctx.activity.report(taskId, kind, detail, tabId, session, vendor)
+      if (kind === "session-start" && tabId) ctx.rowStatus?.setAnswered(taskId, tabId)
       if (explicitId) {
         const closed = await trackDeliveryTurn(deliveryDepsOf(ctx), taskId, tabId ?? null, kind, detail)
         if (!closed) {

@@ -13,6 +13,7 @@ export const TOP_LEVEL_SUBCOMMANDS = [
   "weixin",
   "lark",
   "inbox",
+  "bot",
   "doctor",
   "config",
   "reset",
@@ -36,6 +37,7 @@ export type VerbedSubcommand =
   | "weixin"
   | "lark"
   | "inbox"
+  | "bot"
 
 export const SUBCOMMAND_VERBS: Readonly<Record<VerbedSubcommand, readonly string[]>> = {
   daemon: ["status", "start", "stop", "restart", "relay", "autostart"],
@@ -75,5 +77,6 @@ export const SUBCOMMAND_VERBS: Readonly<Record<VerbedSubcommand, readonly string
   theme: ["list", "add", "import", "use", "remove"],
   weixin: ["login", "logout", "status", "allow", "deny", "send", "agent"],
   inbox: ["token", "rotate", "send"],
+  bot: ["create", "install", "list", "show", "open", "pause", "resume"],
   lark: ["connect", "disconnect", "status", "allow", "deny", "tone"],
 }

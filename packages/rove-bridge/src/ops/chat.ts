@@ -1,0 +1,194 @@
+import { OLD_CONVERSATION } from "@sma1lboy/rove-api/cli/api/handoff-replace.ts"
+import { botEndpoint, setBotEndpoint } from "@sma1lboy/rove-core/bots/endpoint.ts"
+import { DEFAULT_BOT_ENGINE, botEngine, ensureBotSession } from "@sma1lboy/rove-core/bots/session.ts"
+import {
+  BOT_FILES,
+  ROVE_BOT,
+  createBot,
+  getBot,
+  listBots,
+  readBotFile,
+  roveBotPrompt,
+  updateBot,
+  writeBotFile,
+} from "@sma1lboy/rove-core/bots/store.ts"
+import { findClaudeBinary } from "@sma1lboy/rove-core/engine/claude-code-local/binary.ts"
+import {
+  HEADLESS_MODES,
+  headlessControlPath,
+  headlessLivePath,
+  readHeadlessLive,
+  sendHeadlessControl,
+} from "@sma1lboy/rove-core/engine/headless/live.ts"
+import { headlessEngineIds } from "@sma1lboy/rove-core/engine/registry.ts"
+import { slashCommands } from "@sma1lboy/rove-core/engine/slash-commands.ts"
+import { isRemoteWorkspace } from "@sma1lboy/rove-core/machines/remote-workspace.ts"
+import { ROVE_PRODUCT_NAME } from "@sma1lboy/rove-core/product.ts"
+import { BridgeError } from "../protocol.ts"
+import { flag, oneOf, optText, tabId, taskId, text } from "./args.ts"
+import type { Args, OpTable } from "./types.ts"
+
+const FILE_MAX = 256 * 1024
+const STOP_MS = 5000
+
+async function stopped(pid: number): Promise<void> {
+  process.kill(pid, "SIGTERM")
+  for (let waited = 0; waited < STOP_MS; waited += 100) {
+    try {
+      process.kill(pid, 0)
+    } catch {
+      return
+    }
+    await Bun.sleep(100)
+  }
+}
+
+export const chatDeps = { claude: (): Promise<string> => findClaudeBinary() }
+
+function botOf(args: Args): string {
+  const id = taskId(args)
+  const bot = listBots().find((row) => row.taskId === id)
+  if (!bot) throw new BridgeError("NOT_FOUND", `task ${id} is not a bot's session`)
+  return bot.id
+}
+
+export const chatOps: OpTable = {
+  "commands.list": {
+    kind: "read",
+    destructive: false,
+    wraps:
+      "slashCommands(protocol, worktree): the engine's built-in slash commands plus the commands and skills on disk for the task's directory",
+    async run(args, { api }) {
+      const id = taskId(args)
+      const got = await api
+        .verb<{ task: { worktreePath?: string | null } }>("get-task", [flag("task-id", id)])
+        .catch(() => null)
+      const cwd = got?.task.worktreePath
+      const here = cwd && !api.machineOf?.(id) && !isRemoteWorkspace(cwd) ? { cwd } : {}
+      return { commands: slashCommands(optText(args, "protocol", 32), here) }
+    },
+  },
+
+  "live.control": {
+    kind: "write",
+    destructive: false,
+    wraps:
+      "sendHeadlessControl: answer the open question of a headless Claude session, or switch its permission mode (the session's runner reads the line)",
+    async run(args) {
+      const task = taskId(args)
+      const tab = tabId(args)
+      if (!readHeadlessLive(headlessLivePath(task, tab)))
+        throw new BridgeError("NOT_FOUND", "no headless session on this tab")
+      const control =
+        args.op === "model"
+          ? ({ op: "model", model: text(args, "model", 200) } as const)
+          : oneOf(args, "op", ["answer", "mode"]) === "mode"
+            ? ({ op: "mode", mode: oneOf(args, "mode", HEADLESS_MODES) } as const)
+            : ({ op: "answer", id: text(args, "id", 200), key: text(args, "key", 40) } as const)
+      sendHeadlessControl(headlessControlPath(task, tab), control)
+      return {}
+    },
+  },
+
+  "bots.engines": {
+    kind: "read",
+    destructive: false,
+    wraps: "headlessEngineIds: the engines whose adapter can run a bot without its terminal screen",
+    async run() {
+      return { engines: headlessEngineIds() }
+    },
+  },
+
+  "bots.setEngine": {
+    kind: "write",
+    destructive: false,
+    wraps:
+      "updateBot + ensureBotSession + tab-revive: move the bot whose session is the task to another headless engine, in a new conversation on that engine",
+    async run(args, { api }) {
+      const task = taskId(args)
+      const tab = tabId(args)
+      const engine = oneOf(args, "engine", headlessEngineIds())
+      const bot = getBot(botOf(args))
+      if (!bot || botEngine(bot) === engine) return {}
+      const live = readHeadlessLive(headlessLivePath(task, tab))
+      await ensureBotSession({ request: api.rpc.bind(api) }, updateBot(bot.id, { engine }))
+      await api.rpc("tabs.apply", { taskId: task, ops: [{ op: "patch", id: tab, unset: OLD_CONVERSATION }] })
+      if (live) await stopped(live.pid)
+      await api.verb("tab-revive", [flag("task-id", task), flag("tab", tab), "--restart-exited"])
+      return {}
+    },
+  },
+
+  "bots.create": {
+    kind: "write",
+    destructive: false,
+    wraps:
+      "createBot + ensureBotSession: make a bot from a name and what it does (or the Rove template), open its pinned session and send it a first message",
+    async run(args, { api }) {
+      await chatDeps.claude().catch(() => {
+        throw new BridgeError(
+          "NOT_FOUND",
+          "Claude Code is not installed on this machine. Install it, then add the bot.",
+        )
+      })
+      const base = { engine: DEFAULT_BOT_ENGINE, cli: ROVE_PRODUCT_NAME }
+      const old = args.template === ROVE_BOT ? getBot(ROVE_BOT) : null
+      const bot =
+        old ??
+        (args.template === ROVE_BOT
+          ? createBot({ ...base, name: "Rove", id: ROVE_BOT, prompt: roveBotPrompt(ROVE_PRODUCT_NAME) })
+          : createBot({ ...base, name: text(args, "name", 80), prompt: optText(args, "prompt", 8000) ?? "" }))
+      const id = await ensureBotSession({ request: api.rpc.bind(api) }, bot)
+      const hello = optText(args, "hello", 400)
+      if (hello && !old) void api.verb("send", [flag("task-id", id), "--plain", flag("prompt", hello)]).catch(() => {})
+      return { taskId: id }
+    },
+  },
+
+  "bots.endpoint": {
+    kind: "read",
+    destructive: false,
+    wraps: "botEndpoint: the address and model headless bots send to, and whether a key is saved",
+    async run() {
+      return botEndpoint()
+    },
+  },
+
+  "bots.endpointSet": {
+    kind: "write",
+    destructive: false,
+    wraps: "setBotEndpoint: state.json bots.baseUrl and bots.model, and the key in the secrets file",
+    async run(args) {
+      const field = (name: string) =>
+        typeof args[name] === "string" ? (args[name] as string).slice(0, 2000) : undefined
+      try {
+        return setBotEndpoint({ baseUrl: field("baseUrl"), model: field("model"), token: field("token") })
+      } catch (err) {
+        throw new BridgeError("BAD_ARGS", err instanceof Error ? err.message : String(err))
+      }
+    },
+  },
+
+  "bots.files": {
+    kind: "read",
+    destructive: false,
+    wraps: "readBotFile: SOUL.md and MEMORY.md of the bot whose pinned session is the task",
+    async run(args) {
+      const bot = botOf(args)
+      return { files: Object.fromEntries(BOT_FILES.map((file) => [file, readBotFile(bot, file)])) }
+    },
+  },
+
+  "bots.fileSave": {
+    kind: "write",
+    destructive: false,
+    wraps: "writeBotFile: replace SOUL.md or MEMORY.md of the bot whose pinned session is the task",
+    async run(args) {
+      const body = args.text
+      if (typeof body !== "string" || body.length > FILE_MAX)
+        throw new BridgeError("BAD_ARGS", `text must be a string of at most ${FILE_MAX} characters`)
+      writeBotFile(botOf(args), oneOf(args, "file", BOT_FILES), body)
+      return {}
+    },
+  },
+}

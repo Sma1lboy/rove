@@ -9,6 +9,20 @@ export const DYNAMIC_COMMANDS = new Map<string, CommandHandler>([
     },
   ],
   [
+    "_headless",
+    async (args) => {
+      const { runHeadlessSubcommand } = await import("@sma1lboy/rove-core/engine/headless/host.ts")
+      await runHeadlessSubcommand(args)
+    },
+  ],
+  [
+    "_claude-sdk",
+    async (args) => {
+      const { runHeadlessSubcommand } = await import("@sma1lboy/rove-core/engine/headless/host.ts")
+      await runHeadlessSubcommand(["claude", ...args])
+    },
+  ],
+  [
     "_tmux-shim",
     async (args) => {
       const { runTmuxShim } = await import("@sma1lboy/rove-api/cli/tmux-shim/run.ts")
@@ -125,6 +139,13 @@ export const DYNAMIC_COMMANDS = new Map<string, CommandHandler>([
     async (args) => {
       const { runInboxSubcommand } = await import("./inbox-cmd.ts")
       await runInboxSubcommand(args)
+    },
+  ],
+  [
+    "bot",
+    async (args) => {
+      const { runBotSubcommand } = await import("./bot-cmd.ts")
+      await runBotSubcommand(args)
     },
   ],
   [

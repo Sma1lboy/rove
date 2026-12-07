@@ -1,6 +1,7 @@
 import { homedir } from "node:os"
 import { join } from "node:path"
 import { fileURLToPath } from "node:url"
+import type { ContentBlock, Message } from "@sma1lboy/rove-core/types/engine.ts"
 import { EMPTY_HISTORY } from "../empty-history.ts"
 import { readTextFileBounded } from "../file-bounds"
 import { sameHistoryWorktree } from "../history-worktree"
@@ -52,11 +53,63 @@ async function worktreeConversations(
   return parseConversationMetadata(raw).filter((c) => c.dirs.some((dir) => sameHistoryWorktree(dir, worktree)))
 }
 
+export const antigravityTranscriptPath = (id: string, home: string = homedir()): string =>
+  join(home, ".gemini", "antigravity-cli", "brain", id, ".system_generated", "logs", "transcript.jsonl")
+
+interface Step {
+  readonly type?: string
+  readonly created_at?: string
+  readonly content?: unknown
+  readonly tool_calls?: readonly { readonly name?: string; readonly args?: unknown }[]
+}
+
+const userText = (content: string): string =>
+  (/<USER_REQUEST>\n?([\s\S]*?)\n?<\/USER_REQUEST>/.exec(content)?.[1] ?? content).trim()
+
+export function parseAntigravityTranscript(raw: string, sessionId: string): Message[] {
+  const out: Message[] = []
+  const pending: string[] = []
+  raw.split("\n").forEach((line, n) => {
+    let step: Step
+    try {
+      step = JSON.parse(line) as Step
+    } catch {
+      return
+    }
+    const timestamp = step.created_at ?? new Date(0).toISOString()
+    const text = typeof step.content === "string" ? step.content : ""
+    if (step.type === "USER_INPUT" && text) {
+      pending.length = 0
+      out.push({ role: "user", blocks: [{ type: "text", text: userText(text) }], timestamp, sessionId })
+    } else if (step.type === "PLANNER_RESPONSE") {
+      const blocks: ContentBlock[] = text.trim() ? [{ type: "text", text }] : []
+      for (const [i, call] of (step.tool_calls ?? []).entries()) {
+        const callId = `${n}.${i}`
+        pending.push(callId)
+        blocks.push({ type: "tool_call", callId, name: String(call.name ?? "tool"), input: call.args })
+      }
+      if (blocks.length > 0) out.push({ role: "assistant", blocks, timestamp, sessionId })
+    } else if (step.type === "GENERIC" && pending.length > 0) {
+      const callId = pending.shift() as string
+      out.push({
+        role: "user",
+        blocks: [{ type: "tool_result", callId, output: text, isError: false }],
+        timestamp,
+        sessionId,
+      })
+    }
+  })
+  return out
+}
+
 export function antigravityHistoryReader(
   read: (file: string) => Promise<string> = readTextFileBounded,
 ): EngineHistoryReader {
   return {
     ...EMPTY_HISTORY,
+    readHistory: async (id) =>
+      parseAntigravityTranscript(await read(antigravityTranscriptPath(id)).catch(() => ""), id),
+    transcriptPath: async (id) => antigravityTranscriptPath(id),
     listSessionIdsForWorktree: async (worktree) => (await worktreeConversations(worktree, read)).map((c) => c.id),
     latestTranscriptMtimeForWorktree: async (worktree) =>
       (await worktreeConversations(worktree, read)).at(-1)?.updatedMs ?? 0,

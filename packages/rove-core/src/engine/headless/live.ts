@@ -1,0 +1,109 @@
+import { appendFileSync, mkdirSync, readFileSync } from "node:fs"
+import { dirname, join } from "node:path"
+import { ROVE_STATE_DIR_BASENAME } from "@sma1lboy/rove-daemon/compat-env"
+import { resolveDaemonHomeDir } from "@sma1lboy/rove-daemon/daemon/paths"
+
+export const HEADLESS_SUBCOMMAND = "_headless"
+
+export const HEADLESS_MODES = ["default", "acceptEdits", "plan", "auto", "bypassPermissions"] as const
+export type HeadlessMode = (typeof HEADLESS_MODES)[number]
+
+export interface HeadlessAsk {
+  readonly id: string
+  readonly title: string
+  readonly body: readonly string[]
+  readonly options: readonly { readonly key: string; readonly label: string; readonly detail?: string }[]
+}
+
+export interface HeadlessLive {
+  readonly pid: number
+  readonly engine: string
+  readonly working: boolean
+  readonly mode: HeadlessMode | null
+  readonly modes: readonly HeadlessMode[]
+  readonly text: string
+  readonly settled: string
+  readonly tool: string | null
+  readonly ask: HeadlessAsk | null
+  readonly model?: string | null
+}
+
+export type HeadlessControl =
+  | { readonly op: "answer"; readonly id: string; readonly key: string }
+  | { readonly op: "mode"; readonly mode: HeadlessMode }
+  | { readonly op: "model"; readonly model: string }
+
+const SAFE = /^[A-Za-z0-9_-]{1,64}$/
+
+function base(taskId: string, tabId: string, homeDir?: string): string {
+  if (!SAFE.test(taskId) || !SAFE.test(tabId)) throw new Error("bad task or tab id")
+  return join(resolveDaemonHomeDir(homeDir), ROVE_STATE_DIR_BASENAME, "headless-live", `${taskId}.${tabId}`)
+}
+
+export const headlessLivePath = (taskId: string, tabId: string, homeDir?: string): string =>
+  `${base(taskId, tabId, homeDir)}.json`
+
+export const headlessControlPath = (taskId: string, tabId: string, homeDir?: string): string =>
+  `${base(taskId, tabId, homeDir)}.control`
+
+function alive(pid: number): boolean {
+  try {
+    process.kill(pid, 0)
+    return true
+  } catch {
+    return false
+  }
+}
+
+export function readHeadlessLive(path: string): HeadlessLive | null {
+  try {
+    const live = JSON.parse(readFileSync(path, "utf8")) as HeadlessLive
+    return typeof live.pid === "number" && alive(live.pid) ? live : null
+  } catch {
+    return null
+  }
+}
+
+export function sendHeadlessControl(path: string, control: HeadlessControl): void {
+  mkdirSync(dirname(path), { recursive: true })
+  appendFileSync(path, `${JSON.stringify(control)}\n`)
+}
+
+export interface HeadlessHost {
+  readonly cwd: string
+  say(text: string): void
+  note(text: string): void
+  stream(delta: string): void
+  settle(text: string): void
+  tool(label: string | null): void
+  update(patch: { readonly mode?: HeadlessMode; readonly model?: string }): void
+  turnStart(): void
+  turnEnd(error?: string): void
+  ask(card: HeadlessAsk): Promise<string>
+  session(id: string): void
+}
+
+export interface HeadlessSession {
+  readonly mode: HeadlessMode | null
+  readonly model: string | null
+  readonly prompt?: string
+  readonly done: Promise<void>
+  send(text: string): void
+  interrupt(): Promise<unknown>
+  setMode(mode: HeadlessMode): Promise<unknown>
+  setModel(model: string): Promise<unknown>
+  close(): void
+}
+
+export type HeadlessRunner = (argv: readonly string[], host: HeadlessHost) => Promise<HeadlessSession>
+
+export interface HeadlessEngine {
+  readonly modes: readonly HeadlessMode[]
+  readonly load: () => Promise<HeadlessRunner>
+}
+
+export function toolLabel(name: string, input: Record<string, unknown>): string {
+  const arg = input.command ?? input.file_path ?? input.pattern ?? input.url ?? input.description ?? input.prompt
+  const text = typeof arg === "string" ? arg.replace(/\s+/g, " ").slice(0, 160) : ""
+  return text ? `${name} ${text}` : name
+}
