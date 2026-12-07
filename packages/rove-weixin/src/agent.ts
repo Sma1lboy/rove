@@ -42,7 +42,12 @@ export function createAgentControl(deps: AgentControlDeps): AgentControl {
     const prompt = firstPrompt ? `${agentBrief(cli)}\n\n${firstPrompt}` : agentBrief(cli)
     const { tab } = await deps.ops.newConversation(taskId, prompt)
     const kept = previous?.taskId === taskId ? previous.conversations : []
-    const agent = { taskId, tab, conversations: [...kept, { tab, startedAt: deps.now() }] }
+    const agent = {
+      taskId,
+      tab,
+      conversations: [...kept, { tab, startedAt: deps.now() }],
+      ...(previous?.taskId === taskId && previous.before ? { before: previous.before } : {}),
+    }
     deps.write(agent)
     return agent
   }
@@ -60,20 +65,24 @@ export function createAgentControl(deps: AgentControlDeps): AgentControl {
 
   async function findTask(): Promise<{ taskId: string; existing?: WeixinAgentState }> {
     const override = deps.override()
-    const stored = deps.read()
+    const held = deps.read()
     if (override) {
+      const stored = held
       if (stored?.taskId === override.taskId) return { taskId: override.taskId, existing: stored }
       if (override.tab) {
         const adopted = {
           taskId: override.taskId,
           tab: override.tab,
           conversations: [{ tab: override.tab, startedAt: deps.now() }],
+          ...(stored ? { before: stored.before ?? stored } : {}),
         }
         deps.write(adopted)
         return { taskId: override.taskId, existing: adopted }
       }
       return { taskId: override.taskId }
     }
+    const stored = held?.before ?? held
+    if (held?.before) deps.write(held.before)
     const live = stored && (await deps.ops.tasks()).some((t) => t.id === stored.taskId)
     if (stored && live) return { taskId: stored.taskId, existing: stored }
     mkdirSync(deps.dir, { recursive: true, mode: 0o700 })

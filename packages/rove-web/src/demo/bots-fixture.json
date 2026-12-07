@@ -537,7 +537,8 @@
         },
         {
           "id": "weixin",
-          "connected": false
+          "connected": true,
+          "agentTaskId": "B-W3"
         }
       ]
     },

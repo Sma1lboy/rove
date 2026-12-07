@@ -26,6 +26,7 @@ export interface WeixinAgentState {
   readonly taskId: string
   readonly tab: string
   readonly conversations: readonly { readonly tab: string; readonly startedAt: number }[]
+  readonly before?: WeixinAgentState
 }
 
 export interface WeixinRuntimeState {
@@ -43,7 +44,8 @@ function readAgentState(raw: unknown): WeixinAgentState | undefined {
   const conversations = Array.isArray(a.conversations)
     ? a.conversations.filter((c) => c && typeof c.tab === "string" && typeof c.startedAt === "number")
     : []
-  return { taskId: a.taskId, tab: a.tab, conversations }
+  const before = readAgentState(a.before)
+  return { taskId: a.taskId, tab: a.tab, conversations, ...(before ? { before } : {}) }
 }
 
 export interface UndeliveredEntry {
