@@ -1,6 +1,7 @@
 import { fuzzyMatch } from "@sma1lboy/rove-core/lib/fuzzy.ts"
 import { isUngrouped } from "@sma1lboy/rove-core/types/task-scratch.ts"
 import type { TabRow, TaskRow } from "rove-bridge/protocol"
+import { isBot } from "./bots.ts"
 import { t } from "./i18n/index.ts"
 import { mergedLabel, repoLabel } from "./rail-labels.ts"
 import { attemptLabels, roundKey, roundTitle, roundsAmong } from "./rail-rounds.ts"
@@ -107,6 +108,7 @@ const COMPARE: Record<SortMode, ((a: TaskRow, b: TaskRow) => number) | null> = {
 }
 
 export const NO_PROJECT_KEY = "~scratch"
+export const BOTS_KEY = "~bots"
 
 export const isNoProject = (task: TaskRow): boolean => isUngrouped(task)
 
@@ -303,6 +305,7 @@ export interface RailInput {
 
 function connectorLabel(project: ProjectGroup): string | null {
   const id = project.tasks.find((task) => task.connector)?.connector
+  if (id === "bot") return t("bots.group")
   return id === "weixin" || id === "lark" || id === "inbox" ? t(`rail.connector.${id}`) : null
 }
 
@@ -332,7 +335,9 @@ export function railRows(input: RailInput): { rows: NavRow[]; groups: ProjectGro
     const { repoId, repo } = part.group
     const key = part.group.noProject
       ? NO_PROJECT_KEY
-      : (repoId ?? (part.machine === undefined ? repo : `${part.machine}\0${repo}`))
+      : part.group.tasks.some(isBot)
+        ? BOTS_KEY
+        : (repoId ?? (part.machine === undefined ? repo : `${part.machine}\0${repo}`))
     const bucket = buckets.get(key)
     if (bucket) bucket.push(part)
     else buckets.set(key, [part])
@@ -373,9 +378,11 @@ export function railRows(input: RailInput): { rows: NavRow[]; groups: ProjectGro
   if (input.sort === "recent") labelled.sort((a, b) => newest(b) - newest(a))
   if (input.sort === "activity") labelled.sort((a, b) => newest(b, activityTime) - newest(a, activityTime))
   if (input.sort === "name") labelled.sort((a, b) => collator.compare(a.label, b.label))
-  const connector = (project: Project): number => Number(project.tasks.some((task) => task.connector !== undefined))
+  const connector = (project: Project): number =>
+    project.key === BOTS_KEY ? -1 : Number(project.tasks.some((task) => task.connector !== undefined))
   labelled.sort((a, b) => connector(a) - connector(b))
   labelled.sort((a, b) => Number(b.noProject === true) - Number(a.noProject === true))
+  labelled.sort((a, b) => Number(b.key === BOTS_KEY) - Number(a.key === BOTS_KEY))
   const rows = navRows(labelled, input.query, input.fold)
   const groups = parts
     .filter((part) => part.machine === undefined)

@@ -170,10 +170,11 @@ describe("migrateRoveStateLayout", () => {
 
 describe("the plugins-to-mods rename", () => {
   test("carries installed mods over in place and points each checkout at its new directory", () => {
-    root = mkdtempSync(join(tmpdir(), "rove-layout-"))
+    const home = mkdtempSync(join(tmpdir(), "rove-layout-"))
+    root = home
     const entry = (dir: string) => ({
       id: "demo",
-      root: join(root, dir, "demo/checkout"),
+      root: join(home, dir, "demo/checkout"),
       source: { kind: "github", spec: "a/b" },
     })
     write(

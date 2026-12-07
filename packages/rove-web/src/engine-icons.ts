@@ -16,7 +16,7 @@ const byId = (reply: Reply | undefined): ReadonlyMap<string, EngineIconData> =>
 
 export function useEngineIcons(model: AppModel): ReadonlyMap<string, EngineIconData> {
   const [icons, setIcons] = useState(() => byId(lastReply<Reply>(model, "engines.list", { all: true })))
-  const connected = useStore(model.tasks) !== null
+  const connected = useStore(model.client.conn).state === "open"
   const version = useStore(changed)
   // biome-ignore lint/correctness/useExhaustiveDependencies: version only signals a refetch
   useEffect(() => {

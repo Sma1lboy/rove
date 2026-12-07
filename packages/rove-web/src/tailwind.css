@@ -482,6 +482,33 @@ button:focus-visible {
       background-position: -100% 0;
     }
   }
+  /* A bot's built or single-picture face: one motion per thing it is doing. */
+  --animate-bot-work: bot-work 560ms ease-in-out infinite;
+  --animate-bot-wait: bot-wait 1.6s ease-in-out infinite;
+  --animate-bot-done: bot-done 1.1s ease-in-out infinite;
+  @keyframes bot-work {
+    50% {
+      translate: 0 4%;
+      rotate: -2deg;
+    }
+  }
+  @keyframes bot-wait {
+    0%,
+    100% {
+      rotate: -7deg;
+    }
+    50% {
+      rotate: 7deg;
+    }
+  }
+  @keyframes bot-done {
+    30% {
+      translate: 0 -6%;
+    }
+    60% {
+      translate: 0 0;
+    }
+  }
   --animate-mark-pulse: mark-pulse 1.6s ease-in-out infinite;
   @keyframes mark-pulse {
     50% {
@@ -523,6 +550,8 @@ button:focus-visible {
   --animate-rise-in: rise-in 180ms cubic-bezier(0.16, 1, 0.3, 1);
   --animate-sink-out: sink-out 140ms ease-in forwards;
   --animate-menu-in: menu-in 120ms cubic-bezier(0.16, 1, 0.3, 1);
+  --animate-char-in: char-in 420ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  --animate-settle-in: char-in 700ms cubic-bezier(0.16, 1, 0.3, 1) 500ms both;
   /* The hold-to-talk bubble grows out of the control under it. */
   --animate-bubble-in: bubble-in 220ms cubic-bezier(0.16, 1, 0.3, 1);
   /* Three dots taking turns: the wait while a take is turned into text. */
@@ -563,6 +592,12 @@ button:focus-visible {
     to {
       opacity: 0;
       translate: 0 4px;
+    }
+  }
+  @keyframes char-in {
+    from {
+      opacity: 0;
+      translate: 0 0.6em;
     }
   }
   @keyframes menu-in {
@@ -679,6 +714,25 @@ button:focus-visible {
 @custom-variant rt-narrow (@container (max-width: 720px));
 
 /* A long-press opens the element's own menu (long-press.ts), not iOS's callout. */
+@utility fold-ease {
+  interpolate-size: allow-keywords;
+  &::details-content {
+    block-size: 0;
+    overflow: clip;
+    opacity: 0;
+    transition: block-size 180ms cubic-bezier(0.2, 0, 0, 1), opacity 140ms ease-out, content-visibility 180ms allow-discrete;
+  }
+  &[open]::details-content {
+    block-size: auto;
+    opacity: 1;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    &::details-content {
+      transition: none;
+    }
+  }
+}
+
 @utility touch-callout-none {
   -webkit-touch-callout: none;
 }

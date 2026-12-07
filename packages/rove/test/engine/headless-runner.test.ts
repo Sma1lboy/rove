@@ -1,0 +1,94 @@
+import { parseAcpHeadlessArgs } from "@sma1lboy/rove-core/engine/acp-local/headless.ts"
+import { parseClaudeHeadlessArgs } from "@sma1lboy/rove-core/engine/claude-code-local/headless.ts"
+import { parseCodexHeadlessArgs } from "@sma1lboy/rove-core/engine/codex-local/headless.ts"
+import { engineSpec } from "@sma1lboy/rove-core/engine/engine-spec.ts"
+import { typedInput } from "@sma1lboy/rove-core/engine/headless/host.ts"
+import { headlessEngineIds } from "@sma1lboy/rove-core/engine/registry.ts"
+import { describe, expect, it } from "vitest"
+
+function typing() {
+  const seen: string[] = []
+  const feed = typedInput({
+    line: (text) => seen.push(`line:${text}`),
+    interrupt: (hard) => seen.push(hard ? "ctrl-c" : "esc"),
+    cycle: () => seen.push("cycle"),
+    echo: () => {},
+  })
+  return { seen, feed }
+}
+
+describe("headless runner input", () => {
+  it("takes a bracketed paste with newlines as one message, even split across chunks", () => {
+    const { seen, feed } = typing()
+    feed("\x1b[200~first line\nsecond")
+    feed(" line\x1b[20")
+    feed("1~\r")
+    expect(seen).toEqual(["line:first line\nsecond line"])
+  })
+
+  it("reads a lone Esc as interrupt, Shift+Tab as a mode change and other keys as nothing", () => {
+    const { seen, feed } = typing()
+    feed("\x1b")
+    feed("\x1b[Z")
+    feed("\x1b[A")
+    feed("\x03")
+    feed("hi\x7f\x7fok\r")
+    expect(seen).toEqual(["esc", "cycle", "ctrl-c", "line:ok"])
+  })
+
+  it("reads the flags Rove adds for a Claude session", () => {
+    expect(
+      parseClaudeHeadlessArgs([
+        "--model",
+        "opus",
+        "--dangerously-skip-permissions",
+        "--settings",
+        '{"skipDangerousModePermissionPrompt":true}',
+        "--resume",
+        "abc",
+        "--add-dir=/tmp/x",
+        "do",
+        "this",
+      ]),
+    ).toEqual({
+      resume: "abc",
+      model: "opus",
+      mode: "bypassPermissions",
+      addDirs: ["/tmp/x"],
+      prompt: "do this",
+    })
+  })
+
+  it("resumes a headless Codex conversation with the flags Rove adds", () => {
+    const base = ["bun", "rove.ts", "_headless", "codex", "--dangerously-bypass-approvals-and-sandbox"]
+    const argv = engineSpec("codex").sessionIdentity?.resumeArgv?.(
+      [...base, "-c", "model_reasoning_effort=high", "--model", "gpt-x"],
+      "T-1",
+    )
+    expect(argv?.slice(0, 5)).toEqual(["bun", "rove.ts", "_headless", "codex", "resume"])
+    expect(parseCodexHeadlessArgs(argv?.slice(4) ?? [])).toEqual({
+      resume: "T-1",
+      model: "gpt-x",
+      effort: "high",
+      mode: "bypassPermissions",
+    })
+    expect(engineSpec("codex").sessionIdentity?.resumeArgv?.(["codex", "--yolo"], "T-2")).toEqual([
+      "codex",
+      "resume",
+      "--yolo",
+      "T-2",
+    ])
+  })
+
+  it("an Antigravity bot resumes, picks its model and starts from the flags Rove adds", () => {
+    const base = ["rove", "_headless", "antigravity", "--dangerously-skip-permissions", "--model", "gemini-4-neon-low"]
+    const argv = engineSpec("antigravity").sessionIdentity?.resumeArgv?.(base, "C-1") ?? []
+    expect(parseAcpHeadlessArgs([...argv.slice(3), "-i", "hello there"])).toEqual({
+      resume: "C-1",
+      model: "gemini-4-neon-low",
+      mode: "bypassPermissions",
+      prompt: "hello there",
+    })
+    expect(headlessEngineIds()).toEqual(expect.arrayContaining(["claude", "codex", "antigravity"]))
+  })
+})

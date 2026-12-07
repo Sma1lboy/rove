@@ -131,6 +131,7 @@ export interface MachinesPayload {
     readonly activity: Readonly<Record<string, unknown>>
     readonly changes: Readonly<Record<string, unknown>>
     readonly tokens: Readonly<Record<string, unknown>>
+    readonly tabs?: Readonly<Record<string, number>>
   }
 }
 

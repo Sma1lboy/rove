@@ -129,5 +129,8 @@ How `rove api` formats JSON responses, sets exit codes, and reports structured e
 | `TERMINAL_NOT_FOUND` | `theme-import` found no readable terminal config |
 | `THEME_EXISTS` | User theme already exists (pass `--force`) |
 | `BAD_THEME` | Theme name or schema invalid |
+| `BAD_BOT` | `bot-create`: empty name, bad or taken id, or an engine that cannot run without its terminal screen |
+| `BAD_BOT_PACKAGE` | `bot-create --from` / `bot install`: the package is not https or a local path, is too large, or is not valid bot JSON |
+| `ENGINE_NOT_INSTALLED` | `bot-create`: the bot's engine is not installed on this machine |
 
 `DELIVER_FAILED` and `CREATE_FAILED` appear inside `PARTIAL_FANOUT` payloads under `failures[].error.code`.

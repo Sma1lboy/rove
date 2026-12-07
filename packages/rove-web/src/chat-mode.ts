@@ -29,13 +29,14 @@ function saveModes(ids: readonly string[]): void {
 }
 
 export function setChatMode(taskId: string, on: boolean): void {
-  const rest = chatModes.get().filter((id) => id !== taskId)
-  saveModes(on ? [...rest, taskId].slice(-MODE_KEPT) : rest)
+  const rest = chatModes.get().filter((id) => id !== taskId && id !== `!${taskId}`)
+  saveModes([...rest, on ? taskId : `!${taskId}`].slice(-MODE_KEPT))
 }
 
-export function useChatMode(taskId: string | undefined): boolean {
+export function useChatMode(taskId: string | undefined, byDefault = false): boolean {
   const ids = useStore(chatModes)
-  return taskId !== undefined && ids.includes(taskId)
+  if (taskId === undefined || ids.includes(`!${taskId}`)) return false
+  return byDefault || ids.includes(taskId)
 }
 
 export const sideColumns = (columns: readonly Column[], narrow: boolean): readonly Column[] =>

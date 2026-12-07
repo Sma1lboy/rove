@@ -109,7 +109,7 @@ export async function runHookSubcommand(argv: readonly string[]): Promise<void> 
     return
   }
   try {
-    if (!verb || !isEngineActivityKind(verb)) return
+    if (!verb || !isEngineActivityKind(verb) || readRoveEnv("HEADLESS") === "1") return
 
     const payload = await readStdinPayload()
     const payloadFlag = flagValue(rest, "--payload")

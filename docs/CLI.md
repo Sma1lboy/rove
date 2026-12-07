@@ -84,6 +84,7 @@ Commands:
   weixin <verb>           Talk to Rove from WeChat (login|logout|status|allow|deny|send|agent)
   lark <verb>             Talk to Rove from Lark (connect|disconnect|status|allow|deny|tone)
   inbox <verb>            Encrypted inbox outside agents post to (token|rotate|send)
+  bot <verb>              Standing personal agents (create|list|show|open|pause|resume)
   doctor [--report|--fix] Diagnose daemon/PTY/engines/git; --fix walks the remedies
   config [--path]         Open rove's config file (state.json) in your editor
   reset [--hard]          Stop runtimes; optionally wipe task/UI state

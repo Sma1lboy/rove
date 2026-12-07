@@ -444,3 +444,44 @@ describe("the typing effect", () => {
     expect(parseClaudeScreen([row({ text: "⏺", fg: WHITE }, " Done."), row(), ...PROMPT]).working).toBe(false)
   })
 })
+
+test("the footer says which permission mode Claude is in", () => {
+  const done = [row({ text: "⏺", fg: WHITE }, " Done."), row()]
+  const foot = (text: string) => [RULE, row({ text: "❯ ", fg: GREY }), RULE, row(text)]
+  expect(parseClaudeScreen([...done, ...PROMPT]).mode).toBe("bypass")
+  expect(parseClaudeScreen([...done, ...foot("  ⏸ plan mode on (shift+tab to cycle)")]).mode).toBe("plan")
+  expect(parseClaudeScreen([...done, ...foot("  ⏵⏵ accept edits on (shift+tab to cycle)")]).mode).toBe("acceptEdits")
+  expect(parseClaudeScreen([...done, ...foot("  ? for shortcuts")]).mode).toBe("ask")
+})
+
+test("text left in Claude's input box is reported, its placeholder is not", () => {
+  const done = [row({ text: "⏺", fg: WHITE }, " Done."), row()]
+  const box = (...lines: Parameters<typeof row>[]) => [
+    RULE,
+    ...lines.map((line) => row(...line)),
+    RULE,
+    row("  ⏵⏵ bypass permissions on"),
+  ]
+  expect(parseClaudeScreen([...done, ...PROMPT]).draft).toBeUndefined()
+  expect(
+    parseClaudeScreen([
+      ...done,
+      ...box([
+        { text: "❯ ", fg: GREY },
+        { text: "Press up to edit queued messages", dim: true },
+      ]),
+    ]).draft,
+  ).toBeUndefined()
+  expect(
+    parseClaudeScreen([
+      ...done,
+      ...box(
+        [
+          { text: "❯ ", fg: GREY },
+          { text: "write about tides", fg: WHITE },
+        ],
+        ["  second line"],
+      ),
+    ]).draft,
+  ).toBe("write about tides\nsecond line")
+})

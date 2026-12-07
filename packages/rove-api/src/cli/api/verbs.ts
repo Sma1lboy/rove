@@ -1,4 +1,5 @@
 import { BATCH_VERB } from "./handlers-batch.ts"
+import { BOT_VERBS } from "./handlers-bots.ts"
 import { DELIVERIES_VERB, REPORT_VERB } from "./handlers-delivery.ts"
 import { ENGINE_LIST_VERB } from "./handlers-engines.ts"
 import { ATTENTION_DISMISS_VERB, SHOULD_RUN_VERB } from "./handlers-runnability.ts"
@@ -179,6 +180,7 @@ export const VERBS: readonly VerbSpec[] = [
   ...WORK_ITEM_VERBS,
   ...EDIT_VERBS,
   THEME_IMPORT_VERB,
+  ...BOT_VERBS,
   TODO_VERB,
   ...LIFECYCLE_VERBS,
   ...WORKTREE_VERBS,

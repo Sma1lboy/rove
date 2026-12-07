@@ -1,0 +1,91 @@
+import { useState } from "react"
+import { BotAvatar } from "./bot-avatar.tsx"
+import { BotLookPicker, FIRST_LOOK } from "./bot-look.tsx"
+import { BOT_WAKE, type BotLook, isBot, loadBotFace } from "./bots.ts"
+import { DialogActions, DialogShell, useSubmit } from "./dialogs.tsx"
+import { t } from "./i18n/index.ts"
+import type { AppModel } from "./model.ts"
+import { launchPanel } from "./panel-state.ts"
+import { useStore } from "./store.ts"
+import { dialog } from "./ui.ts"
+import { BOT_AVATAR_NEW, BOT_FIRST, BOT_ROW_SUB } from "./ui/bot.ts"
+import { Button } from "./ui/button.tsx"
+import { DIALOG_BODY } from "./ui/overlay.ts"
+import { INPUT } from "./ui/text.ts"
+
+const ROVE_HOME = /[\\/]bots[\\/]rove$/
+
+function NewBotDialog({ model }: { model: AppModel }) {
+  const hasRove = (useStore(model.tasks)?.tasks ?? []).some((task) => isBot(task) && ROVE_HOME.test(task.repo))
+  const [name, setName] = useState("")
+  const [first, setFirst] = useState(!hasRove)
+  const [look, setLook] = useState<BotLook | null>(FIRST_LOOK)
+  const { busy, error, submit } = useSubmit()
+  const create = (args: Record<string, unknown>, wake: string) =>
+    submit(async () => {
+      const { taskId } = await model.client.request<{ taskId: string }>("bots.create", {
+        ...args,
+        hello: `${BOT_WAKE}${wake}`,
+      })
+      void loadBotFace(model, taskId)
+      launchPanel(taskId, "bot")
+      model.selectWhenListed(taskId)
+    })
+  if (first)
+    return (
+      <DialogShell title={t("bots.first")}>
+        <form
+          className={DIALOG_BODY}
+          onSubmit={(e) => {
+            e.preventDefault()
+            if (!busy) void create({ template: "rove" }, t("bots.wakeRove"))
+          }}
+        >
+          <BotAvatar task={{ repo: "rove" }} className={BOT_AVATAR_NEW} />
+          <p className={BOT_FIRST}>
+            Rove
+            <span className={BOT_ROW_SUB}>{t("bots.roveHint")}</span>
+          </p>
+          <Button variant="link" className="self-center" disabled={busy} onClick={() => setFirst(false)}>
+            {t("bots.other")}
+          </Button>
+          {error && <p className="text-error">{error}</p>}
+          <DialogActions busy={busy} submitLabel={t("bots.use")} />
+        </form>
+      </DialogShell>
+    )
+  return (
+    <DialogShell title={t("bots.fresh")}>
+      <form
+        className={DIALOG_BODY}
+        onSubmit={(e) => {
+          e.preventDefault()
+          if (name.trim() && !busy) void create({ name: name.trim(), ...(look ? { look } : {}) }, t("bots.wake"))
+        }}
+      >
+        <BotAvatar
+          task={{ repo: name.trim() }}
+          className={BOT_AVATAR_NEW}
+          {...(look ? { face: { images: {}, look } } : {})}
+        />
+        <input
+          className={`${INPUT} text-center`}
+          aria-label={t("bots.name")}
+          placeholder={t("bots.name")}
+          // biome-ignore lint/a11y/noAutofocus: a dialog's only field
+          autoFocus
+          spellCheck={false}
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+        />
+        <BotLookPicker look={look} onChange={setLook} />
+        {error && <p className="text-error">{error}</p>}
+        <DialogActions busy={busy || !name.trim()} submitLabel={t("bots.create")} />
+      </form>
+    </DialogShell>
+  )
+}
+
+export function openNewBot(model: AppModel): void {
+  dialog.set(<NewBotDialog model={model} />)
+}

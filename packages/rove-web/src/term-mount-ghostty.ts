@@ -22,6 +22,7 @@ import {
   toGhosttyTheme,
   withReset,
 } from "./term-ghostty-runtime.ts"
+import { ghosttyScreenRows } from "./term-ghostty-screen.ts"
 import { attachGhosttyScroll } from "./term-ghostty-scroll.ts"
 import { ctrlChord } from "./term-keys.ts"
 import { FONT_FAMILY, XTERM_THEME, termFontSize, termLook } from "./term-look.ts"
@@ -100,6 +101,11 @@ export async function mountGhosttyTerminal(o: MountOpts): Promise<TermHandle> {
   })
   const images = attachGhosttyImages(gterm, () => (terminalTheme.get() ?? XTERM_THEME).background ?? "#000")
 
+  const writeListeners = new Set<() => void>()
+  const wrote = () => {
+    for (const cb of writeListeners) cb()
+  }
+
   const writeAcked = (bytes: Uint8Array, chars: number, parsed?: () => void) => {
     images.push(bytes)
     void gterm
@@ -108,6 +114,7 @@ export async function mountGhosttyTerminal(o: MountOpts): Promise<TermHandle> {
         if (disposed) return
         parsed?.()
         acks.parsed(chars)
+        wrote()
       })
       .catch(() => {})
   }
@@ -200,6 +207,7 @@ export async function mountGhosttyTerminal(o: MountOpts): Promise<TermHandle> {
             if (sized()) gterm.fit()
             parsed()
             painted(true)
+            wrote()
             requestAnimationFrame(() =>
               requestAnimationFrame(() => {
                 if (!disposed) repaintGhostty(gterm)
@@ -417,6 +425,13 @@ export async function mountGhosttyTerminal(o: MountOpts): Promise<TermHandle> {
 
   return {
     term: facade,
+    screen: {
+      read: () => gterm.readViewport().then((snap) => ghosttyScreenRows(snap.viewportRows, gterm.geometry.cols)),
+      onWrite: (cb) => {
+        writeListeners.add(cb)
+        return { dispose: () => void writeListeners.delete(cb) }
+      },
+    },
     stream: expected,
     scrollLines: (lines) => userScroll(() => gterm.scrollLines(lines)),
     scrollToTop: () => userScroll(() => gterm.scrollToTop()),

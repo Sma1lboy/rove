@@ -39,6 +39,8 @@ export const OPS = [
   "phone.pair",
   "transcript.subscribe",
   "transcript.unsubscribe",
+  "live.subscribe",
+  "live.unsubscribe",
   "phone.list",
   "phone.forget",
   "pairing.pending",

@@ -10,7 +10,7 @@ import { ptyScopeOf } from "./pty-scope.ts"
 import { ensureHostFor } from "./session-failed.ts"
 import { ApiError, type ApiRuntime, helpStep } from "./types.ts"
 
-const OLD_CONVERSATION = [
+export const OLD_CONVERSATION = [
   "sessionId",
   "spawned",
   "forkFrom",

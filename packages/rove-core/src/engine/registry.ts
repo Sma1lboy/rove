@@ -21,7 +21,8 @@ import type { EngineTurnReader } from "./agent-turn.ts"
 import { ACP_ENGINE_ENTRY, BUILTIN_ENGINES } from "./builtin-engines.ts"
 import { contribEngineEntry } from "./contrib-engines.ts"
 import { sessionProtocol } from "./engine-presets.ts"
-import { customEngineSpec, isContribEngine } from "./engine-spec.ts"
+import { CONTRIB_ENGINE_SPECS, customEngineSpec, isContribEngine } from "./engine-spec.ts"
+import type { HeadlessEngine } from "./headless/live.ts"
 import { EMPTY_HISTORY } from "./history-readers.ts"
 import { type EngineHookAdapter, NoopHookAdapter } from "./hook-adapter.ts"
 import type { EngineScreenManifest } from "./screen-state.ts"
@@ -111,6 +112,7 @@ export interface EngineRegistryEntry {
     Record<string, string>
   >
   readonly profileConfig?: EngineProfileSpec
+  readonly headless?: HeadlessEngine
 }
 
 export { EMPTY_HISTORY }
@@ -149,6 +151,12 @@ export function protocolEntry(vendor: VendorId | undefined): EngineRegistryEntry
 
 export function supportsStructuredHistory(vendor: VendorId): boolean {
   return engineEntry(vendor).history.readHistory !== EMPTY_HISTORY.readHistory
+}
+
+export function headlessEngineIds(): readonly VendorId[] {
+  return [...Object.keys(BUILTIN_ENGINES), ...Object.keys(CONTRIB_ENGINE_SPECS)].filter(
+    (id) => engineEntry(id).headless,
+  )
 }
 
 export function vendorsWithQuotaProbe(): readonly VendorId[] {

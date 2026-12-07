@@ -131,14 +131,9 @@ test("a task arriving during the tab debounce gets its live tab without another 
   model.select("B")
   expect(timers).toHaveLength(1)
   timers.shift()?.()
-  const batch = calls.filter((call) => call.op === "tasks.tabs")
-  expect(batch.map((call) => call.args.taskIds)).toEqual([["A", "B"]])
-  batch[0].resolve({
-    tabsByTask: {
-      A: [{ id: "A-tab", alive: true }],
-      B: [{ id: "B-tab", alive: true }],
-    },
-  })
+  const reads = calls.filter((call) => call.op === "task.tabs")
+  expect(reads.map((call) => call.args.taskId)).toEqual(["B", "A"])
+  reads[0].resolve({ tabs: [{ id: "B-tab", alive: true }] })
   await flush()
   expect(model.selection.get()).toEqual({ taskId: "B", tabId: "B-tab" })
   expect(timers).toHaveLength(0)

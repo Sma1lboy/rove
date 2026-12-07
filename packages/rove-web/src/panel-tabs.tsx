@@ -3,6 +3,7 @@ import {
   IconFolder,
   IconGauge,
   IconMessageCircle,
+  IconMoodSmile,
   IconPlus,
   IconWorld,
   type Icon as TablerIcon,
@@ -31,6 +32,7 @@ export const ICONS: Record<PanelKind, TablerIcon> = {
   diff: IconFileDiff,
   browser: IconWorld,
   quota: IconGauge,
+  bot: IconMoodSmile,
 }
 
 function label(tab: BrowserTab): string {

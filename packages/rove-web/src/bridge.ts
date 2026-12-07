@@ -51,7 +51,8 @@ export class BridgeClient {
   private readonly pending = new Map<number, Pending>()
   private readonly listeners = new Map<string, Set<(data: unknown) => void>>()
   private readonly openHooks = new Set<() => void>()
-  private queued: Array<{ readonly send: () => void; readonly reject: (err: Error) => void }> = []
+  private queued: Array<{ readonly send: () => void; readonly reject: (err: Error) => void; readonly keep: boolean }> =
+    []
   private retryTimer: number | null = null
   private deadline: number | null = null
   private listening: number | null = null
@@ -128,9 +129,10 @@ export class BridgeClient {
   request<T>(op: string, args: Record<string, unknown> = {}, onProgress?: (line: string) => void): Promise<T> {
     const ws = this.ws
     if (!ws || ws.readyState !== WebSocket.OPEN) {
-      if (SEND_ON_RECONNECT.has(op)) {
+      const keep = SEND_ON_RECONNECT.has(op)
+      if (keep || this.conn.get().state === "connecting") {
         return new Promise<T>((resolve, reject) => {
-          this.queued.push({ send: () => this.request<T>(op, args, onProgress).then(resolve, reject), reject })
+          this.queued.push({ send: () => this.request<T>(op, args, onProgress).then(resolve, reject), reject, keep })
         })
       }
       return Promise.reject(new BridgeRequestError("NOT_CONNECTED", "not connected to rove"))
@@ -187,6 +189,8 @@ export class BridgeClient {
       this.conn.set({ state: "retrying", hello: null, failures: 2 })
       return
     }
+    for (const q of this.queued) if (!q.keep) q.reject(new BridgeRequestError("NOT_CONNECTED", "not connected to rove"))
+    this.queued = this.queued.filter((q) => q.keep)
     const failures = this.conn.get().failures + 1
     this.conn.set({ state: "retrying", hello: this.conn.get().hello, failures })
     const delay = BACKOFF_MS[Math.min(failures - 1, BACKOFF_MS.length - 1)]

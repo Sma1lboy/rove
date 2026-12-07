@@ -1,6 +1,7 @@
 import { IconArrowsDiagonal, IconArrowsDiagonalMinimize2, IconX } from "@tabler/icons-react"
 import { type PointerEvent, type RefObject, Suspense, useRef } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
+import { BotPanel } from "./bot-panel.tsx"
 import { type BrowserColumn, browserUrl, mountedTabs, navigate, stepTab } from "./browser-tabs.ts"
 import { t, useLocale } from "./i18n/index.ts"
 import { BrowserView, ContextView, FilesView, PreviewHost, TranscriptView } from "./lazy-views.tsx"
@@ -73,7 +74,7 @@ function WindowButtons({ taskId, kind, expand }: { taskId: string; kind: PanelKi
 
 function ChatComposer({ model, taskId }: { model: AppModel; taskId: string }) {
   const tabId = useEngineTab(model, taskId)
-  return tabId ? <TermComposer model={model} taskId={taskId} tabId={tabId} inPackage={{}} /> : null
+  return tabId ? <TermComposer model={model} taskId={taskId} tabId={tabId} inPackage={{}} chat /> : null
 }
 
 export function ColumnHead({ taskId, column, narrow }: { taskId: string; column: Column; narrow: boolean }) {
@@ -183,6 +184,7 @@ export function ColumnView({
           {column.kind === "chat" && <TranscriptView model={model} task={task} active />}
           {column.kind === "chat" && !narrow && <ChatComposer model={model} taskId={task.id} />}
           {column.kind === "quota" && <ContextView model={model} task={task} active />}
+          {column.kind === "bot" && <BotPanel model={model} task={task} />}
           {column.kind === "diff" && (
             <PreviewHost
               key={`${task.id}:${column.path}:${column.scope}:${column.at ?? ""}`}

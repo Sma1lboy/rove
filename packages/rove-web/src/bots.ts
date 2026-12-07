@@ -1,0 +1,95 @@
+import type { GateRow, TaskRow } from "rove-bridge/protocol"
+import type { AppModel } from "./model.ts"
+import { createStore } from "./store.ts"
+import { reducedMotion } from "./ui.ts"
+
+export type BotAction = "idle" | "working" | "waiting" | "done"
+
+const AVATARS: Record<BotAction, string>[] = [
+  {
+    idle: new URL("./bot-avatars/1.png", import.meta.url).href,
+    working: new URL("./bot-avatars/1-working.webp", import.meta.url).href,
+    waiting: new URL("./bot-avatars/1-waiting.webp", import.meta.url).href,
+    done: new URL("./bot-avatars/1-done.webp", import.meta.url).href,
+  },
+  {
+    idle: new URL("./bot-avatars/2.png", import.meta.url).href,
+    working: new URL("./bot-avatars/2-working.webp", import.meta.url).href,
+    waiting: new URL("./bot-avatars/2-waiting.webp", import.meta.url).href,
+    done: new URL("./bot-avatars/2-done.webp", import.meta.url).href,
+  },
+]
+
+export const HAIRS = ["short", "long", "bob", "twin", "spiky", "pony", "curly"] as const
+export const ACCS = ["glasses", "headphones", "cap", "bow", "cat", "crown", "scarf", "star"] as const
+export const HAIR_COLORS = [
+  "#17474f",
+  "#f58a4b",
+  "#7a5ad6",
+  "#f2c94c",
+  "#5a3a30",
+  "#3fa860",
+  "#ec7aa5",
+  "#2b2b30",
+  "#e9e9ee",
+]
+
+export interface BotLook {
+  readonly hair?: string
+  readonly color?: string
+  readonly acc?: readonly string[]
+}
+
+export interface BotFace {
+  readonly images: Partial<Record<BotAction, string>>
+  readonly look?: BotLook
+}
+
+export const botPart = (name: string): string => new URL(`./bot-avatars/parts/${name}.webp`, import.meta.url).href
+
+export const botFaces = createStore<Readonly<Record<string, BotFace>>>({})
+
+export function loadBotFace(model: AppModel, taskId: string): Promise<void> {
+  return model.client.request<BotFace>("bots.avatar" as never, { taskId }).then(
+    (face) => botFaces.set({ ...botFaces.get(), [taskId]: face }),
+    () => {},
+  )
+}
+
+const ROVE_HOME = /(^|[\\/]bots[\\/])rove$/
+
+export const BOT_WAKE = "[wake] "
+
+export const isBot = (task: Pick<TaskRow, "connector"> | null | undefined): boolean => task?.connector === "bot"
+
+export function botAction(kind: string | undefined, asks = 0): BotAction {
+  if (asks > 0 || kind === "needs-input") return "waiting"
+  return kind === "running" ? "working" : kind === "unseen" ? "done" : "idle"
+}
+
+export function botAvatar(task: Pick<TaskRow, "repo">, action: BotAction = "idle"): string {
+  let sum = 0
+  for (const ch of task.repo) sum = (sum * 31 + ch.charCodeAt(0)) >>> 0
+  const set = AVATARS[ROVE_HOME.test(task.repo) ? 1 : sum % AVATARS.length] as Record<BotAction, string>
+  return set[reducedMotion() ? "idle" : action]
+}
+
+export function botFamily(bot: TaskRow, tasks: readonly TaskRow[]): TaskRow[] {
+  const ids = new Set([bot.id])
+  const out: TaskRow[] = []
+  for (let grew = true; grew; ) {
+    grew = false
+    for (const task of tasks) {
+      if (ids.has(task.id) || !task.parentTaskId || !ids.has(task.parentTaskId)) continue
+      ids.add(task.id)
+      out.push(task)
+      grew = true
+    }
+  }
+  return out
+}
+
+export function openAsks(bot: TaskRow, tasks: readonly TaskRow[], gates: readonly GateRow[] | undefined): GateRow[] {
+  const ids = new Set([bot.id, ...botFamily(bot, tasks).map((row) => row.id)])
+  return (gates ?? []).filter((gate) => gate.status === "open" && ids.has(gate.taskId))
+}

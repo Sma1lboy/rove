@@ -38,7 +38,7 @@ import type { BridgeDeps, Conn, SocketConn } from "./server-types.ts"
 import { authOp } from "./sign-in.ts"
 import { type AttachResult, TerminalForwarder } from "./terminal.ts"
 import { serveThemeBundle } from "./theme-bundle.ts"
-import { subscribeTranscript, unsubscribeTranscript } from "./transcript-subs.ts"
+import { subscription } from "./transcript-subs.ts"
 import { serveWebFile } from "./web-static.ts"
 
 export type { BridgeDeps } from "./server-types.ts"
@@ -281,9 +281,10 @@ async function handle(
     case "guest.list":
       return guestOp(deps.guests, req.op, a)
     case "transcript.subscribe":
-      return subscribeTranscript(deps, ws, a)
     case "transcript.unsubscribe":
-      return unsubscribeTranscript(ws, a)
+    case "live.subscribe":
+    case "live.unsubscribe":
+      return subscription(deps, ws, req.op, a)
     default: {
       const spec = (deps.areaOps ?? AREA_OPS)[req.op]
       if (!spec) throw new BridgeError("UNKNOWN_OP", `unknown op: ${req.op}`)

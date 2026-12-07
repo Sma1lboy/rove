@@ -11,6 +11,7 @@ import type { AppModel } from "./model.ts"
 import { startShell } from "./new-session-shell.ts"
 import { setPref, usePrefs } from "./prefs.ts"
 import { openMenu } from "./rail-view.tsx"
+import { BotEndpoint } from "./settings-bot-endpoint.tsx"
 import { ts, tt } from "./settings-copy.ts"
 import { EngineFacts, EngineRename, type EngineSetting, type Run, TONE, health } from "./settings-engine-detail.tsx"
 import { moveTo, useEngineDrag } from "./settings-engines-drag.ts"
@@ -144,6 +145,7 @@ export function EnginesSection({ model }: { model: AppModel }) {
       <Integrations engines={engines} run={run} />
       <SkillSection engines={engines} client={client} reload={load} />
       <PermissionBypass client={client} />
+      <BotEndpoint client={client} />
     </>
   )
 }

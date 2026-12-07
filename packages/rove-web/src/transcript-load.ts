@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useRef, useState } from "react"
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react"
 import { errorText } from "./dialogs.tsx"
 import type { AppModel } from "./model.ts"
+import { createStore } from "./store.ts"
 import {
   EMPTY,
   type RawMessage,
@@ -80,7 +81,58 @@ function remember(taskId: string, state: TranscriptState): void {
   if (seen.size > SEEN_KEPT) seen.delete(seen.keys().next().value as string)
 }
 
-const firstState = (taskId: string): TranscriptState => seen.get(taskId) ?? { kind: "loading" }
+const LAST_KEY = "rove.web.transcript"
+
+function keepReply(taskId: string, reply: ReadReply | null): void {
+  try {
+    if (reply) sessionStorage.setItem(LAST_KEY, JSON.stringify({ taskId, reply }))
+    else if (sessionStorage.getItem(LAST_KEY)?.includes(JSON.stringify(taskId))) sessionStorage.removeItem(LAST_KEY)
+  } catch {}
+}
+
+function readyFrom(reply: ReadReply): TranscriptState | null {
+  if (reply.source === "terminal" || !reply.history) return null
+  const transcript = addPage(EMPTY, reply.history.messages ?? [], reply.history.firstIndex ?? 0)
+  return { kind: "ready", transcript, cursor: reply.cursor ?? null, older: reply.olderCursor ?? null }
+}
+
+function keptState(taskId: string): TranscriptState | null {
+  try {
+    const kept = JSON.parse(sessionStorage.getItem(LAST_KEY) ?? "null") as { taskId?: string; reply?: ReadReply } | null
+    return kept?.taskId === taskId && kept.reply ? readyFrom(kept.reply) : null
+  } catch {
+    return null
+  }
+}
+
+const firstState = (taskId: string): TranscriptState => seen.get(taskId) ?? keptState(taskId) ?? { kind: "loading" }
+
+export const chatPending = createStore<string | null>(null)
+
+export function useChatPending(taskId: string, loading: boolean): void {
+  useLayoutEffect(() => {
+    if (loading) chatPending.set(taskId)
+    else if (chatPending.get() === taskId) chatPending.set(null)
+    return () => {
+      if (chatPending.get() === taskId) chatPending.set(null)
+    }
+  }, [taskId, loading])
+}
+
+const warming = new Set<string>()
+
+export function warmTranscript(model: AppModel, taskId: string): void {
+  if (seen.has(taskId) || warming.has(taskId)) return
+  warming.add(taskId)
+  model.client
+    .request<ReadReply>("output.read", { taskId, limit: PAGE })
+    .then((reply) => {
+      const ready = readyFrom(reply)
+      if (ready && !seen.has(taskId)) remember(taskId, ready)
+    })
+    .catch(() => {})
+    .finally(() => warming.delete(taskId))
+}
 
 export function useTranscript(model: AppModel, taskId: string, active = true): TranscriptLoader {
   const [state, setState] = useState<TranscriptState>(() => firstState(taskId))
@@ -103,18 +155,15 @@ export function useTranscript(model: AppModel, taskId: string, active = true): T
     try {
       const reply = await read({})
       if (mine !== turn.current) return
-      if (reply.source === "terminal" || !reply.history) {
-        setState({ kind: "terminal", tail: reply.terminal?.tail ?? [] })
-        return
-      }
-      const transcript = addPage(EMPTY, reply.history.messages ?? [], reply.history.firstIndex ?? 0)
-      setState({ kind: "ready", transcript, cursor: reply.cursor ?? null, older: reply.olderCursor ?? null })
+      const ready = readyFrom(reply)
+      keepReply(taskId, ready ? reply : null)
+      setState(ready ?? { kind: "terminal", tail: reply.terminal?.tail ?? [] })
     } catch (err) {
       if (mine === turn.current) setState({ kind: "error", message: errorText(err) })
     } finally {
       if (mine === turn.current) busy.current = false
     }
-  }, [read])
+  }, [read, taskId])
 
   useEffect(() => {
     setState(firstState(taskId))

@@ -16,7 +16,7 @@ export async function syncEngineTitle(
 ): Promise<void> {
   if (!rawTitle.trim()) return
   const task = deps.orch.getTask(taskId)
-  if (!task) return
+  if (!task || task.connector === "bot") return
   const alias = task.ptyAlias
   const tabs = deps.tabsOf(alias?.taskId ?? taskId)?.tabs ?? []
   const tab = alias ? tabs.find((t) => t.id === alias.tabId) : tabs.find((t) => t.kind === "engine")

@@ -1,0 +1,50 @@
+[
+  {
+    "id": "rove",
+    "name": "Rove",
+    "description": "Looks after your Rove sessions, routines and mods, and shows you how anything works.",
+    "avatar": "/assets/bots/rove.png",
+    "by": "Rove",
+    "package": "/bots/rove.json"
+  },
+  {
+    "id": "morning-brief",
+    "name": "Morning Brief",
+    "description": "Morning summary of open agent questions, ready PRs, and stalled sessions.",
+    "avatar": "/assets/bots/morning-brief.png",
+    "by": "Rove",
+    "package": "/bots/morning-brief.json"
+  },
+  {
+    "id": "pr-watch",
+    "name": "PR Watch",
+    "description": "Watches open PRs, CI checks and review threads, and opens a session to fix them.",
+    "avatar": "/assets/bots/pr-watch.png",
+    "by": "Rove",
+    "package": "/bots/pr-watch.json"
+  },
+  {
+    "id": "session-digest",
+    "name": "Session Digest",
+    "description": "Tracks sessions across projects and writes a short end-of-day wrap-up.",
+    "avatar": "/assets/bots/session-digest.png",
+    "by": "Rove",
+    "package": "/bots/session-digest.json"
+  },
+  {
+    "id": "lark-desk",
+    "name": "Lark Desk",
+    "description": "Checks colleagues' Lark questions against your repos and drafts replies for approval.",
+    "avatar": "/assets/bots/lark-desk.png",
+    "by": "Rove",
+    "package": "/bots/lark-desk.json"
+  },
+  {
+    "id": "routine-keeper",
+    "name": "Routine Keeper",
+    "description": "Sets up scheduled routines and flags runs that fail or stop firing.",
+    "avatar": "/assets/bots/routine-keeper.png",
+    "by": "Rove",
+    "package": "/bots/routine-keeper.json"
+  }
+]

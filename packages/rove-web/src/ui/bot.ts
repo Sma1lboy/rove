@@ -1,0 +1,70 @@
+export const BOT_AVATAR = "block flex-none object-contain"
+export const BOT_AVATAR_ROW = `${BOT_AVATAR} size-8`
+export const BOT_AVATAR_HERO = `${BOT_AVATAR} size-16`
+export const BOT_ROW = "min-h-[calc(var(--rail-row)+14px)] gap-2.5"
+export const BOT_ROW_TEXT = "flex min-w-0 flex-auto flex-col leading-[1.3]"
+export const BOT_ROW_SUB = "truncate text-meta text-subtle"
+
+export const BOT_AVATAR_NEW = `${BOT_AVATAR} mx-auto my-2 size-28`
+export const BOT_FIRST = "flex flex-col items-center gap-0.5 text-center"
+
+export const BOT_PANEL = "flex min-h-0 flex-1 flex-col overflow-y-auto pb-4 font-sans text-body"
+export const BOT_HERO = "flex items-center gap-3 border-b-hairline border-line px-3.5 py-3.5"
+export const BOT_NAME = "m-0 truncate text-display font-semibold text-ink"
+export const BOT_STATE = "flex items-center gap-1.5 text-meta text-muted"
+export const BOT_SECTION = "flex flex-col gap-1 px-3.5 pt-4"
+export const BOT_HEAD = "m-0 mb-1 flex items-center gap-1.5 font-mono text-meta font-semibold text-subtle"
+export const BOT_COUNT = "text-warning tabular-nums"
+export const BOT_ASK =
+  "flex flex-col gap-1.5 rounded-md border-hairline border-[color-mix(in_srgb,var(--warning)_40%,var(--line))] bg-surface px-3 py-2.5"
+export const BOT_ASK_CONTEXT = "m-0 text-meta text-muted wrap-anywhere"
+export const BOT_ASK_CHOICES = "flex flex-wrap items-center gap-1.5 pt-0.5"
+export const BOT_LINE = "flex min-h-7 min-w-0 items-center justify-start gap-2 text-left"
+export const BOT_LINE_TEXT = "min-w-0 flex-auto truncate"
+export const BOT_LINE_META = "ml-auto flex flex-none items-center gap-2 text-meta text-subtle"
+export const BOT_WHEN = "w-16 flex-none text-meta text-muted tabular-nums"
+export const BOT_EMPTY = "m-0 text-meta text-subtle"
+export const BOT_CONNS = "grid grid-cols-2 gap-2"
+export const botConn = (on: boolean): string =>
+  `flex min-w-0 items-center gap-2 rounded-md px-2.5 py-2 ${on ? "bg-surface" : "border-hairline border-dashed border-line text-muted"}`
+export const BOT_CONN_ICON = "size-4 flex-none"
+export const BOT_CONN_TEXT = "flex min-w-0 flex-auto flex-col leading-[1.25]"
+export const BOT_CONN_SUB = "truncate text-meta text-subtle"
+export const BOT_FILE = "flex flex-col gap-1 rounded-md bg-surface px-3 py-2.5"
+export const BOT_FILE_TOP = "flex min-h-7 items-center justify-between gap-2"
+export const BOT_FILE_EDIT =
+  "min-h-48 w-full resize-y rounded-sm border-hairline border-line bg-paper px-2 py-1.5 font-mono text-meta leading-[1.5] text-ink outline-none focus-visible:border-line-active"
+export const BOT_FILE_ACTIONS = "flex justify-end gap-1.5"
+export const BOT_FILE_NAME = "font-mono text-meta text-ink"
+export const BOT_FILE_BODY = "m-0 line-clamp-3 whitespace-pre-wrap text-meta text-muted"
+
+export const BOT_FACE = "relative inline-block"
+export const BOT_FACE_BODY = "absolute inset-0 origin-[50%_85%]"
+export const BOT_FACE_LAYER = "absolute inset-0 size-full object-contain"
+export const BOT_FACE_HAIR = "absolute inset-0 isolate"
+export const BOT_FACE_SHADE = `${BOT_FACE_LAYER} mix-blend-multiply brightness-[1.75]`
+export const BOT_FACE_BADGE =
+  "absolute right-0 top-0 grid size-[38%] place-items-center rounded-full border-[1.5px] border-white shadow-[0_0_0_1px_#111]"
+export const BOT_FACE_ICON = "size-[72%]"
+const FACE_MOTION = {
+  idle: "",
+  working: "motion-safe:animate-bot-work",
+  waiting: "motion-safe:animate-bot-wait",
+  done: "motion-safe:animate-bot-done",
+} as const
+const FACE_BADGE = {
+  idle: "",
+  working: "bg-[#c9ccd3] text-[#111]",
+  waiting: "bg-[#f5c400] text-[#111]",
+  done: "bg-[#19b24b] text-white",
+} as const
+export const botFaceMotion = (action: keyof typeof FACE_MOTION): string => FACE_MOTION[action]
+export const botFaceBadge = (action: keyof typeof FACE_BADGE): string => FACE_BADGE[action]
+
+export const BOT_LOOK = "flex flex-col gap-2"
+export const BOT_LOOK_ON = "border-line-active bg-menu"
+export const BOT_LOOK_ROW = "flex flex-wrap items-center gap-1.5"
+export const botLookPart = (on: boolean): string =>
+  `size-11 flex-none rounded-md bg-surface p-0.5 ${on ? "outline-2 outline-line-active" : "outline-1 outline-line"}`
+export const botLookSwatch = (on: boolean): string =>
+  `size-6 flex-none rounded-full ${on ? "outline-2 outline-offset-2 outline-line-active" : "outline-1 outline-line"}`

@@ -34,6 +34,7 @@ export function topLevelUsage(cliName: ProductCliName = ROVE_PRODUCT_NAME): stri
     `  weixin <verb>           Talk to Rove from WeChat ${verbs("weixin")}`,
     `  lark <verb>             Talk to Rove from Lark ${verbs("lark")}`,
     `  inbox <verb>            Encrypted inbox outside agents post to ${verbs("inbox")}`,
+    `  bot <verb>              Standing personal agents ${verbs("bot")}`,
     "  doctor [--report|--fix] Diagnose daemon/PTY/engines/git; --fix walks the remedies",
     `  config [--path]         Open ${cliName}'s config file (state.json) in your editor`,
     "  reset [--hard]          Stop runtimes; optionally wipe task/UI state",
