@@ -4,7 +4,7 @@ import { MarkdownView } from "./markdown-view.tsx"
 import type { AppModel } from "./model.ts"
 import { ownFileBrief, roveApiBrief } from "./rove-api-brief.ts"
 import { useStore } from "./store.ts"
-import type { Entry, ToolLine } from "./transcript-data.ts"
+import type { Entry, Notice, ToolLine } from "./transcript-data.ts"
 import * as s from "./ui/transcript.ts"
 
 export interface TranscriptShow {
@@ -64,21 +64,27 @@ export function TaskTitlesFrom({ model, children }: { model: AppModel; children:
   )
 }
 
-export function NoticeRow({ entry, flash, when }: { entry: Entry; flash: boolean; when: string }) {
+export function useNoticeLabel(): (notice: Notice) => string {
   const titleOf = useContext(TaskTitles)
+  return (notice) =>
+    !notice.rove
+      ? notice.kind
+      : notice.rove === "peer"
+        ? t("transcript.rovePeer", { who: (notice.from && titleOf(notice.from)) ?? t("transcript.roveSession") })
+        : t(
+            notice.rove === "report"
+              ? "transcript.roveReport"
+              : notice.rove === "worker"
+                ? "transcript.roveWorker"
+                : "transcript.roveGate",
+          )
+}
+
+export function NoticeRow({ entry, flash, when }: { entry: Entry; flash: boolean; when: string }) {
+  const label = useNoticeLabel()
   const notice = entry.notice
   if (!notice) return null
-  const kind = !notice.rove
-    ? notice.kind
-    : notice.rove === "peer"
-      ? t("transcript.rovePeer", { who: (notice.from && titleOf(notice.from)) ?? t("transcript.roveSession") })
-      : t(
-          notice.rove === "report"
-            ? "transcript.roveReport"
-            : notice.rove === "worker"
-              ? "transcript.roveWorker"
-              : "transcript.roveGate",
-        )
+  const kind = label(notice)
   return (
     <details
       className={s.chatNoticeClass({ flash })}
