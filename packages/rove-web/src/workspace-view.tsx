@@ -1,7 +1,7 @@
 import { type CSSProperties, type ReactNode, Suspense, useContext, useEffect } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
 import { AttemptsStrip } from "./attempts-strip.tsx"
-import { isBot } from "./bots.ts"
+import { botTab, isBot } from "./bots.ts"
 import { chatSidebar, useChatMode } from "./chat-mode.ts"
 import { t } from "./i18n/index.ts"
 import { LaunchView } from "./launches.tsx"
@@ -78,6 +78,7 @@ export function Workspace({ model, narrow }: { model: AppModel; narrow: boolean 
   const chatReadable = useChatReadable(model, task?.id)
   const chatOn = chatPicked && (chatReadable || isBot(task)) && !chatSide && !narrow && !!task
   const selectedTab = tabs.find((tab) => tab.id === selection.tabId)
+  const composerTab = selectedTab?.kind === "engine" ? selectedTab.id : isBot(task) ? botTab(tabs) : undefined
   const tabKind = task && selectedTab ? task.tabStatus?.[selectedTab.id]?.kind : undefined
   const chatKeys = tabKind === "running" || tabKind === "needs-input"
   useEffect(() => {
@@ -265,8 +266,8 @@ export function Workspace({ model, narrow }: { model: AppModel; narrow: boolean 
                   task={task}
                   active
                   footer={
-                    selectedTab?.kind === "engine" ? (
-                      <TermComposer model={model} taskId={task.id} tabId={selectedTab.id} inPackage={{}} faint chat />
+                    composerTab ? (
+                      <TermComposer model={model} taskId={task.id} tabId={composerTab} inPackage={{}} faint chat />
                     ) : (
                       <span />
                     )

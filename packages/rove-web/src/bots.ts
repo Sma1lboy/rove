@@ -80,6 +80,8 @@ export const botHidden = (entry: { role: string; text: string }): boolean =>
     : entry.role === "assistant" && entry.text.trim() === BOT_QUIET
 
 export const isBot = (task: Pick<TaskRow, "connector"> | null | undefined): boolean => task?.connector === "bot"
+export const botTab = (tabs: readonly { readonly id: string; readonly kind: string }[]): string =>
+  tabs.find((tab) => tab.kind === "engine")?.id ?? "tab-1"
 
 export function botAction(kind: string | undefined, asks = 0): BotAction {
   if (asks > 0 || kind === "needs-input") return "waiting"
