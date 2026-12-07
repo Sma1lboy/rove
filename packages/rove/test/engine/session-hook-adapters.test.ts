@@ -36,7 +36,7 @@ const CASES: readonly EngineCase[] = [
     adapter: () => new QodercliHookAdapter(),
     relPath: [".qoder", "settings.json"],
     pathFor: qodercliSettingsPath,
-    envOverride: { name: "QODERCLI_CONFIG_DIR", dirFor: (dir) => dir },
+    envOverride: { name: "QODER_CONFIG_DIR", dirFor: (dir) => dir },
     foreignCommand: "'/Users/x/.qoder/hooks/peer-agent-state.sh' session",
   },
   {
