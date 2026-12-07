@@ -2,6 +2,7 @@ import { closeSync, mkdirSync, openSync, readSync, renameSync, rmSync, statSync,
 import { dirname } from "node:path"
 import { setRoveEnv } from "@sma1lboy/rove-daemon/compat-env"
 import { startFileWatchTrigger } from "@sma1lboy/rove-daemon/daemon/file-watch-trigger"
+import { BOT_CHECKIN, BOT_QUIET } from "../../bots/store.ts"
 import { createDaemonReporter } from "../daemon-reporter.ts"
 import type { EngineActivityDetail, EngineActivityKind } from "../hook-events.ts"
 import { engineEntry } from "../registry.ts"
@@ -184,8 +185,9 @@ export async function runHeadlessSubcommand(argv: readonly string[]): Promise<vo
   }
 
   let interrupted = false
+  let checkin = false
   const turnStart = (): void => {
-    if (state.working) return
+    if (state.working || checkin) return
     set({ working: true })
     title(true)
     report("turn-start")
@@ -200,16 +202,23 @@ export async function runHeadlessSubcommand(argv: readonly string[]): Promise<vo
       if (state.text === "") fresh()
       say(delta)
       turnStart()
-      set({ text: state.text + delta })
+      if (!checkin) set({ text: state.text + delta })
     },
-    settle: (text) => set({ settled: text, text: "" }),
+    settle: (text) => {
+      if (checkin) {
+        if (text.trim() === BOT_QUIET) return
+        checkin = false
+        turnStart()
+      }
+      set({ settled: text, text: "" })
+    },
     tool: (label) => {
       if (label) {
         fresh()
         note(`[tool] ${label}`)
         turnStart()
       }
-      set({ tool: label })
+      if (!checkin) set({ tool: label })
     },
     update: (patch) => set(patch),
     turnStart,
@@ -219,7 +228,8 @@ export async function runHeadlessSubcommand(argv: readonly string[]): Promise<vo
       else if (error) say(`\x1b[31m${error}\x1b[0m\n`)
       set({ working: false, tool: null, text: "", ask: null })
       title(false)
-      report(interrupted ? "turn-interrupted" : error ? "turn-failed" : "turn-complete")
+      if (!checkin) report(interrupted ? "turn-interrupted" : error ? "turn-failed" : "turn-complete")
+      checkin = false
       interrupted = false
     },
     ask: (card: HeadlessAsk) => {
@@ -305,6 +315,7 @@ export async function runHeadlessSubcommand(argv: readonly string[]): Promise<vo
 
   const submit = (text: string): void => {
     if (text === "/clear") set({ settled: "", text: "" })
+    if (!state.working && text.includes(BOT_CHECKIN)) checkin = true
     turnStart()
     session.send(text)
   }
