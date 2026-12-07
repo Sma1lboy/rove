@@ -54,18 +54,19 @@ export function ChangeEngineDialog(props: {
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: read once, as the dialog opens
   useEffect(() => {
-    void Promise.all([model.client.request<{ engines: PickerEngine[] }>("engines.list"), props.current()]).then(
-      ([list, got]) => {
-        const usable = offeredEngines(list.engines, got.engine).filter((e) => e.ready !== false || e.id === got.engine)
-        const start = usable.find((e) => e.id === got.engine) ?? usable[0]
-        setEngines(usable)
-        setCurrent(got)
-        setPick(start?.id ?? "")
-        setEffort(seedEffort(start, got.effort))
-        setModelText(start?.id === got.engine ? (got.model ?? "") : "")
-        setLoaded(true)
-      },
-    )
+    void Promise.all([
+      model.client.request<{ engines: PickerEngine[] }>("engines.list", { all: true }),
+      props.current(),
+    ]).then(([list, got]) => {
+      const usable = offeredEngines(list.engines, got.engine).filter((e) => e.ready !== false || e.id === got.engine)
+      const start = usable.find((e) => e.id === got.engine) ?? usable[0]
+      setEngines(usable)
+      setCurrent(got)
+      setPick(start?.id ?? "")
+      setEffort(seedEffort(start, got.effort))
+      setModelText(start?.id === got.engine ? (got.model ?? "") : "")
+      setLoaded(true)
+    })
   }, [model])
 
   const engine = engines.find((e) => e.id === pick)

@@ -17,8 +17,13 @@ test("engines.list follows the order saved in Settings, though the engine scan i
       }) as T,
     rpc: () => Promise.reject(new Error("unused")),
   }
+  const probe = async (id: string) => ({
+    vendor: id,
+    binary: { found: true as const, path: `/bin/${id}` },
+    account: null,
+  })
   try {
-    const ops = createRoveOps({} as RoveDaemonClient, undefined, api)
+    const ops = createRoveOps({} as RoveDaemonClient, undefined, api, probe)
     expect((await ops.engines()).map((e) => e.id)).toEqual(["alpha", "beta", "gamma"])
     mkdirSync(dirname(kvStatePath()), { recursive: true })
     writeFileSync(kvStatePath(), JSON.stringify({ engineOrder: ["gamma", "alpha"] }))

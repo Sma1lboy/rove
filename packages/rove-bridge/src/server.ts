@@ -14,6 +14,7 @@ import { LocalPortProxy, type ProxyWsConn } from "./local-proxy.ts"
 import { newTabRequest } from "./new-tab.ts"
 import { oneOf } from "./ops/args.ts"
 import { AREA_OPS } from "./ops/index.ts"
+import { preferredOfferableEngine } from "./ops/settings-engines.ts"
 import { taskOpDeps } from "./ops/tasks-shared.ts"
 import { pairHello } from "./pair-code.ts"
 import { peerOf, sendFrame, viewingFields } from "./peer.ts"
@@ -117,10 +118,10 @@ async function handle(
     case "engines.list": {
       const fresh = !conn.enginesProbed
       conn.enginesProbed = true
-      return {
-        engines: await ops.engines(fresh ? { fresh: true } : { maxAgeMs: ENGINES_LIST_CACHE_MS }),
-        preferred: taskOpDeps.preferredEngine(),
-      }
+      const all = optBool(a, "all")
+      const opts = { ...(fresh ? { fresh: true } : { maxAgeMs: ENGINES_LIST_CACHE_MS }), ...(all ? { all: true } : {}) }
+      const engines = await ops.engines(opts)
+      return { engines, preferred: preferredOfferableEngine(engines, taskOpDeps.preferredEngine(), all) }
     }
     case "repos.list":
       return { repos: await ops.repos() }

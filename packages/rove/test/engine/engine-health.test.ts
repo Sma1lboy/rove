@@ -3,6 +3,7 @@ import {
   engineHealth,
   engineListed,
   engineLogin,
+  engineOfferable,
 } from "@sma1lboy/rove-core/engine/engine-health.ts"
 import { describe, expect, it } from "vitest"
 
@@ -51,5 +52,17 @@ describe("engineListed", () => {
     expect(engineListed(false, false, true)).toBe(true)
     expect(engineListed(true, false, false)).toBe(true)
     expect(engineListed(undefined, false, false)).toBe(true)
+  })
+})
+
+describe("engineOfferable", () => {
+  it("excludes uninstalled built-ins even when not disabled, and excludes any disabled engine", () => {
+    expect(engineOfferable({ installed: false })).toBe(false)
+    expect(engineOfferable({ installed: false, disabled: false })).toBe(false)
+    expect(engineOfferable({ installed: true, disabled: true })).toBe(false)
+    expect(engineOfferable({ installed: false, custom: true, disabled: true })).toBe(false)
+    expect(engineOfferable({ installed: true })).toBe(true)
+    expect(engineOfferable({ installed: undefined })).toBe(true)
+    expect(engineOfferable({ installed: false, custom: true })).toBe(true)
   })
 })

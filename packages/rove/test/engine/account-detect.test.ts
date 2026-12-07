@@ -83,7 +83,7 @@ describe("detectAvailableVendors", () => {
   }
 
   it("lists every vendor whose binary resolves, in cycle order", async () => {
-    expect(await detectAvailableVendors(deps())).toEqual(["claude", "codex", "copilot", "kimi", "pi", "omp"])
+    expect(await detectAvailableVendors(deps())).toEqual(["claude", "codex", "copilot", "kimi", "pi", "omp", "bob"])
   })
 
   it("excludes vendors whose binary is missing", async () => {
@@ -94,6 +94,7 @@ describe("detectAvailableVendors", () => {
         findKimiBinary: notFound,
         findPiBinary: notFound,
         findOmpBinary: notFound,
+        findBobBinary: notFound,
       }),
     )
     expect(only).toEqual(["codex"])
@@ -108,6 +109,7 @@ describe("detectAvailableVendors", () => {
         findKimiBinary: notFound,
         findPiBinary: notFound,
         findOmpBinary: notFound,
+        findBobBinary: notFound,
       }),
     )
     expect(none).toEqual([])

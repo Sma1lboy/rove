@@ -130,6 +130,12 @@ describe("task rows", () => {
 })
 
 describe("engines.list enabled flag", () => {
+  const found = async (id: string) => ({
+    vendor: id,
+    binary: { found: true as const, path: `/bin/${id}` },
+    account: null,
+  })
+
   test("follows Settings → Engines at once, though the engine scan itself is cached", async () => {
     const prev = process.env.ROVE_HOME_DIR
     process.env.ROVE_HOME_DIR = mkdtempSync(join(tmpdir(), "bridge-engines-"))
@@ -146,12 +152,15 @@ describe("engines.list enabled flag", () => {
       rpc: () => Promise.reject(new Error("unused")),
     }
     try {
-      const ops = createRoveOps({} as RoveDaemonClient, undefined, api)
-      expect((await ops.engines()).map((e) => e.enabled)).toEqual([true])
+      const ops = createRoveOps({} as RoveDaemonClient, undefined, api, found)
+      expect((await ops.engines()).map((e) => e.id)).toEqual(["alpha"])
+      expect((await ops.engines({ all: true })).map((e) => e.enabled)).toEqual([true])
       switchOff(["alpha"])
-      expect((await ops.engines()).map((e) => e.enabled)).toEqual([false])
+      expect((await ops.engines()).map((e) => e.id)).toEqual([])
+      expect((await ops.engines({ all: true })).map((e) => e.enabled)).toEqual([false])
       switchOff([])
-      expect((await ops.engines()).map((e) => e.enabled)).toEqual([true])
+      expect((await ops.engines()).map((e) => e.id)).toEqual(["alpha"])
+      expect((await ops.engines({ all: true })).map((e) => e.enabled)).toEqual([true])
       expect(scans).toBe(1)
     } finally {
       restoreEnv("ROVE_HOME_DIR", prev)
@@ -175,7 +184,7 @@ describe("engines.list enabled flag", () => {
       },
       rpc: () => Promise.reject(new Error("unused")),
     }
-    const ops = createRoveOps({} as RoveDaemonClient, undefined, api)
+    const ops = createRoveOps({} as RoveDaemonClient, undefined, api, found)
     expect((await ops.engines()).map((e) => e.id)).toEqual(["claude"])
     agyInstalled = true
     expect((await ops.engines()).map((e) => e.id)).toEqual(["claude"])

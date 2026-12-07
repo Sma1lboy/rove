@@ -15,13 +15,13 @@ const byId = (reply: Reply | undefined): ReadonlyMap<string, EngineIconData> =>
   new Map((reply?.engines ?? []).flatMap((e) => (e.icon ? [[e.id, e.icon] as const] : [])))
 
 export function useEngineIcons(model: AppModel): ReadonlyMap<string, EngineIconData> {
-  const [icons, setIcons] = useState(() => byId(lastReply<Reply>(model, "engines.list")))
+  const [icons, setIcons] = useState(() => byId(lastReply<Reply>(model, "engines.list", { all: true })))
   const connected = useStore(model.tasks) !== null
   const version = useStore(changed)
   // biome-ignore lint/correctness/useExhaustiveDependencies: version only signals a refetch
   useEffect(() => {
     if (!connected) return
-    requestRemembered<Reply>(model, "engines.list")
+    requestRemembered<Reply>(model, "engines.list", { all: true })
       .then((reply) => setIcons(byId(reply)))
       .catch(() => {})
   }, [model, connected, version])

@@ -44,6 +44,17 @@ export function engineListed(
   return binaryFound !== false || commandChosen || isDefault
 }
 
+export interface EngineOfferFacts {
+  readonly installed: boolean | null | undefined
+  readonly custom?: boolean
+  readonly disabled?: boolean
+}
+
+export function engineOfferable(facts: EngineOfferFacts): boolean {
+  if (facts.disabled) return false
+  return facts.installed !== false || facts.custom === true
+}
+
 export function engineLogin(status: StatusLike | null | undefined): EngineLogin {
   if (!status || status.account === null || status.accountError) return "unknown"
   return status.account.kind === "none" ? "no" : "yes"

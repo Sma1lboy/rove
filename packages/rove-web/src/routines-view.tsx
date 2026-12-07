@@ -80,13 +80,13 @@ export function RoutinesView({ model }: { model: AppModel }) {
 
   const enginesVersion = useEnginesVersion()
   const [engineNames, setEngineNames] = useState<readonly EngineName[]>(
-    () => lastReply<{ engines: EngineName[] }>(c, "engines.list")?.engines ?? [],
+    () => lastReply<{ engines: EngineName[] }>(c, "engines.list", { all: true })?.engines ?? [],
   )
   // biome-ignore lint/correctness/useExhaustiveDependencies: enginesVersion only signals a refetch
   useEffect(
     () =>
       c.onOpen(() => {
-        requestRemembered<{ engines: EngineName[] }>(c, "engines.list")
+        requestRemembered<{ engines: EngineName[] }>(c, "engines.list", { all: true })
           .then((res) => setEngineNames(res.engines))
           .catch(() => {})
       }),

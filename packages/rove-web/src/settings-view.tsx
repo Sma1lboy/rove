@@ -73,19 +73,21 @@ const BODY: Record<SettingsSection, (model: AppModel) => ReactNode> = {
 const FLASH_DURATION_MS = 1800
 const FLASH_WAIT_MS = 4000
 
-type EnginesListReply = { engines?: readonly { readonly id: string; readonly name?: string }[] }
+type EnginesListReply = {
+  engines?: readonly { readonly id: string; readonly name?: string; readonly installed?: boolean }[]
+}
 
 function toSearchEngines(reply: EnginesListReply | undefined): SearchEngineItem[] {
-  return (reply?.engines ?? []).map((e) => ({ id: e.id, name: e.name ?? e.id }))
+  return (reply?.engines ?? []).filter((e) => e.installed !== false).map((e) => ({ id: e.id, name: e.name ?? e.id }))
 }
 
 function useSearchEngines(client: AppModel["client"]): SearchEngineItem[] {
   const [engines, setEngines] = useState<SearchEngineItem[]>(() =>
-    toSearchEngines(lastReply<EnginesListReply>(client, "engines.list")),
+    toSearchEngines(lastReply<EnginesListReply>(client, "engines.list", { all: true })),
   )
   useEffect(() => {
     let live = true
-    requestRemembered<EnginesListReply>(client, "engines.list").then(
+    requestRemembered<EnginesListReply>(client, "engines.list", { all: true }).then(
       (reply) => {
         if (live) setEngines(toSearchEngines(reply))
       },

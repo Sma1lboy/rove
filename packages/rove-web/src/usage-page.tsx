@@ -207,7 +207,7 @@ export function UsageView({ model }: { model: AppModel }) {
   const root = usePageFocus()
   const [tick] = useReload(POLL_MS)
   const turns = useRead<TurnsReply>(model, "turns.list", { sinceDays: DAYS, limit: LIMIT }, tick)
-  const engines = useRead<{ engines: readonly EngineRow[] }>(model, "engines.list", {}, tick)
+  const engines = useRead<{ engines: readonly EngineRow[] }>(model, "engines.list", { all: true }, tick)
   const quota = useRead<UsageReply>(model, "usage.get", {}, tick)
   const payload = useStore(model.tasks)
 

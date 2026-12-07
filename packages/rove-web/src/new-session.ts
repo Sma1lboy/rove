@@ -6,15 +6,15 @@ export interface ComposerEngine {
   readonly id: string
   readonly models?: ReadonlyArray<{ readonly id: string; readonly label?: string }> | null
   readonly acceptsModel?: boolean
+  readonly installed?: boolean
   readonly ready?: boolean
   readonly enabled?: boolean
 }
 
-export function offeredEngines<E extends { readonly id: string; readonly enabled?: boolean }>(
-  engines: readonly E[],
-  keep?: string,
-): E[] {
-  return engines.filter((e) => e.enabled !== false || e.id === keep)
+export function offeredEngines<
+  E extends { readonly id: string; readonly enabled?: boolean; readonly installed?: boolean },
+>(engines: readonly E[], keep?: string): E[] {
+  return engines.filter((e) => (e.enabled !== false && e.installed !== false) || e.id === keep)
 }
 
 export function defaultEngineId(

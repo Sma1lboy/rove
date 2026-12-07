@@ -6,6 +6,7 @@ import {
   readAutoRoutingTable,
   tierBlock,
 } from "@sma1lboy/rove-core/engine/auto-routing.ts"
+import { engineOfferable } from "@sma1lboy/rove-core/engine/engine-health.ts"
 import type { EngineStatus } from "@sma1lboy/rove-core/engine/engine-status.ts"
 import type { VendorId } from "@sma1lboy/rove-core/types/task.ts"
 import type { KVContext } from "../../context/kv"
@@ -18,6 +19,10 @@ export interface AutoRoutingSettings {
   readonly edit: (tier: AutoRoutingTier) => Promise<void>
 }
 
+function idList(raw: unknown): string[] {
+  return Array.isArray(raw) ? raw.filter((s): s is string => typeof s === "string" && s.trim().length > 0) : []
+}
+
 export function useAutoRoutingSettings(
   kv: KVContext,
   dialog: DialogContext,
@@ -26,20 +31,31 @@ export function useAutoRoutingSettings(
 ): AutoRoutingSettings {
   const table = readAutoRoutingTable((key) => kv.get(key))
   const engineIds = new Set(engineList())
+  const byVendor = new Map((statuses ?? []).map((s) => [s.vendor, s]))
 
   function block(tier: AutoRoutingTier): TierBlock | null | undefined {
     if (!table) return undefined
     if (statuses === null) return undefined
-    const byVendor = new Map(statuses.map((s) => [s.vendor, s]))
     return tierBlock(table[tier], {
       engineIds,
+      binaryFound: (engine) => byVendor.get(engine)?.binary.found,
       accountKind: (engine) => byVendor.get(engine)?.account?.kind ?? null,
     })
   }
 
   async function edit(tier: AutoRoutingTier): Promise<void> {
     const current = table?.[tier]
-    const engines = engineList()
+    const off = idList(kv.get("disabledEngineIds", []))
+    const custom = idList(kv.get("customEngineIds", []))
+    const engines = engineList().filter(
+      (id) =>
+        id === current?.engine ||
+        engineOfferable({
+          installed: byVendor.get(id)?.binary.found,
+          custom: custom.includes(id),
+          disabled: off.includes(id),
+        }),
+    )
     const pick = await EnginePickerDialog.show(dialog, {
       engines: engines.length > 0 ? engines : current ? [current.engine] : [],
       current: current?.engine ?? engines[0] ?? "claude",

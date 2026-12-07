@@ -338,6 +338,13 @@ describe("engine switches keep the section's invariants", () => {
     expect(state.disabledEngineIds).toEqual([...off, "gemini"])
   })
 
+  test("uninstalled built-ins never count as a remaining enabled engine or take over as default", async () => {
+    const off = ALL.filter((id) => id !== "claude" && id !== "bob")
+    const { ops, state } = engineHarness({ disabledEngineIds: [...off, "gemini"], defaultVendor: "claude" })
+    await expect(run(ops, "engine.setEnabled", { id: "claude", enabled: false })).rejects.toThrow("last enabled engine")
+    expect(state.defaultVendor).toBe("claude")
+  })
+
   test("a detected engine can go off while another default stays, but never the only one that can be default", async () => {
     const { ops, state } = engineHarness({ defaultVendor: "claude" })
     await run(ops, "engine.setEnabled", { id: "gemini", enabled: false })

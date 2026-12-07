@@ -57,14 +57,16 @@ export function useEngineSettings(
   function isEngineEnabled(vendor: VendorId): boolean {
     return !disabledEngines().includes(vendor)
   }
-  function toggleEngineEnabled(vendor: VendorId): void {
+  function toggleEngineEnabled(vendor: VendorId, candidates: readonly VendorId[] = engineList()): void {
     const off = disabledEngines()
     if (off.includes(vendor)) {
       setListed("disabledEngineIds", vendor, false)
       return
     }
-    const nextDefault = engineList().find((id) => id !== vendor && !off.includes(id))
+    const remaining = candidates.filter((id) => id !== vendor && !off.includes(id))
+    if (remaining.length === 0) return
     if (defaultEngine === vendor) {
+      const nextDefault = remaining.find((id) => isBuiltinVendor(id) || isCustomEngine(id))
       if (!nextDefault) return
       setEngineDefault(nextDefault)
     }
