@@ -37,3 +37,9 @@ export const BOT_FILE_EDIT =
 export const BOT_FILE_ACTIONS = "flex justify-end gap-1.5"
 export const BOT_FILE_NAME = "font-mono text-meta text-ink"
 export const BOT_FILE_BODY = "m-0 line-clamp-3 whitespace-pre-wrap text-meta text-muted"
+
+export const BOT_HELLO = "flex min-h-[55%] flex-col items-center justify-center gap-4"
+export const BOT_HELLO_AVATAR = `${BOT_AVATAR} size-20 motion-safe:animate-char-in`
+export const BOT_HELLO_LINE = "m-0 text-center font-sans text-display font-semibold text-ink"
+export const BOT_HELLO_CHAR = "inline-block whitespace-pre motion-safe:animate-char-in"
+export const charDelay = (i: number): { animationDelay: string } => ({ animationDelay: `${260 + i * 45}ms` })

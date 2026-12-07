@@ -1,6 +1,7 @@
 import { IconCopy, IconQuote } from "@tabler/icons-react"
 import { Fragment, type ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
+import { BotHello, flyFromComposer } from "./bot-hello.tsx"
 import { BOT_WAKE, isBot } from "./bots.ts"
 import { replyQuote } from "./chat-picker.ts"
 import { t, useLocale } from "./i18n/index.ts"
@@ -119,7 +120,10 @@ function EntryView(props: {
         </span>
       )}
       {(said.text !== "" || images.length > 0) && (
-        <div className={entry.role === "user" ? (fresh ? s.CHAT_BUBBLE_IN : s.CHAT_BUBBLE) : s.CHAT_SAID}>
+        <div
+          ref={fresh ? flyFromComposer : undefined}
+          className={entry.role === "user" ? (fresh ? s.CHAT_BUBBLE_IN : s.CHAT_BUBBLE) : s.CHAT_SAID}
+        >
           {said.text !== "" && (
             <div data-tp-part="entry-text">
               <MarkdownView source={said.text} />
@@ -424,6 +428,8 @@ export function TranscriptView({
       }}
     />
   )
+  const blank = entries.length === 0 && !screen
+  const hello = blank && !live && isBot(task)
   return (
     <div className={s.CHAT} data-tp-part="transcript" data-live={live || undefined} data-bot={isBot(task) || undefined}>
       <div
@@ -455,12 +461,12 @@ export function TranscriptView({
             </Button>
           </p>
         )}
-        {entries.length === 0 && !screen && <p className={s.CHAT_NOTE}>{t("transcript.empty")}</p>}
+        {hello ? <BotHello task={task} /> : blank && <p className={s.CHAT_NOTE}>{t("transcript.empty")}</p>}
         {historyOutlivesScreenRepaints}
         {liveThread}
       </div>
       {footer ? (
-        <div ref={float} className={s.CHAT_FLOAT}>
+        <div ref={float} className={hello ? s.CHAT_FLOAT_IN : s.CHAT_FLOAT}>
           {latest}
           {liveStatus}
           {footer}

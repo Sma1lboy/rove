@@ -68,7 +68,7 @@ export function useLiveChat(o: {
     const texts = [unsettled(sdk, entries), sdk.text].filter((text) => text !== "")
     return {
       live: sdk.working || sdk.ask !== null,
-      screen: sdk,
+      screen: texts.length > 0 ? sdk : null,
       from: null,
       thread: (
         <>

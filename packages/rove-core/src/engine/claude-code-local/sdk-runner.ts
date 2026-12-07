@@ -216,6 +216,7 @@ export async function runClaudeSdkSubcommand(argv: readonly string[]): Promise<v
   const submit = (text: string): void => {
     waiting.push({ type: "user", message: { role: "user", content: text }, parent_tool_use_id: null })
     wake?.()
+    if (text === "/clear") set({ settled: "", text: "" })
     begin()
   }
   const begin = (): void => {

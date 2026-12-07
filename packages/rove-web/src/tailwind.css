@@ -514,6 +514,8 @@ button:focus-visible {
   --animate-rise-in: rise-in 180ms cubic-bezier(0.16, 1, 0.3, 1);
   --animate-sink-out: sink-out 140ms ease-in forwards;
   --animate-menu-in: menu-in 120ms cubic-bezier(0.16, 1, 0.3, 1);
+  --animate-char-in: char-in 420ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  --animate-settle-in: char-in 700ms cubic-bezier(0.16, 1, 0.3, 1) 500ms both;
   /* The hold-to-talk bubble grows out of the control under it. */
   --animate-bubble-in: bubble-in 220ms cubic-bezier(0.16, 1, 0.3, 1);
   /* Three dots taking turns: the wait while a take is turned into text. */
@@ -554,6 +556,12 @@ button:focus-visible {
     to {
       opacity: 0;
       translate: 0 4px;
+    }
+  }
+  @keyframes char-in {
+    from {
+      opacity: 0;
+      translate: 0 0.6em;
     }
   }
   @keyframes menu-in {

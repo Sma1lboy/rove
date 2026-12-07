@@ -22,6 +22,7 @@ export const en = {
     github: "GitHub",
     manager: "Bots",
     beta: "Beta",
+    hello: "What can I do for you?",
     endpoint: "Bots",
     endpointHint:
       "Where bots send their requests. Leave the address empty and they use the account Claude Code is signed in to.",
@@ -69,6 +70,7 @@ export const zh: typeof en = {
     github: "GitHub",
     manager: "Bots",
     beta: "Beta",
+    hello: "想让我做什么？",
     endpoint: "Bots",
     endpointHint: "Bot 的请求发到哪里。地址留空时，用 Claude Code 当前登录的账号。",
     endpointUrl: "端点",

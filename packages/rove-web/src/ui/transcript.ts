@@ -5,6 +5,7 @@ export const CHAT_THREAD_WIDE =
   "min-h-0 flex-1 select-text overflow-y-auto px-[max(--spacing(3),calc((100%-var(--container-3xl))/2))] pt-11 pb-36"
 export const CHAT_FLOAT =
   "pointer-events-none absolute inset-x-0 bottom-0 z-5 mx-auto flex w-full max-w-[calc(var(--container-3xl)+--spacing(7))] flex-col bg-[linear-gradient(transparent,var(--paper)_45%)] px-1 pt-6 pb-2 [&>*]:pointer-events-auto"
+export const CHAT_FLOAT_IN = `${CHAT_FLOAT} motion-safe:animate-settle-in`
 export const CHAT_JUMP = "pointer-events-none absolute inset-x-0 bottom-0 z-5 flex [&>*]:pointer-events-auto"
 export const CHAT_NOTE = "m-0 px-3 py-2 font-mono text-meta text-subtle"
 export const CHAT_TAIL = "m-0 whitespace-pre-wrap px-3 pb-3 font-mono text-meta leading-[1.45] text-muted wrap-anywhere"
