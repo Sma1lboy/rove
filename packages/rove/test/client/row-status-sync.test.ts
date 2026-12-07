@@ -114,7 +114,9 @@ describe("other machines' tasks (the hub's relayed engine-state)", () => {
 
   it("falls back to the task-level reading when no tab is reported", () => {
     acceptRemoteActivity(new Map([["far", { state: "rate_limited" as const, at: 5 }]]))
-    expect(glyph(taskRowStatus(rowStatusCell.get(), "far"))).toMatchObject({ glyph: "!", tone: "warning" })
+    const status = taskRowStatus(rowStatusCell.get(), "far")
+    expect(status).toMatchObject({ kind: "attention", reason: "rate_limited" })
+    expect(glyph(status)).toMatchObject({ glyph: "!", tone: "error" })
   })
 
   it("a local task keeps the daemon's snapshot whatever the relay says", () => {

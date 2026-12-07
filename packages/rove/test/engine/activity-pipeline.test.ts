@@ -26,7 +26,7 @@ function task(): Task {
   } as Task
 }
 
-function rowAfterClaudeHook(event: string, payload: Record<string, unknown>) {
+function rowAfterClaudeHook(event: string, payload: Record<string, unknown>, opts: { autoResumes?: boolean } = {}) {
   const verb = claudeVerbForHookEvent(event)
   if (!verb) throw new Error(`rove installs no hook for Claude event ${event}`)
   expect(isEngineActivityKind(verb)).toBe(true)
@@ -44,16 +44,20 @@ function rowAfterClaudeHook(event: string, payload: Record<string, unknown>) {
       ? tabStatus({
           activity: { state: activity.state, at: activity.at },
           ...(activity.state === "turn_complete" ? { pending: { state: "turn_complete", at: activity.at } } : {}),
+          ...(opts.autoResumes ? { autoResumes: true } : {}),
           viewed: false,
         })
       : undefined
-    return buildSidebarRowView({
-      task: task(),
+    return {
+      ...buildSidebarRowView({
+        task: task(),
+        status,
+        spinnerFrame: 0,
+        subtitleBudget: 80,
+        truncateBranch: (b) => b,
+      }),
       status,
-      spinnerFrame: 0,
-      subtitleBudget: 80,
-      truncateBranch: (b) => b,
-    })
+    }
   } finally {
     registry.close()
   }
@@ -75,17 +79,30 @@ describe("activity pipeline — vendor hook payload to sidebar badge", () => {
     expect(row.tone).toBe("primary")
   })
 
-  it("turn failed (rate limit): StopFailure error_type=rate_limit shows the attention badge, in AMBER", () => {
-    const row = rowAfterClaudeHook("StopFailure", { error_type: "rate_limit" })
-    expect(row.loading).toBe(false)
-    expect(row.stateGlyph).toBe("!")
-    expect(row.tone).toBe("warning")
-    expect(row.subtitleText).toBe("feature/sidebar")
+  it("turn failed (rate limit): StopFailure error_type=rate_limit shows error when unscheduled and paused when auto-resuming", () => {
+    const unscheduled = rowAfterClaudeHook("StopFailure", { error_type: "rate_limit" })
+    expect(unscheduled.loading).toBe(false)
+    expect(unscheduled.status?.reason).toBe("rate_limited")
+    expect(unscheduled.stateGlyph).toBe("!")
+    expect(unscheduled.tone).toBe("error")
+    expect(unscheduled.subtitleText).toBe("feature/sidebar")
+
+    const resuming = rowAfterClaudeHook("StopFailure", { error_type: "rate_limit" }, { autoResumes: true })
+    expect(resuming.loading).toBe(false)
+    expect(resuming.status?.reason).toBe("rate_limited")
+    expect(resuming.stateGlyph).toBe("◷")
+    expect(resuming.tone).toBe("textMuted")
+    expect(resuming.subtitleText).toBe("feature/sidebar")
   })
 
   it("turn failed (rate limit): the `error` field Claude Code 2.1 sends is read as a quota wall too", () => {
-    const row = rowAfterClaudeHook("StopFailure", { error: "rate_limit" })
-    expect(row.tone).toBe("warning")
+    const unscheduled = rowAfterClaudeHook("StopFailure", { error: "rate_limit" })
+    expect(unscheduled.status?.reason).toBe("rate_limited")
+    expect(unscheduled.tone).toBe("error")
+
+    const resuming = rowAfterClaudeHook("StopFailure", { error: "rate_limit" }, { autoResumes: true })
+    expect(resuming.stateGlyph).toBe("◷")
+    expect(resuming.tone).toBe("textMuted")
   })
 
   it("turn failed (other): unknown error_type shows the attention badge", () => {

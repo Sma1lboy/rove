@@ -26,10 +26,10 @@ status=needs-input             del=-        vendor=claude     | title=fix the si
 status=needs-input             del=queued   vendor=claude     | title=fix the sidebar  glyph=?   tone=warning     load=0 matz=0 sub=deleting
 status=needs-input             del=running  vendor=claude     | title=fix the sidebar  glyph=?   tone=warning     load=0 matz=0 sub=deleting
 status=needs-input             del=error    vendor=claude     | title=fix the sidebar  glyph=?   tone=warning     load=0 matz=0 sub=delete failed
-status=attention/rate_limited  del=-        vendor=claude     | title=fix the sidebar  glyph=!   tone=warning     load=0 matz=0 sub=feat/sidebar
-status=attention/rate_limited  del=queued   vendor=claude     | title=fix the sidebar  glyph=!   tone=warning     load=0 matz=0 sub=deleting
-status=attention/rate_limited  del=running  vendor=claude     | title=fix the sidebar  glyph=!   tone=warning     load=0 matz=0 sub=deleting
-status=attention/rate_limited  del=error    vendor=claude     | title=fix the sidebar  glyph=!   tone=warning     load=0 matz=0 sub=delete failed
+status=attention/rate_limited  del=-        vendor=claude     | title=fix the sidebar  glyph=!   tone=error       load=0 matz=0 sub=feat/sidebar
+status=attention/rate_limited  del=queued   vendor=claude     | title=fix the sidebar  glyph=!   tone=error       load=0 matz=0 sub=deleting
+status=attention/rate_limited  del=running  vendor=claude     | title=fix the sidebar  glyph=!   tone=error       load=0 matz=0 sub=deleting
+status=attention/rate_limited  del=error    vendor=claude     | title=fix the sidebar  glyph=!   tone=error       load=0 matz=0 sub=delete failed
 status=attention/error         del=-        vendor=claude     | title=fix the sidebar  glyph=!   tone=error       load=0 matz=0 sub=feat/sidebar
 status=attention/error         del=queued   vendor=claude     | title=fix the sidebar  glyph=!   tone=error       load=0 matz=0 sub=deleting
 status=attention/error         del=running  vendor=claude     | title=fix the sidebar  glyph=!   tone=error       load=0 matz=0 sub=deleting
@@ -72,7 +72,7 @@ mainBranch=main                    status=idle/turn_complete      | title=rove  
 mainBranch=main                    status=unseen                  | title=rove             glyph=●   tone=primary     load=0 matz=0 sub=main
 mainBranch=main                    status=running                 | title=rove             glyph=⠋   tone=primary     load=1 matz=0 sub=main
 mainBranch=main                    status=needs-input             | title=rove             glyph=?   tone=warning     load=0 matz=0 sub=main
-mainBranch=main                    status=attention/rate_limited  | title=rove             glyph=!   tone=warning     load=0 matz=0 sub=main
+mainBranch=main                    status=attention/rate_limited  | title=rove             glyph=!   tone=error       load=0 matz=0 sub=main
 mainBranch=main                    status=attention/error         | title=rove             glyph=!   tone=error       load=0 matz=0 sub=main
 mainBranch=main                    status=attention/dead          | title=rove             glyph=!   tone=error       load=0 matz=0 sub=main
 mainBranch=main                    status=attention/restored      | title=rove             glyph=!   tone=error       load=0 matz=0 sub=main
@@ -85,7 +85,7 @@ mainBranch=feat/long-running-branch status=idle/turn_complete      | title=rove 
 mainBranch=feat/long-running-branch status=unseen                  | title=rove             glyph=●   tone=primary     load=0 matz=0 sub=feat/long-running-branch
 mainBranch=feat/long-running-branch status=running                 | title=rove             glyph=⠋   tone=primary     load=1 matz=0 sub=feat/long-running-branch
 mainBranch=feat/long-running-branch status=needs-input             | title=rove             glyph=?   tone=warning     load=0 matz=0 sub=feat/long-running-branch
-mainBranch=feat/long-running-branch status=attention/rate_limited  | title=rove             glyph=!   tone=warning     load=0 matz=0 sub=feat/long-running-branch
+mainBranch=feat/long-running-branch status=attention/rate_limited  | title=rove             glyph=!   tone=error       load=0 matz=0 sub=feat/long-running-branch
 mainBranch=feat/long-running-branch status=attention/error         | title=rove             glyph=!   tone=error       load=0 matz=0 sub=feat/long-running-branch
 mainBranch=feat/long-running-branch status=attention/dead          | title=rove             glyph=!   tone=error       load=0 matz=0 sub=feat/long-running-branch
 mainBranch=feat/long-running-branch status=attention/restored      | title=rove             glyph=!   tone=error       load=0 matz=0 sub=feat/long-running-branch
@@ -98,7 +98,7 @@ mainBranch=-                       status=idle/turn_complete      | title=rove  
 mainBranch=-                       status=unseen                  | title=rove             glyph=●   tone=primary     load=0 matz=0 sub=—
 mainBranch=-                       status=running                 | title=rove             glyph=⠋   tone=primary     load=1 matz=0 sub=—
 mainBranch=-                       status=needs-input             | title=rove             glyph=?   tone=warning     load=0 matz=0 sub=—
-mainBranch=-                       status=attention/rate_limited  | title=rove             glyph=!   tone=warning     load=0 matz=0 sub=—
+mainBranch=-                       status=attention/rate_limited  | title=rove             glyph=!   tone=error       load=0 matz=0 sub=—
 mainBranch=-                       status=attention/error         | title=rove             glyph=!   tone=error       load=0 matz=0 sub=—
 mainBranch=-                       status=attention/dead          | title=rove             glyph=!   tone=error       load=0 matz=0 sub=—
 mainBranch=-                       status=attention/restored      | title=rove             glyph=!   tone=error       load=0 matz=0 sub=—
@@ -139,10 +139,10 @@ status=needs-input             frame=0    overlay: base=? after=? tone=warning  
 status=needs-input             frame=3    overlay: base=? after=? tone=warning     sub=feat/sidebar     frameReads=0 sameObject=1 sameAsDirect=1
 status=needs-input             frame=14   overlay: base=? after=? tone=warning     sub=feat/sidebar     frameReads=0 sameObject=1 sameAsDirect=1
 status=needs-input             frame=99   overlay: base=? after=? tone=warning     sub=feat/sidebar     frameReads=0 sameObject=1 sameAsDirect=1
-status=attention/rate_limited  frame=0    overlay: base=! after=! tone=warning     sub=feat/sidebar     frameReads=0 sameObject=1 sameAsDirect=1
-status=attention/rate_limited  frame=3    overlay: base=! after=! tone=warning     sub=feat/sidebar     frameReads=0 sameObject=1 sameAsDirect=1
-status=attention/rate_limited  frame=14   overlay: base=! after=! tone=warning     sub=feat/sidebar     frameReads=0 sameObject=1 sameAsDirect=1
-status=attention/rate_limited  frame=99   overlay: base=! after=! tone=warning     sub=feat/sidebar     frameReads=0 sameObject=1 sameAsDirect=1
+status=attention/rate_limited  frame=0    overlay: base=! after=! tone=error       sub=feat/sidebar     frameReads=0 sameObject=1 sameAsDirect=1
+status=attention/rate_limited  frame=3    overlay: base=! after=! tone=error       sub=feat/sidebar     frameReads=0 sameObject=1 sameAsDirect=1
+status=attention/rate_limited  frame=14   overlay: base=! after=! tone=error       sub=feat/sidebar     frameReads=0 sameObject=1 sameAsDirect=1
+status=attention/rate_limited  frame=99   overlay: base=! after=! tone=error       sub=feat/sidebar     frameReads=0 sameObject=1 sameAsDirect=1
 status=attention/error         frame=0    overlay: base=! after=! tone=error       sub=feat/sidebar     frameReads=0 sameObject=1 sameAsDirect=1
 status=attention/error         frame=3    overlay: base=! after=! tone=error       sub=feat/sidebar     frameReads=0 sameObject=1 sameAsDirect=1
 status=attention/error         frame=14   overlay: base=! after=! tone=error       sub=feat/sidebar     frameReads=0 sameObject=1 sameAsDirect=1
@@ -197,8 +197,8 @@ subagents=0    status=running                 branch=feat/sidebar  | title=fix t
 subagents=0    status=running                 branch=-             | title=fix the sidebar  glyph=⠋   tone=primary     load=1 matz=0 sub=—
 subagents=0    status=needs-input             branch=feat/sidebar  | title=fix the sidebar  glyph=?   tone=warning     load=0 matz=0 sub=feat/sidebar
 subagents=0    status=needs-input             branch=-             | title=fix the sidebar  glyph=?   tone=warning     load=0 matz=0 sub=—
-subagents=0    status=attention/rate_limited  branch=feat/sidebar  | title=fix the sidebar  glyph=!   tone=warning     load=0 matz=0 sub=feat/sidebar
-subagents=0    status=attention/rate_limited  branch=-             | title=fix the sidebar  glyph=!   tone=warning     load=0 matz=0 sub=—
+subagents=0    status=attention/rate_limited  branch=feat/sidebar  | title=fix the sidebar  glyph=!   tone=error       load=0 matz=0 sub=feat/sidebar
+subagents=0    status=attention/rate_limited  branch=-             | title=fix the sidebar  glyph=!   tone=error       load=0 matz=0 sub=—
 subagents=0    status=attention/error         branch=feat/sidebar  | title=fix the sidebar  glyph=!   tone=error       load=0 matz=0 sub=feat/sidebar
 subagents=0    status=attention/error         branch=-             | title=fix the sidebar  glyph=!   tone=error       load=0 matz=0 sub=—
 subagents=0    status=attention/dead          branch=feat/sidebar  | title=fix the sidebar  glyph=!   tone=error       load=0 matz=0 sub=feat/sidebar
@@ -223,8 +223,8 @@ subagents=1    status=running                 branch=feat/sidebar  | title=fix t
 subagents=1    status=running                 branch=-             | title=fix the sidebar  glyph=⠋   tone=primary     load=1 matz=0 sub=—
 subagents=1    status=needs-input             branch=feat/sidebar  | title=fix the sidebar  glyph=?   tone=warning     load=0 matz=0 sub=feat/sidebar
 subagents=1    status=needs-input             branch=-             | title=fix the sidebar  glyph=?   tone=warning     load=0 matz=0 sub=—
-subagents=1    status=attention/rate_limited  branch=feat/sidebar  | title=fix the sidebar  glyph=!   tone=warning     load=0 matz=0 sub=feat/sidebar
-subagents=1    status=attention/rate_limited  branch=-             | title=fix the sidebar  glyph=!   tone=warning     load=0 matz=0 sub=—
+subagents=1    status=attention/rate_limited  branch=feat/sidebar  | title=fix the sidebar  glyph=!   tone=error       load=0 matz=0 sub=feat/sidebar
+subagents=1    status=attention/rate_limited  branch=-             | title=fix the sidebar  glyph=!   tone=error       load=0 matz=0 sub=—
 subagents=1    status=attention/error         branch=feat/sidebar  | title=fix the sidebar  glyph=!   tone=error       load=0 matz=0 sub=feat/sidebar
 subagents=1    status=attention/error         branch=-             | title=fix the sidebar  glyph=!   tone=error       load=0 matz=0 sub=—
 subagents=1    status=attention/dead          branch=feat/sidebar  | title=fix the sidebar  glyph=!   tone=error       load=0 matz=0 sub=feat/sidebar
@@ -249,8 +249,8 @@ subagents=3    status=running                 branch=feat/sidebar  | title=fix t
 subagents=3    status=running                 branch=-             | title=fix the sidebar  glyph=⠋   tone=primary     load=1 matz=0 sub=—
 subagents=3    status=needs-input             branch=feat/sidebar  | title=fix the sidebar  glyph=?   tone=warning     load=0 matz=0 sub=feat/sidebar
 subagents=3    status=needs-input             branch=-             | title=fix the sidebar  glyph=?   tone=warning     load=0 matz=0 sub=—
-subagents=3    status=attention/rate_limited  branch=feat/sidebar  | title=fix the sidebar  glyph=!   tone=warning     load=0 matz=0 sub=feat/sidebar
-subagents=3    status=attention/rate_limited  branch=-             | title=fix the sidebar  glyph=!   tone=warning     load=0 matz=0 sub=—
+subagents=3    status=attention/rate_limited  branch=feat/sidebar  | title=fix the sidebar  glyph=!   tone=error       load=0 matz=0 sub=feat/sidebar
+subagents=3    status=attention/rate_limited  branch=-             | title=fix the sidebar  glyph=!   tone=error       load=0 matz=0 sub=—
 subagents=3    status=attention/error         branch=feat/sidebar  | title=fix the sidebar  glyph=!   tone=error       load=0 matz=0 sub=feat/sidebar
 subagents=3    status=attention/error         branch=-             | title=fix the sidebar  glyph=!   tone=error       load=0 matz=0 sub=—
 subagents=3    status=attention/dead          branch=feat/sidebar  | title=fix the sidebar  glyph=!   tone=error       load=0 matz=0 sub=feat/sidebar
@@ -275,8 +275,8 @@ subagents=12   status=running                 branch=feat/sidebar  | title=fix t
 subagents=12   status=running                 branch=-             | title=fix the sidebar  glyph=⠋   tone=primary     load=1 matz=0 sub=—
 subagents=12   status=needs-input             branch=feat/sidebar  | title=fix the sidebar  glyph=?   tone=warning     load=0 matz=0 sub=feat/sidebar
 subagents=12   status=needs-input             branch=-             | title=fix the sidebar  glyph=?   tone=warning     load=0 matz=0 sub=—
-subagents=12   status=attention/rate_limited  branch=feat/sidebar  | title=fix the sidebar  glyph=!   tone=warning     load=0 matz=0 sub=feat/sidebar
-subagents=12   status=attention/rate_limited  branch=-             | title=fix the sidebar  glyph=!   tone=warning     load=0 matz=0 sub=—
+subagents=12   status=attention/rate_limited  branch=feat/sidebar  | title=fix the sidebar  glyph=!   tone=error       load=0 matz=0 sub=feat/sidebar
+subagents=12   status=attention/rate_limited  branch=-             | title=fix the sidebar  glyph=!   tone=error       load=0 matz=0 sub=—
 subagents=12   status=attention/error         branch=feat/sidebar  | title=fix the sidebar  glyph=!   tone=error       load=0 matz=0 sub=feat/sidebar
 subagents=12   status=attention/error         branch=-             | title=fix the sidebar  glyph=!   tone=error       load=0 matz=0 sub=—
 subagents=12   status=attention/dead          branch=feat/sidebar  | title=fix the sidebar  glyph=!   tone=error       load=0 matz=0 sub=feat/sidebar
@@ -293,31 +293,31 @@ subagents=12   status=busy/deleting           branch=-             | title=fix t
 ## subtitle truncation budget
 budget=0    status=-                       | title=fix the sidebar  glyph=○   tone=textMuted   load=0 matz=0 sub=
 budget=0    status=running                 | title=fix the sidebar  glyph=⠋   tone=primary     load=1 matz=0 sub=
-budget=0    status=attention/rate_limited  | title=fix the sidebar  glyph=!   tone=warning     load=0 matz=0 sub=
+budget=0    status=attention/rate_limited  | title=fix the sidebar  glyph=!   tone=error       load=0 matz=0 sub=
 budget=0    status=attention/error         | title=fix the sidebar  glyph=!   tone=error       load=0 matz=0 sub=
 budget=1    status=-                       | title=fix the sidebar  glyph=○   tone=textMuted   load=0 matz=0 sub=…
 budget=1    status=running                 | title=fix the sidebar  glyph=⠋   tone=primary     load=1 matz=0 sub=…
-budget=1    status=attention/rate_limited  | title=fix the sidebar  glyph=!   tone=warning     load=0 matz=0 sub=…
+budget=1    status=attention/rate_limited  | title=fix the sidebar  glyph=!   tone=error       load=0 matz=0 sub=…
 budget=1    status=attention/error         | title=fix the sidebar  glyph=!   tone=error       load=0 matz=0 sub=…
 budget=4    status=-                       | title=fix the sidebar  glyph=○   tone=textMuted   load=0 matz=0 sub=fea…
 budget=4    status=running                 | title=fix the sidebar  glyph=⠋   tone=primary     load=1 matz=0 sub=fea…
-budget=4    status=attention/rate_limited  | title=fix the sidebar  glyph=!   tone=warning     load=0 matz=0 sub=fea…
+budget=4    status=attention/rate_limited  | title=fix the sidebar  glyph=!   tone=error       load=0 matz=0 sub=fea…
 budget=4    status=attention/error         | title=fix the sidebar  glyph=!   tone=error       load=0 matz=0 sub=fea…
 budget=8    status=-                       | title=fix the sidebar  glyph=○   tone=textMuted   load=0 matz=0 sub=feature…
 budget=8    status=running                 | title=fix the sidebar  glyph=⠋   tone=primary     load=1 matz=0 sub=feature…
-budget=8    status=attention/rate_limited  | title=fix the sidebar  glyph=!   tone=warning     load=0 matz=0 sub=feature…
+budget=8    status=attention/rate_limited  | title=fix the sidebar  glyph=!   tone=error       load=0 matz=0 sub=feature…
 budget=8    status=attention/error         | title=fix the sidebar  glyph=!   tone=error       load=0 matz=0 sub=feature…
 budget=16   status=-                       | title=fix the sidebar  glyph=○   tone=textMuted   load=0 matz=0 sub=feature/a-very-…
 budget=16   status=running                 | title=fix the sidebar  glyph=⠋   tone=primary     load=1 matz=0 sub=feature/a-very-…
-budget=16   status=attention/rate_limited  | title=fix the sidebar  glyph=!   tone=warning     load=0 matz=0 sub=feature/a-very-…
+budget=16   status=attention/rate_limited  | title=fix the sidebar  glyph=!   tone=error       load=0 matz=0 sub=feature/a-very-…
 budget=16   status=attention/error         | title=fix the sidebar  glyph=!   tone=error       load=0 matz=0 sub=feature/a-very-…
 budget=24   status=-                       | title=fix the sidebar  glyph=○   tone=textMuted   load=0 matz=0 sub=feature/a-very-long-bra…
 budget=24   status=running                 | title=fix the sidebar  glyph=⠋   tone=primary     load=1 matz=0 sub=feature/a-very-long-bra…
-budget=24   status=attention/rate_limited  | title=fix the sidebar  glyph=!   tone=warning     load=0 matz=0 sub=feature/a-very-long-bra…
+budget=24   status=attention/rate_limited  | title=fix the sidebar  glyph=!   tone=error       load=0 matz=0 sub=feature/a-very-long-bra…
 budget=24   status=attention/error         | title=fix the sidebar  glyph=!   tone=error       load=0 matz=0 sub=feature/a-very-long-bra…
 budget=40   status=-                       | title=fix the sidebar  glyph=○   tone=textMuted   load=0 matz=0 sub=feature/a-very-long-branch-name-indeed
 budget=40   status=running                 | title=fix the sidebar  glyph=⠋   tone=primary     load=1 matz=0 sub=feature/a-very-long-branch-name-indeed
-budget=40   status=attention/rate_limited  | title=fix the sidebar  glyph=!   tone=warning     load=0 matz=0 sub=feature/a-very-long-branch-name-indeed
+budget=40   status=attention/rate_limited  | title=fix the sidebar  glyph=!   tone=error       load=0 matz=0 sub=feature/a-very-long-branch-name-indeed
 budget=40   status=attention/error         | title=fix the sidebar  glyph=!   tone=error       load=0 matz=0 sub=feature/a-very-long-branch-name-indeed
 
 ## persisted TaskStatus x daemon row status — board status must not reach the row
@@ -327,7 +327,7 @@ status=backlog       row=idle/turn_complete         | title=fix the sidebar  gly
 status=backlog       row=unseen                     | title=fix the sidebar  glyph=●   tone=primary     load=0 matz=0 sub=feat/sidebar
 status=backlog       row=running                    | title=fix the sidebar  glyph=⠋   tone=primary     load=1 matz=0 sub=feat/sidebar
 status=backlog       row=needs-input                | title=fix the sidebar  glyph=?   tone=warning     load=0 matz=0 sub=feat/sidebar
-status=backlog       row=attention/rate_limited     | title=fix the sidebar  glyph=!   tone=warning     load=0 matz=0 sub=feat/sidebar
+status=backlog       row=attention/rate_limited     | title=fix the sidebar  glyph=!   tone=error       load=0 matz=0 sub=feat/sidebar
 status=backlog       row=attention/error            | title=fix the sidebar  glyph=!   tone=error       load=0 matz=0 sub=feat/sidebar
 status=backlog       row=attention/dead             | title=fix the sidebar  glyph=!   tone=error       load=0 matz=0 sub=feat/sidebar
 status=backlog       row=attention/restored         | title=fix the sidebar  glyph=!   tone=error       load=0 matz=0 sub=feat/sidebar
@@ -340,7 +340,7 @@ status=in_progress   row=idle/turn_complete         | title=fix the sidebar  gly
 status=in_progress   row=unseen                     | title=fix the sidebar  glyph=●   tone=primary     load=0 matz=0 sub=feat/sidebar
 status=in_progress   row=running                    | title=fix the sidebar  glyph=⠋   tone=primary     load=1 matz=0 sub=feat/sidebar
 status=in_progress   row=needs-input                | title=fix the sidebar  glyph=?   tone=warning     load=0 matz=0 sub=feat/sidebar
-status=in_progress   row=attention/rate_limited     | title=fix the sidebar  glyph=!   tone=warning     load=0 matz=0 sub=feat/sidebar
+status=in_progress   row=attention/rate_limited     | title=fix the sidebar  glyph=!   tone=error       load=0 matz=0 sub=feat/sidebar
 status=in_progress   row=attention/error            | title=fix the sidebar  glyph=!   tone=error       load=0 matz=0 sub=feat/sidebar
 status=in_progress   row=attention/dead             | title=fix the sidebar  glyph=!   tone=error       load=0 matz=0 sub=feat/sidebar
 status=in_progress   row=attention/restored         | title=fix the sidebar  glyph=!   tone=error       load=0 matz=0 sub=feat/sidebar
@@ -353,7 +353,7 @@ status=in_review     row=idle/turn_complete         | title=fix the sidebar  gly
 status=in_review     row=unseen                     | title=fix the sidebar  glyph=●   tone=primary     load=0 matz=0 sub=feat/sidebar
 status=in_review     row=running                    | title=fix the sidebar  glyph=⠋   tone=primary     load=1 matz=0 sub=feat/sidebar
 status=in_review     row=needs-input                | title=fix the sidebar  glyph=?   tone=warning     load=0 matz=0 sub=feat/sidebar
-status=in_review     row=attention/rate_limited     | title=fix the sidebar  glyph=!   tone=warning     load=0 matz=0 sub=feat/sidebar
+status=in_review     row=attention/rate_limited     | title=fix the sidebar  glyph=!   tone=error       load=0 matz=0 sub=feat/sidebar
 status=in_review     row=attention/error            | title=fix the sidebar  glyph=!   tone=error       load=0 matz=0 sub=feat/sidebar
 status=in_review     row=attention/dead             | title=fix the sidebar  glyph=!   tone=error       load=0 matz=0 sub=feat/sidebar
 status=in_review     row=attention/restored         | title=fix the sidebar  glyph=!   tone=error       load=0 matz=0 sub=feat/sidebar
@@ -366,7 +366,7 @@ status=done          row=idle/turn_complete         | title=fix the sidebar  gly
 status=done          row=unseen                     | title=fix the sidebar  glyph=●   tone=primary     load=0 matz=0 sub=feat/sidebar
 status=done          row=running                    | title=fix the sidebar  glyph=⠋   tone=primary     load=1 matz=0 sub=feat/sidebar
 status=done          row=needs-input                | title=fix the sidebar  glyph=?   tone=warning     load=0 matz=0 sub=feat/sidebar
-status=done          row=attention/rate_limited     | title=fix the sidebar  glyph=!   tone=warning     load=0 matz=0 sub=feat/sidebar
+status=done          row=attention/rate_limited     | title=fix the sidebar  glyph=!   tone=error       load=0 matz=0 sub=feat/sidebar
 status=done          row=attention/error            | title=fix the sidebar  glyph=!   tone=error       load=0 matz=0 sub=feat/sidebar
 status=done          row=attention/dead             | title=fix the sidebar  glyph=!   tone=error       load=0 matz=0 sub=feat/sidebar
 status=done          row=attention/restored         | title=fix the sidebar  glyph=!   tone=error       load=0 matz=0 sub=feat/sidebar
@@ -379,7 +379,7 @@ status=canceled      row=idle/turn_complete         | title=fix the sidebar  gly
 status=canceled      row=unseen                     | title=fix the sidebar  glyph=●   tone=primary     load=0 matz=0 sub=feat/sidebar
 status=canceled      row=running                    | title=fix the sidebar  glyph=⠋   tone=primary     load=1 matz=0 sub=feat/sidebar
 status=canceled      row=needs-input                | title=fix the sidebar  glyph=?   tone=warning     load=0 matz=0 sub=feat/sidebar
-status=canceled      row=attention/rate_limited     | title=fix the sidebar  glyph=!   tone=warning     load=0 matz=0 sub=feat/sidebar
+status=canceled      row=attention/rate_limited     | title=fix the sidebar  glyph=!   tone=error       load=0 matz=0 sub=feat/sidebar
 status=canceled      row=attention/error            | title=fix the sidebar  glyph=!   tone=error       load=0 matz=0 sub=feat/sidebar
 status=canceled      row=attention/dead             | title=fix the sidebar  glyph=!   tone=error       load=0 matz=0 sub=feat/sidebar
 status=canceled      row=attention/restored         | title=fix the sidebar  glyph=!   tone=error       load=0 matz=0 sub=feat/sidebar
@@ -392,7 +392,7 @@ status=error         row=idle/turn_complete         | title=fix the sidebar  gly
 status=error         row=unseen                     | title=fix the sidebar  glyph=●   tone=primary     load=0 matz=0 sub=feat/sidebar
 status=error         row=running                    | title=fix the sidebar  glyph=⠋   tone=primary     load=1 matz=0 sub=feat/sidebar
 status=error         row=needs-input                | title=fix the sidebar  glyph=?   tone=warning     load=0 matz=0 sub=feat/sidebar
-status=error         row=attention/rate_limited     | title=fix the sidebar  glyph=!   tone=warning     load=0 matz=0 sub=feat/sidebar
+status=error         row=attention/rate_limited     | title=fix the sidebar  glyph=!   tone=error       load=0 matz=0 sub=feat/sidebar
 status=error         row=attention/error            | title=fix the sidebar  glyph=!   tone=error       load=0 matz=0 sub=feat/sidebar
 status=error         row=attention/dead             | title=fix the sidebar  glyph=!   tone=error       load=0 matz=0 sub=feat/sidebar
 status=error         row=attention/restored         | title=fix the sidebar  glyph=!   tone=error       load=0 matz=0 sub=feat/sidebar
