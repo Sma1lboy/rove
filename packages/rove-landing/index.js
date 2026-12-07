@@ -299,9 +299,18 @@ var ROVE_I18N = (function () {
 
   var mq = document.getElementById('engineMarquee');
   if (mq && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
-    var copy = mq.firstElementChild.cloneNode(true);
+    var track = mq.firstElementChild;
+    var pin = document.createElement('ul');
+    pin.className = 'marquee-track marquee-pin';
+    pin.appendChild(track.firstElementChild);
+    var copy = track.cloneNode(true);
     copy.setAttribute('aria-hidden', 'true');
-    mq.appendChild(copy);
+    var view = document.createElement('div');
+    view.className = 'marquee-view';
+    view.appendChild(track);
+    view.appendChild(copy);
+    mq.appendChild(pin);
+    mq.appendChild(view);
     mq.classList.add('is-on');
   }
 
