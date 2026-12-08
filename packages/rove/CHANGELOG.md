@@ -1,5 +1,67 @@
 # Changelog
 
+## 0.9.329
+
+### Patch Changes
+
+- [#3129](https://github.com/Sma1lboy/rove/pull/3129) [`5094696`](https://github.com/Sma1lboy/rove/commit/50946965dc13cc0e6f9097a79dd5707e739b7254) **web** A built bot avatar's working laptop now sits centred with its back squarely toward you, hands hidden behind the lid. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3150](https://github.com/Sma1lboy/rove/pull/3150) [`b1b1c7a`](https://github.com/Sma1lboy/rove/commit/b1b1c7ab76ad4747b264fb25a7bfd1c4a9b0da7c) **web** Cards in the bot chat now span the full width of the reply, lining up with the text above and below; charts get taller and a diagram's small items spread over up to four columns. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3131](https://github.com/Sma1lboy/rove/pull/3131) [`20cc82b`](https://github.com/Sma1lboy/rove/commit/20cc82b1849b0dbd1ac57275c96a339efabb6e08) **web** Bots can show a chart inside the chat: a bot writes a `rove-chart` block of rows and Rove draws a line or bar chart that grows while the reply streams, with a switch to the same data as a table. The terminal and Copy show it as a table. Every bot gets a `chat-cards` skill that teaches the format. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3146](https://github.com/Sma1lboy/rove/pull/3146) [`9a0c854`](https://github.com/Sma1lboy/rove/commit/9a0c8549aeba4eef44daf728a6bea989b6b5196f) **web** A bot can show a layered diagram in the chat: boxes and groups of small items from top to bottom with arrows between them, drawn layer by layer as the reply streams. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3137](https://github.com/Sma1lboy/rove/pull/3137) [`65ad893`](https://github.com/Sma1lboy/rove/commit/65ad893c1d6c70e1d5bc14337d00aead542c3121) **web** Two more cards a bot can show in the chat: steps (a procedure one step at a time, or all at once) and a draft (text to send, with versions to switch between, Copy, and a Send button when its connector is connected, which asks the bot in the chat to send that version). — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3144](https://github.com/Sma1lboy/rove/pull/3144) [`7b2314c`](https://github.com/Sma1lboy/rove/commit/7b2314cd0ac5cb4a5c3a0b3e71c7e13e55c01f11) **web** A bot can show a small interactive widget in the chat: sliders and inputs with results and a chart that follow them, appearing block by block as the reply streams. It runs in a sandboxed frame with no network, and its button sends a message only when you press it. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3147](https://github.com/Sma1lboy/rove/pull/3147) [`374723e`](https://github.com/Sma1lboy/rove/commit/374723eaab390c218b6a786fa031fa2c61954c75) **web · tui** A bot named like a repository's directory (a bot called "Rove" beside a `rove` checkout) is no longer shown or picked as that workspace. On the web, search and Inbox label a bot's session "Bots", and the Sessions page, the new-session default folder and the Bots header no longer treat a bot's home as a project. In the terminal, bots sit under one "Bots" header, the workspace header keeps its directory name, and Kanban, Issues and the routine composer no longer list a bot's home. In WeChat, `status <name>` and `add <name>` resolve a name to the repository, never to a bot's home. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3145](https://github.com/Sma1lboy/rove/pull/3145) [`62ab9ee`](https://github.com/Sma1lboy/rove/commit/62ab9eee04c1390fc609e221fb0a4f7db5eb01c9) **web** A bot can ask where you are: a card in the chat with Allow and Don't allow. Allow reads your position once in the browser and sends it to the bot as a message you can read; nothing is read without your press, and nothing is stored. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3148](https://github.com/Sma1lboy/rove/pull/3148) [`0daa167`](https://github.com/Sma1lboy/rove/commit/0daa167b43cf63d6f77339c027f1b1f15da76e49) **web** In a bot chat only your own messages sit in a bubble. The bot's replies are plain text that uses the full width of the chat column, so long answers, tables and code blocks have room. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3149](https://github.com/Sma1lboy/rove/pull/3149) [`39b9f10`](https://github.com/Sma1lboy/rove/commit/39b9f10ca386100dac3add9b23100bc92092e9f1) **web** Chart cards in the chat no longer overlap their x-axis labels on a phone or with many points: only the labels that fit are drawn, first and last included. Hovering or tapping a chart shows that row's numbers. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3132](https://github.com/Sma1lboy/rove/pull/3132) [`cdd6907`](https://github.com/Sma1lboy/rove/commit/cdd69078344e48391662a24faaf1f3fe9b7cb9c9) **web** Scrolling in the Ghostty Worker terminal now applies sub-pixel offsets and renders the revealed top or bottom edge row inside the worker's own frame instead of shifting the canvas with main-thread CSS transforms, eliminating the one-row jump-and-snap jitter on row crossings. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3123](https://github.com/Sma1lboy/rove/pull/3123) [`1ed07aa`](https://github.com/Sma1lboy/rove/commit/1ed07aa9a8db4e75e294c01206592903fe38d24a) **tui** Long paths: Settings → Keybindings shows "(not created yet)" on its own line instead of splitting it, and the New session folder list shortens the middle of a long parent path so two folders with the same name stay distinguishable. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3122](https://github.com/Sma1lboy/rove/pull/3122) [`5ebf2f6`](https://github.com/Sma1lboy/rove/commit/5ebf2f6d64c3fe6c5e46c8abdf988581e45e6e99) **cli** Kimi Code's `config.toml` keeps one copy of Rove's hooks. When another tool rewrote the file, Rove stopped recognising its own block and added a new copy on every start; the next start now removes the extra copies. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3139](https://github.com/Sma1lboy/rove/pull/3139) [`9adb5a3`](https://github.com/Sma1lboy/rove/commit/9adb5a37f67e5aae0cfa43449897a7cae0e9c9ec) **web** An agent's 256-colour output keeps its hues in the terminal, in dark and light themes: Claude Code's logo, warnings and diff fills show as their own colours instead of washed-out ones. In a light theme dark blocks still turn light, and sessions that are already running follow a theme switch as before. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3133](https://github.com/Sma1lboy/rove/pull/3133) [`bb86d2a`](https://github.com/Sma1lboy/rove/commit/bb86d2a07cedc320260e401bd1a8bb01e3a8d701) **cli** A message from another session arrives as one message again. In a long-running bot or other headless session, `rove api send` could deliver the `[ROVE PEER]` header and the text as two messages, so the text looked like it came from you. Multi-line messages to ACP engines are no longer cut into one turn per line. A `send` to a session that is still running its repo init script now waits and delivers instead of reporting that the engine exited. A second Rove on the machine (a source checkout, another version) no longer changes which `rove` a running session's commands use, so the reply command in a message stops pointing at a checkout that may be deleted. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3140](https://github.com/Sma1lboy/rove/pull/3140) [`1040185`](https://github.com/Sma1lboy/rove/commit/10401856b46d433298a11c8a7bdd8200ea2b8cb3) **web · tui · daemon** When a direct sign-in account and a Magpie pool account are deduplicated by email, the kept account now records its secondary source (`also`) so quota cards tag accounts present in both (e.g. `signed in · Magpie`), and the quota popover's `Open usage` action is now a pinned full-width button at the bottom. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3138](https://github.com/Sma1lboy/rove/pull/3138) [`55a4083`](https://github.com/Sma1lboy/rove/commit/55a4083168391f69fe5e7d2cc023c10a65a4811a) **web · tui · daemon** Direct sign-in quota accounts now carry their subscription plan (`ultra`, `max`, `pro`, etc.) from Claude/Codex account metadata and inherit it from matching Magpie pool entries during merge, so the `in use · signed in` account shows its plan alongside the other accounts. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3134](https://github.com/Sma1lboy/rove/pull/3134) [`23dd5cd`](https://github.com/Sma1lboy/rove/commit/23dd5cdb4d33694e29a3aabb46036d495513e9e1) **web** Each account in the quota popover now sits in its own rounded card with `in use` highlighted, and reset-time deduplication absorbs sub-minute timestamp jitter (such as `17:00` vs `16:59`) so shared resets do not appear twice. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3142](https://github.com/Sma1lboy/rove/pull/3142) [`93fbbdb`](https://github.com/Sma1lboy/rove/commit/93fbbdba3da230e3d11462c94c0c65d1fee8e189) **web** Remove the extra divider line above the quota popover's `Open usage` button, align its horizontal inset with the account cards, and apply the blur filter on the truncated account name so its ellipsis blurs cleanly too. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3130](https://github.com/Sma1lboy/rove/pull/3130) [`0411a3b`](https://github.com/Sma1lboy/rove/commit/0411a3b7949802bd54c71ec1f4766c1a88e0e25d) **web** The sidebar's `[ rove ]` row sits closer to the fold and back/forward buttons above it; the gap between them was wider than the gap between the rows below. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3141](https://github.com/Sma1lboy/rove/pull/3141) [`41ddc5b`](https://github.com/Sma1lboy/rove/commit/41ddc5b826f7ace7a6908d8c1f995679aae776a4) **web** A workspace header in the sidebar shows the local directory name again when a bot's home folder has the same name as the repository's directory (a bot called "Rove" turned `rove` into `sma1lboy/rove`). Issues, Kanban and Routines no longer count a bot's folder as a project. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3120](https://github.com/Sma1lboy/rove/pull/3120) [`80854e6`](https://github.com/Sma1lboy/rove/commit/80854e63f0ba06f3d30f4a4eb0403b3677d05e52) **tui** Settings → Engines keeps the cursor on the row you picked when the engine check finishes and uninstalled engines drop out of the list. It used to stay on the same line number, so Enter could land on a different button. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3143](https://github.com/Sma1lboy/rove/pull/3143) [`9179460`](https://github.com/Sma1lboy/rove/commit/91794600dd0606d4b9643a6beec4c0b3a2656264) **cli** A message from another session could still reach a long-running session as two messages when a second, older Rove was installed on the machine: the sender's `rove` was the shared `~/.rove/bin/rove`, which the older install kept pointing at itself. The daemon now keeps that script on its own install. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3128](https://github.com/Sma1lboy/rove/pull/3128) [`b8e7d68`](https://github.com/Sma1lboy/rove/commit/b8e7d68b36f95ba659b9cab40783abe6aa0f0a9e) **web** The chat's `/` command list also finds a command by a word in its description, so typing `/pull` finds the command that reviews pull requests even when its name doesn't say so. Name matches still come first. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3125](https://github.com/Sma1lboy/rove/pull/3125) [`3f15d12`](https://github.com/Sma1lboy/rove/commit/3f15d12858160599e0af1d81f1bd60134e8c37aa) **web** Dictation on this Mac can run Cohere Transcribe 2 instead of Whisper large-v3: pick it in Settings → Voice. It answers a take in about 0.2 s instead of 1.4 s. Uninstalling a model, or installing the other one, now frees its disk space. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3126](https://github.com/Sma1lboy/rove/pull/3126) [`d8a868e`](https://github.com/Sma1lboy/rove/commit/d8a868e8ac53aeaf1ecb22497e887f9a492855ad) **web** On a phone, New session keeps attached image thumbnails and the Send bar on screen after the soft keyboard opens and the prompt grows, instead of overflowing the clipped pane. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3136](https://github.com/Sma1lboy/rove/pull/3136) [`fc8e3af`](https://github.com/Sma1lboy/rove/commit/fc8e3af5cf0925ba3b3d59fe9b1a2e217729c4ac) **web** Child sessions can no longer be grouped into a named session group, since they are already nested under their parent session; reparenting a manually grouped session under a parent also clears its manual group. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3127](https://github.com/Sma1lboy/rove/pull/3127) [`682d793`](https://github.com/Sma1lboy/rove/commit/682d7930051abcdebdbc4620aeec80e305e392da) **web** Right-click a session group's name and "Ungroup" takes every session out of it. "Remove from group" also works on several picked sessions at once. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3124](https://github.com/Sma1lboy/rove/pull/3124) [`e09ada1`](https://github.com/Sma1lboy/rove/commit/e09ada1c791f9d1815f9d51af3ebeafddad60f05) **web · tui · cli** Chinese copy and line breaks: full-width punctuation, translated Bot/worktree labels, a readable "waiting on you" count, table words that no longer split on phones, and "not created yet" on its own line under the keybindings path. — [@Sma1lboy](https://github.com/Sma1lboy)
+
 ## 0.9.328
 
 ### Patch Changes

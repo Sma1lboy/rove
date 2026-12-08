@@ -1,6 +1,6 @@
 {
   "name": "@sma1lboy/rove-api",
-  "version": "0.0.19",
+  "version": "0.0.20",
   "description": "Rove's CLI API handlers, verb definitions, and hooks shared by the CLI, web bridge, and chat connectors.",
   "type": "module",
   "packageManager": "bun@1.3.13",

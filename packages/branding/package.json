@@ -1,6 +1,6 @@
 {
   "name": "rove-branding",
-  "version": "0.0.19",
+  "version": "0.0.20",
   "private": true,
   "description": "Animated logo concepts for Rove (Remotion). Source lives here; rendered outputs land in ../../docs/assets/brand/ and are committed.",
   "scripts": {
