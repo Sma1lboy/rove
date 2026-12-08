@@ -36,25 +36,25 @@ Set in App Store Connect on 2026-11-28. "Rove Mobile" and "Rove" are taken by ot
 
 ### Promotional text (limit: 170)
 
-- **English (164 / 170):**
+- **English (150 / 170):**
   ```text
-  Away from your desk while coding agents run? Open your computer's Rove sessions on iPhone to read code changes, answer questions, or start a new task—no VPN needed.
+  Away from your desk while coding agents run? Open your computer's Rove sessions on iPhone to read code changes, answer questions, or start a new task.
   ```
-- **Simplified Chinese (75 / 170):**
+- **Simplified Chinese (67 / 170):**
   ```text
-  离开电脑时编程助手还在干活？在 iPhone 上直接查看进度、逐行看代码改动、回复提问或新建任务。扫个二维码就能连，不用配 VPN，也内置免电脑演示。
+  离开电脑时编程助手还在干活？在 iPhone 上直接查看进度、逐行看代码改动、回复提问或新建任务。扫个二维码就能连，也内置免电脑演示。
   ```
 
 ### Description (limit: 4000)
 
-- **English (2435 / 4000):**
+- **English (2400 / 4000):**
   ```text
   You started a few coding tasks on your computer and stepped away from your desk. An agent finishes a fix, or stops to ask before running a command. With Rove, you open that session on your iPhone, read what changed line by line, answer the question, or start another task—without walking back to your computer.
 
   Rove is a free, open-source tool you run on your own computer (macOS, Linux, or Windows) to run many AI coding agents—such as Claude Code and Codex—at the same time. This app is its iPhone companion. It pairs with your computer and opens your Rove workspace full screen.
 
   PAIR IN SECONDS, USE AWAY FROM HOME
-  Run rove --web on your computer, open Settings → Connectors → Phone, and scan the QR code with this app—or paste the pairing link. You can connect over your local Wi-Fi, Tailscale, your own tunnel, or Rove's optional hosted relay. The relay is end-to-end encrypted so your code and messages stay between your phone and your computer, with no VPN to install.
+  Run rove --web on your computer, open Settings → Connectors → Phone, and scan the QR code with this app—or paste the pairing link. You can connect over your local Wi-Fi, your own tunnel, or Rove's optional hosted relay. The relay is end-to-end encrypted so your code and messages stay between your phone and your computer.
 
   WHAT YOU CAN DO FROM YOUR PHONE
   - See every running session across your projects in one list, including which agents finished or are waiting for your reply.
@@ -77,14 +77,14 @@ Set in App Store Connect on 2026-11-28. "Rove Mobile" and "Rove" are taken by ot
   To connect to real sessions, install the free, open-source Rove app on your computer (rove.run) and run rove --web. Want to look around first? Launch the app and tap "try a demo"—no computer needed.
   ```
 
-- **Simplified Chinese (954 / 4000):**
+- **Simplified Chinese (935 / 4000):**
   ```text
   你在电脑上同时跑了几个编程任务，临时离开了工位。某个助手改完了代码，或者停下来等你确认一条命令。打开 Rove，就能在 iPhone 上直接看到它刚做了什么、逐行查看代码改动、回复它的提问，或者顺手再开一个新任务，不用跑回电脑前。
 
   Rove 是一款运行在你自己电脑上（macOS、Linux、Windows）的免费开源工具，可以同时运行 Claude Code、Codex 等多个 AI 编程助手。这个 App 是它的 iPhone 客户端，与你的电脑配对后全屏打开你电脑上的 Rove 工作区。
 
   扫码即连，出门也能用
-  在电脑上运行 rove --web，打开「设置 → 连接器 → 其他设备」显示二维码，用这个 App 扫一下（或直接粘贴链接），再在电脑上点允许就能连上。你可以在局域网、Tailscale、自建隧道下使用，也可以直接走 Rove 提供的可选托管中继——全程端到端加密，代码和对话只在你的手机和电脑之间传输，不用装 VPN，也不用折腾端口转发。
+  在电脑上运行 rove --web，打开「设置 → 连接器 → 其他设备」显示二维码，用这个 App 扫一下（或直接粘贴链接），再在电脑上点允许就能连上。你可以在局域网或自建隧道下使用，也可以直接走 Rove 提供的可选托管中继——全程端到端加密，代码和对话只在你的手机和电脑之间传输，不用折腾端口转发。
 
   在手机上能做什么
   - 在一个列表里查看各个项目正在跑的会话，一眼看出哪个助手已完成、哪个正在等你回复。
