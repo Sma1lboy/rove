@@ -53,7 +53,7 @@ export const CHAT_ROW_FOLD = "fold-ease [&[open]>summary_[data-fold-chevron]]:ro
 export const chatRowSummary = (fit: boolean): string =>
   `${CHAT_ROW} -ml-1.5 ${fit ? "w-fit max-w-full" : "-mr-1.5"} cursor-pointer list-none rounded-sm px-1.5 transition-colors duration-140 select-none hover:bg-hover hover:text-ink active:bg-inset focus-visible:outline focus-visible:outline-1 focus-visible:outline-focus motion-reduce:transition-none [&::-webkit-details-marker]:hidden`
 export const CHAT_ROW_WHEN = "flex-none text-subtle tabular-nums"
-export const CHAT_TOOL_NAME = "flex-none text-muted"
+export const CHAT_TOOL_NAME = "min-w-0 truncate text-muted"
 export const CHAT_TOOL_TEXT = "min-w-0 flex-1 truncate"
 export const CHAT_TOOL_TEXT_RUNNING = `${CHAT_TOOL_TEXT} bg-[linear-gradient(90deg,var(--muted)_0%,var(--muted)_35%,var(--ink)_50%,var(--muted)_65%,var(--muted)_100%)] bg-size-[300%_100%] bg-clip-text text-transparent motion-safe:animate-shimmer motion-reduce:text-muted`
 export const CHAT_TOOL_FAILED = "flex-none text-error"
