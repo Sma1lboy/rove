@@ -1,11 +1,13 @@
-import { type ReactNode, createContext, useContext } from "react"
+import { type ReactNode, createContext, useContext, useEffect, useState } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
 import { BotAvatar } from "./bot-avatar.tsx"
 import { isBot } from "./bots.ts"
+import { headlessLive, liveKey } from "./headless-live.ts"
 import { t } from "./i18n/index.ts"
 import { MarkdownView } from "./markdown-view.tsx"
 import type { AppModel } from "./model.ts"
 import { ownFileBrief, roveApiBrief } from "./rove-api-brief.ts"
+import { useEngineTab } from "./screen-chat.ts"
 import { useStore } from "./store.ts"
 import type { Entry, Notice, ToolLine } from "./transcript-data.ts"
 import { BOT_AVATAR_ROW, BOT_LINE, BOT_LINE_TEXT, BOT_MADE } from "./ui/bot.ts"
@@ -69,8 +71,27 @@ interface MadeBots {
 }
 const Bots = createContext<MadeBots>({ find: () => undefined, open: () => {} })
 
-export function TaskTitlesFrom({ model, children }: { model: AppModel; children: ReactNode }) {
+const RunningOutput = createContext("")
+
+function Elapsed({ since }: { since: number }) {
+  const [now, setNow] = useState(Date.now)
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 1000)
+    return () => clearInterval(timer)
+  }, [])
+  const secs = Math.max(1, Math.floor((now - since) / 1000))
+  return (
+    <span className={s.CHAT_ROW_WHEN} data-tp-part="tool-time">
+      {secs < 60 ? `${secs}s` : duration(secs * 1000)}
+    </span>
+  )
+}
+
+export function TaskTitlesFrom(props: { model: AppModel; taskId?: string; children: ReactNode }) {
+  const { model, children } = props
   const rows = useStore(model.tasks)
+  const tab = useEngineTab(model, props.taskId ?? "")
+  const output = useStore(headlessLive)[liveKey(props.taskId ?? "", tab ?? "")]?.output ?? ""
   const bots: MadeBots = {
     find: ({ name, id }) => {
       const all = (rows?.tasks ?? []).filter(isBot)
@@ -81,7 +102,9 @@ export function TaskTitlesFrom({ model, children }: { model: AppModel; children:
   }
   return (
     <TaskTitles.Provider value={(id) => rows?.tasks.find((row) => row.id === id)?.label}>
-      <Bots.Provider value={bots}>{children}</Bots.Provider>
+      <Bots.Provider value={bots}>
+        <RunningOutput.Provider value={output}>{children}</RunningOutput.Provider>
+      </Bots.Provider>
     </TaskTitles.Provider>
   )
 }
@@ -171,6 +194,7 @@ export function ToolRow(props: {
   failed: boolean
   output?: string
   ran?: number
+  began?: number
   running?: boolean
   show: TranscriptShow
   className?: string
@@ -185,7 +209,9 @@ export function ToolRow(props: {
       : props.tool
   const { show } = props
   const edit = show.edits ? editSides(tool.input) : null
-  const tail = show.output && props.output ? props.output.trimEnd().split("\n") : null
+  const sharedByRunningCalls = useContext(RunningOutput)
+  const output = props.output ?? (props.running ? sharedByRunningCalls : "")
+  const tail = (show.output || props.running) && output ? output.trimEnd().split("\n") : null
   const line: ReactNode = (
     <>
       <span key="name" className={s.CHAT_TOOL_NAME} data-tp-part="tool-name">
@@ -194,6 +220,7 @@ export function ToolRow(props: {
       <span key="text" className={props.running ? s.CHAT_TOOL_TEXT_RUNNING : s.CHAT_TOOL_TEXT} data-tp-part="tool-arg">
         {tool.summary}
       </span>
+      {props.running && props.began ? <Elapsed key="elapsed" since={props.began} /> : null}
       {show.duration && props.ran !== undefined && (
         <span key="ran" className={s.CHAT_ROW_WHEN} data-tp-part="tool-time">
           {duration(props.ran)}
@@ -253,6 +280,7 @@ export function ToolRow(props: {
               </span>
             )}
             {tail.slice(-OUTPUT_LINES).join("\n")}
+            {props.running && "\n".repeat(Math.max(0, OUTPUT_LINES - tail.length))}
           </pre>
         )}
       </ChatFoldRow>

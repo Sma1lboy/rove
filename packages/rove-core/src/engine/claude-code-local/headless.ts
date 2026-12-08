@@ -9,6 +9,7 @@ import {
   toolLabel,
 } from "../headless/live.ts"
 import { findClaudeBinary } from "./binary.ts"
+import { findRunningCommandOutputFile, readFileTail } from "./task-output.ts"
 
 export interface ClaudeHeadlessArgs {
   readonly resume?: string
@@ -29,6 +30,7 @@ const VALUE_FLAGS = new Set([
   "--permission-mode",
   "--settings",
 ])
+const OUTPUT_POLL_MS = 1000
 const isMode = (value: string | undefined): value is HeadlessMode => HEADLESS_MODES.includes(value as HeadlessMode)
 
 export function parseClaudeHeadlessArgs(argv: readonly string[]): ClaudeHeadlessArgs {
@@ -72,6 +74,9 @@ type SdkMessage = {
   permissionMode?: HeadlessMode
   model?: string
   session_id?: string
+  task_id?: string
+  task_type?: string
+  is_backgrounded?: boolean
   event?: { type: string; delta?: { type: string; text?: string } }
   message?: { content?: unknown; model?: string }
   is_error?: boolean
@@ -272,10 +277,34 @@ export const runClaudeHeadless: HeadlessRunner = async (argv, host) => {
     if (timer) clearTimeout(timer)
   }
 
+  let watch: ReturnType<typeof setInterval> | null = null
+  const unwatch = (): void => {
+    if (watch) clearInterval(watch)
+    watch = null
+  }
+  const watchLatestCommandOutput = (sessionId: string, taskId: string): void => {
+    unwatch()
+    let path: string | null = null
+    watch = setInterval(() => {
+      path ??= findRunningCommandOutputFile(sessionId, taskId)
+      const tail = path && readFileTail(path)
+      if (tail) host.output(tail)
+    }, OUTPUT_POLL_MS)
+  }
+
   const read = async (): Promise<void> => {
     for await (const message of session) {
       const m = message as SdkMessage
       if (m.type === "system") {
+        if (
+          m.subtype === "task_started" &&
+          m.task_type === "local_bash" &&
+          !m.is_backgrounded &&
+          m.session_id &&
+          m.task_id
+        )
+          watchLatestCommandOutput(m.session_id, m.task_id)
+        else if (m.subtype === "task_notification") unwatch()
         const model = handleClaudeSystemMessage(m, host)
         if (model) currentModel = model
         continue
@@ -304,8 +333,12 @@ export const runClaudeHeadless: HeadlessRunner = async (argv, host) => {
         }
       } else if (m.type === "user") {
         const parts: unknown = m.message?.content
-        if (Array.isArray(parts) && parts.some((part) => part?.type === "tool_result")) host.tool(null)
+        if (Array.isArray(parts) && parts.some((part) => part?.type === "tool_result")) {
+          unwatch()
+          host.tool(null)
+        }
       } else if (m.type === "result") {
+        unwatch()
         const rawErr = m.is_error ? m.errors?.join("\n") || m.result || m.subtype || "failed" : undefined
         const err =
           rawErr && unrecognizedModel && rawErr === "Prompt is too long"
@@ -337,6 +370,7 @@ export const runClaudeHeadless: HeadlessRunner = async (argv, host) => {
     },
     close: () => {
       closed = true
+      unwatch()
       wake?.()
     },
   }
