@@ -9,6 +9,7 @@ Object.defineProperty(globalThis, "window", { configurable: true, writable: true
 const { dismissTaskToasts, toast, toasts } = await import("../src/ui.ts")
 
 test("a task that re-enters an error while its card is up shows one card, not a stack", () => {
+  toasts.set([])
   toast("✕ daily-digest", "error")
   toast("✕ daily-digest", "error")
   toast("✕ other task", "error")

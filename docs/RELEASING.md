@@ -100,7 +100,7 @@ Three npm dist-tags of `@sma1lboy/rove`:
 | Channel | dist-tag | Published | Version | Gate before publish |
 |---|---|---|---|---|
 | **stable** | `latest` | by hand only: `changesets.yml` / `scripts/release.sh` | `X.Y.Z` (tagged, `chore: release` commit) | the FULL `ci.yml` suite (behavior, render, visual, cross-OS), then `release.yml` re-runs its gates from the tag |
-| **next** | `next` | automatically on every push to `main` that changes the package ([`next.yml`](../.github/workflows/next.yml)) | `X.Y.(Z+1)-next.<run number>` | the fast tier only: lint, typecheck, unit tests, build (what `bun run pre-pr` runs) |
+| **next** | `next` | automatically on every push to `main` that changes the package ([`next.yml`](../.github/workflows/next.yml)) | `X.Y.(Z+1)-next.<run number>` | the fast tier only: lint, typecheck, package and unit tests, build |
 | **nightly** | `nightly` | 09:00 UTC daily, if `main` moved ([`nightly.yml`](../.github/workflows/nightly.yml)) | `X.Y.(Z+1)-nightly.<date>` | behavior + render + visual, then lint/typecheck/unit/build |
 
 ```mermaid

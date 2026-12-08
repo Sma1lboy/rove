@@ -32,12 +32,12 @@ opentui boxes are Yoga flexbox. Default to flex flow (`flexGrow`/`flexShrink`/`f
 
 ## Before opening a PR
 
-Two layers guard `@sma1lboy/rove` unit and daemon socket tests before merge:
+Which suite runs where, and why some stay off PRs: [`test-gates.md`](./test-gates.md).
 
-- **Local (`bun run pre-pr` fast tier):** `scripts/pre-pr-rove-tests.mjs` runs `vitest related` over touched `@sma1lboy/rove` inputs (adding `ROVE_INCLUDE_SOCKET=1` with `--pool forks` when daemon paths change, mapping golden/fixture files to sibling tests, and falling back to full `test:fast` on test config or lockfile changes). PRs touching only `rove-web` UI, docs, or native apps skip it (+0 s); cached runs hit `pre-pr`'s content-hash cache.
-- **Cloud (`.github/workflows/unit-gate.yml`):** runs on every PR to `main`, including the owner's. Its `changes` job calls `scripts/pre-pr-rove-tests.mjs --github-output` (~10–15 s, no `bun install`). When `@sma1lboy/rove` inputs changed, it runs the exact suites `next.yml` runs (`unit-tests` in 4 shards + `daemon-tests` in 2 shards, in parallel); otherwise it skips them. The `unit-gate` job always reports one stable check status so it can be set as a Required Status Check on `main` without stalling unrelated PRs.
+- **Local (`bun run pre-pr` fast tier):** every cheap package suite (rove-harness, rove-web and the channel packages among them), the architecture guards, and `scripts/pre-pr-rove-tests.mjs`, which runs `vitest related` over touched `@sma1lboy/rove` inputs (adding `ROVE_INCLUDE_SOCKET=1` with `--pool forks` when daemon paths change, mapping golden/fixture files to sibling tests, and falling back to full `test:fast` on test config or lockfile changes). Cached runs hit `pre-pr`'s content-hash cache.
+- **Cloud (`.github/workflows/unit-gate.yml`):** runs on every PR to `main`, including the owner's. `package-tests` runs on all of them; the `@sma1lboy/rove` suites run when `scripts/pre-pr-rove-tests.mjs --github-output` finds their inputs changed. The `unit-gate` job always reports one stable check status so it can be set as a Required Status Check on `main` without stalling unrelated PRs.
 
-The rest of the full suite (`ci.yml`: `typecheck-and-test`, `behavior`, `render-track`, `visual-ground-truth`, cross-OS) stays a batch: it runs on `main` every two hours, before every release (`scripts/ci-run-for-sha.sh` dispatches it and waits), and on pull requests from anyone but the owner, along with `pr-gates.yml`. A red batch means one of the PRs merged since the last green one broke it; fix forward.
+`ci.yml` is a batch: it runs on `main` on a two-hour schedule (GitHub drops many ticks), before every release (`scripts/ci-run-for-sha.sh` dispatches it and waits), and on pull requests from anyone but the owner, along with `pr-gates.yml`. A red batch means one of the PRs merged since the last green one broke it; fix forward.
 
 The native app workflows (`ios.yml`, `android.yml`) skip the owner's PRs the same way, except a PR whose title starts with `[routine]`: the autopilot merges those on its own once every check passes, so they run the simulator and Gradle suites before landing. The prefix must be in the title when the PR opens; editing it in later starts nothing until the next push.
 

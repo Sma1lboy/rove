@@ -85,11 +85,13 @@ export function cloudUnitGateDecision(touched) {
   const hits = []
   for (const raw of touched) {
     const rel = toPosix(raw)
-    if (isExcludedTest(rel)) continue
+    if (rel.startsWith("packages/rove/test/render/")) continue
     if (
       CLOUD_GATE_FILES.has(rel) ||
       isFullTrigger(rel) ||
-      isRoveCodeInput(rel) ||
+      ROVE_EXACT_CODE_INPUTS.has(rel) ||
+      ROVE_CODE_PREFIXES.some((p) => rel.startsWith(p)) ||
+      rel.startsWith("packages/rove-harness/") ||
       rel === "docs/API-CONTRACT.md" ||
       rel.startsWith(".agents/skills/rove/")
     ) {

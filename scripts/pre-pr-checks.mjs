@@ -77,8 +77,8 @@ export function parseArgs(argv) {
   return opts
 }
 
-export const DEDICATED = new Set(["@sma1lboy/rove", "rove-harness"])
-export const ALWAYS = ["rove-bridge", "rove-weixin", "rove-lark"]
+export const DEDICATED = new Set(["@sma1lboy/rove"])
+export const ALWAYS = ["@sma1lboy/rove-client", "rove-bridge", "rove-harness", "rove-lark", "rove-web", "rove-weixin"]
 const SDK_BUILD_PREFIXES = ["bun --filter @sma1lboy/rove-mod-sdk build && ", "node scripts/ensure-sdk.mjs && "]
 
 export function missingChangeset(changedFiles, addedFiles) {

@@ -21,6 +21,7 @@
     "build": "bun --filter @sma1lboy/rove-mod-sdk build && bun --filter @sma1lboy/rove build",
     "typecheck": "node scripts/ensure-sdk.mjs && bun --filter @sma1lboy/rove-daemon --filter @sma1lboy/rove-core --filter @sma1lboy/rove-client --filter @sma1lboy/rove-api --filter @sma1lboy/rove --filter @sma1lboy/rove-mod-sdk --filter rove-bridge --filter rove-weixin --filter rove-lark --filter rove-web typecheck",
     "test": "bun --filter @sma1lboy/rove-mod-sdk build && bun --filter @sma1lboy/rove test && bun --filter @sma1lboy/rove-mod-sdk test && bun --filter rove-bridge test && bun --filter rove-weixin test && bun --filter rove-lark test && bun --filter rove-web test",
+    "test:packages": "bun --filter rove-harness --filter rove-web --filter rove-bridge --filter rove-weixin --filter rove-lark --filter @sma1lboy/rove-client --filter @sma1lboy/rove-mod-sdk --filter rove-relay --filter @sma1lboy/rove-landing --filter promo-kit test",
     "test:behavior": "bun --filter @sma1lboy/rove test:behavior",
     "visual": "bun --filter rove-harness visual",
     "visual:serve": "bun --filter rove-harness visual:serve",

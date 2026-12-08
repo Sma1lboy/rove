@@ -44,14 +44,10 @@ export async function pool(jobs, size) {
 
 export const WINDOWS_HARNESS = ["test/pty-session-lifecycle.test.ts", "test/pty-sidecar-shutdown.test.mjs"]
 
-export function buildHeavyJobs({ root, touched, manifests, job, bun, harnessJob, packageTestJob, bashPath }) {
+export function buildHeavyJobs({ root, touched, manifests, job, bun, packageTestJob, bashPath }) {
   const rove = join(root, "packages", "rove")
   const harness = join(root, "packages", "rove-harness")
   const areas = touchedAreas(touched)
-  const harnessTests =
-    process.platform === "win32"
-      ? WINDOWS_HARNESS
-      : ["test/pty-session-lifecycle.test.ts", "test/pty-tree-lifecycle.test.mjs", "test/pty-sidecar-shutdown.test.mjs"]
   const renderArgs = process.platform === "linux" ? ["--platform=linux"] : []
   const renderShards = [1, 2, 3, 4].map((i) =>
     job(`render track ${i}/4`, [
@@ -105,7 +101,6 @@ export function buildHeavyJobs({ root, touched, manifests, job, bun, harnessJob,
         ),
       ]),
     ),
-    harnessJob(harnessTests),
     job("visual ground truth", [
       bun(["x", "playwright", "install", "chromium"], harness),
       bun(["run", "visual"], harness),
