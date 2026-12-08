@@ -1,7 +1,6 @@
 import {
   IconBrandGithub,
   IconBrandWechat,
-  IconClock,
   IconCpu,
   IconFeather,
   IconPencil,
@@ -25,6 +24,7 @@ import type { RoutinesReply } from "./routines-data.ts"
 import { isRoveApiCommand, liveToolBrief } from "./rove-api-brief.ts"
 import { createStore, useStore } from "./store.ts"
 import { dialog, toast } from "./ui.ts"
+import { BotSection } from "./ui/bot-section.tsx"
 import {
   BOT_AVATAR_HERO,
   BOT_CONNS,
@@ -41,7 +41,6 @@ import {
   BOT_FILE_EDIT,
   BOT_FILE_NAME,
   BOT_FILE_TOP,
-  BOT_HEAD,
   BOT_HERO,
   BOT_LINE,
   BOT_LINE_META,
@@ -49,8 +48,8 @@ import {
   BOT_NAME,
   BOT_PANEL,
   BOT_RUNTIME,
-  BOT_SECTION,
   BOT_STATE,
+  BOT_STATE_LEAD,
   BOT_WHEN,
   botConn,
 } from "./ui/bot.ts"
@@ -358,7 +357,9 @@ export function BotPanel({ model, task }: { model: AppModel; task: TaskRow }) {
         <div className="min-w-0">
           <h2 className={BOT_NAME}>{task.label}</h2>
           <div className={BOT_STATE}>
-            <StatusGlyph status={task.rowStatus} />
+            <span className={BOT_STATE_LEAD}>
+              <StatusGlyph status={task.rowStatus} />
+            </span>
             {t(`bots.${state}`)}
           </div>
           {runtime.summary && (
@@ -372,15 +373,11 @@ export function BotPanel({ model, task }: { model: AppModel; task: TaskRow }) {
         </div>
       </header>
       {gates.length > 0 && (
-        <section className={BOT_SECTION}>
-          <h3 className={BOT_HEAD}>
-            {t("bots.needsYou")} <span className={BOT_COUNT}>{gates.length}</span>
-          </h3>
+        <BotSection title={t("bots.needsYou")} trailing={<span className={BOT_COUNT}>{gates.length}</span>}>
           <GateAsks model={model} gates={gates} />
-        </section>
+        </BotSection>
       )}
-      <section className={BOT_SECTION}>
-        <h3 className={BOT_HEAD}>{t("bots.doing")}</h3>
+      <BotSection title={t("bots.doing")}>
         {working && (
           <div className={BOT_LINE}>
             <StatusGlyph status={task.rowStatus?.kind === "running" ? task.rowStatus : RUNNING_STATUS} />
@@ -399,11 +396,8 @@ export function BotPanel({ model, task }: { model: AppModel; task: TaskRow }) {
             {row.pr && <span className={BOT_LINE_META}>#{row.pr.number}</span>}
           </Button>
         ))}
-      </section>
-      <section className={BOT_SECTION}>
-        <h3 className={BOT_HEAD} aria-label={t("bots.next")} title={t("bots.next")}>
-          <IconClock className={BOT_CONN_ICON} aria-hidden="true" />
-        </h3>
+      </BotSection>
+      <BotSection title={t("bots.next")}>
         {next.length === 0 && <p className={BOT_EMPTY}>{t("bots.nextEmpty")}</p>}
         {next.map((routine) => (
           <div key={routine.id} className={BOT_LINE}>
@@ -422,9 +416,8 @@ export function BotPanel({ model, task }: { model: AppModel; task: TaskRow }) {
             />
           </div>
         ))}
-      </section>
-      <section className={chat && hub ? BOT_SECTION : "hidden"}>
-        <h3 className={BOT_HEAD}>{t("bots.connectors")}</h3>
+      </BotSection>
+      <BotSection title={t("bots.connectors")} hidden={!(chat && hub)}>
         <div className={BOT_CONNS}>
           {conns.map((conn) => {
             const ConnIcon = CONN_ICON[conn.id]
@@ -463,10 +456,9 @@ export function BotPanel({ model, task }: { model: AppModel; task: TaskRow }) {
             )
           })}
         </div>
-      </section>
+      </BotSection>
       {files?.files && (
-        <section className={BOT_SECTION}>
-          <h3 className={BOT_HEAD}>{t("bots.files")}</h3>
+        <BotSection title={t("bots.files")}>
           {FILES.map((name) => (
             <BotFile
               key={name}
@@ -477,7 +469,7 @@ export function BotPanel({ model, task }: { model: AppModel; task: TaskRow }) {
               busy={working}
             />
           ))}
-        </section>
+        </BotSection>
       )}
     </div>
   )

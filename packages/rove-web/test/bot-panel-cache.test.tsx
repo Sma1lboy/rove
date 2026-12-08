@@ -119,6 +119,15 @@ test("Working on shows plain-word action and active dispatched workers, and empt
       <BotPanel model={idleEmptyModel} task={{ ...bot, rowStatus: { kind: "idle", since: 0 } }} />,
     )
     expect(idleEmptyHtml).toContain("Nothing running.")
+    expect(idleEmptyHtml).toContain(">Working on</h3>")
+    expect(idleEmptyHtml).toContain(">Routines</h3>")
+    expect(idleEmptyHtml).not.toContain("tabler-icon-clock")
+    locale.set("zh")
+    const zhHtml = renderToStaticMarkup(
+      <BotPanel model={idleEmptyModel} task={{ ...bot, rowStatus: { kind: "idle", since: 0 } }} />,
+    )
+    expect(zhHtml).toContain(">正在做</h3>")
+    expect(zhHtml).toContain(">例行任务</h3>")
   } finally {
     headlessLive.set({})
     doing.set({})
