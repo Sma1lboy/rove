@@ -57,6 +57,23 @@ export function pickRowMenu(model: AppModel, rowId: string, rows: readonly NavRo
   return null
 }
 
+export function ungroupItem(model: AppModel, tasks: readonly TaskRow[], label: string): MenuItem[] {
+  const grouped = tasks.filter((task) => task.groupTitle !== undefined)
+  if (grouped.length === 0) return []
+  return [
+    {
+      label,
+      section: "edit",
+      run: async () => {
+        clearPick()
+        const results = await sendAll(model, grouped, "task.group", () => ({}))
+        const failed = results.flatMap((r) => (r.status === "rejected" ? [errorText(r.reason)] : []))
+        if (failed.length > 0) toast(failed.join("\n"), "error")
+      },
+    },
+  ]
+}
+
 function pickMenu(model: AppModel, tasks: readonly TaskRow[]): MenuItem[] {
   const count = tasks.length
   const [first] = tasks
@@ -87,6 +104,7 @@ function pickMenu(model: AppModel, tasks: readonly TaskRow[]): MenuItem[] {
     : []
   return [
     ...group,
+    ...ungroupItem(model, tasks, t("menu.ungroup")),
     { label: t("menu.archiveMany", { count }), section: "danger", run: () => void archiveMany(model, tasks) },
     {
       label: t("menu.removeMany", { count }),
