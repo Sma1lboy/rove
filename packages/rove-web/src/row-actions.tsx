@@ -139,9 +139,11 @@ function moveToProjectDialog(model: AppModel, task: TaskRow, saved: readonly str
   )
 }
 
-export function rowSwipe(model: AppModel, task: TaskRow): { left: SwipeAction; right: SwipeAction } {
+export function rowSwipe(model: AppModel, task: TaskRow): { left?: SwipeAction; right: SwipeAction } {
   return {
-    left: { label: tc("tasks", "menu.archive"), tone: "neutral", run: () => void archiveFlow(model, task) },
+    ...(isBot(task)
+      ? {}
+      : { left: { label: tc("tasks", "menu.archive"), tone: "neutral", run: () => void archiveFlow(model, task) } }),
     right: {
       label: task.pinned ? t("menu.unpin") : t("menu.pin"),
       tone: "accent",
@@ -149,6 +151,69 @@ export function rowSwipe(model: AppModel, task: TaskRow): { left: SwipeAction; r
         void model.act("task.pin", { taskId: task.id, pinned: !task.pinned }).catch((e) => toast(String(e), "error")),
     },
   }
+}
+
+function renameItem(model: AppModel, task: TaskRow): MenuItem {
+  return {
+    label: t("menu.rename"),
+    section: "edit",
+    ...bound("sidebar.rename"),
+    run: () =>
+      dialog.set(
+        <TextDialog
+          title={t("menu.rename")}
+          initial={task.title}
+          submitLabel={t("dialog.save")}
+          onSubmit={(title) => model.act("task.rename", { taskId: task.id, title }).then(() => {})}
+        />,
+      ),
+  }
+}
+
+function pinItem(model: AppModel, task: TaskRow): MenuItem {
+  return {
+    label: task.pinned ? t("menu.unpin") : t("menu.pin"),
+    section: "edit",
+    ...bound("sidebar.pin"),
+    run: () =>
+      void model.act("task.pin", { taskId: task.id, pinned: !task.pinned }).catch((e) => toast(String(e), "error")),
+  }
+}
+
+const copyPath = (model: AppModel, task: TaskRow, what: string): void =>
+  void model.client
+    .request<{ task: { worktreePath?: string } }>("task.get", { taskId: task.id })
+    .then((res) => copy(res.task.worktreePath, what))
+    .catch((e) => toast(String(e), "error"))
+
+function botMenu(model: AppModel, task: TaskRow): MenuItem[] {
+  const items: MenuItem[] = []
+  if (!isRoveBot(task)) items.push({ label: t("bots.faceEdit"), section: "edit", run: () => openBotLook(model, task) })
+  items.push(renameItem(model, task), pinItem(model, task), {
+    label: t("menu.copy"),
+    section: "copy",
+    children: [
+      { label: t("menu.copyWhat.id"), run: () => void copy(task.id, t("menu.what.id")) },
+      { label: t("menu.copyWhat.botHome"), run: () => copyPath(model, task, t("menu.what.botHome")) },
+    ],
+  })
+  if (!task.machine)
+    items.push({
+      label: tc("tasks", "menu.deleteBot"),
+      section: "danger",
+      ...bound("sidebar.delete"),
+      danger: true,
+      run: () =>
+        dialog.set(
+          <ConfirmDialog
+            title={tc("tasks", "confirm.deleteBotTitle", { title: task.label })}
+            body={tc("tasks", "confirm.deleteBotBody")}
+            confirmLabel={tc("tasks", "confirm.deleteBotConfirm")}
+            onConfirm={() => model.act("bots.delete", { taskId: task.id }).then(() => {})}
+          />,
+        ),
+    })
+  return items
 }
 
 export function taskMenu(model: AppModel, task: TaskRow, tab: TabRow | null): MenuItem[] {
@@ -173,8 +238,7 @@ export function taskMenu(model: AppModel, task: TaskRow, tab: TabRow | null): Me
     items.push(...splitMenu(model, task.id, tab))
   }
 
-  if (isBot(task) && !isRoveBot(task))
-    items.push({ label: t("bots.faceEdit"), section: "open", run: () => openBotLook(model, task) })
+  if (isBot(task)) return [...items, ...botMenu(model, task)]
   items.push({
     label: t("menu.newChat"),
     section: "open",
@@ -260,27 +324,7 @@ export function taskMenu(model: AppModel, task: TaskRow, tab: TabRow | null): Me
     items.push({ label: t("compare.menu"), section: "open", run: () => openCompare(groupId) })
   }
 
-  items.push({
-    label: t("menu.rename"),
-    section: "edit",
-    ...bound("sidebar.rename"),
-    run: () =>
-      dialog.set(
-        <TextDialog
-          title={t("menu.rename")}
-          initial={task.title}
-          submitLabel={t("dialog.save")}
-          onSubmit={(title) => model.act("task.rename", { taskId: task.id, title }).then(() => {})}
-        />,
-      ),
-  })
-  items.push({
-    label: task.pinned ? t("menu.unpin") : t("menu.pin"),
-    section: "edit",
-    ...bound("sidebar.pin"),
-    run: () =>
-      void model.act("task.pin", { taskId: task.id, pinned: !task.pinned }).catch((e) => toast(String(e), "error")),
-  })
+  items.push(renameItem(model, task), pinItem(model, task))
   if (local && !task.archived) {
     items.push({
       label: tc("tasks", "menu.reorder"),
@@ -369,14 +413,7 @@ export function taskMenu(model: AppModel, task: TaskRow, tab: TabRow | null): Me
   const copies: MenuItem[] = [{ label: t("menu.copyWhat.id"), run: () => void copy(task.id, t("menu.what.id")) }]
   if (task.branch)
     copies.push({ label: t("menu.copyWhat.branch"), run: () => void copy(task.branch, t("menu.what.branch")) })
-  copies.push({
-    label: t("menu.copyWhat.path"),
-    run: () =>
-      void c
-        .request<{ task: { worktreePath?: string } }>("task.get", { taskId: task.id })
-        .then((res) => copy(res.task.worktreePath, t("menu.what.path")))
-        .catch((e) => toast(String(e), "error")),
-  })
+  copies.push({ label: t("menu.copyWhat.path"), run: () => copyPath(model, task, t("menu.what.path")) })
   items.push({ label: t("menu.copy"), section: "copy", children: copies })
   if (!task.archived && !task.machine) {
     items.push({

@@ -62,3 +62,18 @@ describe("an archived task", () => {
     expect(labels(task({ archived: true }))).not.toContain("Reorder row")
   })
 })
+
+describe("a bot's row", () => {
+  const bot = task({ kind: "dir", branch: "", connector: "bot", repo: "/home/.rove/bots/scout", pinned: true })
+
+  test("offers only what a bot has: its look, rename, pin, copy, and deleting the bot", () => {
+    expect(labels(bot)).toEqual(["Change look", "Rename", "Unpin", "Copy", "Delete bot…"])
+  })
+
+  test("the keys of the session verbs it drops find nothing, and the delete key asks before deleting the bot", () => {
+    const items = taskMenu(model, bot, null)
+    const bindings = items.flatMap((item) => item.binding ?? [])
+    expect(bindings).toEqual(["sidebar.rename", "sidebar.pin", "sidebar.delete"])
+    expect(items.at(-1)).toMatchObject({ binding: "sidebar.delete", danger: true })
+  })
+})

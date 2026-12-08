@@ -46,8 +46,10 @@ export function openTaskWorktreeFor(
     notifyError: (message: string) => void
   },
 ): void {
+  const task = opts.tasks.find((row) => row.id === id)
+  if (task?.connector === "bot") return
   void requestTaskWorktreeOpen(id, {
-    taskPath: opts.tasks.find((task) => task.id === id)?.worktreePath,
+    taskPath: task?.worktreePath,
     ensureWorktree: opts.ensureWorktree,
     notifyError: opts.notifyError,
     noEditorMessage: t("tasks.toast.noEditor"),

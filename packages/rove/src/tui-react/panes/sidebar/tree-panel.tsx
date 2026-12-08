@@ -33,6 +33,7 @@ const ProjectHeaderRow = memo(function ProjectHeaderRow(props: {
 }) {
   const t = useT()
   const { row, onToggleProject, onAddTask, onProjectContextMenu } = props
+  const bots = row.connector === "bot"
   return (
     <SectionHeader
       label={projectHeaderLabel(row, t)}
@@ -40,12 +41,14 @@ const ProjectHeaderRow = memo(function ProjectHeaderRow(props: {
       collapsed={props.collapsed}
       onPress={() => onToggleProject?.(row.id)}
       onAdd={
-        onAddTask && row.id !== SCRATCH_SECTION_ID && row.machineId === "local" ? () => onAddTask(row.repo) : undefined
+        onAddTask && row.id !== SCRATCH_SECTION_ID && row.machineId === "local" && !bots
+          ? () => onAddTask(row.repo)
+          : undefined
       }
       topPad={props.topPad}
       depth={row.depth}
       width={props.width}
-      onContextMenu={onProjectContextMenu ? (x, y) => onProjectContextMenu(row.id, x, y) : undefined}
+      onContextMenu={onProjectContextMenu && !bots ? (x, y) => onProjectContextMenu(row.id, x, y) : undefined}
     />
   )
 })

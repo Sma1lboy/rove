@@ -14,6 +14,7 @@ import {
   type BotRecord,
   botCheckinPrompt,
   botHome,
+  deleteBot,
   installBotSkill,
   refreshBotRules,
   updateBot,
@@ -119,4 +120,13 @@ export async function ensureBotSession(client: Pick<DaemonRpc, "request">, bot: 
   updateBot(bot.id, { taskId })
   await ensureBotWake(client, bot, taskId)
   return taskId
+}
+
+export async function removeBot(
+  bot: BotRecord,
+  drop: { routine: (id: string) => Promise<unknown>; session: (taskId: string) => Promise<unknown> },
+): Promise<void> {
+  if (bot.wake) await drop.routine(bot.wake).catch(() => null)
+  if (bot.taskId) await drop.session(bot.taskId)
+  deleteBot(bot.id)
 }

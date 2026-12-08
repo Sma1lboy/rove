@@ -75,6 +75,12 @@ rove bot install https://example.com/scout.json
 
 `prompt` is written into `SOUL.md` under "What I am for". Extra fields (such as a description or avatar for a directory page) are ignored. To bring over an assistant from another tool, put its instructions in `prompt` and install the file.
 
+## A bot's row menu
+
+Right-click a bot in the sidebar (long-press on a phone) for **Change look**, **Rename**, **Pin**, **Copy** (session ID or home folder path) and **Delete bot…**. A bot has none of the session actions: no new session or shell in its home, no engine hand-off, no editor, no archive. Its engine and model are changed in the bot panel. `d` on a bot's row asks to delete the bot; the keys of the dropped actions do nothing there.
+
+**Delete bot…** asks first, then ends the bot's session and its check-in routine and deletes its home folder from disk: `SOUL.md`, `MEMORY.md` and every file it saved there. It cannot be undone. Sessions the bot started stay. The terminal UI has the same menu, without **Change look**.
+
 ## Commands
 
 ```bash

@@ -1,4 +1,5 @@
 import type { RoveOrchestrator } from "@sma1lboy/rove-client/client/remote-orchestrator.ts"
+import { BOT_CONNECTOR } from "@sma1lboy/rove-core/bots/store.ts"
 import { availableEngineIds } from "@sma1lboy/rove-core/engine/account-detect.ts"
 import { engineDisplayName } from "@sma1lboy/rove-core/engine/interactive-command.ts"
 import { t } from "@sma1lboy/rove-core/i18n/index.ts"
@@ -144,7 +145,7 @@ export async function pickVendorFlow(ctx: TaskActionContext, taskId: string): Pr
 
 export async function cycleVendorFlow(ctx: TaskActionContext, taskId: string): Promise<void> {
   const task = ctx.tasks().find((t) => t.id === taskId)
-  if (!task || !ctx.orch) return
+  if (!task || !ctx.orch || task.connector === BOT_CONNECTOR) return
   const engines = await availableEngineIds()
   const next = nextVendorWithin(engines, task.vendor ?? DEFAULT_TASK_VENDOR)
   if (!(await applyVendorChange(ctx, taskId, next))) return

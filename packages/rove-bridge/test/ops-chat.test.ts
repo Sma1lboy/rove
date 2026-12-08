@@ -1,5 +1,5 @@
 import { afterEach, expect, test } from "bun:test"
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { botHome, createBot, getBot, readBotFile, updateBot } from "@sma1lboy/rove-core/bots/store.ts"
@@ -83,6 +83,26 @@ test("bots.create makes a bot from a name and a purpose, opens its session and g
   } finally {
     chatDeps.claude = found
   }
+})
+
+test("deleting a bot removes its routine, its session and its home, and only through its own session", async () => {
+  home = mkdtempSync(join(tmpdir(), "rove-chat-ops-"))
+  process.env.ROVE_HOME_DIR = home
+  createBot({ name: "Alfred" })
+  updateBot("alfred", { taskId: "T-BOT", wake: "A-1" })
+  createBot({ name: "Scout" })
+  const { api, calls } = fakeApi({ "task.list": () => ({ tasks: [{ id: "T-BOT" }] }) })
+  const del = (taskId: string) => chatOps["bots.delete"]?.run({ taskId }, { api })
+
+  await expect(del("T-OTHER")).rejects.toThrow("not a bot's session")
+  expect(calls).toEqual([])
+
+  await del("T-BOT")
+  expect(calls).toContainEqual({ rpc: "automation.delete", payload: { id: "A-1" } })
+  expect(calls).toContainEqual({ rpc: "task.delete", payload: { taskId: "T-BOT" } })
+  expect(getBot("alfred")).toBeNull()
+  expect(existsSync(botHome("alfred"))).toBe(false)
+  expect(getBot("scout")).not.toBeNull()
 })
 
 test("a bot moves to another headless engine in a fresh conversation on its tab, and only headless engines are offered", async () => {

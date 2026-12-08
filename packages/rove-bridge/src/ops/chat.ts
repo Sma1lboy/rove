@@ -1,6 +1,6 @@
 import { OLD_CONVERSATION } from "@sma1lboy/rove-api/cli/api/handoff-replace.ts"
 import { botEndpoint, setBotEndpoint } from "@sma1lboy/rove-core/bots/endpoint.ts"
-import { DEFAULT_BOT_ENGINE, botEngine, ensureBotSession } from "@sma1lboy/rove-core/bots/session.ts"
+import { DEFAULT_BOT_ENGINE, botEngine, ensureBotSession, removeBot } from "@sma1lboy/rove-core/bots/session.ts"
 import {
   BOT_CONNECTORS,
   BOT_FILES,
@@ -223,6 +223,25 @@ export const chatOps: OpTable = {
       const hello = optText(args, "hello", 400)
       if (hello && !old) void api.verb("send", [flag("task-id", id), "--plain", flag("prompt", hello)]).catch(() => {})
       return { taskId: id }
+    },
+  },
+
+  "bots.delete": {
+    kind: "write",
+    destructive: true,
+    wraps:
+      "removeBot: delete the bot whose pinned session is the task. Its check-in routine and its session go, and its home with SOUL.md, MEMORY.md and everything it saved is removed from disk; sessions it started stay",
+    async run(args, { api }) {
+      const bot = getBot(botOf(args))
+      if (!bot) return {}
+      await removeBot(bot, {
+        routine: (id) => api.rpc("automation.delete", { id }),
+        session: async (taskId) => {
+          const { tasks } = await api.rpc<{ tasks: { id: string }[] }>("task.list", {})
+          if (tasks.some((task) => task.id === taskId)) await api.rpc("task.delete", { taskId })
+        },
+      })
+      return {}
     },
   },
 
