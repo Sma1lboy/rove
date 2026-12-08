@@ -34,11 +34,21 @@ export function fileTargets(attach: (files: File[]) => void, onOver?: (over: boo
     },
     onPaste: (e: ClipboardEvent) => {
       const files = Array.from(e.clipboardData.files)
-      if (files.length === 0) return
+      if (!pastesFiles(e.clipboardData.types, e.clipboardData.getData("text/plain"), files)) return
       e.preventDefault()
       attach(files)
     },
   }
+}
+
+export function pastesFiles(
+  types: readonly string[],
+  plain: string,
+  files: readonly { readonly type: string }[],
+): boolean {
+  if (files.length === 0) return false
+  const rich = plain.trim() !== "" && (types.includes("text/html") || types.includes("text/rtf"))
+  return !(rich && files.every((file) => file.type.startsWith("image/")))
 }
 
 export function useFileDrop(attach: (files: File[]) => void) {

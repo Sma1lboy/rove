@@ -1,5 +1,6 @@
 import { Fragment, useEffect, useRef, useState } from "react"
 import { t } from "./i18n/index.ts"
+import { composing } from "./ime.ts"
 import type { AppModel } from "./model.ts"
 import { splitRepoRow, stripTrailingSlash } from "./new-task-paths.ts"
 import { Button } from "./ui/button.tsx"
@@ -150,7 +151,7 @@ export function FolderBrowser(props: {
           setText(e.target.value)
         }}
         onKeyDown={(e) => {
-          if (e.nativeEvent.isComposing) return
+          if (composing(e)) return
           const row = rows[at]
           if (e.key === "ArrowDown" || e.key === "ArrowUp") {
             e.preventDefault()

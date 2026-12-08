@@ -2,6 +2,7 @@ import { type ReactNode, useCallback, useEffect, useId, useState } from "react"
 import type { BridgeClient } from "./bridge.ts"
 import { errorText } from "./dialogs.tsx"
 import { t } from "./i18n/index.ts"
+import { composing } from "./ime.ts"
 import { useNarrow } from "./layout.ts"
 import { lastReply, requestRemembered } from "./remembered.ts"
 import { menu } from "./ui.ts"
@@ -233,7 +234,7 @@ export function TextRow(props: {
         onBlur={() => commit(draft)}
         onClear={() => pick("")}
         onKeyDown={(e) => {
-          if (e.nativeEvent.isComposing) return
+          if (composing(e)) return
           if (e.key === "Enter") {
             e.preventDefault()
             e.currentTarget.blur()

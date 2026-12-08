@@ -3,6 +3,7 @@ import { type KeyboardEvent, useMemo, useRef, useState } from "react"
 import { searchHits } from "./diff-paint.ts"
 import type { DiffRow } from "./diff.ts"
 import { t } from "./i18n/index.ts"
+import { composing } from "./ime.ts"
 import { Button } from "./ui/button.tsx"
 import { TextField } from "./ui/text-field.tsx"
 
@@ -45,7 +46,7 @@ export type DiffSearch = ReturnType<typeof useDiffSearch>
 export function DiffSearchField({ search, onDone }: { search: DiffSearch; onDone: () => void }) {
   const onKey = (e: KeyboardEvent<HTMLInputElement>) => {
     e.stopPropagation()
-    if (e.nativeEvent.isComposing) return
+    if (composing(e)) return
     if (e.key === "Enter") search.step(e.shiftKey ? -1 : 1)
     else if (e.key === "Escape") {
       search.change("")

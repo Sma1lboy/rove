@@ -10,6 +10,7 @@ import { type MouseEvent, type PointerEvent, type RefObject, useRef, useState } 
 import { captureBackdropWithMarks, captureElement } from "./browser-capture.ts"
 import { browserHost } from "./browser-tabs.ts"
 import { t } from "./i18n/index.ts"
+import { composing } from "./ime.ts"
 import type { AppModel } from "./model.ts"
 import { liveHandle } from "./term-pool.ts"
 import { dropFiles } from "./terminal-view.tsx"
@@ -143,7 +144,7 @@ export function BrowserAnnotate({
           style={{ left: typing.x, top: typing.y - 14 }}
           aria-label={t("browser.text")}
           onBlur={(e) => commitText(e.target.value)}
-          onKeyDown={(e) => e.key === "Enter" && !e.nativeEvent.isComposing && e.currentTarget.blur()}
+          onKeyDown={(e) => e.key === "Enter" && !composing(e) && e.currentTarget.blur()}
         />
       )}
       {!busy && (

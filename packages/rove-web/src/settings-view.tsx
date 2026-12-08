@@ -9,6 +9,7 @@ import {
 } from "react"
 import { backPanel, backSwiping } from "./back-swipe.ts"
 import { t, useLocale } from "./i18n/index.ts"
+import { composing } from "./ime.ts"
 import { workspaceText } from "./keymap-text.ts"
 import { narrowPane, useNarrow } from "./layout.ts"
 import type { AppModel } from "./model.ts"
@@ -301,7 +302,7 @@ export function SettingsDialog({
   useSettingHighlight(scrollRef, highlight, showSection && !searching, view.section)
 
   const onSearchKeyDown = (e: ReactKeyboardEvent<HTMLInputElement>) => {
-    if (e.nativeEvent.isComposing) return
+    if (composing(e)) return
     if (e.key === "ArrowDown" && results.length > 0) {
       e.preventDefault()
       setSelected(Math.min(results.length - 1, activeIndex + 1))

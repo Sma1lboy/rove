@@ -20,7 +20,6 @@ Key modes and flags:
 - `--no-worktree`: shares parent's directory; add `--handoff-from tab-N` to pass an ~8 KB transcript handoff brief into the new engine.
 - `--isolate-in LINK`: cuts worktree inside a top-level symlinked git repo.
 - `--worktree-name NAME`: explicit worktree directory segment (refuses collisions with `WORKTREE_NAME_TAKEN`).
-- `--command CMD` / `--model M` / `--effort LEVEL`: engine launch command, model pin, and reasoning effort (`--model` requires an explicit `--command` or `--agents`, refusing with `MISSING_FLAG` without one so a model pin never launches on the repo default).
 - `--tier swift|standard|deep|auto`: fills engine/model/effort from Auto routing (`auto` uses [`autoRouting.classifier`](./CONFIGURATION-REFERENCE.md#the-tier-classifier)).
 - `--require-report` / `--expect-report`: arms delivery reports (`deliveryId`).
 

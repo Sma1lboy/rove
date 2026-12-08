@@ -1,4 +1,5 @@
 import { type ReactNode, useState } from "react"
+import { composing } from "../ime.ts"
 import { Chevron } from "./chevron.tsx"
 import { cn } from "./cn.ts"
 import { PAIR_SHORT_CODE } from "./pairing.ts"
@@ -187,7 +188,7 @@ export function PhoneConnectorInlineEdit(props: {
         spellCheck={false}
         onChange={(e) => setValue(e.target.value)}
         onKeyDown={(e) => {
-          if (e.nativeEvent.isComposing) return
+          if (composing(e)) return
           if (e.key === "Enter") {
             props.onCommit(value)
             props.onDone()

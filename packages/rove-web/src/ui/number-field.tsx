@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react"
+import { composing } from "../ime.ts"
 import { Chevron } from "./chevron.tsx"
 
 const STEP =
@@ -72,7 +73,7 @@ export function NumberField(props: {
         }}
         onBlur={() => commit(now)}
         onKeyDown={(e) => {
-          if (e.nativeEvent.isComposing) return
+          if (composing(e)) return
           if (e.key === "Enter") e.currentTarget.blur()
           else if (e.key === "ArrowUp" || e.key === "ArrowDown") {
             e.preventDefault()
