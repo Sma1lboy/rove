@@ -1,6 +1,5 @@
-import { type RefObject, useEffect, useRef, useState } from "react"
+import { EYE_GAZE_CONFIG, type EyeGazeSpec, type EyePairGaze } from "./bot-eye-gaze.ts"
 import type { BotAction } from "./bots.ts"
-import { reducedMotion } from "./ui.ts"
 import {
   BOT_FACE_EYE_TRACK,
   BOT_FACE_HANDS,
@@ -12,77 +11,6 @@ import {
   botFaceHand,
   botFaceTick,
 } from "./ui/bot.ts"
-
-export interface EyeOffset {
-  readonly x: number
-  readonly y: number
-}
-
-const ZERO_GAZE: EyeOffset = { x: 0, y: 0 }
-
-export function useEyeGaze(
-  active: boolean,
-  maxX: number,
-  maxY: number,
-): { hostRef: RefObject<HTMLSpanElement | null>; gaze: EyeOffset } {
-  const hostRef = useRef<HTMLSpanElement>(null)
-  const [gaze, setGaze] = useState<EyeOffset>(ZERO_GAZE)
-  useEffect(() => {
-    if (!active || reducedMotion()) {
-      setGaze(ZERO_GAZE)
-      return
-    }
-    const host = hostRef.current
-    if (!host) return
-    const scope = host.closest("dialog, [data-bot-panel]") ?? host.parentElement
-    if (!scope) return
-    const mq = typeof window.matchMedia === "function" ? window.matchMedia("(prefers-reduced-motion: reduce)") : null
-    let frame = 0
-    let pending: EyeOffset | null = null
-    const flush = () => {
-      frame = 0
-      if (!pending) return
-      const next = pending
-      pending = null
-      setGaze((prev) => (prev.x === next.x && prev.y === next.y ? prev : next))
-    }
-    const schedule = (next: EyeOffset) => {
-      pending = next
-      if (!frame) frame = requestAnimationFrame(flush)
-    }
-    const onMove = (e: Event) => {
-      if (mq?.matches) return
-      const pe = e as PointerEvent
-      const rect = host.getBoundingClientRect()
-      if (rect.width <= 0 || rect.height <= 0) return
-      const dx = pe.clientX - (rect.left + rect.width / 2)
-      const dy = pe.clientY - (rect.top + rect.height / 2)
-      const dist = Math.hypot(dx, dy)
-      if (dist < 1) return schedule(ZERO_GAZE)
-      const reach = Math.min(1, dist / 140)
-      schedule({
-        x: Math.round((dx / dist) * reach * maxX * 10) / 10,
-        y: Math.round((dy / dist) * reach * maxY * 10) / 10,
-      })
-    }
-    const reset = () => schedule(ZERO_GAZE)
-    const onMotion = () => {
-      if (mq?.matches) reset()
-    }
-    scope.addEventListener("pointermove", onMove, { passive: true })
-    scope.addEventListener("pointerleave", reset)
-    window.addEventListener("blur", reset)
-    mq?.addEventListener("change", onMotion)
-    return () => {
-      if (frame) cancelAnimationFrame(frame)
-      scope.removeEventListener("pointermove", onMove)
-      scope.removeEventListener("pointerleave", reset)
-      window.removeEventListener("blur", reset)
-      mq?.removeEventListener("change", onMotion)
-    }
-  }, [active, maxX, maxY])
-  return { hostRef, gaze: active ? gaze : ZERO_GAZE }
-}
 
 const BUILTIN_EYES = [
   {
@@ -103,7 +31,23 @@ const BUILTIN_EYES = [
   },
 ] as const
 
-export function BuiltinEyeOverlay(props: { index: 0 | 1; gaze: EyeOffset }) {
+const BUILT_EYES = [
+  { cx: 67.4, cy: 108.3, rx: 5.5, ry: 13.5, a: 15 },
+  { cx: 114.4, cy: 120.7, rx: 5.7, ry: 13.6, a: 14 },
+] as const
+
+export const BUILTIN_EYE_SPECS: readonly [EyeGazeSpec, EyeGazeSpec] = [
+  { viewBoxSize: 128, eyes: BUILTIN_EYES[0].eyes, bounds: EYE_GAZE_CONFIG.maxOffset.builtin },
+  { viewBoxSize: 128, eyes: BUILTIN_EYES[1].eyes, bounds: EYE_GAZE_CONFIG.maxOffset.builtin },
+]
+
+export const BUILT_EYE_SPEC: EyeGazeSpec = {
+  viewBoxSize: 192,
+  eyes: BUILT_EYES,
+  bounds: EYE_GAZE_CONFIG.maxOffset.built,
+}
+
+export function BuiltinEyeOverlay(props: { index: 0 | 1; gaze: EyePairGaze }) {
   const spec = BUILTIN_EYES[props.index]
   const { gaze } = props
   return (
@@ -119,28 +63,33 @@ export function BuiltinEyeOverlay(props: { index: 0 | 1; gaze: EyeOffset }) {
           fill={spec.skin}
         />
       ))}
-      <g
-        className={BOT_FACE_EYE_TRACK}
-        style={{ transform: `translate(${gaze.x}px, ${gaze.y}px)` }}
-        data-tp-part="bot-eyes"
-      >
-        {spec.eyes.map((e) => (
-          <ellipse
-            key={e.cx}
-            cx={e.cx}
-            cy={e.cy}
-            rx={e.rx}
-            ry={e.ry}
-            transform={`rotate(${e.a} ${e.cx} ${e.cy})`}
-            fill={spec.fill}
-          />
-        ))}
+      <g data-tp-part="bot-eyes">
+        {spec.eyes.map((e, i) => {
+          const offset = gaze[i as 0 | 1]
+          return (
+            <g
+              key={e.cx}
+              className={BOT_FACE_EYE_TRACK}
+              style={{ transform: `translate(${offset.x}px, ${offset.y}px)` }}
+              data-tp-part={i === 0 ? "bot-eye-left" : "bot-eye-right"}
+            >
+              <ellipse
+                cx={e.cx}
+                cy={e.cy}
+                rx={e.rx}
+                ry={e.ry}
+                transform={`rotate(${e.a} ${e.cx} ${e.cy})`}
+                fill={spec.fill}
+              />
+            </g>
+          )
+        })}
       </g>
     </svg>
   )
 }
 
-export function BuiltFaceEyes(props: { action: BotAction; gaze: EyeOffset }) {
+export function BuiltFaceEyes(props: { action: BotAction; gaze: EyePairGaze }) {
   const { action, gaze } = props
   if (action === "done") {
     return (
@@ -190,13 +139,27 @@ export function BuiltFaceEyes(props: { action: BotAction; gaze: EyeOffset }) {
   }
   return (
     <svg className={BOT_FACE_HANDS} viewBox="0 0 192 192" aria-hidden="true">
-      <g
-        className={BOT_FACE_EYE_TRACK}
-        style={{ transform: `translate(${gaze.x}px, ${gaze.y}px)` }}
-        data-tp-part="bot-eyes"
-      >
-        <ellipse cx={67.4} cy={108.3} rx={5.5} ry={13.5} transform="rotate(15 67.4 108.3)" fill="#3b3735" />
-        <ellipse cx={114.4} cy={120.7} rx={5.7} ry={13.6} transform="rotate(14 114.4 120.7)" fill="#3b3735" />
+      <g data-tp-part="bot-eyes">
+        {BUILT_EYES.map((e, i) => {
+          const offset = gaze[i as 0 | 1]
+          return (
+            <g
+              key={e.cx}
+              className={BOT_FACE_EYE_TRACK}
+              style={{ transform: `translate(${offset.x}px, ${offset.y}px)` }}
+              data-tp-part={i === 0 ? "bot-eye-left" : "bot-eye-right"}
+            >
+              <ellipse
+                cx={e.cx}
+                cy={e.cy}
+                rx={e.rx}
+                ry={e.ry}
+                transform={`rotate(${e.a} ${e.cx} ${e.cy})`}
+                fill="#3b3735"
+              />
+            </g>
+          )
+        })}
       </g>
     </svg>
   )
