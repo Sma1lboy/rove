@@ -41,6 +41,19 @@ test("commands match anywhere in the name, the ones that start with the query fi
   })
 })
 
+test("a command whose description has a word starting with the query is found after the name matches", () => {
+  const commands = [
+    { name: "pr-check", source: "project" as const, description: "Review the open pull request" },
+    { name: "rev", source: "user" as const, description: "Bump the version" },
+    { name: "lint", source: "builtin" as const, description: "Preview lint fixes" },
+  ]
+  const names = (query: string) =>
+    pickerItems({ kind: "slash", query, from: 0 }, { commands, files: [], sessions: [] }).map((item) => item.name)
+  expect(names("rev")).toEqual(["/rev", "/pr-check"])
+  expect(names("PULL")).toEqual(["/pr-check"])
+  expect(names("view")).toEqual([])
+})
+
 test("an at-sign lists files by how well the file name matches, then sessions", () => {
   const found = pickerItems({ kind: "at", query: "app", from: 0 }, data)
   expect(found.map((item) => item.key)).toEqual([
