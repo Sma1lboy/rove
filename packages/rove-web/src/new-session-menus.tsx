@@ -35,7 +35,7 @@ import { Mark } from "./ui/glyph.tsx"
 import { haptic } from "./ui/haptic.ts"
 import { MenuBackRow } from "./ui/menu-back.tsx"
 import { Sheet } from "./ui/sheet.tsx"
-import { INPUT, KICKER } from "./ui/text.ts"
+import { INPUT } from "./ui/text.ts"
 
 const POP_LEAVE_MS = 140
 const POP_PAD = 8
@@ -180,7 +180,7 @@ export function ChipPopover(props: {
       {phase !== "closed" &&
         (narrow ? (
           <Sheet label={props.title} onClose={close}>
-            {(slide) => <div className="flex min-h-0 flex-col px-1.5">{props.children(slide)}</div>}
+            {(slide) => <div className="flex min-h-0 flex-col">{props.children(slide)}</div>}
           </Sheet>
         ) : (
           createPortal(
@@ -362,12 +362,11 @@ export function ChoiceMenu(props: {
   onBack?: () => void
   footer?: ReactNode
 }) {
-  const [cursor, setCursor] = useState(() =>
-    Math.max(
-      0,
-      props.options.findIndex((o) => o.id === props.value),
-    ),
-  )
+  const narrow = useNarrow()
+  const [cursor, setCursor] = useState(() => {
+    const hit = props.options.findIndex((o) => o.id === props.value)
+    return narrow ? hit : Math.max(0, hit)
+  })
   const root = useRef<HTMLDivElement>(null)
   useEffect(() => root.current?.focus(), [])
   const pinned = props.options.filter((o) => o.pinned)
@@ -423,7 +422,7 @@ export function ChoiceMenu(props: {
       {props.onBack ? (
         <MenuBackRow label={props.heading} onHover={() => setCursor(-1)} onClick={props.onBack} />
       ) : (
-        <p className={`${HEADING} ${KICKER} text-muted`}>{props.heading}</p>
+        <p className={HEADING}>{props.heading}</p>
       )}
       <div className={`${ROWS} gap-1`}>{props.options.map((o, i) => !o.pinned && row(o, i))}</div>
       {pinned.length > 0 && <div className={RULE} />}
@@ -450,7 +449,7 @@ export function BranchesMenu(props: {
 }) {
   return (
     <div className={`${MENU} ${BRANCHES}`}>
-      <p className={`${HEADING} ${KICKER} text-muted`}>{t("newSession.branches")}</p>
+      <p className={HEADING}>{t("newSession.branches")}</p>
       <label className={FIELD}>
         <span className="text-muted">{t("newSession.branchName")}</span>
         <input
