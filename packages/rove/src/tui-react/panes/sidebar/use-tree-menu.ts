@@ -68,7 +68,7 @@ function topEntries(menu: OpenMenu, t: (key: string) => string): readonly Contex
   return TREE_MENU_SECTIONS.flatMap((section): ContextMenuEntry[] => {
     const inSection = menu.entries.filter((entry) => entry.section === section)
     if (inSection.length === 0) return []
-    if (section === "copy" || section === "more")
+    if ((section === "copy" || section === "more") && inSection.length > 1)
       return [{ id: SUBMENU_ID(section), label: t(`tasks.menu.${section}`), cap: "›", section }]
     return [...inSection]
   })

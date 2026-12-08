@@ -243,12 +243,16 @@ export function deleteTaskDialog(
   )
 }
 
-export async function archiveFlow(model: AppModel, task: Pick<TaskRow, "id" | "label" | "archived">): Promise<void> {
+export async function archiveFlow(
+  model: AppModel,
+  task: Pick<TaskRow, "id" | "label" | "archived">,
+  doneKey = "archive.done",
+): Promise<void> {
   const archived = task.archived !== true
   const title = task.label
   const run = async (opts: { readonly force?: true; readonly promote?: true }) => {
     await model.act("task.archive", { taskId: task.id, archived, ...opts })
-    toast(tc("tasks", archived ? "archive.done" : "archive.restored", { title }))
+    toast(tc("tasks", archived ? doneKey : "archive.restored", { title }))
   }
   const attempt = async (opts: { readonly promote?: true }) => {
     try {

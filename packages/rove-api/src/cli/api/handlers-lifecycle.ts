@@ -1,3 +1,4 @@
+import { botSessionArchived } from "@sma1lboy/rove-core/bots/session.ts"
 import type { DaemonRpc } from "@sma1lboy/rove-core/client/daemon-session.ts"
 import { resolveCommandProtocol } from "@sma1lboy/rove-core/engine/engine-presets.ts"
 import { errorMessage } from "@sma1lboy/rove-core/lib/error-message.ts"
@@ -179,6 +180,7 @@ async function archiveOne(ctx: VerbContext, taskId: string, archived: boolean) {
     force: archived && (ctx.args.bool("force") ?? false),
     ...(archived && ctx.args.bool("promote-children") ? { promote: true } : {}),
   })
+  await botSessionArchived(daemonOf(ctx), taskId, archived)
   return { taskId, archived, ids: res.archived }
 }
 

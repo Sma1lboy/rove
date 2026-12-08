@@ -32,9 +32,10 @@ const worktreeRow = (over: Partial<Task> = {}): TreeRow => ({ kind: "worktree", 
 const actions = (row: TreeRow, ctx = {}) => treeMenuItems(row, ctx).map((item) => item.action)
 
 describe("treeMenuItems", () => {
-  test("a bot's row offers rename, pin, copy and deleting the bot, and none of the session verbs", () => {
+  test("a bot's row offers rename, pin, copy, hide and deleting the bot, and none of the session verbs", () => {
     const row = worktreeRow({ kind: "dir", branch: "", connector: "bot" })
-    expect(actions(row)).toEqual(["rename", "pin", "copyId", "copyPath", "delete"])
+    expect(actions(row)).toEqual(["rename", "pin", "copyId", "archive", "delete"])
+    expect(treeMenuItems(row).at(-2)?.labelKey).toBe("tasks.menu.hideBot")
     expect(treeMenuItems(row).at(-1)?.labelKey).toBe("tasks.menu.deleteBot")
   })
 

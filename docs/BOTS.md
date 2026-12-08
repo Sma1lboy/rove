@@ -77,9 +77,13 @@ rove bot install https://example.com/scout.json
 
 ## A bot's row menu
 
-Right-click a bot in the sidebar (long-press on a phone) for **Change look**, **Rename**, **Pin**, **Copy** (session ID or home folder path) and **Delete bot…**. A bot has none of the session actions: no new session or shell in its home, no engine hand-off, no editor, no archive. Its engine and model are changed in the bot panel. `d` on a bot's row asks to delete the bot; the keys of the dropped actions do nothing there.
+Right-click a bot in the sidebar (long-press on a phone) for **Change look**, **Rename**, **Pin**, **Copy session ID**, **Hide from sidebar** and **Delete bot…**. A bot has none of the session actions: no new session or shell in its home, no engine hand-off, no editor. Its engine and model are changed in the bot panel. `d` on a bot's row asks to delete the bot; the keys of the dropped actions do nothing there. The terminal UI has the same menu, without **Change look**.
 
-**Delete bot…** asks first, then ends the bot's session and its check-in routine and deletes its home folder from disk: `SOUL.md`, `MEMORY.md` and every file it saved there. It cannot be undone. Sessions the bot started stay. The terminal UI has the same menu, without **Change look**.
+**Rename** renames the bot, not only its row: its record, the name `AGENTS.md` gives it, the first line of `SOUL.md` when it is still the one Rove wrote, and its check-in routine. A bot that is running is told at once in a message you do not see. Its id and its home folder keep the name it was created with, so nothing that points at them breaks. `rove api update --task-id <bot's task id> --title NAME` does the same.
+
+**Hide from sidebar** archives the bot's session: the row goes, the bot stops, and its check-ins are switched off. Nothing is deleted. Search for the bot's name and pick it to bring it back with its check-ins.
+
+**Delete bot…** asks first, then ends the bot's session and its check-in routine and moves its home folder to `~/.rove/bots/.trash/<id>-<time>/`: `SOUL.md`, `MEMORY.md` and every file it saved there. Sessions the bot started stay, and you can make a new bot with the same name straight away. Rove never empties that folder and has no screen for it. To bring a bot back, move its folder to `~/.rove/bots/<id>/` and run `rove bot open <id>`, which opens a new session and a new check-in routine for it; to free the space, delete the folder yourself.
 
 ## Commands
 

@@ -230,18 +230,18 @@ export const chatOps: OpTable = {
     kind: "write",
     destructive: true,
     wraps:
-      "removeBot: delete the bot whose pinned session is the task. Its check-in routine and its session go, and its home with SOUL.md, MEMORY.md and everything it saved is removed from disk; sessions it started stay",
+      "removeBot: delete the bot whose pinned session is the task. Its check-in routine and its session go, and its home with SOUL.md, MEMORY.md and everything it saved is moved to bots/.trash/<id>-<time> (returned as `trash`); sessions it started stay",
     async run(args, { api }) {
       const bot = getBot(botOf(args))
       if (!bot) return {}
-      await removeBot(bot, {
+      const trash = await removeBot(bot, {
         routine: (id) => api.rpc("automation.delete", { id }),
         session: async (taskId) => {
           const { tasks } = await api.rpc<{ tasks: { id: string }[] }>("task.list", {})
           if (tasks.some((task) => task.id === taskId)) await api.rpc("task.delete", { taskId })
         },
       })
-      return {}
+      return { trash }
     },
   },
 

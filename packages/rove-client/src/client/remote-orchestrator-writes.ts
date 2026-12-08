@@ -1,3 +1,4 @@
+import { botSessionArchived, botSessionRenamed } from "@sma1lboy/rove-core/bots/session.ts"
 import type { CIFailingCheck, CIFailingChecksRead } from "@sma1lboy/rove-core/github/ci-prompt.ts"
 import type { LandPreflight } from "@sma1lboy/rove-core/orchestrator/land-preflight.ts"
 import type { LandResult } from "@sma1lboy/rove-core/orchestrator/land.ts"
@@ -92,7 +93,7 @@ export const reportEngineInterruptOp = (client: RoveDaemonClient, taskId: TaskId
   fire(client, "engine.reportEvent", { kind: "turn-interrupted", taskId: String(taskId), tabId })
 
 export const setTitleOp = (client: RoveDaemonClient, id: TaskId | string, title: string): Promise<void> =>
-  taskReq(client, "task.rename", id, { title })
+  taskReq(client, "task.rename", id, { title }).then(() => botSessionRenamed(client, String(id), title))
 
 export const setBranchOp = (client: RoveDaemonClient, id: TaskId | string, branch: string): Promise<void> =>
   taskReq(client, "task.setBranch", id, { branch })
@@ -126,7 +127,10 @@ export const archiveTaskOp = (
   archived: boolean,
   force?: boolean,
   promote?: boolean,
-): Promise<void> => taskReq(client, "task.archive", id, { archived, force, promote })
+): Promise<void> =>
+  taskReq(client, "task.archive", id, { archived, force, promote }).then(() =>
+    botSessionArchived(client, String(id), archived),
+  )
 
 export const moveTaskOp = (client: RoveDaemonClient, id: TaskId | string, delta: -1 | 1): Promise<void> =>
   taskReq(client, "task.move", id, { direction: delta < 0 ? "up" : "down" })

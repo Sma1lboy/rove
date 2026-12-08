@@ -189,14 +189,16 @@ const copyPath = (model: AppModel, task: TaskRow, what: string): void =>
 function botMenu(model: AppModel, task: TaskRow): MenuItem[] {
   const items: MenuItem[] = []
   if (!isRoveBot(task)) items.push({ label: t("bots.faceEdit"), section: "edit", run: () => openBotLook(model, task) })
-  items.push(renameItem(model, task), pinItem(model, task), {
-    label: t("menu.copy"),
-    section: "copy",
-    children: [
-      { label: t("menu.copyWhat.id"), run: () => void copy(task.id, t("menu.what.id")) },
-      { label: t("menu.copyWhat.botHome"), run: () => copyPath(model, task, t("menu.what.botHome")) },
-    ],
-  })
+  items.push(
+    renameItem(model, task),
+    pinItem(model, task),
+    { label: tc("tasks", "menu.copyId"), section: "copy", run: () => void copy(task.id, t("menu.what.id")) },
+    {
+      label: tc("tasks", task.archived ? "menu.showBot" : "menu.hideBot"),
+      section: "danger",
+      run: () => void archiveFlow(model, task, "archive.botHidden"),
+    },
+  )
   if (!task.machine)
     items.push({
       label: tc("tasks", "menu.deleteBot"),
@@ -209,7 +211,11 @@ function botMenu(model: AppModel, task: TaskRow): MenuItem[] {
             title={tc("tasks", "confirm.deleteBotTitle", { title: task.label })}
             body={tc("tasks", "confirm.deleteBotBody")}
             confirmLabel={tc("tasks", "confirm.deleteBotConfirm")}
-            onConfirm={() => model.act("bots.delete", { taskId: task.id }).then(() => {})}
+            onConfirm={() =>
+              model
+                .act<{ trash?: string }>("bots.delete", { taskId: task.id })
+                .then((res) => toast(tc("tasks", "toast.botDeleted", { title: task.label, path: res?.trash ?? "" })))
+            }
           />,
         ),
     })

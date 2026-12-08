@@ -49,7 +49,6 @@ export const en = {
       id: "Session ID",
       branch: "Branch name",
       path: "Worktree path",
-      botHome: "Home folder path",
     },
     renameBranch: "Rename branch",
     changeEngine: "Change engine",
@@ -80,7 +79,6 @@ export const en = {
       id: "id",
       branch: "branch",
       path: "worktree path",
-      botHome: "home folder path",
     },
   },
   confirm: {
@@ -286,7 +284,6 @@ export const zh: typeof en = {
       id: "会话 ID",
       branch: "分支名",
       path: "worktree 路径",
-      botHome: "家目录路径",
     },
     renameBranch: "重命名分支",
     changeEngine: "切换引擎",
@@ -317,7 +314,6 @@ export const zh: typeof en = {
       id: "ID",
       branch: "分支",
       path: "worktree 路径",
-      botHome: "家目录路径",
     },
   },
   confirm: {
