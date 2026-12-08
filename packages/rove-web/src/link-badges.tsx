@@ -10,6 +10,7 @@ import {
 } from "react"
 import type { AppModel } from "./model.ts"
 import type { usePromptField } from "./prompt-field.ts"
+import { insertAt } from "./term-drafts.ts"
 import * as L from "./ui/link-badge.ts"
 
 const MARK = "\u2063"
@@ -210,13 +211,9 @@ export function useLinkBadges(o: {
     insert: (text: string, focus: boolean) => {
       const el = o.area.current
       const { value } = latest.current
-      const at = el?.selectionStart ?? value.length
-      const glue = at > 0 && !/\s$/.test(value.slice(0, at)) ? " " : ""
+      const edit = insertAt(value, text, el?.selectionStart ?? value.length, el?.selectionEnd ?? value.length)
       if (focus) el?.focus()
-      change(
-        `${value.slice(0, at)}${glue}${text}${value.slice(el?.selectionEnd ?? value.length)}`,
-        at + glue.length + text.length,
-      )
+      change(edit.next, edit.caret)
     },
     expand: (text: string) => expandLinks(text, latest.current.links),
   }

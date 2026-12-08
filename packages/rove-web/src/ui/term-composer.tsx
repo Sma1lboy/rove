@@ -3,6 +3,7 @@ import {
   type ChangeEvent,
   type ClipboardEvent,
   type DragEvent,
+  type FocusEvent,
   type KeyboardEvent,
   type ReactNode,
   type RefObject,
@@ -21,7 +22,7 @@ const BAR = "relative z-5 hidden h-[calc(60px+2*var(--hairline))] items-end px-0
 const BAR_ALWAYS = "relative z-5 flex min-h-[calc(60px+2*var(--hairline))] items-end px-0.5 py-1.5"
 const CHIPS = "basis-full px-1.5 pt-1.5 pb-1"
 const row = (faint: boolean): string =>
-  `relative flex min-w-0 flex-1 flex-wrap items-end gap-0.5 rounded-[14px] p-0.5 ${glass(faint ? "faint" : "neutral")} focus-within:border-line-active transition-colors duration-150 has-[[data-recording]]:border-accent has-[[data-recording=on]]:bg-accent-soft has-[[data-recording=armed]]:bg-accent has-[[data-recording=on]]:text-accent has-[[data-recording=armed]]:text-paper has-[[data-recording]]:*:text-inherit`
+  `relative flex min-w-0 flex-1 flex-wrap items-end gap-0.5 rounded-[14px] p-0.5 ${glass(faint ? "faint" : "neutral")} focus-within:border-line-active transition-colors duration-150 has-[[data-recording]]:border-accent has-[[data-recording=on]]:bg-accent-soft has-[[data-recording=on]]:text-accent has-[[data-recording]]:*:text-inherit`
 const FIELD_BOX = "flex min-h-11 min-w-0 flex-1 items-end has-[textarea:disabled]:opacity-60"
 const FIELD = `${GROW} min-w-0 flex-1 resize-none bg-transparent py-[11px] pr-2 pl-1 font-sans text-display leading-[22px] text-ink outline-none [border:0] placeholder:text-muted has-[+button]:pr-0`
 const PRESS_WIDE =
@@ -44,11 +45,10 @@ export const composerMic = (recording: boolean): string => `${KEY} ${recording ?
 
 const HOLD = `relative z-6 flex h-11 min-w-0 flex-1 items-center gap-2.5 rounded-[12px] px-3.5 font-sans touch-manipulation disabled:text-muted ${PRESS_WIDE}`
 
-export const composerHold = (recording: boolean, armed: boolean): string =>
-  `${HOLD} ${armed ? "bg-accent text-paper" : recording ? "bg-accent-soft text-accent" : "bg-transparent text-muted"}`
+export const composerHold = (recording: boolean): string =>
+  `${HOLD} ${recording ? "bg-accent-soft text-accent" : "bg-transparent text-muted"}`
 
-export const composerHoldInBar = (recording: boolean, armed: boolean): string =>
-  `${HOLD} ${armed ? "text-paper" : recording ? "text-accent" : "text-muted"}`
+export const composerHoldInBar = (recording: boolean): string => `${HOLD} ${recording ? "text-accent" : "text-muted"}`
 
 export function ClipGlyph() {
   return <IconPaperclip className={GLYPH} aria-hidden="true" />
@@ -117,7 +117,6 @@ function Wave({ level, seconds, wide }: { level: number; seconds: number; wide?:
 
 interface Bubble {
   readonly text: string
-  readonly armed: boolean
   readonly waiting: boolean
   readonly level: number
   readonly seconds: number
@@ -128,7 +127,7 @@ const BUBBLE =
 function HoldBubble({ bubble, leaving }: { bubble: Bubble; leaving: boolean }) {
   return (
     <span
-      className={`${BUBBLE} ${leaving ? "motion-safe:animate-sink-out" : "motion-safe:animate-bubble-in"} ${bubble.armed ? "border-accent" : "border-line"}`}
+      className={`${BUBBLE} ${leaving ? "motion-safe:animate-sink-out" : "motion-safe:animate-bubble-in"} border-line`}
     >
       {bubble.text ? (
         <span
@@ -155,25 +154,17 @@ function HoldBubble({ bubble, leaving }: { bubble: Bubble; leaving: boolean }) {
 
 const FACE = "flex min-w-0 flex-1 items-center gap-2.5 motion-safe:animate-fade-in"
 
-export function HoldFace(props: {
-  state: DictationFace
-  idle: string
-  working: string
-  slide?: string
-  release?: string
-}) {
+export function HoldFace(props: { state: DictationFace; idle: string; working: string; bubble?: boolean }) {
   const { state } = props
   const recording = state.phase === "recording"
   const transcribing = state.phase === "transcribing"
-  const sends = props.slide !== undefined
   const held = recording && state.held
   const heard = useRef("")
   if (recording) heard.current = state.partial
   const live: Bubble | null =
-    sends && (held || ((recording || transcribing) && heard.current !== ""))
+    props.bubble && (held || ((recording || transcribing) && heard.current !== ""))
       ? {
           text: heard.current,
-          armed: held && state.armed,
           waiting: !held,
           level: state.level,
           seconds: state.seconds,
@@ -187,7 +178,7 @@ export function HoldFace(props: {
       <Dots />
     </span>
   )
-  if (transcribing || (recording && sends && !held)) {
+  if (transcribing) {
     return (
       <>
         {bubble}
@@ -211,27 +202,20 @@ export function HoldFace(props: {
   return (
     <>
       {bubble}
-      <span key="take" className={FACE}>
+      <span key="take" className={props.bubble ? `${FACE} justify-center` : FACE}>
         <span
           className="size-2 flex-none rounded-full bg-current"
           style={{ opacity: 0.3 + Math.min(1, state.level * 10) * 0.7 }}
         />
         <span className="flex-none font-mono text-body normal-nums">{state.time}</span>
-        {sends ? (
-          <span
-            key={String(state.armed)}
-            className={`ml-auto flex flex-none items-center gap-1 text-body motion-safe:animate-fade-in ${state.armed ? "font-semibold" : "opacity-80"}`}
-          >
-            <IconArrowUp className="size-4 flex-none" aria-hidden="true" />
-            {state.armed ? props.release : props.slide}
-          </span>
-        ) : state.partial ? (
-          <span className="flex min-w-0 flex-1 justify-end overflow-hidden whitespace-nowrap text-meta">
-            {state.partial}
-          </span>
-        ) : (
-          <Wave level={state.level} seconds={state.seconds} />
-        )}
+        {!props.bubble &&
+          (state.partial ? (
+            <span className="flex min-w-0 flex-1 justify-end overflow-hidden whitespace-nowrap text-meta">
+              {state.partial}
+            </span>
+          ) : (
+            <Wave level={state.level} seconds={state.seconds} />
+          ))}
       </span>
     </>
   )
@@ -277,7 +261,9 @@ export function TermComposerBar(props: {
   voice?: ReactNode
   onChange: (e: ChangeEvent<HTMLTextAreaElement>) => void
   onPaste: (e: ClipboardEvent) => void
-  onBlur?: () => void
+  onBlur?: (e: FocusEvent<HTMLTextAreaElement>) => void
+  onFormFocus?: () => void
+  onFormBlur?: (e: FocusEvent<HTMLFormElement>) => void
   onSelect?: (e: { currentTarget: HTMLTextAreaElement }) => void
   onKeyDown?: (e: KeyboardEvent<HTMLTextAreaElement>) => void
   fieldRef?: RefObject<HTMLTextAreaElement | null>
@@ -297,6 +283,8 @@ export function TermComposerBar(props: {
       className={props.inPackage ? BAR_ALWAYS : BAR}
       data-composer={props.composerKey}
       data-tp-part="composer"
+      onFocus={props.onFormFocus}
+      onBlur={props.onFormBlur}
       onSubmit={(e) => {
         e.preventDefault()
         props.onSend()

@@ -301,6 +301,7 @@ export function Workspace({ model, narrow }: { model: AppModel; narrow: boolean 
                 model={model}
                 taskId={task.id}
                 tab={tabs.find((tab) => tab.id === selection.tabId) ?? tabs[0]}
+                dictate={!panelOn && !chatOn}
               />
             </div>
           )}

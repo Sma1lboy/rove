@@ -34,7 +34,7 @@ import type { TerminalViewProps } from "./terminal-view.tsx"
 import { activeStream, toast } from "./ui.ts"
 import { Button } from "./ui/button.tsx"
 import { TERM_BODY, TERM_HOST, TERM_PANE, TERM_QUOTE, TERM_SCROLLED } from "./ui/shell.ts"
-import { CtrlDictation } from "./voice/ctrl-dictation.tsx"
+import { CtrlDictation, focusedComposer } from "./voice/ctrl-dictation.tsx"
 import { talksFirst, useVoiceHosted } from "./voice/dictation-button.tsx"
 
 const keepFocusFromMovingToBody = (e: React.MouseEvent) => e.preventDefault()
@@ -44,6 +44,7 @@ export function DesktopGhosttyTerminal(props: TerminalViewProps) {
   const atMenu =
     useStore(props.model.tasks)?.tasks.find((task) => task.id === taskId)?.tabStatus?.[tabId]?.kind === "needs-input"
   useLocale()
+  const inComposer = useStore(focusedComposer) !== null
   useVoiceHosted(client)
   const quiet = props.composer === true && talksFirst(client)
   const quietNow = useRef(quiet)
@@ -468,7 +469,13 @@ export function DesktopGhosttyTerminal(props: TerminalViewProps) {
             {t("quote.action")}
           </Button>
         )}
-        {props.composer && <CtrlDictation client={client} to={{ taskId, tabId }} active={props.focused !== false} />}
+        {props.composer && (
+          <CtrlDictation
+            client={client}
+            to={{ taskId, tabId }}
+            active={props.focused !== false && props.dictate !== false && !inComposer}
+          />
+        )}
         {scrolled > 0 && (
           <div className={`mono ${TERM_SCROLLED}`}>
             <span className="text-warning">{terminalText("scrolledBack", { lines: scrolled })}</span>

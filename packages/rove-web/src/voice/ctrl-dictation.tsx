@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "react"
 import { createPortal } from "react-dom"
 import type { BridgeClient } from "../bridge.ts"
 import { t, useLocale } from "../i18n/index.ts"
-import { useStore } from "../store.ts"
+import { createStore, useStore } from "../store.ts"
 import { toast } from "../ui.ts"
 import { Button } from "../ui/button.tsx"
 import { Dots } from "../ui/dots.tsx"
@@ -65,9 +65,12 @@ interface Press {
 
 type Target = { readonly taskId: string; readonly tabId: string }
 
+export const focusedComposer = createStore<string | null>(null)
+
 export function CtrlDictation(props: {
   readonly client: BridgeClient
   readonly to?: Target
+  readonly scope?: Target
   readonly onText?: (text: string, focus: boolean) => void
   readonly draft?: () => string
   readonly active: boolean
@@ -81,15 +84,17 @@ export function CtrlDictation(props: {
   const deliver = async (result: DictationResult | null) => {
     const { to, onText } = latest.current
     if (to) return sendTake(client, to, result)
-    if (result?.text) onText?.(result.text, true)
-    else if (result?.reason === "silent") toast(t("voice.silent"), "error")
+    if (!result || result.sent) return
+    if (result.text) onText?.(result.text, true)
+    else if (result.reason === "silent") toast(t("voice.silent"), "error")
+    else if (result.reason !== "short") toast(t("voice.nothing", { reason: result.reason ?? "" }))
   }
   const started = useRef<Promise<unknown>>(Promise.resolve())
   const dictation = useRef<Dictation | null>(null)
   if (dictation.current === null)
     dictation.current = new Dictation(
       client,
-      () => ({ draft: latest.current.draft?.() ?? "", ...latest.current.to }),
+      () => ({ draft: latest.current.draft?.() ?? "", ...(latest.current.to ?? latest.current.scope) }),
       (result, why) => {
         if (why === "stalled") toast(t("voice.micLost"), "error")
         void deliver(result)
@@ -220,7 +225,11 @@ export function CtrlDictation(props: {
             <IconX className="size-3" aria-hidden="true" />
           </Button>
           <PillWave level={view.level} seconds={view.seconds} />
-          <Button variant="pillSend" title={t("voice.pillSend", { key: keyLabel })} onClick={() => void finish()}>
+          <Button
+            variant="pillSend"
+            title={t(props.to ? "voice.pillSend" : "voice.pillDone", { key: keyLabel })}
+            onClick={() => void finish()}
+          >
             <IconCheck className="size-3" aria-hidden="true" />
           </Button>
         </>

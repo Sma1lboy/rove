@@ -24,7 +24,7 @@ import { toast } from "./ui.ts"
 import { Button } from "./ui/button.tsx"
 import { TERM_BODY, TERM_HOST, TERM_PANE, TERM_QUOTE, TERM_SCROLLED } from "./ui/shell.ts"
 import { LINK } from "./ui/text.ts"
-import { CtrlDictation } from "./voice/ctrl-dictation.tsx"
+import { CtrlDictation, focusedComposer } from "./voice/ctrl-dictation.tsx"
 import { talksFirst, useVoiceHosted } from "./voice/dictation-button.tsx"
 
 export interface TerminalViewProps {
@@ -39,6 +39,7 @@ export interface TerminalViewProps {
   readonly onActivate?: () => void
   readonly onExit?: () => void
   readonly composer?: boolean
+  readonly dictate?: boolean
 }
 
 export async function dropFiles(client: BridgeClient, handle: TermHandle, files: File[]): Promise<void> {
@@ -107,6 +108,7 @@ function WebTerminal(props: TerminalViewProps) {
   const [revive, setRevive] = useState<{ busy: boolean; error: string | null }>({ busy: false, error: null })
   const latest = useRef(props)
   latest.current = props
+  const inComposer = useStore(focusedComposer) !== null
   useVoiceHosted(client)
   const quiet = props.composer === true && talksFirst(client)
   const quietNow = useRef(quiet)
@@ -285,7 +287,13 @@ function WebTerminal(props: TerminalViewProps) {
             {t("quote.action")}
           </Button>
         )}
-        {props.composer && <CtrlDictation client={client} to={{ taskId, tabId }} active={props.focused !== false} />}
+        {props.composer && (
+          <CtrlDictation
+            client={client}
+            to={{ taskId, tabId }}
+            active={props.focused !== false && props.dictate !== false && !inComposer}
+          />
+        )}
         {scrolled > 0 && handle && (
           <div className={`mono ${TERM_SCROLLED}`}>
             <span className="text-warning">{terminalText("scrolledBack", { lines: scrolled })}</span>
