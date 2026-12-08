@@ -184,9 +184,11 @@ export const USAGE_TONE: Readonly<Record<string, string>> = {
   crit: "text-error",
 }
 export const quotaPop = (leaving: boolean): string =>
-  `fixed z-20 flex max-h-[min(30rem,72vh)] w-[min(23.5rem,calc(100vw-1rem))] origin-bottom-left flex-col gap-2.5 overflow-y-auto rounded-md border-hairline border-line-active bg-float p-2.5 font-sans text-meta text-muted normal-nums shadow-popover ${
+  `fixed z-20 flex max-h-[min(30rem,72vh)] w-[min(23.5rem,calc(100vw-1rem))] origin-bottom-left flex-col overflow-hidden rounded-md border-hairline border-line-active bg-float font-sans text-meta text-muted normal-nums shadow-popover ${
     leaving ? "pointer-events-none motion-safe:animate-pop-out" : "motion-safe:animate-pop-in"
   }`
+export const QUOTA_POP_BODY = "flex min-h-0 flex-1 flex-col gap-2.5 overflow-y-auto p-2.5"
+export const QUOTA_POP_FOOT = "flex-none [border-top:var(--hairline)_solid_var(--line)] p-2"
 export const QUOTA_GROUP = "flex flex-col gap-1.5"
 export const QUOTA_GROUP_HEAD = "flex items-baseline justify-between gap-2 px-0.5 font-bold text-ink"
 export const QUOTA_TAG = "font-normal whitespace-nowrap text-subtle"

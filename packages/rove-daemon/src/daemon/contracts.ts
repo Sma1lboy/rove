@@ -77,10 +77,13 @@ export interface EngineQuotaWindow {
   readonly resetsAt: number | null
 }
 
+export type EngineQuotaSource = "direct" | "profile" | "magpie"
+
 export interface EngineQuotaAccount {
   readonly id: string
   readonly label: string
-  readonly source: "direct" | "profile" | "magpie"
+  readonly source: EngineQuotaSource
+  readonly also?: readonly EngineQuotaSource[]
   readonly plan?: string
   readonly active?: boolean
   readonly stale?: boolean

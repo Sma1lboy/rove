@@ -79,6 +79,7 @@ export interface QuotaAccountView {
   readonly id: string
   readonly label: string
   readonly source: EngineQuotaAccount["source"]
+  readonly also: readonly EngineQuotaAccount["source"][]
   readonly plan?: string
   readonly active: boolean
   readonly stale: boolean
@@ -113,6 +114,7 @@ export function quotaGroups(
         id: account.id,
         label: account.label,
         source: account.source,
+        also: account.also ?? [],
         ...(account.plan ? { plan: account.plan } : {}),
         active: account.active === true,
         stale: account.stale === true,

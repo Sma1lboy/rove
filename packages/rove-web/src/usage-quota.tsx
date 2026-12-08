@@ -123,6 +123,7 @@ const tagsOf = (account: QuotaAccountView, via: boolean) =>
   [
     account.plan ?? "",
     account.label && !via ? t(`usage.source.${account.source}`) : "",
+    ...account.also.filter((source) => !(via && source === "magpie")).map((source) => t(`usage.source.${source}`)),
     account.stale ? t("usage.stale") : "",
   ]
     .filter(Boolean)
