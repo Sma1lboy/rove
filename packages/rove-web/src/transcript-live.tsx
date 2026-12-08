@@ -102,7 +102,13 @@ export function useLiveChat(o: {
       from: null,
       thread: (
         <>
-          <Outbox model={model} taskId={task.id} tabId={engineTab} entries={entries} />
+          <Outbox
+            model={model}
+            taskId={task.id}
+            tabId={engineTab}
+            entries={entries}
+            idle={!headless.working && !headless.ask}
+          />
           {texts.map((text, i) => (
             // biome-ignore lint/suspicious/noArrayIndexKey: at most the finished block and the one being written, in that order
             <article key={i} className={s.chatTurnClass({ flash: false, role: "assistant" })} data-tp-part="live-text">

@@ -5,6 +5,7 @@ import { type DotLook, LOOK_TONE, type Tone, statusMark } from "../rail-glyphs.t
 import { TONE } from "./tone.ts"
 
 const GENTLE = 3
+const DONE_FLOOR = 0.4
 
 interface Mark {
   readonly el: HTMLElement
@@ -24,7 +25,7 @@ function paint(mark: Mark, step: number): boolean {
   const levels = dotLevels(mark.look, step, reduced ? settledAt : held, reduced ? GENTLE : 1)
   levels.forEach((level, dot) => {
     const style = (mark.el.children[dot] as HTMLElement).style
-    style.opacity = level.toFixed(3)
+    style.opacity = Math.max(level, mark.look === "done" ? DONE_FLOOR : 0).toFixed(3)
   })
   return moving
 }
@@ -77,7 +78,7 @@ function Dots({ look, tone, since }: { look: DotLook; tone: Tone; since: number 
   return (
     <span
       ref={ref}
-      className={`inline-grid flex-none grid-cols-[repeat(3,3px)] auto-rows-[3px] gap-px self-center narrow:auto-rows-[4px] narrow:grid-cols-[repeat(3,4px)] narrow:gap-0.5 ${DOT_TONE(tone)} ${look === "done" ? "rounded-xs bg-success/20 ring-3 ring-success/20" : ""}`}
+      className={`inline-grid flex-none grid-cols-[repeat(3,3px)] auto-rows-[3px] gap-px self-center narrow:auto-rows-[4px] narrow:grid-cols-[repeat(3,4px)] narrow:gap-0.5 ${DOT_TONE(tone)}`}
       aria-hidden="true"
       data-dots={look}
     >
