@@ -65,7 +65,7 @@ export async function runAutoTitlePass(
         continue
       }
       retry?.failed.delete(task.id)
-      const title = withGroupOrdinal(derived, task.id, task.groupId, snapshot)
+      const title = withGroupOrdinal(derived, task.id, task.groupTitle ? undefined : task.groupId, snapshot)
       const current = orch.getTask(task.id)
       if (!current || !unnamed(current)) continue
       await orch.setTitle(task.id, title)

@@ -34,6 +34,7 @@ const FULL: DeepRequired<Omit<SerializedTask, "origin" | "repoId">> = {
   tier: "standard",
   profile: "work",
   groupId: "01ARZ3NDEKTSV4RRFFQ69G5FAW",
+  groupTitle: "Design pass",
   prStatus: {
     provider: "github",
     lifecycle: "open",

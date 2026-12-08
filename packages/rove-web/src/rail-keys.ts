@@ -165,7 +165,7 @@ export function useRailKeys(
   }
   const open = (row: Stop | undefined) => {
     if (row?.kind === "task") model.select(row.task.id)
-    if (row?.kind === "round") openCompare(row.groupId)
+    if (row?.kind === "round" && !row.tasks[0]?.groupTitle) openCompare(row.groupId)
     if (row?.kind === "pane") openPane(model, row)
     if (row) enterWorkspace()
   }

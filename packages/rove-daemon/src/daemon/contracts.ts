@@ -181,6 +181,7 @@ export interface DaemonTask {
   readonly tier?: string
   readonly profile?: string
   readonly groupId?: string
+  readonly groupTitle?: string
   readonly deletion?: TaskDeletionState
   readonly quotaResume?: TaskQuotaResumeState
   readonly scheduledStart?: TaskScheduledStart
@@ -263,6 +264,7 @@ export interface DaemonOrchestrator extends CheckpointOrchestrator {
   setCommand(id: string, command: string, vendor?: VendorId): Promise<void>
   setPinned(id: string, pinned?: boolean): Promise<void>
   setKept(id: string, kept: boolean): Promise<void>
+  setGroup(id: string, group: { id: string; title: string } | null): Promise<void>
   setConnector(id: string, connector: string | null): Promise<void>
   updateNotes(
     id: string,

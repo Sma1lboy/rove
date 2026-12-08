@@ -93,6 +93,7 @@ export interface Task {
   readonly tier?: string
   readonly profile?: string
   readonly groupId?: string
+  readonly groupTitle?: string
   readonly observedLanguage?: ObservedLanguage
   readonly deletion?: TaskDeletionState
   readonly quotaResume?: TaskQuotaResumeState

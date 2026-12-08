@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test"
 import type { TaskRow } from "rove-bridge/protocol"
-import { dragSteps, dropSteps, dropsOn, previewDrop } from "../src/rail-blocks.ts"
+import { dragSteps, dragsSession, dragsWorkspace, dropSteps, dropsOn, previewDrop } from "../src/rail-blocks.ts"
 import { type NavRow, groupByProject } from "../src/rail.ts"
 
 const task = (id: string, repo: string, order: number, extra: Partial<TaskRow> = {}): TaskRow =>
@@ -67,4 +67,13 @@ test("a drag stays among the tasks with its pin: it never pins or unpins", () =>
   expect(dropsOn(t1, p)).toBe(false)
   expect(dropsOn(p, t1)).toBe(false)
   expect(dropsOn(t1, task("t2", "/p", 3))).toBe(true)
+})
+
+test("a row drags only where its order is hand-set, so a drop never has to change the sort", () => {
+  expect(dragsSession("default")).toBe(true)
+  for (const sort of ["recent", "activity", "attention", "name", null] as const) expect(dragsSession(sort)).toBe(false)
+  expect(["default", "attention", "recent", "activity", "name"].filter((s) => dragsWorkspace(s as never))).toEqual([
+    "default",
+    "attention",
+  ])
 })

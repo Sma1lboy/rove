@@ -81,6 +81,7 @@ export type DaemonRequestName =
   | "task.syncBase"
   | "task.pin"
   | "task.keep"
+  | "task.group"
   | "task.connector"
   | "task.notes"
   | "task.autoFixCi"

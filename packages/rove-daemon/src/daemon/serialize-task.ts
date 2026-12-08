@@ -33,6 +33,7 @@ export function serializeTask(task: DaemonTask): SerializedTask {
     tier: task.tier,
     ...(task.profile ? { profile: task.profile } : {}),
     groupId: task.groupId,
+    groupTitle: task.groupTitle,
     observedLanguage: task.observedLanguage,
     deletion: task.deletion,
     quotaResume: task.quotaResume,

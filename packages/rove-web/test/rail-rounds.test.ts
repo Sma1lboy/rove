@@ -23,6 +23,16 @@ const shape = (tasks: TaskRow[], sort: "default" | "recent" = "default") =>
   )
 
 describe("a parallel round in the rail", () => {
+  test("sessions grouped by hand sit under the name they were given and keep their own titles", () => {
+    const named = { groupId: "g2", groupTitle: "Design pass" }
+    expect(shape([task("a", named), task("b", named), task("c")])).toEqual([
+      ["round", "Design pass", 1, 2],
+      ["a", 2, undefined],
+      ["b", 2, undefined],
+      ["c", 1, undefined],
+    ])
+  })
+
   test("its attempts nest under one header, labelled by engine, and keep their own children", () => {
     expect(
       shape([

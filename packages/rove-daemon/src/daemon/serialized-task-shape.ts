@@ -25,6 +25,7 @@ export interface SerializedTask {
   readonly tier?: string
   readonly profile?: string
   readonly groupId?: string
+  readonly groupTitle?: string
   readonly observedLanguage?: DaemonTask["observedLanguage"]
   readonly deletion?: DaemonTask["deletion"]
   readonly quotaResume?: DaemonTask["quotaResume"]

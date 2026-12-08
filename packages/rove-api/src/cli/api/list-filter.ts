@@ -100,6 +100,7 @@ const TASK_FIELDS = {
   tier: true,
   profile: true,
   groupId: true,
+  groupTitle: true,
   observedLanguage: true,
   deletion: true,
   quotaResume: true,

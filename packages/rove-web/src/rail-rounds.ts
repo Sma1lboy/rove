@@ -25,7 +25,7 @@ export function roundsAmong(siblings: readonly TaskRow[]): Map<string, TaskRow[]
 }
 
 export function roundTitle(members: readonly TaskRow[]): string {
-  return (members[0]?.label ?? "").replace(ORDINAL, "")
+  return members[0]?.groupTitle ?? (members[0]?.label ?? "").replace(ORDINAL, "")
 }
 
 export function attemptLabels(members: readonly TaskRow[]): Map<string, string> {

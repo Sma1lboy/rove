@@ -83,6 +83,7 @@ export function coerceTask(value: unknown): Task | null {
     ...(typeof v.tier === "string" && v.tier.length > 0 ? { tier: v.tier } : {}),
     ...(typeof v.profile === "string" && v.profile.trim().length > 0 ? { profile: v.profile.trim() } : {}),
     ...(typeof v.groupId === "string" && v.groupId.length > 0 ? { groupId: v.groupId } : {}),
+    ...(typeof v.groupTitle === "string" && v.groupTitle.length > 0 ? { groupTitle: v.groupTitle } : {}),
     ...(v.observedLanguage === "zh" || v.observedLanguage === "en" ? { observedLanguage: v.observedLanguage } : {}),
     ...(deletion ? { deletion } : {}),
     ...(quotaResume ? { quotaResume } : {}),

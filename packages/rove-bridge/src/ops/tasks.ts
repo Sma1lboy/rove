@@ -33,6 +33,7 @@ interface GetTaskResult {
     readonly prompt?: string
     readonly baseRef?: string
     readonly groupId?: string
+    readonly groupTitle?: string
     readonly createdAt: string
     readonly updatedAt: string
     readonly prStatus?: TaskPRStatus
@@ -70,6 +71,7 @@ async function taskGet(args: Args, ctx: OpContext): Promise<unknown> {
       ...(t.prompt ? { prompt: t.prompt } : {}),
       ...(t.baseRef ? { baseRef: t.baseRef } : {}),
       ...(t.groupId ? { groupId: t.groupId } : {}),
+      ...(t.groupTitle ? { groupTitle: t.groupTitle } : {}),
       ...(t.extraRepos?.length
         ? { extraRepos: t.extraRepos.map((r) => ({ repo: r.repo, ...(r.baseRef ? { baseRef: r.baseRef } : {}) })) }
         : {}),
