@@ -3,6 +3,7 @@ import { WebglAddon } from "@xterm/addon-webgl"
 import type { FontWeight, Terminal } from "@xterm/xterm"
 import { record } from "./crash-log.ts"
 import { prefsStore } from "./prefs.ts"
+import { requireChunk } from "./version-reload.ts"
 
 type RenderServiceInternals = {
   readonly _isPaused?: boolean
@@ -77,7 +78,7 @@ export function loadTerminalRenderer(term: Terminal, refit: () => void): Termina
   const fallback = () => {
     if (disposed || canvas || loadingCanvas) return
     loadingCanvas = true
-    void import("@xterm/addon-canvas").then(
+    void requireChunk(import("@xterm/addon-canvas")).then(
       ({ CanvasAddon }) => {
         loadingCanvas = false
         if (disposed || canvas) return

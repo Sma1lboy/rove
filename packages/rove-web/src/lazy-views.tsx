@@ -5,10 +5,13 @@ import { prefsStore } from "./prefs.ts"
 import { railFolded } from "./rail-layout.ts"
 import { FIRST_SECTION, type SettingsSection } from "./settings-sections.ts"
 import { dialog, settingsAt } from "./ui.ts"
+import { requireChunk } from "./version-reload.ts"
 
-const loadSettings = () => import("./lazy-settings.tsx")
-const loadPages = () => import("./lazy-pages.tsx")
-const loadPanels = () => import("./lazy-panels.tsx")
+const loadSettings = () => requireChunk(import("./lazy-settings.tsx"))
+const loadPages = () => requireChunk(import("./lazy-pages.tsx"))
+const loadPanels = () => requireChunk(import("./lazy-panels.tsx"))
+const loadInbox = () => requireChunk(import("./inbox-view.tsx"))
+const loadNewSession = () => requireChunk(import("./new-session-view.tsx"))
 
 export function preloadSettings(): void {
   void loadSettings().catch(() => {})
@@ -18,8 +21,8 @@ export const SettingsPaneBody = lazy(() => loadSettings().then((m) => ({ default
 export const SettingsSearchPane = lazy(() => loadSettings().then((m) => ({ default: m.SettingsSearchPane })))
 export const SettingsDialog = lazy(() => loadSettings().then((m) => ({ default: m.SettingsDialog })))
 export const ConnectorsView = lazy(() => loadSettings().then((m) => ({ default: m.ConnectorsView })))
-export const InboxDialog = lazy(() => import("./inbox-view.tsx").then((m) => ({ default: m.InboxDialog })))
-export const NewSessionView = lazy(() => import("./new-session-view.tsx").then((m) => ({ default: m.NewSessionView })))
+export const InboxDialog = lazy(() => loadInbox().then((m) => ({ default: m.InboxDialog })))
+export const NewSessionView = lazy(() => loadNewSession().then((m) => ({ default: m.NewSessionView })))
 export const CompareView = lazy(() => loadPages().then((m) => ({ default: m.CompareView })))
 export const IssuesView = lazy(() => loadPages().then((m) => ({ default: m.IssuesView })))
 export const KanbanView = lazy(() => loadPages().then((m) => ({ default: m.KanbanView })))

@@ -24,6 +24,7 @@ import { parseNotice } from "./transcript-data.ts"
 import { useNoticeLabel } from "./transcript-parts.tsx"
 import { toast } from "./ui.ts"
 import { ChatChip, ContextRing, PickerMenu, QueueRows } from "./ui/chat-composer.tsx"
+import { requireChunk } from "./version-reload.ts"
 
 const QUEUE_POLL_MS = 4_000
 const SHIFT_TAB = "\x1b[Z"
@@ -246,7 +247,9 @@ export function EngineChips({ model, task, tabId }: { model: AppModel; task: Tas
         <ContextRing
           percent={percent}
           label={t("chatbar.context", { percent: Math.round(percent) })}
-          onClick={() => void import("./panel-state.ts").then((panels) => panels.launchPanel(task.id, "quota"))}
+          onClick={() =>
+            void requireChunk(import("./panel-state.ts")).then((panels) => panels.launchPanel(task.id, "quota"))
+          }
         />
       )}
     </>
