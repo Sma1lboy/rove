@@ -323,7 +323,7 @@ export function TermComposerBar(props: {
               rows={1}
               value={props.value}
               placeholder={props.placeholder}
-              disabled={props.busy}
+              readOnly={props.busy}
               enterKeyHint="send"
               onChange={props.onChange}
               onSelect={props.onSelect}

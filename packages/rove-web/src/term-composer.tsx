@@ -218,7 +218,7 @@ export function TermComposer({
           ) : undefined,
         }
       }
-      busy={busy}
+      busy={busy && !chat}
       attached={attachments.length > 0 && <AttachmentThumbs attachments={attachments} onRemove={remove} />}
       attach={
         <AttachPicker

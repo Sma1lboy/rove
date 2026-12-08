@@ -27,12 +27,32 @@ export interface SendReply {
   readonly reason?: string
 }
 
-export const outbox = createStore<Readonly<Record<string, readonly Unsent[]>>>({})
+type Held = Readonly<Record<string, readonly Unsent[]>>
+const KEPT = "rove.outbox"
+const disk = typeof sessionStorage === "undefined" ? null : sessionStorage
+
+export function keptOutbox(raw: string | null): { items: Held; since: [number, number][] } {
+  try {
+    const kept = JSON.parse(raw ?? "") as { items?: Held; since?: [number, number][] }
+    if (kept.items && Array.isArray(kept.since)) return { items: kept.items, since: kept.since }
+  } catch {
+    return { items: {}, since: [] }
+  }
+  return { items: {}, since: [] }
+}
+
+const kept = keptOutbox(disk?.getItem(KEPT) ?? null)
+export const outbox = createStore<Held>(kept.items)
 const shown = new Set<string>()
-const since = new Map<number, number>()
+const since = new Map<number, number>(kept.since)
 const tip = new Map<string, number>()
 const squash = (text: string): string => text.replace(/\s+/g, "")
-let ids = 0
+let ids = Math.max(0, ...kept.since.map(([id]) => id))
+outbox.subscribe(() => {
+  const items = outbox.get()
+  const live = new Set(Object.values(items).flatMap((list) => list.map((item) => item.id)))
+  disk?.setItem(KEPT, JSON.stringify({ items, since: [...since].filter(([id]) => live.has(id)) }))
+})
 const STUCK_MS = 4000
 
 export const flies = (entry: Entry): boolean =>
