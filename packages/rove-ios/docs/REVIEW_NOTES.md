@@ -58,9 +58,9 @@ computer, which turns it into text. The app never records in the background.
 **Accounts.** None. There is no sign-up and no login. The pairing link carries a token for the user's own
 computer.
 
-**Network.** The app connects to the user's own computer over the local network, Tailscale, a tunnel the
+**Network.** The app connects to the user's own computer over the local network, a tunnel the
 user set up, or Rove's optional hosted relay (`https://relay.sma1lboy.me`). The relay is end-to-end
-encrypted and sees only ciphertext, so the phone can reach the computer away from home without a VPN. The
+encrypted and sees only ciphertext, so the phone can reach the computer away from home. The
 demo makes no network requests at all.
 
 **Data.** No analytics, no ads, no tracking. The only third-party code is SwiftTerm, an open-source
