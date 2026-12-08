@@ -14,6 +14,7 @@ import {
   type SettingsRow,
   type SettingsRowsInput,
   rowAt,
+  rowIndex,
   sectionRows,
 } from "@sma1lboy/rove-client/settings/model.ts"
 import { engineListed } from "@sma1lboy/rove-core/engine/engine-health.ts"
@@ -22,7 +23,7 @@ import { createStateCell } from "@sma1lboy/rove-core/lib/external-store.ts"
 import { LOCALE_KEY } from "@sma1lboy/rove-core/lib/persisted-ui-prefs.ts"
 import { PERMISSION_BYPASS_KEY } from "@sma1lboy/rove-core/state/permission-bypass.ts"
 import type { VendorId } from "@sma1lboy/rove-core/types/task.ts"
-import { useMemo, useState } from "react"
+import { useEffect, useMemo, useRef, useState } from "react"
 import { toggleKeyHints } from "../../../tui/lib/keyboard-hints"
 import type { KVContext } from "../../context/kv"
 import { useTheme } from "../../context/theme"
@@ -154,6 +155,20 @@ export function SettingsDialog(props: SettingsDialogProps) {
   function bodyRows(): SettingsRow[] {
     return sectionRows(section, rowsInput)
   }
+
+  const rows = bodyRows()
+  const rowIds = rows.map((row) => row.id).join("\n")
+  const shown = useRef({ section, rows })
+  // biome-ignore lint/correctness/useExhaustiveDependencies: rowIds is the content of rows, which is a new array each render
+  useEffect(() => {
+    const before = shown.current
+    shown.current = { section, rows }
+    if (before.section !== section) return
+    setBodyRow((at) => {
+      const next = rowIndex(rows, before.rows[at]?.id ?? "")
+      return next < 0 ? at : next
+    })
+  }, [section, rowIds])
 
   function bodyRowCount(): number {
     return bodyRows().length

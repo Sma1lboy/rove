@@ -28,7 +28,6 @@ jobs:
     steps:
       - uses: actions/checkout@v5
         with:
-          fetch-depth: 0
           ref: ${{ github.event.pull_request.head.sha }}
       - name: Init OpenTUI submodule
         run: git submodule update --init --depth 1 vendor/opentui
@@ -39,18 +38,15 @@ jobs:
         with:
           node-version: 22
       - run: bun install --frozen-lockfile
-      - name: Native Bun baseline and head process acceptance
-        env:
-          BASE_SHA: 61c4532cc642039ce4ce3f6739d1ee35f2c58cd0
+      - name: Native Bun process acceptance
         run: bun packages/rove/test/behavior/mod-process/compare.mjs
       - name: Build the real web client
         run: bun --filter rove-web build
       - name: Install browser
         working-directory: packages/rove-harness
         run: bun x playwright install chromium
-      - name: Real TUI and web baseline and head acceptance
+      - name: Real TUI and web acceptance
         env:
-          BASE_SHA: 61c4532cc642039ce4ce3f6739d1ee35f2c58cd0
           ROVE_MOD_SCENARIO: clients
         run: bun packages/rove/test/behavior/mod-process/compare.mjs
       - uses: actions/upload-artifact@v4

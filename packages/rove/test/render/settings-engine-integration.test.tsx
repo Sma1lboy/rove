@@ -64,20 +64,14 @@ test("an engine config written by an older Rove reads outdated, and the install 
     height: 44,
     providers: { kv: true, dialog: true },
   })
-  const press = async (key: string): Promise<string> => {
-    act(() => mockInput.pressKey(key))
-    return await frame()
-  }
+  const press = (key: string): void => act(() => mockInput.pressKey(key))
 
-  await press("j")
-  await press("j")
-  await press("l")
+  press("j")
+  press("j")
+  press("l")
+  for (let i = 0; i < 4; i++) press("k")
+  await waitForFrameText(async () => ((await frame()).includes("Checking…") ? "" : "probed"), "probed")
   await waitForFrameText(frame, "from an older version")
-
-  await press("k")
-  await press("k")
-  await press("k")
-  await press("k")
   act(() => mockInput.pressEnter())
 
   const after = await waitForFrameText(async () => readFileSync(settings, "utf8"), "--hook-version")

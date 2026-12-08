@@ -261,9 +261,7 @@ function fastJobs(touched, includeAlways = true, cache = null) {
 async function modWindowsAcceptance() {
   const evidenceClean = git(["status", "--porcelain", "--", "mod-evidence"]).length === 0
   await job("mod-windows acceptance", [
-    bun(["packages/rove/test/behavior/mod-process/compare.mjs"], ROOT, {
-      BASE_SHA: "61c4532cc642039ce4ce3f6739d1ee35f2c58cd0",
-    }),
+    bun(["packages/rove/test/behavior/mod-process/compare.mjs"], ROOT),
   ])()
   if (evidenceClean) git(["checkout", "--", "mod-evidence"])
 }
@@ -478,7 +476,7 @@ async function main() {
     if (opts.full) for (const note of skippedNotes(touched)) console.log(`skip ${note}`)
     else
       console.log(
-        "fast tier: affected rove tests ran here; full unit/socket/behavior/visual run in PR unit-gate, render/cross-OS on main's batch and before release (--full runs them here; docs/agents/test-gates.md)",
+        "fast tier: affected rove tests ran here; full unit/socket/render (Linux)/behavior/visual run in PR unit-gate, macOS render and cross-OS on main's batch and before release (--full runs them here; docs/agents/test-gates.md)",
       )
   }
   finish()

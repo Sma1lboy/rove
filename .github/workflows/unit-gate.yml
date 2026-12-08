@@ -2,7 +2,7 @@
 # cloud tests). Which suite runs where: docs/agents/test-gates.md.
 #
 #   - `package-tests`: every workspace's tests except @sma1lboy/rove, on every PR.
-#   - the rest: @sma1lboy/rove's unit, socket, behavior and visual suites,
+#   - the rest: @sma1lboy/rove's unit, socket, render (Linux), behavior and visual suites,
 #     only when the PR touches their inputs (decided by
 #     `scripts/pre-pr-rove-tests.mjs`, shared with `pre-pr`).
 #   - `unit-gate` always reports one status, so it can be a Required Status Check
@@ -123,6 +123,35 @@ jobs:
       - name: Package tests (every workspace but rove)
         run: timeout 240 bun run test:packages
 
+  render-tests:
+    # ci.yml's Linux render track in two slices; the macOS ratchet list and the PTY half stay on its batch.
+    needs: changes
+    if: needs.changes.outputs.run_tests == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Init OpenTUI submodule
+        run: git submodule update --init --depth 1 vendor/opentui
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.3.14
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Render tests (Linux, shard ${{ matrix.shard }}/2)
+        working-directory: packages/rove
+        run: bun scripts/render-track.mjs --platform=linux --half=main --shard=${{ matrix.shard }}/2
+
   built-cli:
     # Everything that drives the built CLI, behind one build.
     needs: changes
@@ -178,7 +207,7 @@ jobs:
 
   unit-gate:
     name: unit-gate
-    needs: [changes, package-tests, unit-tests, daemon-tests, built-cli]
+    needs: [changes, package-tests, unit-tests, daemon-tests, render-tests, built-cli]
     if: always()
     runs-on: ubuntu-latest
     steps:
@@ -189,6 +218,7 @@ jobs:
           REASON: ${{ needs.changes.outputs.reason }}
           UNIT_RESULT: ${{ needs.unit-tests.result }}
           DAEMON_RESULT: ${{ needs.daemon-tests.result }}
+          RENDER_RESULT: ${{ needs.render-tests.result }}
           PACKAGE_RESULT: ${{ needs.package-tests.result }}
           BUILT_RESULT: ${{ needs.built-cli.result }}
         run: |
@@ -204,9 +234,9 @@ jobs:
             echo "passed: package-tests green; skipped the rest, no @sma1lboy/rove test inputs changed ($REASON)"
             exit 0
           fi
-          for result in "$UNIT_RESULT" "$DAEMON_RESULT" "$BUILT_RESULT"; do
+          for result in "$UNIT_RESULT" "$DAEMON_RESULT" "$RENDER_RESULT" "$BUILT_RESULT"; do
             if [ "$result" != "success" ]; then
-              echo "failed: unit=$UNIT_RESULT daemon=$DAEMON_RESULT built-cli=$BUILT_RESULT" >&2
+              echo "failed: unit=$UNIT_RESULT daemon=$DAEMON_RESULT render=$RENDER_RESULT built-cli=$BUILT_RESULT" >&2
               exit 1
             fi
           done
