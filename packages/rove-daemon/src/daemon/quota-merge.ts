@@ -32,6 +32,18 @@ function without(accounts: readonly EngineQuotaAccount[], taken: readonly Engine
   return accounts.filter((a) => !seen.has(key(a))).map((a) => (a.active ? { ...a, active: false } : a))
 }
 
+function withPlans(
+  accounts: readonly EngineQuotaAccount[],
+  fallback: readonly EngineQuotaAccount[],
+): EngineQuotaAccount[] {
+  const plans = new Map(fallback.flatMap((a) => (a.plan && key(a) ? [[key(a), a.plan] as const] : [])))
+  return accounts.map((a) => {
+    if (a.plan) return a
+    const plan = plans.get(key(a))
+    return plan ? { ...a, plan } : a
+  })
+}
+
 export function mergeQuota(
   remote: EngineQuotaUsage | null,
   overlay: EngineQuotaOverlay | undefined,
@@ -41,12 +53,12 @@ export function mergeQuota(
   const head = overlay.routed || !remote || remote.windows.length === 0 ? headlineAccount(overlay.accounts) : null
   if (!head) {
     if (!remote) return null
-    return { ...remote, accounts: [...mine, ...without(overlay.accounts, mine)] }
+    return { ...remote, accounts: [...withPlans(mine, overlay.accounts), ...without(overlay.accounts, mine)] }
   }
   return {
     windows: head.windows,
     capturedAt: head.capturedAt,
-    accounts: [...overlay.accounts, ...without(mine, overlay.accounts)],
+    accounts: [...withPlans(overlay.accounts, mine), ...without(mine, overlay.accounts)],
     via: "magpie",
   }
 }

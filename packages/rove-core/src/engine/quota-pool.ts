@@ -3,12 +3,14 @@ import type { VendorId } from "../types/vendor.ts"
 import { listProfilesForVendor } from "./profiles.ts"
 import { engineEntry } from "./registry.ts"
 
-async function directLabel(vendor: VendorId): Promise<string> {
+async function directIdentity(vendor: VendorId): Promise<{ readonly label: string; readonly plan?: string }> {
   const status = await engineEntry(vendor)
     .detectAccount?.()
     .catch(() => null)
-  const email = (status?.account as { email?: unknown } | undefined)?.email
-  return typeof email === "string" ? email : ""
+  const account = status?.account as { email?: unknown; plan?: unknown } | undefined
+  const label = typeof account?.email === "string" ? account.email : ""
+  const plan = typeof account?.plan === "string" && account.plan ? account.plan : undefined
+  return plan ? { label, plan } : { label }
 }
 
 export async function collectQuotaUsage(vendor: VendorId): Promise<EngineQuotaUsage | null> {
@@ -21,10 +23,12 @@ export async function collectQuotaUsage(vendor: VendorId): Promise<EngineQuotaUs
   ])
   const accounts: EngineQuotaAccount[] = []
   if (direct) {
+    const { label, plan } = await directIdentity(vendor)
     accounts.push({
       id: "direct",
-      label: await directLabel(vendor),
+      label,
       source: "direct",
+      ...(plan ? { plan } : {}),
       active: true,
       windows: direct.windows,
       capturedAt: direct.capturedAt,

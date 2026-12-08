@@ -32,6 +32,7 @@ export type ClaudeAccount =
       organization?: string
       displayName?: string
       billingType?: string
+      plan?: string
     }
   | { kind: "none" }
 
@@ -200,6 +201,15 @@ function detectContribEngines(useCache: boolean): readonly VendorId[] {
   return [...bins, ...modEngineIds()]
 }
 
+function claudePlan(o: Record<string, unknown>): string | undefined {
+  const display = typeof o.planDisplayName === "string" ? o.planDisplayName.trim() : ""
+  if (display) return display.toLowerCase()
+  const orgType = typeof o.organizationType === "string" ? o.organizationType.trim().toLowerCase() : ""
+  if (!orgType) return undefined
+  const stripped = orgType.replace(/^claude_/, "")
+  return stripped || undefined
+}
+
 export async function detectClaudeAccount(deps: DetectDeps = defaultDeps): Promise<EngineAccountStatus<ClaudeAccount>> {
   const binary = await probeBinary(() => deps.findClaudeBinary())
   const configPath = claudeGlobalConfigPath(deps.env, deps.home())
@@ -229,6 +239,7 @@ export async function detectClaudeAccount(deps: DetectDeps = defaultDeps): Promi
   const o = oauth as Record<string, unknown>
   const email = typeof o.emailAddress === "string" ? o.emailAddress : undefined
   if (!email) return { binary, account: { kind: "none" } }
+  const plan = claudePlan(o)
   return {
     binary,
     account: {
@@ -237,6 +248,7 @@ export async function detectClaudeAccount(deps: DetectDeps = defaultDeps): Promi
       organization: typeof o.organizationName === "string" ? o.organizationName : undefined,
       displayName: typeof o.displayName === "string" ? o.displayName : undefined,
       billingType: typeof o.billingType === "string" ? o.billingType : undefined,
+      ...(plan ? { plan } : {}),
     },
   }
 }
