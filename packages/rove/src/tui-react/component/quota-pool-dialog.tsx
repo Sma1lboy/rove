@@ -5,8 +5,8 @@ import type { UsageSnapshotMap } from "@sma1lboy/rove-client/client/remote-orche
 import { engineDisplayName } from "@sma1lboy/rove-core/engine/interactive-command.ts"
 import type { ReadableState } from "@sma1lboy/rove-core/lib/external-store.ts"
 import { ratioBar } from "@sma1lboy/rove-core/lib/progress-bar.ts"
-import { USAGE_BAR_WIDTH, quotaGroups } from "@sma1lboy/rove-core/lib/usage-core.ts"
-import { USAGE_SHOW_KEY, normalizeUsageShow } from "@sma1lboy/rove-core/state/usage-show.ts"
+import { USAGE_BAR_WIDTH, maskAccountName, quotaGroups } from "@sma1lboy/rove-core/lib/usage-core.ts"
+import { USAGE_MASK_NAMES_KEY, USAGE_SHOW_KEY, normalizeUsageShow } from "@sma1lboy/rove-core/state/usage-show.ts"
 import { useOptionalKV } from "../context/kv"
 import { useTheme } from "../context/theme"
 import { useT } from "../i18n"
@@ -16,7 +16,9 @@ import { type DialogContext, showDialog, useDialogPaddingX } from "../ui/dialog"
 export function QuotaPoolView(props: { usage: UsageSnapshotMap; onClose?: () => void }) {
   const { theme } = useTheme()
   const t = useT()
-  const show = normalizeUsageShow(useOptionalKV()?.get(USAGE_SHOW_KEY, undefined))
+  const kv = useOptionalKV()
+  const show = normalizeUsageShow(kv?.get(USAGE_SHOW_KEY, undefined))
+  const masked = kv?.get(USAGE_MASK_NAMES_KEY, false) === true
   const toneColor = { ok: theme.success, warn: theme.warning, crit: theme.error } as const
   const groups = quotaGroups(props.usage, Date.now(), show)
   const labelCells = Math.max(
@@ -46,7 +48,7 @@ export function QuotaPoolView(props: { usage: UsageSnapshotMap; onClose?: () => 
                 <text wrapMode="none">
                   <span
                     fg={account.active ? theme.text : theme.textMuted}
-                  >{`${account.active ? "▸" : " "} ${account.label || source}`}</span>
+                  >{`${account.active ? "▸" : " "} ${account.label ? (masked ? maskAccountName(account.label) : account.label) : source}`}</span>
                   <span fg={theme.textMuted}>{tags.length > 0 ? `  ${tags.join(" · ")}` : ""}</span>
                 </text>
                 {account.windows.map((window) => (

@@ -53,6 +53,7 @@ export interface Prefs {
   readonly shell: string
   readonly tabStrip: "always" | "multipleOnly" | "never"
   readonly usageShow: "used" | "left"
+  readonly usageMaskNames: boolean
   readonly prefixTap: "local" | "guide"
   readonly remoteProjects: boolean
   readonly autoStatus: boolean
@@ -164,6 +165,7 @@ const DEFAULTS: Prefs = {
   shell: "",
   tabStrip: "never",
   usageShow: "used",
+  usageMaskNames: false,
   prefixTap: "local",
   remoteProjects: false,
   autoStatus: false,

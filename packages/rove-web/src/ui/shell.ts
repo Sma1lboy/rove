@@ -194,9 +194,11 @@ export const QUOTA_ACCOUNT = "flex flex-col gap-0.5"
 export const QUOTA_ACCOUNT_HEAD = "flex min-w-0 items-baseline gap-2"
 export const QUOTA_ACCOUNT_NAME = "min-w-0 flex-1 truncate"
 export const QUOTA_ACCOUNT_LIVE = "text-ink"
-export const QUOTA_WINDOW =
-  "grid grid-cols-[minmax(4rem,auto)_minmax(2rem,1fr)_3rem_auto] items-center gap-x-2 whitespace-nowrap text-subtle"
-export const QUOTA_RESET = "min-w-[5.5rem] text-right"
+const QUOTA_WINDOWS_BASE = "grid items-center gap-x-2 gap-y-0.5 whitespace-nowrap text-subtle"
+export const quotaWindows = (dated: boolean): string =>
+  `${QUOTA_WINDOWS_BASE} ${dated ? "grid-cols-[minmax(4rem,auto)_minmax(2rem,1fr)_2.75rem_minmax(5.5rem,auto)]" : "grid-cols-[minmax(4rem,auto)_minmax(2rem,1fr)_2.75rem]"}`
+export const QUOTA_WINDOW = "col-span-full grid grid-cols-subgrid items-center"
+export const QUOTA_RESET = "text-right"
 export const QUOTA_FIGURE = "text-right"
 
 const BAR_TONE: Readonly<Record<string, string>> = { ok: "text-success", warn: "text-warning", crit: "text-error" }

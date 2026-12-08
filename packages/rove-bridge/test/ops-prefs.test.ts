@@ -290,10 +290,12 @@ describe("prefs.set", () => {
     await call(ops, "prefs.set", { key: "themeDark", value: "claude" })
     await call(ops, "prefs.set", { key: "transparent", value: false })
     await call(ops, "prefs.set", { key: "tabStrip", value: "always" })
+    await call(ops, "prefs.set", { key: "usageMaskNames", value: true })
     expect(s.state).toMatchObject({
       "theme.dark": "claude",
       transparentBackground: false,
       "chat.tabStrip.mode": "always",
+      "usage.maskNames": true,
     })
   })
 

@@ -1,4 +1,5 @@
 export const USAGE_SHOW_KEY = "usage.show"
+export const USAGE_MASK_NAMES_KEY = "usage.maskNames"
 
 export type UsageShow = "used" | "left"
 

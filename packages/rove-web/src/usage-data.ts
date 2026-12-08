@@ -126,10 +126,7 @@ export interface QuotaWindow {
   readonly resetsAt: number | null
 }
 
-export function maskName(name: string): string {
-  const at = name.lastIndexOf("@")
-  return name ? `${(at > 0 ? name.slice(0, at) : name).slice(0, 2)}•••${at > 0 ? name.slice(at) : ""}` : name
-}
+export { maskAccountName as maskName } from "@sma1lboy/rove-core/lib/usage-core.ts"
 
 export type Runway = { readonly kind: "full"; readonly at: number } | { readonly kind: "lasts" }
 
