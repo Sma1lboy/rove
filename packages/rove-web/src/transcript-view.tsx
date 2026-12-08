@@ -25,12 +25,11 @@ import { transcriptTarget } from "./transcript-focus.ts"
 import { ImageRef } from "./transcript-image.tsx"
 import { useLiveChat } from "./transcript-live.tsx"
 import { type TranscriptState, useChatPending, useTranscript } from "./transcript-load.ts"
-import { NoticeRow, TaskTitlesFrom, Thinking, ToolRow, type TranscriptShow } from "./transcript-parts.tsx"
+import { NoticeRow, TaskTitlesFrom, Thinking, ToolRow, ToolsFold, type TranscriptShow } from "./transcript-parts.tsx"
 import { toast } from "./ui.ts"
 import { Button } from "./ui/button.tsx"
 import { JumpToLatest } from "./ui/chat-composer.tsx"
 import { Dots } from "./ui/dots.tsx"
-import { Mark } from "./ui/glyph.tsx"
 import * as s from "./ui/transcript.ts"
 import { compactTokens } from "./usage-data.ts"
 
@@ -64,6 +63,13 @@ function EntryView(props: {
   onQuote?: () => void
 }) {
   const { entry } = props
+  const said = useMemo(() => splitImageRefs(entry.text), [entry.text])
+  const fresh = useRef(flies(entry)).current
+  const typing = useRef(
+    entry.role === "assistant" && (typedFrom(said.text) ?? said.text.length) < said.text.length,
+  ).current
+  const images = [...new Set([...said.images, ...(entry.images ?? [])])]
+  const hasSaid = said.text !== "" || images.length > 0
   const lines = entry.tools.map((tool, i) => {
     const began = Date.parse(tool.at ?? entry.at)
     const ended = Date.parse(props.ended.get(tool.callId) ?? "")
@@ -77,15 +83,10 @@ function EntryView(props: {
         ran={ended >= began ? ended - began : undefined}
         running={props.live && !props.ended.has(tool.callId) && !props.outputs.has(tool.callId)}
         show={props.show}
+        className={entry.tools.length === 1 && hasSaid ? s.CHAT_ROW_AFTER_SAID : undefined}
       />
     )
   })
-  const said = useMemo(() => splitImageRefs(entry.text), [entry.text])
-  const fresh = useRef(flies(entry)).current
-  const typing = useRef(
-    entry.role === "assistant" && (typedFrom(said.text) ?? said.text.length) < said.text.length,
-  ).current
-  const images = [...new Set([...said.images, ...(entry.images ?? [])])]
   const shots = [...new Set(entry.tools.flatMap((tool) => props.toolImages.get(tool.callId) ?? []))]
   const bad = entry.tools.filter((tool) => props.failed.has(tool.callId)).length
   if (entry.compaction) {
@@ -143,14 +144,14 @@ function EntryView(props: {
         </div>
       )}
       {entry.tools.length > 1 ? (
-        <details className={s.CHAT_FOLD} open={props.show.open} data-tp-part="tools-fold">
-          <summary className={s.CHAT_FOLD_SUMMARY} data-tp-part="tools-summary">
-            <Mark is="fold" className={s.CHAT_FOLD_CHEVRON} />
-            {t("transcript.tools", { count: entry.tools.length })}
-            {bad > 0 && <span className={s.CHAT_TOOL_FAILED}>{t("transcript.toolsFailed", { count: bad })}</span>}
-          </summary>
-          <div className={s.CHAT_FOLD_BODY}>{lines}</div>
-        </details>
+        <ToolsFold
+          count={entry.tools.length}
+          bad={bad}
+          open={props.show.open}
+          className={hasSaid ? s.CHAT_ROW_AFTER_SAID : s.CHAT_ROW_STEP}
+        >
+          {lines}
+        </ToolsFold>
       ) : (
         lines
       )}
@@ -477,13 +478,13 @@ export function TranscriptView({
         {footer ? (
           <div ref={float} className={hello && !early ? s.CHAT_FLOAT_IN : s.CHAT_FLOAT}>
             {!early && latest}
-            {!early && liveStatus}
+            {!early && liveStatus && <div className={s.CHAT_FLOAT_STATUS}>{liveStatus}</div>}
             {footer}
           </div>
         ) : (
           <>
             {latest && <div className={s.CHAT_JUMP}>{latest}</div>}
-            {liveStatus}
+            {liveStatus && <div className={s.CHAT_BAR_STATUS}>{liveStatus}</div>}
           </>
         )}
       </div>

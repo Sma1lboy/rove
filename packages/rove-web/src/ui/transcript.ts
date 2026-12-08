@@ -6,6 +6,8 @@ export const CHAT_THREAD_WIDE =
 export const CHAT_FLOAT =
   "pointer-events-none absolute inset-x-0 bottom-0 z-5 mx-auto flex w-full max-w-[calc(var(--container-3xl)+--spacing(7))] flex-col bg-[linear-gradient(transparent,var(--paper)_45%)] px-1 pt-6 pb-2 [&>*]:pointer-events-auto"
 export const CHAT_FLOAT_IN = `${CHAT_FLOAT} motion-safe:animate-settle-in`
+export const CHAT_FLOAT_STATUS = "px-[max(--spacing(2),calc((100%-var(--container-3xl))/2))]"
+export const CHAT_BAR_STATUS = "px-3"
 export const CHAT_JUMP = "pointer-events-none absolute inset-x-0 bottom-0 z-5 flex [&>*]:pointer-events-auto"
 export const CHAT_NOTE = "m-0 px-3 py-2 font-mono text-meta text-subtle"
 export const CHAT_TAIL = "m-0 whitespace-pre-wrap px-3 pb-3 font-mono text-meta leading-[1.45] text-muted wrap-anywhere"
@@ -16,10 +18,10 @@ export const CHAT_HEAD = "mb-0.5 flex items-center gap-2 font-mono text-meta"
 export const chatWho = (role: string): string => (role === "user" ? "text-accent" : "text-muted")
 export const CHAT_WHEN = "text-subtle"
 export const chatTurnClass = (o: { flash: boolean; role: string }): string =>
-  `group/entry relative -mx-1.5 mt-4 flex min-w-0 flex-col rounded-sm px-1.5 py-0.5 first:mt-1 [[data-tp-part=notice]+&[data-lead=tool]]:mt-0 ${o.role === "user" ? "items-end" : "items-stretch"} ${o.flash ? "bg-accent-soft" : ""}`
+  `group/entry relative -mx-1.5 mt-4 flex min-w-0 flex-col rounded-sm px-1.5 py-0.5 first:mt-1 data-[lead=tool]:py-0 [[data-tp-part=notice]+&[data-lead=tool]]:mt-0.5 [[data-lead=tool]+&[data-lead=tool]]:mt-0.5 ${o.role === "user" ? "items-end" : "items-stretch"} ${o.flash ? "bg-accent-soft" : ""}`
 const BOT_WIDTH = "group-data-bot/chat:w-fit group-data-bot/chat:max-w-[min(80%,35rem)]"
 export const CHAT_BUBBLE = `max-w-[88%] min-w-0 rounded-md bg-inset px-3 py-2 [&_code]:bg-hover ${BOT_WIDTH} group-data-bot/chat:rounded-[18px] group-data-bot/chat:bg-accent group-data-bot/chat:px-4 group-data-bot/chat:py-2.5 group-data-bot/chat:text-paper`
-export const CHAT_SAID = `min-w-0 ${BOT_WIDTH} group-data-bot/chat:rounded-[18px] group-data-bot/chat:bg-surface group-data-bot/chat:px-4 group-data-bot/chat:py-2.5`
+export const CHAT_SAID = `min-w-0 [[data-tp-part=thinking]+&]:mt-1.5 ${BOT_WIDTH} group-data-bot/chat:rounded-[18px] group-data-bot/chat:bg-surface group-data-bot/chat:px-4 group-data-bot/chat:py-2.5`
 export const CHAT_HELLO = `${chatTurnClass({ flash: false, role: "assistant" })} motion-safe:animate-char-in`
 export const MD_RISE = "inline-block motion-safe:animate-char-in"
 export const CHAT_DAY = "m-0 mt-5 mb-1 text-center font-sans text-meta text-subtle first:mt-0"
@@ -27,13 +29,22 @@ export const CHAT_BUBBLE_IN = `${CHAT_BUBBLE} origin-bottom-right motion-safe:an
 export const CHAT_FOOT =
   "absolute left-1 -bottom-5.5 z-1 flex opacity-0 group-hover/entry:opacity-100 focus-within:opacity-100 touch:static touch:mt-0.5 touch:opacity-100"
 
-export const CHAT_TOOL = "m-0 mt-1 flex min-w-0 items-baseline gap-2 font-mono text-meta text-subtle"
+export const CHAT_ROW = "m-0 flex min-h-7 min-w-0 items-center gap-1.5 font-mono text-meta leading-body text-subtle"
+export const CHAT_ROW_STEP = "mt-0.5 first:mt-0"
+export const CHAT_ROW_AFTER_SAID = "mt-1.5"
+export const CHAT_ROW_LEAD = "inline-flex w-4 flex-none items-center justify-center"
+export const CHAT_ROW_CHEVRON =
+  "inline-flex items-center justify-center transition-transform duration-140 ease-snap motion-reduce:transition-none"
+export const CHAT_ROW_DOTS = "inline-flex items-center gap-0.5 text-accent"
+export const CHAT_ROW_DOT_PULSE = "block size-[3px] rounded-full bg-current motion-safe:animate-dot"
+export const CHAT_ROW_FOLD = "fold-ease [&[open]>summary_[data-fold-chevron]]:rotate-90"
+export const chatRowSummary = (fit: boolean): string =>
+  `${CHAT_ROW} -ml-1.5 ${fit ? "w-fit max-w-full" : "-mr-1.5"} cursor-pointer list-none rounded-sm px-1.5 transition-colors duration-140 select-none hover:bg-hover hover:text-ink active:bg-inset focus-visible:outline focus-visible:outline-1 focus-visible:outline-focus motion-reduce:transition-none [&::-webkit-details-marker]:hidden`
+export const CHAT_ROW_WHEN = "flex-none text-subtle tabular-nums"
 export const CHAT_TOOL_NAME = "flex-none text-muted"
 export const CHAT_TOOL_TEXT = "min-w-0 flex-1 truncate"
 export const CHAT_TOOL_TEXT_RUNNING = `${CHAT_TOOL_TEXT} bg-[linear-gradient(90deg,var(--muted)_0%,var(--muted)_35%,var(--ink)_50%,var(--muted)_65%,var(--muted)_100%)] bg-size-[300%_100%] bg-clip-text text-transparent motion-safe:animate-shimmer motion-reduce:text-muted`
 export const CHAT_TOOL_FAILED = "flex-none text-error"
-export const CHAT_TOOL_FOLD = "group/tool fold-ease mt-1"
-export const CHAT_TOOL_OPEN = `${CHAT_TOOL} -mx-1.5 mt-0 cursor-pointer list-none rounded-sm px-1.5 py-0.5 transition-colors duration-140 select-none hover:bg-hover hover:text-muted focus-visible:outline focus-visible:outline-1 focus-visible:outline-focus [&::-webkit-details-marker]:hidden`
 export const CHAT_TOOL_FULL =
   "m-0 mt-1 mb-1 max-h-60 overflow-auto rounded-sm border-hairline border-line bg-inset px-2.5 py-1.5 font-mono text-meta leading-[1.45] whitespace-pre-wrap text-muted wrap-anywhere"
 
@@ -41,29 +52,22 @@ export const CHAT_QUEUE_ICON = "size-3.5"
 export const CHAT_INTERRUPTED = "m-0 mt-4 font-mono text-meta text-subtle"
 export const CHAT_EDIT_ADD = "text-diff-added"
 export const CHAT_EDIT_DEL = "text-diff-removed"
-export const CHAT_THINKING = "m-0 mt-1 mb-1 line-clamp-3 font-mono text-meta text-subtle italic"
+export const CHAT_THINKING_PREVIEW = "min-w-0 flex-1 truncate italic"
 
 export const chatNoticeClass = (o: { flash: boolean }): string =>
-  `group/fold fold-ease mt-4 ${o.flash ? "rounded-sm bg-accent-soft" : ""}`
-export const CHAT_NOTICE_MARK =
-  "inline-flex w-1.5 flex-none justify-center self-center transition-transform duration-140 ease-snap group-open/fold:rotate-90"
+  `mt-4 [[data-tp-part=notice]+&]:mt-0.5 [[data-lead=tool]+&]:mt-0.5 ${o.flash ? "rounded-sm bg-accent-soft" : ""}`
 export const CHAT_NOTICE_BODY = "mb-1 font-sans text-body text-ink"
 export const chatNoticeStatus = (status: string): string =>
   `flex-none ${/fail|error|kill|cancel/i.test(status) ? "text-error" : /complet|succe|done|pass/i.test(status) ? "text-success" : "text-warning"}`
 
 export const CHAT_COMPACTING =
-  "m-0 mt-4 flex min-w-0 items-baseline gap-2 font-mono text-meta text-subtle motion-safe:animate-fade-in"
+  "mt-4 [[data-tp-part=notice]+&]:mt-0.5 [[data-lead=tool]+&]:mt-0.5 motion-safe:animate-fade-in"
 export const chatCompactionClass = (o: { flash: boolean }): string =>
   `mt-4 flex min-w-0 items-center gap-2 rounded-sm font-mono text-meta text-subtle before:h-px before:min-w-3 before:flex-1 before:bg-line after:h-px after:min-w-3 after:flex-1 after:bg-line ${o.flash ? "bg-accent-soft" : ""}`
 export const CHAT_COMPACTION_TEXT = "min-w-0 truncate"
 export const CHAT_COMPACTION_WHEN = "flex-none whitespace-nowrap text-subtle"
 
-export const CHAT_FOLD = "group/fold fold-ease mt-1.5"
-export const CHAT_FOLD_BODY = "pl-4.5"
-export const CHAT_FOLD_SUMMARY =
-  "-ml-1.5 flex h-7 w-fit max-w-full cursor-pointer list-none items-center gap-1.5 rounded-sm px-1.5 font-mono text-meta text-subtle transition-colors duration-140 select-none hover:bg-hover hover:text-ink active:bg-inset focus-visible:outline focus-visible:outline-1 focus-visible:outline-focus [&::-webkit-details-marker]:hidden"
-export const CHAT_FOLD_CHEVRON =
-  "inline-block flex-none transition-transform duration-140 ease-snap group-open/fold:rotate-90"
+export const CHAT_FOLD_BODY = "pl-5.5"
 
 export const CHAT_IMAGE_OPEN =
   "cursor-zoom-in rounded-sm p-0 transition-transform duration-120 ease-out active:scale-97 motion-reduce:transition-none motion-reduce:active:scale-none"
@@ -107,22 +111,16 @@ export const MD_RULE = "my-2 border-0 border-t border-line"
 
 export const LIVE_ITEM = "m-0 mb-1 flex min-w-0 gap-2"
 export const LIVE_ITEM_MARK = "flex-none font-mono text-subtle tabular-nums"
-export const LIVE_NOTE = "m-0 mt-2.5 font-mono text-meta text-subtle"
-export const LIVE_RESULT =
-  "m-0 mt-0.5 ml-3.5 line-clamp-4 whitespace-pre-wrap font-mono text-meta text-subtle wrap-anywhere"
+export const LIVE_RESULT = "m-0 mt-0.5 line-clamp-4 whitespace-pre-wrap font-mono text-meta text-subtle wrap-anywhere"
 export const LIVE_DIFF =
-  "m-0 mt-1 mb-1 ml-3.5 max-h-72 overflow-auto rounded-sm border-hairline border-line bg-inset py-1 font-mono text-meta leading-[1.45] whitespace-pre"
+  "m-0 mt-1 mb-1 max-h-72 overflow-auto rounded-sm border-hairline border-line bg-inset py-1 font-mono text-meta leading-[1.45] whitespace-pre"
 export const LIVE_DIFF_NO = "mr-2 inline-block w-7 select-none text-right text-subtle"
 export const liveDiffLine = (kind: "add" | "del" | "ctx"): string =>
   `block px-2 ${kind === "add" ? "bg-diff-added-bg text-diff-added" : kind === "del" ? "bg-diff-removed-bg text-diff-removed" : "text-muted"}`
 export const toolDot = (state: "running" | "ok" | "failed"): string =>
   `inline-block size-1.5 flex-none self-center rounded-full ${state === "ok" ? "bg-line-active" : state === "failed" ? "bg-error" : "bg-accent motion-safe:animate-mark-pulse"}`
-export const LIVE_STATUS =
-  "m-0 flex min-h-7 min-w-0 flex-none items-center gap-2 px-3 font-mono text-meta group-data-bot/chat:gap-2.5 group-data-bot/chat:font-sans group-data-bot/chat:text-body"
-export const LIVE_STATUS_DOT = "group-data-bot/chat:hidden"
-export const LIVE_STATUS_DOTS = "hidden text-accent group-data-bot/chat:inline-flex"
 export const LIVE_STATUS_TEXT =
-  "min-w-0 truncate bg-[linear-gradient(90deg,var(--muted)_0%,var(--muted)_35%,var(--ink)_50%,var(--muted)_65%,var(--muted)_100%)] bg-size-[300%_100%] bg-clip-text text-transparent motion-safe:animate-shimmer motion-reduce:text-muted"
+  "min-w-0 flex-1 truncate bg-[linear-gradient(90deg,var(--muted)_0%,var(--muted)_35%,var(--ink)_50%,var(--muted)_65%,var(--muted)_100%)] bg-size-[300%_100%] bg-clip-text text-transparent motion-safe:animate-shimmer motion-reduce:text-muted"
 
 export const LIVE_MENU = `mt-3 flex flex-col gap-1 rounded-md border-hairline border-line bg-inset p-1.5 ${BOT_WIDTH} group-data-bot/chat:min-w-[min(100%,22rem)] group-data-bot/chat:rounded-3xl group-data-bot/chat:border-none group-data-bot/chat:bg-surface group-data-bot/chat:p-3`
 export const LIVE_MENU_TITLE = "m-0 px-2 pt-1 pb-0.5 font-semibold group-data-bot/chat:pb-2.5"
@@ -139,7 +137,6 @@ export const liveCheck = (on: boolean): string =>
   `inline-block size-3 flex-none rounded-xs border-hairline ${on ? "border-accent bg-accent" : "border-line-active"}`
 export const chatBubble = (queued: boolean): string => (queued ? `${CHAT_BUBBLE} opacity-60` : CHAT_BUBBLE)
 export const LIVE_WORD = "motion-safe:animate-fade-in"
-export const LIVE_NOTE_FOLD = "group/fold fold-ease mt-2.5"
 export const LIVE_THOUGHT = "m-0 mt-1 mb-1 whitespace-pre-wrap font-mono text-meta text-subtle italic wrap-anywhere"
 export const CHAT_LOADING =
   "m-auto flex items-center text-subtle opacity-0 motion-safe:animate-[fade-in_200ms_ease-out_300ms_forwards] motion-reduce:opacity-100"

@@ -1,0 +1,108 @@
+import { afterAll, beforeEach, expect, test } from "bun:test"
+import { renderToStaticMarkup } from "react-dom/server"
+import { locale } from "../src/i18n/index.ts"
+import { LiveStatus, ScreenBlocks } from "../src/screen-chat-view.tsx"
+import type { Entry, ToolLine } from "../src/transcript-data.ts"
+import { NoticeRow, Thinking, ToolRow } from "../src/transcript-parts.tsx"
+import * as s from "../src/ui/transcript.ts"
+
+const prevWindow = Object.getOwnPropertyDescriptor(globalThis, "window")
+const fakeWindow = { matchMedia: () => ({ matches: false }), setTimeout, clearTimeout }
+function ensureWindow(): void {
+  if (typeof globalThis.window === "undefined" || typeof globalThis.window.matchMedia !== "function") {
+    Object.defineProperty(globalThis, "window", { configurable: true, writable: true, value: fakeWindow })
+  }
+}
+beforeEach(ensureWindow)
+afterAll(() => {
+  if (prevWindow) Object.defineProperty(globalThis, "window", prevWindow)
+  else Reflect.deleteProperty(globalThis, "window")
+})
+
+const NO_DETAILS = new Map()
+
+test("expandable notices, expandable tool calls, thinking and live notes share one fold chevron, leading slot and typography", () => {
+  const prev = locale.get()
+  try {
+    locale.set("en")
+    const notice: Entry = {
+      index: 1,
+      role: "system",
+      at: "2026-12-07T16:31:00.000Z",
+      text: "done",
+      tools: [],
+      notice: {
+        kind: "peer",
+        rove: "peer",
+        from: "T-1",
+        status: "succeeded",
+        summary: "bot panel updated",
+        details: "Full details here",
+      },
+    }
+    const expandableTool: ToolLine = {
+      callId: "c1",
+      name: "Bash",
+      summary: "git log --oneline…",
+      full: "git log --oneline -n 20",
+    }
+    const noticeHtml = renderToStaticMarkup(<NoticeRow entry={notice} flash={false} when="04:31 PM" />)
+    const toolHtml = renderToStaticMarkup(<ToolRow tool={expandableTool} failed={false} show={{}} />)
+    const thinkingHtml = renderToStaticMarkup(<Thinking text={"First thought line\nSecond thought line"} />)
+    const liveNoteHtml = renderToStaticMarkup(
+      <ScreenBlocks
+        blocks={[{ kind: "note", text: "Ran 2 tools" }]}
+        details={new Map([[0, <p key="d">detail</p>]])}
+        menu={null}
+        onAnswer={() => {}}
+      />,
+    )
+
+    for (const html of [noticeHtml, toolHtml, thinkingHtml, liveNoteHtml]) {
+      expect(html).toContain('data-row-lead="fold"')
+      expect(html).toContain("data-fold-chevron")
+      expect(html).toContain(s.CHAT_ROW_LEAD)
+      expect(html).toContain(s.CHAT_ROW)
+      expect(html).toContain(s.CHAT_FOLD_BODY)
+      expect(html).not.toContain("w-1.5")
+      expect(html).not.toContain("group-open/fold")
+    }
+    expect(thinkingHtml).toContain("Thinking")
+    expect(thinkingHtml).toContain("First thought line")
+    expect(thinkingHtml).toContain("Second thought line")
+
+    locale.set("zh")
+    const zhThinking = renderToStaticMarkup(<Thinking text="先检查对齐" />)
+    expect(zhThinking).toContain("思考")
+  } finally {
+    locale.set(prev)
+  }
+})
+
+test("static, running and live-status rows share the same leading slot width and monospace meta typography", () => {
+  const staticTool: ToolLine = { callId: "c1", name: "Read", summary: "/tmp/a.png" }
+  const runningToolHtml = renderToStaticMarkup(<ToolRow tool={staticTool} failed={false} running show={{}} />)
+  const doneToolHtml = renderToStaticMarkup(<ToolRow tool={staticTool} failed={false} show={{}} />)
+  const failedToolHtml = renderToStaticMarkup(<ToolRow tool={staticTool} failed show={{}} />)
+  const liveStatusHtml = renderToStaticMarkup(<LiveStatus text="Read /tmp/a.png" />)
+  const liveToolHtml = renderToStaticMarkup(
+    <ScreenBlocks
+      blocks={[{ kind: "tool", name: "Read", arg: "/tmp/a.png", state: "running", result: [], diff: [] }]}
+      details={NO_DETAILS}
+      menu={null}
+      onAnswer={() => {}}
+    />,
+  )
+
+  for (const html of [runningToolHtml, doneToolHtml, failedToolHtml, liveStatusHtml, liveToolHtml]) {
+    expect(html).toContain(s.CHAT_ROW_LEAD)
+    expect(html).toContain(s.CHAT_ROW)
+    expect(html).not.toContain("font-sans")
+    expect(html).not.toContain("text-body")
+  }
+  expect(runningToolHtml).toContain('data-row-lead="running"')
+  expect(liveStatusHtml).toContain('data-row-lead="running"')
+  expect(liveToolHtml).toContain('data-row-lead="running"')
+  expect(doneToolHtml).toContain('data-row-lead="ok"')
+  expect(failedToolHtml).toContain('data-row-lead="failed"')
+})

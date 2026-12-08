@@ -23,13 +23,13 @@ When adding or changing anything in the chat transcript or composer, pick from t
 
 | Need | Use | File |
 | --- | --- | --- |
-| Expandable summary row (`N tool calls`, notices, tool details, live notes) | `CHAT_FOLD`, `CHAT_FOLD_SUMMARY`, `CHAT_FOLD_CHEVRON`, `CHAT_FOLD_BODY`, `CHAT_TOOL_OPEN`, `CHAT_TOOL_FULL` + `<Mark is="fold" />` (`ToolRow`, `NoticeRow`) | `packages/rove-web/src/ui/transcript.ts`, `packages/rove-web/src/transcript-parts.tsx` |
-| Single tool / status line | `CHAT_TOOL`, `CHAT_TOOL_NAME`, `CHAT_TOOL_TEXT`, `CHAT_TOOL_FAILED`, `ToolRow` | `packages/rove-web/src/ui/transcript.ts`, `packages/rove-web/src/transcript-parts.tsx` |
-| Inline running / ok / failed state | `toolDot("running" \| "ok" \| "failed")`, shimmer `CHAT_TOOL_TEXT_RUNNING` / `LIVE_STATUS_TEXT`, waiting `<Dots />` | `packages/rove-web/src/ui/transcript.ts`, `packages/rove-web/src/ui/dots.tsx` |
+| Expandable summary row (`N tool calls`, notices, tool details, thinking, live notes) | `<ChatFoldRow>` (`ToolRow`, `NoticeRow`, `Thinking`) + `CHAT_TOOL_FULL`, `CHAT_FOLD_BODY` (`pl-5.5`) | `packages/rove-web/src/ui/transcript-row.tsx`, `packages/rove-web/src/ui/transcript.ts`, `packages/rove-web/src/transcript-parts.tsx` |
+| Single tool / status / compacting line | `<ChatRow>` (`ToolRow`, `LiveStatus`, compacting), `CHAT_TOOL_NAME`, `CHAT_TOOL_TEXT`, `CHAT_TOOL_FAILED` | `packages/rove-web/src/ui/transcript-row.tsx`, `packages/rove-web/src/ui/transcript.ts`, `packages/rove-web/src/transcript-parts.tsx` |
+| Inline running / ok / failed / fold indicator | `<ChatRowLeadMark lead="fold" \| "running" \| "ok" \| "failed" />`, shimmer `CHAT_TOOL_TEXT_RUNNING` / `LIVE_STATUS_TEXT`, waiting `<Dots />` | `packages/rove-web/src/ui/transcript-row.tsx`, `packages/rove-web/src/ui/transcript.ts`, `packages/rove-web/src/ui/dots.tsx` |
 | Session / bot / worker status glyph | `<StatusGlyph status={…} />` (switches `StatusDots` / `StatusOrb`) | `packages/rove-web/src/ui/status-orb.tsx`, `packages/rove-web/src/ui/status-dots.tsx` |
 | Status text tones | `TONE` (`text-success`, `text-warning`, `text-error`, `text-subtle`), `chatNoticeStatus` | `packages/rove-web/src/ui/tone.ts`, `packages/rove-web/src/ui/transcript.ts` |
 | Turn-level spacing (messages, notices, compaction, interrupted) | `mt-4` (`chatTurnClass`, `chatNoticeClass`, `chatCompactionClass`, `CHAT_INTERRUPTED`) | `packages/rove-web/src/ui/transcript.ts` |
-| In-turn row spacing (tools, folds, thinking, unsent alert) | `mt-1` / `mt-1.5` (`CHAT_TOOL`, `CHAT_TOOL_FOLD`, `CHAT_FOLD`, `CHAT_THINKING`, `CHAT_UNSENT`); body indent `CHAT_FOLD_BODY` (`pl-4.5`) | `packages/rove-web/src/ui/transcript.ts` |
+| Consecutive activity / in-turn row spacing (tools, folds, notices, thinking, unsent alert) | `CHAT_ROW_STEP` (`mt-0.5 first:mt-0`), `CHAT_ROW_AFTER_SAID` (`mt-1.5`), `CHAT_UNSENT`; body indent `CHAT_FOLD_BODY` (`pl-5.5`) | `packages/rove-web/src/ui/transcript.ts` |
 | Buttons & composer controls | `Button`, `ChatBar`, `ChatChip`, `SendOrStop`, `ContextRing`, `PickerMenu`, `QueueRows`, `JumpToLatest`, `TermComposerBar` | `packages/rove-web/src/ui/button.tsx`, `packages/rove-web/src/ui/chat-composer.tsx`, `packages/rove-web/src/ui/term-composer.tsx` |
 
 If an exception to `scripts/web-ui-gate.mjs` is genuinely unavoidable, mark the line with `ui-ok: <reason>`.
