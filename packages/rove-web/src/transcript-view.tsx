@@ -402,7 +402,11 @@ export function TranscriptView({
       </output>
     ) : state.kind === "error" ? (
       <div className="contents">
-        <p className={`${s.CHAT_NOTE} text-error`}>{t("transcript.error", { error: state.message })}</p>
+        <p className={`${s.CHAT_NOTE} text-error`}>
+          {state.gone
+            ? t("transcript.gone", { error: state.message })
+            : t("transcript.error", { error: state.message })}
+        </p>
         <p className={s.CHAT_NOTE}>
           <Button onClick={loader.reload}>{t("transcript.retry")}</Button>
         </p>

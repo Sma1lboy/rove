@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react"
+import { type BridgeClient, BridgeRequestError } from "./bridge.ts"
 import { errorText } from "./dialogs.tsx"
 import type { AppModel } from "./model.ts"
 import { createStore } from "./store.ts"
@@ -16,7 +17,7 @@ const PAGE = 50
 
 export type TranscriptState =
   | { readonly kind: "loading" }
-  | { readonly kind: "error"; readonly message: string }
+  | { readonly kind: "error"; readonly message: string; readonly gone?: boolean }
   | { readonly kind: "terminal"; readonly tail: readonly string[] }
   | {
       readonly kind: "ready"
@@ -69,6 +70,57 @@ export function applyTranscriptUpdate(cur: TranscriptState, ev: TranscriptUpdate
     return { kind: "terminal", tail: ev.terminal.tail ?? [] }
   }
   return cur
+}
+
+const GONE = new Set(["TASK_NOT_FOUND", "NOT_FOUND", "FORBIDDEN", "BAD_ARGS", "UNKNOWN_OP", "UNKNOWN_MACHINE"])
+const RETRY_MS = [500, 1000, 2000, 4000, 8000]
+const RETRY_SLOW_MS = 15_000
+
+const codeOf = (err: unknown): string => (err instanceof BridgeRequestError ? err.code : "")
+
+function whenOpen(client: BridgeClient): Promise<void> {
+  return new Promise((resolve) => {
+    let off: (() => void) | null = null
+    let done = false
+    off = client.onOpen(() => {
+      done = true
+      off?.()
+      resolve()
+    })
+    if (done) off()
+  })
+}
+
+export interface RetryOpts<T> {
+  readonly read: () => Promise<T>
+  readonly whenOpen: () => Promise<void>
+  readonly alive: () => boolean
+  readonly shown: () => boolean
+  readonly onStuck: (err: unknown, gone: boolean) => void
+  readonly sleep?: (ms: number) => Promise<void>
+}
+
+export async function readUntilLoaded<T>(opts: RetryOpts<T>): Promise<T | null> {
+  const sleep = opts.sleep ?? ((ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)))
+  for (let failures = 0; opts.alive(); ) {
+    try {
+      return await opts.read()
+    } catch (err) {
+      if (!opts.alive()) return null
+      const code = codeOf(err)
+      if (GONE.has(code)) {
+        opts.onStuck(err, true)
+        return null
+      }
+      if (code === "NOT_CONNECTED") {
+        await opts.whenOpen()
+        continue
+      }
+      if (failures >= RETRY_MS.length && !opts.shown()) opts.onStuck(err, false)
+      await sleep(RETRY_MS[failures++] ?? RETRY_SLOW_MS)
+    }
+  }
+  return null
 }
 
 const SEEN_KEPT = 30
@@ -152,18 +204,21 @@ export function useTranscript(model: AppModel, taskId: string, active = true): T
   const load = useCallback(async () => {
     const mine = ++turn.current
     busy.current = true
-    try {
-      const reply = await read({})
-      if (mine !== turn.current) return
-      const ready = readyFrom(reply)
-      keepReply(taskId, ready ? reply : null)
-      setState(ready ?? { kind: "terminal", tail: reply.terminal?.tail ?? [] })
-    } catch (err) {
-      if (mine === turn.current) setState({ kind: "error", message: errorText(err) })
-    } finally {
-      if (mine === turn.current) busy.current = false
-    }
-  }, [read, taskId])
+    const shown = () => latest.current.kind === "ready" || latest.current.kind === "terminal"
+    const reply = await readUntilLoaded({
+      read: () => read({}),
+      whenOpen: () => whenOpen(model.client),
+      alive: () => mine === turn.current,
+      shown,
+      onStuck: (err, gone) => setState({ kind: "error", message: errorText(err), gone }),
+    })
+    if (mine !== turn.current) return
+    busy.current = false
+    if (!reply) return
+    const ready = readyFrom(reply)
+    keepReply(taskId, ready ? reply : null)
+    setState(ready ?? { kind: "terminal", tail: reply.terminal?.tail ?? [] })
+  }, [read, taskId, model])
 
   useEffect(() => {
     setState(firstState(taskId))
@@ -272,14 +327,17 @@ export function useTranscript(model: AppModel, taskId: string, active = true): T
             },
       )
     } catch (err) {
-      if (mine === turn.current) setState({ kind: "error", message: errorText(err) })
+      if (mine === turn.current && codeOf(err) !== "NOT_CONNECTED") {
+        setPaging(false)
+        await load()
+      }
     } finally {
       if (mine === turn.current) {
         busy.current = false
         setPaging(false)
       }
     }
-  }, [read])
+  }, [read, load])
 
   const loadAll = useCallback(async (): Promise<Transcript | null> => {
     const now = latest.current
@@ -309,8 +367,7 @@ export function useTranscript(model: AppModel, taskId: string, active = true): T
             },
       )
       return transcript
-    } catch (err) {
-      if (mine === turn.current) setState({ kind: "error", message: errorText(err) })
+    } catch {
       return null
     } finally {
       if (mine === turn.current) {
