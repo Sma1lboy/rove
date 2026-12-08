@@ -8,7 +8,6 @@ import {
   BOT_FACE_THUMB,
   BOT_FACE_WAIT_OPEN,
   BOT_FACE_WAIT_SQUINT,
-  botFaceHand,
   botFaceTick,
 } from "./ui/bot.ts"
 
@@ -165,70 +164,65 @@ export function BuiltFaceEyes(props: { action: BotAction; gaze: EyePairGaze }) {
   )
 }
 
+const LAPTOP_BACK_TO_VIEWER = {
+  ink: "#4e3f3b",
+  stroke: 3.2,
+  lid: "M 52 157 Q 51.5 153.5 55 153.5 L 141 153.5 Q 144.5 153.5 144 157 L 139 186 Q 138.5 188.5 136 188.5 L 60 188.5 Q 57.5 188.5 57 186 Z",
+  lidFill: "#dae2ee",
+  shine: "#f6f9ff",
+  base: "M 42 185.5 L 154 185.5 L 151 190.5 L 45 190.5 Z",
+  baseFill: "#8692a6",
+  glow: { cx: 98, cy: 151, rx: 40, ry: 7, fill: "#98deff", opacity: 0.4 },
+} as const
+
 export function BuiltFaceWorking() {
+  const { glow } = LAPTOP_BACK_TO_VIEWER
   return (
-    <svg className={BOT_FACE_HANDS} viewBox="0 0 192 192" aria-hidden="true" data-tp-part="bot-hands">
+    <svg className={BOT_FACE_HANDS} viewBox="0 0 192 192" aria-hidden="true" data-tp-part="bot-working">
+      <ellipse cx={glow.cx} cy={glow.cy} rx={glow.rx} ry={glow.ry} fill={glow.fill} fillOpacity={glow.opacity} />
       <g data-tp-part="bot-laptop">
         <path
-          d="M 38 183.5 L 150 183.5 L 147 189.5 Q 146 190.5 144 190.5 L 44 190.5 Q 42 190.5 41 189.5 Z"
-          fill="#8692a6"
-          stroke="#4e3f3b"
-          strokeWidth={3.2}
+          d={LAPTOP_BACK_TO_VIEWER.base}
+          fill={LAPTOP_BACK_TO_VIEWER.baseFill}
+          stroke={LAPTOP_BACK_TO_VIEWER.ink}
+          strokeWidth={LAPTOP_BACK_TO_VIEWER.stroke}
           strokeLinejoin="round"
         />
-        <path
-          d="M 44 175.5 L 146 175.5 Q 148 175.5 149 177.5 L 150 183 Q 150 184 148 184 L 40 184 Q 38 184 39 182 L 42 177 Q 43 175.5 44 175.5 Z"
-          fill="#bac4d4"
-          stroke="#4e3f3b"
-          strokeWidth={3.2}
-          strokeLinejoin="round"
-        />
-        <path d="M 48 178 L 96 178 L 96 182 L 44 182 Z" fill="#5a6375" />
-        <path d="M 82 155 L 158 152 L 154 160 L 85 162 Z" fill="#98deff" fillOpacity={0.56} />
       </g>
-      {[43, 70].map((x, i) => (
-        <g key={x} className={botFaceHand(i === 1)}>
-          <rect x={x} y={165} width={23} height={16.5} rx={7.5} fill="#fbede0" stroke="#4e3f3b" strokeWidth={2.8} />
-          <path
-            d={`M ${x + 7.5} 176.5 L ${x + 7.5} 180.5 M ${x + 15} 176.5 L ${x + 15} 180.5`}
-            stroke="#4e3f3b"
-            strokeWidth={2}
-            strokeLinecap="round"
-          />
-        </g>
-      ))}
       <g data-tp-part="bot-laptop-lid">
+        <path d={LAPTOP_BACK_TO_VIEWER.lid} fill={LAPTOP_BACK_TO_VIEWER.lidFill} />
+        <path d="M 68 155 L 83 155 L 77 187 L 64 187 Z" fill={LAPTOP_BACK_TO_VIEWER.shine} />
+        <path d="M 89 155 L 95 155 L 89 187 L 84 187 Z" fill={LAPTOP_BACK_TO_VIEWER.shine} />
         <path
-          d="M 82 158 Q 81.5 155.5 84.5 155.4 L 162.5 153 Q 165.5 153 164.5 156 L 153.5 186.5 Q 152.5 189 149.5 189 L 96.5 189 Q 94 189 93 186.5 Z"
-          fill="#9aa6ba"
-        />
-        <path
-          d="M 87.5 155.5 L 162.5 153 Q 165.5 153 164.5 156 L 153.5 186.5 Q 152.5 189 149.5 189 L 99 189 Z"
-          fill="#dae2ee"
-        />
-        <path d="M 103 155 L 118 154.5 L 110 188 L 101 188 Z" fill="#f6f9ff" />
-        <path d="M 124 154.2 L 130 154 L 122 188 L 117 188 Z" fill="#f6f9ff" />
-        <path
-          d="M 128 165.8 L 131.7 171 L 128 176.2 L 124.3 171 Z"
-          fill="#f6f9ff"
+          d="M 104 165 L 108.2 171 L 104 177 L 99.8 171 Z"
+          fill={LAPTOP_BACK_TO_VIEWER.shine}
           stroke="#7a889e"
           strokeWidth={1.6}
           strokeLinejoin="round"
         />
         <path
-          d="M 82 158 Q 81.5 155.5 84.5 155.4 L 162.5 153 Q 165.5 153 164.5 156 L 153.5 186.5 Q 152.5 189 149.5 189 L 96.5 189 Q 94 189 93 186.5 Z"
+          d={LAPTOP_BACK_TO_VIEWER.lid}
           fill="none"
-          stroke="#4e3f3b"
-          strokeWidth={3.2}
+          stroke={LAPTOP_BACK_TO_VIEWER.ink}
+          strokeWidth={LAPTOP_BACK_TO_VIEWER.stroke}
           strokeLinejoin="round"
         />
-        <path d="M 87.5 156 L 98.5 188" stroke="#4e3f3b" strokeWidth={2.2} strokeLinecap="round" />
       </g>
       <g className={botFaceTick(false)}>
-        <path d="M 35 160 L 28 155 M 34 168 L 26 168" stroke="#4e3f3b" strokeWidth={2.5} strokeLinecap="round" />
+        <path
+          d="M 27 160 L 20 155 M 26 168 L 18 168"
+          stroke={LAPTOP_BACK_TO_VIEWER.ink}
+          strokeWidth={2.5}
+          strokeLinecap="round"
+        />
       </g>
       <g className={botFaceTick(true)}>
-        <path d="M 169 155 L 176 150 M 170 163 L 178 162" stroke="#4e3f3b" strokeWidth={2.5} strokeLinecap="round" />
+        <path
+          d="M 169 160 L 176 155 M 170 168 L 178 168"
+          stroke={LAPTOP_BACK_TO_VIEWER.ink}
+          strokeWidth={2.5}
+          strokeLinecap="round"
+        />
       </g>
     </svg>
   )

@@ -70,8 +70,6 @@ export const BOT_FACE_WAIT_SQUINT = "opacity-0 motion-safe:animate-bot-wait-squi
 export const BOT_FACE_MARK = "origin-[162px_30px] motion-safe:animate-bot-mark"
 export const BOT_FACE_THUMB = "origin-[44px_170px] motion-safe:animate-bot-thumb"
 export const BOT_FACE_SPARK = "origin-[28px_32px] opacity-0 motion-safe:animate-bot-spark motion-reduce:hidden"
-export const botFaceHand = (second: boolean): string =>
-  `motion-safe:animate-bot-tap ${second ? "[animation-delay:-150ms]" : ""}`
 export const botFaceTick = (second: boolean): string =>
   `opacity-0 motion-safe:animate-bot-tick motion-reduce:hidden ${second ? "[animation-delay:-300ms]" : ""}`
 const FACE_MOTION = {
