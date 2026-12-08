@@ -1,4 +1,4 @@
-import { IconCopy, IconQuote } from "@tabler/icons-react"
+import { IconArrowBackUp, IconCopy } from "@tabler/icons-react"
 import { Fragment, type ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
 import { BotHello, flyFromComposer } from "./bot-hello.tsx"
@@ -181,7 +181,7 @@ function EntryView(props: {
               data-tp-part="entry-quote"
               onClick={props.onQuote}
             >
-              <IconQuote aria-hidden="true" />
+              <IconArrowBackUp aria-hidden="true" />
             </Button>
           )}
         </footer>

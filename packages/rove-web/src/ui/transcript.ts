@@ -27,7 +27,7 @@ export const MD_RISE = "inline-block motion-safe:animate-char-in"
 export const CHAT_DAY = "m-0 mt-5 mb-1 text-center font-sans text-meta text-subtle first:mt-0"
 export const CHAT_BUBBLE_IN = `${CHAT_BUBBLE} origin-bottom-right motion-safe:animate-bubble-in`
 export const CHAT_FOOT =
-  "absolute left-1 -bottom-5.5 z-1 flex opacity-0 group-hover/entry:opacity-100 focus-within:opacity-100 touch:static touch:mt-0.5 touch:opacity-100"
+  "absolute left-0 -bottom-5.5 z-1 flex opacity-0 group-hover/entry:opacity-100 focus-within:opacity-100 group-data-bot/chat:left-4 touch:static touch:mt-0.5 touch:-ml-1.5 touch:opacity-100 group-data-bot/chat:touch:ml-2.5"
 
 export const CHAT_ROW = "m-0 flex min-h-7 min-w-0 items-center gap-1.5 font-mono text-meta leading-body text-subtle"
 export const CHAT_ROW_STEP = "mt-0.5 first:mt-0"
