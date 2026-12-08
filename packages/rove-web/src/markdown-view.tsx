@@ -1,4 +1,6 @@
+import { cardKind, cardLangPending } from "@sma1lboy/rove-core/cards/cards.ts"
 import { Children, Fragment, type ReactNode, createContext, useContext, useMemo } from "react"
+import { CardView } from "./cards/card-view.tsx"
 import { type Block, type Inline, parseMarkdown } from "./markdown-parse.ts"
 import { SEARCH_MARK } from "./ui/search.ts"
 import * as s from "./ui/transcript.ts"
@@ -77,7 +79,7 @@ function InlineView({ nodes, needle }: { nodes: readonly Inline[]; needle: strin
   })
 }
 
-function BlockView({ block, needle }: { block: Block; needle: string }) {
+function BlockView({ block, needle, cards }: { block: Block; needle: string; cards: boolean }) {
   switch (block.t) {
     case "heading":
       return (
@@ -91,12 +93,16 @@ function BlockView({ block, needle }: { block: Block; needle: string }) {
           <InlineView nodes={block.c} needle={needle} />
         </p>
       )
-    case "code":
+    case "code": {
+      const card = cards ? cardKind(block.lang) : null
+      if (card) return <CardView kind={card} body={block.v} open={block.open === true} />
+      if (cards && block.open && block.v === "" && cardLangPending(block.lang)) return null
       return (
         <pre className={s.MD_PRE}>
           <code className="font-mono">{markText(block.v, needle)}</code>
         </pre>
       )
+    }
     case "quote":
       return (
         <blockquote className={s.MD_QUOTE}>
@@ -140,13 +146,14 @@ export function MarkdownView({
   source,
   needle = "",
   rise = false,
-}: { source: string; needle?: string; rise?: boolean }) {
+  cards = false,
+}: { source: string; needle?: string; rise?: boolean; cards?: boolean }) {
   const blocks = useMemo(() => parseMarkdown(source), [source])
   return (
     <Rise.Provider value={rise}>
       <div className={s.MD}>
         {each(blocks, (block) => (
-          <BlockView block={block} needle={needle} />
+          <BlockView block={block} needle={needle} cards={cards} />
         ))}
       </div>
     </Rise.Provider>

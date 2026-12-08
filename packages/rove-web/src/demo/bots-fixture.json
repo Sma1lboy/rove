@@ -813,6 +813,41 @@
             }
           ]
         }
+      },
+      "B-ALFRED": {
+        "source": "history",
+        "vendor": "claude",
+        "running": false,
+        "history": {
+          "totalMessages": 2,
+          "limited": false,
+          "messages": [
+            {
+              "role": "user",
+              "timestamp": {
+                "$ago_min": 30
+              },
+              "blocks": [
+                {
+                  "type": "text",
+                  "text": "这周 CI 跑得怎么样?"
+                }
+              ]
+            },
+            {
+              "role": "assistant",
+              "timestamp": {
+                "$ago_min": 29
+              },
+              "blocks": [
+                {
+                  "type": "text",
+                  "text": "这周一共 68 次构建,失败 7 次,周四最多。\n\n```rove-chart\n{\"title\": \"本周构建\", \"type\": \"bar\", \"x\": \"day\", \"unit\": \"次\", \"rows\": [{\"day\": \"周一\", \"构建\": 12, \"失败\": 2}, {\"day\": \"周二\", \"构建\": 15, \"失败\": 1}, {\"day\": \"周三\", \"构建\": 9, \"失败\": 0}, {\"day\": \"周四\", \"构建\": 18, \"失败\": 3}, {\"day\": \"周五\", \"构建\": 14, \"失败\": 1}]}\n```\n\n接口的 p95 在中午最高:\n\n```rove-chart\n{\"title\": \"p95 latency\", \"x\": \"hour\", \"unit\": \"ms\", \"rows\": [{\"hour\": \"08:00\", \"api\": 120, \"web\": 310}, {\"hour\": \"09:00\", \"api\": 135, \"web\": 340}, {\"hour\": \"10:00\", \"api\": 180, \"web\": 420}, {\"hour\": \"11:00\", \"api\": 160, \"web\": 390}, {\"hour\": \"12:00\", \"api\": 210, \"web\": 520}, {\"hour\": \"13:00\", \"api\": 190, \"web\": 470}, {\"hour\": \"14:00\", \"api\": 150, \"web\": 360}, {\"hour\": \"15:00\", \"api\": 140, \"web\": 330}]}\n```\n\n要我把周四失败的三次展开看看吗?"
+                }
+              ]
+            }
+          ]
+        }
       }
     },
     "queue.list": {

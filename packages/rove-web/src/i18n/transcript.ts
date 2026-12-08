@@ -28,6 +28,10 @@ export const en = {
     compacted: "Context compacted",
     interrupted: "You stopped this turn",
     compactedFrom: "Compacted from {tokens} tokens",
+    cardView: "Show as",
+    cardChart: "Chart",
+    cardTable: "Table",
+    cardBad: "This card's data could not be read, so it is shown as written.",
   },
   own: {
     soul: "Soul",
@@ -102,6 +106,10 @@ export const zh: typeof en = {
     compacted: "上下文已压缩",
     interrupted: "你打断了这一轮",
     compactedFrom: "已从 {tokens} tokens 压缩上下文",
+    cardView: "显示方式",
+    cardChart: "图表",
+    cardTable: "表格",
+    cardBad: "这张卡片的数据读不出来，按原样显示。",
   },
   own: {
     soul: "灵魂",

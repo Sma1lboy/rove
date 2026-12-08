@@ -28,7 +28,7 @@ describe("parseMarkdown", () => {
 
   test("an unclosed fence runs to the end, and a fence's own Markdown is left alone", () => {
     const blocks = parseMarkdown("```\n# not a heading\n**not bold**")
-    expect(blocks).toEqual([{ t: "code", lang: "", v: "# not a heading\n**not bold**" }])
+    expect(blocks).toEqual([{ t: "code", lang: "", v: "# not a heading\n**not bold**", open: true }])
   })
 
   test("a pipe table keeps its rows and drops the divider row", () => {

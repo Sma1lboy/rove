@@ -3,6 +3,7 @@ import { dirname } from "node:path"
 import { setRoveEnv } from "@sma1lboy/rove-daemon/compat-env"
 import { startFileWatchTrigger } from "@sma1lboy/rove-daemon/daemon/file-watch-trigger"
 import { BOT_CHECKIN, BOT_QUIET } from "../../bots/store.ts"
+import { cardTextStream } from "../../cards/cards.ts"
 import { createDaemonReporter } from "../daemon-reporter.ts"
 import type { EngineActivityDetail, EngineActivityKind } from "../hook-events.ts"
 import { engineEntry } from "../registry.ts"
@@ -155,6 +156,7 @@ export async function runHeadlessSubcommand(argv: readonly string[]): Promise<vo
     if (!atLineStart) say("\n")
   }
   const note = (text: string): void => say(`\x1b[2m${text}\x1b[0m\n`)
+  const prose = cardTextStream(say)
 
   const reporter = createDaemonReporter(cwd, engine)
   let sessionId = ""
@@ -245,7 +247,7 @@ export async function runHeadlessSubcommand(argv: readonly string[]): Promise<vo
     stream: (delta) => {
       if (!delta) return
       if (state.text === "") fresh()
-      say(delta)
+      prose.push(delta)
       turnStart()
       if (!checkin) set({ text: state.text + delta })
     },
@@ -255,10 +257,12 @@ export async function runHeadlessSubcommand(argv: readonly string[]): Promise<vo
         checkin = false
         turnStart()
       }
+      prose.end()
       set({ settled: text, text: "" })
     },
     tool: (label) => {
       if (label) {
+        prose.end()
         fresh()
         note(`[tool] ${label}`)
         turnStart()
@@ -270,6 +274,7 @@ export async function runHeadlessSubcommand(argv: readonly string[]): Promise<vo
     update: (patch) => set(patch),
     turnStart,
     turnEnd: (error) => {
+      prose.end()
       fresh()
       if (interrupted) note("Interrupted.")
       else if (error) say(`\x1b[31m${error}\x1b[0m\n`)
