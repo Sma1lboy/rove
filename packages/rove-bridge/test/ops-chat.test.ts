@@ -202,3 +202,56 @@ test("bots.setModel persists the model, pushes live control when running, and cl
     payload: { taskId: "T-BOT", vendor: "codex", model: "gpt-6.2-sol" },
   })
 })
+
+test("session.model resolves live > configured > session history > engine default", async () => {
+  home = mkdtempSync(join(tmpdir(), "rove-chat-ops-"))
+  process.env.ROVE_HOME_DIR = home
+  const origHistory = chatDeps.historyModel
+  let taskState: Record<string, unknown> = { id: "T-BOT", vendor: "claude", worktreePath: join(home, "bot") }
+  let historyValue: string | null = null
+  const { api } = fakeApi({ "task.get": () => ({ task: taskState }) })
+  const op = (args: Record<string, unknown>) => chatOps["session.model"]?.run(args, { api })
+  try {
+    chatDeps.historyModel = async () => historyValue
+
+    expect(await op({ taskId: "T-BOT", tabId: "tab-1" })).toEqual({
+      engine: "claude",
+      model: null,
+      source: "default",
+      models: null,
+    })
+
+    const livePath = headlessLivePath("T-BOT", "tab-1")
+    mkdirSync(join(home, ".rove", "headless-live"), { recursive: true })
+    writeFileSync(livePath, JSON.stringify({ pid: process.pid, engine: "claude", working: false, model: null }))
+    historyValue = "claude-opus-5-5"
+    expect(await op({ taskId: "T-BOT", tabId: "tab-1" })).toEqual({
+      engine: "claude",
+      model: "claude-opus-5-5",
+      source: "history",
+      models: null,
+    })
+
+    taskState = { ...taskState, model: "claude-sonnet-5-5" }
+    expect(await op({ taskId: "T-BOT", tabId: "tab-1" })).toEqual({
+      engine: "claude",
+      model: "claude-sonnet-5-5",
+      source: "configured",
+      models: null,
+    })
+
+    const models = [{ id: "claude-fable-5-2", label: "Fable 5.2" }]
+    writeFileSync(
+      livePath,
+      JSON.stringify({ pid: process.pid, engine: "claude", working: false, model: "claude-fable-5-2", models }),
+    )
+    expect(await op({ taskId: "T-BOT", tabId: "tab-1" })).toEqual({
+      engine: "claude",
+      model: "claude-fable-5-2",
+      source: "live",
+      models,
+    })
+  } finally {
+    chatDeps.historyModel = origHistory
+  }
+})

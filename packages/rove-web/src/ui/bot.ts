@@ -15,6 +15,7 @@ export const BOT_PANEL = "flex min-h-0 flex-1 flex-col overflow-y-auto pb-4 font
 export const BOT_HERO = "flex items-center gap-3 border-b-hairline border-line px-3.5 py-3.5"
 export const BOT_NAME = "m-0 truncate text-display font-semibold text-ink"
 export const BOT_STATE = "flex items-center gap-1.5 text-meta text-muted"
+export const BOT_RUNTIME = "mt-0.5 flex min-w-0 items-center gap-1.5 text-meta text-subtle"
 export const BOT_SECTION = "flex flex-col gap-1 px-3.5 pt-4"
 export const BOT_HEAD = "m-0 mb-1 flex items-center gap-1.5 font-mono text-meta font-semibold text-subtle"
 export const BOT_COUNT = "text-warning tabular-nums"

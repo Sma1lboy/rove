@@ -265,7 +265,7 @@ export async function runHeadlessSubcommand(argv: readonly string[]): Promise<vo
     say(`\x1b[31m${errorText(err)}\x1b[0m\n`)
     process.exit(1)
   }
-  set({ mode: session.mode, model: session.model })
+  set({ mode: session.mode ?? state.mode, model: session.model ?? state.model })
 
   const setMode = (mode: HeadlessMode): void => {
     if (!modes.includes(mode)) {

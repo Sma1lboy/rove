@@ -69,7 +69,7 @@ type SdkMessage = {
   model?: string
   session_id?: string
   event?: { type: string; delta?: { type: string; text?: string } }
-  message?: { content?: unknown }
+  message?: { content?: unknown; model?: string }
   is_error?: boolean
   result?: string
   errors?: readonly string[]
@@ -246,7 +246,7 @@ export const runClaudeHeadless: HeadlessRunner = async (argv, host) => {
       const m = message as SdkMessage
       if (m.type === "system") {
         if (m.subtype === "init" && m.session_id) host.session(m.session_id)
-        if (m.subtype === "init" && typeof m.model === "string" && m.model) {
+        if (m.subtype === "init" && typeof m.model === "string" && m.model && !m.model.startsWith("<")) {
           currentModel = m.model
           host.update({ model: m.model })
         }
@@ -259,15 +259,22 @@ export const runClaudeHeadless: HeadlessRunner = async (argv, host) => {
         const e = m.event
         if (e.type === "content_block_delta" && e.delta?.type === "text_delta" && e.delta.text)
           host.stream(e.delta.text)
-      } else if (m.type === "assistant" && Array.isArray(m.message?.content)) {
-        for (const block of m.message.content as {
-          type: string
-          text?: string
-          name?: string
-          input?: Record<string, unknown>
-        }[]) {
-          if (block.type === "text" && block.text) host.settle(block.text)
-          else if (block.type === "tool_use" && block.name) host.tool(toolLabel(block.name, block.input ?? {}))
+      } else if (m.type === "assistant") {
+        const msgModel = m.message?.model
+        if (typeof msgModel === "string" && msgModel && !msgModel.startsWith("<") && msgModel !== currentModel) {
+          currentModel = msgModel
+          host.update({ model: msgModel })
+        }
+        if (Array.isArray(m.message?.content)) {
+          for (const block of m.message.content as {
+            type: string
+            text?: string
+            name?: string
+            input?: Record<string, unknown>
+          }[]) {
+            if (block.type === "text" && block.text) host.settle(block.text)
+            else if (block.type === "tool_use" && block.name) host.tool(toolLabel(block.name, block.input ?? {}))
+          }
         }
       } else if (m.type === "user") {
         const parts: unknown = m.message?.content

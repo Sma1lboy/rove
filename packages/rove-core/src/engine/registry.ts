@@ -43,6 +43,7 @@ export interface EngineHistoryReader {
   listSessionIdsForWorktree(worktree: string): Promise<readonly string[]>
   readHistory(sessionId: string): Promise<readonly Message[]>
   readUsageSnapshot?(sessionId: string): Promise<EngineUsageSnapshot | undefined>
+  readSessionModel?(sessionId: string, worktree?: string): Promise<string | null>
   probeContext?(sessionId: string): Promise<void>
   transcriptPath(sessionId: string, worktree: string): Promise<string | null>
   transcriptFile?(sessionId: string, worktree: string, home: string): string
