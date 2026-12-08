@@ -107,7 +107,8 @@ export const MD_PRE =
   "m-0 mb-2 overflow-x-auto rounded-sm border-hairline border-line bg-inset px-2.5 py-2 font-mono text-meta leading-[1.45] last:mb-0 supports-[selector(::-webkit-scrollbar)]:overflow-x-scroll supports-[selector(::-webkit-scrollbar)]:pt-2.5 supports-[selector(::-webkit-scrollbar)]:pb-0"
 export const MD_CODE = "rounded-xs bg-inset px-1 font-mono text-meta"
 export const MD_LINK = "text-accent underline"
-export const MD_TABLE = "mb-2 block w-fit max-w-full overflow-x-auto border-collapse text-meta wrap-break-word last:mb-0 [&_a]:wrap-anywhere"
+export const MD_TABLE =
+  "mb-2 block w-fit max-w-full overflow-x-auto border-collapse text-meta wrap-break-word last:mb-0 [&_a]:wrap-anywhere"
 export const MD_CELL =
   "min-w-16 border-hairline border-line px-2.5 py-1 text-left align-top [th&]:whitespace-nowrap [th&]:bg-inset [th&]:font-semibold"
 export const MD_RULE = "my-2 border-0 border-t border-line"

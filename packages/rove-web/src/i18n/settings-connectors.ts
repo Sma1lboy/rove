@@ -253,7 +253,8 @@ export const connectorsZh: typeof connectorsEn = {
   larkDescription: "在飞书里私聊或 @ 你自己的智能体",
   connect: "连接",
   disconnect: "断开",
-  disconnectBody: "把这台机器的 gh 从 GitHub 退出登录，所有用 gh 的工具都会受影响，不只是 Rove。其他机器保持各自的登录。",
+  disconnectBody:
+    "把这台机器的 gh 从 GitHub 退出登录，所有用 gh 的工具都会受影响，不只是 Rove。其他机器保持各自的登录。",
   machines: "机器",
   thisMachine: "本机",
   machinesHint: "每台机器各自登录 GitHub。右边的标记表示它和本机用的是不是同一个账号。",
