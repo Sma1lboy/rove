@@ -25,7 +25,7 @@ export const MD_RISE = "inline-block motion-safe:animate-char-in"
 export const CHAT_DAY = "m-0 mt-5 mb-1 text-center font-sans text-meta text-subtle first:mt-0"
 export const CHAT_BUBBLE_IN = `${CHAT_BUBBLE} origin-bottom-right motion-safe:animate-bubble-in`
 export const CHAT_FOOT =
-  "absolute right-1 -bottom-5.5 z-1 flex opacity-0 group-hover/entry:opacity-100 focus-within:opacity-100 touch:static touch:mt-0.5 touch:opacity-100"
+  "absolute left-1 -bottom-5.5 z-1 flex opacity-0 group-hover/entry:opacity-100 focus-within:opacity-100 touch:static touch:mt-0.5 touch:opacity-100"
 
 export const CHAT_TOOL = "m-0 mt-1 flex min-w-0 items-baseline gap-2 font-mono text-meta text-subtle"
 export const CHAT_TOOL_NAME = "flex-none text-muted"
@@ -37,6 +37,8 @@ export const CHAT_TOOL_OPEN = `${CHAT_TOOL} -mx-1.5 mt-0 cursor-pointer list-non
 export const CHAT_TOOL_FULL =
   "m-0 mt-1 mb-1 max-h-60 overflow-auto rounded-sm border-hairline border-line bg-inset px-2.5 py-1.5 font-mono text-meta leading-[1.45] whitespace-pre-wrap text-muted wrap-anywhere"
 
+export const CHAT_QUEUE_ICON = "size-3.5"
+export const CHAT_INTERRUPTED = "m-0 mt-4 font-mono text-meta text-subtle"
 export const CHAT_EDIT_ADD = "text-diff-added"
 export const CHAT_EDIT_DEL = "text-diff-removed"
 export const CHAT_THINKING = "m-0 mt-1 mb-1 line-clamp-3 font-mono text-meta text-subtle italic"

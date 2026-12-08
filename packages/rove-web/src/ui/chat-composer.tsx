@@ -140,7 +140,7 @@ export const GATE_STACK = "flex flex-col gap-1.5 px-0.5 pb-1.5"
 
 export function QueueRows<T extends { readonly id: string; readonly text: string }>(props: {
   items: readonly T[]
-  tag: string | ((item: T) => string)
+  tag: ReactNode | ((item: T) => ReactNode)
   fixed?: (item: T) => boolean
   editLabel?: string
   removeLabel?: string
@@ -161,7 +161,7 @@ export function QueueRows<T extends { readonly id: string; readonly text: string
           className={`flex min-h-8 min-w-0 items-center gap-1.5 rounded-sm bg-hover pl-2 font-sans text-meta text-muted ${onEdit && onRemove && !props.fixed?.(item) ? "" : "pr-2"}`}
         >
           <span className="flex-none font-mono text-subtle">
-            {typeof props.tag === "string" ? props.tag : props.tag(item)}
+            {typeof props.tag === "function" ? props.tag(item) : props.tag}
           </span>
           {props.before?.(item)}
           <span className="min-w-0 flex-auto truncate">{item.text}</span>

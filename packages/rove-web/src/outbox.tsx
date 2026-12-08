@@ -1,3 +1,4 @@
+import { IconClock } from "@tabler/icons-react"
 import { useEffect } from "react"
 import { flyFromComposer } from "./bot-hello.tsx"
 import { BridgeRequestError } from "./bridge.ts"
@@ -32,6 +33,7 @@ const since = new Map<number, number>()
 const tip = new Map<string, number>()
 const squash = (text: string): string => text.replace(/\s+/g, "")
 let ids = 0
+const STUCK_MS = 4000
 
 export const flies = (entry: Entry): boolean =>
   entry.role === "user" && Date.now() - Date.parse(entry.at) < 6000 && !shown.has(squash(entry.text))
@@ -105,7 +107,8 @@ export function Outbox({
   taskId,
   tabId,
   entries,
-}: { model: AppModel; taskId: string; tabId: string; entries: readonly Entry[] }) {
+  idle,
+}: { model: AppModel; taskId: string; tabId: string; entries: readonly Entry[]; idle?: boolean }) {
   const key = liveKey(taskId, tabId)
   const all = useStore(outbox)[key]
   useEffect(() => {
@@ -117,6 +120,18 @@ export function Outbox({
     )
     if (done.length > 0) edit(key, (old) => old.filter((item) => !done.includes(item)))
   }, [all, entries, key])
+  useEffect(() => {
+    const stuck = idle ? (all ?? []).filter((item) => item.waits && item.failed === undefined) : []
+    if (stuck.length === 0) return
+    const timer = window.setTimeout(
+      () =>
+        edit(key, (old) =>
+          old.map((item) => (stuck.includes(item) ? { ...item, failed: t("chatbar.notArrived") } : item)),
+        ),
+      STUCK_MS,
+    )
+    return () => window.clearTimeout(timer)
+  }, [idle, all, key])
   const items = (all ?? []).filter((item) => !item.waits || item.failed !== undefined)
   const back = (item: Unsent): void => {
     const draft = draftKey(taskId, tabId)
@@ -164,7 +179,11 @@ export function OutboxWaiting({ model, taskId, tabId }: { model: AppModel; taskI
   return (
     <QueueRows
       items={items}
-      tag={t("chatbar.waits")}
+      tag={
+        <span className="flex" role="img" aria-label={t("chatbar.waits")} title={t("chatbar.waits")}>
+          <IconClock className={s.CHAT_QUEUE_ICON} aria-hidden="true" />
+        </span>
+      }
       before={(item) => item.images.map((path) => <ImageRef key={path} model={model} path={path} tiny />)}
     />
   )

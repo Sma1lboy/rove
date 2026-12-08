@@ -47,6 +47,8 @@ const timeOf = (at: string): string => {
   return Number.isNaN(when.getTime()) ? "" : when.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
 }
 
+const INTERRUPTED = /^\[Request interrupted by user[^\]]*\]$/
+
 function EntryView(props: {
   model: AppModel
   entry: Entry
@@ -100,6 +102,12 @@ function EntryView(props: {
     )
   }
   if (entry.notice) return <NoticeRow entry={entry} flash={props.flash} when={timeOf(entry.at)} />
+  if (entry.role === "user" && INTERRUPTED.test(entry.text))
+    return (
+      <p className={s.CHAT_INTERRUPTED} data-index={entry.index} data-tp-part="interrupted">
+        {t("transcript.interrupted")}
+      </p>
+    )
   return (
     <article
       className={s.chatTurnClass({ ...props, role: entry.role })}

@@ -23,6 +23,7 @@ export const en = {
     noHistory: "This engine keeps no history Rove can read. Showing its terminal tail.",
     tail: "Terminal tail",
     compacted: "Context compacted",
+    interrupted: "You stopped this turn",
     compactedFrom: "Compacted from {tokens} tokens",
   },
   own: {
@@ -90,6 +91,7 @@ export const zh: typeof en = {
     noHistory: "这个引擎没有 Rove 能读取的历史记录，显示的是它的终端末尾。",
     tail: "终端末尾",
     compacted: "上下文已压缩",
+    interrupted: "你打断了这一轮",
     compactedFrom: "已从 {tokens} tokens 压缩上下文",
   },
   own: {
