@@ -1,5 +1,15 @@
 # rove-bridge
 
+## 0.0.91
+
+### Patch Changes
+
+- Updated dependencies [[`8793006`](https://github.com/Sma1lboy/rove/commit/87930060b44bf6ee546c3fa64dda8f333b4df6d3), [`d63f1c1`](https://github.com/Sma1lboy/rove/commit/d63f1c112bc14225ccdb03ccaec3383bdf494ffd), [`5d20f06`](https://github.com/Sma1lboy/rove/commit/5d20f0691777beca80a5557e01ef54a80805011e), [`c85c7ae`](https://github.com/Sma1lboy/rove/commit/c85c7aed4eea1237c16afc8d75fea3e62d0e5f48), [`4aa5f2c`](https://github.com/Sma1lboy/rove/commit/4aa5f2c799a0dbe9eff93bf4323e25e209285ee4)]:
+  - @sma1lboy/rove@0.9.330
+  - @sma1lboy/rove-core@0.0.21
+  - @sma1lboy/rove-api@0.0.21
+  - @sma1lboy/rove-client@0.0.21
+
 ## 0.0.90
 
 ### Patch Changes

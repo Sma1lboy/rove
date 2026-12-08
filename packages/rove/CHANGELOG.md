@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.9.330
+
+### Patch Changes
+
+- [#3155](https://github.com/Sma1lboy/rove/pull/3155) [`8793006`](https://github.com/Sma1lboy/rove/commit/87930060b44bf6ee546c3fa64dda8f333b4df6d3) **cli** A bot can no longer rename itself: `rove api update --title` run inside a bot's own session is refused with `BOT_RENAME_REFUSED` and changes nothing. Renaming from the row menu, your terminal or another session works as before, and opening a bot puts its name back on a row whose title had drifted. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3154](https://github.com/Sma1lboy/rove/pull/3154) [`d63f1c1`](https://github.com/Sma1lboy/rove/commit/d63f1c112bc14225ccdb03ccaec3383bdf494ffd) **web · tui** Renaming a bot's row now renames the bot itself (its rules, its check-in routine, and a running bot is told). Deleting a bot moves its home folder to `~/.rove/bots/.trash/` instead of removing it. A bot's row menu is flat and gains **Hide from sidebar**. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3152](https://github.com/Sma1lboy/rove/pull/3152) [`5d20f06`](https://github.com/Sma1lboy/rove/commit/5d20f0691777beca80a5557e01ef54a80805011e) **web · tui** A bot's row in the sidebar has its own short menu: Change look, Rename, Pin, Copy and Delete bot. The session actions (new session, new shell, continue in another engine, open in editor, archive, remove session) are gone from it, and so are their keys on a bot's row. Delete bot asks first, then removes the bot's session, its check-in routine and its home folder with its soul and memory; before, removing a bot's session left all of that behind. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3153](https://github.com/Sma1lboy/rove/pull/3153) [`c85c7ae`](https://github.com/Sma1lboy/rove/commit/c85c7aed4eea1237c16afc8d75fea3e62d0e5f48) **web** A message you send from WeChat or Lark shows in the session's chat as your bubble with a "You · WeChat" / "You · Lark" label, holding only what you wrote. A message from someone you allowed shows on the left under their id, and reaches the agent as `[WeChat from <id>]` so it can tell them from you. What the agent sent back through `rove weixin send` or `lark-cli im +messages-reply` reads as its answer, marked "Sent to WeChat" / "Sent to Lark", instead of sitting inside a tool call. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3151](https://github.com/Sma1lboy/rove/pull/3151) [`4aa5f2c`](https://github.com/Sma1lboy/rove/commit/4aa5f2c799a0dbe9eff93bf4323e25e209285ee4) **daemon** A session whose worktree landed on a folder an earlier, deleted session had used no longer skips `.rove/init.sh`: it used to start with stale or missing dependencies, sometimes after a two-minute wait. The first engine start in each worktree you already have runs the script once more. — [@Sma1lboy](https://github.com/Sma1lboy)
+
 ## 0.9.329
 
 ### Patch Changes
