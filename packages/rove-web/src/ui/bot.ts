@@ -16,6 +16,7 @@ export const BOT_PANEL = "flex min-h-0 flex-1 flex-col overflow-y-auto pb-4 font
 export const BOT_HERO = "flex items-center gap-3 border-b-hairline border-line px-3.5 py-3.5"
 export const BOT_NAME = "m-0 truncate text-display font-semibold text-ink"
 export const BOT_STATE = "flex items-center gap-1.5 text-meta text-muted"
+export const BOT_STATE_LEAD = "inline-grid size-3.5 flex-none place-items-center"
 export const BOT_RUNTIME = "mt-0.5 flex min-w-0 items-center gap-1.5 text-meta text-subtle"
 export const BOT_SECTION = "flex flex-col gap-1 px-3.5 pt-4"
 export const BOT_HEAD = "m-0 mb-1 flex items-center gap-1.5 font-mono text-meta font-semibold text-subtle"
@@ -24,13 +25,13 @@ export const BOT_ASK =
   "flex flex-col gap-1.5 rounded-md border-hairline border-[color-mix(in_srgb,var(--warning)_40%,var(--line))] bg-surface px-3 py-2.5"
 export const BOT_ASK_CONTEXT = "m-0 text-meta text-muted wrap-anywhere"
 export const BOT_ASK_CHOICES = "flex flex-wrap items-center gap-1.5 pt-0.5"
-export const BOT_LINE = "flex min-h-7 min-w-0 items-center justify-start gap-2 text-left"
+export const BOT_LINE = "flex min-h-6 touch:min-h-7 min-w-0 items-center justify-start gap-2 text-left leading-body"
 export const BOT_LINE_TEXT = "min-w-0 flex-auto truncate"
 export const BOT_LINE_META = "ml-auto flex flex-none items-center gap-2 text-meta text-subtle"
 export const BOT_MADE = `ml-5.5 w-fit max-w-[calc(100%-1.375rem)] rounded-md bg-surface py-1.5 pr-3 pl-1.5 font-sans text-body text-ink ${EASE_COLORS} animate-rise-in hover:bg-hover active:scale-97 motion-reduce:animate-none motion-reduce:active:scale-none`
 export const BOT_AVATAR_LAND = "motion-safe:animate-bot-land"
-export const BOT_WHEN = "w-16 flex-none text-meta text-muted tabular-nums"
-export const BOT_EMPTY = "m-0 text-meta text-subtle"
+export const BOT_WHEN = "min-w-16 flex-none whitespace-nowrap text-meta text-muted tabular-nums"
+export const BOT_EMPTY = "m-0 flex min-h-6 touch:min-h-7 items-center text-meta text-subtle"
 export const BOT_CONNS = "grid grid-cols-[repeat(auto-fill,minmax(9.5rem,1fr))] gap-2"
 export const botConn = (on: boolean): string =>
   `flex min-h-12 min-w-0 items-center gap-2 rounded-md px-2.5 py-2 ${on ? "bg-surface" : "border-hairline border-dashed border-line text-muted"}`
