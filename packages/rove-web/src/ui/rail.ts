@@ -41,7 +41,7 @@ export const railClass = (flushTop = false): string =>
   `group/rail rail @container row-1 flex min-h-0 flex-col focus:outline-none ${railFrame(flushTop)}`
 export const RAIL = railClass(false)
 export const RAIL_HEAD =
-  "flex min-w-0 items-center gap-2.5 overflow-hidden px-3.5 pt-3.5 pb-2.5 whitespace-nowrap narrow:px-4"
+  "flex min-w-0 items-center gap-2.5 overflow-hidden px-3.5 pt-3.5 pb-2.5 whitespace-nowrap wide:pt-1 narrow:px-4"
 export const RAIL_SEARCH = "flex gap-1 px-3.5 pb-2 text-meta"
 export const RAIL_SEARCH_FIELD =
   "min-w-0 flex-1 border-none bg-transparent p-0 text-ink [font:inherit] outline-none placeholder:text-subtle"
