@@ -23,6 +23,19 @@ const rove = { repoId: "github.com/me/rove" }
 const heads = (rows: ReturnType<typeof railRows>["rows"]) => rows.filter((row) => row.kind === "project")
 
 describe("one project per repo across machines", () => {
+  test("a bot whose home folder shares the repo's directory name leaves the local directory name on the header", () => {
+    const { rows } = railRows({
+      ...base,
+      tasks: [
+        task("bot", "/home/.rove/bots/rove", { kind: "dir", connector: "bot" }),
+        task("mine", "/w/rove", { repoId: "github.com/sma1lboy/rove" }),
+      ],
+      remote: [],
+      machines,
+    })
+    expect(heads(rows).find((row) => row.repo === "/w/rove")?.label).toBe("rove")
+  })
+
   test("the same repo here and on another machine is ONE header; each row keeps its own machine", () => {
     const { rows, groups } = railRows({
       ...base,

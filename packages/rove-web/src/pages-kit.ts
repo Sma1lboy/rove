@@ -4,6 +4,7 @@ import { en as kanbanEn, zh as kanbanZh } from "@sma1lboy/rove-core/i18n/message
 import { en as tasksEn, zh as tasksZh } from "@sma1lboy/rove-core/i18n/messages/tasks.ts"
 import { en as itemsEn, zh as itemsZh } from "@sma1lboy/rove-core/i18n/messages/workItems.ts"
 import { useCallback, useEffect, useRef, useState } from "react"
+import { isBot } from "./bots.ts"
 import { everyVisible } from "./every-visible.ts"
 import { useLocale } from "./i18n/index.ts"
 import type { AppModel } from "./model.ts"
@@ -70,7 +71,9 @@ export function mergeRepos(...lists: readonly (readonly string[])[]): string[] {
 
 export function useTaskRepos(model: AppModel): string[] {
   const payload = useStore(model.tasks)
-  return mergeRepos((payload?.tasks ?? []).filter((task) => !isNoProject(task)).map((task) => task.repo))
+  return mergeRepos(
+    (payload?.tasks ?? []).filter((task) => !isNoProject(task) && !isBot(task)).map((task) => task.repo),
+  )
 }
 
 export function useSelectedRepo(model: AppModel): string | undefined {
