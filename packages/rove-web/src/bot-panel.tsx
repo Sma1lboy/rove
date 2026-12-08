@@ -285,18 +285,23 @@ export function BotPanel({ model, task }: { model: AppModel; task: TaskRow }) {
     }),
     { id: "github", on: !!github?.account, ...(github?.account ? { account: github.account } : {}) },
   ]
-  const state = botAction(task.rowStatus?.kind, gates.length)
   const tabId = botTab(tabs)
   const runtime = useBotRuntime(model, task, tabId)
   const live = runtime.live
-  const working = live ? live.working && !live.ask : task.rowStatus?.kind === "running"
+  const state = botAction(
+    live?.compacting && task.rowStatus?.kind !== "needs-input" ? "running" : task.rowStatus?.kind,
+    gates.length,
+  )
+  const working = live ? (live.working || live.compacting === true) && !live.ask : task.rowStatus?.kind === "running"
   const now = useStore(doing)[task.id]
   const taskTitle = (id: string): string | undefined => payload?.tasks.find((row) => row.id === id)?.label
-  const step = live?.tool
-    ? (liveToolBrief(live.tool, taskTitle) ?? (isRoveApiCommand(live.tool) ? now : undefined) ?? live.tool)
-    : live?.text
-      ? t("bots.writing")
-      : (now ?? t("bots.reading"))
+  const step = live?.compacting
+    ? t("transcript.compacting")
+    : live?.tool
+      ? (liveToolBrief(live.tool, taskTitle) ?? (isRoveApiCommand(live.tool) ? now : undefined) ?? live.tool)
+      : live?.text
+        ? t("bots.writing")
+        : (now ?? t("bots.reading"))
   const titleOf = (id: string): string => taskTitle(id) ?? t("bots.weixinProject")
   const route = (conn: Conn, here: boolean): void => {
     const go = async (): Promise<void> => {

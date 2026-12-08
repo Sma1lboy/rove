@@ -75,6 +75,7 @@ export function landed(waiting: readonly Unsent[], from: ReadonlyMap<number, num
     return after.some(
       (entry) =>
         (entry.role === "assistant" && !item.waits) ||
+        (entry.compaction !== undefined && !item.waits && /^\/compact\b/i.test(item.text.trim())) ||
         (entry.role === "user" && squash(entry.text).includes(squash(item.text))),
     )
   })

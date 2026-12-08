@@ -19,3 +19,21 @@ test("a message sent while a turn runs stays until its own copy arrives, whateve
   expect(landed([later], since, [entry(5, "assistant", "still on the first one")])).toEqual([])
   expect(landed([later], since, [entry(6, "user", "one more thing")])).toEqual([later])
 })
+
+test("a manual /compact leaves the outbox once the compaction entry arrives, without clearing normal prompts", () => {
+  const compact = { id: 3, text: "/compact" }
+  const prompt = { id: 4, text: "keep going" }
+  const since = new Map([
+    [3, 4],
+    [4, 4],
+  ])
+  const compacted: Entry = {
+    index: 5,
+    role: "system",
+    at: "",
+    text: "",
+    tools: [],
+    compaction: { tokensBefore: 42_000 },
+  }
+  expect(landed([compact, prompt], since, [compacted])).toEqual([compact])
+})

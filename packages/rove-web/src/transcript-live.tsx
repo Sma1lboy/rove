@@ -27,7 +27,14 @@ export function useLiveChat(o: {
   active: boolean
   entries: readonly Entry[]
   transcript: Transcript | null
-}): { live: boolean; from: number | null; thread: ReactNode; status: ReactNode; screen: object | null } {
+}): {
+  live: boolean
+  compacting: boolean
+  from: number | null
+  thread: ReactNode
+  status: ReactNode
+  screen: object | null
+} {
   const { model, task, entries, transcript } = o
   const kind = task.rowStatus?.kind
   const engineTab = useEngineTab(model, task.id)
@@ -81,13 +88,18 @@ export function useLiveChat(o: {
     !transcript.failed.has(last.callId)
   const brief = open ? roveApiBrief(last.input, (id) => rows?.tasks.find((row) => row.id === id)?.label) : null
   const own = open ? ownFileBrief(last, true) : null
-  const step = open
-    ? (brief?.summary ?? own?.summary ?? `${last.name} ${last.summary}`)
-    : headless?.text
-      ? t("bots.writing")
-      : null
-  const doingNow = brief?.summary ?? own?.summary ?? (headless?.tool || t("bots.thinking"))
-  const busy = headless?.working === true && !headless.ask
+  const compacting = headless?.compacting === true
+  const step = compacting
+    ? t("transcript.compacting")
+    : open
+      ? (brief?.summary ?? own?.summary ?? `${last.name} ${last.summary}`)
+      : headless?.text
+        ? t("bots.writing")
+        : null
+  const doingNow = compacting
+    ? t("transcript.compacting")
+    : (brief?.summary ?? own?.summary ?? (headless?.tool || t("bots.thinking")))
+  const busy = (headless?.working === true || compacting) && !headless?.ask
   useEffect(() => {
     if (busy ? step === null : !(task.id in doing.get())) return
     const { [task.id]: _old, ...rest } = doing.get()
@@ -97,8 +109,9 @@ export function useLiveChat(o: {
   if (headless && engineTab) {
     const texts = [unsettled(headless, entries), headless.text].filter((text) => text !== "")
     return {
-      live: headless.working || headless.ask !== null,
-      screen: texts.length > 0 ? headless : null,
+      live: headless.working || compacting || headless.ask !== null,
+      compacting,
+      screen: texts.length > 0 || compacting ? headless : null,
       from: null,
       thread: (
         <>
@@ -107,7 +120,7 @@ export function useLiveChat(o: {
             taskId={task.id}
             tabId={engineTab}
             entries={entries}
-            idle={!headless.working && !headless.ask}
+            idle={!headless.working && !compacting && !headless.ask}
           />
           {texts.map((text, i) => (
             // biome-ignore lint/suspicious/noArrayIndexKey: at most the finished block and the one being written, in that order
@@ -117,6 +130,12 @@ export function useLiveChat(o: {
               </div>
             </article>
           ))}
+          {compacting && (
+            <output className={s.CHAT_COMPACTING} data-tp-part="compacting">
+              <span className={s.toolDot("running")} />
+              <span className={s.CHAT_TOOL_TEXT_RUNNING}>{t("transcript.compacting")}</span>
+            </output>
+          )}
           <ScreenBlocks
             blocks={NO_BLOCKS}
             details={details}
@@ -135,11 +154,12 @@ export function useLiveChat(o: {
           />
         </>
       ),
-      status: headless.working && !headless.ask && <LiveStatus text={doingNow} />,
+      status: (headless.working || compacting) && !headless.ask && <LiveStatus text={doingNow} />,
     }
   }
   return {
     live,
+    compacting: false,
     screen: tail ? screen : null,
     from: tail?.from ?? null,
     thread: (
