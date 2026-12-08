@@ -115,6 +115,10 @@ export type MainToWorker =
   | { readonly type: "paste"; readonly data: string }
   | { readonly type: "focus"; readonly focused: boolean }
   | { readonly type: "scroll"; readonly delta: number | "top" | "bottom" }
+  | { readonly type: "scrollSmooth"; readonly delta: number }
+  | { readonly type: "scrollGlide"; readonly delta: number }
+  | { readonly type: "scrollSettle" }
+  | { readonly type: "scrollReset" }
   | { readonly type: "clearSelection" }
   | { readonly type: "selectAll" }
   | { readonly type: "getSelection"; readonly requestId: number }

@@ -1,4 +1,4 @@
-import type { RenderColor, ViewportSnapshot } from "@gespenst/core/headless"
+import type { RenderColor, RenderRow, ViewportSnapshot } from "@gespenst/core/headless"
 import type { RenderMetrics, RendererBackend } from "./protocol.ts"
 
 export interface BgRect {
@@ -57,11 +57,14 @@ export function collectBgRects(
   metrics: RenderMetrics,
   blinkVisible: boolean,
   focused: boolean,
+  offsetY = 0,
+  edgeRow: RenderRow | null = null,
 ): BgRect[] {
   const out: BgRect[] = []
   const cw = metrics.cellWidth
   const ch = metrics.cellHeight
-  for (const row of frame.viewportRows) {
+  const pushRow = (row: RenderRow) => {
+    const y = row.y * ch + offsetY
     for (const cell of row.cells) {
       const selected = Boolean(row.selection && cell.x >= row.selection.start && cell.x < row.selection.end)
       const bg = cell.style.inverse
@@ -70,7 +73,7 @@ export function collectBgRects(
       if (cell.background || cell.style.inverse || selected) {
         out.push({
           x: cell.x * cw,
-          y: row.y * ch,
+          y,
           width: cw,
           height: ch,
           color: selected
@@ -84,6 +87,8 @@ export function collectBgRects(
       }
     }
   }
+  for (const row of frame.viewportRows) pushRow(row)
+  if (edgeRow) pushRow(edgeRow)
   if (
     frame.cursor.visible &&
     (!frame.cursor.blinking || blinkVisible || !focused) &&
@@ -91,7 +96,7 @@ export function collectBgRects(
     frame.cursor.y !== null
   ) {
     const x = frame.cursor.x * cw
-    const y = frame.cursor.y * ch
+    const y = frame.cursor.y * ch + offsetY
     const color = frame.colors.cursor ?? frame.colors.foreground
     const line = Math.max(1, Math.round(metrics.devicePixelRatio))
     const style = !focused && frame.cursor.style === "block" ? "block-hollow" : frame.cursor.style

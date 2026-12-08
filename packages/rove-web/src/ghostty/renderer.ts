@@ -16,17 +16,16 @@ function drawCustomGlyph(
   ctx: OffscreenCanvasRenderingContext2D,
   text: string,
   cellX: number,
-  cellY: number,
+  rowY: number,
   metrics: RenderMetrics,
 ): boolean {
   if (text.length !== 1) return false
   const code = text.charCodeAt(0)
   if ((code < 0x2500 || code > 0x259f) && (code < 0xe0b0 || code > 0xe0bf)) return false
   const x0 = cellX * metrics.cellWidth
-  const y0 = cellY * metrics.cellHeight
   return (
-    drawBlockOrPowerlineGlyph(ctx, code, x0, y0, metrics.cellWidth, metrics.cellHeight, metrics.devicePixelRatio) ||
-    drawBoxDrawingGlyph(ctx, code, x0, y0, metrics.cellWidth, metrics.cellHeight, metrics.devicePixelRatio)
+    drawBlockOrPowerlineGlyph(ctx, code, x0, rowY, metrics.cellWidth, metrics.cellHeight, metrics.devicePixelRatio) ||
+    drawBoxDrawingGlyph(ctx, code, x0, rowY, metrics.cellWidth, metrics.cellHeight, metrics.devicePixelRatio)
   )
 }
 
@@ -96,6 +95,8 @@ export class GhosttyRenderer {
   private readonly rowCache = new Map<number, RenderRow>()
   private lastFrame: ViewportSnapshot | null = null
   private lastCursorRow: number | null = null
+  private lastOffsetY = 0
+  private lastEdgeRow: RenderRow | null = null
   private surfacesSized = false
   private blinkVisible = true
   private focused = false
@@ -124,7 +125,7 @@ export class GhosttyRenderer {
       for (const row of frame.viewportRows) {
         if (row.cells.some((c) => c.style.blink)) rows.add(row.y)
       }
-      this.paint(frame, rows)
+      this.paint(frame, rows, this.lastOffsetY, this.lastEdgeRow)
     }, 500)
   }
 
@@ -146,11 +147,21 @@ export class GhosttyRenderer {
     return this.lastFrame
   }
 
+  get cellHeight(): number {
+    return this.metrics.cellHeight
+  }
+
+  get height(): number {
+    return this.metrics.height
+  }
+
   resize(metrics: RenderMetrics): void {
     this.metrics = metrics
     this.surfacesSized = false
     this.rowCache.clear()
     this.lastCursorRow = null
+    this.lastOffsetY = 0
+    this.lastEdgeRow = null
   }
 
   setFocused(focused: boolean): void {
@@ -163,10 +174,17 @@ export class GhosttyRenderer {
   repaintAll(): void {
     const frame = this.lastFrame
     if (!frame || this.disposed) return
-    this.paint(frame, new Set(frame.viewportRows.map((r) => r.y)))
+    this.paint(frame, new Set(frame.viewportRows.map((r) => r.y)), this.lastOffsetY, this.lastEdgeRow, true)
   }
 
-  render(frame: ViewportSnapshot | RenderFrame): void {
+  setScrollOffset(offsetY: number, edgeRow: RenderRow | null = null): void {
+    const frame = this.lastFrame
+    if (!frame || this.disposed) return
+    if (offsetY === this.lastOffsetY && edgeRow === this.lastEdgeRow) return
+    this.paint(frame, new Set(), offsetY, edgeRow)
+  }
+
+  render(frame: ViewportSnapshot | RenderFrame, offsetY = 0, edgeRow: RenderRow | null = null): void {
     if (this.disposed) return
     const changed = "viewportRows" in frame ? frame.viewportRows : frame.changedRows
     for (const row of changed) this.rowCache.set(row.y, row)
@@ -191,7 +209,7 @@ export class GhosttyRenderer {
     if (this.lastCursorRow !== null) damage.add(this.lastCursorRow)
     if (frame.cursor.y !== null) damage.add(frame.cursor.y)
     this.lastCursorRow = frame.cursor.y
-    this.paint(snapshot, damage)
+    this.paint(snapshot, damage, offsetY, edgeRow)
   }
 
   dispose(): void {
@@ -199,6 +217,7 @@ export class GhosttyRenderer {
     this.disposed = true
     clearInterval(this.blinkTimer)
     this.lastFrame = null
+    this.lastEdgeRow = null
     this.rowCache.clear()
     this.background.dispose()
     this.textCanvas.width = 1
@@ -213,10 +232,16 @@ export class GhosttyRenderer {
     this.textCanvas.height = this.metrics.height
   }
 
-  private paint(frame: ViewportSnapshot, damage: ReadonlySet<number>): void {
+  private paint(
+    frame: ViewportSnapshot,
+    damage: ReadonlySet<number>,
+    offsetY = 0,
+    edgeRow: RenderRow | null = null,
+    forceFull = false,
+  ): void {
     this.ensureSurfacesSized()
     const m = this.metrics
-    const rects = collectBgRects(frame, m, this.blinkVisible, this.focused)
+    const rects = collectBgRects(frame, m, this.blinkVisible, this.focused, offsetY, edgeRow)
     this.background.render(frame.colors.background, rects, m.width, m.height)
 
     const ctx = this.text
@@ -224,14 +249,20 @@ export class GhosttyRenderer {
     ctx.textAlign = "left"
     const yOffset = Math.round((m.cellHeight - m.charHeight) / 2)
     const letterPad = Math.floor(m.letterSpacing / 2)
+    const prevOffsetY = this.lastOffsetY
+    const prevEdgeRow = this.lastEdgeRow
+    const fullText = forceFull || offsetY !== prevOffsetY
+    this.lastOffsetY = offsetY
+    this.lastEdgeRow = edgeRow
+    if (fullText) ctx.clearRect(0, 0, m.width, m.height)
+
     let lastFill = ""
     let lastAlpha = -1
     let lastFont = ""
 
-    for (const row of frame.viewportRows) {
-      if (!damage.has(row.y)) continue
-      const rowY = row.y * m.cellHeight
-      ctx.clearRect(0, rowY, m.width, m.cellHeight)
+    const drawRow = (row: RenderRow, clearRow: boolean) => {
+      const rowY = row.y * m.cellHeight + offsetY
+      if (clearRow) ctx.clearRect(0, rowY, m.width, m.cellHeight)
       const baseline = rowY + yOffset + m.charHeight
 
       for (let i = 0; i < row.cells.length; i++) {
@@ -277,7 +308,7 @@ export class GhosttyRenderer {
           continue
         }
 
-        if (drawCustomGlyph(ctx, cell.text, cell.x, row.y, m)) {
+        if (drawCustomGlyph(ctx, cell.text, cell.x, rowY, m)) {
           if (decorated) drawDecoration(ctx, cell, cellX, rowY, cellW, m)
           continue
         }
@@ -293,6 +324,18 @@ export class GhosttyRenderer {
 
         if (decorated) drawDecoration(ctx, cell, cellX, rowY, cellW, m)
       }
+    }
+
+    for (const row of frame.viewportRows) {
+      if (!fullText && !damage.has(row.y)) continue
+      drawRow(row, !fullText)
+    }
+    if (edgeRow) {
+      if (fullText || edgeRow !== prevEdgeRow || damage.size === frame.rows) {
+        drawRow(edgeRow, !fullText)
+      }
+    } else if (!fullText && prevEdgeRow !== null) {
+      ctx.clearRect(0, prevEdgeRow.y * m.cellHeight + offsetY, m.width, m.cellHeight)
     }
     if (lastAlpha !== 1) ctx.globalAlpha = 1
   }
