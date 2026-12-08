@@ -9,6 +9,7 @@ import { terminalFontFamily, terminalFontSize, terminalTheme } from "./prefs-the
 import { prefsStore } from "./prefs.ts"
 import { termScrollbackRows } from "./term-engine.ts"
 import { FONT_FAMILY, XTERM_THEME, termFontSize, termLook } from "./term-look.ts"
+import { withExtendedAnsi } from "./term-palette.ts"
 import { preloadWorkerFonts, syncWorkerFonts } from "./term-worker-fonts.ts"
 
 const RIS = new Uint8Array([0x1b, 0x63])
@@ -21,7 +22,7 @@ export function withReset(bytes: Uint8Array): Uint8Array {
 }
 
 export function toGhosttyTheme(theme: typeof XTERM_THEME): TerminalTheme {
-  return {
+  return withExtendedAnsi({
     background: theme.background,
     foreground: theme.foreground,
     cursor: theme.cursor,
@@ -43,7 +44,7 @@ export function toGhosttyTheme(theme: typeof XTERM_THEME): TerminalTheme {
     brightMagenta: theme.brightMagenta,
     brightCyan: theme.brightCyan,
     brightWhite: theme.brightWhite,
-  }
+  })
 }
 
 let compiledWasm: Promise<{ readonly wasm: WebAssembly.Module; readonly callbacksWasm: WebAssembly.Module }> | null =

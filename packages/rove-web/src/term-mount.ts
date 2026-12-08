@@ -16,6 +16,7 @@ import { attachKittyImages } from "./term-images.ts"
 import { ctrlChord } from "./term-keys.ts"
 import { linkProvider } from "./term-links.ts"
 import { FONT_FAMILY, XTERM_THEME, followFontSize, termFontSize, termLook } from "./term-look.ts"
+import { withExtendedAnsi } from "./term-palette.ts"
 import { createReplyGate } from "./term-replies.ts"
 import { linesFromBottom, viewportAfterWrite } from "./term-scroll.ts"
 import { attachWheelScroll, createSmoothScroll } from "./term-smooth.ts"
@@ -62,7 +63,7 @@ export function mountTerminal(o: MountOpts): TermHandle {
     fontFamily: terminalFontFamily.get() ?? FONT_FAMILY,
     fontSize: termFontSize(),
     ...termLook(),
-    theme: terminalTheme.get() ?? XTERM_THEME,
+    theme: withExtendedAnsi(terminalTheme.get() ?? XTERM_THEME),
     scrollback: termScrollbackRows(),
     allowProposedApi: true,
     overviewRuler: { width: SCROLLBAR_WIDTH },
@@ -295,7 +296,7 @@ export function mountTerminal(o: MountOpts): TermHandle {
   }
   paintHost()
   const offTheme = terminalTheme.subscribe(() => {
-    term.options.theme = terminalTheme.get() ?? XTERM_THEME
+    term.options.theme = withExtendedAnsi(terminalTheme.get() ?? XTERM_THEME)
     paintHost()
   })
 
