@@ -45,6 +45,14 @@ function rank(query: string, path: string): number {
   return fuzzyMatch(query, path) ? 3 : -1
 }
 
+function commandRank(q: string, command: PickerCommand): number {
+  const name = command.name.toLowerCase()
+  if (name.startsWith(q)) return 0
+  if (name.includes(q)) return 1
+  const words = command.description?.toLowerCase().split(/[^\p{L}\p{N}]+/u) ?? []
+  return words.some((word) => word.startsWith(q)) ? 2 : -1
+}
+
 export function pickerItems(
   trigger: PickerTrigger,
   data: {
@@ -56,10 +64,13 @@ export function pickerItems(
   const q = trigger.query.toLowerCase()
   if (trigger.kind === "slash") {
     return data.commands
-      .filter((command) => command.name.toLowerCase().includes(q))
-      .sort((a, b) => Number(!a.name.toLowerCase().startsWith(q)) - Number(!b.name.toLowerCase().startsWith(q)))
+      .flatMap((command) => {
+        const score = commandRank(q, command)
+        return score < 0 ? [] : [{ command, score }]
+      })
+      .sort((a, b) => a.score - b.score)
       .slice(0, COMMANDS_SHOWN)
-      .map((command) => ({
+      .map(({ command }) => ({
         key: `command:${command.name}`,
         group: "command",
         name: `/${command.name}`,
