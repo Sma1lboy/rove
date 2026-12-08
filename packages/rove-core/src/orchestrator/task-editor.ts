@@ -173,6 +173,7 @@ export class TaskEditor {
 
   async setGroup(id: TaskId | string, group: { id: string; title: string } | null): Promise<void> {
     const task = this.requireTask(id)
+    if (group && task.parentTaskId) throw new Error("child sessions cannot be grouped")
     await this.store.update(task.id, { groupId: group?.id, groupTitle: group?.title })
   }
 
@@ -247,7 +248,8 @@ export class TaskEditor {
     const dispatcher: TaskDispatcher = keepReply
       ? (task.dispatcher as TaskDispatcher)
       : { taskId: parent.id, tabId: replyTab ?? "tab-1" }
-    await this.store.update(task.id, { parentTaskId: toTaskId(root), dispatcher })
+    const clearManualGroup = task.groupTitle ? { groupId: undefined, groupTitle: undefined } : {}
+    await this.store.update(task.id, { parentTaskId: toTaskId(root), dispatcher, ...clearManualGroup })
     const moved = childrenOf(tasks, task.id).map((child) => child.id)
     for (const child of moved) await this.store.update(child, { parentTaskId: toTaskId(root) })
     return { parentTaskId: root, dispatcher, moved }
