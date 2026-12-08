@@ -94,9 +94,9 @@ describe("Magpie quota pool", () => {
     const reading = await cache.get("claude", 0)
     expect(reading?.via).toBeUndefined()
     expect(reading?.windows[0]?.percent).toBe(90)
-    expect(reading?.accounts?.map((a) => [a.label, a.source, a.active === true])).toEqual([
-      ["a@x.dev", "direct", true],
-      ["b@x.dev", "magpie", false],
+    expect(reading?.accounts?.map((a) => [a.label, a.source, a.active === true, a.plan])).toEqual([
+      ["a@x.dev", "direct", true, "max"],
+      ["b@x.dev", "magpie", false, "max"],
     ])
   })
 

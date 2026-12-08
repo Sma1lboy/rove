@@ -47,6 +47,25 @@ describe("detectClaudeAccount", () => {
     })
   })
 
+  it("extracts the subscription plan from planDisplayName or organizationType", async () => {
+    const ultra = await detectClaudeAccount(
+      deps({
+        readFile: () =>
+          JSON.stringify({
+            oauthAccount: { emailAddress: "a@b.com", planDisplayName: "Ultra", organizationType: "claude_max" },
+          }),
+      }),
+    )
+    expect(ultra.account).toMatchObject({ kind: "oauth", email: "a@b.com", plan: "ultra" })
+
+    const fallback = await detectClaudeAccount(
+      deps({
+        readFile: () => JSON.stringify({ oauthAccount: { emailAddress: "a@b.com", organizationType: "claude_pro" } }),
+      }),
+    )
+    expect(fallback.account).toMatchObject({ kind: "oauth", email: "a@b.com", plan: "pro" })
+  })
+
   it("is 'none' when the config file is absent", async () => {
     const status = await detectClaudeAccount(deps())
     expect(status.account).toEqual({ kind: "none" })
