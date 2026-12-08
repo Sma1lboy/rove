@@ -282,7 +282,7 @@ describe("quotaGroups", () => {
                 windows: [
                   { kind: "session", label: "5h", percent: 10, resetsAt: resetB },
                   { kind: "weekly_all", label: "7d", percent: 71, resetsAt: resetA },
-                  { kind: "7 days · Fable", label: "7d · Fable", percent: 100, resetsAt: resetA },
+                  { kind: "7 days · Fable", label: "7d · Fable", percent: 100, resetsAt: resetA - 1000 },
                 ],
               },
               {
