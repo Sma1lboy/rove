@@ -31,7 +31,7 @@ The web client shows connection status under **Connectors → Chat**; binding an
 
 Your first plain message creates a pinned session in `~/.rove/weixin/agent` running your default engine. Your messages arrive prefixed `[WeChat]`, and the agent replies using `rove weixin send`. A message from someone you allowed arrives prefixed `[WeChat from <id>]`, so the agent knows it is not you; its reply still goes to you.
 
-In the web, desktop and phone chat of that session, each WeChat message is a bubble with a small label above it: **You · WeChat** for yours, the sender's id for anyone else's, on the left in a plain bubble. What the agent sent back with `rove weixin send "<text>"` reads as its answer, marked **Sent to WeChat**. Rove records who wrote a message when it delivers it (`~/.rove/connectors/inbound.jsonl`); text inside a message cannot change the label. A message typed in Rove is not sent to WeChat.
+In the web, desktop and phone chat of that session, each WeChat message is a bubble on the right with a small label above it: **WeChat** for yours, the sender's id and **WeChat** for anyone else's, in a grey bubble. What the agent sent back with `rove weixin send "<text>"` reads as its answer, marked **Sent to WeChat**. Rove records who wrote a message when it delivers it (`~/.rove/connectors/inbound.jsonl`); text inside a message cannot change the label. A message typed in Rove is not sent to WeChat.
 
 Pictures, files, and videos are downloaded to `~/.rove/weixin/inbox/` and passed to the agent as file paths. Nothing automatically cleans `~/.rove/weixin/inbox/`.
 
