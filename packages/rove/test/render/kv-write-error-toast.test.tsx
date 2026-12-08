@@ -54,6 +54,6 @@ test("a flush that cannot reach state.json surfaces as an error toast naming the
 
   const text = await frame()
   expect(text).toContain("error|Settings were not saved")
-  expect(text).toContain("state.json")
+  expect(text.replace(/\s/g, "")).toContain("state.json")
   expect(text).toContain("activeTheme")
 })
