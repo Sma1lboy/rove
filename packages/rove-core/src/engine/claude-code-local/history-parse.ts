@@ -102,8 +102,14 @@ function extractMessage(record: Record<string, unknown>, fallbackSessionId: stri
 
 function compactionMessage(record: Record<string, unknown>, fallbackSessionId: string): Message | null {
   if (typeof record.timestamp !== "string") return null
-  const meta = isObject(record.compactMetadata) ? record.compactMetadata : {}
-  const tokensBefore = typeof meta.preTokens === "number" && meta.preTokens > 0 ? meta.preTokens : undefined
+  const meta = isObject(record.compactMetadata)
+    ? record.compactMetadata
+    : isObject(record.compact_metadata)
+      ? record.compact_metadata
+      : {}
+  const raw =
+    typeof meta.preTokens === "number" ? meta.preTokens : typeof meta.pre_tokens === "number" ? meta.pre_tokens : 0
+  const tokensBefore = raw > 0 ? raw : undefined
   return {
     role: "system",
     blocks: [tokensBefore ? { type: "compaction", tokensBefore } : { type: "compaction" }],

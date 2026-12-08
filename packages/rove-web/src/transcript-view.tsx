@@ -90,6 +90,7 @@ function EntryView(props: {
   const bad = entry.tools.filter((tool) => props.failed.has(tool.callId)).length
   if (entry.compaction) {
     const before = entry.compaction.tokensBefore
+    const when = timeOf(entry.at)
     return (
       <div className={s.chatCompactionClass(props)} data-index={entry.index} data-tp-part="compaction">
         <span className={s.CHAT_COMPACTION_TEXT}>
@@ -97,7 +98,7 @@ function EntryView(props: {
             ? t("transcript.compacted")
             : t("transcript.compactedFrom", { tokens: compactTokens(before) })}
         </span>
-        <span className={s.CHAT_COMPACTION_WHEN}>· {timeOf(entry.at)}</span>
+        {when && <span className={s.CHAT_COMPACTION_WHEN}>· {when}</span>}
       </div>
     )
   }
@@ -261,6 +262,7 @@ export function TranscriptView({
   const kind = task.rowStatus?.kind
   const {
     live,
+    compacting,
     from,
     thread: liveThread,
     status: liveStatus,
@@ -286,7 +288,7 @@ export function TranscriptView({
   // biome-ignore lint/correctness/useExhaustiveDependencies: a status change is the cue to read again
   useEffect(() => {
     if (active) void refresh()
-  }, [active, kind, live, refresh])
+  }, [active, kind, live, compacting, refresh])
   useEffect(() => {
     if (!active || !live) return
     const timer = setInterval(() => void refresh(), streaming ? FALLBACK_POLL_MS : LIVE_MS)

@@ -146,6 +146,49 @@ describe("the Chat tab across a compaction", () => {
     ])
   })
 
+  it("marks a manual /compact once and drops Claude's command breadcrumbs", () => {
+    const claude = [
+      CLAUDE,
+      line({
+        type: "system",
+        subtype: "compact_boundary",
+        isMeta: false,
+        sessionId: SID,
+        timestamp: "2026-11-06T10:06:00.000Z",
+        compactMetadata: { trigger: "manual", preTokens: 39_438 },
+      }),
+      line({
+        type: "user",
+        isCompactSummary: true,
+        sessionId: SID,
+        timestamp: "2026-11-06T10:06:00.000Z",
+        message: { role: "user", content: "This session is being continued from a previous conversation…" },
+      }),
+      line({
+        type: "user",
+        sessionId: SID,
+        timestamp: "2026-11-06T10:05:55.000Z",
+        message: {
+          role: "user",
+          content: "<command-name>/compact</command-name>\n<command-message>compact</command-message>",
+        },
+      }),
+      line({
+        type: "user",
+        sessionId: SID,
+        timestamp: "2026-11-06T10:06:01.000Z",
+        message: { role: "user", content: "<local-command-stdout>Compacted</local-command-stdout>" },
+      }),
+    ].join("\n")
+    const parsed = parseClaude(claude, SID)
+    const first = addPage(EMPTY, parsed, 0)
+    const reloaded = addPage(first, parsed, 0)
+    const compactions = reloaded.entries.filter((e) => e.compaction !== undefined)
+    expect(compactions).toHaveLength(1)
+    expect(compactions[0]).toMatchObject({ role: "system", text: "", compaction: { tokensBefore: 39_438 } })
+    expect(reloaded.entries.some((e) => e.text.includes("/compact"))).toBe(false)
+  })
+
   it("marks a codex compaction the same way, at its place in the conversation", () => {
     const codex = [
       CODEX,

@@ -24,6 +24,7 @@ export interface HeadlessLive {
   readonly pid: number
   readonly engine: string
   readonly working: boolean
+  readonly compacting?: boolean
   readonly mode: HeadlessMode | null
   readonly modes: readonly HeadlessMode[]
   readonly text: string
@@ -84,6 +85,8 @@ export interface HeadlessHost {
   stream(delta: string): void
   settle(text: string): void
   tool(label: string | null): void
+  compacting(active: boolean): void
+  compacted(): void
   update(patch: {
     readonly mode?: HeadlessMode
     readonly model?: string

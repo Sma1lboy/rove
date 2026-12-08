@@ -51,6 +51,8 @@ export const CHAT_NOTICE_BODY = "mb-1 font-sans text-body text-ink"
 export const chatNoticeStatus = (status: string): string =>
   `flex-none ${/fail|error|kill|cancel/i.test(status) ? "text-error" : /complet|succe|done|pass/i.test(status) ? "text-success" : "text-warning"}`
 
+export const CHAT_COMPACTING =
+  "m-0 mt-4 flex min-w-0 items-baseline gap-2 font-mono text-meta text-subtle motion-safe:animate-fade-in"
 export const chatCompactionClass = (o: { flash: boolean }): string =>
   `mt-4 flex min-w-0 items-center gap-2 rounded-sm font-mono text-meta text-subtle before:h-px before:min-w-3 before:flex-1 before:bg-line after:h-px after:min-w-3 after:flex-1 after:bg-line ${o.flash ? "bg-accent-soft" : ""}`
 export const CHAT_COMPACTION_TEXT = "min-w-0 truncate"

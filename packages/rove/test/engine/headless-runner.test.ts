@@ -1,8 +1,12 @@
 import { parseAcpHeadlessArgs } from "@sma1lboy/rove-core/engine/acp-local/headless.ts"
 import { parseAntigravitySessionModel } from "@sma1lboy/rove-core/engine/antigravity-local/history.ts"
-import { parseClaudeHeadlessArgs, resolveClaudeModels } from "@sma1lboy/rove-core/engine/claude-code-local/headless.ts"
+import {
+  handleClaudeSystemMessage,
+  parseClaudeHeadlessArgs,
+  resolveClaudeModels,
+} from "@sma1lboy/rove-core/engine/claude-code-local/headless.ts"
 import { parseClaudeSessionModel } from "@sma1lboy/rove-core/engine/claude-code-local/history.ts"
-import { parseCodexHeadlessArgs } from "@sma1lboy/rove-core/engine/codex-local/headless.ts"
+import { createCodexNotifier, parseCodexHeadlessArgs } from "@sma1lboy/rove-core/engine/codex-local/headless.ts"
 import { parseCodexSessionModel } from "@sma1lboy/rove-core/engine/codex-local/history.ts"
 import { engineSpec } from "@sma1lboy/rove-core/engine/engine-spec.ts"
 import { askPick, typedInput } from "@sma1lboy/rove-core/engine/headless/host.ts"
@@ -163,5 +167,51 @@ describe("headless runner input", () => {
     ].join("\n")
     expect(parseAntigravitySessionModel(agyRaw)).toBe("gemini-4-neon-high")
     expect(parseAntigravitySessionModel('{"type":"USER_INPUT","content":"hi"}')).toBeNull()
+  })
+
+  it("turns Claude status/compact_boundary system events into compacting and compacted host calls", () => {
+    const events: string[] = []
+    const host = {
+      session: (id: string) => events.push(`session:${id}`),
+      update: (patch: Record<string, unknown>) => events.push(`update:${JSON.stringify(patch)}`),
+      compacting: (active: boolean) => events.push(`compacting:${active}`),
+      compacted: () => events.push("compacted"),
+      note: (text: string) => events.push(`note:${text}`),
+    }
+    handleClaudeSystemMessage({ subtype: "status", status: "compacting" }, host)
+    handleClaudeSystemMessage({ subtype: "status", status: null, compact_result: "success" }, host)
+    handleClaudeSystemMessage({ subtype: "compact_boundary" }, host)
+    handleClaudeSystemMessage(
+      { subtype: "status", status: null, compact_result: "failed", compact_error: "context empty" },
+      host,
+    )
+    expect(events).toEqual([
+      "compacting:true",
+      "compacting:false",
+      "compacted",
+      "compacting:false",
+      "note:compaction failed: context empty",
+    ])
+  })
+
+  it("turns Codex contextCompaction notifications into compacting and compacted host calls without duplicating", () => {
+    const events: string[] = []
+    const host = {
+      turnStart: () => events.push("turnStart"),
+      stream: () => {},
+      tool: (label: string | null) => events.push(`tool:${label}`),
+      settle: () => {},
+      turnEnd: () => events.push("turnEnd"),
+      note: () => {},
+      compacting: (active: boolean) => events.push(`compacting:${active}`),
+      compacted: () => events.push("compacted"),
+    }
+    const notify = createCodexNotifier(host)
+    notify("item/started", { item: { type: "contextCompaction", id: "c1" } })
+    notify("item/completed", { item: { type: "contextCompaction", id: "c1" } })
+    notify("thread/compacted", {})
+    notify("item/started", { item: { type: "contextCompaction", id: "c2" } })
+    notify("thread/compacted", {})
+    expect(events).toEqual(["compacting:true", "compacted", "compacting:true", "compacted"])
   })
 })

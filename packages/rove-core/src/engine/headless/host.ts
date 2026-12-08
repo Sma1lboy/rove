@@ -164,6 +164,7 @@ export async function runHeadlessSubcommand(argv: readonly string[]): Promise<vo
   let state: Omit<HeadlessLive, "pid"> = {
     engine,
     working: false,
+    compacting: false,
     mode: null,
     modes,
     text: "",
@@ -189,11 +190,51 @@ export async function runHeadlessSubcommand(argv: readonly string[]): Promise<vo
 
   let interrupted = false
   let checkin = false
+  let compactingIdle = false
   const turnStart = (): void => {
+    if (compactingIdle) {
+      compactingIdle = false
+      return
+    }
     if (state.working || checkin) return
     set({ working: true, error: null })
     title(true)
     report("turn-start")
+  }
+  const setCompacting = (active: boolean): void => {
+    if (active) {
+      if (state.compacting) return
+      fresh()
+      note("[compacting]")
+      if (!checkin) {
+        if (!state.working) {
+          compactingIdle = true
+          set({ working: true, compacting: true, tool: null, error: null })
+          title(true)
+          report("turn-start")
+        } else {
+          set({ compacting: true, tool: null })
+        }
+      }
+      report("pre-compact")
+      return
+    }
+    if (!state.compacting) return
+    const wasIdle = compactingIdle
+    compactingIdle = false
+    if (wasIdle) {
+      set({ working: false, compacting: false })
+      title(false)
+      report("session-start")
+    } else {
+      set({ compacting: false })
+    }
+  }
+  const compacted = (): void => {
+    setCompacting(false)
+    fresh()
+    note("[compacted]")
+    report("post-compact")
   }
   let answer: ((key: string) => void) | null = null
   const host: HeadlessHost = {
@@ -223,16 +264,26 @@ export async function runHeadlessSubcommand(argv: readonly string[]): Promise<vo
       }
       if (!checkin) set({ tool: label })
     },
+    compacting: setCompacting,
+    compacted,
     update: (patch) => set(patch),
     turnStart,
     turnEnd: (error) => {
       fresh()
       if (interrupted) note("Interrupted.")
       else if (error) say(`\x1b[31m${error}\x1b[0m\n`)
-      set({ working: false, tool: null, text: "", ask: null, error: interrupted ? null : (error ?? null) })
+      set({
+        working: false,
+        compacting: false,
+        tool: null,
+        text: "",
+        ask: null,
+        error: interrupted ? null : (error ?? null),
+      })
       title(false)
       if (!checkin) report(interrupted ? "turn-interrupted" : error ? "turn-failed" : "turn-complete")
       checkin = false
+      compactingIdle = false
       interrupted = false
     },
     ask: (card: HeadlessAsk) => {

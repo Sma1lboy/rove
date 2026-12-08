@@ -2,6 +2,7 @@ import { type CanUseTool, type Options, type PermissionMode, query } from "@anth
 import { botEndpointEnv } from "../../bots/endpoint.ts"
 import {
   HEADLESS_MODES,
+  type HeadlessHost,
   type HeadlessMode,
   type HeadlessModel,
   type HeadlessRunner,
@@ -64,6 +65,9 @@ interface Question {
 type SdkMessage = {
   type: string
   subtype?: string
+  status?: string | null
+  compact_result?: string
+  compact_error?: string
   parent_tool_use_id?: string | null
   permissionMode?: HeadlessMode
   model?: string
@@ -73,6 +77,30 @@ type SdkMessage = {
   is_error?: boolean
   result?: string
   errors?: readonly string[]
+}
+
+export function handleClaudeSystemMessage(
+  m: Pick<
+    SdkMessage,
+    "subtype" | "status" | "compact_result" | "compact_error" | "permissionMode" | "model" | "session_id"
+  >,
+  host: Pick<HeadlessHost, "session" | "update" | "compacting" | "compacted" | "note">,
+): string | undefined {
+  let model: string | undefined
+  if (m.subtype === "init" && m.session_id) host.session(m.session_id)
+  if (m.subtype === "init" && typeof m.model === "string" && m.model && !m.model.startsWith("<")) {
+    model = m.model
+    host.update({ model: m.model })
+  }
+  if ((m.subtype === "init" || m.subtype === "status") && isMode(m.permissionMode))
+    host.update({ mode: m.permissionMode })
+  if (m.subtype === "status" && "status" in m) {
+    host.compacting(m.status === "compacting")
+    if (m.compact_result === "failed" && typeof m.compact_error === "string" && m.compact_error)
+      host.note(`compaction failed: ${m.compact_error}`)
+  }
+  if (m.subtype === "compact_boundary") host.compacted()
+  return model
 }
 
 export interface ClaudeSupportedModel {
@@ -245,13 +273,8 @@ export const runClaudeHeadless: HeadlessRunner = async (argv, host) => {
     for await (const message of session) {
       const m = message as SdkMessage
       if (m.type === "system") {
-        if (m.subtype === "init" && m.session_id) host.session(m.session_id)
-        if (m.subtype === "init" && typeof m.model === "string" && m.model && !m.model.startsWith("<")) {
-          currentModel = m.model
-          host.update({ model: m.model })
-        }
-        if ((m.subtype === "init" || m.subtype === "status") && isMode(m.permissionMode))
-          host.update({ mode: m.permissionMode })
+        const model = handleClaudeSystemMessage(m, host)
+        if (model) currentModel = model
         continue
       }
       if (m.parent_tool_use_id) continue

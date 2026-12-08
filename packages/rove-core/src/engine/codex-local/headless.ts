@@ -86,6 +86,52 @@ function toolOf(item: Json): string | null {
   return null
 }
 
+export function createCodexNotifier(
+  host: Pick<
+    HeadlessHost,
+    "turnStart" | "stream" | "tool" | "settle" | "turnEnd" | "note" | "compacting" | "compacted"
+  >,
+  hooks?: { readonly onTurn?: (turnId: string) => void; readonly onModel?: (model: string) => void },
+): (method: string, params: Record<string, unknown>) => void {
+  let compacting = false
+  return (method, params) => {
+    const item = (params.item ?? {}) as Json
+    if (method === "turn/started") {
+      const turnObj = params.turn as Json | undefined
+      hooks?.onTurn?.(String(turnObj?.id ?? ""))
+      const turnModel = turnObj?.model ?? params.model
+      if (typeof turnModel === "string" && turnModel) hooks?.onModel?.(turnModel)
+      host.turnStart()
+    } else if (method === "item/agentMessage/delta") host.stream(String(params.delta ?? ""))
+    else if (method === "item/started") {
+      if (item.type === "contextCompaction") {
+        compacting = true
+        host.compacting(true)
+      } else {
+        const label = toolOf(item)
+        if (label) host.tool(label)
+      }
+    } else if (method === "item/completed") {
+      if (item.type === "contextCompaction") {
+        compacting = false
+        host.compacted()
+      } else if (item.type === "agentMessage" && typeof item.text === "string") host.settle(item.text)
+      else if (toolOf(item)) host.tool(null)
+    } else if (method === "thread/compacted") {
+      if (compacting) {
+        compacting = false
+        host.compacted()
+      }
+    } else if (method === "turn/completed") {
+      const done = (params.turn ?? {}) as { status?: string; model?: string; error?: { message?: string } | null }
+      if (typeof done.model === "string" && done.model) hooks?.onModel?.(done.model)
+      compacting = false
+      hooks?.onTurn?.("")
+      host.turnEnd(done.status === "failed" ? done.error?.message || "failed" : undefined)
+    } else if (method === "error") host.note(String((params.error as Json | undefined)?.message ?? "error"))
+  }
+}
+
 async function askQuestions(host: HeadlessHost, id: string, questions: readonly Question[]): Promise<Json> {
   const answers: Record<string, { answers: string[] }> = {}
   for (const q of questions) {
@@ -162,34 +208,16 @@ export const runCodexHeadless: HeadlessRunner = async (argv, host) => {
       write({ id, error: { code: -32603, message: err instanceof Error ? err.message : String(err) } })
     }
   }
-  const notify = (method: string, params: Json): void => {
-    const item = (params.item ?? {}) as Json
-    if (method === "turn/started") {
-      const turnObj = params.turn as Json | undefined
-      turn = String(turnObj?.id ?? "")
-      const turnModel = turnObj?.model ?? params.model
-      if (typeof turnModel === "string" && turnModel && turnModel !== model) {
-        model = turnModel
-        host.update({ model })
-      }
-      host.turnStart()
-    } else if (method === "item/agentMessage/delta") host.stream(String(params.delta ?? ""))
-    else if (method === "item/started") {
-      const label = toolOf(item)
-      if (label) host.tool(label)
-    } else if (method === "item/completed") {
-      if (item.type === "agentMessage" && typeof item.text === "string") host.settle(item.text)
-      else if (toolOf(item)) host.tool(null)
-    } else if (method === "turn/completed") {
-      const done = (params.turn ?? {}) as { status?: string; model?: string; error?: { message?: string } | null }
-      if (typeof done.model === "string" && done.model && done.model !== model) {
-        model = done.model
-        host.update({ model })
-      }
-      turn = ""
-      host.turnEnd(done.status === "failed" ? done.error?.message || "failed" : undefined)
-    } else if (method === "error") host.note(String((params.error as Json | undefined)?.message ?? "error"))
-  }
+  const notify = createCodexNotifier(host, {
+    onTurn: (id) => {
+      turn = id
+    },
+    onModel: (nextModel) => {
+      if (nextModel === model) return
+      model = nextModel
+      host.update({ model })
+    },
+  })
   const done = new Promise<void>((resolve, reject) => {
     child.on("error", reject)
     child.on("exit", (code) => (code ? reject(new Error(`codex app-server exited with code ${code}`)) : resolve()))
@@ -267,13 +295,15 @@ export const runCodexHeadless: HeadlessRunner = async (argv, host) => {
           ? open()
               .then(() => call("thread/name/set", { threadId: thread, name: basename(host.cwd) }))
               .then(() => host.turnEnd())
-          : call("turn/start", {
-              threadId: thread,
-              input: [{ type: "text", text, text_elements: [] }],
-              approvalPolicy: POLICY[mode]?.approval,
-              sandboxPolicy: POLICY[mode]?.policy,
-              ...(model ? { model } : {}),
-            })
+          : text === "/compact"
+            ? call("thread/compact/start", { threadId: thread })
+            : call("turn/start", {
+                threadId: thread,
+                input: [{ type: "text", text, text_elements: [] }],
+                approvalPolicy: POLICY[mode]?.approval,
+                sandboxPolicy: POLICY[mode]?.policy,
+                ...(model ? { model } : {}),
+              })
       start.catch((err) => host.turnEnd(err instanceof Error ? err.message : String(err)))
     },
     interrupt: async () => (turn ? call("turn/interrupt", { threadId: thread, turnId: turn }) : undefined),

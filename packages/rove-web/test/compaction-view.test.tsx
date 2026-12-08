@@ -1,0 +1,188 @@
+import { afterAll, beforeEach, expect, test } from "bun:test"
+import { renderToStaticMarkup } from "react-dom/server"
+import type { TaskRow } from "rove-bridge/protocol"
+import type { AppModel } from "../src/model.ts"
+import { createStore } from "../src/store.ts"
+
+const prevLocal = Object.getOwnPropertyDescriptor(globalThis, "localStorage")
+const prevWindow = Object.getOwnPropertyDescriptor(globalThis, "window")
+const fakeLocal = { getItem: () => null, setItem: () => {}, removeItem: () => {} }
+const fakeWindow = {
+  location: { hash: "", pathname: "/", search: "" },
+  history: { replaceState: () => {} },
+  matchMedia: () => ({ matches: false }),
+  setTimeout,
+  clearTimeout,
+}
+function ensureGlobals(): void {
+  if (typeof globalThis.localStorage === "undefined") {
+    Object.defineProperty(globalThis, "localStorage", { configurable: true, writable: true, value: fakeLocal })
+  }
+  if (typeof globalThis.window === "undefined" || typeof globalThis.window.matchMedia !== "function") {
+    Object.defineProperty(globalThis, "window", { configurable: true, writable: true, value: fakeWindow })
+  }
+}
+ensureGlobals()
+beforeEach(ensureGlobals)
+afterAll(() => {
+  if (prevLocal) Object.defineProperty(globalThis, "localStorage", prevLocal)
+  else Reflect.deleteProperty(globalThis, "localStorage")
+  if (prevWindow) Object.defineProperty(globalThis, "window", prevWindow)
+  else Reflect.deleteProperty(globalThis, "window")
+})
+
+const { BotPanel } = await import("../src/bot-panel.tsx")
+const { doing, headlessLive, liveKey } = await import("../src/headless-live.ts")
+const { locale } = await import("../src/i18n/index.ts")
+const { useLiveChat } = await import("../src/transcript-live.tsx")
+const { TranscriptView } = await import("../src/transcript-view.tsx")
+
+function makeModel(task: TaskRow): AppModel {
+  return {
+    tasks: createStore({ tasks: [task], gates: [] }),
+    tabs: createStore({ [task.id]: [{ id: "tab-1", kind: "engine", engineAlive: true }] }),
+    selection: createStore({ taskId: task.id, tabId: "tab-1" }),
+    client: {
+      on: () => () => {},
+      onOpen: () => () => {},
+      request: () => new Promise(() => {}),
+    },
+  } as unknown as AppModel
+}
+
+function LiveProbe({ model, task }: { model: AppModel; task: TaskRow }) {
+  const res = useLiveChat({ model, task, active: true, entries: [], transcript: null })
+  return (
+    <div data-live={String(res.live)} data-compacting={String(res.compacting)}>
+      {res.thread}
+      {res.status}
+    </div>
+  )
+}
+
+test("compacting in progress renders a pulsing/shimmering row in chat, live status, and Working state in BotPanel", () => {
+  const prevLocale = locale.get()
+  const bot = {
+    id: "BOT-COMPACT",
+    label: "Tester",
+    title: "Tester",
+    repo: "/bots/tester",
+    connector: "bot",
+    rowStatus: { kind: "idle", since: 0 },
+  } as TaskRow
+  const model = makeModel(bot)
+  try {
+    headlessLive.set({
+      [liveKey(bot.id, "tab-1")]: {
+        pid: 1,
+        engine: "claude",
+        working: true,
+        compacting: true,
+        mode: "bypassPermissions",
+        modes: ["default"],
+        text: "",
+        settled: "",
+        tool: null,
+        ask: null,
+      },
+    })
+    doing.set({})
+
+    locale.set("zh")
+    const zhLive = renderToStaticMarkup(<LiveProbe model={model} task={bot} />)
+    expect(zhLive).toContain('data-live="true"')
+    expect(zhLive).toContain('data-compacting="true"')
+    expect(zhLive).toContain('data-tp-part="compacting"')
+    expect(zhLive).toContain("正在压缩上下文…")
+    expect(zhLive).toContain('data-tp-part="live-status"')
+    expect(zhLive).toContain("animate-mark-pulse")
+    expect(zhLive).toContain("animate-shimmer")
+
+    const zhPanel = renderToStaticMarkup(<BotPanel model={model} task={bot} />)
+    expect(zhPanel).toContain("正在处理")
+    expect(zhPanel).toContain("正在压缩上下文…")
+    expect(zhPanel).not.toContain("现在没有在跑的活。")
+
+    locale.set("en")
+    const enLive = renderToStaticMarkup(<LiveProbe model={model} task={bot} />)
+    expect(enLive).toContain("Compacting context…")
+    const enPanel = renderToStaticMarkup(<BotPanel model={model} task={bot} />)
+    expect(enPanel).toContain("Working")
+    expect(enPanel).toContain("Compacting context…")
+  } finally {
+    headlessLive.set({})
+    doing.set({})
+    locale.set(prevLocale)
+  }
+})
+
+test("after compaction finishes, the persisted compaction divider shows once and compacting row clears", () => {
+  const prevLocale = locale.get()
+  const prevStorage = globalThis.sessionStorage
+  const bot = {
+    id: "BOT-COMPACTED",
+    label: "Tester",
+    title: "Tester",
+    repo: "/bots/tester",
+    connector: "bot",
+    rowStatus: { kind: "idle", since: 0 },
+  } as TaskRow
+  const model = makeModel(bot)
+  const reply = {
+    source: "history",
+    history: {
+      firstIndex: 0,
+      totalMessages: 3,
+      messages: [
+        { role: "user", timestamp: "2026-12-08T00:01:00.000Z", blocks: [{ type: "text", text: "hello" }] },
+        {
+          role: "system",
+          timestamp: "2026-12-08T00:03:04.158Z",
+          blocks: [{ type: "compaction", tokensBefore: 367_092 }],
+        },
+        { role: "assistant", timestamp: "2026-12-08T00:03:10.000Z", blocks: [{ type: "text", text: "done" }] },
+      ],
+    },
+    cursor: "c1",
+    olderCursor: null,
+  }
+  try {
+    Object.assign(globalThis, {
+      sessionStorage: {
+        getItem: (key: string) => (key === "rove.web.transcript" ? JSON.stringify({ taskId: bot.id, reply }) : null),
+        setItem: () => {},
+        removeItem: () => {},
+      },
+    })
+    headlessLive.set({
+      [liveKey(bot.id, "tab-1")]: {
+        pid: 1,
+        engine: "claude",
+        working: false,
+        compacting: false,
+        mode: "bypassPermissions",
+        modes: ["default"],
+        text: "",
+        settled: "",
+        tool: null,
+        ask: null,
+      },
+    })
+
+    locale.set("zh")
+    const html = renderToStaticMarkup(<TranscriptView model={model} task={bot} active />)
+    expect(html).not.toContain('data-tp-part="compacting"')
+    expect(html.match(/data-tp-part="compaction"/g)).toHaveLength(1)
+    expect(html).toContain("已从 367k tokens 压缩上下文")
+
+    locale.set("en")
+    const enHtml = renderToStaticMarkup(<TranscriptView model={model} task={bot} active />)
+    expect(enHtml.match(/data-tp-part="compaction"/g)).toHaveLength(1)
+    expect(enHtml).toContain("Compacted from 367k tokens")
+  } finally {
+    Object.assign(globalThis, { sessionStorage: prevStorage })
+    headlessLive.set({})
+    doing.set({})
+    locale.set(prevLocale)
+  }
+})
