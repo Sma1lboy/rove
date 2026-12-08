@@ -84,14 +84,11 @@ export function QuotaAccounts({
         return (
           <div key={account.id} className={quotaAccount(account.active)}>
             <div className={QUOTA_ACCOUNT_HEAD}>
-              <span className={`${QUOTA_ACCOUNT_NAME} ${account.active ? QUOTA_ACCOUNT_LIVE : ""}`}>
-                {account.label ? (
-                  <span className={quotaMask(masked)} data-masked={masked ? "1" : undefined}>
-                    {account.label}
-                  </span>
-                ) : (
-                  t(`usage.source.${account.source}`)
-                )}
+              <span
+                className={`${QUOTA_ACCOUNT_NAME} ${account.active ? QUOTA_ACCOUNT_LIVE : ""} ${account.label ? quotaMask(masked) : ""}`}
+                data-masked={account.label && masked ? "1" : undefined}
+              >
+                {account.label || t(`usage.source.${account.source}`)}
               </span>
               <span className={QUOTA_TAG}>
                 {account.active && <span className={QUOTA_LIVE}>{t("usage.inUse")}</span>}
