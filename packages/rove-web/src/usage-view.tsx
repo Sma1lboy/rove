@@ -12,19 +12,20 @@ import { useStore } from "./store.ts"
 import { closeDialog, reducedMotion } from "./ui.ts"
 import { Button } from "./ui/button.tsx"
 import {
-  QUOTA_ACCOUNT,
   QUOTA_ACCOUNT_HEAD,
   QUOTA_ACCOUNT_LIVE,
   QUOTA_ACCOUNT_NAME,
   QUOTA_FIGURE,
   QUOTA_GROUP,
   QUOTA_GROUP_HEAD,
+  QUOTA_LIVE,
   QUOTA_RESET,
   QUOTA_TAG,
   QUOTA_WINDOW,
   USAGE_LINE,
   USAGE_LINES,
   USAGE_TONE,
+  quotaAccount,
   quotaMask,
   quotaPop,
   quotaWindows,
@@ -70,8 +71,15 @@ export function QuotaAccounts({
       </div>
       {group.accounts.map((account) => {
         const dated = account.windows.some((window) => window.resetText)
+        const tags = [
+          account.plan ?? "",
+          account.label ? t(`usage.source.${account.source}`) : "",
+          account.stale ? t("usage.stale") : "",
+        ]
+          .filter(Boolean)
+          .join(" · ")
         return (
-          <div key={account.id} className={QUOTA_ACCOUNT}>
+          <div key={account.id} className={quotaAccount(account.active)}>
             <div className={QUOTA_ACCOUNT_HEAD}>
               <span className={`${QUOTA_ACCOUNT_NAME} ${account.active ? QUOTA_ACCOUNT_LIVE : ""}`}>
                 {account.label ? (
@@ -83,14 +91,9 @@ export function QuotaAccounts({
                 )}
               </span>
               <span className={QUOTA_TAG}>
-                {[
-                  account.active ? t("usage.inUse") : "",
-                  account.plan ?? "",
-                  account.label ? t(`usage.source.${account.source}`) : "",
-                  account.stale ? t("usage.stale") : "",
-                ]
-                  .filter(Boolean)
-                  .join(" · ")}
+                {account.active && <span className={QUOTA_LIVE}>{t("usage.inUse")}</span>}
+                {account.active && tags ? " · " : ""}
+                {tags}
               </span>
             </div>
             <div className={quotaWindows(dated)}>
