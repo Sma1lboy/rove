@@ -117,7 +117,7 @@ export function startWeixinBridge(deps: WeixinBridgeDeps): WeixinBridge {
 
   const typing = new Map<string, TypingHandle>()
   function showTyping(to: string, taskId: string, tab: string | undefined, sentAt: number): void {
-    if (!client || !state) return
+    if (stopped || !client || !state) return
     typing.get(to)?.stop()
     const ilink = client
     const contextToken = state.peers[to]?.contextToken ?? null

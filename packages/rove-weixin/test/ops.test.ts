@@ -45,6 +45,19 @@ describe("createRoveOps", () => {
     await expect(ops.send("t1", "tab-1", "[WeChat] hello")).rejects.toMatchObject({ code: "SESSION_FAILED" })
   })
 
+  it("fails the send when the restarted engine never took the message", async () => {
+    const ops = createRoveOps(fakeClient(), {
+      invoke: async () => ({
+        ok: true,
+        session: "t1::tab-1",
+        respawned: true,
+        delivered: false,
+        reason: "no engine process appeared in the session within 3000ms",
+      }),
+    })
+    await expect(ops.send("t1", "tab-1", "[WeChat] hello")).rejects.toThrow("no engine process appeared")
+  })
+
   it("reads rate_limited and error states from daemon activity", async () => {
     const ops = createRoveOps(
       fakeClient({

@@ -59,6 +59,9 @@ async function deliverToTask(
     ["--task-id", taskId, ...(tab ? ["--tab", tab, "--respawn"] : []), "--plain", "--prompt", prompt],
     { client },
   )
+  if (result && typeof result === "object" && Reflect.get(result, "delivered") === false) {
+    throw new Error(stringField(result, "reason") ?? "the engine did not take the message")
+  }
   const session = stringField(result, "session")
   const landedTab = session?.split("::")[1]
   const started = Boolean(
