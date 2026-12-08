@@ -38,6 +38,18 @@ Talk to a bot from its Chat tab or from a shell:
 rove api send --task-id <task-id> --prompt "what is waiting on me today?"
 ```
 
+## Cards in the chat
+
+A bot can put a card in the middle of a reply instead of a wall of text. Ask for one in plain words ("show me that as a chart"), or the bot picks one when numbers read better as a picture.
+
+| Card | What it shows |
+|---|---|
+| Chart | A line or bar chart from rows of numbers, with a switch to the same data as a table |
+
+The bot only writes the data: a fenced block named `rove-chart` holding one JSON object. Rove draws it in the web, desktop and phone chat, and starts drawing as soon as the block begins, so a chart grows while the bot is still writing. Data that cannot be read is shown as the block the bot wrote, with a line saying so.
+
+Where a card cannot be drawn, the data is still there as text: the terminal prints a card as a table, **Copy** on a reply copies it as a table, and the bot is told to write plain text or a table in anything it sends through a connector. Every bot learns the format from the `chat-cards` skill in its home, which Rove rewrites when it updates.
+
 ## Install from a package
 
 A bot package is a single JSON file (`https://` URL or local path) with `name`, optional `id`, and optional `prompt`:

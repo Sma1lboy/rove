@@ -40,6 +40,14 @@ export function useTyped(text: string, typeFromMountIfTrue = false): string {
   return !behind || still() ? text : text.slice(0, shown.current)
 }
 
-export function TypedMarkdown({ source, fromStart }: { source: string; fromStart?: boolean }) {
-  return <MarkdownView rise source={useTyped(source, fromStart)} />
+export function TypedMarkdown({ source, fromStart, cards }: { source: string; fromStart?: boolean; cards?: boolean }) {
+  return <MarkdownView rise cards={cards} source={useTyped(source, fromStart)} />
+}
+
+export function ReplyMarkdown({ source, typing, cards }: { source: string; typing: boolean; cards: boolean }) {
+  return typing ? (
+    <TypedMarkdown cards={cards} source={source} fromStart />
+  ) : (
+    <MarkdownView cards={cards} source={source} />
+  )
 }

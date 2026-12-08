@@ -4,9 +4,8 @@ import type { TaskRow } from "rove-bridge/protocol"
 import { BotHello, flyFromComposer } from "./bot-hello.tsx"
 import { botHidden, isBot } from "./bots.ts"
 import { replyQuote } from "./chat-picker.ts"
-import { TypedMarkdown, typedFrom } from "./decode-text.tsx"
+import { ReplyMarkdown, typedFrom } from "./decode-text.tsx"
 import { t, useLocale } from "./i18n/index.ts"
-import { MarkdownView } from "./markdown-view.tsx"
 import type { AppModel } from "./model.ts"
 import { flies } from "./outbox.tsx"
 import { useEngineTab } from "./screen-chat.ts"
@@ -131,7 +130,7 @@ function EntryView(props: {
         >
           {said.text !== "" && (
             <div data-tp-part="entry-text">
-              {typing ? <TypedMarkdown source={said.text} fromStart /> : <MarkdownView source={said.text} />}
+              <ReplyMarkdown typing={typing} cards={entry.role === "assistant"} source={said.text} />
             </div>
           )}
           {images.length > 0 && (

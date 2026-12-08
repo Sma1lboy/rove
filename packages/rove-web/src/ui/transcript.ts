@@ -113,6 +113,22 @@ export const MD_CELL =
   "min-w-16 border-hairline border-line px-2.5 py-1 text-left align-top [th&]:whitespace-nowrap [th&]:bg-inset [th&]:font-semibold"
 export const MD_RULE = "my-2 border-0 border-t border-line"
 
+export const CARD =
+  "@container m-0 mb-2 flex w-[32rem] max-w-full min-w-0 flex-col gap-2.5 rounded-md border-hairline border-line bg-inset p-3 font-sans last:mb-0"
+export const CARD_LIVE = `${CARD} motion-safe:animate-fade-in`
+export const CARD_HEAD = "flex min-h-7 min-w-0 items-start justify-between gap-2 @max-[22rem]:flex-col"
+export const CARD_TITLE = "m-0 line-clamp-2 min-w-0 flex-1 self-center text-title font-semibold @max-[22rem]:self-start"
+export const CARD_TITLE_PENDING =
+  "my-2 h-3 w-32 flex-none self-center @max-[22rem]:self-start rounded-xs bg-hover motion-safe:animate-mark-pulse"
+export const CARD_UNIT = "ml-1.5 font-normal text-meta text-subtle"
+export const CARD_BODY = "h-56 min-w-0"
+export const CARD_NOTE = "m-0 mb-2 font-sans text-meta text-subtle last:mb-0"
+export const CHART_AXIS = "font-sans text-meta leading-none text-subtle tabular-nums whitespace-nowrap"
+export const CHART_GRID =
+  "grid h-full grid-cols-[2.5rem_minmax(0,1fr)] grid-rows-[minmax(0,1fr)_1rem] gap-x-2 gap-y-1.5"
+export const CHART_LABEL_WIDE_ONLY = "@max-[16rem]:hidden"
+export const CHART_LEGEND = "flex min-h-4 flex-wrap gap-x-3 gap-y-1 text-meta text-muted"
+
 export const LIVE_ITEM = "m-0 mb-1 flex min-w-0 gap-2"
 export const LIVE_ITEM_MARK = "flex-none font-mono text-subtle tabular-nums"
 export const LIVE_RESULT = "m-0 mt-0.5 line-clamp-4 whitespace-pre-wrap font-mono text-meta text-subtle wrap-anywhere"

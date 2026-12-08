@@ -8,7 +8,7 @@ export type Inline =
 export type Block =
   | { readonly t: "heading"; readonly level: number; readonly c: readonly Inline[] }
   | { readonly t: "para"; readonly c: readonly Inline[] }
-  | { readonly t: "code"; readonly lang: string; readonly v: string }
+  | { readonly t: "code"; readonly lang: string; readonly v: string; readonly open?: true }
   | {
       readonly t: "list"
       readonly ordered: boolean
@@ -117,7 +117,8 @@ export function parseMarkdown(source: string): Block[] {
       for (i++; i < lines.length && !new RegExp(`^\\s*${mark}{3,}\\s*$`).test(lines[i] as string); i++) {
         body.push(lines[i] as string)
       }
-      blocks.push({ t: "code", lang: fence[2] ?? "", v: body.join("\n") })
+      const code = { t: "code", lang: fence[2] ?? "", v: body.join("\n") } as const
+      blocks.push(i < lines.length ? code : { ...code, open: true })
       continue
     }
     if (line.trim() === "") {

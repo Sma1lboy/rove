@@ -73,6 +73,25 @@ describe("bot store", () => {
     expect(readFileSync(join(dir, "AGENTS.md"), "utf8")).toContain("make-bot")
   })
 
+  it("puts the chat-cards skill in every bot's home with each card's fence and fields, and AGENTS.md points at it", () => {
+    const h = home()
+    const bot = createBot({ name: "Butler" }, h)
+    const dir = botHome(bot.id, h)
+    const skill = join(dir, ".claude", "skills", "chat-cards", "SKILL.md")
+    const text = readFileSync(skill, "utf8")
+    expect(text).toMatch(/^---\nname: chat-cards\ndescription: /)
+    expect(text).toContain("```rove-chart\n{")
+    expect(text).toContain("`rows` (required)")
+    expect(readFileSync(join(dir, ".agents", "skills", "chat-cards", "SKILL.md"), "utf8")).toBe(text)
+
+    writeFileSync(skill, "old skill")
+    writeFileSync(join(dir, "AGENTS.md"), "rules from before cards")
+    installBotSkill(bot.id, h)
+    refreshBotRules(bot, "rove", h)
+    expect(readFileSync(skill, "utf8")).toBe(text)
+    expect(readFileSync(join(dir, "AGENTS.md"), "utf8")).toContain(".claude/skills/chat-cards/SKILL.md")
+  })
+
   it("writes a whole SOUL.md when one is given, and remembers which bot and gate made it", () => {
     const h = home()
     const bot = createBot({ name: "Scout", soul: "# Who I am\n\nI am Scout.", madeBy: { bot: "rove", gate: "g-3" } }, h)
