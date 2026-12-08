@@ -1,6 +1,7 @@
 import { parseAcpHeadlessArgs } from "@sma1lboy/rove-core/engine/acp-local/headless.ts"
 import { parseAntigravitySessionModel } from "@sma1lboy/rove-core/engine/antigravity-local/history.ts"
 import {
+  claudeLockedModes,
   handleClaudeSystemMessage,
   parseClaudeHeadlessArgs,
   resolveClaudeModels,
@@ -105,6 +106,12 @@ describe("headless runner input", () => {
       prompt: "hello there",
     })
     expect(headlessEngineIds()).toEqual(expect.arrayContaining(["claude", "codex", "antigravity"]))
+  })
+
+  it("a Claude session can go back to bypass only when it was started with permissions skipped", () => {
+    expect(claudeLockedModes("bypassPermissions")).toEqual([])
+    expect(claudeLockedModes("plan")).toEqual(["bypassPermissions"])
+    expect(claudeLockedModes(undefined)).toEqual(["bypassPermissions"])
   })
 
   it("flags an unrecognized Claude model on standard Anthropic while allowing overflow and custom-endpoint models", () => {

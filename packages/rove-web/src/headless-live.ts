@@ -53,12 +53,26 @@ const MODE_NAMES: Readonly<Record<HeadlessMode, ScreenMode>> = {
   auto: "auto",
   bypassPermissions: "bypass",
 }
-const CYCLE: readonly HeadlessMode[] = ["default", "acceptEdits", "plan", "auto"]
 
 export const modeName = (mode: HeadlessMode): ScreenMode => MODE_NAMES[mode]
-export function nextMode(mode: HeadlessMode, offered: readonly HeadlessMode[] = CYCLE): HeadlessMode {
-  const cycle = CYCLE.filter((m) => offered.includes(m))
-  return cycle[(cycle.indexOf(mode) + 1) % cycle.length] ?? mode
+
+export interface ModeWant {
+  readonly mode: HeadlessMode
+  readonly since: number
+}
+export const wantMode = (mode: HeadlessMode, live: Pick<HeadlessLive, "modeError">): ModeWant => ({
+  mode,
+  since: live.modeError?.at ?? 0,
+})
+export type ModeVerdict =
+  | { readonly state: "idle" | "pending" | "done" }
+  | { readonly state: "failed"; readonly message: string }
+export function modeVerdict(want: ModeWant | null, live: Pick<HeadlessLive, "mode" | "modeError">): ModeVerdict {
+  if (!want) return { state: "idle" }
+  if (live.mode === want.mode) return { state: "done" }
+  const err = live.modeError
+  if (err && err.at !== want.since) return { state: "failed", message: err.message }
+  return { state: "pending" }
 }
 
 const squash = (text: string): string => text.replace(/\s+/g, "")
