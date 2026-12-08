@@ -11,7 +11,8 @@ const PANES: Record<CyclePaneId, readonly [string, string]> = {
 
 export function shownTerminalInput(): HTMLTextAreaElement | null {
   for (const input of document.querySelectorAll<HTMLTextAreaElement>(ACTIVE_TERMINAL)) {
-    if (input.closest("[data-stream]")?.getClientRects().length) return input
+    const stream = input.closest("[data-stream]")
+    if (stream?.getClientRects().length && getComputedStyle(stream).visibility !== "hidden") return input
   }
   return null
 }

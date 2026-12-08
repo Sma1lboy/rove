@@ -1,4 +1,4 @@
-import { type ClipboardEvent, type DragEvent, type ReactNode, useRef, useState } from "react"
+import { type ClipboardEvent, type DragEvent, type ReactNode, type RefObject, useRef, useState } from "react"
 import { storeAttachment } from "./kanban-attach.ts"
 import { isTouch } from "./key-hints.ts"
 import { useNarrow } from "./layout.ts"
@@ -198,11 +198,18 @@ export function useAttachments(model: AppModel, onError: (message: string) => vo
   return { attachments, attach, remove, ready, clear: () => update(() => []) }
 }
 
-export function AttachmentThumbs(props: { attachments: readonly Attachment[]; onRemove: (id: string) => void }) {
+export function AttachmentThumbs(props: {
+  attachments: readonly Attachment[]
+  onRemove: (id: string) => void
+  returnFocus?: RefObject<HTMLElement | null>
+}) {
   return (
     <AttachThumbs
       items={props.attachments.map((a) => ({ ...a, pending: a.path === undefined }))}
-      onRemove={props.onRemove}
+      onRemove={(id) => {
+        props.onRemove(id)
+        props.returnFocus?.current?.focus({ preventScroll: true })
+      }}
     />
   )
 }
