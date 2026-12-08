@@ -21,6 +21,13 @@ interface VoiceStatus {
   readonly available: boolean
   readonly setup?: {
     readonly localInstalled: boolean
+    readonly localModel?: string
+    readonly localModels?: readonly {
+      readonly id: string
+      readonly title: string
+      readonly downloadGb: number
+      readonly diskGb: number
+    }[]
     readonly install: { readonly phase: "idle" | "running" | "done" | "failed"; readonly line: string | null }
     readonly backend: Backend
     readonly cloud: { readonly baseURL: string; readonly model: string; readonly hasKey: boolean } | null
@@ -90,6 +97,7 @@ export function VoiceSection({ client }: { client: BridgeClient }) {
   const [baseURL, setBaseURL] = useState("")
   const [model, setModel] = useState("")
   const [apiKey, setApiKey] = useState("")
+  const [pickedModel, setPickedModel] = useState<string | null>(null)
   useEffect(() => {
     if (!setup?.cloud) return
     setBaseURL((now) => now || setup.cloud?.baseURL || "")
@@ -112,6 +120,12 @@ export function VoiceSection({ client }: { client: BridgeClient }) {
   const localOk = setup.localSupported !== false
   const installing = install.phase === "running"
   const shown: Backend = fillingCloud ? "cloud" : setup.backend
+  const models = setup.localModels ?? []
+  const local = models.find((m) => m.id === (pickedModel ?? setup.localModel)) ?? models[0]
+  const current = setup.localInstalled && (!local || local.id === setup.localModel)
+  const download = local?.downloadGb ?? 3.5
+  const disk = local?.diskGb ?? 4
+  const other = models.find((m) => m.id === setup.localModel)?.title ?? setup.localModel ?? ""
   const pick = (next: Backend) => {
     if (next === "cloud" && !setup.cloud?.hasKey) return setFillingCloud(true)
     setFillingCloud(false)
@@ -129,13 +143,14 @@ export function VoiceSection({ client }: { client: BridgeClient }) {
             : (status.error ?? t("voice.setup.starting"))
   const localState = installing
     ? (install.line ?? t("voice.setup.installing"))
-    : install.phase === "failed" && !setup.localInstalled
+    : install.phase === "failed" && !current
       ? t("voice.setup.failed", { line: install.line ?? "" })
-      : setup.localInstalled
-        ? t("voice.setup.installed")
+      : current
+        ? t("voice.setup.installed", { size: disk })
         : !localOk
           ? t("voice.setup.localUnsupported")
-          : (setup.blocked ?? t("voice.setup.localHint"))
+          : (setup.blocked ??
+            t(setup.localInstalled ? "voice.setup.localReplaces" : "voice.setup.localHint", { size: download, other }))
   return (
     <>
       <Group>
@@ -153,10 +168,19 @@ export function VoiceSection({ client }: { client: BridgeClient }) {
       </Group>
       {(shown === "local" || setup.localInstalled || installing) && (
         <Group title={t("voice.setup.backend.local")}>
-          <Row label={t("voice.setup.localTitle")} hint={localState}>
+          {models.length > 1 && (
+            <Choice
+              label={t("voice.setup.model")}
+              hint={t("voice.setup.localModelHint")}
+              value={local?.id ?? ""}
+              picks={models.map((m) => ({ value: m.id, label: m.title }))}
+              onPick={(next) => installing || setPickedModel(next)}
+            />
+          )}
+          <Row label={local?.title ?? t("voice.setup.localTitle")} hint={localState}>
             {installing ? (
               <span className={SETTINGS_VALUE}>{t("voice.setup.installing")}</span>
-            ) : setup.localInstalled ? (
+            ) : current ? (
               <RemoveButton
                 label={t("voice.setup.uninstall")}
                 ask={t("voice.setup.uninstallAsk")}
@@ -165,7 +189,11 @@ export function VoiceSection({ client }: { client: BridgeClient }) {
               />
             ) : (
               !setup.blocked && (
-                <Button variant="action" disabled={busy} onClick={() => void act("voice.install")}>
+                <Button
+                  variant="action"
+                  disabled={busy}
+                  onClick={() => void act("voice.install", { model: local?.id })}
+                >
                   {t("voice.setup.install")}
                 </Button>
               )

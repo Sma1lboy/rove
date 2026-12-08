@@ -1,7 +1,7 @@
 import { spawn } from "node:child_process"
 import { chmodSync, existsSync, mkdirSync, openSync, readFileSync, rmSync, statfsSync, writeFileSync } from "node:fs"
 import { arch, homedir, platform } from "node:os"
-import { basename, delimiter, dirname, join, resolve } from "node:path"
+import { delimiter, join, resolve } from "node:path"
 import { setTimeout as sleep } from "node:timers/promises"
 import { fileURLToPath } from "node:url"
 import { BridgeError } from "../protocol.ts"
@@ -9,6 +9,10 @@ import type { Args, OpTable } from "./types.ts"
 import { type VoiceHealth, voiceDir, voiceHealth, voicePort } from "./voice.ts"
 
 const LOCAL_BYTES = 3.5 * 1024 ** 3
+export const LOCAL_MODELS = [
+  { id: "mlx-community/whisper-large-v3-mlx", title: "Whisper large-v3", downloadGb: 3.5, diskGb: 4 },
+  { id: "mlx-community/cohere-transcribe-2.0-8bit", title: "Cohere Transcribe 2", downloadGb: 2.6, diskGb: 3.6 },
+] as const
 const SPAWN_GAP_MS = 30_000
 const REVIVE_POLLS = 60
 const TEXT_MAX = 300
@@ -106,6 +110,8 @@ interface VoiceSetup {
   readonly uv: boolean
   readonly freeBytes: number | null
   readonly localInstalled: boolean
+  readonly localModel: string
+  readonly localModels: typeof LOCAL_MODELS
   readonly install: InstallState
   readonly backend: VoiceBackend
   readonly cloud: { readonly baseURL: string; readonly model: string; readonly hasKey: boolean } | null
@@ -126,7 +132,8 @@ function voiceSetup(): VoiceSetup {
   const localSupported = platform() === "darwin" && arch() === "arm64"
   const uv = findUv() !== null
   const free = freeBytes()
-  const localInstalled = existsSync(join(voiceDir(), "installed.json"))
+  const installed = readJson<{ model?: string }>(join(voiceDir(), "installed.json"))
+  const localInstalled = installed !== null
   const hasKey = Boolean(config.apiKey || (config.apiKeyEnv && process.env[config.apiKeyEnv]))
   const backend: VoiceBackend =
     config.backend === "cloud" || config.backend === "off"
@@ -149,6 +156,8 @@ function voiceSetup(): VoiceSetup {
     uv,
     freeBytes: free,
     localInstalled,
+    localModel: installed?.model ?? LOCAL_MODELS[0].id,
+    localModels: LOCAL_MODELS,
     install: installState(),
     backend,
     cloud: endpoint.baseURL || hasKey ? { baseURL: endpoint.baseURL, model: endpoint.model, hasKey } : null,
@@ -214,24 +223,18 @@ async function restartSidecar(): Promise<void> {
   if (configured(voiceSetup())) startSidecar(true)
 }
 
-export function modelRepoDir(snapshot: unknown): string | null {
-  if (typeof snapshot !== "string") return null
-  const repo = resolve(snapshot, "../..")
-  const shaped = basename(dirname(snapshot)) === "snapshots" && basename(repo).startsWith("models--")
-  return shaped && basename(dirname(repo)) === "hub" ? repo : null
-}
-
-function startInstall(local: boolean): void {
+function startInstall(local: boolean, model = ""): void {
   const code = voiceCodeDir()
   const uv = findUv()
   if (!code || !uv) throw new BridgeError("VOICE_SETUP", voiceSetup().blocked ?? "cannot install here")
   if (installState().phase === "running") return
   const q = (s: string) => `'${s.replaceAll("'", `'\\''`)}'`
+  const fetch = `${q(uv)} run --frozen --no-sync --project ${q(code)} python ${q(join(code, "fetch_model.py"))}`
+  const swapped = model && voiceSetup().localInstalled && voiceSetup().localModel !== model
   const steps = [
     `${q(uv)} sync --frozen --project ${q(code)}${local ? " --extra local" : ""}`,
-    ...(local
-      ? [`${q(uv)} run --frozen --no-sync --project ${q(code)} python ${q(join(code, "fetch_model.py"))}`]
-      : []),
+    ...(local ? [`${fetch} ${q(model)}`] : []),
+    ...(swapped ? [`kill "$(cat ${q(join(voiceDir(), "sidecar.pid"))})" || true`] : []),
   ]
   writeFileSync(join(voiceDir(), "install.log"), "")
   const script = `( set -e; ${steps.join("; ")} ); echo "__exit $?"`
@@ -304,11 +307,14 @@ export const voiceSetupOps: OpTable = {
   "voice.install": {
     kind: "write",
     destructive: false,
-    wraps: "uv sync --extra local + fetch_model.py in scripts/voice, as a detached job (voice.status reports it)",
-    async run() {
+    wraps:
+      "uv sync --extra local + fetch_model.py in scripts/voice for `model` (one of setup.localModels), as a detached job (voice.status reports it); a model it replaces is removed once the new one arrived",
+    async run(a: Args) {
       const setup = voiceSetup()
+      const model = text(a, "model") ?? setup.localModel
+      if (!LOCAL_MODELS.some((known) => known.id === model)) throw new BridgeError("BAD_ARGS", "unknown local model")
       if (setup.blocked) throw new BridgeError("VOICE_SETUP", setup.blocked)
-      startInstall(true)
+      startInstall(true, model)
       return status()
     },
   },
@@ -329,18 +335,23 @@ export const voiceSetupOps: OpTable = {
   "voice.uninstall": {
     kind: "write",
     destructive: true,
-    wraps: "remove the local model's Hugging Face repo and, unless a cloud endpoint is in use, the sidecar environment",
+    wraps:
+      "fetch_model.py --remove (the local model, through the Hugging Face cache API) and, unless a cloud endpoint is in use, the sidecar environment",
     async run() {
       if (installState().phase === "running") throw new BridgeError("VOICE_SETUP", "an install is still running")
       const now = readConfig()
       const cloud = voiceSetup().backend === "cloud"
+      const [code, uv] = [voiceCodeDir(), findUv()]
+      if (code && uv && existsSync(venvDir())) {
+        const args = ["run", "--frozen", "--no-sync", "--project", code, "python", join(code, "fetch_model.py")]
+        const child = spawn(uv, [...args, "--remove"], { env: uvEnv(), stdio: "ignore" })
+        await new Promise((done) => child.on("close", done).on("error", done))
+      }
       if (!cloud) {
         writeConfig({ ...now, backend: "off" })
         await stopSidecar()
         rmSync(venvDir(), { recursive: true, force: true })
       }
-      const repo = modelRepoDir(readJson<{ path?: unknown }>(join(voiceDir(), "installed.json"))?.path)
-      if (repo) rmSync(repo, { recursive: true, force: true })
       for (const file of ["installed.json", "install.json", "install.log"])
         rmSync(join(voiceDir(), file), { force: true })
       return status()

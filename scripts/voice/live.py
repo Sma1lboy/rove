@@ -97,7 +97,7 @@ def finish(session: str) -> Take | None:
 
 def due(take: Take, backend: engine.Backend) -> bool:
     """Whether this chunk earns a partial decode."""
-    if not isinstance(backend, engine.LocalWhisper):
+    if not isinstance(backend, engine.Local):
         return False
     new = (take.samples - take.decoded) / engine.SAMPLE_RATE
     speech = take.voiced / engine.SAMPLE_RATE >= PARTIAL_MIN_VOICED_SEC

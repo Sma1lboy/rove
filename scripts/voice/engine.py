@@ -3,6 +3,7 @@
 
 config.json, all keys optional:
   {"backend": "local", "model": "mlx-community/whisper-large-v3-turbo"}   # faster, see LOCAL_MODEL
+  {"backend": "local", "model": "mlx-community/cohere-transcribe-2.0-nano-8bit"}  # Cohere Transcribe 2 too
   {"backend": "cloud", "baseURL": "https://openrouter.ai/api/v1", "model": "microsoft/mai-transcribe-2",
    "apiKeyEnv": "OPENROUTER_API_KEY"}            # or "apiKey": "..."; the key never leaves this Mac
   {"simplified": false}                         # keep Traditional characters as recognized
@@ -32,6 +33,7 @@ SAMPLE_RATE = 16_000
 # Code-switch bench (bench.py, 82 terms): large-v3 68, 74 with the conversation's terms, p50 1.8 s;
 # turbo 63, 69 at best, p50 1.0 s. Turbo is the faster pick in config.json; it loses most when context is thin.
 LOCAL_MODEL = "mlx-community/whisper-large-v3-mlx"
+# Same bench: Cohere Transcribe 2 (8-bit) 69, 70 with the terms (it reads no prompt), p50 0.19 s; its Nano 65, 0.09 s.
 # Partials beside a cloud recognizer: only shown while talking, so the faster model wins.
 PARTIAL_MODEL = "mlx-community/whisper-large-v3-turbo"
 # A Simplified, code-switched sentence: without one large-v3 answers Mandarin in Traditional script, and
@@ -57,15 +59,19 @@ def load_config() -> dict[str, Any]:
     return json.loads(path.read_text())
 
 
-class LocalWhisper:
-    """mlx-whisper on the Mac's GPU. The terms ride in the prompt, which Whisper reads as preceding
-    text: spelled-right terms there are the cheapest bias a decoder without a boost list accepts."""
+class Local:
+    """A recognizer on the Mac's GPU: it decodes a live take's partials itself."""
 
     max_terms = 60
 
     def __init__(self, model: str) -> None:
         self.model = model
         self.name = f"local:{model}"
+
+
+class LocalWhisper(Local):
+    """mlx-whisper. The terms ride in the prompt, which Whisper reads as preceding
+    text: spelled-right terms there are the cheapest bias a decoder without a boost list accepts."""
 
     def transcribe(self, pcm: np.ndarray, terms: list[str], language: str | None) -> tuple[str, str | None]:
         import mlx_whisper
@@ -82,6 +88,27 @@ class LocalWhisper:
                 verbose=None,
             )
         return str(result.get("text") or "").strip(), result.get("language")
+
+
+@cache
+def _cohere(model: str) -> Any:
+    from mlx_audio.stt import load
+
+    return load(model)
+
+
+class LocalCohere(Local):
+    """Cohere Transcribe 2 through mlx-audio. It reads no prompt: the terms reach the text only in
+    the vocabulary steps after it."""
+
+    def transcribe(self, pcm: np.ndarray, terms: list[str], language: str | None) -> tuple[str, str | None]:
+        with GPU:
+            result = _cohere(self.model).generate(pcm, language=language or "auto", transcript_mode="clean")
+        return str(result.text or "").strip(), language
+
+
+def local(model: str) -> Local:
+    return LocalCohere(model) if "cohere-transcribe" in model.lower() else LocalWhisper(model)
 
 
 def provider_options(model: str, terms: list[str]) -> dict[str, Any] | None:
@@ -164,7 +191,7 @@ class CloudASR:
 def partial_backend(main: Backend, config: dict[str, Any]) -> Backend | None:
     """What decodes a live take's partials: the recognizer itself when it is local; with a cloud one
     (billed per request) a local Whisper already on disk, never one downloaded in the middle of a take."""
-    if isinstance(main, LocalWhisper):
+    if isinstance(main, Local):
         return main
     model = config.get("partialModel", PARTIAL_MODEL)
     if not model:
@@ -179,10 +206,18 @@ def partial_backend(main: Backend, config: dict[str, Any]) -> Backend | None:
     return LocalWhisper(str(model))
 
 
+def local_model(config: dict[str, Any]) -> str:
+    """A hand-written `model` (unless it names the cloud one), else the model Settings → Voice installed."""
+    own = config.get("model") if config.get("backend") != "cloud" else None
+    marker = HOME / "installed.json"
+    installed = json.loads(marker.read_text()).get("model") if marker.exists() else None
+    return os.environ.get("ROVE_VOICE_MODEL") or str(own or installed or LOCAL_MODEL)
+
+
 def backend(config: dict[str, Any]) -> Backend:
     if config.get("backend") == "cloud":
         return CloudASR(config)
-    return LocalWhisper(os.environ.get("ROVE_VOICE_MODEL") or str(config.get("model") or LOCAL_MODEL))
+    return local(local_model(config))
 
 
 @cache

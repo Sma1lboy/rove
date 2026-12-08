@@ -7,7 +7,7 @@
 The mic button stays hidden until you enable dictation in **Settings → Voice**:
 
 - **Off** (default): no mic button and no background service.
-- **On this Mac**: runs Whisper large-v3 locally on Apple Silicon (needs [uv](https://docs.astral.sh/uv/) and ~3.5 GB free; ~4 GB on disk). Click **Install** to download; **Uninstall** removes the model and keeps your vocabulary.
+- **On this Mac**: runs the model you pick locally on Apple Silicon (needs [uv](https://docs.astral.sh/uv/)). **Whisper large-v3** is about 3.5 GB to download and reads the session's terms while it listens. **Cohere Transcribe 2** is about 2.6 GB and answers about 7 times faster (0.2 s against 1.4 s a take on our mixed Chinese-English bench, with the same share of terms right); it takes no terms, so they are fixed in the text afterwards. Click **Install** to download; installing the other model removes the one you had. **Uninstall** removes the model and keeps your vocabulary.
 - **Windows, Linux and Intel Macs**: the local recognizer does not run there, so the selector offers only **Cloud**.
 - **Cloud**: set the base URL, model, and API key of any OpenAI-compatible `/audio/transcriptions` service (stored in `~/.rove/voice/config.json`, mode `0600`). Click **Forget** to delete it.
 
@@ -15,4 +15,4 @@ On desktop, tap the mic to start and stop. On a phone, hold to talk and let go t
 
 **Settings → Dev → Voice takes** lists the last 30 takes: the partials shown while talking (what each one took back), the request (chunks, recognizer and its time, terms), and the text after every step. The words stay in the voice process's memory only.
 
-Rove pulls technical terms and names from the last 30 messages of the session you are dictating into, and learns corrections when you edit a phone take before sending (with an **undo** toast), including a misheard name fixed to its spelling. Learned terms live in `~/.rove/voice/vocab.json` and apply only in sessions that mention them, so many sessions at once don't trade vocabulary. Edit `~/.rove/voice/config.json` to change `model`, disable `simplified` / `learn` / `phonetic`, or add a `polish` chat model for cleanup; it also reads the end of the session to spell its names.
+Rove pulls technical terms and names from the last 30 messages of the session you are dictating into, and learns corrections when you edit a phone take before sending (with an **undo** toast), including a misheard name fixed to its spelling. Learned terms live in `~/.rove/voice/vocab.json` and apply only in sessions that mention them, so many sessions at once don't trade vocabulary. Edit `~/.rove/voice/config.json` to set another local `model` by its Hugging Face name (a Whisper for mlx-whisper, or a Cohere Transcribe 2 such as `mlx-community/cohere-transcribe-2.0-nano-8bit`), disable `simplified` / `learn` / `phonetic`, or add a `polish` chat model for cleanup; it also reads the end of the session to spell its names.
