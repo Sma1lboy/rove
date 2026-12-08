@@ -1,0 +1,229 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; worker-src blob:; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+html, body { margin: 0; background: transparent; }
+body { font: var(--fs-body, 13px) var(--sans, system-ui, sans-serif); color: var(--ink, #222); overflow-x: hidden; }
+#root { display: flex; flex-direction: column; gap: 12px; padding: 1px; }
+#root > *, .row > * { animation: in 0.25s ease-out; }
+@keyframes in { from { opacity: 0; transform: translateY(4px); } }
+@media (prefers-reduced-motion: reduce) { #root > *, .row > * { animation: none; } }
+h1 { margin: 0; font-size: var(--fs-title, 14px); font-weight: 600; }
+p { margin: 0; }
+.row { display: flex; flex-wrap: wrap; gap: 12px; }
+.row > * { flex: 1 1 140px; min-width: 0; }
+.field, .out { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.head { display: flex; justify-content: space-between; gap: 8px; font-size: var(--fs-meta, 12px); color: var(--subtle, #777); }
+.head b { color: var(--ink, #222); font-weight: 500; font-variant-numeric: tabular-nums; }
+input, select { font: inherit; color: inherit; box-sizing: border-box; width: 100%; margin: 0; }
+input[type="number"], select { height: 28px; padding: 0 8px; border: 1px solid var(--line, #ccc); border-radius: var(--radius-sm, 6px); background: var(--paper, #fff); }
+input[type="range"] { height: 20px; accent-color: var(--accent, #b8532f); }
+input[type="number"]:focus-visible, select:focus-visible { outline: 2px solid var(--accent, #b8532f); outline-offset: 1px; }
+.big { font-size: 20px; font-weight: 600; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.big small { margin-left: 4px; font-size: var(--fs-meta, 12px); font-weight: 400; color: var(--subtle, #777); }
+svg { display: block; width: 100%; height: 96px; overflow: visible; }
+.note { font-size: var(--fs-meta, 12px); color: var(--subtle, #777); }
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script>
+"use strict"
+const root = document.getElementById("root")
+const INPUT = { "rove-slider": "range", "rove-number": "number" }
+const TAGS = ["rove-title", "rove-text", "rove-row", "rove-slider", "rove-number", "rove-select", "rove-value", "rove-chart"]
+const inputs = new Map()
+const outputs = new Map()
+let worker = null
+let code = ""
+let sendLabel = ""
+let sendText = ""
+let failed = ""
+let timer = 0
+let sig = []
+
+const el = (tag, cls, text) => {
+  const node = document.createElement(tag)
+  if (cls) node.className = cls
+  if (text !== undefined) node.textContent = text
+  return node
+}
+const a = (src, name) => (src.getAttribute(name) || "").slice(0, 200)
+const num = (text, fallback) => (Number.isFinite(Number.parseFloat(text)) ? Number.parseFloat(text) : fallback)
+const show = (value) => (typeof value === "number" ? value.toLocaleString(undefined, { maximumFractionDigits: 2 }) : String(value ?? "").slice(0, 200))
+
+function head(src, value) {
+  const row = el("div", "head")
+  row.append(el("span", "", a(src, "label") || a(src, "name")))
+  const read = el("b", "", "")
+  if (value) row.append(read)
+  return [row, read]
+}
+
+function build(src) {
+  const tag = src.localName
+  if (tag === "rove-title") return el("h1", "", src.textContent.slice(0, 200))
+  if (tag === "rove-row") {
+    const row = el("div", "row")
+    for (const child of src.children) if (TAGS.includes(child.localName) && child.localName !== "rove-row") row.append(build(child))
+    return row
+  }
+  const name = a(src, "name")
+  const unit = a(src, "unit")
+  if (tag === "rove-text") {
+    const line = el("p", "", src.textContent.slice(0, 2000))
+    if (name) outputs.set(name, (value) => (line.textContent = show(value)))
+    return line
+  }
+  if (tag === "rove-value") {
+    const [row] = head(src, false)
+    const big = el("div", "big", "–")
+    if (name) outputs.set(name, (value) => big.replaceChildren(show(value), unit ? el("small", "", unit) : ""))
+    const box = el("div", "out")
+    box.append(row, big)
+    return box
+  }
+  if (tag === "rove-chart") {
+    const [row] = head(src, false)
+    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg")
+    svg.setAttribute("viewBox", "0 0 100 100")
+    svg.setAttribute("preserveAspectRatio", "none")
+    const range = el("div", "note", "")
+    if (name) outputs.set(name, (value) => chart(svg, range, value, a(src, "type") === "bar", unit))
+    const box = el("div", "out")
+    box.append(row, svg, range)
+    return box
+  }
+  const box = el("label", "field")
+  const [row, read] = head(src, tag === "rove-slider")
+  let control
+  if (tag === "rove-select") {
+    control = el("select")
+    for (const option of src.querySelectorAll("option")) {
+      const item = el("option", "", option.textContent.slice(0, 200))
+      item.value = a(option, "value") || item.textContent
+      control.append(item)
+    }
+    if (a(src, "value")) control.value = a(src, "value")
+  } else {
+    control = el("input")
+    control.type = INPUT[tag]
+    for (const key of ["min", "max", "step"]) if (src.hasAttribute(key)) control[key] = String(num(a(src, key), 0))
+    control.value = String(num(a(src, "value"), 0))
+  }
+  const value = () => (tag === "rove-select" ? control.value : num(control.value, 0))
+  const sync = () => (read.textContent = `${show(value())}${unit ? ` ${unit}` : ""}`)
+  sync()
+  control.addEventListener("input", () => {
+    sync()
+    run()
+  })
+  if (name) inputs.set(name, value)
+  box.append(row, control)
+  return box
+}
+
+function chart(svg, range, value, bars, unit) {
+  const data = (Array.isArray(value) ? value : []).slice(0, 200).map((n) => num(n, 0))
+  const lo = Math.min(0, ...data)
+  const hi = Math.max(1e-9, ...data)
+  const y = (n) => 100 - ((n - lo) / (hi - lo)) * 100
+  const ns = "http://www.w3.org/2000/svg"
+  svg.replaceChildren()
+  if (bars) {
+    data.forEach((n, i) => {
+      const bar = document.createElementNS(ns, "rect")
+      const w = 100 / data.length
+      bar.setAttribute("x", String(i * w + w * 0.15))
+      bar.setAttribute("width", String(w * 0.7))
+      bar.setAttribute("y", String(Math.min(y(n), y(0))))
+      bar.setAttribute("height", String(Math.abs(y(n) - y(0))))
+      bar.setAttribute("fill", "var(--accent, #b8532f)")
+      svg.append(bar)
+    })
+  } else if (data.length > 1) {
+    const line = document.createElementNS(ns, "polyline")
+    line.setAttribute("points", data.map((n, i) => `${(i / (data.length - 1)) * 100},${y(n)}`).join(" "))
+    line.setAttribute("fill", "none")
+    line.setAttribute("stroke", "var(--accent, #b8532f)")
+    line.setAttribute("stroke-width", "2")
+    line.setAttribute("vector-effect", "non-scaling-stroke")
+    svg.append(line)
+  }
+  range.textContent = data.length ? `${show(Math.min(...data))} – ${show(Math.max(...data))}${unit ? ` ${unit}` : ""}` : ""
+}
+
+function report() {
+  const send = sendLabel && sendText && !failed ? { label: sendLabel, text: sendText } : null
+  parent.postMessage({ rove: "widget", height: Math.ceil(root.getBoundingClientRect().height) + 2, send, failed }, "*")
+}
+
+function fail(why) {
+  failed = why
+  worker?.terminate()
+  worker = null
+  report()
+}
+
+function run() {
+  if (!code || failed) return
+  if (!worker) {
+    const boot = `let fn=null;const rove={compute(f){fn=f}};onmessage=(e)=>{try{postMessage({ok:fn?fn(e.data):{}})}catch(err){postMessage({bad:String(err)})}};\n${code}`
+    try {
+      worker = new Worker(URL.createObjectURL(new Blob([boot], { type: "text/javascript" })))
+    } catch {
+      return fail("blocked")
+    }
+    worker.onerror = () => fail("error")
+    worker.onmessage = (event) => {
+      clearTimeout(timer)
+      if (!event.data || event.data.bad || typeof event.data.ok !== "object") return fail("error")
+      const out = event.data.ok ?? {}
+      for (const [name, set] of outputs) if (name in out) set(out[name])
+      sendText = typeof out.send === "string" ? out.send : ""
+      report()
+    }
+  }
+  clearTimeout(timer)
+  timer = setTimeout(() => fail("slow"), 1000)
+  const values = {}
+  for (const [name, read] of inputs) values[name] = read()
+  worker.postMessage(values)
+}
+
+function render(html, done) {
+  const doc = new DOMParser().parseFromString(html.replace(/<(rove-[a-z]+)([^<>]*)\/>/g, "<$1$2></$1>"), "text/html")
+  const blocks = [...doc.body.children].filter((node) => TAGS.includes(node.localName))
+  blocks.forEach((src, i) => {
+    const key = src.outerHTML
+    if (sig[i] === key) return
+    sig[i] = key
+    const node = build(src)
+    if (root.children[i]) root.children[i].replaceWith(node)
+    else root.append(node)
+  })
+  while (root.children.length > blocks.length) root.lastElementChild.remove()
+  sig.length = blocks.length
+  if (done && !code) {
+    sendLabel = (doc.querySelector("rove-send")?.getAttribute("label") || "").slice(0, 60)
+    code = [...doc.querySelectorAll("script")].map((node) => node.textContent).join("\n")
+    run()
+  }
+  report()
+}
+
+addEventListener("message", (event) => {
+  const data = event.data
+  if (event.source !== parent || !data || data.rove !== "widget") return
+  for (const [key, value] of Object.entries(data.theme ?? {})) document.documentElement.style.setProperty(`--${key}`, String(value))
+  document.documentElement.style.colorScheme = data.scheme === "dark" ? "dark" : "light"
+  render(String(data.html ?? ""), data.done === true)
+})
+new ResizeObserver(report).observe(root)
+parent.postMessage({ rove: "widget", ready: true }, "*")
+</script>
+</body>
+</html>

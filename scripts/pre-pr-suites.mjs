@@ -120,8 +120,11 @@ export function buildHeavyJobs({ root, touched, manifests, job, bun, packageTest
 }
 
 export function webAlignJobs(touched, job, bun, harness) {
-  if (!touched.some((f) => f.startsWith("packages/rove-web/src/") || f.includes("e2e/web-align"))) return []
-  return [
-    job("web alignment", [bun(["x", "playwright", "install", "chromium"], harness), bun(["e2e/web-align.ts"], harness)]),
-  ]
+  const jobs = []
+  const chromium = bun(["x", "playwright", "install", "chromium"], harness)
+  if (touched.some((f) => f.startsWith("packages/rove-web/src/") || f.includes("e2e/web-align")))
+    jobs.push(job("web alignment", [chromium, bun(["e2e/web-align.ts"], harness)]))
+  if (touched.some((f) => /widget-(frame|sandbox|card)|rove-bridge\/src\/web-static/.test(f)))
+    jobs.push(job("widget sandbox", [chromium, bun(["e2e/widget-sandbox.ts"], harness)]))
+  return jobs
 }

@@ -19,6 +19,10 @@ const csp = (relay?: string): string => {
   return `default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src ${connect}; worker-src 'self' blob:; frame-src https: http://localhost:* http://127.0.0.1:* 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'`
 }
 
+export const WIDGET_FRAME_PATH = "/widget-frame.html"
+export const WIDGET_FRAME_CSP =
+  "sandbox allow-scripts; default-src 'none'; script-src 'unsafe-inline'; worker-src blob:; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'self'"
+
 const COMPRESSIBLE = new Set([".html", ".js", ".mjs", ".css", ".json", ".svg", ".map", ".txt", ".wasm"])
 
 const gzipped = new Map<string, { mtimeMs: number; size: number; body: Uint8Array }>()
@@ -86,7 +90,12 @@ export async function serveWebFile(web: WebRoot, req: Request, relay?: string): 
   const file = Bun.file(path)
   const cache = target.startsWith(resolve(root, "assets") + sep) ? "public, max-age=31536000, immutable" : "no-cache"
   const security =
-    isFile && pathname.startsWith("/relay/") ? BASE_HEADERS : { ...BASE_HEADERS, "Content-Security-Policy": csp(relay) }
+    isFile && pathname.startsWith("/relay/")
+      ? BASE_HEADERS
+      : {
+          ...BASE_HEADERS,
+          "Content-Security-Policy": isFile && pathname === WIDGET_FRAME_PATH ? WIDGET_FRAME_CSP : csp(relay),
+        }
   const headers: Record<string, string> = { ...security, "Content-Type": file.type, "Cache-Control": cache }
   if (!COMPRESSIBLE.has(extname(path))) return new Response(req.method === "HEAD" ? null : file, { headers })
   headers.Vary = "Accept-Encoding"

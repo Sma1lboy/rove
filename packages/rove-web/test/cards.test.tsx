@@ -1,8 +1,9 @@
 import { describe, expect, test } from "bun:test"
-import { cardTextStream, cardsAsText, readCard } from "@sma1lboy/rove-core/cards/cards.ts"
+import { MAX_WIDGET_SOURCE, cardTextStream, cardsAsText, readCard } from "@sma1lboy/rove-core/cards/cards.ts"
 import { parsePartialJson } from "@sma1lboy/rove-core/cards/partial-json.ts"
 import { renderToStaticMarkup } from "react-dom/server"
 import { chartScale } from "../src/cards/chart-card.tsx"
+import { WIDGET_MAX_HEIGHT, widgetSaid } from "../src/cards/widget-card.tsx"
 import { MarkdownView } from "../src/markdown-view.tsx"
 
 const body = JSON.stringify({
@@ -130,6 +131,51 @@ describe("chat cards", () => {
     expect(readCard("draft", '{"variants":[{"text":"x"}],"send":{"via":"email","to":"a"}}')).toMatchObject({
       card: { send: null },
     })
+  })
+
+  test("a widget is a sandboxed frame from its first tag, and what the frame says back is capped", () => {
+    const source =
+      '<rove-title>Loan</rove-title>\n<rove-slider name="a" label="Amount" value="5" unit="$"></rove-slider>\n<rove-value name="m" label="Monthly"></rove-value>\n<script>rove.compute((v) => ({ m: v.a }))</script>'
+    const out = html(`\`\`\`rove-widget\n${source}\n\`\`\``)
+    expect(out).toContain('sandbox="allow-scripts"')
+    expect(out).toContain('src="/widget-frame.html"')
+    expect(out).not.toContain("rove-slider")
+    expect(out).not.toContain("<button")
+    for (let cut = 0; cut < source.length; cut += 3) {
+      const live = html(`\`\`\`rove-widget\n${source.slice(0, cut)}`)
+      expect(live).toContain("data-card-live")
+      expect(live).not.toContain("<pre")
+    }
+    expect(html('```rove-widget\n<div onclick="x()">no blocks</div>\n```')).toContain("<pre")
+    expect(html(`\`\`\`rove-widget\n<rove-title>${"x".repeat(MAX_WIDGET_SOURCE)}</rove-title>\n\`\`\``)).toContain(
+      "<pre",
+    )
+    expect(cardsAsText(`\`\`\`rove-widget\n${source}\n\`\`\``)).toBe(
+      "**Loan**\n\n- Amount: 5 $\n- Monthly: (worked out in the Rove chat)",
+    )
+    expect(widgetSaid({ rove: "other" })).toBeNull()
+    expect(widgetSaid("x")).toBeNull()
+    const said = widgetSaid({
+      rove: "widget",
+      height: 99_999,
+      send: { label: "L".repeat(500), text: "T".repeat(9000) },
+    })
+    expect(said?.height).toBe(WIDGET_MAX_HEIGHT)
+    expect(said?.send?.label.length).toBe(60)
+    expect(said?.send?.text.length).toBe(2000)
+    expect(widgetSaid({ rove: "widget", height: -5, send: { label: "Go", text: " " } })).toMatchObject({
+      height: 0,
+      send: null,
+    })
+  })
+
+  test("a card that cannot be drawn says why", () => {
+    expect(html('```rove-draft\n{"title":"x","versions":[{"name":"a","text":"b"}]}\n```')).toContain(
+      "`variants` is missing",
+    )
+    expect(html('```rove-chart\n{"rows":[{"day":"Mon"}]}\n```')).toContain("nothing in `rows` has the fields it needs")
+    expect(html("```rove-steps\n{oops\n```")).toContain("not valid JSON")
+    expect(html("```rove-widget\n<p>hi</p>\n```")).toContain("no widget blocks")
   })
 
   test("the scale always includes zero and lands on round steps", () => {

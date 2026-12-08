@@ -1,8 +1,18 @@
-import { closeSync, mkdirSync, openSync, readSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs"
-import { dirname } from "node:path"
+import {
+  closeSync,
+  mkdirSync,
+  openSync,
+  readFileSync,
+  readSync,
+  renameSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from "node:fs"
+import { dirname, join } from "node:path"
 import { setRoveEnv } from "@sma1lboy/rove-daemon/compat-env"
 import { startFileWatchTrigger } from "@sma1lboy/rove-daemon/daemon/file-watch-trigger"
-import { BOT_CHECKIN, BOT_QUIET } from "../../bots/store.ts"
+import { BOT_CHECKIN, BOT_QUIET, BOT_RULES_CHANGED } from "../../bots/store.ts"
 import { cardTextStream } from "../../cards/cards.ts"
 import { createDaemonReporter } from "../daemon-reporter.ts"
 import type { EngineActivityDetail, EngineActivityKind } from "../hook-events.ts"
@@ -390,11 +400,23 @@ export async function runHeadlessSubcommand(argv: readonly string[]): Promise<vo
       })
   }
 
+  const rulesNow = (): string => {
+    try {
+      return readFileSync(join(cwd, "AGENTS.md"), "utf8")
+    } catch {
+      return ""
+    }
+  }
+  let rules = rulesNow()
+
   const submit = (text: string): void => {
     if (text === "/clear") set({ settled: "", text: "" })
     if (!state.working && text.includes(BOT_CHECKIN)) checkin = true
     turnStart()
-    session.send(text)
+    const now = rulesNow()
+    const stale = text.includes(BOT_CHECKIN) && now !== rules
+    if (stale) rules = now
+    session.send(stale ? `${text}\n\n${BOT_RULES_CHANGED}` : text)
   }
   const feed = typedInput({
     echo: (text) => {

@@ -3,6 +3,8 @@ import { mkdirSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { sendFileToMachine } from "@sma1lboy/rove-client/machines/send-file.ts"
 import { terminalTabsKey } from "@sma1lboy/rove-client/tabs/terminal-tabs-persist.ts"
+import { refreshBotFiles } from "@sma1lboy/rove-core/bots/session.ts"
+import { listBots } from "@sma1lboy/rove-core/bots/store.ts"
 import { engineDisplayName } from "@sma1lboy/rove-core/engine/interactive-command.ts"
 import {
   type ChatForkPlan,
@@ -238,9 +240,12 @@ export function terminalOps(deps: TerminalOpDeps = realDeps): OpTable {
       kind: "write",
       destructive: false,
       wraps:
-        "rove api send --plain [--queue] (a message typed in the page's composer, pasted and submitted by the engine's own composer; with `queue`, held for a busy tab until its turn ends)",
+        "refreshBotFiles (a bot's AGENTS.md and skills, rewritten when this Rove's differ) + rove api send --plain [--queue] (a message typed in the page's composer, pasted and submitted by the engine's own composer; with `queue`, held for a busy tab until its turn ends)",
       async run(a, { api }) {
-        const argv = [flag("task-id", taskId(a)), "--plain", flag("prompt", text(a, "prompt", PROMPT_MAX))]
+        const id = taskId(a)
+        const bot = listBots().find((row) => row.taskId === id)
+        if (bot) refreshBotFiles(bot)
+        const argv = [flag("task-id", id), "--plain", flag("prompt", text(a, "prompt", PROMPT_MAX))]
         if (a.tabId !== undefined && a.tabId !== null) argv.push(flag("tab", tabId(a)))
         if (a.queue === true) argv.push("--queue")
         const res = await api.verb<{

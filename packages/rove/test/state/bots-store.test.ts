@@ -81,6 +81,7 @@ describe("bot store", () => {
     const text = readFileSync(skill, "utf8")
     expect(text).toMatch(/^---\nname: chat-cards\ndescription: /)
     for (const kind of ["chart", "steps", "draft"]) expect(text).toContain(`\`\`\`rove-${kind}\n{`)
+    expect(text).toContain("```rove-widget\n<rove-title>")
     expect(text).toContain("`rows` (required)")
     expect(readFileSync(join(dir, ".agents", "skills", "chat-cards", "SKILL.md"), "utf8")).toBe(text)
 

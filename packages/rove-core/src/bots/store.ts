@@ -15,6 +15,8 @@ export type BotFile = (typeof BOT_FILES)[number]
 export const BOT_CHECKIN = "[check-in] "
 export const BOT_QUIET = "[quiet]"
 export const BOT_ROUTINE_TAG = "bot"
+export const BOT_RULES_CHANGED =
+  "Before anything else: Rove was updated and `AGENTS.md` in this directory changed since this conversation began. Read it again now, and the skills it points at when you next need one."
 export const BOT_CHECKIN_SCHEDULE = "0 10,14,18 * * *"
 export const botCheckinPrompt = (): string =>
   `${BOT_CHECKIN}Nobody wrote this: it is your scheduled check-in, and the owner does not see it. Read \`SOUL.md\`. If it names things you look after, check them now. If it names none, check each connected connector the way the Connectors section of \`AGENTS.md\` says and gather what needs the owner. If something does, tell them in a few lines, most pressing first. If nothing does, or \`SOUL.md\` names nothing and no connector is connected, reply with exactly ${BOT_QUIET} and nothing else.`
