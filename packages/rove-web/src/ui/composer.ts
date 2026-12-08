@@ -3,16 +3,17 @@ import { GROW as GROWS } from "./grow.ts"
 import { KICKER } from "./text.ts"
 
 export const NEW_SESSION =
-  "flex min-h-0 min-w-0 flex-1 flex-col p-4 font-mono text-meta leading-[1.5] font-normal not-italic normal-nums"
+  "flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto p-4 keyboard:py-1.5 keyboard:[container-type:size] font-mono text-meta leading-[1.5] font-normal not-italic normal-nums"
 export const HERO =
   "flex min-h-0 flex-1 flex-col items-center justify-center gap-1.5 overflow-hidden text-center keyboard:hidden"
 
 export const COMPOSER = "relative mx-auto flex w-full max-w-[104ch] flex-none flex-col gap-2 keyboard:mt-auto"
 export const NOTE = "pointer-events-none absolute bottom-full left-0 mb-2 flex flex-col gap-1"
 export const CARD =
-  "relative flex flex-col gap-2 rounded-md border-hairline border-line bg-surface px-3 py-2.5 shadow-popover focus-within:border-line-active"
-export const CARD_ACTIONS = "flex flex-wrap items-center justify-end gap-1.5"
-export const PROMPT = `${GROWS} min-h-[4.5em] w-full bg-transparent text-ink [border:0] [outline:0]`
+  "relative flex flex-col gap-2 rounded-md border-hairline border-line bg-surface px-3 py-2.5 keyboard:min-h-0 keyboard:max-h-[100cqh] keyboard:py-2 shadow-popover focus-within:border-line-active"
+export const CARD_ACTIONS = "flex flex-none flex-wrap items-center justify-end gap-1.5"
+export const PROMPT_BOX = "relative flex min-h-0 flex-1 flex-col"
+export const PROMPT = `${GROWS} min-h-[4.5em] keyboard:min-h-[2.5em] keyboard:max-h-full w-full bg-transparent text-ink [border:0] [outline:0]`
 export const BAR = "group/bar flex items-center gap-1.5 narrow:order-first narrow:flex-col narrow:items-stretch"
 export const TIGHT_WORD = "wide:group-data-tight/bar:sr-only"
 export const TIGHT_MARK = "hidden wide:group-data-tight/bar:contents narrow:contents"

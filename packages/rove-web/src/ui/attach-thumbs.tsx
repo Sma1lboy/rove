@@ -50,7 +50,10 @@ function Item({ item, onRemove }: { item: Thumb; onRemove: (id: string) => void 
 export function AttachThumbs({ items, onRemove }: { items: readonly Thumb[]; onRemove: (id: string) => void }) {
   if (items.length === 0) return null
   return (
-    <ul className="m-0 flex min-w-0 list-none flex-wrap gap-1.5 p-0" data-field="attachments">
+    <ul
+      className="m-0 flex min-w-0 flex-none list-none flex-wrap gap-1.5 p-0 keyboard:flex-nowrap keyboard:overflow-x-auto keyboard:scrollbar-none"
+      data-field="attachments"
+    >
       {items.map((item) => (
         <Item key={item.id} item={item} onRemove={onRemove} />
       ))}

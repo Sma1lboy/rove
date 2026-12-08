@@ -1,4 +1,4 @@
-import { type Ref, type RefCallback, useCallback, useEffect, useLayoutEffect, useRef } from "react"
+import { type Ref, type RefCallback, type RefObject, useCallback, useEffect, useLayoutEffect, useRef } from "react"
 
 export const GROW = "max-h-(--field-max) transition-[height] duration-140 ease-snap motion-reduce:transition-none"
 export const GROW_MS = 140
@@ -39,8 +39,13 @@ export function useGrow(value: string, ref?: Ref<HTMLTextAreaElement>): RefCallb
   }, [value])
   useEffect(() => {
     const refit = () => own.current && fit(own.current, false)
+    const vv = window.visualViewport
     window.addEventListener("resize", refit)
-    return () => window.removeEventListener("resize", refit)
+    vv?.addEventListener("resize", refit)
+    return () => {
+      window.removeEventListener("resize", refit)
+      vv?.removeEventListener("resize", refit)
+    }
   }, [])
   const held = useRef(ref)
   held.current = ref
@@ -50,4 +55,29 @@ export function useGrow(value: string, ref?: Ref<HTMLTextAreaElement>): RefCallb
     if (typeof outer === "function") outer(el)
     else if (outer) outer.current = el
   }, [])
+}
+
+export function useKeyboardScroll(trigger: unknown): RefObject<HTMLDivElement | null> {
+  const scroller = useRef<HTMLDivElement>(null)
+  const pin = useCallback(() => {
+    const el = scroller.current
+    if (el && document.documentElement.hasAttribute("data-keyboard")) el.scrollTop = el.scrollHeight
+  }, [])
+  // biome-ignore lint/correctness/useExhaustiveDependencies: keep the composer card in view as content grows under the keyboard.
+  useLayoutEffect(pin, [pin, trigger])
+  useEffect(() => {
+    const el = scroller.current
+    const vv = window.visualViewport
+    vv?.addEventListener("resize", pin)
+    const ro = typeof ResizeObserver === "function" ? new ResizeObserver(pin) : null
+    if (el && ro) {
+      ro.observe(el)
+      if (el.lastElementChild) ro.observe(el.lastElementChild)
+    }
+    return () => {
+      vv?.removeEventListener("resize", pin)
+      ro?.disconnect()
+    }
+  }, [pin])
+  return scroller
 }

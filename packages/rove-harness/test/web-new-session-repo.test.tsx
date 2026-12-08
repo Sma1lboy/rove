@@ -198,4 +198,62 @@ describe("NewSessionView multi-repo picker", () => {
       clones: ["acme/extra-lib"],
     })
   })
+
+  test("attaching an image first keeps it rendered and pins the card into view when the mobile keyboard opens and text grows", async () => {
+    const vvListeners = new Set<() => void>()
+    const prevVV = window.visualViewport
+    Object.defineProperty(window, "visualViewport", {
+      configurable: true,
+      value: {
+        addEventListener: (type: string, fn: () => void) => type === "resize" && vvListeners.add(fn),
+        removeEventListener: (type: string, fn: () => void) => type === "resize" && vvListeners.delete(fn),
+      },
+    })
+    try {
+      const { model } = setup({
+        "attachment.put": () => ({ path: "/tmp/shot.png", kind: "image" }),
+      })
+      root = createRoot(container)
+      await act(async () => root?.render(<NewSessionView model={model} seed={{ repo: "/w/finda-app", prompt: "" }} />))
+      await flush()
+
+      const fileInput = container.querySelector<HTMLInputElement>('input[type="file"]')
+      if (!fileInput) throw new Error("missing file input")
+      const shot = new File([new Uint8Array([0x89, 0x50, 0x4e, 0x47])], "shot.png", { type: "image/png" })
+      Object.defineProperty(fileInput, "files", { configurable: true, value: [shot] })
+      await act(async () => {
+        fileInput.dispatchEvent(new Event("change", { bubbles: true }))
+      })
+      await flush()
+      await flush()
+
+      expect(container.querySelectorAll('[data-field="attachments"] li')).toHaveLength(1)
+
+      const scroller = container.firstElementChild as HTMLDivElement
+      Object.defineProperty(scroller, "scrollHeight", { configurable: true, get: () => 400 })
+      scroller.scrollTop = 0
+
+      document.documentElement.setAttribute("data-keyboard", "")
+      await act(async () => {
+        for (const fn of vvListeners) fn()
+      })
+      expect(scroller.scrollTop).toBe(400)
+
+      scroller.scrollTop = 0
+      const ta = container.querySelector<HTMLTextAreaElement>("textarea")
+      if (!ta) throw new Error("missing textarea")
+      const setter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")?.set
+      await act(async () => {
+        setter?.call(ta, "first line\nsecond line\nthird line")
+        ta.dispatchEvent(new Event("input", { bubbles: true }))
+      })
+      await flush()
+
+      expect(container.querySelectorAll('[data-field="attachments"] li')).toHaveLength(1)
+      expect(scroller.scrollTop).toBe(400)
+    } finally {
+      document.documentElement.removeAttribute("data-keyboard")
+      Object.defineProperty(window, "visualViewport", { configurable: true, value: prevVV })
+    }
+  })
 })
