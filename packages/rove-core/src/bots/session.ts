@@ -58,6 +58,7 @@ function dropLegacyEngines(): void {
 
 interface TaskRow {
   readonly id: string
+  readonly title?: string
   readonly vendor?: string
   readonly command?: string
   readonly model?: string
@@ -104,6 +105,7 @@ export async function ensureBotSession(client: Pick<DaemonRpc, "request">, bot: 
     const { tasks } = await client.request<{ tasks: TaskRow[] }>("task.list")
     const task = tasks.find((t) => t.id === bot.taskId)
     if (task && task.deletion?.phase !== "queued" && task.deletion?.phase !== "running") {
+      if (task.title !== bot.name) await client.request("task.rename", { taskId: task.id, title: bot.name })
       const vendorChanged = task.vendor !== engine
       if (task.command !== command || vendorChanged)
         await client.request("task.setCommand", { taskId: task.id, command, vendor: engine })

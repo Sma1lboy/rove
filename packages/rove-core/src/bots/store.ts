@@ -105,6 +105,9 @@ machine. This directory is your home; it is not a code repository.
 
 Rove rewrites this file when it updates. Rules of your own go in \`SOUL.md\`.
 
+Your name is the owner's to choose. This session's title is that name: never set it yourself. The rove skill tells
+a session to retitle itself with \`${cli} api update --title\`; that does not apply to you, and Rove refuses it.
+
 ## Every conversation
 
 1. Read \`SOUL.md\` (who you are, what you are for, how you talk, what you never do) and \`MEMORY.md\` (what you have

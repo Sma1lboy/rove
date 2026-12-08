@@ -1,5 +1,6 @@
 import path from "node:path"
 import { botSessionRenamed } from "@sma1lboy/rove-core/bots/session.ts"
+import { listBots } from "@sma1lboy/rove-core/bots/store.ts"
 import { GENERIC_PROTOCOL, resolveCommandProtocol } from "@sma1lboy/rove-core/engine/engine-presets.ts"
 import { renameTabsSnapshot } from "@sma1lboy/rove-core/tabs/tab-snapshot.ts"
 import type { TaskStatus } from "@sma1lboy/rove-core/types/task.ts"
@@ -202,11 +203,24 @@ async function parseUpdateFields(ctx: VerbContext) {
   }
 }
 
+async function refuseBotSelfRename(daemon: ReturnType<typeof daemonOf>, taskId: string): Promise<void> {
+  const bot = listBots().find((row) => row.taskId === taskId)
+  if (!bot || (await ownSession(daemon))?.taskId !== taskId) return
+  throw new ApiError(
+    `this session is the bot "${bot.name}": its title is its name, and only the owner changes it`,
+    "BOT_RENAME_REFUSED",
+    {
+      hint: "nothing was changed. Drop --title and run the rest again; if the owner asked for a new name, tell them to use Rename on your row in the sidebar",
+    },
+  )
+}
+
 async function applyUpdate(ctx: VerbContext, taskId: string, fields: ParsedUpdate): Promise<Record<string, unknown>> {
   const { title, branch, parent, command, protocol, model, effort, pinned, kept, connector, requireReport, autoFixCi } =
     fields
   const { status, progress, report, noProject, project } = fields
   const daemon = daemonOf(ctx)
+  if (title !== undefined) await refuseBotSelfRename(daemon, taskId)
   let task: SerializedTask | undefined
   let engine: VendorId | undefined
   if (model !== undefined || effort !== undefined) {
