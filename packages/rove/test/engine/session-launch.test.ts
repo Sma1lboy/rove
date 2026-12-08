@@ -304,6 +304,39 @@ describe("hosted engine session launch", () => {
       expect(fs.readFileSync(`${out}-b.log`, "utf8").split("\n")[0]).toBe("racewinner")
     })
 
+    test("a worktree re-created at a path an earlier one used runs init again", () => {
+      const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "rove-init-reuse-")))
+      tempDirs.push(root)
+      const git = (...args: string[]) => execFileSync("git", args, { cwd: path.join(root, "repo"), stdio: "ignore" })
+      fs.mkdirSync(path.join(root, "repo"))
+      git("init", "-q")
+      git("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "--allow-empty", "-m", "init")
+      const worktree = path.join(root, "armadillo")
+      const counter = path.join(root, "runs")
+      const launch = () => {
+        const built = buildEngineSessionLaunch({
+          task: { id: "task-1", kind: "task", repo: path.join(root, "repo") },
+          worktreePath: worktree,
+          shell: "/bin/sh",
+          argv: ["true"],
+          promptIntent: { kind: "none" },
+          protocolGates: { status: () => false, notes: () => false, dispatcher: () => false },
+        })
+        runLaunch(worktree, built.command[2], { ...process.env, SHELL: "/usr/bin/true" })
+        return { runs: fs.readFileSync(counter, "utf8").length, marker: built.initMarkerPath }
+      }
+      for (const runsAfterTwoLaunches of [1, 2]) {
+        git("worktree", "add", "-q", "--detach", worktree)
+        fs.mkdirSync(path.join(worktree, ".rove"))
+        fs.writeFileSync(path.join(worktree, ".rove", "init.sh"), `printf x >> ${JSON.stringify(counter)}\n`)
+        launch()
+        const second = launch()
+        expect(second.runs).toBe(runsAfterTwoLaunches)
+        fs.writeFileSync(`${second.marker}.lock`, "")
+        git("worktree", "remove", "--force", worktree)
+      }
+    })
+
     test("keeps the env dump 0600 — an init script's exports are where a key would be", () => {
       const { dir, marker } = scratch()
       runLaunch(dir, launchScript("export ROVE_INIT_PROBE=1", marker))
