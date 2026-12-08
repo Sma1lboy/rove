@@ -82,12 +82,16 @@ async function ensureBotWake(client: Pick<DaemonRpc, "request">, bot: BotRecord,
   if (made?.automation?.id) updateBot(bot.id, { wake: made.automation.id })
 }
 
+export function refreshBotFiles(bot: BotRecord): void {
+  installBotSkill(bot.id, undefined, ROVE_PRODUCT_NAME)
+  refreshBotRules(bot, ROVE_PRODUCT_NAME)
+}
+
 export async function ensureBotSession(client: Pick<DaemonRpc, "request">, bot: BotRecord): Promise<string> {
   const engine = botEngine(bot)
   if (bot.engine !== engine) updateBot(bot.id, { engine })
   dropLegacyEngines()
-  installBotSkill(bot.id, undefined, ROVE_PRODUCT_NAME)
-  refreshBotRules(bot, ROVE_PRODUCT_NAME)
+  refreshBotFiles(bot)
   const command = botCommand(engine)
   if (bot.taskId) {
     const { tasks } = await client.request<{ tasks: TaskRow[] }>("task.list")

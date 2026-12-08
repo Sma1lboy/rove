@@ -47,8 +47,11 @@ A bot can put a card in the middle of a reply instead of a wall of text. Ask for
 | Chart | A line or bar chart from rows of numbers, with a switch to the same data as a table |
 | Steps | A procedure one step at a time, with Back and Next and a switch to all steps at once |
 | Draft | Text for you to send: up to three versions to switch between, **Copy**, and a **Send** button when the bot could send it through a connector |
+| Widget | A small calculator you play with: sliders, number and choice inputs, results and a small chart that follow them, and optionally a button that sends the result into the chat as your message |
 
-The bot only writes the data: a fenced block named after the card (`rove-chart`, `rove-steps`, `rove-draft`) holding one JSON object. Rove draws it in the web, desktop and phone chat, and starts drawing as soon as the block begins, so a chart grows while the bot is still writing. Data that cannot be read is shown as the block the bot wrote, with a line saying so.
+The bot only writes the data: a fenced block named after the card (`rove-chart`, `rove-steps`, `rove-draft`, `rove-widget`) holding one JSON object, or for the widget its fragment. Rove draws it in the web, desktop and phone chat, and starts drawing as soon as the block begins, so a chart grows while the bot is still writing. Data that cannot be read is shown as the block the bot wrote, with a line saying so.
+
+A widget is the one card where the bot writes more than data: a short fragment made of Rove's own building blocks plus a little calculation. It runs in a sandboxed frame with no access to the page around it, your cookies, storage or any network; anything that is not one of the building blocks is dropped. The only thing it can do outside itself is offer text for its button, which Rove draws and which sends nothing until you press it.
 
 **Send** on a draft appears only when the connector the bot named (Lark, WeChat or GitHub) is connected and not turned off for that bot. Pressing it sends the bot a message in the chat, which you can read, asking it to send that version; the bot sends nothing before that message, and reports in the chat whether it went out.
 

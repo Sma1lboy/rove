@@ -13,7 +13,7 @@ ${spec.use}
 
 ${spec.fields.map((line) => `- ${line}`).join("\n")}
 
-${fence(`${CARD_FENCE}${kind}`, JSON.stringify(spec.example, null, 2))}`
+${fence(`${CARD_FENCE}${kind}`, typeof spec.example === "string" ? spec.example : JSON.stringify(spec.example, null, 2))}`
   }).join("\n\n")
   return `---
 name: ${CHAT_CARDS_SKILL}
@@ -23,13 +23,14 @@ description: Use before you show the owner a card inside the chat instead of pla
 # Cards in the chat
 
 Rove's web, desktop and phone chat can draw a card in the middle of your reply. You write the data; Rove decides how
-it looks. You never write HTML or styling for these.
+it looks. You never write HTML or styling for these; the one exception is the widget card, described below.
 
 Rove rewrites this file when it updates.
 
 ## How to write one
 
-In your reply, write a fenced code block whose language is the card's name, with one JSON object inside:
+In your reply, write a fenced code block whose language is the card's name, with one JSON object inside (the
+widget card takes a short HTML fragment instead):
 
 ${fence(`${CARD_FENCE}<kind>`, "{ …the card's data… }")}
 

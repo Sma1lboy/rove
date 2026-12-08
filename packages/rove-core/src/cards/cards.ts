@@ -118,6 +118,74 @@ function draftText(card: DraftCard): string {
   return card.title ? `**${card.title}**\n\n${body}` : body
 }
 
+export const MAX_WIDGET_SOURCE = 16_000
+
+export const WIDGET_BLOCKS = {
+  "rove-title": "The widget's heading. Text inside the tag.",
+  "rove-row": "Lays its children side by side; they wrap on a narrow screen.",
+  "rove-slider": "Input. `name`, `label`, `min`, `max`, `step`, `value`, `unit`.",
+  "rove-select": 'Input, one of a few. `name`, `label`, `value`, with `<option value="…">Label</option>` inside.',
+  "rove-value": "Output, one number or short text. `name`, `label`, `unit`.",
+  "rove-chart": "Output, a small chart of an array of numbers. `name`, `label`, `type` (`line` or `bar`), `unit`.",
+  "rove-send":
+    "A button under the widget, drawn by Rove. `label`. The owner's click sends the output named `send` into the chat as their message.",
+} as const
+
+export interface WidgetCard {
+  readonly source: string
+}
+
+function readWidget(raw: unknown): WidgetCard | null {
+  if (typeof raw !== "string" || raw.length > MAX_WIDGET_SOURCE) return null
+  return /<rove-[a-z]+[\s>]/.test(raw) ? { source: raw } : null
+}
+
+const attr = (tag: string, name: string): string => new RegExp(`\\s${name}\\s*=\\s*"([^"]*)"`).exec(tag)?.[1] ?? ""
+
+function widgetText(card: WidgetCard): string {
+  const title = /<rove-title[^>]*>([^<]*)</.exec(card.source)?.[1]?.trim()
+  const lines: string[] = []
+  for (const hit of card.source.matchAll(/<rove-(slider|select|value|chart)\b[^>]*>/g)) {
+    const label = attr(hit[0], "label") || attr(hit[0], "name")
+    const input = hit[1] === "slider" || hit[1] === "select"
+    const value = [attr(hit[0], "value"), attr(hit[0], "unit")].filter(Boolean).join(" ")
+    lines.push(input ? `- ${label}: ${value}` : `- ${label}: (worked out in the Rove chat)`)
+  }
+  return [title ? `**${title}**` : "", lines.join("\n")].filter(Boolean).join("\n\n")
+}
+
+const WIDGET_EXAMPLE = `<rove-title>Loan repayment</rove-title>
+<rove-row>
+  <rove-slider name="amount" label="Amount" min="10000" max="500000" step="10000" value="200000" unit="$"></rove-slider>
+  <rove-slider name="years" label="Years" min="1" max="30" step="1" value="10"></rove-slider>
+</rove-row>
+<rove-slider name="rate" label="Rate" min="0" max="12" step="0.1" value="4.5" unit="%"></rove-slider>
+<rove-row>
+  <rove-value name="monthly" label="Monthly" unit="$"></rove-value>
+  <rove-value name="interest" label="Total interest" unit="$"></rove-value>
+</rove-row>
+<rove-chart name="balance" label="Balance by year" type="line" unit="$"></rove-chart>
+<rove-send label="Use these numbers"></rove-send>
+<script>
+rove.compute((v) => {
+  const r = v.rate / 1200
+  const n = v.years * 12
+  const monthly = r === 0 ? v.amount / n : (v.amount * r) / (1 - (1 + r) ** -n)
+  const balance = []
+  let left = v.amount
+  for (let m = 1; m <= n; m++) {
+    left = left * (1 + r) - monthly
+    if (m % 12 === 0) balance.push(Math.max(0, Math.round(left)))
+  }
+  return {
+    monthly: Math.round(monthly),
+    interest: Math.round(monthly * n - v.amount),
+    balance,
+    send: "Go with $" + v.amount + " over " + v.years + " years at " + v.rate + "%: $" + Math.round(monthly) + " a month.",
+  }
+})
+</script>`
+
 type CardSpec<T> = {
   readonly use: string
   readonly fields: readonly string[]
@@ -187,6 +255,21 @@ export const CARDS = {
     read: readDraft,
     text: draftText,
   } satisfies CardSpec<DraftCard>,
+  widget: {
+    use: "A small calculator or what-if the owner plays with: they move a slider or pick an option and the numbers and chart follow. Only when the answer depends on inputs the owner will want to change; a fixed result is a chart or a sentence.",
+    fields: [
+      "This card is the one exception to JSON: the block holds a short HTML fragment made only of the tags below, plus one `<script>`. Any other tag, attribute, style or event handler is dropped.",
+      ...Object.entries(WIDGET_BLOCKS).map(([tag, what]) => `\`<${tag}>\`: ${what}`),
+      "`<script>`: one call, `rove.compute((v) => ({ … }))`. `v` holds every input by `name` (a number for a slider, the option's value for a select). Return an object with every output by `name`, plus `send` when there is a `<rove-send>`. It runs again on every change.",
+      "The script is plain calculation: no page, no network, no storage, no timers. It must return within a second.",
+      "Write the tags in the order the owner should read them, script last: each block is drawn as it arrives, and the script starts when the block is complete.",
+      `At most ${MAX_WIDGET_SOURCE} characters.`,
+      "Say the headline result in a sentence beside the widget: outside this chat only the inputs and their starting values are shown.",
+    ],
+    example: WIDGET_EXAMPLE,
+    read: readWidget,
+    text: widgetText,
+  } satisfies CardSpec<WidgetCard>,
 } as const
 
 export type CardKind = keyof typeof CARDS
@@ -194,6 +277,7 @@ export type CardData =
   | { readonly kind: "chart"; readonly card: ChartCard }
   | { readonly kind: "steps"; readonly card: StepsCard }
   | { readonly kind: "draft"; readonly card: DraftCard }
+  | { readonly kind: "widget"; readonly card: WidgetCard }
 
 export const CARD_KINDS = Object.keys(CARDS) as CardKind[]
 
@@ -208,7 +292,8 @@ export function cardLangPending(lang: string): boolean {
 
 export function readCard(kind: CardKind, body: string, partial = false): CardData | null {
   let raw: unknown
-  if (partial) raw = parsePartialJson(body.replace(/\n\s*`{1,2}\s*$/, ""))
+  if (kind === "widget") raw = partial ? body.replace(/\n\s*`{1,2}\s*$/, "") : body
+  else if (partial) raw = parsePartialJson(body.replace(/\n\s*`{1,2}\s*$/, ""))
   else {
     try {
       raw = JSON.parse(body)
@@ -220,9 +305,30 @@ export function readCard(kind: CardKind, body: string, partial = false): CardDat
   return card ? ({ kind, card } as CardData) : null
 }
 
+export type CardProblem =
+  | { readonly why: "json" | "long" | "blocks" }
+  | { readonly why: "missing" | "unusable"; readonly field: string }
+
+const NEEDS = { chart: "rows", steps: "steps", draft: "variants" } as const
+
+export function cardProblem(kind: CardKind, body: string): CardProblem {
+  if (kind === "widget") return { why: body.length > MAX_WIDGET_SOURCE ? "long" : "blocks" }
+  let raw: unknown
+  try {
+    raw = JSON.parse(body)
+  } catch {
+    return { why: "json" }
+  }
+  if (typeof raw !== "object" || raw === null || Array.isArray(raw)) return { why: "json" }
+  const field = NEEDS[kind]
+  const list = (raw as Record<string, unknown>)[field]
+  return { why: Array.isArray(list) && list.length > 0 ? "unusable" : "missing", field }
+}
+
 export function cardText(data: CardData): string {
   if (data.kind === "chart") return chartText(data.card)
   if (data.kind === "steps") return stepsText(data.card)
+  if (data.kind === "widget") return widgetText(data.card)
   return draftText(data.card)
 }
 
