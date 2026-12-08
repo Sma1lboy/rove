@@ -66,11 +66,12 @@ const ramp = (from: number, to: number, x: number) => {
   return t * t * (3 - 2 * t)
 }
 
-export function lightExtendedAnsi(background: string, foreground: string): string[] | null {
+export function extendedAnsi(background: string, foreground: string): string[] | null {
   const paper = oklabOf(background)
   const ink = oklabOf(foreground)
-  if (!(paper[0] > ink[0])) return null
-  const flipped = (t: number) => paper[0] + (ink[0] - paper[0]) * t
+  if (![...paper, ...ink].every(Number.isFinite)) return null
+  const light = paper[0] > ink[0]
+  const themed = (t: number) => paper[0] + (ink[0] - paper[0]) * t
   const out: string[] = []
   for (let n = 0; n < 216; n++) {
     const [L, A, B] = toOklab(
@@ -78,13 +79,14 @@ export function lightExtendedAnsi(background: string, foreground: string): strin
       CUBE_LEVELS[Math.floor(n / 6) % 6] ?? 0,
       CUBE_LEVELS[n % 6] ?? 0,
     )
-    const keep = ramp(KEEP_FROM, KEEP_FULL, L) * Math.min(1, Math.hypot(A, B) / FULL_CHROMA)
-    const flip = flipped(L)
-    out.push(hexKeepingHue(flip + (Math.min(L, paper[0] - TEXT_GAP) - flip) * keep, A, B))
+    const keep = light ? ramp(KEEP_FROM, KEEP_FULL, L) * Math.min(1, Math.hypot(A, B) / FULL_CHROMA) : 0
+    const mapped = themed(L)
+    const tint = (axis: 1 | 2) => paper[axis] + (ink[axis] - paper[axis]) * L
+    out.push(hexKeepingHue(mapped + (Math.min(L, paper[0] - TEXT_GAP) - mapped) * keep, A + tint(1), B + tint(2)))
   }
   for (let k = 0; k < 24; k++) {
     const t = (k + 1) / 25
-    out.push(fromOklab([flipped(t), paper[1] + (ink[1] - paper[1]) * t, paper[2] + (ink[2] - paper[2]) * t]))
+    out.push(fromOklab([themed(t), paper[1] + (ink[1] - paper[1]) * t, paper[2] + (ink[2] - paper[2]) * t]))
   }
   return out
 }
@@ -92,6 +94,6 @@ export function lightExtendedAnsi(background: string, foreground: string): strin
 export function withExtendedAnsi<T extends { readonly background?: string; readonly foreground?: string }>(
   theme: T,
 ): T & { readonly extendedAnsi?: string[] } {
-  const extendedAnsi = theme.background && theme.foreground ? lightExtendedAnsi(theme.background, theme.foreground) : null
-  return extendedAnsi ? { ...theme, extendedAnsi } : theme
+  const colors = theme.background && theme.foreground ? extendedAnsi(theme.background, theme.foreground) : null
+  return colors ? { ...theme, extendedAnsi: colors } : theme
 }
