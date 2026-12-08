@@ -76,12 +76,24 @@ export interface CreateRoveOpsOptions {
   readonly invoke?: typeof invokeVerb
   readonly reviveWaitMs?: number
   readonly revivePollMs?: number
+  readonly taskTabs?: typeof defaultApiRuntime.taskTabs
 }
 
 export function createRoveOps(client: DaemonRpc, options: CreateRoveOpsOptions = {}): RoveOps {
   const invoke = options.invoke ?? invokeVerb
   const reviveWaitMs = options.reviveWaitMs ?? REVIVE_WAIT_MS
   const revivePollMs = options.revivePollMs ?? REVIVE_POLL_MS
+  const taskTabs = options.taskTabs ?? defaultApiRuntime.taskTabs
+
+  async function engineAlive(taskId: string, tab: string): Promise<boolean | null> {
+    const got = await client.request<{ task: SerializedTask }>("task.get", { taskId }).catch(() => null)
+    if (!got?.task) return null
+    const tabs = await taskTabs(taskId, taskEngineArgv(got.task), await ptyScopeOf(client, got.task))
+    if (tabs.running === null) return null
+    const row = tabs.tabs.find((t) => t.id === tab)
+    if (!row || row.alive !== true) return false
+    return row.kind === "engine" ? (row.engineAlive ?? null) : true
+  }
   return {
     status: async (repo) => {
       const { payload, gatesUnreadable } = await loadContext(client, defaultApiRuntime, {
@@ -169,26 +181,20 @@ export function createRoveOps(client: DaemonRpc, options: CreateRoveOpsOptions =
       const registry = await readActivityRegistry(client)
       const entry = tab ? registry?.tabs[taskId]?.[tab] : registry?.tasks[taskId]
       const detail = entry?.detail?.note ?? entry?.detail?.failure
-      if (entry && FAILURE_STATES.has(entry.state)) {
-        return { state: normalizeState(entry.state), at: entry.at, ...(detail ? { detail } : {}) }
+      const withDetail = detail ? { detail } : {}
+      const staleableDeath = entry?.state === "dead"
+      if (entry && FAILURE_STATES.has(entry.state) && !staleableDeath) {
+        return { state: normalizeState(entry.state), at: entry.at, ...withDetail }
       }
-      if (tab) {
-        const got = await client.request<{ task: SerializedTask }>("task.get", { taskId }).catch(() => null)
-        if (got?.task) {
-          const scope = await ptyScopeOf(client, got.task)
-          const tabs = await defaultApiRuntime.taskTabs(taskId, taskEngineArgv(got.task), scope)
-          if (tabs.running !== null) {
-            const row = tabs.tabs.find((t) => t.id === tab)
-            if (!row || row.alive !== true || (row.kind === "engine" && row.engineAlive === false)) {
-              return { state: "dead", at: Date.now() }
-            }
-          }
-        }
+      const alive = tab ? await engineAlive(taskId, tab) : null
+      if (alive === false || (alive === null && staleableDeath)) {
+        return staleableDeath ? { state: "dead", at: entry.at, ...withDetail } : { state: "dead", at: Date.now() }
       }
+      if (staleableDeath) return { state: "idle" }
       return {
         state: normalizeState(entry?.state),
         ...(entry?.at !== undefined ? { at: entry.at } : {}),
-        ...(detail ? { detail } : {}),
+        ...withDetail,
       }
     },
 
