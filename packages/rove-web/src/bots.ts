@@ -1,4 +1,4 @@
-import type { GateRow, TaskRow } from "rove-bridge/protocol"
+import type { GateRow, RowStatus, TaskRow, TaskRowPr } from "rove-bridge/protocol"
 import type { AppModel } from "./model.ts"
 import { createStore } from "./store.ts"
 import { reducedMotion } from "./ui.ts"
@@ -158,15 +158,161 @@ export function botFamily(bot: TaskRow, tasks: readonly TaskRow[]): TaskRow[] {
   return out
 }
 
-export function isActiveWorker(row: TaskRow): boolean {
+export type WorkerLiveMap = Readonly<Record<string, { readonly compacting?: boolean } | null | undefined>>
+
+const RUNNING_FALLBACK: RowStatus = { kind: "running", since: 0 }
+const ERROR_FALLBACK: RowStatus = { kind: "attention", reason: "error", since: 0 }
+
+export const isUnmergedPr = (pr: TaskRowPr | null | undefined): boolean =>
+  pr != null && pr.lifecycle !== "merged" && pr.lifecycle !== "closed"
+
+export function isWorkerCompacting(row: TaskRow, live?: WorkerLiveMap): boolean {
+  if (!live) return false
+  const prefix = `${row.id}/`
+  for (const [key, entry] of Object.entries(live)) {
+    if (key.startsWith(prefix) && entry?.compacting === true) return true
+  }
+  return false
+}
+
+export function isLivingWorker(row: TaskRow): boolean {
   if (row.archived || row.deleting) return false
   if (row.status === "done" || row.status === "canceled") return false
-  if (row.pr?.lifecycle === "merged" && row.rowStatus?.kind !== "running") return false
   return true
 }
 
-export function botActiveWorkers(bot: TaskRow, tasks: readonly TaskRow[]): TaskRow[] {
-  return botFamily(bot, tasks).filter(isActiveWorker)
+export function isWorkerRunning(row: TaskRow, live?: WorkerLiveMap): boolean {
+  if (row.rowStatus?.kind === "running") return true
+  if (row.rowStatus?.kind === "busy" && row.rowStatus.reason !== "deleting") return true
+  return isWorkerCompacting(row, live)
+}
+
+export function isWorkerError(row: TaskRow): boolean {
+  return row.rowStatus?.kind === "attention" || row.status === "error"
+}
+
+export function isWorkerWaiting(row: TaskRow): boolean {
+  return row.rowStatus?.kind === "needs-input"
+}
+
+export function isActiveWorker(row: TaskRow, live?: WorkerLiveMap): boolean {
+  return isLivingWorker(row) && isWorkerRunning(row, live)
+}
+
+export function isStoppedWorker(row: TaskRow, live?: WorkerLiveMap): boolean {
+  if (!isLivingWorker(row)) return false
+  if (isWorkerRunning(row, live) || isWorkerError(row) || isWorkerWaiting(row)) return false
+  if (row.pr?.lifecycle === "merged") return false
+  return true
+}
+
+export function workerGlyphStatus(row: TaskRow, live?: WorkerLiveMap): RowStatus | undefined {
+  if (isWorkerCompacting(row, live) && row.rowStatus?.kind !== "running") return RUNNING_FALLBACK
+  if (row.status === "error" && row.rowStatus?.kind !== "attention" && !isWorkerRunning(row, live))
+    return ERROR_FALLBACK
+  return row.rowStatus
+}
+
+export function workerPrNumber(row: TaskRow): number | undefined {
+  return row.pr?.number ?? row.sessionPrs?.find((pr) => isUnmergedPr(pr) && pr.number !== undefined)?.number
+}
+
+export function botActiveWorkers(bot: TaskRow, tasks: readonly TaskRow[], live?: WorkerLiveMap): TaskRow[] {
+  return botFamily(bot, tasks).filter((row) => isActiveWorker(row, live))
+}
+
+export interface BotPanelWorkers {
+  readonly family: TaskRow[]
+  readonly active: TaskRow[]
+  readonly needs: TaskRow[]
+  readonly stopped: TaskRow[]
+}
+
+export function botPanelWorkers(
+  bot: TaskRow,
+  tasks: readonly TaskRow[],
+  gates: readonly GateRow[] | undefined,
+  live?: WorkerLiveMap,
+): BotPanelWorkers {
+  const family = botFamily(bot, tasks)
+  const gateTaskIds = new Set(openAsks(bot, tasks, gates).map((gate) => gate.taskId))
+  const active: TaskRow[] = []
+  const needs: TaskRow[] = []
+  const stopped: TaskRow[] = []
+  for (const row of family) {
+    if (isActiveWorker(row, live)) active.push(row)
+    else if (isLivingWorker(row) && isWorkerError(row)) needs.push(row)
+    else if (isLivingWorker(row) && isWorkerWaiting(row) && !gateTaskIds.has(row.id)) needs.push(row)
+    else if (isStoppedWorker(row, live)) stopped.push(row)
+  }
+  return { family, active, needs, stopped }
+}
+
+export const WORKER_HOLD_MS = 2500
+
+export interface WorkerHoldState {
+  readonly initialized: boolean
+  readonly seenActive: ReadonlySet<string>
+  readonly heldUntil: Readonly<Record<string, number>>
+}
+
+export const EMPTY_WORKER_HOLD: WorkerHoldState = {
+  initialized: false,
+  seenActive: new Set(),
+  heldUntil: {},
+}
+
+export interface WorkerHoldStep {
+  readonly state: WorkerHoldState
+  readonly visible: TaskRow[]
+  readonly visibleIds: ReadonlySet<string>
+  readonly arrived: readonly string[]
+  readonly nextExpiry: number | null
+}
+
+function canHoldWorker(row: TaskRow): boolean {
+  return isLivingWorker(row) && row.pr?.lifecycle !== "merged" && !isWorkerWaiting(row) && !isWorkerError(row)
+}
+
+export function stepWorkerHold(
+  prev: WorkerHoldState,
+  activeRows: readonly TaskRow[],
+  family: readonly TaskRow[],
+  now: number,
+  holdMs = WORKER_HOLD_MS,
+): WorkerHoldStep {
+  const activeIds = new Set(activeRows.map((row) => row.id))
+  const familyById = new Map(family.map((row) => [row.id, row]))
+  const heldUntil: Record<string, number> = {}
+  let nextExpiry: number | null = null
+
+  for (const id of prev.seenActive) {
+    if (activeIds.has(id)) continue
+    const row = familyById.get(id)
+    if (!row || !canHoldWorker(row)) continue
+    const deadline = prev.heldUntil[id] ?? now + holdMs
+    if (deadline <= now) continue
+    heldUntil[id] = deadline
+    if (nextExpiry === null || deadline < nextExpiry) nextExpiry = deadline
+  }
+
+  const visibleIds = new Set<string>(activeIds)
+  for (const id of Object.keys(heldUntil)) visibleIds.add(id)
+
+  const arrived: string[] = []
+  if (prev.initialized) {
+    for (const id of activeIds) {
+      if (!prev.seenActive.has(id)) arrived.push(id)
+    }
+  }
+
+  return {
+    state: { initialized: true, seenActive: visibleIds, heldUntil },
+    visible: family.filter((row) => visibleIds.has(row.id)),
+    visibleIds,
+    arrived,
+    nextExpiry,
+  }
 }
 
 export function openAsks(bot: TaskRow, tasks: readonly TaskRow[], gates: readonly GateRow[] | undefined): GateRow[] {
@@ -174,7 +320,7 @@ export function openAsks(bot: TaskRow, tasks: readonly TaskRow[], gates: readonl
   return (gates ?? []).filter((gate) => gate.status === "open" && ids.has(gate.taskId))
 }
 
-const BOT_NEW_MS = 2600
+export const BOT_NEW_MS = 2600
 export const freshBots = createStore<ReadonlySet<string>>(new Set())
 const liveBot = (task: TaskRow): boolean => isBot(task) && !task.archived
 export const botGone = (model: AppModel, taskId: string): boolean =>

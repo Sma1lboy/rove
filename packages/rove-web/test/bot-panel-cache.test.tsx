@@ -128,6 +128,101 @@ test("Working on shows plain-word action and active dispatched workers, and empt
     )
     expect(zhHtml).toContain(">正在做</h3>")
     expect(zhHtml).toContain(">例行任务</h3>")
+
+    const mixedModel = {
+      tasks: createStore({
+        tasks: [
+          { ...bot, rowStatus: { kind: "idle", since: 0 } },
+          {
+            id: "W-STANDING",
+            label: "Preview deploy session",
+            title: "Preview deploy session",
+            repo: "/work/app",
+            status: "in_progress",
+            deleting: false,
+            pr: null,
+            report: null,
+            dispatcherTaskId: "BOT-1",
+            rowStatus: { kind: "unseen", since: 0 },
+          },
+          {
+            id: "W-ERR",
+            label: "Crashed migration",
+            title: "Crashed migration",
+            repo: "/work/app",
+            status: "in_progress",
+            deleting: false,
+            pr: null,
+            report: null,
+            dispatcherTaskId: "BOT-1",
+            rowStatus: { kind: "attention", reason: "dead", since: 0 },
+          },
+          {
+            id: "W-STOP-PR",
+            label: "Bump stripe SDK",
+            title: "Bump stripe SDK",
+            repo: "/work/app",
+            status: "in_progress",
+            deleting: false,
+            pr: { number: 236, lifecycle: "open", checkState: "passing" },
+            report: null,
+            dispatcherTaskId: "BOT-1",
+            rowStatus: { kind: "idle", since: 0 },
+          },
+          {
+            id: "W-PERM",
+            label: "Needs tool approval",
+            title: "Needs tool approval",
+            repo: "/work/app",
+            status: "in_progress",
+            deleting: false,
+            pr: null,
+            report: null,
+            dispatcherTaskId: "BOT-1",
+            rowStatus: { kind: "needs-input", since: 0 },
+          },
+          {
+            id: "W-MERGED",
+            label: "Already merged PR",
+            title: "Already merged PR",
+            repo: "/work/app",
+            status: "in_progress",
+            deleting: false,
+            pr: { number: 99, lifecycle: "merged", checkState: "passing" },
+            report: null,
+            dispatcherTaskId: "BOT-1",
+            rowStatus: { kind: "idle", since: 0 },
+          },
+        ],
+        gates: [],
+      }),
+      tabs: createStore({ "BOT-1": [{ id: "tab-1", kind: "engine" }] }),
+    } as unknown as AppModel
+
+    locale.set("en")
+    const mixedEn = renderToStaticMarkup(
+      <BotPanel model={mixedModel} task={{ ...bot, rowStatus: { kind: "idle", since: 0 } }} />,
+    )
+    expect(mixedEn).not.toContain("Already merged PR")
+    expect(mixedEn).toContain("Nothing running.")
+    expect(mixedEn).toContain("Crashed migration")
+    expect(mixedEn).toContain("engine exited")
+    expect(mixedEn).toContain("Needs you")
+    expect(mixedEn).toContain("Needs tool approval")
+    expect(mixedEn).toContain("2 stopped")
+    expect(mixedEn).toContain('aria-expanded="false"')
+    expect(mixedEn).toContain("Preview deploy session")
+    expect(mixedEn).toContain("Bump stripe SDK")
+    expect(mixedEn).toContain("#236")
+    expect(mixedEn.indexOf("Crashed migration")).toBeLessThan(mixedEn.indexOf("Working on"))
+    expect(mixedEn.indexOf("Needs tool approval")).toBeLessThan(mixedEn.indexOf("Working on"))
+
+    locale.set("zh")
+    const mixedZh = renderToStaticMarkup(
+      <BotPanel model={mixedModel} task={{ ...bot, rowStatus: { kind: "idle", since: 0 } }} />,
+    )
+    expect(mixedZh).toContain("引擎已退出")
+    expect(mixedZh).toContain("2 个已停下")
   } finally {
     headlessLive.set({})
     doing.set({})

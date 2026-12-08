@@ -1,4 +1,5 @@
-import type { ReactNode, Ref } from "react"
+import { type ReactNode, type Ref, useLayoutEffect, useRef } from "react"
+import { reducedMotion } from "../ui.ts"
 import { cn } from "./cn.ts"
 
 export const EASE_COLORS =
@@ -34,9 +35,44 @@ export function Swap({
 export const ARRIVE_OUT_MS = 200
 export const ARRIVE_OUT = "grid animate-row-out motion-reduce:hidden"
 
-export function Arrive({ fresh, ref, children }: { fresh: boolean; ref?: Ref<HTMLDivElement>; children: ReactNode }) {
+export function Arrive({
+  fresh,
+  leave,
+  ref,
+  children,
+}: {
+  fresh: boolean
+  leave?: () => boolean
+  ref?: Ref<HTMLDivElement>
+  children: ReactNode
+}) {
+  const own = useRef<HTMLDivElement>(null)
+  const leaveRef = useRef(leave)
+  leaveRef.current = leave
+  useLayoutEffect(() => {
+    const el = own.current
+    return () => {
+      if (!el?.parentNode || reducedMotion() || !leaveRef.current?.()) return
+      const ghost = document.createElement("div")
+      ghost.className = ARRIVE_OUT
+      ghost.inert = true
+      ghost.setAttribute("aria-hidden", "true")
+      const inner = ghost.appendChild(document.createElement("div"))
+      inner.className = "min-h-0 overflow-hidden"
+      for (const node of el.firstElementChild?.children ?? []) inner.append(node.cloneNode(true))
+      el.parentNode.insertBefore(ghost, el)
+      window.setTimeout(() => ghost.remove(), ARRIVE_OUT_MS + 60)
+    }
+  }, [])
   return (
-    <div ref={ref} className={fresh ? "grid animate-row-in motion-reduce:animate-none" : "contents"}>
+    <div
+      ref={(node) => {
+        own.current = node
+        if (typeof ref === "function") ref(node)
+        else if (ref) ref.current = node
+      }}
+      className={fresh ? "grid animate-row-in motion-reduce:animate-none" : "contents"}
+    >
       <div
         className={fresh ? "min-h-0 overflow-hidden rounded-sm animate-row-new motion-reduce:animate-none" : "contents"}
       >
