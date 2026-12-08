@@ -127,7 +127,7 @@ function BotEngineChip(props: {
     if (err && err !== lastTurnErr.current) toast(err, "error")
     lastTurnErr.current = err
   }, [live?.error])
-  const picked = runtime.modelId
+  const picked = runtime.selectedModelId
   const modelOptions = runtime.modelOptions
   const choices = engines.filter((e) => offered.includes(e.id) && (e.ready !== false || e.id === current))
   const fail = (e: unknown) => toast(e instanceof Error ? e.message : String(e), "error")

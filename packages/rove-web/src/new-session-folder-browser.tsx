@@ -10,7 +10,6 @@ import {
   CLIP_HEAD,
   DIM,
   EMPTY_NOTE,
-  HEADING,
   HINT,
   MENU_INPUT,
   NAME,
@@ -20,7 +19,7 @@ import {
   rowClass,
 } from "./ui/composer.ts"
 import { Mark } from "./ui/glyph.tsx"
-import { KICKER } from "./ui/text.ts"
+import { MenuBackRow } from "./ui/menu-back.tsx"
 
 interface Listing {
   readonly base: string
@@ -125,20 +124,17 @@ export function FolderBrowser(props: {
 
   return (
     <div className={WIDE_MENU}>
-      <Button
-        variant="row"
-        className={`${HEADING} ${KICKER} flex min-w-0 gap-2 text-muted`}
-        tabIndex={-1}
+      <MenuBackRow
+        label={t("newSession.openFolderHeading")}
         title={base}
+        ruled={false}
         onClick={props.onBack}
-      >
-        <span className="flex-none">
-          <Mark is="back" /> {t("newSession.openFolderHeading")}
-        </span>
-        <span className={CLIP_HEAD}>
-          <bdi>{base}</bdi>
-        </span>
-      </Button>
+        trail={
+          <span className={`${CLIP_HEAD} ml-auto text-meta font-normal text-muted`}>
+            <bdi>{base}</bdi>
+          </span>
+        }
+      />
       <input
         className={MENU_INPUT}
         // biome-ignore lint/a11y/noAutofocus: the browser's only field
