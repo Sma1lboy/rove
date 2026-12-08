@@ -1,8 +1,7 @@
 import { readFileSync } from "node:fs"
-import { homedir } from "node:os"
 import { isAbsolute, join } from "node:path"
 import type { EngineQuotaAccount, EngineQuotaOverlay, EngineQuotaWindow } from "@sma1lboy/rove-daemon/daemon/contracts"
-import { vendorConfigHome } from "./vendor-home.ts"
+import { userHome, vendorConfigHome } from "./vendor-home.ts"
 
 const FETCH_TIMEOUT_MS = 3000
 const VENDOR_OF: Readonly<Record<string, string>> = { "agy-cli": "antigravity" }
@@ -42,7 +41,7 @@ function readFileOrNull(path: string): string | null {
 
 export function magpieDir(env: (name: string) => string | undefined = (k) => process.env[k]): string {
   const xdg = env("XDG_CONFIG_HOME")
-  return join(xdg && isAbsolute(xdg) ? xdg : join(homedir(), ".config"), "magpie")
+  return join(xdg && isAbsolute(xdg) ? xdg : join(userHome(), ".config"), "magpie")
 }
 
 const defaultDeps = (): MagpieDeps => ({

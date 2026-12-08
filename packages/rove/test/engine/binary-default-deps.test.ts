@@ -2,6 +2,7 @@ import { mkdtempSync } from "node:fs"
 import { tmpdir } from "node:os"
 import path from "node:path"
 import { beforeEach, describe, expect, it, vi } from "vitest"
+import { stubUserHome } from "../user-home.ts"
 
 const HOME = mkdtempSync(path.join(tmpdir(), "rove-bin-home-"))
 const files = new Set<string>()
@@ -41,6 +42,7 @@ import {
 import { findKimiBinary } from "@sma1lboy/rove-core/engine/kimi-local/binary.ts"
 
 beforeEach(() => {
+  stubUserHome(HOME)
   files.clear()
   which = { status: 1, stdout: "" }
   Reflect.deleteProperty(process.env, "NVM_BIN")

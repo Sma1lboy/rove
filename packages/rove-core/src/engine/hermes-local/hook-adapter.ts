@@ -1,25 +1,25 @@
 import { existsSync } from "node:fs"
 import { rm } from "node:fs/promises"
-import { homedir } from "node:os"
 import path from "node:path"
 import type { EngineActivityDetail } from "@sma1lboy/rove-core/engine/hook-events.ts"
 import { roveHookInvocation } from "@sma1lboy/rove-core/lib/invocation.ts"
 import type { EngineHookAdapter, EngineSessionRef } from "../hook-adapter.ts"
 import type { HookEditOutcome } from "../json-hooks.ts"
 import { updateSharedJson } from "../shared-config-write.ts"
+import { userHome } from "../vendor-home.ts"
 import { writeIfChanged } from "../write-if-changed.ts"
 import { HERMES_PLUGIN_NAME, setHermesPluginEnabled } from "./config-yaml.ts"
 import { HERMES_PLUGIN_MANIFEST, renderHermesPluginSource } from "./plugin-source.ts"
 
-export function hermesConfigDir(home: string = homedir()): string {
+export function hermesConfigDir(home: string = userHome()): string {
   return path.join(home, ".hermes")
 }
 
-export function hermesConfigPath(home: string = homedir()): string {
+export function hermesConfigPath(home: string = userHome()): string {
   return path.join(hermesConfigDir(home), "config.yaml")
 }
 
-export function hermesPluginDir(home: string = homedir()): string {
+export function hermesPluginDir(home: string = userHome()): string {
   return path.join(hermesConfigDir(home), "plugins", HERMES_PLUGIN_NAME)
 }
 

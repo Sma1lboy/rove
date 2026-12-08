@@ -1,8 +1,8 @@
-import { homedir } from "node:os"
 import { join } from "node:path"
 import { updateSharedJsonSync } from "../shared-config-write.ts"
+import { userHome } from "../vendor-home.ts"
 
-export function trustAntigravityWorktree(worktreePath: string, home: string = homedir()): void {
+export function trustAntigravityWorktree(worktreePath: string, home: string = userHome()): void {
   updateSharedJsonSync(
     join(home, ".gemini", "antigravity-cli", "settings.json"),
     (raw) => {

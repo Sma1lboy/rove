@@ -1,5 +1,4 @@
 import { existsSync } from "node:fs"
-import { homedir } from "node:os"
 import { join } from "node:path"
 import type { BuiltinVendorId } from "@sma1lboy/rove-core/types/vendor.ts"
 import {
@@ -35,7 +34,7 @@ import { KimiHookAdapter } from "./kimi-local/hook-adapter.ts"
 import { PiFamilyHookAdapter } from "./pi-local/hook-adapter.ts"
 import type { EngineRegistryEntry } from "./registry.ts"
 import { ClaudeTurnDetector, CodexTurnDetector, UnknownTurnDetector } from "./turn-detector.ts"
-import { bobHome, skillsDirUnder, vendorAgentDir, vendorConfigHome } from "./vendor-home.ts"
+import { bobHome, skillsDirUnder, userHome, vendorAgentDir, vendorConfigHome } from "./vendor-home.ts"
 
 export const BUILTIN_ENGINES: Record<BuiltinVendorId, EngineRegistryEntry> = {
   claude: {
@@ -84,7 +83,7 @@ export const BUILTIN_ENGINES: Record<BuiltinVendorId, EngineRegistryEntry> = {
     history: kimiHistoryReader,
     detectAccount: (deps) => detectKimiAccount(deps),
     createHookAdapter: () => new KimiHookAdapter(),
-    skillsDir: () => (existsSync(vendorConfigHome("kimi")) ? join(homedir(), ".agents", "skills") : null),
+    skillsDir: () => (existsSync(vendorConfigHome("kimi")) ? join(userHome(), ".agents", "skills") : null),
     createTurnDetector: () => new UnknownTurnDetector("kimi"),
   },
   pi: {

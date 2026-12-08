@@ -1,9 +1,12 @@
 /** @jsxImportSource @opentui/react */
 
 import { afterAll, expect, test } from "bun:test"
-import { mkdtempSync, readFileSync, writeFileSync } from "node:fs"
-import { tmpdir } from "node:os"
-import { join } from "node:path"
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs"
+import { homedir, tmpdir } from "node:os"
+import { join, sep } from "node:path"
+import { identifiableEngineIds } from "@sma1lboy/rove-core/engine/engine-spec.ts"
+import { createEngineHookAdapter } from "@sma1lboy/rove-core/engine/hook-adapter.ts"
+import { engineSkillDir } from "@sma1lboy/rove-core/lib/skill-install.ts"
 import { SettingsDialog } from "../../src/tui-react/component/settings-dialog"
 import { useKV } from "../../src/tui-react/context/kv"
 import { act, renderComponent, waitForFrameText } from "./harness"
@@ -15,15 +18,8 @@ function Driver() {
   return <SettingsDialog kv={kv} onClose={NOOP} />
 }
 
-const VENDOR_ENV = [
-  "ROVE_HOME_DIR",
-  "CLAUDE_CONFIG_DIR",
-  "CODEX_HOME",
-  "COPILOT_HOME",
-  "KIMI_CODE_HOME",
-  "PI_CODING_AGENT_DIR",
-] as const
-const savedEnv = VENDOR_ENV.map((key) => [key, process.env[key]] as const)
+const launchHome = homedir()
+const savedEnv = ["ROVE_HOME_DIR", "HOME", "USERPROFILE"].map((key) => [key, process.env[key]] as const)
 afterAll(() => {
   for (const [key, value] of savedEnv) {
     if (value === undefined) Reflect.deleteProperty(process.env, key)
@@ -34,19 +30,25 @@ afterAll(() => {
 function isolateVendorHomes(tag: string): string {
   const home = mkdtempSync(join(tmpdir(), tag))
   process.env.ROVE_HOME_DIR = home
-  process.env.CLAUDE_CONFIG_DIR = join(home, "claude")
-  process.env.CODEX_HOME = join(home, "codex")
-  process.env.COPILOT_HOME = join(home, "copilot")
-  process.env.KIMI_CODE_HOME = join(home, "kimi")
-  process.env.PI_CODING_AGENT_DIR = join(home, "pi-agent")
+  process.env.HOME = home
+  process.env.USERPROFILE = home
   return home
 }
 
+test("under the test runner every engine keeps its hooks and skill in a throwaway home", () => {
+  const home = process.env.HOME as string
+  expect(home).not.toBe(launchHome)
+  const paths = identifiableEngineIds().flatMap((vendor) => [
+    createEngineHookAdapter(vendor).globalSettingsPath(),
+    engineSkillDir(vendor) ?? "",
+  ])
+  expect(paths.filter((path) => path !== "" && !path.startsWith(home + sep))).toEqual([])
+})
+
 test("an engine config written by an older Rove reads outdated, and the install row fixes it", async () => {
-  isolateVendorHomes("rove-engine-integration-")
-  const claudeDir = process.env.CLAUDE_CONFIG_DIR as string
+  const claudeDir = join(isolateVendorHomes("rove-engine-integration-"), ".claude")
   const settings = join(claudeDir, "settings.json")
-  require("node:fs").mkdirSync(claudeDir, { recursive: true })
+  mkdirSync(claudeDir, { recursive: true })
   writeFileSync(
     settings,
     `${JSON.stringify(

@@ -1,14 +1,14 @@
-import { homedir } from "node:os"
 import { join } from "node:path"
 import type { EngineActivityDetail, EngineActivityKind } from "@sma1lboy/rove-core/engine/hook-events.ts"
 import type { VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
 import { CLAUDE_HOOK_EVENT_MAP, ClaudeHookAdapter } from "./claude-code-local/hook-adapter.ts"
 import type { HookEventSpec } from "./json-hooks.ts"
 import { SessionStartHookAdapter } from "./session-hook-adapter.ts"
+import { userHome } from "./vendor-home.ts"
 
 const claude = new ClaudeHookAdapter()
 
-export function claudeStyleConfigDir(envVar: string, dirName: string, home: string = homedir()): string {
+export function claudeStyleConfigDir(envVar: string, dirName: string, home: string = userHome()): string {
   return process.env[envVar]?.trim() || join(home, dirName)
 }
 

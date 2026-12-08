@@ -1,6 +1,5 @@
 import { existsSync } from "node:fs"
 import { mkdir, readFile, writeFile } from "node:fs/promises"
-import { homedir } from "node:os"
 import { dirname, join } from "node:path"
 import type { EngineActivityDetail, EngineActivityKind } from "@sma1lboy/rove-core/engine/hook-events.ts"
 import { roveHookInvocation } from "@sma1lboy/rove-core/lib/invocation.ts"
@@ -13,7 +12,7 @@ import {
   hookCommandQuoting,
   roveHookArgs,
 } from "../json-hooks.ts"
-import { vendorConfigHome } from "../vendor-home.ts"
+import { userHome, vendorConfigHome } from "../vendor-home.ts"
 
 export const KIMI_HOOK_EVENT_MAP: readonly HookEventSpec[] = [
   { event: "SessionStart", verb: "session-start" },
@@ -38,7 +37,7 @@ const BLOCK_BEGIN = "# >>> rove hooks"
 const BLOCK_END = "# <<< rove hooks"
 const HOOK_TIMEOUT_SECONDS = 10
 
-export function kimiConfigPath(home: string = homedir()): string {
+export function kimiConfigPath(home: string = userHome()): string {
   return join(vendorConfigHome("kimi", { env: (k) => process.env[k], home: () => home }), "config.toml")
 }
 

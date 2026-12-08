@@ -1,6 +1,7 @@
 import { mkdirSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
+import "../../../scripts/throwaway-test-home.mjs"
 
 const AMBIENT_KEEP = new Set([
   "ROVE_UPDATE_GOLDEN",
@@ -14,9 +15,6 @@ for (const key of Object.keys(process.env)) {
     Reflect.deleteProperty(process.env, key)
   }
 }
-
-Reflect.deleteProperty(process.env, "CLAUDE_CONFIG_DIR")
-Reflect.deleteProperty(process.env, "CODEX_HOME")
 
 process.env.ROVE_TEST_BUILTIN_MODS = "kanban,issues"
 process.env.ROVE_WORKTREE_POOL_SIZE = "0"

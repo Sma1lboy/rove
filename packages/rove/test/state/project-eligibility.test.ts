@@ -40,7 +40,7 @@ describe("pathRejection", () => {
 
 describe("projectRejection", () => {
   it("adds the git check on top of path shape", () => {
-    const durable = join(homedir(), "Documents", "not-a-repo")
+    const durable = "/Users/x/Documents/not-a-repo"
     expect(pathRejection(durable)).toBeNull()
     expect(projectRejection(durable, () => false)).toBe("notGitRepo")
     expect(projectRejection(durable, () => true)).toBeNull()

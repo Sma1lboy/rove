@@ -1,4 +1,3 @@
-import { homedir } from "node:os"
 import { errorMessage } from "@sma1lboy/rove-core/lib/error-message.ts"
 import { isObject } from "@sma1lboy/rove-core/lib/is-object.ts"
 import {
@@ -24,6 +23,7 @@ import {
   copilotConfigPath,
   kimiCredentialsPath,
 } from "./vendor-home"
+import { userHome } from "./vendor-home.ts"
 
 export type ClaudeAccount =
   | {
@@ -75,7 +75,7 @@ const defaultDeps: DetectDeps = {
     return process.env[name]
   },
   home() {
-    return homedir()
+    return userHome()
   },
   findClaudeBinary() {
     return findClaudeBinary()

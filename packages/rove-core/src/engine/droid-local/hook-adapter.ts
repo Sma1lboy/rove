@@ -1,10 +1,10 @@
-import { homedir } from "node:os"
 import { join } from "node:path"
 import { SessionStartHookAdapter, sessionStartOnly } from "../session-hook-adapter.ts"
+import { userHome } from "../vendor-home.ts"
 
 export const DROID_HOOK_EVENT_MAP = sessionStartOnly()
 
-export function droidSettingsPath(home: string = homedir()): string {
+export function droidSettingsPath(home: string = userHome()): string {
   return join(home, ".factory", "settings.json")
 }
 

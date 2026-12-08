@@ -1,10 +1,9 @@
-import { homedir } from "node:os"
 import { updateSharedJsonSync } from "../shared-config-write.ts"
-import { bobTrustPath } from "../vendor-home.ts"
+import { bobTrustPath, userHome } from "../vendor-home.ts"
 
 const TRUSTED = "TRUST_FOLDER"
 
-export function trustBobWorktree(worktreePath: string, home: string = homedir()): void {
+export function trustBobWorktree(worktreePath: string, home: string = userHome()): void {
   updateSharedJsonSync(
     bobTrustPath(home),
     (raw) => {

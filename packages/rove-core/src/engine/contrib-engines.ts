@@ -1,4 +1,3 @@
-import { homedir } from "node:os"
 import { join } from "node:path"
 import { antigravityHistoryReader } from "./antigravity-local/history.ts"
 import { ClaudeStyleHookAdapter, claudeStyleConfigDir } from "./claude-style-hook-adapter.ts"
@@ -31,7 +30,7 @@ import { CONTRIB_ENGINE_IDS, modEngineIds, modEngineMap } from "./mod-engine-ids
 import { OpencodeFamilyHookAdapter } from "./opencode-local/hook-adapter.ts"
 import { QodercliHookAdapter } from "./qodercli-local/hook-adapter.ts"
 import type { EngineRegistryEntry } from "./registry.ts"
-import { skillsDirUnder, xdgConfigHome } from "./vendor-home.ts"
+import { skillsDirUnder, userHome, xdgConfigHome } from "./vendor-home.ts"
 
 export { CONTRIB_ENGINE_IDS, type ContribEngineSpec, isContribEngine, modEngineIds }
 
@@ -50,7 +49,7 @@ export function clearModEngines(): void {
 const S = CONTRIB_ENGINE_SPECS
 
 export const CONTRIB_ENGINES: Record<string, ContribEngineSpec> = {
-  gemini: { ...S.gemini!, icon: GEMINI_ICON, skillsDir: () => skillsDirUnder(join(homedir(), ".gemini")) },
+  gemini: { ...S.gemini!, icon: GEMINI_ICON, skillsDir: () => skillsDirUnder(join(userHome(), ".gemini")) },
   opencode: {
     ...S.opencode!,
     icon: OPENCODE_ICON,
@@ -62,7 +61,7 @@ export const CONTRIB_ENGINES: Record<string, ContribEngineSpec> = {
     icon: CURSOR_ICON,
     createHookAdapter: () => new CursorHookAdapter(),
     history: cursorHistoryReader(),
-    skillsDir: () => skillsDirUnder(join(homedir(), ".cursor")),
+    skillsDir: () => skillsDirUnder(join(userHome(), ".cursor")),
   },
   grok: {
     ...S.grok!,
@@ -74,7 +73,7 @@ export const CONTRIB_ENGINES: Record<string, ContribEngineSpec> = {
     ...S.droid!,
     icon: DROID_ICON,
     createHookAdapter: () => new DroidHookAdapter(),
-    skillsDir: () => skillsDirUnder(join(homedir(), ".factory")),
+    skillsDir: () => skillsDirUnder(join(userHome(), ".factory")),
   },
   amp: { ...S.amp!, icon: AMP_ICON },
   devin: {
@@ -87,16 +86,16 @@ export const CONTRIB_ENGINES: Record<string, ContribEngineSpec> = {
     ...S.qodercli!,
     icon: QODER_ICON,
     createHookAdapter: () => new QodercliHookAdapter(),
-    skillsDir: () => skillsDirUnder(join(homedir(), ".qoder")),
+    skillsDir: () => skillsDirUnder(join(userHome(), ".qoder")),
   },
   cline: { ...S.cline!, icon: CLINE_ICON },
-  kiro: { ...S.kiro!, icon: KIRO_ICON, skillsDir: () => skillsDirUnder(join(homedir(), ".kiro")) },
+  kiro: { ...S.kiro!, icon: KIRO_ICON, skillsDir: () => skillsDirUnder(join(userHome(), ".kiro")) },
   maki: S.maki!,
   antigravity: {
     ...S.antigravity!,
     icon: ANTIGRAVITY_ICON,
     history: antigravityHistoryReader(),
-    skillsDir: () => skillsDirUnder(join(homedir(), ".gemini", "antigravity")),
+    skillsDir: () => skillsDirUnder(join(userHome(), ".gemini", "antigravity")),
   },
   hermes: {
     ...S.hermes!,
@@ -108,7 +107,7 @@ export const CONTRIB_ENGINES: Record<string, ContribEngineSpec> = {
     ...S.kilo!,
     icon: KILO_ICON,
     createHookAdapter: () => new OpencodeFamilyHookAdapter("kilo"),
-    skillsDir: () => skillsDirUnder(join(homedir(), ".kilo")),
+    skillsDir: () => skillsDirUnder(join(userHome(), ".kilo")),
   },
   mastracode: { ...S.mastracode!, createHookAdapter: () => new MastracodeHookAdapter() },
   qwen: {

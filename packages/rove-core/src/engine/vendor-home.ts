@@ -18,6 +18,11 @@ const AGENT_DIR_VENDORS: Readonly<Record<AgentDirVendor, { readonly envVar: stri
   omp: { envVar: "PI_CODING_AGENT_DIR", dirName: ".omp" },
 }
 
+export function userHome(): string {
+  const live = process.platform === "win32" ? process.env.USERPROFILE : process.env.HOME
+  return live?.trim() || homedir()
+}
+
 export interface VendorHomeDeps {
   env(name: string): string | undefined
   home(): string
@@ -25,7 +30,7 @@ export interface VendorHomeDeps {
 
 const defaultVendorHomeDeps: VendorHomeDeps = {
   env: (name) => process.env[name],
-  home: () => homedir(),
+  home: userHome,
 }
 
 export function vendorWriteHomeDeps(home?: string): VendorHomeDeps {
@@ -64,7 +69,7 @@ export function copilotConfigPath(env: (k: string) => string | undefined, home: 
   return path.join(vendorConfigHome("copilot", depsOf(env, home)), "config.json")
 }
 
-export function bobHome(home: string = homedir()): string {
+export function bobHome(home: string = userHome()): string {
   return path.join(home, ".bob")
 }
 
@@ -88,6 +93,6 @@ export function skillsDirUnder(root: string, sub = "skills"): string | null {
   return existsSync(root) ? path.join(root, sub) : null
 }
 
-export function xdgConfigHome(home: string = homedir()): string {
+export function xdgConfigHome(home: string = userHome()): string {
   return process.env.XDG_CONFIG_HOME?.trim() || path.join(home, ".config")
 }

@@ -1,11 +1,11 @@
 import { readdir, stat } from "node:fs/promises"
-import { homedir, tmpdir } from "node:os"
+import { tmpdir } from "node:os"
 import path from "node:path"
 import type { Message } from "@sma1lboy/rove-core/types/engine.ts"
 import { realPathOrSelf } from "../../lib/real-path.ts"
 import { readTextFileIfRegular } from "../file-bounds.ts"
 import type { EngineHistoryReader } from "../registry.ts"
-import { vendorAgentDir } from "../vendor-home.ts"
+import { userHome, vendorAgentDir } from "../vendor-home.ts"
 import { parsePiSessionRaw } from "./history-parse.ts"
 
 export type PiStoreVendor = "pi" | "omp"
@@ -21,7 +21,7 @@ export interface PiHistoryDeps {
 }
 
 const defaultPiHistoryDeps: PiHistoryDeps = {
-  home: () => homedir(),
+  home: () => userHome(),
   env: (name) => process.env[name],
   tmpdir: () => tmpdir(),
   realpath: realPathOrSelf,

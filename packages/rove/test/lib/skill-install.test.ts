@@ -2,6 +2,7 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import { dirname, join } from "node:path"
 import { fileURLToPath } from "node:url"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import { stubUserHome } from "../user-home.ts"
 import { skillHomeFixture } from "./skill-home-fixture.ts"
 
 const mocks = vi.hoisted(() => ({ home: "" }))
@@ -23,6 +24,7 @@ let fx: ReturnType<typeof skillHomeFixture>
 beforeEach(() => {
   fx = skillHomeFixture(ROVE_SKILL_VERSION)
   mocks.home = fx.home
+  stubUserHome(fx.home)
 })
 afterEach(() => fx.cleanup())
 

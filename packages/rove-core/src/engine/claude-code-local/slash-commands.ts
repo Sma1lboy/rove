@@ -1,7 +1,7 @@
 import { readFileSync, readdirSync } from "node:fs"
-import { homedir } from "node:os"
 import { join } from "node:path"
 import type { SlashCommand } from "../slash-commands.ts"
+import { userHome } from "../vendor-home.ts"
 
 const BUILTIN = ["clear", "compact", "init", "review"] as const
 const MAX_FOUND = 300
@@ -66,7 +66,7 @@ export function claudeSlashCommands(o: { cwd?: string; configDir?: string }): Sl
   const out: SlashCommand[] = BUILTIN.map((name) => ({ name, source: "builtin" }))
   const roots: [string, SlashCommand["source"]][] = [
     ...(o.cwd ? [[join(o.cwd, ".claude"), "project"] as [string, SlashCommand["source"]]] : []),
-    [o.configDir ?? process.env.CLAUDE_CONFIG_DIR ?? join(homedir(), ".claude"), "user"],
+    [o.configDir ?? process.env.CLAUDE_CONFIG_DIR ?? join(userHome(), ".claude"), "user"],
   ]
   for (const [root, source] of roots) {
     commandFiles(join(root, "commands"), "", 0, out, source)

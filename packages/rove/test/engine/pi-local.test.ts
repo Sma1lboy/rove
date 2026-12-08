@@ -1,6 +1,7 @@
 import { mkdirSync, rmSync, writeFileSync } from "node:fs"
 import { basename, join } from "node:path"
-import { afterAll, afterEach, describe, expect, it, vi } from "vitest"
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import { stubUserHome } from "../user-home.ts"
 
 const tmpHome = vi.hoisted(() => {
   const { mkdtempSync: mk } = require("node:fs")
@@ -8,6 +9,8 @@ const tmpHome = vi.hoisted(() => {
   const { join: j } = require("node:path")
   return mk(j(td(), "rove-pi-home-"))
 })
+
+beforeEach(() => stubUserHome(tmpHome))
 
 vi.mock("node:os", async (importOriginal) => {
   const actual = await importOriginal<typeof import("node:os")>()
