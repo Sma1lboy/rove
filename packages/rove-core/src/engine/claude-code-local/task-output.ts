@@ -6,8 +6,7 @@ const TAIL_BYTES = 4000
 
 const claudeTmpRoot = (): string => join(process.env.CLAUDE_CODE_TMPDIR || "/tmp", `claude-${userInfo().uid}`)
 
-// Claude Code sends no event with a running command's output: it writes the output to this file and deletes it when the command ends.
-export function findClaudeTaskOutput(sessionId: string, taskId: string, root = claudeTmpRoot()): string | null {
+export function findRunningCommandOutputFile(sessionId: string, taskId: string, root = claudeTmpRoot()): string | null {
   try {
     for (const dir of readdirSync(root)) {
       const path = join(root, dir, sessionId, "tasks", `${taskId}.output`)

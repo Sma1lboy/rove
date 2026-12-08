@@ -209,9 +209,8 @@ export function ToolRow(props: {
       : props.tool
   const { show } = props
   const edit = show.edits ? editSides(tool.input) : null
-  // ponytail: the engine reports one command's output and not which call it belongs to, so every call still running shows it
-  const printing = useContext(RunningOutput)
-  const output = props.output ?? (props.running ? printing : "")
+  const sharedByRunningCalls = useContext(RunningOutput)
+  const output = props.output ?? (props.running ? sharedByRunningCalls : "")
   const tail = (show.output || props.running) && output ? output.trimEnd().split("\n") : null
   const line: ReactNode = (
     <>

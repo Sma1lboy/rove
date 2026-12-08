@@ -314,8 +314,9 @@ export function TranscriptView({
     }
     const watch = new ResizeObserver(fit)
     watch.observe(over)
+    list.addEventListener("toggle", fit, true)
     fit()
-    return () => watch.disconnect()
+    return () => (watch.disconnect(), list.removeEventListener("toggle", fit, true))
   }, [shown])
 
   const older = async () => {
@@ -443,7 +444,6 @@ export function TranscriptView({
               ref={thread}
               className={`${footer ? s.CHAT_THREAD_WIDE : s.CHAT_THREAD} ${arrived ? s.CHAT_ARRIVED : ""}`}
               data-tp-part="transcript-thread"
-              onToggleCapture={(e) => pinned.current && e.currentTarget.scrollTo({ top: e.currentTarget.scrollHeight })}
               onScroll={(e) => {
                 const el = e.currentTarget
                 const below = el.scrollHeight - el.scrollTop - el.clientHeight

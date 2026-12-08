@@ -11,7 +11,7 @@ import {
   resolveClaudeModels,
 } from "@sma1lboy/rove-core/engine/claude-code-local/headless.ts"
 import { parseClaudeSessionModel } from "@sma1lboy/rove-core/engine/claude-code-local/history.ts"
-import { findClaudeTaskOutput, readFileTail } from "@sma1lboy/rove-core/engine/claude-code-local/task-output.ts"
+import { findRunningCommandOutputFile, readFileTail } from "@sma1lboy/rove-core/engine/claude-code-local/task-output.ts"
 import { createCodexNotifier, parseCodexHeadlessArgs } from "@sma1lboy/rove-core/engine/codex-local/headless.ts"
 import { parseCodexSessionModel } from "@sma1lboy/rove-core/engine/codex-local/history.ts"
 import { engineSpec } from "@sma1lboy/rove-core/engine/engine-spec.ts"
@@ -275,11 +275,11 @@ describe("headless runner input", () => {
     const tasks = join(root, "-some-cwd", "S-1", "tasks")
     mkdirSync(tasks, { recursive: true })
     writeFileSync(join(tasks, "b1.output"), `${"x".repeat(5000)}\nlast line\n`)
-    const path = findClaudeTaskOutput("S-1", "b1", root)
+    const path = findRunningCommandOutputFile("S-1", "b1", root)
     expect(path).toBe(join(tasks, "b1.output"))
     expect(readFileTail(path as string)?.endsWith("\nlast line\n")).toBe(true)
     expect(readFileTail(path as string)?.length).toBe(4000)
-    expect(findClaudeTaskOutput("S-1", "gone", root)).toBeNull()
+    expect(findRunningCommandOutputFile("S-1", "gone", root)).toBeNull()
     expect(readFileTail(join(tasks, "gone.output"))).toBeNull()
   })
 })

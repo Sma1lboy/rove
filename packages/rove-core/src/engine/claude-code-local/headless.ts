@@ -9,7 +9,7 @@ import {
   toolLabel,
 } from "../headless/live.ts"
 import { findClaudeBinary } from "./binary.ts"
-import { findClaudeTaskOutput, readFileTail } from "./task-output.ts"
+import { findRunningCommandOutputFile, readFileTail } from "./task-output.ts"
 
 export interface ClaudeHeadlessArgs {
   readonly resume?: string
@@ -282,12 +282,11 @@ export const runClaudeHeadless: HeadlessRunner = async (argv, host) => {
     if (watch) clearInterval(watch)
     watch = null
   }
-  // ponytail: one watcher, so of two commands running at once only the later one shows output; key by tool_use_id if that matters
-  const watchOutput = (sessionId: string, taskId: string): void => {
+  const watchLatestCommandOutput = (sessionId: string, taskId: string): void => {
     unwatch()
     let path: string | null = null
     watch = setInterval(() => {
-      path ??= findClaudeTaskOutput(sessionId, taskId)
+      path ??= findRunningCommandOutputFile(sessionId, taskId)
       const tail = path && readFileTail(path)
       if (tail) host.output(tail)
     }, OUTPUT_POLL_MS)
@@ -304,7 +303,7 @@ export const runClaudeHeadless: HeadlessRunner = async (argv, host) => {
           m.session_id &&
           m.task_id
         )
-          watchOutput(m.session_id, m.task_id)
+          watchLatestCommandOutput(m.session_id, m.task_id)
         else if (m.subtype === "task_notification") unwatch()
         const model = handleClaudeSystemMessage(m, host)
         if (model) currentModel = model
