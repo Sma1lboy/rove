@@ -59,6 +59,7 @@ test("resolveBotRuntime covers live, history fallback, non-Claude engines, and e
   const defaultOnly = resolveBotRuntime({ task: claudeBot, engines: ENGINES })
   expect(defaultOnly.isDefault).toBe(true)
   expect(defaultOnly.summary).toBe("Claude · 引擎默认")
+  expect(defaultOnly.compactSummary).toBe("Claude")
 
   const fromHistory = resolveBotRuntime({
     task: claudeBot,
@@ -79,6 +80,7 @@ test("resolveBotRuntime covers live, history fallback, non-Claude engines, and e
   })
   expect(fromHistory.isDefault).toBe(false)
   expect(fromHistory.summary).toBe("Claude · Opus 5.5")
+  expect(fromHistory.compactSummary).toBe("Opus 5.5")
   expect(fromHistory.title).toBe("Claude · Opus 5.5 (claude-opus-5-5)")
 
   const codexBot = { engine: { id: "codex", name: "Codex" } } as Pick<TaskRow, "engine" | "model">
@@ -88,6 +90,7 @@ test("resolveBotRuntime covers live, history fallback, non-Claude engines, and e
     engines: ENGINES,
   })
   expect(codexHistory.summary).toBe("Codex · gpt-5.6-luna")
+  expect(codexHistory.compactSummary).toBe("gpt-5.6-luna")
 
   const agyBot = { engine: { id: "antigravity", name: "Antigravity" } } as Pick<TaskRow, "engine" | "model">
   const agyHistory = resolveBotRuntime({
@@ -96,6 +99,7 @@ test("resolveBotRuntime covers live, history fallback, non-Claude engines, and e
     engines: ENGINES,
   })
   expect(agyHistory.summary).toBe("Antigravity · Gemini 4 Neon (High)")
+  expect(agyHistory.compactSummary).toBe("Gemini 4 Neon (High)")
 
   locale.set("en")
   const staleOtherEngine = resolveBotRuntime({
@@ -105,6 +109,7 @@ test("resolveBotRuntime covers live, history fallback, non-Claude engines, and e
   })
   expect(staleOtherEngine.isDefault).toBe(true)
   expect(staleOtherEngine.summary).toBe("Codex · Engine default")
+  expect(staleOtherEngine.compactSummary).toBe("Codex")
 })
 
 test("BotEngineChip and BotPanel both render live/observed model and engine-default fallback", () => {
@@ -128,6 +133,9 @@ test("BotEngineChip and BotPanel both render live/observed model and engine-defa
   const defaultChip = renderToStaticMarkup(<ChatEngineChip model={model} task={task} tabId="tab-1" label="Claude" />)
   const defaultPanel = renderToStaticMarkup(<BotPanel model={model} task={task} />)
   expect(defaultChip).toContain("Claude · 引擎默认")
+  expect(defaultChip).toContain(">Claude<")
+  expect(defaultChip).toContain("border-none")
+  expect(defaultChip).not.toContain("narrow:border-line")
   expect(defaultPanel).toContain("Claude · 引擎默认")
 
   sessionModels.set({
@@ -136,6 +144,8 @@ test("BotEngineChip and BotPanel both render live/observed model and engine-defa
   const historyChip = renderToStaticMarkup(<ChatEngineChip model={model} task={task} tabId="tab-1" label="Claude" />)
   const historyPanel = renderToStaticMarkup(<BotPanel model={model} task={task} />)
   expect(historyChip).toContain("Claude · Opus 5.5")
+  expect(historyChip).toContain(">Opus 5.5<")
+  expect(historyChip).toContain('title="Claude · Opus 5.5 (claude-opus-5-5)"')
   expect(historyPanel).toContain("Claude · Opus 5.5")
 })
 

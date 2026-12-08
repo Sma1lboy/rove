@@ -335,15 +335,7 @@ export function TermComposerBar(props: {
           </div>
         )}
         {props.bar ? (
-          <ChatBar
-            start={
-              <>
-                {props.attach}
-                {props.bar.start}
-              </>
-            }
-            end={props.bar.end}
-          />
+          <ChatBar lead={props.attach} start={props.bar.start} end={props.bar.end} />
         ) : (
           props.inPackage?.send
         )}

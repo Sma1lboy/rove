@@ -7,6 +7,7 @@ import { useNarrow } from "./layout.ts"
 import { type Choice, digitRow } from "./new-session.ts"
 import { hideTip } from "./tooltip.ts"
 import { reducedMotion } from "./ui.ts"
+import { CHAT_CHIP, CHAT_CHIP_WRAP } from "./ui/chat-composer.tsx"
 import {
   BRANCHES,
   CHECK,
@@ -72,6 +73,7 @@ export function ChipPopover(props: {
   yields?: ChipYield
   align?: "start" | "end"
   sans?: boolean
+  chat?: boolean
   onClose?: () => void
   children: (close: () => void) => ReactNode
 }) {
@@ -149,7 +151,7 @@ export function ChipPopover(props: {
   return (
     <span
       ref={root}
-      className={chipWrap(props.yields)}
+      className={props.chat ? CHAT_CHIP_WRAP : chipWrap(props.yields)}
       onKeyDown={(e) => {
         if (e.key !== "Escape" || !open) return
         e.preventDefault()
@@ -160,7 +162,7 @@ export function ChipPopover(props: {
       <button
         ref={button}
         type="button"
-        className={chipClass()}
+        className={props.chat ? CHAT_CHIP : chipClass()}
         data-field={props.field}
         title={props.title}
         aria-haspopup="menu"
