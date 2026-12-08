@@ -119,10 +119,7 @@ if (server) {
 const URL = process.env.ROVE_ALIGN_URL ?? `${origin}/demo.html?bots`
 
 const KNOWN_ON_MAIN_ONLY_SHRINKS: readonly { has: string; why: string }[] = [
-  { has: '"Queued"', why: "queue strip label sits 2px right of the composer tools" },
-  { has: "tabler-icon-player-stop-filled", why: "queue strip close sits 2px left of the stop button" },
   { has: "tracking-[0.06em].uppercase", why: "phone session list: group title starts 4px left of its rows" },
-  { has: '<span.flex-none.text-muted> "read"', why: "bot chat: a tool row's text starts 6px right of bubble text" },
 ]
 
 const sizes: readonly Size[] = AUDIT ? [1440, 1280, 760, 390, 320] : [1440, 390]

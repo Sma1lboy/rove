@@ -45,7 +45,8 @@ When adding or changing anything in the chat transcript or composer, pick from t
 | --- | --- | --- |
 | Side-panel column title and view body | `PANEL_GUTTER` | `packages/rove-web/src/ui/panel.ts` |
 | Number + title + second line list row (issues, PRs to review) | `pgIssueClass`, `PG_ISSUE_NUM`, `PG_ISSUE_LINE`, `PG_ISSUE_SUB` (one grid; the second line starts under the title) | `packages/rove-web/src/ui/page.ts` |
-| Indent under a transcript row lead (fold bodies, markdown lists) | `CHAT_FOLD_BODY`, `MD_LIST` (both `pl-5.5`) | `packages/rove-web/src/ui/transcript.ts` |
+| Indent under a transcript row lead (fold bodies, markdown lists, bot bubble prose & reply actions) | `CHAT_FOLD_BODY`, `MD_LIST`, `CHAT_SAID`, `CHAT_FOOT` (all on the `5.5` / 22px rail) | `packages/rove-web/src/ui/transcript.ts` |
+| Composer queue strip and toolbar horizontal inset | `CHAT_BAR`, `QueueRows` (`BAR_INSET`, `px-1`) | `packages/rove-web/src/ui/chat-composer.tsx` |
 
 ## Evidence for a UI change
 
