@@ -95,7 +95,8 @@ test("compacting in progress renders a pulsing/shimmering row in chat, live stat
     expect(zhLive).toContain('data-tp-part="compacting"')
     expect(zhLive).toContain("正在压缩上下文…")
     expect(zhLive).toContain('data-tp-part="live-status"')
-    expect(zhLive).toContain("animate-mark-pulse")
+    expect(zhLive).toContain('data-row-lead="running"')
+    expect(zhLive).toContain("animate-dot")
     expect(zhLive).toContain("animate-shimmer")
 
     const zhPanel = renderToStaticMarkup(<BotPanel model={model} task={bot} />)

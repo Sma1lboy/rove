@@ -5,7 +5,8 @@ import type { AppModel } from "./model.ts"
 import { ownFileBrief, roveApiBrief } from "./rove-api-brief.ts"
 import { useStore } from "./store.ts"
 import type { Entry, Notice, ToolLine } from "./transcript-data.ts"
-import { Mark } from "./ui/glyph.tsx"
+import { cn } from "./ui/cn.ts"
+import { ChatFoldRow, ChatRow } from "./ui/transcript-row.tsx"
 import * as s from "./ui/transcript.ts"
 
 export interface TranscriptShow {
@@ -88,29 +89,28 @@ export function NoticeRow({ entry, flash, when }: { entry: Entry; flash: boolean
   if (!notice) return null
   const kind = label(notice)
   return (
-    <details
+    <ChatFoldRow
       className={s.chatNoticeClass({ flash })}
       data-index={entry.index}
       data-tp-part="notice"
       data-status={notice.status}
+      summary={
+        <>
+          <span className={s.CHAT_TOOL_NAME}>{kind}</span>
+          {notice.status && <span className={s.chatNoticeStatus(notice.status)}>{notice.status}</span>}
+          <span className={s.CHAT_TOOL_TEXT}>{notice.summary}</span>
+          {when && <span className={s.CHAT_ROW_WHEN}>{when}</span>}
+        </>
+      }
     >
-      <summary className={s.CHAT_TOOL_OPEN}>
-        <Mark is="fold" className={s.CHAT_NOTICE_MARK} />
-        <span className={s.CHAT_TOOL_NAME}>{kind}</span>
-        {notice.status && <span className={s.chatNoticeStatus(notice.status)}>{notice.status}</span>}
-        <span className={s.CHAT_TOOL_TEXT}>{notice.summary}</span>
-        <span className="flex-none">{when}</span>
-      </summary>
-      <div className={s.CHAT_FOLD_BODY}>
-        {notice.rove ? (
-          <div className={s.CHAT_NOTICE_BODY}>
-            <MarkdownView source={notice.details} />
-          </div>
-        ) : (
-          <pre className={s.CHAT_TOOL_FULL}>{notice.details}</pre>
-        )}
-      </div>
-    </details>
+      {notice.rove ? (
+        <div className={s.CHAT_NOTICE_BODY}>
+          <MarkdownView source={notice.details} />
+        </div>
+      ) : (
+        <pre className={s.CHAT_TOOL_FULL}>{notice.details}</pre>
+      )}
+    </ChatFoldRow>
   )
 }
 
@@ -121,6 +121,7 @@ export function ToolRow(props: {
   ran?: number
   running?: boolean
   show: TranscriptShow
+  className?: string
 }) {
   const titleOf = useContext(TaskTitles)
   const rove = props.failed ? null : roveApiBrief(props.tool.input, titleOf)
@@ -135,7 +136,6 @@ export function ToolRow(props: {
   const tail = show.output && props.output ? props.output.trimEnd().split("\n") : null
   const line: ReactNode = (
     <>
-      <span key="dot" className={s.toolDot(props.failed ? "failed" : props.running ? "running" : "ok")} />
       <span key="name" className={s.CHAT_TOOL_NAME} data-tp-part="tool-name">
         {tool.name}
       </span>
@@ -143,7 +143,7 @@ export function ToolRow(props: {
         {tool.summary}
       </span>
       {show.duration && props.ran !== undefined && (
-        <span key="ran" className={s.CHAT_WHEN} data-tp-part="tool-time">
+        <span key="ran" className={s.CHAT_ROW_WHEN} data-tp-part="tool-time">
           {duration(props.ran)}
         </span>
       )}
@@ -159,21 +159,28 @@ export function ToolRow(props: {
     "data-tool": tool.name.toLowerCase(),
     "data-failed": props.failed || undefined,
   }
+  const spacing = cn(s.CHAT_ROW_STEP, props.className)
   if (!tool.full && !edit && !tail)
     return (
-      <p className={s.CHAT_TOOL} title={`${tool.name} ${tool.summary}`} {...marks}>
-        {line}
-      </p>
-    )
-  return (
-    <details className={s.CHAT_TOOL_FOLD} open={show.open && (edit !== null || tail !== null)} {...marks}>
-      <summary
-        className={s.CHAT_TOOL_OPEN}
-        data-tp-part="tool-line"
-        title={`${tool.name} ${tool.full ?? tool.summary}`.slice(0, 600)}
+      <ChatRow
+        lead={props.failed ? "failed" : props.running ? "running" : "ok"}
+        className={spacing}
+        title={`${tool.name} ${tool.summary}`}
+        {...marks}
       >
         {line}
-      </summary>
+      </ChatRow>
+    )
+  return (
+    <ChatFoldRow
+      lead={props.running ? "running" : "fold"}
+      open={show.open && (edit !== null || tail !== null)}
+      className={spacing}
+      summary={line}
+      summaryPart="tool-line"
+      summaryTitle={`${tool.name} ${tool.full ?? tool.summary}`.slice(0, 600)}
+      {...marks}
+    >
       {tool.full && (
         <pre className={s.CHAT_TOOL_FULL} data-tp-part="tool-full">
           {tool.full}
@@ -191,14 +198,57 @@ export function ToolRow(props: {
           {tail.slice(-OUTPUT_LINES).join("\n")}
         </pre>
       )}
-    </details>
+    </ChatFoldRow>
+  )
+}
+
+export function ToolsFold(props: {
+  count: number
+  bad: number
+  open?: boolean
+  className?: string
+  children: ReactNode
+}) {
+  return (
+    <ChatFoldRow
+      fit
+      open={props.open}
+      className={props.className}
+      data-tp-part="tools-fold"
+      summaryPart="tools-summary"
+      summary={
+        <>
+          <span>{t("transcript.tools", { count: props.count })}</span>
+          {props.bad > 0 && (
+            <span className={s.CHAT_TOOL_FAILED}>{t("transcript.toolsFailed", { count: props.bad })}</span>
+          )}
+        </>
+      }
+    >
+      {props.children}
+    </ChatFoldRow>
   )
 }
 
 export function Thinking({ text }: { text: string }) {
+  const preview =
+    text
+      .split("\n")
+      .find((line) => line.trim() !== "")
+      ?.trim() ?? text
   return (
-    <p className={s.CHAT_THINKING} data-tp-part="thinking" title={text.slice(0, 600)}>
-      {text}
-    </p>
+    <ChatFoldRow
+      className={s.CHAT_ROW_STEP}
+      data-tp-part="thinking"
+      summaryTitle={text.slice(0, 600)}
+      summary={
+        <>
+          <span className={s.CHAT_TOOL_NAME}>{t("transcript.thinking")}</span>
+          <span className={s.CHAT_THINKING_PREVIEW}>{preview}</span>
+        </>
+      }
+    >
+      <p className={s.LIVE_THOUGHT}>{text}</p>
+    </ChatFoldRow>
   )
 }

@@ -2,8 +2,7 @@ import type { ScreenBlock, ScreenMenu, ScreenPart } from "@sma1lboy/rove-core/ty
 import { Fragment, type ReactNode } from "react"
 import { type LiveInline, splitWords, useTyped } from "./screen-chat.ts"
 import { Button } from "./ui/button.tsx"
-import { Dots } from "./ui/dots.tsx"
-import { Mark } from "./ui/glyph.tsx"
+import { ChatFoldRow, ChatRow } from "./ui/transcript-row.tsx"
 import * as s from "./ui/transcript.ts"
 
 function words(piece: LiveInline, offset: number): ReactNode {
@@ -100,20 +99,25 @@ function Part({ part }: { part: ScreenPart }) {
 function Tool({ block }: { block: Extract<ScreenBlock, { kind: "tool" }> }) {
   const line = (
     <>
-      <span className={s.toolDot(block.state)} />
       {block.name && <span className={s.CHAT_TOOL_NAME}>{block.name}</span>}
-      <span className={s.CHAT_TOOL_TEXT}>{block.arg}</span>
+      <span className={block.state === "running" ? s.CHAT_TOOL_TEXT_RUNNING : s.CHAT_TOOL_TEXT}>{block.arg}</span>
     </>
   )
   if (block.result.length === 0 && block.diff.length === 0)
     return (
-      <p className={s.CHAT_TOOL} data-tp-part="tool" data-state={block.state}>
+      <ChatRow lead={block.state} className={s.CHAT_ROW_STEP} data-tp-part="tool" data-state={block.state}>
         {line}
-      </p>
+      </ChatRow>
     )
   return (
-    <details className={s.CHAT_TOOL_FOLD} open data-tp-part="tool" data-state={block.state}>
-      <summary className={s.CHAT_TOOL_OPEN}>{line}</summary>
+    <ChatFoldRow
+      lead={block.state === "running" ? "running" : "fold"}
+      open
+      className={s.CHAT_ROW_STEP}
+      summary={line}
+      data-tp-part="tool"
+      data-state={block.state}
+    >
       {block.result.length > 0 && <p className={s.LIVE_RESULT}>{block.result.join("\n")}</p>}
       {block.diff.length > 0 && (
         <pre className={s.LIVE_DIFF}>
@@ -127,22 +131,23 @@ function Tool({ block }: { block: Extract<ScreenBlock, { kind: "tool" }> }) {
           ))}
         </pre>
       )}
-    </details>
+    </ChatFoldRow>
   )
 }
 
 function Block({ block, detail }: { block: ScreenBlock; detail?: ReactNode }) {
   if (block.kind === "note" && detail)
     return (
-      <details className={s.LIVE_NOTE_FOLD} data-tp-part="live-note">
-        <summary className={s.CHAT_FOLD_SUMMARY}>
-          <Mark is="fold" className={s.CHAT_FOLD_CHEVRON} />
-          {block.text}
-        </summary>
+      <ChatFoldRow fit className={s.CHAT_ROW_STEP} data-tp-part="live-note" summary={<span>{block.text}</span>}>
         {detail}
-      </details>
+      </ChatFoldRow>
     )
-  if (block.kind === "note") return <p className={s.LIVE_NOTE}>{block.text}</p>
+  if (block.kind === "note")
+    return (
+      <ChatRow lead="ok" className={s.CHAT_ROW_STEP} data-tp-part="live-note">
+        <span>{block.text}</span>
+      </ChatRow>
+    )
   if (block.kind === "tool") return <Tool block={block} />
   const role = block.kind === "user" ? "user" : "assistant"
   return (
@@ -215,12 +220,8 @@ export function ScreenBlocks({
 
 export function LiveStatus({ text }: { text: string }) {
   return (
-    <p className={s.LIVE_STATUS} data-tp-part="live-status">
-      <span className={`${s.toolDot("running")} ${s.LIVE_STATUS_DOT}`} />
-      <span className={s.LIVE_STATUS_DOTS}>
-        <Dots />
-      </span>
+    <ChatRow lead="running" data-tp-part="live-status">
       <span className={s.LIVE_STATUS_TEXT}>{text}</span>
-    </p>
+    </ChatRow>
   )
 }

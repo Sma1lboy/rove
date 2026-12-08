@@ -16,6 +16,7 @@ import { streamKey } from "./term-contract.ts"
 import type { Entry, Transcript } from "./transcript-data.ts"
 import { ToolRow, type TranscriptShow } from "./transcript-parts.tsx"
 import { toast } from "./ui.ts"
+import { ChatRow } from "./ui/transcript-row.tsx"
 import * as s from "./ui/transcript.ts"
 
 const NOTE_SHOW: TranscriptShow = { output: true, edits: true }
@@ -131,10 +132,9 @@ export function useLiveChat(o: {
             </article>
           ))}
           {compacting && (
-            <output className={s.CHAT_COMPACTING} data-tp-part="compacting">
-              <span className={s.toolDot("running")} />
+            <ChatRow as="output" lead="running" className={s.CHAT_COMPACTING} data-tp-part="compacting">
               <span className={s.CHAT_TOOL_TEXT_RUNNING}>{t("transcript.compacting")}</span>
-            </output>
+            </ChatRow>
           )}
           <ScreenBlocks
             blocks={NO_BLOCKS}
