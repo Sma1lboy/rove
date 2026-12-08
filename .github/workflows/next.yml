@@ -99,7 +99,7 @@ jobs:
         run: node scripts/ensure-sdk.mjs && node scripts/pre-pr-typecheck.mjs --compare
 
       - name: Package tests (every workspace but rove)
-        run: bun run test:packages
+        run: timeout 240 bun run test:packages
 
       - name: Unit tests
         working-directory: packages/rove

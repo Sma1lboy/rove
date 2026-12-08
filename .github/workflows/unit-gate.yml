@@ -121,7 +121,7 @@ jobs:
         run: bun install --frozen-lockfile
 
       - name: Package tests (every workspace but rove)
-        run: bun run test:packages
+        run: timeout 240 bun run test:packages
 
   built-cli:
     # Everything that drives the built CLI, behind one build.

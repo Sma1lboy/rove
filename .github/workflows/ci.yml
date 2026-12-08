@@ -112,7 +112,7 @@ jobs:
 
       - name: Package tests (every workspace but rove)
         # bun --filter runs each package's own runner (bun:test, vitest, node --test).
-        run: bun run test:packages
+        run: timeout 240 bun run test:packages
 
       - name: Built CLI carries the WeChat channel
         # rove-weixin is bundled into dist, not published: prove the npm
