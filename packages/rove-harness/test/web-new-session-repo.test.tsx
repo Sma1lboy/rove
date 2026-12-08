@@ -85,7 +85,7 @@ function setup(overrides: Record<string, (args?: Record<string, unknown>) => unk
 const flush = () => act(async () => void (await Promise.resolve()))
 
 function buttonByText(needle: string): HTMLButtonElement {
-  const hit = [...container.querySelectorAll("button")].find((el) => el.textContent?.includes(needle))
+  const hit = [...document.querySelectorAll("button")].find((el) => el.textContent?.includes(needle))
   if (!hit) throw new Error(`missing button matching ${needle}`)
   return hit
 }
@@ -152,7 +152,7 @@ describe("NewSessionView multi-repo picker", () => {
     await click(buttonByText("finda-kb-sync/"))
     await flush()
 
-    const input = container.querySelector<HTMLInputElement>('input:not([type="file"])')
+    const input = document.querySelector<HTMLInputElement>('input:not([type="file"])')
     if (!input) throw new Error("missing folder browser input")
     await press(input, "ArrowDown")
     await press(input, "Enter", { shiftKey: true })
