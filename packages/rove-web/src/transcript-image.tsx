@@ -63,7 +63,7 @@ export function ImageRef({
         data-image-state="failed"
       >
         <span className={s.CHAT_IMAGE_FAILED_LABEL}>
-          <IconPhotoOff size={14} aria-hidden="true" />
+          <IconPhotoOff aria-hidden="true" />
           <span>{t("transcript.imageFailed")}</span>
         </span>
         <Button variant="link" onClick={() => loader.retry(path)}>

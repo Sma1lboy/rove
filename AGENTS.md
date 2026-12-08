@@ -1,8 +1,8 @@
 # Rove
 
-Rove is a local-first terminal UI for running many AI coding sessions at once, with git worktrees and local engine processes. A Session is one agent conversation in a Workspace; code and CLI still say Task for Session and repo/project for Workspace ([`docs/CONCEPTS.md`](./docs/CONCEPTS.md)). Bun-workspace monorepo under `packages/`; unqualified `src/…`/`test/…` paths mean `packages/rove/`.
+Local-first terminal UI for parallel AI coding sessions with git worktrees and local engine CLIs. A Session is one agent conversation in a Workspace; code/CLI still say Task and repo/project ([`docs/CONCEPTS.md`](./docs/CONCEPTS.md)). Bun monorepo under `packages/`; bare `src/…`/`test/…` paths mean `packages/rove/`.
 
-**`bun run pre-pr -- --body-file <body>` is the gate.** Its failures say what to fix: commit, branch, PR-body and changeset form, AI attribution, comments, file size, UI evidence, web UI rules, stale paths in docs, architecture guards. A test run with the wrong runner says which one to use. This file holds only what no check can see.
+**`bun run pre-pr -- --body-file <body>` is the gate.** Failures say what to fix (commit, branch, PR/changeset form, AI attribution, comments, file size, UI evidence, web UI rules, doc paths, architecture guards); wrong test runner says which to use. This file holds only what no check sees.
 
 ## How work lands on `main`
 
@@ -30,8 +30,9 @@ Rove is a local-first terminal UI for running many AI coding sessions at once, w
 
 ## Judgment
 
-- If docs and implementation disagree, surface the mismatch before widening scope. Changing config keys, CLI or `rove api` verbs, engine support, or session/persistence behavior → update the matching `docs/` page in the same PR.
+- Docs and code disagree? Surface it before widening scope. Config keys, CLI/`rove api` verbs, engines, or persistence changed → update the matching `docs/` page in the same PR.
 - Fixing one subcommand/file? Check every similar case before calling it done.
+- Before adding UI, reuse an existing primitive (`packages/rove-web/src/AGENTS.md` lists web/chat ones); extract on second use and name reused primitives in the PR body.
 - The engine adapter owns agent identity, capabilities, history and telemetry; a pane needing engine data extends the engine contract first.
 - **rove-web: anything that changes when pressed ships with its motion in the first version.** Before building, say what the person has to see: that the press registered, where the thing came from and goes back to, what changed. Build from `packages/rove-web/src/ui`, whose pieces carry it ([`docs/agents/web-motion.md`](./docs/agents/web-motion.md)).
 - Tests pin behavior at a boundary users hit, once, at the highest level that sees it. No change detectors, no fixed sleeps.

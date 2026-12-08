@@ -81,7 +81,7 @@ export const CHAT_IMAGE_LOADING =
   "block h-20 w-24 rounded-sm border-hairline border-line bg-inset motion-safe:animate-mark-pulse"
 export const CHAT_IMAGE_FAILED =
   "inline-flex h-20 min-w-28 max-w-48 flex-col items-center justify-center gap-1 rounded-sm border-hairline border-line bg-inset px-2.5 text-center font-sans text-meta text-muted"
-export const CHAT_IMAGE_FAILED_LABEL = "flex items-center gap-1 text-error"
+export const CHAT_IMAGE_FAILED_LABEL = "flex items-center gap-1 text-error [&_svg]:size-3.5 [&_svg]:flex-none"
 
 export const CHAT_IMAGE_LARGE =
   "block max-h-80 max-w-full rounded-sm border-hairline border-line bg-inset object-contain transition-colors duration-120 ease-out hover:border-line-active motion-reduce:transition-none"
@@ -144,5 +144,5 @@ export const LIVE_THOUGHT = "m-0 mt-1 mb-1 whitespace-pre-wrap font-mono text-me
 export const CHAT_LOADING =
   "m-auto flex items-center text-subtle opacity-0 motion-safe:animate-[fade-in_200ms_ease-out_300ms_forwards] motion-reduce:opacity-100"
 export const CHAT_ARRIVED = "motion-safe:animate-fade-in"
-export const CHAT_UNSENT = "mt-1 flex max-w-full items-center gap-2 text-xs text-error"
+export const CHAT_UNSENT = "mt-1 flex max-w-full items-center gap-2 text-meta text-error"
 export const CHAT_IMAGE_TINY = "block size-5 flex-none rounded-xs bg-hover object-cover"
