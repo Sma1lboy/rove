@@ -244,6 +244,8 @@ export class Orchestrator {
     this.editor.setCommand(id, command, vendor)
   setPinned = (id: TaskId | string, pinned?: boolean): Promise<void> => this.editor.setPinned(id, pinned)
   setKept = (id: TaskId | string, kept: boolean): Promise<void> => this.editor.setKept(id, kept)
+  setGroup = (id: TaskId | string, group: { id: string; title: string } | null): Promise<void> =>
+    this.editor.setGroup(id, group)
   setConnector = (id: TaskId | string, connector: string | null): Promise<void> =>
     this.editor.setConnector(id, connector)
   updateNotes = (id: TaskId | string, edit: Parameters<TaskEditor["updateNotes"]>[1]) =>

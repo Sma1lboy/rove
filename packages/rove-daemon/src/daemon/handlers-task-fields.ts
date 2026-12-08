@@ -1,5 +1,5 @@
 import { TodoRefusedError, parseTodoOps } from "../task-notes.ts"
-import { optionalBoolean, requireString } from "./handler-validators.ts"
+import { optionalBoolean, optionalString, requireString } from "./handler-validators.ts"
 import type { DaemonRequestHandler } from "./handlers.ts"
 
 export const FIELD_HANDLERS: readonly DaemonRequestHandler[] = [
@@ -24,6 +24,17 @@ export const FIELD_HANDLERS: readonly DaemonRequestHandler[] = [
     async handle(payload, ctx) {
       const taskId = requireString(payload, "taskId")
       await ctx.orch.setKept(taskId, optionalBoolean(payload, "kept") ?? true)
+      return {}
+    },
+  },
+  {
+    name: "task.group",
+    async handle(payload, ctx) {
+      const id = optionalString(payload, "groupId")?.trim()
+      const title = optionalString(payload, "title")?.trim()
+      if ((id ? 1 : 0) !== (title ? 1 : 0)) throw new Error("groupId and title go together; omit both to ungroup")
+      if ((id?.length ?? 0) > 64 || (title?.length ?? 0) > 200) throw new Error("groupId or title is too long")
+      await ctx.orch.setGroup(requireString(payload, "taskId"), id && title ? { id, title } : null)
       return {}
     },
   },

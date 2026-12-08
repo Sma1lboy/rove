@@ -305,6 +305,7 @@ export function deserializeTask(s: SerializedTask): Task {
     tier: s.tier,
     ...(s.profile ? { profile: s.profile } : {}),
     groupId: s.groupId,
+    groupTitle: s.groupTitle,
     observedLanguage: s.observedLanguage,
     deletion: s.deletion,
     quotaResume: s.quotaResume,

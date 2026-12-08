@@ -1,13 +1,19 @@
 import type { CSSProperties, DragEvent, HTMLAttributes } from "react"
-import { useLayoutEffect, useRef, useState } from "react"
+import { useRef, useState } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
 import { useDropSettle } from "./drop-settle.ts"
 import type { AppModel } from "./model.ts"
 import { moveTaskBy } from "./move-mode.ts"
-import { type DropSide, blockEnd, dropSteps, dropsOn, previewDrop } from "./rail-blocks.ts"
+import {
+  type DropSide,
+  blockEnd,
+  dragsSession,
+  dragsWorkspace,
+  dropSteps,
+  dropsOn,
+  previewDrop,
+} from "./rail-blocks.ts"
 import { useRowSlide } from "./rail-slide.ts"
-import { setRailSort } from "./rail-sort.ts"
-import { railViews, setWorkspaceView } from "./rail-views.ts"
 import { type NavRow, type SortMode, isNoProject } from "./rail.ts"
 import { tc } from "./tui-copy.ts"
 import { toast } from "./ui.ts"
@@ -44,54 +50,32 @@ export function useRowDrag(
   enabled: boolean,
   railSortNow: SortMode,
   sortOf: (task: TaskRow) => SortMode | null,
-  workspaceOf: ReadonlyMap<string, string>,
 ) {
   const [drag, setDrag] = useState<Drag | null>(null)
   const land = useRef<() => void>(() => setDrag(null))
   const { settling, settle } = useDropSettle(tasks, () => land.current())
   const railBody = useRef<Element | null>(null)
-  const flip = useRef<Map<string, number> | null>(null)
   useRowSlide(tasks, drag !== null || settling)
-  const rowEls = () => [...(railBody.current?.querySelectorAll<HTMLElement>("[data-row]") ?? [])]
-  useLayoutEffect(() => {
-    const from = flip.current
-    if (!from) return
-    flip.current = null
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return
-    const moved = rowEls().flatMap((el) => {
-      const was = from.get(el.dataset.row ?? "")
-      const dy = was === undefined ? 0 : was - el.getBoundingClientRect().top
-      return dy ? [{ el, dy }] : []
-    })
-    for (const { el, dy } of moved) {
-      el.style.transition = "none"
-      el.style.transform = `translateY(${dy}px)`
-    }
-    railBody.current?.getBoundingClientRect()
-    for (const { el } of moved) {
-      el.style.transition = "transform 150ms ease-out"
-      el.style.transform = ""
-      el.addEventListener("transitionend", () => el.style.removeProperty("transition"), { once: true })
-    }
-  })
   const live = useRef<Drag | null>(null)
   const shown = useRef<readonly NavRow[]>([])
   const slots = useRef(new Map<string, { top: number; gap: number; height: number }>())
   const blockHeight = useRef(0)
   const lastY = useRef(0)
-  const latest = useRef({ tasks, enabled, sortOf })
-  latest.current = { tasks, enabled, sortOf }
+  const latest = useRef({ tasks, enabled, sortOf, railSortNow })
+  latest.current = { tasks, enabled, sortOf, railSortNow }
   const dragCache = useRef(new Map<string, DragProps>())
   const set = (next: Drag | null) => {
     live.current = next
     setDrag(next)
   }
   const taskOf = (row: NavRow): TaskRow | null => {
-    const { enabled: isEnabled, tasks: allTasks, sortOf: getSort } = latest.current
+    const { enabled: isEnabled, tasks: allTasks, sortOf: getSort, railSortNow: railSort } = latest.current
     if (!isEnabled || row.machine !== undefined) return null
     if (row.kind === "project")
-      return row.noProject ? null : (allTasks.find((task) => task.repo === row.repo && !isNoProject(task)) ?? null)
-    return row.kind === "task" && row.depth === 1 && getSort(row.task) !== null ? row.task : null
+      return row.noProject || !dragsWorkspace(railSort)
+        ? null
+        : (allTasks.find((task) => task.repo === row.repo && !isNoProject(task)) ?? null)
+    return row.kind === "task" && row.depth === 1 && dragsSession(getSort(row.task)) ? row.task : null
   }
   const props = (row: NavRow): DragProps | undefined => {
     if (!taskOf(row)) return undefined
@@ -167,17 +151,7 @@ export function useRowDrag(
       if (!now) return
       e.preventDefault()
       live.current = null
-      const own = now.project ? undefined : workspaceOf.get(now.from.id)
-      const ownSort = own === undefined ? undefined : railViews.get()[own]?.sort
-      if ((ownSort ?? railSortNow) !== "default") {
-        land.current = () => {
-          flip.current = new Map(rowEls().map((el) => [el.dataset.row ?? "", el.getBoundingClientRect().top]))
-          setDrag(null)
-          if (own !== undefined && ownSort !== undefined) setWorkspaceView(own, { sort: "default" })
-          else setRailSort("default")
-          toast(tc("tasks", "sort.label", { mode: tc("tasks", "sort.modes.default") }))
-        }
-      } else land.current = () => setDrag(null)
+      land.current = () => setDrag(null)
       if (now.project) {
         if (now.toRow === now.fromRow) return land.current()
         const args = { repo: now.from.repo, target: now.to.repo, side: now.side === "above" ? "before" : "after" }

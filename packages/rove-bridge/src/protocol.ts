@@ -139,6 +139,7 @@ export interface TaskRow {
   readonly deleting: boolean
   readonly pinned?: boolean
   readonly groupId?: string
+  readonly groupTitle?: string
   readonly kept?: boolean
   readonly autoFixCi?: { readonly attempts: number; readonly stopped?: true }
   readonly notes?: string

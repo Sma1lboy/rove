@@ -1,6 +1,6 @@
 import { type TreeGuide, treeGuides as sharedTreeGuides } from "@sma1lboy/rove-core/lib/tree-guides.ts"
 import type { TaskRow } from "rove-bridge/protocol"
-import type { NavRow } from "./rail.ts"
+import type { NavRow, SortMode } from "./rail.ts"
 
 export function dragSteps(tasks: readonly TaskRow[], from: TaskRow, to: TaskRow): number | null {
   const same = (task: TaskRow) => task.repo === from.repo && !task.pinned === !from.pinned
@@ -21,6 +21,11 @@ export function dropSteps(tasks: readonly TaskRow[], from: TaskRow, to: TaskRow,
   if (side === "below" && steps < 0) return steps + 1
   return steps
 }
+
+const SORTED_WORKSPACES: ReadonlySet<SortMode> = new Set(["recent", "activity", "name"])
+
+export const dragsWorkspace = (railSort: SortMode): boolean => !SORTED_WORKSPACES.has(railSort)
+export const dragsSession = (sort: SortMode | null): boolean => sort === "default"
 
 export function dropsOn(from: TaskRow, to: TaskRow): boolean {
   if (from.id === to.id) return false

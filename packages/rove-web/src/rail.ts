@@ -266,7 +266,7 @@ export function navRows(
           depth: Math.min(level, MAX_ROW_DEPTH),
           ...(first.machine ? { machine: first.machine.id } : {}),
         })
-        const labels = attemptLabels(members)
+        const labels = first.groupTitle ? new Map<string, string>() : attemptLabels(members)
         for (const member of members) push(out, member, generation + 1, inherited, labels.get(member.id))
       }
     }

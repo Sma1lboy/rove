@@ -83,6 +83,7 @@ type Args = Readonly<Record<string, unknown>>
 const EDITS: Readonly<Record<string, (id: string, args: Args) => TasksEdit>> = {
   "task.pin": (id, a) => patch(id, { pinned: a.pinned === true }),
   "task.keep": (id, a) => patch(id, { kept: a.kept === true } as Partial<TaskRow>),
+  "task.group": (id, a) => patch(id, { groupId: a.groupId, groupTitle: a.title } as Partial<TaskRow>),
   "task.setStatus": (id, a) => patch(id, { status: a.status } as Partial<TaskRow>),
   "task.rename": (id, a) => renameEdit(id, String(a.title)),
   "task.archive": (id, a) => archiveEdit(id, a.archived === true, a.promote === true),

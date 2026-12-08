@@ -162,7 +162,7 @@ export const RailView = memo(function RailView({ model, narrow }: { model: AppMo
       below: at >= 0 ? (movable[at + 1] ?? null) : null,
     }
   }
-  const drag = useRowDrag(model, tasks, !filters.search.active && !byState, filters.sort, sortOf, workspaceOf)
+  const drag = useRowDrag(model, tasks, !filters.search.active && !byState, filters.sort, sortOf)
   const { place, dragging } = drag.places(rows)
   const openSettings = useCallback(() => openSettingsPage(model), [model])
   const closeSettings = useCallback(() => settingsAt.set(null), [])

@@ -249,7 +249,13 @@ export function taskMenu(model: AppModel, task: TaskRow, tab: TabRow | null): Me
     })
   }
 
-  if (task.groupId) {
+  if (task.groupTitle) {
+    items.push({
+      label: t("menu.ungroup"),
+      section: "edit",
+      run: () => void model.act("task.group", { taskId: task.id }),
+    })
+  } else if (task.groupId) {
     const groupId = task.groupId
     items.push({ label: t("compare.menu"), section: "open", run: () => openCompare(groupId) })
   }

@@ -171,6 +171,11 @@ export class TaskEditor {
     await this.store.update(task.id, { kept: kept ? true : undefined })
   }
 
+  async setGroup(id: TaskId | string, group: { id: string; title: string } | null): Promise<void> {
+    const task = this.requireTask(id)
+    await this.store.update(task.id, { groupId: group?.id, groupTitle: group?.title })
+  }
+
   async updateNotes(
     id: TaskId | string,
     edit: { notes?: string; ops?: readonly TodoOp[] },

@@ -1,7 +1,7 @@
 import type { KeyboardEvent, MouseEvent } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
 import { BridgeRequestError } from "./bridge.ts"
-import { ConfirmDialog, errorText } from "./dialogs.tsx"
+import { ConfirmDialog, TextDialog, errorText } from "./dialogs.tsx"
 import { t } from "./i18n/index.ts"
 import type { AppModel } from "./model.ts"
 import { taskEdit } from "./optimistic.ts"
@@ -59,7 +59,34 @@ export function pickRowMenu(model: AppModel, rowId: string, rows: readonly NavRo
 
 function pickMenu(model: AppModel, tasks: readonly TaskRow[]): MenuItem[] {
   const count = tasks.length
+  const [first] = tasks
+  const localSiblings = tasks.every(
+    (task) => !task.machine && task.repo === first?.repo && task.parentTaskId === first?.parentTaskId,
+  )
+  const group: MenuItem[] = localSiblings
+    ? [
+        {
+          label: t("menu.groupMany", { count }),
+          section: "edit",
+          run: () =>
+            dialog.set(
+              <TextDialog
+                title={t("menu.groupName")}
+                submitLabel={t("menu.groupSubmit")}
+                onSubmit={async (title) => {
+                  clearPick()
+                  const groupId = crypto.randomUUID()
+                  const results = await sendAll(model, tasks, "task.group", () => ({ groupId, title }))
+                  const failed = results.flatMap((r) => (r.status === "rejected" ? [errorText(r.reason)] : []))
+                  if (failed.length > 0) toast(failed.join("\n"), "error")
+                }}
+              />,
+            ),
+        },
+      ]
+    : []
   return [
+    ...group,
     { label: t("menu.archiveMany", { count }), section: "danger", run: () => void archiveMany(model, tasks) },
     {
       label: t("menu.removeMany", { count }),

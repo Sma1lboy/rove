@@ -53,6 +53,7 @@ const FULL_TASK: DeepRequired<Omit<Task, "origin" | "repoId" | "workspace">> & {
   tier: "standard",
   profile: "work",
   groupId: "01ARZ3NDEKTSV4RRFFQ69G5FB0",
+  groupTitle: "Design pass",
   deletion: {
     phase: "error",
     force: true,

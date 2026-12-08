@@ -203,6 +203,7 @@ export function taskRows(
         deleting: task.deletion?.phase === "queued" || task.deletion?.phase === "running",
         pinned: task.pinned === true,
         ...(task.groupId ? { groupId: task.groupId } : {}),
+        ...(task.groupTitle ? { groupTitle: task.groupTitle } : {}),
         ...(task.kept ? { kept: true } : {}),
         ...(task.autoFixCi
           ? {
