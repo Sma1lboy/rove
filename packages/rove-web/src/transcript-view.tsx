@@ -316,7 +316,10 @@ export function TranscriptView({
     watch.observe(over)
     list.addEventListener("toggle", fit, true)
     fit()
-    return () => (watch.disconnect(), list.removeEventListener("toggle", fit, true))
+    return () => {
+      watch.disconnect()
+      list.removeEventListener("toggle", fit, true)
+    }
   }, [shown])
 
   const older = async () => {
