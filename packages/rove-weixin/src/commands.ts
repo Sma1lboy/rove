@@ -13,6 +13,14 @@ export interface TaskRef {
   readonly repo: string
 }
 
+export type AgentFailureState = "dead" | "rate_limited" | "error" | "permission_needed"
+
+export interface AgentStatus {
+  readonly state: "running" | "idle" | "turn_complete" | AgentFailureState
+  readonly at?: number
+  readonly detail?: string
+}
+
 export interface RoveOps {
   status(repo: string | null): Promise<ContextPayload & { gatesUnreadable?: boolean }>
   tasks(): Promise<readonly TaskRef[]>
@@ -31,6 +39,7 @@ export interface RoveOps {
   markConnector(taskId: string): Promise<void>
   newConversation(taskId: string, prompt: string): Promise<{ readonly tab: string }>
   taskRunning(taskId: string): Promise<boolean>
+  agentStatus?(taskId: string, tab?: string): Promise<AgentStatus | null>
 }
 
 export interface AgentBinding {
@@ -94,9 +103,27 @@ function failure(err: unknown): string {
   return `Failed: ${err instanceof Error ? err.message : String(err)}`
 }
 
+export function formatAgentBlocked(status: AgentStatus): string | null {
+  const note = status.detail?.trim()
+  const suffix = note ? `: ${note}` : ""
+  switch (status.state) {
+    case "dead":
+      return `The agent stopped before replying${suffix}. Send another message to restart it, or /new for a fresh conversation.`
+    case "rate_limited":
+      return `The agent hit its usage limit and cannot reply right now${suffix}.`
+    case "error":
+      return `The agent hit an error and could not reply${suffix}. Send /new to start a fresh conversation.`
+    case "permission_needed":
+      return `The agent is waiting for approval in Rove before it can continue${suffix}.`
+    default:
+      return null
+  }
+}
+
 export interface InboundResult {
   readonly reply: string
   readonly agentTaskId?: string
+  readonly agentTab?: string
 }
 
 export async function handleInbound(text: string, ops: RoveOps, agent: AgentControl | null): Promise<InboundResult> {
@@ -111,7 +138,7 @@ export async function handleInbound(text: string, ops: RoveOps, agent: AgentCont
       const next = await agent.startNew(firstMessage && agentPrompt(firstMessage))
       return {
         reply: `New conversation (#${next.conversations.length}). Earlier ones stay in Rove's ${AGENT_TITLE} project.`,
-        ...(firstMessage ? { agentTaskId: next.taskId } : {}),
+        ...(firstMessage ? { agentTaskId: next.taskId, agentTab: next.tab } : {}),
       }
     } catch (err) {
       return { reply: failure(err) }
@@ -119,11 +146,12 @@ export async function handleInbound(text: string, ops: RoveOps, agent: AgentCont
   }
   try {
     const { agent: live, created } = await agent.current(agentPrompt(trimmed))
-    if (created) return { reply: "", agentTaskId: live.taskId }
+    if (created) return { reply: "", agentTaskId: live.taskId, agentTab: live.tab }
     const result = await ops.send(live.taskId, live.tab, agentPrompt(trimmed))
     return {
       reply: result.started ? "The agent was not running; started it again, it will reply here." : "",
       agentTaskId: live.taskId,
+      agentTab: result.tab ?? live.tab,
     }
   } catch (err) {
     return { reply: `${failure(err)}\nYour message did not reach the agent. Send /status for commands.` }

@@ -92,6 +92,25 @@ export class WeixinStore {
     return join(this.dir, "undelivered.jsonl")
   }
 
+  get outboundPath(): string {
+    return join(this.dir, "outbound.json")
+  }
+
+  recordOutbound(to: string, at: number): void {
+    ensureDir(this.dir)
+    const raw = readJson(this.outboundPath)
+    const current = raw && typeof raw === "object" ? { ...(raw as Record<string, number>) } : {}
+    current[to] = at
+    writeJson(this.outboundPath, current)
+  }
+
+  lastOutboundAt(to: string): number {
+    const raw = readJson(this.outboundPath)
+    if (!raw || typeof raw !== "object") return 0
+    const value: unknown = Reflect.get(raw, to)
+    return typeof value === "number" && Number.isFinite(value) ? value : 0
+  }
+
   readAccount(): WeixinAccount | null {
     const raw = readJson(this.accountPath) as Partial<WeixinAccount> | null
     if (!raw || typeof raw.accountId !== "string" || typeof raw.token !== "string" || !raw.accountId || !raw.token)

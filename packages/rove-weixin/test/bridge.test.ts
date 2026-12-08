@@ -6,7 +6,7 @@ import { join } from "node:path"
 import type { ContextPayload } from "@sma1lboy/rove-api/cli/api/context-view.ts"
 import { agentBrief, agentPrompt } from "../src/agent.ts"
 import { type WeixinBridge, startWeixinBridge } from "../src/bridge.ts"
-import type { RoveOps } from "../src/commands.ts"
+import type { AgentStatus, RoveOps } from "../src/commands.ts"
 import type { NotifyingRoutine } from "../src/routines.ts"
 import { WeixinStore } from "../src/store.ts"
 import { FAKE_BOT_ID, FAKE_OWNER, FAKE_TOKEN, FakeIlink, waitFor } from "./fake-ilink.ts"
@@ -54,6 +54,7 @@ const openAgentTask = mock(async () => ({ taskId: TASK }))
 const markConnector = mock(async (_taskId: string) => {})
 let nextTab = 1
 let agentRunning = false
+let currentAgentStatus: AgentStatus | null = null
 const newConversation = mock(async () => ({ tab: `tab-${nextTab++}` }))
 const routineRuns = mock(async () => routines)
 const ops: RoveOps = {
@@ -70,6 +71,7 @@ const ops: RoveOps = {
   markConnector,
   newConversation,
   taskRunning: async () => agentRunning,
+  agentStatus: async () => currentAgentStatus ?? { state: agentRunning ? "running" : "idle" },
 }
 
 function start(onUnbound?: () => void): WeixinBridge {
@@ -105,6 +107,7 @@ beforeEach(async () => {
   for (const fn of [status, send, add, openAgentTask, markConnector, newConversation, routineRuns]) fn.mockClear()
   nextTab = 1
   agentRunning = false
+  currentAgentStatus = null
 })
 
 afterEach(async () => {
@@ -333,6 +336,73 @@ it("releases the daemon's keep-alive when the binding is removed", async () => {
   store.clearAccount()
   await waitFor(() => expect(onUnbound).toHaveBeenCalledTimes(1))
   expect(b.isBound()).toBe(false)
+})
+
+describe("shutdown and agent failure fallbacks", () => {
+  it("aborts an in-flight long poll on stop and never advances syncBuf or drops the message", async () => {
+    const state: { signal: AbortSignal | null; resolve: ((res: Response) => void) | null } = {
+      signal: null,
+      resolve: null,
+    }
+    const customFetch = (_url: string, init: RequestInit) =>
+      new Promise<Response>((resolve, reject) => {
+        state.signal = init.signal ?? null
+        state.resolve = resolve
+        init.signal?.addEventListener("abort", () => reject(new DOMException("aborted", "AbortError")))
+      })
+    bridge = startWeixinBridge({
+      store,
+      ops,
+      fetch: customFetch,
+      log: (_event, message) => logs.push(message),
+      notifyTickMs: 60_000,
+      pollTimeoutMs: 30_000,
+      now: () => clock,
+    })
+    await waitFor(() => expect(state.signal).not.toBeNull())
+    bridge.stop()
+    expect(state.signal?.aborted).toBe(true)
+    state.resolve?.(
+      new Response(
+        JSON.stringify({
+          ret: 0,
+          get_updates_buf: "buf-dropped",
+          msgs: [
+            { message_id: "m-late", from_user_id: FAKE_OWNER, item_list: [{ type: 1, text_item: { text: "hi" } }] },
+          ],
+        }),
+      ),
+    )
+    await Bun.sleep(40)
+    expect(newConversation).not.toHaveBeenCalled()
+    expect(store.readState(FAKE_BOT_ID).syncBuf).toBe("")
+  })
+
+  it("tells the owner instead of staying silent when the agent dies or hits its usage limit mid-turn", async () => {
+    start()
+    currentAgentStatus = { state: "dead", at: clock }
+    fake.deliver({ from: FAKE_OWNER, text: "帮我看一下", id: "m-die" })
+    const [deadNotice] = await fake.waitForSends(1)
+    expect(deadNotice?.text).toContain("stopped before replying")
+    expect(logs.some((line) => line.includes("inbound from"))).toBe(true)
+
+    currentAgentStatus = { state: "rate_limited", at: clock + 1, detail: "resets at 18:00" }
+    fake.deliver({ from: FAKE_OWNER, text: "再来一次", id: "m-quota" })
+    const sends = await fake.waitForSends(2)
+    expect(sends[1]?.text).toContain("usage limit")
+    expect(sends[1]?.text).toContain("resets at 18:00")
+  })
+
+  it("stays quiet when the agent already sent a WeChat reply before exiting", async () => {
+    start()
+    agentRunning = true
+    fake.deliver({ from: FAKE_OWNER, text: "做完了告诉我", id: "m-ok" })
+    await waitFor(() => expect(newConversation).toHaveBeenCalledTimes(1))
+    store.recordOutbound(FAKE_OWNER, clock + 1)
+    currentAgentStatus = { state: "dead", at: clock + 2 }
+    await Bun.sleep(100)
+    expect(fake.sends).toEqual([])
+  })
 })
 
 function fail(): never {

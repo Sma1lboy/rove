@@ -254,6 +254,7 @@ async function send(store: WeixinStore, args: readonly string[]): Promise<void> 
       fail(`${basename(path)} not sent: ${reason}`)
     }
   }
+  store.recordOutbound(to, Date.now())
   process.stdout.write("Sent.\n")
 }
 

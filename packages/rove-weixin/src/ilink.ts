@@ -96,8 +96,16 @@ export function isDirectUserMessage(message: IlinkMessage): boolean {
   return !message.room_id && !message.chat_room_id && message.message_type !== MSG_TYPE_BOT
 }
 
-async function requestJson<T>(fetchFn: FetchFn, url: string, init: RequestInit, timeoutMs: number): Promise<T> {
-  const res = await fetchFn(url, { ...init, signal: AbortSignal.timeout(timeoutMs) })
+async function requestJson<T>(
+  fetchFn: FetchFn,
+  url: string,
+  init: RequestInit,
+  timeoutMs: number,
+  signal?: AbortSignal,
+): Promise<T> {
+  const timeout = AbortSignal.timeout(timeoutMs)
+  const combined = signal ? AbortSignal.any([timeout, signal]) : timeout
+  const res = await fetchFn(url, { ...init, signal: combined })
   const raw = await res.text()
   if (!res.ok) throw new Error(`iLink HTTP ${res.status}`)
   return JSON.parse(raw) as T
@@ -187,7 +195,12 @@ export class IlinkClient {
     readonly fetchFn: FetchFn = fetch,
   ) {}
 
-  private post<T>(endpoint: string, payload: Record<string, unknown>, timeoutMs: number): Promise<T> {
+  private post<T>(
+    endpoint: string,
+    payload: Record<string, unknown>,
+    timeoutMs: number,
+    signal?: AbortSignal,
+  ): Promise<T> {
     const body = JSON.stringify({ ...payload, base_info: { channel_version: CHANNEL_VERSION } })
     return requestJson<T>(
       this.fetchFn,
@@ -204,13 +217,19 @@ export class IlinkClient {
         body,
       },
       timeoutMs,
+      signal,
     )
   }
 
-  async getUpdates(syncBuf: string, timeoutMs: number = LONG_POLL_TIMEOUT_MS): Promise<UpdatesResponse> {
+  async getUpdates(
+    syncBuf: string,
+    timeoutMs: number = LONG_POLL_TIMEOUT_MS,
+    signal?: AbortSignal,
+  ): Promise<UpdatesResponse> {
     try {
-      return await this.post<UpdatesResponse>("ilink/bot/getupdates", { get_updates_buf: syncBuf }, timeoutMs)
+      return await this.post<UpdatesResponse>("ilink/bot/getupdates", { get_updates_buf: syncBuf }, timeoutMs, signal)
     } catch (err) {
+      if (signal?.aborted) throw err
       if (isTimeout(err)) return { ret: 0, msgs: [], get_updates_buf: syncBuf }
       throw err
     }
