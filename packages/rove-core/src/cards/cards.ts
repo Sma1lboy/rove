@@ -186,6 +186,19 @@ rove.compute((v) => {
 })
 </script>`
 
+export type LocationCard = { readonly reason: string }
+
+const LOCATION_NOTE =
+  "Sharing a location needs Rove's web page or app. Open this chat there and choose Allow or Don't allow."
+
+function readLocation(raw: unknown): LocationCard | null {
+  return isObject(raw) ? { reason: str(raw.reason) } : null
+}
+
+function locationText(card: LocationCard, note = LOCATION_NOTE): string {
+  return card.reason ? `${card.reason}\n\n${note}` : note
+}
+
 type CardSpec<T> = {
   readonly use: string
   readonly fields: readonly string[]
@@ -270,6 +283,19 @@ export const CARDS = {
     read: readWidget,
     text: widgetText,
   } satisfies CardSpec<WidgetCard>,
+  location: {
+    use: "Asking the owner where they are right now: the owner sees a card with Allow and Don't allow, and you learn nothing until they press one. This card is the only way to get their location; you cannot read it yourself. Ask only when the answer really depends on where they are (something nearby, the weather, their time zone, getting somewhere) and this conversation has not already told you. Never ask just in case.",
+    fields: [
+      "`reason`: one short sentence, in the owner's language, saying what you will use it for.",
+      "End your turn after the card. The answer arrives as the owner's next message: latitude, longitude, accuracy and time zone, or a line saying it was not shared. That message is all you get; nothing is stored.",
+      "With a location: answer what they asked, then add one or two suggestions that fit the place. Look up places or weather with the tools you already have.",
+      "Without one: carry on as someone who does not know where they are, and do not ask again in this conversation unless they bring it up.",
+      "Outside this chat (a connector such as Lark or WeChat, or a terminal) the card cannot be pressed. Say in one line that sharing a location needs Rove's web page or app, and continue without it.",
+    ],
+    example: { reason: "To find coffee shops within walking distance of you." },
+    read: readLocation,
+    text: locationText,
+  } satisfies CardSpec<LocationCard>,
 } as const
 
 export type CardKind = keyof typeof CARDS
@@ -278,6 +304,7 @@ export type CardData =
   | { readonly kind: "steps"; readonly card: StepsCard }
   | { readonly kind: "draft"; readonly card: DraftCard }
   | { readonly kind: "widget"; readonly card: WidgetCard }
+  | { readonly kind: "location"; readonly card: LocationCard }
 
 export const CARD_KINDS = Object.keys(CARDS) as CardKind[]
 
@@ -320,25 +347,27 @@ export function cardProblem(kind: CardKind, body: string): CardProblem {
     return { why: "json" }
   }
   if (typeof raw !== "object" || raw === null || Array.isArray(raw)) return { why: "json" }
+  if (kind === "location") return { why: "json" }
   const field = NEEDS[kind]
   const list = (raw as Record<string, unknown>)[field]
   return { why: Array.isArray(list) && list.length > 0 ? "unusable" : "missing", field }
 }
 
-export function cardText(data: CardData): string {
+export function cardText(data: CardData, locationNote?: string): string {
   if (data.kind === "chart") return chartText(data.card)
   if (data.kind === "steps") return stepsText(data.card)
   if (data.kind === "widget") return widgetText(data.card)
+  if (data.kind === "location") return locationText(data.card, locationNote)
   return draftText(data.card)
 }
 
 const FENCED = new RegExp(`^(\`{3,})(${CARD_FENCE}[\\w-]+)[ \\t]*\\n([\\s\\S]*?)\\n\\1[ \\t]*$`, "gm")
 
-export function cardsAsText(markdown: string): string {
+export function cardsAsText(markdown: string, locationNote?: string): string {
   return markdown.replace(FENCED, (whole, _ticks: string, lang: string, body: string) => {
     const kind = cardKind(lang)
     const data = kind ? readCard(kind, body) : null
-    return data ? cardText(data) : whole
+    return data ? cardText(data, locationNote) : whole
   })
 }
 

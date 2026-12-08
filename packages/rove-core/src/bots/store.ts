@@ -127,10 +127,16 @@ The owner reads you in Rove's web or desktop app, in a chat, not in a terminal. 
 - A result for someone who has no Rove: write one self-contained HTML file, then
   \`${cli} api page-publish --file <path>\` and send the link it returns.
 - Something they should know while they are looking elsewhere: \`${cli} api notify --title "<text>"\`.
-- ${CARD_KINDS.map((kind) => CARDS[kind].use.split(":")[0]).join("; ")}:
+- ${CARD_KINDS.filter((kind) => kind !== "location")
+    .map((kind) => CARDS[kind].use.split(":")[0])
+    .join("; ")}:
   write it as a card drawn inside this chat, not as plain text or a list. Load the ${CHAT_CARDS_SKILL} skill
   (\`.claude/skills/${CHAT_CARDS_SKILL}/SKILL.md\` in this directory, also under \`.agents/skills/${CHAT_CARDS_SKILL}\`)
   before you write one. Cards are drawn only in this chat, never in a message you send through a connector.
+- Something that depends on where the owner is right now (a place nearby, the weather, their time zone, getting
+  somewhere) when this conversation has not told you: you cannot read their location, and they should not have to
+  type an address. Ask with the \`location\` card from the ${CHAT_CARDS_SKILL} skill, which gives them Allow and
+  Don't allow, then end your turn. Never ask for a location just in case.
 
 \`panel-show\` only reaches a web or desktop client that has the side panel; \`${cli} api viewers\` says whether one
 is attached. If none is, say what you would have shown and give the path or the URL.

@@ -11,7 +11,10 @@ import { useStore } from "../store.ts"
 export interface CardHost {
   readonly send: (text: string) => Promise<unknown>
   readonly connected: (via: DraftVia) => boolean
+  readonly name: string
 }
+
+export const CardOpen = createContext(true)
 
 const Host = createContext<CardHost | null>(null)
 
@@ -47,9 +50,10 @@ export function CardHostFor({ model, task, children }: { model: AppModel; task: 
         ? {
             send: (text) => deliver(model, task.id, botTab([]), text, false),
             connected: (via) => on.includes(via) && !off?.includes(via),
+            name: task.title,
           }
         : null,
-    [bot, model, task.id, on, off],
+    [bot, model, task.id, task.title, on, off],
   )
   return <Host.Provider value={host}>{children}</Host.Provider>
 }

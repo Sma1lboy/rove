@@ -1,4 +1,5 @@
 import { cardsAsText } from "@sma1lboy/rove-core/cards/cards.ts"
+import { t } from "./i18n/index.ts"
 export interface ReadReply {
   readonly source?: "history" | "terminal"
   readonly history?: {
@@ -378,5 +379,5 @@ export function entryMarkdown(entry: Entry, failed: ReadonlySet<string>): string
 
 export function entryCopyText(entry: Entry, failed: ReadonlySet<string>): string {
   if (entry.text === "") return entryMarkdown(entry, failed)
-  return entry.role === "assistant" ? cardsAsText(entry.text) : entry.text
+  return entry.role === "assistant" ? cardsAsText(entry.text, t("transcript.cardLocationElsewhere")) : entry.text
 }
