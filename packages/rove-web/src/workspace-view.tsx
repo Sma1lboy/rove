@@ -232,7 +232,7 @@ export function Workspace({ model, narrow }: { model: AppModel; narrow: boolean 
               <RemoteNotice host={remoteTask.machine.label} onMachines={() => openMachines(model)} />
             </div>
           )}
-          {task && tabsKnown && tabs.length === 0 && !panelOn && task.connector !== "inbox" && noTabs(task)}
+          {task && tabsKnown && tabs.length === 0 && !panelOn && !chatOn && task.connector !== "inbox" && noTabs(task)}
           {task && tabsKnown && tabs.length === 0 && !panelOn && task.connector === "inbox" && (
             <Suspense fallback={null}>
               <ExternalMessage model={model} taskId={task.id} stamp={task.title} fallback={noTabs(task)} />
@@ -267,7 +267,16 @@ export function Workspace({ model, narrow }: { model: AppModel; narrow: boolean 
                   active
                   footer={
                     composerTab ? (
-                      <TermComposer model={model} taskId={task.id} tabId={composerTab} inPackage={{}} faint chat />
+                      <TermComposer
+                        key={composerTab}
+                        model={model}
+                        taskId={task.id}
+                        tabId={composerTab}
+                        inPackage={{}}
+                        faint
+                        chat
+                        lead
+                      />
                     ) : (
                       <span />
                     )

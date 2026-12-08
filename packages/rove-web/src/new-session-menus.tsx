@@ -2,6 +2,7 @@ import { type Placement, autoUpdate, computePosition, flip, offset, shift } from
 import { Fragment, type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react"
 import { createPortal } from "react-dom"
 import { t } from "./i18n/index.ts"
+import { composing } from "./ime.ts"
 import { useNarrow } from "./layout.ts"
 import { type Choice, digitRow } from "./new-session.ts"
 import { hideTip } from "./tooltip.ts"
@@ -273,7 +274,7 @@ export function SearchList(props: {
           props.onQuery(e.target.value)
         }}
         onKeyDown={(e) => {
-          if (e.nativeEvent.isComposing) return
+          if (composing(e)) return
           if (e.key === "ArrowDown" || e.key === "ArrowUp") {
             e.preventDefault()
             setCursor(Math.max(0, Math.min(all.length - 1, at + (e.key === "ArrowDown" ? 1 : -1))))
@@ -386,7 +387,7 @@ export function ChoiceMenu(props: {
       tabIndex={-1}
       className={MENU}
       onKeyDown={(e) => {
-        if (e.ctrlKey || e.metaKey || e.altKey || e.nativeEvent.isComposing) return
+        if (e.ctrlKey || e.metaKey || e.altKey || composing(e)) return
         if (e.key === "ArrowDown" || e.key === "ArrowUp") {
           e.preventDefault()
           setCursor(Math.max(0, Math.min(props.options.length - 1, cursor + (e.key === "ArrowDown" ? 1 : -1))))

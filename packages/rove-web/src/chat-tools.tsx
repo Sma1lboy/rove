@@ -14,6 +14,7 @@ import {
 import { everyVisible } from "./every-visible.ts"
 import { headlessLive, liveKey, modeName, nextMode } from "./headless-live.ts"
 import { t } from "./i18n/index.ts"
+import { composing } from "./ime.ts"
 import type { AppModel } from "./model.ts"
 import { screenFacts } from "./screen-chat.ts"
 import { useStore } from "./store.ts"
@@ -263,7 +264,7 @@ export function useChatPicker(o: {
     })
   }
   const onKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>): boolean => {
-    if (!open || e.nativeEvent.isComposing) return false
+    if (!open || composing(e)) return false
     if (e.key === "Escape") {
       e.preventDefault()
       e.stopPropagation()

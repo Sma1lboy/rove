@@ -31,7 +31,7 @@ Engines without effort support ignore this setting.
 
 Models pass verbatim in each engine's spelling (Claude alias or id, Codex slug, Pi/OMP pattern or `provider/id`). Run `rove api engine-list` to see suggested models per engine.
 
-Set a model with `rove api add --command ENGINE --model MODEL`, **Change engine** / New session, or `rove api update --task-id ID --model MODEL`. `add --model` requires an explicit `--command` or `--agents` (`MISSING_FLAG` without one) so a model pin never lands on the repo default engine. Engines with no model flag reject `--model` up front (`BAD_MODEL`). Switching a session to a different engine clears its pinned model and effort.
+Set a model with `rove api add --model MODEL`, **Change engine** / New session, or `rove api update --task-id ID --model MODEL`. Engines with no model flag reject `--model` up front (`BAD_MODEL`). Switching a session to a different engine clears its pinned model and effort.
 
 ## Auto routing
 

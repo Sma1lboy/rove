@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react"
+import { composing } from "./ime.ts"
 import { INPUT, SUGGEST_LIST, suggestRowClass } from "./ui/text.ts"
 
 export interface Suggestion {
@@ -38,7 +39,7 @@ export function SuggestField(props: {
   }, [at, props.items])
 
   const key = (e: React.KeyboardEvent<HTMLInputElement>) => {
-    if (e.nativeEvent.isComposing) return
+    if (composing(e)) return
     if (e.key === "ArrowDown" || e.key === "ArrowUp") {
       if (!shown) return
       e.preventDefault()

@@ -17,6 +17,7 @@ import { ConfirmDialog } from "./dialogs.tsx"
 import { GateAsks } from "./gate-asks.tsx"
 import { doing } from "./headless-live.ts"
 import { t, useLocale } from "./i18n/index.ts"
+import { composing } from "./ime.ts"
 import { openConnectors } from "./layout.ts"
 import type { AppModel } from "./model.ts"
 import { deliver } from "./outbox.tsx"
@@ -200,7 +201,7 @@ function BotFile(props: { model: AppModel; taskId: string; name: string; text: s
             onChange={(e) => setAsk(e.target.value)}
             onKeyDown={(e) => {
               if (e.key === "Escape") setAsk(null)
-              if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+              if (e.key === "Enter" && !e.shiftKey && !composing(e)) {
                 e.preventDefault()
                 send()
               }

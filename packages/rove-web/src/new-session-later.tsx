@@ -1,6 +1,7 @@
 import { displayWidth } from "@sma1lboy/rove-core/lib/display-width.ts"
 import { useState } from "react"
 import { t } from "./i18n/index.ts"
+import { composing } from "./ime.ts"
 import { parseStartAt } from "./schedule-start.ts"
 import { Button } from "./ui/button.tsx"
 import * as C from "./ui/composer.ts"
@@ -37,7 +38,7 @@ export function LaterField(props: {
             e.stopPropagation()
             return props.onBack()
           }
-          if (e.key !== "Enter" || e.nativeEvent.isComposing) return
+          if (e.key !== "Enter" || composing(e)) return
           e.preventDefault()
           e.stopPropagation()
           submit()

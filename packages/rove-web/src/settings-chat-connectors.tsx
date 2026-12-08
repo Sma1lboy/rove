@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react"
 import { t } from "./i18n/index.ts"
+import { composing } from "./ime.ts"
 import { useNarrow } from "./layout.ts"
 import type { AppModel } from "./model.ts"
 import { lastReply, requestRemembered } from "./remembered.ts"
@@ -87,7 +88,7 @@ function InlineEdit(props: {
       spellCheck={false}
       onChange={(e) => setValue(e.target.value)}
       onKeyDown={(e) => {
-        if (e.nativeEvent.isComposing) return
+        if (composing(e)) return
         if (e.key === "Enter") {
           props.onCommit(value)
           props.onDone()

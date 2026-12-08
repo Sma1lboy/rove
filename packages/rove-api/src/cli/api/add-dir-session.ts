@@ -5,17 +5,9 @@ import { deriveTitleFromPrompt } from "@sma1lboy/rove-core/orchestrator/title.ts
 import type { VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
 import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/protocol"
 import { applyPostCreateFlags, deliverArmed, persistPrompt } from "./add-delivery.ts"
-import {
-  effortFor,
-  engineChoice,
-  foreignModelWarnings,
-  launchedEngine,
-  modelFor,
-  profileFor,
-} from "./add-engine-fields.ts"
+import { effortFor, engineChoice, launchedEngine, modelFor, profileFor } from "./add-engine-fields.ts"
 import { withPeerProvenance } from "./dispatcher.ts"
 import { daemonOf } from "./handler-helpers.ts"
-import { taskEngine } from "./handlers-engines.ts"
 import { ApiError, type VerbContext, helpStep } from "./types.ts"
 
 const NEEDS_GIT = [
@@ -92,28 +84,14 @@ export async function startDirSession(
     ...(opened.profile ? { profile: opened.profile } : {}),
     repo: opened.repo,
   }
-  const warnings = foreignModelWarnings([taskEngine(opened)], opened.model)
-  const warned = warnings.length > 0 ? { warnings } : {}
   if (!prompt) {
     const tab = await ctx.runtime.openTab(daemon, target, "engine")
-    return {
-      taskId,
-      task: opened,
-      engine: launchedEngine(opened),
-      ...where,
-      started: true,
-      tabId: tab.tab.id,
-      ...warned,
-    }
+    return { taskId, task: opened, engine: launchedEngine(opened), ...where, started: true, tabId: tab.tab.id }
   }
   const brief = args.bool("no-dispatcher") === true ? prompt : await withPeerProvenance(daemon, taskId, prompt)
   const delivered = await deliverArmed(ctx, daemon, taskId, { ...target, newTask: true }, brief)
   if (!delivered.delivered) {
-    throw new ApiError(`task ${taskId} created but the prompt was not delivered`, "NOT_DELIVERED", {
-      taskId,
-      ...where,
-      ...warned,
-    })
+    throw new ApiError(`task ${taskId} created but the prompt was not delivered`, "NOT_DELIVERED", { taskId, ...where })
   }
   await persistPrompt(daemon, taskId, prompt)
   const task = (await daemon.request<{ task: SerializedTask }>("task.get", { taskId })).task
@@ -126,7 +104,6 @@ export async function startDirSession(
     engineReady: delivered.engineReady,
     session: delivered.session,
     delivered: delivered.delivered,
-    ...warned,
   }
 }
 

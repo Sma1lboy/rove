@@ -1,0 +1,125 @@
+import { afterAll, beforeEach, describe, expect, test } from "bun:test"
+import { renderToStaticMarkup } from "react-dom/server"
+import { pastesFiles } from "../src/attachments.tsx"
+import { composerTakesFocus, typingGoesToComposer } from "../src/esc-interrupt.ts"
+import { composing } from "../src/ime.ts"
+import type { AppModel } from "../src/model.ts"
+import { usePromptField } from "../src/prompt-field.ts"
+import { createStore } from "../src/store.ts"
+import { TermComposer } from "../src/term-composer.tsx"
+import { draftKey, getDraft, leftAfterSend, restoreDrafts, setDraft } from "../src/term-drafts.ts"
+
+const before = globalThis.sessionStorage
+const kept = new Map<string, string>()
+beforeEach(() => {
+  kept.clear()
+  Object.assign(globalThis, {
+    sessionStorage: {
+      getItem: (key: string) => kept.get(key) ?? null,
+      setItem: (key: string, value: string) => void kept.set(key, value),
+    },
+  })
+  restoreDrafts()
+})
+afterAll(() => void Object.assign(globalThis, { sessionStorage: before }))
+
+const press = (key: string, more: Partial<Parameters<typeof typingGoesToComposer>[0]> = {}) => ({
+  key,
+  ctrlKey: false,
+  metaKey: false,
+  altKey: false,
+  shiftKey: false,
+  isComposing: false,
+  defaultPrevented: false,
+  ...more,
+})
+
+describe("Enter while an input method is composing", () => {
+  test("Safari's confirming Enter (keyCode 229, isComposing already false) does not send", () => {
+    let sent = 0
+    const field = usePromptField({ onChange: () => {}, onEnter: () => sent++ })
+    const enter = (keyCode: number, isComposing: boolean) =>
+      field.onKeyDown({
+        key: "Enter",
+        keyCode,
+        shiftKey: false,
+        nativeEvent: { isComposing },
+        preventDefault: () => {},
+      } as never)
+    enter(229, false)
+    enter(13, true)
+    expect(sent).toBe(0)
+    enter(13, false)
+    expect(sent).toBe(1)
+    expect(composing({ keyCode: 229, nativeEvent: { isComposing: false } })).toBe(true)
+  })
+})
+
+describe("where typing goes on a chat page", () => {
+  test("a chat that opens takes the caret from the session list, but not from a field, a terminal, a dialog or a touch screen", () => {
+    const scene = { overlay: false, touch: false }
+    expect(composerTakesFocus("pane", scene)).toBe(true)
+    expect(composerTakesFocus("none", scene)).toBe(true)
+    expect(composerTakesFocus("field", scene)).toBe(false)
+    expect(composerTakesFocus("terminal", scene)).toBe(false)
+    expect(composerTakesFocus("pane", { overlay: true, touch: false })).toBe(false)
+    expect(composerTakesFocus("pane", { overlay: false, touch: true })).toBe(false)
+  })
+  test("a letter typed with nothing focused goes to the message box; shortcuts and the session list keep theirs", () => {
+    expect(typingGoesToComposer(press("h"), "none", false)).toBe(true)
+    expect(typingGoesToComposer(press("你"), "none", false)).toBe(true)
+    expect(typingGoesToComposer(press("j"), "pane", false)).toBe(false)
+    expect(typingGoesToComposer(press("c", { metaKey: true }), "none", false)).toBe(false)
+    expect(typingGoesToComposer(press("Escape"), "none", false)).toBe(false)
+    expect(typingGoesToComposer(press(" "), "none", false)).toBe(false)
+    expect(typingGoesToComposer(press("h"), "none", true)).toBe(false)
+  })
+})
+
+describe("the chat message box while a message is on its way", () => {
+  test("words typed after the sent ones stay in the box", () => {
+    expect(leftAfterSend("hello and more", "hello")).toBe(" and more")
+    expect(leftAfterSend("hello", "hello")).toBe("")
+    expect(leftAfterSend("rewritten", "hello")).toBe("")
+  })
+})
+
+describe("a draft survives leaving", () => {
+  test("typed text is back after a page reload, per session, and a sent one is not", () => {
+    const a = draftKey("T1", "tab-1")
+    const b = draftKey("T2", "tab-1")
+    setDraft(a, "half a thought")
+    setDraft(b, "other session")
+    setDraft(b, "")
+    restoreDrafts()
+    expect(getDraft(a)).toBe("half a thought")
+    expect(getDraft(b)).toBe("")
+  })
+  test("pictures attached in a chat are back when you return to it, and only there", () => {
+    const shot = { id: "1", name: "shot.png", size: 640, mime: "image/png", path: "/tmp/shot.png", kind: "image" }
+    kept.set(`rove.web.attach.${draftKey("T1", "tab-1")}`, JSON.stringify([shot]))
+    const model = {
+      tasks: createStore({ tasks: [{ id: "T1" }, { id: "T2" }], gates: [] }),
+      client: { on: () => () => {}, request: async () => ({}) },
+    } as unknown as AppModel
+    const chat = (taskId: string) =>
+      renderToStaticMarkup(<TermComposer model={model} taskId={taskId} tabId="tab-1" inPackage={{}} chat />)
+    expect(chat("T1")).toContain("shot.png")
+    expect(chat("T2")).not.toContain("shot.png")
+  })
+})
+
+describe("pasting into the message box", () => {
+  const image = [{ type: "image/png" }]
+  test("a copy from a spreadsheet or document pastes its text, not the picture of it", () => {
+    expect(pastesFiles(["text/plain", "text/html", "Files"], "A1\tB1", image)).toBe(false)
+    expect(pastesFiles(["text/plain", "text/rtf", "Files"], "a paragraph", image)).toBe(false)
+  })
+  test("a screenshot, a copied image and a copied file still attach", () => {
+    expect(pastesFiles(["Files"], "", image)).toBe(true)
+    expect(pastesFiles(["text/html", "Files"], "", image)).toBe(true)
+    expect(pastesFiles(["text/plain", "Files"], "shot.png", image)).toBe(true)
+    expect(pastesFiles(["text/plain", "text/html", "Files"], "report", [{ type: "application/pdf" }])).toBe(true)
+    expect(pastesFiles(["text/plain"], "just text", [])).toBe(false)
+  })
+})

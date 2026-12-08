@@ -3,6 +3,7 @@ import { type ClipboardEvent, type DragEvent, type KeyboardEvent, useEffect, use
 import { primaryModifier } from "./desktop-browser.ts"
 import { errorText } from "./dialogs.tsx"
 import { t } from "./i18n/index.ts"
+import { composing } from "./ime.ts"
 import { MAX_ATTACHMENT_BYTES, putAttachment, withImagePlaceholders } from "./kanban-attach.ts"
 import { PLACEMENTS, type Placement } from "./kanban-start.ts"
 import { deviceHint, isTouch } from "./key-hints.ts"
@@ -263,7 +264,7 @@ export function IssueDrawer(props: {
               value={title}
               onChange={(e) => setTitle(e.target.value.replace(/[\r\n]+/g, " "))}
               onKeyDown={(e) => {
-                if (e.key === "Enter" && !e.ctrlKey && !e.metaKey && !e.nativeEvent.isComposing) {
+                if (e.key === "Enter" && !e.ctrlKey && !e.metaKey && !composing(e)) {
                   e.preventDefault()
                   refs.current.description?.focus()
                 }

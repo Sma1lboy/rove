@@ -3,14 +3,17 @@ import { flushSync } from "react-dom"
 import { AttachPicker, AttachmentThumbs, useAttachments, useFileDrop, withRefs } from "./attachments.tsx"
 import type { BridgeClient } from "./bridge.ts"
 import { EngineChips, ModeChip, QueueList, reclaimStopped, useChatPicker, useQueue } from "./chat-tools.tsx"
+import { composerTakesFocus, focusOwner, overlayOpen, typingGoesToComposer } from "./esc-interrupt.ts"
 import { GateAsks } from "./gate-asks.tsx"
 import { headlessLive, liveKey } from "./headless-live.ts"
 import { t } from "./i18n/index.ts"
+import { composing } from "./ime.ts"
+import { isTouch } from "./key-hints.ts"
 import type { AppModel } from "./model.ts"
 import { OutboxWaiting, type SendReply, deliver, sendError } from "./outbox.tsx"
 import { usePromptField } from "./prompt-field.ts"
 import { createStore, useStore } from "./store.ts"
-import { draftKey, getDraft, setDraft, subscribeDrafts } from "./term-drafts.ts"
+import { draftKey, getDraft, leftAfterSend, setDraft, subscribeDrafts } from "./term-drafts.ts"
 import { toast } from "./ui.ts"
 import { Button } from "./ui/button.tsx"
 import { GATE_STACK, SendOrStop, chatMic, chatTool } from "./ui/chat-composer.tsx"
@@ -63,6 +66,7 @@ export function TermComposer({
   inPackage,
   faint,
   chat = false,
+  lead = false,
 }: {
   model: AppModel
   taskId: string
@@ -70,12 +74,14 @@ export function TermComposer({
   inPackage?: { readonly placeholder?: string; readonly sendLabel?: string }
   faint?: boolean
   chat?: boolean
+  lead?: boolean
 }) {
   const payload = useStore(model.tasks)
   const task = payload?.tasks.find((row) => row.id === taskId)
   const local = task !== undefined
   const key = draftKey(taskId, tabId)
-  const text = useSyncExternalStore(subscribeDrafts, () => getDraft(key))
+  const readDraft = () => getDraft(key)
+  const text = useSyncExternalStore(subscribeDrafts, readDraft, readDraft)
   const [busy, setBusy] = useState(false)
   const [stopping, setStopping] = useState(false)
   const turn = task?.tabStatus?.[tabId]?.kind
@@ -84,10 +90,22 @@ export function TermComposer({
   const { attachments, attach, remove, ready, clear } = useAttachments(
     model,
     (message) => toast(message, "error"),
-    undefined,
+    chat ? `rove.web.attach.${key}` : undefined,
     taskId,
   )
   const field = useRef<HTMLTextAreaElement>(null)
+  const preparing = useRef(false)
+  useEffect(() => {
+    if (!lead || !local) return
+    const owner = () => focusOwner(document.activeElement instanceof HTMLElement ? document.activeElement : null)
+    const focus = () => field.current?.focus({ preventScroll: true })
+    if (composerTakesFocus(owner(), { overlay: overlayOpen(), touch: isTouch() })) focus()
+    const onKey = (e: KeyboardEvent) => {
+      if (typingGoesToComposer(e, owner(), overlayOpen())) focus()
+    }
+    window.addEventListener("keydown", onKey)
+    return () => window.removeEventListener("keydown", onKey)
+  }, [lead, local])
   const hosted = useVoiceHosted(model.client)
   const [typing, setTyping] = useState(false)
   const prompt = usePromptField({ onChange: (next) => setDraft(key, next), onEnter: () => void send() })
@@ -121,23 +139,30 @@ export function TermComposer({
     heard.current = null
   }
   const send = async (draft = text, hold = false): Promise<boolean> => {
+    if (preparing.current || (draft.trim() === "" && attachments.length === 0)) return false
     const ahead = chat === true && !hold
     const wipe = (): void => {
-      setDraft(key, "")
+      setDraft(key, chat ? leftAfterSend(getDraft(key), draft) : "")
       clear()
     }
     let prompt = ""
     const undo = (): void => {
       if (hold && chat) setDraft(key, getDraft(key).trim() ? `${prompt}\n${getDraft(key)}` : prompt)
     }
+    preparing.current = true
     setBusy(true)
     try {
-      prompt = withRefs(draft.trim(), await ready()).trim()
+      try {
+        prompt = withRefs(draft.trim(), await ready()).trim()
+      } finally {
+        preparing.current = false
+      }
       if (!prompt) return false
       const going = ahead
         ? deliver(model, taskId, tabId, prompt, running)
         : model.client.request<SendReply>("tab.send", { taskId, tabId, prompt, ...(hold ? { queue: true } : {}) })
       if (chat) wipe()
+      if (ahead) setBusy(false)
       const res = await going
       if (res.queued) toast(t("chatbar.queuedToast"))
       else if (!res.delivered) {
@@ -302,7 +327,7 @@ export function TermComposer({
       onSelect={(e) => picker.track(e.currentTarget)}
       onKeyDown={(e) => {
         if (picker.onKeyDown(e)) return
-        if (chat && e.key === "Enter" && (e.metaKey || e.ctrlKey) && !e.nativeEvent.isComposing) {
+        if (chat && e.key === "Enter" && (e.metaKey || e.ctrlKey) && !composing(e)) {
           e.preventDefault()
           void send(text, true)
         } else prompt.onKeyDown(e)

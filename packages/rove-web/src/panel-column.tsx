@@ -77,7 +77,9 @@ function ChatComposer({ model, taskId }: { model: AppModel; taskId: string }) {
   const engineTab = useEngineTab(model, taskId)
   const bot = isBot(useStore(model.tasks)?.tasks.find((row) => row.id === taskId))
   const tabId = engineTab ?? (bot ? botTab([]) : undefined)
-  return tabId ? <TermComposer model={model} taskId={taskId} tabId={tabId} inPackage={{}} chat /> : null
+  return tabId ? (
+    <TermComposer key={`${taskId}/${tabId}`} model={model} taskId={taskId} tabId={tabId} inPackage={{}} chat />
+  ) : null
 }
 
 export function ColumnHead({ taskId, column, narrow }: { taskId: string; column: Column; narrow: boolean }) {

@@ -5,6 +5,7 @@ import type { TaskRow } from "rove-bridge/protocol"
 import { type Surface, type WebCommand, allCommands, appliesOn, currentSurface } from "./commands.ts"
 import { DialogShell } from "./dialogs.tsx"
 import { t, useLocale } from "./i18n/index.ts"
+import { composing } from "./ime.ts"
 import { actionDesc, helpText } from "./keymap-text.ts"
 import { enterWorkspace, openPage } from "./layout.ts"
 import { openMachines } from "./machines-dialog.tsx"
@@ -159,7 +160,7 @@ function PaletteDialog({
   }
 
   const onKeyDown = (e: React.KeyboardEvent) => {
-    if (e.nativeEvent.isComposing) return
+    if (composing(e)) return
     if (e.key === "ArrowDown") setSelected(Math.min(entries.length - 1, index + 1))
     else if (e.key === "ArrowUp") setSelected(Math.max(0, index - 1))
     else if (e.key === "Enter") {

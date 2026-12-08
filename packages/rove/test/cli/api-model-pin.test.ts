@@ -1,6 +1,3 @@
-import { mkdtempSync, rmSync } from "node:fs"
-import { tmpdir } from "node:os"
-import { join } from "node:path"
 import { type ApiRuntime, invokeVerb } from "@sma1lboy/rove-api/cli/api-cmd.ts"
 import { afterEach, beforeEach, describe, expect, it } from "vitest"
 import {
@@ -56,97 +53,6 @@ describe("add --model", () => {
       /engine copilot declares no model flag/,
     )
     expect(client.requests).toEqual([])
-  })
-
-  it("refuses --model without --command or --agents so a pin never launches on the repo default", async () => {
-    const client = createClient()
-    const runtime = stubRuntime({ openTab: openedTab, defaultVendor: async () => "antigravity" })
-    await expectApiError(
-      () => invokeVerb("add", ["--repo", "/repo/x", "--model", "claude-opus-5-5", "--start"], { client, runtime }),
-      "MISSING_FLAG",
-      /requires an explicit engine.*antigravity/,
-    )
-    expect(client.requests).toEqual([])
-  })
-
-  it("refuses --model without --command on --count, plain folders, and --workspace-on", async () => {
-    const client = createClient()
-    const runtime: ApiRuntime = {
-      ...stubRuntime({ openTab: openedTab, defaultVendor: async () => "antigravity" }),
-      deliverPrompt: recordingDelivery().deliver,
-    }
-    await expectApiError(
-      () =>
-        invokeVerb("add", ["--repo", "/repo/x", "--count", "2", "--model", "claude-opus-5-5", "--prompt", "go"], {
-          client,
-          runtime,
-        }),
-      "MISSING_FLAG",
-      /requires an explicit engine/,
-    )
-    const dir = mkdtempSync(join(tmpdir(), "rove-plain-model-"))
-    try {
-      await expectApiError(
-        () =>
-          invokeVerb("add", ["--repo", dir, "--model", "claude-opus-5-5", "--start"], {
-            client,
-            runtime: { ...runtime, isUsableRepo: async () => false },
-          }),
-        "MISSING_FLAG",
-        /requires an explicit engine/,
-      )
-    } finally {
-      rmSync(dir, { recursive: true, force: true })
-    }
-    await expectApiError(
-      () =>
-        invokeVerb(
-          "add",
-          ["--workspace-on", "mac", "--repo", "/repo/x", "--model", "claude-opus-5-5", "--prompt", "go"],
-          { client, runtime },
-        ),
-      "MISSING_FLAG",
-      /requires an explicit engine/,
-    )
-    expect(client.requests).toEqual([])
-  })
-
-  it("allows --model with --agents and warns on any mismatched engine in the plan", async () => {
-    const client = new FakeClient({
-      "task.create": (payload) => ({ taskId: "t1", task: taskFixture(payload as Record<string, unknown>) }),
-      "task.setPrompt": () => ({}),
-    })
-    const runtime: ApiRuntime = { ...stubRuntime(), deliverPrompt: recordingDelivery().deliver }
-    const result = await invokeVerb(
-      "add",
-      ["--repo", "/repo/x", "--agents", "claude:1,codex:1", "--model", "gpt-5.5", "--prompt", "go"],
-      { client, runtime },
-    )
-    expect(result).toMatchObject({
-      warnings: [expect.stringContaining("engine claude is unlikely to run model")],
-    })
-  })
-
-  it("warns on a foreign model in a plain folder when --command is explicit", async () => {
-    const dir = mkdtempSync(join(tmpdir(), "rove-plain-warn-"))
-    const client = new FakeClient({
-      "task.openDir": (payload) => ({
-        task: taskFixture({ ...(payload as Record<string, unknown>), kind: "dir", worktreePath: dir }),
-      }),
-      "task.setCommand": () => ({}),
-    })
-    try {
-      const result = await invokeVerb(
-        "add",
-        ["--repo", dir, "--command", "codex", "--model", "claude-opus-5-5", "--start"],
-        { client, runtime: stubRuntime({ openTab: openedTab, isUsableRepo: async () => false }) },
-      )
-      expect(result).toMatchObject({
-        warnings: [expect.stringContaining("engine codex is unlikely to run model")],
-      })
-    } finally {
-      rmSync(dir, { recursive: true, force: true })
-    }
   })
 
   it("refuses a model when any engine in an --agents plan cannot carry it", async () => {

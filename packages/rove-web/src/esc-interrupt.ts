@@ -44,6 +44,18 @@ export function escapeGoesToTerminal(press: EscapePress, owner: FocusOwner, scen
   return owner === "none" || owner === "loose"
 }
 
+export const overlayOpen = (): boolean =>
+  dialog.get() !== null || menu.get() !== null || page.get() !== null || newSession.get() !== null
+
+export function composerTakesFocus(owner: FocusOwner, scene: { overlay: boolean; touch: boolean }): boolean {
+  return !scene.overlay && !scene.touch && owner !== "field" && owner !== "terminal"
+}
+
+export function typingGoesToComposer(press: EscapePress, owner: FocusOwner, overlay: boolean): boolean {
+  if (press.defaultPrevented || press.isComposing || press.ctrlKey || press.metaKey || press.altKey) return false
+  return [...press.key].length === 1 && press.key !== " " && owner === "none" && !overlay
+}
+
 export function useEscapeInterrupt(): void {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -51,8 +63,7 @@ export function useEscapeInterrupt(): void {
       const input = shownTerminalInput()
       const el = document.activeElement
       const owner = focusOwner(el instanceof HTMLElement ? el : null)
-      const overlay = dialog.get() !== null || menu.get() !== null || page.get() !== null || newSession.get() !== null
-      if (!escapeGoesToTerminal(e, owner, { overlay, terminal: input !== null })) return
+      if (!escapeGoesToTerminal(e, owner, { overlay: overlayOpen(), terminal: input !== null })) return
       const stream = input?.closest<HTMLElement>("[data-stream]")?.dataset.stream
       const control = stream ? termFor(stream) : undefined
       if (!input || !control) return
