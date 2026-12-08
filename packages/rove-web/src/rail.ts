@@ -368,12 +368,9 @@ export function railRows(input: RailInput): { rows: NavRow[]; groups: ProjectGro
     projects.push(project)
     for (const part of bucket) projectOf.set(part, project)
   }
-  const labels = new Map(
-    projects.map((project) => [
-      project,
-      project.noProject ? project.label : (connectorLabel(project) ?? mergedLabel(project, projects)),
-    ]),
-  )
+  const fixed = (project: Project): string | null => (project.noProject ? project.label : connectorLabel(project))
+  const byDirectory = projects.filter((project) => fixed(project) === null)
+  const labels = new Map(projects.map((project) => [project, fixed(project) ?? mergedLabel(project, byDirectory)]))
   const labelled = projects.map((project) => ({ ...project, label: labels.get(project) ?? project.label }))
   if (input.sort === "recent") labelled.sort((a, b) => newest(b) - newest(a))
   if (input.sort === "activity") labelled.sort((a, b) => newest(b, activityTime) - newest(a, activityTime))
