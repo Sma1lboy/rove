@@ -131,7 +131,7 @@ export function startWeixinBridge(deps: WeixinBridgeDeps): WeixinBridge {
         },
         isRunning: () => deps.ops.taskRunning(taskId),
         ...(deps.ops.agentStatus ? { status: () => deps.ops.agentStatus!(taskId, tab) } : {}),
-        hasReplied: () => deps.store.lastOutboundAt(to) >= sentAt,
+        hasReplied: () => deps.store.lastOutboundAt(account?.ownerUserId || to) >= sentAt,
         sentAt,
         onBlocked: async (blocked) => {
           const notice = formatAgentBlocked(blocked)

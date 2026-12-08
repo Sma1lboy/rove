@@ -78,4 +78,24 @@ describe("createRoveOps", () => {
       detail: "quota resets 18:00",
     })
   })
+
+  const recordedDeath = {
+    "debug.inspect": { activity: { tabs: { t1: { "tab-1": { state: "dead", at: 1000 } } } } },
+    "task.get": { task: { id: "t1" } },
+    "task.list": { tasks: [] },
+  }
+  const engineTab = (engineAlive: boolean) => async () => ({
+    running: engineAlive,
+    tabs: [{ id: "tab-1", kind: "engine" as const, alive: true, engineAlive }],
+  })
+
+  it("does not call a restarted engine dead while the daemon still holds its earlier death", async () => {
+    const ops = createRoveOps(fakeClient(recordedDeath), { taskTabs: engineTab(true) as never })
+    expect(await ops.agentStatus?.("t1", "tab-1")).toEqual({ state: "idle" })
+  })
+
+  it("still reports the recorded death while no engine runs in the tab", async () => {
+    const ops = createRoveOps(fakeClient(recordedDeath), { taskTabs: engineTab(false) as never })
+    expect(await ops.agentStatus?.("t1", "tab-1")).toEqual({ state: "dead", at: 1000 })
+  })
 })

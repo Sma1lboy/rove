@@ -61,7 +61,8 @@ lines in `tickets.md` in its directory, so a follow-up in the same thread goes
 to the task already working on it.
 
 Each admitted message gets an **OnIt** reaction at once and **DONE** when the
-agent's turn ends. A message Rove could not hand to the agent gets **ERROR**.
+agent's turn ends. If the agent's engine has exited, the message restarts it
+first. A message Rove could not hand to the agent gets **ERROR**.
 
 ```bash
 rove lark tone "简短直接，结论先说"   # how the agent sounds; the next message tells it

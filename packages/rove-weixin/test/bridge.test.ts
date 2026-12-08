@@ -444,6 +444,18 @@ describe("shutdown and agent failure fallbacks", () => {
     await Bun.sleep(100)
     expect(fake.sends).toEqual([])
   })
+
+  it("stays quiet towards an allow-listed sender once the agent has replied to the owner", async () => {
+    store.writeAccount({ ...(store.readAccount() ?? fail()), allow: ["friend@im.wechat"] })
+    start()
+    agentRunning = true
+    fake.deliver({ from: "friend@im.wechat", text: "帮他看一下", id: "m-friend" })
+    await waitFor(() => expect(newConversation).toHaveBeenCalledTimes(1))
+    store.recordOutbound(FAKE_OWNER, clock + 1)
+    currentAgentStatus = { state: "dead", at: clock + 2 }
+    await Bun.sleep(100)
+    expect(fake.sends).toEqual([])
+  })
 })
 
 function fail(): never {
