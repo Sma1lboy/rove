@@ -192,8 +192,10 @@ export const QUOTA_GROUP_HEAD = "flex items-baseline justify-between gap-2 font-
 export const QUOTA_TAG = "font-normal whitespace-nowrap text-subtle"
 export const QUOTA_ACCOUNT = "flex flex-col gap-0.5"
 export const QUOTA_ACCOUNT_HEAD = "flex min-w-0 items-baseline gap-2"
-export const QUOTA_ACCOUNT_NAME = "min-w-0 flex-1 truncate"
+export const QUOTA_ACCOUNT_NAME = "min-w-0 flex-1 truncate p-1 -m-1"
 export const QUOTA_ACCOUNT_LIVE = "text-ink"
+export const quotaMask = (masked: boolean): string =>
+  `transition-[filter,opacity] duration-200 ease-snap motion-reduce:transition-none ${masked ? "blur-[5px] opacity-85 select-none" : ""}`
 const QUOTA_WINDOWS_BASE = "grid items-center gap-x-2 gap-y-0.5 whitespace-nowrap text-subtle"
 export const quotaWindows = (dated: boolean): string =>
   `${QUOTA_WINDOWS_BASE} ${dated ? "grid-cols-[minmax(4rem,auto)_minmax(2rem,1fr)_2.75rem_minmax(5.5rem,auto)]" : "grid-cols-[minmax(4rem,auto)_minmax(2rem,1fr)_2.75rem]"}`
