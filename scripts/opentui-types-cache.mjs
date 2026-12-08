@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 
 import { spawnSync } from "node:child_process"
-import { createHash } from "node:crypto"
+import { createHash, randomBytes } from "node:crypto"
 import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync } from "node:fs"
 import { join, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
@@ -21,6 +21,7 @@ function git(args, cwd) {
 
 function cacheKey(root) {
   const submodule = join(root, SUBMODULE)
+  if (!existsSync(join(submodule, ".git"))) return null
   const sha = git(["rev-parse", "HEAD"], submodule)
   const lockfile = join(root, "bun.lock")
   if (!sha || !existsSync(lockfile)) return null
@@ -34,6 +35,10 @@ function cacheRoot(root) {
   return common ? join(common, "rove-cache", "opentui-types") : null
 }
 
+function hasCachedEntries(dir) {
+  return PACKAGES.every((pkg) => existsSync(join(dir, pkg.slug, pkg.entry)))
+}
+
 function copyDeclarations(from, to) {
   cpSync(from, to, {
     recursive: true,
@@ -43,27 +48,55 @@ function copyDeclarations(from, to) {
 }
 
 function restore(root, dir) {
-  if (!PACKAGES.every((pkg) => existsSync(join(dir, pkg.slug, pkg.entry)))) return false
-  for (const pkg of PACKAGES) copyDeclarations(join(dir, pkg.slug), join(root, pkg.dist))
-  return true
+  if (!hasCachedEntries(dir)) return false
+  try {
+    for (const pkg of PACKAGES) copyDeclarations(join(dir, pkg.slug), join(root, pkg.dist))
+    return PACKAGES.every((pkg) => existsSync(join(root, pkg.dist, pkg.entry)))
+  } catch {
+    return false
+  }
 }
 
 function store(root, dir) {
   if (!PACKAGES.every((pkg) => existsSync(join(root, pkg.dist, pkg.entry)))) return false
-  const staging = `${dir}.tmp-${process.pid}`
-  rmSync(staging, { recursive: true, force: true })
-  mkdirSync(staging, { recursive: true })
-  for (const pkg of PACKAGES) copyDeclarations(join(root, pkg.dist), join(staging, pkg.slug))
-  rmSync(dir, { recursive: true, force: true })
-  renameSync(staging, dir)
-  return true
+  if (hasCachedEntries(dir)) return false
+  const staging = `${dir}.tmp-${process.pid}-${randomBytes(4).toString("hex")}`
+  try {
+    mkdirSync(staging, { recursive: true })
+    for (const pkg of PACKAGES) copyDeclarations(join(root, pkg.dist), join(staging, pkg.slug))
+    if (hasCachedEntries(dir)) return false
+    renameSync(staging, dir)
+    return true
+  } catch {
+    return false
+  } finally {
+    try {
+      rmSync(staging, { recursive: true, force: true })
+    } catch {}
+  }
 }
 
 function prune(parent, keep) {
-  const entries = readdirSync(parent)
-    .map((name) => ({ path: join(parent, name), at: statSync(join(parent, name)).mtimeMs }))
-    .sort((a, b) => b.at - a.at)
-  for (const entry of entries.slice(keep)) rmSync(entry.path, { recursive: true, force: true })
+  let names
+  try {
+    names = readdirSync(parent)
+  } catch {
+    return
+  }
+  const entries = []
+  for (const name of names) {
+    if (name.includes(".tmp-")) continue
+    const path = join(parent, name)
+    try {
+      entries.push({ path, at: statSync(path).mtimeMs })
+    } catch {}
+  }
+  entries.sort((a, b) => b.at - a.at)
+  for (const entry of entries.slice(keep)) {
+    try {
+      rmSync(entry.path, { recursive: true, force: true })
+    } catch {}
+  }
 }
 
 const mode = process.argv[2]
