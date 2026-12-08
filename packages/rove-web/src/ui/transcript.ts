@@ -24,7 +24,7 @@ export const chatTurnClass = (o: { flash: boolean; role: string }): string =>
 const BOT_WIDTH = "group-data-bot/chat:w-fit group-data-bot/chat:max-w-[min(80%,35rem)]"
 const BOT_BUBBLE = `${BOT_WIDTH} group-data-bot/chat:rounded-[18px] group-data-bot/chat:px-5.5 group-data-bot/chat:py-2.5`
 export const CHAT_BUBBLE = `max-w-[88%] min-w-0 rounded-md bg-inset px-3 py-2 [&_code]:bg-hover ${BOT_BUBBLE} group-data-bot/chat:bg-accent group-data-bot/chat:text-paper`
-export const CHAT_SAID = `min-w-0 [[data-tp-part=thinking]+&]:mt-1.5 ${BOT_BUBBLE} group-data-bot/chat:bg-surface`
+export const CHAT_SAID = "min-w-0 [[data-tp-part=thinking]+&]:mt-1.5 group-data-bot/chat:pl-5.5"
 export const CHAT_HELLO = `${chatTurnClass({ flash: false, role: "assistant" })} motion-safe:animate-char-in`
 export const MD_RISE = "inline-block motion-safe:animate-char-in"
 export const CHAT_DAY = "m-0 mt-5 mb-1 text-center font-sans text-meta text-subtle first:mt-0"
