@@ -17,13 +17,14 @@ import { isWindowsPath } from "@sma1lboy/rove-core/machines/windows-remote.ts"
 import { deriveTitleFromPrompt } from "@sma1lboy/rove-core/orchestrator/title.ts"
 import type { ApiParams, SerializedTask } from "@sma1lboy/rove-daemon/daemon/protocol"
 import { openDirSession, startDirSession } from "./add-dir-session.ts"
+import { requireEngineForModel } from "./add-engine-fields.ts"
 import { daemonOf } from "./handler-helpers.ts"
 import { ApiError, type VerbContext, helpStep } from "./types.ts"
 
 const LOCAL_ONLY = ["count", "agents", "fork", "workspace", "isolate-in", "worktree-only", "tier"]
 const NEW_WORKTREE_FLAGS = ["branch", "base-branch", "clone", "allow-fork"]
 
-export function checkAddOnMachine(ctx: VerbContext): void {
+export async function checkAddOnMachine(ctx: VerbContext): Promise<void> {
   const { args } = ctx
   const inPlace = args.bool("no-worktree")
   const clash = [...LOCAL_ONLY, ...(inPlace ? NEW_WORKTREE_FLAGS : [])].find((flag) => args.str(flag) !== undefined)
@@ -43,10 +44,11 @@ export function checkAddOnMachine(ctx: VerbContext): void {
       helpStep("add"),
     )
   }
+  requireEngineForModel(ctx, await ctx.runtime.defaultVendor())
 }
 
 export async function addOnMachine(ctx: VerbContext, alias: string, forced: ApiParams = {}): Promise<unknown> {
-  checkAddOnMachine(ctx)
+  await checkAddOnMachine(ctx)
   const { args } = ctx
   const daemon = daemonOf(ctx)
   const inPlace = args.bool("no-worktree")

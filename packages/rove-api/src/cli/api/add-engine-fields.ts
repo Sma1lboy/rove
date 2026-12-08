@@ -155,9 +155,27 @@ export async function withTierNote<T>(note: Record<string, string>, body: () => 
   }
 }
 
+export function requireEngineForModel(ctx: VerbContext, defaultEngine?: VendorId): void {
+  const model = ctx.args.str("model")?.trim()
+  if (!model) return
+  if (ctx.args.str("command")?.trim() || ctx.args.str("agents")?.trim()) return
+  const resolved = defaultEngine ?? DEFAULT_VENDOR
+  throw new ApiError(
+    `--model ${JSON.stringify(model)} requires an explicit engine — pass --command <engine> (or --agents) so a model pin never launches on the repo default (${resolved})`,
+    "MISSING_FLAG",
+    {
+      model,
+      defaultEngine: resolved,
+      hint: `Pick the engine before the model, e.g. \`--command <engine> --model ${model}\`; \`engine-list\` lists available engines and their models.`,
+      nextCommandArgs: ["api", "engine-list"],
+    },
+  )
+}
+
 export function modelFor(ctx: VerbContext, engines: readonly VendorId[]): string | undefined {
   const model = ctx.args.str("model")?.trim()
   if (!model) return undefined
+  requireEngineForModel(ctx, engines[0])
   for (const engine of new Set(engines)) {
     assertEngineAcceptsModel(engine, model, ["api", "engine-list"])
   }

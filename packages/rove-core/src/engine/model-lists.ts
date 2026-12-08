@@ -80,13 +80,29 @@ export const CODEX_MODELS: readonly EngineModel[] = [
   { id: "gpt-5.5" },
 ]
 
+export function isClaudeAliasModel(model: string): boolean {
+  return /^anthropic\/|^(fable|opus|sonnet|haiku)(\[|$)/i.test(model.trim())
+}
+
 export function isClaudeFamilyModel(model: string): boolean {
-  return /^(claude-|anthropic\/)|^(fable|opus|sonnet|haiku)(\[|$)/i.test(model.trim())
+  return /^claude-/i.test(model.trim()) || isClaudeAliasModel(model)
 }
 
 export function isOpenAiFamilyModel(model: string): boolean {
   return /^(gpt-|o\d|codex-|openai\/)/i.test(model.trim())
 }
+
+export function isGeminiFamilyModel(model: string): boolean {
+  return /^(gemini-|google\/gemini-)/i.test(model.trim())
+}
+
+export const FOREIGN_MODELS = {
+  claude: (model: string) => isOpenAiFamilyModel(model) || isGeminiFamilyModel(model),
+  codex: (model: string) => isClaudeFamilyModel(model) || isGeminiFamilyModel(model),
+  kimi: (model: string) => isClaudeFamilyModel(model) || isOpenAiFamilyModel(model) || isGeminiFamilyModel(model),
+  gemini: (model: string) => isClaudeFamilyModel(model) || isOpenAiFamilyModel(model),
+  antigravity: (model: string) => isOpenAiFamilyModel(model) || isClaudeAliasModel(model),
+} as const
 
 export function parsePiModelTable(stdout: string): readonly EngineModel[] {
   const out: EngineModel[] = []
