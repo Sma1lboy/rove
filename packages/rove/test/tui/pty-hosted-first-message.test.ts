@@ -113,6 +113,30 @@ describe("HostedTaskPty first-message paste", () => {
   })
 })
 
+it("output that lands with the open reply is drawn once, after the replay, and counted", async () => {
+  const b64 = (text: string): string => Buffer.from(text).toString("base64")
+  mocks.request.mockImplementation((name: string) => {
+    if (name !== "pty.open") return Promise.resolve({})
+    pty.feedFrame(b64("old\r\n"), 5)
+    pty.feedFrame(b64("new\r\n"), 10)
+    return Promise.resolve({ alive: true, created: false, replay: b64("old\r\n"), pid: 42, offset: 5 })
+  })
+  const pty = new HostedTaskPty({ taskId: "task-1::tab-1", cwd: "/repo/wt", command: ["bash"], cols: 60, rows: 12 })
+  await vi.waitFor(() => expect(pty.capturePark()?.byteOffset).toBe(10))
+  const drawn = () =>
+    pty
+      .capture()
+      .map((row) =>
+        row
+          .map((c) => c.text)
+          .join("")
+          .trim(),
+      )
+      .filter((row) => row !== "")
+  await vi.waitFor(() => expect(drawn()).toEqual(["old", "new"]))
+  pty.detach()
+})
+
 it("publishes host-confirmed relaunch without repeating the first prompt", async () => {
   openWith({ alive: true, created: false, respawned: true, replay: "", pid: 99, offset: 0 })
   const pty = new HostedTaskPty({ taskId: "recovery", cwd: tmpHome, command: ["bash"], firstMessage: "never repeat" })
