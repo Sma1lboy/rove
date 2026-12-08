@@ -263,6 +263,7 @@ describe("headless runner input", () => {
     })
     notify("item/started", { item: { type: "commandExecution", id: "e1", command: "make" } })
     notify("item/commandExecution/outputDelta", { itemId: "e1", delta: "one\n" })
+    notify("item/started", { item: { type: "reasoning", id: "r1" } })
     notify("item/commandExecution/outputDelta", { itemId: "e1", delta: "two\n" })
     notify("item/started", { item: { type: "commandExecution", id: "e2", command: "make test" } })
     notify("item/commandExecution/outputDelta", { itemId: "e2", delta: "three\n" })

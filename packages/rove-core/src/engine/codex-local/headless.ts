@@ -112,7 +112,7 @@ export function createCodexNotifier(
       } else {
         const label = toolOf(item)
         if (label) host.tool(label)
-        printed = ""
+        if (item.type === "commandExecution") printed = ""
       }
     } else if (method === "item/commandExecution/outputDelta") {
       printed = outputTail(printed + String(params.delta ?? ""))

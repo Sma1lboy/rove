@@ -73,18 +73,16 @@ const Bots = createContext<MadeBots>({ find: () => undefined, open: () => {} })
 
 const RunningOutput = createContext("")
 
-const runsCommand = (input: unknown): boolean =>
-  !!input && typeof input === "object" && ("command" in input || "cmd" in input)
-
 function Elapsed({ since }: { since: number }) {
   const [now, setNow] = useState(Date.now)
   useEffect(() => {
     const timer = setInterval(() => setNow(Date.now()), 1000)
     return () => clearInterval(timer)
   }, [])
+  const secs = Math.max(1, Math.floor((now - since) / 1000))
   return (
     <span className={s.CHAT_ROW_WHEN} data-tp-part="tool-time">
-      {duration(Math.max(1000, Math.floor((now - since) / 1000) * 1000))}
+      {secs < 60 ? `${secs}s` : duration(secs * 1000)}
     </span>
   )
 }
@@ -211,9 +209,9 @@ export function ToolRow(props: {
       : props.tool
   const { show } = props
   const edit = show.edits ? editSides(tool.input) : null
-  // ponytail: the engine reports one running command's output, so two commands running at once would show the same lines
+  // ponytail: the engine reports one command's output and not which call it belongs to, so every call still running shows it
   const printing = useContext(RunningOutput)
-  const output = props.output ?? (props.running && runsCommand(props.tool.input) ? printing : "")
+  const output = props.output ?? (props.running ? printing : "")
   const tail = (show.output || props.running) && output ? output.trimEnd().split("\n") : null
   const line: ReactNode = (
     <>
@@ -283,6 +281,7 @@ export function ToolRow(props: {
               </span>
             )}
             {tail.slice(-OUTPUT_LINES).join("\n")}
+            {props.running && "\n".repeat(Math.max(0, OUTPUT_LINES - tail.length))}
           </pre>
         )}
       </ChatFoldRow>
