@@ -87,7 +87,10 @@ function extractMessage(record: Record<string, unknown>, fallbackSessionId: stri
 
   if (!("content" in inner)) return null
   const all = normalizeClaudeContent(inner.content)
-  const blocks = role === "user" ? all.filter((b) => !isClaudeSystemReminder(b)) : all
+  const kept = role === "user" ? all.filter((b) => !isClaudeSystemReminder(b)) : all
+  const blocks = refusedByPerson(record)
+    ? kept.map((b) => (b.type === "tool_result" && b.isError ? { ...b, declined: true } : b))
+    : kept
   if (all.length > 0 && blocks.length === 0) return null
   if (role === "user" && isClaudeCommandBreadcrumb(blocks)) return null
 
@@ -98,6 +101,12 @@ function extractMessage(record: Record<string, unknown>, fallbackSessionId: stri
   return usage
     ? { role, blocks, timestamp: ts, sessionId: sid, usage }
     : { role, blocks, timestamp: ts, sessionId: sid }
+}
+
+// SDK hosts record `permissionDecision`, the terminal UI `toolDenialKind`; rules, hooks and auto mode record neither.
+function refusedByPerson(record: Record<string, unknown>): boolean {
+  const decision = record.permissionDecision
+  return (isObject(decision) && decision.source === "user_reject") || record.toolDenialKind === "user-rejected"
 }
 
 function compactionMessage(record: Record<string, unknown>, fallbackSessionId: string): Message | null {

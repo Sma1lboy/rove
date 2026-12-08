@@ -607,7 +607,7 @@
         "vendor": "claude",
         "running": false,
         "history": {
-          "totalMessages": 7,
+          "totalMessages": 10,
           "limited": false,
           "messages": [
             {
@@ -762,6 +762,65 @@
                 {
                   "type": "text",
                   "text": "Fixed. 200 runs in a row pass, and lint is clean after dropping one unused import."
+                }
+              ]
+            },
+            {
+              "role": "assistant",
+              "timestamp": {
+                "$ago_min": 26
+              },
+              "blocks": [
+                {
+                  "type": "tool_call",
+                  "callId": "c6",
+                  "name": "AskUserQuestion",
+                  "input": {
+                    "questions": [
+                      {
+                        "question": "Should I open a pull request for the fix now?",
+                        "options": [
+                          {
+                            "label": "Open it"
+                          },
+                          {
+                            "label": "Wait for review"
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                },
+                {
+                  "type": "tool_result",
+                  "callId": "c6",
+                  "output": "The user did not pick an option. They sent a message instead; it follows, answer it.",
+                  "isError": true,
+                  "declined": true
+                }
+              ]
+            },
+            {
+              "role": "user",
+              "timestamp": {
+                "$ago_min": 25
+              },
+              "blocks": [
+                {
+                  "type": "text",
+                  "text": "Add a changelog line first."
+                }
+              ]
+            },
+            {
+              "role": "assistant",
+              "timestamp": {
+                "$ago_min": 24
+              },
+              "blocks": [
+                {
+                  "type": "text",
+                  "text": "Added the changelog line. The pull request can follow whenever you want it."
                 }
               ]
             }

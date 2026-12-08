@@ -43,6 +43,7 @@ describe("applyTranscriptUpdate", () => {
           { index: 1, role: "assistant", at: "2026-11-28T00:00:01Z", text: "World", tools: [] },
         ],
         failed: new Set(),
+        declined: new Set(),
         outputs: new Map(),
         toolImages: new Map(),
         ended: new Map(),
@@ -71,6 +72,7 @@ describe("applyTranscriptUpdate", () => {
       transcript: {
         entries: [{ index: 0, role: "assistant", at: "2026-11-28T00:00:02Z", text: "Ready", tools: [] }],
         failed: new Set(),
+        declined: new Set(),
         outputs: new Map(),
         toolImages: new Map(),
         ended: new Map(),
