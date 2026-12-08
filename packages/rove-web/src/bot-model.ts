@@ -112,6 +112,7 @@ export interface BotRuntimeView {
   readonly isDefault: boolean
   readonly modelOptions: readonly { readonly id: string; readonly label: string }[]
   readonly summary: string
+  readonly compactSummary: string
   readonly title: string
 }
 
@@ -172,6 +173,7 @@ export function resolveBotRuntime(o: {
   const displayEngine = engineName || o.fallbackEngineLabel || ""
   const isDefault = !modelLabel
   const summary = displayEngine ? `${displayEngine} · ${modelLabel || t("bots.modelEngineDefault")}` : modelLabel
+  const compactSummary = modelLabel || displayEngine
   const title =
     modelId && modelLabel && modelLabel !== modelId && displayEngine
       ? `${displayEngine} · ${modelLabel} (${modelId})`
@@ -186,6 +188,7 @@ export function resolveBotRuntime(o: {
     isDefault,
     modelOptions,
     summary,
+    compactSummary,
     title,
   }
 }

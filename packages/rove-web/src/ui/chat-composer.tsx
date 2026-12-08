@@ -1,8 +1,9 @@
 import { IconArrowDown, IconArrowUp, IconAt, IconPencil, IconPlayerStopFilled, IconX } from "@tabler/icons-react"
 import type { ReactNode } from "react"
 
-export const CHAT_BAR = "flex min-w-0 basis-full items-center gap-0.5 px-1 pb-1"
-export const CHAT_BAR_END = "ml-auto flex min-w-0 items-center gap-0.5"
+export const CHAT_BAR = "@container/chatbar flex min-w-0 basis-full items-center gap-0.5 px-1 pb-1"
+export const CHAT_BAR_START = "flex min-w-8 flex-1 items-center gap-0.5 empty:min-w-0"
+export const CHAT_BAR_END = "flex min-w-0 flex-initial items-center gap-0.5"
 const TOOL =
   "relative grid size-8 flex-none cursor-pointer place-items-center rounded-md border-none bg-transparent p-0 transition-colors duration-150 disabled:cursor-default disabled:opacity-40 has-[:disabled]:opacity-40 [&_svg]:size-4"
 export const chatTool = (on = false): string =>
@@ -11,8 +12,12 @@ export const chatMic = (recording: boolean): string =>
   recording
     ? "flex h-8 flex-none cursor-pointer items-center rounded-md border-none bg-accent-soft px-2 text-accent [&_svg]:size-4"
     : chatTool()
-const CHAT_CHIP =
-  "flex h-8 min-w-0 flex-initial cursor-pointer items-center gap-1.5 rounded-md border-none bg-transparent px-2 font-sans text-meta text-muted transition-colors duration-150 hover:bg-hover hover:text-ink [&_svg]:block [&_svg]:size-4 [&_svg]:flex-none"
+export const CHAT_CHIP =
+  "flex h-8 min-w-0 max-w-full flex-initial cursor-pointer items-center gap-1.5 overflow-hidden rounded-md border-none bg-transparent px-2 font-sans text-meta text-muted whitespace-nowrap transition-[scale,background-color,color] duration-150 ease-snap hover:bg-hover hover:text-ink active:scale-97 active:bg-hover active:text-ink aria-expanded:bg-hover aria-expanded:text-ink disabled:cursor-default disabled:opacity-60 motion-reduce:transition-none motion-reduce:active:scale-none [&_svg]:block [&_svg]:size-4 [&_svg]:flex-none"
+export const CHAT_CHIP_WRAP = "group/chip relative inline-flex min-w-0 max-w-full flex-initial"
+export const CHAT_ENGINE_TEXT = "min-w-0 truncate font-sans text-meta leading-4"
+export const CHAT_ENGINE_FULL = `${CHAT_ENGINE_TEXT} @max-[30rem]/chatbar:hidden`
+export const CHAT_ENGINE_COMPACT = `${CHAT_ENGINE_TEXT} hidden @max-[30rem]/chatbar:block`
 
 export function ChatChip(props: { icon: ReactNode; label: string; title: string; part: string; onClick: () => void }) {
   return (
@@ -220,10 +225,11 @@ export function JumpToLatest(props: { label: string; onClick: () => void }) {
   )
 }
 
-export function ChatBar(props: { start: ReactNode; end: ReactNode }) {
+export function ChatBar(props: { lead?: ReactNode; start: ReactNode; end: ReactNode }) {
   return (
     <div className={CHAT_BAR} data-tp-part="composer-toolbar">
-      {props.start}
+      {props.lead}
+      <div className={CHAT_BAR_START}>{props.start}</div>
       <div className={CHAT_BAR_END}>{props.end}</div>
     </div>
   )

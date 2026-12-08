@@ -13,16 +13,17 @@ import { useEngineTab } from "./screen-chat.ts"
 import { tc } from "./tui-copy.ts"
 import { toast } from "./ui.ts"
 import { Button } from "./ui/button.tsx"
+import { CHAT_ENGINE_COMPACT, CHAT_ENGINE_FULL, CHAT_ENGINE_TEXT } from "./ui/chat-composer.tsx"
 import { Chevron } from "./ui/chevron.tsx"
 import { CLIP, MENU_NOTE, RULE, SUBMENU_DIM, rowClass } from "./ui/composer.ts"
 
-function EngineChipLabel({ text, title }: { text: string; title?: string }) {
+function EngineChipLabel({ text, compact }: { text: string; compact?: string }) {
+  const short = compact && compact !== text ? compact : null
   return (
     <>
       <IconCpu className="block size-4 flex-none" stroke={1.75} aria-hidden="true" />
-      <span className="min-w-0 truncate font-sans text-meta leading-4" title={title}>
-        {text}
-      </span>
+      <span className={short ? CHAT_ENGINE_FULL : CHAT_ENGINE_TEXT}>{text}</span>
+      {short && <span className={CHAT_ENGINE_COMPACT}>{short}</span>}
     </>
   )
 }
@@ -42,7 +43,7 @@ export function ChatEngineChip({
     <ChipPopover
       field="chat-engine"
       align="end"
-      yields
+      chat
       sans
       title={t("chatbar.engine")}
       label={<EngineChipLabel text={label} />}
@@ -136,11 +137,11 @@ function BotEngineChip(props: {
     <ChipPopover
       field="chat-engine"
       align="end"
-      yields
+      chat
       sans
       title={runtime.title || t("chatbar.engine")}
       onClose={() => setView("engine")}
-      label={<EngineChipLabel text={runtime.summary || props.label} title={runtime.title || undefined} />}
+      label={<EngineChipLabel text={runtime.summary || props.label} compact={runtime.compactSummary || undefined} />}
     >
       {(close) => {
         const done = () => {
