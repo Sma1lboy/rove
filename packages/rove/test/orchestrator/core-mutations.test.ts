@@ -373,3 +373,39 @@ describe("signals + subscription surface", () => {
     await expect(orch.createTask({ repo: "" })).rejects.toThrow(/repo is required/)
   })
 })
+
+describe("setGroup", () => {
+  it("groups top-level sessions, refuses grouping a child session, and still allows ungrouping one", async () => {
+    const parent = await makeTask({ title: "parent" })
+    const child = await orch.createTask({ repo: "/repo", title: "child", vendor: "claude", parentTaskId: parent.id })
+
+    await orch.setGroup(parent.id, { id: "g1", title: "Design" })
+    expect(orch.getTask(parent.id)).toMatchObject({ groupId: "g1", groupTitle: "Design" })
+
+    await expect(orch.setGroup(child.id, { id: "g2", title: "Sub" })).rejects.toThrow(
+      /child sessions cannot be grouped/,
+    )
+    expect(orch.getTask(child.id)?.groupId).toBeUndefined()
+
+    await store.update(child.id, { groupId: "legacy", groupTitle: "Legacy" })
+    await orch.setGroup(child.id, null)
+    expect(orch.getTask(child.id)?.groupId).toBeUndefined()
+    expect(orch.getTask(child.id)?.groupTitle).toBeUndefined()
+  })
+
+  it("reparenting clears a manual group while keeping a parallel round's groupId", async () => {
+    const parent = await makeTask({ title: "parent" })
+    const manual = await makeTask({ title: "manual" })
+    await orch.setGroup(manual.id, { id: "g-manual", title: "Manual" })
+    const fanout = await orch.createTask({ repo: "/repo", title: "attempt", vendor: "claude", groupId: "g-round" })
+
+    await orch.setParent(manual.id, parent.id)
+    expect(orch.getTask(manual.id)?.parentTaskId).toBe(parent.id)
+    expect(orch.getTask(manual.id)?.groupId).toBeUndefined()
+    expect(orch.getTask(manual.id)?.groupTitle).toBeUndefined()
+
+    await orch.setParent(fanout.id, parent.id)
+    expect(orch.getTask(fanout.id)?.parentTaskId).toBe(parent.id)
+    expect(orch.getTask(fanout.id)?.groupId).toBe("g-round")
+  })
+})

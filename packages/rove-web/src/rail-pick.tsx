@@ -77,10 +77,8 @@ export function ungroupItem(model: AppModel, tasks: readonly TaskRow[], label: s
 function pickMenu(model: AppModel, tasks: readonly TaskRow[]): MenuItem[] {
   const count = tasks.length
   const [first] = tasks
-  const localSiblings = tasks.every(
-    (task) => !task.machine && task.repo === first?.repo && task.parentTaskId === first?.parentTaskId,
-  )
-  const group: MenuItem[] = localSiblings
+  const localTopLevel = tasks.every((task) => !task.machine && !task.parentTaskId && task.repo === first?.repo)
+  const group: MenuItem[] = localTopLevel
     ? [
         {
           label: t("menu.groupMany", { count }),
