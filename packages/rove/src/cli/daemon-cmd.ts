@@ -2,6 +2,7 @@ import { existsSync } from "node:fs"
 import { setTimeout as delay } from "node:timers/promises"
 import { SUBCOMMAND_VERBS } from "@sma1lboy/rove-api/cli/subcommands.ts"
 import type { ChatConnector } from "@sma1lboy/rove-core/connectors/chat-connector.ts"
+import { keepSharedRoveCliShim } from "@sma1lboy/rove-core/engine/rove-cli-shim.ts"
 import { cancelAllLogins } from "@sma1lboy/rove-core/github/login.ts"
 import { argvHasFlag, hasHelpFlag, switchFlag } from "@sma1lboy/rove-core/lib/argv.ts"
 import { refreshOutdatedSkills } from "@sma1lboy/rove-core/lib/skill-install.ts"
@@ -174,6 +175,7 @@ export async function runDaemonSubcommand(argv: readonly string[]): Promise<void
   dropParentAgentSession()
 
   logDaemonInfo("boot", `daemon starting — ${daemonSpawnReason()} (pid ${process.pid}, v${CURRENT_VERSION})`)
+  keepSharedRoveCliShim()
 
   let core: RoveCore | undefined
   let connectors: readonly ChatConnector[] = []

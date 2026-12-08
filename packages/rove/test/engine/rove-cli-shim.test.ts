@@ -1,8 +1,8 @@
 import { spawnSync } from "node:child_process"
-import { chmodSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs"
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { roveCliShimDir, roveCliShimExport } from "@sma1lboy/rove-core/engine/rove-cli-shim.ts"
+import { keepSharedRoveCliShim, roveCliShimDir, roveCliShimExport } from "@sma1lboy/rove-core/engine/rove-cli-shim.ts"
 import { afterEach, describe, expect, test, vi } from "vitest"
 
 afterEach(() => {
@@ -62,6 +62,27 @@ describe.skipIf(process.platform === "win32")("rove CLI shim on an engine sessio
     const other = roveCliShimExport([process.execPath, worktree])
     expect(inSession(other, launcherDir, "rove api bots")).toBe("worktree\n")
     expect(inSession(preview, launcherDir, "rove api bots")).toBe('["run","api","bots"]\n')
+  })
+
+  test("a session from before per-install shims runs the daemon's install, even after an older install repoints the shared script", async () => {
+    const { entry, launcherDir } = fixture()
+    const shared = join(process.env.ROVE_HOME_DIR as string, ".rove", "bin")
+    const legacySession = ` PATH='${shared}':"$PATH"`
+    const olderInstall = (): void =>
+      writeFileSync(join(shared, "rove"), "#!/bin/sh\necho older-install\n", { mode: 0o755 })
+    mkdirSync(shared, { recursive: true })
+    olderInstall()
+    expect(inSession(legacySession, launcherDir, "rove api send")).toBe("older-install\n")
+
+    const stop = keepSharedRoveCliShim([process.execPath, entry])
+    try {
+      expect(inSession(legacySession, launcherDir, "rove api send")).toBe('["run","api","send"]\n')
+      olderInstall()
+      await vi.waitFor(() => expect(readFileSync(join(shared, "rove"), "utf8")).toContain(entry), { timeout: 5_000 })
+      expect(inSession(legacySession, launcherDir, "rove api send")).toBe('["run","api","send"]\n')
+    } finally {
+      stop()
+    }
   })
 
   test("a compiled binary gets no shim", () => {

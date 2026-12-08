@@ -1,7 +1,8 @@
 import { type ChildProcess, spawn } from "node:child_process"
-import { mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs"
+import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
+import { awaitPasteReady, writeHostedPrompt } from "@sma1lboy/rove-core/engine/hosted-session.ts"
 import { RoveDaemonClient } from "@sma1lboy/rove-daemon/client"
 import {
   HANDOFF_FAILED,
@@ -188,6 +189,36 @@ describe.skipIf(process.platform === "win32")("pty host live handoff", () => {
     expect(await next.client.request("pty.kill", { key: "t3::tab-0", wait: true })).toMatchObject({ ended: true })
     await until(() => !alive(victim), "killed child to end")
   }, 60_000)
+
+  it("a multi-line message to a long-running session still arrives as one paste after the host is replaced", async () => {
+    await bootHost()
+    const first = await connect()
+    const key = "t4::tab-1"
+    const sink = join(dir, "received.txt")
+    const flood = "yes 'a long-running session keeps printing' | head -c 700000"
+    const opened = await first.client.request<PtyOpenResult>("pty.open", {
+      key,
+      cwd: dir,
+      command: ["bash", "-c", `stty raw -echo; printf '\\033[?2004h'; ${flood}; cat > ${sink}`],
+      cols: 80,
+      rows: 24,
+    })
+    if (opened.pid) pids.push(opened.pid)
+    await until(async () => {
+      const peek = await first.client.request<{ offset: number; data: string }>("pty.peek", { key })
+      return peek.offset >= 700_000 && !Buffer.from(peek.data, "base64").includes("\x1b[?2004h")
+    }, "the paste-mode announcement to scroll out of the buffer")
+
+    await first.client.request("pty.handoff")
+    const second = await connect()
+    const prompt = "[ROVE PEER] from task A (reply: `rove api send --task-id A`)\n\nsucceeded: merged\nline two"
+    const ready = await awaitPasteReady(second.client, key, { timeoutMs: 500 })
+    await writeHostedPrompt(second.client, key, prompt, { ready })
+
+    const wrapped = `\x1b[200~${prompt}\x1b[201~\r`
+    await until(() => existsSync(sink) && readFileSync(sink, "utf8").length >= wrapped.length, "the message to land")
+    expect(readFileSync(sink, "utf8")).toBe(wrapped)
+  }, 30_000)
 })
 
 const COUNTER = 'i=0; while :; do i=$((i+1)); echo "n$i."; sleep 0.1; done'
