@@ -91,14 +91,14 @@ export const zh: typeof en = {
 
   verdict: {
     prOpen: "PR 评审中",
-    prMerged: "已合入 (PR)",
+    prMerged: "已合入（PR）",
     inMain: "已在主分支",
     prClosed: "PR 已关闭",
     idle: "陈旧",
   },
 
   row: {
-    detached: "(游离状态)",
+    detached: "（游离状态）",
     created: "{age}前创建",
   },
 

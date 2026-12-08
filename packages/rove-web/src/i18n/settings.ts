@@ -380,13 +380,13 @@ export const zh: typeof en = {
       "帮我做一个新的 Rove 配色主题。先问我想要什么风格，除非我已经说过。把它存成 {dir} 下的一个 JSON 文件（比如 {dir}/my-theme.json），文件名就是主题名。格式说明见 https://github.com/sma1lboy/rove/blob/main/docs/themes.md，JSON schema 是 https://raw.githubusercontent.com/sma1lboy/rove/main/packages/rove/src/tui/context/theme/theme.schema.json。以 https://raw.githubusercontent.com/sma1lboy/rove/main/packages/rove-core/src/theme/claude.json 为起点，每个颜色槽都给 { dark, light } 两个值，并保证文字在每种背景上都看得清。存好后运行 `rove theme list` 确认能加载，再运行 `rove theme use <主题名>` 帮我切过去：这个页面会自己换。告诉我主题名和原来用的是哪个，方便我让你换回去。",
     resetButton: "重置",
     resetHint:
-      "清空这台 Mac 上保存的设置和会话列表,重启 Rove 守护进程,然后刷新本页。磁盘上的工作树和引擎历史记录不受影响。",
+      "清空这台 Mac 上保存的设置和会话列表，重启 Rove 守护进程，然后刷新本页。磁盘上的工作树和引擎历史记录不受影响。",
     resetBody:
-      "清空 ~/.config/rove/state.json 和 ~/.rove/tasks.json 并重启守护进程,然后刷新本页,会话列表为空。磁盘上的工作树和引擎历史记录不会被动。",
+      "清空 ~/.config/rove/state.json 和 ~/.rove/tasks.json 并重启守护进程，然后刷新本页，会话列表为空。磁盘上的工作树和引擎历史记录不会被动。",
     restartButton: "重启",
-    restartHint: "停止 Rove 守护进程并启动新的进程,本页会自动重连。运行中的引擎会话在 PTY 宿主里,不受影响。",
-    restartBody: "停止 Rove 守护进程并启动新的进程,载入守护进程的改动。本页几秒后自动重连,运行中的引擎会话不受影响。",
-    keysYaml: "该文件在 Mac 上读取,改动会在你回到本页时生效。",
+    restartHint: "停止 Rove 守护进程并启动新的进程，本页会自动重连。运行中的引擎会话在 PTY 宿主里，不受影响。",
+    restartBody: "停止 Rove 守护进程并启动新的进程，载入守护进程的改动。本页几秒后自动重连，运行中的引擎会话不受影响。",
+    keysYaml: "该文件在 Mac 上读取，改动会在你回到本页时生效。",
   },
   keys: {
     editHint: "点一个按键开始录入，再按你想要的键。想放到 prefix 后面，就先按 prefix 键。× 是删掉它。",

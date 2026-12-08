@@ -109,7 +109,7 @@ export const zh: typeof en = {
     workspace: "工作区",
     placement: {
       worktree: "新建 worktree 会话——独立目录",
-      project: "工作区主目录——新开 chattab,不建 worktree",
+      project: "工作区主目录——新开 chattab，不建 worktree",
     },
     jumpLabel: "启动后",
     jump: {
@@ -125,12 +125,12 @@ export const zh: typeof en = {
     eventsLoading: "正在加载事件…",
     eventsNone: "暂无引擎事件记录。",
     doneNote: "已完成的 story 无需启动——改回状态即可重新打开 · esc 保存关闭",
-    startedBackground: "已在后台启动:{title}",
+    startedBackground: "已在后台启动：{title}",
     newStory: "新建 STORY",
     createLegend: "ctrl+s 仅保存 · enter/ctrl+enter 保存并启动 · tab 切字段 · esc 取消",
   },
   confirmDelete: {
-    title: "删除 story #{id}?",
+    title: "删除 story #{id}？",
     body: "「{title}」将从 tracker 中移除。已关联的会话、分支、worktree 不受影响。",
   },
   deleteFailed: "删除 story #{id} 失败：{error}",

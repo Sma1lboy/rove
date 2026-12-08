@@ -107,7 +107,7 @@ export const zh: typeof en = {
   scopes: {
     ios: "手机与 iPhone 应用",
     web: "网页端",
-    tui: "终端 (TUI)",
+    tui: "终端（TUI）",
     cli: "命令行",
     daemon: "后台服务",
     android: "Android 应用",

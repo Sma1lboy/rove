@@ -77,9 +77,16 @@ export function KeysSection({ model }: { model: AppModel }) {
       <Group settingId="keys.configFile" title={ts("keybindings.configFile")} hint={t("prefs.keysYaml")}>
         <Row
           label={
-            <span className="font-mono break-all">{keys.path + (keys.exists ? "" : ts("keybindings.notCreated"))}</span>
+            <span data-full className="font-mono wrap-anywhere">
+              {keys.path}
+            </span>
           }
-          hint={askFailed ? t("keys.agentFailed") : t("keys.agentHint")}
+          hint={
+            <>
+              {!keys.exists && <span className="block">{ts("keybindings.notCreated")}</span>}
+              {askFailed ? t("keys.agentFailed") : t("keys.agentHint")}
+            </>
+          }
         >
           <Button
             variant="action"

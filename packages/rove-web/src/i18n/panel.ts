@@ -353,7 +353,7 @@ export const zh: typeof en = {
     foldAll: "全部折叠",
     unfoldAll: "全部展开",
     ignoreWs: "ws",
-    ignoreWsHint: "隐藏仅空白的改动 (git diff -w)",
+    ignoreWsHint: "隐藏仅空白的改动（git diff -w）",
     viewed: "已看",
     markViewed: "标记 {path} 为已看",
     viewedOn: "[x] 已看",
