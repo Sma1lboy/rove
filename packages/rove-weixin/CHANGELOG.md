@@ -1,5 +1,13 @@
 # rove-weixin
 
+## 0.0.89
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @sma1lboy/rove-core@0.0.19
+  - @sma1lboy/rove-api@0.0.19
+
 ## 0.0.88
 
 ### Patch Changes

@@ -1,5 +1,14 @@
 # rove-lark
 
+## 0.0.24
+
+### Patch Changes
+
+- Updated dependencies [[`58d1717`](https://github.com/Sma1lboy/rove/commit/58d1717fff9835a7a4b5ccbb90f1f7087007e48b), [`4b99782`](https://github.com/Sma1lboy/rove/commit/4b99782ccf5fb198b89bf669ae7e8d549be5106f), [`cd6ae07`](https://github.com/Sma1lboy/rove/commit/cd6ae075643b7a893a793b58b832a38dd57092c9), [`232ebf9`](https://github.com/Sma1lboy/rove/commit/232ebf9bfa1c126c7b41395c10e6d7462532da4f), [`9a70503`](https://github.com/Sma1lboy/rove/commit/9a705039c70c548123a3739331772f16fe7e269f), [`c8903e5`](https://github.com/Sma1lboy/rove/commit/c8903e52fcb6d1035282d6f6fcd1a979839786ff)]:
+  - @sma1lboy/rove@0.9.328
+  - @sma1lboy/rove-core@0.0.19
+  - @sma1lboy/rove-api@0.0.19
+
 ## 0.0.23
 
 ### Patch Changes

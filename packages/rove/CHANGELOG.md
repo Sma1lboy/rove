@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.9.328
+
+### Patch Changes
+
+- [#3115](https://github.com/Sma1lboy/rove/pull/3115) [`58d1717`](https://github.com/Sma1lboy/rove/commit/58d1717fff9835a7a4b5ccbb90f1f7087007e48b) **web** Scale bot avatar eye gaze smoothly by pointer distance with subtle per-eye convergence, using a shared frame-throttled window pointer hub that skips off-screen avatars, touch input, and reduced-motion preferences. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3117](https://github.com/Sma1lboy/rove/pull/3117) [`4b99782`](https://github.com/Sma1lboy/rove/commit/4b99782ccf5fb198b89bf669ae7e8d549be5106f) **web** Show only actively running sessions under a bot panel's Working on section, move errored or input-blocked workers to Needs you, and tuck stopped sessions behind a collapsible fold with smooth row height transitions and anti-flicker hold. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3119](https://github.com/Sma1lboy/rove/pull/3119) [`cd6ae07`](https://github.com/Sma1lboy/rove/commit/cd6ae075643b7a893a793b58b832a38dd57092c9) **web** Fixed the "reading the conversation" indicator never becoming visible while a chat loads, and the caret landing before a restored draft after a reload. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3118](https://github.com/Sma1lboy/rove/pull/3118) [`232ebf9`](https://github.com/Sma1lboy/rove/commit/232ebf9bfa1c126c7b41395c10e6d7462532da4f) **daemon** WeChat no longer says "The agent stopped before replying" a few seconds after it restarted an agent that is in fact running, or to an allowed sender once the agent has replied to the owner. A Lark message now restarts an agent whose engine exited instead of getting an ERROR reaction every time. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3113](https://github.com/Sma1lboy/rove/pull/3113) [`9a70503`](https://github.com/Sma1lboy/rove/commit/9a705039c70c548123a3739331772f16fe7e269f) **web** Align the composer queue strip's left and right edges with the composer toolbar, and align bot chat reply text, reply action buttons, and tool/activity rows onto one vertical edge. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3116](https://github.com/Sma1lboy/rove/pull/3116) [`c8903e5`](https://github.com/Sma1lboy/rove/commit/c8903e52fcb6d1035282d6f6fcd1a979839786ff) **daemon** A WeChat message still being handled when the daemon stops no longer leaves a typing loop that spins the daemon for up to 30 seconds, and a message the restarted agent never took is reported as failed instead of "started it again, it will reply here". — [@Sma1lboy](https://github.com/Sma1lboy)
+
 ## 0.9.327
 
 ### Patch Changes
