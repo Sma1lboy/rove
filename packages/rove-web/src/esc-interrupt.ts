@@ -51,6 +51,14 @@ export function composerTakesFocus(owner: FocusOwner, scene: { overlay: boolean;
   return !scene.overlay && !scene.touch && owner !== "field" && owner !== "terminal"
 }
 
+type CaretField = Pick<HTMLTextAreaElement, "value" | "selectionStart" | "selectionEnd" | "focus" | "setSelectionRange">
+
+export function focusAfterText(field: CaretField): void {
+  field.focus({ preventScroll: true })
+  if (field.selectionStart === 0 && field.selectionEnd === 0)
+    field.setSelectionRange(field.value.length, field.value.length)
+}
+
 export function typingGoesToComposer(press: EscapePress, owner: FocusOwner, overlay: boolean): boolean {
   if (press.defaultPrevented || press.isComposing || press.ctrlKey || press.metaKey || press.altKey) return false
   return [...press.key].length === 1 && press.key !== " " && owner === "none" && !overlay

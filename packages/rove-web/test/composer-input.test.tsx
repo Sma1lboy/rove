@@ -1,7 +1,7 @@
 import { afterAll, beforeEach, describe, expect, test } from "bun:test"
 import { renderToStaticMarkup } from "react-dom/server"
 import { pastesFiles } from "../src/attachments.tsx"
-import { composerTakesFocus, typingGoesToComposer } from "../src/esc-interrupt.ts"
+import { composerTakesFocus, focusAfterText, typingGoesToComposer } from "../src/esc-interrupt.ts"
 import { composing } from "../src/ime.ts"
 import type { AppModel } from "../src/model.ts"
 import { usePromptField } from "../src/prompt-field.ts"
@@ -64,6 +64,26 @@ describe("where typing goes on a chat page", () => {
     expect(composerTakesFocus("terminal", scene)).toBe(false)
     expect(composerTakesFocus("pane", { overlay: true, touch: false })).toBe(false)
     expect(composerTakesFocus("pane", { overlay: false, touch: true })).toBe(false)
+  })
+  test("a box that takes the caret with a draft in it puts the caret after the draft, and leaves a caret you placed", () => {
+    const box = (at: number) => {
+      const field = {
+        value: "half a draft",
+        selectionStart: at,
+        selectionEnd: at,
+        focused: false,
+        focus() {
+          field.focused = true
+        },
+        setSelectionRange(from: number, to: number) {
+          Object.assign(field, { selectionStart: from, selectionEnd: to })
+        },
+      }
+      focusAfterText(field)
+      return field
+    }
+    expect(box(0)).toMatchObject({ focused: true, selectionStart: 12, selectionEnd: 12 })
+    expect(box(4)).toMatchObject({ focused: true, selectionStart: 4, selectionEnd: 4 })
   })
   test("a letter typed with nothing focused goes to the message box; shortcuts and the session list keep theirs", () => {
     expect(typingGoesToComposer(press("h"), "none", false)).toBe(true)

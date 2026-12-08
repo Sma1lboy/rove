@@ -44,11 +44,14 @@ test("typed symbol glyphs in TSX are refused, including under src/ui", () => {
   assert.equal(check(diff("packages/rove-web/src/ui/x.tsx", "+            +")).length, 1)
   assert.equal(check(diff("packages/rove-web/src/x.tsx", '+<span className="a">+</span>')).length, 1)
   assert.equal(check(diff("packages/rove-web/src/x.tsx", '+<button type="button">×</button>')).length, 2)
-  assert.equal(check(diff("packages/rove-web/src/ui/x.tsx", '+<span>+</span> {/* ui-ok: diff sign */}')).length, 0)
+  assert.equal(check(diff("packages/rove-web/src/ui/x.tsx", "+<span>+</span> {/* ui-ok: diff sign */}")).length, 0)
 })
 
 test("undefined Tailwind text-* sizes are refused everywhere, including src/ui", () => {
-  assert.equal(check(diff("packages/rove-web/src/ui/transcript.ts", '+export const X = "text-xs text-error"')).length, 1)
+  assert.equal(
+    check(diff("packages/rove-web/src/ui/transcript.ts", '+export const X = "text-xs text-error"')).length,
+    1,
+  )
   assert.equal(check(diff("packages/rove-web/src/x.tsx", '+<p className="hover:text-sm" />')).length, 1)
   assert.deepEqual(check(diff("packages/rove-web/src/ui/transcript.ts", '+export const X = "text-meta text-body"')), [])
   assert.deepEqual(check(diff("packages/rove-web/src/ui/text.ts", '+export const X = "text-size-meta"')), [])
@@ -58,10 +61,7 @@ test("raw IconChevron and numeric icon size={} are refused outside src/ui", () =
   assert.equal(check(diff("packages/rove-web/src/x.tsx", '+<IconChevronRight className="size-3" />')).length, 1)
   assert.equal(check(diff("packages/rove-web/src/x.tsx", '+<IconPhotoOff size={14} aria-hidden="true" />')).length, 1)
   assert.deepEqual(check(diff("packages/rove-web/src/ui/chevron.tsx", '+<IconChevronDown className="size-2.5" />')), [])
-  assert.deepEqual(
-    check(diff("packages/rove-web/src/x.tsx", '+<IconChevronLeft /> {/* ui-ok: browser back */}')),
-    [],
-  )
+  assert.deepEqual(check(diff("packages/rove-web/src/x.tsx", "+<IconChevronLeft /> {/* ui-ok: browser back */}")), [])
 })
 
 test("net-new raw <details> outside src/ui is refused; edits and consolidation pass", () => {
@@ -71,8 +71,11 @@ test("net-new raw <details> outside src/ui is refused; edits and consolidation p
     [],
   )
   assert.deepEqual(check(diff("packages/rove-web/src/ui/fold.tsx", '+<details className="a">')), [])
-  assert.deepEqual(
-    check(diff("packages/rove-web/src/x.tsx", '+<details> {/* ui-ok: one-off log */}')),
-    [],
-  )
+  assert.deepEqual(check(diff("packages/rove-web/src/x.tsx", "+<details> {/* ui-ok: one-off log */}")), [])
+})
+
+test("a delayed fade-in that starts from opacity-0 never shows, so it is refused", () => {
+  const ui = (l) => check(diff("packages/rove-web/src/ui/transcript.ts", l)).length
+  assert.equal(ui('+  "opacity-0 motion-safe:animate-[fade-in_200ms_ease-out_300ms_forwards]"'), 1)
+  assert.equal(ui('+  "motion-safe:animate-[fade-in_200ms_ease-out_300ms_both]"'), 0)
 })

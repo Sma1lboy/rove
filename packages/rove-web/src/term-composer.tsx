@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } fr
 import { flushSync } from "react-dom"
 import { AttachPicker, AttachmentThumbs, useAttachments, useFileDrop, withRefs } from "./attachments.tsx"
 import { EngineChips, ModeChip, QueueList, reclaimStopped, useChatPicker, useQueue } from "./chat-tools.tsx"
-import { composerTakesFocus, focusOwner, overlayOpen, typingGoesToComposer } from "./esc-interrupt.ts"
+import { composerTakesFocus, focusAfterText, focusOwner, overlayOpen, typingGoesToComposer } from "./esc-interrupt.ts"
 import { GateAsks } from "./gate-asks.tsx"
 import { headlessLive, liveKey } from "./headless-live.ts"
 import { t } from "./i18n/index.ts"
@@ -72,7 +72,9 @@ export function TermComposer({
   useEffect(() => {
     if (!lead || !local) return
     const owner = () => focusOwner(document.activeElement instanceof HTMLElement ? document.activeElement : null)
-    const focus = () => field.current?.focus({ preventScroll: true })
+    const focus = () => {
+      if (field.current && document.activeElement !== field.current) focusAfterText(field.current)
+    }
     const take = () => {
       if (composerTakesFocus(owner(), { overlay: overlayOpen(), touch: isTouch() })) focus()
     }
