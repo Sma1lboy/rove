@@ -1,6 +1,7 @@
 import { type CSSProperties, type ReactNode, Suspense, useContext, useEffect } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
 import { AttemptsStrip } from "./attempts-strip.tsx"
+import { PhoneBotButton } from "./bot-phone.tsx"
 import { botTab, isBot } from "./bots.ts"
 import { chatSidebar, useChatMode } from "./chat-mode.ts"
 import { t } from "./i18n/index.ts"
@@ -76,7 +77,9 @@ export function Workspace({ model, narrow }: { model: AppModel; narrow: boolean 
   const chatPicked = useChatMode(task?.id, isBot(task))
   const chatSide = useStore(chatSidebar)
   const chatReadable = useChatReadable(model, task?.id)
-  const chatOn = chatPicked && (chatReadable || isBot(task)) && !chatSide && !narrow && !!task
+  const phoneBot = narrow && isBot(task)
+  const chatOn =
+    chatPicked && (chatReadable || isBot(task)) && !chatSide && (!narrow || (phoneBot && !panelOn)) && !!task
   const selectedTab = tabs.find((tab) => tab.id === selection.tabId)
   const composerTab = selectedTab?.kind === "engine" ? selectedTab.id : isBot(task) ? botTab(tabs) : undefined
   const tabKind = task && selectedTab ? task.tabStatus?.[selectedTab.id]?.kind : undefined
@@ -210,11 +213,17 @@ export function Workspace({ model, narrow }: { model: AppModel; narrow: boolean 
         <PhoneSlot
           slot="phone.sessionHeader"
           fallback={
-            <NarrowBackBar client={model.client} taskId={task?.id} tabId={selection.tabId} title={task?.title} />
+            <NarrowBackBar
+              client={model.client}
+              taskId={task?.id}
+              tabId={selection.tabId}
+              title={task?.title}
+              action={task && phoneBot ? <PhoneBotButton model={model} task={task} /> : undefined}
+            />
           }
         />
       )}
-      {task && (
+      {task && !phoneBot && (
         <div className={chatOn || !narrow ? HEAD_FLOAT : "contents"}>
           <TabStrip model={model} task={task} tabs={tabs} narrow={narrow} />
         </div>

@@ -11,6 +11,7 @@ export const BOT_AVATAR_NEW = `${BOT_AVATAR} mx-auto my-1 size-28 short:my-0 sho
 export const BOT_FIRST = "flex flex-col items-center gap-0.5 text-center"
 export const BOT_DIALOG_BODY = "flex min-h-0 flex-1 flex-col gap-3 [&_p]:m-0"
 
+export const BOT_SHEET = "flex max-h-[80dvh] min-h-0 flex-col"
 export const BOT_PANEL = "flex min-h-0 flex-1 flex-col overflow-y-auto pb-4 font-sans text-body"
 export const BOT_HERO = "flex items-center gap-3 border-b-hairline border-line px-3.5 py-3.5"
 export const BOT_NAME = "m-0 truncate text-display font-semibold text-ink"
