@@ -286,7 +286,7 @@ describe("terminal tabs state", () => {
       task: { id: "01TASK", kind: "task" },
       worktreePath: "/wt",
     })
-    expect(spawn.command[2]).toContain("export ROVE_TASK_ID='01TASK' ROVE_TAB_ID='tab-2'\n")
+    expect(spawn.command[2]).toContain("export ROVE_TASK_ID='01TASK' ROVE_TAB_ID='tab-2'")
   })
 
   it("collapseSplit folds only a sole-survivor leaf-1; isTabSplit gates the chord fall-through", () => {

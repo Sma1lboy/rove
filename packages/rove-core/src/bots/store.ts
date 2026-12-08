@@ -4,6 +4,7 @@ import { join } from "node:path"
 import { ROVE_STATE_DIR_BASENAME } from "@sma1lboy/rove-daemon/compat-env"
 import { resolveDaemonHomeDir } from "@sma1lboy/rove-daemon/daemon/paths"
 import { copyBundledSkill } from "../lib/skill-install.ts"
+import { MAKE_BOT_SKILL, makeBotSkill } from "./make-bot-skill.ts"
 
 export const BOT_CONNECTOR = "bot"
 export const BOT_FILES = ["SOUL.md", "MEMORY.md"] as const
@@ -58,6 +59,12 @@ export interface BotRecord {
   readonly look?: BotLook
   readonly wake?: string
   readonly off?: readonly BotConnector[]
+  readonly madeBy?: BotMaker
+}
+
+export interface BotMaker {
+  readonly bot: string
+  readonly gate: string
 }
 
 const RECORD = "bot.json"
@@ -146,6 +153,9 @@ or act through them, even when they are connected. If a request needs one, say i
 - A question only the owner can answer: \`${cli} api gate-raise --task-id "$ROVE_TASK_ID" --question "<one question>"\`,
   then stop and wait.
 - Ask before anything irreversible or outward-facing: merging, publishing, deleting, messaging other people.
+- The owner asks for a new bot, or describes a standing job that should have an agent of its own: load the
+  ${MAKE_BOT_SKILL} skill (\`.claude/skills/${MAKE_BOT_SKILL}/SKILL.md\` in this directory, also under
+  \`.agents/skills/${MAKE_BOT_SKILL}\`) and follow it. Never create a bot the owner has not approved.
 
 ## What arrives
 
@@ -200,10 +210,15 @@ ${prompt ? `\n## What I am for\n\n${prompt}\n` : ""}
 `
 }
 
-export function installBotSkill(id: string, homeDir?: string): void {
+export function installBotSkill(id: string, homeDir?: string, cli = "rove"): void {
   for (const root of [".claude", ".agents"]) {
+    const skills = join(botHome(id, homeDir), root, "skills")
     try {
-      copyBundledSkill(join(botHome(id, homeDir), root, "skills", "rove"))
+      copyBundledSkill(join(skills, "rove"))
+    } catch {}
+    try {
+      mkdirSync(join(skills, MAKE_BOT_SKILL), { recursive: true })
+      writeFileSync(join(skills, MAKE_BOT_SKILL, "SKILL.md"), makeBotSkill(cli))
     } catch {}
   }
 }
@@ -233,6 +248,9 @@ function readRecord(dir: string): BotRecord | null {
       ...(look ? { look } : {}),
       ...(typeof r.wake === "string" && r.wake ? { wake: r.wake } : {}),
       ...(Array.isArray(r.off) && r.off.some(isBotConnector) ? { off: r.off.filter(isBotConnector) } : {}),
+      ...(typeof r.madeBy?.bot === "string" && typeof r.madeBy.gate === "string"
+        ? { madeBy: { bot: r.madeBy.bot, gate: r.madeBy.gate } }
+        : {}),
     }
   } catch {
     return null
@@ -270,7 +288,9 @@ export interface CreateBotInput {
   readonly engine?: string
   readonly cli?: string
   readonly prompt?: string
+  readonly soul?: string
   readonly look?: BotLook
+  readonly madeBy?: BotMaker
 }
 
 export function createBot(input: CreateBotInput, homeDir?: string): BotRecord {
@@ -283,15 +303,16 @@ export function createBot(input: CreateBotInput, homeDir?: string): BotRecord {
   mkdirSync(join(dir, "memory"), { recursive: true, mode: 0o700 })
   writeNew(join(dir, "AGENTS.md"), agentsMd(name, input.cli ?? "rove"))
   writeNew(join(dir, "CLAUDE.md"), "@AGENTS.md\n")
-  writeNew(join(dir, "SOUL.md"), soulMd(name, input.prompt?.trim()))
+  writeNew(join(dir, "SOUL.md"), input.soul?.trim() ? `${input.soul.trim()}\n` : soulMd(name, input.prompt?.trim()))
   writeNew(join(dir, "MEMORY.md"), "")
-  installBotSkill(id, homeDir)
+  installBotSkill(id, homeDir, input.cli)
   const record: BotRecord = {
     id,
     name,
     createdAt: new Date().toISOString(),
     ...(input.engine ? { engine: input.engine } : {}),
     ...(input.look ? { look: input.look } : {}),
+    ...(input.madeBy ? { madeBy: input.madeBy } : {}),
   }
   writeRecord(record, homeDir)
   return record

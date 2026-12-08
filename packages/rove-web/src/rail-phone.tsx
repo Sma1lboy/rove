@@ -1,7 +1,7 @@
 import type { ThemePackageManifest } from "@sma1lboy/rove-core/theme/package/index.ts"
 import { type ReactNode, memo, useEffect, useState } from "react"
 import { BotAvatar } from "./bot-avatar.tsx"
-import { botAction, isBot } from "./bots.ts"
+import { botAction, freshBots, isBot } from "./bots.ts"
 import { openComputers } from "./computers-dialog.tsx"
 import { nameCurrentComputer } from "./computers.ts"
 import { t, useLocale } from "./i18n/index.ts"
@@ -19,11 +19,11 @@ import { relayed } from "./relay-transport.ts"
 import { lastReply, requestRemembered } from "./remembered.ts"
 import { type RoutinesReply, routineNeedsYou } from "./routines-data.ts"
 import { DOWN_GRACE_MS, useDownFor } from "./status-bar.tsx"
-import { useStore } from "./store.ts"
+import { useSelector, useStore } from "./store.ts"
 import { useMode } from "./task-colors.ts"
 import { ThemeSlot } from "./theme-package/declarative.tsx"
 import { useActiveThemePackage } from "./theme-package/runtime.ts"
-import { BOT_AVATAR_ROW } from "./ui/bot.ts"
+import { BOT_AVATAR_LAND, BOT_AVATAR_ROW } from "./ui/bot.ts"
 import { EngineIcon } from "./ui/engine-icon.tsx"
 import { Mark } from "./ui/glyph.tsx"
 import { ComputerSwitch, ExtensionsButton, PhoneGroupHead, PhoneStatusRow, RoutinesButton } from "./ui/phone-rows.tsx"
@@ -82,6 +82,7 @@ function PhoneRailRowInner(props: RailRowProps) {
   const line = sessionLine2(task)
   const status = row.fold?.collapsed ? props.rollup : task.rowStatus
   const bot = isBot(task)
+  const fresh = useSelector(freshBots, (ids) => ids.has(task.id))
   const action = botAction(status?.kind, props.asks)
   const native = (
     <PhoneStatusRow
@@ -97,7 +98,11 @@ function PhoneRailRowInner(props: RailRowProps) {
       }
       mark={
         bot ? (
-          <BotAvatar task={task} action={action} className={BOT_AVATAR_ROW} />
+          <BotAvatar
+            task={task}
+            action={action}
+            className={fresh ? `${BOT_AVATAR_ROW} ${BOT_AVATAR_LAND}` : BOT_AVATAR_ROW}
+          />
         ) : (
           <EngineIcon icon={props.engineIcon} name={task.engine?.name} blank={agentless(task, props.tabs)} />
         )

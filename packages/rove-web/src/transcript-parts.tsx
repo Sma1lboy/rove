@@ -1,10 +1,15 @@
 import { type ReactNode, createContext, useContext } from "react"
+import type { TaskRow } from "rove-bridge/protocol"
+import { BotAvatar } from "./bot-avatar.tsx"
+import { isBot } from "./bots.ts"
 import { t } from "./i18n/index.ts"
 import { MarkdownView } from "./markdown-view.tsx"
 import type { AppModel } from "./model.ts"
 import { ownFileBrief, roveApiBrief } from "./rove-api-brief.ts"
 import { useStore } from "./store.ts"
 import type { Entry, Notice, ToolLine } from "./transcript-data.ts"
+import { BOT_AVATAR_ROW, BOT_LINE, BOT_LINE_TEXT, BOT_MADE } from "./ui/bot.ts"
+import { Button } from "./ui/button.tsx"
 import { cn } from "./ui/cn.ts"
 import { ChatFoldRow, ChatRow } from "./ui/transcript-row.tsx"
 import * as s from "./ui/transcript.ts"
@@ -57,12 +62,44 @@ function EditBlock({ before, after }: { before: string; after: string }) {
 
 const TaskTitles = createContext<(taskId: string) => string | undefined>(() => undefined)
 
+interface MadeBots {
+  readonly find: (bot: { name: string; id?: string }) => TaskRow | undefined
+  readonly open: (taskId: string) => void
+}
+const Bots = createContext<MadeBots>({ find: () => undefined, open: () => {} })
+
 export function TaskTitlesFrom({ model, children }: { model: AppModel; children: ReactNode }) {
   const rows = useStore(model.tasks)
+  const bots: MadeBots = {
+    find: ({ name, id }) => {
+      const all = (rows?.tasks ?? []).filter(isBot)
+      const home = (task: TaskRow) => task.repo.replace(/\\/g, "/").endsWith(`/bots/${id}`)
+      return (id ? all.find(home) : undefined) ?? all.filter((task) => task.label === name).pop()
+    },
+    open: (taskId) => model.select(taskId),
+  }
   return (
     <TaskTitles.Provider value={(id) => rows?.tasks.find((row) => row.id === id)?.label}>
-      {children}
+      <Bots.Provider value={bots}>{children}</Bots.Provider>
     </TaskTitles.Provider>
+  )
+}
+
+function MadeBot({ bot }: { bot: { name: string; id?: string } }) {
+  const { find, open } = useContext(Bots)
+  const task = find(bot)
+  if (!task) return null
+  return (
+    <Button
+      variant="row"
+      className={cn(BOT_LINE, BOT_MADE, s.CHAT_ROW_STEP)}
+      title={t("rove.botOpen", { name: task.label })}
+      data-tp-part="made-bot"
+      onClick={() => open(task.id)}
+    >
+      <BotAvatar task={task} className={BOT_AVATAR_ROW} />
+      <span className={BOT_LINE_TEXT}>{task.label}</span>
+    </Button>
   )
 }
 
@@ -160,45 +197,52 @@ export function ToolRow(props: {
     "data-failed": props.failed || undefined,
   }
   const spacing = cn(s.CHAT_ROW_STEP, props.className)
+  const made = rove?.bot && !props.running ? <MadeBot bot={rove.bot} /> : null
   if (!tool.full && !edit && !tail)
     return (
-      <ChatRow
-        lead={props.failed ? "failed" : props.running ? "running" : "ok"}
-        className={spacing}
-        title={`${tool.name} ${tool.summary}`}
-        {...marks}
-      >
-        {line}
-      </ChatRow>
+      <>
+        <ChatRow
+          lead={props.failed ? "failed" : props.running ? "running" : "ok"}
+          className={spacing}
+          title={`${tool.name} ${tool.summary}`}
+          {...marks}
+        >
+          {line}
+        </ChatRow>
+        {made}
+      </>
     )
   return (
-    <ChatFoldRow
-      lead={props.running ? "running" : "fold"}
-      open={show.open && (edit !== null || tail !== null)}
-      className={spacing}
-      summary={line}
-      summaryPart="tool-line"
-      summaryTitle={`${tool.name} ${tool.full ?? tool.summary}`.slice(0, 600)}
-      {...marks}
-    >
-      {tool.full && (
-        <pre className={s.CHAT_TOOL_FULL} data-tp-part="tool-full">
-          {tool.full}
-        </pre>
-      )}
-      {edit && <EditBlock {...edit} />}
-      {tail && (
-        <pre className={s.CHAT_TOOL_FULL} data-tp-part="tool-output" data-failed={props.failed || undefined}>
-          {tail.length > OUTPUT_LINES && (
-            <span className="text-subtle">
-              … +{tail.length - OUTPUT_LINES}
-              {"\n"}
-            </span>
-          )}
-          {tail.slice(-OUTPUT_LINES).join("\n")}
-        </pre>
-      )}
-    </ChatFoldRow>
+    <>
+      <ChatFoldRow
+        lead={props.running ? "running" : "fold"}
+        open={show.open && (edit !== null || tail !== null)}
+        className={spacing}
+        summary={line}
+        summaryPart="tool-line"
+        summaryTitle={`${tool.name} ${tool.full ?? tool.summary}`.slice(0, 600)}
+        {...marks}
+      >
+        {tool.full && (
+          <pre className={s.CHAT_TOOL_FULL} data-tp-part="tool-full">
+            {tool.full}
+          </pre>
+        )}
+        {edit && <EditBlock {...edit} />}
+        {tail && (
+          <pre className={s.CHAT_TOOL_FULL} data-tp-part="tool-output" data-failed={props.failed || undefined}>
+            {tail.length > OUTPUT_LINES && (
+              <span className="text-subtle">
+                … +{tail.length - OUTPUT_LINES}
+                {"\n"}
+              </span>
+            )}
+            {tail.slice(-OUTPUT_LINES).join("\n")}
+          </pre>
+        )}
+      </ChatFoldRow>
+      {made}
+    </>
   )
 }
 

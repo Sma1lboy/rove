@@ -280,7 +280,8 @@ update          --task-id --task-ids <a,b,c> --title --tab --branch --parent --p
                 --report-branch --report-pr --report-summary --progress
 theme-import    --list --terminal{ghostty|kitty|alacritty|wezterm} --name --force
                 --no-switch
-bot-create      --name --id --engine --prompt --from --template{rove} --hello --no-hello
+bot-create      --name --id --engine --model --look --prompt --soul-file --gate --from
+                --template{rove} --hello --no-hello
 todo            --task-id --add --check --uncheck --edit --text --remove --notes
                 --clear-notes
 land            --task-id(REQ) --dry-run --strategy{merge|squash}(merge) --delete-branch

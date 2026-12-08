@@ -3,7 +3,7 @@ import type { MouseEvent } from "react"
 import { memo, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef } from "react"
 import type { TaskRow, TasksPayload } from "rove-bridge/protocol"
 import { openNewBot } from "./bots-dialog.tsx"
-import { isBot, loadBotFace, openAsks } from "./bots.ts"
+import { isBot, loadBotFace, openAsks, watchNewBots } from "./bots.ts"
 import { useEngineIcons } from "./engine-icons.ts"
 import { t, useLocale } from "./i18n/index.ts"
 import { LaunchRows, useLaunches } from "./launches.tsx"
@@ -13,6 +13,7 @@ import { rowCloud, useMachines } from "./machines-view.tsx"
 import type { AppModel } from "./model.ts"
 import { moveMode } from "./move-mode.ts"
 import { PageNav } from "./pages-host.tsx"
+import { BotArrival } from "./rail-arrive.tsx"
 import { treeGuides } from "./rail-blocks.ts"
 import { RailGrip, RecentRow } from "./rail-chrome.tsx"
 import { useRowDrag } from "./rail-drag.ts"
@@ -91,6 +92,7 @@ export const RailView = memo(function RailView({ model, narrow }: { model: AppMo
     .filter(isBot)
     .map((task) => task.id)
     .join(",")
+  useEffect(() => watchNewBots(model), [model])
   useEffect(() => {
     for (const id of botIds ? botIds.split(",") : []) void loadBotFace(model, id)
   }, [model, botIds])
@@ -254,6 +256,51 @@ export const RailView = memo(function RailView({ model, narrow }: { model: AppMo
     return next
   }
 
+  const railRow = (row: Exclude<NavRow, { kind: "pane" | "round" }>, i: number) => (
+    <Row
+      key={row.id}
+      row={row}
+      guides={row.kind === "task" && row.depth > 1 ? treeGuides(rows, i) : undefined}
+      cloud={rowCloud(row, machines, words)}
+      repo={byState && row.kind === "task" && row.depth === 1 ? rowRepo(row.task) : undefined}
+      tabs={row.kind === "task" ? tabs[row.task.id] : undefined}
+      engineIcon={row.kind === "task" ? engineIcons.get(row.task.engine?.id ?? "") : undefined}
+      selected={row.id === activeTaskId}
+      cursor={row.id === keys.cursor && dragging === null}
+      stale={row.machine !== undefined && offline.has(row.machine)}
+      collapsed={(row.kind === "project" || row.kind === "state") && filters.collapsed.has(row.id)}
+      count={groupCounts.get(row.id)}
+      drag={drag.props(row)}
+      swipe={
+        narrow && row.kind === "task" && row.machine === undefined && !row.task.archived
+          ? rowSwipe(model, row.task)
+          : undefined
+      }
+      dragging={dragging === row.id}
+      place={place(row)}
+      onNewTask={
+        row.kind === "project" ? (row.noProject ? startNewUngrouped : handlersFor(row.id).onNewTask) : undefined
+      }
+      moving={
+        picked.has(row.id) || (moving && row.machine === undefined && row.kind !== "project" && row.id === keys.cursor)
+      }
+      prTasks={
+        row.kind === "task" && row.fold?.collapsed
+          ? [row.task, ...row.fold.descendantIds.flatMap((id) => byId.get(id) ?? [])]
+          : undefined
+      }
+      rollup={
+        row.kind === "task" && row.fold?.collapsed
+          ? mostUrgentStatus([row.task, ...row.fold.descendantIds.flatMap((id) => byId.get(id) ?? [])])
+          : undefined
+      }
+      asks={row.kind === "task" && isBot(row.task) ? openAsks(row.task, allTasks, payload?.gates).length : undefined}
+      onToggleFold={handlersFor(row.id).onToggleFold}
+      onClick={handlersFor(row.id).onClick}
+      onWarm={row.kind === "task" && isBot(row.task) ? handlersFor(row.id).onWarm : undefined}
+      onMenu={handlersFor(row.id).onMenu}
+    />
+  )
   const nav = (
     <nav
       data-tp-region="rail"
@@ -354,59 +401,12 @@ export const RailView = memo(function RailView({ model, narrow }: { model: AppMo
                     openMenu(e, paneEdits(model, row.task.id, row.tab, row.leaf))
                   }}
                 />
+              ) : row.kind === "task" && isBot(row.task) && row.machine === undefined ? (
+                <BotArrival key={row.id} model={model} taskId={row.task.id}>
+                  {railRow(row, i)}
+                </BotArrival>
               ) : (
-                <Row
-                  key={row.id}
-                  row={row}
-                  guides={row.kind === "task" && row.depth > 1 ? treeGuides(rows, i) : undefined}
-                  cloud={rowCloud(row, machines, words)}
-                  repo={byState && row.kind === "task" && row.depth === 1 ? rowRepo(row.task) : undefined}
-                  tabs={row.kind === "task" ? tabs[row.task.id] : undefined}
-                  engineIcon={row.kind === "task" ? engineIcons.get(row.task.engine?.id ?? "") : undefined}
-                  selected={row.id === activeTaskId}
-                  cursor={row.id === keys.cursor && dragging === null}
-                  stale={row.machine !== undefined && offline.has(row.machine)}
-                  collapsed={(row.kind === "project" || row.kind === "state") && filters.collapsed.has(row.id)}
-                  count={groupCounts.get(row.id)}
-                  drag={drag.props(row)}
-                  swipe={
-                    narrow && row.kind === "task" && row.machine === undefined && !row.task.archived
-                      ? rowSwipe(model, row.task)
-                      : undefined
-                  }
-                  dragging={dragging === row.id}
-                  place={place(row)}
-                  onNewTask={
-                    row.kind === "project"
-                      ? row.noProject
-                        ? startNewUngrouped
-                        : handlersFor(row.id).onNewTask
-                      : undefined
-                  }
-                  moving={
-                    picked.has(row.id) ||
-                    (moving && row.machine === undefined && row.kind !== "project" && row.id === keys.cursor)
-                  }
-                  prTasks={
-                    row.kind === "task" && row.fold?.collapsed
-                      ? [row.task, ...row.fold.descendantIds.flatMap((id) => byId.get(id) ?? [])]
-                      : undefined
-                  }
-                  rollup={
-                    row.kind === "task" && row.fold?.collapsed
-                      ? mostUrgentStatus([row.task, ...row.fold.descendantIds.flatMap((id) => byId.get(id) ?? [])])
-                      : undefined
-                  }
-                  asks={
-                    row.kind === "task" && isBot(row.task)
-                      ? openAsks(row.task, allTasks, payload?.gates).length
-                      : undefined
-                  }
-                  onToggleFold={handlersFor(row.id).onToggleFold}
-                  onClick={handlersFor(row.id).onClick}
-                  onWarm={row.kind === "task" && isBot(row.task) ? handlersFor(row.id).onWarm : undefined}
-                  onMenu={handlersFor(row.id).onMenu}
-                />
+                railRow(row, i)
               ),
             )}
           </div>

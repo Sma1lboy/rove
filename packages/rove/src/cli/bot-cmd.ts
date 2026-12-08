@@ -10,8 +10,11 @@ import { ROVE_PRODUCT_NAME } from "@sma1lboy/rove-core/product.ts"
 const CLI = `${ROVE_PRODUCT_NAME} bot`
 
 const USAGE = `Usage:
-  ${CLI} create NAME [--id ID] [--engine ENGINE] [--no-hello] [--json]
-                                      make the bot, open its session and have it greet you
+  ${CLI} create NAME [--prompt TEXT | --soul-file PATH] [--hello TEXT] [--id ID] [--engine ENGINE]
+                    [--model MODEL] [--look JSON] [--no-hello] [--json]
+                                      make the bot, open its session and have it greet you.
+                                      --prompt: what it is for (goes into its SOUL.md);
+                                      --soul-file: its whole SOUL.md; --hello: the first thing it does
   ${CLI} install URL|PATH [--id ID] [--engine ENGINE] [--no-hello] [--json]
                                       the same, from a bot package: JSON { name, id?, prompt? }
   ${CLI} list [--json]
@@ -55,6 +58,11 @@ export async function runBotSubcommand(argv: readonly string[]): Promise<void> {
       options: {
         id: { type: "string" },
         engine: { type: "string" },
+        prompt: { type: "string" },
+        "soul-file": { type: "string" },
+        hello: { type: "string" },
+        model: { type: "string" },
+        look: { type: "string" },
         "no-hello": { type: "boolean" },
         json: { type: "boolean" },
       },
@@ -69,8 +77,9 @@ export async function runBotSubcommand(argv: readonly string[]): Promise<void> {
           [
             verb === "create" ? "--name" : "--from",
             arg,
-            ...(values.id ? ["--id", values.id] : []),
-            ...(values.engine ? ["--engine", values.engine] : []),
+            ...(["id", "engine", "prompt", "soul-file", "hello", "model", "look"] as const).flatMap((flag) =>
+              values[flag] ? [`--${flag}`, values[flag]] : [],
+            ),
             ...(values["no-hello"] ? ["--no-hello"] : []),
           ],
           { client: session.client },

@@ -18,6 +18,12 @@ test("a rove api call reads as what it does, with the session's title and the me
   )
   expect(brief("rove api send --task-id T9 --prompt x")?.summary).toBe("Messaging a session")
   expect(brief("rove api add --repo /r --count 3 --prompt-file b.md")?.summary).toBe("Starting 3 sessions side by side")
+  expect(brief('rove api bot-create --name "Morning Scout" --id scout --soul-file drafts/scout.md --gate g-3')).toEqual(
+    {
+      summary: "Creating the bot Morning Scout",
+      bot: { name: "Morning Scout", id: "scout" },
+    },
+  )
   expect(brief("rove api schema")).toBeNull()
   expect(brief("ls -la")).toBeNull()
 })

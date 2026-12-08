@@ -85,7 +85,7 @@ const RETIRED_VERBS: Readonly<Record<string, { hint: string; nextCommandArgs: re
 }
 
 const SCHEMA_STEP = {
-  hint: "list every valid verb + flag as JSON, then retry with a real verb",
+  hint: "this rove has no such verb. If a skill or a doc named it, it was written for a newer Rove than the one on this PATH: check `rove --version` and update it. `rove api schema` lists the verbs this one has",
   nextCommandArgs: ["api", "schema"],
 } as const
 
