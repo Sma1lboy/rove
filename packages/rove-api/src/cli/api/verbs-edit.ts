@@ -5,6 +5,7 @@ import type { TaskStatus } from "@sma1lboy/rove-core/types/task.ts"
 import type { VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
 import type { ReparentResult } from "@sma1lboy/rove-daemon/daemon/contracts"
 import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/protocol"
+import { foreignModelWarnings } from "./add-engine-fields.ts"
 import { DEFAULT_BATCH_CONCURRENCY, batchFailureRow, mapConcurrent, parseTaskIds } from "./batch-helpers.ts"
 import { ownSession, replyTabOf } from "./dispatcher.ts"
 import { F } from "./flags.ts"
@@ -270,6 +271,7 @@ async function applyUpdate(ctx: VerbContext, taskId: string, fields: ParsedUpdat
   if (status !== undefined) await step(["status"], "task.status", { status, ...report })
   if (progress !== undefined) await step(["progress"], "task.progress", { note: progress.trim() || null })
 
+  const warnings = engine && model ? foreignModelWarnings([engine], model) : []
   return {
     ok: true,
     taskId,
@@ -286,6 +288,7 @@ async function applyUpdate(ctx: VerbContext, taskId: string, fields: ParsedUpdat
       : {}),
     ...(command ? { command, protocol, ...(protocol === GENERIC_PROTOCOL ? { generic: true } : {}) } : {}),
     ...(engine ? { engine } : {}),
+    ...(warnings.length > 0 ? { warnings } : {}),
   }
 }
 
@@ -391,7 +394,7 @@ export const EDIT_VERBS: readonly VerbSpec[] = [
         type: "string",
         placeholder: "MODEL",
         description:
-          "Pin a model, passed to the engine VERBATIM in its own spelling (claude alias or id, codex slug, pi/omp pattern); `engine-list` .models are suggestions, not a closed list. BAD_MODEL when the engine declares no model flag.",
+          "Pin a model, passed to the engine VERBATIM in its own spelling (claude alias or id, codex slug, pi/omp pattern); `engine-list` .models are suggestions, not a closed list. BAD_MODEL when the engine declares no model flag; `.warnings` flags a model from another vendor.",
       },
       {
         name: "effort",

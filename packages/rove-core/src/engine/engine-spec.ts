@@ -44,8 +44,7 @@ import { CONTRIB_ENGINE_IDS, modEngineIds, modEngineMap } from "./mod-engine-ids
 import {
   CLAUDE_MODELS,
   CODEX_MODELS,
-  isClaudeFamilyModel,
-  isOpenAiFamilyModel,
+  FOREIGN_MODELS,
   listModelLines,
   listOmpModels,
   listPiModels,
@@ -106,7 +105,7 @@ export const BUILTIN_ENGINE_SPECS: Record<BuiltinVendorId, EngineSpec> = {
           : [...argv, "--dangerously-skip-permissions", "--settings", '{"skipDangerousModePermissionPrompt":true}'],
       present: ["--dangerously-skip-permissions", "--allow-dangerously-skip-permissions", "--permission-mode"],
     },
-    foreignModel: isOpenAiFamilyModel,
+    foreignModel: FOREIGN_MODELS.claude,
     gatewayEnv: ({ baseUrl, token }) => ({ ANTHROPIC_BASE_URL: baseUrl, ANTHROPIC_API_KEY: token }),
     profileConfig: {
       configDirEnvVar: "CLAUDE_CONFIG_DIR",
@@ -173,7 +172,7 @@ export const BUILTIN_ENGINE_SPECS: Record<BuiltinVendorId, EngineSpec> = {
       }
       return [...argv, "-c", "check_for_update_on_startup=false"]
     },
-    foreignModel: isClaudeFamilyModel,
+    foreignModel: FOREIGN_MODELS.codex,
     gatewayEnv: ({ baseUrl, token }) => ({ OPENAI_BASE_URL: `${baseUrl}/v1`, OPENAI_API_KEY: token }),
     profileConfig: {
       configDirEnvVar: "CODEX_HOME",
@@ -238,6 +237,7 @@ export const BUILTIN_ENGINE_SPECS: Record<BuiltinVendorId, EngineSpec> = {
     processNames: ["kimi-co", "kimi-code"],
     trustWorktree: trustKimiWorktree,
     modelArgv: (base, model) => [...base, "--model", model],
+    foreignModel: FOREIGN_MODELS.kimi,
     profileConfig: {
       configDirEnvVar: "KIMI_CODE_HOME",
       defaultSourceDir: (deps) => vendorConfigHome("kimi", deps),
@@ -314,6 +314,7 @@ export const CONTRIB_ENGINE_SPECS: Record<string, ContribEngineSpec> = {
     defaultCommand: ["gemini"],
     screenManifest: GEMINI,
     modelArgv: (base, model) => [...base, "--model", model],
+    foreignModel: FOREIGN_MODELS.gemini,
   },
   opencode: {
     displayName: "OpenCode",
@@ -367,6 +368,7 @@ export const CONTRIB_ENGINE_SPECS: Record<string, ContribEngineSpec> = {
     trustWorktree: trustAntigravityWorktree,
     listModels: listModelLines("agy", ["models"]),
     modelArgv: (base, model) => [...base, "--model", model],
+    foreignModel: FOREIGN_MODELS.antigravity,
     effortLevels: ["low", "medium", "high", "xhigh", "max"],
     effortArgv: (base, level) => [...base, "--effort", level],
     permissionBypass: bypassFlag("--dangerously-skip-permissions"),

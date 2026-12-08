@@ -3,7 +3,7 @@ name: rove
 description: Use when controlling Rove tasks, parallel coding attempts, hosted agent sessions, task lifecycle, or the daemon-owned issue tracker from a shell. Also use when asked to build or change a Rove mod (模组): actions, events, panes, settings, a native panel, built in one turn from a one-line request. Also use when asked to change how Rove looks (外观, 主题, a theme, "make Rove cyberpunk"): write the theme and switch Rove to it in the same turn. Also the ONLY channel for messaging another agent session on this machine — `rove api send`, never a peer/MCP side channel.
 ---
 
-<!-- rove-skill-version: 166 — bump in lockstep with ROVE_SKILL_VERSION (src/lib/skill-install.ts). -->
+<!-- rove-skill-version: 167 — bump in lockstep with ROVE_SKILL_VERSION (src/lib/skill-install.ts). -->
 
 # Rove shell control
 
@@ -769,15 +769,18 @@ your guess, and model ids you have never heard of are routinely valid.
 - **Without a model (the default):** compose the command with no model flag —
   the session runs on the user's own default for that engine. Choose this
   whenever the user did not name a model this turn.
-- **With a model (explicit request only):** the user named a model → pin it,
-  passing their string VERBATIM (`--help` first to confirm the flag exists;
+- **With a model (explicit request only):** pick the engine first — `--model`
+  on `add` REQUIRES `--command` (or `--agents`; `MISSING_FLAG` without one)
+  so a model pin never launches silently on the repo's default engine. Pass
+  the user's model string VERBATIM (`--help` first to confirm the flag exists;
   never "correct" an unfamiliar model id to one you know).
 
 ```bash
 rove api add --repo "$PWD" --command claude --prompt "…"                    # user's default model
 rove api add --repo "$PWD" --command claude --model "<id as the user wrote it>" \
-  --prompt "…"                                     # user named a model this turn
-# `--model` is gated per engine (BAD_MODEL when the engine has no model flag);
+  --prompt "…"                                     # engine first, then model
+# `--model` requires `--command` or `--agents` (MISSING_FLAG without one) and
+# is gated per engine (BAD_MODEL when the engine has no model flag);
 # `engine-list` prints each engine's `models` as suggestions, never a closed set.
 # `--tier swift|standard|deep` fills engine+model+effort from Settings → Auto
 # effort instead — exclusive with --command/--model/--effort.

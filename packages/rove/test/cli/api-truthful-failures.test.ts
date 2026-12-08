@@ -54,6 +54,55 @@ describe("add reports what it will launch", () => {
     )
     expect(result).not.toHaveProperty("warnings")
   })
+
+  it.each([
+    ["claude", "gemini-4-neon-high"],
+    ["codex", "gemini-4-neon-high"],
+    ["gemini", "claude-opus-5-5"],
+    ["kimi", "claude-opus-5-5"],
+    ["antigravity", "gpt-5.5"],
+    ["antigravity", "opus"],
+  ])("warns when %s is given foreign model %s", async (command, model) => {
+    const client = new FakeClient({
+      "task.create": (payload) => ({ taskId: "t1", task: taskFixture(payload as Record<string, unknown>) }),
+    })
+    const result = await invokeVerb("add", ["--repo", "/repo/x", "--command", command, "--model", model, "--start"], {
+      client,
+      runtime: stubRuntime({ openTab: openedTab }),
+    })
+    expect(result).toMatchObject({
+      warnings: [expect.stringContaining(`engine ${command} is unlikely to run model`)],
+    })
+  })
+
+  it.each([
+    ["antigravity", "gemini-4-neon-high"],
+    ["antigravity", "claude-opus-5-5-high"],
+  ])("stays quiet when %s is explicitly paired with supported model %s", async (command, model) => {
+    const client = new FakeClient({
+      "task.create": (payload) => ({ taskId: "t1", task: taskFixture(payload as Record<string, unknown>) }),
+    })
+    const result = await invokeVerb("add", ["--repo", "/repo/x", "--command", command, "--model", model, "--start"], {
+      client,
+      runtime: stubRuntime({ openTab: openedTab }),
+    })
+    expect(result).not.toHaveProperty("warnings")
+  })
+
+  it("warns on update when a foreign model is pinned to an existing task", async () => {
+    const client = new FakeClient({
+      "task.get": () => ({ task: taskFixture({ vendor: "claude", command: "claude" }) }),
+      "task.setVendor": () => ({}),
+    })
+    const result = await invokeVerb("update", ["--task-id", "t1", "--model", "gpt-5.5"], {
+      client,
+      runtime: stubRuntime(),
+    })
+    expect(result).toMatchObject({
+      ok: true,
+      warnings: [expect.stringContaining("engine claude is unlikely to run model")],
+    })
+  })
 })
 
 describe("collect sees a turn that failed on screen", () => {

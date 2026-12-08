@@ -23,7 +23,7 @@ export async function addInSandbox(ctx: VerbContext): Promise<unknown> {
       helpStep("add"),
     )
   }
-  checkAddOnMachine(ctx)
+  await checkAddOnMachine(ctx)
   const entry = await createSandboxMachine({})
   try {
     const added = await addOnMachine(ctx, entry.alias, { clone: true })
