@@ -192,6 +192,33 @@ describe("chat cards", () => {
     expect(html("```rove-location\n[]\n```")).toContain("<pre")
   })
 
+  test("a diagram grows layer by layer, reads as an outline elsewhere, and says what is missing", () => {
+    const body = JSON.stringify({
+      title: "Stack",
+      layers: [
+        { title: "Model", text: "Thinks" },
+        { items: [{ title: "Run", text: "Shell" }, { title: "Find" }] },
+        { title: "Output" },
+      ],
+    })
+    const out = html(`\`\`\`rove-diagram\n${body}\n\`\`\``)
+    expect(out).toContain('data-card="diagram"')
+    for (const word of ["Model", "Thinks", "Run", "Find", "Output"]) expect(out).toContain(word)
+    let seen = 0
+    for (let cut = 0; cut < body.length; cut++) {
+      const live = html(`\`\`\`rove-diagram\n${body.slice(0, cut)}`)
+      expect(live).toContain("data-card-live")
+      expect(live).not.toContain("<pre")
+      const now = ["Model", "Run", "Output"].filter((word) => live.includes(word)).length
+      expect(now).toBeGreaterThanOrEqual(seen)
+      seen = now
+    }
+    expect(cardsAsText(`\`\`\`rove-diagram\n${body}\n\`\`\``)).toBe(
+      "**Stack**\n\n1. Model: Thinks\n2.\n   - Run: Shell\n   - Find\n3. Output",
+    )
+    expect(html('```rove-diagram\n{"title":"x","boxes":[]}\n```')).toContain("`layers` is missing")
+  })
+
   test("the scale always includes zero and lands on round steps", () => {
     expect(chartScale([3, 1024])).toEqual({ min: 0, max: 1500, ticks: [0, 500, 1000, 1500] })
     expect(chartScale([-4, 9]).min).toBe(-5)

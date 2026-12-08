@@ -3,6 +3,7 @@ import { useMemo } from "react"
 import { t } from "../i18n/index.ts"
 import * as s from "../ui/transcript.ts"
 import { ChartCardView } from "./chart-card.tsx"
+import { DiagramCardView } from "./diagram-card.tsx"
 import { DraftCardView } from "./draft-card.tsx"
 import { LocationCardView } from "./location-card.tsx"
 import { StepsCardView } from "./steps-card.tsx"
@@ -30,6 +31,7 @@ export function CardView({ kind, body, open }: { kind: CardKind; body: string; o
     )
   }
   if (kind === "widget") return <WidgetCardView card={data?.kind === "widget" ? data.card : null} live={open} />
+  if (kind === "diagram") return <DiagramCardView card={data?.kind === "diagram" ? data.card : null} live={open} />
   if (kind === "steps") return <StepsCardView card={data?.kind === "steps" ? data.card : null} live={open} />
   if (kind === "draft") return <DraftCardView card={data?.kind === "draft" ? data.card : null} live={open} />
   if (kind === "location") return <LocationCardView card={data?.kind === "location" ? data.card : null} live={open} />

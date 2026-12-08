@@ -125,6 +125,16 @@ export const CARD_BODY = "h-56 min-w-0"
 export const CARD_NOTE = "m-0 mb-2 font-sans text-meta text-subtle last:mb-0"
 export const CHART_AXIS = "font-sans text-meta leading-none text-subtle tabular-nums whitespace-nowrap"
 export const CARD_TEXT = "m-0 text-body wrap-anywhere"
+export const DIAGRAM = "mt-2.5 flex min-w-0 flex-col gap-2"
+export const DIAGRAM_LIVE = `${DIAGRAM} *:motion-safe:animate-fade-in`
+const DIAGRAM_BOX_BASE = "min-w-0 rounded-sm border-hairline border-line px-3 py-2.5 text-center"
+export const DIAGRAM_BOX = `${DIAGRAM_BOX_BASE} bg-paper`
+export const DIAGRAM_BOX_FIRST = `${DIAGRAM_BOX_BASE} bg-accent-soft`
+export const DIAGRAM_GROUP = "grid min-w-0 grid-cols-2 gap-x-4 gap-y-3 py-1 @max-[22rem]:grid-cols-1"
+export const DIAGRAM_ITEM = "min-w-0"
+export const DIAGRAM_TITLE = "m-0 text-title font-semibold wrap-anywhere"
+export const DIAGRAM_TEXT = "m-0 mt-0.5 text-body text-subtle wrap-anywhere"
+export const DIAGRAM_ARROW = "self-center text-subtle"
 export const CARD_FOOT = "flex min-w-0 flex-wrap items-center gap-2"
 export const CARD_FRAME =
   "block w-full border-none bg-transparent transition-[height] duration-150 motion-reduce:transition-none"

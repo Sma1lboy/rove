@@ -5,6 +5,8 @@ const MAX_ROWS = 500
 const MAX_SERIES = 6
 const MAX_STEPS = 20
 const MAX_VARIANTS = 3
+const MAX_LAYERS = 12
+const MAX_ITEMS = 12
 
 export type ChartCard = {
   readonly title: string
@@ -115,6 +117,50 @@ function draftText(card: DraftCard): string {
       return `${head}${v.subject ? `Subject: ${v.subject}\n\n` : ""}${v.text.replace(/^/gm, "> ")}`
     })
     .join("\n\n")
+  return card.title ? `**${card.title}**\n\n${body}` : body
+}
+
+export interface DiagramBox {
+  readonly title: string
+  readonly text: string
+}
+export interface DiagramCard {
+  readonly title: string
+  readonly arrows: boolean
+  readonly layers: readonly (DiagramBox | { readonly items: readonly DiagramBox[] })[]
+}
+
+function readBox(raw: unknown): DiagramBox | null {
+  if (!isObject(raw)) return null
+  const box = { title: str(raw.title), text: str(raw.text) }
+  return box.title !== "" || box.text !== "" ? box : null
+}
+
+function readDiagram(raw: unknown): DiagramCard | null {
+  if (!isObject(raw) || !Array.isArray(raw.layers)) return null
+  const layers: DiagramCard["layers"][number][] = []
+  for (const layer of raw.layers.slice(0, MAX_LAYERS)) {
+    if (isObject(layer) && Array.isArray(layer.items)) {
+      const items = layer.items.slice(0, MAX_ITEMS).flatMap((item) => readBox(item) ?? [])
+      if (items.length > 0) layers.push({ items })
+    } else {
+      const box = readBox(layer)
+      if (box) layers.push(box)
+    }
+  }
+  return layers.length > 0 ? { title: str(raw.title), arrows: raw.arrows !== false, layers } : null
+}
+
+const boxLine = (box: DiagramBox): string => [box.title, box.text].filter(Boolean).join(": ")
+
+function diagramText(card: DiagramCard): string {
+  const body = card.layers
+    .map((layer, i) =>
+      "items" in layer
+        ? `${i + 1}.\n${layer.items.map((item) => `   - ${boxLine(item)}`).join("\n")}`
+        : `${i + 1}. ${boxLine(layer)}`,
+    )
+    .join("\n")
   return card.title ? `**${card.title}**\n\n${body}` : body
 }
 
@@ -268,6 +314,33 @@ export const CARDS = {
     read: readDraft,
     text: draftText,
   } satisfies CardSpec<DraftCard>,
+  diagram: {
+    use: "A picture of how something is put together, read top to bottom: the layers of a system, the stages of a flow, what a thing is made of.",
+    fields: [
+      "`layers` (required): an array, top to bottom. Each one is either a single box `{ title, text }`, or a group of small items side by side `{ items: [{ title, text }, …] }`. `title` is a few words; `text` is one short line. At most 12 layers and 12 items in a group.",
+      "`title`: one short line naming the diagram.",
+      "`arrows`: `false` to leave out the arrow drawn between one layer and the next.",
+      "That is all there is: no connecting lines, branches, nesting, icons or colours.",
+    ],
+    example: {
+      title: "How a request is answered",
+      layers: [
+        { title: "Model", text: "Reasoning · Planning" },
+        { title: "Harness", text: "Context · Tools · Permissions" },
+        {
+          items: [
+            { title: "Execution", text: "Shell · Browser" },
+            { title: "Retrieval", text: "Web · Files" },
+            { title: "Memory", text: "Notes · Preferences" },
+            { title: "Integrations", text: "GitHub · Lark" },
+          ],
+        },
+        { title: "Output", text: "Text · Cards · Files" },
+      ],
+    },
+    read: readDiagram,
+    text: diagramText,
+  } satisfies CardSpec<DiagramCard>,
   widget: {
     use: "A small calculator or what-if the owner plays with: they move a slider or pick an option and the numbers and chart follow. Only when the answer depends on inputs the owner will want to change; a fixed result is a chart or a sentence.",
     fields: [
@@ -303,6 +376,7 @@ export type CardData =
   | { readonly kind: "chart"; readonly card: ChartCard }
   | { readonly kind: "steps"; readonly card: StepsCard }
   | { readonly kind: "draft"; readonly card: DraftCard }
+  | { readonly kind: "diagram"; readonly card: DiagramCard }
   | { readonly kind: "widget"; readonly card: WidgetCard }
   | { readonly kind: "location"; readonly card: LocationCard }
 
@@ -336,7 +410,7 @@ export type CardProblem =
   | { readonly why: "json" | "long" | "blocks" }
   | { readonly why: "missing" | "unusable"; readonly field: string }
 
-const NEEDS = { chart: "rows", steps: "steps", draft: "variants" } as const
+const NEEDS = { chart: "rows", steps: "steps", draft: "variants", diagram: "layers" } as const
 
 export function cardProblem(kind: CardKind, body: string): CardProblem {
   if (kind === "widget") return { why: body.length > MAX_WIDGET_SOURCE ? "long" : "blocks" }
@@ -358,6 +432,7 @@ export function cardText(data: CardData, locationNote?: string): string {
   if (data.kind === "steps") return stepsText(data.card)
   if (data.kind === "widget") return widgetText(data.card)
   if (data.kind === "location") return locationText(data.card, locationNote)
+  if (data.kind === "diagram") return diagramText(data.card)
   return draftText(data.card)
 }
 
