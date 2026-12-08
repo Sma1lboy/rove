@@ -11,6 +11,7 @@ import {
   ENGINE_START_POLL_MS,
   ENGINE_START_PROBE_MS,
   type PtyHostRpc,
+  deliverOnceInitDone,
   deliverToKey,
   engineProbeFailedError,
   outcomeFields,
@@ -91,6 +92,8 @@ export async function deliverToExactTab(
     throw engineProbeFailedError(`tab ${tabId} on task ${taskId}`)
   }
   if (presence.kind !== "engine") {
+    const waited = await deliverOnceInitDone(rpc, key, opts?.engineBin, cwd, prompt, opts?.snapshot)
+    if (waited) return waited
     throw new ApiError(
       `tab ${tabId} on task ${taskId} has no live engine process — it is a plain shell right now`,
       "ENGINE_NOT_RUNNING",

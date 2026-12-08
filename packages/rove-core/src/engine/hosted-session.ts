@@ -121,7 +121,7 @@ export async function awaitPasteReady(
   const sleep = opts.sleep ?? ((ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)))
   const deadline = Date.now() + (opts.timeoutMs ?? PASTE_READY_TIMEOUT_MS)
   for (;;) {
-    const peek = await rpc.request<PtyPeekResult>("pty.peek", { key })
+    const peek = await rpc.request<PtyPeekResult>("pty.peek", { key, preamble: true })
     if (!peek.alive) return false
     if (bracketedPasteActive(Buffer.from(peek.data, "base64").toString("latin1"))) return true
     if (Date.now() >= deadline) return false

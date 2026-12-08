@@ -16,7 +16,12 @@ import {
   pastePromptWhenEngineUp,
 } from "@sma1lboy/rove-core/engine/hosted-session.ts"
 import { enginePresence } from "@sma1lboy/rove-core/engine/session-engine-presence.ts"
-import { type EngineSessionLaunch, initMarkerSaysFinished } from "@sma1lboy/rove-core/engine/session-launch.ts"
+import {
+  type EngineSessionLaunch,
+  initMarkerSaysFinished,
+  repoInitRunning,
+} from "@sma1lboy/rove-core/engine/session-launch.ts"
+import { worktreeInitMarkerPath } from "@sma1lboy/rove-core/env.ts"
 import { readPersistedTerminalDefaultColors } from "@sma1lboy/rove-core/theme/terminal-colors.ts"
 import type { PtyScope } from "@sma1lboy/rove-daemon/daemon/pty-alias"
 import type { PtySessionInfo } from "@sma1lboy/rove-daemon/daemon/pty-host"
@@ -71,6 +76,27 @@ export function engineProbeFailedError(subject: string): ApiError {
   )
 }
 
+export async function deliverOnceInitDone(
+  rpc: PtyHostRpc,
+  key: string,
+  engineBin: string | undefined,
+  cwd: string,
+  prompt: string,
+  snapshot?: PsSnapshot,
+): Promise<DeliveredPrompt | null> {
+  if (!repoInitRunning(cwd)) return null
+  const outcome = await pastePromptWhenEngineUp(rpc, key, engineBin, prompt, {
+    initMarkerPath: worktreeInitMarkerPath(cwd),
+    snapshot,
+  })
+  if (outcome) return { session: key, pane: key, started: false, ...outcomeFields(outcome) }
+  throw new ApiError(
+    `${key} is still starting: its repo init script has not handed over to the engine yet — nothing was sent`,
+    "ENGINE_NOT_RUNNING",
+    { hint: "the engine has not exited; send the same prompt again in a minute" },
+  )
+}
+
 export async function deliverHostedPrompt(
   rpc: PtyHostRpc,
   target: {
@@ -97,6 +123,8 @@ export async function deliverHostedPrompt(
       throw engineProbeFailedError(`task ${target.id}'s engine tab (${existingKey})`)
     }
     if (presence.kind !== "engine") {
+      const waited = await deliverOnceInitDone(rpc, existingKey, target.engineBin, cwd, prompt, opts?.snapshot)
+      if (waited) return waited
       throw new ApiError(
         `task ${target.id}'s engine tab (${existingKey}) has no live engine process — its engine exited into a plain shell`,
         "ENGINE_NOT_RUNNING",

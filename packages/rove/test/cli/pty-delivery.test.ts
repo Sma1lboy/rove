@@ -1,5 +1,9 @@
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
+import { tmpdir } from "node:os"
+import { dirname, join } from "node:path"
 import { deliverHostedPrompt, deliverToKey } from "@sma1lboy/rove-api/cli/api/pty-delivery.ts"
 import { ApiError } from "@sma1lboy/rove-api/cli/api/types.ts"
+import { worktreeInitMarkerPath } from "@sma1lboy/rove-core/env.ts"
 import type { PtySessionInfo } from "@sma1lboy/rove-daemon/daemon/pty-host"
 import { describe, expect, it } from "vitest"
 
@@ -386,6 +390,47 @@ describe("deliverHostedPrompt", () => {
     expect(err).toBeInstanceOf(ApiError)
     expect((err as ApiError).code).toBe("ENGINE_NOT_RUNNING")
   })
+})
+
+describe("a send that arrives while the repo init script is still running", () => {
+  it("waits for the engine and delivers, instead of calling the engine exited", async () => {
+    const cwd = mkdtempSync(join(tmpdir(), "rove-init-send-"))
+    const marker = worktreeInitMarkerPath(cwd)
+    mkdirSync(dirname(marker), { recursive: true })
+    writeFileSync(`${marker}.lock`, "")
+    let lists = 0
+    const writes: string[] = []
+    const rpc = {
+      request: async <T>(name: string, payload?: unknown): Promise<T> => {
+        if (name === "pty.list") {
+          if (++lists === 3) {
+            writeFileSync(marker, "0")
+            rmSync(`${marker}.lock`)
+          }
+          return { sessions: [session("t1::tab-1", ["/bin/zsh", "-ilc", "init; claude"])] } as T
+        }
+        if (name === "pty.peek") {
+          const data = Buffer.from(`\x1b[?2004h${writes.join("")}`).toString("base64")
+          return { exists: true, alive: true, offset: 0, data } as T
+        }
+        if (name === "pty.write") {
+          writes.push((payload as { data: string }).data)
+          return {} as T
+        }
+        throw new Error(`unexpected rpc ${name}`)
+      },
+    }
+    const result = await deliverHostedPrompt(
+      rpc,
+      { id: "t1", engineBin: "claude" },
+      cwd,
+      "go on",
+      { key: "t1::tab-1", command: ["claude"] },
+      { snapshot: async () => psWith(existsSync(`${marker}.lock`) ? "bun install" : "claude")() },
+    )
+    expect(result).toMatchObject({ session: "t1::tab-1", started: false, delivered: true })
+    expect(writes.join("")).toBe("\x1b[200~go on\x1b[201~\r")
+  }, 20_000)
 })
 
 describe("deliverHostedPrompt frozen-tab disclosure", () => {

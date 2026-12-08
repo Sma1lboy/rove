@@ -84,10 +84,13 @@ export function typedInput(on: TypedInput): (chunk: string) => void {
         continue
       }
       data = data.slice(1)
-      if (ch === "\r" || ch === "\n") {
+      if (ch === "\r") {
         const text = typed
         typed = ""
         on.line(text)
+      } else if (ch === "\n") {
+        typed += ch
+        on.echo(ch)
       } else if (ch === "\x03") on.interrupt(true)
       else if (ch === "\x7f" || ch === "\b") {
         if (typed.length > 0) {

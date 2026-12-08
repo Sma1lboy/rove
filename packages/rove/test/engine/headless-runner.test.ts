@@ -1,3 +1,4 @@
+import { pastedLines } from "@sma1lboy/rove-core/engine/acp-local/bridge-runner.ts"
 import { parseAcpHeadlessArgs } from "@sma1lboy/rove-core/engine/acp-local/headless.ts"
 import { parseAntigravitySessionModel } from "@sma1lboy/rove-core/engine/antigravity-local/history.ts"
 import {
@@ -32,6 +33,26 @@ describe("headless runner input", () => {
     feed(" line\x1b[20")
     feed("1~\r")
     expect(seen).toEqual(["line:first line\nsecond line"])
+  })
+
+  it("keeps a peer header and its body one message when the paste arrives without brackets", () => {
+    const { seen, feed } = typing()
+    feed("[ROVE PEER] from task A (reply: `rove api send --task-id A`)\n\nsucceeded: merged\nsecond line")
+    feed("\r")
+    expect(seen).toEqual([
+      "line:[ROVE PEER] from task A (reply: `rove api send --task-id A`)\n\nsucceeded: merged\nsecond line",
+    ])
+  })
+
+  it("joins the lines readline cuts a pasted message into, for the ACP runner", () => {
+    const seen: string[] = []
+    const pasted = pastedLines((text) => seen.push(text))
+    pasted.key("paste-start")
+    for (const line of ["[ROVE PEER] from task A", "", "body one"]) pasted.line(line)
+    pasted.key("paste-end")
+    pasted.line("body two")
+    pasted.line("typed later")
+    expect(seen).toEqual(["[ROVE PEER] from task A\n\nbody one\nbody two", "typed later"])
   })
 
   it("reads a lone Esc as interrupt, Shift+Tab as a mode change and other keys as nothing", () => {

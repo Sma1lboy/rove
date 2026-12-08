@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs"
+import { existsSync, readFileSync } from "node:fs"
 import { worktreeInitMarkerPath } from "@sma1lboy/rove-core/env.ts"
 import { remoteKeyForRepo } from "@sma1lboy/rove-core/exec/resolve.ts"
 import { quoteShellArg, quoteShellArgv } from "@sma1lboy/rove-core/lib/shell-command.ts"
@@ -26,6 +26,10 @@ export function initMarkerSaysFinished(markerPath: string): boolean {
   } catch {
     return false
   }
+}
+
+export function repoInitRunning(worktreePath: string): boolean {
+  return existsSync(`${worktreeInitMarkerPath(worktreePath)}.lock`)
 }
 
 export const ENGINE_EXIT_BANNER = /Engine exited \(code (\d+)\)/
