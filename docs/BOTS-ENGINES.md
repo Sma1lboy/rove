@@ -21,6 +21,8 @@ rove bot create "Scout" --engine antigravity
 | Codex | `--engine codex` | `codex app-server` | Ask first, Auto (sandbox) | Codex sign-in and `~/.codex/config.toml` |
 | Antigravity | `--engine antigravity` | `agy acp` | Ask first, Accept edits, Auto, Plan | `agy` sign-in |
 
+While a command runs, its row in Chat shows how long it has run. With Claude Code and Codex, open the row to see the last lines the command has printed so far; Antigravity reports output only when the command ends.
+
 Your existing login, settings, hooks, skills, and instruction files apply as usual. Click **Stop** in Chat to interrupt a turn. The bot's **Terminal** tab shows the same conversation as plain text (`Esc` interrupts, a number answers a question).
 
 ## Switch engine, model, or reset chat
