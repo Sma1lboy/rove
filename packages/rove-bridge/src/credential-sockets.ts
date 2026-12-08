@@ -22,8 +22,8 @@ export class CredentialSockets {
     if (set.size === 0) this.byCredential.delete(ws.data.credential)
   }
 
-  broadcast(frame: string): void {
-    for (const set of this.byCredential.values()) for (const ws of set) ws.send?.(frame)
+  broadcast(frame: string, except?: CredentialSocket): void {
+    for (const set of this.byCredential.values()) for (const ws of set) if (ws !== except) ws.send?.(frame)
   }
 
   holds(credential: string): boolean {

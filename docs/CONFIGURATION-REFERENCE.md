@@ -146,6 +146,7 @@ A custom endpoint receives `POST {"text": "…"}` and returns `{"tier": "swift|s
 | Key | Values | Default | Effect |
 |---|---|---|---|
 | `usage.show` | `used` \| `left` | `"used"` | Show quota/context as used or remaining |
+| `usage.maskNames` | boolean | `false` | Mask account labels in quota views and popovers |
 
 Cycle it in **Settings → General → Usage**. Warning colors stay unchanged.
 

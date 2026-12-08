@@ -28,6 +28,21 @@ export function formatReset(resetsAt: number | null, nowMs: number): string {
   return `→ ${d.getMonth() + 1}/${d.getDate()} ${clock}`
 }
 
+export function maskAccountName(name: string): string {
+  const at = name.lastIndexOf("@")
+  return name ? `${(at > 0 ? name.slice(0, at) : name).slice(0, 2)}•••${at > 0 ? name.slice(at) : ""}` : name
+}
+
+function dedupeResets<T extends { readonly resetText: string }>(rows: readonly T[]): T[] {
+  const seen = new Set<string>()
+  return rows.map((row) => {
+    if (!row.resetText) return row
+    if (seen.has(row.resetText)) return { ...row, resetText: "" }
+    seen.add(row.resetText)
+    return row
+  })
+}
+
 export interface UsageChipView {
   readonly label: string
   readonly percentText: string
@@ -43,7 +58,7 @@ const chipOf = (w: EngineQuotaWindow, nowMs: number, show: UsageShow): UsageChip
 })
 
 function usageChips(usage: EngineQuotaUsage, nowMs: number, show: UsageShow): UsageChipView[] {
-  return usage.windows.map((w) => chipOf(w, nowMs, show))
+  return dedupeResets(usage.windows.map((w) => chipOf(w, nowMs, show)))
 }
 
 export interface QuotaAccountView {
@@ -87,7 +102,9 @@ export function quotaGroups(
         ...(account.plan ? { plan: account.plan } : {}),
         active: account.active === true,
         stale: account.stale === true,
-        windows: account.windows.map((w) => ({ ...chipOf(w, nowMs, show), percent: shownPercent(w.percent, show) })),
+        windows: dedupeResets(
+          account.windows.map((w) => ({ ...chipOf(w, nowMs, show), percent: shownPercent(w.percent, show) })),
+        ),
       }))
     return views.length > 0 ? [{ vendor, ...(reading.via ? { via: reading.via } : {}), accounts: views }] : []
   })
@@ -237,11 +254,13 @@ export function usageRows(usage: EngineQuotaUsage, nowMs: number, show: UsageSho
     8,
     usage.windows.reduce((w, win) => Math.max(w, displayWidth(win.label)), 2),
   )
-  return usage.windows.map((w) => ({
-    label: padEndCells(truncateEndCells(w.label, labelWidth, charWidth), labelWidth),
-    bar: ratioBar(shownPercent(w.percent, show) / 100, USAGE_BAR_WIDTH),
-    percentText: `${String(shownPercent(w.percent, show)).padStart(3)}%`,
-    resetText: formatReset(w.resetsAt, nowMs),
-    tone: toneOf(w.percent),
-  }))
+  return dedupeResets(
+    usage.windows.map((w) => ({
+      label: padEndCells(truncateEndCells(w.label, labelWidth, charWidth), labelWidth),
+      bar: ratioBar(shownPercent(w.percent, show) / 100, USAGE_BAR_WIDTH),
+      percentText: `${String(shownPercent(w.percent, show)).padStart(3)}%`,
+      resetText: formatReset(w.resetsAt, nowMs),
+      tone: toneOf(w.percent),
+    })),
+  )
 }

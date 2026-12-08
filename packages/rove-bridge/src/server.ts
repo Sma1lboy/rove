@@ -299,6 +299,7 @@ async function handle(
         },
       })
       if (req.op === "tab.send" && typeof a.taskId === "string") deps.transcripts?.poke(a.taskId)
+      if (req.op === "prefs.set") deps.sockets?.broadcast(pushEvent("prefs", {}), ws)
       return result
     }
   }

@@ -62,7 +62,12 @@ import {
   UPDATE_NOTIFY_KEY,
   normalizeReleaseChannel,
 } from "@sma1lboy/rove-core/state/update-channel.ts"
-import { USAGE_SHOWS, USAGE_SHOW_KEY, normalizeUsageShow } from "@sma1lboy/rove-core/state/usage-show.ts"
+import {
+  USAGE_MASK_NAMES_KEY,
+  USAGE_SHOWS,
+  USAGE_SHOW_KEY,
+  normalizeUsageShow,
+} from "@sma1lboy/rove-core/state/usage-show.ts"
 import {
   DEFAULT_WORKING_BORDER,
   WORKING_BORDER_KEY,
@@ -439,6 +444,7 @@ export const PREF_DEFS: Readonly<Record<string, PrefDef>> = {
     write: ((v: string) => ({ [TAB_STRIP_MODE_KEY]: v })) as Shared["write"],
   },
   usageShow: choice(USAGE_SHOW_KEY, USAGE_SHOWS, normalizeUsageShow),
+  usageMaskNames: bool(USAGE_MASK_NAMES_KEY, false),
   prefixTap: choice(PREFIX_TAP_PRESENTATION_KEY, PREFIX_TAP_PRESENTATIONS, (raw) =>
     normalizePrefixTapPresentation(raw ?? DEFAULT_PREFIX_TAP_PRESENTATION),
   ),

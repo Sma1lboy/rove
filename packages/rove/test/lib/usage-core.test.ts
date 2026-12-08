@@ -5,7 +5,9 @@ import {
   USAGE_BAR_WIDTH,
   buildFooterChips,
   formatReset,
+  maskAccountName,
   narrowUsageChip,
+  quotaGroups,
   usageChipsBudget,
   usageRows,
 } from "@sma1lboy/rove-core/lib/usage-core.ts"
@@ -64,7 +66,9 @@ describe("usageRows", () => {
     expect(rows.map((r) => r.tone)).toEqual(["ok", "warn", "crit"])
     expect(rows.map((r) => r.percentText)).toEqual([" 43%", " 80%", "100%"])
     expect(rows[0]?.bar).toBe(ratioBar(0.43, USAGE_BAR_WIDTH))
+    expect(rows[0]?.resetText).not.toBe("")
     expect(rows[1]?.resetText).toBe("")
+    expect(rows[2]?.resetText).toBe("")
   })
 
   it("read as what is left, the number and meter count down while the tone still follows use", () => {
@@ -254,5 +258,61 @@ describe("footer chips layout", () => {
     const view = build(160, withEmpty)
     expect(view?.form === "full" ? view.vendors.map((v) => v.vendor) : []).toEqual(["CLAUDE"])
     expect(build(160, new Map())).toBeNull()
+  })
+})
+
+describe("quotaGroups", () => {
+  it("hides duplicate reset times within the same account while keeping distinct ones and separate accounts", () => {
+    const resetA = NOW + 2 * 24 * 60 * 60 * 1000
+    const resetB = NOW + 3 * 60 * 60 * 1000
+    const groups = quotaGroups(
+      new Map([
+        [
+          "claude",
+          {
+            windows: [],
+            capturedAt: NOW,
+            accounts: [
+              {
+                id: "a",
+                label: "alice@example.com",
+                source: "magpie",
+                active: true,
+                capturedAt: NOW,
+                windows: [
+                  { kind: "session", label: "5h", percent: 10, resetsAt: resetB },
+                  { kind: "weekly_all", label: "7d", percent: 71, resetsAt: resetA },
+                  { kind: "7 days · Fable", label: "7d · Fable", percent: 100, resetsAt: resetA },
+                ],
+              },
+              {
+                id: "b",
+                label: "bob@example.com",
+                source: "magpie",
+                capturedAt: NOW,
+                windows: [
+                  { kind: "weekly_all", label: "7d", percent: 25, resetsAt: resetA },
+                  { kind: "7 days · Fable", label: "7d · Fable", percent: 100, resetsAt: resetA + 60 * 60 * 1000 },
+                ],
+              },
+            ],
+          },
+        ],
+      ]),
+      NOW,
+      "left",
+    )
+    const [a, b] = groups[0]?.accounts ?? []
+    expect(a?.windows.map((w) => w.resetText)).toEqual([formatReset(resetB, NOW), formatReset(resetA, NOW), ""])
+    expect(b?.windows.map((w) => w.resetText)).toEqual([
+      formatReset(resetA, NOW),
+      formatReset(resetA + 60 * 60 * 1000, NOW),
+    ])
+  })
+
+  it("masks email and profile names to two leading characters", () => {
+    expect(maskAccountName("someone@example.com")).toBe("so•••@example.com")
+    expect(maskAccountName("Work profile")).toBe("Wo•••")
+    expect(maskAccountName("")).toBe("")
   })
 })

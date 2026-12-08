@@ -298,7 +298,7 @@ export function Quota({
             aria-pressed={masked}
             aria-label={t("usage.maskNames")}
             title={t("usage.maskNames")}
-            onClick={() => setMasked(!masked)}
+            onClick={() => setMasked(!masked, model.client)}
           >
             <Swap on={masked} className="grid">
               {masked ? <IconEyeOff aria-hidden="true" /> : <IconEye aria-hidden="true" />}

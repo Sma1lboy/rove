@@ -26,6 +26,7 @@ import {
   USAGE_LINES,
   USAGE_TONE,
   quotaPop,
+  quotaWindows,
   usageBar,
 } from "./ui/shell.ts"
 import { maskName } from "./usage-data.ts"
@@ -67,33 +68,42 @@ export function QuotaAccounts({
         <span>{names.get(group.vendor) || group.vendor}</span>
         {group.via && <span className={QUOTA_TAG}>{t("usage.viaMagpie")}</span>}
       </div>
-      {group.accounts.map((account) => (
-        <div key={account.id} className={QUOTA_ACCOUNT}>
-          <div className={QUOTA_ACCOUNT_HEAD}>
-            <span className={`${QUOTA_ACCOUNT_NAME} ${account.active ? QUOTA_ACCOUNT_LIVE : ""}`}>
-              {account.label ? (masked ? maskName(account.label) : account.label) : t(`usage.source.${account.source}`)}
-            </span>
-            <span className={QUOTA_TAG}>
-              {[
-                account.active ? t("usage.inUse") : "",
-                account.plan ?? "",
-                account.label ? t(`usage.source.${account.source}`) : "",
-                account.stale ? t("usage.stale") : "",
-              ]
-                .filter(Boolean)
-                .join(" · ")}
-            </span>
-          </div>
-          {account.windows.map((window) => (
-            <div key={window.label} className={QUOTA_WINDOW}>
-              <span>{window.label}</span>
-              <span className={usageBar(window.tone)} style={fillOf(window.percent)} />
-              <span className={`${QUOTA_FIGURE} ${USAGE_TONE[window.tone]}`}>{window.percentText}</span>
-              <span className={QUOTA_RESET}>{window.resetText}</span>
+      {group.accounts.map((account) => {
+        const dated = account.windows.some((window) => window.resetText)
+        return (
+          <div key={account.id} className={QUOTA_ACCOUNT}>
+            <div className={QUOTA_ACCOUNT_HEAD}>
+              <span className={`${QUOTA_ACCOUNT_NAME} ${account.active ? QUOTA_ACCOUNT_LIVE : ""}`}>
+                {account.label
+                  ? masked
+                    ? maskName(account.label)
+                    : account.label
+                  : t(`usage.source.${account.source}`)}
+              </span>
+              <span className={QUOTA_TAG}>
+                {[
+                  account.active ? t("usage.inUse") : "",
+                  account.plan ?? "",
+                  account.label ? t(`usage.source.${account.source}`) : "",
+                  account.stale ? t("usage.stale") : "",
+                ]
+                  .filter(Boolean)
+                  .join(" · ")}
+              </span>
             </div>
-          ))}
-        </div>
-      ))}
+            <div className={quotaWindows(dated)}>
+              {account.windows.map((window) => (
+                <div key={window.label} className={QUOTA_WINDOW}>
+                  <span>{window.label}</span>
+                  <span className={usageBar(window.tone)} style={fillOf(window.percent)} />
+                  <span className={`${QUOTA_FIGURE} ${USAGE_TONE[window.tone]}`}>{window.percentText}</span>
+                  {dated && <span className={QUOTA_RESET}>{window.resetText}</span>}
+                </div>
+              ))}
+            </div>
+          </div>
+        )
+      })}
     </section>
   ))
 }
