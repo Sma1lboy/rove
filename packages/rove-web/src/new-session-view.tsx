@@ -49,7 +49,7 @@ import { useStore } from "./store.ts"
 import { rememberPreferredEngine, useEngineChoice } from "./task-dialogs.tsx"
 import { type NewSessionStart, newSession, startNewTask, startNewUngrouped, toast } from "./ui.ts"
 import * as C from "./ui/composer.ts"
-import { useGrow } from "./ui/grow.ts"
+import { useGrow, useKeyboardScroll } from "./ui/grow.ts"
 import { FIELD } from "./ui/link-badge.ts"
 import {
   CardMicFace,
@@ -112,6 +112,7 @@ export function NewSessionView({ model, seed }: { model: AppModel; seed: NewSess
   const { attachments, attach, remove, ready, clear } = useAttachments(model, setError, ATTACHMENTS_KEY)
   const area = useRef<HTMLTextAreaElement>(null)
   const grow = useGrow(prompt, area)
+  const scroller = useKeyboardScroll(`${prompt.length}:${attachments.length}`)
   const voiceHosted = useVoiceHosted(model.client)
   const [listening, setListening] = useState(false)
 
@@ -312,7 +313,7 @@ export function NewSessionView({ model, seed }: { model: AppModel; seed: NewSess
   }
 
   return (
-    <div className={C.NEW_SESSION}>
+    <div ref={scroller} className={C.NEW_SESSION}>
       <div className={C.HERO}>
         <CelestialPlate scene={seed.sky ?? "orbit"} />
         <h1 className="m-0 font-sans text-title font-semibold text-accent">{t("newSession.title")}</h1>
@@ -328,12 +329,12 @@ export function NewSessionView({ model, seed }: { model: AppModel; seed: NewSess
         <div className={C.CARD} {...targets?.drop}>
           {targets?.over && <DropHint label={t("layout.composerDrop")} />}
           {!remote && <AttachmentThumbs attachments={attachments} onRemove={remove} returnFocus={area} />}
-          <div className="relative">
+          <div className={C.PROMPT_BOX}>
             {badges.layer}
             <textarea
               ref={grow}
               className={`${C.PROMPT} ${FIELD}`}
-              rows={4}
+              rows={1}
               spellCheck={false}
               placeholder={t(
                 listening ? "voice.listening" : sh.on ? "newSession.shellPlaceholder" : "newSession.placeholder",
