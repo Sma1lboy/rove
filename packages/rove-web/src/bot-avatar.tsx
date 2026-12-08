@@ -1,13 +1,15 @@
 import { IconCheck, IconDeviceLaptop, IconQuestionMark } from "@tabler/icons-react"
 import type { TaskRow } from "rove-bridge/protocol"
 import {
+  BUILTIN_EYE_SPECS,
+  BUILT_EYE_SPEC,
   BuiltFaceDone,
   BuiltFaceEyes,
   BuiltFaceWaiting,
   BuiltFaceWorking,
   BuiltinEyeOverlay,
-  useEyeGaze,
 } from "./bot-avatar-art.tsx"
+import { useEyeGaze } from "./bot-eye-gaze.ts"
 import { type BotAction, type BotFace, botAvatar, botBuiltinIndex, botFaces, botPart, isRoveBot } from "./bots.ts"
 import { useSelector } from "./store.ts"
 import { reducedMotion } from "./ui.ts"
@@ -45,7 +47,11 @@ export function BotAvatar(props: {
   const built = !own && !unknown && !one && Boolean(look)
   const trackBuiltin = followEyes && builtin && action === "idle" && !reducedMotion()
   const trackBuilt = followEyes && built && (action === "idle" || action === "working")
-  const { hostRef, gaze } = useEyeGaze(trackBuiltin || trackBuilt, builtin ? 2.0 : 3.4, builtin ? 1.6 : 2.6)
+  const builtinIndex = botBuiltinIndex(task)
+  const { hostRef, gaze } = useEyeGaze(
+    trackBuiltin || trackBuilt,
+    builtin ? BUILTIN_EYE_SPECS[builtinIndex] : BUILT_EYE_SPEC,
+  )
   if (own) return <img className={className} src={own} alt="" />
   if (unknown) return <span className={`${BOT_FACE_UNKNOWN} ${className}`} />
   if (builtin) {
@@ -54,7 +60,7 @@ export function BotAvatar(props: {
     return (
       <span ref={hostRef} className={`${BOT_FACE} ${className}`} aria-hidden="true">
         <img className={BOT_FACE_LAYER} src={src} alt="" />
-        <BuiltinEyeOverlay index={botBuiltinIndex(task)} gaze={gaze} />
+        <BuiltinEyeOverlay index={builtinIndex} gaze={gaze} />
       </span>
     )
   }

@@ -1,6 +1,8 @@
 import { expect, test } from "bun:test"
 import { renderToStaticMarkup } from "react-dom/server"
+import { BUILTIN_EYE_SPECS, BUILT_EYE_SPEC } from "../src/bot-avatar-art.tsx"
 import { BotAvatar } from "../src/bot-avatar.tsx"
+import { EYE_GAZE_CONFIG, computeEyeOffset, computeEyePairGaze } from "../src/bot-eye-gaze.ts"
 import { botBuiltinIndex } from "../src/bots.ts"
 
 const look = { hair: "pony", color: "#e9e9ee", acc: ["scarf"] }
@@ -70,4 +72,83 @@ test("an unloaded non-Rove bot shows the loading placeholder instead of a borrow
   expect(html).toContain("animate-pulse")
   expect(html).not.toContain("<img")
   expect(html).not.toContain('data-tp-part="bot-builtin-eyes"')
+})
+
+test("computeEyeOffset scales smoothly with distance, stays centered on hover, and never exceeds bounds", () => {
+  const eye = { x: 400, y: 300 }
+  const bounds = EYE_GAZE_CONFIG.maxOffset.built
+  const k = EYE_GAZE_CONFIG.saturationDistance
+
+  const hover = computeEyeOffset(eye, eye, bounds, k)
+  expect(hover).toEqual({ x: 0, y: 0 })
+
+  const distances = [15, 70, 240, 800, 10_000]
+  const horizontal = distances.map((d) => computeEyeOffset(eye, { x: eye.x + d, y: eye.y }, bounds, k))
+  for (let i = 1; i < horizontal.length; i++) {
+    expect(horizontal[i]!.x).toBeGreaterThan(horizontal[i - 1]!.x)
+  }
+  expect(horizontal[0]!.x).toBeLessThan(bounds.maxX * 0.1)
+  expect(horizontal[horizontal.length - 1]!.x).toBeGreaterThan(bounds.maxX * 0.99)
+  expect(horizontal[horizontal.length - 1]!.x).toBeLessThanOrEqual(bounds.maxX)
+
+  const diagonal = distances.map((d) => {
+    const step = d / Math.SQRT2
+    return computeEyeOffset(eye, { x: eye.x - step, y: eye.y + step }, bounds, k)
+  })
+  const norm = (o: { x: number; y: number }) => Math.hypot(o.x / bounds.maxX, o.y / bounds.maxY)
+  for (let i = 0; i < diagonal.length; i++) {
+    expect(diagonal[i]!.x).toBeLessThan(0)
+    expect(diagonal[i]!.y).toBeGreaterThan(0)
+    expect(norm(diagonal[i]!)).toBeLessThan(1)
+    if (i > 0) expect(norm(diagonal[i]!)).toBeGreaterThan(norm(diagonal[i - 1]!))
+  }
+})
+
+test("computeEyePairGaze converges subtly up close and aligns in parallel at a distance", () => {
+  const rect = { left: 500, top: 200, width: 112, height: 112 }
+  const sx = rect.width / BUILT_EYE_SPEC.viewBoxSize
+  const sy = rect.height / BUILT_EYE_SPEC.viewBoxSize
+  const mid = {
+    x: rect.left + ((BUILT_EYE_SPEC.eyes[0].cx + BUILT_EYE_SPEC.eyes[1].cx) / 2) * sx,
+    y: rect.top + ((BUILT_EYE_SPEC.eyes[0].cy + BUILT_EYE_SPEC.eyes[1].cy) / 2) * sy,
+  }
+
+  const [hoverL, hoverR] = computeEyePairGaze(rect, BUILT_EYE_SPEC, mid)
+  expect(hoverL.x).toBeGreaterThan(0)
+  expect(hoverR.x).toBeLessThan(0)
+  expect(Math.abs(hoverL.x)).toBeLessThan(BUILT_EYE_SPEC.bounds.maxX * 0.1)
+  expect(Math.abs(hoverR.x)).toBeLessThan(BUILT_EYE_SPEC.bounds.maxX * 0.1)
+
+  const [nearL, nearR] = computeEyePairGaze(rect, BUILT_EYE_SPEC, { x: mid.x + 80, y: mid.y })
+  const [farL, farR] = computeEyePairGaze(rect, BUILT_EYE_SPEC, { x: mid.x + 2000, y: mid.y })
+  expect(nearL.x).toBeGreaterThan(nearR.x)
+  expect(Math.abs(farL.x - farR.x)).toBeLessThan(Math.abs(nearL.x - nearR.x))
+  expect(Math.abs(farL.x - farR.x)).toBeLessThan(0.05)
+
+  const [parL, parR] = computeEyePairGaze(
+    rect,
+    BUILTIN_EYE_SPECS[0],
+    { x: mid.x + 80, y: mid.y },
+    {
+      saturationDistance: EYE_GAZE_CONFIG.saturationDistance,
+      convergence: 0,
+    },
+  )
+  expect(parL).toEqual(parR)
+})
+
+test("both built-in characters and built faces render per-eye tracking elements", () => {
+  const builtin0 = renderToStaticMarkup(
+    <BotAvatar task={{ repo: "helper" }} action="idle" className="size-16" followEyes />,
+  )
+  const builtin1 = renderToStaticMarkup(
+    <BotAvatar task={{ repo: "/tmp/bots/rove" }} action="idle" className="size-16" followEyes />,
+  )
+  const built = renderToStaticMarkup(
+    <BotAvatar task={{ repo: "b1" }} action="idle" className="size-16" face={{ images: {}, look }} followEyes />,
+  )
+  for (const html of [builtin0, builtin1, built]) {
+    expect(html).toContain('data-tp-part="bot-eye-left"')
+    expect(html).toContain('data-tp-part="bot-eye-right"')
+  }
 })
