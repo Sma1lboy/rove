@@ -42,6 +42,7 @@ export function ChatEngineChip({
     <ChipPopover
       field="chat-engine"
       align="end"
+      yields
       sans
       title={t("chatbar.engine")}
       label={<EngineChipLabel text={label} />}
@@ -135,6 +136,7 @@ function BotEngineChip(props: {
     <ChipPopover
       field="chat-engine"
       align="end"
+      yields
       sans
       title={runtime.title || t("chatbar.engine")}
       onClose={() => setView("engine")}
