@@ -24,7 +24,7 @@ function reposOf(orch: RemoteOrchestrator | null): string[] {
   if (!orch) return []
   const seen: string[] = []
   for (const task of orch.listTasks()) {
-    if (task.repo && !seen.some((repo) => samePath(repo, task.repo))) seen.push(task.repo)
+    if (task.repo && task.connector !== "bot" && !seen.some((repo) => samePath(repo, task.repo))) seen.push(task.repo)
   }
   return seen
 }

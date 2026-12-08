@@ -58,6 +58,8 @@ function isRoutineRun(task: Task): boolean {
   return task.routine !== undefined
 }
 
+export const BOTS_SECTION_ID = "~bots"
+
 export function buildSidebarGroups(input: SidebarGroupInput): SidebarGroup[] {
   const tasks = input.tasks.filter((task) => isListed(task) && task.archived !== true && !isRoutineRun(task))
   const { tabsByTask } = input
@@ -80,7 +82,7 @@ export function buildSidebarGroups(input: SidebarGroupInput): SidebarGroup[] {
   const byProject = new Map<string, ProjectEntry>()
   for (const task of tasks) {
     if (isNoProjectTask(task)) continue
-    const key = keyOf(task)
+    const key = task.connector === "bot" ? BOTS_SECTION_ID : keyOf(task)
     const entry = byProject.get(key) ?? {
       repo: task.repo,
       machineId: task.origin?.machineId ?? "local",
@@ -89,7 +91,7 @@ export function buildSidebarGroups(input: SidebarGroupInput): SidebarGroup[] {
       tasks: [],
     }
     if (!entry.repoId && task.repoId) entry.repoId = task.repoId
-    if (!entry.home && sidebarProjectKeyOfTask(task) === key) {
+    if (!entry.home && (key === BOTS_SECTION_ID || sidebarProjectKeyOfTask(task) === key)) {
       entry.repo = task.repo
       entry.machineId = task.origin?.machineId ?? "local"
       entry.home = true
@@ -100,10 +102,11 @@ export function buildSidebarGroups(input: SidebarGroupInput): SidebarGroup[] {
   }
 
   const visible = [...byProject.entries()].filter(([, entry]) => !isClosedDownProject(entry.tasks, tabsByTask))
-  const projects = visible.map(([, entry]) => entry)
+  const connectorOf = (entry: ProjectEntry) => entry.tasks.find((task) => task.connector)?.connector
+  const projects = visible.map(([, entry]) => entry).filter((entry) => !connectorOf(entry))
   if (sortMode === "recent") visible.sort(([, a], [, b]) => b.newest - a.newest)
   const groups: SidebarGroup[] = visible.map(([key, entry]) => {
-    const connector = entry.tasks.find((task) => task.connector)?.connector
+    const connector = connectorOf(entry)
     return {
       key,
       repo: entry.repo,

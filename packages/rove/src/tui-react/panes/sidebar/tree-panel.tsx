@@ -14,7 +14,7 @@ import { RecentJumpRow, WorktreeTreeRow, rowActivity } from "./tree-rows"
 
 export function projectHeaderLabel(row: Extract<TreeRow, { kind: "project" }>, t: ReturnType<typeof useT>): string {
   if (row.id === SCRATCH_SECTION_ID) return t("tasks.header.scratch")
-  if (row.connector === "weixin" || row.connector === "lark" || row.connector === "inbox")
+  if (row.connector === "weixin" || row.connector === "lark" || row.connector === "inbox" || row.connector === "bot")
     return t(`tasks.header.connector.${row.connector}`)
   return row.label
 }

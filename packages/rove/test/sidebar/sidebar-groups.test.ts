@@ -10,6 +10,7 @@ import {
 import type { Task } from "@sma1lboy/rove-core/types/task.ts"
 import { toTaskId } from "@sma1lboy/rove-core/types/task.ts"
 import { describe, expect, it } from "vitest"
+import { buildSidebarGroups } from "../../src/tui/panes/sidebar/project-groups"
 
 it("uses one sidebar identity and basename for Windows repo spellings", () => {
   expect(sidebarProjectKey("c:\\Projects\\demo\\")).toBe(sidebarProjectKey("C:/Projects/demo"))
@@ -171,5 +172,22 @@ describe("project identity and labels across machines", () => {
       { repo: "/c/i/rove", hostLabel: "vps" },
     ]
     expect(sidebarProjectLabel("/a/i/rove", repos, "narwhal")).toBe("narwhal:i/rove")
+  })
+})
+
+describe("a bot called like a repo", () => {
+  it("sits under one Bots group and leaves the repo's header its directory name", () => {
+    const groups = buildSidebarGroups({
+      tasks: [
+        task({ id: "mine", title: "mine", repo: "/w/rove", repoId: "github.com/sma1lboy/rove" }),
+        task({ id: "rove", title: "Rove", repo: "/home/.rove/bots/rove", kind: "dir", connector: "bot" }),
+        task({ id: "alfred", title: "Alfred", repo: "/home/.rove/bots/alfred", kind: "dir", connector: "bot" }),
+      ],
+      tabsByTask: new Map(),
+    })
+    expect(groups.map((group) => [group.label, group.connector, group.tasks.length])).toEqual([
+      ["rove", undefined, 1],
+      [expect.any(String), "bot", 2],
+    ])
   })
 })

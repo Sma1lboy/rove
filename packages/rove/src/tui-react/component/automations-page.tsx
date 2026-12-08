@@ -185,7 +185,7 @@ export function AutomationsPage(props: {
         ...getSavedRepos(),
         ...orch
           .listTasks()
-          .filter((task) => !isNoProjectTask(task))
+          .filter((task) => !isNoProjectTask(task) && task.connector !== "bot")
           .map((task) => task.repo),
       ]),
     ].filter(Boolean)

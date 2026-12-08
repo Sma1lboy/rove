@@ -1,5 +1,6 @@
 import { relativeAge } from "@sma1lboy/rove-core/lib/relative-time.ts"
 import { useEffect, useRef, useState } from "react"
+import { isBot } from "./bots.ts"
 import { t } from "./i18n/index.ts"
 import type { AppModel } from "./model.ts"
 import { projectLabel, repoKey, useCopy, usePageKeys } from "./pages-kit.ts"
@@ -134,7 +135,9 @@ export function SessionsView({ model }: { model: AppModel }) {
                     {task.label}
                   </span>
                   {repo === null && !isNoProject(task) ? (
-                    <span className={`mono text-meta ${PG_ISSUE_NUM}`}>{projectLabel(task.repo, repos)}</span>
+                    <span className={`mono text-meta ${PG_ISSUE_NUM}`}>
+                      {isBot(task) ? t("bots.group") : projectLabel(task.repo, repos)}
+                    </span>
                   ) : null}
                   <span className={`mono text-meta ${PG_ISSUE_NUM}`}>
                     {Number.isFinite(changed) ? relativeAge(changed, now) : ""}

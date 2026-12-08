@@ -1,4 +1,5 @@
 import type { TaskRow } from "rove-bridge/protocol"
+import { isBot } from "./bots.ts"
 import { t } from "./i18n/index.ts"
 import { repoLabel } from "./rail-labels.ts"
 import { roundKey, roundsAmong } from "./rail-rounds.ts"
@@ -42,7 +43,7 @@ export function stateOf(task: TaskRow): RailState {
 }
 
 export const rowRepo = (task: TaskRow | undefined): string | undefined =>
-  task && !isNoProject(task) ? repoLabel(task.repo) : undefined
+  task && !isNoProject(task) && !isBot(task) ? repoLabel(task.repo) : undefined
 
 function stateGroups(tasks: readonly TaskRow[], input: RailInput): ProjectGroup[] {
   const ordered = orderTasks(tasks, input.sort)

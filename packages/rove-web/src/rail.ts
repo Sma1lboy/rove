@@ -112,6 +112,9 @@ export const BOTS_KEY = "~bots"
 
 export const isNoProject = (task: TaskRow): boolean => isUngrouped(task)
 
+export const projectName = (task: Pick<TaskRow, "repo" | "connector">): string =>
+  isBot(task) ? t("bots.group") : repoLabel(task.repo)
+
 export function childrenFixed(sorted: readonly TaskRow[]): TaskRow[] {
   const ids = new Set(sorted.map((task) => task.id))
   const isChild = (task: TaskRow) => task.parentTaskId !== undefined && ids.has(task.parentTaskId)
@@ -215,7 +218,7 @@ export function navRows(
     const projectHit = q === "" || hit(group.label)
     const head: Remote = group.machine === undefined ? {} : { machine: group.machine }
     const key = group.key ?? group.repo
-    const selfHit = (task: TaskRow) => projectHit || hit(task.label, task.title, task.branch, repoLabel(task.repo))
+    const selfHit = (task: TaskRow) => projectHit || hit(task.label, task.title, task.branch, projectName(task))
     const hasHit = (task: TaskRow): boolean => selfHit(task) || (children.get(task.id) ?? []).some(hasHit)
     const push = (out: NavRow[], task: TaskRow, generation: number, inherited = false, attempt?: string): void => {
       const level = generation + 1

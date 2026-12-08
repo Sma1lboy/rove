@@ -12,6 +12,22 @@ function fakeClient(responses: Record<string, unknown> = {}): DaemonRpc {
 }
 
 describe("createRoveOps", () => {
+  it("a bot's home is not a repo a message can name, so a bot called like a repo leaves the repo's name to the repo", async () => {
+    const ops = createRoveOps(
+      fakeClient({
+        "task.list": {
+          tasks: [
+            { id: "bot", title: "Rove", repo: "/home/.rove/bots/rove", connector: "bot" },
+            { id: "mine", title: "mine", repo: "/w/rove" },
+          ],
+        },
+      }),
+    )
+    const repos = await ops.repos()
+    expect(repos).toContain("/w/rove")
+    expect(repos).not.toContain("/home/.rove/bots/rove")
+  })
+
   it("revives a tab whose engine exited into a plain shell and retries send", async () => {
     const calls: Array<{ verb: string; argv: readonly string[] }> = []
     let sendCount = 0

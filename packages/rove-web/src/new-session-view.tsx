@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react"
 import { AttachPicker, AttachmentThumbs, useAttachments, useFileDrop, withRefs } from "./attachments.tsx"
+import { isBot } from "./bots.ts"
 import { CelestialPlate } from "./celestial/plate.tsx"
 import { t, useLocale } from "./i18n/index.ts"
 import { showLaunch } from "./launches.tsx"
@@ -70,7 +71,7 @@ export { startNewTask, startNewUngrouped }
 export function NewSessionView({ model, seed }: { model: AppModel; seed: NewSessionStart }) {
   useLocale()
   const selected = useStore(model.selection).taskId
-  const fallback = model.tasks.get()?.tasks.find((task) => task.id === selected)?.repo
+  const fallback = model.tasks.get()?.tasks.find((task) => task.id === selected && !isBot(task))?.repo
   const choice = useEngineChoice(model, seed.engine, undefined, seed)
   const lastSaved = lastReply<{ repos: string[] }>(model, "repos.list")?.repos
   const startOf = (list?: readonly string[]) =>

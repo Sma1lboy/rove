@@ -16,7 +16,7 @@ import type { TreeGuide } from "./rail-blocks.ts"
 import type { DragProps, RowPlace } from "./rail-drag.ts"
 import { agentless, statusMark } from "./rail-glyphs.ts"
 import { stateOf } from "./rail-states.ts"
-import type { NavRow, RowFold } from "./rail.ts"
+import { BOTS_KEY, type NavRow, type RowFold } from "./rail.ts"
 import { useRowTip } from "./row-tip.tsx"
 import { RowTokens } from "./row-tokens.tsx"
 import { StartsChip } from "./starts-chip.tsx"
@@ -181,7 +181,7 @@ function RailRowInner(props: RailRowProps) {
       >
         <GroupActions
           label={row.label}
-          repo={row.kind === "project" && !row.noProject ? row.repo : undefined}
+          repo={row.kind === "project" && !row.noProject && row.id !== `project:${BOTS_KEY}` ? row.repo : undefined}
           view={row.kind === "project" ? row.id : row.parent}
           collapsed={!!props.collapsed}
           onToggle={props.onClick}

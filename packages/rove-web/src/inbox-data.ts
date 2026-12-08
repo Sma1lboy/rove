@@ -5,7 +5,7 @@ import { dismissEpisode, openRoutineEpisode } from "./inbox-open.ts"
 import type { PeekMode } from "./inbox-peek.tsx"
 import { isRoutineState, sortAttention } from "./inbox.ts"
 import type { AppModel, Visit } from "./model.ts"
-import { repoLabel } from "./rail-labels.ts"
+import { projectName } from "./rail.ts"
 import { useStore } from "./store.ts"
 import { type MenuItem, closeDialog } from "./ui.ts"
 
@@ -33,7 +33,7 @@ const RECENT_MAX = 6
 
 function identityOf(task: TaskRow | undefined, fallback: string): Pick<Card, "identity" | "project" | "label"> {
   if (!task) return { identity: fallback, project: "", label: fallback }
-  const project = repoLabel(task.repo)
+  const project = projectName(task)
   return { identity: `${project} › ${task.label}`, project, label: task.label }
 }
 

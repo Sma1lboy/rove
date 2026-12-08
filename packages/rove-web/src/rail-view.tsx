@@ -153,7 +153,9 @@ export const RailView = memo(function RailView({ model, narrow }: { model: AppMo
     all.filter((row) => row.kind !== "project" && row.kind !== "state" && row.kind !== "round")
   const words = (locale === "zh" ? tasksZh : tasksEn).machine
   const offline = new Set(machines.filter((m) => m.state !== "online").map((m) => m.alias))
-  const movable = groups.filter((group) => !group.noProject && group.machine === undefined).map((group) => group.repo)
+  const movable = groups
+    .filter((group) => !group.noProject && group.machine === undefined && !group.tasks.some(isBot))
+    .map((group) => group.repo)
   const projectInfo = (repo: string): ProjectInfo => {
     const at = movable.indexOf(repo)
     return {
@@ -225,7 +227,7 @@ export const RailView = memo(function RailView({ model, narrow }: { model: AppMo
         const cur = latestRef.current
         const row = cur.rowsById.get(rowId)
         if (!row) return
-        if (row.kind === "project" && row.machine !== undefined) return
+        if (row.kind === "project" && (row.machine !== undefined || row.id === `project:${BOTS_KEY}`)) return
         if (row.kind === "project" && row.noProject) {
           openMenu(e, ungroupedMenu(cur.model))
           return
