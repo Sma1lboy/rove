@@ -73,7 +73,7 @@ rove api send --task-id <id> --tab tab-N --prompt "..."
 rove api add --parent <id> --no-worktree --prompt "..."
 ```
 
-- **`ENGINE_NOT_RUNNING`:** the engine exited into its fallback shell. Replace it in place with `rove api send --tab tab-N --replace` or start a new conversation with `add --no-worktree`.
+- **`ENGINE_NOT_RUNNING`:** the engine exited into its fallback shell. Replace it in place with `rove api send --tab tab-N --replace` or start a new conversation with `add --no-worktree`. A session that is still running its repo init script (`.rove/init.sh`) is not in this state: `send` waits for the engine and then delivers. If the wait runs out, the error says the session is still starting; send the same prompt again.
 
 ## `rove api update --branch` fails, but the branch was renamed anyway
 

@@ -67,6 +67,26 @@ function oscTitle(title: string): void {
   process.stdout.write(`\x1b]0;${title}\x07`)
 }
 
+export function pastedLines(submit: (text: string) => void): {
+  key(name: string | undefined): void
+  line(line: string): void
+} {
+  let pasting = false
+  let held: string[] = []
+  return {
+    key: (name) => {
+      if (name === "paste-start") pasting = true
+      else if (name === "paste-end") pasting = false
+    },
+    line: (line) => {
+      if (pasting) return void held.push(line)
+      const text = [...held, line].join("\n")
+      held = []
+      submit(text)
+    },
+  }
+}
+
 export async function runAcpBridgeSubcommand(argv: readonly string[]): Promise<void> {
   const parsed = parseAcpBridgeArgs(argv)
   const [cmd, ...cmdArgs] = parsed.agentArgv
@@ -293,7 +313,7 @@ export async function runAcpBridgeSubcommand(argv: readonly string[]): Promise<v
     if (!child.killed && child.exitCode === null) rl.prompt()
   }
 
-  rl.on("line", (line) => {
+  const pasted = pastedLines((line) => {
     const clean = line.replaceAll("\x1b[200~", "").replaceAll("\x1b[201~", "")
     if (awaitingPermission) {
       awaitingPermission(clean)
@@ -306,6 +326,8 @@ export async function runAcpBridgeSubcommand(argv: readonly string[]): Promise<v
     queue.push(clean)
     void drain()
   })
+  process.stdin.on("keypress", (_text: string, key?: { name?: string }) => pasted.key(key?.name))
+  rl.on("line", pasted.line)
 
   rl.on("close", () => {
     process.stdout.write("\x1b[?2004l")

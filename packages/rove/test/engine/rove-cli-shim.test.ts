@@ -33,7 +33,9 @@ describe.skipIf(process.platform === "win32")("rove CLI shim on an engine sessio
   test("`rove` in the session resolves to the shim, which runs the entry on Bun with the args untouched", () => {
     const { entry, launcherDir } = fixture()
     const line = roveCliShimExport([process.execPath, entry])
-    expect(inSession(line, launcherDir, "command -v rove")).toBe(`${join(roveCliShimDir(), "rove")}\n`)
+    expect(inSession(line, launcherDir, "command -v rove")).toBe(
+      `${join(roveCliShimDir([process.execPath, entry]), "rove")}\n`,
+    )
     const direct = spawnSync(process.execPath, [entry, "api", "get-task", "--prompt", "a b 'c'"], { encoding: "utf8" })
     expect(inSession(line, launcherDir, `rove api get-task --prompt "a b 'c'"`)).toBe(direct.stdout)
   })
@@ -50,6 +52,16 @@ describe.skipIf(process.platform === "win32")("rove CLI shim on an engine sessio
     const { entry, launcherDir } = fixture()
     const line = roveCliShimExport([process.execPath, "--conditions=browser", entry])
     expect(inSession(line, launcherDir, "rove api bots")).toBe('["run","api","bots"]\n')
+  })
+
+  test("a second install starting a session leaves the first install's sessions on their own CLI", () => {
+    const { entry, launcherDir } = fixture()
+    const preview = roveCliShimExport([process.execPath, entry])
+    const worktree = join(launcherDir, "worktree-rove.ts")
+    writeFileSync(worktree, "console.log('worktree')\n")
+    const other = roveCliShimExport([process.execPath, worktree])
+    expect(inSession(other, launcherDir, "rove api bots")).toBe("worktree\n")
+    expect(inSession(preview, launcherDir, "rove api bots")).toBe('["run","api","bots"]\n')
   })
 
   test("a compiled binary gets no shim", () => {

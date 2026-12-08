@@ -131,7 +131,7 @@ Only `ROVE_*` variables are read:
 
 ## `rove` inside engine sessions
 
-On macOS and Linux, an engine session started by an installed Rove gets `~/.rove/bin` at the front of `PATH`. The `rove` there is a small `sh` script that runs this install's `rove-run.js` on Bun directly, skipping the Node launcher npm installs (about 28 ms less CPU per call). Rove rewrites it when the install moves. If the recorded Bun or `rove-run.js` is gone, the script drops `~/.rove/bin` from `PATH` and runs the `rove` found there, so output stays the same. A source checkout and Windows get no script.
+On macOS and Linux, an engine session started by an installed Rove gets `~/.rove/bin/<install>` at the front of `PATH`, where `<install>` is a short hash of the install that started the session. The `rove` there is a small `sh` script that runs that install's `rove-run.js` on Bun directly, skipping the Node launcher npm installs (about 28 ms less CPU per call). Each install has its own script, so a second Rove on the machine (a source checkout, another version) never changes which `rove` a running session gets. If the recorded Bun or `rove-run.js` is gone, the script drops its directory from `PATH` and runs the `rove` found there, so output stays the same. A source checkout gets a script that runs its own `src/cli/rove.ts`. Windows gets no script.
 
 ## tmux shim
 

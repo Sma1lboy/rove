@@ -22,8 +22,8 @@ function scratch(): string {
 function deliveryRpc(host: PtyHost): HostedSessionRpc {
   return {
     request: async <T>(name: string, payload?: unknown): Promise<T> => {
-      const p = payload as { key: string; data?: string; sinceOffset?: number }
-      if (name === "pty.peek") return host.peek(p.key, p.sinceOffset) as T
+      const p = payload as { key: string; data?: string; sinceOffset?: number; preamble?: boolean }
+      if (name === "pty.peek") return host.peek(p.key, p.sinceOffset, p.preamble) as T
       if (name === "pty.write") {
         host.write(p.key, p.data ?? "")
         return {} as T
@@ -91,6 +91,31 @@ describe("large prompt delivery into a cold engine", () => {
 
     expect(ready).toBe(true)
     expect(waited).toBeGreaterThan(1_500)
+  }, 30_000)
+
+  test("a session whose paste-mode announcement has scrolled out of the buffer still gets one wrapped message", async () => {
+    const host = new PtyHost({ scrollbackCap: 4096 })
+    hosts.push(host)
+    const sink = join(scratch(), "peer.txt")
+    const chatter = "yes 'a long-lived session keeps printing' | head -c 65536"
+    host.open(
+      "t4::tab-1",
+      { cwd: "/tmp", command: ["/bin/sh", "-c", `stty raw -echo; printf '\\033[?2004h'; ${chatter}; cat > ${sink}`] },
+      {},
+      () => {},
+    )
+    const rpc = deliveryRpc(host)
+    const gone = (): boolean => !Buffer.from(host.peek("t4::tab-1").data, "base64").includes("\x1b[?2004h")
+    for (const deadline = Date.now() + 10_000; Date.now() < deadline && !gone(); ) await Bun.sleep(25)
+    expect(gone()).toBe(true)
+
+    const prompt = `[ROVE PEER] from task A (reply: \`${"bun --conditions=browser /long/path/rove.ts ".repeat(4)}api send\`)\n\nsucceeded: merged\nline two`
+    await writeHostedPrompt(rpc, "t4::tab-1", prompt, {
+      ready: await awaitPasteReady(rpc, "t4::tab-1", { timeoutMs: 500 }),
+    })
+    await drained(sink, (got) => got.endsWith("line two"))
+
+    expect(readFileSync(sink, "utf8")).toBe(`\x1b[200~${prompt}\x1b[201~\r`)
   }, 30_000)
 
   test("writing into the canonical window truncates at the tty buffer (the bug)", async () => {
