@@ -1,6 +1,5 @@
-import { homedir } from "node:os"
 import { updateSharedJsonSync } from "../shared-config-write.ts"
-import { copilotConfigPath } from "../vendor-home.ts"
+import { copilotConfigPath, userHome } from "../vendor-home.ts"
 
 function splitJsoncHeader(raw: string): { header: string; body: string } {
   const lines = raw.split("\n")
@@ -9,7 +8,7 @@ function splitJsoncHeader(raw: string): { header: string; body: string } {
   return { header: lines.slice(0, i).join("\n"), body: lines.slice(i).join("\n") }
 }
 
-export function trustCopilotWorktree(worktreePath: string, home: string = homedir()): void {
+export function trustCopilotWorktree(worktreePath: string, home: string = userHome()): void {
   let carriedHeader = ""
   updateSharedJsonSync(
     copilotConfigPath((name) => process.env[name], home),

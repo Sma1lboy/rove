@@ -1,8 +1,8 @@
 import { spawn } from "node:child_process"
-import { homedir } from "node:os"
 import { isObject } from "@sma1lboy/rove-core/lib/is-object.ts"
 import type { ContextPart } from "@sma1lboy/rove-core/types/engine.ts"
 import { findClaudeBinary } from "./binary.ts"
+import { userHome } from "../vendor-home.ts"
 
 export interface ProbedContext {
   readonly parts: readonly ContextPart[]
@@ -33,7 +33,7 @@ type Items = { readonly items?: readonly Item[]; readonly itemCount?: number }
 
 function items(list: unknown, name: (row: Record<string, unknown>) => unknown): Items {
   if (!Array.isArray(list)) return {}
-  const home = homedir()
+  const home = userHome()
   const out: Item[] = []
   for (const row of list) {
     if (!isObject(row) || typeof row.tokens !== "number" || row.tokens <= 0) continue

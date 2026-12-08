@@ -1,5 +1,4 @@
 import { existsSync } from "node:fs"
-import { homedir } from "node:os"
 import { dirname, join } from "node:path"
 import type { EngineActivityDetail } from "@sma1lboy/rove-core/engine/hook-events.ts"
 import { roveHookInvocation } from "@sma1lboy/rove-core/lib/invocation.ts"
@@ -7,12 +6,13 @@ import { type FlatHookFormat, mergeFlatHooks, parseFlatHooks } from "../flat-hoo
 import type { EngineHookAdapter, EngineSessionRef } from "../hook-adapter.ts"
 import { editJsonSettings } from "../json-hook-adapter.ts"
 import type { HookEditOutcome, HookEventSpec, HookSettingsParse } from "../json-hooks.ts"
+import { userHome } from "../vendor-home.ts"
 
 export const CURSOR_HOOK_EVENT_MAP: readonly HookEventSpec[] = [{ event: "sessionStart", verb: "session-start" }]
 
 const CURSOR_FORMAT: FlatHookFormat = { vendor: "cursor", eventMap: CURSOR_HOOK_EVENT_MAP }
 
-export function cursorHooksPath(home: string = homedir()): string {
+export function cursorHooksPath(home: string = userHome()): string {
   const override = process.env.CURSOR_CONFIG_DIR?.trim()
   return join(override || join(home, ".cursor"), "hooks.json")
 }

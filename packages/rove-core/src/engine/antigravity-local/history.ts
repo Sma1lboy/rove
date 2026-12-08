@@ -1,4 +1,3 @@
-import { homedir } from "node:os"
 import { join } from "node:path"
 import { fileURLToPath } from "node:url"
 import type { ContentBlock, Message } from "@sma1lboy/rove-core/types/engine.ts"
@@ -6,6 +5,7 @@ import { EMPTY_HISTORY } from "../empty-history.ts"
 import { isJsonlLineWithinBound, readTextFileBounded } from "../file-bounds"
 import { sameHistoryWorktree } from "../history-worktree"
 import type { EngineHistoryReader } from "../registry.ts"
+import { userHome } from "../vendor-home.ts"
 
 export interface AntigravityConversation {
   readonly id: string
@@ -40,7 +40,7 @@ export function parseConversationMetadata(raw: string): AntigravityConversation[
   return out.sort((a, b) => a.updatedMs - b.updatedMs)
 }
 
-export function antigravityMetadataPath(home: string = homedir()): string {
+export function antigravityMetadataPath(home: string = userHome()): string {
   return join(home, ".gemini", "antigravity-cli", "cache", "conversation_metadata.json")
 }
 
@@ -53,7 +53,7 @@ async function worktreeConversations(
   return parseConversationMetadata(raw).filter((c) => c.dirs.some((dir) => sameHistoryWorktree(dir, worktree)))
 }
 
-export const antigravityTranscriptPath = (id: string, home: string = homedir()): string =>
+export const antigravityTranscriptPath = (id: string, home: string = userHome()): string =>
   join(home, ".gemini", "antigravity-cli", "brain", id, ".system_generated", "logs", "transcript.jsonl")
 
 interface Step {

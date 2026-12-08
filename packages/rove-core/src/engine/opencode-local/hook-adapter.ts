@@ -1,6 +1,5 @@
 import { existsSync } from "node:fs"
 import { rm } from "node:fs/promises"
-import { homedir } from "node:os"
 import path from "node:path"
 import type { EngineActivityDetail, EngineActivityKind } from "@sma1lboy/rove-core/engine/hook-events.ts"
 import { roveHookInvocation } from "@sma1lboy/rove-core/lib/invocation.ts"
@@ -8,6 +7,7 @@ import type { VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
 import { isTransientFailureText } from "../failure-text.ts"
 import type { EngineHookAdapter, EngineSessionRef } from "../hook-adapter.ts"
 import type { HookEditOutcome } from "../json-hooks.ts"
+import { userHome } from "../vendor-home.ts"
 import { writeIfChanged } from "../write-if-changed.ts"
 import { renderOpencodePluginSource } from "./plugin-source.ts"
 
@@ -21,11 +21,11 @@ const FAMILY_DIRS: Readonly<Record<OpencodeFamilyVendor, { readonly configDir: s
     kilo: { configDir: "kilo", pluginDir: "plugin" },
   }
 
-export function opencodeFamilyConfigDir(vendor: OpencodeFamilyVendor, home: string = homedir()): string {
+export function opencodeFamilyConfigDir(vendor: OpencodeFamilyVendor, home: string = userHome()): string {
   return path.join(home, ".config", FAMILY_DIRS[vendor].configDir)
 }
 
-export function opencodeFamilyPluginPath(vendor: OpencodeFamilyVendor, home: string = homedir()): string {
+export function opencodeFamilyPluginPath(vendor: OpencodeFamilyVendor, home: string = userHome()): string {
   return path.join(opencodeFamilyConfigDir(vendor, home), FAMILY_DIRS[vendor].pluginDir, ACTIVITY_PLUGIN_FILE)
 }
 

@@ -20,6 +20,7 @@ export const ROVE_EXACT_CODE_INPUTS = new Set(["packages/rove-web/src/transcript
 export const ROVE_FULL_TRIGGER_FILES = new Set([
   "packages/rove/vitest.config.ts",
   "packages/rove/test/setup-env.ts",
+  "scripts/throwaway-test-home.mjs",
   "packages/rove/package.json",
   "packages/rove-daemon/package.json",
   "bun.lock",
@@ -152,7 +153,17 @@ export function buildRoveFastTestJob({ root, roveDir, touched, bun, cache, cache
     if (plan.includeSocket) {
       cmds.push(
         bun(
-          ["x", "vitest", "run", "test/daemon", "--pool", "forks", "--minWorkers=1", "--maxWorkers=4", "--passWithNoTests"],
+          [
+            "x",
+            "vitest",
+            "run",
+            "test/daemon",
+            "--pool",
+            "forks",
+            "--minWorkers=1",
+            "--maxWorkers=4",
+            "--passWithNoTests",
+          ],
           roveDir,
           { ROVE_INCLUDE_SOCKET: "1" },
         ),
@@ -163,7 +174,18 @@ export function buildRoveFastTestJob({ root, roveDir, touched, bun, cache, cache
   }
 
   const args = plan.includeSocket
-    ? ["x", "vitest", "related", "--run", "--pool", "forks", "--minWorkers=1", "--maxWorkers=4", "--passWithNoTests", ...plan.files]
+    ? [
+        "x",
+        "vitest",
+        "related",
+        "--run",
+        "--pool",
+        "forks",
+        "--minWorkers=1",
+        "--maxWorkers=4",
+        "--passWithNoTests",
+        ...plan.files,
+      ]
     : ["x", "vitest", "related", "--run", "--minWorkers=1", "--maxWorkers=8", "--passWithNoTests", ...plan.files]
   const env = plan.includeSocket ? { ROVE_INCLUDE_SOCKET: "1" } : undefined
   const label = plan.includeSocket ? "rove affected unit+socket tests" : "rove affected unit tests"
@@ -178,7 +200,10 @@ function main() {
   }
   const root = fileURLToPath(new URL("..", import.meta.url))
   const out = execFileSync("git", ["diff", "--name-only", range], { cwd: root, encoding: "utf8", maxBuffer: 64 << 20 })
-  const touched = out.split("\n").map((l) => l.trim()).filter(Boolean)
+  const touched = out
+    .split("\n")
+    .map((l) => l.trim())
+    .filter(Boolean)
   const decision = cloudUnitGateDecision(touched)
   const lines = [`run_tests=${decision.runTests}`, `reason=${decision.reason}`]
   if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, `${lines.join("\n")}\n`)

@@ -1,10 +1,10 @@
 import { createHash } from "node:crypto"
-import { homedir, userInfo } from "node:os"
+import { userInfo } from "node:os"
 import path from "node:path"
 import { spawnCapture } from "@sma1lboy/rove-core/lib/poll-scheduling.ts"
 import type { EngineQuotaUsage, EngineQuotaWindow } from "@sma1lboy/rove-core/types/engine.ts"
 import { readTextFileBounded } from "../file-bounds"
-import { vendorConfigHome } from "../vendor-home.ts"
+import { userHome, vendorConfigHome } from "../vendor-home.ts"
 
 const OAUTH_USAGE_URL = "https://api.anthropic.com/api/oauth/usage"
 const OAUTH_BETA_HEADER = "oauth-2025-04-20"
@@ -118,7 +118,7 @@ async function readKeychainCredentials(configDir?: string): Promise<OAuthCredent
       "security",
       ["find-generic-password", "-a", userInfo().username, "-w", "-s", service],
       {
-        cwd: homedir(),
+        cwd: userHome(),
         signal: controller.signal,
       },
     )

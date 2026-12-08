@@ -3,7 +3,7 @@ exact = true
 
 [test]
 # The harness goes last: its per-test teardown has to be registered from a preload to reach every file (Bun 1.3 binds a hook in an imported module to the first file that imports it).
-preload = ["../../scripts/strip-rove-session-env.mjs", "./test/bun-runner-guard.ts", "./test/render/harness.tsx"]
+preload = ["../../scripts/strip-rove-session-env.mjs", "../../scripts/throwaway-test-home.mjs", "./test/bun-runner-guard.ts", "./test/render/harness.tsx"]
 # Render coverage owns the Rove package UI surface. Daemon sources have their
 # own Vitest coverage report and must not be re-reported as uncovered here.
 coveragePathIgnorePatterns = ["../rove-daemon/**"]

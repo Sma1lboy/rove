@@ -10,7 +10,6 @@ import {
   unlinkSync,
   writeFileSync,
 } from "node:fs"
-import { homedir } from "node:os"
 import { dirname, isAbsolute, join, resolve } from "node:path"
 import { engineProfilesDir } from "@sma1lboy/rove-core/env.ts"
 import { isObject } from "@sma1lboy/rove-core/lib/is-object.ts"
@@ -20,6 +19,7 @@ import { pathWithin } from "@sma1lboy/rove-daemon/path-identity"
 import { engineSpec } from "./engine-spec.ts"
 import type { EngineProfileSpec } from "./registry.ts"
 import type { VendorHomeDeps } from "./vendor-home.ts"
+import { userHome } from "./vendor-home.ts"
 
 export const ENGINE_PROFILES_STATE_KEY = "engineProfiles"
 
@@ -268,7 +268,7 @@ export function materializeEngineProfile(
   }
   const dir = engineProfileDir(profile.vendor, profile.name, profilesRoot)
   mkdirSync(dir, { recursive: true, mode: 0o700 })
-  const sourceDir = resolveSourceDir(spec, profile, profilesRoot, opts.home ?? homedir())
+  const sourceDir = resolveSourceDir(spec, profile, profilesRoot, opts.home ?? userHome())
   if (resolve(sourceDir) !== resolve(dir)) {
     const sharedSubdirs = profile.sharedSubdirs ?? spec.sharedSubdirs ?? []
     for (const sub of sharedSubdirs) syncSharedSubdir(sourceDir, dir, sub)

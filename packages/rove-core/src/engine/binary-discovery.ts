@@ -1,7 +1,7 @@
 import { spawnSync } from "node:child_process"
 import { existsSync, statSync } from "node:fs"
-import { homedir } from "node:os"
 import path from "node:path"
+import { userHome } from "./vendor-home.ts"
 
 export interface BinaryDiscoveryDeps {
   fileExists(p: string): boolean
@@ -24,7 +24,7 @@ const defaultBinaryDeps: BinaryDiscoveryDeps = {
     return process.env[name]
   },
   home() {
-    return homedir()
+    return userHome()
   },
   which(name) {
     const bunWhich = (globalThis as { Bun?: { which?: (bin: string) => string | null } }).Bun?.which

@@ -40,7 +40,13 @@ export const SOURCE_EXTERNAL_INPUTS = {
   "rove-web": ["packages/rove-ios/Sources/RoveMobile/Demo/demo-fixture.json"],
 }
 export const OWN_EXTERNAL_INPUTS = {
-  rove: ["packages/rove-web/src/", "scripts/update.sh", "packages/rove-harness/e2e/", "docs/API-CONTRACT.md"],
+  rove: [
+    "packages/rove-web/src/",
+    "scripts/update.sh",
+    "scripts/throwaway-test-home.mjs",
+    "packages/rove-harness/e2e/",
+    "docs/API-CONTRACT.md",
+  ],
   "rove-bridge": ["docs/examples/themes/", "docs/assets/themes/", "packages/rove-landing/scripts/"],
   "rove-landing": ["docs/examples/themes/", "docs/assets/themes/", "packages/rove-core/src/theme/"],
   "rove-web": ["docs/examples/themes/", "scripts/update.sh"],
@@ -122,7 +128,11 @@ function assembleTreeIndex(root, lsOut, diffOut, othersOut, opentuiDir, subHead,
     for (const line of subStatus.split("\0")) {
       if (line.length > 3) {
         const subRel = line.slice(3)
-        subHash.update("\0").update(subRel).update(":").update(sha256File(join(opentuiDir, subRel)))
+        subHash
+          .update("\0")
+          .update(subRel)
+          .update(":")
+          .update(sha256File(join(opentuiDir, subRel)))
       }
     }
     entries.set("__submodule__/vendor/opentui", `sub:${subHash.digest("hex")}`)
@@ -155,10 +165,7 @@ export function computeEnvFingerprint(root, env = process.env, toolVersions = nu
     (spawnSync("bun", ["--version"], { cwd: root, encoding: "utf8" }).stdout ?? "").trim()
   const tscVer =
     toolVersions?.tsc ??
-    readPkgVersion(root, [
-      "packages/rove/node_modules/typescript/package.json",
-      "node_modules/typescript/package.json",
-    ])
+    readPkgVersion(root, ["packages/rove/node_modules/typescript/package.json", "node_modules/typescript/package.json"])
   const tsgoVer = toolVersions?.tsgo ?? readPkgVersion(root, ["node_modules/@typescript/native-preview/package.json"])
   const biomeVer = toolVersions?.biome ?? readPkgVersion(root, ["node_modules/@biomejs/biome/package.json"])
   const mergeBase = toolVersions?.mergeBase ?? runGit(root, ["merge-base", `origin/${base}`, "HEAD"]).trim()
@@ -314,19 +321,14 @@ export function createPrePrCache(root, manifests, enabled, base = "main", precom
     const closure = closureOf(dir)
     const prefixes = closure.map((d) => `packages/${d}/`)
     prefixes.push(...externalInputs(closure, dir))
-    return (rel) =>
-      rel === "__submodule__/vendor/opentui" || prefixes.some((p) => rel.startsWith(p))
+    return (rel) => rel === "__submodule__/vendor/opentui" || prefixes.some((p) => rel.startsWith(p))
   }
 
   function keyFor(name, kind, target) {
     if (kind === "no-silent-catch") {
-      return hashScopedInputs(
-        tree,
-        envFp,
-        name,
-        (rel) => rel.startsWith("packages/rove/src/tui-react/"),
-        ["scripts/no-silent-catch.mjs"],
-      )
+      return hashScopedInputs(tree, envFp, name, (rel) => rel.startsWith("packages/rove/src/tui-react/"), [
+        "scripts/no-silent-catch.mjs",
+      ])
     }
     if (kind === "changeset-frontmatter") {
       return hashScopedInputs(
@@ -338,13 +340,7 @@ export function createPrePrCache(root, manifests, enabled, base = "main", precom
       )
     }
     if (kind === "script-tests") {
-      return hashScopedInputs(
-        tree,
-        envFp,
-        name,
-        (rel) => rel.startsWith("scripts/"),
-        [".changeset/changelog.mjs"],
-      )
+      return hashScopedInputs(tree, envFp, name, (rel) => rel.startsWith("scripts/"), [".changeset/changelog.mjs"])
     }
     if (kind === "pkg-test") {
       return hashScopedInputs(tree, envFp, name, pkgMatcher(target))
@@ -381,7 +377,11 @@ export function createPrePrCache(root, manifests, enabled, base = "main", precom
       const infoPath = resolve(root, "packages", dir, info)
       const names = JSON.parse(readFileSync(infoPath, "utf8")).fileNames
       if (!Array.isArray(names)) return null
-      const rels = names.map((n) => relative(root, resolve(dirname(infoPath), n)).split(sep).join("/"))
+      const rels = names.map((n) =>
+        relative(root, resolve(dirname(infoPath), n))
+          .split(sep)
+          .join("/"),
+      )
       if (rels.some((rel) => rel.startsWith("../"))) return null
       return rels.filter((rel) => !rel.split("/").includes("node_modules")).sort()
     } catch {
@@ -401,7 +401,8 @@ export function createPrePrCache(root, manifests, enabled, base = "main", precom
     const config = /^packages\/[^/]+\/(package\.json|tsconfig[^/]*\.json)$/
     const h = createHash("sha256")
     h.update(`${envFp}\0typecheck-program\0${pkgName}\0`)
-    for (const rel of ["scripts/ensure-sdk.mjs", "__submodule__/vendor/opentui"]) h.update(`${rel}:${treeMap.get(rel)}\0`)
+    for (const rel of ["scripts/ensure-sdk.mjs", "__submodule__/vendor/opentui"])
+      h.update(`${rel}:${treeMap.get(rel)}\0`)
     for (const [rel, val] of tree) {
       if (fileSet.has(rel) || (config.test(rel) && listed(rel))) h.update(`${rel}:${val}\0`)
       else if (listed(rel)) h.update(`${rel}\0`)
@@ -483,12 +484,6 @@ export async function createPrePrCacheAsync(root, manifests, enabled, base = "ma
     subHead === null ? null : subHead.trim(),
     subStatus,
   )
-  const envFp = computeEnvFingerprint(
-    root,
-    process.env,
-    { mergeBase: mergeBase.trim() },
-    base,
-    manifests,
-  )
+  const envFp = computeEnvFingerprint(root, process.env, { mergeBase: mergeBase.trim() }, base, manifests)
   return createPrePrCache(root, manifests, true, base, { tree, envFp })
 }

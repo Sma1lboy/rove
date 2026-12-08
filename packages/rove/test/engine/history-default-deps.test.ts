@@ -12,9 +12,12 @@ import {
 } from "node:fs"
 import { tmpdir } from "node:os"
 import path from "node:path"
-import { afterAll, afterEach, describe, expect, it, vi } from "vitest"
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import { stubUserHome } from "../user-home.ts"
 
 const tmpHome = mkdtempSync(path.join(tmpdir(), "rove-hist-home-"))
+
+beforeEach(() => stubUserHome(tmpHome))
 
 vi.mock("node:os", async (importOriginal) => {
   const actual = await importOriginal<typeof import("node:os")>()

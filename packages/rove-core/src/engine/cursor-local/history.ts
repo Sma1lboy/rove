@@ -1,11 +1,11 @@
 import { createHash } from "node:crypto"
 import { readdir, stat } from "node:fs/promises"
-import { homedir } from "node:os"
 import { join } from "node:path"
 import { EMPTY_HISTORY } from "../empty-history.ts"
 import type { EngineHistoryReader } from "../registry.ts"
+import { userHome } from "../vendor-home.ts"
 
-export function cursorChatsDir(worktree: string, home: string = homedir()): string {
+export function cursorChatsDir(worktree: string, home: string = userHome()): string {
   return join(home, ".cursor", "chats", createHash("md5").update(worktree).digest("hex"))
 }
 

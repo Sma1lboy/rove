@@ -7,6 +7,7 @@ import { trustCodexWorktree } from "@sma1lboy/rove-core/engine/codex-local/trust
 import { kimiTrustFilePath, trustKimiWorktree } from "@sma1lboy/rove-core/engine/kimi-local/trust.ts"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { trustClaudeWorktree } from "../../src/engine/claude-code-local/trust.ts"
+import { stubUserHome } from "../user-home.ts"
 
 const fixture = vi.hoisted(() => ({ home: "" }))
 vi.mock("node:os", async (importActual) => {
@@ -18,6 +19,7 @@ let home: string
 beforeEach(() => {
   home = fs.mkdtempSync(path.join(os.tmpdir(), "rove-config-profiles-"))
   fixture.home = home
+  stubUserHome(home)
   vi.stubEnv("ROVE_HOME_DIR", path.join(home, "rove"))
 })
 afterEach(() => {
