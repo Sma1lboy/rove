@@ -21,6 +21,7 @@ import { fixChecksFlow, openEditorFlow, syncBaseFlow } from "./task-flows.tsx"
 import { startNewTask } from "./ui.ts"
 import { dialog, toast } from "./ui.ts"
 import { defaultPrefixKeys, prefixKey, userKeys } from "./user-keys.ts"
+import { requireChunk } from "./version-reload.ts"
 import { dictateCode } from "./voice/dictate-key.ts"
 
 interface PrefixAction {
@@ -54,7 +55,7 @@ export const ACTIONS: readonly PrefixAction[] = [
   {
     id: "palette.open",
     live: () => true,
-    run: (model) => void import("./lazy-pages.tsx").then((m) => m.openPalette(model)),
+    run: (model) => void requireChunk(import("./lazy-pages.tsx")).then((m) => m.openPalette(model)),
   },
   {
     id: "task.new.global",

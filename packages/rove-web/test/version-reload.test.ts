@@ -1,7 +1,13 @@
 import { expect, test } from "bun:test"
 import type { BridgeClient, ConnView } from "../src/bridge.ts"
 import { createStore } from "../src/store.ts"
-import { importOutsideBuild, reloadOnStaleChunk, versionAction, watchBridgeVersion } from "../src/version-reload.ts"
+import {
+  importOutsideBuild,
+  reloadOnStaleChunk,
+  requireChunk,
+  versionAction,
+  watchBridgeVersion,
+} from "../src/version-reload.ts"
 
 test("the first hello names the version the page was served with", () => {
   expect(versionAction(null, "0.9.264", null)).toBe("adopt")
@@ -74,15 +80,25 @@ test("a chunk the server no longer has reloads the page once, not in a loop", ()
   let reloads = 0
   let at = 100_000
   reloadOnStaleChunk(target, { storage, reload: () => reloads++ }, () => at)
-  target.dispatchEvent(new Event("vite:preloadError"))
+  const first = new Event("vite:preloadError", { cancelable: true })
+  target.dispatchEvent(first)
   expect(reloads).toBe(1)
+  expect(first.defaultPrevented).toBe(true)
+  const concurrent = new Event("vite:preloadError", { cancelable: true })
+  target.dispatchEvent(concurrent)
+  expect(reloads).toBe(1)
+  expect(concurrent.defaultPrevented).toBe(true)
   const reloaded = new EventTarget()
   reloadOnStaleChunk(reloaded, { storage, reload: () => reloads++ }, () => at + 2_000)
-  reloaded.dispatchEvent(new Event("vite:preloadError"))
+  const afterReload = new Event("vite:preloadError", { cancelable: true })
+  reloaded.dispatchEvent(afterReload)
   expect(reloads).toBe(1)
+  expect(afterReload.defaultPrevented).toBe(false)
   at += 60_000
-  target.dispatchEvent(new Event("vite:preloadError"))
+  const later = new Event("vite:preloadError", { cancelable: true })
+  target.dispatchEvent(later)
   expect(reloads).toBe(2)
+  expect(later.defaultPrevented).toBe(true)
 })
 
 test("a theme bundle that fails to import is not taken for a stale chunk", async () => {
@@ -90,9 +106,31 @@ test("a theme bundle that fails to import is not taken for a stale chunk", async
   let reloads = 0
   reloadOnStaleChunk(target, { storage: memoryStorage(), reload: () => reloads++ }, () => 100_000)
   const loading = importOutsideBuild("data:text/javascript,throw new Error('broken bundle')")
-  target.dispatchEvent(new Event("vite:preloadError"))
+  const themeErr = new Event("vite:preloadError", { cancelable: true })
+  target.dispatchEvent(themeErr)
   await expect(loading).rejects.toThrow("broken bundle")
   expect(reloads).toBe(0)
-  target.dispatchEvent(new Event("vite:preloadError"))
+  expect(themeErr.defaultPrevented).toBe(false)
+  const stale = new Event("vite:preloadError", { cancelable: true })
+  target.dispatchEvent(stale)
   expect(reloads).toBe(1)
+  expect(stale.defaultPrevented).toBe(true)
+})
+
+test("requireChunk holds pending when Vite swallowed a stale-chunk error, and passes modules and errors through", async () => {
+  const mod = { ok: true }
+  await expect(requireChunk(Promise.resolve(mod))).resolves.toBe(mod)
+  await expect(requireChunk(Promise.reject(new Error("boom")))).rejects.toThrow("boom")
+  let settled = false
+  void requireChunk(Promise.resolve(undefined)).then(
+    () => {
+      settled = true
+    },
+    () => {
+      settled = true
+    },
+  )
+  await Promise.resolve()
+  await Promise.resolve()
+  expect(settled).toBe(false)
 })

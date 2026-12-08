@@ -3,6 +3,7 @@ import { type Notice, type TermHandle, streamKey } from "./term-contract.ts"
 import { type TermEngine, activeTermEngine } from "./term-engine.ts"
 import type { MountOpts } from "./term-mount.ts"
 import { TERM_BOX } from "./ui/shell.ts"
+import { requireChunk } from "./version-reload.ts"
 
 const PARKED_MAX = 4
 const LIVE_WEBGL_MAX = 4
@@ -20,9 +21,11 @@ export function preloadTerminal(): void {
   preloadedEngine = engine
   const warm = () => {
     if (activeTermEngine() === "ghostty") {
-      void import("./term-mount-ghostty.ts").then((m) => m.preloadGhosttyRuntime()).catch(() => {})
+      void requireChunk(import("./term-mount-ghostty.ts"))
+        .then((m) => m.preloadGhosttyRuntime())
+        .catch(() => {})
     } else {
-      void import("./term-mount.ts").catch(() => {})
+      void requireChunk(import("./term-mount.ts")).catch(() => {})
     }
   }
   if (typeof requestIdleCallback === "function") requestIdleCallback(warm, { timeout: 2500 })
@@ -235,8 +238,8 @@ export async function leaseTerminal(
   try {
     handle =
       engine === "ghostty"
-        ? await (await import("./term-mount-ghostty.ts")).mountGhosttyTerminal(mountOpts)
-        : (await import("./term-mount.ts")).mountTerminal(mountOpts)
+        ? await (await requireChunk(import("./term-mount-ghostty.ts"))).mountGhosttyTerminal(mountOpts)
+        : (await requireChunk(import("./term-mount.ts"))).mountTerminal(mountOpts)
   } catch (err) {
     box.remove()
     throw err
