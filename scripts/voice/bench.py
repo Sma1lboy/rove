@@ -155,7 +155,7 @@ def main() -> None:
     rows = cases(args.recordings)
     every = "\n".join(spoken(c["text"]) for c in rows)
 
-    if isinstance(backend, engine.LocalWhisper):
+    if isinstance(backend, engine.Local):
         backend.transcribe(np.zeros(engine.SAMPLE_RATE, dtype=np.float32), [], "en")
     flags = (" common" if args.common else "") + (" exact" if args.no_fuzzy else "")
     flags += f" prompt-context={args.prompt_context}" if args.prompt_context else ""
