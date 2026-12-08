@@ -10,9 +10,11 @@ Every bot wakes on its own three times a day to check what needs you, and keeps 
 
 By default, a bot wakes at **10:00, 14:00, and 18:00** local time (`0 10,14,18 * * *`):
 
-1. It reads `SOUL.md`. If `SOUL.md` names things to watch, it checks those; otherwise it checks your connected connectors (WeChat, Lark, GitHub).
-2. If something needs you, it posts a short summary in Chat and marks the bot unread.
+1. It reads `SOUL.md`. If `SOUL.md` names things to watch, it looks at those; otherwise it looks through what it can read at that moment: your Rove sessions, the connectors that are connected, and any other tool it has. It leaves out anything that is not connected.
+2. If something is waiting on you, getting worse with time, or about to block what you do next, it tells you that one thing and why it matters, in a sentence or two, and marks the bot unread. It does not send a report of everything it looked at.
 3. If nothing needs you, it replies `[quiet]`. Rove hides both the wake-up prompt and the quiet reply, and leaves the bot's face unchanged.
+
+The wording of this prompt comes with Rove: every bot gets the current one when the daemon starts, so updating Rove updates the bots you already have.
 
 If a check-in fires while the bot is busy or waiting on a question card, Rove skips it without queuing it.
 

@@ -75,7 +75,7 @@ export const zh: typeof en = {
   deleteConfirm: "移除",
   deleteBotTitle: "删除 Bot「{title}」？",
   deleteBotBody:
-    "结束它的会话和定时签到，把它的家目录（人设、记忆和它存在里面的所有文件）移到 ~/.rove/bots/.trash，可以手动找回。它派出去的会话会保留。",
+    "结束它的会话和定时触发，把它的家目录（人设、记忆和它存在里面的所有文件）移到 ~/.rove/bots/.trash，可以手动找回。它派出去的会话会保留。",
   deleteBotConfirm: "删除 Bot",
   childrenTitle: "「{title}」有 {count} 个子会话",
   childrenBody: "提升会把它们上移一级，并保留它们的 worktree 和会话。连同子会话移除会把它们一并移除。",

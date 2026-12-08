@@ -2,6 +2,15 @@ import { describe, expect, test } from "bun:test"
 import { parseInline, parseMarkdown } from "../src/markdown-parse.ts"
 
 describe("parseMarkdown", () => {
+  test("a numbered list keeps counting after bullets nested under one of its items", () => {
+    const blocks = parseMarkdown("1. one\n   - a\n   - b\n2. two\n3. three")
+    expect(blocks.map((b) => b.t === "list" && [b.ordered, b.start, b.items.length])).toEqual([
+      [true, undefined, 1],
+      [false, undefined, 2],
+      [true, 2, 2],
+    ])
+  })
+
   test("an agent's usual reply: heading, prose, a list, fenced code with its language, a quote", () => {
     const blocks = parseMarkdown(
       [

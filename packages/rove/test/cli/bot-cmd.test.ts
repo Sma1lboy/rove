@@ -3,10 +3,11 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { invokeVerb } from "@sma1lboy/rove-api/cli/api-cmd.ts"
 import { resetVerifiedSelfSession, verifiedSelfSession } from "@sma1lboy/rove-api/cli/api/dispatcher.ts"
-import { botCheckinScript, botCommand, ensureBotSession } from "@sma1lboy/rove-core/bots/session.ts"
+import { botCheckinScript, botCommand, ensureBotSession, refreshBots } from "@sma1lboy/rove-core/bots/session.ts"
 import {
   BOT_CHECKIN_SCHEDULE,
   BOT_CONNECTOR,
+  botCheckinPrompt,
   botHome,
   createBot,
   getBot,
@@ -62,6 +63,16 @@ describe("ensureBotSession", () => {
     ])
     expect(getBot("butler")).toMatchObject({ taskId: "T-new", wake: "A1" })
     expect(botCheckinScript("T-new").command).toContain("--task-id T-new --if-runnable --plain --prompt '[check-in] ")
+  })
+
+  it("gives every bot that already exists this Rove's wake-up prompt when the daemon starts", async () => {
+    createBot({ name: "Butler" })
+    updateBot("butler", { taskId: "T-old", wake: "A1" })
+    createBot({ name: "Fresh" })
+    const { client, calls } = daemon([])
+    await refreshBots(client)
+    expect(calls).toEqual([["automation.update", { id: "A1", script: botCheckinScript("T-old"), tag: "bot" }]])
+    expect(botCheckinPrompt()).not.toContain("'")
   })
 
   it("keeps a live session and replaces a deleted one, and sets up the check-in once", async () => {
