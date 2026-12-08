@@ -21,6 +21,7 @@ import { linesFromBottom, viewportAfterWrite } from "./term-scroll.ts"
 import { attachWheelScroll, createSmoothScroll } from "./term-smooth.ts"
 import { attachTouchScroll } from "./term-touch.ts"
 import { createTyping } from "./term-typing.ts"
+import { withExtendedAnsi } from "./term-palette.ts"
 import { loadTerminalRenderer } from "./term-webgl.ts"
 
 const SCROLLBAR_WIDTH = 8
@@ -62,7 +63,7 @@ export function mountTerminal(o: MountOpts): TermHandle {
     fontFamily: terminalFontFamily.get() ?? FONT_FAMILY,
     fontSize: termFontSize(),
     ...termLook(),
-    theme: terminalTheme.get() ?? XTERM_THEME,
+    theme: withExtendedAnsi(terminalTheme.get() ?? XTERM_THEME),
     scrollback: termScrollbackRows(),
     allowProposedApi: true,
     overviewRuler: { width: SCROLLBAR_WIDTH },
@@ -295,7 +296,7 @@ export function mountTerminal(o: MountOpts): TermHandle {
   }
   paintHost()
   const offTheme = terminalTheme.subscribe(() => {
-    term.options.theme = terminalTheme.get() ?? XTERM_THEME
+    term.options.theme = withExtendedAnsi(terminalTheme.get() ?? XTERM_THEME)
     paintHost()
   })
 

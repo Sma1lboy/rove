@@ -22,6 +22,8 @@ export function paletteColor(index: number, theme: ITheme): Rgb {
     theme.brightWhite,
   ]
   if (index < 16) return ansi[index] ?? "#ffffff"
+  const themed = theme.extendedAnsi?.[index - 16]
+  if (themed) return themed
   if (index >= 232) {
     const v = 8 + (index - 232) * 10
     return `rgb(${v},${v},${v})`
