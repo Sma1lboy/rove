@@ -1,6 +1,7 @@
 import { existsSync } from "node:fs"
 import { setTimeout as delay } from "node:timers/promises"
 import { SUBCOMMAND_VERBS } from "@sma1lboy/rove-api/cli/subcommands.ts"
+import { refreshBots } from "@sma1lboy/rove-core/bots/session.ts"
 import type { ChatConnector } from "@sma1lboy/rove-core/connectors/chat-connector.ts"
 import { keepSharedRoveCliShim } from "@sma1lboy/rove-core/engine/rove-cli-shim.ts"
 import { cancelAllLogins } from "@sma1lboy/rove-core/github/login.ts"
@@ -217,6 +218,10 @@ export async function runDaemonSubcommand(argv: readonly string[]): Promise<void
   } catch (err) {
     logDaemonError("skill-refresh", err)
   }
+  const bots = new RoveDaemonClient(server.socketPath)
+  await refreshBots(bots)
+    .catch((err) => logDaemonError("bot-refresh", err))
+    .finally(() => bots.close())
   connectors = await startChatConnectors({
     socketPath: server.socketPath,
     log: logDaemonInfo,

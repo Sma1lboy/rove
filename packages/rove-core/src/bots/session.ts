@@ -95,6 +95,13 @@ export function refreshBotFiles(bot: BotRecord): void {
   refreshBotRules(bot, ROVE_PRODUCT_NAME)
 }
 
+export async function refreshBots(client: Pick<DaemonRpc, "request">): Promise<void> {
+  for (const bot of listBots()) {
+    refreshBotFiles(bot)
+    if (bot.taskId && bot.wake) await ensureBotWake(client, bot, bot.taskId)
+  }
+}
+
 export async function ensureBotSession(client: Pick<DaemonRpc, "request">, bot: BotRecord): Promise<string> {
   const engine = botEngine(bot)
   if (bot.engine !== engine) updateBot(bot.id, { engine })

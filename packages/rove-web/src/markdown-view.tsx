@@ -114,7 +114,7 @@ function BlockView({ block, needle, cards }: { block: Block; needle: string; car
     case "list": {
       const Tag = block.ordered ? "ol" : "ul"
       return (
-        <Tag className={`${s.MD_LIST} ${block.ordered ? "list-decimal" : "list-disc"}`}>
+        <Tag start={block.start} className={`${s.MD_LIST} ${block.ordered ? "list-decimal" : "list-disc"}`}>
           {each(block.items, (item) => (
             <li style={{ marginLeft: `${item.depth * 1.25}rem` }}>
               <InlineView nodes={item.c} needle={needle} />

@@ -12,6 +12,7 @@ export type Block =
   | {
       readonly t: "list"
       readonly ordered: boolean
+      readonly start?: number
       readonly items: readonly { readonly depth: number; readonly c: readonly Inline[] }[]
     }
   | { readonly t: "quote"; readonly c: readonly Inline[] }
@@ -86,7 +87,7 @@ export function parseInline(text: string): Inline[] {
 const FENCE = /^\s*(```+|~~~+)\s*([\w+#.-]*)\s*$/
 const HEADING = /^(#{1,6})\s+(.*?)\s*#*\s*$/
 const BULLET = /^(\s*)([-*+])\s+(.*)$/
-const NUMBERED = /^(\s*)\d+[.)]\s+(.*)$/
+const NUMBERED = /^(\s*)(\d+)[.)]\s+(.*)$/
 const RULE = /^\s*([-*_])(\s*\1){2,}\s*$/
 const TABLE_ROW = /^\s*\|.*\|\s*$/
 const TABLE_RULE = /^\s*\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)*\|?\s*$/
@@ -169,11 +170,12 @@ export function parseMarkdown(source: string): Block[] {
         const indent = (item[1] as string).length
         items.push({
           depth: Math.min(3, Math.floor(indent / 2)),
-          c: parseInline(ordered ? (item[2] as string) : (item[3] as string)),
+          c: parseInline(item[3] as string),
         })
       }
       i--
-      blocks.push({ t: "list", ordered, items })
+      const start = numbered ? Number(numbered[2]) : 1
+      blocks.push({ t: "list", ordered, ...(start === 1 ? {} : { start }), items })
       continue
     }
     para.push(line)
