@@ -155,6 +155,7 @@ const SCRIPT_TESTS = [
   "scripts/web-ui-gate.test.mjs",
   "scripts/comment-gate.test.mjs",
   "scripts/next-version.test.mjs",
+  "scripts/opentui-types-cache.test.mjs",
 ]
 
 function rootScriptArgs(key, fallback) {

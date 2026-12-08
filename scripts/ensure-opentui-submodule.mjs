@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 
 import { spawnSync } from "node:child_process"
-import { existsSync } from "node:fs"
+import { existsSync, readdirSync } from "node:fs"
 import { join, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
 
@@ -42,13 +42,32 @@ function isCommitOnOrigin(sha) {
   return Boolean(refreshedHit)
 }
 
+function siblingReference(commonDir) {
+  const worktrees = join(commonDir, "worktrees")
+  if (!existsSync(worktrees)) return null
+  const own = gitOut(["rev-parse", "--path-format=absolute", "--git-dir"])
+  const sha = committedGitlinkSha()
+  const candidates = readdirSync(worktrees)
+    .map((name) => join(worktrees, name))
+    .filter((dir) => !own || resolve(dir) !== resolve(own))
+    .map((dir) => join(dir, "modules", SUBMODULE))
+    .filter((dir) => existsSync(join(dir, "objects")))
+  const holdsCommit = (dir) => sha && gitOut(["cat-file", "-e", `${sha}^{commit}`], dir) !== null
+  return candidates.find(holdsCommit) ?? candidates[0] ?? null
+}
+
 function initSubmodule() {
   if (isPopulated()) return true
-  const commonDir = gitOut(["rev-parse", "--git-common-dir"])
-  const refDir = commonDir ? resolve(ROOT, commonDir, "modules", SUBMODULE) : null
+  const commonDir = gitOut(["rev-parse", "--path-format=absolute", "--git-common-dir"])
+  const refDir = commonDir ? join(commonDir, "modules", SUBMODULE) : null
   let ok = false
   if (refDir && existsSync(refDir)) {
     ok = gitInherit(["submodule", "update", "--init", "--reference", refDir, SUBMODULE])
+  } else {
+    const sibling = commonDir ? siblingReference(commonDir) : null
+    if (sibling) {
+      ok = gitInherit(["submodule", "update", "--init", "--reference", sibling, "--dissociate", SUBMODULE])
+    }
   }
   if (!ok) {
     ok = gitInherit(["submodule", "update", "--init", SUBMODULE])
