@@ -1,5 +1,7 @@
 import type { ThemePackageManifest } from "@sma1lboy/rove-core/theme/package/index.ts"
 import { type ReactNode, memo, useEffect, useState } from "react"
+import { BotAvatar } from "./bot-avatar.tsx"
+import { botAction, isBot } from "./bots.ts"
 import { openComputers } from "./computers-dialog.tsx"
 import { nameCurrentComputer } from "./computers.ts"
 import { t, useLocale } from "./i18n/index.ts"
@@ -21,6 +23,7 @@ import { useStore } from "./store.ts"
 import { useMode } from "./task-colors.ts"
 import { ThemeSlot } from "./theme-package/declarative.tsx"
 import { useActiveThemePackage } from "./theme-package/runtime.ts"
+import { BOT_AVATAR_ROW } from "./ui/bot.ts"
 import { EngineIcon } from "./ui/engine-icon.tsx"
 import { Mark } from "./ui/glyph.tsx"
 import { ComputerSwitch, ExtensionsButton, PhoneGroupHead, PhoneStatusRow, RoutinesButton } from "./ui/phone-rows.tsx"
@@ -78,6 +81,8 @@ function PhoneRailRowInner(props: RailRowProps) {
   const task = row.task
   const line = sessionLine2(task)
   const status = row.fold?.collapsed ? props.rollup : task.rowStatus
+  const bot = isBot(task)
+  const action = botAction(status?.kind, props.asks)
   const native = (
     <PhoneStatusRow
       lead={
@@ -90,12 +95,23 @@ function PhoneRailRowInner(props: RailRowProps) {
           </span>
         )
       }
-      mark={<EngineIcon icon={props.engineIcon} name={task.engine?.name} blank={agentless(task, props.tabs)} />}
+      mark={
+        bot ? (
+          <BotAvatar task={task} action={action} className={BOT_AVATAR_ROW} />
+        ) : (
+          <EngineIcon icon={props.engineIcon} name={task.engine?.name} blank={agentless(task, props.tabs)} />
+        )
+      }
       title={row.attempt ?? task.label}
       dim={props.stale}
       flash={props.selected ? returns : 0}
       line2={
         <>
+          {bot && (
+            <span className="min-w-0 truncate">
+              {props.asks ? t("bots.asks", { count: props.asks }) : t(`bots.${action}`)}
+            </span>
+          )}
           {props.repo && <span className="max-w-24 flex-none truncate text-subtle">{props.repo}</span>}
           {line.branch && <span className="min-w-0 truncate">{line.branch}</span>}
           {line.behind && <span className="flex-none tabular-nums">{line.behind}</span>}

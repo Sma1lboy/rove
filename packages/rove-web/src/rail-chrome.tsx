@@ -1,5 +1,5 @@
 import { IconChevronLeft, IconChevronRight, IconLayoutSidebar, IconTerminal2 } from "@tabler/icons-react"
-import { type PointerEvent, memo, useRef, useState } from "react"
+import { type PointerEvent, type ReactNode, memo, useRef, useState } from "react"
 import type { BridgeClient } from "./bridge.ts"
 import { t, useLocale } from "./i18n/index.ts"
 import { tasksText, workspaceText } from "./keymap-text.ts"
@@ -143,14 +143,16 @@ export function NarrowBackBar({
   taskId,
   tabId = null,
   title,
-}: { client: BridgeClient; taskId?: string; tabId?: string | null; title?: string }) {
+  action,
+}: { client: BridgeClient; taskId?: string; tabId?: string | null; title?: string; action?: ReactNode }) {
   useLocale()
   const view = useStore(narrowView)
   const [picking, setPicking] = useState(false)
   const ViewIcon = view === "terminal" ? IconTerminal2 : ICONS[view]
   return (
     <PhoneBar back={{ label: workspaceText("narrowBack"), onClick: backToTasks }} title={title}>
-      {taskId && (
+      {action}
+      {taskId && !action && (
         <GlassButton
           size="nav"
           kind="view"
