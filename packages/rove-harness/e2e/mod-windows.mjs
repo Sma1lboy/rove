@@ -8,13 +8,12 @@ import { resolveNodePtyHostSpawn } from "../../rove-daemon/src/client/pty-proces
 import { testDaemonResponds } from "../../rove-daemon/src/client/daemon-process.ts"
 import { saveModRegistry } from "../../rove-daemon/src/mods/registry.ts"
 
-const baseline = process.argv.includes("--baseline")
 const repo = resolve(import.meta.dirname, "../../..")
 const root = mkdtempSync(join(tmpdir(), "rove-mod-clients-"))
 const home = join(root, "home")
 const evidence = process.env.ROVE_MOD_REPORT ? resolve(process.env.ROVE_MOD_REPORT, "..") : join(root, "evidence")
 mkdirSync(evidence, { recursive: true })
-const label = baseline ? "baseline" : "head"
+const label = "head"
 const env = buildFixtureEnv({ root, home, homePolicy: "redirect", ports: { webPort: 5273, ptyPort: 5274 } })
 const cli = join(repo, "packages/rove/src/cli/rove.ts")
 const child = join(repo, "packages/rove/test/behavior/mod-process/child.mjs")
@@ -72,12 +71,12 @@ try {
   await Promise.all([ready("http://127.0.0.1:5273/harness"), ready("http://127.0.0.1:5276/")])
   const browser = start("browser", "node", [join(import.meta.dirname, "mod-windows-browser.mjs")], repo, {
     HOME: process.env.HOME, USERPROFILE: process.env.USERPROFILE,
-    MOD_BASELINE: String(baseline), MOD_EVIDENCE: evidence, MOD_LABEL: label,
+    MOD_EVIDENCE: evidence, MOD_LABEL: label,
     MOD_TOKEN: readFileSync(join(home, ".rove/bridge/token"), "utf8").trim(),
   })
   const code = await new Promise((resolve) => browser.once("exit", resolve))
   assert.equal(code, 0, `client acceptance failed; see ${evidence}`)
-  writeFileSync(process.env.ROVE_MOD_REPORT ?? join(evidence, "clients.json"), JSON.stringify({ baseline, platform: process.platform, os: release(), bun: process.versions.bun, clients: ["TUI /harness", "web"], pass: true }, null, 2))
+  writeFileSync(process.env.ROVE_MOD_REPORT ?? join(evidence, "clients.json"), JSON.stringify({ platform: process.platform, os: release(), bun: process.versions.bun, clients: ["TUI /harness", "web"], pass: true }, null, 2))
 } finally {
   for (const proc of processes.reverse()) {
     if (!proc.pid || proc.exitCode !== null) continue

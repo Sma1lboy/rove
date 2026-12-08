@@ -16,7 +16,7 @@ The owner's PRs get two gates: local `bun run pre-pr` and the cloud `unit-gate` 
 | rove unit (`test:fast`) | affected | yes | rove | yes | yes |
 | rove architecture guards (part of rove unit) | yes | yes | rove | yes | yes |
 | rove daemon socket (`test:socket`) | affected | yes | rove | yes | yes |
-| rove render track, Linux half | no | yes (host OS) | no | no | yes |
+| rove render track, Linux half | no | yes (host OS) | rove, 2 shards | no | yes, 8 shards |
 | rove render track, macOS ratchet list and PTY half | no | yes on macOS | no | no | yes |
 | rove behavior (`test:behavior`) | no | yes | rove | no | yes |
 | visual ground truth (`bun run visual`) | no | yes | rove | no | yes |
@@ -28,16 +28,24 @@ The owner's PRs get two gates: local `bun run pre-pr` and the cloud `unit-gate` 
 | clean Linux install | no | no | no | no | yes |
 | Windows harness PTY lifetime | on Windows | on Windows | no | no | yes |
 
-`release.yml` (the tag) repeats rove unit, socket, behavior, render (macOS) and visual; `nightly.yml` does the same. `ios.yml`, `android.yml`, `desktop.yml`, `mod-windows.yml` and `docs-site.yml` have their own path filters; `mod-windows.yml` and `docs-site.yml` also run in `pre-pr` when their paths change (mod acceptance only with `--full` on Windows). `web:shots`, `web:gpu-flicker`, `perf:measure` and `playwright test` without `ROVE_VISUAL` are in no gate.
+`release.yml` (the tag) repeats rove unit, socket, behavior, render and visual; `nightly.yml` does the same. Both run the whole render track in one process on macOS, which no other gate does: a test that only passes in its own shard fails there first. `mod-windows.yml` runs the mod acceptance against the checked-out head only. `ios.yml`, `android.yml`, `desktop.yml`, `mod-windows.yml` and `docs-site.yml` have their own path filters; `mod-windows.yml` and `docs-site.yml` also run in `pre-pr` when their paths change (mod acceptance only with `--full` on Windows). `web:shots`, `web:gpu-flicker`, `perf:measure` and `playwright test` without `ROVE_VISUAL` are in no gate.
 
 ## What stays off PRs
 
 | Suite | Cost | Why |
 |---|---|---|
-| render track, Linux half | 8 runners, ~60 s each | green only in the batch's 8 shards: in 2 shards, two tests fail (an outdated engine config row times out; a missing-folder session) |
 | rove-desktop | ~1 s | its cookie tests need `node:sqlite`, which the Bun that CI pins (1.3.14) lacks |
 | render track, macOS list and PTY half | ~60 s | needs a macOS runner; the account runs 5 at once, and the batch and releases need them |
 | clean Linux install | ~80 s | pulls a Docker image; only packaging and dependency changes break it |
 | Windows harness PTY lifetime | ~90 s | a Windows runner for two files that also run on Linux and macOS in every gate above |
 | behavior, visual, render in local `pre-pr` | behavior ~70 s plus a build on an M-series Mac | the fast tier stays fast; `unit-gate` covers behavior and visual, `--full` runs all three here |
 | `web:align` in the cloud | needs a build and Chromium | `pre-pr` already runs it for the paths that can break it |
+
+## Render tests share one process
+
+`bun test` runs every file of a shard in one process, so a render test must not depend on what ran before it or on what the machine has installed.
+
+- `test/render/harness.tsx` is a preload in `packages/rove/bunfig.toml`, and that is what makes its per-test teardown run in every file. Bun 1.3.14, which CI pins, binds a hook registered in an imported module to the first file that imports it; newer Bun applies it everywhere, so a laptop does not show the difference. Without the preload every later file left its React trees mounted for the rest of the process, still subscribed to the shared stores and re-rendered by every `act`. The whole track in one process got slower as it went and a different test timed out each night; a `spyOn` of a module export counted calls from another file's tree.
+- Render through the harness. Its teardown unmounts the React tree itself, because `renderer.destroy()` puts that off while a renderable is still cleaning up.
+- Do not reach a row by counting key presses across a list that loads later. Settings → Engines drops engines that are not installed once its probe returns; the cursor follows its row, and `settings-engine-integration.test.tsx` parks it before the probe lands to pin that.
+- A render test that presses a real install or remove action writes where the engine adapters point. `settings-engine-integration.test.tsx` redirects the five engines that read an environment variable; the rest resolve `homedir()`, which Bun fixes at process start, so on a machine with those engines installed that test writes Rove's hooks into their real config.

@@ -6,8 +6,8 @@ import { mkdtempSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { type CapturedFrame, RGBA } from "@opentui/core"
-import type { MockInput, MockMouse, TestRenderer } from "@opentui/core/testing"
-import { testRender } from "@opentui/react/test-utils"
+import { type MockInput, type MockMouse, type TestRenderer, createTestRenderer } from "@opentui/core/testing"
+import { type Root, createRoot } from "@opentui/react"
 import { setPrefixHudClock } from "@sma1lboy/rove-client/keys/prefix-hud.ts"
 import { SIDEBAR_ROWS_KEY } from "@sma1lboy/rove-core/state/sidebar-rows.ts"
 import { type ReactNode, act } from "react"
@@ -50,18 +50,28 @@ export interface RenderHandle {
   destroy: () => void
 }
 
-const liveRenderers = new Set<TestRenderer>()
+const liveRenderers = new Map<TestRenderer, Root>()
+;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
+
+function unmount(renderer: TestRenderer): void {
+  const root = liveRenderers.get(renderer)
+  liveRenderers.delete(renderer)
+  try {
+    act(() => root?.unmount())
+  } finally {
+    renderer.destroy()
+  }
+}
 
 EventEmitter.defaultMaxListeners = 200
 
 afterEach(() => {
   setPrefixHudClock(null)
-  for (const renderer of liveRenderers) {
+  for (const renderer of [...liveRenderers.keys()]) {
     try {
-      renderer.destroy()
+      unmount(renderer)
     } catch {}
   }
-  liveRenderers.clear()
 })
 
 export function installAdvanceablePrefixHudClock(): { advance(ms: number): void } {
@@ -138,12 +148,14 @@ export async function waitForFrameText(
 export async function renderComponent(ui: ReactNode, options: RenderOptions = {}): Promise<RenderHandle> {
   const { width = 80, height = 24, providers } = options
   const wrapped = withProviders(ui, providers)
-  const { renderer, mockInput, mockMouse, flush, captureCharFrame, captureSpans, resize } = await testRender(wrapped, {
+  const { renderer, mockInput, mockMouse, flush, captureCharFrame, captureSpans, resize } = await createTestRenderer({
     width,
     height,
     exitOnCtrlC: options.exitOnCtrlC,
   })
-  liveRenderers.add(renderer)
+  const root = createRoot(renderer)
+  liveRenderers.set(renderer, root)
+  act(() => root.render(wrapped))
   await flush()
 
   return {
@@ -162,10 +174,7 @@ export async function renderComponent(ui: ReactNode, options: RenderOptions = {}
       return captureSpans()
     },
     resize,
-    destroy: () => {
-      renderer.destroy()
-      liveRenderers.delete(renderer)
-    },
+    destroy: () => unmount(renderer),
   }
 }
 

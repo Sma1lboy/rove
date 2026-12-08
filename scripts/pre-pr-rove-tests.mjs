@@ -85,7 +85,6 @@ export function cloudUnitGateDecision(touched) {
   const hits = []
   for (const raw of touched) {
     const rel = toPosix(raw)
-    if (rel.startsWith("packages/rove/test/render/")) continue
     if (
       CLOUD_GATE_FILES.has(rel) ||
       isFullTrigger(rel) ||

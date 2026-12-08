@@ -8,7 +8,6 @@ import { ModHost } from "@sma1lboy/rove-daemon/mods/mod-host"
 import { modLogPath } from "@sma1lboy/rove-daemon/mods/mod-paths"
 
 assert.ok(process.versions.bun, "The mod runtime must run under Bun")
-const baseline = process.argv.includes("--baseline")
 const root = mkdtempSync(join(tmpdir(), "rove-native-mods-"))
 const fixture = join(import.meta.dirname, "child.mjs")
 function command(home, mode, generation = "initial") {
@@ -75,7 +74,7 @@ try {
     const home = join(root, action)
     mkdirSync(home)
     const host = new ModHost({ homeDir: home, socketPath: "unused", binPath: "rove", publish() {} })
-    const spec = { modId: "test.native", root: home, mod: { command: command(home, "mod") } }
+    const spec = { modId: "test.native", root: home, process: { command: command(home, "mod") } }
     host.sync([spec])
     try {
       const tree = await started(home, "initial", "mod")
@@ -86,7 +85,7 @@ try {
       })
       if (action === "stop") host.stop()
       else if (action === "disable") host.sync([])
-      else host.sync([{ ...spec, mod: { command: command(home, "mod", "replacement") } }])
+      else host.sync([{ ...spec, process: { command: command(home, "mod", "replacement") } }])
       await check(`mod ${action}: descendants terminated`, () => waitFor(() => tree.every((pid) => !alive(pid))))
       if (action === "replacement") {
         const replacement = await started(home, "replacement", "mod")
@@ -161,28 +160,12 @@ const report = {
   os: release(),
   bun: process.versions.bun,
   executable: process.execPath,
-  baseline,
   results,
 }
 const out = process.env.ROVE_MOD_REPORT ?? join(root, "report.json")
 writeFileSync(out, JSON.stringify(report, null, 2))
 console.log(JSON.stringify(report, null, 2))
-if (baseline) {
-  assert.equal(process.platform, "win32")
-  assert.ok(
-    results.some((r) => !r.pass && r.name.includes("pane and press")),
-    "baseline must reproduce lost mod stdout",
-  )
-  assert.ok(
-    results.some((r) => !r.pass && r.name === "hook captures stdout and stderr"),
-    "baseline must reproduce lost hook output",
-  )
-  assert.ok(
-    results.some((r) => !r.pass && r.name.includes("descendants terminated")),
-    "baseline must reproduce orphaned descendants",
-  )
-} else
-  assert.ok(
-    results.every((r) => r.pass),
-    "native mod behavior failed",
-  )
+assert.ok(
+  results.every((r) => r.pass),
+  "native mod behavior failed",
+)
