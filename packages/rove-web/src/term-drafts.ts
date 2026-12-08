@@ -32,6 +32,63 @@ export function subscribeDrafts(listener: () => void): () => void {
   return () => listeners.delete(listener)
 }
 
+const CJK = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}\u3000-\u303f\uff00-\uffef]/u
+const OPEN_PUNCT = /[([{«“‘]$/
+const CLOSE_PUNCT = /^[,.;:!?)\]}»”’]/
+
+export function insertSpacing(before: string, spoken: string): boolean {
+  if (before === "" || spoken === "") return false
+  if (/\s$/.test(before) || /^\s/.test(spoken)) return false
+  const prev = Array.from(before).at(-1) ?? ""
+  const next = Array.from(spoken)[0] ?? ""
+  if (CJK.test(prev) || CJK.test(next)) return false
+  if (OPEN_PUNCT.test(prev) || CLOSE_PUNCT.test(next)) return false
+  return true
+}
+
+export function insertAt(
+  current: string,
+  spoken: string,
+  start: number,
+  end: number,
+): { readonly next: string; readonly start: number; readonly end: number; readonly caret: number } {
+  const from = Math.max(0, Math.min(start, current.length))
+  const to = Math.max(from, Math.min(end, current.length))
+  const before = current.slice(0, from)
+  const after = current.slice(to)
+  const head = insertSpacing(before, spoken) ? " " : ""
+  const tail = insertSpacing(spoken, after) ? " " : ""
+  const spanStart = from + head.length
+  const spanEnd = spanStart + spoken.length
+  return {
+    next: `${before}${head}${spoken}${tail}${after}`,
+    start: spanStart,
+    end: spanEnd,
+    caret: spanEnd,
+  }
+}
+
+export function insertDraft(
+  key: string,
+  spoken: string,
+  start?: number,
+  end?: number,
+): {
+  readonly before: string
+  readonly next: string
+  readonly at: number
+  readonly end: number
+  readonly span: readonly [number, number]
+  readonly caret: number
+} {
+  const before = getDraft(key)
+  const at = start ?? before.length
+  const stop = end ?? at
+  const edit = insertAt(before, spoken, at, stop)
+  setDraft(key, edit.next)
+  return { before, next: edit.next, at, end: stop, span: [edit.start, edit.end], caret: edit.caret }
+}
+
 export function appendQuote(key: string, quote: string): void {
   const typed = getDraft(key).trimEnd()
   setDraft(key, typed === "" ? quote : `${typed}\n\n${quote}`)

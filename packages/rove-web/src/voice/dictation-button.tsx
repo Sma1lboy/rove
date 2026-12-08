@@ -5,22 +5,19 @@ import { type Store, createStore, useStore } from "../store.ts"
 import { toast } from "../ui.ts"
 import * as C from "../ui/composer.ts"
 import { type HapticKind, haptic } from "../ui/haptic.ts"
-import { Dictation, type DictationPhase, type DictationResult, type DictationScope, type Handoff } from "./dictation.ts"
+import { Dictation, type DictationPhase, type DictationResult, type DictationScope } from "./dictation.ts"
 import { browserDictation, canRecord, voiceTouch } from "./this-browser.ts"
 
 const clock = (seconds: number) => `0:${String(Math.floor(seconds)).padStart(2, "0")}`
 const HOLD_MS = 300
-const SLIDE_PX = 48
 const tick = (kind?: HapticKind) => {
   haptic(kind)
   navigator.vibrate?.(8)
 }
 
 interface Press {
-  readonly y: number
   timer: number
   held: boolean
-  armed: boolean
   started: Promise<unknown> | null
 }
 
@@ -30,7 +27,6 @@ export interface DictationFace {
   readonly seconds: number
   readonly level: number
   readonly held: boolean
-  readonly armed: boolean
   readonly partial: string
 }
 
@@ -83,12 +79,9 @@ export function DictationButton(props: {
   readonly client: BridgeClient
   readonly context: () => DictationScope
   readonly onText: (text: string) => void
-  readonly onSend?: (text: string) => void
-  readonly handoff?: () => Promise<Handoff>
-  readonly onHandedOff?: () => void
   readonly onTap?: () => void
   readonly disabled?: boolean
-  readonly look?: (recording: boolean, armed: boolean) => string
+  readonly look?: (recording: boolean) => string
   readonly idle?: string
   readonly face?: (state: DictationFace) => ReactNode
   readonly before?: (state: DictationFace, cancel: () => void) => ReactNode
@@ -104,14 +97,14 @@ export function DictationButton(props: {
       () => latest.current.context(),
       (result, why) => {
         if (why === "stalled") toast(t("voice.micLost"), "error")
-        deliver(result, false)
+        deliver(result)
       },
     )
   const view = useStore(dictation.current.view)
   const hosted = useVoiceHosted(props.client)
   const press = useRef<Press | null>(null)
   const afterHold = useRef(false)
-  const [hold, setHold] = useState<{ armed: boolean } | null>(null)
+  const [held, setHeld] = useState(false)
 
   useEffect(() => {
     if (view.error) toast(t("voice.failed", { error: view.error }), "error")
@@ -125,41 +118,30 @@ export function DictationButton(props: {
     [],
   )
 
-  function deliver(result: DictationResult | null, send: boolean) {
+  function deliver(result: DictationResult | null) {
     if (!result || result.sent) return
     if (!result.text) {
       if (result.reason === "silent") toast(t("voice.silent"), "error")
       else if (result.reason !== "short") toast(t("voice.nothing", { reason: result.reason ?? "" }))
       return
     }
-    const { onSend, onText } = latest.current
-    if (send && onSend) onSend(result.text)
-    else onText(result.text)
+    latest.current.onText(result.text)
   }
-  const toggle = () => void dictation.current?.toggle().then((result) => deliver(result, false))
+  const toggle = () => void dictation.current?.toggle().then(deliver)
 
   const down = (e: PointerEvent<HTMLButtonElement>) => {
     if (e.button !== 0) return
     e.currentTarget.setPointerCapture(e.pointerId)
-    const p: Press = { y: e.clientY, timer: 0, held: false, armed: false, started: null }
+    const p: Press = { timer: 0, held: false, started: null }
     if (view.phase === "idle" || view.phase === "error") {
       p.timer = window.setTimeout(() => {
         p.held = true
         p.started = dictation.current?.start(true) ?? null
-        setHold({ armed: false })
+        setHeld(true)
         tick("medium")
       }, HOLD_MS)
     }
     press.current = p
-  }
-  const move = (e: PointerEvent<HTMLButtonElement>) => {
-    const p = press.current
-    if (!p?.held || !latest.current.onSend) return
-    const armed = p.y - e.clientY > SLIDE_PX
-    if (armed === p.armed) return
-    p.armed = armed
-    setHold({ armed })
-    tick()
   }
   const up = async () => {
     const p = press.current
@@ -169,11 +151,9 @@ export function DictationButton(props: {
     afterHold.current = p.held
     if (!p.held) return latest.current.onTap ? undefined : toggle()
     tick()
-    setHold(null)
+    setHeld(false)
     await p.started
-    const result = (await dictation.current?.stop(p.armed ? undefined : latest.current.handoff)) ?? null
-    if (result?.sent) latest.current.onHandedOff?.()
-    else deliver(result, !p.armed)
+    deliver((await dictation.current?.stop()) ?? null)
   }
   const cancel = async () => {
     const p = press.current
@@ -181,27 +161,25 @@ export function DictationButton(props: {
     if (!p) return
     window.clearTimeout(p.timer)
     if (!p.held) return
-    setHold(null)
+    setHeld(false)
     await p.started
     dictation.current?.cancel()
   }
 
   const label =
     view.phase === "recording"
-      ? t(hold ? "voice.release" : "voice.stop", { time: clock(view.seconds) })
+      ? t(held ? "voice.release" : "voice.stop", { time: clock(view.seconds) })
       : view.phase === "transcribing"
         ? t("voice.working")
         : (props.idle ?? t("voice.say"))
   const recording = view.phase === "recording"
-  const armed = hold?.armed ?? false
   useEffect(() => latest.current.onRecording?.(recording), [recording])
   const state: DictationFace = {
     phase: view.phase,
     time: clock(view.seconds),
     seconds: view.seconds,
     level: view.level,
-    held: hold !== null,
-    armed,
+    held,
     partial: view.partial,
   }
 
@@ -211,20 +189,19 @@ export function DictationButton(props: {
       {props.before?.(state, () => dictation.current?.cancel())}
       <button
         type="button"
-        className={`${(props.look ?? C.dictateChip)(recording, armed)} ${C.DICTATE_PRESS}`}
+        className={`${(props.look ?? C.dictateChip)(recording)} ${C.DICTATE_PRESS}`}
         disabled={props.disabled || view.phase === "transcribing"}
-        data-recording={recording ? (armed ? "armed" : "on") : undefined}
+        data-recording={recording ? "on" : undefined}
         title={view.error ?? t("voice.hint")}
         aria-label={props.face ? label : undefined}
         onPointerDown={down}
-        onPointerMove={move}
         onPointerUp={() => void up()}
         onPointerCancel={() => void cancel()}
         onContextMenu={(e) => e.preventDefault()}
         onClick={(e) => {
-          const held = afterHold.current
+          const wasHeld = afterHold.current
           afterHold.current = false
-          if (props.onTap) return held ? undefined : props.onTap()
+          if (props.onTap) return wasHeld ? undefined : props.onTap()
           if (e.detail === 0) toggle()
         }}
       >

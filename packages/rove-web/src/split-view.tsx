@@ -98,7 +98,12 @@ const PANE_ENGINE_READ_MS = 4000
 
 const WHOLE: readonly LeafBox[] = [{ id: "leaf-1", x: 0, y: 0, w: 1, h: 1, left: false, top: false }]
 
-export function SplitPane({ model, taskId, tab }: { model: AppModel; taskId: string; tab: TabRow }) {
+export function SplitPane({
+  model,
+  taskId,
+  tab,
+  dictate = true,
+}: { model: AppModel; taskId: string; tab: TabRow; dictate?: boolean }) {
   useLocale()
   const split = tab.split
   useStore(activeLeaves)
@@ -157,6 +162,7 @@ export function SplitPane({ model, taskId, tab }: { model: AppModel; taskId: str
               engineExit={box.id === "leaf-1" ? engineExit : null}
               usageLimit={box.id === "leaf-1" ? usageLimit : null}
               composer={tab.kind === "engine" && box.id === "leaf-1"}
+              dictate={dictate}
               taskId={taskId}
               tabId={tab.id}
               leafId={box.id}

@@ -1,7 +1,6 @@
-import { useEffect, useRef, useState, useSyncExternalStore } from "react"
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react"
 import { flushSync } from "react-dom"
 import { AttachPicker, AttachmentThumbs, useAttachments, useFileDrop, withRefs } from "./attachments.tsx"
-import type { BridgeClient } from "./bridge.ts"
 import { EngineChips, ModeChip, QueueList, reclaimStopped, useChatPicker, useQueue } from "./chat-tools.tsx"
 import { composerTakesFocus, focusOwner, overlayOpen, typingGoesToComposer } from "./esc-interrupt.ts"
 import { GateAsks } from "./gate-asks.tsx"
@@ -12,8 +11,8 @@ import { isTouch } from "./key-hints.ts"
 import type { AppModel } from "./model.ts"
 import { OutboxWaiting, type SendReply, deliver, sendError } from "./outbox.tsx"
 import { usePromptField } from "./prompt-field.ts"
-import { createStore, useStore } from "./store.ts"
-import { draftKey, getDraft, leftAfterSend, setDraft, subscribeDrafts } from "./term-drafts.ts"
+import { useStore } from "./store.ts"
+import { draftKey, getDraft, insertDraft, leftAfterSend, setDraft, subscribeDrafts } from "./term-drafts.ts"
 import { toast } from "./ui.ts"
 import { Button } from "./ui/button.tsx"
 import { GATE_STACK, SendOrStop, chatMic, chatTool } from "./ui/chat-composer.tsx"
@@ -27,37 +26,12 @@ import {
   composerHoldInBar,
   composerMic,
 } from "./ui/term-composer.tsx"
+import { CtrlDictation, focusedComposer } from "./voice/ctrl-dictation.tsx"
 import { DictationButton, useVoiceHosted } from "./voice/dictation-button.tsx"
 import { type Heard, afterTake, learnFromSend } from "./voice/learn.ts"
 import { voiceTouch } from "./voice/this-browser.ts"
 
 const MOD_KEY = /Mac|iPhone|iPad/.test(navigator.platform) ? "⌘" : "Ctrl"
-
-const restoring = new WeakSet<BridgeClient>()
-const onTheirWay = createStore<Readonly<Record<string, number>>>({})
-const ON_THEIR_WAY_MS = 60_000
-const settle = (key: string): void => {
-  const now = onTheirWay.get()
-  if (!now[key]) return
-  const { [key]: count = 0, ...rest } = now
-  onTheirWay.set(count > 1 ? { ...rest, [key]: count - 1 } : rest)
-}
-
-function restoreUnsentTakes(client: BridgeClient): void {
-  if (restoring.has(client)) return
-  restoring.add(client)
-  client.on("voice.sendFailed", (data) => {
-    const take = data as { taskId?: string; tabId?: string | null; text?: string; prefix?: string; reason?: string }
-    const key = take.taskId && take.tabId ? draftKey(take.taskId, take.tabId) : null
-    const words = [key ? getDraft(key) : "", take.prefix, take.text].filter(Boolean).join(" ")
-    if (key && words) setDraft(key, words)
-    if (key) settle(key)
-  })
-  client.on("voice.sent", (data) => {
-    const take = data as { taskId?: string; tabId?: string | null }
-    if (take.taskId && take.tabId) settle(draftKey(take.taskId, take.tabId))
-  })
-}
 
 export function TermComposer({
   model,
@@ -116,36 +90,37 @@ export function TermComposer({
     }
   }, [lead, local, model.selection, taskId])
   const hosted = useVoiceHosted(model.client)
+  const activeComposer = useStore(focusedComposer)
   const [typing, setTyping] = useState(false)
   const prompt = usePromptField({ onChange: (next) => setDraft(key, next), onEnter: () => void send() })
   const heard = useRef<Heard | null>(null)
   const sent = useRef("")
+  const pendingCaret = useRef<{ readonly at: number; readonly focus: boolean } | null>(null)
+  useLayoutEffect(() => {
+    const to = pendingCaret.current
+    if (!to || !field.current) return
+    pendingCaret.current = null
+    if (to.focus) field.current.focus({ preventScroll: true })
+    field.current.setSelectionRange(to.at, to.at)
+  })
+  useEffect(
+    () => () => {
+      if (focusedComposer.get() === key) focusedComposer.set(null)
+    },
+    [key],
+  )
   const picker = useChatPicker({ model, task, on: chat, text, setText: (next) => setDraft(key, next), field })
-  const insertDictated = (spoken: string): void => {
+  const insertDictated = (spoken: string, focus = true): void => {
     const el = field.current
-    const at = el?.selectionStart ?? text.length
-    const end = el?.selectionEnd ?? text.length
-    const glue = at > 0 && !/\s$/.test(text.slice(0, at)) ? " " : ""
-    const next = `${text.slice(0, at)}${glue}${spoken}${text.slice(end)}`
-    setDraft(key, next)
-    const caret = at + glue.length + spoken.length
-    heard.current = afterTake(heard.current, text, next, at, end, [at + glue.length, caret])
-    requestAnimationFrame(() => el?.setSelectionRange(caret, caret))
-  }
-  const sendSpoken = async (spoken: string) => {
-    const draft = text.trim() ? `${text.trimEnd()} ${spoken}` : spoken
-    if (!(await send(draft))) setDraft(key, draft)
-  }
-  const sendDictated = (spoken: string) => void sendSpoken(spoken)
-  useEffect(() => restoreUnsentTakes(model.client), [model.client])
-  const handoff = async () => ({ taskId, tabId, prefix: withRefs(text.trim(), await ready()).trim() })
-  const sending = (useStore(onTheirWay)[key] ?? 0) > 0
-  const handedOff = () => {
-    onTheirWay.set({ ...onTheirWay.get(), [key]: (onTheirWay.get()[key] ?? 0) + 1 })
-    window.setTimeout(() => settle(key), ON_THEIR_WAY_MS)
-    setDraft(key, "")
-    clear()
-    heard.current = null
+    const res = insertDraft(key, spoken, el?.selectionStart ?? undefined, el?.selectionEnd ?? undefined)
+    heard.current = afterTake(heard.current, res.before, res.next, res.at, res.end, res.span)
+    if (el && res.next === res.before) {
+      if (focus) el.focus({ preventScroll: true })
+      el.setSelectionRange(res.caret, res.caret)
+      return
+    }
+    pendingCaret.current = { at: res.caret, focus }
+    setTyping(true)
   }
   const send = async (draft = text, hold = false): Promise<boolean> => {
     if (preparing.current || (draft.trim() === "" && attachments.length === 0)) return false
@@ -224,10 +199,20 @@ export function TermComposer({
   const onFiles = attach
   const talk = {
     client: model.client,
-    context: () => ({ draft: text, taskId, tabId }),
-    onText: (spoken: string) => void insertDictated(spoken),
+    context: () => ({ draft: getDraft(key), taskId, tabId }),
+    onText: (spoken: string) => insertDictated(spoken, true),
     disabled: busy,
   }
+  const ownsCtrl = activeComposer === key || (lead && activeComposer === null)
+  const ctrl = (chat || inPackage !== undefined) && (
+    <CtrlDictation
+      client={model.client}
+      scope={{ taskId, tabId }}
+      draft={() => getDraft(key)}
+      onText={(spoken, focus) => insertDictated(spoken, focus)}
+      active={!busy && ownsCtrl}
+    />
+  )
   const voiceFirst = hosted === true && voiceTouch() && !typing && text === ""
   const toKeys = () => {
     flushSync(() => setTyping(true))
@@ -310,20 +295,11 @@ export function TermComposer({
         voiceFirst ? (
           <DictationButton
             {...talk}
-            onSend={sendDictated}
-            handoff={handoff}
-            onHandedOff={handedOff}
             look={composerHoldInBar}
             onTap={toKeys}
-            idle={t(sending ? "voice.sending" : "voice.holdOrType")}
+            idle={t("voice.holdOrType")}
             face={(state) => (
-              <HoldFace
-                state={state}
-                idle={t(sending ? "voice.sending" : "voice.holdOrType")}
-                working={t("voice.working")}
-                slide={t("voice.slideToEdit")}
-                release={t("voice.tipEdit")}
-              />
+              <HoldFace state={state} idle={t("voice.holdOrType")} working={t("voice.working")} bubble />
             )}
           />
         ) : undefined
@@ -331,6 +307,12 @@ export function TermComposer({
       faint={faint}
       composerKey={key}
       fieldRef={field}
+      onFormFocus={() => focusedComposer.set(key)}
+      onFormBlur={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget as Node | null) && focusedComposer.get() === key) {
+          focusedComposer.set(null)
+        }
+      }}
       onChange={(e) => {
         prompt.onChange(e)
         picker.track(e.currentTarget)
@@ -346,16 +328,23 @@ export function TermComposer({
       onPaste={fileDrop.onPaste}
       drop={fileDrop.drop}
       dropHint={fileDrop.over ? t("layout.composerDrop") : undefined}
-      onBlur={() => {
+      onBlur={(e) => {
         picker.blur()
-        if (text === "") setTyping(false)
+        if (getDraft(key) === "" && !e.currentTarget.form?.contains(e.relatedTarget as Node | null)) setTyping(false)
       }}
       onSend={() => void send()}
     />
   )
-  if (gates.length === 0) return bar
+  if (gates.length === 0)
+    return (
+      <>
+        {ctrl}
+        {bar}
+      </>
+    )
   return (
     <>
+      {ctrl}
       <div className={GATE_STACK}>
         <GateAsks model={model} gates={gates} />
       </div>
