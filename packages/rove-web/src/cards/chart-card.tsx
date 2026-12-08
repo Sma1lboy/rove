@@ -1,12 +1,13 @@
 import type { ChartCard } from "@sma1lboy/rove-core/cards/cards.ts"
-import { useState } from "react"
+import { useLayoutEffect, useRef, useState } from "react"
 import { t } from "../i18n/index.ts"
+import { showTip } from "../tooltip.ts"
 import { Swap } from "../ui/motion.tsx"
 import { Segmented } from "../ui/segmented.tsx"
 import * as s from "../ui/transcript.ts"
 
 const COLORS = ["var(--accent)", "var(--info)", "var(--success)", "var(--warning)", "var(--merged)", "var(--error)"]
-const X_LABELS = 8
+const LABEL_GAP = 8
 const compact = new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 2 })
 const exact = new Intl.NumberFormat("en-US", { maximumFractionDigits: 4 })
 
@@ -27,13 +28,69 @@ export function chartScale(values: readonly number[]): { min: number; max: numbe
   return { min, max, ticks }
 }
 
+export function xLabels(n: number, width: number, label: number): { i: number; at: number }[] {
+  if (n < 1 || width <= 0 || label <= 0) return []
+  const at = (i: number): number => Math.max(label / 2, Math.min(width - label / 2, ((i + 0.5) / n) * width))
+  const need = label + LABEL_GAP
+  const step = Math.max(1, Math.ceil((need * n) / width))
+  const picks = [{ i: 0, at: at(0) }]
+  const clear = (i: number): boolean => at(i) - (picks.at(-1)?.at ?? 0) >= need
+  for (let i = step; i < n - 1; i += step) if (clear(i) && at(n - 1) - at(i) >= need) picks.push({ i, at: at(i) })
+  if (n > 1 && clear(n - 1)) picks.push({ i: n - 1, at: at(n - 1) })
+  return picks
+}
+
+function XAxis({ rows }: { rows: ChartCard["rows"] }) {
+  const axis = useRef<HTMLDivElement>(null)
+  const sizer = useRef<HTMLDivElement>(null)
+  const [size, setSize] = useState({ width: 0, label: 0 })
+  useLayoutEffect(() => {
+    const read = () => setSize({ width: axis.current?.clientWidth ?? 0, label: sizer.current?.offsetWidth ?? 0 })
+    read()
+    const watch = new ResizeObserver(read)
+    if (axis.current) watch.observe(axis.current)
+    if (sizer.current) watch.observe(sizer.current)
+    return () => watch.disconnect()
+  }, [])
+  return (
+    <div ref={axis} className="relative col-start-2">
+      <div ref={sizer} aria-hidden className={`${s.CHART_AXIS} invisible absolute w-max`}>
+        {rows.map((row, i) => (
+          // biome-ignore lint/suspicious/noArrayIndexKey: rows only ever grow at the end
+          <div key={i} className="max-w-20 truncate">
+            {row.x}
+          </div>
+        ))}
+      </div>
+      {xLabels(rows.length, size.width, size.label).map(({ i, at }) => (
+        <span
+          key={i}
+          data-x-label
+          className={`${s.CHART_AXIS} absolute top-0 max-w-20 -translate-x-1/2 truncate`}
+          style={{ left: at }}
+        >
+          {rows[i]?.x}
+        </span>
+      ))}
+    </div>
+  )
+}
+
+function rowText(card: ChartCard, row: ChartCard["rows"][number]): string {
+  const unit = card.unit ? ` ${card.unit}` : ""
+  const values = card.series.flatMap((name, si) => {
+    const v = row.values[si]
+    return v === null || v === undefined ? [] : [`${name} ${exact.format(v)}${unit}`]
+  })
+  return [row.x, ...values].join(" · ")
+}
+
 function Plot({ card }: { card: ChartCard }) {
   const n = card.rows.length
   const k = card.series.length
   const { min, max, ticks } = chartScale(card.rows.flatMap((row) => row.values.filter((v) => v !== null)))
   const y = (v: number): number => 100 - ((v - min) / (max - min)) * 100
   const x = (i: number): number => ((i + 0.5) / Math.max(1, n)) * 100
-  const every = Math.max(1, Math.ceil(n / X_LABELS))
   return (
     <div className={s.CHART_GRID}>
       <div className="relative">
@@ -47,78 +104,79 @@ function Plot({ card }: { card: ChartCard }) {
           </span>
         ))}
       </div>
-      <svg
-        className="size-full overflow-visible"
-        viewBox="0 0 100 100"
-        preserveAspectRatio="none"
-        role="img"
-        aria-label={card.title || t("transcript.cardChart")}
-      >
-        {ticks.map((tick) => (
-          <line
-            key={tick}
-            x1="0"
-            x2="100"
-            y1={y(tick)}
-            y2={y(tick)}
-            stroke={tick === 0 ? "var(--line-active)" : "var(--line)"}
-            strokeWidth="1"
-            vectorEffect="non-scaling-stroke"
-          />
-        ))}
-        {card.series.map((name, si) =>
-          card.type === "bar" ? (
-            <g key={name} fill={COLORS[si]}>
-              {card.rows.map((row, i) => {
-                const v = row.values[si]
-                if (v === null || v === undefined) return null
-                const band = 100 / n
-                const width = (band * 0.7) / k
-                return (
-                  <rect
-                    // biome-ignore lint/suspicious/noArrayIndexKey: rows only ever grow at the end
-                    key={i}
-                    x={i * band + band * 0.15 + si * width}
-                    y={Math.min(y(v), y(0))}
-                    width={width}
-                    height={Math.abs(y(v) - y(0))}
-                  />
-                )
-              })}
-            </g>
-          ) : (
-            <polyline
-              key={name}
-              fill="none"
-              stroke={COLORS[si]}
-              strokeWidth="2"
-              strokeLinejoin="round"
-              strokeLinecap="round"
+      <div className="relative min-h-0">
+        <svg
+          className="size-full overflow-visible"
+          viewBox="0 0 100 100"
+          preserveAspectRatio="none"
+          role="img"
+          aria-label={card.title || t("transcript.cardChart")}
+        >
+          {ticks.map((tick) => (
+            <line
+              key={tick}
+              x1="0"
+              x2="100"
+              y1={y(tick)}
+              y2={y(tick)}
+              stroke={tick === 0 ? "var(--line-active)" : "var(--line)"}
+              strokeWidth="1"
               vectorEffect="non-scaling-stroke"
-              points={card.rows
-                .flatMap((row, i) => {
-                  const v = row.values[si]
-                  return v === null || v === undefined ? [] : [`${x(i)},${y(v)}`]
-                })
-                .join(" ")}
             />
-          ),
-        )}
-      </svg>
-      <div className="@container relative col-start-2">
-        {card.rows.map((row, i) =>
-          i % every === 0 ? (
-            <span
+          ))}
+          {card.series.map((name, si) =>
+            card.type === "bar" ? (
+              <g key={name} fill={COLORS[si]}>
+                {card.rows.map((row, i) => {
+                  const v = row.values[si]
+                  if (v === null || v === undefined) return null
+                  const band = 100 / n
+                  const width = (band * 0.7) / k
+                  return (
+                    <rect
+                      // biome-ignore lint/suspicious/noArrayIndexKey: rows only ever grow at the end
+                      key={i}
+                      x={i * band + band * 0.15 + si * width}
+                      y={Math.min(y(v), y(0))}
+                      width={width}
+                      height={Math.abs(y(v) - y(0))}
+                    />
+                  )
+                })}
+              </g>
+            ) : (
+              <polyline
+                key={name}
+                fill="none"
+                stroke={COLORS[si]}
+                strokeWidth="2"
+                strokeLinejoin="round"
+                strokeLinecap="round"
+                vectorEffect="non-scaling-stroke"
+                points={card.rows
+                  .flatMap((row, i) => {
+                    const v = row.values[si]
+                    return v === null || v === undefined ? [] : [`${x(i)},${y(v)}`]
+                  })
+                  .join(" ")}
+              />
+            ),
+          )}
+        </svg>
+        <div className="absolute inset-0 flex">
+          {card.rows.map((row, i) => (
+            // biome-ignore lint/a11y/useKeyWithClickEvents: the table view is the keyboard's way to the numbers
+            <div
               // biome-ignore lint/suspicious/noArrayIndexKey: rows only ever grow at the end
               key={i}
-              className={`${s.CHART_AXIS} absolute top-0 max-w-20 -translate-x-1/2 truncate ${(i / every) % 3 !== 0 ? s.CHART_LABEL_WIDE_ONLY : ""}`}
-              style={{ left: `${x(i)}%` }}
-            >
-              {row.x}
-            </span>
-          ) : null,
-        )}
+              className={s.CHART_HIT}
+              data-tip={rowText(card, row)}
+              onClick={(e) => showTip(e.currentTarget, rowText(card, row))}
+            />
+          ))}
+        </div>
       </div>
+      <XAxis rows={card.rows} />
     </div>
   )
 }

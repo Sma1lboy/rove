@@ -151,7 +151,7 @@ export const CARD_DRAFT_SUBJECT = "m-0 mb-2 border-b border-line pb-2 font-semib
 export const CARD_DRAFT_TEXT = "m-0 whitespace-pre-wrap wrap-anywhere"
 export const CHART_GRID =
   "grid h-full grid-cols-[2.5rem_minmax(0,1fr)] grid-rows-[minmax(0,1fr)_1rem] gap-x-2 gap-y-1.5"
-export const CHART_LABEL_WIDE_ONLY = "@max-[16rem]:hidden"
+export const CHART_HIT = "min-w-0 flex-1 hover:bg-ink/6 aria-[describedby]:bg-ink/6"
 export const CHART_LEGEND = "flex min-h-4 flex-wrap gap-x-3 gap-y-1 text-meta text-muted"
 
 export const LIVE_ITEM = "m-0 mb-1 flex min-w-0 gap-2"

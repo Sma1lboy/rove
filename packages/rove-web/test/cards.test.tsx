@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test"
 import { MAX_WIDGET_SOURCE, cardTextStream, cardsAsText, readCard } from "@sma1lboy/rove-core/cards/cards.ts"
 import { parsePartialJson } from "@sma1lboy/rove-core/cards/partial-json.ts"
 import { renderToStaticMarkup } from "react-dom/server"
-import { chartScale } from "../src/cards/chart-card.tsx"
+import { chartScale, xLabels } from "../src/cards/chart-card.tsx"
 import { WIDGET_MAX_HEIGHT, widgetSaid } from "../src/cards/widget-card.tsx"
 import { MarkdownView } from "../src/markdown-view.tsx"
 
@@ -223,5 +223,20 @@ describe("chat cards", () => {
     expect(chartScale([3, 1024])).toEqual({ min: 0, max: 1500, ticks: [0, 500, 1000, 1500] })
     expect(chartScale([-4, 9]).min).toBe(-5)
     expect(chartScale([]).max).toBeGreaterThan(0)
+  })
+
+  test("x labels never touch, keep the first and last, and stay inside the plot", () => {
+    for (const n of [1, 2, 8, 40, 500]) {
+      for (const width of [220, 270, 700]) {
+        const picks = xLabels(n, width, 40)
+        expect(picks[0]?.i).toBe(0)
+        expect(picks.at(-1)?.i).toBe(n - 1)
+        for (const [k, pick] of picks.entries()) {
+          expect(pick.at).toBeGreaterThanOrEqual(20)
+          expect(pick.at).toBeLessThanOrEqual(width - 20)
+          if (k) expect(pick.at - (picks[k - 1]?.at ?? 0)).toBeGreaterThanOrEqual(48)
+        }
+      }
+    }
   })
 })
