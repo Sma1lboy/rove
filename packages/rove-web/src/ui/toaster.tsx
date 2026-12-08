@@ -110,17 +110,17 @@ export function ToastHost() {
   return (
     <Toaster
       theme={mode}
-      position={narrow ? "top-center" : "bottom-right"}
+      position={narrow ? "top-center" : "top-right"}
       visibleToasts={3}
       gap={10}
-      offset={narrow ? undefined : { bottom: 38, right: 16 }}
+      offset={narrow ? undefined : { top: 48, right: 16 }}
       mobileOffset={{ top: 52, left: 12, right: 12 }}
-      swipeDirections={narrow ? ["top", "right"] : ["right", "bottom"]}
+      swipeDirections={["top", "right"]}
       style={TOASTER_STYLE}
       toastOptions={{
         unstyled: true,
         className:
-          "flex w-full justify-end narrow:justify-center origin-bottom-right narrow:origin-top [&[data-expanded=false][data-front=false]_[data-pill-toast]>*]:opacity-0",
+          "flex w-full justify-end narrow:justify-center origin-top-right narrow:origin-top [&[data-expanded=false][data-front=false]_[data-pill-toast]>*]:opacity-0",
       }}
     />
   )

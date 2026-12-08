@@ -1,4 +1,4 @@
-import { useState } from "react"
+import { useRef, useState } from "react"
 import { AttachmentThumbs, useAttachments, withRefs } from "./attachments.tsx"
 import { ChipRow } from "./chip-row.tsx"
 import { primaryModifier } from "./desktop-browser.ts"
@@ -39,7 +39,8 @@ export function ContinueChatDialog(props: {
     props.mode === "continue" ? (source?.engineProtocol ?? undefined) : undefined,
   )
   const [prompt, setPrompt] = useState("")
-  const grow = useGrow(prompt)
+  const area = useRef<HTMLTextAreaElement>(null)
+  const grow = useGrow(prompt, area)
   const [attempts, setAttempts] = useState("1")
   const [baseRef, setBaseRef] = useState(task?.branch ?? "main")
   const { busy, error, setError, submit } = useSubmit()
@@ -202,7 +203,7 @@ export function ContinueChatDialog(props: {
             }}
           />
         </label>
-        <AttachmentThumbs attachments={attachments} onRemove={remove} />
+        <AttachmentThumbs attachments={attachments} onRemove={remove} returnFocus={area} />
         {isTouch() ? (
           <p className="text-muted">{t("pages.attachHintTouch")}</p>
         ) : (

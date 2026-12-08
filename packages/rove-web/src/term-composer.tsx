@@ -99,13 +99,22 @@ export function TermComposer({
     if (!lead || !local) return
     const owner = () => focusOwner(document.activeElement instanceof HTMLElement ? document.activeElement : null)
     const focus = () => field.current?.focus({ preventScroll: true })
-    if (composerTakesFocus(owner(), { overlay: overlayOpen(), touch: isTouch() })) focus()
+    const take = () => {
+      if (composerTakesFocus(owner(), { overlay: overlayOpen(), touch: isTouch() })) focus()
+    }
+    take()
+    const offSelection = model.selection?.subscribe(() => {
+      if (model.selection.get().taskId === taskId) take()
+    })
     const onKey = (e: KeyboardEvent) => {
       if (typingGoesToComposer(e, owner(), overlayOpen())) focus()
     }
     window.addEventListener("keydown", onKey)
-    return () => window.removeEventListener("keydown", onKey)
-  }, [lead, local])
+    return () => {
+      offSelection?.()
+      window.removeEventListener("keydown", onKey)
+    }
+  }, [lead, local, model.selection, taskId])
   const hosted = useVoiceHosted(model.client)
   const [typing, setTyping] = useState(false)
   const prompt = usePromptField({ onChange: (next) => setDraft(key, next), onEnter: () => void send() })
@@ -244,7 +253,9 @@ export function TermComposer({
         }
       }
       busy={busy && !chat}
-      attached={attachments.length > 0 && <AttachmentThumbs attachments={attachments} onRemove={remove} />}
+      attached={
+        attachments.length > 0 && <AttachmentThumbs attachments={attachments} onRemove={remove} returnFocus={field} />
+      }
       attach={
         <AttachPicker
           className={chat ? chatTool() : composerAttach()}

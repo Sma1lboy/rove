@@ -327,7 +327,7 @@ export function NewSessionView({ model, seed }: { model: AppModel; seed: NewSess
       >
         <div className={C.CARD} {...targets?.drop}>
           {targets?.over && <DropHint label={t("layout.composerDrop")} />}
-          {!remote && <AttachmentThumbs attachments={attachments} onRemove={remove} />}
+          {!remote && <AttachmentThumbs attachments={attachments} onRemove={remove} returnFocus={area} />}
           <div className="relative">
             {badges.layer}
             <textarea
