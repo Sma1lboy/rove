@@ -1,5 +1,6 @@
 import { CTRL_HOLD_THRESHOLD_MS } from "@sma1lboy/rove-client/keys/ctrl-hold.ts"
 import { useEffect } from "react"
+import { isBot } from "./bots.ts"
 import { chordCandidates, strokeText } from "./chord.ts"
 import { type WebCommand, allCommands, appliesOn, currentSurface, registerCommands, specificity } from "./commands.ts"
 import { ContinueChatDialog } from "./continue-chat-dialog.tsx"
@@ -33,6 +34,11 @@ const selectedTask = (model: AppModel) => {
   return model.tasks.get()?.tasks.find((task) => task.id === taskId) ?? null
 }
 
+const forkable = (model: AppModel) => {
+  const task = selectedTask(model)
+  return task && !isBot(task) ? task : null
+}
+
 const unsplit = (model: AppModel): boolean => {
   const { taskId, tabId } = model.selection.get()
   const tab = taskId ? model.tabs.get()[taskId]?.find((row) => row.id === tabId) : undefined
@@ -57,17 +63,17 @@ export const ACTIONS: readonly PrefixAction[] = [
   },
   {
     id: "chat.tab.fork",
-    live: (m) => !!selectedTask(m),
+    live: (m) => !!forkable(m),
     run: (model) => {
-      const task = selectedTask(model)
+      const task = forkable(model)
       if (task) dialog.set(<ContinueChatDialog model={model} taskId={task.id} mode="continue" />)
     },
   },
   {
     id: "chat.fork.new",
-    live: (m) => !!selectedTask(m),
+    live: (m) => !!forkable(m),
     run: (model) => {
-      const task = selectedTask(model)
+      const task = forkable(model)
       if (task) dialog.set(<ContinueChatDialog model={model} taskId={task.id} mode="fork" />)
     },
   },
@@ -137,10 +143,10 @@ export const ACTIONS: readonly PrefixAction[] = [
   },
   {
     id: "task.openEditor",
-    live: (m) => !!aimedTask(m),
+    live: (m) => !!aimedTask(m) && !isBot(aimedTask(m)),
     run: (model) => {
       const task = aimedTask(model)
-      if (task) void openEditorFlow(model, task.id)
+      if (task && !isBot(task)) void openEditorFlow(model, task.id)
     },
   },
 ]

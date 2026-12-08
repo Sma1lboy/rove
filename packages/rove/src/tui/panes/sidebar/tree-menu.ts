@@ -1,3 +1,4 @@
+import { BOT_CONNECTOR } from "@sma1lboy/rove-core/bots/store.ts"
 import { rollupPr } from "@sma1lboy/rove-core/orchestrator/task-tree.ts"
 import { isRemoteRepoKey } from "@sma1lboy/rove-core/state/repos.ts"
 import type { Task } from "@sma1lboy/rove-core/types/task.ts"
@@ -132,6 +133,20 @@ function canMoveToProject(task: Task): boolean {
   )
 }
 
+function botVerbs(task: Task): TreeMenuItem[] {
+  return [
+    { action: "rename", labelKey: "tasks.menu.rename", bindingId: "sidebar.rename" },
+    {
+      action: "pin",
+      labelKey: task.pinned === true ? "tasks.menu.unpin" : "tasks.menu.pin",
+      bindingId: "sidebar.pin",
+    },
+    { action: "copyId", labelKey: "tasks.menu.copyId" },
+    { action: "copyPath", labelKey: "tasks.menu.copyPath" },
+    { action: "delete", labelKey: "tasks.menu.deleteBot", danger: true, bindingId: "sidebar.delete" },
+  ]
+}
+
 function taskVerbs(task: Task, ctx: TreeMenuContext): TreeMenuItem[] {
   const verbs: TreeMenuItem[] = [{ action: "rename", labelKey: "tasks.menu.rename", bindingId: "sidebar.rename" }]
   verbs.push({
@@ -202,6 +217,7 @@ export function treeMenuItems(row: TreeRow, ctx: TreeMenuContext = {}): TreeMenu
     )
     return items
   }
+  if (row.kind === "worktree" && row.task.connector === BOT_CONNECTOR) return botVerbs(row.task)
   if (row.kind === "worktree") {
     const items: TreeMenuItem[] = []
     if (row.fold) {

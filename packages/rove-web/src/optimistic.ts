@@ -88,6 +88,7 @@ const EDITS: Readonly<Record<string, (id: string, args: Args) => TasksEdit>> = {
   "task.rename": (id, a) => renameEdit(id, String(a.title)),
   "task.archive": (id, a) => archiveEdit(id, a.archived === true, a.promote === true),
   "task.delete": (id, a) => deleteEdit(id, a.cascade === true),
+  "bots.delete": (id) => deleteEdit(id, false),
 }
 
 export const EDITED_OPS: readonly string[] = Object.keys(EDITS)

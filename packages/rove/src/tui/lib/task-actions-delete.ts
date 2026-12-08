@@ -1,6 +1,8 @@
 import type { TaskDeleteReply } from "@sma1lboy/rove-client/client/remote-orchestrator-writes.ts"
 import type { RoveOrchestrator } from "@sma1lboy/rove-client/client/remote-orchestrator.ts"
 import { repoBasename } from "@sma1lboy/rove-client/sidebar/groups.ts"
+import { removeBot } from "@sma1lboy/rove-core/bots/session.ts"
+import { BOT_CONNECTOR, listBots } from "@sma1lboy/rove-core/bots/store.ts"
 import {
   hostedTaskKeys,
   killHostedSessions,
@@ -80,6 +82,25 @@ export async function deleteTaskFlow(ctx: TaskActionContext, taskId: string): Pr
   if (!ctx.orch) return
   const task = ctx.tasks().find((t) => t.id === taskId)
   if (!task) return
+  const bot = task.connector === BOT_CONNECTOR ? listBots().find((row) => row.taskId === taskId) : undefined
+  if (bot) {
+    const ok = await ctx.confirm({
+      title: t("tasks.confirm.deleteBotTitle", { title: task.title }),
+      body: t("tasks.confirm.deleteBotBody"),
+      cancelLabel: t("tasks.confirm.cancel"),
+      confirmLabel: t("tasks.confirm.deleteBotConfirm"),
+      danger: true,
+    })
+    if (!ok) return
+    const orch = ctx.orch
+    await removeBot(bot, {
+      routine: async (id) => ("deleteAutomation" in orch ? orch.deleteAutomation(id) : undefined),
+      session: async () => {
+        if (!(await removeTask(ctx, task, { deleteBranch: false, cascade: false }))) throw new Error("session kept")
+      },
+    }).catch((err) => ctx.logger.error(`${ctx.logPrefix} bot delete stopped:`, err))
+    return
+  }
   const deleteBranch = task.kind !== "dir" && ctx.deleteBranchOnDelete?.() === true
   const children = childrenOf(ctx.tasks(), taskId)
   let cascade = false

@@ -22,6 +22,10 @@ export const en = {
   deleteBodyTaskBranch:
     "Ends this session, closes all its tabs and removes its worktree folder, and its git branch if it is merged. An unmerged branch stays.",
   deleteConfirm: "remove",
+  deleteBotTitle: 'Delete bot "{title}"?',
+  deleteBotBody:
+    "Ends its session and its check-in routine, and deletes its home folder from disk: its soul, its memory and every file it saved there. This cannot be undone. Sessions it started stay.",
+  deleteBotConfirm: "delete bot",
   childrenTitle: '"{title}" has {count} child sessions',
   childrenBody:
     "Promote moves them up one level and keeps their worktrees and sessions. Remove with children removes them too.",
@@ -69,6 +73,10 @@ export const zh: typeof en = {
   deleteBodyTaskBranch:
     "结束这个会话，关闭它的所有标签页，删除它的 worktree 文件夹，以及已合并的 git 分支。未合并的分支会保留。",
   deleteConfirm: "移除",
+  deleteBotTitle: "删除 Bot「{title}」？",
+  deleteBotBody:
+    "结束它的会话和定时签到，并从磁盘上删除它的家目录：人设、记忆和它存在里面的所有文件。删了就找不回来。它派出去的会话会保留。",
+  deleteBotConfirm: "删除 Bot",
   childrenTitle: "「{title}」有 {count} 个子会话",
   childrenBody: "提升会把它们上移一级，并保留它们的 worktree 和会话。连同子会话移除会把它们一并移除。",
   childrenPromote: "提升子会话",

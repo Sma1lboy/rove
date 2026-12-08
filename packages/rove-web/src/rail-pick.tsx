@@ -1,5 +1,6 @@
 import type { KeyboardEvent, MouseEvent } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
+import { isBot } from "./bots.ts"
 import { BridgeRequestError } from "./bridge.ts"
 import { ConfirmDialog, TextDialog, errorText } from "./dialogs.tsx"
 import { t } from "./i18n/index.ts"
@@ -19,10 +20,16 @@ export function clearPick(): void {
   if (railPick.get().ids.size > 0) railPick.set({ ids: new Set(), anchor: railPick.get().anchor })
 }
 
+const pickable = (row: NavRow): boolean => row.kind === "task" && !isBot(row.task)
+
 export function pickClick(e: MouseEvent, rowId: string, rows: readonly NavRow[], cursorId: string | null): boolean {
   const { ids, anchor } = railPick.get()
+  if (!rows.some((row) => row.id === rowId && pickable(row))) {
+    railPick.set({ ids: new Set(), anchor: null })
+    return false
+  }
   if (e.shiftKey) {
-    const taskIds = rows.flatMap((row) => (row.kind === "task" ? [row.id] : []))
+    const taskIds = rows.flatMap((row) => (pickable(row) ? [row.id] : []))
     const from = taskIds.indexOf(anchor ?? cursorId ?? rowId)
     const to = taskIds.indexOf(rowId)
     const [lo, hi] = from < 0 ? [to, to] : [Math.min(from, to), Math.max(from, to)]
@@ -31,8 +38,7 @@ export function pickClick(e: MouseEvent, rowId: string, rows: readonly NavRow[],
   }
   if (e.metaKey || e.ctrlKey) {
     const next = new Set(ids)
-    if (next.size === 0 && cursorId && rows.some((row) => row.kind === "task" && row.id === cursorId))
-      next.add(cursorId)
+    if (next.size === 0 && cursorId && rows.some((row) => pickable(row) && row.id === cursorId)) next.add(cursorId)
     if (next.has(rowId)) next.delete(rowId)
     else next.add(rowId)
     railPick.set({ ids: next, anchor: rowId })

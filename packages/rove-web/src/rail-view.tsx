@@ -240,6 +240,7 @@ export const RailView = memo(function RailView({ model, narrow }: { model: AppMo
         cur.keys.setCursor(row.id)
         const many = pickRowMenu(cur.model, row.id, cur.rows)
         if (many) return openMenu(e, many)
+        if (isBot(row.task)) return openMenu(e, taskMenu(cur.model, row.task, null))
         openMenu(
           e,
           tuckRare(

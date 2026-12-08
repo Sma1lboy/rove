@@ -175,7 +175,7 @@ export function useRailKeys(
     findBinding(taskMenu(model, row.task, null), id)?.run?.()
   }
   const cycleEngine = async (row: Stop | undefined) => {
-    if (row?.kind !== "task" || row.machine !== undefined) return
+    if (row?.kind !== "task" || row.machine !== undefined || isBot(row.task)) return
     try {
       const { engines } = await model.client.request<{
         engines: Array<{ id: string; name: string; ready?: boolean; enabled?: boolean }>

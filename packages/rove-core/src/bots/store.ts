@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto"
-import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, statSync, writeFileSync } from "node:fs"
+import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { ROVE_STATE_DIR_BASENAME } from "@sma1lboy/rove-daemon/compat-env"
 import { resolveDaemonHomeDir } from "@sma1lboy/rove-daemon/daemon/paths"
@@ -334,6 +334,11 @@ export function createBot(input: CreateBotInput, homeDir?: string): BotRecord {
   }
   writeRecord(record, homeDir)
   return record
+}
+
+export function deleteBot(id: string, homeDir?: string): void {
+  if (!getBot(id, homeDir)) throw new Error(`no bot "${id}"`)
+  rmSync(botHome(id, homeDir), { recursive: true, force: true })
 }
 
 export function updateBot(

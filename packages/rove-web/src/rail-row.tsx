@@ -63,7 +63,7 @@ export interface RailRowProps {
   rollup?: RowStatus | undefined
   asks?: number
   onToggleFold: () => void
-  swipe?: { left: SwipeAction; right: SwipeAction }
+  swipe?: { left?: SwipeAction; right: SwipeAction }
 }
 
 function sameFold(a: RowFold | undefined, b: RowFold | undefined): boolean {
@@ -135,7 +135,7 @@ export function sameRailRowProps(a: RailRowProps, b: RailRowProps): boolean {
     (a.swipe === b.swipe ||
       (a.swipe !== undefined &&
         b.swipe !== undefined &&
-        a.swipe.left.label === b.swipe.left.label &&
+        a.swipe.left?.label === b.swipe.left?.label &&
         a.swipe.right.label === b.swipe.right.label)) &&
     samePlace(a.place, b.place) &&
     sameList(a.guides, b.guides) &&
