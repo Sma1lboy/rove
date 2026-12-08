@@ -18,6 +18,7 @@ import { createDaemonReporter } from "../daemon-reporter.ts"
 import type { EngineActivityDetail, EngineActivityKind } from "../hook-events.ts"
 import { engineEntry } from "../registry.ts"
 import {
+  ASK_REPLIED,
   HEADLESS_MODES,
   type HeadlessAsk,
   type HeadlessControl,
@@ -378,7 +379,12 @@ export async function runHeadlessSubcommand(argv: readonly string[]): Promise<vo
       return
     }
     if (got.op === "answer" && state.ask?.id === got.id) answer?.(got.key)
-    else if (got.op === "mode" && HEADLESS_MODES.includes(got.mode)) setMode(got.mode)
+    else if (got.op === "reply" && typeof got.text === "string" && got.text.trim()) {
+      fresh()
+      say(`> ${got.text}\n`)
+      if (state.ask) answer?.(ASK_REPLIED)
+      submit(got.text.trim())
+    } else if (got.op === "mode" && HEADLESS_MODES.includes(got.mode)) setMode(got.mode)
     else if (got.op === "model" && typeof got.model === "string" && got.model)
       session.setModel(got.model).then(
         () => set({ model: got.model, modelError: null }),

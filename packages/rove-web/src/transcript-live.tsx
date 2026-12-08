@@ -123,6 +123,7 @@ export function useLiveChat(o: {
             tabId={engineTab}
             entries={entries}
             idle={!headless.working && !compacting && !headless.ask}
+            ask={headless.ask?.id}
           />
           {texts.map((text, i) => (
             // biome-ignore lint/suspicious/noArrayIndexKey: at most the finished block and the one being written, in that order

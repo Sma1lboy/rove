@@ -22,6 +22,7 @@ import {
 import { findClaudeBinary } from "@sma1lboy/rove-core/engine/claude-code-local/binary.ts"
 import { sessionProtocol } from "@sma1lboy/rove-core/engine/engine-presets.ts"
 import {
+  ASK_REPLIED,
   HEADLESS_MODES,
   headlessControlPath,
   headlessLivePath,
@@ -104,7 +105,7 @@ export const chatOps: OpTable = {
     kind: "write",
     destructive: false,
     wraps:
-      "sendHeadlessControl: answer the open question of a headless Claude session, or switch its permission mode (the session's runner reads the line)",
+      "sendHeadlessControl: answer the open question of a headless Claude session, close it because a message the owner already sent is on its way (`yield`), or switch its permission mode (the session's runner reads the line)",
     async run(args) {
       const task = taskId(args)
       const tab = tabId(args)
@@ -113,9 +114,11 @@ export const chatOps: OpTable = {
       const control =
         args.op === "model"
           ? ({ op: "model", model: text(args, "model", 200) } as const)
-          : oneOf(args, "op", ["answer", "mode"]) === "mode"
-            ? ({ op: "mode", mode: oneOf(args, "mode", HEADLESS_MODES) } as const)
-            : ({ op: "answer", id: text(args, "id", 200), key: text(args, "key", 40) } as const)
+          : args.op === "yield"
+            ? ({ op: "answer", id: text(args, "id", 200), key: ASK_REPLIED } as const)
+            : oneOf(args, "op", ["answer", "mode"]) === "mode"
+              ? ({ op: "mode", mode: oneOf(args, "mode", HEADLESS_MODES) } as const)
+              : ({ op: "answer", id: text(args, "id", 200), key: text(args, "key", 40) } as const)
       sendHeadlessControl(headlessControlPath(task, tab), control)
       return {}
     },
