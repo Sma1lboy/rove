@@ -6,7 +6,7 @@ import { ChipPopover } from "./new-session-menus.tsx"
 import { Chevron } from "./ui/chevron.tsx"
 import * as C from "./ui/composer.ts"
 import { Mark } from "./ui/glyph.tsx"
-import { KICKER } from "./ui/text.ts"
+import { MenuBackRow } from "./ui/menu-back.tsx"
 
 export function ComposerMore(props: {
   busy: boolean
@@ -32,10 +32,8 @@ export function ComposerMore(props: {
       {(close) => {
         if (view === "later") {
           return (
-            <div className={C.MENU}>
-              <button type="button" className={`${C.HEADING} ${KICKER} text-muted`} onClick={() => setView("root")}>
-                <Mark is="back" /> {t("newSession.later")}
-              </button>
+            <div className={`${C.MENU} motion-safe:animate-fade-in`}>
+              <MenuBackRow label={t("newSession.later")} onClick={() => setView("root")} />
               <LaterField
                 onBack={() => setView("root")}
                 onInvalid={props.onInvalid}

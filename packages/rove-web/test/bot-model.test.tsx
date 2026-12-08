@@ -138,3 +138,92 @@ test("BotEngineChip and BotPanel both render live/observed model and engine-defa
   expect(historyChip).toContain("Claude · Opus 5.5")
   expect(historyPanel).toContain("Claude · Opus 5.5")
 })
+
+test("resolveBotRuntime deduplicates Claude alias and versioned models and checks the active row accurately", () => {
+  const claudeBot = { engine: { id: "claude", name: "Claude" } } as Pick<TaskRow, "engine" | "model">
+  const aliasEngines: readonly PickerEngine[] = [
+    { id: "claude", name: "Claude", models: [{ id: "fable" }, { id: "opus" }, { id: "sonnet" }] },
+  ]
+
+  const fromHistory = resolveBotRuntime({
+    task: claudeBot,
+    observed: { engine: "claude", model: "claude-opus-5-5", source: "history" },
+    engines: aliasEngines,
+  })
+  expect(fromHistory.summary).toBe("Claude · Opus 5.5")
+  expect(fromHistory.modelOptions).toEqual([
+    { id: "fable", label: "Fable" },
+    { id: "opus", label: "Opus" },
+    { id: "sonnet", label: "Sonnet" },
+  ])
+  expect(fromHistory.selectedModelId).toBe("opus")
+
+  const liveModels = [
+    { id: "claude-fable-5-2", label: "Fable 5.2" },
+    { id: "claude-opus-5-5", label: "Opus 5.5" },
+    { id: "claude-sonnet-5-5", label: "Sonnet 5.5" },
+  ]
+  const aliasOnLive = resolveBotRuntime({
+    task: { ...claudeBot, model: "opus" },
+    live: {
+      pid: 1,
+      engine: "claude",
+      working: false,
+      mode: "bypassPermissions",
+      modes: ["default"],
+      text: "",
+      settled: "",
+      tool: null,
+      ask: null,
+      model: null,
+      models: liveModels,
+    },
+    engines: aliasEngines,
+  })
+  expect(aliasOnLive.modelOptions).toEqual(liveModels)
+  expect(aliasOnLive.selectedModelId).toBe("claude-opus-5-5")
+
+  const olderExplicit = resolveBotRuntime({
+    task: claudeBot,
+    observed: { engine: "claude", model: "claude-opus-4-6", source: "history", models: liveModels },
+    engines: aliasEngines,
+  })
+  expect(olderExplicit.modelOptions.map((m) => m.label)).toEqual(["Opus 4.6", "Fable 5.2", "Opus 5.5", "Sonnet 5.5"])
+  expect(olderExplicit.selectedModelId).toBe("claude-opus-4-6")
+
+  const datedMatch = resolveBotRuntime({
+    task: claudeBot,
+    observed: { engine: "claude", model: "claude-opus-5-5-20251101", source: "history", models: liveModels },
+    engines: aliasEngines,
+  })
+  expect(datedMatch.modelOptions).toEqual(liveModels)
+  expect(datedMatch.selectedModelId).toBe("claude-opus-5-5")
+
+  const mixedSource = resolveBotRuntime({
+    task: claudeBot,
+    observed: {
+      engine: "claude",
+      model: "claude-opus-5-5",
+      source: "live",
+      models: [
+        { id: "opus" },
+        { id: "claude-opus-5-5", label: "Opus 5.5" },
+        { id: "claude-sonnet-5-5", label: "Sonnet 5.5" },
+      ],
+    },
+    engines: aliasEngines,
+  })
+  expect(mixedSource.modelOptions).toEqual([
+    { id: "claude-opus-5-5", label: "Opus 5.5" },
+    { id: "claude-sonnet-5-5", label: "Sonnet 5.5" },
+  ])
+  expect(mixedSource.selectedModelId).toBe("claude-opus-5-5")
+
+  const oneMillion = resolveBotRuntime({
+    task: claudeBot,
+    observed: { engine: "claude", model: "claude-opus-4-7[1m]", source: "history" },
+    engines: aliasEngines,
+  })
+  expect(oneMillion.modelOptions.map((m) => m.id)).toEqual(["claude-opus-4-7[1m]", "fable", "opus", "sonnet"])
+  expect(oneMillion.selectedModelId).toBe("claude-opus-4-7[1m]")
+})

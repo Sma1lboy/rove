@@ -32,6 +32,7 @@ import {
 } from "./ui/composer.ts"
 import { Mark } from "./ui/glyph.tsx"
 import { haptic } from "./ui/haptic.ts"
+import { MenuBackRow } from "./ui/menu-back.tsx"
 import { Sheet } from "./ui/sheet.tsx"
 import { INPUT, KICKER } from "./ui/text.ts"
 
@@ -385,12 +386,21 @@ export function ChoiceMenu(props: {
       ref={root}
       role="menu"
       tabIndex={-1}
-      className={MENU}
+      className={props.onBack ? `${MENU} motion-safe:animate-fade-in` : MENU}
       onKeyDown={(e) => {
         if (e.ctrlKey || e.metaKey || e.altKey || composing(e)) return
         if (e.key === "ArrowDown" || e.key === "ArrowUp") {
           e.preventDefault()
-          setCursor(Math.max(0, Math.min(props.options.length - 1, cursor + (e.key === "ArrowDown" ? 1 : -1))))
+          const last = Math.max(0, props.options.length - 1)
+          const next =
+            e.key === "ArrowDown"
+              ? cursor < 0
+                ? 0
+                : Math.min(last, cursor + 1)
+              : cursor < 0
+                ? last
+                : Math.max(0, cursor - 1)
+          setCursor(next)
         } else if (e.key === "Enter") {
           e.preventDefault()
           const option = props.options[cursor]
@@ -409,9 +419,7 @@ export function ChoiceMenu(props: {
       }}
     >
       {props.onBack ? (
-        <button type="button" className={`${HEADING} ${KICKER} text-muted`} tabIndex={-1} onClick={props.onBack}>
-          <Mark is="back" /> {props.heading}
-        </button>
+        <MenuBackRow label={props.heading} onHover={() => setCursor(-1)} onClick={props.onBack} />
       ) : (
         <p className={`${HEADING} ${KICKER} text-muted`}>{props.heading}</p>
       )}
