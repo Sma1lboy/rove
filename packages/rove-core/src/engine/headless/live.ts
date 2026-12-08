@@ -20,6 +20,12 @@ export interface HeadlessModel {
   readonly label?: string
 }
 
+export interface HeadlessModeError {
+  readonly mode: HeadlessMode
+  readonly message: string
+  readonly at: number
+}
+
 export interface HeadlessLive {
   readonly pid: number
   readonly engine: string
@@ -27,6 +33,8 @@ export interface HeadlessLive {
   readonly compacting?: boolean
   readonly mode: HeadlessMode | null
   readonly modes: readonly HeadlessMode[]
+  readonly lockedModes?: readonly HeadlessMode[]
+  readonly modeError?: HeadlessModeError | null
   readonly text: string
   readonly settled: string
   readonly tool: string | null
@@ -101,6 +109,7 @@ export interface HeadlessHost {
 
 export interface HeadlessSession {
   readonly mode: HeadlessMode | null
+  readonly lockedModes?: readonly HeadlessMode[]
   readonly model: string | null
   readonly prompt?: string
   readonly done: Promise<void>
@@ -110,6 +119,8 @@ export interface HeadlessSession {
   setModel(model: string): Promise<unknown>
   close(): void
 }
+
+export const LOCKED_MODE_MESSAGE = "this session was not started with permissions skipped"
 
 export type HeadlessRunner = (argv: readonly string[], host: HeadlessHost) => Promise<HeadlessSession>
 

@@ -12,10 +12,11 @@ import {
   pickerTrigger,
 } from "./chat-picker.ts"
 import { everyVisible } from "./every-visible.ts"
-import { headlessLive, liveKey, modeName, nextMode } from "./headless-live.ts"
+import { type ModeWant, headlessLive, liveKey, modeName, modeVerdict, wantMode } from "./headless-live.ts"
 import { t } from "./i18n/index.ts"
 import { composing } from "./ime.ts"
 import type { AppModel } from "./model.ts"
+import { ChipPopover, ChoiceMenu } from "./new-session-menus.tsx"
 import { screenFacts } from "./screen-chat.ts"
 import { useStore } from "./store.ts"
 import { streamKey } from "./term-contract.ts"
@@ -141,37 +142,97 @@ const MODE_ICON = {
   bypass: IconShieldOff,
 } as const
 
+const MODE_REPLY_MS = 6_000
+
 export function ModeChip({ model, task, tabId }: { model: AppModel; task: TaskRow; tabId: string }) {
   const live = useStore(headlessLive)[liveKey(task.id, tabId)]
-  const headless = live?.mode
   const seen = useStore(screenFacts)[`${task.id}/${tabId}`]?.mode
-  const [want, setWant] = useState<typeof headless | null>(null)
+  const [want, setWant] = useState<ModeWant | null>(null)
+  const real = live?.mode ? modeName(live.mode) : null
+  const verdict = live ? modeVerdict(want, live) : null
+  const failed = verdict?.state === "failed" ? verdict.message : null
   useEffect(() => {
-    if (want && want === headless) setWant(null)
-  }, [want, headless])
-  const mode = headless ? modeName(want ?? headless) : seen
+    if (verdict?.state === "done") setWant(null)
+  }, [verdict?.state])
+  useEffect(() => {
+    if (failed === null || !real) return
+    setWant(null)
+    toast(t("chatbar.modeFailed", { mode: t(`chatbar.mode.${real}`), reason: failed }), "error")
+  }, [failed, real])
+  useEffect(() => {
+    if (!want) return
+    const timer = window.setTimeout(() => {
+      setWant(null)
+      if (real) toast(t("chatbar.modeNoReply", { mode: t(`chatbar.mode.${real}`) }), "error")
+    }, MODE_REPLY_MS)
+    return () => window.clearTimeout(timer)
+  }, [want, real])
+  const mode = live?.mode ? modeName(want?.mode ?? live.mode) : seen
   if (!mode) return null
   const modeLabel = t(`chatbar.mode.${mode}`)
   const ModeIcon = MODE_ICON[mode]
+  const title = t("chatbar.modeSwitch", { mode: modeLabel })
+  const part = `composer-mode-${mode}`
+  const icon = <ModeIcon stroke={1.75} aria-hidden="true" />
+  if (!live?.mode)
+    return (
+      <ChatChip
+        icon={icon}
+        label={modeLabel}
+        title={title}
+        part={part}
+        onClick={() =>
+          void model.client
+            .request("term.input", { stream: streamKey(task.id, tabId), data: SHIFT_TAB })
+            .catch((e) => toast(String(e), "error"))
+        }
+      />
+    )
+  const current = want?.mode ?? live.mode
   return (
-    <ChatChip
-      icon={<ModeIcon stroke={1.75} aria-hidden="true" />}
-      label={modeLabel}
-      title={t("chatbar.modeSwitch", { mode: modeLabel })}
-      part={`composer-mode-${mode}`}
-      onClick={() => {
-        const next = headless ? nextMode(want ?? headless, live?.modes) : null
-        if (next) setWant(next)
-        void (
-          next
-            ? model.client.request("live.control", { taskId: task.id, tabId, op: "mode", mode: next })
-            : model.client.request("term.input", { stream: streamKey(task.id, tabId), data: SHIFT_TAB })
-        ).catch((e) => {
-          setWant(null)
-          toast(String(e), "error")
-        })
-      }}
-    />
+    <ChipPopover
+      field="chat-mode"
+      part={part}
+      chat
+      sans
+      title={title}
+      label={
+        <>
+          {icon}
+          <span className="min-w-0 truncate leading-4">{modeLabel}</span>
+        </>
+      }
+    >
+      {(close) => (
+        <ChoiceMenu
+          heading={t("chatbar.modeHeading")}
+          digits
+          options={live.modes.map((id) => {
+            const name = modeName(id)
+            const Icon = MODE_ICON[name]
+            const locked = id !== live.mode && (live.lockedModes ?? []).includes(id)
+            return {
+              id,
+              label: t(`chatbar.mode.${name}`),
+              detail: locked ? t("chatbar.modeLocked") : t(`chatbar.modeNote.${name}`),
+              mark: <Icon className="block size-4" stroke={1.75} aria-hidden="true" />,
+              disabled: locked,
+            }
+          })}
+          value={current}
+          onPick={(id) => {
+            close()
+            const next = live.modes.find((m) => m === id)
+            if (!next || next === current) return
+            setWant(wantMode(next, live))
+            model.client.request("live.control", { taskId: task.id, tabId, op: "mode", mode: next }).catch((e) => {
+              setWant(null)
+              toast(e instanceof Error ? e.message : String(e), "error")
+            })
+          }}
+        />
+      )}
+    </ChipPopover>
   )
 }
 

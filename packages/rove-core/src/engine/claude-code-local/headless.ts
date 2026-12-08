@@ -142,6 +142,9 @@ export function resolveClaudeModels(
   return { models }
 }
 
+export const claudeLockedModes = (started: HeadlessMode | undefined): readonly HeadlessMode[] =>
+  started === "bypassPermissions" ? [] : ["bypassPermissions"]
+
 export const runClaudeHeadless: HeadlessRunner = async (argv, host) => {
   const args = parseClaudeHeadlessArgs(argv)
   if (args.resume ?? args.sessionId) host.session((args.resume ?? args.sessionId) as string)
@@ -315,6 +318,7 @@ export const runClaudeHeadless: HeadlessRunner = async (argv, host) => {
 
   return {
     mode: args.mode ?? null,
+    lockedModes: claudeLockedModes(args.mode),
     model: currentModel,
     ...(args.prompt ? { prompt: args.prompt } : {}),
     done: read(),

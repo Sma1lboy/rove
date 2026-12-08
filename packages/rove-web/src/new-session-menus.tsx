@@ -4,7 +4,7 @@ import { createPortal } from "react-dom"
 import { t } from "./i18n/index.ts"
 import { composing } from "./ime.ts"
 import { useNarrow } from "./layout.ts"
-import { type Choice, digitRow } from "./new-session.ts"
+import { digitRow } from "./new-session.ts"
 import { hideTip } from "./tooltip.ts"
 import { reducedMotion } from "./ui.ts"
 import { CHAT_CHIP, CHAT_CHIP_WRAP } from "./ui/chat-composer.tsx"
@@ -34,6 +34,7 @@ import {
 import { Mark } from "./ui/glyph.tsx"
 import { haptic } from "./ui/haptic.ts"
 import { MenuBackRow } from "./ui/menu-back.tsx"
+import { type Option, OptionRow } from "./ui/option-row.tsx"
 import { Sheet } from "./ui/sheet.tsx"
 import { INPUT, KICKER } from "./ui/text.ts"
 
@@ -74,6 +75,7 @@ export function ChipPopover(props: {
   align?: "start" | "end"
   sans?: boolean
   chat?: boolean
+  part?: string
   onClose?: () => void
   children: (close: () => void) => ReactNode
 }) {
@@ -164,6 +166,7 @@ export function ChipPopover(props: {
         type="button"
         className={props.chat ? CHAT_CHIP : chipClass()}
         data-field={props.field}
+        data-tp-part={props.part}
         title={props.title}
         aria-haspopup="menu"
         aria-expanded={open}
@@ -306,49 +309,6 @@ export function SearchList(props: {
       )}
       {props.hint && <p className={`${HINT} text-subtle touch:hidden`}>{props.hint}</p>}
     </div>
-  )
-}
-
-type Option = Choice & {
-  readonly mark?: ReactNode
-  readonly dim?: boolean
-  readonly disabled?: boolean
-  readonly pinned?: boolean
-  readonly note?: string
-}
-
-function OptionRow(props: {
-  option: Option
-  checked: boolean
-  multi: boolean
-  cursor: boolean
-  digit?: number
-  onHover: () => void
-  onPick: () => void
-}) {
-  return (
-    <button
-      type="button"
-      role={props.multi ? "menuitemcheckbox" : "menuitemradio"}
-      aria-checked={props.checked}
-      tabIndex={-1}
-      disabled={props.option.disabled}
-      className={rowClass({ cursor: props.cursor, dim: props.option.dim })}
-      onMouseMove={props.onHover}
-      onClick={props.onPick}
-    >
-      {props.option.mark && <span className="flex-none self-center">{props.option.mark}</span>}
-      <span className={CLIP}>{props.option.label}</span>
-      {props.option.note && <span className={`${DIM} ml-auto flex-none text-warning`}>{props.option.note}</span>}
-      {props.checked ? (
-        <span className={CHECK} aria-hidden="true">
-          <Mark is="check" />
-        </span>
-      ) : (
-        props.digit !== undefined &&
-        !props.option.disabled && <span className={`${DIM} flex-none keys-only text-muted`}>{props.digit}</span>
-      )}
-    </button>
   )
 }
 

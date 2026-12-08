@@ -14,6 +14,7 @@ import {
   type HeadlessLive,
   type HeadlessMode,
   type HeadlessSession,
+  LOCKED_MODE_MESSAGE,
   headlessControlPath,
   headlessLivePath,
 } from "./live.ts"
@@ -316,19 +317,29 @@ export async function runHeadlessSubcommand(argv: readonly string[]): Promise<vo
     say(`\x1b[31m${errorText(err)}\x1b[0m\n`)
     process.exit(1)
   }
-  set({ mode: session.mode ?? state.mode, model: session.model ?? state.model })
+  const locked = session.lockedModes ?? []
+  set({ mode: session.mode ?? state.mode, model: session.model ?? state.model, lockedModes: locked })
 
   const setMode = (mode: HeadlessMode): void => {
-    if (!modes.includes(mode)) {
-      note(`mode not changed: ${name} has no ${mode} mode`)
+    const refuse = (message: string): void => {
+      note(`mode not changed: ${message}`)
+      set({ modeError: { mode, message, at: Date.now() } })
+    }
+    const blocked = !modes.includes(mode)
+      ? `${name} has no ${mode} mode`
+      : locked.includes(mode)
+        ? LOCKED_MODE_MESSAGE
+        : null
+    if (blocked) {
+      refuse(blocked)
       return
     }
     session.setMode(mode).then(
       () => {
-        set({ mode })
+        set({ mode, modeError: null })
         note(`mode: ${mode}`)
       },
-      (err) => note(`mode not changed: ${errorText(err)}`),
+      (err) => refuse(errorText(err)),
     )
   }
   const control = (line: string): void => {
@@ -382,7 +393,10 @@ export async function runHeadlessSubcommand(argv: readonly string[]): Promise<vo
       out(text)
       atLineStart = false
     },
-    cycle: () => setMode(modes[(modes.indexOf(state.mode ?? "default") + 1) % modes.length] as HeadlessMode),
+    cycle: () => {
+      const open = modes.filter((mode) => !locked.includes(mode))
+      setMode(open[(open.indexOf(state.mode ?? "default") + 1) % open.length] as HeadlessMode)
+    },
     interrupt: (hard) => {
       if (state.ask) answer?.("deny")
       if (state.working) {
