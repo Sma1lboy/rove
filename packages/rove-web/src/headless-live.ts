@@ -1,6 +1,7 @@
 import type { HeadlessLive, HeadlessMode } from "@sma1lboy/rove-core/engine/headless/live.ts"
 import type { ScreenMode } from "@sma1lboy/rove-core/types/screen-chat.ts"
 import { useEffect } from "react"
+import { BOT_QUIET } from "./bots.ts"
 import type { AppModel } from "./model.ts"
 import { createStore, useStore } from "./store.ts"
 import type { Entry } from "./transcript-data.ts"
@@ -78,7 +79,14 @@ export function modeVerdict(want: ModeWant | null, live: Pick<HeadlessLive, "mod
 const squash = (text: string): string => text.replace(/\s+/g, "")
 const RECENT = 12
 
+export function liveQuiet(text: string, streaming = false): boolean {
+  const trimmed = text.trim()
+  if (trimmed === BOT_QUIET) return true
+  return streaming && trimmed !== "" && BOT_QUIET.startsWith(trimmed)
+}
+
 export function unsettled(live: HeadlessLive, entries: readonly Entry[]): string {
+  if (liveQuiet(live.settled)) return ""
   const said = squash(live.settled)
   if (said === "") return ""
   const kept = entries.slice(-RECENT).some((entry) => entry.role === "assistant" && squash(entry.text).includes(said))

@@ -1,5 +1,6 @@
 import { cardsAsText } from "@sma1lboy/rove-core/cards/cards.ts"
 import type { MessageVia } from "@sma1lboy/rove-core/types/engine.ts"
+import { BOT_QUIET, botHidden } from "./bots.ts"
 import { type ConnectorReply, connectorReply } from "./connector-reply.ts"
 import { t } from "./i18n/index.ts"
 export interface ReadReply {
@@ -312,7 +313,8 @@ function parsePage(
       return
     }
     if (texts.length === 0 && tools.length === 0 && images.length === 0) return
-    const said = texts.join("\n\n")
+    const raw = texts.join("\n\n")
+    const said = role === "assistant" && tools.length > 0 && raw === BOT_QUIET ? "" : raw
     const notice = tools.length === 0 && role !== "assistant" ? parseNotice(said) : null
     const entry: Entry = notice
       ? { index: firstIndex + offset, role: "system", at: message.timestamp ?? "", text: notice.summary, tools, notice }
@@ -354,7 +356,13 @@ export function foldToolRuns(entries: readonly Entry[]): Entry[] {
   const rows: Entry[] = []
   for (const entry of entries) {
     const last = rows.at(-1)
-    if (last && entry.text === "" && entry.role === "assistant" && last.role === "assistant")
+    if (
+      last &&
+      entry.text === "" &&
+      entry.role === "assistant" &&
+      last.role === "assistant" &&
+      last.text.trim() !== BOT_QUIET
+    )
       rows[rows.length - 1] = { ...last, tools: [...last.tools, ...entry.tools] }
     else rows.push(entry)
   }
@@ -397,7 +405,40 @@ export function entryMarkdown(entry: Entry, failed: ReadonlySet<string>): string
   return [entry.text, calls.join("\n")].filter((part) => part !== "").join("\n\n")
 }
 
+const sameReply = (text: string): string => text.replace(/\s+/g, " ").trim()
+
+export function dropConnectorEchoes(entries: readonly Entry[], failed: ReadonlySet<string>): Entry[] {
+  const out: Entry[] = []
+  for (const entry of entries) {
+    const prev = out.at(-1)
+    if (
+      prev?.role === "assistant" &&
+      entry.role === "assistant" &&
+      entry.tools.length === 0 &&
+      !entry.images?.length &&
+      entry.text !== "" &&
+      prev.tools.some(
+        (tool) => tool.reply && !failed.has(tool.callId) && sameReply(tool.reply.text) === sameReply(entry.text),
+      )
+    )
+      continue
+    out.push(entry)
+  }
+  return out
+}
+
+export function visibleEntries(transcript: Transcript | undefined): Entry[] {
+  if (!transcript) return []
+  return dropConnectorEchoes(
+    foldToolRuns(transcript.entries).filter((entry) => !botHidden(entry)),
+    transcript.failed,
+  )
+}
+
 export function entryCopyText(entry: Entry, failed: ReadonlySet<string>): string {
-  if (entry.text === "") return entryMarkdown(entry, failed)
+  if (entry.text === "") {
+    const sent = entry.tools.flatMap((tool) => (tool.reply && !failed.has(tool.callId) ? [tool.reply.text] : []))
+    return sent.length > 0 ? sent.join("\n\n") : entryMarkdown(entry, failed)
+  }
   return entry.role === "assistant" ? cardsAsText(entry.text, t("transcript.cardLocationElsewhere")) : entry.text
 }

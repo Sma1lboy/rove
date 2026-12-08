@@ -4,7 +4,7 @@ import { useEffect, useMemo } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
 import { botTab, isBot } from "./bots.ts"
 import { TypedMarkdown } from "./decode-text.tsx"
-import { doing, unsettled, useHeadlessLive } from "./headless-live.ts"
+import { doing, liveQuiet, unsettled, useHeadlessLive } from "./headless-live.ts"
 import { t } from "./i18n/index.ts"
 import type { AppModel } from "./model.ts"
 import { Outbox } from "./outbox.tsx"
@@ -108,7 +108,8 @@ export function useLiveChat(o: {
   }, [busy, step, task.id])
   const sendTab = engineTab ?? (isBot(task) ? botTab([]) : null)
   if (headless && engineTab) {
-    const texts = [unsettled(headless, entries), headless.text].filter((text) => text !== "")
+    const liveText = liveQuiet(headless.text, headless.working) ? "" : headless.text
+    const texts = [unsettled(headless, entries), liveText].filter((text) => text !== "")
     return {
       live: headless.working || compacting || headless.ask !== null,
       compacting,

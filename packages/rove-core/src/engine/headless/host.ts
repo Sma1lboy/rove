@@ -265,8 +265,13 @@ export async function runHeadlessSubcommand(argv: readonly string[]): Promise<vo
       if (!checkin) set({ text: state.text + delta })
     },
     settle: (text) => {
+      if (text.trim() === BOT_QUIET) {
+        if (checkin) return
+        prose.end()
+        set({ text: "" })
+        return
+      }
       if (checkin) {
-        if (text.trim() === BOT_QUIET) return
         checkin = false
         turnStart()
       }

@@ -82,6 +82,8 @@ describe("a Lark message", () => {
     expect(ops.send.mock.calls[0]?.slice(0, 2)).toEqual(["01BOT", "tab-1"])
     expect(prompt).toStartWith("[Lark] DM from ou_owner\nmessage_id=om_1 root_id=om_1\n\ntext om_1")
     expect(prompt).toContain("lark-cli im +messages-reply --as bot --message-id om_1")
+    expect(prompt).toContain("end your turn with exactly [quiet]")
+    expect(prompt).toContain("unless sending failed")
     expect(prompt).toContain("Tone: terse")
     await b.idle()
     expect(reactions).toEqual([

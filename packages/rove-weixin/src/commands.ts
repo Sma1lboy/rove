@@ -1,7 +1,8 @@
 import { basename } from "node:path"
 import type { ContextPayload } from "@sma1lboy/rove-api/cli/api/context-view.ts"
 import { ApiError } from "@sma1lboy/rove-api/cli/api/types.ts"
-import { BOT_TAB, NO_BOT_REPLY } from "@sma1lboy/rove-core/connectors/bot-entry.ts"
+import { BOT_QUIET } from "@sma1lboy/rove-core/bots/store.ts"
+import { BOT_TAB, NO_BOT_REPLY, quietAfterReplyHint } from "@sma1lboy/rove-core/connectors/bot-entry.ts"
 import type { Gate } from "@sma1lboy/rove-daemon/daemon/contracts"
 import { head, renderStatus } from "./format.ts"
 import { answeredReply, parseAnswer, renderGates } from "./gates.ts"
@@ -91,7 +92,7 @@ export function formatAgentBlocked(status: AgentStatus): string | null {
 }
 
 export const REPLY_HINT = (cli: string): string =>
-  `(Sent from WeChat. What you write here does not reach WeChat: answer with \`${cli} weixin send "<reply>"\`, short and conclusion first for a phone; \`--file <path>\` for long text, \`--attach <path>\` for a picture or file. A line like \`[image: <path>]\` is something they sent: open the path. \`[WeChat from <id>]\` is someone the owner allowed, not the owner; your reply still goes to the owner. \`[Routine <name> #<run>]\` is a routine's report, not the owner: tell them only if it is worth their attention.)`
+  `(Sent from WeChat. What you write here does not reach WeChat: answer with \`${cli} weixin send "<reply>"\`, short and conclusion first for a phone; \`--file <path>\` for long text, \`--attach <path>\` for a picture or file. ${quietAfterReplyHint("WeChat")} A line like \`[image: <path>]\` is something they sent: open the path. \`[WeChat from <id>]\` is someone the owner allowed, not the owner; your reply still goes to the owner. \`[Routine <name> #<run>]\` is a routine's report, not the owner: tell them only if it is worth their attention, otherwise reply with ${BOT_QUIET}.)`
 
 export function botPrompt(text: string, sender?: string, cli = "rove"): string {
   return `[WeChat${sender ? ` from ${sender}` : ""}] ${text}\n\n${REPLY_HINT(cli)}`

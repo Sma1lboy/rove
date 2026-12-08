@@ -2,7 +2,7 @@ import { IconArrowBackUp, IconCopy } from "@tabler/icons-react"
 import { type ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
 import { BotHello, flyFromComposer } from "./bot-hello.tsx"
-import { botHidden, isBot } from "./bots.ts"
+import { isBot } from "./bots.ts"
 import { CardHostFor, CardOpen } from "./cards/card-host.tsx"
 import { replyQuote } from "./chat-picker.ts"
 import { ReplyMarkdown, typedFrom } from "./decode-text.tsx"
@@ -16,10 +16,10 @@ import {
   EMPTY,
   type Entry,
   entryCopyText,
-  foldToolRuns,
   hitIsOlder,
   locateHit,
   splitImageRefs,
+  visibleEntries,
 } from "./transcript-data.ts"
 import { transcriptTarget } from "./transcript-focus.ts"
 import { ImageRef } from "./transcript-image.tsx"
@@ -48,6 +48,7 @@ const AWAY_PX = 400
 const FLASH_MS = 2500
 const NO_TEXT: ReadonlyMap<string, string> = new Map()
 const NO_IMAGES: ReadonlyMap<string, readonly string[]> = new Map()
+const NO_FAILED: ReadonlySet<string> = new Set()
 
 const timeOf = (at: string): string => {
   const when = new Date(at)
@@ -114,7 +115,7 @@ function EntryView(props: {
       data-index={entry.index}
       data-tp-part="entry"
       data-role={entry.role}
-      data-lead={said.text === "" && images.length === 0 ? "tool" : undefined}
+      data-lead={!hasSaid && (steps.length > 0 || sent.length === 0) ? "tool" : undefined}
     >
       {props.thinking && <Thinking text={props.thinking} />}
       {entry.role === "system" && (
@@ -159,7 +160,7 @@ function EntryView(props: {
           ))}
         </div>
       )}
-      {said.text !== "" && entry.role !== "user" && (
+      {(said.text !== "" || sent.length > 0) && entry.role !== "user" && (
         <footer className={s.CHAT_FOOT} data-tp-part="entry-head">
           <Button
             variant="icon"
@@ -239,11 +240,8 @@ export function TranscriptView({
   const target = useStore(transcriptTarget)
 
   const ready = state.kind === "ready" ? state : null
-  const entries = useMemo(
-    () => foldToolRuns(ready?.transcript.entries ?? []).filter((e) => !botHidden(e)),
-    [ready?.transcript],
-  )
-  const failed = ready?.transcript.failed ?? new Set<string>()
+  const failed = ready?.transcript.failed ?? NO_FAILED
+  const entries = useMemo(() => visibleEntries(ready?.transcript), [ready?.transcript])
   const outputs = ready?.transcript.outputs ?? NO_TEXT
   const toolImages = ready?.transcript.toolImages ?? NO_IMAGES
   const ended = ready?.transcript.ended ?? NO_TEXT
