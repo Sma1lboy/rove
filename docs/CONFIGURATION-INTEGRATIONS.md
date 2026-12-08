@@ -43,7 +43,7 @@ Also delete any older `~/.claude/skills/rove` copy so only the plugin's skill re
 
 Commit these optional files under `<repo>/.rove/` (they override `rove repo set`):
 
-- **`.rove/init.sh`:** Runs once in each new worktree before the engine starts (for example `bun install`).
+- **`.rove/init.sh`:** Runs once in each new worktree before the engine starts (for example `bun install`). A worktree created again at a path an earlier one used is a new worktree, so the script runs again there.
 - **`.rove/init-prompt.md`:** Sent as the engine's first message (must be non-empty).
 - **`.rove/teardown.sh`:** Best-effort cleanup (60-second limit) run right before Rove removes a worktree.
 - **`.rove/pr-instructions.md`:** Prompt template for the PR action (`{{branch}}`, `{{targetBranch}}`, `{{dirtyCountSentence}}`, `{{upstreamSentence}}`).
