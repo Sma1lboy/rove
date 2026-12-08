@@ -142,7 +142,7 @@ export const chatBubble = (queued: boolean): string => (queued ? `${CHAT_BUBBLE}
 export const LIVE_WORD = "motion-safe:animate-fade-in"
 export const LIVE_THOUGHT = "m-0 mt-1 mb-1 whitespace-pre-wrap font-mono text-meta text-subtle italic wrap-anywhere"
 export const CHAT_LOADING =
-  "m-auto flex items-center text-subtle opacity-0 motion-safe:animate-[fade-in_200ms_ease-out_300ms_forwards] motion-reduce:opacity-100"
+  "m-auto flex items-center text-subtle motion-safe:animate-[fade-in_200ms_ease-out_300ms_both]"
 export const CHAT_ARRIVED = "motion-safe:animate-fade-in"
 export const CHAT_UNSENT = "mt-1 flex max-w-full items-center gap-2 text-meta text-error"
 export const CHAT_IMAGE_TINY = "block size-5 flex-none rounded-xs bg-hover object-cover"
