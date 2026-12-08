@@ -1,4 +1,5 @@
 import type { DaemonRpc } from "@sma1lboy/rove-core/client/daemon-session.ts"
+import { withConnectorSources } from "@sma1lboy/rove-core/connectors/inbound-log.ts"
 import { sessionProtocol } from "@sma1lboy/rove-core/engine/engine-presets.ts"
 import { structuredHistoryReader } from "@sma1lboy/rove-core/engine/history-loaders.ts"
 import type { EngineHistoryReader } from "@sma1lboy/rove-core/engine/registry.ts"
@@ -184,7 +185,7 @@ function historyEnvelope(
   at: { readonly from: number } | { readonly before: number },
   limit: number,
 ): ReadOutputEnvelope {
-  const { page, start, end, limited } = buildHistoryPage(messages, at, limit)
+  const { page, start, end, limited } = buildHistoryPage(withConnectorSources(messages), at, limit)
   const base = { v: 1, task: input.taskId, src: "history", sid: sessionId, tab: input.tab } as const
   return {
     taskId: input.taskId,

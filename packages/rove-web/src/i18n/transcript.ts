@@ -52,6 +52,8 @@ export const en = {
     cardSendPrompt:
       "Send this draft through {via} to {to}, exactly as written, then tell me whether it went out.\n\n{text}",
     cardVia: { lark: "Lark", weixin: "WeChat", github: "GitHub" },
+    viaSomeone: "Someone",
+    sentVia: "Sent to {via}",
     cardDiagram: "Diagram",
     cardWidget: "Interactive widget",
     cardWidgetFailed: "This widget's calculation stopped, so its numbers may be out of date.",
@@ -174,6 +176,8 @@ export const zh: typeof en = {
     cardSendFailed: "没联系上 bot，再试一次。",
     cardSendPrompt: "把这份草稿经 {via} 发给 {to}，原样发送，发完告诉我有没有发出去。\n\n{text}",
     cardVia: { lark: "飞书", weixin: "微信", github: "GitHub" },
+    viaSomeone: "对方",
+    sentVia: "已发到{via}",
     cardDiagram: "图示",
     cardWidget: "可交互组件",
     cardWidgetFailed: "这个组件的计算停了，数字可能不是最新的。",

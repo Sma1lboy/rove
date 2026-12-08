@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto"
 import { join } from "node:path"
 import { setTimeout as delay } from "node:timers/promises"
+import type { MessageVia } from "@sma1lboy/rove-core/types/engine.ts"
 import { createAgentControl } from "./agent.ts"
 import { type RoveOps, formatAgentBlocked, handleInbound as routeInbound } from "./commands.ts"
 import {
@@ -40,6 +41,7 @@ export interface WeixinBridgeDeps {
   readonly pollTimeoutMs?: number
   readonly typingTimings?: TypingTimings
   readonly now?: () => number
+  readonly record?: (prompt: string, via: MessageVia) => void
 }
 
 export interface WeixinBridge {
@@ -191,8 +193,10 @@ export function startWeixinBridge(deps: WeixinBridgeDeps): WeixinBridge {
     const body = [text, ...media.saved.map((m) => `[${m.kind}: ${m.path}]`)].filter(Boolean).join("\n")
     const missed = media.failed.map((miss) => `Could not download your ${miss.kind} (${miss.reason}); send it again.`)
     const sentAt = now()
+    const owner = from === account.ownerUserId
+    const sender = owner ? undefined : from
     const result = body
-      ? await routeInbound(body, deps.ops, agent)
+      ? await routeInbound(body, deps.ops, agent, sender)
       : {
           reply:
             missed.length > 0 ? "" : "Could not read this message (a voice note without a transcript?). Send /help.",
@@ -204,6 +208,24 @@ export function startWeixinBridge(deps: WeixinBridgeDeps): WeixinBridge {
         ? "replied"
         : "empty"
     deps.log("weixin", `inbound from ${redact(from)} (${kind}): ${outcome}`)
+    if (result.prompt) {
+      const images = media.saved.filter((m) => m.kind === "image").map((m) => m.path)
+      const said = (result.said ?? "")
+        .split("\n")
+        .filter((line) => !images.some((path) => line === `[image: ${path}]`))
+        .join("\n")
+      try {
+        deps.record?.(result.prompt, {
+          connector: "weixin",
+          owner,
+          ...(sender ? { sender: redact(sender) } : {}),
+          text: said,
+          ...(images.length > 0 ? { images } : {}),
+        })
+      } catch (err) {
+        deps.log("weixin", `source not recorded: ${err instanceof Error ? err.message : String(err)}`)
+      }
+    }
     const reply = [...missed, result.reply].filter(Boolean).join("\n")
     if (reply) await deliver(from, reply)
     if (result.agentTaskId) showTyping(from, result.agentTaskId, result.agentTab, sentAt)

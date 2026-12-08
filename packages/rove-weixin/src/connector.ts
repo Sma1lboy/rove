@@ -1,4 +1,5 @@
 import type { ChatConnector, ChatConnectorContext } from "@sma1lboy/rove-core/connectors/chat-connector.ts"
+import { recordInbound } from "@sma1lboy/rove-core/connectors/inbound-log.ts"
 import type { WeixinBridge } from "./bridge.ts"
 import { WeixinStore } from "./store.ts"
 
@@ -37,6 +38,7 @@ export function createWeixinConnector(store = new WeixinStore(), recheckMs = ACC
         store,
         ops: createRoveOps(client),
         log: (event, message) => ctx.log(event, message),
+        record: recordInbound,
         onUnbound: () => ctx.keepAliveChanged(),
       })
       if (timer) {

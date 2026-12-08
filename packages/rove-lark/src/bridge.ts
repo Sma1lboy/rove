@@ -1,3 +1,4 @@
+import type { MessageVia } from "@sma1lboy/rove-core/types/engine.ts"
 import { agentBrief } from "./brief.ts"
 import type { LarkConfig, LarkStore } from "./store.ts"
 
@@ -28,6 +29,7 @@ export interface LarkBridgeDeps {
   readonly sleep: (ms: number) => Promise<unknown>
   readonly now: () => number
   readonly cli?: string
+  readonly record?: (prompt: string, via: MessageVia) => void
 }
 
 export const DONE_TIMINGS = { pollMs: 3_000, warmupMs: 30_000, maxMs: 30 * 60_000 }
@@ -50,7 +52,7 @@ export function createLarkBridge(deps: LarkBridgeDeps, timings = DONE_TIMINGS) {
   let watching: Promise<void> | null = null
   let queue: Promise<void> = Promise.resolve()
 
-  async function deliver(e: LarkEvent, config: LarkConfig): Promise<string> {
+  async function deliver(e: LarkEvent, config: LarkConfig): Promise<{ taskId: string; prompt: string }> {
     const state = deps.store.readState()
     const agent = state.agent && (await deps.ops.taskExists(state.agent.taskId)) ? state.agent : undefined
     if (!agent) {
@@ -59,12 +61,12 @@ export function createLarkBridge(deps: LarkBridgeDeps, timings = DONE_TIMINGS) {
       const { tab } = await deps.ops.newConversation(taskId, prompt)
       deps.store.writeState({ ...deps.store.readState(), agent: { taskId, tab }, tone: config.tone })
       deps.log(`agent created ${taskId}`)
-      return taskId
+      return { taskId, prompt }
     }
     const tone = state.tone === config.tone ? "" : `[Lark tone] ${config.tone}\n\n`
     await deps.ops.send(agent.taskId, agent.tab, tone + eventPrompt(e))
     if (tone) deps.store.writeState({ ...deps.store.readState(), tone: config.tone })
-    return agent.taskId
+    return { taskId: agent.taskId, prompt: tone + eventPrompt(e) }
   }
 
   function watchDone(taskId: string): void {
@@ -100,7 +102,19 @@ export function createLarkBridge(deps: LarkBridgeDeps, timings = DONE_TIMINGS) {
     if (verdict !== "ok") return
     void deps.react(id, "OnIt")
     try {
-      const taskId = await deliver(e, config)
+      const { taskId, prompt } = await deliver(e, config)
+      const owner = e.sender_id === config.ownerOpenId
+      const name = owner ? config.ownerName : e.sender_id && `${e.sender_id.slice(0, 10)}…`
+      try {
+        deps.record?.(prompt, {
+          connector: "lark",
+          owner,
+          ...(name ? { sender: name } : {}),
+          text: e.content ?? "",
+        })
+      } catch (err) {
+        deps.log(`source not recorded: ${err instanceof Error ? err.message : String(err)}`)
+      }
       deps.store.writeState({ ...deps.store.readState(), pending: [...deps.store.readState().pending, id] })
       watchDone(taskId)
     } catch (err) {

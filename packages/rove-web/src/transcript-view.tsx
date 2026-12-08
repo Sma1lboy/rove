@@ -25,13 +25,21 @@ import { transcriptTarget } from "./transcript-focus.ts"
 import { ImageRef } from "./transcript-image.tsx"
 import { useLiveChat } from "./transcript-live.tsx"
 import { type TranscriptState, useChatPending, useTranscript } from "./transcript-load.ts"
-import { NoticeRow, TaskTitlesFrom, Thinking, ToolRow, ToolsFold, type TranscriptShow } from "./transcript-parts.tsx"
+import {
+  CompactionRow,
+  NoticeRow,
+  TaskTitlesFrom,
+  Thinking,
+  ToolRow,
+  ToolsFold,
+  type TranscriptShow,
+} from "./transcript-parts.tsx"
+import { SentReplies, ViaLabel } from "./transcript-via.tsx"
 import { toast } from "./ui.ts"
 import { Button } from "./ui/button.tsx"
 import { JumpToLatest } from "./ui/chat-composer.tsx"
 import { Dots } from "./ui/dots.tsx"
 import * as s from "./ui/transcript.ts"
-import { compactTokens } from "./usage-data.ts"
 
 const LIVE_MS = 3000
 const FALLBACK_POLL_MS = 15_000
@@ -70,7 +78,9 @@ function EntryView(props: {
   ).current
   const images = [...new Set([...said.images, ...(entry.images ?? [])])]
   const hasSaid = said.text !== "" || images.length > 0
-  const lines = entry.tools.map((tool, i) => {
+  const sent = entry.tools.filter((tool) => tool.reply && !props.failed.has(tool.callId))
+  const steps = entry.tools.filter((tool) => !sent.includes(tool))
+  const lines = steps.map((tool, i) => {
     const began = Date.parse(tool.at ?? entry.at)
     const ended = Date.parse(props.ended.get(tool.callId) ?? "")
     return (
@@ -83,26 +93,14 @@ function EntryView(props: {
         ran={ended >= began ? ended - began : undefined}
         running={props.live && !props.ended.has(tool.callId) && !props.outputs.has(tool.callId)}
         show={props.show}
-        className={entry.tools.length === 1 && hasSaid ? s.CHAT_ROW_AFTER_SAID : undefined}
+        className={steps.length === 1 && hasSaid ? s.CHAT_ROW_AFTER_SAID : undefined}
       />
     )
   })
   const shots = [...new Set(entry.tools.flatMap((tool) => props.toolImages.get(tool.callId) ?? []))]
-  const bad = entry.tools.filter((tool) => props.failed.has(tool.callId)).length
-  if (entry.compaction) {
-    const before = entry.compaction.tokensBefore
-    const when = timeOf(entry.at)
-    return (
-      <div className={s.chatCompactionClass(props)} data-index={entry.index} data-tp-part="compaction">
-        <span className={s.CHAT_COMPACTION_TEXT}>
-          {before === undefined
-            ? t("transcript.compacted")
-            : t("transcript.compactedFrom", { tokens: compactTokens(before) })}
-        </span>
-        {when && <span className={s.CHAT_COMPACTION_WHEN}>· {when}</span>}
-      </div>
-    )
-  }
+  const bad = steps.filter((tool) => props.failed.has(tool.callId)).length
+  const other = entry.via && !entry.via.owner
+  if (entry.compaction) return <CompactionRow entry={entry} flash={props.flash} when={timeOf(entry.at)} />
   if (entry.notice) return <NoticeRow entry={entry} flash={props.flash} when={timeOf(entry.at)} />
   if (entry.role === "user" && INTERRUPTED.test(entry.text))
     return (
@@ -112,7 +110,7 @@ function EntryView(props: {
     )
   return (
     <article
-      className={s.chatTurnClass({ ...props, role: entry.role })}
+      className={s.chatTurnClass({ ...props, role: other ? "other" : entry.role })}
       data-index={entry.index}
       data-tp-part="entry"
       data-role={entry.role}
@@ -124,11 +122,9 @@ function EntryView(props: {
           {t("transcript.system")}
         </span>
       )}
+      {entry.via && <ViaLabel via={entry.via} />}
       {(said.text !== "" || images.length > 0) && (
-        <div
-          ref={fresh ? flyFromComposer : undefined}
-          className={entry.role === "user" ? (fresh ? s.CHAT_BUBBLE_IN : s.CHAT_BUBBLE) : s.CHAT_SAID}
-        >
+        <div ref={fresh ? flyFromComposer : undefined} className={s.chatSaidClass(other ? "other" : entry.role, fresh)}>
           {said.text !== "" && (
             <div data-tp-part="entry-text">
               <ReplyMarkdown typing={typing} cards={entry.role === "assistant"} source={said.text} />
@@ -143,9 +139,9 @@ function EntryView(props: {
           )}
         </div>
       )}
-      {entry.tools.length > 1 ? (
+      {steps.length > 1 ? (
         <ToolsFold
-          count={entry.tools.length}
+          count={steps.length}
           bad={bad}
           open={props.show.open}
           className={hasSaid ? s.CHAT_ROW_AFTER_SAID : s.CHAT_ROW_STEP}
@@ -155,6 +151,7 @@ function EntryView(props: {
       ) : (
         lines
       )}
+      {sent.length > 0 && <SentReplies sent={sent} said={said.text} />}
       {shots.length > 0 && (
         <div className={s.CHAT_IMAGES} data-tp-part="tool-images">
           {shots.map((path) => (

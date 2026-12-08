@@ -4,6 +4,7 @@ import { dirname } from "node:path"
 import { createInterface } from "node:readline"
 import { setTimeout as delay } from "node:timers/promises"
 import type { ChatConnector, ChatConnectorContext } from "@sma1lboy/rove-core/connectors/chat-connector.ts"
+import { recordInbound } from "@sma1lboy/rove-core/connectors/inbound-log.ts"
 import type { RoveDaemonClient } from "@sma1lboy/rove-daemon/client"
 import { LarkStore } from "./store.ts"
 
@@ -142,6 +143,7 @@ export function createLarkConnector(deps: LarkConnectorDeps = {}): ChatConnector
         log,
         sleep: (ms) => delay(ms, undefined, { ref: false }),
         now: Date.now,
+        record: recordInbound,
       })
       if (!child && Date.now() >= restartAt) await consume(ctx, bridge)
       if (!timer && !stopped && bound) {

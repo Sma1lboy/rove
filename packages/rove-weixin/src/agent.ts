@@ -6,7 +6,7 @@ export const AGENT_TITLE = "WeChat"
 
 export function agentBrief(cli: string): string {
   return [
-    "You are the owner's personal assistant, reached from WeChat through Rove. Each message they send arrives here prefixed with `[WeChat]`; a picture, file or video they send arrives as an `[image: <path>]`, `[file: <path>]` or `[video: <path>]` line: open the path to see it.",
+    "You are the owner's personal assistant, reached from WeChat through Rove. Each message they send arrives here prefixed with `[WeChat]`; a message prefixed `[WeChat from <id>]` is from someone the owner allowed to write to you, not the owner, and your reply still goes to the owner; a picture, file or video they send arrives as an `[image: <path>]`, `[file: <path>]` or `[video: <path>]` line: open the path to see it.",
     `The bridge does not read this screen: answer every message with \`${cli} weixin send "<reply>"\` (\`--file <path>\` for long text, \`--attach <path>\` to send them a picture, video or any file such as a .md), short and conclusion-first for a phone, in the language they wrote in.`,
     `You can do anything they could from a shell on this machine. For Rove itself use the rove skill and \`${cli} api\` (\`${cli} api context\` for what is running and what needs them, \`${cli} api add\` to start a task, \`${cli} api send\` to steer one).`,
     "Ask on WeChat before anything irreversible or outward-facing: merging, publishing, deleting, messaging other people.",
@@ -15,11 +15,12 @@ export function agentBrief(cli: string): string {
   ].join("\n")
 }
 
-export function agentPrompt(text: string): string {
-  return `[WeChat] ${text}`
+export function agentPrompt(text: string, sender?: string): string {
+  return `[WeChat${sender ? ` from ${sender}` : ""}] ${text}`
 }
 
 export interface AgentControl {
+  opening(firstPrompt: string): string
   current(firstPrompt?: string): Promise<{ readonly agent: WeixinAgentState; readonly created: boolean }>
   startNew(firstPrompt?: string): Promise<WeixinAgentState>
 }
@@ -36,10 +37,11 @@ export interface AgentControlDeps {
 
 export function createAgentControl(deps: AgentControlDeps): AgentControl {
   const cli = deps.cli ?? "rove"
+  const opening = (firstPrompt: string): string => `${agentBrief(cli)}\n\n${firstPrompt}`
 
   async function open(taskId: string, firstPrompt?: string): Promise<WeixinAgentState> {
     const previous = deps.read()
-    const prompt = firstPrompt ? `${agentBrief(cli)}\n\n${firstPrompt}` : agentBrief(cli)
+    const prompt = firstPrompt ? opening(firstPrompt) : agentBrief(cli)
     const { tab } = await deps.ops.newConversation(taskId, prompt)
     const kept = previous?.taskId === taskId ? previous.conversations : []
     const agent = {
@@ -90,6 +92,7 @@ export function createAgentControl(deps: AgentControlDeps): AgentControl {
   }
 
   return {
+    opening,
     async current(firstPrompt) {
       const { taskId, existing } = await resolveTask()
       if (existing) return { agent: existing, created: false }

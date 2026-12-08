@@ -1,18 +1,11 @@
-import {
-  IconBrandGithub,
-  IconBrandWechat,
-  IconCpu,
-  IconFeather,
-  IconPencil,
-  IconSparkles,
-  type Icon as TablerIcon,
-} from "@tabler/icons-react"
+import { IconCpu, IconPencil, IconSparkles } from "@tabler/icons-react"
 import { useEffect, useRef, useState } from "react"
 import type { TabRow, TaskRow } from "rove-bridge/protocol"
 import { BotAvatar } from "./bot-avatar.tsx"
 import { useBotRuntime } from "./bot-model.ts"
 import { BotWorkerRow, BotWorkingSection } from "./bot-working.tsx"
 import { botAction, botFaces, botPanelWorkers, botTab, loadBotFace, openAsks } from "./bots.ts"
+import { CONN_ICON } from "./connector-icon.ts"
 import { ConfirmDialog } from "./dialogs.tsx"
 import { GateAsks } from "./gate-asks.tsx"
 import { doing, headlessLive } from "./headless-live.ts"
@@ -65,11 +58,6 @@ interface Conn {
   readonly on: boolean
   readonly account?: string
   readonly agent?: string
-}
-const CONN_ICON: Record<Conn["id"], TablerIcon> = {
-  lark: IconFeather,
-  weixin: IconBrandWechat,
-  github: IconBrandGithub,
 }
 const FILES = ["SOUL.md", "MEMORY.md"] as const
 
