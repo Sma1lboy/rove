@@ -28,7 +28,6 @@ export function chartScale(values: readonly number[]): { min: number; max: numbe
   return { min, max, ticks }
 }
 
-/** Rows whose x label fits without touching its neighbours; the first and last stay, pulled inside the edges. */
 export function xLabels(n: number, width: number, label: number): { i: number; at: number }[] {
   if (n < 1 || width <= 0 || label <= 0) return []
   const at = (i: number): number => Math.max(label / 2, Math.min(width - label / 2, ((i + 0.5) / n) * width))
