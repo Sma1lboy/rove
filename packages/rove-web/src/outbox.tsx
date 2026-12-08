@@ -1,6 +1,7 @@
 import { IconClock } from "@tabler/icons-react"
 import { useEffect } from "react"
 import { flyFromComposer } from "./bot-hello.tsx"
+import { isBot } from "./bots.ts"
 import { BridgeRequestError } from "./bridge.ts"
 import { liveKey } from "./headless-live.ts"
 import { t } from "./i18n/index.ts"
@@ -10,6 +11,7 @@ import { createStore, useStore } from "./store.ts"
 import { draftKey, getDraft, setDraft } from "./term-drafts.ts"
 import { type Entry, splitImageRefs } from "./transcript-data.ts"
 import { ImageRef } from "./transcript-image.tsx"
+import { toast } from "./ui.ts"
 import { Button } from "./ui/button.tsx"
 import { QueueRows } from "./ui/chat-composer.tsx"
 import * as s from "./ui/transcript.ts"
@@ -66,6 +68,8 @@ export function sendError(err: unknown): string {
   const code = err instanceof BridgeRequestError ? err.code : undefined
   if (code === "UNKNOWN_OP") return t("layout.composerOldBridge")
   if (code === "AWAITING_PERMISSION") return t("layout.composerAtMenu")
+  if (code === "TAB_NOT_FOUND" || code === "ENGINE_NOT_RUNNING" || code === "NO_ENGINE_TAB")
+    return t("layout.composerNoEngine")
   return err instanceof Error ? err.message : String(err)
 }
 
@@ -97,7 +101,13 @@ export async function deliver(
   const fail = (failed: string) =>
     edit(key, (items) => items.map((item) => (item.id === id ? { ...item, failed } : item)))
   try {
-    const res = await model.client.request<SendReply>("tab.send", { taskId, tabId, prompt })
+    const ask = (tab: boolean) =>
+      model.client.request<SendReply>("tab.send", { taskId, ...(tab ? { tabId } : {}), prompt })
+    const cold = (err: unknown) =>
+      err instanceof BridgeRequestError &&
+      err.code === "TAB_NOT_FOUND" &&
+      isBot(model.tasks.get()?.tasks.find((row) => row.id === taskId))
+    const res = await ask(true).catch((err) => (cold(err) ? ask(false) : Promise.reject(err)))
     if (res.queued) edit(key, (items) => items.filter((item) => item.id !== id))
     else if (!res.delivered) fail(t("layout.composerNotSent", { reason: res.reason ?? "" }))
     return res
@@ -204,6 +214,10 @@ export function OutboxWaiting({ model, taskId, tabId }: { model: AppModel; taskI
         <span className="flex" role="img" aria-label={t("chatbar.waits")} title={t("chatbar.waits")}>
           <IconClock className={s.CHAT_QUEUE_ICON} aria-hidden="true" />
         </span>
+      }
+      nowLabel={t("chatbar.sendNow")}
+      onNow={() =>
+        void model.client.request("tab.interrupt", { taskId, tabId }).catch((err) => toast(sendError(err), "error"))
       }
       before={(item) => item.images.map((path) => <ImageRef key={path} model={model} path={path} tiny />)}
     />

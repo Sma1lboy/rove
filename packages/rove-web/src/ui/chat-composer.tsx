@@ -146,9 +146,11 @@ export function QueueRows<T extends { readonly id: string; readonly text: string
   removeLabel?: string
   onEdit?: (item: T) => void
   onRemove?: (item: T) => void
+  nowLabel?: string
+  onNow?: (item: T) => void
   before?: (item: T) => ReactNode
 }) {
-  const { onEdit, onRemove } = props
+  const { onEdit, onRemove, onNow } = props
   if (props.items.length === 0) return null
   return (
     <ul
@@ -158,13 +160,25 @@ export function QueueRows<T extends { readonly id: string; readonly text: string
       {props.items.map((item) => (
         <li
           key={item.id}
-          className={`flex min-h-8 min-w-0 items-center gap-1.5 rounded-sm bg-hover pl-2 font-sans text-meta text-muted ${onEdit && onRemove && !props.fixed?.(item) ? "" : "pr-2"}`}
+          className={`flex min-h-8 min-w-0 items-center gap-1.5 rounded-sm bg-hover pl-2 font-sans text-meta text-muted ${(onNow || (onEdit && onRemove)) && !props.fixed?.(item) ? "" : "pr-2"}`}
         >
           <span className="flex-none font-mono text-subtle">
             {typeof props.tag === "function" ? props.tag(item) : props.tag}
           </span>
           {props.before?.(item)}
           <span className="min-w-0 flex-auto truncate">{item.text}</span>
+          {onNow && !props.fixed?.(item) && (
+            <button
+              type="button"
+              className={chatTool()}
+              title={props.nowLabel}
+              aria-label={props.nowLabel}
+              data-tp-part="queue-send-now"
+              onClick={() => onNow(item)}
+            >
+              <IconArrowUp aria-hidden="true" />
+            </button>
+          )}
           {onEdit && onRemove && !props.fixed?.(item) && (
             <>
               <button
