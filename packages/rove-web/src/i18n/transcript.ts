@@ -1,6 +1,5 @@
 export const en = {
   transcript: {
-    you: "You",
     agent: "Agent",
     system: "System",
     rovePeer: "Message from {who}",
@@ -125,7 +124,6 @@ export const en = {
 
 export const zh: typeof en = {
   transcript: {
-    you: "你",
     agent: "智能体",
     system: "系统",
     rovePeer: "来自 {who} 的消息",

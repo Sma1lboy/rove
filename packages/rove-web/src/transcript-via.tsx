@@ -8,11 +8,18 @@ import * as s from "./ui/transcript.ts"
 export function ViaLabel({ via }: { via: MessageVia }) {
   const Icon = CONN_ICON[via.connector]
   return (
-    <span className={s.chatVia(via.owner)} data-tp-part="entry-via" data-owner={via.owner}>
-      <span className={s.CHAT_VIA_WHO}>
-        {via.owner ? t("transcript.you") : (via.sender ?? t("transcript.viaSomeone"))}
-      </span>
-      <span aria-hidden="true">·</span>
+    <span
+      className={s.CHAT_VIA}
+      data-tp-part="entry-via"
+      data-owner={via.owner}
+      data-align-skip="right-aligned: its left edge follows the text width"
+    >
+      {!via.owner && (
+        <>
+          <span className={s.CHAT_VIA_WHO}>{via.sender ?? t("transcript.viaSomeone")}</span>
+          <span aria-hidden="true">·</span>
+        </>
+      )}
       <Icon className={s.CHAT_VIA_ICON} aria-hidden="true" />
       {t(`transcript.cardVia.${via.connector}`)}
     </span>
