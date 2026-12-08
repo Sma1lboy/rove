@@ -124,6 +124,7 @@ export const CARD_UNIT = "ml-1.5 font-normal text-meta text-subtle"
 export const CARD_BODY = "h-56 min-w-0"
 export const CARD_NOTE = "m-0 mb-2 font-sans text-meta text-subtle last:mb-0"
 export const CHART_AXIS = "font-sans text-meta leading-none text-subtle tabular-nums whitespace-nowrap"
+export const CARD_TEXT = "m-0 text-body wrap-anywhere"
 export const CARD_FOOT = "flex min-w-0 flex-wrap items-center gap-2"
 export const CARD_FRAME =
   "block w-full border-none bg-transparent transition-[height] duration-150 motion-reduce:transition-none"

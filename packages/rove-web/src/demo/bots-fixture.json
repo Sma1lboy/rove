@@ -896,6 +896,41 @@
             }
           ]
         }
+      },
+      "B-MOMO": {
+        "source": "history",
+        "vendor": "claude",
+        "running": false,
+        "history": {
+          "totalMessages": 2,
+          "limited": false,
+          "messages": [
+            {
+              "role": "user",
+              "timestamp": {
+                "$ago_min": 141
+              },
+              "blocks": [
+                {
+                  "type": "text",
+                  "text": "附近有什么走路能到的咖啡店?"
+                }
+              ]
+            },
+            {
+              "role": "assistant",
+              "timestamp": {
+                "$ago_min": 140
+              },
+              "blocks": [
+                {
+                  "type": "text",
+                  "text": "要推荐附近的店,我得先知道你在哪。\n\n```rove-location\n{\"reason\": \"用来找你步行能到的咖啡店。\"}\n```"
+                }
+              ]
+            }
+          ]
+        }
       }
     },
     "queue.list": {

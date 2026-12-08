@@ -180,6 +180,18 @@ describe("chat cards", () => {
     expect(html("```rove-widget\n<p>hi</p>\n```")).toContain("no widget blocks")
   })
 
+  test("a location request is a card that asks, and reads as one line of text where it cannot be pressed", () => {
+    const block = '```rove-location\n{"reason": "To find coffee near you."}\n```'
+    const out = html(block)
+    expect(out).toContain('data-card="location"')
+    expect(out).toContain("To find coffee near you.")
+    expect(cardsAsText(block)).toMatch(
+      /^To find coffee near you\.\n\nSharing a location needs Rove's web page or app\./,
+    )
+    expect(cardsAsText(block, "去网页里允许")).toBe("To find coffee near you.\n\n去网页里允许")
+    expect(html("```rove-location\n[]\n```")).toContain("<pre")
+  })
+
   test("the scale always includes zero and lands on round steps", () => {
     expect(chartScale([3, 1024])).toEqual({ min: 0, max: 1500, ticks: [0, 500, 1000, 1500] })
     expect(chartScale([-4, 9]).min).toBe(-5)

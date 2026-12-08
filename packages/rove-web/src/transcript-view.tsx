@@ -1,9 +1,9 @@
 import { IconArrowBackUp, IconCopy } from "@tabler/icons-react"
-import { Fragment, type ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
+import { type ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
 import { BotHello, flyFromComposer } from "./bot-hello.tsx"
 import { botHidden, isBot } from "./bots.ts"
-import { CardHostFor } from "./cards/card-host.tsx"
+import { CardHostFor, CardOpen } from "./cards/card-host.tsx"
 import { replyQuote } from "./chat-picker.ts"
 import { ReplyMarkdown, typedFrom } from "./decode-text.tsx"
 import { t, useLocale } from "./i18n/index.ts"
@@ -373,8 +373,9 @@ export function TranscriptView({
         () => toast(t("menu.copyFailed"), "error"),
       )
     const day = isBot(task)
+    const lastUser = settled.map((entry) => entry.role).lastIndexOf("user")
     return settled.map((entry, i) => (
-      <Fragment key={entry.index}>
+      <CardOpen.Provider key={entry.index} value={i > lastUser}>
         {day && dayBreak(settled[i - 1], entry) && <p className={s.CHAT_DAY}>{dayLabel(entry.at, locale)}</p>}
         <EntryView
           model={model}
@@ -390,7 +391,7 @@ export function TranscriptView({
           onCopy={() => copy(entry)}
           onQuote={draft ? () => quote(entry) : undefined}
         />
-      </Fragment>
+      </CardOpen.Provider>
     ))
   }, [settled, model, failed, outputs, toolImages, ended, live, thinking, show, flash, locale, draft, task])
 
