@@ -25,7 +25,7 @@ import {
   untaggedChangesets,
 } from "./pre-pr-checks.mjs"
 import { buildRoveFastTestJob } from "./pre-pr-rove-tests.mjs"
-import { WINDOWS_HARNESS, buildHeavyJobs, createPool, pool } from "./pre-pr-suites.mjs"
+import { WINDOWS_HARNESS, buildHeavyJobs, createPool, pool, webAlignJobs } from "./pre-pr-suites.mjs"
 import { runTypecheck } from "./pre-pr-typecheck.mjs"
 import { cacheSummary, watchPrePr } from "./pre-pr-watch.mjs"
 import { wslDistro, wslScript } from "./pre-pr-wsl.mjs"
@@ -449,6 +449,7 @@ async function main() {
     return errors.length === 0
   })
   if (!opts.quick) {
+    for (const j of webAlignJobs(touched, job, bun, HARNESS)) p.add(j)
     if (touched.some((f) => /\.(tsx?|jsx?|mjs)$/.test(f))) {
       p.add(
         job("file-size-cap", [

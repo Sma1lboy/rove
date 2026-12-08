@@ -93,6 +93,7 @@ function TaskPanel({ model, task, narrow }: { model: AppModel; task: TaskRow; na
           key={col.kind}
           className={SIDE_COLUMN}
           data-kind={col.kind}
+          data-align-scope=""
           style={{ gridColumn: 2 * kinds.indexOf(col.kind) + 1 }}
         >
           <ColumnHead taskId={task.id} column={col} narrow={narrow} />

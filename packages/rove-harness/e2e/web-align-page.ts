@@ -1,0 +1,256 @@
+export interface AlignBox {
+  readonly what: string
+  readonly x: number
+  readonly y: number
+  readonly w: number
+  readonly h: number
+}
+export interface AlignFinding {
+  readonly rule: "left" | "right" | "center" | "height" | "gap" | "title" | "rows" | "line"
+  readonly region: string
+  readonly delta: number
+  readonly a: AlignBox
+  readonly b: AlignBox
+}
+
+export function measureAlignment({ min, max, wide }: { min: number; max: number; wide: number }): AlignFinding[] {
+  interface Mark {
+    readonly el: Element
+    readonly kind: "text" | "icon" | "control"
+    readonly left: number
+    readonly right: number
+    readonly top: number
+    readonly bottom: number
+    readonly region: Element
+    readonly centered: boolean
+  }
+  const vw = innerWidth
+  const vh = innerHeight
+  const REGION =
+    "[role=dialog],[role=menu],[role=listbox],[role=tablist],aside,nav,main,header,footer,form,section,[data-align-region]"
+  const near = (d: number) => Math.abs(d) > min && Math.abs(d) <= max
+  const short = (s: string) => s.replace(/\s+/g, " ").trim().slice(0, 28)
+  const name = (el: Element): string => {
+    const label = el.getAttribute("aria-label") ?? el.textContent ?? ""
+    const cls = (el.getAttribute("class") ?? "").split(/\s+/).slice(0, 6).join(".")
+    return `<${el.tagName.toLowerCase()}${cls ? `.${cls}` : ""}> "${short(label)}"`
+  }
+  const regionOf = (el: Element): Element => {
+    for (let p = el.parentElement; p; p = p.parentElement) {
+      if (p.matches(REGION)) return p
+      const o = getComputedStyle(p).overflowY
+      if (o === "auto" || o === "scroll") return p
+    }
+    return document.body
+  }
+  const isCentered = (el: Element): boolean => {
+    for (let p: Element | null = el, n = 0; p && n < 4; p = p.parentElement, n++) {
+      const s = getComputedStyle(p)
+      if (s.textAlign === "center" || s.textAlign === "right" || s.textAlign === "end") return true
+      if (/center|end|around|evenly/.test(s.justifyContent) && s.display.includes("flex")) return true
+      if (s.marginLeft === "auto" || (s.position === "absolute" && s.left === "auto")) return true
+    }
+    return false
+  }
+  const onTop = (el: Element, r: { left: number; right: number; top: number; bottom: number }): boolean => {
+    const hit = document.elementFromPoint((r.left + r.right) / 2, (r.top + r.bottom) / 2)
+    return !!hit && (hit === el || el.contains(hit) || hit.contains(el))
+  }
+  const inView = (r: { left: number; right: number; top: number; bottom: number }) =>
+    r.right - r.left > 1 && r.bottom - r.top > 1 && r.left >= 0 && r.right <= vw && r.top >= 0 && r.bottom <= vh
+  const skip = (el: Element) => !!el.closest("[data-align-skip],.xterm,canvas,pre,code,[aria-hidden=true]:not(svg)")
+
+  const nudged = (el: Element) => {
+    const s = getComputedStyle(el)
+    return s.transform !== "none" || s.translate !== "none" || s.alignSelf !== "auto"
+  }
+
+  const painted = (c: string) => !/transparent|, 0\)|\/ 0\)/.test(c)
+  const marks: Mark[] = []
+  const slot = (el: Element): Element => {
+    for (let p = el.parentElement, n = 0; p && n < 3; p = p.parentElement, n++) {
+      const s = getComputedStyle(p)
+      if (p.getBoundingClientRect().width > 24) break
+      if (/center/.test(s.justifyContent) || /center/.test(s.placeItems)) return p
+    }
+    return el
+  }
+  const add = (el: Element, kind: Mark["kind"], own: DOMRect) => {
+    const held = kind === "icon" ? slot(el) : el
+    const r = held === el ? own : held.getBoundingClientRect()
+    if (!inView(r) || skip(el) || !el.checkVisibility({ opacityProperty: true, visibilityProperty: true })) return
+    if (!onTop(el, r)) return
+    marks.push({
+      el,
+      kind,
+      left: r.left,
+      right: r.right,
+      top: r.top,
+      bottom: r.bottom,
+      region: regionOf(el),
+      centered: isCentered(held === el ? el : (held.parentElement ?? held)),
+    })
+  }
+  const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT)
+  const range = document.createRange()
+  for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+    if (!n.textContent?.trim() || !n.parentElement || n.parentElement.closest("svg")) continue
+    range.selectNodeContents(n)
+    const first = [...range.getClientRects()].find((r) => r.width > 1)
+    if (first) add(n.parentElement, "text", first)
+  }
+  for (const el of document.querySelectorAll("svg,img")) {
+    if (!el.parentElement?.closest("svg")) add(el, "icon", el.getBoundingClientRect())
+  }
+  for (const el of document.querySelectorAll("span,i,div")) {
+    if (el.childElementCount || el.textContent?.trim()) continue
+    if (getComputedStyle(el).position === "absolute") continue
+    const r = el.getBoundingClientRect()
+    if (r.width <= 24 && r.height <= 24 && r.width >= 2 && painted(getComputedStyle(el).backgroundColor)) add(el, "icon", r)
+  }
+  const controls = [...document.querySelectorAll("button,input,select,textarea,[role=button],[role=tab]")]
+  for (const el of controls) add(el, "control", el.getBoundingClientRect())
+
+  const out: AlignFinding[] = []
+  const box = (m: Mark | Element): AlignBox => {
+    const el = m instanceof Element ? m : m.el
+    const r = m instanceof Element ? m.getBoundingClientRect() : m
+    return { what: name(el), x: r.left, y: r.top, w: r.right - r.left, h: r.bottom - r.top }
+  }
+  const sameRow = (a: Mark, b: Mark) =>
+    Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 0.5 * Math.min(a.bottom - a.top, b.bottom - b.top)
+  const leaf = marks.filter((m) => m.kind !== "control")
+  const within = (root: Element) => leaf.filter((m) => root.contains(m.el))
+  const byRegion = new Map<Element, Mark[]>()
+  for (const m of leaf) byRegion.set(m.region, [...(byRegion.get(m.region) ?? []), m])
+
+  const edges = (rule: "left" | "right", region: Element, list: Mark[]) => {
+    const seen = new Map<number, Mark>()
+    for (const m of list) {
+      const v = Math.round((rule === "left" ? m.left : m.right) * 4) / 4
+      if (!seen.has(v)) seen.set(v, m)
+    }
+    const values = [...seen.keys()].sort((x, y) => x - y)
+    for (let i = 1; i < values.length; i++) {
+      const [lo, hi] = [values[i - 1]!, values[i]!]
+      if (near(hi - lo))
+        out.push({ rule, region: name(region), delta: hi - lo, a: box(seen.get(lo)!), b: box(seen.get(hi)!) })
+    }
+  }
+  for (const [region, list] of byRegion) {
+    const leaders = list.filter((m) => !m.centered && !list.some((o) => o !== m && o.right <= m.left + 0.5 && sameRow(o, m)))
+    const firstText = list.filter(
+      (m) =>
+        m.kind === "text" &&
+        !m.centered &&
+        !list.some((o) => o !== m && o.kind === "text" && o.right <= m.left + 0.5 && sameRow(o, m)),
+    )
+    const trailers = list.filter(
+      (m) => m.kind === "icon" && !list.some((o) => o !== m && o.left >= m.right - 0.5 && sameRow(o, m)),
+    )
+    edges("left", region, leaders)
+    edges("left", region, firstText)
+    edges("right", region, trailers)
+  }
+
+  for (const row of document.querySelectorAll("*")) {
+    const s = getComputedStyle(row)
+    if (!s.display.includes("flex") || skip(row)) continue
+    const kids = [...row.children].filter((k) => {
+      const r = k.getBoundingClientRect()
+      const shown = k.checkVisibility({ opacityProperty: true, visibilityProperty: true })
+      return shown && inView(r) && getComputedStyle(k).position !== "absolute" && onTop(k, r)
+    })
+    if (kids.length < 2) continue
+    const rects = kids.map((k) => k.getBoundingClientRect())
+    const region = name(row)
+    if (s.flexDirection.startsWith("row")) {
+      for (let i = 1; i < kids.length; i++) {
+        const [p, q] = [rects[i - 1]!, rects[i]!]
+        if (q.left < p.right - 0.5) continue
+        const dc = (q.top + q.bottom) / 2 - (p.top + p.bottom) / 2
+        if (near(dc) && s.alignItems === "center" && !nudged(kids[i - 1]!) && !nudged(kids[i]!))
+          out.push({ rule: "center", region, delta: dc, a: box(kids[i - 1]!), b: box(kids[i]!) })
+        if (!within(kids[i - 1]!).length || !within(kids[i]!).length) continue
+        const both = kids[i - 1]!.matches("button,[role=button],input,select") && kids[i]!.matches("button,[role=button],input,select")
+        if (both && near(q.height - p.height))
+          out.push({ rule: "height", region, delta: q.height - p.height, a: box(kids[i - 1]!), b: box(kids[i]!) })
+      }
+    }
+    if (kids.length < 3) continue
+    const column = s.flexDirection.startsWith("column")
+    if (kids.some((k) => /\bm[trblxy]-auto\b/.test(k.getAttribute("class") ?? ""))) continue
+    const gaps = rects.slice(1).map((r, i) => (column ? r.top - rects[i]!.bottom : r.left - rects[i]!.right))
+    for (let i = 1; i < gaps.length; i++) {
+      if (gaps[i]! < -0.5 || gaps[i - 1]! < -0.5 || !near(gaps[i]! - gaps[i - 1]!)) continue
+      if (kids[i]!.tagName !== kids[i + 1]!.tagName || kids[i]!.tagName !== kids[i - 1]!.tagName) continue
+      out.push({ rule: "gap", region, delta: gaps[i]! - gaps[i - 1]!, a: box(kids[i]!), b: box(kids[i + 1]!) })
+    }
+  }
+  const lead = (list: Mark[], kind?: Mark["kind"]) => {
+    const pool = list.filter((m) => !m.centered && (!kind || m.kind === kind))
+    return pool.length ? pool.reduce((lo, m) => (m.left < lo.left ? m : lo)) : null
+  }
+  const boxed = (el: Element) => {
+    const s = getComputedStyle(el)
+    return painted(s.backgroundColor) || (Number.parseFloat(s.borderLeftWidth) > 0 && painted(s.borderLeftColor))
+  }
+  const lines = (m: Mark, root: Element): number[] => {
+    const xs = [m.left]
+    for (let p: Element | null = m.el; p && p !== root; p = p.parentElement)
+      if (boxed(p)) xs.push(p.getBoundingClientRect().left)
+    return xs
+  }
+  const apart = (a: Mark, b: Mark, root: Element): number => {
+    let best = Number.POSITIVE_INFINITY
+    for (const x of lines(a, root)) for (const y of lines(b, root)) if (Math.abs(y - x) < Math.abs(best)) best = y - x
+    return best
+  }
+  const off = (d: number) => Math.abs(d) > min && Math.abs(d) <= wide
+  for (const parent of document.querySelectorAll("*")) {
+    if (skip(parent) || parent.closest("svg")) continue
+    const kids = [...parent.children].filter((k) => {
+      const r = k.getBoundingClientRect()
+      return inView(r) && getComputedStyle(k).position !== "absolute"
+    })
+    if (kids.length < 2 || parent.matches("details,ul,ol")) continue
+    const rects = kids.map((k) => k.getBoundingClientRect())
+    if (rects.some((r, i) => i > 0 && r.top < rects[i - 1]!.bottom - 0.5)) continue
+    const lists = kids.map(within)
+    const region = name(parent)
+    const first = lists[0]!
+    const headed = first.length === 1 && first[0]!.kind === "text" && !first[0]!.centered && rects[0]!.height <= 40
+    if (headed) {
+      const body = lead(lists[1]!)
+      const d = body ? apart(first[0]!, body, parent) : 0
+      if (body && off(d)) out.push({ rule: "title", region, delta: d, a: box(first[0]!), b: box(body) })
+    }
+    for (let i = headed ? 2 : 1; i < kids.length; i++) {
+      if (rects[i]!.height > 72 || rects[i - 1]!.height > 72) continue
+      const ds = ([undefined, "text"] as const).map((kind) => {
+        const [p, q] = [lead(lists[i - 1]!, kind), lead(lists[i]!, kind)]
+        return p && q ? { d: apart(p, q, parent), p, q } : null
+      })
+      const bad = ds.find((x) => x && off(x.d))
+      if (bad && !ds.some((x) => x && Math.abs(x.d) <= min))
+        out.push({ rule: "rows", region, delta: bad.d, a: box(bad.p), b: box(bad.q) })
+    }
+  }
+  const declared = new Map<string, Element[]>()
+  for (const el of document.querySelectorAll("[data-align-left]")) {
+    const r = el.getBoundingClientRect()
+    if (!inView(r) || !onTop(el, r)) continue
+    const scope = el.closest("[data-align-scope]") ?? document.body
+    const scopes = [...document.querySelectorAll("[data-align-scope]")]
+    const key = `${scopes.indexOf(scope)}:${el.getAttribute("data-align-left")}`
+    declared.set(key, [...(declared.get(key) ?? []), el])
+  }
+  const inner = (el: Element) => el.getBoundingClientRect().left + Number.parseFloat(getComputedStyle(el).paddingLeft)
+  for (const [key, els] of declared) {
+    for (const el of els.slice(1)) {
+      const d = inner(el) - inner(els[0]!)
+      if (Math.abs(d) > min) out.push({ rule: "line", region: key, delta: d, a: box(els[0]!), b: box(el) })
+    }
+  }
+  return out
+}

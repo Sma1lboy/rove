@@ -1,5 +1,7 @@
-export const CTX = "scrollbar-none flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-3.5 py-3"
-export const CTX_EMPTY = "m-0 p-3 font-mono text-meta text-muted"
+import { PANEL_GUTTER } from "./panel.ts"
+
+export const CTX = `scrollbar-none flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto ${PANEL_GUTTER} py-3`
+export const CTX_EMPTY = `m-0 ${PANEL_GUTTER} py-3 font-mono text-meta text-muted`
 export const CTX_HEAD = "flex items-baseline justify-between gap-3 font-sans text-meta tabular-nums"
 export const CTX_HEAD_USED = "text-display font-semibold text-ink"
 export const CTX_BAR = "flex h-2.5 w-full gap-0.5 overflow-hidden rounded-full bg-inset"

@@ -123,3 +123,10 @@ export function buildHeavyJobs({ root, touched, manifests, job, bun, harnessJob,
     )
   return jobs
 }
+
+export function webAlignJobs(touched, job, bun, harness) {
+  if (!touched.some((f) => f.startsWith("packages/rove-web/src/") || f.includes("e2e/web-align"))) return []
+  return [
+    job("web alignment", [bun(["x", "playwright", "install", "chromium"], harness), bun(["e2e/web-align.ts"], harness)]),
+  ]
+}

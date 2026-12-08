@@ -1,3 +1,5 @@
+const CHAT_INDENT = "pl-5.5"
+
 export const CHAT = "group/chat relative flex min-h-0 min-w-0 flex-1 flex-col font-sans text-body"
 export const CHAT_BAR = "flex flex-none flex-wrap items-center gap-x-3 gap-y-1 px-3 pb-1.5 font-mono text-meta"
 export const CHAT_THREAD = "min-h-0 flex-1 select-text overflow-x-hidden overflow-y-auto px-3 pb-3"
@@ -67,7 +69,7 @@ export const chatCompactionClass = (o: { flash: boolean }): string =>
 export const CHAT_COMPACTION_TEXT = "min-w-0 truncate"
 export const CHAT_COMPACTION_WHEN = "flex-none whitespace-nowrap text-subtle"
 
-export const CHAT_FOLD_BODY = "pl-5.5"
+export const CHAT_FOLD_BODY = CHAT_INDENT
 
 export const CHAT_IMAGE_OPEN =
   "cursor-zoom-in rounded-sm p-0 transition-transform duration-120 ease-out active:scale-97 motion-reduce:transition-none motion-reduce:active:scale-none"
@@ -98,7 +100,7 @@ export const CHAT_IMAGE_LARGE_FAILED =
 export const MD = "leading-[1.5] select-text wrap-anywhere"
 export const MD_P = "m-0 mb-2 whitespace-pre-wrap last:mb-0"
 export const MD_H = "m-0 mt-3 mb-1.5 font-semibold first:mt-0"
-export const MD_LIST = "m-0 mb-2 flex flex-col gap-0.5 pl-5 last:mb-0"
+export const MD_LIST = `m-0 mb-2 flex flex-col gap-0.5 ${CHAT_INDENT} last:mb-0`
 export const MD_QUOTE = "m-0 mb-2 border-l-2 border-line pl-2.5 whitespace-pre-wrap text-muted last:mb-0"
 export const MD_PRE =
   "m-0 mb-2 overflow-x-auto rounded-sm border-hairline border-line bg-inset px-2.5 py-2 font-mono text-meta leading-[1.45] last:mb-0 supports-[selector(::-webkit-scrollbar)]:overflow-x-scroll supports-[selector(::-webkit-scrollbar)]:pt-2.5 supports-[selector(::-webkit-scrollbar)]:pb-0"

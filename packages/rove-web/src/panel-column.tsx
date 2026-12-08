@@ -113,7 +113,7 @@ export function ColumnHead({ taskId, column, narrow }: { taskId: string; column:
   const { text, hint } = title(column)
   const head = (
     <div className={sideHeadClass(narrow)}>
-      <span className={COLUMN_TITLE} title={hint}>
+      <span className={COLUMN_TITLE} title={hint} data-align-left="panel">
         {text}
       </span>
       <WindowButtons taskId={taskId} kind={column.kind} expand={!narrow} />

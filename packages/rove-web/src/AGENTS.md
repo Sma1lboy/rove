@@ -32,4 +32,23 @@ When adding or changing anything in the chat transcript or composer, pick from t
 | Consecutive activity / in-turn row spacing (tools, folds, notices, thinking, unsent alert) | `CHAT_ROW_STEP` (`mt-0.5 first:mt-0`), `CHAT_ROW_AFTER_SAID` (`mt-1.5`), `CHAT_UNSENT`; body indent `CHAT_FOLD_BODY` (`pl-5.5`) | `packages/rove-web/src/ui/transcript.ts` |
 | Buttons & composer controls | `Button`, `ChatBar`, `ChatChip`, `SendOrStop`, `ContextRing`, `PickerMenu`, `QueueRows`, `JumpToLatest`, `TermComposerBar` | `packages/rove-web/src/ui/button.tsx`, `packages/rove-web/src/ui/chat-composer.tsx`, `packages/rove-web/src/ui/term-composer.tsx` |
 
+## Alignment
+
+`bun run web:align` opens the demo (`demo.html?bots`) in Chromium at 1440 and 390 wide and fails when two things that read as one line, one size or one rhythm differ by more than 0.5px: row and section-title left edges, trailing icons, heights of controls in one bar, gaps between siblings. `pre-pr` runs it for any change under `packages/rove-web/src/`. `bun run web:align -- --audit` adds 1280, 760, 320 and dark, and loosens the limits to list candidates without failing.
+
+- A failure names the two elements and writes `<view>.marked.png` with both outlined. Fix it by making both use the same `src/ui` primitive or token, not by nudging one number. Do not add to `KNOWN_ON_MAIN_ONLY_SHRINKS` in `packages/rove-harness/e2e/web-align.ts`; that list only shrinks.
+- Things that must start on one vertical line but sit too far apart in the tree for the check to pair them: put `data-align-left="<name>"` on each and `data-align-scope` on their common container. Side panels do this (`"panel"`: column title and view body, both on `PANEL_GUTTER`).
+- A new surface, row kind or state goes into the demo fixture (`packages/rove-web/src/demo/`) and, when it needs a click to reach, into `SCENES` in `web-align.ts`. What the demo cannot show, the check cannot guard.
+- Legitimate exception (art, a terminal, free-form content): `data-align-skip` on the container, with the reason in a comment.
+
+| Need | Use | File |
+| --- | --- | --- |
+| Side-panel column title and view body | `PANEL_GUTTER` | `packages/rove-web/src/ui/panel.ts` |
+| Number + title + second line list row (issues, PRs to review) | `pgIssueClass`, `PG_ISSUE_NUM`, `PG_ISSUE_LINE`, `PG_ISSUE_SUB` (one grid; the second line starts under the title) | `packages/rove-web/src/ui/page.ts` |
+| Indent under a transcript row lead (fold bodies, markdown lists) | `CHAT_FOLD_BODY`, `MD_LIST` (both `pl-5.5`) | `packages/rove-web/src/ui/transcript.ts` |
+
+## Evidence for a UI change
+
+Attach a screenshot of the whole page at desktop and phone width, not a crop of the element you changed: a crop cannot show that the thing next to it moved. `bun run web:align` leaves full-page shots of every view in `.scratch/web-align/`.
+
 If an exception to `scripts/web-ui-gate.mjs` is genuinely unavoidable, mark the line with `ui-ok: <reason>`.

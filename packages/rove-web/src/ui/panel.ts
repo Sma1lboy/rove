@@ -23,7 +23,8 @@ export const SIDE_COLUMN = "side-col row-1 flex min-h-0 min-w-0 flex-col"
 export const sideHeadClass = (narrow: boolean): string =>
   `side-head flex min-h-6.5 min-w-0 wide:min-h-8 rail-folded:panel-expanded:in-[.side-col:first-child]:pl-[calc(--spacing(23)+var(--shell-inset-left,0px))] wide:in-[.side-col:last-of-type]:pr-[var(--shell-inset-right,0px)] items-center gap-0.5 pb-1.5 font-mono text-meta normal-nums ${narrow ? "px-2 pt-0" : "narrow:px-2 narrow:pt-0"}`
 
-export const COLUMN_TITLE = "min-w-0 flex-1 truncate px-2 text-ink"
+export const PANEL_GUTTER = "px-2"
+export const COLUMN_TITLE = `min-w-0 flex-1 truncate ${PANEL_GUTTER} text-ink`
 
 export const PTABS_BOX = "flex min-w-0 flex-1 items-center gap-0.5"
 
@@ -55,7 +56,7 @@ export const SIDE_EMPTY_LIST = "flex w-[36ch] max-w-full flex-col text-left text
 export const BROWSER = "flex min-h-0 flex-1 flex-col gap-1.5"
 export const BROWSER_BAR = "flex items-center gap-0.5 [&_svg]:flex-none"
 export const BROWSER_URL =
-  "mx-0.5 min-w-0 flex-1 rounded-sm border-none bg-inset px-2 py-1 text-ink [font-size:var(--fs-meta)] focus:bg-hover focus:outline-none aria-invalid:text-muted"
+  "mx-0.5 min-w-0 flex-1 self-stretch rounded-sm border-none bg-inset px-2 py-1 text-ink [font-size:var(--fs-meta)] focus:bg-hover focus:outline-none aria-invalid:text-muted"
 export const BROWSER_FRAME = "min-w-0 flex-1 rounded-sm border-none bg-paper"
 export const BROWSER_STAGE = "relative flex min-h-0 min-w-0 flex-1"
 export const ANNOTATE_LAYER =
