@@ -1,10 +1,20 @@
 import { mkdtempSync, rmSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
+import { invokeVerb } from "@sma1lboy/rove-api/cli/api-cmd.ts"
+import { resetVerifiedSelfSession, verifiedSelfSession } from "@sma1lboy/rove-api/cli/api/dispatcher.ts"
 import { botCheckinScript, botCommand, ensureBotSession } from "@sma1lboy/rove-core/bots/session.ts"
-import { BOT_CHECKIN_SCHEDULE, BOT_CONNECTOR, botHome, createBot, getBot } from "@sma1lboy/rove-core/bots/store.ts"
+import {
+  BOT_CHECKIN_SCHEDULE,
+  BOT_CONNECTOR,
+  botHome,
+  createBot,
+  getBot,
+  updateBot,
+} from "@sma1lboy/rove-core/bots/store.ts"
 import type { DaemonRpc } from "@sma1lboy/rove-core/client/daemon-session.ts"
 import { afterEach, beforeEach, describe, expect, it } from "vitest"
+import { FakeClient, expectApiError, stubRuntime } from "./api-handler-fixtures.ts"
 
 let home: string
 let before: string | undefined
@@ -21,7 +31,7 @@ afterEach(() => {
   rmSync(home, { recursive: true, force: true })
 })
 
-function daemon(tasks: { id: string; command?: string; vendor?: string }[]) {
+function daemon(tasks: { id: string; title?: string; command?: string; vendor?: string }[]) {
   const calls: [string, unknown][] = []
   const client = {
     request: async (name: string, payload?: unknown) => {
@@ -56,10 +66,10 @@ describe("ensureBotSession", () => {
 
   it("keeps a live session and replaces a deleted one, and sets up the check-in once", async () => {
     createBot({ name: "Butler" })
-    const live = daemon([{ id: "T-old", command: botCommand("claude"), vendor: "claude" }])
+    const live = daemon([{ id: "T-old", title: "Butler", command: botCommand("claude"), vendor: "claude" }])
     expect(await ensureBotSession(live.client, { ...getBot("butler")!, taskId: "T-old" })).toBe("T-old")
     expect(live.calls.map(([name]) => name)).toEqual(["task.list", "automation.create"])
-    const stale = daemon([{ id: "T-old", command: "rove _claude-sdk", vendor: "claude-sdk" }])
+    const stale = daemon([{ id: "T-old", title: "Butler", command: "rove _claude-sdk", vendor: "claude-sdk" }])
     expect(await ensureBotSession(stale.client, { ...getBot("butler")!, taskId: "T-old" })).toBe("T-old")
     expect(stale.calls.map(([name]) => name)).toEqual(["task.list", "task.setCommand", "automation.update"])
     const gone = daemon([])
@@ -69,5 +79,66 @@ describe("ensureBotSession", () => {
       { id: "A1", script: botCheckinScript("T-new"), tag: "bot" },
     ])
     expect(gone.calls.map(([name]) => name)).not.toContain("automation.create")
+  })
+
+  it("puts the bot's name back on a session whose title drifted from it", async () => {
+    createBot({ name: "Butler" })
+    const { client, calls } = daemon([
+      { id: "T-old", title: "Sorting the inbox", command: botCommand("claude"), vendor: "claude" },
+    ])
+    await ensureBotSession(client, { ...getBot("butler")!, taskId: "T-old" })
+    expect(calls).toContainEqual(["task.rename", { taskId: "T-old", title: "Butler" }])
+  })
+})
+
+describe("update --title on a bot's session", () => {
+  const tasks = { "task.list": () => ({ tasks: [{ id: "T-BOT" }] }), "task.rename": () => ({}), "task.pin": () => ({}) }
+
+  async function runAs(taskId: string | null, argv: string[]) {
+    resetVerifiedSelfSession()
+    if (taskId)
+      await verifiedSelfSession(
+        { ROVE_TASK_ID: taskId, ROVE_TAB_ID: "tab-1" },
+        {
+          sessions: async () => [{ key: `${taskId}::tab-1`, pid: 100, alive: true }],
+          ps: async () => "  100     1 rove headless claude\n  500   100 bun rove api update",
+          pid: 500,
+        },
+      )
+    else await verifiedSelfSession({})
+    const client = new FakeClient(tasks)
+    try {
+      return { client, out: await invokeVerb("update", argv, { client, runtime: stubRuntime() }) }
+    } finally {
+      resetVerifiedSelfSession()
+    }
+  }
+
+  beforeEach(() => {
+    createBot({ name: "Butler" })
+    updateBot("butler", { taskId: "T-BOT" })
+  })
+
+  it("is refused from the bot's own session, with or without --task-id, and writes nothing", async () => {
+    for (const argv of [
+      ["--title", "Sorting the inbox", "--pinned", "false"],
+      ["--task-id", "T-BOT", "--title", "Sorting the inbox"],
+    ]) {
+      await expectApiError(() => runAs("T-BOT", argv), "BOT_RENAME_REFUSED", /the bot "Butler"/)
+    }
+    expect(getBot("butler")?.name).toBe("Butler")
+  })
+
+  it("still lets the bot change its other fields", async () => {
+    const { client } = await runAs("T-BOT", ["--pinned", "true"])
+    expect(client.requests.map((r) => r.name)).toContain("task.pin")
+  })
+
+  it("renames the bot when the owner or another session runs it", async () => {
+    await runAs(null, ["--task-id", "T-BOT", "--title", "Jeeves"])
+    expect(getBot("butler")?.name).toBe("Jeeves")
+    const { client } = await runAs("T-OTHER", ["--task-id", "T-BOT", "--title", "Wooster"])
+    expect(getBot("butler")?.name).toBe("Wooster")
+    expect(client.requests).toContainEqual({ name: "task.rename", payload: { taskId: "T-BOT", title: "Wooster" } })
   })
 })

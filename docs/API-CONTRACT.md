@@ -129,6 +129,7 @@ How `rove api` formats JSON responses, sets exit codes, and reports structured e
 | `TERMINAL_NOT_FOUND` | `theme-import` found no readable terminal config |
 | `THEME_EXISTS` | User theme already exists (pass `--force`) |
 | `BAD_THEME` | Theme name or schema invalid |
+| `BOT_RENAME_REFUSED` | `update --title` run by a bot on its own session: a bot's title is its name and only the owner changes it. Nothing is written; drop `--title` |
 | `BAD_BOT` | `bot-create`: empty name, bad or taken id, a `--soul-file` that cannot be read or is over 8000 characters, a bad `--look`, or an engine that cannot run without its terminal screen |
 | `BOT_NEEDS_OWNER_OK` | `bot-create` from a bot's own session: no `--gate`, or the gate is not one that bot raised and the owner answered `create` in the app, or it already made a bot |
 | `BAD_BOT_PACKAGE` | `bot-create --from` / `bot install`: the package is not https or a local path, is too large, or is not valid bot JSON |
