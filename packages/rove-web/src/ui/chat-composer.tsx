@@ -1,7 +1,8 @@
 import { IconArrowDown, IconArrowUp, IconAt, IconPencil, IconPlayerStopFilled, IconX } from "@tabler/icons-react"
 import type { ReactNode } from "react"
 
-export const CHAT_BAR = "@container/chatbar flex min-w-0 basis-full items-center gap-0.5 px-1 pb-1"
+const BAR_INSET = "px-1"
+export const CHAT_BAR = `@container/chatbar flex min-w-0 basis-full items-center gap-0.5 ${BAR_INSET} pb-1`
 export const CHAT_BAR_START = "flex min-w-8 flex-1 items-center gap-0.5 empty:min-w-0"
 export const CHAT_BAR_END = "flex min-w-0 flex-initial items-center gap-0.5"
 const TOOL =
@@ -159,7 +160,7 @@ export function QueueRows<T extends { readonly id: string; readonly text: string
   if (props.items.length === 0) return null
   return (
     <ul
-      className="m-0 flex min-w-0 max-w-full basis-full list-none flex-col gap-0.5 px-1.5 pt-1.5 pb-0"
+      className={`m-0 flex min-w-0 max-w-full basis-full list-none flex-col gap-0.5 ${BAR_INSET} pt-1 pb-0`}
       data-tp-part="composer-queue"
     >
       {props.items.map((item) => (
