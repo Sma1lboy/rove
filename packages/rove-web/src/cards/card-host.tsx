@@ -1,0 +1,55 @@
+import type { DraftVia } from "@sma1lboy/rove-core/cards/cards.ts"
+import { type ReactNode, createContext, useContext, useEffect, useMemo, useState } from "react"
+import type { TaskRow } from "rove-bridge/protocol"
+import { botFaces, botTab, isBot } from "../bots.ts"
+import type { Probe } from "../connectors-github.ts"
+import type { AppModel } from "../model.ts"
+import { deliver } from "../outbox.tsx"
+import { requestRemembered } from "../remembered.ts"
+import { useStore } from "../store.ts"
+
+export interface CardHost {
+  readonly send: (text: string) => Promise<unknown>
+  readonly connected: (via: DraftVia) => boolean
+}
+
+const Host = createContext<CardHost | null>(null)
+
+export const useCardHost = (): CardHost | null => useContext(Host)
+
+export function CardHostFor({ model, task, children }: { model: AppModel; task: TaskRow; children: ReactNode }) {
+  const bot = isBot(task)
+  const off = useStore(botFaces)[task.id]?.off
+  const [on, setOn] = useState<readonly string[]>([])
+  useEffect(() => {
+    if (!bot) return
+    let live = true
+    void Promise.all([
+      requestRemembered<{ connectors: readonly { id: string; connected: boolean }[] }>(
+        model.client,
+        "connectors.chat",
+      ).then(
+        (reply) => reply.connectors.filter((row) => row.connected).map((row) => row.id),
+        () => [],
+      ),
+      requestRemembered<Probe>(model.client, "github.status", {}).then(
+        (probe) => (probe.status?.account ? ["github"] : []),
+        () => [],
+      ),
+    ]).then((lists) => live && setOn(lists.flat()))
+    return () => {
+      live = false
+    }
+  }, [bot, model])
+  const host = useMemo<CardHost | null>(
+    () =>
+      bot
+        ? {
+            send: (text) => deliver(model, task.id, botTab([]), text, false),
+            connected: (via) => on.includes(via) && !off?.includes(via),
+          }
+        : null,
+    [bot, model, task.id, on, off],
+  )
+  return <Host.Provider value={host}>{children}</Host.Provider>
+}

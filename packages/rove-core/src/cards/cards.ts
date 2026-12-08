@@ -3,6 +3,8 @@ import { parsePartialJson } from "./partial-json.ts"
 export const CARD_FENCE = "rove-"
 const MAX_ROWS = 500
 const MAX_SERIES = 6
+const MAX_STEPS = 20
+const MAX_VARIANTS = 3
 
 export type ChartCard = {
   readonly title: string
@@ -59,6 +61,63 @@ function chartText(card: ChartCard): string {
   return card.title ? `**${card.title}**\n\n${body}` : body
 }
 
+export type StepsCard = {
+  readonly title: string
+  readonly steps: readonly { readonly title: string; readonly text: string }[]
+}
+
+function readSteps(raw: unknown): StepsCard | null {
+  if (!isObject(raw) || !Array.isArray(raw.steps)) return null
+  const steps = raw.steps
+    .filter(isObject)
+    .slice(0, MAX_STEPS)
+    .map((step) => ({ title: str(step.title), text: str(step.text) }))
+    .filter((step) => step.title !== "" || step.text !== "")
+  return steps.length > 0 ? { title: str(raw.title), steps } : null
+}
+
+function stepsText(card: StepsCard): string {
+  const body = card.steps
+    .map((step, i) => {
+      const text = step.text.replace(/\n/g, "\n   ")
+      return `${i + 1}. ${step.title ? `**${step.title}**${text ? "\n   " : ""}` : ""}${text}`
+    })
+    .join("\n")
+  return card.title ? `**${card.title}**\n\n${body}` : body
+}
+
+export const DRAFT_VIAS = ["lark", "weixin", "github"] as const
+export type DraftVia = (typeof DRAFT_VIAS)[number]
+
+export type DraftCard = {
+  readonly title: string
+  readonly variants: readonly { readonly label: string; readonly subject: string; readonly text: string }[]
+  readonly send: { readonly via: DraftVia; readonly to: string } | null
+}
+
+function readDraft(raw: unknown): DraftCard | null {
+  if (!isObject(raw) || !Array.isArray(raw.variants)) return null
+  const variants = raw.variants
+    .filter(isObject)
+    .slice(0, MAX_VARIANTS)
+    .map((v) => ({ label: str(v.label), subject: str(v.subject), text: str(v.text) }))
+    .filter((v) => v.text !== "")
+  if (variants.length === 0) return null
+  const via = isObject(raw.send) ? DRAFT_VIAS.find((id) => id === (raw.send as Json).via) : undefined
+  const to = isObject(raw.send) ? str(raw.send.to) : ""
+  return { title: str(raw.title), variants, send: via && to ? { via, to } : null }
+}
+
+function draftText(card: DraftCard): string {
+  const body = card.variants
+    .map((v, i) => {
+      const head = card.variants.length > 1 ? `**${v.label || String.fromCharCode(65 + i)}**\n\n` : ""
+      return `${head}${v.subject ? `Subject: ${v.subject}\n\n` : ""}${v.text.replace(/^/gm, "> ")}`
+    })
+    .join("\n\n")
+  return card.title ? `**${card.title}**\n\n${body}` : body
+}
+
 type CardSpec<T> = {
   readonly use: string
   readonly fields: readonly string[]
@@ -90,10 +149,51 @@ export const CARDS = {
     read: readChart,
     text: chartText,
   } satisfies CardSpec<ChartCard>,
+  steps: {
+    use: "A procedure the owner follows one step at a time: a tutorial, a how-to, a release checklist. Three steps or more.",
+    fields: [
+      "`steps` (required): an array, in order, of `{ title, text }`. `title` is a few words. `text` is what to do, in Markdown (inline code, a short code block, a link). At most 20 steps.",
+      "`title`: one short line naming the whole procedure.",
+    ],
+    example: {
+      title: "Ship a hotfix",
+      steps: [
+        { title: "Branch from the release tag", text: "Run `git switch -c hotfix/login v1.4.2`." },
+        { title: "Fix and test", text: "Make the change, then run `bun test`. Every test must pass." },
+        { title: "Open the pull request", text: "Push the branch and open a pull request against `release/1.4`." },
+      ],
+    },
+    read: readSteps,
+    text: stepsText,
+  } satisfies CardSpec<StepsCard>,
+  draft: {
+    use: "Text the owner will send somewhere themselves: a message, an email, a pull request description, an issue. The owner reads it, picks a version, and copies or sends it.",
+    fields: [
+      "`variants` (required): one to three versions of the text, each `{ label, subject, text }`. `text` is the exact text to send, with real line breaks written as `\\n`. `label` names the version in a couple of words (needed when there are two or more). `subject` only for something that has a subject line or a title.",
+      "`title`: what this is a draft of, e.g. `Reply to Dana`.",
+      '`send`: `{ "via": "lark" | "weixin" | "github", "to": "<who or where, in words the owner would recognise>" }`. Add it only when you could send this yourself through that connector and it is connected. The owner then gets a Send button; pressing it sends you a message asking you to send that version, and only then do you send it. Never send a draft before that message arrives.',
+    ],
+    example: {
+      title: "Reply to Dana",
+      variants: [
+        { label: "Short", text: "Hi Dana,\nFriday works. I will send the agenda tomorrow.\nJackson" },
+        {
+          label: "With the plan",
+          text: "Hi Dana,\nFriday works. I will send the agenda tomorrow; the draft covers pricing first, then the rollout dates.\nJackson",
+        },
+      ],
+      send: { via: "lark", to: "Dana Lee" },
+    },
+    read: readDraft,
+    text: draftText,
+  } satisfies CardSpec<DraftCard>,
 } as const
 
 export type CardKind = keyof typeof CARDS
-export type CardData = { readonly kind: "chart"; readonly card: ChartCard }
+export type CardData =
+  | { readonly kind: "chart"; readonly card: ChartCard }
+  | { readonly kind: "steps"; readonly card: StepsCard }
+  | { readonly kind: "draft"; readonly card: DraftCard }
 
 export const CARD_KINDS = Object.keys(CARDS) as CardKind[]
 
@@ -117,11 +217,13 @@ export function readCard(kind: CardKind, body: string, partial = false): CardDat
     }
   }
   const card = CARDS[kind].read(raw)
-  return card ? { kind, card } : null
+  return card ? ({ kind, card } as CardData) : null
 }
 
 export function cardText(data: CardData): string {
-  return CARDS[data.kind].text(data.card)
+  if (data.kind === "chart") return chartText(data.card)
+  if (data.kind === "steps") return stepsText(data.card)
+  return draftText(data.card)
 }
 
 const FENCED = new RegExp(`^(\`{3,})(${CARD_FENCE}[\\w-]+)[ \\t]*\\n([\\s\\S]*?)\\n\\1[ \\t]*$`, "gm")
