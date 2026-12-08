@@ -139,7 +139,6 @@ const heavyJobs = (touched) =>
     manifests: readManifests(),
     job,
     bun,
-    harnessJob,
     packageTestJob,
     bashPath,
   })
@@ -479,7 +478,7 @@ async function main() {
     if (opts.full) for (const note of skippedNotes(touched)) console.log(`skip ${note}`)
     else
       console.log(
-        "fast tier: affected rove tests ran here; full unit/socket run in PR unit-gate, render/behavior/visual/cross-OS run on main's batch and before release (--full runs them here)",
+        "fast tier: affected rove tests ran here; full unit/socket/behavior/visual run in PR unit-gate, render/cross-OS on main's batch and before release (--full runs them here; docs/agents/test-gates.md)",
       )
   }
   finish()

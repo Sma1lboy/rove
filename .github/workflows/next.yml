@@ -5,7 +5,7 @@
 #
 # Same shape as nightly.yml (no commit, never moves `latest`),
 # but per merge instead of per day, and gated only by the fast tier — the
-# checks `bun run pre-pr` runs: lint, typecheck, unit tests, build. The full
+# checks `bun run pre-pr` runs: lint, typecheck, package and unit tests, build. The full
 # ci.yml suite (behavior, render, visual, cross-OS) runs only on the
 # stable path (changesets.yml / scripts/release.sh).
 #
@@ -97,6 +97,9 @@ jobs:
       - name: Typecheck (tsc and tsgo; red on any difference)
         # pre-pr runs only tsgo; this is where an error only tsc reports turns up.
         run: node scripts/ensure-sdk.mjs && node scripts/pre-pr-typecheck.mjs --compare
+
+      - name: Package tests (every workspace but rove)
+        run: bun run test:packages
 
       - name: Unit tests
         working-directory: packages/rove

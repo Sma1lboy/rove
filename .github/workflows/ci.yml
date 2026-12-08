@@ -110,24 +110,14 @@ jobs:
       - name: Build (rove package)
         run: bun run build
 
-      - name: Bridge tests (rove-bridge)
-        # bun:test, not vitest: the bridge's server is Bun.serve.
-        run: bun --filter rove-bridge test
-
-      - name: Harness tests (rove-harness)
-        # vitest, not `bun test`: the wrong runner reads as 21 broken tests.
-        run: bun --filter rove-harness test
-
-      - name: WeChat channel tests (rove-weixin)
-        run: bun --filter rove-weixin test
+      - name: Package tests (every workspace but rove)
+        # bun --filter runs each package's own runner (bun:test, vitest, node --test).
+        run: bun run test:packages
 
       - name: Built CLI carries the WeChat channel
         # rove-weixin is bundled into dist, not published: prove the npm
         # artifact still answers `rove weixin`.
         run: bun packages/rove/dist/cli/rove.js weixin --help | grep -q "rove weixin <login"
-
-      - name: Lark channel tests (rove-lark)
-        run: bun --filter rove-lark test
 
       - name: Built CLI carries the Lark channel
         run: bun packages/rove/dist/cli/rove.js lark --help | grep -q "rove lark <connect"

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, utimesSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
@@ -14,7 +14,7 @@ import {
   touchedAreas,
   untaggedChangesets,
 } from './pre-pr.mjs'
-import { badBranchName, badCommitSubjects, prBodyWords, unjustifiedBumps } from './pre-pr-checks.mjs'
+import { ALWAYS, badBranchName, badCommitSubjects, prBodyWords, unjustifiedBumps } from './pre-pr-checks.mjs'
 import { deadRefs } from './agent-text-gate.mjs'
 import { pickDistro, toWslPath, wslScript } from './pre-pr-wsl.mjs'
 
@@ -26,17 +26,31 @@ const manifests = {
   'rove-daemon': { name: '@sma1lboy/rove-daemon', scripts: {} },
 }
 
+const always = ['@sma1lboy/rove-client', 'rove-bridge', 'rove-harness', 'rove-lark', 'rove-web', 'rove-weixin']
+
 test('touched packages with a test script join the always-run ones; dedicated suites are not doubled', () => {
-  const files = ['packages/rove-web/src/app.ts', 'packages/rove/src/x.ts', 'packages/rove-harness/src/y.ts', 'packages/rove-daemon/src/z.ts', 'docs/README.md']
-  assert.deepEqual(packagesToTest(files, manifests), ['rove-bridge', 'rove-lark', 'rove-web', 'rove-weixin'])
+  const files = ['packages/rove-landing/src/app.ts', 'packages/rove/src/x.ts', 'packages/rove-harness/src/y.ts', 'packages/rove-daemon/src/z.ts', 'docs/README.md']
+  assert.deepEqual(packagesToTest(files, manifests), ['@sma1lboy/rove-landing', ...always].sort())
 })
 
-test('a docs-only diff runs only the always-run package tests', () => {
-  assert.deepEqual(packagesToTest(['docs/agents/dev-loop.md'], manifests), ['rove-bridge', 'rove-lark', 'rove-weixin'])
+test('a docs-only diff runs only the always-run package tests, rove-web and rove-harness included', () => {
+  assert.deepEqual(packagesToTest(['docs/agents/dev-loop.md'], manifests), always)
 })
 
 test('a diff touching only a file a package reads from outside its directory runs that package', () => {
-  assert.deepEqual(packagesToTest(['scripts/update.sh'], manifests), ['rove-bridge', 'rove-lark', 'rove-web', 'rove-weixin'])
+  assert.deepEqual(packagesToTest(['docs/examples/themes/a.json'], manifests), ['@sma1lboy/rove-landing', ...always].sort())
+})
+
+test('test:packages names every workspace with tests except rove and rove-desktop (needs node:sqlite, not in CI\'s Bun), and ALWAYS is a subset', () => {
+  const read = (p) => JSON.parse(readFileSync(new URL(`../${p}`, import.meta.url), 'utf8'))
+  const withTests = readdirSync(new URL('../packages', import.meta.url))
+    .filter((dir) => existsSync(new URL(`../packages/${dir}/package.json`, import.meta.url)))
+    .map((dir) => read(`packages/${dir}/package.json`))
+    .filter((pkg) => pkg.scripts?.test && !['@sma1lboy/rove', '@sma1lboy/rove-desktop'].includes(pkg.name))
+    .map((pkg) => pkg.name)
+  const listed = [...read('package.json').scripts['test:packages'].matchAll(/--filter (\S+)/g)].map((m) => m[1])
+  assert.deepEqual(listed.sort(), withTests.sort())
+  assert.deepEqual(ALWAYS.filter((name) => !listed.includes(name)), [])
 })
 
 test('path-filtered suites follow their workflow paths', () => {

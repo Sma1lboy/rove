@@ -201,6 +201,8 @@ test("cloudUnitGateDecision skips web/docs/native-only PRs and triggers on rove 
     false,
   )
   assert.equal(cloudUnitGateDecision(["packages/rove/test/render/sidebar.test.tsx"]).runTests, false)
+  assert.equal(cloudUnitGateDecision(["packages/rove/test/behavior/tui-title.test.ts"]).runTests, true)
+  assert.equal(cloudUnitGateDecision(["packages/rove-harness/pty-server.mjs"]).runTests, true)
   assert.equal(cloudUnitGateDecision(["packages/rove-daemon/src/daemon/row-status.ts"]).runTests, true)
   assert.equal(cloudUnitGateDecision(["packages/rove-web/src/transcript-data.ts"]).runTests, true)
   assert.equal(cloudUnitGateDecision(["docs/API-CONTRACT.md"]).runTests, true)
