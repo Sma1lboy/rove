@@ -55,3 +55,51 @@ export function isCopyChord(e: KeyboardEvent): "interrupt-or-copy" | "copy" | nu
   if (e.metaKey || (e.ctrlKey && e.shiftKey)) return "copy"
   return e.ctrlKey ? "interrupt-or-copy" : null
 }
+
+export type BrowserReservedKeyEvent = Pick<
+  KeyboardEvent,
+  "key" | "code" | "ctrlKey" | "metaKey" | "altKey" | "shiftKey"
+>
+
+const MODIFIER_KEYS = new Set(["Meta", "Control", "Shift", "Alt", "AltGraph"])
+const CTRL_SHIFT_BROWSER_LETTERS = new Set(["R", "I", "J", "T", "N", "W", "Q", "V"])
+
+function letterOf(e: BrowserReservedKeyEvent): string {
+  if (/^Key[A-Z]$/.test(e.code)) return e.code[3]!
+  return e.key.length === 1 ? e.key.toUpperCase() : ""
+}
+
+export function isBrowserReservedKey(
+  e: BrowserReservedKeyEvent,
+  isMac = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform),
+): boolean {
+  if (MODIFIER_KEYS.has(e.key) || /^(Meta|Control|Shift|Alt)(Left|Right)$/.test(e.code)) return false
+  if (e.metaKey) return true
+  if ((e.key === "F5" || e.code === "F5") && !e.altKey) return true
+  if (
+    !e.ctrlKey &&
+    !e.altKey &&
+    !e.shiftKey &&
+    (e.key === "F11" || e.code === "F11" || e.key === "F12" || e.code === "F12")
+  ) {
+    return true
+  }
+  if (!e.ctrlKey || e.altKey) return false
+  if (e.key === "Tab" || e.code === "Tab") return true
+  if (e.shiftKey) {
+    return CTRL_SHIFT_BROWSER_LETTERS.has(letterOf(e)) || e.key === "+" || e.code === "Equal" || e.code === "NumpadAdd"
+  }
+  if (isMac) return false
+  return (
+    e.key === "+" ||
+    e.key === "=" ||
+    e.key === "-" ||
+    e.key === "0" ||
+    e.code === "Equal" ||
+    e.code === "Minus" ||
+    e.code === "Digit0" ||
+    e.code === "NumpadAdd" ||
+    e.code === "NumpadSubtract" ||
+    e.code === "Numpad0"
+  )
+}

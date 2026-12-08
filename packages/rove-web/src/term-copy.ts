@@ -1,5 +1,5 @@
 import type { Terminal } from "@xterm/xterm"
-import { SHIFT_ENTER, isCopyChord, isShiftEnter } from "./term-keys.ts"
+import { SHIFT_ENTER, isBrowserReservedKey, isCopyChord, isShiftEnter } from "./term-keys.ts"
 import { osc52Text } from "./term-osc52.ts"
 import type { createTyping } from "./term-typing.ts"
 
@@ -49,13 +49,15 @@ export function attachCopy(
       return false
     }
     const chord = isCopyChord(e)
-    if (!chord) return true
-    if (chord === "copy" && e.ctrlKey) e.preventDefault()
-    const text = term.getSelection() || (chord === "copy" ? hold.text() : "")
-    if (text.trim().length === 0) return chord === "interrupt-or-copy"
-    void copyText(text)
-    term.clearSelection()
-    return false
+    if (chord) {
+      if (chord === "copy" && e.ctrlKey) e.preventDefault()
+      const text = term.getSelection() || (chord === "copy" ? hold.text() : "")
+      if (text.trim().length === 0) return chord === "interrupt-or-copy"
+      void copyText(text)
+      term.clearSelection()
+      return false
+    }
+    return !isBrowserReservedKey(e)
   })
 
   const onDown = (e: MouseEvent) => e.button === 0 && hold.press()
