@@ -1,0 +1,55 @@
+import { expect, test } from "bun:test"
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs"
+import { tmpdir } from "node:os"
+import { dirname, join } from "node:path"
+import { headlessControlPath, headlessLivePath } from "@sma1lboy/rove-core/engine/headless/live.ts"
+import { type TerminalOpDeps, terminalOps } from "../src/ops/terminal.ts"
+import { isolateTaskOpDeps } from "./task-ops-harness.ts"
+
+isolateTaskOpDeps()
+
+const TASK = "01M4756MVZKGC84R07M659BEJW"
+
+async function send(args: Record<string, unknown>) {
+  const calls: { name: string; argv: readonly string[] }[] = []
+  const api = {
+    async verb<T>(name: string, argv: readonly string[]): Promise<T> {
+      calls.push({ name, argv })
+      return { delivered: true } as T
+    },
+    async rpc<T>(): Promise<T> {
+      return {} as T
+    },
+  }
+  const result = await terminalOps({} as TerminalOpDeps)["tab.send"]?.run(
+    { taskId: TASK, tabId: "tab-1", ...args },
+    { api },
+  )
+  return { result, calls }
+}
+
+test("a message sent while the agent waits on a question closes the card and reaches the agent now", async () => {
+  const before = process.env.ROVE_HOME_DIR
+  process.env.ROVE_HOME_DIR = mkdtempSync(join(tmpdir(), "rove-ask-reply-"))
+  try {
+    const live = headlessLivePath(TASK, "tab-1")
+    mkdirSync(dirname(live), { recursive: true })
+    const ask = { id: "q:0", title: "Which?", body: [], options: [{ key: "0", label: "A" }] }
+    writeFileSync(live, JSON.stringify({ pid: process.pid, engine: "claude", working: true, ask }))
+    for (const queue of [false, true]) {
+      const { result, calls } = await send({ prompt: "neither", queue })
+      expect(result).toEqual({ delivered: true })
+      expect(calls).toEqual([])
+    }
+    const lines = readFileSync(headlessControlPath(TASK, "tab-1"), "utf8").trim().split("\n")
+    expect(lines.map((line) => JSON.parse(line))).toEqual(Array(2).fill({ op: "reply", text: "neither" }))
+
+    writeFileSync(live, JSON.stringify({ pid: process.pid, engine: "claude", working: true, ask: null }))
+    const busy = await send({ prompt: "later", queue: true })
+    expect(busy.calls.map((c) => c.name)).toEqual(["send"])
+    expect(busy.calls[0]?.argv).toContain("--queue")
+  } finally {
+    if (before === undefined) Reflect.deleteProperty(process.env, "ROVE_HOME_DIR")
+    else process.env.ROVE_HOME_DIR = before
+  }
+})

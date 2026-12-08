@@ -48,6 +48,7 @@ export interface HeadlessLive {
 
 export type HeadlessControl =
   | { readonly op: "answer"; readonly id: string; readonly key: string }
+  | { readonly op: "reply"; readonly text: string }
   | { readonly op: "mode"; readonly mode: HeadlessMode }
   | { readonly op: "model"; readonly model: string }
 
@@ -121,6 +122,8 @@ export interface HeadlessSession {
   setModel(model: string): Promise<unknown>
   close(): void
 }
+
+export const ASK_REPLIED = "replied"
 
 export const LOCKED_MODE_MESSAGE = "this session was not started with permissions skipped"
 

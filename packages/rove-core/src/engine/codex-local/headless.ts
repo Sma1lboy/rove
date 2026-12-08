@@ -1,7 +1,7 @@
 import { spawn } from "node:child_process"
 import { basename } from "node:path"
 import { createInterface } from "node:readline"
-import { type HeadlessHost, type HeadlessMode, type HeadlessRunner, outputTail } from "../headless/live.ts"
+import { ASK_REPLIED, type HeadlessHost, type HeadlessMode, type HeadlessRunner, outputTail } from "../headless/live.ts"
 import { findCodexBinary } from "./binary.ts"
 
 export interface CodexHeadlessArgs {
@@ -157,6 +157,10 @@ async function askQuestions(host: HeadlessHost, id: string, questions: readonly 
     })
     const picked = options[Number(key)]
     answers[q.id] = { answers: picked ? [picked.label] : [] }
+    if (key === ASK_REPLIED) {
+      for (const rest of questions) answers[rest.id] ??= { answers: [] }
+      break
+    }
   }
   return { answers }
 }

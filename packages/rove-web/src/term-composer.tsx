@@ -145,7 +145,7 @@ export function TermComposer({
       }
       if (!prompt) return false
       const going = ahead
-        ? deliver(model, taskId, tabId, prompt, running)
+        ? deliver(model, taskId, tabId, prompt, running && !live?.ask)
         : model.client.request<SendReply>("tab.send", { taskId, tabId, prompt, ...(hold ? { queue: true } : {}) })
       if (chat) wipe()
       if (ahead) setBusy(false)

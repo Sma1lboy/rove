@@ -5,6 +5,12 @@ import { sendFileToMachine } from "@sma1lboy/rove-client/machines/send-file.ts"
 import { terminalTabsKey } from "@sma1lboy/rove-client/tabs/terminal-tabs-persist.ts"
 import { refreshBotFiles } from "@sma1lboy/rove-core/bots/session.ts"
 import { listBots } from "@sma1lboy/rove-core/bots/store.ts"
+import {
+  headlessControlPath,
+  headlessLivePath,
+  readHeadlessLive,
+  sendHeadlessControl,
+} from "@sma1lboy/rove-core/engine/headless/live.ts"
 import { engineDisplayName } from "@sma1lboy/rove-core/engine/interactive-command.ts"
 import {
   type ChatForkPlan,
@@ -240,13 +246,21 @@ export function terminalOps(deps: TerminalOpDeps = realDeps): OpTable {
       kind: "write",
       destructive: false,
       wraps:
-        "refreshBotFiles (a bot's AGENTS.md and skills, rewritten when this Rove's differ) + rove api send --plain [--queue] (a message typed in the page's composer, pasted and submitted by the engine's own composer; with `queue`, held for a busy tab until its turn ends)",
+        "refreshBotFiles (a bot's AGENTS.md and skills, rewritten when this Rove's differ) + rove api send --plain [--queue] (a message typed in the page's composer, pasted and submitted by the engine's own composer; with `queue`, held for a busy tab until its turn ends). A headless tab showing a question or approval card takes the message through sendHeadlessControl instead: the card closes and the agent reads the message now, queued or not",
       async run(a, { api }) {
         const id = taskId(a)
         const bot = listBots().find((row) => row.taskId === id)
         if (bot) refreshBotFiles(bot)
-        const argv = [flag("task-id", id), "--plain", flag("prompt", text(a, "prompt", PROMPT_MAX))]
-        if (a.tabId !== undefined && a.tabId !== null) argv.push(flag("tab", tabId(a)))
+        const prompt = text(a, "prompt", PROMPT_MAX)
+        const argv = [flag("task-id", id), "--plain", flag("prompt", prompt)]
+        if (a.tabId !== undefined && a.tabId !== null) {
+          const tab = tabId(a)
+          if (!api.machineOf?.(id) && readHeadlessLive(headlessLivePath(id, tab))?.ask) {
+            sendHeadlessControl(headlessControlPath(id, tab), { op: "reply", text: prompt })
+            return { delivered: true }
+          }
+          argv.push(flag("tab", tab))
+        }
         if (a.queue === true) argv.push("--queue")
         const res = await api.verb<{
           delivered?: boolean

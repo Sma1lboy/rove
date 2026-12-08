@@ -139,9 +139,14 @@ export function Outbox({
   tabId,
   entries,
   idle,
-}: { model: AppModel; taskId: string; tabId: string; entries: readonly Entry[]; idle?: boolean }) {
+  ask,
+}: { model: AppModel; taskId: string; tabId: string; entries: readonly Entry[]; idle?: boolean; ask?: string }) {
   const key = liveKey(taskId, tabId)
   const all = useStore(outbox)[key]
+  const ahead = (all ?? []).some((item) => item.waits && item.failed === undefined)
+  useEffect(() => {
+    if (ask && ahead) void model.client.request("live.control", { taskId, tabId, op: "yield", id: ask }).catch(() => {})
+  }, [ask, ahead, model, taskId, tabId])
   useEffect(() => {
     tip.set(key, entries.at(-1)?.index ?? -1)
     const done = landed(
