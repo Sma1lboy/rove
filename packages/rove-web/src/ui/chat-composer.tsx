@@ -1,7 +1,7 @@
 import { IconArrowDown, IconArrowUp, IconAt, IconPencil, IconPlayerStopFilled, IconX } from "@tabler/icons-react"
 import type { ReactNode } from "react"
 
-export const CHAT_BAR = "flex basis-full items-center gap-0.5 px-1 pb-1"
+export const CHAT_BAR = "flex min-w-0 basis-full items-center gap-0.5 px-1 pb-1"
 export const CHAT_BAR_END = "ml-auto flex min-w-0 items-center gap-0.5"
 const TOOL =
   "relative grid size-8 flex-none cursor-pointer place-items-center rounded-md border-none bg-transparent p-0 transition-colors duration-150 disabled:cursor-default disabled:opacity-40 has-[:disabled]:opacity-40 [&_svg]:size-4"
