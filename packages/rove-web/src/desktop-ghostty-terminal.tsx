@@ -26,7 +26,7 @@ import { type Notice, SCROLL_PAGE_LINES, streamKey } from "./term-contract.ts"
 import { focusedTerm, registerTerm } from "./term-control.ts"
 import { createCopyHold } from "./term-copy.ts"
 import { appendQuote, draftKey } from "./term-drafts.ts"
-import { isCopyChord } from "./term-keys.ts"
+import { isBrowserReservedKey, isCopyChord } from "./term-keys.ts"
 import { TermNotice } from "./term-notice.tsx"
 import { fenceQuote } from "./term-quote.ts"
 import { confirmTerminalReset } from "./terminal-reset.tsx"
@@ -391,7 +391,7 @@ export function DesktopGhosttyTerminal(props: TerminalViewProps) {
                 return
               }
               if (chord === "copy" && e.ctrlKey) return e.preventDefault()
-              if (e.metaKey && !isModifierKey(e.code)) return
+              if (isBrowserReservedKey(e.nativeEvent)) return
               if (typing.current?.composing() || e.nativeEvent.isComposing || e.keyCode === 229) return
               const translated = translateKeyEvent(
                 {
@@ -414,7 +414,14 @@ export function DesktopGhosttyTerminal(props: TerminalViewProps) {
               bridge?.sendKey(surfaceId, translated)
             }}
             onKeyUp={(e) => {
-              if (e.metaKey || typing.current?.composing() || e.nativeEvent.isComposing || e.keyCode === 229) return
+              if (
+                e.metaKey ||
+                isBrowserReservedKey(e.nativeEvent) ||
+                typing.current?.composing() ||
+                e.nativeEvent.isComposing ||
+                e.keyCode === 229
+              )
+                return
               const translated = translateKeyEvent(
                 {
                   code: e.code,

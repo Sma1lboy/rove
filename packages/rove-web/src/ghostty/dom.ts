@@ -7,6 +7,7 @@ import {
   resolveTerminalTheme,
   terminalColorToCss,
 } from "@gespenst/core/headless"
+import { isBrowserReservedKey } from "../term-keys.ts"
 import type { TerminalLayout } from "./measure.ts"
 
 export interface DomParts {
@@ -301,7 +302,7 @@ export function bindTerminalDom(dom: DomParts, cb: DomCallbacks): () => void {
   })
   on(input, "keydown", (e) => {
     if (composing || e.isComposing || e.key === "Process" || e.keyCode === 229) return
-    if ((e.metaKey && e.code === "KeyV") || (e.ctrlKey && e.shiftKey && e.code === "KeyV")) return
+    if (isBrowserReservedKey(e)) return
     const altText = altGraphText(e)
     const mods = altText === undefined ? keyModifiers(e) : keyModifiers(e) & ~(KeyModifiers.alt | KeyModifiers.control)
     cb.onKey({
@@ -314,7 +315,7 @@ export function bindTerminalDom(dom: DomParts, cb: DomCallbacks): () => void {
     e.preventDefault()
   })
   on(input, "keyup", (e) => {
-    if (composing || e.isComposing) return
+    if (composing || e.isComposing || isBrowserReservedKey(e)) return
     cb.onKey({ code: keyCodeOf(e), action: "release", modifiers: keyModifiers(e) })
     e.preventDefault()
   })
