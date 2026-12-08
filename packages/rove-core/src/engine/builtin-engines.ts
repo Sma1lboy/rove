@@ -10,6 +10,7 @@ import {
 } from "./account-detect.ts"
 import { ACP_ENGINE_SPEC, ACP_PROTOCOL } from "./acp-local/adapter.ts"
 import { AcpTurnDetector, acpHistoryReader } from "./acp-local/history.ts"
+import { claudeBackgroundCommands } from "./claude-code-local/background.ts"
 import { ClaudeHookAdapter } from "./claude-code-local/hook-adapter.ts"
 import { isRovePluginEnabled } from "./claude-code-local/plugin-migration.ts"
 import { fetchClaudeQuotaUsage } from "./claude-code-local/quota.ts"
@@ -47,6 +48,7 @@ export const BUILTIN_ENGINES: Record<BuiltinVendorId, EngineRegistryEntry> = {
     createTurnDetector: () => new ClaudeTurnDetector(),
     quotaUsage: (configDir) => fetchClaudeQuotaUsage(Date.now, configDir),
     readTurns: readClaudeTurns,
+    backgroundCommands: claudeBackgroundCommands,
   },
   codex: {
     ...BUILTIN_ENGINE_SPECS.codex,

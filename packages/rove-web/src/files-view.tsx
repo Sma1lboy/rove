@@ -1,5 +1,6 @@
 import { type KeyboardEvent, useEffect, useRef, useState } from "react"
 import type { DiffFileRow, TaskRow } from "rove-bridge/protocol"
+import { BackgroundSection } from "./background-section.tsx"
 import { ChecksSection } from "./checks-section.tsx"
 import { type FileState, STATE_LETTER, STATE_TONE, treeStates } from "./file-status.ts"
 import { visibleTree } from "./file-tree.ts"
@@ -168,6 +169,7 @@ export function FilesView({ model, task, narrow = false }: { model: AppModel; ta
       <PrStrip model={model} task={task} />
       <ChecksSection model={model} task={task} />
       <PortsStrip model={model} task={task} />
+      <BackgroundSection model={model} task={task} />
       <div className="min-h-0 flex-1 overflow-y-auto">
         {error && <p className="mono text-error">{error}</p>}
         {!error && loaded && rows.length === 0 && <p className={PLACEHOLDER_LINE}>{t("files.emptyAll")}</p>}

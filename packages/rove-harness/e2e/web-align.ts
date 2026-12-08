@@ -29,6 +29,11 @@ const SCENES: readonly Scene[] = [
   { name: "bot-panel-stopped", steps: ["Alfred", "Bot", "1 more stopped"] },
   { name: "panel-context", steps: ["Alfred", "Context"], phone: null },
   { name: "panel-files", steps: ["Alfred", "Files"], phone: null },
+  {
+    name: "panel-files-background",
+    steps: ["Alfred", "Files", "bun run dev --port 5173 --host 0.0.0.0"],
+    phone: ["Fix flaky refund webhook test", "Views: Terminal", "Files", "bun run dev --port 5173 --host 0.0.0.0"],
+  },
   { name: "panel-diff", steps: ["Alfred", "Diff"], phone: null },
   { name: "panel-browser", steps: ["Alfred", "Browser"], phone: null },
   { name: "engine-menu", steps: ["Alfred", "Claude · Engine default"], phone: null },

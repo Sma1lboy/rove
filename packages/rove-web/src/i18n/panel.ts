@@ -36,6 +36,15 @@ export const en = {
       finishedAgo: "{age} ago",
       runningFor: "running {elapsed}",
     },
+    background: {
+      title: "background commands",
+      stop: "Stop",
+      completed: "done",
+      exit: "exit {code}",
+      stopped: "stopped",
+      ended: "ended",
+      noOutput: "no output yet",
+    },
     merge: {
       draft: "draft",
       conflicts: "conflicts",
@@ -277,6 +286,15 @@ export const zh: typeof en = {
       tookAgo: "{duration} · {age}前",
       finishedAgo: "{age}前",
       runningFor: "已运行 {elapsed}",
+    },
+    background: {
+      title: "后台命令",
+      stop: "停止",
+      completed: "已完成",
+      exit: "退出码 {code}",
+      stopped: "已停止",
+      ended: "已结束",
+      noOutput: "还没有输出",
     },
     merge: {
       draft: "草稿",

@@ -59,6 +59,16 @@ export type ContextPart = {
   readonly deferred?: true
 }
 
+export interface BackgroundCommand {
+  readonly id: string
+  readonly command: string
+  readonly outputPath: string
+  readonly startedAt: string
+  readonly status: "running" | "completed" | "failed" | "stopped"
+  readonly endedAt?: string
+  readonly exitCode?: number
+}
+
 export interface EngineHistory {
   readonly messages: readonly Message[]
   readonly usageMetrics?: EngineUsageSnapshot

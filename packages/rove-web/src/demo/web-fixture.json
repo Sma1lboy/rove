@@ -4759,6 +4759,28 @@
   "browser.ports": {
     "ports": []
   },
+  "background.list": {
+    "commands": [
+      {
+        "id": "b7k2",
+        "command": "bun test --watch test/refunds",
+        "startedAt": { "$ago_min": 9, "$as": "ms" },
+        "status": "failed",
+        "exitCode": 1,
+        "endedAt": { "$ago_min": 3, "$as": "ms" }
+      },
+      {
+        "id": "b9q4",
+        "command": "bun run dev --port 5173 --host 0.0.0.0",
+        "startedAt": { "$ago_min": 4, "$as": "ms" },
+        "status": "running"
+      }
+    ]
+  },
+  "background.output": {
+    "text": "$ vite dev --port 5173\n\n  VITE v6.0.3  ready in 412 ms\n\n  ➜  Local:   http://localhost:5173/\n  ➜  Network: http://192.168.1.20:5173/\n10:42:07 [vite] hmr update /src/refunds/webhook.ts\n10:42:31 [vite] hmr update /src/refunds/webhook.ts",
+    "truncated": false
+  },
   "plugins.market": {
     "offline": false,
     "entries": [

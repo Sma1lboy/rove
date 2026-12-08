@@ -1,5 +1,6 @@
 import type { RemoteNotesFile } from "@sma1lboy/rove-core/machines/remote-workspace.ts"
 import type {
+  BackgroundCommand,
   EngineCapabilities,
   EngineIdentity,
   EngineQuotaUsage,
@@ -106,6 +107,7 @@ export interface EngineRegistryEntry {
   readonly trustWorktree?: (worktreePath: string) => void
   readonly trustWorktreeArgv?: (worktrees: readonly string[]) => readonly string[]
   readonly readTurns?: EngineTurnReader
+  readonly backgroundCommands?: (messages: readonly Message[]) => readonly BackgroundCommand[]
   readonly screenManifest?: EngineScreenManifest
   readonly errorLine?: RegExp
   readonly foreignModel?: (model: string) => boolean
