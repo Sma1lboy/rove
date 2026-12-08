@@ -1,9 +1,11 @@
 import { useEffect, useState } from "react"
+import { isBot } from "./bots.ts"
 import { t } from "./i18n/index.ts"
 import { composing } from "./ime.ts"
 import { useNarrow } from "./layout.ts"
 import type { AppModel } from "./model.ts"
 import { lastReply, requestRemembered } from "./remembered.ts"
+import { useStore } from "./store.ts"
 import { page, toast } from "./ui.ts"
 import { Button } from "./ui/button.tsx"
 import {
@@ -12,13 +14,13 @@ import {
   PhoneConnectorHeader,
   PhoneConnectorInlineEdit,
   PhoneConnectorLink,
-  PhoneConnectorRow,
   PhoneConnectorSection,
   PhoneConnectorStackRow,
 } from "./ui/connectors-phone.tsx"
 import { Fact } from "./ui/fact.tsx"
 import { Mark } from "./ui/glyph.tsx"
 import { PhoneFact, PhoneGroup } from "./ui/phone.tsx"
+import { Select } from "./ui/select.tsx"
 import {
   BENTO,
   CARD_HEAD,
@@ -33,6 +35,7 @@ import {
   SETTINGS_NOTE,
   bentoCardClass,
 } from "./ui/settings.ts"
+import { TONE } from "./ui/tone.ts"
 
 const c = (key: string, params?: Record<string, string | number>): string => t(`settings.connectors.${key}`, params)
 
@@ -43,7 +46,7 @@ interface ChatStatus {
   readonly since?: string
   readonly account?: string
   readonly owner?: string
-  readonly agentTaskId?: string
+  readonly botTaskId?: string
   readonly allow?: readonly string[]
   readonly tone?: string
 }
@@ -102,6 +105,18 @@ function InlineEdit(props: {
   )
 }
 
+function BotPick(props: { model: AppModel; row: ChatStatus; onPick: (taskId: string | null) => void }) {
+  const bots = (useStore(props.model.tasks)?.tasks ?? []).filter(isBot)
+  return (
+    <Select
+      label={c("chatAnswers")}
+      value={props.row.botTaskId ?? ""}
+      picks={[{ value: "", label: c("chatNoBot") }, ...bots.map((bot) => ({ value: bot.id, label: bot.label }))]}
+      onPick={(id) => props.onPick(id || null)}
+    />
+  )
+}
+
 function ChatCard({ model, row, reload }: { model: AppModel; row: ChatStatus; reload: () => Promise<void> }) {
   const narrow = useNarrow()
   const { client } = model
@@ -129,6 +144,7 @@ function ChatCard({ model, row, reload }: { model: AppModel; row: ChatStatus; re
   }
   const allow = row.allow ?? []
   const setAllow = (ids: readonly string[]) => void run("connectors.chatUpdate", { allow: ids })
+  const setBot = (taskId: string | null) => void run("connectors.chatUpdate", { botTaskId: taskId })
   const openAgent = (taskId: string) => {
     page.set(null)
     model.select(taskId)
@@ -164,18 +180,13 @@ function ChatCard({ model, row, reload }: { model: AppModel; row: ChatStatus; re
                   </span>
                 </PhoneFact>
               )}
-              {row.agentTaskId ? (
-                <PhoneConnectorRow
-                  label={c("chatAgent")}
-                  value={c("chatOpen")}
-                  accent
-                  chevron
-                  onClick={() => openAgent(row.agentTaskId as string)}
-                />
-              ) : (
-                <PhoneFact label={c("chatAgent")}>
-                  <span className="text-muted">{c("chatAgentNotYet")}</span>
-                </PhoneFact>
+              <PhoneFact label={c("chatAnswers")}>
+                <BotPick model={model} row={row} onPick={setBot} />
+              </PhoneFact>
+              {!row.botTaskId && (
+                <div className="px-3 py-2.5">
+                  <p className={`m-0 font-sans text-meta ${TONE.warning}`}>{c("chatNoBotNote")}</p>
+                </div>
               )}
               <PhoneConnectorStackRow
                 label={c("chatAllowed")}
@@ -298,11 +309,12 @@ function ChatCard({ model, row, reload }: { model: AppModel; row: ChatStatus; re
               </span>
             </Fact>
           )}
-          <Fact term={c("chatAgent")}>
-            {row.agentTaskId ? (
-              <Button onClick={() => openAgent(row.agentTaskId as string)}>{c("chatOpen")}</Button>
+          <Fact term={c("chatAnswers")}>
+            <BotPick model={model} row={row} onPick={setBot} />
+            {row.botTaskId ? (
+              <Button onClick={() => openAgent(row.botTaskId as string)}>{c("chatOpen")}</Button>
             ) : (
-              <span className="text-muted">{c("chatAgentNotYet")}</span>
+              <span className={TONE.warning}>{c("chatNoBotNote")}</span>
             )}
           </Fact>
           <Fact term={c("chatAllowed")}>

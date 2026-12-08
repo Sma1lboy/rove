@@ -10,13 +10,12 @@ const lark: ChatConnectorModule = {
     const store = new LarkStore()
     const config = store.readConfig()
     if (!config) return { connected: false }
-    const agentTaskId = store.readState().agent?.taskId
     return {
       connected: true,
       ...(config.savedAt ? { since: config.savedAt } : {}),
       ...(config.botName ? { account: config.botName } : {}),
       ...(config.ownerName || config.ownerOpenId ? { owner: config.ownerName || config.ownerOpenId } : {}),
-      ...(agentTaskId ? { agentTaskId } : {}),
+      bot: config.bot ?? null,
       allow: config.allow,
       tone: config.tone,
     }
@@ -33,6 +32,7 @@ const lark: ChatConnectorModule = {
     if (!config) throw new Error("Lark is not connected")
     store.writeConfig({
       ...config,
+      ...(settings.bot !== undefined ? { bot: settings.bot } : {}),
       ...(settings.allow ? { allow: [...new Set(settings.allow.map((id) => id.trim()).filter(Boolean))] } : {}),
       ...(settings.tone !== undefined ? { tone: settings.tone.trim() || DEFAULT_TONE } : {}),
     })

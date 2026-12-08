@@ -1,3 +1,4 @@
+import { adoptLegacyConnector } from "@sma1lboy/rove-core/connectors/bot-entry.ts"
 import type { ChatConnector, ChatConnectorContext } from "@sma1lboy/rove-core/connectors/chat-connector.ts"
 import { recordInbound } from "@sma1lboy/rove-core/connectors/inbound-log.ts"
 import type { WeixinBridge } from "./bridge.ts"
@@ -34,6 +35,12 @@ export function createWeixinConnector(store = new WeixinStore(), recheckMs = ACC
         return
       }
       daemonClient = client
+      const account = store.readAccount()
+      if (account && account.bot === undefined) {
+        const bot = await adoptLegacyConnector(client, "weixin", account.legacyTaskId)
+        store.writeAccount({ ...account, bot })
+        ctx.log("weixin", bot ? `messages now go to the bot "${bot}"` : "no bot to hand messages to")
+      }
       bridge = startWeixinBridge({
         store,
         ops: createRoveOps(client),

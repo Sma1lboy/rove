@@ -2,6 +2,8 @@ import { afterEach, expect, test } from "bun:test"
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
+import { createBot, updateBot } from "@sma1lboy/rove-core/bots/store.ts"
+import { adoptLegacyConnector } from "@sma1lboy/rove-core/connectors/bot-entry.ts"
 import { connectorOps } from "../src/ops/connectors.ts"
 import { fakeApi } from "./task-ops-harness.ts"
 
@@ -37,12 +39,13 @@ test("connectors.chat says WeChat and Lark are connected once each is bound", as
   )
   expect(await chat()).toEqual({
     connectors: [
-      { id: "weixin", connectable: false, connected: true, since: "2026-10-04T12:00:00.000Z", allow: [] },
+      { id: "weixin", connectable: false, connected: true, since: "2026-10-04T12:00:00.000Z", bot: null, allow: [] },
       {
         id: "lark",
         connectable: true,
         connected: true,
         since: "2026-11-26T12:00:00.000Z",
+        bot: null,
         allow: [],
         tone: "简短直接，像同事聊天，结论先说，不客套",
       },
@@ -67,6 +70,60 @@ test("Settings changes a connector's allowed senders and tone, and disconnects i
   expect(await chat()).toMatchObject({
     connectors: [{ id: "weixin" }, { id: "lark", connectable: true, connected: false }],
   })
+})
+
+test("a chat app is connected to one bot at a time, from that bot's session, and can be left with none", async () => {
+  home = mkdtempSync(join(tmpdir(), "rove-connectors-"))
+  process.env.ROVE_HOME_DIR = home
+  mkdirSync(join(home, ".rove", "lark"), { recursive: true })
+  writeFileSync(join(home, ".rove", "lark", "config.json"), JSON.stringify({ botOpenId: "ou_bot", bot: null }))
+  createBot({ name: "Scout" })
+  updateBot("scout", { taskId: "T-SCOUT" })
+  createBot({ name: "Alfred" })
+  updateBot("alfred", { taskId: "T-ALFRED" })
+
+  await run("connectors.chatUpdate", { id: "lark", botTaskId: "T-SCOUT" })
+  await run("connectors.chatUpdate", { id: "lark", botTaskId: "T-ALFRED" })
+  expect(await chat()).toMatchObject({
+    connectors: [{ id: "weixin" }, { id: "lark", bot: "alfred", botTaskId: "T-ALFRED", botName: "Alfred" }],
+  })
+  await expect(run("connectors.chatUpdate", { id: "lark", botTaskId: "T-PLAIN" })).rejects.toThrow("not a bot")
+
+  await run("connectors.chatUpdate", { id: "lark", botTaskId: null })
+  const [, lark] = ((await chat()) as { connectors: Record<string, unknown>[] }).connectors
+  expect(lark).toMatchObject({ connected: true, bot: null })
+  expect(lark).not.toHaveProperty("botTaskId")
+})
+
+test("a chat app connected before bots owned it moves to the Rove bot once; its old sessions are archived, not deleted", async () => {
+  home = mkdtempSync(join(tmpdir(), "rove-connectors-"))
+  process.env.ROVE_HOME_DIR = home
+  const calls: [string, unknown][] = []
+  const client = {
+    request: async <T>(name: string, payload?: unknown) => {
+      calls.push([name, payload])
+      return {
+        tasks: [
+          { id: "T-OLD", connector: "weixin" },
+          { id: "T-GONE", connector: "weixin", archived: true },
+          { id: "T-SCOUT", connector: "weixin" },
+          { id: "T-LARK", connector: "lark" },
+        ],
+      } as T
+    },
+  }
+  expect(await adoptLegacyConnector(client, "weixin")).toBeNull()
+
+  createBot({ name: "Rove", id: "rove" })
+  createBot({ name: "Scout" })
+  updateBot("scout", { taskId: "T-SCOUT" })
+  calls.length = 0
+  expect(await adoptLegacyConnector(client, "weixin")).toBe("rove")
+  expect(calls.slice(1)).toEqual([
+    ["task.archive", { taskId: "T-OLD", archived: true, force: true }],
+    ["task.connector", { taskId: "T-SCOUT", connector: "bot" }],
+  ])
+  expect(await adoptLegacyConnector(client, "weixin", "T-SCOUT")).toBe("scout")
 })
 
 test("mcp.* bridge ops forward status, configure, token, and rotateToken to the daemon", async () => {

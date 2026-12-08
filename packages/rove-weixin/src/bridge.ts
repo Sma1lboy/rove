@@ -1,9 +1,9 @@
 import { randomUUID } from "node:crypto"
 import { join } from "node:path"
 import { setTimeout as delay } from "node:timers/promises"
+import { BOT_TAB, noBotNotice } from "@sma1lboy/rove-core/connectors/bot-entry.ts"
 import type { MessageVia } from "@sma1lboy/rove-core/types/engine.ts"
-import { createAgentControl } from "./agent.ts"
-import { type RoveOps, formatAgentBlocked, handleInbound as routeInbound } from "./commands.ts"
+import { REPLY_HINT, type RoveOps, formatAgentBlocked, handleInbound as routeInbound } from "./commands.ts"
 import {
   type FetchFn,
   ILINK_BASE_URL,
@@ -63,16 +63,12 @@ export function startWeixinBridge(deps: WeixinBridgeDeps): WeixinBridge {
   let state: WeixinRuntimeState | null = null
   const seen = new Set<string>()
   const routineTracker = new RoutineTracker()
-  const agent = createAgentControl({
-    ops: deps.ops,
-    dir: join(deps.store.dir, "agent"),
-    override: () => deps.store.readAccount()?.agent ?? null,
-    read: () => state?.agent,
-    write: (next) => {
-      if (state) saveState({ ...state, agent: next })
-    },
-    now,
-  })
+  let warned = false
+  const warnUnbound = (): void => {
+    if (warned) return
+    warned = true
+    void deps.ops.notify(noBotNotice("WeChat")).catch(() => {})
+  }
 
   const sleep = (ms: number) => delay(ms, undefined, { ref: false, signal: pollAbort.signal }).catch(() => {})
 
@@ -196,17 +192,21 @@ export function startWeixinBridge(deps: WeixinBridgeDeps): WeixinBridge {
     const owner = from === account.ownerUserId
     const sender = owner ? undefined : from
     const result = body
-      ? await routeInbound(body, deps.ops, agent, sender)
+      ? await routeInbound(body, deps.ops, account.bot, sender)
       : {
           reply:
             missed.length > 0 ? "" : "Could not read this message (a voice note without a transcript?). Send /help.",
         }
     const kind = body.trim().startsWith("/") ? "command" : "agent"
-    const outcome = result.agentTaskId
-      ? `routed to ${result.agentTaskId}${result.agentTab ? `:${result.agentTab}` : ""}`
-      : result.reply
-        ? "replied"
-        : "empty"
+    if (result.unbound) warnUnbound()
+    else if (result.agentTaskId) warned = false
+    const outcome = result.unbound
+      ? "not connected to a bot, told the sender"
+      : result.agentTaskId
+        ? `routed to ${result.agentTaskId}${result.agentTab ? `:${result.agentTab}` : ""}`
+        : result.reply
+          ? "replied"
+          : "empty"
     deps.log("weixin", `inbound from ${redact(from)} (${kind}): ${outcome}`)
     if (result.prompt) {
       const images = media.saved.filter((m) => m.kind === "image").map((m) => m.path)
@@ -278,9 +278,10 @@ export function startWeixinBridge(deps: WeixinBridgeDeps): WeixinBridge {
     }
   }
 
-  async function handToAgent(text: string): Promise<void> {
-    const { agent: live, created } = await agent.current(text)
-    if (!created) await deps.ops.send(live.taskId, live.tab, text)
+  async function handToBot(text: string): Promise<void> {
+    const taskId = await deps.ops.botSession(deps.store.readAccount()?.bot)
+    if (!taskId) return deps.log("weixin", "routine report not handed on: no bot is connected")
+    await deps.ops.send(taskId, BOT_TAB, `${text}\n\n${REPLY_HINT("rove")}`)
   }
 
   let notifying = false
@@ -289,7 +290,7 @@ export function startWeixinBridge(deps: WeixinBridgeDeps): WeixinBridge {
     notifying = true
     try {
       const runs = routineTracker.observe(await deps.ops.notifyingRoutineRuns())
-      for (const text of renderRoutineRuns(runs)) await handToAgent(text)
+      for (const text of renderRoutineRuns(runs)) await handToBot(text)
     } catch (err) {
       deps.log("weixin", `routine hand-off failed: ${err instanceof Error ? err.message : String(err)}`)
     } finally {

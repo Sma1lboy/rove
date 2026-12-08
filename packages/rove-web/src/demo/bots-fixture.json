@@ -528,17 +528,24 @@
     }
   ],
   "ops": {
+    "inbox.status": {
+      "address": null,
+      "tokens": []
+    },
     "connectors.chat": {
       "connectors": [
         {
           "id": "lark",
           "connected": true,
-          "account": "Acme workspace"
+          "account": "Acme workspace",
+          "botTaskId": "B-ALFRED",
+          "botName": "Alfred"
         },
         {
           "id": "weixin",
           "connected": true,
-          "agentTaskId": "B-W3"
+          "botTaskId": "B-MOMO",
+          "botName": "Yuzu"
         }
       ]
     },

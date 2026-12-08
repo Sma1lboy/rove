@@ -3,6 +3,7 @@ import { type FSWatcher, existsSync, mkdirSync, watch } from "node:fs"
 import { dirname } from "node:path"
 import { createInterface } from "node:readline"
 import { setTimeout as delay } from "node:timers/promises"
+import { adoptLegacyConnector } from "@sma1lboy/rove-core/connectors/bot-entry.ts"
 import type { ChatConnector, ChatConnectorContext } from "@sma1lboy/rove-core/connectors/chat-connector.ts"
 import { recordInbound } from "@sma1lboy/rove-core/connectors/inbound-log.ts"
 import type { RoveDaemonClient } from "@sma1lboy/rove-daemon/client"
@@ -124,7 +125,13 @@ export function createLarkConnector(deps: LarkConnectorDeps = {}): ChatConnector
         connected.close()
         return
       }
-      const [{ createLarkBridge }, { createLarkOps }, { react }] = await Promise.all([
+      const config = store.readConfig()
+      if (config && config.bot === undefined) {
+        const bot = await adoptLegacyConnector(connected, "lark")
+        store.writeConfig({ ...config, bot })
+        ctx.log("lark", bot ? `messages now go to the bot "${bot}"` : "no bot to hand messages to")
+      }
+      const [{ createLarkBridge }, { createLarkOps }, { react, reply }] = await Promise.all([
         import("./bridge.ts"),
         import("./ops.ts"),
         import("./lark-cli.ts"),
@@ -140,6 +147,8 @@ export function createLarkConnector(deps: LarkConnectorDeps = {}): ChatConnector
         store,
         react: (id, emoji) =>
           react(id, emoji).then((res) => !res.ok && log(`${emoji} reaction failed: ${res.stderr.split("\n")[0]}`)),
+        reply: (id, text) =>
+          reply(id, text).then((res) => !res.ok && log(`reply failed: ${res.stderr.split("\n")[0]}`)),
         log,
         sleep: (ms) => delay(ms, undefined, { ref: false }),
         now: Date.now,

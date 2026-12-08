@@ -15,11 +15,10 @@ export interface LarkConfig {
   readonly allow: readonly string[]
   readonly tone: string
   readonly savedAt: string
+  readonly bot?: string | null
 }
 
 export interface LarkState {
-  readonly agent?: { readonly taskId: string; readonly tab: string }
-  readonly tone?: string
   readonly seen: readonly string[]
   readonly pending: readonly string[]
 }
@@ -49,10 +48,6 @@ export class LarkStore {
     this.dir = join(resolveDaemonHomeDir(homeDir), ROVE_STATE_DIR_BASENAME, "lark")
   }
 
-  get agentDir(): string {
-    return join(this.dir, "agent")
-  }
-
   private ensureDir(): void {
     mkdirSync(this.dir, { recursive: true, mode: 0o700 })
   }
@@ -68,6 +63,7 @@ export class LarkStore {
       allow: strings(raw.allow),
       tone: typeof raw.tone === "string" && raw.tone ? raw.tone : DEFAULT_TONE,
       savedAt: typeof raw.savedAt === "string" ? raw.savedAt : "",
+      ...(typeof raw.bot === "string" || raw.bot === null ? { bot: raw.bot || null } : {}),
     }
   }
 
@@ -85,12 +81,7 @@ export class LarkStore {
 
   readState(): LarkState {
     const raw = readJson(join(this.dir, "state.json"))
-    const agent = raw?.agent as { taskId?: unknown; tab?: unknown } | undefined
     return {
-      ...(typeof agent?.taskId === "string" && typeof agent.tab === "string"
-        ? { agent: { taskId: agent.taskId, tab: agent.tab } }
-        : {}),
-      ...(typeof raw?.tone === "string" ? { tone: raw.tone } : {}),
       seen: strings(raw?.seen),
       pending: strings(raw?.pending),
     }

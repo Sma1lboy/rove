@@ -1,3 +1,4 @@
+import { getBot, listBots } from "@sma1lboy/rove-core/bots/store.ts"
 import {
   chatConnectorStatuses,
   connectChatConnector,
@@ -6,6 +7,12 @@ import {
 } from "@sma1lboy/rove/src/connectors/registry.ts"
 import { BridgeError, optStr, str } from "../protocol.ts"
 import type { OpTable } from "./types.ts"
+
+function botOfTask(taskId: string): string {
+  const bot = listBots().find((row) => row.taskId === taskId)
+  if (!bot) throw new BridgeError("NOT_FOUND", `task ${taskId} is not a bot's session`)
+  return bot.id
+}
 
 function allowOf(args: Readonly<Record<string, unknown>>): string[] | undefined {
   const allow = args.allow
@@ -54,7 +61,12 @@ export const connectorOps: OpTable = {
     kind: "read",
     destructive: false,
     wraps: "chatConnectorStatuses (each shipped chat connector, connected or not)",
-    run: async () => ({ connectors: await chatConnectorStatuses() }),
+    run: async () => ({
+      connectors: (await chatConnectorStatuses()).map((row) => {
+        const bot = row.bot ? getBot(row.bot) : null
+        return { ...row, ...(bot?.taskId ? { botTaskId: bot.taskId, botName: bot.name } : {}) }
+      }),
+    }),
   },
   "connectors.chatConnect": {
     kind: "write",
@@ -72,22 +84,15 @@ export const connectorOps: OpTable = {
     kind: "write",
     destructive: false,
     wraps:
-      "`rove <id> allow|deny|tone`: allowed senders and the agent's tone; `rove weixin agent <task-id>|off`: which session answers",
+      "`rove <id> allow|deny|tone`: allowed senders and the tone; `rove <id> bot <bot-id>|off`: the bot this chat app is the way in to (`botTaskId`: that bot's session, or null for none)",
     run: async (args) => {
       const allow = allowOf(args)
       const tone = optStr(args, "tone")
       await updateChatConnector(str(args, "id"), {
         ...(allow ? { allow } : {}),
         ...(tone !== undefined ? { tone } : {}),
-        ...(args.agentTaskId === null ? { agent: null } : {}),
-        ...(typeof args.agentTaskId === "string"
-          ? {
-              agent: {
-                taskId: str(args, "agentTaskId"),
-                ...(optStr(args, "agentTab") ? { tab: optStr(args, "agentTab") } : {}),
-              },
-            }
-          : {}),
+        ...(args.botTaskId === null ? { bot: null } : {}),
+        ...(typeof args.botTaskId === "string" ? { bot: botOfTask(args.botTaskId) } : {}),
       })
       return {}
     },

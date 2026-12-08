@@ -2,6 +2,7 @@ import { readFileSync, statSync } from "node:fs"
 import { basename, resolve } from "node:path"
 import { setTimeout as delay } from "node:timers/promises"
 import { SUBCOMMAND_VERBS } from "@sma1lboy/rove-api/cli/subcommands.ts"
+import { getBot } from "@sma1lboy/rove-core/bots/store.ts"
 import { expandTilde } from "@sma1lboy/rove-core/lib/path-home.ts"
 import { ROVE_PRODUCT_NAME } from "@sma1lboy/rove-core/product.ts"
 import { connectIfRunning } from "@sma1lboy/rove-daemon/client/daemon-process"
@@ -15,14 +16,15 @@ import { WeixinStore } from "./store.ts"
 const CLI_NAME = ROVE_PRODUCT_NAME
 
 const WEIXIN_USAGE = [
-  `Usage: ${CLI_NAME} weixin <login|logout|status|allow|deny|send|agent>`,
+  `Usage: ${CLI_NAME} weixin <login|logout|status|allow|deny|send|bot>`,
   "",
-  "Talk to Rove from WeChat (微信): chat with your WeChat agent, ask for status,",
-  "message a task's agent, start a task. Rove never messages you on its own;",
-  "only the agent does. The daemon must be running for messages to flow.",
+  "WeChat (微信) is one bot's way in: what you send from WeChat goes to that bot and",
+  "it answers there. Rove never messages you on its own; only the bot does. The",
+  "daemon must be running for messages to flow.",
   "",
   "Commands:",
-  "  login               Show a QR code; scan it in WeChat to bind (re-run to re-bind)",
+  "  login [--bot <id>]  Show a QR code; scan it in WeChat to bind (re-run to re-bind).",
+  "                      --bot connects it to that bot; without it, pick a bot afterwards",
   "  logout              Remove the binding and its credentials",
   "  status              Binding, allowed senders, reply windows, undelivered messages",
   "  allow <user-id>     Let another WeChat user command Rove (ids: see status)",
@@ -30,8 +32,8 @@ const WEIXIN_USAGE = [
   "  send [text]         Message the owner (routines, scripts, agents). Text from the",
   "                      arguments, --file <path>, or stdin; --subject <line> prepends a header;",
   "                      --attach <path> (repeatable) sends a picture, video or any file",
-  "  agent [<task-id> [tab-N]]  Show the WeChat agent and its conversations, or use an",
-  "                      existing task for it; `agent off` returns to the WeChat project",
+  "  bot [<id>|off]      Show which bot WeChat is connected to, connect it to another",
+  "                      (ids: `rove api bots`), or `off` to leave it with no bot",
   "",
 ].join("\n")
 
@@ -70,8 +72,10 @@ export async function runWeixinCli(argv: readonly string[]): Promise<void> {
   const store = new WeixinStore()
   switch (verb) {
     case "login":
-      if (rest.length > 0) usageError(`login takes no arguments (got "${rest[0]}")`)
-      return await login(store)
+      if (rest.length > 0 && (rest[0] !== "--bot" || rest.length !== 2))
+        usageError(`login takes only --bot <id> (got "${rest[0]}")`)
+      if (rest[1] && !getBot(rest[1])) fail(`no bot "${rest[1]}"`)
+      return await login(store, rest[1])
     case "logout":
       if (rest.length > 0) usageError(`logout takes no arguments (got "${rest[0]}")`)
       process.stdout.write(store.clearAccount() ? "WeChat binding removed.\n" : "No WeChat binding to remove.\n")
@@ -86,27 +90,37 @@ export async function runWeixinCli(argv: readonly string[]): Promise<void> {
       return editAllow(store, verb, rest[0])
     case "send":
       return await send(store, rest)
-    case "agent":
-      return await bindAgent(store, rest)
+    case "bot":
+      if (rest.length > 1) usageError("bot takes one id, or off")
+      return bindBot(store, rest[0])
     default:
       usageError(`"${verb}" has no handler`)
   }
 }
 
-async function login(store: WeixinStore): Promise<void> {
-  const result = await runQrLogin(store, resolveIlinkBaseUrl(), {
-    showQr: (url) => {
-      process.stdout.write(`${renderUnicodeCompact(url)}\n`)
-      process.stdout.write(`Or open: ${url}\n`)
+async function login(store: WeixinStore, bot?: string): Promise<void> {
+  const result = await runQrLogin(
+    store,
+    resolveIlinkBaseUrl(),
+    {
+      showQr: (url) => {
+        process.stdout.write(`${renderUnicodeCompact(url)}\n`)
+        process.stdout.write(`Or open: ${url}\n`)
+      },
+      say: (line) => process.stdout.write(`${line}\n`),
+      sleep: (ms) => delay(ms),
+      now: Date.now,
     },
-    say: (line) => process.stdout.write(`${line}\n`),
-    sleep: (ms) => delay(ms),
-    now: Date.now,
-  }).catch((err: unknown) => fail(`login failed: ${err instanceof Error ? err.message : String(err)}`))
+    fetch,
+    undefined,
+    bot,
+  ).catch((err: unknown) => fail(`login failed: ${err instanceof Error ? err.message : String(err)}`))
   if (!result.ok) fail(`login failed: ${result.reason}`)
   process.stdout.write(
     [
-      "Bound. Send the bot `/help` from WeChat to try it.",
+      result.account.bot
+        ? `Bound, and connected to the bot "${result.account.bot}". Say something to it from WeChat.`
+        : `Bound, but not connected to a bot yet: pick one in a bot's panel in Rove, or \`${CLI_NAME} weixin bot <id>\`.`,
       `Credentials: ${store.accountPath} (owner-only)`,
       (await daemonRunning())
         ? "The running daemon picks this up within seconds."
@@ -133,6 +147,7 @@ async function status(store: WeixinStore): Promise<void> {
   const lines = [
     `Bound to bot ${account.accountId} since ${account.savedAt || "unknown"}`,
     `Daemon: ${(await daemonRunning()) ? "running" : `not running — \`${CLI_NAME} daemon start\``}`,
+    `Answered by: ${(account.bot && getBot(account.bot)?.name) || `no bot — \`${CLI_NAME} weixin bot <id>\``}`,
     `Owner: ${account.ownerUserId || "(unknown — re-run login)"}`,
     `Allowed: ${account.allow.length > 0 ? account.allow.join(", ") : "owner only"}`,
   ]
@@ -258,53 +273,26 @@ async function send(store: WeixinStore, args: readonly string[]): Promise<void> 
   process.stdout.write("Sent.\n")
 }
 
-async function bindAgent(store: WeixinStore, args: readonly string[]): Promise<void> {
+function bindBot(store: WeixinStore, ref: string | undefined): void {
   const account = store.readAccount()
   if (!account) fail(`not bound — run \`${CLI_NAME} weixin login\` first`)
-  const [ref, tab] = args
   if (!ref) {
-    const live = store.readState(account.accountId).agent
-    const lines = [
-      account.agent
-        ? `Using task ${account.agent.taskId}${account.agent.tab ? ` ${account.agent.tab}` : ""} (set with \`agent <task-id>\`).`
-        : "Using the WeChat project Rove creates on the first plain message.",
-    ]
-    if (live) {
-      lines.push(`Live conversation: ${live.taskId} ${live.tab}`, `Conversations (${live.conversations.length}):`)
-      for (const c of live.conversations) lines.push(`  ${c.tab}  started ${new Date(c.startedAt).toISOString()}`)
-    }
-    process.stdout.write(`${lines.join("\n")}\n`)
-    return
-  }
-  if (ref === "off") {
-    const { agent: _dropped, ...rest } = account
-    store.writeAccount(rest)
+    const bot = account.bot ? getBot(account.bot) : null
     process.stdout.write(
-      account.agent ? "Back to the WeChat project Rove manages.\n" : "Already using the WeChat project Rove manages.\n",
+      bot
+        ? `WeChat is connected to the bot ${bot.name} (${bot.id}).\n`
+        : `WeChat is not connected to a bot: messages are not answered. Connect one with \`${CLI_NAME} weixin bot <id>\`.\n`,
     )
     return
   }
-  if (tab !== undefined && !/^tab-[A-Za-z0-9-]+$/.test(tab)) usageError(`expected a tab id like tab-2, got "${tab}"`)
-  const taskId = await resolveTaskId(ref)
-  store.writeAccount({ ...account, agent: { taskId, ...(tab ? { tab } : {}) } })
-  process.stdout.write(
-    `Plain WeChat messages now go to ${taskId}${tab ? ` ${tab}` : ""}; commands need a leading / (/status), /new opens a new tab.
-`,
-  )
-}
-
-async function resolveTaskId(ref: string): Promise<string> {
-  const client = await connectIfRunning().catch(() => null)
-  if (!client) fail(`the daemon is not running — start it with \`${CLI_NAME} daemon start\``)
-  try {
-    const { tasks } = await client.request<{ tasks: { id: string }[] }>("task.list")
-    const needle = ref.toLowerCase()
-    const hits = tasks.filter((t) => t.id.toLowerCase() === needle || t.id.toLowerCase().endsWith(needle))
-    if (hits.length === 1 && hits[0]) return hits[0].id
-    fail(hits.length === 0 ? `no task matches "${ref}"` : `"${ref}" matches ${hits.length} tasks; use more characters`)
-  } finally {
-    client.close()
+  if (ref === "off") {
+    store.writeAccount({ ...account, bot: null })
+    process.stdout.write("WeChat is no longer connected to a bot.\n")
+    return
   }
+  const bot = getBot(ref) ?? fail(`no bot "${ref}" — list them with \`${CLI_NAME} api bots\``)
+  store.writeAccount({ ...account, bot: bot.id })
+  process.stdout.write(`WeChat messages now go to the bot ${bot.name}.\n`)
 }
 
 function editAllow(store: WeixinStore, verb: "allow" | "deny", userId: string | undefined): void {

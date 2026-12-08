@@ -1,10 +1,10 @@
 # Lark (飞书)
 
-Talk to your own Rove agent from Lark: DM the bot, or @ it in a group. The
-agent answers in the message's thread, does quick things itself, and starts
-Rove tasks for real work, then tells you in the thread when they finish.
+Talk to one of your Rove bots from Lark: DM the Lark bot, or @ it in a group.
+The Rove bot it is connected to answers in the message's thread, does quick
+things itself, and starts Rove sessions for real work.
 
-![Lark DMs and group mentions arrive through lark-cli into the daemon allowlist, where allowed messages get an OnIt reaction, run in the Lark agent with tickets.md, and finish with a thread reply and DONE](assets/automation/lark-flow.svg)
+![Lark DMs and group mentions arrive through lark-cli into the daemon allowlist, where allowed messages get an OnIt reaction, go to the Rove bot Lark is connected to, and finish with a thread reply and DONE](assets/automation/lark-flow.svg)
 
 Rove reaches Lark through [lark-cli](https://www.npmjs.com/package/@larksuite/cli).
 lark-cli holds the Lark app and its credentials; Rove stores none of them.
@@ -22,7 +22,7 @@ lark-cli holds the Lark app and its credentials; Rove stores none of them.
 $ rove lark connect
 Lark connected: bot "Sma1lAgent".
 Allowed: you (ou_…), 1 in all.
-DM the bot or @ it in a group; your agent shows up as Lark at the bottom of the sidebar.
+Not connected to a Rove bot yet: pick one in a bot's panel in Rove, or rove lark bot <id>.
 ```
 
 `connect` does the setup lark-cli still needs:
@@ -39,42 +39,67 @@ Connectors → Chat shows Lark as connected.
 
 ## Who gets through
 
-A message reaches the agent only when a person sent it, it is a DM to the bot
+A message reaches the bot only when a person sent it, it is a DM to the bot
 or @-mentions it in a group, and the sender is allowed. Everything else is
-ignored. Lark sometimes delivers a message twice; the agent sees it once.
+ignored. Lark sometimes delivers a message twice; the bot sees it once.
 
 ```bash
-rove lark allow <open_id>   # let another person talk to the agent
+rove lark allow <open_id>   # let another person talk to the bot
 rove lark deny <open_id>
 ```
 
 A refused sender's open_id is in the daemon log (`not allowed (rove lark allow ou_…)`).
 
-## The agent
+## The bot that answers
 
-The first allowed message creates the agent: a directory task in
-`~/.rove/lark/agent`, titled **Lark**, pinned, and kept at the bottom of the
-sidebar below every project. Its first message tells it how to reply (with
-`lark-cli im +messages-reply` in the message's thread), when to answer itself
-and when to start a task, and the tone to use. It keeps `root_id → task id`
-lines in `tickets.md` in its directory, so a follow-up in the same thread goes
-to the task already working on it.
+Lark is one Rove bot's way in. An admitted message goes to the Rove bot Lark is
+connected to, and that bot answers in the message's thread. There is no
+separate Lark session.
 
-Each admitted message gets an **OnIt** reaction at once and **DONE** when the
-agent's turn ends. If the agent's engine has exited, the message restarts it
-first. A message Rove could not hand to the agent gets **ERROR**.
+Connect Lark to a bot in either place:
 
-In the web, desktop and phone chat of that session, each Lark message is a
+- In the web app, open the bot's panel and press the line under **Lark**.
+  Press it again to disconnect.
+- Under **Connectors → Chat**, pick the bot in **Answered by**.
+
+```bash
+rove lark connect --bot scout   # connect Lark and pick its bot in one step
+rove lark bot scout             # connect it to another bot (ids: rove api bots)
+rove lark bot off               # leave it with no bot
+```
+
+Lark is connected to one bot at a time. While it is connected to no bot, or the
+bot was deleted, a message is not handled: it gets a reply in the thread saying
+so, Rove shows a notice, and the Lark card says no bot answers.
+
+Each message reaches the bot as `[Lark] DM|group … from <open_id>` with its
+`message_id`, followed by a line that tells it how to reply (with
+`lark-cli im +messages-reply` in the message's thread) and the tone to use.
+
+Each message handed to the bot gets an **OnIt** reaction at once and **DONE**
+when the bot's turn ends. If the bot's engine has exited, the message restarts
+it first. A message Rove could not hand to the bot gets **ERROR**.
+
+In the bot's chat in the web, desktop and phone, each Lark message is a
 bubble on the right with a small label above it: **Lark** for the owner's, the
 sender's open_id and **Lark** for anyone else's, in a grey bubble. The text the
-agent sent with `lark-cli im +messages-reply` reads as its answer, marked
+bot sent with `lark-cli im +messages-reply` reads as its answer, marked
 **Sent to Lark**. Rove records who wrote a message when it delivers it
 (`~/.rove/connectors/inbound.jsonl`); text inside a message cannot change the
 label.
 
+### Upgrading from the Lark session
+
+Before bots owned chat apps, Lark had a session of its own (**Lark** at the
+bottom of the sidebar). The first time the daemon starts after the upgrade, a
+Lark that is already connected is connected to the built-in **Rove** bot, once.
+If you deleted the Rove bot, Lark is left with no bot until you pick one. The
+old Lark session is archived, not deleted: its conversation is still under
+archived sessions. A bot you connect afterwards is never changed back.
+
 ```bash
-rove lark tone "简短直接，结论先说"   # how the agent sounds; the next message tells it
+rove lark tone "简短直接，结论先说"   # how the bot sounds on Lark; every message carries it
 rove lark tone                          # back to the default
-rove lark status                        # bot, allowed senders, tone, the agent's task
-rove lark disconnect                    # stop listening; the agent's task and the lark-cli app stay
+rove lark status                        # Lark bot, the Rove bot that answers, allowed senders, tone
+rove lark disconnect                    # stop listening; the lark-cli app stays
 ```
