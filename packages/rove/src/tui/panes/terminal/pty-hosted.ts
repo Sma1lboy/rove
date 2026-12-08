@@ -51,7 +51,7 @@ export class HostedTaskPty extends XtermTaskPty {
   private machine: string | undefined
   private readonly serializer = new SerializeAddon()
   private hostOffset: number | null = null
-  private held: { data: string; offset: number }[] | null = null
+  private held: { data: string; offset: number }[] | null = []
   private killRequested = false
 
   constructor(opts: TaskPtyOpts) {
@@ -107,6 +107,7 @@ export class HostedTaskPty extends XtermTaskPty {
       } else if (res.replay.length > 0) {
         this.feedReplay(Buffer.from(res.replay, "base64"))
       }
+      this.releaseHeld(res.offset)
       this.opened = true
       if (this.pendingResize) {
         const { cols, rows } = this.pendingResize
@@ -136,6 +137,12 @@ export class HostedTaskPty extends XtermTaskPty {
       logClientError("pty-hosted", err)
       this.remoteGone()
     }
+  }
+
+  private releaseHeld(replayedTo: number | undefined): void {
+    const held = this.held ?? []
+    this.held = null
+    for (const frame of held) if (replayedTo === undefined || frame.offset > replayedTo) this.feedFrame(frame.data)
   }
 
   private takeParkedExit(): boolean {
@@ -181,9 +188,8 @@ export class HostedTaskPty extends XtermTaskPty {
         answersQueries: true,
       }),
     })
-    const held = this.held ?? []
-    this.held = null
     if (this.killed) {
+      this.held = null
       const verb = this.killRequested ? "pty.kill" : routeCount(this.taskId) === 0 ? "pty.detach" : null
       if (verb) void found?.client.request(verb, { key: this.taskId }).catch(() => {})
       return
@@ -197,9 +203,8 @@ export class HostedTaskPty extends XtermTaskPty {
     this.watchHost(client)
     if (!res.sinceValid) this.feedReplay("\x1bc")
     if (res.replay.length > 0) this.feedReplay(Buffer.from(res.replay, "base64"))
-    const offset = res.offset ?? 0
-    this.hostOffset = offset
-    for (const frame of held) if (frame.offset > offset) this.feedFrame(frame.data)
+    this.hostOffset = res.offset ?? 0
+    this.releaseHeld(this.hostOffset)
     this.opened = true
     this.pendingResize = null
     this.sendResize(this.cols, this.rows)
