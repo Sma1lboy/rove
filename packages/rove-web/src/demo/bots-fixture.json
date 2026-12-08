@@ -592,6 +592,258 @@
     },
     "bots.engines": {
       "engines": ["claude", "codex"]
+    },
+    "output.read": {
+      "$by": "taskId",
+      "B-W1": {
+        "source": "history",
+        "vendor": "claude",
+        "running": false,
+        "history": {
+          "totalMessages": 7,
+          "limited": false,
+          "messages": [
+            {
+              "role": "user",
+              "timestamp": {
+                "$ago_min": 40
+              },
+              "blocks": [
+                {
+                  "type": "text",
+                  "text": "The refund webhook test fails about one run in five. Find out why and fix it."
+                }
+              ]
+            },
+            {
+              "role": "assistant",
+              "timestamp": {
+                "$ago_min": 39
+              },
+              "blocks": [
+                {
+                  "type": "text",
+                  "text": "I'll reproduce it first, then read the test."
+                },
+                {
+                  "type": "tool_call",
+                  "callId": "c1",
+                  "name": "bash",
+                  "input": {
+                    "command": "bun test test/refunds/webhook.test.ts --rerun-each 20"
+                  }
+                },
+                {
+                  "type": "tool_result",
+                  "callId": "c1",
+                  "output": "18 pass\n2 fail",
+                  "isError": false
+                },
+                {
+                  "type": "tool_call",
+                  "callId": "c2",
+                  "name": "read",
+                  "input": {
+                    "file_path": "test/refunds/webhook.test.ts"
+                  }
+                },
+                {
+                  "type": "tool_result",
+                  "callId": "c2",
+                  "output": "it(\"rejects a stale event\", async () => { … })",
+                  "isError": false
+                },
+                {
+                  "type": "tool_call",
+                  "callId": "c3",
+                  "name": "grep",
+                  "input": {
+                    "pattern": "Date.now",
+                    "path": "src/refunds"
+                  }
+                },
+                {
+                  "type": "tool_result",
+                  "callId": "c3",
+                  "output": "src/refunds/webhook.ts:41",
+                  "isError": false
+                }
+              ]
+            },
+            {
+              "role": "assistant",
+              "timestamp": {
+                "$ago_min": 37
+              },
+              "blocks": [
+                {
+                  "type": "thinking",
+                  "text": "The test builds its timestamp before the handler reads the clock, so a slow run crosses the five minute window."
+                },
+                {
+                  "type": "text",
+                  "text": "The test and the handler read the clock separately:\n\n```ts\nconst sentAt = Date.now() - 5 * 60_000\nawait handleRefundWebhook(sign({ sentAt }))\n```\n\nTwo ways to fix it:\n\n- Freeze the clock in the test.\n- Pass `now` into the handler.\n\nI'll pass `now` in; the handler gets easier to test."
+                },
+                {
+                  "type": "tool_call",
+                  "callId": "c4",
+                  "name": "edit",
+                  "input": {
+                    "file_path": "src/refunds/webhook.ts"
+                  }
+                },
+                {
+                  "type": "tool_result",
+                  "callId": "c4",
+                  "output": "applied",
+                  "isError": false
+                }
+              ]
+            },
+            {
+              "role": "user",
+              "timestamp": {
+                "$ago_min": 30
+              },
+              "blocks": [
+                {
+                  "type": "text",
+                  "text": "[ROVE PEER] from task B-ALFRED (Rove agent skill /rove) check-in: anything blocking you?"
+                }
+              ]
+            },
+            {
+              "role": "user",
+              "timestamp": {
+                "$ago_min": 29
+              },
+              "blocks": [
+                {
+                  "type": "text",
+                  "text": "<task-notification><status>completed</status><summary>Background test run finished</summary><result>200 of 200 passed</result></task-notification>"
+                }
+              ]
+            },
+            {
+              "role": "assistant",
+              "timestamp": {
+                "$ago_min": 28
+              },
+              "blocks": [
+                {
+                  "type": "tool_call",
+                  "callId": "c5",
+                  "name": "bash",
+                  "input": {
+                    "command": "bun run lint"
+                  }
+                },
+                {
+                  "type": "tool_result",
+                  "callId": "c5",
+                  "output": "error: unused import in webhook.ts",
+                  "isError": true
+                }
+              ]
+            },
+            {
+              "role": "assistant",
+              "timestamp": {
+                "$ago_min": 27
+              },
+              "blocks": [
+                {
+                  "type": "text",
+                  "text": "Fixed. 200 runs in a row pass, and lint is clean after dropping one unused import."
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "*": {
+        "source": "history",
+        "vendor": "codex",
+        "running": false,
+        "history": {
+          "totalMessages": 3,
+          "limited": false,
+          "messages": [
+            {
+              "role": "user",
+              "timestamp": {
+                "$ago_min": 95
+              },
+              "blocks": [
+                {
+                  "type": "text",
+                  "text": "Verify refund webhook signatures. Reject unsigned and stale events."
+                }
+              ]
+            },
+            {
+              "role": "assistant",
+              "timestamp": {
+                "$ago_min": 90
+              },
+              "blocks": [
+                {
+                  "type": "text",
+                  "text": "I'll look at how refund webhooks are handled."
+                },
+                {
+                  "type": "tool_call",
+                  "name": "read",
+                  "input": "src/refunds/webhook.ts",
+                  "output": "export async function handleRefundWebhook(req: Request) { … }"
+                }
+              ]
+            },
+            {
+              "role": "assistant",
+              "timestamp": {
+                "$ago_min": 60
+              },
+              "blocks": [
+                {
+                  "type": "text",
+                  "text": "Signature check added; the tests pass. Waiting on your approval to push."
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    "queue.list": {
+      "$by": "taskId",
+      "T-WORK": {
+        "items": [
+          {
+            "id": "q-1",
+            "taskId": "T-WORK",
+            "tabId": "tab-1",
+            "text": "then add a test for the empty page",
+            "expectReport": false,
+            "at": 0
+          }
+        ]
+      },
+      "*": {
+        "items": []
+      },
+      "B-W1": {
+        "items": [
+          {
+            "id": "q-b1",
+            "taskId": "B-W1",
+            "tabId": "tab-1",
+            "text": "then open a PR",
+            "expectReport": false,
+            "at": 0
+          }
+        ]
+      }
     }
   }
 }

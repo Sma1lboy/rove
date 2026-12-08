@@ -50,10 +50,10 @@ function Row(props: {
   return (
     // biome-ignore lint/a11y/useKeyWithClickEvents: the page's keys (j/k) move the cursor
     <div data-row={props.index} className={pgIssueClass(props.at)} onClick={props.onPick}>
+      <span className={`mono ${PG_ISSUE_NUM}`}>
+        {pr.nameWithOwner.split("/")[1]}#{pr.number}
+      </span>
       <div className={PG_ISSUE_LINE}>
-        <span className={`mono ${PG_ISSUE_NUM}`}>
-          {pr.nameWithOwner.split("/")[1]}#{pr.number}
-        </span>
         <span className={PG_GROW}>{pr.title}</span>
         <Button disabled={props.busy} onClick={props.onReview}>
           {t("reviewQueue.start")}

@@ -228,10 +228,8 @@ function IssueList({ model }: { model: AppModel }) {
                 className={pgIssueClass(index === at)}
                 onClick={() => (index === at ? void startSelected() : setCursor(index))}
               >
-                <div className={PG_ISSUE_LINE}>
-                  <span className={`mono ${PG_ISSUE_NUM}`}>#{item.number}</span>
-                  <span>{item.title}</span>
-                </div>
+                <span className={`mono ${PG_ISSUE_NUM}`}>#{item.number}</span>
+                <span className={PG_ISSUE_LINE}>{item.title}</span>
                 <div className={PG_ISSUE_SUB}>
                   <span className={PG_GROW}>
                     {[item.author, ...item.labels.slice(0, 2)].filter(Boolean).join(", ")}

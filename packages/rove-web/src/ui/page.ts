@@ -16,10 +16,10 @@ export const PG_LIST = "mt-2.5 flex flex-col gap-1.5"
 export const PG_NOTICE = "mx-0 mt-2 mb-0 text-meta leading-[inherit]"
 
 export const pgIssueClass = (cursor: boolean): string =>
-  `flex cursor-pointer flex-col gap-0.5 rounded-sm px-2.5 py-1.5 ${cursor ? "bg-menu" : ""}`
+  `grid cursor-pointer grid-cols-[auto_minmax(0,1fr)] items-baseline gap-x-2.5 gap-y-0.5 rounded-sm px-2.5 py-1.5 ${cursor ? "bg-menu" : ""}`
 export const PG_ISSUE_LINE = "flex min-w-0 items-baseline gap-2.5"
 export const PG_ISSUE_NUM = "whitespace-nowrap text-muted"
-export const PG_ISSUE_SUB = "flex gap-2.5 pl-[4ch] text-meta leading-[inherit] text-muted"
+export const PG_ISSUE_SUB = "col-start-2 flex min-w-0 gap-2.5 text-meta leading-[inherit] text-muted"
 export const PG_GROW = "min-w-0 flex-1 truncate"
 
 export const RAIL_NAV = "flex flex-col px-1.5 pb-2 narrow:px-2"

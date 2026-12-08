@@ -89,9 +89,24 @@ export function ContextView({ model, task, active }: { model: AppModel; task: Ta
     }
   }, [model, active, conn.state, task.id, tabId])
 
-  if (load.kind === "loading") return <p className={s.CTX_EMPTY}>{t("context.loading")}</p>
-  if (load.kind === "failed") return <p className={s.CTX_EMPTY}>{t("context.failed", { error: load.error })}</p>
-  if (!load.meter) return <p className={s.CTX_EMPTY}>{t("context.none")}</p>
+  if (load.kind === "loading")
+    return (
+      <p className={s.CTX_EMPTY} data-align-left="panel">
+        {t("context.loading")}
+      </p>
+    )
+  if (load.kind === "failed")
+    return (
+      <p className={s.CTX_EMPTY} data-align-left="panel">
+        {t("context.failed", { error: load.error })}
+      </p>
+    )
+  if (!load.meter)
+    return (
+      <p className={s.CTX_EMPTY} data-align-left="panel">
+        {t("context.none")}
+      </p>
+    )
   const meter = load.meter
   const shared = meter.rows.filter((row) => row.share !== undefined)
   const colour = (row: ContextRow) =>
@@ -114,7 +129,7 @@ export function ContextView({ model, task, active }: { model: AppModel; task: Ta
   const unpoint = () => setPointed(null)
   const used = `${meter.approximate ? "~" : ""}${tokens(meter.used)}`
   return (
-    <div className={s.CTX}>
+    <div className={s.CTX} data-align-left="panel">
       <div className={s.CTX_HEAD}>
         <span className={s.CTX_HEAD_USED}>
           {meter.percent === null

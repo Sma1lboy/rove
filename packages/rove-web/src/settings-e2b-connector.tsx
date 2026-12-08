@@ -178,7 +178,7 @@ export function E2bConnector({ model }: { model: AppModel }) {
           </span>
         )}
         {status && !status.key && (
-          <span className="flex min-w-0 items-center gap-2.5">
+          <span className="flex min-w-0 items-stretch gap-2.5">
             <input
               className={`${SETTINGS_INPUT} w-56 w-narrow:min-w-0 w-narrow:flex-1`}
               type="password"

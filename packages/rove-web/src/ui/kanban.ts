@@ -17,7 +17,7 @@ export const kbStripTabClass = (active: boolean): string =>
 const LANE_TONE = { in_progress: "bg-accent", parked: "bg-warning", done: "bg-success" } as const
 export const kbLaneClass = (single: boolean): string =>
   `flex max-h-full min-h-0 flex-col rounded-md bg-inset/50 p-2 ${single ? "self-stretch" : ""}`
-export const KB_LANE_HEAD = "m-0 mb-2 flex items-center gap-2 px-1 pt-0.5 font-sans text-meta font-semibold text-ink"
+export const KB_LANE_HEAD = "m-0 mb-2 flex items-center gap-2 pt-0.5 font-sans text-meta font-semibold text-ink"
 export const kbLaneDotClass = (key: string): string =>
   `size-2 flex-none rounded-full ${LANE_TONE[key as keyof typeof LANE_TONE] ?? "bg-subtle"}`
 export const KB_LANE_COUNT = "font-normal text-subtle"

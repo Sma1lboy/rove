@@ -1,0 +1,216 @@
+import { mkdir, writeFile } from "node:fs/promises"
+import { join, resolve } from "node:path"
+import { type Page, chromium } from "@playwright/test"
+import { type AlignFinding, measureAlignment } from "./web-align-page.ts"
+
+const WEB = resolve(import.meta.dirname, "../../rove-web")
+const AUDIT = process.argv.includes("--audit")
+const OUT = resolve(process.env.ROVE_ALIGN_DIR ?? join(WEB, "../../.scratch/web-align"))
+const STEP_MS = 5_000
+
+const SIZES = {
+  1440: { width: 1440, height: 900 },
+  1280: { width: 1280, height: 800 },
+  760: { width: 760, height: 900 },
+  390: { width: 390, height: 844 },
+  320: { width: 320, height: 640 },
+} as const
+type Size = keyof typeof SIZES
+
+interface Scene {
+  readonly name: string
+  readonly steps: readonly string[]
+  readonly phone?: readonly string[] | null
+}
+const SCENES: readonly Scene[] = [
+  { name: "home", steps: [] },
+  { name: "bot-chat", steps: ["Alfred"] },
+  { name: "bot-panel", steps: ["Alfred", "Bot"] },
+  { name: "panel-context", steps: ["Alfred", "Context"], phone: null },
+  { name: "panel-files", steps: ["Alfred", "Files"], phone: null },
+  { name: "panel-diff", steps: ["Alfred", "Diff"], phone: null },
+  { name: "panel-browser", steps: ["Alfred", "Browser"], phone: null },
+  { name: "engine-menu", steps: ["Alfred", "Claude · Engine default"], phone: null },
+  { name: "session-terminal", steps: ["Add pagination to invoices"] },
+  {
+    name: "session-chat",
+    steps: ["Fix flaky refund webhook test", "Chat"],
+    phone: ["Fix flaky refund webhook test", "Views: Terminal", "Chat"],
+  },
+  {
+    name: "session-chat-open",
+    steps: ["Fix flaky refund webhook test", "Chat", "3 tool calls"],
+    phone: ["Fix flaky refund webhook test", "Views: Terminal", "Chat", "3 tool calls"],
+  },
+  { name: "new-folder", steps: ["Choose folder"], phone: null },
+  { name: "new-engine", steps: ["Claude"], phone: null },
+  { name: "new-mode", steps: ["Default"], phone: null },
+  { name: "kanban", steps: ["Kanban"], phone: ["Mods", "Kanban"] },
+  { name: "routines", steps: ["Routines"] },
+  { name: "connectors", steps: ["Connectors"] },
+  { name: "issues", steps: ["Issues"], phone: ["Mods", "Issues"] },
+  { name: "mods", steps: ["Mods"] },
+  { name: "inbox", steps: ["inbox 3"] },
+  { name: "add-bot", steps: ["Add bot"], phone: ["New session"] },
+  { name: "group-sort", steps: ["Group and sort"] },
+  { name: "computers", steps: ["Switch computer or pair another"] },
+  ...["General", "Appearance", "Notifications", "Keybindings", "Voice", "About"].map(
+    (tab) => ({ name: `settings-${tab.toLowerCase().replace(/\W+/g, "-")}`, steps: ["Settings", tab] }),
+  ),
+]
+
+async function click(page: Page, label: string): Promise<void> {
+  const exact = { name: label, exact: true }
+  const tries = [
+    page.getByRole("button", exact),
+    page.getByRole("tab", exact),
+    page.getByRole("button", { name: label }),
+    page.getByText(label, { exact: true }),
+  ]
+  const any = tries.reduce((all, one) => all.or(one))
+  await any.filter({ visible: true }).first().waitFor({ timeout: STEP_MS })
+  for (const target of tries) {
+    const hit = target.filter({ visible: true }).first()
+    if (!(await hit.count())) continue
+    await hit.click({ timeout: STEP_MS })
+    await page.waitForTimeout(350)
+    return
+  }
+  throw new Error(`nothing to press named ${label}`)
+}
+
+async function settle(page: Page): Promise<void> {
+  await page.evaluate(() => document.fonts.ready)
+  await page.addStyleTag({
+    content: "*,*::before,*::after{animation:none!important;transition:none!important;caret-color:transparent!important}",
+  })
+  await page.waitForTimeout(250)
+}
+
+async function annotate(page: Page, findings: readonly AlignFinding[]): Promise<void> {
+  await page.evaluate((list) => {
+    const layer = document.createElement("div")
+    layer.id = "align-marks"
+    layer.style.cssText = "position:fixed;inset:0;z-index:2147483647;pointer-events:none"
+    list.forEach((f, i) => {
+      for (const b of [f.a, f.b]) {
+        const d = document.createElement("div")
+        d.style.cssText = `position:absolute;left:${b.x}px;top:${b.y}px;width:${b.w}px;height:${b.h}px;outline:1px solid #e0006a`
+        d.innerHTML = `<span style="position:absolute;right:100%;top:0;font:9px/1 monospace;background:#e0006a;color:#fff;padding:1px">${i + 1}</span>`
+        layer.append(d)
+      }
+    })
+    document.body.append(layer)
+  }, findings)
+}
+
+const server = process.env.ROVE_ALIGN_URL ? null : Bun.spawn(["bunx", "vite", "dev"], { cwd: WEB, stdout: "pipe", stderr: "ignore" })
+let origin = ""
+if (server) {
+  const decoder = new TextDecoder()
+  let seen = ""
+  for await (const chunk of server.stdout) {
+    seen += decoder.decode(chunk).replace(/\x1b\[[0-9;]*m/g, "")
+    origin = /Local:\s+(http:\/\/\S+?)\/?\s/.exec(seen)?.[1] ?? ""
+    if (origin) break
+  }
+  if (!origin) throw new Error(`vite did not start:\n${seen}`)
+}
+const URL = process.env.ROVE_ALIGN_URL ?? `${origin}/demo.html?bots`
+
+const KNOWN_ON_MAIN_ONLY_SHRINKS: readonly { has: string; why: string }[] = [
+  { has: '"Queued"', why: "queue strip label sits 2px right of the composer tools" },
+  { has: "tabler-icon-player-stop-filled", why: "queue strip close sits 2px left of the stop button" },
+  { has: "tracking-[0.06em].uppercase", why: "phone session list: group title starts 4px left of its rows" },
+  { has: '<span.flex-none.text-muted> "read"', why: "bot chat: a tool row's text starts 6px right of bubble text" },
+]
+
+const sizes: readonly Size[] = AUDIT ? [1440, 1280, 760, 390, 320] : [1440, 390]
+const schemes = AUDIT ? (["light", "dark"] as const) : (["light"] as const)
+const report: { scene: string; size: Size; scheme: string; shot: string; findings: AlignFinding[] }[] = []
+const unreached: string[] = []
+await mkdir(OUT, { recursive: true })
+const browser = await chromium.launch()
+const jobs = sizes.flatMap((size) => schemes.flatMap((scheme) => SCENES.map((scene) => ({ size, scheme, scene }))))
+
+async function run({ size, scheme, scene }: (typeof jobs)[number]): Promise<void> {
+  const steps = size <= 390 && scene.phone !== undefined ? scene.phone : scene.steps
+  if (!steps) return
+  const id = `${scene.name}-${size}-${scheme}`
+  const context = await browser.newContext({
+    viewport: SIZES[size],
+    colorScheme: scheme,
+    hasTouch: size <= 390,
+    reducedMotion: "reduce",
+  })
+  try {
+    const page = await context.newPage()
+    page.setDefaultTimeout(30_000)
+    await page.goto(URL)
+    await page.getByText("payments-api").first().waitFor()
+    try {
+      for (const step of steps) await click(page, step)
+    } catch {
+      unreached.push(id)
+      return
+    }
+    await page.mouse.move(0, 0)
+    await settle(page)
+    if (await page.getByRole("button", { name: "Copy report" }).count()) {
+      unreached.push(`${id} (crashed)`)
+      return
+    }
+    const findings = await page.evaluate(measureAlignment, { min: 0.5, max: AUDIT ? 6 : 3, wide: AUDIT ? 40 : 12 })
+    const shot = join(OUT, `${id}.png`)
+    await page.screenshot({ path: shot })
+    if (findings.length) {
+      await annotate(page, findings)
+      await page.screenshot({ path: join(OUT, `${id}.marked.png`) })
+    }
+    report.push({ scene: scene.name, size, scheme, shot, findings })
+  } finally {
+    await context.close()
+  }
+}
+
+try {
+  const queue = [...jobs]
+  const worker = async () => {
+    for (let job = queue.shift(); job; job = queue.shift()) await run(job)
+  }
+  await Promise.all(Array.from({ length: Number(process.env.ROVE_ALIGN_JOBS ?? 4) }, worker))
+} finally {
+  await browser.close()
+  server?.kill()
+}
+
+await writeFile(join(OUT, "report.json"), JSON.stringify({ report, unreached }, null, 1))
+const order = (r: (typeof report)[number]) => `${String(r.size).padStart(5, "0")}${r.scheme}${r.scene}`
+report.sort((a, b) => order(a).localeCompare(order(b)))
+const seen = new Set<string>()
+let total = 0
+let known = 0
+const hit = new Set<(typeof KNOWN_ON_MAIN_ONLY_SHRINKS)[number]>()
+for (const { scene, size, scheme, findings } of report) {
+  for (const f of findings) {
+    const key = `${f.rule}|${f.a.what}|${f.b.what}`
+    if (seen.has(key)) continue
+    seen.add(key)
+    const old = AUDIT ? undefined : KNOWN_ON_MAIN_ONLY_SHRINKS.find((k) => key.includes(k.has))
+    if (old) hit.add(old)
+    if (old) known++
+    else total++
+    console.log(
+      `${old ? "known" : "✗"} ${scene} @${size} ${scheme}: ${f.rule} off by ${f.delta.toFixed(2)}px in ${f.region}\n    ${f.a.what}\n    ${f.b.what}${old ? `\n    (${old.why})` : ""}`,
+    )
+  }
+}
+if (unreached.length) console.log(`could not open: ${unreached.join(", ")}`)
+console.log(`${total} misalignment(s), ${known} known, across ${report.length} view(s); screenshots in ${OUT}`)
+if (total && !AUDIT)
+  console.log(
+    "Two things that should share an edge, a height or a gap do not. Open the .marked.png for the view, then make both use the same src/ui primitive or token (packages/rove-web/src/AGENTS.md § Alignment).",
+  )
+const fixed = AUDIT ? [] : KNOWN_ON_MAIN_ONLY_SHRINKS.filter((k) => !hit.has(k))
+for (const k of fixed) console.log(`fixed, delete its KNOWN_ON_MAIN_ONLY_SHRINKS entry in web-align.ts: ${k.why}`)
+process.exit((total || unreached.length || fixed.length) && !AUDIT ? 1 : 0)
