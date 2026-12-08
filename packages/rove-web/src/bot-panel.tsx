@@ -8,13 +8,14 @@ import {
   type Icon as TablerIcon,
 } from "@tabler/icons-react"
 import { useEffect, useRef, useState } from "react"
-import type { RowStatus, TabRow, TaskRow } from "rove-bridge/protocol"
+import type { TabRow, TaskRow } from "rove-bridge/protocol"
 import { BotAvatar } from "./bot-avatar.tsx"
 import { useBotRuntime } from "./bot-model.ts"
-import { botAction, botActiveWorkers, botFaces, botTab, loadBotFace, openAsks } from "./bots.ts"
+import { BotWorkerRow, BotWorkingSection } from "./bot-working.tsx"
+import { botAction, botFaces, botPanelWorkers, botTab, loadBotFace, openAsks } from "./bots.ts"
 import { ConfirmDialog } from "./dialogs.tsx"
 import { GateAsks } from "./gate-asks.tsx"
-import { doing } from "./headless-live.ts"
+import { doing, headlessLive } from "./headless-live.ts"
 import { t, useLocale } from "./i18n/index.ts"
 import { composing } from "./ime.ts"
 import { openConnectors } from "./layout.ts"
@@ -43,7 +44,6 @@ import {
   BOT_FILE_TOP,
   BOT_HERO,
   BOT_LINE,
-  BOT_LINE_META,
   BOT_LINE_TEXT,
   BOT_NAME,
   BOT_PANEL,
@@ -59,7 +59,6 @@ import { StatusGlyph } from "./ui/status-orb.tsx"
 import { Switch } from "./ui/switch.tsx"
 
 const EMPTY_TABS = createStore<Readonly<Record<string, readonly TabRow[]>>>({})
-const RUNNING_STATUS: RowStatus = { kind: "running", since: 0 }
 
 interface Conn {
   readonly id: "lark" | "weixin" | "github"
@@ -247,8 +246,10 @@ export function BotPanel({ model, task }: { model: AppModel; task: TaskRow }) {
   useLocale()
   const payload = useStore(model.tasks)
   const tabs = useStore(model.tabs ?? EMPTY_TABS)[task.id] ?? []
-  const workers = botActiveWorkers(task, payload?.tasks ?? [])
+  const liveAll = useStore(headlessLive)
+  const { family, active, needs, stopped } = botPanelWorkers(task, payload?.tasks ?? [], payload?.gates, liveAll)
   const gates = openAsks(task, payload?.tasks ?? [], payload?.gates)
+  const needsCount = gates.length + needs.length
   const routines = useRead<RoutinesReply>(model, "routine.list", {})
   const chat = useRead<{
     connectors: { id: string; connected: boolean; account?: string; agentTaskId?: string }[]
@@ -289,7 +290,7 @@ export function BotPanel({ model, task }: { model: AppModel; task: TaskRow }) {
   const live = runtime.live
   const state = botAction(
     live?.compacting && task.rowStatus?.kind !== "needs-input" ? "running" : task.rowStatus?.kind,
-    gates.length,
+    needsCount,
   )
   const working = live ? (live.working || live.compacting === true) && !live.ask : task.rowStatus?.kind === "running"
   const now = useStore(doing)[task.id]
@@ -372,31 +373,25 @@ export function BotPanel({ model, task }: { model: AppModel; task: TaskRow }) {
           )}
         </div>
       </header>
-      {gates.length > 0 && (
-        <BotSection title={t("bots.needsYou")} trailing={<span className={BOT_COUNT}>{gates.length}</span>}>
+      {needsCount > 0 && (
+        <BotSection title={t("bots.needsYou")} trailing={<span className={BOT_COUNT}>{needsCount}</span>}>
           <GateAsks model={model} gates={gates} />
+          {needs.map((row) => (
+            <BotWorkerRow key={row.id} row={row} live={liveAll} onSelect={() => model.select(row.id)} />
+          ))}
         </BotSection>
       )}
-      <BotSection title={t("bots.doing")}>
-        {working && (
-          <div className={BOT_LINE}>
-            <StatusGlyph status={task.rowStatus?.kind === "running" ? task.rowStatus : RUNNING_STATUS} />
-            <Swap on={step} className={BOT_LINE_TEXT}>
-              <span title={step}>{step}</span>
-            </Swap>
-          </div>
-        )}
-        {workers.length === 0 && !working && <p className={BOT_EMPTY}>{t("bots.doingEmpty")}</p>}
-        {workers.map((row) => (
-          <Button key={row.id} variant="row" className={BOT_LINE} onClick={() => model.select(row.id)}>
-            <StatusGlyph status={row.rowStatus} />
-            <span className={BOT_LINE_TEXT} title={row.label}>
-              {row.label}
-            </span>
-            {row.pr && <span className={BOT_LINE_META}>#{row.pr.number}</span>}
-          </Button>
-        ))}
-      </BotSection>
+      <BotWorkingSection
+        key={task.id}
+        model={model}
+        task={task}
+        working={working}
+        step={step}
+        family={family}
+        active={active}
+        stopped={stopped}
+        live={liveAll}
+      />
       <BotSection title={t("bots.next")}>
         {next.length === 0 && <p className={BOT_EMPTY}>{t("bots.nextEmpty")}</p>}
         {next.map((routine) => (

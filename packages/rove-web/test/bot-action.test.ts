@@ -1,8 +1,22 @@
 import { expect, test } from "bun:test"
 import { existsSync } from "node:fs"
 import { join } from "node:path"
-import type { TaskRow } from "rove-bridge/protocol"
-import { ACCS, HAIRS, botAction, botActiveWorkers, botAvatar, botFamily, botHidden } from "../src/bots.ts"
+import type { GateRow, TaskRow } from "rove-bridge/protocol"
+import {
+  ACCS,
+  EMPTY_WORKER_HOLD,
+  HAIRS,
+  WORKER_HOLD_MS,
+  botAction,
+  botActiveWorkers,
+  botAvatar,
+  botFamily,
+  botHidden,
+  botPanelWorkers,
+  openAsks,
+  stepWorkerHold,
+  workerGlyphStatus,
+} from "../src/bots.ts"
 import { en, zh } from "../src/i18n/bots.ts"
 
 test("every bot hair and accessory part has a webp asset and en/zh labels", () => {
@@ -41,35 +55,139 @@ test("check-ins and a reply that is only the quiet mark stay out of the chat", (
   expect(botHidden({ role: "assistant", text: "[quiet] but the build is red" })).toBe(false)
 })
 
-test("botFamily follows both dispatcherTaskId and parentTaskId, and botActiveWorkers excludes finished tasks", () => {
-  const row = (id: string, patch: Partial<TaskRow> = {}): TaskRow =>
-    ({ id, title: id, label: id, status: "in_progress", deleting: false, pr: null, ...patch }) as TaskRow
-  const bot = row("BOT-1")
+const makeRow = (id: string, patch: Partial<TaskRow> = {}): TaskRow =>
+  ({
+    id,
+    title: id,
+    label: id,
+    status: "in_progress",
+    deleting: false,
+    pr: null,
+    report: null,
+    rowStatus: { kind: "idle", since: 0 },
+    ...patch,
+  }) as TaskRow
+
+test("botFamily follows both dispatcherTaskId and parentTaskId, and botActiveWorkers keeps only running tasks", () => {
+  const bot = makeRow("BOT-1")
   const tasks = [
     bot,
-    row("W-DISPATCHED", { dispatcherTaskId: "BOT-1" }),
-    row("W-CHILD", { parentTaskId: "BOT-1" }),
-    row("W-GRANDCHILD", { dispatcherTaskId: "W-DISPATCHED" }),
-    row("W-DONE", { dispatcherTaskId: "BOT-1", status: "done" }),
-    row("W-CANCELED", { dispatcherTaskId: "BOT-1", status: "canceled" }),
-    row("W-ARCHIVED", { dispatcherTaskId: "BOT-1", archived: true }),
-    row("W-DELETING", { dispatcherTaskId: "BOT-1", deleting: true }),
-    row("W-MERGED", {
+    makeRow("W-DISPATCHED", { dispatcherTaskId: "BOT-1", rowStatus: { kind: "running", since: 0 } }),
+    makeRow("W-CHILD", { parentTaskId: "BOT-1", rowStatus: { kind: "running", since: 0 } }),
+    makeRow("W-GRANDCHILD", { dispatcherTaskId: "W-DISPATCHED", rowStatus: { kind: "busy", reason: "job", since: 0 } }),
+    makeRow("W-COMPACTING", { dispatcherTaskId: "BOT-1", rowStatus: { kind: "idle", since: 0 } }),
+    makeRow("W-IDLE", { dispatcherTaskId: "BOT-1", rowStatus: { kind: "idle", since: 0 } }),
+    makeRow("W-UNSEEN", { dispatcherTaskId: "BOT-1", rowStatus: { kind: "unseen", since: 0 } }),
+    makeRow("W-ERROR", { dispatcherTaskId: "BOT-1", rowStatus: { kind: "attention", reason: "error", since: 0 } }),
+    makeRow("W-DONE", { dispatcherTaskId: "BOT-1", status: "done", rowStatus: { kind: "running", since: 0 } }),
+    makeRow("W-CANCELED", { dispatcherTaskId: "BOT-1", status: "canceled", rowStatus: { kind: "running", since: 0 } }),
+    makeRow("W-ARCHIVED", { dispatcherTaskId: "BOT-1", archived: true, rowStatus: { kind: "running", since: 0 } }),
+    makeRow("W-DELETING", { dispatcherTaskId: "BOT-1", deleting: true, rowStatus: { kind: "running", since: 0 } }),
+    makeRow("W-MERGED-IDLE", {
       dispatcherTaskId: "BOT-1",
       pr: { number: 10, lifecycle: "merged", checkState: "passing" },
+      report: { summary: "done", at: "2026-12-08T00:00:00Z" },
       rowStatus: { kind: "idle", since: 0 },
     }),
-    row("OTHER"),
+    makeRow("W-MERGED-RUNNING", {
+      dispatcherTaskId: "BOT-1",
+      pr: { number: 11, lifecycle: "merged", checkState: "passing" },
+      rowStatus: { kind: "running", since: 0 },
+    }),
+    makeRow("OTHER", { rowStatus: { kind: "running", since: 0 } }),
   ]
-  expect(botFamily(bot, tasks).map((t) => t.id)).toEqual([
+  const live = { "W-COMPACTING/tab-1": { compacting: true } }
+  expect(botFamily(bot, tasks).map((t) => t.id)).not.toContain("OTHER")
+  expect(botActiveWorkers(bot, tasks, live).map((t) => t.id)).toEqual([
     "W-DISPATCHED",
     "W-CHILD",
     "W-GRANDCHILD",
-    "W-DONE",
-    "W-CANCELED",
-    "W-ARCHIVED",
-    "W-DELETING",
-    "W-MERGED",
+    "W-COMPACTING",
+    "W-MERGED-RUNNING",
   ])
-  expect(botActiveWorkers(bot, tasks).map((t) => t.id)).toEqual(["W-DISPATCHED", "W-CHILD", "W-GRANDCHILD"])
+  expect(workerGlyphStatus(tasks.find((t) => t.id === "W-COMPACTING")!, live)?.kind).toBe("running")
+})
+
+test("botPanelWorkers puts running in active, errors and needs-input in Needs you, and stopped sessions in the fold", () => {
+  const bot = makeRow("BOT-1")
+  const tasks = [
+    bot,
+    makeRow("W-RUNNING", { dispatcherTaskId: "BOT-1", rowStatus: { kind: "running", since: 0 } }),
+    makeRow("W-STANDING-IDLE", { dispatcherTaskId: "BOT-1", rowStatus: { kind: "unseen", since: 0 } }),
+    makeRow("W-OPEN-PR", {
+      dispatcherTaskId: "BOT-1",
+      pr: { number: 236, lifecycle: "open", checkState: "passing" },
+      rowStatus: { kind: "idle", since: 0 },
+    }),
+    makeRow("W-MERGED-PR", {
+      dispatcherTaskId: "BOT-1",
+      pr: { number: 239, lifecycle: "merged", checkState: "passing" },
+      report: { summary: "merged", at: "2026-12-08T00:00:00Z" },
+      rowStatus: { kind: "idle", since: 0 },
+    }),
+    makeRow("W-REPORTED", {
+      dispatcherTaskId: "BOT-1",
+      report: { summary: "ready for review", at: "2026-12-08T00:00:00Z" },
+      rowStatus: { kind: "idle", since: 0 },
+    }),
+    makeRow("W-ERROR", { dispatcherTaskId: "BOT-1", rowStatus: { kind: "attention", reason: "error", since: 0 } }),
+    makeRow("W-DEAD", { dispatcherTaskId: "BOT-1", rowStatus: { kind: "attention", reason: "dead", since: 0 } }),
+    makeRow("W-RATE", {
+      dispatcherTaskId: "BOT-1",
+      rowStatus: { kind: "attention", reason: "rate_limited", autoResumes: true, since: 0 },
+    }),
+    makeRow("W-STATUS-ERR", { dispatcherTaskId: "BOT-1", status: "error", rowStatus: { kind: "idle", since: 0 } }),
+    makeRow("W-GATE-WAIT", { dispatcherTaskId: "BOT-1", rowStatus: { kind: "needs-input", since: 0 } }),
+    makeRow("W-PERM-WAIT", { dispatcherTaskId: "BOT-1", rowStatus: { kind: "needs-input", since: 0 } }),
+  ]
+  const gates = [
+    { id: "g-1", taskId: "W-GATE-WAIT", status: "open", question: "Merge?", options: [] } as unknown as GateRow,
+  ]
+  const panel = botPanelWorkers(bot, tasks, gates)
+  expect(openAsks(bot, tasks, gates).map((g) => g.taskId)).toEqual(["W-GATE-WAIT"])
+  expect(panel.active.map((t) => t.id)).toEqual(["W-RUNNING"])
+  expect(panel.needs.map((t) => t.id)).toEqual(["W-ERROR", "W-DEAD", "W-RATE", "W-STATUS-ERR", "W-PERM-WAIT"])
+  expect(panel.stopped.map((t) => t.id)).toEqual(["W-STANDING-IDLE", "W-OPEN-PR", "W-REPORTED"])
+  expect(workerGlyphStatus(tasks.find((t) => t.id === "W-STATUS-ERR")!)?.kind).toBe("attention")
+})
+
+test("stepWorkerHold absorbs brief running-to-idle jitter and marks only newly arrived rows as fresh", () => {
+  const w1Run = makeRow("W-1", { dispatcherTaskId: "BOT-1", rowStatus: { kind: "running", since: 0 } })
+  const w2Run = makeRow("W-2", { dispatcherTaskId: "BOT-1", rowStatus: { kind: "running", since: 0 } })
+  const w2Idle = makeRow("W-2", {
+    dispatcherTaskId: "BOT-1",
+    pr: { number: 99, lifecycle: "open", checkState: "passing" },
+    rowStatus: { kind: "idle", since: 0 },
+  })
+
+  const s0 = stepWorkerHold(EMPTY_WORKER_HOLD, [w1Run], [w1Run], 1000)
+  expect(s0.visible.map((r) => r.id)).toEqual(["W-1"])
+  expect(s0.arrived).toEqual([])
+  expect(s0.nextExpiry).toBeNull()
+
+  const s1 = stepWorkerHold(s0.state, [w1Run, w2Run], [w1Run, w2Run], 2000)
+  expect(s1.visible.map((r) => r.id)).toEqual(["W-1", "W-2"])
+  expect(s1.arrived).toEqual(["W-2"])
+
+  const s2 = stepWorkerHold(s1.state, [w1Run], [w1Run, w2Idle], 3000)
+  expect(s2.visible.map((r) => r.id)).toEqual(["W-1", "W-2"])
+  expect(s2.nextExpiry).toBe(3000 + WORKER_HOLD_MS)
+
+  const s3 = stepWorkerHold(s2.state, [w1Run, w2Run], [w1Run, w2Run], 4000)
+  expect(s3.visible.map((r) => r.id)).toEqual(["W-1", "W-2"])
+  expect(s3.arrived).toEqual([])
+  expect(s3.nextExpiry).toBeNull()
+
+  const s4 = stepWorkerHold(s3.state, [w1Run], [w1Run, w2Idle], 5000)
+  expect(s4.visible.map((r) => r.id)).toEqual(["W-1", "W-2"])
+  const s5 = stepWorkerHold(s4.state, [w1Run], [w1Run, w2Idle], 5000 + WORKER_HOLD_MS)
+  expect(s5.visible.map((r) => r.id)).toEqual(["W-1"])
+  expect(s5.nextExpiry).toBeNull()
+
+  const w1Error = makeRow("W-1", {
+    dispatcherTaskId: "BOT-1",
+    rowStatus: { kind: "attention", reason: "dead", since: 0 },
+  })
+  const s6 = stepWorkerHold(s5.state, [], [w1Error], 9000)
+  expect(s6.visible).toEqual([])
 })

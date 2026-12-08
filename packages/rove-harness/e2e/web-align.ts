@@ -26,6 +26,7 @@ const SCENES: readonly Scene[] = [
   { name: "home", steps: [] },
   { name: "bot-chat", steps: ["Alfred"] },
   { name: "bot-panel", steps: ["Alfred", "Bot"] },
+  { name: "bot-panel-stopped", steps: ["Alfred", "Bot", "1 more stopped"] },
   { name: "panel-context", steps: ["Alfred", "Context"], phone: null },
   { name: "panel-files", steps: ["Alfred", "Files"], phone: null },
   { name: "panel-diff", steps: ["Alfred", "Diff"], phone: null },
