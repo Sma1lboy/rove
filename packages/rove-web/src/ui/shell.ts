@@ -187,8 +187,8 @@ export const quotaPop = (leaving: boolean): string =>
   `fixed z-20 flex max-h-[min(30rem,72vh)] w-[min(23.5rem,calc(100vw-1rem))] origin-bottom-left flex-col overflow-hidden rounded-md border-hairline border-line-active bg-float font-sans text-meta text-muted normal-nums shadow-popover ${
     leaving ? "pointer-events-none motion-safe:animate-pop-out" : "motion-safe:animate-pop-in"
   }`
-export const QUOTA_POP_BODY = "flex min-h-0 flex-1 flex-col gap-2.5 overflow-y-auto p-2.5"
-export const QUOTA_POP_FOOT = "flex-none [border-top:var(--hairline)_solid_var(--line)] p-2"
+export const QUOTA_POP_BODY = "flex min-h-0 flex-1 flex-col gap-2.5 overflow-y-auto p-2.5 pb-1.5"
+export const QUOTA_POP_FOOT = "flex-none px-2.5 pt-1 pb-2.5"
 export const QUOTA_GROUP = "flex flex-col gap-1.5"
 export const QUOTA_GROUP_HEAD = "flex items-baseline justify-between gap-2 px-0.5 font-bold text-ink"
 export const QUOTA_TAG = "font-normal whitespace-nowrap text-subtle"
@@ -198,7 +198,7 @@ export const quotaAccount = (active: boolean): string =>
     active ? "border-line-active/75 bg-surface" : "border-line/60 bg-surface/55"
   }`
 export const QUOTA_ACCOUNT_HEAD = "flex min-w-0 items-baseline gap-2"
-export const QUOTA_ACCOUNT_NAME = "min-w-0 flex-1 truncate p-1 -m-1"
+export const QUOTA_ACCOUNT_NAME = "min-w-0 flex-1 truncate"
 export const QUOTA_ACCOUNT_LIVE = "text-ink"
 export const quotaMask = (masked: boolean): string =>
   `transition-[filter,opacity] duration-200 ease-snap motion-reduce:transition-none ${masked ? "blur-[5px] opacity-85 select-none" : ""}`
