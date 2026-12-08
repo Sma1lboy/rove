@@ -45,8 +45,12 @@ A bot can put a card in the middle of a reply instead of a wall of text. Ask for
 | Card | What it shows |
 |---|---|
 | Chart | A line or bar chart from rows of numbers, with a switch to the same data as a table |
+| Steps | A procedure one step at a time, with Back and Next and a switch to all steps at once |
+| Draft | Text for you to send: up to three versions to switch between, **Copy**, and a **Send** button when the bot could send it through a connector |
 
-The bot only writes the data: a fenced block named `rove-chart` holding one JSON object. Rove draws it in the web, desktop and phone chat, and starts drawing as soon as the block begins, so a chart grows while the bot is still writing. Data that cannot be read is shown as the block the bot wrote, with a line saying so.
+The bot only writes the data: a fenced block named after the card (`rove-chart`, `rove-steps`, `rove-draft`) holding one JSON object. Rove draws it in the web, desktop and phone chat, and starts drawing as soon as the block begins, so a chart grows while the bot is still writing. Data that cannot be read is shown as the block the bot wrote, with a line saying so.
+
+**Send** on a draft appears only when the connector the bot named (Lark, WeChat or GitHub) is connected and not turned off for that bot. Pressing it sends the bot a message in the chat, which you can read, asking it to send that version; the bot sends nothing before that message, and reports in the chat whether it went out.
 
 Where a card cannot be drawn, the data is still there as text: the terminal prints a card as a table, **Copy** on a reply copies it as a table, and the bot is told to write plain text or a table in anything it sends through a connector. Every bot learns the format from the `chat-cards` skill in its home, which Rove rewrites when it updates.
 

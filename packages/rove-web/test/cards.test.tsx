@@ -65,7 +65,7 @@ describe("chat cards", () => {
     const asUser = renderToStaticMarkup(<MarkdownView source={reply} />)
     expect(asUser).toContain("<pre")
     expect(asUser).not.toContain("data-card")
-    expect(readCard("chart", '{"rows":[{"d":"a","v":1}', true)?.card.rows.length).toBe(1)
+    expect(readCard("chart", '{"rows":[{"d":"a","v":1}', true)).toMatchObject({ card: { rows: [{ x: "a" }] } })
     expect(readCard("chart", '{"rows":[{"d":"a","v":1}')).toBeNull()
   })
 
@@ -84,6 +84,52 @@ describe("chat cards", () => {
     expect(seen).toEqual([])
     stream.end()
     expect(seen.join("")).toBe('```rove-chart\n{"rows": [')
+  })
+
+  test("steps and a draft are drawn from their data, fill in while streaming, and read as text elsewhere", () => {
+    const steps = JSON.stringify({
+      title: "Ship",
+      steps: [
+        { title: "Branch", text: "Run `git switch -c x`." },
+        { title: "Test", text: "bun test" },
+      ],
+    })
+    const draft = JSON.stringify({
+      title: "Reply",
+      variants: [
+        { label: "Short", subject: "Friday", text: "Hi,\nOK." },
+        { label: "Long", text: "Hi,\nOK then." },
+      ],
+      send: { via: "lark", to: "Dana" },
+    })
+    const stepsHtml = html(`\`\`\`rove-steps\n${steps}\n\`\`\``)
+    expect(stepsHtml).toContain('data-card="steps"')
+    expect(stepsHtml).toContain("Branch")
+    expect(stepsHtml).toContain("<code")
+    const draftHtml = html(`\`\`\`rove-draft\n${draft}\n\`\`\``)
+    expect(draftHtml).toContain('data-card="draft"')
+    expect(draftHtml).toContain("Friday")
+    expect(draftHtml).not.toContain("Dana")
+    for (const [kind, body] of [
+      ["steps", steps],
+      ["draft", draft],
+    ] as const) {
+      for (let cut = 0; cut < body.length; cut++) {
+        const out = html(`\`\`\`rove-${kind}\n${body.slice(0, cut)}`)
+        expect(out).toContain("data-card-live")
+        expect(out).not.toContain("<pre")
+      }
+      expect(html(`\`\`\`rove-${kind}\n{"title": "nothing in it"}\n\`\`\``)).toContain("<pre")
+    }
+    expect(cardsAsText(`\`\`\`rove-steps\n${steps}\n\`\`\``)).toBe(
+      "**Ship**\n\n1. **Branch**\n   Run `git switch -c x`.\n2. **Test**\n   bun test",
+    )
+    expect(cardsAsText(`\`\`\`rove-draft\n${draft}\n\`\`\``)).toBe(
+      "**Reply**\n\n**Short**\n\nSubject: Friday\n\n> Hi,\n> OK.\n\n**Long**\n\n> Hi,\n> OK then.",
+    )
+    expect(readCard("draft", '{"variants":[{"text":"x"}],"send":{"via":"email","to":"a"}}')).toMatchObject({
+      card: { send: null },
+    })
   })
 
   test("the scale always includes zero and lands on round steps", () => {

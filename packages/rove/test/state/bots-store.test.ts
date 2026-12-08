@@ -80,7 +80,7 @@ describe("bot store", () => {
     const skill = join(dir, ".claude", "skills", "chat-cards", "SKILL.md")
     const text = readFileSync(skill, "utf8")
     expect(text).toMatch(/^---\nname: chat-cards\ndescription: /)
-    expect(text).toContain("```rove-chart\n{")
+    for (const kind of ["chart", "steps", "draft"]) expect(text).toContain(`\`\`\`rove-${kind}\n{`)
     expect(text).toContain("`rows` (required)")
     expect(readFileSync(join(dir, ".agents", "skills", "chat-cards", "SKILL.md"), "utf8")).toBe(text)
 
@@ -90,6 +90,7 @@ describe("bot store", () => {
     refreshBotRules(bot, "rove", h)
     expect(readFileSync(skill, "utf8")).toBe(text)
     expect(readFileSync(join(dir, "AGENTS.md"), "utf8")).toContain(".claude/skills/chat-cards/SKILL.md")
+    expect(readFileSync(join(dir, "AGENTS.md"), "utf8")).toContain("A procedure the owner follows one step at a time")
   })
 
   it("writes a whole SOUL.md when one is given, and remembers which bot and gate made it", () => {

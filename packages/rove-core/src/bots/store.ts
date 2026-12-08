@@ -3,6 +3,7 @@ import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, statSync,
 import { join } from "node:path"
 import { ROVE_STATE_DIR_BASENAME } from "@sma1lboy/rove-daemon/compat-env"
 import { resolveDaemonHomeDir } from "@sma1lboy/rove-daemon/daemon/paths"
+import { CARDS, CARD_KINDS } from "../cards/cards.ts"
 import { copyBundledSkill } from "../lib/skill-install.ts"
 import { CHAT_CARDS_SKILL, chatCardsSkill } from "./chat-cards-skill.ts"
 import { MAKE_BOT_SKILL, makeBotSkill } from "./make-bot-skill.ts"
@@ -124,7 +125,8 @@ The owner reads you in Rove's web or desktop app, in a chat, not in a terminal. 
 - A result for someone who has no Rove: write one self-contained HTML file, then
   \`${cli} api page-publish --file <path>\` and send the link it returns.
 - Something they should know while they are looking elsewhere: \`${cli} api notify --title "<text>"\`.
-- Numbers worth a picture: a card drawn inside this chat. Load the ${CHAT_CARDS_SKILL} skill
+- ${CARD_KINDS.map((kind) => CARDS[kind].use.split(":")[0]).join("; ")}:
+  write it as a card drawn inside this chat, not as plain text or a list. Load the ${CHAT_CARDS_SKILL} skill
   (\`.claude/skills/${CHAT_CARDS_SKILL}/SKILL.md\` in this directory, also under \`.agents/skills/${CHAT_CARDS_SKILL}\`)
   before you write one. Cards are drawn only in this chat, never in a message you send through a connector.
 

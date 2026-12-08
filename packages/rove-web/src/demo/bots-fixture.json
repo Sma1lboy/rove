@@ -819,7 +819,7 @@
         "vendor": "claude",
         "running": false,
         "history": {
-          "totalMessages": 2,
+          "totalMessages": 4,
           "limited": false,
           "messages": [
             {
@@ -843,6 +843,30 @@
                 {
                   "type": "text",
                   "text": "这周一共 68 次构建,失败 7 次,周四最多。\n\n```rove-chart\n{\"title\": \"本周构建\", \"type\": \"bar\", \"x\": \"day\", \"unit\": \"次\", \"rows\": [{\"day\": \"周一\", \"构建\": 12, \"失败\": 2}, {\"day\": \"周二\", \"构建\": 15, \"失败\": 1}, {\"day\": \"周三\", \"构建\": 9, \"失败\": 0}, {\"day\": \"周四\", \"构建\": 18, \"失败\": 3}, {\"day\": \"周五\", \"构建\": 14, \"失败\": 1}]}\n```\n\n接口的 p95 在中午最高:\n\n```rove-chart\n{\"title\": \"p95 latency\", \"x\": \"hour\", \"unit\": \"ms\", \"rows\": [{\"hour\": \"08:00\", \"api\": 120, \"web\": 310}, {\"hour\": \"09:00\", \"api\": 135, \"web\": 340}, {\"hour\": \"10:00\", \"api\": 180, \"web\": 420}, {\"hour\": \"11:00\", \"api\": 160, \"web\": 390}, {\"hour\": \"12:00\", \"api\": 210, \"web\": 520}, {\"hour\": \"13:00\", \"api\": 190, \"web\": 470}, {\"hour\": \"14:00\", \"api\": 150, \"web\": 360}, {\"hour\": \"15:00\", \"api\": 140, \"web\": 330}]}\n```\n\n要我把周四失败的三次展开看看吗?"
+                }
+              ]
+            },
+            {
+              "role": "user",
+              "timestamp": {
+                "$ago_min": 20
+              },
+              "blocks": [
+                {
+                  "type": "text",
+                  "text": "热修复怎么发?顺便帮我回一下 Dana。"
+                }
+              ]
+            },
+            {
+              "role": "assistant",
+              "timestamp": {
+                "$ago_min": 19
+              },
+              "blocks": [
+                {
+                  "type": "text",
+                  "text": "热修复按这四步走:\n\n```rove-steps\n{\"title\": \"发一个热修复\", \"steps\": [{\"title\": \"从发布标签切分支\", \"text\": \"运行 `git switch -c hotfix/login v1.4.2`，让改动和主线隔离开。\"}, {\"title\": \"修复并测试\", \"text\": \"改完后跑一遍测试，全部通过再往下走：\\n\\n```bash\\nbun test\\n```\"}, {\"title\": \"开 PR\", \"text\": \"推送分支，对 `release/1.4` 开 PR，描述里写清楚复现步骤。\"}, {\"title\": \"合并后打标签\", \"text\": \"合并后在 `release/1.4` 上打 `v1.4.3`，CI 会自动发布。\"}]}\n```\n\nDana 的回复我写了两版,你挑一版:\n\n```rove-draft\n{\"title\": \"回复 Dana\", \"variants\": [{\"label\": \"简洁\", \"text\": \"Hi Dana，\\n周五可以。议程我明天发你。\\nJackson\"}, {\"label\": \"带安排\", \"text\": \"Hi Dana，\\n周五可以。议程我明天发你：先过定价，再对上线日期。\\n有想加的议题提前告诉我。\\nJackson\"}], \"send\": {\"via\": \"lark\", \"to\": \"Dana Lee\"}}\n```"
                 }
               ]
             }
