@@ -1,3 +1,4 @@
+import type { MouseEvent } from "react"
 import { t } from "./i18n/index.ts"
 import { openCompare } from "./layout.ts"
 import type { TreeGuide } from "./rail-blocks.ts"
@@ -17,6 +18,7 @@ export function RoundRowView(props: {
   cursor: boolean
   place: RowPlace
   onClick: () => void
+  onMenu?: ((e: MouseEvent) => void) | undefined
 }) {
   const { row } = props
   const manual = row.tasks[0]?.groupTitle !== undefined
@@ -29,6 +31,7 @@ export function RoundRowView(props: {
         props.onClick()
         if (!manual) openCompare(row.groupId)
       }}
+      onContextMenu={props.onMenu}
       {...props.place}
     >
       {props.guides && (

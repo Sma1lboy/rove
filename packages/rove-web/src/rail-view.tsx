@@ -27,7 +27,7 @@ import { peekRail, railFolded, railPeek } from "./rail-layout.ts"
 import { PaneRowView, openPane } from "./rail-pane-row.tsx"
 import { withPanes } from "./rail-panes.ts"
 import { PhoneRailNote, PhoneRailRow } from "./rail-phone.tsx"
-import { pickClick, pickEscape, pickRowMenu, railPick } from "./rail-pick.tsx"
+import { pickClick, pickEscape, pickRowMenu, railPick, ungroupItem } from "./rail-pick.tsx"
 import { RoundRowView } from "./rail-round-row.tsx"
 import { RailRow, type RailRowProps } from "./rail-row.tsx"
 import { SearchChip } from "./rail-search.tsx"
@@ -382,6 +382,11 @@ export const RailView = memo(function RailView({ model, narrow }: { model: AppMo
                   cursor={row.id === keys.cursor}
                   place={place(row)}
                   onClick={() => keys.setCursor(row.id)}
+                  onMenu={
+                    row.tasks[0]?.groupTitle === undefined
+                      ? undefined
+                      : (e) => openMenu(e, ungroupItem(model, row.tasks, t("menu.ungroupAll")))
+                  }
                 />
               ) : row.kind === "pane" ? (
                 <PaneRowView
