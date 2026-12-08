@@ -28,6 +28,7 @@ import {
   LOCKED_MODE_MESSAGE,
   headlessControlPath,
   headlessLivePath,
+  outputTail,
 } from "./live.ts"
 
 const PASTE_START = "\x1b[200~"
@@ -285,7 +286,10 @@ export async function runHeadlessSubcommand(argv: readonly string[]): Promise<vo
         note(`[tool] ${label}`)
         turnStart()
       }
-      if (!checkin) set({ tool: label })
+      if (!checkin) set({ tool: label, output: "" })
+    },
+    output: (text) => {
+      if (!checkin && state.tool) set({ output: outputTail(text) })
     },
     compacting: setCompacting,
     compacted,
@@ -300,6 +304,7 @@ export async function runHeadlessSubcommand(argv: readonly string[]): Promise<vo
         working: false,
         compacting: false,
         tool: null,
+        output: "",
         text: "",
         ask: null,
         error: interrupted ? null : (error ?? null),

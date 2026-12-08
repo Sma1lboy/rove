@@ -1,3 +1,6 @@
+import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs"
+import { tmpdir } from "node:os"
+import { join } from "node:path"
 import { pastedLines } from "@sma1lboy/rove-core/engine/acp-local/bridge-runner.ts"
 import { parseAcpHeadlessArgs } from "@sma1lboy/rove-core/engine/acp-local/headless.ts"
 import { parseAntigravitySessionModel } from "@sma1lboy/rove-core/engine/antigravity-local/history.ts"
@@ -8,6 +11,7 @@ import {
   resolveClaudeModels,
 } from "@sma1lboy/rove-core/engine/claude-code-local/headless.ts"
 import { parseClaudeSessionModel } from "@sma1lboy/rove-core/engine/claude-code-local/history.ts"
+import { findClaudeTaskOutput, readFileTail } from "@sma1lboy/rove-core/engine/claude-code-local/task-output.ts"
 import { createCodexNotifier, parseCodexHeadlessArgs } from "@sma1lboy/rove-core/engine/codex-local/headless.ts"
 import { parseCodexSessionModel } from "@sma1lboy/rove-core/engine/codex-local/history.ts"
 import { engineSpec } from "@sma1lboy/rove-core/engine/engine-spec.ts"
@@ -241,5 +245,40 @@ describe("headless runner input", () => {
     notify("item/started", { item: { type: "contextCompaction", id: "c2" } })
     notify("thread/compacted", {})
     expect(events).toEqual(["compacting:true", "compacted", "compacting:true", "compacted"])
+  })
+
+  it("passes a running Codex command's output on as it prints, and starts over for the next command", () => {
+    const seen: string[] = []
+    const noop = () => {}
+    const notify = createCodexNotifier({
+      turnStart: noop,
+      stream: noop,
+      tool: noop,
+      settle: noop,
+      turnEnd: noop,
+      note: noop,
+      compacting: noop,
+      compacted: noop,
+      output: (text) => seen.push(text),
+    })
+    notify("item/started", { item: { type: "commandExecution", id: "e1", command: "make" } })
+    notify("item/commandExecution/outputDelta", { itemId: "e1", delta: "one\n" })
+    notify("item/commandExecution/outputDelta", { itemId: "e1", delta: "two\n" })
+    notify("item/started", { item: { type: "commandExecution", id: "e2", command: "make test" } })
+    notify("item/commandExecution/outputDelta", { itemId: "e2", delta: "three\n" })
+    expect(seen).toEqual(["one\n", "one\ntwo\n", "three\n"])
+  })
+
+  it("finds the file a running Claude command prints to and reads its last lines", () => {
+    const root = mkdtempSync(join(tmpdir(), "claude-tmp-"))
+    const tasks = join(root, "-some-cwd", "S-1", "tasks")
+    mkdirSync(tasks, { recursive: true })
+    writeFileSync(join(tasks, "b1.output"), `${"x".repeat(5000)}\nlast line\n`)
+    const path = findClaudeTaskOutput("S-1", "b1", root)
+    expect(path).toBe(join(tasks, "b1.output"))
+    expect(readFileTail(path as string)?.endsWith("\nlast line\n")).toBe(true)
+    expect(readFileTail(path as string)?.length).toBe(4000)
+    expect(findClaudeTaskOutput("S-1", "gone", root)).toBeNull()
+    expect(readFileTail(join(tasks, "gone.output"))).toBeNull()
   })
 })

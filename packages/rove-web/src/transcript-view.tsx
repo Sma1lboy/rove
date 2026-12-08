@@ -92,6 +92,7 @@ function EntryView(props: {
         failed={props.failed.has(tool.callId)}
         output={props.outputs.get(tool.callId)}
         ran={ended >= began ? ended - began : undefined}
+        began={began}
         running={props.live && !props.ended.has(tool.callId) && !props.outputs.has(tool.callId)}
         show={props.show}
         className={steps.length === 1 && hasSaid ? s.CHAT_ROW_AFTER_SAID : undefined}
@@ -428,7 +429,7 @@ export function TranscriptView({
   const blank = entries.length === 0 && !screen
   const hello = blank && !live && isBot(task)
   return (
-    <TaskTitlesFrom model={model}>
+    <TaskTitlesFrom model={model} taskId={task.id}>
       <CardHostFor model={model} task={task}>
         <div
           className={s.CHAT}

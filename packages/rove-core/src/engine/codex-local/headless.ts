@@ -1,7 +1,7 @@
 import { spawn } from "node:child_process"
 import { basename } from "node:path"
 import { createInterface } from "node:readline"
-import type { HeadlessHost, HeadlessMode, HeadlessRunner } from "../headless/live.ts"
+import { type HeadlessHost, type HeadlessMode, type HeadlessRunner, outputTail } from "../headless/live.ts"
 import { findCodexBinary } from "./binary.ts"
 
 export interface CodexHeadlessArgs {
@@ -90,10 +90,12 @@ export function createCodexNotifier(
   host: Pick<
     HeadlessHost,
     "turnStart" | "stream" | "tool" | "settle" | "turnEnd" | "note" | "compacting" | "compacted"
-  >,
+  > &
+    Partial<Pick<HeadlessHost, "output">>,
   hooks?: { readonly onTurn?: (turnId: string) => void; readonly onModel?: (model: string) => void },
 ): (method: string, params: Record<string, unknown>) => void {
   let compacting = false
+  let printed = ""
   return (method, params) => {
     const item = (params.item ?? {}) as Json
     if (method === "turn/started") {
@@ -110,7 +112,11 @@ export function createCodexNotifier(
       } else {
         const label = toolOf(item)
         if (label) host.tool(label)
+        printed = ""
       }
+    } else if (method === "item/commandExecution/outputDelta") {
+      printed = outputTail(printed + String(params.delta ?? ""))
+      host.output?.(printed)
     } else if (method === "item/completed") {
       if (item.type === "contextCompaction") {
         compacting = false

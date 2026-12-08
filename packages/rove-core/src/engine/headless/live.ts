@@ -38,6 +38,7 @@ export interface HeadlessLive {
   readonly text: string
   readonly settled: string
   readonly tool: string | null
+  readonly output?: string
   readonly ask: HeadlessAsk | null
   readonly model?: string | null
   readonly models?: readonly HeadlessModel[]
@@ -93,6 +94,7 @@ export interface HeadlessHost {
   stream(delta: string): void
   settle(text: string): void
   tool(label: string | null): void
+  output(text: string): void
   compacting(active: boolean): void
   compacted(): void
   update(patch: {
@@ -128,6 +130,10 @@ export interface HeadlessEngine {
   readonly modes: readonly HeadlessMode[]
   readonly load: () => Promise<HeadlessRunner>
 }
+
+const OUTPUT_TAIL = 4000
+
+export const outputTail = (text: string): string => text.slice(-OUTPUT_TAIL)
 
 export function toolLabel(name: string, input: Record<string, unknown>): string {
   const arg = input.command ?? input.file_path ?? input.pattern ?? input.url ?? input.description ?? input.prompt
