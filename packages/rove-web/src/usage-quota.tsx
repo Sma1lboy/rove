@@ -10,8 +10,9 @@ import { Button } from "./ui/button.tsx"
 import { Chevron } from "./ui/chevron.tsx"
 import { Fold, Swap } from "./ui/motion.tsx"
 import { Segmented } from "./ui/segmented.tsx"
-import { USAGE_TONE, usageBar } from "./ui/shell.ts"
+import { USAGE_TONE, quotaMask, usageBar } from "./ui/shell.ts"
 import {
+  USG_ACCOUNT_NAME,
   USG_AVG,
   USG_AVG_NAME,
   USG_CAPS,
@@ -23,7 +24,6 @@ import {
   USG_FAINT,
   USG_HEAD,
   USG_LIVE,
-  USG_NAME,
   USG_PACE,
   USG_QUOTA_HEAD,
   USG_QUOTA_TOOLS,
@@ -35,7 +35,7 @@ import {
   USG_WINDOW_RESET,
   usgWindows,
 } from "./ui/usage.ts"
-import { type QuotaWindow, maskName, runway } from "./usage-data.ts"
+import { type QuotaWindow, runway } from "./usage-data.ts"
 import { setMasked, useMasked } from "./usage-mask.ts"
 import type { UsageRow } from "./usage-view.tsx"
 
@@ -202,12 +202,14 @@ function Card({
               <Button variant="row" className={USG_ROW_OPEN} aria-expanded={open} onClick={() => flip(account.id)}>
                 <span className={tight ? USG_ROW_NAME_TIGHT : USG_ROW_NAME}>
                   <Chevron right={!open} className={USG_FAINT} />
-                  <Swap on={account.label ? masked : false} className={`${USG_NAME} ${row === lead ? "text-ink" : ""}`}>
-                    {account.label
-                      ? masked
-                        ? maskName(account.label)
-                        : account.label
-                      : t(`usage.source.${account.source}`)}
+                  <span className={`${USG_ACCOUNT_NAME} ${row === lead ? "text-ink" : ""}`}>
+                    {account.label ? (
+                      <span className={quotaMask(masked)} data-masked={masked ? "1" : undefined}>
+                        {account.label}
+                      </span>
+                    ) : (
+                      t(`usage.source.${account.source}`)
+                    )}
                     {account.active && <span className={USG_LIVE}>{` ${t("usage.inUse")}`}</span>}
                     {tight && (
                       <span className={USAGE_TONE[tight.tone]}>
@@ -215,7 +217,7 @@ function Card({
                       </span>
                     )}
                     {tags && <span className={USG_FAINT}>{`${account.active || tight ? " · " : " "}${tags}`}</span>}
-                  </Swap>
+                  </span>
                 </span>
                 {!open && (
                   <span className={`${USG_CELLS} animate-fade-in motion-reduce:animate-none`}>

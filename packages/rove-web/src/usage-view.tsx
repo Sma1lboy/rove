@@ -25,11 +25,11 @@ import {
   USAGE_LINE,
   USAGE_LINES,
   USAGE_TONE,
+  quotaMask,
   quotaPop,
   quotaWindows,
   usageBar,
 } from "./ui/shell.ts"
-import { maskName } from "./usage-data.ts"
 import { useMasked } from "./usage-mask.ts"
 
 const POLL_MS = 10_000
@@ -74,11 +74,13 @@ export function QuotaAccounts({
           <div key={account.id} className={QUOTA_ACCOUNT}>
             <div className={QUOTA_ACCOUNT_HEAD}>
               <span className={`${QUOTA_ACCOUNT_NAME} ${account.active ? QUOTA_ACCOUNT_LIVE : ""}`}>
-                {account.label
-                  ? masked
-                    ? maskName(account.label)
-                    : account.label
-                  : t(`usage.source.${account.source}`)}
+                {account.label ? (
+                  <span className={quotaMask(masked)} data-masked={masked ? "1" : undefined}>
+                    {account.label}
+                  </span>
+                ) : (
+                  t(`usage.source.${account.source}`)
+                )}
               </span>
               <span className={QUOTA_TAG}>
                 {[

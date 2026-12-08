@@ -17,6 +17,7 @@ export const USG_COLS = "grid grid-cols-[repeat(auto-fit,minmax(min(100%,34ch),1
 
 export const USG_LINE = "flex min-w-0 items-baseline gap-[1ch] whitespace-nowrap"
 export const USG_NAME = "min-w-0 truncate"
+export const USG_ACCOUNT_NAME = `${USG_NAME} p-1 -m-1`
 export const USG_LEADER = "min-w-[2ch] flex-1 -translate-y-0.75 border-b-hairline border-dotted! border-line-active"
 export const USG_SUB = "pl-[2ch] text-subtle"
 export const USG_ITEM = "-mx-[1ch] block rounded-sm px-[1ch] py-0.5 text-left"
