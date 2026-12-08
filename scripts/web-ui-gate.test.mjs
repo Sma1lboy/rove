@@ -46,3 +46,33 @@ test("typed symbol glyphs in TSX are refused, including under src/ui", () => {
   assert.equal(check(diff("packages/rove-web/src/x.tsx", '+<button type="button">×</button>')).length, 2)
   assert.equal(check(diff("packages/rove-web/src/ui/x.tsx", '+<span>+</span> {/* ui-ok: diff sign */}')).length, 0)
 })
+
+test("undefined Tailwind text-* sizes are refused everywhere, including src/ui", () => {
+  assert.equal(check(diff("packages/rove-web/src/ui/transcript.ts", '+export const X = "text-xs text-error"')).length, 1)
+  assert.equal(check(diff("packages/rove-web/src/x.tsx", '+<p className="hover:text-sm" />')).length, 1)
+  assert.deepEqual(check(diff("packages/rove-web/src/ui/transcript.ts", '+export const X = "text-meta text-body"')), [])
+  assert.deepEqual(check(diff("packages/rove-web/src/ui/text.ts", '+export const X = "text-size-meta"')), [])
+})
+
+test("raw IconChevron and numeric icon size={} are refused outside src/ui", () => {
+  assert.equal(check(diff("packages/rove-web/src/x.tsx", '+<IconChevronRight className="size-3" />')).length, 1)
+  assert.equal(check(diff("packages/rove-web/src/x.tsx", '+<IconPhotoOff size={14} aria-hidden="true" />')).length, 1)
+  assert.deepEqual(check(diff("packages/rove-web/src/ui/chevron.tsx", '+<IconChevronDown className="size-2.5" />')), [])
+  assert.deepEqual(
+    check(diff("packages/rove-web/src/x.tsx", '+<IconChevronLeft /> {/* ui-ok: browser back */}')),
+    [],
+  )
+})
+
+test("net-new raw <details> outside src/ui is refused; edits and consolidation pass", () => {
+  assert.equal(check(diff("packages/rove-web/src/transcript-parts.tsx", '+<details className="a">')).length, 1)
+  assert.deepEqual(
+    check(diff("packages/rove-web/src/transcript-parts.tsx", '-<details className="a">', '+<details className="b">')),
+    [],
+  )
+  assert.deepEqual(check(diff("packages/rove-web/src/ui/fold.tsx", '+<details className="a">')), [])
+  assert.deepEqual(
+    check(diff("packages/rove-web/src/x.tsx", '+<details> {/* ui-ok: one-off log */}')),
+    [],
+  )
+})

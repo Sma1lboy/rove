@@ -12,6 +12,7 @@ No AI/Anthropic/Claude/Codex attribution anywhere (AGENTS.md).
 <!-- One of:
   - Bug fix: the repro command, its failure before, the same probe passing after. Name the root cause.
   - Feature / refactor: the test that pins it, or how you know behaviour is unchanged.
+  - Web UI: name the src/ui/ primitive(s) reused or extracted (see packages/rove-web/src/AGENTS.md).
   - Split file: the seam (this half owns X, that half owns Y). -->
 
 ## UI evidence
