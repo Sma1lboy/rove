@@ -2,7 +2,17 @@ import { afterEach, expect, test } from "bun:test"
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { botHome, createBot, getBot, readBotFile, updateBot } from "@sma1lboy/rove-core/bots/store.ts"
+import { botSessionArchived, botSessionRenamed } from "@sma1lboy/rove-core/bots/session.ts"
+import {
+  botHome,
+  botTrashDir,
+  createBot,
+  getBot,
+  listBots,
+  readBotFile,
+  updateBot,
+  writeBotFile,
+} from "@sma1lboy/rove-core/bots/store.ts"
 import { headlessControlPath, headlessLivePath } from "@sma1lboy/rove-core/engine/headless/live.ts"
 import { chatDeps, chatOps } from "../src/ops/chat.ts"
 import { fakeApi } from "./task-ops-harness.ts"
@@ -85,7 +95,7 @@ test("bots.create makes a bot from a name and a purpose, opens its session and g
   }
 })
 
-test("deleting a bot removes its routine, its session and its home, and only through its own session", async () => {
+test("deleting a bot removes its routine and its session and moves its home to the trash, and only through its own session", async () => {
   home = mkdtempSync(join(tmpdir(), "rove-chat-ops-"))
   process.env.ROVE_HOME_DIR = home
   createBot({ name: "Alfred" })
@@ -97,12 +107,47 @@ test("deleting a bot removes its routine, its session and its home, and only thr
   await expect(del("T-OTHER")).rejects.toThrow("not a bot's session")
   expect(calls).toEqual([])
 
-  await del("T-BOT")
+  writeFileSync(join(botHome("alfred"), "MEMORY.md"), "likes tea\n")
+  const { trash } = (await del("T-BOT")) as { trash: string }
   expect(calls).toContainEqual({ rpc: "automation.delete", payload: { id: "A-1" } })
   expect(calls).toContainEqual({ rpc: "task.delete", payload: { taskId: "T-BOT" } })
   expect(getBot("alfred")).toBeNull()
   expect(existsSync(botHome("alfred"))).toBe(false)
-  expect(getBot("scout")).not.toBeNull()
+  expect(trash.startsWith(join(botTrashDir(), "alfred-"))).toBe(true)
+  expect(readFileSync(join(trash, "MEMORY.md"), "utf8")).toBe("likes tea\n")
+  expect(JSON.parse(readFileSync(join(trash, "bot.json"), "utf8"))).not.toHaveProperty("taskId")
+  expect(listBots().map((bot) => bot.id)).toEqual(["scout"])
+  expect(createBot({ name: "Alfred" }).id).toBe("alfred")
+})
+
+test("renaming a bot's session renames the bot everywhere its name is read, and hiding it stops its check-ins", async () => {
+  home = mkdtempSync(join(tmpdir(), "rove-chat-ops-"))
+  process.env.ROVE_HOME_DIR = home
+  createBot({ name: "Alfred" })
+  updateBot("alfred", { taskId: "T-BOT", wake: "A-1" })
+  const sent: unknown[] = []
+  const client = { request: async (name: string, payload?: unknown) => void sent.push({ name, payload }) as never }
+
+  await botSessionRenamed(client, "T-OTHER", "Nobody")
+  expect(getBot("alfred")?.name).toBe("Alfred")
+
+  await botSessionRenamed(client, "T-BOT", " Jeeves ")
+  expect(getBot("alfred")?.name).toBe("Jeeves")
+  expect(existsSync(botHome("alfred"))).toBe(true)
+  expect(readFileSync(join(botHome("alfred"), "AGENTS.md"), "utf8")).toContain("You are Jeeves,")
+  expect(readBotFile("alfred", "SOUL.md")).toContain("I am Jeeves.")
+  expect(sent).toEqual([{ name: "automation.update", payload: { id: "A-1", name: "Jeeves check-in" } }])
+
+  writeBotFile("alfred", "SOUL.md", "I am the butler.\n")
+  await botSessionRenamed(client, "T-BOT", "Wooster")
+  expect(readBotFile("alfred", "SOUL.md")).toBe("I am the butler.\n")
+
+  await botSessionArchived(client, "T-BOT", true)
+  await botSessionArchived(client, "T-BOT", false)
+  expect(sent.slice(-2)).toEqual([
+    { name: "automation.update", payload: { id: "A-1", enabled: false } },
+    { name: "automation.update", payload: { id: "A-1", enabled: true } },
+  ])
 })
 
 test("a bot moves to another headless engine in a fresh conversation on its tab, and only headless engines are offered", async () => {

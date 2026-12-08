@@ -1,4 +1,5 @@
 import path from "node:path"
+import { botSessionRenamed } from "@sma1lboy/rove-core/bots/session.ts"
 import { GENERIC_PROTOCOL, resolveCommandProtocol } from "@sma1lboy/rove-core/engine/engine-presets.ts"
 import { renameTabsSnapshot } from "@sma1lboy/rove-core/tabs/tab-snapshot.ts"
 import type { TaskStatus } from "@sma1lboy/rove-core/types/task.ts"
@@ -255,7 +256,10 @@ async function applyUpdate(ctx: VerbContext, taskId: string, fields: ParsedUpdat
     const names = [...(model !== undefined ? ["model"] : []), ...(effort !== undefined ? ["effort"] : [])]
     await step(names, "task.setVendor", { vendor: recorded, model, effort })
   }
-  if (title !== undefined) await step(["title"], "task.rename", { title })
+  if (title !== undefined) {
+    await step(["title"], "task.rename", { title })
+    await botSessionRenamed(daemon, taskId, title)
+  }
   if (pinned !== undefined) await step(["pinned"], "task.pin", { pinned })
   if (kept !== undefined) await step(["kept"], "task.keep", { kept })
   if (connector !== undefined) {

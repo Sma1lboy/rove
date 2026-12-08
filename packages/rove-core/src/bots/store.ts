@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto"
-import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs"
+import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, statSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { ROVE_STATE_DIR_BASENAME } from "@sma1lboy/rove-daemon/compat-env"
 import { resolveDaemonHomeDir } from "@sma1lboy/rove-daemon/daemon/paths"
@@ -24,6 +24,8 @@ export const botCheckinPrompt = (): string =>
 export const BOT_CONNECTORS = { lark: "Lark", weixin: "WeChat", github: "GitHub" } as const
 export type BotConnector = keyof typeof BOT_CONNECTORS
 const isBotConnector = (id: unknown): id is BotConnector => typeof id === "string" && id in BOT_CONNECTORS
+export const botRenameNote = (name: string): string =>
+  `${BOT_CHECKIN}Nobody wrote this and the owner does not see it. The owner just renamed you: your name is now ${name}. Reply with exactly ${BOT_QUIET} and nothing else.`
 export const botConnectorNote = (id: BotConnector, on: boolean): string =>
   `${BOT_CHECKIN}Nobody wrote this and the owner does not see it. The owner just turned ${BOT_CONNECTORS[id]} ${on ? "back on for you: you may use it again" : "off for you: do not read from it, send through it or act through it until they turn it back on, and say so if they ask for something that needs it"}. Reply with exactly ${BOT_QUIET} and nothing else.`
 
@@ -208,10 +210,12 @@ also the guide to it.
   brings the built-in face back; I ask before I delete.`
 }
 
+export const soulIntro = (name: string): string => `I am ${name}. I work for one person, on their machine.`
+
 function soulMd(name: string, prompt?: string): string {
   return `# Who I am
 
-I am ${name}. I work for one person, on their machine.
+${soulIntro(name)}
 ${prompt ? `\n## What I am for\n\n${prompt}\n` : ""}
 ## How I talk
 
@@ -336,9 +340,19 @@ export function createBot(input: CreateBotInput, homeDir?: string): BotRecord {
   return record
 }
 
-export function deleteBot(id: string, homeDir?: string): void {
-  if (!getBot(id, homeDir)) throw new Error(`no bot "${id}"`)
-  rmSync(botHome(id, homeDir), { recursive: true, force: true })
+export const botTrashDir = (homeDir?: string): string => join(botsDir(homeDir), ".trash")
+
+export function deleteBot(id: string, homeDir?: string): string {
+  const bot = getBot(id, homeDir)
+  if (!bot) throw new Error(`no bot "${id}"`)
+  const { taskId: _t, wake: _w, ...kept } = bot
+  writeRecord(kept, homeDir)
+  const stamp = new Date().toISOString().replace(/\..*$/, "").replace(/:/g, "")
+  const trash = join(botTrashDir(homeDir), `${id}-${stamp}`)
+  const to = existsSync(trash) ? `${trash}-${randomBytes(2).toString("hex")}` : trash
+  mkdirSync(botTrashDir(homeDir), { recursive: true, mode: 0o700 })
+  renameSync(botHome(id, homeDir), to)
+  return to
 }
 
 export function updateBot(

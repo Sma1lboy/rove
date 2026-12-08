@@ -142,7 +142,7 @@ function botVerbs(task: Task): TreeMenuItem[] {
       bindingId: "sidebar.pin",
     },
     { action: "copyId", labelKey: "tasks.menu.copyId" },
-    { action: "copyPath", labelKey: "tasks.menu.copyPath" },
+    { action: "archive", labelKey: task.archived === true ? "tasks.menu.showBot" : "tasks.menu.hideBot" },
     { action: "delete", labelKey: "tasks.menu.deleteBot", danger: true, bindingId: "sidebar.delete" },
   ]
 }

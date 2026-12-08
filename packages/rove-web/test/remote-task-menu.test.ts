@@ -66,8 +66,16 @@ describe("an archived task", () => {
 describe("a bot's row", () => {
   const bot = task({ kind: "dir", branch: "", connector: "bot", repo: "/home/.rove/bots/scout", pinned: true })
 
-  test("offers only what a bot has: its look, rename, pin, copy, and deleting the bot", () => {
-    expect(labels(bot)).toEqual(["Change look", "Rename", "Unpin", "Copy", "Delete bot…"])
+  test("offers only what a bot has, flat: its look, rename, pin, copy its id, hide it, and deleting the bot", () => {
+    expect(labels(bot)).toEqual([
+      "Change look",
+      "Rename",
+      "Unpin",
+      "Copy session ID",
+      "Hide from sidebar",
+      "Delete bot…",
+    ])
+    expect(taskMenu(model, bot, null).some((item) => item.children)).toBe(false)
   })
 
   test("the keys of the session verbs it drops find nothing, and the delete key asks before deleting the bot", () => {

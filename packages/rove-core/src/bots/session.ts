@@ -1,7 +1,8 @@
+import { spawn } from "node:child_process"
 import type { DaemonRpc } from "../client/daemon-session.ts"
 import { engineProtocolKey } from "../engine/engine-presets.ts"
 import { engineSpec } from "../engine/engine-spec.ts"
-import { HEADLESS_SUBCOMMAND } from "../engine/headless/live.ts"
+import { HEADLESS_SUBCOMMAND, headlessLivePath, readHeadlessLive } from "../engine/headless/live.ts"
 import { engineCommandKey, engineNameKey } from "../engine/interactive-command.ts"
 import { roveCliInvocation } from "../lib/invocation.ts"
 import { ROVE_PRODUCT_NAME } from "../product.ts"
@@ -14,10 +15,15 @@ import {
   type BotRecord,
   botCheckinPrompt,
   botHome,
+  botRenameNote,
   deleteBot,
   installBotSkill,
+  listBots,
+  readBotFile,
   refreshBotRules,
+  soulIntro,
   updateBot,
+  writeBotFile,
 } from "./store.ts"
 
 export const DEFAULT_BOT_ENGINE = "claude"
@@ -125,8 +131,41 @@ export async function ensureBotSession(client: Pick<DaemonRpc, "request">, bot: 
 export async function removeBot(
   bot: BotRecord,
   drop: { routine: (id: string) => Promise<unknown>; session: (taskId: string) => Promise<unknown> },
-): Promise<void> {
+): Promise<string> {
   if (bot.wake) await drop.routine(bot.wake).catch(() => null)
   if (bot.taskId) await drop.session(bot.taskId)
-  deleteBot(bot.id)
+  return deleteBot(bot.id)
+}
+
+type Rpc = Pick<DaemonRpc, "request">
+
+function tellBot(taskId: string, text: string): void {
+  const [cmd = "", ...argv] = roveCliInvocation({ sameInstall: true })
+  spawn(cmd, [...argv, "api", "send", "--task-id", taskId, "--if-runnable", "--plain", "--prompt", text], {
+    stdio: "ignore",
+    detached: true,
+  })
+    .on("error", () => {})
+    .unref()
+}
+
+export async function botSessionRenamed(client: Rpc, taskId: string, title: string, tell = tellBot): Promise<void> {
+  const bot = listBots().find((row) => row.taskId === taskId)
+  const name = title.trim()
+  if (!bot || !name || name === bot.name) return
+  refreshBotRules(updateBot(bot.id, { name }), ROVE_PRODUCT_NAME)
+  const soul = readBotFile(bot.id, "SOUL.md")
+  if (soul.includes(soulIntro(bot.name)))
+    writeBotFile(
+      bot.id,
+      "SOUL.md",
+      soul.replace(soulIntro(bot.name), () => soulIntro(name)),
+    )
+  if (bot.wake) await client.request("automation.update", { id: bot.wake, name: `${name} check-in` }).catch(() => null)
+  if (readHeadlessLive(headlessLivePath(taskId, "tab-1"))) tell(taskId, botRenameNote(name))
+}
+
+export async function botSessionArchived(client: Rpc, taskId: string, archived: boolean): Promise<void> {
+  const wake = listBots().find((row) => row.taskId === taskId)?.wake
+  if (wake) await client.request("automation.update", { id: wake, enabled: !archived }).catch(() => null)
 }
