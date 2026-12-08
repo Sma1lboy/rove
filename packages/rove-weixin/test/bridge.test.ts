@@ -378,6 +378,24 @@ describe("shutdown and agent failure fallbacks", () => {
     expect(store.readState(FAKE_BOT_ID).syncBuf).toBe("")
   })
 
+  it("starts no typing loop for a message that finishes routing after the bridge stopped", async () => {
+    let release = () => {}
+    newConversation.mockImplementationOnce(async () => {
+      await new Promise<void>((resolve) => {
+        release = resolve
+      })
+      return { tab: "tab-1" }
+    })
+    start()
+    fake.deliver({ from: FAKE_OWNER, text: "在吗", id: "m-stop" })
+    await waitFor(() => expect(newConversation).toHaveBeenCalledTimes(1))
+    bridge?.stop()
+    release()
+    await waitFor(() => expect(logs.some((line) => line.includes("routed to"))).toBe(true))
+    await Bun.sleep(50)
+    expect(fake.typing).toEqual([])
+  })
+
   it("tells the owner instead of staying silent when the agent dies or hits its usage limit mid-turn", async () => {
     start()
     currentAgentStatus = { state: "dead", at: clock }
@@ -391,6 +409,29 @@ describe("shutdown and agent failure fallbacks", () => {
     const sends = await fake.waitForSends(2)
     expect(sends[1]?.text).toContain("usage limit")
     expect(sends[1]?.text).toContain("resets at 18:00")
+  })
+
+  it("reports a dead agent once, not on every keepalive", async () => {
+    start()
+    currentAgentStatus = { state: "dead", at: clock }
+    fake.deliver({ from: FAKE_OWNER, text: "帮我看一下", id: "m-once" })
+    await fake.waitForSends(1)
+    await waitFor(() => expect(fake.typing.at(-1)?.on).toBe(false))
+    await Bun.sleep(100)
+    expect(fake.sends).toHaveLength(1)
+  })
+
+  it("does not report a usage limit from before the message once the agent runs again", async () => {
+    start()
+    currentAgentStatus = { state: "rate_limited", at: clock - 60_000, detail: "resets at 18:00" }
+    fake.deliver({ from: FAKE_OWNER, text: "限额恢复了吗", id: "m-recovered" })
+    await waitFor(() => expect(fake.typing.filter((t) => t.on).length).toBeGreaterThan(2))
+    currentAgentStatus = null
+    agentRunning = true
+    await waitFor(() => expect(fake.typing.filter((t) => t.on).length).toBeGreaterThan(5))
+    agentRunning = false
+    await waitFor(() => expect(fake.typing.at(-1)?.on).toBe(false))
+    expect(fake.sends).toEqual([])
   })
 
   it("stays quiet when the agent already sent a WeChat reply before exiting", async () => {
