@@ -1,4 +1,4 @@
-import { BOT_TAB, NO_BOT_REPLY, noBotNotice } from "@sma1lboy/rove-core/connectors/bot-entry.ts"
+import { BOT_TAB, NO_BOT_REPLY, noBotNotice, quietAfterReplyHint } from "@sma1lboy/rove-core/connectors/bot-entry.ts"
 import type { MessageVia } from "@sma1lboy/rove-core/types/engine.ts"
 import type { LarkConfig, LarkStore } from "./store.ts"
 
@@ -47,7 +47,7 @@ export function eventPrompt(e: LarkEvent, tone: string): string {
 }
 
 const replyHint = (messageId: string, tone: string): string =>
-  `(Sent from Lark. What you write here does not reach Lark: answer in the thread with \`lark-cli im +messages-reply --as bot --message-id ${messageId} --reply-in-thread --markdown "<reply>"\` (\`--text\` for logs or code, \`--image <path>\` / \`--file <path>\` for attachments). Rove already put an "OnIt" reaction on the message and adds "DONE" when your turn ends, so never send a "received" reply. Tone: ${tone})`
+  `(Sent from Lark. What you write here does not reach Lark: answer in the thread with \`lark-cli im +messages-reply --as bot --message-id ${messageId} --reply-in-thread --markdown "<reply>"\` (\`--text\` for logs or code, \`--image <path>\` / \`--file <path>\` for attachments). ${quietAfterReplyHint("Lark")} Rove already put an "OnIt" reaction on the message and adds "DONE" when your turn ends, so never send a "received" reply. Tone: ${tone})`
 
 export function createLarkBridge(deps: LarkBridgeDeps, timings = DONE_TIMINGS) {
   let watching: Promise<void> | null = null

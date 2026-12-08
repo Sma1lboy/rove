@@ -1021,6 +1021,18 @@
               ]
             },
             {
+              "role": "assistant",
+              "timestamp": {
+                "$ago_min": 4
+              },
+              "blocks": [
+                {
+                  "type": "text",
+                  "text": "[quiet]"
+                }
+              ]
+            },
+            {
               "role": "user",
               "timestamp": {
                 "$ago_min": 3
@@ -1101,6 +1113,18 @@
                   "callId": "v3",
                   "output": "Sent.",
                   "isError": false
+                }
+              ]
+            },
+            {
+              "role": "assistant",
+              "timestamp": {
+                "$ago_min": 2
+              },
+              "blocks": [
+                {
+                  "type": "text",
+                  "text": "[quiet]"
                 }
               ]
             }

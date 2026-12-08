@@ -1,5 +1,5 @@
 import { ensureBotSession } from "../bots/session.ts"
-import { BOT_CONNECTOR, ROVE_BOT, getBot, listBots } from "../bots/store.ts"
+import { BOT_CONNECTOR, BOT_QUIET, ROVE_BOT, getBot, listBots } from "../bots/store.ts"
 import type { DaemonRpc } from "../client/daemon-session.ts"
 
 type Rpc = Pick<DaemonRpc, "request">
@@ -11,6 +11,9 @@ export const NO_BOT_REPLY =
 
 export const noBotNotice = (name: string): string =>
   `${name} is not connected to a bot: a message was not answered. Pick a bot in Connectors.`
+
+export const quietAfterReplyHint = (name: string): string =>
+  `Once that succeeds, Rove already shows what you sent as your reply here: do not repeat or confirm it — end your turn with exactly ${BOT_QUIET} and nothing else, unless sending failed or you have something else for the owner in Rove that was not sent to ${name}.`
 
 export async function botSession(client: Rpc, botId: string | null | undefined): Promise<string | null> {
   const bot = botId ? getBot(botId) : null

@@ -5,7 +5,7 @@ export interface ConnectorReply {
   readonly text: string
 }
 
-const WEIXIN = /(?:^|[\s;&|(])(?:\S*\/)?rove(?:\.ts)?\s+weixin\s+send\b([\s\S]*)$/
+const WEIXIN = /(?:^|[\s;&|(])(?:"?\$ROVE_BIN_PATH"?|(?:\S*\/)?rove(?:\.ts)?)\s+weixin\s+send\b([\s\S]*)$/
 const LARK = /(?:^|[\s;&|(])(?:\S*\/)?lark-cli\s+im\s+\+messages-(?:reply|send)\b/
 const QUOTED = /"((?:[^"\\]|\\.)*)"|'([^']*)'/
 const OPTION = /--(?:attach|file|subject)(?:=|\s+)(?:"(?:[^"\\]|\\.)*"|'[^']*'|\S+)/g
@@ -17,7 +17,8 @@ const plain = (text: string): string =>
     .trim()
 
 export function connectorReply(input: unknown): ConnectorReply | null {
-  const command = (input as { command?: unknown } | null)?.command
+  const fields = input as { command?: unknown; cmd?: unknown } | null
+  const command = typeof fields?.command === "string" ? fields.command : fields?.cmd
   if (typeof command !== "string") return null
   const body = heredoc(command)
   const weixin = command.match(WEIXIN)

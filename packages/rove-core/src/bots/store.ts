@@ -160,6 +160,9 @@ there arrives in that bot's chat and that bot answers. Both statuses name the bo
 - A message that starts \`[Lark]\` carries a \`message_id\`. Answer in its thread with
   \`lark-cli im +messages-reply --as bot --message-id <message_id> --reply-in-thread --markdown "<reply>"\`.
 - Each such message ends with a line in parentheses that repeats how to answer it. Follow that line.
+- Once your reply command succeeds, Rove already shows what you sent as your answer in this chat. Do not repeat or
+  confirm it here: end your turn with exactly \`${BOT_QUIET}\` and nothing else, unless sending failed or you have
+  extra information for the owner in Rove that was not sent to the connector.
 - Answer where the message came from, short and conclusion first. A request to start work is yours to carry out:
   see Work below.
 ${

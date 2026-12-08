@@ -177,6 +177,8 @@ describe("inbound", () => {
     await waitFor(() => expect(send).toHaveBeenCalledWith(TASK, "tab-1", botPrompt("帮我看看昨天的 PR")))
     expect(botPrompt("x")).toStartWith("[WeChat] x\n\n")
     expect(botPrompt("x")).toContain('rove weixin send "<reply>"')
+    expect(botPrompt("x")).toContain("end your turn with exactly [quiet]")
+    expect(botPrompt("x")).toContain("unless sending failed")
     expect(fake.sends).toEqual([])
   })
 

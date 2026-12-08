@@ -45,6 +45,7 @@ describe("bot store", () => {
     const fresh = readFileSync(path, "utf8")
     expect(fresh).toContain("rove api panel-show --view browser")
     expect(fresh).toContain("rove lark status")
+    expect(fresh).toContain("end your turn with exactly `[quiet]`")
     refreshBotRules(bot, "rove", h)
     expect(existsSync(`${path}.prev`)).toBe(false)
     writeFileSync(path, "old rules")

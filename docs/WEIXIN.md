@@ -45,7 +45,7 @@ rove weixin bot off             # leave it with no bot
 
 WeChat is connected to one bot at a time. While it is connected to no bot, or the bot was deleted, a plain message is not handled: the sender gets a reply saying so, Rove shows a notice, and the WeChat card says no bot answers.
 
-Your messages reach the bot prefixed `[WeChat]`, followed by a line that tells it to answer with `rove weixin send`. A message from someone you allowed arrives prefixed `[WeChat from <id>]`, so the bot knows it is not you; its reply still goes to you.
+Your messages reach the bot prefixed `[WeChat]`, followed by a line that tells it to answer with `rove weixin send` and end the turn with `[quiet]` once sending succeeds (so it does not repeat the reply in Rove unless sending failed or it has extra context for Rove). A message from someone you allowed arrives prefixed `[WeChat from <id>]`, so the bot knows it is not you; its reply still goes to you.
 
 In the bot's chat in the web, desktop and phone, each WeChat message is a bubble on the right with a small label above it: **WeChat** for yours, the sender's id and **WeChat** for anyone else's, in a grey bubble. What the bot sent back with `rove weixin send "<text>"` reads as its answer, marked **Sent to WeChat**. Rove records who wrote a message when it delivers it (`~/.rove/connectors/inbound.jsonl`); text inside a message cannot change the label. A message typed in Rove is not sent to WeChat.
 
