@@ -43,7 +43,7 @@ test("native attach bridge posts localized labels and decodes delivered base64 f
   expect(posted).toHaveLength(1)
   expect(posted[0]?.labels.title).toBe("添加到会话")
   expect(posted[0]?.labels.photos).toBe("相册")
-  expect(posted[0]?.labels.addCount).toBe("添加 ({count})")
+  expect(posted[0]?.labels.addCount).toBe("添加（{count}）")
 
   const receiver = Reflect.get(globalThis, "__roveAttach") as {
     deliver(id: string, items: { name: string; mime: string; data: string }[]): void

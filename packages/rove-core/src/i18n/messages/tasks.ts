@@ -316,12 +316,12 @@ export const zh: typeof en = {
     footer: "↑↓ 滚动 · esc 关闭",
     footerDeletable: "↑↓ 选择 · d 删除 · esc 关闭",
     confirmDelete: {
-      title: "删除这条现场笔记?",
+      title: "删除这条现场笔记？",
       body: "「{text}」将不再注入该仓库的新会话。其他内容不受影响。",
     },
   },
   moveChip: " 移动",
-  recentJump: "最近:{title}",
+  recentJump: "最近：{title}",
   archivedHit: "{title} · 已归档，回车恢复",
   machine: {
     connecting: "连接中…",

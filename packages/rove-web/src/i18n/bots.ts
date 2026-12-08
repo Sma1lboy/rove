@@ -112,7 +112,7 @@ export const en = {
 
 export const zh: typeof en = {
   bots: {
-    group: "Bots",
+    group: "Bot",
     panel: "Bot",
     working: "正在处理",
     waiting: "等你确认",
@@ -147,7 +147,7 @@ export const zh: typeof en = {
     part_flower: "花朵",
     part_halo: "光环",
     part_bowtie: "领结",
-    asks: "{count} 件等你",
+    asks: "{count} 个问题等你回答",
     needsYou: "等你确认",
     doing: "正在做",
     doingEmpty: "现在没有在跑的活。",
@@ -185,7 +185,7 @@ export const zh: typeof en = {
     lark: "飞书",
     weixin: "微信",
     github: "GitHub",
-    manager: "Bots",
+    manager: "Bot",
     beta: "Beta",
     hello: "好，从头开始。刚才聊的内容我不记得了，但我是谁、跟你学到过什么，都还在。接下来想做点什么？",
     endpoint: "Claude Bot",

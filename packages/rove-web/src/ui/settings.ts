@@ -70,7 +70,8 @@ const ROW_GRID =
   "w-narrow:grid w-narrow:grid-cols-[minmax(0,1fr)_auto] w-narrow:items-center w-narrow:gap-x-3 w-narrow:gap-y-0.5"
 export const SETTINGS_ROW = `flex flex-wrap items-center justify-between gap-x-6 gap-y-2 py-3 w-narrow:min-h-11 ${ROW_GRID}`
 export const SETTINGS_ROW_INLINE = `flex items-center justify-between gap-x-6 py-3 ${ROW_GRID}`
-export const ROW_NAME = "w-narrow:col-start-1 w-narrow:row-start-1 w-narrow:line-clamp-2"
+export const ROW_NAME =
+  "w-narrow:col-start-1 w-narrow:row-start-1 w-narrow:line-clamp-2 w-narrow:has-data-full:line-clamp-none"
 export const ROW_UNDER = "w-narrow:col-span-2"
 export const SETTINGS_ROW_STACK = "flex flex-col gap-3 py-3"
 export const SETTINGS_TEXT = "flex min-w-48 flex-1 flex-col gap-0.5 w-narrow:contents"

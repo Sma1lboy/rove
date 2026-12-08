@@ -259,9 +259,9 @@ export const zh: typeof en = {
   accounts: {
     checking: "检查中…",
     notLoggedIn: "○ 未登录",
-    loggedIn: "● 已登录: {email}",
+    loggedIn: "● 已登录：{email}",
     apiKeyConfigured: "● 已配置 API key",
-    chatgptLogin: "● ChatGPT 登录: {email}",
+    chatgptLogin: "● ChatGPT 登录：{email}",
     tokenConfigured: "● 已配置 Token ({source})",
     detected: "● 检测到登录",
   },

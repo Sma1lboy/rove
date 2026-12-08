@@ -145,7 +145,7 @@ export const zh: typeof en = {
     switchComputer: "切换电脑或配对另一台",
     extensions: "模组",
     addExtension: "添加模组",
-    newTaskMode: { worktree: "worktree", folder: "文件夹" },
+    newTaskMode: { worktree: "工作树", folder: "文件夹" },
     lastOpened: "上次打开",
     state: { needs: "等你处理", working: "进行中", ready: "待收尾", idle: "空闲" },
     extraRepos: "这个会话还含 {count} 个仓库",

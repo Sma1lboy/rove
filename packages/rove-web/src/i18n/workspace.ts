@@ -301,7 +301,7 @@ export const zh: typeof en = {
     attachOpenSettings: "去设置",
     attachSelectMore: "更多",
     attachNoCamera: "当前设备没有可用相机",
-    attachAddCount: "添加 ({count})",
+    attachAddCount: "添加（{count}）",
     composerNotSent: "没发出去：{reason}",
     composerOldBridge: "这台 Mac 上的 rove --web 比页面旧，重启它之后才能从这里发送。",
     composerAtMenu: "agent 正在等你选择。用下方的 1–4 和 ⏎ 键回答；你的消息已保留。",

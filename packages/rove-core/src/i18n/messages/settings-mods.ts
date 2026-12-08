@@ -75,7 +75,7 @@ export const zh: typeof en = {
     runRunning: "仍在运行",
     runFailed: "启动失败；请查看 `rove mod log <id>`",
     runExit: "退出码 {code}",
-    settingUnset: "(未设置 — enter 编辑)",
+    settingUnset: "（未设置 — enter 编辑）",
     settingInvalidTitle: "不是数字",
     settingInvalidBody: "{label} 只接受数字，保留原值。",
   },
