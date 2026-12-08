@@ -96,6 +96,17 @@ export function acpHeadless(command: readonly string[]): HeadlessRunner {
             mode = back as HeadlessMode
             host.update({ mode })
           }
+        } else if (kind === "current_model_update") {
+          const next =
+            typeof update.currentModelId === "string"
+              ? update.currentModelId
+              : typeof update.modelId === "string"
+                ? update.modelId
+                : ""
+          if (next && next !== model) {
+            model = next
+            host.update({ model })
+          }
         }
       },
       onPermissionRequest: async (params) => {

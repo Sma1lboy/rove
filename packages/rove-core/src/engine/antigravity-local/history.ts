@@ -3,7 +3,7 @@ import { join } from "node:path"
 import { fileURLToPath } from "node:url"
 import type { ContentBlock, Message } from "@sma1lboy/rove-core/types/engine.ts"
 import { EMPTY_HISTORY } from "../empty-history.ts"
-import { readTextFileBounded } from "../file-bounds"
+import { isJsonlLineWithinBound, readTextFileBounded } from "../file-bounds"
 import { sameHistoryWorktree } from "../history-worktree"
 import type { EngineHistoryReader } from "../registry.ts"
 
@@ -60,6 +60,7 @@ interface Step {
   readonly type?: string
   readonly created_at?: string
   readonly content?: unknown
+  readonly model?: unknown
   readonly tool_calls?: readonly { readonly name?: string; readonly args?: unknown }[]
 }
 
@@ -102,6 +103,22 @@ export function parseAntigravityTranscript(raw: string, sessionId: string): Mess
   return out
 }
 
+export function parseAntigravitySessionModel(raw: string): string | null {
+  const lines = raw.split("\n")
+  for (let i = lines.length - 1; i >= 0; i--) {
+    const line = lines[i]
+    if (!line || !line.includes('"model"') || !isJsonlLineWithinBound(line)) continue
+    let step: Step
+    try {
+      step = JSON.parse(line) as Step
+    } catch {
+      continue
+    }
+    if (typeof step.model === "string" && step.model.trim()) return step.model.trim()
+  }
+  return null
+}
+
 export function antigravityHistoryReader(
   read: (file: string) => Promise<string> = readTextFileBounded,
 ): EngineHistoryReader {
@@ -109,6 +126,8 @@ export function antigravityHistoryReader(
     ...EMPTY_HISTORY,
     readHistory: async (id) =>
       parseAntigravityTranscript(await read(antigravityTranscriptPath(id)).catch(() => ""), id),
+    readSessionModel: async (id) =>
+      parseAntigravitySessionModel(await read(antigravityTranscriptPath(id)).catch(() => "")),
     transcriptPath: async (id) => antigravityTranscriptPath(id),
     listSessionIdsForWorktree: async (worktree) => (await worktreeConversations(worktree, read)).map((c) => c.id),
     latestTranscriptMtimeForWorktree: async (worktree) =>

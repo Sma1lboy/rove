@@ -1,6 +1,7 @@
 import { IconBolt, IconHandStop, IconListCheck, IconPencilCheck, IconShieldOff } from "@tabler/icons-react"
 import { type KeyboardEvent, type RefObject, useCallback, useEffect, useMemo, useState } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
+import { isBot } from "./bots.ts"
 import { ChatEngineChip } from "./chat-engine-chip.tsx"
 import {
   type PickerCommand,
@@ -175,10 +176,10 @@ export function ModeChip({ model, task, tabId }: { model: AppModel; task: TaskRo
 
 export function EngineChips({ model, task, tabId }: { model: AppModel; task: TaskRow; tabId: string }) {
   const percent = useContextPercent(model, task.id, tabId, task.tabStatus?.[tabId]?.kind)
-  const engine = task.model || task.engine?.name
+  const engine = task.model || task.engine?.name || ""
   return (
     <>
-      {engine && <ChatEngineChip model={model} task={task} label={engine} />}
+      {(engine || isBot(task)) && <ChatEngineChip model={model} task={task} tabId={tabId} label={engine} />}
       {percent !== null && (
         <ContextRing
           percent={percent}

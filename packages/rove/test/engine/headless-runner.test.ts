@@ -1,6 +1,9 @@
 import { parseAcpHeadlessArgs } from "@sma1lboy/rove-core/engine/acp-local/headless.ts"
+import { parseAntigravitySessionModel } from "@sma1lboy/rove-core/engine/antigravity-local/history.ts"
 import { parseClaudeHeadlessArgs, resolveClaudeModels } from "@sma1lboy/rove-core/engine/claude-code-local/headless.ts"
+import { parseClaudeSessionModel } from "@sma1lboy/rove-core/engine/claude-code-local/history.ts"
 import { parseCodexHeadlessArgs } from "@sma1lboy/rove-core/engine/codex-local/headless.ts"
+import { parseCodexSessionModel } from "@sma1lboy/rove-core/engine/codex-local/history.ts"
 import { engineSpec } from "@sma1lboy/rove-core/engine/engine-spec.ts"
 import { askPick, typedInput } from "@sma1lboy/rove-core/engine/headless/host.ts"
 import { headlessEngineIds } from "@sma1lboy/rove-core/engine/registry.ts"
@@ -131,5 +134,34 @@ describe("headless runner input", () => {
     const custom = resolveClaudeModels(raw, "nonexistent-bogus-model-xyz", true)
     expect(custom.unrecognized).toBeUndefined()
     expect(custom.models.map((m) => m.id)).toContain("nonexistent-bogus-model-xyz")
+  })
+
+  it("extracts the latest real session model from Claude, Codex, and Antigravity transcripts", () => {
+    const claudeRaw = [
+      JSON.stringify({ type: "system", subtype: "init", model: "claude-sonnet-5-5" }),
+      JSON.stringify({ type: "assistant", message: { role: "assistant", model: "claude-opus-5-5", content: [] } }),
+      JSON.stringify({ type: "assistant", isApiErrorMessage: true, message: { model: "claude-haiku-5-5" } }),
+      JSON.stringify({ type: "assistant", message: { role: "assistant", model: "<synthetic>", content: [] } }),
+    ].join("\n")
+    expect(parseClaudeSessionModel(claudeRaw)).toBe("claude-opus-5-5")
+    expect(
+      parseClaudeSessionModel(JSON.stringify({ type: "system", subtype: "init", model: "claude-fable-5-2" })),
+    ).toBe("claude-fable-5-2")
+    expect(parseClaudeSessionModel('{"type":"user","message":{"role":"user","content":"hi"}}')).toBeNull()
+
+    const codexRaw = [
+      JSON.stringify({ type: "turn_context", payload: { turn_id: "t1", model: "gpt-5.5" } }),
+      JSON.stringify({ type: "turn_context", payload: { turn_id: "t2", model: "gpt-5.6-luna" } }),
+    ].join("\n")
+    expect(parseCodexSessionModel(codexRaw)).toBe("gpt-5.6-luna")
+    expect(parseCodexSessionModel('{"type":"session_meta","payload":{"id":"s1"}}')).toBeNull()
+
+    const agyRaw = [
+      JSON.stringify({ type: "USER_INPUT", content: "hi" }),
+      JSON.stringify({ type: "PLANNER_RESPONSE", model: "gemini-4-neon-medium", content: "a" }),
+      JSON.stringify({ type: "PLANNER_RESPONSE", model: "gemini-4-neon-high", content: "b" }),
+    ].join("\n")
+    expect(parseAntigravitySessionModel(agyRaw)).toBe("gemini-4-neon-high")
+    expect(parseAntigravitySessionModel('{"type":"USER_INPUT","content":"hi"}')).toBeNull()
   })
 })

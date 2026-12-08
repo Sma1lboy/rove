@@ -252,6 +252,46 @@ export async function appendInterruptedUserPrompt(
   await appendFile(filePath, `${JSON.stringify(record)}\n`)
 }
 
+export function parseClaudeSessionModel(raw: string): string | null {
+  const lines = raw.split("\n")
+  for (let i = lines.length - 1; i >= 0; i--) {
+    const line = lines[i]
+    if (!line || !line.includes('"model"') || !isJsonlLineWithinBound(line)) continue
+    let parsed: unknown
+    try {
+      parsed = JSON.parse(line)
+    } catch {
+      continue
+    }
+    if (!isObject(parsed) || parsed.isApiErrorMessage === true) continue
+    const candidate = isObject(parsed.message)
+      ? parsed.message.model
+      : parsed.type === "system" && parsed.subtype === "init"
+        ? parsed.model
+        : undefined
+    if (typeof candidate === "string" && candidate && !candidate.startsWith("<")) return candidate
+  }
+  return null
+}
+
+export async function readSessionModel(
+  sessionId: string,
+  worktree?: string,
+  deps: HistoryDeps = defaultDeps,
+): Promise<string | null> {
+  if (worktree) {
+    const direct = path.join(
+      deps.projectsDir(),
+      encodeCwd(await realpath(worktree).catch(() => worktree)),
+      `${sessionId}.jsonl`,
+    )
+    const raw = await deps.readFile(direct).catch(() => "")
+    if (raw) return parseClaudeSessionModel(raw)
+  }
+  const found = await findSessionRaw(sessionId, deps)
+  return found ? parseClaudeSessionModel(found.raw) : null
+}
+
 export const claudeHistoryReader: EngineHistoryReader = {
   async listSessionIdsForWorktree(worktree) {
     const files = await listSessionFilesForWorktree(worktree)
@@ -259,6 +299,7 @@ export const claudeHistoryReader: EngineHistoryReader = {
   },
   readHistory: (sessionId) => readHistory(sessionId),
   readUsageSnapshot: (sessionId) => readUsageSnapshot(sessionId),
+  readSessionModel: (sessionId, worktree) => readSessionModel(sessionId, worktree),
   probeContext: (sessionId) => probeSessionContext(sessionId),
   async transcriptPath(sessionId, worktree) {
     const files = await listSessionFilesForWorktree(worktree)

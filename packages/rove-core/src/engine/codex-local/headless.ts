@@ -165,7 +165,13 @@ export const runCodexHeadless: HeadlessRunner = async (argv, host) => {
   const notify = (method: string, params: Json): void => {
     const item = (params.item ?? {}) as Json
     if (method === "turn/started") {
-      turn = String((params.turn as Json | undefined)?.id ?? "")
+      const turnObj = params.turn as Json | undefined
+      turn = String(turnObj?.id ?? "")
+      const turnModel = turnObj?.model ?? params.model
+      if (typeof turnModel === "string" && turnModel && turnModel !== model) {
+        model = turnModel
+        host.update({ model })
+      }
       host.turnStart()
     } else if (method === "item/agentMessage/delta") host.stream(String(params.delta ?? ""))
     else if (method === "item/started") {
@@ -175,7 +181,11 @@ export const runCodexHeadless: HeadlessRunner = async (argv, host) => {
       if (item.type === "agentMessage" && typeof item.text === "string") host.settle(item.text)
       else if (toolOf(item)) host.tool(null)
     } else if (method === "turn/completed") {
-      const done = (params.turn ?? {}) as { status?: string; error?: { message?: string } | null }
+      const done = (params.turn ?? {}) as { status?: string; model?: string; error?: { message?: string } | null }
+      if (typeof done.model === "string" && done.model && done.model !== model) {
+        model = done.model
+        host.update({ model })
+      }
       turn = ""
       host.turnEnd(done.status === "failed" ? done.error?.message || "failed" : undefined)
     } else if (method === "error") host.note(String((params.error as Json | undefined)?.message ?? "error"))
@@ -232,7 +242,7 @@ export const runCodexHeadless: HeadlessRunner = async (argv, host) => {
       ...(resume ? { threadId: resume } : {}),
     })
     thread = String((reply.thread as Json | undefined)?.id ?? "")
-    if (typeof reply.model === "string") {
+    if (typeof reply.model === "string" && reply.model) {
       model = reply.model
       host.update({ model })
     }

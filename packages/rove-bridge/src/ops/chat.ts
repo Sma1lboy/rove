@@ -20,6 +20,7 @@ import {
   writeBotFile,
 } from "@sma1lboy/rove-core/bots/store.ts"
 import { findClaudeBinary } from "@sma1lboy/rove-core/engine/claude-code-local/binary.ts"
+import { sessionProtocol } from "@sma1lboy/rove-core/engine/engine-presets.ts"
 import {
   HEADLESS_MODES,
   headlessControlPath,
@@ -27,10 +28,14 @@ import {
   readHeadlessLive,
   sendHeadlessControl,
 } from "@sma1lboy/rove-core/engine/headless/live.ts"
-import { headlessEngineIds } from "@sma1lboy/rove-core/engine/registry.ts"
+import { headlessEngineIds, protocolEntry, supportsStructuredHistory } from "@sma1lboy/rove-core/engine/registry.ts"
 import { slashCommands } from "@sma1lboy/rove-core/engine/slash-commands.ts"
 import { isRemoteWorkspace } from "@sma1lboy/rove-core/machines/remote-workspace.ts"
 import { ROVE_PRODUCT_NAME } from "@sma1lboy/rove-core/product.ts"
+import { readTabsSnapshot } from "@sma1lboy/rove-core/tabs/tab-snapshot.ts"
+import type { VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
+import { canonicalEngineTab } from "@sma1lboy/rove-daemon/daemon/engine-tabs"
+import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/protocol"
 import { BridgeError } from "../protocol.ts"
 import { flag, oneOf, optText, tabId, taskId, text } from "./args.ts"
 import type { Args, OpTable } from "./types.ts"
@@ -50,7 +55,18 @@ async function stopped(pid: number): Promise<void> {
   }
 }
 
-export const chatDeps = { claude: (): Promise<string> => findClaudeBinary() }
+export const chatDeps = {
+  claude: (): Promise<string> => findClaudeBinary(),
+  historyModel: async (engine: string, worktree: string, pinnedSessionId?: string): Promise<string | null> => {
+    const protocol = sessionProtocol(engine as VendorId)
+    if (!supportsStructuredHistory(protocol)) return null
+    const reader = protocolEntry(engine as VendorId).history
+    if (!reader.readSessionModel) return null
+    const sid = pinnedSessionId ?? (await reader.listSessionIdsForWorktree(worktree).catch(() => [])).at(-1)
+    if (!sid) return null
+    return reader.readSessionModel(sid, worktree).catch(() => null)
+  },
+}
 
 function lookOf(args: Args): BotLook {
   try {
@@ -102,6 +118,33 @@ export const chatOps: OpTable = {
             : ({ op: "answer", id: text(args, "id", 200), key: text(args, "key", 40) } as const)
       sendHeadlessControl(headlessControlPath(task, tab), control)
       return {}
+    },
+  },
+
+  "session.model": {
+    kind: "read",
+    destructive: false,
+    wraps:
+      "readHeadlessLive + task.get + engine history readSessionModel: resolve the session's running engine and model (live > configured > session history > engine default)",
+    async run(args, { api }) {
+      const id = taskId(args)
+      const tab = typeof args.tabId === "string" ? tabId(args) : "tab-1"
+      const live = readHeadlessLive(headlessLivePath(id, tab))
+      const got = await api.rpc<{ task: SerializedTask }>("task.get", { taskId: id }).catch(() => null)
+      const task = got?.task ?? null
+      const tabs = readTabsSnapshot(id)?.tabs ?? []
+      const tabRow = tabs.find((t) => t.id === tab) ?? canonicalEngineTab(tabs)
+      const engine = live?.engine || (tabRow?.kind === "engine" ? tabRow.vendor : undefined) || task?.vendor || null
+      const models = live?.models ?? null
+      if (live?.model) return { engine, model: live.model, source: "live", models }
+      if (task?.model) return { engine, model: task.model, source: "configured", models }
+      const worktree = task?.worktreePath
+      if (engine && worktree && !api.machineOf?.(id) && !isRemoteWorkspace(worktree)) {
+        const pinned = tabRow?.kind === "engine" ? (tabRow.sessionId ?? undefined) : undefined
+        const observed = await chatDeps.historyModel(engine, worktree, pinned).catch(() => null)
+        if (observed) return { engine, model: observed, source: "history", models }
+      }
+      return { engine, model: null, source: "default", models }
     },
   },
 

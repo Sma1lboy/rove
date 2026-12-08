@@ -2,6 +2,7 @@ import {
   IconBrandGithub,
   IconBrandWechat,
   IconClock,
+  IconCpu,
   IconFeather,
   IconPencil,
   IconSparkles,
@@ -10,10 +11,11 @@ import {
 import { useEffect, useRef, useState } from "react"
 import type { RowStatus, TabRow, TaskRow } from "rove-bridge/protocol"
 import { BotAvatar } from "./bot-avatar.tsx"
+import { useBotRuntime } from "./bot-model.ts"
 import { botAction, botActiveWorkers, botFaces, botTab, loadBotFace, openAsks } from "./bots.ts"
 import { ConfirmDialog } from "./dialogs.tsx"
 import { GateAsks } from "./gate-asks.tsx"
-import { doing, headlessLive, liveKey } from "./headless-live.ts"
+import { doing } from "./headless-live.ts"
 import { t, useLocale } from "./i18n/index.ts"
 import { openConnectors } from "./layout.ts"
 import type { AppModel } from "./model.ts"
@@ -45,6 +47,7 @@ import {
   BOT_LINE_TEXT,
   BOT_NAME,
   BOT_PANEL,
+  BOT_RUNTIME,
   BOT_SECTION,
   BOT_STATE,
   BOT_WHEN,
@@ -282,7 +285,9 @@ export function BotPanel({ model, task }: { model: AppModel; task: TaskRow }) {
     { id: "github", on: !!github?.account, ...(github?.account ? { account: github.account } : {}) },
   ]
   const state = botAction(task.rowStatus?.kind, gates.length)
-  const live = useStore(headlessLive)[liveKey(task.id, botTab(tabs))]
+  const tabId = botTab(tabs)
+  const runtime = useBotRuntime(model, task, tabId)
+  const live = runtime.live
   const working = live ? live.working && !live.ask : task.rowStatus?.kind === "running"
   const now = useStore(doing)[task.id]
   const taskTitle = (id: string): string | undefined => payload?.tasks.find((row) => row.id === id)?.label
@@ -350,6 +355,14 @@ export function BotPanel({ model, task }: { model: AppModel; task: TaskRow }) {
             <StatusGlyph status={task.rowStatus} />
             {t(`bots.${state}`)}
           </div>
+          {runtime.summary && (
+            <div className={BOT_RUNTIME} title={runtime.title || undefined} data-bot-runtime="">
+              <IconCpu className="size-3.5 flex-none" stroke={1.75} aria-hidden="true" />
+              <Swap on={runtime.summary} className="min-w-0 truncate">
+                <span className="truncate">{runtime.summary}</span>
+              </Swap>
+            </div>
+          )}
         </div>
       </header>
       {gates.length > 0 && (
