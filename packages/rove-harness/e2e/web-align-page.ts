@@ -6,7 +6,7 @@ export interface AlignBox {
   readonly h: number
 }
 export interface AlignFinding {
-  readonly rule: "left" | "right" | "center" | "height" | "gap" | "title" | "rows" | "line"
+  readonly rule: "left" | "right" | "center" | "height" | "gap" | "title" | "rows" | "line" | "overflow"
   readonly region: string
   readonly delta: number
   readonly a: AlignBox
@@ -251,6 +251,33 @@ export function measureAlignment({ min, max, wide }: { min: number; max: number;
       const d = inner(el) - inner(els[0]!)
       if (Math.abs(d) > min) out.push({ rule: "line", region: key, delta: d, a: box(els[0]!), b: box(el) })
     }
+  }
+  return out
+}
+
+export function measureOverflow(): AlignFinding[] {
+  const out: AlignFinding[] = []
+  const box = (el: Element): AlignBox => {
+    const r = el.getBoundingClientRect()
+    const cls = (el.getAttribute("class") ?? "").split(/\s+/).slice(0, 6).join(".")
+    const text = (el.textContent ?? "").replace(/\s+/g, " ").trim().slice(0, 28)
+    return { what: `<${el.tagName.toLowerCase()}${cls ? `.${cls}` : ""}> "${text}"`, x: r.left, y: r.top, w: r.width, h: r.height }
+  }
+  for (const pane of [document.documentElement, ...document.querySelectorAll("[data-tp-part=transcript-thread]")]) {
+    const delta = pane.scrollWidth - pane.clientWidth
+    if (delta < 1) continue
+    const edge = pane.getBoundingClientRect().left + pane.clientLeft + pane.clientWidth
+    const scrolls = (el: Element): boolean => {
+      for (let p = el.parentElement; p && p !== pane; p = p.parentElement)
+        if (getComputedStyle(p).overflowX !== "visible") return true
+      return false
+    }
+    const past = [...pane.querySelectorAll("*")].filter(
+      (el) => el.getBoundingClientRect().right > edge + 0.5 && !scrolls(el),
+    )
+    const widest = past.filter((el) => !past.some((o) => o !== el && el.contains(o)))
+    const worst = widest.sort((p, q) => q.getBoundingClientRect().right - p.getBoundingClientRect().right)[0] ?? pane
+    out.push({ rule: "overflow", region: box(pane).what, delta, a: box(pane), b: box(worst) })
   }
   return out
 }
