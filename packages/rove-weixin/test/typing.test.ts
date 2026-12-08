@@ -61,4 +61,70 @@ describe("startTyping", () => {
     await handle.done
     expect(logs[0]).toContain("typing on failed")
   })
+
+  it("reports a fresh error or permission block immediately and skips when already replied", async () => {
+    const blocked: string[] = []
+    const { sleep, now } = clock()
+    const handle = startTyping(
+      {
+        send: async () => {},
+        isRunning: async () => false,
+        status: async () => ({ state: "error", at: 10, detail: "API 503" }),
+        sentAt: 5,
+        hasReplied: () => false,
+        onBlocked: (s) => {
+          blocked.push(`${s.state}:${s.detail ?? ""}`)
+        },
+        sleep,
+        now,
+        log: () => {},
+      },
+      TIMINGS,
+    )
+    await handle.done
+    expect(blocked).toEqual(["error:API 503"])
+
+    const skipped: string[] = []
+    const handle2 = startTyping(
+      {
+        send: async () => {},
+        isRunning: async () => false,
+        status: async () => ({ state: "dead", at: 10 }),
+        sentAt: 5,
+        hasReplied: () => true,
+        onBlocked: (s) => {
+          skipped.push(s.state)
+        },
+        ...clock(),
+        log: () => {},
+      },
+      TIMINGS,
+    )
+    await handle2.done
+    expect(skipped).toEqual([])
+  })
+
+  it("waits out warmup for a stale pre-existing rate limit, notifying only if it stays blocked", async () => {
+    const blocked: string[] = []
+    const { t, sleep, now } = clock()
+    const handle = startTyping(
+      {
+        send: async () => {},
+        isRunning: async () => false,
+        status: async () => ({ state: "rate_limited", at: 0, detail: "retry later" }),
+        sentAt: 50,
+        hasReplied: () => false,
+        onBlocked: (s) => {
+          blocked.push(s.state)
+        },
+        sleep,
+        now,
+        log: () => {},
+      },
+      TIMINGS,
+    )
+    await handle.done
+    expect(t.now).toBeGreaterThanOrEqual(TIMINGS.warmupMs)
+    expect(blocked).toEqual(["rate_limited"])
+  })
 })

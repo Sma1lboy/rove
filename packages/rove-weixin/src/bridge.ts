@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto"
 import { join } from "node:path"
 import { setTimeout as delay } from "node:timers/promises"
 import { createAgentControl } from "./agent.ts"
-import { type RoveOps, handleInbound as routeInbound } from "./commands.ts"
+import { type RoveOps, formatAgentBlocked, handleInbound as routeInbound } from "./commands.ts"
 import {
   type FetchFn,
   ILINK_BASE_URL,
@@ -55,6 +55,7 @@ export function startWeixinBridge(deps: WeixinBridgeDeps): WeixinBridge {
   const now = deps.now ?? Date.now
   const pollTimeoutMs = deps.pollTimeoutMs ?? LONG_POLL_TIMEOUT_MS
   let stopped = false
+  const pollAbort = new AbortController()
   let account: WeixinAccount | null = deps.store.readAccount()
   let client: IlinkClient | null = null
   let state: WeixinRuntimeState | null = null
@@ -71,7 +72,7 @@ export function startWeixinBridge(deps: WeixinBridgeDeps): WeixinBridge {
     now,
   })
 
-  const sleep = (ms: number) => delay(ms, undefined, { ref: false })
+  const sleep = (ms: number) => delay(ms, undefined, { ref: false, signal: pollAbort.signal }).catch(() => {})
 
   async function pause(ms: number): Promise<void> {
     const before = account?.token
@@ -115,8 +116,9 @@ export function startWeixinBridge(deps: WeixinBridgeDeps): WeixinBridge {
   }
 
   const typing = new Map<string, TypingHandle>()
-  function showTyping(to: string, taskId: string): void {
-    if (!client || !state || typing.has(to)) return
+  function showTyping(to: string, taskId: string, tab: string | undefined, sentAt: number): void {
+    if (!client || !state) return
+    typing.get(to)?.stop()
     const ilink = client
     const contextToken = state.peers[to]?.contextToken ?? null
     let ticket: Promise<string> | null = null
@@ -128,6 +130,15 @@ export function startWeixinBridge(deps: WeixinBridgeDeps): WeixinBridge {
           if (t) await ilink.sendTyping(to, t, on)
         },
         isRunning: () => deps.ops.taskRunning(taskId),
+        ...(deps.ops.agentStatus ? { status: () => deps.ops.agentStatus!(taskId, tab) } : {}),
+        hasReplied: () => deps.store.lastOutboundAt(to) >= sentAt,
+        sentAt,
+        onBlocked: async (blocked) => {
+          const notice = formatAgentBlocked(blocked)
+          if (!notice) return
+          deps.log("weixin", `agent blocked for ${redact(to)} (${blocked.state})`)
+          await deliver(to, notice)
+        },
         sleep,
         now,
         log: (message) => deps.log("weixin", message),
@@ -179,15 +190,23 @@ export function startWeixinBridge(deps: WeixinBridgeDeps): WeixinBridge {
     for (const miss of media.failed) deps.log("weixin", `${miss.kind} from ${redact(from)} not saved: ${miss.reason}`)
     const body = [text, ...media.saved.map((m) => `[${m.kind}: ${m.path}]`)].filter(Boolean).join("\n")
     const missed = media.failed.map((miss) => `Could not download your ${miss.kind} (${miss.reason}); send it again.`)
+    const sentAt = now()
     const result = body
       ? await routeInbound(body, deps.ops, agent)
       : {
           reply:
             missed.length > 0 ? "" : "Could not read this message (a voice note without a transcript?). Send /help.",
         }
+    const kind = body.trim().startsWith("/") ? "command" : "agent"
+    const outcome = result.agentTaskId
+      ? `routed to ${result.agentTaskId}${result.agentTab ? `:${result.agentTab}` : ""}`
+      : result.reply
+        ? "replied"
+        : "empty"
+    deps.log("weixin", `inbound from ${redact(from)} (${kind}): ${outcome}`)
     const reply = [...missed, result.reply].filter(Boolean).join("\n")
     if (reply) await deliver(from, reply)
-    if (result.agentTaskId) showTyping(from, result.agentTaskId)
+    if (result.agentTaskId) showTyping(from, result.agentTaskId, result.agentTab, sentAt)
   }
 
   async function pollLoop(): Promise<void> {
@@ -199,14 +218,16 @@ export function startWeixinBridge(deps: WeixinBridgeDeps): WeixinBridge {
       }
       let resp: UpdatesResponse
       try {
-        resp = await client.getUpdates(state.syncBuf, pollTimeoutMs)
+        resp = await client.getUpdates(state.syncBuf, pollTimeoutMs, pollAbort.signal)
       } catch (err) {
+        if (stopped) return
         failures++
         deps.log("weixin", `getupdates failed (${failures}): ${err instanceof Error ? err.message : String(err)}`)
         await pause(failures >= MAX_CONSECUTIVE_FAILURES ? BACKOFF_MS : RETRY_MS)
         if (failures >= MAX_CONSECUTIVE_FAILURES) failures = 0
         continue
       }
+      if (stopped) return
       const outcome = classifyIlink(resp)
       if (outcome === "session-expired") {
         deps.log("weixin", "binding expired — run `rove weixin login` again; pausing 10m")
@@ -222,12 +243,14 @@ export function startWeixinBridge(deps: WeixinBridgeDeps): WeixinBridge {
       }
       failures = 0
       for (const message of resp.msgs ?? []) {
+        if (stopped) return
         try {
           await handleInbound(message)
         } catch (err) {
           deps.log("weixin", `inbound failed: ${err instanceof Error ? err.message : String(err)}`)
         }
       }
+      if (stopped) return
       if (state && resp.get_updates_buf && resp.get_updates_buf !== state.syncBuf)
         saveState({ ...state, syncBuf: resp.get_updates_buf })
     }
@@ -263,6 +286,7 @@ export function startWeixinBridge(deps: WeixinBridgeDeps): WeixinBridge {
     isBound: () => account !== null,
     stop: () => {
       stopped = true
+      pollAbort.abort()
       for (const handle of typing.values()) handle.stop()
       clearInterval(notifyTimer)
     },

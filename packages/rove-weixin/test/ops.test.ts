@@ -1,0 +1,68 @@
+import { describe, expect, it } from "bun:test"
+import { ApiError } from "@sma1lboy/rove-api/cli/api/types.ts"
+import type { DaemonRpc } from "@sma1lboy/rove-core/client/daemon-session.ts"
+import { createRoveOps } from "../src/ops.ts"
+
+function fakeClient(responses: Record<string, unknown> = {}): DaemonRpc {
+  return {
+    request: async <T>(name: string) => (responses[name] ?? {}) as T,
+    subscribe: async () => {},
+    onChannel: () => () => {},
+  } as unknown as DaemonRpc
+}
+
+describe("createRoveOps", () => {
+  it("revives a tab whose engine exited into a plain shell and retries send", async () => {
+    const calls: Array<{ verb: string; argv: readonly string[] }> = []
+    let sendCount = 0
+    const ops = createRoveOps(fakeClient(), {
+      reviveWaitMs: 500,
+      revivePollMs: 5,
+      invoke: async (verb, argv) => {
+        calls.push({ verb, argv })
+        if (verb === "tab-revive") return { ok: true, revived: true }
+        sendCount++
+        if (sendCount <= 2) throw new ApiError("plain shell", "ENGINE_NOT_RUNNING")
+        return { ok: true, session: "t1::tab-1", started: false }
+      },
+    })
+
+    const res = await ops.send("t1", "tab-1", "[WeChat] hello")
+    expect(res).toEqual({ tab: "tab-1", started: true })
+    expect(calls.map((c) => c.verb)).toEqual(["send", "tab-revive", "send", "send"])
+    expect(calls[1]?.argv).toEqual(["--task-id", "t1", "--tab", "tab-1", "--restart-exited"])
+  })
+
+  it("propagates revival errors so the owner gets told why the agent could not start", async () => {
+    const ops = createRoveOps(fakeClient(), {
+      reviveWaitMs: 50,
+      revivePollMs: 5,
+      invoke: async (verb) => {
+        if (verb === "tab-revive") throw new ApiError("bad launch command", "SESSION_FAILED")
+        throw new ApiError("plain shell", "ENGINE_NOT_RUNNING")
+      },
+    })
+    await expect(ops.send("t1", "tab-1", "[WeChat] hello")).rejects.toMatchObject({ code: "SESSION_FAILED" })
+  })
+
+  it("reads rate_limited and error states from daemon activity", async () => {
+    const ops = createRoveOps(
+      fakeClient({
+        "debug.inspect": {
+          activity: {
+            tabs: {
+              t1: {
+                "tab-1": { state: "rate_limited", at: 1234, detail: { note: "quota resets 18:00" } },
+              },
+            },
+          },
+        },
+      }),
+    )
+    expect(await ops.agentStatus?.("t1", "tab-1")).toEqual({
+      state: "rate_limited",
+      at: 1234,
+      detail: "quota resets 18:00",
+    })
+  })
+})

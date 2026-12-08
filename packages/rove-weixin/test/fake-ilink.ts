@@ -126,12 +126,27 @@ export class FakeIlink {
       case "/ilink/bot/getupdates": {
         if (auth !== `Bearer ${FAKE_TOKEN}`) return reply({ ret: -14, errmsg: "session expired" })
         this.polls.push({ buf: String(body.get_updates_buf ?? ""), authorization: auth })
+        let aborted = false
         if (this.inbox.length === 0) {
           await new Promise<void>((resolve) => {
-            this.waiters.push(resolve)
-            setTimeout(resolve, this.holdMs)
+            const onClose = () => {
+              aborted = true
+              const idx = this.waiters.indexOf(done)
+              if (idx !== -1) this.waiters.splice(idx, 1)
+              clearTimeout(timer)
+              resolve()
+            }
+            const done = () => {
+              req.off("close", onClose)
+              clearTimeout(timer)
+              resolve()
+            }
+            const timer = setTimeout(done, this.holdMs)
+            req.once("close", onClose)
+            this.waiters.push(done)
           })
         }
+        if (aborted || res.destroyed || res.writableEnded) return
         const msgs = this.inbox.splice(0)
         this.cursor += msgs.length
         return reply({ ret: 0, msgs, get_updates_buf: `buf-${this.cursor}` })
