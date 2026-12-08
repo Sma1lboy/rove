@@ -32,4 +32,4 @@ Transient network or 5xx turn failures allow the next scheduled run to retry; ot
 
 ## Tell me on WeChat
 
-Pass `--notify` on create or update to forward each run's response (and runs needing attention) to your WeChat agent with the header `[Routine <name> #<run>]`. Your WeChat agent decides whether to message you. Connect WeChat first with `rove weixin login` ([WeChat](WEIXIN.md)).
+Pass `--notify` on create or update to forward each run's response (and runs needing attention) to the bot WeChat is connected to, with the header `[Routine <name> #<run>]`. That bot decides whether to message you. Connect WeChat first with `rove weixin login` and pick its bot ([WeChat](WEIXIN.md)).

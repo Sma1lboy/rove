@@ -22,6 +22,7 @@ export async function runQrLogin(
   io: LoginIo,
   fetchFn: FetchFn = fetch,
   timeoutMs: number = DEFAULT_TIMEOUT_MS,
+  bot?: string,
 ): Promise<LoginResult> {
   let qr = await fetchLoginQr(baseUrl, fetchFn)
   io.say("Scan with WeChat (微信 → 扫一扫), then confirm on the phone:")
@@ -51,12 +52,15 @@ export async function runQrLogin(
         break
       case "confirmed": {
         const previous = store.readAccount()
+        const kept = previous?.accountId === status.accountId ? previous : null
+        const held = bot ?? (kept ? kept.bot : null)
         const account: WeixinAccount = {
           accountId: status.accountId,
           token: status.token,
           baseUrl: status.baseUrl,
           ownerUserId: status.userId,
-          allow: previous?.accountId === status.accountId ? previous.allow : [],
+          allow: kept?.allow ?? [],
+          ...(held !== undefined ? { bot: held } : {}),
           savedAt: new Date(io.now()).toISOString(),
         }
         store.writeAccount(account)

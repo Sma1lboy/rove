@@ -151,6 +151,17 @@ is attached. If none is, say what you would have shown and give the path or the 
 Connectors carry messages between you and the world outside Rove. Check what is connected before you promise to use
 one: \`${cli} lark status\`, \`${cli} weixin status\`, and \`gh auth status\` for GitHub. If the one you need is not
 connected, say so and point the owner at Connectors in Rove. Do not sign in for them.
+
+WeChat and Lark each belong to one bot: the owner connects the chat app to a bot, and from then on what they send
+there arrives in that bot's chat and that bot answers. Both statuses name the bot under "Answered by".
+
+- A message that starts \`[WeChat]\` came from the owner's WeChat. Nothing you write in this chat reaches WeChat:
+  answer with \`${cli} weixin send "<reply>"\` (\`--file <path>\` for long text, \`--attach <path>\` for a picture or file).
+- A message that starts \`[Lark]\` carries a \`message_id\`. Answer in its thread with
+  \`lark-cli im +messages-reply --as bot --message-id <message_id> --reply-in-thread --markdown "<reply>"\`.
+- Each such message ends with a line in parentheses that repeats how to answer it. Follow that line.
+- Answer where the message came from, short and conclusion first. A request to start work is yours to carry out:
+  see Work below.
 ${
   off.length > 0
     ? `\nThe owner has turned these off for you: ${off.map((id) => BOT_CONNECTORS[id]).join(", ")}. Do not read from them, send through them

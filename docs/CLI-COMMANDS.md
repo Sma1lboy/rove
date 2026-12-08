@@ -166,29 +166,30 @@ Manage remote SSH machines and shared E2B cloud sandboxes ([Machines](MACHINES.m
 ## weixin
 
 ```bash
-rove weixin login
+rove weixin login [--bot <id>]
 rove weixin status
 rove weixin allow <user-id>
 rove weixin deny <user-id>
 rove weixin logout
 rove weixin send "text" [--file <path>] [--subject <text>] [--attach <path>]
-rove weixin agent [<task-id> [tab-N] | off]
+rove weixin bot [<id> | off]
 ```
 
-Control Rove and receive notifications from WeChat ([WeChat](./WEIXIN.md)).
+Talk to one of your bots from WeChat; `bot` picks which one answers ([WeChat](./WEIXIN.md)).
 
 ## lark
 
 ```bash
-rove lark connect [--brand feishu|lark]
+rove lark connect [--brand feishu|lark] [--bot <id>]
 rove lark status
 rove lark allow <open_id>
 rove lark deny <open_id>
 rove lark tone [text]
+rove lark bot [<id> | off]
 rove lark disconnect
 ```
 
-Talk to your Rove agent from Lark or Feishu DMs and groups ([Lark](./LARK.md)).
+Talk to one of your bots from Lark or Feishu DMs and groups; `bot` picks which one answers ([Lark](./LARK.md)).
 
 ## inbox
 

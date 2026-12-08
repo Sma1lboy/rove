@@ -14,7 +14,8 @@ export interface WeixinAccount {
   readonly ownerUserId: string
   readonly allow: readonly string[]
   readonly savedAt: string
-  readonly agent?: { readonly taskId: string; readonly tab?: string }
+  readonly bot?: string | null
+  readonly legacyTaskId?: string
 }
 
 interface WeixinPeer {
@@ -22,30 +23,11 @@ interface WeixinPeer {
   readonly lastInboundAt: number
 }
 
-export interface WeixinAgentState {
-  readonly taskId: string
-  readonly tab: string
-  readonly conversations: readonly { readonly tab: string; readonly startedAt: number }[]
-  readonly before?: WeixinAgentState
-}
-
 export interface WeixinRuntimeState {
   readonly accountId: string
   readonly syncBuf: string
   readonly peers: Readonly<Record<string, WeixinPeer>>
   readonly rejected: readonly { readonly userId: string; readonly at: number }[]
-  readonly agent?: WeixinAgentState
-}
-
-function readAgentState(raw: unknown): WeixinAgentState | undefined {
-  if (!raw || typeof raw !== "object") return undefined
-  const a = raw as Partial<WeixinAgentState>
-  if (typeof a.taskId !== "string" || !a.taskId || typeof a.tab !== "string" || !a.tab) return undefined
-  const conversations = Array.isArray(a.conversations)
-    ? a.conversations.filter((c) => c && typeof c.tab === "string" && typeof c.startedAt === "number")
-    : []
-  const before = readAgentState(a.before)
-  return { taskId: a.taskId, tab: a.tab, conversations, ...(before ? { before } : {}) }
 }
 
 export interface UndeliveredEntry {
@@ -115,6 +97,7 @@ export class WeixinStore {
     const raw = readJson(this.accountPath) as Partial<WeixinAccount> | null
     if (!raw || typeof raw.accountId !== "string" || typeof raw.token !== "string" || !raw.accountId || !raw.token)
       return null
+    const legacy = (raw as { agent?: { taskId?: unknown } }).agent?.taskId
     return {
       accountId: raw.accountId,
       token: raw.token,
@@ -122,20 +105,15 @@ export class WeixinStore {
       ownerUserId: typeof raw.ownerUserId === "string" ? raw.ownerUserId : "",
       allow: Array.isArray(raw.allow) ? raw.allow.filter((id): id is string => typeof id === "string") : [],
       savedAt: typeof raw.savedAt === "string" ? raw.savedAt : "",
-      ...(raw.agent && typeof raw.agent.taskId === "string" && raw.agent.taskId
-        ? {
-            agent: {
-              taskId: raw.agent.taskId,
-              ...(typeof raw.agent.tab === "string" && raw.agent.tab ? { tab: raw.agent.tab } : {}),
-            },
-          }
-        : {}),
+      ...(typeof raw.bot === "string" || raw.bot === null ? { bot: raw.bot || null } : {}),
+      ...(typeof legacy === "string" && legacy ? { legacyTaskId: legacy } : {}),
     }
   }
 
   writeAccount(account: WeixinAccount): void {
     ensureDir(this.dir)
-    writeJson(this.accountPath, account)
+    const { legacyTaskId: _legacy, ...kept } = account
+    writeJson(this.accountPath, kept)
   }
 
   clearAccount(): boolean {
@@ -153,7 +131,6 @@ export class WeixinStore {
       syncBuf: typeof raw.syncBuf === "string" ? raw.syncBuf : "",
       peers: raw.peers && typeof raw.peers === "object" ? raw.peers : {},
       rejected: Array.isArray(raw.rejected) ? raw.rejected : [],
-      ...(readAgentState(raw.agent) ? { agent: readAgentState(raw.agent) } : {}),
     }
   }
 

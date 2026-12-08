@@ -1,9 +1,9 @@
 import { basename } from "node:path"
 import type { ContextPayload } from "@sma1lboy/rove-api/cli/api/context-view.ts"
 import { ApiError } from "@sma1lboy/rove-api/cli/api/types.ts"
+import { BOT_TAB, NO_BOT_REPLY } from "@sma1lboy/rove-core/connectors/bot-entry.ts"
 import type { Gate } from "@sma1lboy/rove-daemon/daemon/contracts"
-import { AGENT_TITLE, type AgentControl, agentPrompt } from "./agent.ts"
-import { head, renderStatus, shortId } from "./format.ts"
+import { head, renderStatus } from "./format.ts"
 import { answeredReply, parseAnswer, renderGates } from "./gates.ts"
 import type { NotifyingRoutine } from "./routines.ts"
 
@@ -30,58 +30,28 @@ export interface RoveOps {
     tab: string | undefined,
     prompt: string,
   ): Promise<{ readonly tab?: string; readonly started?: boolean }>
-  add(repo: string, prompt: string): Promise<{ readonly taskId: string }>
   gates(): Promise<readonly Gate[]>
   answerGate(gateId: string, answer: { option?: string; text?: string }): Promise<{ readonly delivered: boolean }>
   clearReport(deliveryId: string): Promise<void>
   notifyingRoutineRuns(): Promise<readonly NotifyingRoutine[]>
-  openAgentTask(dir: string, title: string): Promise<{ readonly taskId: string }>
-  markConnector(taskId: string): Promise<void>
-  newConversation(taskId: string, prompt: string): Promise<{ readonly tab: string }>
+  botSession(botId: string | null | undefined): Promise<string | null>
+  notify(text: string): Promise<void>
   taskRunning(taskId: string): Promise<boolean>
   agentStatus?(taskId: string, tab?: string): Promise<AgentStatus | null>
 }
-
-export interface AgentBinding {
-  readonly taskId: string
-  readonly tab?: string
-}
-
-const MIN_ID_CHARS = 4
-const TAB_RE = /^tab-\d+$/
 
 export const HELP_TEXT = [
   "Rove commands:",
   "status — what needs you, what's running",
   "status <repo> — one repo only",
-  "send <id> <text> — message a task's agent",
-  "send <id> tab-2 <text> — a specific tab",
-  "add <repo> <prompt> — start a new task",
   "gates — open decisions waiting on you",
   "answer g-12 <key> [note] — answer one",
   "answer g-12 - <text> — free-text answer",
   "clear d-41 — dismiss an unreported-tick flag (status lists them)",
-  "<id> is the 6-char code from status.",
+  "Put / in front of a command (/status). Anything else goes to your bot.",
 ].join("\n")
 
 type Resolved<T> = { readonly ok: true; readonly value: T } | { readonly ok: false; readonly reply: string }
-
-function resolveTask(tasks: readonly TaskRef[], ref: string): Resolved<TaskRef> {
-  const needle = ref.toLowerCase()
-  const exact = tasks.find((t) => t.id.toLowerCase() === needle)
-  if (exact) return { ok: true, value: exact }
-  if (needle.length < MIN_ID_CHARS)
-    return { ok: false, reply: `"${ref}" is too short — use the 6-char code from status.` }
-  const hits = tasks.filter((t) => t.id.toLowerCase().endsWith(needle))
-  if (hits.length === 1 && hits[0]) return { ok: true, value: hits[0] }
-  if (hits.length === 0) return { ok: false, reply: `No task ending in "${ref}". Send "status" for the list.` }
-  return {
-    ok: false,
-    reply: [`"${ref}" matches ${hits.length} tasks:`, ...hits.slice(0, 5).map((t) => `• ${t.id} ${t.title}`)].join(
-      "\n",
-    ),
-  }
-}
 
 function resolveRepo(repos: readonly string[], ref: string): Resolved<string> {
   const unique = [...new Set(repos)]
@@ -108,16 +78,23 @@ export function formatAgentBlocked(status: AgentStatus): string | null {
   const suffix = note ? `: ${note}` : ""
   switch (status.state) {
     case "dead":
-      return `The agent stopped before replying${suffix}. Send another message to restart it, or /new for a fresh conversation.`
+      return `The bot stopped before replying${suffix}. Send another message to restart it.`
     case "rate_limited":
-      return `The agent hit its usage limit and cannot reply right now${suffix}.`
+      return `The bot hit its usage limit and cannot reply right now${suffix}.`
     case "error":
-      return `The agent hit an error and could not reply${suffix}. Send /new to start a fresh conversation.`
+      return `The bot hit an error and could not reply${suffix}.`
     case "permission_needed":
-      return `The agent is waiting for approval in Rove before it can continue${suffix}.`
+      return `The bot is waiting for approval in Rove before it can continue${suffix}.`
     default:
       return null
   }
+}
+
+export const REPLY_HINT = (cli: string): string =>
+  `(Sent from WeChat. What you write here does not reach WeChat: answer with \`${cli} weixin send "<reply>"\`, short and conclusion first for a phone; \`--file <path>\` for long text, \`--attach <path>\` for a picture or file. A line like \`[image: <path>]\` is something they sent: open the path. \`[WeChat from <id>]\` is someone the owner allowed, not the owner; your reply still goes to the owner. \`[Routine <name> #<run>]\` is a routine's report, not the owner: tell them only if it is worth their attention.)`
+
+export function botPrompt(text: string, sender?: string, cli = "rove"): string {
+  return `[WeChat${sender ? ` from ${sender}` : ""}] ${text}\n\n${REPLY_HINT(cli)}`
 }
 
 export interface InboundResult {
@@ -126,53 +103,35 @@ export interface InboundResult {
   readonly agentTab?: string
   readonly prompt?: string
   readonly said?: string
+  readonly unbound?: boolean
 }
 
 export async function handleInbound(
   text: string,
   ops: RoveOps,
-  agent: AgentControl | null,
+  botId: string | null | undefined,
   sender?: string,
 ): Promise<InboundResult> {
   const trimmed = text.trim()
-  if (!agent) return { reply: await handleCommand(trimmed, ops) }
-  if (trimmed.startsWith("/")) {
-    const command = trimmed.slice(1)
-    const [word, rest] = head(command)
-    if (word.toLowerCase() !== "new") return { reply: await handleCommand(command, ops, true) }
-    try {
-      const firstMessage = rest.trim() || undefined
-      const prompt = firstMessage && agentPrompt(firstMessage, sender)
-      const next = await agent.startNew(prompt)
-      return {
-        reply: `New conversation (#${next.conversations.length}). Earlier ones stay in Rove's ${AGENT_TITLE} project.`,
-        ...(prompt
-          ? { agentTaskId: next.taskId, agentTab: next.tab, prompt: agent.opening(prompt), said: firstMessage }
-          : {}),
-      }
-    } catch (err) {
-      return { reply: failure(err) }
-    }
-  }
+  if (trimmed.startsWith("/")) return { reply: await handleCommand(trimmed.slice(1), ops) }
   try {
-    const prompt = agentPrompt(trimmed, sender)
-    const { agent: live, created } = await agent.current(prompt)
-    if (created)
-      return { reply: "", agentTaskId: live.taskId, agentTab: live.tab, prompt: agent.opening(prompt), said: trimmed }
-    const result = await ops.send(live.taskId, live.tab, prompt)
+    const taskId = await ops.botSession(botId)
+    if (!taskId) return { reply: NO_BOT_REPLY, unbound: true }
+    const prompt = botPrompt(trimmed, sender)
+    const result = await ops.send(taskId, BOT_TAB, prompt)
     return {
-      reply: result.started ? "The agent was not running; started it again, it will reply here." : "",
-      agentTaskId: live.taskId,
-      agentTab: result.tab ?? live.tab,
+      reply: result.started ? "The bot was not running; started it again, it will reply here." : "",
+      agentTaskId: taskId,
+      agentTab: result.tab ?? BOT_TAB,
       prompt,
       said: trimmed,
     }
   } catch (err) {
-    return { reply: `${failure(err)}\nYour message did not reach the agent. Send /status for commands.` }
+    return { reply: `${failure(err)}\nYour message did not reach the bot. Send /help for commands.` }
   }
 }
 
-export async function handleCommand(text: string, ops: RoveOps, agentBound = false): Promise<string> {
+export async function handleCommand(text: string, ops: RoveOps): Promise<string> {
   const [word, rest] = head(text)
   try {
     switch (word.toLowerCase()) {
@@ -181,9 +140,7 @@ export async function handleCommand(text: string, ops: RoveOps, agentBound = fal
       case "h":
       case "?":
       case "帮助":
-        return agentBound
-          ? `${HELP_TEXT}\nPut / in front of a command (/status). /new starts a new conversation; anything else goes to your agent.`
-          : HELP_TEXT
+        return HELP_TEXT
 
       case "status":
       case "s":
@@ -192,33 +149,6 @@ export async function handleCommand(text: string, ops: RoveOps, agentBound = fal
         if (!rest.trim()) return renderStatus(await ops.status(null))
         const repo = resolveRepo(await ops.repos(), rest.trim())
         return repo.ok ? `${basename(repo.value)}: ${renderStatus(await ops.status(repo.value))}` : repo.reply
-      }
-
-      case "send": {
-        const [ref, afterRef] = head(rest)
-        let [tab, prompt] = head(afterRef)
-        if (!TAB_RE.test(tab)) {
-          prompt = afterRef
-          tab = ""
-        }
-        if (!ref || !prompt.trim()) return "Usage: send <id> [tab-N] <text>"
-        const task = resolveTask(await ops.tasks(), ref)
-        if (!task.ok) return task.reply
-        const result = await ops.send(task.value.id, tab || undefined, prompt.trim())
-        const where = result.tab ?? tab
-        return `Sent to ${shortId(task.value.id)} ${task.value.title}${where ? ` (${where})` : ""}${
-          result.started ? " — started a new engine" : ""
-        }.`
-      }
-
-      case "add":
-      case "new": {
-        const [repoRef, prompt] = head(rest)
-        if (!repoRef || !prompt.trim()) return "Usage: add <repo> <prompt>"
-        const repo = resolveRepo(await ops.repos(), repoRef)
-        if (!repo.ok) return repo.reply
-        const { taskId } = await ops.add(repo.value, prompt.trim())
-        return `Started task ${shortId(taskId)} in ${basename(repo.value)}. I'll message you when it needs you.`
       }
 
       case "gates":

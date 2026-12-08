@@ -6,7 +6,7 @@ import { ptyScopeOf } from "@sma1lboy/rove-api/cli/api/pty-scope.ts"
 import { defaultApiRuntime } from "@sma1lboy/rove-api/cli/api/runtime.ts"
 import { ApiError } from "@sma1lboy/rove-api/cli/api/types.ts"
 import type { DaemonRpc } from "@sma1lboy/rove-core/client/daemon-session.ts"
-import { ensureModEnginesLoaded } from "@sma1lboy/rove-core/engine/mod-engines.ts"
+import { botSession } from "@sma1lboy/rove-core/connectors/bot-entry.ts"
 import { getSavedRepos } from "@sma1lboy/rove-core/state/repos.ts"
 import { taskEngineArgv } from "@sma1lboy/rove-core/tabs/tab-snapshot.ts"
 import type { Automation, AutomationRun, Gate } from "@sma1lboy/rove-daemon/daemon/contracts"
@@ -156,22 +156,10 @@ export function createRoveOps(client: DaemonRpc, options: CreateRoveOpsOptions =
       )
     },
 
-    openAgentTask: async (dir, title) => {
-      const { taskId } = await client.request<{ taskId: string }>("task.openDir", { dir })
-      await client.request("task.rename", { taskId, title })
-      await client.request("task.pin", { taskId, pinned: true })
-      return { taskId }
-    },
+    botSession: (botId) => botSession(client, botId),
 
-    markConnector: async (taskId) => {
-      await client.request("task.connector", { taskId, connector: "weixin" })
-    },
-
-    newConversation: async (taskId, prompt) => {
-      const result = await invokeVerb("add", ["--parent", taskId, "--no-worktree", "--prompt", prompt], { client })
-      const tab = stringField(result, "session")?.split("::")[1]
-      if (!tab) throw new Error("add returned no tab")
-      return { tab }
+    notify: async (text) => {
+      await invoke("notify", ["--title", text, "--kind", "error"], { client })
     },
 
     taskRunning: async (taskId) => {
@@ -202,14 +190,6 @@ export function createRoveOps(client: DaemonRpc, options: CreateRoveOpsOptions =
 
     clearReport: async (deliveryId) => {
       await invokeVerb("attention-dismiss", ["--delivery", deliveryId], { client })
-    },
-
-    add: async (repo, prompt) => {
-      ensureModEnginesLoaded()
-      const result = await invokeVerb("add", ["--repo", repo, "--prompt", prompt], { client })
-      const taskId = stringField(result, "taskId")
-      if (!taskId) throw new Error("add returned no task id")
-      return { taskId }
     },
   }
 }

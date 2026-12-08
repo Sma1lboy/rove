@@ -1,5 +1,5 @@
+import { BOT_TAB, NO_BOT_REPLY, noBotNotice } from "@sma1lboy/rove-core/connectors/bot-entry.ts"
 import type { MessageVia } from "@sma1lboy/rove-core/types/engine.ts"
-import { agentBrief } from "./brief.ts"
 import type { LarkConfig, LarkStore } from "./store.ts"
 
 export interface LarkEvent {
@@ -14,9 +14,8 @@ export interface LarkEvent {
 }
 
 export interface LarkOps {
-  taskExists(taskId: string): Promise<boolean>
-  openAgentTask(dir: string, title: string): Promise<{ readonly taskId: string }>
-  newConversation(taskId: string, prompt: string): Promise<{ readonly tab: string }>
+  botSession(botId: string | null | undefined): Promise<string | null>
+  notify(text: string): Promise<void>
   send(taskId: string, tab: string, prompt: string): Promise<void>
   taskRunning(taskId: string): Promise<boolean>
 }
@@ -25,10 +24,10 @@ export interface LarkBridgeDeps {
   readonly ops: LarkOps
   readonly store: LarkStore
   readonly react: (messageId: string, emoji: string) => Promise<unknown>
+  readonly reply: (messageId: string, text: string) => Promise<unknown>
   readonly log: (message: string) => void
   readonly sleep: (ms: number) => Promise<unknown>
   readonly now: () => number
-  readonly cli?: string
   readonly record?: (prompt: string, via: MessageVia) => void
 }
 
@@ -42,31 +41,26 @@ export function admit(e: LarkEvent, bot: string, allow: readonly string[]): stri
   return "ok"
 }
 
-export function eventPrompt(e: LarkEvent): string {
+export function eventPrompt(e: LarkEvent, tone: string): string {
   const where = e.chat_type === "p2p" ? "DM" : `group ${e.chat_id}`
-  return `[Lark] ${where} from ${e.sender_id}\nmessage_id=${e.message_id} root_id=${e.root_id || e.message_id}\n\n${e.content ?? ""}`
+  return `[Lark] ${where} from ${e.sender_id}\nmessage_id=${e.message_id} root_id=${e.root_id || e.message_id}\n\n${e.content ?? ""}\n\n${replyHint(e.message_id ?? "", tone)}`
 }
 
+const replyHint = (messageId: string, tone: string): string =>
+  `(Sent from Lark. What you write here does not reach Lark: answer in the thread with \`lark-cli im +messages-reply --as bot --message-id ${messageId} --reply-in-thread --markdown "<reply>"\` (\`--text\` for logs or code, \`--image <path>\` / \`--file <path>\` for attachments). Rove already put an "OnIt" reaction on the message and adds "DONE" when your turn ends, so never send a "received" reply. Tone: ${tone})`
+
 export function createLarkBridge(deps: LarkBridgeDeps, timings = DONE_TIMINGS) {
-  const cli = deps.cli ?? "rove"
   let watching: Promise<void> | null = null
   let queue: Promise<void> = Promise.resolve()
 
-  async function deliver(e: LarkEvent, config: LarkConfig): Promise<{ taskId: string; prompt: string }> {
-    const state = deps.store.readState()
-    const agent = state.agent && (await deps.ops.taskExists(state.agent.taskId)) ? state.agent : undefined
-    if (!agent) {
-      const { taskId } = await deps.ops.openAgentTask(deps.store.agentDir, "Lark")
-      const prompt = `${agentBrief(config.botName, cli)}\nTONE: ${config.tone}\n\n${eventPrompt(e)}`
-      const { tab } = await deps.ops.newConversation(taskId, prompt)
-      deps.store.writeState({ ...deps.store.readState(), agent: { taskId, tab }, tone: config.tone })
-      deps.log(`agent created ${taskId}`)
-      return { taskId, prompt }
-    }
-    const tone = state.tone === config.tone ? "" : `[Lark tone] ${config.tone}\n\n`
-    await deps.ops.send(agent.taskId, agent.tab, tone + eventPrompt(e))
-    if (tone) deps.store.writeState({ ...deps.store.readState(), tone: config.tone })
-    return { taskId: agent.taskId, prompt: tone + eventPrompt(e) }
+  let warned = false
+
+  async function deliver(e: LarkEvent, config: LarkConfig): Promise<{ taskId: string; prompt: string } | null> {
+    const taskId = await deps.ops.botSession(config.bot)
+    if (!taskId) return null
+    const prompt = eventPrompt(e, config.tone)
+    await deps.ops.send(taskId, BOT_TAB, prompt)
+    return { taskId, prompt }
   }
 
   function watchDone(taskId: string): void {
@@ -100,9 +94,18 @@ export function createLarkBridge(deps: LarkBridgeDeps, timings = DONE_TIMINGS) {
     const verdict = admit(e, config.botOpenId, allow)
     deps.log(`${id} ${e.chat_type} ${verdict}`)
     if (verdict !== "ok") return
-    void deps.react(id, "OnIt")
     try {
-      const { taskId, prompt } = await deliver(e, config)
+      const sent = await deliver(e, config)
+      if (!sent) {
+        deps.log(`${id} not connected to a bot, told the sender`)
+        void deps.reply(id, NO_BOT_REPLY)
+        if (!warned) void deps.ops.notify(noBotNotice("Lark")).catch(() => {})
+        warned = true
+        return
+      }
+      warned = false
+      void deps.react(id, "OnIt")
+      const { taskId, prompt } = sent
       const owner = e.sender_id === config.ownerOpenId
       const name = owner ? config.ownerName : e.sender_id && `${e.sender_id.slice(0, 10)}…`
       try {

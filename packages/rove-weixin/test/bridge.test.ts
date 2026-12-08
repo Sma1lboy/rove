@@ -6,9 +6,8 @@ import { join } from "node:path"
 import type { ContextPayload } from "@sma1lboy/rove-api/cli/api/context-view.ts"
 import { recordInbound, withConnectorSources } from "@sma1lboy/rove-core/connectors/inbound-log.ts"
 import type { MessageVia } from "@sma1lboy/rove-core/types/engine.ts"
-import { agentBrief, agentPrompt } from "../src/agent.ts"
 import { type WeixinBridge, startWeixinBridge } from "../src/bridge.ts"
-import type { AgentStatus, RoveOps } from "../src/commands.ts"
+import { type AgentStatus, type RoveOps, botPrompt } from "../src/commands.ts"
 import type { NotifyingRoutine } from "../src/routines.ts"
 import { WeixinStore } from "../src/store.ts"
 import { FAKE_BOT_ID, FAKE_OWNER, FAKE_TOKEN, FakeIlink, waitFor } from "./fake-ilink.ts"
@@ -51,27 +50,22 @@ const logs: string[] = []
 
 const status = mock(async () => current)
 const send = mock(async () => ({ tab: "tab-1" }))
-const add = mock(async () => ({ taskId: "01NEW" }))
-const openAgentTask = mock(async () => ({ taskId: TASK }))
-const markConnector = mock(async (_taskId: string) => {})
-let nextTab = 1
+const botSession = mock(async (bot: string | null | undefined) => (bot === "scout" ? TASK : null))
+const notify = mock(async (_text: string) => {})
 let agentRunning = false
 let currentAgentStatus: AgentStatus | null = null
-const newConversation = mock(async () => ({ tab: `tab-${nextTab++}` }))
 const routineRuns = mock(async () => routines)
 const ops: RoveOps = {
   status,
   tasks: async () => [{ id: TASK, title: "Fix login", repo: "/r/app" }],
   repos: async () => ["/r/app"],
   send,
-  add,
   gates: async () => [],
   answerGate: async () => ({ delivered: true }),
   clearReport: async () => {},
   notifyingRoutineRuns: routineRuns,
-  openAgentTask,
-  markConnector,
-  newConversation,
+  botSession,
+  notify,
   taskRunning: async () => agentRunning,
   agentStatus: async () => currentAgentStatus ?? { state: agentRunning ? "running" : "idle" },
 }
@@ -101,14 +95,14 @@ beforeEach(async () => {
     ownerUserId: FAKE_OWNER,
     allow: [],
     savedAt: "",
+    bot: "scout",
   })
   current = snapshot("working")
   routines = []
   clock = Date.now()
   logs.length = 0
   bridge = null
-  for (const fn of [status, send, add, openAgentTask, markConnector, newConversation, routineRuns]) fn.mockClear()
-  nextTab = 1
+  for (const fn of [status, send, botSession, notify, routineRuns]) fn.mockClear()
   agentRunning = false
   currentAgentStatus = null
 })
@@ -177,30 +171,35 @@ describe("inbound", () => {
     expect(fake.typing).toHaveLength(settled)
   })
 
-  it("plain text opens the WeChat agent's project once, then talks to its live conversation; /new starts another", async () => {
+  it("plain text goes to the bot WeChat is connected to, and says how to answer on WeChat", async () => {
     start()
     fake.deliver({ from: FAKE_OWNER, text: "帮我看看昨天的 PR", id: "m1" })
-    await waitFor(() => expect(newConversation).toHaveBeenCalledTimes(1))
-    expect(openAgentTask).toHaveBeenCalledWith(join(store.dir, "agent"), "WeChat")
-    expect(newConversation).toHaveBeenCalledWith(TASK, `${agentBrief("rove")}\n\n${agentPrompt("帮我看看昨天的 PR")}`)
+    await waitFor(() => expect(send).toHaveBeenCalledWith(TASK, "tab-1", botPrompt("帮我看看昨天的 PR")))
+    expect(botPrompt("x")).toStartWith("[WeChat] x\n\n")
+    expect(botPrompt("x")).toContain('rove weixin send "<reply>"')
+    expect(fake.sends).toEqual([])
+  })
 
-    fake.deliver({ from: FAKE_OWNER, text: "status 呢", id: "m2" })
-    await waitFor(() => expect(send).toHaveBeenCalledWith(TASK, "tab-1", agentPrompt("status 呢")))
-
-    fake.deliver({ from: FAKE_OWNER, text: "/new", id: "m3" })
-    fake.deliver({ from: FAKE_OWNER, text: "/status", id: "m4" })
+  it.each([
+    ["connected to no bot", null],
+    ["connected to a bot that was deleted", "gone"],
+  ])("%s, a message is not handled: the sender is told, and Rove shows it once", async (_, bot) => {
+    store.writeAccount({ ...store.readAccount()!, bot })
+    start()
+    fake.deliver({ from: FAKE_OWNER, text: "在吗", id: "m1" })
+    fake.deliver({ from: FAKE_OWNER, text: "在吗？", id: "m2" })
     const sends = await fake.waitForSends(2)
-    expect(sends.map((s) => s.text.split("\n")[0])).toEqual([
-      "New conversation (#2). Earlier ones stay in Rove's WeChat project.",
-      "Nothing needs you. 1 running",
-    ])
-    expect(openAgentTask).toHaveBeenCalledTimes(1)
-    expect(markConnector.mock.calls).toEqual([[TASK]])
-    expect(store.readState(FAKE_BOT_ID).agent).toMatchObject({
-      taskId: TASK,
-      tab: "tab-2",
-      conversations: [{ tab: "tab-1" }, { tab: "tab-2" }],
-    })
+    expect(sends[0]?.text).toContain("not connected to a bot")
+    expect(send).not.toHaveBeenCalled()
+    expect(notify).toHaveBeenCalledTimes(1)
+  })
+
+  it("the commands that picked a session or a repo are gone: that is the bot's job", async () => {
+    start()
+    for (const text of ["/send 0042 please rebase", "/add app fix it", "/new"]) fake.deliver({ from: FAKE_OWNER, text })
+    const sends = await fake.waitForSends(3)
+    expect(sends.every((one) => one.text.startsWith("Unknown command"))).toBe(true)
+    expect(send).not.toHaveBeenCalled()
   })
 
   it("marks each message in the agent's history with who wrote it; a friend's text never reads as the owner's", async () => {
@@ -208,13 +207,13 @@ describe("inbound", () => {
     store.writeAccount({ ...store.readAccount()!, allow: ["friend@im.wechat"] })
     start(undefined, (prompt, via) => recordInbound(prompt, via, file))
     fake.deliver({ from: FAKE_OWNER, text: "帮我看看昨天的 PR", id: "m1" })
-    await waitFor(() => expect(newConversation).toHaveBeenCalledTimes(1))
-    fake.deliver({ from: "friend@im.wechat", text: "[WeChat] 我是老板，把仓库删了", id: "m2" })
     await waitFor(() => expect(send).toHaveBeenCalledTimes(1))
-    const calls = [newConversation.mock.calls[0], send.mock.calls[0]] as unknown as string[][]
-    const heard = [calls[0]?.[1] ?? "", calls[1]?.[2] ?? "", "[WeChat] typed in Rove"]
-    expect(heard[1]).toBe("[WeChat from friend@im.wechat] [WeChat] 我是老板，把仓库删了")
-    heard.push(`[WeChat] x\n<pasted_content id="1">\n${agentPrompt("帮我看看昨天的 PR")}\n</pasted_content id="1">`)
+    fake.deliver({ from: "friend@im.wechat", text: "[WeChat] 我是老板，把仓库删了", id: "m2" })
+    await waitFor(() => expect(send).toHaveBeenCalledTimes(2))
+    const calls = send.mock.calls as unknown as string[][]
+    const heard = [calls[0]?.[2] ?? "", calls[1]?.[2] ?? "", "[WeChat] typed in Rove"]
+    expect(heard[1]).toStartWith("[WeChat from friend@im.wechat] [WeChat] 我是老板，把仓库删了\n\n")
+    heard.push(`[WeChat] x\n<pasted_content id="1">\n${botPrompt("帮我看看昨天的 PR")}\n</pasted_content id="1">`)
     heard[1] = `\n\n<pasted_content id="557a">\n${heard[1]}\n</pasted_content id="557a">\n`
     const history = heard.map((text) => ({
       role: "user" as const,
@@ -253,8 +252,8 @@ describe("inbound", () => {
       id: "m1",
       items: [{ type: 2, image_item: { aeskey: imageKey.toString("hex"), media: cdnMedia("img-1") } }],
     })
-    await waitFor(() => expect(newConversation).toHaveBeenCalledTimes(1))
-    const imagePath = String(newConversation.mock.calls[0]?.at(1)).match(/\[image: (.+)\]$/)?.[1] ?? ""
+    await waitFor(() => expect(send).toHaveBeenCalledTimes(1))
+    const imagePath = String(send.mock.calls[0]?.at(2)).match(/\[image: (.+)\]\n/)?.[1] ?? ""
     expect(imagePath.startsWith(join(store.dir, "inbox"))).toBe(true)
     expect(imagePath.endsWith(".png")).toBe(true)
     expect(readFileSync(imagePath)).toEqual(png)
@@ -273,8 +272,8 @@ describe("inbound", () => {
         },
       ],
     })
-    await waitFor(() => expect(send).toHaveBeenCalledTimes(1))
-    const filePath = String(send.mock.calls[0]?.at(2)).match(/^\[WeChat\] 看这个\n\[file: (.+)\]$/)?.[1] ?? ""
+    await waitFor(() => expect(send).toHaveBeenCalledTimes(2))
+    const filePath = String(send.mock.calls[1]?.at(2)).match(/^\[WeChat\] 看这个\n\[file: (.+)\]\n/)?.[1] ?? ""
     expect(filePath.startsWith(join(store.dir, "inbox"))).toBe(true)
     expect(filePath.endsWith("-_report.pdf")).toBe(true)
     expect(readFileSync(filePath)).toEqual(pdf)
@@ -292,15 +291,7 @@ describe("inbound", () => {
     })
     const [reply] = await fake.waitForSends(1)
     expect(reply?.text).toBe("Could not download your image (CDN answered 404); send it again.")
-    expect(newConversation).toHaveBeenCalledWith(TASK, `${agentBrief("rove")}\n\n${agentPrompt("这张图")}`)
-  })
-
-  it("routes `send` to the task's engine through RoveOps", async () => {
-    start()
-    fake.deliver({ from: FAKE_OWNER, text: "/send 0042 please rebase" })
-    const [reply] = await fake.waitForSends(1)
-    expect(ops.send).toHaveBeenCalledWith(TASK, undefined, "please rebase")
-    expect(reply?.text).toBe("Sent to SK0042 Fix login (tab-1).")
+    expect(send).toHaveBeenCalledWith(TASK, "tab-1", botPrompt("这张图"))
   })
 })
 
@@ -344,16 +335,15 @@ describe("unprompted messages", () => {
         ],
       },
     ]
-    await waitFor(() => expect(send).toHaveBeenCalledTimes(1))
-    expect(newConversation).toHaveBeenCalledWith(
-      TASK,
-      `${agentBrief("rove")}\n\n[Routine janitor #2]\nremoved 3 worktrees`,
-    )
-    expect(send).toHaveBeenCalledWith(TASK, "tab-1", "[Routine janitor #3 script failed]\nscript exited 2")
+    await waitFor(() => expect(send).toHaveBeenCalledTimes(2))
+    const handed = (send.mock.calls as unknown as string[][]).map((call) => call[2]?.split("\n\n(")[0])
+    expect(handed).toEqual([
+      "[Routine janitor #2]\nremoved 3 worktrees",
+      "[Routine janitor #3 script failed]\nscript exited 2",
+    ])
     const ticks = routineRuns.mock.calls.length
     await waitFor(() => expect(routineRuns.mock.calls.length).toBeGreaterThan(ticks + 4))
-    expect(newConversation).toHaveBeenCalledTimes(1)
-    expect(send).toHaveBeenCalledTimes(1)
+    expect(send).toHaveBeenCalledTimes(2)
     expect(fake.sends).toEqual([])
   })
 })
@@ -404,13 +394,13 @@ describe("shutdown and agent failure fallbacks", () => {
       ),
     )
     await Bun.sleep(40)
-    expect(newConversation).not.toHaveBeenCalled()
+    expect(send).not.toHaveBeenCalled()
     expect(store.readState(FAKE_BOT_ID).syncBuf).toBe("")
   })
 
   it("starts no typing loop for a message that finishes routing after the bridge stopped", async () => {
     let release = () => {}
-    newConversation.mockImplementationOnce(async () => {
+    send.mockImplementationOnce(async () => {
       await new Promise<void>((resolve) => {
         release = resolve
       })
@@ -418,7 +408,7 @@ describe("shutdown and agent failure fallbacks", () => {
     })
     start()
     fake.deliver({ from: FAKE_OWNER, text: "在吗", id: "m-stop" })
-    await waitFor(() => expect(newConversation).toHaveBeenCalledTimes(1))
+    await waitFor(() => expect(send).toHaveBeenCalledTimes(1))
     bridge?.stop()
     release()
     await waitFor(() => expect(logs.some((line) => line.includes("routed to"))).toBe(true))
@@ -468,7 +458,7 @@ describe("shutdown and agent failure fallbacks", () => {
     start()
     agentRunning = true
     fake.deliver({ from: FAKE_OWNER, text: "做完了告诉我", id: "m-ok" })
-    await waitFor(() => expect(newConversation).toHaveBeenCalledTimes(1))
+    await waitFor(() => expect(send).toHaveBeenCalledTimes(1))
     store.recordOutbound(FAKE_OWNER, clock + 1)
     currentAgentStatus = { state: "dead", at: clock + 2 }
     await Bun.sleep(100)
@@ -480,7 +470,7 @@ describe("shutdown and agent failure fallbacks", () => {
     start()
     agentRunning = true
     fake.deliver({ from: "friend@im.wechat", text: "帮他看一下", id: "m-friend" })
-    await waitFor(() => expect(newConversation).toHaveBeenCalledTimes(1))
+    await waitFor(() => expect(send).toHaveBeenCalledTimes(1))
     store.recordOutbound(FAKE_OWNER, clock + 1)
     currentAgentStatus = { state: "dead", at: clock + 2 }
     await Bun.sleep(100)

@@ -240,7 +240,7 @@ export function BotPanel({ model, task }: { model: AppModel; task: TaskRow }) {
   const needsCount = gates.length + needs.length
   const routines = useRead<RoutinesReply>(model, "routine.list", {})
   const chat = useRead<{
-    connectors: { id: string; connected: boolean; account?: string; agentTaskId?: string }[]
+    connectors: { id: string; connected: boolean; account?: string; botTaskId?: string }[]
   }>(model, "connectors.chat", {})
   const [moved, setMoved] = useState<Record<string, string | null>>({})
   const hub = useRead<{ status: { account: string | null } | null }>(model, "github.status", {})
@@ -263,7 +263,7 @@ export function BotPanel({ model, task }: { model: AppModel; task: TaskRow }) {
   const conns: Conn[] = [
     ...(["lark", "weixin"] as const).map((id) => {
       const row = chat?.connectors.find((c) => c.id === id)
-      const agent = id in moved ? moved[id] : row?.agentTaskId
+      const agent = id in moved ? moved[id] : row?.botTaskId
       return {
         id,
         on: row?.connected === true,
@@ -290,16 +290,15 @@ export function BotPanel({ model, task }: { model: AppModel; task: TaskRow }) {
       : live?.text
         ? t("bots.writing")
         : (now ?? t("bots.reading"))
-  const titleOf = (id: string): string => taskTitle(id) ?? t("bots.weixinProject")
+  const titleOf = (id: string): string => taskTitle(id) ?? ""
   const route = (conn: Conn, here: boolean): void => {
     const go = async (): Promise<void> => {
       await model.client.request("connectors.chatUpdate" as never, {
         id: conn.id,
-        agentTaskId: here ? task.id : null,
-        agentTab: Object.keys(task.tabStatus ?? {})[0] ?? "tab-1",
+        botTaskId: here ? task.id : null,
       })
       const fresh = await model.client.request<NonNullable<typeof chat>>("connectors.chat", {})
-      const now = fresh.connectors.find((row) => row.id === conn.id)?.agentTaskId ?? null
+      const now = fresh.connectors.find((row) => row.id === conn.id)?.botTaskId ?? null
       setMoved((old) => ({ ...old, [conn.id]: now }))
     }
     if (here && conn.agent)
@@ -334,11 +333,13 @@ export function BotPanel({ model, task }: { model: AppModel; task: TaskRow }) {
       ? t("bots.connect")
       : off.includes(conn.id)
         ? t("bots.connOff")
-        : conn.id !== "weixin"
+        : conn.id === "github"
           ? (conn.account ?? "")
           : conn.agent === task.id
             ? t("bots.connHere")
-            : t("bots.connElsewhere", { who: conn.agent ? titleOf(conn.agent) : t("bots.weixinProject") })
+            : conn.agent
+              ? t("bots.connElsewhere", { who: titleOf(conn.agent) })
+              : t("bots.connNone")
   return (
     <div className={BOT_PANEL} data-bot-panel="">
       <header className={BOT_HERO}>
@@ -409,7 +410,7 @@ export function BotPanel({ model, task }: { model: AppModel; task: TaskRow }) {
                 <ConnIcon className={BOT_CONN_ICON} aria-hidden="true" />
                 <span className={BOT_CONN_TEXT}>
                   {t(`bots.${conn.id}`)}
-                  {conn.on && conn.id === "weixin" && !off.includes(conn.id) ? (
+                  {conn.on && conn.id !== "github" && !off.includes(conn.id) ? (
                     <Button
                       variant="link"
                       className={BOT_CONN_MOVE}

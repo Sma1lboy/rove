@@ -6,6 +6,7 @@ import { DEFAULT_TONE, type LarkConfig, type LarkStore } from "./store.ts"
 export interface ConnectOptions {
   readonly interactive: boolean
   readonly brand?: string
+  readonly bot?: string
   readonly say?: (line: string) => void
 }
 
@@ -39,6 +40,7 @@ export async function connectLark(
     owner = await authStatus()
   }
   const previous = store.readConfig()
+  const held = opts.bot ?? (previous ? previous.bot : null)
   const config: LarkConfig = {
     botOpenId: bot.openId,
     botName: bot.name,
@@ -47,6 +49,7 @@ export async function connectLark(
     allow: (previous?.allow ?? []).filter((id) => id !== owner.userOpenId),
     tone: previous?.tone ?? DEFAULT_TONE,
     savedAt: previous?.savedAt || new Date().toISOString(),
+    ...(held !== undefined ? { bot: held } : {}),
   }
   store.writeConfig(config)
   return { ok: true, config }

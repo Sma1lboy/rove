@@ -31,7 +31,7 @@ Open the **Bot** panel on the right of a bot session to inspect and edit its set
 **Turning a connector off in the Bot panel is an instruction, not a credential lock.** The connector and its credentials remain active on your machine for everything else.
 
 - Each connected Lark, WeChat, and GitHub card has a switch. Turning one off lists it in that bot's `AGENTS.md` and sends a silent notice to a running bot so it stops using that connector.
-- The **WeChat** card also shows where incoming WeChat messages currently go. Click that line to route WeChat messages to this bot, or click again to send them back.
+- The **WeChat** and **Lark** cards also show which bot answers that chat app: this bot, another bot, or none. Click that line to connect the chat app to this bot (it leaves the bot that had it), or click again to disconnect it. While no bot is connected, messages sent there are not handled and the sender is told so.
 
 ## Edit SOUL.md and MEMORY.md
 

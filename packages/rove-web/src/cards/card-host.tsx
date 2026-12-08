@@ -28,11 +28,11 @@ export function CardHostFor({ model, task, children }: { model: AppModel; task: 
     if (!bot) return
     let live = true
     void Promise.all([
-      requestRemembered<{ connectors: readonly { id: string; connected: boolean }[] }>(
+      requestRemembered<{ connectors: readonly { id: string; connected: boolean; botTaskId?: string }[] }>(
         model.client,
         "connectors.chat",
       ).then(
-        (reply) => reply.connectors.filter((row) => row.connected).map((row) => row.id),
+        (reply) => reply.connectors.filter((row) => row.connected && row.botTaskId === task.id).map((row) => row.id),
         () => [],
       ),
       requestRemembered<Probe>(model.client, "github.status", {}).then(
@@ -43,7 +43,7 @@ export function CardHostFor({ model, task, children }: { model: AppModel; task: 
     return () => {
       live = false
     }
-  }, [bot, model])
+  }, [bot, model, task.id])
   const host = useMemo<CardHost | null>(
     () =>
       bot

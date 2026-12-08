@@ -55,7 +55,7 @@ The bot only writes the data: a fenced block named after the card (`rove-chart`,
 
 A widget is the one card where the bot writes more than data: a short fragment made of Rove's own building blocks plus a little calculation. It runs in a sandboxed frame with no access to the page around it, your cookies, storage or any network; anything that is not one of the building blocks is dropped. The only thing it can do outside itself is offer text for its button, which Rove draws and which sends nothing until you press it.
 
-**Send** on a draft appears only when the connector the bot named (Lark, WeChat or GitHub) is connected and not turned off for that bot. Pressing it sends the bot a message in the chat, which you can read, asking it to send that version; the bot sends nothing before that message, and reports in the chat whether it went out.
+**Send** on a draft appears only when the connector the bot named is connected and not turned off for that bot; for Lark and WeChat, the chat app must also be connected to that bot. Pressing it sends the bot a message in the chat, which you can read, asking it to send that version; the bot sends nothing before that message, and reports in the chat whether it went out.
 
 A bot cannot read your location. When what you asked depends on where you are (something nearby, the weather, your time zone), it shows a location card and waits. **Allow** makes the page you are looking at read your position once, through the browser, and send it to the bot as a message from you that stays in the chat: latitude and longitude rounded to about 100 m, the accuracy, and your time zone. That message is everything the bot receives, and Rove stores the location nowhere else. **Don't allow**, a browser that refuses, or a page that is not on https (browsers only give a position to https pages and `localhost`) sends a message saying so, and the bot carries on without it. Every request asks again; there is no "always allow". Once you have replied, the card is closed. In a terminal, or when you talk to the bot through Lark or WeChat, the card cannot be pressed: you get one line saying to allow it in Rove's web page or app.
 
@@ -110,5 +110,5 @@ rove bot pause ID | resume ID
 
 ## See also
 
-- [WeChat](WEIXIN.md) and [Lark](LARK.md): route chat messages to a bot
+- [WeChat](WEIXIN.md) and [Lark](LARK.md): each chat app is one bot's way in
 - [Routines](ROUTINES.md): schedule prompts on a cron or event

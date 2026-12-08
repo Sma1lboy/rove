@@ -15,7 +15,7 @@ export interface ChatConnectorStatus {
   readonly since?: string
   readonly account?: string
   readonly owner?: string
-  readonly agentTaskId?: string
+  readonly bot?: string | null
   readonly allow?: readonly string[]
   readonly tone?: string
 }
@@ -23,7 +23,7 @@ export interface ChatConnectorStatus {
 export interface ChatConnectorSettings {
   readonly allow?: readonly string[]
   readonly tone?: string
-  readonly agent?: { readonly taskId: string; readonly tab?: string } | null
+  readonly bot?: string | null
 }
 
 export type ChatConnectOutcome = { readonly ok: true } | { readonly ok: false; readonly message: string }

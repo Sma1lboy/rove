@@ -58,3 +58,7 @@ export async function react(messageId: string, emoji: string): Promise<CliResult
     JSON.stringify({ reaction_type: { emoji_type: emoji } }),
   ])
 }
+
+export async function reply(messageId: string, text: string): Promise<CliResult> {
+  return await larkCli(["im", "+messages-reply", "--as", "bot", "--message-id", messageId, "--text", text])
+}

@@ -1,10 +1,10 @@
 # WeChat (微信)
 
-Check on Rove and send work from WeChat on your phone. Plain messages go to your WeChat agent; slash commands like `/status` are answered directly by Rove.
+Talk to one of your bots from WeChat on your phone. Plain messages go to the bot WeChat is connected to; slash commands like `/status` are answered directly by Rove.
 
-![Allowed WeChat DMs route plain messages to your WeChat agent and slash commands directly to Rove, while unknown senders are dropped](assets/automation/weixin-routing.svg)
+![Allowed WeChat DMs route plain messages to the bot WeChat is connected to and slash commands directly to Rove, while unknown senders are dropped](assets/automation/weixin-routing.svg)
 
-Rove never messages you unprompted. Every push message comes from your agent or a script calling `rove weixin send`.
+Rove never messages you unprompted. Every push message comes from your bot or a script calling `rove weixin send`.
 
 ## Requirements
 
@@ -25,31 +25,42 @@ rove weixin login
 
 A running daemon picks up the new binding within seconds without restarting. The account that scans becomes the **owner** and is the only sender Rove answers by default.
 
-The web client shows connection status under **Connectors → Chat**; binding and unbinding happen in the terminal.
+The web client shows connection status under **Connectors → Chat**; binding and unbinding happen in the terminal. A new binding is connected to no bot until you pick one (or pass `--bot`).
 
-## Your WeChat agent
+## The bot that answers
 
-Your first plain message creates a pinned session in `~/.rove/weixin/agent` running your default engine. Your messages arrive prefixed `[WeChat]`, and the agent replies using `rove weixin send`. A message from someone you allowed arrives prefixed `[WeChat from <id>]`, so the agent knows it is not you; its reply still goes to you.
+WeChat is one bot's way in. A plain message you send from WeChat goes to the bot WeChat is connected to, and that bot answers on WeChat. There is no separate WeChat session.
 
-In the web, desktop and phone chat of that session, each WeChat message is a bubble on the right with a small label above it: **WeChat** for yours, the sender's id and **WeChat** for anyone else's, in a grey bubble. What the agent sent back with `rove weixin send "<text>"` reads as its answer, marked **Sent to WeChat**. Rove records who wrote a message when it delivers it (`~/.rove/connectors/inbound.jsonl`); text inside a message cannot change the label. A message typed in Rove is not sent to WeChat.
+Connect WeChat to a bot in either place:
 
-Pictures, files, and videos are downloaded to `~/.rove/weixin/inbox/` and passed to the agent as file paths. Nothing automatically cleans `~/.rove/weixin/inbox/`.
+- In the web app, open the bot's panel and press the line under **WeChat**. Press it again to disconnect.
+- Under **Connectors → Chat**, pick the bot in **Answered by**.
+
+```bash
+rove weixin login --bot scout   # bind and connect in one step
+rove weixin bot                 # which bot answers
+rove weixin bot scout           # connect it to another bot (ids: rove api bots)
+rove weixin bot off             # leave it with no bot
+```
+
+WeChat is connected to one bot at a time. While it is connected to no bot, or the bot was deleted, a plain message is not handled: the sender gets a reply saying so, Rove shows a notice, and the WeChat card says no bot answers.
+
+Your messages reach the bot prefixed `[WeChat]`, followed by a line that tells it to answer with `rove weixin send`. A message from someone you allowed arrives prefixed `[WeChat from <id>]`, so the bot knows it is not you; its reply still goes to you.
+
+In the bot's chat in the web, desktop and phone, each WeChat message is a bubble on the right with a small label above it: **WeChat** for yours, the sender's id and **WeChat** for anyone else's, in a grey bubble. What the bot sent back with `rove weixin send "<text>"` reads as its answer, marked **Sent to WeChat**. Rove records who wrote a message when it delivers it (`~/.rove/connectors/inbound.jsonl`); text inside a message cannot change the label. A message typed in Rove is not sent to WeChat.
+
+Pictures, files, and videos are downloaded to `~/.rove/weixin/inbox/` and passed to the bot as file paths. Nothing automatically cleans `~/.rove/weixin/inbox/`.
 
 | Message | What happens |
 |---|---|
-| Plain text (no leading `/`) | Sends to live conversation; restarts dead engine |
-| `/new` or `/new <text>` | Starts a new engine tab in the WeChat session |
-| `/status`, `/gates`, `/send …` | Answered directly by Rove (see below) |
+| Plain text (no leading `/`) | Goes to the bot; a stopped bot is started again |
+| `/status`, `/gates`, `/answer …`, `/clear …` | Answered directly by Rove (see [commands](WEIXIN-COMMANDS.md)) |
 
-Point WeChat at an existing session instead of the default one:
+To start work in a repository or message another session, ask the bot. The `/send`, `/add` and `/new` commands are gone.
 
-```bash
-rove weixin agent                 # show current WeChat agent and tabs
-rove weixin agent 0042 [tab-2]    # bind to an existing session
-rove weixin agent off             # return to the default WeChat session
-```
+### Upgrading from the WeChat session
 
-In the web app, a bot's panel has the same switch on its WeChat card: on sends WeChat messages to that bot, off sends them back to the session that had them before.
+Before bots owned chat apps, WeChat had a session of its own (**WeChat** at the bottom of the sidebar). The first time the daemon starts after the upgrade, a WeChat that is already bound is connected to the built-in **Rove** bot, once. If you deleted the Rove bot, WeChat is left with no bot until you pick one. The old WeChat sessions are archived, not deleted: their conversations are still under archived sessions. A bot you connect afterwards is never changed back.
 
 ## Unbind
 
@@ -72,7 +83,7 @@ Files live under `~/.rove/weixin/` (or `$ROVE_HOME_DIR/.rove/weixin/`), director
 
 | File | Holds |
 |---|---|
-| `account.json` | Bot id, token, owner, allowed users |
+| `account.json` | Bot id, token, owner, allowed users, the Rove bot that answers |
 | `state.json` | Poll position, reply windows, refused senders |
 | `undelivered.jsonl` | Failed or out-of-window outbound messages |
 

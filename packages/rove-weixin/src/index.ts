@@ -10,12 +10,10 @@ const weixin: ChatConnectorModule = {
     const store = new WeixinStore()
     const account = store.readAccount()
     if (!account) return { connected: false }
-    const held = store.readState(account.accountId).agent
-    const agentTaskId = account.agent?.taskId ?? (held?.before ?? held)?.taskId
     return {
       connected: true,
       ...(account.savedAt ? { since: account.savedAt } : {}),
-      ...(agentTaskId ? { agentTaskId } : {}),
+      bot: account.bot ?? null,
       allow: account.allow,
     }
   },
@@ -24,11 +22,9 @@ const weixin: ChatConnectorModule = {
     const store = new WeixinStore()
     const account = store.readAccount()
     if (!account) throw new Error("WeChat is not connected")
-    const { agent, ...rest } = account
-    const to = settings.agent
     store.writeAccount({
-      ...rest,
-      ...(to === null ? {} : to ? { agent: to } : agent ? { agent } : {}),
+      ...account,
+      ...(settings.bot !== undefined ? { bot: settings.bot } : {}),
       ...(settings.allow ? { allow: [...new Set(settings.allow)] } : {}),
     })
   },
