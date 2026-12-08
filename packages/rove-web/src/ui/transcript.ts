@@ -114,14 +114,14 @@ export const MD_CELL =
 export const MD_RULE = "my-2 border-0 border-t border-line"
 
 export const CARD =
-  "@container m-0 mb-2 flex w-[32rem] max-w-full min-w-0 flex-col gap-2.5 rounded-md border-hairline border-line bg-inset p-3 font-sans last:mb-0"
+  "@container m-0 mb-2 flex w-full min-w-0 flex-col gap-2.5 rounded-md border-hairline border-line bg-inset p-3 font-sans last:mb-0"
 export const CARD_LIVE = `${CARD} motion-safe:animate-fade-in`
 export const CARD_HEAD = "flex min-h-7 min-w-0 items-start justify-between gap-2 @max-[22rem]:flex-col"
 export const CARD_TITLE = "m-0 line-clamp-2 min-w-0 flex-1 self-center text-title font-semibold @max-[22rem]:self-start"
 export const CARD_TITLE_PENDING =
   "my-2 h-3 w-32 flex-none self-center @max-[22rem]:self-start rounded-xs bg-hover motion-safe:animate-mark-pulse"
 export const CARD_UNIT = "ml-1.5 font-normal text-meta text-subtle"
-export const CARD_BODY = "h-56 min-w-0"
+export const CARD_BODY = "h-56 min-w-0 @min-[36rem]:h-72"
 export const CARD_NOTE = "m-0 mb-2 font-sans text-meta text-subtle last:mb-0"
 export const CHART_AXIS = "font-sans text-meta leading-none text-subtle tabular-nums whitespace-nowrap"
 export const CARD_TEXT = "m-0 text-body wrap-anywhere"
@@ -130,7 +130,8 @@ export const DIAGRAM_LIVE = `${DIAGRAM} *:motion-safe:animate-fade-in`
 const DIAGRAM_BOX_BASE = "min-w-0 rounded-sm border-hairline border-line px-3 py-2.5 text-center"
 export const DIAGRAM_BOX = `${DIAGRAM_BOX_BASE} bg-paper`
 export const DIAGRAM_BOX_FIRST = `${DIAGRAM_BOX_BASE} bg-accent-soft`
-export const DIAGRAM_GROUP = "grid min-w-0 grid-cols-2 gap-x-4 gap-y-3 py-1 @max-[22rem]:grid-cols-1"
+export const DIAGRAM_GROUP =
+  "grid min-w-0 grid-cols-2 gap-x-4 gap-y-3 py-1 @max-[22rem]:grid-cols-1 @min-[30rem]:grid-cols-3 @min-[40rem]:grid-cols-4"
 export const DIAGRAM_ITEM = "min-w-0"
 export const DIAGRAM_TITLE = "m-0 text-title font-semibold wrap-anywhere"
 export const DIAGRAM_TEXT = "m-0 mt-0.5 text-body text-subtle wrap-anywhere"
