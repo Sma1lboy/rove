@@ -133,7 +133,7 @@ describe("chat cards", () => {
     })
   })
 
-  test("a widget is a sandboxed frame from its first tag, and what the frame says back is capped", () => {
+  test("a widget is a sandboxed frame from its first tag, and what the frame says back is capped", async () => {
     const source =
       '<rove-title>Loan</rove-title>\n<rove-slider name="a" label="Amount" value="5" unit="$"></rove-slider>\n<rove-value name="m" label="Monthly"></rove-value>\n<script>rove.compute((v) => ({ m: v.a }))</script>'
     const out = html(`\`\`\`rove-widget\n${source}\n\`\`\``)
@@ -153,6 +153,8 @@ describe("chat cards", () => {
     expect(cardsAsText(`\`\`\`rove-widget\n${source}\n\`\`\``)).toBe(
       "**Loan**\n\n- Amount: 5 $\n- Monthly: (worked out in the Rove chat)",
     )
+    const frame = await Bun.file(new URL("../public/widget-frame.html", import.meta.url)).text()
+    expect(frame).toContain(`content="default-src 'none'; script-src 'unsafe-inline'; worker-src blob:;`)
     expect(widgetSaid({ rove: "other" })).toBeNull()
     expect(widgetSaid("x")).toBeNull()
     const said = widgetSaid({
