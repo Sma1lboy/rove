@@ -9,6 +9,7 @@ import {
   removeKimiHookBlock,
   renderKimiHookBlock,
 } from "@sma1lboy/rove-core/engine/kimi-local/hook-adapter.ts"
+import { LEGACY_PRE_RENAME_RUNTIME_NAME as OLD } from "@sma1lboy/rove-daemon/daemon/pre-rename-runtime"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 vi.mock("@sma1lboy/rove-core/lib/invocation.ts", () => ({
@@ -66,13 +67,47 @@ describe("mergeKimiHooks (pure TOML block merge)", () => {
     expect(mergeKimiHooks(installed, false, inv).trim()).toBe(user.trim())
   })
 
-  it("keeps the user's own [[hooks]] tables (only the marker block is owned)", () => {
+  it("keeps the user's own [[hooks]] tables (only Rove's own commands are owned)", () => {
     const user = '[[hooks]]\nevent = "Stop"\ncommand = "my-own-hook"\n'
     const installed = mergeKimiHooks(user, true, inv)
     expect(installed).toContain('command = "my-own-hook"')
     const removed = mergeKimiHooks(installed, false, inv)
     expect(removed).toContain('command = "my-own-hook"')
     expect(removed).not.toContain("# >>> rove hooks")
+  })
+})
+
+describe("mergeKimiHooks on a file another tool has rewritten", () => {
+  const inv = ["rove"] as const
+  const block = renderKimiHookBlock(inv)
+  const body = block.split("\n").slice(1, -1).join("\n")
+  const count = (text: string, needle: string) => text.split(needle).length - 1
+  const tables = count(block, "[[hooks]]")
+  const other = '[[hooks]]\nevent = "Stop"\ncommand = "my-own-hook"\n# <<< other tool'
+  const models = '[models."magpie/a"]\nprovider = "magpie"'
+
+  it.each([
+    [
+      "only end markers, fifteen copies",
+      `${models}\n\n${Array(15).fill(`${body}\n# <<< rove hooks`).join("\n\n")}\n\n${models}\n`,
+    ],
+    ["only the begin marker", `${models}\n\n# >>> rove hooks\n${body}\n${other}\n`],
+    ["no markers, tables moved apart", `${body.replace("\n\n", `\n\n${other}\n\n`)}\n${models}\n`],
+    [
+      "the pre-rename binary's tables",
+      `[[hooks]]\nevent = "Stop"\ncommand = "'${OLD}' 'hook' 'turn-complete' '--engine' 'kimi'"\n\n${other}\n`,
+    ],
+  ])("converges to one block: %s", (_name, damaged) => {
+    const once = mergeKimiHooks(damaged, true, inv)
+    expect(count(once, "[[hooks]]") - count(damaged, "my-own-hook")).toBe(tables)
+    expect(count(once, "# >>> rove hooks")).toBe(1)
+    expect(count(once, "# <<< rove hooks")).toBe(1)
+    expect(count(once, "my-own-hook")).toBe(count(damaged, "my-own-hook"))
+    expect(count(once, "# <<< other tool")).toBe(count(damaged, "# <<< other tool"))
+    expect(count(once, "[models.")).toBe(count(damaged, "[models."))
+    expect(once).not.toContain(OLD)
+    expect(once).not.toMatch(/\n\n\n/)
+    expect(mergeKimiHooks(once, true, inv)).toBe(once)
   })
 })
 

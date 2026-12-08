@@ -4,12 +4,14 @@ import { dirname, join } from "node:path"
 import type { EngineActivityDetail, EngineActivityKind } from "@sma1lboy/rove-core/engine/hook-events.ts"
 import { roveHookInvocation } from "@sma1lboy/rove-core/lib/invocation.ts"
 import { quoteShellArgv } from "@sma1lboy/rove-core/lib/shell-command.ts"
+import { parse as parseToml } from "smol-toml"
 import type { EngineHookAdapter, EngineSessionRef } from "../hook-adapter.ts"
 import {
   GATED_TOOL_VERBS,
   type HookEditOutcome,
   type HookEventSpec,
   hookCommandQuoting,
+  isRoveHook,
   roveHookArgs,
 } from "../json-hooks.ts"
 import { userHome, vendorConfigHome } from "../vendor-home.ts"
@@ -60,20 +62,39 @@ export function renderKimiHookBlock(
   return lines.join("\n")
 }
 
+const KIMI_HOOK_VERBS: readonly string[] = KIMI_HOOK_EVENT_MAP.map((spec) => spec.verb)
+
+function isRoveHookTable(body: readonly string[]): boolean {
+  try {
+    const doc = parseToml(["[[hooks]]", ...body].join("\n"))
+    return Array.isArray(doc.hooks) && isRoveHook(doc.hooks[0], KIMI_HOOK_VERBS)
+  } catch {
+    return false
+  }
+}
+
 export function removeKimiHookBlock(content: string): string {
   const lines = content.split("\n")
   const out: string[] = []
-  let inBlock = false
-  for (const line of lines) {
-    if (line.trim() === BLOCK_BEGIN) {
-      inBlock = true
-      if (out.length > 0 && out[out.length - 1] === "") out.pop()
+  let removed = false
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i] ?? ""
+    const trimmed = line.trim()
+    if (trimmed === BLOCK_BEGIN || trimmed === BLOCK_END) {
+      removed = true
       continue
     }
-    if (inBlock) {
-      if (line.trim() === BLOCK_END) inBlock = false
-      continue
+    if (trimmed === "[[hooks]]") {
+      let end = i + 1
+      while (end < lines.length && !/^\s*(\[|#|$)/.test(lines[end] ?? "")) end++
+      if (isRoveHookTable(lines.slice(i + 1, end))) {
+        removed = true
+        i = end - 1
+        continue
+      }
     }
+    if (removed && trimmed === "" && (out.length === 0 || out[out.length - 1] === "")) continue
+    removed = false
     out.push(line)
   }
   return out.join("\n")
