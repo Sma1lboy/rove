@@ -1,5 +1,6 @@
 import { SQUARE } from "./glass.ts"
 import { GROW as GROWS } from "./grow.ts"
+import { KICKER } from "./text.ts"
 
 export const NEW_SESSION =
   "flex min-h-0 min-w-0 flex-1 flex-col p-4 font-mono text-meta leading-[1.5] font-normal not-italic normal-nums"
@@ -70,17 +71,18 @@ export const popClass = (
   }`
 export const POP = popClass(false)
 
-export const MENU = "flex min-h-0 flex-col gap-1 overflow-x-hidden overflow-y-auto p-1.5 [outline:0]"
+export const MENU =
+  "flex min-h-0 flex-col gap-1 overflow-x-hidden overflow-y-auto p-1.5 [outline:0] w-narrow:px-3 w-narrow:pt-1 w-narrow:pb-1"
 export const WIDE_MENU = `${MENU} w-[52ch] max-w-full`
-export const MENU_NOTE = "max-w-[34ch] px-2 pb-1 text-meta text-muted"
+export const MENU_NOTE = "max-w-[34ch] px-2 pb-1 text-meta text-muted w-narrow:max-w-none"
 export const ROWS = "flex min-h-0 flex-col overflow-x-hidden overflow-y-auto"
 export const RULE = "mx-2 my-1 flex-none border-t border-t-line"
 export const MENU_INPUT =
   "w-full rounded-none border-0 [border-bottom:var(--hairline)_solid_var(--line-faint)] bg-transparent px-2 py-2 font-mono text-meta font-normal normal-nums text-ink focus-visible:outline-none"
-export const HEADING = "sticky top-0 z-1 m-0 bg-float px-2 pt-1.5 pb-0.5 text-left"
+export const HEADING = `sticky top-0 z-1 ${KICKER} bg-float px-2 pt-1.5 pb-0.5 text-left text-muted w-narrow:bg-surface w-narrow:pt-1 w-narrow:pb-1.5 w-narrow:text-body w-narrow:font-semibold w-narrow:text-ink`
 
 export const rowClass = (o: { readonly cursor: boolean; readonly dim?: boolean }): string =>
-  `flex w-full items-baseline gap-2 rounded-[calc(var(--radius)-6px)] px-2 py-1 text-left touch:py-2.5 disabled:cursor-default disabled:opacity-50 ${
+  `flex w-full items-baseline gap-2 rounded-[calc(var(--radius)-6px)] px-2 py-1 text-left transition-colors duration-120 motion-reduce:transition-none touch:py-2.5 w-narrow:min-h-11 w-narrow:items-center w-narrow:rounded-sm w-narrow:py-2 w-narrow:active:bg-hover disabled:cursor-default disabled:opacity-50 ${
     o.dim ? "text-subtle" : "text-ink"
   } ${o.cursor ? "bg-hover" : ""}`
 export const DIM = "ml-auto pl-3"
@@ -98,5 +100,5 @@ export const GROUP = "mx-2 mt-2 mb-0.5"
 export const HINT = "m-0 flex-none border-t-hairline border-t-line px-2 pt-1.5 pb-0.5"
 
 export const FIELD = "flex flex-col gap-0.5 px-2 py-0.5"
-export const BRANCHES = "min-w-[36ch]"
+export const BRANCHES = "min-w-[36ch] max-w-full w-narrow:min-w-0"
 export const LATER = "flex flex-wrap items-center justify-end gap-1.5 px-2 py-1.5"

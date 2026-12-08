@@ -3,7 +3,7 @@ import { Chevron } from "./chevron.tsx"
 import { RULE } from "./composer.ts"
 
 const BACK_ROW =
-  "group/back flex w-full min-w-0 items-center gap-1.5 rounded-[calc(var(--radius)-6px)] px-2 py-1 text-left font-medium text-ink touch:py-2.5 transition-[color,background-color,scale] duration-120 ease-out hover:bg-hover active:scale-97 active:bg-hover focus-visible:outline-1 focus-visible:outline-focus motion-reduce:transition-none motion-reduce:active:scale-none"
+  "group/back flex w-full min-w-0 items-center gap-1.5 rounded-[calc(var(--radius)-6px)] px-2 py-1 text-left font-medium text-ink touch:py-2.5 w-narrow:min-h-11 w-narrow:gap-2 w-narrow:rounded-sm w-narrow:py-2 w-narrow:font-sans w-narrow:text-body w-narrow:font-semibold transition-[color,background-color,scale] duration-120 ease-out hover:bg-hover active:scale-97 active:bg-hover focus-visible:outline-1 focus-visible:outline-focus motion-reduce:transition-none motion-reduce:active:scale-none"
 
 const BACK_CHEVRON =
   "rotate-90 -ml-0.75 text-muted group-hover/back:-translate-x-0.5 group-hover/back:text-ink motion-reduce:group-hover/back:translate-x-0"
