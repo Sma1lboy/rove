@@ -46,9 +46,14 @@ describe.skipIf(process.platform === "win32")("rove CLI shim on an engine sessio
     )
   })
 
-  test("a source checkout or compiled binary gets no shim", () => {
+  test("a source checkout runs its own entry with its flags, so the session's `rove` has the verbs its daemon has", () => {
+    const { entry, launcherDir } = fixture()
+    const line = roveCliShimExport([process.execPath, "--conditions=browser", entry])
+    expect(inSession(line, launcherDir, "rove api bots")).toBe('["run","api","bots"]\n')
+  })
+
+  test("a compiled binary gets no shim", () => {
     fixture()
-    expect(roveCliShimExport([process.execPath, "--conditions=browser", "/src/cli/rove.ts"])).toBe("")
     expect(roveCliShimExport(["/usr/local/bin/rove"])).toBe("")
   })
 })

@@ -86,7 +86,7 @@ export async function ensureBotSession(client: Pick<DaemonRpc, "request">, bot: 
   const engine = botEngine(bot)
   if (bot.engine !== engine) updateBot(bot.id, { engine })
   dropLegacyEngines()
-  installBotSkill(bot.id)
+  installBotSkill(bot.id, undefined, ROVE_PRODUCT_NAME)
   refreshBotRules(bot, ROVE_PRODUCT_NAME)
   const command = botCommand(engine)
   if (bot.taskId) {

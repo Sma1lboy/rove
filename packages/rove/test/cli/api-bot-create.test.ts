@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync, rmSync } from "node:fs"
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { invokeVerb } from "@sma1lboy/rove-api/cli/api-cmd.ts"
@@ -49,6 +49,67 @@ it("bot-create makes the bot, opens its session and sends the first message", as
   expect(sent[0]?.[0]).toBe("T-1")
   expect(sent[0]?.[1].startsWith(BOT_WAKE)).toBe(true)
   expect(await invokeVerb("bots", [], { client })).toMatchObject({ bots: [{ id: "butler", taskId: "T-1" }] })
+})
+
+it("one call gives the bot its whole SOUL.md, model and face, and the first message has it read what it is for", async () => {
+  const draft = join(home, "draft.md")
+  writeFileSync(draft, "# Who I am\n\nI am Scout. I sum up GitHub notifications each morning.\n")
+  const made = await invokeVerb(
+    "bot-create",
+    ["--name", "Scout", "--soul-file", draft, "--model", "opus", "--look", '{"hair":"bob","acc":["glasses"]}'],
+    { client },
+  )
+  expect(made).toMatchObject({ bot: { id: "scout" }, home: botHome("scout"), taskId: "T-1", greeted: true })
+  expect(readFileSync(join(botHome("scout"), "SOUL.md"), "utf8")).toContain("I sum up GitHub notifications")
+  expect(getBot("scout")).toMatchObject({ model: "opus", look: { hair: "bob", acc: ["glasses"] } })
+  expect(sent[0]?.[1]).toContain("SOUL.md already says what you are for")
+  await expect(
+    invokeVerb("bot-create", ["--name", "B", "--soul-file", draft, "--prompt", "x"], { client }),
+  ).rejects.toMatchObject({ code: "CONFLICTING_FLAGS" })
+  await expect(invokeVerb("bot-create", ["--name", "C", "--look", "{hair"], { client })).rejects.toMatchObject({
+    code: "BAD_BOT",
+  })
+})
+
+it("a bot makes another bot only with a gate the owner answered `create` in the app, once per gate", async () => {
+  createBot({ name: "Maker", cli: "rove" })
+  updateBot("maker", { taskId: "T-MAKER" })
+  botDeps.self = async () => ({ taskId: "T-MAKER" })
+  const gate = (id: string, option: string, by: string, taskId = "T-MAKER") => ({
+    id,
+    taskId,
+    status: "answered",
+    answer: { option, by },
+  })
+  const gated = {
+    request: async (name: string) =>
+      name === "gate.list"
+        ? {
+            gates: [
+              gate("g-1", "change", "bridge"),
+              gate("g-2", "create", "cli"),
+              gate("g-3", "create", "bridge"),
+              gate("g-4", "create", "bridge", "T-OTHER"),
+            ],
+          }
+        : name === "task.list"
+          ? { tasks: [] }
+          : name === "task.openDir"
+            ? { taskId: "T-2" }
+            : {},
+  } as unknown as DaemonRpc
+  const make = (name: string, ...more: string[]) =>
+    invokeVerb("bot-create", ["--name", name, ...more], { client: gated })
+  for (const flags of [[], ["--gate", "g-1"], ["--gate", "g-2"], ["--gate", "g-4"], ["--gate", "g-9"]])
+    await expect(make("Scout", ...flags)).rejects.toMatchObject({ code: "BOT_NEEDS_OWNER_OK" })
+  expect(getBot("scout")).toBeNull()
+  expect(await make("Scout", "--gate", "g-3")).toMatchObject({
+    bot: { id: "scout", madeBy: { bot: "maker", gate: "g-3" } },
+  })
+  await expect(make("Second", "--gate", "g-3")).rejects.toMatchObject({ code: "BOT_NEEDS_OWNER_OK" })
+
+  botDeps.self = async () => ({ taskId: "T-WORKER" })
+  expect(await make("Third")).toMatchObject({ bot: { id: "third" } })
 })
 
 it("--no-hello sends nothing, and a taken id is refused", async () => {

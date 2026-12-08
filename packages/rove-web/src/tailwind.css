@@ -604,6 +604,51 @@ button:focus-visible {
       translate: 0 0;
     }
   }
+  /* A row that arrives in a list opens its own height, so the rows under it slide down; then its tint fades. */
+  --animate-row-in: row-in 320ms var(--ease-snap) both;
+  --animate-row-out: row-out 200ms ease-in forwards;
+  --animate-row-new: row-new 2600ms ease-out both;
+  --animate-bot-land: bot-land 460ms cubic-bezier(0.16, 1, 0.3, 1) 140ms both;
+  @keyframes row-in {
+    from {
+      grid-template-rows: 0fr;
+      opacity: 0;
+      translate: -8px 0;
+    }
+    to {
+      grid-template-rows: 1fr;
+    }
+  }
+  @keyframes row-out {
+    from {
+      grid-template-rows: 1fr;
+    }
+    to {
+      grid-template-rows: 0fr;
+      opacity: 0;
+      translate: -8px 0;
+    }
+  }
+  @keyframes row-new {
+    0%,
+    45% {
+      background-color: var(--accent-soft);
+    }
+    100% {
+      background-color: transparent;
+    }
+  }
+  @keyframes bot-land {
+    from {
+      opacity: 0;
+      scale: 0.6;
+      rotate: -14deg;
+    }
+    65% {
+      scale: 1.06;
+      rotate: 2deg;
+    }
+  }
   --animate-mark-pulse: mark-pulse 1.6s ease-in-out infinite;
   @keyframes mark-pulse {
     50% {

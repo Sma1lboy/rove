@@ -47,7 +47,7 @@ export const RAIL_SEARCH_FIELD =
   "min-w-0 flex-1 border-none bg-transparent p-0 text-ink [font:inherit] outline-none placeholder:text-subtle"
 export const RAIL_EMPTY = "m-0 px-2 py-3 font-mono text-meta text-subtle"
 export const railBody = (sorting: boolean): string =>
-  `flex-1 overflow-y-auto px-1.5 pt-1 pb-3 narrow:px-2 narrow:pb-24 scrollbar-none ${sorting ? "[&>[data-row]]:[transition:transform_150ms_ease-out,scale_150ms_ease-out,opacity_150ms_ease-out] motion-reduce:[&>[data-row]]:transition-none [&>[data-row]]:[box-shadow:none]! [&>[data-row]:not([data-lifted])]:opacity-45" : ""}`
+  `flex-1 overflow-y-auto px-1.5 pt-1 pb-3 narrow:px-2 narrow:pb-24 scrollbar-none ${sorting ? "[&_[data-row]]:[transition:transform_150ms_ease-out,scale_150ms_ease-out,opacity_150ms_ease-out] motion-reduce:[&_[data-row]]:transition-none [&_[data-row]]:[box-shadow:none]! [&_[data-row]:not([data-lifted])]:opacity-45" : ""}`
 export const RAIL_CURSOR =
   "group-[:is(:focus-visible,:has(:focus-visible))]/rail:[box-shadow:inset_0_0_0_1px_var(--focus)]"
 

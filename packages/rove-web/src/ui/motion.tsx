@@ -1,4 +1,4 @@
-import type { ReactNode } from "react"
+import type { ReactNode, Ref } from "react"
 import { cn } from "./cn.ts"
 
 export const EASE_COLORS =
@@ -28,5 +28,20 @@ export function Swap({
     <span key={String(on)} className={cn("animate-blur-in motion-reduce:animate-none", className)}>
       {children}
     </span>
+  )
+}
+
+export const ARRIVE_OUT_MS = 200
+export const ARRIVE_OUT = "grid animate-row-out motion-reduce:hidden"
+
+export function Arrive({ fresh, ref, children }: { fresh: boolean; ref?: Ref<HTMLDivElement>; children: ReactNode }) {
+  return (
+    <div ref={ref} className={fresh ? "grid animate-row-in motion-reduce:animate-none" : "contents"}>
+      <div
+        className={fresh ? "min-h-0 overflow-hidden rounded-sm animate-row-new motion-reduce:animate-none" : "contents"}
+      >
+        {children}
+      </div>
+    </div>
   )
 }

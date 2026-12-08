@@ -21,10 +21,16 @@ Adding a bot in the web dialog uses Claude Code by default and requires `claude`
 From a shell, create a bot with any supported headless engine (`claude`, `codex`, or `antigravity`):
 
 ```bash
-rove bot create "Butler"
+rove bot create "Scout" --prompt "Each morning, tell me which of my pull requests need me."
 ```
 
-This creates `~/.rove/bots/butler/`, opens its pinned session, sends its greeting, and prints the session's task id. Pass `--no-hello` to skip the greeting and wait for your first message.
+That one command creates `~/.rove/bots/scout/`, writes the prompt into its `SOUL.md`, opens its pinned session, and sends its first message, so the bot appears in the sidebar and greets you. It prints the session's task id. Leave out `--prompt` and the bot asks what it is for. `--hello "…"` gives it a first thing to do, `--no-hello` sends nothing and waits for your first message, and `--soul-file PATH` supplies the whole `SOUL.md` when you have written one.
+
+## Ask a bot to make a bot
+
+In any bot's chat, say what you want: "make me a bot that sums up my GitHub notifications every morning". The bot asks what it still needs to know, writes the new bot's `SOUL.md` as a draft, opens the draft beside the chat, and asks you to approve it with a card. When you choose **Create it**, it creates the bot, which appears in the Bots list and says hello in its own chat.
+
+A bot cannot create another bot without that approval. Rove refuses the command unless it names a question the bot asked that you answered **Create it** in Rove, and each approval makes one bot. The new bot gets the same engine, model, and permission defaults as one you create yourself.
 
 Talk to a bot from its Chat tab or from a shell:
 
@@ -49,7 +55,8 @@ rove bot install https://example.com/scout.json
 ## Commands
 
 ```bash
-rove bot create NAME [--id ID] [--engine ENGINE] [--no-hello] [--json]
+rove bot create NAME [--prompt TEXT | --soul-file PATH] [--hello TEXT] [--id ID]
+                     [--engine ENGINE] [--model MODEL] [--look JSON] [--no-hello] [--json]
 rove bot install URL|PATH [--id ID] [--engine ENGINE] [--no-hello] [--json]
 rove bot list [--json]
 rove bot show ID [--json]
@@ -60,7 +67,7 @@ rove bot pause ID | resume ID
 - `NAME` accepts any language. `ID` defaults to a lowercase ASCII slug of `NAME` (or `bot-<hex>` when `NAME` has no ASCII letters).
 - `open` prints the bot's task id and recreates the pinned session if it was deleted.
 - `pause` marks the bot paused in `list`; messages you send directly still go through.
-- Agents and scripts can use `rove api bot-create` (`--name`, `--from`, `--template rove`, `--prompt`, `--hello`, `--no-hello`, `--engine`) and `rove api bots`.
+- Agents and scripts can use `rove api bot-create` (`--name`, `--from`, `--template rove`, `--prompt`, `--soul-file`, `--hello`, `--no-hello`, `--engine`, `--model`, `--look`, `--gate`) and `rove api bots`.
 
 ## In this section
 

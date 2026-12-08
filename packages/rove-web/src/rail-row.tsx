@@ -7,7 +7,7 @@ import type { MouseEvent, ReactNode } from "react"
 import { memo } from "react"
 import type { RowStatus, TabRow, TaskRow } from "rove-bridge/protocol"
 import { BotAvatar } from "./bot-avatar.tsx"
-import { botAction, isBot } from "./bots.ts"
+import { botAction, freshBots, isBot } from "./bots.ts"
 import { t, useLocale } from "./i18n/index.ts"
 import { CloudMark } from "./machines-view.tsx"
 import { PrChip } from "./pr-chip.tsx"
@@ -21,6 +21,7 @@ import { useRowTip } from "./row-tip.tsx"
 import { RowTokens } from "./row-tokens.tsx"
 import { StartsChip } from "./starts-chip.tsx"
 import { useStatusMarkStyle } from "./status-mark.ts"
+import { useSelector } from "./store.ts"
 import { useMode } from "./task-colors.ts"
 import { todoCount } from "./task-todos.ts"
 import { engineColorForPack } from "./theme-package/apply.ts"
@@ -28,7 +29,7 @@ import { ThemeSlot } from "./theme-package/declarative.tsx"
 import { useActiveThemePackage } from "./theme-package/runtime.ts"
 import { ownWorktree } from "./theme-package/slot-extras.ts"
 import { tc } from "./tui-copy.ts"
-import { BOT_AVATAR_ROW, BOT_ROW, BOT_ROW_SUB, BOT_ROW_TEXT } from "./ui/bot.ts"
+import { BOT_AVATAR_LAND, BOT_AVATAR_ROW, BOT_ROW, BOT_ROW_SUB, BOT_ROW_TEXT } from "./ui/bot.ts"
 import { Chevron } from "./ui/chevron.tsx"
 import { EngineIcon, type EngineIconData } from "./ui/engine-icon.tsx"
 import { Mark } from "./ui/glyph.tsx"
@@ -199,6 +200,7 @@ function RailRowInner(props: RailRowProps) {
   const byEngine = markStyle === "engine" && !noAgent
   const status = row.fold?.collapsed ? props.rollup : task.rowStatus
   const bot = isBot(task)
+  const fresh = useSelector(freshBots, (ids) => ids.has(task.id))
   const title = (
     <span className={`${ROW_TITLE_RAIL} ${props.stale ? "text-subtle" : ""} ${running ? ROW_TITLE_RUNNING : ""}`}>
       {row.attempt ?? task.label}
@@ -229,7 +231,13 @@ function RailRowInner(props: RailRowProps) {
           ))}
         </span>
       )}
-      {bot && <BotAvatar task={task} action={action} className={BOT_AVATAR_ROW} />}
+      {bot && (
+        <BotAvatar
+          task={task}
+          action={action}
+          className={fresh ? `${BOT_AVATAR_ROW} ${BOT_AVATAR_LAND}` : BOT_AVATAR_ROW}
+        />
+      )}
       {!bot && markStyle !== "dots" && (
         <EngineIcon
           icon={props.engineIcon}

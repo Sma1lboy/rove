@@ -585,6 +585,9 @@
       },
       "B-MOMO": {
         "images": {}
+      },
+      "*": {
+        "images": {}
       }
     },
     "bots.engines": {

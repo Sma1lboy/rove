@@ -1,16 +1,31 @@
 import { readFileSync } from "node:fs"
 import { resolve } from "node:path"
+import { MAKE_BOT_OK, MAKE_BOT_SKILL } from "@sma1lboy/rove-core/bots/make-bot-skill.ts"
 import { DEFAULT_BOT_ENGINE, ensureBotSession } from "@sma1lboy/rove-core/bots/session.ts"
-import { ROVE_BOT, botHome, createBot, getBot, listBots, roveBotPrompt } from "@sma1lboy/rove-core/bots/store.ts"
+import {
+  type BotMaker,
+  ROVE_BOT,
+  botHome,
+  botLook,
+  createBot,
+  getBot,
+  listBots,
+  roveBotPrompt,
+  updateBot,
+} from "@sma1lboy/rove-core/bots/store.ts"
 import { findClaudeBinary } from "@sma1lboy/rove-core/engine/claude-code-local/binary.ts"
 import { engineEntry } from "@sma1lboy/rove-core/engine/registry.ts"
 import { ROVE_PRODUCT_NAME } from "@sma1lboy/rove-core/product.ts"
+import type { Gate } from "@sma1lboy/rove-daemon/daemon/contracts"
+import { ownSession } from "./dispatcher.ts"
 import { daemonOf } from "./handler-helpers.ts"
 import { ApiError, type VerbContext, type VerbSpec, helpStep } from "./types.ts"
 
 export const BOT_WAKE = "[wake] "
 const WAKE =
   "You were just created. Greet me in one short sentence. Then ask me, with your tool for asking me a question (AskUserQuestion or request_user_input), what I most want your help with: four choices that fit a personal agent on a developer's machine. Write my answer into SOUL.md under a heading “What I am for”, then say in one line what you will do for me."
+const WAKE_BRIEFED =
+  "You were just created, and SOUL.md already says what you are for. Read it. Greet me in one short sentence, say in one or two lines what you will do for me, and ask me only for what you still need before you can start."
 const WAKE_ROVE =
   "You were just created. Greet me in one short sentence, then name three things I can ask you right now."
 
@@ -26,6 +41,8 @@ export const botDeps = {
     return res.text()
   },
   claude: (): Promise<string> => findClaudeBinary(),
+  self: (ctx: VerbContext): Promise<{ taskId: string } | null> =>
+    ctx.caller.cli ? ownSession(daemonOf(ctx)).catch(() => null) : Promise.resolve(null),
   async send(ctx: VerbContext, taskId: string, prompt: string): Promise<void> {
     const { runVerb } = await import("./invoke.ts")
     await runVerb(
@@ -62,6 +79,55 @@ async function botPackage(src: string): Promise<BotPackage> {
   return { name, ...(id ? { id } : {}), ...(prompt ? { prompt } : {}) }
 }
 
+async function ownerOk(ctx: VerbContext): Promise<BotMaker | undefined> {
+  const self = await botDeps.self(ctx)
+  const maker = self && listBots().find((bot) => bot.taskId === self.taskId)
+  if (!self || !maker) return undefined
+  const refuse = (why: string) =>
+    new ApiError(`a bot makes another bot only after the owner approved it: ${why}`, "BOT_NEEDS_OWNER_OK", {
+      hint: `follow the ${MAKE_BOT_SKILL} skill in your home: show the owner the draft, raise a gate with the option \`${MAKE_BOT_OK}\`, wait for their answer, then pass --gate g-N`,
+    })
+  const id = ctx.args.str("gate")
+  if (!id) throw refuse("pass --gate g-N")
+  const { gates } = await daemonOf(ctx).request<{ gates: Gate[] }>("gate.list", {
+    taskId: self.taskId,
+    status: "answered",
+  })
+  const gate = gates.find((g) => g.id === id && g.taskId === self.taskId)
+  if (!gate) throw refuse(`${id} is not an answered gate of yours`)
+  if (gate.answer?.option !== MAKE_BOT_OK) throw refuse(`the owner did not answer ${id} with \`${MAKE_BOT_OK}\``)
+  if (gate.answer.by === "cli") throw refuse(`${id} was answered from a shell, not by the owner in Rove`)
+  if (listBots().some((bot) => bot.madeBy?.gate === id && bot.madeBy.bot === maker.id))
+    throw refuse(`${id} already made a bot; ask again for another`)
+  return { bot: maker.id, gate: id }
+}
+
+function soulFile(ctx: VerbContext): string | undefined {
+  const path = ctx.args.path("soul-file")
+  if (path === undefined) return undefined
+  if (ctx.args.str("prompt") !== undefined)
+    throw new ApiError("pass --prompt or --soul-file, not both", "CONFLICTING_FLAGS", helpStep("bot-create"))
+  let text: string
+  try {
+    text = readFileSync(path, "utf8")
+  } catch (err) {
+    throw new ApiError(`cannot read --soul-file ${path}: ${err instanceof Error ? err.message : err}`, "BAD_BOT")
+  }
+  if (!text.trim() || text.length > PROMPT_MAX)
+    throw new ApiError(`--soul-file must hold 1 to ${PROMPT_MAX} characters`, "BAD_BOT")
+  return text
+}
+
+function lookFlag(ctx: VerbContext): ReturnType<typeof botLook> | undefined {
+  const raw = ctx.args.str("look")
+  if (raw === undefined) return undefined
+  try {
+    return botLook(JSON.parse(raw))
+  } catch (err) {
+    throw new ApiError(`--look: ${err instanceof Error ? err.message : err}`, "BAD_BOT", helpStep("bot-create"))
+  }
+}
+
 async function botCreate(ctx: VerbContext): Promise<unknown> {
   const { args } = ctx
   const rove = args.str("template") === ROVE_BOT
@@ -82,7 +148,11 @@ async function botCreate(ctx: VerbContext): Promise<unknown> {
         "ENGINE_NOT_INSTALLED",
       )
     })
-  const base = { engine, cli: ROVE_PRODUCT_NAME }
+  const soul = soulFile(ctx)
+  const look = lookFlag(ctx)
+  const model = args.str("model")?.trim()
+  const madeBy = await ownerOk(ctx)
+  const base = { engine, cli: ROVE_PRODUCT_NAME, ...(madeBy ? { madeBy } : {}) }
   const old = rove ? getBot(ROVE_BOT) : null
   let bot = old
   try {
@@ -92,14 +162,18 @@ async function botCreate(ctx: VerbContext): Promise<unknown> {
           ...base,
           name: name as string,
           id: args.str("id") ?? pkg?.id,
-          prompt: args.str("prompt") ?? pkg?.prompt,
+          ...(soul ? { soul } : { prompt: args.str("prompt") ?? pkg?.prompt }),
+          ...(look ? { look } : {}),
         })
   } catch (err) {
     throw new ApiError(err instanceof Error ? err.message : String(err), "BAD_BOT")
   }
+  if (bot && !old && model) bot = updateBot(bot.id, { model })
   const taskId = await ensureBotSession(daemonOf(ctx), bot)
   const hello =
-    args.bool("no-hello") || old ? undefined : (args.str("hello") ?? `${BOT_WAKE}${rove ? WAKE_ROVE : WAKE}`)
+    args.bool("no-hello") || old
+      ? undefined
+      : (args.str("hello") ?? `${BOT_WAKE}${rove ? WAKE_ROVE : soul ? WAKE_BRIEFED : WAKE}`)
   let greeted = false
   let greetError: string | undefined
   if (hello)
@@ -119,7 +193,7 @@ export const BOT_VERBS: readonly VerbSpec[] = [
     name: "bot-create",
     group: "create",
     summary:
-      "Make a bot (a standing personal agent with a home under ~/.rove/bots/<id>/), open its pinned session and send it its first message, so it greets the owner without a separate `send`. Returns { bot, home, taskId, created, greeted }; talk to it afterwards with `send --task-id <taskId>`. `--from` installs a bot package: a JSON file `{ name, id?, prompt? }` at an https address or a local path, whose `prompt` becomes the bot's SOUL.md, so read what it says before installing one you did not write. `greeted: false` with `greetError` means the bot and its session exist but the first message did not go out. BAD_BOT: empty name, bad id, or an id that is taken. BAD_BOT_PACKAGE: the package could not be read or is not the shape above. ENGINE_NOT_INSTALLED: the default headless engine needs Claude Code.",
+      "Make a bot (a standing personal agent with a home under ~/.rove/bots/<id>/), open its pinned session and send it its first message, so it greets the owner without a separate `send`: one call, and it is in the sidebar and working. `bot-create --name Scout --prompt \"Each morning, tell me which of my pull requests need me.\"` is the whole thing; --hello gives it a first thing to do, --engine/--model/--look the rest. Returns { bot, home, taskId, created, greeted }; talk to it afterwards with `send --task-id <taskId>`. `--from` installs a bot package: a JSON file `{ name, id?, prompt? }` at an https address or a local path, whose `prompt` becomes the bot's SOUL.md, so read what it says before installing one you did not write. `greeted: false` with `greetError` means the bot and its session exist but the first message did not go out. A bot calling this from its own session needs the owner's approval first: `--gate g-N` names a gate it raised that the owner answered `create` in the app, and each gate makes one bot (BOT_NEEDS_OWNER_OK otherwise; the make-bot skill in a bot's home is the whole flow). BAD_BOT: empty name, bad id, an id that is taken, or a --soul-file that cannot be read. BAD_BOT_PACKAGE: the package could not be read or is not the shape above. ENGINE_NOT_INSTALLED: the default headless engine needs Claude Code.",
     flags: [
       {
         name: "name",
@@ -140,10 +214,37 @@ export const BOT_VERBS: readonly VerbSpec[] = [
         description: "Engine id from `engine-list` that can run headless (claude, codex). Default: claude.",
       },
       {
+        name: "model",
+        type: "string",
+        placeholder: "MODEL",
+        description: "The model the bot runs on, as the engine names it. Default: the engine's own default.",
+      },
+      {
+        name: "look",
+        type: "string",
+        placeholder: "JSON",
+        description:
+          'Its face in the sidebar: `{"hair":"bob","color":"#7a5ad6","acc":["glasses"]}`, every key optional. Default: a built-in face.',
+      },
+      {
         name: "prompt",
         type: "string",
         placeholder: "TEXT",
-        description: "What the bot is for; written into its SOUL.md.",
+        description: "What the bot is for; written into its SOUL.md under “What I am for”.",
+      },
+      {
+        name: "soul-file",
+        type: "string",
+        placeholder: "PATH",
+        description:
+          "The bot's whole SOUL.md, from a file you wrote (who it is, what it is for, how it talks, what it never does), in place of --prompt. The first message then has the bot read it and say what it will do, instead of asking what it is for.",
+      },
+      {
+        name: "gate",
+        type: "string",
+        placeholder: "g-N",
+        description:
+          "From a bot's own session only: the gate the owner answered `create`. Not needed from a shell or a non-bot session.",
       },
       {
         name: "from",

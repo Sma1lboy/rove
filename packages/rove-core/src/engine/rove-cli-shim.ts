@@ -8,11 +8,11 @@ export function roveCliShimDir(): string {
   return join(roveStateDir(), "bin")
 }
 
-export function roveCliShimScript(dir: string, bun: string, entry: string): string {
-  const [b, e, d] = [bun, entry, dir].map((v) => quoteShellArg(v))
+export function roveCliShimScript(dir: string, argv: readonly string[]): string {
+  const [b, e, d] = [argv[0] ?? "", argv.at(-1) ?? "", dir].map((v) => quoteShellArg(v))
   return [
     "#!/bin/sh",
-    `if [ -x ${b} ] && [ -f ${e} ]; then exec ${b} ${e} "$@"; fi`,
+    `if [ -x ${b} ] && [ -f ${e} ]; then exec ${argv.map((v) => quoteShellArg(v)).join(" ")} "$@"; fi`,
     `PATH=$(printf '%s' ":$PATH:" | awk -v d=${d} 'BEGIN{RS=":";ORS=":"} $0!="" && $0!=d')`,
     'PATH="${PATH%:}"',
     "export PATH",
@@ -21,9 +21,9 @@ export function roveCliShimScript(dir: string, bun: string, entry: string): stri
   ].join("\n")
 }
 
-export function ensureRoveCliShim(dir: string, bun: string, entry: string): string {
+export function ensureRoveCliShim(dir: string, argv: readonly string[]): string {
   const path = join(dir, "rove")
-  const script = roveCliShimScript(dir, bun, entry)
+  const script = roveCliShimScript(dir, argv)
   try {
     if (readFileSync(path, "utf8") === script) return dir
   } catch {}
@@ -34,10 +34,9 @@ export function ensureRoveCliShim(dir: string, bun: string, entry: string): stri
 }
 
 export function roveCliShimExport(invocation: readonly string[] = roveCliInvocation({ sameInstall: true })): string {
-  const [bun, entry] = invocation
-  if (process.platform === "win32" || invocation.length !== 2 || !bun || !entry?.endsWith("-run.js")) return ""
+  if (process.platform === "win32" || invocation.length < 2 || !/\.[jt]s$/.test(invocation.at(-1) ?? "")) return ""
   try {
-    return ` PATH=${quoteShellArg(ensureRoveCliShim(roveCliShimDir(), bun, entry))}:"$PATH"`
+    return ` PATH=${quoteShellArg(ensureRoveCliShim(roveCliShimDir(), invocation))}:"$PATH"`
   } catch {
     return ""
   }

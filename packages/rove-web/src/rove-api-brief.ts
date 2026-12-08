@@ -34,6 +34,9 @@ function key(verb: string, has: (name: string) => boolean, get: (name: string) =
       return "list"
     case "update":
       return has("progress") ? "progress" : has("title") ? "rename" : null
+    case "bot-create":
+      return has("name") ? "botCreate" : null
+    case "bots":
     case "delete":
     case "archive":
     case "land":
@@ -52,7 +55,7 @@ function key(verb: string, has: (name: string) => boolean, get: (name: string) =
 export function roveApiBrief(
   input: unknown,
   titleOf: (taskId: string) => string | undefined,
-): { summary: string; full?: string } | null {
+): { summary: string; full?: string; bot?: { name: string; id?: string } } | null {
   const command = (input as { command?: unknown } | null)?.command
   if (typeof command !== "string") return null
   const verb = command.match(CALL)?.[1]
@@ -71,9 +74,14 @@ export function roveApiBrief(
     repo: get("repo") ? base(get("repo") as string) : "",
     count: get("count") ?? "",
     progress: get("progress") ?? "",
+    name: get("name") ?? "",
   }
   const text = get("prompt") ?? (verb === "send" || verb === "add" ? heredoc(command) : undefined)
-  return { summary: t(`rove.${which}`, vars), ...(text ? { full: text.replace(/\\n/g, "\n") } : {}) }
+  return {
+    summary: t(`rove.${which}`, vars),
+    ...(text ? { full: text.replace(/\\n/g, "\n") } : {}),
+    ...(which === "botCreate" ? { bot: { name: vars.name, ...(get("id") ? { id: get("id") } : {}) } } : {}),
+  }
 }
 
 const OWN_FILE = /[\\/]bots[\\/][^\\/]+[\\/](SOUL|MEMORY)\.md$/

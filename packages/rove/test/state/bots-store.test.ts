@@ -5,6 +5,7 @@ import {
   botHome,
   createBot,
   getBot,
+  installBotSkill,
   listBots,
   readBotFile,
   refreshBotRules,
@@ -50,6 +51,33 @@ describe("bot store", () => {
     refreshBotRules(bot, "rove", h)
     expect(readFileSync(path, "utf8")).toBe(fresh)
     expect(readFileSync(`${path}.prev`, "utf8")).toBe("old rules")
+  })
+
+  it("puts the make-bot skill in every bot's home, points AGENTS.md at it, and rewrites both for an old bot", () => {
+    const h = home()
+    const bot = createBot({ name: "Butler" }, h)
+    const dir = botHome(bot.id, h)
+    const skill = join(dir, ".claude", "skills", "make-bot", "SKILL.md")
+    const text = readFileSync(skill, "utf8")
+    expect(text).toMatch(/^---\nname: make-bot\ndescription: /)
+    expect(text).toContain("rove api bot-create --name")
+    expect(text).toContain("--gate g-N")
+    expect(readFileSync(join(dir, ".agents", "skills", "make-bot", "SKILL.md"), "utf8")).toBe(text)
+    expect(readFileSync(join(dir, "AGENTS.md"), "utf8")).toContain(".claude/skills/make-bot/SKILL.md")
+
+    writeFileSync(skill, "old skill")
+    writeFileSync(join(dir, "AGENTS.md"), "rules from before bots could make bots")
+    installBotSkill(bot.id, h)
+    refreshBotRules(bot, "rove", h)
+    expect(readFileSync(skill, "utf8")).toBe(text)
+    expect(readFileSync(join(dir, "AGENTS.md"), "utf8")).toContain("make-bot")
+  })
+
+  it("writes a whole SOUL.md when one is given, and remembers which bot and gate made it", () => {
+    const h = home()
+    const bot = createBot({ name: "Scout", soul: "# Who I am\n\nI am Scout.", madeBy: { bot: "rove", gate: "g-3" } }, h)
+    expect(readBotFile(bot.id, "SOUL.md", h)).toBe("# Who I am\n\nI am Scout.\n")
+    expect(getBot(bot.id, h)?.madeBy).toEqual({ bot: "rove", gate: "g-3" })
   })
 
   it("gives a name with no ASCII letters a generated id, and refuses a taken one", () => {

@@ -173,3 +173,32 @@ export function openAsks(bot: TaskRow, tasks: readonly TaskRow[], gates: readonl
   const ids = new Set([bot.id, ...botFamily(bot, tasks).map((row) => row.id)])
   return (gates ?? []).filter((gate) => gate.status === "open" && ids.has(gate.taskId))
 }
+
+const BOT_NEW_MS = 2600
+export const freshBots = createStore<ReadonlySet<string>>(new Set())
+const liveBot = (task: TaskRow): boolean => isBot(task) && !task.archived
+export const botGone = (model: AppModel, taskId: string): boolean =>
+  !(model.tasks.get()?.tasks ?? []).some((task) => task.id === taskId && liveBot(task))
+
+const watched = new WeakSet<AppModel>()
+
+export function watchNewBots(model: AppModel): void {
+  if (watched.has(model)) return
+  watched.add(model)
+  let known: Set<string> | null = null
+  const read = () => {
+    const payload = model.tasks.get()
+    if (!payload) return
+    const now = new Set(payload.tasks.filter(liveBot).map((task) => task.id))
+    const arrived = known ? [...now].filter((id) => !known?.has(id)) : []
+    known = now
+    if (arrived.length === 0) return
+    freshBots.set(new Set([...freshBots.get(), ...arrived]))
+    window.setTimeout(
+      () => freshBots.set(new Set([...freshBots.get()].filter((id) => !arrived.includes(id)))),
+      BOT_NEW_MS,
+    )
+  }
+  read()
+  model.tasks.subscribe(read)
+}

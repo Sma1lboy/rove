@@ -70,6 +70,10 @@ class DemoSocket {
   onclose: ((ev: Event) => void) | null = null
 
   constructor() {
+    Reflect.set(globalThis, "__roveDemo", {
+      answer,
+      push: (event: string, data: Json) => this.onmessage?.({ data: JSON.stringify({ event, data }) }),
+    })
     queueMicrotask(() => {
       this.readyState = 1
       this.onopen?.(new Event("open"))
