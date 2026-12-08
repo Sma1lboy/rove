@@ -19,6 +19,8 @@ import {
   QUOTA_GROUP,
   QUOTA_GROUP_HEAD,
   QUOTA_LIVE,
+  QUOTA_POP_BODY,
+  QUOTA_POP_FOOT,
   QUOTA_RESET,
   QUOTA_TAG,
   QUOTA_WINDOW,
@@ -74,6 +76,7 @@ export function QuotaAccounts({
         const tags = [
           account.plan ?? "",
           account.label ? t(`usage.source.${account.source}`) : "",
+          ...account.also.map((source) => t(`usage.source.${source}`)),
           account.stale ? t("usage.stale") : "",
         ]
           .filter(Boolean)
@@ -211,16 +214,21 @@ export function UsageChips({
             aria-label={t("usage.quota")}
             inert={!open || undefined}
           >
-            <QuotaAccounts usage={rows} now={now} show={show} />
-            <Button
-              variant="link"
-              onClick={() => {
-                setPhase(leave)
-                openUsage()
-              }}
-            >
-              {t("usage.open")}
-            </Button>
+            <div className={QUOTA_POP_BODY}>
+              <QuotaAccounts usage={rows} now={now} show={show} />
+            </div>
+            <div className={QUOTA_POP_FOOT}>
+              <Button
+                variant="action"
+                className="w-full"
+                onClick={() => {
+                  setPhase(leave)
+                  openUsage()
+                }}
+              >
+                {t("usage.open")}
+              </Button>
+            </div>
           </section>,
           document.body,
         )}

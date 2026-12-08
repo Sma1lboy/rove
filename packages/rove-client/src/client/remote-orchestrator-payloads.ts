@@ -194,10 +194,21 @@ function parseQuotaAccounts(raw: unknown): EngineQuotaAccount[] {
     const windows = parseQuotaWindows(a?.windows)
     const source = QUOTA_SOURCES.find((s) => s === a?.source)
     if (!windows || !source || typeof a?.id !== "string" || typeof a.label !== "string") return []
+    const also = Array.isArray(a.also)
+      ? [
+          ...new Set(
+            a.also.flatMap((item) => {
+              const found = QUOTA_SOURCES.find((s) => s === item)
+              return found && found !== source ? [found] : []
+            }),
+          ),
+        ]
+      : []
     return {
       id: a.id,
       label: a.label,
       source,
+      ...(also.length > 0 ? { also } : {}),
       ...(typeof a.plan === "string" ? { plan: a.plan } : {}),
       ...(a.active === true ? { active: true } : {}),
       ...(a.stale === true ? { stale: true } : {}),

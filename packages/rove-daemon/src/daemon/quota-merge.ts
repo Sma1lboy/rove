@@ -32,15 +32,32 @@ function without(accounts: readonly EngineQuotaAccount[], taken: readonly Engine
   return accounts.filter((a) => !seen.has(key(a))).map((a) => (a.active ? { ...a, active: false } : a))
 }
 
-function withPlans(
+function enrichFrom(
   accounts: readonly EngineQuotaAccount[],
   fallback: readonly EngineQuotaAccount[],
 ): EngineQuotaAccount[] {
-  const plans = new Map(fallback.flatMap((a) => (a.plan && key(a) ? [[key(a), a.plan] as const] : [])))
+  const byEmail = new Map<string, EngineQuotaAccount[]>()
+  for (const a of fallback) {
+    const email = key(a)
+    if (!email) continue
+    const list = byEmail.get(email) ?? []
+    list.push(a)
+    byEmail.set(email, list)
+  }
   return accounts.map((a) => {
-    if (a.plan) return a
-    const plan = plans.get(key(a))
-    return plan ? { ...a, plan } : a
+    const matches = byEmail.get(key(a))
+    if (!matches?.length) return a
+    const plan = a.plan ?? matches.find((m) => m.plan)?.plan
+    const also = [
+      ...new Set(
+        [...(a.also ?? []), ...matches.flatMap((m) => [m.source, ...(m.also ?? [])])].filter((s) => s !== a.source),
+      ),
+    ]
+    return {
+      ...a,
+      ...(plan ? { plan } : {}),
+      ...(also.length > 0 ? { also } : {}),
+    }
   })
 }
 
@@ -53,12 +70,12 @@ export function mergeQuota(
   const head = overlay.routed || !remote || remote.windows.length === 0 ? headlineAccount(overlay.accounts) : null
   if (!head) {
     if (!remote) return null
-    return { ...remote, accounts: [...withPlans(mine, overlay.accounts), ...without(overlay.accounts, mine)] }
+    return { ...remote, accounts: [...enrichFrom(mine, overlay.accounts), ...without(overlay.accounts, mine)] }
   }
   return {
     windows: head.windows,
     capturedAt: head.capturedAt,
-    accounts: [...withPlans(overlay.accounts, mine), ...without(mine, overlay.accounts)],
+    accounts: [...enrichFrom(overlay.accounts, mine), ...without(mine, overlay.accounts)],
     via: "magpie",
   }
 }

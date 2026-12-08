@@ -41,6 +41,7 @@ export function QuotaPoolView(props: { usage: UsageSnapshotMap; onClose?: () => 
               account.active ? t("settings.general.quota.inUse") : "",
               account.plan ?? "",
               account.label ? source : "",
+              ...account.also.map((extra) => t(`settings.general.quota.source.${extra}`)),
               account.stale ? t("settings.general.quota.stale") : "",
             ].filter(Boolean)
             return (
