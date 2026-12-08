@@ -11,7 +11,7 @@ export const en = {
   },
   header: {
     scratch: "Ungrouped",
-    connector: { weixin: "WeChat", lark: "Lark", inbox: "External messages" },
+    connector: { weixin: "WeChat", lark: "Lark", inbox: "External messages", bot: "Bots" },
   },
   search: {
     placeholder: "fuzzy filter",
@@ -202,7 +202,7 @@ export const zh: typeof en = {
   },
   header: {
     scratch: "未分组",
-    connector: { weixin: "微信", lark: "飞书", inbox: "外部消息" },
+    connector: { weixin: "微信", lark: "飞书", inbox: "外部消息", bot: "Bot" },
   },
   search: {
     placeholder: "模糊搜索",

@@ -1,4 +1,5 @@
 import type { TaskRow, TasksPayload } from "rove-bridge/protocol"
+import { isBot } from "./bots.ts"
 import { repoKey } from "./pages-kit.ts"
 import { isNoProject } from "./rail.ts"
 
@@ -22,7 +23,7 @@ export function sessionRepos(payload: TasksPayload | null | undefined): string[]
   const seen = new Set<string>()
   const out: string[] = []
   for (const task of [...(payload?.tasks ?? []), ...(payload?.archived ?? [])]) {
-    if (task.routine || isNoProject(task) || task.repo.startsWith("ssh://")) continue
+    if (task.routine || isNoProject(task) || isBot(task) || task.repo.startsWith("ssh://")) continue
     const key = repoKey(task.repo)
     if (seen.has(key)) continue
     seen.add(key)

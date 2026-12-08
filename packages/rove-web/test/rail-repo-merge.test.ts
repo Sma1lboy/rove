@@ -1,6 +1,8 @@
 import { describe, expect, test } from "bun:test"
 import type { TaskRow } from "rove-bridge/protocol"
-import { railRows } from "../src/rail.ts"
+import { rowRepo } from "../src/rail-states.ts"
+import { projectName, railRows } from "../src/rail.ts"
+import { sessionRepos } from "../src/sessions-data.ts"
 
 const task = (id: string, repo: string, extra: Partial<TaskRow> = {}): TaskRow =>
   ({ id, title: id, label: id, repo, kind: "task", branch: id, rank: 1, ...extra }) as TaskRow
@@ -34,6 +36,14 @@ describe("one project per repo across machines", () => {
       machines,
     })
     expect(heads(rows).find((row) => row.repo === "/w/rove")?.label).toBe("rove")
+  })
+
+  test("a bot called like a repo is named by its kind wherever a session's project is shown, and is no project", () => {
+    const bot = task("Rove", "/home/.rove/bots/rove", { kind: "dir", connector: "bot" })
+    const mine = task("mine", "/w/rove")
+    expect([rowRepo(bot), projectName(bot)]).toEqual([undefined, "Bots"])
+    expect([rowRepo(mine), projectName(mine)]).toEqual(["rove", "rove"])
+    expect(sessionRepos({ tasks: [bot, mine], archived: [] } as never)).toEqual(["/w/rove"])
   })
 
   test("the same repo here and on another machine is ONE header; each row keeps its own machine", () => {

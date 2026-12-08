@@ -214,7 +214,7 @@ export function openNewSession(
 }
 
 export function openNewSessionFor(task: TaskRow | null | undefined): void {
-  if (task && !isUngrouped(task)) openNewSession(task.repo, undefined, task.machine?.id)
+  if (task && !isUngrouped(task) && task.connector !== "bot") openNewSession(task.repo, undefined, task.machine?.id)
   else openNewSession(undefined, undefined, undefined, undefined, true)
 }
 

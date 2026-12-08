@@ -14,7 +14,7 @@ import {
   previewDrop,
 } from "./rail-blocks.ts"
 import { useRowSlide } from "./rail-slide.ts"
-import { type NavRow, type SortMode, isNoProject } from "./rail.ts"
+import { BOTS_KEY, type NavRow, type SortMode, isNoProject } from "./rail.ts"
 import { tc } from "./tui-copy.ts"
 import { toast } from "./ui.ts"
 
@@ -72,7 +72,7 @@ export function useRowDrag(
     const { enabled: isEnabled, tasks: allTasks, sortOf: getSort, railSortNow: railSort } = latest.current
     if (!isEnabled || row.machine !== undefined) return null
     if (row.kind === "project")
-      return row.noProject || !dragsWorkspace(railSort)
+      return row.noProject || row.id === `project:${BOTS_KEY}` || !dragsWorkspace(railSort)
         ? null
         : (allTasks.find((task) => task.repo === row.repo && !isNoProject(task)) ?? null)
     return row.kind === "task" && row.depth === 1 && dragsSession(getSort(row.task)) ? row.task : null

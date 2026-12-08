@@ -1,5 +1,6 @@
 import type { KeyboardEvent, PointerEvent } from "react"
 import { useEffect, useRef, useState } from "react"
+import { isBot } from "./bots.ts"
 import { chordCandidates } from "./chord.ts"
 import { t } from "./i18n/index.ts"
 import { enterWorkspace, openCompare, openPage } from "./layout.ts"
@@ -256,7 +257,10 @@ export function useRailKeys(
         setSearch({ active: true, query: "" })
         break
       case "task.new":
-        opts.onNewTask(row?.kind === "task" || row?.kind === "pane" ? row.task.repo : undefined, row?.machine)
+        opts.onNewTask(
+          (row?.kind === "task" || row?.kind === "pane") && !isBot(row.task) ? row.task.repo : undefined,
+          row?.machine,
+        )
         break
       case "settings.open.sidebar":
         opts.onSettings()

@@ -12,7 +12,7 @@ import { openMachines } from "./machines-dialog.tsx"
 import { e2bReady, useMachines } from "./machines-view.tsx"
 import type { AppModel } from "./model.ts"
 import { HitEntry, Note, SectionHead, TaskEntry, useConversationHits } from "./palette-search.tsx"
-import { repoLabel } from "./rail-labels.ts"
+import { projectName } from "./rail.ts"
 import { reportProblem } from "./report-problem.ts"
 import { type IssuesSource, issuesSource } from "./review-queue.ts"
 import { type Hit, MIN_CHARS } from "./search-hits.ts"
@@ -103,7 +103,7 @@ function PaletteDialog({
             (task) =>
               !task.routine &&
               !task.deleting &&
-              [task.label, task.title, task.branch, repoLabel(task.repo)].some(
+              [task.label, task.title, task.branch, projectName(task)].some(
                 (field) => field !== "" && fuzzyMatch(q, field),
               ),
           )
@@ -258,7 +258,7 @@ function PaletteDialog({
               <TaskEntry
                 key={task.id}
                 title={task.label}
-                repo={task.archived ? t("search.archived", { repo: repoLabel(task.repo) }) : repoLabel(task.repo)}
+                repo={task.archived ? t("search.archived", { repo: projectName(task) }) : projectName(task)}
                 selected={i === index}
                 onHover={() => setSelected(i)}
                 onOpen={() => open({ kind: "task", task })}

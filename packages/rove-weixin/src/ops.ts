@@ -106,7 +106,9 @@ export function createRoveOps(client: DaemonRpc, options: CreateRoveOpsOptions =
     tasks: async (): Promise<TaskRef[]> =>
       (await liveTasks(client)).map((t) => ({ id: t.id, title: t.title, repo: t.repo })),
 
-    repos: async () => [...new Set([...getSavedRepos(), ...(await liveTasks(client)).map((t) => t.repo)])],
+    repos: async () => [
+      ...new Set([...getSavedRepos(), ...(await liveTasks(client)).filter((t) => !t.connector).map((t) => t.repo)]),
+    ],
 
     send: async (taskId, tab, prompt) => {
       try {
