@@ -12,16 +12,15 @@ body { font: var(--fs-body, 13px) var(--sans, system-ui, sans-serif); color: var
 @keyframes in { from { opacity: 0; transform: translateY(4px); } }
 @media (prefers-reduced-motion: reduce) { #root > *, .row > * { animation: none; } }
 h1 { margin: 0; font-size: var(--fs-title, 14px); font-weight: 600; }
-p { margin: 0; }
 .row { display: flex; flex-wrap: wrap; gap: 12px; }
 .row > * { flex: 1 1 140px; min-width: 0; }
 .field, .out { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .head { display: flex; justify-content: space-between; gap: 8px; font-size: var(--fs-meta, 12px); color: var(--subtle, #777); }
 .head b { color: var(--ink, #222); font-weight: 500; font-variant-numeric: tabular-nums; }
 input, select { font: inherit; color: inherit; box-sizing: border-box; width: 100%; margin: 0; }
-input[type="number"], select { height: 28px; padding: 0 8px; border: 1px solid var(--line, #ccc); border-radius: var(--radius-sm, 6px); background: var(--paper, #fff); }
+select { height: 28px; padding: 0 8px; border: 1px solid var(--line, #ccc); border-radius: var(--radius-sm, 6px); background: var(--paper, #fff); }
 input[type="range"] { height: 20px; accent-color: var(--accent, #b8532f); }
-input[type="number"]:focus-visible, select:focus-visible { outline: 2px solid var(--accent, #b8532f); outline-offset: 1px; }
+select:focus-visible { outline: 2px solid var(--accent, #b8532f); outline-offset: 1px; }
 .big { font-size: 20px; font-weight: 600; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .big small { margin-left: 4px; font-size: var(--fs-meta, 12px); font-weight: 400; color: var(--subtle, #777); }
 svg { display: block; width: 100%; height: 96px; overflow: visible; }
@@ -33,8 +32,7 @@ svg { display: block; width: 100%; height: 96px; overflow: visible; }
 <script>
 "use strict"
 const root = document.getElementById("root")
-const INPUT = { "rove-slider": "range", "rove-number": "number" }
-const TAGS = ["rove-title", "rove-text", "rove-row", "rove-slider", "rove-number", "rove-select", "rove-value", "rove-chart"]
+const TAGS = ["rove-title", "rove-row", "rove-slider", "rove-select", "rove-value", "rove-chart"]
 const inputs = new Map()
 const outputs = new Map()
 let worker = null
@@ -73,11 +71,6 @@ function build(src) {
   }
   const name = a(src, "name")
   const unit = a(src, "unit")
-  if (tag === "rove-text") {
-    const line = el("p", "", src.textContent.slice(0, 2000))
-    if (name) outputs.set(name, (value) => (line.textContent = show(value)))
-    return line
-  }
   if (tag === "rove-value") {
     const [row] = head(src, false)
     const big = el("div", "big", "–")
@@ -98,7 +91,7 @@ function build(src) {
     return box
   }
   const box = el("label", "field")
-  const [row, read] = head(src, tag === "rove-slider")
+  const [row, read] = head(src, true)
   let control
   if (tag === "rove-select") {
     control = el("select")
@@ -110,7 +103,7 @@ function build(src) {
     if (a(src, "value")) control.value = a(src, "value")
   } else {
     control = el("input")
-    control.type = INPUT[tag]
+    control.type = "range"
     for (const key of ["min", "max", "step"]) if (src.hasAttribute(key)) control[key] = String(num(a(src, key), 0))
     control.value = String(num(a(src, "value"), 0))
   }

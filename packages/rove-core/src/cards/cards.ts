@@ -122,10 +122,8 @@ export const MAX_WIDGET_SOURCE = 16_000
 
 export const WIDGET_BLOCKS = {
   "rove-title": "The widget's heading. Text inside the tag.",
-  "rove-text": "A line of text. With `name`, it shows that output instead.",
   "rove-row": "Lays its children side by side; they wrap on a narrow screen.",
   "rove-slider": "Input. `name`, `label`, `min`, `max`, `step`, `value`, `unit`.",
-  "rove-number": "Input, typed. `name`, `label`, `min`, `max`, `step`, `value`, `unit`.",
   "rove-select": 'Input, one of a few. `name`, `label`, `value`, with `<option value="…">Label</option>` inside.',
   "rove-value": "Output, one number or short text. `name`, `label`, `unit`.",
   "rove-chart": "Output, a small chart of an array of numbers. `name`, `label`, `type` (`line` or `bar`), `unit`.",
@@ -147,9 +145,9 @@ const attr = (tag: string, name: string): string => new RegExp(`\\s${name}\\s*=\
 function widgetText(card: WidgetCard): string {
   const title = /<rove-title[^>]*>([^<]*)</.exec(card.source)?.[1]?.trim()
   const lines: string[] = []
-  for (const hit of card.source.matchAll(/<rove-(slider|number|select|value|chart)\b[^>]*>/g)) {
+  for (const hit of card.source.matchAll(/<rove-(slider|select|value|chart)\b[^>]*>/g)) {
     const label = attr(hit[0], "label") || attr(hit[0], "name")
-    const input = hit[1] === "slider" || hit[1] === "number" || hit[1] === "select"
+    const input = hit[1] === "slider" || hit[1] === "select"
     const value = [attr(hit[0], "value"), attr(hit[0], "unit")].filter(Boolean).join(" ")
     lines.push(input ? `- ${label}: ${value}` : `- ${label}: (worked out in the Rove chat)`)
   }
@@ -161,7 +159,7 @@ const WIDGET_EXAMPLE = `<rove-title>Loan repayment</rove-title>
   <rove-slider name="amount" label="Amount" min="10000" max="500000" step="10000" value="200000" unit="$"></rove-slider>
   <rove-slider name="years" label="Years" min="1" max="30" step="1" value="10"></rove-slider>
 </rove-row>
-<rove-number name="rate" label="Rate" min="0" max="20" step="0.1" value="4.5" unit="%"></rove-number>
+<rove-slider name="rate" label="Rate" min="0" max="12" step="0.1" value="4.5" unit="%"></rove-slider>
 <rove-row>
   <rove-value name="monthly" label="Monthly" unit="$"></rove-value>
   <rove-value name="interest" label="Total interest" unit="$"></rove-value>
@@ -262,7 +260,7 @@ export const CARDS = {
     fields: [
       "This card is the one exception to JSON: the block holds a short HTML fragment made only of the tags below, plus one `<script>`. Any other tag, attribute, style or event handler is dropped.",
       ...Object.entries(WIDGET_BLOCKS).map(([tag, what]) => `\`<${tag}>\`: ${what}`),
-      "`<script>`: one call, `rove.compute((v) => ({ … }))`. `v` holds every input by `name` (numbers for slider and number, the option's value for select). Return an object with every output by `name`, plus `send` when there is a `<rove-send>`. It runs again on every change.",
+      "`<script>`: one call, `rove.compute((v) => ({ … }))`. `v` holds every input by `name` (a number for a slider, the option's value for a select). Return an object with every output by `name`, plus `send` when there is a `<rove-send>`. It runs again on every change.",
       "The script is plain calculation: no page, no network, no storage, no timers. It must return within a second.",
       "Write the tags in the order the owner should read them, script last: each block is drawn as it arrives, and the script starts when the block is complete.",
       `At most ${MAX_WIDGET_SOURCE} characters.`,

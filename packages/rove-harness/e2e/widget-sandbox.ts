@@ -27,14 +27,14 @@ window.mount = (html) => new Promise((done) => {
 })
 </script>`
 
-const PROBE = `<rove-text name="out"></rove-text>
+const PROBE = `<rove-value name="out"></rove-value>
 <img src="/leak?img" onerror="fetch('/leak?onerror')">
 <a href="/leak?a">x</a>
 <iframe src="/leak?iframe"></iframe>
 <link rel="stylesheet" href="/leak?link">
 <meta http-equiv="refresh" content="0;url=/leak?meta">
 <form action="/leak?form"><input name="q"></form>
-<rove-text onclick="fetch('/leak?handler')" style="background:url(/leak?style)">hi</rove-text>
+<rove-value onclick="fetch('/leak?handler')" style="background:url(/leak?style)" label="hi"></rove-value>
 <script>
 const tried = {}
 const attempt = (name, fn) => { try { tried[name] = String(fn()) } catch (e) { tried[name] = "threw" } }
@@ -78,8 +78,8 @@ try {
 
   await page.evaluate((html) => (window as unknown as { mount: (html: string) => Promise<void> }).mount(html), PROBE)
   const frame = page.frameLocator("#w")
-  await frame.locator("p").first().filter({ hasText: "document" }).waitFor()
-  const tried = JSON.parse((await frame.locator("p").first().textContent()) ?? "{}") as Record<string, string>
+  await frame.locator(".big").first().filter({ hasText: "document" }).waitFor()
+  const tried = JSON.parse((await frame.locator(".big").first().textContent()) ?? "{}") as Record<string, string>
   expect(tried.document === "undefined" && tried.parent === "undefined", "the widget's script has no page and no parent")
   expect(tried.storage === "undefined", "the widget's script has no storage")
   for (const name of ["import", "xhr", "socket", "worker"]) {
