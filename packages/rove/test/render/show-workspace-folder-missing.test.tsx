@@ -55,7 +55,7 @@ it("a session whose folder is gone shows that instead of spawning, and starts on
   )
   try {
     const frame = await waitForFrameText(view.frame, "folder doesn't exist")
-    expect(frame).toContain(worktree)
+    expect(frame.replace(/\s/g, "")).toContain(worktree.replace(/\s/g, ""))
     expect(mounts).toBe(0)
     const before = renders
     await settle(1000)

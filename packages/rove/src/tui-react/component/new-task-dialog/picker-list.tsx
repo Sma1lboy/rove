@@ -54,7 +54,7 @@ function PickerRowView(props: {
           {row.body}
         </text>
         <box flexGrow={1} />
-        <text fg={theme.textMuted} wrapMode="none" flexShrink={1}>
+        <text fg={theme.textMuted} wrapMode="none" truncate flexShrink={1}>
           {` ${row.dim}`}
         </text>
       </box>

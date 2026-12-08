@@ -105,8 +105,9 @@ export function KeybindingsSettingsSection(
           {t("settings.keybindings.configFile")}
         </text>
         <text fg={theme.textMuted} wrapMode="word">
-          {tildify(report.path) + (report.exists ? "" : t("settings.keybindings.notCreated"))}
+          {tildify(report.path)}
         </text>
+        {report.exists ? null : <text fg={theme.textMuted}>{t("settings.keybindings.notCreated")}</text>}
       </box>
       <box flexDirection="column" gap={0}>
         <text fg={theme.text} attributes={TextAttributes.BOLD}>
