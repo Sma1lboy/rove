@@ -1,4 +1,6 @@
 import { cardsAsText } from "@sma1lboy/rove-core/cards/cards.ts"
+import type { MessageVia } from "@sma1lboy/rove-core/types/engine.ts"
+import { type ConnectorReply, connectorReply } from "./connector-reply.ts"
 import { t } from "./i18n/index.ts"
 export interface ReadReply {
   readonly source?: "history" | "terminal"
@@ -38,6 +40,7 @@ export interface RawMessage {
   readonly role?: string
   readonly timestamp?: string
   readonly blocks?: readonly RawBlock[]
+  readonly via?: MessageVia
 }
 
 export type RawBlock = {
@@ -59,6 +62,7 @@ export interface ToolLine {
   readonly full?: string
   readonly input?: unknown
   readonly at?: string
+  readonly reply?: ConnectorReply
 }
 
 export interface Entry {
@@ -69,6 +73,7 @@ export interface Entry {
   readonly tools: readonly ToolLine[]
   readonly images?: readonly string[]
   readonly notice?: Notice
+  readonly via?: MessageVia
   readonly compaction?: { readonly tokensBefore?: number }
 }
 
@@ -277,12 +282,14 @@ function parsePage(
         else toolImages.push([block.callId, [block.path]])
       } else if (block.type === "image" && block.path) images.push(block.path)
       else if (block.type === "tool_call") {
+        const reply = role === "assistant" ? connectorReply(block.input) : null
         tools.push({
           callId: block.callId ?? "",
           name: block.name ?? "tool",
           ...toolBrief(block.input),
           input: block.input,
           ...(message.timestamp ? { at: message.timestamp } : {}),
+          ...(reply ? { reply } : {}),
         })
       } else if (block.type === "tool_result" && block.callId) {
         if (block.isError) failed.push(block.callId)
@@ -290,6 +297,19 @@ function parsePage(
         if (text) outputs.push([block.callId, text])
         if (message.timestamp) ended.push([block.callId, message.timestamp])
       }
+    }
+    const via = role === "user" ? message.via : undefined
+    if (via) {
+      entries.push({
+        index: firstIndex + offset,
+        role,
+        at: message.timestamp ?? "",
+        text: via.text,
+        tools: [],
+        via,
+        ...(via.images?.length ? { images: via.images } : {}),
+      })
+      return
     }
     if (texts.length === 0 && tools.length === 0 && images.length === 0) return
     const said = texts.join("\n\n")

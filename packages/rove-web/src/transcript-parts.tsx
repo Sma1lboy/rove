@@ -13,6 +13,7 @@ import { Button } from "./ui/button.tsx"
 import { cn } from "./ui/cn.ts"
 import { ChatFoldRow, ChatRow } from "./ui/transcript-row.tsx"
 import * as s from "./ui/transcript.ts"
+import { compactTokens } from "./usage-data.ts"
 
 export interface TranscriptShow {
   readonly thinking?: boolean
@@ -118,6 +119,20 @@ export function useNoticeLabel(): (notice: Notice) => string {
       : notice.rove === "peer"
         ? t("transcript.rovePeer", { who: (notice.from && titleOf(notice.from)) ?? t("transcript.roveSession") })
         : t(ROVE_LABEL[notice.rove])
+}
+
+export function CompactionRow({ entry, flash, when }: { entry: Entry; flash: boolean; when: string }) {
+  const before = entry.compaction?.tokensBefore
+  return (
+    <div className={s.chatCompactionClass({ flash })} data-index={entry.index} data-tp-part="compaction">
+      <span className={s.CHAT_COMPACTION_TEXT}>
+        {before === undefined
+          ? t("transcript.compacted")
+          : t("transcript.compactedFrom", { tokens: compactTokens(before) })}
+      </span>
+      {when && <span className={s.CHAT_COMPACTION_WHEN}>· {when}</span>}
+    </div>
+  )
 }
 
 export function NoticeRow({ entry, flash, when }: { entry: Entry; flash: boolean; when: string }) {

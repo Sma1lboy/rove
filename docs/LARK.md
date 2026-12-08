@@ -64,6 +64,14 @@ Each admitted message gets an **OnIt** reaction at once and **DONE** when the
 agent's turn ends. If the agent's engine has exited, the message restarts it
 first. A message Rove could not hand to the agent gets **ERROR**.
 
+In the web, desktop and phone chat of that session, each Lark message is a
+bubble with a small label above it: **You · Lark** for the owner's, the
+sender's open_id for anyone else's, on the left in a plain bubble. The text the
+agent sent with `lark-cli im +messages-reply` reads as its answer, marked
+**Sent to Lark**. Rove records who wrote a message when it delivers it
+(`~/.rove/connectors/inbound.jsonl`); text inside a message cannot change the
+label.
+
 ```bash
 rove lark tone "简短直接，结论先说"   # how the agent sounds; the next message tells it
 rove lark tone                          # back to the default

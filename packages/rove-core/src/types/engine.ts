@@ -17,11 +17,20 @@ export interface EngineIdentity {
   readonly shortName: string
 }
 
+export interface MessageVia {
+  readonly connector: "weixin" | "lark"
+  readonly owner: boolean
+  readonly sender?: string
+  readonly text: string
+  readonly images?: readonly string[]
+}
+
 export interface Message {
   readonly role: "user" | "assistant" | "system"
   readonly blocks: readonly ContentBlock[]
   readonly timestamp: string
   readonly sessionId: string
+  readonly via?: MessageVia
   readonly usage?: {
     readonly input_tokens: number
     readonly output_tokens: number

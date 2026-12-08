@@ -124,9 +124,16 @@ export interface InboundResult {
   readonly reply: string
   readonly agentTaskId?: string
   readonly agentTab?: string
+  readonly prompt?: string
+  readonly said?: string
 }
 
-export async function handleInbound(text: string, ops: RoveOps, agent: AgentControl | null): Promise<InboundResult> {
+export async function handleInbound(
+  text: string,
+  ops: RoveOps,
+  agent: AgentControl | null,
+  sender?: string,
+): Promise<InboundResult> {
   const trimmed = text.trim()
   if (!agent) return { reply: await handleCommand(trimmed, ops) }
   if (trimmed.startsWith("/")) {
@@ -135,23 +142,30 @@ export async function handleInbound(text: string, ops: RoveOps, agent: AgentCont
     if (word.toLowerCase() !== "new") return { reply: await handleCommand(command, ops, true) }
     try {
       const firstMessage = rest.trim() || undefined
-      const next = await agent.startNew(firstMessage && agentPrompt(firstMessage))
+      const prompt = firstMessage && agentPrompt(firstMessage, sender)
+      const next = await agent.startNew(prompt)
       return {
         reply: `New conversation (#${next.conversations.length}). Earlier ones stay in Rove's ${AGENT_TITLE} project.`,
-        ...(firstMessage ? { agentTaskId: next.taskId, agentTab: next.tab } : {}),
+        ...(prompt
+          ? { agentTaskId: next.taskId, agentTab: next.tab, prompt: agent.opening(prompt), said: firstMessage }
+          : {}),
       }
     } catch (err) {
       return { reply: failure(err) }
     }
   }
   try {
-    const { agent: live, created } = await agent.current(agentPrompt(trimmed))
-    if (created) return { reply: "", agentTaskId: live.taskId, agentTab: live.tab }
-    const result = await ops.send(live.taskId, live.tab, agentPrompt(trimmed))
+    const prompt = agentPrompt(trimmed, sender)
+    const { agent: live, created } = await agent.current(prompt)
+    if (created)
+      return { reply: "", agentTaskId: live.taskId, agentTab: live.tab, prompt: agent.opening(prompt), said: trimmed }
+    const result = await ops.send(live.taskId, live.tab, prompt)
     return {
       reply: result.started ? "The agent was not running; started it again, it will reply here." : "",
       agentTaskId: live.taskId,
       agentTab: result.tab ?? live.tab,
+      prompt,
+      said: trimmed,
     }
   } catch (err) {
     return { reply: `${failure(err)}\nYour message did not reach the agent. Send /status for commands.` }

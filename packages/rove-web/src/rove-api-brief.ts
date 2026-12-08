@@ -2,12 +2,12 @@ import { t } from "./i18n/index.ts"
 
 const CALL = /(?:^|[\s;&|(])(?:\S*\/)?rove(?:\.ts)?\s+api\s+([a-z][a-z-]*)/
 
-function flag(command: string, name: string): string | undefined {
+export function flag(command: string, name: string): string | undefined {
   const m = command.match(new RegExp(`--${name}(?:=|\\s+)(?:"((?:[^"\\\\]|\\\\.)*)"|'([^']*)'|([^\\s-]\\S*))`))
   return m ? (m[1] ?? m[2] ?? m[3]) : undefined
 }
 
-function heredoc(command: string): string | undefined {
+export function heredoc(command: string): string | undefined {
   return command.match(/<<-?\s*['"]?(\w+)['"]?[^\n]*\n([\s\S]*?)\n\s*\1\s*$/m)?.[2]
 }
 

@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, mock } from "bun:test"
 import { mkdtempSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
+import type { MessageVia } from "@sma1lboy/rove-core/types/engine.ts"
 import { type LarkEvent, type LarkOps, createLarkBridge } from "../src/bridge.ts"
 import { agentBrief } from "../src/brief.ts"
 import { LarkStore } from "../src/store.ts"
@@ -49,9 +50,13 @@ beforeEach(() => {
   }
 })
 
+let recorded: [string, MessageVia][]
+
 function bridge() {
+  recorded = []
   return createLarkBridge(
     {
+      record: (prompt, via) => recorded.push([prompt, via]),
       ops,
       store,
       react: async (id, emoji) => reactions.push([id, emoji]),
@@ -86,6 +91,17 @@ describe("a Lark message", () => {
       "tab-1",
       expect.stringContaining("[Lark] group oc_1 from ou_owner"),
     )
+  })
+
+  it("is recorded with who wrote it, keyed by the exact prompt the agent got", async () => {
+    store.writeConfig({ ...store.readConfig()!, ownerName: "Jo", allow: ["ou_mate"] })
+    const b = bridge()
+    await b.onLine(event("om_1"))
+    await b.onLine(event("om_2", { sender_id: "ou_mate", chat_type: "group", mentions: [{ id: BOT }] }))
+    expect(recorded).toEqual([
+      [ops.newConversation.mock.calls[0]?.[1], { connector: "lark", owner: true, sender: "Jo", text: "text om_1" }],
+      [ops.send.mock.calls[0]?.[2], { connector: "lark", owner: false, sender: "ou_mate…", text: "text om_2" }],
+    ])
   })
 
   it("a changed tone is announced with the next message", async () => {
