@@ -16,12 +16,12 @@ import { attachKittyImages } from "./term-images.ts"
 import { ctrlChord } from "./term-keys.ts"
 import { linkProvider } from "./term-links.ts"
 import { FONT_FAMILY, XTERM_THEME, followFontSize, termFontSize, termLook } from "./term-look.ts"
+import { withExtendedAnsi } from "./term-palette.ts"
 import { createReplyGate } from "./term-replies.ts"
 import { linesFromBottom, viewportAfterWrite } from "./term-scroll.ts"
 import { attachWheelScroll, createSmoothScroll } from "./term-smooth.ts"
 import { attachTouchScroll } from "./term-touch.ts"
 import { createTyping } from "./term-typing.ts"
-import { withExtendedAnsi } from "./term-palette.ts"
 import { loadTerminalRenderer } from "./term-webgl.ts"
 
 const SCROLLBAR_WIDTH = 8
