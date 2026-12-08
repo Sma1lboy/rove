@@ -269,6 +269,22 @@ export class GhosttyTerminal {
     if (!this.disposed) this.post({ type: "scroll", delta: Math.trunc(lines) })
   }
 
+  scrollSmooth(delta: number): void {
+    if (!this.disposed) this.post({ type: "scrollSmooth", delta })
+  }
+
+  scrollGlide(delta: number): void {
+    if (!this.disposed) this.post({ type: "scrollGlide", delta })
+  }
+
+  settleSmoothScroll(): void {
+    if (!this.disposed) this.post({ type: "scrollSettle" })
+  }
+
+  resetSmoothScroll(): void {
+    if (!this.disposed) this.post({ type: "scrollReset" })
+  }
+
   scrollToTop(): void {
     if (!this.disposed) this.post({ type: "scroll", delta: "top" })
   }
