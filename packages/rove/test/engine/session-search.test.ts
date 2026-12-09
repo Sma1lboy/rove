@@ -51,6 +51,16 @@ describe("search matching", () => {
     ])
   })
 
+  it("skips a bot's wake and check-in prompts and its [quiet] replies", () => {
+    const messages: Message[] = [
+      msg("user", [{ type: "text", text: "[check-in] Nobody wrote this. The owner just renamed you: Scout" }]),
+      msg("assistant", [{ type: "text", text: "[quiet]" }]),
+      msg("user", [{ type: "text", text: "[wake] hello Scout" }]),
+      msg("user", [{ type: "text", text: "Scout, what is new?" }]),
+    ]
+    expect(matchMessages(messages, "scout", 10).map((h) => h.snippet)).toEqual(["Scout, what is new?"])
+  })
+
   it("stops at the cap and trims a long turn to the text around the hit", () => {
     const long = `${"a ".repeat(200)}needle${" b".repeat(200)}`
     const hits = matchMessages(

@@ -5,6 +5,7 @@ import { DEFAULT_BOT_ENGINE, ensureBotSession } from "@sma1lboy/rove-core/bots/s
 import {
   type BotMaker,
   ROVE_BOT,
+  BOT_WAKE,
   botHome,
   botLook,
   createBot,
@@ -21,7 +22,7 @@ import { ownSession } from "./dispatcher.ts"
 import { daemonOf } from "./handler-helpers.ts"
 import { ApiError, type VerbContext, type VerbSpec, helpStep } from "./types.ts"
 
-export const BOT_WAKE = "[wake] "
+export { BOT_WAKE }
 const WAKE =
   "You were just created. Greet me in one short sentence. Then ask me, with your tool for asking me a question (AskUserQuestion or request_user_input), what I most want your help with: four choices that fit a personal agent on a developer's machine. Write my answer into SOUL.md under a heading “What I am for”, then say in one line what you will do for me."
 const WAKE_BRIEFED =

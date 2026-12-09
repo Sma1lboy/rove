@@ -1,4 +1,5 @@
 import { readFile, stat } from "node:fs/promises"
+import { BOT_CHECKIN, BOT_QUIET, BOT_WAKE } from "@sma1lboy/rove-core/bots/store.ts"
 import { sessionProtocol } from "@sma1lboy/rove-core/engine/engine-presets.ts"
 import {
   type EngineHistoryReader,
@@ -54,6 +55,10 @@ export function snippetOf(text: string, needle: string): string | null {
   return `${start > 0 ? "…" : ""}${flat.slice(start, end).trim()}${end < flat.length ? "…" : ""}`
 }
 
+// Same lines a bot's transcript hides: Rove's own wake / check-in prompts and the bot's [quiet] reply.
+const botHidden = (role: string, text: string): boolean =>
+  role === "user" ? text.startsWith(BOT_WAKE) || text.includes(BOT_CHECKIN) : text.trim() === BOT_QUIET
+
 export function matchMessages(
   messages: readonly Message[],
   needle: string,
@@ -63,7 +68,7 @@ export function matchMessages(
   for (const m of messages) {
     if (m.role !== "user" && m.role !== "assistant") continue
     for (const b of m.blocks) {
-      if (b.type !== "text") continue
+      if (b.type !== "text" || botHidden(m.role, b.text)) continue
       const snippet = snippetOf(b.text, needle)
       if (snippet === null) continue
       out.push({ role: m.role, at: m.timestamp, snippet })

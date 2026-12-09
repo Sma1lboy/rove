@@ -12,6 +12,7 @@ export const BOT_CONNECTOR = "bot"
 export const BOT_FILES = ["SOUL.md", "MEMORY.md"] as const
 export type BotFile = (typeof BOT_FILES)[number]
 
+export const BOT_WAKE = "[wake] "
 export const BOT_CHECKIN = "[check-in] "
 export const BOT_QUIET = "[quiet]"
 export const BOT_ROUTINE_TAG = "bot"

@@ -125,6 +125,10 @@ describe("sharing the width", () => {
     expect(columnWeights(three())).toEqual([250, 250, 500])
   })
 
+  test("the bot column is as wide as a diff, so its approval card never wraps a word per line", () => {
+    expect(columnWeights(showKind(showKind(newPanel(), "bot"), "browser"))).toEqual([400, 200, 400])
+  })
+
   test("a column opened later takes the mean of the others, not a sliver", () => {
     let panel = setWidths(showKind(newPanel(), "diff"), [300, 100])
     panel = showKind(panel, "quota")

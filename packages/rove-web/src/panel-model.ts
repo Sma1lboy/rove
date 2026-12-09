@@ -18,7 +18,7 @@ export interface TaskPanel {
 
 export const COLUMN_MIN_PX = 220
 const WEIGHT_TOTAL = 1000
-const WIDE_KINDS: ReadonlySet<PanelKind> = new Set(["diff", "browser"])
+const WIDE_KINDS: ReadonlySet<PanelKind> = new Set(["bot", "diff", "browser"])
 
 export function newPanel(): TaskPanel {
   return { columns: [{ kind: "files" }], weights: {} }
