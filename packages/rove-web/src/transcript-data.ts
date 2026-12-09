@@ -4,6 +4,7 @@ import type { MessageVia } from "@sma1lboy/rove-core/types/engine.ts"
 import { BOT_QUIET, botHidden, dropSilentCheckins } from "./bots.ts"
 import { type ConnectorCall, type ConnectorReply, connectorCall, connectorReply } from "./connector-reply.ts"
 import { t } from "./i18n/index.ts"
+import { shellCommandsInCodexExecScript } from "./tool-results.ts"
 export interface ReadReply {
   readonly source?: "history" | "terminal"
   readonly history?: {
@@ -202,7 +203,10 @@ export function parseNotice(text: string): Notice | null {
 }
 
 function toolArgument(input: unknown): { text: string; kind: "command" | "path" | "other" } {
-  if (typeof input === "string") return { text: input, kind: "other" }
+  if (typeof input === "string") {
+    const commands = shellCommandsInCodexExecScript(input)
+    return commands ? { text: commands, kind: "command" } : { text: input, kind: "other" }
+  }
   if (!input || typeof input !== "object") return { text: "", kind: "other" }
   const fields = input as Record<string, unknown>
   const as = (value: unknown): string =>

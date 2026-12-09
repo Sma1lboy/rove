@@ -9,6 +9,7 @@ import type { AppModel } from "./model.ts"
 import { ownFileBrief, roveApiBrief } from "./rove-api-brief.ts"
 import { useEngineTab } from "./screen-chat.ts"
 import { useStore } from "./store.ts"
+import { askedAnswers } from "./tool-results.ts"
 import { type Entry, type Notice, type ToolLine, askedQuestions } from "./transcript-data.ts"
 import { BOT_AVATAR_ROW, BOT_LINE, BOT_LINE_TEXT, BOT_MADE } from "./ui/bot.ts"
 import { Button } from "./ui/button.tsx"
@@ -203,17 +204,29 @@ export function ToolRow(props: {
   const titleOf = useContext(TaskTitles)
   const rove = props.failed ? null : roveApiBrief(props.tool.input, titleOf)
   const own = props.failed ? null : ownFileBrief(props.tool, props.running === true)
+  const asked = askedQuestions(props.tool.input)
+  const picked = props.failed ? [] : askedAnswers(props.output)
   const tool = rove
     ? { ...props.tool, name: "Rove", summary: rove.summary, full: rove.full }
     : own
       ? { ...props.tool, ...own }
-      : props.tool
+      : picked.length > 0
+        ? {
+            ...props.tool,
+            name: t("transcript.roveGate"),
+            summary: picked.join(" · "),
+            full: asked.map((question, i) => `${question}\n→ ${picked[i] ?? ""}`).join("\n\n"),
+          }
+        : props.tool
   const { show } = props
   const broke = props.failed && !props.declined
   const edit = show.edits ? editSides(tool.input) : null
   const sharedByRunningCalls = useContext(RunningOutput)
   const output = props.output ?? (props.running ? sharedByRunningCalls : "")
-  const tail = !props.declined && (show.output || props.running) && output ? output.trimEnd().split("\n") : null
+  const tail =
+    !props.declined && picked.length === 0 && (show.output || props.running) && output
+      ? output.trimEnd().split("\n")
+      : null
   const line: ReactNode = (
     <>
       <span key="name" className={s.CHAT_TOOL_NAME} data-tp-part="tool-name">
@@ -235,7 +248,7 @@ export function ToolRow(props: {
       )}
       {props.declined && (
         <span key="declined" className={s.CHAT_ROW_WHEN} data-tp-part="tool-declined">
-          {t(askedQuestions(props.tool.input).length > 0 ? "transcript.noChoice" : "transcript.denied")}
+          {t(asked.length > 0 ? "transcript.noChoice" : "transcript.denied")}
         </span>
       )}
     </>

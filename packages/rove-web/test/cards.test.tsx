@@ -176,6 +176,7 @@ describe("chat cards", () => {
       "`variants` is missing",
     )
     expect(html('```rove-chart\n{"rows":[{"day":"Mon"}]}\n```')).toContain("nothing in `rows` has the fields it needs")
+    expect(html('```rove-chart\n{"rows":[]}\n```')).toContain("`rows` is empty")
     expect(html("```rove-steps\n{oops\n```")).toContain("not valid JSON")
     expect(html("```rove-widget\n<p>hi</p>\n```")).toContain("no widget blocks")
   })
@@ -217,6 +218,8 @@ describe("chat cards", () => {
       "**Stack**\n\n1. Model: Thinks\n2.\n   - Run: Shell\n   - Find\n3. Output",
     )
     expect(html('```rove-diagram\n{"title":"x","boxes":[]}\n```')).toContain("`layers` is missing")
+    const tall = { layers: Array.from({ length: 13 }, (_, i) => ({ title: `Layer ${i + 1}` })) }
+    expect(html(`\`\`\`rove-diagram\n${JSON.stringify(tall)}\n\`\`\``)).toContain("Layer 13")
   })
 
   test("the scale always includes zero and lands on round steps", () => {

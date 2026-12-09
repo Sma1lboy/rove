@@ -71,3 +71,15 @@ test("a tool's screenshot belongs to its call, not to a user bubble; a pasted im
   ])
   expect(t.toolImages.get("c1")).toEqual(["/a/shot.png"])
 })
+
+test("Codex's exec call reads as the shell commands its script runs, not as the script", () => {
+  expect(toolBrief('text(await tools.exec_command({cmd:"cat SOUL.md MEMORY.md",max_output_tokens:2500}))\n')).toEqual({
+    summary: "cat SOUL.md MEMORY.md",
+  })
+  expect(
+    toolBrief(
+      'await Promise.all([tools.exec_command({cmd:"cat SOUL.md"}),tools.exec_command({cmd:"rg -n \\"a\\" x.md"})])',
+    ),
+  ).toEqual({ summary: "cat SOUL.md", full: 'cat SOUL.md\nrg -n "a" x.md' })
+  expect(toolBrief('await tools.apply_patch("*** Begin Patch")').summary).toBe("apply_patch")
+})

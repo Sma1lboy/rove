@@ -24,7 +24,9 @@ export const chatTurnClass = (o: { flash: boolean; role: string }): string =>
 const BOT_WIDTH = "group-data-bot/chat:w-fit group-data-bot/chat:max-w-[min(80%,35rem)]"
 const BOT_BUBBLE = `${BOT_WIDTH} group-data-bot/chat:rounded-[18px] group-data-bot/chat:px-5.5 group-data-bot/chat:py-2.5`
 const BUBBLE = `max-w-[88%] min-w-0 rounded-md bg-inset px-3 py-2 [&_code]:bg-hover ${BOT_BUBBLE}`
-export const CHAT_BUBBLE = `${BUBBLE} group-data-bot/chat:bg-accent group-data-bot/chat:text-paper`
+const BOT_BUBBLE_CODE_IN_BUBBLE_COLOURS =
+  "group-data-bot/chat:[&_:is(pre,code)]:border-transparent group-data-bot/chat:[&_:is(pre,code)]:bg-ink/15 group-data-bot/chat:[&_:is(pre,code)]:text-inherit group-data-bot/chat:[&_:is(pre,code)_*]:text-inherit"
+export const CHAT_BUBBLE = `${BUBBLE} group-data-bot/chat:bg-accent group-data-bot/chat:text-paper ${BOT_BUBBLE_CODE_IN_BUBBLE_COLOURS}`
 export const CHAT_BUBBLE_OTHER = BUBBLE
 export const CHAT_VIA =
   "mb-1 flex w-fit max-w-full items-center gap-1 rounded-full border-hairline border-line px-2 py-px font-sans text-meta text-muted"
@@ -178,7 +180,9 @@ export const LIVE_STATUS_TEXT =
   "min-w-0 flex-1 truncate bg-[linear-gradient(90deg,var(--muted)_0%,var(--muted)_35%,var(--ink)_50%,var(--muted)_65%,var(--muted)_100%)] bg-size-[300%_100%] bg-clip-text text-transparent motion-safe:animate-shimmer motion-reduce:text-muted"
 
 export const LIVE_MENU = `mt-3 flex flex-col gap-1 rounded-md border-hairline border-line bg-inset p-1.5 ${BOT_WIDTH} group-data-bot/chat:min-w-[min(100%,22rem)] group-data-bot/chat:rounded-3xl group-data-bot/chat:border-none group-data-bot/chat:bg-surface group-data-bot/chat:p-3`
-export const LIVE_MENU_TITLE = "m-0 px-2 pt-1 pb-0.5 font-semibold group-data-bot/chat:pb-2.5"
+export const LIVE_MENU_HEAD = "flex items-start gap-1"
+export const LIVE_MENU_SKIP = "ml-auto flex-none"
+export const LIVE_MENU_TITLE = "m-0 min-w-0 flex-1 px-2 pt-1 pb-0.5 font-semibold group-data-bot/chat:pb-2.5"
 export const LIVE_MENU_OPTION =
   "flex min-w-0 cursor-pointer items-start gap-2.5 rounded-sm px-2 py-1.5 text-left hover:bg-hover active:scale-99 touch:min-h-11 touch:items-center group-data-bot/chat:rounded-[10px]"
 export const LIVE_MENU_BADGE =

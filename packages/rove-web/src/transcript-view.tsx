@@ -12,9 +12,11 @@ import { flies } from "./outbox.tsx"
 import { useEngineTab } from "./screen-chat.ts"
 import { useStore } from "./store.ts"
 import { appendQuote, draftKey } from "./term-drafts.ts"
+import { askedAnswers } from "./tool-results.ts"
 import {
   EMPTY,
   type Entry,
+  type ToolLine,
   dayBreak,
   entryCopyText,
   hitIsOlder,
@@ -23,6 +25,7 @@ import {
   visibleEntries,
 } from "./transcript-data.ts"
 import { transcriptTarget } from "./transcript-focus.ts"
+import { staysPinned, useThreadFollowsGrowth } from "./transcript-follow.ts"
 import { ImageRef } from "./transcript-image.tsx"
 import { useLiveChat } from "./transcript-live.tsx"
 import { type TranscriptState, useChatPending, useTranscript } from "./transcript-load.ts"
@@ -82,13 +85,15 @@ function EntryView(props: {
   const images = [...new Set([...said.images, ...(entry.images ?? [])])]
   const hasSaid = said.text !== "" || images.length > 0 || !!entry.files
   const sent = entry.tools.filter((tool) => tool.reply && !props.failed.has(tool.callId))
-  const steps = entry.tools.filter((tool) => !sent.includes(tool))
-  const lines = steps.map((tool, i) => {
+  const answered = entry.tools.filter(
+    (tool) => !props.failed.has(tool.callId) && askedAnswers(props.outputs.get(tool.callId)).length > 0,
+  )
+  const steps = entry.tools.filter((tool) => !sent.includes(tool) && !answered.includes(tool))
+  const row = (tool: ToolLine, i: number) => {
     const began = Date.parse(tool.at ?? entry.at)
     const ended = Date.parse(props.ended.get(tool.callId) ?? "")
     return (
       <ToolRow
-        // biome-ignore lint/suspicious/noArrayIndexKey: a message's calls have no ids of their own; their order is fixed
         key={i}
         tool={tool}
         failed={props.failed.has(tool.callId)}
@@ -101,7 +106,8 @@ function EntryView(props: {
         className={steps.length === 1 && hasSaid ? s.CHAT_ROW_AFTER_SAID : undefined}
       />
     )
-  })
+  }
+  const lines = steps.map(row)
   const shots = [...new Set(entry.tools.flatMap((tool) => props.toolImages.get(tool.callId) ?? []))]
   const bad = steps.filter((tool) => props.failed.has(tool.callId) && !props.declined.has(tool.callId)).length
   const other = entry.via && !entry.via.owner
@@ -157,6 +163,7 @@ function EntryView(props: {
       ) : (
         lines
       )}
+      {answered.map((tool, i) => row(tool, steps.length + i))}
       {sent.length > 0 && <SentReplies sent={sent} said={said.text} />}
       {shots.length > 0 && (
         <div className={s.CHAT_IMAGES} data-tp-part="tool-images">
@@ -231,6 +238,7 @@ export function TranscriptView({
   const [flash, setFlash] = useState<number | null>(null)
   const thread = useRef<HTMLDivElement>(null)
   const pinned = useRef(true)
+  const lastTop = useRef(0)
   const [away, setAway] = useState(false)
   const engineTab = useEngineTab(model, task.id)
   const draft = engineTab ? draftKey(task.id, engineTab) : null
@@ -302,23 +310,7 @@ export function TranscriptView({
 
   const float = useRef<HTMLDivElement>(null)
   const shown = state.kind === "ready"
-  useLayoutEffect(() => {
-    const over = float.current
-    const list = thread.current
-    if (!shown || !over || !list) return
-    const fit = () => {
-      list.style.paddingBottom = `${over.offsetHeight}px`
-      if (pinned.current) list.scrollTop = list.scrollHeight
-    }
-    const watch = new ResizeObserver(fit)
-    watch.observe(over)
-    list.addEventListener("toggle", fit, true)
-    fit()
-    return () => {
-      watch.disconnect()
-      list.removeEventListener("toggle", fit, true)
-    }
-  }, [shown])
+  useThreadFollowsGrowth(thread, float, pinned, shown)
 
   const older = async () => {
     const el = thread.current
@@ -449,7 +441,8 @@ export function TranscriptView({
               onScroll={(e) => {
                 const el = e.currentTarget
                 const below = el.scrollHeight - el.scrollTop - el.clientHeight
-                pinned.current = below < EDGE_PX
+                pinned.current = staysPinned(el, pinned.current, lastTop.current, EDGE_PX)
+                lastTop.current = el.scrollTop
                 setAway(below > AWAY_PX)
                 if (el.scrollTop < EDGE_PX && canOlder) void older()
               }}

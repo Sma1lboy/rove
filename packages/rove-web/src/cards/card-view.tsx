@@ -12,7 +12,7 @@ import { WidgetCardView } from "./widget-card.tsx"
 function badNote(kind: CardKind, body: string): string {
   const problem = cardProblem(kind, body)
   const why =
-    problem.why === "missing" || problem.why === "unusable"
+    "field" in problem
       ? t(`transcript.cardBadWhy.${problem.why}`, { field: problem.field })
       : t(`transcript.cardBadWhy.${problem.why}`)
   return t("transcript.cardBad", { why })

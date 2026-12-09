@@ -885,7 +885,7 @@
         "vendor": "claude",
         "running": false,
         "history": {
-          "totalMessages": 20,
+          "totalMessages": 23,
           "limited": false,
           "messages": [
             {
@@ -1258,6 +1258,74 @@
                 {
                   "type": "text",
                   "text": "[quiet]"
+                }
+              ]
+            },
+            {
+              "role": "user",
+              "timestamp": {
+                "$ago_min": 1
+              },
+              "blocks": [
+                {
+                  "type": "text",
+                  "text": "Is this config right?\n\n```json\n{\"retries\": 3, \"backoffMs\": 500}\n```\n\nAnd should `retries` be higher?"
+                }
+              ]
+            },
+            {
+              "role": "assistant",
+              "timestamp": {
+                "$ago_min": 1
+              },
+              "blocks": [
+                {
+                  "type": "tool_call",
+                  "callId": "a1",
+                  "name": "exec",
+                  "input": "text(await tools.exec_command({cmd:\"cat SOUL.md MEMORY.md\",max_output_tokens:2500}))\n"
+                },
+                {
+                  "type": "tool_result",
+                  "callId": "a1",
+                  "output": "# Who I am"
+                },
+                {
+                  "type": "tool_call",
+                  "callId": "a2",
+                  "name": "AskUserQuestion",
+                  "input": {
+                    "questions": [
+                      {
+                        "question": "How many retries should the webhook get?",
+                        "options": [
+                          {
+                            "label": "Keep 3"
+                          },
+                          {
+                            "label": "Raise to 5"
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                },
+                {
+                  "type": "tool_result",
+                  "callId": "a2",
+                  "output": "Your questions have been answered: \"How many retries should the webhook get?\"=\"Raise to 5\". You can now continue with these answers in mind."
+                }
+              ]
+            },
+            {
+              "role": "assistant",
+              "timestamp": {
+                "$ago_min": 1
+              },
+              "blocks": [
+                {
+                  "type": "text",
+                  "text": "Raised it to 5. Here is the whole path a refund takes:\n\n```rove-diagram\n{\"title\": \"Request path\", \"layers\": [{\"title\": \"Layer 1\"}, {\"title\": \"Layer 2\"}, {\"title\": \"Layer 3\"}, {\"title\": \"Layer 4\"}, {\"title\": \"Layer 5\"}, {\"title\": \"Layer 6\"}, {\"title\": \"Layer 7\"}, {\"title\": \"Layer 8\"}, {\"title\": \"Layer 9\"}, {\"title\": \"Layer 10\"}, {\"title\": \"Layer 11\"}, {\"title\": \"Layer 12\"}, {\"title\": \"Layer 13\"}]}\n```\n\n```rove-chart\n{\"title\": \"Retries\", \"rows\": []}\n```"
                 }
               ]
             }

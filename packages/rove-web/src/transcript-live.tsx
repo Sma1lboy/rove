@@ -149,6 +149,7 @@ export function useLiveChat(o: {
                 options: headless.ask.options.map((option) => ({ ...option, keys: option.key })),
               }
             }
+            skip={headless.ask?.options.some((option) => option.key === "deny") ? undefined : "deny"}
             onAnswer={(key) =>
               void model.client
                 .request("live.control", { taskId: task.id, tabId: engineTab, op: "answer", id: headless.ask?.id, key })
@@ -173,6 +174,7 @@ export function useLiveChat(o: {
             blocks={tail.blocks}
             details={details}
             menu={screen?.menu ?? null}
+            skip={"\x1b"}
             onAnswer={(keys) =>
               engineTab &&
               void model.client
