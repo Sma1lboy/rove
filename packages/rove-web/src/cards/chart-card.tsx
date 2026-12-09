@@ -240,6 +240,16 @@ export function ChartCardView({ card, live }: { card: ChartCard | null; live: bo
       <Swap on={view} className={`block ${s.CARD_BODY}`}>
         {card ? view === "chart" ? <Plot card={card} /> : <DataTable card={card} /> : null}
       </Swap>
+      {card && card.moreRows + card.moreSeries > 0 ? (
+        <p className={s.CARD_NOTE}>
+          {[
+            card.moreRows > 0 ? t("transcript.cardMoreRows", { n: card.moreRows }) : "",
+            card.moreSeries > 0 ? t("transcript.cardMoreSeries", { n: card.moreSeries }) : "",
+          ]
+            .filter(Boolean)
+            .join(" · ")}
+        </p>
+      ) : null}
       <div className={s.CHART_LEGEND}>
         {card?.series.map((name, si) => {
           const v = last?.values[si]

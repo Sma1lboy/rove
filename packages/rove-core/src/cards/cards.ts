@@ -13,6 +13,8 @@ export type ChartCard = {
   readonly unit: string
   readonly series: readonly string[]
   readonly rows: readonly { readonly x: string; readonly values: readonly (number | null)[] }[]
+  readonly moreRows: number
+  readonly moreSeries: number
 }
 
 type Json = Record<string, unknown>
@@ -24,16 +26,18 @@ const table = (head: readonly string[], rows: readonly (readonly string[])[]): s
 
 function readChart(raw: unknown): ChartCard | null {
   if (!isObject(raw) || !Array.isArray(raw.rows)) return null
-  const rows = raw.rows.filter(isObject).slice(0, MAX_ROWS)
+  const all = raw.rows.filter(isObject)
+  const rows = all.slice(0, MAX_ROWS)
   const first = rows[0]
   if (!first) return null
   const x = typeof raw.x === "string" && raw.x in first ? raw.x : (Object.keys(first)[0] ?? "")
   const series: string[] = []
+  const named = new Set<string>()
   for (const row of rows) {
     for (const key of Object.keys(row)) {
-      if (key !== x && typeof row[key] === "number" && !series.includes(key) && series.length < MAX_SERIES) {
-        series.push(key)
-      }
+      if (key === x || typeof row[key] !== "number" || named.has(key)) continue
+      named.add(key)
+      if (series.length < MAX_SERIES) series.push(key)
     }
   }
   if (series.length === 0) return null
@@ -43,6 +47,8 @@ function readChart(raw: unknown): ChartCard | null {
     x,
     unit: str(raw.unit),
     series,
+    moreRows: all.length - rows.length,
+    moreSeries: named.size - series.length,
     rows: rows.map((row) => ({
       x: str(row[x]),
       values: series.map((key) => {
@@ -64,16 +70,17 @@ function chartText(card: ChartCard): string {
 export type StepsCard = {
   readonly title: string
   readonly steps: readonly { readonly title: string; readonly text: string }[]
+  readonly more: number
 }
 
 function readSteps(raw: unknown): StepsCard | null {
   if (!isObject(raw) || !Array.isArray(raw.steps)) return null
-  const steps = raw.steps
-    .filter(isObject)
+  const all = raw.steps.filter(isObject)
+  const steps = all
     .slice(0, MAX_STEPS)
     .map((step) => ({ title: str(step.title), text: str(step.text) }))
     .filter((step) => step.title !== "" || step.text !== "")
-  return steps.length > 0 ? { title: str(raw.title), steps } : null
+  return steps.length > 0 ? { title: str(raw.title), steps, more: all.length - Math.min(all.length, MAX_STEPS) } : null
 }
 
 function stepsText(card: StepsCard): string {
@@ -93,19 +100,25 @@ export type DraftCard = {
   readonly title: string
   readonly variants: readonly { readonly label: string; readonly subject: string; readonly text: string }[]
   readonly send: { readonly via: DraftVia; readonly to: string } | null
+  readonly more: number
 }
 
 function readDraft(raw: unknown): DraftCard | null {
   if (!isObject(raw) || !Array.isArray(raw.variants)) return null
-  const variants = raw.variants
-    .filter(isObject)
+  const all = raw.variants.filter(isObject)
+  const variants = all
     .slice(0, MAX_VARIANTS)
     .map((v) => ({ label: str(v.label), subject: str(v.subject), text: str(v.text) }))
     .filter((v) => v.text !== "")
   if (variants.length === 0) return null
   const via = isObject(raw.send) ? DRAFT_VIAS.find((id) => id === (raw.send as Json).via) : undefined
   const to = isObject(raw.send) ? str(raw.send.to) : ""
-  return { title: str(raw.title), variants, send: via && to ? { via, to } : null }
+  return {
+    title: str(raw.title),
+    variants,
+    send: via && to ? { via, to } : null,
+    more: all.length - Math.min(all.length, MAX_VARIANTS),
+  }
 }
 
 function draftText(card: DraftCard): string {
@@ -255,7 +268,7 @@ export const CARDS = {
   chart: {
     use: "Numbers over time or across categories: a trend, a comparison, a breakdown.",
     fields: [
-      '`rows` (required): one object per point, e.g. `{"day": "Mon", "builds": 12, "failures": 2}`. Every numeric key except the x key is drawn as its own series (at most 6). At most 500 rows.',
+      '`rows` (required): one object per point, e.g. `{"day": "Mon", "builds": 12, "failures": 2}`. Every numeric key except the x key is drawn as its own series (at most 6; the rest are left out and the card says how many). At most 500 rows (the rest are left out and the card says how many).',
       "`x`: the key that labels each point. Defaults to the first key of the first row.",
       '`type`: `"line"` (default) or `"bar"`.',
       "`title`: one short line above the chart.",
@@ -277,7 +290,7 @@ export const CARDS = {
   steps: {
     use: "A procedure the owner follows one step at a time: a tutorial, a how-to, a release checklist. Three steps or more.",
     fields: [
-      "`steps` (required): an array, in order, of `{ title, text }`. `title` is a few words. `text` is what to do, in Markdown (inline code, a short code block, a link). At most 20 steps.",
+      "`steps` (required): an array, in order, of `{ title, text }`. `title` is a few words. `text` is what to do, in Markdown (inline code, a short code block, a link). At most 20 steps (the rest are left out and the card says how many).",
       "`title`: one short line naming the whole procedure.",
     ],
     example: {
@@ -294,7 +307,7 @@ export const CARDS = {
   draft: {
     use: "Text the owner will send somewhere themselves: a message, an email, a pull request description, an issue. The owner reads it, picks a version, and copies or sends it.",
     fields: [
-      "`variants` (required): one to three versions of the text, each `{ label, subject, text }`. `text` is the exact text to send, with real line breaks written as `\\n`. `label` names the version in a couple of words (needed when there are two or more). `subject` only for something that has a subject line or a title.",
+      "`variants` (required): one to three versions of the text (a fourth and beyond are left out and the card says so), each `{ label, subject, text }`. `text` is the exact text to send, with real line breaks written as `\\n`. `label` names the version in a couple of words (needed when there are two or more). `subject` only for something that has a subject line or a title.",
       "`title`: what this is a draft of, e.g. `Reply to Dana`.",
       '`send`: `{ "via": "lark" | "weixin" | "github", "to": "<who or where, in words the owner would recognise>" }`. Add it only when you could send this yourself through that connector and it is connected. The owner then gets a Send button; pressing it sends you a message asking you to send that version, and only then do you send it. Never send a draft before that message arrives.',
     ],
