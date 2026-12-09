@@ -1,4 +1,7 @@
 import { execFile } from "node:child_process"
+import { copyFileSync, existsSync, mkdtempSync, rmSync } from "node:fs"
+import { tmpdir } from "node:os"
+import { join, resolve } from "node:path"
 import { promisify } from "node:util"
 import { linkedWorktree } from "@sma1lboy/rove-core/machines/remote-workspace.ts"
 import {
@@ -22,8 +25,8 @@ const execFileAsync = promisify(execFile)
 const MAX_DIFF_BUFFER = 32 * 1024 * 1024
 const EMPTY_USAGE: VerifyUsage = { inputTokens: 0, cachedInputTokens: 0, outputTokens: 0 }
 
-async function gitIn(cwd: string, args: readonly string[]): Promise<string> {
-  const { stdout } = await execFileAsync("git", [...args], { cwd, maxBuffer: MAX_DIFF_BUFFER })
+async function gitIn(cwd: string, args: readonly string[], env?: NodeJS.ProcessEnv): Promise<string> {
+  const { stdout } = await execFileAsync("git", [...args], { cwd, env, maxBuffer: MAX_DIFF_BUFFER })
   return stdout
 }
 
@@ -58,17 +61,33 @@ async function resolveDiffTarget(cwd: string, baseRef: string): Promise<string> 
   return baseRef
 }
 
+async function withUntrackedIndexed<T>(cwd: string, run: (env: NodeJS.ProcessEnv) => Promise<T>): Promise<T> {
+  const scratch = mkdtempSync(join(tmpdir(), "rove-verify-index-"))
+  try {
+    const scratchIndex = join(scratch, "index")
+    const sessionIndex = resolve(cwd, (await gitIn(cwd, ["rev-parse", "--git-path", "index"])).trim())
+    if (existsSync(sessionIndex)) copyFileSync(sessionIndex, scratchIndex)
+    const env = { ...process.env, GIT_INDEX_FILE: scratchIndex }
+    await gitIn(cwd, ["add", "--all"], env)
+    return await run(env)
+  } finally {
+    rmSync(scratch, { recursive: true, force: true })
+  }
+}
+
 async function collectWorktreeDiff(
   cwd: string,
   baseRef: string,
 ): Promise<{ numstat: string; stat: string; diff: string }> {
   const target = await resolveDiffTarget(cwd, baseRef)
-  const [numstat, stat, diff] = await Promise.all([
-    gitIn(cwd, ["diff", "--numstat", target]),
-    gitIn(cwd, ["diff", "--stat", target]),
-    gitIn(cwd, ["diff", "--no-color", target]),
-  ])
-  return { numstat, stat: stat.trim(), diff }
+  return withUntrackedIndexed(cwd, async (env) => {
+    const [numstat, stat, diff] = await Promise.all([
+      gitIn(cwd, ["diff", "--cached", "--numstat", target], env),
+      gitIn(cwd, ["diff", "--cached", "--stat", target], env),
+      gitIn(cwd, ["diff", "--cached", "--no-color", target], env),
+    ])
+    return { numstat, stat: stat.trim(), diff }
+  })
 }
 
 function parseRequestedEngine(raw: string | undefined): VerifyEngineId | undefined {
