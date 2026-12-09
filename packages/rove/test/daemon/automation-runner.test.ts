@@ -129,6 +129,18 @@ describe("runAutomationOnce", () => {
     expect(failed?.error).toMatch(/^script exited 2: [\s\S]*boom/)
   })
 
+  it("records a script that exits 3, as a skipped send --if-runnable does, as skipped with the verdict it printed", async () => {
+    const store = await tempStore()
+    const { deps } = fakeDeps({ store })
+    const verdict = JSON.stringify({ taskId: "T1", skipped: { run: false, reason: "busy" } })
+    const a = await store.create(
+      automation({ prompt: "", script: { command: `echo '${verdict}'; exit 3`, timeoutSeconds: 10 } }),
+    )
+
+    expect(await runAutomationOnce(deps, a, { scheduledFor: NOW, trigger: "manual" })).toBe("skipped_blocked")
+    expect(store.runsFor(a.id)[0]).toMatchObject({ blocked: { reason: "busy" }, error: "skipped: busy" })
+  })
+
   it("ignores the precheck on a manual trigger", async () => {
     const store = await tempStore()
     const { deps, created } = fakeDeps({ store })

@@ -22,7 +22,7 @@ Open the **Bot** panel on the right of a bot session to inspect and edit its set
 | --- | --- |
 | Needs you | Answer open questions (also shown above the Chat box) |
 | Working on | Jump to coding sessions this bot started |
-| Up next | Inspect routines that wake this bot |
+| Routines | The bot's check-in and every routine that delivers into its chat, each with its next run and an on/off switch. The list follows changes the bot makes in chat |
 | Connectors | Pick this bot to answer on Lark or WeChat; allow or stop its use of GitHub |
 | Soul and memory | Edit `SOUL.md` and `MEMORY.md` directly or by prompt |
 

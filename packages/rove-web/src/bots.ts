@@ -116,6 +116,7 @@ export const BOT_WAKE = "[wake] "
 const BOT_CHECKIN = "[check-in] "
 export const BOT_QUIET = "[quiet]"
 export const botCheckin = (text: string): boolean => text.includes(BOT_CHECKIN)
+export const BOT_ROUTINE_TAG = "bot"
 export const botHidden = (entry: { role: string; text: string; tools?: readonly unknown[] }): boolean =>
   entry.role === "user"
     ? entry.text.startsWith(BOT_WAKE) || botCheckin(entry.text)

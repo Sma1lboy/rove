@@ -1397,6 +1397,71 @@
           }
         ]
       }
+    },
+    "bots.routines": {
+      "$by": "taskId",
+      "B-ALFRED": {
+        "automations": [
+          {
+            "id": "r-b0",
+            "name": "Alfred check-in",
+            "repo": "/Users/demo/.rove/bots/alfred",
+            "prompt": "",
+            "schedule": "0 10,14,18 * * *",
+            "enabled": true,
+            "nextRunAt": {
+              "$in_min": 75
+            },
+            "missedRunGraceMinutes": 60,
+            "tag": "bot"
+          },
+          {
+            "id": "r-b1",
+            "name": "Morning brief: PRs, CI, inbox",
+            "repo": "/Users/demo/.rove/bots/alfred",
+            "prompt": "",
+            "schedule": "0 9 * * *",
+            "enabled": true,
+            "nextRunAt": {
+              "$in_min": 190
+            },
+            "missedRunGraceMinutes": 60,
+            "persistentSession": true,
+            "sessionTaskId": "B-ALFRED"
+          },
+          {
+            "id": "r-b2",
+            "name": "Sweep new GitHub issues",
+            "repo": "/Users/demo/.rove/bots/alfred",
+            "prompt": "",
+            "schedule": "*/30 * * * *",
+            "enabled": true,
+            "nextRunAt": {
+              "$in_min": 22
+            },
+            "missedRunGraceMinutes": 60,
+            "persistentSession": true,
+            "sessionTaskId": "B-ALFRED"
+          },
+          {
+            "id": "r-b3",
+            "name": "Friday week review",
+            "repo": "/Users/demo/.rove/bots/alfred",
+            "prompt": "",
+            "schedule": "0 17 * * FRI",
+            "enabled": true,
+            "nextRunAt": {
+              "$in_min": 2900
+            },
+            "missedRunGraceMinutes": 60,
+            "persistentSession": true,
+            "sessionTaskId": "B-ALFRED"
+          }
+        ]
+      },
+      "*": {
+        "automations": []
+      }
     }
   }
 }

@@ -4,7 +4,7 @@ import type { TabRow, TaskRow } from "rove-bridge/protocol"
 import { BotAvatar } from "./bot-avatar.tsx"
 import { useBotRuntime } from "./bot-model.ts"
 import { BotWorkerRow, BotWorkingSection } from "./bot-working.tsx"
-import { botAction, botFaces, botPanelWorkers, botTab, loadBotFace, openAsks } from "./bots.ts"
+import { BOT_ROUTINE_TAG, botAction, botFaces, botPanelWorkers, botTab, loadBotFace, openAsks } from "./bots.ts"
 import { CONN_ICON } from "./connector-icon.ts"
 import { GateAsks } from "./gate-asks.tsx"
 import { doing, headlessLive } from "./headless-live.ts"
@@ -15,6 +15,7 @@ import type { AppModel } from "./model.ts"
 import { deliver } from "./outbox.tsx"
 import type { RoutinesReply } from "./routines-data.ts"
 import { isRoveApiCommand, liveToolBrief } from "./rove-api-brief.ts"
+import { useReload } from "./pages-kit.ts"
 import { createStore, useStore } from "./store.ts"
 import { toast } from "./ui.ts"
 import { BotSection } from "./ui/bot-section.tsx"
@@ -58,6 +59,7 @@ interface Conn {
   readonly agent?: string
 }
 const FILES = ["SOUL.md", "MEMORY.md"] as const
+const ROUTINES_POLL_MS = 15_000
 
 const KEPT = "rove.web.botPanel."
 const seen = {
@@ -75,10 +77,10 @@ const seen = {
   },
 }
 
-function useRead<T>(model: AppModel, op: string, args: Record<string, unknown>): T | null {
+function useRead<T>(model: AppModel, op: string, args: Record<string, unknown>, tick = 0): T | null {
   const key = `${op} ${JSON.stringify(args)}`
   const [value, setValue] = useState<T | null>(() => (seen.get(key) as T | undefined) ?? null)
-  // biome-ignore lint/correctness/useExhaustiveDependencies: `key` stands for op and args
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `key` stands for op and args, `tick` asks again
   useEffect(() => {
     let live = true
     setValue((seen.get(key) as T | undefined) ?? null)
@@ -92,7 +94,7 @@ function useRead<T>(model: AppModel, op: string, args: Record<string, unknown>):
     return () => {
       live = false
     }
-  }, [model, key])
+  }, [model, key, tick])
   return value
 }
 
@@ -236,7 +238,8 @@ export function BotPanel({ model, task }: { model: AppModel; task: TaskRow }) {
   const { family, active, needs, stopped } = botPanelWorkers(task, payload?.tasks ?? [], payload?.gates, liveAll)
   const gates = openAsks(task, payload?.tasks ?? [], payload?.gates)
   const needsCount = gates.length + needs.length
-  const routines = useRead<RoutinesReply>(model, "routine.list", {})
+  const [tick, reload] = useReload(ROUTINES_POLL_MS)
+  const routines = useRead<RoutinesReply>(model, "bots.routines", { taskId: task.id }, tick)
   const chat = useRead<{
     connectors: { id: string; connected: boolean; account?: string; botTaskId?: string }[]
   }>(model, "connectors.chat", {})
@@ -248,13 +251,18 @@ export function BotPanel({ model, task }: { model: AppModel; task: TaskRow }) {
   const face = useStore(botFaces)[task.id]
   const off = face?.off ?? []
   const [flipped, setFlipped] = useState<Record<string, boolean>>({})
-  const next = (routines?.automations ?? []).filter(
-    (routine) => routine.sessionTaskId === task.id || routine.target?.taskId === task.id,
-  )
+  const next = routines?.automations ?? []
+  useEffect(() => {
+    setFlipped((old) => {
+      const left = Object.entries(old).filter(([id, on]) => next.find((r) => r.id === id)?.enabled !== on)
+      return left.length === Object.keys(old).length ? old : Object.fromEntries(left)
+    })
+  }, [next])
   const setRoutine = (id: string, enabled: boolean): void => {
     setFlipped((old) => ({ ...old, [id]: enabled }))
-    model.client.request("routine.setEnabled" as never, { id, enabled }).catch((err) => {
-      setFlipped((old) => ({ ...old, [id]: !enabled }))
+    model.client.request("routine.setEnabled" as never, { id, enabled }).then(reload, (err) => {
+      setFlipped(({ [id]: _, ...old }) => old)
+      reload()
       toast(err instanceof Error ? err.message : String(err))
     })
   }
@@ -280,6 +288,9 @@ export function BotPanel({ model, task }: { model: AppModel; task: TaskRow }) {
   )
   const working = live ? (live.working || live.compacting === true) && !live.ask : task.rowStatus?.kind === "running"
   const now = useStore(doing)[task.id]
+  useEffect(() => {
+    if (!working) reload()
+  }, [working, reload])
   const taskTitle = (id: string): string | undefined => payload?.tasks.find((row) => row.id === id)?.label
   const step = live?.compacting
     ? t("transcript.compacting")
@@ -393,7 +404,7 @@ export function BotPanel({ model, task }: { model: AppModel; task: TaskRow }) {
                   ? new Date(routine.nextRunAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
                   : t("bots.onEvent")}
             </span>
-            <span className={BOT_LINE_TEXT}>{routine.name}</span>
+            <span className={BOT_LINE_TEXT}>{routine.tag === BOT_ROUTINE_TAG ? t("bots.checkins") : routine.name}</span>
             <Switch
               on={flipped[routine.id] ?? routine.enabled}
               aria-label={routine.name}

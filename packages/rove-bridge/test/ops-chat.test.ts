@@ -121,7 +121,12 @@ test("deleting a bot removes its routine and its session and moves its home to t
   createBot({ name: "Alfred" })
   updateBot("alfred", { taskId: "T-BOT", wake: "A-1" })
   createBot({ name: "Scout" })
-  const { api, calls } = fakeApi({ "task.list": () => ({ tasks: [{ id: "T-BOT" }] }) })
+  const { api, calls } = fakeApi({
+    "task.list": () => ({ tasks: [{ id: "T-BOT" }] }),
+    "automation.list": () => ({
+      automations: [{ id: "R-MINE", target: { taskId: "T-BOT", tabId: "tab-1" } }, { id: "R-ELSE" }],
+    }),
+  })
   const del = (taskId: string) => chatOps["bots.delete"]?.run({ taskId }, { api })
 
   await expect(del("T-OTHER")).rejects.toThrow("not a bot's session")
@@ -130,6 +135,9 @@ test("deleting a bot removes its routine and its session and moves its home to t
   writeFileSync(join(botHome("alfred"), "MEMORY.md"), "likes tea\n")
   const { trash } = (await del("T-BOT")) as { trash: string }
   expect(calls).toContainEqual({ rpc: "automation.delete", payload: { id: "A-1" } })
+  expect(calls).toContainEqual({ rpc: "automation.delete", payload: { id: "R-MINE" } })
+  expect(calls).not.toContainEqual({ rpc: "automation.delete", payload: { id: "R-ELSE" } })
+  expect(JSON.parse(readFileSync(join(trash, "routines.json"), "utf8"))).toMatchObject([{ id: "R-MINE" }])
   expect(calls).toContainEqual({ rpc: "task.delete", payload: { taskId: "T-BOT" } })
   expect(getBot("alfred")).toBeNull()
   expect(existsSync(botHome("alfred"))).toBe(false)
@@ -161,13 +169,40 @@ test("renaming a bot's session renames the bot everywhere its name is read, and 
   writeBotFile("alfred", "SOUL.md", "I am the butler.\n")
   await botSessionRenamed(client, "T-BOT", "Wooster")
   expect(readBotFile("alfred", "SOUL.md")).toBe("I am the butler.\n")
+})
 
-  await botSessionArchived(client, "T-BOT", true)
-  await botSessionArchived(client, "T-BOT", false)
-  expect(sent.slice(-2)).toEqual([
+test("hiding a bot pauses its check-in and showing it again resumes the same conversation, keeping a check-in the owner turned off off", async () => {
+  home = mkdtempSync(join(tmpdir(), "rove-chat-ops-"))
+  process.env.ROVE_HOME_DIR = home
+  createBot({ name: "Alfred" })
+  updateBot("alfred", { taskId: "T-BOT", wake: "A-1" })
+  let enabled = true
+  const sent: unknown[] = []
+  const client = {
+    request: async (name: string, payload?: unknown) => {
+      if (name === "automation.list") return { automations: [{ id: "A-1", enabled }] } as never
+      sent.push({ name, payload })
+      return {} as never
+    },
+  }
+  const revived: string[] = []
+  const revive = (id: string) => void revived.push(id)
+  const hide = (archived: boolean) => botSessionArchived(client, "T-BOT", archived, revive)
+
+  await hide(true)
+  enabled = false
+  await hide(false)
+  expect(sent).toEqual([
     { name: "automation.update", payload: { id: "A-1", enabled: false } },
     { name: "automation.update", payload: { id: "A-1", enabled: true } },
   ])
+  expect(revived).toEqual(["T-BOT"])
+
+  sent.length = 0
+  await hide(true)
+  await hide(false)
+  expect(sent).toEqual([])
+  expect(getBot("alfred")?.wakeHidden).toBeUndefined()
 })
 
 test("a bot moves to another headless engine in a fresh conversation on its tab, and only headless engines are offered", async () => {
