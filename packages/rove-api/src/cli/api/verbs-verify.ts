@@ -1,5 +1,6 @@
 import { VERIFY_ENGINES } from "@sma1lboy/rove-core/verify/runner.ts"
 import { F } from "./flags.ts"
+import { handleDistillGuards, handleIntegrate } from "./handlers-integrate.ts"
 import { handleOutcomes, handleVerify } from "./handlers-verify.ts"
 import type { VerbSpec } from "./types.ts"
 
@@ -105,5 +106,75 @@ export const VERIFY_VERBS: readonly VerbSpec[] = [
       },
     ],
     handler: handleOutcomes,
+  },
+  {
+    name: "integrate",
+    group: "read",
+    summary:
+      "Probe cross-branch integration across active sessions without touching any worktree: extracts per-branch file, exported-symbol, import, and side-effect manifests, detects file overlaps and zero-git-conflict semantic collisions, runs in-memory `git merge-tree --write-tree` pairwise and batch merge probes, and optionally executes `--check CMD` on the ephemeral combined tree with per-branch failure isolation.",
+    flags: [
+      F.repo(false),
+      F.taskIds("Comma-separated task ids to speculatively integrate."),
+      {
+        name: "group",
+        type: "string",
+        placeholder: "GROUPID",
+        description: "Speculatively integrate all sessions in one fan-out group.",
+      },
+      {
+        name: "base",
+        type: "string",
+        placeholder: "REF",
+        description: "Base commit or branch (defaults to origin/main, main, or HEAD).",
+      },
+      {
+        name: "check",
+        type: "string",
+        placeholder: "CMD",
+        description:
+          "Optional shell command to run inside an ephemeral checkout of the combined speculative merge tree (auto-isolates individual branches if the batch fails).",
+      },
+      {
+        name: "timeout",
+        type: "uint",
+        default: "180",
+        placeholder: "SEC",
+        description: "Maximum seconds for each speculative --check execution.",
+      },
+      {
+        name: "limit",
+        type: "uint",
+        default: "12",
+        placeholder: "N",
+        description:
+          "With --repo or --group: integrate at most N most recently updated unfinished sessions (one per worktree). Pairwise merge probes run only on pairs that share files.",
+      },
+    ],
+    handler: handleIntegrate,
+  },
+  {
+    name: "distill-guards",
+    group: "read",
+    offline: true,
+    summary:
+      "Cluster recurring defects and risk signals from ~/.rove/outcomes.jsonl into deterministic check candidates, path-scoped spatio-temporal rules, and writer->verifier routing calibration hints.",
+    flags: [
+      F.repo(false),
+      {
+        name: "min-count",
+        type: "uint",
+        default: "2",
+        placeholder: "N",
+        description: "Minimum occurrences required before surfacing a guard or calibration candidate.",
+      },
+      {
+        name: "limit",
+        type: "uint",
+        default: "200",
+        placeholder: "N",
+        description: "Maximum most-recent outcome records to inspect (0 = all).",
+      },
+    ],
+    handler: handleDistillGuards,
   },
 ]

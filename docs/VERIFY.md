@@ -16,7 +16,30 @@ rove api verify --task-id <id> --repair
 
 # Read verification history and vendor-pair effectiveness
 rove api outcomes --repo "$PWD"
+
+# Probe cross-branch file overlaps, semantic collisions, and in-memory merges
+rove api integrate --repo "$PWD" --check "bun run typecheck"
+
+# Distill recurring defects into deterministic checks and path-scoped rules
+rove api distill-guards --repo "$PWD"
 ```
+
+## Speculative integration (`integrate`)
+
+Parallel worktrees often pass local tests while colliding semantically at merge time. `rove api integrate` inspects active local worktrees without modifying any checkout:
+
+- Builds per-branch file, exported-symbol, relative-import, and side-effect manifests relative to each branch's merge-base.
+- Flags both direct file overlaps and zero-git-conflict semantic collisions (exported symbol edits imported by sibling branches, or global listeners paired with dynamic imports/Workers in the same package).
+- Runs in-memory `git merge-tree --write-tree` probes pairwise and across the full batch.
+- With `--check CMD`, materializes the combined speculative tree into a throwaway directory, runs the command, and isolates individual branches if the batch fails.
+
+## Guard distillation (`distill-guards`)
+
+`rove api distill-guards` clusters recurring findings in `~/.rove/outcomes.jsonl` into:
+
+- **Deterministic check candidates**: structural signals (`packaging_or_build`, `global_listener`, `dynamic_import_or_worker`, `daemon_or_pty_lifecycle`) that should become `pre-pr` or architecture tests.
+- **Spatio-temporal rules**: path-scoped reminders attached to repeatedly failing files.
+- **Routing calibrations**: writer→verifier pairs with high `BLOCK` rates or clean `L0` streaks.
 
 ## How it works
 
