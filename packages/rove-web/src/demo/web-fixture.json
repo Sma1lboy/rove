@@ -4806,5 +4806,151 @@
         "installed": false
       }
     ]
+  },
+  "usage.get": {
+    "usage": [
+      {
+        "vendor": "claude",
+        "name": "Claude",
+        "capturedAt": {
+          "$ago_min": 2,
+          "$as": "ms"
+        },
+        "windows": [
+          {
+            "kind": "session",
+            "label": "5h",
+            "percent": 42,
+            "resetsAt": {
+              "$in_min": 120,
+              "$as": "ms"
+            }
+          },
+          {
+            "kind": "week",
+            "label": "7d",
+            "percent": 81,
+            "resetsAt": {
+              "$in_min": 4200,
+              "$as": "ms"
+            }
+          }
+        ]
+      },
+      {
+        "vendor": "codex",
+        "name": "Codex",
+        "capturedAt": {
+          "$ago_min": 7,
+          "$as": "ms"
+        },
+        "windows": [
+          {
+            "kind": "primary",
+            "label": "7d",
+            "percent": 97,
+            "resetsAt": {
+              "$in_min": 1800,
+              "$as": "ms"
+            }
+          }
+        ]
+      },
+      {
+        "vendor": "antigravity",
+        "name": "Antigravity",
+        "capturedAt": {
+          "$ago_min": 3,
+          "$as": "ms"
+        },
+        "via": "magpie",
+        "windows": [
+          {
+            "kind": "Gemini · 7 days",
+            "label": "Gemini · 7d",
+            "percent": 38,
+            "resetsAt": {
+              "$in_min": 3900,
+              "$as": "ms"
+            }
+          },
+          {
+            "kind": "Gemini · 5 hours",
+            "label": "Gemini · 5h",
+            "percent": 12,
+            "resetsAt": {
+              "$in_min": 170,
+              "$as": "ms"
+            }
+          }
+        ],
+        "accounts": [
+          {
+            "id": "magpie:agy-cli/ada@example.com",
+            "label": "ada@example.com",
+            "source": "magpie",
+            "windows": [
+              {
+                "kind": "Gemini · 7 days",
+                "label": "Gemini · 7d",
+                "percent": 38,
+                "resetsAt": {
+                  "$in_min": 3900,
+                  "$as": "ms"
+                }
+              },
+              {
+                "kind": "Gemini · 5 hours",
+                "label": "Gemini · 5h",
+                "percent": 12,
+                "resetsAt": {
+                  "$in_min": 170,
+                  "$as": "ms"
+                }
+              }
+            ],
+            "capturedAt": {
+              "$ago_min": 3,
+              "$as": "ms"
+            }
+          },
+          {
+            "id": "magpie:agy-cli/lin@example.com",
+            "label": "lin@example.com",
+            "source": "magpie",
+            "stale": true,
+            "error": "agy's sign-in is due to be renewed. Refresh this account's usage in magpie (`magpie quota refresh agy-cli`).",
+            "windows": [],
+            "capturedAt": {
+              "$ago_min": 15840,
+              "$as": "ms"
+            }
+          }
+        ]
+      },
+      {
+        "vendor": "cursor",
+        "name": "Cursor",
+        "capturedAt": {
+          "$ago_min": 5,
+          "$as": "ms"
+        },
+        "via": "magpie",
+        "windows": [],
+        "accounts": [
+          {
+            "id": "magpie:cursor/ada@example.com",
+            "label": "ada@example.com",
+            "source": "magpie",
+            "error": "Cursor's sign-in has run out; sign in again from magpie's Providers page or run `cursor-agent login`.",
+            "windows": [],
+            "capturedAt": {
+              "$ago_min": 5,
+              "$as": "ms"
+            }
+          }
+        ]
+      }
+    ]
   }
 }

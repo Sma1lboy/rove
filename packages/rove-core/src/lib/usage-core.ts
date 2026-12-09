@@ -83,6 +83,7 @@ export interface QuotaAccountView {
   readonly plan?: string
   readonly active: boolean
   readonly stale: boolean
+  readonly error?: string
   readonly windows: readonly (UsageChipView & { readonly percent: number })[]
 }
 
@@ -109,7 +110,7 @@ export function quotaGroups(
       },
     ]
     const views = accounts
-      .filter((account) => account.windows.length > 0)
+      .filter((account) => account.windows.length > 0 || account.error)
       .map((account) => ({
         id: account.id,
         label: account.label,
@@ -118,6 +119,7 @@ export function quotaGroups(
         ...(account.plan ? { plan: account.plan } : {}),
         active: account.active === true,
         stale: account.stale === true,
+        ...(account.error ? { error: account.error } : {}),
         windows: dedupeResets(
           account.windows,
           account.windows.map((w) => ({ ...chipOf(w, nowMs, show), percent: shownPercent(w.percent, show) })),
