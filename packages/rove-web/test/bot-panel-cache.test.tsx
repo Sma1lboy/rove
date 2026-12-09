@@ -229,3 +229,33 @@ test("Working on shows plain-word action and active dispatched workers, and empt
     locale.set(prevLocale)
   }
 })
+
+test("a connector that belongs to one bot is switched on in that bot's panel only", () => {
+  const kept: Record<string, unknown> = {
+    "connectors.chat {}": { connectors: ["lark", "weixin"].map((id) => ({ id, connected: true, botTaskId: "B-1" })) },
+    "github.status {}": { status: { account: "demo-dev" } },
+  }
+  Object.assign(globalThis, {
+    sessionStorage: {
+      getItem: (key: string) => JSON.stringify(kept[key.replace("rove.web.botPanel.", "")] ?? null),
+    },
+  })
+  const prevLocale = locale.get()
+  locale.set("en")
+  try {
+    const bots = ["B-1", "B-2"].map((id) => ({ id, label: id, title: id, repo: `/bots/${id}` }) as TaskRow)
+    const model = { tasks: createStore({ tasks: bots, gates: [] }), tabs: createStore({}) } as unknown as AppModel
+    const on = (task: TaskRow, name: string): boolean => {
+      const html = renderToStaticMarkup(<BotPanel model={model} task={task} />)
+      const sw = html.match(new RegExp(`<button[^>]*aria-label="[^"]*${name}"[^>]*>`))?.[0] ?? ""
+      expect(sw).toContain('role="switch"')
+      return sw.includes('aria-checked="true"')
+    }
+    const [owner, other] = bots as [TaskRow, TaskRow]
+    for (const name of ["Lark", "WeChat"]) expect([on(owner, name), on(other, name)]).toEqual([true, false])
+    expect([on(owner, "GitHub"), on(other, "GitHub")]).toEqual([true, true])
+    expect(renderToStaticMarkup(<BotPanel model={model} task={other} />)).toContain("Goes to B-1")
+  } finally {
+    locale.set(prevLocale)
+  }
+})

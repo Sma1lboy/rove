@@ -23,15 +23,15 @@ Open the **Bot** panel on the right of a bot session to inspect and edit its set
 | Needs you | Answer open questions (also shown above the Chat box) |
 | Working on | Jump to coding sessions this bot started |
 | Up next | Inspect routines that wake this bot |
-| Connectors | Toggle Lark, WeChat, or GitHub for this bot |
+| Connectors | Pick this bot to answer on Lark or WeChat; allow or stop its use of GitHub |
 | Soul and memory | Edit `SOUL.md` and `MEMORY.md` directly or by prompt |
 
 ## Per-bot connector switches
 
-**Turning a connector off in the Bot panel is an instruction, not a credential lock.** The connector and its credentials remain active on your machine for everything else.
+The switch on a card means one thing per connector.
 
-- Each connected Lark, WeChat, and GitHub card has a switch. Turning one off lists it in that bot's `AGENTS.md` and sends a silent notice to a running bot so it stops using that connector.
-- The **WeChat** and **Lark** cards also show which bot answers that chat app: this bot, another bot, or none. Click that line to connect the chat app to this bot (it leaves the bot that had it), or click again to disconnect it. While no bot is connected, messages sent there are not handled and the sender is told so.
+- **WeChat** and **Lark** each belong to one bot, so the switch is on only in the panel of the bot that answers there. In any other bot's panel it is off, and the line under the name says where messages go (**Goes to Alfred**) or that no bot answers yet. Turn it on and this bot answers there from now on; the bot that had it stops getting those messages and its switch goes off. Turn it off in the bot that has it and the chat app is connected to no bot: messages sent there are not handled and the sender is told so, until you turn it on for a bot.
+- **GitHub** is not tied to one bot. Its switch says whether this bot may use GitHub, so it can be on for several bots at once. Turning it off is an instruction, not a credential lock: it lists GitHub in that bot's `AGENTS.md` and sends a silent notice to a running bot so it stops using it. The account stays signed in on your machine for everything else.
 
 ## Edit SOUL.md and MEMORY.md
 

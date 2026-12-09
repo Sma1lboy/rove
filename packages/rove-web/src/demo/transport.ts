@@ -53,6 +53,11 @@ export function answer(op: string, args: Obj = {}, now = Date.now()): Json {
     ops["prefs.get"].prefs[args.key] = args.value ?? null
     return { prefs: ops["prefs.get"].prefs }
   }
+  const chat = ops["connectors.chat"]
+  if (op === "connectors.chatUpdate" && "botTaskId" in args && isObj(chat) && Array.isArray(chat.connectors)) {
+    for (const row of chat.connectors) if (isObj(row) && row.id === args.id) row.botTaskId = args.botTaskId ?? null
+    return {}
+  }
   let entry: Json = ops[op] ?? {}
   if (isObj(entry) && typeof entry.$same_as === "string") entry = ops[entry.$same_as] ?? {}
   if (isObj(entry) && entry.$by !== undefined) {
