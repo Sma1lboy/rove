@@ -194,4 +194,27 @@ describe("Rove package distribution", () => {
     expect(themes).toContain('<link rel="stylesheet" href="/themes.css">')
     expect(themes).toMatch(/<script[^>]+src="\/themes\.js"/)
   })
+
+  test("the published PTY sidecar copies every relative module pty-server.mjs imports", () => {
+    const buildSrc = read("packages/rove/scripts/build.ts")
+    const match = buildSrc.match(/const WEB_PTY_SIDE_CAR_FILES = \[([\s\S]*?)\]/)
+    expect(match, "WEB_PTY_SIDE_CAR_FILES missing from build.ts").not.toBeNull()
+    const packaged = new Set(Array.from(match?.[1].matchAll(/"([^"]+)"/g) ?? [], (m) => m[1]))
+
+    const needed = new Set<string>()
+    const queue = ["pty-server.mjs"]
+    while (queue.length > 0) {
+      const file = queue.shift() as string
+      if (needed.has(file)) continue
+      needed.add(file)
+      const src = read(`packages/rove-harness/${file}`)
+      for (const dep of src.matchAll(/(?:from|import)\s*\(?["']\.\/([^"']+\.mjs)["']/g)) {
+        const next = dep[1]
+        if (next && !needed.has(next)) queue.push(next)
+      }
+    }
+
+    const missing = [...needed].filter((file) => !packaged.has(file)).sort()
+    expect(missing).toEqual([])
+  })
 })

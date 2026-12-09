@@ -14,9 +14,17 @@ const WEB_DIST_DIR = `${WEB_PACKAGE_DIR}/dist`
 const WEB_OUT_DIR = "./dist/web-ui"
 const WEB_PTY_SIDE_CAR_FILES = [
   "origin-policy.mjs",
+  "pty-auth.mjs",
+  "pty-cast.mjs",
+  "pty-env.mjs",
+  "pty-parent-watch.mjs",
+  "pty-screen.mjs",
   "pty-scrollback.mjs",
-  "pty-session-lifecycle.mjs",
   "pty-server.mjs",
+  "pty-session-lifecycle.mjs",
+  "pty-spec.mjs",
+  "pty-theme.mjs",
+  "pty-tree-kill.mjs",
 ]
 const VOICE_SRC_DIR = "../../scripts/voice"
 const VOICE_OUT_DIR = "./dist/voice"
