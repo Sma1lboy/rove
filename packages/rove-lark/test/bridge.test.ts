@@ -114,7 +114,7 @@ describe("a Lark message", () => {
     await b.onLine(event("om_2", { sender_id: "ou_mate", chat_type: "group", mentions: [{ id: BOT }] }))
     expect(recorded).toEqual([
       [ops.send.mock.calls[0]?.[2], { connector: "lark", owner: true, sender: "Jo", text: "text om_1" }],
-      [ops.send.mock.calls[1]?.[2], { connector: "lark", owner: false, sender: "ou_mate…", text: "text om_2" }],
+      [ops.send.mock.calls[1]?.[2], { connector: "lark", owner: false, sender: "ou_mate", text: "text om_2" }],
     ])
   })
 

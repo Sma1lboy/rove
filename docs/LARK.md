@@ -86,7 +86,8 @@ In the bot's chat in the web, desktop and phone, each Lark message is a
 bubble on the right with a small label above it: **Lark** for the owner's, the
 sender's open_id and **Lark** for anyone else's, in a grey bubble. The text the
 bot sent with `lark-cli im +messages-reply` reads as its answer, marked
-**Sent to Lark**. Rove records who wrote a message when it delivers it
+**Sent to Lark**, once the command succeeded. Text the shell builds (`$(...)`,
+`$VAR`, `@file`) is not known to Rove, so that reply stays a plain command row. Rove records who wrote a message when it delivers it
 (`~/.rove/connectors/inbound.jsonl`); text inside a message cannot change the
 label.
 

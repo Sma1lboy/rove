@@ -23,6 +23,7 @@ export interface MessageVia {
   readonly sender?: string
   readonly text: string
   readonly images?: readonly string[]
+  readonly files?: readonly string[]
 }
 
 export interface Message {

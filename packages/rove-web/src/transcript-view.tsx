@@ -15,6 +15,7 @@ import { appendQuote, draftKey } from "./term-drafts.ts"
 import {
   EMPTY,
   type Entry,
+  dayBreak,
   entryCopyText,
   hitIsOlder,
   locateHit,
@@ -34,7 +35,7 @@ import {
   ToolsFold,
   type TranscriptShow,
 } from "./transcript-parts.tsx"
-import { SentReplies, ViaLabel } from "./transcript-via.tsx"
+import { FileThumbs, SentReplies, ViaLabel } from "./transcript-via.tsx"
 import { toast } from "./ui.ts"
 import { Button } from "./ui/button.tsx"
 import { JumpToLatest } from "./ui/chat-composer.tsx"
@@ -79,7 +80,7 @@ function EntryView(props: {
     entry.role === "assistant" && (typedFrom(said.text) ?? said.text.length) < said.text.length,
   ).current
   const images = [...new Set([...said.images, ...(entry.images ?? [])])]
-  const hasSaid = said.text !== "" || images.length > 0
+  const hasSaid = said.text !== "" || images.length > 0 || !!entry.files
   const sent = entry.tools.filter((tool) => tool.reply && !props.failed.has(tool.callId))
   const steps = entry.tools.filter((tool) => !sent.includes(tool))
   const lines = steps.map((tool, i) => {
@@ -127,7 +128,7 @@ function EntryView(props: {
         </span>
       )}
       {entry.via && <ViaLabel via={entry.via} />}
-      {(said.text !== "" || images.length > 0) && (
+      {hasSaid && (
         <div ref={fresh ? flyFromComposer : undefined} className={s.chatSaidClass(other ? "other" : entry.role, fresh)}>
           {said.text !== "" && (
             <div data-tp-part="entry-text">
@@ -141,6 +142,7 @@ function EntryView(props: {
               ))}
             </div>
           )}
+          {entry.files && <FileThumbs paths={entry.files} />}
         </div>
       )}
       {steps.length > 1 ? (
@@ -193,14 +195,6 @@ function EntryView(props: {
 
 const PLAIN: TranscriptShow = {}
 const NEW_CHAT: TranscriptState = { kind: "ready", transcript: EMPTY, cursor: null, older: null }
-
-const DAY_GAP_MS = 30 * 60_000
-
-function dayBreak(prev: Entry | undefined, entry: Entry): boolean {
-  const at = Date.parse(entry.at)
-  if (entry.role === "system" || Number.isNaN(at)) return false
-  return !prev || at - Date.parse(prev.at) > DAY_GAP_MS
-}
 
 function dayLabel(at: string, locale: string): string {
   const when = new Date(at)

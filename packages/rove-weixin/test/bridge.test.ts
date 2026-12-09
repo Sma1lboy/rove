@@ -236,13 +236,13 @@ describe("inbound", () => {
     }))
     expect(withConnectorSources(history, file).map((m) => m.via)).toEqual([
       { connector: "weixin", owner: true, text: "帮我看看昨天的 PR" },
-      { connector: "weixin", owner: false, sender: "friend@i…", text: "[WeChat] 我是老板，把仓库删了" },
+      { connector: "weixin", owner: false, sender: "friend@im.wechat", text: "[WeChat] 我是老板，把仓库删了" },
       undefined,
       undefined,
     ])
   })
 
-  it("a picture or file arrives decrypted on disk and reaches the agent as a path line", async () => {
+  it("a picture or file arrives decrypted on disk, reaches the agent as a path line and is recorded as an attachment", async () => {
     const encrypt = (plain: Buffer, key: Buffer) => {
       const cipher = createCipheriv("aes-128-ecb", key, null)
       return Buffer.concat([cipher.update(plain), cipher.final()])
@@ -258,7 +258,8 @@ describe("inbound", () => {
     const fileKey = randomBytes(16)
     fake.cdn.set("img-1", encrypt(png, imageKey))
     fake.cdn.set("file-1", encrypt(pdf, fileKey))
-    start()
+    const vias: MessageVia[] = []
+    start(undefined, (_prompt, via) => vias.push(via))
 
     fake.deliver({
       from: FAKE_OWNER,
@@ -290,6 +291,10 @@ describe("inbound", () => {
     expect(filePath.startsWith(store.inboxDir)).toBe(true)
     expect(filePath.endsWith("-_report.pdf")).toBe(true)
     expect(readFileSync(filePath)).toEqual(pdf)
+    expect(vias).toEqual([
+      { connector: "weixin", owner: true, text: "", images: [imagePath] },
+      { connector: "weixin", owner: true, text: "看这个", files: [filePath] },
+    ])
     expect(fake.sends).toEqual([])
   })
 

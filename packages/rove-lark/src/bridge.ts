@@ -107,7 +107,7 @@ export function createLarkBridge(deps: LarkBridgeDeps, timings = DONE_TIMINGS) {
       void deps.react(id, "OnIt")
       const { taskId, prompt } = sent
       const owner = e.sender_id === config.ownerOpenId
-      const name = owner ? config.ownerName : e.sender_id && `${e.sender_id.slice(0, 10)}…`
+      const name = owner ? config.ownerName : e.sender_id
       try {
         deps.record?.(prompt, {
           connector: "lark",

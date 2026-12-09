@@ -3,7 +3,16 @@ import { CONN_ICON } from "./connector-icon.ts"
 import { ReplyMarkdown } from "./decode-text.tsx"
 import { t } from "./i18n/index.ts"
 import type { ToolLine } from "./transcript-data.ts"
+import { AttachThumbs } from "./ui/attach-thumbs.tsx"
 import * as s from "./ui/transcript.ts"
+
+export function FileThumbs({ paths }: { paths: readonly string[] }) {
+  return (
+    <div className={s.CHAT_IMAGES} data-tp-part="entry-files">
+      <AttachThumbs items={paths.map((path) => ({ id: path, name: path.split("/").pop() || path }))} />
+    </div>
+  )
+}
 
 export function ViaLabel({ via }: { via: MessageVia }) {
   const Icon = CONN_ICON[via.connector]
@@ -16,7 +25,9 @@ export function ViaLabel({ via }: { via: MessageVia }) {
     >
       {!via.owner && (
         <>
-          <span className={s.CHAT_VIA_WHO}>{via.sender ?? t("transcript.viaSomeone")}</span>
+          <span className={s.CHAT_VIA_WHO} title={via.sender}>
+            {via.sender ?? t("transcript.viaSomeone")}
+          </span>
           <span aria-hidden="true">·</span>
         </>
       )}
@@ -33,10 +44,11 @@ export function SentReplies({ sent, said }: { sent: readonly ToolLine[]; said: s
   return (
     <>
       {sent
-        .filter((tool) => same(tool.reply?.text ?? "") !== same(said))
+        .filter((tool) => tool.reply?.files || same(tool.reply?.text ?? "") !== same(said))
         .map((tool) => (
           <div key={tool.callId} className={s.CHAT_SAID} data-tp-part="entry-reply">
-            <ReplyMarkdown typing={false} cards={false} source={tool.reply?.text ?? ""} />
+            {tool.reply?.text && <ReplyMarkdown typing={false} cards={false} source={tool.reply.text} />}
+            {tool.reply?.files && <FileThumbs paths={tool.reply.files} />}
           </div>
         ))}
       {connectors.map((connector) => {

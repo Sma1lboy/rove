@@ -1,7 +1,8 @@
 import { cardsAsText } from "@sma1lboy/rove-core/cards/cards.ts"
+import { readSentLine, sentLine } from "@sma1lboy/rove-core/lib/connector-sent.ts"
 import type { MessageVia } from "@sma1lboy/rove-core/types/engine.ts"
 import { BOT_QUIET, botHidden } from "./bots.ts"
-import { type ConnectorReply, connectorReply } from "./connector-reply.ts"
+import { type ConnectorCall, type ConnectorReply, connectorCall, connectorReply } from "./connector-reply.ts"
 import { t } from "./i18n/index.ts"
 export interface ReadReply {
   readonly source?: "history" | "terminal"
@@ -64,6 +65,7 @@ export interface ToolLine {
   readonly full?: string
   readonly input?: unknown
   readonly at?: string
+  readonly call?: ConnectorCall
   readonly reply?: ConnectorReply
 }
 
@@ -74,6 +76,7 @@ export interface Entry {
   readonly text: string
   readonly tools: readonly ToolLine[]
   readonly images?: readonly string[]
+  readonly files?: readonly string[]
   readonly notice?: Notice
   readonly via?: MessageVia
   readonly compaction?: { readonly tokensBefore?: number }
@@ -110,7 +113,7 @@ export const EMPTY: Transcript = {
 
 const OUTPUT_CHARS = 4000
 
-function outputText(output: unknown): string {
+function outputText(output: unknown, max = OUTPUT_CHARS): string {
   const text =
     typeof output === "string"
       ? output
@@ -119,7 +122,7 @@ function outputText(output: unknown): string {
         : output == null
           ? ""
           : JSON.stringify(output)
-  return text.slice(0, OUTPUT_CHARS)
+  return text.slice(0, max)
 }
 
 const SUMMARY_KEYS = ["command", "cmd", "file_path", "path", "pattern", "query", "url", "description", "prompt"]
@@ -295,19 +298,20 @@ function parsePage(
         else toolImages.push([block.callId, [block.path]])
       } else if (block.type === "image" && block.path) images.push(block.path)
       else if (block.type === "tool_call") {
-        const reply = role === "assistant" ? connectorReply(block.input) : null
+        const call = role === "assistant" ? connectorCall(block.input) : null
         tools.push({
           callId: block.callId ?? "",
           name: block.name ?? "tool",
           ...toolBrief(block.input),
           input: block.input,
           ...(message.timestamp ? { at: message.timestamp } : {}),
-          ...(reply ? { reply } : {}),
+          ...(call ? { call } : {}),
         })
       } else if (block.type === "tool_result" && block.callId) {
         if (block.isError) failed.push(block.callId)
         if (block.declined) declined.push(block.callId)
-        const text = outputText(block.output)
+        const record = block.isError ? null : readSentLine(outputText(block.output, Number.POSITIVE_INFINITY))
+        const text = record ? sentLine(record) : outputText(block.output)
         if (text) outputs.push([block.callId, text])
         if (message.timestamp) ended.push([block.callId, message.timestamp])
       }
@@ -322,6 +326,7 @@ function parsePage(
         tools: [],
         via,
         ...(via.images?.length ? { images: via.images } : {}),
+        ...(via.files?.length ? { files: via.files } : {}),
       })
       return
     }
@@ -347,8 +352,20 @@ export function addPage(base: Transcript, messages: readonly RawMessage[], first
   const toolImages = page.toolImages.length > 0 ? new Map([...base.toolImages, ...page.toolImages]) : base.toolImages
   const ended = page.ended.length > 0 ? new Map([...base.ended, ...page.ended]) : base.ended
   const thoughts = page.thoughts.length > 0 ? new Map([...base.thoughts, ...page.thoughts]) : base.thoughts
+  const done = (id: string) => (outputs.has(id) || ended.has(id)) && !failed.has(id)
+  const settle = (tool: ToolLine): ToolLine => {
+    const reply =
+      tool.call && !tool.reply && done(tool.callId) ? connectorReply(tool.call, outputs.get(tool.callId) ?? "") : null
+    return reply ? { ...tool, reply } : tool
+  }
+  const entries = [...byIndex.values()]
+    .sort((a, b) => a.index - b.index)
+    .map((entry) => {
+      const tools = entry.tools.map(settle)
+      return tools.some((tool, i) => tool !== entry.tools[i]) ? { ...entry, tools } : entry
+    })
   return {
-    entries: [...byIndex.values()].sort((a, b) => a.index - b.index),
+    entries,
     failed,
     declined,
     outputs,
@@ -456,4 +473,12 @@ export function entryCopyText(entry: Entry, failed: ReadonlySet<string>, decline
     return sent.length > 0 ? sent.join("\n\n") : entryMarkdown(entry, failed, declined)
   }
   return entry.role === "assistant" ? cardsAsText(entry.text, t("transcript.cardLocationElsewhere")) : entry.text
+}
+
+const DAY_GAP_MS = 30 * 60_000
+
+export function dayBreak(prev: Entry | undefined, entry: Entry): boolean {
+  const at = Date.parse(entry.at)
+  if (entry.role === "system" || Number.isNaN(at)) return false
+  return !prev || at - Date.parse(prev.at) > DAY_GAP_MS
 }
