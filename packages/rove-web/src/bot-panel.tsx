@@ -290,7 +290,7 @@ export function BotPanel({ model, task }: { model: AppModel; task: TaskRow }) {
         : (now ?? t("bots.reading"))
   const titleOf = (id: string): string => taskTitle(id) ?? ""
   const owned = (conn: Conn): boolean => conn.id !== "github"
-  const isOn = (conn: Conn): boolean => !off.includes(conn.id) && (!owned(conn) || conn.agent === task.id)
+  const isOn = (conn: Conn): boolean => (owned(conn) ? conn.agent === task.id : !off.includes(conn.id))
   const route = (conn: Conn, here: boolean): void => {
     setMoved((old) => ({ ...old, [conn.id]: here ? task.id : null }))
     model.client
@@ -326,9 +326,8 @@ export function BotPanel({ model, task }: { model: AppModel; task: TaskRow }) {
       )
   }
   const flip = (conn: Conn): void => {
-    const on = !isOn(conn)
-    if (owned(conn)) route(conn, on)
-    if (!owned(conn) || (on && off.includes(conn.id))) allow(conn, on)
+    if (owned(conn)) route(conn, !isOn(conn))
+    else allow(conn, !isOn(conn))
   }
   const connSub = (conn: Conn): string =>
     !conn.on
@@ -339,11 +338,9 @@ export function BotPanel({ model, task }: { model: AppModel; task: TaskRow }) {
           : (conn.account ?? "")
         : isOn(conn)
           ? t("bots.connHere")
-          : conn.agent === task.id
-            ? t("bots.connOff")
-            : conn.agent
-              ? t("bots.connElsewhere", { who: titleOf(conn.agent) })
-              : t("bots.connNone")
+          : conn.agent
+            ? t("bots.connElsewhere", { who: titleOf(conn.agent) })
+            : t("bots.connNone")
   return (
     <div className={BOT_PANEL} data-bot-panel="">
       <header className={BOT_HERO}>

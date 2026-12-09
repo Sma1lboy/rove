@@ -131,6 +131,16 @@ describe("bot store", () => {
     expect(next.engine).toBe("codex")
   })
 
+  it("lets ownership alone decide WeChat and Lark, whatever an old record says is off", () => {
+    const h = home()
+    const bot = createBot({ name: "Butler" }, h)
+    const record = join(botHome(bot.id, h), "bot.json")
+    writeFileSync(record, JSON.stringify({ ...bot, off: ["weixin", "lark", "github"] }))
+    expect(getBot(bot.id, h)?.off).toEqual(["github"])
+    refreshBotRules(getBot(bot.id, h)!, "rove", h)
+    expect(readFileSync(join(botHome(bot.id, h), "AGENTS.md"), "utf8")).toContain("turned these off for you: GitHub.")
+  })
+
   it("skips a directory whose record is unreadable", () => {
     const h = home()
     const { id } = createBot({ name: "a" }, h)
