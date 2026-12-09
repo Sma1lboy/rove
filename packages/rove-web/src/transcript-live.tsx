@@ -67,6 +67,7 @@ export function useLiveChat(o: {
               key={tool.callId}
               tool={tool}
               failed={transcript.failed.has(tool.callId)}
+              declined={transcript.declined.has(tool.callId)}
               output={transcript.outputs.get(tool.callId)}
               show={NOTE_SHOW}
             />

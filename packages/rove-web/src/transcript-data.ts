@@ -53,6 +53,7 @@ export type RawBlock = {
   readonly input?: unknown
   readonly output?: unknown
   readonly isError?: boolean
+  readonly declined?: boolean
   readonly tokensBefore?: number
 }
 
@@ -90,6 +91,7 @@ export interface Notice {
 export interface Transcript {
   readonly entries: readonly Entry[]
   readonly failed: ReadonlySet<string>
+  readonly declined: ReadonlySet<string>
   readonly outputs: ReadonlyMap<string, string>
   readonly toolImages: ReadonlyMap<string, readonly string[]>
   readonly ended: ReadonlyMap<string, string>
@@ -99,6 +101,7 @@ export interface Transcript {
 export const EMPTY: Transcript = {
   entries: [],
   failed: new Set(),
+  declined: new Set(),
   outputs: new Map(),
   toolImages: new Map(),
   ended: new Map(),
@@ -216,7 +219,14 @@ function toolArgument(input: unknown): { text: string; kind: "command" | "path" 
   return { text: "", kind: "other" }
 }
 
+export function askedQuestions(input: unknown): string[] {
+  const list = (input as { questions?: unknown } | null)?.questions
+  return Array.isArray(list) ? list.flatMap((q) => (typeof q?.question === "string" ? [q.question] : [])) : []
+}
+
 export function toolBrief(input: unknown): { summary: string; full?: string } {
+  const asked = askedQuestions(input).join("\n").slice(0, FULL_CHARS)
+  if (asked) return { summary: clip(asked), full: asked }
   const { text, kind } = toolArgument(input)
   const whole = text.trim()
   const summary = kind === "command" ? briefCommand(whole) : kind === "path" ? clip(briefPath(whole)) : clip(whole)
@@ -237,6 +247,7 @@ function parsePage(
 ): {
   entries: Entry[]
   failed: string[]
+  declined: string[]
   outputs: [string, string][]
   toolImages: [string, string[]][]
   ended: [string, string][]
@@ -244,6 +255,7 @@ function parsePage(
 } {
   const entries: Entry[] = []
   const failed: string[] = []
+  const declined: string[] = []
   const outputs: [string, string][] = []
   const toolImages: [string, string[]][] = []
   const ended: [string, string][] = []
@@ -294,6 +306,7 @@ function parsePage(
         })
       } else if (block.type === "tool_result" && block.callId) {
         if (block.isError) failed.push(block.callId)
+        if (block.declined) declined.push(block.callId)
         const text = outputText(block.output)
         if (text) outputs.push([block.callId, text])
         if (message.timestamp) ended.push([block.callId, message.timestamp])
@@ -321,7 +334,7 @@ function parsePage(
       : { index: firstIndex + offset, role, at: message.timestamp ?? "", text: said, tools }
     entries.push(images.length > 0 ? { ...entry, images } : entry)
   })
-  return { entries, failed, outputs, toolImages, ended, thoughts }
+  return { entries, failed, declined, outputs, toolImages, ended, thoughts }
 }
 
 export function addPage(base: Transcript, messages: readonly RawMessage[], firstIndex: number): Transcript {
@@ -329,6 +342,7 @@ export function addPage(base: Transcript, messages: readonly RawMessage[], first
   const byIndex = new Map(base.entries.map((entry) => [entry.index, entry]))
   for (const entry of page.entries) byIndex.set(entry.index, entry)
   const failed = page.failed.length > 0 ? new Set([...base.failed, ...page.failed]) : base.failed
+  const declined = page.declined.length > 0 ? new Set([...base.declined, ...page.declined]) : base.declined
   const outputs = page.outputs.length > 0 ? new Map([...base.outputs, ...page.outputs]) : base.outputs
   const toolImages = page.toolImages.length > 0 ? new Map([...base.toolImages, ...page.toolImages]) : base.toolImages
   const ended = page.ended.length > 0 ? new Map([...base.ended, ...page.ended]) : base.ended
@@ -336,6 +350,7 @@ export function addPage(base: Transcript, messages: readonly RawMessage[], first
   return {
     entries: [...byIndex.values()].sort((a, b) => a.index - b.index),
     failed,
+    declined,
     outputs,
     toolImages,
     ended,
@@ -397,10 +412,10 @@ export function hitIsOlder(entries: readonly Entry[], hit: HitRef): boolean {
   return Number.isNaN(a) || Number.isNaN(b) ? true : a > b
 }
 
-export function entryMarkdown(entry: Entry, failed: ReadonlySet<string>): string {
+export function entryMarkdown(entry: Entry, failed: ReadonlySet<string>, declined = EMPTY.declined): string {
+  const mark = (id: string) => (declined.has(id) ? " (declined)" : failed.has(id) ? " (failed)" : "")
   const calls = entry.tools.map(
-    (tool) =>
-      `- \`${tool.name}\`${tool.summary ? ` ${tool.summary}` : ""}${failed.has(tool.callId) ? " (failed)" : ""}`,
+    (tool) => `- \`${tool.name}\`${tool.summary ? ` ${tool.summary}` : ""}${mark(tool.callId)}`,
   )
   return [entry.text, calls.join("\n")].filter((part) => part !== "").join("\n\n")
 }
@@ -435,10 +450,10 @@ export function visibleEntries(transcript: Transcript | undefined): Entry[] {
   )
 }
 
-export function entryCopyText(entry: Entry, failed: ReadonlySet<string>): string {
+export function entryCopyText(entry: Entry, failed: ReadonlySet<string>, declined = EMPTY.declined): string {
   if (entry.text === "") {
     const sent = entry.tools.flatMap((tool) => (tool.reply && !failed.has(tool.callId) ? [tool.reply.text] : []))
-    return sent.length > 0 ? sent.join("\n\n") : entryMarkdown(entry, failed)
+    return sent.length > 0 ? sent.join("\n\n") : entryMarkdown(entry, failed, declined)
   }
   return entry.role === "assistant" ? cardsAsText(entry.text, t("transcript.cardLocationElsewhere")) : entry.text
 }

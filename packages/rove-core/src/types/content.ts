@@ -11,6 +11,7 @@ export type ContentBlock =
       readonly callId: string
       readonly output: unknown
       readonly isError: boolean
+      readonly declined?: boolean
     }
   | { readonly type: "thinking"; readonly text: string }
   | { readonly type: "compaction"; readonly tokensBefore?: number }

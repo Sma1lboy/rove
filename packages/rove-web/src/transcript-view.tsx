@@ -61,6 +61,7 @@ function EntryView(props: {
   model: AppModel
   entry: Entry
   failed: ReadonlySet<string>
+  declined: ReadonlySet<string>
   outputs: ReadonlyMap<string, string>
   toolImages: ReadonlyMap<string, readonly string[]>
   ended: ReadonlyMap<string, string>
@@ -90,6 +91,7 @@ function EntryView(props: {
         key={i}
         tool={tool}
         failed={props.failed.has(tool.callId)}
+        declined={props.declined.has(tool.callId)}
         output={props.outputs.get(tool.callId)}
         ran={ended >= began ? ended - began : undefined}
         began={began}
@@ -100,7 +102,7 @@ function EntryView(props: {
     )
   })
   const shots = [...new Set(entry.tools.flatMap((tool) => props.toolImages.get(tool.callId) ?? []))]
-  const bad = steps.filter((tool) => props.failed.has(tool.callId)).length
+  const bad = steps.filter((tool) => props.failed.has(tool.callId) && !props.declined.has(tool.callId)).length
   const other = entry.via && !entry.via.owner
   if (entry.compaction) return <CompactionRow entry={entry} flash={props.flash} when={timeOf(entry.at)} />
   if (entry.notice) return <NoticeRow entry={entry} flash={props.flash} when={timeOf(entry.at)} />
@@ -242,6 +244,7 @@ export function TranscriptView({
 
   const ready = state.kind === "ready" ? state : null
   const failed = ready?.transcript.failed ?? NO_FAILED
+  const declined = ready?.transcript.declined ?? NO_FAILED
   const entries = useMemo(() => visibleEntries(ready?.transcript), [ready?.transcript])
   const outputs = ready?.transcript.outputs ?? NO_TEXT
   const toolImages = ready?.transcript.toolImages ?? NO_IMAGES
@@ -358,7 +361,7 @@ export function TranscriptView({
 
   const historyOutlivesScreenRepaints = useMemo(() => {
     const quote = (entry: Entry) => {
-      const lines = replyQuote(entryCopyText(entry, failed))
+      const lines = replyQuote(entryCopyText(entry, failed, declined))
       if (!lines || !draft) return
       appendQuote(draft, lines)
       const field = document.querySelector<HTMLTextAreaElement>(`[data-composer="${CSS.escape(draft)}"] textarea`)
@@ -368,7 +371,7 @@ export function TranscriptView({
       })
     }
     const copy = (entry: Entry) =>
-      void navigator.clipboard.writeText(entryCopyText(entry, failed)).then(
+      void navigator.clipboard.writeText(entryCopyText(entry, failed, declined)).then(
         () => toast(t("transcript.copied")),
         () => toast(t("menu.copyFailed"), "error"),
       )
@@ -381,6 +384,7 @@ export function TranscriptView({
           model={model}
           entry={entry}
           failed={failed}
+          declined={declined}
           outputs={outputs}
           toolImages={toolImages}
           ended={ended}
@@ -393,7 +397,7 @@ export function TranscriptView({
         />
       </CardOpen.Provider>
     ))
-  }, [settled, model, failed, outputs, toolImages, ended, live, thinking, show, flash, locale, draft, task])
+  }, [settled, model, failed, declined, outputs, toolImages, ended, live, thinking, show, flash, locale, draft, task])
 
   const early =
     state.kind === "loading" ? (

@@ -9,7 +9,7 @@ import type { AppModel } from "./model.ts"
 import { ownFileBrief, roveApiBrief } from "./rove-api-brief.ts"
 import { useEngineTab } from "./screen-chat.ts"
 import { useStore } from "./store.ts"
-import type { Entry, Notice, ToolLine } from "./transcript-data.ts"
+import { type Entry, type Notice, type ToolLine, askedQuestions } from "./transcript-data.ts"
 import { BOT_AVATAR_ROW, BOT_LINE, BOT_LINE_TEXT, BOT_MADE } from "./ui/bot.ts"
 import { Button } from "./ui/button.tsx"
 import { cn } from "./ui/cn.ts"
@@ -192,6 +192,7 @@ export function NoticeRow({ entry, flash, when }: { entry: Entry; flash: boolean
 export function ToolRow(props: {
   tool: ToolLine
   failed: boolean
+  declined?: boolean
   output?: string
   ran?: number
   began?: number
@@ -208,10 +209,11 @@ export function ToolRow(props: {
       ? { ...props.tool, ...own }
       : props.tool
   const { show } = props
+  const broke = props.failed && !props.declined
   const edit = show.edits ? editSides(tool.input) : null
   const sharedByRunningCalls = useContext(RunningOutput)
   const output = props.output ?? (props.running ? sharedByRunningCalls : "")
-  const tail = (show.output || props.running) && output ? output.trimEnd().split("\n") : null
+  const tail = !props.declined && (show.output || props.running) && output ? output.trimEnd().split("\n") : null
   const line: ReactNode = (
     <>
       <span key="name" className={s.CHAT_TOOL_NAME} data-tp-part="tool-name">
@@ -226,9 +228,14 @@ export function ToolRow(props: {
           {duration(props.ran)}
         </span>
       )}
-      {props.failed && (
+      {broke && (
         <span key="failed" className={s.CHAT_TOOL_FAILED}>
           {t("transcript.failed")}
+        </span>
+      )}
+      {props.declined && (
+        <span key="declined" className={s.CHAT_ROW_WHEN} data-tp-part="tool-declined">
+          {t(askedQuestions(props.tool.input).length > 0 ? "transcript.noChoice" : "transcript.denied")}
         </span>
       )}
     </>
@@ -236,7 +243,7 @@ export function ToolRow(props: {
   const marks = {
     "data-tp-part": "tool",
     "data-tool": tool.name.toLowerCase(),
-    "data-failed": props.failed || undefined,
+    "data-failed": broke || undefined,
   }
   const spacing = cn(s.CHAT_ROW_STEP, props.className)
   const made = rove?.bot && !props.running ? <MadeBot bot={rove.bot} /> : null
@@ -244,7 +251,7 @@ export function ToolRow(props: {
     return (
       <>
         <ChatRow
-          lead={props.failed ? "failed" : props.running ? "running" : "ok"}
+          lead={broke ? "failed" : props.running ? "running" : "ok"}
           className={spacing}
           title={`${tool.name} ${tool.summary}`}
           {...marks}
@@ -272,7 +279,7 @@ export function ToolRow(props: {
         )}
         {edit && <EditBlock {...edit} />}
         {tail && (
-          <pre className={s.CHAT_TOOL_FULL} data-tp-part="tool-output" data-failed={props.failed || undefined}>
+          <pre className={s.CHAT_TOOL_FULL} data-tp-part="tool-output" data-failed={broke || undefined}>
             {tail.length > OUTPUT_LINES && (
               <span className="text-subtle">
                 … +{tail.length - OUTPUT_LINES}
