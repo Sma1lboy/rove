@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test"
 import type { HeadlessLive } from "@sma1lboy/rove-core/engine/headless/live.ts"
-import { connectorReply } from "../src/connector-reply.ts"
+import { sentLine } from "@sma1lboy/rove-core/lib/connector-sent.ts"
 import { liveQuiet, unsettled } from "../src/headless-live.ts"
 import { EMPTY, addPage, entryCopyText, visibleEntries } from "../src/transcript-data.ts"
 
@@ -18,25 +18,56 @@ test("a message that came through a connector is a user entry holding what the p
   expect(entries[1]).toMatchObject({ role: "system", notice: { rove: "peer" } })
 })
 
-test("the text a bot sends out through a connector is read back from its send command", () => {
-  expect(connectorReply({ command: 'rove weixin send "PR 已合并。\\n剩一个 \\"flaky\\" 测试"' })).toEqual({
-    connector: "weixin",
-    text: 'PR 已合并。\n剩一个 "flaky" 测试',
+test("a connector reply shows what the send command reports it delivered, and only once it finished without failing", () => {
+  const sh = (callId: string, command: string) => ({
+    role: "assistant" as const,
+    timestamp: "t1",
+    blocks: [{ type: "tool_call" as const, callId, name: "Bash", input: { command } }],
   })
-  expect(connectorReply({ cmd: '"$ROVE_BIN_PATH" weixin send "收到"' })).toEqual({
-    connector: "weixin",
-    text: "收到",
+  const out = (callId: string, output: string, isError = false) => ({
+    role: "user" as const,
+    timestamp: "t2",
+    blocks: [{ type: "tool_result" as const, callId, output, isError }],
   })
-  expect(connectorReply({ command: "/opt/rove weixin send --attach '/tmp/a b.png' '看图'" })?.text).toBe("看图")
-  expect(connectorReply({ command: "rove weixin send --file /tmp/long.md" })).toBeNull()
-  expect(
-    connectorReply({
-      command:
-        "lark-cli im +messages-reply --as bot --message-id om_1 --reply-in-thread --markdown \"$(cat <<'EOF'\n合了，**#12**\nEOF\n)\"",
-    }),
-  ).toEqual({ connector: "lark", text: "合了，**#12**" })
-  expect(connectorReply({ command: "rove weixin status" })).toBeNull()
-  expect(connectorReply({ command: 'rove api send --prompt "x"' })).toBeNull()
+  const tx = addPage(
+    EMPTY,
+    [
+      sh("expand", 'rove weixin send "今天是星期$(date +%u)"'),
+      out("expand", `${sentLine({ connector: "weixin", text: "今天是星期二" })}\n`),
+      sh("file", "rove weixin send --file report.md --attach /tmp/a.png"),
+      out("file", sentLine({ connector: "weixin", text: "周报", files: ["/tmp/a.png"] })),
+      sh("running", 'rove weixin send "稍后"'),
+      sh("background", 'sleep 40 && rove weixin send "晚点"'),
+      out("background", "Command running in background with ID: b1"),
+      sh("failed", 'rove weixin send "失败"'),
+      out("failed", "not sent: window closed", true),
+      sh("old", 'rove weixin send "PR 已合并。\\n剩一个 \\"flaky\\" 测试"'),
+      out("old", "Sent."),
+      sh(
+        "lark",
+        "lark-cli im +messages-reply --as bot --message-id om_1 --markdown \"$(cat <<'EOF'\n合了，**#12**\nEOF\n)\"",
+      ),
+      out("lark", '{"ok":true}'),
+      sh("larkShell", 'lark-cli im +messages-reply --as bot --message-id om_2 --text "今天 $(date)"'),
+      out("larkShell", '{"ok":true}'),
+    ],
+    0,
+  )
+  const replies = Object.fromEntries(
+    tx.entries.flatMap((entry) => entry.tools.map((tool) => [tool.callId, tool.reply ?? null])),
+  )
+  expect(replies).toEqual({
+    expand: { connector: "weixin", text: "今天是星期二" },
+    file: { connector: "weixin", text: "周报", files: ["/tmp/a.png"] },
+    running: null,
+    background: null,
+    failed: null,
+    old: { connector: "weixin", text: 'PR 已合并。\n剩一个 "flaky" 测试' },
+    lark: { connector: "lark", text: "合了，**#12**" },
+    larkShell: null,
+  })
+  const later = addPage(tx, [out("running", sentLine({ connector: "weixin", text: "稍后" }))], 100)
+  expect(later.entries.flatMap((e) => e.tools).find((t) => t.callId === "running")?.reply?.text).toBe("稍后")
 })
 
 test("a quiet turn or verbatim echo after a connector send leaves one reply in the chat, while failures and extra notes stay", () => {
@@ -65,6 +96,7 @@ test("a quiet turn or verbatim echo after a connector send leaves one reply in t
           { type: "tool_call", callId: "c2", name: "Bash", input: { command: 'rove weixin send "合了"' } },
         ],
       },
+      { role: "user", timestamp: "t3", blocks: [{ type: "tool_result", callId: "c2", output: "Sent." }] },
       { role: "assistant", timestamp: "t4", blocks: [{ type: "text", text: "合了" }] },
       ask("失败呢"),
       {
@@ -84,6 +116,7 @@ test("a quiet turn or verbatim echo after a connector send leaves one reply in t
         timestamp: "t7",
         blocks: [{ type: "tool_call", callId: "c4", name: "Bash", input: { command: 'rove weixin send "简短回复"' } }],
       },
+      { role: "user", timestamp: "t7", blocks: [{ type: "tool_result", callId: "c4", output: "Sent." }] },
       { role: "assistant", timestamp: "t8", blocks: [{ type: "text", text: "详细日志在这里" }] },
     ],
     0,
@@ -94,7 +127,7 @@ test("a quiet turn or verbatim echo after a connector send leaves one reply in t
     ["assistant", "", ["我在"]],
     ["assistant", "", ["合了"]],
     ["user", "失败呢", []],
-    ["assistant", "", ["失败测试"]],
+    ["assistant", "", ["Bash"]],
     ["assistant", "失败测试", []],
     ["user", "还有吗", []],
     ["assistant", "", ["简短回复"]],

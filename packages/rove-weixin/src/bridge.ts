@@ -211,17 +211,19 @@ export function startWeixinBridge(deps: WeixinBridgeDeps): WeixinBridge {
     deps.log("weixin", `inbound from ${redact(from)} (${kind}): ${outcome}`)
     if (result.prompt) {
       const images = media.saved.filter((m) => m.kind === "image").map((m) => m.path)
+      const files = media.saved.filter((m) => m.kind !== "image").map((m) => m.path)
       const said = (result.said ?? "")
         .split("\n")
-        .filter((line) => !images.some((path) => line === `[image: ${path}]`))
+        .filter((line) => !media.saved.some((m) => line === `[${m.kind}: ${m.path}]`))
         .join("\n")
       try {
         deps.record?.(result.prompt, {
           connector: "weixin",
           owner,
-          ...(sender ? { sender: redact(sender) } : {}),
+          ...(sender ? { sender } : {}),
           text: said,
           ...(images.length > 0 ? { images } : {}),
+          ...(files.length > 0 ? { files } : {}),
         })
       } catch (err) {
         deps.log("weixin", `source not recorded: ${err instanceof Error ? err.message : String(err)}`)

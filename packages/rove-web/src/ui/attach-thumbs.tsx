@@ -6,9 +6,9 @@ import { Mark } from "./glyph.tsx"
 export interface Thumb {
   readonly id: string
   readonly name: string
-  readonly size: number
+  readonly size?: number
   readonly thumb?: string
-  readonly pending: boolean
+  readonly pending?: boolean
 }
 
 const BLOCK = "size-14 rounded-sm border-hairline border-line object-cover"
@@ -23,31 +23,33 @@ function Face({ name, thumb }: Thumb) {
   )
 }
 
-function Item({ item, onRemove }: { item: Thumb; onRemove: (id: string) => void }) {
+function Item({ item, onRemove }: { item: Thumb; onRemove?: (id: string) => void }) {
   const [added] = useState(item.pending)
   return (
     <li
       className={`group relative size-14 shrink-0 ${added ? "motion-safe:animate-rise-in" : ""}`}
-      title={`${item.name} · ${formatBytes(item.size)}`}
+      title={item.size === undefined ? item.name : `${item.name} · ${formatBytes(item.size)}`}
     >
       <div
         className={`transition-opacity duration-150 motion-reduce:transition-none ${item.pending ? "opacity-50" : ""}`}
       >
         <Face {...item} />
       </div>
-      <button
-        type="button"
-        aria-label={t("newSession.removeAttachment", { name: item.name })}
-        className="absolute top-0.5 right-0.5 flex size-5 cursor-pointer items-center justify-center rounded-full border-hairline border-line bg-paper p-0 text-meta leading-none text-ink opacity-0 group-focus-within:opacity-100 group-hover:opacity-100 touch:size-7 touch:opacity-100 touch:after:absolute touch:after:-inset-2 touch:after:content-['']"
-        onClick={() => onRemove(item.id)}
-      >
-        <Mark is="close" />
-      </button>
+      {onRemove && (
+        <button
+          type="button"
+          aria-label={t("newSession.removeAttachment", { name: item.name })}
+          className="absolute top-0.5 right-0.5 flex size-5 cursor-pointer items-center justify-center rounded-full border-hairline border-line bg-paper p-0 text-meta leading-none text-ink opacity-0 group-focus-within:opacity-100 group-hover:opacity-100 touch:size-7 touch:opacity-100 touch:after:absolute touch:after:-inset-2 touch:after:content-['']"
+          onClick={() => onRemove(item.id)}
+        >
+          <Mark is="close" />
+        </button>
+      )}
     </li>
   )
 }
 
-export function AttachThumbs({ items, onRemove }: { items: readonly Thumb[]; onRemove: (id: string) => void }) {
+export function AttachThumbs({ items, onRemove }: { items: readonly Thumb[]; onRemove?: (id: string) => void }) {
   if (items.length === 0) return null
   return (
     <ul

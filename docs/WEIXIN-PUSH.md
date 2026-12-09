@@ -16,6 +16,7 @@ some-check | rove weixin send
 - `--file <path>` sends the file's text as the message body.
 - `--attach <path>` (repeatable, up to 100 MB each) sends images, videos, or files as separate attachments.
 - `rove weixin send` works even when the daemon is stopped.
+- On success it prints `Sent to WeChat: {"text":…,"files":[…]}`, the text and attachments WeChat accepted.
 
 **24-hour reply window:** WeChat only accepts bot-initiated messages if the owner messaged the bot in the last 24 hours. Outside that window, `rove weixin send` logs the message to `~/.rove/weixin/undelivered.jsonl` and exits `1`. Send any message (such as `/s`) to reopen the window.
 

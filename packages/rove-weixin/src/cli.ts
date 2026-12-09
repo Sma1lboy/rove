@@ -3,6 +3,7 @@ import { basename, resolve } from "node:path"
 import { setTimeout as delay } from "node:timers/promises"
 import { SUBCOMMAND_VERBS } from "@sma1lboy/rove-api/cli/subcommands.ts"
 import { getBot } from "@sma1lboy/rove-core/bots/store.ts"
+import { sentLine } from "@sma1lboy/rove-core/lib/connector-sent.ts"
 import { expandTilde } from "@sma1lboy/rove-core/lib/path-home.ts"
 import { ROVE_PRODUCT_NAME } from "@sma1lboy/rove-core/product.ts"
 import { connectIfRunning } from "@sma1lboy/rove-daemon/client/daemon-process"
@@ -270,7 +271,7 @@ async function send(store: WeixinStore, args: readonly string[]): Promise<void> 
     }
   }
   store.recordOutbound(to, Date.now())
-  process.stdout.write("Sent.\n")
+  process.stdout.write(`${sentLine({ connector: "weixin", text, files: resolvedAttachments })}\n`)
 }
 
 function bindBot(store: WeixinStore, ref: string | undefined): void {

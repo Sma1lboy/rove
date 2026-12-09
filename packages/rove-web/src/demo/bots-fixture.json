@@ -1141,13 +1141,13 @@
                   "callId": "v1",
                   "name": "bash",
                   "input": {
-                    "command": "rove weixin send \"合了，昨晚进的 main，200 次连跑都过。\""
+                    "command": "rove weixin send --file /tmp/reply.md --attach /tmp/flaky-runs.png"
                   }
                 },
                 {
                   "type": "tool_result",
                   "callId": "v1",
-                  "output": "Sent.",
+                  "output": "Sent to WeChat: {\"text\": \"合了，昨晚进的 main，200 次连跑都过。\", \"files\": [\"/tmp/flaky-runs.png\"]}",
                   "isError": false
                 }
               ]
@@ -1172,14 +1172,15 @@
               "blocks": [
                 {
                   "type": "text",
-                  "text": "[WeChat from wxid_wang] 周五的评审改到几点了？\n[file: /tmp/agenda.pdf]"
+                  "text": "[WeChat from wxid_wang7k2m9q3x] 周五的评审改到几点了？\n[file: /tmp/agenda.pdf]"
                 }
               ],
               "via": {
                 "connector": "weixin",
                 "owner": false,
-                "sender": "wxid_wang",
-                "text": "周五的评审改到几点了？\n[file: /tmp/agenda.pdf]"
+                "sender": "wxid_wang7k2m9q3x",
+                "text": "周五的评审改到几点了？",
+                "files": ["/tmp/agenda.pdf"]
               }
             },
             {
