@@ -354,8 +354,8 @@ async function hadEarlierConversation(
   envelope: ReadOutputEnvelope,
 ): Promise<boolean> {
   if (!history || !task.worktreePath) return false
-  const current =
-    envelope.history?.sessionId ?? canonicalEngineTab(readTabsSnapshot(task.id)?.tabs ?? [])?.sessionId ?? null
+  const tab = canonicalEngineTab(readTabsSnapshot(task.id)?.tabs ?? [])
+  const current = envelope.history?.sessionId ?? (tab?.kind === "engine" ? tab.sessionId : undefined)
   const ids = await history.listSessionIdsForWorktree(task.worktreePath).catch(() => [])
   return ids.some((id) => id !== current)
 }
