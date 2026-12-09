@@ -1,6 +1,6 @@
 # Verification, speculative integration, and experience flywheel
 
-> Status: **Slice 1 implemented (`rove api verify` + `rove api outcomes`)**; Slices 2 and 3 follow on the same seams.
+> Status: **Slices 1, 2, and 3 implemented (`rove api verify`, `outcomes`, `integrate`, `distill-guards`).**
 
 ## Problem
 
@@ -28,5 +28,5 @@ Key architectural conclusions from the benchmark:
 ## Roadmap
 
 1. **Slice 1 (shipped)**: `rove api verify` (deterministic `L0`/`L1`/`L2` risk profile, heterogeneous cross-engine Agentic Rubric runner, ranked Evidence Packet, optional `--repair` feedback loop) and `rove api outcomes` (`~/.rove/outcomes.jsonl` ledger).
-2. **Slice 2 (next)**: `rove api integrate` — cross-branch symbol/side-effect collision graph, in-memory `git merge-tree` conflict probing, and ephemeral CoW speculative batch verification with pair bisection.
-3. **Slice 3**: Guard distillation — clustering repeated findings from outcomes and diff/PR review comments into deterministic check candidates and path-scoped procedural memory.
+2. **Slice 2 (shipped)**: `rove api integrate` — cross-branch symbol/side-effect collision graph, in-memory `git merge-tree --write-tree` pairwise and batch probing, and ephemeral speculative tree `--check` with per-branch failure isolation.
+3. **Slice 3 (shipped)**: `rove api distill-guards` — clustering repeated findings from `~/.rove/outcomes.jsonl` into deterministic check candidates, path-scoped spatio-temporal rules, and writer→verifier routing calibration hints.

@@ -68,7 +68,7 @@ export const VERB_LOADERS: Readonly<Record<string, VerbLoader>> = {
   ...groupLoaders(loadCreate, ["add"]),
   send: () => import("./verb-send.ts").then((m) => m.SEND_VERB),
   ...groupLoaders(loadDrive, ["note", "note-list", "note-delete", "notify", "prompt", "engine-report", "set-active"]),
-  ...groupLoaders(loadVerify, ["verify", "outcomes"]),
+  ...groupLoaders(loadVerify, ["verify", "outcomes", "integrate", "distill-guards"]),
   dispatch: () => import("./handlers-tasks.ts").then((m) => m.DISPATCH_VERB),
   interrupt: () => import("./handlers-interrupt.ts").then((m) => m.INTERRUPT_VERB),
   "resume-quota": () => import("./handlers-resume-quota.ts").then((m) => m.RESUME_QUOTA_VERB),

@@ -95,6 +95,9 @@ deliveries          --task-id(REQ) --limit
 should-run          --task-id(REQ) --tab
 outcomes            --repo --task-id --verdict{PASS|WARN|BLOCK|SKIPPED} --writer
                     --verifier --limit(50)
+integrate           --repo --task-ids <a,b,c> --group --base --check --timeout(180)
+                    --limit(12)
+distill-guards      --repo --min-count(2) --limit(200)
 gates               --repo --task-id --status{open|answered|withdrawn|all}(open)
 page-list           --task-id
 bots                (none)
