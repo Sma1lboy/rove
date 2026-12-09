@@ -31,6 +31,23 @@ describe("parseEngineCommand", () => {
   it("runs an unterminated quote to the end of the string", () => {
     expect(parseEngineCommand('claude "be terse')).toEqual(["claude", "be terse"])
   })
+
+  it("keeps backslashes inside single quotes and unescapes POSIX-quoted single quotes", () => {
+    expect(
+      parseEngineCommand(
+        "'C:\\Users\\O'\\''Brien\\AppData\\Roaming\\npm\\bun.exe' 'C:\\Program Files\\rove-run.js' _headless claude",
+      ),
+    ).toEqual([
+      "C:\\Users\\O'Brien\\AppData\\Roaming\\npm\\bun.exe",
+      "C:\\Program Files\\rove-run.js",
+      "_headless",
+      "claude",
+    ])
+    expect(parseEngineCommand("C:\\Users\\alice\\bun.exe --version")).toEqual([
+      "C:\\Users\\alice\\bun.exe",
+      "--version",
+    ])
+  })
 })
 
 describe("defaultEngineCommand", () => {

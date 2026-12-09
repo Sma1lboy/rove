@@ -7,6 +7,7 @@ import { engineSpec } from "../engine/engine-spec.ts"
 import { HEADLESS_SUBCOMMAND, headlessLivePath, readHeadlessLive } from "../engine/headless/live.ts"
 import { engineCommandKey, engineNameKey } from "../engine/interactive-command.ts"
 import { roveCliInvocation } from "../lib/invocation.ts"
+import { quoteShellArg } from "../lib/shell-command.ts"
 import { ROVE_PRODUCT_NAME } from "../product.ts"
 import { getCustomEngineIds } from "../state/repos.ts"
 import { patchStateFile } from "../state/store.ts"
@@ -32,7 +33,8 @@ export const DEFAULT_BOT_ENGINE = "claude"
 const LEGACY_ENGINE = "claude-sdk"
 const isLegacy = (id: string): boolean => id === LEGACY_ENGINE || id.startsWith(`${LEGACY_ENGINE}-`)
 
-const quoted = (word: string): string => (/\s/.test(word) ? JSON.stringify(word) : word)
+const SAFE_SHELL_WORD = /^[A-Za-z0-9_./:=@%+-]+$/
+const quoted = (word: string): string => (SAFE_SHELL_WORD.test(word) ? word : quoteShellArg(word))
 
 export const botEngine = (bot: Pick<BotRecord, "engine">): string =>
   !bot.engine || isLegacy(bot.engine) ? DEFAULT_BOT_ENGINE : bot.engine
@@ -70,7 +72,7 @@ interface TaskRow {
 export function botCheckinScript(taskId: string): { command: string; timeoutSeconds: number } {
   const send = [...roveCliInvocation({ sameInstall: true }), "api", "send", "--task-id", taskId].map(quoted).join(" ")
   return {
-    command: `${send} --if-runnable --plain --prompt '${botCheckinPrompt()}'`,
+    command: `${send} --if-runnable --plain --prompt ${quoted(botCheckinPrompt())}`,
     timeoutSeconds: 120,
   }
 }
