@@ -2,6 +2,7 @@ import { mkdir } from "node:fs/promises"
 import { type Server, createServer } from "node:net"
 import { dirname } from "node:path"
 import { ptyHostHasLiveSessions, sweepPtyHostSessions } from "../client/pty-process.ts"
+import { readRoveEnv } from "../compat-env.ts"
 import { tightenInstalledModPermissions } from "../mods/permissions.ts"
 import { maybeStartModRuntime } from "../mods/runtime.ts"
 import { warmRepoIds } from "../repo-id.ts"
@@ -26,12 +27,14 @@ import {
 } from "./handlers.ts"
 import { acquireHomeClaim } from "./home-owner.ts"
 import { writeTextAtomic } from "./json-file.ts"
+import { stopDaemonProcess } from "./lifecycle.ts"
 import { DaemonLifetime, FIRST_GUI_GRACE_MS, resolveIdleGraceMs } from "./lifetime.ts"
 import { LineReceiver } from "./line-receiver.ts"
 import { ensureOwnerOnlyStateDir } from "./owner-only.ts"
 import {
   defaultDaemonPidPath,
   defaultDaemonSocketPath,
+  defaultPtyHostPidPath,
   defaultPtyHostSocketPath,
   defaultRepoIdsPath,
   endpointPathFor,
@@ -48,6 +51,7 @@ import { clearResidentMarker, residentMarkerPath, resolveResident, writeResident
 import { taskRetirer } from "./retire-task.ts"
 import { RowStatusStore } from "./row-status-store.ts"
 import { createDispatchRunnability } from "./runnability.ts"
+import { sandboxWatchFromEnv, startSandboxWatch } from "./sandbox-watch.ts"
 import { serializeTask } from "./serialize-task.ts"
 import type { DaemonServer, DaemonServerOptions } from "./server-options.ts"
 import { DaemonResources } from "./server-resources.ts"
@@ -300,6 +304,19 @@ async function startOwnedServer(
   )
 
   resources.defer(stopCollectors)
+
+  const sandboxWatch = sandboxWatchFromEnv()
+  if (sandboxWatch) {
+    const retire = async (reason: string): Promise<void> => {
+      logDaemonInfo("sandbox", `${reason} — ending this dev sandbox (PTY host, engines, daemon)`)
+      await stopDaemonProcess(defaultPtyHostSocketPath(options.homeDir), defaultPtyHostPidPath(options.homeDir), {
+        force: true,
+      }).catch((err) => logDaemonError("sandbox-retire", err))
+      await stopSoon("stop")
+    }
+    const everyMs = Number(readRoveEnv("SANDBOX_WATCH_MS")) || undefined
+    resources.defer(startSandboxWatch(sandboxWatch, retire, everyMs))
+  }
 
   const modRuntime = maybeStartModRuntime(bus, options, socketPath, (line) => logDaemonInfo("mod-runtime", line))
   resources.defer(() => modRuntime?.stop())

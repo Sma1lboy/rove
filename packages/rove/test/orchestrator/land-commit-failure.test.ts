@@ -52,6 +52,9 @@ function branchAheadOfMovedMain(): void {
 }
 
 function breakCommitting(): void {
+  const signer = path.join(tmpRoot, "no-gpg")
+  fs.writeFileSync(signer, '#!/bin/sh\necho "no secret key for $*" >&2\nexit 2\n', { mode: 0o755 })
+  gitOk(["config", "gpg.program", signer])
   gitOk(["config", "commit.gpgsign", "true"])
   gitOk(["config", "user.signingkey", "DEADBEEFNOTAKEY"])
 }

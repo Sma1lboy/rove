@@ -75,6 +75,7 @@
     "./daemon/issues-store": "./src/daemon/issues-store.ts",
     "./daemon/keybindings-watcher": "./src/daemon/keybindings-watcher.ts",
     "./daemon/lifecycle": "./src/daemon/lifecycle.ts",
+    "./daemon/sandbox-watch": "./src/daemon/sandbox-watch.ts",
     "./daemon/lifetime": "./src/daemon/lifetime.ts",
     "./daemon/log-rotate": "./src/daemon/log-rotate.ts",
     "./daemon/notes-store": "./src/daemon/notes-store.ts",

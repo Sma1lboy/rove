@@ -11,8 +11,9 @@ import {
 } from "node:fs"
 import { tmpdir } from "node:os"
 import { join, sep } from "node:path"
+import { SANDBOX_TTL_MS } from "@sma1lboy/rove-daemon/daemon/sandbox-watch"
 
-export const SANDBOX_TTL_MS = 6 * 60 * 60 * 1000
+export { SANDBOX_TTL_MS }
 export const LEASE_HEARTBEAT_MS = 5 * 60 * 1000
 
 export interface ExpiredLease {
@@ -20,7 +21,7 @@ export interface ExpiredLease {
   readonly home: string
 }
 
-const leasePath = (dir: string, home: string): string =>
+export const leasePath = (dir: string, home: string): string =>
   join(dir, createHash("sha256").update(home).digest("hex").slice(0, 16))
 
 export function isThrowawayHome(
