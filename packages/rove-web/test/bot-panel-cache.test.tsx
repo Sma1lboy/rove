@@ -2,6 +2,7 @@ import { afterAll, expect, test } from "bun:test"
 import { renderToStaticMarkup } from "react-dom/server"
 import type { TaskRow } from "rove-bridge/protocol"
 import { BotPanel } from "../src/bot-panel.tsx"
+import { botFaces } from "../src/bots.ts"
 import { doing, headlessLive, liveKey } from "../src/headless-live.ts"
 import { locale } from "../src/i18n/index.ts"
 import type { AppModel } from "../src/model.ts"
@@ -252,10 +253,12 @@ test("a connector that belongs to one bot is switched on in that bot's panel onl
       return sw.includes('aria-checked="true"')
     }
     const [owner, other] = bots as [TaskRow, TaskRow]
+    botFaces.set({ "B-1": { images: {}, off: ["lark", "weixin"] } })
     for (const name of ["Lark", "WeChat"]) expect([on(owner, name), on(other, name)]).toEqual([true, false])
     expect([on(owner, "GitHub"), on(other, "GitHub")]).toEqual([true, true])
     expect(renderToStaticMarkup(<BotPanel model={model} task={other} />)).toContain("Goes to B-1")
   } finally {
+    botFaces.set({})
     locale.set(prevLocale)
   }
 })

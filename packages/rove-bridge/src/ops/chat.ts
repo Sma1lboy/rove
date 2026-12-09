@@ -303,7 +303,7 @@ export const chatOps: OpTable = {
     kind: "write",
     destructive: false,
     wraps:
-      "updateBot + refreshBotRules + rove api send: whether the bot whose session is the task may use Lark, WeChat or GitHub; its AGENTS.md says which are off, and a running bot is told at once in a message the owner does not see",
+      "updateBot + refreshBotRules + rove api send: whether the bot whose session is the task may use GitHub (WeChat and Lark go by connectors.chatUpdate's botTaskId); its AGENTS.md says which are off, and a running bot is told at once in a message the owner does not see",
     async run(args, { api }) {
       const id = oneOf(args, "id", Object.keys(BOT_CONNECTORS) as BotConnector[])
       const on = args.on === true
