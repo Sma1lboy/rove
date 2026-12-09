@@ -55,7 +55,6 @@ export function snippetOf(text: string, needle: string): string | null {
   return `${start > 0 ? "…" : ""}${flat.slice(start, end).trim()}${end < flat.length ? "…" : ""}`
 }
 
-// Same lines a bot's transcript hides: Rove's own wake / check-in prompts and the bot's [quiet] reply.
 const botHidden = (role: string, text: string): boolean =>
   role === "user" ? text.startsWith(BOT_WAKE) || text.includes(BOT_CHECKIN) : text.trim() === BOT_QUIET
 

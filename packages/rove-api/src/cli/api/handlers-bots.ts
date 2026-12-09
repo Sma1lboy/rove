@@ -3,9 +3,9 @@ import { resolve } from "node:path"
 import { MAKE_BOT_OK, MAKE_BOT_SKILL } from "@sma1lboy/rove-core/bots/make-bot-skill.ts"
 import { DEFAULT_BOT_ENGINE, ensureBotSession } from "@sma1lboy/rove-core/bots/session.ts"
 import {
+  BOT_WAKE,
   type BotMaker,
   ROVE_BOT,
-  BOT_WAKE,
   botHome,
   botLook,
   createBot,
