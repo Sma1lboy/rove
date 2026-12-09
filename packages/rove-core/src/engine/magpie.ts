@@ -105,7 +105,6 @@ export function magpieAccounts(
   const pools = new Map<string, EngineQuotaAccount[]>()
   for (const card of cards) {
     if (typeof card.provider !== "string") continue
-    // A failed read's windows are whatever magpie last saw (asOf, possibly days ago): not a current quota.
     const error = [card.error, card.readError].find((v): v is string => typeof v === "string" && v !== "")
     const capturedAt = [card.asOf, card.readAt]
       .map((v) => (typeof v === "string" ? Date.parse(v) : Number.NaN))

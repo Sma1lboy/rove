@@ -87,7 +87,6 @@ export interface EngineQuotaAccount {
   readonly plan?: string
   readonly active?: boolean
   readonly stale?: boolean
-  /** The source could not read this account; its windows are empty, not "nothing used". */
   readonly error?: string
   readonly windows: readonly EngineQuotaWindow[]
   readonly capturedAt: number

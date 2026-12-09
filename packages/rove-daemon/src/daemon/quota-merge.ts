@@ -2,8 +2,7 @@ import type { EngineQuotaAccount, EngineQuotaOverlay, EngineQuotaUsage } from ".
 
 const CORE_KINDS = new Set(["session", "weekly_all"])
 
-// An old reading only headlines when nothing fresher can.
-const rank = (account: EngineQuotaAccount): readonly [number, number] => {
+const rankStaleLast = (account: EngineQuotaAccount): readonly [number, number] => {
   const [tier, n] = rankFresh(account)
   return [tier + (account.stale ? 3 : 0), n]
 }
@@ -22,7 +21,7 @@ export function headlineAccount(accounts: readonly EngineQuotaAccount[]): Engine
   let bestRank: readonly [number, number] = [6, 0]
   for (const account of accounts) {
     if (account.windows.length === 0) continue
-    const r = rank(account)
+    const r = rankStaleLast(account)
     if (r[0] < bestRank[0] || (r[0] === bestRank[0] && r[1] < bestRank[1])) {
       best = account
       bestRank = r
@@ -76,7 +75,6 @@ export function mergeQuota(
   const head = overlay.routed || !remote || remote.windows.length === 0 ? headlineAccount(overlay.accounts) : null
   if (!head) {
     if (!remote) {
-      // Only unreadable accounts: list them so the failure shows, with no windows anything could read as quota.
       const capturedAt = Math.max(...overlay.accounts.map((a) => a.capturedAt))
       return { windows: [], capturedAt, accounts: [...overlay.accounts], via: "magpie" }
     }
