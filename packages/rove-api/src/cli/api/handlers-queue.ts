@@ -1,4 +1,5 @@
 import type { DaemonRpc } from "@sma1lboy/rove-core/client/daemon-session.ts"
+import { headlessLivePath, readHeadlessLive } from "@sma1lboy/rove-core/engine/headless/live.ts"
 import { readTabsSnapshot } from "@sma1lboy/rove-core/tabs/tab-snapshot.ts"
 import { canonicalEngineTab } from "@sma1lboy/rove-daemon/daemon/engine-tabs"
 import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/protocol"
@@ -15,6 +16,9 @@ interface QueueAddReply {
 }
 
 const holds = (ctx: VerbContext): boolean => ctx.args.bool("queue") === true || ctx.args.bool("interrupt") === true
+
+const assertsOwnTurn = (ctx: VerbContext): boolean =>
+  ctx.args.bool("replace") === true || ctx.args.bool("if-runnable") === true || ctx.args.bool("respawn") === true
 
 export function assertQueueFlags(ctx: VerbContext): void {
   if (!holds(ctx)) return
@@ -40,9 +44,10 @@ export async function queueIfBusy(
   tab: string | undefined,
   text: string,
 ): Promise<object | null> {
-  if (!holds(ctx)) return null
   const tabId = tab ?? canonicalEngineTab(readTabsSnapshot(task.id)?.tabs ?? [])?.id
   if (!tabId) return null
+  const askingOwner = !assertsOwnTurn(ctx) && readHeadlessLive(headlessLivePath(task.id, tabId))?.ask != null
+  if (!holds(ctx) && !askingOwner) return null
   const interrupt = ctx.args.bool("interrupt") === true
   if (interrupt) interruptSequenceFor(task)
   const reply = await daemon.request<QueueAddReply>("queue.add", {

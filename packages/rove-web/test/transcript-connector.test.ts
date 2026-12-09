@@ -157,3 +157,25 @@ test("a quiet closing token never stays stuck or flashes in live headless state"
   expect(liveQuiet("[Note] detail", true)).toBe(false)
   expect(liveQuiet("[quiet] send failed", true)).toBe(false)
 })
+
+test("a check-in that ends quiet leaves nothing in the chat, its tool calls included; one that speaks shows", () => {
+  const tool = (id: string) => ({ type: "tool_call", callId: id, name: "Bash", input: { command: "rove api gates" } })
+  const page = [
+    { role: "user", timestamp: "2026-12-08T10:00:00Z", blocks: [{ type: "text", text: "hello" }] },
+    { role: "assistant", timestamp: "2026-12-08T10:00:01Z", blocks: [{ type: "text", text: "hi there" }] },
+    { role: "user", timestamp: "2026-12-08T12:00:00Z", blocks: [{ type: "text", text: "[check-in] look around" }] },
+    { role: "assistant", timestamp: "2026-12-08T12:00:01Z", blocks: [tool("c1")] },
+    {
+      role: "user",
+      timestamp: "2026-12-08T12:00:02Z",
+      blocks: [{ type: "tool_result", callId: "c1", output: "none" }],
+    },
+    { role: "assistant", timestamp: "2026-12-08T12:00:03Z", blocks: [{ type: "text", text: "[quiet]" }] },
+    { role: "user", timestamp: "2026-12-08T14:00:00Z", blocks: [{ type: "text", text: "[check-in] look around" }] },
+    { role: "assistant", timestamp: "2026-12-08T14:00:01Z", blocks: [tool("c2")] },
+    { role: "assistant", timestamp: "2026-12-08T14:00:02Z", blocks: [{ type: "text", text: "PR #12 waits on you" }] },
+  ]
+  const visible = visibleEntries(addPage(EMPTY, page, 0))
+  expect(visible.map((e) => e.text)).toEqual(["hello", "hi there", "", "PR #12 waits on you"])
+  expect(visible[2]?.tools.map((tool) => tool.callId)).toEqual(["c2"])
+})

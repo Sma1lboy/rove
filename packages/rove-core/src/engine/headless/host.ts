@@ -270,7 +270,7 @@ export async function runHeadlessSubcommand(argv: readonly string[]): Promise<vo
       if (text.trim() === BOT_QUIET) {
         if (checkin) return
         prose.end()
-        set({ text: "" })
+        set({ settled: "", text: "" })
         return
       }
       if (checkin) {

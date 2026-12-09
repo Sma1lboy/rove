@@ -1,7 +1,7 @@
 import { cardsAsText } from "@sma1lboy/rove-core/cards/cards.ts"
 import { readSentLine, sentLine } from "@sma1lboy/rove-core/lib/connector-sent.ts"
 import type { MessageVia } from "@sma1lboy/rove-core/types/engine.ts"
-import { BOT_QUIET, botHidden } from "./bots.ts"
+import { BOT_QUIET, botHidden, dropSilentCheckins } from "./bots.ts"
 import { type ConnectorCall, type ConnectorReply, connectorCall, connectorReply } from "./connector-reply.ts"
 import { t } from "./i18n/index.ts"
 export interface ReadReply {
@@ -462,7 +462,7 @@ export function dropConnectorEchoes(entries: readonly Entry[], failed: ReadonlyS
 export function visibleEntries(transcript: Transcript | undefined): Entry[] {
   if (!transcript) return []
   return dropConnectorEchoes(
-    foldToolRuns(transcript.entries).filter((entry) => !botHidden(entry)),
+    foldToolRuns(dropSilentCheckins(transcript.entries)).filter((entry) => !botHidden(entry)),
     transcript.failed,
   )
 }

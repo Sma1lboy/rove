@@ -340,13 +340,13 @@ describe("send handler", () => {
       expect(calls[0].prompt.match(/\[ROVE PEER\]/g)).toHaveLength(1)
     })
 
-    it("a send to yourself stays untouched", async () => {
+    it("a send to yourself is marked as your own, so the chat never shows it as the owner's", async () => {
       const { calls, deliver } = recordingDelivery()
       await invokeVerb("send", ["--task-id", "sender-1", "--prompt", "hi"], {
         client: peerClient(),
         runtime: stubRuntime({ deliverPrompt: deliver }),
       })
-      expect(calls[0].prompt).toBe("hi")
+      expect(calls[0].prompt).toBe("[ROVE PEER] from task sender-1 (this session, to itself)\n\nhi")
     })
   })
 })

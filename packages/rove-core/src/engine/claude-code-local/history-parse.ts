@@ -69,6 +69,9 @@ function parseLines(
   return { messages: out, side }
 }
 
+const PASTE = /<pasted_content id="([^"]*)">\n?([\s\S]*?)\n?<\/pasted_content id="\1">/g
+export const unwrapPastes = (text: string): string => text.replace(PASTE, "$2")
+
 function extractMessage(record: Record<string, unknown>, fallbackSessionId: string): Message | null {
   if (isSyntheticClaudeRecord(record)) return null
   if (record.type === "system" && record.subtype === "compact_boundary")
@@ -87,7 +90,12 @@ function extractMessage(record: Record<string, unknown>, fallbackSessionId: stri
 
   if (!("content" in inner)) return null
   const all = normalizeClaudeContent(inner.content)
-  const kept = role === "user" ? all.filter((b) => !isClaudeSystemReminder(b)) : all
+  const kept =
+    role === "user"
+      ? all
+          .filter((b) => !isClaudeSystemReminder(b))
+          .map((b) => (b.type === "text" ? { ...b, text: unwrapPastes(b.text) } : b))
+      : all
   const blocks = refusedByPerson(record)
     ? kept.map((b) => (b.type === "tool_result" && b.isError ? { ...b, declined: true } : b))
     : kept

@@ -11,6 +11,7 @@ Verbs for sending prompts, queuing turns, managing tabs and splits, driving the 
   - `--expect-report`: appends a `[ROVE]` report footer and returns `deliveryId`.
   - `--if-runnable`: atomically checks `should-run`; exits `3` with `{ skipped }` if blocked.
   - `--queue`: holds prompt in daemon memory until the current running turn ends (`queueId`, `position`).
+  - A headless session (a bot) showing a question card to the owner gets the same hold without the flag: the card stays open, the reply says `queued: true` instead of `delivered`, the owner sees the held message under the composer, and it is pasted when the answered turn ends. `--replace`, `--if-runnable` and `--respawn` skip the hold.
   - `--interrupt`: redirects a working engine. Holds the prompt like `--queue`, then presses the engine's interrupt key so the prompt lands as soon as the turn stops (`interrupted: true`). Idle tabs take it at once; tabs on a permission menu or rate-limited are not interrupted (`interrupted: false`, `state`). Engines with no declared interrupt key are refused (`UNSUPPORTED`).
   - `succeeded:` prompts from a managed task with 0 commits require `--allow-empty`.
   - Respects `engine.maxLiveSessions` when starting a new session (`ENGINE_LIMIT`).

@@ -134,5 +134,9 @@ How `rove api` formats JSON responses, sets exit codes, and reports structured e
 | `BOT_NEEDS_OWNER_OK` | `bot-create` from a bot's own session: no `--gate`, or the gate is not one that bot raised and the owner answered `create` in the app, or it already made a bot |
 | `BAD_BOT_PACKAGE` | `bot-create --from` / `bot install`: the package is not https or a local path, is too large, or is not valid bot JSON |
 | `ENGINE_NOT_INSTALLED` | `bot-create`: the bot's engine is not installed on this machine |
+| `BAD_REF` | `verify`: `--base` is empty or not a commit, or no base ref could be found |
+| `REMOTE_WORKTREE_UNSUPPORTED` | `verify`: the task's worktree is on another machine; run it with `--machine` |
+| `VERIFIER_UNAVAILABLE` | `verify`: no other engine is available to check the work |
+| `VERIFIER_FAILED` | `verify`: the checking engine failed or timed out |
 
 `DELIVER_FAILED` and `CREATE_FAILED` appear inside `PARTIAL_FANOUT` payloads under `failures[].error.code`.

@@ -73,7 +73,8 @@ export async function replyTabOf(runtime: ApiRuntime, daemon: DaemonRpc, taskId:
 export async function withPeerProvenance(daemon: DaemonRpc, targetTaskId: string, prompt: string): Promise<string> {
   const self = await ownSession(daemon)
   const senderId = self?.taskId
-  if (!self || !senderId || senderId === targetTaskId) return prompt
+  if (!self || !senderId) return prompt
+  if (senderId === targetTaskId) return `[ROVE PEER] from task ${senderId} (this session, to itself)\n\n${prompt}`
   const api = roveApiInvocation()
   const replyTarget = `--task-id ${senderId} --tab ${self.tabId}`
   return `[ROVE PEER] from task ${senderId} (Rove agent skill /rove, read it once per session; reply only if it changes what I do next: \`${api} send ${replyTarget} --prompt "<text>"\`)\n\n${prompt}`
