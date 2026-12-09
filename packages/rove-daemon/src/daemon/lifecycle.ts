@@ -14,13 +14,16 @@ export interface StopDaemonResult {
 
 export { isProcessAlive }
 
-export async function foreignHomeOf(client: RoveDaemonClient): Promise<string | null> {
+export async function foreignHomeOf(
+  client: RoveDaemonClient,
+  ownHome = resolveDaemonHomeDir(),
+): Promise<string | null> {
   const { promise: timeout, resolve } = Promise.withResolvers<null>()
   const timer = setTimeout(() => resolve(null), 2000)
   const hello = await Promise.race([client.request<{ homeDir?: string }>("hello", {}).catch(() => null), timeout])
   clearTimeout(timer)
   const daemonHome = typeof hello?.homeDir === "string" ? hello.homeDir : undefined
-  return daemonHome && isForeignDaemonHome(daemonHome, resolveDaemonHomeDir()) ? daemonHome : null
+  return daemonHome && isForeignDaemonHome(daemonHome, ownHome) ? daemonHome : null
 }
 
 export function foreignHomeMessage(daemonHome: string, socketPath: string): string {
@@ -30,22 +33,23 @@ export function foreignHomeMessage(daemonHome: string, socketPath: string): stri
 export async function stopDaemonProcess(
   socketPath: string,
   pidPath: string,
-  opts: { readonly reason?: DaemonStopReason; readonly force?: boolean } = {},
+  opts: { readonly reason?: DaemonStopReason; readonly force?: boolean; readonly homeDir?: string } = {},
 ): Promise<StopDaemonResult> {
+  const homeDir = opts.homeDir ?? resolveDaemonHomeDir()
   const oldPid = await readPidFile(pidPath)
   const targetPid = oldPid !== null && oldPid !== process.pid ? oldPid : null
   const wasAlive = targetPid !== null && isProcessAlive(targetPid)
   let method: DaemonStopMethod = wasAlive ? "graceful" : "absent"
 
   const client = new RoveDaemonClient(socketPath)
-  if ((await foreignHomeOf(client)) !== null) {
+  if ((await foreignHomeOf(client, homeDir)) !== null) {
     client.close()
     return { pid: oldPid, method: "refused" }
   }
   const refusal = client
     .request("daemon.stop", {
       reason: opts.reason ?? "stop",
-      homeDir: resolveDaemonHomeDir(),
+      homeDir,
       ...(opts.force ? { force: true } : {}),
     })
     .then(

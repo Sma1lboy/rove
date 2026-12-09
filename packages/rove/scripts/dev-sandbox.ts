@@ -4,11 +4,20 @@ import { mkdir } from "node:fs/promises"
 import { dirname, join } from "node:path"
 import { readRoveEnv } from "@sma1lboy/rove-daemon/compat-env"
 import { stopDaemonProcess } from "@sma1lboy/rove-daemon/daemon/lifecycle"
+import { defaultTasksIndexPath, resolveDaemonHomeDir } from "@sma1lboy/rove-daemon/daemon/paths"
+import { SANDBOX_WATCH_ENV } from "@sma1lboy/rove-daemon/daemon/sandbox-watch"
 import { setBuiltinModInstalled } from "@sma1lboy/rove-daemon/mods/builtin-mods"
 import { modStateDir } from "@sma1lboy/rove-daemon/mods/mod-paths"
 import { parseSandboxArgs } from "./dev-sandbox-args.ts"
 import { sandboxChildEnv, sandboxRuntimePaths } from "./dev-sandbox-env.ts"
-import { LEASE_HEARTBEAT_MS, dropLease, expiredLeases, isThrowawayHome, touchLease } from "./dev-sandbox-lease.ts"
+import {
+  LEASE_HEARTBEAT_MS,
+  dropLease,
+  expiredLeases,
+  isThrowawayHome,
+  leasePath,
+  touchLease,
+} from "./dev-sandbox-lease.ts"
 import { createTaskWithChatTab } from "./fixture-core.ts"
 
 function usageError(err: unknown): never {
@@ -51,8 +60,8 @@ const leases = join(base, "leases")
 
 async function stopSandbox(target: string): Promise<boolean> {
   const paths = sandboxRuntimePaths(target)
-  const daemon = await stopDaemonProcess(paths.daemonSocket, paths.daemonPidPath)
-  const pty = await stopDaemonProcess(paths.ptySocket, paths.ptyPidPath, { force: true })
+  const daemon = await stopDaemonProcess(paths.daemonSocket, paths.daemonPidPath, { homeDir: target })
+  const pty = await stopDaemonProcess(paths.ptySocket, paths.ptyPidPath, { force: true, homeDir: target })
   return daemon.method !== "refused" && pty.method !== "refused"
 }
 
@@ -82,7 +91,19 @@ await mkdir(home, { recursive: true })
 const label = name ? `dev:sandbox ${name}` : "dev:sandbox"
 console.error(`[rove ${label}] home: ${home}`)
 
-const env = sandboxChildEnv(home, process.env)
+const leased = isThrowawayHome(home, base)
+const ownerTask = readRoveEnv("TASK_ID")?.trim()
+const watch: Record<string, string> = {
+  [`ROVE_${SANDBOX_WATCH_ENV.codeDir}`]: dirname(import.meta.dir),
+  ...(leased ? { [`ROVE_${SANDBOX_WATCH_ENV.lease}`]: leasePath(leases, home) } : {}),
+  ...(ownerTask
+    ? {
+        [`ROVE_${SANDBOX_WATCH_ENV.ownerTask}`]: ownerTask,
+        [`ROVE_${SANDBOX_WATCH_ENV.ownerTasks}`]: defaultTasksIndexPath(resolveDaemonHomeDir()),
+      }
+    : {}),
+}
+const env = sandboxChildEnv(home, process.env, watch)
 
 if (mode === "reset") {
   await stopSandbox(home)
@@ -92,7 +113,6 @@ if (mode === "reset") {
   process.exit(0)
 }
 
-const leased = isThrowawayHome(home, base)
 if (leased) touchLease(leases, home)
 await sweepSandboxes()
 

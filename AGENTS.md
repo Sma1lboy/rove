@@ -23,7 +23,7 @@ Local-first terminal UI for parallel AI coding sessions with git worktrees and l
 
 ## Running it
 
-- Develop with `dev:sandbox` (throwaway state), never `dev`, which writes the real `~/.rove`.
+- Develop with `dev:sandbox` (throwaway state; `dev:sandbox:reset` when done), never `dev` (real `~/.rove`).
 - After editing daemon/orchestrator/engine code, `rove daemon restart` (no hot reload); debug from `<ROVE_HOME>/.rove/daemon.log` first.
 - **One visual ground truth for the TUI:** browser `/harness` → xterm.js → PTY sidecar → real OpenTUI ([`docs/HARNESS.md`](./docs/HARNESS.md)), not screenshots of a terminal, render tests or mocks. rove-web changes are checked in a real browser.
 - **The owner's live web is the test build:** a working rove-web change goes onto it at once ([`docs/agents/dev-loop.md`](./docs/agents/dev-loop.md) § Live web preview).
