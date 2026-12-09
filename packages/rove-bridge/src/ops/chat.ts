@@ -1,4 +1,5 @@
 import { OLD_CONVERSATION } from "@sma1lboy/rove-api/cli/api/handoff-replace.ts"
+import type { Automation } from "@sma1lboy/rove-core/automations/automation-run-core.ts"
 import { botEndpoint, setBotEndpoint } from "@sma1lboy/rove-core/bots/endpoint.ts"
 import { DEFAULT_BOT_ENGINE, botEngine, ensureBotSession, removeBot } from "@sma1lboy/rove-core/bots/session.ts"
 import {
@@ -21,7 +22,6 @@ import {
   updateBot,
   writeBotFile,
 } from "@sma1lboy/rove-core/bots/store.ts"
-import type { Automation } from "@sma1lboy/rove-core/automations/automation-run-core.ts"
 import { findClaudeBinary } from "@sma1lboy/rove-core/engine/claude-code-local/binary.ts"
 import { sessionProtocol } from "@sma1lboy/rove-core/engine/engine-presets.ts"
 import {
