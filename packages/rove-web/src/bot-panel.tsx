@@ -1,7 +1,7 @@
 import { IconCpu, IconPencil, IconSparkles } from "@tabler/icons-react"
 import { useEffect, useRef, useState } from "react"
 import type { TabRow, TaskRow } from "rove-bridge/protocol"
-import { BotAvatar } from "./bot-avatar.tsx"
+import { BotAvatar, BotPat } from "./bot-avatar.tsx"
 import { useBotRuntime } from "./bot-model.ts"
 import { BotWorkerRow, BotWorkingSection } from "./bot-working.tsx"
 import { BOT_ROUTINE_TAG, botAction, botFaces, botPanelWorkers, botTab, loadBotFace, openAsks } from "./bots.ts"
@@ -357,7 +357,9 @@ export function BotPanel({ model, task }: { model: AppModel; task: TaskRow }) {
   return (
     <div className={BOT_PANEL} data-bot-panel="">
       <header className={BOT_HERO}>
-        <BotAvatar task={task} action={state} className={BOT_AVATAR_HERO} followEyes />
+        <BotPat>
+          <BotAvatar task={task} action={state} className={BOT_AVATAR_HERO} followEyes />
+        </BotPat>
         <div className="min-w-0">
           <h2 className={BOT_NAME}>{task.label}</h2>
           <div className={BOT_STATE}>

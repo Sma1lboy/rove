@@ -1,4 +1,5 @@
-import { IconCheck, IconDeviceLaptop, IconQuestionMark } from "@tabler/icons-react"
+import { IconCheck, IconDeviceLaptop, IconHeartFilled, IconQuestionMark } from "@tabler/icons-react"
+import { type ReactNode, useRef, useState } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
 import {
   BUILTIN_EYE_SPECS,
@@ -11,6 +12,7 @@ import {
 } from "./bot-avatar-art.tsx"
 import { useEyeGaze } from "./bot-eye-gaze.ts"
 import { type BotAction, type BotFace, botAvatar, botBuiltinIndex, botFaces, botPart, isRoveBot } from "./bots.ts"
+import { t } from "./i18n/index.ts"
 import { useSelector } from "./store.ts"
 import { reducedMotion } from "./ui.ts"
 import {
@@ -22,9 +24,34 @@ import {
   BOT_FACE_LAYER,
   BOT_FACE_SHADE,
   BOT_FACE_UNKNOWN,
+  BOT_PAT,
+  BOT_PAT_BODY,
+  BOT_PAT_HEART,
   botFaceBadge,
   botFaceMotion,
 } from "./ui/bot.ts"
+import { Button } from "./ui/button.tsx"
+
+const PAT_SQUASH = { scale: ["1 1", "1.08 0.84", "0.97 1.04", "1.04 0.92", "1 1"] }
+
+export function BotPat({ children }: { children: ReactNode }) {
+  const body = useRef<HTMLSpanElement>(null)
+  const [pats, setPats] = useState(0)
+  const pat = (): void => {
+    setPats((n) => n + 1)
+    if (reducedMotion()) return
+    for (const a of body.current?.getAnimations() ?? []) a.cancel()
+    body.current?.animate(PAT_SQUASH, { duration: 520, easing: "ease-out" })
+  }
+  return (
+    <Button variant="row" className={BOT_PAT} onClick={pat} aria-label={t("bots.pat")} data-bot-pat="">
+      <span ref={body} className={BOT_PAT_BODY}>
+        {children}
+      </span>
+      {pats > 0 && <IconHeartFilled key={pats} className={BOT_PAT_HEART} aria-hidden="true" />}
+    </Button>
+  )
+}
 
 const BADGE = { working: IconDeviceLaptop, waiting: IconQuestionMark, done: IconCheck } as const
 

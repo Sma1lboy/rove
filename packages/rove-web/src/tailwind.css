@@ -643,6 +643,21 @@ button:focus-visible {
       rotate: 2deg;
     }
   }
+  --animate-bot-pat-heart: bot-pat-heart 700ms ease-out forwards;
+  @keyframes bot-pat-heart {
+    from {
+      opacity: 0;
+      scale: 0.6;
+    }
+    25% {
+      opacity: 1;
+      scale: 1;
+    }
+    to {
+      opacity: 0;
+      translate: 0 -18px;
+    }
+  }
   --animate-mark-pulse: mark-pulse 1.6s ease-in-out infinite;
   @keyframes mark-pulse {
     50% {
