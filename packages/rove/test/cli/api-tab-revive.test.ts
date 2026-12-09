@@ -166,6 +166,16 @@ it("a session whose first start failed before its tab was recorded relaunches as
   expect(opened()?.payload).toMatchObject({ key: "t::tab-1" })
 })
 
+it("a task that never had a tab (a bot made with --no-hello) gets its tab-1 and a fresh engine", async () => {
+  const daemon = tabsDaemon({ seed: {} })
+
+  const out = await defaultApiRuntime.reviveTab(daemon.client, target(), "tab-1", home, { replaceExited: true })
+
+  expect(out).toMatchObject({ revived: true, resumed: false })
+  expect(daemon.tabs("t")?.tabs[0]).toMatchObject({ id: "tab-1", kind: "engine" })
+  expect(opened()?.payload).toMatchObject({ key: "t::tab-1" })
+})
+
 it("a freeze-restored corpse is respawned in place, never killed", async () => {
   host.created = false
   host.sessions = [{ key: "t::tab-1", pid: null, alive: false, restored: true, command: ["claude"] }]

@@ -156,8 +156,9 @@ export async function reviveTab(
     const { sessions = [] } = await host.rpc.request<{ sessions?: PtySessionInfo[] }>("pty.list", {})
     const listed = sessions.find((s) => s.key === key)
     if (listed?.alive && !opts.replaceExited) return NO_OP
-    let row = (await readDaemonTabs(client, target.id))?.tabs.find((t) => t.id === tabId)
-    if (!row && listed && tabId === "tab-1") row = await seedCanonicalTab(client, target.id)
+    const tabs = (await readDaemonTabs(client, target.id))?.tabs ?? []
+    let row = tabs.find((t) => t.id === tabId)
+    if (!row && tabId === "tab-1" && (listed || tabs.length === 0)) row = await seedCanonicalTab(client, target.id)
     if (!row) {
       throw new ApiError(`tab ${tabId} is not a tab of task ${target.id}`, "TAB_NOT_FOUND", {
         taskId: target.id,
