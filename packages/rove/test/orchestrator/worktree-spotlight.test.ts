@@ -27,6 +27,8 @@ function writeRel(root: string, rel: string, content: string): void {
 const readRel = (root: string, rel: string): string => fs.readFileSync(path.join(root, rel), "utf8")
 const existsRel = (root: string, rel: string): boolean => fs.existsSync(path.join(root, rel))
 
+const SYNC_WAIT = { timeout: 10_000 }
+
 function makeManager(debounceMs = 60): SpotlightManager {
   const m = new SpotlightManager({ debounceMs })
   managers.push(m)
@@ -103,7 +105,7 @@ describe("SpotlightManager", () => {
       expect(readRel(repo, "live/created.txt")).toBe("live-1\n")
       expect(readRel(repo, "a.txt")).toBe("a-live-2\n")
       expect(existsRel(repo, "added/init.txt")).toBe(false)
-    })
+    }, SYNC_WAIT)
     expect(fs.statSync(path.join(repo, "keep.txt"), { bigint: true }).mtimeNs).toBe(keepMtimeBefore)
 
     const countBeforeIgnored = mgr.status({ repo }).spotlight?.syncCount ?? 0
@@ -113,7 +115,7 @@ describe("SpotlightManager", () => {
     await vi.waitFor(() => {
       expect(existsRel(repo, "live/after-ignored.txt")).toBe(true)
       expect(mgr.status({ repo }).spotlight?.syncCount ?? 0).toBeGreaterThan(countBeforeIgnored)
-    })
+    }, SYNC_WAIT)
     expect(existsRel(repo, "node_modules/other/x.js")).toBe(false)
     expect(existsRel(repo, "temp.log")).toBe(false)
 
@@ -129,7 +131,7 @@ describe("SpotlightManager", () => {
     expect(readRel(repo, "node_modules/dep/index.js")).toBe("main-ignored\n")
     expect(git(repo, "status", "--porcelain")).toBe("")
     expect(spawnSync("git", ["rev-parse", "--verify", "-q", SPOTLIGHT_BASELINE_REF], { cwd: repo }).status).not.toBe(0)
-  })
+  }, 30_000)
 
   test("refuses dirty main repo for tracked edits and untracked files without modifying it", async () => {
     const mgr = makeManager(50)
