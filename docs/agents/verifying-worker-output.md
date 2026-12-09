@@ -10,7 +10,7 @@ flowchart TD
     C -- no --> E["EMPTY_BRANCH —\nnothing was committed"]
     C -- yes --> D{diff contains only the work?}
     D -- no --> P["cherry-pick onto a\nclean worktree"]
-    D -- yes --> T["prove the test can fail"]
+    D -- yes --> T["test in doubt?\nprove it can fail"]
     P --> T
     T --> CI["triage red CI:\nregression / flake / hang / stale green"]
     CI --> L["land or open PR,\nwith honest caveats"]
@@ -37,11 +37,11 @@ Worker branches frequently carry an in-progress commit from the checkout they br
 
 The fix is mechanical: cherry-pick the work commits onto a fresh worktree cut from current `origin/main`, and PR that branch instead. This was done for all 22 PRs in the 2026-08-27 batch — every diff then contained only its own change.
 
-## Prove the test would fail
+## When a test is in doubt, prove it would fail
 
-A green test attached to a fix proves nothing by itself — it may pass with or without the fix. Revert the fix (leave the test), run it, and watch it go red. Only then does green mean anything.
+A green test attached to a fix may pass with or without the fix. Reading the test usually settles it: one that plainly exercises the changed line needs no more. When reading does not settle it (the PR merges two fixes that touch the same code, the test guards an invariant rather than one call, or it never reaches the changed path), revert the fix, leave the test, run it, and watch it go red.
 
-This caught real gaps in one night, three shapes of it:
+The cases where this caught real gaps were all of that kind:
 
 - An architecture guard and a harness test were both validated by reverting the guarded change and confirming the red.
 - PR #588 merged two colliding fixes (#500 needed a `|| 1` floor that #384 deleted) and its invariant test was verified to fail under **either half alone** — reverting only one file → 1 failure, reverting only the other → 3 failures. A test that stayed green under either half would have proven nothing about the merge.
