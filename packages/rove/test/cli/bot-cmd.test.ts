@@ -1,8 +1,23 @@
+import { execFileSync, spawnSync } from "node:child_process"
 import { mkdtempSync, rmSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { invokeVerb } from "@sma1lboy/rove-api/cli/api-cmd.ts"
 import { resetVerifiedSelfSession, verifiedSelfSession } from "@sma1lboy/rove-api/cli/api/dispatcher.ts"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import { FakeClient, expectApiError, stubRuntime } from "./api-handler-fixtures.ts"
+
+const invocationOverride = vi.hoisted(() => ({ current: null as string[] | null }))
+
+vi.mock("@sma1lboy/rove-core/lib/invocation.ts", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@sma1lboy/rove-core/lib/invocation.ts")>()
+  return {
+    ...actual,
+    roveCliInvocation: (opts?: { sameInstall?: boolean }) =>
+      invocationOverride.current ?? actual.roveCliInvocation(opts),
+  }
+})
+
 import { botCheckinScript, botCommand, ensureBotSession, refreshBots } from "@sma1lboy/rove-core/bots/session.ts"
 import {
   BOT_CHECKIN_SCHEDULE,
@@ -14,8 +29,8 @@ import {
   updateBot,
 } from "@sma1lboy/rove-core/bots/store.ts"
 import type { DaemonRpc } from "@sma1lboy/rove-core/client/daemon-session.ts"
-import { afterEach, beforeEach, describe, expect, it } from "vitest"
-import { FakeClient, expectApiError, stubRuntime } from "./api-handler-fixtures.ts"
+import { engineLaunchArgv } from "@sma1lboy/rove-core/engine/engine-presets.ts"
+import { parseEngineCommand } from "@sma1lboy/rove-core/engine/interactive-command.ts"
 
 let home: string
 let before: string | undefined
@@ -27,6 +42,7 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  invocationOverride.current = null
   if (before === undefined) Reflect.deleteProperty(process.env, "ROVE_HOME_DIR")
   else process.env.ROVE_HOME_DIR = before
   rmSync(home, { recursive: true, force: true })
@@ -99,6 +115,55 @@ describe("ensureBotSession", () => {
     ])
     await ensureBotSession(client, { ...getBot("butler")!, taskId: "T-old" })
     expect(calls).toContainEqual(["task.rename", { taskId: "T-old", title: "Butler" }])
+  })
+
+  it("shell-quotes Windows backslash paths in botCheckinScript and botCommand so bash keeps the backslashes", async () => {
+    const cases = [
+      [
+        "C:\\Users\\alice\\AppData\\Roaming\\npm\\node_modules\\bun\\bin\\bun.exe",
+        "C:\\Users\\alice\\AppData\\Roaming\\npm\\node_modules\\@sma1lboy\\rove\\dist\\cli\\rove-run.js",
+      ],
+      [
+        "C:\\Users\\O'Brien\\Program Files\\bun\\bin\\bun.exe",
+        "C:\\Users\\O'Brien\\AppData\\Roaming\\npm\\node_modules\\@sma1lboy\\rove\\dist\\cli\\rove-run.js",
+      ],
+    ] as const
+    for (const inv of cases) {
+      invocationOverride.current = [...inv]
+      const script = botCheckinScript("T-win")
+      const direct = spawnSync("bash", ["-c", script.command], { encoding: "utf8" })
+      expect(direct.stderr).toContain(inv[0])
+
+      const parsed = execFileSync("bash", ["-c", `printf '%s\\0' ${script.command}`], { encoding: "utf8" })
+        .split("\0")
+        .slice(0, -1)
+      expect(parsed).toEqual([
+        inv[0],
+        inv[1],
+        "api",
+        "send",
+        "--task-id",
+        "T-win",
+        "--if-runnable",
+        "--plain",
+        "--prompt",
+        botCheckinPrompt(),
+      ])
+
+      const cmd = botCommand("claude")
+      const expectedArgv = [inv[0], inv[1], "_headless", "claude", "--dangerously-skip-permissions"]
+      expect(parseEngineCommand(cmd)).toEqual(expectedArgv)
+      expect(engineLaunchArgv({ command: cmd, vendor: "claude" })).toEqual(expectedArgv)
+    }
+
+    invocationOverride.current = [...cases[0]]
+    createBot({ name: "Butler" })
+    updateBot("butler", { taskId: "T-win", wake: "A1" })
+    const { client, calls } = daemon([
+      { id: "T-win", title: "Butler", command: botCommand("claude"), vendor: "claude" },
+    ])
+    await ensureBotSession(client, getBot("butler")!)
+    expect(calls).toContainEqual(["automation.update", { id: "A1", script: botCheckinScript("T-win"), tag: "bot" }])
   })
 })
 

@@ -47,10 +47,17 @@ export function parseEngineCommand(command: string): string[] {
   let token = ""
   let hasToken = false
   let quote: '"' | "'" | null = null
-  for (const ch of command) {
+  for (let i = 0; i < command.length; i++) {
+    const ch = command[i]!
     if (quote) {
       if (ch === quote) quote = null
       else token += ch
+      continue
+    }
+    if (ch === "\\" && command[i + 1] === "'") {
+      token += "'"
+      hasToken = true
+      i++
       continue
     }
     if (ch === '"' || ch === "'") {
