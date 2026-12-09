@@ -325,7 +325,6 @@ export function BotPanel({ model, task }: { model: AppModel; task: TaskRow }) {
         },
       )
   }
-  // WeChat and Lark belong to one bot: their switch is who answers there. GitHub's is whether this bot may use it.
   const flip = (conn: Conn): void => {
     const on = !isOn(conn)
     if (owned(conn)) route(conn, on)
