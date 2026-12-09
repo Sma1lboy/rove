@@ -66,6 +66,10 @@ How `rove api` formats JSON responses, sets exit codes, and reports structured e
 | `REPO_DUPLICATE` | Same repo root listed twice in `add` |
 | `TOO_MANY_REPOS` | More than 8 repos passed to `add` |
 | `REMOTE_EXTRA_UNSUPPORTED` | Multi-repo `add` includes a remote project |
+| `REMOTE_WORKTREE_UNSUPPORTED` | `verify` on a task whose worktree is on another machine |
+| `BAD_REF` | `verify --base` is empty or not a commit, or no base ref could be found |
+| `VERIFIER_UNAVAILABLE` | `verify` could not start the verifier engine |
+| `VERIFIER_FAILED` | The verifier engine ran but returned no usable verdict |
 | `INVALID_BRANCH` | `--branch` failed `git check-ref-format` |
 | `REPO_UNRESOLVABLE` | Repository path gone or unreadable |
 | `NO_WORKTREE` | Task has no materialized worktree |
