@@ -37,3 +37,17 @@ test("a manual /compact leaves the outbox once the compaction entry arrives, wit
   }
   expect(landed([compact, prompt], since, [compacted])).toEqual([compact])
 })
+
+test("a message sent across an engine switch leaves when the new conversation has it, though its indexes start over", () => {
+  const hi = { id: 5, text: "hi again" }
+  const since = new Map([[5, 120]])
+  expect(landed([hi], since, [])).toEqual([])
+  expect(landed([hi], since, [entry(0, "user", "hi again")])).toEqual([hi])
+})
+
+test("/clear leaves the outbox once the chat shows the new, empty conversation", () => {
+  const clear = { id: 6, text: "/clear" }
+  const since = new Map([[6, 7]])
+  expect(landed([clear], since, [entry(7, "assistant", "before the clear")])).toEqual([])
+  expect(landed([clear], since, [])).toEqual([clear])
+})

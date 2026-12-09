@@ -87,6 +87,7 @@ export interface TranscriptUpdatePush {
   }
   readonly cursor: string | null
   readonly olderCursor?: string | null
+  readonly startedOver?: boolean
 }
 
 export type { FrameProbe as BrowserProbeResult } from "@sma1lboy/rove-daemon/daemon/frame-check"

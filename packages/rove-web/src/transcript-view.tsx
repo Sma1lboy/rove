@@ -227,6 +227,7 @@ export function TranscriptView({
   const arrived = loadedHere.current && loader.state.kind !== "loading"
   const { streaming } = loader
   const state = loader.state.kind === "terminal" && isBot(task) ? NEW_CHAT : loader.state
+  const startedOver = "startedOver" in loader.state && loader.state.startedOver === true
   const [flash, setFlash] = useState<number | null>(null)
   const thread = useRef<HTMLDivElement>(null)
   const pinned = useRef(true)
@@ -429,7 +430,7 @@ export function TranscriptView({
     />
   )
   const blank = entries.length === 0 && !screen
-  const hello = blank && !live && isBot(task)
+  const hello = blank && !live && startedOver
   return (
     <TaskTitlesFrom model={model} taskId={task.id}>
       <CardHostFor model={model} task={task}>
@@ -470,7 +471,7 @@ export function TranscriptView({
                   </Button>
                 </p>
               )}
-              {isBot(task) && !ready?.older && entries.find((e) => e.role !== "system")?.role !== "assistant" ? (
+              {startedOver && !ready?.older && entries.find((e) => e.role !== "system")?.role !== "assistant" ? (
                 <BotHello typed={hello} />
               ) : (
                 blank && <p className={s.CHAT_NOTE}>{t("transcript.empty")}</p>

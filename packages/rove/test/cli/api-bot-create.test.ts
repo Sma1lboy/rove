@@ -112,6 +112,11 @@ it("a bot makes another bot only with a gate the owner answered `create` in the 
   expect(await make("Third")).toMatchObject({ bot: { id: "third" } })
 })
 
+it("--hello goes out as the bot's wake message, which the chat keeps out of the owner's bubbles", async () => {
+  await invokeVerb("bot-create", ["--name", "Scout", "--hello", "Say hi in one line."], { client })
+  expect(sent[0]?.[1]).toBe(`${BOT_WAKE}Say hi in one line.`)
+})
+
 it("--no-hello sends nothing, and a taken id is refused", async () => {
   expect(await invokeVerb("bot-create", ["--name", "Butler", "--no-hello"], { client })).toMatchObject({
     greeted: false,

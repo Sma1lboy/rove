@@ -38,6 +38,10 @@ How `rove api` formats JSON responses, sets exit codes, and reports structured e
 | `SESSION_MOVE_FORWARDED` | `session-move` run through another machine instead of the one that registered both ends |
 | `MISSING_TARGET` | No `--task-id`, calling session, or active task |
 | `NO_REPLY_ADDRESS` | Bare `send` with no recorded `dispatcher` |
+| `BAD_REF` | `verify` got an empty or unknown `--base`, or found no base ref to diff against |
+| `REMOTE_WORKTREE_UNSUPPORTED` | `verify` on a task whose worktree is on another machine (pass `--machine`) |
+| `VERIFIER_UNAVAILABLE` | `verify` found no verifier engine to run |
+| `VERIFIER_FAILED` | The `verify` engine run failed |
 | `NOT_RATE_LIMITED` | `resume-quota` on non-rate-limited task |
 | `MISSING_TEXT` | `row-token` without `--text` or `--clear` |
 | `TASK_NOT_FOUND` | Named task id not found |

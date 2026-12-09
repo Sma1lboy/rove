@@ -74,8 +74,12 @@ export function sendError(err: unknown): string {
 }
 
 export function landed(waiting: readonly Unsent[], from: ReadonlyMap<number, number>, entries: readonly Entry[]) {
+  const last = entries.at(-1)?.index ?? -1
   return waiting.filter((item) => {
-    const after = entries.filter((entry) => entry.index > (from.get(item.id) ?? -1))
+    const mark = from.get(item.id) ?? -1
+    const otherConversation = mark > last
+    if (otherConversation && /^\/clear\b/i.test(item.text.trim())) return true
+    const after = entries.filter((entry) => entry.index > (otherConversation ? -1 : mark))
     return after.some(
       (entry) =>
         (entry.role === "assistant" && !item.waits) ||
