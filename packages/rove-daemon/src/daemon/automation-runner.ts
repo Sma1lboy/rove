@@ -184,6 +184,9 @@ function droppedOccurrences(automation: Automation, scheduledFor: number): { cou
   return count > 0 ? { count, firstMs: armedAt } : null
 }
 
+// Both ends: a CLI's one-line JSON error starts with the message and ends with the argv it echoes back.
+const clip = (text: string): string => (text.length <= 500 ? text : `${text.slice(0, 250)} … ${text.slice(-250)}`)
+
 async function runScript(
   script: AutomationPrecheck,
   automation: Automation,
@@ -209,7 +212,7 @@ async function runScript(
   logDaemonInfo("automation", `${automation.name}: ${reason}`)
   return await record("script_failed", {
     ...response,
-    error: stderr ? `${reason}: ${stderr.slice(-500)}` : reason,
+    error: stderr ? `${reason}: ${clip(stderr)}` : reason,
   })
 }
 

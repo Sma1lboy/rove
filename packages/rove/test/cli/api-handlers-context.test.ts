@@ -199,6 +199,17 @@ describe("context handler", () => {
     expect(result.attention).toEqual([])
   })
 
+  it("without --repo reads every workspace, so a bot in its home sees each open decision", async () => {
+    const gate = (id: string, taskId: string) => ({ id, taskId, question: `q ${id}`, options: [], status: "open" })
+    const result = (await invokeVerb("context", [], {
+      client: client({ "gate.list": () => ({ gates: [gate("g-1", "work"), gate("g-2", "other")] }) }),
+      runtime,
+    })) as ContextPayload
+    expect(result.repo).toBe("*")
+    expect(result.tasks.map((t) => t.taskId).sort()).toEqual(["other", "work"])
+    expect(result.gates.map((g) => g.id)).toEqual(["g-1", "g-2"])
+  })
+
   it("keeps an inbox episode about a directory session, which the task list filters out", async () => {
     const items = [{ taskId: "dir", tabId: "tab-1", state: "error", unread: true, at: NOW }] as AttentionInboxItem[]
     const result = (await invokeVerb("context", ["--repo", REPO], {

@@ -8,6 +8,7 @@ import type { IssueStatus } from "@sma1lboy/rove-daemon/daemon/issues-store"
 import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/protocol"
 import { hostedKeyFor } from "@sma1lboy/rove-daemon/daemon/pty-alias"
 import { activityView, readActivityRegistry } from "./activity-view.ts"
+import { wakeExitedBot } from "./bot-wake.ts"
 import {
   noReplyAddress,
   ownSession,
@@ -180,6 +181,7 @@ async function sendNow(ctx: VerbContext, rollback: ReplaceRollback): Promise<unk
       nextCommandArgs: ["api", "get-task", "--task-id", taskId],
     })
   }
+  const woke = await wakeExitedBot(daemon, ctx.runtime, res.task, tab)
   const plain = ctx.args.bool("plain") ? prompt : await withPeerProvenance(daemon, taskId, prompt)
   const held = await queueIfBusy(ctx, daemon, res.task, tab, plain)
   if (held) return held
@@ -272,7 +274,7 @@ async function sendNow(ctx: VerbContext, rollback: ReplaceRollback): Promise<unk
     ...(replacedTab ? { replacedTab } : {}),
     session: delivered.session,
     ...(deliveryId ? { deliveryId } : {}),
-    started: delivered.started,
+    started: delivered.started || woke,
     engineReady: delivered.engineReady,
     delivered: delivered.delivered,
     ...(delivered.bytes === undefined ? {} : { bytes: delivered.bytes }),

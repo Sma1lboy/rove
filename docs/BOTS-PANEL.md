@@ -4,7 +4,7 @@ In Rove on the web and desktop, bots sit in a **Bots** group at the top of the s
 
 ![Web sidebar Bots group, Chat view with question card, and Bot panel with connector switches and SOUL.md actions](assets/automation/bots-panel.svg)
 
-Each sidebar row shows the bot's face and one status line: working, idle, or how many questions are waiting on you. Click **Chat** in the top bar to switch to the plain-text terminal tab.
+Each sidebar row shows the bot's face and one status line: working, idle, or how many things are waiting on you: questions from the bot or its workers, and workers stuck on a permission prompt or an error. The Bot panel's **Needs you** shows the same count. Click **Chat** in the top bar to switch to the plain-text terminal tab.
 
 ## Faces and custom avatars
 
@@ -35,7 +35,7 @@ The switch on a card means one thing per connector.
 
 ## Edit SOUL.md and MEMORY.md
 
-- Click the **pencil** icon on `SOUL.md` or `MEMORY.md` to edit the file in place and **Save** it to disk.
+- Click the **pencil** icon on `SOUL.md` or `MEMORY.md` to edit the file in place and **Save** it to disk. A running bot is told right away to read the file again, so its next reply follows it.
 - Click the **sparkle** icon next to it and describe the change in one line. Rove sends that line to the bot so the bot updates the file itself.
 
 ## See also
