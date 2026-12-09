@@ -36,8 +36,7 @@ function readChart(raw: unknown): ChartCard | null {
   for (const row of rows) {
     for (const key of Object.keys(row)) {
       if (key === x || typeof row[key] !== "number" || named.has(key)) continue
-      named.add(key)
-      if (series.length < MAX_SERIES) series.push(key)
+      if (named.add(key).size <= MAX_SERIES) series.push(key)
     }
   }
   if (series.length === 0) return null
