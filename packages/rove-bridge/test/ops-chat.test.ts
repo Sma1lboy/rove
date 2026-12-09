@@ -191,14 +191,14 @@ test("a connector turned off for a bot is kept, written into its rules, and come
   updateBot("alfred", { taskId: "T-BOT" })
   const rules = () => readFileSync(join(botHome("alfred"), "AGENTS.md"), "utf8")
 
-  expect(await run("bots.connectorSet", { taskId: "T-BOT", id: "lark", on: false })).toEqual({ off: ["lark"] })
-  expect(((await run("bots.avatar", { taskId: "T-BOT" })) as { off: string[] }).off).toEqual(["lark"])
-  expect(rules()).toContain("turned these off for you: Lark")
+  expect(await run("bots.connectorSet", { taskId: "T-BOT", id: "github", on: false })).toEqual({ off: ["github"] })
+  expect(((await run("bots.avatar", { taskId: "T-BOT" })) as { off: string[] }).off).toEqual(["github"])
+  expect(rules()).toContain("turned these off for you: GitHub")
 
-  expect(await run("bots.connectorSet", { taskId: "T-BOT", id: "lark", on: true })).toEqual({ off: [] })
+  expect(await run("bots.connectorSet", { taskId: "T-BOT", id: "github", on: true })).toEqual({ off: [] })
   expect(getBot("alfred")?.off).toBeUndefined()
   expect(rules()).not.toContain("turned these off")
-  await expect(run("bots.connectorSet", { taskId: "T-BOT", id: "slack", on: false })).rejects.toThrow()
+  await expect(run("bots.connectorSet", { taskId: "T-BOT", id: "lark", on: false })).rejects.toThrow()
 })
 
 test("bots.setModel persists the model, pushes live control when running, and clears on engine switch", async () => {
