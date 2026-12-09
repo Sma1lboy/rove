@@ -210,3 +210,20 @@ describe("parseJsonl reads a message sent while a turn was running", () => {
     expect(texts(`${raw}\n`)).toEqual(["start", "still on the first one", "one more thing"])
   })
 })
+
+describe("parseJsonl shows a pasted message as what was sent", () => {
+  it("drops the paste tags Claude Code wraps a multi-line paste in, typed or queued", () => {
+    const body = "[ROVE PEER] from task A\n\nline one\nline two"
+    const wrapped = `<pasted_content id="ebcd">\n${body}\n</pasted_content id="ebcd">`
+    const raw = [
+      JSON.stringify({ type: "user", timestamp: "2026-12-08T00:00:00Z", message: { role: "user", content: wrapped } }),
+      JSON.stringify({
+        type: "attachment",
+        timestamp: "2026-12-08T00:00:01Z",
+        attachment: { type: "queued_command", prompt: `note:\n${wrapped}` },
+      }),
+    ].join("\n")
+    const texts = parseJsonl(raw, "s").map((m) => m.blocks.map((b) => ("text" in b ? b.text : "")).join(""))
+    expect(texts).toEqual([body, `note:\n${body}`])
+  })
+})

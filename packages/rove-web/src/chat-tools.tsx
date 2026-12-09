@@ -35,7 +35,7 @@ export interface QueueItem {
   readonly text: string
 }
 
-export function useQueue(model: AppModel, taskId: string, tabId: string, cue: unknown, on: boolean) {
+export function useQueue(model: AppModel, taskId: string, tabId: string, cue: unknown, on: boolean, watch = false) {
   const [items, setItems] = useState<readonly QueueItem[]>([])
   const refresh = useCallback(async () => {
     if (!on) return
@@ -48,7 +48,7 @@ export function useQueue(model: AppModel, taskId: string, tabId: string, cue: un
   useEffect(() => {
     void refresh()
   }, [refresh, cue])
-  const holding = items.length > 0
+  const holding = items.length > 0 || watch
   useEffect(() => (holding ? everyVisible(QUEUE_POLL_MS, () => void refresh()) : undefined), [holding, refresh])
   const cancel = async (id: string): Promise<boolean> => {
     const reply = await model.client.request<{ cancelled?: boolean }>("queue.cancel", { id }).catch((e) => {

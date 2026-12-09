@@ -60,7 +60,7 @@ export function TermComposer({
   const [stopping, setStopping] = useState(false)
   const turn = task?.tabStatus?.[tabId]?.kind
   const live = useStore(headlessLive)[liveKey(taskId, tabId)]
-  const queue = useQueue(model, taskId, tabId, turn, chat)
+  const queue = useQueue(model, taskId, tabId, turn, chat, live?.ask != null)
   const { attachments, attach, remove, ready, clear } = useAttachments(
     model,
     (message) => toast(message, "error"),
