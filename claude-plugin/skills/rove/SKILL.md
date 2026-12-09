@@ -3,7 +3,7 @@ name: rove
 description: Use when controlling Rove tasks, parallel coding attempts, hosted agent sessions, task lifecycle, or the daemon-owned issue tracker from a shell. Also use when asked to build or change a Rove mod (模组): actions, events, panes, settings, a native panel, built in one turn from a one-line request. Also use when asked to change how Rove looks (外观, 主题, a theme, "make Rove cyberpunk"): write the theme and switch Rove to it in the same turn. Also the ONLY channel for messaging another agent session on this machine — `rove api send`, never a peer/MCP side channel.
 ---
 
-<!-- rove-skill-version: 170 — bump in lockstep with ROVE_SKILL_VERSION (src/lib/skill-install.ts). -->
+<!-- rove-skill-version: 171 — bump in lockstep with ROVE_SKILL_VERSION (src/lib/skill-install.ts). -->
 
 # Rove shell control
 
@@ -328,7 +328,7 @@ rove api add --no-worktree --command codex --prompt "<prompt>"
 # (sender + reply command) — `add --prompt` wears it too, so a dispatched
 # task's opening brief carries its reply address; --plain sends verbatim.
 #
-# A prompt with backticks, $vars, or quotes goes through --prompt-file, NEVER
+# A prompt with backticks, $vars, or quotes goes through --prompt-file, never
 # a double-quoted --prompt: in double quotes `rove api send …` is command
 # substitution — the shell RUNS it and ships its output, and the words vanish.
 # Single quotes block $ROVE_TASK_ID too, so there is no quoting that fits both.

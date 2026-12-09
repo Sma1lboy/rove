@@ -17,6 +17,21 @@ const AGENT_TEXT = [
 const REPO_DIRS = /^(docs|scripts|packages|\.claude|\.agents|\.github|\.changeset)\//
 const NOT_A_PATH = /[<>*{}…$|\s]|\.\.\.|^packages\/[^/]+\/(dist|node_modules|\.dev-|\.cache)/
 
+const INSTRUCTIONS = ["AGENTS.md", ".claude/skills", ".agents/skills/rove", "claude-plugin/skills", "packages/*/src"]
+const HOBBLES = [
+  [/\b(IMPORTANT|CRITICAL|MUST|NEVER|ALWAYS)\b/, "all-caps emphasis: say when the rule applies and why"],
+  [
+    /follow these steps|double[- ]check|step[- ]by[- ]step|think (hard|carefully|out loud)|be (extra|very) careful/i,
+    "scripted process: give the goal and what done means",
+  ],
+]
+
+export function hobbles(text) {
+  return text
+    .split("\n")
+    .flatMap((line, i) => HOBBLES.filter(([re]) => re.test(line)).map(([, why]) => `${i + 1}: ${why}`))
+}
+
 export function pathRefs(markdown, historical = false) {
   const refs = new Set()
   const prose = markdown.replace(/```[\s\S]*?```/g, "").replace(/`[^`\n]+`/g, "")
@@ -47,6 +62,12 @@ function main() {
   for (const file of files) {
     const dead = deadRefs(file, readFileSync(join(root, file), "utf8"), (p) => existsSync(join(root, p)) || ignored(p))
     for (const ref of dead) errors.push(`${file}: ${ref} does not exist`)
+  }
+  const instructions = spawnSync("git", ["ls-files", "--", ...INSTRUCTIONS], { cwd: root, encoding: "utf8" })
+    .stdout.split("\n")
+    .filter((f) => /\.(md|tsx?)$/.test(f) && existsSync(join(root, f)))
+  for (const file of instructions) {
+    for (const hit of hobbles(readFileSync(join(root, file), "utf8"))) errors.push(`${file}:${hit}`)
   }
   for (const e of errors) console.error(e)
   process.exit(errors.length ? 1 : 0)

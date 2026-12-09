@@ -96,12 +96,7 @@ export function buildConflictPrompt(state: ConflictPromptState): string {
 The current branch is ${state.branch}.
 ${filesSentence(state.files)}
 
-Follow these steps:
+Done means the ${op} has completed with the intent of both sides kept and the project's checks still passing. \`${CONTINUE_COMMAND[op]}\` continues it without opening an editor; it may stop again on a later conflict.
 
-- Read both sides of each conflict, and the commits that made them, before editing. Keep the intent of both changes, not just one side.
-- Remove every conflict marker, then run the project's checks that cover the files you touched.
-- Stage the resolved files and finish with \`${CONTINUE_COMMAND[op]}\`. If the ${op} stops on another conflict, repeat.
-- If a conflict needs a decision only the user can make, stop and ask rather than picking a side.
-
-Do not abort the ${op} or reset the branch unless the user asks.`
+A conflict that needs a decision only the user can make is theirs: ask rather than pick a side. Do not abort the ${op} or reset the branch unless the user asks.`
 }

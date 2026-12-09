@@ -43,7 +43,7 @@ describe("issue-chat prompts", () => {
   test("merge prompt: finish framing, merge to project main, done instruction", () => {
     const prompt = issueMergePrompt({ ...story, id: 9, title: "Ship it" }, "rove api")
     expect(prompt).toContain("Finish user story #9: Ship it")
-    expect(prompt).toContain("Verify the acceptance criteria")
+    expect(prompt).toContain("acceptance criteria it implies hold")
     expect(prompt).toContain("merge this task branch back into the current project's main branch")
     expect(prompt).toContain("rove api issue-update --repo . --id 9 --status done")
   })
