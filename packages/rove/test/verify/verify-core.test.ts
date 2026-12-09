@@ -1,7 +1,12 @@
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { appendOutcome, createOutcomeRecord, readOutcomes, summarizeOutcomes } from "@sma1lboy/rove-core/verify/outcomes.ts"
+import {
+  appendOutcome,
+  createOutcomeRecord,
+  readOutcomes,
+  summarizeOutcomes,
+} from "@sma1lboy/rove-core/verify/outcomes.ts"
 import { analyzeDiffRisk, parseNumstat } from "@sma1lboy/rove-core/verify/risk.ts"
 import { buildVerifierPrompt, formatRepairPrompt, rankTopFindings } from "@sma1lboy/rove-core/verify/rubric.ts"
 import { pickVerifierEngine, runVerifier } from "@sma1lboy/rove-core/verify/runner.ts"

@@ -1,6 +1,7 @@
 import type { GateRow, RowStatus, TaskRow, TaskRowPr } from "rove-bridge/protocol"
 import type { AppModel } from "./model.ts"
 import { createStore } from "./store.ts"
+import type { Entry } from "./transcript-data.ts"
 import { reducedMotion } from "./ui.ts"
 
 export type BotAction = "idle" | "working" | "waiting" | "done"
@@ -119,6 +120,26 @@ export const botHidden = (entry: { role: string; text: string; tools?: readonly 
   entry.role === "user"
     ? entry.text.startsWith(BOT_WAKE) || botCheckin(entry.text)
     : entry.role === "assistant" && entry.text.trim() === BOT_QUIET && (entry.tools?.length ?? 0) === 0
+
+const spoke = (entry: Entry): boolean =>
+  entry.role === "assistant" && entry.text.trim() !== "" && entry.text.trim() !== BOT_QUIET
+
+export function dropSilentCheckins(entries: readonly Entry[]): Entry[] {
+  const out: Entry[] = []
+  let turn: Entry[] | null = null
+  const close = () => {
+    if (turn?.some(spoke)) out.push(...turn)
+    turn = null
+  }
+  for (const entry of entries) {
+    if (entry.role === "user") close()
+    if (entry.role === "user" && botCheckin(entry.text)) turn = [entry]
+    else if (turn) turn.push(entry)
+    else out.push(entry)
+  }
+  close()
+  return out
+}
 
 export const isBot = (task: Pick<TaskRow, "connector"> | null | undefined): boolean => task?.connector === "bot"
 export const botTab = (tabs: readonly { readonly id: string; readonly kind: string }[]): string =>

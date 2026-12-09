@@ -1,7 +1,7 @@
 import { cardsAsText } from "@sma1lboy/rove-core/cards/cards.ts"
 import { readSentLine, sentLine } from "@sma1lboy/rove-core/lib/connector-sent.ts"
 import type { MessageVia } from "@sma1lboy/rove-core/types/engine.ts"
-import { BOT_QUIET, botCheckin, botHidden } from "./bots.ts"
+import { BOT_QUIET, botHidden, dropSilentCheckins } from "./bots.ts"
 import { type ConnectorCall, type ConnectorReply, connectorCall, connectorReply } from "./connector-reply.ts"
 import { t } from "./i18n/index.ts"
 export interface ReadReply {
@@ -456,26 +456,6 @@ export function dropConnectorEchoes(entries: readonly Entry[], failed: ReadonlyS
       continue
     out.push(entry)
   }
-  return out
-}
-
-const spoke = (entry: Entry): boolean =>
-  entry.role === "assistant" && entry.text.trim() !== "" && entry.text.trim() !== BOT_QUIET
-
-export function dropSilentCheckins(entries: readonly Entry[]): Entry[] {
-  const out: Entry[] = []
-  let turn: Entry[] | null = null
-  const close = () => {
-    if (turn?.some(spoke)) out.push(...turn)
-    turn = null
-  }
-  for (const entry of entries) {
-    if (entry.role === "user") close()
-    if (entry.role === "user" && botCheckin(entry.text)) turn = [entry]
-    else if (turn) turn.push(entry)
-    else out.push(entry)
-  }
-  close()
   return out
 }
 

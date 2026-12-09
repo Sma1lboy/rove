@@ -22,7 +22,8 @@ export const VERIFY_VERBS: readonly VerbSpec[] = [
         type: "enum",
         values: VERIFY_ENGINES,
         placeholder: "E",
-        description: "Verifier engine override (codex or claude). Omitted = auto-pick an engine different from the writer.",
+        description:
+          "Verifier engine override (codex or claude). Omitted = auto-pick an engine different from the writer.",
       },
       {
         name: "model",
@@ -49,7 +50,8 @@ export const VERIFY_VERBS: readonly VerbSpec[] = [
       {
         name: "allow-same-engine",
         type: "bool",
-        description: "Permit running the same engine family as the session writer when no heterogeneous engine is installed.",
+        description:
+          "Permit running the same engine family as the session writer when no heterogeneous engine is installed.",
       },
       {
         name: "dry-run",
