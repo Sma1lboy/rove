@@ -6,7 +6,6 @@ import { useBotRuntime } from "./bot-model.ts"
 import { BotWorkerRow, BotWorkingSection } from "./bot-working.tsx"
 import { botAction, botFaces, botPanelWorkers, botTab, loadBotFace, openAsks } from "./bots.ts"
 import { CONN_ICON } from "./connector-icon.ts"
-import { ConfirmDialog } from "./dialogs.tsx"
 import { GateAsks } from "./gate-asks.tsx"
 import { doing, headlessLive } from "./headless-live.ts"
 import { t, useLocale } from "./i18n/index.ts"
@@ -17,13 +16,12 @@ import { deliver } from "./outbox.tsx"
 import type { RoutinesReply } from "./routines-data.ts"
 import { isRoveApiCommand, liveToolBrief } from "./rove-api-brief.ts"
 import { createStore, useStore } from "./store.ts"
-import { dialog, toast } from "./ui.ts"
+import { toast } from "./ui.ts"
 import { BotSection } from "./ui/bot-section.tsx"
 import {
   BOT_AVATAR_HERO,
   BOT_CONNS,
   BOT_CONN_ICON,
-  BOT_CONN_MOVE,
   BOT_CONN_SUB,
   BOT_CONN_TEXT,
   BOT_COUNT,
@@ -291,33 +289,32 @@ export function BotPanel({ model, task }: { model: AppModel; task: TaskRow }) {
         ? t("bots.writing")
         : (now ?? t("bots.reading"))
   const titleOf = (id: string): string => taskTitle(id) ?? ""
+  const owned = (conn: Conn): boolean => conn.id !== "github"
+  const isOn = (conn: Conn): boolean => !off.includes(conn.id) && (!owned(conn) || conn.agent === task.id)
   const route = (conn: Conn, here: boolean): void => {
-    const go = async (): Promise<void> => {
-      await model.client.request("connectors.chatUpdate" as never, {
-        id: conn.id,
-        botTaskId: here ? task.id : null,
-      })
-      const fresh = await model.client.request<NonNullable<typeof chat>>("connectors.chat", {})
-      const now = fresh.connectors.find((row) => row.id === conn.id)?.botTaskId ?? null
-      setMoved((old) => ({ ...old, [conn.id]: now }))
-    }
-    if (here && conn.agent)
-      dialog.set(
-        <ConfirmDialog
-          title={t("bots.connMoveTitle", { name: t(`bots.${conn.id}`), bot: task.label })}
-          body={t("bots.connMoveBody", { who: titleOf(conn.agent) })}
-          confirmLabel={t("bots.connMove")}
-          onConfirm={go}
-        />,
+    setMoved((old) => ({ ...old, [conn.id]: here ? task.id : null }))
+    model.client
+      .request("connectors.chatUpdate" as never, { id: conn.id, botTaskId: here ? task.id : null })
+      .then(() => model.client.request<NonNullable<typeof chat>>("connectors.chat", {}))
+      .then(
+        (fresh) => {
+          seen.set("connectors.chat {}", fresh)
+          setMoved((old) => ({
+            ...old,
+            [conn.id]: fresh.connectors.find((row) => row.id === conn.id)?.botTaskId ?? null,
+          }))
+        },
+        (err) => {
+          setMoved((old) => ({ ...old, [conn.id]: conn.agent ?? null }))
+          toast(err instanceof Error ? err.message : String(err), "error")
+        },
       )
-    else go().catch((err) => toast(err instanceof Error ? err.message : String(err), "error"))
   }
   const allow = (conn: Conn, on: boolean): void => {
     const old = face ?? { images: {} }
     const put = (list: readonly string[]) => botFaces.set({ ...botFaces.get(), [task.id]: { ...old, off: list } })
     const next = on ? off.filter((id) => id !== conn.id) : [...off, conn.id]
     put(next)
-    if (!on && conn.agent === task.id) route(conn, false)
     model.client
       .request<{ off: string[] }>("bots.connectorSet" as never, { taskId: task.id, tabId: botTab([]), id: conn.id, on })
       .then(
@@ -328,15 +325,23 @@ export function BotPanel({ model, task }: { model: AppModel; task: TaskRow }) {
         },
       )
   }
+  // WeChat and Lark belong to one bot: their switch is who answers there. GitHub's is whether this bot may use it.
+  const flip = (conn: Conn): void => {
+    const on = !isOn(conn)
+    if (owned(conn)) route(conn, on)
+    if (!owned(conn) || (on && off.includes(conn.id))) allow(conn, on)
+  }
   const connSub = (conn: Conn): string =>
     !conn.on
       ? t("bots.connect")
-      : off.includes(conn.id)
-        ? t("bots.connOff")
-        : conn.id === "github"
-          ? (conn.account ?? "")
+      : !owned(conn)
+        ? off.includes(conn.id)
+          ? t("bots.connOff")
+          : (conn.account ?? "")
+        : isOn(conn)
+          ? t("bots.connHere")
           : conn.agent === task.id
-            ? t("bots.connHere")
+            ? t("bots.connOff")
             : conn.agent
               ? t("bots.connElsewhere", { who: titleOf(conn.agent) })
               : t("bots.connNone")
@@ -410,19 +415,10 @@ export function BotPanel({ model, task }: { model: AppModel; task: TaskRow }) {
                 <ConnIcon className={BOT_CONN_ICON} aria-hidden="true" />
                 <span className={BOT_CONN_TEXT}>
                   {t(`bots.${conn.id}`)}
-                  {conn.on && conn.id !== "github" && !off.includes(conn.id) ? (
-                    <Button
-                      variant="link"
-                      className={BOT_CONN_MOVE}
-                      title={t(conn.agent === task.id ? "bots.connGiveBack" : "bots.connTake", { who: connSub(conn) })}
-                      onClick={() => route(conn, conn.agent !== task.id)}
-                    >
-                      {connSub(conn)}
-                    </Button>
-                  ) : conn.on ? (
-                    <span className={BOT_CONN_SUB} title={connSub(conn)}>
-                      {connSub(conn)}
-                    </span>
+                  {conn.on ? (
+                    <Swap on={connSub(conn)} className={BOT_CONN_SUB}>
+                      <span title={connSub(conn)}>{connSub(conn)}</span>
+                    </Swap>
                   ) : (
                     <Button variant="link" className="self-start" onClick={() => openConnectors(conn.id)}>
                       {connSub(conn)}
@@ -431,9 +427,10 @@ export function BotPanel({ model, task }: { model: AppModel; task: TaskRow }) {
                 </span>
                 {conn.on && (
                   <Switch
-                    on={!off.includes(conn.id)}
-                    aria-label={t("bots.connSwitch", { name: t(`bots.${conn.id}`) })}
-                    onClick={() => allow(conn, off.includes(conn.id))}
+                    on={isOn(conn)}
+                    aria-label={t(owned(conn) ? "bots.connAnswers" : "bots.connSwitch", { name: t(`bots.${conn.id}`) })}
+                    title={owned(conn) ? t(isOn(conn) ? "bots.connGiveBack" : "bots.connTake") : undefined}
+                    onClick={() => flip(conn)}
                   />
                 )}
               </div>
