@@ -10,12 +10,12 @@ Local-first terminal UI for parallel AI coding sessions with git worktrees and l
 - **Default: PR → merge, no fresh approval needed.** Commits → `pre-pr` green → `gh pr create --body-file <body>` → `rove api pr-attach --url <url>` → `gh pr merge --squash --delete-branch` (or `--auto` when `unit-gate` is required on `main`). Run `pre-pr` alone or under `set -o pipefail`. `gh pr merge` failed? Check `gh pr view <N> --json state` before retrying. On owner PRs, only `unit-gate` runs in cloud CI; the rest of `ci.yml` batches on `main`. Merges ship to npm `next` at once; a **stable release is cut only when the owner asks for it in that turn** ([`docs/RELEASING.md`](./docs/RELEASING.md)).
 - **Skipping the PR** (local merge into `main`, direct push) needs the owner to say so **in that turn**.
 - `git fetch` before pushing. Force-push ONLY your own unmerged PR branch, with `--force-with-lease`.
-- **NEVER** use `--no-verify` / `--no-gpg-sign` or skip hooks.
+- Never use `--no-verify` / `--no-gpg-sign` or skip hooks.
 - A bump above `patch` needs the owner's explicit instruction that turn.
 
 ## Owner's calls
 
-- **NEVER** delete files, branches, worktrees, or run `rm -rf` unless the user says "delete"/"remove" *in the same turn* (your own merged task excepted). Surface and ask first.
+- Never delete files, branches, worktrees, or run `rm -rf` unless the user says "delete"/"remove" *in the same turn* (your own merged task excepted). Surface and ask first.
 - **Every NEW or MOVED keybinding** ships only as PROPOSED: surface it, record it in `docs/design/keybinding-decisions.md`, update `docs/KEYBINDINGS.md`.
 - **Tech stack is locked:** TypeScript + `@opentui/core` + `@opentui/react` + React 19 + Bun.
 - Don't touch other agents' worktrees, `/Users/jacksonc/i/CLAUDE.md`, or global git config. `refs/` is read-only.

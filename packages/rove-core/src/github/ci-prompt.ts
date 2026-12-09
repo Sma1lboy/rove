@@ -28,14 +28,9 @@ The current branch is {{branch}}.
 
 {{logs}}
 
-Follow these steps:
+Done means the failing jobs pass for the reason they exist: fix the cause, and leave every gate as strict as it was. The excerpts above are only the end of each log, and a job can fail for a reason its last line does not state.
 
-- Read the log excerpts above and name the actual failure before changing anything — a job can fail for a reason its last line does not state.
-- Reproduce it locally where you can. Prefer the same command the job ran.
-- Fix the cause, not the symptom, and do not weaken a gate to make it pass.
-- Re-run the local equivalent of the failing job before pushing.
-
-If the log excerpt is empty or does not explain the failure, say so and ask the user for help rather than guessing.`
+If the excerpts are empty or do not explain the failure, say so and ask the user rather than guessing.`
 
 function prSentence(prNumber: number | undefined): string {
   return prNumber === undefined ? "There is no PR number recorded." : `The pull request is #${prNumber}.`

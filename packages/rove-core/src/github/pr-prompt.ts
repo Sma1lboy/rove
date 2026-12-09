@@ -21,15 +21,11 @@ The target branch is {{targetBranch}}.
 {{upstreamSentence}}
 The user requested a PR.
 
-Follow these steps to create a PR:
+Done means a pull request from this branch onto {{targetBranch}} is open and holds everything the user wants shipped, including any uncommitted changes. A skill you have for creating PRs, or instructions the user gave about commits and PRs, decide how; otherwise use \`gh pr create --base {{targetBranch}}\`.
 
-- If you have any skills related to creating PRs, invoke them now. Instructions there should take precedence over these instructions.
-- Run \`git diff\` to review uncommitted changes.
-- Commit them. Follow any instructions the user gave you about writing commit messages.
-- Push to origin.
-- Use \`gh pr create --base {{targetBranch}}\` to create a PR onto the target branch. Keep the title under 80 characters. If the repository has a pull request template, fill it in. Describe every change since the branch diverged from the target, not only the ones made in this session.
+Reviewers see the whole branch, so the description covers every change since it diverged from the target, not only this session's. Keep the title under 80 characters, and fill in the repository's pull request template if it has one.
 
-If any of these steps fail, ask the user for help.`
+If something blocks the PR, tell the user what it is rather than working around it.`
 
 async function git(cwd: string, args: readonly string[]): Promise<string | null> {
   const controller = new AbortController()

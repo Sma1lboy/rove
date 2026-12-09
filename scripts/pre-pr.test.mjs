@@ -15,7 +15,7 @@ import {
   untaggedChangesets,
 } from './pre-pr.mjs'
 import { ALWAYS, badBranchName, badCommitSubjects, prBodyWords, unjustifiedBumps } from './pre-pr-checks.mjs'
-import { deadRefs } from './agent-text-gate.mjs'
+import { deadRefs, hobbles } from './agent-text-gate.mjs'
 import { pickDistro, toWslPath, wslScript } from './pre-pr-wsl.mjs'
 
 const manifests = {
@@ -186,6 +186,11 @@ test('an agent doc may only name repo paths that exist', () => {
   const md = 'See [dev loop](./agents/dev-loop.md), `scripts/pre-pr.mjs`, `scripts/gone.mjs:12`, `packages/<name>/src`, `bun run lint`.'
   const exists = (p) => p === 'docs/agents/dev-loop.md' || p === 'scripts/pre-pr.mjs'
   assert.deepEqual(deadRefs('docs/X.md', md, exists), ['/scripts/gone.mjs'])
+})
+
+test('agent instructions carry no shouted emphasis or scripted process', () => {
+  assert.deepEqual(hobbles('Never force-push main.\nGive the goal.'), [])
+  assert.equal(hobbles('IMPORTANT: check twice.\nFollow these steps:').length, 2)
 })
 
 test('an added minor or major changeset needs a bump line in the PR body', () => {

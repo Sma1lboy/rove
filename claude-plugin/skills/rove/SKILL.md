@@ -328,7 +328,7 @@ rove api add --no-worktree --command codex --prompt "<prompt>"
 # (sender + reply command) — `add --prompt` wears it too, so a dispatched
 # task's opening brief carries its reply address; --plain sends verbatim.
 #
-# A prompt with backticks, $vars, or quotes goes through --prompt-file, NEVER
+# A prompt with backticks, $vars, or quotes goes through --prompt-file, never
 # a double-quoted --prompt: in double quotes `rove api send …` is command
 # substitution — the shell RUNS it and ships its output, and the words vanish.
 # Single quotes block $ROVE_TASK_ID too, so there is no quoting that fits both.
