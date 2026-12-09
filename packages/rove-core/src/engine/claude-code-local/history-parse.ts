@@ -103,7 +103,6 @@ function extractMessage(record: Record<string, unknown>, fallbackSessionId: stri
     : { role, blocks, timestamp: ts, sessionId: sid }
 }
 
-// SDK hosts record `permissionDecision`, the terminal UI `toolDenialKind`; rules, hooks and auto mode record neither.
 function refusedByPerson(record: Record<string, unknown>): boolean {
   const decision = record.permissionDecision
   return (isObject(decision) && decision.source === "user_reject") || record.toolDenialKind === "user-rejected"

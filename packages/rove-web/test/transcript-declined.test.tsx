@@ -1,12 +1,15 @@
 import { expect, test } from "bun:test"
+import { parseJsonl } from "@sma1lboy/rove-core/engine/claude-code-local/history-parse.ts"
 import { renderToStaticMarkup } from "react-dom/server"
-import { parseJsonl } from "../../rove-core/src/engine/claude-code-local/history-parse.ts"
 import { locale } from "../src/i18n/index.ts"
 import { EMPTY, addPage, entryMarkdown } from "../src/transcript-data.ts"
 import { ToolRow } from "../src/transcript-parts.tsx"
 
 const call = (id: string, name: string, input: unknown) =>
-  JSON.stringify({ type: "assistant", message: { role: "assistant", content: [{ type: "tool_use", id, name, input }] } })
+  JSON.stringify({
+    type: "assistant",
+    message: { role: "assistant", content: [{ type: "tool_use", id, name, input }] },
+  })
 const refusal = (id: string, extra: object) =>
   JSON.stringify({
     type: "user",

@@ -91,7 +91,6 @@ export interface Notice {
 export interface Transcript {
   readonly entries: readonly Entry[]
   readonly failed: ReadonlySet<string>
-  /** The subset of `failed` the person refused: those calls did not run, but nothing broke. */
   readonly declined: ReadonlySet<string>
   readonly outputs: ReadonlyMap<string, string>
   readonly toolImages: ReadonlyMap<string, readonly string[]>
