@@ -5,8 +5,6 @@ const MAX_ROWS = 500
 const MAX_SERIES = 6
 const MAX_STEPS = 20
 const MAX_VARIANTS = 3
-const MAX_LAYERS = 12
-const MAX_ITEMS = 12
 
 export type ChartCard = {
   readonly title: string
@@ -139,9 +137,9 @@ function readBox(raw: unknown): DiagramBox | null {
 function readDiagram(raw: unknown): DiagramCard | null {
   if (!isObject(raw) || !Array.isArray(raw.layers)) return null
   const layers: DiagramCard["layers"][number][] = []
-  for (const layer of raw.layers.slice(0, MAX_LAYERS)) {
+  for (const layer of raw.layers) {
     if (isObject(layer) && Array.isArray(layer.items)) {
-      const items = layer.items.slice(0, MAX_ITEMS).flatMap((item) => readBox(item) ?? [])
+      const items = layer.items.flatMap((item) => readBox(item) ?? [])
       if (items.length > 0) layers.push({ items })
     } else {
       const box = readBox(layer)
@@ -317,7 +315,7 @@ export const CARDS = {
   diagram: {
     use: "A picture of how something is put together, read top to bottom: the layers of a system, the stages of a flow, what a thing is made of.",
     fields: [
-      "`layers` (required): an array, top to bottom. Each one is either a single box `{ title, text }`, or a group of small items side by side `{ items: [{ title, text }, …] }`. `title` is a few words; `text` is one short line. At most 12 layers and 12 items in a group.",
+      "`layers` (required): an array, top to bottom. Each one is either a single box `{ title, text }`, or a group of small items side by side `{ items: [{ title, text }, …] }`. `title` is a few words; `text` is one short line. Keep it to about 12 layers and 12 items in a group so it reads at a glance.",
       "`title`: one short line naming the diagram.",
       "`arrows`: `false` to leave out the arrow drawn between one layer and the next.",
       "That is all there is: no connecting lines, branches, nesting, icons or colours.",
@@ -408,7 +406,7 @@ export function readCard(kind: CardKind, body: string, partial = false): CardDat
 
 export type CardProblem =
   | { readonly why: "json" | "long" | "blocks" }
-  | { readonly why: "missing" | "unusable"; readonly field: string }
+  | { readonly why: "missing" | "empty" | "unusable"; readonly field: string }
 
 const NEEDS = { chart: "rows", steps: "steps", draft: "variants", diagram: "layers" } as const
 
@@ -424,7 +422,7 @@ export function cardProblem(kind: CardKind, body: string): CardProblem {
   if (kind === "location") return { why: "json" }
   const field = NEEDS[kind]
   const list = (raw as Record<string, unknown>)[field]
-  return { why: Array.isArray(list) && list.length > 0 ? "unusable" : "missing", field }
+  return { why: !Array.isArray(list) ? "missing" : list.length > 0 ? "unusable" : "empty", field }
 }
 
 export function cardText(data: CardData, locationNote?: string): string {

@@ -51,3 +51,38 @@ test("a call the person refused reads as their choice; a call that broke, or a r
     locale.set(prev)
   }
 })
+
+test("a question the person answered shows what they picked, in place of the question", () => {
+  const prev = locale.get()
+  try {
+    locale.set("en")
+    const raw = [
+      call("ask", "AskUserQuestion", { questions: [{ question: "Which one?" }, { question: "And how?" }] }),
+      JSON.stringify({
+        type: "user",
+        message: {
+          role: "user",
+          content: [
+            {
+              type: "tool_result",
+              tool_use_id: "ask",
+              content:
+                'Your questions have been answered: "Which one?"="Test my projects", "And how?"="Quietly". You can now continue with these answers in mind.',
+            },
+          ],
+        },
+      }),
+    ].join("\n")
+    const tx = addPage(EMPTY, parseJsonl(raw, "s"), 0)
+    const tool = tx.entries.flatMap((entry) => entry.tools)[0]!
+    const row = renderToStaticMarkup(
+      <ToolRow tool={tool} failed={false} output={tx.outputs.get(tool.callId)} show={{ output: true }} />,
+    )
+    expect(row).toContain("Your answer")
+    expect(row).toContain("Test my projects · Quietly")
+    expect(row).toContain("And how?\n→ Quietly")
+    expect(row).not.toContain("You can now continue")
+  } finally {
+    locale.set(prev)
+  }
+})

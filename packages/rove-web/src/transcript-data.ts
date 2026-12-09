@@ -199,8 +199,26 @@ export function parseNotice(text: string): Notice | null {
   }
 }
 
+/** Codex's `exec` tool takes JavaScript that calls `tools.<name>({ cmd: "…" })`; the shell commands are what it ran. */
+function codeModeCommands(code: string): string | null {
+  if (!/\btools\.\w+\(/.test(code)) return null
+  const quoted = [...code.matchAll(/\btools\.\w+\(\{\s*cmd\s*:\s*("(?:[^"\\]|\\.)*")/g)].map(([, cmd = '""']) => {
+    try {
+      return String(JSON.parse(cmd))
+    } catch {
+      return cmd.slice(1, -1)
+    }
+  })
+  return quoted.length > 0
+    ? quoted.join("\n")
+    : [...new Set([...code.matchAll(/\btools\.(\w+)\(/g)].map(([, name = ""]) => name))].join(", ")
+}
+
 function toolArgument(input: unknown): { text: string; kind: "command" | "path" | "other" } {
-  if (typeof input === "string") return { text: input, kind: "other" }
+  if (typeof input === "string") {
+    const commands = codeModeCommands(input)
+    return commands ? { text: commands, kind: "command" } : { text: input, kind: "other" }
+  }
   if (!input || typeof input !== "object") return { text: "", kind: "other" }
   const fields = input as Record<string, unknown>
   const as = (value: unknown): string =>
@@ -225,6 +243,11 @@ function toolArgument(input: unknown): { text: string; kind: "command" | "path" 
 export function askedQuestions(input: unknown): string[] {
   const list = (input as { questions?: unknown } | null)?.questions
   return Array.isArray(list) ? list.flatMap((q) => (typeof q?.question === "string" ? [q.question] : [])) : []
+}
+
+/** The picks in Claude's AskUserQuestion result (`"question"="answer", …`), in the order asked. */
+export function askedAnswers(output: string | undefined): string[] {
+  return output ? [...output.matchAll(/"(?:[^"\\]|\\.)*"="((?:[^"\\]|\\.)*)"/g)].map(([, answer = ""]) => answer) : []
 }
 
 export function toolBrief(input: unknown): { summary: string; full?: string } {

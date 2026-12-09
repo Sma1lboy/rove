@@ -1,7 +1,9 @@
 import type { ScreenBlock, ScreenMenu, ScreenPart } from "@sma1lboy/rove-core/types/screen-chat.ts"
 import { Fragment, type ReactNode } from "react"
+import { t } from "./i18n/index.ts"
 import { type LiveInline, splitWords, useTyped } from "./screen-chat.ts"
 import { Button } from "./ui/button.tsx"
+import { Mark } from "./ui/glyph.tsx"
 import { ChatFoldRow, ChatRow } from "./ui/transcript-row.tsx"
 import * as s from "./ui/transcript.ts"
 
@@ -164,10 +166,24 @@ function Block({ block, detail }: { block: ScreenBlock; detail?: ReactNode }) {
   )
 }
 
-function Menu({ menu, onAnswer }: { menu: ScreenMenu; onAnswer: (keys: string) => void }) {
+function Menu({ menu, onAnswer, skip }: { menu: ScreenMenu; onAnswer: (keys: string) => void; skip?: string }) {
   return (
     <section className={s.LIVE_MENU} data-tp-part="live-menu">
-      {menu.title && <p className={s.LIVE_MENU_TITLE}>{menu.title}</p>}
+      <div className={s.LIVE_MENU_HEAD}>
+        {menu.title && <p className={s.LIVE_MENU_TITLE}>{menu.title}</p>}
+        {skip !== undefined && (
+          <Button
+            variant="icon"
+            className={s.LIVE_MENU_SKIP}
+            title={t("transcript.skipQuestion")}
+            aria-label={t("transcript.skipQuestion")}
+            data-tp-part="live-menu-skip"
+            onClick={() => onAnswer(skip)}
+          >
+            <Mark is="x" />
+          </Button>
+        )}
+      </div>
       {menu.body.length > 0 && <p className={s.LIVE_MENU_BODY}>{menu.body.join("\n")}</p>}
       {menu.options.map((option, i) => (
         <Button
@@ -200,11 +216,14 @@ export function ScreenBlocks({
   details,
   menu,
   onAnswer,
+  skip,
 }: {
   blocks: readonly ScreenBlock[]
   details: ReadonlyMap<number, ReactNode>
   menu: ScreenMenu | null
   onAnswer: (keys: string) => void
+  /** Keys that close the menu without picking an option. */
+  skip?: string
 }) {
   const typed = useTyped(blocks)
   return (
@@ -213,7 +232,7 @@ export function ScreenBlocks({
         // biome-ignore lint/suspicious/noArrayIndexKey: the screen's blocks keep their order as they grow
         <Block key={i} block={block} detail={details.get(i)} />
       ))}
-      {menu && <Menu menu={menu} onAnswer={onAnswer} />}
+      {menu && <Menu menu={menu} onAnswer={onAnswer} skip={skip} />}
     </div>
   )
 }

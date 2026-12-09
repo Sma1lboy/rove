@@ -15,6 +15,8 @@ import { appendQuote, draftKey } from "./term-drafts.ts"
 import {
   EMPTY,
   type Entry,
+  type ToolLine,
+  askedAnswers,
   dayBreak,
   entryCopyText,
   hitIsOlder,
@@ -82,13 +84,15 @@ function EntryView(props: {
   const images = [...new Set([...said.images, ...(entry.images ?? [])])]
   const hasSaid = said.text !== "" || images.length > 0 || !!entry.files
   const sent = entry.tools.filter((tool) => tool.reply && !props.failed.has(tool.callId))
-  const steps = entry.tools.filter((tool) => !sent.includes(tool))
-  const lines = steps.map((tool, i) => {
+  const answered = entry.tools.filter(
+    (tool) => !props.failed.has(tool.callId) && askedAnswers(props.outputs.get(tool.callId)).length > 0,
+  )
+  const steps = entry.tools.filter((tool) => !sent.includes(tool) && !answered.includes(tool))
+  const row = (tool: ToolLine, i: number) => {
     const began = Date.parse(tool.at ?? entry.at)
     const ended = Date.parse(props.ended.get(tool.callId) ?? "")
     return (
       <ToolRow
-        // biome-ignore lint/suspicious/noArrayIndexKey: a message's calls have no ids of their own; their order is fixed
         key={i}
         tool={tool}
         failed={props.failed.has(tool.callId)}
@@ -101,7 +105,8 @@ function EntryView(props: {
         className={steps.length === 1 && hasSaid ? s.CHAT_ROW_AFTER_SAID : undefined}
       />
     )
-  })
+  }
+  const lines = steps.map(row)
   const shots = [...new Set(entry.tools.flatMap((tool) => props.toolImages.get(tool.callId) ?? []))]
   const bad = steps.filter((tool) => props.failed.has(tool.callId) && !props.declined.has(tool.callId)).length
   const other = entry.via && !entry.via.owner
@@ -157,6 +162,7 @@ function EntryView(props: {
       ) : (
         lines
       )}
+      {answered.map((tool, i) => row(tool, steps.length + i))}
       {sent.length > 0 && <SentReplies sent={sent} said={said.text} />}
       {shots.length > 0 && (
         <div className={s.CHAT_IMAGES} data-tp-part="tool-images">
@@ -230,6 +236,7 @@ export function TranscriptView({
   const [flash, setFlash] = useState<number | null>(null)
   const thread = useRef<HTMLDivElement>(null)
   const pinned = useRef(true)
+  const lastTop = useRef(0)
   const [away, setAway] = useState(false)
   const engineTab = useEngineTab(model, task.id)
   const draft = engineTab ? draftKey(task.id, engineTab) : null
@@ -311,9 +318,18 @@ export function TranscriptView({
     }
     const watch = new ResizeObserver(fit)
     watch.observe(over)
+    // Cards, question menus and widget frames grow after the entries render; following
+    // any child's growth keeps a pinned thread on its last line.
+    for (const child of list.children) watch.observe(child)
+    const added = new MutationObserver((changes) => {
+      for (const change of changes)
+        for (const node of change.addedNodes) if (node instanceof Element) watch.observe(node)
+    })
+    added.observe(list, { childList: true })
     list.addEventListener("toggle", fit, true)
     fit()
     return () => {
+      added.disconnect()
       watch.disconnect()
       list.removeEventListener("toggle", fit, true)
     }
@@ -448,7 +464,9 @@ export function TranscriptView({
               onScroll={(e) => {
                 const el = e.currentTarget
                 const below = el.scrollHeight - el.scrollTop - el.clientHeight
-                pinned.current = below < EDGE_PX
+                // Growing content moves the scroll position too; only moving up lets go of the bottom.
+                pinned.current = below < EDGE_PX || (pinned.current && el.scrollTop >= lastTop.current)
+                lastTop.current = el.scrollTop
                 setAway(below > AWAY_PX)
                 if (el.scrollTop < EDGE_PX && canOlder) void older()
               }}

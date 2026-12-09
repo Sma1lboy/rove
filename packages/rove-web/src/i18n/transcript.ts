@@ -15,6 +15,7 @@ export const en = {
     empty: "Nothing said yet.",
     failed: "failed",
     noChoice: "no option picked",
+    skipQuestion: "Skip",
     denied: "denied",
     thinking: "Thinking",
     tools: "{count} tool calls",
@@ -36,6 +37,7 @@ export const en = {
     cardBadWhy: {
       json: "not valid JSON",
       missing: "`{field}` is missing",
+      empty: "`{field}` is empty",
       unusable: "nothing in `{field}` has the fields it needs",
       long: "too long",
       blocks: "no widget blocks in it",
@@ -141,6 +143,7 @@ export const zh: typeof en = {
     empty: "还没有对话内容。",
     failed: "失败",
     noChoice: "未选择",
+    skipQuestion: "跳过",
     denied: "已拒绝",
     thinking: "思考",
     tools: "{count} 次工具调用",
@@ -162,6 +165,7 @@ export const zh: typeof en = {
     cardBadWhy: {
       json: "不是合法的 JSON",
       missing: "缺少 `{field}`",
+      empty: "`{field}` 是空的",
       unusable: "`{field}` 里没有一项带齐需要的字段",
       long: "内容太长",
       blocks: "里面没有组件积木",
