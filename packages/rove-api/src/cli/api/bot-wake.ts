@@ -7,7 +7,6 @@ import { promptTargetOf } from "./handler-helpers.ts"
 import { ptyScopeOf } from "./pty-scope.ts"
 import type { ApiRuntime } from "./types.ts"
 
-// A bot has no terminal anyone types in: an engine that exited there crashed, so the next message brings it back.
 export async function wakeExitedBot(
   daemon: DaemonRpc,
   runtime: ApiRuntime,
