@@ -1,0 +1,32 @@
+# Verification and outcomes
+
+`rove api verify` audits a session's branch before merging using an independent, cross-engine Agentic Rubric verifier. Every run writes a structured record to `~/.rove/outcomes.jsonl`, which `rove api outcomes` summarizes.
+
+## Quick start
+
+```bash
+# Deterministic risk profile only (zero tokens, <100 ms)
+rove api verify --task-id <id> --risk-only
+
+# Selective cross-engine verification (skips L0 low-risk diffs)
+rove api verify --task-id <id> --if-risky
+
+# Closed-loop verify + auto-repair on BLOCK
+rove api verify --task-id <id> --repair
+
+# Read verification history and vendor-pair effectiveness
+rove api outcomes --repo "$PWD"
+```
+
+## How it works
+
+1. **Deterministic risk profiling (`L0` / `L1` / `L2`)**: Inspects the branch diff against its base ref for high-impact signals — cross-package spans, large source churn, global event listeners, dynamic imports or Workers, build/packaging manifests, daemon/PTY lifecycle paths, OS-specific IPC, and layout/reconciliation changes.
+2. **Heterogeneous engine selection**: Picks a read-only verifier engine different from the session's writer (`claude` → `codex`, `codex` → `claude`) so same-model blind spots do not repeat. Pass `--engine` to choose explicitly or `--allow-same-engine` when only one CLI is installed.
+3. **Dual-track Agentic Rubric**: The verifier explores the worktree in read-only mode, builds a 3–6 item repository-grounded rubric covering both local diff-hunk invariants and repo-wide sibling contracts, and returns a structured Evidence Packet (`verdict`, `rubric`, `findings`, `topFindings`, `liveChecksNeeded`, `usage`).
+4. **Optional self-repair (`--repair`)**: When the verdict is `BLOCK`, Rove formats the top ranked high/medium findings into a concise repair prompt and sends it back to the session with `--expect-report`.
+5. **Outcome ledger (`~/.rove/outcomes.jsonl`)**: Every verification run appends metadata (risk signals, writer→verifier pair, verdict, hot files, latency, token usage) to power ongoing routing and guardrail decisions.
+
+## See also
+
+- [Agent API](API.md)
+- [Verification flywheel design](design/verification-flywheel.md)

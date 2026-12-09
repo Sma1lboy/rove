@@ -24,6 +24,7 @@ import { PUBLISH_VERB } from "./verbs-publish.ts"
 import { READ_VERBS } from "./verbs-read.ts"
 import { REPO_LIST_VERB, REPO_MATCH_VERB } from "./verbs-repo-match.ts"
 import { REVIEW_VERBS } from "./verbs-review.ts"
+import { VERIFY_VERBS } from "./verbs-verify.ts"
 import { WORK_ITEM_VERBS } from "./verbs-work-items.ts"
 import { WORKTREE_VERBS } from "./verbs-worktree.ts"
 
@@ -169,6 +170,7 @@ export const VERBS: readonly VerbSpec[] = [
   SHOULD_RUN_VERB,
   ...CREATE_VERBS,
   ...DRIVE_VERBS,
+  ...VERIFY_VERBS,
   BATCH_VERB,
   REPORT_VERB,
   ATTENTION_DISMISS_VERB,
