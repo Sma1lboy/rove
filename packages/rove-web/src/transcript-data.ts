@@ -4,6 +4,7 @@ import type { MessageVia } from "@sma1lboy/rove-core/types/engine.ts"
 import { BOT_QUIET, botHidden, dropSilentCheckins } from "./bots.ts"
 import { type ConnectorCall, type ConnectorReply, connectorCall, connectorReply } from "./connector-reply.ts"
 import { t } from "./i18n/index.ts"
+import { shellCommandsInCodexExecScript } from "./tool-results.ts"
 export interface ReadReply {
   readonly source?: "history" | "terminal"
   readonly history?: {
@@ -199,20 +200,6 @@ export function parseNotice(text: string): Notice | null {
   }
 }
 
-function shellCommandsInCodexExecScript(code: string): string | null {
-  if (!/\btools\.\w+\(/.test(code)) return null
-  const quoted = [...code.matchAll(/\btools\.\w+\(\{\s*cmd\s*:\s*("(?:[^"\\]|\\.)*")/g)].map(([, cmd = '""']) => {
-    try {
-      return String(JSON.parse(cmd))
-    } catch {
-      return cmd.slice(1, -1)
-    }
-  })
-  return quoted.length > 0
-    ? quoted.join("\n")
-    : [...new Set([...code.matchAll(/\btools\.(\w+)\(/g)].map(([, name = ""]) => name))].join(", ")
-}
-
 function toolArgument(input: unknown): { text: string; kind: "command" | "path" | "other" } {
   if (typeof input === "string") {
     const commands = shellCommandsInCodexExecScript(input)
@@ -242,10 +229,6 @@ function toolArgument(input: unknown): { text: string; kind: "command" | "path" 
 export function askedQuestions(input: unknown): string[] {
   const list = (input as { questions?: unknown } | null)?.questions
   return Array.isArray(list) ? list.flatMap((q) => (typeof q?.question === "string" ? [q.question] : [])) : []
-}
-
-export function askedAnswers(output: string | undefined): string[] {
-  return output ? [...output.matchAll(/"(?:[^"\\]|\\.)*"="((?:[^"\\]|\\.)*)"/g)].map(([, answer = ""]) => answer) : []
 }
 
 export function toolBrief(input: unknown): { summary: string; full?: string } {

@@ -12,11 +12,11 @@ import { flies } from "./outbox.tsx"
 import { useEngineTab } from "./screen-chat.ts"
 import { useStore } from "./store.ts"
 import { appendQuote, draftKey } from "./term-drafts.ts"
+import { askedAnswers } from "./tool-results.ts"
 import {
   EMPTY,
   type Entry,
   type ToolLine,
-  askedAnswers,
   dayBreak,
   entryCopyText,
   hitIsOlder,
