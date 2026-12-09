@@ -222,6 +222,20 @@ describe("chat cards", () => {
     expect(html(`\`\`\`rove-diagram\n${JSON.stringify(tall)}\n\`\`\``)).toContain("Layer 13")
   })
 
+  test("a chart, steps or draft over its limit says how much it left out", () => {
+    const row = (i: number) =>
+      Object.fromEntries([["x", `r${i}`], ...Array.from({ length: 8 }, (_, k) => [`s${k}`, i])])
+    const chart = { rows: Array.from({ length: 503 }, (_, i) => row(i)) }
+    const out = html(`\`\`\`rove-chart\n${JSON.stringify(chart)}\n\`\`\``)
+    expect(out).toContain("Rows not shown: 3")
+    expect(out).toContain("Series not shown: 2")
+    const steps = { steps: Array.from({ length: 23 }, (_, i) => ({ title: `Step ${i + 1}` })) }
+    expect(html(`\`\`\`rove-steps\n${JSON.stringify(steps)}\n\`\`\``)).toContain("Steps not shown: 3")
+    const draft = { variants: Array.from({ length: 5 }, (_, i) => ({ label: `V${i}`, text: "hi" })) }
+    expect(html(`\`\`\`rove-draft\n${JSON.stringify(draft)}\n\`\`\``)).toContain("Versions not shown: 2")
+    expect(html('```rove-steps\n{"steps":[{"title":"a"}]}\n```')).not.toContain("not shown")
+  })
+
   test("the scale always includes zero and lands on round steps", () => {
     expect(chartScale([3, 1024])).toEqual({ min: 0, max: 1500, ticks: [0, 500, 1000, 1500] })
     expect(chartScale([-4, 9]).min).toBe(-5)

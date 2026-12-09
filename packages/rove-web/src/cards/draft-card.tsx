@@ -57,6 +57,7 @@ export function DraftCardView({ card, live }: { card: DraftCard | null; live: bo
         {draft?.subject ? <p className={s.CARD_DRAFT_SUBJECT}>{draft.subject}</p> : null}
         <p className={s.CARD_DRAFT_TEXT}>{draft?.text}</p>
       </Swap>
+      {card?.more ? <p className={s.CARD_NOTE}>{t("transcript.cardMoreVersions", { n: card.more })}</p> : null}
       <div className={s.CARD_FOOT}>
         <Button disabled={!draft || live} onClick={copy}>
           {t("transcript.copy")}

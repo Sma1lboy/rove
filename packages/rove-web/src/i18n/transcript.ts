@@ -32,6 +32,10 @@ export const en = {
     compactedFrom: "Compacted from {tokens} tokens",
     cardView: "Show as",
     cardChart: "Chart",
+    cardMoreRows: "Rows not shown: {n}",
+    cardMoreSeries: "Series not shown: {n}",
+    cardMoreSteps: "Steps not shown: {n}",
+    cardMoreVersions: "Versions not shown: {n}",
     cardTable: "Table",
     cardBad: "This card could not be drawn ({why}), so it is shown as written.",
     cardBadWhy: {
@@ -160,6 +164,10 @@ export const zh: typeof en = {
     compactedFrom: "已从 {tokens} tokens 压缩上下文",
     cardView: "显示方式",
     cardChart: "图表",
+    cardMoreRows: "还有 {n} 行没显示",
+    cardMoreSeries: "还有 {n} 个系列没显示",
+    cardMoreSteps: "还有 {n} 步没显示",
+    cardMoreVersions: "还有 {n} 个版本没显示",
     cardTable: "表格",
     cardBad: "这张卡片画不出来（{why}），按原样显示。",
     cardBadWhy: {

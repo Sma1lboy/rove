@@ -60,6 +60,7 @@ export function StepsCardView({ card, live }: { card: StepsCard | null; live: bo
           </div>
         )}
       </Swap>
+      {card?.more ? <p className={s.CARD_NOTE}>{t("transcript.cardMoreSteps", { n: card.more })}</p> : null}
       <div className={s.CARD_FOOT}>
         {all ? null : (
           <>
