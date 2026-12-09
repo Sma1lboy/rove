@@ -199,8 +199,7 @@ export function parseNotice(text: string): Notice | null {
   }
 }
 
-/** Codex's `exec` tool takes JavaScript that calls `tools.<name>({ cmd: "…" })`; the shell commands are what it ran. */
-function codeModeCommands(code: string): string | null {
+function shellCommandsInCodexExecScript(code: string): string | null {
   if (!/\btools\.\w+\(/.test(code)) return null
   const quoted = [...code.matchAll(/\btools\.\w+\(\{\s*cmd\s*:\s*("(?:[^"\\]|\\.)*")/g)].map(([, cmd = '""']) => {
     try {
@@ -216,7 +215,7 @@ function codeModeCommands(code: string): string | null {
 
 function toolArgument(input: unknown): { text: string; kind: "command" | "path" | "other" } {
   if (typeof input === "string") {
-    const commands = codeModeCommands(input)
+    const commands = shellCommandsInCodexExecScript(input)
     return commands ? { text: commands, kind: "command" } : { text: input, kind: "other" }
   }
   if (!input || typeof input !== "object") return { text: "", kind: "other" }
@@ -245,7 +244,6 @@ export function askedQuestions(input: unknown): string[] {
   return Array.isArray(list) ? list.flatMap((q) => (typeof q?.question === "string" ? [q.question] : [])) : []
 }
 
-/** The picks in Claude's AskUserQuestion result (`"question"="answer", …`), in the order asked. */
 export function askedAnswers(output: string | undefined): string[] {
   return output ? [...output.matchAll(/"(?:[^"\\]|\\.)*"="((?:[^"\\]|\\.)*)"/g)].map(([, answer = ""]) => answer) : []
 }

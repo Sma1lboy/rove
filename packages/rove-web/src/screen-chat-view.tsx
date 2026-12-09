@@ -222,7 +222,6 @@ export function ScreenBlocks({
   details: ReadonlyMap<number, ReactNode>
   menu: ScreenMenu | null
   onAnswer: (keys: string) => void
-  /** Keys that close the menu without picking an option. */
   skip?: string
 }) {
   const typed = useTyped(blocks)

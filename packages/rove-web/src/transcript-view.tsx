@@ -25,6 +25,7 @@ import {
   visibleEntries,
 } from "./transcript-data.ts"
 import { transcriptTarget } from "./transcript-focus.ts"
+import { staysPinned, useThreadFollowsGrowth } from "./transcript-follow.ts"
 import { ImageRef } from "./transcript-image.tsx"
 import { useLiveChat } from "./transcript-live.tsx"
 import { type TranscriptState, useChatPending, useTranscript } from "./transcript-load.ts"
@@ -308,32 +309,7 @@ export function TranscriptView({
 
   const float = useRef<HTMLDivElement>(null)
   const shown = state.kind === "ready"
-  useLayoutEffect(() => {
-    const over = float.current
-    const list = thread.current
-    if (!shown || !over || !list) return
-    const fit = () => {
-      list.style.paddingBottom = `${over.offsetHeight}px`
-      if (pinned.current) list.scrollTop = list.scrollHeight
-    }
-    const watch = new ResizeObserver(fit)
-    watch.observe(over)
-    // Cards, question menus and widget frames grow after the entries render; following
-    // any child's growth keeps a pinned thread on its last line.
-    for (const child of list.children) watch.observe(child)
-    const added = new MutationObserver((changes) => {
-      for (const change of changes)
-        for (const node of change.addedNodes) if (node instanceof Element) watch.observe(node)
-    })
-    added.observe(list, { childList: true })
-    list.addEventListener("toggle", fit, true)
-    fit()
-    return () => {
-      added.disconnect()
-      watch.disconnect()
-      list.removeEventListener("toggle", fit, true)
-    }
-  }, [shown])
+  useThreadFollowsGrowth(thread, float, pinned, shown)
 
   const older = async () => {
     const el = thread.current
@@ -464,8 +440,7 @@ export function TranscriptView({
               onScroll={(e) => {
                 const el = e.currentTarget
                 const below = el.scrollHeight - el.scrollTop - el.clientHeight
-                // Growing content moves the scroll position too; only moving up lets go of the bottom.
-                pinned.current = below < EDGE_PX || (pinned.current && el.scrollTop >= lastTop.current)
+                pinned.current = staysPinned(el, pinned.current, lastTop.current, EDGE_PX)
                 lastTop.current = el.scrollTop
                 setAway(below > AWAY_PX)
                 if (el.scrollTop < EDGE_PX && canOlder) void older()

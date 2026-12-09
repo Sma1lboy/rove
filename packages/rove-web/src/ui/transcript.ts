@@ -24,10 +24,9 @@ export const chatTurnClass = (o: { flash: boolean; role: string }): string =>
 const BOT_WIDTH = "group-data-bot/chat:w-fit group-data-bot/chat:max-w-[min(80%,35rem)]"
 const BOT_BUBBLE = `${BOT_WIDTH} group-data-bot/chat:rounded-[18px] group-data-bot/chat:px-5.5 group-data-bot/chat:py-2.5`
 const BUBBLE = `max-w-[88%] min-w-0 rounded-md bg-inset px-3 py-2 [&_code]:bg-hover ${BOT_BUBBLE}`
-// Code in the accent bubble takes the bubble's text colour on a tint of it, not the page's code colours.
-const BOT_BUBBLE_CODE =
+const BOT_BUBBLE_CODE_IN_BUBBLE_COLOURS =
   "group-data-bot/chat:[&_:is(pre,code)]:border-transparent group-data-bot/chat:[&_:is(pre,code)]:bg-ink/15 group-data-bot/chat:[&_:is(pre,code)]:text-inherit group-data-bot/chat:[&_:is(pre,code)_*]:text-inherit"
-export const CHAT_BUBBLE = `${BUBBLE} group-data-bot/chat:bg-accent group-data-bot/chat:text-paper ${BOT_BUBBLE_CODE}`
+export const CHAT_BUBBLE = `${BUBBLE} group-data-bot/chat:bg-accent group-data-bot/chat:text-paper ${BOT_BUBBLE_CODE_IN_BUBBLE_COLOURS}`
 export const CHAT_BUBBLE_OTHER = BUBBLE
 export const CHAT_VIA =
   "mb-1 flex w-fit max-w-full items-center gap-1 rounded-full border-hairline border-line px-2 py-px font-sans text-meta text-muted"
