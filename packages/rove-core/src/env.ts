@@ -55,6 +55,10 @@ export function engineProfilesDir(): string {
   return join(roveStateDir(), "profiles")
 }
 
+export function outcomesLedgerPath(): string {
+  return join(roveStateDir(), "outcomes.jsonl")
+}
+
 export function remoteControlSocketPath(host: string, user: string, port?: number): string {
   const hash = createHash("sha1")
     .update(`${user}@${host}:${port ?? 22}`)

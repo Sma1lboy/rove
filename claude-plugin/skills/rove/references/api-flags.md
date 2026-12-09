@@ -93,6 +93,8 @@ worktree-diff-file  --task-id(REQ) --path(REQ) --scope{branch|working|task|turn}
 worktree-refs       --task-id(REQ)
 deliveries          --task-id(REQ) --limit
 should-run          --task-id(REQ) --tab
+outcomes            --repo --task-id --verdict{PASS|WARN|BLOCK|SKIPPED} --writer
+                    --verifier --limit(50)
 gates               --repo --task-id --status{open|answered|withdrawn|all}(open)
 page-list           --task-id
 bots                (none)
@@ -173,6 +175,8 @@ engine-report      --task-id
 row-token          --task-id(REQ) --text --ttl(60) --keep --key(default)
                    --tone{info|success|warning|error|muted} --clear
 set-active         --task-id --none
+verify             --task-id(REQ) --base --engine{codex|claude} --model --risk-only
+                   --if-risky --repair --allow-same-engine --dry-run --timeout(180)
 batch              --ops --file --concurrency(8) --sequential --stop-on-error
 report             --delivery --outcome{done|partial|blocked|failed} --summary --evidence
                    --next --allow-empty --json

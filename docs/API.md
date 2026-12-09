@@ -57,3 +57,4 @@ Workers spawned from a Rove session record the calling tab as `dispatcher`: a ba
 - [Drive sessions](API-DRIVE.md)
 - [Lifecycle and worktrees](API-LIFECYCLE.md)
 - [Issues, routines and GitHub](API-TRACKING.md)
+- [Verification and outcomes](VERIFY.md)

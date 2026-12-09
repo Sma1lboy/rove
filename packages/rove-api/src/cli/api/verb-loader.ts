@@ -16,6 +16,7 @@ const loadRead = () => import("./verbs-read.ts").then((m) => m.READ_VERBS)
 const loadReview = () => import("./verbs-review.ts").then((m) => m.REVIEW_VERBS)
 const loadCreate = () => import("./verbs-create.ts").then((m) => m.CREATE_VERBS)
 const loadDrive = () => import("./verbs-drive.ts").then((m) => m.DRIVE_VERBS)
+const loadVerify = () => import("./verbs-verify.ts").then((m) => m.VERIFY_VERBS)
 const loadPages = () => import("./verbs-pages.ts").then((m) => m.PAGE_VERBS)
 const loadGates = () => import("./verbs-gates.ts").then((m) => m.GATE_VERBS)
 const loadFeedback = () => import("./verbs-feedback.ts").then((m) => m.FEEDBACK_VERBS)
@@ -67,6 +68,7 @@ export const VERB_LOADERS: Readonly<Record<string, VerbLoader>> = {
   ...groupLoaders(loadCreate, ["add"]),
   send: () => import("./verb-send.ts").then((m) => m.SEND_VERB),
   ...groupLoaders(loadDrive, ["note", "note-list", "note-delete", "notify", "prompt", "engine-report", "set-active"]),
+  ...groupLoaders(loadVerify, ["verify", "outcomes"]),
   dispatch: () => import("./handlers-tasks.ts").then((m) => m.DISPATCH_VERB),
   interrupt: () => import("./handlers-interrupt.ts").then((m) => m.INTERRUPT_VERB),
   "resume-quota": () => import("./handlers-resume-quota.ts").then((m) => m.RESUME_QUOTA_VERB),
