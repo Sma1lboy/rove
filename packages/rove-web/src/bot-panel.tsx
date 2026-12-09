@@ -258,6 +258,8 @@ export function BotPanel({ model, task }: { model: AppModel; task: TaskRow }) {
       return left.length === Object.keys(old).length ? old : Object.fromEntries(left)
     })
   }, [next])
+  const routineName = (routine: { tag?: string; name: string }): string =>
+    routine.tag === BOT_ROUTINE_TAG ? t("bots.checkins") : routine.name
   const setRoutine = (id: string, enabled: boolean): void => {
     setFlipped((old) => ({ ...old, [id]: enabled }))
     model.client.request("routine.setEnabled" as never, { id, enabled }).then(reload, (err) => {
@@ -404,10 +406,10 @@ export function BotPanel({ model, task }: { model: AppModel; task: TaskRow }) {
                   ? new Date(routine.nextRunAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
                   : t("bots.onEvent")}
             </span>
-            <span className={BOT_LINE_TEXT}>{routine.tag === BOT_ROUTINE_TAG ? t("bots.checkins") : routine.name}</span>
+            <span className={BOT_LINE_TEXT}>{routineName(routine)}</span>
             <Switch
               on={flipped[routine.id] ?? routine.enabled}
-              aria-label={routine.name}
+              aria-label={routineName(routine)}
               onClick={() => setRoutine(routine.id, !(flipped[routine.id] ?? routine.enabled))}
             />
           </div>
