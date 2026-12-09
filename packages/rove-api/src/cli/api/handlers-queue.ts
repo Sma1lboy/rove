@@ -46,9 +46,8 @@ export async function queueIfBusy(
 ): Promise<object | null> {
   const tabId = tab ?? canonicalEngineTab(readTabsSnapshot(task.id)?.tabs ?? [])?.id
   if (!tabId) return null
-  // A headless engine asking the owner would take the prompt only after the card, unseen; hold it visibly instead.
-  const asking = !assertsOwnTurn(ctx) && readHeadlessLive(headlessLivePath(task.id, tabId))?.ask != null
-  if (!holds(ctx) && !asking) return null
+  const askingOwner = !assertsOwnTurn(ctx) && readHeadlessLive(headlessLivePath(task.id, tabId))?.ask != null
+  if (!holds(ctx) && !askingOwner) return null
   const interrupt = ctx.args.bool("interrupt") === true
   if (interrupt) interruptSequenceFor(task)
   const reply = await daemon.request<QueueAddReply>("queue.add", {

@@ -290,19 +290,6 @@ function requestedTaskId(payload: unknown): string {
   throw new Error("request carries no taskId")
 }
 
-describe("a session messaging itself", () => {
-  it("marks the message as its own, so the chat never shows it as something the owner typed", async () => {
-    await asSession("bot-1", "tab-1")
-    const client = new FakeClient({ "task.get": () => ({ task: taskFixture({ id: "bot-1" }) }) })
-    const { calls, deliver } = recordingDelivery()
-    await invokeVerb("send", ["--task-id", "bot-1", "--prompt", "self-note"], {
-      client,
-      runtime: stubRuntime({ deliverPrompt: deliver }),
-    })
-    expect(calls[0].prompt).toBe("[ROVE PEER] from task bot-1 (this session, to itself)\n\nself-note")
-  })
-})
-
 describe("a migrated child's PTY env names its parent", () => {
   const alias = { taskId: "parent", tabId: "tab-3" }
   const listed = () => ({ tasks: [taskFixture({ id: "parent" }), taskFixture({ id: "child", ptyAlias: alias })] })

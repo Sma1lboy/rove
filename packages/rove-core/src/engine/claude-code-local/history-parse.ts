@@ -70,7 +70,6 @@ function parseLines(
 }
 
 const PASTE = /<pasted_content id="([^"]*)">\n?([\s\S]*?)\n?<\/pasted_content id="\1">/g
-// Claude Code records a multi-line paste wrapped in its own paste tags; the person sent only the body.
 export const unwrapPastes = (text: string): string => text.replace(PASTE, "$2")
 
 function extractMessage(record: Record<string, unknown>, fallbackSessionId: string): Message | null {

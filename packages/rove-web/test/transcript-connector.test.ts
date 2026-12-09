@@ -165,7 +165,11 @@ test("a check-in that ends quiet leaves nothing in the chat, its tool calls incl
     { role: "assistant", timestamp: "2026-12-08T10:00:01Z", blocks: [{ type: "text", text: "hi there" }] },
     { role: "user", timestamp: "2026-12-08T12:00:00Z", blocks: [{ type: "text", text: "[check-in] look around" }] },
     { role: "assistant", timestamp: "2026-12-08T12:00:01Z", blocks: [tool("c1")] },
-    { role: "user", timestamp: "2026-12-08T12:00:02Z", blocks: [{ type: "tool_result", callId: "c1", output: "none" }] },
+    {
+      role: "user",
+      timestamp: "2026-12-08T12:00:02Z",
+      blocks: [{ type: "tool_result", callId: "c1", output: "none" }],
+    },
     { role: "assistant", timestamp: "2026-12-08T12:00:03Z", blocks: [{ type: "text", text: "[quiet]" }] },
     { role: "user", timestamp: "2026-12-08T14:00:00Z", blocks: [{ type: "text", text: "[check-in] look around" }] },
     { role: "assistant", timestamp: "2026-12-08T14:00:01Z", blocks: [tool("c2")] },
