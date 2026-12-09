@@ -34,7 +34,7 @@ Local-first terminal UI for parallel AI coding sessions with git worktrees and l
 - Fixing one subcommand/file? Check every similar case before calling it done.
 - Before adding UI, reuse an existing primitive (`packages/rove-web/src/AGENTS.md` lists web/chat ones); extract on second use and name reused primitives in the PR body.
 - The engine adapter owns agent identity, capabilities, history and telemetry; a pane needing engine data extends the engine contract first.
-- **rove-web: anything that changes when pressed ships with its motion in the first version.** Before building, say what the person has to see: that the press registered, where the thing came from and goes back to, what changed. Build from `packages/rove-web/src/ui`, whose pieces carry it ([`docs/agents/web-motion.md`](./docs/agents/web-motion.md)).
+- **rove-web: anything that changes when pressed ships with its motion in the first version.** The person has to see that the press registered, where the thing came from and goes back to, and what changed. Build from `packages/rove-web/src/ui`, whose pieces carry it ([`docs/agents/web-motion.md`](./docs/agents/web-motion.md)).
 - Tests pin behavior at a boundary users hit, once, at the highest level that sees it. No change detectors, no fixed sleeps.
 - A comment says what the code can't, in one line. A rule that a check could enforce becomes the check, not a line here.
 - Respond in the user's language. Don't assume their name.

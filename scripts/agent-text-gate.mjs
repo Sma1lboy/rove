@@ -17,7 +17,7 @@ const AGENT_TEXT = [
 const REPO_DIRS = /^(docs|scripts|packages|\.claude|\.agents|\.github|\.changeset)\//
 const NOT_A_PATH = /[<>*{}…$|\s]|\.\.\.|^packages\/[^/]+\/(dist|node_modules|\.dev-|\.cache)/
 
-const INSTRUCTIONS = ["AGENTS.md", ".claude/skills", ".agents/skills/rove", "claude-plugin/skills", "packages/*/src"]
+const INSTRUCTIONS = ["AGENTS.md", "docs/agents", ".claude/skills", ".agents/skills/rove", "claude-plugin/skills", "packages/*/src"]
 const HOBBLES = [
   [/\b(IMPORTANT|CRITICAL|MUST|NEVER|ALWAYS)\b/, "all-caps emphasis: say when the rule applies and why"],
   [
