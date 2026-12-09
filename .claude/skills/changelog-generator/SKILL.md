@@ -30,12 +30,9 @@ Keep: features, behaviour a user can see or feel, user-visible bug fixes, packag
 
 Skip: refactors, test additions, agent docs/skills/config, dependency bumps with no behaviour change, CI tweaks. Most commits are noise; never generate straight from `git log`. Test: would someone reading the GitHub releases page care? If not, skip it, or record "nothing to release" with `bun run changeset -- --empty`.
 
-## How to draft
+## What a draft covers
 
-1. Find the cut point: the newest version heading in `packages/rove/CHANGELOG.md`, or the last `v*` tag.
-2. `git log --no-merges <last-tag>..HEAD --pretty=format:'%h %s%n%b%n---'`, and read the pending files under `.changeset/` so you don't duplicate one.
-3. Group the uncovered user-facing changes and write one changeset each.
-4. Commit each changeset with the change it describes, and list the files in your report.
+Everything user-facing since the cut point (the newest version heading in `packages/rove/CHANGELOG.md`, or the last `v*` tag) that no pending file under `.changeset/` already describes. Commit each changeset with the change it describes, and list the files in your report.
 
 ## Example body
 

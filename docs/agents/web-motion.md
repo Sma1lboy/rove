@@ -11,7 +11,7 @@ A screen that changes in one frame leaves the person to work out what happened. 
 3. **What changed, and what stayed?** When rows open, the rows below slide down, so the eye keeps its place. When a value changes, the bar travels from the old length to the new one, and the distance it travels is the size of the change. When text is replaced, it blurs or fades in, so the eye lands on what is new and nothing else.
 4. **Is it still working?** Anything that takes longer than about a second shows that it is alive: a pulse, dots, a shimmer.
 
-Before writing the code, list every state the screen can be in and every way to move between them, and say which of the four questions each move raises. A move that raises none of them needs no motion. A move that raises one and has no motion is a bug, the same as a missing hover state. The owner asked for missing motion more than a dozen times between 2026-11-10 and 2026-12-07 ("展开还是没动画啊?", "usage 点开后 unfocus 没有动画", "按这些按钮的时候都需要有动画效果呀"); each time the screen had shipped static and motion came in a second PR.
+Every way the screen can move between its states raises one of the four questions or none. A move that raises none of them needs no motion. A move that raises one and has no motion is a bug, the same as a missing hover state. The owner asked for missing motion more than a dozen times between 2026-11-10 and 2026-12-07 ("展开还是没动画啊?", "usage 点开后 unfocus 没有动画", "按这些按钮的时候都需要有动画效果呀"); each time the screen had shipped static and motion came in a second PR.
 
 ## What it looks like
 
