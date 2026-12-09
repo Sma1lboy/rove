@@ -63,7 +63,7 @@ export const en = {
   },
   archive: {
     done: "Archived {title}",
-    botHidden: "Hid {title} and paused it. Search for its name to bring it back.",
+    botHidden: "Hid {title} and paused it. Find it by name in the command palette to bring it back.",
     restored: "Restored {title}",
     undo: "Undo",
     busyTitle: "Archive while it's working?",
@@ -255,7 +255,7 @@ export const zh: typeof en = {
   },
   archive: {
     done: "已归档 {title}",
-    botHidden: "已隐藏 {title} 并暂停它。搜索它的名字就能找回来。",
+    botHidden: "已隐藏 {title} 并暂停它。在命令面板里搜它的名字就能找回来。",
     restored: "已恢复 {title}",
     undo: "撤销",
     busyTitle: "它还在工作，仍要归档？",

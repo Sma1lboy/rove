@@ -16,7 +16,8 @@ import { INPUT } from "./ui/text.ts"
 const ROVE_HOME = /[\\/]bots[\\/]rove$/
 
 function NewBotDialog({ model }: { model: AppModel }) {
-  const hasRove = (useStore(model.tasks)?.tasks ?? []).some((task) => isBot(task) && ROVE_HOME.test(task.repo))
+  const bots = (useStore(model.tasks)?.tasks ?? []).filter(isBot)
+  const hasRove = bots.some((task) => ROVE_HOME.test(task.repo))
   const [name, setName] = useState("")
   const [first, setFirst] = useState(!hasRove)
   const [look, setLook] = useState<BotLook>(FIRST_LOOK)
@@ -33,7 +34,7 @@ function NewBotDialog({ model }: { model: AppModel }) {
     })
   if (first)
     return (
-      <DialogShell title={t("bots.first")}>
+      <DialogShell title={t(bots.length > 0 ? "bots.fresh" : "bots.first")}>
         <form
           className={DIALOG_BODY}
           onSubmit={(e) => {
