@@ -1,5 +1,5 @@
 import { appendFileSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs"
-import { join } from "node:path"
+import { dirname, join } from "node:path"
 import { ROVE_STATE_DIR_BASENAME } from "@sma1lboy/rove-daemon/compat-env"
 import { resolveDaemonHomeDir } from "@sma1lboy/rove-daemon/daemon/paths"
 
@@ -60,6 +60,10 @@ export class WeixinStore {
 
   constructor(homeDir?: string) {
     this.dir = join(resolveDaemonHomeDir(homeDir), ROVE_STATE_DIR_BASENAME, "weixin")
+  }
+
+  get inboxDir(): string {
+    return join(dirname(this.dir), "attachments")
   }
 
   get accountPath(): string {

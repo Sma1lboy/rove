@@ -196,6 +196,17 @@ describe("inbound", () => {
     expect(notify).toHaveBeenCalledTimes(1)
   })
 
+  it("a bot switched off mid long poll gets no more messages: the next one is told no bot is connected", async () => {
+    start()
+    fake.deliver({ from: FAKE_OWNER, text: "first", id: "m1" })
+    await waitFor(() => expect(send).toHaveBeenCalledTimes(1))
+    store.writeAccount({ ...store.readAccount()!, bot: null })
+    fake.deliver({ from: FAKE_OWNER, text: "second", id: "m2" })
+    const [told] = await fake.waitForSends(1)
+    expect(told?.text).toContain("not connected to a bot")
+    expect(send).toHaveBeenCalledTimes(1)
+  })
+
   it("the commands that picked a session or a repo are gone: that is the bot's job", async () => {
     start()
     for (const text of ["/send 0042 please rebase", "/add app fix it", "/new"]) fake.deliver({ from: FAKE_OWNER, text })
@@ -256,7 +267,7 @@ describe("inbound", () => {
     })
     await waitFor(() => expect(send).toHaveBeenCalledTimes(1))
     const imagePath = String(send.mock.calls[0]?.at(2)).match(/\[image: (.+)\]\n/)?.[1] ?? ""
-    expect(imagePath.startsWith(join(store.dir, "inbox"))).toBe(true)
+    expect(imagePath.startsWith(store.inboxDir)).toBe(true)
     expect(imagePath.endsWith(".png")).toBe(true)
     expect(readFileSync(imagePath)).toEqual(png)
 
@@ -276,7 +287,7 @@ describe("inbound", () => {
     })
     await waitFor(() => expect(send).toHaveBeenCalledTimes(2))
     const filePath = String(send.mock.calls[1]?.at(2)).match(/^\[WeChat\] 看这个\n\[file: (.+)\]\n/)?.[1] ?? ""
-    expect(filePath.startsWith(join(store.dir, "inbox"))).toBe(true)
+    expect(filePath.startsWith(store.inboxDir)).toBe(true)
     expect(filePath.endsWith("-_report.pdf")).toBe(true)
     expect(readFileSync(filePath)).toEqual(pdf)
     expect(fake.sends).toEqual([])

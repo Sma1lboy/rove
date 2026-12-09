@@ -60,5 +60,15 @@ export async function react(messageId: string, emoji: string): Promise<CliResult
 }
 
 export async function reply(messageId: string, text: string): Promise<CliResult> {
-  return await larkCli(["im", "+messages-reply", "--as", "bot", "--message-id", messageId, "--text", text])
+  return await larkCli([
+    "im",
+    "+messages-reply",
+    "--as",
+    "bot",
+    "--message-id",
+    messageId,
+    "--reply-in-thread",
+    "--text",
+    text,
+  ])
 }

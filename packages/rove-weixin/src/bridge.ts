@@ -1,5 +1,4 @@
 import { randomUUID } from "node:crypto"
-import { join } from "node:path"
 import { setTimeout as delay } from "node:timers/promises"
 import { BOT_TAB, noBotNotice } from "@sma1lboy/rove-core/connectors/bot-entry.ts"
 import type { MessageVia } from "@sma1lboy/rove-core/types/engine.ts"
@@ -157,6 +156,8 @@ export function startWeixinBridge(deps: WeixinBridgeDeps): WeixinBridge {
   }
 
   async function handleInbound(message: IlinkMessage): Promise<void> {
+    const live = deps.store.readAccount()
+    if (live && account && live.token === account.token && live.accountId === account.accountId) account = live
     if (!account || !state) return
     const from = message.from_user_id?.trim() ?? ""
     if (!from || from === account.accountId || !isDirectUserMessage(message)) return
@@ -183,8 +184,8 @@ export function startWeixinBridge(deps: WeixinBridgeDeps): WeixinBridge {
       },
     })
     const text = messageText(message)
-    const stem = `${new Date(now()).toISOString().slice(0, 10)}-${(id || randomUUID()).replace(/[^\w-]/g, "_")}`
-    const media = await saveInboundMedia(message, join(deps.store.dir, "inbox"), stem, deps.fetch ?? fetch)
+    const stem = `weixin-${new Date(now()).toISOString().slice(0, 10)}-${(id || randomUUID()).replace(/[^\w-]/g, "_")}`
+    const media = await saveInboundMedia(message, deps.store.inboxDir, stem, deps.fetch ?? fetch)
     for (const miss of media.failed) deps.log("weixin", `${miss.kind} from ${redact(from)} not saved: ${miss.reason}`)
     const body = [text, ...media.saved.map((m) => `[${m.kind}: ${m.path}]`)].filter(Boolean).join("\n")
     const missed = media.failed.map((miss) => `Could not download your ${miss.kind} (${miss.reason}); send it again.`)

@@ -49,7 +49,7 @@ Your messages reach the bot prefixed `[WeChat]`, followed by a line that tells i
 
 In the bot's chat in the web, desktop and phone, each WeChat message is a bubble on the right with a small label above it: **WeChat** for yours, the sender's id and **WeChat** for anyone else's, in a grey bubble. What the bot sent back with `rove weixin send "<text>"` reads as its answer, marked **Sent to WeChat**. Rove records who wrote a message when it delivers it (`~/.rove/connectors/inbound.jsonl`); text inside a message cannot change the label. A message typed in Rove is not sent to WeChat.
 
-Pictures, files, and videos are downloaded to `~/.rove/weixin/inbox/` and passed to the bot as file paths. Nothing automatically cleans `~/.rove/weixin/inbox/`.
+Pictures, files, and videos are downloaded to `~/.rove/attachments/` (named `weixin-<date>-<message id>`), the folder that holds pictures attached in Rove, and passed to the bot as file paths. A picture shows in its bubble in the bot's chat. Nothing automatically cleans them up.
 
 | Message | What happens |
 |---|---|
