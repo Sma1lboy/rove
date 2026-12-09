@@ -67,6 +67,7 @@ export interface BotRecord {
   readonly taskId?: string
   readonly look?: BotLook
   readonly wake?: string
+  readonly wakeHidden?: boolean
   readonly off?: readonly BotConnector[]
   readonly madeBy?: BotMaker
 }
@@ -301,6 +302,7 @@ function readRecord(dir: string): BotRecord | null {
       ...(typeof r.taskId === "string" && r.taskId ? { taskId: r.taskId } : {}),
       ...(look ? { look } : {}),
       ...(typeof r.wake === "string" && r.wake ? { wake: r.wake } : {}),
+      ...(r.wakeHidden === true ? { wakeHidden: true } : {}),
       ...(Array.isArray(r.off) && r.off.some(isBotConnector) ? { off: r.off.filter(isBotConnector) } : {}),
       ...(typeof r.madeBy?.bot === "string" && typeof r.madeBy.gate === "string"
         ? { madeBy: { bot: r.madeBy.bot, gate: r.madeBy.gate } }
@@ -377,7 +379,7 @@ export const botTrashDir = (homeDir?: string): string => join(botsDir(homeDir), 
 export function deleteBot(id: string, homeDir?: string): string {
   const bot = getBot(id, homeDir)
   if (!bot) throw new Error(`no bot "${id}"`)
-  const { taskId: _t, wake: _w, ...kept } = bot
+  const { taskId: _t, wake: _w, wakeHidden: _h, ...kept } = bot
   writeRecord(kept, homeDir)
   const stamp = new Date().toISOString().replace(/\..*$/, "").replace(/:/g, "")
   const trash = join(botTrashDir(homeDir), `${id}-${stamp}`)
@@ -397,13 +399,15 @@ export function updateBot(
     readonly taskId?: string | null
     readonly look?: BotLook | null
     readonly wake?: string
+    readonly wakeHidden?: boolean
     readonly off?: readonly BotConnector[]
   },
   homeDir?: string,
 ): BotRecord {
   const bot = getBot(id, homeDir)
   if (!bot) throw new Error(`no bot "${id}"`)
-  const { paused: _p, model: _m, taskId: _t, look: _l, off: _o, ...rest } = bot
+  const { paused: _p, model: _m, taskId: _t, look: _l, off: _o, wakeHidden: _w, ...rest } = bot
+  const wakeHidden = patch.wakeHidden ?? bot.wakeHidden
   const off = patch.off ?? bot.off
   const look = patch.look === null ? undefined : (patch.look ?? bot.look)
   const paused = patch.paused ?? bot.paused
@@ -418,6 +422,7 @@ export function updateBot(
     ...(paused ? { paused: true } : {}),
     ...(taskId ? { taskId } : {}),
     ...(patch.wake ? { wake: patch.wake } : {}),
+    ...(wakeHidden ? { wakeHidden: true } : {}),
     ...(off?.length ? { off } : {}),
   }
   writeRecord(next, homeDir)

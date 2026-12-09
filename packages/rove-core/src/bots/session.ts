@@ -1,4 +1,6 @@
 import { spawn } from "node:child_process"
+import { writeFileSync } from "node:fs"
+import { join } from "node:path"
 import type { DaemonRpc } from "../client/daemon-session.ts"
 import { engineProtocolKey } from "../engine/engine-presets.ts"
 import { engineSpec } from "../engine/engine-spec.ts"
@@ -68,7 +70,7 @@ interface TaskRow {
 export function botCheckinScript(taskId: string): { command: string; timeoutSeconds: number } {
   const send = [...roveCliInvocation({ sameInstall: true }), "api", "send", "--task-id", taskId].map(quoted).join(" ")
   return {
-    command: `${send} --if-runnable --plain --prompt '${botCheckinPrompt()}' || [ $? -eq 3 ]`,
+    command: `${send} --if-runnable --plain --prompt '${botCheckinPrompt()}'`,
     timeoutSeconds: 120,
   }
 }
@@ -137,25 +139,39 @@ export async function ensureBotSession(client: Pick<DaemonRpc, "request">, bot: 
   return taskId
 }
 
+interface RoutineRow {
+  readonly id: string
+  readonly target?: { readonly taskId: string }
+}
+
 export async function removeBot(
   bot: BotRecord,
-  drop: { routine: (id: string) => Promise<unknown>; session: (taskId: string) => Promise<unknown> },
+  drop: {
+    routine: (id: string) => Promise<unknown>
+    routines: () => Promise<readonly RoutineRow[]>
+    session: (taskId: string) => Promise<unknown>
+  },
 ): Promise<string> {
-  if (bot.wake) await drop.routine(bot.wake).catch(() => null)
+  const delivering = bot.taskId ? (await drop.routines()).filter((r) => r.target?.taskId === bot.taskId) : []
+  for (const id of [...(bot.wake ? [bot.wake] : []), ...delivering.map((r) => r.id)])
+    await drop.routine(id).catch(() => null)
   if (bot.taskId) await drop.session(bot.taskId)
-  return deleteBot(bot.id)
+  const trash = deleteBot(bot.id)
+  if (delivering.length > 0) writeFileSync(join(trash, "routines.json"), `${JSON.stringify(delivering, null, 2)}\n`)
+  return trash
 }
 
 type Rpc = Pick<DaemonRpc, "request">
 
-function tellBot(taskId: string, text: string): void {
+function rove(args: readonly string[]): void {
   const [cmd = "", ...argv] = roveCliInvocation({ sameInstall: true })
-  spawn(cmd, [...argv, "api", "send", "--task-id", taskId, "--if-runnable", "--plain", "--prompt", text], {
-    stdio: "ignore",
-    detached: true,
-  })
+  spawn(cmd, [...argv, "api", ...args], { stdio: "ignore", detached: true })
     .on("error", () => {})
     .unref()
+}
+
+function tellBot(taskId: string, text: string): void {
+  rove(["send", "--task-id", taskId, "--if-runnable", "--plain", "--prompt", text])
 }
 
 export async function botSessionRenamed(client: Rpc, taskId: string, title: string, tell = tellBot): Promise<void> {
@@ -174,7 +190,26 @@ export async function botSessionRenamed(client: Rpc, taskId: string, title: stri
   if (readHeadlessLive(headlessLivePath(taskId, "tab-1"))) tell(taskId, botRenameNote(name))
 }
 
-export async function botSessionArchived(client: Rpc, taskId: string, archived: boolean): Promise<void> {
-  const wake = listBots().find((row) => row.taskId === taskId)?.wake
-  if (wake) await client.request("automation.update", { id: wake, enabled: !archived }).catch(() => null)
+export async function botSessionArchived(
+  client: Rpc,
+  taskId: string,
+  archived: boolean,
+  revive = (id: string) => rove(["tab-revive", "--task-id", id, "--tab", "tab-1"]),
+): Promise<void> {
+  const bot = listBots().find((row) => row.taskId === taskId)
+  if (!bot) return
+  if (!archived) revive(taskId)
+  if (!bot.wake) return
+  if (archived) {
+    const { automations } = await client
+      .request<{ automations: { id: string; enabled: boolean }[] }>("automation.list", { tag: BOT_ROUTINE_TAG })
+      .catch(() => ({ automations: [] }))
+    if (!automations.find((a) => a.id === bot.wake)?.enabled) return
+    const off = await client.request("automation.update", { id: bot.wake, enabled: false }).catch(() => null)
+    if (off) updateBot(bot.id, { wakeHidden: true })
+    return
+  }
+  if (!bot.wakeHidden) return
+  await client.request("automation.update", { id: bot.wake, enabled: true }).catch(() => null)
+  updateBot(bot.id, { wakeHidden: false })
 }

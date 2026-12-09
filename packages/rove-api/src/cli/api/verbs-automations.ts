@@ -38,7 +38,7 @@ const SCRIPT_FLAGS = [
     type: "string",
     placeholder: "CMD",
     description:
-      "Run this shell command in the repo instead of an engine: no task, no worktree, no agent turn. Exit 0 records `ran`, anything else `script_failed`; non-empty stdout (last 4000 chars) is the run's response. Replaces --prompt and the engine flags. '' on update turns it back into a prompt routine.",
+      "Run this shell command in the repo instead of an engine: no task, no worktree, no agent turn. Exit 0 records `ran`, exit 3 (what `send --if-runnable` and `should-run` exit with on a skip) `skipped_blocked` with the verdict printed on stdout, anything else `script_failed`; non-empty stdout (last 4000 chars) is the run's response. Replaces --prompt and the engine flags. '' on update turns it back into a prompt routine.",
   },
   {
     name: "script-timeout",

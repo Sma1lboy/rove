@@ -23,7 +23,7 @@ import type { DispatchLedger } from "./dispatch-ledger.ts"
 import type { GateLedger } from "./gate-handoff.ts"
 import { ensureRoutineCwd } from "./routine-dir.ts"
 import { routinePromptHash, sessionHoldsPrompt, withRoutineRunHeader } from "./routine-prompt.ts"
-import type { SkipVerdict } from "./runnability-contracts.ts"
+import { SHOULD_RUN_SKIP_EXIT_CODE, type SkipVerdict, parseSkipVerdict } from "./runnability-contracts.ts"
 import type { DaemonRuntimeAdapter } from "./runtime.ts"
 import { startTicker } from "./ticker.ts"
 
@@ -191,7 +191,12 @@ async function runScript(
   automation: Automation,
   record: (
     status: AutomationRunStatus,
-    extra: { error?: string; response?: AutomationRunResponse; precheckResult?: AutomationPrecheckResult },
+    extra: {
+      error?: string
+      response?: AutomationRunResponse
+      precheckResult?: AutomationPrecheckResult
+      blocked?: SkipVerdict
+    },
   ) => Promise<AutomationRunStatus>,
   now: () => number,
   env?: Readonly<Record<string, string>>,
@@ -206,6 +211,14 @@ async function runScript(
   const stdout = result.stdout.trim()
   const response = stdout ? { response: { text: stdout, at: new Date(now()).toISOString() } } : {}
   if (precheckPassed(result)) return await record("ran", response)
+  if (result.exitCode === SHOULD_RUN_SKIP_EXIT_CODE && !result.timedOut) {
+    const blocked = skipVerdictIn(stdout)
+    return await record("skipped_blocked", {
+      ...response,
+      ...(blocked ? { blocked } : {}),
+      error: blocked ? `skipped: ${blocked.reason}${blocked.detail ? ` (${blocked.detail})` : ""}` : "script skipped",
+    })
+  }
   const reason = formatPrecheckSkip(result).replace(/^precheck/, "script")
   const stderr = result.stderr.trim()
   logDaemonInfo("automation", `${automation.name}: ${reason}`)
@@ -213,6 +226,15 @@ async function runScript(
     ...response,
     error: stderr ? `${reason}: ${clip(stderr)}` : reason,
   })
+}
+
+function skipVerdictIn(stdout: string): SkipVerdict | undefined {
+  try {
+    const out = JSON.parse(stdout) as { skipped?: unknown }
+    return parseSkipVerdict(out?.skipped) ?? parseSkipVerdict(out)
+  } catch {
+    return undefined
+  }
 }
 
 export async function runAutomationOnce(

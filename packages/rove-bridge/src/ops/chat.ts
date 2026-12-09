@@ -1,9 +1,11 @@
 import { OLD_CONVERSATION } from "@sma1lboy/rove-api/cli/api/handoff-replace.ts"
+import type { Automation } from "@sma1lboy/rove-core/automations/automation-run-core.ts"
 import { botEndpoint, setBotEndpoint } from "@sma1lboy/rove-core/bots/endpoint.ts"
 import { DEFAULT_BOT_ENGINE, botEngine, ensureBotSession, removeBot } from "@sma1lboy/rove-core/bots/session.ts"
 import {
   BOT_CONNECTORS,
   BOT_FILES,
+  BOT_ROUTINE_TAG,
   type BotConnector,
   type BotLook,
   ROVE_BOT,
@@ -234,12 +236,13 @@ export const chatOps: OpTable = {
     kind: "write",
     destructive: true,
     wraps:
-      "removeBot: delete the bot whose pinned session is the task. Its check-in routine and its session go, and its home with SOUL.md, MEMORY.md and everything it saved is moved to bots/.trash/<id>-<time> (returned as `trash`); sessions it started stay",
+      "removeBot: delete the bot whose pinned session is the task. Its check-in, every routine that delivers into its session and its session go, and its home with SOUL.md, MEMORY.md and everything it saved is moved to bots/.trash/<id>-<time> (returned as `trash`, with the deleted routines in routines.json); sessions it started stay",
     async run(args, { api }) {
       const bot = getBot(botOf(args))
       if (!bot) return {}
       const trash = await removeBot(bot, {
         routine: (id) => api.rpc("automation.delete", { id }),
+        routines: async () => (await api.rpc<{ automations: { id: string }[] }>("automation.list", {})).automations,
         session: async (taskId) => {
           const { tasks } = await api.rpc<{ tasks: { id: string }[] }>("task.list", {})
           if (tasks.some((task) => task.id === taskId)) await api.rpc("task.delete", { taskId })
@@ -280,6 +283,29 @@ export const chatOps: OpTable = {
     async run(args) {
       const bot = botOf(args)
       return { files: Object.fromEntries(BOT_FILES.map((file) => [file, readBotFile(bot, file)])) }
+    },
+  },
+
+  "bots.routines": {
+    kind: "read",
+    destructive: false,
+    wraps:
+      "automation.list: the routines that wake the bot whose pinned session is the task, its check-in first (hidden from routine.list), then every routine that delivers into its session, with their last run status",
+    async run(args, { api }) {
+      const bot = getBot(botOf(args))
+      const id = taskId(args)
+      type Reply = { automations: Automation[]; lastRunStatus?: Record<string, string> }
+      const [own, rest] = await Promise.all([
+        api.rpc<Reply>("automation.list", { tag: BOT_ROUTINE_TAG }),
+        api.rpc<Reply>("automation.list", {}),
+      ])
+      return {
+        automations: [
+          ...own.automations.filter((row) => row.id === bot?.wake),
+          ...rest.automations.filter((row) => row.sessionTaskId === id || row.target?.taskId === id),
+        ],
+        lastRunStatus: { ...rest.lastRunStatus, ...own.lastRunStatus },
+      }
     },
   },
 

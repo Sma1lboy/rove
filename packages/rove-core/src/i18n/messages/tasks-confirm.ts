@@ -24,7 +24,7 @@ export const en = {
   deleteConfirm: "remove",
   deleteBotTitle: 'Delete bot "{title}"?',
   deleteBotBody:
-    "Ends its session and its check-in routine, and moves its home folder (its soul, its memory and every file it saved there) to ~/.rove/bots/.trash, where you can get it back by hand. Sessions it started stay.",
+    "Ends its session, its check-in and every routine that writes to it, and moves its home folder (its soul, its memory and every file it saved there) to ~/.rove/bots/.trash, where you can get it back by hand. Sessions it started stay.",
   deleteBotConfirm: "delete bot",
   childrenTitle: '"{title}" has {count} child sessions',
   childrenBody:
@@ -75,7 +75,7 @@ export const zh: typeof en = {
   deleteConfirm: "移除",
   deleteBotTitle: "删除 Bot「{title}」？",
   deleteBotBody:
-    "结束它的会话和定时触发，把它的家目录（人设、记忆和它存在里面的所有文件）移到 ~/.rove/bots/.trash，可以手动找回。它派出去的会话会保留。",
+    "结束它的会话、定时触发和所有发给它的例行任务，把它的家目录（人设、记忆和它存在里面的所有文件）移到 ~/.rove/bots/.trash，可以手动找回。它派出去的会话会保留。",
   deleteBotConfirm: "删除 Bot",
   childrenTitle: "「{title}」有 {count} 个子会话",
   childrenBody: "提升会把它们上移一级，并保留它们的 worktree 和会话。连同子会话移除会把它们一并移除。",

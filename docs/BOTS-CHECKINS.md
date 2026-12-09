@@ -20,7 +20,7 @@ If a check-in fires while the bot is busy or waiting on a question card, Rove sk
 
 ### Turn check-ins off
 
-A bot's check-in routine stays hidden from **Up next**, the Routines page, and `rove api routine-list`. To turn it off, ask the bot in Chat, or read the `wake` id from `~/.rove/bots/<id>/bot.json` and run:
+A bot's check-in shows first under **Routines** in its bot panel, with a switch that turns it off. It stays hidden from the Routines page and `rove api routine-list`. You can also ask the bot in Chat, or read the `wake` id from `~/.rove/bots/<id>/bot.json` and run:
 
 ```bash
 rove api routine-update --id <wake-id> --enabled false
