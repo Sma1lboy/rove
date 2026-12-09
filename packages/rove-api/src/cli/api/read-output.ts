@@ -338,14 +338,33 @@ async function handleReadOutput(ctx: VerbContext): Promise<unknown> {
   )
   const running = await ctx.runtime.isTaskRunning(taskId, taskEngineArgv(task), await ptyScopeOf(daemon, task))
   const engineError = envelope.source === "history" && !tab ? await engineScreenError(task) : undefined
-  return { vendor: vendor ?? null, running, ...envelope, ...(engineError ? { engineError } : {}) }
+  const startedOver = !tab && task.connector === "bot" && (await hadEarlierConversation(task, deps.history, envelope))
+  return {
+    vendor: vendor ?? null,
+    running,
+    ...envelope,
+    ...(engineError ? { engineError } : {}),
+    ...(startedOver ? { startedOver } : {}),
+  }
+}
+
+async function hadEarlierConversation(
+  task: SerializedTask,
+  history: EngineHistoryReader | null,
+  envelope: ReadOutputEnvelope,
+): Promise<boolean> {
+  if (!history || !task.worktreePath) return false
+  const current =
+    envelope.history?.sessionId ?? canonicalEngineTab(readTabsSnapshot(task.id)?.tabs ?? [])?.sessionId ?? null
+  const ids = await history.listSessionIdsForWorktree(task.worktreePath).catch(() => [])
+  return ids.some((id) => id !== current)
 }
 
 export const READ_OUTPUT_VERB: VerbSpec = {
   name: "read-output",
   group: "read",
   summary:
-    "Read what a task's engine is doing, newest first, as bounded JSON: the engine's own structured history when available, else a labeled terminal tail (typed fallbackReason). The first page is the LATEST — the last --limit messages or terminal lines. `cursor` pages forward and, once caught up, is the poll point: re-read with it to get only what the session wrote since (pair with `watch` to know when). `olderCursor` pages back through history. --tab tab-N reads one exact tab: its own conversation when it is an engine tab with one, else its terminal. Read-only — never attaches or types; the cursor stays pinned to one source/session/tab (SOURCE_CHANGED when it moved). A history read also carries `engineError` when the engine's screen ends on an error row it never wrote to its transcript (a turn that failed before replying).",
+    "Read what a task's engine is doing, newest first, as bounded JSON: the engine's own structured history when available, else a labeled terminal tail (typed fallbackReason). The first page is the LATEST — the last --limit messages or terminal lines. `cursor` pages forward and, once caught up, is the poll point: re-read with it to get only what the session wrote since (pair with `watch` to know when). `olderCursor` pages back through history. --tab tab-N reads one exact tab: its own conversation when it is an engine tab with one, else its terminal. Read-only — never attaches or types; the cursor stays pinned to one source/session/tab (SOURCE_CHANGED when it moved). A history read also carries `engineError` when the engine's screen ends on an error row it never wrote to its transcript (a turn that failed before replying). A bot's read carries `startedOver: true` when its home holds an earlier conversation than the one shown (after /clear).",
   flags: [
     {
       name: "task-id",

@@ -18,12 +18,13 @@ const PAGE = 50
 export type TranscriptState =
   | { readonly kind: "loading" }
   | { readonly kind: "error"; readonly message: string; readonly gone?: boolean }
-  | { readonly kind: "terminal"; readonly tail: readonly string[] }
+  | { readonly kind: "terminal"; readonly tail: readonly string[]; readonly startedOver?: boolean }
   | {
       readonly kind: "ready"
       readonly transcript: Transcript
       readonly cursor: string | null
       readonly older: string | null
+      readonly startedOver?: boolean
     }
 
 export interface TranscriptLoader {
@@ -36,10 +37,12 @@ export interface TranscriptLoader {
   readonly reload: () => void
 }
 
+const over = (from: { readonly startedOver?: boolean }) => (from.startedOver ? { startedOver: true } : {})
+
 export function applyTranscriptUpdate(cur: TranscriptState, ev: TranscriptUpdateEvent): TranscriptState {
   if (ev.reset) {
     if (ev.source === "terminal" || !ev.history) {
-      return { kind: "terminal", tail: ev.terminal?.tail ?? [] }
+      return { kind: "terminal", tail: ev.terminal?.tail ?? [], ...over(ev) }
     }
     const transcript = addPage(EMPTY, ev.history.messages ?? [], ev.history.firstIndex ?? 0)
     return {
@@ -47,6 +50,7 @@ export function applyTranscriptUpdate(cur: TranscriptState, ev: TranscriptUpdate
       transcript,
       cursor: ev.cursor ?? null,
       older: ev.olderCursor ?? null,
+      ...over(ev),
     }
   }
   if (ev.source === "history" && ev.history) {
@@ -67,7 +71,7 @@ export function applyTranscriptUpdate(cur: TranscriptState, ev: TranscriptUpdate
     }
   }
   if (ev.source === "terminal" && ev.terminal) {
-    return { kind: "terminal", tail: ev.terminal.tail ?? [] }
+    return { kind: "terminal", tail: ev.terminal.tail ?? [], ...over(ev) }
   }
   return cur
 }
@@ -145,7 +149,7 @@ function keepReply(taskId: string, reply: ReadReply | null): void {
 function readyFrom(reply: ReadReply): TranscriptState | null {
   if (reply.source === "terminal" || !reply.history) return null
   const transcript = addPage(EMPTY, reply.history.messages ?? [], reply.history.firstIndex ?? 0)
-  return { kind: "ready", transcript, cursor: reply.cursor ?? null, older: reply.olderCursor ?? null }
+  return { kind: "ready", transcript, cursor: reply.cursor ?? null, older: reply.olderCursor ?? null, ...over(reply) }
 }
 
 function keptState(taskId: string): TranscriptState | null {
@@ -217,7 +221,7 @@ export function useTranscript(model: AppModel, taskId: string, active = true): T
     if (!reply) return
     const ready = readyFrom(reply)
     keepReply(taskId, ready ? reply : null)
-    setState(ready ?? { kind: "terminal", tail: reply.terminal?.tail ?? [] })
+    setState(ready ?? { kind: "terminal", tail: reply.terminal?.tail ?? [], ...over(reply) })
   }, [read, taskId, model])
 
   useEffect(() => {

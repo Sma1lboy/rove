@@ -174,7 +174,7 @@ async function botCreate(ctx: VerbContext): Promise<unknown> {
   const hello =
     args.bool("no-hello") || old
       ? undefined
-      : (args.str("hello") ?? `${BOT_WAKE}${rove ? WAKE_ROVE : soul ? WAKE_BRIEFED : WAKE}`)
+      : `${BOT_WAKE}${args.str("hello") ?? (rove ? WAKE_ROVE : soul ? WAKE_BRIEFED : WAKE)}`
   let greeted = false
   let greetError: string | undefined
   if (hello)

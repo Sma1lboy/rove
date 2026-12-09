@@ -35,6 +35,7 @@ interface TranscriptReadResult {
   }
   readonly cursor?: string | null
   readonly olderCursor?: string | null
+  readonly startedOver?: boolean
 }
 
 interface TranscriptFeedDeps {
@@ -297,6 +298,7 @@ export class TranscriptFeed {
         },
         cursor: sub.cursor,
         ...(fresh.olderCursor !== undefined ? { olderCursor: fresh.olderCursor } : {}),
+        ...(fresh.startedOver ? { startedOver: true } : {}),
       })
       return
     }
@@ -311,6 +313,7 @@ export class TranscriptFeed {
       source: "terminal",
       terminal: { tail },
       cursor: null,
+      ...(fresh.startedOver ? { startedOver: true } : {}),
     })
   }
 }
