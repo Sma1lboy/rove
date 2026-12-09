@@ -212,6 +212,7 @@ function parseQuotaAccounts(raw: unknown): EngineQuotaAccount[] {
       ...(typeof a.plan === "string" ? { plan: a.plan } : {}),
       ...(a.active === true ? { active: true } : {}),
       ...(a.stale === true ? { stale: true } : {}),
+      ...(typeof a.error === "string" ? { error: a.error } : {}),
       windows,
       capturedAt: typeof a.capturedAt === "number" ? a.capturedAt : 0,
     }

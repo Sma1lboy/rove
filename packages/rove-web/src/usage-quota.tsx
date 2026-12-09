@@ -80,6 +80,11 @@ function Windows({ row, now, inset }: { row: Row; now: number; inset: boolean })
   const dated = row.account.windows.some((view) => view.resetText)
   return (
     <div className={usgWindows(dated, inset)}>
+      {row.account.error && (
+        <div className={USG_WINDOW} title={row.account.error}>
+          {t("usage.readFailedHint")}
+        </div>
+      )}
       {row.account.windows.map((view, i) => {
         const raw = row.raw[i]
         const pace = raw && raw.percent < 100 ? runway(raw, now) : null
@@ -124,7 +129,7 @@ const tagsOf = (account: QuotaAccountView, via: boolean) =>
     account.plan ?? "",
     account.label && !via ? t(`usage.source.${account.source}`) : "",
     ...account.also.filter((source) => !(via && source === "magpie")).map((source) => t(`usage.source.${source}`)),
-    account.stale ? t("usage.stale") : "",
+    account.error ? t("usage.readFailed") : account.stale ? t("usage.stale") : "",
   ]
     .filter(Boolean)
     .join(" · ")
@@ -159,6 +164,7 @@ function Card({
     ),
   ]
   const labels = (core.length > 0 ? core : (lead?.account.windows.map((w) => w.label) ?? [])).slice(0, 2)
+  const read = rows.filter((row) => !row.account.error).length
   const average = (label: string): Gauge | undefined => {
     const all = rows.flatMap((row) => row.raw.filter((w) => w.label === label))
     if (all.length === 0) return undefined
@@ -176,9 +182,9 @@ function Card({
             .join(" · ")}
         </span>
       </div>
-      {rows.length > 1 && (
+      {read > 1 && (
         <div className={USG_AVG}>
-          <span className={USG_AVG_NAME}>{fill(t("usage.allAccounts"), { count: rows.length })}</span>
+          <span className={USG_AVG_NAME}>{fill(t("usage.allAccounts"), { count: read })}</span>
           <span className={USG_CELLS}>
             {labels.map((label) => (
               <Cell key={label} label={label} view={average(label)} />
@@ -217,7 +223,12 @@ function Card({
                         {` ${tight.label.split(" · ").at(-1)} ${tight.percentText}`}
                       </span>
                     )}
-                    {tags && <span className={USG_FAINT}>{`${account.active || tight ? " · " : " "}${tags}`}</span>}
+                    {tags && (
+                      <span
+                        className={USG_FAINT}
+                        title={account.error}
+                      >{`${account.active || tight ? " · " : " "}${tags}`}</span>
+                    )}
                   </span>
                 </span>
                 {!open && (
@@ -266,8 +277,8 @@ export function Quota({
     .map((group) => {
       const row = usage.find((entry) => entry.vendor === group.vendor)
       const raw = (row?.accounts ?? [{ windows: row?.windows ?? [] }])
+        .filter((account) => account.windows.length > 0 || ("error" in account && account.error))
         .map((account) => account.windows)
-        .filter((windows) => windows.length > 0)
       const rows = group.accounts
         .map((account, i) => {
           const windows = raw[i] ?? []
@@ -278,7 +289,12 @@ export function Quota({
             worst: Math.max(0, ...(core.length > 0 ? core : windows).map((w) => w.percent)),
           }
         })
-        .sort((a, b) => Number(b.account.active) - Number(a.account.active) || a.worst - b.worst)
+        .sort(
+          (a, b) =>
+            Number(!!a.account.error) - Number(!!b.account.error) ||
+            Number(b.account.active) - Number(a.account.active) ||
+            a.worst - b.worst,
+        )
       return { group, name: row?.name || nameOf(group.vendor), rows, size: raw.flat().length }
     })
     .sort((a, b) => b.size - a.size)

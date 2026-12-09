@@ -35,6 +35,8 @@ export const en = {
     viaMagpie: "via Magpie",
     inUse: "in use",
     stale: "old reading",
+    readFailed: "couldn't read",
+    readFailedHint: "Refresh this account in Magpie to read it again",
     source: { direct: "signed in", profile: "profile", magpie: "Magpie" },
   },
 }
@@ -76,6 +78,8 @@ export const zh: typeof en = {
     viaMagpie: "经 Magpie",
     inUse: "使用中",
     stale: "旧读数",
+    readFailed: "读取失败",
+    readFailedHint: "在 Magpie 里刷新这个账号即可重新读取",
     source: { direct: "已登录", profile: "配置档", magpie: "Magpie" },
   },
 }

@@ -1,4 +1,5 @@
 import { type MagpieDeps, magpieQuotaOverlay } from "@sma1lboy/rove-core/engine/magpie.ts"
+import { quotaSlot } from "@sma1lboy/rove-core/lib/usage-core.ts"
 import type { EngineQuotaUsage } from "@sma1lboy/rove-daemon/daemon/contracts"
 import type { DaemonEventBus } from "@sma1lboy/rove-daemon/daemon/event-bus"
 import { QuotaUsageCache } from "@sma1lboy/rove-daemon/daemon/quota-usage-cache"
@@ -121,6 +122,56 @@ describe("Magpie quota pool", () => {
     }
     const overlay = await magpieQuotaOverlay(deps({ alive: false, files: { "/m/quotas.json": JSON.stringify(kept) } }))
     expect(overlay.get("claude")?.accounts.map((a) => [a.label, a.stale])).toEqual([["a@x.dev", true]])
+  })
+
+  it("an account Magpie could not read shows as failed, never as unused quota, and never headlines", async () => {
+    const agy = (user: string, extra: object) => ({
+      provider: "agy-cli",
+      user,
+      windows: [{ name: "Gemini · 7 days", used: 0 }],
+      ...extra,
+    })
+    const failedOnly = deps({
+      cards: [
+        agy("old@x.dev", { asOf: "2026-11-28T06:29:13-08:00", readError: "agy's sign-in is due to be renewed." }),
+        { provider: "agy-cli", user: "v@x.dev", windows: [], error: "agy 1.5.17 is older than 1.5.19. Update agy." },
+      ],
+    })
+    const { cache, published } = cacheWith(null, failedOnly)
+    await cache.refreshOverlay()
+    const reading = published.at(-1)?.usage.antigravity
+    expect(reading?.windows).toEqual([])
+    expect(reading?.accounts?.map((a) => [a.label, a.windows.length, a.error, a.capturedAt])).toEqual([
+      ["old@x.dev", 0, "agy's sign-in is due to be renewed.", Date.parse("2026-11-28T06:29:13-08:00")],
+      ["v@x.dev", 0, "agy 1.5.17 is older than 1.5.19. Update agy.", NOW],
+    ])
+    expect(quotaSlot(new Map([["antigravity", reading as EngineQuotaUsage]]), "antigravity", NOW)).toBeNull()
+
+    const withGood = deps({
+      cards: [
+        agy("old@x.dev", { readError: "renew sign-in" }),
+        agy("ok@x.dev", { readAt: "2026-12-06T11:59:00Z", windows: [{ name: "Gemini · 7 days", used: 40 }] }),
+      ],
+    })
+    const second = cacheWith(null, withGood)
+    await second.cache.refreshOverlay()
+    expect(second.published.at(-1)?.usage.antigravity?.windows.map((w) => w.percent)).toEqual([40])
+  })
+
+  it("a reading taken more than a day ago is marked old and loses to a fresh one", async () => {
+    const { cache, published } = cacheWith(
+      null,
+      deps({
+        cards: [card("claude", "old@x.dev", 10, { readAt: "2026-12-04T12:00:00Z" }), card("claude", "new@x.dev", 60)],
+      }),
+    )
+    await cache.refreshOverlay()
+    const reading = published.at(-1)?.usage.claude
+    expect(reading?.accounts?.map((a) => [a.label, a.stale === true])).toEqual([
+      ["old@x.dev", true],
+      ["new@x.dev", false],
+    ])
+    expect(reading?.windows[0]?.percent).toBe(60)
   })
 
   it("without Magpie there is nothing to show", async () => {

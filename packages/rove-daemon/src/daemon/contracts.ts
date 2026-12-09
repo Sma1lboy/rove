@@ -87,6 +87,7 @@ export interface EngineQuotaAccount {
   readonly plan?: string
   readonly active?: boolean
   readonly stale?: boolean
+  readonly error?: string
   readonly windows: readonly EngineQuotaWindow[]
   readonly capturedAt: number
 }

@@ -77,7 +77,7 @@ export function QuotaAccounts({
           account.plan ?? "",
           account.label ? t(`usage.source.${account.source}`) : "",
           ...account.also.map((source) => t(`usage.source.${source}`)),
-          account.stale ? t("usage.stale") : "",
+          account.error ? t("usage.readFailed") : account.stale ? t("usage.stale") : "",
         ]
           .filter(Boolean)
           .join(" · ")
@@ -90,13 +90,18 @@ export function QuotaAccounts({
               >
                 {account.label || t(`usage.source.${account.source}`)}
               </span>
-              <span className={QUOTA_TAG}>
+              <span className={QUOTA_TAG} title={account.error}>
                 {account.active && <span className={QUOTA_LIVE}>{t("usage.inUse")}</span>}
                 {account.active && tags ? " · " : ""}
                 {tags}
               </span>
             </div>
             <div className={quotaWindows(dated)}>
+              {account.error && (
+                <div className={QUOTA_WINDOW} title={account.error}>
+                  {t("usage.readFailedHint")}
+                </div>
+              )}
               {account.windows.map((window) => (
                 <div key={window.label} className={QUOTA_WINDOW}>
                   <span>{window.label}</span>

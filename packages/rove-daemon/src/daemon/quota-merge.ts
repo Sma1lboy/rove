@@ -2,7 +2,12 @@ import type { EngineQuotaAccount, EngineQuotaOverlay, EngineQuotaUsage } from ".
 
 const CORE_KINDS = new Set(["session", "weekly_all"])
 
-function rank(account: EngineQuotaAccount): readonly [number, number] {
+const rankStaleLast = (account: EngineQuotaAccount): readonly [number, number] => {
+  const [tier, n] = rankFresh(account)
+  return [tier + (account.stale ? 3 : 0), n]
+}
+
+function rankFresh(account: EngineQuotaAccount): readonly [number, number] {
   const core = account.windows.filter((w) => CORE_KINDS.has(w.kind))
   const windows = core.length > 0 ? core : account.windows
   const spent = windows.filter((w) => w.percent >= 100)
@@ -13,10 +18,10 @@ function rank(account: EngineQuotaAccount): readonly [number, number] {
 
 export function headlineAccount(accounts: readonly EngineQuotaAccount[]): EngineQuotaAccount | null {
   let best: EngineQuotaAccount | null = null
-  let bestRank: readonly [number, number] = [3, 0]
+  let bestRank: readonly [number, number] = [6, 0]
   for (const account of accounts) {
     if (account.windows.length === 0) continue
-    const r = rank(account)
+    const r = rankStaleLast(account)
     if (r[0] < bestRank[0] || (r[0] === bestRank[0] && r[1] < bestRank[1])) {
       best = account
       bestRank = r
@@ -69,7 +74,10 @@ export function mergeQuota(
   const mine = remote?.accounts ?? []
   const head = overlay.routed || !remote || remote.windows.length === 0 ? headlineAccount(overlay.accounts) : null
   if (!head) {
-    if (!remote) return null
+    if (!remote) {
+      const capturedAt = Math.max(...overlay.accounts.map((a) => a.capturedAt))
+      return { windows: [], capturedAt, accounts: [...overlay.accounts], via: "magpie" }
+    }
     return { ...remote, accounts: [...enrichFrom(mine, overlay.accounts), ...without(overlay.accounts, mine)] }
   }
   return {

@@ -5,6 +5,7 @@ import { userHome, vendorConfigHome } from "./vendor-home.ts"
 
 const FETCH_TIMEOUT_MS = 3000
 const VENDOR_OF: Readonly<Record<string, string>> = { "agy-cli": "antigravity" }
+const OLD_READING_MS = 24 * 3_600_000
 
 interface MagpieWindow {
   readonly name?: unknown
@@ -19,6 +20,9 @@ export interface MagpieCard {
   readonly plan?: unknown
   readonly last?: unknown
   readonly readAt?: unknown
+  readonly asOf?: unknown
+  readonly readError?: unknown
+  readonly error?: unknown
   readonly windows?: readonly MagpieWindow[] | null
 }
 
@@ -81,10 +85,10 @@ export function magpieGateway(deps: MagpieDeps): { readonly port: number; readon
   return { port, running: typeof info.pid === "number" && deps.alive(info.pid) }
 }
 
-function windowOf(raw: MagpieWindow, nowMs: number, stale: boolean): EngineQuotaWindow | null {
+function windowOf(raw: MagpieWindow, nowMs: number): EngineQuotaWindow | null {
   if (typeof raw.name !== "string" || typeof raw.used !== "number") return null
   const resetsAt = typeof raw.resetsAt === "string" ? Date.parse(raw.resetsAt) || null : null
-  if (stale && resetsAt != null && resetsAt <= nowMs) return null
+  if (resetsAt != null && resetsAt <= nowMs) return null
   const plain = /^(\d+) (hour|day)s?$/.exec(raw.name)
   return {
     kind: plain ? (plain[2] === "hour" ? "session" : "weekly_all") : raw.name,
@@ -101,8 +105,13 @@ export function magpieAccounts(
   const pools = new Map<string, EngineQuotaAccount[]>()
   for (const card of cards) {
     if (typeof card.provider !== "string") continue
-    const windows = (card.windows ?? []).flatMap((w) => windowOf(w, opts.nowMs, opts.stale) ?? [])
-    if (windows.length === 0) continue
+    const error = [card.error, card.readError].find((v): v is string => typeof v === "string" && v !== "")
+    const capturedAt = [card.asOf, card.readAt]
+      .map((v) => (typeof v === "string" ? Date.parse(v) : Number.NaN))
+      .find((ms) => !Number.isNaN(ms))
+    const windows = error ? [] : (card.windows ?? []).flatMap((w) => windowOf(w, opts.nowMs) ?? [])
+    if (windows.length === 0 && !error) continue
+    const stale = opts.stale || (capturedAt != null && opts.nowMs - capturedAt > OLD_READING_MS)
     const vendor = VENDOR_OF[card.provider] ?? card.provider
     const label = [card.user, card.name, card.provider].find((v): v is string => typeof v === "string" && v !== "")
     const pool = pools.get(vendor) ?? []
@@ -113,9 +122,10 @@ export function magpieAccounts(
       source: "magpie",
       ...(typeof card.plan === "string" && card.plan ? { plan: card.plan } : {}),
       ...(card.last === true && opts.routed.has(vendor) ? { active: true } : {}),
-      ...(opts.stale ? { stale: true } : {}),
+      ...(stale ? { stale: true } : {}),
+      ...(error ? { error } : {}),
       windows,
-      capturedAt: (typeof card.readAt === "string" && Date.parse(card.readAt)) || opts.nowMs,
+      capturedAt: capturedAt ?? opts.nowMs,
     })
     pools.set(vendor, pool)
   }

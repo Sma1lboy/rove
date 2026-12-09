@@ -42,7 +42,11 @@ export function QuotaPoolView(props: { usage: UsageSnapshotMap; onClose?: () => 
               account.plan ?? "",
               account.label ? source : "",
               ...account.also.map((extra) => t(`settings.general.quota.source.${extra}`)),
-              account.stale ? t("settings.general.quota.stale") : "",
+              account.error
+                ? t("settings.general.quota.readFailed")
+                : account.stale
+                  ? t("settings.general.quota.stale")
+                  : "",
             ].filter(Boolean)
             return (
               <box key={account.id} flexDirection="column" gap={0}>
@@ -52,6 +56,12 @@ export function QuotaPoolView(props: { usage: UsageSnapshotMap; onClose?: () => 
                   >{`${account.active ? "▸" : " "} ${account.label ? (masked ? maskAccountName(account.label) : account.label) : source}`}</span>
                   <span fg={theme.textMuted}>{tags.length > 0 ? `  ${tags.join(" · ")}` : ""}</span>
                 </text>
+                {account.error ? (
+                  <text
+                    wrapMode="none"
+                    fg={theme.textMuted}
+                  >{`    ${t("settings.general.quota.readFailedHint")}`}</text>
+                ) : null}
                 {account.windows.map((window) => (
                   <text key={window.label} wrapMode="none">
                     <span fg={theme.textMuted}>{`    ${window.label.padEnd(labelCells)} `}</span>
