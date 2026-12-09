@@ -25,6 +25,15 @@ export function markText(text: string, needle: string): ReactNode {
 }
 
 const Rise = createContext(false)
+const RISE_MS = 420
+
+export function settleRiseByClock(el: HTMLElement | null): (() => void) | undefined {
+  if (!el) return
+  const timer = window.setTimeout(() => {
+    el.style.animation = "none"
+  }, RISE_MS + 80)
+  return () => window.clearTimeout(timer)
+}
 const PIECES = /\s+|[\u2e80-\uffff]|[^\s\u2e80-\uffff]+/g
 
 function riseText(text: string): ReactNode {
@@ -33,7 +42,7 @@ function riseText(text: string): ReactNode {
       piece
     ) : (
       // biome-ignore lint/suspicious/noArrayIndexKey: a word's place is its identity, so only new words mount
-      <span key={i} className={s.MD_RISE}>
+      <span key={i} ref={settleRiseByClock} className={s.MD_RISE}>
         {piece}
       </span>
     ),
