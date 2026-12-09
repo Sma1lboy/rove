@@ -24,6 +24,7 @@ import { pageCloseBindings, useBindings } from "../lib/keymap"
 import { lazyPage } from "../lib/lazy-page"
 import { useCursorFollow } from "../lib/use-cursor-follow"
 import { useGlobalMouseDown } from "../lib/use-global-mouse-down"
+import { usePromptPaste } from "../lib/use-prompt-paste"
 import { useTerminalSize } from "../lib/use-terminal-size"
 import { ContextMenu } from "../ui/context-menu"
 import { showDialog, useDialog, useDialogPaddingX } from "../ui/dialog"
@@ -70,7 +71,7 @@ export const pageHost = {
   projects: { getSavedRepos, isRemoteRepoKey, sidebarProjectLabel },
   tasks: { taskGroupIn, taskGroupLabel, taskGroupTone },
   engines: { availableEngineIds, engineDisplayName, quickForkDefaultVendor },
-  attachments: { asAttachmentPaths, captureClipboardAttachment },
+  attachments: { asAttachmentPaths, captureClipboardAttachment, usePromptPaste },
   issues: {
     ISSUE_STATUSES,
     ISSUE_CHAT_PLACEMENTS,
