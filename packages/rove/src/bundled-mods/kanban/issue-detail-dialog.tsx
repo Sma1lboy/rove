@@ -1,6 +1,5 @@
 /** @jsxImportSource @opentui/react */
 import { TextAttributes, type TextareaRenderable } from "@opentui/core"
-import { usePaste } from "@opentui/react"
 import type { IssueChatPlacement } from "@sma1lboy/rove-core/state/issue-chat.ts"
 import type { VendorId } from "@sma1lboy/rove-core/types/task.ts"
 import type { IssueStatus } from "@sma1lboy/rove-daemon/daemon/issues-store"
@@ -14,6 +13,7 @@ const withImagePlaceholders = hostFn((h) => h.issues.withImagePlaceholders)
 const stripNewlines = hostFn((h) => h.text.stripNewlines)
 const asAttachmentPaths = hostFn((h) => h.attachments.asAttachmentPaths)
 const captureClipboardAttachment = hostFn((h) => h.attachments.captureClipboardAttachment)
+const usePromptPaste = hostFn((h) => h.attachments.usePromptPaste)
 const useTheme = hostFn((h) => h.theme.useTheme)
 const useT = hostFn((h) => h.i18n.useT)
 const useBindings = hostFn((h) => h.keymap.useBindings)
@@ -76,8 +76,8 @@ export function IssueDetailDialogView(
     setDraftBody(next)
   }
 
-  usePaste((event: { bytes: Uint8Array; preventDefault: () => void }) => {
-    const paths = asAttachmentPaths(new TextDecoder().decode(event.bytes))
+  usePromptPaste(true, (text, event) => {
+    const paths = asAttachmentPaths(text)
     if (!paths) return
     event.preventDefault()
     insertPlaceholders(paths)
