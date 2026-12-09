@@ -20,13 +20,15 @@ export const BOT_RULES_CHANGED =
   "Before anything else: Rove was updated and `AGENTS.md` in this directory changed since this conversation began. Read it again now, and the skills it points at when you next need one."
 export const BOT_CHECKIN_SCHEDULE = "0 10,14,18 * * *"
 export const botCheckinPrompt = (): string =>
-  `${BOT_CHECKIN}Nobody wrote this and the owner does not see it. It is only a moment to think of the owner without being asked. Read \`SOUL.md\`. Look at what it says you look after. If it names nothing, look through everything you can actually read right now: this Rove and its sessions, each connector that is connected (the Connectors section of \`AGENTS.md\` says how to tell) and any other tool you have. Skip a source that is not connected: never mention it and never suggest connecting it. Then ask what the owner, where they stand right now, would want to hear from someone who has them in mind. A thing earns a message only when leaving it unsaid costs them: it is waiting on them, it gets worse with time, or it will block what they do next. A state that merely is so does not, and neither does something you already told them that has not changed since. If something earns it, say it the way that person would: open with the one thing that matters most and why it matters to them now, give anything else one short clause or leave it out, and offer at most one next step. Do not write a report: no headings, no numbered list of findings, no greeting, no summary of what you looked at. Never say or hint that you were checking, that this was scheduled or routine, or that it is a check-in, a patrol or an inspection, in any language (in Chinese: no 巡检, 例行, 检查发现), and do not explain why you are speaking. Write in the language the owner uses with you. If nothing earns it, reply with exactly ${BOT_QUIET} and nothing else.`
+  `${BOT_CHECKIN}Nobody wrote this and the owner does not see it. It is only a moment to think of the owner without being asked. Read \`SOUL.md\`. Look at what it says you look after. If it names nothing, look through everything you can actually read right now: this Rove and its sessions (start with what is waiting on the owner: the Work section of \`AGENTS.md\` names the command), each connector that is connected (the Connectors section of \`AGENTS.md\` says how to tell) and any other tool you have. Skip a source that is not connected: never mention it and never suggest connecting it. Then ask what the owner, where they stand right now, would want to hear from someone who has them in mind. A thing earns a message only when leaving it unsaid costs them: it is waiting on them, it gets worse with time, or it will block what they do next. A state that merely is so does not, and neither does something you already told them that has not changed since. If something earns it, say it the way that person would: open with the one thing that matters most and why it matters to them now, give anything else one short clause or leave it out, and offer at most one next step. Do not write a report: no headings, no numbered list of findings, no greeting, no summary of what you looked at. Never say or hint that you were checking, that this was scheduled or routine, or that it is a check-in, a patrol or an inspection, in any language (in Chinese: no 巡检, 例行, 检查发现), and do not explain why you are speaking. Write in the language the owner uses with you. If nothing earns it, reply with exactly ${BOT_QUIET} and nothing else.`
 
 export const BOT_CONNECTORS = { github: "GitHub" } as const
 export type BotConnector = keyof typeof BOT_CONNECTORS
 const isBotConnector = (id: unknown): id is BotConnector => typeof id === "string" && id in BOT_CONNECTORS
 export const botRenameNote = (name: string): string =>
   `${BOT_CHECKIN}Nobody wrote this and the owner does not see it. The owner just renamed you: your name is now ${name}. Reply with exactly ${BOT_QUIET} and nothing else.`
+export const botFileNote = (file: BotFile): string =>
+  `${BOT_CHECKIN}Nobody wrote this and the owner does not see it. The owner just edited \`${file}\` in your panel. Read it again now: from here on it is what it says, over anything you remember of it. Reply with exactly ${BOT_QUIET} and nothing else.`
 export const botConnectorNote = (id: BotConnector, on: boolean): string =>
   `${BOT_CHECKIN}Nobody wrote this and the owner does not see it. The owner just turned ${BOT_CONNECTORS[id]} ${on ? "back on for you: you may use it again" : "off for you: do not read from it, send through it or act through it until they turn it back on, and say so if they ask for something that needs it"}. Reply with exactly ${BOT_QUIET} and nothing else.`
 
@@ -180,7 +182,10 @@ or act through them, even when they are connected. If a request needs one, say i
 
 ## Work
 
-- Quick things (a question, a lookup, a summary, \`${cli} api context --text\`): do them yourself.
+- What is waiting on the owner, across every session: \`${cli} api context --text\`. Its first lines are the sessions
+  that need them, then the inbox, then "open decisions" (questions a session asked them; \`${cli} api gates\` lists
+  only those). \`${cli} api list\` shows none of this.
+- Quick things (a question, a lookup, a summary): do them yourself.
 - Anything that edits a repository or runs long: start a worker with
   \`${cli} api add --repo <path> --title "<short>" --prompt-file -\` and a complete brief. Never edit a repository
   from here. The worker reports back with a bare \`${cli} api send\`; pass the result on where the request came from.
@@ -202,7 +207,12 @@ a patrol or an inspection, in any language.
 `
 }
 
+const CLAUDE_MD = "@AGENTS.md\n@SOUL.md\n"
+
 export function refreshBotRules(bot: Pick<BotRecord, "id" | "name" | "off">, cli: string, homeDir?: string): void {
+  const claude = join(botHome(bot.id, homeDir), "CLAUDE.md")
+  if (existsSync(claude) && readFileSync(claude, "utf8") === "@AGENTS.md\n")
+    writeFileSync(claude, CLAUDE_MD, { mode: 0o600 })
   const path = join(botHome(bot.id, homeDir), "AGENTS.md")
   const next = agentsMd(bot.name, cli, bot.off)
   const old = existsSync(path) ? readFileSync(path, "utf8") : null
@@ -346,7 +356,7 @@ export function createBot(input: CreateBotInput, homeDir?: string): BotRecord {
   const dir = botHome(id, homeDir)
   mkdirSync(join(dir, "memory"), { recursive: true, mode: 0o700 })
   writeNew(join(dir, "AGENTS.md"), agentsMd(name, input.cli ?? "rove"))
-  writeNew(join(dir, "CLAUDE.md"), "@AGENTS.md\n")
+  writeNew(join(dir, "CLAUDE.md"), CLAUDE_MD)
   writeNew(join(dir, "SOUL.md"), input.soul?.trim() ? `${input.soul.trim()}\n` : soulMd(name, input.prompt?.trim()))
   writeNew(join(dir, "MEMORY.md"), "")
   installBotSkill(id, homeDir, input.cli)

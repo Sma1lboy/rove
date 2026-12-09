@@ -342,6 +342,9 @@ export function openAsks(bot: TaskRow, tasks: readonly TaskRow[], gates: readonl
   return (gates ?? []).filter((gate) => gate.status === "open" && ids.has(gate.taskId))
 }
 
+export const botNeedsCount = (bot: TaskRow, tasks: readonly TaskRow[], gates: readonly GateRow[] | undefined): number =>
+  openAsks(bot, tasks, gates).length + botPanelWorkers(bot, tasks, gates).needs.length
+
 export const BOT_NEW_MS = 2600
 export const freshBots = createStore<ReadonlySet<string>>(new Set())
 const liveBot = (task: TaskRow): boolean => isBot(task) && !task.archived

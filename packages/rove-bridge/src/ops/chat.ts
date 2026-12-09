@@ -8,6 +8,7 @@ import {
   type BotLook,
   ROVE_BOT,
   botConnectorNote,
+  botFileNote,
   botLook,
   createBot,
   getBot,
@@ -336,12 +337,19 @@ export const chatOps: OpTable = {
   "bots.fileSave": {
     kind: "write",
     destructive: false,
-    wraps: "writeBotFile: replace SOUL.md or MEMORY.md of the bot whose pinned session is the task",
-    async run(args) {
+    wraps:
+      "writeBotFile + rove api send: replace SOUL.md or MEMORY.md of the bot whose pinned session is the task; a running bot is told at once, in a message the owner does not see, to read it again",
+    async run(args, { api }) {
       const body = args.text
       if (typeof body !== "string" || body.length > FILE_MAX)
         throw new BridgeError("BAD_ARGS", `text must be a string of at most ${FILE_MAX} characters`)
-      writeBotFile(botOf(args), oneOf(args, "file", BOT_FILES), body)
+      const file = oneOf(args, "file", BOT_FILES)
+      writeBotFile(botOf(args), file, body)
+      const task = taskId(args)
+      if (readHeadlessLive(headlessLivePath(task, "tab-1")))
+        await api
+          .verb("send", [flag("task-id", task), flag("tab", "tab-1"), "--plain", flag("prompt", botFileNote(file))])
+          .catch(() => {})
       return {}
     },
   },

@@ -3,7 +3,7 @@ import type { MouseEvent } from "react"
 import { memo, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef } from "react"
 import type { TaskRow, TasksPayload } from "rove-bridge/protocol"
 import { openNewBot } from "./bots-dialog.tsx"
-import { isBot, loadBotFace, openAsks, watchNewBots } from "./bots.ts"
+import { botNeedsCount, isBot, loadBotFace, watchNewBots } from "./bots.ts"
 import { useEngineIcons } from "./engine-icons.ts"
 import { t, useLocale } from "./i18n/index.ts"
 import { LaunchRows, useLaunches } from "./launches.tsx"
@@ -297,7 +297,7 @@ export const RailView = memo(function RailView({ model, narrow }: { model: AppMo
           ? mostUrgentStatus([row.task, ...row.fold.descendantIds.flatMap((id) => byId.get(id) ?? [])])
           : undefined
       }
-      asks={row.kind === "task" && isBot(row.task) ? openAsks(row.task, allTasks, payload?.gates).length : undefined}
+      asks={row.kind === "task" && isBot(row.task) ? botNeedsCount(row.task, allTasks, payload?.gates) : undefined}
       onToggleFold={handlersFor(row.id).onToggleFold}
       onClick={handlersFor(row.id).onClick}
       onWarm={row.kind === "task" && isBot(row.task) ? handlersFor(row.id).onWarm : undefined}

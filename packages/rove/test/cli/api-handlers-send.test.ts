@@ -39,6 +39,35 @@ describe("send handler", () => {
     expect(result).toMatchObject({ ok: true, taskId: "abc", started: true })
   })
 
+  it("wakes a bot whose engine exited, in its own conversation, before the message goes in; a live bot or a plain task is left alone", async () => {
+    const send = async (connector: string | undefined, engineAlive: boolean) => {
+      const revived: string[] = []
+      const client = new FakeClient({
+        "task.get": () => ({ task: taskFixture({ id: "bot", kind: "dir", ...(connector ? { connector } : {}) }) }),
+      })
+      const result = await invokeVerb("send", ["--task-id", "bot", "--plain", "--prompt", "hi"], {
+        client,
+        runtime: stubRuntime({
+          deliverPrompt: recordingDelivery({ started: false }).deliver,
+          taskTabs: async () => ({
+            tabs: [{ id: "tab-1", kind: "engine", alive: true, engineAlive } as never],
+            running: engineAlive,
+          }),
+          reviveTab: async (_c, _t, tab, _w, opts) => {
+            revived.push(`${tab}:${opts?.replaceExited}`)
+            return { revived: true, resumed: true } as never
+          },
+        }),
+      })
+      return { revived, result }
+    }
+    const dead = await send("bot", false)
+    expect(dead.revived).toEqual(["tab-1:true"])
+    expect(dead.result).toMatchObject({ delivered: true, started: true })
+    expect((await send("bot", true)).revived).toEqual([])
+    expect((await send(undefined, false)).revived).toEqual([])
+  })
+
   it("--repo opens a new session in that project's checkout and delivers there", async () => {
     const client = new FakeClient({
       "project.ensure": () => ({ repo: "/repo/x" }),

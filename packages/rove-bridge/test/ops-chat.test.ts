@@ -64,6 +64,26 @@ test("a bot's soul and memory are read and saved through its session, and no oth
   expect(getBot("alfred")?.look).toBeUndefined()
 })
 
+test("saving SOUL.md tells a running bot to read it again, and leaves a stopped bot asleep", async () => {
+  home = mkdtempSync(join(tmpdir(), "rove-chat-ops-"))
+  process.env.ROVE_HOME_DIR = home
+  createBot({ name: "Alfred" })
+  updateBot("alfred", { taskId: "T-BOT" })
+  const { api, calls } = fakeApi()
+  const save = () =>
+    chatOps["bots.fileSave"]?.run({ taskId: "T-BOT", file: "SOUL.md", text: "Say PINEAPPLE.\n" }, { api })
+  const sends = () => calls.filter((c) => "verb" in c && c.verb === "send")
+
+  await save()
+  expect(sends()).toHaveLength(0)
+
+  mkdirSync(join(home, ".rove", "headless-live"), { recursive: true })
+  writeFileSync(headlessLivePath("T-BOT", "tab-1"), JSON.stringify({ pid: process.pid, engine: "claude" }))
+  await save()
+  expect(readBotFile("alfred", "SOUL.md")).toBe("Say PINEAPPLE.\n")
+  expect(JSON.stringify(sends())).toContain("edited `SOUL.md`")
+})
+
 test("bots.create makes a bot from a name and a purpose, opens its session and greets it once", async () => {
   home = mkdtempSync(join(tmpdir(), "rove-chat-ops-"))
   process.env.ROVE_HOME_DIR = home

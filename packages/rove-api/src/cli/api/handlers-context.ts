@@ -79,7 +79,7 @@ export async function loadContext(
 async function context(ctx: VerbContext): Promise<unknown> {
   const { args, runtime } = ctx
   const { payload, unresolvableRepos } = await loadContext(daemonOf(ctx), runtime, {
-    repo: args.requireRepo("repo"),
+    repo: args.str("repo") === undefined ? null : args.requireRepo("repo"),
     limit: args.int("limit") ?? CONTEXT_TASK_LIMIT,
   })
   if (args.bool("text")) return { text: renderContext(payload) }
@@ -95,7 +95,11 @@ export const CONTEXT_VERB: VerbSpec = {
   summary:
     "The coordinator's orientation read (session start, or whenever you lack the state): one composed snapshot of a repo — every worktree task with its DERIVED group (waiting-on-you|landing|ready-for-review|working|idle|unknown, sorted by rank so the first row is what needs a person next), title, branch, live engine activity + how long, `.checkState` (Rove's own CI truth), the worker's `.report` claim; plus the unhandled attention inbox and the repo's newest field notes (the same ones injected into fresh sessions here). The group is DERIVED from report/PR/activity/liveness — it is not the declared `status`, which a crashed worker leaves lying. `--text` renders it compactly instead of as structured JSON.",
   flags: [
-    F.repo(true),
+    {
+      ...F.repo(false),
+      description:
+        "Repo root (git toplevel). Relative paths resolve against $PWD. Omitted = every workspace on this machine, without field notes (a bot's home, or any place that is not one repo).",
+    },
     {
       name: "limit",
       type: "int",

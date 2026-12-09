@@ -12,6 +12,7 @@ import {
   botAvatar,
   botFamily,
   botHidden,
+  botNeedsCount,
   botPanelWorkers,
   openAsks,
   stepWorkerHold,
@@ -149,6 +150,7 @@ test("botPanelWorkers puts running in active, errors and needs-input in Needs yo
   expect(panel.needs.map((t) => t.id)).toEqual(["W-ERROR", "W-DEAD", "W-RATE", "W-STATUS-ERR", "W-PERM-WAIT"])
   expect(panel.stopped.map((t) => t.id)).toEqual(["W-STANDING-IDLE", "W-OPEN-PR", "W-REPORTED"])
   expect(workerGlyphStatus(tasks.find((t) => t.id === "W-STATUS-ERR")!)?.kind).toBe("attention")
+  expect(botNeedsCount(bot, tasks, gates)).toBe(1 + panel.needs.length)
 })
 
 test("stepWorkerHold absorbs brief running-to-idle jitter and marks only newly arrived rows as fresh", () => {
