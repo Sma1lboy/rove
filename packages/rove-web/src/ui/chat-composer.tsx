@@ -66,7 +66,8 @@ export function SendOrStop(props: {
 }
 
 const RING_R = 7
-const RING_LEN = 2 * Math.PI * RING_R
+const WEDGE_R = 3
+const WEDGE_LEN = 2 * Math.PI * WEDGE_R
 
 export function ContextRing(props: { percent: number; label: string; onClick: () => void }) {
   const share = Math.max(0, Math.min(100, props.percent))
@@ -80,16 +81,15 @@ export function ContextRing(props: { percent: number; label: string; onClick: ()
       onClick={props.onClick}
     >
       <svg viewBox="0 0 18 18" aria-hidden="true" className="-rotate-90">
-        <circle cx="9" cy="9" r={RING_R} fill="none" stroke="currentColor" strokeWidth="2" opacity="0.25" />
+        <circle cx="9" cy="9" r={RING_R} fill="none" stroke="currentColor" strokeWidth="1.5" opacity="0.4" />
         <circle
           cx="9"
           cy="9"
-          r={RING_R}
+          r={WEDGE_R}
           fill="none"
           stroke="currentColor"
-          strokeWidth="2"
-          strokeLinecap="round"
-          strokeDasharray={`${(share / 100) * RING_LEN} ${RING_LEN}`}
+          strokeWidth={WEDGE_R * 2}
+          strokeDasharray={`${(share / 100) * WEDGE_LEN} ${WEDGE_LEN}`}
         />
       </svg>
     </button>
