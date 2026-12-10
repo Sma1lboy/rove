@@ -189,8 +189,12 @@ function createWindow(started: Started): void {
   registerBrowserRendererIpc(browserManager, () => bridge?.origin ?? lockedOrigin)
   ghosttyManager.setWindow(win, started.url)
   registerGhosttyRendererIpc(ghosttyManager, () => bridge?.origin ?? lockedOrigin)
-  win.once("ready-to-show", () => win?.show())
-  const fallback = setTimeout(() => win?.show(), 5_000)
+  const reveal = () => {
+    clearTimeout(fallback)
+    if (win && !win.isVisible()) win.show()
+  }
+  win.once("ready-to-show", reveal)
+  const fallback = setTimeout(reveal, 5_000)
   win.once("closed", () => clearTimeout(fallback))
   let ignoringMenu = false
   win.webContents.on("before-input-event", (_event, input) => {
