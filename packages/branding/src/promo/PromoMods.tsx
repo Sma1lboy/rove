@@ -1,5 +1,5 @@
 import { AbsoluteFill } from "remotion"
-import { MONO, Marked, P, SANS, Wordmark, statement } from "./promo-theme"
+import { MONO, Marked, P, SANS, StripeWordmark, statement } from "./promo-theme"
 
 const TONE = { muted: P.ink2, warning: "#8F6510", success: P.greenText, info: "#2F6FA8" } as const
 type Tone = keyof typeof TONE
@@ -218,6 +218,6 @@ export const PromoMods: React.FC = () => (
       <Board />
     </div>
 
-    <Wordmark size={30} ink={P.ink} bracket={P.accent} style={{ position: "absolute", right: 98, bottom: 44 }} />
+    <StripeWordmark height={38} color={P.ink} style={{ position: "absolute", right: 98, bottom: 44 }} />
   </AbsoluteFill>
 )

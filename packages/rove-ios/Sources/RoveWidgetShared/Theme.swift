@@ -110,6 +110,10 @@ enum Theme {
     /// `ink` for UIKit text (the composer's text view).
     static let inkUI = UIColor { UIColor(hex: $0.userInterfaceStyle == .dark ? Hex.inkDark : Hex.inkLight) }
 
+    /// The launch animation's wordmark: the logo's ink on light paper, its signal orange on dark (orange on paper
+    /// is below contrast). Its ground is `paper`, as LaunchGround in the asset catalog is for the launch screen.
+    static let launchMark = dyn(0x0E1116, 0xFF5A1F)
+
     static let radius: CGFloat = 8
     static let smallRadius: CGFloat = 6
 
