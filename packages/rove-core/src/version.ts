@@ -2,6 +2,7 @@ import { fileURLToPath } from "node:url"
 import pkg from "@sma1lboy/rove/package.json" with { type: "json" }
 import { isDev } from "./env.ts"
 import { DEFAULT_RELEASE_CHANNEL, type ReleaseChannel, channelFor } from "./release-channels.ts"
+import { type SourceBuild, sourceBuild } from "./source-build.ts"
 
 export const CURRENT_VERSION: string = pkg.version
 
@@ -60,6 +61,7 @@ export type UpdateInfo = {
   latest: string
   hasUpdate: boolean
   channel: ReleaseChannel
+  source?: SourceBuild
 }
 
 async function fetchLatestFromRegistry(packageName: string, channel: ReleaseChannel): Promise<string | null> {
@@ -167,6 +169,8 @@ export async function checkLatestVersion(
 
   const latest = await fetchLatestFromRegistry(PACKAGE_NAME, channel)
   if (!latest) return null
+  const source = sourceBuild()
+  if (source) return { current: CURRENT_VERSION, latest, hasUpdate: false, channel, source }
   let hasUpdate = isNewerSemver(latest, CURRENT_VERSION)
   const minAgeMs = (opts.minAgeHours ?? 0) * 3_600_000
   if (hasUpdate && minAgeMs > 0) {

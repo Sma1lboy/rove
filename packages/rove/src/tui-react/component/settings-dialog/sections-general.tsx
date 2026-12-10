@@ -121,7 +121,9 @@ export function GeneralSettingsSection(
         ? { text: t("update.latestUnknown"), fg: theme.textMuted }
         : checked.hasUpdate
           ? { text: t("update.available", { version: checked.latest }), fg: theme.warning }
-          : { text: t("update.upToDate"), fg: theme.success }
+          : checked.source
+            ? { text: t("update.sourceNote"), fg: theme.textMuted }
+            : { text: t("update.upToDate"), fg: theme.success }
   const editorKindRow = rowIdx("editor-kind")
   const editorCustomRow = rowIdx("editor-custom")
   const worktreeBaseRow = rowIdx("worktree-base")
