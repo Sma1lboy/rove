@@ -715,3 +715,11 @@ Run 1 (patched) exited 0, nothing past tolerance: firstFrame 416.1, boot.ready 1
 **Why no attempt.** Every count left above floor is behind an open owner call: idle/typing sidebar commits are #2897's per-second age (12-06), switch commits/paints are behind the `openTask` Enter (12-02), and the tombstone burst levers (12-08 a–c) were judged not worth a PR. The 12-03 follow-up (setState `prev => prev` updaters under `tui-react/`) finds nothing left.
 
 **Sandbox:** as 12-08 (bun 1.3.14 from npm; `git submodule update --init --depth 1 vendor/opentui`; `ELECTRON_SKIP_BINARY_DOWNLOAD=1 bun install --frozen-lockfile`; dir symlinks `/tmp/pwshim/chromium_headless_shell-{1228,1243}` → `/opt/pw-browsers/chromium_headless_shell-1243`). Note the routine prompt still says `packages/kobe*`; the packages are `packages/rove*`.
+
+## 2026-12-10 — notes, no attempt (main 7061c89)
+
+**No regression.** Two runs, both exit 1 on the idle burst only: idle commit.sidebar/root 7/7, frame 7, commit.workspace 2 then 3, stateNotify 4, stateListener 15, spawns 0 (#2897's seconds-precision sidebar age plus the tab tombstones, as 12-06 to 12-09). switch commit.root 5.8, workspace 5, sidebar 1.8, overlay 3, paintRow 1.1, spawns 0; typing at floor. Timings all slower than 12-09 including the CPU-only goldens (vt-1mb-parse 59 → 101 ms, cli-startup 22 → 35 ms) on run 1: a slower sandbox, not code; still under baseline. typing.echo 130 → 47–49 ✓ and boot.ready 2474 → 1160 ✓ are the fast sandbox; baseline not moved. 7 commits since c9bdab4 (hooks, docs, api, usage, dev-sandbox); in packages/rove/src only cli/index-commands, quota-pool-dialog and conflict-prompt, none on the measured paths. No open `perf:` issues. Tonight's history line is run 2.
+
+**Why no attempt.** Unchanged from 12-09: idle/typing sidebar commits are #2897's per-second age (12-06 owner call), switch commits/paints are behind the `openTask` Enter (12-02 owner call), and the tombstone-burst levers (12-08 a–c) were judged not worth a PR.
+
+**Sandbox:** as 12-09, plus: Playwright in `rove-harness` asks for rev 1228 while a bare `bun -e` launch from that dir asks for 1243, so both dir symlinks are needed. `bun install` failed once on the `rove-desktop` postinstall and passed on a plain re-run.
