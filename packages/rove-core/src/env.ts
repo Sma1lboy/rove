@@ -1,7 +1,7 @@
 import { preRenameConfigDir, preRenameStateDir } from "@sma1lboy/rove-daemon/daemon/pre-rename-runtime"
 
 import { createHash } from "node:crypto"
-import { statSync } from "node:fs"
+import { existsSync, renameSync, rmSync, statSync } from "node:fs"
 import { join } from "node:path"
 import { readRoveEnv } from "@sma1lboy/rove-daemon/compat-env"
 import {
@@ -67,19 +67,26 @@ export function remoteControlSocketPath(host: string, user: string, port?: numbe
   return join(roveStateDir(), "ssh", `${hash}.sock`)
 }
 
-function worktreeIncarnation(worktreePath: string): string {
-  try {
-    const dotGit = statSync(join(worktreePath, ".git"))
-    return dotGit.isFile() ? `:${dotGit.ino}:${dotGit.mtimeMs}` : ""
-  } catch {
-    return ""
-  }
+function markerHash(key: string): string {
+  return createHash("sha1").update(key).digest("hex").slice(0, 16)
 }
 
 export function worktreeInitMarkerPath(worktreePath: string): string {
-  const hash = createHash("sha1")
-    .update(worktreePath + worktreeIncarnation(worktreePath))
-    .digest("hex")
-    .slice(0, 16)
-  return join(roveStateDir(), "worktree-init", hash)
+  const dir = join(roveStateDir(), "worktree-init")
+  const marker = join(dir, markerHash(worktreePath))
+  let born: number
+  try {
+    const dotGit = statSync(join(worktreePath, ".git"))
+    if (!dotGit.isFile()) return marker
+    born = dotGit.mtimeMs
+    const legacy = join(dir, markerHash(`${worktreePath}:${dotGit.ino}:${dotGit.mtimeMs}`))
+    if (existsSync(legacy)) renameSync(legacy, marker)
+  } catch {
+    return marker
+  }
+  for (const file of [marker, `${marker}.lock`, `${marker}.env`]) {
+    const mtime = statSync(file, { throwIfNoEntry: false })?.mtimeMs
+    if (mtime !== undefined && mtime <= born) rmSync(file, { force: true })
+  }
+  return marker
 }
