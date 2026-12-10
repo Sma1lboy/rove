@@ -1,7 +1,13 @@
 import { OLD_CONVERSATION } from "@sma1lboy/rove-api/cli/api/handoff-replace.ts"
 import type { Automation } from "@sma1lboy/rove-core/automations/automation-run-core.ts"
 import { botEndpoint, setBotEndpoint } from "@sma1lboy/rove-core/bots/endpoint.ts"
-import { DEFAULT_BOT_ENGINE, botEngine, ensureBotSession, removeBot } from "@sma1lboy/rove-core/bots/session.ts"
+import {
+  DEFAULT_BOT_ENGINE,
+  botEngine,
+  ensureBotSession,
+  removeBot,
+  setBotModel,
+} from "@sma1lboy/rove-core/bots/session.ts"
 import {
   BOT_CONNECTORS,
   BOT_FILES,
@@ -187,17 +193,14 @@ export const chatOps: OpTable = {
     kind: "write",
     destructive: false,
     wraps:
-      "updateBot + ensureBotSession + sendHeadlessControl: persist the bot's model for future launches and apply it live when the headless session is running",
+      "setBotModel: persist the bot's model for future launches and apply it live when the headless session is running",
     async run(args, { api }) {
-      const task = taskId(args)
       const tab = typeof args.tabId === "string" ? tabId(args) : "tab-1"
       const model = text(args, "model", 200)
       const bot = getBot(botOf(args))
       if (!bot) return {}
-      await ensureBotSession({ request: api.rpc.bind(api) }, updateBot(bot.id, { model }))
-      const live = readHeadlessLive(headlessLivePath(task, tab))
-      if (live) sendHeadlessControl(headlessControlPath(task, tab), { op: "model", model })
-      return { model, live: live !== null }
+      const { live } = await setBotModel({ request: api.rpc.bind(api) }, bot, model, tab)
+      return { model, live }
     },
   },
 
