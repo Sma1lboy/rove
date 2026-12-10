@@ -13,7 +13,7 @@ import { useStore } from "./store.ts"
 import { closeDialog } from "./ui.ts"
 import { Button } from "./ui/button.tsx"
 import { SETTINGS_INPUT, SETTINGS_VALUE } from "./ui/settings.ts"
-import { checkForUpdate, updateState, useCatalog } from "./update-view.tsx"
+import { checkForUpdate, updateState, useCatalog, versionLabel } from "./update-view.tsx"
 
 type DaemonInfo = { daemonVersion?: string; stale?: boolean }
 
@@ -38,11 +38,13 @@ function UpdateRows({ client }: { client: BridgeClient }) {
     phase === "done" && state && info
       ? info.hasUpdate
         ? fill(u.available, info.latest)
-        : u.upToDate
+        : info.source
+          ? u.sourceNote
+          : u.upToDate
       : unknown
         ? u.latestUnknown
         : undefined
-  const tone = unknown ? "text-muted" : info?.hasUpdate ? "text-warning" : "text-success"
+  const tone = unknown || info?.source ? "text-muted" : info?.hasUpdate ? "text-warning" : "text-success"
   return (
     <>
       <Choice
@@ -79,9 +81,15 @@ function UpdateRows({ client }: { client: BridgeClient }) {
       {result && (
         <Row
           label={<span className={tone}>{result}</span>}
-          hint={info?.hasUpdate ? <code className="font-mono">rove update</code> : undefined}
+          hint={
+            info?.hasUpdate ? (
+              <code className="font-mono">rove update</code>
+            ) : info?.source && state ? (
+              `${u.current} ${versionLabel(state.current, info, u)} · ${u.latest} v${info.latest}`
+            ) : undefined
+          }
         >
-          {phase === "done" && state && info && (
+          {phase === "done" && state && info && !info.source && (
             <span className={SETTINGS_VALUE} title={`${u.latest} v${info.latest}`}>
               {`${u.current} v${state.current} · ${u.latest} v${info.latest}`}
             </span>
@@ -197,6 +205,8 @@ function BuildRow() {
 
 export function AboutSection({ client }: { client: BridgeClient }) {
   const host = useStore(client.conn).hello?.host
+  const u = useCatalog()
+  const check = useStore(updateState)
   const [daemon, setDaemon] = useState<DaemonInfo | null>(() => lastReply<DaemonInfo>(client, "daemon.info") ?? null)
   useEffect(() => {
     void requestRemembered<DaemonInfo>(client, "daemon.info").then(setDaemon, () => setDaemon(null))
@@ -210,7 +220,10 @@ export function AboutSection({ client }: { client: BridgeClient }) {
             settingId="about.daemon"
             label={t("settings.about.daemon")}
             hint={t(daemon.stale ? "settings.about.daemonStale" : "settings.about.daemonCurrent", {
-              version: daemon.daemonVersion,
+              version:
+                daemon.daemonVersion === check?.current
+                  ? versionLabel(check.current, check.info, u).slice(1)
+                  : daemon.daemonVersion,
             })}
           />
         )}

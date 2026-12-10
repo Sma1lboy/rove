@@ -50,6 +50,11 @@ export function useCatalog() {
   return useLocale() === "zh" ? upZh : upEn
 }
 
+export function versionLabel(version: string, info: UpdateInfo | null, u: { sourceBuild: string }): string {
+  const source = info?.source
+  return source ? [`v${version}`, "·", u.sourceBuild, source.commit].filter(Boolean).join(" ") : `v${version}`
+}
+
 export function checkForUpdate(client: BridgeClient, channel?: ReleaseChannel): Promise<boolean> {
   return client.request<CheckReply>("update.check", { force: true, locale: locale.get(), channel }).then(
     (reply) => {
@@ -224,7 +229,8 @@ export function UpdateView({ client }: { client: BridgeClient }) {
   const notesBody = (
     <>
       <p className={`mono ${UPDATE_VERSIONS}`}>
-        <span className="text-muted">{u.current}</span> <b>v{current}</b> <span className="text-muted">{u.latest}</span>{" "}
+        <span className="text-muted">{u.current}</span> <b>{versionLabel(current, info, u)}</b>{" "}
+        <span className="text-muted">{u.latest}</span>{" "}
         {latestUnknown ? (
           <b className="text-muted">{u.latestUnknown}</b>
         ) : checked ? (
@@ -234,7 +240,9 @@ export function UpdateView({ client }: { client: BridgeClient }) {
         )}
       </p>
       {latestUnknown && <p className="text-muted">{u.registryRetry}</p>}
-      {upToDate && <p className="text-success">{u.upToDate}</p>}
+      {upToDate && (
+        <p className={info.source ? "text-muted" : "text-success"}>{info.source ? u.sourceNote : u.upToDate}</p>
+      )}
       {status && <p className="mono text-accent">{status}</p>}
       {run && (
         <>

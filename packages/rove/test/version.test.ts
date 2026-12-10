@@ -26,6 +26,27 @@ function restoreDevEnv(): void {
   else process.env.ROVE_DEV = ORIGINAL_DEV
 }
 
+const running = vi.hoisted(() => ({ source: null as { commit: string | null } | null }))
+vi.mock("@sma1lboy/rove-core/source-build.ts", () => ({ sourceBuild: () => running.source }))
+
+describe("checkLatestVersion from a source checkout", () => {
+  beforeEach(clearDevEnv)
+  afterEach(() => {
+    running.source = null
+    vi.unstubAllGlobals()
+  })
+
+  it("never offers an update an npm install would not apply, but still reports the registry head", async () => {
+    running.source = { commit: "abc1234" }
+    vi.stubGlobal("fetch", async () => new Response(JSON.stringify({ version: "999.0.0" })))
+    await expect(checkLatestVersion({ channel: "latest" })).resolves.toMatchObject({
+      latest: "999.0.0",
+      hasUpdate: false,
+      source: { commit: "abc1234" },
+    })
+  })
+})
+
 describe("checkLatestVersion", () => {
   beforeEach(clearDevEnv)
 
@@ -436,5 +457,15 @@ describe("fetchReleaseNotesRange", () => {
       (await fetchReleaseNotesRange({ current: "0.7.10", latest: "0.7.13", locale })).map((n) => n.body)
     await expect(bodies("zh")).resolves.toEqual(["thirteen", "中文说明", "eleven"])
     await expect(bodies("en")).resolves.toEqual(["thirteen", "twelve", "eleven"])
+  })
+})
+
+describe("source checkout detection", () => {
+  it("is the unbundled .ts module, not the bundled npm one", async () => {
+    const { sourceBuild } = await vi.importActual<typeof import("@sma1lboy/rove-core/source-build.ts")>(
+      "@sma1lboy/rove-core/source-build.ts",
+    )
+    expect(sourceBuild("file:///usr/lib/node_modules/@sma1lboy/rove/dist/cli/index.js")).toBeNull()
+    expect(sourceBuild()?.commit).toMatch(/^[0-9a-f]{7,}$/)
   })
 })

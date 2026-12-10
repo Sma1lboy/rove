@@ -131,7 +131,9 @@ export function UpdatePage(props: { onClose: () => void }) {
           {t("update.current")}
         </text>
         <text fg={theme.text} attributes={TextAttributes.BOLD} wrapMode="none">
-          v{CURRENT_VERSION}
+          {info?.source
+            ? [`v${CURRENT_VERSION}`, "·", t("update.sourceBuild"), info.source.commit].filter(Boolean).join(" ")
+            : `v${CURRENT_VERSION}`}
         </text>
         <text fg={theme.textMuted} wrapMode="none">
           {t("update.latest")}
@@ -155,8 +157,8 @@ export function UpdatePage(props: { onClose: () => void }) {
 
       {upToDate ? (
         <box flexShrink={0} paddingTop={1}>
-          <text fg={theme.success} wrapMode="word">
-            {t("update.upToDate")}
+          <text fg={info?.source ? theme.textMuted : theme.success} wrapMode="word">
+            {t(info?.source ? "update.sourceNote" : "update.upToDate")}
           </text>
         </box>
       ) : null}
