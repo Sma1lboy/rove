@@ -69,29 +69,29 @@ const RING_R = 7
 const WEDGE_R = 3
 const WEDGE_LEN = 2 * Math.PI * WEDGE_R
 
-export function ContextRing(props: { percent: number; label: string; onClick: () => void }) {
+export function ContextWedge(props: { percent: number }) {
   const share = Math.max(0, Math.min(100, props.percent))
-  const tone = share >= 90 ? "text-error" : share >= 70 ? "text-warning" : "text-muted"
+  const tone = share >= 90 ? "text-error" : share >= 70 ? "text-warning" : ""
   return (
-    <button
-      type="button"
-      className={`${chatTool()} ${tone}`}
-      title={props.label}
-      aria-label={props.label}
-      onClick={props.onClick}
-    >
-      <svg viewBox="0 0 18 18" aria-hidden="true" className="-rotate-90">
-        <circle cx="9" cy="9" r={RING_R} fill="none" stroke="currentColor" strokeWidth="1.5" opacity="0.4" />
-        <circle
-          cx="9"
-          cy="9"
-          r={WEDGE_R}
-          fill="none"
-          stroke="currentColor"
-          strokeWidth={WEDGE_R * 2}
-          strokeDasharray={`${(share / 100) * WEDGE_LEN} ${WEDGE_LEN}`}
-        />
-      </svg>
+    <svg viewBox="0 0 18 18" aria-hidden="true" className={`-rotate-90 ${tone}`}>
+      <circle cx="9" cy="9" r={RING_R} fill="none" stroke="currentColor" strokeWidth="1.5" opacity="0.4" />
+      <circle
+        cx="9"
+        cy="9"
+        r={WEDGE_R}
+        fill="none"
+        stroke="currentColor"
+        strokeWidth={WEDGE_R * 2}
+        strokeDasharray={`${(share / 100) * WEDGE_LEN} ${WEDGE_LEN}`}
+      />
+    </svg>
+  )
+}
+
+export function ContextRing(props: { percent: number; label: string; onClick: () => void }) {
+  return (
+    <button type="button" className={chatTool()} title={props.label} aria-label={props.label} onClick={props.onClick}>
+      <ContextWedge percent={props.percent} />
     </button>
   )
 }

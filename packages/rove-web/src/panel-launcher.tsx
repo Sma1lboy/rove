@@ -1,5 +1,6 @@
 import { isBot } from "./bots.ts"
 import { chatSidebar, setChatMode, useChatMode } from "./chat-mode.ts"
+import { useContextPercent } from "./context-percent.ts"
 import { t, useLocale } from "./i18n/index.ts"
 import type { AppModel } from "./model.ts"
 import { LAUNCHED_KINDS } from "./panel-layout.ts"
@@ -8,6 +9,7 @@ import { launchPanel, usePanelShown, useTaskPanel } from "./panel-state.ts"
 import { ICONS } from "./panel-tabs.tsx"
 import { useChatReadable } from "./screen-chat.ts"
 import { useStore } from "./store.ts"
+import { ContextWedge } from "./ui/chat-composer.tsx"
 import { PANEL_LAUNCH, iconButton } from "./ui/panel.ts"
 
 export function PanelLauncher({ model, taskId }: { model: AppModel; taskId: string }) {
@@ -16,25 +18,33 @@ export function PanelLauncher({ model, taskId }: { model: AppModel; taskId: stri
   const shown = usePanelShown(taskId)
   const sidebar = useStore(chatSidebar)
   const readable = useChatReadable(model, taskId)
-  const bot = isBot(useStore(model.tasks)?.tasks.find((task) => task.id === taskId))
+  const task = useStore(model.tasks)?.tasks.find((row) => row.id === taskId)
+  const bot = isBot(task)
   const mode = useChatMode(taskId, bot)
+  const selection = useStore(model.selection)
+  const tabs = useStore(model.tabs)[taskId] ?? []
+  const picked = selection.taskId === taskId ? tabs.find((tab) => tab.id === selection.tabId) : undefined
+  const engineTab = (picked?.kind === "engine" ? picked : tabs.find((tab) => tab.kind === "engine"))?.id ?? null
+  const percent = useContextPercent(model, taskId, engineTab, engineTab && task?.tabStatus?.[engineTab]?.kind)
   return (
     <div className={PANEL_LAUNCH}>
       {LAUNCHED_KINDS.filter((kind) => (kind !== "chat" || readable) && (kind !== "bot" || bot)).map((kind) => {
         const inMain = kind === "chat" && !sidebar
         const on = inMain ? mode : shown && !!columnOf(panel, kind)
         const KindIcon = ICONS[kind]
+        const ring = kind === "quota" && percent !== null
+        const label = ring ? t("chatbar.context", { percent: Math.round(percent) }) : t(`panel.${kind}`)
         return (
           <button
             type="button"
             key={kind}
             className={iconButton({ on })}
-            title={t(`panel.${kind}`)}
-            aria-label={t(`panel.${kind}`)}
+            title={label}
+            aria-label={label}
             aria-pressed={on}
             onClick={() => (inMain ? setChatMode(taskId, !mode) : launchPanel(taskId, kind))}
           >
-            <KindIcon aria-hidden="true" />
+            {ring ? <ContextWedge percent={percent} /> : <KindIcon aria-hidden="true" />}
           </button>
         )
       })}
