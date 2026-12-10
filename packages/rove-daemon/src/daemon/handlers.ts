@@ -53,6 +53,7 @@ import { defaultPtyHostSocketPath } from "./paths.ts"
 import type { PromptQueue } from "./prompt-queue.ts"
 import { isForeignDaemonHome } from "./protocol-compat.ts"
 import {
+  BLOCKING_RPCS,
   CHANNEL_NAMES,
   DAEMON_PROTOCOL_VERSION,
   type DaemonError,
@@ -156,6 +157,8 @@ export function shapeDaemonError(err: unknown): DaemonError {
   }
 }
 
+const SLOW_REQUEST_MS = 2_000
+
 export async function dispatchDaemonRequest(
   registry: ReadonlyMap<DaemonRequestName, DaemonRequestHandler>,
   name: string,
@@ -164,7 +167,15 @@ export async function dispatchDaemonRequest(
 ): Promise<unknown> {
   const entry = registry.get(name as DaemonRequestName)
   if (!entry) throw new Error(`unknown daemon request: ${name}`)
-  return entry.handle(objectPayload(payload), ctx)
+  const startedAt = Date.now()
+  try {
+    return await entry.handle(objectPayload(payload), ctx)
+  } finally {
+    const tookMs = Date.now() - startedAt
+    if (tookMs >= SLOW_REQUEST_MS && !BLOCKING_RPCS.has(entry.name)) {
+      logDaemonInfo("slow-request", `${name} took ${tookMs}ms`)
+    }
+  }
 }
 
 export function createDaemonHandlerRegistry(): ReadonlyMap<DaemonRequestName, DaemonRequestHandler> {

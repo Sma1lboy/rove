@@ -1,5 +1,7 @@
 export type CommandHandler = (args: string[]) => Promise<void>
 
+const ACTIVITY_HOOK_DEADLINE_MS = 5_000
+
 export const DYNAMIC_COMMANDS = new Map<string, CommandHandler>([
   [
     "_acp-bridge",
@@ -207,8 +209,14 @@ export const DYNAMIC_COMMANDS = new Map<string, CommandHandler>([
   [
     "hook",
     async (args) => {
-      const { runHookSubcommand } = await import("@sma1lboy/rove-api/cli/hook-cmd.ts")
+      const [{ runHookSubcommand }, { isEngineActivityKind }] = await Promise.all([
+        import("@sma1lboy/rove-api/cli/hook-cmd.ts"),
+        import("@sma1lboy/rove-core/engine/hook-events.ts"),
+      ])
+      const reportsActivity = args[0] !== undefined && isEngineActivityKind(args[0])
+      if (reportsActivity) setTimeout(() => process.exit(0), ACTIVITY_HOOK_DEADLINE_MS)
       await runHookSubcommand(args)
+      if (reportsActivity) process.exit(0)
     },
   ],
 ])
