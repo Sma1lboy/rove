@@ -74,10 +74,7 @@ button{cursor:pointer}
 
 .head{display:flex;align-items:center;gap:24px;flex-wrap:wrap;padding:20px 0}
 .brand{display:flex;align-items:center;gap:10px;text-decoration:none}
-.brand .wm{font-size:var(--fs-l);font-weight:600}
-.brand .mark rect{display:none}
-.brand .mark path{fill:none;stroke:var(--accent);stroke-linecap:round;stroke-linejoin:round}
-.brand .mark .r{fill:var(--ink);stroke:none}
+.brand img{display:block;height:30px;width:auto}
 .head .spacer{flex:1 1 auto;min-width:12px}
 .head nav{display:flex;gap:24px;align-items:center;flex-wrap:wrap}
 .head nav a{color:var(--ink-2);text-decoration:none}

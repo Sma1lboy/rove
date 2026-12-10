@@ -1,6 +1,15 @@
 # Logos
 
-- `rove-icon.png`: the app icon (512×512), a bracketed capital R. Terracotta brackets (`accent`, dark value) and a paper-white R (`ink`, dark value) on the dark `paper` ground. Use it for the PWA, the favicon and app tiles. It is a flat raster, so it does not follow the theme.
+- `rove-icon.png`: the app icon (512×512), a capital R cut into eight equal horizontal bars, paper-white on ink (`#0E1116`). Use it for the PWA and app tiles. It is a flat raster, so it does not follow the theme.
 - `rove-icon-maskable.png`: the same mark with a safe-zone margin, for maskable (Android adaptive) icons.
 
-The wordmark `[ rove ]` is always live text (see Wordmark), never an image. There is no SVG master of the mark in the repository, so don't redraw one.
+The SVG masters are in `packages/branding/assets/rove-stripe/`: the striped wordmark in ink, paper and signal orange (`#FF5A1F`), the dynamic wordmark with bars trailing in from the left, and the icon in four grounds plus a solid R. The PNG icons across the repo are exported from `icon.svg` there.
+
+Where each one goes:
+
+- Striped wordmark: rove.run's header, the share card, the README banner, and the TUI welcome screen (drawn in half-block characters). Never narrower than 120 px on screen, and never orange on a paper ground.
+- Dynamic wordmark: splash screens, video intros and a site's first screen only.
+- Striped R icon: Rove Desktop, the iPhone app and the PWA.
+- Browser-tab favicons (16 and 32 px) still use the bracketed R in `packages/branding/assets/rove-logo/icon.svg`. Eight bars do not survive below 32 px.
+
+Inside the product UI the wordmark stays `[ rove ]` as live text (see Wordmark).

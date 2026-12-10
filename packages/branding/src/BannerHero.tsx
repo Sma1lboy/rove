@@ -1,7 +1,7 @@
 import { loadFont } from "@remotion/google-fonts/IBMPlexSans"
 import { AbsoluteFill, Img, staticFile } from "remotion"
 import engines from "./banner/landing-engines.json"
-import { P, Wordmark } from "./promo/promo-theme"
+import { P } from "./promo/promo-theme"
 
 const { fontFamily } = loadFont("normal", { weights: ["400", "500", "700"], subsets: ["latin"] })
 
@@ -40,7 +40,10 @@ export const BannerHero: React.FC = () => (
         />
       </div>
     </div>
-    <Wordmark size={28} ink={P.ink} bracket={P.accent} style={{ position: "absolute", left: 98, top: 52 }} />
+    <Img
+      src={staticFile("promo/rove-wordmark.svg")}
+      style={{ position: "absolute", left: 98, top: 44, width: 182, height: 45 }}
+    />
     <div
       style={{
         position: "absolute",
