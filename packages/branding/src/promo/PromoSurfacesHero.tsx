@@ -1,5 +1,5 @@
 import { AbsoluteFill, Img, staticFile } from "remotion"
-import { Marked, P, SANS, Wordmark, statement } from "./promo-theme"
+import { Marked, P, SANS, StripeWordmark, statement } from "./promo-theme"
 
 const shot = (name: string) => staticFile(`promo/surfaces-${name}.png`)
 const SCREEN = "#141413"
@@ -21,7 +21,7 @@ export const PromoSurfacesHero: React.FC = () => (
     <div style={{ position: "absolute", left: 100, top: 172, fontFamily: SANS, fontSize: 28, lineHeight: 1.3, color: P.ink2 }}>
       Your terminal, the desktop app, your phone. The same sessions, live on all of them.
     </div>
-    <Wordmark size={30} ink={P.ink} bracket={P.accent} style={{ position: "absolute", right: 98, top: 92 }} />
+    <StripeWordmark height={38} color={P.ink} style={{ position: "absolute", right: 98, top: 92 }} />
 
     <div style={{ position: "absolute", left: 380, top: 280, width: 1320, borderRadius: 12, overflow: "hidden", boxShadow: BACK }}>
       <Img src={shot("desktop")} style={{ display: "block", width: "100%" }} />

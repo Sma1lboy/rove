@@ -1,12 +1,12 @@
 import { AbsoluteFill } from "remotion"
-import { ENGINES, MONO, P, SANS, Wordmark, statement } from "./promo-theme"
+import { ENGINES, MONO, P, SANS, StripeWordmark, statement } from "./promo-theme"
 
 
 const ids = (list: readonly (readonly [string, string])[]) => list.map(([, id]) => id).join(" · ")
 
 export const PromoSocial: React.FC = () => (
   <AbsoluteFill style={{ backgroundColor: P.canvas, color: P.ink }}>
-    <Wordmark size={112} ink={P.ink} bracket={P.accent} style={{ position: "absolute", left: 76, top: 92 }} />
+    <StripeWordmark height={120} color={P.ink} style={{ position: "absolute", left: 80, top: 92 }} />
     <div style={{ position: "absolute", right: 80, top: 112, fontFamily: MONO, fontSize: 22, color: P.ink2 }}>
       rove.run
     </div>
