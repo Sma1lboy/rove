@@ -1,6 +1,6 @@
 /** @jsxImportSource @opentui/react */
 
-import { TextAttributes } from "@opentui/core"
+import { type ScrollBoxRenderable, TextAttributes } from "@opentui/core"
 import { formatChord } from "@sma1lboy/rove-client/keys/chord-glyphs.ts"
 import { legendCap } from "@sma1lboy/rove-client/keys/help-groups.ts"
 import { findBinding } from "@sma1lboy/rove-client/keys/keybindings.ts"
@@ -10,10 +10,11 @@ import { engineDisplayName } from "@sma1lboy/rove-core/engine/interactive-comman
 import { displayWidth, padEndCells } from "@sma1lboy/rove-core/lib/display-width.ts"
 import type { VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
 import type { ReactNode } from "react"
-import { useEffect, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { humanOnlyFix, noEngineFix } from "../../cli/doctor-fix"
 import { DoctorSuggestions } from "../component/doctor-suggestions"
 import type { QuickTaskResult } from "../component/quick-task-composer"
+import { STRIPE_WORDMARK, STRIPE_WORDMARK_WIDTH } from "../component/stripe-wordmark"
 import { useOptionalFocus } from "../context/focus"
 import { useTheme } from "../context/theme"
 import { useT } from "../i18n"
@@ -33,6 +34,8 @@ export async function probeWelcomeEnv(): Promise<WelcomeEnv> {
   const git = globalThis.Bun?.which ? globalThis.Bun.which("git") !== null : true
   return { engines: usable, signedOut, git }
 }
+
+const WORDMARK_MIN_ROWS = 34
 
 type StepLine = { cap: string; msg: "stepNew" | "stepHelp" | "stepPrefix" }
 
@@ -63,6 +66,8 @@ export function WelcomePane(props: {
   const { theme } = useTheme()
   const t = useT()
   const [env, setEnv] = useState<WelcomeEnv | null>(null)
+  const paneRef = useRef<ScrollBoxRenderable | null>(null)
+  const [roomy, setRoomy] = useState(false)
   const probe = props.probe ?? probeWelcomeEnv
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: probe once on mount.
@@ -94,8 +99,27 @@ export function WelcomePane(props: {
           : { key: "enginesMissing" as const, fg: theme.warning, list: "" }
 
   return (
-    <scrollbox flexGrow={1} contentOptions={{ alignItems: "center" }}>
+    <scrollbox
+      ref={(r: ScrollBoxRenderable | null) => {
+        paneRef.current = r
+      }}
+      flexGrow={1}
+      contentOptions={{ alignItems: "center" }}
+      onSizeChange={() => {
+        const pane = paneRef.current
+        setRoomy(pane !== null && pane.width >= STRIPE_WORDMARK_WIDTH + 4 && pane.height >= WORDMARK_MIN_ROWS)
+      }}
+    >
       <box flexDirection="column" flexShrink={0} maxWidth={72} paddingLeft={1} paddingRight={1}>
+        {roomy ? (
+          <box flexDirection="column" paddingTop={1} paddingBottom={1}>
+            {STRIPE_WORDMARK.map((row, index) => (
+              <text key={String(index)} fg={theme.text} wrapMode="none">
+                {row}
+              </text>
+            ))}
+          </box>
+        ) : null}
         <text fg={theme.primary} attributes={TextAttributes.BOLD} wrapMode="none">
           {t("workspace.welcome.title")}
         </text>

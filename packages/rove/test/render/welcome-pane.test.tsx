@@ -30,6 +30,22 @@ describe("WelcomePane", () => {
     expect(out).toContain("docs.rove.run")
   })
 
+  it("draws the striped wordmark only when the pane has room for it", async () => {
+    const render = async (size: { width: number; height: number }) => {
+      const { frame } = await renderComponent(
+        <WelcomePane probe={probeWith({ engines: ["claude"], signedOut: [], git: true })} />,
+        size,
+      )
+      await flushProbe()
+      return frame()
+    }
+    const roomy = await render({ width: 80, height: 40 })
+    expect(roomy).toContain("▀▀▀▀▀▀▀▀▀▀▘        ▀▀▀▀▀▀▀")
+    expect(roomy).toContain("Welcome to Rove")
+    expect(await render({ width: 60, height: 40 })).not.toContain("▀▀▀▀")
+    expect(await render({ width: 80, height: 24 })).not.toContain("▀▀▀▀")
+  })
+
   it("teaches the prefix chord for a new task when the sidebar is not focused", async () => {
     const env = probeWith({ engines: ["claude"], signedOut: [], git: true })
     const render = async (initial: "workspace" | "sidebar") => {

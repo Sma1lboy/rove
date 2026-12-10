@@ -3,7 +3,7 @@ owner:
   kind: repo
   id: rove
 domain: promo
-revision: 12
+revision: 13
 accepted:
   - id: bracket-chip-banner
     concept: "[ rove ] bracket chip — banner ratio, all-your-coding-agents slogan, on the stills' paper"
@@ -96,3 +96,14 @@ accepted:
     duration_seconds: 41.0
     checksum_sha256: 98998a66f2410f8d42ff8a73202d810fbcef6deab35e45d14f1aeeb76a5b1dcb
     accepted_at: "2026-09-22"
+  - id: stripe-logo
+    concept: "ROVE striped wordmark and striped-R app icon — eight equal bars, ink / paper / signal orange; the designer's source SVGs, unredrawn"
+    round: "rove-stripe-logo · adaptation sheet"
+    modality: image
+    asset_type: logo
+    path: packages/branding/assets/rove-stripe/wordmark.svg
+    source: packages/branding/assets/rove-stripe
+    mime_type: image/svg+xml
+    size: [608, 150]
+    checksum_sha256: fa593da9c844044c908483bd97b40e54010861ea7f6cf49bcd4e99bda769ca30
+    accepted_at: "2026-12-10"
