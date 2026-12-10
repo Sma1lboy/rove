@@ -11,6 +11,7 @@ import {
   pickerItems,
   pickerTrigger,
 } from "./chat-picker.ts"
+import { useContextPercent } from "./context-percent.ts"
 import { everyVisible } from "./every-visible.ts"
 import { type ModeWant, headlessLive, liveKey, modeName, modeVerdict, wantMode } from "./headless-live.ts"
 import { t } from "./i18n/index.ts"
@@ -115,24 +116,6 @@ export async function reclaimStopped(model: AppModel, taskId: string, tabId: str
     return null
   }
   return null
-}
-
-function useContextPercent(model: AppModel, taskId: string, tabId: string, cue: unknown): number | null {
-  const [percent, setPercent] = useState<number | null>(null)
-  // biome-ignore lint/correctness/useExhaustiveDependencies: `cue` is the tab's status: occupancy moves once a turn
-  useEffect(() => {
-    let live = true
-    model.client
-      .request<{ meter: { percent: number | null } | null }>("context.usage", { taskId, tabId, probe: true })
-      .then(
-        (reply) => live && setPercent(reply.meter?.percent ?? null),
-        () => {},
-      )
-    return () => {
-      live = false
-    }
-  }, [model, taskId, tabId, cue])
-  return percent
 }
 
 const MODE_ICON = {
