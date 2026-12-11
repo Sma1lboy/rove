@@ -14,7 +14,7 @@ Keys follow three patterns, scoped either Rove-wide or to the focused pane:
 | One press | `ctrl+t`, `ctrl+w` | Frequent global actions |
 | Prefix sequence | `ctrl+a` then `i` | Less frequent commands |
 
-Inside an embedded terminal, unclaimed keys pass straight to the engine. `ctrl+a` still works there; press `ctrl+q` to return focus to the sidebar.
+Inside an embedded terminal, unclaimed keys pass straight to the engine. `ctrl+a` still works there; press `ctrl+q` to return focus to the sidebar. On macOS, `cmd+backspace` there deletes to the start of the line, as in a native terminal.
 
 Tapping the prefix opens the command guide and marks on-screen buttons with their shortcuts. Switch **Settings → Keybindings → Prefix tap** to **Complete guide only** to hide those badges.
 

@@ -59,3 +59,52 @@ test("a copy the engine made in the past is not copied again when its history re
 
   expect(copied).toEqual(["just now"])
 })
+
+test("Command-Backspace in a terminal deletes to the start of the line, as a macOS terminal does", () => {
+  const g = globalThis as { document?: unknown }
+  const hadDocument = g.document !== undefined
+  if (!hadDocument) g.document = { addEventListener() {}, removeEventListener() {} }
+  const sent: string[] = []
+  let onKeyDown: (e: KeyboardEvent) => void = () => {}
+  const detach = attachGhosttyCopy({
+    el: {
+      addEventListener(type: string, fn: (e: KeyboardEvent) => void) {
+        if (type === "keydown") onKeyDown = fn
+      },
+      removeEventListener() {},
+    } as unknown as HTMLElement,
+    gterm: { on: () => ({ dispose() {} }) } as unknown as GhosttyTerminal,
+    getSelection: () => "",
+    clearSelection() {},
+    sendInput: (data) => void sent.push(data),
+    copyText: async () => true,
+    pasteImage: async () => {},
+    replaying: () => false,
+  })
+  const press = (over: Partial<KeyboardEvent>) => {
+    let prevented = false
+    onKeyDown({
+      type: "keydown",
+      key: "Backspace",
+      code: "Backspace",
+      metaKey: false,
+      ctrlKey: false,
+      altKey: false,
+      shiftKey: false,
+      preventDefault: () => {
+        prevented = true
+      },
+      stopImmediatePropagation() {},
+      ...over,
+    } as KeyboardEvent)
+    return prevented
+  }
+
+  expect(press({ metaKey: true })).toBe(true)
+  expect(press({})).toBe(false)
+  expect(press({ altKey: true })).toBe(false)
+  detach()
+  if (!hadDocument) g.document = undefined
+
+  expect(sent).toEqual(["\x15"])
+})

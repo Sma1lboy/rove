@@ -1,6 +1,6 @@
 import type { GhosttyTerminal } from "./ghostty/terminal.ts"
 import { createCopyHold } from "./term-copy.ts"
-import { SHIFT_ENTER, isCopyChord, isShiftEnter } from "./term-keys.ts"
+import { KILL_LINE, SHIFT_ENTER, isCopyChord, isKillLineChord, isShiftEnter } from "./term-keys.ts"
 
 const utf8 = new TextDecoder()
 
@@ -20,10 +20,10 @@ export function attachGhosttyCopy(o: GhosttyCopyOpts): () => void {
 
   const onKeyDown = (e: KeyboardEvent) => {
     hold.key()
-    if (isShiftEnter(e)) {
+    if (isShiftEnter(e) || isKillLineChord(e)) {
       e.preventDefault()
       e.stopImmediatePropagation()
-      o.sendInput(SHIFT_ENTER)
+      o.sendInput(isShiftEnter(e) ? SHIFT_ENTER : KILL_LINE)
       return
     }
     const ctrlV = e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey && e.key.toLowerCase() === "v"
