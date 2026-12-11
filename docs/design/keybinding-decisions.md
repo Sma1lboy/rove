@@ -26,6 +26,10 @@ Use the mod page's existing ↑, ↓, Enter and Esc keys inside the popup. Keep 
 sets the item aside. The same key restores it. This leaves `d` for handling
 one item and `D` for handling active items. Both skip gates and `D` skips Later.
 
+## PROPOSED: `cmd+backspace` and `ctrl+backspace` in a macOS terminal delete the line and the word
+
+**2026-12-11 — PROPOSED, from issue #3206 (shipped in #3347); awaits owner sign-off.** On macOS, in rove-web and Rove Desktop, `cmd+backspace` with focus in an embedded terminal sends `ctrl+u` and `ctrl+backspace` sends `ctrl+w`, as Terminal.app, iTerm2, Ghostty and Warp do, so the engine deletes back to the start of the line or the previous word. Before, every `cmd` chord was kept for the browser, and nothing reached the engine. The sidebar's `cmd+backspace` (remove session) is unchanged: it only fires with focus in the sidebar.
+
 ## PROPOSED: `p` on an engine row opens its profiles
 
 **2026-12-06 — PROPOSED, awaits owner sign-off.** In the terminal UI, Settings → Engines, `p` on an engine row opens that engine's profile list (only for engines with a config directory to isolate: Claude Code, Codex). Inside the list, `enter` on the last row adds a profile and `x` removes the one under the cursor, the same letter that resets or removes an engine one level up. `p` was unbound in Settings; `r`, `x`, `d`, `space` and `enter` on the row keep their meaning. The account list opened from the sidebar quota slot has no key yet: it opens by click only.

@@ -14,7 +14,7 @@ Keys follow three patterns, scoped either Rove-wide or to the focused pane:
 | One press | `ctrl+t`, `ctrl+w` | Frequent global actions |
 | Prefix sequence | `ctrl+a` then `i` | Less frequent commands |
 
-Inside an embedded terminal, unclaimed keys pass straight to the engine. `ctrl+a` still works there; press `ctrl+q` to return focus to the sidebar.
+Inside an embedded terminal, unclaimed keys pass straight to the engine. `ctrl+a` still works there; press `ctrl+q` to return focus to the sidebar. On macOS, `cmd+backspace` there deletes to the start of the line and `ctrl+backspace` deletes the previous word, as in a native terminal.
 
 **PROPOSED** Press the same prefix twice in a focused terminal (by default, `ctrl+a` then `ctrl+a`) to send it once to the app. An explicit prefix binding takes precedence. Other unbound second strokes dismiss the guide silently.
 
