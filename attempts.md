@@ -723,3 +723,11 @@ Run 1 (patched) exited 0, nothing past tolerance: firstFrame 416.1, boot.ready 1
 **Why no attempt.** Unchanged from 12-09: idle/typing sidebar commits are #2897's per-second age (12-06 owner call), switch commits/paints are behind the `openTask` Enter (12-02 owner call), and the tombstone-burst levers (12-08 a–c) were judged not worth a PR.
 
 **Sandbox:** as 12-09, plus: Playwright in `rove-harness` asks for rev 1228 while a bare `bun -e` launch from that dir asks for 1243, so both dir symlinks are needed. `bun install` failed once on the `rove-desktop` postinstall and passed on a plain re-run.
+
+## 2026-12-11 — notes, no attempt (main 5a091c2)
+
+**No regression.** Two runs, both exit 1. Run 1: idle commit.sidebar/root 6, frame 6 (no tombstone burst that run), boot.firstFrame 1095 (the cold first boot; run 2 read 681). Run 2: idle commit.sidebar/root 8, frame 8, commit.workspace 3, stateNotify 4, stateListener 15 (#2897's seconds-precision sidebar age plus the tab tombstones, as 12-06 to 12-10), switch paintRow/styled 3.4 with feed 0.7 (the `openTask` Enter swing, 12-02). switch commit.root 5.8–6.2, workspace 5, sidebar 1.8–2.2, overlay 3, spawns 0; typing at floor. typing.echo 130 → 45–50 ✓ and boot.ready 2474 → 1244 are the fast sandbox; baseline not moved. 5 commits since 7061c89 (update check, brand wordmark, worktree init marker); none on the measured paths. No open `perf:` issues. Tonight's history line is run 2.
+
+**Why no attempt.** Unchanged from 12-09/12-10: every count above floor is behind an open owner call (#2897 sidebar age, 12-06; `openTask` Enter, 12-02) or the tombstone-burst levers judged not worth a PR (12-08 a–c).
+
+**Sandbox:** as 12-10 (bun 1.3.14 from npm; `git submodule update --init --depth 1 vendor/opentui`; `ELECTRON_SKIP_BINARY_DOWNLOAD=1 bun install --frozen-lockfile`, first try; dir symlinks `/tmp/pwshim/chromium_headless_shell-{1228,1243}` → `/opt/pw-browsers/chromium_headless_shell-1243`).
