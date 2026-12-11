@@ -8,6 +8,10 @@ reasoning is recorded so the next agent has the context.
 The user-facing vocabulary lives in [`../KEYBINDINGS.md`](../KEYBINDINGS.md).
 `F1` renders the live keymap and is authoritative over both.
 
+## PROPOSED: `cmd+backspace` in a terminal deletes to the start of the line
+
+**2026-12-11 — PROPOSED, from issue #3206; awaits owner sign-off.** In rove-web and Rove Desktop, `cmd+backspace` with focus in an embedded terminal sends `ctrl+u` (`\x15`), as Terminal.app, iTerm2, Ghostty and Warp do, so the engine deletes back to the start of the line. Before, every `cmd` chord was kept for the browser, and nothing reached the engine. The sidebar's `cmd+backspace` (remove session) is unchanged: it only fires with focus in the sidebar.
+
 ## PROPOSED: `p` on an engine row opens its profiles
 
 **2026-12-06 — PROPOSED, awaits owner sign-off.** In the terminal UI, Settings → Engines, `p` on an engine row opens that engine's profile list (only for engines with a config directory to isolate: Claude Code, Codex). Inside the list, `enter` on the last row adds a profile and `x` removes the one under the cursor, the same letter that resets or removes an engine one level up. `p` was unbound in Settings; `r`, `x`, `d`, `space` and `enter` on the row keep their meaning. The account list opened from the sidebar quota slot has no key yet: it opens by click only.

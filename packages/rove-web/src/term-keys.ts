@@ -50,6 +50,14 @@ export function isShiftEnter(e: EnterPress): boolean {
   return !e.isComposing && e.keyCode !== 229
 }
 
+export const KILL_LINE = "\x15"
+
+export function isKillLineChord(
+  e: Pick<KeyboardEvent, "key" | "shiftKey" | "ctrlKey" | "metaKey" | "altKey">,
+): boolean {
+  return e.key === "Backspace" && e.metaKey && !e.ctrlKey && !e.altKey && !e.shiftKey
+}
+
 export function isCopyChord(e: KeyboardEvent): "interrupt-or-copy" | "copy" | null {
   if (e.type !== "keydown" || e.key.toLowerCase() !== "c" || e.altKey) return null
   if (e.metaKey || (e.ctrlKey && e.shiftKey)) return "copy"

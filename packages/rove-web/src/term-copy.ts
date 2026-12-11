@@ -1,5 +1,12 @@
 import type { Terminal } from "@xterm/xterm"
-import { SHIFT_ENTER, isBrowserReservedKey, isCopyChord, isShiftEnter } from "./term-keys.ts"
+import {
+  KILL_LINE,
+  SHIFT_ENTER,
+  isBrowserReservedKey,
+  isCopyChord,
+  isKillLineChord,
+  isShiftEnter,
+} from "./term-keys.ts"
 import { osc52Text } from "./term-osc52.ts"
 import type { createTyping } from "./term-typing.ts"
 
@@ -37,9 +44,9 @@ export function attachCopy(
   const hold = createCopyHold((text) => void copyText(text))
   term.attachCustomKeyEventHandler((e) => {
     if (e.type === "keydown") hold.key()
-    if (isShiftEnter(e)) {
+    if (isShiftEnter(e) || isKillLineChord(e)) {
       e.preventDefault()
-      if (e.type === "keydown") typing.input(SHIFT_ENTER)
+      if (e.type === "keydown") typing.input(isShiftEnter(e) ? SHIFT_ENTER : KILL_LINE)
       return false
     }
     const ctrlV =

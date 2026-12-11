@@ -26,7 +26,7 @@ import { type Notice, SCROLL_PAGE_LINES, streamKey } from "./term-contract.ts"
 import { focusedTerm, registerTerm } from "./term-control.ts"
 import { createCopyHold } from "./term-copy.ts"
 import { appendQuote, draftKey } from "./term-drafts.ts"
-import { isBrowserReservedKey, isCopyChord } from "./term-keys.ts"
+import { KILL_LINE, isBrowserReservedKey, isCopyChord, isKillLineChord } from "./term-keys.ts"
 import { TermNotice } from "./term-notice.tsx"
 import { fenceQuote } from "./term-quote.ts"
 import { confirmTerminalReset } from "./terminal-reset.tsx"
@@ -392,6 +392,12 @@ export function DesktopGhosttyTerminal(props: TerminalViewProps) {
                 return
               }
               if (chord === "copy" && e.ctrlKey) return e.preventDefault()
+              if (isKillLineChord(e)) {
+                e.preventDefault()
+                typing.current?.typed()
+                bridge?.input(surfaceId, KILL_LINE)
+                return
+              }
               if (isBrowserReservedKey(e.nativeEvent)) return
               if (typing.current?.composing() || e.nativeEvent.isComposing || e.keyCode === 229) return
               const translated = translateKeyEvent(
