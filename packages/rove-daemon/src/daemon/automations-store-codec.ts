@@ -73,6 +73,15 @@ function normalizeAutomation(value: unknown): Automation | null {
     ...(raw.notify === true ? { notify: true } : {}),
     ...(webhook ? { webhook } : {}),
     ...(nonEmptyString(raw.baseRef) ? { baseRef: raw.baseRef } : {}),
+    ...(raw.restartEngine === true ? { restartEngine: true } : {}),
+    ...(raw.failureStreak &&
+    Number.isSafeInteger(raw.failureStreak.count) &&
+    Number.isSafeInteger(raw.failureStreak.runNumber) &&
+    Number.isSafeInteger(raw.failureStreak.repeats) &&
+    typeof raw.failureStreak.reason === "string" &&
+    Number.isFinite(Date.parse(raw.failureStreak.retryAt))
+      ? { failureStreak: raw.failureStreak }
+      : {}),
     ...(raw.persistentSession === true ? { persistentSession: true } : {}),
     ...(raw.newConversation === true ? { newConversation: true } : {}),
     ...(raw.scrubEnv === true ? { scrubEnv: true } : {}),

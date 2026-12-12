@@ -279,7 +279,7 @@ export const ROUTINE_VERBS: readonly VerbSpec[] = [
         ...F.vendor(),
         type: "string",
         description:
-          "New engine vendor; empty clears it (before binding an existing target). While model/effort stay pinned, a cleared vendor is re-resolved from the repo default and stored.",
+          "New engine vendor. Switching a standing routine resets omitted model and effort pins and restarts its engine on the next run. Empty clears it (before binding an existing target). While model/effort stay pinned, a cleared vendor is re-resolved from the repo default and stored.",
       },
       { ...MODEL_FLAG, description: `${MODEL_FLAG.description} '' clears it.` },
       { ...EFFORT_FLAG, description: `${EFFORT_FLAG.description} '' clears it.` },

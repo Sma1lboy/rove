@@ -1,3 +1,4 @@
+import { syncStandingEngine } from "./automation-dispatch.ts"
 import { parseEnvAllow } from "./automation-env.ts"
 import { dispatchAutomationEvent, webhookMatchesTriggers } from "./automation-events.ts"
 import { assertRoutineBaseRef, assertRoutineRepo } from "./automation-repo-check.ts"
@@ -264,6 +265,12 @@ export const AUTOMATION_HANDLERS: readonly DaemonRequestHandler[] = [
       const automation = await ctx.automations.update(id, patch)
       if (!automation) throw new Error(`automation not found: ${id}`)
       ctx.daemon.reevaluateIdle()
+      if (automation.restartEngine && automation.sessionTaskId) {
+        const task = ctx.orch.getTask(automation.sessionTaskId)
+        if (task && !task.deletion) {
+          await syncStandingEngine(ctx.orch, automation, task, ctx.runtime.defaultTaskVendor)
+        }
+      }
       const released = current.sessionTaskId && !automation.sessionTaskId ? current.sessionTaskId : undefined
       return { automation, ...(released ? { releasedSessionTaskId: released } : {}) }
     },

@@ -6,6 +6,7 @@ import { tellDispatcherQuotaWall } from "./dispatcher-notify.ts"
 import { optionalActivityDetail, optionalString, requireString } from "./handler-validators.ts"
 import { deliveryDepsOf } from "./handlers-deliveries.ts"
 import type { DaemonHandlerContext, DaemonRequestHandler } from "./handlers.ts"
+import { normalizeLimit } from "./quota-message.ts"
 import { scheduleQuotaResume } from "./quota-resume.ts"
 
 async function markCompacted(ctx: DaemonHandlerContext, taskId: string, tabId: string | null): Promise<void> {
@@ -34,7 +35,8 @@ export const ENGINE_REPORT_HANDLER: DaemonRequestHandler = {
     const cwd = optionalString(payload, "cwd")
     const taskId = explicitId ?? (cwd ? matchTaskByCwd(ctx.orch.listTasks(), cwd) : undefined)
     if (!taskId) return {}
-    const detail = optionalActivityDetail(payload)
+    const rawDetail = optionalActivityDetail(payload)
+    const detail = kind === "turn-failed" ? normalizeLimit(rawDetail) : rawDetail
     const sessionId = optionalString(payload, "sessionId")
     const transcriptPath = optionalString(payload, "transcriptPath")
     const vendor = optionalString(payload, "engine")
@@ -61,7 +63,7 @@ export const ENGINE_REPORT_HANDLER: DaemonRequestHandler = {
       if (kind === "session-start" && tabId) ctx.rowStatus?.setAnswered(taskId, tabId)
       if (explicitId) {
         const closed = await trackDeliveryTurn(deliveryDepsOf(ctx), taskId, tabId ?? null, kind, detail)
-        if (!closed) {
+        if (!closed && failure !== "rate_limit") {
           await ctx.inbox
             .record(taskId, kind, detail, tabId ?? null)
             .catch((err) => logDaemonError("attention-inbox-record", err))
@@ -137,7 +139,15 @@ export const ENGINE_REPORT_HANDLER: DaemonRequestHandler = {
     if (failure === "rate_limit" || failure === "billing") {
       const armed =
         failure === "rate_limit"
-          ? scheduleQuotaResume(ctx.orch, ctx.runtime, ctx.quotaUsage, taskId, undefined, () => ctx.mods ?? null)
+          ? scheduleQuotaResume(
+              ctx.orch,
+              ctx.runtime,
+              ctx.quotaUsage,
+              taskId,
+              undefined,
+              () => ctx.mods ?? null,
+              detail?.note,
+            )
           : Promise.resolve()
       void armed
         .catch((err) => logDaemonError("quota-resume", err))

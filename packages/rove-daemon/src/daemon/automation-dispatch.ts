@@ -8,12 +8,13 @@ import type { RunnabilityVerdict, SkipReason, SkipVerdict } from "./runnability-
 import type { DaemonRuntimeAdapter } from "./runtime.ts"
 
 export type DispatchOrchestrator = Pick<DaemonOrchestrator, "createTask" | "openDirectoryTask" | "getTask"> &
-  Partial<Pick<DaemonOrchestrator, "listTasks">>
+  Partial<Pick<DaemonOrchestrator, "listTasks" | "setCommand" | "setVendor" | "setQuotaResume">>
 
 export type DispatchRuntime = Pick<
   DaemonRuntimeAdapter,
   "startTaskSessionWithPrompt" | "deliverPromptToLiveEngineDetailed" | "deliverPromptToLiveEngineTabDetailed"
->
+> &
+  Partial<Pick<DaemonRuntimeAdapter, "stopTaskEngineTab" | "defaultTaskVendor">>
 
 export interface DispatchRunnability {
   check(taskId: string, tabId: string | null, ignore?: readonly SkipReason[]): RunnabilityVerdict
@@ -50,6 +51,26 @@ export function resolveStandingTask(
   const task = orch.getTask(id)
   if (!task || task.deletion || !task.worktreePath) return { task: null, hadStaleLink: true }
   return { task }
+}
+
+export async function syncStandingEngine(
+  orch: DispatchOrchestrator,
+  automation: Automation,
+  task: DaemonTask,
+  defaultVendor?: string,
+) {
+  const vendor = automation.vendor ?? defaultVendor
+  if (!vendor || !orch.setCommand || !orch.setVendor) throw new Error("standing engine configuration unavailable")
+  if (
+    task.command !== vendor ||
+    task.vendor !== vendor ||
+    task.model !== automation.model ||
+    task.modelEffort !== automation.modelEffort
+  ) {
+    await orch.setCommand(task.id, vendor, vendor)
+    await orch.setVendor(task.id, vendor, automation.modelEffort ?? "", automation.model ?? "")
+  }
+  if (task.quotaResume) await orch.setQuotaResume?.(task.id, null)
 }
 
 const ALARMING_REFUSALS: Partial<Record<SkipReason, true>> = { "engine-dead": true, "engine-error": true }
@@ -212,8 +233,29 @@ export async function dispatchAutomation(
   }
 
   const task = standing.task
-  const blocked = blockedOutcome(deps.runnability?.check(task.id, null, ["engine-dead"]), { taskId: task.id })
+  const restart =
+    automation.restartEngine ||
+    (automation.vendor &&
+      (automation.vendor !== task.vendor ||
+        (task.command && task.command !== automation.vendor) ||
+        automation.model !== task.model ||
+        automation.modelEffort !== task.modelEffort))
+  const blocked = blockedOutcome(
+    deps.runnability?.check(task.id, null, restart ? ["engine-dead", "engine-error", "quota"] : ["engine-dead"]),
+    { taskId: task.id },
+  )
   if (blocked) return blocked
+  const scope = ptyScopeFor(deps.orch.listTasks?.() ?? [], task.id)
+  const rebuild = async (): Promise<DispatchOutcome> => {
+    if (deps.canDeliver?.() === false) return { status: "skipped_cancelled", taskId: task.id }
+    if (restart) await syncStandingEngine(deps.orch, automation, task, deps.runtime.defaultTaskVendor)
+    if (!deps.runtime.stopTaskEngineTab) throw new Error("engine restart unavailable")
+    await deps.runtime.stopTaskEngineTab(task.id, "tab-1", scope)
+    const full = await resolvePrompt(prompt, { taskId: task.id, tabId: null, fresh: true })
+    const outcome = await spawnWithPrompt(deps, full, task.id, "revived", { newConversation: true, envPolicy })
+    return outcome.status === "revived" ? { ...outcome, sessionTaskIdToSet: task.id } : outcome
+  }
+  if (restart) return await rebuild()
   const text = await resolvePrompt(prompt, { taskId: task.id, tabId: null, fresh: false })
   const owed = carryOwedGateAnswers(deps.gates, task.id, null, text)
   const result = await deps.runtime.deliverPromptToLiveEngineDetailed(
@@ -222,10 +264,12 @@ export async function dispatchAutomation(
       vendor: task.vendor,
       command: task.command,
       worktreePath: task.worktreePath,
-      scope: ptyScopeFor(deps.orch.listTasks?.() ?? [], task.id),
+      scope,
+      standing: true,
     },
     owed.prompt,
   )
+  if (result.outcome === "wrong-engine") return await rebuild()
   if (result.outcome === "delivered") {
     await owed.commit()
     return await liveDeliveryOutcome(deps, automation, task.id, result)

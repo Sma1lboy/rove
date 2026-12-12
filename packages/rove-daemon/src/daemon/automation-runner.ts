@@ -23,6 +23,7 @@ import type { DispatchLedger } from "./dispatch-ledger.ts"
 import type { GateLedger } from "./gate-handoff.ts"
 import { ensureRoutineCwd } from "./routine-dir.ts"
 import { routinePromptHash, sessionHoldsPrompt, withRoutineRunHeader } from "./routine-prompt.ts"
+import { recordRoutineDelivery, recordRoutineResult } from "./routine-result.ts"
 import { SHOULD_RUN_SKIP_EXIT_CODE, type SkipVerdict, parseSkipVerdict } from "./runnability-contracts.ts"
 import type { DaemonRuntimeAdapter } from "./runtime.ts"
 import { startTicker } from "./ticker.ts"
@@ -61,7 +62,7 @@ export type AutomationRuntime = Pick<
 
 export interface RunnerDeps {
   readonly store: AutomationsStore
-  readonly deliveries: Pick<DeliveriesStore, "arm" | "cancel" | "setTab">
+  readonly deliveries: Pick<DeliveriesStore, "arm" | "cancel" | "setTab"> & Partial<Pick<DeliveriesStore, "get">>
   readonly orch: AutomationOrchestrator
   readonly runtime: AutomationRuntime
   readonly link: DaemonRpcClient | (() => DaemonRpcClient)
@@ -75,6 +76,7 @@ export interface RunnerDeps {
 }
 
 export interface RunnerInbox {
+  notifyRoutinePause?(name: string, count: number, reason: string): void
   recordRoutineFailure(
     routine: { automationId: string; name: string; status: string; error?: string },
     taskId: string | null,
@@ -131,30 +133,6 @@ function emitRunEvent(
       ...(extra.error ? { error: extra.error } : {}),
     },
   })
-}
-
-async function raiseOrClearInboxEpisode(
-  deps: RunnerDeps,
-  automation: Automation,
-  status: AutomationRunStatus,
-  extra: { taskId?: string; error?: string },
-): Promise<void> {
-  const inbox = deps.inbox
-  if (!inbox) return
-  const now = deps.now ?? Date.now
-  const write = automationRunNeedsAttention(status)
-    ? inbox.recordRoutineFailure(
-        {
-          automationId: automation.id,
-          name: automation.name,
-          status,
-          ...(extra.error ? { error: extra.error } : {}),
-        },
-        extra.taskId ?? null,
-        now(),
-      )
-    : inbox.deleteRoutineEpisode?.(automation.id, "routine_failed")
-  await write?.catch((err: unknown) => logDaemonError("automation-inbox", err))
 }
 
 async function recordSkip(
@@ -244,6 +222,8 @@ export async function runAutomationOnce(
 ): Promise<AutomationRunStatus> {
   const env = args.event ? eventPrecheckEnv(args.event, args.trigger === "webhook" ? "webhook" : "event") : undefined
   const now = deps.now ?? Date.now
+  if (args.trigger !== "manual" && automation.failureStreak && now() < Date.parse(automation.failureStreak.retryAt))
+    return "skipped_blocked"
   const reserved = deps.store.reserveRun(automation.id)
   const record = async (
     status: AutomationRunStatus,
@@ -259,7 +239,7 @@ export async function runAutomationOnce(
       response?: AutomationRunResponse
     } = {},
   ): Promise<AutomationRunStatus> => {
-    await deps.store.recordRun(
+    const run = await deps.store.recordRun(
       {
         automationId: automation.id,
         scheduledFor: new Date(args.scheduledFor).toISOString(),
@@ -272,7 +252,18 @@ export async function runAutomationOnce(
       reserved,
     )
     emitRunEvent(deps, automation, status, args, extra)
-    await raiseOrClearInboxEpisode(deps, automation, status, extra)
+    if (automationRunNeedsAttention(status) || status === "ran") {
+      await recordRoutineResult(
+        deps.store,
+        deps.inbox,
+        run,
+        status === "ran" ? undefined : (run.error ?? status),
+        now(),
+      )
+    } else if (run.deliveryId) {
+      const delivery = deps.deliveries.get?.(run.deliveryId)
+      if (delivery) await recordRoutineDelivery(deps.store, deps.inbox, delivery, now())
+    }
     return status
   }
 

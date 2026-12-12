@@ -5,7 +5,7 @@ import { daemonOf } from "./handler-helpers.ts"
 import { assertEngineAcceptsEffort, assertEngineAcceptsModel, taskEngine } from "./handlers-engines.ts"
 import type { VerbContext } from "./types.ts"
 
-type RoutineRow = Pick<Automation, "id" | "repo" | "vendor" | "model" | "modelEffort">
+type RoutineRow = Pick<Automation, "id" | "persistentSession" | "repo" | "vendor" | "model" | "modelEffort">
 
 const RECOVER = ["api", "engine-list"] as const
 
@@ -59,8 +59,9 @@ export async function updateEngineFields(ctx: VerbContext, id: string): Promise<
   const { automations } = await daemonOf(ctx).request<{ automations: RoutineRow[] }>("automation.list", {})
   const routine = automations.find((a) => a.id === id)
   if (!routine) return fields
-  const nextModel = hasModel ? model : routine.model
-  const nextEffort = hasEffort ? effort : routine.modelEffort
+  const switching = routine.persistentSession && hasVendor && vendor !== routine.vendor
+  const nextModel = hasModel || switching ? model : routine.model
+  const nextEffort = hasEffort || switching ? effort : routine.modelEffort
   if (!nextModel && !nextEffort) return fields
   const nextVendor = hasVendor ? vendor : routine.vendor
   const engine = await pinnedEngine(ctx, routine.repo, nextVendor, nextModel, nextEffort)

@@ -1,4 +1,9 @@
-import { engineLaunchArgv, engineResumeArgv, withPinnedSessionId } from "@sma1lboy/rove-core/engine/engine-presets.ts"
+import {
+  engineLaunchArgv,
+  engineResumeArgv,
+  sessionProtocol,
+  withPinnedSessionId,
+} from "@sma1lboy/rove-core/engine/engine-presets.ts"
 import {
   awaitEngineProcess,
   deliverToHostedKey,
@@ -20,7 +25,12 @@ import { TaskDeletingError } from "@sma1lboy/rove-core/orchestrator/errors.ts"
 import { taskCwd } from "@sma1lboy/rove-core/orchestrator/task-tree.ts"
 import { type GatewayEndpointEnv, fetchHeadlessGatewayEnv } from "@sma1lboy/rove-core/state/provider-gateway.ts"
 import type { PromptDeliveryIntent } from "@sma1lboy/rove-core/state/repo-init.ts"
-import { markCliTabSession, publishCliTabSnapshot, readDaemonTabs } from "@sma1lboy/rove-core/tabs/tab-snapshot.ts"
+import {
+  applyTabOps,
+  markCliTabSession,
+  publishCliTabSnapshot,
+  readDaemonTabs,
+} from "@sma1lboy/rove-core/tabs/tab-snapshot.ts"
 import type { VendorId } from "@sma1lboy/rove-core/types/task.ts"
 import type { DaemonRpcClient } from "@sma1lboy/rove-daemon/client/rpc"
 import type { AutomationEnvPolicy } from "@sma1lboy/rove-daemon/daemon/automation-env"
@@ -98,6 +108,11 @@ export async function startTaskSessionWithPromptAdapter(
     model: task.model,
   })
   const row = (await readDaemonTabs(link, taskId).catch(() => undefined))?.tabs.find((tab) => tab.id === "tab-1")
+  if (options.newConversation && task.routine && row?.kind === "engine") {
+    await applyTabOps(link, taskId, [
+      { op: "patch", id: "tab-1", unset: ["sessionId", "vendor", "engineCommand", "liveVendor", "forkFrom"] },
+    ])
+  }
   const held = row?.kind === "engine" && row.spawned && row.sessionId ? row.sessionId : null
   const resumeArgv = held && !options.newConversation ? engineResumeArgv(base, task.vendor, held) : null
   const gateway = await fetchHeadlessGatewayEnv(link)
@@ -225,6 +240,7 @@ function tabIdFromHostedKey(key: string): string {
 
 export async function deliverPromptToLiveEngineDetailedAdapter(
   task: {
+    readonly standing?: boolean
     readonly id: string
     readonly vendor?: VendorId
     readonly command?: string
@@ -233,7 +249,10 @@ export async function deliverPromptToLiveEngineDetailedAdapter(
   },
   prompt: string,
 ): Promise<
-  { outcome: "delivered"; tabId: string } | { outcome: "no-session" } | { outcome: "no-engine"; tabId: string }
+  | { outcome: "wrong-engine" }
+  | { outcome: "delivered"; tabId: string }
+  | { outcome: "no-session" }
+  | { outcome: "no-engine"; tabId: string }
 > {
   const host = await openHostedSessionHost()
   if (!host) return { outcome: "no-session" }
@@ -243,9 +262,19 @@ export async function deliverPromptToLiveEngineDetailedAdapter(
       command: task.command,
       vendor: task.vendor,
     })
-    const key = findHostedEngineKey(sessions, task.id, engineArgv[0], task.scope)
+    const key = task.standing
+      ? hostedKeyFor(task.id, "tab-1", task.scope)
+      : findHostedEngineKey(sessions, task.id, engineArgv[0], task.scope)
     if (!key) return { outcome: "no-session" }
     const presence = await enginePresence(sessions.find((s) => s.key === key)?.pid, engineArgv)
+    if (
+      task.standing &&
+      presence.kind === "engine" &&
+      presence.vendor &&
+      task.vendor &&
+      sessionProtocol(presence.vendor) !== sessionProtocol(task.vendor)
+    )
+      return { outcome: "wrong-engine" }
     if (presence.kind !== "engine") {
       return { outcome: "no-engine", tabId: tabIdFromHostedKey(key) }
     }

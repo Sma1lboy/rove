@@ -14,12 +14,14 @@ import {
   type DeliveryMissingCause,
   type DeliveryReport,
 } from "./delivery-contracts.ts"
+import { recordRoutineDelivery } from "./routine-result.ts"
 
 export interface DeliveryDeps {
   readonly deliveries: DeliveriesStore
-  readonly inbox: Pick<AttentionInboxStore, "recordReportMissing" | "deleteDeliveryEpisode">
+  readonly inbox: Pick<AttentionInboxStore, "recordReportMissing" | "deleteDeliveryEpisode"> &
+    Partial<import("./automation-runner.ts").RunnerInbox>
   readonly orch: Pick<DaemonOrchestrator, "getTask" | "setWorkerReport">
-  readonly automations: Pick<AutomationsStore, "get" | "getRun" | "settleRun">
+  readonly automations: Pick<AutomationsStore, "get" | "getRun" | "settleRun" | "recordResult">
   readonly now?: () => number
   readonly stopEngineTab?: (taskId: string, tabId: string) => Promise<void>
   readonly retireTask?: (taskId: string) => Promise<void>
@@ -33,7 +35,7 @@ export function withDeliveryReport(run: AutomationRun, deliveries: Pick<Deliveri
   const { response: _stored, ...rest } = run
   return {
     ...rest,
-    deliveryStatus: delivery.status,
+    deliveryStatus: delivery.missing?.cause === "rate-limited" ? "rate-limited" : delivery.status,
     ...(delivery.report ? { response: { text: delivery.report.summary, at: delivery.report.at } } : {}),
   }
 }
@@ -52,8 +54,11 @@ export function lastRoutineFailure(
   for (const run of runs) {
     const held = run.status === "skipped_blocked" && run.blocked?.reason === "report-missing"
     if (run.error && (FAILED_RUN.has(run.status) || held)) return { at: run.at, reason: run.error }
-    const missing = run.deliveryId ? deliveries.get(run.deliveryId)?.missing : undefined
-    if (missing) return { at: missing.at, reason: `${missing.cause}${missing.note ? `: ${missing.note}` : ""}` }
+    const delivery = run.deliveryId ? deliveries.get(run.deliveryId) : undefined
+    if (delivery?.report?.outcome === "failed") return { at: delivery.report.at, reason: delivery.report.summary }
+    const missing = delivery?.missing
+    if (missing && missing.cause !== "rate-limited")
+      return { at: missing.at, reason: `${missing.cause}${missing.note ? `: ${missing.note}` : ""}` }
   }
   return undefined
 }
@@ -98,6 +103,7 @@ export async function reportDelivery(
   const saved = await deps.deliveries.setReport(deliveryId, report)
   if (!saved) return null
   const { delivery, wasMissing } = saved
+  await recordRoutineDelivery(deps.automations, deps.inbox, delivery, (deps.now ?? Date.now)())
   if (wasMissing) {
     await deps.inbox
       .deleteDeliveryEpisode(deliveryId)
@@ -157,7 +163,7 @@ export async function trackDeliveryTurn(
     await markDeliveryMissing(deps, { taskId, tabId, cause: "session-end", scope: "started" })
   } else if (kind === "turn-failed") {
     const note = detail?.note ?? (detail?.failure ? `failure: ${detail.failure}` : undefined)
-    await markDeliveryMissing(deps, {
+    const ended = await markDeliveryMissing(deps, {
       taskId,
       tabId,
       cause:
@@ -169,6 +175,7 @@ export async function trackDeliveryTurn(
       scope: "started-or-oldest",
       ...(note ? { note } : {}),
     })
+    return ended.some((d) => d.source === "routine")
   }
   return false
 }
@@ -237,6 +244,10 @@ async function markOneMissing(
     return undefined
   })
   if (!missing) return null
+  if (missing.source === "routine" && missing.automationRunId) {
+    await recordRoutineDelivery(deps.automations, deps.inbox, missing, (deps.now ?? Date.now)())
+    return missing
+  }
   if (quiet || cause === "rate-limited") return missing
   await deps.inbox
     .recordReportMissing(

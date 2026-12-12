@@ -143,6 +143,7 @@ export function fakeCtx(orch: Record<string, unknown> = {}): {
       },
     } as unknown as NotesStore,
     automations: {
+      getRun: () => undefined,
       list: () => [],
       get: () => undefined,
       runsFor: () => [],

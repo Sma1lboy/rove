@@ -14,6 +14,7 @@ import { protocolEntry } from "@sma1lboy/rove-core/engine/registry.ts"
 import { engineEntry, engineTitleTurnHint, vendorsWithQuotaProbe } from "@sma1lboy/rove-core/engine/registry.ts"
 import { createEngineTurnDetector } from "@sma1lboy/rove-core/engine/turn-detector.ts"
 import { buildCIPromptForWorktree } from "@sma1lboy/rove-core/github/ci-prompt.ts"
+import { t } from "@sma1lboy/rove-core/i18n/index.ts"
 import { readOnlyGitProcessEnv } from "@sma1lboy/rove-core/lib/git-env.ts"
 import { spawnCapture } from "@sma1lboy/rove-core/lib/poll-scheduling.ts"
 import {
@@ -156,6 +157,7 @@ export const daemonRuntime: DaemonRuntimeAdapter = {
     const { disposeSandboxMachine } = await import("@sma1lboy/rove-core/machines/sandbox.ts")
     await disposeSandboxMachine(alias)
   },
+  routinePausedTitle: (name, count) => t("automations.pausedAfterFailures", { name, count }),
   defaultTaskVendor: DEFAULT_TASK_VENDOR,
   placeholderTaskTitle: PLACEHOLDER_TASK_TITLE,
   isTaskStatus,

@@ -137,7 +137,11 @@ export class AutomationsStore {
         ...(patch.name !== undefined ? { name: patch.name } : {}),
         ...(patch.prompt !== undefined ? { prompt: patch.prompt } : {}),
         ...targetOptions,
-        ...(repinned ? { sessionTaskId: undefined } : {}),
+        ...(repinned && targetOptions.persistentSession ? { restartEngine: true } : {}),
+        ...(!targetOptions.sessionTaskId || (repinned && !targetOptions.persistentSession)
+          ? { sessionTaskId: undefined, restartEngine: undefined }
+          : {}),
+        ...(patch.enabled && !current.enabled ? { failureStreak: undefined } : {}),
         ...(patch.enabled !== undefined ? { enabled: patch.enabled } : {}),
         ...(patch.missedRunGraceMinutes !== undefined ? { missedRunGraceMinutes: patch.missedRunGraceMinutes } : {}),
         ...(schedule ? { schedule } : { schedule: undefined, nextRunAt: undefined }),
@@ -172,7 +176,12 @@ export class AutomationsStore {
       if (index === -1) return false
       const current = this.automations[index] as Automation
       if (!samePins(current, launchedWith)) return false
-      const next: Automation = { ...current, sessionTaskId: taskId, updatedAt: new Date(this.now()).toISOString() }
+      const next: Automation = {
+        ...current,
+        restartEngine: undefined,
+        sessionTaskId: taskId,
+        updatedAt: new Date(this.now()).toISOString(),
+      }
       this.automations = this.automations.map((a, i) => (i === index ? next : a))
       await this.commit()
       return true
@@ -266,6 +275,36 @@ export class AutomationsStore {
       this.runs = this.runs.map((run, i) => (i === index ? next : run))
       await this.commit()
       return next
+    })
+  }
+
+  async recordResult(run: AutomationRun, reason?: string) {
+    return await this.enqueue(async () => {
+      const current = this.get(run.automationId)
+      if (!current) return
+      const previous = current.failureStreak
+      if (previous && (previous.runNumber > run.runNumber || (reason && previous.runNumber === run.runNumber))) return
+      if (!reason && !previous) return { automation: current, paused: false }
+      const count = (previous?.count ?? 0) + 1
+      const repeats = previous && previous.reason === reason ? previous.repeats + 1 : 1
+      const now = this.now()
+      const paused = !!reason && current.enabled && count >= 4
+      const delay = count === 1 ? 5 : count === 2 ? 15 : 60
+      const retry = Math.floor(now / 60000) * 60000 + delay * 60000
+      const failureStreak = reason
+        ? { count, repeats, reason, runNumber: run.runNumber, retryAt: new Date(retry).toISOString() }
+        : undefined
+      const next: Automation = {
+        ...current,
+        failureStreak,
+        enabled: current.enabled && !paused,
+        ...(current.schedule
+          ? { nextRunAt: new Date(nextCronAfter(current.schedule, reason ? retry - 1 : now)).toISOString() }
+          : {}),
+      }
+      this.automations = this.automations.map((a) => (a === current ? next : a))
+      await this.commit()
+      return { automation: next, paused }
     })
   }
 

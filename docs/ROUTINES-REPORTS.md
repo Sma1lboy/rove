@@ -33,3 +33,11 @@ Transient network or 5xx turn failures allow the next scheduled run to retry; ot
 ## Tell me on WeChat
 
 Pass `--notify` on create or update to forward each run's response (and runs needing attention) to the bot WeChat is connected to, with the header `[Routine <name> #<run>]`. That bot decides whether to message you. Connect WeChat first with `rove weixin login` and pick its bot ([WeChat](WEIXIN.md)).
+
+## Retries and pauses
+
+A missing routine report, failed dispatch, unavailable target, failed script or explicit `failed` report counts as a failure. The Inbox keeps one entry per routine and counts consecutive identical errors. Individual runs and deliveries keep their history. A missing routine report allows another attempt. A missing report from an armed `send` still needs a late report or dismissal.
+
+Automatic attempts wait 5, 15 and then 60 minutes, using the first scheduled tick or event at or after the retry minute. A successful script, `done` report or quiet turn restores the normal schedule. Skips leave the count alone. After four failures Rove pauses the routine and sends one error notice with the reason to attached clients. **Run now** bypasses the wait. Re-enabling the routine clears the streak.
+
+An engine usage limit appears as `rate-limited` and raises no Inbox alert. Rove uses the reset time in the engine message or its quota probe to schedule a continuation in the live session. If no reset time is available, use `rove api resume-quota --task-id <id>` once quota returns. Billing errors still require attention.

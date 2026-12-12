@@ -15,89 +15,106 @@ describe("standing routine pin updates through daemon RPC", () => {
     { name: "clear model", initial: { model: "gpt-5.5" }, patch: { model: null } },
     { name: "clear effort", initial: { effort: "low" }, patch: { effort: "" } },
     { name: "clear both", initial: { model: "gpt-5.5", effort: "low" }, patch: { model: "", effort: null } },
-    { name: "change vendor", initial: {}, patch: { vendor: "claude" } },
+    { name: "change vendor", initial: { model: "gpt-5.5", effort: "low" }, patch: { vendor: "claude" } },
     { name: "clear vendor", initial: {}, patch: { vendor: null } },
     {
       name: "change pins while switching to fresh",
       initial: {},
       patch: { model: "gpt-5.4", persistentSession: false },
     },
-  ])(
-    "$name lets go of the standing task, and the next firing builds one on the new pins",
-    async ({ initial, patch }) => {
-      const tasks: DaemonTask[] = []
-      let live = false
-      const launches: (readonly string[])[] = []
-      const h = await bootDaemonHarness({
-        orchestrator: fakeOrchestrator({
-          createTask: async (input: Partial<DaemonTask>) => {
-            const task: DaemonTask = {
-              title: "audit",
-              branch: "routine/audit",
-              status: "in_progress",
-              createdAt: new Date().toISOString(),
-              updatedAt: new Date().toISOString(),
-              ...input,
-              id: `standing-${tasks.length + 1}`,
-              repo: REPO,
-              worktreePath: REPO,
-            }
-            tasks.push(task)
-            return task
-          },
-          getTask: (id: string) => tasks.find((task) => task.id === id),
-        }),
-        server: {
-          runtime: {
-            ...daemonRuntime,
-            startTaskSessionWithPrompt: async (_link: unknown, taskId: string) => {
-              const task = tasks.find((candidate) => candidate.id === taskId)
-              if (!task) throw new Error("missing standing task")
-              launches.push(engineLaunchArgv({ vendor: task.vendor, model: task.model, effort: task.modelEffort }))
-              live = true
-              return { started: true }
-            },
-            deliverPromptToLiveEngineDetailed: async () =>
-              live ? { outcome: "delivered", tabId: "tab-1" } : { outcome: "no-session" },
-          },
+  ])("$name uses the new pins in the same standing worktree unless switching to fresh", async ({ initial, patch }) => {
+    const tasks: DaemonTask[] = []
+    let live = false
+    const launches: (readonly string[])[] = []
+    const h = await bootDaemonHarness({
+      orchestrator: fakeOrchestrator({
+        createTask: async (input: Partial<DaemonTask>) => {
+          const task: DaemonTask = {
+            title: "audit",
+            branch: "routine/audit",
+            status: "in_progress",
+            createdAt: new Date().toISOString(),
+            updatedAt: new Date().toISOString(),
+            ...input,
+            id: `standing-${tasks.length + 1}`,
+            repo: REPO,
+            worktreePath: REPO,
+          }
+          tasks.push(task)
+          return task
         },
+        setCommand: async (_id: string, command: string, vendor: string) => {
+          Object.assign(tasks[0]!, { command, vendor })
+        },
+        setVendor: async (_id: string, vendor: string, effort: string, model: string) => {
+          Object.assign(tasks[0]!, { vendor, modelEffort: effort || undefined, model: model || undefined })
+        },
+        getTask: (id: string) => tasks.find((task) => task.id === id),
+      }),
+      server: {
+        runtime: {
+          ...daemonRuntime,
+          defaultTaskVendor: "claude",
+          stopTaskEngineTab: async () => {
+            live = false
+          },
+          startTaskSessionWithPrompt: async (_link: unknown, taskId: string) => {
+            const task = tasks.find((candidate) => candidate.id === taskId)
+            if (!task) throw new Error("missing standing task")
+            launches.push(
+              engineLaunchArgv({
+                command: task.command,
+                vendor: task.vendor,
+                model: task.model,
+                effort: task.modelEffort,
+              }),
+            )
+            live = true
+            return { started: true }
+          },
+          deliverPromptToLiveEngineDetailed: async () =>
+            live ? { outcome: "delivered", tabId: "tab-1" } : { outcome: "no-session" },
+        },
+      },
+    })
+    try {
+      const c = h.client()
+      const { automation: a } = await c.request<{ automation: Automation }>("automation.create", {
+        name: "audit",
+        repo: REPO,
+        prompt: "audit",
+        schedule: "0 9 * * *",
+        enabled: false,
+        persistentSession: true,
+        vendor: "codex",
+        ...initial,
       })
-      try {
-        const c = h.client()
-        const { automation: a } = await c.request<{ automation: Automation }>("automation.create", {
-          name: "audit",
-          repo: REPO,
-          prompt: "audit",
-          schedule: "0 9 * * *",
-          enabled: false,
-          persistentSession: true,
-          vendor: "codex",
-          ...initial,
-        })
-        expect(await c.request("automation.runNow", { id: a.id })).toEqual({ status: "dispatched" })
-        const { automation: renamed } = await c.request<{ automation: Automation }>("automation.update", {
-          id: a.id,
-          name: "renamed",
-          vendor: "codex",
-          ...initial,
-        })
-        expect(renamed.sessionTaskId).toBe("standing-1")
-        const updated = await c.request<{ automation: Automation; releasedSessionTaskId?: string }>(
-          "automation.update",
-          { id: a.id, ...patch },
-        )
-        expect(updated.releasedSessionTaskId).toBe("standing-1")
-        expect(updated.automation.sessionTaskId).toBeUndefined()
-        expect(await c.request("automation.runNow", { id: a.id })).toEqual({ status: "dispatched" })
-        expect(tasks).toHaveLength(2)
-        const { vendor, model, modelEffort } = updated.automation
-        expect(launches[1]).toEqual(engineLaunchArgv({ vendor: vendor ?? "claude", model, effort: modelEffort }))
-        expect(launches[1]).not.toEqual(launches[0])
-      } finally {
-        await h.close()
-      }
-    },
-  )
+      expect(await c.request("automation.runNow", { id: a.id })).toEqual({ status: "dispatched" })
+      const { automation: renamed } = await c.request<{ automation: Automation }>("automation.update", {
+        id: a.id,
+        name: "renamed",
+        vendor: "codex",
+        ...initial,
+      })
+      expect(renamed.sessionTaskId).toBe("standing-1")
+      const updated = await c.request<{ automation: Automation; releasedSessionTaskId?: string }>("automation.update", {
+        id: a.id,
+        ...patch,
+      })
+      const { vendor, model, modelEffort, persistentSession } = updated.automation
+      expect(updated.releasedSessionTaskId).toBe(persistentSession ? undefined : "standing-1")
+      expect(updated.automation.sessionTaskId).toBe(persistentSession ? "standing-1" : undefined)
+      if (persistentSession) expect(tasks[0]).toMatchObject({ command: vendor ?? "claude", model, modelEffort })
+      expect(await c.request("automation.runNow", { id: a.id })).toEqual({
+        status: persistentSession ? "revived" : "dispatched",
+      })
+      expect(tasks).toHaveLength(persistentSession ? 1 : 2)
+      expect(launches[1]).toEqual(engineLaunchArgv({ vendor: vendor ?? "claude", model, effort: modelEffort }))
+      expect(launches[1]).not.toEqual(launches[0])
+    } finally {
+      await h.close()
+    }
+  })
 
   it("does not adopt a first-firing task whose pins were replaced while it was being created", async () => {
     const created: DaemonTask[] = []

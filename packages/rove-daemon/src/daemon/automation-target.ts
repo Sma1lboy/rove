@@ -60,12 +60,14 @@ export function assertAutomationTargetOptions(
 }
 
 export function mergeAutomationTargetOptions(automation: Automation, patch: AutomationPatch) {
+  const switching = automation.persistentSession && patch.vendor !== undefined && patch.vendor !== automation.vendor
   const persistentSession = patch.persistentSession ?? automation.persistentSession
   return {
     target: patch.target === null ? undefined : (patch.target ?? automation.target),
     vendor: patch.vendor === null ? undefined : (patch.vendor ?? automation.vendor),
-    model: patch.model === null ? undefined : (patch.model ?? automation.model),
-    modelEffort: patch.modelEffort === null ? undefined : (patch.modelEffort ?? automation.modelEffort),
+    model: patch.model === null ? undefined : (patch.model ?? (switching ? undefined : automation.model)),
+    modelEffort:
+      patch.modelEffort === null ? undefined : (patch.modelEffort ?? (switching ? undefined : automation.modelEffort)),
     baseRef: patch.baseRef === null ? undefined : (patch.baseRef ?? automation.baseRef),
     persistentSession,
     newConversation: patch.newConversation ?? (persistentSession ? automation.newConversation : undefined),

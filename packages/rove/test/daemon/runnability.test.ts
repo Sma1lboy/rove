@@ -230,9 +230,24 @@ describe("should-run", () => {
 
     describe("transient engine failure", () => {
       const noInbox = { recordReportMissing: async () => {}, deleteDeliveryEpisode: async () => {} }
-      async function failedTurn(h: Awaited<ReturnType<typeof setup>>, detail: EngineActivityDetail) {
-        const delivery = await h.deliveries.arm({ taskId: TASK_ID, tabId: TAB, source: "routine", promptHead: "tick" })
-        const deps = { deliveries: h.deliveries, inbox: noInbox, orch: {}, automations: {} } as unknown as DeliveryDeps
+      async function failedTurn(
+        h: Awaited<ReturnType<typeof setup>>,
+        detail: EngineActivityDetail,
+        source: "routine" | "send" = "routine",
+      ) {
+        const delivery = await h.deliveries.arm({
+          taskId: TASK_ID,
+          tabId: TAB,
+          source,
+          ...(source === "routine" ? { automationRunId: "r1" } : {}),
+          promptHead: "tick",
+        })
+        const deps = {
+          deliveries: h.deliveries,
+          inbox: noInbox,
+          orch: {},
+          automations: { getRun: () => undefined },
+        } as unknown as DeliveryDeps
         await trackDeliveryTurn(deps, TASK_ID, TAB, "turn-start", undefined)
         await trackDeliveryTurn(deps, TASK_ID, TAB, "turn-failed", detail)
         h.setActivity("error", detail)
@@ -247,9 +262,14 @@ describe("should-run", () => {
         expect(h.verdict(null)).toEqual({ run: true })
       })
 
-      it("any other engine failure still waits for a human", async () => {
+      it("allows a routine to retry after an engine error", async () => {
         const h = await setup()
         await failedTurn(h, { failure: "other", note: "400 invalid_request" })
+        expect(h.verdict()).toEqual({ run: true })
+      })
+      it("a failed send still waits for a human", async () => {
+        const h = await setup()
+        await failedTurn(h, { failure: "other", note: "400 invalid_request" }, "send")
         expect(h.verdict()).toMatchObject({ run: false, reason: "report-missing" })
       })
     })

@@ -76,7 +76,7 @@ export async function initDaemonStores(
     livenessAt,
     (taskId) => orch.getTask(taskId) !== undefined,
   )
-  const inbox = new AttentionInboxStore(defaultAttentionInboxPath(homeDir), bus)
+  const inbox = new AttentionInboxStore(defaultAttentionInboxPath(homeDir), bus, Date.now, runtime.routinePausedTitle)
   await inbox.init().catch((err) => logDaemonError("attention-inbox-init", err))
   const gates = new GatesStore(defaultGatesStorePath(homeDir))
   inbox.setProjection(() => gates.inboxItems())

@@ -456,7 +456,7 @@ effort pin, and env allowlist. `--scrub-env` strips common sensitive host env va
 etc.) from precheck, `--script`, and routine session launches while keeping baseline
 and operational `ROVE_*` vars; `--env-allow VAR1,VAR2` keeps exact listed vars.
 `routine-run-now` skips the precheck deliberately (asking for it IS the answer)
-and does not shift the schedule. `routine-delete` leaves already-created tasks
+and bypasses backoff. A failure can delay the next scheduled attempt. `routine-delete` leaves already-created tasks
 alone.
 
 A delivered routine prompt starts with `[ROVE ROUTINE] "<name>" run #<n> — when

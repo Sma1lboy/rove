@@ -51,6 +51,7 @@ async function harness() {
   const rows = () => inbox.snapshot().filter((item) => item.state === "report_missing")
   return {
     dir,
+    bus,
     deliveries,
     inbox,
     automations,
@@ -435,4 +436,44 @@ describe("add --require-report with a first prompt", () => {
     ).rejects.toThrow()
     expect(h.deliveries.listForTask(TASK)).toEqual([])
   })
+})
+
+it("counts missing routine turns once, backs off across restarts and pauses with one notice", async () => {
+  const h = await harness()
+  const { deps } = fakeDeps({ store: h.automations })
+  const a = await h.automations.create(automation({ schedule: "*/5 * * * *" }))
+  const notices: unknown[] = []
+  h.bus.onPublish((e) => {
+    if (e.channel === "notice.event") notices.push(e.payload)
+  })
+  for (const minutes of [0, 5, 20, 80]) {
+    const now = NOW + minutes * 60000
+    await runAutomationOnce(
+      { ...deps, now: () => now, deliveries: h.deliveries, inbox: h.inbox },
+      h.automations.get(a.id)!,
+      { trigger: "scheduled", scheduledFor: now },
+    )
+    await trackDeliveryTurn(h.deps, TASK, TAB, "turn-failed", { note: "offline" })
+    await h.automations.init()
+    expect(h.inbox.snapshot()).toHaveLength(1)
+    if (minutes === 20) {
+      const early = NOW + 40 * 60000
+      expect(
+        await runAutomationOnce({ ...deps, now: () => early }, h.automations.get(a.id)!, {
+          trigger: "scheduled",
+          scheduledFor: early,
+        }),
+      ).toBe("skipped_blocked")
+      expect(h.automations.runsFor(a.id)).toHaveLength(3)
+    }
+    if (minutes === 5) {
+      expect(h.inbox.snapshot()[0]?.detail?.routine?.name).toContain("×2")
+      expect(h.automations.get(a.id)?.nextRunAt).toBe(new Date(NOW + 20 * 60000).toISOString())
+    }
+    h.advance((minutes === 0 ? 5 : minutes === 5 ? 15 : 60) * 60000)
+  }
+  expect(h.automations.get(a.id)?.enabled).toBe(false)
+  expect(notices).toMatchObject([{ kind: "error", body: expect.stringContaining("offline") }])
+  await h.automations.update(a.id, { enabled: true })
+  expect(h.automations.get(a.id)?.failureStreak).toBeUndefined()
 })

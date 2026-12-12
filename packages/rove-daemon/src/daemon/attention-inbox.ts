@@ -113,6 +113,7 @@ export class AttentionInboxStore {
     private readonly path: string,
     private readonly bus: DaemonEventBus,
     private readonly now = () => Date.now(),
+    private readonly pausedTitle?: (name: string, count: number) => string,
   ) {}
 
   async init(): Promise<void> {
@@ -294,6 +295,16 @@ export class AttentionInboxStore {
 
   async deleteTaskBestEffort(taskId: string): Promise<void> {
     await this.deleteTask(taskId).catch((err) => logDaemonError("attention-inbox-task-delete", err))
+  }
+
+  notifyRoutinePause(name: string, count: number, reason: string) {
+    this.bus.publish("notice.event", {
+      title: this.pausedTitle?.(name, count) ?? name,
+      body: reason,
+      kind: "error",
+      at: this.now(),
+      source: "routine",
+    })
   }
 
   async recordRoutineFailure(
