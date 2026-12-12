@@ -283,3 +283,38 @@ test("compact context reports tokens without inventing a percentage for an unkno
     locale.set(prev)
   }
 })
+
+test("bot panel activity follows the selected engine in this bot only", () => {
+  const task = { id: "alfred", label: "Alfred", repo: "/bots/alfred", connector: "bot" } as TaskRow
+  const selection = createStore({ taskId: task.id, tabId: "tab-2" })
+  const tabs = ["tab-1", "tab-2"].map((id) => ({ id, kind: "engine" }))
+  const model = {
+    tasks: createStore({ tasks: [task], gates: [] }),
+    tabs: createStore({ [task.id]: tabs }),
+    selection,
+  } as unknown as AppModel
+  const previous = headlessLive.get()
+  try {
+    const live = {
+      pid: 1,
+      engine: "claude",
+      working: true,
+      mode: "default",
+      modes: ["default"],
+      text: "",
+      settled: "",
+      ask: null,
+    }
+    headlessLive.set({
+      [liveKey(task.id, "tab-1")]: { ...live, tool: "Primary activity" },
+      [liveKey(task.id, "tab-2")]: { ...live, tool: "Secondary activity" },
+    })
+    const render = () => renderToStaticMarkup(<BotPanel model={model} task={task} />)
+    expect(render()).toContain("Secondary activity")
+    expect(render()).not.toContain("Primary activity")
+    selection.set({ taskId: "other", tabId: "tab-2" })
+    expect(render()).toContain("Primary activity")
+  } finally {
+    headlessLive.set(previous)
+  }
+})

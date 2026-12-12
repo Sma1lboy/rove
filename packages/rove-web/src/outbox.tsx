@@ -1,7 +1,7 @@
 import { IconClock } from "@tabler/icons-react"
 import { useEffect } from "react"
 import { flyFromComposer } from "./bot-hello.tsx"
-import { isBot } from "./bots.ts"
+import { botTab, isBot } from "./bots.ts"
 import { BridgeRequestError } from "./bridge.ts"
 import { liveKey } from "./headless-live.ts"
 import { t } from "./i18n/index.ts"
@@ -161,7 +161,8 @@ export async function deliver(
         ...(hold ? { queue: true } : {}),
         ...(bot && waits && !hold && tab ? { followUp: true } : {}),
       })
-    const cold = (err: unknown) => err instanceof BridgeRequestError && err.code === "TAB_NOT_FOUND" && bot
+    const cold = (err: unknown) =>
+      err instanceof BridgeRequestError && err.code === "TAB_NOT_FOUND" && bot && tabId === botTab([])
     const request = ask(true).catch((err) => (cold(err) ? ask(false) : Promise.reject(err)))
     pending.set(id, request)
     const res = await request

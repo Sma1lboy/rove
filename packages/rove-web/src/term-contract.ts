@@ -25,6 +25,11 @@ export interface TermHandle {
   dispose(): void
 }
 
+export function engineTabId(tabs: readonly { id: string; kind: string }[] | undefined, picked: string | null) {
+  return (tabs?.find((tab) => tab.id === picked && tab.kind === "engine") ?? tabs?.find((tab) => tab.kind === "engine"))
+    ?.id
+}
+
 export function streamKey(taskId: string, tabId: string, leafId?: string): string {
   return leafId && leafId !== "leaf-1" ? `${taskId}::${tabId}::${leafId}` : `${taskId}::${tabId}`
 }
