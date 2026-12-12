@@ -1,6 +1,6 @@
 import type { OutcomeRecord } from "@sma1lboy/rove-core/verify/types.ts"
 import { expect, it } from "vitest"
-import { ciEvidence, judgment } from "../../../../scripts/review-feedback.ts"
+import { ciEvidence, judgment } from "../../scripts/review-feedback.ts"
 
 const row = { head: "abc", branch: "fix", findingCount: 1 } as OutcomeRecord
 const pr = {

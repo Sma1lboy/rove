@@ -46,11 +46,11 @@ export function appendOutcome(record: OutcomeRecord, ledgerPath = outcomesLedger
 }
 
 export function appendFeedback(event: ReviewFeedback, ledgerPath = outcomesLedgerPath()): void {
-  appendFileSync(ledgerPath + ".feedback", JSON.stringify(event) + "\n", { encoding: "utf8", mode: 0o600 })
+  appendFileSync(`${ledgerPath}.feedback`, `${JSON.stringify(event)}\n`, { encoding: "utf8", mode: 0o600 })
 }
 
 function readFeedback(ledgerPath: string, rows: OutcomeRecord[]) {
-  const path = ledgerPath + ".feedback"
+  const path = `${ledgerPath}.feedback`
   if (!existsSync(path)) return rows
   const events = new Map<string, ReviewFeedback[]>()
   for (const line of readFileSync(path, "utf8").split("\n")) {
@@ -60,9 +60,7 @@ function readFeedback(ledgerPath: string, rows: OutcomeRecord[]) {
       const list = events.get(event.outcomeId) ?? []
       list.push(event)
       events.set(event.outcomeId, list)
-    } catch {
-      continue
-    }
+    } catch {}
   }
   return rows.map((row) => (events.has(row.id) ? { ...row, feedback: events.get(row.id) } : row))
 }

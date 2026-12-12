@@ -1,7 +1,7 @@
 import { execFileSync } from "node:child_process"
 import { dirname } from "node:path"
-import { appendFeedback, readOutcomes } from "../packages/rove-core/src/verify/outcomes.ts"
-import type { OutcomeRecord, ReviewFeedback } from "../packages/rove-core/src/verify/types.ts"
+import { appendFeedback, readOutcomes } from "@sma1lboy/rove-core/verify/outcomes.ts"
+import type { OutcomeRecord, ReviewFeedback } from "@sma1lboy/rove-core/verify/types.ts"
 
 type Pull = {
   number: number
@@ -54,7 +54,7 @@ if (import.meta.main) {
           "--state",
           "all",
           "--limit",
-          "50",
+          "20",
           "--json",
           "number,headRefOid,commits,mergedAt,url,statusCheckRollup",
         ],
