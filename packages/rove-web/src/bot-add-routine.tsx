@@ -32,7 +32,11 @@ export function BotScheduleButton(props: Props) {
     dialog.set(<BotSchedule {...props} tabId={tabId} />)
   }
   return (
-    <Button variant="pill" className="ml-auto text-accent! touch:min-h-8 active:scale-95 motion-reduce:active:scale-none" onClick={open}>
+    <Button
+      variant="pill"
+      className="ml-auto text-accent! touch:min-h-8 active:scale-95 motion-reduce:active:scale-none"
+      onClick={open}
+    >
       {t("pages.newRoutine")}
     </Button>
   )

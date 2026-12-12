@@ -330,7 +330,7 @@ export function RoutineSchedule({
         }}
         kind="cells"
         label={auto.fieldSchedule}
-        className={RT_CRON}
+        className={alwaysShowSteps ? `${RT_CRON} not-focus:border-line!` : RT_CRON}
         onKeyDown={scheduleKeys}
       >
         {CRON_SEGMENTS.map((segment, index) => (
