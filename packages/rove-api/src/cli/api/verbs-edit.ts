@@ -378,7 +378,7 @@ export const EDIT_VERBS: readonly VerbSpec[] = [
         type: "string",
         placeholder: "ID|none",
         description:
-          "Move the task under this task (its engine, tabs, worktree and branch stay as they are), or `none` to make it top level. Refusals: PARENT_NOT_FOUND, PARENT_IS_SELF, PARENT_CYCLE, TASK_NOT_MOVABLE, REMOTE_PARENT_UNSUPPORTED.",
+          "Move the task under this task (its engine, tabs, worktree and branch stay as they are), or `none` to make it top level. Refusals: PARENT_NOT_FOUND, PARENT_IS_SELF, PARENT_CYCLE, PARENT_ARCHIVED (the parent, or its top-level ancestor, is archived: unarchive it first), TASK_NOT_MOVABLE, REMOTE_PARENT_UNSUPPORTED.",
       },
       {
         name: "project",

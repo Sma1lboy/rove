@@ -251,6 +251,7 @@ export type ReparentRefusal =
   | "PARENT_NOT_FOUND"
   | "PARENT_IS_SELF"
   | "PARENT_CYCLE"
+  | "PARENT_ARCHIVED"
   | "TASK_NOT_MOVABLE"
   | typeof REMOTE_PARENT_UNSUPPORTED_CODE
 

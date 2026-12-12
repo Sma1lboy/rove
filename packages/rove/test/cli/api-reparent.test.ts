@@ -255,6 +255,30 @@ describe("update --parent", () => {
   )
 
   it(
+    "refuses an archived parent, or a child of one, leaving every row untouched",
+    async () => {
+      const top = await makeTask({ title: "top" })
+      const shelved = await makeTask({ title: "shelved", worktreePath: "/wt/s", branch: "rove/s", archived: true })
+      const hidden = await makeTask({
+        title: "hidden",
+        worktreePath: "/wt/h",
+        branch: "rove/h",
+        parentTaskId: shelved.id as TaskId,
+      })
+      const snapshot = JSON.stringify(orch.listTasks())
+
+      for (const parent of [shelved.id, hidden.id]) {
+        await expectApiError(
+          () => invokeVerb("update", ["--task-id", top.id, "--parent", parent], { client, runtime: stubRuntime() }),
+          "PARENT_ARCHIVED",
+        )
+      }
+      expect(JSON.stringify(orch.listTasks())).toBe(snapshot)
+    },
+    DURABLE_WRITE_TIMEOUT_MS,
+  )
+
+  it(
     "moves a whole fan-out round with --group, recording a refusal per member instead of stopping",
     async () => {
       const parent = await makeTask({ title: "parent" })
