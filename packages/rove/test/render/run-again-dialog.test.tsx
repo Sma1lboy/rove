@@ -11,6 +11,7 @@ function mount(prompt: string = BRIEF): Promise<RenderHandle> & { picked: boolea
   const p = renderComponent(
     <RunAgainDialogView
       taskTitle="seed the brief"
+      target="demo · main · Claude"
       prompt={prompt}
       onConfirm={() => picked.push(true)}
       onCancel={() => picked.push(false)}
@@ -29,7 +30,26 @@ describe("RunAgainDialogView", () => {
     expect(f).toContain("seed the brief")
     expect(f).toContain("Print the third line of README.md.")
     expect(f).toContain("do not edit anything")
-    expect(f).toContain("new session")
+    expect(f).toContain("New session · new worktree · demo · main · Claude")
+  })
+
+  test("tab edits the saved brief and submits the changed text with line breaks intact", async () => {
+    const sent: string[] = []
+    const { frame, mockInput } = await renderComponent(
+      <RunAgainDialogView
+        taskTitle="original"
+        prompt={BRIEF}
+        target="demo · main · Claude"
+        onConfirm={(text) => sent.push(text)}
+        onCancel={() => {}}
+      />,
+      { providers: { dialog: true }, width: 90, height: 24 },
+    )
+    await frame()
+    act(() => mockInput.pressTab())
+    await act(async () => mockInput.typeText("Review only. "))
+    act(() => mockInput.pressEnter())
+    expect(sent).toEqual([`Review only. ${BRIEF}`])
   })
 
   test("left moves to cancel, and enter there cancels instead of creating", async () => {

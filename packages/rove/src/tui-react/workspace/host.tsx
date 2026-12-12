@@ -166,6 +166,7 @@ export function WorkspaceRoot(props: { orchestrator: RemoteOrchestrator } & Boot
   const editor = useEditorHandles({ orchestrator: orch, worktree, selectedId, focus, notifyError, activateTask })
 
   const quickFork = useQuickFork(orch, {
+    selectedId,
     selectTask: setSelectedId,
     enterTask: activateTask,
     notifyError,

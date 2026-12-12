@@ -30,7 +30,7 @@ export interface WorkspaceSelection {
   readonly selectedTask: Task | undefined
   readonly activeTaskId: string | null
   readonly selectTask: (id: string) => void
-  readonly activateTask: (id: string) => Promise<void>
+  readonly activateTask: (id: string, onActivated?: () => void) => Promise<void>
   readonly backToPreviousTask: () => boolean
 }
 
@@ -149,10 +149,10 @@ export function useWorkspaceSelection(args: {
     orch.reportUiEvent("task.opened", id)
   }
 
-  async function activateTask(id: string): Promise<void> {
+  async function activateTask(id: string, onActivated?: () => void): Promise<void> {
     const generation = ++activationGenerationRef.current
     reviveEmptiedTabs(kv, id, defaultShell())
-    await activateWorkspaceTask(
+    const activated = await activateWorkspaceTask(
       {
         getTask: (taskId) => tasksRef.current.find((task) => task.id === taskId),
         ensureWorktree: (taskId) => orch.ensureWorktree(taskId),
@@ -166,6 +166,7 @@ export function useWorkspaceSelection(args: {
       },
       id,
     )
+    if (activated && activationGenerationRef.current === generation) onActivated?.()
   }
 
   function backToPreviousTask(): boolean {

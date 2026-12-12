@@ -26,7 +26,7 @@ export interface HostSidebarMountProps {
   readonly tasks: readonly Task[]
   readonly selectedId: string | null
   readonly selectTask: (id: string) => void
-  readonly activateTask: (id: string) => void | Promise<void>
+  readonly activateTask: (id: string, onActivated?: () => void) => void | Promise<void>
   readonly daemon: Pick<
     UseDaemonStateResult,
     "engineState" | "engineTabState" | "engineLifecycle" | "taskJobs" | "rowTokens" | "worktreeChanges"
@@ -82,9 +82,9 @@ export function HostSidebarMount(props: HostSidebarMountProps) {
         props.selectTask(id)
         pages.setNav("terminal")
       }}
-      onActivate={(id) => {
+      onActivate={(id, onActivated) => {
         pages.setNav("terminal")
-        void props.activateTask(id)
+        void props.activateTask(id, onActivated)
       }}
       engineState={props.daemon.engineState}
       engineTabState={props.daemon.engineTabState}
