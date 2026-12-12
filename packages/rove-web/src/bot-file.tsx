@@ -22,12 +22,26 @@ import { Button } from "./ui/button.tsx"
 import { Chevron } from "./ui/chevron.tsx"
 import { Fold, Swap } from "./ui/motion.tsx"
 
+type Draft = { draft: string; base: string; conflict: string | null }
+const drafts = new WeakMap<AppModel, Map<string, Draft>>()
+const draftsOf = (model: AppModel): Map<string, Draft> => {
+  const files = drafts.get(model) ?? new Map<string, Draft>()
+  drafts.set(model, files)
+  return files
+}
+
 export function BotFile(props: { model: AppModel; taskId: string; name: string; text: string; busy: boolean }) {
   const { model, taskId, name } = props
+  const key = `${taskId}/${name}`
   const [saved, setSaved] = useState<string | null>(null)
-  const [draft, setDraft] = useState<string | null>(null)
-  const [base, setBase] = useState("")
-  const [conflict, setConflict] = useState<string | null>(null)
+  const [draft, setDraft] = useState<string | null>(() => draftsOf(model).get(key)?.draft ?? null)
+  const [base, setBase] = useState(() => draftsOf(model).get(key)?.base ?? "")
+  const [conflict, setConflict] = useState<string | null>(() => draftsOf(model).get(key)?.conflict ?? null)
+  useEffect(() => {
+    const files = draftsOf(model)
+    if (draft === null || (draft === base && conflict === null)) files.delete(key)
+    else files.set(key, { draft, base, conflict })
+  }, [model, key, draft, base, conflict])
   const [ask, setAsk] = useState<string | null>(null)
   useEffect(() => {
     if (props.busy) return
@@ -85,6 +99,7 @@ export function BotFile(props: { model: AppModel; taskId: string; name: string; 
         setConflict(result.conflict)
         return
       }
+      draftsOf(model).delete(key)
       setSaved(draft)
       setDraft(null)
     })
