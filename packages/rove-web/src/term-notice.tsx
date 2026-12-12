@@ -1,10 +1,9 @@
 import { useState } from "react"
-import { ContinueChatDialog } from "./continue-chat-dialog.tsx"
 import { t, useLocale } from "./i18n/index.ts"
 import { openSettings } from "./lazy-views.tsx"
 import type { AppModel } from "./model.ts"
 import type { Notice } from "./term-contract.ts"
-import { dialog, openNewSessionFor, toast } from "./ui.ts"
+import { openNewSessionFor, openNewSessionFrom, toast } from "./ui.ts"
 import { Button } from "./ui/button.tsx"
 import { termNotice } from "./ui/shell.ts"
 import { LINK } from "./ui/text.ts"
@@ -47,6 +46,8 @@ export function TermNotice(props: {
 }) {
   useLocale()
   const { notice, engineExit, model, taskId, tabId, revive } = props
+  const handoff = () =>
+    openNewSessionFrom({ handoff: { taskId, tabId: tabId ?? model.selection.get().tabId ?? "tab-1" } })
   const lostEngine = notice.kind === "none" ? engineExit : null
   const limited = notice.kind === "none" && !lostEngine && props.usageLimit === true && !revive.error
   const [resuming, setResuming] = useState(false)
@@ -89,13 +90,7 @@ export function TermNotice(props: {
       )}
       {limited && (
         <>
-          <Button
-            variant="link"
-            hit="tight"
-            onClick={() =>
-              dialog.set(<ContinueChatDialog model={model} taskId={taskId} mode="continue" sourceTabId={tabId} />)
-            }
-          >
+          <Button variant="link" hit="tight" onClick={handoff}>
             {t("menu.continueEngine")}
           </Button>
           <Button
@@ -129,13 +124,7 @@ export function TermNotice(props: {
           >
             {t("menu.newTask")}
           </button>
-          <Button
-            variant="link"
-            hit="tight"
-            onClick={() =>
-              dialog.set(<ContinueChatDialog model={model} taskId={taskId} mode="continue" sourceTabId={tabId} />)
-            }
-          >
+          <Button variant="link" hit="tight" onClick={handoff}>
             {t("menu.continueEngine")}
           </Button>
         </>

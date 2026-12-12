@@ -168,6 +168,13 @@ async function run({ size, scheme, scene }: (typeof jobs)[number]): Promise<void
         await page.getByText("payments-api", { exact: true }).first().click({ button: "right", timeout: STEP_MS })
       }
       for (const step of steps) await click(page, step)
+      if (scene.name === "handoff") {
+        const draft = page.locator("form textarea[data-field=message]")
+        await draft.waitFor({ timeout: STEP_MS })
+        await page.locator("form [data-field=engine]").click({ timeout: STEP_MS })
+        await page.getByRole("menuitemradio", { name: "Codex", exact: true }).click({ timeout: STEP_MS })
+        await page.getByRole("button", { name: "Send to Codex" }).waitFor({ timeout: STEP_MS })
+      }
       if (scene.name === "new-advanced") {
         if (size <= 390) await click(page, "New session worktree")
         await page.evaluate(() => document.fonts.ready)

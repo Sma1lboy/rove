@@ -48,6 +48,8 @@ export function composerKey(seed: NewSessionStart): string {
     seed.repo ?? "",
     seed.ungrouped ? "u" : "",
     seed.retryOf?.id ?? "",
+    seed.handoff?.taskId ?? "",
+    seed.handoff?.tabId ?? "",
     seed.baseBranch ?? "",
     seed.worktree === undefined ? "" : String(seed.worktree),
   ].join("\0")

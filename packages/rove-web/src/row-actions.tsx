@@ -2,7 +2,6 @@ import { legendCap } from "@sma1lboy/rove-client/keys/help-groups.ts"
 import type { TabRow, TaskRow } from "rove-bridge/protocol"
 import { openBotLook } from "./bot-look.tsx"
 import { isBot, isRoveBot } from "./bots.ts"
-import { ContinueChatDialog } from "./continue-chat-dialog.tsx"
 import { ChoiceDialog, ConfirmDialog, TextDialog } from "./dialogs.tsx"
 import { openChangeEngine } from "./engine-dialog.tsx"
 import { GuestShareDialog } from "./guest-share-dialog.tsx"
@@ -255,8 +254,7 @@ export function taskMenu(model: AppModel, task: TaskRow, tab: TabRow | null): Me
       label: t("menu.continueEngine"),
       section: "open",
       ...bound("chat.tab.fork"),
-      run: () =>
-        dialog.set(<ContinueChatDialog model={model} taskId={task.id} mode="continue" sourceTabId={tab?.id} />),
+      run: () => openNewSessionFrom({ handoff: { taskId: task.id, tabId: tab?.id ?? "tab-1" } }),
     })
   items.push({
     label: t("menu.newShell"),

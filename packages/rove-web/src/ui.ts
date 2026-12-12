@@ -163,7 +163,13 @@ export const sessionsRepo = keptAcrossReload<string>("rove.web.sessionsRepo", (r
   typeof raw === "string" ? raw : null,
 )
 export const activeStream = createStore<string | null>(null)
+export interface HandoffSource {
+  readonly taskId: string
+  readonly tabId: string
+}
+
 export interface NewSessionStart {
+  readonly handoff?: HandoffSource
   readonly sky?: SkyScene
   readonly repo?: string
   readonly baseBranch?: string
@@ -191,7 +197,7 @@ export const newSession = createStore<NewSessionStart | null>(loadNewSession())
 newSession.subscribe(() => {
   try {
     const start = newSession.get()
-    if (!start) return sessionStorage.removeItem(NEW_SESSION_KEY)
+    if (!start || start.handoff) return sessionStorage.removeItem(NEW_SESSION_KEY)
     const { prompt: _prompt, ...kept } = start
     sessionStorage.setItem(NEW_SESSION_KEY, JSON.stringify(kept))
   } catch {}
