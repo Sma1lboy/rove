@@ -130,6 +130,8 @@ export function answer(op: string, args: Obj = {}, now = Date.now()): Json {
   if (op === "output.read" && args.taskId === "B-ALFRED" && args.tab === "tab-2" && ops["bots.routines"])
     entry = bots.weeklyConversation
   if (op === "routine.runs" && args.id === "r-b3" && ops["bots.routines"]) entry = { runs: bots.weeklyRuns }
+  if (op === "routine.runs" && isObj(entry) && Array.isArray(entry.runs))
+    entry = { runs: entry.runs.filter((run) => isObj(run) && run.automationId === args.id) }
   if (isObj(entry) && entry.$by !== undefined) {
     const fields = Array.isArray(entry.$by) ? entry.$by : [entry.$by]
     entry = entry[fields.map((f) => String(args[String(f)] ?? "")).join(":")] ?? entry["*"] ?? {}

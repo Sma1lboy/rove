@@ -22,13 +22,16 @@ import { KICKER } from "./ui/text.ts"
 
 const SHOWN = 30
 
-type RunsByRoutine = Readonly<Record<string, readonly AutomationRun[]>>
+type RunsByRoutine = Readonly<Record<string, readonly AutomationRun[] | null>>
 
 export function useRoutineRuns(c: BridgeClient, ids: readonly string[], tick: number): RunsByRoutine {
   const key = ids.join("\0")
   const [runs, setRuns] = useState<RunsByRoutine>(() =>
     Object.fromEntries(
-      ids.map((id) => [id, lastReply<{ runs: AutomationRun[] }>(c, "routine.runs", { id })?.runs ?? []]),
+      ids.flatMap((id) => {
+        const cached = lastReply<{ runs: AutomationRun[] }>(c, "routine.runs", { id })?.runs
+        return cached ? [[id, cached]] : []
+      }),
     ),
   )
   // biome-ignore lint/correctness/useExhaustiveDependencies: `key` stands for `ids`; tick is a trigger
@@ -37,7 +40,7 @@ export function useRoutineRuns(c: BridgeClient, ids: readonly string[], tick: nu
     for (const id of ids) {
       requestRemembered<{ runs: AutomationRun[] }>(c, "routine.runs", { id })
         .then((res) => live && setRuns((prev) => ({ ...prev, [id]: res.runs })))
-        .catch(() => undefined)
+        .catch(() => live && setRuns((prev) => ({ ...prev, [id]: prev[id] ?? null })))
     }
     return () => {
       live = false
@@ -76,6 +79,7 @@ export function RunLog(props: {
   now: number
   when: (iso: string | undefined) => string
   openRun: (taskId: string, tabId?: string) => void
+  notice?: string
 }) {
   useLocale()
   const { auto } = useCopy()
@@ -97,7 +101,7 @@ export function RunLog(props: {
         />
       </div>
       {shown.length === 0 ? (
-        <p className="text-muted">{props.runs.length === 0 ? auto.noRuns : t("runLog.empty")}</p>
+        <p className="text-muted">{props.notice ?? (props.runs.length === 0 ? auto.noRuns : t("runLog.empty"))}</p>
       ) : (
         groupRuns(shown.slice(0, SHOWN)).map(({ runs }) => {
           const run = runs[0] as AutomationRun

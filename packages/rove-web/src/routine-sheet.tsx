@@ -88,7 +88,7 @@ export function RoutineSheet(props: ComponentProps<typeof RoutineDetail> & { onC
                 </PhoneFact>
               )}
               <PhoneFact label={t("pages.phone.lastRun")}>
-                {last ? `${statusText(last)} · ${when(last.at)}` : auto.noRuns}
+                {last ? `${statusText(last)} · ${when(last.at)}` : props.historyNotice ? "—" : auto.noRuns}
               </PhoneFact>
             </PhoneGroup>
 
@@ -121,7 +121,7 @@ export function RoutineSheet(props: ComponentProps<typeof RoutineDetail> & { onC
               />
               {shown.length === 0 ? (
                 <p className="m-0 px-3 font-sans text-body text-muted">
-                  {runs.length === 0 ? auto.noRuns : t("runLog.empty")}
+                  {props.historyNotice ?? (runs.length === 0 ? auto.noRuns : t("runLog.empty"))}
                 </p>
               ) : (
                 <PhoneGroup inset>
@@ -146,7 +146,9 @@ export function RoutineSheet(props: ComponentProps<typeof RoutineDetail> & { onC
 
             <PhoneGroup inset label={t("pages.phone.responses")}>
               {responded.length === 0 ? (
-                <p className={`${CARD_TEXT} font-sans text-muted`}>{t("pages.phone.noResponses")}</p>
+                <p className={`${CARD_TEXT} font-sans text-muted`}>
+                  {props.historyNotice ?? t("pages.phone.noResponses")}
+                </p>
               ) : (
                 responded.map((run) => (
                   <div key={run.id} className="flex flex-col gap-1 px-3 py-2.5">

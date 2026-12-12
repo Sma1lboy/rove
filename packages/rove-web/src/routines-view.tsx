@@ -125,7 +125,8 @@ export function RoutinesView({ model }: { model: AppModel }) {
   }, [wanted, reply, phone])
 
   const selectedRuns = useRoutineRuns(c, selected ? [selected.id] : [], tick)
-  const runs = selected ? (selectedRuns[selected.id] ?? []) : []
+  const history = selected ? selectedRuns[selected.id] : []
+  const runs = history ?? []
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: the id is the trigger
   useEffect(() => setNotice(null), [selected?.id])
@@ -337,6 +338,7 @@ export function RoutinesView({ model }: { model: AppModel }) {
   const detailProps = selected && {
     routine: selected,
     runs: runs,
+    historyNotice: history === undefined ? common.loading : history === null ? t("runLog.failed") : undefined,
     busy: busy === selected.id,
     project: repoName(selected.repo),
     engine: engineOf(selected)?.full ?? null,
