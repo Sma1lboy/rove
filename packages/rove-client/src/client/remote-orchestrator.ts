@@ -187,6 +187,10 @@ export class RemoteOrchestrator {
     this.client.on("*", (frame) => handleOrchestratorEvent(frame.name, frame.payload, this.signals))
     this.client.onLifecycle("close", () => {
       this.connectionStateAcc.set("disconnected")
+      this.engineStateAcc.set(new Map())
+      this.engineTabStateAcc.set(new Map())
+      this.engineLifecycleAcc.set(new Map())
+      this.rawAcc.machines.set(null)
       const spawnDaemon = this.role === "gui"
       logClient(
         "orch",
