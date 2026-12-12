@@ -39,6 +39,7 @@ const SCENES: readonly Scene[] = [
   },
   { name: "session-overlap", steps: ["Fix flaky refund webhook test", "Diff"], phone: ["Fix flaky refund webhook test", "Views: Terminal", "Diff"] },
   { name: "panel-diff", steps: ["Alfred", "Diff"], phone: null },
+  { name: "bot-file-draft", steps: ["Alfred", "Bot", "Edit MEMORY.md"] },
   { name: "panel-browser", steps: ["Alfred", "Browser"], phone: null },
   { name: "engine-menu", steps: ["Alfred", "Claude · Engine default"], phone: null },
   { name: "session-recap", steps: ["payments-api"], phone: ["View all sessions"] },
@@ -244,6 +245,17 @@ async function run({ size, scheme, scene }: (typeof jobs)[number]): Promise<void
         await page.getByPlaceholder("Describe a task or ask a question").fill("Review checkout", { timeout: STEP_MS })
         await click(page, "Start session")
         await page.getByRole("alert").filter({ hasText: "Engine unavailable" }).waitFor({ timeout: STEP_MS })
+      }
+      if (scene.name === "bot-file-draft") {
+        const field = page.getByRole("textbox", { name: "MEMORY.md", exact: true })
+        const draft = `${await field.inputValue({ timeout: STEP_MS })}\n- Quiet hours start at nine.`
+        await field.fill(draft, { timeout: STEP_MS })
+        if (size <= 390) await page.mouse.click(8, 8)
+        else await page.getByRole("button", { name: "Close", exact: true }).last().click({ timeout: STEP_MS })
+        await field.waitFor({ state: "detached", timeout: STEP_MS })
+        await click(page, "Bot")
+        await field.scrollIntoViewIfNeeded({ timeout: STEP_MS })
+        if (await field.inputValue({ timeout: STEP_MS }) !== draft) throw new Error("The bot file draft was lost")
       }
       if (scene.name === "session-setup") await page.getByText("Preparing the worktree…").waitFor({ timeout: STEP_MS })
     } catch {
