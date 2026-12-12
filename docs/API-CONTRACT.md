@@ -114,6 +114,7 @@ How `rove api` formats JSON responses, sets exit codes, and reports structured e
 | `PARENT_NOT_FOUND` | `--parent` id not found on this machine |
 | `PARENT_IS_SELF` | `--parent` names the task itself |
 | `PARENT_CYCLE` | `--parent` names a descendant task |
+| `PARENT_ARCHIVED` | `--parent` is archived (or its top-level ancestor is); unarchive it first |
 | `PARENT_IN_GROUP` | `update --group` parent is inside that group |
 | `TASK_NOT_MOVABLE` | Cannot reparent or move a routine session |
 | `TIER_UNAVAILABLE` | Auto-routing tier missing or engine unready |

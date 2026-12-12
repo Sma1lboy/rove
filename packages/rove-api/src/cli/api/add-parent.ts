@@ -55,7 +55,7 @@ export async function resolveAddParent(
   flags: ParentFlags,
   repo: string | undefined,
 ): Promise<SerializedTask | null> {
-  if (flags.parent) return await getParent(daemon, flags.parent)
+  if (flags.parent) return await getLivePlace(daemon, flags.parent)
   if (flags.noParent) return null
   if (!ctx.caller.cli || ctx.caller.forwarded) return requireOrNull(flags)
   const self = await verifiedSelfSession()
@@ -63,6 +63,9 @@ export async function resolveAddParent(
   const { tasks } = await daemon.request<{ tasks: SerializedTask[] }>("task.list", {}).catch(() => ({ tasks: [] }))
   const caller = tasks.find((task) => task.id === resolvePtyOwner(tasks, self.taskId, self.tabId))
   if (!caller) return requireOrNull(flags)
+  if ([caller, tasks.find((task) => task.id === lineageRootId(tasks, caller.id))].some((t) => t?.archived)) {
+    return requireOrNull(flags)
+  }
   if (flags.takesParentRepo) return caller
   const root = tasks.find((task) => task.id === lineageRootId(tasks, caller.id))
   if (!root || root.routine || isRemoteRepoKey(root.repo) || repo === undefined) return null
@@ -77,6 +80,23 @@ function requireOrNull(flags: ParentFlags): null {
     "MISSING_TARGET",
     helpStep("add"),
   )
+}
+
+async function getLivePlace(daemon: DaemonRpc, taskId: string): Promise<SerializedTask> {
+  const parent = await getParent(daemon, taskId)
+  const root = parent.parentTaskId ? await getParent(daemon, parent.parentTaskId) : parent
+  const archived = [parent, root].find((t) => t.archived)
+  if (archived) {
+    throw new ApiError(
+      `"${archived.title}" (${archived.id}) is archived, so its subtree is hidden — unarchive it or omit --parent`,
+      "PARENT_ARCHIVED",
+      {
+        hint: `rove api unarchive --task-id ${archived.id}`,
+        nextCommandArgs: ["api", "unarchive", "--task-id", archived.id],
+      },
+    )
+  }
+  return parent
 }
 
 async function getParent(daemon: DaemonRpc, taskId: string): Promise<SerializedTask> {

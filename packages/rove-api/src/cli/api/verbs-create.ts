@@ -69,7 +69,7 @@ export const CREATE_VERBS: readonly VerbSpec[] = [
         type: "string",
         placeholder: "ID",
         description:
-          "Nest the new task under this task (stored under its top-level ancestor), whatever its repo — the rules of `update --parent`. Default: the verified calling session, when the repo is its own; see the summary. PARENT_NOT_FOUND if no such task.",
+          "Nest the new task under this task (stored under its top-level ancestor), whatever its repo — the rules of `update --parent`. Default: the verified calling session, when the repo is its own; see the summary. PARENT_NOT_FOUND if no such task; PARENT_ARCHIVED if it (or its top-level ancestor) is archived — unarchive it first. The implicit caller parent is skipped, not refused, when archived.",
       },
       {
         name: "no-parent",

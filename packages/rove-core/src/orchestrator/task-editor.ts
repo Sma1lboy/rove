@@ -239,6 +239,13 @@ export class TaskEditor {
         `task ${parent.id} lives on a remote project — re-parent under it from that machine's rove`,
       )
     }
+    const archivedRoot = [parent, this.store.get(lineageRootId(tasks, parent.id))].find((t) => t?.archived)
+    if (archivedRoot) {
+      throw new ReparentRefusedError(
+        "PARENT_ARCHIVED",
+        `"${archivedRoot.title}" (${archivedRoot.id}) is archived, so its subtree is hidden — unarchive it (\`rove api unarchive --task-id ${archivedRoot.id}\`) or omit --parent`,
+      )
+    }
     if (subtreeIds(tasks, task.id).includes(parent.id)) {
       throw new ReparentRefusedError("PARENT_CYCLE", `${parent.id} is already a descendant of ${task.id}`)
     }

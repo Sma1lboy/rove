@@ -192,6 +192,29 @@ describe("add outside a verified session", () => {
   })
 })
 
+describe("add under an archived tree", () => {
+  const archivedRoot = taskFixture({ id: "root", repo: "/work/web", archived: true, title: "Old coordinator" })
+
+  it("--parent naming an archived task (or a child of one) is PARENT_ARCHIVED, with nothing created", async () => {
+    for (const parent of ["root", "kid"]) {
+      const client = createClient([archivedRoot, kid])
+      await expectApiError(() => run(client, ["--repo", "/work/web", "--parent", parent]), "PARENT_ARCHIVED")
+      expect(client.requestNames).not.toContain("task.create")
+      expect(client.requestNames).not.toContain("task.spawn")
+    }
+  })
+
+  it("the implicit caller parent is skipped, not refused, when its tree is archived", async () => {
+    await asKid()
+    const client = createClient([archivedRoot, kid])
+
+    await run(client, ["--repo", "/work/web"])
+
+    expect(client.requestNames).not.toContain("task.spawn")
+    expect(client.requests.find((r) => r.name === "task.create")?.payload).not.toHaveProperty("parentTaskId")
+  })
+})
+
 describe("add --no-worktree and --isolate-in", () => {
   it("--no-worktree shares the parent's directory instead of cutting one", async () => {
     const client = createClient()
