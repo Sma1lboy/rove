@@ -1,11 +1,14 @@
 import { IconMoodSmile } from "@tabler/icons-react"
 import { useState } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
+import { BotAvatar } from "./bot-avatar.tsx"
 import { BotPanel } from "./bot-panel.tsx"
+import { nextBotReply } from "./bot-replies.ts"
 import { t } from "./i18n/index.ts"
 import type { AppModel } from "./model.ts"
-import { BOT_SHEET } from "./ui/bot.ts"
-import { GlassButton } from "./ui/nav-button.tsx"
+import { useStore } from "./store.ts"
+import { BOT_AVATAR_ROW, BOT_SHEET } from "./ui/bot.ts"
+import { CountBadge, GlassButton } from "./ui/nav-button.tsx"
 import { Sheet } from "./ui/sheet.tsx"
 import { NARROW_VIEW_ICON } from "./ui/shell.ts"
 
@@ -13,6 +16,7 @@ export function PhoneBotButton({ model, task }: { model: AppModel; task: TaskRow
   const [open, setOpen] = useState(false)
   return (
     <>
+      <NextBotReply model={model} />
       <GlassButton size="nav" kind="bot" label={t("bots.panel")} onClick={() => setOpen(true)}>
         <IconMoodSmile className={NARROW_VIEW_ICON} aria-hidden="true" />
       </GlassButton>
@@ -26,5 +30,22 @@ export function PhoneBotButton({ model, task }: { model: AppModel; task: TaskRow
         </Sheet>
       )}
     </>
+  )
+}
+
+function NextBotReply({ model }: { model: AppModel }) {
+  const next = nextBotReply(useStore(model.tasks), useStore(model.tabs), useStore(model.selection))
+  if (!next) return null
+  const { bot, tabId, count } = next
+  return (
+    <GlassButton
+      size="nav"
+      kind="bot-reply"
+      label={t("bots.nextUnread", { name: bot.label, count })}
+      onClick={() => model.select(bot.id, tabId)}
+    >
+      <BotAvatar task={bot} className={BOT_AVATAR_ROW} />
+      <CountBadge count={count} />
+    </GlassButton>
   )
 }
