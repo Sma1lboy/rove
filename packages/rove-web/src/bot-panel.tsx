@@ -5,7 +5,16 @@ import { BotAvatar, BotPat } from "./bot-avatar.tsx"
 import { BotFile } from "./bot-file.tsx"
 import { useBotRuntime } from "./bot-model.ts"
 import { BotWorkerRow, BotWorkingSection } from "./bot-working.tsx"
-import { BOT_ROUTINE_TAG, botAction, botFaces, botPanelWorkers, botTab, loadBotFace, openAsks } from "./bots.ts"
+import {
+  BOT_ROUTINE_TAG,
+  botAction,
+  botFaces,
+  botPanelWorkers,
+  botStatusLabel,
+  botTab,
+  loadBotFace,
+  openAsks,
+} from "./bots.ts"
 import { CONN_ICON } from "./connector-icon.ts"
 import { useContextMeter } from "./context-percent.ts"
 import { ContextReading } from "./context-view.tsx"
@@ -256,7 +265,7 @@ export function BotPanel({ model, task }: { model: AppModel; task: TaskRow }) {
             <span className={BOT_STATE_LEAD}>
               <StatusGlyph status={task.rowStatus} />
             </span>
-            {t(`bots.${state}`)}
+            {botStatusLabel(task, state)}
           </div>
           {runtime.summary && (
             <div className={BOT_RUNTIME} title={runtime.title || undefined} data-bot-runtime="">

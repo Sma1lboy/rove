@@ -5,7 +5,7 @@ import { BotAvatar } from "./bot-avatar.tsx"
 import { botDetails, botDirectory } from "./bot-directory.ts"
 import { workerErrorBadge } from "./bot-working.tsx"
 import { openNewBot } from "./bots-dialog.tsx"
-import { botAction, botNeedsCount, loadBotFace } from "./bots.ts"
+import { botAction, botNeedsCount, botStatusLabel, loadBotFace } from "./bots.ts"
 import { t } from "./i18n/index.ts"
 import type { AppModel } from "./model.ts"
 import { useCopy, usePageFocus, usePageKeys } from "./pages-kit.ts"
@@ -26,7 +26,7 @@ import { TOOLBAR_HEIGHT } from "./ui/toolbar.ts"
 function BotRow({ model, task, asks }: { model: AppModel; task: TaskRow; asks: number }) {
   const action = botAction(task.rowStatus?.kind, asks)
   const error = workerErrorBadge(task)
-  const state = asks ? t("bots.asks", { count: asks }) : (error?.label ?? t(`bots.${action}`))
+  const state = botStatusLabel(task, action, asks)
   const manage = t("bots.actions", { name: task.label })
   useEffect(() => {
     if (task.archived) void loadBotFace(model, task.id)

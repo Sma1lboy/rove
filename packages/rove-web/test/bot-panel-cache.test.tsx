@@ -283,3 +283,28 @@ test("compact context reports tokens without inventing a percentage for an unkno
     locale.set(prev)
   }
 })
+
+test("the bot panel reports an interrupted engine and only promises automatic resume when scheduled", () => {
+  const previous = locale.get()
+  const model = { tasks: createStore(null) } as unknown as AppModel
+  const panel = (reason: "dead" | "rate_limited", autoResumes = false) => {
+    const task = {
+      id: "T-LIMIT",
+      label: "Yuzu",
+      repo: "/bots/yuzu",
+      rowStatus: { kind: "attention", reason, since: 1, autoResumes },
+    } as TaskRow
+    return renderToStaticMarkup(<BotPanel model={model} task={task} />)
+  }
+  try {
+    locale.set("en")
+    expect(panel("dead")).toContain("engine exited")
+    expect(panel("rate_limited")).toContain("rate limited")
+    expect(panel("rate_limited")).not.toContain("auto-resume")
+    expect(panel("rate_limited", true)).toContain("Rate limited · auto-resume")
+    locale.set("zh")
+    expect(panel("rate_limited", true)).toContain("限流，稍后自动继续")
+  } finally {
+    locale.set(previous)
+  }
+})

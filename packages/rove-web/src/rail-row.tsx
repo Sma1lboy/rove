@@ -7,7 +7,7 @@ import type { MouseEvent, ReactNode } from "react"
 import { memo } from "react"
 import type { RowStatus, TabRow, TaskRow } from "rove-bridge/protocol"
 import { BotAvatar } from "./bot-avatar.tsx"
-import { botAction, freshBots, isBot } from "./bots.ts"
+import { botAction, botStatusLabel, freshBots, isBot } from "./bots.ts"
 import { t, useLocale } from "./i18n/index.ts"
 import { CloudMark } from "./machines-view.tsx"
 import { PrChip } from "./pr-chip.tsx"
@@ -208,7 +208,7 @@ function RailRowInner(props: RailRowProps) {
     </span>
   )
   const action = botAction(status?.kind, props.asks)
-  const botState = props.asks ? t("bots.asks", { count: props.asks }) : t(`bots.${action}`)
+  const botState = bot ? botStatusLabel(task, action, props.asks, status) : ""
   const button = (
     <button
       type="button"
