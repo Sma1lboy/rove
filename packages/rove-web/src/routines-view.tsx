@@ -142,9 +142,10 @@ export function RoutinesView({ model }: { model: AppModel }) {
   const now = Date.now()
   const when = whenText(auto.when, now)
   const titleOf = (taskId: string) => payload?.tasks.find((task) => task.id === taskId)?.label ?? taskId
-  const openRun = (taskId: string) => {
+  const openRun = (taskId: string, tabId?: string) => {
+    const known = model.tabs.get()[taskId]?.some((tab) => tab.id === tabId)
     page.set(null)
-    model.select(taskId)
+    model.select(taskId, known ? (tabId ?? null) : null)
   }
 
   const fail = (template: string, name: string, err: unknown) =>
@@ -283,8 +284,9 @@ export function RoutinesView({ model }: { model: AppModel }) {
         requestDelete()
         return true
       case "Enter": {
+        if (e.target instanceof Element && e.target.closest("[data-run-link]")) return false
         const taskId = runs[0]?.taskId
-        if (taskId) openRun(taskId)
+        if (taskId) openRun(taskId, runs[0]?.tabId)
         else if (runs.length > 0) setNotice(auto.latestRunNoTask)
         return true
       }
