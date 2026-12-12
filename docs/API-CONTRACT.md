@@ -42,6 +42,10 @@ How `rove api` formats JSON responses, sets exit codes, and reports structured e
 | `REMOTE_WORKTREE_UNSUPPORTED` | `verify` on a task whose worktree is on another machine (pass `--machine`) |
 | `VERIFIER_UNAVAILABLE` | `verify` found no verifier engine to run |
 | `VERIFIER_FAILED` | The `verify` engine run failed |
+| `VERIFY_BLOCKED` | The reviewer blocked the merge. Check the findings and repair status in `verification` |
+| `VERIFY_STALE` | The branch or destination changed during review. Run `land --verify` again |
+| `VERIFY_UNSUPPORTED` | `land --verify` requires a single local worktree without a repo selector |
+| `VERIFY_WORKTREE_MISMATCH` | Check out the task branch at its current tip and commit all changes before review |
 | `NOT_RATE_LIMITED` | `resume-quota` on non-rate-limited task |
 | `MISSING_TEXT` | `row-token` without `--text` or `--clear` |
 | `TASK_NOT_FOUND` | Named task id not found |
