@@ -9,7 +9,7 @@ import { useLinkBadges } from "./link-badges.tsx"
 import { openMachines } from "./machines-dialog.tsx"
 import type { AppModel } from "./model.ts"
 import { BranchChips } from "./new-session-branch.tsx"
-import { ATTACHMENTS_KEY, WORKTREE_KEY, keepDraft, promptDraft } from "./new-session-draft.ts"
+import { ATTACHMENTS_KEY, WORKTREE_KEY, keepDraft, usePromptDraft } from "./new-session-draft.ts"
 import { EngineChip, ModelChip, useEnginePicks } from "./new-session-engines.tsx"
 import { FolderIcon } from "./new-session-icons.tsx"
 import {
@@ -94,14 +94,7 @@ export function NewSessionView({ model, seed }: { model: AppModel; seed: NewSess
   const [bases, setBases] = useState<Readonly<Record<string, string>>>(() => seededBases(startOf(lastSaved), seed))
   const [branchName, setBranchName] = useState("")
   const [repoQuery, setRepoQuery] = useState("")
-  const [prompt, setPromptState] = useState(() => {
-    if (seed.prompt !== undefined) keepDraft(seed.prompt)
-    return promptDraft()
-  })
-  const setPrompt = (text: string): void => {
-    keepDraft(text)
-    setPromptState(text)
-  }
+  const [prompt, setPrompt] = usePromptDraft(seed.prompt)
   const [pickedModel, setPickedModel] = useState("")
   const [starting, setStarting] = useState(false)
   const slow = useSlowSetup(starting ? "spawn" : null)

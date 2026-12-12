@@ -1,3 +1,5 @@
+import { useState } from "react"
+
 const PROMPT_KEY = "rove.web.newSession.prompt"
 export const ATTACHMENTS_KEY = "rove.web.newSession.attachments"
 
@@ -17,3 +19,15 @@ export function keepDraft(text: string): void {
 export const WORKTREE_KEY = "rove.web.newSession.worktree"
 export const newTaskMode = (): "worktree" | "folder" =>
   localStorage.getItem(WORKTREE_KEY) !== "0" ? "worktree" : "folder"
+
+export function usePromptDraft(initial?: string) {
+  const [prompt, setPromptState] = useState(() => {
+    if (initial !== undefined) keepDraft(initial)
+    return promptDraft()
+  })
+  const setPrompt = (text: string): void => {
+    keepDraft(text)
+    setPromptState(text)
+  }
+  return [prompt, setPrompt] as const
+}

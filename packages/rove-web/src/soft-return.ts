@@ -1,6 +1,5 @@
 import { type RefCallback, useCallback } from "react"
 
-// WebKit can report 229 for both a candidate and Return. Only Return requests a line break.
 export function listenForReturn(field: HTMLTextAreaElement): () => void {
   let shift = false
   let composing = false
