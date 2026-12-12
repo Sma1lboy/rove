@@ -18,7 +18,7 @@ const renameEdit =
     ),
   })
 
-function subtree(rows: readonly TaskRow[], id: string): ReadonlySet<string> {
+export function subtree(rows: readonly TaskRow[], id: string): ReadonlySet<string> {
   const ids = new Set([id])
   for (let grew = true; grew; ) {
     grew = false

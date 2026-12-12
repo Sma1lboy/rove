@@ -13,6 +13,7 @@ import { rowCloud, useMachines } from "./machines-view.tsx"
 import type { AppModel } from "./model.ts"
 import { moveMode } from "./move-mode.ts"
 import { PageNav } from "./pages-host.tsx"
+import { ArchiveButton } from "./rail-archive.tsx"
 import { BotArrival } from "./rail-arrive.tsx"
 import { treeGuides } from "./rail-blocks.ts"
 import { RailGrip, RecentRow } from "./rail-chrome.tsx"
@@ -27,7 +28,7 @@ import { peekRail, railFolded, railPeek } from "./rail-layout.ts"
 import { PaneRowView, openPane } from "./rail-pane-row.tsx"
 import { withPanes } from "./rail-panes.ts"
 import { PhoneRailNote, PhoneRailRow } from "./rail-phone.tsx"
-import { pickClick, pickEscape, pickRowMenu, railPick, ungroupItem } from "./rail-pick.tsx"
+import { clearPick, pickClick, pickEscape, pickRowMenu, railPick, ungroupItem } from "./rail-pick.tsx"
 import { RoundRowView } from "./rail-round-row.tsx"
 import { RailRow, type RailRowProps } from "./rail-row.tsx"
 import { SearchChip } from "./rail-search.tsx"
@@ -304,6 +305,9 @@ export const RailView = memo(function RailView({ model, narrow }: { model: AppMo
       onMenu={handlersFor(row.id).onMenu}
     />
   )
+  const archive = payload && (allTasks.length + remoteTasks.length > 0 || !!payload.archived?.length) && (
+    <ArchiveButton model={model} picked={picked} clear={clearPick} />
+  )
   const nav = (
     <nav
       data-tp-region="rail"
@@ -341,6 +345,7 @@ export const RailView = memo(function RailView({ model, narrow }: { model: AppMo
             </div>
           )}
           {narrow && payload && <PhoneRailNote model={model} />}
+          {narrow && archive}
           {moving && (
             <div className={`${RAIL_SEARCH} mono`}>
               <span className="text-accent">{tc("tasks", "moveChip").trim()}</span>
@@ -418,6 +423,7 @@ export const RailView = memo(function RailView({ model, narrow }: { model: AppMo
               ),
             )}
           </div>
+          {!narrow && archive}
           <RailFoot model={model} narrow={narrow} onSettings={openSettings} inbox={inbox} />
         </>
       )}

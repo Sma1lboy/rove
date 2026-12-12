@@ -179,7 +179,7 @@ function childrenOf(model: AppModel, id: string): readonly TaskRow[] {
   return [...(payload?.tasks ?? []), ...(payload?.archived ?? [])].filter((task) => task.parentTaskId === id)
 }
 
-function sandboxRows(model: AppModel): readonly { alias: string; sandboxOwner?: string }[] {
+export function sandboxRows(model: AppModel): readonly { alias: string; sandboxOwner?: string }[] {
   const rows = lastReply<{ machines?: { alias: string; sandbox?: boolean; sandboxOwner?: string }[] }>(
     model,
     "machines.list",
