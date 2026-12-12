@@ -51,7 +51,7 @@ import {
 } from "./protocol.ts"
 import { rowLabels } from "./row-labels.ts"
 import type { RowStatuses } from "./row-status.ts"
-import { type EngineIdentityRow, attentionRows, remoteRowStatus, taskRows } from "./task-rows.ts"
+import { type EngineIdentityRow, attentionRows, remoteRowStatus, taskRows, withBotConnector } from "./task-rows.ts"
 
 export interface EngineRow {
   readonly id: string
@@ -277,10 +277,11 @@ export function createRoveOps(
 
   return {
     async tasks() {
-      const [{ tasks }, inbox] = await Promise.all([
+      const [{ tasks: listed }, inbox] = await Promise.all([
         signals?.local ? { tasks: signals.local() } : client.request<{ tasks: SerializedTask[] }>("task.list"),
         tryRead(() => client.request<{ items: AttentionInboxItem[] }>("attention.list")),
       ])
+      const tasks = withBotConnector(listed)
       const engineRows = engineCache?.engines ?? knownEngineRows()
       const now = Date.now()
       const statuses = signals?.rowStatus?.() ?? null
