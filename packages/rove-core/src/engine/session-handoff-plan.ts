@@ -41,12 +41,13 @@ export async function planWorktreeHandoff(
   source: VendorId,
   worktree: string,
   taskTitle?: string,
+  excerptOnly = false,
 ): Promise<ChatForkPlan> {
-  const sessionId = await forkSourceSessionId(active, source, worktree)
+  const sessionId = excerptOnly ? active.sessionId : await forkSourceSessionId(active, source, worktree)
   if (!sessionId) return { kind: "no-session" }
   const { protocolEntry } = await import("./registry.ts")
   const { history } = protocolEntry(source)
-  const transcriptPath = await history.transcriptPath(sessionId, worktree)
+  const transcriptPath = excerptOnly ? undefined : await history.transcriptPath(sessionId, worktree)
   const context = handoffContext(await history.readHistory(sessionId).catch(() => []))
   if (!transcriptPath && context.excerpt.length === 0)
     return { kind: "no-transcript", engine: engineDisplayName(source) }

@@ -105,6 +105,16 @@ export const en = {
     prompt: "first message",
     start: "start",
     promptPlaceholder: "optional; empty opens the engine without a message",
+    handoff: "Handoff · {count} characters",
+    review:
+      "Recent chat or terminal output (up to 8,000 characters), plus the last request if available. Remove secrets. The engine shares this workspace.",
+    replace: "This replaces the exited session in this tab. Its transcript stays on disk.",
+    loading: "Reading the conversation…",
+    failed: "Couldn’t load the handoff. Retry or write your own.",
+    choose: "Choose an engine",
+    sendTo: "Send to {engine}",
+    sendFailed: "Handoff unconfirmed. Check the session before retrying.",
+    defaultModel: "Engine default",
     continueFrom: "Picks up from {engine} · {tab}. The original session stays as it is.",
   },
   newSession: {
@@ -348,6 +358,16 @@ export const zh: typeof en = {
     prompt: "第一条消息",
     start: "开始",
     promptPlaceholder: "可选；留空则直接打开引擎，不发消息",
+    handoff: "交接内容 · {count} 字符",
+    review:
+      "最近的对话或终端输出最多摘录 8,000 字符，另附可用的最后一条请求。发送前请移除敏感信息。目标引擎可访问此工作区。",
+    replace: "将在当前标签页替换已退出的会话，原记录保留在磁盘上。",
+    loading: "正在读取对话…",
+    failed: "无法加载交接内容，请重试或手动填写。",
+    choose: "请选择引擎",
+    sendTo: "发送给 {engine}",
+    sendFailed: "未能确认交接结果，请先检查会话再重试。",
+    defaultModel: "引擎默认模型",
     continueFrom: "从 {engine} · {tab} 接着做，原会话保持不动。",
   },
   newSession: {

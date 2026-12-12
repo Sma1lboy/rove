@@ -130,6 +130,10 @@ async function sendNow(ctx: VerbContext, rollback: ReplaceRollback): Promise<unk
     )
   }
   let prompt = replace ? (ctx.args.promptText() ?? "") : requirePromptText(ctx, "send")
+  const reviewed = ctx.args.bool("reviewed-handoff")
+  if (reviewed && (!replace || !prompt.trim())) {
+    throw new ApiError("--reviewed-handoff needs --replace and a nonempty prompt", "BAD_FLAG", helpStep("send"))
+  }
   const respawn = ctx.args.bool("respawn")
   assertQueueFlags(ctx)
   if (respawn && tab === undefined) {
@@ -163,7 +167,8 @@ async function sendNow(ctx: VerbContext, rollback: ReplaceRollback): Promise<unk
     taskId = sendTo.taskId
     tab = sendTo.tab
     res = { task: await taskToActOn(daemon, taskId) }
-    if (replace && tab) prompt = [await handoffBrief(ctx, res.task, tab, "send"), prompt].filter(Boolean).join("\n\n")
+    if (replace && tab && !reviewed)
+      prompt = [await handoffBrief(ctx, res.task, tab, "send"), prompt].filter(Boolean).join("\n\n")
     await assertNotEmptySuccess(daemon, ctx, prompt)
   }
   let replacedTab: string | undefined
@@ -188,7 +193,7 @@ async function sendNow(ctx: VerbContext, rollback: ReplaceRollback): Promise<unk
   const target = await activityView(await readActivityRegistry(daemon), res.task, tab)
   const waiting = await tabsAwaitingChoice(daemon, taskId, tab, target)
   if (waiting) throw awaitingChoiceError(taskId, waiting)
-  const owed = await takeOwedGateAnswers(daemon, taskId, tab)
+  const owed = reviewed ? undefined : await takeOwedGateAnswers(daemon, taskId, tab)
   const withAnswers = owed ? `${owed.text}\n\n${plain}` : plain
   const expectReport = ctx.args.bool("expect-report") === true
   const pinnedTab = tab ? { tabId: tab } : {}

@@ -27,7 +27,7 @@ import type { TerminalTab } from "@sma1lboy/rove-core/tabs/terminal-tabs-core.ts
 import { initialTabs } from "@sma1lboy/rove-core/tabs/terminal-tabs-lifecycle.ts"
 import type { VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
 import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/protocol"
-import { BridgeError, optInt, optStr, str } from "../protocol.ts"
+import { BridgeError, optBool, optInt, optStr, str } from "../protocol.ts"
 import { absPath, flag, optText, sendReason, tabId, taskId, text } from "./args.ts"
 import { type AttachmentDeps, attachmentOps } from "./attachments.ts"
 import { taskOpDeps } from "./tasks-shared.ts"
@@ -41,7 +41,13 @@ const TAIL_CHARS = 8_000
 
 export interface TerminalOpDeps extends AttachmentDeps {
   readTab(taskId: string, tabId: string): TerminalTab | undefined
-  planHandoff(active: TerminalTab, source: VendorId, worktree: string, taskTitle?: string): Promise<ChatForkPlan>
+  planHandoff(
+    active: TerminalTab,
+    source: VendorId,
+    worktree: string,
+    taskTitle?: string,
+    review?: boolean,
+  ): Promise<ChatForkPlan>
   prPrompt(worktree: string): Promise<string>
 }
 
@@ -199,7 +205,8 @@ export function terminalOps(deps: TerminalOpDeps = realDeps): OpTable {
         const active = deps.readTab(id, tab) ?? (initialTabs().tabs[0] as TerminalTab)
         const tabVendor = ((active.kind === "engine" ? active.vendor : undefined) ?? task.vendor) as VendorId
         const source = liveSourceProtocol(active, tabVendor)
-        const plan = await deps.planHandoff(active, source, worktree, task.title)
+        const review = optBool(a, "review")
+        const plan = await deps.planHandoff(active, source, worktree, task.title, review)
         if (plan.kind !== "handoff" && active.kind === "engine") {
           const reply = await api
             .verb<{ terminal?: { tail?: readonly string[] } }>("read-output", [

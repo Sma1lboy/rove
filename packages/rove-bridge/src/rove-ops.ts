@@ -36,7 +36,7 @@ import type { AttentionInboxItem } from "@sma1lboy/rove-daemon/daemon/contracts"
 import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/protocol"
 import { readLocalTabsBatch } from "./batch-tabs.ts"
 import { gateRows } from "./gates.ts"
-import { type NewTabRequest, newTabInvocation } from "./new-tab.ts"
+import { type NewTabRequest, newTabInvocation, validateHandoffTarget } from "./new-tab.ts"
 import { createBridgeApi } from "./ops/api.ts"
 import { flag } from "./ops/args.ts"
 import { taskOpDeps } from "./ops/tasks-shared.ts"
@@ -381,6 +381,7 @@ export function createRoveOps(
     },
 
     async newTab(taskId, tab) {
+      if (tab.kind === "handoff") validateHandoffTarget(tab, await engines({ fresh: true }))
       const call = newTabInvocation(taskId, tab)
       const res = await api.verb<{ tabId?: string; session?: string; taskId?: string; childTaskId?: string }>(
         call.verb,
@@ -389,7 +390,7 @@ export function createRoveOps(
       const tabId = res.tabId ?? res.session?.split("::")[1]
       if (!tabId) throw new BridgeError("SESSION_FAILED", "the new tab did not report its session")
       const child = call.verb === "add" ? (res.taskId !== taskId ? res.taskId : undefined) : res.childTaskId
-      if (tab.engine && api.machineOf?.(taskId) === undefined) {
+      if (tab.kind !== "handoff" && tab.engine && api.machineOf?.(taskId) === undefined) {
         const task = await tryRead(() => getTask(taskId))
         if (task) taskOpDeps.rememberEngine(tab.engine)
       }

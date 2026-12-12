@@ -462,6 +462,10 @@
       "T-OLD": "#a673da"
     }
   },
+  "tab.handoff": {
+    "kind": "handoff",
+    "prompt": "Continue the refund webhook investigation. The signature check passes. Verify retries before deploying."
+  },
   "engines.list": {
     "engines": [
       {

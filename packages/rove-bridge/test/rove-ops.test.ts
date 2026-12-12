@@ -9,7 +9,7 @@ import type { RoveDaemonClient } from "@sma1lboy/rove-daemon/client"
 import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/protocol"
 import type { RowStatus, TabStatus, TaskStatus } from "@sma1lboy/rove-daemon/daemon/row-status"
 import { loadOrCreateToken } from "../src/auth.ts"
-import { newTabInvocation } from "../src/new-tab.ts"
+import { newTabInvocation, newTabRequest } from "../src/new-tab.ts"
 import { taskOpDeps } from "../src/ops/tasks-shared.ts"
 import type { BridgeApi } from "../src/ops/types.ts"
 import { type EngineRow, createRoveOps, remoteRowStatus, taskRows } from "../src/rove-ops.ts"
@@ -366,6 +366,31 @@ describe("diff file path", () => {
 })
 
 describe("tab.new verb choice", () => {
+  test("reviewed handoffs carry exactly the edited message to the selected target", () => {
+    const args = { kind: "handoff", engine: "codex", prompt: "approved only" }
+    const child = newTabInvocation("T1", newTabRequest({ ...args, model: "example" }))
+    expect(argvToParams(child.verb, child.argv)).toEqual({
+      parent: "T1",
+      "no-worktree": "true",
+      "no-dispatcher": "true",
+      command: "codex",
+      model: "example",
+      prompt: "approved only",
+    })
+    const replace = newTabInvocation("T1", newTabRequest({ ...args, replaceTab: "tab-3" }))
+    expect(argvToParams(replace.verb, replace.argv)).toEqual({
+      "task-id": "T1",
+      tab: "tab-3",
+      replace: "true",
+      plain: "true",
+      "reviewed-handoff": "true",
+      command: "codex",
+      prompt: "approved only",
+    })
+    expect(() => newTabRequest({ ...args, engine: "" })).toThrow()
+    expect(() => newTabRequest({ ...args, prompt: "  " })).toThrow()
+  })
+
   test("a prompt rides `add`; no prompt opens the tab empty through `tab-new`", () => {
     expect(newTabInvocation("T1", { kind: "engine", prompt: "hi", engine: "codex" }).verb).toBe("add")
     const empty = newTabInvocation("T1", { kind: "shell" })

@@ -3,6 +3,7 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { invokeVerb } from "@sma1lboy/rove-api/cli/api-cmd.ts"
 import { encodeCwd } from "@sma1lboy/rove-core/engine/claude-code-local/history.ts"
+import { planWorktreeHandoff } from "@sma1lboy/rove-core/engine/session-handoff-plan.ts"
 import { afterAll, beforeAll, describe, expect, it } from "vitest"
 import { FakeClient, expectApiError, recordingDelivery, stubRuntime, taskFixture } from "./api-handler-fixtures.ts"
 
@@ -153,6 +154,43 @@ describe("send --replace", () => {
     expect(revived).toEqual(["tab-1:true:true"])
     expect(calls[0]?.target).toMatchObject({ id: "abc", tab: "tab-1" })
     expect(calls[0]?.prompt).toContain(transcript)
+  })
+
+  it("previews only the pinned session and delivers the edited replacement without restoring private text", async () => {
+    const source = { kind: "engine", sessionId: SESSION }
+    const preview = await planWorktreeHandoff(source, "claude", WORKTREE, undefined, true)
+    expect(preview).toMatchObject({ kind: "handoff", prompt: expect.stringContaining("Added it in cli.ts") })
+    expect(JSON.stringify(preview)).not.toContain(transcript)
+    expect(await planWorktreeHandoff({ kind: "engine" }, "claude", WORKTREE, undefined, true)).toEqual({
+      kind: "no-session",
+    })
+    const { calls, deliver } = recordingDelivery({ session: "abc::tab-1" })
+    await invokeVerb(
+      "send",
+      ["--task-id", "abc", "--tab", "tab-1", "--replace", "--reviewed-handoff", "--plain", "--prompt", "only docs"],
+      {
+        client: fixture(),
+        runtime: {
+          ...withTabs([deadTab]),
+          deliverPrompt: deliver,
+          reviveTab: async () => ({ revived: true, resumed: false }),
+        },
+      },
+    )
+    expect(calls.map((c) => c.prompt)).toEqual(["only docs"])
+  })
+
+  it("refuses an empty reviewed handoff before rewriting the tab", async () => {
+    const client = fixture()
+    await expectApiError(
+      () =>
+        invokeVerb("send", ["--task-id", "abc", "--tab", "tab-1", "--replace", "--reviewed-handoff"], {
+          client,
+          runtime: withTabs([deadTab]),
+        }),
+      "BAD_FLAG",
+    )
+    expect(client.requestNames).not.toContain("tabs.apply")
   })
 
   it("appends --prompt after the brief, and needs none", async () => {

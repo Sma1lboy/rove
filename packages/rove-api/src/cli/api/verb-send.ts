@@ -35,6 +35,13 @@ export const SEND_VERB: VerbSpec = {
         "With --tab tab-N: put a new engine in that tab's own slot, carrying its conversation. Only for a tab whose engine is dead or exited (`get-task` .tabs[]: `alive: false`, or `engineAlive: false` = only the fallback shell is left); a running engine is refused (TAB_ALIVE). Same task, same tab id, same worktree: the tab is repointed at the --command engine with a fresh conversation (the old session is left untouched on disk), launched, and handed a brief of the old conversation followed by --prompt when given, so --prompt is optional. Refuses a tab with no conversation yet (NO_CONVERSATION) or an engine whose transcript Rove cannot name (NO_TRANSCRIPT). The reply adds `replacedTab`.",
     },
     {
+      name: "reviewed-handoff",
+      type: "bool",
+      required: false,
+      description:
+        "With --replace, use the supplied nonempty prompt as the entire handoff. Do not prepend a generated brief.",
+    },
+    {
       ...F.command(),
       description:
         "With --replace: the engine that takes over the tab — an engine id from `engine-list` or a full command line. Another engine in a new conversation is `add --no-worktree --command`.",
