@@ -248,7 +248,7 @@ async function run({ size, scheme, scene }: (typeof jobs)[number]): Promise<void
         await page.getByRole("alert").filter({ hasText: "Engine unavailable" }).waitFor({ timeout: STEP_MS })
       }
       if (scene.name === "bot-unread" && size <= 390)
-        await page.getByRole("button", { name: "Open Yuzu · 1 unread bot conversation" }).waitFor({ timeout: STEP_MS })
+        await page.getByRole("button", { name: "Open Yuzu · 2 unread bot conversations" }).waitFor({ timeout: STEP_MS })
       if (scene.name === "session-setup") await page.getByText("Preparing the worktree…").waitFor({ timeout: STEP_MS })
     } catch {
       unreached.push(id)
@@ -276,14 +276,39 @@ async function run({ size, scheme, scene }: (typeof jobs)[number]): Promise<void
       await draft.waitFor({ state: "hidden", timeout: STEP_MS })
     }
     if (scene.name === "bot-unread" && size <= 390) {
-      const next = page.getByRole("button", { name: "Open Yuzu · 1 unread bot conversation" })
-      await next.click({ timeout: STEP_MS })
+      const next = page.getByRole("button", { name: "Open Yuzu · 2 unread bot conversations" })
+      const remaining = page.getByRole("button", { name: "Open Iris · 1 unread bot conversation" })
       const workspace = page.locator("main:visible")
+      await next.hover({ timeout: STEP_MS })
+      await page.mouse.down()
+      await page.evaluate(() => {
+        const demo = Reflect.get(window, "__roveDemo")
+        const snapshot = demo.answer("tasks.subscribe")
+        for (const row of snapshot.attention) if (row.taskId === "B-MOMO") row.unread = false
+        demo.push("tasks", snapshot)
+      })
+      await remaining.waitFor({ timeout: STEP_MS })
+      await page.mouse.up()
+      await workspace.getByText("Alfred", { exact: true }).first().waitFor({ timeout: STEP_MS })
+      await page.evaluate(() => {
+        const demo = Reflect.get(window, "__roveDemo")
+        demo.push("tasks", demo.answer("tasks.subscribe"))
+      })
+      await next.tap({ timeout: STEP_MS })
       await workspace.getByText("Yuzu", { exact: true }).first().waitFor({ timeout: STEP_MS })
+      await remaining.waitFor({ timeout: STEP_MS })
+      const pending = await page.evaluate(() => {
+        const demo = Reflect.get(window, "__roveDemo")
+        return demo.answer("tasks.subscribe").attention.filter((row: { taskId: string; unread: boolean }) =>
+          row.taskId?.startsWith("B-") && row.unread).map((row: { taskId: string }) => row.taskId)
+      })
+      if (pending.join() !== "B-IRIS") throw new Error("Viewing Yuzu must read only tab-2")
+      await remaining.tap({ timeout: STEP_MS })
+      await workspace.getByText("Iris", { exact: true }).first().waitFor({ timeout: STEP_MS })
       await click(page, "Sessions")
       await click(page, "Alfred")
       await workspace.getByText("Alfred", { exact: true }).first().waitFor({ timeout: STEP_MS })
-      if (await next.count()) throw new Error("Visited bot still shows as unread")
+      if (await page.locator('[data-nav="bot-reply"]').count()) throw new Error("Visited bot still shows as unread")
     }
     report.push({ scene: scene.name, size, scheme, shot, findings })
   } finally {

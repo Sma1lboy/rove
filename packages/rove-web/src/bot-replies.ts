@@ -10,7 +10,7 @@ export function unreadBotChats(
 ) {
   const bots = new Map(
     payload?.tasks
-      .filter((task) => isBot(task) && !task.archived && !task.machine && !task.noWorktree)
+      .filter((task) => isBot(task) && !task.routine && !task.archived && !task.machine && !task.noWorktree)
       .map((task) => [task.id, task]),
   )
   const chats = new Map<string, { bot: TaskRow; tabId: string }>()

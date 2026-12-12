@@ -15,10 +15,12 @@ const also = (key: string, field: string, more: Json[]): void => {
   if (isObj(entry) && Array.isArray(entry[field])) ops[key] = { ...entry, [field]: [...entry[field], ...more] }
 }
 const query = new URLSearchParams(globalThis.location?.search)
-const unreadBot =
-  query.has("unread") && query.has("bots")
-    ? { taskId: "B-MOMO", tabId: "tab-1", state: "turn_complete", at: Date.now(), unread: true }
-    : null
+const botTurns = [
+  { taskId: "B-MOMO", tabId: "tab-1", state: "turn_complete", at: Date.now() - 2, unread: false },
+  { taskId: "B-MOMO", tabId: "tab-2", state: "turn_complete", at: Date.now() - 1, unread: true },
+  { taskId: "B-IRIS", tabId: "tab-1", state: "turn_complete", at: Date.now(), unread: true },
+]
+const unreadDemo = query.has("unread") && query.has("bots")
 if (query.has("bots")) {
   const extra = bots as unknown as { tasks: Json[]; gates: Json[]; routines: Json[]; tabs: Obj; ops: Obj }
   also("tasks.subscribe", "tasks", [
@@ -46,10 +48,36 @@ if (query.has("bots")) {
     },
   ])
   also("tasks.subscribe", "gates", extra.gates)
-  if (unreadBot) also("tasks.subscribe", "attention", [unreadBot])
   also("routine.list", "automations", extra.routines)
   if (isObj(ops["task.tabs"])) ops["task.tabs"] = { ...ops["task.tabs"], ...extra.tabs, "T-MERGED": { tabs: [] } }
   Object.assign(ops, extra.ops)
+  if (unreadDemo && isObj(ops["task.tabs"])) {
+    const yuzu = extra.tasks.find((task) => isObj(task) && task.id === "B-MOMO")
+    const first = bots.tabs["B-MOMO"].tabs[0]
+    if (isObj(yuzu) && first) {
+      also("tasks.subscribe", "tasks", [{ ...yuzu, id: "B-IRIS", repo: "/bots/iris", title: "Iris", label: "Iris" }])
+      also("tasks.subscribe", "attention", botTurns)
+      ops["task.tabs"]["B-MOMO"] = { tabs: [first, { ...first, id: "tab-2", title: "Coffee" }] }
+      ops["task.tabs"]["B-IRIS"] = { tabs: [first] }
+      if (isObj(ops["output.read"]))
+        ops["output.read"]["B-IRIS"] = {
+          source: "history",
+          vendor: "claude",
+          running: false,
+          history: {
+            totalMessages: 1,
+            limited: false,
+            messages: [
+              {
+                role: "assistant",
+                timestamp: { $ago_min: 1 },
+                blocks: [{ type: "text", text: "Rain starts at noon." }],
+              },
+            ],
+          },
+        }
+    }
+  }
 }
 
 function base64(text: string): string {
@@ -123,14 +151,12 @@ class DemoSocket {
       queueMicrotask(() => this.onmessage?.({ data: JSON.stringify({ id, ok: false, error }) }))
       return
     }
-    if (
-      op === "ui.viewing" &&
-      unreadBot?.unread &&
-      args?.taskId === unreadBot.taskId &&
-      args.tabId === unreadBot.tabId
-    ) {
-      unreadBot.unread = false
-      this.onmessage?.({ data: JSON.stringify({ event: "tasks", data: answer("tasks.subscribe") }) })
+    if (unreadDemo && op === "ui.viewing") {
+      const turn = botTurns.find((row) => row.taskId === args?.taskId && row.tabId === args?.tabId)
+      if (turn?.unread) {
+        turn.unread = false
+        this.onmessage?.({ data: JSON.stringify({ event: "tasks", data: answer("tasks.subscribe") }) })
+      }
     }
     const delay = op === "task.ensureWorktree" && args?.taskId === "T-SETUP" ? 5000 : 0
     setTimeout(() => this.onmessage?.({ data: JSON.stringify({ id, ok: true, result: answer(op, args) }) }), delay)

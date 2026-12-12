@@ -44,6 +44,8 @@ test("phone counts distinct conversations, including a second engine on the curr
 test("hidden bots, workers, stale tabs, later, errors and decisions never appear as unread chats", () => {
   const payload = snap([
     turn("Hidden", 1),
+    turn("Routine", 9),
+    { ...turn("June", 10), state: "routine_failed", automationId: "daily" },
     turn("Worker", 2),
     turn("June", 3, "closed"),
     turn("Deleted", 4),
@@ -57,6 +59,7 @@ test("hidden bots, workers, stale tabs, later, errors and decisions never appear
       ...payload,
       tasks: [
         ...payload.tasks,
+        { ...bot("Routine"), routine: true },
         { ...bot("Worker"), connector: undefined, parentTaskId: "April" },
         { ...bot("Deleted"), deleting: true },
       ],

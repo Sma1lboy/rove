@@ -1,5 +1,5 @@
 import { IconMoodSmile } from "@tabler/icons-react"
-import { useState } from "react"
+import { useRef, useState } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
 import { BotAvatar } from "./bot-avatar.tsx"
 import { BotPanel } from "./bot-panel.tsx"
@@ -37,15 +37,23 @@ export function PhoneBotButton({ model, task }: { model: AppModel; task: TaskRow
 
 function NextBotReply({ model }: { model: AppModel }) {
   useLocale()
+  const pressed = useRef<string | null>(null)
   const { next, count } = unreadBotChats(useStore(model.tasks), useStore(model.tabs), useStore(model.selection))
   if (!next) return null
   const { bot, tabId } = next
+  const target = `${bot.id}::${tabId}`
   return (
     <GlassButton
       size="labeled"
       kind="bot-reply"
       label={t("bots.nextUnread", { name: bot.label, count })}
-      onClick={() => {
+      onPointerDown={() => {
+        pressed.current = target
+      }}
+      onClick={(event) => {
+        if (event.detail > 0 && pressed.current !== target) return
+        const latest = unreadBotChats(model.tasks.get(), model.tabs.get(), model.selection.get()).next
+        if (latest?.bot.id !== bot.id || latest.tabId !== tabId) return
         model.select(bot.id, tabId)
         narrowView.set("terminal")
       }}
