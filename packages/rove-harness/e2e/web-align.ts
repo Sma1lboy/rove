@@ -37,6 +37,7 @@ const SCENES: readonly Scene[] = [
   { name: "panel-diff", steps: ["Alfred", "Diff"], phone: null },
   { name: "panel-browser", steps: ["Alfred", "Browser"], phone: null },
   { name: "engine-menu", steps: ["Alfred", "Claude · Engine default"], phone: null },
+  { name: "session-recap", steps: ["payments-api"], phone: ["View all sessions"] },
   { name: "session-setup", steps: ["Prepare payment retries"] },
   { name: "session-terminal", steps: ["Add pagination to invoices"] },
   {
@@ -151,10 +152,14 @@ async function run({ size, scheme, scene }: (typeof jobs)[number]): Promise<void
   try {
     const page = await context.newPage()
     page.setDefaultTimeout(30_000)
-    await page.goto(URL)
+    await page.goto(scene.name === "session-recap" ? `${URL}&recap` : URL)
     await page.getByText("payments-api").first().waitFor()
     try {
+      if (scene.name === "session-recap" && size <= 390) {
+        await page.getByText("payments-api", { exact: true }).first().click({ button: "right", timeout: STEP_MS })
+      }
       for (const step of steps) await click(page, step)
+      if (scene.name === "session-recap") await page.getByText("Since your last visit").waitFor({ timeout: STEP_MS })
       if (scene.name === "new-error") {
         if (size <= 390) await click(page, "New session worktree")
         await page.getByPlaceholder("Describe a task or ask a question").fill("Review checkout", { timeout: STEP_MS })
