@@ -380,7 +380,12 @@ export const chatOps: OpTable = {
       if (typeof body !== "string" || body.length > FILE_MAX)
         throw new BridgeError("BAD_ARGS", `text must be a string of at most ${FILE_MAX} characters`)
       const file = oneOf(args, "file", BOT_FILES)
-      writeBotFile(botOf(args), file, body)
+      const bot = botOf(args)
+      if (args.expected !== undefined) {
+        const current = readBotFile(bot, file)
+        if (current !== args.expected) return { conflict: current }
+      }
+      writeBotFile(bot, file, body)
       const task = taskId(args)
       if (readHeadlessLive(headlessLivePath(task, "tab-1")))
         await api
