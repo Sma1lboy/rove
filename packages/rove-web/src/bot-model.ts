@@ -1,5 +1,5 @@
 import type { HeadlessLive, HeadlessModel } from "@sma1lboy/rove-core/engine/headless/live.ts"
-import { useEffect } from "react"
+import { useEffect, useState } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
 import type { PickerEngine } from "./engine-dialog.tsx"
 import { headlessLive, liveKey } from "./headless-live.ts"
@@ -205,6 +205,29 @@ export function setOptimisticBotModel(key: string, pick: OptimisticModelPick | n
 }
 
 let enginesInFlight: Promise<void> | null = null
+
+interface BotEngines {
+  readonly engines: readonly string[]
+  readonly defaultEngine?: string
+}
+
+export function useBotEngines(model: AppModel) {
+  const [offered, setOffered] = useState<BotEngines>({ engines: [] })
+  useEffect(() => {
+    if (!model.client) return
+    let on = true
+    model.client.request<BotEngines>("bots.engines").then(
+      (reply) => {
+        if (on) setOffered(reply)
+      },
+      () => {},
+    )
+    return () => {
+      on = false
+    }
+  }, [model])
+  return offered
+}
 
 export function useKnownEngines(model: AppModel): readonly PickerEngine[] {
   const engines = useStore(knownEngines)

@@ -664,7 +664,8 @@
       }
     },
     "bots.engines": {
-      "engines": ["claude", "codex"]
+      "engines": ["claude", "codex"],
+      "defaultEngine": "claude"
     },
     "output.read": {
       "$by": "taskId",

@@ -16,7 +16,7 @@ In Rove on the web or desktop, click **Bots** in the sidebar (or **+** on the Bo
 2. Rove opens the bot's pinned session and the bot speaks first, asking what you want help with.
 3. Pick an option or type your own answer. The bot writes it into `SOUL.md`.
 
-Adding a bot in the web dialog uses Claude Code by default and requires `claude` installed on the machine.
+Choose **Engine** before adding a bot. The dialog offers ready [headless engines](./BOTS-ENGINES.md) and selects Claude Code by default when available. You can start with Codex or Antigravity without installing Claude Code. Reopening the built-in Rove bot keeps its existing engine.
 
 From a shell, create a bot with any supported headless engine (`claude`, `codex`, or `antigravity`):
 
