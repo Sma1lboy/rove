@@ -169,7 +169,7 @@ export const chatOps: OpTable = {
     destructive: false,
     wraps: "headlessEngineIds: the engines whose adapter can run a bot without its terminal screen",
     async run() {
-      return { engines: headlessEngineIds() }
+      return { engines: headlessEngineIds(), defaultEngine: DEFAULT_BOT_ENGINE }
     },
   },
 
@@ -217,14 +217,21 @@ export const chatOps: OpTable = {
     wraps:
       "createBot + ensureBotSession: make a bot from a name and what it does (or the Rove template), open its pinned session and send it a first message",
     async run(args, { api }) {
-      await chatDeps.claude().catch(() => {
-        throw new BridgeError(
-          "NOT_FOUND",
-          "Claude Code is not installed on this machine. Install it, then add the bot.",
-        )
-      })
-      const base = { engine: DEFAULT_BOT_ENGINE, cli: ROVE_PRODUCT_NAME }
       const old = args.template === ROVE_BOT ? getBot(ROVE_BOT) : null
+      const engine = old
+        ? botEngine(old)
+        : args.engine === undefined
+          ? DEFAULT_BOT_ENGINE
+          : oneOf(args, "engine", headlessEngineIds())
+      if (engine === "claude") {
+        await chatDeps.claude().catch(() => {
+          throw new BridgeError(
+            "NOT_FOUND",
+            "Claude Code is not installed on this machine. Install it, then add the bot.",
+          )
+        })
+      }
+      const base = { engine, cli: ROVE_PRODUCT_NAME }
       const bot =
         old ??
         (args.template === ROVE_BOT

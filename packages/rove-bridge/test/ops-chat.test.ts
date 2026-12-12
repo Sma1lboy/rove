@@ -143,6 +143,29 @@ test("bots.create makes a bot from a name and a purpose, opens its session and g
   }
 })
 
+test("creating a bot with Codex needs no Claude install and rejects terminal-only engines", async () => {
+  home = mkdtempSync(join(tmpdir(), "rove-chat-ops-"))
+  process.env.ROVE_HOME_DIR = home
+  const found = chatDeps.claude
+  const { api, calls } = fakeApi({ "task.openDir": { taskId: "T-CODY" } })
+  const create = (engine: string) => chatOps["bots.create"]?.run({ name: "Cody", engine }, { api })
+  try {
+    chatDeps.claude = async () => {
+      throw new Error("not installed")
+    }
+    await expect(create("gemini")).rejects.toThrow("engine must be one of")
+    expect(getBot("cody")).toBeNull()
+    await create("codex")
+    expect(getBot("cody")).toMatchObject({ engine: "codex", taskId: "T-CODY" })
+    expect(calls).toContainEqual({
+      rpc: "task.setCommand",
+      payload: { taskId: "T-CODY", vendor: "codex", command: expect.stringContaining("_headless codex") },
+    })
+  } finally {
+    chatDeps.claude = found
+  }
+})
+
 test("deleting a bot removes its routine and its session and moves its home to the trash, and only through its own session", async () => {
   home = mkdtempSync(join(tmpdir(), "rove-chat-ops-"))
   process.env.ROVE_HOME_DIR = home
@@ -240,7 +263,7 @@ test("a bot moves to another headless engine in a fresh conversation on its tab,
   updateBot("cody", { taskId: "T-BOT" })
   const { api, calls } = fakeApi({ "task.list": () => ({ tasks: [{ id: "T-BOT", vendor: "claude" }] }) })
   const op = (name: string, args: Record<string, unknown>) => chatOps[name]?.run(args, { api })
-  expect(await op("bots.engines", {})).toEqual({ engines: ["claude", "codex", "antigravity"] })
+  expect(await op("bots.engines", {})).toEqual({ defaultEngine: "claude", engines: ["claude", "codex", "antigravity"] })
   await expect(op("bots.setEngine", { taskId: "T-BOT", tabId: "tab-1", engine: "gemini" })).rejects.toThrow()
 
   await op("bots.setEngine", { taskId: "T-BOT", tabId: "tab-1", engine: "codex" })

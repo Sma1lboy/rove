@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
-import { setOptimisticBotModel, useBotRuntime, useKnownEngines } from "./bot-model.ts"
+import { setOptimisticBotModel, useBotEngines, useBotRuntime, useKnownEngines } from "./bot-model.ts"
 import { botTab, isBot } from "./bots.ts"
 import { openChangeEngine } from "./engine-dialog.tsx"
 import { liveKey } from "./headless-live.ts"
@@ -94,8 +94,6 @@ export function ChatEngineChip({
   )
 }
 
-let headless: readonly string[] = []
-
 function BotEngineChip(props: {
   model: AppModel
   task: TaskRow
@@ -103,22 +101,8 @@ function BotEngineChip(props: {
   label: string
 }) {
   const { model, task } = props
-  const [offered, setOffered] = useState(headless)
+  const { engines: offered } = useBotEngines(model)
   const [view, setView] = useState<"engine" | "model" | string>("engine")
-  useEffect(() => {
-    if (!model.client) return
-    let on = true
-    model.client.request<{ engines: string[] }>("bots.engines").then(
-      (reply) => {
-        headless = reply.engines
-        if (on) setOffered(headless)
-      },
-      () => {},
-    )
-    return () => {
-      on = false
-    }
-  }, [model])
   const liveTab = props.tab ?? botTab([])
   const key = liveKey(task.id, liveTab)
   const runtime = useBotRuntime(model, task, liveTab, props.label)
