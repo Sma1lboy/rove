@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react"
-import { isBot } from "./bots.ts"
+import { connectorBots } from "./bot-directory.ts"
 import { t } from "./i18n/index.ts"
 import { composing } from "./ime.ts"
 import { useNarrow } from "./layout.ts"
@@ -47,6 +47,7 @@ interface ChatStatus {
   readonly account?: string
   readonly owner?: string
   readonly botTaskId?: string
+  readonly botName?: string
   readonly allow?: readonly string[]
   readonly tone?: string
 }
@@ -106,12 +107,12 @@ function InlineEdit(props: {
 }
 
 function BotPick(props: { model: AppModel; row: ChatStatus; onPick: (taskId: string | null) => void }) {
-  const bots = (useStore(props.model.tasks)?.tasks ?? []).filter(isBot)
+  const bots = connectorBots(useStore(props.model.tasks), props.row)
   return (
     <Select
       label={c("chatAnswers")}
       value={props.row.botTaskId ?? ""}
-      picks={[{ value: "", label: c("chatNoBot") }, ...bots.map((bot) => ({ value: bot.id, label: bot.label }))]}
+      picks={[{ value: "", label: c("chatNoBot") }, ...bots]}
       onPick={(id) => props.onPick(id || null)}
     />
   )
