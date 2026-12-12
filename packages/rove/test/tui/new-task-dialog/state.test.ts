@@ -247,6 +247,11 @@ describe("filterRepos / filterBranches (substring filters)", () => {
     expect(filterBranches(["main", "feature/Login", "fix"], "login")).toEqual(["feature/Login"])
   })
 
+  it("ranks repos whose folder name matches above ones that only match the parent path", () => {
+    const repos = ["/Users/me/.rove/repos/github.com/me/focubili", "/Users/me/i/rove-mods", "/Users/me/i/rove"]
+    expect(filterRepos(repos, "rove")).toEqual(["/Users/me/i/rove", "/Users/me/i/rove-mods", repos[0]])
+  })
+
   it("finds a branch from the starts of its path segments, after the substring hits", () => {
     const branches = ["feature/topic", "user/Feature/Top-bar", "feat/top", "fix/topic"]
     expect(filterBranches(branches, "feat/top")).toEqual(["feat/top", "feature/topic", "user/Feature/Top-bar"])

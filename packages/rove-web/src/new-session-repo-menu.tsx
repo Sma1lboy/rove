@@ -1,3 +1,4 @@
+import { repoMatchRank } from "@sma1lboy/rove-core/lib/repo-match.ts"
 import { useEffect, useState } from "react"
 import { t } from "./i18n/index.ts"
 import type { AppModel } from "./model.ts"
@@ -60,11 +61,13 @@ export function RepoMenu(props: {
   const needle = typed.toLowerCase()
   const named = githubRepoName(typed)
   const known = remote ? saved : [...saved, ...picked.filter((path) => !saved.includes(path))]
-  const local = known.filter(
-    (path) =>
-      path.toLowerCase().includes(needle) ||
-      (named !== null && `/${splitRepoRow(path).base.toLowerCase()}` === named.slice(named.indexOf("/"))),
-  )
+  const local = known
+    .filter(
+      (path) =>
+        path.toLowerCase().includes(needle) ||
+        (named !== null && `/${splitRepoRow(path).base.toLowerCase()}` === named.slice(named.indexOf("/"))),
+    )
+    .sort((a, b) => repoMatchRank(a, needle) - repoMatchRank(b, needle))
   const noFolder = t("newSession.noFolder")
   const ungrouped =
     props.ungrouped && (!typed || noFolder.toLowerCase().includes(typed.toLowerCase()))
