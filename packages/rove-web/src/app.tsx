@@ -238,10 +238,10 @@ function Shell({ model }: { model: AppModel }) {
       <Workspace model={model} narrow={narrow} />
       {surface && !ownTabs && <PhoneBarHost show={surface === "sidebar" ? "list" : "page"} />}
       {!narrow && !settingsOn && <SidePanel model={model} task={task} remoteHost={remoteTask?.machine?.label} />}
+      <PrefixHud model={model} />
       <StatusBar model={model} narrow={narrow} />
       <Overlays />
       <PairingPrompt model={model} />
-      <PrefixHud model={model} />
       <DocumentTitle model={model} />
     </div>
   )

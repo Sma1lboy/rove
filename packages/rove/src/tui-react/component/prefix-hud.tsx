@@ -98,8 +98,8 @@ export function PrefixHud(props: { left: number; width: number }) {
 
   if (showGuide) {
     const narrow = dims.width < 88
-    const columns = narrow ? 1 : Math.min(dims.width < 140 ? 2 : 3, Math.max(1, groups.length))
-    const guideWidth = Math.max(20, dims.width - 4)
+    const columns = narrow ? 1 : Math.min(2, Math.max(1, groups.length))
+    const guideWidth = Math.min(columns === 1 ? 60 : 108, Math.max(20, dims.width - 4))
     const groupWidth = narrow ? guideWidth - 4 : Math.max(18, Math.floor((guideWidth - 4) / columns))
     const groupKeyWidth = (group: GuideGroup): number =>
       Math.min(9, Math.max(3, ...group.actions.map((action) => displayWidth(action.strokes.join("/")))))
@@ -157,7 +157,7 @@ export function PrefixHud(props: { left: number; width: number }) {
       <box
         position="absolute"
         zIndex={2400}
-        left={2}
+        left={Math.max(0, dims.width - guideWidth - 2)}
         top={top}
         width={guideWidth}
         height={guideHeight}
@@ -224,8 +224,8 @@ export function PrefixHud(props: { left: number; width: number }) {
   }
 
   const narrow = isNarrowWidth(dims.width)
-  const left = narrow ? 0 : props.left
   const width = narrow ? dims.width : props.width
+  const left = Math.max(0, dims.width - width - 2)
   const top = Math.max(0, dims.height - BOTTOM_MARGIN - lineCount)
 
   return (
