@@ -18,3 +18,21 @@ export async function mapWithLimit<T, R>(
 }
 
 export const PROBE_CONCURRENCY = 6
+
+export function createLimiter(limit: number): <R>(fn: () => Promise<R>) => Promise<R> {
+  let active = 0
+  const waiting: Array<() => void> = []
+  return async (fn) => {
+    if (active >= limit) await new Promise<void>((resolve) => waiting.push(resolve))
+    else active++
+    try {
+      return await fn()
+    } finally {
+      const next = waiting.shift()
+      if (next) next()
+      else active--
+    }
+  }
+}
+
+export const WORKTREE_REMOVE_CONCURRENCY = 2

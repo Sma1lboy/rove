@@ -1,6 +1,7 @@
 import path from "node:path"
 import type { ExecHost } from "@sma1lboy/rove-core/exec/exec-host.ts"
 import { DIRTY_WORKTREE_CODE, describeDirtyWorktreeWork } from "../errors.ts"
+import { WORKTREE_REMOVE_CONCURRENCY, createLimiter } from "./concurrency.ts"
 import { GitCommandError, type GitRunOpts, type GitRunResult } from "./git.ts"
 import { type BranchDeps, deleteBranchAnchored } from "./manager-branch.ts"
 import { canonicalize, isUnderManagedWorktreesRoot, requireAbsolute } from "./paths.ts"
@@ -67,7 +68,13 @@ function dirtyRefusal(worktreePath: string, ignored: IgnoredWorkProbe, dirty: re
   return `${DIRTY_WORKTREE_CODE}: ${worktreePath} has ${describeDirtyWorktreeWork(ignored, dirty)} — forcing the removal salvages it to a ref first`
 }
 
-export async function removeWorktree(deps: RemoveDeps, worktreePath: string, opts?: RemoveOpts): Promise<void> {
+const removalSlot = createLimiter(WORKTREE_REMOVE_CONCURRENCY)
+
+export function removeWorktree(deps: RemoveDeps, worktreePath: string, opts?: RemoveOpts): Promise<void> {
+  return removalSlot(() => removeWorktreeNow(deps, worktreePath, opts))
+}
+
+async function removeWorktreeNow(deps: RemoveDeps, worktreePath: string, opts?: RemoveOpts): Promise<void> {
   requireAbsolute("path", worktreePath)
   const exec = deps.execForPath(worktreePath)
   const force = opts?.force === true
