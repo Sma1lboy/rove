@@ -28,6 +28,7 @@ import { FIELD, FIELD_LABEL } from "./ui/form.ts"
 import { Mark } from "./ui/glyph.tsx"
 import { KB_DRAWER, KB_HINT, KB_LABEL, KB_LEGEND, KB_PLACES, kbPlaceClass } from "./ui/kanban.ts"
 import { Legend } from "./ui/legend.tsx"
+import { EASE_COLORS } from "./ui/motion.tsx"
 import { DIALOG_BODY, OVERLAY, dialogClass } from "./ui/overlay.ts"
 import { RT_CRON, RT_CRON_STEP, RT_CRON_STEP_BUTTON, rtCronCellClass } from "./ui/routines.ts"
 import { Segmented } from "./ui/segmented.tsx"
@@ -46,8 +47,6 @@ export function RoutineComposer(props: {
   onSubmit: (draft: ComposerDraft) => void
 }) {
   const { auto, common } = useCopy()
-  const tr = useCronTranslate()
-  const intl = useLocale() === "zh" ? "zh-CN" : "en-US"
   const [draft, setDraft] = useState<ComposerDraft>(() => ({
     ...EMPTY_DRAFT,
     repo:
@@ -55,7 +54,6 @@ export function RoutineComposer(props: {
       props.repos[0] ??
       null,
   }))
-  const [cell, setCell] = useState(0)
   const [error, setError] = useState<string | null>(null)
   const refs = useRef<Record<string, HTMLElement | null>>({})
   const at = (name: string) => (el: HTMLElement | null) => {
@@ -132,22 +130,6 @@ export function RoutineComposer(props: {
     e.preventDefault()
     refs.current[next]?.focus()
   }
-  const segments = splitCron(draft.schedule)
-  const stepCell = (delta: 1 | -1) => {
-    const segment = CRON_SEGMENTS[cell]
-    if (segment)
-      patch({ schedule: setSegment(draft.schedule, cell, stepSegment(segment, segments[cell] ?? "*", delta)) })
-  }
-  const scheduleKeys = (e: KeyboardEvent) => {
-    if (e.ctrlKey || e.metaKey || e.altKey) return
-    if (e.key === "ArrowLeft" || e.key === "h") setCell(moveSegmentCursor(cell, -1))
-    else if (e.key === "ArrowRight" || e.key === "l") setCell(moveSegmentCursor(cell, 1))
-    else if (e.key === "ArrowUp" || e.key === "ArrowDown") stepCell(e.key === "ArrowUp" ? 1 : -1)
-    else return
-    e.preventDefault()
-  }
-  const preview = previewScheduleWith(draft.schedule, Date.now(), tr, intl)
-  const described = describeCronWith(draft.schedule, tr)
 
   return (
     <div className={OVERLAY} onMouseDown={(e) => e.target === e.currentTarget && closeDialog()}>
@@ -249,63 +231,11 @@ export function RoutineComposer(props: {
             />
           </div>
           {triggerMode === "schedule" ? (
-            <div className={FIELD}>
-              <span className={`${FIELD_LABEL} ${KB_LABEL}`}>
-                {auto.fieldSchedule}
-                <span className={`keys-only text-muted ${KB_HINT}`}>←/→ ↑/↓</span>
-              </span>
-              <SelectorField
-                fieldRef={at("schedule")}
-                kind="cells"
-                label={auto.fieldSchedule}
-                className={RT_CRON}
-                onKeyDown={scheduleKeys}
-              >
-                {CRON_SEGMENTS.map((segment, index) => (
-                  <button
-                    type="button"
-                    key={segment}
-                    tabIndex={-1}
-                    className={rtCronCellClass(index === cell)}
-                    onClick={() => {
-                      setCell(index)
-                      refs.current.schedule?.focus()
-                    }}
-                  >
-                    {segments[index] ?? "*"}
-                    <span>{auto.cronField[segment]}</span>
-                  </button>
-                ))}
-              </SelectorField>
-              <div className={RT_CRON_STEP}>
-                {([-1, 1] as const).map((delta) => {
-                  const field = auto.cronField[CRON_SEGMENTS[cell] ?? "minute"] ?? ""
-                  return (
-                    <button
-                      type="button"
-                      key={delta}
-                      tabIndex={-1}
-                      className={RT_CRON_STEP_BUTTON}
-                      aria-label={t(delta < 0 ? "pages.cronDown" : "pages.cronUp", { field })}
-                      onClick={() => {
-                        stepCell(delta)
-                        refs.current.schedule?.focus()
-                      }}
-                    >
-                      <Mark is={delta < 0 ? "minus" : "plus"} />
-                    </button>
-                  )
-                })}
-              </div>
-              {preview.kind === "ok" ? (
-                <p className="mono text-success">
-                  {described ? `${described}, ` : ""}
-                  {preview.relative}, {preview.absolute}
-                </p>
-              ) : (
-                <p className="mono text-error">{preview.kind === "never" ? auto.cronNever : auto.cronInvalid}</p>
-              )}
-            </div>
+            <RoutineSchedule
+              schedule={draft.schedule}
+              fieldRef={at("schedule")}
+              onChange={(schedule) => patch({ schedule })}
+            />
           ) : (
             <>
               <div className={FIELD}>
@@ -351,6 +281,102 @@ export function RoutineComposer(props: {
           </div>
         </div>
       </dialog>
+    </div>
+  )
+}
+
+export function RoutineSchedule({
+  schedule,
+  onChange,
+  fieldRef,
+  alwaysShowSteps,
+}: {
+  schedule: string
+  onChange: (schedule: string) => void
+  fieldRef?: (el: HTMLElement | null) => void
+  alwaysShowSteps?: boolean
+}) {
+  const { auto } = useCopy()
+  const ref = useRef<HTMLDivElement | null>(null)
+  const [cell, setCell] = useState(0)
+  const tr = useCronTranslate()
+  const intl = useLocale() === "zh" ? "zh-CN" : "en-US"
+  const segments = splitCron(schedule)
+  const stepCell = (delta: 1 | -1) => {
+    const segment = CRON_SEGMENTS[cell]
+    if (segment) onChange(setSegment(schedule, cell, stepSegment(segment, segments[cell] ?? "*", delta)))
+  }
+  const scheduleKeys = (e: KeyboardEvent) => {
+    if (e.ctrlKey || e.metaKey || e.altKey) return
+    if (e.key === "ArrowLeft" || e.key === "h") setCell(moveSegmentCursor(cell, -1))
+    else if (e.key === "ArrowRight" || e.key === "l") setCell(moveSegmentCursor(cell, 1))
+    else if (e.key === "ArrowUp" || e.key === "ArrowDown") stepCell(e.key === "ArrowUp" ? 1 : -1)
+    else return
+    e.preventDefault()
+  }
+  const preview = previewScheduleWith(schedule, Date.now(), tr, intl)
+  const described = describeCronWith(schedule, tr)
+
+  return (
+    <div className={FIELD}>
+      <span className={`${FIELD_LABEL} ${KB_LABEL}`}>
+        {auto.fieldSchedule}
+        <span className={`keys-only text-muted ${KB_HINT}`}>←/→ ↑/↓</span>
+      </span>
+      <SelectorField
+        fieldRef={(el) => {
+          ref.current = el
+          fieldRef?.(el)
+        }}
+        kind="cells"
+        label={auto.fieldSchedule}
+        className={alwaysShowSteps ? `${RT_CRON} not-focus:border-line!` : RT_CRON}
+        onKeyDown={scheduleKeys}
+      >
+        {CRON_SEGMENTS.map((segment, index) => (
+          <button
+            type="button"
+            key={segment}
+            tabIndex={-1}
+            className={rtCronCellClass(index === cell)}
+            onClick={() => {
+              setCell(index)
+              ref.current?.focus()
+            }}
+          >
+            {segments[index] ?? "*"}
+            <span>{auto.cronField[segment]}</span>
+          </button>
+        ))}
+      </SelectorField>
+      <div className={alwaysShowSteps ? `${RT_CRON_STEP} flex!` : RT_CRON_STEP}>
+        {([-1, 1] as const).map((delta) => {
+          const field = auto.cronField[CRON_SEGMENTS[cell] ?? "minute"] ?? ""
+          return (
+            <button
+              type="button"
+              key={delta}
+              tabIndex={-1}
+              className={`${RT_CRON_STEP_BUTTON} ${EASE_COLORS} active:scale-95 motion-reduce:active:scale-none`}
+              aria-label={t(delta < 0 ? "pages.cronDown" : "pages.cronUp", { field })}
+              onClick={() => {
+                stepCell(delta)
+                ref.current?.focus()
+              }}
+            >
+              <Mark is={delta < 0 ? "minus" : "plus"} />
+            </button>
+          )
+        })}
+      </div>
+      {preview.kind === "ok" ? (
+        <p className="mono text-success">
+          {described ? `${described}, ` : ""}
+          {preview.relative}, {preview.absolute}
+        </p>
+      ) : (
+        <p className="mono text-error">{preview.kind === "never" ? auto.cronNever : auto.cronInvalid}</p>
+      )}
     </div>
   )
 }

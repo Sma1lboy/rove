@@ -1,3 +1,4 @@
+import { previewScheduleWith } from "@sma1lboy/rove-core/automations/cron-core.ts"
 import fixture from "../../../rove-ios/Sources/RoveMobile/Demo/demo-fixture.json"
 import type { RelayTransport } from "../relay-transport.ts"
 import bots from "./bots-fixture.json"
@@ -63,6 +64,33 @@ function resolve(value: Json, now: number): Json {
 }
 
 export function answer(op: string, args: Obj = {}, now = Date.now()): Json {
+  const byBot = ops["bots.routines"]
+  if (
+    op === "routine.create" &&
+    isObj(byBot) &&
+    typeof args.targetTask === "string" &&
+    typeof args.schedule === "string"
+  ) {
+    const bot = byBot[args.targetTask] ?? { automations: [] }
+    if (isObj(bot) && Array.isArray(bot.automations)) {
+      const preview = previewScheduleWith(args.schedule, now, (key) => key, "en-US")
+      if (preview.kind !== "ok") return {}
+      const row = {
+        id: `demo-${args.targetTask}-${bot.automations.length}`,
+        repo: args.repo,
+        name: args.name,
+        prompt: args.prompt,
+        schedule: args.schedule,
+        enabled: true,
+        nextRunAt: new Date(preview.nextRunMs).toISOString(),
+        target: { kind: "existing-tab", taskId: args.targetTask, tabId: args.targetTab },
+      }
+      bot.automations.push(row)
+      byBot[args.targetTask] = bot
+      also("routine.list", "automations", [row])
+      return { automation: row }
+    }
+  }
   if (op === "tasks.tabs" && Array.isArray(args.taskIds)) {
     const tabsByTask: Obj = {}
     for (const id of args.taskIds) {
