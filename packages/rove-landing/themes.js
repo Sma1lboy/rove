@@ -1,6 +1,6 @@
 var ROVE_I18N = (function () {
   var zh = {
-    'meta.title': 'Rove — 主题',
+    'meta.title': 'Rove 主题：外观包和配色主题',
     'meta.desc': 'Rove 的外观包和配色主题：外观包把整个界面重画一遍，配色主题只换颜色。都是一条命令安装，也可以让 agent 按一句话做一套。',
     'nav.docs': '文档',
     'nav.bots': 'Bots',
@@ -104,7 +104,7 @@ var ROVE_I18N = (function () {
     'footer.copy': '© 2026 Sma1lboy。MIT 许可。',
   };
   var en = {
-    'meta.title': 'Rove: themes',
+    'meta.title': 'Rove themes: appearance packages and colour themes',
     'meta.desc': 'Looks and colour themes for Rove: an appearance package redraws the whole interface, a colour theme changes the colours. Install with one command, or have your agent make one from a sentence.',
     'nav.docs': 'Docs',
     'nav.bots': 'Bots',

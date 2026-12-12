@@ -1,6 +1,6 @@
 var ROVE_I18N = (function () {
   var zh = {
-    'meta.title': 'Rove：Bots',
+    'meta.title': 'Rove Bots：跑在你自己电脑上的个人助手',
     'meta.desc': 'Rove Bot 市场：跑在你自己电脑上的个人助手，有独立目录、SOUL.md 和 MEMORY.md。一条命令安装，也可以把别家的助手搬过来。',
     'sheet.skip': '跳到正文',
     'sheet.nav.docs': '文档', 'sheet.nav.bots': 'Bots', 'sheet.nav.mods': '模组', 'sheet.nav.themes': '主题', 'sheet.nav.changelog': '更新日志', 'sheet.nav.github': 'GitHub',
@@ -61,8 +61,8 @@ var ROVE_I18N = (function () {
     'ga.copyright': '© 2026 Sma1lboy。MIT 许可。',
   };
   var en = {
-    'meta.title': 'Rove: bots',
-    'meta.desc': 'Personal bots for Rove: standing assistants that run on your machine with your existing engine and subscription. Install one with a single command or bring one from another tool.',
+    'meta.title': 'Rove bots: personal assistants on your own machine',
+    'meta.desc': 'Personal bots for Rove that run on your machine with your own engine. Install one with a single command or bring one from another tool.',
     'sheet.skip': 'Skip to content',
     'sheet.nav.docs': 'Docs', 'sheet.nav.bots': 'Bots', 'sheet.nav.mods': 'Mods', 'sheet.nav.themes': 'Themes', 'sheet.nav.changelog': 'Changelog', 'sheet.nav.github': 'GitHub',
     'hero.h1': 'Bots <span class="thin">that stay around on your machine</span>',
