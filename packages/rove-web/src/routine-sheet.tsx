@@ -8,8 +8,8 @@ import { routineWebhookPath } from "@sma1lboy/rove-core/automations/automation-t
 import { describeCronWith } from "@sma1lboy/rove-core/automations/cron-core.ts"
 import { type ComponentProps, useState } from "react"
 import { t, useLocale } from "./i18n/index.ts"
-import { fill, useCopy, useCronTranslate } from "./pages-kit.ts"
-import type { RoutineDetail } from "./routine-detail.tsx"
+import { useCopy, useCronTranslate } from "./pages-kit.ts"
+import { Delivers, type RoutineDetail } from "./routine-detail.tsx"
 import { OUTCOMES, type Outcome, SOURCES, filterRuns, formatDuration, runDurationMs } from "./routine-run-log.ts"
 import { runEngineLabel, useRunStatusText } from "./routine-run-log.tsx"
 import { responseText, runErrorText } from "./routine-run-text.ts"
@@ -75,16 +75,7 @@ export function RoutineSheet(props: ComponentProps<typeof RoutineDetail> & { onC
               <PhoneFact label={t("pages.routineProject")}>{props.project}</PhoneFact>
               {!routine.script && (
                 <PhoneFact label={t("pages.routineDelivers")}>
-                  {routine.target
-                    ? fill(auto.targetExisting, {
-                        task: props.targetTitle ?? routine.target.taskId,
-                        tab: routine.target.tabId,
-                      })
-                    : routine.persistentSession
-                      ? routine.newConversation
-                        ? auto.targetStandingNew
-                        : auto.targetStanding
-                      : auto.targetFresh}
+                  <Delivers routine={routine} targetTitle={props.targetTitle} onOpen={props.onOpenDelivery} />
                 </PhoneFact>
               )}
               <PhoneFact label={t("pages.phone.lastRun")}>
