@@ -153,3 +153,30 @@ test("both built-in characters and built faces render per-eye tracking elements"
     expect(html).toContain('data-tp-part="bot-eye-right"')
   }
 })
+
+test("the robot wears the selected colour and extras while typing, unless a supplied action image takes over", () => {
+  const look = { hair: "helmet", color: "#c9714f", acc: ["headphones"] }
+  const show = (images: Record<string, string>) =>
+    renderToStaticMarkup(
+      <BotAvatar task={{ repo: "helper" }} className="size-16" followEyes action="working" face={{ look, images }} />,
+    )
+  const typing = show({})
+  expect(typing).toContain("#c9714f")
+  expect(typing).toContain("acc-headphones.webp")
+  expect(typing).toContain('data-tp-part="bot-laptop"')
+  expect(typing).not.toContain("hair-helmet.webp")
+  const supplied = show({ working: "/busy.png" })
+  expect(supplied).toContain("/busy.png")
+  expect(supplied).not.toContain("bot-laptop")
+})
+
+test("compact built-ins use still portraits, and only the large working portrait offers animated typing", () => {
+  const task = { repo: "helper" }
+  const small = renderToStaticMarkup(<BotAvatar task={task} className="size-8" action="working" />)
+  expect(small).toContain("-typing.webp")
+  expect(small).not.toContain("-working.webp")
+  const large = renderToStaticMarkup(<BotAvatar task={task} className="size-16" action="working" followEyes />)
+  expect(large).toContain("-typing.webp")
+  expect(large).toContain("-working.webp")
+  expect(large).toContain("(prefers-reduced-motion: no-preference)")
+})

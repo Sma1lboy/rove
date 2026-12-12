@@ -2,24 +2,25 @@ import type { GateRow, RowStatus, TaskRow, TaskRowPr } from "rove-bridge/protoco
 import type { AppModel } from "./model.ts"
 import { createStore } from "./store.ts"
 import type { Entry } from "./transcript-data.ts"
-import { reducedMotion } from "./ui.ts"
 
 export type BotAction = "idle" | "working" | "waiting" | "done"
 
-const AVATARS: Record<BotAction, string>[] = [
+const AVATARS = [
   {
     idle: new URL("./bot-avatars/1.png", import.meta.url).href,
+    workingStill: new URL("./bot-avatars/1-typing.webp", import.meta.url).href,
     working: new URL("./bot-avatars/1-working.webp", import.meta.url).href,
     waiting: new URL("./bot-avatars/1-waiting.webp", import.meta.url).href,
     done: new URL("./bot-avatars/1-done.webp", import.meta.url).href,
   },
   {
     idle: new URL("./bot-avatars/2.png", import.meta.url).href,
+    workingStill: new URL("./bot-avatars/2-typing.webp", import.meta.url).href,
     working: new URL("./bot-avatars/2-working.webp", import.meta.url).href,
     waiting: new URL("./bot-avatars/2-waiting.webp", import.meta.url).href,
     done: new URL("./bot-avatars/2-done.webp", import.meta.url).href,
   },
-]
+] as const
 
 export const HAIRS = ["short", "long", "bob", "twin", "spiky", "pony", "curly"] as const
 export const ACCS = [
@@ -158,9 +159,8 @@ export function botBuiltinIndex(task: Pick<TaskRow, "repo">): 0 | 1 {
   return (sum % AVATARS.length) as 0 | 1
 }
 
-export function botAvatar(task: Pick<TaskRow, "repo">, action: BotAction = "idle"): string {
-  const set = AVATARS[botBuiltinIndex(task)] as Record<BotAction, string>
-  return set[reducedMotion() ? "idle" : action]
+export function botAvatar(task: Pick<TaskRow, "repo">, action: BotAction | "workingStill" = "idle"): string {
+  return AVATARS[botBuiltinIndex(task)][action]
 }
 
 export function botFamily(bot: TaskRow, tasks: readonly TaskRow[]): TaskRow[] {
