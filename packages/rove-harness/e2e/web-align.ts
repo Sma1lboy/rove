@@ -154,6 +154,7 @@ async function run({ size, scheme, scene }: (typeof jobs)[number]): Promise<void
     await page.getByText("payments-api").first().waitFor()
     try {
       for (const step of steps) await click(page, step)
+      if (scene.name === "session-setup") await page.getByText("Preparing the worktree…").waitFor({ timeout: STEP_MS })
     } catch {
       unreached.push(id)
       return

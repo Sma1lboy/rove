@@ -151,6 +151,7 @@ function Shell({ model }: { model: AppModel }) {
   const pageOn = useStore(page)
   const dragging = useStore(layoutMoving) === "drag"
   const composing = useStore(newSession) !== null
+  const preparing = useStore(model.preparing) !== null
   const reachable = remote.find((row) => row.id === selection.taskId && !row.machine?.stale)
   const task = selectedRow(payload, selection.taskId) ?? reachable ?? null
   const remoteTask = reachable ? undefined : remote.find((row) => row.id === selection.taskId)
@@ -160,10 +161,13 @@ function Shell({ model }: { model: AppModel }) {
   const botOnly = panelColumns > 0 && sideCols.every((col) => col.kind === "bot")
   const ownView = useStore(packageView)
   const viewOn = usePackageDraws("package.view") && ownView !== null
-  const surface = narrow ? surfaceFor(pane, !!task || !!remoteTask, pageOn !== null || composing || viewOn) : null
+  const surface = narrow
+    ? surfaceFor(pane, !!task || !!remoteTask || preparing, pageOn !== null || composing || viewOn)
+    : null
   useEffect(
-    () => model.setTaskShown(surface === null || (surface === "content" && pageOn === null && !composing)),
-    [model, surface, pageOn, composing],
+    () =>
+      model.setTaskShown(!preparing && (surface === null || (surface === "content" && pageOn === null && !composing))),
+    [model, surface, pageOn, composing, preparing],
   )
   const pack = useActiveThemePackage()
   const packFrame = pack?.manifest.layout?.frame
