@@ -1,6 +1,6 @@
 import type { AutomationEventTrigger } from "./automation-event-contracts.ts"
 import type { EngineRoute } from "./engine-fallback.ts"
-export { engineQueue } from "./engine-fallback.ts"
+export { engineQueue, routineQueue } from "./engine-fallback.ts"
 import type { VendorId } from "./contracts.ts"
 import type { DeliveryStatus } from "./delivery-contracts.ts"
 import type { SkipVerdict } from "./runnability-contracts.ts"
@@ -98,6 +98,8 @@ export type AutomationTrigger = "scheduled" | "manual" | "webhook" | "event"
 export interface AutomationRun {
   readonly id: string
   readonly automationId: string
+  readonly engineModel?: string
+  readonly engineSwitch?: "quota" | "startup" | "recovered"
   readonly engine?: string
   readonly runNumber: number
   readonly scheduledFor: string

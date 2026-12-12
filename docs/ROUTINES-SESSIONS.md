@@ -32,6 +32,8 @@ Between runs, Rove stops the engine and resumes its conversation on the next run
 
 ## Engine fallback
 
+In **Routines**, open a routine and choose **Add backup**. Use **Change** to pick an engine and model, the arrows to change priority, and × to remove a row. The first row is the primary engine. Changes save immediately. **Runs** shows the engine and model for new runs and labels switches caused by quota or startup failures.
+
 Use `rove api engine-list --status` to check engine IDs and sign-in. Set an ordered default in the file opened by `rove config`. Leave it empty to keep automatic switching off.
 
 ```json

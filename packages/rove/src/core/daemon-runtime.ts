@@ -38,6 +38,7 @@ import {
 import { loadStateFile } from "@sma1lboy/rove-core/state/store.ts"
 import { stateFileTabsPersistence } from "@sma1lboy/rove-core/state/tabs-persistence.ts"
 import { preferredReleaseChannel, updateDelayHours } from "@sma1lboy/rove-core/state/update-channel.ts"
+import { resolvePreferredVendor } from "@sma1lboy/rove-core/state/vendor-prefs.ts"
 import type { TerminalTab } from "@sma1lboy/rove-core/tabs/terminal-tab-shapes.ts"
 import { conversationTitle } from "@sma1lboy/rove-core/tabs/terminal-tab-split.ts"
 import { DEFAULT_TASK_VENDOR, isTaskStatus } from "@sma1lboy/rove-core/types/task.ts"
@@ -164,6 +165,7 @@ export const daemonRuntime: DaemonRuntimeAdapter = {
         ? t("automations.switchStartup", { name, engine })
         : t("automations.switchRecovered", { name, engine }),
   routinePausedTitle: (name, count) => t("automations.pausedAfterFailures", { name, count }),
+  preferredDirectoryVendor: resolvePreferredVendor,
   defaultTaskVendor: DEFAULT_TASK_VENDOR,
   placeholderTaskTitle: PLACEHOLDER_TASK_TITLE,
   isTaskStatus,

@@ -259,6 +259,7 @@ export const pagesOps: OpTable = {
     async run(args, ctx) {
       const id = taskId(args, "id")
       const vendor = await engineId(args, "engine", ctx)
+      const fallback = args.engineFallback === "" ? "" : optStr(args, "engineFallback")
       const pinned = optStr(args, "model") ? model(args) : ""
       const effort = optStr(args, "effort") ? effortLevel(args, "effort") : ""
       return ctx.api.verb("routine-update", [
@@ -266,6 +267,7 @@ export const pagesOps: OpTable = {
         flag("vendor", vendor),
         flag("model", pinned),
         flag("effort", effort),
+        ...(fallback !== undefined ? [flag("engine-fallback", fallback)] : []),
       ])
     },
   },

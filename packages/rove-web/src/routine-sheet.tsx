@@ -11,7 +11,7 @@ import { t, useLocale } from "./i18n/index.ts"
 import { fill, useCopy, useCronTranslate } from "./pages-kit.ts"
 import type { RoutineDetail } from "./routine-detail.tsx"
 import { OUTCOMES, type Outcome, SOURCES, filterRuns, formatDuration, runDurationMs } from "./routine-run-log.ts"
-import { useRunStatusText } from "./routine-run-log.tsx"
+import { runEngineLabel, useRunStatusText } from "./routine-run-log.tsx"
 import { responseText, runErrorText } from "./routine-run-text.ts"
 import { routineLook } from "./routines-data.ts"
 import { Mark } from "./ui/glyph.tsx"
@@ -71,7 +71,7 @@ export function RoutineSheet(props: ComponentProps<typeof RoutineDetail> & { onC
                   <span className="font-mono">{routineWebhookPath(routine.id)}</span>
                 </PhoneFact>
               )}
-              {props.engine && <PhoneFact label={t("pages.routineEngine")}>{props.engine}</PhoneFact>}
+
               <PhoneFact label={t("pages.routineProject")}>{props.project}</PhoneFact>
               {!routine.script && (
                 <PhoneFact label={t("pages.routineDelivers")}>
@@ -92,6 +92,11 @@ export function RoutineSheet(props: ComponentProps<typeof RoutineDetail> & { onC
               </PhoneFact>
             </PhoneGroup>
 
+            {props.engine && (
+              <PhoneGroup inset label={t("pages.routineEngine")}>
+                <div className="px-3 py-2">{props.engineList}</div>
+              </PhoneGroup>
+            )}
             <PhoneGroup inset label={t(routine.script ? "pages.phone.script" : "pages.phone.prompt")}>
               <p className={`${CARD_TEXT} ${routine.script ? "font-mono" : "font-sans"}`}>
                 {routine.script ? routine.script.command : routine.prompt}
@@ -228,7 +233,9 @@ function RunRow(props: {
     <PhoneStatusRow
       mark={null}
       title={`#${run.runNumber} ${props.status}`}
-      line2={<span className="min-w-0 truncate">{line.filter(Boolean).join(" · ")}</span>}
+      line2={
+        <span className="min-w-0 wrap-anywhere">{[runEngineLabel(run), ...line].filter(Boolean).join(" · ")}</span>
+      }
       status={<LookDots look={routineLook(run.status, true)} />}
       disabled={!taskId}
       onClick={() => taskId && props.open(taskId)}

@@ -7,6 +7,9 @@ import type { DotLook } from "@sma1lboy/rove-core/lib/status-dots.ts"
 import { fill } from "./pages-kit.ts"
 
 export interface RoutinesReply {
+  readonly defaultTaskVendor?: string
+  readonly directoryVendor?: string
+  readonly engineFallback?: string
   readonly automations: readonly Automation[]
   readonly keepsDaemonAlive: boolean
   readonly lastRunStatus?: Readonly<Record<string, AutomationRunStatus>>

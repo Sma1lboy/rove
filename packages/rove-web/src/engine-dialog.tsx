@@ -43,6 +43,8 @@ function seedEffort(engine: PickerEngine | undefined, current: string | undefine
 
 export function ChangeEngineDialog(props: {
   model: AppModel
+  exclude?: readonly string[]
+  modelOnly?: boolean
   current: () => Promise<EngineCurrent>
   onSet: (pick: EnginePick) => Promise<void>
 }) {
@@ -61,7 +63,9 @@ export function ChangeEngineDialog(props: {
       model.client.request<{ engines: PickerEngine[] }>("engines.list", { all: true }),
       props.current(),
     ]).then(([list, got]) => {
-      const usable = offeredEngines(list.engines, got.engine).filter((e) => e.ready !== false || e.id === got.engine)
+      const usable = offeredEngines(list.engines, got.engine).filter(
+        (e) => !props.exclude?.includes(e.id) && (e.ready !== false || e.id === got.engine),
+      )
       const start = usable.find((e) => e.id === got.engine) ?? usable[0]
       setEngines(usable)
       setCurrent(got)
@@ -73,7 +77,7 @@ export function ChangeEngineDialog(props: {
   }, [model])
 
   const engine = engines.find((e) => e.id === pick)
-  const levels = engine?.effortLevels ?? []
+  const levels = props.modelOnly ? [] : (engine?.effortLevels ?? [])
   const choices = levels.length > 0 ? ["", ...levels] : []
   const suggestions = (engine?.models ?? [])
     .map((m) => m.id)
@@ -150,6 +154,7 @@ export function ChangeEngineDialog(props: {
             </li>
           ))}
         </ul>
+        {loaded && !engine && <p className={HINT}>{t("pages.noOtherEngines")}</p>}
         {loaded && engine && engine.acceptsModel && (
           <label className={FIELD}>
             <span className={`${FIELD_LABEL}`}>{tc("tasks", "engineModel.label")}</span>

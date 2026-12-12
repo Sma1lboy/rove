@@ -131,7 +131,11 @@ export const AUTOMATION_HANDLERS: readonly DaemonRequestHandler[] = [
         const failure = lastRoutineFailure(recent, ctx.deliveries)
         if (failure) lastFailure[automation.id] = failure
       }
+      const engineFallback = ctx.runtime?.getPersistedString?.("engineFallback")
       return {
+        ...(engineFallback ? { engineFallback } : {}),
+        defaultTaskVendor: ctx.runtime?.defaultTaskVendor,
+        directoryVendor: ctx.runtime?.preferredDirectoryVendor?.(),
         automations,
         lastRunStatus,
         lastFailure,
@@ -277,7 +281,14 @@ export const AUTOMATION_HANDLERS: readonly DaemonRequestHandler[] = [
       if (automation.restartEngine && automation.sessionTaskId) {
         const task = ctx.orch.getTask(automation.sessionTaskId)
         if (task && !task.deletion) {
-          await syncStandingEngine(ctx.orch, automation, task, ctx.runtime.defaultTaskVendor)
+          await syncStandingEngine(
+            ctx.orch,
+            automation,
+            task,
+            automation.repo
+              ? ctx.runtime.defaultTaskVendor
+              : (ctx.runtime.preferredDirectoryVendor?.() ?? ctx.runtime.defaultTaskVendor),
+          )
         }
       }
       const released = current.sessionTaskId && !automation.sessionTaskId ? current.sessionTaskId : undefined

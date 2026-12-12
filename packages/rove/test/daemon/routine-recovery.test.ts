@@ -83,6 +83,13 @@ it("advances through quota and startup failures, then returns to the preferred e
     { vendor: "antigravity" },
     { vendor: "codex", model: "astra" },
   ])
+  expect(h.automations.runsFor(a.id).map((r) => [r.engine, r.engineModel, r.engineSwitch])).toEqual([
+    ["codex", "astra", "recovered"],
+    ["antigravity", undefined, undefined],
+    ["antigravity", undefined, "startup"],
+    ["claude", "sonnet", "quota"],
+    ["codex", "astra", undefined],
+  ])
   expect(notices).toEqual(["claude:sonnet quota", "antigravity startup", "codex:astra recovered"])
 })
 
@@ -106,4 +113,15 @@ it("uses the global list, respects opt-out and clears backoff only after a succe
   await reportDelivery(h.deps, h.automations.runsFor(a.id)[0]!.deliveryId!, { outcome: "done", summary: "fixed" })
   expect(h.automations.get(a.id)?.failureStreak).toBeUndefined()
   expect(h.inbox.snapshot()).toEqual([])
+})
+
+it("keeps the configured engine when the global queue is malformed", async () => {
+  const h = await harness()
+  const { deps, created } = fakeDeps({ store: h.automations })
+  const a = await h.automations.create(automation({ vendor: "codex" }))
+  const runtime = { ...deps.runtime, getPersistedString: () => "codex,claude," }
+  expect(await runAutomationOnce({ ...deps, runtime }, a, { trigger: "scheduled", scheduledFor: NOW })).toBe(
+    "dispatched",
+  )
+  expect(created[0]).toMatchObject({ vendor: "codex" })
 })

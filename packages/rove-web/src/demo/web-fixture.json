@@ -4662,6 +4662,8 @@
     "automations": [
       {
         "id": "r-ok",
+        "vendor": "codex",
+        "engineFallback": "claude:sonnet,antigravity",
         "name": "nightly dependency audit",
         "repo": "/work/payments-api",
         "prompt": "Run the nightly dependency audit checks and report anything surprising.",

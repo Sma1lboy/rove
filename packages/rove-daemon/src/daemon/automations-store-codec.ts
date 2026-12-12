@@ -126,6 +126,10 @@ function normalizeRun(value: unknown): AutomationRun | null {
   return {
     id,
     automationId,
+    ...(nonEmptyString(raw.engineModel) ? { engineModel: raw.engineModel } : {}),
+    ...(raw.engineSwitch === "quota" || raw.engineSwitch === "startup" || raw.engineSwitch === "recovered"
+      ? { engineSwitch: raw.engineSwitch }
+      : {}),
     ...(nonEmptyString(raw.engine) ? { engine: raw.engine } : {}),
     runNumber: typeof raw.runNumber === "number" && raw.runNumber > 0 ? raw.runNumber : 1,
     scheduledFor,
@@ -145,7 +149,7 @@ function normalizeRun(value: unknown): AutomationRun | null {
     ...(typeof raw.response?.text === "string" && nonEmptyString(raw.response.at)
       ? { response: { text: raw.response.text, at: raw.response.at } }
       : {}),
-    ...(raw.deliveryStatus === "reported" || raw.deliveryStatus === "quiet"
+    ...(raw.deliveryStatus === "reported" || raw.deliveryStatus === "quiet" || raw.deliveryStatus === "rate-limited"
       ? { deliveryStatus: raw.deliveryStatus }
       : {}),
     at,

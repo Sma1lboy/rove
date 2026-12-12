@@ -10,7 +10,6 @@ import {
 } from "@sma1lboy/rove-core/automations/automation-trigger-core.ts"
 import { useEffect, useRef, useState } from "react"
 import { ConfirmDialog } from "./dialogs.tsx"
-import { ChangeEngineDialog } from "./engine-dialog.tsx"
 import { useEngineIcons, useEnginesVersion } from "./engine-icons.ts"
 import { t } from "./i18n/index.ts"
 import { useNarrow } from "./layout.ts"
@@ -32,6 +31,7 @@ import { PendingStarts } from "./pending-starts.tsx"
 import { lastReply, requestRemembered } from "./remembered.ts"
 import { RoutineComposer } from "./routine-composer.tsx"
 import { RoutineDetail } from "./routine-detail.tsx"
+import { routineEngineEditor } from "./routine-engine-editor.tsx"
 import { useRoutineRuns } from "./routine-run-log.tsx"
 import { RoutineSheet } from "./routine-sheet.tsx"
 import { type RoutinesReply, routineNeedsYou, whenText } from "./routines-data.ts"
@@ -295,31 +295,32 @@ export function RoutinesView({ model }: { model: AppModel }) {
 
   const engineOf = (routine: Automation) =>
     routineEngineText(routine, (id) => engineNames.find((e) => e.id === id)?.name ?? id, auto.engineDefault)
-  const changeEngine = () => {
-    if (!selected) return
-    const routine = selected
-    dialog.set(
-      <ChangeEngineDialog
-        model={model}
-        current={async () => ({ engine: routine.vendor, effort: routine.modelEffort, model: routine.model })}
-        onSet={async (pick) => {
-          const res = await c.request<{ releasedSessionTaskId?: string }>("routine.setEngine", {
-            id: routine.id,
-            engine: pick.engine.id,
-            model: pick.model ?? "",
-            effort: pick.effort ?? "",
+  const dialogOpen = useStore(dialog) !== null
+  const editor =
+    selected &&
+    routineEngineEditor({
+      model,
+      routine: selected,
+      defaultList: reply?.engineFallback,
+      defaultVendor: selected.repo ? reply?.defaultTaskVendor : reply?.directoryVendor,
+      engineNames,
+      busy: busy === selected.id,
+      save: async (fields) => {
+        setBusy(selected.id)
+        try {
+          const { automation } = await c.request<{ automation: Automation }>("routine.setEngine", {
+            id: selected.id,
+            ...fields,
           })
-          setNotice(
-            fill(res.releasedSessionTaskId ? auto.engineChangedNewSession : auto.engineChanged, {
-              name: routine.name,
-              engine: [pick.engine.name, pick.model, pick.effort].filter(Boolean).join(" · "),
-            }),
+          setReply((old) =>
+            old ? { ...old, automations: old.automations.map((a) => (a.id === selected.id ? automation : a)) } : old,
           )
           reload()
-        }}
-      />,
-    )
-  }
+        } finally {
+          setBusy(null)
+        }
+      },
+    })
   const repoName = (repo: string | undefined) =>
     repo === undefined
       ? t("rail.noProject")
@@ -340,7 +341,8 @@ export function RoutinesView({ model }: { model: AppModel }) {
     onRunNow: () => void runNow(),
     onToggle: () => void toggleEnabled(),
     onDelete: requestDelete,
-    onChangeEngine: changeEngine,
+    onChangeEngine: () => editor?.change(0),
+    engineList: editor?.list,
   }
   const detailNode = detailProps && <RoutineDetail {...detailProps} />
   const triggerSub = (routine: Automation) => routineTriggerSubtitle(routine, cronT)
@@ -426,7 +428,7 @@ export function RoutinesView({ model }: { model: AppModel }) {
         primary={{ label: t("pages.newRoutine"), onClick: () => void createRoutine() }}
       >
         {body}
-        {sheet && detailProps && <RoutineSheet {...detailProps} onClose={() => setSheet(false)} />}
+        {sheet && !dialogOpen && detailProps && <RoutineSheet {...detailProps} onClose={() => setSheet(false)} />}
       </PhonePage>
     )
   return (

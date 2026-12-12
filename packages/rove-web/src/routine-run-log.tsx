@@ -60,6 +60,17 @@ export function useRunStatusText(): (run: AutomationRun) => string {
   }
 }
 
+export function runEngineLabel(run: AutomationRun) {
+  const reason =
+    run.engineSwitch === "quota"
+      ? t("pages.routineQuotaSwitch")
+      : run.engineSwitch === "startup"
+        ? t("pages.routineStartupSwitch")
+        : run.engineSwitch === "recovered"
+          ? t("pages.routineRecovered")
+          : undefined
+  return [reason, run.engine, run.engineModel].filter(Boolean).join(" · ")
+}
 export function RunLog(props: {
   runs: readonly AutomationRun[]
   now: number
@@ -120,6 +131,7 @@ export function RunLog(props: {
               ) : (
                 <span className={RT_RUN_LINE}>{line}</span>
               )}
+              {run.engine && <div className="pl-5 text-muted wrap-anywhere">{runEngineLabel(run)}</div>}
               {error && (
                 <details className={RT_RUN_ERROR}>
                   <summary>{error.summary}</summary>

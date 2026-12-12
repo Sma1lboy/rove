@@ -243,6 +243,10 @@ export async function runAutomationOnce(
     } = {},
   ): Promise<AutomationRunStatus> => {
     if (status !== "dispatched" && status !== "revived" && status !== "dispatch_failed") route = undefined
+    const task = extra.taskId && !extra.blocked ? deps.orch.getTask(extra.taskId) : undefined
+    const engine =
+      task?.vendor ?? route?.selected.vendor ?? (extra.taskId && !extra.blocked ? automation.vendor : undefined)
+    const engineModel = task?.model ?? (route ? route.selected.model : automation.model)
     const run = await deps.store.recordRun(
       {
         automationId: automation.id,
@@ -252,7 +256,8 @@ export async function runAutomationOnce(
         ...(args.event ? { event: args.event.summary } : {}),
         at: new Date(now()).toISOString(),
         ...extra,
-        ...(route ? { engine: route.selected.vendor } : {}),
+        ...(engine ? { engine, ...(engineModel ? { engineModel } : {}) } : {}),
+        ...(route?.reason ? { engineSwitch: route.reason } : {}),
       },
       reserved,
       route?.route,
@@ -318,7 +323,12 @@ export async function runAutomationOnce(
     ).catch((err: unknown) => logDaemonError("automation-delivery", err))
   }
   try {
-    const queue = routineQueue(automation, deps.runtime.getPersistedString?.("engineFallback"))
+    let queue: ReturnType<typeof routineQueue> = []
+    try {
+      queue = routineQueue(automation, deps.runtime.getPersistedString?.("engineFallback"))
+    } catch (error) {
+      logDaemonError("routine-fallback", error)
+    }
     if (queue.length) {
       route = chooseEngine(automation, queue, now(), (vendor) => deps.runnability?.freshQuota(vendor)?.until)
       if (!route) return await record("skipped_blocked", { blocked: { run: false, reason: "quota" } })

@@ -98,7 +98,7 @@ describe("automation runner emit sites", () => {
       deps: {
         store,
         deliveries: fakeDeliveries().store,
-        orch: { createTask: async () => ({ id: "task-9" }) },
+        orch: { createTask: async () => ({ id: "task-9" }), getTask: () => ({ id: "task-9", vendor: "codex" }) },
         runtime: { startTaskSessionWithPrompt: async () => ({ started: true }) },
         link: (() => ({})) as never,
         mods: () => ({ handleUiReport: (r: Report) => seen.push(r) }),
