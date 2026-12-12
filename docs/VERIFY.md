@@ -43,7 +43,7 @@ Parallel worktrees often pass local tests while colliding semantically at merge 
 
 ## How it works
 
-1. **Deterministic risk profiling (`L0` / `L1` / `L2`)**: Inspects the branch diff against its base ref for high-impact signals — cross-package spans, large source churn, global event listeners, dynamic imports or Workers, build/packaging manifests, daemon/PTY lifecycle paths, OS-specific IPC, and layout/reconciliation changes.
+1. **Deterministic risk profiling (`L0` / `L1` / `L2`)**: Inspects the worktree (committed, uncommitted, and new untracked non-ignored files) against the merge base with its base ref for high-impact signals — cross-package spans, large source churn, global event listeners, dynamic imports or Workers, build/packaging manifests, daemon/PTY lifecycle paths, OS-specific IPC, and layout/reconciliation changes.
 2. **Heterogeneous engine selection**: Picks a read-only verifier engine different from the session's writer (`claude` → `codex`, `codex` → `claude`) so same-model blind spots do not repeat. Pass `--engine` to choose explicitly or `--allow-same-engine` when only one CLI is installed.
 3. **Dual-track Agentic Rubric**: The verifier explores the worktree in read-only mode, builds a 3–6 item repository-grounded rubric covering both local diff-hunk invariants and repo-wide sibling contracts, and returns a structured Evidence Packet (`verdict`, `rubric`, `findings`, `topFindings`, `liveChecksNeeded`, `usage`).
 4. **Optional self-repair (`--repair`)**: When the verdict is `BLOCK`, Rove formats the top ranked high/medium findings into a concise repair prompt and sends it back to the session with `--expect-report`.
