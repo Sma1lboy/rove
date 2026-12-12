@@ -274,6 +274,8 @@ footer a{color:var(--ink-2);text-decoration:none}
 footer a:hover{color:var(--accent-text)}
 footer .sp{flex:1 1 auto}
 footer .c{font-size:var(--fs-s);color:var(--ink-3)}
+.trail{flex:1 0 100%;aspect-ratio:11/5;margin-bottom:16px;border-radius:14px;overflow:hidden;background:#FAF4EA}
+.trail canvas{display:block;width:100%;height:100%;image-rendering:pixelated}
 
 /* responsive ------------------------------------------------------------ */
 @media (max-width:1080px){
@@ -298,6 +300,7 @@ footer .c{font-size:var(--fs-s);color:var(--ink-3)}
   .copy .hint{flex:1 0 100%;padding:8px 14px;border-top:var(--hair) solid var(--rule)}
   .code .c{display:block;padding-left:3ch}
   footer{margin-top:64px}
+  .trail{aspect-ratio:4/3}
 }
 @media (prefers-reduced-motion:reduce){
   *{transition:none!important}
