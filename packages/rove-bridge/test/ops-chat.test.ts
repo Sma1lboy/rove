@@ -39,7 +39,10 @@ test("a bot's soul and memory are read and saved through its session, and no oth
   expect(read.files["SOUL.md"]).toContain("I am Alfred")
 
   await run("bots.fileSave", { taskId: "T-BOT", file: "MEMORY.md", text: "- reads the brief on Lark\n" })
-  await run("bots.fileSave", { taskId: "T-BOT", file: "SOUL.md", text: "" })
+  await expect(
+    run("bots.fileSave", { taskId: "T-BOT", file: "MEMORY.md", expected: "", text: "stale draft" }),
+  ).resolves.toEqual({ conflict: "- reads the brief on Lark\n" })
+  await run("bots.fileSave", { taskId: "T-BOT", file: "SOUL.md", expected: read.files["SOUL.md"], text: "" })
   expect(await run("bots.files", { taskId: "T-BOT" })).toEqual({
     files: { "SOUL.md": "", "MEMORY.md": "- reads the brief on Lark\n" },
   })
