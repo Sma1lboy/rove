@@ -99,6 +99,11 @@ class DemoSocket {
 
   send(data: string): void {
     const { id, op, args } = JSON.parse(data) as { id: number; op: string; args?: Obj }
+    if (op === "task.openScratch" && args?.title === "Review checkout") {
+      const error = { code: "SESSION_FAILED", message: "Engine unavailable" }
+      queueMicrotask(() => this.onmessage?.({ data: JSON.stringify({ id, ok: false, error }) }))
+      return
+    }
     const delay = op === "task.ensureWorktree" && args?.taskId === "T-SETUP" ? 5000 : 0
     setTimeout(() => this.onmessage?.({ data: JSON.stringify({ id, ok: true, result: answer(op, args) }) }), delay)
   }

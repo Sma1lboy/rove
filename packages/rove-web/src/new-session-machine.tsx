@@ -2,7 +2,7 @@ import { en as tasksEn, zh as tasksZh } from "@sma1lboy/rove-core/i18n/messages/
 import { isDiskFull } from "@sma1lboy/rove-core/lib/error-message.ts"
 import { IconDeviceDesktop } from "@tabler/icons-react"
 import { useEffect, useState } from "react"
-import { BridgeRequestError } from "./bridge.ts"
+import { type BridgeClient, BridgeRequestError } from "./bridge.ts"
 import { t, useLocale } from "./i18n/index.ts"
 import { showLaunch } from "./launches.tsx"
 import { openConnectors } from "./layout.ts"
@@ -16,6 +16,7 @@ import {
   type RemoteRepo,
   type RemoteStartInput,
   carriedPick,
+  cloneLabel,
   enginesThere,
   remoteSpawnArgs,
   seedRemotePick,
@@ -377,19 +378,30 @@ function taskOrLaunch(model: AppModel, res: Spawned): string | undefined {
   return res.taskIds[0]
 }
 
-export async function spawnOnMachine(model: AppModel, input: RemoteStartInput): Promise<string | undefined> {
-  return taskOrLaunch(model, await model.client.request<Spawned>("task.spawn", remoteSpawnArgs(input)))
+export function remoteProgress(pick: RemotePick, machine: string): string {
+  return pick.clone
+    ? t("newSession.cloningOn", { source: cloneLabel(pick.ref), machine })
+    : t("newSession.startingOn", { machine })
+}
+
+export async function spawnOnMachine(
+  model: AppModel,
+  request: BridgeClient["request"],
+  input: RemoteStartInput,
+): Promise<string | undefined> {
+  return taskOrLaunch(model, await request<Spawned>("task.spawn", remoteSpawnArgs(input)))
 }
 
 export async function spawnInSandbox(
   model: AppModel,
+  request: BridgeClient["request"],
   repo: string,
   baseRef: string,
   engine: string,
   prompt: string,
   modelId: string,
 ): Promise<string | undefined> {
-  const res = await model.client.request<Spawned>("task.spawn", {
+  const res = await request<Spawned>("task.spawn", {
     repo,
     sandbox: "e2b",
     background: true,
@@ -405,7 +417,7 @@ export function ComposerNote(props: {
   progress: string | null
   error: string | null
   busy: boolean
-  onRetry: () => void
+  onRetry: (() => void) | undefined
 }) {
   const { progress, error } = props
   if (!progress && !error) return null
@@ -417,14 +429,21 @@ export function ComposerNote(props: {
           <span className={ROW_TITLE_RUNNING}>{progress}</span>
         </p>
       )}
-      {error && !isDiskFull(error) && <p className="m-0 text-error">※ {error}</p>}
-      {error && isDiskFull(error) && (
-        <p className="pointer-events-auto m-0 text-error" data-field="no-disk-space">
-          ※ {tc("tasks", "toast.noDiskSpace")}{" "}
-          <Button hit="tight" disabled={props.busy} onClick={props.onRetry}>
-            {t("newSession.retry")}
-          </Button>
-        </p>
+      {error && (
+        <div
+          role="alert"
+          className="flex min-w-0 items-center gap-2 text-error motion-safe:animate-fade-in"
+          data-field={isDiskFull(error) ? "no-disk-space" : "start-error"}
+        >
+          <span className="min-w-0 flex-1 max-h-24 overflow-y-auto [overflow-wrap:anywhere]">
+            {isDiskFull(error) ? tc("tasks", "toast.noDiskSpace") : error}
+          </span>
+          {props.onRetry && (
+            <Button hit="tight" disabled={props.busy} onClick={props.onRetry}>
+              {t("newSession.retry")}
+            </Button>
+          )}
+        </div>
       )}
     </div>
   )

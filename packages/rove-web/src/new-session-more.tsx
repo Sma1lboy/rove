@@ -1,8 +1,10 @@
+import { IconAdjustmentsHorizontal } from "@tabler/icons-react"
 import { type ReactNode, useState } from "react"
 import { t } from "./i18n/index.ts"
 import { LaterField } from "./new-session-later.tsx"
 import { type AgentPlace, AgentPlaceMenu } from "./new-session-machine.tsx"
 import { ChipPopover } from "./new-session-menus.tsx"
+import { Button } from "./ui/button.tsx"
 import { Chevron } from "./ui/chevron.tsx"
 import * as C from "./ui/composer.ts"
 import { Mark } from "./ui/glyph.tsx"
@@ -95,5 +97,21 @@ function Row(props: { label: string; dim?: ReactNode; sub?: boolean; disabled?: 
         </span>
       )}
     </button>
+  )
+}
+
+export function AdvancedToggle({ open, onToggle }: { open: boolean; onToggle: () => void }) {
+  return (
+    <Button
+      variant="row"
+      className={C.chipClass(open)}
+      title={t("newSession.advanced")}
+      aria-expanded={open}
+      onClick={onToggle}
+    >
+      <IconAdjustmentsHorizontal aria-hidden="true" className="hidden size-4 narrow:block" />
+      <span className={C.CHIP_WORD}>{t("newSession.advanced")}</span>
+      <Chevron right={!open} className="narrow:hidden" />
+    </Button>
   )
 }

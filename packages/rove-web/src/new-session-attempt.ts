@@ -1,0 +1,96 @@
+import { useRef, useState } from "react"
+import { type BridgeClient, BridgeRequestError } from "./bridge.ts"
+import { t } from "./i18n/index.ts"
+import { startError } from "./new-session-machine.tsx"
+
+type Args = Record<string, unknown>
+
+function resumable(client: BridgeClient) {
+  const opened = new Map<string, string>()
+  let uncertain = false
+  const request = async <T>(op: string, args: Args = {}): Promise<T> => {
+    const { title, prompt, ...target } = args
+    const key = JSON.stringify([op, target])
+    const taskId = opened.get(key)
+    try {
+      if (taskId) {
+        if (op !== "task.spawn" && op !== "tab.new") return { taskId } as T
+        const sent = await client.request<{ delivered: boolean }>("tab.send", { taskId, prompt })
+        if (!sent.delivered) throw new BridgeRequestError("BAD_RESULT", t("newSession.uncertain"))
+        return (op === "tab.new" ? sent : { taskIds: [taskId] }) as T
+      }
+      const result = await client.request<T>(op, args)
+      if (
+        (op === "task.openScratch" || op === "task.openCheckout") &&
+        result &&
+        typeof result === "object" &&
+        "taskId" in result &&
+        typeof result.taskId === "string"
+      )
+        opened.set(key, result.taskId)
+      return result
+    } catch (err) {
+      if (err instanceof BridgeRequestError) {
+        const id = err.detail?.taskId
+        if (
+          (op === "task.spawn" || (op === "tab.new" && id === args.taskId)) &&
+          prompt &&
+          !args.agents &&
+          typeof id === "string" &&
+          [
+            "SESSION_FAILED",
+            "NOT_DELIVERED",
+            "ENGINE_LIMIT",
+            "ENGINE_ADMISSION_BUSY",
+            "ENGINE_ADMISSION_UNAVAILABLE",
+          ].includes(err.code)
+        )
+          opened.set(key, id)
+        else if (
+          ((op === "task.spawn" || op === "tab.new") && typeof id === "string") ||
+          ["NOT_CONNECTED", "BAD_RESULT", "PARTIAL_FANOUT"].includes(err.code)
+        )
+          uncertain = true
+      }
+      throw err
+    }
+  }
+  return { request, uncertain: () => uncertain }
+}
+
+export function useSessionAttempt(client: BridgeClient) {
+  const [writes] = useState(() => resumable(client))
+  const pending = useRef(false)
+  const [busy, setBusy] = useState(false)
+  const [error, show] = useState<string | null>(null)
+  const [retry, setRetry] = useState<{ at?: Date } | null>(null)
+  const setError = (message: string | null) => {
+    setRetry(null)
+    show(message)
+  }
+  const run = async (start: (at?: Date) => Promise<void>, at?: Date) => {
+    if (pending.current || writes.uncertain()) return
+    pending.current = true
+    setError(null)
+    setBusy(true)
+    try {
+      await start(at)
+    } catch (err) {
+      show(startError(err))
+      if (!writes.uncertain()) setRetry(at ? { at } : {})
+    } finally {
+      pending.current = false
+      setBusy(false)
+    }
+  }
+  const blocked = writes.uncertain()
+  return {
+    run,
+    request: writes.request,
+    busy,
+    blocked,
+    error: blocked ? t("newSession.uncertain") : error,
+    setError,
+    retry,
+  }
+}
