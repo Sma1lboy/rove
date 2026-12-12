@@ -1,7 +1,7 @@
 import type { ThemePackageManifest } from "@sma1lboy/rove-core/theme/package/index.ts"
 import { type ReactNode, memo, useEffect, useState } from "react"
 import { BotAvatar } from "./bot-avatar.tsx"
-import { botAction, freshBots, isBot } from "./bots.ts"
+import { botAction, botStatusLabel, freshBots, isBot } from "./bots.ts"
 import { openComputers } from "./computers-dialog.tsx"
 import { nameCurrentComputer } from "./computers.ts"
 import { t, useLocale } from "./i18n/index.ts"
@@ -117,11 +117,7 @@ function PhoneRailRowInner(props: RailRowProps) {
       flash={props.selected ? returns : 0}
       line2={
         <>
-          {bot && (
-            <span className="min-w-0 truncate">
-              {props.asks ? t("bots.asks", { count: props.asks }) : t(`bots.${action}`)}
-            </span>
-          )}
+          {bot && <span className="min-w-0 truncate">{botStatusLabel(task, action, props.asks, status)}</span>}
           {props.repo && <span className="max-w-24 flex-none truncate text-subtle">{props.repo}</span>}
           {line.branch && <span className="min-w-0 truncate">{line.branch}</span>}
           {line.behind && <span className="flex-none tabular-nums">{line.behind}</span>}

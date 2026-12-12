@@ -5,6 +5,7 @@ import {
   EMPTY_WORKER_HOLD,
   type WorkerHoldState,
   type WorkerLiveMap,
+  botAttentionLabel,
   isWorkerError,
   isWorkerRunning,
   stepWorkerHold,
@@ -35,22 +36,9 @@ const RUNNING_STATUS: RowStatus = { kind: "running", since: 0 }
 
 export function workerErrorBadge(row: TaskRow, live?: WorkerLiveMap): { label: string; tone: string } | null {
   if (isWorkerRunning(row, live) || !isWorkerError(row)) return null
-  if (row.rowStatus?.kind === "attention") {
-    switch (row.rowStatus.reason) {
-      case "rate_limited":
-        return {
-          label: t("inbox.state.rateLimited"),
-          tone: row.rowStatus.autoResumes ? TONE.warning : TONE.attention,
-        }
-      case "dead":
-        return { label: t("inbox.state.dead"), tone: TONE.attention }
-      case "restored":
-        return { label: t("inbox.state.restored"), tone: TONE.warning }
-      default:
-        return { label: t("inbox.state.error"), tone: TONE.attention }
-    }
-  }
-  return { label: t("inbox.state.error"), tone: TONE.attention }
+  const status = row.rowStatus
+  const warning = status?.reason === "restored" || (status?.reason === "rate_limited" && status.autoResumes)
+  return { label: botAttentionLabel(status), tone: warning ? TONE.warning : TONE.attention }
 }
 
 export function BotWorkerRow({
