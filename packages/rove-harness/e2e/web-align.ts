@@ -56,6 +56,7 @@ const SCENES: readonly Scene[] = [
   },
   { name: "new-folder", steps: ["Choose folder"], phone: null },
   { name: "new-engine", steps: ["Claude"], phone: null },
+  { name: "new-advanced", steps: [] },
   { name: "new-mode", steps: ["Advanced", "Default"], phone: null },
   { name: "new-error", steps: [] },
   { name: "kanban", steps: ["Kanban"], phone: ["Mods", "Kanban"] },
@@ -167,6 +168,18 @@ async function run({ size, scheme, scene }: (typeof jobs)[number]): Promise<void
         await page.getByText("payments-api", { exact: true }).first().click({ button: "right", timeout: STEP_MS })
       }
       for (const step of steps) await click(page, step)
+      if (scene.name === "new-advanced") {
+        if (size <= 390) await click(page, "New session worktree")
+        await page.evaluate(() => document.fonts.ready)
+        const toggle = page.getByRole("button", { name: "Advanced", exact: true })
+        const positions = () =>
+          Promise.all([page.locator("form textarea"), toggle].map((el) => el.evaluate((node) => node.getBoundingClientRect().top)))
+        const before = await positions()
+        await toggle.click()
+        await page.locator('form [data-field="model"]').waitFor({ timeout: STEP_MS })
+        const after = await positions()
+        if (before.some((y, i) => Math.abs(y - after[i]) > 0.5)) throw new Error("Advanced moved the composer")
+      }
       if (scene.name === "session-recap") await page.getByText("Since your last visit").waitFor({ timeout: STEP_MS })
       if (scene.name === "new-error") {
         if (size <= 390) await click(page, "New session worktree")
