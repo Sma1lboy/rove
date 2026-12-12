@@ -72,6 +72,7 @@ const SCENES: readonly Scene[] = [
   { name: "mods", steps: ["Mods"] },
   { name: "inbox", steps: ["inbox 3"] },
   { name: "bots", steps: ["Bots"] },
+  { name: "bot-unread", steps: ["Alfred"] },
   { name: "add-bot", steps: ["Add bot"] },
   { name: "group-sort", steps: ["Group and sort"] },
   { name: "computers", steps: ["Switch computer or pair another"] },
@@ -166,7 +167,8 @@ async function run({ size, scheme, scene }: (typeof jobs)[number]): Promise<void
   try {
     const page = await context.newPage()
     page.setDefaultTimeout(30_000)
-    await page.goto(scene.name === "session-recap" ? `${URL}&recap` : URL)
+    const fixture = scene.name === "session-recap" ? "&recap" : scene.name === "bot-unread" ? "&unread" : ""
+    await page.goto(URL + fixture)
     await page.getByText("payments-api").first().waitFor()
     try {
       if (scene.name === "session-recap" && size <= 390) {
@@ -245,6 +247,8 @@ async function run({ size, scheme, scene }: (typeof jobs)[number]): Promise<void
         await click(page, "Start session")
         await page.getByRole("alert").filter({ hasText: "Engine unavailable" }).waitFor({ timeout: STEP_MS })
       }
+      if (scene.name === "bot-unread" && size <= 390)
+        await page.getByRole("button", { name: "Open Yuzu · 1 unread bot conversation" }).waitFor({ timeout: STEP_MS })
       if (scene.name === "session-setup") await page.getByText("Preparing the worktree…").waitFor({ timeout: STEP_MS })
     } catch {
       unreached.push(id)
@@ -270,6 +274,16 @@ async function run({ size, scheme, scene }: (typeof jobs)[number]): Promise<void
       const draft = page.locator("form textarea[data-field=message]")
       await draft.press("Enter", { timeout: STEP_MS })
       await draft.waitFor({ state: "hidden", timeout: STEP_MS })
+    }
+    if (scene.name === "bot-unread" && size <= 390) {
+      const next = page.getByRole("button", { name: "Open Yuzu · 1 unread bot conversation" })
+      await next.click({ timeout: STEP_MS })
+      const workspace = page.locator("main:visible")
+      await workspace.getByText("Yuzu", { exact: true }).first().waitFor({ timeout: STEP_MS })
+      await click(page, "Sessions")
+      await click(page, "Alfred")
+      await workspace.getByText("Alfred", { exact: true }).first().waitFor({ timeout: STEP_MS })
+      if (await next.count()) throw new Error("Visited bot still shows as unread")
     }
     report.push({ scene: scene.name, size, scheme, shot, findings })
   } finally {

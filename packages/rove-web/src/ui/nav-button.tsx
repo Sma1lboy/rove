@@ -7,7 +7,7 @@ import { Mark } from "./glyph.tsx"
 import { DIALOG_CLOSE } from "./overlay.ts"
 
 export function GlassButton(props: {
-  size: "nav"
+  size: "nav" | "labeled"
   label: string
   onClick: () => void
   kind?: string
@@ -16,7 +16,7 @@ export function GlassButton(props: {
   return (
     <button
       type="button"
-      className={`pointer-events-auto relative grid flex-none cursor-pointer place-items-center size-11 ${SQUARE} ${glass()} ${GLASS_HOVER} text-ink ${PRESS}`}
+      className={`pointer-events-auto relative grid flex-none cursor-pointer place-items-center ${props.size === "labeled" ? "h-11 max-w-[40%] grid-cols-1 px-2" : "size-11"} ${SQUARE} ${glass()} ${GLASS_HOVER} text-ink ${PRESS}`}
       data-nav={props.kind}
       aria-label={props.label}
       title={props.label}

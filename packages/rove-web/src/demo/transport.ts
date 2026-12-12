@@ -14,7 +14,12 @@ const also = (key: string, field: string, more: Json[]): void => {
   const entry = ops[key]
   if (isObj(entry) && Array.isArray(entry[field])) ops[key] = { ...entry, [field]: [...entry[field], ...more] }
 }
-if (new URLSearchParams(globalThis.location?.search).has("bots")) {
+const query = new URLSearchParams(globalThis.location?.search)
+const unreadBot =
+  query.has("unread") && query.has("bots")
+    ? { taskId: "B-MOMO", tabId: "tab-1", state: "turn_complete", at: Date.now(), unread: true }
+    : null
+if (query.has("bots")) {
   const extra = bots as unknown as { tasks: Json[]; gates: Json[]; routines: Json[]; tabs: Obj; ops: Obj }
   also("tasks.subscribe", "tasks", [
     ...extra.tasks,
@@ -41,6 +46,7 @@ if (new URLSearchParams(globalThis.location?.search).has("bots")) {
     },
   ])
   also("tasks.subscribe", "gates", extra.gates)
+  if (unreadBot) also("tasks.subscribe", "attention", [unreadBot])
   also("routine.list", "automations", extra.routines)
   if (isObj(ops["task.tabs"])) ops["task.tabs"] = { ...ops["task.tabs"], ...extra.tabs, "T-MERGED": { tabs: [] } }
   Object.assign(ops, extra.ops)
@@ -116,6 +122,15 @@ class DemoSocket {
       const error = { code: "SESSION_FAILED", message: "Engine unavailable" }
       queueMicrotask(() => this.onmessage?.({ data: JSON.stringify({ id, ok: false, error }) }))
       return
+    }
+    if (
+      op === "ui.viewing" &&
+      unreadBot?.unread &&
+      args?.taskId === unreadBot.taskId &&
+      args.tabId === unreadBot.tabId
+    ) {
+      unreadBot.unread = false
+      this.onmessage?.({ data: JSON.stringify({ event: "tasks", data: answer("tasks.subscribe") }) })
     }
     const delay = op === "task.ensureWorktree" && args?.taskId === "T-SETUP" ? 5000 : 0
     setTimeout(() => this.onmessage?.({ data: JSON.stringify({ id, ok: true, result: answer(op, args) }) }), delay)
