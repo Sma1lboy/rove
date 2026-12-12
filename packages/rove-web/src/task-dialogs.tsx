@@ -101,13 +101,15 @@ export function useEngineChoice(
       offOpen()
       document.removeEventListener("visibilitychange", onVisible)
     }
-  }, [model, version, refresh])
+  }, [model, version, refresh, avoidProtocol])
   return { engines, engine, setEngine }
 }
 
 function pickEngine(offered: readonly EngineRow[], preferred?: string, avoidProtocol?: string): string {
-  const others = avoidProtocol ? offered.filter((e) => e.protocol !== avoidProtocol && e.ready !== false) : []
-  return defaultEngineId(others.length > 0 ? others : offered, preferred)
+  const pool = avoidProtocol
+    ? offered.filter((e) => (e.protocol ?? e.id) !== avoidProtocol && e.ready !== false)
+    : offered
+  return defaultEngineId(pool, preferred)
 }
 
 export function newChatHere(model: AppModel, taskId: string): Promise<void> {

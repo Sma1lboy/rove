@@ -2,12 +2,14 @@ import { type ReactNode, type Ref, useEffect, useRef, useState } from "react"
 import { AttachPicker, AttachmentThumbs, useAttachments, withRefs } from "./attachments.tsx"
 import { isBot } from "./bots.ts"
 import { CelestialPlate } from "./celestial/plate.tsx"
+import { HandoffEngineChip } from "./chat-engine-chip.tsx"
 import { primaryModifier } from "./desktop-browser.ts"
 import { t, useLocale } from "./i18n/index.ts"
 import type { AppModel } from "./model.ts"
-import { EngineChip, ModelChip, useEnginePicks } from "./new-session-engines.tsx"
 import { modelChoices } from "./new-session.ts"
+import { usePromptField } from "./prompt-field.ts"
 import { CancelAction, SessionAction, actionTitle, useCancelAction } from "./session-action.tsx"
+import { useReturnField } from "./soft-return.ts"
 import { useStore } from "./store.ts"
 import { openTab, useEngineChoice } from "./task-dialogs.tsx"
 import { type HandoffSource, type NewSessionStart, finishAction, newSession, temporarySession } from "./ui.ts"
@@ -15,7 +17,6 @@ import { Button } from "./ui/button.tsx"
 import * as C from "./ui/composer.ts"
 import { useGrow, useKeyboardScroll } from "./ui/grow.ts"
 import { ClipGlyph } from "./ui/term-composer.tsx"
-import { useTightBar } from "./ui/tight-bar.ts"
 import { FORM_HEIGHT } from "./ui/toolbar.ts"
 
 export function useFallbackRepo(model: AppModel) {
@@ -55,26 +56,25 @@ export function HandoffComposer({
   const task = useStore(model.tasks)?.tasks.find((row) => row.id === taskId)
   const tab = useStore(model.tabs)[taskId]?.find((row) => row.id === tabId)
   const replace = task?.tabStatus?.[tabId]?.reason === "dead" || tab?.status?.reason === "dead"
-  const { engines } = useEngineChoice(model)
-  const [target, setTarget] = useState("")
-  const [modelId, setModelId] = useState("")
+  const sourceProtocol = tab?.engineProtocol ?? task?.engine?.protocol ?? task?.engine?.id ?? undefined
+  const { engines, engine: target, setEngine } = useEngineChoice(model, undefined, sourceProtocol)
+  const [selected, setSelected] = useState({ engine: "", model: "" })
+  const modelId = selected.engine === target ? selected.model : ""
   const [prompt, setPrompt] = useState("")
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [status, setStatus] = useState<"loading" | "ready" | "failed" | "missing">("loading")
-  const bar = useTightBar()
   const uploads = useAttachments(model, setError, undefined, taskId)
   const { attachments, attach, ready } = uploads
   const scroller = useKeyboardScroll(`${prompt.length}:${attachments.length}`)
   const engine = engines.find((e) => e.id === target && e.ready !== false)
-  const models = modelChoices(engine, t("newChat.defaultModel"))
+  const models = replace ? [] : modelChoices(engine, t("newChat.defaultModel"))
   const pick = (id: string) => {
     if (busy) return
-    if (target !== id) setModelId("")
-    setTarget(id)
+    if (target !== id) setSelected({ engine: id, model: "" })
+    setEngine(id)
   }
   const choice = { engines, engine: target, setEngine: pick }
-  const picks = useEnginePicks(choice, false)
   const loading = status === "loading"
   useEffect(() => {
     if (!loading) return
@@ -126,6 +126,12 @@ export function HandoffComposer({
         inert={busy}
         onSubmit={(e) => {
           e.preventDefault()
+          if (!engine) {
+            const picker = e.currentTarget.querySelector<HTMLButtonElement>('[data-field="engine"]')
+            picker?.focus()
+            picker?.click()
+            return
+          }
           void send()
         }}
         onKeyDown={(e) => {
@@ -176,16 +182,16 @@ export function HandoffComposer({
           count={count}
           loading={loading}
           blocked={blocked}
-          submitLabel={engine ? t("newChat.sendTo", { engine: engine.name }) : t("chatbar.send")}
+          submitLabel={t("chatbar.send")}
+          picker={
+            <HandoffEngineChip
+              choice={choice}
+              models={models}
+              model={modelId}
+              onModel={(model) => setSelected({ engine: target, model })}
+            />
+          }
         />
-        <div data-align-controls ref={bar} className={C.BAR}>
-          <div className={C.BAR_GROUP}>
-            <EngineChip choice={choice} picks={picks} available={false} missing={undefined} required />
-            {engine && !replace && models.length > 1 && (
-              <ModelChip models={models} model={modelId} onModel={setModelId} />
-            )}
-          </div>
-        </div>
       </form>
     </NewSessionFrame>
   )
@@ -200,6 +206,7 @@ export function ActionCard({
   loading = false,
   blocked,
   submitLabel,
+  picker,
 }: {
   prompt: string
   setPrompt: (value: string) => void
@@ -209,9 +216,12 @@ export function ActionCard({
   loading?: boolean
   blocked: boolean
   submitLabel: string
+  picker?: ReactNode
 }) {
   const area = useRef<HTMLTextAreaElement>(null)
   const grow = useGrow(prompt, area)
+  const returnField = useReturnField(grow)
+  const field = usePromptField({ onChange: setPrompt, onEnter: () => area.current?.form?.requestSubmit() })
   const { attachments, attach, remove } = uploads
   useEffect(() => {
     if (!count && window.matchMedia("(pointer: fine)").matches) area.current?.focus()
@@ -221,7 +231,7 @@ export function ActionCard({
       <AttachmentThumbs attachments={attachments} onRemove={remove} returnFocus={area} />
       <div className={C.PROMPT_BOX}>
         <textarea
-          ref={grow}
+          ref={picker ? returnField : grow}
           className={C.PROMPT}
           data-field="message"
           aria-label={count ?? t("newChat.prompt")}
@@ -230,7 +240,7 @@ export function ActionCard({
           rows={1}
           placeholder={loading ? t("newChat.loading") : t("newSession.placeholder")}
           value={prompt}
-          onChange={(e) => setPrompt(e.target.value)}
+          onChange={field.onChange}
           onPaste={(e) => {
             const files = Array.from(e.clipboardData.files)
             if (files.length) {
@@ -239,14 +249,11 @@ export function ActionCard({
             }
           }}
           onKeyDown={(e) => {
-            if (e.key === "Enter" && !e.nativeEvent.isComposing && (e.metaKey || e.ctrlKey)) {
-              e.preventDefault()
-              e.currentTarget.form?.requestSubmit()
-            }
+            if (picker || e.metaKey || e.ctrlKey) field.onKeyDown(e)
           }}
         />
       </div>
-      <div data-align-controls className={C.CARD_ACTIONS}>
+      <div data-align-controls className={picker ? C.HANDOFF_ACTIONS : C.CARD_ACTIONS}>
         <AttachPicker
           className={`${C.cardIcon(attachments.length > 0)} ${FORM_HEIGHT}`}
           title={t("newSession.attachHint")}
@@ -258,6 +265,7 @@ export function ActionCard({
         </AttachPicker>
         {count && <span className="min-w-0 flex-1 truncate text-muted narrow:sr-only">{count}</span>}
         <CancelAction />
+        {picker}
         <Button variant="filled" className={FORM_HEIGHT} type="submit" disabled={blocked}>
           {submitLabel}
         </Button>

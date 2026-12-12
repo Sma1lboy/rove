@@ -10,7 +10,9 @@ export const HERO =
 export const COMPOSER = "relative mx-auto flex w-full max-w-[104ch] flex-none flex-col gap-2 keyboard:mt-auto"
 export const NOTE = "order-first narrow:order-last flex flex-none flex-col gap-1"
 export const CARD = `relative flex flex-col gap-2 ${COMPOSER_FRAME} px-3 py-2.5 keyboard:min-h-0 keyboard:max-h-[100cqh] keyboard:py-2`
-export const CARD_ACTIONS = "flex flex-none flex-wrap items-center justify-end gap-1.5"
+const ACTIONS = "flex flex-none items-center justify-end gap-1.5"
+export const CARD_ACTIONS = `${ACTIONS} flex-wrap`
+export const HANDOFF_ACTIONS = `${ACTIONS} w-narrow:[&_[data-field=engine]]:min-h-11 touch:[&_[data-field=engine]]:min-h-11`
 export const PROMPT_BOX = "relative flex min-h-0 flex-1 flex-col"
 export const PROMPT = `${GROWS} min-h-[4.5em] keyboard:min-h-[2.5em] keyboard:max-h-full w-full bg-transparent text-ink [border:0] [outline:0]`
 export const OPTIONS = "flex flex-none items-start gap-1.5 narrow:order-first"

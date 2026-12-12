@@ -1199,3 +1199,7 @@ The owner asked for every remaining terminal-style operation in the desktop app 
 ## iOS native composer (2026-12-11, PROPOSED)
 
 The owner chose Return to send committed text. Shift+Return on a hardware keyboard inserts a line break, matching the web composer and the existing ↵ button.
+
+## 2026-12-12 · Web handoff draft · PROPOSED
+
+Use the same Return behavior as the message composer. Enter sends a ready draft or opens the destination picker when no engine is ready. Shift+Enter inserts a newline. Confirming an IME candidate leaves the draft open.
