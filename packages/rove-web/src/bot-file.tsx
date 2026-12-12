@@ -21,6 +21,7 @@ import {
 import { Button } from "./ui/button.tsx"
 import { Chevron } from "./ui/chevron.tsx"
 import { Fold, Swap } from "./ui/motion.tsx"
+import { ToolbarSearch } from "./ui/toolbar-search.tsx"
 
 export function BotFile(props: { model: AppModel; taskId: string; name: string; text: string; busy: boolean }) {
   const { model, taskId, name } = props
@@ -186,6 +187,14 @@ export function BotFile(props: { model: AppModel; taskId: string; name: string; 
 
 function FilePreview({ name, text }: { name: string; text: string }) {
   const [open, setOpen] = useState(false)
+  const [query, setQuery] = useState("")
+  const term = query.trim().toLowerCase()
+  const matches = term
+    ? text
+        .split("\n")
+        .filter((line) => line.toLowerCase().includes(term))
+        .join("\n")
+    : text
   const [clipped, setClipped] = useState(false)
   const body = useRef<HTMLSpanElement>(null)
   useLayoutEffect(() => {
@@ -199,13 +208,24 @@ function FilePreview({ name, text }: { name: string; text: string }) {
   }, [open, text])
   return (
     <>
+      {open && name === "MEMORY.md" && (
+        <ToolbarSearch label={t("bots.filterMemory")} value={query} onChange={setQuery} />
+      )}
       <Swap on={open}>
         <span ref={body} className={`${BOT_FILE_BODY} ${open ? "block max-h-72 overflow-auto" : "line-clamp-3"}`}>
-          {text || t("bots.fileEmpty")}
+          {matches || t(term ? "bots.noMemoryMatch" : "bots.fileEmpty")}
         </span>
       </Swap>
       {(open || clipped) && (
-        <Button variant="row" className={BOT_FOLD_TOGGLE} aria-expanded={open} onClick={() => setOpen(!open)}>
+        <Button
+          variant="row"
+          className={BOT_FOLD_TOGGLE}
+          aria-expanded={open}
+          onClick={() => {
+            setQuery("")
+            setOpen(!open)
+          }}
+        >
           <span className={BOT_LINE_LEAD}>
             <Chevron right={!open} />
           </span>
