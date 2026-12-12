@@ -74,11 +74,13 @@ export const ENGINE_REPORT_HANDLER: DaemonRequestHandler = {
     const failure = kind === "turn-failed" ? detail?.failure : undefined
     const limitHit = failure === "rate_limit" || failure === "billing"
     const alreadyWalled = limitHit && ctx.activity.stateOf(taskId, tabId ?? null) === "rate_limited"
+    let routineTurn = false
     if (isStateKind) {
       ctx.activity.report(taskId, kind, detail, tabId, session, vendor)
       if (kind === "session-start" && tabId) ctx.rowStatus?.setAnswered(taskId, tabId)
       if (explicitId) {
         const closed = await trackDeliveryTurn(deliveryDepsOf(ctx), taskId, tabId ?? null, kind, detail)
+        routineTurn = closed
         if (!closed) {
           await ctx.inbox
             .record(taskId, kind, detail, tabId ?? null)
@@ -137,6 +139,7 @@ export const ENGINE_REPORT_HANDLER: DaemonRequestHandler = {
       )
     }
     if (kind === "turn-start") {
+      ctx.sessionFallback?.turnStarted(ctx, taskId, tabId ?? "tab-1")
       if (ctx.orch.getTask(taskId)?.worktreeOnly) {
         ctx.orch.setWorktreeOnly(taskId, false).catch(() => {})
       }
@@ -153,22 +156,30 @@ export const ENGINE_REPORT_HANDLER: DaemonRequestHandler = {
       }
     }
     if (failure === "rate_limit" || failure === "billing") {
-      const armed =
-        failure === "rate_limit" && !hasRoutineBackup(ctx, taskId)
-          ? scheduleQuotaResume(
-              ctx.orch,
-              ctx.runtime,
-              ctx.quotaUsage,
-              taskId,
-              undefined,
-              () => ctx.mods ?? null,
-              detail?.note,
-            )
-          : Promise.resolve()
-      void armed
-        .catch((err) => logDaemonError("quota-resume", err))
-        .then(() => (explicitId && !alreadyWalled ? tellDispatcherQuotaWall(ctx, taskId, failure) : false))
-        .catch((err) => logDaemonError("dispatcher-notify", err))
+      if (alreadyWalled && (failure === "billing" || !detail?.note || ctx.orch.getTask(taskId)?.quotaResume)) return {}
+      const attempt =
+        failure === "rate_limit" && !routineTurn && explicitId
+          ? alreadyWalled
+            ? ctx.sessionFallback?.previous(ctx, taskId, tabId ?? "tab-1")
+            : ctx.sessionFallback?.continue(ctx, taskId, tabId ?? "tab-1", "quota", detail?.note)
+          : undefined
+      const recover = async () => {
+        if (attempt && ((await attempt) || ctx.activity.stateOf(taskId, tabId ?? null) !== "rate_limited")) return
+        if (failure === "rate_limit") {
+          if (hasRoutineBackup(ctx, taskId)) return
+          await scheduleQuotaResume(
+            ctx.orch,
+            ctx.runtime,
+            ctx.quotaUsage,
+            taskId,
+            undefined,
+            () => ctx.mods ?? null,
+            detail?.note,
+          ).catch((err) => logDaemonError("quota-resume", err))
+        }
+        if (explicitId && !alreadyWalled) await tellDispatcherQuotaWall(ctx, taskId, failure)
+      }
+      void recover().catch((error) => logDaemonError("dispatcher-notify", error))
     }
     return {}
   },

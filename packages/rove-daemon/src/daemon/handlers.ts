@@ -106,6 +106,7 @@ export interface DaemonHandlerContext {
   readonly workItems: WorkItemCache
   readonly automations: AutomationsStore
   readonly deliveries: DeliveriesStore
+  readonly sessionFallback?: import("./session-fallback.ts").SessionFallback
   readonly selfLink: DaemonRpcClient
   readonly quotaUsage: QuotaUsageCache
   readonly agentTurns?: AgentTurnsStore

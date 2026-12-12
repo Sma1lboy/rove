@@ -260,3 +260,27 @@ describe("lastErrorLine", () => {
     expect(lastErrorLine(DEATH_TAIL)).toContain("Engine exited (code 143)")
   })
 })
+
+it("only falls back for a non-signal engine launch failure, even without a mod host", () => {
+  const path = join(tmp(), "pty-exits.json")
+  writeFileSync(path, JSON.stringify({}))
+  const onStartupFailure = vi.fn()
+  const stop = startPtyExitWatch({ path, mods: () => null, onStartupFailure })
+  try {
+    for (const code of [0, 127, 130, 143]) {
+      recordEngineExit(
+        {
+          key: `w${code}::tab-1`,
+          pid: 7,
+          at: "2099-01-01T00:00:00.000Z",
+          tail: `Engine exited (code ${code}). Check Settings`,
+        },
+        path,
+      )
+    }
+    settle()
+    expect(onStartupFailure.mock.calls).toEqual([["w127", "tab-1"]])
+  } finally {
+    stop()
+  }
+})
