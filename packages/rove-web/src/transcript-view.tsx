@@ -18,6 +18,7 @@ import {
   type Entry,
   type ToolLine,
   dayBreak,
+  dayLabel,
   entryCopyText,
   hitIsOlder,
   locateHit,
@@ -29,6 +30,7 @@ import { staysPinned, useThreadFollowsGrowth } from "./transcript-follow.ts"
 import { ImageRef } from "./transcript-image.tsx"
 import { useLiveChat } from "./transcript-live.tsx"
 import { type TranscriptState, useChatPending, useTranscript } from "./transcript-load.ts"
+import { RememberMessage } from "./transcript-memory.tsx"
 import {
   CompactionRow,
   NoticeRow,
@@ -73,6 +75,7 @@ function EntryView(props: {
   thinking?: string
   show: TranscriptShow
   flash: boolean
+  bot?: TaskRow
   onCopy: () => void
   onQuote?: () => void
 }) {
@@ -119,6 +122,13 @@ function EntryView(props: {
         {t("transcript.interrupted")}
       </p>
     )
+  const remember = props.bot && entry.role !== "system" && (said.text || sent.length > 0) && (
+    <RememberMessage
+      client={props.model.client}
+      bot={props.bot}
+      source={() => entryCopyText({ ...entry, text: said.text }, props.failed)}
+    />
+  )
   return (
     <article
       className={s.chatTurnClass({ ...props, role: other ? "other" : entry.role })}
@@ -172,6 +182,7 @@ function EntryView(props: {
           ))}
         </div>
       )}
+      {entry.role === "user" && remember && <footer className={s.CHAT_USER_FOOT}>{remember}</footer>}
       {(said.text !== "" || sent.length > 0) && entry.role !== "user" && (
         <footer className={s.CHAT_FOOT} data-tp-part="entry-head">
           <Button
@@ -194,6 +205,7 @@ function EntryView(props: {
               <IconArrowBackUp aria-hidden="true" />
             </Button>
           )}
+          {remember}
         </footer>
       )}
     </article>
@@ -202,16 +214,6 @@ function EntryView(props: {
 
 const PLAIN: TranscriptShow = {}
 const NEW_CHAT: TranscriptState = { kind: "ready", transcript: EMPTY, cursor: null, older: null }
-
-function dayLabel(at: string, locale: string): string {
-  const when = new Date(at)
-  const days = Math.round((new Date().setHours(0, 0, 0, 0) - new Date(when).setHours(0, 0, 0, 0)) / 86_400_000)
-  const day =
-    days <= 1
-      ? new Intl.RelativeTimeFormat(locale, { numeric: "auto" }).format(-days, "day")
-      : when.toLocaleDateString(locale, { month: "short", day: "numeric" })
-  return `${day.charAt(0).toUpperCase()}${day.slice(1)} ${when.toLocaleTimeString(locale, { hour: "numeric", minute: "2-digit" })}`
-}
 
 export function TranscriptView({
   model,
@@ -379,6 +381,7 @@ export function TranscriptView({
           thinking={thinking.get(entry.index)}
           show={show}
           flash={flash === entry.index}
+          bot={day && !task.archived ? task : undefined}
           onCopy={() => copy(entry)}
           onQuote={draft ? () => quote(entry) : undefined}
         />
