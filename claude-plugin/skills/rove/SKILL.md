@@ -554,8 +554,8 @@ rove mod log local.todo-board                  # a refused tree or a crash says 
   `label` ≤40), `input` (`key`, `placeholder`, `value`), `menu` (`key`, `label`,
   `items: [{key, label, checked?, disabled?}]`, optional `other: {key, label, placeholder?}`).
   Menus open locally. Handle `press` on enabled item keys and `submit` on the
-  custom key. All keys must be unique in the tree. Count entries toward 400
-  elements and keep each label within 40 characters. `tone` is `info`,
+  custom key. All keys must be unique in the tree. Allow up to 1,024 entries
+  across menus and keep each label within 40 characters. `tone` is `info`,
   `success`, `warning`, `error` or `muted`. Anything else refuses the whole
   tree and the last good one stays up. No table or list element: build rows
   from boxes. If the request needs more than this, say so instead of faking it.

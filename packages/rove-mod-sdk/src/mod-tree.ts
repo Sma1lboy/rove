@@ -79,6 +79,7 @@ export interface ModMenu {
 export type ModNode = ModBox | ModText | ModButton | ModInput | ModMenu
 
 export const MOD_TREE_MAX_NODES = 400
+export const MOD_TREE_MAX_MENU_ENTRIES = 1024
 export const MOD_TREE_MAX_DEPTH = 12
 export const MOD_TEXT_MAX = 4000
 export const MOD_LABEL_MAX = 40
@@ -120,6 +121,7 @@ function readLabel(label: unknown, path: string): string {
 /** Validate and copy a tree (the copy holds only known props). */
 export function validateModTree(input: unknown): ModTreeResult {
   let nodes = 0
+  let entries = 0
   const keys = new Set<string>()
   const claim = (key: unknown, path: string, type: string): string => {
     if (typeof key !== "string" || !MOD_KEY_PATTERN.test(key)) throw new Refused(`${path}: bad ${type} key`)
@@ -128,7 +130,7 @@ export function validateModTree(input: unknown): ModTreeResult {
     return key
   }
   const entry = (raw: unknown, path: string, other: boolean) => {
-    if (++nodes > MOD_TREE_MAX_NODES) throw new Refused(`more than ${MOD_TREE_MAX_NODES} elements`)
+    if (++entries > MOD_TREE_MAX_MENU_ENTRIES) throw new Refused(`more than ${MOD_TREE_MAX_MENU_ENTRIES} menu entries`)
     if (!raw || typeof raw !== "object" || Array.isArray(raw)) throw new Refused(`${path}: invalid menu entry`)
     const el = raw as Record<string, unknown>
     const allowed = other ? ["key", "label", "placeholder"] : ["key", "label", "checked", "disabled"]
@@ -188,7 +190,7 @@ export function validateModTree(input: unknown): ModTreeResult {
       const label = readLabel(el.label, path)
       if (
         !Array.isArray(el.items) ||
-        el.items.length > MOD_TREE_MAX_NODES ||
+        el.items.length > MOD_TREE_MAX_MENU_ENTRIES ||
         (!el.items.length && el.other === undefined)
       )
         throw new Refused(`${path}: invalid menu items`)

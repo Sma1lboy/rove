@@ -42,7 +42,7 @@ Menu({
 })
 ```
 
-Opening and dismissing a menu are local. A choice sends `press` with the item's key. Enter in the custom field sends `submit` with the `other` key and value. Disabled items and the trigger send nothing. Give every trigger, item and custom field a unique key across the tree. Each counts toward the element limit. Include at least one item or a custom field. Labels are 1–40 characters and placeholders and submissions are at most 4,000.
+Opening and dismissing a menu are local. A choice sends `press` with the item's key. Enter in the custom field sends `submit` with the `other` key and value. Disabled items and the trigger send nothing. Give every trigger, item and custom field a unique key across the tree. Triggers count toward the element limit. All menus in a tree share a separate limit of 1,024 entries, including custom fields. Include at least one item or a custom field. Labels are 1–40 characters and placeholders and submissions are at most 4,000.
 
 | Inline buttons | Popup menu |
 |---|---|
