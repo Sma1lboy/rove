@@ -111,6 +111,7 @@ export interface HeadlessHost {
   turnStart(): void
   turnEnd(error?: string): void
   ask(card: HeadlessAsk): Promise<string>
+  keep(card: HeadlessAsk): void
   session(id: string): void
 }
 
@@ -128,6 +129,31 @@ export interface HeadlessSession {
 }
 
 export const ASK_REPLIED = "replied"
+
+export const ASK_DEFERRED =
+  "The user has not answered yet and sent a message instead; it follows, handle it first. Rove keeps this question open for them, and their answer reaches you later as a message that starts with [ROVE GATE … answered]. Do not ask it again."
+
+export const APPROVAL_DEFERRED =
+  "This did not run: the user has not decided yet and sent a message instead; it follows, handle it first. Rove keeps the request open for them. If they allow it later, a message that starts with [ROVE GATE … answered] says so; run it again then, not before."
+
+export function deferredGate(card: HeadlessAsk): {
+  readonly question: string
+  readonly options: readonly { readonly key: string; readonly label: string; readonly detail?: string }[]
+  readonly context?: string
+} {
+  const [first = "", ...rest] = card.body
+  const question = [card.title.trim(), first.trim()].filter(Boolean).join("\n").slice(0, 500) || "?"
+  const options = card.options
+    .filter((option) => option.key !== "always" && option.label.trim())
+    .slice(0, 6)
+    .map((option, n) => ({
+      key: String(n + 1),
+      label: option.label,
+      ...(option.detail ? { detail: option.detail } : {}),
+    }))
+  const context = rest.join("\n").slice(0, 4000)
+  return { question, options, ...(context ? { context } : {}) }
+}
 
 export const LOCKED_MODE_MESSAGE = "this session was not started with permissions skipped"
 

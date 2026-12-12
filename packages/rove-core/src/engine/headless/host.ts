@@ -29,97 +29,20 @@ import {
   type HeadlessMode,
   type HeadlessSession,
   LOCKED_MODE_MESSAGE,
+  deferredGate,
   headlessControlPath,
   headlessLivePath,
   outputTail,
 } from "./live.ts"
+import { typedInput } from "./typed-input.ts"
 
-const PASTE_START = "\x1b[200~"
-const PASTE_END = "\x1b[201~"
 const FLUSH_MS = 50
 const CONTROL_MS = 50
 const idleTool = { tool: null, toolId: undefined, output: "" }
 const idleTurn = { working: false, compacting: false, text: "", ask: null, ...idleTool }
 
-export interface TypedInput {
-  line(text: string): void
-  interrupt(hard: boolean): void
-  cycle(): void
-  echo(text: string): void
-}
-
 export const askPick = (ask: HeadlessLive["ask"], words: string) =>
   ask && /^\d+$/.test(words) ? ask.options[Number(words) - 1] : undefined
-
-export function typedInput(on: TypedInput): (chunk: string) => void {
-  let typed = ""
-  let pasting = false
-  let pasted = ""
-  let held = ""
-  return (chunk) => {
-    let data = held + chunk
-    held = ""
-    while (data.length > 0) {
-      if (pasting) {
-        const end = data.indexOf(PASTE_END)
-        if (end === -1) {
-          let keep = Math.min(PASTE_END.length - 1, data.length)
-          while (keep > 0 && !PASTE_END.startsWith(data.slice(-keep))) keep--
-          pasted += data.slice(0, data.length - keep)
-          held = data.slice(data.length - keep)
-          return
-        }
-        typed += pasted + data.slice(0, end)
-        on.echo(pasted + data.slice(0, end))
-        pasted = ""
-        data = data.slice(end + PASTE_END.length)
-        pasting = false
-        continue
-      }
-      if (data.startsWith(PASTE_START)) {
-        pasting = true
-        data = data.slice(PASTE_START.length)
-        continue
-      }
-      const ch = data[0] as string
-      if (ch === "\x1b") {
-        if (data === "\x1b") return on.interrupt(false)
-        const rest = data.slice(1)
-        const csi = /^\[[0-9;?]*[ -/]*[@-~]/.exec(rest)
-        if (csi) {
-          if (csi[0] === "[Z") on.cycle()
-          data = rest.slice(csi[0].length)
-          continue
-        }
-        if (/^\[[0-9;?]*$/.test(rest)) {
-          held = data
-          return
-        }
-        on.interrupt(false)
-        data = data.slice(1)
-        continue
-      }
-      data = data.slice(1)
-      if (ch === "\r") {
-        const text = typed
-        typed = ""
-        on.line(text)
-      } else if (ch === "\n") {
-        typed += ch
-        on.echo(ch)
-      } else if (ch === "\x03") on.interrupt(true)
-      else if (ch === "\x7f" || ch === "\b") {
-        if (typed.length > 0) {
-          typed = typed.slice(0, -1)
-          on.echo("\b \b")
-        }
-      } else if (ch >= " " || ch === "\t") {
-        typed += ch
-        on.echo(ch)
-      }
-    }
-  }
-}
 
 function watchControl(path: string, control: (line: string) => void): () => void {
   let read = 0
@@ -257,10 +180,20 @@ export async function runHeadlessSubcommand(argv: readonly string[]): Promise<vo
     report("post-compact")
   }
   let answer: ((key: string) => void) | null = null
+  const keep = (card: HeadlessAsk): void =>
+    void reporter.raiseGate(deferredGate(card)).then((kept) => {
+      if (!kept) note(`could not keep "${card.title}" open for later`)
+    })
+  const defer = (): void => {
+    const card = state.ask
+    if (!card) return
+    answer?.(ASK_REPLIED)
+    keep(card)
+  }
   const reply = (text: string) => {
     fresh()
     say(`> ${text}\n`)
-    if (state.ask) answer?.(ASK_REPLIED)
+    defer()
     submit(text.trim())
   }
   const busy = () => state.working || checkin
@@ -341,6 +274,7 @@ export async function runHeadlessSubcommand(argv: readonly string[]): Promise<vo
         }
       })
     },
+    keep,
     session: (id) => {
       if (id === sessionId) return
       sessionId = id
@@ -397,6 +331,7 @@ export async function runHeadlessSubcommand(argv: readonly string[]): Promise<vo
     }
     if (got.op === "follow-up") pending.add(got.id, got.text)
     else if (got.op === "send-now") pending.now(got.id)
+    else if (got.op === "answer" && state.ask?.id === got.id && got.key === ASK_REPLIED) defer()
     else if (got.op === "answer" && state.ask?.id === got.id) answer?.(got.key)
     else if (got.op === "reply" && typeof got.text === "string" && got.text.trim()) reply(got.text)
     else if (got.op === "mode" && HEADLESS_MODES.includes(got.mode)) setMode(got.mode)
@@ -464,7 +399,9 @@ export async function runHeadlessSubcommand(argv: readonly string[]): Promise<vo
       const words = text.trim()
       const picked = askPick(state.ask, words)
       if (picked) return void answer?.(picked.key)
-      if (words) submit(words)
+      if (!words) return
+      defer()
+      submit(words)
     },
   })
   if (process.stdin.isTTY) process.stdin.setRawMode(true)

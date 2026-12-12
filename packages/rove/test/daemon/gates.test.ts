@@ -2,6 +2,7 @@ import { mkdtempSync, readFileSync } from "node:fs"
 import { rm } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
+import { deferredGate } from "@sma1lboy/rove-core/engine/headless/live.ts"
 import { AttentionInboxStore } from "@sma1lboy/rove-daemon/daemon/attention-inbox"
 import { dispatchAutomation } from "@sma1lboy/rove-daemon/daemon/automation-dispatch"
 import { AutomationsStore } from "@sma1lboy/rove-daemon/daemon/automations-store"
@@ -235,6 +236,27 @@ describe("decision gates", () => {
       },
     ])
     expect(await s.rows()).toEqual([])
+  })
+
+  it("a card the owner answered with a message stays open as a decision; picking later sends the agent the question and the pick", async () => {
+    const s = await setup({ requireReport: true })
+    const armed = await s.deliveries.arm({ taskId: TASK.id, tabId: "tab-2", source: "send", promptHead: "tick" })
+    const card = {
+      id: "toolu_1:0",
+      title: "Allow Bash?",
+      body: ["Bash rm -rf dist", "clears the build"],
+      options: [
+        { key: "allow", label: "Allow" },
+        { key: "always", label: "Always allow" },
+        { key: "deny", label: "Deny" },
+      ],
+    }
+    await s.call("gate.raise", { taskId: TASK.id, tabId: "tab-2", ...deferredGate(card), report: false })
+    expect(s.deliveries.get(armed.id)?.status).not.toBe("reported")
+    expect((await s.rows()).map((r) => r.state)).toEqual(["decision_needed"])
+    await s.call("gate.answer", { gateId: "g-1", option: "1", by: "bridge" })
+    expect(s.delivered[0]).toMatchObject({ tabId: "tab-2" })
+    expect(s.delivered[0]?.text).toContain("[ROVE GATE g-1 answered] Allow Bash?\nBash rm -rf dist\nAnswer: 1 — Allow")
   })
 
   it("persists the answer even when delivery throws", async () => {

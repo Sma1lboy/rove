@@ -1,6 +1,8 @@
 import { type CanUseTool, type Options, type PermissionMode, query } from "@anthropic-ai/claude-agent-sdk"
 import { botEndpointEnv } from "../../bots/endpoint.ts"
 import {
+  APPROVAL_DEFERRED,
+  ASK_DEFERRED,
   ASK_REPLIED,
   HEADLESS_MODES,
   type HeadlessHost,
@@ -32,7 +34,6 @@ const VALUE_FLAGS = new Set([
   "--settings",
 ])
 const OUTPUT_POLL_MS = 1000
-const REPLIED = "The user did not pick an option. They sent a message instead; it follows, answer it."
 const isMode = (value: string | undefined): value is HeadlessMode => HEADLESS_MODES.includes(value as HeadlessMode)
 
 export function parseClaudeHeadlessArgs(argv: readonly string[]): ClaudeHeadlessArgs {
@@ -185,7 +186,7 @@ export const runClaudeHeadless: HeadlessRunner = async (argv, host) => {
         })
         const picked = q.options[Number(key)]
         if (!picked)
-          return { behavior: "deny", message: key === ASK_REPLIED ? REPLIED : "The user dismissed the question." }
+          return { behavior: "deny", message: key === ASK_REPLIED ? ASK_DEFERRED : "The user dismissed the question." }
         answers[q.question] = picked.label
       }
       return { behavior: "allow", updatedInput: { ...input, answers } }
@@ -204,7 +205,7 @@ export const runClaudeHeadless: HeadlessRunner = async (argv, host) => {
     })
     if (key === "allow") return { behavior: "allow", updatedInput: input }
     if (key === "always") return { behavior: "allow", updatedInput: input, updatedPermissions: o.suggestions }
-    return { behavior: "deny", message: key === ASK_REPLIED ? REPLIED : "The user denied this." }
+    return { behavior: "deny", message: key === ASK_REPLIED ? APPROVAL_DEFERRED : "The user denied this." }
   }
 
   const endpoint = botEndpointEnv()
