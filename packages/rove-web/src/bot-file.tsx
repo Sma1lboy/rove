@@ -3,6 +3,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react"
 import { botTab } from "./bots.ts"
 import { t } from "./i18n/index.ts"
 import { composing } from "./ime.ts"
+import { MemoryFactEditor } from "./memory-fact-editor.tsx"
 import type { AppModel } from "./model.ts"
 import { deliver } from "./outbox.tsx"
 import { toast } from "./ui.ts"
@@ -28,6 +29,7 @@ export function BotFile(props: { model: AppModel; taskId: string; name: string; 
   const [draft, setDraft] = useState<string | null>(null)
   const [base, setBase] = useState("")
   const [conflict, setConflict] = useState<string | null>(null)
+  const [facts, setFacts] = useState<string | null>(null)
   const [ask, setAsk] = useState<string | null>(null)
   useEffect(() => {
     if (props.busy) return
@@ -62,10 +64,15 @@ export function BotFile(props: { model: AppModel; taskId: string; name: string; 
       setBusy(false)
     }
   }
-  const edit = () =>
+  const edit = (single = false) =>
     during(async () => {
       const fresh = await model.client.request<{ files: Record<string, string> }>("bots.files", { taskId })
       setSaved(fresh.files[name] ?? "")
+      if (single) {
+        setFacts(fresh.files[name] ?? "")
+        return
+      }
+      setFacts(null)
       setBase(fresh.files[name] ?? "")
       setConflict(null)
       setDraft(fresh.files[name] ?? "")
@@ -92,8 +99,13 @@ export function BotFile(props: { model: AppModel; taskId: string; name: string; 
     <div className={BOT_FILE} data-tp-part="bot-file">
       <div className={BOT_FILE_TOP}>
         <span className={BOT_FILE_NAME}>{name}</span>
-        {draft === null && ask === null && (
+        {draft === null && ask === null && facts === null && (
           <span className="flex items-center gap-1">
+            {name === "MEMORY.md" && text.trim() && (
+              <Button variant="compact" disabled={busy} onClick={() => void edit(true)}>
+                {t("bots.facts")}
+              </Button>
+            )}
             <Button
               variant="icon"
               aria-label={t("bots.fileAsk", { name })}
@@ -114,7 +126,16 @@ export function BotFile(props: { model: AppModel; taskId: string; name: string; 
           </span>
         )}
       </div>
-      {ask !== null ? (
+      {facts !== null ? (
+        <MemoryFactEditor
+          client={model.client}
+          taskId={taskId}
+          snapshot={facts}
+          onSaved={setSaved}
+          onClose={() => setFacts(null)}
+          onEditFile={() => void edit()}
+        />
+      ) : ask !== null ? (
         <>
           <textarea
             className={BOT_FILE_ASK}
