@@ -1,5 +1,5 @@
 import type { Terminal } from "@xterm/xterm"
-import { SHIFT_ENTER, isBrowserReservedKey, isCopyChord, isShiftEnter } from "./term-keys.ts"
+import { SHIFT_ENTER, ctrlChord, isBrowserReservedKey, isCopyChord, isShiftEnter, macDeleteKey } from "./term-keys.ts"
 import { osc52Text } from "./term-osc52.ts"
 import type { createTyping } from "./term-typing.ts"
 
@@ -40,6 +40,12 @@ export function attachCopy(
     if (isShiftEnter(e)) {
       e.preventDefault()
       if (e.type === "keydown") typing.input(SHIFT_ENTER)
+      return false
+    }
+    const del = macDeleteKey(e)
+    if (del) {
+      e.preventDefault()
+      if (e.type === "keydown") typing.input(ctrlChord(del.key))
       return false
     }
     const ctrlV =

@@ -26,7 +26,7 @@ import { type Notice, SCROLL_PAGE_LINES, streamKey } from "./term-contract.ts"
 import { focusedTerm, registerTerm } from "./term-control.ts"
 import { createCopyHold } from "./term-copy.ts"
 import { appendQuote, draftKey } from "./term-drafts.ts"
-import { isBrowserReservedKey, isCopyChord } from "./term-keys.ts"
+import { isBrowserReservedKey, isCopyChord, macDeleteKey } from "./term-keys.ts"
 import { TermNotice } from "./term-notice.tsx"
 import { fenceQuote } from "./term-quote.ts"
 import { confirmTerminalReset } from "./terminal-reset.tsx"
@@ -392,17 +392,18 @@ export function DesktopGhosttyTerminal(props: TerminalViewProps) {
                 return
               }
               if (chord === "copy" && e.ctrlKey) return e.preventDefault()
-              if (isBrowserReservedKey(e.nativeEvent)) return
+              const del = macDeleteKey(e.nativeEvent)
+              if (!del && isBrowserReservedKey(e.nativeEvent)) return
               if (typing.current?.composing() || e.nativeEvent.isComposing || e.keyCode === 229) return
               const translated = translateKeyEvent(
                 {
-                  code: e.code,
-                  key: e.key,
+                  code: del?.code ?? e.code,
+                  key: del?.key ?? e.key,
                   repeat: e.repeat,
                   shiftKey: e.shiftKey,
-                  ctrlKey: e.ctrlKey,
+                  ctrlKey: e.ctrlKey || !!del,
                   altKey: e.altKey,
-                  metaKey: e.metaKey,
+                  metaKey: e.metaKey && !del,
                   isComposing: false,
                 },
                 1,
@@ -415,9 +416,10 @@ export function DesktopGhosttyTerminal(props: TerminalViewProps) {
               bridge?.sendKey(surfaceId, translated)
             }}
             onKeyUp={(e) => {
+              const del = macDeleteKey(e.nativeEvent)
               if (
-                e.metaKey ||
-                isBrowserReservedKey(e.nativeEvent) ||
+                (e.metaKey && !del) ||
+                (!del && isBrowserReservedKey(e.nativeEvent)) ||
                 typing.current?.composing() ||
                 e.nativeEvent.isComposing ||
                 e.keyCode === 229
@@ -425,13 +427,13 @@ export function DesktopGhosttyTerminal(props: TerminalViewProps) {
                 return
               const translated = translateKeyEvent(
                 {
-                  code: e.code,
-                  key: e.key,
+                  code: del?.code ?? e.code,
+                  key: del?.key ?? e.key,
                   repeat: false,
                   shiftKey: e.shiftKey,
-                  ctrlKey: e.ctrlKey,
+                  ctrlKey: e.ctrlKey || !!del,
                   altKey: e.altKey,
-                  metaKey: e.metaKey,
+                  metaKey: false,
                   isComposing: false,
                 },
                 0,
