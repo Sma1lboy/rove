@@ -35,6 +35,15 @@ const MODULES = [
         ],
       },
       {
+        title: "Guides",
+        pages: [
+          ["GUIDE-SIDE-BY-SIDE.md", "rove/claude-code-and-codex-side-by-side"],
+          ["GUIDE-USAGE-LIMIT.md", "rove/usage-limit-handoff"],
+          ["GUIDE-SSH.md", "rove/agents-over-ssh"],
+          ["GUIDE-VS-TMUX.md", "rove/rove-vs-tmux"],
+        ],
+      },
+      {
         title: "Sessions",
         pages: [
           {
