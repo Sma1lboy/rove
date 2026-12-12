@@ -7,6 +7,8 @@ import { openDiff } from "./panel-state.ts"
 import { useStore } from "./store.ts"
 import type { Preview } from "./ui.ts"
 import { Button } from "./ui/button.tsx"
+import { Chevron } from "./ui/chevron.tsx"
+import { Mark } from "./ui/glyph.tsx"
 import { Swap } from "./ui/motion.tsx"
 
 function state(file: DiffFileRow) {
@@ -59,59 +61,80 @@ export function DiffOverlap({
   if (!others.length || (!stale && !result)) return null
   const paged = others.length > PAGE
   if (!stale && !paged && !result?.count && !result?.failed) return null
+  const next = t("overlap.nextSessions", { start: offset + 1, end: offset + page.length, total: others.length })
   return (
-    <div className="max-h-36 overflow-y-auto px-2.5 py-1 font-sans text-meta text-muted">
-      <Swap on={stale ? "expired" : offset}>
-        <span className="flex flex-wrap items-center gap-x-2">
+    <div className="mx-2 my-1 min-w-0 flex-none border-y border-line py-1 font-sans text-meta text-muted">
+      <div className="flex items-center gap-1">
+        <span className="min-w-0 flex-1 truncate font-medium text-ink" title={t("overlap.hint")}>
           {stale ? t("overlap.outdated") : result?.count ? t("overlap.sameFile") : t("overlap.checkSessions")}
-          {!stale && result?.failed ? t("overlap.unavailable", { n: result.failed }) : null}
-          {!stale && paged && (
-            <Button
-              variant="link"
-              hit="tight"
-              onClick={() => {
-                setResult(null)
-                setOffset(offset + PAGE >= others.length ? 0 : offset + PAGE)
-              }}
-            >
-              {t("overlap.nextSessions", { start: offset + 1, end: offset + page.length, total: others.length })}
-            </Button>
-          )}
-          <Button variant="link" hit="tight" onClick={refresh}>
-            {t("overlap.recheck")}
-          </Button>
         </span>
-        {!stale &&
-          result?.matches.map(({ id, here, there }) => {
-            const task = page.find((row) => row.id === id)
-            if (!task) return null
-            const label = task.label || task.title || task.branch || id
-            const name = `${here.path} (${state(here)}) → ${label} (${state(there)})`
-            return (
-              <Button
-                key={JSON.stringify([id, here.path])}
-                variant="link"
-                hit="tight"
-                title={name}
-                aria-label={name}
-                className="flex w-full items-center gap-1 text-left"
-                onClick={() => {
-                  model.select(id)
-                  openDiff({ taskId: id, path: there.path, scope: there.scope })
-                }}
-              >
-                <span className="min-w-0 flex-1 truncate font-mono">{here.path}</span>
-                <span className={here.status === "U" ? "text-error" : "text-subtle"}>{state(here)}</span>→
-                <span className="min-w-0 flex-1 truncate">{label}</span>
-                <span className={there.status === "U" ? "text-error" : "text-subtle"}>{state(there)}</span>
-              </Button>
-            )
-          })}
-        {!stale &&
-          result &&
-          result.count > result.matches.length &&
-          t("overlap.moreMatches", { n: result.count - result.matches.length })}
-      </Swap>
+        {!stale && paged && (
+          <Button
+            variant="row"
+            title={next}
+            aria-label={next}
+            className="flex shrink-0 items-center gap-1 rounded-sm px-1.5 py-1 tabular-nums hover:bg-hover hover:text-ink"
+            onClick={() => {
+              setResult(null)
+              setOffset(offset + PAGE >= others.length ? 0 : offset + PAGE)
+            }}
+          >
+            {offset + 1}–{offset + page.length} / {others.length}
+            <Chevron right />
+          </Button>
+        )}
+        <Button variant="icon" title={t("overlap.recheck")} aria-label={t("overlap.recheck")} onClick={refresh}>
+          <Mark is="retry" />
+        </Button>
+      </div>
+      {!stale && result && (
+        <div className="max-h-36 overflow-y-auto">
+          <Swap on={offset} className="block">
+            {result.failed > 0 && <div>{t("overlap.unavailable", { n: result.failed })}</div>}
+            {page.map((task) => {
+              const matches = result.matches.filter((m) => m.id === task.id)
+              if (!matches.length) return null
+              const label = task.label || task.title || task.branch || task.id
+              return (
+                <div key={task.id} className="py-0.5">
+                  <div className="truncate text-accent" title={label}>
+                    {label}
+                  </div>
+                  {matches.map(({ id, here, there }) => {
+                    const local = state(here)
+                    const other = state(there)
+                    const name = `${here.path} (${local}) → ${label} (${other})`
+                    const split = here.path.lastIndexOf("/") + 1
+                    return (
+                      <Button
+                        key={here.path}
+                        variant="row"
+                        title={name}
+                        aria-label={name}
+                        className="flex w-full items-center gap-2 rounded-sm py-0.5 text-left hover:bg-hover touch:min-h-9"
+                        onClick={() => {
+                          model.select(id)
+                          openDiff({ taskId: id, path: there.path, scope: there.scope })
+                        }}
+                      >
+                        <span className="flex min-w-0 flex-1 font-mono">
+                          <span className="min-w-0 truncate text-subtle">{here.path.slice(0, split)}</span>
+                          <span className="max-w-full shrink-0 truncate text-ink">{here.path.slice(split)}</span>
+                        </span>
+                        <span className={here.status === "U" || there.status === "U" ? "text-error" : "text-muted"}>
+                          {local === other ? local : `${local} → ${other}`}
+                        </span>
+                      </Button>
+                    )
+                  })}
+                </div>
+              )
+            })}
+            {result.count > result.matches.length &&
+              t("overlap.moreMatches", { n: result.count - result.matches.length })}
+          </Swap>
+        </div>
+      )}
     </div>
   )
 }

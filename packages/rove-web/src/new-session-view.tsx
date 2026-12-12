@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from "react"
 import { AttachPicker, AttachmentThumbs, useAttachments, useFileDrop, withRefs } from "./attachments.tsx"
 import { isBot } from "./bots.ts"
-import { CelestialPlate } from "./celestial/plate.tsx"
 import { t, useLocale } from "./i18n/index.ts"
 import { showLaunch } from "./launches.tsx"
 import { openCompare } from "./layout.ts"
@@ -12,6 +11,7 @@ import { useSessionAttempt } from "./new-session-attempt.ts"
 import { BranchChips } from "./new-session-branch.tsx"
 import { ATTACHMENTS_KEY, WORKTREE_KEY, keepDraft, usePromptDraft } from "./new-session-draft.ts"
 import { EngineChip, ModelChip, useEnginePicks } from "./new-session-engines.tsx"
+import { HandoffComposer, NewSessionFrame } from "./new-session-frame.tsx"
 import { FolderIcon } from "./new-session-icons.tsx"
 import {
   AUTO,
@@ -73,6 +73,11 @@ import { voiceTouch } from "./voice/this-browser.ts"
 export { startNewTask, startNewUngrouped }
 
 export function NewSessionView({ model, seed }: { model: AppModel; seed: NewSessionStart }) {
+  if (seed.handoff) return <HandoffComposer model={model} seed={seed} source={seed.handoff} />
+  return <StartComposer model={model} seed={seed} />
+}
+
+function StartComposer({ model, seed }: { model: AppModel; seed: NewSessionStart }) {
   useLocale()
   const selected = useStore(model.selection).taskId
   const fallback = model.tasks.get()?.tasks.find((task) => task.id === selected && !isBot(task))?.repo
@@ -299,12 +304,7 @@ export function NewSessionView({ model, seed }: { model: AppModel; seed: NewSess
 
   if (slow) return <PreparingWorktree title={prompt} />
   return (
-    <div ref={scroller} className={C.NEW_SESSION}>
-      <div className={C.HERO}>
-        <CelestialPlate scene={seed.sky ?? "orbit"} />
-        <h1 className="m-0 font-sans text-title font-semibold text-accent">{t("newSession.title")}</h1>
-        <p className="m-0 text-muted narrow:hidden">{t("newSession.tagline")}</p>
-      </div>
+    <NewSessionFrame seed={seed} scroller={scroller}>
       <form
         className={C.COMPOSER}
         inert={busy}
@@ -494,6 +494,6 @@ export function NewSessionView({ model, seed }: { model: AppModel; seed: NewSess
           onRetry={retry ? () => void start(retry.at) : undefined}
         />
       </form>
-    </div>
+    </NewSessionFrame>
   )
 }

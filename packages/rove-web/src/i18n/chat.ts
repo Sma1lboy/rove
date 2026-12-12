@@ -4,8 +4,7 @@ export const en = {
     start: "start",
     promptPlaceholder: "optional; empty opens the engine without a message",
     handoff: "Handoff · {count} characters",
-    review:
-      "Recent chat or terminal output (up to 8,000 characters), plus the last request if available. Remove secrets. The engine shares this workspace.",
+    review: "Review the draft and remove secrets. The new engine shares this workspace.",
     replace: "This replaces the exited session in this tab. Its transcript stays on disk.",
     loading: "Reading the conversation…",
     failed: "Couldn’t load the handoff. Retry or write your own.",
@@ -74,8 +73,7 @@ export const zh: typeof en = {
     start: "开始",
     promptPlaceholder: "可选；留空则直接打开引擎，不发消息",
     handoff: "交接内容 · {count} 字符",
-    review:
-      "最近的对话或终端输出最多摘录 8,000 字符，另附可用的最后一条请求。发送前请移除敏感信息。目标引擎可访问此工作区。",
+    review: "请检查交接内容并移除敏感信息。目标引擎可访问此工作区。",
     replace: "将在当前标签页替换已退出的会话，原记录保留在磁盘上。",
     loading: "正在读取对话…",
     failed: "无法加载交接内容，请重试或手动填写。",

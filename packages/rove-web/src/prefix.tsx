@@ -19,7 +19,7 @@ import { aimedTask } from "./rail-aim.ts"
 import { isSplit } from "./split-model.ts"
 import { fixChecksFlow, openEditorFlow, syncBaseFlow } from "./task-flows.tsx"
 import { startNewTask } from "./ui.ts"
-import { dialog, toast } from "./ui.ts"
+import { dialog, openNewSessionFrom, toast } from "./ui.ts"
 import { defaultPrefixKeys, prefixKey, userKeys } from "./user-keys.ts"
 import { requireChunk } from "./version-reload.ts"
 import { dictateCode } from "./voice/dictate-key.ts"
@@ -67,7 +67,7 @@ export const ACTIONS: readonly PrefixAction[] = [
     live: (m) => !!forkable(m),
     run: (model) => {
       const task = forkable(model)
-      if (task) dialog.set(<ContinueChatDialog model={model} taskId={task.id} mode="continue" />)
+      if (task) openNewSessionFrom({ handoff: { taskId: task.id, tabId: model.selection.get().tabId ?? "tab-1" } })
     },
   },
   {
@@ -75,7 +75,7 @@ export const ACTIONS: readonly PrefixAction[] = [
     live: (m) => !!forkable(m),
     run: (model) => {
       const task = forkable(model)
-      if (task) dialog.set(<ContinueChatDialog model={model} taskId={task.id} mode="fork" />)
+      if (task) dialog.set(<ContinueChatDialog model={model} taskId={task.id} />)
     },
   },
   {
