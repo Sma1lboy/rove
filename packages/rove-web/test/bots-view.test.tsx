@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test"
 import type { TaskRow, TasksPayload } from "rove-bridge/protocol"
-import { botDirectory } from "../src/bot-directory.ts"
+import { botDirectory, connectorBots } from "../src/bot-directory.ts"
 
 const bot = {
   id: "atlas",
@@ -27,4 +27,14 @@ test("search scopes names and engines to the chosen bot list and keeps both coun
   expect(botDirectory(payload, "visible", " claUDE ")).toMatchObject({ visible: 1, hidden: 1, rows: [bot] })
   expect(botDirectory(payload, "visible", "nov").rows).toEqual([])
   expect(botDirectory(payload, "hidden", "NOV").rows).toEqual([hidden])
+})
+
+test("connector choices retain only the bound missing bot and prefer live names", () => {
+  const visible = { value: "atlas", label: "Atlas" }
+  expect(connectorBots(payload, { botTaskId: "atlas", botName: "Old" })).toEqual([visible])
+  expect(connectorBots(payload, { botTaskId: "nova" })).toEqual([visible, { value: "nova", label: "Nova" }])
+  expect(connectorBots(payload, { botTaskId: "away", botName: "Yuzu" })).toEqual([
+    visible,
+    { value: "away", label: "Yuzu" },
+  ])
 })
