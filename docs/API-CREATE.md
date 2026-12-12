@@ -12,6 +12,7 @@ Key modes and flags:
 - `--prompt` / `--prompt-file`: materializes worktree, starts engine, and delivers prompt (persisted as `.task.prompt`).
 - `--start`: starts idle engine in `tab-1`; `--worktree-only`: cuts checkout with no engine or sidebar row until used.
 - `--count N` / `--agents claude:2,codex:1`: parallel fan-out (max 10) sharing `groupId`.
+- When `--base-branch` names a local branch, new Git worktrees try to fetch its upstream (or an existing `origin/<branch>` if untracked). If the fetch fails or exceeds ten seconds, Rove checks the cached ref. Only a strict fast-forward changes the starting commit. Local branches stay untouched, including ahead or diverged branches. Use a commit ID to pin a specific revision.
 - Multi-repo: repeat `--repo` (up to 8 local repos); `--base-for REPO=REF` sets per-repo bases.
 - `--repo`: accepts local path, subdirectory, or repo id (`owner/name`, `host/owner/name`, URL; `--clone` clones to `~/.rove/repos/`).
 - `--fork TASK_ID`: copy-on-write clone of an existing worktree including uncommitted work ([Worktrees](./WORKTREES-FORK.md)).

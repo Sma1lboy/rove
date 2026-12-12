@@ -78,6 +78,31 @@ afterEach(() => {
 })
 
 describe("pre-warmed worktree pool", () => {
+  test("a local base follows only fast-forwards on cold and warm checkouts", async () => {
+    const mgr = manager()
+    const remote = path.join(tmpRoot, "remote")
+    git(repo, "clone", "-q", repo, remote)
+    git(repo, "remote", "add", "origin", remote)
+    git(repo, "fetch", "origin")
+    const original = git(repo, "rev-parse", "main")
+    git(remote, "commit", "--allow-empty", "-m", "advance")
+    const cold = await createTask(mgr, "cold", "main")
+    expect(git(cold, "rev-parse", "HEAD")).toBe(git(remote, "rev-parse", "HEAD"))
+
+    git(remote, "branch", "release")
+    git(repo, "fetch", "origin")
+    git(repo, "branch", "--set-upstream-to=origin/release", "main")
+    git(remote, "checkout", "release")
+    git(remote, "commit", "--allow-empty", "-m", "release")
+    const warm = await createTask(mgr, "warm", "main")
+    expect(git(warm, "rev-parse", "HEAD")).toBe(git(remote, "rev-parse", "HEAD"))
+    expect(git(repo, "rev-parse", "main")).toBe(original)
+
+    git(repo, "commit", "--allow-empty", "-m", "local work")
+    const diverged = await createTask(mgr, "diverged", "main")
+    expect(git(diverged, "rev-parse", "HEAD")).toBe(git(repo, "rev-parse", "main"))
+  })
+
   test("the first task warms the pool, the next takes a warm checkout on its branch at the current base", async () => {
     const mgr = manager()
     await createTask(mgr, "t1")

@@ -17,6 +17,8 @@ Run prompts or shell scripts automatically on a schedule or when events arrive. 
 
 ![The New routine composer: name, repo picker and prompt above five labelled cron cells, with the hour cell selected and the schedule restated underneath as "weekdays at 12:00 · in 2d · Mon 12:00"](assets/routines-composer.png)
 
+Each new Git worktree resolves a local `--base-branch` at run time using the [same upstream check as session creation](./API-CREATE.md#create). A routine that reuses an existing worktree keeps its checkout.
+
 The web detail panel lets you change engine, model, and effort via **Change**. All other edits (`--precheck`, `--base-branch`, `--grace`, `--persistent-session`, `--new-conversation`, `--scrub-env`, `--env-allow`, `--enabled false` to pause) use `rove api routine-update`.
 
 ![Walking the routines, pausing one, and composing a new one as the cron preview follows each cell](assets/routines.gif)
