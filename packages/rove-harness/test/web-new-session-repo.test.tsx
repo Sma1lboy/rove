@@ -5,6 +5,7 @@ import { afterEach, describe, expect, test, vi } from "vitest"
 import { BridgeClient, BridgeRequestError } from "rove-web/src/bridge.ts"
 import { AppModel } from "rove-web/src/model.ts"
 import { NewSessionView } from "rove-web/src/new-session-page.tsx"
+import { newSession, toasts } from "rove-web/src/ui.ts"
 
 vi.hoisted(() => {
   for (const name of ["localStorage", "sessionStorage"]) {
@@ -267,37 +268,23 @@ describe("New session recovery", () => {
     })
   }
 
-  test("retry reuses the created checkout, including uploaded files and the selected engine", async () => {
+  test("the page hands over to the session once it exists; a failed first message is a toast and the text goes back to the draft", async () => {
     const { model, calls } = setup({
       "task.openCheckout": () => ({ taskId: "existing" }),
       "tab.new": () => {
         throw new BridgeRequestError("SESSION_FAILED", "Engine unavailable", { taskId: "existing" })
       },
-      "tab.send": () => ({ delivered: true }),
     })
-    sessionStorage.setItem(
-      "rove.web.newSession.attachments",
-      JSON.stringify([{ id: "shot", name: "shot.png", path: "/tmp/shot.png", mime: "image/png", size: 10 }]),
-    )
+    const seed = { repo: "/w/finda-app", prompt: "Review checkout", worktree: false }
+    newSession.set(seed)
     root = createRoot(container)
-    await act(async () =>
-      root?.render(
-        <NewSessionView model={model} seed={{ repo: "/w/finda-app", prompt: "Review checkout", worktree: false }} />,
-      ),
-    )
+    await act(async () => root?.render(<NewSessionView model={model} seed={seed} />))
     await submitTwice()
-    expect(container.querySelector('[role="alert"]')?.textContent).toContain("Engine unavailable")
-    expect(container.querySelector("textarea")?.value).toBe("Review checkout")
-    expect(container.querySelectorAll('[data-field="attachments"] li')).toHaveLength(1)
-    await click(buttonByText("Retry"))
     expect(calls.filter((c) => c.op === "task.openCheckout")).toHaveLength(1)
     expect(calls.filter((c) => c.op === "tab.new")).toHaveLength(1)
-    expect(calls.find((c) => c.op === "task.openCheckout")?.args?.engine).toBe("claude")
-    expect(calls.find((c) => c.op === "tab.send")?.args).toEqual({
-      taskId: "existing",
-      prompt: "Review checkout\n\nimages[0]: /tmp/shot.png",
-    })
-    expect(sessionStorage.getItem("rove.web.newSession.attachments")).toBe("[]")
+    expect(newSession.get()).toBeNull()
+    expect(toasts.get().map((item) => item.text)).toContainEqual(expect.stringContaining("Engine unavailable"))
+    expect(sessionStorage.getItem("rove.web.newSession.prompt")).toBe("Review checkout")
   })
 
   test("failed worktree delivery sends the edited prompt to the existing session", async () => {
