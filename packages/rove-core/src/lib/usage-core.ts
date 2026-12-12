@@ -252,17 +252,29 @@ export function buildFooterChips(opts: {
   return { form: "compact", vendors }
 }
 
+export function compactTokens(n: number): string {
+  if (n < 1000) return String(n)
+  if (n < 1_000_000) return `${(n / 1000).toFixed(n < 10_000 ? 1 : 0).replace(/\.0$/, "")}k`
+  return `${(n / 1_000_000).toFixed(n < 10_000_000 ? 1 : 0).replace(/\.0$/, "")}M`
+}
+
+export interface ContextChipView extends UsageChipView {
+  readonly amountText: string
+}
+
 export function contextChip(
   usage: { contextTokens: number; contextWindowTokens?: number; approximate?: boolean } | null | undefined,
   show: UsageShow = "used",
-): UsageChipView | null {
+): ContextChipView | null {
   if (!usage) return null
   const window = usage.contextWindowTokens
   if (window === undefined || window <= 0) return null
-  const percent = Math.min(100, Math.max(0, Math.round((usage.contextTokens / window) * 100)))
+  const used = Math.max(0, usage.contextTokens)
+  const percent = Math.min(100, Math.round((used / window) * 100))
   return {
     label: "ctx",
     percentText: `${shownPercent(percent, show)}%${usage.approximate ? "~" : ""}`,
+    amountText: `${compactTokens(show === "left" ? Math.max(0, window - used) : used)}/${compactTokens(window)}`,
     resetText: "",
     tone: toneOf(percent),
   }

@@ -113,12 +113,6 @@ export function topTasks(turns: readonly TurnRecord[], limit: number): TaskRowSu
   return [...rows.values()].sort((a, b) => b.tokens - a.tokens || b.turns - a.turns).slice(0, limit)
 }
 
-export function compactTokens(n: number): string {
-  if (n < 1000) return String(n)
-  if (n < 1_000_000) return `${(n / 1000).toFixed(n < 10_000 ? 1 : 0).replace(/\.0$/, "")}k`
-  return `${(n / 1_000_000).toFixed(n < 10_000_000 ? 1 : 0).replace(/\.0$/, "")}M`
-}
-
 export interface QuotaWindow {
   readonly kind: string
   readonly label: string
@@ -126,7 +120,7 @@ export interface QuotaWindow {
   readonly resetsAt: number | null
 }
 
-export { maskAccountName as maskName } from "@sma1lboy/rove-core/lib/usage-core.ts"
+export { compactTokens, maskAccountName as maskName } from "@sma1lboy/rove-core/lib/usage-core.ts"
 
 export type Runway = { readonly kind: "full"; readonly at: number } | { readonly kind: "lasts" }
 
