@@ -54,7 +54,7 @@ export const BOT_PAT_HEART =
 export const BOT_FILE_ACTIONS = "flex justify-end gap-1.5"
 export const BOT_FILE_ASK = `min-h-16 w-full resize-y rounded-sm ${FIELD_EDGE} bg-paper px-2 py-1.5 font-sans text-body leading-[1.4] text-ink outline-none`
 export const BOT_FILE_NAME = "font-mono text-meta text-ink"
-export const BOT_FILE_BODY = "m-0 line-clamp-3 whitespace-pre-wrap text-meta text-muted"
+export const BOT_FILE_BODY = "m-0 wrap-anywhere whitespace-pre-wrap text-meta text-muted"
 
 export const botFace = (animated: boolean): string =>
   animated

@@ -1,5 +1,5 @@
 import { IconPencil, IconSparkles } from "@tabler/icons-react"
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useLayoutEffect, useRef, useState } from "react"
 import { botTab } from "./bots.ts"
 import { t } from "./i18n/index.ts"
 import { composing } from "./ime.ts"
@@ -15,9 +15,12 @@ import {
   BOT_FILE_EDIT,
   BOT_FILE_NAME,
   BOT_FILE_TOP,
+  BOT_FOLD_TOGGLE,
+  BOT_LINE_LEAD,
 } from "./ui/bot.ts"
 import { Button } from "./ui/button.tsx"
-import { Fold } from "./ui/motion.tsx"
+import { Chevron } from "./ui/chevron.tsx"
+import { Fold, Swap } from "./ui/motion.tsx"
 
 export function BotFile(props: { model: AppModel; taskId: string; name: string; text: string; busy: boolean }) {
   const { model, taskId, name } = props
@@ -137,7 +140,7 @@ export function BotFile(props: { model: AppModel; taskId: string; name: string; 
           </div>
         </>
       ) : draft === null ? (
-        <p className={BOT_FILE_BODY}>{text.trim() || t("bots.fileEmpty")}</p>
+        <FilePreview name={name} text={text.trim()} />
       ) : (
         <>
           <textarea
@@ -178,5 +181,37 @@ export function BotFile(props: { model: AppModel; taskId: string; name: string; 
         </>
       )}
     </div>
+  )
+}
+
+function FilePreview({ name, text }: { name: string; text: string }) {
+  const [open, setOpen] = useState(false)
+  const [clipped, setClipped] = useState(false)
+  const body = useRef<HTMLSpanElement>(null)
+  useLayoutEffect(() => {
+    const el = body.current
+    if (!el || open) return
+    const measure = () => setClipped(text.length > 0 && el.scrollHeight > el.clientHeight + 1)
+    measure()
+    const observer = new ResizeObserver(measure)
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [open, text])
+  return (
+    <>
+      <Swap on={open}>
+        <span ref={body} className={`${BOT_FILE_BODY} ${open ? "block max-h-72 overflow-auto" : "line-clamp-3"}`}>
+          {text || t("bots.fileEmpty")}
+        </span>
+      </Swap>
+      {(open || clipped) && (
+        <Button variant="row" className={BOT_FOLD_TOGGLE} aria-expanded={open} onClick={() => setOpen(!open)}>
+          <span className={BOT_LINE_LEAD}>
+            <Chevron right={!open} />
+          </span>
+          {t(open ? "rail.collapseGroup" : "rail.expandGroup", { name })}
+        </Button>
+      )}
+    </>
   )
 }
