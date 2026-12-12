@@ -1,13 +1,17 @@
+import { normalizeUsageShow } from "@sma1lboy/rove-core/state/usage-show.ts"
 import { useEffect, useRef, useState } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
 import { setOptimisticBotModel, useBotRuntime, useKnownEngines } from "./bot-model.ts"
 import { botTab, isBot } from "./bots.ts"
 import { openChangeEngine } from "./engine-dialog.tsx"
+import { engineQuotaDetail } from "./engine-quota-detail.ts"
 import { liveKey } from "./headless-live.ts"
 import { t, useLocale } from "./i18n/index.ts"
 import type { AppModel } from "./model.ts"
 import { ChipPopover, ChoiceMenu } from "./new-session-menus.tsx"
 import { type Choice, modelChipLabel, offeredEngines } from "./new-session.ts"
+import { usePrefs } from "./prefs.ts"
+import { requestRemembered } from "./remembered.ts"
 import { useEngineTab } from "./screen-chat.ts"
 import type { EngineChoice } from "./task-dialogs.tsx"
 import { tc } from "./tui-copy.ts"
@@ -17,6 +21,7 @@ import { CHAT_ENGINE_COMPACT, CHAT_ENGINE_FULL, CHAT_ENGINE_TEXT } from "./ui/ch
 import { Chevron } from "./ui/chevron.tsx"
 import { CLIP, MENU_NOTE, RULE, SUBMENU_DIM, rowClass } from "./ui/composer.ts"
 import { EngineIcon, type EngineIconData } from "./ui/engine-icon.tsx"
+import type { UsageRow } from "./usage-view.tsx"
 
 function EngineChipLabel({
   text,
@@ -140,6 +145,16 @@ function BotEngineChip(props: {
     if (err && err !== lastTurnErr.current) toast(err, "error")
     lastTurnErr.current = err
   }, [live?.error])
+  const [usage, setUsage] = useState<readonly UsageRow[]>([])
+  const show = normalizeUsageShow(usePrefs().prefs.usageShow)
+  const loadQuota = () => {
+    if (task.machine) return
+    setUsage([])
+    void requestRemembered<{ usage: readonly UsageRow[] | null }>(model, "usage.get", {}).then(
+      (reply) => setUsage(reply.usage ?? []),
+      () => setUsage([]),
+    )
+  }
   const picked = runtime.selectedModelId
   const modelOptions = runtime.modelOptions
   const choices = engines.filter((e) => offered.includes(e.id) && (e.ready !== false || e.id === current))
@@ -151,6 +166,7 @@ function BotEngineChip(props: {
       chat
       sans
       title={runtime.title || t("chatbar.engine")}
+      onOpen={loadQuota}
       onClose={() => setView("engine")}
       label={
         <EngineChipLabel
@@ -217,7 +233,11 @@ function BotEngineChip(props: {
           <ChoiceMenu
             key="engine"
             heading={t("bots.engine")}
-            options={choices.map((e) => ({ id: e.id, label: e.name }))}
+            options={choices.map((e) => ({
+              id: e.id,
+              label: e.name,
+              detail: task.machine ? undefined : engineQuotaDetail(usage, e.id, Date.now(), show),
+            }))}
             value={current}
             onPick={(id) => (id === current ? done() : setView(id))}
             footer={
