@@ -7,7 +7,7 @@ export function botChatShortcut(
   payload: TasksPayload | null,
   tabs: Readonly<Record<string, readonly Pick<TabRow, "id" | "kind">[]>>,
   current: Selection,
-  draft?: Selection | null,
+  drafts: readonly Selection[] = [],
 ) {
   const bots = new Map(
     payload?.tasks
@@ -29,9 +29,12 @@ export function botChatShortcut(
     chats.set(`${bot.id}::${tabId}`, { bot, tabId })
   }
   const next = chats.values().next().value
-  if (next || !draft?.taskId || !draft.tabId) return { next, count: chats.size }
-  const bot = bots.get(draft.taskId)
-  const here = current.taskId === draft.taskId && current.tabId === draft.tabId
-  const exists = tabs[draft.taskId]?.some((tab) => tab.kind === "engine" && tab.id === draft.tabId)
-  return { next: bot && !bot.deleting && !here && exists ? { bot, tabId: draft.tabId } : undefined, count: 0 }
+  if (next) return { next, count: chats.size }
+  for (const { taskId, tabId } of drafts) {
+    if (!taskId || !tabId || (taskId === current.taskId && tabId === current.tabId)) continue
+    const bot = bots.get(taskId)
+    if (bot && !bot.deleting && tabs[taskId]?.some((tab) => tab.kind === "engine" && tab.id === tabId))
+      return { next: { bot, tabId }, count: 0 }
+  }
+  return { next: undefined, count: 0 }
 }

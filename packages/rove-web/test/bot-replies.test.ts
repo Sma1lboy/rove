@@ -79,17 +79,29 @@ test("tabless alerts only navigate when the destination has a single engine", ()
 
 test("an interrupted draft is available after unread chats, only for its original visible engine", () => {
   const origin = { taskId: "June", tabId: "tab-2" }
-  expect(botChatShortcut(snap([turn("May", 5)]), tabs, current, origin)).toMatchObject({
+  expect(botChatShortcut(snap([turn("May", 5)]), tabs, current, [origin])).toMatchObject({
     next: { bot: { id: "May" } },
     count: 1,
   })
-  expect(botChatShortcut(snap([]), tabs, current, origin)).toMatchObject({
+  expect(botChatShortcut(snap([]), tabs, current, [origin])).toMatchObject({
     next: { bot: { id: "June" }, tabId: "tab-2" },
     count: 0,
   })
-  expect(botChatShortcut(snap([]), tabs, origin, origin).next).toBeUndefined()
-  expect(botChatShortcut(snap([]), { June: engines.slice(0, 1) }, current, origin).next).toBeUndefined()
+  expect(botChatShortcut(snap([]), tabs, origin, [origin]).next).toBeUndefined()
+  expect(botChatShortcut(snap([]), { June: engines.slice(0, 1) }, current, [origin]).next).toBeUndefined()
   expect(
-    botChatShortcut({ ...snap([]), tasks: [bot("April")], archived: [bot("June")] }, tabs, current, origin).next,
+    botChatShortcut({ ...snap([]), tasks: [bot("April")], archived: [bot("June")] }, tabs, current, [origin]).next,
   ).toBeUndefined()
+})
+
+test("a closed or hidden draft does not strand the next interrupted conversation", () => {
+  const drafts = [
+    { taskId: "Hidden", tabId: "tab-1" },
+    { taskId: "June", tabId: "closed" },
+    { taskId: "June", tabId: "tab-2" },
+  ]
+  expect(botChatShortcut(snap([]), tabs, current, drafts)).toMatchObject({
+    next: { bot: { id: "June" }, tabId: "tab-2" },
+    count: 0,
+  })
 })

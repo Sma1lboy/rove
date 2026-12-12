@@ -294,6 +294,9 @@ async function run({ size, scheme, scene }: (typeof jobs)[number]): Promise<void
         const demo = Reflect.get(window, "__roveDemo")
         demo.push("tasks", demo.answer("tasks.subscribe"))
       })
+      const field = workspace.locator("textarea:visible").last()
+      const firstDraft = "Keep the refund on hold"
+      await field.fill(firstDraft, { timeout: STEP_MS })
       await next.tap({ timeout: STEP_MS })
       await workspace.getByText("Yuzu", { exact: true }).first().waitFor({ timeout: STEP_MS })
       await remaining.waitFor({ timeout: STEP_MS })
@@ -303,7 +306,7 @@ async function run({ size, scheme, scene }: (typeof jobs)[number]): Promise<void
           row.taskId?.startsWith("B-") && row.unread).map((row: { taskId: string }) => row.taskId)
       })
       if (pending.join() !== "B-IRIS") throw new Error("Viewing Yuzu must read only tab-2")
-      const field = workspace.locator("textarea:visible").last()
+      if (await field.inputValue({ timeout: STEP_MS })) throw new Error("Alfred draft leaked into Yuzu")
       const draft = "Meet at the south entrance"
       await field.fill(draft, { timeout: STEP_MS })
       await remaining.tap({ timeout: STEP_MS })
@@ -312,10 +315,10 @@ async function run({ size, scheme, scene }: (typeof jobs)[number]): Promise<void
       await page.getByRole("button", { name: "Return to draft in Yuzu" }).tap({ timeout: STEP_MS })
       await workspace.getByText("Yuzu", { exact: true }).first().waitFor({ timeout: STEP_MS })
       if (await field.inputValue({ timeout: STEP_MS }) !== draft) throw new Error("Lost the interrupted tab-2 draft")
-      await click(page, "Sessions")
-      await click(page, "Alfred")
+      await page.getByRole("button", { name: "Return to draft in Alfred" }).tap({ timeout: STEP_MS })
       await workspace.getByText("Alfred", { exact: true }).first().waitFor({ timeout: STEP_MS })
-      if (await page.locator('[data-nav="bot-reply"]').count()) throw new Error("Visited bot still shows as unread")
+      if (await field.inputValue({ timeout: STEP_MS }) !== firstDraft) throw new Error("Lost the first interrupted draft")
+      if (await page.locator('[data-nav="bot-reply"], [data-nav="bot-draft"]').count()) throw new Error("Finished shortcut looped")
     }
     report.push({ scene: scene.name, size, scheme, shot, findings })
   } finally {

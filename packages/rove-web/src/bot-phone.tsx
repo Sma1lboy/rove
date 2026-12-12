@@ -1,5 +1,5 @@
 import { IconMoodSmile } from "@tabler/icons-react"
-import { useRef, useState, useSyncExternalStore } from "react"
+import { useEffect, useRef, useState } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
 import { BotAvatar } from "./bot-avatar.tsx"
 import { BotPanel } from "./bot-panel.tsx"
@@ -37,16 +37,20 @@ export function PhoneBotButton({ model, task }: { model: AppModel; task: TaskRow
   )
 }
 
-function withDraft(place: Selection | null) {
-  return place?.taskId && place.tabId && getDraft(draftKey(place.taskId, place.tabId)).trim() ? place : null
+function hasDraft(place: Selection) {
+  return !!place.taskId && !!place.tabId && !!getDraft(draftKey(place.taskId, place.tabId)).trim()
 }
 
 function NextBotReply({ model }: { model: AppModel }) {
   useLocale()
   const pressed = useRef<string | null>(null)
-  const [origin, setOrigin] = useState<Selection | null>(null)
-  const readOrigin = () => withDraft(origin)
-  const interrupted = useSyncExternalStore(subscribeDrafts, readOrigin, readOrigin)
+  const [interrupted, setInterrupted] = useState<Selection[]>([])
+  useEffect(() => {
+    if (!interrupted.length) return
+    return subscribeDrafts(() => {
+      setInterrupted((places) => (places.every(hasDraft) ? places : places.filter(hasDraft)))
+    })
+  }, [interrupted.length])
   const current = useStore(model.selection)
   const { next, count } = botChatShortcut(useStore(model.tasks), useStore(model.tabs), current, interrupted)
   if (!next) return null
@@ -62,10 +66,21 @@ function NextBotReply({ model }: { model: AppModel }) {
       }}
       onClick={(event) => {
         if (event.detail > 0 && pressed.current !== target) return
-        const latest = botChatShortcut(model.tasks.get(), model.tabs.get(), model.selection.get(), readOrigin())
+        const latest = botChatShortcut(
+          model.tasks.get(),
+          model.tabs.get(),
+          model.selection.get(),
+          interrupted.filter(hasDraft),
+        )
         if (latest.next?.bot.id !== bot.id || latest.next.tabId !== tabId || !!latest.count !== !!count) return
-        if (!count || (origin?.taskId === bot.id && origin.tabId === tabId)) setOrigin(null)
-        else if (!interrupted) setOrigin(withDraft(current))
+        const pending = interrupted.filter(
+          (place) =>
+            (place.taskId !== bot.id || place.tabId !== tabId) &&
+            (place.taskId !== current.taskId || place.tabId !== current.tabId) &&
+            hasDraft(place),
+        )
+        if (count && hasDraft(current)) pending.unshift(current)
+        setInterrupted(pending)
         model.select(bot.id, tabId)
         narrowView.set("terminal")
       }}
