@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs"
 import { resolve } from "node:path"
 import { MAKE_BOT_OK, MAKE_BOT_SKILL } from "@sma1lboy/rove-core/bots/make-bot-skill.ts"
-import { DEFAULT_BOT_ENGINE, ensureBotSession } from "@sma1lboy/rove-core/bots/session.ts"
+import { DEFAULT_BOT_ENGINE, botSessionRenamed, ensureBotSession } from "@sma1lboy/rove-core/bots/session.ts"
 import {
   BOT_WAKE,
   type BotMaker,
@@ -189,6 +189,29 @@ async function botCreate(ctx: VerbContext): Promise<unknown> {
   return { ok: true, bot, home: botHome(bot.id), taskId, created: !old, greeted, ...(greetError ? { greetError } : {}) }
 }
 
+async function botRename(ctx: VerbContext): Promise<unknown> {
+  const name = ctx.args.str("name")?.trim()
+  if (!name || name.length > 80)
+    throw new ApiError("pass --name NAME, at most 80 characters", "BAD_BOT", helpStep("bot-rename"))
+  const self = await botDeps.self(ctx)
+  const mine = self ? listBots().find((bot) => bot.taskId === self.taskId) : undefined
+  const id = ctx.args.str("id") ?? mine?.id
+  if (!id) throw new ApiError("pass --id BOT (`bots` lists them)", "MISSING_FLAG", helpStep("bot-rename"))
+  if (mine && mine.id !== id)
+    throw new ApiError(`a bot renames only itself; "${id}" is not you`, "BOT_RENAME_REFUSED", {
+      hint: "drop --id to rename yourself; another bot's name is the owner's to change",
+    })
+  const bot = getBot(id)
+  if (!bot) throw new ApiError(`no bot "${id}"`, "BAD_BOT", { nextCommandArgs: ["api", "bots"] })
+  if (!bot.taskId)
+    throw new ApiError(`bot "${id}" has no session yet`, "BAD_BOT", { hint: `run \`rove bot open ${id}\` first` })
+  const daemon = daemonOf(ctx)
+  await daemon.request("task.rename", { taskId: bot.taskId, title: name })
+  const renamedItself = mine !== undefined
+  await botSessionRenamed(daemon, bot.taskId, name, renamedItself ? () => {} : undefined)
+  return { ok: true, bot: getBot(id), taskId: bot.taskId }
+}
+
 export const BOT_VERBS: readonly VerbSpec[] = [
   {
     name: "bot-create",
@@ -280,5 +303,21 @@ export const BOT_VERBS: readonly VerbSpec[] = [
     summary: "List the bots on this machine. Returns { bots: [{ id, name, taskId?, engine?, paused?, home }] }.",
     flags: [],
     handler: async () => ({ bots: listBots().map((bot) => ({ ...bot, home: botHome(bot.id) })) }),
+  },
+  {
+    name: "bot-rename",
+    group: "edit",
+    summary:
+      "Rename a bot: its record, its pinned session's title, the name its AGENTS.md gives it, the first line of SOUL.md when Rove wrote it, and its check-in routine, so the bots list and the sidebar show the new name. Its id and home folder keep the name it was created with. From a bot's own session, --id defaults to that bot and may name no other (BOT_RENAME_REFUSED): a bot runs this when the owner asked it to pick or change its name. Returns { bot, taskId }. BAD_BOT: empty or over-long name, unknown id, or a bot with no session yet.",
+    flags: [
+      { name: "name", type: "string", placeholder: "NAME", description: "The new name, any language, at most 80." },
+      {
+        name: "id",
+        type: "string",
+        placeholder: "BOT",
+        description: "The bot's id from `bots`. Default inside a bot's own session: that bot.",
+      },
+    ],
+    handler: botRename,
   },
 ]

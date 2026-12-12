@@ -101,7 +101,7 @@ export const VERB_LOADERS: Readonly<Record<string, VerbLoader>> = {
   ]),
   ...groupLoaders(loadWorkItems, ["workitem-list", "workitem-start"]),
   ...groupLoaders(loadEdit, ["update"]),
-  ...groupLoaders(() => import("./handlers-bots.ts").then((m) => m.BOT_VERBS), ["bot-create", "bots"]),
+  ...groupLoaders(() => import("./handlers-bots.ts").then((m) => m.BOT_VERBS), ["bot-create", "bots", "bot-rename"]),
   "theme-import": () => import("./handlers-theme.ts").then((m) => m.THEME_IMPORT_VERB),
   todo: () => import("./handlers-todo.ts").then((m) => m.TODO_VERB),
   ...groupLoaders(loadLifecycle, ["land", "sync", "delete", "archive", "unarchive"]),

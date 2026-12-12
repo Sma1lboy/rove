@@ -1,5 +1,5 @@
 import { execFileSync, spawnSync } from "node:child_process"
-import { mkdtempSync, rmSync } from "node:fs"
+import { mkdtempSync, readFileSync, rmSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { invokeVerb } from "@sma1lboy/rove-api/cli/api-cmd.ts"
@@ -170,7 +170,7 @@ describe("ensureBotSession", () => {
 describe("update --title on a bot's session", () => {
   const tasks = { "task.list": () => ({ tasks: [{ id: "T-BOT" }] }), "task.rename": () => ({}), "task.pin": () => ({}) }
 
-  async function runAs(taskId: string | null, argv: string[]) {
+  async function runAs(taskId: string | null, argv: string[], verb = "update") {
     resetVerifiedSelfSession()
     if (taskId)
       await verifiedSelfSession(
@@ -184,7 +184,7 @@ describe("update --title on a bot's session", () => {
     else await verifiedSelfSession({})
     const client = new FakeClient(tasks)
     try {
-      return { client, out: await invokeVerb("update", argv, { client, runtime: stubRuntime() }) }
+      return { client, out: await invokeVerb(verb, argv, { client, runtime: stubRuntime() }) }
     } finally {
       resetVerifiedSelfSession()
     }
@@ -201,6 +201,7 @@ describe("update --title on a bot's session", () => {
       ["--task-id", "T-BOT", "--title", "Sorting the inbox"],
     ]) {
       await expectApiError(() => runAs("T-BOT", argv), "BOT_RENAME_REFUSED", /the bot "Butler"/)
+      await runAs("T-BOT", argv).catch((err) => expect(err.data.hint).toMatch(/bot-rename --name/))
     }
     expect(getBot("butler")?.name).toBe("Butler")
   })
@@ -216,5 +217,21 @@ describe("update --title on a bot's session", () => {
     const { client } = await runAs("T-OTHER", ["--task-id", "T-BOT", "--title", "Wooster"])
     expect(getBot("butler")?.name).toBe("Wooster")
     expect(client.requests).toContainEqual({ name: "task.rename", payload: { taskId: "T-BOT", title: "Wooster" } })
+  })
+
+  it("bot-rename lets the bot rename itself, everywhere its name shows", async () => {
+    const { client } = await runAs("T-BOT", ["--name", "铆钉"], "bot-rename")
+    expect(client.requests).toContainEqual({ name: "task.rename", payload: { taskId: "T-BOT", title: "铆钉" } })
+    expect(getBot("butler")?.name).toBe("铆钉")
+    expect(readFileSync(join(botHome("butler"), "AGENTS.md"), "utf8")).toMatch(/^# 铆钉/)
+  })
+
+  it("bot-rename refuses a bot renaming another bot, and works from the owner's shell", async () => {
+    createBot({ name: "Scout" })
+    updateBot("scout", { taskId: "T-SCOUT" })
+    await expectApiError(() => runAs("T-BOT", ["--id", "scout", "--name", "X"], "bot-rename"), "BOT_RENAME_REFUSED")
+    expect(getBot("scout")?.name).toBe("Scout")
+    await runAs(null, ["--id", "scout", "--name", "Ranger"], "bot-rename")
+    expect(getBot("scout")?.name).toBe("Ranger")
   })
 })

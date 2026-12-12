@@ -207,10 +207,11 @@ async function refuseBotSelfRename(daemon: ReturnType<typeof daemonOf>, taskId: 
   const bot = listBots().find((row) => row.taskId === taskId)
   if (!bot || (await ownSession(daemon))?.taskId !== taskId) return
   throw new ApiError(
-    `this session is the bot "${bot.name}": its title is its name, and only the owner changes it`,
+    `this session is the bot "${bot.name}": its title is its name, which is the owner's to choose`,
     "BOT_RENAME_REFUSED",
     {
-      hint: "nothing was changed. Drop --title and run the rest again; if the owner asked for a new name, tell them to use Rename on your row in the sidebar",
+      hint: "nothing was changed. Drop --title and run the rest again; if the owner asked you to name or rename yourself, run `rove api bot-rename --name NAME`",
+      nextCommandArgs: ["api", "bot-rename", "--help"],
     },
   )
 }
