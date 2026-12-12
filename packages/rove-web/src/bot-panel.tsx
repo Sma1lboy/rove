@@ -93,6 +93,26 @@ function useRead<T>(model: AppModel, op: string, args: Record<string, unknown>, 
   return value
 }
 
+function NextRunTime({ iso }: { iso: string }) {
+  const intl = useLocale() === "zh" ? "zh-CN" : "en-US"
+  const at = new Date(iso)
+  const today = new Date()
+  return (
+    <time dateTime={iso} title={at.toLocaleString(intl)}>
+      {at.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
+      {at.toDateString() !== today.toDateString() && (
+        <span className="block">
+          {at.toLocaleDateString(intl, {
+            month: "short",
+            day: "numeric",
+            year: at.getFullYear() === today.getFullYear() ? undefined : "numeric",
+          })}
+        </span>
+      )}
+    </time>
+  )
+}
+
 export function BotPanel({ model, task }: { model: AppModel; task: TaskRow }) {
   useLocale()
   const payload = useStore(model.tasks)
@@ -272,11 +292,13 @@ export function BotPanel({ model, task }: { model: AppModel; task: TaskRow }) {
         {next.map((routine) => (
           <div key={routine.id} className={BOT_LINE}>
             <span className={BOT_WHEN}>
-              {!(flipped[routine.id] ?? routine.enabled)
-                ? t("bots.off")
-                : routine.nextRunAt
-                  ? new Date(routine.nextRunAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
-                  : t("bots.onEvent")}
+              {!(flipped[routine.id] ?? routine.enabled) ? (
+                t("bots.off")
+              ) : routine.nextRunAt ? (
+                <NextRunTime iso={routine.nextRunAt} />
+              ) : (
+                t("bots.onEvent")
+              )}
             </span>
             <span className={BOT_ROW_TEXT}>
               <span className={BOT_LINE_TEXT} title={routineName(routine)}>
