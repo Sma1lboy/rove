@@ -127,15 +127,6 @@ export function ContextReading({
     const key = `context.part.${row.key}`
     return t(key) === key ? (row.label ?? row.key) : t(key)
   }
-  const top = Math.max(1, ...shared.map((row) => row.tokens))
-  const fill = (row: ContextRow) => {
-    const tint = colour(row)
-    if (!tint) return undefined
-    const width = Math.max(2, (row.tokens / top) * 100)
-    return {
-      background: `linear-gradient(to right, color-mix(in srgb, ${tint} 16%, transparent) ${width}%, transparent ${width}%)`,
-    }
-  }
   const lit = shared.some((row) => row.key === pointed) ? pointed : null
   const point = (row: ContextRow) => (row.share === undefined ? undefined : () => setPointed(row.key))
   const unpoint = () => setPointed(null)
@@ -175,12 +166,17 @@ export function ContextReading({
         {meter.rows.map((row, index) => {
           const label = labelOf(row)
           const hover = { onPointerEnter: point(row), onPointerLeave: unpoint, onFocus: point(row), onBlur: unpoint }
-          const swatch = colour(row)
+          const rowClass = s.ctxRowClass(lit === row.key)
           const cells = (
             <>
-              <span className={s.CTX_SWATCH} style={swatch ? { background: swatch } : undefined} />
+              <span className={s.CTX_SWATCH} style={{ color: colour(row) }} aria-hidden="true">
+                <i />
+                <i />
+                <i />
+                <i />
+              </span>
               <span className={s.CTX_NAME}>
-                <span className={s.ctxLabelClass(lit === row.key)} title={label}>
+                <span className={s.CTX_LABEL} title={label}>
                   {label}
                 </span>
                 {row.items && <Mark is="fold" className={s.CTX_CHEVRON} />}
@@ -196,9 +192,7 @@ export function ContextReading({
           if (!row.items) {
             return (
               <li key={row.key} className={gap} {...hover}>
-                <div className={s.CTX_ROW} style={fill(row)}>
-                  {cells}
-                </div>
+                <div className={rowClass}>{cells}</div>
               </li>
             )
           }
@@ -207,9 +201,7 @@ export function ContextReading({
           return (
             <li key={row.key} className={gap} {...hover}>
               <details className={s.CTX_FOLD}>
-                <summary className={s.CTX_SUMMARY} style={fill(row)}>
-                  {cells}
-                </summary>
+                <summary className={`${rowClass} ${s.CTX_SUMMARY}`}>{cells}</summary>
                 <ul className={s.CTX_ITEMS}>
                   {row.items.map((item) => (
                     <Item key={item.name} name={item.name} tokens={item.tokens} />
