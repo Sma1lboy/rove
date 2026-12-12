@@ -4,6 +4,8 @@ import {
   automationRunNeedsAttention,
 } from "@sma1lboy/rove-core/automations/automation-run-core.ts"
 import type { DotLook } from "@sma1lboy/rove-core/lib/status-dots.ts"
+import type { TabRow, TaskRow } from "rove-bridge/protocol"
+import { botTab, isBot } from "./bots.ts"
 import { fill } from "./pages-kit.ts"
 
 export interface RoutinesReply {
@@ -43,4 +45,18 @@ export function whenText(copy: WhenCopy, now: number): (iso: string | undefined)
     if (hours < 24) return fill(ahead ? copy.inHours : copy.hoursAgo, { n: hours })
     return new Date(time).toLocaleDateString()
   }
+}
+
+export function deliveryBot(
+  routine: Pick<Automation, "script" | "target" | "persistentSession" | "sessionTaskId">,
+  tasks: readonly TaskRow[],
+) {
+  if (routine.script) return
+  const id = routine.target?.taskId ?? (routine.persistentSession ? routine.sessionTaskId : undefined)
+  return tasks.find((task) => task.id === id && isBot(task) && !task.deleting && !task.archived && !task.noWorktree)
+}
+
+export function deliveryTab(tabs: readonly TabRow[], bound?: string): string | undefined {
+  const id = bound ?? botTab(tabs)
+  return tabs.find((tab) => tab.id === id && tab.kind === "engine")?.id
 }

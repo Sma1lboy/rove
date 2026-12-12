@@ -488,15 +488,14 @@
       "id": "r-b1",
       "name": "Morning brief: PRs, CI, inbox",
       "repo": "/Users/demo/.rove/bots/alfred",
-      "prompt": "",
+      "prompt": "Summarize new pull requests, CI failures and inbox items.",
       "schedule": "0 9 * * *",
       "enabled": true,
       "nextRunAt": {
         "$in_min": 190
       },
       "missedRunGraceMinutes": 60,
-      "persistentSession": true,
-      "sessionTaskId": "B-ALFRED"
+      "target": { "kind": "existing-tab", "taskId": "B-ALFRED", "tabId": "tab-1" }
     },
     {
       "id": "r-b2",
@@ -1449,15 +1448,14 @@
             "id": "r-b1",
             "name": "Morning brief: PRs, CI, inbox",
             "repo": "/Users/demo/.rove/bots/alfred",
-            "prompt": "",
+            "prompt": "Summarize new pull requests, CI failures and inbox items.",
             "schedule": "0 9 * * *",
             "enabled": true,
             "nextRunAt": {
               "$in_min": 190
             },
             "missedRunGraceMinutes": 60,
-            "persistentSession": true,
-            "sessionTaskId": "B-ALFRED"
+            "target": { "kind": "existing-tab", "taskId": "B-ALFRED", "tabId": "tab-1" }
           },
           {
             "id": "r-b2",

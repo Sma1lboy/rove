@@ -31,6 +31,7 @@ export function RoutineDetail(props: {
   onToggle: () => void
   onDelete: () => void
   onChangeEngine: () => void
+  delivery?: React.ReactNode
 }) {
   const { auto } = useCopy()
   const cronT = useCronTranslate()
@@ -115,6 +116,7 @@ export function RoutineDetail(props: {
                     ? auto.targetStandingNew
                     : auto.targetStanding
                   : auto.targetFresh}
+              {props.delivery}
             </dd>
           </>
         )}

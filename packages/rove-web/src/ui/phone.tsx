@@ -113,11 +113,13 @@ export function PhoneActions({ actions }: { actions: readonly PhoneAction[] }) {
   )
 }
 
-export function PhoneFact({ label, children }: { label: string; children: ReactNode }) {
+export function PhoneFact({ label, children, wrap }: { label: string; children: ReactNode; wrap?: boolean }) {
   return (
     <div className="flex min-h-13 items-center gap-4 px-3 py-2 font-sans text-body">
       <span className="flex-none text-muted">{label}</span>
-      <span className="ml-auto line-clamp-2 min-w-0 text-right wrap-anywhere text-ink">{children}</span>
+      <span className={`ml-auto min-w-0 text-right wrap-anywhere text-ink ${wrap ? "" : "line-clamp-2"}`}>
+        {children}
+      </span>
     </div>
   )
 }

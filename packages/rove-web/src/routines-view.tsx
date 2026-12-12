@@ -30,11 +30,12 @@ import {
 import { PendingStarts } from "./pending-starts.tsx"
 import { lastReply, requestRemembered } from "./remembered.ts"
 import { RoutineComposer } from "./routine-composer.tsx"
+import { RoutineDelivery } from "./routine-delivery.tsx"
 import { RoutineDetail } from "./routine-detail.tsx"
 import { routineEngineEditor } from "./routine-engine-editor.tsx"
 import { useRoutineRuns } from "./routine-run-log.tsx"
 import { RoutineSheet } from "./routine-sheet.tsx"
-import { type RoutinesReply, routineNeedsYou, whenText } from "./routines-data.ts"
+import { type RoutinesReply, deliveryBot, routineNeedsYou, whenText } from "./routines-data.ts"
 import { RoutinesDesktopList } from "./routines-list.tsx"
 import { RoutinesPhoneList } from "./routines-phone.tsx"
 import { useStore } from "./store.ts"
@@ -293,6 +294,7 @@ export function RoutinesView({ model }: { model: AppModel }) {
     }
   })
 
+  const bot = selected && deliveryBot(selected, payload?.tasks ?? [])
   const engineOf = (routine: Automation) =>
     routineEngineText(routine, (id) => engineNames.find((e) => e.id === id)?.name ?? id, auto.engineDefault)
   const dialogOpen = useStore(dialog) !== null
@@ -343,6 +345,14 @@ export function RoutinesView({ model }: { model: AppModel }) {
     onDelete: requestDelete,
     onChangeEngine: () => editor?.change(0),
     engineList: editor?.list,
+    delivery: bot && (
+      <RoutineDelivery
+        key={`${selected.id}:${bot.id}:${selected.target?.tabId}`}
+        model={model}
+        routine={selected}
+        bot={bot}
+      />
+    ),
   }
   const detailNode = detailProps && <RoutineDetail {...detailProps} />
   const triggerSub = (routine: Automation) => routineTriggerSubtitle(routine, cronT)
