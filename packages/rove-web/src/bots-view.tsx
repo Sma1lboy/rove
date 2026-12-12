@@ -3,6 +3,7 @@ import { useEffect, useState } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
 import { BotAvatar } from "./bot-avatar.tsx"
 import { botDetails, botDirectory } from "./bot-directory.ts"
+import { BotWork } from "./bot-work.tsx"
 import { workerErrorBadge } from "./bot-working.tsx"
 import { openNewBot } from "./bots-dialog.tsx"
 import { botAction, botNeedsCount, loadBotFace } from "./bots.ts"
@@ -113,6 +114,7 @@ export function BotsView({ model }: { model: AppModel }) {
             {t("bots.fresh")}
           </Button>
         </div>
+        {payload && tab === "visible" && <BotWork model={model} payload={payload} />}
         {!payload ? (
           <p>{common.loading}</p>
         ) : empty ? (
