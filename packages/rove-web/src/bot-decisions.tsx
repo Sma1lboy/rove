@@ -1,4 +1,4 @@
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import type { TaskRow, TasksPayload } from "rove-bridge/protocol"
 import { BotAvatar } from "./bot-avatar.tsx"
 import { isBot } from "./bots.ts"
@@ -46,6 +46,15 @@ function botDecisions({ tasks, gates = [] }: TasksPayload) {
 export function BotDecisions({ model, payload }: { model: AppModel; payload: TasksPayload }) {
   const [open, setOpen] = useState(true)
   const decisions = botDecisions(payload)
+  const [selected, setSelected] = useState<string | null>(null)
+  const bots = new Map<string, { label: string; count: number }>()
+  for (const { bot } of decisions) {
+    bots.set(bot.id, { label: bot.label, count: (bots.get(bot.id)?.count ?? 0) + 1 })
+  }
+  const active = bots.size > 1 && selected && bots.has(selected) ? selected : null
+  useEffect(() => {
+    if (!active) setSelected(null)
+  }, [active])
   const label = t("inbox.decisions")
   return (
     <section aria-label={label} className="mt-3">
@@ -59,9 +68,38 @@ export function BotDecisions({ model, payload }: { model: AppModel; payload: Tas
             </Swap>
           </Button>
           <Fold open={open}>
+            {bots.size > 1 && (
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-1 pt-1">
+                <Button
+                  variant="pill"
+                  className="touch:min-h-10"
+                  aria-current={!active}
+                  onClick={() => setSelected(null)}
+                >
+                  {t("runLog.all")}
+                </Button>
+                {Array.from(bots, ([id, { label, count }]) => (
+                  <Button
+                    key={id}
+                    variant="pill"
+                    className="max-w-full touch:min-h-10"
+                    aria-current={active === id}
+                    onClick={() => setSelected(id)}
+                  >
+                    <span className="truncate">{label}</span>
+                    <Swap on={count}>{count}</Swap>
+                  </Button>
+                ))}
+              </div>
+            )}
             <div className="flex flex-col gap-2 pt-2">
               {decisions.map(({ bot, source, gate }) => (
-                <div key={gate.id} className={`${BOT_ASK} wrap-anywhere motion-safe:animate-blur-in`}>
+                <div
+                  key={gate.id}
+                  className={
+                    active && active !== bot.id ? "hidden" : `${BOT_ASK} wrap-anywhere motion-safe:animate-blur-in`
+                  }
+                >
                   <div className="flex items-center gap-2">
                     <BotAvatar task={bot} action="waiting" className={BOT_AVATAR_ROW} />
                     <strong>{bot.label}</strong>

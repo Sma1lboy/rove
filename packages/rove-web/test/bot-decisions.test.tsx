@@ -58,3 +58,15 @@ test("Bots withholds unrelated, hidden and ambiguously owned questions", () => {
   expect(html).not.toContain("Question")
   expect(html).toContain("Decisions · 0")
 })
+
+test("Bots offers one filter per owner only when multiple bots have open decisions", () => {
+  const tasks = [bot("Atlas"), bot("Nova"), worker("Review", "Nova")]
+  const work = [ask("Nova", "g-1"), ask("Review", "g-2")]
+  expect(render(tasks, work)).not.toContain(">All<")
+  const html = render(tasks, [...work, ask("Atlas", "g-3"), ask("Hidden", "g-4")])
+  expect(html).toContain(">All<")
+  const text = html.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ")
+  expect(text).toContain("Nova 2")
+  expect(text).toContain("Atlas 1")
+  expect(html).not.toContain("Hidden")
+})
