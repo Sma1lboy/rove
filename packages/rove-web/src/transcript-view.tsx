@@ -425,7 +425,7 @@ export function TranscriptView({
   const hello = blank && !live && startedOver
   return (
     <TaskTitlesFrom model={model} taskId={task.id}>
-      <CardHostFor model={model} task={task}>
+      <CardHostFor key={isBot(task) ? draft : null} model={model} task={task} tabId={engineTab}>
         <div
           className={s.CHAT}
           data-tp-part="transcript"

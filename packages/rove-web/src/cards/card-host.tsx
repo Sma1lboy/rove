@@ -1,7 +1,7 @@
 import type { DraftVia } from "@sma1lboy/rove-core/cards/cards.ts"
 import { type ReactNode, createContext, useContext, useEffect, useMemo, useState } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
-import { botFaces, botTab, isBot } from "../bots.ts"
+import { botFaces, isBot } from "../bots.ts"
 import type { Probe } from "../connectors-github.ts"
 import type { AppModel } from "../model.ts"
 import { deliver } from "../outbox.tsx"
@@ -20,7 +20,12 @@ const Host = createContext<CardHost | null>(null)
 
 export const useCardHost = (): CardHost | null => useContext(Host)
 
-export function CardHostFor({ model, task, children }: { model: AppModel; task: TaskRow; children: ReactNode }) {
+export function CardHostFor({
+  model,
+  task,
+  tabId,
+  children,
+}: { model: AppModel; task: TaskRow; tabId: string | undefined; children: ReactNode }) {
   const bot = isBot(task)
   const off = useStore(botFaces)[task.id]?.off
   const [on, setOn] = useState<readonly string[]>([])
@@ -46,14 +51,17 @@ export function CardHostFor({ model, task, children }: { model: AppModel; task: 
   }, [bot, model, task.id])
   const host = useMemo<CardHost | null>(
     () =>
-      bot
+      bot && tabId
         ? {
-            send: (text) => deliver(model, task.id, botTab([]), text, false),
+            send: async (text) => {
+              const result = await deliver(model, task.id, tabId, text, false)
+              if (!result.delivered && !result.queued && !result.followUp) throw new Error(result.reason)
+            },
             connected: (via) => on.includes(via) && !off?.includes(via),
             name: task.title,
           }
         : null,
-    [bot, model, task.id, task.title, on, off],
+    [bot, model, task.id, task.title, tabId, on, off],
   )
   return <Host.Provider value={host}>{children}</Host.Provider>
 }
