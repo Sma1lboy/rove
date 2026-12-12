@@ -1,6 +1,13 @@
 import { decode } from "./term-wire.ts"
 
+interface Position {
+  x: number
+  y: number
+}
+
 export interface KittyImage {
+  position?: Position
+  revision?: number
   cols: number | null
   rows: number | null
   bitmap: ImageBitmap | null
@@ -50,9 +57,28 @@ export class KittyImages {
   private apc: Uint8Array[] | null = null
   private apcBytes = 0
   private escPending = false
-  private upload: { keys: Map<string, string>; parts: string[] } | null = null
+  private preceding = ""
+  private position?: Position
+  private upload: { keys: Map<string, string>; parts: string[]; position?: Position } | null = null
 
   constructor(private readonly changed: () => void) {}
+
+  private open(): void {
+    const cup = /^\[(\d{1,5});(\d{1,5})H$/.exec(this.preceding.slice(1))
+    this.position = cup ? { x: Number(cup[2]) - 1, y: Number(cup[1]) - 1 } : undefined
+    this.preceding = ""
+    this.apc = []
+    this.apcBytes = 0
+  }
+
+  private remember(bytes: Uint8Array): void {
+    if (!bytes.length || !this.preceding) return
+    if (this.preceding.length + bytes.length > 16 || (this.preceding.length === 1 && bytes[0] !== 91)) {
+      this.preceding = ""
+      return
+    }
+    this.preceding = this.preceding + decoder.decode(bytes)
+  }
 
   push(bytes: Uint8Array): void {
     let i = 0
@@ -64,10 +90,9 @@ export class KittyImages {
       } else {
         this.apc = null
         if (bytes[0] === 0x5f) {
-          this.apc = []
-          this.apcBytes = 0
+          this.open()
           i = 1
-        }
+        } else this.preceding = "\x1b"
       }
     }
     while (i < bytes.length) {
@@ -87,16 +112,20 @@ export class KittyImages {
         i = esc + 2
         continue
       }
+      if (esc < 0 || esc + 1 === bytes.length || bytes[esc + 1] === 0x5f)
+        this.remember(bytes.subarray(i, esc < 0 ? bytes.length : esc))
       if (esc === -1) return
       if (esc + 1 >= bytes.length) {
         this.escPending = true
         return
       }
       if (bytes[esc + 1] === 0x5f) {
-        this.apc = []
-        this.apcBytes = 0
+        this.open()
         i = esc + 2
-      } else i = esc + 1
+      } else {
+        this.preceding = "\x1b"
+        i = esc + 1
+      }
     }
   }
 
@@ -122,9 +151,9 @@ export class KittyImages {
     if (this.upload && [...keys.keys()].every((k) => k === "m" || k === "q")) {
       this.upload.parts.push(payload)
       if (keys.get("m") !== "1") {
-        const { keys: first, parts } = this.upload
+        const { keys: first, parts, position } = this.upload
         this.upload = null
-        this.transmitted(first, parts.join(""))
+        this.transmitted(first, parts.join(""), position)
       }
       return
     }
@@ -132,9 +161,9 @@ export class KittyImages {
     const action = keys.get("a") ?? "t"
     if (action === "t" || action === "T") {
       if ((keys.get("t") ?? "d") !== "d") return
-      if (keys.get("m") === "1") this.upload = { keys, parts: [payload] }
-      else this.transmitted(keys, payload)
-    } else if (action === "p") this.placed(keys)
+      if (keys.get("m") === "1") this.upload = { keys, parts: [payload], position: this.position }
+      else this.transmitted(keys, payload, this.position)
+    } else if (action === "p") this.placed(keys, this.position)
     else if (action === "d") this.deleted(keys)
   }
 
@@ -150,15 +179,17 @@ export class KittyImages {
     return image
   }
 
-  private transmitted(keys: ReadonlyMap<string, string>, b64: string): void {
+  private transmitted(keys: ReadonlyMap<string, string>, b64: string, position?: Position): void {
     const id = Number(keys.get("i"))
     if (!(id > 0)) return
     const image = this.entry(id)
-    if (keys.get("a") === "T") this.placed(keys)
+    const revision = (image.revision ?? 0) + 1
+    image.revision = revision
+    if (keys.get("a") === "T") this.placed(keys, position)
     decodeImage(keys, b64)
       .then((bitmap) => {
         if (!bitmap) return
-        if (this.images.get(id) !== image) return bitmap.close()
+        if (this.images.get(id) !== image || image.revision !== revision) return bitmap.close()
         image.bitmap?.close()
         image.bitmap = bitmap
         this.changed()
@@ -166,10 +197,12 @@ export class KittyImages {
       .catch(() => {})
   }
 
-  private placed(keys: ReadonlyMap<string, string>): void {
+  private placed(keys: ReadonlyMap<string, string>, position?: Position): void {
     const id = Number(keys.get("i"))
-    if (!(id > 0) || keys.get("U") !== "1") return
+    const virtual = keys.get("U") === "1"
+    if (!(id > 0) || (!virtual && (!position || keys.get("C") !== "1"))) return
     const image = this.entry(id)
+    image.position = virtual ? undefined : position
     const cols = Number(keys.get("c"))
     const rows = Number(keys.get("r"))
     image.cols = cols > 0 ? cols : null
@@ -181,8 +214,45 @@ export class KittyImages {
     const what = keys.get("d") ?? "a"
     if (what !== "i" && what !== "I") return
     const id = Number(keys.get("i"))
-    this.images.get(id)?.bitmap?.close()
+    const image = this.images.get(id)
+    if (what === "i" && image?.position) {
+      image.position = undefined
+      this.changed()
+      return
+    }
+    image?.bitmap?.close()
     if (this.images.delete(id)) this.changed()
+  }
+
+  resetCursorImages(): void {
+    this.apc = null
+    this.upload = null
+    this.escPending = false
+    this.preceding = ""
+    if (!this.hasPlacements) return
+    for (const [id, image] of this.images) {
+      if (!image.position) continue
+      image.bitmap?.close()
+      this.images.delete(id)
+    }
+    this.changed()
+  }
+
+  get hasPlacements(): boolean {
+    for (const image of this.images.values()) if (image.position) return true
+    return false
+  }
+
+  drawPlacements(ctx: CanvasRenderingContext2D, cw: number, ch: number, back: number): void {
+    for (const { position, bitmap, cols, rows } of this.images.values()) {
+      if (!position || !bitmap || !cols || !rows) continue
+      const scale = Math.min((cols * cw) / bitmap.width, (rows * ch) / bitmap.height)
+      const width = bitmap.width * scale
+      const height = bitmap.height * scale
+      const x = position.x * cw + (cols * cw - width) / 2
+      const y = (position.y + back) * ch + (rows * ch - height) / 2
+      ctx.drawImage(bitmap, x, y, width, height)
+    }
   }
 
   dispose(): void {

@@ -7,6 +7,7 @@ import {
   engineLaunchLine,
   engineSessionKey,
   initMarkerSaysFinished,
+  withCursorImages,
 } from "@sma1lboy/rove-core/engine/session-launch.ts"
 import { afterEach, describe, expect, test } from "vitest"
 import { corePath } from "../core-package.ts"
@@ -89,7 +90,7 @@ describe("hosted engine session launch", () => {
   })
 
   describe("inline image env", () => {
-    const launchFor = (vendor: "omp" | "claude", inlineImages?: boolean) =>
+    const launchFor = (vendor: "omp" | "claude" | "codex", inlineImages?: boolean) =>
       buildEngineSessionLaunch({
         task: { id: "task-1", kind: "task", vendor, repo: "/repo" },
         worktreePath: "/repo/.worktrees/task-1",
@@ -99,6 +100,12 @@ describe("hosted engine session launch", () => {
         protocolGates: { status: () => false, notes: () => false, dispatcher: () => false },
         inlineImages,
       }).command[2] as string
+
+    test("cursor images are scoped to the Web engine command", () => {
+      expect(withCursorImages(() => launchFor("codex"))).toContain("TERM_PROGRAM='rove-kitty' codex;")
+      expect(withCursorImages(() => launchFor("claude"))).not.toContain("TERM_PROGRAM")
+      expect(launchFor("codex", true)).not.toContain("TERM_PROGRAM")
+    })
 
     test("omp launched from a Kitty-capable GUI gets the placeholder env", () => {
       const script = launchFor("omp", true)

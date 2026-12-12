@@ -36,6 +36,8 @@ If a new worktree takes a moment to prepare, the session area shows its title an
 
 ## Chat, side panel, and tools
 
+In a local Codex terminal started from the web client, select **Generated image** to open the preview. Press Esc to close it. Sessions started before the update need a fresh Codex process to detect image support.
+
 On a phone, Return confirms an active input method candidate. Once the text is committed, one Return sends the message. Shift+Enter still inserts a line break.
 
 - **Chat view.** Click **Chat** in the top bar to switch between the terminal and the conversation (enable **Settings → Appearance → Chat as a side column** to view both side by side). Shows Markdown turns, collapsible tool calls, inline image thumbnails, and live Claude Code turns with clickable choice cards. Where the engine compacted the conversation, a "Context compacted" divider marks the spot, with the token count when the engine records one.

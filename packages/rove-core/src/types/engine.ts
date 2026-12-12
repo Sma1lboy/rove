@@ -10,6 +10,7 @@ export interface EngineCapabilities {
   readonly beforePromptSubmit?: string
   readonly terminalPresentation?: EngineTerminalPresentation
   readonly interruptSequence?: string
+  readonly cursorImageEnv?: Readonly<Record<string, string>>
   readonly inlineImageEnv?: Readonly<Record<string, string>>
 }
 

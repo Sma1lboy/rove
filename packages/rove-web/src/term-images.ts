@@ -45,6 +45,7 @@ function visibleRuns(term: Terminal): Run[] {
 }
 
 export interface TermImages {
+  resetCursorImages(): void
   push(bytes: Uint8Array): void
   dispose(): void
 }
@@ -67,7 +68,7 @@ export function attachKittyImages(term: Terminal): TermImages {
     const screen = term.element?.querySelector<HTMLElement>(".xterm-screen")
     if (!screen || term.rows <= 0 || term.cols <= 0) return
     const runs = visibleRuns(term)
-    if (runs.length === 0 && !canvas) return
+    if (runs.length === 0 && !canvas && !images.hasPlacements) return
     if (!canvas) {
       canvas = document.createElement("canvas")
       canvas.className = TERM_IMAGES
@@ -86,6 +87,7 @@ export function attachKittyImages(term: Terminal): TermImages {
     ctx.clearRect(0, 0, w, h)
     const cw = w / term.cols
     const ch = h / term.rows
+    images.drawPlacements(ctx, cw, ch, term.buffer.active.baseY - term.buffer.active.viewportY)
     const background = term.options.theme?.background ?? "#000"
     for (const run of runs) {
       const rx = run.x * cw
@@ -125,6 +127,7 @@ export function attachKittyImages(term: Terminal): TermImages {
         schedule()
       }
     },
+    resetCursorImages: () => images.resetCursorImages(),
     dispose() {
       if (frame) cancelAnimationFrame(frame)
       for (const sub of subs) sub.dispose()
