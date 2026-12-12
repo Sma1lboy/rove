@@ -30,6 +30,7 @@ import {
 } from "./ui/page.ts"
 import { SETTINGS_SEARCH_ICON, SETTINGS_SEARCH_INPUT, SETTINGS_SEARCH_WRAP } from "./ui/settings.ts"
 import { Tabs } from "./ui/tabs.tsx"
+import { TOOLBAR_HEIGHT } from "./ui/toolbar.ts"
 
 export function SessionsView({ model }: { model: AppModel }) {
   const scope = useStore(sessionsRepo) ?? ""
@@ -144,8 +145,12 @@ function WorkspaceSessions({ scope, model }: { scope: string; model: AppModel })
           {repo ? projectLabel(repo, repos) : t("sessions.allProjects")}
         </span>
       </div>
-      <div className="my-3 flex flex-wrap items-center justify-between gap-2 border-b-hairline border-line pb-3">
+      <div
+        data-align-controls
+        className="my-3 flex flex-wrap items-center justify-between gap-2 border-b-hairline border-line pb-3"
+      >
         <Tabs
+          className={TOOLBAR_HEIGHT}
           boxed
           tabs={[
             { id: "active", label: `${t("sessions.active")} ${active.length}` },
@@ -159,7 +164,7 @@ function WorkspaceSessions({ scope, model }: { scope: string; model: AppModel })
             <IconSearch className={SETTINGS_SEARCH_ICON} aria-hidden="true" />
             <input
               type="search"
-              className={SETTINGS_SEARCH_INPUT}
+              className={`${SETTINGS_SEARCH_INPUT} ${TOOLBAR_HEIGHT}`}
               aria-label={t("menu.archiveSearch")}
               placeholder={t("menu.searchSessions")}
               value={query}
@@ -170,14 +175,14 @@ function WorkspaceSessions({ scope, model }: { scope: string; model: AppModel })
             />
           </div>
           {picked ? (
-            <Button variant="compact" disabled={busy} onClick={() => setPicked(null)}>
+            <Button variant="toolbar" disabled={busy} onClick={() => setPicked(null)}>
               {t("dialog.cancel")}
             </Button>
           ) : (
             tab === "active" &&
             active.length > 0 && (
               <Button
-                variant="compact"
+                variant="toolbar"
                 className="gap-1.5"
                 onClick={() => {
                   setPicked(new Set())

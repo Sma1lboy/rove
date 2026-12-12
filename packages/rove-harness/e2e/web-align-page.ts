@@ -124,6 +124,21 @@ export function measureAlignment({ min, max, wide }: { min: number; max: number;
   const byRegion = new Map<Element, Mark[]>()
   for (const m of leaf) byRegion.set(m.region, [...(byRegion.get(m.region) ?? []), m])
 
+  for (const group of document.querySelectorAll("[data-align-controls]")) {
+    const selector = '[role=tablist], [data-field-frame], [data-tp-part="composer-attach"], button, input, select'
+    const fields = [...group.querySelectorAll(selector)]
+      .filter((el) => !el.parentElement?.closest("[role=tablist], [data-field-frame], [role=menu]") && !skip(el))
+      .map(el => ({ el, rect: el.getBoundingClientRect() }))
+      .filter(({ el, rect }) => inView(rect) && onTop(el, rect))
+    for (let i = 1; i < fields.length; i++) {
+      const a = fields[i - 1]!
+      const b = fields[i]!
+      const delta = b.rect.height - a.rect.height
+      if (Math.abs(delta) > min && Math.min(a.rect.bottom, b.rect.bottom) > Math.max(a.rect.top, b.rect.top))
+        out.push({ rule: "height", region: name(group), delta, a: box(a.el), b: box(b.el) })
+    }
+  }
+
   const edges = (rule: "left" | "right", region: Element, list: Mark[]) => {
     const seen = new Map<number, Mark>()
     for (const m of list) {

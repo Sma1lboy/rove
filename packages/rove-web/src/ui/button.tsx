@@ -2,6 +2,7 @@ import type { ComponentProps } from "react"
 import { cn } from "./cn.ts"
 import { EASE_COLORS } from "./motion.tsx"
 import { iconButton } from "./panel.ts"
+import { TOOLBAR_HEIGHT } from "./toolbar.ts"
 
 const BUTTON_FRAME = `inline-flex items-center justify-center rounded-sm border-hairline text-center font-sans text-meta not-italic normal-nums no-underline ${EASE_COLORS} active:scale-97 motion-reduce:active:scale-none disabled:cursor-default disabled:opacity-50 touch:min-h-10 focus-visible:outline-1 focus-visible:outline-offset-1 focus-visible:outline-focus`
 
@@ -24,6 +25,7 @@ const VARIANT = {
   danger: buttonClass({ danger: true }),
   action: buttonClass({ secondary: true }),
   actionDanger: `${ACTION} text-error`,
+  toolbar: `${SURFACE} ${TOOLBAR_HEIGHT} px-2.5 py-1 text-ink`,
   compact: `${SURFACE} px-2 py-0.5 text-ink`,
   floating:
     "whitespace-nowrap rounded-sm border-hairline border-line-active bg-float px-2 py-0.5 font-mono text-meta text-ink shadow-popover",

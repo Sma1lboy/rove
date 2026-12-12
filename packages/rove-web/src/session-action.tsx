@@ -4,6 +4,7 @@ import { t } from "./i18n/index.ts"
 import { tc } from "./tui-copy.ts"
 import { type NewSessionStart, dialog, discardAction, menu, newSession, temporarySession } from "./ui.ts"
 import { Button } from "./ui/button.tsx"
+import { TOOLBAR_HEIGHT } from "./ui/toolbar.ts"
 
 export function actionTitle(seed: NewSessionStart) {
   if (seed.forkOf) return t("taskops.forkTitle")
@@ -31,7 +32,7 @@ export function useCancelAction(seed: NewSessionStart) {
 
 export function CancelAction() {
   return (
-    <Button variant="action" className="ml-auto" onClick={discardAction}>
+    <Button variant="action" className={`ml-auto ${TOOLBAR_HEIGHT}`} onClick={discardAction}>
       {t("dialog.cancel")}
     </Button>
   )

@@ -21,6 +21,7 @@ import * as C from "./ui/composer.ts"
 import { FIELD_LABEL } from "./ui/form.ts"
 import { useGrow, useKeyboardScroll } from "./ui/grow.ts"
 import { INPUT_FRAME } from "./ui/text.ts"
+import { FORK_CONTROLS, TOOLBAR_HEIGHT } from "./ui/toolbar.ts"
 
 const ATTEMPTS = ["1", "2", "3", "4", "5"] as const
 
@@ -128,7 +129,7 @@ export function ForkComposer({ model, taskId, seed }: SourceProps) {
           blocked={busy || !task || !prompt.trim()}
           submitLabel={t("taskops.forkSend")}
         />
-        <div className="flex flex-wrap items-center gap-2">
+        <div data-align-controls className={FORK_CONTROLS}>
           <EngineChip choice={choice} picks={picks} available={false} missing={undefined} required />
           <label className="flex min-w-0 flex-1 basis-56 items-center gap-2">
             <span className={FIELD_LABEL}>{t("taskops.forkBranch")}</span>
@@ -233,9 +234,14 @@ export function RunAgainComposer({ model, taskId, seed }: SourceProps) {
             value={brief?.prompt ?? ""}
             placeholder={error ? "" : tc("tasks", "fieldNotes.loading")}
           />
-          <div className={C.CARD_ACTIONS}>
+          <div data-align-controls className={C.CARD_ACTIONS}>
             <CancelAction />
-            <Button type="submit" variant="filled" disabled={!brief?.prompt || !task || busy || blocked}>
+            <Button
+              type="submit"
+              variant="filled"
+              className={TOOLBAR_HEIGHT}
+              disabled={!brief?.prompt || !task || busy || blocked}
+            >
               {tc("tasks", "runAgain.confirm")}
             </Button>
           </div>

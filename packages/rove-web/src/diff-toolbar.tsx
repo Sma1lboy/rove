@@ -18,10 +18,13 @@ export function DiffToolbar(props: {
   onNextComment: (() => void) | null
 }) {
   return (
-    <div className="flex flex-none flex-wrap items-center gap-x-3 gap-y-1 px-2 pt-1.5 font-mono text-meta">
+    <div
+      data-align-controls
+      className="flex flex-none flex-wrap items-center gap-x-3 gap-y-1 px-2 pt-1.5 font-mono text-meta"
+    >
       {props.picker}
       <Button
-        hit="tight"
+        variant="toolbar"
         aria-pressed={props.ignoreWs}
         title={t("review.ignoreWsHint")}
         className="opacity-60 aria-pressed:underline aria-pressed:opacity-100"
@@ -45,17 +48,17 @@ export function DiffToolbar(props: {
       )}
       <span className="ml-auto flex items-center gap-x-3">
         {props.files > 1 && (
-          <Button hit="tight" onClick={props.onNextFile}>
+          <Button variant="toolbar" onClick={props.onNextFile}>
             {t("review.nextFile")}
           </Button>
         )}
         {props.onNextComment && (
-          <Button hit="tight" onClick={props.onNextComment}>
+          <Button variant="toolbar" onClick={props.onNextComment}>
             {t("review.nextComment")}
           </Button>
         )}
         {props.files > 1 && (
-          <Button hit="tight" onClick={props.onFoldAll}>
+          <Button variant="toolbar" onClick={props.onFoldAll}>
             {props.allFolded ? t("review.unfoldAll") : t("review.foldAll")}
           </Button>
         )}

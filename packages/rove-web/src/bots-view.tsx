@@ -21,6 +21,7 @@ import { EASE_COLORS } from "./ui/motion.tsx"
 import { PAGE_SCROLL, PAGE_TITLE, PG_TOP } from "./ui/page.ts"
 import { SETTINGS_SEARCH_ICON, SETTINGS_SEARCH_INPUT, SETTINGS_SEARCH_WRAP } from "./ui/settings.ts"
 import { Tabs } from "./ui/tabs.tsx"
+import { TOOLBAR_HEIGHT } from "./ui/toolbar.ts"
 
 function BotRow({ model, task, asks }: { model: AppModel; task: TaskRow; asks: number }) {
   const action = botAction(task.rowStatus?.kind, asks)
@@ -122,8 +123,12 @@ export function BotsView({ model }: { model: AppModel }) {
           </div>
         ) : (
           <>
-            <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-b-hairline border-line pb-3">
+            <div
+              data-align-controls
+              className="mt-4 flex flex-wrap items-center justify-between gap-3 border-b-hairline border-line pb-3"
+            >
               <Tabs
+                className={TOOLBAR_HEIGHT}
                 boxed
                 tabs={[
                   { id: "visible", label: `${t("bots.visible")} ${visible}` },
@@ -136,7 +141,7 @@ export function BotsView({ model }: { model: AppModel }) {
                 <IconSearch className={SETTINGS_SEARCH_ICON} aria-hidden="true" />
                 <input
                   type="search"
-                  className={SETTINGS_SEARCH_INPUT}
+                  className={`${SETTINGS_SEARCH_INPUT} ${TOOLBAR_HEIGHT}`}
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
                   placeholder={t("bots.search")}

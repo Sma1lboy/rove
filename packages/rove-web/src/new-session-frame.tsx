@@ -16,6 +16,7 @@ import * as C from "./ui/composer.ts"
 import { useGrow, useKeyboardScroll } from "./ui/grow.ts"
 import { ClipGlyph } from "./ui/term-composer.tsx"
 import { useTightBar } from "./ui/tight-bar.ts"
+import { TOOLBAR_HEIGHT } from "./ui/toolbar.ts"
 
 export function useFallbackRepo(model: AppModel) {
   const selected = useStore(model.selection).taskId
@@ -177,7 +178,7 @@ export function HandoffComposer({
           blocked={blocked}
           submitLabel={engine ? t("newChat.sendTo", { engine: engine.name }) : t("chatbar.send")}
         />
-        <div ref={bar} className={C.BAR}>
+        <div data-align-controls ref={bar} className={C.BAR}>
           <div className={C.BAR_GROUP}>
             <EngineChip choice={choice} picks={picks} available={false} missing={undefined} required />
             {engine && !replace && models.length > 1 && (
@@ -245,9 +246,9 @@ export function ActionCard({
           }}
         />
       </div>
-      <div className={C.CARD_ACTIONS}>
+      <div data-align-controls className={C.CARD_ACTIONS}>
         <AttachPicker
-          className={C.cardIcon(attachments.length > 0)}
+          className={`${C.cardIcon(attachments.length > 0)} ${TOOLBAR_HEIGHT}`}
           title={t("newSession.attachHint")}
           onFiles={attach}
           onError={setError}
@@ -257,7 +258,7 @@ export function ActionCard({
         </AttachPicker>
         {count && <span className="min-w-0 flex-1 truncate text-muted narrow:sr-only">{count}</span>}
         <CancelAction />
-        <Button variant="filled" type="submit" disabled={blocked}>
+        <Button variant="filled" className={TOOLBAR_HEIGHT} type="submit" disabled={blocked}>
           {submitLabel}
         </Button>
       </div>

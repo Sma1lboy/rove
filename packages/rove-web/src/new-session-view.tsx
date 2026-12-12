@@ -367,7 +367,7 @@ export function StartComposer({ model, seed }: { model: AppModel; seed: NewSessi
             )}
           </div>
         </div>
-        <div ref={bar} className={C.BAR}>
+        <div data-align-controls ref={bar} className={C.BAR}>
           <div className={C.BAR_GROUP}>
             <ChipPopover
               field="repo"
@@ -466,7 +466,7 @@ export function StartComposer({ model, seed }: { model: AppModel; seed: NewSessi
           </div>
         </div>
         {hasOptions && advanced && (
-          <div ref={keepOptionsVisible} className={C.OPTIONS}>
+          <div data-align-controls ref={keepOptionsVisible} className={C.OPTIONS}>
             {(machines.length > 0 || at_.e2b) && (
               <MachineChip
                 at={at_}
