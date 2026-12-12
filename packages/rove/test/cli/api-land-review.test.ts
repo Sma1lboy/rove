@@ -48,3 +48,21 @@ it("reviews against the destination, stops on BLOCK and rechecks before merging"
     rmSync(cwd, { recursive: true, force: true })
   }
 })
+
+it("keeps the worker recovery action when verified land refuses an uncommitted branch", async () => {
+  const refusal = "EMPTY_BRANCH_DIRTY_WORKTREE"
+  const client = new FakeClient({
+    "task.get": () => ({ task: taskFixture() }),
+    "task.landPreflight": () => ({ result: { refusal, branch: "topic", dirtyFiles: ["index.ts"] } }),
+  })
+  await expect(
+    invokeVerb("land", ["--task-id", "t1", "--verify"], { client, runtime: stubRuntime() }),
+  ).rejects.toMatchObject({
+    code: refusal,
+    data: {
+      dirtyFiles: ["index.ts"],
+      nextCommandArgs: ["api", "send", "--task-id", "t1", "--prompt", expect.stringContaining("topic")],
+    },
+  })
+  expect(client.requestNames).toEqual(["task.get", "task.landPreflight"])
+})

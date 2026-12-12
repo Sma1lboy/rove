@@ -6,6 +6,7 @@ import type { VerifyEvidencePacket } from "@sma1lboy/rove-core/verify/types.ts"
 import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/protocol"
 import { VerbArgs } from "./flags.ts"
 import { daemonOf } from "./handler-helpers.ts"
+import { commitRecovery } from "./handlers-lifecycle.ts"
 import { handleVerify } from "./handlers-verify.ts"
 import { ApiError, type VerbContext } from "./types.ts"
 import { VERIFY_VERBS } from "./verbs-verify.ts"
@@ -20,7 +21,11 @@ async function snapshot(ctx: VerbContext, taskId: string) {
     throw new ApiError("land --verify requires one local worktree", "VERIFY_UNSUPPORTED")
   }
   const { result } = await daemon.request<{ result: LandPreflight }>("task.landPreflight", { taskId })
-  if (result.refusal) throw new ApiError(result.message ?? result.refusal, result.refusal, { ...result })
+  if (result.refusal)
+    throw new ApiError(result.message ?? result.refusal, result.refusal, {
+      ...result,
+      ...(result.refusal === "EMPTY_BRANCH_DIRTY_WORKTREE" ? commitRecovery(taskId, result.branch) : {}),
+    })
   const git = async (dir: string, ...args: string[]) => (await run("git", args, { cwd: dir })).stdout.trim()
   const [branch, dirty, head, base, tip] = await Promise.all([
     git(cwd, "branch", "--show-current"),
