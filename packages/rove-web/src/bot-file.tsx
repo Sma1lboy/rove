@@ -7,6 +7,9 @@ import type { AppModel } from "./model.ts"
 import { deliver } from "./outbox.tsx"
 import { toast } from "./ui.ts"
 import {
+  BOT_ASK,
+  BOT_ASK_CHOICES,
+  BOT_ASK_CONTEXT,
   BOT_EMPTY,
   BOT_FILE,
   BOT_FILE_ACTIONS,
@@ -84,17 +87,24 @@ export function BotFile(props: { model: AppModel; taskId: string; name: string; 
       setConflict(null)
       setDraft(fresh.files[name] ?? "")
     })
+  const latest = conflict ?? base
+  const added = conflict?.startsWith(base) ? conflict.slice(base.length) : ""
+  const addAdded = () => {
+    if (draft === null || conflict === null) return
+    setDraft(draft + (draft.endsWith("\n") || added.startsWith("\n") ? "" : "\n") + added)
+    setBase(conflict)
+    setConflict(null)
+  }
   const save = () =>
     during(async () => {
-      if (draft === null || busy || draft === base) return
+      if (draft === null || busy || draft === latest) return
       const result = await model.client.request<{ conflict?: string }>("bots.fileSave", {
         taskId,
         file: name,
         text: draft,
-        expected: base,
+        expected: latest,
       })
       if (result.conflict !== undefined) {
-        setBase(result.conflict)
         setSaved(result.conflict)
         setConflict(result.conflict)
         return
@@ -171,25 +181,38 @@ export function BotFile(props: { model: AppModel; taskId: string; name: string; 
             }}
           />
           <Fold open={conflict !== null}>
-            {conflict !== null && (
-              <>
-                <p role="alert" className={BOT_EMPTY}>
-                  {t("bots.fileConflict")}
-                </p>
-                <textarea
-                  readOnly
-                  className={`w-full ${BOT_FILE_ASK}`}
-                  aria-label={t("bots.fileLatest")}
-                  value={conflict}
-                />
-              </>
-            )}
+            {conflict !== null &&
+              (added.trim() ? (
+                <div className={BOT_ASK}>
+                  <p role="alert" className={BOT_ASK_CONTEXT}>
+                    {t("bots.fileAdded")}
+                  </p>
+                  <span className={BOT_FILE_BODY}>{added.trim()}</span>
+                  <div className={BOT_ASK_CHOICES}>
+                    <Button variant="filled" disabled={busy} onClick={addAdded}>
+                      {t("bots.fileAddAdded")}
+                    </Button>
+                  </div>
+                </div>
+              ) : (
+                <>
+                  <p role="alert" className={BOT_EMPTY}>
+                    {t("bots.fileConflict")}
+                  </p>
+                  <textarea
+                    readOnly
+                    className={`w-full ${BOT_FILE_ASK}`}
+                    aria-label={t("bots.fileLatest")}
+                    value={conflict}
+                  />
+                </>
+              ))}
           </Fold>
           <div className={BOT_FILE_ACTIONS}>
             <Button disabled={busy} onClick={() => setDraft(null)}>
               {t("dialog.cancel")}
             </Button>
-            <Button variant="filled" disabled={busy || draft === base} onClick={() => void save()}>
+            <Button variant="filled" disabled={busy || draft === latest} onClick={() => void save()}>
               {conflict === null ? t("dialog.save") : t("bots.fileReplace")}
             </Button>
           </div>
