@@ -10,6 +10,40 @@ const ops: Obj = { ...(fixture as unknown as Obj), ...(extras as unknown as Obj)
 
 const isObj = (v: Json | undefined): v is Obj => v !== null && typeof v === "object" && !Array.isArray(v)
 
+const history = ops["routine.runs"]
+if (isObj(history) && Array.isArray(history.runs)) {
+  ops["routine.runs"] = {
+    runs: [
+      ...history.runs,
+      {
+        id: "bad-1",
+        automationId: "r-bad",
+        runNumber: 1,
+        status: "dispatch_failed",
+        trigger: "scheduled",
+        at: { $ago_min: 50 },
+        error: "Engine unavailable for flaky test hunter.",
+      },
+      {
+        id: "skip-1",
+        automationId: "r-skip",
+        runNumber: 1,
+        status: "skipped_precheck",
+        trigger: "scheduled",
+        at: { $ago_min: 120 },
+      },
+      {
+        id: "miss-1",
+        automationId: "r-miss",
+        runNumber: 1,
+        status: "skipped_missed",
+        trigger: "scheduled",
+        at: { $ago_min: 300 },
+      },
+    ],
+  }
+}
+
 const also = (key: string, field: string, more: Json[]): void => {
   const entry = ops[key]
   if (isObj(entry) && Array.isArray(entry[field])) ops[key] = { ...entry, [field]: [...entry[field], ...more] }
@@ -86,6 +120,9 @@ export function answer(op: string, args: Obj = {}, now = Date.now()): Json {
   if (isObj(entry) && entry.$by !== undefined) {
     const fields = Array.isArray(entry.$by) ? entry.$by : [entry.$by]
     entry = entry[fields.map((f) => String(args[String(f)] ?? "")).join(":")] ?? entry["*"] ?? {}
+  }
+  if (op === "routine.runs" && isObj(entry) && Array.isArray(entry.runs)) {
+    return resolve({ runs: entry.runs.filter((row) => isObj(row) && row.automationId === args.id) }, now)
   }
   return resolve(entry, now)
 }

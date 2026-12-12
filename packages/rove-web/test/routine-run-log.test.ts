@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test"
 import type { AutomationRun } from "@sma1lboy/rove-core/automations/automation-run-core.ts"
-import { filterRuns, formatDuration, outcomeOf, runDurationMs } from "../src/routine-run-log.ts"
+import { filterRuns, formatDuration, outcomeOf, runDurationMs, runHistory } from "../src/routine-run-log.ts"
 
 const run = (id: string, extra: Partial<AutomationRun> = {}): AutomationRun =>
   ({
@@ -15,6 +15,16 @@ const run = (id: string, extra: Partial<AutomationRun> = {}): AutomationRun =>
   }) as AutomationRun
 
 describe("the routine run log", () => {
+  test("the current routine never displays a foreign run, link or response, even after a failed refresh", () => {
+    const own = run("mine")
+    const other = run("other", { automationId: "b", taskId: "foreign", response: { text: "wrong", at: own.at } })
+    const cached = runHistory("a", { runs: [own] })
+    expect(runHistory("a", { runs: [other] })).toEqual({ runs: [], failed: true })
+    expect(runHistory("a", { runs: [own, other] }, cached)).toEqual({ runs: [own], failed: true })
+    expect(runHistory("a", null, cached)).toEqual({ runs: [own], failed: true })
+    expect(runHistory("b", null, cached)).toEqual({ runs: [], failed: true })
+    expect(runHistory("a", { runs: [] }, cached)).toEqual({ runs: [], failed: false })
+  })
   test("a run that is blocked on a person is its own outcome, apart from failed and healthy skips", () => {
     const outcomes = (
       [

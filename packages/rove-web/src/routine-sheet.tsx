@@ -37,6 +37,7 @@ export function RoutineSheet(props: ComponentProps<typeof RoutineDetail> & { onC
   const triggerLabel =
     mode === "hybrid" ? auto.triggerHybrid : mode === "event" ? auto.triggerEvent : auto.triggerSchedule
   const nextAt = routine.nextRunAt ? Date.parse(routine.nextRunAt) : Number.NaN
+  const historyReady = !props.historyNotice || runs.length > 0
   const shown = filterRuns(runs, outcome === "all" ? null : outcome)
   const last = filterRuns(runs, null)[0]
   const responded = runs.filter((run) => run.response)
@@ -88,7 +89,7 @@ export function RoutineSheet(props: ComponentProps<typeof RoutineDetail> & { onC
                 </PhoneFact>
               )}
               <PhoneFact label={t("pages.phone.lastRun")}>
-                {last ? `${statusText(last)} · ${when(last.at)}` : auto.noRuns}
+                {last ? `${statusText(last)} · ${when(last.at)}` : props.historyNotice ? "—" : auto.noRuns}
               </PhoneFact>
             </PhoneGroup>
 
@@ -108,56 +109,61 @@ export function RoutineSheet(props: ComponentProps<typeof RoutineDetail> & { onC
               )}
             </PhoneGroup>
 
-            <div className="flex flex-col gap-2">
-              <p className="m-0 px-3 font-mono text-meta text-subtle">{t("runLog.title")}</p>
-              <Segmented
-                label={t("runLog.title")}
-                value={outcome}
-                picks={[
-                  { value: "all" as const, label: t("runLog.all") },
-                  ...OUTCOMES.map((o) => ({ value: o, label: t(`runLog.outcome.${o}`) })),
-                ]}
-                onPick={setOutcome}
-              />
-              {shown.length === 0 ? (
-                <p className="m-0 px-3 font-sans text-body text-muted">
-                  {runs.length === 0 ? auto.noRuns : t("runLog.empty")}
-                </p>
-              ) : (
-                <PhoneGroup inset>
-                  {shown.slice(0, SHOWN).map((run) => (
-                    <RunRow
-                      key={run.id}
-                      run={run}
-                      status={statusText(run)}
-                      now={props.now}
-                      when={when}
-                      open={props.openRun}
-                    />
-                  ))}
-                </PhoneGroup>
-              )}
-              {shown.length > SHOWN && (
-                <p className="m-0 px-3 font-sans text-meta text-muted">
-                  {t("runLog.more", { count: shown.length - SHOWN })}
-                </p>
-              )}
-            </div>
-
-            <PhoneGroup inset label={t("pages.phone.responses")}>
-              {responded.length === 0 ? (
-                <p className={`${CARD_TEXT} font-sans text-muted`}>{t("pages.phone.noResponses")}</p>
-              ) : (
-                responded.map((run) => (
-                  <div key={run.id} className="flex flex-col gap-1 px-3 py-2.5">
-                    <span className="font-mono text-meta text-muted">{`#${run.runNumber} · ${when(run.response?.at)}`}</span>
-                    <p className="m-0 font-sans text-body whitespace-pre-wrap wrap-anywhere text-ink">
-                      {responseText(run.response?.text ?? "")}
+            {props.historyNotice && <output className="px-3 text-muted">{props.historyNotice}</output>}
+            {historyReady && (
+              <>
+                <div className="flex flex-col gap-2">
+                  <p className="m-0 px-3 font-mono text-meta text-subtle">{t("runLog.title")}</p>
+                  <Segmented
+                    label={t("runLog.title")}
+                    value={outcome}
+                    picks={[
+                      { value: "all" as const, label: t("runLog.all") },
+                      ...OUTCOMES.map((o) => ({ value: o, label: t(`runLog.outcome.${o}`) })),
+                    ]}
+                    onPick={setOutcome}
+                  />
+                  {shown.length === 0 ? (
+                    <p className="m-0 px-3 font-sans text-body text-muted">
+                      {runs.length === 0 ? auto.noRuns : t("runLog.empty")}
                     </p>
-                  </div>
-                ))
-              )}
-            </PhoneGroup>
+                  ) : (
+                    <PhoneGroup inset>
+                      {shown.slice(0, SHOWN).map((run) => (
+                        <RunRow
+                          key={run.id}
+                          run={run}
+                          status={statusText(run)}
+                          now={props.now}
+                          when={when}
+                          open={props.openRun}
+                        />
+                      ))}
+                    </PhoneGroup>
+                  )}
+                  {shown.length > SHOWN && (
+                    <p className="m-0 px-3 font-sans text-meta text-muted">
+                      {t("runLog.more", { count: shown.length - SHOWN })}
+                    </p>
+                  )}
+                </div>
+
+                <PhoneGroup inset label={t("pages.phone.responses")}>
+                  {responded.length === 0 ? (
+                    <p className={`${CARD_TEXT} font-sans text-muted`}>{t("pages.phone.noResponses")}</p>
+                  ) : (
+                    responded.map((run) => (
+                      <div key={run.id} className="flex flex-col gap-1 px-3 py-2.5">
+                        <span className="font-mono text-meta text-muted">{`#${run.runNumber} · ${when(run.response?.at)}`}</span>
+                        <p className="m-0 font-sans text-body whitespace-pre-wrap wrap-anywhere text-ink">
+                          {responseText(run.response?.text ?? "")}
+                        </p>
+                      </div>
+                    ))
+                  )}
+                </PhoneGroup>
+              </>
+            )}
           </div>
           <div className="flex flex-none px-3 pt-2">
             <PhoneActions

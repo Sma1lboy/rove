@@ -7,11 +7,13 @@ import { lastReply, requestRemembered } from "./remembered.ts"
 import {
   OUTCOMES,
   type Outcome,
+  type RunHistory,
   SOURCES,
   filterRuns,
   formatDuration,
   groupRuns,
   runDurationMs,
+  runHistory,
 } from "./routine-run-log.ts"
 import { runErrorText } from "./routine-run-text.ts"
 import { routineLook } from "./routines-data.ts"
@@ -22,22 +24,31 @@ import { KICKER } from "./ui/text.ts"
 
 const SHOWN = 30
 
-type RunsByRoutine = Readonly<Record<string, readonly AutomationRun[]>>
+type RunsByRoutine = Readonly<Record<string, RunHistory | undefined>>
+type RunsReply = { runs: AutomationRun[] }
+
+export function historyNotice(history: RunHistory | undefined): string | undefined {
+  if (!history) return t("runLog.loadingRuns")
+  if (history.failed) return t(history.runs.length ? "runLog.staleRuns" : "runLog.unavailable")
+}
 
 export function useRoutineRuns(c: BridgeClient, ids: readonly string[], tick: number): RunsByRoutine {
   const key = ids.join("\0")
   const [runs, setRuns] = useState<RunsByRoutine>(() =>
     Object.fromEntries(
-      ids.map((id) => [id, lastReply<{ runs: AutomationRun[] }>(c, "routine.runs", { id })?.runs ?? []]),
+      ids.map((id) => {
+        const cached = lastReply<RunsReply>(c, "routine.runs", { id })
+        return [id, cached && runHistory(id, cached)]
+      }),
     ),
   )
   // biome-ignore lint/correctness/useExhaustiveDependencies: `key` stands for `ids`; tick is a trigger
   useEffect(() => {
     let live = true
     for (const id of ids) {
-      requestRemembered<{ runs: AutomationRun[] }>(c, "routine.runs", { id })
-        .then((res) => live && setRuns((prev) => ({ ...prev, [id]: res.runs })))
-        .catch(() => undefined)
+      requestRemembered<RunsReply>(c, "routine.runs", { id })
+        .catch(() => null)
+        .then((reply) => live && setRuns((prev) => ({ ...prev, [id]: runHistory(id, reply, prev[id]) })))
     }
     return () => {
       live = false

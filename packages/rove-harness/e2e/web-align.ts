@@ -67,6 +67,7 @@ const SCENES: readonly Scene[] = [
   { name: "kanban", steps: ["Kanban"], phone: ["Mods", "Kanban"] },
   { name: "routines", steps: ["Routines"] },
   { name: "connectors", steps: ["Connectors"] },
+  { name: "routine-no-runs", steps: ["Routines", "Morning brief: PRs, CI, inbox"] },
   { name: "issues", steps: ["Issues"], phone: ["Mods", "Issues"] },
   { name: "mod-menu", steps: ["Dispatch", "Repo default"], phone: ["Mods", "Dispatch", "Repo default"] },
   { name: "mods", steps: ["Mods"] },
@@ -252,6 +253,10 @@ async function run({ size, scheme, scene }: (typeof jobs)[number]): Promise<void
     }
     await page.mouse.move(0, 0)
     await settle(page)
+    if (scene.name === "routine-no-runs") {
+      await page.getByText("Not run yet.", { exact: true }).first().waitFor({ timeout: STEP_MS })
+      if (await page.getByText(/Audited 41 packages/).count()) throw new Error("Foreign response in a new routine")
+    }
     if (await page.getByRole("button", { name: "Copy report" }).count()) {
       unreached.push(`${id} (crashed)`)
       return
