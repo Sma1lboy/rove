@@ -100,7 +100,11 @@ export async function mountGhosttyTerminal(o: MountOpts): Promise<TermHandle> {
   const acks = createAcks((chars) => {
     if (stream) void client.request("term.ack", { stream, chars }).catch(() => {})
   })
-  const images = attachGhosttyImages(gterm, () => (terminalTheme.get() ?? XTERM_THEME).background ?? "#000")
+  const images = attachGhosttyImages(
+    gterm,
+    () => (terminalTheme.get() ?? XTERM_THEME).background ?? "#000",
+    () => (lastState ? lastState.scrollbackRows - lastState.viewportY : 0),
+  )
 
   const writeListeners = new Set<() => void>()
   const wrote = () => {

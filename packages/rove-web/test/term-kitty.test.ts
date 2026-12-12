@@ -60,3 +60,27 @@ test("placeholder cells take their row and column from diacritics, else continue
   expect(resolvePlaceholder(5, placeholderDiacritics("\u{10EEEE}\u0305\u0305\u030E") ?? [], null).id).toBe(0x02000005)
   expect(placeholderDiacritics("x\u0305")).toBeNull()
 })
+
+test.each([1, 9, 4096])(
+  "cursor previews keep their origin across chunks and move without reupload (%p)",
+  async (step) => {
+    const data = `\x1b[3;11H${apc("a=T,t=d,f=100,c=4,r=2,q=2,i=41,m=1,C=1;AAAA")}${apc("m=0,q=2;AAAA")}`
+    const store = await feed(data, step, (s) => !!s.images.get(41)?.bitmap)
+    const draws: number[][] = []
+    const ctx = {
+      drawImage(_: unknown, ...args: number[]) {
+        draws.push(args)
+      },
+    } as unknown as CanvasRenderingContext2D
+    const write = (s: string) => store.push(new TextEncoder().encode(s))
+    store.drawPlacements(ctx, 10, 20, 0)
+    expect(draws).toEqual([[100, 50, 40, 20]])
+    write(apc("a=d,d=i,i=41,q=2;"))
+    expect(store.hasPlacements).toBe(false)
+    write(`\x1b[1;2H${apc("a=p,i=41,c=4,r=2,C=1,q=2;")}`)
+    store.drawPlacements(ctx, 10, 20, 1)
+    expect(draws.at(-1)).toEqual([10, 30, 40, 20])
+    write(apc("a=d,d=I,i=41,q=2;"))
+    expect(store.images.size).toBe(0)
+  },
+)

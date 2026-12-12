@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from "node:async_hooks"
 import { existsSync, readFileSync } from "node:fs"
 import { worktreeInitMarkerPath } from "@sma1lboy/rove-core/env.ts"
 import { remoteKeyForRepo } from "@sma1lboy/rove-core/exec/resolve.ts"
@@ -195,6 +196,12 @@ export class RemoteEngineLaunchError extends Error {
   }
 }
 
+const cursorImages = new AsyncLocalStorage<boolean>()
+
+export function withCursorImages<T>(run: () => T): T {
+  return cursorImages.run(true, run)
+}
+
 export function buildEngineSessionLaunch(input: EngineSessionLaunchInput): EngineSessionLaunch {
   const remoteKey = remoteKeyForRepo(input.task.repo) ?? remoteKeyForRepo(input.worktreePath)
   if (remoteKey) throw new RemoteEngineLaunchError(remoteKey)
@@ -228,7 +235,12 @@ export function buildEngineSessionLaunch(input: EngineSessionLaunchInput): Engin
   if (firstText && !pasteFirstMessage) argv = protocol.firstMessageArgv?.(argv, firstText) ?? [...argv, firstText]
   const markerPath = launchInit.initScript ? worktreeInitMarkerPath(input.worktreePath) : undefined
   const initTimeoutMs = resolveRepoInitTimeoutSeconds(input.initTimeoutSeconds) * 1000
-  const engine = quoteShellArgv(argv, { bareSafe: true })
+  const imageVars =
+    !remote && !input.envPolicy && cursorImages.getStore() ? protocol.capabilities?.cursorImageEnv : undefined
+  const prefix = Object.entries(imageVars ?? {})
+    .map(([key, value]) => `${key}=${quoteShellArg(value)} `)
+    .join("")
+  const engine = prefix + quoteShellArgv(argv, { bareSafe: true })
   const paths = [input.worktreePath, ...(repos ?? []).filter((r) => !r.primary).map((r) => r.worktreePath)]
   const trust = !remote && input.task.kind === "task" ? protocol.trustWorktreeArgv?.(paths) : undefined
   const script = engineLaunchLine(trust ? `${quoteShellArgv(trust)}\n${engine}` : engine, {

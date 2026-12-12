@@ -54,7 +54,11 @@ export interface GhosttyTermImages {
   dispose(): void
 }
 
-export function attachGhosttyImages(gterm: GhosttyTerminal, getBackground: () => string): GhosttyTermImages {
+export function attachGhosttyImages(
+  gterm: GhosttyTerminal,
+  getBackground: () => string,
+  scrollback: () => number,
+): GhosttyTermImages {
   let canvas: HTMLCanvasElement | null = null
   let frame = 0
   let active = false
@@ -89,7 +93,7 @@ export function attachGhosttyImages(gterm: GhosttyTerminal, getBackground: () =>
         reading = false
         if (disposed) return
         const runs = ghosttyVisibleRuns(snapshot)
-        if (runs.length === 0 && !canvas) return
+        if (runs.length === 0 && !canvas && !images.hasPlacements) return
         if (!canvas) {
           canvas = document.createElement("canvas")
           canvas.className = TERM_IMAGES
@@ -109,6 +113,7 @@ export function attachGhosttyImages(gterm: GhosttyTerminal, getBackground: () =>
         ctx.clearRect(0, 0, w, h)
         const cw = w / snapshot.cols
         const ch = h / snapshot.rows
+        images.drawPlacements(ctx, cw, ch, scrollback())
         const background = getBackground()
         for (const run of runs) {
           const rx = run.x * cw
