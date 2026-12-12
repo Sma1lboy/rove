@@ -87,6 +87,10 @@ describe("parseNumstat", () => {
 })
 
 describe("parseStatusEntries", () => {
+  test.each(["DD", "AU", "UD", "UA", "DU", "AA", "UU"])("preserves unmerged state for %s", (code) => {
+    expect(parseStatusEntries(`${code} file.ts\n`)).toEqual([{ path: "file.ts", status: "U" }])
+  })
+
   test("collapses to worktree status when present, else index status", () => {
     expect(parseStatusEntries(" M a.ts\nM  b.ts\n")).toEqual([
       { path: "a.ts", status: "M" },

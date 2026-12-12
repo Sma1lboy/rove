@@ -5,6 +5,7 @@ import { DiffScopeMenu } from "./diff-base-picker.tsx"
 import { useDiffBase } from "./diff-base.ts"
 import { DiffFileRow } from "./diff-file-row.tsx"
 import { DiffLine, useDrawLimit, useRowHandlers } from "./diff-line.tsx"
+import { DiffOverlap } from "./diff-overlap-strip.tsx"
 import { pairRows } from "./diff-paint.ts"
 import { DiffRowActions } from "./diff-row-actions.tsx"
 import { DiffSearchField, useDiffSearch } from "./diff-search.tsx"
@@ -77,8 +78,8 @@ export function PreviewView({
   const [notes, setNotes] = useState<readonly Note[]>(
     () => lastReply<{ notes: Note[] }>(model, "review.list", { taskId: view.taskId })?.notes ?? [],
   )
-  const [changes, setChanges] = useState(() =>
-    lastReply<{ base: string | null; files: ChangedFile[] }>(model, "diff.files", { taskId: cacheId }),
+  const [changes, setChanges] = useState<{ base: string | null; files: ChangedFile[]; fresh?: number } | undefined>(
+    () => lastReply<{ base: string | null; files: ChangedFile[] }>(model, "diff.files", { taskId: cacheId }),
   )
   const [cursor, setCursor] = useState(0)
   const [anchor, setAnchor] = useState<number | null>(null)
@@ -118,17 +119,17 @@ export function PreviewView({
     }
   }, [c, view.taskId, view.path, view.scope, ws, custom, turn, nonce, connState])
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: nonce is the reload trigger.
   useEffect(() => {
     let live = true
+    if (connState !== "open") return setChanges(undefined)
     c.request<{ base: string | null; files: ChangedFile[] }>("diff.files", { taskId: view.taskId }).then(
-      (r) => live && setChanges(remember(c, "diff.files", { taskId: cacheId }, r)),
+      (r) => live && setChanges({ ...remember(c, "diff.files", { taskId: cacheId }, r), fresh: nonce }),
       () => {},
     )
     return () => {
       live = false
     }
-  }, [c, view.taskId, nonce])
+  }, [c, view.taskId, cacheId, nonce, connState])
 
   const refreshNotes = () =>
     void requestRemembered<{ notes: Note[] }>(c, "review.list", { taskId: view.taskId }).then((r) => setNotes(r.notes))
@@ -141,6 +142,7 @@ export function PreviewView({
   }, [active, restored])
 
   const rows = loaded?.kind === "rows" ? loaded.rows : NO_ROWS
+  const checkPeers = active && !file && view.scope !== "turn" && connState === "open"
   const isDiff = loaded?.kind === "rows" && loaded.diff
   const base = changes?.base ?? null
   const flips = view.path !== "." && view.scope === "working" && hasWorkingDiff(changes?.files ?? [], view.path)
@@ -412,6 +414,9 @@ export function PreviewView({
           onNextComment={placed.some(({ at }) => at) ? jumpComment : null}
         />
       )}
+      {checkPeers && changes?.fresh === nonce && changes.files.length ? (
+        <DiffOverlap model={model} view={view} files={changes.files} refresh={() => setNonce((n) => n + 1)} />
+      ) : null}
       <div
         className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto py-1.5 font-mono text-meta/normal"
         onMouseUp={selectDragged}

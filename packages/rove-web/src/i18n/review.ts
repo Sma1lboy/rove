@@ -1,4 +1,17 @@
 export const en = {
+  overlap: {
+    unmerged: "Git conflict",
+    both: "Both",
+    committed: "Committed",
+    local: "Local",
+    outdated: "Snapshot expired",
+    sameFile: "Same file · check for conflicts separately",
+    checkSessions: "Other sessions",
+    unavailable: "{n} unavailable",
+    nextSessions: "{start}–{end} of {total} · Next",
+    recheck: "Refresh",
+    moreMatches: "{n} more matches",
+  },
   reviewQueue: {
     sourceIssues: "Issues",
     sourceReviews: "PRs waiting on me",
@@ -25,6 +38,19 @@ export const en = {
 }
 
 export const zh: typeof en = {
+  overlap: {
+    unmerged: "Git 冲突",
+    both: "两者都有",
+    committed: "已提交",
+    local: "未提交",
+    outdated: "快照已过期",
+    sameFile: "同文件改动 · 是否冲突需另行确认",
+    checkSessions: "其他会话",
+    unavailable: "{n} 个不可用",
+    nextSessions: "第 {start}–{end} 个，共 {total} 个 · 下一批",
+    recheck: "刷新",
+    moreMatches: "还有 {n} 项重叠",
+  },
   reviewQueue: {
     sourceIssues: "议题",
     sourceReviews: "等我评审的 PR",
