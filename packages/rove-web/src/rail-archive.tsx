@@ -7,7 +7,7 @@ import { DialogShell } from "./dialogs.tsx"
 import { t, useLocale } from "./i18n/index.ts"
 import type { AppModel } from "./model.ts"
 import { repoLabel } from "./rail-labels.ts"
-import { sessionRows } from "./sessions-data.ts"
+import { matchesSession, sessionRows } from "./sessions-data.ts"
 import { useStore } from "./store.ts"
 import { archiveFlow } from "./task-flows.tsx"
 import { tc } from "./tui-copy.ts"
@@ -19,8 +19,8 @@ import { HINT, INPUT } from "./ui/text.ts"
 
 const archiveLabel = (count: number) => (count === 1 ? t("menu.archiveOne") : t("menu.archiveMany", { count }))
 
-export function openArchive(model: AppModel, ids: readonly string[]) {
-  dialog.set(<SessionArchive model={model} initial={ids} />)
+export function openArchive(model: AppModel, ids: readonly string[], repo: string | null = null) {
+  dialog.set(<SessionArchive model={model} initial={ids} repo={repo} />)
 }
 
 export function ArchiveButton({
@@ -39,18 +39,22 @@ export function ArchiveButton({
         }}
       >
         <IconArchive className={RAIL_NAV_ICON} aria-hidden="true" />
-        <span>{picked.size ? archiveLabel(picked.size) : t("menu.archiveTitle")}</span>
+        <span>{archiveLabel(picked.size)}</span>
       </Button>
     </div>
   )
 }
 
-function SessionArchive({ model, initial }: { model: AppModel; initial: readonly string[] }) {
+function SessionArchive({
+  model,
+  initial,
+  repo,
+}: { model: AppModel; initial: readonly string[]; repo: string | null }) {
   useLocale()
   const payload = useStore(model.tasks)
   useStore(model.tabs)
   useStore(model.remote)
-  const [archived, setArchived] = useState(!initial.length)
+  const [archived, setArchived] = useState(!repo && !initial.length)
   const [query, setQuery] = useState("")
   const [picked, setPicked] = useState(
     () => new Set(archivePlan(model, new Set(initial)).chosen.map((task) => task.id)),
@@ -59,10 +63,8 @@ function SessionArchive({ model, initial }: { model: AppModel; initial: readonly
   const [errors, setErrors] = useState<string[]>([])
   const { tasks, blocked, chosen } = archivePlan(model, picked)
   const needle = query.trim().toLowerCase()
-  const rows = sessionRows(payload && { ...payload, tasks }, null, archived ? "archived" : "active").filter(
-    (task) =>
-      !isBot(task) &&
-      [task.label, task.title, task.branch, task.repo].some((field) => field?.toLowerCase().includes(needle)),
+  const rows = sessionRows(payload && { ...payload, tasks }, repo, archived ? "archived" : "active").filter(
+    (task) => !isBot(task) && matchesSession(task, needle),
   )
   if (!archived) {
     const original = new Set(initial)
@@ -83,29 +85,35 @@ function SessionArchive({ model, initial }: { model: AppModel; initial: readonly
     }
   }
   return (
-    <DialogShell wide title={t("menu.archiveTitle")} onClose={busy ? () => {} : closeDialog}>
-      <div className="flex gap-2">
-        {([false, true] as const).map((mode) => (
-          <Button
-            key={String(mode)}
-            disabled={busy}
-            variant={mode === archived ? "filled" : "action"}
-            aria-pressed={mode === archived}
-            onClick={() => {
-              setArchived(mode)
-              setQuery("")
-              setErrors([])
-            }}
-          >
-            {t(mode ? "sessions.archived" : "sessions.active")}
-          </Button>
-        ))}
-      </div>
+    <DialogShell
+      wide
+      title={repo ? t("menu.archiveSessions") : t("menu.archiveTitle")}
+      onClose={busy ? () => {} : closeDialog}
+    >
+      {!repo && (
+        <div className="flex gap-2">
+          {([false, true] as const).map((mode) => (
+            <Button
+              key={String(mode)}
+              disabled={busy}
+              variant={mode === archived ? "filled" : "action"}
+              aria-pressed={mode === archived}
+              onClick={() => {
+                setArchived(mode)
+                setQuery("")
+                setErrors([])
+              }}
+            >
+              {t(mode ? "sessions.archived" : "sessions.active")}
+            </Button>
+          ))}
+        </div>
+      )}
       <input
         className={INPUT}
         type="search"
         value={query}
-        placeholder={t("menu.archiveSearch")}
+        placeholder={t("menu.searchSessions")}
         aria-label={t("menu.archiveSearch")}
         onChange={(e) => setQuery(e.target.value)}
       />

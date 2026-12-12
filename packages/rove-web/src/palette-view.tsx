@@ -12,6 +12,7 @@ import { openMachines } from "./machines-dialog.tsx"
 import { e2bReady, useMachines } from "./machines-view.tsx"
 import type { AppModel } from "./model.ts"
 import { HitEntry, Note, SectionHead, TaskEntry, useConversationHits } from "./palette-search.tsx"
+import { openArchive } from "./rail-archive.tsx"
 import { projectName } from "./rail.ts"
 import { reportProblem } from "./report-problem.ts"
 import { type IssuesSource, issuesSource } from "./review-queue.ts"
@@ -38,6 +39,7 @@ type Entry =
   | { readonly kind: "page"; readonly id: PageId; readonly name: string; readonly source?: IssuesSource }
   | { readonly kind: "task"; readonly task: TaskRow }
   | { readonly kind: "hit"; readonly hit: Hit }
+  | { readonly kind: "archive"; readonly name: string }
   | { readonly kind: "machines"; readonly name: string }
   | { readonly kind: "report"; readonly name: string }
 
@@ -88,9 +90,10 @@ function PaletteDialog({
   const rows = useMemo(() => paletteRows(model, surface), [model, surface, keys])
   const shown = rows.filter((row) => matchesHelpAction(query, row.name, row.raw))
   const machines = useMachines(model)
-  const machineEntries = (machines.length > 0 || e2bReady(model) ? [{ name: t("machines.title") }] : []).filter(
-    (entry) => matchesHelpAction(query, entry.name, ""),
-  )
+  const utilities = [
+    { name: t("menu.archiveTitle"), kind: "archive" as const },
+    ...(machines.length > 0 || e2bReady(model) ? [{ name: t("machines.title"), kind: "machines" as const }] : []),
+  ].filter((entry) => matchesHelpAction(query, entry.name, ""))
   const reportEntries = [{ name: t("settings.feedback.report") }].filter((entry) =>
     matchesHelpAction(query, entry.name, ""),
   )
@@ -118,7 +121,7 @@ function PaletteDialog({
   const entries: readonly Entry[] = [
     ...shown.map((row): Entry => ({ kind: "command", row })),
     ...pages.map((entry): Entry => ({ kind: "page", ...entry })),
-    ...machineEntries.map((entry): Entry => ({ kind: "machines", ...entry })),
+    ...utilities,
     ...reportEntries.map((entry): Entry => ({ kind: "report", ...entry })),
     ...tasks.map((task): Entry => ({ kind: "task", task })),
     ...hits.map((hit): Entry => ({ kind: "hit", hit })),
@@ -132,6 +135,7 @@ function PaletteDialog({
   }, [index])
 
   const open = (entry: Entry) => {
+    if (entry.kind === "archive") return openArchive(model, [])
     if (entry.kind === "machines") {
       openMachines(model)
       return
@@ -221,16 +225,16 @@ function PaletteDialog({
               </Button>
             )
           })}
-          {machineEntries.map((entry) => {
+          {utilities.map((entry) => {
             const i = next()
             return (
               <Button
                 variant="row"
-                key="machines"
+                key={entry.kind}
                 className={paletteRow(i === index)}
                 title={entry.name}
                 onMouseEnter={() => setSelected(i)}
-                onClick={() => open({ kind: "machines", ...entry })}
+                onClick={() => open(entry)}
               >
                 <span className={PALETTE_NAME}>{`${i === index ? "› " : "  "}${entry.name}`}</span>
               </Button>

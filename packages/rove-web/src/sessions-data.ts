@@ -19,6 +19,12 @@ export function sessionRows(
     .sort((a, b) => stamp(b) - stamp(a))
 }
 
+export function matchesSession(task: TaskRow, needle: string): boolean {
+  return (
+    !needle || [task.label, task.title, task.branch, task.repo].some((field) => field?.toLowerCase().includes(needle))
+  )
+}
+
 export function sessionRepos(payload: TasksPayload | null | undefined): string[] {
   const seen = new Set<string>()
   const out: string[] = []

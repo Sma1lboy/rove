@@ -5,12 +5,13 @@ import { botAction, freshBots, isBot } from "./bots.ts"
 import { openComputers } from "./computers-dialog.tsx"
 import { nameCurrentComputer } from "./computers.ts"
 import { t, useLocale } from "./i18n/index.ts"
-import { listReturns, openPage } from "./layout.ts"
+import { listReturns, openPage, openSessions } from "./layout.ts"
 import { CloudMark } from "./machines-view.tsx"
 import type { AppModel } from "./model.ts"
 import { useCopy, useReload } from "./pages-kit.ts"
 import { extPages, lastExtPage, modPane, rememberExtPage, sessionLine2 } from "./phone-rows.ts"
 import { PrChip } from "./pr-chip.tsx"
+import { openArchive } from "./rail-archive.tsx"
 import { agentless } from "./rail-glyphs.ts"
 import { groupSlotData, rowSlotData, sameRailRowProps } from "./rail-row.tsx"
 import { openViewMenu } from "./rail-sort.ts"
@@ -53,6 +54,7 @@ function PhoneRailRowInner(props: RailRowProps) {
   const pack = useActiveThemePackage()
   if (row.kind === "project" || row.kind === "state") {
     const bots = row.id === `project:${BOTS_KEY}`
+    const repo = row.kind === "project" && !row.noProject ? row.repo : undefined
     const section = row.kind === "state" && row.parent !== undefined
     const head = (
       <h2
@@ -62,7 +64,7 @@ function PhoneRailRowInner(props: RailRowProps) {
       >
         <PhoneGroupHead
           label={row.label}
-          onOpen={bots ? () => openPage("bots") : undefined}
+          onOpen={bots ? () => openPage("bots") : repo ? () => openSessions(repo) : undefined}
           collapsed={!!props.collapsed}
           foldLabel={t(props.collapsed ? "rail.expandGroup" : "rail.collapseGroup", { name: row.label })}
           onToggle={props.onClick}
@@ -205,6 +207,14 @@ export function PhoneExtensions({ model }: { model: AppModel }) {
         <Sheet label={title} title={title} onClose={() => setOpen(false)}>
           {(close) => (
             <div className={SHEET_LIST}>
+              <SheetRow
+                onClick={() => {
+                  close()
+                  openArchive(model, [])
+                }}
+              >
+                {t("menu.archiveTitle")}
+              </SheetRow>
               {ordered.map((entry) => (
                 <SheetRow
                   key={entry.id}

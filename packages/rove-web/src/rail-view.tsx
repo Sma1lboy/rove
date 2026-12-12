@@ -307,9 +307,7 @@ export const RailView = memo(function RailView({ model, narrow }: { model: AppMo
       onMenu={handlersFor(row.id).onMenu}
     />
   )
-  const archive = payload && (allTasks.length + remoteTasks.length > 0 || !!payload.archived?.length) && (
-    <ArchiveButton model={model} picked={picked} clear={clearPick} />
-  )
+  const archive = picked.size > 0 && <ArchiveButton model={model} picked={picked} clear={clearPick} />
   const nav = (
     <nav
       data-tp-region="rail"
@@ -349,7 +347,6 @@ export const RailView = memo(function RailView({ model, narrow }: { model: AppMo
           <ResumeActions model={model} />
           {narrow && payload && <PhoneRailNote model={model} />}
           {narrow && payload && !rows.some((row) => row.id === `project:${BOTS_KEY}`) && <PhoneBotsLink />}
-          {narrow && archive}
           {moving && (
             <div className={`${RAIL_SEARCH} mono`}>
               <span className="text-accent">{tc("tasks", "moveChip").trim()}</span>
@@ -366,6 +363,7 @@ export const RailView = memo(function RailView({ model, narrow }: { model: AppMo
             />
           )}
           {!narrow && !ownHead && <PageNav model={model} />}
+          {archive}
           <div
             ref={bodyRef}
             data-rail-body
@@ -427,7 +425,6 @@ export const RailView = memo(function RailView({ model, narrow }: { model: AppMo
               ),
             )}
           </div>
-          {!narrow && archive}
           <RailFoot model={model} narrow={narrow} onSettings={openSettings} inbox={inbox} />
         </>
       )}

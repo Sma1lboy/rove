@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test"
 import type { TaskRow, TasksPayload } from "rove-bridge/protocol"
-import { sessionRepos, sessionRows } from "../src/sessions-data.ts"
+import { matchesSession, sessionRepos, sessionRows } from "../src/sessions-data.ts"
 
 const row = (id: string, over: Partial<TaskRow> = {}): TaskRow =>
   ({ id, label: id, repo: "/r/app", kind: "task", updatedAt: "2026-11-01T00:00:00Z", ...over }) as TaskRow
@@ -27,4 +27,10 @@ test("Archived lists what the rail no longer shows, every project's with no repo
 
 test("a project with only archived sessions is still one the page can switch to", () => {
   expect(sessionRepos(payload)).toEqual(["/r/app", "/r/site", "/r/docs"])
+})
+
+test("archived session search matches branch names only in the current workspace", () => {
+  const archived = [row("a", { branch: "Fix/Auth" }), row("b", { repo: "/r/other", branch: "fix/auth" }), row("c")]
+  const rows = sessionRows({ ...payload, archived }, "/r/app", "archived")
+  expect(rows.filter((task) => matchesSession(task, "auth")).map((task) => task.id)).toEqual(["a"])
 })
