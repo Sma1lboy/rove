@@ -29,6 +29,7 @@ import {
 } from "./pages-kit.ts"
 import { PendingStarts } from "./pending-starts.tsx"
 import { lastReply, requestRemembered } from "./remembered.ts"
+import { RoutineRecovery } from "./routine-alert.tsx"
 import { RoutineComposer } from "./routine-composer.tsx"
 import { RoutineDetail } from "./routine-detail.tsx"
 import { routineEngineEditor } from "./routine-engine-editor.tsx"
@@ -58,7 +59,10 @@ export function RoutinesView({ model }: { model: AppModel }) {
   const payload = useStore(model.tasks)
   const taskRepos = useTaskRepos(model)
   const focusRepo = useSelectedRepo(model)
-  const [reply, setReply] = useState<RoutinesReply | null>(() => lastReply<RoutinesReply>(c, "routine.list") ?? null)
+  const wanted = useStore(routineFocus)
+  const [reply, setReply] = useState<RoutinesReply | null>(() =>
+    wanted ? null : (lastReply<RoutinesReply>(c, "routine.list") ?? null),
+  )
   const [modeFilter, setModeFilter] = useState<"all" | "schedule" | "event">("all")
   const [cursorId, setCursorId] = useState<string | null>(null)
   const [busy, setBusy] = useState<string | null>(null)
@@ -104,21 +108,15 @@ export function RoutinesView({ model }: { model: AppModel }) {
     { key: "pages.routinesPaused", rows: visible.filter((routine) => !routine.enabled && !needsYou(routine)) },
   ]
   const rows = sections.flatMap((section) => section.rows)
-  const at = Math.max(
-    0,
-    rows.findIndex((routine) => routine.id === cursorId),
-  )
+  const index = rows.findIndex((routine) => routine.id === (wanted ?? cursorId))
+  const at = wanted ? index : Math.max(0, index)
   const selected = rows[at]
-  const setCursor = (index: number) => setCursorId(rows[index]?.id ?? null)
-  const needAttention = sections[0]?.rows.length ?? 0
-
-  const wanted = useStore(routineFocus)
-  useEffect(() => {
-    if (wanted === null || !reply) return
-    if (reply.automations.some((routine) => routine.id === wanted)) setCursorId(wanted)
+  const pick = (id: string | null) => {
     routineFocus.set(null)
-  }, [wanted, reply])
-
+    setCursorId(id)
+  }
+  const setCursor = (index: number) => pick(rows[index]?.id ?? null)
+  const needAttention = sections[0]?.rows.length ?? 0
   const selectedRuns = useRoutineRuns(c, selected ? [selected.id] : [], tick)
   const [sheet, setSheet] = useState(false)
   const runs = selected ? (selectedRuns[selected.id] ?? []) : []
@@ -128,6 +126,16 @@ export function RoutinesView({ model }: { model: AppModel }) {
   const list = useRef<HTMLDivElement>(null)
   const [reveal, setReveal] = useState(0)
   const revealed = useRef(0)
+  useEffect(() => {
+    if (!wanted) return
+    setModeFilter("all")
+  }, [wanted])
+  const linked = selected?.id === wanted ? wanted : null
+  useEffect(() => {
+    if (!linked) return
+    setSheet(phone)
+    setReveal((n) => n + 1)
+  }, [linked, phone])
   useEffect(() => {
     const panel = detail.current
     const tapped = reveal !== revealed.current
@@ -328,13 +336,15 @@ export function RoutinesView({ model }: { model: AppModel }) {
           repo,
           listed.flatMap((r) => r.repo ?? []),
         )
+  const targetTitle = selected?.target ? titleOf(selected.target.taskId) : undefined
   const detailProps = selected && {
     routine: selected,
     runs: runs,
     busy: busy === selected.id,
     project: repoName(selected.repo),
     engine: engineOf(selected)?.full ?? null,
-    targetTitle: selected.target ? titleOf(selected.target.taskId) : undefined,
+    targetTitle,
+    recovery: linked && <RoutineRecovery routine={selected} last={runs[0]} targetTitle={targetTitle} />,
     now: now,
     when: when,
     openRun: openRun,
@@ -357,13 +367,20 @@ export function RoutinesView({ model }: { model: AppModel }) {
         { value: "schedule" as const, label: t("pages.routinesFilterSchedule") },
         { value: "event" as const, label: t("pages.routinesFilterEvent") },
       ]}
-      onPick={setModeFilter}
+      onPick={(filter) => {
+        if (wanted) {
+          pick(wanted)
+          setSheet(false)
+        }
+        setModeFilter(filter)
+      }}
     />
   )
   const body = (
     <>
       <PendingStarts client={c} tick={tick} reload={reload} />
 
+      {wanted && reply && !selected && <output className="text-warning">{t("pages.routineUnavailable")}</output>}
       {reply === null ? (
         <p className="text-muted">{common.loading}</p>
       ) : listed.length === 0 ? (
@@ -381,7 +398,7 @@ export function RoutinesView({ model }: { model: AppModel }) {
             line2={(routine) => `${triggerSub(routine)} · ${timingLabel(routine)}`}
             engine={(routine) => engineOf(routine)?.short}
             onPick={(routine) => {
-              setCursorId(routine.id)
+              pick(routine.id)
               setSheet(true)
             }}
           />
@@ -428,7 +445,15 @@ export function RoutinesView({ model }: { model: AppModel }) {
         primary={{ label: t("pages.newRoutine"), onClick: () => void createRoutine() }}
       >
         {body}
-        {sheet && !dialogOpen && detailProps && <RoutineSheet {...detailProps} onClose={() => setSheet(false)} />}
+        {sheet && !dialogOpen && detailProps && (
+          <RoutineSheet
+            {...detailProps}
+            onClose={() => {
+              pick(detailProps.routine.id)
+              setSheet(false)
+            }}
+          />
+        )}
       </PhonePage>
     )
   return (

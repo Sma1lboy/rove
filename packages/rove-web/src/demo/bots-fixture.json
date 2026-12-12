@@ -1,4 +1,13 @@
 {
+  "failedRun": {
+    "id": "issues-7",
+    "automationId": "r-b2",
+    "runNumber": 7,
+    "trigger": "scheduled",
+    "at": { "$ago_min": 8 },
+    "status": "dispatch_failed",
+    "error": "Engine unavailable while checking issues."
+  },
   "tasks": [
     {
       "id": "B-ALFRED",
@@ -502,7 +511,7 @@
       "id": "r-b2",
       "name": "Sweep new GitHub issues",
       "repo": "/Users/demo/.rove/bots/alfred",
-      "prompt": "",
+      "prompt": "Review new issues and flag urgent reports.",
       "schedule": "*/30 * * * *",
       "enabled": true,
       "nextRunAt": {
@@ -1463,7 +1472,7 @@
             "id": "r-b2",
             "name": "Sweep new GitHub issues",
             "repo": "/Users/demo/.rove/bots/alfred",
-            "prompt": "",
+            "prompt": "Review new issues and flag urgent reports.",
             "schedule": "*/30 * * * *",
             "enabled": true,
             "nextRunAt": {

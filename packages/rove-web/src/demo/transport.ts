@@ -46,6 +46,17 @@ if (new URLSearchParams(globalThis.location?.search).has("bots")) {
   Object.assign(ops, extra.ops)
 }
 
+const byTask = ops["bots.routines"]
+if (isObj(byTask)) {
+  const failure = bots.failedRun
+  for (const reply of [byTask["B-ALFRED"], ops["routine.list"]]) {
+    if (isObj(reply)) {
+      const statuses = isObj(reply.lastRunStatus) ? reply.lastRunStatus : {}
+      reply.lastRunStatus = { ...statuses, [failure.automationId]: failure.status }
+    }
+  }
+}
+
 function base64(text: string): string {
   return btoa(String.fromCharCode(...new TextEncoder().encode(text)))
 }
@@ -80,6 +91,9 @@ export function answer(op: string, args: Obj = {}, now = Date.now()): Json {
   if (op === "connectors.chatUpdate" && "botTaskId" in args && isObj(chat) && Array.isArray(chat.connectors)) {
     for (const row of chat.connectors) if (isObj(row) && row.id === args.id) row.botTaskId = args.botTaskId ?? null
     return {}
+  }
+  if (op === "routine.runs" && args.id === bots.failedRun.automationId && ops["bots.routines"]) {
+    return resolve({ runs: [bots.failedRun] }, now)
   }
   let entry: Json = ops[op] ?? {}
   if (isObj(entry) && typeof entry.$same_as === "string") entry = ops[entry.$same_as] ?? {}

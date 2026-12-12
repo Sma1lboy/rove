@@ -15,6 +15,7 @@ import { t, useLocale } from "./i18n/index.ts"
 import { openConnectors } from "./layout.ts"
 import type { AppModel } from "./model.ts"
 import { useReload } from "./pages-kit.ts"
+import { RoutineAlert } from "./routine-alert.tsx"
 import { type RoutinesReply, routineNeedsYou } from "./routines-data.ts"
 import { isRoveApiCommand, liveToolBrief } from "./rove-api-brief.ts"
 import { createStore, useStore } from "./store.ts"
@@ -149,6 +150,8 @@ export function BotPanel({ model, task }: { model: AppModel; task: TaskRow }) {
     if (status === "dispatch_failed") return t("bots.dispatchFailed")
     return t("bots.unavailable")
   }
+  const failures = next.filter((r) => r.tag !== BOT_ROUTINE_TAG && routineNeedsYou(routines, r.id))
+  const attentionCount = needsCount + failures.length
   const setRoutine = (id: string, enabled: boolean): void => {
     setFlipped((old) => ({ ...old, [id]: enabled }))
     model.client.request("routine.setEnabled" as never, { id, enabled }).then(reload, (err) => {
@@ -268,8 +271,11 @@ export function BotPanel({ model, task }: { model: AppModel; task: TaskRow }) {
           )}
         </div>
       </header>
-      {needsCount > 0 && (
-        <BotSection title={t("bots.needsYou")} trailing={<span className={BOT_COUNT}>{needsCount}</span>}>
+      {attentionCount > 0 && (
+        <BotSection title={t("bots.needsYou")} trailing={<span className={BOT_COUNT}>{attentionCount}</span>}>
+          {failures.map((routine) => (
+            <RoutineAlert key={routine.id} routine={routine} issue={lastIssue(routine.id)} />
+          ))}
           <GateAsks model={model} gates={gates} />
           {needs.map((row) => (
             <BotWorkerRow key={row.id} row={row} live={liveAll} onSelect={() => model.select(row.id)} />
