@@ -32,9 +32,9 @@ test("a deferred card reply stays on its original tab and rejects unconfirmed de
         </CardHostFor>,
       )
     }
-    expect(hosts[2]).toBeNull()
     await expect(hosts[0]?.send("declined")).rejects.toThrow("not confirmed")
-    expect(targets).toEqual(["tab-2"])
+    await expect(hosts[2]?.send("hello")).rejects.toThrow("not confirmed")
+    expect(targets).toEqual(["tab-2", "tab-1"])
     expect(outbox.get()["BOT/tab-2"]?.[0]?.failed).toBeTruthy()
   } finally {
     outbox.set(before)

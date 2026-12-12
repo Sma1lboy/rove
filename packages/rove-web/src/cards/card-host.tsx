@@ -1,7 +1,7 @@
 import type { DraftVia } from "@sma1lboy/rove-core/cards/cards.ts"
 import { type ReactNode, createContext, useContext, useEffect, useMemo, useState } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
-import { botFaces, isBot } from "../bots.ts"
+import { botFaces, botTab, isBot } from "../bots.ts"
 import type { Probe } from "../connectors-github.ts"
 import type { AppModel } from "../model.ts"
 import { deliver } from "../outbox.tsx"
@@ -51,10 +51,10 @@ export function CardHostFor({
   }, [bot, model, task.id])
   const host = useMemo<CardHost | null>(
     () =>
-      bot && tabId
+      bot
         ? {
             send: async (text) => {
-              const result = await deliver(model, task.id, tabId, text, false)
+              const result = await deliver(model, task.id, tabId ?? botTab([]), text, false)
               if (!result.delivered && !result.queued && !result.followUp) throw new Error(result.reason)
             },
             connected: (via) => on.includes(via) && !off?.includes(via),
