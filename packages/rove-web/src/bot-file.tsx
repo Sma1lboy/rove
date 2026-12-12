@@ -19,6 +19,7 @@ import {
   BOT_LINE_LEAD,
 } from "./ui/bot.ts"
 import { Button } from "./ui/button.tsx"
+import { FileSizeHint, overLimitMessage, useFileBudget } from "./ui/byte-budget.tsx"
 import { Chevron } from "./ui/chevron.tsx"
 import { Fold, Swap } from "./ui/motion.tsx"
 
@@ -52,9 +53,11 @@ export function BotFile(props: { model: AppModel; taskId: string; name: string; 
     el.setSelectionRange(el.value.length, el.value.length)
   }, [editing])
   const text = saved ?? props.text
+  const remaining = useFileBudget(draft)
   const during = async (work: () => Promise<void>) => {
     setBusy(true)
     try {
+      if (remaining < 0) return toast(overLimitMessage(remaining), "error")
       await work()
     } catch (err) {
       toast(err instanceof Error ? err.message : String(err), "error")
@@ -170,6 +173,7 @@ export function BotFile(props: { model: AppModel; taskId: string; name: string; 
               </>
             )}
           </Fold>
+          <FileSizeHint remaining={remaining} field={field} />
           <div className={BOT_FILE_ACTIONS}>
             <Button disabled={busy} onClick={() => setDraft(null)}>
               {t("dialog.cancel")}

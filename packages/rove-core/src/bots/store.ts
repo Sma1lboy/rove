@@ -6,6 +6,7 @@ import { resolveDaemonHomeDir } from "@sma1lboy/rove-daemon/daemon/paths"
 import { CARDS, CARD_KINDS } from "../cards/cards.ts"
 import { copyBundledSkill } from "../lib/skill-install.ts"
 import { CHAT_CARDS_SKILL, chatCardsSkill } from "./chat-cards-skill.ts"
+import { BOT_FILE_LIMIT } from "./file-limit.ts"
 import { MAKE_BOT_SKILL, makeBotSkill } from "./make-bot-skill.ts"
 
 export const BOT_CONNECTOR = "bot"
@@ -79,7 +80,6 @@ export interface BotMaker {
 
 const RECORD = "bot.json"
 const ID = /^[a-z0-9][a-z0-9_-]{0,31}$/
-const FILE_LIMIT = 256 * 1024
 const AVATAR_LIMIT = 512 * 1024
 const AVATAR_TYPES = { svg: "image/svg+xml", webp: "image/webp", png: "image/png", gif: "image/gif", jpg: "image/jpeg" }
 
@@ -462,7 +462,7 @@ export function readBotFile(id: string, file: string, homeDir?: string): string 
 }
 
 export function writeBotFile(id: string, file: string, text: string, homeDir?: string): void {
-  if (Buffer.byteLength(text) > FILE_LIMIT) throw new Error(`${file} is over ${FILE_LIMIT / 1024} KB`)
+  if (Buffer.byteLength(text) > BOT_FILE_LIMIT) throw new Error(`${file} is over ${BOT_FILE_LIMIT / 1024} KB`)
   const path = botFilePath(id, file, homeDir)
   const tmp = `${path}.${process.pid}.tmp`
   writeFileSync(tmp, text, { mode: 0o600 })
