@@ -44,6 +44,7 @@ const SCENES: readonly Scene[] = [
   { name: "fork-composer", steps: ["menu:Verify refund webhook signatures", "Fork into a new worktree"] },
   { name: "run-again", steps: ["menu:Verify refund webhook signatures", "Run again"] },
   { name: "retry-edited", steps: ["menu:Verify refund webhook signatures", "More", "Retry with edited prompt…"] },
+  { name: "resume-handoff", steps: ["menu:Verify refund webhook signatures", "Continue in another engine…"] },
   { name: "handoff", steps: ["menu:Fix flaky refund webhook test", "Continue in another engine…"] },
   { name: "session-setup", steps: ["Prepare payment retries"] },
   { name: "session-terminal", steps: ["Add pagination to invoices"] },
@@ -171,6 +172,12 @@ async function run({ size, scheme, scene }: (typeof jobs)[number]): Promise<void
         await page.getByText("payments-api", { exact: true }).first().click({ button: "right", timeout: STEP_MS })
       }
       for (const step of steps) await click(page, step)
+      if (scene.name === "resume-handoff") {
+        await page.locator("form textarea[data-field=message]").waitFor({timeout:STEP_MS})
+        if (size <= 390) await page.locator("main:visible button:visible").first().click({timeout:STEP_MS})
+        else await click(page, "Add pagination to invoices")
+        await page.getByText("Resume handoff",{exact:true}).waitFor({timeout:STEP_MS})
+      }
       if (scene.name === "handoff") {
         const draft = page.locator("form textarea[data-field=message]")
         await draft.waitFor({ timeout: STEP_MS })

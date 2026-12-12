@@ -53,7 +53,7 @@ import { SessionAction } from "./session-action.tsx"
 import { useReturnField } from "./soft-return.ts"
 
 import { rememberPreferredEngine, useEngineChoice } from "./task-dialogs.tsx"
-import { type NewSessionStart, newSession, startNewTask, startNewUngrouped, toast } from "./ui.ts"
+import { type NewSessionStart, finishAction, newSession, startNewTask, startNewUngrouped, toast } from "./ui.ts"
 import * as C from "./ui/composer.ts"
 import { useGrow, useKeyboardScroll } from "./ui/grow.ts"
 import { FIELD } from "./ui/link-badge.ts"
@@ -177,7 +177,7 @@ export function StartComposer({ model, seed }: { model: AppModel; seed: NewSessi
   const finish = (created?: string, compared?: string, at?: Date) => {
     if (!sh.on && !(remote && engineThere) && picks.ids.length <= 1) rememberPreferredEngine(model, engineId)
     if (at) toast(t("newSession.laterSet", { time: formatStartsAt(at) }))
-    if (seed.retryOf && newSession.get() !== seed) return
+    if (seed.retryOf && !finishAction(seed)) return
     if (!seed.retryOf) keepDraft("")
     if (!remote) clear()
     newSession.set(null)

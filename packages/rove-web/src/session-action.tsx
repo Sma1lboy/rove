@@ -2,7 +2,7 @@ import { IconArrowRight, IconArrowsExchange, IconGitFork, IconPencil, IconPlayer
 import { useEffect } from "react"
 import { t } from "./i18n/index.ts"
 import { tc } from "./tui-copy.ts"
-import { type NewSessionStart, dialog, menu, newSession, temporarySession } from "./ui.ts"
+import { type NewSessionStart, dialog, discardAction, menu, newSession, temporarySession } from "./ui.ts"
 import { Button } from "./ui/button.tsx"
 
 export function actionTitle(seed: NewSessionStart) {
@@ -22,7 +22,7 @@ export function useCancelAction(seed: NewSessionStart) {
       if (dialog.get() || menu.get() || document.querySelector('[role="menu"],dialog[open]')) return
       if (newSession.get() !== seed) return
       e.preventDefault()
-      newSession.set(null)
+      discardAction()
     }
     window.addEventListener("keydown", cancel)
     return () => window.removeEventListener("keydown", cancel)
@@ -31,7 +31,7 @@ export function useCancelAction(seed: NewSessionStart) {
 
 export function CancelAction() {
   return (
-    <Button variant="action" className="ml-auto" onClick={() => newSession.set(null)}>
+    <Button variant="action" className="ml-auto" onClick={discardAction}>
       {t("dialog.cancel")}
     </Button>
   )
@@ -78,7 +78,7 @@ export function SessionAction({
           </span>
         </div>
         {seed.retryOf && (
-          <Button variant="link" className="ml-auto" onClick={() => newSession.set(null)}>
+          <Button variant="link" className="ml-auto" onClick={discardAction}>
             {t("dialog.cancel")}
           </Button>
         )}

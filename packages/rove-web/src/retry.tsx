@@ -5,9 +5,11 @@ import { t } from "./i18n/index.ts"
 import type { AppModel } from "./model.ts"
 import { type RetryBrief, retrySeed } from "./retry-seed.ts"
 import { tc } from "./tui-copy.ts"
-import { dialog, newSession, openNewSessionFrom, toast } from "./ui.ts"
+import { actionDrafts, dialog, newSession, openNewSessionFrom, toast } from "./ui.ts"
 
 export async function openRetry(model: AppModel, task: TaskRow): Promise<void> {
+  const saved = actionDrafts.get().find((seed) => seed.retryOf?.id === task.id)
+  if (saved) return openNewSessionFrom(saved)
   openNewSessionFrom({ loadingRetry: task.id })
   const loading = newSession.get()
   try {

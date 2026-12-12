@@ -10,7 +10,7 @@ import { modelChoices } from "./new-session.ts"
 import { CancelAction, SessionAction, actionTitle, useCancelAction } from "./session-action.tsx"
 import { useStore } from "./store.ts"
 import { openTab, useEngineChoice } from "./task-dialogs.tsx"
-import { type HandoffSource, type NewSessionStart, newSession, temporarySession } from "./ui.ts"
+import { type HandoffSource, type NewSessionStart, finishAction, newSession, temporarySession } from "./ui.ts"
 import { Button } from "./ui/button.tsx"
 import * as C from "./ui/composer.ts"
 import { useGrow, useKeyboardScroll } from "./ui/grow.ts"
@@ -110,7 +110,7 @@ export function HandoffComposer({
         ...(!replace && modelId ? { model: modelId } : {}),
         ...(replace ? { replaceTab: tabId } : {}),
       })
-      if (newSession.get() === seed) newSession.set(null)
+      finishAction(seed)
     } catch {
       setError(t("newChat.sendFailed"))
     } finally {

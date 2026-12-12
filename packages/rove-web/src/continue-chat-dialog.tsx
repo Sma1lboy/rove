@@ -15,7 +15,7 @@ import { useStore } from "./store.ts"
 import { cycleStop } from "./tab-stops.ts"
 import { useEngineChoice } from "./task-dialogs.tsx"
 import { tc } from "./tui-copy.ts"
-import { type NewSessionStart, newSession, toast } from "./ui.ts"
+import { type NewSessionStart, finishAction, newSession, toast } from "./ui.ts"
 import { Button } from "./ui/button.tsx"
 import * as C from "./ui/composer.ts"
 import { FIELD_LABEL } from "./ui/form.ts"
@@ -60,15 +60,14 @@ export function ForkComposer({ model, taskId, seed }: SourceProps) {
           ...(base === task.branch ? { forkFrom: taskId } : {}),
         })
       } catch (err) {
-        if (newSession.get() !== seed) return
         const round = partialRoundId(err)
         if (!round) throw err
+        if (!finishAction(seed)) return
         toast(err instanceof Error ? err.message : String(err), "error")
         openCompare(round)
         return
       }
-      if (newSession.get() !== seed) return
-      newSession.set(null)
+      if (!finishAction(seed)) return
       if (res.forkRefused) toast(t("taskops.forkLeftBehind", { reason: res.forkRefused }))
       const created = res.taskIds[0]
       if (res.groupId) openCompare(res.groupId)
@@ -202,8 +201,7 @@ export function RunAgainComposer({ model, taskId, seed }: SourceProps) {
         ...(brief.engine ? { engine: brief.engine } : {}),
         ...(brief.baseRef ? { baseBranch: brief.baseRef } : {}),
       })
-      if (newSession.get() !== seed) return
-      newSession.set(null)
+      if (!finishAction(seed)) return
       if (res.taskIds[0]) model.selectWhenListed(res.taskIds[0])
     })
   return (

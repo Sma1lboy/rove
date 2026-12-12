@@ -1,4 +1,4 @@
-import { type CSSProperties, type ReactNode, Suspense, useContext, useEffect } from "react"
+import { Activity, type CSSProperties, type ReactNode, Suspense, useContext, useEffect } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
 import { AttemptsStrip } from "./attempts-strip.tsx"
 import { PhoneBotButton } from "./bot-phone.tsx"
@@ -34,7 +34,18 @@ import { ThemeSlot } from "./theme-package/declarative.tsx"
 import { packageView } from "./theme-package/package-view.ts"
 import { PhoneSlot, ShellData, usePackageDraws } from "./theme-package/phone-slots.tsx"
 import { themePackageStore, useActiveThemePackage } from "./theme-package/runtime.ts"
-import { type NewSessionStart, launchFocus, newSession, openNewSessionFor, page, settingsAt, toast } from "./ui.ts"
+import {
+  type NewSessionStart,
+  actionDrafts,
+  actionKey,
+  launchFocus,
+  newSession,
+  openNewSessionFor,
+  page,
+  settingsAt,
+  sourceId,
+  toast,
+} from "./ui.ts"
 import { Button } from "./ui/button.tsx"
 import { DitherWave } from "./ui/dither-wave.tsx"
 import {
@@ -51,7 +62,37 @@ import { WelcomePane } from "./welcome-view.tsx"
 
 const NO_FOLDER: NewSessionStart = { ungrouped: true }
 
-export function Workspace({ model, narrow }: { model: AppModel; narrow: boolean }) {
+type WorkspaceProps = { model: AppModel; narrow: boolean }
+
+function ComposerPane({ model, narrow, seed }: WorkspaceProps & { seed: NewSessionStart }) {
+  return (
+    <main data-tp-region="workspace" className={`${WORKSPACE} ${WORKSPACE_FRAME}`}>
+      {narrow && <PhoneSlot slot="phone.sessionHeader" fallback={<NarrowBackBar client={model.client} />} />}
+      <div className={PANE}>
+        <Suspense fallback={null}>
+          <NewSessionView key={composerKey(seed)} model={model} seed={seed} />
+        </Suspense>
+      </div>
+    </main>
+  )
+}
+
+export function Workspace(props: WorkspaceProps) {
+  const drafts = useStore(actionDrafts)
+  const active = useStore(newSession)
+  return (
+    <>
+      <CurrentWorkspace {...props} />
+      {drafts.map((seed) => (
+        <Activity key={actionKey(seed)} mode={active === seed ? "visible" : "hidden"}>
+          <ComposerPane {...props} seed={seed} />
+        </Activity>
+      ))}
+    </>
+  )
+}
+
+function CurrentWorkspace({ model, narrow }: WorkspaceProps) {
   const selection = useStore(model.selection)
   const allTabs = useStore(model.tabs)
   const payload = useStore(model.tasks)
@@ -166,18 +207,7 @@ export function Workspace({ model, narrow }: { model: AppModel; narrow: boolean 
   }
   const blank = !narrow && !task && !remoteTask && !!payload && payload.tasks.length + remote.length > 0
   const seed = composing ?? (blank ? NO_FOLDER : null)
-  if (seed) {
-    return (
-      <main key="compose" data-tp-region="workspace" className={`${WORKSPACE} ${WORKSPACE_FRAME}`}>
-        {narrow && <PhoneSlot slot="phone.sessionHeader" fallback={<NarrowBackBar client={model.client} />} />}
-        <div className={PANE}>
-          <Suspense fallback={null}>
-            <NewSessionView key={composerKey(seed)} model={model} seed={seed} />
-          </Suspense>
-        </div>
-      </main>
-    )
-  }
+  if (seed) return sourceId(seed) ? null : <ComposerPane model={model} narrow={narrow} seed={seed} />
   if (task?.archived) {
     return (
       <main key="archived" data-tp-region="workspace" className={`${WORKSPACE} ${WORKSPACE_FRAME}`}>

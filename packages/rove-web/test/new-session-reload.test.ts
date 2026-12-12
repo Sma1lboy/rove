@@ -60,7 +60,7 @@ test("the global New task opens on No folder; a project's + opens in that projec
 })
 
 test("leaving an action discards its restore point without replacing the ordinary draft", async () => {
-  const { openNewSessionFrom, newSession, page } = await import("../src/ui.ts")
+  const { openNewSessionFrom, newSession, page, actionDrafts, discardAction } = await import("../src/ui.ts")
   const { keepDraft, promptDraft } = await import("../src/new-session-draft.ts")
   keepDraft("ordinary draft")
   for (const start of [
@@ -71,9 +71,15 @@ test("leaving an action discards its restore point without replacing the ordinar
   ]) {
     openNewSessionFrom(start)
     expect(kept.has("rove.web.newSession")).toBe(false)
+    const original = newSession.get()
     page.set("sessions")
     page.set(null)
     expect(newSession.get()).toBeNull()
+    expect(actionDrafts.get()).toContain(original)
+    openNewSessionFrom(start)
+    expect(newSession.get()).toBe(original)
+    discardAction()
+    expect(actionDrafts.get()).not.toContain(original)
     expect(promptDraft()).toBe("ordinary draft")
   }
   keepDraft("")

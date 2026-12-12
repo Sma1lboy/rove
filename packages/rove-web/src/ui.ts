@@ -185,8 +185,31 @@ export interface NewSessionStart {
   readonly retryOf?: { readonly id: string; readonly label: string }
 }
 
+export function sourceId(seed: NewSessionStart) {
+  return seed.handoff?.taskId ?? seed.forkOf ?? seed.runAgain ?? seed.retryOf?.id
+}
+
 export function temporarySession(start: NewSessionStart | null) {
-  return !!(start?.handoff || start?.forkOf || start?.runAgain || start?.retryOf || start?.loadingRetry)
+  return !!(start && (start.loadingRetry || sourceId(start)))
+}
+
+export const actionDrafts = createStore<readonly NewSessionStart[]>([])
+
+export function actionKey(seed: NewSessionStart) {
+  return JSON.stringify([seed.handoff?.taskId, seed.handoff?.tabId, seed.forkOf, seed.runAgain, seed.retryOf?.id])
+}
+
+export function finishAction(seed: NewSessionStart) {
+  const active = newSession.get() === seed
+  if (active) newSession.set(null)
+  const all = actionDrafts.get()
+  if (all.includes(seed)) actionDrafts.set(all.filter((s) => s !== seed))
+  return active
+}
+
+export function discardAction() {
+  const seed = newSession.get()
+  if (seed) finishAction(seed)
 }
 
 export function dismissSessionAction() {
@@ -255,7 +278,18 @@ export function openNewSessionFrom(seed: NewSessionStart): void {
   page.set(null)
   launchFocus.set(null)
   dialog.set(null)
-  newSession.set({ ...seed, sky: nextSky() })
+  if (sourceId(seed)) {
+    const drafts = actionDrafts.get()
+    const existing = drafts.find((item) => actionKey(item) === actionKey(seed))
+    if (existing) {
+      actionDrafts.set([existing, ...drafts.filter((item) => item !== existing)])
+      newSession.set(existing)
+      return
+    }
+    const next = { ...seed, sky: nextSky() }
+    actionDrafts.set([next, ...drafts])
+    newSession.set(next)
+  } else newSession.set({ ...seed, sky: nextSky() })
 }
 
 export function openNewSessionFromLink(): void {
