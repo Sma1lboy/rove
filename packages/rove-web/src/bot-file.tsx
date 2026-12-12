@@ -22,15 +22,20 @@ import { Button } from "./ui/button.tsx"
 import { Chevron } from "./ui/chevron.tsx"
 import { Fold, Swap } from "./ui/motion.tsx"
 
-export function BotFile(props: {
+interface FileTarget {
   model: AppModel
   taskId: string
   tabId?: string
   name: string
-  text: string
   busy: boolean
-}) {
-  const { model, taskId, name, tabId = botTab([]) } = props
+}
+
+export function askBotFile({ model, taskId, name, tabId = botTab([]), busy }: FileTarget, what: string) {
+  return deliver(model, taskId, tabId, t("bots.fileAskPrompt", { name, what }), busy)
+}
+
+export function BotFile(props: FileTarget & { text: string }) {
+  const { model, taskId, name } = props
   const [saved, setSaved] = useState<string | null>(null)
   const [draft, setDraft] = useState<string | null>(null)
   const [base, setBase] = useState("")
@@ -47,7 +52,7 @@ export function BotFile(props: {
     const what = ask?.trim()
     if (!what) return
     setAsk(null)
-    void deliver(model, taskId, tabId, t("bots.fileAskPrompt", { name, what }), props.busy).catch(() => {})
+    void askBotFile(props, what).catch(() => {})
   }
   const [busy, setBusy] = useState(false)
   const field = useRef<HTMLTextAreaElement>(null)

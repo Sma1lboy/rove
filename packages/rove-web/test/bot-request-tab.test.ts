@@ -1,50 +1,52 @@
 import { afterEach, expect, test } from "bun:test"
-import { BridgeRequestError } from "../src/bridge.ts"
+import { askBotFile } from "../src/bot-file.tsx"
 import { liveKey } from "../src/headless-live.ts"
 import type { AppModel } from "../src/model.ts"
-import { deliver, outbox } from "../src/outbox.tsx"
+import { outbox } from "../src/outbox.tsx"
 import { createStore } from "../src/store.ts"
-import { engineTabId } from "../src/term-contract.ts"
-
-afterEach(() => outbox.set({}))
 
 const taskId = "alfred"
-const text = "Update your MEMORY.md: Keep the weekly brief short"
+const before = outbox.get()
+afterEach(() => outbox.set(before))
 
 function bot() {
-  const sent: (string | undefined)[] = []
+  const sent: unknown[] = []
   const model = {
     tasks: createStore({ tasks: [{ id: taskId, connector: "bot" }] }),
-    tabs: createStore({}),
+    tabs: createStore({
+      [taskId]: [
+        { id: "tab-1", kind: "engine" },
+        { id: "tab-2", kind: "engine" },
+      ],
+    }),
     client: {
-      async request(_op: string, args: { tabId?: string }) {
-        sent.push(args.tabId)
-        if (args.tabId) throw new BridgeRequestError("TAB_NOT_FOUND", "Tab closed")
-        return { delivered: true }
+      async request(op: string, args: unknown) {
+        sent.push({ op, args })
+        return { delivered: false, reason: "offline" }
       },
     },
   } as unknown as AppModel
   return { sent, model }
 }
 
-test("a closed secondary bot tab keeps its failed file request for retry without redirecting to the primary", async () => {
-  const { model, sent } = bot()
-  const tabs = [
-    { id: "tab-1", kind: "engine" },
-    { id: "tab-2", kind: "engine" },
-  ]
-  const tab = engineTabId(tabs, "tab-2") ?? "tab-1"
-  await expect(deliver(model, taskId, tab, text, false)).rejects.toThrow("Tab closed")
-  const [failed] = outbox.get()[liveKey(taskId, "tab-2")] ?? []
-  expect(failed.text).toBe(text)
-  expect(failed.failed).toBeTruthy()
-  await expect(deliver(model, taskId, tab, failed.text, false, { again: failed.id })).rejects.toThrow("Tab closed")
-  expect(sent).toEqual(["tab-2", "tab-2"])
-  expect(outbox.get()[liveKey(taskId, "tab-1")]).toBeUndefined()
-})
+test.each(["MEMORY.md", "SOUL.md"])(
+  "a failed request for %s is visible in the selected engine's outbox",
+  async (name) => {
+    const { model, sent } = bot()
+    const tabId = "tab-2"
+    await askBotFile({ model, taskId, tabId, name, busy: true }, "Use short replies")
+    expect(sent).toEqual([
+      { op: "tab.send", args: { taskId, tabId, prompt: expect.stringContaining(name), followUp: true } },
+    ])
+    const [failed] = outbox.get()[liveKey(taskId, tabId)] ?? []
+    expect(failed.text).toContain("Use short replies")
+    expect(failed.failed).toContain("offline")
+    expect(outbox.get()[liveKey(taskId, "tab-1")]).toBeUndefined()
+  },
+)
 
-test("a cold bot can still start when the default tab is not provisioned", async () => {
+test("a file request with no engine selection uses the normal bot startup tab", async () => {
   const { model, sent } = bot()
-  expect((await deliver(model, taskId, "tab-1", text, false)).delivered).toBe(true)
-  expect(sent).toEqual(["tab-1", undefined])
+  await askBotFile({ model, taskId, name: "MEMORY.md", busy: false }, "Send the brief weekly")
+  expect(sent).toEqual([{ op: "tab.send", args: { taskId, tabId: "tab-1", prompt: expect.any(String) } }])
 })

@@ -12,7 +12,6 @@ const key = liveKey(taskId, tabId)
 function fixture(request: (op: string, args: unknown) => Promise<unknown>, connector?: string) {
   const model = {
     tasks: createStore({ tasks: [{ id: taskId, connector, engine: { id: "claude" } }], gates: [] }),
-    tabs: createStore({ [taskId]: [{ id: tabId, kind: "engine" }] }),
     client: { request },
   } as unknown as AppModel
   const props = { model, taskId, tabId }
