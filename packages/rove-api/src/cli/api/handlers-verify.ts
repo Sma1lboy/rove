@@ -1,4 +1,5 @@
 import { execFile } from "node:child_process"
+import { setTimeout as delay } from "node:timers/promises"
 import { promisify } from "node:util"
 import { linkedWorktree } from "@sma1lboy/rove-core/machines/remote-workspace.ts"
 import {
@@ -9,14 +10,16 @@ import {
 } from "@sma1lboy/rove-core/verify/outcomes.ts"
 import { analyzeDiffRisk, parseNumstat } from "@sma1lboy/rove-core/verify/risk.ts"
 import { buildVerifierPrompt, formatRepairPrompt, rankTopFindings } from "@sma1lboy/rove-core/verify/rubric.ts"
-import { VERIFY_ENGINES, pickVerifierEngine, runVerifier } from "@sma1lboy/rove-core/verify/runner.ts"
+import { VERIFY_ENGINES, type VerifierRunResult, pickVerifierEngine } from "@sma1lboy/rove-core/verify/runner.ts"
 import type { VerifyEngineId, VerifyEvidencePacket, VerifyUsage } from "@sma1lboy/rove-core/verify/types.ts"
+import type { Delivery } from "@sma1lboy/rove-daemon/daemon/delivery-contracts"
 import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/protocol"
 import { type TaskRepoView, taskRepos } from "@sma1lboy/rove-daemon/task-tree"
 import { VerbArgs } from "./flags.ts"
 import { daemonOf } from "./handler-helpers.ts"
 import { send } from "./handlers-tasks.ts"
 import { remoteVerify } from "./remote-review.ts"
+import { visibleReview } from "./review-sessions.ts"
 import { ApiError, type VerbContext } from "./types.ts"
 import { SEND_VERB } from "./verb-send.ts"
 
@@ -120,7 +123,13 @@ export async function handleVerify(ctx: VerbContext): Promise<unknown> {
   return { taskId, ...(verdict ? { verdict } : {}), repos: results }
 }
 
-async function verifyRepo(ctx: VerbContext, session: SerializedTask, repo: TaskRepoView, baseRef: string) {
+async function verifyRepo(
+  ctx: VerbContext,
+  session: SerializedTask,
+  repo: TaskRepoView,
+  baseRef: string,
+  followup = false,
+): Promise<VerifyEvidencePacket | Record<string, unknown>> {
   const task = { ...session, ...repo }
   const writerVendor = task.vendor ?? "unknown"
   const head = (await gitIn(task.worktreePath, ["status", "--porcelain"])).trim()
@@ -129,9 +138,9 @@ async function verifyRepo(ctx: VerbContext, session: SerializedTask, repo: TaskR
   const { numstat, stat, diff } = await collectWorktreeDiff(task.worktreePath, baseRef)
   const risk = analyzeDiffRisk(diff, parseNumstat(numstat))
   const riskOnly = ctx.args.bool("risk-only") === true
-  const ifRisky = ctx.args.bool("if-risky") === true
+  const ifRisky = !followup && ctx.args.bool("if-risky") === true
   const dryRun = ctx.args.bool("dry-run") === true
-  const repair = ctx.args.bool("repair") === true
+  const repair = !followup && ctx.args.bool("repair") === true
   const allowSameEngine = ctx.args.bool("allow-same-engine") === true
   const requestedEngine = parseRequestedEngine(ctx.args.str("engine"))
   const model = ctx.args.str("model")
@@ -225,18 +234,30 @@ async function verifyRepo(ctx: VerbContext, session: SerializedTask, repo: TaskR
       verifierModel: model ?? null,
       risk,
       promptChars: prompt.length,
+      reviewerCount: !ifRisky || risk.level === "L2" ? 3 : 1,
     }
   }
 
-  let runRes: Awaited<ReturnType<typeof runVerifier>>
+  let runRes: VerifierRunResult
   try {
-    runRes = await runVerifier({
-      engine: picked.engine,
-      model,
-      cwd: task.worktreePath,
-      prompt,
-      timeoutMs: timeoutSec * 1000,
-    })
+    const previous =
+      head && readOutcomes({ repo: task.repo, taskId: task.id, limit: 0 }).findLast((row) => row.sessions?.length)
+    runRes = await visibleReview(
+      {
+        client: daemonOf(ctx),
+        parent: session.id,
+        head: head ?? "working tree",
+        level: ifRisky ? risk.level : "L2",
+        followup: followup || !!(previous && previous.head !== head),
+      },
+      {
+        engine: picked.engine,
+        model,
+        cwd: task.worktreePath,
+        prompt,
+        timeoutMs: timeoutSec * 1000,
+      },
+    )
   } catch (err) {
     throw new ApiError(err instanceof Error ? err.message : String(err), "VERIFIER_FAILED")
   }
@@ -259,8 +280,17 @@ async function verifyRepo(ctx: VerbContext, session: SerializedTask, repo: TaskR
     liveChecksNeeded,
     elapsedMs: runRes.elapsedMs,
     usage: runRes.usage,
+    sessions: runRes.sessions,
+    decisions: runRes.decisions,
+    candidates: runRes.candidates,
   }
 
+  if (
+    head &&
+    ((await gitIn(task.worktreePath, ["rev-parse", "HEAD"])).trim() !== head ||
+      (await gitIn(task.worktreePath, ["status", "--porcelain"])).trim())
+  )
+    throw new ApiError("Branch changed during review. Retry verify.", "VERIFY_STALE", { sessions: packet.sessions })
   if (repair && packet.verdict === "BLOCK" && topFindings.length > 0) {
     const repairPrompt = session.extraRepos?.length
       ? `Repository: ${repo.name} (${repo.worktreePath})\n${formatRepairPrompt(packet)}`
@@ -270,7 +300,30 @@ async function verifyRepo(ctx: VerbContext, session: SerializedTask, repo: TaskR
 
   const record = createOutcomeRecord(packet, task.repo)
   appendOutcome({ ...record, head })
-  return { ...packet, outcomeId: record.id }
+  const result = { ...packet, outcomeId: record.id }
+  if (
+    !packet.repairDeliveryId ||
+    session.extraRepos?.length ||
+    session.id === process.env.ROVE_TASK_ID ||
+    ctx.caller.forwarded
+  )
+    return result
+  const deadline = Date.now() + timeoutSec * 1000
+  while (Date.now() < deadline) {
+    const { deliveries } = await daemonOf(ctx).request<{ deliveries: Delivery[] }>("delivery.list", {
+      taskId: session.id,
+    })
+    const delivery = deliveries.find((d) => d.id === packet.repairDeliveryId)
+    if (delivery?.status === "reported" && delivery.report?.outcome === "done") {
+      const next = (await gitIn(task.worktreePath, ["rev-parse", "HEAD"])).trim()
+      if (head === next || (await gitIn(task.worktreePath, ["status", "--porcelain"])).trim())
+        return { ...result, repairStatus: "no_clean_revision" }
+      return { ...result, repairStatus: "reported", reReview: await verifyRepo(ctx, session, repo, baseRef, true) }
+    }
+    if (delivery?.status !== "awaiting") return { ...result, repairStatus: delivery?.status ?? "unavailable" }
+    await delay(Math.min(1500, Math.max(0, deadline - Date.now())))
+  }
+  return { ...result, repairStatus: "pending" }
 }
 
 async function requestRepair(ctx: VerbContext, packet: VerifyEvidencePacket, repairPrompt: string) {

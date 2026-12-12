@@ -18,3 +18,8 @@ is sent. Local tests, the PR's hosted unit-gate and human judgment still apply.
 Use `rove api outcomes` to inspect the local record by its printed ID.
 
 The same step refreshes the previous 20 PRs via the GitHub CLI, with a 15-second timeout. A network failure leaves the local review available.
+
+In a checkout with one matching Rove owner, the review runs in visible
+child sessions, with a fresh validator for candidate findings. Each session
+can consume model quota. A standalone checkout retains the single CLI review.
+Ambiguous ownership is reported rather than attaching to a guessed session.

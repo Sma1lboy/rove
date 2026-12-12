@@ -1,3 +1,4 @@
+import type { ReviewDecision, ReviewSession } from "./review-result.ts"
 export type VerifyRiskLevel = "L0" | "L1" | "L2"
 
 export type VerifyVerdict = "PASS" | "WARN" | "BLOCK"
@@ -65,7 +66,13 @@ export interface VerifyUsage {
   readonly outputTokens: number
 }
 
-export interface VerifyEvidencePacket {
+export interface ReviewTrail {
+  readonly sessions?: readonly ReviewSession[]
+  readonly decisions?: readonly ReviewDecision[]
+  readonly candidates?: readonly VerifyFinding[]
+}
+
+export interface VerifyEvidencePacket extends ReviewTrail {
   readonly taskId: string
   readonly branch: string | null
   readonly baseRef: string
@@ -89,7 +96,7 @@ export interface VerifyEvidencePacket {
   readonly outcomeId?: string
 }
 
-export interface OutcomeRecord {
+export interface OutcomeRecord extends ReviewTrail {
   readonly head?: string
   readonly findings?: readonly VerifyFinding[]
   readonly feedback?: readonly ReviewFeedback[]
