@@ -94,11 +94,13 @@ rove bot install URL|PATH [--id ID] [--engine ENGINE] [--no-hello] [--json]
 rove bot list [--json]
 rove bot show ID [--json]
 rove bot open ID [--json]
+rove bot set ID --model MODEL [--json]
 rove bot pause ID | resume ID
 ```
 
 - `NAME` accepts any language. `ID` defaults to a lowercase ASCII slug of `NAME` (or `bot-<hex>` when `NAME` has no ASCII letters).
 - `open` prints the bot's task id and recreates the pinned session if it was deleted.
+- `set --model` runs the bot on that model from now on; when its conversation is running, the switch happens at once, without a restart.
 - `pause` marks the bot paused in `list`; messages you send directly still go through.
 - Agents and scripts can use `rove api bot-create` (`--name`, `--from`, `--template rove`, `--prompt`, `--soul-file`, `--hello`, `--no-hello`, `--engine`, `--model`, `--look`, `--gate`) and `rove api bots`.
 
