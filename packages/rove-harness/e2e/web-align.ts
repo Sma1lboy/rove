@@ -32,6 +32,7 @@ const SCENES: readonly Scene[] = [
   { name: "bot-panel-stopped", steps: ["Alfred", "Bot", "1 more stopped"] },
   { name: "panel-context", steps: ["Alfred", "Context"], phone: null },
   { name: "memory-append", steps: ["Alfred", "Bot", "Edit MEMORY.md"] },
+  { name: "memory-filter", steps: ["Alfred", "Bot", "Expand MEMORY.md"] },
   { name: "panel-files", steps: ["Alfred", "Files"], phone: null },
   {
     name: "panel-files-background",
