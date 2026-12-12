@@ -62,3 +62,9 @@ A BLOCK stops the merge with `VERIFY_BLOCKED` and includes repair delivery detai
 `verification`. Review the fixes and run the command again. PASS, WARN and low-risk
 or empty skips can proceed after a second check of both tips. This check does not lock Git.
 A verifier failure stops the merge. Plain land and dry runs never start a reviewer.
+
+Integration also recognizes workspace package imports when a package under
+`packages/` maps `./*` to `./src/*` in its committed package metadata.
+Listener warnings pair added global error, unhandled rejection, message error
+or Vite preload error handlers with a dynamic load in the same package.
+These line-based signals can miss multiline registrations and computed event names.

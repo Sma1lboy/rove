@@ -24,6 +24,10 @@ export interface BranchManifest {
   readonly exportedSymbols: readonly { file: string; symbol: string }[]
   readonly importedFiles: readonly string[]
   readonly packages: readonly string[]
+  readonly loadListeners: readonly string[]
+  readonly dynamicLoads: readonly string[]
+  readonly packageImports: readonly string[]
+  readonly packageNames: Record<string, string>
   readonly sideEffects: readonly string[]
 }
 
@@ -84,9 +88,13 @@ function stripExt(filePath: string): string {
 
 export function extractSymbolsAndImports(diffText: string): {
   exportedSymbols: { file: string; symbol: string }[]
+  loadListeners: string[]
+  packageImports: string[]
   importedFiles: string[]
 } {
   const exported: { file: string; symbol: string }[] = []
+  const packageImports = new Set<string>()
+  const loadListeners = new Set<string>()
   const imported = new Set<string>()
   const seenExports = new Set<string>()
   let current = ""
@@ -98,6 +106,12 @@ export function extractSymbolsAndImports(diffText: string): {
     }
     if (!current || !line.startsWith("+") || line.startsWith("+++")) continue
 
+    if (
+      /^\+\s*(?!\/\/|\/\*)[^/]*\b(?:window|document|globalThis)\.addEventListener\s*\(\s*["'](?:error|unhandledrejection|vite:preloadError|messageerror)["']/.test(
+        line,
+      )
+    )
+      loadListeners.add(current)
     const exp = EXPORT_RE.exec(line)
     if (exp?.[1]) {
       const key = `${current}::${exp[1]}`
@@ -111,10 +125,16 @@ export function extractSymbolsAndImports(diffText: string): {
     if (imp?.[1]) {
       const resolved = resolveRelativeImport(current, imp[1])
       if (resolved) imported.add(resolved)
+      else packageImports.add(imp[1])
     }
   }
 
-  return { exportedSymbols: exported, importedFiles: [...imported].sort() }
+  return {
+    loadListeners: [...loadListeners],
+    packageImports: [...packageImports],
+    exportedSymbols: exported,
+    importedFiles: [...imported].sort(),
+  }
 }
 
 export async function extractBranchManifest(
@@ -140,7 +160,22 @@ export async function extractBranchManifest(
 
   const entries = parseNumstat(numstat)
   const risk = analyzeDiffRisk(diffText, entries)
-  const { exportedSymbols, importedFiles } = extractSymbolsAndImports(diffText)
+  const { exportedSymbols, importedFiles, loadListeners, packageImports } = extractSymbolsAndImports(diffText)
+  const packageNames: Record<string, string> = {}
+  const roots = new Set(exportedSymbols.map((e) => e.file.match(/^packages\/[^/]+(?=\/src\/)/)?.[0]))
+  for (const root of roots) {
+    if (!root) continue
+    const raw = await git(cwd, ["show", `${headOid}:${root}/package.json`]).catch(() => null)
+    if (!raw) continue
+    let pkg: { name?: unknown; exports?: Record<string, unknown> }
+    try {
+      pkg = JSON.parse(raw)
+    } catch {
+      continue
+    }
+    if (typeof pkg?.name === "string" && pkg.exports?.["./*"] === "./src/*") packageNames[root] = pkg.name
+  }
+  const listeners = risk.signals.find((s) => s.code === "global_listener")?.files ?? []
 
   return {
     taskId: target.taskId,
@@ -151,8 +186,36 @@ export async function extractBranchManifest(
     exportedSymbols,
     importedFiles,
     packages: [...risk.packagesTouched],
+    loadListeners: loadListeners.filter((file) => listeners.includes(file)),
+    dynamicLoads: risk.signals.find((s) => s.code === "dynamic_import_or_worker")?.files ?? [],
+    packageImports,
+    packageNames,
     sideEffects: risk.signals.map((s) => s.code),
   }
+}
+
+function importsOf(consumer: BranchManifest, producer: BranchManifest) {
+  const files = new Set(consumer.importedFiles.map(stripExt))
+  for (const [root, name] of Object.entries(producer.packageNames)) {
+    for (const spec of consumer.packageImports) {
+      if (spec.startsWith(`${name}/`)) files.add(stripExt(`${root}/src${spec.slice(name.length)}`))
+    }
+  }
+  return files
+}
+
+function relatedLoads(a: BranchManifest, b: BranchManifest) {
+  const hits = new Set<string>()
+  for (const listener of a.loadListeners) {
+    const root = listener.match(/^packages\/[^/]+\//)?.[0]
+    if (!root) continue
+    for (const load of b.dynamicLoads)
+      if (load.startsWith(root)) {
+        hits.add(listener)
+        hits.add(load)
+      }
+  }
+  return [...hits]
 }
 
 export function detectBranchCollisions(manifests: readonly BranchManifest[]): {
@@ -167,7 +230,7 @@ export function detectBranchCollisions(manifests: readonly BranchManifest[]): {
     if (!a) continue
     const aFiles = new Set(a.files)
     const aStemFiles = new Set(a.files.map(stripExt))
-    const aImports = new Set(a.importedFiles.map(stripExt))
+
     const aEffects = new Set(a.sideEffects)
     const aPkgs = new Set(a.packages)
 
@@ -181,7 +244,8 @@ export function detectBranchCollisions(manifests: readonly BranchManifest[]): {
       }
 
       const bStemFiles = new Set(b.files.map(stripExt))
-      const bImports = new Set(b.importedFiles.map(stripExt))
+      const aImports = importsOf(a, b)
+      const bImports = importsOf(b, a)
       const bEffects = new Set(b.sideEffects)
 
       const aExportsUsedByB = a.exportedSymbols.filter((e) => bImports.has(stripExt(e.file)) && !bFiles.has(e.file))
@@ -200,15 +264,13 @@ export function detectBranchCollisions(manifests: readonly BranchManifest[]): {
       }
 
       const sharedPkgs = b.packages.filter((p) => aPkgs.has(p) && p.startsWith("packages/"))
-      const listenerVsDynamic =
-        (aEffects.has("global_listener") && bEffects.has("dynamic_import_or_worker")) ||
-        (bEffects.has("global_listener") && aEffects.has("dynamic_import_or_worker"))
-      if (listenerVsDynamic && sharedPkgs.length > 0) {
+      const files = [...new Set([...relatedLoads(a, b), ...relatedLoads(b, a)])]
+      if (files.length) {
         semanticCollisions.push({
           kind: "global_listener_vs_dynamic_load",
           tasks: [a.taskId, b.taskId],
-          detail: `Global event listener paired with dynamic import/Worker in ${sharedPkgs.join(", ")}`,
-          files: [...new Set([...a.files, ...b.files])].slice(0, 8),
+          detail: "Global error listener paired with dynamic import/Worker in the same package",
+          files,
         })
       }
 
