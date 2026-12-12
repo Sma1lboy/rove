@@ -6,6 +6,8 @@ import { useBotRuntime } from "./bot-model.ts"
 import { BotWorkerRow, BotWorkingSection } from "./bot-working.tsx"
 import { BOT_ROUTINE_TAG, botAction, botFaces, botPanelWorkers, botTab, loadBotFace, openAsks } from "./bots.ts"
 import { CONN_ICON } from "./connector-icon.ts"
+import { useContextMeter } from "./context-percent.ts"
+import { ContextReading } from "./context-view.tsx"
 import { GateAsks } from "./gate-asks.tsx"
 import { doing, headlessLive } from "./headless-live.ts"
 import { t, useLocale } from "./i18n/index.ts"
@@ -282,6 +284,7 @@ export function BotPanel({ model, task }: { model: AppModel; task: TaskRow }) {
     { id: "github", on: !!github?.account, ...(github?.account ? { account: github.account } : {}) },
   ]
   const tabId = botTab(tabs)
+  const meter = useContextMeter(model, task.id, tabId, task.tabStatus?.[tabId]?.kind)
   const runtime = useBotRuntime(model, task, tabId)
   const live = runtime.live
   const state = botAction(
@@ -417,6 +420,11 @@ export function BotPanel({ model, task }: { model: AppModel; task: TaskRow }) {
           </div>
         ))}
       </BotSection>
+      {meter && (
+        <BotSection title={t("panel.quota")}>
+          <ContextReading key={task.id} meter={meter} compact />
+        </BotSection>
+      )}
       <BotSection title={t("bots.connectors")} hidden={!(chat && hub)}>
         <div className={BOT_CONNS}>
           {conns.map((conn) => {

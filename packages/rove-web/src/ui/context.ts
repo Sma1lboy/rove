@@ -1,6 +1,7 @@
 import { PANEL_GUTTER } from "./panel.ts"
 
 export const CTX = `scrollbar-none flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto ${PANEL_GUTTER} py-3`
+export const CTX_INLINE = "flex flex-col gap-1 px-1.5 pt-1 text-meta tabular-nums"
 export const CTX_EMPTY = `m-0 ${PANEL_GUTTER} py-3 font-mono text-meta text-muted`
 export const CTX_HEAD = "flex items-baseline justify-between gap-3 font-sans text-meta tabular-nums"
 export const CTX_HEAD_USED = "text-display font-semibold text-ink"

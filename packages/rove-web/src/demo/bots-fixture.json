@@ -528,6 +528,24 @@
     }
   ],
   "ops": {
+    "context.usage": {
+      "$by": "taskId",
+      "B-ALFRED": {
+        "meter": {
+          "percent": 24,
+          "used": 48000,
+          "window": 200000,
+          "approximate": false,
+          "rows": [
+            { "key": "messages", "tokens": 36000, "share": 18 },
+            { "key": "system_tools", "tokens": 8000, "share": 4 },
+            { "key": "system_prompt", "tokens": 4000, "share": 2 },
+            { "key": "free", "tokens": 152000 }
+          ]
+        }
+      },
+      "*": { "meter": null }
+    },
     "inbox.status": {
       "address": null,
       "tokens": []
