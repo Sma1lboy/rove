@@ -3,7 +3,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { VERIFY_OUTPUT_SCHEMA } from "./rubric.ts"
-import type { VerifyEngineId, VerifyModelOutput, VerifyUsage } from "./types.ts"
+import type { ReviewTrail, VerifyEngineId, VerifyModelOutput, VerifyUsage } from "./types.ts"
 
 export const VERIFY_ENGINES: readonly VerifyEngineId[] = ["codex", "claude"]
 
@@ -119,7 +119,7 @@ export interface VerifierRunInput {
   readonly runCommand?: CommandRunner
 }
 
-export interface VerifierRunResult {
+export interface VerifierRunResult extends ReviewTrail {
   readonly output: VerifyModelOutput
   readonly usage: VerifyUsage
   readonly elapsedMs: number

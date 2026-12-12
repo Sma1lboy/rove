@@ -112,3 +112,48 @@ bun packages/rove/scripts/review-feedback.ts mark OUTCOME_ID regression - ISSUE_
 Forwarded `land --verify` refuses with `VERIFY_UNSUPPORTED` before any publish
 request. Use `verify` on the target machine separately. A dry run still only
 probes the destination.
+
+## Follow a review in Rove
+
+Open the author's session and expand the children in the Web rail or TUI sidebar.
+Each review is a new, independently addressable conversation on the author's
+checkout. Click the row to inspect tool activity or ask a follow-up. The title
+reports the role, engine and revision, then the verdict. Nested tasks use
+Rove's existing top-level ancestry. Expand a folded parent to see older rounds.
+
+- A direct `rove api verify --task-id ID` requests three specialists for
+  correctness, architecture and regression. With `--if-risky`, L0 skips, L1 gets
+  one combined reviewer and L2 gets all three. `land --verify` uses that selective
+  path on a clean local branch. A PR goes through pre-pr and the hosted unit-gate
+  separately.
+- Candidates go to a fresh validator on the reviewing engine. It must account
+  for every candidate, including rejections. Only confirmed findings reach the
+  final verdict and repair prompt. A missing, malformed or timed-out answer
+  fails verification. The timeout applies per session. Open sessions remain
+  available after the command returns, including after an error.
+- With `--repair`, a confirmed BLOCK sends the actionable findings to the
+  author. When an external caller receives a done report for a new clean commit
+  before the timeout, Rove reviews it once, returning `reReview`. The original
+  BLOCK still stops land. Run land again on the new revision. Self-delivery,
+  forwarded and multi-repository repairs do not wait for a report.
+- `sessions` holds child IDs and their verdicts. `decisions` points to
+  `candidates` by one-based index. Outcomes keep the same evidence. Usage from
+  interactive engines is limited to counters available on final responses.
+
+### Reviewer instructions
+
+The versioned `rove-review/v2` policy adapts the actionable, introduced-defect
+criteria of [Codex's rubric](https://github.com/openai/codex/blob/640a5d9e2442628656617620ff45059c2c2aacc2/codex-rs/prompts/templates/review/rubric.md)
+and independent rechecking from [Claude Code's review plugin](https://github.com/anthropics/claude-plugins-official/blob/c976f697a0dd0ea98e9836908c6954f490674239/plugins/code-review/commands/code-review.md).
+It retains Rove's repository exploration and evidence schema.
+Projects can add review priorities in `.rove/review/SKILL.md` at the checkout
+root. The first 4,000 characters of a regular file are included as data,
+without executing scripts or following symlinks. For example, ask reviewers
+to trace errors through both local and forwarded verbs. Reviewer prompts,
+diff excerpts and responses persist in engine history. The project can read
+the review history through normal session access.
+
+Reviews use shared-directory child sessions. As with any such session,
+land retains the checkout and branch while other sessions share them.
+Inspect the returned `worktree` and `branchKept` fields. Do not assume
+that a successful merge closed the reviewers or removed their files.
