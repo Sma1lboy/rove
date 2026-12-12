@@ -1,0 +1,89 @@
+import { afterEach, expect, test } from "bun:test"
+import { renderToStaticMarkup } from "react-dom/server"
+import { liveKey } from "../src/headless-live.ts"
+import type { AppModel } from "../src/model.ts"
+import { Outbox, type SendReply, deliver, outbox, queueRead, sendNow } from "../src/outbox.tsx"
+import { createStore } from "../src/store.ts"
+import { TermComposer } from "../src/term-composer.tsx"
+
+const taskId = "busy"
+const tabId = "tab-1"
+const key = liveKey(taskId, tabId)
+function fixture(request: (op: string, args: unknown) => Promise<unknown>) {
+  const model = {
+    tasks: createStore({ tasks: [{ id: taskId, engine: { id: "claude" } }], gates: [] }),
+    client: { request },
+  } as unknown as AppModel
+  const props = { model, taskId, tabId }
+  return {
+    model,
+    composer: () => renderToStaticMarkup(<TermComposer {...props} chat />),
+    thread: () => renderToStaticMarkup(<Outbox {...props} entries={[]} />),
+  }
+}
+afterEach(() => outbox.set({}))
+
+test("Queue shows the text before tab.send returns and hands it off to the next queue read", async () => {
+  const ack = Promise.withResolvers<SendReply>()
+  const ui = fixture((op, args) => {
+    expect(op).toBe("tab.send")
+    expect(args).toMatchObject({ queue: true })
+    return ack.promise
+  })
+  const sent = deliver(ui.model, taskId, tabId, "later", true, { hold: true })
+  expect(ui.composer()).toContain("Queued")
+  expect(ui.composer()).toContain("later")
+  expect(ui.composer()).not.toContain("Remove")
+  expect(ui.thread()).toBe("")
+  ack.resolve({ delivered: false, queued: true, queueId: "q-1" })
+  await sent
+  expect(ui.composer()).toContain("Remove")
+  queueRead(key, outbox.get()[key] ?? [])
+  expect(ui.composer()).not.toContain("later")
+})
+
+test("a rejected queue request keeps the prompt for retry in the thread", async () => {
+  const ui = fixture(async () => {
+    throw new Error("offline")
+  })
+  await expect(deliver(ui.model, taskId, tabId, "keep this", true, { hold: true })).rejects.toThrow("offline")
+  expect(ui.composer()).not.toContain("keep this")
+  expect(ui.thread()).toContain("keep this")
+  expect(ui.thread()).toContain("Send again")
+})
+
+test("Send now moves the row before interrupt and restores it on rejection without sending twice", async () => {
+  const interrupt = Promise.withResolvers<void>()
+  const ops: string[] = []
+  const ui = fixture(async (op) => {
+    ops.push(op)
+    return op === "tab.send" ? { delivered: true } : interrupt.promise
+  })
+  await deliver(ui.model, taskId, tabId, "steer", true)
+  const now = sendNow(ui.model, taskId, tabId, outbox.get()[key]![0]!.id)
+  expect(ui.thread()).toContain("steer")
+  expect(ui.thread()).toContain("Sending")
+  expect(ui.composer()).not.toContain("steer")
+  interrupt.reject(new Error("busy"))
+  await expect(now).rejects.toThrow("busy")
+  expect(ui.thread()).toBe("")
+  expect(ui.composer()).toContain("steer")
+  expect(ops).toEqual(["tab.send", "tab.interrupt"])
+})
+
+test("Send now while tab.send is in flight shows the bubble but never interrupts on a failed send", async () => {
+  const ack = Promise.withResolvers<SendReply>()
+  const ops: string[] = []
+  const ui = fixture((op) => {
+    ops.push(op)
+    return ack.promise
+  })
+  const sent = deliver(ui.model, taskId, tabId, "follow up", true)
+  const now = sendNow(ui.model, taskId, tabId, outbox.get()[key]![0]!.id)
+  expect(ui.thread()).toContain("Sending")
+  ack.resolve({ delivered: false, reason: "not accepted" })
+  await Promise.all([sent, now])
+  expect(ui.thread()).toContain("follow up")
+  expect(ui.thread()).toContain("Send again")
+  expect(ops).toEqual(["tab.send"])
+})

@@ -1,5 +1,5 @@
 import { IconBolt, IconHandStop, IconListCheck, IconPencilCheck, IconShieldOff } from "@tabler/icons-react"
-import { type KeyboardEvent, type RefObject, useCallback, useEffect, useMemo, useState } from "react"
+import { type KeyboardEvent, type RefObject, useCallback, useEffect, useMemo, useRef, useState } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
 import { isBot } from "./bots.ts"
 import { ChatEngineChip } from "./chat-engine-chip.tsx"
@@ -18,8 +18,9 @@ import { t } from "./i18n/index.ts"
 import { composing } from "./ime.ts"
 import type { AppModel } from "./model.ts"
 import { ChipPopover, ChoiceMenu } from "./new-session-menus.tsx"
+import { type Unsent, outbox, queueRead } from "./outbox.tsx"
 import { screenFacts } from "./screen-chat.ts"
-import { useStore } from "./store.ts"
+import { useSelector, useStore } from "./store.ts"
 import { streamKey } from "./term-contract.ts"
 import { parseNotice } from "./transcript-data.ts"
 import { useNoticeLabel } from "./transcript-parts.tsx"
@@ -33,23 +34,46 @@ const SHIFT_TAB = "\x1b[Z"
 export interface QueueItem {
   readonly id: string
   readonly tabId: string
+  readonly pending?: boolean
   readonly text: string
 }
 
 export function useQueue(model: AppModel, taskId: string, tabId: string, cue: unknown, on: boolean, watch = false) {
-  const [items, setItems] = useState<readonly QueueItem[]>([])
+  const key = liveKey(taskId, tabId)
+  const local = useSelector(outbox, (all) => all[key])
+  const held = (local ?? []).filter((item) => item.hold && !item.failed)
+  const waiting = held.some((item) => !item.queueId)
+  const acknowledged = held.map((item) => item.queueId).join(",")
+  const revision = useRef(0)
+  const [{ items, accepted }, setQueue] = useState<{ items: readonly QueueItem[]; accepted: readonly Unsent[] }>({
+    items: [],
+    accepted: [],
+  })
+  useEffect(() => queueRead(key, accepted), [key, accepted])
   const refresh = useCallback(async () => {
     if (!on) return
+    const seen = outbox.get()[key] ?? []
+    if (seen.some((item) => item.hold && !item.failed && !item.queueId)) return
+    const request = ++revision.current
     await model.client.request<{ items?: readonly QueueItem[] }>("queue.list", { taskId }).then(
-      (reply) => setItems((reply.items ?? []).filter((item) => item.tabId === tabId)),
+      (reply) => {
+        if (request === revision.current)
+          setQueue({
+            items: (reply.items ?? []).filter((item) => item.tabId === tabId),
+            accepted: seen.filter((item) => item.queueId),
+          })
+      },
       () => {},
     )
-  }, [model, taskId, tabId, on])
+  }, [model, taskId, tabId, on, key])
   // biome-ignore lint/correctness/useExhaustiveDependencies: `cue` is the tab's status, the sign that a held prompt may have gone in
   useEffect(() => {
     void refresh()
   }, [refresh, cue])
-  const holding = items.length > 0 || watch
+  useEffect(() => {
+    if (acknowledged && !waiting) void refresh()
+  }, [acknowledged, waiting, refresh])
+  const holding = items.length > 0 || watch || held.length > 0
   useEffect(() => (holding ? everyVisible(QUEUE_POLL_MS, () => void refresh()) : undefined), [holding, refresh])
   const cancel = async (id: string): Promise<boolean> => {
     const reply = await model.client.request<{ cancelled?: boolean }>("queue.cancel", { id }).catch((e) => {
@@ -59,7 +83,10 @@ export function useQueue(model: AppModel, taskId: string, tabId: string, cue: un
     await refresh()
     return reply?.cancelled === true
   }
-  return { items, refresh, cancel }
+  const optimistic = held
+    .filter((item) => !items.some((row) => row.id === item.queueId))
+    .map((item) => ({ id: item.queueId ?? `pending-${item.id}`, tabId, text: item.text, pending: !item.queueId }))
+  return { items: [...items, ...optimistic], cancel }
 }
 
 export function QueueList(props: {
@@ -78,7 +105,7 @@ export function QueueList(props: {
         const notice = from(item)
         return notice ? label(notice) : t("chatbar.queued")
       }}
-      fixed={(item) => from(item) !== null}
+      fixed={(item) => item.pending || from(item) !== null}
       editLabel={t("chatbar.queueEdit")}
       removeLabel={t("chatbar.queueRemove")}
     />

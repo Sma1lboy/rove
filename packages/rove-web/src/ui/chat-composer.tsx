@@ -144,7 +144,7 @@ export function PickerMenu(props: {
 
 export const GATE_STACK = "flex flex-col gap-1.5 px-0.5 pb-1.5"
 
-export function QueueRows<T extends { readonly id: string; readonly text: string }>(props: {
+export function QueueRows<T extends { readonly id: string; readonly text: string; readonly pending?: boolean }>(props: {
   items: readonly T[]
   tag: ReactNode | ((item: T) => ReactNode)
   fixed?: (item: T) => boolean
@@ -166,7 +166,7 @@ export function QueueRows<T extends { readonly id: string; readonly text: string
       {props.items.map((item) => (
         <li
           key={item.id}
-          className={`flex min-h-8 min-w-0 items-center gap-1.5 rounded-sm bg-hover pl-2 font-sans text-meta text-muted ${(onNow || (onEdit && onRemove)) && !props.fixed?.(item) ? "" : "pr-2"}`}
+          className={`flex min-h-8 min-w-0 items-center gap-1.5 rounded-sm bg-hover pl-2 font-sans text-meta text-muted ${onNow || item.pending ? "motion-safe:animate-fade-in" : ""} ${(onNow || (onEdit && onRemove)) && !props.fixed?.(item) ? "" : "pr-2"}`}
         >
           <span className="flex-none font-mono text-subtle">
             {typeof props.tag === "function" ? props.tag(item) : props.tag}
