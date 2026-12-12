@@ -335,3 +335,55 @@ test("a picture whose upload was cut off by a dropped socket finishes after the 
   ws.onmessage?.({ data: JSON.stringify({ id: again.id, ok: true, result: { path: "/a/shot.png", kind: "image" } }) })
   expect(await stored).toEqual({ path: "/a/shot.png", kind: "image" })
 })
+
+describe("a message sent right before the phone puts the page away", () => {
+  const hide = () => {
+    ;(document as { visibilityState: string }).visibilityState = "hidden"
+    wake("visibilitychange", "pagehide")
+  }
+
+  test("goes out over HTTP while the socket is down, and the replay carries the same key", async () => {
+    const posts: { url: string; init: RequestInit }[] = []
+    const savedFetch = globalThis.fetch
+    globalThis.fetch = (async (url: string, init: RequestInit) => {
+      posts.push({ url, init })
+      return new Response(JSON.stringify({ ok: true, result: { delivered: true } }))
+    }) as typeof fetch
+    try {
+      const client = await connected()
+      dropAndWaitForRetry()
+      const sent = client.request("tab.send", { taskId: "t", prompt: "hi" })
+      hide()
+      wake("pagehide")
+      expect(posts).toHaveLength(1)
+      expect(posts[0].url).toBe("/send")
+      expect(posts[0].init.keepalive).toBe(true)
+      const body = JSON.parse(String(posts[0].init.body))
+      expect(body).toMatchObject({ taskId: "t", prompt: "hi" })
+      expect(await sent).toEqual({ delivered: true })
+
+      const ws = FakeSocket.all.at(-1) as FakeSocket
+      ws.open()
+      ws.answerHello()
+      await Promise.resolve()
+      expect(ws.sent.filter((s) => s.op === "tab.send")).toHaveLength(0)
+    } finally {
+      globalThis.fetch = savedFetch
+    }
+  })
+
+  test("one already written to a socket that then dies is sent again, not failed", async () => {
+    const client = await connected()
+    const sent = client.request("tab.send", { taskId: "t", prompt: "hi" })
+    const first = FakeSocket.all[0].sent.find((s) => s.op === "tab.send") as { args: { once: string } }
+    dropAndWaitForRetry()
+    const ws = FakeSocket.all.at(-1) as FakeSocket
+    ws.open()
+    ws.answerHello()
+    await Promise.resolve()
+    const again = ws.sent.find((s) => s.op === "tab.send") as { id: number; args: { once: string } }
+    expect(again.args.once).toBe(first.args.once)
+    ws.onmessage?.({ data: JSON.stringify({ id: again.id, ok: true, result: { delivered: true } }) })
+    expect(await sent).toEqual({ delivered: true })
+  })
+})
