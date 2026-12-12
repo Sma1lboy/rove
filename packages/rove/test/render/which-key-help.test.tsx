@@ -195,10 +195,12 @@ describe("which-key prefix guide", () => {
       <ShortcutRevealProvider>
         <PrefixHud left={1} width={22} />
       </ShortcutRevealProvider>,
-      { width: 120, height: 30, providers: { kv: true } },
+      { width: 160, height: 30, providers: { kv: true } },
     )
     const text = await frame()
-    expect(text).toContain("ctrl+a — more Rove commands")
+    const title = locate(text, "ctrl+a — more Rove commands")
+    expect(title.x).toBeGreaterThan(30)
+    expect(title.y).toBeGreaterThan(15)
     expect(text).toContain("Views")
     expect(text).toContain("Sessions")
     expect(text).toContain("Tools")

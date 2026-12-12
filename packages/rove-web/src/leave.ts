@@ -8,6 +8,17 @@ function leaveCopies(selector: string): void {
     ghost.classList.add("is-leaving")
     ghost.inert = true
     ghost.setAttribute("aria-hidden", "true")
+    if (el.matches(".prefix-guide")) {
+      const { left, top, width, height } = el.getBoundingClientRect()
+      Object.assign(ghost.style, {
+        position: "fixed",
+        margin: "0",
+        left: `${left}px`,
+        top: `${top}px`,
+        width: `${width}px`,
+        height: `${height}px`,
+      })
+    }
     document.body.append(ghost)
     const from = el.querySelectorAll<HTMLElement>("*")
     const to = ghost.querySelectorAll<HTMLElement>("*")

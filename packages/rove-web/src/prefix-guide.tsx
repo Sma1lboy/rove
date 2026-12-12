@@ -109,23 +109,25 @@ export function PrefixHud({ model }: { model: AppModel }) {
           <span className="keys-only text-muted">{direct ? helpText("releaseCtrl") : helpText("escCancel")}</span>
         </div>
         <div className={PREFIX_GUIDE_BODY}>
-          {groupOptions(options).map((group) => (
-            <div key={group.category} className={PREFIX_GUIDE_GROUP}>
-              <div className="text-accent">{categoryName(group.category)}</div>
-              {group.actions.map(({ action, strokes }) => (
-                <button
-                  type="button"
-                  key={action}
-                  className={PREFIX_GUIDE_ROW}
-                  disabled={direct}
-                  onClick={() => strokes[0] && runPrefixStroke(model, strokes[0])}
-                >
-                  <span className={PREFIX_KEY}>{strokes.map(strokeText).join("/")}</span>
-                  <span>{labelOf(action)}</span>
-                </button>
-              ))}
-            </div>
-          ))}
+          <div>
+            {groupOptions(options).map((group) => (
+              <div key={group.category} className={PREFIX_GUIDE_GROUP}>
+                <div className="text-accent">{categoryName(group.category)}</div>
+                {group.actions.map(({ action, strokes }) => (
+                  <button
+                    type="button"
+                    key={action}
+                    className={PREFIX_GUIDE_ROW}
+                    disabled={direct}
+                    onClick={() => strokes[0] && runPrefixStroke(model, strokes[0])}
+                  >
+                    <span className={PREFIX_KEY}>{strokes.map(strokeText).join("/")}</span>
+                    <span>{labelOf(action)}</span>
+                  </button>
+                ))}
+              </div>
+            ))}
+          </div>
         </div>
       </output>
     )
