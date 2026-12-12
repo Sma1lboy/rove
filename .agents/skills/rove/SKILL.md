@@ -3,7 +3,7 @@ name: rove
 description: Use when controlling Rove tasks, parallel coding attempts, hosted agent sessions, task lifecycle, or the daemon-owned issue tracker from a shell. Also use when asked to build or change a Rove mod (模组): actions, events, panes, settings, a native panel, built in one turn from a one-line request. Also use when asked to change how Rove looks (外观, 主题, a theme, "make Rove cyberpunk"): write the theme and switch Rove to it in the same turn. Also the ONLY channel for messaging another agent session on this machine — `rove api send`, never a peer/MCP side channel.
 ---
 
-<!-- rove-skill-version: 173 — bump in lockstep with ROVE_SKILL_VERSION (src/lib/skill-install.ts). -->
+<!-- rove-skill-version: 174 — bump in lockstep with ROVE_SKILL_VERSION (src/lib/skill-install.ts). -->
 
 # Rove shell control
 
@@ -180,7 +180,7 @@ branch, and which sibling tabs exist" — `.tabs[]` carries each tab's `id`, `ki
 `send --tab`. A tab flagged `unregistered: true` is a live session the tab
 snapshot lost; it is addressable like any other.
 
-Once you know what the conversation is about, retitle your own task so the user can tell it from its siblings: `rove api update --title "short, specific title"` (no `--task-id` needed — it defaults to your task). Not if you are a bot (your `AGENTS.md` says so): a bot's title is its name, the owner's to change, and the call is refused with `BOT_RENAME_REFUSED`.
+Once you know what the conversation is about, retitle your own task so the user can tell it from its siblings: `rove api update --title "short, specific title"` (no `--task-id` needed — it defaults to your task). Not if you are a bot (your `AGENTS.md` says so): a bot's title is its name, the owner's to choose, and the call is refused with `BOT_RENAME_REFUSED`. When the owner asks a bot to name or rename itself, it runs `rove api bot-rename --name NAME`.
 
 ### Coordinating others? Read `context` when you lack the state
 
