@@ -120,7 +120,7 @@
     "rove-bridge": "0.0.94",
     "rove-lark": "0.0.29",
     "rove-weixin": "0.0.94",
-    "smol-toml": "^1.7.1",
+    "smol-toml": "^1.9.1",
     "typescript": "5.8.2",
     "vitest": "2.1.9",
     "yaml": "^2.9.0"
