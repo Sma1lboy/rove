@@ -63,6 +63,10 @@ struct ShellRoot: View {
     @State private var failedAt: Date?
     @State private var openTask: String?
     @State private var attachSession: AttachSession?
+    /// Cold launch only: the dynamic wordmark stays over the shell until it has played and there is something to show.
+    @State private var splash = true
+    @State private var splashPlayed = false
+    @State private var splashTimedOut = false
 
     var body: some View {
         Group {
@@ -101,10 +105,28 @@ struct ShellRoot: View {
             AttachSheet(session: session) { attachSession = nil }
                 .preferredColorScheme(Theme.colorScheme(for: page))
         }
+        .overlay {
+            if splash {
+                LaunchSplash(connecting: splashPlayed && !pageUp ? model.current?.display : nil) { splashPlayed = true }
+                    .transition(.opacity)
+                    .task {
+                        try? await Task.sleep(for: .seconds(6))
+                        splashTimedOut = true
+                    }
+            }
+        }
+        .onChange(of: splashReady, initial: true) { _, ready in
+            if ready { withAnimation(.easeOut(duration: 0.35)) { splash = false } }
+        }
         .onOpenURL { url in
             if let id = RoveTaskLink.taskId(url) { openTask = id } else { try? model.pair(url.absoluteString) }
         }
     }
+
+    /// The page has painted (it reported its colour), it can't be reached, or there is no page yet (pairing).
+    /// Past the timeout the page's own loading state takes over.
+    private var pageUp: Bool { page != nil || failure != nil || model.current == nil || splashTimedOut }
+    private var splashReady: Bool { splash && splashPlayed && pageUp }
 
     private var pageColor: Color { page.map(Theme.color) ?? Theme.paper }
 

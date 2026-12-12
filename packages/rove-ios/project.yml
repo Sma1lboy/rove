@@ -60,7 +60,10 @@ targets:
         CFBundleDisplayName: Rove
         # The build the page's user agent reports (WebShellView.userAgentSuffix), and Settings → About.
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
-        UILaunchScreen: {}
+        # The first frame of the launch animation (ShellRoot's LaunchSplash): the letters alone, on the app's paper.
+        UILaunchScreen:
+          UIColorName: LaunchGround
+          UIImageName: LaunchWordmark
         UIApplicationSceneManifest:
           UIApplicationSupportsMultipleScenes: false
         UISupportedInterfaceOrientations:
