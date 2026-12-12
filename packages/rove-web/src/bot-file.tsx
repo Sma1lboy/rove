@@ -33,7 +33,19 @@ const draftsOf = (model: AppModel): Map<string, Draft> => {
   return files
 }
 
-export function BotFile(props: { model: AppModel; taskId: string; name: string; text: string; busy: boolean }) {
+interface FileTarget {
+  model: AppModel
+  taskId: string
+  tabId?: string
+  name: string
+  busy: boolean
+}
+
+export function askBotFile({ model, taskId, name, tabId = botTab([]), busy }: FileTarget, what: string) {
+  return deliver(model, taskId, tabId, t("bots.fileAskPrompt", { name, what }), busy)
+}
+
+export function BotFile(props: FileTarget & { text: string }) {
   const { model, taskId, name } = props
   const key = `${taskId}/${name}`
   const [saved, setSaved] = useState<string | null>(null)
@@ -57,7 +69,7 @@ export function BotFile(props: { model: AppModel; taskId: string; name: string; 
     const what = ask?.trim()
     if (!what) return
     setAsk(null)
-    void deliver(model, taskId, botTab([]), t("bots.fileAskPrompt", { name, what }), props.busy).catch(() => {})
+    void askBotFile(props, what).catch(() => {})
   }
   const [busy, setBusy] = useState(false)
   const field = useRef<HTMLTextAreaElement>(null)
