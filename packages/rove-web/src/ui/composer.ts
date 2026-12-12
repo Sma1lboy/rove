@@ -54,7 +54,7 @@ export const chipWrap = (yields: ChipYield = false): string => {
     return `group/chip relative inline-flex ${CHIP_FLOOR} narrow:max-w-full narrow:shrink wide:group-data-tight/bar:min-w-0 wide:group-data-tight/bar:shrink`
   }
   if (yields === "high") {
-    return `group/chip relative inline-flex ${CHIP_FLOOR} narrow:shrink wide:group-data-tight/bar:min-w-0 wide:group-data-tight/bar:shrink`
+    return `group/chip relative inline-flex ${CHIP_FLOOR} narrow:min-w-15 narrow:shrink wide:group-data-tight/bar:min-w-0 wide:group-data-tight/bar:shrink`
   }
   if (yields) {
     return `group/chip relative inline-flex ${CHIP_FLOOR} narrow:min-w-0 narrow:shrink wide:group-data-tight/bar:min-w-0 wide:group-data-tight/bar:shrink`
