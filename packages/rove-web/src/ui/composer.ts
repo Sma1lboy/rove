@@ -14,12 +14,12 @@ export const CARD =
 export const CARD_ACTIONS = "flex flex-none flex-wrap items-center justify-end gap-1.5"
 export const PROMPT_BOX = "relative flex min-h-0 flex-1 flex-col"
 export const PROMPT = `${GROWS} min-h-[4.5em] keyboard:min-h-[2.5em] keyboard:max-h-full w-full bg-transparent text-ink [border:0] [outline:0]`
-export const OPTIONS =
-  "absolute left-0 bottom-full z-10 mb-2 flex w-fit max-w-full max-h-[min(40dvh,calc(var(--vvh,100dvh)*0.5))] flex-wrap items-center gap-1.5 overflow-y-auto rounded-md border-hairline border-line bg-float p-1.5 shadow-popover motion-safe:animate-options-in"
+export const OPTIONS = "flex flex-none items-start gap-1.5 narrow:order-first"
+export const OPTION_ITEMS = "flex min-w-0 flex-wrap items-center gap-1.5 motion-safe:animate-options-in"
 export const BAR = "group/bar flex items-center gap-1.5 narrow:order-first narrow:flex-wrap"
 export const TIGHT_WORD = "wide:group-data-tight/bar:sr-only"
 export const TIGHT_MARK = "hidden wide:group-data-tight/bar:contents narrow:contents"
-export const BAR_GROUP = "flex min-w-0 items-center gap-1.5 narrow:flex-1 narrow:has-[button[aria-pressed]]:basis-full"
+export const BAR_GROUP = "flex min-w-0 items-center gap-1.5 narrow:flex-1 narrow:has-[button[aria-pressed]]:basis-40"
 export const BAR_GROUP_END = "group/end ml-auto flex min-w-0 flex-none items-center gap-1.5 narrow:max-w-[68%]"
 export const GROW = "flex-1"
 export const cardIcon = (on = false): string =>
@@ -51,10 +51,10 @@ export type ChipYield = boolean | "high" | "keep" | "trail"
 export const chipWrap = (yields: ChipYield = false): string => {
   if (yields === "trail") return `group/chip relative inline-flex ${CHIP_FLOOR} shrink-0 narrow:ml-auto`
   if (yields === "keep") {
-    return `group/chip relative inline-flex ${CHIP_FLOOR} narrow:min-w-0 narrow:max-w-full narrow:shrink wide:group-data-tight/bar:min-w-0 wide:group-data-tight/bar:shrink`
+    return `group/chip relative inline-flex ${CHIP_FLOOR} narrow:max-w-full narrow:shrink wide:group-data-tight/bar:min-w-0 wide:group-data-tight/bar:shrink`
   }
   if (yields === "high") {
-    return `group/chip relative inline-flex ${CHIP_FLOOR} narrow:min-w-0 narrow:shrink-[4] wide:group-data-tight/bar:min-w-0 wide:group-data-tight/bar:shrink`
+    return `group/chip relative inline-flex ${CHIP_FLOOR} narrow:min-w-15 narrow:shrink wide:group-data-tight/bar:min-w-0 wide:group-data-tight/bar:shrink`
   }
   if (yields) {
     return `group/chip relative inline-flex ${CHIP_FLOOR} narrow:min-w-0 narrow:shrink wide:group-data-tight/bar:min-w-0 wide:group-data-tight/bar:shrink`
