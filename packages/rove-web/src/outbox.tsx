@@ -1,5 +1,5 @@
 import { IconClock } from "@tabler/icons-react"
-import { useEffect } from "react"
+import { useEffect, useMemo } from "react"
 import { flyFromComposer } from "./bot-hello.tsx"
 import { isBot } from "./bots.ts"
 import { BridgeRequestError } from "./bridge.ts"
@@ -20,7 +20,7 @@ import * as s from "./ui/transcript.ts"
 export interface Unsent {
   readonly id: number
   readonly text: string
-  readonly failed?: string
+  readonly failed?: string | { readonly unconfirmed: true }
   readonly waits?: boolean
   readonly hold?: boolean
   readonly queueId?: string
@@ -47,9 +47,12 @@ export function keptOutbox(raw: string | null): { items: Held; since: [number, n
       const items = Object.fromEntries(
         Object.entries(kept.items).map(([key, list]) => [
           key,
-          list.map((item) =>
-            item.hold && !item.queueId && !item.failed ? { ...item, failed: t("chatbar.notArrived") } : item,
-          ),
+          list.map((item): Unsent => {
+            if (item.hold && !item.queueId && !item.failed) return { ...item, failed: t("chatbar.notArrived") }
+            if (item.waits && !item.hold && item.failed === t("chatbar.notArrived"))
+              return { ...item, failed: { unconfirmed: true } }
+            return item
+          }),
         ]),
       )
       return { items, since: kept.since }
@@ -94,6 +97,7 @@ export function sendError(err: unknown): string {
 export function landed(waiting: readonly Unsent[], from: ReadonlyMap<number, number>, entries: readonly Entry[]) {
   const last = entries.at(-1)?.index ?? -1
   return waiting.filter((item) => {
+    if (item.hold || typeof item.failed === "string") return false
     const mark = from.get(item.id) ?? -1
     const otherConversation = mark > last
     if (otherConversation && /^\/clear\b/i.test(item.text.trim())) return true
@@ -205,36 +209,49 @@ export function Outbox({
   tabId,
   entries,
   idle,
+  refresh,
   ask,
-}: { model: AppModel; taskId: string; tabId: string; entries: readonly Entry[]; idle?: boolean; ask?: string }) {
+}: {
+  model: AppModel
+  taskId: string
+  tabId: string
+  entries: readonly Entry[]
+  idle?: boolean
+  refresh?: () => Promise<void>
+  ask?: string
+}) {
   const key = liveKey(taskId, tabId)
   const all = useStore(outbox)[key]
   const ahead = (all ?? []).some((item) => item.waits && !item.hold && item.failed === undefined)
   useEffect(() => {
     if (ask && ahead) void model.client.request("live.control", { taskId, tabId, op: "yield", id: ask }).catch(() => {})
   }, [ask, ahead, model, taskId, tabId])
+  const done = useMemo(() => landed(all ?? [], since, entries), [all, entries])
   useEffect(() => {
     tip.set(key, entries.at(-1)?.index ?? -1)
-    const done = landed(
-      (all ?? []).filter((item) => !item.failed && !item.hold),
-      since,
-      entries,
-    )
     if (done.length > 0) edit(key, (old) => old.filter((item) => !done.includes(item)))
-  }, [all, entries, key])
+  }, [done, entries, key])
   useEffect(() => {
     const stuck = idle ? (all ?? []).filter((item) => item.waits && !item.hold && item.failed === undefined) : []
     if (stuck.length === 0) return
-    const timer = window.setTimeout(
-      () =>
+    let cancelled = false
+    const timer = window.setTimeout(async () => {
+      await Promise.allSettled(stuck.map((item) => pending.get(item.id)))
+      if (cancelled) return
+      await refresh?.()
+      if (!cancelled)
         edit(key, (old) =>
-          old.map((item) => (stuck.includes(item) ? { ...item, failed: t("chatbar.notArrived") } : item)),
-        ),
-      STUCK_MS,
-    )
-    return () => window.clearTimeout(timer)
-  }, [idle, all, key])
-  const items = (all ?? []).filter((item) => (!item.hold && (!item.waits || item.sending)) || item.failed !== undefined)
+          old.map((item) => (stuck.includes(item) ? { ...item, failed: { unconfirmed: true } } : item)),
+        )
+    }, STUCK_MS)
+    return () => {
+      cancelled = true
+      window.clearTimeout(timer)
+    }
+  }, [idle, all, key, refresh])
+  const items = (all ?? []).filter(
+    (item) => !done.includes(item) && ((!item.hold && (!item.waits || item.sending)) || item.failed !== undefined),
+  )
   const back = (item: Unsent): void => {
     const draft = draftKey(taskId, tabId)
     const typed = getDraft(draft)
@@ -262,7 +279,9 @@ export function Outbox({
       )}
       {item.failed !== undefined && (
         <div className={s.CHAT_UNSENT} role="alert">
-          <span className="min-w-0 truncate">{item.failed}</span>
+          <span className="min-w-0 truncate">
+            {typeof item.failed === "string" ? item.failed : t("chatbar.notArrived")}
+          </span>
           <Button
             variant="link"
             onClick={() =>

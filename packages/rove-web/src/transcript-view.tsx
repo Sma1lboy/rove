@@ -276,6 +276,7 @@ export function TranscriptView({
     active,
     entries,
     transcript: ready?.transcript ?? null,
+    refresh: loader.refresh,
   })
   const settled = useMemo(
     () => (from === null ? entries : entries.filter((entry) => entry.index < from)),
