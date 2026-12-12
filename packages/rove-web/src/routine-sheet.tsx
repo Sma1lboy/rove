@@ -52,6 +52,7 @@ export function RoutineSheet(props: ComponentProps<typeof RoutineDetail> & { onC
                   <PhoneFact label={t("pages.routineSchedule")}>
                     {describeCronWith(routine.schedule, cronT) ?? <span className="font-mono">{routine.schedule}</span>}
                   </PhoneFact>
+                  {props.timeAction}
                   <PhoneFact label={t("pages.routineNext")}>
                     {routine.enabled
                       ? Number.isFinite(nextAt)

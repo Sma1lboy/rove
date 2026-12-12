@@ -9,6 +9,7 @@ import {
   routineTriggerSubtitle,
 } from "@sma1lboy/rove-core/automations/automation-trigger-core.ts"
 import { useEffect, useRef, useState } from "react"
+import { ChangeRoutineTime } from "./bot-routine-time.tsx"
 import { ConfirmDialog } from "./dialogs.tsx"
 import { useEngineIcons, useEnginesVersion } from "./engine-icons.ts"
 import { t } from "./i18n/index.ts"
@@ -34,6 +35,7 @@ import { RoutineDetail } from "./routine-detail.tsx"
 import { routineEngineEditor } from "./routine-engine-editor.tsx"
 import { useRoutineRuns } from "./routine-run-log.tsx"
 import { RoutineSheet } from "./routine-sheet.tsx"
+import { routineTime } from "./routine-time.ts"
 import { type RoutinesReply, routineNeedsYou, whenText } from "./routines-data.ts"
 import { RoutinesDesktopList } from "./routines-list.tsx"
 import { RoutinesPhoneList } from "./routines-phone.tsx"
@@ -321,6 +323,7 @@ export function RoutinesView({ model }: { model: AppModel }) {
         }
       },
     })
+  const clock = selected && routineTime(selected, payload?.tasks ?? [])
   const repoName = (repo: string | undefined) =>
     repo === undefined
       ? t("rail.noProject")
@@ -340,6 +343,7 @@ export function RoutinesView({ model }: { model: AppModel }) {
     openRun: openRun,
     onRunNow: () => void runNow(),
     onToggle: () => void toggleEnabled(),
+    timeAction: clock && !busy && <ChangeRoutineTime current={clock} client={c} reload={reload} />,
     onDelete: requestDelete,
     onChangeEngine: () => editor?.change(0),
     engineList: editor?.list,

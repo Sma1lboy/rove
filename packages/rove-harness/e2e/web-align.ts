@@ -64,6 +64,7 @@ const SCENES: readonly Scene[] = [
   { name: "new-advanced", steps: [] },
   { name: "new-mode", steps: ["Advanced", "Default"], phone: null },
   { name: "new-error", steps: [] },
+  { name: "bot-time", steps: ["Routines", "Friday week review", "Change time"] },
   { name: "kanban", steps: ["Kanban"], phone: ["Mods", "Kanban"] },
   { name: "routines", steps: ["Routines"] },
   { name: "connectors", steps: ["Connectors"] },
@@ -178,6 +179,10 @@ async function run({ size, scheme, scene }: (typeof jobs)[number]): Promise<void
         if (await archive.count()) throw new Error("archive action before selection")
         await page.getByRole("checkbox", { name: "Update invoice labels" }).check({ timeout: STEP_MS })
         await page.getByRole("button", { name: "Archive 1 session" }).waitFor({ timeout: STEP_MS })
+      }
+      if (scene.name === "bot-time") {
+        await page.locator('dialog input[type="time"]').fill("16:15", { timeout: STEP_MS })
+        await page.getByText(/New schedule .*16:15/).waitFor({ timeout: STEP_MS })
       }
       if (scene.name === "resume-handoff") {
         await page.locator("form textarea[data-field=message]").waitFor({timeout:STEP_MS})
