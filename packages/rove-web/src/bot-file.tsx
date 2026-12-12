@@ -118,6 +118,7 @@ export function BotFile(props: { model: AppModel; taskId: string; name: string; 
         <>
           <textarea
             className={BOT_FILE_ASK}
+            onKeyDownCapture={keepCompositionKey}
             aria-label={t("bots.fileAsk", { name })}
             placeholder={t(name === "SOUL.md" ? "bots.fileAskSoul" : "bots.fileAskMemory")}
             value={ask}
@@ -126,7 +127,7 @@ export function BotFile(props: { model: AppModel; taskId: string; name: string; 
             onChange={(e) => setAsk(e.target.value)}
             onKeyDown={(e) => {
               if (e.key === "Escape") setAsk(null)
-              if (e.key === "Enter" && !e.shiftKey && !composing(e)) {
+              if (e.key === "Enter" && !e.shiftKey) {
                 e.preventDefault()
                 send()
               }
@@ -148,6 +149,7 @@ export function BotFile(props: { model: AppModel; taskId: string; name: string; 
             aria-label={name}
             value={draft}
             disabled={busy}
+            onKeyDownCapture={keepCompositionKey}
             ref={field}
             onChange={(e) => setDraft(e.target.value)}
             onKeyDown={(e) => {
@@ -214,4 +216,8 @@ function FilePreview({ name, text }: { name: string; text: string }) {
       )}
     </>
   )
+}
+
+function keepCompositionKey(event: React.KeyboardEvent<HTMLTextAreaElement>) {
+  if ((event.key === "Escape" || event.key === "Enter") && composing(event)) event.stopPropagation()
 }
