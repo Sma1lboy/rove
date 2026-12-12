@@ -487,6 +487,32 @@ button:focus-visible {
     }
   }
   /* A bot's built or single-picture face: one motion per thing it is doing. */
+  --animate-messenger-flight: messenger-flight 780ms ease-in-out;
+  @keyframes messenger-flight {
+    35% {
+      translate: 22px -20px;
+      rotate: -12deg;
+      opacity: 1;
+    }
+    50% {
+      translate: 32px -28px;
+      opacity: 0;
+    }
+    51% {
+      translate: 0 0;
+      scale: 0.6;
+      opacity: 0;
+    }
+  }
+  --animate-messenger-wave: messenger-wave 570ms ease-out;
+  @keyframes messenger-wave {
+    25%, 70% {
+      rotate: -18deg;
+    }
+    48% {
+      rotate: 9deg;
+    }
+  }
   --animate-bot-type: bot-type 460ms ease-in-out infinite;
   @keyframes bot-type {
     40% {

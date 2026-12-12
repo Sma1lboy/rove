@@ -58,7 +58,9 @@ export const BOT_FILE_NAME = "font-mono text-meta text-ink"
 export const BOT_FILE_BODY = "m-0 line-clamp-3 whitespace-pre-wrap text-meta text-muted"
 
 export const botFace = (animated: boolean): string =>
-  animated ? "relative inline-block motion-safe:animate-fade-in" : "relative inline-block [&_*]:animate-none"
+  animated
+    ? "relative inline-block motion-safe:animate-fade-in"
+    : "relative inline-block [&_*]:animate-none [&_*]:transition-none"
 export const BOT_FACE_UNKNOWN = "inline-block rounded-full bg-hover motion-safe:animate-pulse"
 export const BOT_FACE_BODY =
   "absolute inset-0 origin-[50%_85%] transition-transform duration-200 ease-out motion-reduce:transition-none"
@@ -128,3 +130,14 @@ export function botMitten(action: keyof typeof FACE_MOTION, right: boolean): str
     return `${base} -translate-x-[26px] -translate-y-[45px] -rotate-45 motion-safe:animate-bot-wave`
   return base
 }
+
+export const BOT_MESSENGER_PIN = "origin-[134px_55px] motion-safe:animate-messenger-flight"
+const MESSENGER_POSE = {
+  idle: "rotate-[13deg]",
+  working: "translate-y-[4px]",
+  waiting: "rotate-[17deg]",
+  done: "-rotate-[8deg]",
+} as const
+export const botMessengerHead = (action: keyof typeof MESSENGER_POSE): string =>
+  `origin-[91px_115px] transition-transform duration-200 ease-out motion-reduce:transition-none ${MESSENGER_POSE[action]}`
+export const BOT_MESSENGER_WAVE = "origin-[122px_170px] motion-safe:animate-messenger-wave"

@@ -152,8 +152,15 @@ export function botAction(kind: string | undefined, asks = 0): BotAction {
   return kind === "running" ? "working" : kind === "unseen" ? "done" : "idle"
 }
 
+export type BotLaptop = "mac" | "windows"
+
+export function botLaptop(task: Pick<TaskRow, "repo"> & { id?: string }): BotLaptop {
+  let seed = 2166136261
+  for (const ch of task.id ?? task.repo) seed = Math.imul(seed ^ ch.charCodeAt(0), 16777619)
+  return Math.imul(seed ^ (seed >>> 16), 0x85ebca6b) < 0 ? "mac" : "windows"
+}
+
 export function botBuiltinIndex(task: Pick<TaskRow, "repo">): 0 | 1 {
-  if (ROVE_HOME.test(task.repo)) return 1
   let sum = 0
   for (const ch of task.repo) sum = (sum * 31 + ch.charCodeAt(0)) >>> 0
   return (sum % AVATARS.length) as 0 | 1

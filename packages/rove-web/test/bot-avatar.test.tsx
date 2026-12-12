@@ -3,7 +3,6 @@ import { renderToStaticMarkup } from "react-dom/server"
 import { BUILTIN_EYE_SPECS, BUILT_EYE_SPEC } from "../src/bot-avatar-art.tsx"
 import { BotAvatar } from "../src/bot-avatar.tsx"
 import { EYE_GAZE_CONFIG, computeEyeOffset, computeEyePairGaze } from "../src/bot-eye-gaze.ts"
-import { botBuiltinIndex } from "../src/bots.ts"
 
 const look = { hair: "pony", color: "#e9e9ee", acc: ["scarf"] }
 
@@ -38,21 +37,18 @@ test("a built face layers eyes under hair and shows laptop, waiting and done art
 })
 
 test("a built-in character overlays trackable eyes only when idle with followEyes enabled", () => {
-  expect(botBuiltinIndex({ repo: "/tmp/bots/rove" })).toBe(1)
-  expect([0, 1]).toContain(botBuiltinIndex({ repo: "helper" }))
-
   const idlePlain = renderToStaticMarkup(
-    <BotAvatar task={{ repo: "/tmp/bots/rove" }} action="idle" className="size-16" />,
+    <BotAvatar task={{ repo: "/tmp/bots/other" }} action="idle" className="size-16" />,
   )
   expect(idlePlain).not.toContain('data-tp-part="bot-builtin-eyes"')
 
   const idleFollow = renderToStaticMarkup(
-    <BotAvatar task={{ repo: "/tmp/bots/rove" }} action="idle" className="size-16" followEyes />,
+    <BotAvatar task={{ repo: "/tmp/bots/other" }} action="idle" className="size-16" followEyes />,
   )
   expect(idleFollow).toContain('data-tp-part="bot-builtin-eyes"')
 
   const workFollow = renderToStaticMarkup(
-    <BotAvatar task={{ repo: "/tmp/bots/rove" }} action="working" className="size-16" followEyes />,
+    <BotAvatar task={{ repo: "/tmp/bots/other" }} action="working" className="size-16" followEyes />,
   )
   expect(workFollow).not.toContain('data-tp-part="bot-builtin-eyes"')
 })
@@ -139,12 +135,8 @@ test("computeEyePairGaze converges subtly up close and aligns in parallel at a d
 })
 
 test("both built-in characters and built faces render per-eye tracking elements", () => {
-  const builtin0 = renderToStaticMarkup(
-    <BotAvatar task={{ repo: "helper" }} action="idle" className="size-16" followEyes />,
-  )
-  const builtin1 = renderToStaticMarkup(
-    <BotAvatar task={{ repo: "/tmp/bots/rove" }} action="idle" className="size-16" followEyes />,
-  )
+  const builtin0 = renderToStaticMarkup(<BotAvatar task={{ repo: "b" }} action="idle" className="size-16" followEyes />)
+  const builtin1 = renderToStaticMarkup(<BotAvatar task={{ repo: "a" }} action="idle" className="size-16" followEyes />)
   const built = renderToStaticMarkup(
     <BotAvatar task={{ repo: "b1" }} action="idle" className="size-16" face={{ images: {}, look }} followEyes />,
   )
@@ -179,4 +171,53 @@ test("compact built-ins use still portraits, and only the large working portrait
   expect(large).toContain("-typing.webp")
   expect(large).toContain("-working.webp")
   expect(large).toContain("(prefers-reduced-motion: no-preference)")
+})
+
+test("the Rove welcome, sidebar and session share the messenger unless a saved face takes precedence", () => {
+  for (const repo of ["rove", "/tmp/bots/rove", "C:\\bots\\rove"]) {
+    const task = { repo }
+    for (const action of ["idle", "working", "waiting", "done"] as const) {
+      const html = renderToStaticMarkup(<BotAvatar task={task} action={action} className="size-16" followEyes />)
+      expect(html).toContain('data-tp-part="rove-messenger"')
+      if (action === "idle") expect(html).toContain('data-tp-part="bot-eye-left"')
+    }
+  }
+  const task = { repo: "/tmp/bots/rove", id: "T" }
+  expect(renderToStaticMarkup(<BotAvatar task={task} className="size-8" />)).toContain("rove-messenger")
+  expect(renderToStaticMarkup(<BotAvatar task={task} className="size-8" face={{ look, images: {} }} />)).toContain(
+    "hair-pony.webp",
+  )
+  const own = renderToStaticMarkup(
+    <BotAvatar task={task} className="size-8" face={{ images: { working: "/own.png" } }} action="working" />,
+  )
+  expect(own).toContain("/own.png")
+  expect(own).not.toContain("bot-laptop")
+})
+
+test("each bot keeps one laptop across compact and full portraits and changes of look", () => {
+  const laptops = new Set<string>()
+  for (let i = 0; i < 16; i++) {
+    const task = { id: `session-${i}`, repo: "/tmp/bots/rove" }
+    const show = (repo: string, followEyes: boolean, face = { images: {} }) => {
+      const html = renderToStaticMarkup(
+        <BotAvatar
+          task={{ ...task, repo }}
+          action="working"
+          className={followEyes ? "size-16" : "size-8"}
+          face={face}
+          followEyes={followEyes}
+        />,
+      )
+      const marks = html.match(/data-tp-part="bot-laptop-(mac|windows)"/g)
+      expect(marks).toHaveLength(1)
+      return marks![0]!
+    }
+    const laptop = show(task.repo, true)
+    laptops.add(laptop)
+    expect(show(task.repo, false)).toBe(laptop)
+    expect(show("other", true)).toBe(laptop)
+    const custom = { images: {}, look }
+    expect(show("other", false, custom)).toBe(laptop)
+  }
+  expect(laptops.size).toBe(2)
 })
