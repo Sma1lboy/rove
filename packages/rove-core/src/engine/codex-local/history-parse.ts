@@ -128,13 +128,8 @@ function foldRolloutChunk(chunk: string, prev: CodexParseState, sessionId: strin
 
     const usageFields = codexUsageFields(parsed)
     if (!usageFields) continue
-    const base = codexUsageToSnapshot(usageFields.usage, { contextWindowTokens: usageFields.contextWindow })
-    if (!base) continue
-    const lastPrompt = usageFields.lastUsage ? numberOr(usageFields.lastUsage.input_tokens) : 0
-    const snapshot: EngineUsageSnapshot = {
-      ...base,
-      ...(lastPrompt > 0 ? { context_tokens: lastPrompt } : {}),
-    }
+    const snapshot = codexUsageSnapshot(usageFields)
+    if (!snapshot) continue
     const lastUsage = usageFields.lastUsage && codexLastUsageToMessageUsage(usageFields.lastUsage)
     if (lastUsage) {
       const messages = updatedMessages ?? prev.messages
@@ -152,6 +147,18 @@ function foldRolloutChunk(chunk: string, prev: CodexParseState, sessionId: strin
   }
 
   return { calls, completed, messages: updatedMessages ?? prev.messages, latestUsage, latestUsageTimestampMs }
+}
+
+export function codexContextFromRecord(record: Record<string, unknown>): EngineUsageSnapshot | undefined {
+  const fields = codexUsageFields(record)
+  return fields && codexUsageSnapshot(fields)
+}
+
+function codexUsageSnapshot(usageFields: CodexUsageFields): EngineUsageSnapshot | undefined {
+  const base = codexUsageToSnapshot(usageFields.usage, { contextWindowTokens: usageFields.contextWindow })
+  if (!base) return undefined
+  const lastPrompt = usageFields.lastUsage ? numberOr(usageFields.lastUsage.input_tokens) : 0
+  return { ...base, ...(lastPrompt > 0 ? { context_tokens: lastPrompt } : {}) }
 }
 
 interface CodexUsageFields {

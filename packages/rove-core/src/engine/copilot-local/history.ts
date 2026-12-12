@@ -7,6 +7,7 @@ import { isJsonlLineWithinBound, readTextFileBounded } from "../file-bounds"
 import { createAppendParseCache } from "../history-cache"
 import { sameHistoryWorktree } from "../history-worktree"
 import type { EngineHistoryReader } from "../registry.ts"
+import { scanJsonlFromEnd } from "../transcript-tail.ts"
 import { vendorConfigHome } from "../vendor-home"
 import { copilotUsageToSnapshot } from "./usage"
 
@@ -251,12 +252,20 @@ function foldEvents(raw: string, prev: CopilotParseState): CopilotParseState {
   return { messages: updatedMessages ?? prev.messages, sessionId, usageMetrics, firstUserMessage }
 }
 
+const shutdownUsage = (record: Record<string, unknown>) =>
+  record.type === "session.shutdown" ? copilotUsageToSnapshot(record.data) : undefined
+
 const PREVIEW_CHAR_CAP = 200
 
 export const copilotHistoryReader: EngineHistoryReader = {
   listSessionIdsForWorktree: (worktree) => listSessionIdsForWorktree(worktree),
   readHistory: (sessionId) => readHistory(sessionId),
-  readUsageSnapshot: async (sessionId) => (await readHistoryWithMetrics(sessionId)).usageMetrics,
+  readUsageSnapshot: async (sessionId) => {
+    const dir = await findSessionDir(sessionId, defaultDeps)
+    if (!dir) return undefined
+    const scan = await scanJsonlFromEnd(path.join(dir, "events.jsonl"), shutdownUsage).catch(() => undefined)
+    return scan?.value
+  },
   async transcriptPath(sessionId) {
     const dir = await findSessionDir(sessionId)
     return dir ? path.join(dir, "events.jsonl") : null

@@ -88,6 +88,12 @@ function timestampOf(entry: Record<string, unknown>, message: Record<string, unk
   return ms === undefined ? new Date(0).toISOString() : new Date(ms).toISOString()
 }
 
+export function piContextFromRecord(entry: Record<string, unknown>): EngineUsageSnapshot | undefined {
+  if (entry.type !== "message" || !entry.message || typeof entry.message !== "object") return undefined
+  const m = entry.message as Record<string, unknown>
+  return m.role === "assistant" && normalizePiContent(m.content).length > 0 ? usageFromMessage(m) : undefined
+}
+
 function usageFromMessage(message: Record<string, unknown>): EngineUsageSnapshot | undefined {
   const usage = message.usage
   if (!usage || typeof usage !== "object") return undefined

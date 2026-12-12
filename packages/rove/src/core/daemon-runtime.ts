@@ -251,12 +251,6 @@ export const daemonRuntime: DaemonRuntimeAdapter = {
       contextTokens: snapshot.context_tokens,
       ...(snapshot.context_window_tokens === undefined ? {} : { contextWindowTokens: snapshot.context_window_tokens }),
       ...(snapshot.context_tokens_approximate ? { approximate: true } : {}),
-      ...(snapshot.input_tokens === undefined ? {} : { inputTokens: snapshot.input_tokens }),
-      ...(snapshot.output_tokens === undefined ? {} : { outputTokens: snapshot.output_tokens }),
-      ...(snapshot.cache_read_input_tokens === undefined ? {} : { cacheReadTokens: snapshot.cache_read_input_tokens }),
-      ...(snapshot.cache_creation_input_tokens === undefined
-        ? {}
-        : { cacheCreationTokens: snapshot.cache_creation_input_tokens }),
       ...(snapshot.context_parts ? { parts: snapshot.context_parts } : {}),
     }
   },

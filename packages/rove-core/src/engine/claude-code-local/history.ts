@@ -2,13 +2,14 @@ import { randomUUID } from "node:crypto"
 import { appendFile, mkdir, readdir, realpath, stat, unlink } from "node:fs/promises"
 import path from "node:path"
 import { isObject } from "@sma1lboy/rove-core/lib/is-object.ts"
-import type { EngineUsageSnapshot, Message } from "@sma1lboy/rove-core/types/engine.ts"
+import type { EngineContextSnapshot, Message } from "@sma1lboy/rove-core/types/engine.ts"
 import { isJsonlLineWithinBound, readTextFileBounded } from "../file-bounds"
-import { type HistoryRange, foldLargeFile, fullHistory, largeHistory } from "../large-history.ts"
+import { type HistoryRange, fullHistory, largeHistory } from "../large-history.ts"
 import type { EngineHistoryReader } from "../registry.ts"
+import { scanJsonlFromEnd } from "../transcript-tail.ts"
 import { vendorConfigHome } from "../vendor-home"
 import { probeContext, probedContext } from "./context-probe"
-import { foldSessionUsage, parseJsonl, parseSessionRaw } from "./history-parse"
+import { lastContextTokens, parseJsonl, parseSessionRaw } from "./history-parse"
 
 export { parseJsonl } from "./history-parse"
 
@@ -121,52 +122,35 @@ async function findSessionRaw(
 
 export async function readUsageSnapshot(
   sessionId: string,
-  deps: HistoryDeps = defaultDeps,
-): Promise<EngineUsageSnapshot | undefined> {
-  const found = await findSessionRaw(sessionId, deps)
-  if (!found) return undefined
-  const large =
-    !found.raw && deps === defaultDeps
-      ? await foldLargeFile(
-          found.path,
-          () => foldSessionUsage(""),
-          (text, prev) => {
-            const next = foldSessionUsage(text)
-            for (const [id, usage] of next.byMessage)
-              prev.byMessage.set(id.startsWith("#anon-") ? `#anon-${prev.byMessage.size}` : id, usage)
-            return { byMessage: prev.byMessage, last: next.last ?? prev.last }
-          },
-        )
-      : undefined
-  const { byMessage, last } = large ?? foldSessionUsage(found.raw)
-  let input = 0
-  let output = 0
-  let cacheRead = 0
-  let cacheCreate = 0
-  for (const usage of byMessage.values()) {
-    input += usage.input_tokens
-    output += usage.output_tokens
-    cacheRead += usage.cache_read_input_tokens ?? 0
-    cacheCreate += usage.cache_creation_input_tokens ?? 0
+  deps: Pick<HistoryDeps, "projectsDir" | "readdir"> = defaultDeps,
+): Promise<EngineContextSnapshot | undefined> {
+  const file = await findSessionPath(sessionId, deps)
+  if (!file) return undefined
+  const context = (await scanJsonlFromEnd(file, lastContextTokens)).value
+  if (!context) return undefined
+  return { context_tokens: context, context_tokens_approximate: true, ...probedParts(sessionId, context) }
+}
+
+const sessionPaths = new Map<string, string>()
+
+async function findSessionPath(sessionId: string, deps: Pick<HistoryDeps, "projectsDir" | "readdir">) {
+  const root = deps.projectsDir()
+  const isFile = async (p: string) => (await stat(p).catch(() => null))?.isFile() === true
+  const known = sessionPaths.get(sessionId)
+  if (known?.startsWith(root) && (await isFile(known))) return known
+  for (const dir of await deps.readdir(root)) {
+    const candidate = path.join(root, dir, `${sessionId}.jsonl`)
+    if (!(await isFile(candidate))) continue
+    sessionPaths.set(sessionId, candidate)
+    return candidate
   }
-  if (input === 0 && output === 0) return undefined
-  const lastContext = last
-    ? last.input_tokens + (last.cache_read_input_tokens ?? 0) + (last.cache_creation_input_tokens ?? 0)
-    : 0
-  return {
-    input_tokens: input,
-    output_tokens: output,
-    ...(cacheRead > 0 ? { cache_read_input_tokens: cacheRead } : {}),
-    ...(cacheCreate > 0 ? { cache_creation_input_tokens: cacheCreate } : {}),
-    ...(lastContext > 0 ? { context_tokens: lastContext, context_tokens_approximate: true } : {}),
-    ...(lastContext > 0 ? probedParts(sessionId, lastContext) : {}),
-  }
+  return undefined
 }
 
 function probedParts(
   sessionId: string,
   context: number,
-): Pick<EngineUsageSnapshot, "context_parts" | "context_window_tokens"> {
+): Pick<EngineContextSnapshot, "context_parts" | "context_window_tokens"> {
   const probe = probedContext(sessionId)
   if (!probe) return {}
   const counted = probe.parts.filter((part) => !part.deferred)

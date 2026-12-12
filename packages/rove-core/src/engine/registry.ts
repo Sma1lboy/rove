@@ -2,9 +2,9 @@ import type { RemoteNotesFile } from "@sma1lboy/rove-core/machines/remote-worksp
 import type {
   BackgroundCommand,
   EngineCapabilities,
+  EngineContextSnapshot,
   EngineIdentity,
   EngineQuotaUsage,
-  EngineUsageSnapshot,
   Message,
 } from "@sma1lboy/rove-core/types/engine.ts"
 import { type VendorId, isBuiltinVendor } from "@sma1lboy/rove-core/types/vendor.ts"
@@ -46,7 +46,7 @@ export interface EngineHistoryReader {
   listSessionIdsForWorktree(worktree: string): Promise<readonly string[]>
   readHistory(sessionId: string): Promise<readonly Message[]>
   readHistoryWindow?(sessionId: string, range: HistoryRange): Promise<HistoryWindow>
-  readUsageSnapshot?(sessionId: string): Promise<EngineUsageSnapshot | undefined>
+  readUsageSnapshot?(sessionId: string): Promise<EngineContextSnapshot | undefined>
   readSessionModel?(sessionId: string, worktree?: string): Promise<string | null>
   probeContext?(sessionId: string): Promise<void>
   transcriptPath(sessionId: string, worktree: string): Promise<string | null>
