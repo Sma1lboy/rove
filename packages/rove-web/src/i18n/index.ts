@@ -14,6 +14,7 @@ import * as panel from "./panel.ts"
 import * as prompts from "./prompts.ts"
 import * as rail from "./rail.ts"
 import * as review from "./review.ts"
+import * as routineTime from "./routine-time.ts"
 import * as runLog from "./run-log.ts"
 import * as settings from "./settings.ts"
 import * as snapshot from "./snapshot.ts"
@@ -32,6 +33,7 @@ const parts = [
   settings,
   compare,
   prompts,
+  routineTime,
   runLog,
   usage,
   transcript,
@@ -57,6 +59,7 @@ export const en = Object.assign({}, ...parts.map((part) => part.en)) as typeof r
   typeof settings.en &
   typeof compare.en &
   typeof prompts.en &
+  typeof routineTime.en &
   typeof runLog.en &
   typeof usage.en &
   typeof transcript.en &
