@@ -8,6 +8,7 @@ import { openCompare } from "./layout.ts"
 import { useLinkBadges } from "./link-badges.tsx"
 import { openMachines } from "./machines-dialog.tsx"
 import type { AppModel } from "./model.ts"
+import { useSessionAttempt } from "./new-session-attempt.ts"
 import { BranchChips } from "./new-session-branch.tsx"
 import { ATTACHMENTS_KEY, WORKTREE_KEY, keepDraft, usePromptDraft } from "./new-session-draft.ts"
 import { EngineChip, ModelChip, useEnginePicks } from "./new-session-engines.tsx"
@@ -17,6 +18,7 @@ import {
   ComposerNote,
   MachineChip,
   remoteEmpty,
+  remoteProgress,
   spawnInSandbox,
   spawnOnMachine,
   startError,
@@ -24,7 +26,7 @@ import {
   useRemoteTarget,
 } from "./new-session-machine.tsx"
 import { ChipPopover } from "./new-session-menus.tsx"
-import { ComposerMore } from "./new-session-more.tsx"
+import { AdvancedToggle, ComposerMore } from "./new-session-more.tsx"
 import { useRepoProbes } from "./new-session-probes.ts"
 import type { ProbeResult } from "./new-session-probes.ts"
 import { cloneLabel, remoteCheckout, remoteRef } from "./new-session-remote.ts"
@@ -98,15 +100,13 @@ export function NewSessionView({ model, seed }: { model: AppModel; seed: NewSess
   const [pickedModel, setPickedModel] = useState("")
   const [starting, setStarting] = useState(false)
   const slow = useSlowSetup(starting ? "spawn" : null)
-  const [busy, setBusy] = useState(false)
+  const { run, request, busy, blocked, error, setError, retry } = useSessionAttempt(model.client)
   const [progress, setProgress] = useState("")
   const [worktree, setWorktreeState] = useState(() => seed.worktree ?? localStorage.getItem(WORKTREE_KEY) !== "0")
   const setWorktree = (on: boolean): void => {
     localStorage.setItem(WORKTREE_KEY, on ? "1" : "0")
     setWorktreeState(on)
   }
-  const [error, setError] = useState<string | null>(null)
-  const lastTry = useRef<() => void>(() => {})
   const { attachments, attach, remove, ready, clear } = useAttachments(model, setError, ATTACHMENTS_KEY)
   const area = useRef<HTMLTextAreaElement>(null)
   const grow = useReturnField(useGrow(prompt, area))
@@ -118,6 +118,7 @@ export function NewSessionView({ model, seed }: { model: AppModel; seed: NewSess
   const at_ = useRemoteTarget(model, { machine: seed.machine, repo: seed.repo }, choice)
   const { machines, machine, remote, machineName, remoteList, engineThere, shown } = at_
   const { pick: remotePick, setPick: setRemotePick, base: remoteBase, setBase: setRemoteBase } = at_
+  const [advanced, expand] = useState(remote || at_.auto || !worktree)
   const sh = useShellPick(shown, !remote)
   // biome-ignore lint/correctness/useExhaustiveDependencies: machine is the trigger, not read
   useEffect(() => setError(null), [machine])
@@ -174,19 +175,25 @@ export function NewSessionView({ model, seed }: { model: AppModel; seed: NewSess
     return res.path
   }
 
+  const finish = (created?: string, compared?: string, at?: Date) => {
+    if (!sh.on && !(remote && engineThere) && picks.ids.length <= 1) rememberPreferredEngine(model, engineId)
+    if (at) toast(t("newSession.laterSet", { time: formatStartsAt(at) }))
+    keepDraft("")
+    if (!remote) clear()
+    newSession.set(null)
+    if (compared) openCompare(compared)
+    else if (created) model.selectWhenListed(created)
+    if (seed.retryOf && created) offerArchiveOriginal(model, seed.retryOf)
+  }
+
   const startRemote = async () => {
     if (!remotePick) return setError(t("newSession.needRepo"))
     if (!prompt.trim()) return setError(t("newSession.needPrompt"))
     const lacks = shown.missing?.has(engineId) && engineName
     if (lacks) return setError(t("newSession.engineMissingOn", { engine: lacks, machine: machineName }))
-    setBusy(true)
-    setProgress(
-      remotePick.clone
-        ? t("newSession.cloningOn", { source: cloneLabel(remotePick.ref), machine: machineName })
-        : t("newSession.startingOn", { machine: machineName }),
-    )
+    setProgress(remoteProgress(remotePick, machineName))
     try {
-      const created = await spawnOnMachine(model, {
+      const created = await spawnOnMachine(model, request, {
         pick: remotePick,
         machine,
         engine: engineId,
@@ -196,26 +203,17 @@ export function NewSessionView({ model, seed }: { model: AppModel; seed: NewSess
         engineThere,
         model: modelValue,
       })
-      if (!engineThere) rememberPreferredEngine(model, engineId)
-      keepDraft("")
-      newSession.set(null)
-      if (created) model.selectWhenListed(created)
-      if (seed.retryOf && created) offerArchiveOriginal(model, seed.retryOf)
-    } catch (err) {
-      setError(startError(err))
+      finish(created)
     } finally {
-      setBusy(false)
       setProgress("")
     }
   }
 
-  const start = async (at?: Date) => {
-    lastTry.current = () => void start(at)
-    setError(null)
+  const start = (at?: Date) => run(submit, at)
+  const submit = async (at?: Date) => {
     if (remote) return startRemote()
     if (!primary && !ungrouped && toClones.length === 0) return setError(t("newSession.needRepo"))
     if (!prompt.trim() && !sh.on) return setError(t("newSession.needPrompt"))
-    setBusy(true)
     const text = badges.expand(prompt)
     const first = withRefs(text.trim(), await ready())
     try {
@@ -233,13 +231,13 @@ export function NewSessionView({ model, seed }: { model: AppModel; seed: NewSess
       if (plainNow && fresh.length + clones.length > 1) throw new Error(t("newSession.plainMulti"))
       let created: string | undefined
       let compared: string | undefined
-      const request = model.client.request.bind(model.client)
       const launched = (id: string) => showLaunch(model.client, id)
       const mark = (id: string) => model.markOpening(id)
       const picked = list.map((path, i) => ({ repo: fresh[i]?.repo ?? path, baseRef: bases[path] ?? "" }))
       const only = (list.length + clones.length === 1 && !worktree) || plainNow
       const checkout = only ? (picked[0]?.repo ?? clones[0] ?? "") : null
-      if (at_.sandbox) created = await spawnInSandbox(model, sandboxRepo, remoteBase, engineId, first, modelValue)
+      if (at_.sandbox)
+        created = await spawnInSandbox(model, request, sandboxRepo, remoteBase, engineId, first, modelValue)
       else if (sh.on) {
         const place = ungrouped ? null : (checkout ?? { repos: picked, branch: branchName.trim() })
         created = await startShell(request, place, text)
@@ -251,7 +249,7 @@ export function NewSessionView({ model, seed }: { model: AppModel; seed: NewSess
         const alone = list.length === 1 && clones.length === 0
         const place = at_.auto && !at && alone && picks.ids.length <= 1 && attachments.length === 0 && !commandFrom
         if (!at && !clones.length) setStarting(true)
-        const res = await model.client.request<SpawnReply>("task.spawn", {
+        const res = await request<SpawnReply>("task.spawn", {
           ...spawnArgs({
             repos: picked,
             branch: branchName.trim(),
@@ -270,26 +268,14 @@ export function NewSessionView({ model, seed }: { model: AppModel; seed: NewSess
         compared = res.groupId
         if (res.pendingStartId && !at) launched(res.pendingStartId)
       }
-      if (!sh.on && picks.ids.length <= 1) rememberPreferredEngine(model, engineId)
-      if (at) toast(t("newSession.laterSet", { time: formatStartsAt(at) }))
-      keepDraft("")
-      clear()
-      newSession.set(null)
-      if (compared) openCompare(compared)
-      else if (created) model.selectWhenListed(created)
-      if (seed.retryOf && created) offerArchiveOriginal(model, seed.retryOf)
+      finish(created, compared, at)
     } catch (err) {
       const round = partialRoundId(err)
-      if (round) {
-        keepDraft("")
-        clear()
-        newSession.set(null)
-        toast(err instanceof Error ? err.message : String(err), "error")
-        openCompare(round)
-      } else setError(startError(err))
+      if (!round) throw err
+      toast(startError(err), "error")
+      finish(undefined, round)
     } finally {
       setStarting(false)
-      setBusy(false)
       setProgress("")
     }
   }
@@ -308,7 +294,6 @@ export function NewSessionView({ model, seed }: { model: AppModel; seed: NewSess
     repoTouched.current = true
     at_.switchTo(alias, primary)
     setRepoQuery("")
-    setError(null)
     setUngrouped(false)
   }
 
@@ -322,6 +307,7 @@ export function NewSessionView({ model, seed }: { model: AppModel; seed: NewSess
       </div>
       <form
         className={C.COMPOSER}
+        inert={busy}
         onSubmit={(e) => {
           e.preventDefault()
           void start()
@@ -379,15 +365,16 @@ export function NewSessionView({ model, seed }: { model: AppModel; seed: NewSess
               onRecording={setListening}
             />
             {!(listening && !talks) && (
-              <SendButton label={t("newSession.start")} disabled={busy || !(prompt.trim() || sh.on)} card={!talks} />
+              <SendButton
+                label={t("newSession.start")}
+                disabled={blocked || busy || !(prompt.trim() || sh.on)}
+                card={!talks}
+              />
             )}
           </div>
         </div>
         <div ref={bar} className={C.BAR}>
           <div className={C.BAR_GROUP}>
-            {(machines.length > 0 || at_.e2b) && (
-              <MachineChip at={at_} onPick={pickMachine} onSilent={() => openMachines(model)} />
-            )}
             <ChipPopover
               field="repo"
               yields="keep"
@@ -458,6 +445,17 @@ export function NewSessionView({ model, seed }: { model: AppModel; seed: NewSess
                 />
               )}
             </ChipPopover>
+          </div>
+          <div className={C.BAR_GROUP_END}>
+            <EngineChip choice={engineMenu} picks={picks} available={compareAvailable} missing={shown.missing} />
+            <AdvancedToggle open={advanced} onToggle={() => expand(!advanced)} />
+          </div>
+        </div>
+        {advanced && (
+          <div className={C.OPTIONS}>
+            {(machines.length > 0 || at_.e2b) && (
+              <MachineChip at={at_} onPick={pickMachine} onSilent={() => openMachines(model)} />
+            )}
             <BranchChips
               remote={remote || at_.sandbox}
               remotePick={at_.sandbox ? (sandboxRepo ? { ref: sandboxRepo, clone: true } : null) : remotePick}
@@ -478,9 +476,6 @@ export function NewSessionView({ model, seed }: { model: AppModel; seed: NewSess
               branchName={branchName}
               onBranchName={setBranchName}
             />
-          </div>
-          <div className={C.BAR_GROUP_END}>
-            <EngineChip choice={engineMenu} picks={picks} available={compareAvailable} missing={shown.missing} />
             {!(remote && engineThere) && !picks.comparing && !sh.on && models.length > 0 && (
               <ModelChip models={models} model={modelValue} onModel={setPickedModel} />
             )}
@@ -491,8 +486,13 @@ export function NewSessionView({ model, seed }: { model: AppModel; seed: NewSess
               agentPlace={remote ? { machine: machineName, there: engineThere, onPick: at_.setEngineThere } : undefined}
             />
           </div>
-        </div>
-        <ComposerNote progress={busy ? progress : ""} error={error} busy={busy} onRetry={() => lastTry.current()} />
+        )}
+        <ComposerNote
+          progress={busy ? progress : ""}
+          error={error}
+          busy={busy}
+          onRetry={retry ? () => void start(retry.at) : undefined}
+        />
       </form>
     </div>
   )
