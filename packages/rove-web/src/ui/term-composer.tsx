@@ -19,7 +19,8 @@ import { Dots } from "./dots.tsx"
 import { PRESS, SQUARE, glassSurface } from "./glass.ts"
 import { GROW, useGrow } from "./grow.ts"
 
-const BAR = "relative z-5 hidden h-[calc(60px+2*var(--hairline))] items-end px-0.5 py-1.5 touch:flex"
+const BAR =
+  "relative z-5 hidden h-[calc(60px+2*var(--hairline))] items-end px-0.5 py-1.5 touch:flex narrow:has-[+.term-keys]:h-[calc(54px+2*var(--hairline))] narrow:has-[+.term-keys]:pb-0 narrow:has-[+.term-keys]:[&>div]:rounded-b-none"
 const BAR_ALWAYS = "relative z-5 flex min-h-[calc(60px+2*var(--hairline))] items-end px-0.5 py-1.5"
 const CHIPS = "basis-full px-1.5 pt-1.5 pb-1"
 const row = (faint: boolean): string =>

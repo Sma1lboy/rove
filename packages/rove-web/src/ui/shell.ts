@@ -115,7 +115,7 @@ export const PILL_BAR =
   "block h-full w-[2px] rounded-full bg-current transition-transform duration-100 ease-linear motion-reduce:transition-none"
 export const TERM_QUOTE = "absolute top-2.5 right-2.5 z-4"
 
-export const TERM_KEY_ROW = `mx-0.5 mb-1.5 keyboard:mb-0 hidden gap-2 keyboard:gap-0 overflow-x-auto scrollbar-none rounded-[14px] px-px py-0.5 touch:flex ${glass()}`
+export const TERM_KEY_ROW = `term-keys mx-0.5 mb-1.5 keyboard:mb-0 hidden gap-2 narrow:gap-0 keyboard:gap-0 overflow-x-auto scrollbar-none rounded-[14px] px-px py-0.5 touch:flex ${glass()} narrow:[form[data-composer]+&]:shadow-none narrow:[form[data-composer]+&]:rounded-t-none narrow:[form[data-composer]+&]:border-t-0`
 const KEY_LOOK = {
   off: "bg-transparent text-ink",
   on: "bg-accent-soft text-accent",

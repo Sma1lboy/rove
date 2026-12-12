@@ -299,7 +299,7 @@ export function StartComposer({ model, seed }: { model: AppModel; seed: NewSessi
   return (
     <NewSessionFrame seed={seed} scroller={scroller}>
       <form
-        className={C.COMPOSER}
+        className={C.SESSION_COMPOSER}
         inert={busy}
         onSubmit={(e) => {
           e.preventDefault()

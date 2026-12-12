@@ -220,6 +220,17 @@ async function run({ size, scheme, scene }: (typeof jobs)[number]): Promise<void
         const toggle = page.getByRole("button", { name: "Advanced", exact: true })
         const positions = () =>
           Promise.all([page.locator("form textarea"), toggle].map((el) => el.evaluate((node) => node.getBoundingClientRect().top)))
+        if (size <= 390) {
+          const [repo, engine, advanced] = await Promise.all(
+            [page.locator("form [data-field=repo]"), page.locator("form [data-field=engine]"), toggle].map((control) =>
+              control.evaluate((el) => el.getBoundingClientRect().toJSON()),
+            ),
+          )
+          if (repo.y !== engine.y || engine.y !== advanced.y || Math.abs(repo.width - engine.width) > 0.5)
+            throw new Error("Workspace and engine must split the row beside Advanced")
+          if (advanced.width !== 44 || [repo, engine, advanced].some((rect) => rect.height !== 44))
+            throw new Error("Phone session controls must share a 44px height and a square Advanced button")
+        }
         const before = await positions()
         if (before[1] >= before[0]) throw new Error("Advanced must open above the prompt")
         await toggle.click()

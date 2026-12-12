@@ -4,7 +4,7 @@ function fit(bar: HTMLElement | null): void {
   const left = bar?.firstElementChild
   if (!bar || !left) return
   delete bar.dataset.tight
-  if (getComputedStyle(bar).flexDirection === "column") return
+  if (getComputedStyle(left).display === "contents" || getComputedStyle(bar).flexDirection === "column") return
   const end = left.nextElementSibling
   const name = bar.querySelector<HTMLElement>("[data-engine-name]")
   if (end && name) bar.dataset.measuring = ""
