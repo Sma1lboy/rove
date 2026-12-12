@@ -1,5 +1,6 @@
 import { hostname } from "node:os"
 import { ApiError } from "@sma1lboy/rove-core/lib/api-error.ts"
+import { parseBoolLiteral } from "@sma1lboy/rove-core/lib/argv.ts"
 import { errorMessage } from "@sma1lboy/rove-core/lib/error-message.ts"
 import {
   type MachineEntry,
@@ -231,6 +232,18 @@ export async function forwardVerb(
   params: ApiParams,
   socketPath?: string,
 ): Promise<ApiEnvelope> {
+  if (
+    verb === "land" &&
+    params.verify !== undefined &&
+    parseBoolLiteral(String(params.verify)) !== false &&
+    !parseBoolLiteral(String(params["dry-run"]))
+  ) {
+    return failure(
+      "VERIFY_UNSUPPORTED",
+      "Remote land cannot review before publishing. Run verify separately on the target machine.",
+      { machine: entry.alias },
+    )
+  }
   const target = socketPath ?? (await machineDaemonSocket(entry))
   if (!target) return offline(entry.alias)
   const client = new RoveDaemonClient(target)

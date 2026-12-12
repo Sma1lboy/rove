@@ -108,3 +108,7 @@ bun packages/rove/scripts/review-feedback.ts mark OUTCOME_ID fixed 1 COMMIT
 bun packages/rove/scripts/review-feedback.ts mark OUTCOME_ID false-positive 1 "test and result"
 bun packages/rove/scripts/review-feedback.ts mark OUTCOME_ID regression - ISSUE_URL
 ```
+
+Forwarded `land --verify` refuses with `VERIFY_UNSUPPORTED` before any publish
+request. Use `verify` on the target machine separately. A dry run still only
+probes the destination.
