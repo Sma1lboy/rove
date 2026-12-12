@@ -26,7 +26,7 @@ import {
   useRemoteTarget,
 } from "./new-session-machine.tsx"
 import { ChipPopover } from "./new-session-menus.tsx"
-import { AdvancedToggle, ComposerMore } from "./new-session-more.tsx"
+import { AdvancedToggle, ComposerMore, keepOptionsVisible } from "./new-session-more.tsx"
 import { useRepoProbes } from "./new-session-probes.ts"
 import type { ProbeResult } from "./new-session-probes.ts"
 import { cloneLabel, remoteCheckout, remoteRef } from "./new-session-remote.ts"
@@ -452,7 +452,7 @@ export function NewSessionView({ model, seed }: { model: AppModel; seed: NewSess
           </div>
         </div>
         {advanced && (
-          <div className={C.OPTIONS}>
+          <div ref={keepOptionsVisible} className={C.OPTIONS}>
             {(machines.length > 0 || at_.e2b) && (
               <MachineChip at={at_} onPick={pickMachine} onSilent={() => openMachines(model)} />
             )}

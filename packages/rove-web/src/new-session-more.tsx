@@ -1,3 +1,4 @@
+import { autoUpdate } from "@floating-ui/dom"
 import { IconAdjustmentsHorizontal } from "@tabler/icons-react"
 import { type ReactNode, useState } from "react"
 import { t } from "./i18n/index.ts"
@@ -98,6 +99,17 @@ function Row(props: { label: string; dim?: ReactNode; sub?: boolean; disabled?: 
       )}
     </button>
   )
+}
+
+export function keepOptionsVisible(panel: HTMLDivElement | null) {
+  const form = panel?.closest("form")
+  const viewport = form?.parentElement
+  if (!panel || !form || !viewport) return
+  return autoUpdate(form, panel, () => {
+    const top = form.getBoundingClientRect().top + panel.offsetTop
+    const shift = Math.max(0, viewport.getBoundingClientRect().top - top)
+    panel.style.translate = shift ? `0 ${shift}px` : ""
+  })
 }
 
 export function AdvancedToggle({ open, onToggle }: { open: boolean; onToggle: () => void }) {
