@@ -8,6 +8,7 @@ import {
   connectorFocus,
   dismissSessionAction,
   page,
+  routineBot,
   sessionsRepo,
   settingsAt,
 } from "./ui.ts"
@@ -30,6 +31,7 @@ narrowPane.subscribe(() => {
 export const enterWorkspace = (): void => narrowPane.set("workspace")
 export const backToTasks = (): void => narrowPane.set("sidebar")
 export function openPage(id: PageId): void {
+  if (id === "routines") routineBot.set(null)
   settingsAt.set(null)
   page.set(id)
   enterWorkspace()

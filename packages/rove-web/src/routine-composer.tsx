@@ -42,6 +42,7 @@ export interface TargetTask {
 export function RoutineComposer(props: {
   repos: readonly string[]
   tasks: readonly TargetTask[]
+  defaultTarget?: ComposerDraft["target"]
   defaultRepo?: string
   onSubmit: (draft: ComposerDraft) => void
 }) {
@@ -50,6 +51,7 @@ export function RoutineComposer(props: {
   const intl = useLocale() === "zh" ? "zh-CN" : "en-US"
   const [draft, setDraft] = useState<ComposerDraft>(() => ({
     ...EMPTY_DRAFT,
+    target: props.defaultTarget,
     repo:
       props.repos.find((repo) => props.defaultRepo && repoKey(repo) === repoKey(props.defaultRepo)) ??
       props.repos[0] ??
