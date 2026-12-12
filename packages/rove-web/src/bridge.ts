@@ -35,6 +35,7 @@ interface Pending {
   readonly resolve: (value: unknown) => void
   readonly reject: (err: Error) => void
   readonly progress?: (line: string) => void
+  readonly bytes: number
 }
 
 const BACKOFF_MS = [500, 1000, 2000, 4000, 8000, 15000]
@@ -42,7 +43,15 @@ const WAKE_PROBE_MS = 4000
 const LISTEN_MS = 3000
 const SILENT_TICKS_BEFORE_PROBE = 3
 const CONNECT_DEADLINE_MS = 10_000
-const SEND_ON_RECONNECT = new Set(["task.spawn", "task.create", "task.openScratch"])
+const SEND_ON_RECONNECT = new Set([
+  "task.spawn",
+  "task.create",
+  "task.openScratch",
+  "tab.send",
+  "attachment.put",
+  "attachment.part",
+])
+const SLOW_UPLINK_BYTES_PER_MS = 32
 
 export class BridgeClient {
   readonly conn: Store<ConnView> = createStore<ConnView>({ state: "connecting", hello: null, failures: 0 })
@@ -81,7 +90,9 @@ export class BridgeClient {
     }
     const ws = this.ws
     if (!ws || this.conn.get().state !== "open" || this.deadline !== null) return
-    this.armDeadline(ws, WAKE_PROBE_MS)
+    let ahead = 0
+    for (const p of this.pending.values()) ahead += p.bytes
+    this.armDeadline(ws, WAKE_PROBE_MS + ahead / SLOW_UPLINK_BYTES_PER_MS)
     this.request("hello").then(
       () => this.clearDeadline(),
       (e) => {
@@ -139,9 +150,10 @@ export class BridgeClient {
     }
     if (this.silentTicks > 0) this.checkNow()
     const id = this.nextId++
+    const frame = JSON.stringify({ id, op, args })
     return new Promise<T>((resolve, reject) => {
-      this.pending.set(id, { resolve: (v) => resolve(v as T), reject, progress: onProgress })
-      ws.send(JSON.stringify({ id, op, args }))
+      this.pending.set(id, { resolve: (v) => resolve(v as T), reject, progress: onProgress, bytes: frame.length })
+      ws.send(frame)
     })
   }
 
