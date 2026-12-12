@@ -135,8 +135,7 @@ export function PrefixHud({ model }: { model: AppModel }) {
     <output className={PREFIX_HUD}>
       {fresh.map((entry) => (
         <HudLine key={entry.id} at={entry.at}>
-          <span className="text-accent">{prefixKey()}</span> + {entry.stroke} →{" "}
-          {entry.action ? labelOf(entry.action) : <span className="text-muted">∅</span>}
+          <span className="text-accent">{prefixKey()}</span> + {entry.stroke} → {labelOf(entry.action)}
         </HudLine>
       ))}
       {armedAt !== null && (

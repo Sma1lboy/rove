@@ -234,9 +234,7 @@ export function PrefixHud(props: { left: number; width: number }) {
         <box key={entry.id} paddingLeft={1} paddingRight={1} backgroundColor={theme.backgroundDialog}>
           <text fg={theme.textMuted} wrapMode="none">
             {truncateEndCells(
-              `${entry.prefixKey ? `${entry.prefixKey} + ` : ""}${entry.stroke} ${
-                entry.action ? `→ ${actionLabel(entry.action, t)}` : "∅"
-              }`,
+              `${entry.prefixKey ? `${entry.prefixKey} + ` : ""}${entry.stroke} → ${actionLabel(entry.action, t)}`,
               width - 2,
               charWidth,
             )}

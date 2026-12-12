@@ -16,6 +16,8 @@ Keys follow three patterns, scoped either Rove-wide or to the focused pane:
 
 Inside an embedded terminal, unclaimed keys pass straight to the engine. `ctrl+a` still works there; press `ctrl+q` to return focus to the sidebar.
 
+**PROPOSED** Press the same prefix twice in a focused terminal (by default, `ctrl+a` then `ctrl+a`) to send it once to the app. An explicit prefix binding takes precedence. Other unbound second strokes dismiss the guide silently.
+
 Tapping the prefix opens the command guide and marks on-screen buttons with their shortcuts. Switch **Settings → Keybindings → Prefix tap** to **Complete guide only** to hide those badges.
 
 ## Search actions

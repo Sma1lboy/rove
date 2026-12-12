@@ -193,7 +193,7 @@ function dispatchMode(
   snapshot: readonly RegisteredBinding[],
   evt: KeyEvent,
   candidates: string[],
-  prefix: boolean,
+  mode: "prefix" | "direct" | "passthrough",
   runCmd: (cmd: () => void) => void,
 ): Binding | null {
   for (let i = snapshot.length - 1; i >= 0; i--) {
@@ -203,12 +203,16 @@ function dispatchMode(
     if (cfg.enabled === false) continue
     let hit: Binding | undefined
     for (const candidate of candidates) {
-      hit = cfg.bindings.find((binding) => Boolean(binding.prefix) === prefix && binding.key === candidate)
+      hit = cfg.bindings.find((binding) => {
+        if (binding.key !== candidate) return false
+        if (mode === "passthrough") return binding.passthrough
+        return Boolean(binding.prefix) === (mode === "prefix")
+      })
       if (hit) break
     }
     if (hit) {
       if (hit.yieldToPassthrough && inputPassthroughReachable(snapshot)) continue
-      if (!cfg.modal && isDev()) warnShadowedMatch(snapshot, i, candidates, prefix)
+      if (!cfg.modal && mode !== "passthrough" && isDev()) warnShadowedMatch(snapshot, i, candidates, mode === "prefix")
       runCmd(() => hit!.cmd(evt, hit!.slot))
       return hit
     }
@@ -258,13 +262,12 @@ export function dispatchKeyEvent(
           return true
         }
         resetPrefixState()
-        const hit = dispatchMode(snapshot, evt as KeyEvent, candidates, true, runCmd)
-        prefixHudPush({
-          prefixKey: armedPrefixKey,
-          stroke: candidates[0] ?? "",
-          action: hit ? (hit.id ?? hit.key) : null,
-          at: now,
-        })
+        const hit = dispatchMode(snapshot, evt as KeyEvent, candidates, "prefix", runCmd)
+        if (hit) {
+          prefixHudPush({ prefixKey: armedPrefixKey, stroke: candidates[0] ?? "", action: hit.id ?? hit.key, at: now })
+        } else if (candidates.includes(armedPrefixKey)) {
+          dispatchMode(snapshot, evt as KeyEvent, candidates, "passthrough", runCmd)
+        }
         evt.preventDefault()
         return true
       }
@@ -280,7 +283,7 @@ export function dispatchKeyEvent(
       }
     }
 
-    const direct = dispatchMode(snapshot, evt as KeyEvent, candidates, false, runCmd)
+    const direct = dispatchMode(snapshot, evt as KeyEvent, candidates, "direct", runCmd)
     if (direct) {
       if (direct.id && direct.key.includes("+") && !direct.key.startsWith("shift+")) {
         prefixHudPush({ prefixKey: "", stroke: direct.key, action: direct.id ?? direct.key, at: now })

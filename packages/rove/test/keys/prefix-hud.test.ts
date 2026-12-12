@@ -91,13 +91,36 @@ describe("prefix HUD feed", () => {
     expect(prefixHudState().guide?.options).toEqual([{ stroke: "t", action: "modal.tab" }])
   })
 
-  test("a second stroke that matches nothing lands a null-action (miss) entry", () => {
+  test("unbound strokes disarm silently", () => {
     const stack = [registration(1, "t", "tab.new")]
 
     dispatchKeyEvent(stack, event("a", true), 100)
     dispatchKeyEvent(stack, event("x"), 200)
 
-    expect(prefixHudState().entries[0]).toMatchObject({ stroke: "x", action: null })
+    expect(prefixHudState()).toEqual({ guide: null, entries: [] })
+  })
+
+  test.each(["a", "x"])("repeating ctrl+%s only forwards the second stroke to the terminal", (key) => {
+    const chord = `ctrl+${key}`
+    configurePrefix({ key: "ctrl+a", extraKeys: ["ctrl+x"], timeoutMs: 5000 })
+    const forwarded: string[] = []
+    const terminal = {
+      id: 2,
+      config: () => ({ bindings: [{ key: chord, passthrough: true, cmd: () => forwarded.push(chord) }] }),
+    }
+    const stack = [registration(1, "t"), terminal]
+    dispatchKeyEvent(stack, event(key, true), 100)
+    expect(forwarded).toEqual([])
+    dispatchKeyEvent(stack, event(key, true), 200)
+    expect(forwarded).toEqual([chord])
+    expect(prefixHudState()).toEqual({ guide: null, entries: [] })
+  })
+
+  test("an explicit prefix binding wins over literal forwarding", () => {
+    const stack = [registration(1, "ctrl+a", "custom")]
+    dispatchKeyEvent(stack, event("a", true), 100)
+    dispatchKeyEvent(stack, event("a", true), 200)
+    expect(prefixHudState().entries.map((entry) => entry.action)).toEqual(["custom"])
   })
 
   test("escape cancels the armed sequence without landing an entry", () => {
@@ -124,7 +147,7 @@ describe("prefix HUD feed", () => {
   })
 
   test("the feed keeps only the latest three entries", () => {
-    const stack = [registration(1, "t", "tab.new")]
+    const stack = ["t", "x", "y", "z"].map((key, index) => registration(index, key))
 
     dispatchKeyEvent(stack, event("a", true), 0)
     dispatchKeyEvent(stack, event("t"), 1)

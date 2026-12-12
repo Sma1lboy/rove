@@ -178,9 +178,11 @@ function resolve(model: AppModel, candidates: readonly string[]): WebCommand | u
 }
 
 let armedAt: number | null = null
+let terminalPrefix: string | null = null
 let armTimer: number | null = null
 
 function disarm(): void {
+  terminalPrefix = null
   armedAt = null
   if (armTimer !== null) window.clearTimeout(armTimer)
   armTimer = null
@@ -188,12 +190,13 @@ function disarm(): void {
   if (state.guide?.kind === "prefix") hud.set({ ...state, guide: null })
 }
 
-export function armPrefix(): void {
+export function armPrefix(terminalStroke: string | null = null): void {
   if (armedAt !== null) {
     disarm()
     return
   }
   if (dialog.get() || prefixKey() === null) return
+  terminalPrefix = terminalStroke
   armedAt = Date.now()
   hud.set({ ...hud.get(), guide: { kind: "prefix", armedAt } })
   if (armTimer !== null) window.clearTimeout(armTimer)
@@ -204,8 +207,9 @@ export function runPrefixStroke(model: AppModel, stroke: string | readonly strin
   disarm()
   const candidates = typeof stroke === "string" ? [stroke] : stroke
   const command = resolve(model, candidates)
-  hudPush(strokeLabel(candidates), command?.id ?? null)
-  command?.run(model)
+  if (!command) return
+  hudPush(strokeLabel(candidates), command.id)
+  command.run(model)
 }
 
 let holdTimer: number | null = null
@@ -237,7 +241,17 @@ export function usePrefixLayer(model: AppModel): void {
       if (["Shift", "Alt", "Meta", "Control"].includes(e.key)) return
       const candidates = chordCandidates(e)
       const { firstStrokes, timeoutMs } = userKeys.get().prefix
+      const focused = document.activeElement
+      const owner = focusOwner(focused instanceof HTMLElement ? focused : null)
       if (armedAt !== null && Date.now() - armedAt <= timeoutMs) {
+        if (
+          owner === "terminal" &&
+          terminalPrefix &&
+          candidates.includes(terminalPrefix) &&
+          !resolve(model, candidates)
+        ) {
+          return disarm()
+        }
         e.preventDefault()
         e.stopImmediatePropagation()
         if (e.key === "Escape") return disarm()
@@ -245,12 +259,11 @@ export function usePrefixLayer(model: AppModel): void {
         return
       }
       disarm()
-      const focused = document.activeElement
-      const typing = focusOwner(focused instanceof HTMLElement ? focused : null) === "field"
-      if (!dialog.get() && !typing && candidates.some((candidate) => firstStrokes.includes(candidate))) {
+      const first = firstStrokes.find((key) => candidates.includes(key))
+      if (!dialog.get() && owner !== "field" && first) {
         e.preventDefault()
         e.stopImmediatePropagation()
-        armPrefix()
+        armPrefix(owner === "terminal" ? first : null)
       }
     }
     const onKeyUp = (e: KeyboardEvent) => e.key === HOLD_KEY && cancelHold()
