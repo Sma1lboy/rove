@@ -20,7 +20,6 @@ export function memoryFacts(text: string) {
     if (next?.trim() && !/^(?:[-*+] |#{1,6} )/.test(next)) continue
     if (/^[-*+] {1,3}$/.test(prefix) && plain(body)) facts.push({ start: at, end: start, prefix, body, suffix })
   }
-  // Fences, HTML, front matter and indentation can turn apparent bullets into literal or nested content.
   const complex = /^(?:[ \t]+\S|>|---\s*$|\+\+\+\s*$)|```|~~~|<|\r(?!\n)/m.test(text)
   const unique = complex ? [] : facts.filter((fact) => counts.get(key(fact.body)) === 1)
   return {

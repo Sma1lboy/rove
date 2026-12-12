@@ -111,7 +111,7 @@ export function MemoryFactEditor(props: {
           <p className={FIELD_LABEL}>{t(facts.unique.length ? "bots.factHint" : "bots.factEmpty")}</p>
           <div className="max-h-72 overflow-auto">
             {facts.unique.map((fact) => (
-              <div key={fact.start} className="flex items-center gap-1">
+              <div key={fact.start} className="flex items-stretch gap-1">
                 <Button
                   variant="row"
                   className={`min-w-0 ${rowClass({ size: "file" })}`}
@@ -122,6 +122,7 @@ export function MemoryFactEditor(props: {
                 </Button>
                 <Button
                   variant="icon"
+                  className="h-auto touch:h-auto"
                   title={t("bots.factForgetAction")}
                   aria-label={t("bots.factForgetWhich", { fact: fact.body })}
                   onClick={() => choose(fact, null)}
