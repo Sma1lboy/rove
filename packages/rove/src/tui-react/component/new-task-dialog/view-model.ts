@@ -1,4 +1,3 @@
-import { usePaste } from "@opentui/react"
 import { AUTO_ROUTING_TIERS, readAutoRoutingTable } from "@sma1lboy/rove-core/engine/auto-routing.ts"
 import { engineEntry } from "@sma1lboy/rove-core/engine/registry.ts"
 import { t } from "@sma1lboy/rove-core/i18n/index.ts"
@@ -25,6 +24,7 @@ import {
   stripNewlines,
 } from "../../../tui/component/new-task-dialog/state"
 import { useBindings } from "../../lib/keymap"
+import { usePromptPaste } from "../../lib/use-prompt-paste"
 import { useTerminalSize } from "../../lib/use-terminal-size"
 import { engineAcceptsModel, useModelField } from "../model-field"
 import { resolveInitialVendor, resolveVendorSet } from "./pure"
@@ -78,9 +78,8 @@ export function useNewTaskViewModel(props: NewTaskDialogProps) {
     setAttachments((prev) => [...prev, ...paths.filter((p) => !prev.includes(p))])
   const firstMessage = appendAttachmentRefs(prompt.trim(), attachments).trim()
 
-  usePaste((event: { bytes: Uint8Array; preventDefault: () => void }) => {
-    if (!active || field !== "prompt") return
-    const paths = asAttachmentPaths(new TextDecoder().decode(event.bytes))
+  usePromptPaste(active && field === "prompt", (text, event) => {
+    const paths = asAttachmentPaths(text)
     if (!paths) return
     event.preventDefault()
     addAttachments(paths)

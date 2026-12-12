@@ -1,7 +1,6 @@
 /** @jsxImportSource @opentui/react */
 
 import type { TextareaRenderable } from "@opentui/core"
-import { usePaste } from "@opentui/react"
 import { asAttachmentPaths, attachmentLabel, captureClipboardAttachment } from "@sma1lboy/rove-core/lib/attachments.ts"
 import type { VendorId } from "@sma1lboy/rove-core/types/task.ts"
 import { nextVendorWithin } from "@sma1lboy/rove-core/types/vendor.ts"
@@ -10,6 +9,7 @@ import { isBlankText, stripNewlines } from "../../tui/component/new-task-dialog/
 import { useTheme } from "../context/theme"
 import { useT } from "../i18n"
 import { useBindings } from "../lib/keymap"
+import { usePromptPaste } from "../lib/use-prompt-paste"
 import { type DialogContext, showDialog } from "../ui/dialog"
 import { ChipButton, ChipRow, DialogField, DialogSection } from "../ui/dialog-parts"
 import { INPUT_SCROLL } from "../ui/input-scroll"
@@ -60,8 +60,8 @@ function QuickTaskComposerView(
   const [baseRef, setBaseRef] = useState(props.defaultBaseRef)
   const [attachments, setAttachments] = useState<readonly string[]>([])
 
-  usePaste((event: { bytes: Uint8Array; preventDefault: () => void }) => {
-    const paths = asAttachmentPaths(new TextDecoder().decode(event.bytes))
+  usePromptPaste(true, (text, event) => {
+    const paths = asAttachmentPaths(text)
     if (!paths) return
     event.preventDefault()
     setAttachments((prev) => [...prev, ...paths.filter((p) => !prev.includes(p))])
