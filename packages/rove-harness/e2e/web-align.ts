@@ -72,6 +72,7 @@ const SCENES: readonly Scene[] = [
   { name: "kanban", steps: ["Kanban"], phone: ["Mods", "Kanban"] },
   { name: "routines", steps: ["Routines"] },
   { name: "routine-edit", steps: ["Routines", "docs link check", "Edit"], phone: ["Routines", "docs link check", "More actions", "Edit routine"] },
+  { name: "routine-delivery", steps: ["Routines", "Morning brief: PRs, CI, inbox", "Routine-owned standing session"] },
   { name: "bot-routine-open", steps: ["Alfred", "Bot", "Morning brief: PRs, CI, inbox"] },
   { name: "bot-new-routine", steps: ["Alfred", "Bot", "New routine"] },
   { name: "connectors", steps: ["Connectors"] },
@@ -232,6 +233,9 @@ async function run({ size, scheme, scene }: (typeof jobs)[number]): Promise<void
           return saved.prompt === text && saved.schedule === "0 9 * * MON-FRI"
         }, typed, { timeout: STEP_MS })
         for (const step of steps.slice(size <= 390 ? 1 : 2)) await click(page, step)
+      }
+      if (scene.name === "routine-delivery") {
+        await page.waitForFunction(() => JSON.parse(localStorage.getItem("rove.web.selection") ?? "{}").taskId === "B-ALFRED", null, { timeout: STEP_MS })
       }
       if (scene.name === "bot-routine-open") {
         const name = "Morning brief: PRs, CI, inbox"

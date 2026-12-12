@@ -345,6 +345,10 @@ export function RoutinesView({ model }: { model: AppModel }) {
           repo,
           listed.flatMap((r) => r.repo ?? []),
         )
+  const deliveryId = selected?.script
+    ? undefined
+    : (selected?.target?.taskId ?? (selected?.persistentSession ? selected.sessionTaskId : undefined))
+  const delivery = payload?.tasks.some((task) => task.id === deliveryId && !task.deleting) ? deliveryId : undefined
   const detailProps = selected && {
     routine: selected,
     runs: runs,
@@ -360,6 +364,7 @@ export function RoutinesView({ model }: { model: AppModel }) {
     onToggle: () => void toggleEnabled(),
     onEdit: selected.script ? undefined : editRoutine,
     onDelete: requestDelete,
+    onOpenDelivery: delivery ? () => openRun(delivery, selected.target?.tabId) : undefined,
     onChangeEngine: () => editor?.change(0),
     engineList: editor?.list,
   }

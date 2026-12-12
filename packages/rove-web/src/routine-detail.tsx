@@ -32,6 +32,7 @@ export function RoutineDetail(props: {
   onToggle: () => void
   onEdit: (() => void) | undefined
   onDelete: () => void
+  onOpenDelivery: (() => void) | undefined
   onChangeEngine: () => void
 }) {
   const { auto } = useCopy()
@@ -112,16 +113,7 @@ export function RoutineDetail(props: {
           <>
             <dt className="text-muted">{t("pages.routineDelivers")}</dt>
             <dd>
-              {routine.target
-                ? fill(auto.targetExisting, {
-                    task: props.targetTitle ?? routine.target.taskId,
-                    tab: routine.target.tabId,
-                  })
-                : routine.persistentSession
-                  ? routine.newConversation
-                    ? auto.targetStandingNew
-                    : auto.targetStanding
-                  : auto.targetFresh}
+              <Delivers routine={routine} targetTitle={props.targetTitle} onOpen={props.onOpenDelivery} />
             </dd>
           </>
         )}
@@ -157,5 +149,28 @@ export function RoutineDetail(props: {
       <RunLog runs={props.runs} notice={props.historyNotice} now={props.now} when={when} openRun={props.openRun} />
       <RoutineRuns runs={props.runs} notice={props.historyNotice} when={when} />
     </>
+  )
+}
+
+export function Delivers(props: {
+  routine: Automation
+  targetTitle: string | undefined
+  onOpen: (() => void) | undefined
+}) {
+  const { auto } = useCopy()
+  const { routine } = props
+  const text = routine.target
+    ? fill(auto.targetExisting, { task: props.targetTitle ?? routine.target.taskId, tab: routine.target.tabId })
+    : routine.persistentSession
+      ? routine.newConversation
+        ? auto.targetStandingNew
+        : auto.targetStanding
+      : auto.targetFresh
+  return props.onOpen ? (
+    <Button variant="link" className="text-left" onClick={props.onOpen}>
+      {text}
+    </Button>
+  ) : (
+    text
   )
 }
