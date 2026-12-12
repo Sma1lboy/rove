@@ -5,6 +5,7 @@ import {
   liveRowTokens,
 } from "@sma1lboy/rove-client/client/remote-orchestrator.ts"
 import { prChip } from "@sma1lboy/rove-client/sidebar/row-chips.ts"
+import { BOT_CONNECTOR, listBots } from "@sma1lboy/rove-core/bots/store.ts"
 import {
   type AttentionInboxItem,
   type TaskPRStatus,
@@ -248,4 +249,7 @@ export function taskRows(
   })
 }
 
-/** Untracked directories arrive as one row with children; the phone wants files. */
+export function withBotConnector(tasks: readonly SerializedTask[]): SerializedTask[] {
+  const bots = new Set(listBots().map((bot) => bot.taskId))
+  return tasks.map((task) => (!task.connector && bots.has(task.id) ? { ...task, connector: BOT_CONNECTOR } : task))
+}
