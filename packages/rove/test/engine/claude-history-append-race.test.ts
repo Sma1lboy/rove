@@ -6,7 +6,7 @@ import {
   appendInterruptedUserPrompt,
   encodeCwd,
 } from "@sma1lboy/rove-core/engine/claude-code-local/history.ts"
-import * as fileBounds from "@sma1lboy/rove-core/engine/file-bounds.ts"
+import * as transcriptTail from "@sma1lboy/rove-core/engine/transcript-tail.ts"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
 const CWD = "/Users/test/proj"
@@ -93,9 +93,9 @@ describe("appendInterruptedUserPrompt — append-only", () => {
     await writeFile(filePath("s"), seed)
 
     const concurrent = `${assistantRecord("flushed reply", "a9", "u1")}\n`
-    const realRead = fileBounds.readTextFileBounded
-    const spy = vi.spyOn(fileBounds, "readTextFileBounded").mockImplementation(async (p: string, max?: number) => {
-      const snapshot = await realRead(p, max)
+    const realScan = transcriptTail.scanJsonlFromEnd
+    const spy = vi.spyOn(transcriptTail, "scanJsonlFromEnd").mockImplementation(async (p, pick) => {
+      const snapshot = await realScan(p, pick)
       await appendFile(p, concurrent)
       return snapshot
     })

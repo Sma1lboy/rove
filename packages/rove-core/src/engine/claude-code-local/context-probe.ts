@@ -93,25 +93,15 @@ export function parseContextProbe(stdout: string, sessionModel: string | undefin
 
 const bareModel = (model: string): string => model.replace(/\[.*\]$/, "")
 
-export function sessionCwdAndModel(raw: string): { cwd?: string; model?: string } {
-  let cwd: string | undefined
-  let model: string | undefined
-  const lines = raw.split("\n")
-  for (let i = lines.length - 1; i >= 0 && !(cwd && model); i--) {
-    const line = lines[i]
-    if (!line || !(line.includes('"cwd"') || line.includes('"model"'))) continue
-    let parsed: unknown
-    try {
-      parsed = JSON.parse(line)
-    } catch {
-      continue
-    }
-    if (!isObject(parsed)) continue
-    if (!cwd && typeof parsed.cwd === "string" && parsed.cwd) cwd = parsed.cwd
-    const name = isObject(parsed.message) ? parsed.message.model : undefined
-    if (!model && typeof name === "string" && name && !name.startsWith("<")) model = name
+export function cwdAndModelCollector() {
+  const found: { cwd?: string; model?: string } = {}
+  const pick = (record: Record<string, unknown>) => {
+    if (!found.cwd && typeof record.cwd === "string" && record.cwd) found.cwd = record.cwd
+    const name = isObject(record.message) ? record.message.model : undefined
+    if (!found.model && typeof name === "string" && name && !name.startsWith("<")) found.model = name
+    return found.cwd && found.model ? found : undefined
   }
-  return { cwd, model }
+  return { found, pick }
 }
 
 async function runClaude(sessionId: string, cwd: string, model?: string): Promise<string> {
@@ -160,7 +150,7 @@ async function runClaude(sessionId: string, cwd: string, model?: string): Promis
 
 export function probeContext(
   sessionId: string,
-  readRaw: () => Promise<string | undefined>,
+  readCwdAndModel: () => Promise<{ cwd?: string; model?: string }>,
   run: (sessionId: string, cwd: string, model?: string) => Promise<string> = runClaude,
 ): Promise<void> {
   const held = probed.get(sessionId)
@@ -170,8 +160,7 @@ export function probeContext(
     if (Date.now() - (triedAt.get(sessionId) ?? 0) < RETRY_MS) return Promise.resolve()
     triedAt.set(sessionId, Date.now())
     pending = (async () => {
-      const raw = await readRaw()
-      const { cwd, model } = sessionCwdAndModel(raw ?? "")
+      const { cwd, model } = await readCwdAndModel()
       if (!cwd) return
       const reading = parseContextProbe(await run(sessionId, cwd, model), model, Date.now())
       if (reading) probed.set(sessionId, reading)
