@@ -64,19 +64,6 @@ function resolve(value: Json, now: number): Json {
 }
 
 export function answer(op: string, args: Obj = {}, now = Date.now()): Json {
-  if (op === "tasks.tabs" && Array.isArray(args.taskIds)) {
-    const tabsByTask: Obj = {}
-    for (const id of args.taskIds) {
-      if (typeof id !== "string") continue
-      const reply = answer("task.tabs", { taskId: id }, now)
-      tabsByTask[id] = isObj(reply) && Array.isArray(reply.tabs) ? reply.tabs : []
-    }
-    return { tabsByTask }
-  }
-  if (op === "prefs.set" && isObj(ops["prefs.get"]) && isObj(ops["prefs.get"].prefs) && typeof args.key === "string") {
-    ops["prefs.get"].prefs[args.key] = args.value ?? null
-    return { prefs: ops["prefs.get"].prefs }
-  }
   const byBot = ops["bots.routines"]
   if (
     op === "routine.create" &&
@@ -103,6 +90,19 @@ export function answer(op: string, args: Obj = {}, now = Date.now()): Json {
       also("routine.list", "automations", [row])
       return { automation: row }
     }
+  }
+  if (op === "tasks.tabs" && Array.isArray(args.taskIds)) {
+    const tabsByTask: Obj = {}
+    for (const id of args.taskIds) {
+      if (typeof id !== "string") continue
+      const reply = answer("task.tabs", { taskId: id }, now)
+      tabsByTask[id] = isObj(reply) && Array.isArray(reply.tabs) ? reply.tabs : []
+    }
+    return { tabsByTask }
+  }
+  if (op === "prefs.set" && isObj(ops["prefs.get"]) && isObj(ops["prefs.get"].prefs) && typeof args.key === "string") {
+    ops["prefs.get"].prefs[args.key] = args.value ?? null
+    return { prefs: ops["prefs.get"].prefs }
   }
   const chat = ops["connectors.chat"]
   if (op === "connectors.chatUpdate" && "botTaskId" in args && isObj(chat) && Array.isArray(chat.connectors)) {
