@@ -25,7 +25,7 @@ interface Scene {
 const SCENES: readonly Scene[] = [
   { name: "home", steps: [] },
   { name: "archive", steps: ["payments-api", "Archived 1"] },
-  { name: "archive-active", steps: ["payments-api", "Archive sessions"] },
+  { name: "archive-active", steps: ["payments-api", "Select"] },
   { name: "bot-chat", steps: ["Alfred"] },
   { name: "bot-panel", steps: ["Alfred", "Bot"] },
   { name: "bot-panel-stopped", steps: ["Alfred", "Bot", "1 more stopped"] },
@@ -173,6 +173,12 @@ async function run({ size, scheme, scene }: (typeof jobs)[number]): Promise<void
         await page.getByText("payments-api", { exact: true }).first().click({ button: "right", timeout: STEP_MS })
       }
       for (const step of steps) await click(page, step)
+      if (scene.name === "archive-active") {
+        const archive = page.getByRole("button", { name: /^Archive \d+ session/ })
+        if (await archive.count()) throw new Error("archive action before selection")
+        await page.getByRole("checkbox", { name: "Update invoice labels" }).check({ timeout: STEP_MS })
+        await page.getByRole("button", { name: "Archive 1 session" }).waitFor({ timeout: STEP_MS })
+      }
       if (scene.name === "resume-handoff") {
         await page.locator("form textarea[data-field=message]").waitFor({timeout:STEP_MS})
         if (size <= 390) await page.locator("main:visible button:visible").first().click({timeout:STEP_MS})
