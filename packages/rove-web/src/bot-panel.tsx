@@ -4,6 +4,7 @@ import type { TabRow, TaskRow } from "rove-bridge/protocol"
 import { BotAvatar, BotPat } from "./bot-avatar.tsx"
 import { BotFile } from "./bot-file.tsx"
 import { useBotRuntime } from "./bot-model.ts"
+import { BotRoutine } from "./bot-routine.tsx"
 import { BotWorkerRow, BotWorkingSection } from "./bot-working.tsx"
 import { BOT_ROUTINE_TAG, botAction, botFaces, botPanelWorkers, botTab, loadBotFace, openAsks } from "./bots.ts"
 import { CONN_ICON } from "./connector-icon.ts"
@@ -29,7 +30,6 @@ import {
   BOT_COUNT,
   BOT_EMPTY,
   BOT_HERO,
-  BOT_LINE,
   BOT_LINE_TEXT,
   BOT_NAME,
   BOT_PANEL,
@@ -134,6 +134,7 @@ export function BotPanel({ model, task }: { model: AppModel; task: TaskRow }) {
   const face = useStore(botFaces)[task.id]
   const off = face?.off ?? []
   const [flipped, setFlipped] = useState<Record<string, boolean>>({})
+  const [expanded, setExpanded] = useState<string | null>(null)
   const next = routines?.automations ?? []
   useEffect(() => {
     setFlipped((old) => {
@@ -290,7 +291,21 @@ export function BotPanel({ model, task }: { model: AppModel; task: TaskRow }) {
       <BotSection title={t("bots.next")}>
         {next.length === 0 && <p className={BOT_EMPTY}>{t("bots.nextEmpty")}</p>}
         {next.map((routine) => (
-          <div key={routine.id} className={BOT_LINE}>
+          <BotRoutine
+            key={routine.id}
+            client={model.client}
+            id={routine.id}
+            name={routineName(routine)}
+            open={expanded === routine.id}
+            onToggle={() => setExpanded(expanded === routine.id ? null : routine.id)}
+            control={
+              <Switch
+                on={flipped[routine.id] ?? routine.enabled}
+                aria-label={routineName(routine)}
+                onClick={() => setRoutine(routine.id, !(flipped[routine.id] ?? routine.enabled))}
+              />
+            }
+          >
             <span className={BOT_WHEN}>
               {!(flipped[routine.id] ?? routine.enabled) ? (
                 t("bots.off")
@@ -310,12 +325,7 @@ export function BotPanel({ model, task }: { model: AppModel; task: TaskRow }) {
                 </Swap>
               )}
             </span>
-            <Switch
-              on={flipped[routine.id] ?? routine.enabled}
-              aria-label={routineName(routine)}
-              onClick={() => setRoutine(routine.id, !(flipped[routine.id] ?? routine.enabled))}
-            />
-          </div>
+          </BotRoutine>
         ))}
       </BotSection>
       {meter && (

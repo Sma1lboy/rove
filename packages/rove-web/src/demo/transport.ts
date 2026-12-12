@@ -43,6 +43,8 @@ if (new URLSearchParams(globalThis.location?.search).has("bots")) {
   also("tasks.subscribe", "gates", extra.gates)
   also("routine.list", "automations", extra.routines)
   if (isObj(ops["task.tabs"])) ops["task.tabs"] = { ...ops["task.tabs"], ...extra.tabs, "T-MERGED": { tabs: [] } }
+  const runs = extra.ops["routine.runs"]
+  if (isObj(runs)) runs["*"] = ops["routine.runs"]
   Object.assign(ops, extra.ops)
 }
 
