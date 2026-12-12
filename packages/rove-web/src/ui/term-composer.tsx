@@ -16,14 +16,14 @@ import type { DictationFace } from "../voice/dictation-button.tsx"
 import { ChatBar } from "./chat-composer.tsx"
 import { cardKey } from "./composer.ts"
 import { Dots } from "./dots.tsx"
-import { PRESS, SQUARE, glass } from "./glass.ts"
+import { PRESS, SQUARE, glassSurface } from "./glass.ts"
 import { GROW, useGrow } from "./grow.ts"
 
 const BAR = "relative z-5 hidden h-[calc(60px+2*var(--hairline))] items-end px-0.5 py-1.5 touch:flex"
 const BAR_ALWAYS = "relative z-5 flex min-h-[calc(60px+2*var(--hairline))] items-end px-0.5 py-1.5"
 const CHIPS = "basis-full px-1.5 pt-1.5 pb-1"
 const row = (faint: boolean): string =>
-  `relative flex min-w-0 flex-1 flex-wrap items-end gap-0.5 rounded-[14px] p-0.5 ${glass(faint ? "faint" : "neutral")} focus-within:border-line-active transition-colors duration-150 has-[[data-recording]]:border-accent has-[[data-recording=on]]:bg-accent-soft has-[[data-recording=on]]:text-accent has-[[data-recording]]:*:text-inherit`
+  `relative flex min-w-0 flex-1 flex-wrap items-end gap-0.5 rounded-[14px] p-0.5 ${glassSurface(faint ? "faint" : "neutral")} focus-within:border-line-active transition-colors duration-150 has-[[data-recording]]:border-accent has-[[data-recording=on]]:bg-accent-soft has-[[data-recording=on]]:text-accent has-[[data-recording]]:*:text-inherit`
 const FIELD_BOX = "flex min-h-11 min-w-0 flex-1 items-end has-[textarea:disabled]:opacity-60"
 const FIELD = `${GROW} min-w-0 flex-1 resize-none bg-transparent py-[11px] pr-2 pl-1 font-sans text-display leading-[22px] text-ink outline-none [border:0] placeholder:text-muted has-[+button]:pr-0`
 const PRESS_WIDE =

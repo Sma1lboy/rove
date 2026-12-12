@@ -1,4 +1,5 @@
 import { EASE_COLORS } from "./motion.tsx"
+import { FIELD_EDGE } from "./text.ts"
 
 export const BOT_AVATAR = "block flex-none object-contain"
 export const BOT_AVATAR_ROW = `${BOT_AVATAR} size-8`
@@ -45,15 +46,13 @@ export const BOT_CONN_TEXT = "flex min-w-0 flex-auto flex-col leading-[1.25]"
 export const BOT_CONN_SUB = "truncate text-meta text-subtle"
 export const BOT_FILE = "flex flex-col gap-1 rounded-md bg-surface px-3 py-2.5"
 export const BOT_FILE_TOP = "flex min-h-7 items-center justify-between gap-2"
-export const BOT_FILE_EDIT =
-  "min-h-48 w-full resize-y rounded-sm border-hairline border-line bg-paper px-2 py-1.5 font-mono text-meta leading-[1.5] text-ink outline-none focus-visible:border-line-active"
+export const BOT_FILE_EDIT = `min-h-48 w-full resize-y rounded-sm ${FIELD_EDGE} bg-paper px-2 py-1.5 font-mono text-meta leading-[1.5] text-ink outline-none`
 export const BOT_PAT = `relative flex-none cursor-pointer rounded-full ${EASE_COLORS} hover:scale-104 motion-reduce:hover:scale-none focus-visible:outline-1 focus-visible:outline-offset-2 focus-visible:outline-focus`
 export const BOT_PAT_BODY = "block origin-bottom"
 export const BOT_PAT_HEART =
   "pointer-events-none absolute -top-1 left-[calc(50%-0.5rem)] size-4 text-error motion-safe:animate-bot-pat-heart motion-reduce:animate-fade-out"
 export const BOT_FILE_ACTIONS = "flex justify-end gap-1.5"
-export const BOT_FILE_ASK =
-  "min-h-16 w-full resize-y rounded-sm border-hairline border-line bg-paper px-2 py-1.5 font-sans text-body leading-[1.4] text-ink outline-none focus-visible:border-line-active"
+export const BOT_FILE_ASK = `min-h-16 w-full resize-y rounded-sm ${FIELD_EDGE} bg-paper px-2 py-1.5 font-sans text-body leading-[1.4] text-ink outline-none`
 export const BOT_FILE_NAME = "font-mono text-meta text-ink"
 export const BOT_FILE_BODY = "m-0 line-clamp-3 whitespace-pre-wrap text-meta text-muted"
 

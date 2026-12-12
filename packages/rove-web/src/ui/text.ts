@@ -20,8 +20,10 @@ export const KICKER = "m-0 font-sans text-meta font-medium normal-nums"
 
 export const LINK = "link text-accent hover:underline touch-hit"
 
-export const FIELD_FRAME =
-  "rounded-sm border-hairline border-line bg-transparent text-ink placeholder:text-subtle focus-visible:border-line-active focus-visible:outline-none"
+export const FIELD_EDGE =
+  "border-hairline border-line/60 hover:not-focus-within:border-line focus-within:border-line-active"
+export const COMPOSER_FRAME = `rounded-md ${FIELD_EDGE} bg-surface/65`
+export const FIELD_FRAME = `rounded-sm ${FIELD_EDGE} bg-transparent text-ink placeholder:text-subtle focus-visible:outline-none`
 export const INPUT_FRAME = `${FIELD_FRAME} font-mono text-meta font-normal normal-nums`
 export const INPUT = `${INPUT_FRAME} w-full px-2.5 py-2`
 

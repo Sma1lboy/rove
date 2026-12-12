@@ -1,6 +1,7 @@
 import { IconX } from "@tabler/icons-react"
 import { type KeyboardEvent, type Ref, useRef } from "react"
 import { Chevron } from "./chevron.tsx"
+import { FIELD_EDGE } from "./text.ts"
 import { TOOLBAR_HEIGHT } from "./toolbar.ts"
 
 const SIDE = "grid flex-none place-items-center text-subtle hover:text-ink"
@@ -24,7 +25,7 @@ export function TextField(props: {
     <div
       ref={frame}
       data-field-frame=""
-      className={`flex w-56 min-w-0 items-stretch rounded-sm border-hairline border-line focus-within:border-line-active w-narrow:w-full ${props.toolbar ? TOOLBAR_HEIGHT : ""}`}
+      className={`flex w-56 min-w-0 items-stretch rounded-sm ${FIELD_EDGE} w-narrow:w-full ${props.toolbar ? TOOLBAR_HEIGHT : ""}`}
     >
       <input
         ref={props.inputRef}

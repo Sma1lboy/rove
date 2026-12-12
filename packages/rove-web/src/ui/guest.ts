@@ -1,4 +1,5 @@
 import { CHAT_MAIN } from "./shell.ts"
+import { COMPOSER_FRAME } from "./text.ts"
 
 const GUTTER = "px-[max(--spacing(3),calc((100%-var(--container-3xl))/2))]"
 export const GUEST_HEAD = `${GUTTER} flex-none pt-10 pb-5 narrow:pt-6 narrow:pb-3`
@@ -6,7 +7,6 @@ export const GUEST_TITLE =
   "m-0 text-[28px] leading-tight font-semibold tracking-[-0.02em] text-balance narrow:text-[22px]"
 export const GUEST_DOT = "absolute top-[0.6em] left-0 size-1.5 rounded-full"
 export const GUEST_THREAD = `${CHAT_MAIN} [&>div>p]:px-[max(--spacing(3),calc((100%-var(--container-3xl))/2))] [&>div>pre]:mb-36 [&>div>pre]:px-[max(--spacing(3),calc((100%-var(--container-3xl))/2))]`
-export const GUEST_ASK_CARD =
-  "flex flex-col gap-1 rounded-md border-hairline border-line bg-surface px-3.5 pt-3 pb-2.5 shadow-popover focus-within:border-line-active"
+export const GUEST_ASK_CARD = `flex flex-col gap-1 ${COMPOSER_FRAME} px-3.5 pt-3 pb-2.5`
 export const GUEST_ASK_FIELD =
   "w-full border-0 bg-transparent p-0 font-sans text-ink placeholder:text-subtle focus-visible:outline-none focus-visible:placeholder:text-muted"
