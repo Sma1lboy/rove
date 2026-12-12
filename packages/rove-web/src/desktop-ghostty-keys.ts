@@ -2,6 +2,7 @@ import type { DesktopTerminalAppearance, DesktopTerminalKeyEvent } from "./deskt
 import { terminalFontFamily, terminalTheme } from "./prefs-theme.ts"
 import { prefsStore } from "./prefs.ts"
 import { attachDictationGuard } from "./term-dictation.ts"
+import { unshiftedOf } from "./term-keys.ts"
 import { XTERM_THEME, termFontSize, termLook } from "./term-look.ts"
 
 const MODIFIER_KEYCODE: Readonly<Record<string, number>> = {
@@ -114,20 +115,6 @@ const MAC_KEYCODE: Readonly<Record<string, number>> = {
   ...MODIFIER_KEYCODE,
 }
 
-const UNSHIFTED_CODEPOINT: Readonly<Record<string, number>> = {
-  Backquote: 96,
-  Minus: 45,
-  Equal: 61,
-  BracketLeft: 91,
-  BracketRight: 93,
-  Backslash: 92,
-  Semicolon: 59,
-  Quote: 39,
-  Comma: 44,
-  Period: 46,
-  Slash: 47,
-}
-
 export function domMods(e: { shiftKey: boolean; ctrlKey: boolean; altKey: boolean; metaKey: boolean }): number {
   return (e.shiftKey ? 1 : 0) | (e.ctrlKey ? 2 : 0) | (e.altKey ? 4 : 0) | (e.metaKey ? 8 : 0)
 }
@@ -137,14 +124,6 @@ export function domMouseButton(button: number): number {
   if (button === 1) return 3
   if (button === 2) return 2
   return button + 1
-}
-
-function unshiftedOf(code: string, key: string): number {
-  if (code.startsWith("Key") && code.length === 4) return code.charCodeAt(3) + 32
-  if (code.startsWith("Digit") && code.length === 6) return code.charCodeAt(5)
-  if (UNSHIFTED_CODEPOINT[code] !== undefined) return UNSHIFTED_CODEPOINT[code]!
-  if (key.length === 1) return key.codePointAt(0) ?? 0
-  return 0
 }
 
 export function translateKeyEvent(
