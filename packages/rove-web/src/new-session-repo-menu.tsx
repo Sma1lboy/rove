@@ -1,4 +1,4 @@
-import { repoMatchRank } from "@sma1lboy/rove-core/lib/repo-match.ts"
+import { repoMatchRank, repoMatches } from "@sma1lboy/rove-core/lib/repo-match.ts"
 import { useEffect, useState } from "react"
 import { t } from "./i18n/index.ts"
 import type { AppModel } from "./model.ts"
@@ -64,7 +64,7 @@ export function RepoMenu(props: {
   const local = known
     .filter(
       (path) =>
-        path.toLowerCase().includes(needle) ||
+        repoMatches(path, needle) ||
         (named !== null && `/${splitRepoRow(path).base.toLowerCase()}` === named.slice(named.indexOf("/"))),
     )
     .sort((a, b) => repoMatchRank(a, needle) - repoMatchRank(b, needle))
