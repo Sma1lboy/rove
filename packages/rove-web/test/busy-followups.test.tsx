@@ -9,9 +9,9 @@ import { TermComposer } from "../src/term-composer.tsx"
 const taskId = "busy"
 const tabId = "tab-1"
 const key = liveKey(taskId, tabId)
-function fixture(request: (op: string, args: unknown) => Promise<unknown>) {
+function fixture(request: (op: string, args: unknown) => Promise<unknown>, connector?: string) {
   const model = {
-    tasks: createStore({ tasks: [{ id: taskId, engine: { id: "claude" } }], gates: [] }),
+    tasks: createStore({ tasks: [{ id: taskId, connector, engine: { id: "claude" } }], gates: [] }),
     client: { request },
   } as unknown as AppModel
   const props = { model, taskId, tabId }
@@ -86,4 +86,21 @@ test("Send now while tab.send is in flight shows the bubble but never interrupts
   expect(ui.thread()).toContain("follow up")
   expect(ui.thread()).toContain("Send again")
   expect(ops).toEqual(["tab.send"])
+})
+
+test("a quick Send now uses the bot's receipt even if the original send is still in flight", async () => {
+  const ack = Promise.withResolvers<SendReply>()
+  const calls: unknown[] = []
+  const ui = fixture((op, args) => {
+    calls.push([op, args])
+    return op === "tab.send" ? ack.promise : Promise.resolve({})
+  }, "bot")
+  const sent = deliver(ui.model, taskId, tabId, "redirect", true)
+  const now = sendNow(ui.model, taskId, tabId, outbox.get()[key]![0]!.id)
+  ack.resolve({ delivered: true, followUp: "once-1" })
+  await Promise.all([sent, now])
+  expect(calls).toEqual([
+    ["tab.send", { taskId, tabId, prompt: "redirect", followUp: true }],
+    ["tab.interrupt", { taskId, tabId, followUp: "once-1" }],
+  ])
 })

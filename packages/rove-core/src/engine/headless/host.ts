@@ -17,6 +17,7 @@ import { cardTextStream } from "../../cards/cards.ts"
 import { createDaemonReporter } from "../daemon-reporter.ts"
 import type { EngineActivityDetail, EngineActivityKind } from "../hook-events.ts"
 import { engineEntry } from "../registry.ts"
+import { followUps } from "./follow-ups.ts"
 import {
   ASK_REPLIED,
   HEADLESS_MODES,
@@ -181,6 +182,7 @@ export async function runHeadlessSubcommand(argv: readonly string[]): Promise<vo
 
   let state: Omit<HeadlessLive, "pid"> = {
     engine,
+    followUps: true,
     working: false,
     compacting: false,
     mode: null,
@@ -244,6 +246,7 @@ export async function runHeadlessSubcommand(argv: readonly string[]): Promise<vo
       set({ working: false, compacting: false })
       title(false)
       report("session-start")
+      pending.drain()
     } else {
       set({ compacting: false })
     }
@@ -255,6 +258,16 @@ export async function runHeadlessSubcommand(argv: readonly string[]): Promise<vo
     report("post-compact")
   }
   let answer: ((key: string) => void) | null = null
+  const reply = (text: string) => {
+    fresh()
+    say(`> ${text}\n`)
+    if (state.ask) answer?.(ASK_REPLIED)
+    submit(text.trim())
+  }
+  const busy = () => state.working || checkin
+  const pending = followUps(busy, reply, () => {
+    if (!interrupted) interrupt(false)
+  })
   const host: HeadlessHost = {
     cwd,
     say,
@@ -315,6 +328,7 @@ export async function runHeadlessSubcommand(argv: readonly string[]): Promise<vo
       checkin = false
       compactingIdle = false
       interrupted = false
+      pending.drain()
     },
     ask: (card: HeadlessAsk) => {
       fresh()
@@ -371,6 +385,14 @@ export async function runHeadlessSubcommand(argv: readonly string[]): Promise<vo
       (err) => refuse(errorText(err)),
     )
   }
+  const interrupt = (hard: boolean) => {
+    if (state.ask) answer?.("deny")
+    if (busy()) {
+      interrupted = true
+      return void session.interrupt().catch(() => {})
+    }
+    if (hard) shutdown(0)
+  }
   const control = (line: string): void => {
     let got: HeadlessControl
     try {
@@ -378,13 +400,11 @@ export async function runHeadlessSubcommand(argv: readonly string[]): Promise<vo
     } catch {
       return
     }
-    if (got.op === "answer" && state.ask?.id === got.id) answer?.(got.key)
-    else if (got.op === "reply" && typeof got.text === "string" && got.text.trim()) {
-      fresh()
-      say(`> ${got.text}\n`)
-      if (state.ask) answer?.(ASK_REPLIED)
-      submit(got.text.trim())
-    } else if (got.op === "mode" && HEADLESS_MODES.includes(got.mode)) setMode(got.mode)
+    if (got.op === "follow-up") pending.add(got.id, got.text)
+    else if (got.op === "send-now") pending.now(got.id)
+    else if (got.op === "answer" && state.ask?.id === got.id) answer?.(got.key)
+    else if (got.op === "reply" && typeof got.text === "string" && got.text.trim()) reply(got.text)
+    else if (got.op === "mode" && HEADLESS_MODES.includes(got.mode)) setMode(got.mode)
     else if (got.op === "model" && typeof got.model === "string" && got.model)
       session.setModel(got.model).then(
         () => set({ model: got.model, modelError: null }),
@@ -443,14 +463,7 @@ export async function runHeadlessSubcommand(argv: readonly string[]): Promise<vo
       const open = modes.filter((mode) => !locked.includes(mode))
       setMode(open[(open.indexOf(state.mode ?? "default") + 1) % open.length] as HeadlessMode)
     },
-    interrupt: (hard) => {
-      if (state.ask) answer?.("deny")
-      if (state.working) {
-        interrupted = true
-        return void session.interrupt().catch(() => {})
-      }
-      if (hard) shutdown(0)
-    },
+    interrupt,
     line: (text) => {
       say("\n")
       const words = text.trim()

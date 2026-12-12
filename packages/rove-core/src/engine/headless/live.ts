@@ -30,6 +30,7 @@ export interface HeadlessLive {
   readonly pid: number
   readonly engine: string
   readonly working: boolean
+  readonly followUps?: boolean
   readonly compacting?: boolean
   readonly mode: HeadlessMode | null
   readonly modes: readonly HeadlessMode[]
@@ -47,6 +48,8 @@ export interface HeadlessLive {
 }
 
 export type HeadlessControl =
+  | { readonly op: "follow-up"; readonly id: string; readonly text: string }
+  | { readonly op: "send-now"; readonly id: string }
   | { readonly op: "answer"; readonly id: string; readonly key: string }
   | { readonly op: "reply"; readonly text: string }
   | { readonly op: "mode"; readonly mode: HeadlessMode }
