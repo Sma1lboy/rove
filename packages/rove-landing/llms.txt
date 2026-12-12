@@ -13,6 +13,13 @@ Install: `npm i -g @sma1lboy/rove`, `bun add -g @sma1lboy/rove`, `npx @sma1lboy/
 - [Worktrees](https://docs.rove.run/rove/worktrees): How Rove isolates each attempt, and the safety rules around creating and reclaiming them.
 - [Sessions](https://docs.rove.run/rove/sessions): Hosted engine PTYs that outlive the TUI and the SSH connection.
 
+## Guides
+
+- [Run Claude Code and Codex side by side](https://docs.rove.run/rove/claude-code-and-codex-side-by-side): Two agents on separate worktrees, or both on one task and merge the better branch.
+- [When a coding agent hits its usage limit](https://docs.rove.run/rove/usage-limit-handoff): Continue on another engine in the same branch with the old transcript, by hand or automatically via `engineFallback`.
+- [Keep coding agents running over SSH](https://docs.rove.run/rove/agents-over-ssh): Agents keep working after the connection drops; `rove` reattaches. No tmux needed.
+- [Rove vs tmux and git worktree](https://docs.rove.run/rove/rove-vs-tmux): What the manual tmux + worktree setup leaves to you.
+
 ## Using the TUI
 
 - [TUI](https://docs.rove.run/rove/tui): Task sidebar, workspace chat/files tabs, file tree, embedded terminal, status bar.

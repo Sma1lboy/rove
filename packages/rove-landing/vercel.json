@@ -12,6 +12,12 @@
   ],
   "redirects": [
     {
+      "source": "/:path*",
+      "has": [{ "type": "host", "value": "www.rove.run" }],
+      "destination": "https://rove.run/:path*",
+      "permanent": true
+    },
+    {
       "source": "/plugins",
       "destination": "/mods",
       "permanent": true
