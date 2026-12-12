@@ -17,3 +17,20 @@ export function botDirectory(payload: TasksPayload | null | undefined, tab: "vis
   )
   return { visible: visible.length, hidden: hidden.length, empty, term, rows }
 }
+
+export function connectorBotName(payload: TasksPayload | null | undefined, id: string, fallback?: string) {
+  const matches = (task: TaskRow) => task.id === id && isBot(task)
+  return payload?.tasks.find(matches)?.label || payload?.archived?.find(matches)?.label || fallback || id
+}
+
+export function connectorBots(
+  payload: TasksPayload | null | undefined,
+  binding: { readonly botTaskId?: string; readonly botName?: string },
+) {
+  const choices = (payload?.tasks ?? []).filter(isBot).map(({ id, label }) => ({ value: id, label }))
+  const id = binding.botTaskId
+  if (id && !choices.some((pick) => pick.value === id)) {
+    choices.push({ value: id, label: connectorBotName(payload, id, binding.botName) })
+  }
+  return choices
+}
