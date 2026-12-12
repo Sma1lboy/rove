@@ -14,6 +14,7 @@ import { setRoveEnv } from "@sma1lboy/rove-daemon/compat-env"
 import { startFileWatchTrigger } from "@sma1lboy/rove-daemon/daemon/file-watch-trigger"
 import { BOT_CHECKIN, BOT_QUIET, BOT_RULES_CHANGED } from "../../bots/store.ts"
 import { cardTextStream } from "../../cards/cards.ts"
+import { withoutSentFrom } from "../../connectors/bot-entry.ts"
 import { createDaemonReporter } from "../daemon-reporter.ts"
 import type { EngineActivityDetail, EngineActivityKind } from "../hook-events.ts"
 import { engineEntry } from "../registry.ts"
@@ -51,6 +52,7 @@ export const askPick = (ask: HeadlessLive["ask"], words: string) =>
 export function typedInput(on: TypedInput): (chunk: string) => void {
   let typed = ""
   let pasting = false
+  let pasted = ""
   let held = ""
   return (chunk) => {
     let data = held + chunk
@@ -61,14 +63,13 @@ export function typedInput(on: TypedInput): (chunk: string) => void {
         if (end === -1) {
           let keep = Math.min(PASTE_END.length - 1, data.length)
           while (keep > 0 && !PASTE_END.startsWith(data.slice(-keep))) keep--
-          const body = data.slice(0, data.length - keep)
-          typed += body
-          on.echo(body)
+          pasted += data.slice(0, data.length - keep)
           held = data.slice(data.length - keep)
           return
         }
-        typed += data.slice(0, end)
-        on.echo(data.slice(0, end))
+        typed += pasted + data.slice(0, end)
+        on.echo(pasted + data.slice(0, end))
+        pasted = ""
         data = data.slice(end + PASTE_END.length)
         pasting = false
         continue
@@ -456,7 +457,7 @@ export async function runHeadlessSubcommand(argv: readonly string[]): Promise<vo
   }
   const feed = typedInput({
     echo: (text) => {
-      out(text)
+      out(withoutSentFrom(text))
       atLineStart = false
     },
     cycle: () => {

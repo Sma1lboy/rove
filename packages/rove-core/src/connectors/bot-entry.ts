@@ -12,6 +12,13 @@ export const NO_BOT_REPLY =
 export const noBotNotice = (name: string): string =>
   `${name} is not connected to a bot: a message was not answered. Pick a bot in Connectors.`
 
+export const sentFromHint = (name: string): string => `(Sent from ${name}. What you write here does not reach ${name}:`
+
+const SENT_FROM = /\n\n\(Sent from ([^.\n]+)\. What you write here does not reach \1:[\s\S]*\)\s*$/
+
+export const withoutSentFrom = (text: string): string =>
+  text.replace(SENT_FROM, (_, name: string) => `\n\x1b[2m(sent from ${name})\x1b[0m`)
+
 export const quietAfterReplyHint = (name: string): string =>
   `Once that succeeds, Rove already shows what you sent as your reply here: do not repeat or confirm it — end your turn with exactly ${BOT_QUIET} and nothing else, unless sending failed or you have something else for the owner in Rove that was not sent to ${name}.`
 

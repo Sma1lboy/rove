@@ -39,6 +39,14 @@ describe("headless runner input", () => {
     expect(seen).toEqual(["line:first line\nsecond line"])
   })
 
+  it("echoes a bracketed paste once, whole, even split across chunks", () => {
+    const echoed: string[] = []
+    const feed = typedInput({ line: () => {}, interrupt: () => {}, cycle: () => {}, echo: (text) => echoed.push(text) })
+    feed("\x1b[200~first line\nsec")
+    feed("ond line\x1b[201~\r")
+    expect(echoed).toEqual(["first line\nsecond line"])
+  })
+
   it("keeps a peer header and its body one message when the paste arrives without brackets", () => {
     const { seen, feed } = typing()
     feed("[ROVE PEER] from task A (reply: `rove api send --task-id A`)\n\nsucceeded: merged\nsecond line")
