@@ -44,6 +44,14 @@ if (new URLSearchParams(globalThis.location?.search).has("bots")) {
   also("routine.list", "automations", extra.routines)
   if (isObj(ops["task.tabs"])) ops["task.tabs"] = { ...ops["task.tabs"], ...extra.tabs, "T-MERGED": { tabs: [] } }
   Object.assign(ops, extra.ops)
+  const failure = bots.failedRun
+  const byTask = ops["bots.routines"]
+  for (const reply of [isObj(byTask) && byTask["B-ALFRED"], ops["routine.list"]]) {
+    if (reply && isObj(reply)) {
+      const statuses = isObj(reply.lastRunStatus) ? reply.lastRunStatus : {}
+      reply.lastRunStatus = { ...statuses, [failure.automationId]: failure.status }
+    }
+  }
 }
 
 function base64(text: string): string {
@@ -80,6 +88,9 @@ export function answer(op: string, args: Obj = {}, now = Date.now()): Json {
   if (op === "connectors.chatUpdate" && "botTaskId" in args && isObj(chat) && Array.isArray(chat.connectors)) {
     for (const row of chat.connectors) if (isObj(row) && row.id === args.id) row.botTaskId = args.botTaskId ?? null
     return {}
+  }
+  if (op === "routine.runs" && args.id === bots.failedRun.automationId && ops["bots.routines"]) {
+    return resolve({ runs: [bots.failedRun] }, now)
   }
   let entry: Json = ops[op] ?? {}
   if (isObj(entry) && typeof entry.$same_as === "string") entry = ops[entry.$same_as] ?? {}

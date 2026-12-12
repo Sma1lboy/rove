@@ -66,6 +66,7 @@ const SCENES: readonly Scene[] = [
   { name: "new-error", steps: [] },
   { name: "kanban", steps: ["Kanban"], phone: ["Mods", "Kanban"] },
   { name: "routines", steps: ["Routines"] },
+  { name: "bot-recovery", steps: ["Alfred", "Bot", "View details"] },
   { name: "connectors", steps: ["Connectors"] },
   { name: "issues", steps: ["Issues"], phone: ["Mods", "Issues"] },
   { name: "mod-menu", steps: ["Dispatch", "Repo default"], phone: ["Mods", "Dispatch", "Repo default"] },
@@ -173,6 +174,11 @@ async function run({ size, scheme, scene }: (typeof jobs)[number]): Promise<void
         await page.getByText("payments-api", { exact: true }).first().click({ button: "right", timeout: STEP_MS })
       }
       for (const step of steps) await click(page, step)
+      if (scene.name === "bot-recovery") {
+        await page.getByText("Review new issues and flag urgent reports.", { exact: true }).waitFor({ timeout: STEP_MS })
+        await page.getByText("If the engine is unavailable, change it or add a backup below.").waitFor({ timeout: STEP_MS })
+        await page.getByRole("button", { name: "Run now", exact: true }).waitFor({ timeout: STEP_MS })
+      }
       if (scene.name === "archive-active") {
         const archive = page.getByRole("button", { name: /^Archive \d+ session/ })
         if (await archive.count()) throw new Error("archive action before selection")

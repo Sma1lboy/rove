@@ -45,6 +45,7 @@ export function RoutineSheet(props: ComponentProps<typeof RoutineDetail> & { onC
       {() => (
         <>
           <div className={`${SHEET_LIST} gap-4 pt-1 pb-3`} data-routine-sheet>
+            {props.recovery}
             <PhoneGroup inset>
               <PhoneFact label={t("pages.routineTrigger")}>{triggerLabel}</PhoneFact>
               {routine.schedule && (

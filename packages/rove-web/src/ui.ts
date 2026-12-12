@@ -155,6 +155,11 @@ export const settingsAt = keptAcrossReload<SettingsAt>("rove.web.settings", (raw
 })
 export const launchFocus = keptAcrossReload<string>("rove.web.launch", (raw) => (typeof raw === "string" ? raw : null))
 export const routineFocus = createStore<string | null>(null)
+export function openRoutineDetail(id: string | null): void {
+  routineFocus.set(id)
+  page.set("routines")
+}
+
 export const connectorFocus = createStore<string | null>(null)
 export const modFocus = keptAcrossReload<string>("rove.web.modFocus", (raw) => (typeof raw === "string" ? raw : null))
 export const compareGroup = keptAcrossReload<string>("rove.web.compareGroup", (raw) =>
@@ -239,6 +244,7 @@ newSession.subscribe(() => {
 })
 
 page.subscribe(() => {
+  if (page.get() !== "routines") routineFocus.set(null)
   if (page.get()) dismissSessionAction()
 })
 settingsAt.subscribe(() => {

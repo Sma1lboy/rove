@@ -22,6 +22,7 @@ export function RoutineDetail(props: {
   busy: boolean
   project: string
   engine: string | null
+  recovery?: React.ReactNode
   engineList: React.ReactNode
   targetTitle: string | undefined
   now: number
@@ -61,6 +62,7 @@ export function RoutineDetail(props: {
           </Button>
         </span>
       </div>
+      {props.recovery}
       <dl className={RT_META}>
         <dt className="text-muted">{t("pages.routineTrigger")}</dt>
         <dd>{triggerLabel}</dd>
