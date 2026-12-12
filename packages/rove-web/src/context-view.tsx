@@ -5,8 +5,12 @@ import { t, useLocale } from "./i18n/index.ts"
 import type { AppModel } from "./model.ts"
 import { errorMessage } from "./pages-kit.ts"
 import { useStore } from "./store.ts"
+import { BOT_FOLD_TOGGLE } from "./ui/bot.ts"
+import { Button } from "./ui/button.tsx"
+import { Chevron } from "./ui/chevron.tsx"
 import * as s from "./ui/context.ts"
 import { Mark } from "./ui/glyph.tsx"
+import { Fold } from "./ui/motion.tsx"
 
 const POLL_MS = 10_000
 const COLOURS: Readonly<Record<string, string>> = {
@@ -36,7 +40,7 @@ interface ContextRow {
   readonly itemCount?: number
   readonly deferred?: true
 }
-interface ContextMeter {
+export interface ContextMeter {
   readonly percent: number | null
   readonly used: number
   readonly window: number | null
@@ -55,7 +59,6 @@ export function ContextView({ model, task, active }: { model: AppModel; task: Ta
   const tabId = (picked?.kind === "engine" ? picked : tabs.find((tab) => tab.kind === "engine"))?.id ?? null
   const [load, setLoad] = useState<Load>({ kind: "loading" })
   const [probing, setProbing] = useState(false)
-  const [pointed, setPointed] = useState<string | null>(null)
   const shown = useRef("")
 
   useEffect(() => {
@@ -107,7 +110,16 @@ export function ContextView({ model, task, active }: { model: AppModel; task: Ta
         {t("context.none")}
       </p>
     )
-  const meter = load.meter
+  return <ContextReading meter={load.meter} probing={probing} />
+}
+
+export function ContextReading({
+  meter,
+  probing,
+  compact,
+}: { meter: ContextMeter; probing?: boolean; compact?: boolean }) {
+  const [pointed, setPointed] = useState<string | null>(null)
+  const [open, setOpen] = useState(false)
   const shared = meter.rows.filter((row) => row.share !== undefined)
   const colour = (row: ContextRow) =>
     row.share === undefined ? undefined : (COLOURS[row.key] ?? SPARE[shared.indexOf(row) % SPARE.length])
@@ -128,38 +140,37 @@ export function ContextView({ model, task, active }: { model: AppModel; task: Ta
   const point = (row: ContextRow) => (row.share === undefined ? undefined : () => setPointed(row.key))
   const unpoint = () => setPointed(null)
   const used = `${meter.approximate ? "~" : ""}${tokens(meter.used)}`
-  return (
-    <div className={s.CTX} data-align-left="panel">
-      <div className={s.CTX_HEAD}>
-        <span className={s.CTX_HEAD_USED}>
-          {meter.percent === null
-            ? t("context.usedTokens", { tokens: used })
-            : t("context.used", { percent: percentText(meter.percent) })}
-        </span>
-        {meter.window !== null && (
-          <span className="text-muted">
-            {used} / {tokens(meter.window)}
-          </span>
-        )}
-      </div>
-      <div
-        className={s.CTX_BAR}
-        role="meter"
-        aria-valuenow={Math.round(meter.percent ?? 100)}
-        aria-valuemin={0}
-        aria-valuemax={100}
-      >
-        {shared.map((row) => (
-          <span
-            key={row.key}
-            className={s.ctxSegClass(lit !== null && lit !== row.key)}
-            title={labelOf(row)}
-            style={{ width: `${row.share}%`, background: colour(row) }}
-            onPointerEnter={point(row)}
-            onPointerLeave={unpoint}
-          />
-        ))}
-      </div>
+  const summary =
+    meter.percent === null
+      ? t("context.usedTokens", { tokens: used })
+      : t("context.used", { percent: percentText(meter.percent) })
+  const capacity = meter.window !== null && (
+    <span className="text-muted">
+      {used} / {tokens(meter.window)}
+    </span>
+  )
+  const bar = (
+    <span
+      className={s.CTX_BAR}
+      role="meter"
+      aria-valuenow={Math.round(meter.percent ?? 100)}
+      aria-valuemin={0}
+      aria-valuemax={100}
+    >
+      {shared.map((row) => (
+        <span
+          key={row.key}
+          className={s.ctxSegClass(lit !== null && lit !== row.key)}
+          title={labelOf(row)}
+          style={{ width: `${row.share}%`, background: colour(row) }}
+          onPointerEnter={point(row)}
+          onPointerLeave={unpoint}
+        />
+      ))}
+    </span>
+  )
+  const breakdown = (
+    <>
       <ul className={s.CTX_ROWS}>
         {meter.rows.map((row, index) => {
           const label = labelOf(row)
@@ -211,6 +222,38 @@ export function ContextView({ model, task, active }: { model: AppModel; task: Ta
         })}
       </ul>
       {probing && shared.length < 2 && <p className={s.CTX_NOTE}>{t("context.probing")}</p>}
+    </>
+  )
+  if (compact)
+    return (
+      <div>
+        <Button
+          variant="row"
+          className={`${BOT_FOLD_TOGGLE} w-full`}
+          aria-label={summary}
+          aria-expanded={open}
+          onClick={() => setOpen(!open)}
+        >
+          <Chevron right={!open} />
+          <span className="flex-none text-ink tabular-nums">{summary}</span>
+          {bar}
+        </Button>
+        <Fold open={open}>
+          <div className={s.CTX_INLINE}>
+            {capacity}
+            {breakdown}
+          </div>
+        </Fold>
+      </div>
+    )
+  return (
+    <div className={s.CTX} data-align-left="panel">
+      <div className={s.CTX_HEAD}>
+        <span className={s.CTX_HEAD_USED}>{summary}</span>
+        {capacity}
+      </div>
+      {bar}
+      {breakdown}
     </div>
   )
 }

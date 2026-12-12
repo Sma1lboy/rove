@@ -3,6 +3,7 @@ import { renderToStaticMarkup } from "react-dom/server"
 import type { TaskRow } from "rove-bridge/protocol"
 import { BotPanel } from "../src/bot-panel.tsx"
 import { botFaces } from "../src/bots.ts"
+import { ContextReading } from "../src/context-view.tsx"
 import { doing, headlessLive, liveKey } from "../src/headless-live.ts"
 import { locale } from "../src/i18n/index.ts"
 import type { AppModel } from "../src/model.ts"
@@ -260,5 +261,25 @@ test("a connector that belongs to one bot is switched on in that bot's panel onl
   } finally {
     botFaces.set({})
     locale.set(prevLocale)
+  }
+})
+
+test("compact context reports tokens without inventing a percentage for an unknown window", () => {
+  const prev = locale.get()
+  locale.set("en")
+  try {
+    const meter = {
+      used: 12000,
+      window: null,
+      percent: null,
+      approximate: true,
+      rows: [{ key: "used", tokens: 12000, share: 100 }],
+    }
+    const html = renderToStaticMarkup(<ContextReading compact meter={meter} />)
+    expect(html).toContain('aria-expanded="false"')
+    expect(html).toContain("~12k used")
+    expect(html).not.toContain("100% used")
+  } finally {
+    locale.set(prev)
   }
 })
