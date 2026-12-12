@@ -1,11 +1,38 @@
-import { AUTOMATION_EVENT_KINDS, ROUTINE_RESPONSE_MAX_CHARS } from "@sma1lboy/rove-daemon/daemon/contracts"
+import { AUTOMATION_EVENT_KINDS, ROUTINE_RESPONSE_MAX_CHARS, engineQueue } from "@sma1lboy/rove-daemon/daemon/contracts"
 import { F } from "./flags.ts"
 import { simpleRpc } from "./handler-helpers.ts"
+import { assertEngineAcceptsModel, engineListIds, taskEngine } from "./handlers-engines.ts"
 import { requirePromptText } from "./handlers-tasks.ts"
 import { createEngineFields, updateEngineFields } from "./routine-engine-fields.ts"
 import { ENV_ISOLATION_CREATE_FLAGS, ENV_ISOLATION_UPDATE_FLAGS, envAllowPayload } from "./routine-env-fields.ts"
 import { EVENT_FLAGS, eventTriggersPayload } from "./routine-event-fields.ts"
 import { ApiError, type VerbSpec } from "./types.ts"
+
+const FALLBACK_FLAG = {
+  name: "engine-fallback",
+  type: "string",
+  placeholder: "LIST",
+  description:
+    "Ordered engine-list IDs with optional :model, comma separated. Empty disables fallback, inherit uses the global engineFallback.",
+} as const
+
+async function fallbackPayload(ctx: import("./types.ts").VerbContext) {
+  if (!ctx.args.present("engine-fallback")) return {}
+  const raw = ctx.args.str("engine-fallback")?.trim() ?? ""
+  if (raw === "inherit") return { engineFallback: null }
+  const ids = await engineListIds()
+  let queue: ReturnType<typeof engineQueue>
+  try {
+    queue = engineQueue(raw)
+  } catch (error) {
+    throw new ApiError(String(error), "BAD_FLAG")
+  }
+  for (const choice of queue) {
+    if (!ids.includes(choice.vendor)) throw new ApiError(`unknown engine: ${choice.vendor}`, "BAD_FLAG")
+    if (choice.model) assertEngineAcceptsModel(taskEngine(choice), choice.model, ["api", "engine-list"])
+  }
+  return { engineFallback: raw }
+}
 
 const SCHEDULE_FLAG = {
   name: "schedule",
@@ -205,6 +232,7 @@ export const ROUTINE_VERBS: readonly VerbSpec[] = [
         description:
           "Engine every run launches. Omitted with --model/--effort: the repo's default engine (falling back to the built-in default) is resolved, validated and stored. Omitted without pins: runs launch the built-in default engine.",
       },
+      FALLBACK_FLAG,
       MODEL_FLAG,
       EFFORT_FLAG,
       {
@@ -248,6 +276,7 @@ export const ROUTINE_VERBS: readonly VerbSpec[] = [
         ...(events.eventTriggers?.length ? { eventTriggers: events.eventTriggers } : {}),
         ...(ctx.args.bool("notify") ? { notify: true } : {}),
         ...(webhook ? { webhook: true } : {}),
+        ...(await fallbackPayload(ctx)),
         ...(await createEngineFields(ctx, repo)),
         ...(ctx.args.str("base-branch") ? { baseRef: ctx.args.str("base-branch") } : {}),
         ...precheckPayload(ctx),
@@ -279,8 +308,9 @@ export const ROUTINE_VERBS: readonly VerbSpec[] = [
         ...F.vendor(),
         type: "string",
         description:
-          "New engine vendor; empty clears it (before binding an existing target). While model/effort stay pinned, a cleared vendor is re-resolved from the repo default and stored.",
+          "New engine vendor. Switching a standing routine resets omitted model and effort pins and restarts its engine on the next run. Empty clears it (before binding an existing target). While model/effort stay pinned, a cleared vendor is re-resolved from the repo default and stored.",
       },
+      FALLBACK_FLAG,
       { ...MODEL_FLAG, description: `${MODEL_FLAG.description} '' clears it.` },
       { ...EFFORT_FLAG, description: `${EFFORT_FLAG.description} '' clears it.` },
       { name: "base-branch", type: "string", placeholder: "B", description: "New base ref ('' to clear)." },
@@ -303,6 +333,7 @@ export const ROUTINE_VERBS: readonly VerbSpec[] = [
         ...(ctx.args.promptText() !== undefined ? { prompt: ctx.args.promptText() } : {}),
         ...(ctx.args.present("schedule") ? { schedule: ctx.args.str("schedule") ?? null } : {}),
         ...eventTriggersPayload(ctx),
+        ...(await fallbackPayload(ctx)),
         ...(await updateEngineFields(ctx, id)),
         ...(ctx.args.present("base-branch") ? { baseRef: ctx.args.str("base-branch") ?? null } : {}),
         ...precheckPayload(ctx),

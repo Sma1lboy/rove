@@ -56,6 +56,9 @@ export interface DaemonRuntimeAdapter {
     onProgress: (line: string) => void,
     signal: AbortSignal,
   ): Promise<{ readonly error?: string; readonly output?: string }>
+  engineSwitchTitle?(name: string, engine: string, reason: "startup" | "quota" | "recovered"): string
+  routinePausedTitle?(name: string, count: number): string
+  preferredDirectoryVendor?(): VendorId
   readonly defaultTaskVendor: VendorId
   readonly placeholderTaskTitle: string
   isTaskStatus(value: unknown): value is DaemonTask["status"]
@@ -121,6 +124,7 @@ export interface DaemonRuntimeAdapter {
   ): Promise<boolean>
   deliverPromptToLiveEngineDetailed(
     task: {
+      readonly standing?: boolean
       readonly id: string
       readonly vendor?: VendorId
       readonly command?: string
@@ -129,6 +133,7 @@ export interface DaemonRuntimeAdapter {
     },
     prompt: string,
   ): Promise<
+    | { readonly outcome: "wrong-engine" }
     | { readonly outcome: "delivered"; readonly tabId: string }
     | { readonly outcome: "no-session" }
     | { readonly outcome: "no-engine"; readonly tabId: string }

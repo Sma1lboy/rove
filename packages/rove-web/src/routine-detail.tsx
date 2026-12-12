@@ -22,6 +22,7 @@ export function RoutineDetail(props: {
   busy: boolean
   project: string
   engine: string | null
+  engineList: React.ReactNode
   targetTitle: string | undefined
   now: number
   when: (iso: string | undefined) => string
@@ -120,12 +121,7 @@ export function RoutineDetail(props: {
         {props.engine && (
           <>
             <dt className="text-muted">{t("pages.routineEngine")}</dt>
-            <dd className="flex flex-wrap items-baseline gap-x-3.5">
-              <span>{props.engine}</span>
-              <Button hit="tight" disabled={busy} onClick={props.onChangeEngine}>
-                {t("pages.routineChangeEngine")}
-              </Button>
-            </dd>
+            <dd className="min-w-0">{props.engineList}</dd>
           </>
         )}
       </dl>

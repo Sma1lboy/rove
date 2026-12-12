@@ -6,6 +6,7 @@ import type { DaemonOrchestrator, DaemonTask, EngineQuotaUsage } from "./contrac
 import { logDaemonError, logDaemonInfo } from "./crash-log.ts"
 import { InflightClaims } from "./inflight-claims.ts"
 import { ptyScopeFor } from "./pty-alias.ts"
+import { messageResetAt } from "./quota-message.ts"
 import type { QuotaUsageCache } from "./quota-usage-cache.ts"
 import type { DaemonRuntimeAdapter } from "./runtime.ts"
 import { startTicker } from "./ticker.ts"
@@ -60,12 +61,16 @@ export async function scheduleQuotaResume(
   taskId: string,
   now: () => number = Date.now,
   mods?: () => Pick<ModRuntime, "handleUiReport"> | null,
+  note?: string,
 ): Promise<void> {
   const task = orch.getTask(taskId)
   if (!task || !task.worktreePath || task.deletion) return
 
-  const usage = await cache.get(task.vendor ?? runtime.defaultTaskVendor, 0)
-  const resetAtMs = usage ? exhaustedResetAtMs(usage, now()) : null
+  let resetAtMs = note ? messageResetAt(note, now()) : null
+  if (resetAtMs === null) {
+    const usage = await cache.get(task.vendor ?? runtime.defaultTaskVendor, 0)
+    resetAtMs = usage ? exhaustedResetAtMs(usage, now()) : null
+  }
   if (resetAtMs == null) return
 
   const resumeAt = new Date(resetAtMs).toISOString()

@@ -1,4 +1,6 @@
 import type { AutomationEventTrigger } from "./automation-event-contracts.ts"
+import type { EngineRoute } from "./engine-fallback.ts"
+export { engineQueue, routineQueue } from "./engine-fallback.ts"
 import type { VendorId } from "./contracts.ts"
 import type { DeliveryStatus } from "./delivery-contracts.ts"
 import type { SkipVerdict } from "./runnability-contracts.ts"
@@ -53,6 +55,10 @@ export interface Automation {
   readonly envAllow?: readonly string[]
   readonly target?: { readonly kind: "existing-tab"; readonly taskId: string; readonly tabId: string }
   readonly webhook?: { readonly secret: string }
+  readonly engineFallback?: string
+  readonly engineRoute?: EngineRoute
+  readonly restartEngine?: boolean
+  readonly failureStreak?: { count: number; repeats: number; reason: string; runNumber: number; retryAt: string }
   readonly sessionTaskId?: string
   readonly tag?: string
   readonly enabled: boolean
@@ -92,6 +98,9 @@ export type AutomationTrigger = "scheduled" | "manual" | "webhook" | "event"
 export interface AutomationRun {
   readonly id: string
   readonly automationId: string
+  readonly engineModel?: string
+  readonly engineSwitch?: "quota" | "startup" | "recovered"
+  readonly engine?: string
   readonly runNumber: number
   readonly scheduledFor: string
   readonly status: AutomationRunStatus
@@ -108,7 +117,7 @@ export interface AutomationRun {
   readonly promptElided?: true
   readonly compactedAt?: string
   readonly response?: AutomationRunResponse
-  readonly deliveryStatus?: DeliveryStatus
+  readonly deliveryStatus?: DeliveryStatus | "rate-limited"
 }
 
 export interface AutomationRunResponse {
@@ -126,13 +135,14 @@ export function routineRunResponseState(
 ): "responded" | "awaiting" | "missing" | null {
   if (run.response) return "responded"
   if (run.status !== "dispatched" && run.status !== "revived") return null
-  if (run.deliveryStatus === "quiet") return null
+  if (run.deliveryStatus === "quiet" || run.deliveryStatus === "rate-limited") return null
   if (run.deliveryStatus === "missing") return "missing"
   if (run.deliveryStatus === "awaiting") return "awaiting"
   return nowMs - Date.parse(run.at) > ROUTINE_RESPONSE_WINDOW_MS ? "missing" : "awaiting"
 }
 
 export interface AutomationPatch {
+  readonly engineFallback?: string | null
   readonly tag?: string
   readonly name?: string
   readonly prompt?: string

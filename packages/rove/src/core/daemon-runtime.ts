@@ -14,6 +14,7 @@ import { protocolEntry } from "@sma1lboy/rove-core/engine/registry.ts"
 import { engineEntry, engineTitleTurnHint, vendorsWithQuotaProbe } from "@sma1lboy/rove-core/engine/registry.ts"
 import { createEngineTurnDetector } from "@sma1lboy/rove-core/engine/turn-detector.ts"
 import { buildCIPromptForWorktree } from "@sma1lboy/rove-core/github/ci-prompt.ts"
+import { t } from "@sma1lboy/rove-core/i18n/index.ts"
 import { readOnlyGitProcessEnv } from "@sma1lboy/rove-core/lib/git-env.ts"
 import { spawnCapture } from "@sma1lboy/rove-core/lib/poll-scheduling.ts"
 import {
@@ -37,6 +38,7 @@ import {
 import { loadStateFile } from "@sma1lboy/rove-core/state/store.ts"
 import { stateFileTabsPersistence } from "@sma1lboy/rove-core/state/tabs-persistence.ts"
 import { preferredReleaseChannel, updateDelayHours } from "@sma1lboy/rove-core/state/update-channel.ts"
+import { resolvePreferredVendor } from "@sma1lboy/rove-core/state/vendor-prefs.ts"
 import type { TerminalTab } from "@sma1lboy/rove-core/tabs/terminal-tab-shapes.ts"
 import { conversationTitle } from "@sma1lboy/rove-core/tabs/terminal-tab-split.ts"
 import { DEFAULT_TASK_VENDOR, isTaskStatus } from "@sma1lboy/rove-core/types/task.ts"
@@ -156,6 +158,14 @@ export const daemonRuntime: DaemonRuntimeAdapter = {
     const { disposeSandboxMachine } = await import("@sma1lboy/rove-core/machines/sandbox.ts")
     await disposeSandboxMachine(alias)
   },
+  engineSwitchTitle: (name, engine, reason) =>
+    reason === "quota"
+      ? t("automations.switchQuota", { name, engine })
+      : reason === "startup"
+        ? t("automations.switchStartup", { name, engine })
+        : t("automations.switchRecovered", { name, engine }),
+  routinePausedTitle: (name, count) => t("automations.pausedAfterFailures", { name, count }),
+  preferredDirectoryVendor: resolvePreferredVendor,
   defaultTaskVendor: DEFAULT_TASK_VENDOR,
   placeholderTaskTitle: PLACEHOLDER_TASK_TITLE,
   isTaskStatus,

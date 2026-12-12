@@ -82,7 +82,8 @@ export function evaluateRunnability(
   const fresh = tabId === NEW_TAB
   const tab = fresh ? null : tabId
   const found = newestDelivery(deps, taskId, tab)
-  const newest = found && isEngineMiss(found) ? undefined : found
+  const routineMiss = found?.source === "routine" && !!found.automationRunId && found.status === "missing"
+  const newest = found && (isEngineMiss(found) || routineMiss) ? undefined : found
   if (newest?.status === "missing" && !newest.dismissedAt && !ignored("report-missing")) {
     return skip("report-missing", { detail: missingDetail(newest) })
   }
@@ -97,7 +98,8 @@ export function evaluateRunnability(
     }
   }
   const errored =
-    (entry?.state === "error" && failure !== "transient") || (entry?.state === "rate_limited" && failure === "billing")
+    (entry?.state === "error" && failure !== "transient" && !routineMiss) ||
+    (entry?.state === "rate_limited" && failure === "billing")
   if (errored && !ignored("engine-error")) {
     return skip("engine-error", { detail: entry?.detail?.note ?? (failure ? `failure: ${failure}` : undefined) })
   }

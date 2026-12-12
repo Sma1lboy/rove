@@ -20,9 +20,11 @@ import { logDaemonError, logDaemonInfo } from "./crash-log.ts"
 import { countCronBetween, latestCronAtOrBefore } from "./cron.ts"
 import type { DeliveriesStore } from "./deliveries-store.ts"
 import type { DispatchLedger } from "./dispatch-ledger.ts"
+import { chooseEngine, routineQueue } from "./engine-fallback.ts"
 import type { GateLedger } from "./gate-handoff.ts"
 import { ensureRoutineCwd } from "./routine-dir.ts"
 import { routinePromptHash, sessionHoldsPrompt, withRoutineRunHeader } from "./routine-prompt.ts"
+import { recordRoutineDelivery, recordRoutineResult } from "./routine-result.ts"
 import { SHOULD_RUN_SKIP_EXIT_CODE, type SkipVerdict, parseSkipVerdict } from "./runnability-contracts.ts"
 import type { DaemonRuntimeAdapter } from "./runtime.ts"
 import { startTicker } from "./ticker.ts"
@@ -57,11 +59,11 @@ export type AutomationRuntime = Pick<
   DaemonRuntimeAdapter,
   "startTaskSessionWithPrompt" | "deliverPromptToLiveEngineDetailed" | "deliverPromptToLiveEngineTabDetailed"
 > &
-  Partial<Pick<DaemonRuntimeAdapter, "roveApiInvocation">>
+  Partial<Pick<DaemonRuntimeAdapter, "roveApiInvocation" | "getPersistedString">>
 
 export interface RunnerDeps {
   readonly store: AutomationsStore
-  readonly deliveries: Pick<DeliveriesStore, "arm" | "cancel" | "setTab">
+  readonly deliveries: Pick<DeliveriesStore, "arm" | "cancel" | "setTab"> & Partial<Pick<DeliveriesStore, "get">>
   readonly orch: AutomationOrchestrator
   readonly runtime: AutomationRuntime
   readonly link: DaemonRpcClient | (() => DaemonRpcClient)
@@ -75,6 +77,8 @@ export interface RunnerDeps {
 }
 
 export interface RunnerInbox {
+  notifyEngineSwitch?(name: string, engine: string, reason: "startup" | "quota" | "recovered"): void
+  notifyRoutinePause?(name: string, count: number, reason: string): void
   recordRoutineFailure(
     routine: { automationId: string; name: string; status: string; error?: string },
     taskId: string | null,
@@ -131,30 +135,6 @@ function emitRunEvent(
       ...(extra.error ? { error: extra.error } : {}),
     },
   })
-}
-
-async function raiseOrClearInboxEpisode(
-  deps: RunnerDeps,
-  automation: Automation,
-  status: AutomationRunStatus,
-  extra: { taskId?: string; error?: string },
-): Promise<void> {
-  const inbox = deps.inbox
-  if (!inbox) return
-  const now = deps.now ?? Date.now
-  const write = automationRunNeedsAttention(status)
-    ? inbox.recordRoutineFailure(
-        {
-          automationId: automation.id,
-          name: automation.name,
-          status,
-          ...(extra.error ? { error: extra.error } : {}),
-        },
-        extra.taskId ?? null,
-        now(),
-      )
-    : inbox.deleteRoutineEpisode?.(automation.id, "routine_failed")
-  await write?.catch((err: unknown) => logDaemonError("automation-inbox", err))
 }
 
 async function recordSkip(
@@ -244,6 +224,9 @@ export async function runAutomationOnce(
 ): Promise<AutomationRunStatus> {
   const env = args.event ? eventPrecheckEnv(args.event, args.trigger === "webhook" ? "webhook" : "event") : undefined
   const now = deps.now ?? Date.now
+  if (args.trigger !== "manual" && automation.failureStreak && now() < Date.parse(automation.failureStreak.retryAt))
+    return "skipped_blocked"
+  let route: ReturnType<typeof chooseEngine>
   const reserved = deps.store.reserveRun(automation.id)
   const record = async (
     status: AutomationRunStatus,
@@ -259,7 +242,12 @@ export async function runAutomationOnce(
       response?: AutomationRunResponse
     } = {},
   ): Promise<AutomationRunStatus> => {
-    await deps.store.recordRun(
+    if (status !== "dispatched" && status !== "revived" && status !== "dispatch_failed") route = undefined
+    const task = extra.taskId && !extra.blocked ? deps.orch.getTask(extra.taskId) : undefined
+    const engine =
+      task?.vendor ?? route?.selected.vendor ?? (extra.taskId && !extra.blocked ? automation.vendor : undefined)
+    const engineModel = task?.model ?? (route ? route.selected.model : automation.model)
+    const run = await deps.store.recordRun(
       {
         automationId: automation.id,
         scheduledFor: new Date(args.scheduledFor).toISOString(),
@@ -268,11 +256,31 @@ export async function runAutomationOnce(
         ...(args.event ? { event: args.event.summary } : {}),
         at: new Date(now()).toISOString(),
         ...extra,
+        ...(engine ? { engine, ...(engineModel ? { engineModel } : {}) } : {}),
+        ...(route?.reason ? { engineSwitch: route.reason } : {}),
       },
       reserved,
+      route?.route,
     )
+    if (route?.reason)
+      deps.inbox?.notifyEngineSwitch?.(
+        automation.name,
+        [route.selected.vendor, route.selected.model].filter(Boolean).join(":"),
+        route.reason,
+      )
     emitRunEvent(deps, automation, status, args, extra)
-    await raiseOrClearInboxEpisode(deps, automation, status, extra)
+    if (automationRunNeedsAttention(status) || status === "ran") {
+      await recordRoutineResult(
+        deps.store,
+        deps.inbox,
+        run,
+        status === "ran" ? undefined : (run.error ?? status),
+        now(),
+      )
+    } else if (run.deliveryId) {
+      const delivery = deps.deliveries.get?.(run.deliveryId)
+      if (delivery) await recordRoutineDelivery(deps.store, deps.inbox, delivery, now())
+    }
     return status
   }
 
@@ -315,6 +323,16 @@ export async function runAutomationOnce(
     ).catch((err: unknown) => logDaemonError("automation-delivery", err))
   }
   try {
+    let queue: ReturnType<typeof routineQueue> = []
+    try {
+      queue = routineQueue(automation, deps.runtime.getPersistedString?.("engineFallback"))
+    } catch (error) {
+      logDaemonError("routine-fallback", error)
+    }
+    if (queue.length) {
+      route = chooseEngine(automation, queue, now(), (vendor) => deps.runnability?.freshQuota(vendor)?.until)
+      if (!route) return await record("skipped_blocked", { blocked: { run: false, reason: "quota" } })
+    }
     outcome = await dispatchAutomation(
       {
         canDeliver: () => !cancelled(),
@@ -325,7 +343,7 @@ export async function runAutomationOnce(
         ...(deps.runnability && args.trigger !== "manual" ? { runnability: deps.runnability } : {}),
         ...(deps.now ? { now: deps.now } : {}),
       },
-      automation,
+      route?.selected ?? automation,
       async (target) => {
         deliveryId ??= (
           await deps.deliveries.arm({

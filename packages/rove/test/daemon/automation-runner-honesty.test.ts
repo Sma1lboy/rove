@@ -13,10 +13,10 @@ describe("routine failures in the Inbox", () => {
     })
     const a = await store.create(automation())
     for (let firing = 0; firing < 10; firing += 1) {
-      await runAutomationOnce(deps as never, a, { scheduledFor: NOW, trigger: "scheduled" })
+      await runAutomationOnce(deps, store.get(a.id)!, { scheduledFor: NOW, trigger: "manual" })
     }
     expect(episodes.size).toBe(1)
-    expect(episodes.get(a.id)).toMatchObject({ name: "audit", status: "dispatch_failed" })
+    expect(episodes.get(a.id)).toMatchObject({ name: "audit ×10", status: "dispatch_failed" })
   })
 
   it("a precheck routine whose repo is gone records skipped_unavailable and keeps one episode", async () => {
@@ -26,7 +26,7 @@ describe("routine failures in the Inbox", () => {
       automation({ repo: join(REPO, "no-such-dir"), precheck: { command: "true", timeoutSeconds: 5 } }),
     )
     for (let tick = 0; tick < 2; tick += 1) {
-      await runAutomationOnce(deps as never, a, { scheduledFor: NOW, trigger: "scheduled" })
+      await runAutomationOnce(deps, store.get(a.id)!, { scheduledFor: NOW, trigger: "manual" })
     }
     expect(store.runsFor(a.id).map((r) => r.status)).toEqual(["skipped_unavailable", "skipped_unavailable"])
     expect(episodes.size).toBe(1)
@@ -43,9 +43,11 @@ describe("routine failures in the Inbox", () => {
     await runAutomationOnce(deps as never, a, { scheduledFor: NOW, trigger: "scheduled" })
     expect(episodes.size).toBe(1)
 
-    const healthy = fakeDeps({ store, start: async () => ({ started: true }) })
+    const healthy = fakeDeps({ store })
+    const script = await store.update(a.id, { script: { command: "true", timeoutSeconds: 5 } })
     healthy.episodes.set(a.id, { name: "audit", status: "dispatch_failed", taskId: null })
-    await runAutomationOnce(healthy.deps as never, a, { scheduledFor: NOW, trigger: "scheduled" })
+    await runAutomationOnce(healthy.deps, script!, { scheduledFor: NOW, trigger: "manual" })
+    expect(store.get(a.id)?.failureStreak).toBeUndefined()
     expect(healthy.episodes.size).toBe(0)
   })
 
@@ -123,4 +125,27 @@ describe("a routine resumed after a pause", () => {
     expect(store.runsFor(created.id)).toEqual([])
     expect(prompts).toEqual([])
   })
+})
+
+it("rebuilds a standing engine that reports the wrong vendor without resuming its conversation", async () => {
+  const store = await tempStore()
+  const a = await store.create(automation({ vendor: "codex", persistentSession: true, sessionTaskId: "t1" }))
+  const calls: string[] = []
+  const { deps } = fakeDeps({
+    store,
+    tasks: { t1: { id: "t1", vendor: "codex", worktreePath: REPO } as never },
+    deliver: async () => ({ outcome: "wrong-engine" }),
+    start: async (_link, id, _prompt, options) => {
+      calls.push(`${id}:${options?.newConversation}`)
+      return { started: true }
+    },
+  })
+  const runtime = {
+    ...deps.runtime,
+    stopTaskEngineTab: async (id: string, tab: string) => {
+      calls.push(`${id}:${tab}`)
+    },
+  }
+  expect(await runAutomationOnce({ ...deps, runtime }, a, { scheduledFor: NOW, trigger: "scheduled" })).toBe("revived")
+  expect(calls).toEqual(["t1:tab-1", "t1:true"])
 })

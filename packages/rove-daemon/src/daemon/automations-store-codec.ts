@@ -73,6 +73,21 @@ function normalizeAutomation(value: unknown): Automation | null {
     ...(raw.notify === true ? { notify: true } : {}),
     ...(webhook ? { webhook } : {}),
     ...(nonEmptyString(raw.baseRef) ? { baseRef: raw.baseRef } : {}),
+    ...(typeof raw.engineFallback === "string" ? { engineFallback: raw.engineFallback } : {}),
+    ...(typeof raw.engineRoute?.active === "string" &&
+    raw.engineRoute.holds &&
+    typeof raw.engineRoute.holds === "object"
+      ? { engineRoute: raw.engineRoute }
+      : {}),
+    ...(raw.restartEngine === true ? { restartEngine: true } : {}),
+    ...(raw.failureStreak &&
+    Number.isSafeInteger(raw.failureStreak.count) &&
+    Number.isSafeInteger(raw.failureStreak.runNumber) &&
+    Number.isSafeInteger(raw.failureStreak.repeats) &&
+    typeof raw.failureStreak.reason === "string" &&
+    Number.isFinite(Date.parse(raw.failureStreak.retryAt))
+      ? { failureStreak: raw.failureStreak }
+      : {}),
     ...(raw.persistentSession === true ? { persistentSession: true } : {}),
     ...(raw.newConversation === true ? { newConversation: true } : {}),
     ...(raw.scrubEnv === true ? { scrubEnv: true } : {}),
@@ -111,6 +126,11 @@ function normalizeRun(value: unknown): AutomationRun | null {
   return {
     id,
     automationId,
+    ...(nonEmptyString(raw.engineModel) ? { engineModel: raw.engineModel } : {}),
+    ...(raw.engineSwitch === "quota" || raw.engineSwitch === "startup" || raw.engineSwitch === "recovered"
+      ? { engineSwitch: raw.engineSwitch }
+      : {}),
+    ...(nonEmptyString(raw.engine) ? { engine: raw.engine } : {}),
     runNumber: typeof raw.runNumber === "number" && raw.runNumber > 0 ? raw.runNumber : 1,
     scheduledFor,
     status: raw.status,
@@ -129,7 +149,7 @@ function normalizeRun(value: unknown): AutomationRun | null {
     ...(typeof raw.response?.text === "string" && nonEmptyString(raw.response.at)
       ? { response: { text: raw.response.text, at: raw.response.at } }
       : {}),
-    ...(raw.deliveryStatus === "reported" || raw.deliveryStatus === "quiet"
+    ...(raw.deliveryStatus === "reported" || raw.deliveryStatus === "quiet" || raw.deliveryStatus === "rate-limited"
       ? { deliveryStatus: raw.deliveryStatus }
       : {}),
     at,

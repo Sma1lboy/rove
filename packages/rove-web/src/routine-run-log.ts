@@ -61,6 +61,9 @@ export function groupRuns(runs: readonly AutomationRun[]): RunGroup[] {
       !last.taskId &&
       !run.taskId &&
       (last.response?.text ?? "") === (run.response?.text ?? "") &&
+      last.engine === run.engine &&
+      last.engineModel === run.engineModel &&
+      last.engineSwitch === run.engineSwitch &&
       last.status === run.status &&
       last.trigger === run.trigger &&
       (last.error ?? "") === (run.error ?? "") &&

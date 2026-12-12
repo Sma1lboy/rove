@@ -117,3 +117,14 @@ describe("routine engine pins", () => {
     })
   })
 })
+
+it("switches a standing routine without validating the previous engine's pins against the new one", async () => {
+  const client = new FakeClient({
+    "automation.list": () => ({
+      automations: [{ id: "r1", persistentSession: true, vendor: "codex", model: "gpt-5.5", modelEffort: "high" }],
+    }),
+    "automation.update": created,
+  })
+  await invokeVerb("routine-update", ["--id", "r1", "--vendor", "kimi"], { client, runtime: stubRuntime() })
+  expect(client.requests.at(-1)?.payload).toEqual({ id: "r1", vendor: "kimi" })
+})

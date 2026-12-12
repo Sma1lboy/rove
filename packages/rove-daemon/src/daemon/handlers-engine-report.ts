@@ -3,10 +3,27 @@ import { logDaemonError } from "./crash-log.ts"
 import { matchTaskByCwd, resolvePtyOwner } from "./cwd-task.ts"
 import { trackDeliveryTurn } from "./delivery-ops.ts"
 import { tellDispatcherQuotaWall } from "./dispatcher-notify.ts"
+import { chooseEngine, routineQueue } from "./engine-fallback.ts"
 import { optionalActivityDetail, optionalString, requireString } from "./handler-validators.ts"
 import { deliveryDepsOf } from "./handlers-deliveries.ts"
 import type { DaemonHandlerContext, DaemonRequestHandler } from "./handlers.ts"
+import { normalizeLimit } from "./quota-message.ts"
 import { scheduleQuotaResume } from "./quota-resume.ts"
+
+function hasRoutineBackup(ctx: DaemonHandlerContext, taskId: string) {
+  const link = ctx.orch.getTask(taskId)?.routine
+  if (!link) return false
+  const a = ctx.automations.get(link.automationId)
+  if (!a?.engineRoute) return false
+  try {
+    const queue = routineQueue(a, ctx.runtime.getPersistedString("engineFallback"))
+    const backup = chooseEngine(a, queue, Date.now())
+    return !!backup && backup.selected.vendor !== a.engineRoute.active
+  } catch (error) {
+    logDaemonError("routine-fallback", error)
+    return false
+  }
+}
 
 async function markCompacted(ctx: DaemonHandlerContext, taskId: string, tabId: string | null): Promise<void> {
   await ctx.automations
@@ -34,7 +51,8 @@ export const ENGINE_REPORT_HANDLER: DaemonRequestHandler = {
     const cwd = optionalString(payload, "cwd")
     const taskId = explicitId ?? (cwd ? matchTaskByCwd(ctx.orch.listTasks(), cwd) : undefined)
     if (!taskId) return {}
-    const detail = optionalActivityDetail(payload)
+    const rawDetail = optionalActivityDetail(payload)
+    const detail = kind === "turn-failed" ? normalizeLimit(rawDetail) : rawDetail
     const sessionId = optionalString(payload, "sessionId")
     const transcriptPath = optionalString(payload, "transcriptPath")
     const vendor = optionalString(payload, "engine")
@@ -136,8 +154,16 @@ export const ENGINE_REPORT_HANDLER: DaemonRequestHandler = {
     }
     if (failure === "rate_limit" || failure === "billing") {
       const armed =
-        failure === "rate_limit"
-          ? scheduleQuotaResume(ctx.orch, ctx.runtime, ctx.quotaUsage, taskId, undefined, () => ctx.mods ?? null)
+        failure === "rate_limit" && !hasRoutineBackup(ctx, taskId)
+          ? scheduleQuotaResume(
+              ctx.orch,
+              ctx.runtime,
+              ctx.quotaUsage,
+              taskId,
+              undefined,
+              () => ctx.mods ?? null,
+              detail?.note,
+            )
           : Promise.resolve()
       void armed
         .catch((err) => logDaemonError("quota-resume", err))

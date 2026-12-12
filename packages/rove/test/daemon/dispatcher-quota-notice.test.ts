@@ -3,6 +3,7 @@ import { DaemonEventBus } from "@sma1lboy/rove-daemon/daemon/event-bus"
 import type { DaemonHandlerContext } from "@sma1lboy/rove-daemon/daemon/server"
 import { describe, expect, it, vi } from "vitest"
 import { daemonRuntime } from "../../src/core/daemon-runtime.ts"
+import { deliveryHarness } from "./delivery-fixtures.ts"
 import { dispatch, fakeCtx } from "./handler-test-context.ts"
 
 const RESUME_AT = "2099-01-05T15:14:00.000Z"
@@ -18,7 +19,7 @@ function harness(opts: { resetsAt?: number } = {}) {
   }
   const seat = { id: "m1", worktreePath: "/repo", vendor: "claude" }
   const tasks: Record<string, Record<string, unknown>> = { w1: worker, m1: seat }
-  const { ctx: base } = fakeCtx({
+  const { ctx: base, rec } = fakeCtx({
     listTasks: () => Object.values(tasks),
     getTask: (id: string) => tasks[id],
     setQuotaResume: async (id: string, value: unknown) => {
@@ -43,7 +44,7 @@ function harness(opts: { resetsAt?: number } = {}) {
   } as unknown as DaemonHandlerContext
   const fail = (taskId: string, tabId: string, failure: string) =>
     dispatch("engine.reportEvent", { kind: "turn-failed", taskId, tabId, detail: { failure } }, ctx)
-  return { ctx, pasted, activity, fail }
+  return { ctx, rec, pasted, activity, fail }
 }
 
 describe("a dispatched worker hitting its engine's limit", () => {
@@ -76,4 +77,36 @@ describe("a dispatched worker hitting its engine's limit", () => {
     expect(h.activity.stateOf("w1", "tab-1")).toBe("rate_limited")
     expect(h.pasted).toEqual([])
   })
+})
+
+it.each([
+  ["⚠ Individual quota reached. Please upgrade your subscription. Resets in 16h32m38s.", "2026-12-08T04:20:59.000Z"],
+  ["You've hit your 5-hour limit · resets 5:30am (America/Los_Angeles)", "2026-12-07T13:30:00.000Z"],
+  ["You've hit your usage limit. Try again at 3:00 PM.", new Date(2026, 11, 7, 15).toISOString()],
+])("arms resume from the engine failure without a quota probe: %s", async (note, expected) => {
+  const h = harness()
+  const { deliveries } = await deliveryHarness()
+  Object.assign(h.ctx, { deliveries })
+  const delivery = await deliveries.arm({
+    taskId: "w1",
+    tabId: "tab-1",
+    source: "routine",
+    automationRunId: "r1",
+    promptHead: "audit",
+  })
+  vi.useFakeTimers({ toFake: ["Date"] })
+  vi.setSystemTime(new Date("2026-12-07T11:48:21Z"))
+  try {
+    await dispatch(
+      "engine.reportEvent",
+      { kind: "turn-failed", taskId: "w1", tabId: "tab-1", detail: { failure: "other", note } },
+      h.ctx,
+    )
+    expect(h.activity.stateOf("w1", "tab-1")).toBe("rate_limited")
+    expect(h.ctx.orch.getTask("w1")?.quotaResume?.resumeAt).toBe(expected)
+    expect(h.rec.inboxRecords).toHaveLength(0)
+    expect(deliveries.get(delivery.id)?.missing?.cause).toBe("rate-limited")
+  } finally {
+    vi.useRealTimers()
+  }
 })

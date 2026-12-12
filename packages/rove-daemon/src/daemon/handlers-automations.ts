@@ -1,3 +1,4 @@
+import { syncStandingEngine } from "./automation-dispatch.ts"
 import { parseEnvAllow } from "./automation-env.ts"
 import { dispatchAutomationEvent, webhookMatchesTriggers } from "./automation-events.ts"
 import { assertRoutineBaseRef, assertRoutineRepo } from "./automation-repo-check.ts"
@@ -25,6 +26,7 @@ import {
 import { logDaemonError } from "./crash-log.ts"
 import { isValidCron } from "./cron.ts"
 import { type RoutineFailure, lastRoutineFailure, reportDelivery, withDeliveryReport } from "./delivery-ops.ts"
+import { engineQueue } from "./engine-fallback.ts"
 import { optionalBoolean, optionalNumber, optionalString, optionalVendor, requireString } from "./handler-validators.ts"
 import { deliveryDepsOf } from "./handlers-deliveries.ts"
 import type { DaemonHandlerContext, DaemonRequestHandler } from "./handlers.ts"
@@ -43,6 +45,12 @@ export function runnerDepsOf(ctx: DaemonHandlerContext): RunnerDeps {
 }
 
 export type WebhookVerdict = "fired" | "pong" | "ignored" | "not_found" | "bad_signature" | "disabled"
+
+function fallbackField(payload: Record<string, unknown>) {
+  if (typeof payload.engineFallback !== "string") return {}
+  engineQueue(payload.engineFallback)
+  return { engineFallback: payload.engineFallback }
+}
 
 function optionalSchedule(payload: Record<string, unknown>, key: string): string | null | undefined {
   if (!(key in payload)) return undefined
@@ -123,7 +131,11 @@ export const AUTOMATION_HANDLERS: readonly DaemonRequestHandler[] = [
         const failure = lastRoutineFailure(recent, ctx.deliveries)
         if (failure) lastFailure[automation.id] = failure
       }
+      const engineFallback = ctx.runtime?.getPersistedString?.("engineFallback")
       return {
+        ...(engineFallback ? { engineFallback } : {}),
+        defaultTaskVendor: ctx.runtime?.defaultTaskVendor,
+        directoryVendor: ctx.runtime?.preferredDirectoryVendor?.(),
         automations,
         lastRunStatus,
         lastFailure,
@@ -169,6 +181,7 @@ export const AUTOMATION_HANDLERS: readonly DaemonRequestHandler[] = [
       }
       await assertAutomationTargetTask({ repo, target: target ?? undefined }, ctx.orch)
       const automation = await ctx.automations.create({
+        ...fallbackField(payload),
         name: requireString(payload, "name"),
         ...(repo ? { repo } : {}),
         ...(target ? { target } : {}),
@@ -213,6 +226,7 @@ export const AUTOMATION_HANDLERS: readonly DaemonRequestHandler[] = [
       const nextEvents = "eventTriggers" in payload ? parseEventTriggers(payload.eventTriggers) : undefined
       const nextEnvAllow = "envAllow" in payload ? parseEnvAllow(payload.envAllow) : undefined
       let patch: AutomationPatch = {
+        ...(payload.engineFallback === null ? { engineFallback: null } : fallbackField(payload)),
         ...(optionalString(payload, "name") !== undefined ? { name: optionalString(payload, "name") } : {}),
         ...(optionalString(payload, "prompt") !== undefined ? { prompt: optionalString(payload, "prompt") } : {}),
         ...(payload.vendor === null
@@ -264,6 +278,19 @@ export const AUTOMATION_HANDLERS: readonly DaemonRequestHandler[] = [
       const automation = await ctx.automations.update(id, patch)
       if (!automation) throw new Error(`automation not found: ${id}`)
       ctx.daemon.reevaluateIdle()
+      if (automation.restartEngine && automation.sessionTaskId) {
+        const task = ctx.orch.getTask(automation.sessionTaskId)
+        if (task && !task.deletion) {
+          await syncStandingEngine(
+            ctx.orch,
+            automation,
+            task,
+            automation.repo
+              ? ctx.runtime.defaultTaskVendor
+              : (ctx.runtime.preferredDirectoryVendor?.() ?? ctx.runtime.defaultTaskVendor),
+          )
+        }
+      }
       const released = current.sessionTaskId && !automation.sessionTaskId ? current.sessionTaskId : undefined
       return { automation, ...(released ? { releasedSessionTaskId: released } : {}) }
     },

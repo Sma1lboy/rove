@@ -262,6 +262,10 @@ describe("routine ops", () => {
       engines,
     )
     expect(update(pinned.calls)).toEqual(["--id=r-1", "--vendor=claude", "--model=sonnet", "--effort=high"])
+    for (const engineFallback of ["claude:sonnet,antigravity", ""]) {
+      const edited = await run("routine.setEngine", { id: "r-1", engine: "codex", engineFallback }, engines)
+      expect(update(edited.calls)).toContain(`--engine-fallback=${engineFallback}`)
+    }
     const bare = await run("routine.setEngine", { id: "r-1", engine: "codex", model: "" }, engines)
     expect(update(bare.calls)).toEqual(["--id=r-1", "--vendor=codex", "--model=", "--effort="])
     await expect(run("routine.setEngine", { id: "r-1", engine: "nope" }, engines)).rejects.toThrow("not a known engine")

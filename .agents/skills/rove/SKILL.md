@@ -3,7 +3,7 @@ name: rove
 description: Use when controlling Rove tasks, parallel coding attempts, hosted agent sessions, task lifecycle, or the daemon-owned issue tracker from a shell. Also use when asked to build or change a Rove mod (模组): actions, events, panes, settings, a native panel, built in one turn from a one-line request. Also use when asked to change how Rove looks (外观, 主题, a theme, "make Rove cyberpunk"): write the theme and switch Rove to it in the same turn. Also the ONLY channel for messaging another agent session on this machine — `rove api send`, never a peer/MCP side channel.
 ---
 
-<!-- rove-skill-version: 176 — bump in lockstep with ROVE_SKILL_VERSION (src/lib/skill-install.ts). -->
+<!-- rove-skill-version: 177 — bump in lockstep with ROVE_SKILL_VERSION (src/lib/skill-install.ts). -->
 
 # Rove shell control
 
@@ -935,6 +935,18 @@ the flag. For text with quotes or backticks use `--json -` (stdin) with
 `{delivery, outcome, summary, evidence?, next?}`. `routine-respond` is the
 same report as `--outcome done`.
 
+A missing routine report can retry. Rove groups identical failures in the Inbox,
+waits 5, 15 and 60 minutes between automatic attempts, then pauses on failure
+four and sends one notice. A quiet turn or `done` clears the streak.
+Quota limits wait for reset when known and do not count as failures.
+Changing a standing routine’s engine, model or effort keeps its task and
+worktree and starts a new conversation next run. When switching vendors,
+supply the new model and effort if needed. For automatic fallback, set
+`engineFallback` in state.json or pass `--engine-fallback 'codex,claude:sonnet'`
+on routine-create or routine-update. Verify IDs with `engine-list`. The next
+run skips limited engines and failed launches until reset or retry. Empty
+disables the list for this routine and `inherit` restores the default.
+
 **Sending side.** Arm the prompt you send: `rove api send --expect-report
 …` (the reply carries `deliveryId`), or set it once with
 `add --require-report` / `update --require-report on` so every `send` to that
@@ -951,7 +963,7 @@ without a report; look before you act on it.
 **Don't tick a task that can't use it.** `rove api should-run --task-id <id>`
 prints `{run:true}` (exit 0) or `{run:false, reason, detail?, until?,
 gateIds?}` (exit 3, verdict still on stdout). `reason`, first match wins:
-`awaiting-owner` (an open gate), `report-missing` (the last tick ended
+`awaiting-owner` (an open gate), `report-missing` (the last armed send ended
 unreported), `quota` (clears itself at `until`), `engine-error`,
 `engine-dead`, `awaiting-permission`, `busy`. Check and send in one step with
 `rove api send --if-runnable --expect-report --task-id <id> --prompt "…"`:
