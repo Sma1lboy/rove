@@ -1,7 +1,9 @@
 import { execFile, spawn } from "node:child_process"
+import { once } from "node:events"
 import { existsSync, mkdtempSync, rmSync, symlinkSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { dirname, join, normalize } from "node:path"
+import { createInterface } from "node:readline"
 import { promisify } from "node:util"
 import { analyzeDiffRisk, parseNumstat } from "./risk.ts"
 
@@ -15,13 +17,15 @@ export interface BranchTarget {
   readonly worktreePath: string | null
 }
 
+type ExportedSymbol = { file: string; symbol: string }
+
 export interface BranchManifest {
   readonly taskId: string
   readonly branch: string | null
   readonly headOid: string
   readonly dirty: boolean
   readonly files: readonly string[]
-  readonly exportedSymbols: readonly { file: string; symbol: string }[]
+  readonly exportedSymbols: readonly ExportedSymbol[]
   readonly importedFiles: readonly string[]
   readonly packages: readonly string[]
   readonly loadListeners: readonly string[]
@@ -86,17 +90,27 @@ function stripExt(filePath: string): string {
   return filePath.replace(/\.(tsx?|mts|cts|jsx?|mjs|cjs)$/, "")
 }
 
+function exportRecorder(symbols: ExportedSymbol[]) {
+  const seen = new Set(symbols.map(({ file, symbol }) => `${file}::${symbol}`))
+  return (file: string, line: string) => {
+    const symbol = EXPORT_RE.exec(line)?.[1]
+    if (!symbol || seen.has(`${file}::${symbol}`)) return
+    seen.add(`${file}::${symbol}`)
+    symbols.push({ file, symbol })
+  }
+}
+
 export function extractSymbolsAndImports(diffText: string): {
-  exportedSymbols: { file: string; symbol: string }[]
+  exportedSymbols: ExportedSymbol[]
   loadListeners: string[]
   packageImports: string[]
   importedFiles: string[]
 } {
-  const exported: { file: string; symbol: string }[] = []
+  const exported: ExportedSymbol[] = []
   const packageImports = new Set<string>()
   const loadListeners = new Set<string>()
   const imported = new Set<string>()
-  const seenExports = new Set<string>()
+  const recordExport = exportRecorder(exported)
   let previous = ""
   let current = ""
 
@@ -118,15 +132,7 @@ export function extractSymbolsAndImports(diffText: string): {
     const file = added ? current : previous
     if (!file || (!added && !line.startsWith("-"))) continue
 
-    const exp = EXPORT_RE.exec(line)
-    if (exp?.[1]) {
-      const key = `${file}::${exp[1]}`
-      if (!seenExports.has(key)) {
-        seenExports.add(key)
-        exported.push({ file, symbol: exp[1] })
-      }
-    }
-
+    recordExport(file, line)
     if (!added) continue
     if (
       /^\+\s*(?!\/\/|\/\*)[^/]*\b(?:window|document|globalThis)\.addEventListener\s*\(\s*["'](?:error|unhandledrejection|vite:preloadError|messageerror)["']/.test(
@@ -148,6 +154,25 @@ export function extractSymbolsAndImports(diffText: string): {
     exportedSymbols: exported,
     importedFiles: [...imported].sort(),
   }
+}
+
+async function streamRemovedExports(cwd: string, base: string, head: string, symbols: ExportedSymbol[]): Promise<void> {
+  const args = ["diff", "--no-color", "--no-renames", "--diff-filter=D", base, head]
+  const child = spawn("git", args, { cwd, stdio: ["ignore", "pipe", "pipe"] })
+  let stderr = ""
+  child.stderr.setEncoding("utf8").on("data", (chunk) => {
+    stderr = (stderr + chunk).slice(-4096)
+  })
+  const recordExport = exportRecorder(symbols)
+  const lines = createInterface({ input: child.stdout, crlfDelay: Number.POSITIVE_INFINITY })
+  let file = ""
+  lines.on("line", (line) => {
+    if (line.startsWith("--- a/")) file = line.slice(6).trim()
+    else if (line.startsWith("diff --git ")) file = ""
+    else if (file && line.startsWith("-")) recordExport(file, line)
+  })
+  const [[code, signal]] = await Promise.all([once(child, "close"), once(lines, "close")])
+  if (code !== 0) throw new Error(`git diff failed (${signal ?? code}): ${stderr.trim()}`)
 }
 
 export async function extractBranchManifest(
@@ -173,13 +198,8 @@ export async function extractBranchManifest(
 
   const entries = parseNumstat(numstat)
   const risk = analyzeDiffRisk(diffText, entries)
-  // Recover old-path exports without treating moved code as new imports or listeners.
-  const deletions = /^rename from /m.test(diffText)
-    ? await git(cwd, ["diff", "--no-color", "--no-renames", "--diff-filter=D", mergeBase, headOid])
-    : ""
-  const { exportedSymbols, importedFiles, loadListeners, packageImports } = extractSymbolsAndImports(
-    diffText + deletions,
-  )
+  const { exportedSymbols, importedFiles, loadListeners, packageImports } = extractSymbolsAndImports(diffText)
+  if (/^rename from /m.test(diffText)) await streamRemovedExports(cwd, mergeBase, headOid, exportedSymbols)
   const packageNames: Record<string, string> = {}
   const roots = new Set(exportedSymbols.map((e) => e.file.match(/^packages\/[^/]+(?=\/src\/)/)?.[0]))
   for (const root of roots) {
