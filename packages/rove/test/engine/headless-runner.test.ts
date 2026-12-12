@@ -15,7 +15,8 @@ import { findRunningCommandOutputFile, readFileTail } from "@sma1lboy/rove-core/
 import { createCodexNotifier, parseCodexHeadlessArgs } from "@sma1lboy/rove-core/engine/codex-local/headless.ts"
 import { parseCodexSessionModel } from "@sma1lboy/rove-core/engine/codex-local/history.ts"
 import { engineSpec } from "@sma1lboy/rove-core/engine/engine-spec.ts"
-import { askPick, typedInput } from "@sma1lboy/rove-core/engine/headless/host.ts"
+import { askPick } from "@sma1lboy/rove-core/engine/headless/host.ts"
+import { typedInput } from "@sma1lboy/rove-core/engine/headless/typed-input.ts"
 import { headlessEngineIds } from "@sma1lboy/rove-core/engine/registry.ts"
 import { describe, expect, it } from "vitest"
 
