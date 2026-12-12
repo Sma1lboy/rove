@@ -79,10 +79,10 @@ it("starts distinct child sessions and only keeps independently confirmed findin
   expect(result.decisions).toHaveLength(2)
 })
 it("refuses untrusted echoes, missing proof and partial or duplicate verdicts", () => {
-  const messages = [
-    { role: "user", blocks: [{ type: "text", text: "token {}" }] },
-    { role: "assistant", blocks: [{ type: "text", text: "old {}" }] },
-  ] as Message[]
+  const messages: Message[] = [
+    { sessionId: "s", timestamp: "2026-12-12", role: "user", blocks: [{ type: "text", text: "token {}" }] },
+    { sessionId: "s", timestamp: "2026-12-12", role: "assistant", blocks: [{ type: "text", text: "old {}" }] },
+  ]
   expect(assistantReply(messages, "token")).toBeUndefined()
   expect(() => parseReview({ verdict: "PASS", summary: "ok", findings: [], rubric: [] })).toThrow()
   expect(() => parseReview({ verdict: "BLOCK", summary: "bad", findings: [], rubric })).toThrow()

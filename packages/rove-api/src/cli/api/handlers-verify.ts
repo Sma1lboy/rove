@@ -308,22 +308,30 @@ async function verifyRepo(
     ctx.caller.forwarded
   )
     return result
-  const deadline = Date.now() + timeoutSec * 1000
-  while (Date.now() < deadline) {
-    const { deliveries } = await daemonOf(ctx).request<{ deliveries: Delivery[] }>("delivery.list", {
-      taskId: session.id,
-    })
-    const delivery = deliveries.find((d) => d.id === packet.repairDeliveryId)
-    if (delivery?.status === "reported" && delivery.report?.outcome === "done") {
-      const next = (await gitIn(task.worktreePath, ["rev-parse", "HEAD"])).trim()
-      if (head === next || (await gitIn(task.worktreePath, ["status", "--porcelain"])).trim())
-        return { ...result, repairStatus: "no_clean_revision" }
-      return { ...result, repairStatus: "reported", reReview: await verifyRepo(ctx, session, repo, baseRef, true) }
+  try {
+    const deadline = Date.now() + timeoutSec * 1000
+    while (Date.now() < deadline) {
+      const { deliveries } = await daemonOf(ctx).request<{ deliveries: Delivery[] }>("delivery.list", {
+        taskId: session.id,
+      })
+      const delivery = deliveries.find((d) => d.id === packet.repairDeliveryId)
+      if (delivery?.status === "reported" && delivery.report?.outcome === "done") {
+        const next = (await gitIn(task.worktreePath, ["rev-parse", "HEAD"])).trim()
+        if (head === next || (await gitIn(task.worktreePath, ["status", "--porcelain"])).trim())
+          return { ...result, repairStatus: "no_clean_revision" }
+        return { ...result, repairStatus: "reported", reReview: await verifyRepo(ctx, session, repo, baseRef, true) }
+      }
+      if (delivery?.status !== "awaiting") return { ...result, repairStatus: delivery?.status ?? "unavailable" }
+      await delay(Math.min(1500, Math.max(0, deadline - Date.now())))
     }
-    if (delivery?.status !== "awaiting") return { ...result, repairStatus: delivery?.status ?? "unavailable" }
-    await delay(Math.min(1500, Math.max(0, deadline - Date.now())))
+    return { ...result, repairStatus: "pending" }
+  } catch (error) {
+    return {
+      ...result,
+      repairStatus: "recheck_failed",
+      repairError: error instanceof Error ? error.message : String(error),
+    }
   }
-  return { ...result, repairStatus: "pending" }
 }
 
 async function requestRepair(ctx: VerbContext, packet: VerifyEvidencePacket, repairPrompt: string) {

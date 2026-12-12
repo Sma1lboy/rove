@@ -67,7 +67,7 @@ export async function visibleReview(ctx: Context, input: VerifierRunInput): Prom
   const invoke = (verb: string, params: Record<string, string | boolean>) => runVerb(verb, { params }, { client })
 
   async function ask<T>(role: string, prompt: string, parse: (value: unknown) => T, label: (result: T) => string) {
-    const title = `${ctx.followup ? "Re-review · " : ""}${role} · ${engine} · ${ctx.head.slice(0, 8)}`
+    const title = `${ctx.followup ? "Re-review · " : ""}${ctx.followup && role === "Review" ? "Combined" : role} · ${engine} · ${ctx.head.slice(0, 8)}`
     const token = `RESULT-${randomUUID()}`
     const text = [
       `Independent ${role} review of ${ctx.head}. Read only. Repository: ${input.cwd}`,
@@ -119,6 +119,7 @@ export async function visibleReview(ctx: Context, input: VerifierRunInput): Prom
         }
         await delay(Math.min(1500, Math.max(0, deadline - Date.now())))
       }
+      await invoke("interrupt", { "task-id": taskId }).catch(() => undefined)
       throw Error("Review timed out")
     } catch (e) {
       session.verdict = "Error"
