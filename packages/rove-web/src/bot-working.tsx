@@ -12,7 +12,7 @@ import {
   workerGlyphStatus,
   workerPrNumber,
 } from "./bots.ts"
-import { t } from "./i18n/index.ts"
+import { t, useLocale } from "./i18n/index.ts"
 import type { AppModel } from "./model.ts"
 import { BotSection } from "./ui/bot-section.tsx"
 import {
@@ -24,7 +24,9 @@ import {
   BOT_LINE_META,
   BOT_LINE_MUTED,
   BOT_LINE_ROW,
+  BOT_LINE_STACK,
   BOT_LINE_TEXT,
+  BOT_REPORT,
 } from "./ui/bot.ts"
 import { Button } from "./ui/button.tsx"
 import { Chevron } from "./ui/chevron.tsx"
@@ -39,6 +41,46 @@ export function workerErrorBadge(row: TaskRow, live?: WorkerLiveMap): { label: s
   const status = row.rowStatus
   const warning = status?.reason === "restored" || (status?.reason === "rate_limited" && status.autoResumes)
   return { label: botAttentionLabel(status), tone: warning ? TONE.warning : TONE.attention }
+}
+
+export function WhenTime({ iso }: { iso: string }) {
+  const intl = useLocale() === "zh" ? "zh-CN" : "en-US"
+  const at = new Date(iso)
+  const today = new Date()
+  return (
+    <time dateTime={iso} title={at.toLocaleString(intl)}>
+      {at.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
+      {at.toDateString() !== today.toDateString() && (
+        <span className="block">
+          {at.toLocaleDateString(intl, {
+            month: "short",
+            day: "numeric",
+            year: at.getFullYear() === today.getFullYear() ? undefined : "numeric",
+          })}
+        </span>
+      )}
+    </time>
+  )
+}
+
+export function BotFinishedRow({ row, onSelect }: { row: TaskRow; onSelect: () => void }) {
+  if (!row.report) return null
+  return (
+    <Button variant="row" className={BOT_LINE_ROW} data-bot-finished="" onClick={onSelect}>
+      <StatusGlyph status={workerGlyphStatus(row)} />
+      <span className={BOT_LINE_STACK}>
+        <span className="truncate" title={row.label}>
+          {row.label}
+        </span>
+        <span className={BOT_REPORT} title={row.report.summary}>
+          {row.report.summary}
+        </span>
+      </span>
+      <span className={BOT_LINE_META}>
+        <WhenTime iso={row.report.at} />
+      </span>
+    </Button>
+  )
 }
 
 export function BotWorkerRow({
@@ -81,6 +123,7 @@ export function BotWorkingSection({
   family,
   active,
   stopped,
+  finished,
   live,
 }: {
   model: AppModel
@@ -90,6 +133,7 @@ export function BotWorkingSection({
   family: readonly TaskRow[]
   active: readonly TaskRow[]
   stopped: readonly TaskRow[]
+  finished: readonly TaskRow[]
   live?: WorkerLiveMap
 }) {
   const holdRef = useRef<WorkerHoldState>(EMPTY_WORKER_HOLD)
@@ -104,6 +148,7 @@ export function BotWorkingSection({
   const visibleIdsRef = useRef<ReadonlySet<string>>(hold.visibleIds)
   visibleIdsRef.current = hold.visibleIds
   const visibleStopped = stopped.filter((row) => !hold.visibleIds.has(row.id))
+  const visibleFinished = finished.filter((row) => !hold.visibleIds.has(row.id))
 
   useLayoutEffect(() => {
     mounted.current = true
@@ -157,7 +202,12 @@ export function BotWorkingSection({
           <BotWorkerRow row={row} live={live} onSelect={() => model.select(row.id)} />
         </Arrive>
       ))}
-      {hold.visible.length === 0 && !working && <p className={BOT_EMPTY}>{t("bots.doingEmpty")}</p>}
+      {hold.visible.length === 0 && !working && visibleFinished.length === 0 && (
+        <p className={BOT_EMPTY}>{t("bots.doingEmpty")}</p>
+      )}
+      {visibleFinished.map((row) => (
+        <BotFinishedRow key={row.id} row={row} onSelect={() => model.select(row.id)} />
+      ))}
       {visibleStopped.length > 0 && (
         <div className="flex flex-col" data-bot-stopped-fold="">
           <Button

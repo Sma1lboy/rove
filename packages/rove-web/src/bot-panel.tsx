@@ -5,7 +5,7 @@ import { BotAvatar, BotPat } from "./bot-avatar.tsx"
 import { connectorBotName } from "./bot-directory.ts"
 import { BotFile } from "./bot-file.tsx"
 import { useBotRuntime } from "./bot-model.ts"
-import { BotWorkerRow, BotWorkingSection } from "./bot-working.tsx"
+import { BotWorkerRow, BotWorkingSection, WhenTime } from "./bot-working.tsx"
 import {
   BOT_ROUTINE_TAG,
   botAction,
@@ -108,33 +108,18 @@ function useRead<T>(model: AppModel, op: string, args: Record<string, unknown>, 
   return value
 }
 
-function NextRunTime({ iso }: { iso: string }) {
-  const intl = useLocale() === "zh" ? "zh-CN" : "en-US"
-  const at = new Date(iso)
-  const today = new Date()
-  return (
-    <time dateTime={iso} title={at.toLocaleString(intl)}>
-      {at.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
-      {at.toDateString() !== today.toDateString() && (
-        <span className="block">
-          {at.toLocaleDateString(intl, {
-            month: "short",
-            day: "numeric",
-            year: at.getFullYear() === today.getFullYear() ? undefined : "numeric",
-          })}
-        </span>
-      )}
-    </time>
-  )
-}
-
 export function BotPanel({ model, task }: { model: AppModel; task: TaskRow }) {
   useLocale()
   const { auto } = useCopy()
   const payload = useStore(model.tasks)
   const tabs = useStore(model.tabs ?? EMPTY_TABS)[task.id] ?? []
   const liveAll = useStore(headlessLive)
-  const { family, active, needs, stopped } = botPanelWorkers(task, payload?.tasks ?? [], payload?.gates, liveAll)
+  const { family, active, needs, stopped, finished } = botPanelWorkers(
+    task,
+    payload?.tasks ?? [],
+    payload?.gates,
+    liveAll,
+  )
   const gates = openAsks(task, payload?.tasks ?? [], payload?.gates)
   const needsCount = gates.length + needs.length
   const [tick, reload] = useReload(ROUTINES_POLL_MS)
@@ -329,6 +314,7 @@ export function BotPanel({ model, task }: { model: AppModel; task: TaskRow }) {
         family={family}
         active={active}
         stopped={stopped}
+        finished={finished}
         live={liveAll}
       />
       <BotSection title={t("bots.next")}>
@@ -340,7 +326,7 @@ export function BotPanel({ model, task }: { model: AppModel; task: TaskRow }) {
                 {!(flipped[routine.id] ?? routine.enabled) ? (
                   t("bots.off")
                 ) : routine.nextRunAt ? (
-                  <NextRunTime iso={routine.nextRunAt} />
+                  <WhenTime iso={routine.nextRunAt} />
                 ) : (
                   t("bots.onEvent")
                 )}

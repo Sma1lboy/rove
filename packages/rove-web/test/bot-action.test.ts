@@ -109,7 +109,7 @@ test("botFamily follows both dispatcherTaskId and parentTaskId, and botActiveWor
   expect(workerGlyphStatus(tasks.find((t) => t.id === "W-COMPACTING")!, live)?.kind).toBe("running")
 })
 
-test("botPanelWorkers puts running in active, errors and needs-input in Needs you, and stopped sessions in the fold", () => {
+test("botPanelWorkers puts running in active, errors and needs-input in Needs you, recent reports in finished, and stopped sessions in the fold", () => {
   const bot = makeRow("BOT-1")
   const tasks = [
     bot,
@@ -144,11 +144,15 @@ test("botPanelWorkers puts running in active, errors and needs-input in Needs yo
   const gates = [
     { id: "g-1", taskId: "W-GATE-WAIT", status: "open", question: "Merge?", options: [] } as unknown as GateRow,
   ]
-  const panel = botPanelWorkers(bot, tasks, gates)
+  const panel = botPanelWorkers(bot, tasks, gates, undefined, Date.parse("2026-12-08T06:00:00Z"))
   expect(openAsks(bot, tasks, gates).map((g) => g.taskId)).toEqual(["W-GATE-WAIT"])
   expect(panel.active.map((t) => t.id)).toEqual(["W-RUNNING"])
   expect(panel.needs.map((t) => t.id)).toEqual(["W-ERROR", "W-DEAD", "W-RATE", "W-STATUS-ERR", "W-PERM-WAIT"])
-  expect(panel.stopped.map((t) => t.id)).toEqual(["W-STANDING-IDLE", "W-OPEN-PR", "W-REPORTED"])
+  expect(panel.stopped.map((t) => t.id)).toEqual(["W-STANDING-IDLE", "W-OPEN-PR"])
+  expect(panel.finished.map((t) => t.id)).toEqual(["W-MERGED-PR", "W-REPORTED"])
+  const dayLater = botPanelWorkers(bot, tasks, gates, undefined, Date.parse("2026-12-09T06:00:00Z"))
+  expect(dayLater.finished).toEqual([])
+  expect(dayLater.stopped.map((t) => t.id)).toEqual(["W-STANDING-IDLE", "W-OPEN-PR", "W-REPORTED"])
   expect(workerGlyphStatus(tasks.find((t) => t.id === "W-STATUS-ERR")!)?.kind).toBe("attention")
   expect(botNeedsCount(bot, tasks, gates)).toBe(1 + panel.needs.length)
 })
