@@ -1,5 +1,6 @@
+import { IconBrandAppleFilled, IconBrandWindowsFilled } from "@tabler/icons-react"
 import { EYE_GAZE_CONFIG, type EyeGazeSpec, type EyePairGaze } from "./bot-eye-gaze.ts"
-import type { BotAction } from "./bots.ts"
+import type { BotAction, BotLaptop } from "./bots.ts"
 import {
   BOT_FACE_BLINK,
   BOT_FACE_EYE_TRACK,
@@ -176,7 +177,23 @@ const LAPTOP_BACK_TO_VIEWER = {
   glow: { cx: 98, cy: 151, rx: 40, ry: 7, fill: "#98deff", opacity: 0.4 },
 } as const
 
-export function BuiltFaceWorking({ ticks }: { ticks: boolean }) {
+function LaptopMark({ laptop }: { laptop: BotLaptop }) {
+  const Icon = laptop === "mac" ? IconBrandAppleFilled : IconBrandWindowsFilled
+  return <Icon data-tp-part={`bot-laptop-${laptop}`} color={laptop === "mac" ? "#4a505b" : "#166abb"} />
+}
+
+export function BuiltinLaptopMark({ laptop }: { laptop: BotLaptop }) {
+  return (
+    <svg className={BOT_FACE_HANDS} viewBox="0 0 128 128" aria-hidden="true">
+      <g transform="translate(83 114) scale(.57) translate(-12 -12)">
+        <circle cx="12" cy="12" r="10" fill="#dae2ee" />
+        <LaptopMark laptop={laptop} />
+      </g>
+    </svg>
+  )
+}
+
+export function BuiltFaceWorking({ ticks, laptop }: { ticks: boolean; laptop: BotLaptop }) {
   const { glow } = LAPTOP_BACK_TO_VIEWER
   return (
     <svg className={BOT_FACE_HANDS} viewBox="0 0 192 192" aria-hidden="true" data-tp-part="bot-working">
@@ -191,16 +208,12 @@ export function BuiltFaceWorking({ ticks }: { ticks: boolean }) {
         />
       </g>
       <g data-tp-part="bot-laptop-lid">
-        <path d={LAPTOP_BACK_TO_VIEWER.lid} fill={LAPTOP_BACK_TO_VIEWER.lidFill} />
+        <path d={LAPTOP_BACK_TO_VIEWER.lid} fill={laptop === "mac" ? LAPTOP_BACK_TO_VIEWER.lidFill : "#bacce3"} />
         <path d="M 68 155 L 83 155 L 77 187 L 64 187 Z" fill={LAPTOP_BACK_TO_VIEWER.shine} />
         <path d="M 89 155 L 95 155 L 89 187 L 84 187 Z" fill={LAPTOP_BACK_TO_VIEWER.shine} />
-        <path
-          d="M 104 165 L 108.2 171 L 104 177 L 99.8 171 Z"
-          fill={LAPTOP_BACK_TO_VIEWER.shine}
-          stroke="#7a889e"
-          strokeWidth={1.6}
-          strokeLinejoin="round"
-        />
+        <g transform="translate(86 159)">
+          <LaptopMark laptop={laptop} />
+        </g>
         <path
           d={LAPTOP_BACK_TO_VIEWER.lid}
           fill="none"
@@ -233,9 +246,14 @@ export function BuiltFaceWorking({ ticks }: { ticks: boolean }) {
   )
 }
 
-export function BuiltFaceWaiting() {
+export function BuiltFaceWaiting({ messenger }: { messenger: boolean }) {
   return (
-    <svg className={BOT_FACE_HANDS} viewBox="0 0 192 192" aria-hidden="true" data-tp-part="bot-waiting">
+    <svg
+      className={BOT_FACE_HANDS}
+      viewBox={messenger ? "-33 5 214 214" : "0 0 192 192"}
+      aria-hidden="true"
+      data-tp-part="bot-waiting"
+    >
       <g className={BOT_FACE_MARK}>
         <path
           d="M 148 22 C 148 11 169 10 170 21 C 171 29 159 31 159 39"
