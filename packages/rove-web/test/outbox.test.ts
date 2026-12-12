@@ -1,5 +1,7 @@
 import { expect, test } from "bun:test"
-import { landed } from "../src/outbox.tsx"
+import { BridgeRequestError } from "../src/bridge.ts"
+import type { AppModel } from "../src/model.ts"
+import { deliver, landed, outbox } from "../src/outbox.tsx"
 import type { Entry } from "../src/transcript-data.ts"
 
 const entry = (index: number, role: Entry["role"], text: string): Entry => ({ index, role, at: "", text, tools: [] })
@@ -50,4 +52,31 @@ test("/clear leaves the outbox once the chat shows the new, empty conversation",
   const since = new Map([[6, 7]])
   expect(landed([clear], since, [entry(7, "assistant", "before the clear")])).toEqual([])
   expect(landed([clear], since, [])).toEqual([clear])
+})
+
+test("a missing bot tab never redirects a reply to another conversation, but a new bot can start", async () => {
+  const before = outbox.get()
+  const calls: unknown[] = []
+  let tabs: { id: string; kind: string }[] = [{ id: "tab-1", kind: "engine" }]
+  const model = {
+    tasks: { get: () => ({ tasks: [{ id: "bot", connector: "bot" }] }) },
+    tabs: { get: () => ({ bot: tabs }) },
+    client: {
+      request: async (_op: string, args: { tabId?: string }) => {
+        calls.push(args.tabId)
+        if (args.tabId) throw new BridgeRequestError("TAB_NOT_FOUND", "gone")
+        return { delivered: true }
+      },
+    },
+  } as unknown as AppModel
+  try {
+    await expect(deliver(model, "bot", "tab-2", "declined", false)).rejects.toThrow("gone")
+    await expect(deliver(model, "bot", "tab-1", "declined", false)).rejects.toThrow("gone")
+    expect(calls).toEqual(["tab-2", "tab-1"])
+    tabs = []
+    await expect(deliver(model, "bot", "tab-1", "hello", false)).resolves.toEqual({ delivered: true })
+    expect(calls.slice(2)).toEqual(["tab-1", undefined])
+  } finally {
+    outbox.set(before)
+  }
 })

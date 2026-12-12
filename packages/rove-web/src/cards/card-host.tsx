@@ -20,7 +20,12 @@ const Host = createContext<CardHost | null>(null)
 
 export const useCardHost = (): CardHost | null => useContext(Host)
 
-export function CardHostFor({ model, task, children }: { model: AppModel; task: TaskRow; children: ReactNode }) {
+export function CardHostFor({
+  model,
+  task,
+  tabId,
+  children,
+}: { model: AppModel; task: TaskRow; tabId: string | undefined; children: ReactNode }) {
   const bot = isBot(task)
   const off = useStore(botFaces)[task.id]?.off
   const [on, setOn] = useState<readonly string[]>([])
@@ -48,12 +53,15 @@ export function CardHostFor({ model, task, children }: { model: AppModel; task: 
     () =>
       bot
         ? {
-            send: (text) => deliver(model, task.id, botTab([]), text, false),
+            send: async (text) => {
+              const result = await deliver(model, task.id, tabId ?? botTab([]), text, false)
+              if (!result.delivered && !result.queued && !result.followUp) throw new Error(result.reason)
+            },
             connected: (via) => on.includes(via) && !off?.includes(via),
             name: task.title,
           }
         : null,
-    [bot, model, task.id, task.title, on, off],
+    [bot, model, task.id, task.title, tabId, on, off],
   )
   return <Host.Provider value={host}>{children}</Host.Provider>
 }
