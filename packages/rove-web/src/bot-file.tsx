@@ -5,8 +5,10 @@ import { t } from "./i18n/index.ts"
 import { composing } from "./ime.ts"
 import type { AppModel } from "./model.ts"
 import { deliver } from "./outbox.tsx"
+import { memoryAppend } from "./preserve-facts.ts"
 import { toast } from "./ui.ts"
 import {
+  BOT_ASK,
   BOT_EMPTY,
   BOT_FILE,
   BOT_FILE_ACTIONS,
@@ -70,17 +72,29 @@ export function BotFile(props: { model: AppModel; taskId: string; name: string; 
       setConflict(null)
       setDraft(fresh.files[name] ?? "")
     })
+  const latest = conflict ?? base
+  const append =
+    name === "MEMORY.md" && conflict !== null && draft !== null ? memoryAppend(base, conflict, draft) : null
+  const combine = () => {
+    if (!append || busy) return
+    setBase(latest)
+    setDraft(append.combined)
+    setConflict(null)
+    requestAnimationFrame(() => {
+      const el = field.current
+      if (el) el.scrollTop = el.scrollHeight
+    })
+  }
   const save = () =>
     during(async () => {
-      if (draft === null || busy || draft === base) return
+      if (draft === null || busy || draft === latest) return
       const result = await model.client.request<{ conflict?: string }>("bots.fileSave", {
         taskId,
         file: name,
         text: draft,
-        expected: base,
+        expected: latest,
       })
       if (result.conflict !== undefined) {
-        setBase(result.conflict)
         setSaved(result.conflict)
         setConflict(result.conflict)
         return
@@ -159,8 +173,16 @@ export function BotFile(props: { model: AppModel; taskId: string; name: string; 
             {conflict !== null && (
               <>
                 <p role="alert" className={BOT_EMPTY}>
-                  {t("bots.fileConflict")}
+                  {t(append ? "bots.memoryAdded" : "bots.fileConflict")}
                 </p>
+                {append && (
+                  <div className={BOT_ASK}>
+                    <span className={BOT_FILE_BODY}>{append.added.trimEnd()}</span>
+                    <Button variant="filled" disabled={busy} onClick={combine}>
+                      {t("bots.memoryCombine")}
+                    </Button>
+                  </div>
+                )}
                 <textarea
                   readOnly
                   className={`w-full ${BOT_FILE_ASK}`}
@@ -174,7 +196,11 @@ export function BotFile(props: { model: AppModel; taskId: string; name: string; 
             <Button disabled={busy} onClick={() => setDraft(null)}>
               {t("dialog.cancel")}
             </Button>
-            <Button variant="filled" disabled={busy || draft === base} onClick={() => void save()}>
+            <Button
+              variant={append ? "actionDanger" : "filled"}
+              disabled={busy || draft === latest}
+              onClick={() => void save()}
+            >
               {conflict === null ? t("dialog.save") : t("bots.fileReplace")}
             </Button>
           </div>

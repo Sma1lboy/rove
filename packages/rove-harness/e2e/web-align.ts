@@ -31,6 +31,7 @@ const SCENES: readonly Scene[] = [
   { name: "bot-panel-context", steps: ["Alfred", "Bot", "24% used"] },
   { name: "bot-panel-stopped", steps: ["Alfred", "Bot", "1 more stopped"] },
   { name: "panel-context", steps: ["Alfred", "Context"], phone: null },
+  { name: "memory-append", steps: ["Alfred", "Bot", "Edit MEMORY.md"] },
   { name: "panel-files", steps: ["Alfred", "Files"], phone: null },
   {
     name: "panel-files-background",
@@ -239,6 +240,22 @@ async function run({ size, scheme, scene }: (typeof jobs)[number]): Promise<void
         if (before.some((y, i) => Math.abs(y - after[i]) > 0.5)) throw new Error("Advanced moved the composer")
       }
       if (scene.name === "session-recap") await page.getByText("Since your last visit").waitFor({ timeout: STEP_MS })
+      if (scene.name === "memory-append") {
+        const edit = page.getByRole("textbox", { name: "MEMORY.md", exact: true })
+        const base = await edit.inputValue({ timeout: STEP_MS })
+        await edit.fill(base.replace("Lark", "Slack"), { timeout: STEP_MS })
+        await page.evaluate((expected) => {
+          const demo = Reflect.get(window, "__roveDemo")
+          demo.answer("bots.fileSave", {
+            taskId: "B-ALFRED",
+            file: "MEMORY.md",
+            expected,
+            text: `${expected}\n- Prefer a short weekly summary.\n`,
+          })
+        }, base)
+        await click(page, "Save")
+        await page.getByRole("button", { name: "Add to draft" }).scrollIntoViewIfNeeded({ timeout: STEP_MS })
+      }
       if (scene.name === "new-error") {
         if (size <= 390) await click(page, "New session worktree")
         await page.getByPlaceholder("Describe a task or ask a question").fill("Review checkout", { timeout: STEP_MS })
