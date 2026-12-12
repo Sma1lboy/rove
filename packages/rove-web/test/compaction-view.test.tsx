@@ -150,7 +150,8 @@ test("after compaction finishes, the persisted compaction divider shows once and
   try {
     Object.assign(globalThis, {
       sessionStorage: {
-        getItem: (key: string) => (key === "rove.web.transcript" ? JSON.stringify({ taskId: bot.id, reply }) : null),
+        getItem: (key: string) =>
+          key === "rove.web.transcript" ? JSON.stringify({ taskId: bot.id, tab: "tab-1", reply }) : null,
         setItem: () => {},
         removeItem: () => {},
       },
@@ -180,6 +181,14 @@ test("after compaction finishes, the persisted compaction divider shows once and
     const enHtml = renderToStaticMarkup(<TranscriptView model={model} task={bot} active />)
     expect(enHtml.match(/data-tp-part="compaction"/g)).toHaveLength(1)
     expect(enHtml).toContain("Compacted from 367k tokens")
+
+    const first = model.tabs.get()[bot.id]?.[0]
+    if (!first) throw new Error("missing primary tab")
+    model.tabs.set({ [bot.id]: [first, { ...first, id: "tab-2" }] })
+    model.selection.set({ taskId: bot.id, tabId: "tab-2" })
+    const other = renderToStaticMarkup(<TranscriptView model={model} task={bot} active />)
+    expect(other).not.toContain("Compacted from 367k tokens")
+    expect(other).not.toContain("hello")
   } finally {
     Object.assign(globalThis, { sessionStorage: prevStorage })
     headlessLive.set({})

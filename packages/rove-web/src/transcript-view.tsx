@@ -227,7 +227,7 @@ export function TranscriptView({
   footer?: ReactNode
 }) {
   const locale = useLocale()
-  const loader = useTranscript(model, task.id, active)
+  const loader = useTranscript(model, task.id, active, isBot(task))
   useChatPending(task.id, loader.state.kind === "loading")
   const loadedHere = useRef(loader.state.kind === "loading")
   if (loader.state.kind === "loading") loadedHere.current = true
