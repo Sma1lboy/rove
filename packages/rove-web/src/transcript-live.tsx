@@ -28,6 +28,7 @@ export function useLiveChat(o: {
   active: boolean
   entries: readonly Entry[]
   transcript: Transcript | null
+  refresh?: () => Promise<void>
 }): {
   live: boolean
   compacting: boolean
@@ -123,6 +124,7 @@ export function useLiveChat(o: {
             taskId={task.id}
             tabId={engineTab}
             entries={entries}
+            refresh={o.refresh}
             idle={!headless.working && !compacting && !headless.ask}
             ask={headless.ask?.id}
           />
