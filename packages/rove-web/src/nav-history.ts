@@ -3,7 +3,7 @@ import type { AppModel } from "./model.ts"
 import { railFolded } from "./rail-layout.ts"
 import type { SettingsSection } from "./settings-sections.ts"
 import { createStore } from "./store.ts"
-import { type NewSessionStart, type PageId, newSession, page, settingsAt } from "./ui.ts"
+import { type NewSessionStart, type PageId, newSession, page, settingsAt, temporarySession } from "./ui.ts"
 
 export type NavPlace =
   | { readonly kind: "task"; readonly taskId: string; readonly tabId: string | null }
@@ -17,7 +17,7 @@ export function samePlace(a: NavPlace, b: NavPlace): boolean {
   if (a.kind === "task" && b.kind === "task") return a.taskId === b.taskId
   if (a.kind === "page" && b.kind === "page") return a.id === b.id
   if (a.kind === "settings" && b.kind === "settings") return true
-  return a.kind === "new" && b.kind === "new"
+  return a.kind === "new" && b.kind === "new" && !temporarySession(a.start) && !temporarySession(b.start)
 }
 
 export interface NavState {
@@ -29,6 +29,10 @@ export const emptyNav: NavState = { entries: [], at: -1 }
 
 export function visit(state: NavState, place: NavPlace): NavState {
   const here = state.entries[state.at]
+  if (here?.kind === "new" && temporarySession(here.start)) {
+    const entries = state.entries.slice(0, state.at)
+    return visit({ entries, at: entries.length - 1 }, place)
+  }
   if (here && samePlace(here, place)) {
     const entries = [...state.entries]
     entries[state.at] = place
@@ -67,6 +71,7 @@ function currentPlace(model: AppModel): NavPlace | null {
 }
 
 export function isLive(model: AppModel, place: NavPlace): boolean {
+  if (place.kind === "new") return !temporarySession(place.start)
   if (place.kind !== "task") return true
   const task = model.tasks.get()?.tasks.find((row) => row.id === place.taskId)
   return task !== undefined && !task.deleting

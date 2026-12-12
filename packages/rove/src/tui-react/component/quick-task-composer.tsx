@@ -1,20 +1,24 @@
 /** @jsxImportSource @opentui/react */
 
+import type { TextareaRenderable } from "@opentui/core"
 import { usePaste } from "@opentui/react"
 import { asAttachmentPaths, attachmentLabel, captureClipboardAttachment } from "@sma1lboy/rove-core/lib/attachments.ts"
 import type { VendorId } from "@sma1lboy/rove-core/types/task.ts"
 import { nextVendorWithin } from "@sma1lboy/rove-core/types/vendor.ts"
-import { useState } from "react"
+import { useRef, useState } from "react"
 import { isBlankText, stripNewlines } from "../../tui/component/new-task-dialog/state"
 import { useTheme } from "../context/theme"
 import { useT } from "../i18n"
 import { useBindings } from "../lib/keymap"
-import { type DialogContext, showDialog, useDialog, useDialogPaddingX } from "../ui/dialog"
-import { ChipRow, DialogField, DialogFooter, DialogHeader, DialogSection } from "../ui/dialog-parts"
+import { type DialogContext, showDialog } from "../ui/dialog"
+import { ChipButton, ChipRow, DialogField, DialogSection } from "../ui/dialog-parts"
 import { INPUT_SCROLL } from "../ui/input-scroll"
 import { quickTaskBindings } from "./quick-task-bindings"
+import { SessionComposer } from "./session-composer"
+import { SessionEngines } from "./session-engines"
 
 export interface QuickTaskComposerOptions {
+  readonly fork?: { source: string; signal: AbortSignal }
   readonly intent?: string
   readonly repoLabel: string
   readonly engines: readonly VendorId[]
@@ -46,12 +50,11 @@ function QuickTaskComposerView(
     onCancel: () => void
   },
 ) {
-  const dialog = useDialog()
   const { theme } = useTheme()
   const t = useT()
-  const padX = useDialogPaddingX()
+
   const [field, setField] = useState<Field>("prompt")
-  const [prompt, setPrompt] = useState("")
+  const editor = useRef<TextareaRenderable | null>(null)
   const [attempts, setAttempts] = useState(1)
   const [vendor, setVendor] = useState<VendorId>(props.defaultVendor)
   const [baseRef, setBaseRef] = useState(props.defaultBaseRef)
@@ -92,6 +95,7 @@ function QuickTaskComposerView(
     })
   }
   function commit(): void {
+    const prompt = editor.current?.plainText ?? ""
     if (isBlankText(prompt)) {
       setField("prompt")
       return
@@ -103,7 +107,6 @@ function QuickTaskComposerView(
       attachments,
       attempts,
     })
-    dialog.clear()
   }
 
   useBindings(() => ({
@@ -118,34 +121,29 @@ function QuickTaskComposerView(
     }),
   }))
 
+  const chip = (name: Field, label: string) => (
+    <ChipButton label={label} selected={field === name} tone="text" onPress={() => setField(name)} />
+  )
   return (
-    <box paddingLeft={padX} paddingRight={padX} gap={0}>
-      <DialogHeader title={t("quickTask.title", { repoLabel: props.repoLabel })} onClose={() => props.onCancel()} />
-      {props.intent ? (
-        <text fg={theme.textMuted} wrapMode="word">
-          {props.intent}
-        </text>
-      ) : null}
-      <box gap={1} paddingTop={1}>
-        <DialogSection
-          label={t("quickTask.promptLabel")}
-          focused={field === "prompt"}
-          onPress={() => setField("prompt")}
-        >
-          <DialogField focused={field === "prompt"}>
-            <input
-              {...INPUT_SCROLL}
-              value={prompt}
-              placeholder={t("quickTask.promptPlaceholder")}
-              focused={field === "prompt"}
-              onInput={(v: string) => setPrompt(stripNewlines(v))}
-              onSubmit={() => commit()}
-              onMouseUp={() => setField("prompt")}
-            />
-          </DialogField>
-        </DialogSection>
-
-        {attachments.length > 0 ? (
+    <SessionComposer
+      title={props.fork ? t("quickTask.fork") : t("quickTask.title", { repoLabel: props.repoLabel })}
+      source={props.fork?.source}
+      destination={
+        props.fork
+          ? t("quickTask.newWorktree", {
+              target: `${props.repoLabel} · ${baseRef.trim() || props.defaultBaseRef} · ${props.engineLabel(vendor)}`,
+            })
+          : props.intent
+      }
+      editor={editor}
+      editing={field === "prompt"}
+      edit={() => setField("prompt")}
+      action={props.fork ? t("quickTask.fork") : t("newTask.button.create")}
+      submit={commit}
+      cancel={props.onCancel}
+      legend={t("quickTask.legend")}
+      attachments={
+        attachments.length > 0 ? (
           <box flexDirection="row" gap={2} flexWrap="wrap">
             {attachments.map((path, i) => (
               <text
@@ -159,11 +157,13 @@ function QuickTaskComposerView(
               </text>
             ))}
           </box>
-        ) : null}
-
+        ) : null
+      }
+    >
+      {field === "attempts" ? (
         <DialogSection
           label={t("quickTask.attemptsLabel")}
-          focused={field === "attempts"}
+          focused={true}
           hint="←/→"
           onPress={() => setField("attempts")}
         >
@@ -176,13 +176,10 @@ function QuickTaskComposerView(
             }}
           />
         </DialogSection>
+      ) : null}
 
-        <DialogSection
-          label={t("quickTask.engineLabel")}
-          focused={field === "engine"}
-          hint="←/→"
-          onPress={() => setField("engine")}
-        >
+      {field === "engine" ? (
+        <DialogSection label={t("quickTask.engineLabel")} focused={true} hint="←/→" onPress={() => setField("engine")}>
           <ChipRow
             choices={props.engines}
             selected={vendor}
@@ -193,37 +190,49 @@ function QuickTaskComposerView(
             }}
           />
         </DialogSection>
+      ) : null}
 
-        <DialogSection
-          label={t("quickTask.branchLabel")}
-          focused={field === "branch"}
-          onPress={() => setField("branch")}
-        >
-          <DialogField focused={field === "branch"}>
+      {field === "branch" ? (
+        <DialogSection label={t("quickTask.branchLabel")} focused={true} onPress={() => setField("branch")}>
+          <DialogField focused={true}>
             <input
               {...INPUT_SCROLL}
               value={baseRef}
               placeholder={props.defaultBaseRef}
-              focused={field === "branch"}
+              focused={true}
               onInput={(v: string) => setBaseRef(stripNewlines(v))}
               onSubmit={() => commit()}
               onMouseUp={() => setField("branch")}
             />
           </DialogField>
         </DialogSection>
+      ) : null}
 
-        <DialogFooter>{t("quickTask.legend")}</DialogFooter>
+      <box flexDirection="row" flexWrap="wrap" columnGap={1}>
+        {chip("branch", baseRef || props.defaultBaseRef)}
+        {chip("attempts", `${t("quickTask.attemptsLabel")} ${attempts}`)}
+        {chip("engine", props.engineLabel(vendor))}
       </box>
-    </box>
+    </SessionComposer>
   )
 }
 
-function show(dialog: DialogContext, opts: QuickTaskComposerOptions): Promise<QuickTaskResult | undefined> {
+function show(dialog: DialogContext, opts: QuickTaskComposerOptions) {
   return showDialog<QuickTaskResult>(
     dialog,
-    (resolve) => <QuickTaskComposerView {...opts} onSubmit={(r) => resolve(r)} onCancel={() => resolve(undefined)} />,
-    { size: "medium" },
+    (resolve) => {
+      const cancel = () => resolve(undefined)
+      const view = (ids: readonly VendorId[]) => (
+        <QuickTaskComposerView
+          {...opts}
+          engines={ids.length ? ids : opts.engines}
+          onSubmit={resolve}
+          onCancel={cancel}
+        />
+      )
+      return opts.fork ? <SessionEngines>{view}</SessionEngines> : view(opts.engines)
+    },
+    { signal: opts.fork?.signal },
   )
 }
-
 export const QuickTaskComposer = { show }

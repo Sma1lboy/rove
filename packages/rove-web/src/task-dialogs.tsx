@@ -1,7 +1,5 @@
 import { useEffect, useRef, useState } from "react"
-import { ChipRow } from "./chip-row.tsx"
 import { useEnginesVersion } from "./engine-icons.ts"
-import { t } from "./i18n/index.ts"
 import type { AppModel } from "./model.ts"
 import { type ComposerEngine, defaultEngineId, offeredEngines } from "./new-session.ts"
 import { lastReply, remember, requestRemembered } from "./remembered.ts"
@@ -112,27 +110,6 @@ function pickEngine(offered: readonly EngineRow[], preferred?: string, avoidProt
   return defaultEngineId(others.length > 0 ? others : offered, preferred)
 }
 
-export function EnginePicker(props: {
-  engines: readonly EngineRow[]
-  value: string
-  onChange: (id: string) => void
-}) {
-  return (
-    <ChipRow
-      label={t("newTask.engine")}
-      field="engine"
-      value={props.value}
-      onChange={props.onChange}
-      choices={props.engines.map((engine) => ({
-        id: engine.id,
-        label: engine.name,
-        dim: "ready" in engine && engine.ready === false,
-        title: "ready" in engine && engine.ready === false ? t("newTask.notReady") : undefined,
-      }))}
-    />
-  )
-}
-
 export function newChatHere(model: AppModel, taskId: string): Promise<void> {
   return openTab(model, taskId, { kind: "engine", latest: true }).catch((e) => toast(String(e), "error"))
 }
@@ -147,6 +124,7 @@ export async function openTab(
     prompt?: string
     latest?: boolean
     replaceTab?: string
+    active?: () => boolean
   },
 ): Promise<void> {
   const { tabId, taskId: child } = await model.client.request<{ tabId: string; taskId?: string }>("tab.new", {
@@ -158,6 +136,7 @@ export async function openTab(
     ...(args.latest ? { latest: true } : {}),
     ...(args.replaceTab ? { replaceTab: args.replaceTab } : {}),
   })
+  if (args.active && !args.active()) return
   if (args.kind === "engine" && args.engine) rememberPreferredEngine(model, args.engine)
   if (child) {
     model.selectWhenListed(child)
@@ -165,7 +144,7 @@ export async function openTab(
   }
   await model.refreshTabsNow(taskId)
   if (args.replaceTab) await termFor(streamKey(taskId, tabId))?.reattach()
-  model.select(taskId, tabId)
+  if (!args.active || args.active()) model.select(taskId, tabId)
 }
 
 export async function openScratchShell(model: AppModel): Promise<void> {

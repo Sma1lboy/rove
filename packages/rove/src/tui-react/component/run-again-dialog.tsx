@@ -1,121 +1,82 @@
 /** @jsxImportSource @opentui/react */
 
-import { TextAttributes } from "@opentui/core"
-import type { ScrollBoxRenderable } from "@opentui/core"
+import type { TextareaRenderable } from "@opentui/core"
 import { useRef, useState } from "react"
-import { useTheme } from "../context/theme"
 import { useT } from "../i18n"
 import { useBindings } from "../lib/keymap"
-import { type DialogContext, showDialog, useDialog, useDialogPaddingX } from "../ui/dialog"
+import { type DialogContext, showDialog } from "../ui/dialog"
+import { SessionComposer } from "./session-composer"
 
-export function RunAgainDialogView(props: {
+interface Options {
   taskTitle: string
   prompt: string
-  onConfirm: () => void
-  onCancel: () => void
-}) {
-  const { theme } = useTheme()
+  target: string
+  signal?: AbortSignal
+}
+
+export function RunAgainDialogView(
+  props: Options & {
+    onConfirm: (prompt: string) => void
+    onCancel: () => void
+  },
+) {
   const t = useT()
-  const dialog = useDialog()
-  const padX = useDialogPaddingX()
-  const [active, setActive] = useState<"confirm" | "cancel">("confirm")
-
-  const commit = (): void => {
-    props.onConfirm()
-    dialog.clear({ refocus: false })
+  const editor = useRef<TextareaRenderable | null>(null)
+  const [editing, setEditing] = useState(false)
+  const [cancel, setCancel] = useState(false)
+  function submit() {
+    const prompt = editor.current?.plainText ?? ""
+    if (prompt.trim()) props.onConfirm(prompt)
+    else setEditing(true)
   }
-  const cancel = (): void => {
-    props.onCancel()
-    dialog.clear()
+  function scroll(dir: number, page = false) {
+    const el = editor.current
+    if (!el) return
+    for (let i = 0; i < (page ? el.height : 1); i++) {
+      if (dir > 0) el.moveCursorDown()
+      else el.moveCursorUp()
+    }
   }
-
-  const scrollRef = useRef<ScrollBoxRenderable | null>(null)
-  const scrollBy = (lines: number): void => {
-    const scroll = scrollRef.current
-    if (!scroll) return
-    scroll.scrollTo({ x: 0, y: Math.max(0, scroll.scrollTop + lines) })
-  }
+  const toggle = () => setEditing((v) => !v)
   useBindings(() => ({
     bindings: [
-      { key: "up", cmd: () => scrollBy(-1) },
-      { key: "down", cmd: () => scrollBy(1) },
-      { key: "pageup", cmd: () => scrollBy(-(scrollRef.current?.viewport.height ?? 10)) },
-      { key: "pagedown", cmd: () => scrollBy(scrollRef.current?.viewport.height ?? 10) },
-      { key: "h", cmd: () => setActive((a) => (a === "confirm" ? "cancel" : "confirm")) },
-      { key: "l", cmd: () => setActive((a) => (a === "confirm" ? "cancel" : "confirm")) },
-      { key: "left", cmd: () => setActive((a) => (a === "confirm" ? "cancel" : "confirm")) },
-      { key: "right", cmd: () => setActive((a) => (a === "confirm" ? "cancel" : "confirm")) },
-      { key: "return", cmd: () => (active === "confirm" ? commit() : cancel()) },
+      { key: "tab", cmd: toggle },
+      { key: "shift+tab", cmd: toggle },
+      ...(editing
+        ? []
+        : [
+            { key: "up", cmd: () => scroll(-1) },
+            { key: "down", cmd: () => scroll(1) },
+            { key: "pageup", cmd: () => scroll(-1, true) },
+            { key: "pagedown", cmd: () => scroll(1, true) },
+            ...["left", "right", "h", "l"].map((key) => ({ key, cmd: () => setCancel((v) => !v) })),
+            { key: "return", cmd: cancel ? props.onCancel : submit },
+          ]),
     ],
   }))
-
   return (
-    <box paddingLeft={padX} paddingRight={padX} gap={1} flexShrink={1}>
-      <box flexDirection="row" justifyContent="space-between" flexShrink={0}>
-        <box flexDirection="column" gap={0}>
-          <text attributes={TextAttributes.BOLD} fg={theme.text}>
-            {t("tasks.runAgain.title")}
-          </text>
-          <text fg={theme.textMuted} wrapMode="none">
-            {t("tasks.runAgain.source", { title: props.taskTitle })}
-          </text>
-        </box>
-        <text fg={theme.textMuted} onMouseUp={cancel}>
-          esc
-        </text>
-      </box>
-      <scrollbox
-        ref={(r: ScrollBoxRenderable | null) => {
-          scrollRef.current = r
-        }}
-        flexShrink={1}
-        stickyScroll={false}
-        verticalScrollbarOptions={{
-          trackOptions: { backgroundColor: theme.backgroundDialog, foregroundColor: theme.borderActive },
-        }}
-      >
-        <box paddingRight={1}>
-          <text fg={theme.text}>{props.prompt}</text>
-        </box>
-      </scrollbox>
-      <text fg={theme.textMuted} flexShrink={0}>
-        {t("tasks.runAgain.hint")}
-      </text>
-      <box flexDirection="row" justifyContent="flex-end" flexShrink={0}>
-        {(["cancel", "confirm"] as const).map((key) => (
-          <box
-            key={key}
-            paddingLeft={1}
-            paddingRight={1}
-            backgroundColor={key === active ? theme.primary : undefined}
-            onMouseUp={() => (key === "confirm" ? commit() : cancel())}
-          >
-            <text fg={key === active ? theme.selectedListItemText : theme.textMuted}>
-              {key === "cancel" ? t("common.cancel") : t("tasks.runAgain.confirm")}
-            </text>
-          </box>
-        ))}
-      </box>
-      <box paddingBottom={1} flexShrink={0}>
-        <text fg={theme.textMuted}>{t("tasks.runAgain.footer")}</text>
-      </box>
-    </box>
+    <SessionComposer
+      title={t("tasks.runAgain.title")}
+      source={t("tasks.runAgain.source", { title: props.taskTitle })}
+      destination={t("quickTask.newWorktree", { target: props.target })}
+      editor={editor}
+      initialPrompt={props.prompt}
+      editing={editing}
+      edit={() => setEditing(true)}
+      action={t("tasks.runAgain.confirm")}
+      cancelSelected={!editing && cancel}
+      submit={submit}
+      cancel={props.onCancel}
+      legend={editing ? t("quickTask.editHint") : t("tasks.runAgain.footer")}
+    />
   )
 }
 
-function show(dialog: DialogContext, opts: { taskTitle: string; prompt: string }): Promise<boolean | undefined> {
-  return showDialog<boolean>(
+function show(dialog: DialogContext, opts: Options) {
+  return showDialog<string>(
     dialog,
-    (resolve) => (
-      <RunAgainDialogView
-        taskTitle={opts.taskTitle}
-        prompt={opts.prompt}
-        onConfirm={() => resolve(true)}
-        onCancel={() => resolve(false)}
-      />
-    ),
-    { size: "medium" },
+    (resolve) => <RunAgainDialogView {...opts} onConfirm={resolve} onCancel={() => resolve(undefined)} />,
+    { signal: opts.signal },
   )
 }
-
 export const RunAgainDialog = { show }

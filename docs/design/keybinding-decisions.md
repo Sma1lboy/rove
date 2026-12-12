@@ -8,6 +8,10 @@ reasoning is recorded so the next agent has the context.
 The user-facing vocabulary lives in [`../KEYBINDINGS.md`](../KEYBINDINGS.md).
 `F1` renders the live keymap and is authoritative over both.
 
+## PROPOSED — Edit a session brief
+
+2026-12-11 · In Continue and Run again, `tab` and `shift+tab` move between the brief and controls. Continue also takes `ctrl+e` to cycle engines, matching New session. Arrows and `h`/`l` keep choosing while the controls have focus. In the editor they move the cursor or enter text. The existing prefix chords and Enter confirmation stay in place.
+
 ## PROPOSED — Inbox `s` moves an item to Later or restores it
 
 **2026-12-11 — owner sign-off pending.** In the Web and TUI Inbox only, `s`

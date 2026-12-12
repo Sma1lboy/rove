@@ -1,20 +1,26 @@
 import { type ReactNode, type Ref, useEffect, useRef, useState } from "react"
 import { AttachPicker, AttachmentThumbs, useAttachments, withRefs } from "./attachments.tsx"
+import { isBot } from "./bots.ts"
 import { CelestialPlate } from "./celestial/plate.tsx"
 import { primaryModifier } from "./desktop-browser.ts"
 import { t, useLocale } from "./i18n/index.ts"
 import type { AppModel } from "./model.ts"
 import { EngineChip, ModelChip, useEnginePicks } from "./new-session-engines.tsx"
 import { modelChoices } from "./new-session.ts"
+import { CancelAction, SessionAction, actionTitle, useCancelAction } from "./session-action.tsx"
 import { useStore } from "./store.ts"
 import { openTab, useEngineChoice } from "./task-dialogs.tsx"
-import { tc } from "./tui-copy.ts"
-import { type HandoffSource, type NewSessionStart, newSession } from "./ui.ts"
+import { type HandoffSource, type NewSessionStart, finishAction, newSession, temporarySession } from "./ui.ts"
 import { Button } from "./ui/button.tsx"
 import * as C from "./ui/composer.ts"
 import { useGrow, useKeyboardScroll } from "./ui/grow.ts"
 import { ClipGlyph } from "./ui/term-composer.tsx"
 import { useTightBar } from "./ui/tight-bar.ts"
+
+export function useFallbackRepo(model: AppModel) {
+  const selected = useStore(model.selection).taskId
+  return model.tasks.get()?.tasks.find((task) => task.id === selected && !isBot(task))?.repo
+}
 
 export function NewSessionFrame({
   seed,
@@ -25,14 +31,13 @@ export function NewSessionFrame({
   scroller: Ref<HTMLDivElement>
   children: ReactNode
 }) {
+  useCancelAction(seed)
   return (
     <div ref={scroller} className={C.NEW_SESSION}>
       <div className={C.HERO}>
         <CelestialPlate scene={seed.sky ?? "orbit"} />
-        <h1 className="m-0 font-sans text-title font-semibold text-accent">
-          {seed.handoff ? tc("terminal", "engineExit.continueIn") : t("newSession.title")}
-        </h1>
-        {!seed.handoff && <p className="m-0 text-muted narrow:hidden">{t("newSession.tagline")}</p>}
+        <h1 className="m-0 font-sans text-title font-semibold text-accent">{actionTitle(seed)}</h1>
+        {!temporarySession(seed) && <p className="m-0 text-muted narrow:hidden">{t("newSession.tagline")}</p>}
       </div>
       {children}
     </div>
@@ -56,10 +61,9 @@ export function HandoffComposer({
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [status, setStatus] = useState<"loading" | "ready" | "failed">("loading")
-  const area = useRef<HTMLTextAreaElement>(null)
-  const grow = useGrow(prompt, area)
   const bar = useTightBar()
-  const { attachments, attach, remove, ready } = useAttachments(model, setError, undefined, taskId)
+  const uploads = useAttachments(model, setError, undefined, taskId)
+  const { attachments, attach, ready } = uploads
   const scroller = useKeyboardScroll(`${prompt.length}:${attachments.length}`)
   const engine = engines.find((e) => e.id === target && e.ready !== false)
   const models = modelChoices(engine, t("newChat.defaultModel"))
@@ -99,13 +103,14 @@ export function HandoffComposer({
       const first = withRefs(prompt, await ready())
       if (newSession.get() !== seed) return
       await openTab(model, taskId, {
+        active: () => newSession.get() === seed,
         kind: "handoff",
         engine: target,
         prompt: first,
         ...(!replace && modelId ? { model: modelId } : {}),
         ...(replace ? { replaceTab: tabId } : {}),
       })
-      if (newSession.get() === seed) newSession.set(null)
+      finishAction(seed)
     } catch {
       setError(t("newChat.sendFailed"))
     } finally {
@@ -138,15 +143,14 @@ export function HandoffComposer({
         }}
       >
         <div className="order-first flex flex-col gap-1 font-sans text-meta text-muted">
-          <span className="font-medium text-ink [overflow-wrap:anywhere]">
-            {replace
-              ? t("newChat.replace")
-              : t("newChat.continueFrom", {
-                  engine: tab?.engineName ?? task?.engine?.name ?? tabId,
-                  tab: task?.label || task?.title || tab?.title || tabId,
-                })}
-          </span>
-          <span>{t("newChat.review")}</span>
+          <SessionAction
+            seed={seed}
+            source={[tab?.engineName ?? task?.engine?.name, task?.label || task?.title || tab?.title || tabId]
+              .filter(Boolean)
+              .join(" · ")}
+            target={engine?.name ?? t("newChat.choose")}
+            hint={replace ? t("newChat.replace") : t("newChat.review")}
+          />
           {status === "failed" && (
             <div role="alert">
               {t("newChat.failed")}{" "}
@@ -163,54 +167,16 @@ export function HandoffComposer({
             </div>
           )}
         </div>
-        <div className={C.CARD}>
-          <AttachmentThumbs attachments={attachments} onRemove={remove} returnFocus={area} />
-          <div className={C.PROMPT_BOX}>
-            <textarea
-              ref={grow}
-              className={C.PROMPT}
-              data-field="message"
-              aria-label={count}
-              readOnly={busy || loading}
-              spellCheck={false}
-              rows={1}
-              placeholder={loading ? t("newChat.loading") : t("newSession.placeholder")}
-              value={prompt}
-              onChange={(e) => setPrompt(e.target.value)}
-              onPaste={(e) => {
-                const files = Array.from(e.clipboardData.files)
-                if (files.length) {
-                  e.preventDefault()
-                  void attach(files)
-                }
-              }}
-              onKeyDown={(e) => {
-                if (e.key === "Enter" && !e.nativeEvent.isComposing && (e.metaKey || e.ctrlKey)) {
-                  e.preventDefault()
-                  e.currentTarget.form?.requestSubmit()
-                }
-              }}
-            />
-          </div>
-          <div className={C.CARD_ACTIONS}>
-            <AttachPicker
-              className={C.cardIcon(attachments.length > 0)}
-              title={t("newSession.attachHint")}
-              onFiles={attach}
-              onError={setError}
-            >
-              <span className="sr-only">{t("newSession.attach")}</span>
-              <ClipGlyph />
-            </AttachPicker>
-            <span className="min-w-0 flex-1 truncate text-muted narrow:sr-only">{count}</span>
-            <Button variant="action" className="ml-auto" onClick={() => newSession.set(null)}>
-              {t("dialog.cancel")}
-            </Button>
-            <Button variant="filled" type="submit" disabled={blocked}>
-              {engine ? t("newChat.sendTo", { engine: engine.name }) : t("chatbar.send")}
-            </Button>
-          </div>
-        </div>
+        <ActionCard
+          prompt={prompt}
+          setPrompt={setPrompt}
+          uploads={uploads}
+          setError={setError}
+          count={count}
+          loading={loading}
+          blocked={blocked}
+          submitLabel={engine ? t("newChat.sendTo", { engine: engine.name }) : t("chatbar.send")}
+        />
         <div ref={bar} className={C.BAR}>
           <div className={C.BAR_GROUP}>
             <EngineChip choice={choice} picks={picks} available={false} missing={undefined} required />
@@ -221,5 +187,80 @@ export function HandoffComposer({
         </div>
       </form>
     </NewSessionFrame>
+  )
+}
+
+export function ActionCard({
+  prompt,
+  setPrompt,
+  uploads,
+  setError,
+  count,
+  loading = false,
+  blocked,
+  submitLabel,
+}: {
+  prompt: string
+  setPrompt: (value: string) => void
+  uploads: ReturnType<typeof useAttachments>
+  setError: (message: string) => void
+  count?: string
+  loading?: boolean
+  blocked: boolean
+  submitLabel: string
+}) {
+  const area = useRef<HTMLTextAreaElement>(null)
+  const grow = useGrow(prompt, area)
+  const { attachments, attach, remove } = uploads
+  useEffect(() => {
+    if (!count && window.matchMedia("(pointer: fine)").matches) area.current?.focus()
+  }, [count])
+  return (
+    <div className={C.CARD}>
+      <AttachmentThumbs attachments={attachments} onRemove={remove} returnFocus={area} />
+      <div className={C.PROMPT_BOX}>
+        <textarea
+          ref={grow}
+          className={C.PROMPT}
+          data-field="message"
+          aria-label={count ?? t("newChat.prompt")}
+          readOnly={loading}
+          spellCheck={false}
+          rows={1}
+          placeholder={loading ? t("newChat.loading") : t("newSession.placeholder")}
+          value={prompt}
+          onChange={(e) => setPrompt(e.target.value)}
+          onPaste={(e) => {
+            const files = Array.from(e.clipboardData.files)
+            if (files.length) {
+              e.preventDefault()
+              void attach(files)
+            }
+          }}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" && !e.nativeEvent.isComposing && (e.metaKey || e.ctrlKey)) {
+              e.preventDefault()
+              e.currentTarget.form?.requestSubmit()
+            }
+          }}
+        />
+      </div>
+      <div className={C.CARD_ACTIONS}>
+        <AttachPicker
+          className={C.cardIcon(attachments.length > 0)}
+          title={t("newSession.attachHint")}
+          onFiles={attach}
+          onError={setError}
+        >
+          <span className="sr-only">{t("newSession.attach")}</span>
+          <ClipGlyph />
+        </AttachPicker>
+        {count && <span className="min-w-0 flex-1 truncate text-muted narrow:sr-only">{count}</span>}
+        <CancelAction />
+        <Button variant="filled" type="submit" disabled={blocked}>
+          {submitLabel}
+        </Button>
+      </div>
+    </div>
   )
 }

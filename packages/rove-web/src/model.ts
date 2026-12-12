@@ -7,7 +7,7 @@ import { narrowPane } from "./layout.ts"
 import { type TasksEdit, provisioned, taskEdit } from "./optimistic.ts"
 import { requestRemembered } from "./remembered.ts"
 import { type Store, createStore } from "./store.ts"
-import { newSession, toast } from "./ui.ts"
+import { newSession, temporarySession, toast } from "./ui.ts"
 
 export interface Selection {
   readonly taskId: string | null
@@ -386,7 +386,7 @@ export class AppModel {
     this.selection.set(none)
     localStorage.setItem(SELECTION_KEY, JSON.stringify(none))
     this.reportViewing()
-    newSession.set(composing ?? { ungrouped: true, sky: nextSky() })
+    if (!temporarySession(composing)) newSession.set(composing ?? { ungrouped: true, sky: nextSky() })
     narrowPane.set(pane)
   }
 

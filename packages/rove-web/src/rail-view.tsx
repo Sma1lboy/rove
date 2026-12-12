@@ -37,6 +37,7 @@ import { railLatestRows, railStateRows, rowRepo, splitWorkspacesByState } from "
 import { inStatusBucket, useStatusFilter } from "./rail-status-filter.ts"
 import { railViews } from "./rail-views.ts"
 import { BOTS_KEY, type NavRow, type RowFold, type SortMode, foldProjects, railRows } from "./rail.ts"
+import { ResumeActions } from "./resume-actions.tsx"
 import { type ProjectInfo, projectMenu, rowSwipe, taskMenu, ungroupedMenu } from "./row-actions.tsx"
 import { SettingsRail, blurSettingsField } from "./settings-rail.tsx"
 import { paneEdits, taskSplitItems } from "./split-actions.tsx"
@@ -345,6 +346,7 @@ export const RailView = memo(function RailView({ model, narrow }: { model: AppMo
               <RefreshRoveButton client={model.client} />
             </div>
           )}
+          <ResumeActions model={model} />
           {narrow && payload && <PhoneRailNote model={model} />}
           {narrow && payload && !rows.some((row) => row.id === `project:${BOTS_KEY}`) && <PhoneBotsLink />}
           {narrow && archive}

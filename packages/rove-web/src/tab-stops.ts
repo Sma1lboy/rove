@@ -1,6 +1,6 @@
 function focusStop(root: HTMLElement, field: string): void {
   const el = root.querySelector<HTMLElement>(`[data-field="${field}"]`)
-  const target = el?.matches("input, textarea") ? el : el?.querySelector<HTMLElement>("[tabindex='0']")
+  const target = el?.matches("input, textarea, button") ? el : el?.querySelector<HTMLElement>("[tabindex='0']")
   target?.focus()
 }
 

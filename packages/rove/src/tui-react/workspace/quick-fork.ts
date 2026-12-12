@@ -11,10 +11,11 @@ import { resolvePreferredVendor, setLastActiveVendor } from "@sma1lboy/rove-core
 import type { TabsState } from "@sma1lboy/rove-core/tabs/terminal-tabs-core.ts"
 import { DEFAULT_TASK_VENDOR, type Task, type VendorId } from "@sma1lboy/rove-core/types/task.ts"
 import { DEFAULT_BASE_REF, getCurrentBranch } from "@sma1lboy/rove-core/worktree/git-snapshot.ts"
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import type { QuickTaskComposerOptions, QuickTaskResult } from "../component/quick-task-composer"
 import { type RoundOrchestrator, runQuickForkRound } from "./quick-fork-round"
 import { setTaskTabs } from "./terminal-tabs-shared"
+import { useSessionAction } from "./use-session-action"
 
 export function quickForkComposerOptions(
   repo: string,
@@ -98,6 +99,7 @@ export async function runQuickFork(
   repo: string,
   result: { baseRef: string; vendor: VendorId } & EngineFields,
   hooks: {
+    signal?: AbortSignal
     selectTask: (id: string) => void
     enterTask: (id: string) => Promise<void>
     notifyError: (message: string) => void
@@ -108,6 +110,7 @@ export async function runQuickFork(
     const task = await createQuickForkTask(orch, repo, result.baseRef, result.vendor, result, (reason) =>
       hooks.notify?.(t("tasks.toast.forkLeftBehind", { reason })),
     )
+    if (hooks.signal?.aborted) return undefined
     hooks.selectTask(task.id)
     await hooks.enterTask(task.id)
     return task.id
@@ -118,10 +121,15 @@ export async function runQuickFork(
   }
 }
 
+export function runAgainBase(task: Task) {
+  return task.baseRef ?? getCurrentBranch(task.worktreePath || task.repo) ?? DEFAULT_BASE_REF
+}
+
 export async function runAgainTask(
   orch: QuickForkOrchestrator,
   task: Task,
   hooks: {
+    signal?: AbortSignal
     selectTask: (id: string) => void
     enterTask: (id: string) => Promise<void>
     notifyError: (message: string) => void
@@ -129,7 +137,7 @@ export async function runAgainTask(
 ): Promise<string | undefined> {
   const prompt = task.prompt
   if (prompt === undefined) return undefined
-  const baseRef = task.baseRef ?? getCurrentBranch(task.worktreePath || task.repo) ?? DEFAULT_BASE_REF
+  const baseRef = runAgainBase(task)
   const vendor = task.vendor ?? DEFAULT_TASK_VENDOR
   const taskId = await runQuickFork(orch, task.repo, { baseRef, vendor }, hooks)
   if (taskId === undefined) return undefined
@@ -141,6 +149,7 @@ export async function runSpawnChild(
   orch: Pick<QuickForkOrchestrator, "spawnChildTask">,
   request: ChildSpawnRequest,
   hooks: {
+    signal?: AbortSignal
     selectTask: (id: string) => void
     enterTask: (id: string) => Promise<void>
     notifyError: (message: string) => void
@@ -153,11 +162,13 @@ export async function runSpawnChild(
       vendor: request.vendor,
       ...(request.title ? { title: request.title } : {}),
     })
+    if (hooks.signal?.aborted) return undefined
     if (request.tabs) setTaskTabs(task.id, request.tabs)
     hooks.selectTask(task.id)
     await hooks.enterTask(task.id)
     return task.id
   } catch (err) {
+    if (!hooks.signal?.aborted) request.onSpawnFailure?.()
     console.error("[rove workspace] spawn child task failed:", err)
     hooks.notifyError(t("tasks.toast.childFailed", { error: userFacingErrorMessage(err) }))
     return undefined
@@ -170,6 +181,7 @@ interface PendingInitialPrompt {
 }
 
 export interface ChildSpawnRequest {
+  readonly onSpawnFailure?: () => void
   readonly parentTaskId: string
   readonly vendor: VendorId
   readonly prompt?: string
@@ -188,6 +200,7 @@ export interface UseQuickForkResult {
 export function useQuickFork(
   orch: QuickForkOrchestrator,
   hooks: {
+    selectedId?: string | null
     selectTask: (id: string) => void
     enterTask: (id: string) => Promise<void>
     notifyError: (message: string) => void
@@ -195,7 +208,12 @@ export function useQuickFork(
     t: (key: string, vars?: Record<string, string | number>) => string
   },
 ): UseQuickForkResult {
+  const begin = useSessionAction(hooks.selectedId ?? null)
   const [pending, setPending] = useState<PendingInitialPrompt | null>(null)
+
+  useEffect(() => {
+    if (hooks.selectedId !== undefined) setPending((value) => (value?.taskId === hooks.selectedId ? value : null))
+  }, [hooks.selectedId])
 
   async function onQuickFork(repo: string, result: QuickTaskResult, source?: QuickForkSource): Promise<void> {
     const prompt = appendAttachmentRefs(result.prompt, result.attachments)
@@ -224,6 +242,7 @@ export function useQuickFork(
       },
       {
         ...hooks,
+        signal: begin(),
         selectTask: (id) => {
           setPending({ taskId: id, prompt })
           hooks.selectTask(id)
@@ -234,8 +253,14 @@ export function useQuickFork(
   }
 
   async function onRunAgain(task: Task): Promise<void> {
-    const taskId = await runAgainTask(orch, task, hooks)
-    if (taskId && task.prompt !== undefined) setPending({ taskId, prompt: task.prompt })
+    await runAgainTask(orch, task, {
+      ...hooks,
+      signal: begin(),
+      selectTask(taskId) {
+        if (task.prompt !== undefined) setPending({ taskId, prompt: task.prompt })
+        hooks.selectTask(taskId)
+      },
+    })
   }
 
   function initialPromptFor(taskId: string | undefined): string | undefined {
@@ -245,6 +270,7 @@ export function useQuickFork(
   async function onSpawnChild(request: ChildSpawnRequest): Promise<void> {
     await runSpawnChild(orch, request, {
       ...hooks,
+      signal: begin(),
       selectTask: (taskId) => {
         if (request.prompt !== undefined) setPending({ taskId, prompt: request.prompt })
         hooks.selectTask(taskId)

@@ -59,7 +59,16 @@ import { SlotExtrasProvider, ThemeSlot } from "./theme-package/declarative.tsx"
 import { packageView, showPackageView } from "./theme-package/package-view.ts"
 import { PhoneBarData, PhoneSlot, ShellData, usePackageDraws } from "./theme-package/phone-slots.tsx"
 import { useActiveThemePackage } from "./theme-package/runtime.ts"
-import { dialog, layoutMoving, newSession, openNewSessionFromLink, page, settingsAt, startNewUngrouped } from "./ui.ts"
+import {
+  dialog,
+  dismissSessionAction,
+  layoutMoving,
+  newSession,
+  openNewSessionFromLink,
+  page,
+  settingsAt,
+  startNewUngrouped,
+} from "./ui.ts"
 import { PhoneBarHost } from "./ui/phone.tsx"
 import { APP_SHELL, RAIL_PEEK_EDGE, appClass } from "./ui/shell.ts"
 import { tpShellClass } from "./ui/theme-package.ts"
@@ -125,8 +134,14 @@ function Shell({ model }: { model: AppModel }) {
         enterWorkspace()
       }
     })
+    const disconnect = model.client.conn.subscribe(() => {
+      if (model.client.conn.get().state === "retrying") dismissSessionAction()
+    })
     openNewSessionFromLink()
-    return off
+    return () => {
+      off()
+      disconnect()
+    }
   }, [model])
   useEffect(() => followTaskLinks(model), [model])
   useEffect(() => followIosShell(model), [model])
