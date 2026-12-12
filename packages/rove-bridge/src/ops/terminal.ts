@@ -264,8 +264,8 @@ export function terminalOps(deps: TerminalOpDeps = realDeps): OpTable {
       kind: "write",
       destructive: false,
       wraps:
-        "refreshBotFiles (a bot's AGENTS.md and skills, rewritten when this Rove's differ) + rove api send --plain [--queue] (a message typed in the page's composer, pasted and submitted by the engine's own composer; with `queue`, held for a busy tab until its turn ends). A bot followUp uses its once key to wait in the headless host for the next turn. A headless tab showing a question or approval card takes the message through sendHeadlessControl instead: the card closes and the agent reads the message now, queued or not",
-      async run(a, { api }) {
+        "An attached terminal composer with bracketed paste ready writes directly to its stream. Otherwise refreshBotFiles (a bot's AGENTS.md and skills, rewritten when this Rove's differ) + rove api send --plain [--queue] (a message typed in the page's composer, pasted and submitted by the engine's own composer; with `queue`, held for a busy tab until its turn ends). A bot followUp uses its once key to wait in the headless host for the next turn. A headless tab showing a question or approval card takes the message through sendHeadlessControl instead: the card closes and the agent reads the message now, queued or not",
+      async run(a, { api, streams }) {
         const id = taskId(a)
         const bot = listBots().find((row) => row.taskId === id)
         if (bot) refreshBotFiles(bot)
@@ -282,6 +282,18 @@ export function terminalOps(deps: TerminalOpDeps = realDeps): OpTable {
           if (live?.ask) {
             sendHeadlessControl(headlessControlPath(id, tab), { op: "reply", text: prompt })
             return { delivered: true }
+          }
+          const stream = `${id}::${tab}`
+          const terminal = streams?.get(stream)
+          if (terminal && !bot && !live && !a.queue && !a.followUp && typeof a.terminalEngine === "string") {
+            if (prompt.includes("\x1b")) throw new BridgeError("BAD_ARGS", "unexpected terminal escape in prompt")
+            const engine = text(a, "terminalEngine", 128)
+            try {
+              await terminal.submit(stream, prompt, engine)
+              return { delivered: true }
+            } catch (err) {
+              return { delivered: false, reason: err instanceof Error ? err.message : String(err) }
+            }
           }
           argv.push(flag("tab", tab))
         }

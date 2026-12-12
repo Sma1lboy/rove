@@ -12,6 +12,7 @@ import type { AppModel } from "./model.ts"
 import { OutboxWaiting, type SendReply, deliver, sendError } from "./outbox.tsx"
 import { usePromptField } from "./prompt-field.ts"
 import { useStore } from "./store.ts"
+import { type TermHandle, streamKey } from "./term-contract.ts"
 import { draftKey, getDraft, insertDraft, leftAfterSend, setDraft, subscribeDrafts } from "./term-drafts.ts"
 import { toast } from "./ui.ts"
 import { Button } from "./ui/button.tsx"
@@ -41,6 +42,7 @@ export function TermComposer({
   faint,
   chat = false,
   lead = false,
+  terminal,
 }: {
   model: AppModel
   taskId: string
@@ -49,6 +51,7 @@ export function TermComposer({
   faint?: boolean
   chat?: boolean
   lead?: boolean
+  terminal?: TermHandle | null
 }) {
   const payload = useStore(model.tasks)
   const task = payload?.tasks.find((row) => row.id === taskId)
@@ -136,9 +139,20 @@ export function TermComposer({
     try {
       const prompt = withRefs(draft.trim(), await ready()).trim()
       if (!prompt) return false
+      const tab = terminal && model.tabs.get()[taskId]?.find((row) => row.id === tabId)
+      const direct =
+        terminal &&
+        tab?.kind === "engine" &&
+        tab.engineAlive &&
+        !tab.viewOf &&
+        terminal.stream === streamKey(taskId, tabId) &&
+        terminal.term.modes.bracketedPasteMode &&
+        turn !== "needs-input" &&
+        !payload?.gates?.some((gate) => gate.taskId === taskId && gate.status === "open")
+      const terminalEngine = direct ? (tab.engineProtocol ?? task?.engine?.protocol ?? task?.engine?.id) : undefined
       const going = chat
         ? deliver(model, taskId, tabId, prompt, running && !live?.ask, { hold })
-        : model.client.request<SendReply>("tab.send", { taskId, tabId, prompt })
+        : model.client.request<SendReply>("tab.send", { taskId, tabId, prompt, terminalEngine })
       if (chat) {
         released = true
         submitting.current = false

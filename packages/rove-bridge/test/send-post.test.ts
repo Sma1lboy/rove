@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, test } from "bun:test"
+import { TERMINAL_OPS } from "../src/ops/terminal.ts"
 import { AUTH, connect, start, stopServers } from "./server-harness.ts"
 
 afterEach(stopServers)
@@ -41,4 +42,66 @@ describe("a message posted by a page going to the background", () => {
     expect((await post({ taskId: "T1", prompt: "hi", once: "k3" }, {})).status).toBe(401)
     expect(runs).toEqual([])
   })
+})
+
+test("the attached composer writes a multiline prompt and attachment once, even across HTTP recovery", async () => {
+  const h = start({ areaOps: TERMINAL_OPS })
+  const client = await connect(h.url, AUTH)
+  const target = { taskId: "T1", tabId: "tab-1" }
+  const prompt = "第一行\n第二行\n\nimages[0]: /tmp/shot.png"
+  const message = { ...target, prompt, terminalEngine: "codex", once: "attached-multiline" }
+  expect((await client.call("term.attach", target)).ok).toBe(true)
+  h.pty.calls.length = 0
+  expect((await client.call("tab.send", message)).result).toEqual({ delivered: true })
+  const res = await fetch(`${h.url.replace("ws://", "http://")}send`, {
+    method: "POST",
+    headers: AUTH,
+    body: JSON.stringify(message),
+  })
+  expect(await res.json()).toMatchObject({ ok: true, result: { delivered: true } })
+  expect(h.pty.calls).toEqual([
+    ["pty.write", { key: "T1::tab-1", data: `\x1b[200~${prompt} \x1b[201~` }],
+    ["pty.write", { key: "T1::tab-1", data: "\x1b[F\r" }],
+  ])
+})
+
+test("only the socket attached to the exact tab can take the direct path, and queue still uses send", async () => {
+  const verbs: string[] = []
+  const h = start({
+    areaOps: TERMINAL_OPS,
+    api: {
+      async verb<T>(name: string) {
+        verbs.push(name)
+        return { delivered: true } as T
+      },
+      async rpc() {
+        throw new Error("unexpected RPC")
+      },
+    },
+  })
+  const owner = await connect(h.url, AUTH)
+  const other = await connect(h.url, AUTH)
+  const target = { taskId: "T1", tabId: "tab-1" }
+  const args = { ...target, prompt: "hello", terminalEngine: "codex" }
+  expect((await owner.call("term.attach", target)).ok).toBe(true)
+  await other.call("tab.send", args)
+  await owner.call("tab.send", { ...args, tabId: "tab-2" })
+  await owner.call("tab.send", { ...args, queue: true })
+  await owner.call("tab.send", { ...target, prompt: "chat" })
+  expect(verbs).toEqual(["send", "send", "send", "send"])
+  expect(h.pty.calls.some(([op]) => op === "pty.write")).toBe(false)
+})
+
+test("a lost write acknowledgement never triggers a second paste on replay", async () => {
+  const h = start({ areaOps: TERMINAL_OPS })
+  const client = await connect(h.url, AUTH)
+  const target = { taskId: "T1", tabId: "tab-1" }
+  expect((await client.call("term.attach", target)).ok).toBe(true)
+  const message = { ...target, terminalEngine: "codex", once: "uncertain-submit", prompt: "hi" }
+  h.pty.hostDown = true
+  const first = await client.call("tab.send", message)
+  expect(first.result).toMatchObject({ delivered: false })
+  h.pty.hostDown = false
+  expect((await client.call("tab.send", message)).result).toEqual(first.result)
+  expect(h.pty.calls.filter(([op]) => op === "pty.write")).toHaveLength(1)
 })

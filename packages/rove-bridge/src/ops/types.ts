@@ -1,4 +1,5 @@
 import type { DaemonRequestName } from "@sma1lboy/rove-daemon/daemon/protocol"
+import type { TerminalForwarder } from "../terminal.ts"
 
 export type Args = Readonly<Record<string, unknown>>
 
@@ -10,6 +11,7 @@ export interface BridgeApi {
 
 export interface OpContext {
   readonly api: BridgeApi
+  readonly streams?: ReadonlyMap<string, TerminalForwarder>
   readonly progress?: (line: string) => void
   readonly notify?: (event: string, data: unknown) => void
 }
