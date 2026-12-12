@@ -1,5 +1,6 @@
 import { listHostedSessionsOrNull, openHostedSessionHost } from "@sma1lboy/rove-core/engine/hosted-session-host.ts"
 import { type TaskSessionRow, joinTaskTabs, readTabsSnapshot } from "@sma1lboy/rove-core/tabs/tab-snapshot.ts"
+import { tabPtyKeyFor } from "@sma1lboy/rove-core/tabs/terminal-tabs-core.ts"
 import { resolvePtyOwner } from "@sma1lboy/rove-daemon/daemon/cwd-task"
 import type { PtySessionExit } from "@sma1lboy/rove-daemon/daemon/protocol"
 import {
@@ -38,13 +39,22 @@ const taskTabs: ApiRuntime["taskTabs"] = async (taskId, engineArgv, scope) => {
   const visible = listed ? unclaimedSessions(listed, scope) : null
   const sessions = visible ?? []
   const hostReachable = listed !== null
+  const snapshot = readTabsSnapshot(taskId)
+  const ownerOf = (key: string) => key.split("::")[0]
+  const owners = new Set([
+    taskId,
+    scope?.alias?.taskId,
+    ...(snapshot?.tabs ?? []).map((t) => ownerOf(tabPtyKeyFor(taskId, t))),
+  ])
   let liveVendors: Map<string, string | null> | undefined
   let engineAlive: Map<string, boolean> | undefined
   try {
     const { engineProcessIn, foregroundEngineIn, parsePsSnapshot, psSnapshot } = await import(
       "@sma1lboy/rove-core/engine/foreground.ts"
     )
-    const walkable = sessions.filter((s) => s.alive && typeof s.pid === "number" && s.pid > 0)
+    const walkable = sessions.filter(
+      (s) => s.alive && typeof s.pid === "number" && s.pid > 0 && owners.has(ownerOf(s.key)),
+    )
     if (walkable.length > 0) {
       const rows = parsePsSnapshot(await psSnapshot(walkable.map((s) => s.pid as number)))
       liveVendors = new Map(walkable.map((s) => [s.key, foregroundEngineIn(rows, s.pid as number)?.vendor ?? null]))
@@ -57,7 +67,6 @@ const taskTabs: ApiRuntime["taskTabs"] = async (taskId, engineArgv, scope) => {
   try {
     exits = (await import("@sma1lboy/rove-daemon/daemon/pty-exit-store")).readPtyExitRecords()
   } catch {}
-  const snapshot = readTabsSnapshot(taskId)
   const sessionIds = new Map(
     (snapshot?.tabs ?? []).map((t) => [t.id, (t as { sessionId?: string | null }).sessionId ?? undefined]),
   )

@@ -119,7 +119,7 @@ test("compacting in progress renders a pulsing/shimmering row in chat, live stat
 
 test("after compaction finishes, the persisted compaction divider shows once and compacting row clears", () => {
   const prevLocale = locale.get()
-  const prevStorage = globalThis.sessionStorage
+  const prevStorage = globalThis.localStorage
   const bot = {
     id: "BOT-COMPACTED",
     label: "Tester",
@@ -149,7 +149,7 @@ test("after compaction finishes, the persisted compaction divider shows once and
   }
   try {
     Object.assign(globalThis, {
-      sessionStorage: {
+      localStorage: {
         getItem: (key: string) =>
           key === "rove.web.transcript" ? JSON.stringify({ taskId: bot.id, tab: "tab-1", reply }) : null,
         setItem: () => {},
@@ -190,9 +190,44 @@ test("after compaction finishes, the persisted compaction divider shows once and
     expect(other).not.toContain("Compacted from 367k tokens")
     expect(other).not.toContain("hello")
   } finally {
-    Object.assign(globalThis, { sessionStorage: prevStorage })
+    Object.assign(globalThis, { localStorage: prevStorage })
     headlessLive.set({})
     doing.set({})
     locale.set(prevLocale)
+  }
+})
+
+test("every recently opened bot's conversation shows at once on a fresh page, not only the last one", () => {
+  const prevStorage = globalThis.localStorage
+  const bot = {
+    id: "BOT-EARLIER",
+    label: "Earlier",
+    title: "Earlier",
+    repo: "/bots/earlier",
+    connector: "bot",
+    rowStatus: { kind: "idle", since: 0 },
+  } as TaskRow
+  const said = (text: string) => ({
+    source: "history",
+    history: {
+      firstIndex: 0,
+      messages: [{ role: "assistant", timestamp: "2026-12-08T00:00:00.000Z", blocks: [{ type: "text", text }] }],
+    },
+    cursor: "c",
+    olderCursor: null,
+  })
+  const kept = [
+    { taskId: "BOT-LATER", tab: "tab-1", reply: said("later bot") },
+    { taskId: bot.id, tab: "tab-1", reply: said("earlier bot") },
+  ]
+  try {
+    Object.assign(globalThis, {
+      localStorage: { getItem: () => JSON.stringify(kept), setItem: () => {}, removeItem: () => {} },
+    })
+    const html = renderToStaticMarkup(<TranscriptView model={makeModel(bot)} task={bot} active />)
+    expect(html).toContain("earlier bot")
+    expect(html).not.toContain("later bot")
+  } finally {
+    Object.assign(globalThis, { localStorage: prevStorage })
   }
 })

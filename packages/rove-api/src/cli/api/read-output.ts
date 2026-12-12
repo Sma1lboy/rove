@@ -315,10 +315,13 @@ async function handleReadOutput(ctx: VerbContext): Promise<unknown> {
   }
   const { task } = await daemon.request<{ task: SerializedTask }>("task.get", { taskId })
   const alias = task.ptyAlias
-  const sharesWorkspace = alias !== undefined || (await sharesDirectory(daemon, task))
+  const tab = ctx.args.str("tab")
+  const sharesWorkspace = alias !== undefined || (!tab && (await sharesDirectory(daemon, task)))
   const vendor = task.vendor as VendorId | undefined
   const engineBin = vendor || task.command ? taskEngineArgv(task)[0] : undefined
-  const tab = ctx.args.str("tab")
+  const id = taskId
+  const running = ptyScopeOf(daemon, task).then((scope) => ctx.runtime.isTaskRunning(id, taskEngineArgv(task), scope))
+  running.catch(() => {})
   const deps: ReadOutputDeps = {
     history: vendor ? await structuredHistoryReader(sessionProtocol(vendor)) : null,
     tabHistory: (tabId) => snapshotTabHistory(task, tabId),
@@ -346,12 +349,11 @@ async function handleReadOutput(ctx: VerbContext): Promise<unknown> {
     },
     deps,
   )
-  const running = await ctx.runtime.isTaskRunning(taskId, taskEngineArgv(task), await ptyScopeOf(daemon, task))
   const engineError = envelope.source === "history" && !tab ? await engineScreenError(task) : undefined
   const startedOver = !tab && task.connector === "bot" && (await hadEarlierConversation(task, deps.history, envelope))
   return {
     vendor: vendor ?? null,
-    running,
+    running: await running,
     ...envelope,
     ...(engineError ? { engineError } : {}),
     ...(startedOver ? { startedOver } : {}),
