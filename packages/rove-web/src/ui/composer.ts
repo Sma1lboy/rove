@@ -24,9 +24,9 @@ export const BAR_GROUP =
 export const BAR_GROUP_END = "group/end ml-auto flex min-w-0 flex-none items-center gap-1.5 narrow:max-w-[68%]"
 export const GROW = "flex-1"
 export const cardIcon = (on = false): string =>
-  `flex h-7 min-w-7 cursor-pointer items-center justify-center rounded-sm px-1 narrow:first:-ml-1.25 has-[:disabled]:opacity-60 disabled:opacity-60 hover:bg-hover hover:text-ink ${on ? "text-accent" : "text-muted"}`
+  `flex h-7 min-w-7 touch:min-h-11 touch:min-w-11 narrow:min-h-11 narrow:min-w-11 cursor-pointer items-center justify-center rounded-sm px-1 narrow:first:-ml-1.25 has-[:disabled]:opacity-60 disabled:opacity-60 hover:bg-hover hover:text-ink ${on ? "text-accent" : "text-muted"}`
 export const cardKey = (): string =>
-  "flex size-7 flex-none cursor-pointer items-center justify-center rounded-sm bg-hover text-ink hover:bg-menu disabled:opacity-60"
+  "flex size-7 touch:size-11 narrow:size-11 flex-none cursor-pointer items-center justify-center rounded-sm bg-hover text-ink hover:bg-menu disabled:opacity-60"
 export const ICON = "size-3.5 flex-none"
 
 export const CHIP_WORD = "narrow:sr-only"
@@ -37,7 +37,7 @@ const CHIP_PRESS =
   "transition-[scale,background-color,color] duration-150 ease-snap active:scale-97 active:bg-hover active:text-ink motion-reduce:transition-none motion-reduce:active:scale-none"
 
 export const chipClass = (on = false): string =>
-  `inline-flex min-w-0 max-w-[28ch] narrow:max-w-full ${CHIP_FLOOR} items-center gap-1.5 overflow-hidden rounded-sm narrow:${SQUARE} ${CHIP_PRESS} border-hairline px-2.5 py-0.75 text-ellipsis whitespace-nowrap touch:py-1.75 narrow:min-h-11 narrow:text-[15px] hover:bg-hover hover:text-ink aria-expanded:bg-hover aria-expanded:text-ink ${
+  `inline-flex min-w-0 max-w-[28ch] narrow:max-w-full ${CHIP_FLOOR} items-center gap-1.5 overflow-hidden rounded-sm narrow:${SQUARE} ${CHIP_PRESS} border-hairline px-2.5 py-0.75 text-ellipsis whitespace-nowrap touch:py-1.75 touch:min-h-11 narrow:min-h-11 narrow:text-[15px] hover:bg-hover hover:text-ink aria-expanded:bg-hover aria-expanded:text-ink ${
     on
       ? "border-[color-mix(in_srgb,var(--accent)_45%,transparent)] bg-accent-soft text-accent"
       : "border-transparent text-muted narrow:border-line"

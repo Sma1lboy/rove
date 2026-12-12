@@ -42,7 +42,7 @@ export function PhoneStatusRow(
 }
 
 const HEAD_BUTTON =
-  "flex min-h-11 min-w-0 flex-1 cursor-pointer items-center gap-1.5 border-none bg-transparent p-0 text-left text-inherit [font:inherit] hover:text-ink"
+  "flex min-h-11 min-w-0 flex-1 cursor-pointer items-center gap-1.5 border-none bg-transparent p-0 pl-1 text-left text-inherit [font:inherit] hover:text-ink"
 const HEAD_ACTION =
   "grid size-11 flex-none cursor-pointer place-items-center border-none bg-transparent text-muted hover:text-ink active:text-ink"
 

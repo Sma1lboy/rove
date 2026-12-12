@@ -14,6 +14,7 @@ export function SourceSwitch() {
   return (
     <Tabs
       boxed
+      className="overflow-x-auto whitespace-nowrap"
       tabs={SOURCES.map((source) => ({ id: source.id, label: t(source.label as "reviewQueue.sourceIssues") }))}
       value={current}
       onChange={(id) => issuesSource.set(id)}

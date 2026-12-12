@@ -21,7 +21,7 @@ import * as C from "./ui/composer.ts"
 import { FIELD_LABEL } from "./ui/form.ts"
 import { useGrow, useKeyboardScroll } from "./ui/grow.ts"
 import { INPUT_FRAME } from "./ui/text.ts"
-import { FORK_CONTROLS, TOOLBAR_HEIGHT } from "./ui/toolbar.ts"
+import { FORK_CONTROLS, FORM_HEIGHT } from "./ui/toolbar.ts"
 
 const ATTEMPTS = ["1", "2", "3", "4", "5"] as const
 
@@ -239,7 +239,7 @@ export function RunAgainComposer({ model, taskId, seed }: SourceProps) {
             <Button
               type="submit"
               variant="filled"
-              className={TOOLBAR_HEIGHT}
+              className={FORM_HEIGHT}
               disabled={!brief?.prompt || !task || busy || blocked}
             >
               {tc("tasks", "runAgain.confirm")}
