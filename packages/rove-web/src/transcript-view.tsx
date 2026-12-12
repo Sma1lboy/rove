@@ -1,5 +1,5 @@
 import { IconArrowBackUp, IconCopy } from "@tabler/icons-react"
-import { type ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
+import { type MouseEvent, type ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
 import { BotHello, flyFromComposer } from "./bot-hello.tsx"
 import { isBot } from "./bots.ts"
@@ -11,7 +11,7 @@ import type { AppModel } from "./model.ts"
 import { flies } from "./outbox.tsx"
 import { useEngineTab } from "./screen-chat.ts"
 import { useStore } from "./store.ts"
-import { appendQuote, draftKey } from "./term-drafts.ts"
+import { appendAndFocus, draftKey } from "./term-drafts.ts"
 import { askedAnswers } from "./tool-results.ts"
 import {
   EMPTY,
@@ -39,7 +39,7 @@ import {
   type TranscriptShow,
 } from "./transcript-parts.tsx"
 import { FileThumbs, SentReplies, ViaLabel } from "./transcript-via.tsx"
-import { toast } from "./ui.ts"
+import { menu, toast } from "./ui.ts"
 import { Button } from "./ui/button.tsx"
 import { JumpToLatest } from "./ui/chat-composer.tsx"
 import { Dots } from "./ui/dots.tsx"
@@ -75,6 +75,7 @@ function EntryView(props: {
   flash: boolean
   onCopy: () => void
   onQuote?: () => void
+  onMenu?: (e: MouseEvent) => void
 }) {
   const { entry } = props
   const said = useMemo(() => splitImageRefs(entry.text), [entry.text])
@@ -126,6 +127,7 @@ function EntryView(props: {
       data-tp-part="entry"
       data-role={entry.role}
       data-lead={!hasSaid && (steps.length > 0 || sent.length === 0) ? "tool" : undefined}
+      onContextMenu={props.onMenu}
     >
       {props.thinking && <Thinking text={props.thinking} />}
       {entry.role === "system" && (
@@ -348,22 +350,26 @@ export function TranscriptView({
   }, [flash])
 
   const historyOutlivesScreenRepaints = useMemo(() => {
-    const quote = (entry: Entry) => {
-      const lines = replyQuote(entryCopyText(entry, failed, declined))
-      if (!lines || !draft) return
-      appendQuote(draft, lines)
-      const field = document.querySelector<HTMLTextAreaElement>(`[data-composer="${CSS.escape(draft)}"] textarea`)
-      requestAnimationFrame(() => {
-        field?.focus()
-        field?.setSelectionRange(field.value.length, field.value.length)
-      })
-    }
+    const draftIn = (text: string | null) => draft && text && appendAndFocus(draft, text)
+    const said = (entry: Entry) => entryCopyText(entry, failed, declined).trim()
+    const quote = (entry: Entry) => draftIn(replyQuote(said(entry)))
     const copy = (entry: Entry) =>
       void navigator.clipboard.writeText(entryCopyText(entry, failed, declined)).then(
         () => toast(t("transcript.copied")),
         () => toast(t("menu.copyFailed"), "error"),
       )
     const day = isBot(task)
+    const openMenu = (e: MouseEvent, entry: Entry) => {
+      if (!said(entry) || window.getSelection()?.toString()) return
+      e.preventDefault()
+      const remember = () => draftIn(t("transcript.rememberDraft", { text: said(entry) }))
+      const items = [
+        { label: t("transcript.copy"), run: () => copy(entry) },
+        { label: t("chatbar.quote"), run: () => quote(entry) },
+        { label: t("transcript.remember"), run: remember },
+      ]
+      menu.set({ x: e.clientX, y: e.clientY, target: e.currentTarget as HTMLElement, items })
+    }
     const lastUser = settled.map((entry) => entry.role).lastIndexOf("user")
     return settled.map((entry, i) => (
       <CardOpen.Provider key={entry.index} value={i > lastUser}>
@@ -382,6 +388,7 @@ export function TranscriptView({
           flash={flash === entry.index}
           onCopy={() => copy(entry)}
           onQuote={draft ? () => quote(entry) : undefined}
+          onMenu={day && draft ? (e) => openMenu(e, entry) : undefined}
         />
       </CardOpen.Provider>
     ))
