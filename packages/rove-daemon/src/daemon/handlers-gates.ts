@@ -85,7 +85,7 @@ export const GATE_HANDLERS: readonly DaemonRequestHandler[] = [
         ...(context ? { context } : {}),
         ...(forward ? { forward } : {}),
       })
-      if (forward) return { gate }
+      if (forward || payload.report === false) return { gate }
       const reported = await countGateRaiseAsReport(ctx, gate)
       return { gate: reported ? await ctx.gates.attachDelivery(gate.id, reported.id) : gate }
     },

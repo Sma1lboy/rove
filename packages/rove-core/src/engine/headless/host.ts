@@ -29,6 +29,7 @@ import {
   type HeadlessMode,
   type HeadlessSession,
   LOCKED_MODE_MESSAGE,
+  deferredGate,
   headlessControlPath,
   headlessLivePath,
   outputTail,
@@ -257,10 +258,20 @@ export async function runHeadlessSubcommand(argv: readonly string[]): Promise<vo
     report("post-compact")
   }
   let answer: ((key: string) => void) | null = null
+  const keep = (card: HeadlessAsk): void =>
+    void reporter.raiseGate(deferredGate(card)).then((kept) => {
+      if (!kept) note(`could not keep "${card.title}" open for later`)
+    })
+  const defer = (): void => {
+    const card = state.ask
+    if (!card) return
+    answer?.(ASK_REPLIED)
+    keep(card)
+  }
   const reply = (text: string) => {
     fresh()
     say(`> ${text}\n`)
-    if (state.ask) answer?.(ASK_REPLIED)
+    defer()
     submit(text.trim())
   }
   const busy = () => state.working || checkin
@@ -341,6 +352,7 @@ export async function runHeadlessSubcommand(argv: readonly string[]): Promise<vo
         }
       })
     },
+    keep,
     session: (id) => {
       if (id === sessionId) return
       sessionId = id
@@ -397,6 +409,7 @@ export async function runHeadlessSubcommand(argv: readonly string[]): Promise<vo
     }
     if (got.op === "follow-up") pending.add(got.id, got.text)
     else if (got.op === "send-now") pending.now(got.id)
+    else if (got.op === "answer" && state.ask?.id === got.id && got.key === ASK_REPLIED) defer()
     else if (got.op === "answer" && state.ask?.id === got.id) answer?.(got.key)
     else if (got.op === "reply" && typeof got.text === "string" && got.text.trim()) reply(got.text)
     else if (got.op === "mode" && HEADLESS_MODES.includes(got.mode)) setMode(got.mode)
@@ -464,7 +477,9 @@ export async function runHeadlessSubcommand(argv: readonly string[]): Promise<vo
       const words = text.trim()
       const picked = askPick(state.ask, words)
       if (picked) return void answer?.(picked.key)
-      if (words) submit(words)
+      if (!words) return
+      defer()
+      submit(words)
     },
   })
   if (process.stdin.isTTY) process.stdin.setRawMode(true)

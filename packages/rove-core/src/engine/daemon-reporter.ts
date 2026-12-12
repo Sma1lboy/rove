@@ -49,6 +49,16 @@ export function createDaemonReporter(cwd: string, engine: string) {
         rpc = null
       }
     },
+    async raiseGate(gate: object): Promise<boolean> {
+      const client = await ensureClient()
+      if (!client || !taskId) return false
+      try {
+        await client.request("gate.raise", { taskId, ...(tabId ? { tabId } : {}), ...gate, report: false })
+        return true
+      } catch {
+        return false
+      }
+    },
     close(): void {
       rpc?.close()
       rpc = null

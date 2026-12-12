@@ -2,7 +2,14 @@ import { spawn } from "node:child_process"
 import { basename } from "node:path"
 import { createInterface } from "node:readline"
 import { t } from "../../i18n/index.ts"
-import { ASK_REPLIED, type HeadlessHost, type HeadlessMode, type HeadlessRunner, outputTail } from "../headless/live.ts"
+import {
+  ASK_DEFERRED,
+  ASK_REPLIED,
+  type HeadlessHost,
+  type HeadlessMode,
+  type HeadlessRunner,
+  outputTail,
+} from "../headless/live.ts"
 import { findCodexBinary } from "./binary.ts"
 
 export interface CodexHeadlessArgs {
@@ -92,7 +99,7 @@ export function createCodexNotifier(
     HeadlessHost,
     "turnStart" | "stream" | "tool" | "settle" | "turnEnd" | "note" | "compacting" | "compacted"
   > &
-    Partial<Pick<HeadlessHost, "output">>,
+    Partial<Pick<HeadlessHost, "output" | "keep">>,
   hooks?: { readonly onTurn?: (turnId: string) => void; readonly onModel?: (model: string) => void },
 ): (method: string, params: Record<string, unknown>) => void {
   let compacting = false
@@ -137,8 +144,20 @@ export function createCodexNotifier(
       if (item.type === "contextCompaction") {
         compacting = false
         host.compacted()
-      } else if (item.type === "agentMessage" && typeof item.text === "string") host.settle(item.text)
-      else if (tools.delete(id) && id === active) {
+      } else if (item.type === "agentMessage" && typeof item.text === "string") {
+        host.settle(item.text)
+        if (Array.isArray(item.questions))
+          for (const [n, q] of (item.questions as { title?: unknown; options?: unknown }[]).entries())
+            host.keep?.({
+              id: `${id}:${n}`,
+              title: String(q.title ?? ""),
+              body: [],
+              options: (Array.isArray(q.options) ? q.options : []).map((label, k) => ({
+                key: String(k),
+                label: String(label),
+              })),
+            })
+      } else if (tools.delete(id) && id === active) {
         active = [...tools.keys()].at(-1) ?? ""
         const previous = tools.get(active)
         host.tool(previous?.label ?? null, active)
@@ -185,7 +204,7 @@ async function askQuestions(host: HeadlessHost, id: string, questions: readonly 
       ],
     })
     const picked = options[Number(key)]
-    answers[q.id] = { answers: picked ? [picked.label] : [] }
+    answers[q.id] = { answers: picked ? [picked.label] : key === ASK_REPLIED ? [ASK_DEFERRED] : [] }
     if (key === ASK_REPLIED) {
       for (const rest of questions) answers[rest.id] ??= { answers: [] }
       break
@@ -354,6 +373,15 @@ export const runCodexHeadless: HeadlessRunner = async (argv, host) => {
     await open()
   })
 
+  const steer = (text: string): Promise<Json> =>
+    turn
+      ? call("turn/steer", {
+          threadId: thread,
+          expectedTurnId: turn,
+          input: [{ type: "text", text, text_elements: [] }],
+        })
+      : Promise.reject(new Error("no running turn"))
+
   return {
     mode,
     model,
@@ -367,13 +395,15 @@ export const runCodexHeadless: HeadlessRunner = async (argv, host) => {
               .then(() => host.turnEnd())
           : text === "/compact"
             ? call("thread/compact/start", { threadId: thread })
-            : call("turn/start", {
-                threadId: thread,
-                input: [{ type: "text", text, text_elements: [] }],
-                approvalPolicy: POLICY[mode]?.approval,
-                sandboxPolicy: POLICY[mode]?.policy,
-                ...(model ? { model } : {}),
-              })
+            : steer(text).catch(() =>
+                call("turn/start", {
+                  threadId: thread,
+                  input: [{ type: "text", text, text_elements: [] }],
+                  approvalPolicy: POLICY[mode]?.approval,
+                  sandboxPolicy: POLICY[mode]?.policy,
+                  ...(model ? { model } : {}),
+                }),
+              )
       start.catch((err) => host.turnEnd(err instanceof Error ? err.message : String(err)))
     },
     interrupt: async () => (turn ? call("turn/interrupt", { threadId: thread, turnId: turn }) : undefined),
