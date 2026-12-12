@@ -73,7 +73,7 @@ export function DiffOverlap({
             variant="icon"
             title={next}
             aria-label={next}
-            className="flex w-auto items-center gap-1 px-1.5 tabular-nums text-muted"
+            className="w-auto grid-flow-col gap-1 px-1.5 tabular-nums text-muted"
             onClick={() => {
               setResult(null)
               setOffset(offset + PAGE >= others.length ? 0 : offset + PAGE)

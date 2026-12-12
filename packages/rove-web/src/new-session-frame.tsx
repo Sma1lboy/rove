@@ -203,11 +203,7 @@ export function HandoffComposer({
               <ClipGlyph />
             </AttachPicker>
             <span className="min-w-0 flex-1 truncate text-muted narrow:sr-only">{count}</span>
-            <Button
-              variant="row"
-              className="ml-auto rounded-sm px-2 py-1 text-muted hover:bg-hover hover:text-ink touch:min-h-10"
-              onClick={() => newSession.set(null)}
-            >
+            <Button variant="action" className="ml-auto" onClick={() => newSession.set(null)}>
               {t("dialog.cancel")}
             </Button>
             <Button variant="filled" type="submit" disabled={blocked}>
