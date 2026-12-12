@@ -24,7 +24,7 @@ import { ApiError, type VerbContext, type VerbSpec, helpStep } from "./types.ts"
 
 export { BOT_WAKE }
 const WAKE =
-  "You were just created. Greet me in one short sentence. Then ask me, with your tool for asking me a question (AskUserQuestion or request_user_input), what I most want your help with: four choices that fit a personal agent on a developer's machine. Write my answer into SOUL.md under a heading “What I am for”, then say in one line what you will do for me."
+  "You were just created. Greet me in one short sentence, then set yourself up with me as “Setting yourself up” in AGENTS.md says."
 const WAKE_BRIEFED =
   "You were just created, and SOUL.md already says what you are for. Read it. Greet me in one short sentence, say in one or two lines what you will do for me, and ask me only for what you still need before you can start."
 const WAKE_ROVE =

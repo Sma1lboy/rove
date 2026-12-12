@@ -13,8 +13,9 @@ Use a bot for ongoing work like morning summaries, tracking what waits on you, o
 In Rove on the web or desktop, click **Bots** in the sidebar (or **+** on the Bots group):
 
 1. The first time, Rove offers the ready-made **Rove** bot, which manages your sessions, routines, and connectors. Click **Add**, or click **Make a different one** to name your own.
-2. Rove opens the bot's pinned session and the bot speaks first, asking what you want help with.
-3. Pick an option or type your own answer. The bot writes it into `SOUL.md`.
+2. Rove opens the bot's pinned session and the bot speaks first, without you typing anything. It guesses from its name what it is for (a bot called Scout guesses looking around and researching) and asks you to confirm with **Yes** or **No, I'll say**. When the name says nothing, it asks what it should do.
+3. It then asks, in one card, how it should talk to you and what it must never do or ask about first.
+4. It writes your answers into `SOUL.md`, opens the file beside the chat, and asks whether it is right. Choose **Change something** until it is.
 
 Choose **Engine** before adding a bot. The dialog offers ready [headless engines](./BOTS-ENGINES.md) and selects Claude Code by default when available. You can start with Codex or Antigravity without installing Claude Code. Reopening the built-in Rove bot keeps its existing engine.
 
