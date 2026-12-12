@@ -28,7 +28,7 @@ import {
   PG_TOP,
   pgHintClass,
 } from "./ui/page.ts"
-import { SETTINGS_SEARCH_ICON, SETTINGS_SEARCH_INPUT, SETTINGS_SEARCH_WRAP } from "./ui/settings.ts"
+import { SETTINGS_SEARCH_ICON, SETTINGS_SEARCH_WRAP, TOOLBAR_SEARCH_INPUT } from "./ui/settings.ts"
 import { Tabs } from "./ui/tabs.tsx"
 import { TOOLBAR_HEIGHT } from "./ui/toolbar.ts"
 
@@ -164,7 +164,7 @@ function WorkspaceSessions({ scope, model }: { scope: string; model: AppModel })
             <IconSearch className={SETTINGS_SEARCH_ICON} aria-hidden="true" />
             <input
               type="search"
-              className={`${SETTINGS_SEARCH_INPUT} ${TOOLBAR_HEIGHT}`}
+              className={TOOLBAR_SEARCH_INPUT}
               aria-label={t("menu.archiveSearch")}
               placeholder={t("menu.searchSessions")}
               value={query}

@@ -19,7 +19,7 @@ import { BOT_AVATAR, BOT_AVATAR_HERO, BOT_ROW_TEXT } from "./ui/bot.ts"
 import { Button } from "./ui/button.tsx"
 import { EASE_COLORS } from "./ui/motion.tsx"
 import { PAGE_SCROLL, PAGE_TITLE, PG_TOP } from "./ui/page.ts"
-import { SETTINGS_SEARCH_ICON, SETTINGS_SEARCH_INPUT, SETTINGS_SEARCH_WRAP } from "./ui/settings.ts"
+import { SETTINGS_SEARCH_ICON, SETTINGS_SEARCH_WRAP, TOOLBAR_SEARCH_INPUT } from "./ui/settings.ts"
 import { Tabs } from "./ui/tabs.tsx"
 import { TOOLBAR_HEIGHT } from "./ui/toolbar.ts"
 
@@ -141,7 +141,7 @@ export function BotsView({ model }: { model: AppModel }) {
                 <IconSearch className={SETTINGS_SEARCH_ICON} aria-hidden="true" />
                 <input
                   type="search"
-                  className={`${SETTINGS_SEARCH_INPUT} ${TOOLBAR_HEIGHT}`}
+                  className={TOOLBAR_SEARCH_INPUT}
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
                   placeholder={t("bots.search")}
