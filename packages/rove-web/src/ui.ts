@@ -163,6 +163,11 @@ export const compareGroup = keptAcrossReload<string>("rove.web.compareGroup", (r
 export const sessionsRepo = keptAcrossReload<string>("rove.web.sessionsRepo", (raw) =>
   typeof raw === "string" ? raw : null,
 )
+export const routineBot = createStore<Pick<TaskRow, "id" | "label"> | null>(null)
+routineFocus.subscribe(() => {
+  if (routineFocus.get()) routineBot.set(null)
+})
+
 export const activeStream = createStore<string | null>(null)
 export interface HandoffSource {
   readonly taskId: string
@@ -240,6 +245,7 @@ newSession.subscribe(() => {
 
 page.subscribe(() => {
   if (page.get()) dismissSessionAction()
+  if (page.get() !== "routines") routineBot.set(null)
 })
 settingsAt.subscribe(() => {
   if (settingsAt.get()) dismissSessionAction()

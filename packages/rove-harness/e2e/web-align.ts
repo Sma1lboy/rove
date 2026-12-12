@@ -74,6 +74,7 @@ const SCENES: readonly Scene[] = [
   { name: "bots", steps: ["Bots"] },
   { name: "add-bot", steps: ["Add bot"] },
   { name: "group-sort", steps: ["Group and sort"] },
+  { name: "bot-routines", steps: ["Alfred", "Bot", "Manage routines"] },
   { name: "computers", steps: ["Switch computer or pair another"] },
   ...["General", "Appearance", "Notifications", "Keybindings", "Voice", "About"].map(
     (tab) => ({ name: `settings-${tab.toLowerCase().replace(/\W+/g, "-")}`, steps: ["Settings", tab] }),
@@ -260,6 +261,11 @@ async function run({ size, scheme, scene }: (typeof jobs)[number]): Promise<void
       ...(await page.evaluate(measureAlignment, { min: 0.5, max: AUDIT ? 6 : 3, wide: AUDIT ? 40 : 12 })),
       ...(await page.evaluate(measureOverflow)),
     ]
+    if (scene.name === "bot-routines") {
+      await page.getByText("Friday week review", { exact: true }).first().waitFor({ timeout: STEP_MS })
+      await page.getByRole("button", { name: "Show all routines" }).waitFor({ timeout: STEP_MS })
+      if (await page.getByText("nightly dependency audit", { exact: true }).count()) throw new Error("Unrelated routine shown")
+    }
     const shot = join(OUT, `${id}.png`)
     await page.screenshot({ path: shot })
     if (findings.length) {

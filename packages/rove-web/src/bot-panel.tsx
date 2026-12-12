@@ -13,6 +13,7 @@ import { GateAsks } from "./gate-asks.tsx"
 import { doing, headlessLive } from "./headless-live.ts"
 import { t, useLocale } from "./i18n/index.ts"
 import { openConnectors } from "./layout.ts"
+import { ManageBotRoutines } from "./managed-routines.tsx"
 import type { AppModel } from "./model.ts"
 import { useReload } from "./pages-kit.ts"
 import { type RoutinesReply, routineNeedsYou } from "./routines-data.ts"
@@ -317,6 +318,7 @@ export function BotPanel({ model, task }: { model: AppModel; task: TaskRow }) {
             />
           </div>
         ))}
+        <ManageBotRoutines task={task} rows={next} />
       </BotSection>
       {meter && (
         <BotSection title={t("panel.quota")}>

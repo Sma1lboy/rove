@@ -1,7 +1,3 @@
-import {
-  buildEventTriggerFromDraft,
-  draftTriggerMode,
-} from "@sma1lboy/rove-core/automations/automation-composer-core.ts"
 import { routineEngineText } from "@sma1lboy/rove-core/automations/automation-engine-core.ts"
 import type { Automation } from "@sma1lboy/rove-core/automations/automation-run-core.ts"
 import {
@@ -13,6 +9,7 @@ import { ConfirmDialog } from "./dialogs.tsx"
 import { useEngineIcons, useEnginesVersion } from "./engine-icons.ts"
 import { t } from "./i18n/index.ts"
 import { useNarrow } from "./layout.ts"
+import { RoutineScope, routinesForBot } from "./managed-routines.tsx"
 import type { AppModel } from "./model.ts"
 import {
   errorMessage,
@@ -31,6 +28,7 @@ import { PendingStarts } from "./pending-starts.tsx"
 import { lastReply, requestRemembered } from "./remembered.ts"
 import { RoutineComposer } from "./routine-composer.tsx"
 import { RoutineDetail } from "./routine-detail.tsx"
+import { routineCreateArgs, routineDestination } from "./routine-draft.ts"
 import { routineEngineEditor } from "./routine-engine-editor.tsx"
 import { useRoutineRuns } from "./routine-run-log.tsx"
 import { RoutineSheet } from "./routine-sheet.tsx"
@@ -38,7 +36,7 @@ import { type RoutinesReply, routineNeedsYou, whenText } from "./routines-data.t
 import { RoutinesDesktopList } from "./routines-list.tsx"
 import { RoutinesPhoneList } from "./routines-phone.tsx"
 import { useStore } from "./store.ts"
-import { dialog, page, routineFocus, toast } from "./ui.ts"
+import { dialog, page, routineBot, routineFocus, toast } from "./ui.ts"
 import { Button } from "./ui/button.tsx"
 import { PAGE, PAGE_TITLE, PG_ACTIONS, PG_LIST, PG_NOTICE, PG_TOP } from "./ui/page.ts"
 import { PhonePage } from "./ui/phone.tsx"
@@ -93,7 +91,9 @@ export function RoutinesView({ model }: { model: AppModel }) {
     [c, enginesVersion],
   )
 
-  const listed = reply?.automations ?? []
+  const scope = useStore(routineBot)
+  const all = reply?.automations ?? []
+  const listed = scope ? routinesForBot(all, scope.id) : all
   const visible = listed.filter((routine) => matchesRoutineFilter(routine, modeFilter))
   const lastRunStatus = reply?.lastRunStatus ?? {}
   const lastFailure = reply?.lastFailure ?? {}
@@ -184,35 +184,23 @@ export function RoutinesView({ model }: { model: AppModel }) {
       .request<{ repos: string[] }>("repos.list")
       .then((res) => res.repos)
       .catch((): string[] => [])
-    const repos = mergeRepos(saved, taskRepos)
+    const destination = routineDestination(model, scope?.id)
+    if (scope && !destination) return toast(t("bots.routineBotGone"), "error")
+    const repos = mergeRepos(destination ? [destination.repo] : [], saved, taskRepos)
     dialog.set(
       <RoutineComposer
         repos={repos}
         tasks={(payload?.tasks ?? [])
           .filter((task) => !task.deleting)
           .map((task) => ({ id: task.id, title: task.label, repo: task.repo }))}
-        defaultRepo={focusRepo}
+        defaultRepo={destination?.repo ?? focusRepo}
+        defaultTarget={destination?.target}
         onSubmit={(draft) => {
           void (async () => {
             setBusy("new")
             try {
-              const mode = draftTriggerMode(draft)
-              const trigger =
-                mode === "event" ? buildEventTriggerFromDraft(draft.eventKind ?? "ci_failed", draft.eventFilter) : null
-              await c.request("routine.create", {
-                ...(draft.repo === null ? {} : { repo: draft.repo }),
-                name: draft.name,
-                prompt: draft.prompt,
-                ...(trigger
-                  ? {
-                      event: trigger.kind,
-                      ...(trigger.filter?.branch ? { eventBranch: trigger.filter.branch } : {}),
-                      ...(trigger.filter?.event ? { eventName: trigger.filter.event } : {}),
-                      ...(trigger.filter?.action ? { eventAction: trigger.filter.action } : {}),
-                    }
-                  : { schedule: draft.schedule }),
-                ...(draft.target ? { targetTask: draft.target.taskId, targetTab: draft.target.tabId } : {}),
-              })
+              await c.request("routine.create", routineCreateArgs(draft))
+              if (scope && draft.target?.taskId !== scope.id) routineBot.set(null)
               reload()
             } catch (err) {
               toast(fill(auto.createFailed, { error: errorMessage(err) }), "error")
@@ -360,9 +348,22 @@ export function RoutinesView({ model }: { model: AppModel }) {
       onPick={setModeFilter}
     />
   )
+  const clearScope = () => {
+    setModeFilter("all")
+    setCursorId(selected?.id ?? null)
+    routineBot.set(null)
+  }
   const body = (
     <>
-      <PendingStarts client={c} tick={tick} reload={reload} />
+      {scope ? (
+        <RoutineScope
+          label={payload?.tasks.find((task) => task.id === scope.id)?.label ?? scope.label}
+          count={rows.length}
+          clear={clearScope}
+        />
+      ) : (
+        <PendingStarts client={c} tick={tick} reload={reload} />
+      )}
 
       {reply === null ? (
         <p className="text-muted">{common.loading}</p>
