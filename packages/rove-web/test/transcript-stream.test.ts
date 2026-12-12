@@ -10,6 +10,24 @@ import {
 } from "../src/transcript-data.ts"
 import { type TranscriptState, applyTranscriptUpdate, subscribeTranscript } from "../src/transcript-load.ts"
 
+describe("addPage", () => {
+  test("keys messages by the index each one carries, so overlapping pages merge in file order", () => {
+    const say = (text: string, index: number) => ({
+      role: "assistant",
+      timestamp: "2026-11-28T00:00:00Z",
+      blocks: [{ type: "text", text }],
+      index,
+    })
+    const latest = addPage(EMPTY, [say("b", 5_120), say("c", 9_000)], 5_120)
+    const merged = addPage(addPage(latest, [say("a", 40), say("b", 5_120)], 40), [say("c, done", 9_000)], 9_000)
+    expect(merged.entries.map((e) => [e.index, e.text])).toEqual([
+      [40, "a"],
+      [5_120, "b"],
+      [9_000, "c, done"],
+    ])
+  })
+})
+
 describe("applyTranscriptUpdate", () => {
   test("folds incremental history pushes into an existing transcript and advances cursor", () => {
     const initial: TranscriptState = {

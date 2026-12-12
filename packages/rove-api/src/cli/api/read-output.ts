@@ -2,7 +2,7 @@ import type { DaemonRpc } from "@sma1lboy/rove-core/client/daemon-session.ts"
 import { withConnectorSources } from "@sma1lboy/rove-core/connectors/inbound-log.ts"
 import { sessionProtocol } from "@sma1lboy/rove-core/engine/engine-presets.ts"
 import { structuredHistoryReader } from "@sma1lboy/rove-core/engine/history-loaders.ts"
-import { type HistoryRange, type HistoryWindow, fullHistory } from "@sma1lboy/rove-core/engine/large-history.ts"
+import { type HistoryRange, type HistoryWindow, fullHistory } from "@sma1lboy/rove-core/engine/history-window.ts"
 import type { EngineHistoryReader } from "@sma1lboy/rove-core/engine/registry.ts"
 import { taskSessionId } from "@sma1lboy/rove-core/engine/task-transcript.ts"
 import { readTabsSnapshot, taskEngineArgv } from "@sma1lboy/rove-core/tabs/tab-snapshot.ts"
@@ -78,7 +78,7 @@ function sourceChanged(detail: string): ApiError {
 async function readWindow({ reader, sessionId }: PinnedHistory, range: HistoryRange) {
   return reader.readHistoryWindow
     ? reader.readHistoryWindow(sessionId, range)
-    : fullHistory(await reader.readHistory(sessionId))
+    : fullHistory(await reader.readHistory(sessionId), range)
 }
 
 export async function readTaskOutput(input: ReadOutputInput, deps: ReadOutputDeps): Promise<ReadOutputEnvelope> {
@@ -128,10 +128,10 @@ export async function readTaskOutput(input: ReadOutputInput, deps: ReadOutputDep
     }
     return firstTerminalPage(input, deps, "history_unreadable", lineLimit)
   }
-  if (window.total === 0 && input.source === "auto") {
+  if (window.messages.length === 0 && !window.hasOlder && input.source === "auto") {
     return firstTerminalPage(input, deps, "history_missing", lineLimit)
   }
-  return historyEnvelope(input, pinned.sessionId, window, { before: window.total }, messageLimit)
+  return historyEnvelope(input, pinned.sessionId, window, false, messageLimit)
 }
 
 async function resolveHistory(
@@ -169,42 +169,52 @@ async function continueHistory(
   if (typeof pinned === "string" || sid !== cursor.sid) {
     throw sourceChanged(`the engine session changed (was ${cursor.sid}, now ${sid ?? "none"})`)
   }
+  if (cursor.ln === undefined) throw sourceChanged("the cursor is from an older rove")
+  const pos = { id: cursor.idx, line: cursor.ln }
   let window: HistoryWindow
   try {
-    window = await readWindow(pinned, cursor.older ? { before: cursor.idx, limit } : { from: cursor.idx, limit })
-  } catch {
+    window = await readWindow(pinned, cursor.older ? { before: pos, limit } : { from: pos, limit })
+  } catch (err) {
+    if (err instanceof Error && /shrank/.test(err.message)) throw sourceChanged("the pinned transcript shrank")
     throw new ApiError("history became unreadable — retry, or restart without the cursor", "HISTORY_UNREADABLE")
   }
-  if (cursor.idx > window.total) throw sourceChanged("the pinned transcript shrank")
-  return historyEnvelope(input, cursor.sid, window, cursor.older ? { before: cursor.idx } : { from: cursor.idx }, limit)
+  if (window.total !== undefined && cursor.idx > window.total) throw sourceChanged("the pinned transcript shrank")
+  return historyEnvelope(input, cursor.sid, window, !cursor.older, limit)
 }
 
 function historyEnvelope(
   input: ReadOutputInput,
   sessionId: string,
-  { messages, offset, total, limited: windowLimited }: HistoryWindow,
-  at: { readonly from: number } | { readonly before: number },
+  window: HistoryWindow,
+  forward: boolean,
   limit: number,
 ): ReadOutputEnvelope {
-  const local = "from" in at ? { from: at.from - offset } : { before: at.before - offset }
-  const result = buildHistoryPage(withConnectorSources(messages), local, limit)
-  const { page, limited } = result
-  const start = offset + result.start
-  const end = offset + result.end
+  const { messages, ids, lines, first, next, hasOlder, total, limited: windowLimited } = window
+  const result = buildHistoryPage(
+    withConnectorSources(messages),
+    forward ? { from: 0 } : { before: messages.length },
+    limit,
+  )
+  const { page, limited, start, end } = result
+  const at = (i: number) => (i < ids.length ? { idx: ids[i] as number, ln: lines[i] as number } : undefined)
   const base = { v: 1, task: input.taskId, src: "history", sid: sessionId, tab: input.tab } as const
+  const forwardAt = at(end) ?? { idx: next.id, ln: next.line }
   return {
     taskId: input.taskId,
     source: "history",
     history: {
       sessionId,
-      messages: page,
+      messages: page.map((message, i) => ({ ...(message as object), index: ids[start + i] })),
       returnedMessageCount: page.length,
-      totalMessages: total,
-      firstIndex: start,
+      ...(total === undefined ? {} : { totalMessages: total }),
+      firstIndex: ids[start] ?? next.id,
       limited: limited || !!windowLimited,
     },
-    cursor: encodeCursor({ ...base, idx: end }),
-    olderCursor: start > 0 ? encodeCursor({ ...base, idx: start, older: true }) : null,
+    cursor: encodeCursor({ ...base, ...forwardAt }),
+    olderCursor:
+      start > 0 || hasOlder
+        ? encodeCursor({ ...base, ...(at(start) ?? { idx: first.id, ln: first.line }), older: true })
+        : null,
     fallbackReason: null,
     warnings: [],
   }

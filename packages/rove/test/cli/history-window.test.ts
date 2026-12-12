@@ -1,0 +1,122 @@
+import { appendFile, mkdir, mkdtemp, truncate, writeFile } from "node:fs/promises"
+import { tmpdir } from "node:os"
+import path from "node:path"
+import { readTaskOutput } from "@sma1lboy/rove-api/cli/api/read-output.ts"
+import { claudeFold } from "@sma1lboy/rove-core/engine/claude-code-local/history-parse.ts"
+import { claudeHistoryReader } from "@sma1lboy/rove-core/engine/claude-code-local/history.ts"
+import { codexHistoryReader } from "@sma1lboy/rove-core/engine/codex-local/history.ts"
+import { readJsonlWindow } from "@sma1lboy/rove-core/engine/history-window.ts"
+import { afterEach, expect, it, vi } from "vitest"
+
+afterEach(() => vi.unstubAllEnvs())
+
+it.each(["claude", "codex"])(
+  "pages a %s transcript far past 100 MB across a skipped line and a live append",
+  async (vendor) => {
+    const root = await mkdtemp(path.join(tmpdir(), "rove-large-history-"))
+    const claude = vendor === "claude"
+    vi.stubEnv(claude ? "CLAUDE_CONFIG_DIR" : "CODEX_HOME", root)
+    const dir = path.join(root, claude ? "projects/example" : "sessions/2026/01/01")
+    await mkdir(dir, { recursive: true })
+    const sid = "0a5bc960-dca3-4d96-84e0-e3ec2e01d1a3"
+    const file = path.join(dir, claude ? `${sid}.jsonl` : `rollout-2026-01-01T00-00-00-${sid}.jsonl`)
+    const record = (n: number) => {
+      const timestamp = `2026-01-01T00:00:0${n}Z`
+      const message = { role: "assistant", content: `你好${n}` }
+      return JSON.stringify(
+        claude
+          ? { timestamp, message }
+          : { timestamp, type: "response_item", payload: { type: "message", ...message } },
+      )
+    }
+    await writeFile(file, `${record(1)}\n`)
+    await truncate(file, 101 * 1024 * 1024)
+    await appendFile(file, `\n${" ".repeat(256 * 1024 - 24)}${record(2)}\r\n${record(3)}`)
+    const reader = claude ? claudeHistoryReader : codexHistoryReader
+    const read = (cursor?: string | null) =>
+      readTaskOutput(
+        { taskId: "task", worktree: root, source: "auto", tab: "tab-1", limit: 2, cursor: cursor ?? undefined },
+        { history: reader, tabHistory: () => ({ reader, sessionId: sid }), peekTerminal: async () => null },
+      )
+    const text = (page: Awaited<ReturnType<typeof read>>) =>
+      (page.history?.messages as { blocks: { text: string }[] }[]).map((m) => m.blocks[0]?.text)
+    const index = (page: Awaited<ReturnType<typeof read>>) =>
+      (page.history?.messages as { index: number }[]).map((m) => m.index)
+    const latest = await read()
+    expect(text(latest)).toEqual(["你好2", "你好3"])
+    expect(latest.history?.totalMessages).toBeUndefined()
+    const older = await read(latest.olderCursor)
+    expect(text(older)).toEqual(["你好1"])
+    expect(older.olderCursor).toBeNull()
+    await appendFile(file, `\n${record(4)}\n`)
+    const newer = await read(latest.cursor)
+    expect(text(newer)).toEqual(["你好3", "你好4"])
+    expect(index(newer)[0]).toBe(index(latest)[1])
+    expect(index(older)[0]).toBeLessThan(index(latest)[0] as number)
+    expect(text(await read(newer.cursor))).toEqual([])
+    expect((await reader.readHistory(sid)).at(-1)?.blocks).toMatchObject([{ text: "你好4" }])
+  },
+)
+
+it("reads the latest page, an older page and an append without reading the file before them", async () => {
+  const root = await mkdtemp(path.join(tmpdir(), "rove-large-history-"))
+  const file = path.join(root, "t.jsonl")
+  const record = (n: number) =>
+    JSON.stringify({ timestamp: "2026-01-01T00:00:00Z", message: { role: "user", content: `m${n}` } })
+  await writeFile(file, `${record(0)}\n`)
+  await truncate(file, 1024 * 1024 * 1024)
+  await appendFile(file, `\n${Array.from({ length: 300 }, (_, i) => record(i + 1)).join("\n")}\n`)
+  const fold = claudeFold("s")
+  const texts = (w: { messages: readonly { blocks: readonly unknown[] }[] }) =>
+    w.messages.map((m) => (m.blocks[0] as { text: string }).text)
+  const latest = await readJsonlWindow(file, fold, { limit: 50 })
+  expect(texts(latest).slice(-2)).toEqual(["m299", "m300"])
+  expect(latest.hasOlder).toBe(true)
+  expect(latest.bytesRead).toBeLessThan(600 * 1024)
+  const cut = latest.messages.length - 50
+  const older = await readJsonlWindow(file, fold, {
+    limit: 50,
+    before: { id: latest.ids[cut] as number, line: latest.lines[cut] as number },
+  })
+  expect(texts(older).at(-1)).toBe(`m${300 - 50}`)
+  expect(older.bytesRead).toBeLessThan(600 * 1024)
+  await appendFile(file, `${record(301)}\n`)
+  const appended = await readJsonlWindow(file, fold, { limit: 50, from: latest.next })
+  expect(texts(appended)).toEqual(["m301"])
+  expect(appended.bytesRead).toBeLessThan(1024)
+})
+
+it.each(["claude", "codex"])("reads context usage from a %s transcript past the size cap", async (vendor) => {
+  const root = await mkdtemp(path.join(tmpdir(), "rove-large-usage-"))
+  const claude = vendor === "claude"
+  vi.stubEnv(claude ? "CLAUDE_CONFIG_DIR" : "CODEX_HOME", root)
+  const dir = path.join(root, claude ? "projects/example" : "sessions/2026/01/01")
+  await mkdir(dir, { recursive: true })
+  const sid = "6c1f1e3a-0d4b-4c38-9a51-2f7f0a0b9c11"
+  const file = path.join(dir, claude ? `${sid}.jsonl` : `rollout-2026-01-01T00-00-00-${sid}.jsonl`)
+  const record = (n: number) => {
+    const timestamp = `2026-01-01T00:00:0${n}Z`
+    return JSON.stringify(
+      claude
+        ? { timestamp, message: { role: "assistant", id: `m${n}`, usage: { input_tokens: n * 100, output_tokens: 1 } } }
+        : {
+            timestamp,
+            type: "event_msg",
+            payload: {
+              type: "token_count",
+              info: {
+                total_token_usage: { input_tokens: n * 1000, output_tokens: 1 },
+                last_token_usage: { input_tokens: n * 100, output_tokens: 1 },
+              },
+            },
+          },
+    )
+  }
+  await writeFile(file, `${record(1)}\n`)
+  await truncate(file, 101 * 1024 * 1024)
+  await appendFile(file, `\n${record(2)}\n`)
+  const reader = claude ? claudeHistoryReader : codexHistoryReader
+  expect(await reader.readUsageSnapshot?.(sid)).toMatchObject({ context_tokens: 200 })
+  await appendFile(file, `${record(3)}\n`)
+  expect(await reader.readUsageSnapshot?.(sid)).toMatchObject({ context_tokens: 300 })
+})

@@ -26,7 +26,7 @@ export interface ReadOutputEnvelope {
     readonly sessionId: string
     readonly messages: readonly unknown[]
     readonly returnedMessageCount: number
-    readonly totalMessages: number
+    readonly totalMessages?: number
     readonly firstIndex: number
     readonly limited: boolean
   }
@@ -49,6 +49,7 @@ type HistoryCursor = {
   src: "history"
   sid: string
   idx: number
+  ln?: number
   older?: true
   tab?: string
 }

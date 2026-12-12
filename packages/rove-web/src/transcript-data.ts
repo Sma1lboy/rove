@@ -46,6 +46,7 @@ export interface RawMessage {
   readonly timestamp?: string
   readonly blocks?: readonly RawBlock[]
   readonly via?: MessageVia
+  readonly index?: number
 }
 
 export type RawBlock = {
@@ -271,6 +272,7 @@ function parsePage(
   const ended: [string, string][] = []
   const thoughts: [number, { at: string; text: string }][] = []
   messages.forEach((message, offset) => {
+    const index = message.index ?? firstIndex + offset
     const role = roleOf(message.role)
     if (!role) return
     const texts: string[] = []
@@ -281,7 +283,7 @@ function parsePage(
       const tokensBefore = marker.tokensBefore
       const compaction = typeof tokensBefore === "number" ? { tokensBefore } : {}
       entries.push({
-        index: firstIndex + offset,
+        index,
         role: "system",
         at: message.timestamp ?? "",
         text: "",
@@ -294,10 +296,7 @@ function parsePage(
       b.type === "thinking" && b.text?.trim() ? [b.text.trim()] : [],
     )
     if (thought.length > 0)
-      thoughts.push([
-        firstIndex + offset,
-        { at: message.timestamp ?? "", text: thought.join("\n\n").slice(0, OUTPUT_CHARS) },
-      ])
+      thoughts.push([index, { at: message.timestamp ?? "", text: thought.join("\n\n").slice(0, OUTPUT_CHARS) }])
     for (const block of message.blocks ?? []) {
       if (block.type === "text" && block.text?.trim()) texts.push(block.text.trim())
       else if (block.type === "image" && block.path && block.callId) {
@@ -327,7 +326,7 @@ function parsePage(
     const via = role === "user" ? message.via : undefined
     if (via) {
       entries.push({
-        index: firstIndex + offset,
+        index,
         role,
         at: message.timestamp ?? "",
         text: via.text,
@@ -343,8 +342,8 @@ function parsePage(
     const said = role === "assistant" && tools.length > 0 && raw === BOT_QUIET ? "" : raw
     const notice = tools.length === 0 && role !== "assistant" ? parseNotice(said) : null
     const entry: Entry = notice
-      ? { index: firstIndex + offset, role: "system", at: message.timestamp ?? "", text: notice.summary, tools, notice }
-      : { index: firstIndex + offset, role, at: message.timestamp ?? "", text: said, tools }
+      ? { index, role: "system", at: message.timestamp ?? "", text: notice.summary, tools, notice }
+      : { index, role, at: message.timestamp ?? "", text: said, tools }
     entries.push(images.length > 0 ? { ...entry, images } : entry)
   })
   return { entries, failed, declined, outputs, toolImages, ended, thoughts }

@@ -4,12 +4,12 @@ import path from "node:path"
 import { isObject } from "@sma1lboy/rove-core/lib/is-object.ts"
 import type { EngineContextSnapshot, Message } from "@sma1lboy/rove-core/types/engine.ts"
 import { isJsonlLineWithinBound, readTextFileBounded } from "../file-bounds"
-import { type HistoryRange, fullHistory, largeHistory } from "../large-history.ts"
+import { type HistoryRange, fullHistory, readJsonlWindow } from "../history-window.ts"
 import type { EngineHistoryReader } from "../registry.ts"
 import { scanJsonlFromEnd } from "../transcript-tail.ts"
 import { vendorConfigHome } from "../vendor-home"
 import { probeContext, probedContext } from "./context-probe"
-import { lastContextTokens, parseJsonl, parseSessionRaw } from "./history-parse"
+import { claudeFold, lastContextTokens, parseSessionRaw } from "./history-parse"
 
 export { parseJsonl } from "./history-parse"
 
@@ -87,17 +87,20 @@ export async function latestTranscriptMtimeForWorktree(worktree: string): Promis
 }
 
 export async function readHistory(sessionId: string, deps: HistoryDeps = defaultDeps): Promise<readonly Message[]> {
-  return (await historyWindow(sessionId, deps)).messages
+  const found = await findSessionRaw(sessionId, deps)
+  if (!found) return []
+  if (!found.raw && deps === defaultDeps)
+    return (await readJsonlWindow(found.path, claudeFold(sessionId), { limit: 50 })).messages
+  return parseSessionRaw(found.path, found.raw, sessionId)
 }
 
-async function historyWindow(sessionId: string, deps: HistoryDeps, range?: HistoryRange) {
-  const found = await findSessionRaw(sessionId, deps)
-  if (!found) return fullHistory([])
-  if (!found.raw && deps === defaultDeps) {
-    const window = await largeHistory(found.path, sessionId, parseJsonl, range)
-    if (window) return window
+async function historyWindow(sessionId: string, deps: HistoryDeps, range: HistoryRange) {
+  if (deps === defaultDeps) {
+    const file = await findSessionPath(sessionId, deps)
+    return file ? readJsonlWindow(file, claudeFold(sessionId), range) : fullHistory([], range)
   }
-  return fullHistory(parseSessionRaw(found.path, found.raw, sessionId))
+  const found = await findSessionRaw(sessionId, deps)
+  return fullHistory(found ? parseSessionRaw(found.path, found.raw, sessionId) : [], range)
 }
 
 async function findSessionRaw(
