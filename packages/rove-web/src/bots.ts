@@ -1,4 +1,5 @@
 import type { GateRow, RowStatus, TaskRow, TaskRowPr } from "rove-bridge/protocol"
+import { t } from "./i18n/index.ts"
 import type { AppModel } from "./model.ts"
 import { createStore } from "./store.ts"
 import type { Entry } from "./transcript-data.ts"
@@ -178,6 +179,29 @@ export const botTab = (tabs: readonly { readonly id: string; readonly kind: stri
 export function botAction(kind: string | undefined, asks = 0): BotAction {
   if (asks > 0 || kind === "needs-input") return "waiting"
   return kind === "running" ? "working" : kind === "unseen" ? "done" : "idle"
+}
+
+export function botAttentionLabel(status: RowStatus | undefined): string {
+  switch (status?.reason) {
+    case "rate_limited":
+      return t(status.autoResumes ? "bots.autoResume" : "inbox.state.rateLimited")
+    case "dead":
+      return t("inbox.state.dead")
+    case "restored":
+      return t("inbox.state.restored")
+    case "delete_failed":
+      return t("bots.deleteFailed")
+    default:
+      return t("inbox.state.error")
+  }
+}
+
+export function botStatusLabel(task: TaskRow, action: BotAction, asks = 0, status = task.rowStatus): string {
+  if (asks) return t("bots.asks", { count: asks })
+  if (action === "working" || action === "waiting") return t(`bots.${action}`)
+  if (status?.kind === "busy") return t(status.reason === "deleting" ? "bots.deleting" : "bots.working")
+  if (status?.kind === "attention" || task.status === "error") return botAttentionLabel(status)
+  return t(`bots.${action}`)
 }
 
 export type BotLaptop = "mac" | "windows"
