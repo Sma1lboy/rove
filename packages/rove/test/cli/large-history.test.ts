@@ -1,9 +1,11 @@
-import { appendFile, mkdir, mkdtemp, truncate, writeFile } from "node:fs/promises"
+import { appendFile, mkdir, mkdtemp, open, truncate, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import path from "node:path"
 import { readTaskOutput } from "@sma1lboy/rove-api/cli/api/read-output.ts"
+import { parseJsonl } from "@sma1lboy/rove-core/engine/claude-code-local/history-parse.ts"
 import { claudeHistoryReader } from "@sma1lboy/rove-core/engine/claude-code-local/history.ts"
 import { codexHistoryReader } from "@sma1lboy/rove-core/engine/codex-local/history.ts"
+import { largeHistory } from "@sma1lboy/rove-core/engine/large-history.ts"
 import { afterEach, expect, it, vi } from "vitest"
 
 afterEach(() => vi.unstubAllEnvs())
@@ -49,4 +51,22 @@ it.each(["claude", "codex"])("pages a large %s transcript across a skipped line 
     messages: [{ blocks: [{ text: "你好4" }] }],
   })
   expect((await reader.readHistory(sid)).at(-1)?.blocks).toMatchObject([{ text: "你好4" }])
+})
+
+it("reads only the appended tail of a large transcript, not the whole file again", async () => {
+  const root = await mkdtemp(path.join(tmpdir(), "rove-large-history-"))
+  const file = path.join(root, "t.jsonl")
+  const record = (n: number) =>
+    JSON.stringify({ timestamp: `2026-01-01T00:00:0${n}Z`, message: { role: "user", content: `m${n}` } })
+  const first = `${record(1)}\n`
+  await writeFile(file, first)
+  await truncate(file, 101 * 1024 * 1024)
+  await appendFile(file, `\n${record(2)}\n`)
+  const read = () => largeHistory(file, "s", parseJsonl, { limit: 5 })
+  expect((await read())?.total).toBe(2)
+  const handle = await open(file, "r+")
+  await handle.write(" ".repeat(first.length - 1), 0)
+  await handle.close()
+  await appendFile(file, `${record(3)}\n`)
+  expect((await read())?.total).toBe(3)
 })

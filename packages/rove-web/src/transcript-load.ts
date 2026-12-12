@@ -139,24 +139,37 @@ function remember(key: string, state: TranscriptState): void {
 }
 
 const LAST_KEY = "rove.web.transcript"
+const KEPT_REPLIES = 6
 
 type TranscriptTarget = { taskId: string; tab?: string }
+type KeptReply = TranscriptTarget & { reply: ReadReply }
 
-function storedReply(target: TranscriptTarget): ReadReply | null {
+const sameTarget = (a: TranscriptTarget, b: TranscriptTarget) => a.taskId === b.taskId && a.tab === b.tab
+
+function keptReplies(): KeptReply[] {
   try {
-    const kept = JSON.parse(sessionStorage.getItem(LAST_KEY) ?? "null") as
-      | (TranscriptTarget & { reply: ReadReply })
-      | null
-    return kept?.taskId === target.taskId && kept.tab === target.tab ? kept.reply : null
+    const kept = JSON.parse(localStorage.getItem(LAST_KEY) ?? "[]") as KeptReply | KeptReply[]
+    return Array.isArray(kept) ? kept : [kept]
   } catch {
-    return null
+    return []
   }
 }
 
+function storedReply(target: TranscriptTarget): ReadReply | null {
+  return keptReplies().find((kept) => sameTarget(kept, target))?.reply ?? null
+}
+
 function keepReply(target: TranscriptTarget, reply: ReadReply | null): void {
+  const others = keptReplies().filter((kept) => !sameTarget(kept, target))
+  const next = reply ? [{ ...target, reply }, ...others].slice(0, KEPT_REPLIES) : others
+  for (const kept of [next, next.slice(0, 1)]) {
+    try {
+      localStorage.setItem(LAST_KEY, JSON.stringify(kept))
+      return
+    } catch {}
+  }
   try {
-    if (reply) sessionStorage.setItem(LAST_KEY, JSON.stringify({ ...target, reply }))
-    else if (storedReply(target)) sessionStorage.removeItem(LAST_KEY)
+    localStorage.removeItem(LAST_KEY)
   } catch {}
 }
 
@@ -218,7 +231,9 @@ export function useTranscript(model: AppModel, taskId: string, active = true, bo
   const [streaming, setStreaming] = useState(false)
   if (prior !== key) {
     setPrior(key)
-    setState(firstState(key, target))
+    const next = firstState(key, target)
+    const tabResolved = prior === taskId && next.kind === "loading" && state.kind !== "error"
+    setState(tabResolved ? state : next)
     setPaging(false)
     setStreaming(false)
   }

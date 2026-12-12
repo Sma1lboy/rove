@@ -19,7 +19,7 @@ export interface HistoryWindow {
 
 type Parse = (raw: string, sessionId: string) => readonly Message[]
 type Block = { start: number; end: number; first: number; count: number; hash: string }
-type Index = { stamp: string; blocks: Block[]; total: number }
+type Index = { stamp: string; file: string; size: number; blocks: Block[]; total: number }
 const indexes = new Map<string, Index>()
 const CHUNK = 256 * 1024
 const MAX_LINE_BYTES = MAX_JSONL_LINE_CHARS * 3
@@ -39,15 +39,18 @@ async function indexFile(
   file: FileHandle,
   size: number,
   stamp: string,
+  id: string,
   parse: Parse,
   sid: string,
   previous?: Index,
 ): Promise<Index> {
-  const blocks: Block[] = []
-  let total = 0
-  let start = 0
+  const assumedAppendOnly = previous?.file === id && size >= previous.size
+  const blocks: Block[] = assumedAppendOnly ? previous.blocks.slice(0, -1) : []
+  const last = blocks.at(-1)
+  let total = last ? last.first + last.count : 0
+  let start = assumedAppendOnly ? (previous.blocks.at(-1)?.start ?? 0) : 0
   let pending: Buffer[] = []
-  for (let pos = 0; pos < size; pos += CHUNK) {
+  for (let pos = start; pos < size; pos += CHUNK) {
     const bytes = await readBytes(file, pos, Math.min(CHUNK, size - pos))
     const next = pos + bytes.length
     let begin = 0
@@ -69,7 +72,7 @@ async function indexFile(
     }
     if (start < next) pending.push(bytes.subarray(start - pos))
   }
-  return { blocks, total, stamp }
+  return { blocks, total, stamp, file: id, size }
 
   function add(bytes: Buffer, start: number) {
     const hash = createHash("sha256").update(bytes).digest("hex")
@@ -94,10 +97,11 @@ export async function largeHistory(
   try {
     const info = await file.stat()
     if (!info.isFile() || info.size <= MAX_ENGINE_FILE_BYTES) return
-    const stamp = [info.dev, info.ino, info.size, info.ctimeMs, info.mtimeMs, sid].join(":")
+    const id = [info.dev, info.ino, sid].join(":")
+    const stamp = [id, info.size, info.ctimeMs, info.mtimeMs].join(":")
     let index = indexes.get(path)
     if (index?.stamp !== stamp) {
-      index = await indexFile(file, info.size, stamp, parse, sid, index)
+      index = await indexFile(file, info.size, stamp, id, parse, sid, index)
       indexes.set(path, index)
       const oldest = indexes.keys().next().value
       if (indexes.size > 8 && oldest !== undefined) indexes.delete(oldest)
