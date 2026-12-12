@@ -7,7 +7,7 @@ import {
   resolveTerminalTheme,
   terminalColorToCss,
 } from "@gespenst/core/headless"
-import { isBrowserReservedKey, unshiftedOf } from "../term-keys.ts"
+import { isBrowserReservedKey, macDeleteKey, unshiftedOf } from "../term-keys.ts"
 import type { TerminalLayout } from "./measure.ts"
 
 export interface DomParts {
@@ -186,6 +186,16 @@ export function keyInputOf(e: KeyboardEvent): KeyInput {
   }
 }
 
+function deleteInput(del: { readonly code: string; readonly key: string }): Omit<KeyInput, "action"> {
+  return {
+    code: del.code,
+    modifiers: KeyModifiers.control,
+    unshiftedCodepoint: del.key.charCodeAt(0),
+    consumedModifiers: 0,
+    composing: false,
+  }
+}
+
 function altGraphText(e: KeyboardEvent): string | undefined {
   if (e.key.length !== 1 || e.metaKey || (!e.altKey && !e.getModifierState("AltGraph"))) return undefined
   const base = /^Key[A-Z]$/.test(e.code)
@@ -317,13 +327,20 @@ export function bindTerminalDom(dom: DomParts, cb: DomCallbacks): () => void {
   })
   on(input, "keydown", (e) => {
     if (composing || e.isComposing || e.key === "Process" || e.keyCode === 229) return
-    if (isBrowserReservedKey(e)) return
-    cb.onKey(keyInputOf(e))
+    const del = macDeleteKey(e)
+    if (del) cb.onKey({ ...deleteInput(del), action: e.repeat ? "repeat" : "press" })
+    else if (isBrowserReservedKey(e)) return
+    else cb.onKey(keyInputOf(e))
     e.preventDefault()
   })
   on(input, "keyup", (e) => {
-    if (composing || e.isComposing || isBrowserReservedKey(e)) return
-    cb.onKey({ code: keyCodeOf(e), action: "release", modifiers: keyModifiers(e) })
+    const del = macDeleteKey(e)
+    if (composing || e.isComposing || (!del && isBrowserReservedKey(e))) return
+    cb.onKey(
+      del
+        ? { ...deleteInput(del), action: "release" }
+        : { code: keyCodeOf(e), action: "release", modifiers: keyModifiers(e) },
+    )
     e.preventDefault()
   })
 

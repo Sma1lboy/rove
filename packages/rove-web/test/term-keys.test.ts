@@ -6,6 +6,7 @@ import {
   isBrowserReservedKey,
   isShiftEnter,
   keyPages,
+  macDeleteKey,
 } from "../src/term-keys.ts"
 
 test("Shift+Enter is the engine's newline, but not as an IME commit or with another modifier", () => {
@@ -150,4 +151,18 @@ test("shell control keys, terminal chords, and bare modifiers still reach the te
     expect(isBrowserReservedKey(press, true)).toBe(false)
     expect(isBrowserReservedKey(press, false)).toBe(false)
   }
+})
+
+test("macOS ⌘⌫ and ⌃⌫ reach the terminal as ^U and ^W, like Ghostty, iTerm and Warp", () => {
+  const cmd = key({ key: "Backspace", code: "Backspace", metaKey: true })
+  const ctrl = key({ key: "Backspace", code: "Backspace", ctrlKey: true })
+  expect(macDeleteKey(cmd, true)).toEqual({ code: "KeyU", key: "u" })
+  expect(macDeleteKey(ctrl, true)).toEqual({ code: "KeyW", key: "w" })
+  expect(ctrlChord(macDeleteKey(cmd, true)!.key)).toBe("\x15")
+  expect(ctrlChord(macDeleteKey(ctrl, true)!.key)).toBe("\x17")
+  expect(macDeleteKey(cmd, false)).toBeNull()
+  expect(macDeleteKey(ctrl, false)).toBeNull()
+  expect(macDeleteKey(key({ key: "Backspace", code: "Backspace", altKey: true }), true)).toBeNull()
+  expect(macDeleteKey(key({ key: "Backspace", code: "Backspace" }), true)).toBeNull()
+  expect(macDeleteKey(key({ key: "Backspace", code: "Backspace", metaKey: true, shiftKey: true }), true)).toBeNull()
 })

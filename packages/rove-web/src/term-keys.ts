@@ -61,6 +61,15 @@ export type BrowserReservedKeyEvent = Pick<
   "key" | "code" | "ctrlKey" | "metaKey" | "altKey" | "shiftKey"
 >
 
+export function macDeleteKey(
+  e: BrowserReservedKeyEvent,
+  isMac = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform),
+): { readonly code: string; readonly key: string } | null {
+  if (!isMac || e.altKey || e.shiftKey || e.metaKey === e.ctrlKey) return null
+  if (e.key !== "Backspace" && e.code !== "Backspace") return null
+  return e.metaKey ? { code: "KeyU", key: "u" } : { code: "KeyW", key: "w" }
+}
+
 const MODIFIER_KEYS = new Set(["Meta", "Control", "Shift", "Alt", "AltGraph"])
 const CTRL_SHIFT_BROWSER_LETTERS = new Set(["R", "I", "J", "T", "N", "W", "Q", "V"])
 
