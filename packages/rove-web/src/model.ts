@@ -106,6 +106,7 @@ export class AppModel {
   private readonly edits = new Map<TasksEdit, boolean>()
   private pendingSelect: string | null = null
   private readonly opening = new Set<string>()
+  readonly preparing = createStore<string | null>(null)
   private selectIntent = 0
   private readonly provisioning = new Map<string, { intent: number; tabId: string | null }>()
   private viewingSent = NOTHING_SHOWN
@@ -185,10 +186,18 @@ export class AppModel {
     this.reportViewing()
   }
 
+  cancelPreparation(): void {
+    if (!this.preparing.get()) return
+    this.selectIntent++
+    this.preparing.set(null)
+  }
+
   select(taskId: string, tabId: string | null = null): void {
     this.onSelect()
     const intent = ++this.selectIntent
+    this.preparing.set(null)
     if (this.tasks.get()?.tasks.find((task) => task.id === taskId)?.noWorktree) {
+      this.preparing.set(taskId)
       if (this.provisioning.has(taskId)) this.provisioning.set(taskId, { intent, tabId })
       else void this.provisionThenSelect(taskId, { intent, tabId })
       return
@@ -235,6 +244,7 @@ export class AppModel {
     }
     const latest = this.provisioning.get(taskId) ?? request
     this.provisioning.delete(taskId)
+    if (latest.intent === this.selectIntent) this.preparing.set(null)
     if (!ok) return
     this.markProvisioned(taskId)
     const listed = this.tasks.get()?.tasks.some((task) => task.id === taskId) ?? false

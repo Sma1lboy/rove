@@ -37,6 +37,7 @@ const SCENES: readonly Scene[] = [
   { name: "panel-diff", steps: ["Alfred", "Diff"], phone: null },
   { name: "panel-browser", steps: ["Alfred", "Browser"], phone: null },
   { name: "engine-menu", steps: ["Alfred", "Claude · Engine default"], phone: null },
+  { name: "session-setup", steps: ["Prepare payment retries"] },
   { name: "session-terminal", steps: ["Add pagination to invoices"] },
   {
     name: "session-chat",

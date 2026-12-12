@@ -120,7 +120,10 @@ function Shell({ model }: { model: AppModel }) {
   useEffect(() => {
     model.onSelect = enterWorkspace
     const off = newSession.subscribe(() => {
-      if (newSession.get() !== null) enterWorkspace()
+      if (newSession.get() !== null) {
+        model.cancelPreparation()
+        enterWorkspace()
+      }
     })
     openNewSessionFromLink()
     return off

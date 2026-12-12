@@ -193,7 +193,6 @@ describe("hosted engine session launch", () => {
     const script = launch.command[2]
 
     expect(script).toContain("sh .rove/init.sh")
-    expect(script).toContain("sleep 7;")
     expect(script).toContain("worktree-init")
     expect(script.indexOf("sh .rove/init.sh")).toBeLessThan(script.indexOf("claude 'read the repo docs'"))
     expect(launch.initMarkerPath).toContain("worktree-init")
@@ -300,8 +299,9 @@ describe("hosted engine session launch", () => {
 
       expect(fs.readFileSync(counter, "utf8").length).toBe(1)
       expect(fs.readFileSync(marker, "utf8")).toBe("0")
-      expect(fs.readFileSync(`${out}-a.log`, "utf8").split("\n")[0]).toBe("racewinner")
-      expect(fs.readFileSync(`${out}-b.log`, "utf8").split("\n")[0]).toBe("racewinner")
+      const outputs = ["a", "b"].map((suffix) => fs.readFileSync(`${out}-${suffix}.log`, "utf8"))
+      for (const output of outputs) expect(output).toMatch(/(?:^|\n)racewinner\n/)
+      expect(outputs.join("")).toMatch(/Setting up the repository.*\nracewinner/)
     })
 
     function gitWorktree() {

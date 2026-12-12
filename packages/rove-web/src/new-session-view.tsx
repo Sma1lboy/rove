@@ -41,11 +41,13 @@ import {
   startUngrouped,
   toggleRepo,
 } from "./new-session.ts"
+import { PreparingWorktree, useSlowSetup } from "./preparing-worktree.tsx"
 import { usePromptField } from "./prompt-field.ts"
 import { lastReply, requestRemembered } from "./remembered.ts"
 import { retryCommandFrom, seededBases, seededRepos } from "./retry-seed.ts"
 import { offerArchiveOriginal } from "./retry.tsx"
 import { formatStartsAt } from "./schedule-start.ts"
+import { useReturnField } from "./soft-return.ts"
 import { useStore } from "./store.ts"
 import { rememberPreferredEngine, useEngineChoice } from "./task-dialogs.tsx"
 import { type NewSessionStart, newSession, startNewTask, startNewUngrouped, toast } from "./ui.ts"
@@ -101,6 +103,8 @@ export function NewSessionView({ model, seed }: { model: AppModel; seed: NewSess
     setPromptState(text)
   }
   const [pickedModel, setPickedModel] = useState("")
+  const [starting, setStarting] = useState(false)
+  const slow = useSlowSetup(starting ? "spawn" : null)
   const [busy, setBusy] = useState(false)
   const [progress, setProgress] = useState("")
   const [worktree, setWorktreeState] = useState(() => seed.worktree ?? localStorage.getItem(WORKTREE_KEY) !== "0")
@@ -112,7 +116,7 @@ export function NewSessionView({ model, seed }: { model: AppModel; seed: NewSess
   const lastTry = useRef<() => void>(() => {})
   const { attachments, attach, remove, ready, clear } = useAttachments(model, setError, ATTACHMENTS_KEY)
   const area = useRef<HTMLTextAreaElement>(null)
-  const grow = useGrow(prompt, area)
+  const grow = useReturnField(useGrow(prompt, area))
   const scroller = useKeyboardScroll(`${prompt.length}:${attachments.length}`)
   const voiceHosted = useVoiceHosted(model.client)
   const [listening, setListening] = useState(false)
@@ -253,6 +257,7 @@ export function NewSessionView({ model, seed }: { model: AppModel; seed: NewSess
         const commandFrom = retryCommandFrom(seed, engineId)
         const alone = list.length === 1 && clones.length === 0
         const place = at_.auto && !at && alone && picks.ids.length <= 1 && attachments.length === 0 && !commandFrom
+        if (!at && !clones.length) setStarting(true)
         const res = await model.client.request<SpawnReply>("task.spawn", {
           ...spawnArgs({
             repos: picked,
@@ -290,6 +295,7 @@ export function NewSessionView({ model, seed }: { model: AppModel; seed: NewSess
         openCompare(round)
       } else setError(startError(err))
     } finally {
+      setStarting(false)
       setBusy(false)
       setProgress("")
     }
@@ -313,6 +319,7 @@ export function NewSessionView({ model, seed }: { model: AppModel; seed: NewSess
     setUngrouped(false)
   }
 
+  if (slow) return <PreparingWorktree title={prompt} />
   return (
     <div ref={scroller} className={C.NEW_SESSION}>
       <div className={C.HERO}>

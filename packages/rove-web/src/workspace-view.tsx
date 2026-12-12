@@ -15,6 +15,7 @@ import { PagesHost } from "./pages-host.tsx"
 import { type NarrowView, narrowView, openNarrowView } from "./panel-layout.ts"
 import type { PanelKind } from "./panel-model.ts"
 import { showPanel } from "./panel-state.ts"
+import { PreparingWorktree, useSlowSetup } from "./preparing-worktree.tsx"
 import { NarrowBackBar, VIEWS, showNarrowView } from "./rail-chrome.tsx"
 import { composerKey } from "./retry-seed.ts"
 import { useChatReadable } from "./screen-chat.ts"
@@ -65,6 +66,7 @@ export function Workspace({ model, narrow }: { model: AppModel; narrow: boolean 
   const settingsOn = settingsOpen !== null && !narrow
   const taskInk = useTaskColor(task?.id)
   const composing = useStore(newSession)
+  const preparing = useSlowSetup(useStore(model.preparing))
   const launching = useStore(launchFocus)
   const pack = useActiveThemePackage()
   const mode = useMode()
@@ -130,6 +132,14 @@ export function Workspace({ model, narrow }: { model: AppModel; narrow: boolean 
       <main key="launch" data-tp-region="workspace" className={`${WORKSPACE} ${WORKSPACE_FRAME}`}>
         {narrow && <PhoneSlot slot="phone.sessionHeader" fallback={<NarrowBackBar client={model.client} />} />}
         <LaunchView model={model} id={launching} />
+      </main>
+    )
+  }
+  if (preparing) {
+    return (
+      <main key="preparing" data-tp-region="workspace" className={`${WORKSPACE} ${WORKSPACE_FRAME}`}>
+        {narrow && <PhoneSlot slot="phone.sessionHeader" fallback={<NarrowBackBar client={model.client} />} />}
+        <PreparingWorktree title={selectedRow(payload, preparing)?.title} />
       </main>
     )
   }

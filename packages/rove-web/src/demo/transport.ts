@@ -16,7 +16,19 @@ const also = (key: string, field: string, more: Json[]): void => {
 }
 if (new URLSearchParams(globalThis.location?.search).has("bots")) {
   const extra = bots as unknown as { tasks: Json[]; gates: Json[]; routines: Json[]; tabs: Obj; ops: Obj }
-  also("tasks.subscribe", "tasks", extra.tasks)
+  also("tasks.subscribe", "tasks", [
+    ...extra.tasks,
+    {
+      id: "T-SETUP",
+      kind: "task",
+      status: "backlog",
+      repo: "/work/payments-api",
+      label: "Prepare payment retries",
+      title: "Prepare payment retries",
+      noWorktree: true,
+      branch: "fix/payment-retries",
+    },
+  ])
   also("tasks.subscribe", "gates", extra.gates)
   also("routine.list", "automations", extra.routines)
   if (isObj(ops["task.tabs"])) ops["task.tabs"] = { ...ops["task.tabs"], ...extra.tabs }
@@ -87,7 +99,8 @@ class DemoSocket {
 
   send(data: string): void {
     const { id, op, args } = JSON.parse(data) as { id: number; op: string; args?: Obj }
-    setTimeout(() => this.onmessage?.({ data: JSON.stringify({ id, ok: true, result: answer(op, args) }) }))
+    const delay = op === "task.ensureWorktree" && args?.taskId === "T-SETUP" ? 5000 : 0
+    setTimeout(() => this.onmessage?.({ data: JSON.stringify({ id, ok: true, result: answer(op, args) }) }), delay)
   }
 
   close(): void {
