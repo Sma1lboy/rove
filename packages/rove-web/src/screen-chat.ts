@@ -16,6 +16,7 @@ import { type TermHandle, engineTabId, streamKey } from "./term-contract.ts"
 import { liveHandle } from "./term-pool.ts"
 import type { Entry, ToolLine } from "./transcript-data.ts"
 
+export const CODEX_SHOW = { output: true, edits: true }
 const READ_MS = 80
 const BUSY_MS = 1500
 const FIND_MS = 500
@@ -137,10 +138,12 @@ export function noteDetails(
 export function liveTail(
   entries: readonly Entry[],
   blocks: readonly ScreenBlock[],
+  appendOnly = false,
 ): { from: number | null; blocks: readonly ScreenBlock[] } {
   const whole = (block: ScreenBlock) => block.kind === "user" || (block.kind === "text" && !block.partial)
   for (const [i, block] of blocks.entries()) {
     const same = whole(block) ? entryOf(entries, block) : undefined
+    if (appendOnly && same) return { from: null, blocks: [] }
     if (same) return { from: same.index, blocks: blocks.slice(i) }
   }
   const start = blocks.findIndex(whole)

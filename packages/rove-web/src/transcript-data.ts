@@ -82,6 +82,7 @@ export interface Entry {
   readonly files?: readonly string[]
   readonly notice?: Notice
   readonly via?: MessageVia
+  readonly interrupted?: true
   readonly compaction?: { readonly tokensBefore?: number }
 }
 
@@ -275,16 +276,17 @@ function parsePage(
     const texts: string[] = []
     const tools: ToolLine[] = []
     const images: string[] = []
-    const compaction = message.blocks?.find((b) => b.type === "compaction")
-    if (compaction) {
-      const tokensBefore = compaction.tokensBefore
+    const marker = message.blocks?.find((b) => b.type === "compaction" || b.type === "interrupted")
+    if (marker) {
+      const tokensBefore = marker.tokensBefore
+      const compaction = typeof tokensBefore === "number" ? { tokensBefore } : {}
       entries.push({
         index: firstIndex + offset,
         role: "system",
         at: message.timestamp ?? "",
         text: "",
-        tools: [],
-        compaction: typeof tokensBefore === "number" ? { tokensBefore } : {},
+        tools,
+        ...(marker.type === "interrupted" ? { interrupted: true } : { compaction }),
       })
       return
     }

@@ -14,6 +14,7 @@ export type ContentBlock =
       readonly declined?: boolean
     }
   | { readonly type: "thinking"; readonly text: string }
+  | { readonly type: "interrupted" }
   | { readonly type: "compaction"; readonly tokensBefore?: number }
   | { readonly type: "image"; readonly path: string; readonly callId?: string }
   | { readonly type: "image"; readonly mediaType: string; readonly data: string; readonly callId?: string }

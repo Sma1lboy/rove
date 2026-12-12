@@ -9,7 +9,7 @@ import { ReplyMarkdown, typedFrom } from "./decode-text.tsx"
 import { t, useLocale } from "./i18n/index.ts"
 import type { AppModel } from "./model.ts"
 import { flies } from "./outbox.tsx"
-import { useEngineTab } from "./screen-chat.ts"
+import { CODEX_SHOW, useEngineTab } from "./screen-chat.ts"
 import { useStore } from "./store.ts"
 import { appendAndFocus, draftKey } from "./term-drafts.ts"
 import { askedAnswers } from "./tool-results.ts"
@@ -114,7 +114,7 @@ function EntryView(props: {
   const other = entry.via && !entry.via.owner
   if (entry.compaction) return <CompactionRow entry={entry} flash={props.flash} when={timeOf(entry.at)} />
   if (entry.notice) return <NoticeRow entry={entry} flash={props.flash} when={timeOf(entry.at)} />
-  if (entry.role === "user" && INTERRUPTED.test(entry.text))
+  if (entry.interrupted || (entry.role === "user" && INTERRUPTED.test(entry.text)))
     return (
       <p className={s.CHAT_INTERRUPTED} data-index={entry.index} data-tp-part="interrupted">
         {t("transcript.interrupted")}
@@ -219,7 +219,7 @@ export function TranscriptView({
   model,
   task,
   active,
-  show = PLAIN,
+  show = task.engine?.protocol === "codex" ? CODEX_SHOW : PLAIN,
   footer,
 }: {
   model: AppModel
