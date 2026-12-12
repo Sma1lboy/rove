@@ -1,11 +1,12 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test"
 import { BridgeClient } from "../src/bridge.ts"
+import { PART_BYTES, storeAttachment } from "../src/kanban-attach.ts"
 
 class FakeSocket {
   static readonly OPEN = 1
   static all: FakeSocket[] = []
   readyState = 0
-  sent: { id: number; op: string }[] = []
+  sent: { id: number; op: string; args?: unknown }[] = []
   onopen: (() => void) | null = null
   onclose: (() => void) | null = null
   onmessage: ((ev: { data: string }) => void) | null = null
@@ -210,4 +211,65 @@ describe("task creation while disconnected", () => {
     ws.onmessage?.({ data: JSON.stringify({ id: spawn?.id, ok: true, result: { taskIds: ["a"] } }) })
     expect(await made).toEqual({ taskIds: ["a"] })
   })
+})
+
+describe("a phone coming back while an upload is still going out", () => {
+  test("keeps the socket while the probe waits behind the upload", async () => {
+    const client = await connected()
+    const part = client.request("attachment.part", { data: "x".repeat(1_400_000) })
+    wake()
+    advance(10_000)
+    expect(client.conn.get().state).toBe("open")
+    FakeSocket.all[0].answerHello()
+    const sent = FakeSocket.all[0].sent.find((s) => s.op === "attachment.part")
+    FakeSocket.all[0].onmessage?.({ data: JSON.stringify({ id: sent?.id, ok: true, result: { upload: "u" } }) })
+    expect(await part).toEqual({ upload: "u" })
+  })
+
+  test("still drops a dead socket once the upload had time to go out", async () => {
+    const client = await connected()
+    client.request("attachment.part", { data: "x".repeat(320_000) }).catch(() => {})
+    wake()
+    advance(4000 + 10_100)
+    expect(client.conn.get().state).toBe("retrying")
+  })
+})
+
+test("a message sent while reconnecting goes out once the socket is back", async () => {
+  const client = await connected()
+  dropAndWaitForRetry()
+  const sent = client.request("tab.send", { taskId: "t", prompt: "hi" })
+  const ws = FakeSocket.all.at(-1) as FakeSocket
+  ws.open()
+  ws.answerHello()
+  await Promise.resolve()
+  const req = ws.sent.find((s) => s.op === "tab.send")
+  expect(req).toBeDefined()
+  ws.onmessage?.({ data: JSON.stringify({ id: req?.id, ok: true, result: { delivered: true } }) })
+  expect(await sent).toEqual({ delivered: true })
+})
+
+test("a picture whose upload was cut off by a dropped socket finishes after the reconnect", async () => {
+  const client = await connected()
+  const stored = storeAttachment(client, new File([new Uint8Array(PART_BYTES + 10)], "shot.png", { type: "image/png" }))
+  const tick = () => new Promise((r) => setTimeout(r, 0))
+  const part = async (ws: FakeSocket) => {
+    for (;;) {
+      const req = ws.sent.find((s) => s.op === "attachment.part")
+      if (req) return req as { id: number; args: { upload?: string; offset: number } }
+      await tick()
+    }
+  }
+  const first = await part(FakeSocket.all[0])
+  FakeSocket.all[0].sent = []
+  FakeSocket.all[0].onmessage?.({ data: JSON.stringify({ id: first.id, ok: true, result: { upload: "u" } }) })
+  await part(FakeSocket.all[0])
+  dropAndWaitForRetry()
+  const ws = FakeSocket.all.at(-1) as FakeSocket
+  ws.open()
+  ws.answerHello()
+  const again = await part(ws)
+  expect(again.args).toMatchObject({ upload: "u", offset: PART_BYTES })
+  ws.onmessage?.({ data: JSON.stringify({ id: again.id, ok: true, result: { path: "/a/shot.png", kind: "image" } }) })
+  expect(await stored).toEqual({ path: "/a/shot.png", kind: "image" })
 })

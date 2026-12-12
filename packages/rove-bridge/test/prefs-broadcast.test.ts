@@ -23,3 +23,20 @@ describe("prefs.set broadcast", () => {
     expect(sender.pushes.filter((p) => p.event === "prefs")).toEqual([])
   })
 })
+
+test("a broadcast to a remote socket is compressed like every other frame it gets", () => {
+  const sockets = new CredentialSockets()
+  const sent: [string, boolean | undefined][] = []
+  const socket = (local: boolean) => ({
+    data: { credential: "c", peer: { local } },
+    close() {},
+    send: (frame: string, compress?: boolean) => sent.push([local ? "local" : "remote", compress]),
+  })
+  sockets.add(socket(false))
+  sockets.add(socket(true))
+  sockets.broadcast("{}")
+  expect(sent).toEqual([
+    ["remote", true],
+    ["local", false],
+  ])
+})
