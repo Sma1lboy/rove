@@ -11,7 +11,8 @@ import type { Message } from "@sma1lboy/rove-core/types/engine.ts"
 import type { VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
 import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/protocol"
 
-export type SearchableTask = Pick<SerializedTask, "id" | "title" | "repo" | "worktreePath" | "vendor" | "origin">
+export type SearchableTask = import("./task-transcript.ts").TranscriptOrigin &
+  Pick<SerializedTask, "id" | "title" | "repo" | "worktreePath" | "vendor" | "origin">
 
 export const PER_SESSION = 3
 const SNIPPET_RADIUS = 60
@@ -115,8 +116,17 @@ async function candidatesOf(
       continue
     }
     const worktree = task.worktreePath
+    const reader = protocolEntry(vendor).history
+    if (worktree && reader.matchSession) {
+      const sessionId = await reader.matchSession(worktree, task)
+      if (sessionId && !claimed.has(sessionId)) {
+        claimed.add(sessionId)
+        pinned.push({ task, reader, sessionId, path: null, mtimeMs: 0 })
+      }
+      continue
+    }
     if (worktree && (sharedDirs.get(worktree) ?? 0) === 1) {
-      unpinned.push({ task, reader: protocolEntry(vendor).history, worktree })
+      unpinned.push({ task, reader, worktree })
     }
   }
   const listed = await Promise.all(

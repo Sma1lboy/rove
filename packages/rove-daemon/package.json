@@ -60,6 +60,7 @@
     "./daemon/automation-precheck": "./src/daemon/automation-precheck.ts",
     "./daemon/cron": "./src/daemon/cron.ts",
     "./daemon/auto-title-poller": "./src/daemon/auto-title-poller.ts",
+    "./daemon/launch-session-recorder": "./src/daemon/launch-session-recorder.ts",
     "./daemon/engine-title-sync": "./src/daemon/engine-title-sync.ts",
     "./daemon/client-writer": "./src/daemon/client-writer.ts",
     "./daemon/crash-log": "./src/daemon/crash-log.ts",

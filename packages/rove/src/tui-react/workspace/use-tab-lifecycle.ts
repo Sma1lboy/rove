@@ -1,7 +1,8 @@
 import { discoverSessionId, engineSessionExists } from "@/engine/session-discovery"
 import { deriveTitleFromSessionId } from "@/monitor/auto-title"
 import { protocolSpec } from "@sma1lboy/rove-core/engine/engine-presets.ts"
-import { engineSessionIdFromTitle } from "@sma1lboy/rove-core/engine/registry.ts"
+import { engineSessionIdFromTitle, protocolEntry } from "@sma1lboy/rove-core/engine/registry.ts"
+import type { TranscriptOrigin } from "@sma1lboy/rove-core/engine/task-transcript.ts"
 import {
   type EngineTab,
   type TabsState,
@@ -20,7 +21,9 @@ function claimedIds(io: TabLifecycleIO): Set<string> {
 
 export interface TabLifecycleIO {
   readonly stateRef: { readonly current: TabsState }
-  readonly propsRef: { readonly current: { readonly vendor: VendorId; readonly worktree: string } }
+  readonly propsRef: {
+    readonly current: { readonly vendor: VendorId; readonly worktree: string; readonly origin?: TranscriptOrigin }
+  }
   readonly update: (next: TabsState) => void
 }
 
@@ -39,14 +42,15 @@ export function useTabHydration(rehydrated: boolean, io: TabLifecycleIO): boolea
         for (const tab of engines) {
           const vendor = vendorOfTab(tab)
           if (tab.sessionId) {
+            if (protocolEntry(vendor).history.matchSession && tab.spawned) continue
             const exists = await engineSessionExists(vendor, worktree, tab.sessionId)
             if (cancelled) return
             io.update(setTabSpawned(io.stateRef.current, tab.id, exists))
             if (exists || protocolSpec(vendor).sessionIdentity?.pinFlag) continue
           }
-          const found = await discoverSessionId(vendor, worktree, claimedIds(io))
+          const found = await discoverSessionId(vendor, worktree, claimedIds(io), io.propsRef.current.origin, tab.id)
           if (cancelled) return
-          if (!found) continue
+          if (!found || io.stateRef.current.tabs.find((t) => t.id === tab.id) !== tab) continue
           io.update(setTabSpawned(setTabSessionId(io.stateRef.current, tab.id, found), tab.id, true))
         }
       } finally {
@@ -82,9 +86,15 @@ export function useTabNaming(io: TabLifecycleIO): void {
       void (async () => {
         try {
           for (const tab of undiscovered) {
-            const found = await discoverSessionId(vendorOf(tab), io.propsRef.current.worktree, claimedIds(io))
+            const found = await discoverSessionId(
+              vendorOf(tab),
+              io.propsRef.current.worktree,
+              claimedIds(io),
+              io.propsRef.current.origin,
+              tab.id,
+            )
             if (cancelled) return
-            if (!found) continue
+            if (!found || io.stateRef.current.tabs.find((t) => t.id === tab.id) !== tab) continue
             io.update(setTabSpawned(setTabSessionId(io.stateRef.current, tab.id, found), tab.id, true))
           }
           for (const tab of candidates) {

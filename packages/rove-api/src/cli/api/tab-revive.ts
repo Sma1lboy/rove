@@ -4,6 +4,8 @@ import type { HostedSessionRpc } from "@sma1lboy/rove-core/engine/hosted-session
 import { protocolEntry } from "@sma1lboy/rove-core/engine/registry.ts"
 import { pickUnclaimedSessionId } from "@sma1lboy/rove-core/engine/session-identity.ts"
 import { RemoteEngineLaunchError, buildEngineSessionLaunch } from "@sma1lboy/rove-core/engine/session-launch.ts"
+import { taskSessionId } from "@sma1lboy/rove-core/engine/task-transcript.ts"
+import type { TranscriptOrigin } from "@sma1lboy/rove-core/engine/task-transcript.ts"
 import { trustEngineWorktree } from "@sma1lboy/rove-core/engine/trust-worktree.ts"
 import { persistedMaxLiveEngines } from "@sma1lboy/rove-core/state/engine-limit.ts"
 import { type GatewayEndpointEnv, fetchHeadlessGatewayEnv } from "@sma1lboy/rove-core/state/provider-gateway.ts"
@@ -71,6 +73,12 @@ async function withDiscoveredSession(
   const identity = protocolSpec(vendor).sessionIdentity
   if (row.sessionId || !identity?.resumeArgv || identity.pinFlag) return row
   try {
+    const reader = protocolEntry(vendor).history
+    if (reader.matchSession) {
+      const { task } = await client.request<{ task: TranscriptOrigin }>("task.get", { taskId: target.id })
+      const sessionId = await taskSessionId(reader, worktree, task, row.id)
+      return sessionId ? { ...row, sessionId, spawned: true } : row
+    }
     const { tasks } = await client.request<{ tasks: { id: string; worktreePath?: string }[] }>("task.list", {})
     if (tasks.some((task) => task.id !== target.id && task.worktreePath === worktree)) return row
     const tabs = (await readDaemonTabs(client, target.id))?.tabs ?? []

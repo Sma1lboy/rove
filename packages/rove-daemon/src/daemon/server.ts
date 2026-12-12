@@ -27,6 +27,7 @@ import {
 } from "./handlers.ts"
 import { acquireHomeClaim } from "./home-owner.ts"
 import { writeTextAtomic } from "./json-file.ts"
+import { launchSessionRecorder } from "./launch-session-recorder.ts"
 import { stopDaemonProcess } from "./lifecycle.ts"
 import { DaemonLifetime, FIRST_GUI_GRACE_MS, resolveIdleGraceMs } from "./lifetime.ts"
 import { LineReceiver } from "./line-receiver.ts"
@@ -280,12 +281,21 @@ async function startOwnedServer(
 
   const ownerOf: PtyOwnerResolver = (taskId, tabId, at) => stores.aliases.ownerOf(taskId, tabId, at)
   const tabsOf = (taskId: string) => stores.tabs.get(taskId).state
+  const recordLaunch = launchSessionRecorder(orch, runtime, stores.tabs)
   const stopCollectors = startDaemonCollectors(
     orch,
     runtime,
     bus,
     (channel) => lifetime.hasSubscribersFor(channel),
-    { ...options, ownerOf, tabsOf, onLiveEngine: rowStatus.setEngine.bind(rowStatus) },
+    {
+      ...options,
+      ownerOf,
+      tabsOf,
+      onLiveEngine(taskId, tabId, vendor) {
+        rowStatus.setEngine(taskId, tabId, vendor)
+        if (vendor) recordLaunch(taskId, tabId, vendor)
+      },
+    },
     quotaUsage,
     {
       store: automations,

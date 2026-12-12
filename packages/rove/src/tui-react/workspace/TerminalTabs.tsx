@@ -8,6 +8,7 @@ import type { SectionId } from "@sma1lboy/rove-client/settings/model.ts"
 import { terminalTabsKey } from "@sma1lboy/rove-client/tabs/terminal-tabs-persist.ts"
 import { repoEnv } from "@sma1lboy/rove-core/engine/multi-repo-launch.ts"
 import { getCapabilities } from "@sma1lboy/rove-core/engine/registry.ts"
+import type { TranscriptOrigin } from "@sma1lboy/rove-core/engine/task-transcript.ts"
 import { linkedWorktree } from "@sma1lboy/rove-core/machines/remote-workspace.ts"
 import {
   ARCHIVE_ON_LAST_TAB_CLOSE_KEY,
@@ -89,6 +90,7 @@ export interface TerminalTabsProps {
   onQuickFork?: (repo: string, result: QuickTaskResult, source?: QuickForkSource) => void
   initialPrompt?: string
   hookTabStates?: ReadonlyMap<string, HookTabState>
+  origin?: TranscriptOrigin
   taskTitle?: string
   taskDispatched?: boolean
   onTabVisited?: (tabId: string) => void
@@ -272,6 +274,7 @@ export function TerminalTabs(props: TerminalTabsProps): ReactNode {
     active,
     vendor: props.vendor,
     taskId: props.taskId,
+    origin: props.origin,
     taskTitle: props.taskTitle,
     worktree: props.worktree,
     liveTitles,
@@ -333,6 +336,7 @@ export function TerminalTabs(props: TerminalTabsProps): ReactNode {
   }))
 
   const tabMenu = useTabStripMenu({
+    origin: props.origin,
     taskId: props.taskId,
     vendor: props.vendor,
     worktree: props.worktree,

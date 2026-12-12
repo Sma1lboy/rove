@@ -2,13 +2,15 @@ import { unlink } from "node:fs/promises"
 import { isObject } from "@sma1lboy/rove-core/lib/is-object.ts"
 import type { EngineHistory, Message } from "@sma1lboy/rove-core/types/engine.ts"
 import { isJsonlLineWithinBound } from "../file-bounds"
-import { parseRolloutRaw } from "./history-parse"
+import { START_WINDOW_MS, matchFirstInput, transcriptPrefix } from "../task-transcript.ts"
+import { parseJsonl, parseRolloutRaw } from "./history-parse"
 import {
   type HistoryDeps,
   defaultHistoryDeps,
   findLatestRolloutForWorktree,
   findRolloutFile,
   listSessionIdsForWorktree,
+  worktreeRollouts,
 } from "./session-files"
 
 export { deriveCodexUsageMetrics, parseJsonl } from "./history-parse"
@@ -92,6 +94,26 @@ export async function readSessionModel(
 }
 
 export const codexHistoryReader: EngineHistoryReader = {
+  async matchSession(worktree, origin) {
+    if (!origin.prompt?.trim() || !origin.createdAt) return null
+    const files = await worktreeRollouts(worktree)
+    const start = Date.parse(origin.createdAt ?? "")
+    const paths = new Map(
+      files
+        .filter((f) => !Number.isFinite(f.startedMs) || Math.abs(f.startedMs - start) <= START_WINDOW_MS)
+        .map((file) => [file.sessionId, file.path]),
+    )
+    return matchFirstInput(origin, [...paths.keys()], async (id) => {
+      const path = paths.get(id)
+      if (!path) return
+      const input = parseJsonl(await transcriptPrefix(path), id).find((m) => m.role === "user")
+      if (input)
+        return {
+          text: input.blocks.flatMap((b) => (b.type === "text" ? [b.text] : [])).join("\n"),
+          timestamp: input.timestamp,
+        }
+    })
+  },
   listSessionIdsForWorktree: (worktree) => listSessionIdsForWorktree(worktree),
   readHistory: (sessionId) => readHistory(sessionId),
   readUsageSnapshot: async (sessionId) => (await readHistoryWithMetrics(sessionId)).usageMetrics,

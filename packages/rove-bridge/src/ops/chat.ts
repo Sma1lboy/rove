@@ -34,6 +34,8 @@ import {
 } from "@sma1lboy/rove-core/engine/headless/live.ts"
 import { headlessEngineIds, protocolEntry, supportsStructuredHistory } from "@sma1lboy/rove-core/engine/registry.ts"
 import { slashCommands } from "@sma1lboy/rove-core/engine/slash-commands.ts"
+import { taskSessionId } from "@sma1lboy/rove-core/engine/task-transcript.ts"
+import type { TranscriptOrigin } from "@sma1lboy/rove-core/engine/task-transcript.ts"
 import { isRemoteWorkspace } from "@sma1lboy/rove-core/machines/remote-workspace.ts"
 import { ROVE_PRODUCT_NAME } from "@sma1lboy/rove-core/product.ts"
 import { readTabsSnapshot } from "@sma1lboy/rove-core/tabs/tab-snapshot.ts"
@@ -61,12 +63,18 @@ async function stopped(pid: number): Promise<void> {
 
 export const chatDeps = {
   claude: (): Promise<string> => findClaudeBinary(),
-  historyModel: async (engine: string, worktree: string, pinnedSessionId?: string): Promise<string | null> => {
+  historyModel: async (
+    engine: string,
+    worktree: string,
+    pinnedSessionId?: string,
+    origin?: TranscriptOrigin,
+    tabId?: string,
+  ): Promise<string | null> => {
     const protocol = sessionProtocol(engine as VendorId)
     if (!supportsStructuredHistory(protocol)) return null
     const reader = protocolEntry(engine as VendorId).history
     if (!reader.readSessionModel) return null
-    const sid = pinnedSessionId ?? (await reader.listSessionIdsForWorktree(worktree).catch(() => [])).at(-1)
+    const sid = pinnedSessionId ?? (await taskSessionId(reader, worktree, origin, tabId))
     if (!sid) return null
     return reader.readSessionModel(sid, worktree).catch(() => null)
   },
@@ -147,7 +155,9 @@ export const chatOps: OpTable = {
       const worktree = task?.worktreePath
       if (engine && worktree && !api.machineOf?.(id) && !isRemoteWorkspace(worktree)) {
         const pinned = tabRow?.kind === "engine" ? (tabRow.sessionId ?? undefined) : undefined
-        const observed = await chatDeps.historyModel(engine, worktree, pinned).catch(() => null)
+        const observed = await chatDeps
+          .historyModel(engine, worktree, pinned, task ?? undefined, tabRow?.id ?? tab)
+          .catch(() => null)
         if (observed) return { engine, model: observed, source: "history", models }
       }
       return { engine, model: null, source: "default", models }

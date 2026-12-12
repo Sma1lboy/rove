@@ -3,6 +3,7 @@ import { withConnectorSources } from "@sma1lboy/rove-core/connectors/inbound-log
 import { sessionProtocol } from "@sma1lboy/rove-core/engine/engine-presets.ts"
 import { structuredHistoryReader } from "@sma1lboy/rove-core/engine/history-loaders.ts"
 import type { EngineHistoryReader } from "@sma1lboy/rove-core/engine/registry.ts"
+import { taskSessionId } from "@sma1lboy/rove-core/engine/task-transcript.ts"
 import { readTabsSnapshot, taskEngineArgv } from "@sma1lboy/rove-core/tabs/tab-snapshot.ts"
 import type { Message } from "@sma1lboy/rove-core/types/engine.ts"
 import type { VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
@@ -132,7 +133,7 @@ async function resolveHistory(
   deps: ReadOutputDeps,
 ): Promise<PinnedHistory | FallbackReason | null> {
   if (input.tab) return deps.tabHistory(input.tab)
-  if (input.sharesWorkspace) return deps.ownHistory?.() ?? "history_missing"
+  if (input.sharesWorkspace || deps.history?.matchSession) return deps.ownHistory?.() ?? "history_missing"
   if (!deps.history) return "engine_unsupported"
   if (!input.worktree) return "history_missing"
   let ids: readonly string[]
@@ -275,11 +276,16 @@ async function continueTerminal(
 async function snapshotTabHistory(task: SerializedTask, tabId: string | undefined): Promise<TabHistory> {
   const tabs = readTabsSnapshot(task.id)?.tabs ?? []
   const tab = tabId ? tabs.find((t) => t.id === tabId) : canonicalEngineTab(tabs)
-  if (!tab || tab.kind !== "engine") return null
-  const vendor = tab.vendor ?? (task.vendor as VendorId | undefined)
+  if ((tabId && !tab) || (tab && tab.kind !== "engine")) return null
+  const vendor = tab?.vendor ?? (task.vendor as VendorId | undefined)
   const reader = vendor ? await structuredHistoryReader(sessionProtocol(vendor)) : null
   if (!reader) return "engine_unsupported"
-  return tab.sessionId ? { reader, sessionId: tab.sessionId } : "history_missing"
+  const sessionId =
+    tab?.sessionId ??
+    (reader.matchSession && task.worktreePath
+      ? await taskSessionId(reader, task.worktreePath, task, tab?.id).catch(() => null)
+      : null)
+  return sessionId ? { reader, sessionId } : "history_missing"
 }
 
 async function sharesDirectory(daemon: DaemonRpc, task: SerializedTask): Promise<boolean> {

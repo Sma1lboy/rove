@@ -171,6 +171,11 @@ export const daemonRuntime: DaemonRuntimeAdapter = {
     return out
   },
   titleTurnHint: (vendor, title) => engineTitleTurnHint(sessionProtocol(vendor), title),
+  requiresTaskSession: (vendor) => !!protocolEntry(vendor).history.matchSession,
+  matchLaunchedSession(task, vendor) {
+    if (!task.worktreePath || !task.prompt || sessionProtocol(vendor) !== "antigravity") return
+    return protocolEntry(vendor).history.matchSession?.(task.worktreePath, task)
+  },
   canResumeEngine: (vendor) => engineResumeArgv([vendor ?? "engine"], vendor, "probe") !== null,
   sessionProtocol,
   resolveProtocolUpgrade: resolveProtocolUpgradeAndLearnPreset,
