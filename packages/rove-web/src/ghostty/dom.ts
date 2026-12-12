@@ -7,7 +7,7 @@ import {
   resolveTerminalTheme,
   terminalColorToCss,
 } from "@gespenst/core/headless"
-import { isBrowserReservedKey } from "../term-keys.ts"
+import { isBrowserReservedKey, unshiftedOf } from "../term-keys.ts"
 import type { TerminalLayout } from "./measure.ts"
 
 export interface DomParts {
@@ -171,6 +171,21 @@ export function keyModifiers(e: Pick<KeyboardEvent, "shiftKey" | "ctrlKey" | "al
   )
 }
 
+export function keyInputOf(e: KeyboardEvent): KeyInput {
+  const altText = altGraphText(e)
+  const mods = altText === undefined ? keyModifiers(e) : keyModifiers(e) & ~(KeyModifiers.alt | KeyModifiers.control)
+  const text = altText ?? (e.key.length === 1 ? e.key : undefined)
+  return {
+    code: keyCodeOf(e),
+    action: e.repeat ? "repeat" : "press",
+    modifiers: mods,
+    unshiftedCodepoint: unshiftedOf(e.code, e.key),
+    consumedModifiers: text !== undefined && e.shiftKey ? KeyModifiers.shift : 0,
+    composing: false,
+    ...(text !== undefined ? { text } : {}),
+  }
+}
+
 function altGraphText(e: KeyboardEvent): string | undefined {
   if (e.key.length !== 1 || e.metaKey || (!e.altKey && !e.getModifierState("AltGraph"))) return undefined
   const base = /^Key[A-Z]$/.test(e.code)
@@ -303,15 +318,7 @@ export function bindTerminalDom(dom: DomParts, cb: DomCallbacks): () => void {
   on(input, "keydown", (e) => {
     if (composing || e.isComposing || e.key === "Process" || e.keyCode === 229) return
     if (isBrowserReservedKey(e)) return
-    const altText = altGraphText(e)
-    const mods = altText === undefined ? keyModifiers(e) : keyModifiers(e) & ~(KeyModifiers.alt | KeyModifiers.control)
-    cb.onKey({
-      code: keyCodeOf(e),
-      action: e.repeat ? "repeat" : "press",
-      modifiers: mods,
-      composing: false,
-      ...(altText !== undefined ? { text: altText } : e.key.length === 1 ? { text: e.key } : {}),
-    })
+    cb.onKey(keyInputOf(e))
     e.preventDefault()
   })
   on(input, "keyup", (e) => {

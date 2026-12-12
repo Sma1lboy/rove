@@ -103,3 +103,25 @@ export function isBrowserReservedKey(
     e.code === "Numpad0"
   )
 }
+
+const UNSHIFTED_CODEPOINT: Readonly<Record<string, number>> = {
+  Backquote: 96,
+  Minus: 45,
+  Equal: 61,
+  BracketLeft: 91,
+  BracketRight: 93,
+  Backslash: 92,
+  Semicolon: 59,
+  Quote: 39,
+  Comma: 44,
+  Period: 46,
+  Slash: 47,
+}
+
+export function unshiftedOf(code: string, key: string): number {
+  if (code.startsWith("Key") && code.length === 4) return code.charCodeAt(3) + 32
+  if (code.startsWith("Digit") && code.length === 6) return code.charCodeAt(5)
+  if (UNSHIFTED_CODEPOINT[code] !== undefined) return UNSHIFTED_CODEPOINT[code]!
+  if (key.length === 1) return key.codePointAt(0) ?? 0
+  return 0
+}
