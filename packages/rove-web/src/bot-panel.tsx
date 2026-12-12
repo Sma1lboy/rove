@@ -1,6 +1,7 @@
 import { IconCpu } from "@tabler/icons-react"
 import { useEffect, useState } from "react"
 import type { TabRow, TaskRow } from "rove-bridge/protocol"
+import { BotScheduleButton } from "./bot-add-routine.tsx"
 import { BotAvatar, BotPat } from "./bot-avatar.tsx"
 import { BotFile } from "./bot-file.tsx"
 import { useBotRuntime } from "./bot-model.ts"
@@ -287,7 +288,10 @@ export function BotPanel({ model, task }: { model: AppModel; task: TaskRow }) {
         stopped={stopped}
         live={liveAll}
       />
-      <BotSection title={t("bots.next")}>
+      <BotSection
+        title={t("bots.next")}
+        trailing={<BotScheduleButton model={model} task={task} tabs={tabs} reload={reload} />}
+      >
         {next.length === 0 && <p className={BOT_EMPTY}>{t("bots.nextEmpty")}</p>}
         {next.map((routine) => (
           <div key={routine.id} className={BOT_LINE}>

@@ -1,3 +1,4 @@
+import { previewScheduleWith } from "@sma1lboy/rove-core/automations/cron-core.ts"
 import fixture from "../../../rove-ios/Sources/RoveMobile/Demo/demo-fixture.json"
 import type { RelayTransport } from "../relay-transport.ts"
 import bots from "./bots-fixture.json"
@@ -75,6 +76,33 @@ export function answer(op: string, args: Obj = {}, now = Date.now()): Json {
   if (op === "prefs.set" && isObj(ops["prefs.get"]) && isObj(ops["prefs.get"].prefs) && typeof args.key === "string") {
     ops["prefs.get"].prefs[args.key] = args.value ?? null
     return { prefs: ops["prefs.get"].prefs }
+  }
+  const byBot = ops["bots.routines"]
+  if (
+    op === "routine.create" &&
+    isObj(byBot) &&
+    typeof args.targetTask === "string" &&
+    typeof args.schedule === "string"
+  ) {
+    const bot = byBot[args.targetTask] ?? { automations: [] }
+    if (isObj(bot) && Array.isArray(bot.automations)) {
+      const preview = previewScheduleWith(args.schedule, now, (key) => key, "en-US")
+      if (preview.kind !== "ok") return {}
+      const row = {
+        id: `demo-${args.targetTask}-${bot.automations.length}`,
+        repo: args.repo,
+        name: args.name,
+        prompt: args.prompt,
+        schedule: args.schedule,
+        enabled: true,
+        nextRunAt: new Date(preview.nextRunMs).toISOString(),
+        target: { kind: "existing-tab", taskId: args.targetTask, tabId: args.targetTab },
+      }
+      bot.automations.push(row)
+      byBot[args.targetTask] = bot
+      also("routine.list", "automations", [row])
+      return { automation: row }
+    }
   }
   const chat = ops["connectors.chat"]
   if (op === "connectors.chatUpdate" && "botTaskId" in args && isObj(chat) && Array.isArray(chat.connectors)) {

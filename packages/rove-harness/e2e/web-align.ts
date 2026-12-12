@@ -30,6 +30,8 @@ const SCENES: readonly Scene[] = [
   { name: "bot-panel", steps: ["Alfred", "Bot"] },
   { name: "bot-panel-context", steps: ["Alfred", "Bot", "24% used"] },
   { name: "bot-panel-stopped", steps: ["Alfred", "Bot", "1 more stopped"] },
+  { name: "bot-schedule", steps: ["Alfred", "Bot", "New routine"] },
+  { name: "bot-schedule-review", steps: ["Alfred", "Bot", "New routine"] },
   { name: "panel-context", steps: ["Alfred", "Context"], phone: null },
   { name: "panel-files", steps: ["Alfred", "Files"], phone: null },
   {
@@ -79,6 +81,12 @@ const SCENES: readonly Scene[] = [
     (tab) => ({ name: `settings-${tab.toLowerCase().replace(/\W+/g, "-")}`, steps: ["Settings", tab] }),
   ),
 ]
+
+const botRoutines = (page: Page) => page.evaluate(() => {
+  const demo = Reflect.get(window, "__roveDemo")
+  if (!demo) throw new Error("Bot scheduling checks require the demo transport")
+  return demo.answer("bots.routines", { taskId: "B-ALFRED" }).automations
+})
 
 async function click(page: Page, label: string): Promise<void> {
   if (label.startsWith("menu:")) {
@@ -173,6 +181,27 @@ async function run({ size, scheme, scene }: (typeof jobs)[number]): Promise<void
         await page.getByText("payments-api", { exact: true }).first().click({ button: "right", timeout: STEP_MS })
       }
       for (const step of steps) await click(page, step)
+      if (scene.name === "bot-schedule-review") {
+        const before = (await botRoutines(page)).length
+        const review = async () => {
+          const editor = page.getByRole("dialog", { name: "New routine" })
+          await editor.getByRole("textbox", { name: "NAME" }).fill("Daily digest", { timeout: STEP_MS })
+          await editor.getByRole("textbox", { name: "PROMPT" }).fill("Summarize today's work", { timeout: STEP_MS })
+          await click(page, "Increase min")
+          await editor.getByRole("button", { name: "Review", exact: true }).click({ timeout: STEP_MS })
+          const summary = page.getByRole("dialog", { name: "Review", exact: true })
+          for (const text of ["Alfred · tab-1", "09:01", "Summarize today's work"]) {
+            await summary.getByText(text).first().waitFor({ timeout: STEP_MS })
+          }
+          return summary
+        }
+        const summary = await review()
+        await summary.getByRole("button", { name: "Cancel" }).click({ timeout: STEP_MS })
+        await summary.waitFor({ state: "hidden", timeout: STEP_MS })
+        if ((await botRoutines(page)).length !== before) throw new Error("Cancel created a routine")
+        await click(page, "New routine")
+        await review()
+      }
       if (scene.name === "archive-active") {
         const archive = page.getByRole("button", { name: /^Archive \d+ session/ })
         if (await archive.count()) throw new Error("archive action before selection")
@@ -265,6 +294,17 @@ async function run({ size, scheme, scene }: (typeof jobs)[number]): Promise<void
     if (findings.length) {
       await annotate(page, findings)
       await page.screenshot({ path: join(OUT, `${id}.marked.png`) })
+    }
+    if (scene.name === "bot-schedule-review") {
+      const before = await botRoutines(page)
+      await page.getByRole("dialog", { name: "Review", exact: true })
+        .getByRole("button", { name: "Create", exact: true }).click({ timeout: STEP_MS })
+      await page.getByTitle("Daily digest", { exact: true }).waitFor({ timeout: STEP_MS })
+      const rows = await botRoutines(page)
+      const created = rows.at(-1)
+      if (rows.length !== before.length + 1 || created.target?.taskId !== "B-ALFRED" ||
+        created.target.tabId !== "tab-1" || created.schedule !== "1 9 * * MON-FRI" ||
+        created.prompt !== "Summarize today's work") throw new Error("Wrong bot routine delivery")
     }
     if (scene.name === "handoff") {
       const draft = page.locator("form textarea[data-field=message]")

@@ -16,7 +16,13 @@ function errorText(err: unknown): string {
   return err instanceof Error ? err.message : String(err)
 }
 
-export function DialogShell(props: { title: string; children: ReactNode; wide?: boolean; onClose?: () => void }) {
+export function DialogShell(props: {
+  title: string
+  children: ReactNode
+  wide?: boolean
+  aboveSheet?: boolean
+  onClose?: () => void
+}) {
   useLocale()
   const ref = useRef<HTMLDialogElement>(null)
   const close = props.onClose ?? closeDialog
@@ -32,7 +38,10 @@ export function DialogShell(props: { title: string; children: ReactNode; wide?: 
     return () => window.removeEventListener("keydown", onKey)
   }, [close])
   return (
-    <div className={OVERLAY} onMouseDown={(e) => e.target === e.currentTarget && close()}>
+    <div
+      className={props.aboveSheet ? `${OVERLAY} z-60!` : OVERLAY}
+      onMouseDown={(e) => e.target === e.currentTarget && close()}
+    >
       <dialog ref={ref} tabIndex={-1} open className={dialogClass(props.wide)} aria-label={props.title}>
         <div className={DIALOG_HEAD}>
           <h1 className={DIALOG_TITLE}>{props.title}</h1>
