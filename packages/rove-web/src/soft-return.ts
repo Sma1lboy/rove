@@ -14,7 +14,8 @@ export function listenForReturn(field: HTMLTextAreaElement): () => void {
     shift = false
   }
   const before = (event: InputEvent) => {
-    if (event.inputType !== "insertLineBreak" && event.inputType !== "insertParagraph") return
+    const newline = event.inputType === "insertText" && event.data === "\n"
+    if (!newline && event.inputType !== "insertLineBreak" && event.inputType !== "insertParagraph") return
     if (
       field.readOnly ||
       field.disabled ||

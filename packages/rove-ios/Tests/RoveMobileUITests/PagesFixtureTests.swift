@@ -325,8 +325,7 @@ final class PagesFixtureTests: XCTestCase {
         waitFor(element("heldCancel-q-1"), "held message")
         log.clear()
         field.tap()
-        field.typeText("ship it")
-        element("sendButton").tap()
+        field.typeText("ship it\n")
         waitFor(element("terminalFlash"), "queued line", timeout: 5)
         checkpoint("fx-composer-queue")
         let sent = log.entries().first { $0.op == "tab.send" }

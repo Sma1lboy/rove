@@ -94,3 +94,7 @@ Whenever no text field has focus, `h` and `l` mirror `←` and `→` in pickers,
 - [Keys by pane](KEYBINDINGS-PANES.md)
 - [Rove Desktop on macOS](KEYBINDINGS-DESKTOP.md)
 - [Customize keys](KEYBINDINGS-CUSTOM.md)
+
+## iOS reply field
+
+Return commits an active input method candidate, then the next Return sends. **PROPOSED** On a hardware keyboard, Shift+Return inserts a line break in the native composer.
