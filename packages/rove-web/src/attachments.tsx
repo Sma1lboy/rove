@@ -126,7 +126,7 @@ export function withRefs(prompt: string, attachments: readonly Attachment[]): st
   const stored = attachments.filter((a) => a.path !== undefined)
   if (stored.length === 0) return prompt
   const refs = stored.map((a, i) => `${LABEL[a.kind ?? "image"] ?? "files"}[${i}]: ${a.path}`).join("\n")
-  return `${prompt}\n\n${refs}`
+  return prompt.trim() ? `${prompt}\n\n${refs}` : refs
 }
 
 const THUMB_PX = 112

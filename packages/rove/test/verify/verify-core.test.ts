@@ -253,7 +253,7 @@ describe("outcomes ledger", () => {
       baseRef: "origin/main",
       writerVendor: "claude",
       verifierVendor: "codex",
-      verifierModel: "gpt-6.2-astra",
+      verifierModel: "gpt-6.3-astra",
       risk: analyzeDiffRisk("", [{ path: file, added: 50, deleted: 5 }]),
       verdict,
       summary: "summary",

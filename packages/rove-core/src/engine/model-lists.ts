@@ -74,6 +74,7 @@ async function cachedModelList(
 export const CLAUDE_MODELS: readonly EngineModel[] = [{ id: "fable" }, { id: "opus" }, { id: "sonnet" }]
 
 export const CODEX_MODELS: readonly EngineModel[] = [
+  { id: "gpt-6.3-astra" },
   { id: "gpt-6-astra" },
   { id: "gpt-5.6-luna" },
   { id: "gpt-5.6-sol" },

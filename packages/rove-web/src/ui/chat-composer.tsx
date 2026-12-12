@@ -24,7 +24,7 @@ export function ChatChip(props: { icon: ReactNode; label: string; title: string;
   return (
     <button type="button" className={CHAT_CHIP} title={props.title} data-tp-part={props.part} onClick={props.onClick}>
       {props.icon}
-      <span className="min-w-0 truncate leading-4">{props.label}</span>
+      <span className="sr-only">{props.label}</span>
     </button>
   )
 }

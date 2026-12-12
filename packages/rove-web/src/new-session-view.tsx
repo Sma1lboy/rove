@@ -213,9 +213,9 @@ export function StartComposer({ model, seed }: { model: AppModel; seed: NewSessi
   const submit = async (at?: Date) => {
     if (remote) return startRemote()
     if (!primary && !ungrouped && toClones.length === 0) return setError(t("newSession.needRepo"))
-    if (!prompt.trim() && !sh.on) return setError(t("newSession.needPrompt"))
     const text = badges.expand(prompt)
     const first = withRefs(text.trim(), await ready())
+    if (!first && !sh.on) return setError(t("newSession.needPrompt"))
     try {
       const list = [...repos]
       for (const url of sh.on && !at_.sandbox ? toClones : []) {
@@ -384,7 +384,7 @@ export function StartComposer({ model, seed }: { model: AppModel; seed: NewSessi
             {!(listening && !talks) && (
               <SendButton
                 label={t("newSession.start")}
-                disabled={blocked || busy || !(prompt.trim() || sh.on)}
+                disabled={blocked || busy || !(prompt.trim() || sh.on || (!remote && attachments.length))}
                 card={!talks}
               />
             )}

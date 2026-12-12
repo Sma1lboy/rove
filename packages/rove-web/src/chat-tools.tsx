@@ -210,7 +210,7 @@ export function ModeChip({ model, task, tabId }: { model: AppModel; task: TaskRo
       label={
         <>
           {icon}
-          <span className="min-w-0 truncate leading-4">{modeLabel}</span>
+          <span className="sr-only">{modeLabel}</span>
         </>
       }
     >

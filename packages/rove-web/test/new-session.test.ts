@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test"
+import { withRefs } from "../src/attachments.tsx"
 import {
   REPO_CAP,
   defaultEngineId,
@@ -14,6 +15,14 @@ import {
   toggleEngine,
   toggleRepo,
 } from "../src/new-session.ts"
+
+test("a single stored image can be the entire first message", () => {
+  const image = { id: "1", name: "photo.png", mime: "image/png", size: 42 }
+  expect(withRefs("", [image])).toBe("")
+  const prompt = withRefs("", [{ ...image, path: "/tmp/photo.png", kind: "image" }])
+  const args = spawnArgs({ repos: [{ repo: "/work", baseRef: "" }], engine: "codex", model: "", branch: "", prompt })
+  expect(args.prompt).toBe("images[0]: /tmp/photo.png")
+})
 
 const engine = {
   id: "alpha",

@@ -5,6 +5,7 @@ import type { AppModel } from "./model.ts"
 import { offeredEngines } from "./new-session.ts"
 import { tc } from "./tui-copy.ts"
 import { dialog, toast } from "./ui.ts"
+import type { EngineIconData } from "./ui/engine-icon.tsx"
 import { CHIPS_ROW, CHOICES, FIELD, FIELD_LABEL, chipClass } from "./ui/form.ts"
 import { Mark } from "./ui/glyph.tsx"
 import { Legend } from "./ui/legend.tsx"
@@ -13,6 +14,7 @@ import { GLYPH, ROW_TITLE, rowClass } from "./ui/row.ts"
 import { HINT, INPUT } from "./ui/text.ts"
 
 export interface PickerEngine {
+  readonly icon?: EngineIconData
   readonly id: string
   readonly name: string
   readonly ready?: boolean
