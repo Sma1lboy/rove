@@ -1,5 +1,33 @@
 # Changelog
 
+## 0.9.332
+
+### Patch Changes
+
+- [#3180](https://github.com/Sma1lboy/rove/pull/3180) [`c9bdab4`](https://github.com/Sma1lboy/rove/commit/c9bdab437fe582aaa3ce7b4ef55c042ec3c6d8aa) **daemon** Shell-quote bot check-in and launch command arguments so Windows install paths with backslashes survive `bash -ilc` instead of failing every check-in run with `command not found`. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3209](https://github.com/Sma1lboy/rove/pull/3209) [`43e7003`](https://github.com/Sma1lboy/rove/commit/43e70034147d47ca42b35d0e9db811adab11e25b) **web** Ctrl+C in a Codex session interrupts the turn and, pressed twice while idle, quits Codex again. Codex turns on the kitty keyboard protocol, and the web terminal was sending its Ctrl+C as a plain `c`. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3204](https://github.com/Sma1lboy/rove/pull/3204) [`d6f6529`](https://github.com/Sma1lboy/rove/commit/d6f6529524320ba7b7006d17860d27a9f74af18d) **web** On Windows, a Rove Desktop window minimized within 5 seconds of launch now stays minimized. A fallback `show()` used to fire 5 seconds after launch even when the window was already up, and on Windows that restored the window and took focus. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3194](https://github.com/Sma1lboy/rove/pull/3194) [`7061c89`](https://github.com/Sma1lboy/rove/commit/7061c89b06f36880977a5299e7613fa0c0c9bb59) **cli · daemon** Rove's activity hooks no longer hold up an agent's turn. A hook now exits within 5 seconds whatever the daemon is doing; before, a daemon that did not answer cost 20 seconds per hook, and a hook whose input pipe stayed open never exited, so Claude Code waited out its own 10-minute Stop timeout. The daemon log also gets a `slow-request` line for any request that takes over 2 seconds. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3199](https://github.com/Sma1lboy/rove/pull/3199) [`c07c0f1`](https://github.com/Sma1lboy/rove/commit/c07c0f1f061d9ea5f97b2120c6d1022efae5f300) **daemon** Reopening a session after a restart no longer runs `.rove/init.sh` again in a worktree that was already set up. If Rove couldn't read the worktree's `.git` when init finished (for example, without Full Disk Access), it saved the "done" mark under a different name than the one it checks later, so after a restart it reran the submodule clone and `bun install`. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3189](https://github.com/Sma1lboy/rove/pull/3189) [`e2dfe5e`](https://github.com/Sma1lboy/rove/commit/e2dfe5e4ea0a4be3dd6246f18e230d63e474d880) **web · tui · daemon** An account Magpie could not read now shows as "couldn't read" with a hint to refresh it in Magpie, instead of its last windows from days ago showing as 100% left. Readings are dated by Magpie's `asOf`, those over a day old are marked old and lose the slot to fresher accounts, and windows whose reset has passed are dropped. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3210](https://github.com/Sma1lboy/rove/pull/3210) [`b082a56`](https://github.com/Sma1lboy/rove/commit/b082a5610471cd6867f77d74e8106cdccfe3e717) **web** Send committed text on mobile Return even when the keyboard omits a normal Enter event. Show when a new session is preparing a worktree or running repository setup. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3190](https://github.com/Sma1lboy/rove/pull/3190) [`cd0bc74`](https://github.com/Sma1lboy/rove/commit/cd0bc744199cba7a0e52fd93f71ce3c09607f007) **tui** The built-in PR, fix-CI, resolve-conflicts and issue prompts now state the goal and what done means instead of a fixed list of steps — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3205](https://github.com/Sma1lboy/rove/pull/3205) [`5a091c2`](https://github.com/Sma1lboy/rove/commit/5a091c2c64daa6d3beec66a756e7ed6da4f8c7f5) **web · tui** A Rove run from a source checkout no longer offers an npm update it could not apply. Settings and the Update page label its version as a source build with the commit. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3191](https://github.com/Sma1lboy/rove/pull/3191) [`13992b9`](https://github.com/Sma1lboy/rove/commit/13992b9b890bcc47d878e18afe82ba9194d217a4) **cli** Add `rove api integrate` for zero-checkout cross-branch semantic collision detection and speculative `git merge-tree` batch verification, and `rove api distill-guards` to cluster recurring verification outcomes into check and rule candidates. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3200](https://github.com/Sma1lboy/rove/pull/3200) [`1e0f49e`](https://github.com/Sma1lboy/rove/commit/1e0f49e1a2d99ffa717c507072236361e8b04381) **tui · web · ios** Rove has a new logo: a striped ROVE wordmark. The welcome screen draws it when the pane is at least 65 columns by 34 rows, and the app icon is now a striped R. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3202](https://github.com/Sma1lboy/rove/pull/3202) [`9f24555`](https://github.com/Sma1lboy/rove/commit/9f2455572c81cf3c3f06931388d8e2d00825392f) **web** A terminal session's Context button in the top-right shows how full the context is, with the same small ring a bot's chat bar uses; clicking it still opens the Context panel. — [@Sma1lboy](https://github.com/Sma1lboy)
+
 ## 0.9.331
 
 ### Patch Changes
