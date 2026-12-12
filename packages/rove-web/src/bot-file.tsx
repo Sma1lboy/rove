@@ -20,6 +20,7 @@ import {
 } from "./ui/bot.ts"
 import { Button } from "./ui/button.tsx"
 import { Chevron } from "./ui/chevron.tsx"
+import { FileChanges } from "./ui/file-changes.tsx"
 import { Fold, Swap } from "./ui/motion.tsx"
 
 export function BotFile(props: { model: AppModel; taskId: string; name: string; text: string; busy: boolean }) {
@@ -155,6 +156,7 @@ export function BotFile(props: { model: AppModel; taskId: string; name: string; 
               if (conflict === null && e.key === "Enter" && (e.metaKey || e.ctrlKey)) void save()
             }}
           />
+          {draft !== (conflict ?? base) && <FileChanges name={name} before={conflict ?? base} after={draft} />}
           <Fold open={conflict !== null}>
             {conflict !== null && (
               <>

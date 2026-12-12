@@ -40,6 +40,7 @@ const SCENES: readonly Scene[] = [
   { name: "session-overlap", steps: ["Fix flaky refund webhook test", "Diff"], phone: ["Fix flaky refund webhook test", "Views: Terminal", "Diff"] },
   { name: "panel-diff", steps: ["Alfred", "Diff"], phone: null },
   { name: "panel-browser", steps: ["Alfred", "Browser"], phone: null },
+  { name: "bot-file-review", steps: ["Alfred", "Bot", "Edit MEMORY.md"] },
   { name: "engine-menu", steps: ["Alfred", "Claude · Engine default"], phone: null },
   { name: "session-recap", steps: ["payments-api"], phone: ["View all sessions"] },
   { name: "fork-composer", steps: ["menu:Verify refund webhook signatures", "Fork into a new worktree"] },
@@ -178,6 +179,13 @@ async function run({ size, scheme, scene }: (typeof jobs)[number]): Promise<void
         if (await archive.count()) throw new Error("archive action before selection")
         await page.getByRole("checkbox", { name: "Update invoice labels" }).check({ timeout: STEP_MS })
         await page.getByRole("button", { name: "Archive 1 session" }).waitFor({ timeout: STEP_MS })
+      }
+      if (scene.name === "bot-file-review") {
+        const field = page.getByRole("textbox", { name: "MEMORY.md", exact: true })
+        const original = await field.inputValue({ timeout: STEP_MS })
+        await field.fill(original.replace("on Lark, not email", "by email"), { timeout: STEP_MS })
+        await click(page, "Review changes")
+        await page.locator('[data-tp-part="file-changes"]').scrollIntoViewIfNeeded({ timeout: STEP_MS })
       }
       if (scene.name === "resume-handoff") {
         await page.locator("form textarea[data-field=message]").waitFor({timeout:STEP_MS})
