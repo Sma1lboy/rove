@@ -175,9 +175,11 @@ export function BotPanel({ model, task }: { model: AppModel; task: TaskRow }) {
   const selected = useStore(model.selection ?? NO_SELECTION)
   const engine = engineTabId(tabs, selected.taskId === task.id ? selected.tabId : null)
   const tabId = engine ?? botTab([])
-  const turn = task.tabStatus?.[tabId]?.kind ?? tabs.find((tab) => tab.id === tabId)?.status?.kind
+  const tab = tabs.find((row) => row.id === tabId)
+  const turn = task.tabStatus?.[tabId]?.kind ?? tab?.status?.kind
   const meter = useContextMeter(model, task.id, tabId, turn)
-  const runtime = useBotRuntime(model, task, tabId)
+  const runtimeTask = tabId === botTab(tabs) ? task : { ...task, engine: null, model: undefined }
+  const runtime = useBotRuntime(model, runtimeTask, tabId, tab?.engineName ?? undefined)
   const live = runtime.live
   const state = botAction(
     live?.compacting && task.rowStatus?.kind !== "needs-input" ? "running" : task.rowStatus?.kind,

@@ -30,7 +30,14 @@ test("each panel read has its own cache slot, and a wrong-shaped one does not cr
 })
 
 test("bot panel activity follows the selected engine in this bot only", () => {
-  const task = { id: "alfred", label: "Alfred", repo: "/bots/alfred", connector: "bot" } as TaskRow
+  const task = {
+    id: "alfred",
+    label: "Alfred",
+    repo: "/bots/alfred",
+    connector: "bot",
+    engine: { id: "claude", name: "Claude" },
+    model: "primary-model",
+  } as TaskRow
   const selection = createStore({ taskId: task.id, tabId: "tab-2" })
   const tabs = ["tab-1", "tab-2"].map((id) => ({ id, kind: "engine" }))
   const model = {
@@ -57,6 +64,7 @@ test("bot panel activity follows the selected engine in this bot only", () => {
     const render = () => renderToStaticMarkup(<BotPanel model={model} task={task} />)
     expect(render()).toContain("Secondary activity")
     expect(render()).not.toContain("Primary activity")
+    expect(render()).not.toContain("primary-model")
     selection.set({ taskId: "other", tabId: "tab-2" })
     expect(render()).toContain("Primary activity")
   } finally {
