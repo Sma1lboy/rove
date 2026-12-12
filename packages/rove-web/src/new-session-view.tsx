@@ -6,7 +6,7 @@ import { openCompare } from "./layout.ts"
 import { useLinkBadges } from "./link-badges.tsx"
 import { openMachines } from "./machines-dialog.tsx"
 import type { AppModel } from "./model.ts"
-import { useSessionAttempt } from "./new-session-attempt.ts"
+import { useLeaveOnOpen, useSessionAttempt } from "./new-session-attempt.ts"
 import { BranchChips } from "./new-session-branch.tsx"
 import { ATTACHMENTS_KEY, WORKTREE_KEY, keepDraft, usePromptDraft } from "./new-session-draft.ts"
 import { EngineChip, ModelChip, useEnginePicks } from "./new-session-engines.tsx"
@@ -115,6 +115,7 @@ export function StartComposer({ model, seed }: { model: AppModel; seed: NewSessi
     setError,
     seed.retryOf ? undefined : ATTACHMENTS_KEY,
   )
+  const early = useLeaveOnOpen(model, seed, clear)
   const area = useRef<HTMLTextAreaElement>(null)
   const grow = useReturnField(useGrow(prompt, area))
   const scroller = useKeyboardScroll(`${prompt.length}:${attachments.length}`)
@@ -177,7 +178,7 @@ export function StartComposer({ model, seed }: { model: AppModel; seed: NewSessi
   const finish = (created?: string, compared?: string, at?: Date) => {
     if (!sh.on && !(remote && engineThere) && picks.ids.length <= 1) rememberPreferredEngine(model, engineId)
     if (at) toast(t("newSession.laterSet", { time: formatStartsAt(at) }))
-    if (seed.retryOf && !finishAction(seed)) return
+    if (early.left() || (seed.retryOf && !finishAction(seed))) return
     if (!seed.retryOf) keepDraft("")
     if (!remote) clear()
     newSession.set(null)
@@ -209,7 +210,7 @@ export function StartComposer({ model, seed }: { model: AppModel; seed: NewSessi
     }
   }
 
-  const start = (at?: Date) => run(submit, at)
+  const start = (at?: Date) => run(early.guard(submit), at)
   const submit = async (at?: Date) => {
     if (remote) return startRemote()
     if (!primary && !ungrouped && toClones.length === 0) return setError(t("newSession.needRepo"))
@@ -234,7 +235,7 @@ export function StartComposer({ model, seed }: { model: AppModel; seed: NewSessi
       let created: string | undefined
       let compared: string | undefined
       const launched = (id: string) => showLaunch(model.client, id)
-      const mark = (id: string) => model.markOpening(id)
+      const mark = (id: string) => early.open(id, prompt)
       const picked = list.map((path, i) => ({ repo: fresh[i]?.repo ?? path, baseRef: bases[path] ?? "" }))
       const only = (list.length + clones.length === 1 && !worktree) || plainNow
       const checkout = only ? (picked[0]?.repo ?? clones[0] ?? "") : null

@@ -1,8 +1,10 @@
 import { useCallback, useRef, useState } from "react"
 import { type BridgeClient, BridgeRequestError } from "./bridge.ts"
 import { t } from "./i18n/index.ts"
+import type { AppModel } from "./model.ts"
+import { keepDraft, promptDraft } from "./new-session-draft.ts"
 import { startError } from "./new-session-machine.tsx"
-import { type NewSessionStart, newSession } from "./ui.ts"
+import { type NewSessionStart, newSession, toast } from "./ui.ts"
 
 type Args = Record<string, unknown>
 
@@ -95,4 +97,30 @@ export function useSessionAttempt(client: BridgeClient, seed?: NewSessionStart) 
     setError,
     retry,
   }
+}
+
+export function useLeaveOnOpen(model: AppModel, seed: NewSessionStart, clear: () => void) {
+  const typed = useRef<string | null>(null)
+  const open = (id: string, prompt: string) => {
+    if (!seed.retryOf) {
+      typed.current = prompt
+      keepDraft("")
+      clear()
+      if (newSession.get() === seed) newSession.set(null)
+      model.selectWhenListed(id)
+    }
+    return model.markOpening(id)
+  }
+  const guard =
+    (start: (at?: Date) => Promise<void>) =>
+    async (at?: Date): Promise<void> => {
+      try {
+        await start(at)
+      } catch (err) {
+        if (typed.current === null) throw err
+        if (!promptDraft()) keepDraft(typed.current)
+        toast(startError(err), "error")
+      }
+    }
+  return { open, guard, left: () => typed.current !== null }
 }

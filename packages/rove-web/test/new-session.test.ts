@@ -255,6 +255,27 @@ describe("Start with Worktree off", () => {
     ])
   })
 
+  test("the session is handed over as soon as it exists, before the engine confirms the first message", async () => {
+    let deliver = () => {}
+    const request = async <T>(op: string): Promise<T> => {
+      if (op === "task.openCheckout") return { taskId: "S1" } as T
+      return new Promise<T>((resolve) => {
+        deliver = () => resolve({} as T)
+      })
+    }
+    let handed = (_id: string) => {}
+    const opened = new Promise<string>((resolve) => {
+      handed = resolve
+    })
+    const started = startInCheckout(request, "/w/rove", "codex", "go", "go", undefined, "", undefined, (id) => {
+      handed(id)
+      return () => {}
+    })
+    expect(await opened).toBe("S1")
+    deliver()
+    expect(await started).toBe("S1")
+  })
+
   test("Later writes the schedule with the session and opens no engine before it is due", async () => {
     const { request, calls } = bridge()
     const at = new Date("2026-11-11T09:00:00.000Z")
