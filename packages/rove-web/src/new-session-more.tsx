@@ -1,4 +1,4 @@
-import { IconAdjustmentsHorizontal } from "@tabler/icons-react"
+import { IconAdjustments } from "@tabler/icons-react"
 import { type ReactNode, useState } from "react"
 import { t } from "./i18n/index.ts"
 import { LaterField } from "./new-session-later.tsx"
@@ -108,12 +108,14 @@ export function AdvancedOptions(props: { open: boolean; onToggle: () => void; ch
         variant="row"
         className={C.chipClass(open)}
         title={t("newSession.advanced")}
+        aria-label={t("newSession.advanced")}
         aria-expanded={open}
         onClick={onToggle}
       >
-        <IconAdjustmentsHorizontal aria-hidden="true" className="hidden size-4 narrow:block" />
-        <span className={C.CHIP_WORD}>{t("newSession.advanced")}</span>
-        <Chevron right={!open} className="narrow:hidden" />
+        <span className="grid h-lh place-items-center">
+          <IconAdjustments aria-hidden="true" className="size-4" />
+        </span>
+        <Chevron right={!open} />
       </Button>
       {open && <div className={C.OPTION_ITEMS}>{children}</div>}
     </div>
