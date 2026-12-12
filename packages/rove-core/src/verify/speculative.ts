@@ -68,7 +68,7 @@ export interface SpeculativeCheckResult {
 }
 
 const EXPORT_RE =
-  /^\+(?!\+).*export\s+(?:default\s+)?(?:async\s+)?(?:function|class|interface|type|const|let|enum)\s+([A-Za-z_$][A-Za-z0-9_$]*)/
+  /^[+-].*\bexport\s+(?:default\s+)?(?:async\s+)?(?:function|class|interface|type|const|let|enum)\s+([A-Za-z_$][A-Za-z0-9_$]*)/
 const IMPORT_FROM_RE = /^\+(?!\+).*\bfrom\s+["']([^"']+)["']/
 
 async function git(cwd: string, args: readonly string[]): Promise<string> {
@@ -97,30 +97,43 @@ export function extractSymbolsAndImports(diffText: string): {
   const loadListeners = new Set<string>()
   const imported = new Set<string>()
   const seenExports = new Set<string>()
+  let previous = ""
   let current = ""
 
   for (const line of diffText.split("\n")) {
+    if (line.startsWith("diff --git ")) {
+      previous = ""
+      current = ""
+      continue
+    }
+    if (line.startsWith("--- a/")) {
+      previous = line.slice(6).trim()
+      continue
+    }
     if (line.startsWith("+++ b/")) {
       current = line.slice(6).trim()
       continue
     }
-    if (!current || !line.startsWith("+") || line.startsWith("+++")) continue
+    const added = line.startsWith("+")
+    const file = added ? current : previous
+    if (!file || (!added && !line.startsWith("-"))) continue
 
+    const exp = EXPORT_RE.exec(line)
+    if (exp?.[1]) {
+      const key = `${file}::${exp[1]}`
+      if (!seenExports.has(key)) {
+        seenExports.add(key)
+        exported.push({ file, symbol: exp[1] })
+      }
+    }
+
+    if (!added) continue
     if (
       /^\+\s*(?!\/\/|\/\*)[^/]*\b(?:window|document|globalThis)\.addEventListener\s*\(\s*["'](?:error|unhandledrejection|vite:preloadError|messageerror)["']/.test(
         line,
       )
     )
       loadListeners.add(current)
-    const exp = EXPORT_RE.exec(line)
-    if (exp?.[1]) {
-      const key = `${current}::${exp[1]}`
-      if (!seenExports.has(key)) {
-        seenExports.add(key)
-        exported.push({ file: current, symbol: exp[1] })
-      }
-    }
-
     const imp = IMPORT_FROM_RE.exec(line)
     if (imp?.[1]) {
       const resolved = resolveRelativeImport(current, imp[1])

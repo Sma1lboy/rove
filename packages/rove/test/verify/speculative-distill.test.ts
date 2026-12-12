@@ -45,6 +45,33 @@ afterEach(() => {
 })
 
 describe("speculative integration and semantic collision detection", () => {
+  test("flags a relative import of an export removed on a sibling branch", async () => {
+    const repo = makeRepo()
+    git(repo, "checkout", "-qb", "a")
+    write(repo, "packages/web/src/shared.ts", "export {}\n")
+    write(repo, "packages/web/src/consumer.ts", 'export const x = "a"\n')
+    git(repo, "commit", "-qam", "inline the last use and remove loadMod")
+
+    git(repo, "checkout", "-qb", "b", "main")
+    write(repo, "packages/web/src/new.ts", 'import { loadMod } from "./shared.ts"\nexport const y = loadMod("b")\n')
+    git(repo, "add", ".")
+    git(repo, "commit", "-qm", "add a new consumer of loadMod")
+
+    const manifests = await Promise.all(
+      ["a", "b"].map((branch) =>
+        extractBranchManifest(repo, { taskId: branch, branch, headRef: branch, worktreePath: null }, "main"),
+      ),
+    )
+    const { fileOverlaps, semanticCollisions } = detectBranchCollisions(manifests)
+    expect(fileOverlaps).toEqual([])
+    expect(semanticCollisions).toContainEqual({
+      kind: "symbol_import_drift",
+      tasks: ["a", "b"],
+      files: ["packages/web/src/shared.ts"],
+      detail: expect.stringContaining("loadMod"),
+    })
+  })
+
   test("resolves workspace subpaths and ignores unrelated events and packages", async () => {
     const repo = makeRepo()
     git(repo, "checkout", "-qb", "a")
