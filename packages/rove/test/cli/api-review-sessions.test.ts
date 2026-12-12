@@ -1,4 +1,5 @@
-import { assistantReply, visibleReview } from "@sma1lboy/rove-api/cli/api/review-sessions.ts"
+import { assistantReply, reviewerCommand, visibleReview } from "@sma1lboy/rove-api/cli/api/review-sessions.ts"
+import { engineLaunchArgv } from "@sma1lboy/rove-core/engine/engine-presets.ts"
 import type { Message } from "@sma1lboy/rove-core/types/engine.ts"
 import { parseDecisions, parseReview } from "@sma1lboy/rove-core/verify/review-result.ts"
 import { afterEach, expect, it, vi } from "vitest"
@@ -33,7 +34,7 @@ it("starts distinct child sessions and only keeps independently confirmed findin
       const task = value as { title: string; command: string; parentTaskId: string; prompt: string; worktree: boolean }
       expect(task.parentTaskId).toBe("author")
       expect(task.worktree).toBe(false)
-      expect(task.command).toContain("--tools Read,Grep,Glob")
+      expect(task.command).toContain("Read,Grep,Glob")
       const taskId = task.title.split(" ")[0]
       sessions.set(taskId, task.prompt)
       return { taskId }
@@ -89,4 +90,16 @@ it("refuses untrusted echoes, missing proof and partial or duplicate verdicts", 
   const d = { index: 1, confirmed: true, reason: "repro" }
   expect(() => parseDecisions({ decisions: [d] }, 2)).toThrow()
   expect(() => parseDecisions({ decisions: [d, d] }, 2)).toThrow()
+})
+
+it.each(["codex", "claude"] as const)("keeps %s model and permission arguments on absolute paths", (engine) => {
+  for (const dir of ["/usr/bin", "/opt/my tools"]) {
+    const bin = `${dir}/${engine}`
+    const command = reviewerCommand(bin, engine, "review-model")
+    const argv = engineLaunchArgv({ vendor: engine, command, model: "review-model" })
+    expect(argv[0]).toBe(bin)
+    expect(argv.filter((x) => x === "review-model")).toHaveLength(1)
+    expect(argv).toContain(engine === "codex" ? "read-only" : "dontAsk")
+    expect(argv.some((x) => x.startsWith("--dangerously"))).toBe(false)
+  }
 })

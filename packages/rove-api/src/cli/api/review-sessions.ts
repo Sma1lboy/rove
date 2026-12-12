@@ -1,7 +1,9 @@
 import { randomUUID } from "node:crypto"
 import { setTimeout as delay } from "node:timers/promises"
 import type { DaemonRpc } from "@sma1lboy/rove-core/client/daemon-session.ts"
-import { quoteShellArg } from "@sma1lboy/rove-core/lib/shell-command.ts"
+import { resolveCommandProtocol } from "@sma1lboy/rove-core/engine/engine-presets.ts"
+import { withEngineHostedArgs, withEngineModel } from "@sma1lboy/rove-core/engine/interactive-command.ts"
+import { quoteShellArgv } from "@sma1lboy/rove-core/lib/shell-command.ts"
 import type { Message } from "@sma1lboy/rove-core/types/engine.ts"
 import {
   type ReviewSession,
@@ -49,6 +51,16 @@ interface Context {
   onChild?: (session: ReviewSession) => void
 }
 
+export function reviewerCommand(bin: string, engine: VerifierRunInput["engine"], model?: string) {
+  const argv =
+    engine === "claude"
+      ? [bin, "--tools", "Read,Grep,Glob", "--strict-mcp-config", "--permission-mode", "dontAsk"]
+      : [bin, "--sandbox", "read-only", "--ask-for-approval", "never"]
+  const command = quoteShellArgv(argv, { bareSafe: true })
+  if (resolveCommandProtocol(command) === engine) return command
+  return quoteShellArgv(withEngineHostedArgs(withEngineModel(argv, engine, model), engine), { bareSafe: true })
+}
+
 export async function visibleReview(ctx: Context, input: VerifierRunInput): Promise<VerifierRunResult> {
   const { client, parent } = ctx
   const start = Date.now()
@@ -58,11 +70,7 @@ export async function visibleReview(ctx: Context, input: VerifierRunInput): Prom
   const engine = input.engine
   const bin = Bun.which(engine)
   if (!bin) throw Error(`Review engine missing: ${engine}`)
-  const command =
-    quoteShellArg(bin) +
-    (engine === "claude"
-      ? " --tools Read,Grep,Glob --strict-mcp-config --permission-mode dontAsk"
-      : " --sandbox read-only --ask-for-approval never")
+  const command = reviewerCommand(bin, engine, input.model)
   const { runVerb } = await import("./invoke.ts")
   const invoke = (verb: string, params: Record<string, string | boolean>) => runVerb(verb, { params }, { client })
 
