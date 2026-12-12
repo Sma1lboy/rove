@@ -57,6 +57,7 @@ export function DiffSearchField({ search, onDone }: { search: DiffSearch; onDone
   return (
     <span className="flex min-w-0 items-center gap-x-1.5 w-narrow:basis-full">
       <TextField
+        toolbar
         label={t("review.search")}
         placeholder={t("review.searchHint")}
         clearLabel={t("review.searchClear")}
@@ -74,10 +75,10 @@ export function DiffSearchField({ search, onDone }: { search: DiffSearch; onDone
               ? t("review.searchCount", { n: search.at + 1, total: search.hits.length })
               : t("review.searchNone")}
           </span>
-          <Button hit="tight" aria-label={t("review.searchPrev")} onClick={() => search.step(-1)}>
+          <Button variant="toolbar" aria-label={t("review.searchPrev")} onClick={() => search.step(-1)}>
             <IconChevronUp className="size-3.5" aria-hidden="true" />
           </Button>
-          <Button hit="tight" aria-label={t("review.searchNext")} onClick={() => search.step(1)}>
+          <Button variant="toolbar" aria-label={t("review.searchNext")} onClick={() => search.step(1)}>
             <IconChevronDown className="size-3.5" aria-hidden="true" />
           </Button>
         </>

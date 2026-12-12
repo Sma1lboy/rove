@@ -1,10 +1,12 @@
 import { IconX } from "@tabler/icons-react"
 import { type KeyboardEvent, type Ref, useRef } from "react"
 import { Chevron } from "./chevron.tsx"
+import { TOOLBAR_HEIGHT } from "./toolbar.ts"
 
 const SIDE = "grid flex-none place-items-center text-subtle hover:text-ink"
 
 export function TextField(props: {
+  toolbar?: boolean
   label: string
   value: string
   placeholder?: string
@@ -21,11 +23,12 @@ export function TextField(props: {
   return (
     <div
       ref={frame}
-      className="flex w-56 min-w-0 items-stretch rounded-sm border-hairline border-line focus-within:border-line-active w-narrow:w-full"
+      data-field-frame=""
+      className={`flex w-56 min-w-0 items-stretch rounded-sm border-hairline border-line focus-within:border-line-active w-narrow:w-full ${props.toolbar ? TOOLBAR_HEIGHT : ""}`}
     >
       <input
         ref={props.inputRef}
-        className="min-w-0 flex-1 border-0 bg-transparent py-1.5 pr-1 pl-2.5 font-sans text-meta text-ink outline-none placeholder:text-subtle w-narrow:min-h-10"
+        className={`min-w-0 flex-1 border-0 bg-transparent py-1.5 pr-1 pl-2.5 font-sans text-meta text-ink outline-none placeholder:text-subtle ${props.toolbar ? "" : "w-narrow:min-h-10"}`}
         value={props.value}
         spellCheck={false}
         autoComplete="off"
