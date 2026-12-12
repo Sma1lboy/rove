@@ -26,7 +26,7 @@ export function RoutineDetail(props: {
   targetTitle: string | undefined
   now: number
   when: (iso: string | undefined) => string
-  openRun: (taskId: string) => void
+  openRun: (taskId: string, tabId?: string) => void
   onRunNow: () => void
   onToggle: () => void
   onDelete: () => void

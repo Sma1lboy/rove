@@ -59,6 +59,8 @@ const SCENES: readonly Scene[] = [
     steps: ["Fix flaky refund webhook test", "Chat", "3 tool calls"],
     phone: ["Fix flaky refund webhook test", "Views: Terminal", "Chat", "3 tool calls"],
   },
+  { name: "routine-tab", steps: ["Routines", "Friday week review"] },
+  { name: "routine-tab-open", steps: ["Routines", "Friday week review", "run:tab-2"] },
   { name: "new-folder", steps: ["Choose folder"], phone: null },
   { name: "new-engine", steps: ["Claude"], phone: null },
   { name: "new-advanced", steps: [] },
@@ -83,6 +85,15 @@ const SCENES: readonly Scene[] = [
 async function click(page: Page, label: string): Promise<void> {
   if (label.startsWith("menu:")) {
     await page.getByText(label.slice(5), {exact:true}).first().click({button:"right",timeout: STEP_MS})
+    return
+  }
+  if (label.startsWith("run:")) {
+    const tabId = label.slice(4)
+    await page.locator("[data-run-link]").filter({ hasText: tabId }).click({ timeout: STEP_MS })
+    await page.waitForFunction((tab) => {
+      const selected = JSON.parse(localStorage.getItem("rove.web.selection") ?? "{}")
+      return selected.taskId === "B-ALFRED" && selected.tabId === tab
+    }, tabId, { timeout: STEP_MS })
     return
   }
   const exact = { name: label, exact: true }

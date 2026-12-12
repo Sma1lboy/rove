@@ -379,6 +379,16 @@
             "restored": false,
             "tracked": true
           }
+        },
+        {
+          "id": "tab-2",
+          "kind": "engine",
+          "title": "Weekly reviews",
+          "engineName": "Claude",
+          "engineProtocol": "claude",
+          "alive": true,
+          "engineAlive": true,
+          "conversation": null
         }
       ]
     },
@@ -483,6 +493,44 @@
       ]
     }
   },
+  "weeklyConversation": {
+    "source": "history",
+    "vendor": "claude",
+    "running": false,
+    "history": {
+      "totalMessages": 1,
+      "limited": false,
+      "messages": [
+        {
+          "role": "assistant",
+          "timestamp": { "$ago_min": 1440 },
+          "blocks": [{ "type": "text", "text": "Weekly review: all three release checks passed." }]
+        }
+      ]
+    }
+  },
+  "weeklyRuns": [
+    {
+      "id": "weekly-2",
+      "automationId": "r-b3",
+      "runNumber": 2,
+      "trigger": "scheduled",
+      "status": "dispatched",
+      "at": { "$ago_min": 1440 },
+      "taskId": "B-ALFRED",
+      "tabId": "tab-2"
+    },
+    {
+      "id": "weekly-1",
+      "automationId": "r-b3",
+      "runNumber": 1,
+      "trigger": "scheduled",
+      "status": "dispatched",
+      "at": { "$ago_min": 11520 },
+      "taskId": "B-ALFRED",
+      "tabId": "tab-1"
+    }
+  ],
   "routines": [
     {
       "id": "r-b1",

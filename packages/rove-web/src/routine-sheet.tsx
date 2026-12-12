@@ -215,7 +215,7 @@ function RunRow(props: {
   status: string
   now: number
   when: (iso: string | undefined) => string
-  open: (taskId: string) => void
+  open: (taskId: string, tabId?: string) => void
 }) {
   const { auto } = useCopy()
   const { run } = props
@@ -232,13 +232,14 @@ function RunRow(props: {
   return (
     <PhoneStatusRow
       mark={null}
-      title={`#${run.runNumber} ${props.status}`}
+      data-run-link=""
+      title={[`#${run.runNumber} ${props.status}`, run.tabId].filter(Boolean).join(" · ")}
       line2={
         <span className="min-w-0 wrap-anywhere">{[runEngineLabel(run), ...line].filter(Boolean).join(" · ")}</span>
       }
       status={<LookDots look={routineLook(run.status, true)} />}
       disabled={!taskId}
-      onClick={() => taskId && props.open(taskId)}
+      onClick={() => taskId && props.open(taskId, run.tabId)}
     />
   )
 }

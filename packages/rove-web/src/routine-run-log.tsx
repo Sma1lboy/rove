@@ -75,7 +75,7 @@ export function RunLog(props: {
   runs: readonly AutomationRun[]
   now: number
   when: (iso: string | undefined) => string
-  openRun: (taskId: string) => void
+  openRun: (taskId: string, tabId?: string) => void
 }) {
   useLocale()
   const { auto } = useCopy()
@@ -125,7 +125,12 @@ export function RunLog(props: {
           return (
             <div key={run.id} className={RT_RUN}>
               {taskId ? (
-                <button type="button" className={RT_RUN_OPEN} onClick={() => props.openRun(taskId)}>
+                <button
+                  type="button"
+                  data-run-link=""
+                  className={RT_RUN_OPEN}
+                  onClick={() => props.openRun(taskId, run.tabId)}
+                >
                   {line}
                 </button>
               ) : (
