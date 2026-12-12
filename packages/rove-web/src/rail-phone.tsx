@@ -15,6 +15,7 @@ import { agentless } from "./rail-glyphs.ts"
 import { groupSlotData, rowSlotData, sameRailRowProps } from "./rail-row.tsx"
 import { openViewMenu } from "./rail-sort.ts"
 import type { RailRowProps } from "./rail-view.tsx"
+import { BOTS_KEY } from "./rail.ts"
 import { relayed } from "./relay-transport.ts"
 import { lastReply, requestRemembered } from "./remembered.ts"
 import { type RoutinesReply, routineNeedsYou } from "./routines-data.ts"
@@ -51,6 +52,7 @@ function PhoneRailRowInner(props: RailRowProps) {
   const returns = useStore(listReturns)
   const pack = useActiveThemePackage()
   if (row.kind === "project" || row.kind === "state") {
+    const bots = row.id === `project:${BOTS_KEY}`
     const section = row.kind === "state" && row.parent !== undefined
     const head = (
       <h2
@@ -60,6 +62,7 @@ function PhoneRailRowInner(props: RailRowProps) {
       >
         <PhoneGroupHead
           label={row.label}
+          onOpen={bots ? () => openPage("bots") : undefined}
           collapsed={!!props.collapsed}
           foldLabel={t(props.collapsed ? "rail.expandGroup" : "rail.collapseGroup", { name: row.label })}
           onToggle={props.onClick}
@@ -71,7 +74,7 @@ function PhoneRailRowInner(props: RailRowProps) {
                   onClick: (e) => openViewMenu(e, row.kind === "project" ? row.id : undefined),
                 }
           }
-          add={props.onNewTask ? { label: t("rail.newTask"), onClick: props.onNewTask } : undefined}
+          add={props.onNewTask ? { label: t(bots ? "bots.add" : "rail.newTask"), onClick: props.onNewTask } : undefined}
         />
       </h2>
     )

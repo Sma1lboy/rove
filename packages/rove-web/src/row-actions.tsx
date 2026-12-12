@@ -185,7 +185,7 @@ const copyPath = (model: AppModel, task: TaskRow, what: string): void =>
     .then((res) => copy(res.task.worktreePath, what))
     .catch((e) => toast(String(e), "error"))
 
-function botMenu(model: AppModel, task: TaskRow): MenuItem[] {
+export function botManagementItems(model: AppModel, task: TaskRow): MenuItem[] {
   const items: MenuItem[] = []
   if (!isRoveBot(task)) items.push({ label: t("bots.faceEdit"), section: "edit", run: () => openBotLook(model, task) })
   items.push(
@@ -198,6 +198,11 @@ function botMenu(model: AppModel, task: TaskRow): MenuItem[] {
       run: () => void archiveFlow(model, task, "archive.botHidden"),
     },
   )
+  return items
+}
+
+function botMenu(model: AppModel, task: TaskRow): MenuItem[] {
+  const items = botManagementItems(model, task)
   if (!task.machine)
     items.push({
       label: tc("tasks", "menu.deleteBot"),

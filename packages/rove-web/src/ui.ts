@@ -111,6 +111,7 @@ export interface Preview {
 }
 
 export const PAGE_IDS = [
+  "bots",
   "worktrees",
   "update",
   "kanban",

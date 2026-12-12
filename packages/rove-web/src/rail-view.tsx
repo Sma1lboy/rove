@@ -13,7 +13,7 @@ import { InboxDialog, openSettings as openSettingsPage } from "./lazy-views.tsx"
 import { rowCloud, useMachines } from "./machines-view.tsx"
 import type { AppModel } from "./model.ts"
 import { moveMode } from "./move-mode.ts"
-import { PageNav } from "./pages-host.tsx"
+import { PageNav, PhoneBotsLink } from "./pages-host.tsx"
 import { ArchiveButton } from "./rail-archive.tsx"
 import { BotArrival } from "./rail-arrive.tsx"
 import { treeGuides } from "./rail-blocks.ts"
@@ -348,6 +348,7 @@ export const RailView = memo(function RailView({ model, narrow }: { model: AppMo
           )}
           <ResumeActions model={model} />
           {narrow && payload && <PhoneRailNote model={model} />}
+          {narrow && payload && !rows.some((row) => row.id === `project:${BOTS_KEY}`) && <PhoneBotsLink />}
           {narrow && archive}
           {moving && (
             <div className={`${RAIL_SEARCH} mono`}>

@@ -28,6 +28,7 @@ export const IssuesView = lazy(() => loadPages().then((m) => ({ default: m.Issue
 export const KanbanView = lazy(() => loadPages().then((m) => ({ default: m.KanbanView })))
 export const ModsView = lazy(() => loadPages().then((m) => ({ default: m.ModsView })))
 export const RoutinesView = lazy(() => loadPages().then((m) => ({ default: m.RoutinesView })))
+export const BotsView = lazy(() => loadPages().then((m) => ({ default: m.BotsView })))
 export const SessionsView = lazy(() => loadPages().then((m) => ({ default: m.SessionsView })))
 export const UpdateView = lazy(() => loadPages().then((m) => ({ default: m.UpdateView })))
 export const UsageView = lazy(() => loadPages().then((m) => ({ default: m.UsageView })))

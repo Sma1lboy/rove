@@ -37,6 +37,7 @@ import {
 function backLabel(openPage: PageId | null): string {
   if (!openPage || openPage === "sessions") return t("settings.back")
   const name: Record<Exclude<PageId, "sessions">, string> = {
+    bots: t("bots.manager"),
     kanban: tt("nav.kanban"),
     routines: tt("nav.automations"),
     issues: tt("nav.issues"),

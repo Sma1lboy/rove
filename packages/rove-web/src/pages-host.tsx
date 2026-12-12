@@ -11,11 +11,11 @@ import {
   type Icon as TablerIcon,
 } from "@tabler/icons-react"
 import { Suspense, memo, useEffect } from "react"
-import { openNewBot } from "./bots-dialog.tsx"
 import { warmBotParts } from "./bots.ts"
 import { t } from "./i18n/index.ts"
 import { openConnectors, openPage } from "./layout.ts"
 import {
+  BotsView,
   CompareView,
   ConnectorsView,
   IssuesView,
@@ -62,6 +62,7 @@ export function usePageNav(
     openPage("mods")
   }
   return [
+    { id: "bots", label: t("bots.manager"), icon: IconGhost2, active: open === "bots", onOpen: () => openPage("bots") },
     ...NAV.filter((item) => !item.mod || installed.has(item.mod)).flatMap((item) => [
       {
         id: item.id,
@@ -99,6 +100,16 @@ export function usePageNav(
   ]
 }
 
+export function PhoneBotsLink() {
+  return (
+    <div className={RAIL_NAV}>
+      <RailNavRow icon={IconGhost2} onSelect={() => openPage("bots")}>
+        {t("bots.manager")}
+      </RailNavRow>
+    </div>
+  )
+}
+
 export const PageNav = memo(function PageNav({ model }: { model: AppModel }) {
   const items = usePageNav(model)
   useEffect(() => {
@@ -110,13 +121,10 @@ export const PageNav = memo(function PageNav({ model }: { model: AppModel }) {
       <RailNavRow plus icon={IconEdit} onSelect={() => startNewTask()}>
         {t("rail.newTask")}
       </RailNavRow>
-      <RailNavRow icon={IconGhost2} onSelect={() => openNewBot(model)}>
-        {t("bots.manager")}
-        <span className={RAIL_NAV_BADGE}>{t("bots.beta")}</span>
-      </RailNavRow>
       {items.map((item) => (
         <RailNavRow key={item.id} icon={item.icon} active={item.active} onSelect={item.onOpen}>
           {item.label}
+          {item.id === "bots" && <span className={RAIL_NAV_BADGE}>{t("bots.beta")}</span>}
         </RailNavRow>
       ))}
     </div>
@@ -126,7 +134,9 @@ export const PageNav = memo(function PageNav({ model }: { model: AppModel }) {
 export function PagesHost({ model, page: current }: { model: AppModel; page: PageId }) {
   const installed = useStore(model.installedMods)
   const content =
-    current === "kanban" && installed.has("kanban") ? (
+    current === "bots" ? (
+      <BotsView model={model} />
+    ) : current === "kanban" && installed.has("kanban") ? (
       <KanbanView model={model} />
     ) : current === "routines" ? (
       <RoutinesView model={model} />

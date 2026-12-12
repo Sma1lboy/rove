@@ -202,6 +202,7 @@ export const MANIFEST: readonly Entry[] = [
   { id: "page-usage", caption: "Usage", storage: page("usage") },
   { id: "page-sessions", caption: "Sessions of a project (its name in the sidebar)", steps: [{ click: "acme-api" }] },
   { id: "page-sessions-archived", caption: "Sessions: archived", steps: [{ click: "acme-api" }, { click: "Archived" }] },
+  { id: "page-bots", caption: "Bots", on: ["desktop", "phone"], storage: page("bots") },
   { id: "page-mods", caption: "Mods", storage: page("mods") },
   { id: "page-connectors", caption: "Connectors", on: ["desktop", "phone"], storage: page("connectors") },
   { id: "page-update", caption: "Update (sidebar key u)", steps: railKey("u") },

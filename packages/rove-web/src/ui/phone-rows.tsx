@@ -49,6 +49,7 @@ const HEAD_ACTION =
 export function PhoneGroupHead(props: {
   label: string
   collapsed: boolean
+  onOpen?: (() => void) | undefined
   foldLabel: string
   onToggle: () => void
   view?: { label: string; onClick: (e: MouseEvent<HTMLButtonElement>) => void }
@@ -59,13 +60,24 @@ export function PhoneGroupHead(props: {
       <button
         type="button"
         className={HEAD_BUTTON}
-        aria-expanded={!props.collapsed}
-        aria-label={props.foldLabel}
-        onClick={props.onToggle}
+        onClick={props.onOpen ?? props.onToggle}
+        aria-expanded={props.onOpen ? undefined : !props.collapsed}
+        aria-label={props.onOpen ? undefined : props.foldLabel}
       >
         <span className="truncate tracking-[0.06em] uppercase">{props.label}</span>
-        {props.collapsed && <Chevron right />}
+        {!props.onOpen && props.collapsed && <Chevron right />}
       </button>
+      {props.onOpen && (
+        <button
+          type="button"
+          className={HEAD_ACTION}
+          aria-expanded={!props.collapsed}
+          aria-label={props.foldLabel}
+          onClick={props.onToggle}
+        >
+          <Chevron right={props.collapsed} />
+        </button>
+      )}
       {(props.view || props.add) && (
         <span className="-mr-2 flex flex-none items-center gap-2">
           {props.view && (
