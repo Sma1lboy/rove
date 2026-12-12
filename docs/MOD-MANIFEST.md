@@ -99,4 +99,6 @@ Every mod command receives these variables (config `.env`, state dir, and `log.j
 | `ROVE_MOD_ACTION_ID`, `ROVE_MOD_INVOKE_CWD` | Invoked action id and caller cwd |
 | `ROVE_MOD_ENTRYPOINT_ID` | Pane entrypoint id (cwd is session worktree) |
 
+When a mod calls `rove api add` with a prompt, `send` (except `--plain`), or `dispatch` (including SDK `dispatch()`), keep both `ROVE_MOD_ID` and `ROVE_MOD_ROOT` in the environment. Rove adds a unique mod header to the engine input. Web chat uses the local inbound log to replace that header with the manifest name and shows the mod id on hover. This is a display hint, not authorization. Once the log entry expires the header remains visible as text.
+
 Never store durable state inside `ROVE_MOD_ROOT`; updates replace that directory.
