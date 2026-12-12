@@ -1,5 +1,6 @@
 import { IconPencil, IconSparkles } from "@tabler/icons-react"
 import { useEffect, useLayoutEffect, useRef, useState } from "react"
+import { watchMemory } from "./bot-memory.ts"
 import { botTab } from "./bots.ts"
 import { t } from "./i18n/index.ts"
 import { composing } from "./ime.ts"
@@ -30,11 +31,26 @@ export function BotFile(props: { model: AppModel; taskId: string; name: string; 
   const [conflict, setConflict] = useState<string | null>(null)
   const [ask, setAsk] = useState<string | null>(null)
   useEffect(() => {
-    if (props.busy) return
-    model.client.request<{ files: Record<string, string> }>("bots.files", { taskId }).then(
-      (fresh) => setSaved(fresh.files[name] ?? ""),
-      () => {},
-    )
+    let current = true
+    const stop =
+      name === "MEMORY.md"
+        ? watchMemory(model.client, taskId, (text) => {
+            current = false
+            setSaved(text)
+          })
+        : undefined
+    if (!props.busy) {
+      model.client.request<{ files: Record<string, string> }>("bots.files", { taskId }).then(
+        (fresh) => {
+          if (current) setSaved(fresh.files[name] ?? "")
+        },
+        () => {},
+      )
+    }
+    return () => {
+      current = false
+      stop?.()
+    }
   }, [props.busy, model, taskId, name])
   const send = (): void => {
     const what = ask?.trim()

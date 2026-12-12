@@ -483,6 +483,16 @@ export function entryCopyText(entry: Entry, failed: ReadonlySet<string>, decline
 
 const DAY_GAP_MS = 30 * 60_000
 
+export function dayLabel(at: string, locale: string): string {
+  const when = new Date(at)
+  const days = Math.round((new Date().setHours(0, 0, 0, 0) - new Date(when).setHours(0, 0, 0, 0)) / 86_400_000)
+  const day =
+    days <= 1
+      ? new Intl.RelativeTimeFormat(locale, { numeric: "auto" }).format(-days, "day")
+      : when.toLocaleDateString(locale, { month: "short", day: "numeric" })
+  return `${day.charAt(0).toUpperCase()}${day.slice(1)} ${when.toLocaleTimeString(locale, { hour: "numeric", minute: "2-digit" })}`
+}
+
 export function dayBreak(prev: Entry | undefined, entry: Entry): boolean {
   const at = Date.parse(entry.at)
   if (entry.role === "system" || Number.isNaN(at)) return false

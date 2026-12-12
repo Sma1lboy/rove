@@ -27,6 +27,7 @@ const SCENES: readonly Scene[] = [
   { name: "archive", steps: ["payments-api", "Archived 1"] },
   { name: "archive-active", steps: ["payments-api", "Select"] },
   { name: "bot-chat", steps: ["Alfred"] },
+  { name: "bot-memory", steps: ["Alfred", "Save to memory"] },
   { name: "bot-panel", steps: ["Alfred", "Bot"] },
   { name: "bot-panel-context", steps: ["Alfred", "Bot", "24% used"] },
   { name: "bot-panel-stopped", steps: ["Alfred", "Bot", "1 more stopped"] },

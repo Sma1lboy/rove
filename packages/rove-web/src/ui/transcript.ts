@@ -40,8 +40,10 @@ export const CHAT_DAY = "m-0 mt-5 mb-1 text-center font-sans text-meta text-subt
 export const CHAT_BUBBLE_IN = `${CHAT_BUBBLE} origin-bottom-right motion-safe:animate-bubble-in`
 export const chatSaidClass = (role: string, fresh: boolean): string =>
   role === "other" ? CHAT_BUBBLE_OTHER : role !== "user" ? CHAT_SAID : fresh ? CHAT_BUBBLE_IN : CHAT_BUBBLE
-export const CHAT_FOOT =
-  "absolute left-0 -bottom-5.5 z-1 flex opacity-0 group-hover/entry:opacity-100 focus-within:opacity-100 group-data-bot/chat:left-5.5 touch:static touch:mt-0.5 touch:-ml-1.5 touch:opacity-100 group-data-bot/chat:touch:ml-4"
+const TURN_ACTIONS =
+  "absolute -bottom-5.5 z-1 flex opacity-0 group-hover/entry:opacity-100 focus-within:opacity-100 touch:static touch:mt-0.5 touch:opacity-100"
+export const CHAT_FOOT = `${TURN_ACTIONS} left-0 group-data-bot/chat:left-5.5 touch:-ml-1.5 group-data-bot/chat:touch:ml-4`
+export const CHAT_USER_FOOT = `${TURN_ACTIONS} right-5.5 touch:mr-4`
 
 export const CHAT_ROW = "m-0 flex min-h-7 min-w-0 items-center gap-1.5 font-mono text-meta leading-body text-subtle"
 export const CHAT_ROW_STEP = "mt-0.5 first:mt-0"
