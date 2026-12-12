@@ -1,7 +1,6 @@
 import { IconPencil, IconSparkles } from "@tabler/icons-react"
 import { useEffect, useLayoutEffect, useRef, useState } from "react"
 import { botTab } from "./bots.ts"
-import { useFileDraft } from "./file-drafts.ts"
 import { t } from "./i18n/index.ts"
 import { composing } from "./ime.ts"
 import type { AppModel } from "./model.ts"
@@ -23,12 +22,26 @@ import { Button } from "./ui/button.tsx"
 import { Chevron } from "./ui/chevron.tsx"
 import { Fold, Swap } from "./ui/motion.tsx"
 
+type Draft = { draft: string; base: string; conflict: string | null }
+const drafts = new WeakMap<AppModel, Map<string, Draft>>()
+const draftsOf = (model: AppModel): Map<string, Draft> => {
+  const files = drafts.get(model) ?? new Map<string, Draft>()
+  drafts.set(model, files)
+  return files
+}
+
 export function BotFile(props: { model: AppModel; taskId: string; name: string; text: string; busy: boolean }) {
   const { model, taskId, name } = props
+  const key = `${taskId}/${name}`
   const [saved, setSaved] = useState<string | null>(null)
-  const [draft, setDraft] = useState<string | null>(null)
-  const [base, setBase] = useState("")
-  const [conflict, setConflict] = useState<string | null>(null)
+  const [draft, setDraft] = useState<string | null>(() => draftsOf(model).get(key)?.draft ?? null)
+  const [base, setBase] = useState(() => draftsOf(model).get(key)?.base ?? "")
+  const [conflict, setConflict] = useState<string | null>(() => draftsOf(model).get(key)?.conflict ?? null)
+  useEffect(() => {
+    const files = draftsOf(model)
+    if (draft === null || (draft === base && conflict === null)) files.delete(key)
+    else files.set(key, { draft, base, conflict })
+  }, [model, key, draft, base, conflict])
   const [ask, setAsk] = useState<string | null>(null)
   useEffect(() => {
     if (props.busy) return
@@ -43,50 +56,24 @@ export function BotFile(props: { model: AppModel; taskId: string; name: string; 
     setAsk(null)
     void deliver(model, taskId, botTab([]), t("bots.fileAskPrompt", { name, what }), props.busy).catch(() => {})
   }
-  const { slot, busy } = useFileDraft(model, taskId, name)
-  const [restored, setRestored] = useState(slot.read)
-  useLayoutEffect(() => {
-    if (!restored) return
-    setDraft(restored.draft)
-    setBase(restored.base)
-    setConflict(restored.conflict)
-  }, [restored])
-  useLayoutEffect(() => {
-    if (draft !== null) slot.keep({ draft, base, conflict })
-  }, [slot, draft, base, conflict])
-  useLayoutEffect(
-    () =>
-      slot.onSaved((text) => {
-        setSaved(text)
-        setDraft(null)
-        setRestored(null)
-      }),
-    [slot],
-  )
-  const discard = () => {
-    slot.discard()
-    setDraft(null)
-    setRestored(null)
-  }
+  const [busy, setBusy] = useState(false)
   const field = useRef<HTMLTextAreaElement>(null)
   const editing = draft !== null
   useEffect(() => {
     const el = field.current
     if (!editing || !el) return
-    if (restored) return
     el.focus()
     el.setSelectionRange(el.value.length, el.value.length)
-  }, [editing, restored])
+  }, [editing])
   const text = saved ?? props.text
   const during = async (work: () => Promise<void>) => {
-    if (slot.busy.get()) return
-    slot.busy.set(true)
+    setBusy(true)
     try {
       await work()
     } catch (err) {
       toast(err instanceof Error ? err.message : String(err), "error")
     } finally {
-      slot.busy.set(false)
+      setBusy(false)
     }
   }
   const edit = () =>
@@ -112,7 +99,9 @@ export function BotFile(props: { model: AppModel; taskId: string; name: string; 
         setConflict(result.conflict)
         return
       }
-      slot.saved(draft)
+      draftsOf(model).delete(key)
+      setSaved(draft)
+      setDraft(null)
     })
   return (
     <div className={BOT_FILE} data-tp-part="bot-file">
@@ -169,7 +158,6 @@ export function BotFile(props: { model: AppModel; taskId: string; name: string; 
         <FilePreview name={name} text={text.trim()} />
       ) : (
         <>
-          {restored && <output className={`${BOT_EMPTY} motion-safe:animate-fade-in`}>{t("bots.fileRestored")}</output>}
           <textarea
             className={BOT_FILE_EDIT}
             aria-label={name}
@@ -178,7 +166,7 @@ export function BotFile(props: { model: AppModel; taskId: string; name: string; 
             ref={field}
             onChange={(e) => setDraft(e.target.value)}
             onKeyDown={(e) => {
-              if (e.key === "Escape" && !busy) discard()
+              if (e.key === "Escape") setDraft(null)
               if (conflict === null && e.key === "Enter" && (e.metaKey || e.ctrlKey)) void save()
             }}
           />
@@ -198,7 +186,7 @@ export function BotFile(props: { model: AppModel; taskId: string; name: string; 
             )}
           </Fold>
           <div className={BOT_FILE_ACTIONS}>
-            <Button disabled={busy} onClick={discard}>
+            <Button disabled={busy} onClick={() => setDraft(null)}>
               {t("dialog.cancel")}
             </Button>
             <Button variant="filled" disabled={busy || draft === base} onClick={() => void save()}>
