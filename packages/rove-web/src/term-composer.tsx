@@ -126,15 +126,11 @@ export function TermComposer({
   }
   const send = async (draft = text, hold = false): Promise<boolean> => {
     if (preparing.current || (draft.trim() === "" && attachments.length === 0)) return false
-    const ahead = chat === true && !hold
     const wipe = (): void => {
       setDraft(key, chat ? leftAfterSend(getDraft(key), draft) : "")
       clear()
     }
     let prompt = ""
-    const undo = (): void => {
-      if (hold && chat) setDraft(key, getDraft(key).trim() ? `${prompt}\n${getDraft(key)}` : prompt)
-    }
     preparing.current = true
     setBusy(true)
     try {
@@ -144,29 +140,28 @@ export function TermComposer({
         preparing.current = false
       }
       if (!prompt) return false
-      const going = ahead
-        ? deliver(model, taskId, tabId, prompt, running && !live?.ask)
-        : model.client.request<SendReply>("tab.send", { taskId, tabId, prompt, ...(hold ? { queue: true } : {}) })
-      if (chat) wipe()
-      if (ahead) setBusy(false)
+      const going = chat
+        ? deliver(model, taskId, tabId, prompt, running && !live?.ask, { hold })
+        : model.client.request<SendReply>("tab.send", { taskId, tabId, prompt })
+      if (chat) {
+        wipe()
+        setBusy(false)
+      }
       const res = await going
       if (res.queued) toast(t("chatbar.queuedToast"))
       else if (!res.delivered) {
-        if (!ahead) toast(t("layout.composerNotSent", { reason: res.reason ?? "" }), "error")
-        undo()
-        return ahead
+        if (!chat) toast(t("layout.composerNotSent", { reason: res.reason ?? "" }), "error")
+        return chat
       }
       if (!chat) wipe()
       sent.current = res.queued ? sent.current : prompt
-      if (res.queued) void queue.refresh()
       window.setTimeout(() => setTyping(false), GROW_MS)
       if (heard.current) void learnFromSend(model.client, heard.current, draft)
       heard.current = null
       return true
     } catch (err) {
-      if (!ahead) toast(sendError(err), "error")
-      undo()
-      return ahead
+      if (!chat) toast(sendError(err), "error")
+      return chat
     } finally {
       setBusy(false)
     }

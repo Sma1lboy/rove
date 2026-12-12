@@ -14,6 +14,7 @@ import { ImageRef } from "./transcript-image.tsx"
 import { toast } from "./ui.ts"
 import { Button } from "./ui/button.tsx"
 import { QueueRows } from "./ui/chat-composer.tsx"
+import { Dots } from "./ui/dots.tsx"
 import * as s from "./ui/transcript.ts"
 
 export interface Unsent {
@@ -21,11 +22,15 @@ export interface Unsent {
   readonly text: string
   readonly failed?: string
   readonly waits?: boolean
+  readonly hold?: boolean
+  readonly queueId?: string
+  readonly sending?: boolean
 }
 
 export interface SendReply {
   readonly delivered: boolean
   readonly queued?: boolean
+  readonly queueId?: string
   readonly reason?: string
 }
 
@@ -36,7 +41,17 @@ const disk = typeof sessionStorage === "undefined" ? null : sessionStorage
 export function keptOutbox(raw: string | null): { items: Held; since: [number, number][] } {
   try {
     const kept = JSON.parse(raw ?? "") as { items?: Held; since?: [number, number][] }
-    if (kept.items && Array.isArray(kept.since)) return { items: kept.items, since: kept.since }
+    if (kept.items && Array.isArray(kept.since)) {
+      const items = Object.fromEntries(
+        Object.entries(kept.items).map(([key, list]) => [
+          key,
+          list.map((item) =>
+            item.hold && !item.queueId && !item.failed ? { ...item, failed: t("chatbar.notArrived") } : item,
+          ),
+        ]),
+      )
+      return { items, since: kept.since }
+    }
   } catch {
     return { items: {}, since: [] }
   }
@@ -55,6 +70,7 @@ outbox.subscribe(() => {
   const live = new Set(Object.values(items).flatMap((list) => list.map((item) => item.id)))
   disk?.setItem(KEPT, JSON.stringify({ items, since: [...since].filter(([id]) => live.has(id)) }))
 })
+const pending = new Map<number, Promise<SendReply>>()
 const STUCK_MS = 4000
 
 export const flies = (entry: Entry): boolean =>
@@ -89,35 +105,73 @@ export function landed(waiting: readonly Unsent[], from: ReadonlyMap<number, num
   })
 }
 
+export function queueRead(key: string, seen: readonly Unsent[]): void {
+  if (seen.some((item) => item.queueId))
+    edit(key, (items) => items.filter((item) => !item.queueId || !seen.includes(item)))
+}
+
+export async function sendNow(model: AppModel, taskId: string, tabId: string, id: number): Promise<void> {
+  const key = liveKey(taskId, tabId)
+  const mark = (sending: boolean) =>
+    edit(key, (items) => items.map((item) => (item.id === id ? { ...item, sending } : item)))
+  mark(true)
+  try {
+    const send = pending.get(id)
+    if (send && !(await send).delivered) return
+    if (outbox.get()[key]?.some((item) => item.id === id && !item.failed))
+      await model.client.request("tab.interrupt", { taskId, tabId })
+  } catch (err) {
+    mark(false)
+    throw err
+  }
+}
+
 export async function deliver(
   model: AppModel,
   taskId: string,
   tabId: string,
   prompt: string,
   waits: boolean,
-  again?: number,
+  { again, hold = false }: { again?: number; hold?: boolean } = {},
 ): Promise<SendReply> {
   const key = liveKey(taskId, tabId)
   const id = again ?? ++ids
   shown.add(squash(prompt))
   since.set(id, tip.get(key) ?? -1)
-  edit(key, (items) => [...items.filter((item) => item.id !== id), { id, text: prompt, ...(waits ? { waits } : {}) }])
+  edit(key, (items) => [
+    ...items.filter((item) => item.id !== id),
+    { id, text: prompt, ...(waits ? { waits } : {}), ...(hold ? { hold } : {}) },
+  ])
   const fail = (failed: string) =>
     edit(key, (items) => items.map((item) => (item.id === id ? { ...item, failed } : item)))
   try {
     const ask = (tab: boolean) =>
-      model.client.request<SendReply>("tab.send", { taskId, ...(tab ? { tabId } : {}), prompt })
+      model.client.request<SendReply>("tab.send", {
+        taskId,
+        ...(tab ? { tabId } : {}),
+        prompt,
+        ...(hold ? { queue: true } : {}),
+      })
     const cold = (err: unknown) =>
       err instanceof BridgeRequestError &&
       err.code === "TAB_NOT_FOUND" &&
       isBot(model.tasks.get()?.tasks.find((row) => row.id === taskId))
-    const res = await ask(true).catch((err) => (cold(err) ? ask(false) : Promise.reject(err)))
-    if (res.queued) edit(key, (items) => items.filter((item) => item.id !== id))
+    const request = ask(true).catch((err) => (cold(err) ? ask(false) : Promise.reject(err)))
+    pending.set(id, request)
+    const res = await request
+    if (res.queued)
+      edit(key, (items) =>
+        items.map((item) => (item.id === id ? { ...item, hold: true, queueId: res.queueId ?? String(id) } : item)),
+      )
+    else if (res.delivered && hold)
+      edit(key, (items) => items.map((item) => (item.id === id ? { ...item, hold: false, sending: true } : item)))
     else if (!res.delivered) fail(t("layout.composerNotSent", { reason: res.reason ?? "" }))
     return res
   } catch (err) {
     fail(sendError(err))
     throw err
+  } finally {
+    pending.delete(id)
   }
 }
 
@@ -147,21 +201,21 @@ export function Outbox({
 }: { model: AppModel; taskId: string; tabId: string; entries: readonly Entry[]; idle?: boolean; ask?: string }) {
   const key = liveKey(taskId, tabId)
   const all = useStore(outbox)[key]
-  const ahead = (all ?? []).some((item) => item.waits && item.failed === undefined)
+  const ahead = (all ?? []).some((item) => item.waits && !item.hold && item.failed === undefined)
   useEffect(() => {
     if (ask && ahead) void model.client.request("live.control", { taskId, tabId, op: "yield", id: ask }).catch(() => {})
   }, [ask, ahead, model, taskId, tabId])
   useEffect(() => {
     tip.set(key, entries.at(-1)?.index ?? -1)
     const done = landed(
-      (all ?? []).filter((item) => !item.failed),
+      (all ?? []).filter((item) => !item.failed && !item.hold),
       since,
       entries,
     )
     if (done.length > 0) edit(key, (old) => old.filter((item) => !done.includes(item)))
   }, [all, entries, key])
   useEffect(() => {
-    const stuck = idle ? (all ?? []).filter((item) => item.waits && item.failed === undefined) : []
+    const stuck = idle ? (all ?? []).filter((item) => item.waits && !item.hold && item.failed === undefined) : []
     if (stuck.length === 0) return
     const timer = window.setTimeout(
       () =>
@@ -172,7 +226,7 @@ export function Outbox({
     )
     return () => window.clearTimeout(timer)
   }, [idle, all, key])
-  const items = (all ?? []).filter((item) => !item.waits || item.failed !== undefined)
+  const items = (all ?? []).filter((item) => (!item.hold && (!item.waits || item.sending)) || item.failed !== undefined)
   const back = (item: Unsent): void => {
     const draft = draftKey(taskId, tabId)
     const typed = getDraft(draft)
@@ -193,12 +247,22 @@ export function Outbox({
       >
         <Sent model={model} text={item.text} />
       </div>
+      {item.sending && !item.failed && (
+        <output className="text-subtle" aria-label={t("chatbar.sending")}>
+          <Dots />
+        </output>
+      )}
       {item.failed !== undefined && (
         <div className={s.CHAT_UNSENT} role="alert">
           <span className="min-w-0 truncate">{item.failed}</span>
           <Button
             variant="link"
-            onClick={() => void deliver(model, taskId, tabId, item.text, item.waits === true, item.id).catch(() => {})}
+            onClick={() =>
+              void deliver(model, taskId, tabId, item.text, item.waits === true, {
+                again: item.id,
+                hold: item.hold === true,
+              }).catch(() => {})
+            }
           >
             {t("chatbar.resend")}
           </Button>
@@ -214,7 +278,7 @@ export function Outbox({
 export function OutboxWaiting({ model, taskId, tabId }: { model: AppModel; taskId: string; tabId: string }) {
   const all = useStore(outbox)[liveKey(taskId, tabId)] ?? []
   const items = all
-    .filter((item) => item.waits && item.failed === undefined)
+    .filter((item) => item.waits && !item.hold && !item.sending && item.failed === undefined)
     .map((item) => ({ id: String(item.id), ...splitImageRefs(item.text) }))
   return (
     <QueueRows
@@ -225,8 +289,8 @@ export function OutboxWaiting({ model, taskId, tabId }: { model: AppModel; taskI
         </span>
       }
       nowLabel={t("chatbar.sendNow")}
-      onNow={() =>
-        void model.client.request("tab.interrupt", { taskId, tabId }).catch((err) => toast(sendError(err), "error"))
+      onNow={(item) =>
+        void sendNow(model, taskId, tabId, Number(item.id)).catch((err) => toast(sendError(err), "error"))
       }
       before={(item) => item.images.map((path) => <ImageRef key={path} model={model} path={path} tiny />)}
     />
