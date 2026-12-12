@@ -7,6 +7,7 @@ import { READ_ONLY_GIT_ENV } from "@sma1lboy/rove-core/lib/git-env.ts"
 import { loadStateFile } from "@sma1lboy/rove-core/state/store.ts"
 import { type CloneIgnoredDeps, cloneIgnoredDirs, defaultCloneDeps } from "./clone-ignored.ts"
 import { canonicalize, worktreeRootFor } from "./paths.ts"
+import { resolveWorktreeStart } from "./resolve-start.ts"
 
 export const WORKTREE_POOL_SIZE_KEY = "worktree.poolSize"
 export const DEFAULT_POOL_SIZE = 2
@@ -201,7 +202,9 @@ export class WorktreePool {
       await discard(exec, entry)
       return false
     }
-    const start = args.baseRef ?? (await gitOut(exec, args.repo, ["rev-parse", "HEAD"]))
+    const start = args.baseRef
+      ? await resolveWorktreeStart(exec, args.repo, args.baseRef)
+      : await gitOut(exec, args.repo, ["rev-parse", "HEAD"])
     const checkout = start
       ? await git(exec, args.target, ["checkout", "-q", "-B", args.branch, start])
       : { exitCode: 1 }

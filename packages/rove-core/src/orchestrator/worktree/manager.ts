@@ -40,6 +40,7 @@ import {
 import { type RemoveOpts, removeWorktree } from "./manager-remove.ts"
 import { canonicalize, remoteWorktreePathFor, requireAbsolute, worktreePathFor } from "./paths.ts"
 import { WorktreePool } from "./pool.ts"
+import { resolveWorktreeStart } from "./resolve-start.ts"
 import { type IgnoredWorkProbe, smallIgnoredPaths } from "./salvage-ignored.ts"
 import type { SalvageRecord } from "./salvage.ts"
 import { parseWorktreeListPorcelain } from "./worktree-list.ts"
@@ -105,7 +106,7 @@ export class GitWorktreeManager implements WorktreeManager {
     const args = exists
       ? ["worktree", "add", worktreePath, branch]
       : baseRef
-        ? ["worktree", "add", "-b", branch, worktreePath, baseRef]
+        ? ["worktree", "add", "-b", branch, worktreePath, await resolveWorktreeStart(ctx.exec, ctx.dir, baseRef)]
         : ["worktree", "add", "-b", branch, worktreePath]
 
     await this.runGit(ctx.exec, args, {
