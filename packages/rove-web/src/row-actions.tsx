@@ -1,5 +1,6 @@
 import { legendCap } from "@sma1lboy/rove-client/keys/help-groups.ts"
 import type { TabRow, TaskRow } from "rove-bridge/protocol"
+import { askBotMenu } from "./ask-bot.ts"
 import { openBotLook } from "./bot-look.tsx"
 import { isBot, isRoveBot } from "./bots.ts"
 import { ChoiceDialog, ConfirmDialog, TextDialog } from "./dialogs.tsx"
@@ -261,6 +262,7 @@ export function taskMenu(model: AppModel, task: TaskRow, tab: TabRow | null): Me
       ...bound("chat.tab.fork"),
       run: () => openNewSessionFrom({ handoff: { taskId: task.id, tabId: tab?.id ?? "tab-1" } }),
     })
+  items.push(...askBotMenu(model, task, tab))
   items.push({
     label: t("menu.newShell"),
     section: "open",
