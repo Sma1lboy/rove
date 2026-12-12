@@ -39,9 +39,11 @@ interface Pending {
 }
 
 const BACKOFF_MS = [500, 1000, 2000, 4000, 8000, 15000]
-const WAKE_PROBE_MS = 4000
-const LISTEN_MS = 3000
-const SILENT_TICKS_BEFORE_PROBE = 3
+const PROBE_MS = 8000
+const LISTEN_MS = 5000
+const QUIET_BEFORE_PROBE_MS = 30_000
+const QUIET_BEFORE_REQUEST_PROBE_MS = 5000
+const JUST_HEARD_MS = 3000
 const CONNECT_DEADLINE_MS = 10_000
 const SEND_ON_RECONNECT = new Set([
   "task.spawn",
@@ -65,8 +67,7 @@ export class BridgeClient {
   private retryTimer: number | null = null
   private deadline: number | null = null
   private listening: number | null = null
-  private heard = false
-  private silentTicks = 0
+  private heardAt = 0
 
   constructor(
     private readonly url: string,
@@ -76,11 +77,15 @@ export class BridgeClient {
   start(): void {
     this.connect()
     const wake = () => {
-      if (document.visibilityState === "visible") this.checkNow()
+      if (document.visibilityState === "visible" && this.quietFor() >= JUST_HEARD_MS) this.checkNow()
     }
     document.addEventListener("visibilitychange", wake)
     window.addEventListener("online", wake)
     window.addEventListener("pageshow", wake)
+  }
+
+  private quietFor(): number {
+    return Date.now() - this.heardAt
   }
 
   private checkNow(): void {
@@ -92,7 +97,7 @@ export class BridgeClient {
     if (!ws || this.conn.get().state !== "open" || this.deadline !== null) return
     let ahead = 0
     for (const p of this.pending.values()) ahead += p.bytes
-    this.armDeadline(ws, WAKE_PROBE_MS + ahead / SLOW_UPLINK_BYTES_PER_MS)
+    this.armDeadline(ws, PROBE_MS + ahead / SLOW_UPLINK_BYTES_PER_MS)
     this.request("hello").then(
       () => this.clearDeadline(),
       (e) => {
@@ -104,9 +109,7 @@ export class BridgeClient {
   private listen(): void {
     if (this.listening !== null) window.clearTimeout(this.listening)
     this.listening = window.setTimeout(() => {
-      this.silentTicks = this.heard ? 0 : this.silentTicks + 1
-      this.heard = false
-      if (this.silentTicks >= SILENT_TICKS_BEFORE_PROBE) this.checkNow()
+      if (document.visibilityState === "visible" && this.quietFor() >= QUIET_BEFORE_PROBE_MS) this.checkNow()
       this.listen()
     }, LISTEN_MS)
   }
@@ -148,13 +151,14 @@ export class BridgeClient {
       }
       return Promise.reject(new BridgeRequestError("NOT_CONNECTED", "not connected to rove"))
     }
-    if (this.silentTicks > 0) this.checkNow()
     const id = this.nextId++
     const frame = JSON.stringify({ id, op, args })
-    return new Promise<T>((resolve, reject) => {
+    const sent = new Promise<T>((resolve, reject) => {
       this.pending.set(id, { resolve: (v) => resolve(v as T), reject, progress: onProgress, bytes: frame.length })
       ws.send(frame)
     })
+    if (this.quietFor() >= QUIET_BEFORE_REQUEST_PROBE_MS) this.checkNow()
+    return sent
   }
 
   private connect(): void {
@@ -168,8 +172,7 @@ export class BridgeClient {
         (hello) => {
           this.clearDeadline()
           this.conn.set({ state: "open", hello, failures: 0 })
-          this.silentTicks = 0
-          this.heard = false
+          this.heardAt = Date.now()
           this.listen()
           for (const hook of this.openHooks) hook()
           const queued = this.queued
@@ -210,8 +213,8 @@ export class BridgeClient {
   }
 
   private receive(raw: string): void {
-    this.heard = true
-    this.silentTicks = 0
+    this.heardAt = Date.now()
+    if (this.conn.get().state === "open") this.clearDeadline()
     let frame: unknown
     try {
       frame = JSON.parse(raw)

@@ -31,7 +31,7 @@ let timers: { at: number; fn: () => void; id: number }[] = []
 let now = 0
 let nextTimer = 1
 const listeners = new Map<string, (() => void)[]>()
-const saved = { ws: globalThis.WebSocket, window: globalThis.window, document: globalThis.document }
+const saved = { ws: globalThis.WebSocket, window: globalThis.window, document: globalThis.document, now: Date.now }
 
 function advance(ms: number) {
   now += ms
@@ -49,14 +49,23 @@ function dropAndWaitForRetry() {
   while (FakeSocket.all.length === n) advance(100)
 }
 
-function wake() {
-  for (const fn of listeners.get("visibilitychange") ?? []) fn()
+function wake(...events: string[]) {
+  for (const name of events.length ? events : ["visibilitychange"]) for (const fn of listeners.get(name) ?? []) fn()
+}
+
+function hellos(ws = FakeSocket.all[0]) {
+  return ws.sent.filter((s) => s.op === "hello").length
+}
+
+function push(ws = FakeSocket.all[0]) {
+  ws.onmessage?.({ data: JSON.stringify({ event: "tasks.changed", data: {} }) })
 }
 
 beforeEach(() => {
   FakeSocket.all = []
   timers = []
-  now = 0
+  now = 1_000_000
+  Date.now = () => now
   listeners.clear()
   const on = (name: string, fn: () => void) => listeners.set(name, [...(listeners.get(name) ?? []), fn])
   Object.assign(globalThis, {
@@ -77,6 +86,7 @@ beforeEach(() => {
 
 afterEach(() => {
   Object.assign(globalThis, { WebSocket: saved.ws, window: saved.window, document: saved.document })
+  Date.now = saved.now
 })
 
 async function connected(): Promise<BridgeClient> {
@@ -86,6 +96,7 @@ async function connected(): Promise<BridgeClient> {
   FakeSocket.all[0].answerHello()
   await Promise.resolve()
   expect(client.conn.get().state).toBe("open")
+  advance(5000)
   return client
 }
 
@@ -93,7 +104,7 @@ describe("a page coming back from sleep", () => {
   test("drops a socket that no longer answers and reconnects", async () => {
     const client = await connected()
     wake()
-    advance(3999)
+    advance(7999)
     expect(client.conn.get().state).toBe("open")
     advance(1)
     expect(client.conn.get().state).toBe("retrying")
@@ -128,41 +139,92 @@ describe("a page coming back from sleep", () => {
     const client = await connected()
     wake()
     FakeSocket.all[0].onclose?.()
-    advance(4000)
+    advance(8000)
     expect(client.conn.get().failures).toBe(1)
     expect(FakeSocket.all).toHaveLength(2)
   })
 })
 
-describe("a socket that dies without closing while the page stays open", () => {
-  test("is noticed after a spell of silence and replaced", async () => {
+describe("one foreground on a phone", () => {
+  test("sends one probe for the burst of wake events", async () => {
+    await connected()
+    wake("visibilitychange", "pageshow", "online")
+    FakeSocket.all[0].answerHello()
+    await Promise.resolve()
+    wake("visibilitychange", "pageshow")
+    expect(hellos()).toBe(2)
+  })
+
+  test("does not probe a socket it just heard from", async () => {
+    await connected()
+    push()
+    wake("visibilitychange", "pageshow", "online")
+    expect(hellos()).toBe(1)
+  })
+
+  test("a slow answer is fine while anything else keeps arriving", async () => {
     const client = await connected()
-    for (let i = 0; i < 3; i++) advance(3000)
-    expect(FakeSocket.all[0].sent.filter((s) => s.op === "hello")).toHaveLength(2)
-    advance(4000)
+    wake()
+    for (let i = 0; i < 4; i++) {
+      advance(5000)
+      push()
+    }
+    expect(client.conn.get().state).toBe("open")
+    expect(FakeSocket.all).toHaveLength(1)
+  })
+})
+
+describe("a socket that dies without closing while the page stays open", () => {
+  test("is noticed after a long spell of silence and replaced", async () => {
+    const client = await connected()
+    advance(20_000)
+    expect(hellos()).toBe(1)
+    advance(10_000)
+    expect(hellos()).toBe(2)
+    advance(8000)
     expect(client.conn.get().state).toBe("retrying")
     advance(500)
     expect(FakeSocket.all).toHaveLength(2)
   })
 
-  test("is noticed within seconds of the next thing the user does", async () => {
+  test("is noticed within seconds of the next thing the user does after a few quiet seconds", async () => {
     const client = await connected()
-    advance(3000)
     client.request("task.tabs").catch(() => {})
-    expect(FakeSocket.all[0].sent.map((s) => s.op)).toEqual(["hello", "hello", "task.tabs"])
-    advance(4000)
+    expect(FakeSocket.all[0].sent.map((s) => s.op)).toEqual(["hello", "task.tabs", "hello"])
+    advance(8100)
     expect(client.conn.get().state).toBe("retrying")
   })
 
-  test("a quiet socket that still answers is kept", async () => {
+  test("a user acting on a lively socket sends no probe", async () => {
     const client = await connected()
-    for (let i = 0; i < 30; i++) {
+    for (let i = 0; i < 5; i++) {
+      push()
       advance(3000)
+      client.request("term.input", { data: "x" }).catch(() => {})
+    }
+    expect(hellos()).toBe(1)
+  })
+
+  test("a quiet socket that still answers is kept and probed rarely", async () => {
+    const client = await connected()
+    let asked = hellos()
+    for (let i = 0; i < 300; i++) {
+      advance(1000)
+      if (hellos() === asked) continue
+      asked = hellos()
       FakeSocket.all[0].answerHello()
       await Promise.resolve()
     }
     expect(client.conn.get().state).toBe("open")
     expect(FakeSocket.all).toHaveLength(1)
+    expect(hellos()).toBeLessThanOrEqual(1 + 300 / 30)
+  })
+
+  test("a hidden page is not probed for silence", async () => {
+    await connected()
+    ;(document as { visibilityState: string }).visibilityState = "hidden"
+    advance(120_000)
+    expect(hellos()).toBe(1)
   })
 })
 
@@ -230,7 +292,7 @@ describe("a phone coming back while an upload is still going out", () => {
     const client = await connected()
     client.request("attachment.part", { data: "x".repeat(320_000) }).catch(() => {})
     wake()
-    advance(4000 + 10_100)
+    advance(8000 + 10_100)
     expect(client.conn.get().state).toBe("retrying")
   })
 })
