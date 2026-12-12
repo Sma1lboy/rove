@@ -1,6 +1,7 @@
 import { IconCheck } from "@tabler/icons-react"
 import { type ComponentProps, type ReactNode, useEffect, useRef, useState } from "react"
 import { createPortal } from "react-dom"
+import { composing } from "../ime.ts"
 import { reducedMotion } from "../ui.ts"
 import { haptic } from "./haptic.ts"
 
@@ -53,7 +54,7 @@ export function Sheet(props: {
       }}
       onClick={(e) => pressedScrim.current && e.target === e.currentTarget && close()}
       onKeyDown={(e) => {
-        if (e.key !== "Escape") return
+        if (e.key !== "Escape" || composing(e)) return
         e.stopPropagation()
         e.nativeEvent.stopImmediatePropagation()
         close()

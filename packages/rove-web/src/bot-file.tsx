@@ -150,8 +150,9 @@ export function BotFile(props: { model: AppModel; taskId: string; name: string; 
             autoFocus
             onChange={(e) => setAsk(e.target.value)}
             onKeyDown={(e) => {
+              if (composing(e)) return
               if (e.key === "Escape") setAsk(null)
-              if (e.key === "Enter" && !e.shiftKey && !composing(e)) {
+              if (e.key === "Enter" && !e.shiftKey) {
                 e.preventDefault()
                 send()
               }
@@ -176,6 +177,7 @@ export function BotFile(props: { model: AppModel; taskId: string; name: string; 
             ref={field}
             onChange={(e) => setDraft(e.target.value)}
             onKeyDown={(e) => {
+              if (composing(e)) return
               if (e.key === "Escape") setDraft(null)
               if (conflict === null && e.key === "Enter" && (e.metaKey || e.ctrlKey)) void save()
             }}

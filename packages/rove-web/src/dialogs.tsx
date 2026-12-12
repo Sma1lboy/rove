@@ -23,7 +23,7 @@ export function DialogShell(props: { title: string; children: ReactNode; wide?: 
   useEffect(() => {
     if (ref.current && !ref.current.contains(document.activeElement)) ref.current.focus()
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
+      if (e.key === "Escape" && !e.isComposing && e.keyCode !== 229) {
         e.preventDefault()
         close()
       }
