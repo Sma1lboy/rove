@@ -22,7 +22,7 @@ import {
   openEditorFlow,
   syncBaseFlow,
 } from "./task-flows.tsx"
-import { FieldNotesDialog, RunAgainDialog } from "./taskops-dialogs.tsx"
+import { FieldNotesDialog } from "./taskops-dialogs.tsx"
 import { tc } from "./tui-copy.ts"
 import { startNewTask, startNewUngrouped } from "./ui.ts"
 import { type MenuItem, dialog, openNewSessionFrom, toast } from "./ui.ts"
@@ -294,11 +294,19 @@ export function taskMenu(model: AppModel, task: TaskRow, tab: TabRow | null): Me
           .catch((e) => toast(String(e), "error")),
     })
   }
+  if (task.kind === "task" && !task.machine && !task.noProject && !task.noWorktree) {
+    items.push({
+      label: t("taskops.forkTitle"),
+      section: "open",
+      ...bound("chat.fork.new"),
+      run: () => openNewSessionFrom({ forkOf: task.id }),
+    })
+  }
   if (task.hasPrompt) {
     items.push({
       label: tc("tasks", "menu.runAgain"),
       section: "open",
-      run: () => dialog.set(<RunAgainDialog model={model} task={task} />),
+      run: () => openNewSessionFrom({ runAgain: task.id }),
     })
     items.push({
       label: t("menu.retryEdit"),

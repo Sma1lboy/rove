@@ -4,14 +4,14 @@ import type { AppModel } from "./model.ts"
 import { prefsStore } from "./prefs.ts"
 import { railFolded } from "./rail-layout.ts"
 import { FIRST_SECTION, type SettingsSection } from "./settings-sections.ts"
-import { dialog, settingsAt } from "./ui.ts"
+import { dialog, dismissSessionAction, settingsAt } from "./ui.ts"
 import { requireChunk } from "./version-reload.ts"
 
 const loadSettings = () => requireChunk(import("./lazy-settings.tsx"))
 const loadPages = () => requireChunk(import("./lazy-pages.tsx"))
 const loadPanels = () => requireChunk(import("./lazy-panels.tsx"))
 const loadInbox = () => requireChunk(import("./inbox-view.tsx"))
-const loadNewSession = () => requireChunk(import("./new-session-view.tsx"))
+const loadNewSession = () => requireChunk(import("./new-session-page.tsx"))
 
 export function preloadSettings(): void {
   void loadSettings().catch(() => {})
@@ -41,6 +41,7 @@ export const ArchivedPane = lazy(() => loadPanels().then((m) => ({ default: m.Ar
 export const ExternalMessage = lazy(() => loadPanels().then((m) => ({ default: m.ExternalMessage })))
 
 export function openSettings(model: AppModel, section?: SettingsSection, focus?: string): void {
+  dismissSessionAction()
   preloadSettings()
   if (isNarrow() || prefsStore.get().prefs.settingsStyle === "window") {
     settingsAt.set(null)

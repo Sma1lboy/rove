@@ -23,3 +23,11 @@ describe("settings navigation history", () => {
     expect(settingsSearch.get()).toEqual({ query: "", selected: 0 })
   })
 })
+
+test("Back after cancelling an engine handoff returns to the source, not the interrupted draft", () => {
+  const task: NavPlace = { kind: "task", taskId: "a", tabId: "tab-1" }
+  const start = visit(emptyNav, task)
+  const draft = visit(start, { kind: "new", start: { handoff: { taskId: "a", tabId: "tab-1" } } })
+  const moved = visit(visit(draft, task), { kind: "task", taskId: "b", tabId: "tab-1" })
+  expect(moved.entries[step(moved, -1, () => true)]).toEqual(task)
+})

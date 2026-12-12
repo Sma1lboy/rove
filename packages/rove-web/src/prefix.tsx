@@ -3,7 +3,6 @@ import { useEffect } from "react"
 import { isBot } from "./bots.ts"
 import { chordCandidates, strokeText } from "./chord.ts"
 import { type WebCommand, allCommands, appliesOn, currentSurface, registerCommands, specificity } from "./commands.ts"
-import { ContinueChatDialog } from "./continue-chat-dialog.tsx"
 import { daemonHealth, refreshRove } from "./daemon-health.tsx"
 import { MAC_DESKTOP } from "./desktop-browser.ts"
 import { focusOwner } from "./esc-interrupt.ts"
@@ -75,7 +74,7 @@ export const ACTIONS: readonly PrefixAction[] = [
     live: (m) => !!forkable(m),
     run: (model) => {
       const task = forkable(model)
-      if (task) dialog.set(<ContinueChatDialog model={model} taskId={task.id} />)
+      if (task) openNewSessionFrom({ forkOf: task.id })
     },
   },
   {

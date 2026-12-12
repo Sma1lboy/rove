@@ -170,6 +170,9 @@ export interface HandoffSource {
 
 export interface NewSessionStart {
   readonly handoff?: HandoffSource
+  readonly forkOf?: string
+  readonly runAgain?: string
+  readonly loadingRetry?: string
   readonly sky?: SkyScene
   readonly repo?: string
   readonly baseBranch?: string
@@ -182,12 +185,43 @@ export interface NewSessionStart {
   readonly retryOf?: { readonly id: string; readonly label: string }
 }
 
+export function sourceId(seed: NewSessionStart) {
+  return seed.handoff?.taskId ?? seed.forkOf ?? seed.runAgain ?? seed.retryOf?.id
+}
+
+export function temporarySession(start: NewSessionStart | null) {
+  return !!(start && (start.loadingRetry || sourceId(start)))
+}
+
+export const actionDrafts = createStore<readonly NewSessionStart[]>([])
+
+export function actionKey(seed: NewSessionStart) {
+  return JSON.stringify([seed.handoff?.taskId, seed.handoff?.tabId, seed.forkOf, seed.runAgain, seed.retryOf?.id])
+}
+
+export function finishAction(seed: NewSessionStart) {
+  const active = newSession.get() === seed
+  if (active) newSession.set(null)
+  const all = actionDrafts.get()
+  if (all.includes(seed)) actionDrafts.set(all.filter((s) => s !== seed))
+  return active
+}
+
+export function discardAction() {
+  const seed = newSession.get()
+  if (seed) finishAction(seed)
+}
+
+export function dismissSessionAction() {
+  if (temporarySession(newSession.get())) newSession.set(null)
+}
+
 const NEW_SESSION_KEY = "rove.web.newSession"
 
 function loadNewSession(): NewSessionStart | null {
   try {
     const raw: unknown = JSON.parse(sessionStorage.getItem(NEW_SESSION_KEY) ?? "null")
-    return raw && typeof raw === "object" ? (raw as NewSessionStart) : null
+    return raw && typeof raw === "object" && !temporarySession(raw as NewSessionStart) ? (raw as NewSessionStart) : null
   } catch {
     return null
   }
@@ -197,10 +231,17 @@ export const newSession = createStore<NewSessionStart | null>(loadNewSession())
 newSession.subscribe(() => {
   try {
     const start = newSession.get()
-    if (!start || start.handoff) return sessionStorage.removeItem(NEW_SESSION_KEY)
+    if (!start || temporarySession(start)) return sessionStorage.removeItem(NEW_SESSION_KEY)
     const { prompt: _prompt, ...kept } = start
     sessionStorage.setItem(NEW_SESSION_KEY, JSON.stringify(kept))
   } catch {}
+})
+
+page.subscribe(() => {
+  if (page.get()) dismissSessionAction()
+})
+settingsAt.subscribe(() => {
+  if (settingsAt.get()) dismissSessionAction()
 })
 
 export function openNewSession(
@@ -237,7 +278,18 @@ export function openNewSessionFrom(seed: NewSessionStart): void {
   page.set(null)
   launchFocus.set(null)
   dialog.set(null)
-  newSession.set({ ...seed, sky: nextSky() })
+  if (sourceId(seed)) {
+    const drafts = actionDrafts.get()
+    const existing = drafts.find((item) => actionKey(item) === actionKey(seed))
+    if (existing) {
+      actionDrafts.set([existing, ...drafts.filter((item) => item !== existing)])
+      newSession.set(existing)
+      return
+    }
+    const next = { ...seed, sky: nextSky() }
+    actionDrafts.set([next, ...drafts])
+    newSession.set(next)
+  } else newSession.set({ ...seed, sky: nextSky() })
 }
 
 export function openNewSessionFromLink(): void {

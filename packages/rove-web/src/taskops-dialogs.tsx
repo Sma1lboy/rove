@@ -1,66 +1,13 @@
 import { useEffect, useRef, useState } from "react"
-import type { TaskRow } from "rove-bridge/protocol"
-import { DialogActions, DialogShell, errorText, useSubmit } from "./dialogs.tsx"
+import { DialogShell, errorText } from "./dialogs.tsx"
 import { t } from "./i18n/index.ts"
 import type { AppModel } from "./model.ts"
-import { lastReply, requestRemembered } from "./remembered.ts"
 import { tc } from "./tui-copy.ts"
 import { closeDialog } from "./ui.ts"
 import { buttonClass } from "./ui/button.tsx"
 import { CHOICES } from "./ui/form.ts"
 import { DIALOG_BODY } from "./ui/overlay.ts"
-import { ACTIONS, BRIEF, HINT, INSET_BOX, LINK, NOTES, noteClass } from "./ui/text.ts"
-
-interface BriefTask {
-  readonly prompt?: string
-  readonly repo: string
-  readonly engine?: string
-  readonly baseRef?: string
-}
-
-export function RunAgainDialog({ model, task }: { model: AppModel; task: Pick<TaskRow, "id" | "label"> }) {
-  const [brief, setBrief] = useState<BriefTask | null>(
-    () => lastReply<{ task: BriefTask }>(model, "task.get", { taskId: task.id })?.task ?? null,
-  )
-  const [loadError, setLoadError] = useState<string | null>(null)
-  const { busy, error, submit } = useSubmit()
-  useEffect(() => {
-    requestRemembered<{ task: BriefTask }>(model, "task.get", { taskId: task.id })
-      .then((res) => setBrief(res.task))
-      .catch((err) => setLoadError(errorText(err)))
-  }, [model, task.id])
-
-  const run = () =>
-    submit(async () => {
-      if (!brief?.prompt) return
-      const res = await model.client.request<{ taskIds: string[] }>("task.spawn", {
-        repo: brief.repo,
-        prompt: brief.prompt,
-        ...(brief.engine ? { engine: brief.engine } : {}),
-        ...(brief.baseRef ? { baseBranch: brief.baseRef } : {}),
-      })
-      const created = res.taskIds[0]
-      if (created) model.selectWhenListed(created)
-    })
-
-  return (
-    <DialogShell title={tc("tasks", "runAgain.title")} wide>
-      <form
-        className={DIALOG_BODY}
-        onSubmit={(e) => {
-          e.preventDefault()
-          void run()
-        }}
-      >
-        <p className="text-muted">{tc("tasks", "runAgain.source", { title: task.label })}</p>
-        <pre className={BRIEF}>{brief?.prompt ?? loadError ?? tc("tasks", "fieldNotes.loading")}</pre>
-        <p className={HINT}>{tc("tasks", "runAgain.hint")}</p>
-        {error && <p className="text-error">{error}</p>}
-        <DialogActions busy={busy || !brief?.prompt} submitLabel={tc("tasks", "runAgain.confirm")} />
-      </form>
-    </DialogShell>
-  )
-}
+import { ACTIONS, HINT, INSET_BOX, LINK, NOTES, noteClass } from "./ui/text.ts"
 
 interface FieldNote {
   readonly id?: number
