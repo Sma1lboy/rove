@@ -112,6 +112,26 @@ async function settle(page: Page): Promise<void> {
   await page.waitForTimeout(250)
 }
 
+async function checkBotComposition(page: Page): Promise<void> {
+  const file = page.locator('[data-tp-part="bot-file"]').filter({ hasText: "MEMORY.md" })
+  const draft = "每周发送中文周报"
+  for (const action of ["Edit MEMORY.md", "Have the bot change MEMORY.md"]) {
+    await file.getByRole("button", { name: action, exact: true }).click({ timeout: STEP_MS })
+    const field = file.getByRole("textbox")
+    await field.fill(draft, { timeout: STEP_MS })
+    for (const key of [
+      { key: "Enter", ctrlKey: true, isComposing: true },
+      { key: "Enter", metaKey: true, keyCode: 229 },
+      { key: "Escape", isComposing: true },
+      { key: "Escape", keyCode: 229 },
+    ]) {
+      await field.dispatchEvent("keydown", key, { timeout: STEP_MS })
+      if (await field.inputValue({ timeout: STEP_MS }) !== draft) throw new Error("Lost the composing bot draft")
+    }
+    await file.getByRole("button", { name: "Cancel", exact: true }).click({ timeout: STEP_MS })
+  }
+}
+
 async function annotate(page: Page, findings: readonly AlignFinding[]): Promise<void> {
   await page.evaluate((list) => {
     const layer = document.createElement("div")
@@ -262,6 +282,7 @@ async function run({ size, scheme, scene }: (typeof jobs)[number]): Promise<void
     ]
     const shot = join(OUT, `${id}.png`)
     await page.screenshot({ path: shot })
+    if (scene.name === "bot-panel" && !findings.length) await checkBotComposition(page)
     if (findings.length) {
       await annotate(page, findings)
       await page.screenshot({ path: join(OUT, `${id}.marked.png`) })
