@@ -1,0 +1,105 @@
+import { useEffect, useState } from "react"
+import type { TaskRow, TasksPayload } from "rove-bridge/protocol"
+import { t } from "./i18n/index.ts"
+import { inboxBadge } from "./inbox.ts"
+import { groups, recap } from "./session-recap.ts"
+import { Button } from "./ui/button.tsx"
+import { Chevron } from "./ui/chevron.tsx"
+import { EASE_COLORS, Fold } from "./ui/motion.tsx"
+import { PG_GROW, PG_LIST } from "./ui/page.ts"
+import { TONE } from "./ui/tone.ts"
+
+function read(key: string) {
+  try {
+    const saved = JSON.parse(localStorage.getItem(key) ?? "null")
+    if (Array.isArray(saved) && saved.every((item) => typeof item === "string")) return new Set<string>(saved)
+  } catch {}
+  return null
+}
+
+export function SessionRecap({
+  scope,
+  rows,
+  payload,
+  open,
+}: {
+  scope: string
+  rows: TaskRow[]
+  payload: TasksPayload
+  open: (id: string, tab: string | null) => void
+}) {
+  const key = `rove.web.sessions.recap.v1:${scope}`
+  const [previous, setPrevious] = useState(() => read(key))
+  const [expanded, setExpanded] = useState(true)
+  const { baseline, changes } = recap(payload, rows, previous)
+  useEffect(() => {
+    function save() {
+      if (document.hidden) return
+      try {
+        localStorage.setItem(key, baseline)
+      } catch {}
+    }
+    function resume() {
+      if (document.hidden) return
+      setPrevious(read(key))
+      save()
+    }
+    save()
+    document.addEventListener("visibilitychange", resume)
+    return () => document.removeEventListener("visibilitychange", resume)
+  }, [key, baseline])
+  if (!changes.length) return null
+  return (
+    <section className={PG_LIST} aria-label={t("sessions.recap")}>
+      <Button
+        variant="row"
+        aria-expanded={expanded}
+        onClick={() => setExpanded(!expanded)}
+        className={`flex flex-wrap items-center gap-2 rounded-sm px-2.5 py-1.5 hover:bg-hover touch:min-h-10 ${EASE_COLORS}`}
+      >
+        <Chevron right={!expanded} />
+        <span className="font-semibold">{t("sessions.recap")}</span>
+        <span className="flex flex-wrap gap-2 narrow:basis-full">
+          {groups.map((group) => {
+            const count = changes.filter((item) => item.group === group).length
+            return count ? (
+              <span
+                className={`whitespace-nowrap text-meta ${group === "completed" ? TONE.success : group === "blocked" ? TONE.attention : TONE.warning}`}
+                key={group}
+              >
+                {t(`sessions.${group}`)} {count}
+              </span>
+            ) : null
+          })}
+        </span>
+      </Button>
+      <Fold open={expanded}>
+        <div className="max-h-[35dvh] overflow-y-auto border-b-hairline border-line pb-1.5">
+          {groups.flatMap((group) =>
+            changes
+              .filter((item) => item.group === group)
+              .map(({ task, tab, reason }) => (
+                <Button
+                  key={task.id}
+                  variant="row"
+                  onClick={() => open(task.id, tab)}
+                  className={`flex w-full items-center gap-2 rounded-sm px-2.5 py-1.5 text-left hover:bg-hover touch:min-h-10 ${EASE_COLORS}`}
+                >
+                  <span className={PG_GROW} title={task.label}>
+                    {task.label}
+                  </span>
+                  <span className="text-meta text-muted">
+                    {reason === "turn_complete"
+                      ? t("sessions.turn")
+                      : reason === "done"
+                        ? t("sessions.completed")
+                        : t(inboxBadge(reason).stateKey)}
+                  </span>
+                </Button>
+              )),
+          )}
+        </div>
+      </Fold>
+    </section>
+  )
+}

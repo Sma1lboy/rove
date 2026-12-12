@@ -103,6 +103,7 @@ export class AppModel {
   private batchTabsSupported = true
   private syncing: Promise<void> | null = null
   private served: TasksPayload | null = null
+  hasLiveTasks = () => this.served !== null
   private readonly edits = new Map<TasksEdit, boolean>()
   private pendingSelect: string | null = null
   private readonly opening = new Set<string>()

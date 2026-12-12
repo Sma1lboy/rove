@@ -7,6 +7,7 @@ import { projectLabel, repoKey, useCopy, usePageKeys } from "./pages-kit.ts"
 import { openMenu } from "./rail-view.tsx"
 import { isNoProject } from "./rail.ts"
 import { taskMenu } from "./row-actions.tsx"
+import { SessionRecap } from "./session-recap-view.tsx"
 import { type SessionsTab, sessionRepos, sessionRows } from "./sessions-data.ts"
 import { useStore } from "./store.ts"
 import { page, sessionsRepo, tuckRare } from "./ui.ts"
@@ -41,9 +42,9 @@ export function SessionsView({ model }: { model: AppModel }) {
     list.current?.querySelector(`[data-row="${at}"]`)?.scrollIntoView({ block: "nearest" })
   }, [at])
 
-  const open = (taskId: string) => {
+  const open = (taskId: string, tabId: string | null = null) => {
     page.set(null)
-    model.select(taskId)
+    model.select(taskId, tabId)
   }
   const flip = (next: SessionsTab) => {
     setTab(next)
@@ -57,6 +58,7 @@ export function SessionsView({ model }: { model: AppModel }) {
   }
 
   usePageKeys((e) => {
+    if (e.key === "Enter" && e.target instanceof HTMLButtonElement) return false
     if (e.ctrlKey) {
       if (e.key !== "c") return false
       page.set(null)
@@ -110,6 +112,9 @@ export function SessionsView({ model }: { model: AppModel }) {
           {repo ? projectLabel(repo, repos) : t("sessions.allProjects")}
         </span>
       </div>
+      {payload && tab === "active" && model.hasLiveTasks() ? (
+        <SessionRecap key={repoKey(scope)} scope={repoKey(scope)} rows={rows} payload={payload} open={open} />
+      ) : null}
       {!payload ? (
         <p className="text-muted">{common.loading}</p>
       ) : rows.length === 0 ? (
