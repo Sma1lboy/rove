@@ -4,7 +4,7 @@ import { fileURLToPath } from "node:url"
 import type { VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
 import { engineEntry, identifiableEngineIds } from "../engine/registry.ts"
 
-export const ROVE_SKILL_VERSION = 174
+export const ROVE_SKILL_VERSION = 175
 
 const SKILL_NAME = "rove"
 

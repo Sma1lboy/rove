@@ -292,8 +292,8 @@ bot-create      --name --id --engine --model --look --prompt --soul-file --gate 
 bot-rename      --name --id
 todo            --task-id --add --check --uncheck --edit --text --remove --notes
                 --clear-notes
-land            --task-id(REQ) --dry-run --strategy{merge|squash}(merge) --delete-branch
-                --remove-worktree(true) --repo
+land            --task-id(REQ) --verify --dry-run --strategy{merge|squash}(merge)
+                --delete-branch --remove-worktree(true) --repo
 sync            --task-id(REQ) --repo
 delete          --task-id --task-ids <a,b,c> --group --cascade --force --delete-branch
                 --delete-remote --wait
