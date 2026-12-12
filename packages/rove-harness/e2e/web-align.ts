@@ -37,6 +37,7 @@ const SCENES: readonly Scene[] = [
     steps: ["Alfred", "Files", "bun run dev --port 5173 --host 0.0.0.0"],
     phone: ["Fix flaky refund webhook test", "Views: Terminal", "Files", "bun run dev --port 5173 --host 0.0.0.0"],
   },
+  { name: "bot-file-find", steps: ["Alfred", "Bot", "Edit MEMORY.md"] },
   { name: "session-overlap", steps: ["Fix flaky refund webhook test", "Diff"], phone: ["Fix flaky refund webhook test", "Views: Terminal", "Diff"] },
   { name: "panel-diff", steps: ["Alfred", "Diff"], phone: null },
   { name: "panel-browser", steps: ["Alfred", "Browser"], phone: null },
@@ -249,6 +250,17 @@ async function run({ size, scheme, scene }: (typeof jobs)[number]): Promise<void
     } catch {
       unreached.push(id)
       return
+    }
+    if (scene.name === "bot-file-find") {
+      const search = page.getByRole("searchbox", { name: "Find in MEMORY.md" })
+      await search.fill("webhook", { timeout: STEP_MS })
+      const hit = page.locator('[data-tp-part="draft-matches"] button').first()
+      await hit.click({ timeout: STEP_MS })
+      const selected = await page.getByRole("textbox", { name: "MEMORY.md", exact: true }).evaluate((field: HTMLTextAreaElement) =>
+        field.value.slice(field.selectionStart, field.selectionEnd), undefined, { timeout: STEP_MS })
+      if (selected !== "webhook") throw new Error("The matching text was not selected")
+      await search.fill("webhook", { timeout: STEP_MS })
+      await hit.scrollIntoViewIfNeeded({ timeout: STEP_MS })
     }
     await page.mouse.move(0, 0)
     await settle(page)
