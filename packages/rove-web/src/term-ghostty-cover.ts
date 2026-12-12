@@ -1,22 +1,28 @@
-import type { ViewportSnapshot } from "@gespenst/core/headless"
 import type { GhosttyTerminal } from "./ghostty/terminal.ts"
 import { terminalTheme } from "./prefs-theme.ts"
-import { FONT_FAMILY, XTERM_THEME, termFontSize } from "./term-look.ts"
+import { XTERM_THEME } from "./term-look.ts"
 import { TERM_SNAPSHOT } from "./ui/shell.ts"
 
 const COVER_CAP_MS = 1500
 const SNAPSHOT_IDLE_MS = 800
+const BASE64_CHUNK = 0x8000
 
-function escapeHtml(text: string): string {
-  return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+interface CoverBox {
+  readonly left: number
+  readonly top: number
+  readonly width: number
+  readonly height: number
 }
 
-export function renderViewportSnapshotHtml(snapshot: ViewportSnapshot): string {
-  const bg = snapshot.colors.background
-  const fg = snapshot.colors.foreground
-  const rows = snapshot.viewportRows.map((row) => `<div>${escapeHtml(row.text || " ")}</div>`).join("")
-  return `<pre style="background:rgb(${bg.r},${bg.g},${bg.b});color:rgb(${fg.r},${fg.g},${fg.b})"><div>${rows}</div></pre>`
+function base64(bytes: Uint8Array): string {
+  let binary = ""
+  for (let at = 0; at < bytes.length; at += BASE64_CHUNK)
+    binary += String.fromCharCode(...bytes.subarray(at, at + BASE64_CHUNK))
+  return btoa(binary)
 }
+
+export const coverImageHtml = (src: string, box: CoverBox): string =>
+  `<img alt="" src="${src}" style="position:absolute;max-width:none;left:${box.left}px;top:${box.top}px;width:${box.width}px;height:${box.height}px">`
 
 export interface GhosttyCover {
   snapshot(): string
@@ -28,29 +34,14 @@ export interface GhosttyCover {
   dispose(): void
 }
 
-export function createGhosttyCover(
-  gterm: GhosttyTerminal,
-  host: HTMLElement,
-  getFontFamily: () => string,
-): GhosttyCover {
+export function createGhosttyCover(gterm: GhosttyTerminal, host: HTMLElement): GhosttyCover {
   let cover: HTMLElement | null = null
   let cap: number | null = null
   let idleTimer: number | null = null
   let cachedHtml = ""
+  let box: CoverBox | null = null
+  let shots = 0
   let disposed = false
-
-  const fit = () => {
-    const { cols, rows } = gterm.geometry
-    if (!cover || rows <= 0 || cols <= 0) return
-    const h = gterm.element.clientHeight
-    const w = gterm.element.clientWidth
-    if (h <= 0 || w <= 0) return
-    const ctx = document.createElement("canvas").getContext("2d")
-    if (ctx) ctx.font = `${termFontSize()}px ${getFontFamily() || FONT_FAMILY}`
-    const glyph = ctx?.measureText("W").width ?? 0
-    cover.style.setProperty("--row-h", `${h / rows}px`)
-    if (glyph > 0) cover.style.letterSpacing = `${w / cols - glyph}px`
-  }
 
   const lower = () => {
     cover?.remove()
@@ -63,12 +54,35 @@ export function createGhosttyCover(
     if (idleTimer !== null) window.clearTimeout(idleTimer)
     idleTimer = null
     if (disposed) return
-    void gterm
-      .readViewport()
-      .then((snap) => {
-        if (!disposed) cachedHtml = renderViewportSnapshotHtml(snap)
-      })
-      .catch(() => {})
+    const layers = [...gterm.element.querySelectorAll<HTMLCanvasElement>("canvas")].filter(
+      (canvas) => canvas.style.display !== "none",
+    )
+    const top = layers.at(-1)
+    if (!top || top.width <= 1 || top.height <= 1) return
+    const rect = top.getBoundingClientRect()
+    if (rect.width > 0 && rect.height > 0) {
+      const origin = host.getBoundingClientRect()
+      box = { left: rect.left - origin.left, top: rect.top - origin.top, width: rect.width, height: rect.height }
+    }
+    const at = box
+    if (!at) return
+    const shot = document.createElement("canvas")
+    shot.width = top.width
+    shot.height = top.height
+    const ctx = shot.getContext("2d")
+    if (!ctx) return
+    for (const layer of layers) ctx.drawImage(layer, 0, 0)
+    const turn = ++shots
+    shot.toBlob((blob) => {
+      if (!blob) return
+      void blob
+        .arrayBuffer()
+        .then((buf) => {
+          if (!disposed && turn === shots)
+            cachedHtml = coverImageHtml(`data:image/png;base64,${base64(new Uint8Array(buf))}`, at)
+        })
+        .catch(() => {})
+    })
   }
 
   return {
@@ -86,8 +100,6 @@ export function createGhosttyCover(
       cover.innerHTML = html
       cover.style.backgroundColor = (terminalTheme.get() ?? XTERM_THEME).background ?? ""
       host.append(cover)
-      fit()
-      requestAnimationFrame(fit)
       cap = window.setTimeout(lower, COVER_CAP_MS)
     },
     lower,

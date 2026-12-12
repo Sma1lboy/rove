@@ -68,7 +68,7 @@ export async function mountGhosttyTerminal(o: MountOpts): Promise<TermHandle> {
   })
 
   let disposed = false
-  const cover = createGhosttyCover(gterm, el, () => terminalFontFamily.get() ?? FONT_FAMILY)
+  const cover = createGhosttyCover(gterm, el)
   let replayed = false
   if (o.snapshot) cover.raise(o.snapshot)
   if (o.focusOnMount) gterm.focus()
