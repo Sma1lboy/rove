@@ -1,4 +1,3 @@
-import { IconCpu } from "@tabler/icons-react"
 import { useEffect, useRef, useState } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
 import { setOptimisticBotModel, useBotRuntime, useKnownEngines } from "./bot-model.ts"
@@ -16,12 +15,23 @@ import { Button } from "./ui/button.tsx"
 import { CHAT_ENGINE_COMPACT, CHAT_ENGINE_FULL, CHAT_ENGINE_TEXT } from "./ui/chat-composer.tsx"
 import { Chevron } from "./ui/chevron.tsx"
 import { CLIP, MENU_NOTE, RULE, SUBMENU_DIM, rowClass } from "./ui/composer.ts"
+import { EngineIcon, type EngineIconData } from "./ui/engine-icon.tsx"
 
-function EngineChipLabel({ text, compact }: { text: string; compact?: string }) {
+function EngineChipLabel({
+  text,
+  compact,
+  icon,
+}: { text: string; compact?: string; icon: EngineIconData | undefined }) {
+  if (icon)
+    return (
+      <>
+        <EngineIcon icon={icon} />
+        <span className="sr-only">{text}</span>
+      </>
+    )
   const short = compact && compact !== text ? compact : null
   return (
     <>
-      <IconCpu className="block size-4 flex-none" stroke={1.75} aria-hidden="true" />
       <span className={short ? CHAT_ENGINE_FULL : CHAT_ENGINE_TEXT}>{text}</span>
       {short && <span className={CHAT_ENGINE_COMPACT}>{short}</span>}
     </>
@@ -45,8 +55,8 @@ export function ChatEngineChip({
       align="end"
       chat
       sans
-      title={t("chatbar.engine")}
-      label={<EngineChipLabel text={label} />}
+      title={`${t("chatbar.engine")} · ${label}`}
+      label={<EngineChipLabel icon={engines.find((e) => e.id === current)?.icon} text={label} />}
     >
       {(close) => (
         <ChoiceMenu
@@ -141,7 +151,13 @@ function BotEngineChip(props: {
       sans
       title={runtime.title || t("chatbar.engine")}
       onClose={() => setView("engine")}
-      label={<EngineChipLabel text={runtime.summary || props.label} compact={runtime.compactSummary || undefined} />}
+      label={
+        <EngineChipLabel
+          icon={engines.find((e) => e.id === current)?.icon}
+          text={runtime.summary || props.label}
+          compact={runtime.compactSummary || undefined}
+        />
+      }
     >
       {(close) => {
         const done = () => {

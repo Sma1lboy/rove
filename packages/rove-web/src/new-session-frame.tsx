@@ -95,14 +95,14 @@ export function HandoffComposer({
       active = false
     }
   }, [model, taskId, tabId, loading])
-  const blocked = busy || !engine || loading || !prompt.trim() || !task
+  const blocked = busy || !engine || loading || (!prompt.trim() && !attachments.length) || !task
   const send = async () => {
     if (blocked) return
     setBusy(true)
     setError(null)
     try {
       const first = withRefs(prompt, await ready())
-      if (newSession.get() !== seed) return
+      if (!first.trim() || newSession.get() !== seed) return
       await openTab(model, taskId, {
         active: () => newSession.get() === seed,
         kind: "handoff",

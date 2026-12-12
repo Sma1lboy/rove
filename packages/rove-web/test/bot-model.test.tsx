@@ -147,6 +147,12 @@ test("BotEngineChip and BotPanel both render live/observed model and engine-defa
   expect(historyChip).toContain(">Opus 5.5<")
   expect(historyChip).toContain('title="Claude · Opus 5.5 (claude-opus-5-5)"')
   expect(historyPanel).toContain("Claude · Opus 5.5")
+
+  knownEngines.set([{ id: "claude", name: "Claude", icon: { viewBox: "0 0 12 12", paths: [{ d: "M1 1H8V8Z" }] } }])
+  const iconChip = renderToStaticMarkup(<ChatEngineChip model={model} task={task} tabId="tab-1" label="Claude" />)
+  expect(iconChip).toContain('d="M1 1H8V8Z"')
+  expect(iconChip).toContain('class="sr-only">Claude · Opus 5.5<')
+  expect(iconChip).not.toContain(">Opus 5.5<")
 })
 
 test("resolveBotRuntime deduplicates Claude alias and versioned models and checks the active row accurately", () => {

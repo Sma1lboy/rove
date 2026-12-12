@@ -46,8 +46,8 @@ export function ForkComposer({ model, taskId, seed }: SourceProps) {
   const create = () =>
     run(async () => {
       if (!task) throw new Error(tc("terminal", "tab.tabGone"))
-      if (!prompt.trim()) throw new Error(t("taskops.forkNeedsMessage"))
       const first = withRefs(prompt.trim(), await ready())
+      if (!first) throw new Error(t("taskops.forkNeedsMessage"))
       if (newSession.get() !== seed) return
       const base = baseRef.trim() || task.branch
       let res: { taskIds: string[]; groupId?: string; forkRefused?: string }
@@ -126,7 +126,7 @@ export function ForkComposer({ model, taskId, seed }: SourceProps) {
           setPrompt={setPrompt}
           uploads={uploads}
           setError={setError}
-          blocked={busy || !task || !prompt.trim()}
+          blocked={busy || !task || (!prompt.trim() && !attachments.length)}
           submitLabel={t("taskops.forkSend")}
         />
         <div data-align-controls className={FORK_CONTROLS}>

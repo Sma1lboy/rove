@@ -535,6 +535,9 @@
         "builtin": true,
         "models": [
           {
+            "id": "gpt-6.3-astra"
+          },
+          {
             "id": "gpt-6-astra"
           },
           {
