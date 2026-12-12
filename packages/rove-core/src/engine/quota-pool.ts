@@ -1,5 +1,6 @@
 import type { EngineQuotaAccount, EngineQuotaUsage } from "@sma1lboy/rove-daemon/daemon/contracts"
 import type { VendorId } from "../types/vendor.ts"
+import { claudeQuotaEnabled } from "./claude-code-local/quota.ts"
 import { listProfilesForVendor } from "./profiles.ts"
 import { engineEntry } from "./registry.ts"
 
@@ -13,7 +14,12 @@ async function directIdentity(vendor: VendorId): Promise<{ readonly label: strin
   return plan ? { label, plan } : { label }
 }
 
+export function quotaEnabled(vendor: VendorId): boolean {
+  return vendor !== "claude" || claudeQuotaEnabled()
+}
+
 export async function collectQuotaUsage(vendor: VendorId): Promise<EngineQuotaUsage | null> {
+  if (!quotaEnabled(vendor)) return null
   const probe = engineEntry(vendor).quotaUsage
   if (!probe) return null
   const profiles = listProfilesForVendor(vendor).filter((profile) => profile.dir)

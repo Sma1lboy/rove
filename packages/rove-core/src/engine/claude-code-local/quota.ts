@@ -2,6 +2,7 @@ import { createHash } from "node:crypto"
 import { userInfo } from "node:os"
 import path from "node:path"
 import { spawnCapture } from "@sma1lboy/rove-core/lib/poll-scheduling.ts"
+import { getPersistedBool } from "@sma1lboy/rove-core/state/store.ts"
 import type { EngineQuotaUsage, EngineQuotaWindow } from "@sma1lboy/rove-core/types/engine.ts"
 import { readTextFileBounded } from "../file-bounds"
 import { userHome, vendorConfigHome } from "../vendor-home.ts"
@@ -137,12 +138,17 @@ async function readAccessToken(profileDir?: string): Promise<string | null> {
   return candidates.find((c): c is OAuthCredentials => c != null && isFresh(c))?.accessToken ?? null
 }
 
+export function claudeQuotaEnabled(): boolean {
+  return getPersistedBool("usage.claudeQuota", true)
+}
+
 export async function fetchClaudeQuotaUsage(
   now: () => number = Date.now,
   configDir?: string,
 ): Promise<EngineQuotaUsage | null> {
+  if (!claudeQuotaEnabled()) return null
   const token = await readAccessToken(configDir).catch(() => null)
-  if (!token) return null
+  if (!token || !claudeQuotaEnabled()) return null
 
   const controller = new AbortController()
   const timeout = setTimeout(() => controller.abort(), USAGE_TIMEOUT_MS)

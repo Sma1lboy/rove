@@ -1,5 +1,6 @@
 import { vendorsWithQuotaProbe } from "@sma1lboy/rove-core/engine/registry.ts"
 import type { DaemonOrchestrator, DaemonTask, EngineQuotaUsage } from "@sma1lboy/rove-daemon/daemon/contracts"
+import type { DaemonEventBus } from "@sma1lboy/rove-daemon/daemon/event-bus"
 import {
   dueQuotaResumes,
   exhaustedResetAtMs,
@@ -7,7 +8,7 @@ import {
   scheduleQuotaResume,
   startQuotaResumeRunner,
 } from "@sma1lboy/rove-daemon/daemon/quota-resume"
-import type { QuotaUsageCache } from "@sma1lboy/rove-daemon/daemon/quota-usage-cache"
+import { QuotaUsageCache } from "@sma1lboy/rove-daemon/daemon/quota-usage-cache"
 import type { DaemonRuntimeAdapter } from "@sma1lboy/rove-daemon/daemon/runtime"
 import { describe, expect, it, vi } from "vitest"
 import { daemonRuntime } from "../../src/core/daemon-runtime.ts"
@@ -93,6 +94,28 @@ describe("exhaustedResetAtMs", () => {
 })
 
 describe("scheduleQuotaResume", () => {
+  it("drops cached quota and skips polls and rate-limit probes only for the disabled engine", async () => {
+    let enabled = true
+    const quotaUsage = vi.fn(async () => exhaustedUsage(NOW + 5000))
+    const runtime = { ...daemonRuntime, quotaUsage, quotaEnabled: (vendor: string) => enabled || vendor !== "claude" }
+    const publish = vi.fn()
+    const cache = new QuotaUsageCache(runtime, { publish } as unknown as DaemonEventBus, () => NOW)
+    await cache.refreshIfDue("claude")
+    expect(cache.peek("claude")).toBeTruthy()
+    enabled = false
+    const orch = fakeOrch([task("limited")])
+    await scheduleQuotaResume(orch, runtime, cache, "limited", () => NOW)
+    expect(orch.setQuotaResume).not.toHaveBeenCalled()
+    expect(cache.peek("claude")).toBeNull()
+    expect(publish).toHaveBeenLastCalledWith("usage.snapshot", { usage: {} })
+    await cache.refreshIfDue("claude")
+    await cache.refreshIfDue("codex")
+    expect(quotaUsage.mock.calls).toEqual([["claude"], ["codex"]])
+    enabled = true
+    await cache.refreshIfDue("claude")
+    expect(cache.peek("claude")).toBeTruthy()
+  })
+
   it("arms the schedule from the cached usage's exhausted reset time", async () => {
     const orch = fakeOrch([task("t1")])
     const cache = fakeCache(exhaustedUsage(NOW + 5000))
@@ -120,6 +143,19 @@ describe("scheduleQuotaResume", () => {
 })
 
 describe("startQuotaResumeRunner", () => {
+  it("discards an already armed resume if checks were disabled before it came due", async () => {
+    const orch = fakeOrch([task("limited", { quotaResume: schedule(PAST) })])
+    const deliverPromptToLiveEngine = vi.fn()
+    const runtime = { ...daemonRuntime, quotaEnabled: () => false, deliverPromptToLiveEngine }
+    const stop = startQuotaResumeRunner(orch, runtime, 5, () => NOW)
+    try {
+      await vi.waitFor(() => expect(orch.setQuotaResume).toHaveBeenCalledWith("limited", null))
+      expect(deliverPromptToLiveEngine).not.toHaveBeenCalled()
+    } finally {
+      stop()
+    }
+  })
+
   it("clears the schedule before delivering the continue prompt into the live session", async () => {
     const order: string[] = []
     const due = task("t1", { quotaResume: schedule(PAST) })

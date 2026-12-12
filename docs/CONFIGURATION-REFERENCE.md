@@ -146,6 +146,7 @@ A custom endpoint receives `POST {"text": "…"}` and returns `{"tier": "swift|s
 | Key | Values | Default | Effect |
 |---|---|---|---|
 | `usage.show` | `used` \| `left` | `"used"` | Show quota/context as used or remaining |
+| `usage.claudeQuota` | boolean | `true` | Set to `false` to skip Claude Code subscription probes for all profiles, hide Claude quota and disable quota-based auto-resume |
 | `usage.maskNames` | boolean | `false` | Mask account labels in quota views and popovers |
 
 Cycle it in **Settings → General → Usage**. Warning colors stay unchanged.

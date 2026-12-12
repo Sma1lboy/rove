@@ -27,11 +27,21 @@ export class QuotaUsageCache {
     private readonly now: () => number = Date.now,
   ) {}
 
+  private enabled(vendor: VendorId): boolean {
+    if (this.runtime.quotaEnabled?.(vendor) !== false) return true
+    const previous = this.entries.get(vendor)
+    this.entries.delete(vendor)
+    if (previous?.usage) this.publish()
+    return false
+  }
+
   peek(vendor: VendorId): EngineQuotaUsage | null {
+    if (!this.enabled(vendor)) return null
     return this.entries.get(vendor)?.usage ?? null
   }
 
   async get(vendor: VendorId, maxAgeMs: number): Promise<EngineQuotaUsage | null> {
+    if (!this.enabled(vendor)) return null
     const entry = this.entry(vendor)
     const age = this.now() - (entry.usage?.capturedAt ?? 0)
     if (entry.usage && age <= maxAgeMs) return entry.usage
@@ -41,6 +51,7 @@ export class QuotaUsageCache {
   }
 
   async refreshIfDue(vendor: VendorId): Promise<void> {
+    if (!this.enabled(vendor)) return
     const entry = this.entry(vendor)
     const retryAfter = entry.failures === 0 ? 0 : Math.min(RETRY_BASE_MS * 2 ** (entry.failures - 1), FRESH_POLL_MS)
     const dueAfter = entry.usage ? FRESH_POLL_MS : retryAfter
@@ -65,6 +76,7 @@ export class QuotaUsageCache {
   }
 
   private settle(vendor: string): boolean {
+    if (!this.enabled(vendor)) return false
     const entry = this.entry(vendor)
     const next = mergeQuota(entry.remote, this.overlay.get(vendor))
     const { capturedAt: _a, ...was } = entry.usage ?? { capturedAt: 0 }
@@ -89,6 +101,7 @@ export class QuotaUsageCache {
       .catch(() => null)
       .then((usage) => {
         entry.inFlight = null
+        if (!this.enabled(vendor) || this.entries.get(vendor) !== entry) return null
         if (usage) {
           entry.failures = 0
           entry.remote = usage
@@ -104,7 +117,7 @@ export class QuotaUsageCache {
   private publish(): void {
     const usage: Record<string, EngineQuotaUsage> = {}
     for (const [vendor, entry] of this.entries) {
-      if (entry.usage) usage[vendor] = entry.usage
+      if (entry.usage && this.runtime.quotaEnabled?.(vendor) !== false) usage[vendor] = entry.usage
     }
     this.bus.publish("usage.snapshot", { usage })
   }

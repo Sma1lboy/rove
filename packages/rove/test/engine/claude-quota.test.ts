@@ -1,5 +1,9 @@
-import { userInfo } from "node:os"
+import { mkdtempSync } from "node:fs"
+import { tmpdir, userInfo } from "node:os"
+import { join } from "node:path"
 import { parseResetsAtMs, usageFromClaudePayload } from "@sma1lboy/rove-core/engine/claude-code-local/quota.ts"
+import * as files from "@sma1lboy/rove-core/engine/file-bounds.ts"
+import { setPersistedBool } from "@sma1lboy/rove-core/state/store.ts"
 import { describe, expect, it, vi } from "vitest"
 
 const spawnCapture = vi.hoisted(() => vi.fn())
@@ -73,6 +77,27 @@ describe("usageFromClaudePayload", () => {
 })
 
 describe("fetchClaudeQuotaUsage keychain lookup", () => {
+  it("skips credentials and HTTP for both default and named profiles when disabled", async () => {
+    const home = mkdtempSync(join(tmpdir(), "rove-no-quota-"))
+    vi.stubEnv("ROVE_HOME_DIR", home)
+    const read = vi.spyOn(files, "readTextFileBounded").mockResolvedValue('{"claudeAiOauth":{"accessToken":"test"}}')
+    const request = vi.fn().mockRejectedValue(new Error("offline"))
+    vi.stubGlobal("fetch", request)
+    try {
+      setPersistedBool("usage.claudeQuota", false)
+      const { fetchClaudeQuotaUsage } = await import("@sma1lboy/rove-core/engine/claude-code-local/quota.ts")
+      expect(await fetchClaudeQuotaUsage()).toBeNull()
+      expect(await fetchClaudeQuotaUsage(Date.now, home)).toBeNull()
+      expect(spawnCapture).not.toHaveBeenCalled()
+      expect(read).not.toHaveBeenCalled()
+      expect(request).not.toHaveBeenCalled()
+    } finally {
+      read.mockRestore()
+      vi.unstubAllGlobals()
+      vi.unstubAllEnvs()
+    }
+  })
+
   it.runIf(process.platform === "darwin")("queries the keychain by account as well as service", async () => {
     spawnCapture.mockResolvedValue({ status: 1, stdout: "", stderr: "" })
     vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("offline")))
