@@ -12,9 +12,9 @@ function fit(el: HTMLTextAreaElement, animate: boolean): void {
   s.transition = "none"
   s.height = "auto"
   const edges = el.offsetHeight - el.clientHeight
-  s.height = `${Math.max(el.getBoundingClientRect().height, el.scrollHeight + edges)}px`
+  if (el.value) s.height = `${Math.max(el.getBoundingClientRect().height, el.scrollHeight + edges)}px`
   const to = el.offsetHeight
-  const capped = el.scrollHeight > el.clientHeight + 1
+  const capped = !!el.value && el.scrollHeight > el.clientHeight + 1
   s.overflowY = capped ? "" : "hidden"
   const rises = Math.abs(el.getBoundingClientRect().top - top) > 0.5
   if (animate && to !== from) {

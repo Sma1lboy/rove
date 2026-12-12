@@ -1,6 +1,6 @@
 import { OVERLAY_BASE } from "./overlay.ts"
 import { FIELD_FRAME } from "./text.ts"
-import { TOOLBAR_HEIGHT } from "./toolbar.ts"
+import { FORM_HEIGHT, TOOLBAR_HEIGHT } from "./toolbar.ts"
 
 export const SETTINGS_OVERLAY = `${OVERLAY_BASE} w-narrow:pt-0`
 export const SETTINGS_DIALOG =
@@ -28,8 +28,8 @@ export const SETTINGS_NAV_TOP = "flex flex-col gap-2.5"
 export const SETTINGS_SEARCH_WRAP = "relative flex items-center"
 export const SETTINGS_SEARCH_ICON =
   "pointer-events-none absolute left-2.5 block size-3.5 text-subtle w-narrow:left-3 w-narrow:size-4"
-const SEARCH_FIELD = `${FIELD_FRAME} w-full py-1.25 pl-7.5 font-sans w-narrow:min-h-10 w-narrow:rounded-[10px] w-narrow:bg-surface/65 w-narrow:py-2 w-narrow:pl-9`
-export const SETTINGS_SEARCH_INPUT = `${SEARCH_FIELD} pr-7 text-body w-narrow:pr-9`
+const SEARCH_FIELD = `${FIELD_FRAME} w-full py-1.25 pl-7.5 font-sans w-narrow:rounded-[10px] w-narrow:bg-surface/65 w-narrow:py-2 w-narrow:pl-9`
+export const SETTINGS_SEARCH_INPUT = `${SEARCH_FIELD} ${FORM_HEIGHT} pr-7 text-body w-narrow:pr-9`
 export const TOOLBAR_SEARCH_INPUT = `${SEARCH_FIELD} ${TOOLBAR_HEIGHT} pr-2.5 text-meta narrow:text-body`
 export const SETTINGS_SEARCH_CLEAR =
   "absolute right-1 grid size-5.5 place-items-center rounded-xs text-body leading-none text-muted hover:bg-hover hover:text-ink focus-visible:outline-1 focus-visible:outline-focus w-narrow:right-1.5 w-narrow:size-7"
@@ -95,7 +95,7 @@ export const FEEDBACK_BAR =
 
 export const SETTINGS_STATUS = "m-0 py-3 text-body text-muted"
 
-export const SETTINGS_INPUT = `${FIELD_FRAME} px-2.5 py-1.5 font-sans text-body`
+export const SETTINGS_INPUT = `${FIELD_FRAME} ${FORM_HEIGHT} px-2.5 py-1.5 font-sans text-body`
 export const SETTINGS_FONT_SAMPLE_MONO = "min-w-0 truncate font-mono text-meta text-ink"
 export const SETTINGS_FONT_SAMPLE_UI = "min-w-0 truncate font-sans text-body text-ink"
 export const SETTINGS_FIELD = "flex flex-col gap-1.5"

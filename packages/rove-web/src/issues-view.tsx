@@ -29,7 +29,7 @@ import {
   PG_ISSUE_SUB,
   PG_LIST,
   PG_NOTICE,
-  PG_TOP,
+  SOURCE_TOP,
   pgHintClass,
   pgIssueClass,
 } from "./ui/page.ts"
@@ -255,7 +255,7 @@ function IssueList({ model }: { model: AppModel }) {
   return (
     // biome-ignore lint/a11y/noNoninteractiveTabindex: the page takes the TUI page keys while focused
     <div className={PAGE_SCROLL} tabIndex={0} ref={root}>
-      <div className={PG_TOP}>
+      <div className={SOURCE_TOP}>
         <h1 className={PAGE_TITLE}>{copy.title}</h1>
         <SourceSwitch />
         <span className={`mono touch:empty:hidden! text-muted ${pgHintClass(true)}`}>

@@ -5,6 +5,7 @@ export const PAGE_TITLE = "page-title mx-0 mt-0 mb-1.5 font-sans text-title font
 
 export const PG_TOP =
   "flex items-baseline justify-between gap-4 panel-closed:pr-[var(--shell-inset-right,0px)] [&_.page-title]:m-0"
+export const SOURCE_TOP = `${PG_TOP} flex-wrap gap-y-2`
 export const pgHintClass = (mono: boolean): string => `min-w-0 truncate text-meta ${mono ? "" : "leading-[inherit]"}`
 export const PG_ACTIONS = "flex flex-wrap items-center gap-2"
 export const PG_ACTION_LINK = {
@@ -22,7 +23,7 @@ export const PG_ISSUE_NUM = "whitespace-nowrap text-muted"
 export const PG_ISSUE_SUB = "col-start-2 flex min-w-0 gap-2.5 text-meta leading-[inherit] text-muted"
 export const PG_GROW = "min-w-0 flex-1 truncate"
 
-export const RAIL_NAV = "flex flex-col px-1.5 pb-2 narrow:px-2"
+export const RAIL_NAV = "flex max-h-[max(5rem,calc(100dvh-320px))] flex-col overflow-y-auto px-1.5 pb-2 narrow:px-2"
 export const RAIL_FOOT = "flex flex-col border-t-hairline border-t-line px-1.5 py-1.5"
 export const RAIL_FOOT_ROW = "relative flex flex-col"
 export const RAIL_BAR_ICON = "size-5.5"

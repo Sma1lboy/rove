@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react"
 import { composing } from "../ime.ts"
 import { Chevron } from "./chevron.tsx"
 import { FIELD_EDGE } from "./text.ts"
+import { FORM_HEIGHT } from "./toolbar.ts"
 
 const STEP =
   "grid flex-1 place-items-center pr-2.5 pl-1.5 text-subtle hover:bg-hover hover:text-ink disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:text-subtle touch:w-10 touch:px-0"
@@ -53,10 +54,12 @@ export function NumberField(props: {
     </button>
   )
   return (
-    <div className={`inline-flex w-24 flex-none items-stretch overflow-hidden rounded-sm ${FIELD_EDGE} touch:w-36`}>
+    <div
+      className={`inline-flex w-24 flex-none items-stretch overflow-hidden rounded-sm ${FIELD_EDGE} ${FORM_HEIGHT} touch:w-36`}
+    >
       <input
         ref={field}
-        className="min-w-0 flex-1 border-0 bg-transparent py-1.5 pr-1 pl-2.5 text-right font-sans text-meta text-ink tabular-nums outline-none touch:min-h-10"
+        className="min-w-0 flex-1 border-0 bg-transparent py-1.5 pr-1 pl-2.5 text-right font-sans text-meta text-ink tabular-nums outline-none"
         role="spinbutton"
         inputMode="numeric"
         autoComplete="off"

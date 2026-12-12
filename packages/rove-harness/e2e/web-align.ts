@@ -143,9 +143,7 @@ if (server) {
 }
 const URL = process.env.ROVE_ALIGN_URL ?? `${origin}/demo.html?bots`
 
-const KNOWN_ON_MAIN_ONLY_SHRINKS: readonly { has: string; why: string }[] = [
-  { has: "tracking-[0.06em].uppercase", why: "phone session list: group title starts 4px left of its rows" },
-]
+const KNOWN_ON_MAIN_ONLY_SHRINKS: readonly { has: string; why: string }[] = []
 
 const sizes: readonly Size[] = AUDIT ? [1440, 1280, 760, 390, 320] : [1440, 390]
 const schemes = AUDIT ? (["light", "dark"] as const) : (["light"] as const)
@@ -197,6 +195,16 @@ async function run({ size, scheme, scene }: (typeof jobs)[number]): Promise<void
       if (scene.name === "new-advanced") {
         if (size <= 390) await click(page, "New session worktree")
         await page.evaluate(() => document.fonts.ready)
+        if (size <= 390) {
+          const prompt = page.locator("form textarea")
+          const height = () => prompt.evaluate((el) => el.clientHeight)
+          const portrait = await height()
+          await page.setViewportSize({ width: SIZES[size].height, height: size })
+          await page.locator(".app:not(.is-narrow)").waitFor({ timeout: STEP_MS })
+          await page.setViewportSize(SIZES[size])
+          await page.locator(".app.is-narrow").waitFor({ timeout: STEP_MS })
+          if ((await height()) !== portrait) throw new Error("Rotation resized the empty prompt")
+        }
         const toggle = page.getByRole("button", { name: "Advanced", exact: true })
         const positions = () =>
           Promise.all([page.locator("form textarea"), toggle].map((el) => el.evaluate((node) => node.getBoundingClientRect().top)))

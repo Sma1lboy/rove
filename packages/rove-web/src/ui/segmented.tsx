@@ -51,7 +51,7 @@ export function Segmented<T extends string | number>({
             key={pick.value}
             aria-pressed={on}
             className={cn(
-              "relative rounded-xs px-2.5 py-1 font-sans text-meta whitespace-nowrap transition-colors duration-150 touch:min-h-9",
+              "relative rounded-xs px-2.5 py-1 font-sans text-meta whitespace-nowrap transition-colors duration-150 min-h-6.5 touch:min-h-10 w-narrow:min-h-10",
               "active:scale-97 motion-reduce:active:scale-none",
               "focus-visible:outline-1 focus-visible:outline-offset-1 focus-visible:outline-focus",
               on ? (thumb ? "text-ink" : "bg-menu text-ink") : "text-muted hover:bg-hover",

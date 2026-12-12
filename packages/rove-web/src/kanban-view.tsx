@@ -449,15 +449,15 @@ export function KanbanView({ model }: { model: AppModel }) {
       <div className={KB_TOP}>
         <h1 className={KB_TOP_TITLE}>{kanban.title}</h1>
         {board && (
-          <Button variant="pill" title={board.repoRoot} onClick={() => cycleProject(1)}>
-            {projectLabel(board.repoRoot, repoRoots)}
+          <Button variant="pill" className="max-w-full" title={board.repoRoot} onClick={() => cycleProject(1)}>
+            <span className="truncate">{projectLabel(board.repoRoot, repoRoots)}</span>
             {list.length > 1 && <span className="text-subtle">{`${index + 1}/${list.length}`}</span>}
           </Button>
         )}
         {board && board.issues.length === 0 && !board.readError && (
           <span className="text-meta text-muted">{kanban.empty}</span>
         )}
-        <Button variant="filled" className="ml-auto" disabled={!board} onClick={openIntake}>
+        <Button variant="filled" className="ml-auto whitespace-nowrap" disabled={!board} onClick={openIntake}>
           {t("pages.newCard")}
         </Button>
       </div>

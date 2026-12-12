@@ -39,7 +39,8 @@ export function PrStrip({ model, task }: { model: AppModel; task: TaskRow }) {
       {actions.map((action) => (
         <Button
           key={action}
-          hit="tight"
+          variant="compact"
+          className="min-h-7"
           onClick={() => (action === "archive" ? void archiveFlow(model, task) : void prefill(model, task, action))}
         >
           {t(LABEL[action])}
