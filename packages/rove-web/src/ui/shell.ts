@@ -125,7 +125,7 @@ export const termKey = (look: keyof typeof KEY_LOOK): string =>
   `h-11 min-w-11 touch-manipulation [flex:1_1_0] ${SQUARE} px-0.5 py-0 font-mono text-[15px] ${FONT_RESET} ${PRESS} active:bg-[color-mix(in_srgb,var(--ink)_14%,transparent)] ${KEY_LOOK[look]}`
 
 const PREFIX_CORNER =
-  "absolute right-0 bottom-0 z-40 -col-start-2 row-1 m-2 max-w-[calc(100%-16px)] justify-self-end hud-row:relative hud-row:row-2"
+  "absolute bottom-0 left-0 z-40 row-1 mx-3 my-2 max-w-[calc(100%-24px)] justify-self-start rail-open:col-end-2 rail-open:mb-19 hud-row:relative hud-row:col-span-full hud-row:row-2"
 
 export const PREFIX_GUIDE = `prefix-guide ${PREFIX_CORNER} flex max-h-[min(38dvh,320px)] w-100 flex-col narrow:max-h-[28dvh] narrow:w-76 rounded-sm border-hairline border-line bg-float px-3 py-2 text-meta shadow-popover motion-safe:animate-rise-in [&.is-leaving]:pointer-events-none [&.is-leaving]:animate-sink-out`
 export const PREFIX_KEY = "min-w-[3ch] text-accent"
