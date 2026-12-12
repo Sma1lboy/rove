@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
 import { BotAvatar } from "./bot-avatar.tsx"
-import { ACCS, type BotLook, HAIRS, HAIR_COLORS, botFaces, loadBotFace, warmBotParts } from "./bots.ts"
+import { ACCS, type BotLook, HAIRS, HAIR_COLORS, botFaces, loadBotFace, visibleLook, warmBotParts } from "./bots.ts"
 import { DialogShell } from "./dialogs.tsx"
 import { t } from "./i18n/index.ts"
 import type { AppModel } from "./model.ts"
@@ -17,6 +17,7 @@ import {
   BOT_LOOK_GRID,
   BOT_LOOK_SCROLL,
   BOT_LOOK_SWATCHES,
+  botLookColor,
   botLookFade,
   botLookPart,
   botLookSwatch,
@@ -30,9 +31,10 @@ const SCROLL_EPS = 2
 export const FIRST_LOOK: BotLook = { hair: "short", color: HAIR_COLORS[0] }
 
 export function BotLookPicker(props: { look: BotLook | null; onChange: (look: BotLook) => void }) {
-  const look = props.look ?? FIRST_LOOK
+  const look = visibleLook(props.look ?? FIRST_LOOK)
+  const custom = look.color !== undefined && !HAIR_COLORS.includes(look.color)
   const { onChange } = props
-  const acc = look?.acc ?? []
+  const acc = look.acc ?? []
   const scrollRef = useRef<HTMLDivElement>(null)
   const flashedRef = useRef(false)
   const [edge, setEdge] = useState({ top: false, bottom: false })
@@ -92,6 +94,16 @@ export function BotLookPicker(props: { look: BotLook | null; onChange: (look: Bo
                 onClick={() => onChange({ ...look, color })}
               />
             ))}
+            <label className={botLookColor(custom)} style={{ backgroundColor: custom ? look.color : undefined }}>
+              <input
+                type="color"
+                aria-label={t("bots.customColor")}
+                title={t("bots.customColor")}
+                className="size-full cursor-pointer opacity-0"
+                value={look.color ?? "#5a3a30"}
+                onChange={(event) => onChange({ ...look, color: event.currentTarget.value })}
+              />
+            </label>
           </div>
           <h4 className={BOT_HEAD}>{t("bots.acc")}</h4>
           <div className={BOT_LOOK_GRID}>

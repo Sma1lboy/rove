@@ -221,3 +221,14 @@ test("each bot keeps one laptop across compact and full portraits and changes of
   }
   expect(laptops.size).toBe(2)
 })
+
+test("unknown parts fall back to the bare head and keep recognized extras", () => {
+  const saved = { hair: "future", acc: ["missing", "pins", "pins"] }
+  const html = renderToStaticMarkup(
+    <BotAvatar task={{ repo: "b1" }} className="size-8" face={{ images: {}, look: saved }} />,
+  )
+  expect(html).toContain("/base.webp")
+  expect(html).not.toContain("future")
+  expect(html).not.toContain("missing")
+  expect(html.match(/<img [^>]*acc-pins.webp/g)).toHaveLength(1)
+})
