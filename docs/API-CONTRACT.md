@@ -39,7 +39,9 @@ How `rove api` formats JSON responses, sets exit codes, and reports structured e
 | `MISSING_TARGET` | No `--task-id`, calling session, or active task |
 | `NO_REPLY_ADDRESS` | Bare `send` with no recorded `dispatcher` |
 | `BAD_REF` | `verify` got an empty or unknown `--base`, or found no base ref to diff against |
-| `REMOTE_WORKTREE_UNSUPPORTED` | `verify` on a task whose worktree is on another machine (pass `--machine`) |
+| `REMOTE_WORKTREE_UNSUPPORTED` | Review needs a direct managed workspace link to a single repository |
+| `MIXED_MACHINES` | Explicit integration targets must live on one machine |
+| `REMOTE_CHECK_REQUIRES_MACHINE` | Use explicit machine selection and remote task IDs to run a remote integration check |
 | `VERIFIER_UNAVAILABLE` | `verify` found no verifier engine to run |
 | `VERIFIER_FAILED` | The `verify` engine run failed |
 | `VERIFY_BLOCKED` | The reviewer blocked the merge. Check the findings and repair status in `verification` |

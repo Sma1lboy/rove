@@ -16,6 +16,7 @@ import {
 import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/protocol"
 import { parseTaskIds } from "./batch-helpers.ts"
 import { daemonOf, repoFilter } from "./handler-helpers.ts"
+import { remoteIntegrate } from "./remote-review.ts"
 import { ApiError, type VerbContext } from "./types.ts"
 
 const execFileAsync = promisify(execFile)
@@ -77,6 +78,10 @@ export async function handleIntegrate(ctx: VerbContext): Promise<unknown> {
     })
   }
 
+  if (idsFlag) {
+    const forwarded = await remoteIntegrate(ctx, selectedTasks)
+    if (forwarded) return forwarded
+  }
   const skippedTasks: { taskId: string; reason: string }[] = []
   const eligible: SerializedTask[] = []
   const seenWorktrees = new Set<string>()

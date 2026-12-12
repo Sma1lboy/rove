@@ -58,6 +58,19 @@ each review separately, including risk selection, timeout, outcome and any repai
 message. The overall verdict is the most severe result (BLOCK, WARN, PASS, SKIPPED)
 when all entries have verdicts. A single checkout keeps its original response shape.
 
+## Linked worktrees
+
+For a managed workspace link, `verify` runs at the checkout on the registered
+machine. That machine needs the verifier installed and keeps the outcome under
+the remote task ID. The response identifies both IDs and the local writer.
+Repair prompts return to the local session. Multi-repository links and a
+second forwarding hop are unsupported.
+
+Use `integrate --task-ids a,b` for links to one host. The response uses remote
+IDs and includes a local-to-remote map in `remoteTaskIds`. Repository and group
+scans remain local. For a shell check, explicitly select the machine with
+`--machine` and use its task IDs.
+
 ## See also
 
 - [Agent API](API.md)
