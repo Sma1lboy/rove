@@ -135,7 +135,8 @@ test("bots.create makes a bot from a name and a purpose, opens its session and g
 
     expect(await create({ template: "rove", hello: "hi" })).toEqual({ taskId: "T-NEW" })
     expect(readBotFile("rove", "SOUL.md")).toContain("rove api list")
-    await create({ template: "rove", hello: "hi" })
+    expect(await create({ template: "rove", hello: "hi", confirmHello: true })).toEqual({ taskId: "T-NEW" })
+
     expect(calls.filter((c) => "verb" in c && c.verb === "send")).toHaveLength(2)
     await expect(create({ name: "Scout" })).rejects.toThrow("already exists")
   } finally {
