@@ -17,10 +17,10 @@ import { RAIL_NAV, RAIL_NAV_ICON, railNavRowClass } from "./ui/page.ts"
 import { rowClass } from "./ui/row.ts"
 import { HINT, INPUT } from "./ui/text.ts"
 
-const archiveLabel = (count: number) => (count === 1 ? t("menu.archiveOne") : t("menu.archiveMany", { count }))
+export const archiveLabel = (count: number) => (count === 1 ? t("menu.archiveOne") : t("menu.archiveMany", { count }))
 
-export function openArchive(model: AppModel, ids: readonly string[], repo: string | null = null) {
-  dialog.set(<SessionArchive model={model} initial={ids} repo={repo} />)
+export function openArchive(model: AppModel, ids: readonly string[]) {
+  dialog.set(<SessionArchive model={model} initial={ids} />)
 }
 
 export function ArchiveButton({
@@ -45,25 +45,20 @@ export function ArchiveButton({
   )
 }
 
-function SessionArchive({
-  model,
-  initial,
-  repo,
-}: { model: AppModel; initial: readonly string[]; repo: string | null }) {
+function SessionArchive({ model, initial }: { model: AppModel; initial: readonly string[] }) {
   useLocale()
   const payload = useStore(model.tasks)
   useStore(model.tabs)
   useStore(model.remote)
-  const [archived, setArchived] = useState(!repo && !initial.length)
+  const [archived, setArchived] = useState(!initial.length)
   const [query, setQuery] = useState("")
   const [picked, setPicked] = useState(
     () => new Set(archivePlan(model, new Set(initial)).chosen.map((task) => task.id)),
   )
-  const [busy, setBusy] = useState(false)
-  const [errors, setErrors] = useState<string[]>([])
+  const { busy, errors, setErrors, submit } = useArchiveSubmit(model, closeDialog)
   const { tasks, blocked, chosen } = archivePlan(model, picked)
   const needle = query.trim().toLowerCase()
-  const rows = sessionRows(payload && { ...payload, tasks }, repo, archived ? "archived" : "active").filter(
+  const rows = sessionRows(payload && { ...payload, tasks }, null, archived ? "archived" : "active").filter(
     (task) => !isBot(task) && matchesSession(task, needle),
   )
   if (!archived) {
@@ -73,42 +68,25 @@ function SessionArchive({
   }
   const visible = new Set(rows)
   const hidden = chosen.filter((task) => !visible.has(task)).length
-  const submit = async () => {
-    setBusy(true)
-    try {
-      const { count, failed } = await archiveBatch(model, new Set(chosen.map((task) => task.id)))
-      if (count) toast(count === 1 ? t("menu.archivedOne") : t("menu.archivedMany", { count }))
-      if (!failed.length) closeDialog()
-      else setErrors(failed)
-    } finally {
-      setBusy(false)
-    }
-  }
   return (
-    <DialogShell
-      wide
-      title={repo ? t("menu.archiveSessions") : t("menu.archiveTitle")}
-      onClose={busy ? () => {} : closeDialog}
-    >
-      {!repo && (
-        <div className="flex gap-2">
-          {([false, true] as const).map((mode) => (
-            <Button
-              key={String(mode)}
-              disabled={busy}
-              variant={mode === archived ? "filled" : "action"}
-              aria-pressed={mode === archived}
-              onClick={() => {
-                setArchived(mode)
-                setQuery("")
-                setErrors([])
-              }}
-            >
-              {t(mode ? "sessions.archived" : "sessions.active")}
-            </Button>
-          ))}
-        </div>
-      )}
+    <DialogShell wide title={t("menu.archiveTitle")} onClose={busy ? () => {} : closeDialog}>
+      <div className="flex gap-2">
+        {([false, true] as const).map((mode) => (
+          <Button
+            key={String(mode)}
+            disabled={busy}
+            variant={mode === archived ? "filled" : "action"}
+            aria-pressed={mode === archived}
+            onClick={() => {
+              setArchived(mode)
+              setQuery("")
+              setErrors([])
+            }}
+          >
+            {t(mode ? "sessions.archived" : "sessions.active")}
+          </Button>
+        ))}
+      </div>
       <input
         className={INPUT}
         type="search"
@@ -128,30 +106,13 @@ function SessionArchive({
         {rows.map((task) => {
           const why = blocked.get(task.id)
           const checked = picked.has(task.id) && !why
-          const risk = archiveRisk(task)
-          const merged = task.pr?.lifecycle === "merged"
-          const ready = !risk && !why && !task.prChipStale
           const info = (
             <span className="flex min-w-0 flex-1 flex-col">
               <span className="truncate text-body text-ink">{task.label}</span>
               <span className="truncate text-meta text-muted" title={task.repo}>
                 {(task.machine ? `${task.machine.label} · ` : "") + repoLabel(task.repo)} · {task.branch}
               </span>
-              {!archived && (
-                <span className="flex flex-wrap gap-x-2 text-meta">
-                  {merged && (
-                    <span className={ready ? "text-success" : "text-muted"}>
-                      {t(ready ? "menu.archiveReady" : "menu.archiveMerged")}
-                    </span>
-                  )}
-                  {risk && (
-                    <span className={task.changes && "added" in task.changes ? "text-warning" : "text-subtle"}>
-                      {risk}
-                    </span>
-                  )}
-                  {why && <span className="text-muted">{why}</span>}
-                </span>
-              )}
+              {!archived && <ArchiveFlags task={task} why={why} />}
             </span>
           )
           if (archived)
@@ -190,10 +151,45 @@ function SessionArchive({
         <span className="text-warning text-meta">{t("menu.archiveHidden", { count: hidden })}</span>
       )}
       {!archived && (
-        <Button variant="filled" disabled={busy || !chosen.length} onClick={() => void submit()}>
+        <Button variant="filled" disabled={busy || !chosen.length} onClick={() => void submit(chosen)}>
           {archiveLabel(chosen.length)}
         </Button>
       )}
     </DialogShell>
   )
+}
+
+export function ArchiveFlags({ task, why }: { task: TaskRow; why: string | undefined }) {
+  const risk = archiveRisk(task)
+  const merged = task.pr?.lifecycle === "merged"
+  const ready = !risk && !why && !task.prChipStale
+  return (
+    <span className="flex flex-wrap gap-x-2 text-meta">
+      {merged && (
+        <span className={ready ? "text-success" : "text-muted"}>
+          {t(ready ? "menu.archiveReady" : "menu.archiveMerged")}
+        </span>
+      )}
+      {risk && <span className={task.changes && "added" in task.changes ? "text-warning" : "text-subtle"}>{risk}</span>}
+      {why && <span className="text-muted">{why}</span>}
+    </span>
+  )
+}
+
+export function useArchiveSubmit(model: AppModel, done: () => void) {
+  const [busy, setBusy] = useState(false)
+  const [errors, setErrors] = useState<string[]>([])
+  const submit = async (chosen: readonly TaskRow[]) => {
+    if (busy || !chosen.length) return
+    setBusy(true)
+    try {
+      const { count, failed } = await archiveBatch(model, new Set(chosen.map((task) => task.id)))
+      if (count) toast(count === 1 ? t("menu.archivedOne") : t("menu.archivedMany", { count }))
+      if (!failed.length) done()
+      else setErrors(failed)
+    } finally {
+      setBusy(false)
+    }
+  }
+  return { busy, errors, setErrors, submit }
 }
