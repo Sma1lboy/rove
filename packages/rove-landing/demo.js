@@ -75,12 +75,14 @@
     document.getElementById('dChat').innerHTML = '';
     root.innerHTML =
       '<aside class="d-side">' +
-        '<div class="d-brand"><b><em>[</em> rove <em>]</em></b><span>inbox <i id="dInbox">0</i></span></div>' +
-        '<div class="d-nav">New task<span>+</span></div><div class="d-nav" id="dNavRoutines">Routines</div>' +
+        document.getElementById('demoRail').innerHTML +
         '<div class="d-rows" id="dRows"></div>' +
         '<div class="d-usage" id="dUsage"></div>' +
       '</aside>' +
       '<div class="d-main" id="dMain"></div>';
+    root.querySelectorAll('.bot-row').forEach(function (row) {
+      row.insertAdjacentHTML('beforeend', dots(row.dataset.state || 'idle'));
+    });
   }
   function head(o) {
     return icon(o.label) + '<b>' + NAMES[o.label] + '</b>' + (o.where ? '<span>' + o.where + '</span>' : '') +
@@ -119,7 +121,8 @@
           (o.child ? '<span class="d-guide"></span>' : '') +
           icon(o.icon || (NAMES[o.tag] ? o.tag : 'claude')) + '<span class="d-title">' + o.title + '</span>' +
           (o.tag && !NAMES[o.tag] ? cloud(o.tag) : '') +
-          dots(s));
+          (o.pr ? '<span class="pr-mark"><svg class="rail-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8v9M18 17v-7q0-5-5-5M13 2l-3 3 3 3M9 5a3 3 0 1 1-6 0 3 3 0 1 1 6 0M9 19a3 3 0 1 1-6 0 3 3 0 1 1 6 0M21 19a3 3 0 1 1-6 0 3 3 0 1 1 6 0"/></svg> ' + o.pr + '</span>' : '') +
+          (o.pinned ? '<svg class="rail-icon pin" viewBox="0 0 24 24" fill="currentColor"><path d="M14 2l8 8-2 1-4 3-1 5-4-4-8 7-1-1 7-8-4-4 5-1 3-4z"/></svg>' : '') + dots(s));
         r.id = 'dRow-' + o.id;
         var after = o.after && document.getElementById('dRow-' + o.after);
         var rows = document.getElementById('dRows');
@@ -252,6 +255,26 @@
         var box = document.getElementById(id);
         box.appendChild(el('div', cls, html));
         box.scrollTop = box.scrollHeight;
+      },
+      bot: function (state, label) {
+        if (dry) return;
+        const row = document.getElementById('roveBot');
+        row.dataset.state = state;
+        row.querySelector('.d-dots').outerHTML = dots({ working: 'work', received: 'wait' }[state] || state);
+        row.querySelector('small').textContent = label;
+        if (state === 'working' && !document.getElementById('dPane-bot')) {
+          stage.removeAttribute('data-phone');
+          document.getElementById('dMain').innerHTML =
+            '<section id="dPane-bot" class="d-pane bot-chat"><header><i class="bot-face"></i><b>Rove</b><span>Chat</span></header><div class="d-lines"></div><div class="bot-compose">Message Rove…</div></section>';
+        }
+      },
+      triage: function (includeDecision) {
+        if (dry) return;
+        root.querySelector('.triage')?.remove();
+        if (includeDecision == null) return;
+        const decision = '<small>Decisions</small><p class="active">Verify refund signatures <em>needs input</em></p>';
+        const rest = '<small>Exceptions</small><p>Flaky test hunter <em class="error">routine needs you</em></p><small>Ready for review</small><p>Document API keys <em>ready</em></p>';
+        root.appendChild(el('div', 'triage', '<div><b>inbox</b><span>×</span>' + (includeDecision ? decision : '') + rest + '</div>'));
       },
       phone: function () { if (!dry) stage.setAttribute('data-phone', ''); },
       phoneType: async function (text) {

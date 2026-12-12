@@ -1,34 +1,16 @@
 window.RoveDemoScenes = {
-  order: ['dispatch', 'preview', 'swap', 'machines', 'inbox', 'mods', 'look', 'routine', 'split'],
+  order: ['dispatch', 'preview', 'swap', 'machines', 'inbox', 'mods', 'look', 'routine', 'split', 'triage'],
   scenes: {
       dispatch: async function (k) {
         k.usage('Claude', 42); k.usage('Codex', 8);
+        k.bot('working', 'Delegating…');
+        k.line('bot', 'Add a wishlist to the storefront. Split the API and UI.', 'is-prompt');
+        k.line('bot', 'Claude Code → wishlist-api     ·     Codex → wishlist-ui', 'bot-path');
         k.group('storefront');
-        k.row({ id: 'a', title: 'Wishlist', status: 'idle' });
-        k.row({ id: 'x', title: 'Flaky cart test', status: 'done' });
-        k.select('a');
-        k.pane({ id: 'a', label: 'claude' });
-        await k.w(600);
-        await k.type('a', 'Add a wishlist: save items from the product page, list them at /wishlist. Split the work.');
-        k.status('a', 'work');
-        await k.think('a', 900, 'Reading the codebase…');
-        k.line('a', '<b>Read</b>(src/api/routes.ts)', 'is-tool');
-        k.line('a', 'Read 142 lines', 'is-out');
-        await k.w(300);
-        k.line('a', '<b>Read</b>(web/pages/product.tsx)', 'is-tool');
-        k.line('a', 'Read 88 lines', 'is-out');
-        await k.w(300);
-        await k.say('a', "The API and the page don't share files. I'll hand out both and wire them together.");
-        await k.w(400);
-        k.line('a', '<b>rove api add</b> --title wishlist-api --command claude', 'is-tool');
-        await k.w(260);
-        k.row({ id: 'b', title: 'wishlist-api', tag: 'claude', status: 'work', child: true, after: 'a' });
-        await k.w(450);
-        k.line('a', '<b>rove api add</b> --title wishlist-ui --command codex', 'is-tool');
-        await k.w(260);
-        k.row({ id: 'c', title: 'wishlist-ui', tag: 'codex', status: 'work', child: true, after: 'b' });
-        await k.think('a', 1100, 'Waiting for two reports…');
-
+        k.row({ id: 'b', title: 'wishlist-api', pinned: true, tag: 'claude', status: 'work' });
+        k.row({ id: 'c', title: 'wishlist-ui', tag: 'codex', status: 'work' });
+        k.row({ id: 'x', title: 'Flaky cart test', status: 'done', pr: 7 });
+        await k.w(2900);
         k.pane({ id: 'b', label: 'claude', where: 'wishlist-api' });
         k.pane({ id: 'c', label: 'codex', where: 'wishlist-ui' });
         k.show(['b', 'c']);
@@ -69,27 +51,20 @@ window.RoveDemoScenes = {
         k.status('b', 'done'); k.inbox(2);
         await k.w(1100);
 
-        k.show(['a']);
-        k.line('a', '<b>wishlist-api</b> (claude) reported: 3 routes, 9 tests, +84 −0', 'is-report');
-        await k.w(450);
-        k.line('a', '<b>wishlist-ui</b> (codex) reported: page and save button, +42 −1', 'is-report');
-        await k.think('a', 900, 'Wiring the page to the API…');
-        k.line('a', '<b>Update</b>(web/lib/api.ts)', 'is-tool');
-        await k.burst('a', [["+  export const fetchWishlist = () => get('/api/wishlist')", 'is-add']]);
-        await k.w(300);
-        k.line('a', '<b>Bash</b>(bun test)', 'is-tool');
-        k.line('a', '231 pass, 0 fail', 'is-out');
-        await k.w(300);
-        await k.say('a', 'Both parts are merged into this branch and the page loads saved items.');
-        k.status('a', 'done');
-        await k.w(2400);
+        k.show(['bot']);
+        k.line('bot', '<b>Claude Code</b> · Three API routes. All nine tests passed.', 'bot-alert');
+        await k.w(600);
+        k.line('bot', '<b>Codex</b> · Wishlist page and save button. Type check passed.', 'bot-alert');
+        await k.say('bot', 'Both branches are ready for review. The page uses the new wishlist API.', 'bot-response');
+        k.bot('done', 'Done');
+        await k.w(4600);
       },
 
       swap: async function (k) {
         k.usage('Claude', 93); k.usage('Codex', 8);
         k.group('storefront');
         k.row({ id: 'a', title: 'Refund flow', status: 'work' });
-        k.row({ id: 'x', title: 'Flaky cart test', status: 'done' });
+        k.row({ id: 'x', title: 'Flaky cart test', status: 'done', pr: 7 });
         k.select('a');
         k.pane({ id: 'a', label: 'claude' });
         k.line('a', 'Add partial refunds: API route, ledger entry, email.', 'is-prompt');
@@ -188,34 +163,53 @@ window.RoveDemoScenes = {
         k.usage('Claude', 42); k.usage('Codex', 8);
         k.group('storefront');
         k.row({ id: 'x', title: 'Refund flow', status: 'done' });
-        await k.w(500);
+        k.bot('idle', 'Idle');
+        k.pane({ id: 'm', label: 'claude', where: 'storefront' });
+        k.select('x');
+        k.line('m', 'Refund flow verified. All 12 tests passed.', 'is-say');
         k.phone();
-        await k.w(1000);
-        await k.phoneType('Every morning, look on Facebook Marketplace for a used Mac mini near San Jose. Tell Rove when a price drops.');
+        await k.w(900);
+        await k.phoneType('Watch used Mac mini prices in San Jose. Send price drops to Rove.');
+        await k.w(1100);
+        k.put('dChat', 'Checking Facebook Marketplace…', 'd-msg is-note');
+        await k.w(1200);
+        k.put('dChat', '<b>Mac mini M4 · 16 GB</b><span>$380 <s>$420</s> · San Jose</span>', 'd-msg is-card');
         await k.w(1300);
-        k.put('dChat', 'Searching Facebook Marketplace…', 'd-msg is-note');
-        await k.w(1300);
-        k.put('dChat', '<b>Mac mini M4 · 16 GB</b><span>$380 <s>$420</s> · San Jose · 3 photos</span>', 'd-msg is-card');
-        await k.w(1000);
-        k.put('dChat', 'The price dropped $40. I sent it to Rove.', 'd-msg');
-        await k.w(600);
-        k.group('External messages');
-        k.row({ id: 'm', title: 'Muse · Mac mini $380', status: 'work', flash: true });
-        k.inbox(1);
-        k.select('m');
-        await k.w(700);
-        k.pane({ id: 'm', label: 'claude', where: 'from Muse' });
-        k.line('m', 'Mac mini M4, 16 GB, $380 (was $420), San Jose. Link and 3 photos attached.', 'is-prompt');
-        await k.think('m', 900);
-        k.line('m', '<b>Read</b>(attachments/mac-mini-1.jpg)', 'is-tool');
-        k.line('m', '<b>Read</b>(notes/mac-mini-prices.md)', 'is-tool');
-        k.line('m', 'lowest so far   $410 · Nov 28', 'is-out');
-        await k.think('m', 1000);
-        await k.say('m', 'This is $30 under the lowest price in your notes, and the photos show the original box. I added it to the notes and drafted a message to the seller.');
-        k.status('m', 'done');
-        await k.w(2600);
+        k.put('dChat', 'Down $40. Sent to Rove.', 'd-msg');
+        await k.w(800);
+        k.bot('received', 'Muse · Price alert');
+        await k.w(2100);
+        k.select('');
+        k.bot('working', 'Working…');
+        k.line('bot', 'Muse  →  Price alerts routine  →  Rove', 'bot-path');
+        k.line('bot', '<b>Mac mini M4 · 16 GB</b><br>San Jose  ·  <s>$420</s>  <strong>$380</strong>', 'bot-alert');
+        await k.think('bot', 2400, 'Checking your price history…');
+        await k.say('bot', 'That’s $30 below your previous low of $410. I saved the listing and drafted a reply.', 'bot-response');
+        k.line('bot', '<small>Draft</small>Hi! Is the Mac mini still available for $380?', 'bot-draft');
+        k.bot('done', 'Draft ready');
+        await k.w(7200);
       },
 
+      triage: async function(k){
+        k.group('payments-api');
+        k.row({ id: 'a', title: 'Verify refund signatures', icon: 'codex', status: 'wait' });
+        k.row({ id: 'b', title: 'Document API keys', status: 'done' });
+        k.row({ id: 'c', title: 'Flaky test hunter', status: 'wait' });
+        k.inbox(3);
+        k.pane({ id: 'a', label: 'codex', where: 'payments-api' });
+        k.line('a', 'Should I reject unsigned refund requests or log them for now?', 'is-say');
+        k.triage(true);
+        await k.w(5400);
+        k.triage();
+        k.select('a');
+        await k.w(2900);
+        await k.type('a', 'Reject unsigned requests. Add a regression test.');
+        k.status('a', 'work');
+        k.inbox(2);
+        await k.think('a', 2700, 'Adding the test…');
+        k.triage(false);
+        await k.w(5200);
+      },
       mods: async function (k) {
         k.usage('Claude', 42); k.usage('Codex', 8);
         k.group('storefront');
@@ -394,7 +388,7 @@ window.RoveDemoScenes = {
         k.usage('Claude', 42); k.usage('Codex', 8);
         k.group('storefront');
         k.row({ id: 'a', title: 'Coupon limits', status: 'work' });
-        k.row({ id: 'x', title: 'Flaky cart test', status: 'done' });
+        k.row({ id: 'x', title: 'Flaky cart test', status: 'done', pr: 7 });
         k.select('a');
         k.pane({ id: 'a', label: 'claude' });
         k.line('a', 'A coupon above 100% makes the total negative. Clamp it.', 'is-prompt');
