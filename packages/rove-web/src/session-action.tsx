@@ -68,7 +68,7 @@ export function SessionAction({
           <Icon className="size-3.5 shrink-0" aria-hidden="true" />
           <span className="truncate">{badge}</span>
         </span>
-        <div className="flex min-w-0 flex-1 basis-60 items-center gap-1.5 narrow:basis-full">
+        <div className="flex min-w-0 flex-1 basis-60 items-center gap-1.5 narrow:order-last narrow:basis-full">
           <span className="min-w-0 truncate text-muted" title={from}>
             {source}
           </span>
@@ -78,7 +78,7 @@ export function SessionAction({
           </span>
         </div>
         {seed.retryOf && (
-          <Button variant="link" onClick={() => newSession.set(null)}>
+          <Button variant="link" className="ml-auto" onClick={() => newSession.set(null)}>
             {t("dialog.cancel")}
           </Button>
         )}
