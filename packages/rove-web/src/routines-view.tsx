@@ -9,6 +9,7 @@ import {
   routineTriggerSubtitle,
 } from "@sma1lboy/rove-core/automations/automation-trigger-core.ts"
 import { useEffect, useRef, useState } from "react"
+import { ChangeRoutineTime } from "./bot-routine-time.tsx"
 import { ConfirmDialog } from "./dialogs.tsx"
 import { useEngineIcons, useEnginesVersion } from "./engine-icons.ts"
 import { t } from "./i18n/index.ts"
@@ -340,6 +341,9 @@ export function RoutinesView({ model }: { model: AppModel }) {
     openRun: openRun,
     onRunNow: () => void runNow(),
     onToggle: () => void toggleEnabled(),
+    timeAction: !busy && (
+      <ChangeRoutineTime routine={selected} tasks={payload?.tasks ?? []} client={c} reload={reload} />
+    ),
     onDelete: requestDelete,
     onChangeEngine: () => editor?.change(0),
     engineList: editor?.list,

@@ -64,6 +64,7 @@ const SCENES: readonly Scene[] = [
   { name: "new-advanced", steps: [] },
   { name: "new-mode", steps: ["Advanced", "Default"], phone: null },
   { name: "new-error", steps: [] },
+  { name: "bot-time", steps: ["Routines", "Friday week review", "Change time"] },
   { name: "kanban", steps: ["Kanban"], phone: ["Mods", "Kanban"] },
   { name: "routines", steps: ["Routines"] },
   { name: "connectors", steps: ["Connectors"] },
@@ -237,6 +238,10 @@ async function run({ size, scheme, scene }: (typeof jobs)[number]): Promise<void
         await page.locator('form [data-field="model"]').waitFor({ timeout: STEP_MS })
         const after = await positions()
         if (before.some((y, i) => Math.abs(y - after[i]) > 0.5)) throw new Error("Advanced moved the composer")
+      }
+      if (scene.name === "bot-time") {
+        await page.locator('dialog input[type="time"]').fill("16:15", { timeout: STEP_MS })
+        await page.getByText(/New schedule .*16:15/).waitFor({ timeout: STEP_MS })
       }
       if (scene.name === "session-recap") await page.getByText("Since your last visit").waitFor({ timeout: STEP_MS })
       if (scene.name === "new-error") {

@@ -26,6 +26,7 @@ export function RoutineDetail(props: {
   targetTitle: string | undefined
   now: number
   when: (iso: string | undefined) => string
+  timeAction?: React.ReactNode
   openRun: (taskId: string) => void
   onRunNow: () => void
   onToggle: () => void
@@ -70,6 +71,7 @@ export function RoutineDetail(props: {
             <dd>
               {described ?? <span className="mono">{routine.schedule}</span>}
               {described && <span className="mono text-muted">{`  ${routine.schedule}`}</span>}
+              {props.timeAction}
             </dd>
             <dt className="text-muted">{t("pages.routineNext")}</dt>
             <dd className={routine.enabled ? "" : "text-warning"}>

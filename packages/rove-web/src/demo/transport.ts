@@ -1,3 +1,4 @@
+import { previewScheduleWith } from "@sma1lboy/rove-core/automations/cron-core.ts"
 import fixture from "../../../rove-ios/Sources/RoveMobile/Demo/demo-fixture.json"
 import type { RelayTransport } from "../relay-transport.ts"
 import bots from "./bots-fixture.json"
@@ -71,6 +72,19 @@ export function answer(op: string, args: Obj = {}, now = Date.now()): Json {
       tabsByTask[id] = isObj(reply) && Array.isArray(reply.tabs) ? reply.tabs : []
     }
     return { tabsByTask }
+  }
+  if (op === "routine.update" && typeof args.schedule === "string" && isObj(ops["bots.routines"])) {
+    const preview = previewScheduleWith(args.schedule, now, (key) => key, "en-US")
+    if (preview.kind !== "ok") return {}
+    for (const reply of [ops["routine.list"], ...Object.values(ops["bots.routines"])]) {
+      if (!isObj(reply) || !Array.isArray(reply.automations)) continue
+      for (const row of reply.automations) {
+        if (!isObj(row) || row.id !== args.id) continue
+        row.schedule = args.schedule
+        if (row.enabled) row.nextRunAt = new Date(preview.nextRunMs).toISOString()
+      }
+    }
+    return {}
   }
   if (op === "prefs.set" && isObj(ops["prefs.get"]) && isObj(ops["prefs.get"].prefs) && typeof args.key === "string") {
     ops["prefs.get"].prefs[args.key] = args.value ?? null
