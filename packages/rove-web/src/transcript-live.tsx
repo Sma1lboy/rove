@@ -111,6 +111,8 @@ export function useLiveChat(o: {
     const { [task.id]: _old, ...rest } = doing.get()
     doing.set(busy && step ? { ...rest, [task.id]: step } : rest)
   }, [busy, step, task.id])
+  const lastEntry = entries.at(-1)
+  const savedError = lastEntry?.role === "system" ? lastEntry.text : undefined
   const sendTab = engineTab ?? (isBot(task) ? botTab([]) : null)
   if (headless && engineTab) {
     const toolId = headless.toolId
@@ -158,7 +160,7 @@ export function useLiveChat(o: {
               show={NOTE_SHOW}
             />
           )}
-          {headless.engine === "codex" && headless.error && (
+          {headless.engine === "codex" && headless.error && headless.error !== savedError && (
             <ChatRow as="output" lead="failed" className={s.CHAT_NOTE}>
               {headless.error}
             </ChatRow>
@@ -197,7 +199,7 @@ export function useLiveChat(o: {
     from: tail?.from ?? null,
     thread: (
       <>
-        {screen?.error && !entries.at(-1)?.interrupted && (
+        {screen?.error && !lastEntry?.interrupted && screen.error !== savedError && (
           <ChatRow as="output" lead="failed" className={s.CHAT_NOTE}>
             {screen.error}
           </ChatRow>
