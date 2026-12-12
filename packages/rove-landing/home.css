@@ -13,6 +13,7 @@
 .engines{text-align:center;margin:44px auto}
 .scrolly{--beat-len:21vh}
 #install{scroll-margin-top:100px}
+@media (prefers-reduced-motion:no-preference){html{scroll-behavior:smooth}}
 html:lang(zh) .hero h1{font-size:clamp(42px,4vw,68px);line-height:1.18}
 @media(max-width:760px){
 .head nav{order:0;flex:0 1 auto;margin-left:auto;gap:12px;font-size:14px}
