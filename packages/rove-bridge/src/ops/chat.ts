@@ -237,6 +237,7 @@ export const chatOps: OpTable = {
             }))
       const id = await ensureBotSession({ request: api.rpc.bind(api) }, bot)
       const hello = optText(args, "hello", 400)
+      if (hello && !old && args.clientHello === true) return { taskId: id, greetBot: bot.name }
       if (hello && !old) void api.verb("send", [flag("task-id", id), "--plain", flag("prompt", hello)]).catch(() => {})
       return { taskId: id }
     },

@@ -1,6 +1,7 @@
 import { useState } from "react"
 import { BotAvatar } from "./bot-avatar.tsx"
 import { BotLookPicker, FIRST_LOOK } from "./bot-look.tsx"
+import { sendGreeting } from "./bot-welcome.ts"
 import { BOT_WAKE, type BotLook, isBot, loadBotFace, warmBotParts } from "./bots.ts"
 import { DialogActions, DialogShell, useSubmit } from "./dialogs.tsx"
 import { t } from "./i18n/index.ts"
@@ -24,10 +25,12 @@ function NewBotDialog({ model }: { model: AppModel }) {
   const { busy, error, submit } = useSubmit()
   const create = (args: Record<string, unknown>, wake: string) =>
     submit(async () => {
-      const { taskId } = await model.client.request<{ taskId: string }>("bots.create", {
+      const { taskId, greetBot } = await model.client.request<{ taskId: string; greetBot?: string }>("bots.create", {
+        clientHello: true,
         ...args,
         hello: `${BOT_WAKE}${wake}`,
       })
+      if (greetBot) void sendGreeting(model, taskId, greetBot, `${BOT_WAKE}${wake}`)
       void loadBotFace(model, taskId)
       page.set(null)
       launchPanel(taskId, "bot")
