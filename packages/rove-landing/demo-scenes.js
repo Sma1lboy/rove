@@ -5,12 +5,13 @@ window.RoveDemoScenes = {
         k.usage('Claude', 42); k.usage('Codex', 8);
         k.bot('working', 'Delegating…');
         k.line('bot', 'Add a wishlist to the storefront. Split the API and UI.', 'is-prompt');
-        k.line('bot', 'Claude Code → wishlist-api     ·     Codex → wishlist-ui', 'bot-path');
+        k.line('bot', '<b>Rove Bot</b> → Claude Code · Wishlist API', 'bot-path');
+        k.line('bot', '<b>Rove Bot</b> → Codex · Wishlist page', 'bot-path');
         k.group('storefront');
         k.row({ id: 'b', title: 'wishlist-api', pinned: true, tag: 'claude', status: 'work' });
         k.row({ id: 'c', title: 'wishlist-ui', tag: 'codex', status: 'work' });
         k.row({ id: 'x', title: 'Flaky cart test', status: 'done', pr: 7 });
-        await k.w(2900);
+        await k.w(8000);
         k.pane({ id: 'b', label: 'claude', where: 'wishlist-api' });
         k.pane({ id: 'c', label: 'codex', where: 'wishlist-ui' });
         k.show(['b', 'c']);

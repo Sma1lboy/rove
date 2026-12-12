@@ -388,6 +388,7 @@
     };
     scenes[name](k).then(function () {
       if (still || id !== run) return;
+      if (name === 'dispatch' && location.hash === '#bot-delegation') return;
       root.classList.add('is-out');
       setTimeout(function () {
         if (id === run) play(order[(order.indexOf(name) + 1) % order.length]);
@@ -397,14 +398,24 @@
 
   tabs.addEventListener('click', function (e) {
     var b = e.target.closest('button');
-    if (b) play(b.getAttribute('data-scene'));
+    if (!b) return;
+    if (!visible) tabs.scrollIntoView({ block: 'start' });
+    play(b.getAttribute('data-scene'));
   });
   if ('IntersectionObserver' in window) {
-    var inView = true;
+    var inView = false;
     var sync = function () { visible = inView && !document.hidden; };
-    new IntersectionObserver(function (entries) { inView = entries[0].isIntersecting; sync(); }).observe(root);
+    sync();
+    new IntersectionObserver(function (entries) {
+      var entry = entries[0];
+      inView = entry.isIntersecting && (entry.intersectionRatio >= 0.4 || entry.boundingClientRect.height > window.innerHeight * 2);
+      sync();
+    }, { threshold: [0, 0.4] }).observe(root);
     document.addEventListener('visibilitychange', sync);
   }
 
+  window.addEventListener('hashchange', function () {
+    if (location.hash === '#bot-delegation') play('dispatch');
+  });
   play(order[0]);
 })();
