@@ -94,7 +94,6 @@ function NewBotDialog({ model }: { model: AppModel }) {
         }}
       >
         <BotAvatar task={{ repo: name.trim() }} className={BOT_AVATAR_NEW} face={{ images: {}, look }} followEyes />
-        {picker}
         <input
           className={`${INPUT} flex-none text-center`}
           aria-label={t("bots.name")}
@@ -145,6 +144,7 @@ function NewBotDialog({ model }: { model: AppModel }) {
             </div>
           </div>
         )}
+        {picker}
         {error && <p className="flex-none text-error">{error}</p>}
         <DialogActions busy={busy || !name.trim()} submitLabel={t("bots.create")} />
       </form>
