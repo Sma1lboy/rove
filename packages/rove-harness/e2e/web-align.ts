@@ -24,6 +24,7 @@ interface Scene {
 }
 const SCENES: readonly Scene[] = [
   { name: "home", steps: [] },
+  { name: "bot-file-limit", steps: ["Alfred", "Bot", "Edit MEMORY.md"] },
   { name: "archive", steps: ["payments-api", "Archived 1"] },
   { name: "archive-active", steps: ["payments-api", "Select"] },
   { name: "bot-chat", steps: ["Alfred"] },
@@ -255,6 +256,20 @@ async function run({ size, scheme, scene }: (typeof jobs)[number]): Promise<void
     if (await page.getByRole("button", { name: "Copy report" }).count()) {
       unreached.push(`${id} (crashed)`)
       return
+    }
+    if (scene.name === "bot-file-limit") {
+      const field = page.getByRole("textbox", { name: "MEMORY.md", exact: true })
+      await field.evaluate((el: HTMLTextAreaElement) => {
+        const change = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")?.set
+        if (!change) throw new Error("Missing textarea setter")
+        change.call(el, `${"Weekly brief in Chinese. ".repeat(10485)}123456789012345🧋蓝莓派`)
+        el.dispatchEvent(new Event("input", { bubbles: true }))
+      }, undefined, { timeout: STEP_MS })
+      const select = page.getByRole("button", { name: "Select excess", exact: true })
+      await select.click({ timeout: STEP_MS })
+      const selected = await field.evaluate((el: HTMLTextAreaElement) => el.value.slice(el.selectionStart, el.selectionEnd))
+      if (selected !== "蓝莓派") throw new Error("Wrong UTF-8 boundary")
+      await settle(page)
     }
     const findings = [
       ...(await page.evaluate(measureAlignment, { min: 0.5, max: AUDIT ? 6 : 3, wide: AUDIT ? 40 : 12 })),

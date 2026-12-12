@@ -76,6 +76,16 @@ export function answer(op: string, args: Obj = {}, now = Date.now()): Json {
     ops["prefs.get"].prefs[args.key] = args.value ?? null
     return { prefs: ops["prefs.get"].prefs }
   }
+  const files = ops["bots.files"]
+  if (op === "bots.fileSave" && isObj(files) && typeof args.taskId === "string") {
+    const bot = files[args.taskId]
+    if (isObj(bot) && isObj(bot.files) && args.file === "MEMORY.md" && typeof args.text === "string") {
+      const current = bot.files[args.file] ?? ""
+      if (args.expected !== current) return { conflict: current }
+      bot.files[args.file] = args.text
+      return {}
+    }
+  }
   const chat = ops["connectors.chat"]
   if (op === "connectors.chatUpdate" && "botTaskId" in args && isObj(chat) && Array.isArray(chat.connectors)) {
     for (const row of chat.connectors) if (isObj(row) && row.id === args.id) row.botTaskId = args.botTaskId ?? null
