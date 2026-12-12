@@ -24,6 +24,7 @@ export interface Unsent {
   readonly waits?: boolean
   readonly hold?: boolean
   readonly queueId?: string
+  readonly followUp?: string
   readonly sending?: boolean
 }
 
@@ -31,6 +32,7 @@ export interface SendReply {
   readonly delivered: boolean
   readonly queued?: boolean
   readonly queueId?: string
+  readonly followUp?: string
   readonly reason?: string
 }
 
@@ -118,8 +120,13 @@ export async function sendNow(model: AppModel, taskId: string, tabId: string, id
   try {
     const send = pending.get(id)
     if (send && !(await send).delivered) return
-    if (outbox.get()[key]?.some((item) => item.id === id && !item.failed))
-      await model.client.request("tab.interrupt", { taskId, tabId })
+    const item = outbox.get()[key]?.find((item) => item.id === id && !item.failed)
+    if (item)
+      await model.client.request("tab.interrupt", {
+        taskId,
+        tabId,
+        ...(item.followUp ? { followUp: item.followUp } : {}),
+      })
   } catch (err) {
     mark(false)
     throw err
@@ -145,21 +152,22 @@ export async function deliver(
   const fail = (failed: string) =>
     edit(key, (items) => items.map((item) => (item.id === id ? { ...item, failed } : item)))
   try {
+    const bot = isBot(model.tasks.get()?.tasks.find((row) => row.id === taskId))
     const ask = (tab: boolean) =>
       model.client.request<SendReply>("tab.send", {
         taskId,
         ...(tab ? { tabId } : {}),
         prompt,
         ...(hold ? { queue: true } : {}),
+        ...(bot && waits && !hold && tab ? { followUp: true } : {}),
       })
-    const cold = (err: unknown) =>
-      err instanceof BridgeRequestError &&
-      err.code === "TAB_NOT_FOUND" &&
-      isBot(model.tasks.get()?.tasks.find((row) => row.id === taskId))
+    const cold = (err: unknown) => err instanceof BridgeRequestError && err.code === "TAB_NOT_FOUND" && bot
     const request = ask(true).catch((err) => (cold(err) ? ask(false) : Promise.reject(err)))
     pending.set(id, request)
     const res = await request
-    if (res.queued)
+    if (res.followUp)
+      edit(key, (items) => items.map((item) => (item.id === id ? { ...item, followUp: res.followUp } : item)))
+    else if (res.queued)
       edit(key, (items) =>
         items.map((item) => (item.id === id ? { ...item, hold: true, queueId: res.queueId ?? String(id) } : item)),
       )

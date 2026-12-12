@@ -25,7 +25,7 @@ async function send(args: Record<string, unknown>) {
     { taskId: TASK, tabId: "tab-1", ...args },
     { api },
   )
-  return { result, calls }
+  return { result, calls, api }
 }
 
 test("a message sent while the agent waits on a question closes the card and reaches the agent now", async () => {
@@ -48,6 +48,35 @@ test("a message sent while the agent waits on a question closes the card and rea
     const busy = await send({ prompt: "later", queue: true })
     expect(busy.calls.map((c) => c.name)).toEqual(["send"])
     expect(busy.calls[0]?.argv).toContain("--queue")
+  } finally {
+    if (before === undefined) Reflect.deleteProperty(process.env, "ROVE_HOME_DIR")
+    else process.env.ROVE_HOME_DIR = before
+  }
+})
+
+test("a busy bot holds the follow-up outside the running turn and Send now targets that same message", async () => {
+  const before = process.env.ROVE_HOME_DIR
+  process.env.ROVE_HOME_DIR = mkdtempSync(join(tmpdir(), "rove-follow-up-"))
+  try {
+    const live = headlessLivePath(TASK, "tab-1")
+    mkdirSync(dirname(live), { recursive: true })
+    writeFileSync(live, JSON.stringify({ pid: process.pid, working: true, followUps: true }))
+    const { result, calls, api } = await send({ prompt: "redirect", followUp: true, once: "unique" })
+    expect(result).toEqual({ delivered: true, followUp: "unique" })
+    expect(calls).toEqual([])
+    await terminalOps({} as TerminalOpDeps)["tab.interrupt"]?.run(
+      { taskId: TASK, tabId: "tab-1", followUp: "unique" },
+      { api },
+    )
+    expect(
+      readFileSync(headlessControlPath(TASK, "tab-1"), "utf8")
+        .trim()
+        .split("\n")
+        .map((line) => JSON.parse(line)),
+    ).toEqual([
+      { op: "follow-up", id: "unique", text: "redirect" },
+      { op: "send-now", id: "unique" },
+    ])
   } finally {
     if (before === undefined) Reflect.deleteProperty(process.env, "ROVE_HOME_DIR")
     else process.env.ROVE_HOME_DIR = before

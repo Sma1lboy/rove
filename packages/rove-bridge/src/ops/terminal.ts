@@ -140,8 +140,16 @@ export function terminalOps(deps: TerminalOpDeps = realDeps): OpTable {
     "tab.interrupt": {
       kind: "write",
       destructive: false,
-      wraps: "rove api interrupt",
+      wraps: "rove api interrupt, or send-now for a pending headless follow-up",
       async run(a, { api }) {
+        if (a.followUp !== undefined) {
+          const id = taskId(a)
+          const tab = tabId(a)
+          if (!readHeadlessLive(headlessLivePath(id, tab))?.followUps)
+            throw new BridgeError("NOT_FOUND", "no headless session on this tab")
+          sendHeadlessControl(headlessControlPath(id, tab), { op: "send-now", id: text(a, "followUp", 200) })
+          return {}
+        }
         const argv = [flag("task-id", taskId(a))]
         if (a.tabId !== undefined && a.tabId !== null) argv.push(flag("tab", tabId(a)))
         await api.verb("interrupt", argv)
@@ -256,7 +264,7 @@ export function terminalOps(deps: TerminalOpDeps = realDeps): OpTable {
       kind: "write",
       destructive: false,
       wraps:
-        "refreshBotFiles (a bot's AGENTS.md and skills, rewritten when this Rove's differ) + rove api send --plain [--queue] (a message typed in the page's composer, pasted and submitted by the engine's own composer; with `queue`, held for a busy tab until its turn ends). A headless tab showing a question or approval card takes the message through sendHeadlessControl instead: the card closes and the agent reads the message now, queued or not",
+        "refreshBotFiles (a bot's AGENTS.md and skills, rewritten when this Rove's differ) + rove api send --plain [--queue] (a message typed in the page's composer, pasted and submitted by the engine's own composer; with `queue`, held for a busy tab until its turn ends). A bot followUp uses its once key to wait in the headless host for the next turn. A headless tab showing a question or approval card takes the message through sendHeadlessControl instead: the card closes and the agent reads the message now, queued or not",
       async run(a, { api }) {
         const id = taskId(a)
         const bot = listBots().find((row) => row.taskId === id)
@@ -265,7 +273,13 @@ export function terminalOps(deps: TerminalOpDeps = realDeps): OpTable {
         const argv = [flag("task-id", id), "--plain", flag("prompt", prompt)]
         if (a.tabId !== undefined && a.tabId !== null) {
           const tab = tabId(a)
-          if (!api.machineOf?.(id) && readHeadlessLive(headlessLivePath(id, tab))?.ask) {
+          const live = api.machineOf?.(id) ? null : readHeadlessLive(headlessLivePath(id, tab))
+          if (a.followUp === true && live?.followUps && a.queue !== true) {
+            const token = text(a, "once", 200)
+            sendHeadlessControl(headlessControlPath(id, tab), { op: "follow-up", id: token, text: prompt })
+            return { delivered: true, followUp: token }
+          }
+          if (live?.ask) {
             sendHeadlessControl(headlessControlPath(id, tab), { op: "reply", text: prompt })
             return { delivered: true }
           }
