@@ -54,6 +54,7 @@ import {
   dialog,
   launchFocus,
   menu,
+  newSession,
   page,
   settingsAt,
   startNewTask,
@@ -107,7 +108,8 @@ export const RailView = memo(function RailView({ model, narrow }: { model: AppMo
   const selectedId = selection.taskId
   const launching = useStore(launchFocus)
   const launches = useLaunches(model)
-  const activeTaskId = useStore(page) === null && launching === null ? selectedId : null
+  const composing = useStore(newSession) !== null
+  const activeTaskId = useStore(page) === null && launching === null && !composing ? selectedId : null
   const byId = new Map([...tasks, ...remoteTasks].map((task) => [task.id, task]))
 
   const filters = useRailFilters()
