@@ -8,7 +8,7 @@ const MAX_LINE_BYTES = MAX_JSONL_LINE_CHARS * 3
 
 export const STOP = Symbol("stop")
 
-const scans = new Map<string, { stamp: string; pick: unknown; value: unknown }>()
+const scans = new WeakMap<object, Map<string, { stamp: string; value: unknown }>>()
 
 export interface TailScan<T> {
   readonly value: T | undefined
@@ -24,13 +24,15 @@ export async function scanJsonlFromEnd<T>(
     const info = await file.stat()
     if (!info.isFile()) return { value: undefined, bytesRead: 0 }
     const stamp = [info.dev, info.ino, info.size, info.mtimeMs].join(":")
-    const cached = scans.get(path)
-    if (cached?.stamp === stamp && cached.pick === pick) return { value: cached.value as T | undefined, bytesRead: 0 }
+    const byPath = scans.get(pick) ?? new Map<string, { stamp: string; value: unknown }>()
+    scans.set(pick, byPath)
+    const cached = byPath.get(path)
+    if (cached?.stamp === stamp) return { value: cached.value as T | undefined, bytesRead: 0 }
     const scan = await walk(info.size)
-    scans.delete(path)
-    scans.set(path, { stamp, pick, value: scan.value })
-    const oldest = scans.keys().next().value
-    if (scans.size > 64 && oldest !== undefined) scans.delete(oldest)
+    byPath.delete(path)
+    byPath.set(path, { stamp, value: scan.value })
+    const oldest = byPath.keys().next().value
+    if (byPath.size > 64 && oldest !== undefined) byPath.delete(oldest)
     return scan
   } finally {
     await file.close()

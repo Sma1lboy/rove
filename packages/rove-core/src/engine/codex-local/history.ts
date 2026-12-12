@@ -83,6 +83,12 @@ export async function deleteHistory(sessionId: string, deps: HistoryDeps = defau
   }
 }
 
+function codexModelOf(record: Record<string, unknown>): string | undefined {
+  if (record.type !== "turn_context" || !isObject(record.payload)) return undefined
+  const model = record.payload.model
+  return typeof model === "string" && model.trim() ? model.trim() : undefined
+}
+
 export function parseCodexSessionModel(raw: string): string | null {
   const lines = raw.split("\n")
   for (let i = lines.length - 1; i >= 0; i--) {
@@ -94,9 +100,8 @@ export function parseCodexSessionModel(raw: string): string | null {
     } catch {
       continue
     }
-    if (!isObject(record) || record.type !== "turn_context" || !isObject(record.payload)) continue
-    const model = record.payload.model
-    if (typeof model === "string" && model.trim()) return model.trim()
+    const model = isObject(record) ? codexModelOf(record) : undefined
+    if (model) return model
   }
   return null
 }
@@ -107,8 +112,8 @@ export async function readSessionModel(
 ): Promise<string | null> {
   const file = await findRolloutFile(sessionId, deps)
   if (!file) return null
-  const raw = await deps.readFile(file).catch(() => "")
-  return raw ? parseCodexSessionModel(raw) : null
+  if (deps !== defaultHistoryDeps) return parseCodexSessionModel(await deps.readFile(file).catch(() => ""))
+  return (await scanJsonlFromEnd(file, codexModelOf).catch(() => undefined))?.value ?? null
 }
 
 export const codexHistoryReader: EngineHistoryReader = {

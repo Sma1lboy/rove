@@ -8,7 +8,7 @@ import { type HistoryRange, fullHistory, readJsonlWindow } from "../history-wind
 import type { EngineHistoryReader } from "../registry.ts"
 import { scanJsonlFromEnd } from "../transcript-tail.ts"
 import { vendorConfigHome } from "../vendor-home"
-import { probeContext, probedContext } from "./context-probe"
+import { cwdAndModelCollector, probeContext, probedContext } from "./context-probe"
 import { claudeFold, lastContextTokens, parseSessionRaw } from "./history-parse"
 
 export { parseJsonl } from "./history-parse"
@@ -174,7 +174,16 @@ export async function probeSessionContext(
   deps: HistoryDeps = defaultDeps,
   run?: (sessionId: string, cwd: string, model?: string) => Promise<string>,
 ): Promise<void> {
-  await probeContext(sessionId, async () => (await findSessionRaw(sessionId, deps))?.raw, run)
+  await probeContext(
+    sessionId,
+    async () => {
+      const file = await findSessionPath(sessionId, deps)
+      const { found, pick } = cwdAndModelCollector()
+      if (file) await scanJsonlFromEnd(file, pick)
+      return found
+    },
+    run,
+  )
 }
 
 export async function deleteHistory(sessionId: string, deps: HistoryDeps = defaultDeps): Promise<void> {
@@ -202,35 +211,14 @@ export async function appendInterruptedUserPrompt(
   const projectDir = path.join(deps.projectsDir(), encodeCwd(cwd))
   const filePath = path.join(projectDir, `${sessionId}.jsonl`)
 
-  let lines: string[] = []
-  try {
-    const raw = await readTextFileBounded(filePath)
-    lines = raw.split("\n").filter((l) => l.length > 0)
-  } catch (err) {
+  const last = await scanJsonlFromEnd(filePath, lastConversationRecord).catch(async (err) => {
     if ((err as NodeJS.ErrnoException).code !== "ENOENT") throw err
     await mkdir(projectDir, { recursive: true })
-  }
-
-  let lastConvRecord: Record<string, unknown> | null = null
-  let lastConvRole: "user" | "assistant" | null = null
-  for (let i = lines.length - 1; i >= 0; i--) {
-    const line = lines[i] as string
-    if (!isJsonlLineWithinBound(line)) continue
-    let parsed: unknown
-    try {
-      parsed = JSON.parse(line)
-    } catch {
-      continue
-    }
-    if (!isObject(parsed)) continue
-    const inner = isObject(parsed.message) ? (parsed.message as Record<string, unknown>) : parsed
-    const role = inner.role
-    if (role === "user" || role === "assistant") {
-      lastConvRecord = parsed
-      lastConvRole = role
-      break
-    }
-  }
+    return undefined
+  })
+  const lastConvRecord = last?.value ?? null
+  const inner = lastConvRecord && (isObject(lastConvRecord.message) ? lastConvRecord.message : lastConvRecord)
+  const lastConvRole = inner?.role === "user" || inner?.role === "assistant" ? inner.role : null
 
   const now = new Date().toISOString()
 
@@ -262,6 +250,21 @@ export async function appendInterruptedUserPrompt(
   await appendFile(filePath, `${JSON.stringify(record)}\n`)
 }
 
+function lastConversationRecord(record: Record<string, unknown>) {
+  const inner = isObject(record.message) ? record.message : record
+  return inner.role === "user" || inner.role === "assistant" ? record : undefined
+}
+
+function claudeModelOf(record: Record<string, unknown>): string | undefined {
+  if (record.isApiErrorMessage === true) return undefined
+  const candidate = isObject(record.message)
+    ? record.message.model
+    : record.type === "system" && record.subtype === "init"
+      ? record.model
+      : undefined
+  return typeof candidate === "string" && candidate && !candidate.startsWith("<") ? candidate : undefined
+}
+
 export function parseClaudeSessionModel(raw: string): string | null {
   const lines = raw.split("\n")
   for (let i = lines.length - 1; i >= 0; i--) {
@@ -273,13 +276,8 @@ export function parseClaudeSessionModel(raw: string): string | null {
     } catch {
       continue
     }
-    if (!isObject(parsed) || parsed.isApiErrorMessage === true) continue
-    const candidate = isObject(parsed.message)
-      ? parsed.message.model
-      : parsed.type === "system" && parsed.subtype === "init"
-        ? parsed.model
-        : undefined
-    if (typeof candidate === "string" && candidate && !candidate.startsWith("<")) return candidate
+    const model = isObject(parsed) ? claudeModelOf(parsed) : undefined
+    if (model) return model
   }
   return null
 }
@@ -287,19 +285,14 @@ export function parseClaudeSessionModel(raw: string): string | null {
 export async function readSessionModel(
   sessionId: string,
   worktree?: string,
-  deps: HistoryDeps = defaultDeps,
+  deps: Pick<HistoryDeps, "projectsDir" | "readdir"> = defaultDeps,
 ): Promise<string | null> {
-  if (worktree) {
-    const direct = path.join(
-      deps.projectsDir(),
-      encodeCwd(await realpath(worktree).catch(() => worktree)),
-      `${sessionId}.jsonl`,
-    )
-    const raw = await deps.readFile(direct).catch(() => "")
-    if (raw) return parseClaudeSessionModel(raw)
-  }
-  const found = await findSessionRaw(sessionId, deps)
-  return found ? parseClaudeSessionModel(found.raw) : null
+  const direct =
+    worktree &&
+    path.join(deps.projectsDir(), encodeCwd(await realpath(worktree).catch(() => worktree)), `${sessionId}.jsonl`)
+  const file =
+    direct && (await stat(direct).catch(() => null))?.isFile() ? direct : await findSessionPath(sessionId, deps)
+  return file ? ((await scanJsonlFromEnd(file, claudeModelOf)).value ?? null) : null
 }
 
 export const claudeHistoryReader: EngineHistoryReader = {
