@@ -1,13 +1,15 @@
 /** @jsxImportSource @opentui/react */
 
-import { afterAll, beforeAll, describe, expect, test } from "bun:test"
+import { afterAll, beforeAll, describe, expect, spyOn, test } from "bun:test"
 import { spawnSync } from "node:child_process"
 import * as fs from "node:fs"
 import * as os from "node:os"
 import * as path from "node:path"
+import * as detection from "@sma1lboy/rove-core/engine/account-detect.ts"
 import { encodeCwd } from "@sma1lboy/rove-core/engine/claude-code-local/history.ts"
 import { engineTabArgv } from "@sma1lboy/rove-core/tabs/terminal-tab-argv.ts"
 import type { EngineTab, TabsState } from "@sma1lboy/rove-core/tabs/terminal-tabs-core.ts"
+import { useState } from "react"
 import type { QuickTaskResult } from "../../src/tui-react/component/quick-task-composer"
 import { useT } from "../../src/tui-react/i18n"
 import { useDialog } from "../../src/tui-react/ui/dialog"
@@ -77,6 +79,7 @@ interface Captured {
   errors: string[]
   forks: { repo: string; result: QuickTaskResult }[]
   restarts: number
+  switchTask: () => void
   continueChat: () => void
   quickFork: () => void
 }
@@ -84,13 +87,15 @@ interface Captured {
 function Driver(props: { state: TabsState; captured: Captured; dead?: boolean }) {
   const dialog = useDialog()
   const t = useT()
+  const [taskId, setTaskId] = useState("task-under-test")
+  props.captured.switchTask = () => setTaskId((id) => (id === "away" ? "task-under-test" : "away"))
   const api = useTabDialogs({
     dialog,
     t,
     state: props.state,
     active: props.state.tabs[0]!,
     vendor: "claude",
-    taskId: "task-under-test",
+    taskId,
     worktree,
     liveTitles: new Map(),
     update: (next) => props.captured.updates.push(next),
@@ -115,6 +120,7 @@ async function mountFlow(state: TabsState, options: { dead?: boolean } = {}) {
     errors: [],
     forks: [],
     restarts: 0,
+    switchTask: () => {},
     continueChat: () => {},
     quickFork: () => {},
   }
@@ -125,6 +131,36 @@ async function mountFlow(state: TabsState, options: { dead?: boolean } = {}) {
 }
 
 describe("continue and quick-fork dispatch", () => {
+  test("leaving the source during engine discovery discards the request even after returning", async () => {
+    const deferred = Promise.withResolvers<readonly string[]>()
+    const detect = spyOn(detection, "availableEngineIds").mockReturnValue(deferred.promise)
+    try {
+      const { frame, captured } = await mountFlow(tabs())
+      act(() => captured.continueChat())
+      await waitForFrameText(frame, "Preparing session")
+      act(() => captured.switchTask())
+      act(() => captured.switchTask())
+      await act(async () => deferred.resolve(["claude"]))
+      expect(await frame()).not.toContain("Continue in another engine")
+      expect(await frame()).not.toContain("Preparing session")
+      expect(captured.spawns).toHaveLength(0)
+    } finally {
+      detect.mockRestore()
+    }
+  })
+
+  test("escape cancels a draft without dispatch or reopening", async () => {
+    const { frame, mockInput, captured } = await mountFlow(tabs())
+    act(() => captured.quickFork())
+    await waitForFrameText(frame, "Fork")
+    await act(async () => mockInput.typeText("discard me"))
+    act(() => mockInput.pressEscape())
+    await waitFor(async () => !(await frame()).includes("Fork"))
+    act(() => captured.quickFork())
+    expect(await waitForFrameText(frame, "Fork")).not.toContain("discard me")
+    expect(captured.forks).toHaveLength(0)
+  })
+
   test("continue forks through a wrapper preset's LIVE engine (issue: claudecpa)", async () => {
     const projectDir = path.join(process.env.CLAUDE_CONFIG_DIR as string, "projects", encodeCwd(worktree))
     fs.mkdirSync(projectDir, { recursive: true })
@@ -143,6 +179,7 @@ describe("continue and quick-fork dispatch", () => {
       })
       act(() => captured.continueChat())
       await waitForFrameText(frame, "Continue in another engine")
+      await waitForFrameText(frame, "full history")
       act(() => mockInput.pressEnter())
       await waitFor(() => captured.spawns.length > 0 || captured.errors.length > 0)
       expect(captured.errors).toHaveLength(0)
@@ -166,7 +203,7 @@ describe("continue and quick-fork dispatch", () => {
   test("quick-fork opens the QuickTaskComposer; submit reaches onQuickFork", async () => {
     const { frame, mockInput, captured } = await mountFlow(tabs())
     act(() => captured.quickFork())
-    await waitForFrameText(frame, "Quick session")
+    await waitForFrameText(frame, "Fork")
     await act(async () => mockInput.typeText("ship the thing"))
     act(() => mockInput.pressEnter())
     await settle()
@@ -194,6 +231,13 @@ describe("continue in another engine: where the handoff lands", () => {
       await settle(20)
     }
     expect(await frame()).toContain("▸ otherbot")
+    await waitForFrameText(frame, "Send handoff")
+    expect(await frame()).toContain(dead ? "replace exited engine" : "child session")
+    expect(captured.spawns).toHaveLength(0)
+    expect(captured.updates).toHaveLength(0)
+    act(() => mockInput.pressTab())
+    await act(async () => mockInput.typeText("Review only. "))
+    expect(await frame()).toContain("Review only.")
     act(() => mockInput.pressEnter())
     await waitFor(() => captured.updates.length > 0 || captured.spawns.length > 0 || captured.errors.length > 0)
     return captured
@@ -220,7 +264,7 @@ describe("continue in another engine: where the handoff lands", () => {
       expect(next.tabs).toHaveLength(1)
       const tab = next.tabs[0] as EngineTab
       expect(tab).toMatchObject({ kind: "engine", id: "tab-1", ordinal: 1, vendor: "otherbot" })
-      expect(tab.initialPrompt).toContain("Continue the work from a previous")
+      expect(tab.initialPrompt).toContain("Review only. Continue the work from a previous")
       expect(tab.sessionId).toBeUndefined()
       expect(tab.spawned).toBeUndefined()
       expect(captured.restarts).toBe(1)
@@ -235,7 +279,7 @@ describe("continue in another engine: where the handoff lands", () => {
       expect(captured.restarts).toBe(0)
       expect(captured.spawns).toHaveLength(1)
       expect(captured.spawns[0]).toMatchObject({ parentTaskId: "task-under-test", vendor: "otherbot" })
-      expect(captured.spawns[0]?.prompt).toContain("Continue the work from a previous")
+      expect(captured.spawns[0]?.prompt).toContain("Review only. Continue the work from a previous")
     })
   })
 })

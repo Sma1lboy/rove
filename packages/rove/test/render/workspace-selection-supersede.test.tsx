@@ -59,9 +59,12 @@ test("a direct pick made while another task's worktree is materializing wins", a
   await act(async () => {})
   expect(selection?.selectedId).toBe("alpha")
 
+  let continued = false
   let activation: Promise<void> | undefined
   await act(async () => {
-    activation = selection?.activateTask("charlie")
+    activation = selection?.activateTask("charlie", () => {
+      continued = true
+    })
   })
   await act(async () => selection?.selectTask("bravo"))
   await act(async () => {
@@ -69,4 +72,5 @@ test("a direct pick made while another task's worktree is materializing wins", a
     await activation
   })
   expect(selection?.selectedId).toBe("bravo")
+  expect(continued).toBe(false)
 })

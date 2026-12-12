@@ -1,9 +1,11 @@
 import { useRenderer } from "@opentui/react"
 import type { RemoteOrchestrator } from "@sma1lboy/rove-client/client/remote-orchestrator.ts"
+import { repoBasename } from "@sma1lboy/rove-client/sidebar/groups.ts"
+import { engineDisplayName } from "@sma1lboy/rove-core/engine/interactive-command.ts"
 import { userFacingErrorMessage } from "@sma1lboy/rove-core/lib/error-message.ts"
 import type { ToastOptions } from "@sma1lboy/rove-core/lib/notify-state.ts"
 import { listMachines } from "@sma1lboy/rove-core/machines/registry.ts"
-import type { Task } from "@sma1lboy/rove-core/types/task.ts"
+import { DEFAULT_TASK_VENDOR, type Task } from "@sma1lboy/rove-core/types/task.ts"
 import { workspaceCapabilities } from "@sma1lboy/rove-daemon/workspace"
 import { copyTextToSystemClipboard } from "../../tui/lib/clipboard-copy"
 import {
@@ -32,8 +34,10 @@ import { buildBaseCreateTaskContext } from "../ui/task-dialog-adapters"
 import { abortOperationAction } from "./abort-operation-action"
 import { archiveTaskAction } from "./archive-task-action"
 import { landTaskAction } from "./land-task-action"
+import { runAgainBase } from "./quick-fork"
 import { rerunChecksAction } from "./rerun-checks-action"
 import { syncBaseAction } from "./sync-base-action"
+import { useSessionAction } from "./use-session-action"
 
 export type WorkspaceTaskActionDeps = {
   orchestrator: RemoteOrchestrator
@@ -136,11 +140,16 @@ export function useWorkspaceTaskActions(deps: WorkspaceTaskActionDeps): Workspac
     })
   }
 
+  const begin = useSessionAction(deps.selectedId())
   async function confirmRunAgain(id: string): Promise<Task | undefined> {
     const task = tasks().find((t) => t.id === id)
     if (task?.prompt === undefined) return undefined
-    const ok = await RunAgainDialog.show(dialog, { taskTitle: task.title, prompt: task.prompt })
-    return ok === true ? task : undefined
+    const signal = begin()
+    const baseRef = runAgainBase(task)
+    const vendor = task.vendor ?? DEFAULT_TASK_VENDOR
+    const target = [repoBasename(task.repo), baseRef, engineDisplayName(vendor)].join(" · ")
+    const prompt = await RunAgainDialog.show(dialog, { taskTitle: task.title, prompt: task.prompt, target, signal })
+    return signal.aborted || prompt === undefined ? undefined : { ...task, baseRef, vendor, prompt }
   }
 
   async function landTask(id: string): Promise<void> {

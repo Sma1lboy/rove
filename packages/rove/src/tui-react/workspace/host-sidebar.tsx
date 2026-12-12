@@ -26,7 +26,7 @@ export interface HostSidebarProps
   readonly tasks: readonly Task[]
   readonly selectedId: string | null
   readonly onSelect: (taskId: string) => void
-  readonly onActivate: (taskId: string) => void
+  readonly onActivate: (taskId: string, onActivated?: () => void) => void
   readonly focused: boolean
   readonly engineState?: ReadonlyMap<string, TaskEngineState>
   readonly engineTabState?: ReadonlyMap<string, ReadonlyMap<string, TaskEngineState>>
@@ -54,6 +54,10 @@ export function HostSidebar(props: HostSidebarProps) {
   const { theme } = useTheme()
   const newTab = useCallback(
     (taskId: string, kind: "chat" | "shell" | "continue"): void => {
+      if (kind === "continue") {
+        props.onActivate(taskId, () => requestNewTab(taskId, kind))
+        return
+      }
       props.onActivate(taskId)
       requestNewTab(taskId, kind)
     },

@@ -1,78 +1,147 @@
 /** @jsxImportSource @opentui/react */
 
-import { DEFAULT_TASK_VENDOR } from "@sma1lboy/rove-core/types/task.ts"
+import type { TextareaRenderable } from "@opentui/core"
+import { engineDisplayName } from "@sma1lboy/rove-core/engine/interactive-command.ts"
+import type { ChatForkPlan } from "@sma1lboy/rove-core/engine/session-handoff-plan.ts"
+import { userFacingErrorMessage } from "@sma1lboy/rove-core/lib/error-message.ts"
 import { ALL_VENDORS, type VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
-import { useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { useT } from "../i18n"
 import { useBindings } from "../lib/keymap"
-import { type DialogContext, showDialog, useDialog, useDialogPaddingX } from "../ui/dialog"
-import { ChipRow, DialogFooter, DialogHeader, DialogSection } from "../ui/dialog-parts"
+import { type DialogContext, showDialog } from "../ui/dialog"
+import { ChipRow } from "../ui/dialog-parts"
+import { SessionComposer } from "./session-composer"
+import { SessionEngines } from "./session-engines"
 
-export function ContinueEngineDialogView(props: {
-  availableVendors: readonly VendorId[]
+interface Options {
+  source: string
   defaultVendor: VendorId
-  onSubmit: (vendor: VendorId) => void
-  onCancel: () => void
-}) {
-  const dialog = useDialog()
+  availableVendors: readonly VendorId[]
+  destination: "child" | "tab"
+  replace: boolean
+  plan: (vendor: VendorId) => Promise<ChatForkPlan>
+}
+type Choice = { vendor: VendorId; plan: Extract<ChatForkPlan, { kind: "fork" | "handoff" }> }
+export function ContinueEngineDialogView(
+  props: Options & {
+    onSubmit: (choice: Choice) => void
+    onCancel: () => void
+  },
+) {
   const t = useT()
-  const padX = useDialogPaddingX()
-  const vendors = props.availableVendors.length > 0 ? props.availableVendors : ALL_VENDORS
-  const fallback = vendors.includes(props.defaultVendor) ? props.defaultVendor : (vendors[0] ?? DEFAULT_TASK_VENDOR)
-  const [pick, setPick] = useState<VendorId>(fallback)
-
-  function commit(picked: VendorId): void {
-    props.onSubmit(picked)
-    dialog.clear()
+  const vendors = props.availableVendors.length ? props.availableVendors : ALL_VENDORS
+  const [pick, setPick] = useState(vendors.includes(props.defaultVendor) ? props.defaultVendor : vendors[0]!)
+  const [editing, setEditing] = useState(false)
+  const [result, setResult] = useState<ChatForkPlan | { kind: "error"; message: string }>()
+  const editor = useRef<TextareaRenderable | null>(null)
+  const { plan } = props
+  useEffect(() => {
+    let current = true
+    void plan(pick).then(
+      (value) => {
+        if (current) setResult(value)
+      },
+      (error) => {
+        if (current) setResult({ kind: "error", message: userFacingErrorMessage(error) })
+      },
+    )
+    return () => {
+      current = false
+    }
+  }, [plan, pick])
+  function choose(vendor: VendorId) {
+    setEditing(false)
+    if (vendor === pick) return
+    setResult(undefined)
+    setPick(vendor)
   }
-
-  const cycle = (dir: 1 | -1) =>
-    setPick((cur) => vendors[(vendors.indexOf(cur) + dir + vendors.length) % vendors.length] ?? cur)
-
+  function cycle(dir: number) {
+    choose(vendors[(vendors.indexOf(pick) + dir + vendors.length) % vendors.length]!)
+  }
+  function submit() {
+    if (result?.kind === "fork") props.onSubmit({ vendor: pick, plan: result })
+    if (result?.kind === "handoff") {
+      const prompt = editor.current?.plainText ?? ""
+      if (prompt.trim()) props.onSubmit({ vendor: pick, plan: { kind: "handoff", prompt } })
+      else setEditing(true)
+    }
+  }
+  const toggle = () => {
+    if (result?.kind === "handoff") setEditing((v) => !v)
+  }
   useBindings(() => ({
     bindings: [
-      { key: "left", cmd: () => cycle(-1) },
-      { key: "right", cmd: () => cycle(1) },
-      { key: "h", cmd: () => cycle(-1) },
-      { key: "l", cmd: () => cycle(1) },
-      { key: "return", cmd: () => commit(pick) },
+      { key: "tab", cmd: toggle },
+      { key: "shift+tab", cmd: toggle },
+      { key: "ctrl+e", cmd: () => cycle(1) },
+      ...(editing
+        ? []
+        : [
+            { key: "left", cmd: () => cycle(-1) },
+            { key: "right", cmd: () => cycle(1) },
+            { key: "h", cmd: () => cycle(-1) },
+            { key: "l", cmd: () => cycle(1) },
+            { key: "return", cmd: submit },
+          ]),
     ],
   }))
-
+  const native = result?.kind === "fork"
+  const handoff = result?.kind === "handoff"
+  const dest = handoff && props.replace ? "replace" : props.destination
+  const message = () => {
+    switch (result?.kind) {
+      case "fork":
+        return t("quickTask.native")
+      case "handoff":
+        return undefined
+      case "no-session":
+        return t("terminal.tab.nothingToFork")
+      case "no-transcript":
+        return t("terminal.tab.noTranscriptToHandOff", { engine: result.engine })
+      case "error":
+        return result.message
+      default:
+        return t("quickTask.loading")
+    }
+  }
   return (
-    <box paddingLeft={padX} paddingRight={padX} gap={0}>
-      <DialogHeader
-        title={t("terminal.engineExit.continueIn")}
-        onClose={() => {
-          props.onCancel()
-          dialog.clear()
-        }}
-      />
-      <box gap={1} paddingTop={1}>
-        <DialogSection label={t("terminal.tab.engineLabel")} focused={true} hint="←/→">
-          <ChipRow choices={vendors} selected={pick} onPick={(v) => commit(v)} />
-        </DialogSection>
-        <DialogFooter>{t("terminal.tab.chooseEngineHint")}</DialogFooter>
-      </box>
-    </box>
+    <SessionComposer
+      title={t("terminal.engineExit.continueIn")}
+      source={props.source}
+      destination={result ? t(`quickTask.${dest}`, { engine: engineDisplayName(pick) }) : undefined}
+      message={message()}
+      editor={editor}
+      initialPrompt={handoff ? result.prompt : undefined}
+      editing={editing}
+      edit={() => setEditing(true)}
+      action={native ? t("quickTask.fork") : handoff ? t("quickTask.send") : undefined}
+      submit={submit}
+      cancel={props.onCancel}
+      legend={
+        editing ? t("quickTask.editHint") : handoff ? t("quickTask.handoffHint") : t("terminal.tab.chooseEngineHint")
+      }
+    >
+      <ChipRow choices={vendors} selected={pick} onPick={choose} />
+    </SessionComposer>
   )
 }
 
-function show(
-  dialog: DialogContext,
-  availableVendors: readonly VendorId[],
-  defaultVendor: VendorId,
-): Promise<VendorId | undefined> {
-  return showDialog<VendorId>(dialog, (resolve) => (
-    <ContinueEngineDialogView
-      availableVendors={availableVendors}
-      defaultVendor={defaultVendor}
-      onSubmit={(v) => resolve(v)}
-      onCancel={() => resolve(undefined)}
-    />
-  ))
+function show(dialog: DialogContext, opts: Omit<Options, "availableVendors"> & { signal: AbortSignal }) {
+  return showDialog<Choice>(
+    dialog,
+    (resolve) => (
+      <SessionEngines>
+        {(ids) => (
+          <ContinueEngineDialogView
+            {...opts}
+            availableVendors={ids}
+            onSubmit={resolve}
+            onCancel={() => resolve(undefined)}
+          />
+        )}
+      </SessionEngines>
+    ),
+    { signal: opts.signal },
+  )
 }
-
-export const ContinueEngineDialog = {
-  show,
-}
+export const ContinueEngineDialog = { show }

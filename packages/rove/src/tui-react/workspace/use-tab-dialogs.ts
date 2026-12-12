@@ -1,9 +1,5 @@
-import { availableEngineIds } from "@sma1lboy/rove-core/engine/account-detect.ts"
-import {
-  type ChatForkPlan,
-  liveSourceProtocol,
-  planChatContinuation,
-} from "@sma1lboy/rove-core/engine/session-handoff-plan.ts"
+import { engineDisplayName } from "@sma1lboy/rove-core/engine/interactive-command.ts"
+import { liveSourceProtocol, planChatContinuation } from "@sma1lboy/rove-core/engine/session-handoff-plan.ts"
 import { SHELL_TASK_TITLE } from "@sma1lboy/rove-core/orchestrator/title.ts"
 import { resolveMainRepoRoot } from "@sma1lboy/rove-core/state/repos.ts"
 import {
@@ -22,6 +18,7 @@ import { getDefaultPtyRegistry } from "../../tui/panes/terminal/registry"
 import { ContinueEngineDialog } from "../component/continue-engine-dialog"
 import { QuickTaskComposer, type QuickTaskResult } from "../component/quick-task-composer"
 import { RenameTaskDialog } from "../component/rename-task-dialog"
+import { useLatest } from "../lib/use-latest"
 import type { useDialog } from "../ui/dialog"
 import {
   addForkTab,
@@ -34,6 +31,7 @@ import {
 } from "./fork-chat-tab"
 import { type ChildSpawnRequest, type QuickForkSource, quickForkComposerOptions } from "./quick-fork"
 import { tabTitle } from "./tab-strip"
+import { useSessionAction } from "./use-session-action"
 
 export function useTabDialogs(deps: {
   dialog: ReturnType<typeof useDialog>
@@ -74,12 +72,16 @@ export function useTabDialogs(deps: {
     })
   }
 
-  const notifyRefusal = (plan: ChatForkPlan): void =>
-    deps.notifyError(
-      plan.kind === "no-transcript"
-        ? t("terminal.tab.noTranscriptToHandOff", { engine: plan.engine })
-        : t("terminal.tab.nothingToFork"),
-    )
+  const latest = useLatest(deps)
+  const tabVendor = (active.kind === "engine" ? active.vendor : undefined) ?? deps.vendor
+  const source = liveSourceProtocol(active, tabVendor)
+  const session = active.kind === "engine" ? active.sessionId : null
+  const begin = useSessionAction(JSON.stringify([deps.taskId, active.id, session, tabVendor, source, deps.worktree]))
+  const sourceLabel = () =>
+    t("quickTask.from", {
+      engine: engineDisplayName(tabVendor),
+      title: [deps.taskTitle, active.title || deps.liveTitles.get(active.id) || active.id].filter(Boolean).join(" · "),
+    })
 
   const newConversation = (vendor: VendorId): void => {
     const isLive = (tab: TerminalTab): boolean => {
@@ -109,23 +111,36 @@ export function useTabDialogs(deps: {
 
   const requestContinue = (): void => {
     void (async () => {
-      const tabVendor = (active.kind === "engine" ? active.vendor : undefined) ?? deps.vendor
-      const source = liveSourceProtocol(active, tabVendor)
-      const vendor = await ContinueEngineDialog.show(dialog, await availableEngineIds(), tabVendor)
-      if (vendor === undefined) return
+      const signal = begin()
+      const replace = deps.sourceDead()
+      const choice = await ContinueEngineDialog.show(dialog, {
+        signal,
+        source: sourceLabel(),
+        defaultVendor: tabVendor,
+        replace,
+        destination: deps.onSpawnChild ? "child" : "tab",
+        plan: (vendor) =>
+          planChatContinuation(active, source, vendor === tabVendor ? source : vendor, deps.worktree, deps.taskTitle),
+      })
+      if (!choice || signal.aborted) return
+      const { vendor, plan } = choice
       const target = vendor === tabVendor ? source : vendor
-      const plan = await planChatContinuation(active, source, target, deps.worktree, deps.taskTitle)
+      const { state, update, pinSession } = latest.current
       if (plan.kind === "fork") {
         if (deps.onSpawnChild) {
           deps.onSpawnChild({ parentTaskId: deps.taskId, vendor, tabs: forkFirstTab(vendor, target, plan.sessionId) })
         } else update(pinSession(addForkTab(state, vendor, target, plan.sessionId), target))
       } else if (plan.kind === "handoff") {
-        if (deps.sourceDead()) {
+        if (replace !== latest.current.sourceDead()) {
+          deps.notifyError(t("quickTask.changed"))
+          return
+        }
+        if (replace) {
           update(pinSession(replaceTabWithHandoff(state, active.id, vendor, plan.prompt), vendor))
-          deps.restartActive()
+          latest.current.restartActive()
         } else if (deps.onSpawnChild) deps.onSpawnChild({ parentTaskId: deps.taskId, vendor, prompt: plan.prompt })
         else update(pinSession(addHandoffTab(state, vendor, plan.prompt), vendor))
-      } else notifyRefusal(plan)
+      }
     })()
   }
 
@@ -137,13 +152,14 @@ export function useTabDialogs(deps: {
       } catch {
         return
       }
-      const engines = await availableEngineIds()
-      const result = await QuickTaskComposer.show(
-        dialog,
-        quickForkComposerOptions(repo, engines.length > 0 ? engines : [deps.vendor], deps.vendor, deps.worktree),
-      )
-      if (result === undefined) return
-      deps.onQuickFork?.(repo, result, { taskId: deps.taskId, branch: getCurrentBranch(deps.worktree) })
+      const signal = begin()
+      const branch = getCurrentBranch(deps.worktree)
+      const result = await QuickTaskComposer.show(dialog, {
+        ...quickForkComposerOptions(repo, [tabVendor], tabVendor, deps.worktree),
+        fork: { source: sourceLabel(), signal },
+      })
+      if (result === undefined || signal.aborted) return
+      deps.onQuickFork?.(repo, result, { taskId: deps.taskId, branch })
     })()
   }
 

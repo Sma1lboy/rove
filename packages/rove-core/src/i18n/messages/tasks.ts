@@ -112,7 +112,7 @@ export const en = {
     source: "Brief from \u201C{title}\u201D",
     hint: "Runs this brief again in a new session, on its own branch and worktree.",
     confirm: "Run again",
-    footer: "\u2191\u2193 scroll \u00B7 \u2190\u2192 choose \u00B7 enter run \u00B7 esc cancel",
+    footer: "\u2191\u2193 scroll · tab edit \u00B7 \u2190\u2192 choose \u00B7 enter run \u00B7 esc cancel",
   },
   fieldNotes: {
     title: "Field notes",
@@ -304,7 +304,7 @@ export const zh: typeof en = {
     source: "来自会话「{title}」的指令",
     hint: "在新会话里重新执行这段指令，新会话有自己的分支和工作树。",
     confirm: "重新运行",
-    footer: "\u2191\u2193 滚动 \u00B7 \u2190\u2192 选择 \u00B7 enter 运行 \u00B7 esc 取消",
+    footer: "\u2191\u2193 滚动 · tab 编辑 \u00B7 \u2190\u2192 选择 \u00B7 enter 运行 \u00B7 esc 取消",
   },
   confirm: confirmZh,
   renameBranch: {

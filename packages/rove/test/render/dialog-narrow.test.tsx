@@ -9,6 +9,10 @@ test("continue dialog at 46 cols keeps its full footer hint across wrapped lines
     <ContinueEngineDialogView
       availableVendors={["claude", "codex"]}
       defaultVendor="claude"
+      source="demo"
+      destination="child"
+      replace={false}
+      plan={async () => ({ kind: "fork", sessionId: "s" })}
       onSubmit={() => {}}
       onCancel={() => {}}
     />,
