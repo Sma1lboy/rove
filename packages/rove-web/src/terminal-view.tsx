@@ -306,7 +306,14 @@ function WebTerminal(props: TerminalViewProps) {
           </div>
         )}
       </div>
-      {props.composer && <TermComposer model={props.model} taskId={taskId} tabId={tabId} />}
+      {props.composer && (
+        <TermComposer
+          model={props.model}
+          taskId={taskId}
+          tabId={tabId}
+          terminal={notice.kind === "none" && !props.engineExit ? handle : null}
+        />
+      )}
       {handle && <TermKeyRow to={handle} atMenu={atMenu} />}
     </div>
   )

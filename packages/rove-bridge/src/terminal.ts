@@ -1,3 +1,4 @@
+import { writeHostedPrompt } from "@sma1lboy/rove-core/engine/hosted-session.ts"
 import { reattachPtySession } from "@sma1lboy/rove-daemon/client/pty-reattach"
 import type {
   PtyDataEventPayload,
@@ -135,6 +136,11 @@ export class TerminalForwarder {
   async input(stream: string, data: string): Promise<void> {
     this.requireAttached(stream)
     await this.pty.request("pty.write", { key: stream, data })
+  }
+
+  async submit(stream: string, prompt: string, vendor: string): Promise<void> {
+    this.requireAttached(stream)
+    await writeHostedPrompt(this.pty, stream, prompt, { ready: true, vendor })
   }
 
   async resize(stream: string, cols: number, rows: number): Promise<void> {

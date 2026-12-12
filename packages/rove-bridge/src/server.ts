@@ -285,7 +285,7 @@ async function handle(
       const spec = (deps.areaOps ?? AREA_OPS)[req.op]
       if (!spec) throw new BridgeError("UNKNOWN_OP", `unknown op: ${req.op}`)
       if (spec.destructive) logDestructive({ log: deps.log, who: conn.who }, req)
-      if (req.op === "tab.send") return runTabSend(deps, a)
+      if (req.op === "tab.send") return runTabSend(deps, a, conn.streamOwner)
       const result = await spec.run(a, {
         api: deps.api,
         progress: (line) => send(ws, pushEvent("op.progress", { id: req.id, line })),

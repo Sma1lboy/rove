@@ -1,7 +1,7 @@
 import { admit } from "./admit.ts"
 import { AREA_OPS } from "./ops/index.ts"
 import { BridgeError } from "./protocol.ts"
-import type { BridgeDeps } from "./server-types.ts"
+import type { BridgeDeps, Conn } from "./server-types.ts"
 
 const KEEP_MS = 10 * 60_000
 const runs = new Map<string, { readonly at: number; readonly result: Promise<unknown> }>()
@@ -19,11 +19,15 @@ export function sendOnce(args: Record<string, unknown>, run: () => Promise<unkno
   return result
 }
 
-export function runTabSend(deps: BridgeDeps, args: Record<string, unknown>): Promise<unknown> {
+export function runTabSend(
+  deps: BridgeDeps,
+  args: Record<string, unknown>,
+  streams?: Conn["streamOwner"],
+): Promise<unknown> {
   const spec = (deps.areaOps ?? AREA_OPS)["tab.send"]
   if (!spec) throw new BridgeError("UNKNOWN_OP", "unknown op: tab.send")
   return sendOnce(args, async () => {
-    const result = await spec.run(args, { api: deps.api, progress: () => {} })
+    const result = await spec.run(args, { api: deps.api, progress: () => {}, streams })
     if (typeof args.taskId === "string") deps.transcripts?.poke(args.taskId)
     return result
   })
