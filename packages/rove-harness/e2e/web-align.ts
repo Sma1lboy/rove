@@ -71,6 +71,7 @@ const SCENES: readonly Scene[] = [
   { name: "new-error", steps: [] },
   { name: "kanban", steps: ["Kanban"], phone: ["Mods", "Kanban"] },
   { name: "routines", steps: ["Routines"] },
+  { name: "routine-edit", steps: ["Routines", "docs link check", "Edit"], phone: ["Routines", "docs link check", "More actions", "Edit routine"] },
   { name: "bot-routine-open", steps: ["Alfred", "Bot", "Morning brief: PRs, CI, inbox"] },
   { name: "bot-new-routine", steps: ["Alfred", "Bot", "New routine"] },
   { name: "connectors", steps: ["Connectors"] },
@@ -217,6 +218,20 @@ async function run({ size, scheme, scene }: (typeof jobs)[number]): Promise<void
         await composer.getByText("Alfred", { exact: true }).waitFor({ timeout: STEP_MS })
         await composer.getByRole("button", { name: "Cancel" }).click({ trial: true, timeout: STEP_MS })
         if ((await composer.locator("input").nth(1).inputValue({ timeout: STEP_MS })) !== "tab-1") throw new Error("Expected Alfred's engine tab")
+      }
+      if (scene.name === "routine-edit") {
+        const editor = page.getByRole("dialog", { name: "Edit routine" })
+        const prompt = editor.locator("textarea")
+        if (!(await prompt.inputValue({ timeout: STEP_MS })).startsWith("Run the docs link check")) throw new Error("Editor lost the prompt")
+        const typed = "Check the docs links.\nList the broken ones."
+        await prompt.fill(typed, { timeout: STEP_MS })
+        await editor.getByRole("button", { name: "Save" }).click({ timeout: STEP_MS })
+        await editor.waitFor({ state: "hidden", timeout: STEP_MS })
+        await page.waitForFunction((text) => {
+          const saved = Reflect.get(window, "__roveDemo").answer("routine.list").automations.find((row: { id: string }) => row.id === "r-skip")
+          return saved.prompt === text && saved.schedule === "0 9 * * MON-FRI"
+        }, typed, { timeout: STEP_MS })
+        for (const step of steps.slice(size <= 390 ? 1 : 2)) await click(page, step)
       }
       if (scene.name === "bot-routine-open") {
         const name = "Morning brief: PRs, CI, inbox"

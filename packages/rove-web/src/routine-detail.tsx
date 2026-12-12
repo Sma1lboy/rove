@@ -30,6 +30,7 @@ export function RoutineDetail(props: {
   openRun: (taskId: string, tabId?: string) => void
   onRunNow: () => void
   onToggle: () => void
+  onEdit: (() => void) | undefined
   onDelete: () => void
   onChangeEngine: () => void
 }) {
@@ -57,6 +58,11 @@ export function RoutineDetail(props: {
           <Button variant="action" disabled={busy} onClick={props.onToggle}>
             {t(routine.enabled ? "pages.routinePause" : "pages.routineEnable")}
           </Button>
+          {props.onEdit && (
+            <Button variant="action" disabled={busy} onClick={props.onEdit}>
+              {t("pages.routineEdit")}
+            </Button>
+          )}
           <Button variant="actionDanger" disabled={busy} onClick={props.onDelete}>
             {t("pages.routineDelete")}
           </Button>

@@ -8,6 +8,7 @@ import {
   draftTriggerMode,
   firstIncompleteField,
 } from "@sma1lboy/rove-core/automations/automation-composer-core.ts"
+import type { Automation } from "@sma1lboy/rove-core/automations/automation-run-core.ts"
 import {
   CRON_SEGMENTS,
   describeCronWith,
@@ -25,8 +26,9 @@ import { projectLabel, repoKey, useCopy, useCronTranslate } from "./pages-kit.ts
 import { SelectorField } from "./selector-field.tsx"
 import { closeDialog } from "./ui.ts"
 import { buttonClass } from "./ui/button.tsx"
-import { FIELD, FIELD_LABEL } from "./ui/form.ts"
+import { FIELD, FIELD_LABEL, TEXTAREA } from "./ui/form.ts"
 import { Mark } from "./ui/glyph.tsx"
+import { useGrow } from "./ui/grow.ts"
 import { KB_DRAWER, KB_HINT, KB_LABEL, KB_LEGEND, KB_PLACES, kbPlaceClass } from "./ui/kanban.ts"
 import { Legend } from "./ui/legend.tsx"
 import { DIALOG_BODY, OVERLAY, dialogClass } from "./ui/overlay.ts"
@@ -66,14 +68,22 @@ export function RoutineComposer(props: {
   tasks: readonly TargetTask[]
   defaultRepo?: string
   defaultTarget?: ComposerDraft["target"]
+  editing?: Automation
   onSubmit: (draft: ComposerDraft) => void
 }) {
+  const { editing } = props
   const { auto, common } = useCopy()
   const tr = useCronTranslate()
   const intl = useLocale() === "zh" ? "zh-CN" : "en-US"
   const [draft, setDraft] = useState<ComposerDraft>(() => ({
     ...EMPTY_DRAFT,
     ...(props.defaultTarget ? { target: props.defaultTarget } : {}),
+    ...(editing && {
+      name: editing.name,
+      prompt: editing.prompt,
+      triggerMode: editing.schedule ? "schedule" : "event",
+      schedule: editing.schedule ?? EMPTY_DRAFT.schedule,
+    }),
     repo:
       props.repos.find((repo) => props.defaultRepo && repoKey(repo) === repoKey(props.defaultRepo)) ??
       props.repos[0] ??
@@ -86,6 +96,7 @@ export function RoutineComposer(props: {
     refs.current[name] = el
   }
   useEffect(() => refs.current.name?.focus(), [])
+  const grow = useGrow(draft.prompt)
 
   const patch = (next: Partial<ComposerDraft>) => {
     setDraft((prev) => ({ ...prev, ...next }))
@@ -173,10 +184,11 @@ export function RoutineComposer(props: {
   const preview = previewScheduleWith(draft.schedule, Date.now(), tr, intl)
   const described = describeCronWith(draft.schedule, tr)
 
+  const title = editing ? t("pages.editRoutine") : auto.newTitle
   return (
     <div className={OVERLAY} onMouseDown={(e) => e.target === e.currentTarget && closeDialog()}>
-      <dialog open className={`${dialogClass(true)} ${KB_DRAWER}`} aria-label={auto.newTitle}>
-        <h1 className={`${KICKER} text-muted`}>{auto.newTitle}</h1>
+      <dialog open className={`${dialogClass(true)} ${KB_DRAWER}`} aria-label={title}>
+        <h1 className={`${KICKER} text-muted`}>{title}</h1>
         <div className={DIALOG_BODY}>
           <label className={FIELD}>
             <span className={`${FIELD_LABEL}`}>{auto.fieldName}</span>
@@ -187,55 +199,59 @@ export function RoutineComposer(props: {
               placeholder={auto.namePlaceholder}
               value={draft.name}
               onChange={(e) => patch({ name: e.target.value })}
-              onKeyDown={nextOnEnter("repo")}
+              onKeyDown={nextOnEnter(editing ? "prompt" : "repo")}
             />
           </label>
-          <div className={FIELD}>
-            <span className={`${FIELD_LABEL} ${KB_LABEL}`}>
-              {auto.fieldRepo}
-              <span className={`keys-only text-muted ${KB_HINT}`}>↑/↓</span>
-            </span>
-            <SelectorField
-              fieldRef={at("repo")}
-              kind="list"
-              label={auto.fieldRepo}
-              className={KB_PLACES}
-              onKeyDown={lists(pickRepo)}
-            >
-              {places.map((repo) => (
-                <button
-                  type="button"
-                  key={repo ?? ""}
-                  tabIndex={-1}
-                  aria-selected={repo === draft.repo}
-                  className={`touch:py-1.5 ${kbPlaceClass(repo === draft.repo)}`}
-                  onClick={() => {
-                    patch({ repo, target: undefined })
-                    refs.current.repo?.focus()
-                  }}
+          {!editing && (
+            <>
+              <div className={FIELD}>
+                <span className={`${FIELD_LABEL} ${KB_LABEL}`}>
+                  {auto.fieldRepo}
+                  <span className={`keys-only text-muted ${KB_HINT}`}>↑/↓</span>
+                </span>
+                <SelectorField
+                  fieldRef={at("repo")}
+                  kind="list"
+                  label={auto.fieldRepo}
+                  className={KB_PLACES}
+                  onKeyDown={lists(pickRepo)}
                 >
-                  {repo === draft.repo ? "▸ " : "  "}
-                  {repo === null ? t("rail.noProject") : projectLabel(repo, props.repos)}
-                </button>
-              ))}
-            </SelectorField>
-          </div>
-          <div className={FIELD}>
-            <span className={`${FIELD_LABEL} ${KB_LABEL}`}>
-              {auto.fieldTarget}
-              <span className={`keys-only text-muted ${KB_HINT}`}>↑/↓</span>
-            </span>
-            <SelectorField
-              fieldRef={at("target")}
-              kind="list"
-              label={auto.fieldTarget}
-              onKeyDown={lists(pickTarget)}
-              onClick={() => pickTarget(1)}
-            >
-              {draft.target ? (targets[targetIndex - 1]?.title ?? draft.target.taskId) : auto.targetFresh}
-            </SelectorField>
-          </div>
-          {draft.target && (
+                  {places.map((repo) => (
+                    <button
+                      type="button"
+                      key={repo ?? ""}
+                      tabIndex={-1}
+                      aria-selected={repo === draft.repo}
+                      className={`touch:py-1.5 ${kbPlaceClass(repo === draft.repo)}`}
+                      onClick={() => {
+                        patch({ repo, target: undefined })
+                        refs.current.repo?.focus()
+                      }}
+                    >
+                      {repo === draft.repo ? "▸ " : "  "}
+                      {repo === null ? t("rail.noProject") : projectLabel(repo, props.repos)}
+                    </button>
+                  ))}
+                </SelectorField>
+              </div>
+              <div className={FIELD}>
+                <span className={`${FIELD_LABEL} ${KB_LABEL}`}>
+                  {auto.fieldTarget}
+                  <span className={`keys-only text-muted ${KB_HINT}`}>↑/↓</span>
+                </span>
+                <SelectorField
+                  fieldRef={at("target")}
+                  kind="list"
+                  label={auto.fieldTarget}
+                  onKeyDown={lists(pickTarget)}
+                  onClick={() => pickTarget(1)}
+                >
+                  {draft.target ? (targets[targetIndex - 1]?.title ?? draft.target.taskId) : auto.targetFresh}
+                </SelectorField>
+              </div>
+            </>
+          )}
+          {!editing && draft.target && (
             <label className={FIELD}>
               <span className={`${FIELD_LABEL}`}>{auto.fieldTargetTab}</span>
               <input
@@ -250,28 +266,37 @@ export function RoutineComposer(props: {
           )}
           <label className={FIELD}>
             <span className={`${FIELD_LABEL}`}>{auto.fieldPrompt}</span>
-            <input
-              ref={at("prompt")}
-              className={INPUT}
+            <textarea
+              ref={(el) => {
+                refs.current.prompt = el
+                grow(el)
+              }}
+              rows={1}
+              className={`${INPUT} ${TEXTAREA}`}
               spellCheck={false}
               placeholder={auto.promptPlaceholder}
               value={draft.prompt}
               onChange={(e) => patch({ prompt: e.target.value })}
-              onKeyDown={nextOnEnter(triggerMode === "event" ? "eventKind" : "schedule")}
+              onKeyDown={(e) =>
+                e.shiftKey ||
+                nextOnEnter(triggerMode === "schedule" ? "schedule" : editing ? "confirm" : "eventKind")(e)
+              }
             />
           </label>
-          <div className={FIELD}>
-            <span className={`${FIELD_LABEL}`}>{auto.fieldTrigger}</span>
-            <Segmented
-              label={auto.fieldTrigger}
-              value={triggerMode}
-              picks={[
-                { value: "schedule" as const, label: auto.triggerSchedule },
-                { value: "event" as const, label: auto.triggerEvent },
-              ]}
-              onPick={(next) => patch({ triggerMode: next })}
-            />
-          </div>
+          {!editing && (
+            <div className={FIELD}>
+              <span className={`${FIELD_LABEL}`}>{auto.fieldTrigger}</span>
+              <Segmented
+                label={auto.fieldTrigger}
+                value={triggerMode}
+                picks={[
+                  { value: "schedule" as const, label: auto.triggerSchedule },
+                  { value: "event" as const, label: auto.triggerEvent },
+                ]}
+                onPick={(next) => patch({ triggerMode: next })}
+              />
+            </div>
+          )}
           {triggerMode === "schedule" ? (
             <div className={FIELD}>
               <span className={`${FIELD_LABEL} ${KB_LABEL}`}>
@@ -330,7 +355,7 @@ export function RoutineComposer(props: {
                 <p className="mono text-error">{preview.kind === "never" ? auto.cronNever : auto.cronInvalid}</p>
               )}
             </div>
-          ) : (
+          ) : editing ? null : (
             <>
               <div className={FIELD}>
                 <span className={`${FIELD_LABEL} ${KB_LABEL}`}>
@@ -362,15 +387,17 @@ export function RoutineComposer(props: {
             </>
           )}
           {error && <p className="text-error">※ {error}</p>}
-          <p className={`touch:empty:hidden! text-muted ${KB_LEGEND}`}>
-            <Legend text={deviceHint(auto.composerLegend)} />
-          </p>
+          {!editing && (
+            <p className={`touch:empty:hidden! text-muted ${KB_LEGEND}`}>
+              <Legend text={deviceHint(auto.composerLegend)} />
+            </p>
+          )}
           <div className={ACTIONS}>
             <button type="button" className={LINK} onClick={closeDialog}>
               {common.cancel}
             </button>
             <button ref={at("confirm")} type="button" className={buttonClass()} onClick={commit}>
-              {common.create}
+              {editing ? t("dialog.save") : common.create}
             </button>
           </div>
         </div>

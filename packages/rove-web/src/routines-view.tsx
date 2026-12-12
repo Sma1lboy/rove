@@ -211,6 +211,36 @@ export function RoutinesView({ model }: { model: AppModel }) {
     )
   }
 
+  const editRoutine = () => {
+    if (!selected || busy || selected.script) return
+    const routine = selected
+    dialog.set(
+      <RoutineComposer
+        repos={[]}
+        tasks={[]}
+        editing={routine}
+        onSubmit={(draft) => {
+          void (async () => {
+            setBusy(routine.id)
+            try {
+              await c.request("routine.update", {
+                id: routine.id,
+                name: draft.name,
+                prompt: draft.prompt,
+                ...(routine.schedule ? { schedule: draft.schedule } : {}),
+              })
+              reload()
+            } catch (err) {
+              fail(t("pages.routineUpdateFailed"), routine.name, err)
+            } finally {
+              setBusy(null)
+            }
+          })()
+        }}
+      />,
+    )
+  }
+
   const requestDelete = () => {
     if (!selected || busy) return
     const routine = selected
@@ -328,6 +358,7 @@ export function RoutinesView({ model }: { model: AppModel }) {
     openRun: openRun,
     onRunNow: () => void runNow(),
     onToggle: () => void toggleEnabled(),
+    onEdit: selected.script ? undefined : editRoutine,
     onDelete: requestDelete,
     onChangeEngine: () => editor?.change(0),
     engineList: editor?.list,

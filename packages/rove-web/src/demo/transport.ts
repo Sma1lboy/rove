@@ -120,6 +120,11 @@ export function answer(op: string, args: Obj = {}, now = Date.now()): Json {
       return {}
     }
   }
+  const routines = ops["routine.list"]
+  if (op === "routine.update" && isObj(routines) && Array.isArray(routines.automations)) {
+    for (const row of routines.automations) if (isObj(row) && row.id === args.id) Object.assign(row, args)
+    return {}
+  }
   const chat = ops["connectors.chat"]
   if (op === "connectors.chatUpdate" && "botTaskId" in args && isObj(chat) && Array.isArray(chat.connectors)) {
     for (const row of chat.connectors) if (isObj(row) && row.id === args.id) row.botTaskId = args.botTaskId ?? null

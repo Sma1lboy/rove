@@ -178,6 +178,16 @@ export function RoutineSheet(props: ComponentProps<typeof RoutineDetail> & { onC
             <Sheet label={t("pages.phone.more")} onClose={() => setMore(false)}>
               {(close) => (
                 <div className={SHEET_LIST}>
+                  {props.onEdit && (
+                    <SheetRow
+                      onClick={() => {
+                        props.onClose()
+                        props.onEdit?.()
+                      }}
+                    >
+                      {t("pages.editRoutine")}
+                    </SheetRow>
+                  )}
                   {props.engine && (
                     <SheetRow
                       onClick={() => {
