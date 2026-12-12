@@ -8,7 +8,7 @@ export type PrefixHudEntry = {
   id: number
   prefixKey: string
   stroke: string
-  action: string | null
+  action: string
   at: number
 }
 

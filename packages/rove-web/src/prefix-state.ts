@@ -8,7 +8,7 @@ const MAX_ENTRIES = 3
 export interface HudEntry {
   readonly id: number
   readonly stroke: string
-  readonly action: string | null
+  readonly action: string
   readonly at: number
 }
 
@@ -21,7 +21,7 @@ export const hud = createStore<HudState>({ guide: null, entries: [] })
 
 let nextEntry = 1
 
-export function hudPush(stroke: string, action: string | null): void {
+export function hudPush(stroke: string, action: string): void {
   const entry = { id: nextEntry++, stroke, action, at: Date.now() }
   hud.set({ guide: null, entries: [...hud.get().entries, entry].slice(-MAX_ENTRIES) })
 }
