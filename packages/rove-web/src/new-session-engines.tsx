@@ -5,7 +5,7 @@ import { ChipPopover, ChoiceMenu } from "./new-session-menus.tsx"
 import { SHELL } from "./new-session-shell.ts"
 import { type Choice, engineChipLabel, modelChipLabel, toggleEngine } from "./new-session.ts"
 import { Button } from "./ui/button.tsx"
-import { CLIP, ICON, RULE, TIGHT_MARK, TIGHT_WORD, rowClass } from "./ui/composer.ts"
+import { CLIP, ENGINE_MARKS, ICON, RULE, TIGHT_MARK, TIGHT_WORD, rowClass } from "./ui/composer.ts"
 import { EngineIcon, type EngineIconData } from "./ui/engine-icon.tsx"
 
 interface EngineRow {
@@ -63,17 +63,24 @@ export function EngineChip(props: {
   if (engines.length < 2 && !props.required) return null
   const rows = picks.ids.map((id) => engines.find((e) => e.id === id))
   const names = rows.map((e, i) => e?.name ?? picks.ids[i] ?? "")
+  const iconOnly = rows.length > 0 && rows.every((row) => row?.icon)
+  const label = engineChipLabel(names) || t("newSession.engine")
   const marks = rows.map((e, i) => <EngineIcon key={picks.ids[i]} icon={e?.icon} seed={names[i]} />)
   return (
     <ChipPopover
       field="engine"
       yields
-      title={t("newSession.engine")}
+      title={iconOnly ? names.join(" + ") : t("newSession.engine")}
       label={
         props.required && !choice.engine ? (
           t("newChat.choose")
+        ) : iconOnly ? (
+          <>
+            <span className={ENGINE_MARKS}>{marks}</span>
+            <span className="sr-only">{label}</span>
+          </>
         ) : (
-          <TightLabel mark={marks} word={engineChipLabel(names) || t("newSession.engine")} />
+          <TightLabel mark={marks} word={label} />
         )
       }
     >
