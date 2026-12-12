@@ -247,9 +247,10 @@ describe("filterRepos / filterBranches (substring filters)", () => {
     expect(filterBranches(["main", "feature/Login", "fix"], "login")).toEqual(["feature/Login"])
   })
 
-  it("ranks repos whose folder name matches above ones that only match the parent path", () => {
+  it("matches folder names first-exact, and the parent path only once the query has a slash", () => {
     const repos = ["/Users/me/.rove/repos/github.com/me/focubili", "/Users/me/i/rove-mods", "/Users/me/i/rove"]
-    expect(filterRepos(repos, "rove")).toEqual(["/Users/me/i/rove", "/Users/me/i/rove-mods", repos[0]])
+    expect(filterRepos(repos, "rove")).toEqual(["/Users/me/i/rove", "/Users/me/i/rove-mods"])
+    expect(filterRepos(repos, ".rove/")).toEqual([repos[0]])
   })
 
   it("finds a branch from the starts of its path segments, after the substring hits", () => {
