@@ -44,6 +44,7 @@ describe("Enter while an input method is composing", () => {
         keyCode,
         shiftKey: false,
         nativeEvent: { isComposing },
+        currentTarget: { value: "", selectionStart: 0, selectionEnd: 0 },
         preventDefault: () => {},
       } as never)
     enter(229, false)
@@ -52,6 +53,71 @@ describe("Enter while an input method is composing", () => {
     enter(13, false)
     expect(sent).toBe(1)
     expect(composing({ keyCode: 229, nativeEvent: { isComposing: false } })).toBe(true)
+  })
+})
+
+describe("Enter in a Markdown list or code block", () => {
+  const box = (text: string) => {
+    const at = text.indexOf("|")
+    const value = text.replace("|", "")
+    const el = {
+      value,
+      selectionStart: at,
+      selectionEnd: at,
+      setRangeText(insert: string, from: number, to: number) {
+        el.value = el.value.slice(0, from) + insert + el.value.slice(to)
+        el.selectionStart = el.selectionEnd = from + insert.length
+      },
+    }
+    return el
+  }
+  const type = (text: string, shiftKey: boolean) => {
+    let sent = 0
+    let seen: string | null = null
+    const el = box(text)
+    const field = usePromptField({
+      onChange: (next) => {
+        seen = next
+      },
+      onEnter: () => sent++,
+    })
+    let kept = true
+    field.onKeyDown({
+      key: "Enter",
+      keyCode: 13,
+      shiftKey,
+      ctrlKey: false,
+      metaKey: false,
+      nativeEvent: { isComposing: false },
+      currentTarget: el,
+      preventDefault: () => {
+        kept = false
+      },
+    } as never)
+    const shown = seen === null ? null : `${el.value.slice(0, el.selectionStart)}|${el.value.slice(el.selectionStart)}`
+    return { sent, shown, browserNewline: kept && sent === 0 && seen === null }
+  }
+
+  test("a new line in a list starts the next item, numbered and unticked", () => {
+    expect(type("- first|", true).shown).toBe("- first\n- |")
+    expect(type("  * nested|", true).shown).toBe("  * nested\n  * |")
+    expect(type("1. one\n2. two|", true).shown).toBe("1. one\n2. two\n3. |")
+    expect(type("- [x] done|", true).shown).toBe("- [x] done\n- [ ] |")
+    expect(type("- split| here", true).shown).toBe("- split\n- | here")
+  })
+  test("a new line on an empty item ends the list instead", () => {
+    expect(type("- first\n- |", true).shown).toBe("- first\n|")
+    expect(type("1. one\n2. |", true).shown).toBe("1. one\n|")
+  })
+  test("plain text keeps the browser's own new line, and Enter still sends", () => {
+    expect(type("hello|", true).browserNewline).toBe(true)
+    expect(type("- first|", false).sent).toBe(1)
+  })
+  test("Enter inside an open code block adds a line instead of sending, and sends again once it closes", () => {
+    expect(type("look:\n```ts\nconst a = 1|", false).browserNewline).toBe(true)
+    expect(type("```\n- not a list|", true).browserNewline).toBe(true)
+    expect(type("```ts|", false).browserNewline).toBe(true)
+    expect(type("```ts\nx\n```|", false).sent).toBe(1)
   })
 })
 
