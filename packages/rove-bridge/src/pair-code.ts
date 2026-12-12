@@ -1,10 +1,10 @@
 import { randomInt } from "node:crypto"
 import { RelayAgent } from "@hsinsekai-nanami/agent"
 import { deriveRoutingToken, sha256Hex } from "@hsinsekai-nanami/core"
-import { presentedToken } from "./auth.ts"
+import { PAIRED_PREFIX as PHONE_PREFIX, presentedToken } from "./auth.ts"
 import { computerName } from "./computer-name.ts"
 import type { PairingGate, Where } from "./pairing-gate.ts"
-import { PAIR_CODE_LENGTH, pairRoom } from "./protocol.ts"
+import { BridgeError, PAIR_CODE_LENGTH, pairRoom, str } from "./protocol.ts"
 import type { BridgeDeps } from "./server-types.ts"
 
 const ALPHABET = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"
@@ -116,4 +116,22 @@ export async function pairHello(req: Request, deps: BridgeDeps, gate: PairingGat
     deps.relayPeer,
   )
   return Response.json({ ...reply, computer: computerName() }, { headers: { "Cache-Control": "no-store" } })
+}
+
+export function pairingOp(
+  deps: BridgeDeps,
+  op: string,
+  a: Readonly<Record<string, unknown>>,
+  credential: string,
+): unknown {
+  const phone = credential.startsWith(PHONE_PREFIX)
+  const holder = phone ? null : deps.relayHolder?.()
+  if (holder) return holder(op, a)
+  if (op === "phone.pair") {
+    if (!deps.pairPhone) throw new BridgeError("UNSUPPORTED", "this bridge cannot pair a phone")
+    return deps.pairPhone()
+  }
+  if (op === "pairing.pending") return { pending: phone ? [] : (deps.pairingGate?.list() ?? []) }
+  if (phone) throw new BridgeError("FORBIDDEN", "a paired device cannot allow another one: answer at the computer")
+  return { decided: deps.pairingGate?.decide(str(a, "id"), a.allow === true) ?? false }
 }

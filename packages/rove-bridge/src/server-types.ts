@@ -30,6 +30,7 @@ export interface BridgeDeps {
   readonly relayOrigin?: () => string
   readonly relayPeer?: () => Promise<Where>
   readonly pairPhone?: () => { link: string; device: string; server: string; code: string; expiresAt: string }
+  readonly relayHolder?: () => ((op: string, args: Readonly<Record<string, unknown>>) => Promise<unknown>) | null
   readonly phones?: {
     seen(credential: Credential, userAgent?: string): void
     list(): readonly PairedPhone[]
