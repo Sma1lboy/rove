@@ -246,6 +246,69 @@
       "parentTaskId": "B-ALFRED"
     },
     {
+      "id": "B-W4",
+      "kind": "task",
+      "status": "in_progress",
+      "repo": "/work/payments-api",
+      "deleting": false,
+      "pinned": false,
+      "pr": null,
+      "report": {
+        "summary": "Bumped 6 pinned deps; all 412 tests pass, nothing else changed.",
+        "at": {
+          "$ago_min": 12
+        }
+      },
+      "title": "Bump pinned deps",
+      "label": "Bump pinned deps",
+      "branch": "bump-deps",
+      "rank": 0,
+      "order": 0,
+      "activity": {
+        "state": "turn_complete",
+        "forMs": 2100000,
+        "since": {
+          "$ago_min": 35,
+          "$as": "ms"
+        }
+      },
+      "engine": {
+        "id": "claude",
+        "name": "Claude",
+        "protocol": "claude"
+      },
+      "createdAt": {
+        "$ago_min": 635
+      },
+      "updatedAt": {
+        "$ago_min": 35
+      },
+      "rowStatus": {
+        "kind": "idle",
+        "state": "turn_complete",
+        "since": {
+          "$ago_min": 35,
+          "$as": "ms"
+        }
+      },
+      "tabStatus": {
+        "tab-1": {
+          "kind": "idle",
+          "state": "turn_complete",
+          "since": {
+            "$ago_min": 35,
+            "$as": "ms"
+          },
+          "alive": true,
+          "restored": false,
+          "tracked": true
+        }
+      },
+      "prChipStale": false,
+      "parentTaskId": "B-ALFRED",
+      "prChip": null
+    },
+    {
       "id": "B-W3",
       "kind": "task",
       "status": "in_progress",
@@ -503,8 +566,15 @@
       "messages": [
         {
           "role": "assistant",
-          "timestamp": { "$ago_min": 1440 },
-          "blocks": [{ "type": "text", "text": "Weekly review: all three release checks passed." }]
+          "timestamp": {
+            "$ago_min": 1440
+          },
+          "blocks": [
+            {
+              "type": "text",
+              "text": "Weekly review: all three release checks passed."
+            }
+          ]
         }
       ]
     }
@@ -516,7 +586,9 @@
       "runNumber": 2,
       "trigger": "scheduled",
       "status": "dispatched",
-      "at": { "$ago_min": 1440 },
+      "at": {
+        "$ago_min": 1440
+      },
       "taskId": "B-ALFRED",
       "tabId": "tab-2"
     },
@@ -526,7 +598,9 @@
       "runNumber": 1,
       "trigger": "scheduled",
       "status": "dispatched",
-      "at": { "$ago_min": 11520 },
+      "at": {
+        "$ago_min": 11520
+      },
       "taskId": "B-ALFRED",
       "tabId": "tab-1"
     }
@@ -585,14 +659,31 @@
           "window": 200000,
           "approximate": false,
           "rows": [
-            { "key": "messages", "tokens": 36000, "share": 18 },
-            { "key": "system_tools", "tokens": 8000, "share": 4 },
-            { "key": "system_prompt", "tokens": 4000, "share": 2 },
-            { "key": "free", "tokens": 152000 }
+            {
+              "key": "messages",
+              "tokens": 36000,
+              "share": 18
+            },
+            {
+              "key": "system_tools",
+              "tokens": 8000,
+              "share": 4
+            },
+            {
+              "key": "system_prompt",
+              "tokens": 4000,
+              "share": 2
+            },
+            {
+              "key": "free",
+              "tokens": 152000
+            }
           ]
         }
       },
-      "*": { "meter": null }
+      "*": {
+        "meter": null
+      }
     },
     "inbox.status": {
       "address": null,
@@ -1330,8 +1421,15 @@
             },
             {
               "role": "user",
-              "timestamp": { "$ago_min": 2 },
-              "blocks": [{ "type": "text", "text": "Work on GitHub issue #3248" }],
+              "timestamp": {
+                "$ago_min": 2
+              },
+              "blocks": [
+                {
+                  "type": "text",
+                  "text": "Work on GitHub issue #3248"
+                }
+              ],
               "via": {
                 "connector": "mod",
                 "modId": "local.github-flow",

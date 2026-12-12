@@ -308,6 +308,14 @@ export interface BotPanelWorkers {
   readonly active: TaskRow[]
   readonly needs: TaskRow[]
   readonly stopped: TaskRow[]
+  readonly finished: TaskRow[]
+}
+
+export const RECENT_REPORT_MS = 24 * 60 * 60 * 1000
+
+function reportedRecently(row: TaskRow, now: number): boolean {
+  if (row.archived || row.deleting || row.status === "canceled" || !row.report?.summary.trim()) return false
+  return now - Date.parse(row.report.at) < RECENT_REPORT_MS
 }
 
 export function botPanelWorkers(
@@ -315,19 +323,23 @@ export function botPanelWorkers(
   tasks: readonly TaskRow[],
   gates: readonly GateRow[] | undefined,
   live?: WorkerLiveMap,
+  now = Date.now(),
 ): BotPanelWorkers {
   const family = botFamily(bot, tasks)
   const gateTaskIds = new Set(openAsks(bot, tasks, gates).map((gate) => gate.taskId))
   const active: TaskRow[] = []
   const needs: TaskRow[] = []
   const stopped: TaskRow[] = []
+  const finished: TaskRow[] = []
   for (const row of family) {
     if (isActiveWorker(row, live)) active.push(row)
     else if (isLivingWorker(row) && isWorkerError(row)) needs.push(row)
     else if (isLivingWorker(row) && isWorkerWaiting(row) && !gateTaskIds.has(row.id)) needs.push(row)
+    else if (reportedRecently(row, now)) finished.push(row)
     else if (isStoppedWorker(row, live)) stopped.push(row)
   }
-  return { family, active, needs, stopped }
+  finished.sort((a, b) => Date.parse(b.report?.at ?? "") - Date.parse(a.report?.at ?? ""))
+  return { family, active, needs, stopped, finished }
 }
 
 export const WORKER_HOLD_MS = 2500
