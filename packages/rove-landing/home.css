@@ -168,3 +168,7 @@ html:lang(zh) .hero h1 .thin:before{content:"，"}
 #scenes [data-scene="routine"]{--icon:url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.7' stroke-linejoin='round' stroke-linecap='round'><path d='M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M12 6v6l4 2'/></svg>")}
 #scenes [data-scene="split"]{--icon:url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.7' stroke-linejoin='round' stroke-linecap='round'><path d='M2 4h20v16H2zM12 4v16M5 12l1.5 2L10 10M15 10h4M15 14h3'/></svg>")}
 #scenes [data-scene="triage"]{--icon:url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.7' stroke-linejoin='round' stroke-linecap='round'><path d='M3 14l3-10h12l3 10v6H3zM3 14h5l2 3h4l2-3h5'/></svg>")}
+#bot-delegation{scroll-margin-top:18px}
+@media(max-width:840px){
+  #scenes button:is([data-scene=dispatch],[data-scene=inbox]){white-space:normal;line-height:1.1}
+}
