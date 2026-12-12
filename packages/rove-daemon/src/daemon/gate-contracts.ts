@@ -23,6 +23,7 @@ export interface GateAnswer {
 }
 
 export interface Gate {
+  readonly inboxRead?: boolean
   readonly id: string
   readonly taskId: string
   readonly tabId: string | null

@@ -84,18 +84,29 @@ describe("daemon attention inbox", () => {
     ])
   })
 
-  it("resolves an episode on open and ignores a stale open after a replacement", async () => {
+  it("keeps a read episode on open and ignores a stale open after a replacement", async () => {
     let now = 100
     const { store, path } = await create(() => now)
     await store.record("task-1", "turn-complete", undefined, "tab-1")
 
     expect(await store.markRead("task-1", "tab-1", 100)).toBe(true)
-    expect(store.snapshot()).toHaveLength(0)
+    expect(store.snapshot()[0]).toMatchObject({ unread: false })
+    const key = "task-1\0tab-1"
+    await store.update(key, 100, "later")
+    const restarted = new AttentionInboxStore(path, new DaemonEventBus())
+    await restarted.init()
+    await restarted.recordRestored([{ taskId: "task-1", tabId: "tab-1", generation: "new" }])
+    await restarted.record("task-1", "turn-complete", undefined, "tab-1", 100)
+    expect(restarted.snapshot()).toMatchObject([{ unread: false, later: true }])
+    await restarted.update(key, 100, "restore")
+    expect(restarted.snapshot()[0]?.later).toBeFalsy()
 
     now = 200
     await store.record("task-1", "turn-failed", { failure: "other" }, "tab-1")
     expect(await store.markRead("task-1", "tab-1", 100)).toBe(false)
-    expect(store.snapshot()[0]).toMatchObject({ at: 200 })
+    expect(await store.update(key, 100, "handle")).toBeNull()
+    expect(store.snapshot()[0]).toMatchObject({ at: 200, unread: true })
+    expect(store.snapshot()[0]?.later).toBeFalsy()
 
     const reloaded = new AttentionInboxStore(path, new DaemonEventBus())
     await reloaded.init()

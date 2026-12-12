@@ -91,6 +91,7 @@ export interface AttentionInboxItem {
   readonly tabId: string | null
   readonly state: AttentionInboxState
   readonly detail?: EngineActivityDetail
+  readonly later?: boolean
   readonly unread: boolean
   readonly at: number
 }

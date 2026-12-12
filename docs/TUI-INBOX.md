@@ -1,12 +1,13 @@
 # Inbox
 
-Press `ctrl+a` `i` to open the Inbox, or `F7` from anywhere to jump straight to the next pending item.
+Press `ctrl+a` `i` to open the Inbox. `F7` jumps to the next active item.
 
-![The Inbox modal listing an ATTENTION decision-needed item above RECENT tabs](assets/sessions/tui-inbox.png)
+![The Inbox modal with a decision, an exception and a turn ready for review](assets/reviews/inbox-triage/after.png)
 
-- **ATTENTION:** blocked items first (permission prompts, rate limits with auto-resume time, errors, dead engines, missing reports, failing routines), then finished turns, oldest first.
-- **RECENT:** recently visited tabs for quick jumping.
+Web and TUI show decisions and permission prompts first, then exceptions, then finished turns ready for review. Each group starts with its oldest item. The rail counts active items. A dot marks unread items. Recent tabs appear below pending items.
 
-Press `enter` to open and ack the item, `d` to ack it without opening, or `D` to ack all ATTENTION rows. Visiting a tab clears its item automatically.
+- Press `enter` to open the session and tab for review, answer a decision or inspect a failed routine. Opening marks the item read. It stays pending until handled or superseded by new activity.
+- Press `d` to mark one item handled. `D` handles active items together. Both leave decision gates and pending answer deliveries intact. Answer a gate in its dialog or explicitly withdraw it with `rove api gate-withdraw`.
+- **PROPOSED** — Press `s` to move an item to Later or return it to its group. Later stays visible across restarts, outside the rail count, `F7` cycle and bulk handling. Gates stay in Decisions.
 
-**Decisions:** sessions waiting on `rove api gate-raise` show as `decision needed` and clear only when answered (`enter` opens the choice/note dialog) or withdrawn (`d` / `rove api gate-withdraw`).
+The daemon stores read and Later status in `attention-inbox.json` and the gate read flag in `gates.json`. Web and TUI send `attention.update` with the episode key or gate ID and original timestamp. A stale action cannot handle a newer episode on that tab. Reports and routine failures have separate keys. Reading a missing report leaves the delivery blocked.

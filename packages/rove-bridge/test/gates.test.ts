@@ -126,7 +126,15 @@ describe("the tasks payload", () => {
     const payload = await ops.tasks()
     expect(payload.gates.map((g) => g.id)).toEqual(["g-7"])
     expect(payload.attention).toEqual([
-      { taskId: "T1", tabId: null, state: "decision_needed", unread: true, at: 5, gateId: "g-7" },
+      {
+        taskId: "T1",
+        tabId: null,
+        state: "decision_needed",
+        unread: true,
+        at: 5,
+        gateId: "g-7",
+        episodeKey: "\0gate\0g-7",
+      },
     ])
   })
 

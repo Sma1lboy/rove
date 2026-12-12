@@ -12,7 +12,7 @@ function dispatch(name: DaemonRequestName, payload: unknown, ctx: DaemonHandlerC
 }
 
 describe("attention Inbox handlers", () => {
-  it("resolves the exact item through the legacy attention.read alias", async () => {
+  it("marks the exact item read through attention.read", async () => {
     const { ctx, rec } = fakeCtx()
     await expect(dispatch("attention.read", { taskId: "t1", tabId: "tab-2", at: 42 }, ctx)).resolves.toEqual({
       updated: true,

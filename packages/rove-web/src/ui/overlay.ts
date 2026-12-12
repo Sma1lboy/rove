@@ -33,12 +33,12 @@ export const MENU_CHECK = `${MENU_META} text-accent`
 export const MENU_SEP = "-mx-1 my-1 h-px flex-none border-none bg-line"
 
 export const INBOX_HINTS = "text-subtle"
-export const INBOX_HINTS_ROW = "flex items-baseline justify-between gap-3 pr-2"
-export const INBOX_KICKER = "mt-1"
+export const INBOX_HINTS_ROW = "flex items-baseline justify-between gap-3 px-2"
+export const INBOX_KICKER = "mt-1 px-2"
 export const INBOX_CARDS = "m-0 flex list-none flex-col gap-0.5 p-0"
 export const INBOX_LINE = "flex min-w-0 items-baseline gap-2.5"
 export const INBOX_BADGE = "flex-none font-mono text-meta font-normal normal-nums"
-export const INBOX_AGE = `${INBOX_BADGE} min-w-13.5 text-right text-subtle`
+export const INBOX_AGE = `${INBOX_BADGE} min-w-19 text-right text-subtle`
 export const INBOX_AGE_YIELDS = "group-hover/card:invisible group-focus-within/card:invisible"
 export const INBOX_TEXT = "flex min-w-0 flex-1 flex-col gap-0.5"
 export const INBOX_LABEL = "row-title truncate leading-4.5"

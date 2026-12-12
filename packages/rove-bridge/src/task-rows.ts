@@ -5,7 +5,11 @@ import {
   liveRowTokens,
 } from "@sma1lboy/rove-client/client/remote-orchestrator.ts"
 import { prChip } from "@sma1lboy/rove-client/sidebar/row-chips.ts"
-import type { AttentionInboxItem, TaskPRStatus } from "@sma1lboy/rove-daemon/daemon/contracts"
+import {
+  type AttentionInboxItem,
+  type TaskPRStatus,
+  attentionInboxItemKey,
+} from "@sma1lboy/rove-daemon/daemon/contracts"
 import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/protocol"
 import { type TaskStatus, tabStatus, taskStatus } from "@sma1lboy/rove-daemon/daemon/row-status"
 import { rollupPr } from "@sma1lboy/rove-daemon/task-tree"
@@ -108,6 +112,8 @@ export function attentionRows(items: readonly AttentionInboxItem[], tasks: reado
       taskId: i.taskId,
       tabId: i.tabId,
       state: i.state,
+      episodeKey: attentionInboxItemKey(i),
+      ...(i.later ? { later: true } : {}),
       unread: i.unread,
       at: i.at,
       ...(resumeAt ? { resumeAt } : {}),

@@ -56,6 +56,7 @@ function normalizeItem(value: unknown): AttentionInboxItem | null {
     tabId: item.tabId,
     state: item.state,
     ...(item.detail ? { detail: item.detail } : {}),
+    ...(item.later === true ? { later: true } : {}),
     unread: item.unread !== false,
     at: item.at,
   }
@@ -151,11 +152,13 @@ export class AttentionInboxStore {
     await this.enqueue(async () => {
       const key = attentionInboxItemKey({ taskId, tabId })
       const next = new Map(this.items)
+      const prior = next.get(key)
+      if (prior && prior.at > at) return
       if (kind === "turn-start") {
         if (!next.delete(key)) return
       } else {
         const state = stateFor(kind, detail)
-        if (!state) return
+        if (!state || (prior?.at === at && prior.state === state)) return
         next.delete(key)
         next.set(key, {
           taskId,
@@ -197,9 +200,12 @@ export class AttentionInboxStore {
       const stale = [...this.restoresSeen].some((g) => !live.has(g))
       if (fresh.length === 0 && !stale) return
       const next = new Map(this.items)
+      const gates = this.projection()
       for (const { taskId, tabId } of fresh) {
         const key = attentionInboxItemKey({ taskId, tabId })
-        next.delete(key)
+        const prior = next.get(key)
+        if (prior && (prior.later || prior.state !== "restored")) continue
+        if (gates.some((g) => g.taskId === taskId && (g.tabId === null || g.tabId === tabId))) continue
         next.set(key, { taskId, tabId, state: "restored", unread: true, at: this.now() })
       }
       await this.commit(next, live)
@@ -240,7 +246,25 @@ export class AttentionInboxStore {
   }
 
   async markRead(taskId: string, tabId: string | null, at: number): Promise<boolean> {
-    return await this.deleteEpisode(taskId, tabId, at)
+    return !!(await this.update(attentionInboxItemKey({ taskId, tabId }), at, "read"))
+  }
+
+  async update(
+    key: string,
+    at: number,
+    action: "read" | "later" | "restore" | "handle",
+  ): Promise<AttentionInboxItem | null> {
+    return this.enqueue(async () => {
+      const item = this.items.get(key)
+      if (!item || item.at !== at || item.state === "decision_needed") return null
+      const later = action === "read" ? item.later : action === "later"
+      if (action !== "handle" && !item.unread && !!later === !!item.later) return null
+      const next = new Map(this.items)
+      if (action === "handle") next.delete(key)
+      else next.set(key, { ...item, unread: false, later })
+      await this.commit(next)
+      return item
+    })
   }
 
   async deleteEpisode(taskId: string, tabId: string | null, at?: number): Promise<boolean> {

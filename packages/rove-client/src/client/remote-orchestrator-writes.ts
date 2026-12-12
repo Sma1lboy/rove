@@ -207,6 +207,12 @@ export const withdrawGateOp = async (client: RoveDaemonClient, gateId: string): 
   await client.request("gate.withdraw", { gateId })
 }
 
+export const updateAttentionOp = async (
+  client: RoveDaemonClient,
+  target: { key: string; at: number; gateId?: string },
+  action: "read" | "later" | "restore" | "handle",
+): Promise<boolean> => (await client.request<{ updated: boolean }>("attention.update", { ...target, action })).updated
+
 export const markAttentionReadOp = async (
   client: RoveDaemonClient,
   taskId: TaskId | string,

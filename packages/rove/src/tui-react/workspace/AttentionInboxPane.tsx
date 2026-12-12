@@ -49,7 +49,7 @@ import { activeTabIdFor, knownTaskTab, tabsRevision, taskTabExists } from "./ter
 
 function isDismissible(row: InboxRow | undefined): boolean {
   if (row?.kind !== "attention") return false
-  return row.item.state !== "decision_needed" || row.item.detail?.gate?.undelivered === true
+  return row.item.state !== "decision_needed" && !row.item.detail?.gate
 }
 
 const MAX_VISIBLE_CARDS = 6
@@ -180,6 +180,7 @@ export function AttentionInboxPane(props: {
   onOpen: (item: AttentionInboxItem, available: boolean) => void
   onOpenTask: (taskId: string, tabId: string | null) => void
   onDelete: (item: AttentionInboxItem) => void
+  onLater?: (item: AttentionInboxItem) => void
   onClose: () => void
 }) {
   const { theme } = useTheme()
@@ -211,9 +212,13 @@ export function AttentionInboxPane(props: {
   )
   const spinnerFrame = useSpinnerFrame(anyRunning)
   const glyphs = useGlyphs()
+  const extraHeaders = Math.max(0, rows.filter((row) => row.kind === "header").length - 2)
   const maxVisibleCards = Math.max(
     1,
-    Math.min(MAX_VISIBLE_CARDS, Math.floor((dimensions.height - DIALOG_CHROME_ROWS) / CARD_ROWS_WITH_GAP)),
+    Math.min(
+      MAX_VISIBLE_CARDS,
+      Math.floor((dimensions.height - DIALOG_CHROME_ROWS - extraHeaders * 2) / CARD_ROWS_WITH_GAP),
+    ),
   )
   const safeCursor = clampSelectableRow(rows, cursor)
   const { visible, hiddenAbove, hiddenBelow } = windowInboxRows(rows, safeCursor, maxVisibleCards)
@@ -254,16 +259,23 @@ export function AttentionInboxPane(props: {
         const row = selected()
         if (row) open(row)
       },
+      "inbox.later": () => {
+        const row = selected()
+        if (row?.kind === "attention" && isDismissible(row)) props.onLater?.(row.item)
+      },
       "inbox.delete": () => {
         const row = selected()
         if (row?.kind === "attention" && isDismissible(row)) props.onDelete(row.item)
       },
       "inbox.deleteAll": () => {
-        for (const row of rows) if (row.kind === "attention" && isDismissible(row)) props.onDelete(row.item)
+        for (const row of rows)
+          if (row.kind === "attention" && !row.item.later && isDismissible(row)) props.onDelete(row.item)
       },
     }),
   }))
 
+  const current = selected()
+  const selectedItem = current?.kind === "attention" ? current.item : undefined
   return (
     <box flexDirection="column" paddingLeft={1} paddingRight={1}>
       <box flexDirection="row" flexShrink={0} justifyContent="space-between">
@@ -352,7 +364,7 @@ export function AttentionInboxPane(props: {
                   label: t(gate?.undelivered ? GATE_ANSWERED_STATE_KEY : itemStateKey(item.state)),
                   color: itemColor(item.state, theme),
                 }}
-                age={relativeAge(item.at, now)}
+                age={`${item.unread ? "• " : ""}${relativeAge(item.at, now)}`}
                 active={active}
                 onOpen={openRow}
               />
@@ -367,7 +379,7 @@ export function AttentionInboxPane(props: {
       )}
       <box flexDirection="row" flexShrink={0} gap={2} paddingTop={1}>
         <text fg={theme.textMuted} wrapMode="none">
-          {t("workspace.inbox.openHint")}
+          {t(selectedItem?.state === "turn_complete" ? "workspace.inbox.reviewHint" : "workspace.inbox.openHint")}
         </text>
         <text
           fg={theme.textMuted}
@@ -376,9 +388,16 @@ export function AttentionInboxPane(props: {
         >
           {t("workspace.inbox.clearHint")}
         </text>
+        <text fg={theme.textMuted} attributes={isDismissible(current) ? undefined : TextAttributes.DIM} wrapMode="none">
+          {t(selectedItem?.later ? "workspace.inbox.restoreHint" : "workspace.inbox.laterHint")}
+        </text>
         <text
           fg={theme.textMuted}
-          attributes={rows.some(isDismissible) ? undefined : TextAttributes.DIM}
+          attributes={
+            rows.some((row) => row.kind === "attention" && !row.item.later && isDismissible(row))
+              ? undefined
+              : TextAttributes.DIM
+          }
           wrapMode="none"
         >
           {t("workspace.inbox.clearAllHint")}
@@ -394,6 +413,7 @@ export type AttentionInboxDialogProps = {
   onOpen: (item: AttentionInboxItem, available: boolean) => void
   onOpenTask: (taskId: string, tabId: string | null) => void
   onDelete: (item: AttentionInboxItem) => void
+  onLater?: (item: AttentionInboxItem) => void
 }
 
 export function AttentionInboxDialog(props: AttentionInboxDialogProps) {
@@ -412,6 +432,7 @@ export function AttentionInboxDialog(props: AttentionInboxDialogProps) {
       onOpen={props.onOpen}
       onOpenTask={props.onOpenTask}
       onDelete={props.onDelete}
+      onLater={props.onLater}
       onClose={() => dialog.clear()}
     />
   )

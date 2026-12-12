@@ -1,4 +1,5 @@
 import type { AttentionInboxItem } from "@sma1lboy/rove-client/client/remote-orchestrator.ts"
+import { type InboxSection, inboxSection, orderInbox } from "@sma1lboy/rove-client/lib/inbox.ts"
 import { compareRecent } from "@sma1lboy/rove-client/sidebar/groups.ts"
 import type { Task } from "@sma1lboy/rove-core/types/task.ts"
 import { attentionInboxItemKey, isRoutineInboxState } from "@sma1lboy/rove-daemon/daemon/protocol"
@@ -7,7 +8,7 @@ import { type InboxVisit, inboxVisitIndex } from "./inbox-visits"
 export const attentionInboxKey = attentionInboxItemKey
 
 export function attentionInboxCounts(items: readonly AttentionInboxItem[]): { total: number } {
-  return { total: items.length }
+  return { total: items.filter((item) => !item.later).length }
 }
 
 export function visitResolvedEpisodes(
@@ -16,6 +17,8 @@ export function visitResolvedEpisodes(
 ): AttentionInboxItem[] {
   return items.filter(
     (item) =>
+      item.unread &&
+      !isRoutineInboxState(item.state) &&
       item.state !== "decision_needed" &&
       item.state !== "report_missing" &&
       item.taskId === visit.taskId &&
@@ -57,32 +60,17 @@ export function partitionAttentionInboxAvailability(
   return { availableItems, unavailableItems }
 }
 
-function inboxBand(item: AttentionInboxItem): 0 | 1 {
-  return item.state === "turn_complete" ? 1 : 0
-}
-
 export function sortAttentionInbox(
   items: readonly AttentionInboxItem[],
   taskOrder: readonly string[],
 ): AttentionInboxItem[] {
-  const taskIndex = new Map(taskOrder.map((id, index) => [id, index]))
-  return [...items].sort((a, b) => {
-    const band = inboxBand(a) - inboxBand(b)
-    if (band !== 0) return band
-    const age = a.at - b.at
-    if (age !== 0) return age
-    const task =
-      (taskIndex.get(a.taskId ?? "") ?? Number.MAX_SAFE_INTEGER) -
-      (taskIndex.get(b.taskId ?? "") ?? Number.MAX_SAFE_INTEGER)
-    if (task !== 0) return task
-    return attentionInboxItemKey(a).localeCompare(attentionInboxItemKey(b))
-  })
+  return orderInbox(items, taskOrder, attentionInboxItemKey)
 }
 
 const INBOX_RECENT_LIMIT = 5
 
 export type InboxRow =
-  | { readonly kind: "header"; readonly id: string; readonly section: "attention" | "recent" }
+  | { readonly kind: "header"; readonly id: string; readonly section: InboxSection | "recent" }
   | { readonly kind: "attention"; readonly id: string; readonly item: AttentionInboxItem }
   | {
       readonly kind: "recent"
@@ -110,7 +98,7 @@ export function inboxRows(
   const tasksById = new Map(tasks.map((task) => [String(task.id), task]))
   const pendingTasks = new Set(items.map((item) => item.taskId))
   const coveredTab = (taskId: string, tabId: string | null): boolean =>
-    items.some((item) => item.taskId === taskId && (item.tabId === null || item.tabId === tabId))
+    items.some((item) => item.taskId === taskId && (tabId === null || item.tabId === null || item.tabId === tabId))
   const visited = [...inboxVisitIndex(options.visits ?? []).values()]
   const isSelected = (taskId: string, tabId: string | null): boolean =>
     taskId === options.selectedId && (options.selectedTabId == null || tabId === options.selectedTabId)
@@ -143,9 +131,12 @@ export function inboxRows(
     .map((task) => ({ kind: "recent" as const, id: `r:${task.id}`, task, tabId: null, at: taskMtime(task) }))
   const recent = [...visitedRows, ...unvisitedRows].slice(0, options.recentLimit ?? INBOX_RECENT_LIMIT)
   const rows: InboxRow[] = []
-  if (attention.length > 0) {
-    rows.push({ kind: "header", id: "header:attention", section: "attention" })
-    for (const item of attention) rows.push({ kind: "attention", id: `a:${attentionInboxItemKey(item)}`, item })
+  let previous: InboxSection | undefined
+  for (const item of attention) {
+    const section = inboxSection(item)
+    if (section !== previous) rows.push({ kind: "header", id: `header:${section}`, section })
+    rows.push({ kind: "attention", id: `a:${attentionInboxItemKey(item)}`, item })
+    previous = section
   }
   if (recent.length > 0) {
     rows.push({ kind: "header", id: "header:recent", section: "recent" })
@@ -209,7 +200,9 @@ export function nextAttentionInboxTarget(
   const liveTasks = new Set(taskOrder)
   const ordered = sortAttentionInbox(items, taskOrder).filter(
     (item) =>
-      (isRoutineInboxState(item.state) || item.taskId === null || liveTasks.has(item.taskId)) && isAvailable(item),
+      !item.later &&
+      (isRoutineInboxState(item.state) || item.taskId === null || liveTasks.has(item.taskId)) &&
+      isAvailable(item),
   )
   if (ordered.length === 0) return null
   const currentKey = current.taskId === null ? null : attentionInboxItemKey(current)

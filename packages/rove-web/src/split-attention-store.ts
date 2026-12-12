@@ -99,10 +99,13 @@ export function jumpToAlertPane(model: AppModel, target: PaneAlert): void {
   }
 }
 
-export function jumpToNextAlertPane(model: AppModel): PaneAlert | null {
+export function jumpToNextAlertPane(
+  model: AppModel,
+  eligible: (alert: PaneAlert) => boolean = () => true,
+): PaneAlert | null {
   const tracker = trackerFor(model)
   tracker.sync()
-  const alerts = listPaneAlerts(tracker.store.get())
+  const alerts = listPaneAlerts(tracker.store.get()).filter(eligible)
   const { taskId, tabId } = model.selection.get()
   const tab = taskId && tabId ? model.tabs.get()[taskId]?.find((row) => row.id === tabId) : undefined
   const activeLeaf = taskId && tab?.split ? activeLeafOf(taskId, tab, tab.split) : "leaf-1"

@@ -1,4 +1,4 @@
-import { IconCheck, IconCornerUpLeft } from "@tabler/icons-react"
+import { IconArrowBackUp, IconCheck, IconClock, IconCornerUpLeft } from "@tabler/icons-react"
 import { useEffect, useRef, useState } from "react"
 import { DialogShell } from "./dialogs.tsx"
 import { t, useLocale } from "./i18n/index.ts"
@@ -39,10 +39,27 @@ export function InboxDialog({ model }: { model: AppModel }) {
 
 function InboxDesk({ model }: { model: AppModel }) {
   useLocale()
-  const { attention, recent, cards, now, open, ack, ackAll, peekOf, menuOf } = useInbox(model)
+  const {
+    attention,
+    groups,
+    canHandle,
+    later,
+    laterLabel,
+    hasActive,
+    recent,
+    cards,
+    now,
+    open,
+    ack,
+    ackAll,
+    peekOf,
+    menuOf,
+    openTab,
+    peeked,
+    togglePeek,
+  } = useInbox(model)
   const list = useRef<HTMLDivElement>(null)
   const [index, setIndex] = useState(0)
-  const [peeked, setPeeked] = useState<string | null>(null)
   const current = cards[Math.min(index, cards.length - 1)]
 
   const keyed = useRef(false)
@@ -57,10 +74,19 @@ function InboxDesk({ model }: { model: AppModel }) {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      if (
+        e.defaultPrevented ||
+        e.metaKey ||
+        e.ctrlKey ||
+        e.altKey ||
+        (e.key === "Enter" && e.target instanceof HTMLButtonElement)
+      )
+        return
       if (e.target instanceof HTMLElement && e.target.closest("input, textarea")) return
       if (e.key === "ArrowDown" || e.key === "j") move(1)
       else if (e.key === "ArrowUp" || e.key === "k") move(-1)
       else if (e.key === "Enter" && current) open(current)
+      else if (e.key === "s" && current) later(current)
       else if (e.key === "d" && current) ack(current)
       else if (e.key === "D") ackAll()
       else return
@@ -76,19 +102,20 @@ function InboxDesk({ model }: { model: AppModel }) {
     const active = card === current
     const peek = peekOf(card)
     const peeking = !!peek && peeked === peek.id
-    const acts = !!peek || !!card.attention
+    const acts = !!peek || canHandle(card)
     return (
-      <li key={card.key}>
+      <li key={card.key} className="motion-safe:animate-fade-in">
         <div
           className={INBOX_CARD}
           onMouseEnter={() => setIndex(cards.indexOf(card))}
           onContextMenu={(e) => {
             e.preventDefault()
-            const items = menuOf(card, (p) => setPeeked(p.id))
+            const items = menuOf(card)
             menu.set({ x: e.clientX, y: e.clientY, target: e.currentTarget, items })
           }}
         >
           <button
+            title={done ? t("inbox.jumpReview") : undefined}
             type="button"
             className={`${rowClass({ selected: active })} ${INBOX_CARD_MAIN}`}
             onClick={() => open(card)}
@@ -100,7 +127,10 @@ function InboxDesk({ model }: { model: AppModel }) {
               {badge && <Mark is={badge.mark} />}
             </span>
             <span className={INBOX_TEXT}>
-              <span className={INBOX_LABEL}>{card.label}</span>
+              <span className={INBOX_LABEL}>
+                {card.attention?.unread && "• "}
+                {card.label}
+              </span>
               <span className={INBOX_SUB}>{[card.project, card.subtitle].filter(Boolean).join(" · ")}</span>
             </span>
             {badge && !done && <span className={`${INBOX_BADGE} ${TONE_CLASS[badge.tone]}`}>{t(badge.stateKey)}</span>}
@@ -116,12 +146,22 @@ function InboxDesk({ model }: { model: AppModel }) {
                   aria-label={t("inbox.phone.reply")}
                   title={t("inbox.phone.reply")}
                   aria-expanded={peeking}
-                  onClick={() => setPeeked(peeking ? null : peek.id)}
+                  onClick={() => togglePeek(card)}
                 >
                   <IconCornerUpLeft aria-hidden="true" />
                 </Button>
               )}
-              {card.attention && (
+              {canHandle(card) && (
+                <Button
+                  variant="icon"
+                  aria-label={laterLabel(card)}
+                  title={laterLabel(card)}
+                  onClick={() => later(card)}
+                >
+                  {card.attention?.later ? <IconArrowBackUp aria-hidden="true" /> : <IconClock aria-hidden="true" />}
+                </Button>
+              )}
+              {canHandle(card) && (
                 <Button
                   variant="icon"
                   aria-label={t("inbox.phone.ack")}
@@ -141,7 +181,7 @@ function InboxDesk({ model }: { model: AppModel }) {
             tabId={peek.tabId}
             mode={peek.mode}
             gate={peek.gate}
-            onOpenTab={() => open(card)}
+            onOpenTab={() => openTab(card)}
           />
         )}
       </li>
@@ -155,18 +195,19 @@ function InboxDesk({ model }: { model: AppModel }) {
           <p className={`${KICKER} text-muted ${INBOX_HINTS} touch:hidden!`}>
             <Legend text={t("inbox.hints")} />
           </p>
-          {attention.length > 0 && (
+          {hasActive && (
             <Button variant="pill" onClick={ackAll}>
               {t("inbox.phone.ackAll")}
             </Button>
           )}
         </div>
-        <h2 className={`${KICKER} text-muted ${INBOX_KICKER}`}>{t("inbox.attention")}</h2>
-        {attention.length === 0 ? (
-          <p className="mono text-muted">{t("inbox.empty")}</p>
-        ) : (
-          <ul className={INBOX_CARDS}>{attention.map(renderCard)}</ul>
-        )}
+        {attention.length === 0 && <p className="mono text-muted">{t("inbox.empty")}</p>}
+        {groups.map((group) => (
+          <section key={group.section}>
+            <h2 className={`${KICKER} text-muted ${INBOX_KICKER}`}>{t(`inbox.${group.section}`)}</h2>
+            <ul className={INBOX_CARDS}>{group.rows.map(renderCard)}</ul>
+          </section>
+        ))}
         {recent.length > 0 && (
           <>
             <h2 className={`${KICKER} text-muted ${INBOX_KICKER}`}>{t("inbox.recent")}</h2>

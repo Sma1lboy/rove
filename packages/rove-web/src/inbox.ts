@@ -1,4 +1,5 @@
-import type { AttentionRow } from "rove-bridge/protocol"
+import { orderInbox } from "@sma1lboy/rove-client/lib/inbox.ts"
+import type { AttentionRow, TabRow, TasksPayload } from "rove-bridge/protocol"
 import type { Tone } from "./rail-glyphs.ts"
 import type { MarkName } from "./ui/glyph.tsx"
 
@@ -46,13 +47,23 @@ export const isRoutineState = (state: string): boolean => state === "routine_fai
 
 const keyOf = (row: Pick<AttentionRow, "taskId" | "tabId">) => `${row.taskId ?? ""}:${row.tabId ?? ""}`
 
+export function availableAttention(
+  payload: Pick<TasksPayload, "attention" | "tasks"> | null,
+  tabs: Readonly<Record<string, readonly Pick<TabRow, "id">[]>>,
+): AttentionRow[] {
+  if (!payload) return []
+  const live = new Set(payload.tasks.filter((task) => !task.deleting).map((task) => task.id))
+  return payload.attention.filter((row) => {
+    if (row.gateId || row.state === "decision_needed" || isRoutineState(row.state)) return true
+    if (!row.taskId || !live.has(row.taskId)) return false
+    return (
+      row.state === "report_missing" || !row.tabId || tabs[row.taskId]?.some((tab) => tab.id === row.tabId) !== false
+    )
+  })
+}
+
 export function sortAttention(rows: readonly AttentionRow[], taskOrder: readonly string[]): AttentionRow[] {
-  const at = new Map(taskOrder.map((id, i) => [id, i]))
-  const band = (row: AttentionRow) => (row.state === "turn_complete" ? 1 : 0)
-  const rank = (row: AttentionRow) => at.get(row.taskId ?? "") ?? Number.MAX_SAFE_INTEGER
-  return [...rows].sort(
-    (a, b) => band(a) - band(b) || a.at - b.at || rank(a) - rank(b) || keyOf(a).localeCompare(keyOf(b)),
-  )
+  return orderInbox(rows, taskOrder, (row) => row.episodeKey ?? keyOf(row))
 }
 
 export function nextAttention(
@@ -61,7 +72,9 @@ export function nextAttention(
   current: { taskId: string | null; tabId: string | null },
 ): AttentionRow | null {
   const live = new Set(taskOrder)
-  const ordered = sortAttention(rows, taskOrder).filter((row) => row.taskId === null || live.has(row.taskId))
+  const ordered = sortAttention(rows, taskOrder).filter(
+    (row) => !row.later && (isRoutineState(row.state) || row.taskId === null || live.has(row.taskId)),
+  )
   if (ordered.length === 0) return null
   const i = current.taskId === null ? -1 : ordered.findIndex((row) => keyOf(row) === keyOf(current))
   if (i < 0 || ordered.length === 1) return ordered[0] ?? null

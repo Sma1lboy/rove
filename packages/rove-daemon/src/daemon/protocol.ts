@@ -149,6 +149,7 @@ export type DaemonRequestName =
   | "page.list"
   | "task.rowToken"
   | "attention.read"
+  | "attention.update"
   | "automation.list"
   | "automation.create"
   | "automation.update"
