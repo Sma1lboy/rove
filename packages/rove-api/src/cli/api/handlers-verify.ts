@@ -12,6 +12,7 @@ import { buildVerifierPrompt, formatRepairPrompt, rankTopFindings } from "@sma1l
 import { VERIFY_ENGINES, pickVerifierEngine, runVerifier } from "@sma1lboy/rove-core/verify/runner.ts"
 import type { VerifyEngineId, VerifyEvidencePacket, VerifyUsage } from "@sma1lboy/rove-core/verify/types.ts"
 import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/protocol"
+import { type TaskRepoView, taskRepos } from "@sma1lboy/rove-daemon/task-tree"
 import { VerbArgs } from "./flags.ts"
 import { daemonOf } from "./handler-helpers.ts"
 import { send } from "./handlers-tasks.ts"
@@ -27,7 +28,7 @@ async function gitIn(cwd: string, args: readonly string[]): Promise<string> {
   return stdout
 }
 
-async function resolveBaseRef(cwd: string, task: SerializedTask, override?: string): Promise<string> {
+async function resolveBaseRef(cwd: string, task: TaskRepoView, override?: string): Promise<string> {
   if (override !== undefined) {
     const trimmed = override.trim()
     if (!trimmed) throw new ApiError("--base must be a non-empty git ref", "BAD_REF")
@@ -81,23 +82,39 @@ export async function handleVerify(ctx: VerbContext): Promise<unknown> {
   const daemon = daemonOf(ctx)
   const taskId = ctx.args.require("task-id")
   const { task } = await daemon.request<{ task: SerializedTask }>("task.get", { taskId })
-  if (!task.worktreePath) {
-    throw new ApiError(`task ${taskId} has no worktree yet`, "NO_WORKTREE", {
-      hint: "materialize it first",
-      nextCommandArgs: ["api", "ensure-worktree", "--task-id", taskId],
-    })
+  const repos = taskRepos(task)
+  const prepared = []
+  for (const repo of repos) {
+    if (!repo.worktreePath)
+      throw new ApiError(`task ${taskId} has no worktree for ${repo.name}`, "NO_WORKTREE", {
+        hint: "materialize it first",
+        nextCommandArgs: ["api", "ensure-worktree", "--task-id", taskId],
+      })
+    const remote = linkedWorktree(repo.worktreePath)
+    if (remote)
+      throw new ApiError(
+        `Repository ${repo.name} is on remote machine "${remote.machine}"; run verify with --machine ${remote.machine}`,
+        "REMOTE_WORKTREE_UNSUPPORTED",
+      )
+    const baseRef = await resolveBaseRef(repo.worktreePath, repo, repo.primary ? ctx.args.str("base") : undefined)
+    prepared.push({ repo, baseRef })
   }
-  const remoteLink = linkedWorktree(task.worktreePath)
-  if (remoteLink) {
-    throw new ApiError(
-      `task ${taskId} has its worktree on remote machine "${remoteLink.machine}"; run verify with --machine ${remoteLink.machine}`,
-      "REMOTE_WORKTREE_UNSUPPORTED",
-    )
+  const results = []
+  for (const { repo, baseRef } of prepared) {
+    const result = await verifyRepo(ctx, task, repo, baseRef)
+    if (repos.length === 1) return result
+    results.push({ name: repo.name, repo: repo.repo, ...result })
   }
+  const verdicts = results.map((row) => ("verdict" in row ? row.verdict : undefined))
+  const verdict = verdicts.includes(undefined)
+    ? undefined
+    : (["BLOCK", "WARN", "PASS", "SKIPPED"] as const).find((v) => verdicts.includes(v))
+  return { taskId, ...(verdict ? { verdict } : {}), repos: results }
+}
 
-  const baseRef = await resolveBaseRef(task.worktreePath, task, ctx.args.str("base"))
+async function verifyRepo(ctx: VerbContext, session: SerializedTask, repo: TaskRepoView, baseRef: string) {
+  const task = { ...session, ...repo }
   const writerVendor = task.vendor ?? "unknown"
-  const uncoveredExtraRepos = (task.extraRepos ?? []).map((r) => r.repo)
   const { numstat, stat, diff } = await collectWorktreeDiff(task.worktreePath, baseRef)
   const risk = analyzeDiffRisk(diff, parseNumstat(numstat))
   const riskOnly = ctx.args.bool("risk-only") === true
@@ -116,11 +133,10 @@ export async function handleVerify(ctx: VerbContext): Promise<unknown> {
       baseRef,
       writerVendor,
       risk,
-      ...(uncoveredExtraRepos.length > 0 ? { uncoveredExtraRepos } : {}),
     }
   }
 
-  if (risk.filesChanged === 0 && uncoveredExtraRepos.length === 0) {
+  if (risk.filesChanged === 0) {
     return {
       taskId: task.id,
       branch: task.branch ?? null,
@@ -141,7 +157,7 @@ export async function handleVerify(ctx: VerbContext): Promise<unknown> {
     } satisfies VerifyEvidencePacket
   }
 
-  if (ifRisky && !risk.shouldVerify && uncoveredExtraRepos.length === 0) {
+  if (ifRisky && !risk.shouldVerify) {
     const skipped: VerifyEvidencePacket = {
       taskId: task.id,
       branch: task.branch ?? null,
@@ -232,11 +248,12 @@ export async function handleVerify(ctx: VerbContext): Promise<unknown> {
     liveChecksNeeded,
     elapsedMs: runRes.elapsedMs,
     usage: runRes.usage,
-    ...(uncoveredExtraRepos.length > 0 ? { uncoveredExtraRepos } : {}),
   }
 
   if (repair && packet.verdict === "BLOCK" && topFindings.length > 0) {
-    const repairPrompt = formatRepairPrompt(packet)
+    const repairPrompt = session.extraRepos?.length
+      ? `Repository: ${repo.name} (${repo.worktreePath})\n${formatRepairPrompt(packet)}`
+      : formatRepairPrompt(packet)
     const repairCtx: VerbContext = {
       ...ctx,
       args: new VerbArgs(
