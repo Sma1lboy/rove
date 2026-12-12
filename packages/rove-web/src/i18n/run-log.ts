@@ -17,6 +17,7 @@ export const en = {
     blockedRun: "blocked: {reason}",
     empty: "No runs match.",
     more: "+{count} more",
+    unavailableTab: "Couldn’t open the original session or engine tab for this run.",
   },
 }
 
@@ -39,5 +40,6 @@ export const zh: typeof en = {
     blockedRun: "受阻：{reason}",
     empty: "没有符合条件的运行。",
     more: "另有 {count} 条",
+    unavailableTab: "无法打开这次运行对应的原会话或引擎标签页。",
   },
 }

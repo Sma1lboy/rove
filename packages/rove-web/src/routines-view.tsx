@@ -14,6 +14,7 @@ import { useEngineIcons, useEnginesVersion } from "./engine-icons.ts"
 import { t } from "./i18n/index.ts"
 import { useNarrow } from "./layout.ts"
 import type { AppModel } from "./model.ts"
+import { useOpenRoutineRun } from "./open-routine-run.ts"
 import {
   errorMessage,
   fill,
@@ -142,10 +143,7 @@ export function RoutinesView({ model }: { model: AppModel }) {
   const now = Date.now()
   const when = whenText(auto.when, now)
   const titleOf = (taskId: string) => payload?.tasks.find((task) => task.id === taskId)?.label ?? taskId
-  const openRun = (taskId: string) => {
-    page.set(null)
-    model.select(taskId)
-  }
+  const openRun = useOpenRoutineRun(model, selected?.id, sheet)
 
   const fail = (template: string, name: string, err: unknown) =>
     toast(fill(template, { name, error: errorMessage(err) }), "error")
@@ -283,8 +281,9 @@ export function RoutinesView({ model }: { model: AppModel }) {
         requestDelete()
         return true
       case "Enter": {
-        const taskId = runs[0]?.taskId
-        if (taskId) openRun(taskId)
+        if (e.target instanceof Element && e.target.closest("[data-run-link]")) return false
+        const latest = runs[0]
+        if (latest?.taskId) openRun(latest.taskId, latest.tabId)
         else if (runs.length > 0) setNotice(auto.latestRunNoTask)
         return true
       }
