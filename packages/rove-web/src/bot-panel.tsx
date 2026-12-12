@@ -13,13 +13,13 @@ import { ContextReading } from "./context-view.tsx"
 import { GateAsks } from "./gate-asks.tsx"
 import { doing, headlessLive } from "./headless-live.ts"
 import { t, useLocale } from "./i18n/index.ts"
-import { openConnectors } from "./layout.ts"
+import { openConnectors, openPage } from "./layout.ts"
 import type { AppModel } from "./model.ts"
 import { useReload } from "./pages-kit.ts"
 import { type RoutinesReply, routineNeedsYou } from "./routines-data.ts"
 import { isRoveApiCommand, liveToolBrief } from "./rove-api-brief.ts"
 import { createStore, useStore } from "./store.ts"
-import { toast } from "./ui.ts"
+import { routineFocus, toast } from "./ui.ts"
 import { BotSection } from "./ui/bot-section.tsx"
 import {
   BOT_AVATAR_HERO,
@@ -31,6 +31,7 @@ import {
   BOT_EMPTY,
   BOT_HERO,
   BOT_LINE,
+  BOT_LINE_ROW,
   BOT_LINE_TEXT,
   BOT_NAME,
   BOT_PANEL,
@@ -149,6 +150,10 @@ export function BotPanel({ model, task }: { model: AppModel; task: TaskRow }) {
     if (status === "script_failed") return t("bots.scriptFailed")
     if (status === "dispatch_failed") return t("bots.dispatchFailed")
     return t("bots.unavailable")
+  }
+  const openRoutine = (id: string): void => {
+    routineFocus.set(id)
+    openPage("routines")
   }
   const setRoutine = (id: string, enabled: boolean): void => {
     setFlipped((old) => ({ ...old, [id]: enabled }))
@@ -293,34 +298,51 @@ export function BotPanel({ model, task }: { model: AppModel; task: TaskRow }) {
       />
       <BotSection title={t("bots.next")}>
         {next.length === 0 && <p className={BOT_EMPTY}>{t("bots.nextEmpty")}</p>}
-        {next.map((routine) => (
-          <div key={routine.id} className={BOT_LINE}>
-            <span className={BOT_WHEN}>
-              {!(flipped[routine.id] ?? routine.enabled) ? (
-                t("bots.off")
-              ) : routine.nextRunAt ? (
-                <NextRunTime iso={routine.nextRunAt} />
-              ) : (
-                t("bots.onEvent")
-              )}
-            </span>
-            <span className={BOT_ROW_TEXT}>
-              <span className={BOT_LINE_TEXT} title={routineName(routine)}>
-                {routineName(routine)}
+        {next.map((routine) => {
+          const line = (
+            <>
+              <span className={BOT_WHEN}>
+                {!(flipped[routine.id] ?? routine.enabled) ? (
+                  t("bots.off")
+                ) : routine.nextRunAt ? (
+                  <NextRunTime iso={routine.nextRunAt} />
+                ) : (
+                  t("bots.onEvent")
+                )}
               </span>
-              {routineNeedsYou(routines, routine.id) && (
-                <Swap on={routines?.lastRunStatus?.[routine.id] ?? ""} className="text-meta text-warning">
-                  {lastIssue(routine.id)}
-                </Swap>
+              <span className={BOT_ROW_TEXT}>
+                <span className={BOT_LINE_TEXT} title={routineName(routine)}>
+                  {routineName(routine)}
+                </span>
+                {routineNeedsYou(routines, routine.id) && (
+                  <Swap on={routines?.lastRunStatus?.[routine.id] ?? ""} className="text-meta text-warning">
+                    {lastIssue(routine.id)}
+                  </Swap>
+                )}
+              </span>
+            </>
+          )
+          return (
+            <div key={routine.id} className={BOT_LINE}>
+              {routine.tag === BOT_ROUTINE_TAG ? (
+                line
+              ) : (
+                <Button
+                  variant="row"
+                  className={`${BOT_LINE_ROW} flex-1 active:scale-97 motion-reduce:active:scale-none`}
+                  onClick={() => openRoutine(routine.id)}
+                >
+                  {line}
+                </Button>
               )}
-            </span>
-            <Switch
-              on={flipped[routine.id] ?? routine.enabled}
-              aria-label={routineName(routine)}
-              onClick={() => setRoutine(routine.id, !(flipped[routine.id] ?? routine.enabled))}
-            />
-          </div>
-        ))}
+              <Switch
+                on={flipped[routine.id] ?? routine.enabled}
+                aria-label={routineName(routine)}
+                onClick={() => setRoutine(routine.id, !(flipped[routine.id] ?? routine.enabled))}
+              />
+            </div>
+          )
+        })}
       </BotSection>
       {meter && (
         <BotSection title={t("panel.quota")}>

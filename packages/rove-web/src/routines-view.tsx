@@ -112,15 +112,19 @@ export function RoutinesView({ model }: { model: AppModel }) {
   const setCursor = (index: number) => setCursorId(rows[index]?.id ?? null)
   const needAttention = sections[0]?.rows.length ?? 0
 
+  const [sheet, setSheet] = useState(false)
   const wanted = useStore(routineFocus)
   useEffect(() => {
     if (wanted === null || !reply) return
-    if (reply.automations.some((routine) => routine.id === wanted)) setCursorId(wanted)
+    if (reply.automations.some((routine) => routine.id === wanted)) {
+      setModeFilter("all")
+      setCursorId(wanted)
+      if (phone) setSheet(true)
+    }
     routineFocus.set(null)
-  }, [wanted, reply])
+  }, [wanted, reply, phone])
 
   const selectedRuns = useRoutineRuns(c, selected ? [selected.id] : [], tick)
-  const [sheet, setSheet] = useState(false)
   const runs = selected ? (selectedRuns[selected.id] ?? []) : []
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: the id is the trigger
