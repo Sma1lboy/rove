@@ -16,6 +16,7 @@ import { type TaskRepoView, taskRepos } from "@sma1lboy/rove-daemon/task-tree"
 import { VerbArgs } from "./flags.ts"
 import { daemonOf } from "./handler-helpers.ts"
 import { send } from "./handlers-tasks.ts"
+import { remoteVerify } from "./remote-review.ts"
 import { ApiError, type VerbContext } from "./types.ts"
 import { SEND_VERB } from "./verb-send.ts"
 
@@ -82,6 +83,13 @@ export async function handleVerify(ctx: VerbContext): Promise<unknown> {
   const daemon = daemonOf(ctx)
   const taskId = ctx.args.require("task-id")
   const { task } = await daemon.request<{ task: SerializedTask }>("task.get", { taskId })
+  const forwarded = await remoteVerify(ctx, task)
+  if (forwarded) {
+    const packet = forwarded as unknown as VerifyEvidencePacket
+    if (ctx.args.bool("repair") && packet.verdict === "BLOCK" && packet.topFindings?.length)
+      return requestRepair(ctx, packet, formatRepairPrompt(packet))
+    return forwarded
+  }
   const repos = taskRepos(task)
   const prepared = []
   for (const repo of repos) {
@@ -254,39 +262,43 @@ async function verifyRepo(ctx: VerbContext, session: SerializedTask, repo: TaskR
     const repairPrompt = session.extraRepos?.length
       ? `Repository: ${repo.name} (${repo.worktreePath})\n${formatRepairPrompt(packet)}`
       : formatRepairPrompt(packet)
-    const repairCtx: VerbContext = {
-      ...ctx,
-      args: new VerbArgs(
-        SEND_VERB,
-        new Map([
-          ["task-id", task.id],
-          ["prompt", repairPrompt],
-          ["expect-report", "true"],
-          ["plain", "true"],
-        ]),
-        ctx.caller,
-      ),
-    }
-    try {
-      const sendRes = (await send(repairCtx)) as { deliveryId?: string }
-      packet = {
-        ...packet,
-        repairSent: true,
-        repairDeliveryId: sendRes?.deliveryId ?? null,
-      }
-    } catch (err) {
-      packet = {
-        ...packet,
-        repairSent: false,
-        repairDeliveryId: null,
-        repairError: err instanceof Error ? err.message : String(err),
-      }
-    }
+    packet = await requestRepair(ctx, packet, repairPrompt)
   }
 
   const record = createOutcomeRecord(packet, task.repo)
   appendOutcome(record)
   return { ...packet, outcomeId: record.id }
+}
+
+async function requestRepair(ctx: VerbContext, packet: VerifyEvidencePacket, repairPrompt: string) {
+  const repairCtx: VerbContext = {
+    ...ctx,
+    args: new VerbArgs(
+      SEND_VERB,
+      new Map([
+        ["task-id", packet.taskId],
+        ["prompt", repairPrompt],
+        ["expect-report", "true"],
+        ["plain", "true"],
+      ]),
+      ctx.caller,
+    ),
+  }
+  try {
+    const sendRes = (await send(repairCtx)) as { deliveryId?: string }
+    return {
+      ...packet,
+      repairSent: true,
+      repairDeliveryId: sendRes?.deliveryId ?? null,
+    }
+  } catch (err) {
+    return {
+      ...packet,
+      repairSent: false,
+      repairDeliveryId: null,
+      repairError: err instanceof Error ? err.message : String(err),
+    }
+  }
 }
 
 export async function handleOutcomes(ctx: VerbContext): Promise<unknown> {
