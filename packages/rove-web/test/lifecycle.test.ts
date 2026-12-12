@@ -11,6 +11,7 @@ class Renderer {
   loadAddon() {}
   open() {}
   focus() {}
+  refresh() {}
   dispose() {}
   reset() {}
   write() {}
@@ -321,8 +322,10 @@ test("the page reports what it shows to the daemon, and nothing once hidden", as
 
 function terminals(size = { clientWidth: 600, clientHeight: 400 }) {
   const events = { addEventListener() {}, removeEventListener() {} }
-  install("document", { ...events, fonts: events, activeElement: null })
-  install("window", { matchMedia: () => ({ matches: false, ...events }) })
+  const page = Object.assign(new EventTarget(), { fonts: events, activeElement: null, visibilityState: "visible" })
+  install("document", page)
+  const browser = Object.assign(new EventTarget(), { matchMedia: () => ({ matches: false, ...events }) })
+  install("window", browser)
   const observed: (() => void)[] = []
   install(
     "ResizeObserver",
@@ -361,8 +364,29 @@ function terminals(size = { clientWidth: 600, clientHeight: 400 }) {
     Object.assign(el, { clientWidth: 600, clientHeight: 400 })
     for (const fn of observed) fn()
   }
-  return { mount, resolve, detached, attaches, laidOut }
+  return { mount, resolve, detached, attaches, laidOut, page, browser, calls }
 }
+
+test.each(["focus", "visibilitychange"])("%s restores the PTY size without a local resize or input", async (event) => {
+  const { mount, resolve, page, browser, calls } = terminals()
+  const dispose = mount("A")
+  await resolve(0)
+  const before = calls.length
+  const target = event === "focus" ? browser : page
+  page.visibilityState = "hidden"
+  target.dispatchEvent(new Event(event))
+  expect(calls).toHaveLength(before)
+  page.visibilityState = "visible"
+  target.dispatchEvent(new Event(event))
+  dispose()
+  target.dispatchEvent(new Event(event))
+  expect(
+    calls
+      .slice(before)
+      .filter((call) => call.op === "term.resize")
+      .map((call) => call.args),
+  ).toEqual([{ stream: "task::A", cols: 80, rows: 24 }])
+})
 
 test("a terminal mounted in a box not laid out yet attaches only once the box has a size", async () => {
   const t = terminals({ clientWidth: 0, clientHeight: 0 })
