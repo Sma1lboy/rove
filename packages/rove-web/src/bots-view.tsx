@@ -2,6 +2,7 @@ import { IconDots, IconPlus, IconSearch } from "@tabler/icons-react"
 import { useEffect, useState } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
 import { BotAvatar } from "./bot-avatar.tsx"
+import { BotDecisions } from "./bot-decisions.tsx"
 import { botDetails, botDirectory } from "./bot-directory.ts"
 import { workerErrorBadge } from "./bot-working.tsx"
 import { openNewBot } from "./bots-dialog.tsx"
@@ -123,6 +124,7 @@ export function BotsView({ model }: { model: AppModel }) {
           </div>
         ) : (
           <>
+            {tab === "visible" && <BotDecisions model={model} payload={payload} />}
             <div
               data-align-controls
               className="mt-4 flex flex-wrap items-center justify-between gap-3 border-b-hairline border-line pb-3"
