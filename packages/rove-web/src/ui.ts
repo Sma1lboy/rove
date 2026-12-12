@@ -170,6 +170,9 @@ export interface HandoffSource {
 
 export interface NewSessionStart {
   readonly handoff?: HandoffSource
+  readonly forkOf?: string
+  readonly runAgain?: string
+  readonly loadingRetry?: string
   readonly sky?: SkyScene
   readonly repo?: string
   readonly baseBranch?: string
@@ -182,12 +185,20 @@ export interface NewSessionStart {
   readonly retryOf?: { readonly id: string; readonly label: string }
 }
 
+export function temporarySession(start: NewSessionStart | null) {
+  return !!(start?.handoff || start?.forkOf || start?.runAgain || start?.retryOf || start?.loadingRetry)
+}
+
+export function dismissSessionAction() {
+  if (temporarySession(newSession.get())) newSession.set(null)
+}
+
 const NEW_SESSION_KEY = "rove.web.newSession"
 
 function loadNewSession(): NewSessionStart | null {
   try {
     const raw: unknown = JSON.parse(sessionStorage.getItem(NEW_SESSION_KEY) ?? "null")
-    return raw && typeof raw === "object" ? (raw as NewSessionStart) : null
+    return raw && typeof raw === "object" && !temporarySession(raw as NewSessionStart) ? (raw as NewSessionStart) : null
   } catch {
     return null
   }
@@ -197,10 +208,17 @@ export const newSession = createStore<NewSessionStart | null>(loadNewSession())
 newSession.subscribe(() => {
   try {
     const start = newSession.get()
-    if (!start || start.handoff) return sessionStorage.removeItem(NEW_SESSION_KEY)
+    if (!start || temporarySession(start)) return sessionStorage.removeItem(NEW_SESSION_KEY)
     const { prompt: _prompt, ...kept } = start
     sessionStorage.setItem(NEW_SESSION_KEY, JSON.stringify(kept))
   } catch {}
+})
+
+page.subscribe(() => {
+  if (page.get()) dismissSessionAction()
+})
+settingsAt.subscribe(() => {
+  if (settingsAt.get()) dismissSessionAction()
 })
 
 export function openNewSession(

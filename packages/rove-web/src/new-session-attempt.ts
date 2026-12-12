@@ -1,14 +1,16 @@
-import { useRef, useState } from "react"
+import { useCallback, useRef, useState } from "react"
 import { type BridgeClient, BridgeRequestError } from "./bridge.ts"
 import { t } from "./i18n/index.ts"
 import { startError } from "./new-session-machine.tsx"
+import { type NewSessionStart, newSession } from "./ui.ts"
 
 type Args = Record<string, unknown>
 
-function resumable(client: BridgeClient) {
+function resumable(client: BridgeClient, seed?: NewSessionStart) {
   const opened = new Map<string, string>()
   let uncertain = false
   const request = async <T>(op: string, args: Args = {}): Promise<T> => {
+    if (seed && newSession.get() !== seed) throw new Error(t("dialog.cancel"))
     const { title, prompt, ...target } = args
     const key = JSON.stringify([op, target])
     const taskId = opened.get(key)
@@ -58,16 +60,16 @@ function resumable(client: BridgeClient) {
   return { request, uncertain: () => uncertain }
 }
 
-export function useSessionAttempt(client: BridgeClient) {
-  const [writes] = useState(() => resumable(client))
+export function useSessionAttempt(client: BridgeClient, seed?: NewSessionStart) {
+  const [writes] = useState(() => resumable(client, seed))
   const pending = useRef(false)
   const [busy, setBusy] = useState(false)
   const [error, show] = useState<string | null>(null)
   const [retry, setRetry] = useState<{ at?: Date } | null>(null)
-  const setError = (message: string | null) => {
+  const setError = useCallback((message: string | null) => {
     setRetry(null)
     show(message)
-  }
+  }, [])
   const run = async (start: (at?: Date) => Promise<void>, at?: Date) => {
     if (pending.current || writes.uncertain()) return
     pending.current = true

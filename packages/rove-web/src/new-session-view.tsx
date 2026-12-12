@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from "react"
 import { AttachPicker, AttachmentThumbs, useAttachments, useFileDrop, withRefs } from "./attachments.tsx"
-import { isBot } from "./bots.ts"
 import { t, useLocale } from "./i18n/index.ts"
 import { showLaunch } from "./launches.tsx"
 import { openCompare } from "./layout.ts"
@@ -11,12 +10,13 @@ import { useSessionAttempt } from "./new-session-attempt.ts"
 import { BranchChips } from "./new-session-branch.tsx"
 import { ATTACHMENTS_KEY, WORKTREE_KEY, keepDraft, usePromptDraft } from "./new-session-draft.ts"
 import { EngineChip, ModelChip, useEnginePicks } from "./new-session-engines.tsx"
-import { HandoffComposer, NewSessionFrame } from "./new-session-frame.tsx"
+import { NewSessionFrame, useFallbackRepo } from "./new-session-frame.tsx"
 import { FolderIcon } from "./new-session-icons.tsx"
 import {
   AUTO,
   ComposerNote,
   MachineChip,
+  cloneForSession,
   remoteEmpty,
   remoteProgress,
   spawnInSandbox,
@@ -49,8 +49,9 @@ import { lastReply, requestRemembered } from "./remembered.ts"
 import { retryCommandFrom, seededBases, seededRepos } from "./retry-seed.ts"
 import { offerArchiveOriginal } from "./retry.tsx"
 import { formatStartsAt } from "./schedule-start.ts"
+import { SessionAction } from "./session-action.tsx"
 import { useReturnField } from "./soft-return.ts"
-import { useStore } from "./store.ts"
+
 import { rememberPreferredEngine, useEngineChoice } from "./task-dialogs.tsx"
 import { type NewSessionStart, newSession, startNewTask, startNewUngrouped, toast } from "./ui.ts"
 import * as C from "./ui/composer.ts"
@@ -72,15 +73,9 @@ import { voiceTouch } from "./voice/this-browser.ts"
 
 export { startNewTask, startNewUngrouped }
 
-export function NewSessionView({ model, seed }: { model: AppModel; seed: NewSessionStart }) {
-  if (seed.handoff) return <HandoffComposer model={model} seed={seed} source={seed.handoff} />
-  return <StartComposer model={model} seed={seed} />
-}
-
-function StartComposer({ model, seed }: { model: AppModel; seed: NewSessionStart }) {
+export function StartComposer({ model, seed }: { model: AppModel; seed: NewSessionStart }) {
   useLocale()
-  const selected = useStore(model.selection).taskId
-  const fallback = model.tasks.get()?.tasks.find((task) => task.id === selected && !isBot(task))?.repo
+  const fallback = useFallbackRepo(model)
   const choice = useEngineChoice(model, seed.engine, undefined, seed)
   const lastSaved = lastReply<{ repos: string[] }>(model, "repos.list")?.repos
   const startOf = (list?: readonly string[]) =>
@@ -101,18 +96,25 @@ function StartComposer({ model, seed }: { model: AppModel; seed: NewSessionStart
   const [bases, setBases] = useState<Readonly<Record<string, string>>>(() => seededBases(startOf(lastSaved), seed))
   const [branchName, setBranchName] = useState("")
   const [repoQuery, setRepoQuery] = useState("")
-  const [prompt, setPrompt] = usePromptDraft(seed.prompt)
+  const [prompt, setPrompt] = usePromptDraft(seed.prompt, !seed.retryOf)
   const [pickedModel, setPickedModel] = useState("")
   const [starting, setStarting] = useState(false)
   const slow = useSlowSetup(starting ? "spawn" : null)
-  const { run, request, busy, blocked, error, setError, retry } = useSessionAttempt(model.client)
+  const { run, request, busy, blocked, error, setError, retry } = useSessionAttempt(
+    model.client,
+    seed.retryOf ? seed : undefined,
+  )
   const [progress, setProgress] = useState("")
   const [worktree, setWorktreeState] = useState(() => seed.worktree ?? localStorage.getItem(WORKTREE_KEY) !== "0")
   const setWorktree = (on: boolean): void => {
     localStorage.setItem(WORKTREE_KEY, on ? "1" : "0")
     setWorktreeState(on)
   }
-  const { attachments, attach, remove, ready, clear } = useAttachments(model, setError, ATTACHMENTS_KEY)
+  const { attachments, attach, remove, ready, clear } = useAttachments(
+    model,
+    setError,
+    seed.retryOf ? undefined : ATTACHMENTS_KEY,
+  )
   const area = useRef<HTMLTextAreaElement>(null)
   const grow = useReturnField(useGrow(prompt, area))
   const scroller = useKeyboardScroll(`${prompt.length}:${attachments.length}`)
@@ -172,18 +174,11 @@ function StartComposer({ model, seed }: { model: AppModel; seed: NewSessionStart
   const models = modelChoices(engine, t("newSession.modelDefault"))
   const modelValue = models.some((m) => m.id === pickedModel) ? pickedModel : ""
 
-  const cloneInto = async (url: string): Promise<string> => {
-    setProgress(t("newSession.cloning", { source: url }))
-    const res = await model.client.request<{ path: string }>("repo.clone", { url }, setProgress)
-    setSaved((now) => (now.includes(res.path) ? now : [...now, res.path]))
-    setRepos((now) => (now.includes(res.path) ? now : [...now, res.path]))
-    return res.path
-  }
-
   const finish = (created?: string, compared?: string, at?: Date) => {
     if (!sh.on && !(remote && engineThere) && picks.ids.length <= 1) rememberPreferredEngine(model, engineId)
     if (at) toast(t("newSession.laterSet", { time: formatStartsAt(at) }))
-    keepDraft("")
+    if (seed.retryOf && newSession.get() !== seed) return
+    if (!seed.retryOf) keepDraft("")
     if (!remote) clear()
     newSession.set(null)
     if (compared) openCompare(compared)
@@ -224,7 +219,9 @@ function StartComposer({ model, seed }: { model: AppModel; seed: NewSessionStart
     try {
       const list = [...repos]
       for (const url of sh.on && !at_.sandbox ? toClones : []) {
-        const path = await cloneInto(url)
+        const path = await cloneForSession(model, url, setProgress)
+        setSaved((now) => (now.includes(path) ? now : [...now, path]))
+        setRepos((now) => (now.includes(path) ? now : [...now, path]))
         if (!list.includes(path)) list.push(path)
         setToClones((now) => now.slice(1))
       }
@@ -295,13 +292,6 @@ function StartComposer({ model, seed }: { model: AppModel; seed: NewSessionStart
     onFilePaste: targets?.onPaste,
   })
 
-  const pickMachine = (alias: string): void => {
-    repoTouched.current = true
-    at_.switchTo(alias, primary)
-    setRepoQuery("")
-    setUngrouped(false)
-  }
-
   if (slow) return <PreparingWorktree title={prompt} />
   return (
     <NewSessionFrame seed={seed} scroller={scroller}>
@@ -313,6 +303,7 @@ function StartComposer({ model, seed }: { model: AppModel; seed: NewSessionStart
           void start()
         }}
       >
+        {seed.retryOf && <SessionAction seed={seed} source={seed.retryOf.label} target={engineName} />}
         <div className={C.CARD} {...targets?.drop}>
           {targets?.over && <DropHint label={t("layout.composerDrop")} />}
           {!remote && <AttachmentThumbs attachments={attachments} onRemove={remove} returnFocus={area} />}
@@ -454,7 +445,16 @@ function StartComposer({ model, seed }: { model: AppModel; seed: NewSessionStart
         {advanced && (
           <div ref={keepOptionsVisible} className={C.OPTIONS}>
             {(machines.length > 0 || at_.e2b) && (
-              <MachineChip at={at_} onPick={pickMachine} onSilent={() => openMachines(model)} />
+              <MachineChip
+                at={at_}
+                onPick={(alias) => {
+                  repoTouched.current = true
+                  at_.switchTo(alias, primary)
+                  setRepoQuery("")
+                  setUngrouped(false)
+                }}
+                onSilent={() => openMachines(model)}
+              />
             )}
             <BranchChips
               remote={remote || at_.sandbox}

@@ -58,3 +58,23 @@ test("the global New task opens on No folder; a project's + opens in that projec
   expect(newSession.get()?.ungrouped).toBeUndefined()
   newSession.set(null)
 })
+
+test("leaving an action discards its restore point without replacing the ordinary draft", async () => {
+  const { openNewSessionFrom, newSession, page } = await import("../src/ui.ts")
+  const { keepDraft, promptDraft } = await import("../src/new-session-draft.ts")
+  keepDraft("ordinary draft")
+  for (const start of [
+    { handoff: { taskId: "A", tabId: "tab-2" } },
+    { forkOf: "A" },
+    { runAgain: "A" },
+    { retryOf: { id: "A", label: "A" }, prompt: "brief" },
+  ]) {
+    openNewSessionFrom(start)
+    expect(kept.has("rove.web.newSession")).toBe(false)
+    page.set("sessions")
+    page.set(null)
+    expect(newSession.get()).toBeNull()
+    expect(promptDraft()).toBe("ordinary draft")
+  }
+  keepDraft("")
+})

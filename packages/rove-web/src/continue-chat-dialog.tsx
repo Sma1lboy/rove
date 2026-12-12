@@ -1,48 +1,53 @@
-import { useRef, useState } from "react"
-import { AttachmentThumbs, useAttachments, withRefs } from "./attachments.tsx"
+import { useEffect, useRef, useState } from "react"
+import { useAttachments, withRefs } from "./attachments.tsx"
 import { ChipRow } from "./chip-row.tsx"
 import { primaryModifier } from "./desktop-browser.ts"
-import { DialogActions, DialogShell, useSubmit } from "./dialogs.tsx"
+import { errorText } from "./dialogs.tsx"
 import { t, useLocale } from "./i18n/index.ts"
-import { isTouch } from "./key-hints.ts"
 import { openCompare } from "./layout.ts"
 import type { AppModel } from "./model.ts"
+import { useSessionAttempt } from "./new-session-attempt.ts"
+import { EngineChip, useEnginePicks } from "./new-session-engines.tsx"
+import { ActionCard, NewSessionFrame } from "./new-session-frame.tsx"
 import { partialRoundId } from "./new-session.ts"
+import { CancelAction, SessionAction } from "./session-action.tsx"
+import { useStore } from "./store.ts"
 import { cycleStop } from "./tab-stops.ts"
-import { EnginePicker, useEngineChoice } from "./task-dialogs.tsx"
+import { useEngineChoice } from "./task-dialogs.tsx"
 import { tc } from "./tui-copy.ts"
-import { toast } from "./ui.ts"
-import { FIELD, FIELD_LABEL, TEXTAREA } from "./ui/form.ts"
-import { useGrow } from "./ui/grow.ts"
-import { DIALOG_BODY } from "./ui/overlay.ts"
-import { HINT, INPUT } from "./ui/text.ts"
+import { type NewSessionStart, newSession, toast } from "./ui.ts"
+import { Button } from "./ui/button.tsx"
+import * as C from "./ui/composer.ts"
+import { FIELD_LABEL } from "./ui/form.ts"
+import { useGrow, useKeyboardScroll } from "./ui/grow.ts"
+import { INPUT_FRAME } from "./ui/text.ts"
 
 const ATTEMPTS = ["1", "2", "3", "4", "5"] as const
 
 const FORK_STOPS = ["message", "attempts", "engine", "fork-base"] as const
 
-export function ContinueChatDialog(props: {
-  model: AppModel
-  taskId: string
-}) {
+type SourceProps = { model: AppModel; taskId: string; seed: NewSessionStart }
+
+export function ForkComposer({ model, taskId, seed }: SourceProps) {
   useLocale()
-  const { model, taskId } = props
-  const task = model.tasks.get()?.tasks.find((row) => row.id === taskId)
+  const task = useStore(model.tasks)?.tasks.find((row) => row.id === taskId)
   const choice = useEngineChoice(model)
   const [prompt, setPrompt] = useState("")
-  const area = useRef<HTMLTextAreaElement>(null)
-  const grow = useGrow(prompt, area)
   const [attempts, setAttempts] = useState("1")
   const [baseRef, setBaseRef] = useState(task?.branch ?? "main")
-  const { busy, error, setError, submit } = useSubmit()
-  const { attachments, attach, remove, ready } = useAttachments(model, setError, undefined, taskId)
+  const { busy, error, setError, run } = useSessionAttempt(model.client)
+  const picks = useEnginePicks(choice, false)
+  const uploads = useAttachments(model, setError, undefined, taskId)
+  const { attachments, attach, ready } = uploads
 
+  const scroller = useKeyboardScroll(`${prompt.length}:${attachments.length}`)
   const pick = choice.engine
   const create = () =>
-    submit(async () => {
+    run(async () => {
       if (!task) throw new Error(tc("terminal", "tab.tabGone"))
       if (!prompt.trim()) throw new Error(t("taskops.forkNeedsMessage"))
       const first = withRefs(prompt.trim(), await ready())
+      if (newSession.get() !== seed) return
       const base = baseRef.trim() || task.branch
       let res: { taskIds: string[]; groupId?: string; forkRefused?: string }
       try {
@@ -55,12 +60,15 @@ export function ContinueChatDialog(props: {
           ...(base === task.branch ? { forkFrom: taskId } : {}),
         })
       } catch (err) {
+        if (newSession.get() !== seed) return
         const round = partialRoundId(err)
         if (!round) throw err
         toast(err instanceof Error ? err.message : String(err), "error")
         openCompare(round)
         return
       }
+      if (newSession.get() !== seed) return
+      newSession.set(null)
       if (res.forkRefused) toast(t("taskops.forkLeftBehind", { reason: res.forkRefused }))
       const created = res.taskIds[0]
       if (res.groupId) openCompare(res.groupId)
@@ -68,11 +76,18 @@ export function ContinueChatDialog(props: {
     })
 
   return (
-    <DialogShell title={tc("terminal", "tab.forkTitle")} wide>
+    <NewSessionFrame seed={seed} scroller={scroller}>
       <form
-        className={DIALOG_BODY}
+        className={C.COMPOSER}
+        inert={busy}
         onKeyDown={(e) => {
-          if (e.key === "Tab" && !e.ctrlKey && !e.metaKey && !e.altKey) {
+          if (
+            e.key === "Tab" &&
+            !(e.target as HTMLElement).closest("[role=menu]") &&
+            !e.ctrlKey &&
+            !e.metaKey &&
+            !e.altKey
+          ) {
             e.preventDefault()
             e.stopPropagation()
             cycleStop(e.currentTarget, FORK_STOPS, e.shiftKey ? -1 : 1)
@@ -100,66 +115,152 @@ export function ContinueChatDialog(props: {
           void attach(Array.from(e.dataTransfer.files))
         }}
       >
-        <div className={FIELD}>
-          <span className={`${FIELD_LABEL}`}>{tc("terminal", "tab.engineLabel")}</span>
-          <EnginePicker engines={choice.engines} value={pick} onChange={choice.setEngine} />
+        <SessionAction
+          seed={seed}
+          source={task?.label || task?.title || taskId}
+          target={baseRef || task?.branch || "main"}
+          hint={t("taskops.forkHint")}
+        />
+        <ActionCard
+          prompt={prompt}
+          setPrompt={setPrompt}
+          uploads={uploads}
+          setError={setError}
+          blocked={busy || !task || !prompt.trim()}
+          submitLabel={t("taskops.forkSend")}
+        />
+        <div className="flex flex-wrap items-center gap-2">
+          <EngineChip choice={choice} picks={picks} available={false} missing={undefined} required />
+          <label className="flex min-w-0 flex-1 basis-56 items-center gap-2">
+            <span className={FIELD_LABEL}>{t("taskops.forkBranch")}</span>
+            <input
+              className={`${INPUT_FRAME} min-w-0 flex-1 px-2 py-1.5`}
+              data-field="fork-base"
+              spellCheck={false}
+              value={baseRef}
+              onChange={(e) => setBaseRef(e.target.value)}
+            />
+          </label>
+          <div className="flex flex-wrap items-center gap-2">
+            <span className={FIELD_LABEL}>{tc("quickTask", "attemptsLabel")}</span>
+            <ChipRow
+              label={tc("quickTask", "attemptsLabel")}
+              field="attempts"
+              value={attempts}
+              onChange={setAttempts}
+              choices={ATTEMPTS.map((n) => ({ id: n, label: n }))}
+            />
+          </div>
         </div>
-        <div className={FIELD}>
-          <span className={`${FIELD_LABEL}`}>{tc("quickTask", "attemptsLabel")}</span>
-          <ChipRow
-            label={tc("quickTask", "attemptsLabel")}
-            field="attempts"
-            value={attempts}
-            onChange={setAttempts}
-            choices={ATTEMPTS.map((n) => ({ id: n, label: n }))}
-          />
-        </div>
-        <label className={FIELD}>
-          <span className={`${FIELD_LABEL}`}>{t("taskops.forkBranch")}</span>
-          <input
-            className={INPUT}
-            data-field="fork-base"
-            spellCheck={false}
-            value={baseRef}
-            onChange={(e) => setBaseRef(e.target.value)}
-          />
-        </label>
-        <label className={FIELD}>
-          <span className={FIELD_LABEL}>{t("newChat.prompt")}</span>
-          <textarea
-            ref={grow}
-            className={`${INPUT} ${TEXTAREA}`}
-            data-field="message"
-            // biome-ignore lint/a11y/noAutofocus: the dialog's main field
-            autoFocus
-            rows={4}
-            placeholder={t("newChat.promptPlaceholder")}
-            value={prompt}
-            onChange={(e) => setPrompt(e.target.value)}
-            onPaste={(e) => {
-              const files = Array.from(e.clipboardData.files)
-              if (files.length === 0) return
-              e.preventDefault()
-              void attach(files)
-            }}
-            onKeyDown={(e) => {
-              if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) e.currentTarget.form?.requestSubmit()
-            }}
-          />
-        </label>
-        <AttachmentThumbs attachments={attachments} onRemove={remove} returnFocus={area} />
-        {isTouch() ? (
-          <p className="text-muted">{t("pages.attachHintTouch")}</p>
-        ) : (
-          <p className={`keys-only mx-0 mt-2 mb-0 ${HINT}`}>{tc("quickTask", "legend")}</p>
-        )}
         {error && (
           <p role="alert" className="text-error">
             {error}
           </p>
         )}
-        <DialogActions busy={busy} submitLabel={t("newChat.start")} />
       </form>
-    </DialogShell>
+    </NewSessionFrame>
+  )
+}
+
+interface BriefTask {
+  readonly prompt?: string
+  readonly repo: string
+  readonly engine?: string
+  readonly baseRef?: string
+}
+
+export function RunAgainComposer({ model, taskId, seed }: SourceProps) {
+  useLocale()
+  const task = useStore(model.tasks)?.tasks.find((row) => row.id === taskId)
+  const [brief, setBrief] = useState<BriefTask | null>(null)
+  const { busy, blocked, error, setError, request, run } = useSessionAttempt(model.client, seed)
+  const area = useRef<HTMLTextAreaElement>(null)
+  const grow = useGrow(brief?.prompt ?? "", area)
+  const scroller = useKeyboardScroll(brief?.prompt)
+  useEffect(() => {
+    let active = true
+    void model.client.request<{ task: BriefTask }>("task.get", { taskId }).then(
+      ({ task }) => {
+        if (!active) return
+        setBrief(task)
+        if (!task.prompt) setError(t("menu.retryNoPrompt"))
+      },
+      (err) => {
+        if (active) setError(errorText(err))
+      },
+    )
+    return () => {
+      active = false
+    }
+  }, [model, taskId, setError])
+  const submit = () =>
+    run(async () => {
+      if (!brief?.prompt || !task) return
+      const res = await request<{ taskIds: string[] }>("task.spawn", {
+        repo: brief.repo,
+        prompt: brief.prompt,
+        ...(brief.engine ? { engine: brief.engine } : {}),
+        ...(brief.baseRef ? { baseBranch: brief.baseRef } : {}),
+      })
+      if (newSession.get() !== seed) return
+      newSession.set(null)
+      if (res.taskIds[0]) model.selectWhenListed(res.taskIds[0])
+    })
+  return (
+    <NewSessionFrame seed={seed} scroller={scroller}>
+      <form
+        className={C.COMPOSER}
+        inert={busy}
+        onSubmit={(e) => {
+          e.preventDefault()
+          void submit()
+        }}
+      >
+        <SessionAction
+          seed={seed}
+          source={task?.label || task?.title || taskId}
+          target={
+            [task?.engine?.name ?? brief?.engine, brief?.baseRef].filter(Boolean).join(" · ") || t("taskops.ownFolder")
+          }
+          hint={tc("tasks", "runAgain.hint")}
+        />
+        <div className={C.CARD}>
+          <textarea
+            ref={grow}
+            rows={1}
+            data-field="message"
+            className={C.PROMPT}
+            aria-label={t("newChat.prompt")}
+            readOnly
+            value={brief?.prompt ?? ""}
+            placeholder={error ? "" : tc("tasks", "fieldNotes.loading")}
+          />
+          <div className={C.CARD_ACTIONS}>
+            <CancelAction />
+            <Button type="submit" variant="filled" disabled={!brief?.prompt || !task || busy || blocked}>
+              {tc("tasks", "runAgain.confirm")}
+            </Button>
+          </div>
+        </div>
+        {error && (
+          <p role="alert" className="text-error">
+            {error}
+          </p>
+        )}
+      </form>
+    </NewSessionFrame>
+  )
+}
+
+export function RetryLoading({ seed }: { seed: NewSessionStart }) {
+  return (
+    <NewSessionFrame seed={seed} scroller={null}>
+      <div className={C.COMPOSER}>
+        <div className={C.CARD_ACTIONS}>
+          <output>{tc("tasks", "fieldNotes.loading")}</output>
+          <CancelAction />
+        </div>
+      </div>
+    </NewSessionFrame>
   )
 }

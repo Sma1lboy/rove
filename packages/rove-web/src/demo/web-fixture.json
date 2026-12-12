@@ -4172,6 +4172,7 @@
     "tasks": [
       {
         "id": "T-WAIT",
+        "hasPrompt": true,
         "kind": "task",
         "status": "in_progress",
         "repo": "/work/payments-api",

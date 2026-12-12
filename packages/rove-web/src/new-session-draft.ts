@@ -20,13 +20,14 @@ export const WORKTREE_KEY = "rove.web.newSession.worktree"
 export const newTaskMode = (): "worktree" | "folder" =>
   localStorage.getItem(WORKTREE_KEY) !== "0" ? "worktree" : "folder"
 
-export function usePromptDraft(initial?: string) {
+export function usePromptDraft(initial?: string, remember = true) {
   const [prompt, setPromptState] = useState(() => {
+    if (!remember) return initial ?? ""
     if (initial !== undefined) keepDraft(initial)
     return promptDraft()
   })
   const setPrompt = (text: string): void => {
-    keepDraft(text)
+    if (remember) keepDraft(text)
     setPromptState(text)
   }
   return [prompt, setPrompt] as const
