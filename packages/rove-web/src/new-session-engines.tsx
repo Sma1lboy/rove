@@ -63,21 +63,23 @@ export function EngineChip(props: {
   if (engines.length < 2 && !props.required) return null
   const rows = picks.ids.map((id) => engines.find((e) => e.id === id))
   const names = rows.map((e, i) => e?.name ?? picks.ids[i] ?? "")
-  const iconOnly = rows.length > 0 && rows.every((row) => row?.icon)
+  const hasIcons = rows.length > 0 && rows.every((row) => row?.icon)
   const label = engineChipLabel(names) || t("newSession.engine")
   const marks = rows.map((e, i) => <EngineIcon key={picks.ids[i]} icon={e?.icon} seed={names[i]} />)
   return (
     <ChipPopover
       field="engine"
       yields
-      title={iconOnly ? names.join(" + ") : t("newSession.engine")}
+      title={hasIcons ? names.join(" + ") : t("newSession.engine")}
       label={
         props.required && !choice.engine ? (
           t("newChat.choose")
-        ) : iconOnly ? (
+        ) : hasIcons ? (
           <>
             <span className={ENGINE_MARKS}>{marks}</span>
-            <span className="sr-only">{label}</span>
+            <span data-engine-name className={`${CLIP} group-data-tight/bar:sr-only`}>
+              {label}
+            </span>
           </>
         ) : (
           <TightLabel mark={marks} word={label} />

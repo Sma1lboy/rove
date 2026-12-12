@@ -5,7 +5,15 @@ function fit(bar: HTMLElement | null): void {
   if (!bar || !left) return
   delete bar.dataset.tight
   if (getComputedStyle(bar).flexDirection === "column") return
-  if (left.scrollWidth > left.clientWidth) bar.dataset.tight = ""
+  const end = left.nextElementSibling
+  const name = bar.querySelector<HTMLElement>("[data-engine-name]")
+  if (end && name) bar.dataset.measuring = ""
+  const bounds = end?.getBoundingClientRect()
+  const crowded =
+    bounds && (bounds.top >= left.getBoundingClientRect().bottom || bounds.right > bar.getBoundingClientRect().right)
+  const tight = crowded || left.scrollWidth > left.clientWidth || (name && name.scrollWidth > name.clientWidth)
+  delete bar.dataset.measuring
+  if (tight) bar.dataset.tight = ""
 }
 
 export function useTightBar() {
