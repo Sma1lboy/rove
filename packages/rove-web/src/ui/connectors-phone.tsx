@@ -4,6 +4,7 @@ import { Chevron } from "./chevron.tsx"
 import { cn } from "./cn.ts"
 import { PAIR_SHORT_CODE } from "./pairing.ts"
 import { SHEET_LIST, SHEET_SEP, Sheet, SheetRow } from "./sheet.tsx"
+import { FIELD_EDGE } from "./text.ts"
 
 export function PhoneConnectorSection(props: {
   label?: string
@@ -182,7 +183,7 @@ export function PhoneConnectorInlineEdit(props: {
       <input
         // biome-ignore lint/a11y/noAutofocus: opened by the tap that asked for it
         autoFocus
-        className="w-full min-w-0 rounded-sm border-hairline border-line bg-inset px-2.5 py-2 font-sans text-display text-ink focus:border-line-active focus:outline-none"
+        className={`w-full min-w-0 rounded-sm ${FIELD_EDGE} bg-surface/65 px-2.5 py-2 font-sans text-display text-ink focus:outline-none`}
         placeholder={props.placeholder}
         value={value}
         spellCheck={false}

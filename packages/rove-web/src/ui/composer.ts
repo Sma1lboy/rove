@@ -1,6 +1,6 @@
 import { SQUARE } from "./glass.ts"
 import { GROW as GROWS } from "./grow.ts"
-import { KICKER } from "./text.ts"
+import { COMPOSER_FRAME, KICKER } from "./text.ts"
 
 export const NEW_SESSION =
   "flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto p-4 keyboard:py-1.5 keyboard:[container-type:size] font-mono text-meta leading-[1.5] font-normal not-italic normal-nums"
@@ -9,8 +9,7 @@ export const HERO =
 
 export const COMPOSER = "relative mx-auto flex w-full max-w-[104ch] flex-none flex-col gap-2 keyboard:mt-auto"
 export const NOTE = "order-first narrow:order-last flex flex-none flex-col gap-1"
-export const CARD =
-  "relative flex flex-col gap-2 rounded-md border-hairline border-line bg-surface px-3 py-2.5 keyboard:min-h-0 keyboard:max-h-[100cqh] keyboard:py-2 shadow-popover focus-within:border-line-active"
+export const CARD = `relative flex flex-col gap-2 ${COMPOSER_FRAME} px-3 py-2.5 keyboard:min-h-0 keyboard:max-h-[100cqh] keyboard:py-2`
 export const CARD_ACTIONS = "flex flex-none flex-wrap items-center justify-end gap-1.5"
 export const PROMPT_BOX = "relative flex min-h-0 flex-1 flex-col"
 export const PROMPT = `${GROWS} min-h-[4.5em] keyboard:min-h-[2.5em] keyboard:max-h-full w-full bg-transparent text-ink [border:0] [outline:0]`
