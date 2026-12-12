@@ -127,6 +127,22 @@ export const en = {
     modelNone: "{engine} does not expose a selectable model list here.",
     add: "Add bot",
     name: "Name",
+    role: "Role",
+    appearance: "Appearance",
+    roleHint: "What should this bot help you with?",
+    roleNote: "Saved in SOUL.md. Leave blank to decide together in chat.",
+    reviewLabel: "PR review",
+    briefLabel: "Daily brief",
+    notesLabel: "Notes",
+    reviewRole:
+      "Review my open pull requests. Lead with blockers and failed checks, link to the evidence and suggest a fix. Ask before posting or merging.",
+    briefRole:
+      "When I ask for a brief, summarize what changed across my sessions since the last one. Start with decisions I owe, then blockers and completed work.",
+    notesRole:
+      "Turn my notes into decisions, next steps and open questions. Keep names and dates exact. Flag missing owners or deadlines instead of guessing.",
+    wakeReady:
+      "Read What I am for in SOUL.md. Greet me briefly and suggest a specific first request that fits that role. Do not start work or ask me to choose a role.",
+
     use: "Add",
     thinking: "Putting it together",
     fresh: "New bot",
@@ -266,6 +282,20 @@ export const zh: typeof en = {
     modelNone: "{engine} 暂不支持在这里切换模型。",
     add: "添加 Bot",
     name: "名字",
+    role: "职责",
+    appearance: "外观",
+    roleHint: "你希望这个 Bot 帮你做什么？",
+    roleNote: "职责会写入 SOUL.md。留空可在聊天中一起确定。",
+    reviewLabel: "审阅 PR",
+    briefLabel: "每日简报",
+    notesLabel: "整理笔记",
+    reviewRole: "帮我审阅未合并的 PR。先列阻塞项和失败的检查，附上证据链接和修复建议。发表评论或合并前先问我。",
+    briefRole: "我需要简报时，汇总各会话自上次简报以来的变化。先列出等我决定的事，再列阻塞项和已完成的工作。",
+    notesRole:
+      "把我的笔记整理成已做的决定、下一步和待确认的问题。保留准确的人名和日期，缺少负责人或截止时间时标出来，不要猜。",
+    wakeReady:
+      "先读 SOUL.md 里的 What I am for。简短打个招呼，给我一个符合职责的具体提问示例。不要开始执行，也不用再问我想让你做什么。",
+
     use: "添加",
     thinking: "正在组织回答",
     fresh: "新建 Bot",
