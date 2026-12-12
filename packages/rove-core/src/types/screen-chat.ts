@@ -57,6 +57,7 @@ export interface ScreenMenu {
 export type ScreenMode = "ask" | "acceptEdits" | "plan" | "auto" | "bypass"
 
 export interface ScreenChat {
+  readonly error?: string
   readonly mode?: ScreenMode
   readonly draft?: string
   readonly blocks: readonly ScreenBlock[]

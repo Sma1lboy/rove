@@ -91,6 +91,15 @@ function foldRolloutChunk(chunk: string, prev: CodexParseState, sessionId: strin
         calls.clear()
         completed.clear()
       }
+      if (event.type === "turn_aborted" && event.reason === "interrupted") {
+        writableMessages().push({
+          role: "system",
+          blocks: [{ type: "interrupted" }],
+          timestamp: parsed.timestamp,
+          sessionId,
+        })
+        continue
+      }
       const blocks = completedTools(event)
       if (blocks.length) {
         const id = isObject(event.item) ? event.item.id : undefined

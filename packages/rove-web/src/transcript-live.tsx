@@ -49,7 +49,10 @@ export function useLiveChat(o: {
     o.active && transcript !== null && !headless,
   )
   const live = screen ? screenIsLive(screen) : kind === "running" || kind === "needs-input"
-  const tail = useMemo(() => (screen && live ? liveTail(entries, screen.blocks) : null), [screen, live, entries])
+  const tail = useMemo(
+    () => (screen && live ? liveTail(entries, screen.blocks, task.engine?.protocol === "codex") : null),
+    [screen, live, entries, task.engine?.protocol],
+  )
   const details = useMemo(() => {
     const out = new Map<number, ReactNode>()
     if (!tail || !transcript) return out
@@ -170,6 +173,11 @@ export function useLiveChat(o: {
     from: tail?.from ?? null,
     thread: (
       <>
+        {screen?.error && !entries.at(-1)?.interrupted && (
+          <ChatRow as="output" lead="failed" className={s.CHAT_NOTE}>
+            {screen.error}
+          </ChatRow>
+        )}
         {sendTab && <Outbox model={model} taskId={task.id} tabId={sendTab} entries={entries} />}
         {tail && (
           <ScreenBlocks
