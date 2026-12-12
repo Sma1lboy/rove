@@ -1428,9 +1428,38 @@
         ]
       }
     },
+    "routine.runs": {
+      "$by": "id",
+      "r-b0": {
+        "runs": [
+          {
+            "id": "check-3",
+            "automationId": "r-b0",
+            "runNumber": 3,
+            "status": "dispatch_failed",
+            "trigger": "scheduled",
+            "at": { "$ago_min": 12 },
+            "error": "Session unavailable: engine stopped."
+          },
+          {
+            "id": "check-2",
+            "automationId": "r-b0",
+            "runNumber": 2,
+            "status": "dispatched",
+            "trigger": "scheduled",
+            "at": { "$ago_min": 252 },
+            "response": { "text": "No meetings before lunch.", "at": { "$ago_min": 251 } }
+          }
+        ]
+      },
+      "r-b1": { "runs": [] },
+      "r-b2": { "runs": [] },
+      "r-b3": { "runs": [] }
+    },
     "bots.routines": {
       "$by": "taskId",
       "B-ALFRED": {
+        "lastRunStatus": { "r-b0": "dispatch_failed" },
         "automations": [
           {
             "id": "r-b0",
@@ -1490,6 +1519,7 @@
         ]
       },
       "*": {
+        "lastRunStatus": { "r-b0": "dispatch_failed" },
         "automations": []
       }
     }
