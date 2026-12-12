@@ -7,7 +7,7 @@ import { t } from "./i18n/index.ts"
 import type { AppModel } from "./model.ts"
 import { launchPanel } from "./panel-state.ts"
 import { useStore } from "./store.ts"
-import { dialog } from "./ui.ts"
+import { dialog, page } from "./ui.ts"
 import { BOT_AVATAR_NEW, BOT_DIALOG_BODY, BOT_FIRST, BOT_ROW_SUB } from "./ui/bot.ts"
 import { Button } from "./ui/button.tsx"
 import { DIALOG_BODY } from "./ui/overlay.ts"
@@ -29,6 +29,7 @@ function NewBotDialog({ model }: { model: AppModel }) {
         hello: `${BOT_WAKE}${wake}`,
       })
       void loadBotFace(model, taskId)
+      page.set(null)
       launchPanel(taskId, "bot")
       model.selectWhenListed(taskId)
     })

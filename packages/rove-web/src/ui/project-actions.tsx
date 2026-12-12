@@ -1,6 +1,6 @@
 import { IconFilter2, IconPlus } from "@tabler/icons-react"
 import { t } from "../i18n/index.ts"
-import { openSessions } from "../layout.ts"
+import { openPage, openSessions } from "../layout.ts"
 import { openViewMenu } from "../rail-sort.ts"
 import { BOTS_KEY } from "../rail.ts"
 import { Chevron } from "./chevron.tsx"
@@ -15,24 +15,26 @@ export function GroupActions(props: {
   onNewTask?: (() => void) | undefined
 }) {
   const { repo, label, collapsed } = props
-  const addLabel = t(props.view === `project:${BOTS_KEY}` ? "bots.add" : "rail.newTask")
+  const bots = props.view === `project:${BOTS_KEY}`
+  const open = repo ? () => openSessions(repo) : bots ? () => openPage("bots") : null
+  const addLabel = t(bots ? "bots.add" : "rail.newTask")
   const foldLabel = t(collapsed ? "rail.expandGroup" : "rail.collapseGroup", { name: label })
   return (
     <>
-      {repo && (
-        <button type="button" className={PROJECT_NAME} title={repo} onClick={() => openSessions(repo)}>
+      {open && (
+        <button type="button" className={PROJECT_NAME} title={repo} onClick={open}>
           <span className="truncate">{label}</span>
         </button>
       )}
       <button
         type="button"
-        className={`${PROJECT_TOGGLE} ${repo ? "min-w-6 shrink-0 justify-center" : "-ml-1"}`}
-        aria-label={repo ? foldLabel : undefined}
+        className={`${PROJECT_TOGGLE} ${open ? "min-w-6 shrink-0 justify-center" : "-ml-1"}`}
+        aria-label={open ? foldLabel : undefined}
         aria-expanded={!collapsed}
         title={foldLabel}
         onClick={props.onToggle}
       >
-        {!repo && <span className="truncate">{label}</span>}
+        {!open && <span className="truncate">{label}</span>}
         <Chevron right={collapsed} className={projectChevron(collapsed)} />
       </button>
       <span className={PROJECT_TOOLS}>
