@@ -17,3 +17,12 @@ test.each(["中", "🧋", "e\u0301", "👩‍💻"])("excess selection never cut
   expect(draft.slice(start)).toBe(`${cluster}tail`)
   expect(fileBudget(draft.slice(0, start))).toBe(1)
 })
+
+test("the byte limit counts CRLF on disk while the textarea selects from LF offsets", () => {
+  const full = `${"a".repeat(BOT_FILE_LIMIT - 200)}${"\r\n".repeat(100)}`
+  const draft = `${full}蓝莓派`
+  expect(fileBudget(draft)).toBe(-9)
+  expect(draft.replaceAll("\r\n", "\n").slice(excessStart(draft))).toBe("蓝莓派")
+  const split = `${"x".repeat(BOT_FILE_LIMIT - 1)}\r\nlast`
+  expect(split.replaceAll("\r\n", "\n").slice(excessStart(split))).toBe("\nlast")
+})

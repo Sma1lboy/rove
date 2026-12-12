@@ -17,7 +17,8 @@ export function useFileBudget(draft: string | null) {
 export function excessStart(value: string) {
   const { read } = encoder.encodeInto(value, new Uint8Array(BOT_FILE_LIMIT))
   const last = new Intl.Segmenter().segment(value).containing(read - 1)
-  return last && last.index + last.segment.length > read ? last.index : read
+  const end = last && last.index + last.segment.length > read ? last.index : read
+  return value.slice(0, end).replaceAll("\r\n", "\n").length
 }
 
 export const overLimitMessage = (remaining: number) =>
@@ -26,7 +27,8 @@ export const overLimitMessage = (remaining: number) =>
 export function FileSizeHint({
   remaining,
   field,
-}: { remaining: number; field: RefObject<HTMLTextAreaElement | null> }) {
+  draft,
+}: { draft: string; remaining: number; field: RefObject<HTMLTextAreaElement | null> }) {
   if (remaining > BOT_FILE_LIMIT / 10) return null
   if (remaining >= 0)
     return (
@@ -37,7 +39,7 @@ export function FileSizeHint({
   const select = () => {
     const el = field.current
     if (!el) return
-    const start = excessStart(el.value)
+    const start = excessStart(draft)
     el.focus()
     el.setSelectionRange(start, el.value.length)
     el.scrollTop = el.scrollHeight

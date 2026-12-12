@@ -173,7 +173,7 @@ export function BotFile(props: { model: AppModel; taskId: string; name: string; 
               </>
             )}
           </Fold>
-          <FileSizeHint remaining={remaining} field={field} />
+          <FileSizeHint remaining={remaining} field={field} draft={draft} />
           <div className={BOT_FILE_ACTIONS}>
             <Button disabled={busy} onClick={() => setDraft(null)}>
               {t("dialog.cancel")}
