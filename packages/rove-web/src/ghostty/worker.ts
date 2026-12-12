@@ -157,6 +157,7 @@ async function handleMessage(msg: MainToWorker): Promise<void> {
       post({ type: "input", data: copy, source }, [copy])
     })
     terminal.on("clipboardWrite", (request) => post({ type: "clipboardWrite", request }))
+    renderer.onSurfaceChange((surfaceIndex) => post({ type: "surfaceChange", surfaceIndex }))
     post({ type: "ready", backend: renderer.backend, surfaceIndex: renderer.surfaceIndex })
     return
   }
