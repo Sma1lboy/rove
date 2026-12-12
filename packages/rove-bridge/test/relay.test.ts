@@ -4,11 +4,13 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { RelayAgent } from "@hsinsekai-nanami/agent"
 import { RelayTunnelClient } from "@hsinsekai-nanami/client"
-import { claimRelay, relayIngressDeps } from "../src/relay.ts"
+import { AccessDenied } from "../src/cf-access.ts"
+import { createPairingGate } from "../src/pairing-gate.ts"
+import { claimRelay, holderClient, relayHolderPort, relayIngressDeps } from "../src/relay.ts"
 import type { BridgeDeps } from "../src/server.ts"
 import type { SignIn } from "../src/sign-in.ts"
 import { startRelay } from "./relay-fixture.ts"
-import { TOKEN, start, stopServers, upgradeStatus } from "./server-harness.ts"
+import { AUTH, TOKEN, connect, start, stopServers, upgradeStatus } from "./server-harness.ts"
 
 const CODE = "c".repeat(43)
 const cleanup: Array<() => void> = []
@@ -98,4 +100,55 @@ test("a claim left by a crashed bridge is taken over when its pid now belongs to
   const dir = mkdtempSync(join(tmpdir(), "rove-relay-claim-"))
   writeFileSync(join(dir, "relay-agent.pid"), `${process.ppid}\nMon Jan  1 00:00:00 2024`)
   expect(claimRelay(dir, process.pid)).toBe(true)
+})
+
+describe("two rove --web on one computer", () => {
+  const denyAll = {
+    verify: async () => {
+      throw new AccessDenied("missing Cf-Access-Jwt-Assertion header")
+    },
+  }
+
+  test("a relayed phone is not asked for a Cloudflare Access token: Access guards cloudflared, not the relay", async () => {
+    const ingress = start(relayIngressDeps({ token: TOKEN, access: denyAll } as unknown as BridgeDeps))
+    expect(await upgradeStatus(`${ingress.url}ws?token=${TOKEN}`)).toBe(101)
+  })
+
+  test("the one without the relay pairs through the one holding it, and the approval shows on both", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "rove-relay-holder-"))
+    const devicesPath = join(dir, "devices.json")
+    const gate = createPairingGate({
+      devicesPath,
+      pairWithinMs: 60_000,
+      newDeviceName: () => "phone-new",
+      interactive: false,
+      log: () => {},
+    })
+    const minted = {
+      link: "rove://pair",
+      device: "phone-1",
+      server: "https://relay.test",
+      code: "ABCD2345",
+      expiresAt: "",
+    }
+    const holder = start(relayIngressDeps({ access: denyAll, pairingGate: gate, pairPhone: () => minted } as never))
+    writeFileSync(join(dir, "relay-ingress"), `${process.ppid}\n${new URL(holder.url).port}`)
+    const other = start({
+      pairPhone: () => {
+        throw new Error("only the relay holder can pair")
+      },
+      relayHolder: () => {
+        const port = relayHolderPort(dir)
+        return port === null ? null : holderClient(port, TOKEN)
+      },
+    })
+    const page = await connect(other.url, AUTH)
+
+    expect((await page.call("phone.pair")).result).toEqual(minted)
+    gate.claim("0123456789abcdef0123456789abcdef", { name: "studio" })
+    const { pending } = (await page.call("pairing.pending")).result as { pending: { id: string }[] }
+    expect(pending.length).toBe(1)
+    expect((await page.call("pairing.decide", { id: pending[0]?.id, allow: true })).result).toEqual({ decided: true })
+    expect(gate.list()).toEqual([])
+  })
 })

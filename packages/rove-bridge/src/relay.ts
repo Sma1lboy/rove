@@ -12,7 +12,7 @@ import {
   revokeDevice,
 } from "./auth.ts"
 import type { CredentialSockets } from "./credential-sockets.ts"
-import { roveAppOf } from "./protocol.ts"
+import { BridgeError, roveAppOf } from "./protocol.ts"
 import { type BridgeDeps, startBridgeServer } from "./server.ts"
 import { loginDeviceName } from "./web-login.ts"
 
@@ -26,12 +26,87 @@ export function startRelay(
   const ingress = startBridgeServer(relayIngressDeps(deps), { hostname: "127.0.0.1", port: 0 })
   const agent = new RelayAgent({ serverUrl: server, code, localPort: ingress.port ?? 0, deviceName: osHostname() })
   agent.start()
+  writeFileSync(join(bridgeDir, INGRESS_FILE), `${process.pid}\n${ingress.port}`, { mode: 0o600 })
   return { code, server }
 }
 
+const INGRESS_FILE = "relay-ingress"
+
+export function relayHolderPort(bridgeDir: string): number | null {
+  const path = join(bridgeDir, INGRESS_FILE)
+  const [pid = 0, port = 0] = existsSync(path) ? readFileSync(path, "utf8").split("\n").map(Number) : []
+  return pid > 0 && pid !== process.pid && port > 0 && alive(pid) ? port : null
+}
+
+export function holderClient(
+  port: number,
+  token: string,
+): (op: string, args: Readonly<Record<string, unknown>>) => Promise<unknown> {
+  let ws: WebSocket | null = null
+  let ready: Promise<WebSocket> | null = null
+  let nextId = 0
+  const waiting = new Map<number, PromiseWithResolvers<unknown>>()
+  const open = (): Promise<WebSocket> => {
+    if (ready) return ready
+    const sock = new WebSocket(`ws://127.0.0.1:${port}/?token=${encodeURIComponent(token)}`)
+    ws = sock
+    const opened = Promise.withResolvers<WebSocket>()
+    sock.onopen = () => opened.resolve(sock)
+    sock.onmessage = (ev) => {
+      const frame = JSON.parse(String(ev.data)) as {
+        id?: number
+        ok?: boolean
+        result?: unknown
+        error?: { code: string; message: string }
+      }
+      const wait = frame.id === undefined ? undefined : waiting.get(frame.id)
+      if (!wait || frame.id === undefined) return
+      waiting.delete(frame.id)
+      if (frame.ok) wait.resolve(frame.result)
+      else wait.reject(new BridgeError(frame.error?.code ?? "INTERNAL", frame.error?.message ?? "relay holder failed"))
+    }
+    sock.onclose = () => {
+      if (ws === sock) [ws, ready] = [null, null]
+      const lost = new BridgeError("RELAY_HELD", `the rove --web holding the relay (127.0.0.1:${port}) did not answer`)
+      opened.reject(lost)
+      for (const wait of waiting.values()) wait.reject(lost)
+      waiting.clear()
+    }
+    ready = opened.promise
+    return ready
+  }
+  return async (op, args) => {
+    const sock = await open()
+    const id = ++nextId
+    const wait = Promise.withResolvers<unknown>()
+    waiting.set(id, wait)
+    sock.send(JSON.stringify({ id, op, args }))
+    const timer = setTimeout(() => {
+      waiting.delete(id)
+      wait.reject(new BridgeError("RELAY_HELD", `the rove --web holding the relay (127.0.0.1:${port}) timed out`))
+    }, 10_000)
+    return wait.promise.finally(() => clearTimeout(timer))
+  }
+}
+
+export function relayHolder(
+  bridgeDir: string,
+  token: string,
+  holdsItself: () => boolean,
+): () => ReturnType<typeof holderClient> | null {
+  let held: { port: number; ask: ReturnType<typeof holderClient> } | null = null
+  return () => {
+    const port = holdsItself() ? null : relayHolderPort(bridgeDir)
+    if (port === null) return null
+    if (held?.port !== port) held = { port, ask: holderClient(port, token) }
+    return held.ask
+  }
+}
+
 export function relayIngressDeps(deps: BridgeDeps): BridgeDeps {
+  const { access: _cloudflaredOnly, ...rest } = deps
   return {
-    ...deps,
+    ...rest,
     tokenInQuery: true,
     ...(deps.signIn ? { signIn: { ...deps.signIn, opens: () => false } } : {}),
   }
@@ -58,6 +133,15 @@ export function claimRelay(bridgeDir: string, pid = process.pid, born: (pid: num
   }
   writeFileSync(lock, `${pid}\n${born(pid)}`, { mode: 0o600 })
   return true
+}
+
+export function relayHeld(bridgeDir: string): BridgeError {
+  const lock = join(bridgeDir, "relay-agent.pid")
+  const pid = existsSync(lock) ? readFileSync(lock, "utf8").split("\n")[0] : "?"
+  return new BridgeError(
+    "RELAY_HELD",
+    `another rove --web on this computer (pid ${pid}) holds the relay but has not started it: restart that one`,
+  )
 }
 
 function alive(pid: number): boolean {

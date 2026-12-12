@@ -51,6 +51,8 @@ import {
   claimRelay,
   pairedPhones,
   phoneDeviceName,
+  relayHeld,
+  relayHolder,
   saveRelayServer,
   startRelay,
 } from "./relay.ts"
@@ -398,11 +400,11 @@ export async function runBridge(argv: readonly string[], opts: RunBridgeOptions)
     pairingGate,
     relayPeer: async () => (relay ? whereIs(relay) : {}),
     ...(opts.web ? { relayOrigin: () => relay?.server ?? DEFAULT_RELAY_SERVER } : {}),
+    relayHolder: relayHolder(bridgeDir, sharedToken, () => !opts.web || relay !== null),
     pairPhone: () => {
       if (!opts.web) throw new BridgeError("UNSUPPORTED", "phone pairing is for the browser client: run `rove --web`")
       if (!relay) {
-        if (!claimRelay(bridgeDir))
-          throw new BridgeError("RELAY_HELD", "another rove --web on this computer holds the relay: pair from that one")
+        if (!claimRelay(bridgeDir)) throw relayHeld(bridgeDir)
         relay = startRelay(deps, DEFAULT_RELAY_SERVER, bridgeDir, false)
         saveRelayServer(join(bridgeDir, "config.json"), DEFAULT_RELAY_SERVER)
       }
