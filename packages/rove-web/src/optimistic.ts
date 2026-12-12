@@ -7,6 +7,8 @@ const patch =
   (id: string, change: Partial<TaskRow>): TasksEdit =>
   (payload) => ({ ...payload, tasks: payload.tasks.map((task) => (task.id === id ? { ...task, ...change } : task)) })
 
+export const provisioned = (id: string): TasksEdit => patch(id, { noWorktree: undefined })
+
 const renameEdit =
   (id: string, title: string): TasksEdit =>
   (payload) => ({

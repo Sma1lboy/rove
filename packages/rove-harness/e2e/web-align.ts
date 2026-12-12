@@ -37,6 +37,7 @@ const SCENES: readonly Scene[] = [
   { name: "panel-diff", steps: ["Alfred", "Diff"], phone: null },
   { name: "panel-browser", steps: ["Alfred", "Browser"], phone: null },
   { name: "engine-menu", steps: ["Alfred", "Claude · Engine default"], phone: null },
+  { name: "session-setup", steps: ["Prepare payment retries"] },
   { name: "session-terminal", steps: ["Add pagination to invoices"] },
   {
     name: "session-chat",
@@ -153,6 +154,7 @@ async function run({ size, scheme, scene }: (typeof jobs)[number]): Promise<void
     await page.getByText("payments-api").first().waitFor()
     try {
       for (const step of steps) await click(page, step)
+      if (scene.name === "session-setup") await page.getByText("Preparing the worktree…").waitFor({ timeout: STEP_MS })
     } catch {
       unreached.push(id)
       return

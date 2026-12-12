@@ -61,6 +61,7 @@ export function resolveRepoInitTimeoutSeconds(raw?: string | number | null): num
 
 function boundedInitGroup(script: string, timeoutSeconds: number): string {
   const seconds = String(timeoutSeconds)
+  const progress = "Setting up the repository. The agent will start when setup finishes."
   const timeoutBanner = "\\n  ⚠ Repo init script timed out after %ss and was killed; continuing to the engine.\\n\\n"
   const failBanner = "\\n  ⚠ Repo init script failed (code %s); continuing to the engine.\\n\\n"
   return [
@@ -76,7 +77,12 @@ function boundedInitGroup(script: string, timeoutSeconds: number): string {
     "exit $__rove_init_ec",
     ") </dev/null &",
     "__rove_init_pid=$!",
-    `( sleep ${seconds}; : > "$__rove_init_to"; kill -TERM "$__rove_init_pid" 2>/dev/null; sleep 2; kill -KILL "$__rove_init_pid" 2>/dev/null ) &`,
+    "(",
+    "if sleep 0.35 2>/dev/null; then",
+    `printf '\\n  ${progress}\\n'`,
+    `sleep ${timeoutSeconds - 0.35}`,
+    `else sleep ${seconds}; fi`,
+    `: > "$__rove_init_to"; kill -TERM "$__rove_init_pid" 2>/dev/null; sleep 2; kill -KILL "$__rove_init_pid" 2>/dev/null ) &`,
     "__rove_init_wd=$!",
     `wait "$__rove_init_pid" 2>/dev/null; __rove_init_rc=$?`,
     `kill "$__rove_init_wd" 2>/dev/null; wait "$__rove_init_wd" 2>/dev/null`,
@@ -121,7 +127,11 @@ export function engineLaunchLine(engineCommand: string, init?: EngineInitLaunch)
       `rm -f ${lock} 2>/dev/null`,
       "else",
       "__rove_init_w=0",
-      `while [ -f ${lock} ] && [ "$__rove_init_w" -lt ${waitSeconds} ]; do sleep 1; __rove_init_w=$((__rove_init_w+1)); done`,
+      `while [ -f ${lock} ] && [ "$__rove_init_w" -lt ${waitSeconds} ]; do`,
+      "sleep 1",
+      `[ "$__rove_init_w" -eq 0 ] && [ -f ${lock} ] && printf '  Waiting for repository setup before starting the agent.\\n'`,
+      "__rove_init_w=$((__rove_init_w+1))",
+      "done",
       `rm -f ${lock} 2>/dev/null`,
       "fi",
       "fi",

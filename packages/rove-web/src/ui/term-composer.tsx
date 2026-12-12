@@ -11,6 +11,7 @@ import {
   useRef,
   useState,
 } from "react"
+import { useReturnField } from "../soft-return.ts"
 import type { DictationFace } from "../voice/dictation-button.tsx"
 import { ChatBar } from "./chat-composer.tsx"
 import { cardKey } from "./composer.ts"
@@ -277,7 +278,7 @@ export function TermComposerBar(props: {
   menu?: ReactNode
   queue?: ReactNode
 }) {
-  const grow = useGrow(props.value, props.fieldRef)
+  const grow = useReturnField(useGrow(props.value, props.fieldRef))
   return (
     <form
       className={props.inPackage ? BAR_ALWAYS : BAR}
