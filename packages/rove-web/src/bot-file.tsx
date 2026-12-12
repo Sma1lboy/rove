@@ -146,10 +146,10 @@ export function BotFile(props: { model: AppModel; taskId: string; name: string; 
           <textarea
             className={BOT_FILE_EDIT}
             aria-label={name}
-            value={draft}
+            value={editorText(draft)}
             disabled={busy}
             ref={field}
-            onChange={(e) => setDraft(e.target.value)}
+            onChange={(e) => setDraft(fileEdit(draft, e.target.value, e.target.selectionStart, base))}
             onKeyDown={(e) => {
               if (e.key === "Escape") setDraft(null)
               if (conflict === null && e.key === "Enter" && (e.metaKey || e.ctrlKey)) void save()
@@ -182,6 +182,44 @@ export function BotFile(props: { model: AppModel; taskId: string; name: string; 
       )}
     </div>
   )
+}
+
+const editorText = (raw: string) => raw.replace(/\r\n?/g, "\n")
+
+export function fileEdit(previous: string, next: string, caret: number, base: string) {
+  if (!previous.includes("\r") && !base.includes("\r")) return next
+  const breaks = previous.match(/\r\n?|\n/g) ?? []
+  const fallback = breaks[0] ?? base.match(/\r\n?|\n/)?.[0] ?? "\n"
+  if (breaks.every((separator) => separator === fallback)) return next.replaceAll("\n", fallback)
+  const before = editorText(previous)
+  if (before === next) return previous
+  let oldEnd = before.length
+  let newEnd = next.length
+  while (newEnd > caret && oldEnd && before[oldEnd - 1] === next[newEnd - 1]) {
+    oldEnd--
+    newEnd--
+  }
+  let start = 0
+  while (start < oldEnd && start < newEnd && before[start] === next[start]) start++
+  const line = (text: string, end: number) => text.slice(0, end).split("\n").length - 1
+  const first = line(before, start)
+  const removed = line(before, oldEnd) - first
+  const inserted = line(next, newEnd) - first
+  const local = breaks[first] ?? breaks[first - 1] ?? fallback
+  let i = 0
+  let lastCR = -2
+  return next.replaceAll("\n", (_, offset: number) => {
+    const index = i++
+    const separator =
+      index < first + Math.min(removed, inserted)
+        ? breaks[index]
+        : index < first + inserted
+          ? local
+          : breaks[index + removed - inserted]
+    if (separator === "\r") lastCR = offset
+    if (separator === "\n" && lastCR === offset - 1) return "\r\n"
+    return separator
+  })
 }
 
 function FilePreview({ name, text }: { name: string; text: string }) {
