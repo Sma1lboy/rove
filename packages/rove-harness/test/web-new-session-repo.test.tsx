@@ -183,7 +183,6 @@ describe("NewSessionView multi-repo picker", () => {
 
     expect(repoChip().textContent).toBe("finda-app +1")
     expect(ghRow.getAttribute("aria-current")).toBe("true")
-    await click(buttonByText("Advanced"))
     expect(buttonByText("Worktree").disabled).toBe(true)
 
     const form = container.querySelector("form")
@@ -312,7 +311,12 @@ describe("New session recovery", () => {
     await act(async () =>
       root?.render(<NewSessionView model={model} seed={{ repo: "/w/finda-app", prompt: "First" }} />),
     )
-    expect(container.querySelector('[data-field="branch"]')).toBeNull()
+    const branch = () => container.querySelector('[data-field="branch"]')
+    expect(branch()).not.toBeNull()
+    await click(buttonByText("Worktree"))
+    expect(branch()).toBeNull()
+    await click(buttonByText("Worktree"))
+    expect(branch()).not.toBeNull()
     await submitTwice()
     const area = container.querySelector("textarea")
     await act(async () => {

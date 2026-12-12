@@ -19,7 +19,7 @@ export const OPTIONS =
 export const BAR = "group/bar flex items-center gap-1.5 narrow:order-first narrow:flex-wrap"
 export const TIGHT_WORD = "wide:group-data-tight/bar:sr-only"
 export const TIGHT_MARK = "hidden wide:group-data-tight/bar:contents narrow:contents"
-export const BAR_GROUP = "flex min-w-0 items-center gap-1.5 narrow:flex-1"
+export const BAR_GROUP = "flex min-w-0 items-center gap-1.5 narrow:flex-1 narrow:has-[button[aria-pressed]]:basis-full"
 export const BAR_GROUP_END = "group/end ml-auto flex min-w-0 flex-none items-center gap-1.5 narrow:max-w-[68%]"
 export const GROW = "flex-1"
 export const cardIcon = (on = false): string =>
