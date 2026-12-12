@@ -3,6 +3,7 @@ import type { ContentBlock } from "@sma1lboy/rove-core/types/content.ts"
 import type { EngineHistory, EngineUsageSnapshot, Message } from "@sma1lboy/rove-core/types/engine.ts"
 import { isJsonlLineWithinBound } from "../file-bounds"
 import { createAppendParseCache, sortByTimestamp } from "../history-cache"
+import { completedTools } from "./completed"
 import { codexImage, normalizeCodexContent } from "./normalize"
 import { isSyntheticCodexUserRow } from "./synthetic"
 import { codexUsageToSnapshot } from "./usage"
@@ -72,6 +73,14 @@ function foldRolloutChunk(chunk: string, prev: CodexParseState, sessionId: strin
         sessionId,
       })
       continue
+    }
+
+    if (parsed.type === "event_msg" && typeof parsed.timestamp === "string") {
+      const blocks = completedTools(parsed.payload)
+      if (blocks.length) {
+        writableMessages().push({ role: "assistant", blocks, timestamp: parsed.timestamp, sessionId })
+        continue
+      }
     }
 
     const usageFields = codexUsageFields(parsed)
