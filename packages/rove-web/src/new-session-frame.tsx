@@ -48,7 +48,7 @@ export function HandoffComposer({
   const { taskId, tabId } = source
   const task = useStore(model.tasks)?.tasks.find((row) => row.id === taskId)
   const tab = useStore(model.tabs)[taskId]?.find((row) => row.id === tabId)
-  const [replace] = useState(task?.tabStatus?.[tabId]?.reason === "dead")
+  const replace = task?.tabStatus?.[tabId]?.reason === "dead" || tab?.status?.reason === "dead"
   const { engines } = useEngineChoice(model)
   const [target, setTarget] = useState("")
   const [modelId, setModelId] = useState("")
@@ -102,7 +102,7 @@ export function HandoffComposer({
         kind: "handoff",
         engine: target,
         prompt: first,
-        ...(modelId ? { model: modelId } : {}),
+        ...(!replace && modelId ? { model: modelId } : {}),
         ...(replace ? { replaceTab: tabId } : {}),
       })
       if (newSession.get() === seed) newSession.set(null)

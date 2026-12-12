@@ -172,7 +172,7 @@ async function run({ size, scheme, scene }: (typeof jobs)[number]): Promise<void
         const draft = page.locator("form textarea[data-field=message]")
         await draft.waitFor({ timeout: STEP_MS })
         await page.locator("form [data-field=engine]").click({ timeout: STEP_MS })
-        await click(page, "Codex")
+        await page.getByRole("menuitemradio", { name: "Codex", exact: true }).click({ timeout: STEP_MS })
         await page.getByRole("button", { name: "Send to Codex" }).waitFor({ timeout: STEP_MS })
       }
       if (scene.name === "new-advanced") {

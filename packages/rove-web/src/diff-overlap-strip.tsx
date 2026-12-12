@@ -70,10 +70,10 @@ export function DiffOverlap({
         </span>
         {!stale && paged && (
           <Button
-            variant="row"
+            variant="icon"
             title={next}
             aria-label={next}
-            className="flex shrink-0 items-center gap-1 rounded-sm px-1.5 py-1 tabular-nums hover:bg-hover hover:text-ink"
+            className="flex w-auto items-center gap-1 px-1.5 tabular-nums text-muted"
             onClick={() => {
               setResult(null)
               setOffset(offset + PAGE >= others.length ? 0 : offset + PAGE)
