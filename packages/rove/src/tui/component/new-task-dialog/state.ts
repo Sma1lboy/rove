@@ -1,4 +1,5 @@
 import { matchPathGlob } from "@/lib/path-glob"
+import { repoMatchRank } from "@sma1lboy/rove-core/lib/repo-match.ts"
 import type { VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
 import type { AdoptableWorktree } from "@sma1lboy/rove-core/types/worktree.ts"
 import { DEFAULT_BASE_REF } from "@sma1lboy/rove-core/worktree/git-snapshot.ts"
@@ -191,7 +192,7 @@ export function splitRepoRow(path: string): { base: string; dir: string } {
 export function filterRepos(all: readonly string[], query: string): readonly string[] {
   const q = query.trim().toLowerCase()
   if (!q) return all
-  return all.filter((p) => p.toLowerCase().includes(q))
+  return all.filter((p) => p.toLowerCase().includes(q)).sort((a, b) => repoMatchRank(a, q) - repoMatchRank(b, q))
 }
 
 export { filterBranches } from "@sma1lboy/rove-core/lib/branch-match.ts"
