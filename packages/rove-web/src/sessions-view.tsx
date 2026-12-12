@@ -134,13 +134,10 @@ function WorkspaceSessions({ scope, model }: { scope: string; model: AppModel })
   })
 
   const now = Date.now()
+  const layout = picked ? `${PAGE} flex flex-col overflow-y-auto` : PAGE_SCROLL
   return (
     // biome-ignore lint/a11y/noNoninteractiveTabindex: the page takes the TUI page keys while focused
-    <div
-      className={`group/pane ${picked ? `${PAGE} flex flex-col overflow-y-auto` : PAGE_SCROLL}`}
-      tabIndex={0}
-      ref={root}
-    >
+    <div className={`group/pane ${layout}`} tabIndex={0} ref={root}>
       <div className={PG_TOP}>
         <h1 className={PAGE_TITLE}>{t("sessions.title")}</h1>
         <span className={`mono touch:empty:hidden! text-muted ${pgHintClass(true)}`}>
