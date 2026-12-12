@@ -27,7 +27,7 @@ export const RT_RUN = "min-w-0 text-meta leading-[inherit] text-ink"
 const RUN_LINE = "flex w-full min-w-0 items-center gap-2.5 py-0.5 text-inherit"
 export const RT_RUN_COUNT = "ml-1.5 text-subtle"
 export const RT_RUN_LINE = RUN_LINE
-export const RT_RUN_OPEN = `${RUN_LINE} cursor-pointer border-none bg-transparent p-0 text-left font-[inherit] hover:underline`
+export const RT_RUN_OPEN = `${RUN_LINE} cursor-pointer border-none bg-transparent p-0 text-left font-[inherit] hover:underline transition-transform duration-150 active:scale-99 motion-reduce:active:scale-none motion-reduce:transition-none`
 export const RT_GROW = "min-w-0 flex-1 truncate"
 export const RT_RUN_ERROR =
   "pl-[calc(11px+10px)] text-subtle [&_summary]:cursor-pointer [&_summary]:list-none [&_summary]:truncate [&_summary::-webkit-details-marker]:hidden [&[open]_summary]:whitespace-normal [&_pre]:mx-0 [&_pre]:mt-1 [&_pre]:mb-1.5 [&_pre]:max-h-[16lh] [&_pre]:overflow-auto [&_pre]:rounded-sm [&_pre]:bg-inset [&_pre]:px-2 [&_pre]:py-1.5 [&_pre]:whitespace-pre-wrap [&_pre]:wrap-anywhere [&_pre]:text-muted"
