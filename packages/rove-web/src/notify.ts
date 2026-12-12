@@ -9,12 +9,10 @@ import {
 } from "@sma1lboy/rove-core/lib/notify-state.ts"
 import { useEffect, useRef } from "react"
 import type { TabRow, TaskRow } from "rove-bridge/protocol"
-import { botNoticeTab, newBotReplies, openBotNotice } from "./bot-notice.ts"
+import { botNoticeTab, newBotReplies, openNotice } from "./bot-notice.ts"
 import { isBot } from "./bots.ts"
 import { t } from "./i18n/index.ts"
-import { isNarrow } from "./layout.ts"
 import type { AppModel } from "./model.ts"
-import { narrowView } from "./panel-layout.ts"
 import { prefsStore } from "./prefs.ts"
 import { tabLabel } from "./rail.ts"
 import { type ToastTone, dismissTaskToasts, toast, toasts } from "./ui.ts"
@@ -45,9 +43,7 @@ function noticeTitle(name: string, tabs: readonly TabRow[] | undefined, tabId: s
   const engines = tabs.filter((tab) => tab.kind === "engine")
   const source = engines.find((tab) => tab.id === tabId)
   if (!source || engines.length < 2) return name
-  const label = tabLabel(source)
-  const duplicate = engines.some((tab) => tab.id !== tabId && tabLabel(tab) === label)
-  return `${name} · ${duplicate ? tabId : label}`
+  return `${name} · ${tabLabel(source)}`
 }
 
 function showNotice(model: AppModel, task: TaskRow, kind: NotificationKind, tabId?: string) {
@@ -57,11 +53,7 @@ function showNotice(model: AppModel, task: TaskRow, kind: NotificationKind, tabI
   if (model.isOpen(key) && !otherTab) return
   toast(noticeTitle(task.label, model.tabs.get()[key], tabId), TONE[kind], {
     label: t("workspace.openTask"),
-    run: () => {
-      if (!isBot(task)) return model.select(key)
-      if (!openBotNotice(model, key, tabId)) return toast(t("inbox.noticeUnavailable"), "error")
-      if (isNarrow()) narrowView.set("terminal")
-    },
+    run: () => openNotice(model, key, tabId),
     taskId: key,
     tabId,
   })

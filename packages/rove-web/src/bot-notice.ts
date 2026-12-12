@@ -33,11 +33,9 @@ export function botNoticeTab(task: TaskRow, tabs?: Tabs): string | undefined {
   return engines?.length === 1 ? engines[0]?.id : undefined
 }
 
-export function openBotNotice(model: AppModel, taskId: string, tabId: string | undefined): boolean {
+export function openNotice(model: AppModel, taskId: string, tabId: string | undefined): void {
   const task = model.tasks.get()?.tasks.find((row) => row.id === taskId)
-  if (!task || !isBot(task) || task.archived || task.deleting || task.noWorktree) return false
-  const tabs = model.tabs.get()[taskId]
-  if (!tabId || (tabs && !tabs.some((tab) => tab.id === tabId && tab.kind === "engine"))) return false
-  model.select(taskId, tabId)
-  return true
+  if (!task || task.archived || task.deleting) return
+  const live = model.tabs.get()[taskId]?.some((tab) => tab.id === tabId && tab.kind === "engine")
+  model.select(taskId, live && tabId ? tabId : null)
 }

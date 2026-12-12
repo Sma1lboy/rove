@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test"
 import type { TabRow, TaskRow } from "rove-bridge/protocol"
-import { botNoticeTab, newBotReplies, openBotNotice } from "../src/bot-notice.ts"
+import { botNoticeTab, newBotReplies, openNotice } from "../src/bot-notice.ts"
 import type { AppModel } from "../src/model.ts"
 
 const status = {
@@ -33,13 +33,13 @@ const bot: TaskRow = {
 const tabs = ["tab-1", "tab-2"].map((id) => ({ id, kind: "engine", alive: true }) as TabRow)
 
 function open(tasks: TaskRow[], available: TabRow[], tabId: string | undefined) {
-  const selected: [string, string][] = []
+  const selected: [string, string | null][] = []
   const model = {
     tasks: { get: () => ({ tasks }) },
     tabs: { get: () => ({ Yuzu: available }) },
-    select: (id: string, tab: string) => selected.push([id, tab]),
+    select: (id: string, tab: string | null) => selected.push([id, tab]),
   } as unknown as AppModel
-  openBotNotice(model, bot.id, tabId)
+  openNotice(model, bot.id, tabId)
   return selected
 }
 
@@ -53,18 +53,13 @@ test("Open stays on the notifying engine after the other live tab changes", () =
   expect(open([later], tabs, target)).toEqual([["Yuzu", "tab-2"]])
 })
 
-test("a late click cannot reopen a hidden bot, start a checkout or fall back to a different tab", () => {
+test("a late click cannot reopen a hidden bot, and a closed tab opens the bot's default tab", () => {
   const target = botNoticeTab(bot, tabs)
   expect(open([], tabs, target)).toEqual([])
-  for (const patch of [
-    { archived: true },
-    { deleting: true },
-    { noWorktree: true as const },
-    { connector: "external" },
-  ]) {
+  for (const patch of [{ archived: true }, { deleting: true }]) {
     expect(open([{ ...bot, ...patch }], tabs, target)).toEqual([])
   }
-  expect(open([bot], tabs.slice(0, 1), target)).toEqual([])
+  expect(open([bot], tabs.slice(0, 1), target)).toEqual([["Yuzu", null]])
 })
 
 test("unknown multi-tab destinations stay unresolved while a single engine is unambiguous", () => {
@@ -72,7 +67,7 @@ test("unknown multi-tab destinations stay unresolved while a single engine is un
   expect(botNoticeTab(old, tabs)).toBeUndefined()
   expect(botNoticeTab(old, tabs.slice(1))).toBe("tab-2")
   const tied = { ...bot, tabStatus: { "tab-1": status, "tab-2": status } }
-  expect(open([tied], tabs, botNoticeTab(tied, tabs))).toEqual([])
+  expect(open([tied], tabs, botNoticeTab(tied, tabs))).toEqual([["Yuzu", null]])
 })
 
 test("two bot tabs completing in one snapshot each surface once, even while another tab is running", () => {
