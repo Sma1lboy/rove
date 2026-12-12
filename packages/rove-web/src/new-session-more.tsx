@@ -106,15 +106,15 @@ export function AdvancedOptions(props: { open: boolean; onToggle: () => void; ch
     <div data-align-controls className={C.OPTIONS}>
       <Button
         variant="row"
-        className={C.chipClass()}
+        className={`${C.chipClass()} ${C.ADVANCED}`}
         title={t("newSession.advanced")}
         aria-label={t("newSession.advanced")}
         aria-expanded={open}
         onClick={onToggle}
       >
         <span className="flex h-lh items-center gap-1.5 text-subtle">
-          <IconAdjustmentsHorizontal aria-hidden="true" className="size-4" stroke={1.5} />
-          <Chevron right={!open} />
+          <IconAdjustmentsHorizontal aria-hidden="true" className="size-4 narrow:size-5" stroke={1.5} />
+          <Chevron className="narrow:hidden" right={!open} />
         </span>
       </Button>
       {open && <div className={C.OPTION_ITEMS}>{children}</div>}
