@@ -2,8 +2,10 @@ import { IconDots, IconPlus, IconSearch } from "@tabler/icons-react"
 import { useEffect, useState } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
 import { BotAvatar } from "./bot-avatar.tsx"
+import { botDetails, botDirectory } from "./bot-directory.ts"
+import { workerErrorBadge } from "./bot-working.tsx"
 import { openNewBot } from "./bots-dialog.tsx"
-import { botAction, botNeedsCount, isBot, loadBotFace } from "./bots.ts"
+import { botAction, botNeedsCount, loadBotFace } from "./bots.ts"
 import { t } from "./i18n/index.ts"
 import type { AppModel } from "./model.ts"
 import { useCopy, usePageFocus, usePageKeys } from "./pages-kit.ts"
@@ -20,30 +22,31 @@ import { PAGE_SCROLL, PAGE_TITLE, PG_TOP } from "./ui/page.ts"
 import { SETTINGS_SEARCH_ICON, SETTINGS_SEARCH_INPUT, SETTINGS_SEARCH_WRAP } from "./ui/settings.ts"
 import { Tabs } from "./ui/tabs.tsx"
 
-const details = (task: TaskRow) =>
-  [task.engine?.name, task.model, task.repo.split(/[\\/]/).pop()].filter(Boolean).join(" · ")
-
 function BotRow({ model, task, asks }: { model: AppModel; task: TaskRow; asks: number }) {
   const action = botAction(task.rowStatus?.kind, asks)
-  const state = task.archived ? t("bots.hidden") : asks ? t("bots.asks", { count: asks }) : t(`bots.${action}`)
+  const error = workerErrorBadge(task)
+  const state = asks ? t("bots.asks", { count: asks }) : (error?.label ?? t(`bots.${action}`))
   const manage = t("bots.actions", { name: task.label })
   useEffect(() => {
     if (task.archived) void loadBotFace(model, task.id)
   }, [model, task.archived, task.id])
+  const info = botDetails(task)
   const identity = (
     <>
       <BotAvatar task={task} action={action} className={`${BOT_AVATAR} size-12`} />
       <span className={`${BOT_ROW_TEXT} gap-1`}>
         <span className="flex min-w-0 items-baseline gap-2">
           <strong className="truncate text-title">{task.label}</strong>
-          <span
-            className={`shrink-0 text-meta ${action === "waiting" ? "text-warning" : action === "working" ? "text-accent" : "text-muted"}`}
-          >
-            {state}
-          </span>
+          {!task.archived && (
+            <span
+              className={`max-w-1/2 shrink-0 truncate text-meta ${error?.tone ?? (action === "waiting" ? "text-warning" : action === "working" ? "text-accent" : "text-muted")}`}
+            >
+              {state}
+            </span>
+          )}
         </span>
-        <span className="truncate font-mono text-meta text-subtle" title={details(task)}>
-          {details(task)}
+        <span className="truncate font-mono text-meta text-subtle" title={info}>
+          {info}
         </span>
       </span>
     </>
@@ -54,8 +57,8 @@ function BotRow({ model, task, asks }: { model: AppModel; task: TaskRow; asks: n
       {task.archived ? (
         <>
           <div className={row}>{identity}</div>
-          <Button variant="compact" onClick={() => void archiveFlow(model, task)}>
-            {tc("tasks", "menu.showBot")}
+          <Button variant="compact" title={tc("tasks", "menu.showBot")} onClick={() => void archiveFlow(model, task)}>
+            {t("bots.restore")}
           </Button>
         </>
       ) : (
@@ -92,13 +95,7 @@ export function BotsView({ model }: { model: AppModel }) {
   const root = usePageFocus()
   const [tab, setTab] = useState<"visible" | "hidden">("visible")
   const [query, setQuery] = useState("")
-  const visible = (payload?.tasks ?? []).filter(isBot)
-  const hidden = (payload?.archived ?? []).filter(isBot)
-  const empty = !visible.length && !hidden.length
-  const term = query.trim().toLowerCase()
-  const rows = (tab === "hidden" ? hidden : visible).filter((task) =>
-    `${task.label} ${details(task)}`.toLowerCase().includes(term),
-  )
+  const { visible, hidden, empty, term, rows } = botDirectory(payload, tab, query)
   usePageKeys((e) => {
     if (e.key !== "Escape" && e.key !== "q" && !(e.ctrlKey && e.key === "c")) return false
     page.set(null)
@@ -129,8 +126,8 @@ export function BotsView({ model }: { model: AppModel }) {
               <Tabs
                 boxed
                 tabs={[
-                  { id: "visible", label: `${t("bots.visible")} ${visible.length}` },
-                  { id: "hidden", label: `${t("bots.hidden")} ${hidden.length}` },
+                  { id: "visible", label: `${t("bots.visible")} ${visible}` },
+                  { id: "hidden", label: `${t("bots.hidden")} ${hidden}` },
                 ]}
                 value={tab}
                 onChange={setTab}

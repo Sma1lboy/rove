@@ -33,7 +33,7 @@ import { TONE } from "./ui/tone.ts"
 
 const RUNNING_STATUS: RowStatus = { kind: "running", since: 0 }
 
-function workerErrorBadge(row: TaskRow, live?: WorkerLiveMap): { label: string; tone: string } | null {
+export function workerErrorBadge(row: TaskRow, live?: WorkerLiveMap): { label: string; tone: string } | null {
   if (isWorkerRunning(row, live) || !isWorkerError(row)) return null
   if (row.rowStatus?.kind === "attention") {
     switch (row.rowStatus.reason) {

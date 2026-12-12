@@ -1,0 +1,19 @@
+import type { TaskRow, TasksPayload } from "rove-bridge/protocol"
+import { formatModelLabel } from "./bot-model.ts"
+import { isBot } from "./bots.ts"
+
+export const botDetails = (task: TaskRow) =>
+  [task.engine?.name, task.model && formatModelLabel(task.engine?.id ?? "", task.model), task.repo.split(/[\\/]/).pop()]
+    .filter(Boolean)
+    .join(" · ")
+
+export function botDirectory(payload: TasksPayload | null | undefined, tab: "visible" | "hidden", query: string) {
+  const visible = (payload?.tasks ?? []).filter(isBot)
+  const hidden = (payload?.archived ?? []).filter(isBot)
+  const empty = !visible.length && !hidden.length
+  const term = query.trim().toLowerCase()
+  const rows = (tab === "hidden" ? hidden : visible).filter(
+    (task) => !term || `${task.label} ${botDetails(task)} ${task.model ?? ""}`.toLowerCase().includes(term),
+  )
+  return { visible: visible.length, hidden: hidden.length, empty, term, rows }
+}

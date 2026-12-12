@@ -180,6 +180,7 @@ function RailRowInner(props: RailRowProps) {
         {...props.drag}
       >
         <GroupActions
+          bots={row.id === `project:${BOTS_KEY}`}
           label={row.label}
           repo={row.kind === "project" && !row.noProject && row.id !== `project:${BOTS_KEY}` ? row.repo : undefined}
           view={row.kind === "project" ? row.id : row.parent}

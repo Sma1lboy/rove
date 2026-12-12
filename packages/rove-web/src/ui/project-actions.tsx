@@ -2,12 +2,12 @@ import { IconFilter2, IconPlus } from "@tabler/icons-react"
 import { t } from "../i18n/index.ts"
 import { openPage, openSessions } from "../layout.ts"
 import { openViewMenu } from "../rail-sort.ts"
-import { BOTS_KEY } from "../rail.ts"
 import { Chevron } from "./chevron.tsx"
 import { PROJECT_ADD, PROJECT_NAME, PROJECT_TOGGLE, PROJECT_TOOLS, projectChevron } from "./rail.ts"
 
 export function GroupActions(props: {
   label: string
+  bots?: boolean
   repo?: string | undefined
   view?: string | undefined
   collapsed: boolean
@@ -15,7 +15,7 @@ export function GroupActions(props: {
   onNewTask?: (() => void) | undefined
 }) {
   const { repo, label, collapsed } = props
-  const bots = props.view === `project:${BOTS_KEY}`
+  const bots = props.bots
   const open = repo ? () => openSessions(repo) : bots ? () => openPage("bots") : null
   const addLabel = t(bots ? "bots.add" : "rail.newTask")
   const foldLabel = t(collapsed ? "rail.expandGroup" : "rail.collapseGroup", { name: label })
