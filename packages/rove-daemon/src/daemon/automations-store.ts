@@ -137,6 +137,8 @@ export class AutomationsStore {
         ...(patch.name !== undefined ? { name: patch.name } : {}),
         ...(patch.prompt !== undefined ? { prompt: patch.prompt } : {}),
         ...targetOptions,
+        ...(patch.engineFallback !== undefined ? { engineFallback: patch.engineFallback ?? undefined } : {}),
+        ...(patch.engineFallback !== undefined || !samePins(current, targetOptions) ? { engineRoute: undefined } : {}),
         ...(repinned && targetOptions.persistentSession ? { restartEngine: true } : {}),
         ...(!targetOptions.sessionTaskId || (repinned && !targetOptions.persistentSession)
           ? { sessionTaskId: undefined, restartEngine: undefined }
@@ -235,11 +237,17 @@ export class AutomationsStore {
   async recordRun(
     input: Omit<AutomationRun, "id" | "runNumber">,
     reserved?: { id: string; runNumber: number },
+    route?: Automation["engineRoute"],
   ): Promise<AutomationRun> {
     return await this.enqueue(async () => {
       const { id, runNumber } = reserved ?? this.reserveRun(input.automationId)
       const run: AutomationRun = { ...input, id, runNumber }
       this.runs = [...this.runs, run]
+      if (route) {
+        if (run.status === "dispatch_failed" && !run.blocked)
+          route.holds[route.active] = { until: this.now() + 3600000, reason: "startup" }
+        this.automations = this.automations.map((a) => (a.id === input.automationId ? { ...a, engineRoute: route } : a))
+      }
       await this.commit()
       return run
     })
@@ -275,6 +283,19 @@ export class AutomationsStore {
       this.runs = this.runs.map((run, i) => (i === index ? next : run))
       await this.commit()
       return next
+    })
+  }
+
+  async holdQuota(run: AutomationRun, until: number) {
+    await this.enqueue(async () => {
+      const a = this.get(run.automationId)
+      if (!a?.engineRoute || !run.engine) return
+      const engineRoute = {
+        ...a.engineRoute,
+        holds: { ...a.engineRoute.holds, [run.engine]: { until, reason: "quota" as const } },
+      }
+      this.automations = this.automations.map((item) => (item === a ? { ...item, engineRoute } : item))
+      await this.commit()
     })
   }
 

@@ -157,6 +157,12 @@ export const daemonRuntime: DaemonRuntimeAdapter = {
     const { disposeSandboxMachine } = await import("@sma1lboy/rove-core/machines/sandbox.ts")
     await disposeSandboxMachine(alias)
   },
+  engineSwitchTitle: (name, engine, reason) =>
+    reason === "quota"
+      ? t("automations.switchQuota", { name, engine })
+      : reason === "startup"
+        ? t("automations.switchStartup", { name, engine })
+        : t("automations.switchRecovered", { name, engine }),
   routinePausedTitle: (name, count) => t("automations.pausedAfterFailures", { name, count }),
   defaultTaskVendor: DEFAULT_TASK_VENDOR,
   placeholderTaskTitle: PLACEHOLDER_TASK_TITLE,

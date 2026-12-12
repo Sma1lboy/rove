@@ -3,11 +3,27 @@ import { logDaemonError } from "./crash-log.ts"
 import { matchTaskByCwd, resolvePtyOwner } from "./cwd-task.ts"
 import { trackDeliveryTurn } from "./delivery-ops.ts"
 import { tellDispatcherQuotaWall } from "./dispatcher-notify.ts"
+import { chooseEngine, routineQueue } from "./engine-fallback.ts"
 import { optionalActivityDetail, optionalString, requireString } from "./handler-validators.ts"
 import { deliveryDepsOf } from "./handlers-deliveries.ts"
 import type { DaemonHandlerContext, DaemonRequestHandler } from "./handlers.ts"
 import { normalizeLimit } from "./quota-message.ts"
 import { scheduleQuotaResume } from "./quota-resume.ts"
+
+function hasRoutineBackup(ctx: DaemonHandlerContext, taskId: string) {
+  const link = ctx.orch.getTask(taskId)?.routine
+  if (!link) return false
+  const a = ctx.automations.get(link.automationId)
+  if (!a?.engineRoute) return false
+  try {
+    const queue = routineQueue(a, ctx.runtime.getPersistedString("engineFallback"))
+    const backup = chooseEngine(a, queue, Date.now())
+    return !!backup && backup.selected.vendor !== a.engineRoute.active
+  } catch (error) {
+    logDaemonError("routine-fallback", error)
+    return false
+  }
+}
 
 async function markCompacted(ctx: DaemonHandlerContext, taskId: string, tabId: string | null): Promise<void> {
   await ctx.automations
@@ -63,7 +79,7 @@ export const ENGINE_REPORT_HANDLER: DaemonRequestHandler = {
       if (kind === "session-start" && tabId) ctx.rowStatus?.setAnswered(taskId, tabId)
       if (explicitId) {
         const closed = await trackDeliveryTurn(deliveryDepsOf(ctx), taskId, tabId ?? null, kind, detail)
-        if (!closed && failure !== "rate_limit") {
+        if (!closed) {
           await ctx.inbox
             .record(taskId, kind, detail, tabId ?? null)
             .catch((err) => logDaemonError("attention-inbox-record", err))
@@ -138,7 +154,7 @@ export const ENGINE_REPORT_HANDLER: DaemonRequestHandler = {
     }
     if (failure === "rate_limit" || failure === "billing") {
       const armed =
-        failure === "rate_limit"
+        failure === "rate_limit" && !hasRoutineBackup(ctx, taskId)
           ? scheduleQuotaResume(
               ctx.orch,
               ctx.runtime,

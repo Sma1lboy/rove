@@ -3,6 +3,7 @@ import { DaemonEventBus } from "@sma1lboy/rove-daemon/daemon/event-bus"
 import type { DaemonHandlerContext } from "@sma1lboy/rove-daemon/daemon/server"
 import { describe, expect, it, vi } from "vitest"
 import { daemonRuntime } from "../../src/core/daemon-runtime.ts"
+import { deliveryHarness } from "./delivery-fixtures.ts"
 import { dispatch, fakeCtx } from "./handler-test-context.ts"
 
 const RESUME_AT = "2099-01-05T15:14:00.000Z"
@@ -84,6 +85,15 @@ it.each([
   ["You've hit your usage limit. Try again at 3:00 PM.", new Date(2026, 11, 7, 15).toISOString()],
 ])("arms resume from the engine failure without a quota probe: %s", async (note, expected) => {
   const h = harness()
+  const { deliveries } = await deliveryHarness()
+  Object.assign(h.ctx, { deliveries })
+  const delivery = await deliveries.arm({
+    taskId: "w1",
+    tabId: "tab-1",
+    source: "routine",
+    automationRunId: "r1",
+    promptHead: "audit",
+  })
   vi.useFakeTimers({ toFake: ["Date"] })
   vi.setSystemTime(new Date("2026-12-07T11:48:21Z"))
   try {
@@ -95,6 +105,7 @@ it.each([
     expect(h.activity.stateOf("w1", "tab-1")).toBe("rate_limited")
     expect(h.ctx.orch.getTask("w1")?.quotaResume?.resumeAt).toBe(expected)
     expect(h.rec.inboxRecords).toHaveLength(0)
+    expect(deliveries.get(delivery.id)?.missing?.cause).toBe("rate-limited")
   } finally {
     vi.useRealTimers()
   }

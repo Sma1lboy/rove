@@ -4,7 +4,8 @@ import type { AutomationRun } from "./contracts.ts"
 import { logDaemonError } from "./crash-log.ts"
 import type { Delivery } from "./delivery-contracts.ts"
 
-type Results = Pick<AutomationsStore, "getRun" | "recordResult">
+import { messageResetAt } from "./quota-message.ts"
+type Results = Pick<AutomationsStore, "getRun" | "recordResult" | "holdQuota">
 
 export async function recordRoutineDelivery(
   store: Results,
@@ -12,9 +13,13 @@ export async function recordRoutineDelivery(
   delivery: Delivery,
   now: number,
 ) {
-  if (delivery.source !== "routine" || !delivery.automationRunId || delivery.missing?.cause === "rate-limited") return
+  if (delivery.source !== "routine" || !delivery.automationRunId) return
   const run = store.getRun(delivery.automationRunId)
   if (!run) return
+  if (delivery.missing?.cause === "rate-limited") {
+    if (run.engine) await store.holdQuota(run, messageResetAt(delivery.missing.note ?? "", now) ?? now + 3600000)
+    return
+  }
   if (delivery.missing) {
     const { cause, note } = delivery.missing
     await recordRoutineResult(store, inbox, run, note ? `${cause}: ${note}` : cause, now, "report_missing")

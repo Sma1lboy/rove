@@ -394,17 +394,17 @@ it fires with no TUI attached.
 routine-list     --mode{schedule|event|hybrid}
 routine-create   --repo --no-repo --name(REQ) --prompt|--prompt-file --schedule
                  --event <KIND[,KIND…]> --event-branch --event-name --event-action
-                 --vendor{claude|codex|copilot|kimi|pi|omp|bob} --model --effort
-                 --base-branch --precheck --precheck-timeout(120) --script
+                 --vendor{claude|codex|copilot|kimi|pi|omp|bob} --engine-fallback --model
+                 --effort --base-branch --precheck --precheck-timeout(120) --script
                  --script-timeout(120) --notify --webhook --grace(60) --persistent-session
                  --new-conversation --scrub-env --env-allow <VAR1,VAR2> --target-task
                  --target-tab --disabled
 routine-update   --id(REQ) --name --prompt|--prompt-file --schedule --event <KIND[,KIND…]>
-                 --event-branch --event-name --event-action --vendor --model --effort
-                 --base-branch --precheck --precheck-timeout(120) --script
-                 --script-timeout(120) --notify --webhook --grace(60) --persistent-session
-                 --new-conversation --scrub-env --env-allow <VAR1,VAR2> --target-task
-                 --target-tab --enabled
+                 --event-branch --event-name --event-action --vendor --engine-fallback
+                 --model --effort --base-branch --precheck --precheck-timeout(120)
+                 --script --script-timeout(120) --notify --webhook --grace(60)
+                 --persistent-session --new-conversation --scrub-env
+                 --env-allow <VAR1,VAR2> --target-task --target-tab --enabled
 routine-delete   --id(REQ)
 routine-run-now  --id(REQ)
 routine-respond  --run(REQ) --text --prompt-file

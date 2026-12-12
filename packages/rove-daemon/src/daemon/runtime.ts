@@ -56,6 +56,7 @@ export interface DaemonRuntimeAdapter {
     onProgress: (line: string) => void,
     signal: AbortSignal,
   ): Promise<{ readonly error?: string; readonly output?: string }>
+  engineSwitchTitle?(name: string, engine: string, reason: "startup" | "quota" | "recovered"): string
   routinePausedTitle?(name: string, count: number): string
   readonly defaultTaskVendor: VendorId
   readonly placeholderTaskTitle: string

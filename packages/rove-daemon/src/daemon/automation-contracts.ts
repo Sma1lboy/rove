@@ -1,4 +1,6 @@
 import type { AutomationEventTrigger } from "./automation-event-contracts.ts"
+import type { EngineRoute } from "./engine-fallback.ts"
+export { engineQueue } from "./engine-fallback.ts"
 import type { VendorId } from "./contracts.ts"
 import type { DeliveryStatus } from "./delivery-contracts.ts"
 import type { SkipVerdict } from "./runnability-contracts.ts"
@@ -53,6 +55,8 @@ export interface Automation {
   readonly envAllow?: readonly string[]
   readonly target?: { readonly kind: "existing-tab"; readonly taskId: string; readonly tabId: string }
   readonly webhook?: { readonly secret: string }
+  readonly engineFallback?: string
+  readonly engineRoute?: EngineRoute
   readonly restartEngine?: boolean
   readonly failureStreak?: { count: number; repeats: number; reason: string; runNumber: number; retryAt: string }
   readonly sessionTaskId?: string
@@ -94,6 +98,7 @@ export type AutomationTrigger = "scheduled" | "manual" | "webhook" | "event"
 export interface AutomationRun {
   readonly id: string
   readonly automationId: string
+  readonly engine?: string
   readonly runNumber: number
   readonly scheduledFor: string
   readonly status: AutomationRunStatus
@@ -135,6 +140,7 @@ export function routineRunResponseState(
 }
 
 export interface AutomationPatch {
+  readonly engineFallback?: string | null
   readonly tag?: string
   readonly name?: string
   readonly prompt?: string

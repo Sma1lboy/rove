@@ -21,7 +21,7 @@ export interface DeliveryDeps {
   readonly inbox: Pick<AttentionInboxStore, "recordReportMissing" | "deleteDeliveryEpisode"> &
     Partial<import("./automation-runner.ts").RunnerInbox>
   readonly orch: Pick<DaemonOrchestrator, "getTask" | "setWorkerReport">
-  readonly automations: Pick<AutomationsStore, "get" | "getRun" | "settleRun" | "recordResult">
+  readonly automations: Pick<AutomationsStore, "get" | "getRun" | "settleRun" | "recordResult" | "holdQuota">
   readonly now?: () => number
   readonly stopEngineTab?: (taskId: string, tabId: string) => Promise<void>
   readonly retireTask?: (taskId: string) => Promise<void>

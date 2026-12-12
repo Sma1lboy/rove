@@ -73,6 +73,12 @@ function normalizeAutomation(value: unknown): Automation | null {
     ...(raw.notify === true ? { notify: true } : {}),
     ...(webhook ? { webhook } : {}),
     ...(nonEmptyString(raw.baseRef) ? { baseRef: raw.baseRef } : {}),
+    ...(typeof raw.engineFallback === "string" ? { engineFallback: raw.engineFallback } : {}),
+    ...(typeof raw.engineRoute?.active === "string" &&
+    raw.engineRoute.holds &&
+    typeof raw.engineRoute.holds === "object"
+      ? { engineRoute: raw.engineRoute }
+      : {}),
     ...(raw.restartEngine === true ? { restartEngine: true } : {}),
     ...(raw.failureStreak &&
     Number.isSafeInteger(raw.failureStreak.count) &&
@@ -120,6 +126,7 @@ function normalizeRun(value: unknown): AutomationRun | null {
   return {
     id,
     automationId,
+    ...(nonEmptyString(raw.engine) ? { engine: raw.engine } : {}),
     runNumber: typeof raw.runNumber === "number" && raw.runNumber > 0 ? raw.runNumber : 1,
     scheduledFor,
     status: raw.status,

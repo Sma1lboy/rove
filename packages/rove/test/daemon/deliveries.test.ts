@@ -1,20 +1,14 @@
-import { mkdtempSync } from "node:fs"
-import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { invokeVerb } from "@sma1lboy/rove-api/cli/api-cmd.ts"
-import { AttentionInboxStore } from "@sma1lboy/rove-daemon/daemon/attention-inbox"
 import { runAutomationOnce } from "@sma1lboy/rove-daemon/daemon/automation-runner"
-import { AutomationsStore } from "@sma1lboy/rove-daemon/daemon/automations-store"
 import { DeliveriesStore } from "@sma1lboy/rove-daemon/daemon/deliveries-store"
 import { DELIVERY_STALL_MS } from "@sma1lboy/rove-daemon/daemon/delivery-contracts"
 import {
-  type DeliveryDeps,
   markDeliveryMissing,
   reportDelivery,
   sweepStalledDeliveries,
   trackDeliveryTurn,
 } from "@sma1lboy/rove-daemon/daemon/delivery-ops"
-import { DaemonEventBus } from "@sma1lboy/rove-daemon/daemon/event-bus"
 import {
   type DaemonHandlerContext,
   createDaemonHandlerRegistry,
@@ -24,48 +18,7 @@ import { describe, expect, it } from "vitest"
 import { FakeClient, recordingDelivery, stubRuntime } from "../cli/api-handler-fixtures.ts"
 import { NOW, automation, fakeDeps } from "./automation-runner-fixtures.ts"
 
-const TASK = "task-1"
-const TAB = "tab-1"
-
-async function harness() {
-  const dir = mkdtempSync(join(tmpdir(), "rove-deliveries-"))
-  let clock = NOW
-  const bus = new DaemonEventBus()
-  const inbox = new AttentionInboxStore(join(dir, "attention-inbox.json"), bus, () => clock)
-  await inbox.init()
-  const deliveries = new DeliveriesStore(join(dir, "deliveries.json"), () => clock)
-  await deliveries.init()
-  const automations = new AutomationsStore(join(dir, "automations.json"), () => clock)
-  await automations.init()
-  const cardReports: Array<{ id: string; summary?: string }> = []
-  const orch = {
-    getTask: (id: string) => (id === TASK ? { id } : undefined),
-    setWorkerReport: async (id: string, report: { summary?: string }) => {
-      cardReports.push({ id, ...report })
-    },
-  }
-  const deps = { deliveries, inbox, orch, automations, now: () => clock } as unknown as DeliveryDeps
-  const ctx = { deliveries, inbox, orch, automations } as unknown as DaemonHandlerContext
-  const registry = createDaemonHandlerRegistry()
-  const rpc = (name: string, payload: Record<string, unknown>) => dispatchDaemonRequest(registry, name, payload, ctx)
-  const rows = () => inbox.snapshot().filter((item) => item.state === "report_missing")
-  return {
-    dir,
-    bus,
-    deliveries,
-    inbox,
-    automations,
-    deps,
-    rpc,
-    rows,
-    cardReports,
-    advance: (ms: number) => {
-      clock += ms
-    },
-    arm: () => deliveries.arm({ taskId: TASK, tabId: TAB, source: "send", promptHead: "do the thing" }),
-  }
-}
-
+import { TAB, TASK, deliveryHarness as harness } from "./delivery-fixtures.ts"
 describe("a turn that ends without a report", () => {
   it("marks the delivery missing and files a report_missing Inbox row", async () => {
     const h = await harness()
@@ -436,44 +389,4 @@ describe("add --require-report with a first prompt", () => {
     ).rejects.toThrow()
     expect(h.deliveries.listForTask(TASK)).toEqual([])
   })
-})
-
-it("counts missing routine turns once, backs off across restarts and pauses with one notice", async () => {
-  const h = await harness()
-  const { deps } = fakeDeps({ store: h.automations })
-  const a = await h.automations.create(automation({ schedule: "*/5 * * * *" }))
-  const notices: unknown[] = []
-  h.bus.onPublish((e) => {
-    if (e.channel === "notice.event") notices.push(e.payload)
-  })
-  for (const minutes of [0, 5, 20, 80]) {
-    const now = NOW + minutes * 60000
-    await runAutomationOnce(
-      { ...deps, now: () => now, deliveries: h.deliveries, inbox: h.inbox },
-      h.automations.get(a.id)!,
-      { trigger: "scheduled", scheduledFor: now },
-    )
-    await trackDeliveryTurn(h.deps, TASK, TAB, "turn-failed", { note: "offline" })
-    await h.automations.init()
-    expect(h.inbox.snapshot()).toHaveLength(1)
-    if (minutes === 20) {
-      const early = NOW + 40 * 60000
-      expect(
-        await runAutomationOnce({ ...deps, now: () => early }, h.automations.get(a.id)!, {
-          trigger: "scheduled",
-          scheduledFor: early,
-        }),
-      ).toBe("skipped_blocked")
-      expect(h.automations.runsFor(a.id)).toHaveLength(3)
-    }
-    if (minutes === 5) {
-      expect(h.inbox.snapshot()[0]?.detail?.routine?.name).toContain("×2")
-      expect(h.automations.get(a.id)?.nextRunAt).toBe(new Date(NOW + 20 * 60000).toISOString())
-    }
-    h.advance((minutes === 0 ? 5 : minutes === 5 ? 15 : 60) * 60000)
-  }
-  expect(h.automations.get(a.id)?.enabled).toBe(false)
-  expect(notices).toMatchObject([{ kind: "error", body: expect.stringContaining("offline") }])
-  await h.automations.update(a.id, { enabled: true })
-  expect(h.automations.get(a.id)?.failureStreak).toBeUndefined()
 })

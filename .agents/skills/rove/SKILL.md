@@ -941,7 +941,11 @@ four and sends one notice. A quiet turn or `done` clears the streak.
 Quota limits wait for reset when known and do not count as failures.
 Changing a standing routine’s engine, model or effort keeps its task and
 worktree and starts a new conversation next run. When switching vendors,
-supply the new model and effort if needed.
+supply the new model and effort if needed. For automatic fallback, set
+`engineFallback` in state.json or pass `--engine-fallback 'codex,claude:sonnet'`
+on routine-create or routine-update. Verify IDs with `engine-list`. The next
+run skips limited engines and failed launches until reset or retry. Empty
+disables the list for this routine and `inherit` restores the default.
 
 **Sending side.** Arm the prompt you send: `rove api send --expect-report
 …` (the reply carries `deliveryId`), or set it once with

@@ -14,6 +14,8 @@ type DeepRequired<T> = {
 const NOW = new Date(2026, 6, 31, 10, 0, 0).getTime()
 
 const FULL: Omit<DeepRequired<Automation>, "id" | "nextRunAt" | "createdAt" | "updatedAt" | "target"> = {
+  engineFallback: "claude,codex",
+  engineRoute: { active: "claude", holds: { codex: { until: NOW, reason: "quota" } } },
   restartEngine: true,
   failureStreak: { runNumber: 1, count: 1, repeats: 1, reason: "offline", retryAt: new Date(NOW).toISOString() },
   name: "nightly audit",
@@ -41,6 +43,7 @@ const FULL: Omit<DeepRequired<Automation>, "id" | "nextRunAt" | "createdAt" | "u
 }
 
 const PATCH: Omit<DeepRequired<AutomationPatch>, "target"> = {
+  engineFallback: "codex,claude",
   name: "renamed",
   prompt: "run the other audit",
   vendor: "claude",

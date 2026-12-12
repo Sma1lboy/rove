@@ -126,11 +126,13 @@ async function spawnWithPrompt(
     options.resumedPrompt === undefined
       ? undefined
       : carryOwedGateAnswers(deps.gates, taskId, null, options.resumedPrompt).prompt
-  const outcome = await deps.runtime.startTaskSessionWithPrompt(deps.link(), taskId, owed.prompt, {
-    ...(options.newConversation ? { newConversation: true } : {}),
-    ...(resumedPrompt === undefined ? {} : { resumedPrompt }),
-    ...(options.envPolicy ? { envPolicy: options.envPolicy } : {}),
-  })
+  const outcome = await deps.runtime
+    .startTaskSessionWithPrompt(deps.link(), taskId, owed.prompt, {
+      ...(options.newConversation ? { newConversation: true } : {}),
+      ...(resumedPrompt === undefined ? {} : { resumedPrompt }),
+      ...(options.envPolicy ? { envPolicy: options.envPolicy } : {}),
+    })
+    .catch((error: unknown) => ({ started: false, error: String(error), resumed: false }))
   if (!outcome.started) {
     return { status: "dispatch_failed", taskId, error: outcome.error ?? "engine session did not start" }
   }
