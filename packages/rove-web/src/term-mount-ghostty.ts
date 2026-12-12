@@ -9,6 +9,7 @@ import { markScrolling } from "./scroll-reveal.ts"
 import { type TermHandle, streamKey } from "./term-contract.ts"
 import { attachDictationGuard } from "./term-dictation.ts"
 import { termScrollbackRows } from "./term-engine.ts"
+import { reclaimTerminalSize } from "./term-focus.ts"
 import { attachGhosttyCopy } from "./term-ghostty-copy.ts"
 import { createGhosttyCover } from "./term-ghostty-cover.ts"
 import { attachGhosttyImages } from "./term-ghostty-images.ts"
@@ -318,9 +319,9 @@ export async function mountGhosttyTerminal(o: MountOpts): Promise<TermHandle> {
   const observer = new ResizeObserver(refit)
   observer.observe(el)
   const offMoving = layoutMoving.subscribe(refit)
+  const sizeOwner = reclaimTerminalSize(sized, refit, claimSize)
   const onVisible = () => {
     if (document.visibilityState === "visible" && !disposed) {
-      refit()
       repaintGhostty(gterm)
     }
   }
@@ -454,7 +455,7 @@ export async function mountGhosttyTerminal(o: MountOpts): Promise<TermHandle> {
     snapshot: cover.snapshot,
     rest: () => cover.captureNow(),
     wake: () => {
-      refit()
+      sizeOwner.reclaim()
       if (!stream && client.conn.get().state === "open" && sized()) void attach()
       repaintGhostty(gterm)
     },
@@ -465,6 +466,7 @@ export async function mountGhosttyTerminal(o: MountOpts): Promise<TermHandle> {
       cover.dispose()
       observer.disconnect()
       offMoving()
+      sizeOwner.dispose()
       offAppearance()
       offViewport.dispose()
       offSelection.dispose()

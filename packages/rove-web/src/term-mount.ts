@@ -12,6 +12,7 @@ import { createCover } from "./term-cover.ts"
 import { attachDictationGuard } from "./term-dictation.ts"
 import { termScrollbackRows } from "./term-engine.ts"
 import { OverlayFitAddon } from "./term-fit.ts"
+import { reclaimTerminalSize } from "./term-focus.ts"
 import { attachKittyImages } from "./term-images.ts"
 import { ctrlChord } from "./term-keys.ts"
 import { linkProvider } from "./term-links.ts"
@@ -287,6 +288,7 @@ export function mountTerminal(o: MountOpts): TermHandle {
   const screen = term.element?.querySelector(".xterm-screen")
   if (screen) observer.observe(screen)
   const offMoving = layoutMoving.subscribe(refit)
+  const sizeOwner = reclaimTerminalSize(sized, refit, claimSize)
   const offScroll = prefsStore.subscribe(() => {
     const next = termScrollbackRows()
     if (term.options.scrollback !== next) term.options.scrollback = next
@@ -382,7 +384,10 @@ export function mountTerminal(o: MountOpts): TermHandle {
     reattach: attach,
     snapshot: cover.snapshot,
     rest: renderer.suspend,
-    wake: renderer.resume,
+    wake() {
+      renderer.resume()
+      sizeOwner.reclaim()
+    },
     dispose() {
       disposed = true
       cover.lower()
@@ -402,6 +407,7 @@ export function mountTerminal(o: MountOpts): TermHandle {
       offTheme()
       offScroll()
       offMoving()
+      sizeOwner.dispose()
       if (resizeTimer !== null) window.clearTimeout(resizeTimer)
       detachCopy()
       textarea?.removeEventListener("focus", focused)
