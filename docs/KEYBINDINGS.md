@@ -53,6 +53,8 @@ Tap `ctrl+a`, then press the second key within 5 seconds. Press `esc` to cancel.
 
 **PROPOSED** In Continue and Run again, use `tab` or `shift+tab` to switch between the editable brief and the controls. In Continue, `ctrl+e` cycles engines. Click outside or choose **Keep draft** to leave an editable handoff in memory. Return to its source tab and click **Resume handoff** or use `ctrl+a` `c`. Sending, pressing `esc` or exiting the TUI clears the draft. Choosing a chip only selects the target. Press `enter` to confirm or `esc` to discard. Same-engine native forks keep history without sending a brief. `ctrl+a` `f` opens Fork with its branch and attempt controls.
 
+**PROPOSED** In the web Continue draft, press `enter` to send or open the engine picker if no destination is selected. Use `shift+enter` for a line break. While composing text, `enter` confirms the input method candidate.
+
 When the **DAEMON OUT OF DATE** banner shows, `ctrl+a` `r` restarts the daemon and relaunches the TUI (live sessions survive).
 
 ## Hold ctrl to reveal follow-up keys

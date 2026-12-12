@@ -7,8 +7,9 @@ import { liveKey } from "./headless-live.ts"
 import { t, useLocale } from "./i18n/index.ts"
 import type { AppModel } from "./model.ts"
 import { ChipPopover, ChoiceMenu } from "./new-session-menus.tsx"
-import { offeredEngines } from "./new-session.ts"
+import { type Choice, modelChipLabel, offeredEngines } from "./new-session.ts"
 import { useEngineTab } from "./screen-chat.ts"
+import type { EngineChoice } from "./task-dialogs.tsx"
 import { tc } from "./tui-copy.ts"
 import { toast } from "./ui.ts"
 import { Button } from "./ui/button.tsx"
@@ -220,24 +221,85 @@ function BotEngineChip(props: {
             value={current}
             onPick={(id) => (id === current ? done() : setView(id))}
             footer={
-              <>
-                <div className={RULE} />
-                <Button
-                  variant="row"
-                  className={`${rowClass({ cursor: false })} hover:bg-hover`}
-                  onClick={() => setView("model")}
-                >
-                  <span>{t("chatbar.model")}</span>
-                  <span className={`${SUBMENU_DIM} min-w-0 text-muted`}>
-                    <span className={CLIP}>{runtime.modelLabel || t("bots.modelEngineDefault")}</span>
-                    <Chevron right />
-                  </span>
-                </Button>
-              </>
+              <ModelMenuRow
+                label={runtime.modelLabel || t("bots.modelEngineDefault")}
+                onOpen={() => setView("model")}
+              />
             }
           />
         )
       }}
+    </ChipPopover>
+  )
+}
+
+function ModelMenuRow({ label, onOpen }: { label: string; onOpen: () => void }) {
+  return (
+    <>
+      <div className={RULE} />
+      <Button variant="row" className={`${rowClass({ cursor: false })} hover:bg-hover`} onClick={onOpen}>
+        <span>{t("chatbar.model")}</span>
+        <span className={`${SUBMENU_DIM} min-w-0 text-muted`}>
+          <span className={CLIP}>{label}</span>
+          <Chevron right />
+        </span>
+      </Button>
+    </>
+  )
+}
+
+export function HandoffEngineChip({
+  choice,
+  models,
+  model,
+  onModel,
+}: {
+  choice: EngineChoice
+  models: readonly Choice[]
+  model: string
+  onModel: (id: string) => void
+}) {
+  const [showModels, setShowModels] = useState(false)
+  const current = choice.engines.find((e) => e.id === choice.engine && e.ready !== false)
+  const label = modelChipLabel(models, model, t("newChat.defaultModel"))
+  const text = current ? (model ? `${current.name} · ${label}` : current.name) : t("newChat.choose")
+  return (
+    <ChipPopover
+      field="engine"
+      align="end"
+      chat
+      sans
+      title={`${t("chatbar.engine")} · ${text}`}
+      onClose={() => setShowModels(false)}
+      label={<EngineChipLabel icon={undefined} text={text} />}
+    >
+      {(close) =>
+        showModels ? (
+          <ChoiceMenu
+            key="model"
+            heading={t("chatbar.model")}
+            options={models}
+            value={model}
+            onBack={() => setShowModels(false)}
+            onPick={(id) => {
+              onModel(id)
+              close()
+            }}
+          />
+        ) : (
+          <ChoiceMenu
+            key="engine"
+            heading={t("chatbar.engine")}
+            options={choice.engines.map((e) => ({ id: e.id, label: e.name, dim: e.ready === false }))}
+            value={choice.engine}
+            onPick={(id) => {
+              choice.setEngine(id)
+              close()
+            }}
+            footer={models.length > 1 ? <ModelMenuRow label={label} onOpen={() => setShowModels(true)} /> : undefined}
+          />
+        )
+      }
     </ChipPopover>
   )
 }

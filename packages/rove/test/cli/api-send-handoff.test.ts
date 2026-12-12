@@ -161,6 +161,7 @@ describe("send --replace", () => {
     const preview = await planWorktreeHandoff(source, "claude", WORKTREE, undefined, true)
     expect(preview).toMatchObject({ kind: "handoff", prompt: expect.stringContaining("Added it in cli.ts") })
     expect(JSON.stringify(preview)).not.toContain(transcript)
+    expect(JSON.stringify(preview)).not.toContain("not readable")
     expect(await planWorktreeHandoff({ kind: "engine" }, "claude", WORKTREE, undefined, true)).toEqual({
       kind: "no-session",
     })

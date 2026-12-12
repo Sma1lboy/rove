@@ -188,9 +188,21 @@ async function run({ size, scheme, scene }: (typeof jobs)[number]): Promise<void
       if (scene.name === "handoff") {
         const draft = page.locator("form textarea[data-field=message]")
         await draft.waitFor({ timeout: STEP_MS })
-        await page.locator("form [data-field=engine]").click({ timeout: STEP_MS })
+        const picker = page.locator("form [data-field=engine]")
+        await page.locator('form button[type=submit]:enabled').waitFor({ timeout: STEP_MS })
+        if ((await picker.textContent({ timeout: STEP_MS })) !== "Codex") throw new Error("Expected a ready alternative to the source")
+        const original = await draft.inputValue({ timeout: STEP_MS })
+        await draft.dispatchEvent("keydown", { key: "Enter", isComposing: true }, { timeout: STEP_MS })
+        await draft.press("End", { timeout: STEP_MS })
+        await draft.press("Shift+Enter", { timeout: STEP_MS })
+        if ((await draft.inputValue({ timeout: STEP_MS })).length !== original.length + 1) throw new Error("Expected a line break")
+        await draft.fill(original, { timeout: STEP_MS })
+        await picker.click({ timeout: STEP_MS })
+        await page.getByRole("menuitemradio", { name: "Copilot", exact: true }).click({ timeout: STEP_MS })
+        await page.locator('form button[type=submit]:disabled').waitFor({ timeout: STEP_MS })
+        await draft.press("Enter", { timeout: STEP_MS })
         await page.getByRole("menuitemradio", { name: "Codex", exact: true }).click({ timeout: STEP_MS })
-        await page.getByRole("button", { name: "Send to Codex" }).waitFor({ timeout: STEP_MS })
+        await page.locator('form button[type=submit]:enabled').waitFor({ timeout: STEP_MS })
       }
       if (scene.name === "new-advanced") {
         if (size <= 390) await click(page, "New session worktree")
@@ -242,6 +254,11 @@ async function run({ size, scheme, scene }: (typeof jobs)[number]): Promise<void
     if (findings.length) {
       await annotate(page, findings)
       await page.screenshot({ path: join(OUT, `${id}.marked.png`) })
+    }
+    if (scene.name === "handoff") {
+      const draft = page.locator("form textarea[data-field=message]")
+      await draft.press("Enter", { timeout: STEP_MS })
+      await draft.waitFor({ state: "hidden", timeout: STEP_MS })
     }
     report.push({ scene: scene.name, size, scheme, shot, findings })
   } finally {
