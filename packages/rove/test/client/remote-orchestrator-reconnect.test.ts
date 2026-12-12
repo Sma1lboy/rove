@@ -33,16 +33,21 @@ describe("shouldLogReconnectAttempt", () => {
 interface Harness {
   client: RoveDaemonClient
   triggerClose: () => void
+  activity: (state: string, tabId?: string) => void
   helloCount: () => number
   setDisposed: (v: boolean) => void
 }
 
 function fakeClient(): Harness {
   let closeHandler: (() => void) | undefined
+  let receive: (frame: unknown) => void
   let disposed = false
   let hellos = 0
   const client = {
-    on: () => () => {},
+    on: (_name: string, handler: typeof receive) => {
+      receive = handler
+      return () => {}
+    },
     onLifecycle: (name: string, handler: () => void) => {
       if (name === "close") closeHandler = handler
       return () => {}
@@ -62,6 +67,7 @@ function fakeClient(): Harness {
   return {
     client,
     triggerClose: () => closeHandler?.(),
+    activity: (state, tabId) => receive({ name: "engine-state", payload: { taskId: "peer", tabId, state, at: 1 } }),
     helloCount: () => hellos,
     setDisposed: (v) => {
       disposed = v
@@ -86,6 +92,39 @@ describe("RemoteOrchestrator auto-reconnect", () => {
     if (prev === undefined) delete process.env.ROVE_HOME_DIR
     else process.env.ROVE_HOME_DIR = prev
     await rm(home, { recursive: true, force: true })
+  })
+
+  it("forgets running tabs across a gap and restores only activity the peer replays", async () => {
+    const h = fakeClient()
+    const orch = new RemoteOrchestrator(h.client, { role: "pane" })
+    const task = () => orch.engineStateSignal()().get("peer")?.state
+    const tabs = () => orch.engineTabStatesSignal()().get("peer")
+    h.activity("running")
+    h.activity("running", "tab-1")
+    h.activity("running", "tab-2")
+    expect(task()).toBe("running")
+    expect(tabs()?.size).toBe(2)
+
+    h.triggerClose()
+    expect(orch.connectionStateSignal()()).toBe("disconnected")
+    expect(task()).toBeUndefined()
+    expect(tabs()).toBeUndefined()
+
+    vi.spyOn(h.client, "subscribe").mockImplementationOnce(async () => {
+      h.activity("running")
+      h.activity("running", "tab-2")
+      return {}
+    })
+    await vi.advanceTimersByTimeAsync(500)
+    expect(orch.connectionStateSignal()()).toBe("online")
+    expect(task()).toBe("running")
+    expect([...(tabs()?.keys() ?? [])]).toEqual(["tab-2"])
+
+    h.triggerClose()
+    await vi.advanceTimersByTimeAsync(500)
+    expect(orch.connectionStateSignal()()).toBe("online")
+    expect(task()).toBeUndefined()
+    expect(tabs()).toBeUndefined()
   })
 
   it("a pane re-inits after the socket closes, without spawning a daemon", async () => {

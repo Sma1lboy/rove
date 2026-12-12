@@ -17,11 +17,15 @@ export function decodeMachines(payload: unknown): Remote | null {
   if (!p || !Array.isArray(p.machines) || !Array.isArray(p.tasks) || !p.live || typeof p.live !== "object") return null
   const map = (value: unknown) =>
     new Map(value && typeof value === "object" ? Object.entries(value as Record<string, never>) : [])
+  const activity = map(p.live.activity)
+  for (const task of p.tasks as Task[]) {
+    if (task?.origin?.stale) activity.delete(String(task.id))
+  }
   return {
     machines: p.machines as MachineStatus[],
     tasks: p.tasks as Task[],
     live: {
-      activity: map(p.live.activity),
+      activity,
       changes: map(p.live.changes),
       tokens: map(p.live.tokens),
       tabs: map(p.live.tabs),
@@ -41,7 +45,12 @@ export class MachineFeed {
     this.tasksAcc = this.mergedTasks()
     const raw = local.rawChannelSignal("machines")
     const take = (): void => {
-      const next = decodeMachines(raw.get())
+      const payload = raw.get()
+      if (payload === null) {
+        this.liveAcc.set(NO_LIVE)
+        return
+      }
+      const next = decodeMachines(payload)
       if (!next) return
       this.machinesAcc.set(next.machines)
       this.liveAcc.set(next.live)

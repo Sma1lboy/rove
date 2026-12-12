@@ -49,6 +49,25 @@ describe("MachineFeed", () => {
     expect(feed.machinesSignal().get()).toEqual([])
   })
 
+  it("keeps remote rows but drops stale activity on either side of the hub", () => {
+    const { orch, machines } = fakeLocal()
+    const feed = new MachineFeed(orch)
+    const origin = { machineId: "box", hostLabel: "box" }
+    const remote = task("box-1", { origin })
+    const online = push(["box"], [remote])
+    const activity = () => feed.liveSignal().get().activity.get("box-1")
+    machines.set(online)
+    expect(activity()).toBeDefined()
+    machines.set(push(["box"], [task("box-1", { origin: { ...origin, stale: true } })]))
+    expect(activity()).toBeUndefined()
+    expect(feed.tasksSignal().get()[1]?.origin?.stale).toBe(true)
+    machines.set(online)
+    expect(activity()).toBeDefined()
+    machines.set(null)
+    expect(activity()).toBeUndefined()
+    expect(feed.tasksSignal().get()[1]).toBe(remote)
+  })
+
   it("wakes subscribers on a local change and on a machine push", () => {
     const { orch, tasks, machines } = fakeLocal()
     const feed = new MachineFeed(orch)
