@@ -15,6 +15,7 @@ function bot() {
   const sent: (string | undefined)[] = []
   const model = {
     tasks: createStore({ tasks: [{ id: taskId, connector: "bot" }] }),
+    tabs: createStore({}),
     client: {
       async request(_op: string, args: { tabId?: string }) {
         sent.push(args.tabId)

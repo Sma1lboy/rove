@@ -161,8 +161,8 @@ export async function deliver(
         ...(hold ? { queue: true } : {}),
         ...(bot && waits && !hold && tab ? { followUp: true } : {}),
       })
-    const cold = (err: unknown) =>
-      err instanceof BridgeRequestError && err.code === "TAB_NOT_FOUND" && bot && tabId === botTab([])
+    const coldStart = bot && tabId === botTab([]) && !model.tabs.get()[taskId]?.some((tab) => tab.kind === "engine")
+    const cold = (err: unknown) => coldStart && err instanceof BridgeRequestError && err.code === "TAB_NOT_FOUND"
     const request = ask(true).catch((err) => (cold(err) ? ask(false) : Promise.reject(err)))
     pending.set(id, request)
     const res = await request
