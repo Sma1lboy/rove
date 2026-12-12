@@ -79,6 +79,7 @@ export interface ToastAction {
   readonly label: string
   readonly run: () => void
   readonly taskId?: string
+  readonly tabId?: string
 }
 
 export const menu = createStore<MenuState | null>(null)
@@ -330,7 +331,17 @@ function removeToastRecord(id: number): void {
 }
 
 export function toast(text: string, tone: ToastTone = "info", action?: ToastAction, ms?: number): void {
-  if (toasts.get().some((t) => t.text === text && t.tone === tone && !t.leaving)) return
+  const duplicate = toasts
+    .get()
+    .some(
+      (item) =>
+        !item.leaving &&
+        item.text === text &&
+        item.tone === tone &&
+        item.action?.taskId === action?.taskId &&
+        item.action?.tabId === action?.tabId,
+    )
+  if (duplicate) return
   const id = nextToast++
   const item: Toast = { id, text, tone, ...(action ? { action } : {}) }
   toasts.set([...toasts.get(), item])
@@ -349,9 +360,11 @@ export function dismissToast(id: number): void {
   toastDriver?.dismiss(id)
 }
 
-export function dismissTaskToasts(taskId: string): void {
+export function dismissTaskToasts(taskId: string, tabId?: string | null): void {
   for (const item of toasts.get()) {
-    if (item.action?.taskId === taskId) dismissToast(item.id)
+    const action = item.action
+    if (action?.taskId === taskId && (tabId === undefined || !action.tabId || action.tabId === tabId))
+      dismissToast(item.id)
   }
 }
 
