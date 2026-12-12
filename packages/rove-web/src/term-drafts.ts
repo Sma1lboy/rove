@@ -93,3 +93,12 @@ export function appendQuote(key: string, quote: string): void {
   const typed = getDraft(key).trimEnd()
   setDraft(key, typed === "" ? quote : `${typed}\n\n${quote}`)
 }
+
+export function appendAndFocus(key: string, text: string): void {
+  appendQuote(key, text)
+  const field = document.querySelector<HTMLTextAreaElement>(`[data-composer="${CSS.escape(key)}"] textarea`)
+  requestAnimationFrame(() => {
+    field?.focus()
+    field?.setSelectionRange(field.value.length, field.value.length)
+  })
+}
