@@ -16,7 +16,7 @@ export const VERIFY_VERBS: readonly VerbSpec[] = [
         name: "base",
         type: "string",
         placeholder: "REF",
-        description: "Base commit or branch to diff against (defaults to PR base, task baseRef, or origin/main).",
+        description: "Primary repository base commit or branch to diff against (defaults to PR base, task baseRef, or origin/main).",
       },
       {
         name: "engine",

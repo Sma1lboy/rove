@@ -49,6 +49,15 @@ Parallel worktrees often pass local tests while colliding semantically at merge 
 4. **Optional self-repair (`--repair`)**: When the verdict is `BLOCK`, Rove formats the top ranked high/medium findings into a concise repair prompt and sends it back to the session with `--expect-report`.
 5. **Outcome ledger (`~/.rove/outcomes.jsonl`)**: Every verification run appends metadata (risk signals, writer→verifier pair, verdict, hot files, latency, token usage) to power ongoing routing and guardrail decisions.
 
+## Multi-repository verification
+
+For a multi-repository session, `verify` returns one entry per checkout in `repos`.
+Each uses its own PR or task base. An explicit `--base` overrides only the primary.
+Rove checks all worktree paths and base refs before starting reviewers, then runs
+each review separately, including risk selection, timeout, outcome and any repair
+message. The overall verdict is the most severe result (BLOCK, WARN, PASS, SKIPPED)
+when all entries have verdicts. A single checkout keeps its original response shape.
+
 ## See also
 
 - [Agent API](API.md)
