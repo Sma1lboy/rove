@@ -8,7 +8,7 @@ import type { AppModel } from "./model.ts"
 import { BOT_ASK, BOT_AVATAR_ROW } from "./ui/bot.ts"
 import { Button } from "./ui/button.tsx"
 import { Chevron } from "./ui/chevron.tsx"
-import { Fold, Swap } from "./ui/motion.tsx"
+import { EASE_COLORS, Fold, Swap } from "./ui/motion.tsx"
 
 function uniqueBotOwner(source: TaskRow, visible: Map<string, TaskRow>) {
   const seen = new Set<string>()
@@ -93,27 +93,13 @@ export function BotDecisions({ model, payload }: { model: AppModel; payload: Tas
               </div>
             )}
             <div className="flex flex-col gap-2 pt-2">
-              {decisions.map(({ bot, source, gate }) => (
-                <div
-                  key={gate.id}
-                  className={
-                    active && active !== bot.id ? "hidden" : `${BOT_ASK} wrap-anywhere motion-safe:animate-blur-in`
-                  }
-                >
-                  <div className="flex items-center gap-2">
-                    <BotAvatar task={bot} action="waiting" className={BOT_AVATAR_ROW} />
-                    <strong>{bot.label}</strong>
-                    {source.id !== bot.id && <span className="text-meta text-muted">{source.label}</span>}
-                  </div>
-                  <InboxPeek
-                    model={model}
-                    mode="gate"
-                    gate={gate}
-                    taskId={source.id}
-                    tabId={null}
-                    onOpenTab={() => model.select(source.id, gate.tabId)}
-                  />
-                </div>
+              {decisions.map((decision) => (
+                <DecisionCard
+                  key={decision.gate.id}
+                  model={model}
+                  decision={decision}
+                  hidden={!!active && active !== decision.bot.id}
+                />
               ))}
             </div>
           </Fold>
@@ -122,5 +108,50 @@ export function BotDecisions({ model, payload }: { model: AppModel; payload: Tas
         <output className="text-meta text-muted motion-safe:animate-blur-in">{label} · 0</output>
       )}
     </section>
+  )
+}
+
+function DecisionCard({
+  model,
+  decision: { bot, source, gate },
+  hidden,
+}: {
+  model: AppModel
+  decision: ReturnType<typeof botDecisions>[number]
+  hidden: boolean
+}) {
+  const [open, setOpen] = useState(true)
+  return (
+    <div className={hidden ? "hidden" : `${BOT_ASK} wrap-anywhere motion-safe:animate-blur-in`}>
+      <Button
+        variant="row"
+        className={`${EASE_COLORS} flex w-full flex-col justify-center gap-1 rounded-sm text-left hover:bg-hover active:scale-99 touch:min-h-10 motion-reduce:active:scale-none`}
+        aria-expanded={open}
+        aria-label={t(open ? "rail.collapseGroup" : "rail.expandGroup", { name: `${bot.label} · ${gate.question}` })}
+        onClick={() => setOpen(!open)}
+      >
+        <span className="flex w-full items-center gap-2">
+          <BotAvatar task={bot} action="waiting" className={BOT_AVATAR_ROW} />
+          <span className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-2">
+            <strong>{bot.label}</strong>
+            {source.id !== bot.id && <span className="text-meta text-muted">{source.label}</span>}
+          </span>
+          <Chevron right={!open} className="text-muted" />
+        </span>
+        {!open && (
+          <span className="line-clamp-2 text-meta text-muted motion-safe:animate-blur-in">{gate.question}</span>
+        )}
+      </Button>
+      <Fold open={open}>
+        <InboxPeek
+          model={model}
+          mode="gate"
+          gate={gate}
+          taskId={source.id}
+          tabId={null}
+          onOpenTab={() => model.select(source.id, gate.tabId)}
+        />
+      </Fold>
+    </div>
   )
 }

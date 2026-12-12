@@ -70,3 +70,9 @@ test("Bots offers one filter per owner only when multiple bots have open decisio
   expect(text).toContain("Atlas 1")
   expect(html).not.toContain("Hidden")
 })
+
+test("two questions for one bot have distinct disclosure names", () => {
+  const html = render([bot("Atlas")], [ask("Atlas", "g-1"), ask("Atlas", "g-2")])
+  expect(html).toContain('aria-label="Collapse Atlas · Question g-1?"')
+  expect(html).toContain('aria-label="Collapse Atlas · Question g-2?"')
+})
