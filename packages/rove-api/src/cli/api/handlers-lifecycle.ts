@@ -266,7 +266,15 @@ function landRecoveryError(err: unknown, taskId: string): unknown {
   const message = errorMessage(err)
   if (!message.includes(EMPTY_BRANCH_DIRTY_WORKTREE_CODE)) return err
   const branch = /EMPTY_BRANCH_DIRTY_WORKTREE: '([^']+)'/.exec(message)?.[1] ?? "your task branch"
-  return new ApiError(splitDaemonCode(message)?.rest ?? message, EMPTY_BRANCH_DIRTY_WORKTREE_CODE, {
+  return new ApiError(
+    splitDaemonCode(message)?.rest ?? message,
+    EMPTY_BRANCH_DIRTY_WORKTREE_CODE,
+    commitRecovery(taskId, branch),
+  )
+}
+
+export function commitRecovery(taskId: string, branch: string) {
+  return {
     hint: "the worker wrote files but never committed them — send it back to commit its own work, then land again",
     nextCommandArgs: [
       "api",
@@ -276,7 +284,7 @@ function landRecoveryError(err: unknown, taskId: string): unknown {
       "--prompt",
       `your work is uncommitted on ${branch} — commit it yourself with a proper message, then report back`,
     ],
-  })
+  }
 }
 
 function deleteRecoveryError(err: unknown, taskId: string): unknown {
