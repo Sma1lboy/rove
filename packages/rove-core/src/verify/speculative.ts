@@ -173,7 +173,13 @@ export async function extractBranchManifest(
 
   const entries = parseNumstat(numstat)
   const risk = analyzeDiffRisk(diffText, entries)
-  const { exportedSymbols, importedFiles, loadListeners, packageImports } = extractSymbolsAndImports(diffText)
+  // Recover old-path exports without treating moved code as new imports or listeners.
+  const deletions = /^rename from /m.test(diffText)
+    ? await git(cwd, ["diff", "--no-color", "--no-renames", "--diff-filter=D", mergeBase, headOid])
+    : ""
+  const { exportedSymbols, importedFiles, loadListeners, packageImports } = extractSymbolsAndImports(
+    diffText + deletions,
+  )
   const packageNames: Record<string, string> = {}
   const roots = new Set(exportedSymbols.map((e) => e.file.match(/^packages\/[^/]+(?=\/src\/)/)?.[0]))
   for (const root of roots) {

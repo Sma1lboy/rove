@@ -45,12 +45,20 @@ afterEach(() => {
 })
 
 describe("speculative integration and semantic collision detection", () => {
-  test("flags a relative import of an export removed on a sibling branch", async () => {
+  test.each(["removal", "rename"])("flags a relative import after a sibling export %s", async (change) => {
     const repo = makeRepo()
     git(repo, "checkout", "-qb", "a")
-    write(repo, "packages/web/src/shared.ts", "export {}\n")
-    write(repo, "packages/web/src/consumer.ts", 'export const x = "a"\n')
-    git(repo, "commit", "-qam", "inline the last use and remove loadMod")
+    if (change === "rename") {
+      git(repo, "mv", "packages/web/src/shared.ts", "packages/web/src/moved.ts")
+      git(repo, "commit", "-qm", "rename shared without editing it")
+      const diff = git(repo, "diff", "--find-renames", "main", "a")
+      expect(diff).toContain("rename from packages/web/src/shared.ts")
+      expect(diff).not.toContain("@@")
+    } else {
+      write(repo, "packages/web/src/shared.ts", "export {}\n")
+      write(repo, "packages/web/src/consumer.ts", 'export const x = "a"\n')
+      git(repo, "commit", "-qam", "inline the last use and remove loadMod")
+    }
 
     git(repo, "checkout", "-qb", "b", "main")
     write(repo, "packages/web/src/new.ts", 'import { loadMod } from "./shared.ts"\nexport const y = loadMod("b")\n')
