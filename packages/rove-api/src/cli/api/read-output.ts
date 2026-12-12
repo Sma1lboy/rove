@@ -2,10 +2,10 @@ import type { DaemonRpc } from "@sma1lboy/rove-core/client/daemon-session.ts"
 import { withConnectorSources } from "@sma1lboy/rove-core/connectors/inbound-log.ts"
 import { sessionProtocol } from "@sma1lboy/rove-core/engine/engine-presets.ts"
 import { structuredHistoryReader } from "@sma1lboy/rove-core/engine/history-loaders.ts"
+import { type HistoryRange, type HistoryWindow, fullHistory } from "@sma1lboy/rove-core/engine/large-history.ts"
 import type { EngineHistoryReader } from "@sma1lboy/rove-core/engine/registry.ts"
 import { taskSessionId } from "@sma1lboy/rove-core/engine/task-transcript.ts"
 import { readTabsSnapshot, taskEngineArgv } from "@sma1lboy/rove-core/tabs/tab-snapshot.ts"
-import type { Message } from "@sma1lboy/rove-core/types/engine.ts"
 import type { VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
 import { canonicalEngineTab } from "@sma1lboy/rove-daemon/daemon/engine-tabs"
 import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/protocol"
@@ -75,6 +75,12 @@ function sourceChanged(detail: string): ApiError {
   return new ApiError(`${detail} — restart the read without the cursor`, "SOURCE_CHANGED")
 }
 
+async function readWindow({ reader, sessionId }: PinnedHistory, range: HistoryRange) {
+  return reader.readHistoryWindow
+    ? reader.readHistoryWindow(sessionId, range)
+    : fullHistory(await reader.readHistory(sessionId))
+}
+
 export async function readTaskOutput(input: ReadOutputInput, deps: ReadOutputDeps): Promise<ReadOutputEnvelope> {
   const messageLimit = Math.min(Math.max(input.limit ?? DEFAULT_PAGE_MESSAGES, 1), MAX_PAGE_MESSAGES)
   const lineLimit = Math.min(Math.max(input.limit ?? DEFAULT_TAIL_LINES, 1), TERMINAL_TAIL_LINES)
@@ -113,19 +119,19 @@ export async function readTaskOutput(input: ReadOutputInput, deps: ReadOutputDep
     }
     return firstTerminalPage(input, deps, pinned, lineLimit)
   }
-  let messages: readonly Message[]
+  let window: HistoryWindow
   try {
-    messages = await pinned.reader.readHistory(pinned.sessionId)
+    window = await readWindow(pinned, { limit: messageLimit })
   } catch {
     if (input.source === "history") {
       throw new ApiError(`structured history unavailable for ${input.taskId}: history_unreadable`, "HISTORY_REQUIRED")
     }
     return firstTerminalPage(input, deps, "history_unreadable", lineLimit)
   }
-  if (messages.length === 0 && input.source === "auto") {
+  if (window.total === 0 && input.source === "auto") {
     return firstTerminalPage(input, deps, "history_missing", lineLimit)
   }
-  return historyEnvelope(input, pinned.sessionId, messages, { before: messages.length }, messageLimit)
+  return historyEnvelope(input, pinned.sessionId, window, { before: window.total }, messageLimit)
 }
 
 async function resolveHistory(
@@ -163,30 +169,28 @@ async function continueHistory(
   if (typeof pinned === "string" || sid !== cursor.sid) {
     throw sourceChanged(`the engine session changed (was ${cursor.sid}, now ${sid ?? "none"})`)
   }
-  let messages: readonly Message[]
+  let window: HistoryWindow
   try {
-    messages = await pinned.reader.readHistory(cursor.sid)
+    window = await readWindow(pinned, cursor.older ? { before: cursor.idx, limit } : { from: cursor.idx, limit })
   } catch {
     throw new ApiError("history became unreadable — retry, or restart without the cursor", "HISTORY_UNREADABLE")
   }
-  if (cursor.idx > messages.length) throw sourceChanged("the pinned transcript shrank")
-  return historyEnvelope(
-    input,
-    cursor.sid,
-    messages,
-    cursor.older ? { before: cursor.idx } : { from: cursor.idx },
-    limit,
-  )
+  if (cursor.idx > window.total) throw sourceChanged("the pinned transcript shrank")
+  return historyEnvelope(input, cursor.sid, window, cursor.older ? { before: cursor.idx } : { from: cursor.idx }, limit)
 }
 
 function historyEnvelope(
   input: ReadOutputInput,
   sessionId: string,
-  messages: readonly Message[],
+  { messages, offset, total, limited: windowLimited }: HistoryWindow,
   at: { readonly from: number } | { readonly before: number },
   limit: number,
 ): ReadOutputEnvelope {
-  const { page, start, end, limited } = buildHistoryPage(withConnectorSources(messages), at, limit)
+  const local = "from" in at ? { from: at.from - offset } : { before: at.before - offset }
+  const result = buildHistoryPage(withConnectorSources(messages), local, limit)
+  const { page, limited } = result
+  const start = offset + result.start
+  const end = offset + result.end
   const base = { v: 1, task: input.taskId, src: "history", sid: sessionId, tab: input.tab } as const
   return {
     taskId: input.taskId,
@@ -195,9 +199,9 @@ function historyEnvelope(
       sessionId,
       messages: page,
       returnedMessageCount: page.length,
-      totalMessages: messages.length,
+      totalMessages: total,
       firstIndex: start,
-      limited,
+      limited: limited || !!windowLimited,
     },
     cursor: encodeCursor({ ...base, idx: end }),
     olderCursor: start > 0 ? encodeCursor({ ...base, idx: start, older: true }) : null,

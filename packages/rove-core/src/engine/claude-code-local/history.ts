@@ -4,10 +4,11 @@ import path from "node:path"
 import { isObject } from "@sma1lboy/rove-core/lib/is-object.ts"
 import type { EngineUsageSnapshot, Message } from "@sma1lboy/rove-core/types/engine.ts"
 import { isJsonlLineWithinBound, readTextFileBounded } from "../file-bounds"
+import { type HistoryRange, fullHistory, largeHistory } from "../large-history.ts"
 import type { EngineHistoryReader } from "../registry.ts"
 import { vendorConfigHome } from "../vendor-home"
 import { probeContext, probedContext } from "./context-probe"
-import { foldSessionUsage, parseSessionRaw } from "./history-parse"
+import { foldSessionUsage, parseJsonl, parseSessionRaw } from "./history-parse"
 
 export { parseJsonl } from "./history-parse"
 
@@ -85,8 +86,17 @@ export async function latestTranscriptMtimeForWorktree(worktree: string): Promis
 }
 
 export async function readHistory(sessionId: string, deps: HistoryDeps = defaultDeps): Promise<readonly Message[]> {
+  return (await historyWindow(sessionId, deps)).messages
+}
+
+async function historyWindow(sessionId: string, deps: HistoryDeps, range?: HistoryRange) {
   const found = await findSessionRaw(sessionId, deps)
-  return found ? parseSessionRaw(found.path, found.raw, sessionId) : []
+  if (!found) return fullHistory([])
+  if (!found.raw && deps === defaultDeps) {
+    const window = await largeHistory(found.path, sessionId, parseJsonl, range)
+    if (window) return window
+  }
+  return fullHistory(parseSessionRaw(found.path, found.raw, sessionId))
 }
 
 async function findSessionRaw(
@@ -298,6 +308,7 @@ export const claudeHistoryReader: EngineHistoryReader = {
     return [...files].sort((a, b) => a.mtimeMs - b.mtimeMs).map((f) => f.sessionId)
   },
   readHistory: (sessionId) => readHistory(sessionId),
+  readHistoryWindow: (id, range) => historyWindow(id, defaultDeps, range),
   readUsageSnapshot: (sessionId) => readUsageSnapshot(sessionId),
   readSessionModel: (sessionId, worktree) => readSessionModel(sessionId, worktree),
   probeContext: (sessionId) => probeSessionContext(sessionId),

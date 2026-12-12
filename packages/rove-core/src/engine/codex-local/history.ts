@@ -2,6 +2,7 @@ import { unlink } from "node:fs/promises"
 import { isObject } from "@sma1lboy/rove-core/lib/is-object.ts"
 import type { EngineHistory, Message } from "@sma1lboy/rove-core/types/engine.ts"
 import { isJsonlLineWithinBound } from "../file-bounds"
+import { type HistoryRange, fullHistory, largeHistory } from "../large-history.ts"
 import { START_WINDOW_MS, matchFirstInput, transcriptPrefix } from "../task-transcript.ts"
 import { parseJsonl, parseRolloutRaw } from "./history-parse"
 import {
@@ -36,22 +37,35 @@ export async function readHistory(
   sessionId: string,
   deps: HistoryDeps = defaultHistoryDeps,
 ): Promise<readonly Message[]> {
-  return (await readHistoryWithMetrics(sessionId, deps)).messages
+  return (await historyWindow(sessionId, deps)).messages
+}
+
+async function historyWindow(sessionId: string, deps: HistoryDeps, range?: HistoryRange) {
+  const found = await findRolloutRaw(sessionId, deps)
+  if (!found) return fullHistory([])
+  if (!found.raw && deps === defaultHistoryDeps) {
+    const window = await largeHistory(found.file, sessionId, parseJsonl, range)
+    if (window) return window
+  }
+  return fullHistory(parseRolloutRaw(found.file, found.raw, sessionId).messages)
+}
+
+async function findRolloutRaw(sessionId: string, deps: HistoryDeps) {
+  const file = await findRolloutFile(sessionId, deps)
+  if (!file) return
+  try {
+    return { file, raw: await deps.readFile(file) }
+  } catch {
+    return
+  }
 }
 
 export async function readHistoryWithMetrics(
   sessionId: string,
   deps: HistoryDeps = defaultHistoryDeps,
 ): Promise<EngineHistory> {
-  const file = await findRolloutFile(sessionId, deps)
-  if (!file) return { messages: [] }
-  let raw: string
-  try {
-    raw = await deps.readFile(file)
-  } catch {
-    return { messages: [] }
-  }
-  return parseRolloutRaw(file, raw, sessionId)
+  const found = await findRolloutRaw(sessionId, deps)
+  return found ? parseRolloutRaw(found.file, found.raw, sessionId) : { messages: [] }
 }
 
 export async function deleteHistory(sessionId: string, deps: HistoryDeps = defaultHistoryDeps): Promise<void> {
@@ -120,6 +134,7 @@ export const codexHistoryReader: EngineHistoryReader = {
   },
   listSessionIdsForWorktree: (worktree) => listSessionIdsForWorktree(worktree),
   readHistory: (sessionId) => readHistory(sessionId),
+  readHistoryWindow: (id, range) => historyWindow(id, defaultHistoryDeps, range),
   readUsageSnapshot: async (sessionId) => (await readHistoryWithMetrics(sessionId)).usageMetrics,
   readSessionModel: (sessionId) => readSessionModel(sessionId),
   transcriptPath: async (sessionId) => (await findRolloutFile(sessionId)) ?? null,

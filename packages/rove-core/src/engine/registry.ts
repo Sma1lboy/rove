@@ -26,6 +26,7 @@ import { CONTRIB_ENGINE_SPECS, customEngineSpec, isContribEngine } from "./engin
 import type { HeadlessEngine } from "./headless/live.ts"
 import { EMPTY_HISTORY } from "./history-readers.ts"
 import { type EngineHookAdapter, NoopHookAdapter } from "./hook-adapter.ts"
+import type { HistoryRange, HistoryWindow } from "./large-history.ts"
 import type { EngineScreenManifest } from "./screen-state.ts"
 import type { EngineSessionIdentity } from "./session-identity.ts"
 import type { EngineTerminalTitle } from "./terminal-title.ts"
@@ -44,6 +45,7 @@ export interface EngineHistoryReader {
   matchSession?(worktree: string, origin: import("./task-transcript.ts").TranscriptOrigin): Promise<string | null>
   listSessionIdsForWorktree(worktree: string): Promise<readonly string[]>
   readHistory(sessionId: string): Promise<readonly Message[]>
+  readHistoryWindow?(sessionId: string, range: HistoryRange): Promise<HistoryWindow>
   readUsageSnapshot?(sessionId: string): Promise<EngineUsageSnapshot | undefined>
   readSessionModel?(sessionId: string, worktree?: string): Promise<string | null>
   probeContext?(sessionId: string): Promise<void>
