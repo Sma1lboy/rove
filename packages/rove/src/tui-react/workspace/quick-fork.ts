@@ -13,6 +13,7 @@ import { DEFAULT_TASK_VENDOR, type Task, type VendorId } from "@sma1lboy/rove-co
 import { DEFAULT_BASE_REF, getCurrentBranch } from "@sma1lboy/rove-core/worktree/git-snapshot.ts"
 import { useEffect, useState } from "react"
 import type { QuickTaskComposerOptions, QuickTaskResult } from "../component/quick-task-composer"
+import { useLatest } from "../lib/use-latest"
 import { type RoundOrchestrator, runQuickForkRound } from "./quick-fork-round"
 import { setTaskTabs } from "./terminal-tabs-shared"
 import { useSessionAction } from "./use-session-action"
@@ -211,8 +212,10 @@ export function useQuickFork(
   const begin = useSessionAction(hooks.selectedId ?? null)
   const [pending, setPending] = useState<PendingInitialPrompt | null>(null)
 
+  const pendingRef = useLatest(pending)
   useEffect(() => {
-    if (hooks.selectedId !== undefined) setPending((value) => (value?.taskId === hooks.selectedId ? value : null))
+    const value = pendingRef.current
+    if (hooks.selectedId !== undefined && value !== null && value.taskId !== hooks.selectedId) setPending(null)
   }, [hooks.selectedId])
 
   async function onQuickFork(repo: string, result: QuickTaskResult, source?: QuickForkSource): Promise<void> {
