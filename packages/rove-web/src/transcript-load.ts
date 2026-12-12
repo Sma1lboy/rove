@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react"
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
 import { type BridgeClient, BridgeRequestError } from "./bridge.ts"
 import { errorText } from "./dialogs.tsx"
 import type { AppModel } from "./model.ts"
-import { createStore } from "./store.ts"
+import { createStore, useSelector } from "./store.ts"
+import { engineTabId, streamKey } from "./term-contract.ts"
 import {
   EMPTY,
   type RawMessage,
@@ -130,19 +131,32 @@ export async function readUntilLoaded<T>(opts: RetryOpts<T>): Promise<T | null> 
 const SEEN_KEPT = 30
 const seen = new Map<string, TranscriptState>()
 
-function remember(taskId: string, state: TranscriptState): void {
+function remember(key: string, state: TranscriptState): void {
   if (state.kind !== "ready" && state.kind !== "terminal") return
-  seen.delete(taskId)
-  seen.set(taskId, state)
+  seen.delete(key)
+  seen.set(key, state)
   if (seen.size > SEEN_KEPT) seen.delete(seen.keys().next().value as string)
 }
 
 const LAST_KEY = "rove.web.transcript"
 
-function keepReply(taskId: string, reply: ReadReply | null): void {
+type TranscriptTarget = { taskId: string; tab?: string }
+
+function storedReply(target: TranscriptTarget): ReadReply | null {
   try {
-    if (reply) sessionStorage.setItem(LAST_KEY, JSON.stringify({ taskId, reply }))
-    else if (sessionStorage.getItem(LAST_KEY)?.includes(JSON.stringify(taskId))) sessionStorage.removeItem(LAST_KEY)
+    const kept = JSON.parse(sessionStorage.getItem(LAST_KEY) ?? "null") as
+      | (TranscriptTarget & { reply: ReadReply })
+      | null
+    return kept?.taskId === target.taskId && kept.tab === target.tab ? kept.reply : null
+  } catch {
+    return null
+  }
+}
+
+function keepReply(target: TranscriptTarget, reply: ReadReply | null): void {
+  try {
+    if (reply) sessionStorage.setItem(LAST_KEY, JSON.stringify({ ...target, reply }))
+    else if (storedReply(target)) sessionStorage.removeItem(LAST_KEY)
   } catch {}
 }
 
@@ -152,16 +166,12 @@ function readyFrom(reply: ReadReply): TranscriptState | null {
   return { kind: "ready", transcript, cursor: reply.cursor ?? null, older: reply.olderCursor ?? null, ...over(reply) }
 }
 
-function keptState(taskId: string): TranscriptState | null {
-  try {
-    const kept = JSON.parse(sessionStorage.getItem(LAST_KEY) ?? "null") as { taskId?: string; reply?: ReadReply } | null
-    return kept?.taskId === taskId && kept.reply ? readyFrom(kept.reply) : null
-  } catch {
-    return null
-  }
+function firstState(key: string, target: TranscriptTarget): TranscriptState {
+  const cached = seen.get(key)
+  if (cached) return cached
+  const reply = storedReply(target)
+  return (reply && readyFrom(reply)) ?? { kind: "loading" }
 }
-
-const firstState = (taskId: string): TranscriptState => seen.get(taskId) ?? keptState(taskId) ?? { kind: "loading" }
 
 export const chatPending = createStore<string | null>(null)
 
@@ -178,31 +188,49 @@ export function useChatPending(taskId: string, loading: boolean): void {
 const warming = new Set<string>()
 
 export function warmTranscript(model: AppModel, taskId: string): void {
-  if (seen.has(taskId) || warming.has(taskId)) return
-  warming.add(taskId)
+  const engines = model.tabs.get()[taskId]?.filter((tab) => tab.kind === "engine")
+  if (engines?.length !== 1) return
+  const tab = engines[0]?.id
+  if (!tab) return
+  const key = streamKey(taskId, tab)
+  if (seen.has(key) || warming.has(key)) return
+  warming.add(key)
   model.client
-    .request<ReadReply>("output.read", { taskId, limit: PAGE })
+    .request<ReadReply>("output.read", { taskId, tab, limit: PAGE })
     .then((reply) => {
       const ready = readyFrom(reply)
-      if (ready && !seen.has(taskId)) remember(taskId, ready)
+      if (ready && !seen.has(key)) remember(key, ready)
     })
     .catch(() => {})
-    .finally(() => warming.delete(taskId))
+    .finally(() => warming.delete(key))
 }
 
-export function useTranscript(model: AppModel, taskId: string, active = true): TranscriptLoader {
-  const [state, setState] = useState<TranscriptState>(() => firstState(taskId))
-  useEffect(() => remember(taskId, state), [taskId, state])
+export function useTranscript(model: AppModel, taskId: string, active = true, bot = false): TranscriptLoader {
+  const picked = useSelector(model.selection, (s) => (bot && s.taskId === taskId ? s.tabId : null))
+  const tabs = useSelector(model.tabs, (rows) => (bot ? rows[taskId] : undefined))
+  const tab = bot ? (tabs?.length ? engineTabId(tabs, picked) : (picked ?? undefined)) : undefined
+  const target = useMemo(() => (tab ? { taskId, tab } : { taskId }), [taskId, tab])
+  const key = tab ? streamKey(taskId, tab) : taskId
+  const [prior, setPrior] = useState(key)
+  const [state, setState] = useState<TranscriptState>(() => firstState(key, target))
+  useEffect(() => remember(key, state), [key, state])
   const [paging, setPaging] = useState(false)
   const [streaming, setStreaming] = useState(false)
+  if (prior !== key) {
+    setPrior(key)
+    setState(firstState(key, target))
+    setPaging(false)
+    setStreaming(false)
+  }
   const latest = useRef(state)
   latest.current = state
   const busy = useRef(false)
   const turn = useRef(0)
 
   const read = useCallback(
-    (args: Record<string, unknown>) => model.client.request<ReadReply>("output.read", { taskId, limit: PAGE, ...args }),
-    [model, taskId],
+    (args: Record<string, unknown>) =>
+      model.client.request<ReadReply>("output.read", { ...target, limit: PAGE, ...args }),
+    [model, target],
   )
 
   const load = useCallback(async () => {
@@ -220,12 +248,11 @@ export function useTranscript(model: AppModel, taskId: string, active = true): T
     busy.current = false
     if (!reply) return
     const ready = readyFrom(reply)
-    keepReply(taskId, ready ? reply : null)
+    keepReply(target, ready ? reply : null)
     setState(ready ?? { kind: "terminal", tail: reply.terminal?.tail ?? [], ...over(reply) })
-  }, [read, taskId, model])
+  }, [read, target, model])
 
   useEffect(() => {
-    setState(firstState(taskId))
     setStreaming(false)
     if (!taskId) return
     void load()
@@ -241,47 +268,14 @@ export function useTranscript(model: AppModel, taskId: string, active = true): T
       setStreaming(false)
       return
     }
-    let disposed = false
-    let subscribed = false
-
-    const offEvent = model.client.on("transcript.update", (data) => {
-      if (disposed || !isTranscriptUpdateEvent(data) || data.taskId !== taskId || data.tab) return
-      setState((cur) => applyTranscriptUpdate(cur, data))
-    })
-
-    const subscribe = (): void => {
-      const cur = latest.current
-      const cursor = cur.kind === "ready" ? cur.cursor : null
-      void model.client
-        .request<{ streaming?: boolean }>("transcript.subscribe", {
-          taskId,
-          ...(cursor ? { cursor } : {}),
-        })
-        .then(
-          (res) => {
-            if (disposed) return
-            const ok = res?.streaming === true
-            subscribed = ok
-            setStreaming(ok)
-          },
-          () => {
-            if (!disposed) setStreaming(false)
-          },
-        )
-    }
-
-    const offOpen = model.client.onOpen(subscribe)
-
-    return () => {
-      disposed = true
-      offEvent()
-      offOpen()
-      setStreaming(false)
-      if (subscribed) {
-        void model.client.request("transcript.unsubscribe", { taskId }).catch(() => {})
-      }
-    }
-  }, [active, loadedKind, model, taskId])
+    return subscribeTranscript(
+      model.client,
+      target,
+      () => (latest.current.kind === "ready" ? latest.current.cursor : null),
+      (event) => setState((cur) => applyTranscriptUpdate(cur, event)),
+      setStreaming,
+    )
+  }, [active, loadedKind, model, target])
 
   const refresh = useCallback(async () => {
     const now = latest.current
@@ -387,4 +381,39 @@ export function useTranscript(model: AppModel, taskId: string, active = true): T
   }, [load])
 
   return { state, paging, streaming, loadOlder, loadAll, refresh, reload }
+}
+
+export function subscribeTranscript(
+  client: Pick<BridgeClient, "request" | "on" | "onOpen">,
+  target: TranscriptTarget,
+  cursor: () => string | null,
+  update: (event: TranscriptUpdateEvent) => void,
+  streaming: (value: boolean) => void,
+) {
+  let disposed = false
+  let requested = false
+  const offEvent = client.on("transcript.update", (data) => {
+    if (!disposed && isTranscriptUpdateEvent(data) && data.taskId === target.taskId && data.tab === target.tab)
+      update(data)
+  })
+  const offOpen = client.onOpen(() => {
+    requested = true
+    const from = cursor()
+    void client
+      .request<{ streaming?: boolean }>("transcript.subscribe", { ...target, ...(from ? { cursor: from } : {}) })
+      .then(
+        (res) => {
+          if (!disposed) streaming(res?.streaming === true)
+        },
+        () => {
+          if (!disposed) streaming(false)
+        },
+      )
+  })
+  return () => {
+    disposed = true
+    offEvent()
+    offOpen()
+    if (requested) void client.request("transcript.unsubscribe", target).catch(() => {})
+  }
 }

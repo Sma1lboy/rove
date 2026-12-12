@@ -8,7 +8,7 @@ import {
   splitImageRefs,
   toolSummary,
 } from "../src/transcript-data.ts"
-import { type TranscriptState, applyTranscriptUpdate } from "../src/transcript-load.ts"
+import { type TranscriptState, applyTranscriptUpdate, subscribeTranscript } from "../src/transcript-load.ts"
 
 describe("applyTranscriptUpdate", () => {
   test("folds incremental history pushes into an existing transcript and advances cursor", () => {
@@ -147,5 +147,46 @@ test("an image block is the message's picture, also when the message says nothin
   const page = [{ role: "user", blocks: [{ type: "image", path: "/h/.rove/attachments/a.png" }] }]
   expect(addPage(EMPTY, page, 0).entries).toEqual([
     { index: 0, role: "user", at: "", text: "", tools: [], images: ["/h/.rove/attachments/a.png"] },
+  ])
+})
+
+test("a bot subscription follows one tab, including cleanup before the subscribe reply", async () => {
+  const sent: unknown[] = []
+  const updates: unknown[] = []
+  const pending = Promise.withResolvers<{ streaming: boolean }>()
+  let push: (data: unknown) => void = () => {}
+  const stop = subscribeTranscript(
+    {
+      request: <T>(op: string, args?: Record<string, unknown>) => {
+        sent.push([op, args])
+        return pending.promise as Promise<T>
+      },
+      on: (_, handler) => {
+        push = handler
+        return () => {}
+      },
+      onOpen: (subscribe) => {
+        subscribe()
+        return () => {}
+      },
+    },
+    { taskId: "Yuzu", tab: "tab-2" },
+    () => "coffee",
+    (msg) => updates.push(msg),
+    (status) => updates.push(status),
+  )
+  const event = { taskId: "Yuzu", source: "history", tab: "tab-2", cursor: "next" }
+  push({ ...event, tab: "tab-1" })
+  push({ ...event, tab: undefined })
+  push({ ...event, taskId: "Alfred" })
+  push(event)
+  stop()
+  pending.resolve({ streaming: true })
+  await pending.promise
+  push(event)
+  expect(updates).toEqual([event])
+  expect(sent).toEqual([
+    ["transcript.subscribe", { taskId: "Yuzu", tab: "tab-2", cursor: "coffee" }],
+    ["transcript.unsubscribe", { taskId: "Yuzu", tab: "tab-2" }],
   ])
 })
