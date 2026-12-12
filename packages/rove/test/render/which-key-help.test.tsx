@@ -199,7 +199,7 @@ describe("which-key prefix guide", () => {
     )
     const text = await frame()
     const title = locate(text, "ctrl+a — more Rove commands")
-    expect(title.x).toBeGreaterThan(30)
+    expect(title.x).toBeLessThan(6)
     expect(title.y).toBeGreaterThan(15)
     expect(text).toContain("Views")
     expect(text).toContain("Sessions")
@@ -316,6 +316,7 @@ describe("the resolved-action feed against a CELL budget", () => {
 
   it("clips a Chinese label with an ellipsis inside its cell budget", async () => {
     const row = await feedRow("zh")
+    expect(row.indexOf("ctrl+a")).toBe(2)
     expect(row).toContain("打开例行任务…")
     expect(row).not.toContain("定时任务）")
     expect(displayWidth(row.trim())).toBeLessThanOrEqual(HUD_WIDTH - 2)

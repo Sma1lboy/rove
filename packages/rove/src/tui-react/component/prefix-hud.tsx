@@ -157,7 +157,7 @@ export function PrefixHud(props: { left: number; width: number }) {
       <box
         position="absolute"
         zIndex={2400}
-        left={Math.max(0, dims.width - guideWidth - 2)}
+        left={2}
         top={top}
         width={guideWidth}
         height={guideHeight}
@@ -225,7 +225,7 @@ export function PrefixHud(props: { left: number; width: number }) {
 
   const narrow = isNarrowWidth(dims.width)
   const width = narrow ? dims.width : props.width
-  const left = Math.max(0, dims.width - width - 2)
+  const left = narrow ? 0 : props.left
   const top = Math.max(0, dims.height - BOTTOM_MARGIN - lineCount)
 
   return (
