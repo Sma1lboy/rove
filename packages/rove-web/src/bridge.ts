@@ -47,6 +47,7 @@ interface Unsent {
 }
 
 const BACKOFF_MS = [500, 1000, 2000, 4000, 8000, 15000]
+const SEND_ACK_MS = 2000
 const PROBE_MS = 8000
 const LISTEN_MS = 5000
 const QUIET_BEFORE_PROBE_MS = 30_000
@@ -95,10 +96,10 @@ export class BridgeClient {
     window.addEventListener("pagehide", () => this.postUnsent())
   }
 
-  private postUnsent(): void {
+  private postUnsent(only?: Unsent): void {
     if (relayed) return
     for (const u of this.unsent.values()) {
-      if (u.posted) continue
+      if (u.posted || (only && only !== u)) continue
       u.posted = true
       fetch("/send", {
         method: "POST",
@@ -188,7 +189,9 @@ export class BridgeClient {
       const settle =
         <V>(done: (v: V) => void) =>
         (v: V) => {
-          if (this.unsent.delete(once)) done(v)
+          if (!this.unsent.delete(once)) return
+          window.clearTimeout(timer)
+          done(v)
         }
       const u: Unsent = {
         args: sent,
@@ -196,6 +199,10 @@ export class BridgeClient {
         reject: settle(reject),
         posted: false,
       }
+      const timer = window.setTimeout(() => {
+        this.postUnsent(u)
+        this.checkNow()
+      }, SEND_ACK_MS)
       this.unsent.set(once, u)
       this.write<T>(op, sent, onProgress).then(u.resolve, u.reject)
       if (document.visibilityState === "hidden") this.postUnsent()

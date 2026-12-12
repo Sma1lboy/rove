@@ -68,7 +68,7 @@ export function TermComposer({
     taskId,
   )
   const field = useRef<HTMLTextAreaElement>(null)
-  const preparing = useRef(false)
+  const submitting = useRef(false)
   useEffect(() => {
     if (!lead || !local) return
     const owner = () => focusOwner(document.activeElement instanceof HTMLElement ? document.activeElement : null)
@@ -125,25 +125,23 @@ export function TermComposer({
     setTyping(true)
   }
   const send = async (draft = text, hold = false): Promise<boolean> => {
-    if (preparing.current || (draft.trim() === "" && attachments.length === 0)) return false
+    if (submitting.current || (draft.trim() === "" && attachments.length === 0)) return false
     const wipe = (): void => {
       setDraft(key, chat ? leftAfterSend(getDraft(key), draft) : "")
       clear()
     }
-    let prompt = ""
-    preparing.current = true
+    let released = false
+    submitting.current = true
     setBusy(true)
     try {
-      try {
-        prompt = withRefs(draft.trim(), await ready()).trim()
-      } finally {
-        preparing.current = false
-      }
+      const prompt = withRefs(draft.trim(), await ready()).trim()
       if (!prompt) return false
       const going = chat
         ? deliver(model, taskId, tabId, prompt, running && !live?.ask, { hold })
         : model.client.request<SendReply>("tab.send", { taskId, tabId, prompt })
       if (chat) {
+        released = true
+        submitting.current = false
         wipe()
         setBusy(false)
       }
@@ -163,7 +161,10 @@ export function TermComposer({
       if (!chat) toast(sendError(err), "error")
       return chat
     } finally {
-      setBusy(false)
+      if (!released) {
+        submitting.current = false
+        setBusy(false)
+      }
     }
   }
   const fileDrop = useFileDrop(attach)
