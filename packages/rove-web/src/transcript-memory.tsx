@@ -1,6 +1,7 @@
 import { IconBookmarkPlus } from "@tabler/icons-react"
 import { useRef, useState } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
+import { appendMemory, oneLine } from "./bot-memory.ts"
 import type { BridgeClient } from "./bridge.ts"
 import { DialogShell, errorText } from "./dialogs.tsx"
 import { t, useLocale } from "./i18n/index.ts"
@@ -11,24 +12,6 @@ import { DIALOG_BODY } from "./ui/overlay.ts"
 import { ACTIONS, INPUT } from "./ui/text.ts"
 
 const LIMIT = 280
-const file = "MEMORY.md"
-const oneLine = (text: string) =>
-  text
-    .trim()
-    .replace(/^[-*+]\s+/, "")
-    .replace(/\s+/g, " ")
-    .trim()
-
-export async function appendMemory(client: Pick<BridgeClient, "request">, taskId: string, fact: string) {
-  const { files } = await client.request<{ files: Record<string, string> }>("bots.files", { taskId })
-  const expected = files[file] ?? ""
-  if (expected.split("\n").some((line) => oneLine(line) === fact)) return "duplicate"
-  const separator = expected && !expected.endsWith("\n") ? "\n" : ""
-  const text = `${expected}${separator}- ${fact}\n`
-  const result = await client.request<{ conflict?: string }>("bots.fileSave", { taskId, file, text, expected })
-  return result.conflict === undefined ? "saved" : "conflict"
-}
-
 type Target = { client: BridgeClient; bot: TaskRow }
 
 function MemoryDialog({ client, bot, source }: Target & { source: string }) {

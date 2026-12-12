@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test"
-import { appendMemory } from "../src/transcript-memory.tsx"
+import { appendMemory, watchMemory } from "../src/bot-memory.ts"
 
 function memory(initial: string, concurrent?: string) {
   let current = initial
@@ -16,7 +16,7 @@ function memory(initial: string, concurrent?: string) {
       return {} as T
     },
   }
-  return { confirm: (fact: string) => appendMemory(client, "alfred", fact), writes }
+  return { client, confirm: (fact: string) => appendMemory(client, "alfred", fact), writes }
 }
 
 test.each(["", "old", "old\n", "old\n\n"])("one confirmation appends a single fact after %j", async (base) => {
@@ -45,4 +45,21 @@ test("a competing clear is a conflict even when its content is empty", async () 
   const { confirm, writes } = memory("old", "")
   expect(await confirm("Friday")).toBe("conflict")
   expect(writes).toHaveLength(1)
+})
+
+test("only mounted previews for this client and bot receive a successful append", async () => {
+  const first = memory("old", "concurrent")
+  const second = memory("other")
+  const received: string[] = []
+  const update = (text: string) => received.push(text)
+  const stop = watchMemory(first.client, "alfred", update)
+  watchMemory(first.client, "another", update)
+  watchMemory(second.client, "alfred", update)
+  expect(await first.confirm("Friday")).toBe("conflict")
+  expect(received).toEqual([])
+  expect(await first.confirm("Monday")).toBe("saved")
+  expect(await first.confirm("Monday")).toBe("duplicate")
+  stop()
+  expect(await first.confirm("Tuesday")).toBe("saved")
+  expect(received).toEqual(["concurrent\n- Monday\n"])
 })
