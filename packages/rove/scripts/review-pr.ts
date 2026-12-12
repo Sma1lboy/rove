@@ -77,7 +77,7 @@ export async function review({ cwd, base, writer, ledger, run = runVerifier, whi
       diffText,
       risk,
     })
-    const runInput = { cwd, engine, prompt, timeoutMs: 180000 }
+    const runInput = { cwd, engine, prompt, timeoutMs: 300000 }
     const response = run === runVerifier ? await reviewInWorkspace(runInput, head, risk.level) : await run(runInput)
     const { output, usage, model, elapsedMs } = response
     if (!["PASS", "WARN", "BLOCK"].includes(output.verdict)) throw Error("Invalid review verdict")

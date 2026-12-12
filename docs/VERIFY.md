@@ -152,3 +152,8 @@ without executing scripts or following symlinks. For example, ask reviewers
 to trace errors through both local and forwarded verbs. Reviewer prompts,
 diff excerpts and responses persist in engine history. The project can read
 the review history through normal session access.
+
+Reviews use shared-directory child sessions. As with any such session,
+land retains the checkout and branch while other sessions share them.
+Inspect the returned `worktree` and `branchKept` fields. Do not assume
+that a successful merge closed the reviewers or removed their files.
