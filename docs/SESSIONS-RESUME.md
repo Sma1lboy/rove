@@ -20,6 +20,10 @@ rove api send --task-id <id> --tab tab-1 --respawn --prompt "Continue from where
 
 Move a conversation to a different engine in the same directory using **Continue in another engine** (shown in tab menus, on exited-engine notices, and on the rate-limit banner):
 
+On Web and Desktop, choose the destination engine and review the editable first message. For a live session you can pick a suggested model when available. Replacement uses the destination engine’s default. The review shows up to 8,000 characters of recent conversation (up to 1,500 per turn) and the last request (up to 4,000), or the end of the selected terminal when history is unavailable. These are excerpt limits. The actual model context window depends on the engine.
+
+Remove sensitive text before sending. The destination shares the working directory. Rove omits the transcript link and sends your edited message with any attachments, without regenerating the brief. If preview fails, retry or type your own. Cancel discards the draft. A failed send keeps it open. Check for a newly created session before retrying.
+
 - **Live engine:** opens the new engine as a child session sharing the same worktree so both run side by side.
 - **Dead engine:** replaces the tab in place with a fresh conversation seeded with the handoff brief, keeping the old transcript untouched on disk. Headless equivalent:
 

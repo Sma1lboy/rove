@@ -39,6 +39,7 @@ const SCENES: readonly Scene[] = [
   { name: "panel-browser", steps: ["Alfred", "Browser"], phone: null },
   { name: "engine-menu", steps: ["Alfred", "Claude · Engine default"], phone: null },
   { name: "session-recap", steps: ["payments-api"], phone: ["View all sessions"] },
+  { name: "handoff", steps: ["menu:Fix flaky refund webhook test", "Continue in another engine…"] },
   { name: "session-setup", steps: ["Prepare payment retries"] },
   { name: "session-terminal", steps: ["Add pagination to invoices"] },
   {
@@ -70,6 +71,10 @@ const SCENES: readonly Scene[] = [
 ]
 
 async function click(page: Page, label: string): Promise<void> {
+  if (label.startsWith("menu:")) {
+    await page.getByText(label.slice(5), {exact:true}).first().click({button:"right",timeout: STEP_MS})
+    return
+  }
   const exact = { name: label, exact: true }
   const tries = [
     page.getByRole("button", exact),

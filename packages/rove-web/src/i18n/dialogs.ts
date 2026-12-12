@@ -101,12 +101,6 @@ export const en = {
     create: "create",
     needRepo: "pick a workspace first",
   },
-  newChat: {
-    prompt: "first message",
-    start: "start",
-    promptPlaceholder: "optional; empty opens the engine without a message",
-    continueFrom: "Picks up from {engine} · {tab}. The original session stays as it is.",
-  },
   newSession: {
     title: "New session",
     tagline: "Describe the task. Pick a folder if it works on code. The session starts with your first message.",
@@ -343,12 +337,6 @@ export const zh: typeof en = {
     promptPlaceholder: "可选；⌘↵ 创建",
     create: "创建",
     needRepo: "先选一个工作区",
-  },
-  newChat: {
-    prompt: "第一条消息",
-    start: "开始",
-    promptPlaceholder: "可选；留空则直接打开引擎，不发消息",
-    continueFrom: "从 {engine} · {tab} 接着做，原会话保持不动。",
   },
   newSession: {
     title: "新会话",

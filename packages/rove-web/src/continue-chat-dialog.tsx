@@ -1,4 +1,4 @@
-import { useRef, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { AttachmentThumbs, useAttachments, withRefs } from "./attachments.tsx"
 import { ChipRow } from "./chip-row.tsx"
 import { primaryModifier } from "./desktop-browser.ts"
@@ -7,11 +7,12 @@ import { t, useLocale } from "./i18n/index.ts"
 import { isTouch } from "./key-hints.ts"
 import { openCompare } from "./layout.ts"
 import type { AppModel } from "./model.ts"
-import { partialRoundId } from "./new-session.ts"
+import { modelChoices, partialRoundId } from "./new-session.ts"
 import { cycleStop } from "./tab-stops.ts"
 import { EnginePicker, openTab, useEngineChoice } from "./task-dialogs.tsx"
 import { tc } from "./tui-copy.ts"
 import { toast } from "./ui.ts"
+import { Button } from "./ui/button.tsx"
 import { FIELD, FIELD_LABEL, TEXTAREA } from "./ui/form.ts"
 import { useGrow } from "./ui/grow.ts"
 import { DIALOG_BODY } from "./ui/overlay.ts"
@@ -32,12 +33,10 @@ export function ContinueChatDialog(props: {
   const task = model.tasks.get()?.tasks.find((row) => row.id === taskId)
   const tabs = model.tabs.get()[taskId] ?? []
   const openTabId = model.selection.get().taskId === taskId ? model.selection.get().tabId : null
-  const source = tabs.find((row) => row.id === (props.sourceTabId ?? openTabId ?? "tab-1"))
-  const choice = useEngineChoice(
-    model,
-    undefined,
-    props.mode === "continue" ? (source?.engineProtocol ?? undefined) : undefined,
-  )
+  const [tabId] = useState(props.sourceTabId ?? openTabId ?? "tab-1")
+  const source = tabs.find((row) => row.id === tabId)
+  const [replaceTab] = useState(task?.tabStatus?.[tabId]?.reason === "dead")
+  const choice = useEngineChoice(model)
   const [prompt, setPrompt] = useState("")
   const area = useRef<HTMLTextAreaElement>(null)
   const grow = useGrow(prompt, area)
@@ -46,28 +45,39 @@ export function ContinueChatDialog(props: {
   const { busy, error, setError, submit } = useSubmit()
   const { attachments, attach, remove, ready } = useAttachments(model, setError, undefined, taskId)
 
-  const pick = choice.engine
   const fork = props.mode === "fork"
-
-  const sourceTab = (): string => {
-    const open = model.selection.get()
-    return props.sourceTabId ?? (open.taskId === taskId ? open.tabId : null) ?? "tab-1"
+  const [target, setTarget] = useState("")
+  const [modelId, setModelId] = useState("")
+  const pick = fork ? choice.engine : target
+  const engine = choice.engines.find((e) => e.id === pick && e.ready !== false)
+  const models = modelChoices(engine, t("newChat.defaultModel"))
+  const choose = (id: string) => {
+    if (busy) return
+    if (fork) return choice.setEngine(id)
+    if (id !== target) setModelId("")
+    setTarget(id)
   }
-  const sourceDead = (): boolean =>
-    model.tasks.get()?.tasks.find((row) => row.id === taskId)?.tabStatus?.[sourceTab()]?.reason === "dead"
-
-  const handoff = async (): Promise<string> => {
-    const res = await model.client.request<{ kind: string; prompt?: string; engine?: string }>("tab.handoff", {
-      taskId,
-      tabId: sourceTab(),
-    })
-    if (res.kind === "handoff" && res.prompt) return res.prompt
-    throw new Error(
-      res.kind === "no-transcript"
-        ? tc("terminal", "tab.noTranscriptToHandOff", { engine: res.engine ?? "" })
-        : tc("terminal", "tab.nothingToFork"),
+  const [status, setStatus] = useState<"loading" | "ready" | "failed">("loading")
+  useEffect(() => {
+    if (fork || status !== "loading") return
+    let active = true
+    void model.client.request<{ kind: string; prompt?: string }>("tab.handoff", { taskId, tabId, review: true }).then(
+      (res) => {
+        if (!active) return
+        if (res.kind === "handoff" && res.prompt) {
+          setPrompt(res.prompt)
+          setStatus("ready")
+        } else setStatus("failed")
+      },
+      () => {
+        if (active) setStatus("failed")
+      },
     )
-  }
+    return () => {
+      active = false
+    }
+  }, [fork, model, taskId, tabId, status])
+  const blocked = busy || (!fork && (!engine || status === "loading" || !prompt.trim()))
 
   const create = () =>
     submit(async () => {
@@ -99,15 +109,18 @@ export function ContinueChatDialog(props: {
         else if (created) model.selectWhenListed(created)
         return
       }
-      const replaceTab = sourceDead()
-      const lead = replaceTab ? "" : await handoff()
-      const first = [lead, withRefs(prompt.trim(), await ready())].filter(Boolean).join("\n\n")
-      await openTab(model, taskId, {
-        kind: "engine",
-        engine: pick,
-        prompt: first,
-        ...(replaceTab ? { replaceTab: sourceTab() } : {}),
-      })
+      const first = withRefs(prompt, await ready())
+      try {
+        await openTab(model, taskId, {
+          kind: "handoff",
+          engine: pick,
+          prompt: first,
+          ...(modelId ? { model: modelId } : {}),
+          ...(replaceTab ? { replaceTab: tabId } : {}),
+        })
+      } catch {
+        throw new Error(t("newChat.sendFailed"))
+      }
     })
 
   return (
@@ -123,8 +136,8 @@ export function ContinueChatDialog(props: {
             e.preventDefault()
             e.stopPropagation()
             const pool = choice.engines.filter((engine) => engine.ready !== false)
-            const next = pool[(pool.findIndex((engine) => engine.id === choice.engine) + 1) % pool.length]
-            if (next) choice.setEngine(next.id)
+            const next = pool[(pool.findIndex((engine) => engine.id === pick) + 1) % pool.length]
+            if (next) choose(next.id)
           } else if (
             e.key === "Enter" &&
             fork &&
@@ -136,7 +149,7 @@ export function ContinueChatDialog(props: {
         }}
         onSubmit={(e) => {
           e.preventDefault()
-          void create()
+          if (!blocked) void create()
         }}
         onDragOver={(e) => e.preventDefault()}
         onDrop={(e) => {
@@ -144,7 +157,7 @@ export function ContinueChatDialog(props: {
           void attach(Array.from(e.dataTransfer.files))
         }}
       >
-        {!fork && source?.engineName && !sourceDead() && (
+        {!fork && source?.engineName && !replaceTab && (
           <p className={`m-0 ${HINT}`}>
             {t("newChat.continueFrom", {
               engine: source.engineName,
@@ -154,8 +167,38 @@ export function ContinueChatDialog(props: {
         )}
         <div className={FIELD}>
           <span className={`${FIELD_LABEL}`}>{tc("terminal", "tab.engineLabel")}</span>
-          <EnginePicker engines={choice.engines} value={pick} onChange={choice.setEngine} />
+          <EnginePicker engines={choice.engines} value={pick} onChange={choose} />
         </div>
+        {!fork && engine && (
+          <div className={FIELD}>
+            <span className={FIELD_LABEL}>{t("newSession.model")}</span>
+            {!replaceTab && models.length > 1 ? (
+              <ChipRow
+                label={t("newSession.model")}
+                field="model"
+                choices={models}
+                value={modelId}
+                onChange={(id) => {
+                  if (!busy) setModelId(id)
+                }}
+              />
+            ) : (
+              <span>{t("newChat.defaultModel")}</span>
+            )}
+          </div>
+        )}
+        {!fork && replaceTab && <p className={HINT}>{t("newChat.replace")}</p>}
+        {!fork && <p className={HINT}>{t("newChat.review")}</p>}
+        {!fork && status === "failed" && (
+          <div role="alert">
+            {t("newChat.failed")}{" "}
+            {!prompt && (
+              <Button variant="link" onClick={() => setStatus("loading")}>
+                {t("newSession.retry")}
+              </Button>
+            )}
+          </div>
+        )}
         {fork && (
           <>
             <div className={FIELD}>
@@ -181,15 +224,19 @@ export function ContinueChatDialog(props: {
           </>
         )}
         <label className={FIELD}>
-          <span className={`${FIELD_LABEL}`}>{t("newChat.prompt")}</span>
+          <span className={`${FIELD_LABEL}`}>
+            {fork ? t("newChat.prompt") : t("newChat.handoff", { count: prompt.length })}
+          </span>
           <textarea
             ref={grow}
             className={`${INPUT} ${TEXTAREA}`}
             data-field="message"
             // biome-ignore lint/a11y/noAutofocus: the dialog's main field
-            autoFocus
-            rows={4}
-            placeholder={t("newChat.promptPlaceholder")}
+            autoFocus={fork}
+            readOnly={!fork && (busy || status === "loading")}
+            spellCheck={fork ? undefined : false}
+            rows={fork ? 4 : 8}
+            placeholder={fork ? t("newChat.promptPlaceholder") : status === "loading" ? t("newChat.loading") : ""}
             value={prompt}
             onChange={(e) => setPrompt(e.target.value)}
             onPaste={(e) => {
@@ -204,13 +251,23 @@ export function ContinueChatDialog(props: {
           />
         </label>
         <AttachmentThumbs attachments={attachments} onRemove={remove} returnFocus={area} />
-        {isTouch() ? (
-          <p className="text-muted">{t("pages.attachHintTouch")}</p>
-        ) : (
-          <p className={`keys-only mx-0 mt-2 mb-0 ${HINT}`}>{tc("quickTask", "legend")}</p>
+        {fork &&
+          (isTouch() ? (
+            <p className="text-muted">{t("pages.attachHintTouch")}</p>
+          ) : (
+            <p className={`keys-only mx-0 mt-2 mb-0 ${HINT}`}>{tc("quickTask", "legend")}</p>
+          ))}
+        {error && (
+          <p role="alert" className="text-error">
+            {error}
+          </p>
         )}
-        {error && <p className="text-error">{error}</p>}
-        <DialogActions busy={busy} submitLabel={t("newChat.start")} />
+        <DialogActions
+          busy={blocked}
+          submitLabel={
+            fork ? t("newChat.start") : engine ? t("newChat.sendTo", { engine: engine.name }) : t("newChat.choose")
+          }
+        />
       </form>
     </DialogShell>
   )

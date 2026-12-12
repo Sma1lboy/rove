@@ -140,12 +140,20 @@ export function newChatHere(model: AppModel, taskId: string): Promise<void> {
 export async function openTab(
   model: AppModel,
   taskId: string,
-  args: { kind: "engine" | "shell"; engine?: string; prompt?: string; latest?: boolean; replaceTab?: string },
+  args: {
+    kind: "engine" | "shell" | "handoff"
+    model?: string
+    engine?: string
+    prompt?: string
+    latest?: boolean
+    replaceTab?: string
+  },
 ): Promise<void> {
   const { tabId, taskId: child } = await model.client.request<{ tabId: string; taskId?: string }>("tab.new", {
     taskId,
     kind: args.kind,
     ...(args.engine ? { engine: args.engine } : {}),
+    ...(args.model ? { model: args.model } : {}),
     ...(args.prompt ? { prompt: args.prompt } : {}),
     ...(args.latest ? { latest: true } : {}),
     ...(args.replaceTab ? { replaceTab: args.replaceTab } : {}),
