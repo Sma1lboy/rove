@@ -1281,6 +1281,18 @@
             },
             {
               "role": "user",
+              "timestamp": { "$ago_min": 2 },
+              "blocks": [{ "type": "text", "text": "Work on GitHub issue #3248" }],
+              "via": {
+                "connector": "mod",
+                "modId": "local.github-flow",
+                "sender": "GitHub Flow",
+                "owner": false,
+                "text": "Work on GitHub issue #3248"
+              }
+            },
+            {
+              "role": "user",
               "timestamp": {
                 "$ago_min": 1
               },

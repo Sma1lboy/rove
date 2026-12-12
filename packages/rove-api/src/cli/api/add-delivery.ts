@@ -2,6 +2,7 @@ import type { DaemonRpc } from "@sma1lboy/rove-core/client/daemon-session.ts"
 import { roveApiInvocation } from "@sma1lboy/rove-core/engine/interactive-command.ts"
 import type { TaskStatus } from "@sma1lboy/rove-core/types/task.ts"
 import { deliveryFooter } from "@sma1lboy/rove-daemon/daemon/contracts"
+import { modPrompt } from "./mod-prompt.ts"
 import { type DeliveredPrompt, type PromptTarget, type VerbContext, promptMayHaveLanded } from "./types.ts"
 
 export async function applyPostCreateFlags(
@@ -23,15 +24,16 @@ export async function deliverArmed(
   daemon: DaemonRpc,
   taskId: string,
   target: PromptTarget,
-  text: string,
+  prompt: string,
 ): Promise<DeliveredPrompt & { deliveryId?: string }> {
+  const text = modPrompt(prompt)
   if (ctx.args.bool("require-report") !== true && ctx.args.bool("expect-report") !== true) {
     return ctx.runtime.deliverPrompt(daemon, target, text)
   }
   const { deliveryId } = await daemon.request<{ deliveryId: string }>("delivery.arm", {
     taskId,
     tabId: "tab-1",
-    promptHead: text,
+    promptHead: prompt,
   })
   const settle = (delivered: boolean) =>
     daemon.request("delivery.settle", { deliveryId, delivered, tabId: "tab-1" }).catch(() => {})

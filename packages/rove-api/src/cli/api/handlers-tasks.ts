@@ -24,6 +24,7 @@ import { markGateAnswersDelivered, takeOwedGateAnswers } from "./handlers-gates.
 import { assertQueueFlags, queueIfBusy } from "./handlers-queue.ts"
 import { handoffBrief } from "./handoff-brief.ts"
 import { replaceDeadTab } from "./handoff-replace.ts"
+import { modPrompt } from "./mod-prompt.ts"
 import { ptyScopeOf } from "./pty-scope.ts"
 import { awaitingChoiceError, tabsAwaitingChoice } from "./send-menu-guard.ts"
 import { ApiError, type VerbContext, type VerbSpec, helpStep, promptMayHaveLanded } from "./types.ts"
@@ -187,7 +188,7 @@ async function sendNow(ctx: VerbContext, rollback: ReplaceRollback): Promise<unk
     })
   }
   const woke = await wakeExitedBot(daemon, ctx.runtime, res.task, tab)
-  const plain = ctx.args.bool("plain") ? prompt : await withPeerProvenance(daemon, taskId, prompt)
+  const plain = ctx.args.bool("plain") ? prompt : modPrompt(await withPeerProvenance(daemon, taskId, prompt))
   const held = await queueIfBusy(ctx, daemon, res.task, tab, plain)
   if (held) return held
   const target = await activityView(await readActivityRegistry(daemon), res.task, tab)
@@ -304,7 +305,7 @@ interface AdmitReply {
 async function dispatch(ctx: VerbContext): Promise<unknown> {
   const daemon = daemonOf(ctx)
   const taskId = ctx.args.require("task-id")
-  const text = requirePromptText(ctx, "dispatch")
+  const text = modPrompt(requirePromptText(ctx, "dispatch"))
   const tabId = ctx.args.str("tab")
   const self = await ownSession(daemon).catch(() => null)
   const reply = (await daemon.request("session.deliver", {

@@ -1,4 +1,5 @@
 import type { MessageVia } from "@sma1lboy/rove-core/types/engine.ts"
+import { IconPuzzle } from "@tabler/icons-react"
 import { CONN_ICON } from "./connector-icon.ts"
 import { ReplyMarkdown } from "./decode-text.tsx"
 import { t } from "./i18n/index.ts"
@@ -15,7 +16,7 @@ export function FileThumbs({ paths }: { paths: readonly string[] }) {
 }
 
 export function ViaLabel({ via }: { via: MessageVia }) {
-  const Icon = CONN_ICON[via.connector]
+  const Icon = via.connector === "mod" ? IconPuzzle : CONN_ICON[via.connector]
   return (
     <span
       className={s.CHAT_VIA}
@@ -23,7 +24,7 @@ export function ViaLabel({ via }: { via: MessageVia }) {
       data-owner={via.owner}
       data-align-skip="right-aligned: its left edge follows the text width"
     >
-      {!via.owner && (
+      {!via.owner && via.connector !== "mod" && (
         <>
           <span className={s.CHAT_VIA_WHO} title={via.sender}>
             {via.sender ?? t("transcript.viaSomeone")}
@@ -32,7 +33,13 @@ export function ViaLabel({ via }: { via: MessageVia }) {
         </>
       )}
       <Icon className={s.CHAT_VIA_ICON} aria-hidden="true" />
-      {t(`transcript.cardVia.${via.connector}`)}
+      {via.connector === "mod" ? (
+        <span className={s.CHAT_VIA_WHO} title={via.modId}>
+          {via.sender}
+        </span>
+      ) : (
+        t(`transcript.cardVia.${via.connector}`)
+      )}
     </span>
   )
 }

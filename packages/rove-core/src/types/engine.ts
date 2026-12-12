@@ -17,10 +17,10 @@ export interface EngineIdentity {
   readonly shortName: string
 }
 
-export interface MessageVia {
-  readonly connector: "weixin" | "lark"
-  readonly owner: boolean
-  readonly sender?: string
+export type MessageVia = (
+  | { readonly connector: "weixin" | "lark"; readonly owner: boolean; readonly sender?: string }
+  | { readonly connector: "mod"; readonly modId: string; readonly owner: false; readonly sender: string }
+) & {
   readonly text: string
   readonly images?: readonly string[]
   readonly files?: readonly string[]

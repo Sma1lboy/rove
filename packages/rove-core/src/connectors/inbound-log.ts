@@ -41,7 +41,14 @@ export function withConnectorSources(messages: readonly Message[], file = inboun
   if (byPrompt.size === 0) return messages
   return messages.map((message) => {
     if (message.role !== "user" || message.blocks.some((b) => b.type !== "text")) return message
-    const via = byPrompt.get(key(message.blocks.map((b) => (b.type === "text" ? b.text : "")).join("\n\n")))
-    return via ? { ...message, via } : message
+    const raw = message.blocks.map((b) => (b.type === "text" ? b.text : "")).join("\n\n")
+    const text = raw.match(PASTED)?.[2] ?? raw
+    const marker = text.match(/^\s*(\[Rove mod \S+ [a-f0-9-]+\])(?:\r?\n\r?\n|\s)/)
+    if (marker) {
+      const mod = byPrompt.get(marker[1]!)
+      if (mod?.connector === "mod") return { ...message, via: { ...mod, text: text.slice(marker[0].length) } }
+    }
+    const via = byPrompt.get(key(raw))
+    return via && via.connector !== "mod" ? { ...message, via } : message
   })
 }
