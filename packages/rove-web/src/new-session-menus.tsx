@@ -7,6 +7,7 @@ import { useNarrow } from "./layout.ts"
 import { digitRow } from "./new-session.ts"
 import { hideTip } from "./tooltip.ts"
 import { reducedMotion } from "./ui.ts"
+import { buttonClass } from "./ui/button.tsx"
 import { CHAT_CHIP, CHAT_CHIP_WRAP } from "./ui/chat-composer.tsx"
 import {
   BRANCHES,
@@ -76,6 +77,8 @@ export function ChipPopover(props: {
   sans?: boolean
   chat?: boolean
   part?: string
+  action?: { id: string; onFocus: () => void; className?: string }
+  onOpen?: () => void
   onClose?: () => void
   children: (close: () => void) => ReactNode
 }) {
@@ -144,16 +147,30 @@ export function ChipPopover(props: {
     if (!open || narrow) return
     const away = (e: MouseEvent) => {
       const target = e.target as Node
-      if (!root.current?.contains(target) && !pop.current?.contains(target))
+      if (!root.current?.contains(target) && !pop.current?.contains(target)) {
+        if (
+          props.action &&
+          target instanceof Element &&
+          !target.closest("button, input, textarea, select, a, [contenteditable]")
+        ) {
+          requestAnimationFrame(() => button.current?.focus({ preventScroll: true }))
+        }
         setPhase((now) => (reducedMotion() ? "closed" : now === "open" ? "leaving" : now))
+      }
     }
     window.addEventListener("pointerdown", away, true)
     return () => window.removeEventListener("pointerdown", away, true)
-  }, [open, narrow])
+  }, [open, narrow, props.action])
   return (
     <span
       ref={root}
-      className={props.chat ? CHAT_CHIP_WRAP : chipWrap(props.yields)}
+      className={
+        props.action
+          ? "inline-flex min-w-0 max-w-full self-start"
+          : props.chat
+            ? CHAT_CHIP_WRAP
+            : chipWrap(props.yields)
+      }
       onKeyDown={(e) => {
         if (e.key !== "Escape" || !open) return
         e.preventDefault()
@@ -164,7 +181,15 @@ export function ChipPopover(props: {
       <button
         ref={button}
         type="button"
-        className={props.chat ? CHAT_CHIP : chipClass()}
+        id={props.action?.id}
+        onFocus={props.action?.onFocus}
+        className={
+          props.action
+            ? `${buttonClass({ secondary: true })} min-w-0 gap-1 ${props.action.className ?? ""}`
+            : props.chat
+              ? CHAT_CHIP
+              : chipClass()
+        }
         data-field={props.field}
         data-tp-part={props.part}
         title={props.title}
@@ -175,6 +200,7 @@ export function ChipPopover(props: {
           if (open) return dismiss(false)
           hideTip()
           if (narrow) haptic()
+          props.onOpen?.()
           setPhase("open")
         }}
       >
@@ -329,6 +355,10 @@ export function ChoiceMenu(props: {
   })
   const root = useRef<HTMLDivElement>(null)
   useEffect(() => root.current?.focus(), [])
+  useEffect(() => {
+    if (cursor >= 0)
+      root.current?.querySelectorAll<HTMLElement>('[role^="menuitem"]')[cursor]?.scrollIntoView?.({ block: "nearest" })
+  }, [cursor])
   const pinned = props.options.filter((o) => o.pinned)
   const row = (option: Option, i: number) => (
     <OptionRow

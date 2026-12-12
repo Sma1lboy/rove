@@ -68,6 +68,7 @@ const SCENES: readonly Scene[] = [
   { name: "routines", steps: ["Routines"] },
   { name: "connectors", steps: ["Connectors"] },
   { name: "issues", steps: ["Issues"], phone: ["Mods", "Issues"] },
+  { name: "mod-menu", steps: ["Dispatch", "Repo default"], phone: ["Mods", "Dispatch", "Repo default"] },
   { name: "mods", steps: ["Mods"] },
   { name: "inbox", steps: ["inbox 3"] },
   { name: "bots", steps: ["Bots"] },

@@ -30,6 +30,7 @@ const draw = () => send({ type: "box", direction: "row", children: [
   { type: "button", key: "bad", label: "Break" },
   { type: "button", key: "quit", label: "Quit" },
   { type: "input", key: "note", placeholder: "note" },
+  { type:"menu", key:"pick", label:"Model", items:[{key:"fast",label:"Fast"},{key:"off",label:"Off",disabled:true}],other:{key:"custom",label:"Other"} },
   { type: "text", text: "Count: " + count },
   { type: "text", text: "Last: " + last },
 ] })
@@ -40,6 +41,7 @@ process.stdin.on("data", (chunk) => {
   while ((nl = buf.indexOf("\\n")) >= 0) {
     const msg = JSON.parse(buf.slice(0, nl))
     buf = buf.slice(nl + 1)
+    if (msg.type === "press" && msg.key === "fast") { last = msg.key; draw() }
     if (msg.key === "inc") { count++; draw() }
     if (msg.key === "bad") send({ type: "marquee", text: "no" })
     if (msg.key === "quit") process.exit(3)
@@ -92,6 +94,17 @@ const countText = (panes: readonly ModPaneView[]) => textStartingWith(panes, "Co
 const lastText = (panes: readonly ModPaneView[]) => textStartingWith(panes, "Last:")
 
 describe("mods", () => {
+  it("only forwards enabled menu presses and custom submissions", async () => {
+    const { host, latest } = startHost()
+    await waitFor(() => latest().length === 1)
+    for (const key of ["pick", "off", "custom"]) expect(host.pressMod("t.counter", "main", key)).toBe("no-key")
+    expect(host.submitMod("t.counter", "main", "fast", "x")).toBe("no-key")
+    expect(host.pressMod("t.counter", "main", "fast")).toBe("sent")
+    await waitFor(() => lastText(latest()) === "Last: fast")
+    expect(host.submitMod("t.counter", "main", "custom", "slow")).toBe("sent")
+    await waitFor(() => lastText(latest()) === "Last: slow")
+  })
+
   it("publishes a mod's tree and redraws it after a client press", async () => {
     const { host, latest } = startHost()
     await waitFor(() => countText(latest()) === "Count: 0")

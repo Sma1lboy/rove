@@ -3,7 +3,7 @@ name: rove
 description: Use when controlling Rove tasks, parallel coding attempts, hosted agent sessions, task lifecycle, or the daemon-owned issue tracker from a shell. Also use when asked to build or change a Rove mod (模组): actions, events, panes, settings, a native panel, built in one turn from a one-line request. Also use when asked to change how Rove looks (外观, 主题, a theme, "make Rove cyberpunk"): write the theme and switch Rove to it in the same turn. Also the ONLY channel for messaging another agent session on this machine — `rove api send`, never a peer/MCP side channel.
 ---
 
-<!-- rove-skill-version: 175 — bump in lockstep with ROVE_SKILL_VERSION (src/lib/skill-install.ts). -->
+<!-- rove-skill-version: 176 — bump in lockstep with ROVE_SKILL_VERSION (src/lib/skill-install.ts). -->
 
 # Rove shell control
 
@@ -551,7 +551,11 @@ rove mod log local.todo-board                  # a refused tree or a crash says 
 
 - The whole vocabulary: `box` (`direction` row/column, `gap`, `padding` 0-3,
   `border`, `children`), `text` (`text`, `tone`, `bold`), `button` (`key`,
-  `label` ≤40), `input` (`key`, `placeholder`, `value`). `tone` is `info`,
+  `label` ≤40), `input` (`key`, `placeholder`, `value`), `menu` (`key`, `label`,
+  `items: [{key, label, checked?, disabled?}]`, optional `other: {key, label, placeholder?}`).
+  Menus open locally. Handle `press` on enabled item keys and `submit` on the
+  custom key. All keys must be unique in the tree. Allow up to 1,024 entries
+  across menus and keep each label within 40 characters. `tone` is `info`,
   `success`, `warning`, `error` or `muted`. Anything else refuses the whole
   tree and the last good one stays up. No table or list element: build rows
   from boxes. If the request needs more than this, say so instead of faking it.

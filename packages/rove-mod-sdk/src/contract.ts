@@ -148,6 +148,7 @@ export type DaemonChannelName = (typeof DAEMON_CHANNELS)[number]
 export {
   MOD_TONES,
   MOD_TREE_MAX_NODES,
+  MOD_TREE_MAX_MENU_ENTRIES,
   MOD_TREE_MAX_DEPTH,
   MOD_TEXT_MAX,
   MOD_LABEL_MAX,
@@ -162,6 +163,9 @@ export {
   type ModBox,
   type ModText,
   type ModButton,
+  type ModMenu,
+  type ModMenuItem,
+  type ModMenuOther,
   type ModInput,
   type ModNode,
   type ModTreeResult,

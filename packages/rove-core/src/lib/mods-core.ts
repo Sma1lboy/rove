@@ -3,7 +3,8 @@ import type { ModNode, ModPaneView } from "@sma1lboy/rove-daemon/mods/mod-tree"
 export { type ModNode, type ModPaneView, type ModTone, parseModUiPayload } from "@sma1lboy/rove-daemon/mods/mod-tree"
 
 export interface ModControlRef {
-  readonly kind: "button" | "input"
+  readonly kind: "button" | "input" | "menu"
+  readonly menu?: Extract<ModNode, { type: "menu" }>
   readonly mod: string
   readonly pane: string
   readonly key: string
@@ -25,7 +26,8 @@ export function modRailRows(panes: readonly ModPaneView[]): ModRailRow[] {
 export function modControls(panes: readonly ModPaneView[]): ModControlRef[] {
   const out: ModControlRef[] = []
   const walk = (node: ModNode, mod: string, pane: string): void => {
-    if (node.type === "button" || node.type === "input") out.push({ kind: node.type, mod, pane, key: node.key })
+    if (node.type === "button" || node.type === "input" || node.type === "menu")
+      out.push({ kind: node.type, mod, pane, key: node.key, ...(node.type === "menu" ? { menu: node } : {}) })
     else if (node.type === "box") for (const child of node.children) walk(child, mod, pane)
   }
   for (const pane of panes) walk(pane.tree, pane.plugin, pane.id)

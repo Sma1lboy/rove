@@ -128,6 +128,7 @@ Helpers for `[process]` entrypoints (contract and limits: [Mod process](./MOD-PR
 | `Mod.on` | `(event, handler) => void` | Subscribes to mod event envelopes |
 | `Box` | `(props: BoxProps) => ModBoxElement` | `direction`, `gap`, `padding`, `border`, `grow`, `tint`, `children` |
 | `Text` | `(props \| string) => ModText` | `text`, `tone`, `bold`, `small`, `chip` |
+| `Menu` | `(props) => ModMenuElement` | Popup with per-item `onPress` and optional `other.onSubmit(value)` |
 | `Button` | `(props) => ModButtonElement` | `key`, `label`, `tone`, `onPress` |
 | `Input` | `(props) => ModInputElement` | `key`, `placeholder`, `value`, `onSubmit(value)` |
 

@@ -89,6 +89,10 @@ In a browser where `ctrl+w` closes the browser tab, use `ctrl+a` `w` instead. `c
 
 Whenever no text field has focus, `h` and `l` mirror `←` and `→` in pickers, dialogs, schedule fields, Kanban cards, and the Files tree. In the sidebar, `l` opens the highlighted row and `right` focuses the engine pane.
 
+## Mod menus (PROPOSED)
+
+Enter opens the focused menu. ↑ and ↓ move through choices. Enter selects a choice or submits the custom field. Esc dismisses the menu and keeps the mod open.
+
 ## In this section
 
 - [Keys by pane](KEYBINDINGS-PANES.md)

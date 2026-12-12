@@ -8,6 +8,10 @@ reasoning is recorded so the next agent has the context.
 The user-facing vocabulary lives in [`../KEYBINDINGS.md`](../KEYBINDINGS.md).
 `F1` renders the live keymap and is authoritative over both.
 
+## PROPOSED — Mod menu navigation
+
+Use the mod page's existing ↑, ↓, Enter and Esc keys inside the popup. Keep the page cursor on the trigger so Esc dismisses one layer at a time.
+
 ## PROPOSED — Repeat the prefix to send it to the terminal
 
 2026-12-11 · In a focused TUI or Web terminal, pressing the same prefix twice sends one literal stroke unless the pair already runs a command. This keeps readline’s start-of-line shortcut available with the default `ctrl+a` prefix and follows remapped prefixes. Only completed commands appear in the HUD.

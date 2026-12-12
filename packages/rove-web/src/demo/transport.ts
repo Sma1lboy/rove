@@ -105,6 +105,8 @@ class DemoSocket {
     queueMicrotask(() => {
       this.readyState = 1
       this.onopen?.(new Event("open"))
+      if (new URLSearchParams(location.search).has("bots"))
+        this.onmessage?.({ data: JSON.stringify({ event: "mods", data: extras["mods.demo"] }) })
     })
   }
 

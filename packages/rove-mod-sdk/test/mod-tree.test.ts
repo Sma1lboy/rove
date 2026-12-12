@@ -1,4 +1,9 @@
-import { MOD_TREE_MAX_NODES, parseModUiPayload, validateModTree } from "@sma1lboy/rove-mod-sdk/contract"
+import {
+  MOD_TREE_MAX_MENU_ENTRIES,
+  MOD_TREE_MAX_NODES,
+  parseModUiPayload,
+  validateModTree,
+} from "@sma1lboy/rove-mod-sdk/contract"
 import { describe, expect, it } from "vitest"
 
 const counter = {
@@ -19,6 +24,40 @@ const counter = {
 }
 
 describe("validateModTree", () => {
+  it("checks menu keys, fields and the shared menu entry budget", () => {
+    const row = { key: "fast", label: "Fast", checked: true, disabled: false }
+    const menu = {
+      type: "menu",
+      key: "pick",
+      label: "Model",
+      items: [row],
+      other: { key: "custom", label: "Other", placeholder: "ID" },
+    }
+    expect(validateModTree(menu)).toEqual({ ok: true, tree: menu })
+    const catalog = Array.from({ length: MOD_TREE_MAX_MENU_ENTRIES - 1 }, (_, i) => ({ key: String(i), label: "id" }))
+    const full = { ...menu, items: catalog }
+    expect(validateModTree(full).ok).toBe(true)
+    expect(validateModTree({ type: "box", children: [full, { ...menu, key: "second", other: undefined }] }).ok).toBe(
+      false,
+    )
+    for (const bad of [
+      { items: [], other: undefined },
+      { items: null },
+      { items: [row, row] },
+      { items: [null] },
+      { items: [{ ...row, disabled: 1 }] },
+      { items: [{ ...row, checked: "yes" }] },
+      { items: [{ ...row, label: "x".repeat(41) }] },
+      { other: { ...menu.other, placeholder: 3 } },
+      { other: row },
+      { key: "custom" },
+      { items: [...catalog, row] },
+    ])
+      expect(validateModTree({ ...menu, ...bad }).ok).toBe(false)
+    for (const key of ["fast", "custom", "pick"])
+      expect(validateModTree({ type: "box", children: [menu, { type: "input", key }] }).ok).toBe(false)
+  })
+
   it("accepts a tree every host can draw", () => {
     expect(validateModTree(counter)).toEqual({ ok: true, tree: counter })
   })

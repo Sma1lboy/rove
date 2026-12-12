@@ -51,6 +51,8 @@ interface Running {
 }
 
 function treeHasControl(node: ModNode, type: "button" | "input", key: string): boolean {
+  if (node.type === "menu")
+    return type === "input" ? node.other?.key === key : node.items.some((item) => item.key === key && !item.disabled)
   if (node.type === type) return node.key === key
   if (node.type === "box") return node.children.some((child) => treeHasControl(child, type, key))
   return false
