@@ -13,11 +13,11 @@ import type { OutcomeRecord } from "@sma1lboy/rove-core/verify/types.ts"
 import { afterEach, describe, expect, test } from "vitest"
 
 const dirs: string[] = []
-function makeRepo(): string {
+function makeRepo(prefix = ""): string {
   const dir = mkdtempSync(join(tmpdir(), "rove-speculative-test-"))
   dirs.push(dir)
   git(dir, "init", "-q", "-b", "main")
-  write(dir, "packages/web/src/shared.ts", "export function loadMod(u: string) { return u }\n")
+  write(dir, "packages/web/src/shared.ts", `${prefix}export function loadMod(u: string) { return u }\n`)
   write(dir, "packages/web/src/consumer.ts", 'import { loadMod } from "./shared.ts"\nexport const x = loadMod("a")\n')
   git(dir, "add", ".")
   git(dir, "commit", "-qm", "base")
@@ -45,6 +45,41 @@ afterEach(() => {
 })
 
 describe("speculative integration and semantic collision detection", () => {
+  test.each(["removal", "rename"])("flags a relative import after a sibling export %s", async (change) => {
+    const repo = makeRepo(change === "rename" ? "// padding\n".repeat(8192) : "")
+    git(repo, "checkout", "-qb", "a")
+    if (change === "rename") {
+      git(repo, "mv", "packages/web/src/shared.ts", "packages/web/src/moved.ts")
+      git(repo, "commit", "-qm", "rename shared without editing it")
+      const diff = git(repo, "diff", "--find-renames", "main", "a")
+      expect(diff).toContain("rename from packages/web/src/shared.ts")
+      expect(diff).not.toContain("@@")
+    } else {
+      write(repo, "packages/web/src/shared.ts", "export {}\n")
+      write(repo, "packages/web/src/consumer.ts", 'export const x = "a"\n')
+      git(repo, "commit", "-qam", "inline the last use and remove loadMod")
+    }
+
+    git(repo, "checkout", "-qb", "b", "main")
+    write(repo, "packages/web/src/new.ts", 'import { loadMod } from "./shared.ts"\nexport const y = loadMod("b")\n')
+    git(repo, "add", ".")
+    git(repo, "commit", "-qm", "add a new consumer of loadMod")
+
+    const manifests = await Promise.all(
+      ["a", "b"].map((branch) =>
+        extractBranchManifest(repo, { taskId: branch, branch, headRef: branch, worktreePath: null }, "main"),
+      ),
+    )
+    const { fileOverlaps, semanticCollisions } = detectBranchCollisions(manifests)
+    expect(fileOverlaps).toEqual([])
+    expect(semanticCollisions).toContainEqual({
+      kind: "symbol_import_drift",
+      tasks: ["a", "b"],
+      files: ["packages/web/src/shared.ts"],
+      detail: expect.stringContaining("loadMod"),
+    })
+  })
+
   test("resolves workspace subpaths and ignores unrelated events and packages", async () => {
     const repo = makeRepo()
     git(repo, "checkout", "-qb", "a")
