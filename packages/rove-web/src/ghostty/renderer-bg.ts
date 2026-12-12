@@ -65,25 +65,37 @@ export function collectBgRects(
   const ch = metrics.cellHeight
   const pushRow = (row: RenderRow) => {
     const y = row.y * ch + offsetY
+    let tail = -1
     for (const cell of row.cells) {
-      const selected = Boolean(row.selection && cell.x >= row.selection.start && cell.x < row.selection.end)
+      if (cell.width === "spacer-tail" && cell.x === tail) continue
+      const wide = cell.width === "wide"
+      if (wide) tail = cell.x + 1
+      const selected = Boolean(
+        row.selection && cell.x + (wide ? 1 : 0) >= row.selection.start && cell.x < row.selection.end,
+      )
       const bg = cell.style.inverse
         ? (cell.foreground ?? frame.colors.foreground)
         : (cell.background ?? frame.colors.background)
       if (cell.background || cell.style.inverse || selected) {
-        out.push({
-          x: cell.x * cw,
-          y,
-          width: cw,
-          height: ch,
-          color: selected
-            ? focused
-              ? (frame.colors.selectionBackground ?? frame.colors.foreground)
-              : (frame.colors.selectionInactiveBackground ??
-                frame.colors.selectionBackground ??
-                frame.colors.foreground)
-            : bg,
-        })
+        const color = selected
+          ? focused
+            ? (frame.colors.selectionBackground ?? frame.colors.foreground)
+            : (frame.colors.selectionInactiveBackground ?? frame.colors.selectionBackground ?? frame.colors.foreground)
+          : bg
+        const x = cell.x * cw
+        const width = wide ? 2 * cw : cw
+        const prev = out.at(-1)
+        if (
+          prev &&
+          prev.y === y &&
+          prev.x + prev.width === x &&
+          prev.color.r === color.r &&
+          prev.color.g === color.g &&
+          prev.color.b === color.b &&
+          alpha(prev.color) === alpha(color)
+        ) {
+          out[out.length - 1] = { ...prev, width: prev.width + width }
+        } else out.push({ x, y, width, height: ch, color })
       }
     }
   }

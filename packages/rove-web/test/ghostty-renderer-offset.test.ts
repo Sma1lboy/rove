@@ -193,3 +193,26 @@ describe("GhosttyRenderer sub-pixel offset", () => {
     }
   })
 })
+
+test("wide backgrounds include unstyled tails and join the right padding exactly once", () => {
+  const bg = { r: 20, g: 40, b: 80, a: 0.5 }
+  const frame = makeSnapshot([
+    {
+      y: 0,
+      text: "中文 ",
+      wrapped: false,
+      wrapContinuation: false,
+      selection: null,
+      cells: [
+        { ...cell(0, "中", bg), width: "wide" },
+        { ...cell(1, ""), width: "spacer-tail" },
+        { ...cell(2, "文", bg), width: "wide" },
+        { ...cell(3, "", bg), width: "spacer-tail" },
+        cell(4, " ", bg),
+      ],
+    },
+  ])
+  expect(collectBgRects(frame, metrics, true, true).filter((r) => r.y === 0)).toEqual([
+    { x: 0, y: 0, width: 50, height: 20, color: bg },
+  ])
+})

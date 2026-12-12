@@ -1,6 +1,7 @@
 import type { TerminalBufferState } from "@gespenst/core/headless"
 import "@gespenst/core/style.css"
 import { BridgeRequestError } from "./bridge.ts"
+import { nudgeReplay, replayFrame } from "./ghostty/replay.ts"
 import { type GhosttyTerminal, createGhosttyTerminal } from "./ghostty/terminal.ts"
 import { terminalFontFamily, terminalTheme } from "./prefs-theme.ts"
 import { prefsStore } from "./prefs.ts"
@@ -64,7 +65,6 @@ export async function mountGhosttyTerminal(o: MountOpts): Promise<TermHandle> {
     theme: toGhosttyTheme(theme),
     ...(sized() ? {} : { cols: 80, rows: 24 }),
   })
-  if (sized()) gterm.fit()
 
   let disposed = false
   const cover = createGhosttyCover(gterm, el, () => terminalFontFamily.get() ?? FONT_FAMILY)
@@ -119,22 +119,19 @@ export async function mountGhosttyTerminal(o: MountOpts): Promise<TermHandle> {
       .catch(() => {})
   }
 
+  let firstFrame: ReturnType<typeof replayFrame> | undefined
   const offData = client.on("term.data", (raw) => {
     const p = streamPayload(raw)
     if (!p?.data || p.stream !== expected) return
     const bytes = decode(p.data)
     if (held) held.push({ bytes, chars: p.data.length })
-    else if (stream) writeAcked(bytes, p.data.length)
+    else if (stream) {
+      firstFrame?.live()
+      writeAcked(bytes, p.data.length)
+    }
   })
 
-  const nudgeRepaint = (owner: string): Promise<unknown> => {
-    const { cols, rows } = gterm.geometry
-    if (rows <= 2) return Promise.resolve()
-    return client
-      .request("term.resize", { stream: owner, cols, rows: rows - 1 })
-      .then(() => new Promise((ok) => window.setTimeout(ok, 60)))
-      .then(() => (stream === owner ? client.request("term.resize", { stream: owner, cols, rows }) : undefined))
-  }
+  const nudgeRepaint = (owner: string) => nudgeReplay(client, owner, () => (stream === owner ? gterm.geometry : null))
 
   const offReset = client.on("term.reset", (raw) => {
     const p = resetPayload(raw)
@@ -153,6 +150,7 @@ export async function mountGhosttyTerminal(o: MountOpts): Promise<TermHandle> {
   })
 
   const reveal = () => {
+    if (disposed) return
     if (el.dataset) el.dataset.termReady = "1"
     o.onPainted?.()
   }
@@ -173,9 +171,12 @@ export async function mountGhosttyTerminal(o: MountOpts): Promise<TermHandle> {
   )
 
   const attach = async (): Promise<void> => {
+    firstFrame?.dispose()
+    firstFrame = undefined
     held = []
     stream = null
     try {
+      if (sized()) gterm.fit()
       const { cols, rows } = gterm.geometry
       const res = await client.request<{
         stream: string
@@ -197,6 +198,12 @@ export async function mountGhosttyTerminal(o: MountOpts): Promise<TermHandle> {
       smooth.reset()
       if (replayed && !cover.raised) cover.raise(cover.snapshot())
       replayed = true
+      if (sized()) gterm.fit()
+      const frame =
+        !paintedOnce && res.alive && res.replay && gterm.geometry.rows > 2
+          ? replayFrame(() => painted(true))
+          : undefined
+      firstFrame = frame
       replies.replay((parsed) => {
         const bytes = decode(res.replay)
         images.push(bytes)
@@ -204,9 +211,9 @@ export async function mountGhosttyTerminal(o: MountOpts): Promise<TermHandle> {
           .writeAsync(withReset(bytes))
           .then(() => {
             if (disposed) return
-            if (sized()) gterm.fit()
             parsed()
-            painted(true)
+            if (frame) frame.parsed()
+            else painted(true)
             wrote()
             requestAnimationFrame(() =>
               requestAnimationFrame(() => {
@@ -223,7 +230,10 @@ export async function mountGhosttyTerminal(o: MountOpts): Promise<TermHandle> {
       alive = res.alive
       if (res.alive && gterm.geometry.rows > 2) {
         void nudgeRepaint(res.stream)
-          .then(() => window.setTimeout(cover.lower, 250))
+          .then(() => {
+            frame?.resized()
+            window.setTimeout(cover.lower, 250)
+          })
           .catch(cover.lower)
       } else cover.lower()
       const textarea = gterm.element.querySelector("textarea")
@@ -324,6 +334,7 @@ export async function mountGhosttyTerminal(o: MountOpts): Promise<TermHandle> {
   )
 
   const offViewport = gterm.on("viewportChange", ({ state }) => {
+    firstFrame?.rendered()
     lastState = state
     links.invalidate()
     images.redraw()
@@ -449,6 +460,7 @@ export async function mountGhosttyTerminal(o: MountOpts): Promise<TermHandle> {
     },
     dispose() {
       disposed = true
+      firstFrame?.dispose()
       document.removeEventListener("visibilitychange", onVisible)
       cover.dispose()
       observer.disconnect()
