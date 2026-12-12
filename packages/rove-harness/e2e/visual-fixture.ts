@@ -81,7 +81,7 @@ export const VISUAL_PTY_COMMAND = `${[
   ),
 ].join(" ")} bun run dev:sandbox`
 
-const FIXTURE_VERSION = "6"
+const FIXTURE_VERSION = "7"
 const FIXTURE_MARKER = join(VISUAL_ROOT, "fixture-ok")
 
 function assertSafeVisualRoot(): void {
@@ -120,6 +120,7 @@ async function seedStartupState(): Promise<void> {
   const state: Record<string, string | boolean | string[]> = {
     "app.lastRunVersion": packageJson.version,
     welcomed: true,
+    "hints.termEngine.seen": true,
     "sidebar.rowStyle": "twoLine",
     skillHintSeen: "1",
     savedRepos: [VISUAL_REPO],
