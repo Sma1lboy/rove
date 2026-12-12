@@ -26,7 +26,7 @@ import {
   useRemoteTarget,
 } from "./new-session-machine.tsx"
 import { ChipPopover } from "./new-session-menus.tsx"
-import { AdvancedToggle, ComposerMore, keepOptionsVisible } from "./new-session-more.tsx"
+import { AdvancedOptions, ComposerMore } from "./new-session-more.tsx"
 import { useRepoProbes } from "./new-session-probes.ts"
 import type { ProbeResult } from "./new-session-probes.ts"
 import { cloneLabel, remoteCheckout, remoteRef } from "./new-session-remote.ts"
@@ -307,6 +307,29 @@ export function StartComposer({ model, seed }: { model: AppModel; seed: NewSessi
         }}
       >
         {seed.retryOf && <SessionAction seed={seed} source={seed.retryOf.label} target={engineName} />}
+        {hasOptions && (
+          <AdvancedOptions open={advanced} onToggle={() => expand(!advanced)}>
+            {(machines.length > 0 || at_.e2b) && (
+              <MachineChip
+                at={at_}
+                onPick={(alias) => {
+                  repoTouched.current = true
+                  at_.switchTo(alias, primary)
+                  setRepoQuery("")
+                  setUngrouped(false)
+                }}
+                onSilent={() => openMachines(model)}
+              />
+            )}
+            {showModel && <ModelChip models={models} model={modelValue} onModel={setPickedModel} />}
+            <ComposerMore
+              busy={busy}
+              onLater={canSchedule ? (at) => void start(at) : undefined}
+              onInvalid={setError}
+              agentPlace={remote ? { machine: machineName, there: engineThere, onPick: at_.setEngineThere } : undefined}
+            />
+          </AdvancedOptions>
+        )}
         <div className={C.CARD} {...targets?.drop}>
           {targets?.over && <DropHint label={t("layout.composerDrop")} />}
           {!remote && <AttachmentThumbs attachments={attachments} onRemove={remove} returnFocus={area} />}
@@ -462,32 +485,8 @@ export function StartComposer({ model, seed }: { model: AppModel; seed: NewSessi
           </div>
           <div className={C.BAR_GROUP_END}>
             <EngineChip choice={engineMenu} picks={picks} available={compareAvailable} missing={shown.missing} />
-            {hasOptions && <AdvancedToggle open={advanced} onToggle={() => expand(!advanced)} />}
           </div>
         </div>
-        {hasOptions && advanced && (
-          <div data-align-controls ref={keepOptionsVisible} className={C.OPTIONS}>
-            {(machines.length > 0 || at_.e2b) && (
-              <MachineChip
-                at={at_}
-                onPick={(alias) => {
-                  repoTouched.current = true
-                  at_.switchTo(alias, primary)
-                  setRepoQuery("")
-                  setUngrouped(false)
-                }}
-                onSilent={() => openMachines(model)}
-              />
-            )}
-            {showModel && <ModelChip models={models} model={modelValue} onModel={setPickedModel} />}
-            <ComposerMore
-              busy={busy}
-              onLater={canSchedule ? (at) => void start(at) : undefined}
-              onInvalid={setError}
-              agentPlace={remote ? { machine: machineName, there: engineThere, onPick: at_.setEngineThere } : undefined}
-            />
-          </div>
-        )}
         <ComposerNote
           progress={busy ? progress : ""}
           error={error}

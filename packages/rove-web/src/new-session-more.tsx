@@ -1,4 +1,3 @@
-import { autoUpdate } from "@floating-ui/dom"
 import { IconAdjustmentsHorizontal } from "@tabler/icons-react"
 import { type ReactNode, useState } from "react"
 import { t } from "./i18n/index.ts"
@@ -101,29 +100,22 @@ function Row(props: { label: string; dim?: ReactNode; sub?: boolean; disabled?: 
   )
 }
 
-export function keepOptionsVisible(panel: HTMLDivElement | null) {
-  const form = panel?.closest("form")
-  const viewport = form?.parentElement
-  if (!panel || !form || !viewport) return
-  return autoUpdate(form, panel, () => {
-    const top = form.getBoundingClientRect().top + panel.offsetTop
-    const shift = Math.max(0, viewport.getBoundingClientRect().top - top)
-    panel.style.translate = shift ? `0 ${shift}px` : ""
-  })
-}
-
-export function AdvancedToggle({ open, onToggle }: { open: boolean; onToggle: () => void }) {
+export function AdvancedOptions(props: { open: boolean; onToggle: () => void; children: ReactNode }) {
+  const { open, onToggle, children } = props
   return (
-    <Button
-      variant="row"
-      className={C.chipClass(open)}
-      title={t("newSession.advanced")}
-      aria-expanded={open}
-      onClick={onToggle}
-    >
-      <IconAdjustmentsHorizontal aria-hidden="true" className="hidden size-4 narrow:block" />
-      <span className={C.CHIP_WORD}>{t("newSession.advanced")}</span>
-      <Chevron right={!open} className="narrow:hidden" />
-    </Button>
+    <div data-align-controls className={C.OPTIONS}>
+      <Button
+        variant="row"
+        className={C.chipClass(open)}
+        title={t("newSession.advanced")}
+        aria-expanded={open}
+        onClick={onToggle}
+      >
+        <IconAdjustmentsHorizontal aria-hidden="true" className="hidden size-4 narrow:block" />
+        <span className={C.CHIP_WORD}>{t("newSession.advanced")}</span>
+        <Chevron right={!open} className="narrow:hidden" />
+      </Button>
+      {open && <div className={C.OPTION_ITEMS}>{children}</div>}
+    </div>
   )
 }

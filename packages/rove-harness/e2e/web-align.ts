@@ -200,6 +200,7 @@ async function run({ size, scheme, scene }: (typeof jobs)[number]): Promise<void
         const positions = () =>
           Promise.all([page.locator("form textarea"), toggle].map((el) => el.evaluate((node) => node.getBoundingClientRect().top)))
         const before = await positions()
+        if (before[1] >= before[0]) throw new Error("Advanced must open above the prompt")
         await toggle.click()
         await page.locator('form [data-field="model"]').waitFor({ timeout: STEP_MS })
         const after = await positions()
