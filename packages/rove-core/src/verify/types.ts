@@ -90,6 +90,9 @@ export interface VerifyEvidencePacket {
 }
 
 export interface OutcomeRecord {
+  readonly head?: string
+  readonly findings?: readonly VerifyFinding[]
+  readonly feedback?: readonly ReviewFeedback[]
   readonly id: string
   readonly ts: string
   readonly taskId: string
@@ -122,4 +125,15 @@ export interface OutcomeSummary {
   readonly totalInputTokens: number
   readonly totalCachedInputTokens: number
   readonly totalOutputTokens: number
+}
+
+export interface ReviewFeedback {
+  readonly outcomeId: string
+  readonly at: string
+  readonly kind: "fixed" | "false-positive" | "regression" | "ci"
+  readonly evidence: string
+  readonly finding?: number
+  readonly pull?: number
+  readonly status?: string
+  readonly merged?: boolean
 }

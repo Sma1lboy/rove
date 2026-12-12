@@ -90,3 +90,21 @@ Integration also recognizes workspace package imports when a package under
 Listener warnings pair added global error, unhandled rejection, message error
 or Vite preload error handlers with a dynamic load in the same package.
 These line-based signals can miss multiline registrations and computed event names.
+
+## Check what happened after review
+
+New outcomes retain the individual findings in the local ledger. A clean worktree
+also records its commit. In a Rove checkout run `bun packages/rove/scripts/review-feedback.ts sync`
+to correlate the latest 20 GitHub PRs to those commits. The command appends
+changed unit-gate results and merge state to `outcomes.jsonl.feedback`.
+A superseded revision never inherits its replacement's passing checks.
+
+Record a confirmed fix, false positive or later regression with a test or commit as evidence.
+The number is the one-based index in the outcome's findings. Regressions apply to the review.
+Inspect the history with `rove api outcomes`. CI success alone never confirms a fix.
+
+```sh
+bun packages/rove/scripts/review-feedback.ts mark OUTCOME_ID fixed 1 COMMIT
+bun packages/rove/scripts/review-feedback.ts mark OUTCOME_ID false-positive 1 "test and result"
+bun packages/rove/scripts/review-feedback.ts mark OUTCOME_ID regression - ISSUE_URL
+```
