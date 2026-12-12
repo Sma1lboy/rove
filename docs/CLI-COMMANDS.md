@@ -210,6 +210,7 @@ rove bot create <name> [--id <id>] [--engine <engine>] [--json]
 rove bot list [--json]
 rove bot show <id> [--json]
 rove bot open <id> [--json]
+rove bot set <id> --model <model> [--json]
 rove bot pause <id>
 rove bot resume <id>
 ```

@@ -4,7 +4,13 @@ import { join } from "node:path"
 import type { DaemonRpc } from "../client/daemon-session.ts"
 import { engineProtocolKey } from "../engine/engine-presets.ts"
 import { engineSpec } from "../engine/engine-spec.ts"
-import { HEADLESS_SUBCOMMAND, headlessLivePath, readHeadlessLive } from "../engine/headless/live.ts"
+import {
+  HEADLESS_SUBCOMMAND,
+  headlessControlPath,
+  headlessLivePath,
+  readHeadlessLive,
+  sendHeadlessControl,
+} from "../engine/headless/live.ts"
 import { engineCommandKey, engineNameKey } from "../engine/interactive-command.ts"
 import { roveCliInvocation } from "../lib/invocation.ts"
 import { quoteShellArg } from "../lib/shell-command.ts"
@@ -139,6 +145,18 @@ export async function ensureBotSession(client: Pick<DaemonRpc, "request">, bot: 
   updateBot(bot.id, { taskId })
   await ensureBotWake(client, bot, taskId)
   return taskId
+}
+
+export async function setBotModel(
+  client: Pick<DaemonRpc, "request">,
+  bot: BotRecord,
+  model: string,
+  tab = "tab-1",
+): Promise<{ taskId: string; live: boolean }> {
+  const taskId = await ensureBotSession(client, updateBot(bot.id, { model }))
+  const live = readHeadlessLive(headlessLivePath(taskId, tab)) !== null
+  if (live) sendHeadlessControl(headlessControlPath(taskId, tab), { op: "model", model })
+  return { taskId, live }
 }
 
 interface RoutineRow {

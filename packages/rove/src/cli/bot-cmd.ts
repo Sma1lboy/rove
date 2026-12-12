@@ -1,11 +1,13 @@
 import { parseArgs } from "node:util"
 import { invokeVerb } from "@sma1lboy/rove-api/cli/api-cmd.ts"
 import { SUBCOMMAND_VERBS } from "@sma1lboy/rove-api/cli/subcommands.ts"
-import { ensureBotSession } from "@sma1lboy/rove-core/bots/session.ts"
+import { ensureBotSession, setBotModel } from "@sma1lboy/rove-core/bots/session.ts"
 import { type BotRecord, botHome, getBot, listBots, updateBot } from "@sma1lboy/rove-core/bots/store.ts"
 import { openDaemonSession } from "@sma1lboy/rove-core/client/daemon-session.ts"
 import { hasHelpFlag } from "@sma1lboy/rove-core/lib/argv.ts"
 import { ROVE_PRODUCT_NAME } from "@sma1lboy/rove-core/product.ts"
+import { readTabsSnapshot } from "@sma1lboy/rove-core/tabs/tab-snapshot.ts"
+import { canonicalEngineTab } from "@sma1lboy/rove-daemon/daemon/engine-tabs"
 
 const CLI = `${ROVE_PRODUCT_NAME} bot`
 
@@ -20,6 +22,9 @@ const USAGE = `Usage:
   ${CLI} list [--json]
   ${CLI} show ID [--json]
   ${CLI} open ID [--json]             make sure the bot has its pinned session; prints the task id
+  ${CLI} set ID --model MODEL [--json]
+                                      run the bot on another model from now on; a running
+                                      conversation switches at once
   ${CLI} pause ID | resume ID
 
 A bot is a standing personal agent: a home directory under ~/.rove/bots/<id>/ with SOUL.md (who it
@@ -106,6 +111,20 @@ export async function runBotSubcommand(argv: readonly string[]): Promise<void> {
       try {
         const taskId = await ensureBotSession(session.client, bot)
         print(values.json, { taskId }, taskId)
+      } finally {
+        session.close()
+      }
+      return
+    }
+    if (verb === "set") {
+      const model = values.model?.trim()
+      if (!model) throw new UsageError("set needs --model MODEL")
+      const session = await openDaemonSession()
+      try {
+        const tab = bot.taskId ? canonicalEngineTab(readTabsSnapshot(bot.taskId)?.tabs ?? [])?.id : undefined
+        const { taskId, live } = await setBotModel(session.client, bot, model, tab)
+        const next = getBot(bot.id) ?? bot
+        print(values.json, { bot: next, taskId, live }, `${line(next)}  ${model}${live ? "  (switched now)" : ""}`)
       } finally {
         session.close()
       }
