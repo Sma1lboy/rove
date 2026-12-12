@@ -1,4 +1,4 @@
-import { IconDots, IconPlus, IconSearch } from "@tabler/icons-react"
+import { IconDots, IconPlus } from "@tabler/icons-react"
 import { useEffect, useState } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
 import { BotAvatar } from "./bot-avatar.tsx"
@@ -19,8 +19,8 @@ import { BOT_AVATAR, BOT_AVATAR_HERO, BOT_ROW_TEXT } from "./ui/bot.ts"
 import { Button } from "./ui/button.tsx"
 import { EASE_COLORS } from "./ui/motion.tsx"
 import { PAGE_SCROLL, PAGE_TITLE, PG_TOP } from "./ui/page.ts"
-import { SETTINGS_SEARCH_ICON, SETTINGS_SEARCH_WRAP, TOOLBAR_SEARCH_INPUT } from "./ui/settings.ts"
 import { Tabs } from "./ui/tabs.tsx"
+import { ToolbarSearch } from "./ui/toolbar-search.tsx"
 import { TOOLBAR_HEIGHT } from "./ui/toolbar.ts"
 
 function BotRow({ model, task, asks }: { model: AppModel; task: TaskRow; asks: number }) {
@@ -137,17 +137,12 @@ export function BotsView({ model }: { model: AppModel }) {
                 value={tab}
                 onChange={setTab}
               />
-              <div className={`${SETTINGS_SEARCH_WRAP} w-60 narrow:w-full`}>
-                <IconSearch className={SETTINGS_SEARCH_ICON} aria-hidden="true" />
-                <input
-                  type="search"
-                  className={TOOLBAR_SEARCH_INPUT}
-                  value={query}
-                  onChange={(e) => setQuery(e.target.value)}
-                  placeholder={t("bots.search")}
-                  aria-label={t("bots.search")}
-                />
-              </div>
+              <ToolbarSearch
+                className="w-60 narrow:w-full"
+                label={t("bots.search")}
+                value={query}
+                onChange={setQuery}
+              />
             </div>
             {rows.length ? (
               <ul key={tab} className="m-0 list-none p-0 motion-safe:animate-blur-in">
