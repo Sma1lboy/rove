@@ -2,10 +2,10 @@ import { unlink } from "node:fs/promises"
 import { isObject } from "@sma1lboy/rove-core/lib/is-object.ts"
 import type { EngineHistory, Message } from "@sma1lboy/rove-core/types/engine.ts"
 import { isJsonlLineWithinBound } from "../file-bounds"
-import { type HistoryRange, fullHistory, largeHistory } from "../large-history.ts"
+import { type HistoryRange, fullHistory, readJsonlWindow } from "../history-window.ts"
 import { START_WINDOW_MS, matchFirstInput, transcriptPrefix } from "../task-transcript.ts"
 import { scanJsonlFromEnd } from "../transcript-tail.ts"
-import { codexContextFromRecord, parseJsonl, parseRolloutRaw } from "./history-parse"
+import { codexContextFromRecord, codexFold, parseJsonl, parseRolloutRaw } from "./history-parse"
 import {
   type HistoryDeps,
   defaultHistoryDeps,
@@ -38,17 +38,20 @@ export async function readHistory(
   sessionId: string,
   deps: HistoryDeps = defaultHistoryDeps,
 ): Promise<readonly Message[]> {
-  return (await historyWindow(sessionId, deps)).messages
+  const found = await findRolloutRaw(sessionId, deps)
+  if (!found) return []
+  if (!found.raw && deps === defaultHistoryDeps)
+    return (await readJsonlWindow(found.file, codexFold(sessionId), { limit: 50 })).messages
+  return parseRolloutRaw(found.file, found.raw, sessionId).messages
 }
 
-async function historyWindow(sessionId: string, deps: HistoryDeps, range?: HistoryRange) {
-  const found = await findRolloutRaw(sessionId, deps)
-  if (!found) return fullHistory([])
-  if (!found.raw && deps === defaultHistoryDeps) {
-    const window = await largeHistory(found.file, sessionId, parseJsonl, range)
-    if (window) return window
+async function historyWindow(sessionId: string, deps: HistoryDeps, range: HistoryRange) {
+  if (deps === defaultHistoryDeps) {
+    const file = await findRolloutFile(sessionId, deps)
+    return file ? readJsonlWindow(file, codexFold(sessionId), range) : fullHistory([], range)
   }
-  return fullHistory(parseRolloutRaw(found.file, found.raw, sessionId).messages)
+  const found = await findRolloutRaw(sessionId, deps)
+  return fullHistory(found ? parseRolloutRaw(found.file, found.raw, sessionId).messages : [], range)
 }
 
 async function findRolloutRaw(sessionId: string, deps: HistoryDeps) {

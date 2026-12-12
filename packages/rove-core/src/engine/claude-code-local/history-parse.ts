@@ -2,6 +2,7 @@ import { isObject } from "@sma1lboy/rove-core/lib/is-object.ts"
 import type { Message } from "@sma1lboy/rove-core/types/engine.ts"
 import { isJsonlLineWithinBound } from "../file-bounds"
 import { createAppendParseCache, sortByTimestamp } from "../history-cache"
+import type { JsonlFold } from "../history-window.ts"
 import { STOP } from "../transcript-tail.ts"
 import { normalizeClaudeContent } from "./normalize"
 import {
@@ -17,13 +18,20 @@ interface ParseState {
   side: ReadonlySet<string>
 }
 
-const cache = createAppendParseCache<ParseState, string>({
-  initial: () => ({ messages: [], side: new Set() }),
-  parseChunk: (chunk, prev, sessionId) => {
-    const next = parseLines(chunk, sessionId, prev.side, prev.messages.at(-1))
-    if (!next.messages.length && next.side === prev.side) return prev
-    return { messages: prev.messages.concat(next.messages), side: next.side }
-  },
+function foldChunk(chunk: string, prev: ParseState, sessionId: string): ParseState {
+  const next = parseLines(chunk, sessionId, prev.side, prev.messages.at(-1))
+  if (!next.messages.length && next.side === prev.side) return prev
+  return { messages: prev.messages.concat(next.messages), side: next.side }
+}
+
+const initialState = (): ParseState => ({ messages: [], side: new Set() })
+
+const cache = createAppendParseCache<ParseState, string>({ initial: initialState, parseChunk: foldChunk })
+
+export const claudeFold = (sessionId: string): JsonlFold<ParseState> => ({
+  initial: initialState,
+  step: (line, state) => foldChunk(line, state, sessionId),
+  messages: (state) => state.messages,
 })
 
 export function parseSessionRaw(filePath: string, raw: string, sessionId: string): readonly Message[] {

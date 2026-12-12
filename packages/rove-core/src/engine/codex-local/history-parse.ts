@@ -3,6 +3,7 @@ import type { ContentBlock } from "@sma1lboy/rove-core/types/content.ts"
 import type { EngineHistory, EngineUsageSnapshot, Message } from "@sma1lboy/rove-core/types/engine.ts"
 import { isJsonlLineWithinBound } from "../file-bounds"
 import { createAppendParseCache, sortByTimestamp } from "../history-cache"
+import type { JsonlFold } from "../history-window.ts"
 import { completedTools } from "./completed"
 import { codexImage, normalizeCodexContent } from "./normalize"
 import { isSyntheticCodexUserRow } from "./synthetic"
@@ -21,6 +22,12 @@ const emptyState: CodexParseState = { messages: [], latestUsage: undefined, late
 const cache = createAppendParseCache<CodexParseState, string>({
   initial: () => emptyState,
   parseChunk: foldRolloutChunk,
+})
+
+export const codexFold = (sessionId: string): JsonlFold<CodexParseState> => ({
+  initial: () => emptyState,
+  step: (line, state) => foldRolloutChunk(line, state, sessionId),
+  messages: (state) => state.messages,
 })
 
 export function parseRolloutRaw(filePath: string, raw: string, sessionId: string): EngineHistory {
