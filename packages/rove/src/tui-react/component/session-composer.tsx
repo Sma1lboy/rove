@@ -18,6 +18,8 @@ export function SessionComposer(props: {
   editing: boolean
   edit: () => void
   action?: string
+  leave?: () => void
+  onEdit?: (prompt: string) => void
   cancelSelected?: boolean
   submit: () => void
   cancel: () => void
@@ -58,12 +60,24 @@ export function SessionComposer(props: {
               focused={props.editing}
               onMouseUp={props.edit}
               keyBindings={[{ name: "return", action: "submit" }]}
+              onContentChange={() => {
+                if (props.editor.current) props.onEdit?.(props.editor.current.plainText)
+              }}
               onSubmit={props.submit}
             />
           )}
           {props.attachments}
           {props.action ? (
             <box flexDirection="row" justifyContent="flex-end" gap={2}>
+              {props.leave ? (
+                <DialogActions
+                  paddingTop={0}
+                  paddingBottom={0}
+                  label={t("quickTask.leave")}
+                  focused={false}
+                  onPress={props.leave}
+                />
+              ) : null}
               {props.cancelSelected !== undefined ? (
                 <DialogActions
                   paddingTop={0}

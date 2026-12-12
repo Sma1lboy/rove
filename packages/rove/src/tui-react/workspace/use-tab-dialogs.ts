@@ -29,6 +29,7 @@ import {
   retargetUnstartedEngine,
   unstartedEngineTab,
 } from "./fork-chat-tab"
+import { useHandoffDraft } from "./handoff-drafts"
 import { type ChildSpawnRequest, type QuickForkSource, quickForkComposerOptions } from "./quick-fork"
 import { tabTitle } from "./tab-strip"
 import { useSessionAction } from "./use-session-action"
@@ -53,6 +54,7 @@ export function useTabDialogs(deps: {
 }): {
   requestRename: () => void
   requestContinue: () => void
+  resumeLabel?: string
   requestQuickFork: () => void
   newConversation: (vendor: VendorId) => void
   newShell: () => void
@@ -76,7 +78,9 @@ export function useTabDialogs(deps: {
   const tabVendor = (active.kind === "engine" ? active.vendor : undefined) ?? deps.vendor
   const source = liveSourceProtocol(active, tabVendor)
   const session = active.kind === "engine" ? active.sessionId : null
-  const begin = useSessionAction(JSON.stringify([deps.taskId, active.id, session, tabVendor, source, deps.worktree]))
+  const key = JSON.stringify([deps.taskId, active.id, session, tabVendor, source, deps.worktree])
+  const begin = useSessionAction(key)
+  const { draft, save } = useHandoffDraft(key)
   const sourceLabel = () =>
     t("quickTask.from", {
       engine: engineDisplayName(tabVendor),
@@ -117,6 +121,8 @@ export function useTabDialogs(deps: {
         signal,
         source: sourceLabel(),
         defaultVendor: tabVendor,
+        draft,
+        save,
         replace,
         destination: deps.onSpawnChild ? "child" : "tab",
         plan: (vendor) =>
@@ -132,13 +138,22 @@ export function useTabDialogs(deps: {
         } else update(pinSession(addForkTab(state, vendor, target, plan.sessionId), target))
       } else if (plan.kind === "handoff") {
         if (replace !== latest.current.sourceDead()) {
+          save({ vendor, prompt: plan.prompt })
           deps.notifyError(t("quickTask.changed"))
           return
         }
         if (replace) {
           update(pinSession(replaceTabWithHandoff(state, active.id, vendor, plan.prompt), vendor))
           latest.current.restartActive()
-        } else if (deps.onSpawnChild) deps.onSpawnChild({ parentTaskId: deps.taskId, vendor, prompt: plan.prompt })
+        } else if (deps.onSpawnChild)
+          deps.onSpawnChild({
+            parentTaskId: deps.taskId,
+            vendor,
+            prompt: plan.prompt,
+            onSpawnFailure: () => {
+              if (!signal.aborted) save({ vendor, prompt: plan.prompt })
+            },
+          })
         else update(pinSession(addHandoffTab(state, vendor, plan.prompt), vendor))
       }
     })()
@@ -163,5 +178,6 @@ export function useTabDialogs(deps: {
     })()
   }
 
-  return { requestRename, requestContinue, requestQuickFork, newConversation, newShell }
+  const resumeLabel = draft ? t("quickTask.resume", { engine: engineDisplayName(draft.vendor) }) : undefined
+  return { resumeLabel, requestRename, requestContinue, requestQuickFork, newConversation, newShell }
 }

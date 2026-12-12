@@ -9,6 +9,7 @@ const mocks = vi.hoisted(() => ({
 vi.mock("@opentui/react", () => ({
   useRenderer: () => ({ copyToClipboardOSC52: mocks.copyToClipboardOSC52 }),
 }))
+vi.mock("../../src/tui-react/workspace/use-session-action", () => ({ useSessionAction: () => vi.fn() }))
 vi.mock("../../src/tui-react/lib/use-latest", () => ({
   useLatest: <T>(value: T) => ({ current: value }),
 }))

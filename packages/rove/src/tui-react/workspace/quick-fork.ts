@@ -168,6 +168,7 @@ export async function runSpawnChild(
     await hooks.enterTask(task.id)
     return task.id
   } catch (err) {
+    if (!hooks.signal?.aborted) request.onSpawnFailure?.()
     console.error("[rove workspace] spawn child task failed:", err)
     hooks.notifyError(t("tasks.toast.childFailed", { error: userFacingErrorMessage(err) }))
     return undefined
@@ -180,6 +181,7 @@ interface PendingInitialPrompt {
 }
 
 export interface ChildSpawnRequest {
+  readonly onSpawnFailure?: () => void
   readonly parentTaskId: string
   readonly vendor: VendorId
   readonly prompt?: string

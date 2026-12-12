@@ -265,7 +265,7 @@ export function TerminalTabs(props: TerminalTabsProps): ReactNode {
   const tabCloseRef = useLatest(tabClose)
 
   const engineDeadRef = useRef(false)
-  const { requestRename, requestContinue, requestQuickFork, newConversation, newShell } = useTabDialogs({
+  const { resumeLabel, requestRename, requestContinue, requestQuickFork, newConversation, newShell } = useTabDialogs({
     dialog,
     t,
     state,
@@ -362,6 +362,11 @@ export function TerminalTabs(props: TerminalTabsProps): ReactNode {
           vendor={active.vendor ?? props.vendor}
           hookSessionId={props.hookTabStates?.get(active.id)?.sessionId}
         />
+      ) : null}
+      {resumeLabel ? (
+        <box flexDirection="row" paddingLeft={1} flexShrink={0}>
+          <text fg={theme.primary} onMouseUp={requestContinue}>{`[ ${resumeLabel} ]`}</text>
+        </box>
       ) : null}
       {hydrating ? (
         <box flexGrow={1} paddingLeft={1} paddingTop={1}>

@@ -1,4 +1,6 @@
 export const en = {
+  leave: "Keep draft",
+  resume: "Resume handoff → {engine}",
   from: "From {engine} · {title}",
   fork: "Fork",
   newWorktree: "→ New session · new worktree · {target}",
@@ -23,6 +25,8 @@ export const en = {
 }
 
 export const zh: typeof en = {
+  leave: "暂存离开",
+  resume: "继续交接 → {engine}",
   from: "来自 {engine} · {title}",
   fork: "派生会话",
   newWorktree: "→ 新会话 · 独立工作树 · {target}",

@@ -10,11 +10,15 @@ import { useT } from "../i18n"
 import { useBindings } from "../lib/keymap"
 import { type DialogContext, showDialog } from "../ui/dialog"
 import { ChipRow } from "../ui/dialog-parts"
+import type { HandoffDraft } from "../workspace/handoff-drafts"
 import { SessionComposer } from "./session-composer"
 import { SessionEngines } from "./session-engines"
 
 interface Options {
   source: string
+  draft?: HandoffDraft
+  onDraft?: (value: HandoffDraft) => void
+  leave?: () => void
   defaultVendor: VendorId
   availableVendors: readonly VendorId[]
   destination: "child" | "tab"
@@ -30,16 +34,22 @@ export function ContinueEngineDialogView(
 ) {
   const t = useT()
   const vendors = props.availableVendors.length ? props.availableVendors : ALL_VENDORS
-  const [pick, setPick] = useState(vendors.includes(props.defaultVendor) ? props.defaultVendor : vendors[0]!)
+  const preferred = props.draft?.vendor ?? props.defaultVendor
+  const [pick, setPick] = useState(vendors.includes(preferred) ? preferred : vendors[0]!)
   const [editing, setEditing] = useState(false)
   const [result, setResult] = useState<ChatForkPlan | { kind: "error"; message: string }>()
   const editor = useRef<TextareaRenderable | null>(null)
-  const { plan } = props
+  const { plan, draft, onDraft } = props
   useEffect(() => {
     let current = true
     void plan(pick).then(
       (value) => {
-        if (current) setResult(value)
+        if (!current) return
+        if (value.kind === "handoff") {
+          const prompt = draft?.vendor === pick ? draft.prompt : value.prompt
+          onDraft?.({ vendor: pick, prompt })
+          setResult({ kind: "handoff", prompt })
+        } else setResult(value)
       },
       (error) => {
         if (current) setResult({ kind: "error", message: userFacingErrorMessage(error) })
@@ -48,7 +58,7 @@ export function ContinueEngineDialogView(
     return () => {
       current = false
     }
-  }, [plan, pick])
+  }, [plan, pick, draft, onDraft])
   function choose(vendor: VendorId) {
     setEditing(false)
     if (vendor === pick) return
@@ -112,6 +122,8 @@ export function ContinueEngineDialogView(
       message={message()}
       editor={editor}
       initialPrompt={handoff ? result.prompt : undefined}
+      onEdit={(prompt) => onDraft?.({ vendor: pick, prompt })}
+      leave={handoff ? props.leave : undefined}
       editing={editing}
       edit={() => setEditing(true)}
       action={native ? t("quickTask.fork") : handoff ? t("quickTask.send") : undefined}
@@ -126,8 +138,19 @@ export function ContinueEngineDialogView(
   )
 }
 
-function show(dialog: DialogContext, opts: Omit<Options, "availableVendors"> & { signal: AbortSignal }) {
-  return showDialog<Choice>(
+async function show(
+  dialog: DialogContext,
+  opts: Omit<Options, "availableVendors" | "onDraft" | "leave"> & {
+    signal: AbortSignal
+    save: (draft: HandoffDraft | undefined) => void
+  },
+) {
+  let current = opts.draft
+  let left = false
+  const onDraft = (value: HandoffDraft) => {
+    current = value
+  }
+  const result = await showDialog<Choice>(
     dialog,
     (resolve) => (
       <SessionEngines>
@@ -135,13 +158,22 @@ function show(dialog: DialogContext, opts: Omit<Options, "availableVendors"> & {
           <ContinueEngineDialogView
             {...opts}
             availableVendors={ids}
+            onDraft={onDraft}
+            leave={() => dialog.clear()}
             onSubmit={resolve}
             onCancel={() => resolve(undefined)}
           />
         )}
       </SessionEngines>
     ),
-    { signal: opts.signal },
+    {
+      signal: opts.signal,
+      onLeave: () => {
+        left = true
+      },
+    },
   )
+  opts.save(left ? current : undefined)
+  return result
 }
 export const ContinueEngineDialog = { show }

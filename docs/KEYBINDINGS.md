@@ -49,7 +49,7 @@ Tap `ctrl+a`, then press the second key within 5 seconds. Press `esc` to cancel.
 
 `ctrl+a` `c` forks natively for Claude and Codex and hands off transcripts for other built-in engines ([Engines](./ENGINES-RESUME.md#resuming-and-forking)).
 
-**PROPOSED** In Continue and Run again, use `tab` or `shift+tab` to switch between the editable brief and the controls. In Continue, `ctrl+e` cycles engines. Changing engines prepares a fresh brief. Choosing a chip only selects the target. Press `enter` to confirm or `esc` to discard. Same-engine native forks keep history without sending a brief. `ctrl+a` `f` opens Fork with its branch and attempt controls.
+**PROPOSED** In Continue and Run again, use `tab` or `shift+tab` to switch between the editable brief and the controls. In Continue, `ctrl+e` cycles engines. Click outside or choose **Keep draft** to leave an editable handoff in memory. Return to its source tab and click **Resume handoff** or use `ctrl+a` `c`. Sending, pressing `esc` or exiting the TUI clears the draft. Choosing a chip only selects the target. Press `enter` to confirm or `esc` to discard. Same-engine native forks keep history without sending a brief. `ctrl+a` `f` opens Fork with its branch and attempt controls.
 
 When the **DAEMON OUT OF DATE** banner shows, `ctrl+a` `r` restarts the daemon and relaunches the TUI (live sessions survive).
 

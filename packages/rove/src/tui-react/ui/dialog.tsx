@@ -83,13 +83,13 @@ function Dialog(props: {
   )
 }
 
-type StackEntry = { key: number; element: () => ReactNode; onClose?: () => void }
+type StackEntry = { key: number; element: () => ReactNode; onClose?: () => void; onCancel?: () => void }
 
 let entrySeq = 0
 
 export type DialogContext = {
   clear(options?: { refocus?: boolean }): void
-  replace(thunk: () => ReactNode, onClose?: () => void): void
+  replace(thunk: () => ReactNode, onClose?: () => void, onCancel?: () => void): void
   push(thunk: () => ReactNode, onClose?: () => void): void
   pop(): void
   readonly stack: readonly StackEntry[]
@@ -153,7 +153,8 @@ export function DialogProvider(props: { children?: ReactNode }) {
       if (selection.getSelectedText()) return
     }
     const current = stackRef.current.at(-1)
-    current?.onClose?.()
+    if (current?.onCancel) current.onCancel()
+    else current?.onClose?.()
     setStack((s) => s.slice(0, -1))
     refocus()
   }, [renderer, refocus])
@@ -168,12 +169,12 @@ export function DialogProvider(props: { children?: ReactNode }) {
         if (options?.refocus === false) focusRef.current = null
         else refocus()
       },
-      replace(thunk, onClose) {
+      replace(thunk, onClose, onCancel) {
         captureFocusIfFirst()
         for (const item of stackRef.current) item.onClose?.()
         setSize("medium")
         setPlacement("center")
-        setStack([{ key: ++entrySeq, element: thunk, onClose }])
+        setStack([{ key: ++entrySeq, element: thunk, onClose, onCancel }])
       },
       push(thunk, onClose) {
         captureFocusIfFirst()
@@ -253,13 +254,16 @@ export function useOptionalDialog(): DialogContext | null {
 export function showDialog<T>(
   dialog: DialogContext,
   body: (resolve: (value: T | undefined) => void) => ReactNode,
-  opts?: { size?: DialogSize; signal?: AbortSignal },
+  opts?: { size?: DialogSize; signal?: AbortSignal; onLeave?: () => void },
 ): Promise<T | undefined> {
   return new Promise<T | undefined>((resolve) => {
     const signal = opts?.signal
     if (signal?.aborted) return resolve(undefined)
     let settled = false
-    const abort = () => finish(undefined)
+    const abort = () => {
+      if (!settled) opts?.onLeave?.()
+      finish(undefined)
+    }
     const settle = (value: T | undefined) => {
       if (settled) return false
       settled = true
@@ -273,6 +277,10 @@ export function showDialog<T>(
     signal?.addEventListener("abort", abort)
     dialog.replace(
       () => body(finish),
+      () => {
+        if (!settled) opts?.onLeave?.()
+        settle(undefined)
+      },
       () => {
         settle(undefined)
       },
