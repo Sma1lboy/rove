@@ -45,6 +45,7 @@ function visibleRuns(term: Terminal): Run[] {
 }
 
 export interface TermImages {
+  resetCursorImages(): void
   push(bytes: Uint8Array): void
   dispose(): void
 }
@@ -126,6 +127,7 @@ export function attachKittyImages(term: Terminal): TermImages {
         schedule()
       }
     },
+    resetCursorImages: () => images.resetCursorImages(),
     dispose() {
       if (frame) cancelAnimationFrame(frame)
       for (const sub of subs) sub.dispose()

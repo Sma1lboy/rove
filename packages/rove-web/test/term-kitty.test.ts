@@ -84,3 +84,10 @@ test.each([1, 9, 4096])(
     expect(store.images.size).toBe(0)
   },
 )
+
+test("a replay drops cursor previews but preserves placeholder images", async () => {
+  const store = await feed(`${stream}\x1b[1;1H${apc("a=T,f=100,i=41,c=2,r=2,C=1;AAAA")}`, 2)
+  expect(store.hasPlacements).toBe(true)
+  store.resetCursorImages()
+  expect([...store.images.keys()]).toEqual([7])
+})

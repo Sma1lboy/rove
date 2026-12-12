@@ -63,7 +63,6 @@ export class KittyImages {
 
   constructor(private readonly changed: () => void) {}
 
-  // Only explicit CUP immediately before an APC is unambiguous without emulating the terminal.
   private open(): void {
     const cup = /^\[(\d{1,5});(\d{1,5})H$/.exec(this.preceding.slice(1))
     this.position = cup ? { x: Number(cup[2]) - 1, y: Number(cup[1]) - 1 } : undefined
@@ -223,6 +222,20 @@ export class KittyImages {
     }
     image?.bitmap?.close()
     if (this.images.delete(id)) this.changed()
+  }
+
+  resetCursorImages(): void {
+    this.apc = null
+    this.upload = null
+    this.escPending = false
+    this.preceding = ""
+    if (!this.hasPlacements) return
+    for (const [id, image] of this.images) {
+      if (!image.position) continue
+      image.bitmap?.close()
+      this.images.delete(id)
+    }
+    this.changed()
   }
 
   get hasPlacements(): boolean {

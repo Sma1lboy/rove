@@ -135,6 +135,7 @@ export function mountTerminal(o: MountOpts): TermHandle {
     const p = resetPayload(raw)
     if (!p || p.stream !== expected || !stream || held) return
     const owner = stream
+    images.resetCursorImages()
     replies.replay((parsed) => writeAcked(withReset(decode(p.replay)), p.replay.length, parsed))
     if (alive) void nudgeRepaint(owner).catch(() => {})
   })
@@ -143,6 +144,7 @@ export function mountTerminal(o: MountOpts): TermHandle {
     if (!p || p.stream !== expected) return
     alive = false
     o.setNotice({ kind: "exited", code: p.code ?? null })
+    images.resetCursorImages()
     o.onExit(p.code ?? null)
   })
 
@@ -201,6 +203,7 @@ export function mountTerminal(o: MountOpts): TermHandle {
       heldBack = null
       ignoreWipe = true
       replies.replay((parsed) => {
+        images.resetCursorImages()
         const bytes = decode(res.replay)
         images.push(bytes)
         term.write(withReset(bytes), () => {

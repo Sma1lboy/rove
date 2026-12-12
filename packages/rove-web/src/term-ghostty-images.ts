@@ -49,17 +49,15 @@ export function ghosttyVisibleRuns(snapshot: ViewportSnapshot): GhosttyImageRun[
 }
 
 export interface GhosttyTermImages {
+  resetCursorImages(): void
   push(bytes: Uint8Array): void
-  redraw(): void
+  redraw(back?: number): void
   dispose(): void
 }
 
-export function attachGhosttyImages(
-  gterm: GhosttyTerminal,
-  getBackground: () => string,
-  scrollback: () => number,
-): GhosttyTermImages {
+export function attachGhosttyImages(gterm: GhosttyTerminal, getBackground: () => string): GhosttyTermImages {
   let canvas: HTMLCanvasElement | null = null
+  let scrollback = 0
   let frame = 0
   let active = false
   let disposed = false
@@ -113,7 +111,7 @@ export function attachGhosttyImages(
         ctx.clearRect(0, 0, w, h)
         const cw = w / snapshot.cols
         const ch = h / snapshot.rows
-        images.drawPlacements(ctx, cw, ch, scrollback())
+        images.drawPlacements(ctx, cw, ch, scrollback)
         const background = getBackground()
         for (const run of runs) {
           const rx = run.x * cw
@@ -157,7 +155,11 @@ export function attachGhosttyImages(
         schedule()
       }
     },
-    redraw: schedule,
+    redraw(back = scrollback) {
+      scrollback = back
+      schedule()
+    },
+    resetCursorImages: () => images.resetCursorImages(),
     dispose() {
       disposed = true
       if (frame) cancelAnimationFrame(frame)

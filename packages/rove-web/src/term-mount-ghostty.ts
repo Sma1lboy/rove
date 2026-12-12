@@ -100,11 +100,7 @@ export async function mountGhosttyTerminal(o: MountOpts): Promise<TermHandle> {
   const acks = createAcks((chars) => {
     if (stream) void client.request("term.ack", { stream, chars }).catch(() => {})
   })
-  const images = attachGhosttyImages(
-    gterm,
-    () => (terminalTheme.get() ?? XTERM_THEME).background ?? "#000",
-    () => (lastState ? lastState.scrollbackRows - lastState.viewportY : 0),
-  )
+  const images = attachGhosttyImages(gterm, () => (terminalTheme.get() ?? XTERM_THEME).background ?? "#000")
 
   const writeListeners = new Set<() => void>()
   const wrote = () => {
@@ -142,15 +138,16 @@ export async function mountGhosttyTerminal(o: MountOpts): Promise<TermHandle> {
     const p = resetPayload(raw)
     if (!p || p.stream !== expected || !stream || held) return
     const owner = stream
+    images.resetCursorImages()
     replies.replay((parsed) => writeAcked(withReset(decode(p.replay)), p.replay.length, parsed))
     if (alive) void nudgeRepaint(owner).catch(() => {})
   })
-
   const offExit = client.on("term.exit", (raw) => {
     const p = streamPayload(raw)
     if (!p || p.stream !== expected) return
     alive = false
     o.setNotice({ kind: "exited", code: p.code ?? null })
+    images.resetCursorImages()
     o.onExit(p.code ?? null)
   })
 
@@ -210,6 +207,7 @@ export async function mountGhosttyTerminal(o: MountOpts): Promise<TermHandle> {
           : undefined
       firstFrame = frame
       replies.replay((parsed) => {
+        images.resetCursorImages()
         const bytes = decode(res.replay)
         images.push(bytes)
         void gterm
@@ -342,9 +340,9 @@ export async function mountGhosttyTerminal(o: MountOpts): Promise<TermHandle> {
     firstFrame?.rendered()
     lastState = state
     links.invalidate()
-    images.redraw()
-    cover.scheduleCapture()
     const back = Math.max(0, state.scrollbackRows - state.viewportY)
+    images.redraw(back)
+    cover.scheduleCapture()
     if (back !== lastScrolled) {
       lastScrolled = back
       o.onScrolled(back)
