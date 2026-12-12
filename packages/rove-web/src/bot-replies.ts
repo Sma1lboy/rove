@@ -3,10 +3,11 @@ import { isBot } from "./bots.ts"
 import { availableAttention } from "./inbox.ts"
 import type { Selection } from "./model.ts"
 
-export function unreadBotChats(
+export function botChatShortcut(
   payload: TasksPayload | null,
   tabs: Readonly<Record<string, readonly Pick<TabRow, "id" | "kind">[]>>,
   current: Selection,
+  draft?: Selection | null,
 ) {
   const bots = new Map(
     payload?.tasks
@@ -27,5 +28,10 @@ export function unreadBotChats(
     if (bot.id === current.taskId && (!row.tabId || !current.tabId || tabId === current.tabId)) continue
     chats.set(`${bot.id}::${tabId}`, { bot, tabId })
   }
-  return { next: chats.values().next().value, count: chats.size }
+  const next = chats.values().next().value
+  if (next || !draft?.taskId || !draft.tabId) return { next, count: chats.size }
+  const bot = bots.get(draft.taskId)
+  const here = current.taskId === draft.taskId && current.tabId === draft.tabId
+  const exists = tabs[draft.taskId]?.some((tab) => tab.kind === "engine" && tab.id === draft.tabId)
+  return { next: bot && !bot.deleting && !here && exists ? { bot, tabId: draft.tabId } : undefined, count: 0 }
 }

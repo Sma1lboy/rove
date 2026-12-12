@@ -1,14 +1,16 @@
 import { IconMoodSmile } from "@tabler/icons-react"
-import { useRef, useState } from "react"
+import { useRef, useState, useSyncExternalStore } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
 import { BotAvatar } from "./bot-avatar.tsx"
 import { BotPanel } from "./bot-panel.tsx"
-import { unreadBotChats } from "./bot-replies.ts"
+import { botChatShortcut } from "./bot-replies.ts"
 import { t, useLocale } from "./i18n/index.ts"
-import type { AppModel } from "./model.ts"
+import type { AppModel, Selection } from "./model.ts"
 import { narrowView } from "./panel-layout.ts"
 import { useStore } from "./store.ts"
+import { draftKey, getDraft, subscribeDrafts } from "./term-drafts.ts"
 import { BOT_AVATAR_ROW, BOT_SHEET } from "./ui/bot.ts"
+import { Mark } from "./ui/glyph.tsx"
 import { Swap } from "./ui/motion.tsx"
 import { CountBadge, GlassButton } from "./ui/nav-button.tsx"
 import { Sheet } from "./ui/sheet.tsx"
@@ -35,34 +37,44 @@ export function PhoneBotButton({ model, task }: { model: AppModel; task: TaskRow
   )
 }
 
+function withDraft(place: Selection | null) {
+  return place?.taskId && place.tabId && getDraft(draftKey(place.taskId, place.tabId)).trim() ? place : null
+}
+
 function NextBotReply({ model }: { model: AppModel }) {
   useLocale()
   const pressed = useRef<string | null>(null)
-  const { next, count } = unreadBotChats(useStore(model.tasks), useStore(model.tabs), useStore(model.selection))
+  const [origin, setOrigin] = useState<Selection | null>(null)
+  const readOrigin = () => withDraft(origin)
+  const interrupted = useSyncExternalStore(subscribeDrafts, readOrigin, readOrigin)
+  const current = useStore(model.selection)
+  const { next, count } = botChatShortcut(useStore(model.tasks), useStore(model.tabs), current, interrupted)
   if (!next) return null
   const { bot, tabId } = next
-  const target = `${bot.id}::${tabId}`
+  const target = `${count ? "unread" : "draft"}:${bot.id}::${tabId}`
   return (
     <GlassButton
       size="labeled"
-      kind="bot-reply"
-      label={t("bots.nextUnread", { name: bot.label, count })}
+      kind={count ? "bot-reply" : "bot-draft"}
+      label={t(count ? "bots.nextUnread" : "bots.returnToDraft", { name: bot.label, count })}
       onPointerDown={() => {
         pressed.current = target
       }}
       onClick={(event) => {
         if (event.detail > 0 && pressed.current !== target) return
-        const latest = unreadBotChats(model.tasks.get(), model.tabs.get(), model.selection.get()).next
-        if (latest?.bot.id !== bot.id || latest.tabId !== tabId) return
+        const latest = botChatShortcut(model.tasks.get(), model.tabs.get(), model.selection.get(), readOrigin())
+        if (latest.next?.bot.id !== bot.id || latest.next.tabId !== tabId || !!latest.count !== !!count) return
+        if (!count || (origin?.taskId === bot.id && origin.tabId === tabId)) setOrigin(null)
+        else if (!interrupted) setOrigin(withDraft(current))
         model.select(bot.id, tabId)
         narrowView.set("terminal")
       }}
     >
-      <Swap on={bot.id} className="flex min-w-0 max-w-full items-center gap-1.5">
-        <BotAvatar task={bot} className={BOT_AVATAR_ROW} />
-        <span className="truncate text-meta">{bot.label}</span>
+      <Swap on={target} className="flex min-w-0 max-w-full items-center gap-1.5">
+        {count ? <BotAvatar task={bot} className={BOT_AVATAR_ROW} /> : <Mark is="jump" />}
+        <span className="truncate text-meta">{count ? bot.label : t("bots.draftOf", { name: bot.label })}</span>
       </Swap>
-      <CountBadge count={count} />
+      {count > 0 && <CountBadge count={count} />}
     </GlassButton>
   )
 }

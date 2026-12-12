@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test"
 import type { AttentionRow, TaskRow, TasksPayload } from "rove-bridge/protocol"
-import { unreadBotChats } from "../src/bot-replies.ts"
+import { botChatShortcut } from "../src/bot-replies.ts"
 
 const bot = (id: string) => ({ id, label: id, connector: "bot" }) as TaskRow
 const turn = (taskId: string, at: number, tabId: string | null = "tab-1"): AttentionRow => ({
@@ -23,21 +23,21 @@ test("phone opens the oldest other unread bot conversation at its original tab, 
   const may = turn("May", 20)
   const june = turn("June", 10, "tab-2")
   const pending = snap([may, june, turn("April", 5)])
-  expect(unreadBotChats(pending, tabs, current)).toMatchObject({
+  expect(botChatShortcut(pending, tabs, current)).toMatchObject({
     count: 2,
     next: { bot: { id: "June" }, tabId: "tab-2" },
   })
   const remaining = snap([may, { ...june, unread: false }])
-  expect(unreadBotChats(remaining, tabs, { taskId: "June", tabId: "tab-2" })).toMatchObject({
+  expect(botChatShortcut(remaining, tabs, { taskId: "June", tabId: "tab-2" })).toMatchObject({
     count: 1,
     next: { bot: { id: "May" } },
   })
-  expect(unreadBotChats(snap([{ ...may, unread: false }]), tabs, current)).toEqual({ count: 0, next: undefined })
-  expect(unreadBotChats(snap([turn("May", 30)]), tabs, current).count).toBe(1)
+  expect(botChatShortcut(snap([{ ...may, unread: false }]), tabs, current)).toEqual({ count: 0, next: undefined })
+  expect(botChatShortcut(snap([turn("May", 30)]), tabs, current).count).toBe(1)
 })
 
 test("phone counts distinct conversations, including a second engine on the current bot", () => {
-  const result = unreadBotChats(snap([turn("April", 1, "tab-2"), turn("June", 2), turn("June", 3)]), tabs, current)
+  const result = botChatShortcut(snap([turn("April", 1, "tab-2"), turn("June", 2), turn("June", 3)]), tabs, current)
   expect(result).toMatchObject({ count: 2, next: { bot: { id: "April" }, tabId: "tab-2" } })
 })
 
@@ -54,7 +54,7 @@ test("hidden bots, workers, stale tabs, later, errors and decisions never appear
     { ...turn("June", 7), state: "error" },
     { ...turn("June", 8), state: "decision_needed" },
   ])
-  const result = unreadBotChats(
+  const result = botChatShortcut(
     {
       ...payload,
       tasks: [
@@ -73,6 +73,23 @@ test("hidden bots, workers, stale tabs, later, errors and decisions never appear
 
 test("tabless alerts only navigate when the destination has a single engine", () => {
   const alerts = snap([turn("June", 1, null)])
-  expect(unreadBotChats(alerts, tabs, current).count).toBe(0)
-  expect(unreadBotChats(alerts, { June: engines.slice(1) }, current).next?.tabId).toBe("tab-2")
+  expect(botChatShortcut(alerts, tabs, current).count).toBe(0)
+  expect(botChatShortcut(alerts, { June: engines.slice(1) }, current).next?.tabId).toBe("tab-2")
+})
+
+test("an interrupted draft is available after unread chats, only for its original visible engine", () => {
+  const origin = { taskId: "June", tabId: "tab-2" }
+  expect(botChatShortcut(snap([turn("May", 5)]), tabs, current, origin)).toMatchObject({
+    next: { bot: { id: "May" } },
+    count: 1,
+  })
+  expect(botChatShortcut(snap([]), tabs, current, origin)).toMatchObject({
+    next: { bot: { id: "June" }, tabId: "tab-2" },
+    count: 0,
+  })
+  expect(botChatShortcut(snap([]), tabs, origin, origin).next).toBeUndefined()
+  expect(botChatShortcut(snap([]), { June: engines.slice(0, 1) }, current, origin).next).toBeUndefined()
+  expect(
+    botChatShortcut({ ...snap([]), tasks: [bot("April")], archived: [bot("June")] }, tabs, current, origin).next,
+  ).toBeUndefined()
 })
