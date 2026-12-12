@@ -34,6 +34,7 @@ import {
   str,
 } from "./protocol.ts"
 import { routineHook } from "./routine-hook.ts"
+import { runTabSend, sendPost } from "./send-post.ts"
 import type { BridgeDeps, Conn, SocketConn } from "./server-types.ts"
 import { authOp } from "./sign-in.ts"
 import { type AttachResult, TerminalForwarder } from "./terminal.ts"
@@ -284,6 +285,7 @@ async function handle(
       const spec = (deps.areaOps ?? AREA_OPS)[req.op]
       if (!spec) throw new BridgeError("UNKNOWN_OP", `unknown op: ${req.op}`)
       if (spec.destructive) logDestructive({ log: deps.log, who: conn.who }, req)
+      if (req.op === "tab.send") return runTabSend(deps, a)
       const result = await spec.run(a, {
         api: deps.api,
         progress: (line) => send(ws, pushEvent("op.progress", { id: req.id, line })),
@@ -293,7 +295,6 @@ async function handle(
           } catch {}
         },
       })
-      if (req.op === "tab.send" && typeof a.taskId === "string") deps.transcripts?.poke(a.taskId)
       if (req.op === "prefs.set") deps.sockets?.broadcast(pushEvent("prefs", {}), ws)
       return result
     }
@@ -373,6 +374,9 @@ export function startBridgeServer(deps: BridgeDeps, listen: { hostname: string; 
       }
       if (!upgrade && deps.pairingGate && req.method === "POST" && new URL(req.url).pathname === "/pair/hello") {
         return pairHello(req, deps, deps.pairingGate)
+      }
+      if (!upgrade && req.method === "POST" && new URL(req.url).pathname === "/send") {
+        return sendPost(req, { local, from, log }, deps)
       }
       const relayed = deps.tokenInQuery === true
       const proxied = localProxy.resolveRequest(req, {

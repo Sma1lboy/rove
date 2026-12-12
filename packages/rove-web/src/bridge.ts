@@ -1,5 +1,5 @@
 import { forgetToken } from "./auth.ts"
-import { openBridgeSocket } from "./relay-transport.ts"
+import { openBridgeSocket, relayed } from "./relay-transport.ts"
 import { type Store, createStore } from "./store.ts"
 
 export type ConnState = "connecting" | "open" | "retrying"
@@ -36,6 +36,14 @@ interface Pending {
   readonly reject: (err: Error) => void
   readonly progress?: (line: string) => void
   readonly bytes: number
+  readonly again?: () => void
+}
+
+interface Unsent {
+  readonly args: Record<string, unknown>
+  readonly resolve: (value: unknown) => void
+  readonly reject: (err: Error) => void
+  posted: boolean
 }
 
 const BACKOFF_MS = [500, 1000, 2000, 4000, 8000, 15000]
@@ -68,6 +76,7 @@ export class BridgeClient {
   private deadline: number | null = null
   private listening: number | null = null
   private heardAt = 0
+  private readonly unsent = new Map<string, Unsent>()
 
   constructor(
     private readonly url: string,
@@ -82,6 +91,37 @@ export class BridgeClient {
     document.addEventListener("visibilitychange", wake)
     window.addEventListener("online", wake)
     window.addEventListener("pageshow", wake)
+    document.addEventListener("visibilitychange", () => document.visibilityState === "hidden" && this.postUnsent())
+    window.addEventListener("pagehide", () => this.postUnsent())
+  }
+
+  private postUnsent(): void {
+    if (relayed) return
+    for (const u of this.unsent.values()) {
+      if (u.posted) continue
+      u.posted = true
+      fetch("/send", {
+        method: "POST",
+        keepalive: true,
+        headers: {
+          "Content-Type": "application/json",
+          ...(this.token ? { Authorization: `Bearer ${this.token}` } : {}),
+        },
+        body: JSON.stringify(u.args),
+      })
+        .then(
+          (res) => res.json() as Promise<{ ok?: boolean; result?: unknown; error?: { code: string; message: string } }>,
+        )
+        .then(
+          (reply) =>
+            reply.ok
+              ? u.resolve(reply.result)
+              : u.reject(new BridgeRequestError(reply.error?.code ?? "INTERNAL", reply.error?.message ?? "")),
+          () => {
+            u.posted = false
+          },
+        )
+    }
   }
 
   private quietFor(): number {
@@ -141,12 +181,36 @@ export class BridgeClient {
   }
 
   request<T>(op: string, args: Record<string, unknown> = {}, onProgress?: (line: string) => void): Promise<T> {
+    if (op !== "tab.send" || typeof args.once === "string") return this.write<T>(op, args, onProgress)
+    const once = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`
+    const sent = { ...args, once }
+    return new Promise<T>((resolve, reject) => {
+      const settle =
+        <V>(done: (v: V) => void) =>
+        (v: V) => {
+          if (this.unsent.delete(once)) done(v)
+        }
+      const u: Unsent = {
+        args: sent,
+        resolve: settle(resolve as (v: unknown) => void),
+        reject: settle(reject),
+        posted: false,
+      }
+      this.unsent.set(once, u)
+      this.write<T>(op, sent, onProgress).then(u.resolve, u.reject)
+      if (document.visibilityState === "hidden") this.postUnsent()
+    })
+  }
+
+  private write<T>(op: string, args: Record<string, unknown>, onProgress?: (line: string) => void): Promise<T> {
+    const once = typeof args.once === "string" ? args.once : null
+    if (once !== null && !this.unsent.has(once)) return new Promise<T>(() => {})
     const ws = this.ws
     if (!ws || ws.readyState !== WebSocket.OPEN) {
       const keep = SEND_ON_RECONNECT.has(op)
       if (keep || this.conn.get().state === "connecting") {
         return new Promise<T>((resolve, reject) => {
-          this.queued.push({ send: () => this.request<T>(op, args, onProgress).then(resolve, reject), reject, keep })
+          this.queued.push({ send: () => this.write<T>(op, args, onProgress).then(resolve, reject), reject, keep })
         })
       }
       return Promise.reject(new BridgeRequestError("NOT_CONNECTED", "not connected to rove"))
@@ -154,7 +218,22 @@ export class BridgeClient {
     const id = this.nextId++
     const frame = JSON.stringify({ id, op, args })
     const sent = new Promise<T>((resolve, reject) => {
-      this.pending.set(id, { resolve: (v) => resolve(v as T), reject, progress: onProgress, bytes: frame.length })
+      const again =
+        once === null
+          ? undefined
+          : () =>
+              this.queued.push({
+                send: () => this.write<T>(op, args, onProgress).then(resolve, reject),
+                reject,
+                keep: true,
+              })
+      this.pending.set(id, {
+        resolve: (v) => resolve(v as T),
+        reject,
+        progress: onProgress,
+        bytes: frame.length,
+        ...(again ? { again } : {}),
+      })
       ws.send(frame)
     })
     if (this.quietFor() >= QUIET_BEFORE_REQUEST_PROBE_MS) this.checkNow()
@@ -195,7 +274,10 @@ export class BridgeClient {
     ws.onclose = null
     ws.onmessage = null
     ws.close()
-    for (const p of this.pending.values()) p.reject(new BridgeRequestError("NOT_CONNECTED", "connection lost"))
+    for (const p of this.pending.values()) {
+      if (code !== 4401 && p.again) p.again()
+      else p.reject(new BridgeRequestError("NOT_CONNECTED", "connection lost"))
+    }
     this.pending.clear()
     if (code === 4401) {
       forgetToken()
