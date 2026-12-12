@@ -3,6 +3,7 @@ import {
   type AutomationEventKind,
   type ComposerDraft,
   EMPTY_DRAFT,
+  buildEventTriggerFromDraft,
   canSubmitDraft,
   draftTriggerMode,
   firstIncompleteField,
@@ -39,10 +40,32 @@ export interface TargetTask {
   readonly repo: string
 }
 
+export function routineCreateArgs(draft: ComposerDraft) {
+  const trigger =
+    draftTriggerMode(draft) === "event"
+      ? buildEventTriggerFromDraft(draft.eventKind ?? "ci_failed", draft.eventFilter)
+      : null
+  return {
+    ...(draft.repo === null ? {} : { repo: draft.repo }),
+    name: draft.name,
+    prompt: draft.prompt,
+    ...(trigger
+      ? {
+          event: trigger.kind,
+          ...(trigger.filter?.branch ? { eventBranch: trigger.filter.branch } : {}),
+          ...(trigger.filter?.event ? { eventName: trigger.filter.event } : {}),
+          ...(trigger.filter?.action ? { eventAction: trigger.filter.action } : {}),
+        }
+      : { schedule: draft.schedule }),
+    ...(draft.target ? { targetTask: draft.target.taskId, targetTab: draft.target.tabId } : {}),
+  }
+}
+
 export function RoutineComposer(props: {
   repos: readonly string[]
   tasks: readonly TargetTask[]
   defaultRepo?: string
+  defaultTarget?: ComposerDraft["target"]
   onSubmit: (draft: ComposerDraft) => void
 }) {
   const { auto, common } = useCopy()
@@ -50,6 +73,7 @@ export function RoutineComposer(props: {
   const intl = useLocale() === "zh" ? "zh-CN" : "en-US"
   const [draft, setDraft] = useState<ComposerDraft>(() => ({
     ...EMPTY_DRAFT,
+    ...(props.defaultTarget ? { target: props.defaultTarget } : {}),
     repo:
       props.repos.find((repo) => props.defaultRepo && repoKey(repo) === repoKey(props.defaultRepo)) ??
       props.repos[0] ??

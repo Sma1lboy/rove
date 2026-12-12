@@ -1,7 +1,3 @@
-import {
-  buildEventTriggerFromDraft,
-  draftTriggerMode,
-} from "@sma1lboy/rove-core/automations/automation-composer-core.ts"
 import { routineEngineText } from "@sma1lboy/rove-core/automations/automation-engine-core.ts"
 import type { Automation } from "@sma1lboy/rove-core/automations/automation-run-core.ts"
 import {
@@ -29,7 +25,7 @@ import {
 } from "./pages-kit.ts"
 import { PendingStarts } from "./pending-starts.tsx"
 import { lastReply, requestRemembered } from "./remembered.ts"
-import { RoutineComposer } from "./routine-composer.tsx"
+import { RoutineComposer, routineCreateArgs } from "./routine-composer.tsx"
 import { RoutineDetail } from "./routine-detail.tsx"
 import { routineEngineEditor } from "./routine-engine-editor.tsx"
 import { useRoutineRuns } from "./routine-run-log.tsx"
@@ -202,23 +198,7 @@ export function RoutinesView({ model }: { model: AppModel }) {
           void (async () => {
             setBusy("new")
             try {
-              const mode = draftTriggerMode(draft)
-              const trigger =
-                mode === "event" ? buildEventTriggerFromDraft(draft.eventKind ?? "ci_failed", draft.eventFilter) : null
-              await c.request("routine.create", {
-                ...(draft.repo === null ? {} : { repo: draft.repo }),
-                name: draft.name,
-                prompt: draft.prompt,
-                ...(trigger
-                  ? {
-                      event: trigger.kind,
-                      ...(trigger.filter?.branch ? { eventBranch: trigger.filter.branch } : {}),
-                      ...(trigger.filter?.event ? { eventName: trigger.filter.event } : {}),
-                      ...(trigger.filter?.action ? { eventAction: trigger.filter.action } : {}),
-                    }
-                  : { schedule: draft.schedule }),
-                ...(draft.target ? { targetTask: draft.target.taskId, targetTab: draft.target.tabId } : {}),
-              })
+              await c.request("routine.create", routineCreateArgs(draft))
               reload()
             } catch (err) {
               toast(fill(auto.createFailed, { error: errorMessage(err) }), "error")

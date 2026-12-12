@@ -15,12 +15,13 @@ import { doing, headlessLive } from "./headless-live.ts"
 import { t, useLocale } from "./i18n/index.ts"
 import { openConnectors, openPage } from "./layout.ts"
 import type { AppModel } from "./model.ts"
-import { useReload } from "./pages-kit.ts"
+import { errorMessage, fill, useCopy, useReload } from "./pages-kit.ts"
+import { RoutineComposer, routineCreateArgs } from "./routine-composer.tsx"
 import { type RoutinesReply, routineNeedsYou } from "./routines-data.ts"
 import { isRoveApiCommand, liveToolBrief } from "./rove-api-brief.ts"
 import { createStore, useStore } from "./store.ts"
 import { engineTabId } from "./term-contract.ts"
-import { routineFocus, toast } from "./ui.ts"
+import { dialog, routineFocus, toast } from "./ui.ts"
 import { BotSection } from "./ui/bot-section.tsx"
 import {
   BOT_AVATAR_HERO,
@@ -44,6 +45,7 @@ import {
   botConn,
 } from "./ui/bot.ts"
 import { Button } from "./ui/button.tsx"
+import { Mark } from "./ui/glyph.tsx"
 import { Swap } from "./ui/motion.tsx"
 import { StatusGlyph } from "./ui/status-orb.tsx"
 import { Switch } from "./ui/switch.tsx"
@@ -119,6 +121,7 @@ function NextRunTime({ iso }: { iso: string }) {
 
 export function BotPanel({ model, task }: { model: AppModel; task: TaskRow }) {
   useLocale()
+  const { auto } = useCopy()
   const payload = useStore(model.tasks)
   const tabs = useStore(model.tabs ?? EMPTY_TABS)[task.id] ?? []
   const liveAll = useStore(headlessLive)
@@ -157,6 +160,20 @@ export function BotPanel({ model, task }: { model: AppModel; task: TaskRow }) {
     routineFocus.set(id)
     openPage("routines")
   }
+  const newRoutine = (): void =>
+    dialog.set(
+      <RoutineComposer
+        repos={[task.repo]}
+        tasks={[{ id: task.id, title: task.label, repo: task.repo }]}
+        defaultRepo={task.repo}
+        defaultTarget={{ kind: "existing-tab", taskId: task.id, tabId }}
+        onSubmit={(draft) =>
+          model.client
+            .request("routine.create", routineCreateArgs(draft))
+            .then(reload, (err) => toast(fill(auto.createFailed, { error: errorMessage(err) }), "error"))
+        }
+      />,
+    )
   const setRoutine = (id: string, enabled: boolean): void => {
     setFlipped((old) => ({ ...old, [id]: enabled }))
     model.client.request("routine.setEnabled" as never, { id, enabled }).then(reload, (err) => {
@@ -352,6 +369,10 @@ export function BotPanel({ model, task }: { model: AppModel; task: TaskRow }) {
             </div>
           )
         })}
+        <Button variant="link" className="inline-flex items-center gap-1 self-start" onClick={newRoutine}>
+          <Mark is="plus" />
+          {t("pages.newRoutine")}
+        </Button>
       </BotSection>
       {meter && (
         <BotSection title={t("panel.quota")}>
