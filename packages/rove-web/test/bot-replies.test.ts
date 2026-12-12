@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test"
 import type { AttentionRow, TaskRow, TasksPayload } from "rove-bridge/protocol"
-import { botChatShortcut } from "../src/bot-replies.ts"
+import { botChatShortcut, listedBotTab } from "../src/bot-replies.ts"
 
 const bot = (id: string) => ({ id, label: id, connector: "bot" }) as TaskRow
 const turn = (taskId: string, at: number, tabId: string | null = "tab-1"): AttentionRow => ({
@@ -104,4 +104,12 @@ test("a closed or hidden draft does not strand the next interrupted conversation
     next: { bot: { id: "June" }, tabId: "tab-2" },
     count: 0,
   })
+})
+
+test("a phone list tap follows only that bot’s unread engine, even with another older reply", () => {
+  const payload = snap([turn("May", 1), { ...turn("June", 2), unread: false }, turn("June", 3, "tab-2")])
+  expect(listedBotTab(payload, tabs, "June")).toBe("tab-2")
+  expect(listedBotTab(payload, tabs, "April")).toBeUndefined()
+  expect(listedBotTab(payload, { June: engines.slice(0, 1) }, "June")).toBeUndefined()
+  expect(listedBotTab({ ...payload, tasks: [{ ...bot("June"), connector: undefined }] }, tabs, "June")).toBeUndefined()
 })

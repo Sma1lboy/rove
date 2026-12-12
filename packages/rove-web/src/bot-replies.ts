@@ -3,9 +3,17 @@ import { isBot } from "./bots.ts"
 import { availableAttention } from "./inbox.ts"
 import type { Selection } from "./model.ts"
 
+type ChatTabs = Readonly<Record<string, readonly Pick<TabRow, "id" | "kind">[]>>
+
+export function listedBotTab(payload: TasksPayload | null, tabs: ChatTabs, taskId: string) {
+  const task = payload?.tasks.find((row) => row.id === taskId)
+  if (!payload || !task || !isBot(task)) return
+  return botChatShortcut({ ...payload, tasks: [task] }, tabs, { taskId: null, tabId: null }).next?.tabId
+}
+
 export function botChatShortcut(
   payload: TasksPayload | null,
-  tabs: Readonly<Record<string, readonly Pick<TabRow, "id" | "kind">[]>>,
+  tabs: ChatTabs,
   current: Selection,
   drafts: readonly Selection[] = [],
 ) {

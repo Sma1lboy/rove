@@ -329,6 +329,15 @@ async function run({ size, scheme, scene }: (typeof jobs)[number]): Promise<void
       await workspace.getByText("Alfred", { exact: true }).first().waitFor({ timeout: STEP_MS })
       if (await field.inputValue({ timeout: STEP_MS }) !== firstDraft) throw new Error("Lost the first interrupted draft")
       if (await page.locator('[data-nav="bot-reply"], [data-nav="bot-draft"]').count()) throw new Error("Finished shortcut looped")
+      for (const directory of [false, true]) {
+        await page.reload({ timeout: STEP_MS })
+        await page.getByText("payments-api").first().waitFor({ timeout: STEP_MS })
+        if (directory) await click(page, "Bots")
+        await page.getByText("Yuzu", { exact: true }).filter({ visible: true }).first().tap({ timeout: STEP_MS })
+        await workspace.getByText("Yuzu", { exact: true }).first().waitFor({ timeout: STEP_MS })
+        await remaining.waitFor({ timeout: STEP_MS })
+        if (await field.inputValue({ timeout: STEP_MS }) !== draft) throw new Error("Bot list opened the wrong tab")
+      }
     }
     report.push({ scene: scene.name, size, scheme, shot, findings })
   } finally {
