@@ -74,7 +74,7 @@ export function RoutineSheet(props: ComponentProps<typeof RoutineDetail> & { onC
 
               <PhoneFact label={t("pages.routineProject")}>{props.project}</PhoneFact>
               {!routine.script && (
-                <PhoneFact label={t("pages.routineDelivers")}>
+                <PhoneFact label={t("pages.routineDelivers")} wrap={!!props.delivery}>
                   {routine.target
                     ? fill(auto.targetExisting, {
                         task: props.targetTitle ?? routine.target.taskId,
@@ -87,6 +87,7 @@ export function RoutineSheet(props: ComponentProps<typeof RoutineDetail> & { onC
                       : auto.targetFresh}
                 </PhoneFact>
               )}
+              {props.delivery}
               <PhoneFact label={t("pages.phone.lastRun")}>
                 {last ? `${statusText(last)} · ${when(last.at)}` : auto.noRuns}
               </PhoneFact>

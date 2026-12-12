@@ -73,6 +73,7 @@ const SCENES: readonly Scene[] = [
   { name: "inbox", steps: ["inbox 3"] },
   { name: "bots", steps: ["Bots"] },
   { name: "add-bot", steps: ["Add bot"] },
+  { name: "routine-delivery", steps: ["Routines", "Morning brief: PRs, CI, inbox"] },
   { name: "group-sort", steps: ["Group and sort"] },
   { name: "computers", steps: ["Switch computer or pair another"] },
   ...["General", "Appearance", "Notifications", "Keybindings", "Voice", "About"].map(
@@ -272,6 +273,13 @@ async function run({ size, scheme, scene }: (typeof jobs)[number]): Promise<void
       await draft.waitFor({ state: "hidden", timeout: STEP_MS })
     }
     report.push({ scene: scene.name, size, scheme, shot, findings })
+    if (scene.name === "routine-delivery") {
+      await click(page, "Open chat with Alfred")
+      await page.getByRole("button", { name: "Bot", exact: true }).first().waitFor({ timeout: STEP_MS })
+      await page.getByText("Confirm item 1.", { exact: true }).first().waitFor({ timeout: STEP_MS })
+      const selection = await page.evaluate(() => JSON.parse(localStorage.getItem("rove.web.selection") ?? "{}"))
+      if (selection.taskId !== "B-ALFRED" || selection.tabId !== "tab-1") throw new Error("Wrong delivery chat")
+    }
   } finally {
     await context.close()
   }
