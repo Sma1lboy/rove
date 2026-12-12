@@ -117,6 +117,12 @@ export const en = {
     endpointModel: "Model",
     endpointModelHint: "The model name your endpoint expects. Empty uses Claude Code's default.",
     endpointClear: "Clear",
+    askBot: "Ask a bot about this session",
+    askBotSession:
+      "Check session {id} and summarize progress, blockers and any decisions I need to make. Read only, please.",
+    askBotTab:
+      "Check tab {tab} of session {id} and summarize progress, blockers and any decisions I need to make. Read only, please.",
+    botUnavailable: "This bot is no longer available.",
     engine: "Engine",
     engineSwitch: "Switch to {engine}",
     engineSwitchNote:
@@ -257,6 +263,10 @@ export const zh: typeof en = {
     endpointModel: "模型",
     endpointModelHint: "端点认的模型名。留空用 Claude Code 的默认模型。",
     endpointClear: "清除",
+    askBot: "请 Bot 查看此会话",
+    askBotSession: "请查看会话 {id}，总结当前进展、阻塞项和需要我决定的事。只读，不做修改。",
+    askBotTab: "请查看会话 {id} 的 {tab} 标签页，总结当前进展、阻塞项和需要我决定的事。只读，不做修改。",
+    botUnavailable: "此 Bot 已不可用。",
     engine: "引擎",
     engineSwitch: "换成 {engine}",
     engineSwitchNote: "{engine} 会开自己的对话，这段对话留在 {from}。SOUL.md 和 MEMORY.md 照旧。",
