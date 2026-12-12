@@ -1,12 +1,5 @@
 import { expect, test } from "bun:test"
-
-Object.defineProperty(globalThis, "localStorage", {
-  configurable: true,
-  writable: true,
-  value: { getItem: () => null, setItem() {} },
-})
-Object.defineProperty(globalThis, "window", { configurable: true, writable: true, value: { setTimeout: () => 0 } })
-const { dismissTaskToasts, toast, toasts } = await import("../src/ui.ts")
+import { dismissTaskToasts, toast, toasts } from "../src/ui.ts"
 
 test("a task that re-enters an error while its card is up shows one card, not a stack", () => {
   toasts.set([])
@@ -40,4 +33,23 @@ test("semantic toast tones are preserved and deduplicated per tone", () => {
     ["need answer", "question"],
     ["build green", "error"],
   ])
+})
+
+test("same-label bot notices remain actionable per conversation, and hiding the bot clears every tab", () => {
+  toasts.set([])
+  const show = (taskId: string, tabId: string) =>
+    toast("Yuzu · Claude", "success", { label: "Open", run() {}, taskId, tabId })
+  show("a", "tab-1")
+  show("a", "tab-1")
+  show("a", "tab-2")
+  show("b", "tab-1")
+  expect(toasts.get()).toHaveLength(3)
+  dismissTaskToasts("a", "tab-2")
+  expect(toasts.get().map((t) => [t.action?.taskId, t.action?.tabId])).toEqual([
+    ["a", "tab-1"],
+    ["b", "tab-1"],
+  ])
+  dismissTaskToasts("a")
+  expect(toasts.get().map((t) => t.action?.taskId)).toEqual(["b"])
+  toasts.set([])
 })

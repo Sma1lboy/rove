@@ -8,7 +8,7 @@ import {
   shouldShowToast,
 } from "@sma1lboy/rove-core/lib/notify-state.ts"
 import { useEffect, useRef } from "react"
-import type { TaskRow } from "rove-bridge/protocol"
+import type { TabRow, TaskRow } from "rove-bridge/protocol"
 import { botNoticeTab, openBotNotice } from "./bot-notice.ts"
 import { isBot } from "./bots.ts"
 import { t } from "./i18n/index.ts"
@@ -16,6 +16,7 @@ import { isNarrow } from "./layout.ts"
 import type { AppModel } from "./model.ts"
 import { narrowView } from "./panel-layout.ts"
 import { prefsStore } from "./prefs.ts"
+import { tabLabel } from "./rail.ts"
 import { type ToastTone, dismissTaskToasts, toast, toasts } from "./ui.ts"
 import { showTaskNotice } from "./web-push.ts"
 
@@ -37,6 +38,16 @@ export function allowDesktopNotices(): void {
   if (typeof Notification !== "undefined" && Notification.permission === "default") {
     void Notification.requestPermission()
   }
+}
+
+function noticeTitle(name: string, tabs: readonly TabRow[] | undefined, tabId: string | undefined): string {
+  if (!tabId || !tabs) return name
+  const engines = tabs.filter((tab) => tab.kind === "engine")
+  const source = engines.find((tab) => tab.id === tabId)
+  if (!source || engines.length < 2) return name
+  const label = tabLabel(source)
+  const duplicate = engines.some((tab) => tab.id !== tabId && tabLabel(tab) === label)
+  return `${name} · ${duplicate ? tabId : label}`
 }
 
 export function useCrossTaskNotices(model: AppModel): void {
@@ -61,14 +72,17 @@ export function useCrossTaskNotices(model: AppModel): void {
       const { prefs } = prefsStore.get()
       if (!prefs.crossTask) return
       for (const { key, kind } of edges) {
-        if (model.isOpen(key) || !shouldAlert({ kind, turnEnd: true }, prefs.finishedAlerts)) continue
         const task = tasks.get(key)
-        if (!task) continue
-        const title = task.label
+        if (!task || !shouldAlert({ kind, turnEnd: true }, prefs.finishedAlerts)) continue
+        const bot = isBot(task)
+        const tabs = model.tabs.get()[key]
+        const tabId = bot ? botNoticeTab(task, tabs) : undefined
+        const open = model.isOpen(key)
+        const selected = model.selection.get()
+        const otherTab = tabId && selected.taskId === key && selected.tabId && selected.tabId !== tabId
+        if (open && !otherTab) continue
         if (shouldShowToast(kind, prefs.toast)) {
-          const bot = isBot(task)
-          const tabId = bot ? botNoticeTab(task, model.tabs.get()[key]) : undefined
-          toast(title, TONE[kind], {
+          toast(noticeTitle(task.label, tabs, tabId), TONE[kind], {
             label: t("workspace.openTask"),
             run: () => {
               if (!bot) return model.select(key)
@@ -76,17 +90,18 @@ export function useCrossTaskNotices(model: AppModel): void {
               if (isNarrow()) narrowView.set("terminal")
             },
             taskId: key,
+            tabId,
           })
         }
-        if (shouldPlaySound({}, prefs.sound)) {
+        if (!open && shouldPlaySound({}, prefs.sound)) {
           chime(prefs.soundVolume)
-          desktopNotice(key, kind, title)
+          desktopNotice(key, kind, task.label)
         }
       }
     }
     const clearOpen = () => {
-      const open = model.selection.get().taskId
-      if (open) dismissTaskToasts(open)
+      const { taskId, tabId } = model.selection.get()
+      if (taskId) dismissTaskToasts(taskId, tabId)
     }
     check()
     clearOpen()
