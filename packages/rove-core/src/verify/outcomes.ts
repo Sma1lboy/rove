@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto"
 import { appendFileSync, existsSync, mkdirSync, readFileSync } from "node:fs"
 import { dirname } from "node:path"
 import { outcomesLedgerPath } from "../env.ts"
-import type { OutcomeRecord, OutcomeSummary, VerifyEvidencePacket } from "./types.ts"
+import type { OutcomeRecord, OutcomeSummary, ReviewFeedback, VerifyEvidencePacket } from "./types.ts"
 
 export interface OutcomeFilter {
   readonly repo?: string
@@ -28,6 +28,7 @@ export function createOutcomeRecord(packet: VerifyEvidencePacket, repo: string):
     riskLevel: packet.risk.level,
     riskSignals: packet.risk.signals.map((s) => s.code),
     verdict: packet.verdict,
+    findings: packet.findings,
     findingCount: packet.findings.length,
     highMedCount,
     liveCheckCount: packet.liveChecksNeeded.length,
@@ -41,7 +42,29 @@ export function createOutcomeRecord(packet: VerifyEvidencePacket, repo: string):
 
 export function appendOutcome(record: OutcomeRecord, ledgerPath = outcomesLedgerPath()): void {
   mkdirSync(dirname(ledgerPath), { recursive: true })
-  appendFileSync(ledgerPath, `${JSON.stringify(record)}\n`, "utf8")
+  appendFileSync(ledgerPath, `${JSON.stringify(record)}\n`, { encoding: "utf8", mode: 0o600 })
+}
+
+export function appendFeedback(event: ReviewFeedback, ledgerPath = outcomesLedgerPath()): void {
+  appendFileSync(ledgerPath + ".feedback", JSON.stringify(event) + "\n", { encoding: "utf8", mode: 0o600 })
+}
+
+function readFeedback(ledgerPath: string, rows: OutcomeRecord[]) {
+  const path = ledgerPath + ".feedback"
+  if (!existsSync(path)) return rows
+  const events = new Map<string, ReviewFeedback[]>()
+  for (const line of readFileSync(path, "utf8").split("\n")) {
+    if (!line) continue
+    try {
+      const event = JSON.parse(line) as ReviewFeedback
+      const list = events.get(event.outcomeId) ?? []
+      list.push(event)
+      events.set(event.outcomeId, list)
+    } catch {
+      continue
+    }
+  }
+  return rows.map((row) => (events.has(row.id) ? { ...row, feedback: events.get(row.id) } : row))
 }
 
 export function readOutcomes(filter: OutcomeFilter = {}, ledgerPath = outcomesLedgerPath()): OutcomeRecord[] {
@@ -62,7 +85,7 @@ export function readOutcomes(filter: OutcomeFilter = {}, ledgerPath = outcomesLe
     } catch {}
   }
   const limit = filter.limit ?? 50
-  return limit > 0 ? rows.slice(-limit) : rows
+  return readFeedback(ledgerPath, limit > 0 ? rows.slice(-limit) : rows)
 }
 
 export function summarizeOutcomes(records: readonly OutcomeRecord[]): OutcomeSummary {

@@ -123,6 +123,9 @@ export async function handleVerify(ctx: VerbContext): Promise<unknown> {
 async function verifyRepo(ctx: VerbContext, session: SerializedTask, repo: TaskRepoView, baseRef: string) {
   const task = { ...session, ...repo }
   const writerVendor = task.vendor ?? "unknown"
+  const head = (await gitIn(task.worktreePath, ["status", "--porcelain"])).trim()
+    ? undefined
+    : (await gitIn(task.worktreePath, ["rev-parse", "HEAD"])).trim()
   const { numstat, stat, diff } = await collectWorktreeDiff(task.worktreePath, baseRef)
   const risk = analyzeDiffRisk(diff, parseNumstat(numstat))
   const riskOnly = ctx.args.bool("risk-only") === true
@@ -186,7 +189,7 @@ async function verifyRepo(ctx: VerbContext, session: SerializedTask, repo: TaskR
     }
     if (dryRun) return { dryRun: true, ...skipped }
     const record = createOutcomeRecord(skipped, task.repo)
-    appendOutcome(record)
+    appendOutcome({ ...record, head })
     return { ...skipped, outcomeId: record.id }
   }
 
@@ -266,7 +269,7 @@ async function verifyRepo(ctx: VerbContext, session: SerializedTask, repo: TaskR
   }
 
   const record = createOutcomeRecord(packet, task.repo)
-  appendOutcome(record)
+  appendOutcome({ ...record, head })
   return { ...packet, outcomeId: record.id }
 }
 
