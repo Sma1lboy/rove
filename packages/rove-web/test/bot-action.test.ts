@@ -13,6 +13,7 @@ import {
   botFamily,
   botHidden,
   botNeedsCount,
+  botOwners,
   botPanelWorkers,
   openAsks,
   stepWorkerHold,
@@ -196,4 +197,23 @@ test("stepWorkerHold absorbs brief running-to-idle jitter and marks only newly a
   })
   const s6 = stepWorkerHold(s5.state, [], [w1Error], 9000)
   expect(s6.visible).toEqual([])
+})
+
+test("botOwners maps each live bot and every worker under it to that bot", () => {
+  const bot = makeRow("BOT-1", { connector: "bot" })
+  const gone = makeRow("BOT-OLD", { connector: "bot", archived: true })
+  const tasks = [
+    bot,
+    gone,
+    makeRow("W-1", { dispatcherTaskId: "BOT-1" }),
+    makeRow("W-1a", { parentTaskId: "W-1" }),
+    makeRow("W-OLD", { dispatcherTaskId: "BOT-OLD" }),
+    makeRow("SOLO"),
+  ]
+  const owners = botOwners(tasks)
+  expect([...owners].map(([id, owner]) => [id, owner.id])).toEqual([
+    ["BOT-1", "BOT-1"],
+    ["W-1", "BOT-1"],
+    ["W-1a", "BOT-1"],
+  ])
 })

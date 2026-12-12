@@ -29,7 +29,7 @@ import { ThemeSlot } from "./theme-package/declarative.tsx"
 import { useActiveThemePackage } from "./theme-package/runtime.ts"
 import { ownWorktree } from "./theme-package/slot-extras.ts"
 import { tc } from "./tui-copy.ts"
-import { BOT_AVATAR_LAND, BOT_AVATAR_ROW, BOT_ROW, BOT_ROW_SUB, BOT_ROW_TEXT } from "./ui/bot.ts"
+import { BOT_ASKS_LINK, BOT_AVATAR_LAND, BOT_AVATAR_ROW, BOT_ROW, BOT_ROW_SUB, BOT_ROW_TEXT } from "./ui/bot.ts"
 import { Chevron } from "./ui/chevron.tsx"
 import { EngineIcon, type EngineIconData } from "./ui/engine-icon.tsx"
 import { Mark } from "./ui/glyph.tsx"
@@ -62,6 +62,7 @@ export interface RailRowProps {
   prTasks?: readonly TaskRow[]
   rollup?: RowStatus | undefined
   asks?: number
+  onAsks?: (botId: string) => void
   onToggleFold: () => void
   swipe?: { left?: SwipeAction; right: SwipeAction }
 }
@@ -122,6 +123,7 @@ export function sameRailRowProps(a: RailRowProps, b: RailRowProps): boolean {
     a.collapsed === b.collapsed &&
     a.count === b.count &&
     a.asks === b.asks &&
+    a.onAsks === b.onAsks &&
     a.cloud === b.cloud &&
     a.repo === b.repo &&
     a.tabs === b.tabs &&
@@ -250,7 +252,11 @@ function RailRowInner(props: RailRowProps) {
       {bot ? (
         <span className={BOT_ROW_TEXT}>
           {title}
-          <span className={BOT_ROW_SUB}>{botState}</span>
+          <BotAsks
+            label={botState}
+            className={BOT_ROW_SUB}
+            onOpen={props.asks && props.onAsks ? () => props.onAsks?.(task.id) : undefined}
+          />
         </span>
       ) : (
         title
@@ -365,6 +371,27 @@ export function rowSlotData(props: RowProps, manifest: ThemePackageManifest | un
     onSelect: () => props.onClick(),
     onMenu: (event) => props.onMenu(event as MouseEvent),
   }
+}
+
+export function BotAsks(props: { label: string; className: string; onOpen?: (() => void) | undefined }) {
+  if (!props.onOpen) return <span className={props.className}>{props.label}</span>
+  const open = props.onOpen
+  return (
+    // biome-ignore lint/a11y/useKeyWithClickEvents: a button cannot nest in the row's button; Inbox has its own shortcut
+    // biome-ignore lint/a11y/useSemanticElements: same reason: the row is itself a button
+    <span
+      role="button"
+      tabIndex={-1}
+      className={`${props.className} ${BOT_ASKS_LINK}`}
+      title={t("bots.asksOpen")}
+      onClick={(e) => {
+        e.stopPropagation()
+        open()
+      }}
+    >
+      {props.label}
+    </span>
+  )
 }
 
 function FoldToggle(props: { fold: { count: number; collapsed: boolean }; onToggle: () => void }) {

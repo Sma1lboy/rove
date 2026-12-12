@@ -1,14 +1,16 @@
 import { IconArrowBackUp, IconCheck, IconClock, IconCornerUpLeft } from "@tabler/icons-react"
 import { useEffect, useRef, useState } from "react"
+import { BotAvatar } from "./bot-avatar.tsx"
 import { DialogShell } from "./dialogs.tsx"
 import { t, useLocale } from "./i18n/index.ts"
 import { type Card, useInbox } from "./inbox-data.ts"
 import { InboxPeek } from "./inbox-peek.tsx"
-import { InboxSheet } from "./inbox-sheet.tsx"
+import { InboxBotFilter, InboxSheet } from "./inbox-sheet.tsx"
 import { compactAge, inboxBadge } from "./inbox.ts"
 import { useNarrow } from "./layout.ts"
 import type { AppModel } from "./model.ts"
 import { menu } from "./ui.ts"
+import { BOT_AVATAR_INLINE } from "./ui/bot.ts"
 import { Button } from "./ui/button.tsx"
 import { Mark } from "./ui/glyph.tsx"
 import { Legend } from "./ui/legend.tsx"
@@ -33,13 +35,20 @@ import { GLYPH, rowClass } from "./ui/row.ts"
 import { KICKER } from "./ui/text.ts"
 import { TONE_CLASS } from "./ui/tone.ts"
 
-export function InboxDialog({ model }: { model: AppModel }) {
-  return useNarrow() ? <InboxSheet model={model} /> : <InboxDesk model={model} />
+export function InboxDialog({ model, botId }: { model: AppModel; botId?: string }) {
+  const [bot, setBot] = useState(botId)
+  const clearBot = () => setBot(undefined)
+  return useNarrow() ? (
+    <InboxSheet model={model} botId={bot} onClearBot={clearBot} />
+  ) : (
+    <InboxDesk model={model} botId={bot} onClearBot={clearBot} />
+  )
 }
 
-function InboxDesk({ model }: { model: AppModel }) {
+function InboxDesk({ model, botId, onClearBot }: { model: AppModel; botId?: string; onClearBot: () => void }) {
   useLocale()
   const {
+    filterBot,
     attention,
     groups,
     canHandle,
@@ -57,7 +66,7 @@ function InboxDesk({ model }: { model: AppModel }) {
     openTab,
     peeked,
     togglePeek,
-  } = useInbox(model)
+  } = useInbox(model, botId)
   const list = useRef<HTMLDivElement>(null)
   const [index, setIndex] = useState(0)
   const current = cards[Math.min(index, cards.length - 1)]
@@ -131,7 +140,10 @@ function InboxDesk({ model }: { model: AppModel }) {
                 {card.attention?.unread && "• "}
                 {card.label}
               </span>
-              <span className={INBOX_SUB}>{[card.project, card.subtitle].filter(Boolean).join(" · ")}</span>
+              <span className={INBOX_SUB}>
+                {card.bot && <BotAvatar task={card.bot} className={`${BOT_AVATAR_INLINE} mr-1`} />}
+                {[card.project, card.subtitle].filter(Boolean).join(" · ")}
+              </span>
             </span>
             {badge && !done && <span className={`${INBOX_BADGE} ${TONE_CLASS[badge.tone]}`}>{t(badge.stateKey)}</span>}
             <span className={`${INBOX_AGE} ${peeking ? "invisible" : acts ? INBOX_AGE_YIELDS : ""}`}>
@@ -195,6 +207,7 @@ function InboxDesk({ model }: { model: AppModel }) {
           <p className={`${KICKER} text-muted ${INBOX_HINTS} touch:hidden!`}>
             <Legend text={t("inbox.hints")} />
           </p>
+          {filterBot && <InboxBotFilter bot={filterBot} onClear={onClearBot} />}
           {hasActive && (
             <Button variant="pill" onClick={ackAll}>
               {t("inbox.phone.ackAll")}
