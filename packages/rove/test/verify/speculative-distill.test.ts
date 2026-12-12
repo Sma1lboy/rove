@@ -45,6 +45,27 @@ afterEach(() => {
 })
 
 describe("speculative integration and semantic collision detection", () => {
+  test("resolves workspace subpaths and ignores unrelated events and packages", async () => {
+    const repo = makeRepo()
+    git(repo, "checkout", "-qb", "a")
+    write(repo, "packages/web/package.json", JSON.stringify({ name: "@org/ui", exports: { "./*": "./src/*" } }))
+    write(repo, "packages/web/src/shared.ts", 'export const loadMod = 1\nwindow.addEventListener("resize", noop)\n')
+    write(repo, "packages/other/src/listen.ts", 'window.addEventListener("error", noop)\n')
+    git(repo, "add", ".")
+    git(repo, "commit", "-qm", "producer")
+    git(repo, "checkout", "-qb", "b", "main")
+    write(repo, "packages/web/src/new.ts", 'import {loadMod} from "@org/ui/shared.js"\nimport("./lazy")\n')
+    write(repo, "packages/other/src/notes.ts", "export const note=1")
+    git(repo, "add", ".")
+    git(repo, "commit", "-qm", "consumer")
+    const manifests = await Promise.all(
+      ["a", "b"].map((branch) =>
+        extractBranchManifest(repo, { taskId: branch, branch, headRef: branch, worktreePath: null }, "main"),
+      ),
+    )
+    expect(detectBranchCollisions(manifests).semanticCollisions.map((c) => c.kind)).toEqual(["symbol_import_drift"])
+  })
+
   test("detects zero-git-conflict semantic collisions across cleanly merging branches", async () => {
     const repo = makeRepo()
 
