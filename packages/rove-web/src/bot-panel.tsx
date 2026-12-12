@@ -18,6 +18,7 @@ import { useReload } from "./pages-kit.ts"
 import { type RoutinesReply, routineNeedsYou } from "./routines-data.ts"
 import { isRoveApiCommand, liveToolBrief } from "./rove-api-brief.ts"
 import { createStore, useStore } from "./store.ts"
+import { engineTabId } from "./term-contract.ts"
 import { toast } from "./ui.ts"
 import { BotSection } from "./ui/bot-section.tsx"
 import {
@@ -45,6 +46,7 @@ import { Swap } from "./ui/motion.tsx"
 import { StatusGlyph } from "./ui/status-orb.tsx"
 import { Switch } from "./ui/switch.tsx"
 
+const NO_SELECTION = createStore({ taskId: null, tabId: null })
 const EMPTY_TABS = createStore<Readonly<Record<string, readonly TabRow[]>>>({})
 
 interface Conn {
@@ -170,15 +172,22 @@ export function BotPanel({ model, task }: { model: AppModel; task: TaskRow }) {
     }),
     { id: "github", on: !!github?.account, ...(github?.account ? { account: github.account } : {}) },
   ]
-  const tabId = botTab(tabs)
-  const meter = useContextMeter(model, task.id, tabId, task.tabStatus?.[tabId]?.kind)
-  const runtime = useBotRuntime(model, task, tabId)
+  const selected = useStore(model.selection ?? NO_SELECTION)
+  const engine = engineTabId(tabs, selected.taskId === task.id ? selected.tabId : null)
+  const tabId = engine ?? botTab([])
+  const tab = tabs.find((row) => row.id === tabId)
+  const turn = task.tabStatus?.[tabId]?.kind ?? tab?.status?.kind
+  const meter = useContextMeter(model, task.id, tabId, turn)
+  const runtimeTask = tabId === botTab(tabs) ? task : { ...task, engine: null, model: undefined }
+  const runtime = useBotRuntime(model, runtimeTask, tabId, tab?.engineName ?? undefined)
   const live = runtime.live
   const state = botAction(
     live?.compacting && task.rowStatus?.kind !== "needs-input" ? "running" : task.rowStatus?.kind,
     needsCount,
   )
-  const working = live ? (live.working || live.compacting === true) && !live.ask : task.rowStatus?.kind === "running"
+  const working = live
+    ? (live.working || live.compacting === true) && !live.ask
+    : (turn ?? task.rowStatus?.kind) === "running"
   const now = useStore(doing)[task.id]
   useEffect(() => {
     if (!working) reload()
@@ -363,6 +372,7 @@ export function BotPanel({ model, task }: { model: AppModel; task: TaskRow }) {
               model={model}
               taskId={task.id}
               name={name}
+              tabId={engine}
               text={files.files[name] ?? ""}
               busy={working}
             />
