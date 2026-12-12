@@ -4,6 +4,23 @@ import type { AppModel } from "./model.ts"
 
 type Tabs = readonly Pick<TabRow, "id" | "kind">[]
 
+export function newBotReplies(previous: TaskRow | undefined, task: TaskRow, tabs?: Tabs): string[] | undefined {
+  if (!previous || !isBot(task) || task.routine || !task.tabStatus) return
+  const entries = Object.entries(task.tabStatus)
+  if (entries.length < 2) return
+  const unread = entries.filter(
+    ([id, status]) => status.kind === "unseen" && (!tabs || tabs.some((tab) => tab.id === id && tab.kind === "engine")),
+  )
+  if (!unread.length) return
+  return unread
+    .filter(([id, status]) => {
+      const last = previous.tabStatus?.[id]
+      return last?.kind !== "unseen" || last.since < status.since
+    })
+    .sort((a, b) => a[1].since - b[1].since)
+    .map(([id]) => id)
+}
+
 export function botNoticeTab(task: TaskRow, tabs?: Tabs): string | undefined {
   const status = task.rowStatus
   if (status && status.state === task.activity?.state) {

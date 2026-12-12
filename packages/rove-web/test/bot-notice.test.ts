@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test"
 import type { TabRow, TaskRow } from "rove-bridge/protocol"
-import { botNoticeTab, openBotNotice } from "../src/bot-notice.ts"
+import { botNoticeTab, newBotReplies, openBotNotice } from "../src/bot-notice.ts"
 import type { AppModel } from "../src/model.ts"
 
 const status = {
@@ -73,4 +73,17 @@ test("unknown multi-tab destinations stay unresolved while a single engine is un
   expect(botNoticeTab(old, tabs.slice(1))).toBe("tab-2")
   const tied = { ...bot, tabStatus: { "tab-1": status, "tab-2": status } }
   expect(open([tied], tabs, botNoticeTab(tied, tabs))).toEqual([])
+})
+
+test("two bot tabs completing in one snapshot each surface once, even while another tab is running", () => {
+  const running = { ...status, kind: "running" as const, state: "running" as const, since: 5 }
+  const before = { ...bot, tabStatus: { "tab-1": running, "tab-2": running } }
+  expect(newBotReplies(undefined, bot, tabs)).toBeUndefined()
+  expect(newBotReplies(before, bot, tabs)).toEqual(["tab-1", "tab-2"])
+  expect(newBotReplies(bot, bot, tabs)).toEqual([])
+  const partial = { ...before, tabStatus: { ...before.tabStatus, "tab-2": status } }
+  expect(newBotReplies(before, partial, tabs)).toEqual(["tab-2"])
+  expect(newBotReplies(partial, bot, tabs)).toEqual(["tab-1"])
+  expect(newBotReplies(before, bot, tabs.slice(0, 1))).toEqual(["tab-1"])
+  expect(newBotReplies(before, { ...bot, routine: true }, tabs)).toBeUndefined()
 })
