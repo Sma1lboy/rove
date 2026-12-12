@@ -77,6 +77,7 @@ const SCENES: readonly Scene[] = [
   { name: "mods", steps: ["Mods"] },
   { name: "inbox", steps: ["inbox 3"] },
   { name: "bots", steps: ["Bots"] },
+  { name: "bot-unread", steps: ["Alfred"] },
   { name: "add-bot", steps: ["Add bot"] },
   { name: "group-sort", steps: ["Group and sort"] },
   { name: "computers", steps: ["Switch computer or pair another"] },
@@ -200,7 +201,8 @@ async function run({ size, scheme, scene }: (typeof jobs)[number]): Promise<void
   try {
     const page = await context.newPage()
     page.setDefaultTimeout(30_000)
-    await page.goto(scene.name === "session-recap" ? `${URL}&recap` : URL)
+    const fixture = scene.name === "session-recap" ? "&recap" : scene.name === "bot-unread" ? "&unread" : ""
+    await page.goto(URL + fixture)
     await page.getByText("payments-api").first().waitFor()
     try {
       if (scene.name === "session-recap" && size <= 390) {
@@ -313,6 +315,8 @@ async function run({ size, scheme, scene }: (typeof jobs)[number]): Promise<void
         await click(page, "Start session")
         await page.getByRole("alert").filter({ hasText: "Engine unavailable" }).waitFor({ timeout: STEP_MS })
       }
+      if (scene.name === "bot-unread" && size <= 390)
+        await page.locator('[data-nav="bot-reply"]').waitFor({ timeout: STEP_MS })
       if (scene.name === "session-setup") await page.getByText("Preparing the worktree…").waitFor({ timeout: STEP_MS })
     } catch {
       unreached.push(id)
