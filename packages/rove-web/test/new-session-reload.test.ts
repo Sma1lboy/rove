@@ -72,6 +72,7 @@ test("leaving an action discards its restore point without replacing the ordinar
     openNewSessionFrom(start)
     expect(kept.has("rove.web.newSession")).toBe(false)
     const original = newSession.get()
+    if (!original) throw new Error("session action did not open")
     page.set("sessions")
     page.set(null)
     expect(newSession.get()).toBeNull()

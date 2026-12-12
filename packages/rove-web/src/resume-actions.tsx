@@ -5,7 +5,7 @@ import type { AppModel } from "./model.ts"
 import { useStore } from "./store.ts"
 import { actionDrafts, actionKey, finishAction, newSession, openNewSessionFrom, sourceId } from "./ui.ts"
 import { Button } from "./ui/button.tsx"
-import { railNavRowClass } from "./ui/page.ts"
+import { RAIL_NAV, RAIL_NAV_ICON, railNavRowClass } from "./ui/page.ts"
 
 export function ResumeActions({ model }: { model: AppModel }) {
   const drafts = useStore(actionDrafts)
@@ -21,7 +21,7 @@ export function ResumeActions({ model }: { model: AppModel }) {
   }, [drafts, payload, remote, model])
   if (!drafts.length) return null
   return (
-    <div className="mx-2 max-h-36 shrink-0 overflow-y-auto empty:hidden">
+    <div className={`${RAIL_NAV} max-h-36 shrink-0 overflow-y-auto empty:hidden`}>
       {drafts.map((seed) => {
         if (seed === active) return null
         const id = sourceId(seed)
@@ -41,13 +41,13 @@ export function ResumeActions({ model }: { model: AppModel }) {
           <Button
             key={actionKey(seed)}
             variant="row"
-            className={`${railNavRowClass(false)} w-full gap-1.5`}
+            className={`rail-nav-row ${railNavRowClass(false)} w-full shrink-0`}
             title={`${label} · ${name}`}
             onClick={() => openNewSessionFrom(seed)}
           >
-            <IconArrowBackUp className="size-4 shrink-0 text-accent" aria-hidden="true" />
+            <IconArrowBackUp className={`${RAIL_NAV_ICON} text-accent`} aria-hidden="true" />
             <span className="shrink-0 font-sans text-title text-accent">{label}</span>
-            <span className="min-w-0 truncate font-sans text-meta">{name}</span>
+            <span className="ml-1.5 min-w-0 truncate font-sans text-meta">{name}</span>
           </Button>
         )
       })}
