@@ -8,11 +8,15 @@ import {
   shouldShowToast,
 } from "@sma1lboy/rove-core/lib/notify-state.ts"
 import { useEffect, useRef } from "react"
-import type { TasksPayload } from "rove-bridge/protocol"
+import type { TaskRow } from "rove-bridge/protocol"
+import { botNoticeTab, openBotNotice } from "./bot-notice.ts"
+import { isBot } from "./bots.ts"
 import { t } from "./i18n/index.ts"
+import { isNarrow } from "./layout.ts"
 import type { AppModel } from "./model.ts"
+import { narrowView } from "./panel-layout.ts"
 import { prefsStore } from "./prefs.ts"
-import { type ToastTone, dismissTaskToasts, toast } from "./ui.ts"
+import { type ToastTone, dismissTaskToasts, toast, toasts } from "./ui.ts"
 import { showTaskNotice } from "./web-push.ts"
 
 const GLYPH: Record<NotificationKind, string> = { done: "✓", needs_input: "?", error: "✕" }
@@ -35,33 +39,45 @@ export function allowDesktopNotices(): void {
   }
 }
 
-function states(payload: TasksPayload): Map<string, string> {
-  const out = new Map<string, string>()
-  for (const task of payload.tasks) if (task.activity) out.set(task.id, task.activity.state)
-  return out
-}
-
 export function useCrossTaskNotices(model: AppModel): void {
   const previous = useRef<Map<string, string> | null>(null)
   useEffect(() => {
     const check = () => {
       const payload = model.tasks.get()
       if (!payload) return
-      const next = states(payload)
+      const tasks = new Map<string, TaskRow>()
+      const next = new Map<string, string>()
+      for (const task of payload.tasks) {
+        if (task.archived || task.deleting) continue
+        tasks.set(task.id, task)
+        if (task.activity) next.set(task.id, task.activity.state)
+      }
+      for (const item of toasts.get()) {
+        const id = item.action?.taskId
+        if (id && !tasks.has(id)) dismissTaskToasts(id)
+      }
       const edges = attentionEdges(previous.current, next, null, attentionKindFor)
       previous.current = next
       const { prefs } = prefsStore.get()
       if (!prefs.crossTask) return
-      const titles = new Map(payload.tasks.map((task) => [task.id, task.label]))
       for (const { key, kind } of edges) {
         if (model.isOpen(key) || !shouldAlert({ kind, turnEnd: true }, prefs.finishedAlerts)) continue
-        const title = titles.get(key) ?? key
-        if (shouldShowToast(kind, prefs.toast))
+        const task = tasks.get(key)
+        if (!task) continue
+        const title = task.label
+        if (shouldShowToast(kind, prefs.toast)) {
+          const bot = isBot(task)
+          const tabId = bot ? botNoticeTab(task, model.tabs.get()[key]) : undefined
           toast(title, TONE[kind], {
             label: t("workspace.openTask"),
-            run: () => model.select(key),
+            run: () => {
+              if (!bot) return model.select(key)
+              if (!openBotNotice(model, key, tabId)) return toast(t("inbox.noticeUnavailable"), "error")
+              if (isNarrow()) narrowView.set("terminal")
+            },
             taskId: key,
           })
+        }
         if (shouldPlaySound({}, prefs.sound)) {
           chime(prefs.soundVolume)
           desktopNotice(key, kind, title)
