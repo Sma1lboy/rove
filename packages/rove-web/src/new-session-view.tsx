@@ -125,7 +125,7 @@ export function StartComposer({ model, seed }: { model: AppModel; seed: NewSessi
   const at_ = useRemoteTarget(model, { machine: seed.machine, repo: seed.repo }, choice)
   const { machines, machine, remote, machineName, remoteList, engineThere, shown } = at_
   const { pick: remotePick, setPick: setRemotePick, base: remoteBase, setBase: setRemoteBase } = at_
-  const [advanced, expand] = useState(remote || at_.auto || !worktree)
+  const [advanced, expand] = useState(remote || at_.auto)
   const sh = useShellPick(shown, !remote)
   // biome-ignore lint/correctness/useExhaustiveDependencies: machine is the trigger, not read
   useEffect(() => setError(null), [machine])
@@ -292,6 +292,9 @@ export function StartComposer({ model, seed }: { model: AppModel; seed: NewSessi
     onFilePaste: targets?.onPaste,
   })
 
+  const showModel = !(remote && engineThere) && !picks.comparing && !sh.on && models.length > 0
+  const canSchedule = !remote && !ungrouped && !picks.comparing && !sh.on
+  const hasOptions = machines.length > 0 || at_.e2b || showModel || remote || canSchedule
   if (slow) return <PreparingWorktree title={prompt} />
   return (
     <NewSessionFrame seed={seed} scroller={scroller}>
@@ -436,26 +439,6 @@ export function StartComposer({ model, seed }: { model: AppModel; seed: NewSessi
                 />
               )}
             </ChipPopover>
-          </div>
-          <div className={C.BAR_GROUP_END}>
-            <EngineChip choice={engineMenu} picks={picks} available={compareAvailable} missing={shown.missing} />
-            <AdvancedToggle open={advanced} onToggle={() => expand(!advanced)} />
-          </div>
-        </div>
-        {advanced && (
-          <div ref={keepOptionsVisible} className={C.OPTIONS}>
-            {(machines.length > 0 || at_.e2b) && (
-              <MachineChip
-                at={at_}
-                onPick={(alias) => {
-                  repoTouched.current = true
-                  at_.switchTo(alias, primary)
-                  setRepoQuery("")
-                  setUngrouped(false)
-                }}
-                onSilent={() => openMachines(model)}
-              />
-            )}
             <BranchChips
               remote={remote || at_.sandbox}
               remotePick={at_.sandbox ? (sandboxRepo ? { ref: sandboxRepo, clone: true } : null) : remotePick}
@@ -476,12 +459,30 @@ export function StartComposer({ model, seed }: { model: AppModel; seed: NewSessi
               branchName={branchName}
               onBranchName={setBranchName}
             />
-            {!(remote && engineThere) && !picks.comparing && !sh.on && models.length > 0 && (
-              <ModelChip models={models} model={modelValue} onModel={setPickedModel} />
+          </div>
+          <div className={C.BAR_GROUP_END}>
+            <EngineChip choice={engineMenu} picks={picks} available={compareAvailable} missing={shown.missing} />
+            {hasOptions && <AdvancedToggle open={advanced} onToggle={() => expand(!advanced)} />}
+          </div>
+        </div>
+        {hasOptions && advanced && (
+          <div ref={keepOptionsVisible} className={C.OPTIONS}>
+            {(machines.length > 0 || at_.e2b) && (
+              <MachineChip
+                at={at_}
+                onPick={(alias) => {
+                  repoTouched.current = true
+                  at_.switchTo(alias, primary)
+                  setRepoQuery("")
+                  setUngrouped(false)
+                }}
+                onSilent={() => openMachines(model)}
+              />
             )}
+            {showModel && <ModelChip models={models} model={modelValue} onModel={setPickedModel} />}
             <ComposerMore
               busy={busy}
-              onLater={!remote && !ungrouped && !picks.comparing && !sh.on ? (at) => void start(at) : undefined}
+              onLater={canSchedule ? (at) => void start(at) : undefined}
               onInvalid={setError}
               agentPlace={remote ? { machine: machineName, there: engineThere, onPick: at_.setEngineThere } : undefined}
             />

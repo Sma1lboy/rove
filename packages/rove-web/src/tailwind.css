@@ -728,6 +728,7 @@ button:focus-visible {
   }
 
   /* Overlays: what appears fades in or rises 4px; what goes is a DOM copy (leave.ts) that sinks back out. */
+  --animate-options-in: options-in 180ms ease-out;
   --animate-fade-in: fade-in 140ms ease-out;
   --animate-fade-out: fade-out 140ms ease-in forwards;
   --animate-rise-in: rise-in 180ms cubic-bezier(0.16, 1, 0.3, 1);
@@ -753,6 +754,14 @@ button:focus-visible {
       opacity: 0;
       scale: 0.92;
       filter: blur(4px);
+    }
+  }
+  @keyframes options-in {
+    from {
+      clip-path: inset(-1rem 100% -1rem -1rem);
+    }
+    to {
+      clip-path: inset(-1rem);
     }
   }
   @keyframes fade-in {
