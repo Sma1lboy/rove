@@ -15,7 +15,7 @@ import { t, useLocale } from "./i18n/index.ts"
 import { openConnectors } from "./layout.ts"
 import type { AppModel } from "./model.ts"
 import { useReload } from "./pages-kit.ts"
-import type { RoutinesReply } from "./routines-data.ts"
+import { type RoutinesReply, routineNeedsYou } from "./routines-data.ts"
 import { isRoveApiCommand, liveToolBrief } from "./rove-api-brief.ts"
 import { createStore, useStore } from "./store.ts"
 import { toast } from "./ui.ts"
@@ -33,6 +33,7 @@ import {
   BOT_LINE_TEXT,
   BOT_NAME,
   BOT_PANEL,
+  BOT_ROW_TEXT,
   BOT_RUNTIME,
   BOT_STATE,
   BOT_STATE_LEAD,
@@ -122,6 +123,12 @@ export function BotPanel({ model, task }: { model: AppModel; task: TaskRow }) {
   }, [next])
   const routineName = (routine: { tag?: string; name: string }): string =>
     routine.tag === BOT_ROUTINE_TAG ? t("bots.checkins") : routine.name
+  const lastIssue = (id: string) => {
+    const status = routines?.lastRunStatus?.[id]
+    if (status === "script_failed") return t("bots.scriptFailed")
+    if (status === "dispatch_failed") return t("bots.dispatchFailed")
+    return t("bots.unavailable")
+  }
   const setRoutine = (id: string, enabled: boolean): void => {
     setFlipped((old) => ({ ...old, [id]: enabled }))
     model.client.request("routine.setEnabled" as never, { id, enabled }).then(reload, (err) => {
@@ -271,7 +278,16 @@ export function BotPanel({ model, task }: { model: AppModel; task: TaskRow }) {
                   ? new Date(routine.nextRunAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
                   : t("bots.onEvent")}
             </span>
-            <span className={BOT_LINE_TEXT}>{routineName(routine)}</span>
+            <span className={BOT_ROW_TEXT}>
+              <span className={BOT_LINE_TEXT} title={routineName(routine)}>
+                {routineName(routine)}
+              </span>
+              {routineNeedsYou(routines, routine.id) && (
+                <Swap on={routines?.lastRunStatus?.[routine.id] ?? ""} className="text-meta text-warning">
+                  {lastIssue(routine.id)}
+                </Swap>
+              )}
+            </span>
             <Switch
               on={flipped[routine.id] ?? routine.enabled}
               aria-label={routineName(routine)}
