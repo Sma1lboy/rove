@@ -278,6 +278,8 @@ export function parseStatusEntries(raw: string): StatusEntry[] {
     let status: FileStatus
     if (row.x === "?" && row.y === "?") {
       status = "?"
+    } else if (row.x === "U" || (row.x === row.y && (row.x === "A" || row.x === "D"))) {
+      status = "U"
     } else {
       const candidate = row.y !== " " ? row.y : row.x
       if (

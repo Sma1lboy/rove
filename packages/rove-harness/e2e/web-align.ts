@@ -34,6 +34,7 @@ const SCENES: readonly Scene[] = [
     steps: ["Alfred", "Files", "bun run dev --port 5173 --host 0.0.0.0"],
     phone: ["Fix flaky refund webhook test", "Views: Terminal", "Files", "bun run dev --port 5173 --host 0.0.0.0"],
   },
+  { name: "session-overlap", steps: ["Fix flaky refund webhook test", "Diff"], phone: ["Fix flaky refund webhook test", "Views: Terminal", "Diff"] },
   { name: "panel-diff", steps: ["Alfred", "Diff"], phone: null },
   { name: "panel-browser", steps: ["Alfred", "Browser"], phone: null },
   { name: "engine-menu", steps: ["Alfred", "Claude · Engine default"], phone: null },
