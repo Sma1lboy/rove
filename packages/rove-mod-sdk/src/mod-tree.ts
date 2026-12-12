@@ -55,7 +55,28 @@ export interface ModInput {
   readonly value?: string
 }
 
-export type ModNode = ModBox | ModText | ModButton | ModInput
+export interface ModMenuItem {
+  readonly key: string
+  readonly label: string
+  readonly checked?: boolean
+  readonly disabled?: boolean
+}
+
+export interface ModMenuOther {
+  readonly key: string
+  readonly label: string
+  readonly placeholder?: string
+}
+
+export interface ModMenu {
+  readonly type: "menu"
+  readonly key: string
+  readonly label: string
+  readonly items: readonly ModMenuItem[]
+  readonly other?: ModMenuOther
+}
+
+export type ModNode = ModBox | ModText | ModButton | ModInput | ModMenu
 
 export const MOD_TREE_MAX_NODES = 400
 export const MOD_TREE_MAX_DEPTH = 12
@@ -76,6 +97,7 @@ const ALLOWED: Record<ModNode["type"], ReadonlySet<string>> = {
   box: new Set(["type", "direction", "gap", "padding", "border", "grow", "tint", "children"]),
   text: new Set(["type", "text", "tone", "bold", "small", "chip"]),
   button: new Set(["type", "key", "label", "tone"]),
+  menu: new Set(["type", "key", "label", "items", "other"]),
   input: new Set(["type", "key", "placeholder", "value"]),
 }
 
@@ -89,17 +111,54 @@ function isSpace(v: unknown): v is ModSpace {
 
 class Refused extends Error {}
 
+function readLabel(label: unknown, path: string): string {
+  if (typeof label !== "string" || !label.length || label.length > MOD_LABEL_MAX)
+    throw new Refused(`${path}: label must be 1-${MOD_LABEL_MAX} chars`)
+  return label
+}
+
 /** Validate and copy a tree (the copy holds only known props). */
 export function validateModTree(input: unknown): ModTreeResult {
   let nodes = 0
   const keys = new Set<string>()
+  const claim = (key: unknown, path: string, type: string): string => {
+    if (typeof key !== "string" || !MOD_KEY_PATTERN.test(key)) throw new Refused(`${path}: bad ${type} key`)
+    if (keys.has(key)) throw new Refused(`${path}: duplicate key "${key}"`)
+    keys.add(key)
+    return key
+  }
+  const entry = (raw: unknown, path: string, other: boolean) => {
+    if (++nodes > MOD_TREE_MAX_NODES) throw new Refused(`more than ${MOD_TREE_MAX_NODES} elements`)
+    if (!raw || typeof raw !== "object" || Array.isArray(raw)) throw new Refused(`${path}: invalid menu entry`)
+    const el = raw as Record<string, unknown>
+    const allowed = other ? ["key", "label", "placeholder"] : ["key", "label", "checked", "disabled"]
+    for (const prop of Object.keys(el))
+      if (!allowed.includes(prop)) throw new Refused(`${path}: unknown prop "${prop}"`)
+    const key = claim(el.key, path, "menu")
+    const label = readLabel(el.label, path)
+    if (other) {
+      const placeholder = el.placeholder
+      if (placeholder !== undefined && (typeof placeholder !== "string" || placeholder.length > MOD_INPUT_MAX))
+        throw new Refused(`${path}: invalid placeholder`)
+      return { key, label, ...(placeholder !== undefined ? { placeholder } : {}) }
+    }
+    for (const prop of ["checked", "disabled"]) {
+      if (el[prop] !== undefined && typeof el[prop] !== "boolean") throw new Refused(`${path}: ${prop} must be boolean`)
+    }
+    return {
+      key,
+      label,
+      ...(el.checked !== undefined ? { checked: Boolean(el.checked) } : {}),
+      ...(el.disabled !== undefined ? { disabled: Boolean(el.disabled) } : {}),
+    }
+  }
   const walk = (raw: unknown, path: string, depth: number): ModNode => {
     if (depth > MOD_TREE_MAX_DEPTH) throw new Refused(`${path}: deeper than ${MOD_TREE_MAX_DEPTH}`)
     if (++nodes > MOD_TREE_MAX_NODES) throw new Refused(`more than ${MOD_TREE_MAX_NODES} elements`)
     if (!raw || typeof raw !== "object" || Array.isArray(raw)) throw new Refused(`${path}: not an element`)
     const el = raw as Record<string, unknown>
     const type = el.type
-    if (type !== "box" && type !== "text" && type !== "button" && type !== "input") {
+    if (type !== "box" && type !== "text" && type !== "button" && type !== "input" && type !== "menu") {
       throw new Refused(`${path}: unknown element ${JSON.stringify(type)}`)
     }
     for (const prop of Object.keys(el)) {
@@ -124,11 +183,25 @@ export function validateModTree(input: unknown): ModTreeResult {
         ...(el.chip ? { chip: true } : {}),
       }
     }
-    if (type === "button" || type === "input") {
-      if (typeof el.key !== "string" || !MOD_KEY_PATTERN.test(el.key)) throw new Refused(`${path}: bad ${type} key`)
-      if (keys.has(el.key)) throw new Refused(`${path}: duplicate key "${el.key}"`)
-      keys.add(el.key)
+    if (type === "menu") {
+      const key = claim(el.key, path, type)
+      const label = readLabel(el.label, path)
+      if (
+        !Array.isArray(el.items) ||
+        el.items.length > MOD_TREE_MAX_NODES ||
+        (!el.items.length && el.other === undefined)
+      )
+        throw new Refused(`${path}: invalid menu items`)
+      const items = Array.from(el.items, (item, i) => entry(item, `${path}.items[${i}]`, false))
+      return {
+        type,
+        key,
+        label,
+        items,
+        ...(el.other !== undefined ? { other: entry(el.other, `${path}.other`, true) } : {}),
+      }
     }
+    if (type === "button" || type === "input") claim(el.key, path, type)
     if (type === "input") {
       for (const prop of ["placeholder", "value"] as const) {
         const v = el[prop]
@@ -144,13 +217,10 @@ export function validateModTree(input: unknown): ModTreeResult {
       }
     }
     if (type === "button") {
-      if (typeof el.label !== "string" || el.label.length === 0 || el.label.length > MOD_LABEL_MAX) {
-        throw new Refused(`${path}: label must be 1-${MOD_LABEL_MAX} chars`)
-      }
       return {
         type,
         key: el.key as string,
-        label: el.label,
+        label: readLabel(el.label, path),
         ...(el.tone !== undefined ? { tone: el.tone as ModTone } : {}),
       }
     }

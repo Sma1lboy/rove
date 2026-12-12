@@ -30,6 +30,23 @@ Call `mod.pane(id, title, tree)` to draw or update, `mod.close(id)` to close, an
 | `text` | `text`, `tone`, `bold`, `small`, `chip` |
 | `button` | `key` (unique), `label` (≤40 chars), `tone` |
 | `input` | `key` (unique), `placeholder`, `value` (Enter submits and clears) |
+| `menu` | `key`, `label`, `items` of `{key, label, checked?, disabled?}`, optional `other` with `{key, label, placeholder?}` |
+
+Use a menu to keep choices off the board until needed. Import `Menu` from `@sma1lboy/rove-mod-sdk` and redraw when the selection changes.
+
+```ts
+Menu({
+  key: "model", label: model,
+  items: [{ key: "fast", label: "Fast", checked: model === "Fast", onPress: () => choose("Fast") }],
+  other: { key: "custom", label: "Other…", placeholder: "Model ID", onSubmit: choose },
+})
+```
+
+Opening and dismissing a menu are local. A choice sends `press` with the item's key. Enter in the custom field sends `submit` with the `other` key and value. Disabled items and the trigger send nothing. Give every trigger, item and custom field a unique key across the tree. Each counts toward the element limit. Include at least one item or a custom field. Labels are 1–40 characters and placeholders and submissions are at most 4,000.
+
+| Inline buttons | Popup menu |
+|---|---|
+| ![Inline choices](assets/reference/mod-inline.png) | ![Menu over the board](assets/reference/mod-menu.png) |
 
 - **Limits:** max 8 panes per mod, max 400 elements per tree, max depth 12. Invalid trees keep the last valid frame and log errors to `rove mod log <id>`.
 - **Raw stdio protocol (any language):** write JSON lines to stdout (`pane`, `close`, `subscribe`), read JSON lines from stdin (`press`, `submit`, `event`), and log diagnostics to stderr.

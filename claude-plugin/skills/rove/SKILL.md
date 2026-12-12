@@ -551,7 +551,11 @@ rove mod log local.todo-board                  # a refused tree or a crash says 
 
 - The whole vocabulary: `box` (`direction` row/column, `gap`, `padding` 0-3,
   `border`, `children`), `text` (`text`, `tone`, `bold`), `button` (`key`,
-  `label` ≤40), `input` (`key`, `placeholder`, `value`). `tone` is `info`,
+  `label` ≤40), `input` (`key`, `placeholder`, `value`), `menu` (`key`, `label`,
+  `items: [{key, label, checked?, disabled?}]`, optional `other: {key, label, placeholder?}`).
+  Menus open locally. Handle `press` on enabled item keys and `submit` on the
+  custom key. All keys must be unique in the tree. Count entries toward 400
+  elements and keep each label within 40 characters. `tone` is `info`,
   `success`, `warning`, `error` or `muted`. Anything else refuses the whole
   tree and the last good one stays up. No table or list element: build rows
   from boxes. If the request needs more than this, say so instead of faking it.

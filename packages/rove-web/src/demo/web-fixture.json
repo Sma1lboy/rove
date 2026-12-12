@@ -1,4 +1,20 @@
 {
+  "mods.demo": {
+    "panes": [{
+      "plugin": "demo.dispatch",
+      "name": "Dispatch",
+      "id": "main",
+      "title": "Dispatch",
+      "tree": {"type":"box","gap":1,"children":[
+        {"type":"menu","key":"model","label":"Repo default","items":[
+          {"key":"default","label":"Repo default","checked":true},
+          {"key":"offline","label":"Unavailable","disabled":true},
+          {"key":"fast","label":"Fast"}
+        ],"other":{"key":"custom","label":"Other…","placeholder":"Model ID"}},
+        {"type":"text","text":"Ready for dispatch"}
+      ]}
+    }]
+  },
   "pairing.pending": {
     "pending": []
   },

@@ -13,11 +13,14 @@ import { useLocale } from "./i18n/index.ts"
 import { useNarrow } from "./layout.ts"
 import type { AppModel } from "./model.ts"
 import { ModsManager } from "./mods-manager.tsx"
+import { ChipPopover, ChoiceMenu } from "./new-session-menus.tsx"
 import { usePageFocus, usePageKeys } from "./pages-kit.ts"
 import { modPane } from "./phone-rows.ts"
 import { useStore } from "./store.ts"
 import { modFocus, page, toast } from "./ui.ts"
 import { Button } from "./ui/button.tsx"
+import { MENU } from "./ui/composer.ts"
+import { Mark } from "./ui/glyph.tsx"
 import {
   MODS_EMPTY,
   MODS_PAGE,
@@ -51,6 +54,7 @@ interface TreeProps {
 
 function ModField(props: {
   readonly id: string
+  readonly autoFocus?: boolean
   readonly placeholder?: string
   readonly value?: string
   readonly onFocus: () => void
@@ -68,6 +72,7 @@ function ModField(props: {
     >
       <input
         id={props.id}
+        ref={props.autoFocus ? (el) => el?.focus() : undefined}
         className={`${INPUT} ${MOD_FIELD_INPUT}`}
         spellCheck={false}
         value={draft}
@@ -76,6 +81,67 @@ function ModField(props: {
         onChange={(e) => setDraft(e.target.value)}
       />
     </form>
+  )
+}
+
+function ModPicker({ node, ...props }: TreeProps & { node: Extract<ModNode, { type: "menu" }> }) {
+  const [editing, setEditing] = useState(false)
+  const ref = { kind: "menu" as const, mod: props.pane.plugin, pane: props.pane.id, key: node.key }
+  const other = node.other
+  const checked = node.items.filter((item) => item.checked).map((item) => item.key)
+  const options = node.items.map((item) => ({
+    id: item.key,
+    label: item.label,
+    disabled: item.disabled,
+    dim: item.disabled,
+  }))
+  return (
+    <ChipPopover
+      action={{
+        id: controlId(ref),
+        onFocus: () => props.onFocus(ref),
+        className: props.moved && sameModControl(ref, props.cursor) ? MOD_BUTTON_CURSOR : undefined,
+      }}
+      field={controlId(ref)}
+      title={node.label}
+      label={
+        <>
+          <span className="truncate">{node.label}</span>
+          <Mark is="down" />
+        </>
+      }
+      sans
+      onOpen={() => setEditing(false)}
+    >
+      {(close) =>
+        editing && other ? (
+          <div className={MENU}>
+            <ModField
+              autoFocus
+              id={controlId({ ...ref, kind: "input", key: other.key })}
+              placeholder={other.placeholder ?? other.label}
+              onFocus={() => props.onFocus(ref)}
+              onSubmit={(value) => {
+                close()
+                props.onSubmit({ ...ref, kind: "input", key: other.key }, value)
+              }}
+            />
+          </div>
+        ) : (
+          <ChoiceMenu
+            heading={node.label}
+            options={other ? [...options, { id: other.key, label: other.label, pinned: true }] : options}
+            value={checked[0] ?? ""}
+            values={checked}
+            onPick={(key) => {
+              if (key === other?.key) return setEditing(true)
+              close()
+              props.onPress({ ...ref, kind: "button", key })
+            }}
+          />
+        )
+      }
+    </ChipPopover>
   )
 }
 
@@ -95,6 +161,7 @@ function ModTree(props: TreeProps): ReactNode {
       </span>
     )
   }
+  if (node.type === "menu") return <ModPicker key={node.key} {...props} node={node} />
   if (node.type === "input") {
     const ref = { kind: "input" as const, mod: props.pane.plugin, pane: props.pane.id, key: node.key }
     return (
@@ -166,7 +233,7 @@ function ModPanes({ model, open, phone }: { model: AppModel; open: readonly ModP
   const pressing = useRef(false)
 
   const send = (ref: ModControlRef, op: "mod.press" | "mod.submit", extra: Record<string, unknown> = {}): void => {
-    setCursor(ref)
+    if (controls.some((control) => sameModControl(control, ref))) setCursor(ref)
     if (pressing.current) return
     pressing.current = true
     model.client
@@ -186,6 +253,7 @@ function ModPanes({ model, open, phone }: { model: AppModel; open: readonly ModP
   }
 
   usePageKeys((e) => {
+    if (e.target instanceof HTMLElement && e.target.closest('[role="menu"]')) return false
     if (e.ctrlKey) {
       if (e.key !== "c") return false
       page.set(null)
@@ -204,6 +272,7 @@ function ModPanes({ model, open, phone }: { model: AppModel; open: readonly ModP
         return true
       case "Enter":
         if (e.target instanceof HTMLButtonElement) return false
+        if (cursor?.kind === "menu") document.getElementById(controlId(cursor))?.click()
         if (cursor?.kind === "button") press(cursor)
         return true
       default:

@@ -39,6 +39,17 @@ const PANE: ModPaneView = {
         ],
       },
       { type: "input", key: "note", placeholder: "Add a note" },
+      {
+        type: "menu",
+        key: "pick",
+        label: "Model",
+        items: [
+          { key: "one", label: "One", checked: true },
+          { key: "two", label: "Two", disabled: true },
+          { key: "three", label: "Three" },
+        ],
+        other: { key: "custom", label: "Other…" },
+      },
     ],
   },
 }
@@ -99,4 +110,30 @@ test("typing in a mod field stays in the field, and Enter submits it to the mod"
   expect(closed()).toBe(false)
   expect(sent).toEqual(["submit examples.counter-mod/main/note=quit early"])
   expect(await frame()).not.toContain("quit early")
+})
+
+test("a picker keeps focus through dismissal, selection and custom input", async () => {
+  const { frame, mockInput, sent, closed } = await renderPage()
+  await frame()
+  act(() => mockInput.pressArrow("up"))
+  act(() => mockInput.pressEnter())
+  expect(await frame()).toContain("✓ One")
+  await act(async () => {
+    mockInput.pressEscape()
+    const deadline = Date.now() + 2000
+    while ((await frame()).includes("✓ One") && Date.now() < deadline) await Bun.sleep(10)
+  })
+  expect(closed()).toBe(false)
+  expect(await frame()).not.toContain("✓ One")
+  act(() => mockInput.pressEnter())
+  act(() => mockInput.pressArrow("down"))
+  act(() => mockInput.pressEnter())
+  expect(sent).toEqual(["press examples.counter-mod/main/three"])
+  act(() => mockInput.pressEnter())
+  act(() => mockInput.pressArrow("down"))
+  act(() => mockInput.pressArrow("down"))
+  act(() => mockInput.pressEnter())
+  await act(() => mockInput.typeText("custom model"))
+  act(() => mockInput.pressEnter())
+  expect(sent.at(-1)).toBe("submit examples.counter-mod/main/custom=custom model")
 })

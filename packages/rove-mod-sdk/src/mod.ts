@@ -1,5 +1,5 @@
 /**
- * Sugar for a `[process]` process: build trees with `Box`/`Text`/`Button`/`Input`,
+ * Sugar for a `[process]` process: build trees with `Box`/`Text`/`Button`/`Menu`/`Input`,
  * show them with `mod.pane()`, and get each control's callback called when
  * someone uses it — in the TUI or the web, the host does not say which.
  * `mod.on()` subscribes to mod events. Callbacks stay in this process; only
@@ -9,10 +9,30 @@
 
 import type { Readable, Writable } from "node:stream"
 import type { ModEventEnvelope, ModEventName } from "./contract.ts"
-import type { ModBox, ModButton, ModInput, ModNode, ModSpace, ModText, ModTone } from "./mod-tree.ts"
+import type {
+  ModBox,
+  ModButton,
+  ModInput,
+  ModMenu,
+  ModMenuItem,
+  ModMenuOther,
+  ModNode,
+  ModSpace,
+  ModText,
+  ModTone,
+} from "./mod-tree.ts"
 
 /** A tree as the mod builds it: controls still carry their callbacks. */
-export type ModElement = ModBoxElement | ModText | ModButtonElement | ModInputElement
+export type ModElement = ModBoxElement | ModText | ModButtonElement | ModInputElement | ModMenuElement
+
+export interface ModMenuElement extends ModMenu {
+  readonly items: readonly (ModMenuItem & Pick<ModButtonElement, "onPress">)[]
+  readonly other?: ModMenuOther & Pick<ModInputElement, "onSubmit">
+}
+
+export function Menu(props: Omit<ModMenuElement, "type">): ModMenuElement {
+  return { type: "menu", ...props }
+}
 
 export interface ModBoxElement extends Omit<ModBox, "children"> {
   readonly children: readonly ModElement[]
@@ -73,6 +93,17 @@ type Handler = (value: string) => void | Promise<void>
 
 /** Split callbacks out of a tree, leaving the JSON a host validates. */
 function strip(el: ModElement, handlers: Map<string, Handler>): ModNode {
+  if (el.type === "menu") {
+    const { items, other, ...menu } = el
+    const rows = items.map(({ onPress, ...item }) => {
+      if (onPress && !item.disabled) handlers.set(item.key, () => onPress())
+      return item
+    })
+    if (!other) return { ...menu, items: rows }
+    const { onSubmit, ...field } = other
+    if (onSubmit) handlers.set(field.key, onSubmit)
+    return { ...menu, items: rows, other: field }
+  }
   if (el.type === "button") {
     const { onPress, ...node } = el
     if (onPress) handlers.set(el.key, () => onPress())

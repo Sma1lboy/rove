@@ -19,6 +19,34 @@ const counter = {
 }
 
 describe("validateModTree", () => {
+  it("checks menu keys, fields and the shared element budget", () => {
+    const row = { key: "fast", label: "Fast", checked: true, disabled: false }
+    const menu = {
+      type: "menu",
+      key: "pick",
+      label: "Model",
+      items: [row],
+      other: { key: "custom", label: "Other", placeholder: "ID" },
+    }
+    expect(validateModTree(menu)).toEqual({ ok: true, tree: menu })
+    for (const bad of [
+      { items: [], other: undefined },
+      { items: null },
+      { items: [row, row] },
+      { items: [null] },
+      { items: [{ ...row, disabled: 1 }] },
+      { items: [{ ...row, checked: "yes" }] },
+      { items: [{ ...row, label: "x".repeat(41) }] },
+      { other: { ...menu.other, placeholder: 3 } },
+      { other: row },
+      { key: "custom" },
+      { items: Array.from({ length: MOD_TREE_MAX_NODES - 1 }, (_, i) => ({ key: String(i), label: "id" })) },
+    ])
+      expect(validateModTree({ ...menu, ...bad }).ok).toBe(false)
+    for (const key of ["fast", "custom", "pick"])
+      expect(validateModTree({ type: "box", children: [menu, { type: "input", key }] }).ok).toBe(false)
+  })
+
   it("accepts a tree every host can draw", () => {
     expect(validateModTree(counter)).toEqual({ ok: true, tree: counter })
   })

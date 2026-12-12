@@ -144,7 +144,7 @@ function DeclarativeTree({
       </Button>
     )
   }
-  if (node.type === "input") return null
+  if (node.type === "input" || node.type === "menu") return null
   return (
     <div
       className={modBoxClass(node.direction === "row", node.border === true)}

@@ -1,6 +1,6 @@
 /** @jsxImportSource @opentui/react */
 
-import { TextAttributes } from "@opentui/core"
+import { type BoxRenderable, TextAttributes, type TextRenderable } from "@opentui/core"
 import type { RemoteOrchestrator } from "@sma1lboy/rove-client/client/remote-orchestrator.ts"
 import {
   type ModControlRef,
@@ -10,7 +10,7 @@ import {
   sameModControl,
 } from "@sma1lboy/rove-core/lib/mods-core.ts"
 import type { ModNode, ModPaneView, ModTone } from "@sma1lboy/rove-daemon/mods/mod-tree"
-import { type ReactNode, useRef, useState } from "react"
+import { type ReactNode, useEffect, useRef, useState } from "react"
 import { useNotifications } from "../context/notifications"
 import { useTheme } from "../context/theme"
 import { useT } from "../i18n"
@@ -53,6 +53,7 @@ interface TreeProps {
   readonly onPress: (ref: ModControlRef) => void
   readonly onSubmit: (ref: ModControlRef, value: string) => void
   readonly onFocusControl: (ref: ModControlRef) => void
+  readonly anchors: Map<string, TextRenderable>
   readonly drafts: Map<string, string>
   readonly epoch: number
 }
@@ -84,21 +85,29 @@ function ModTree(props: TreeProps): ReactNode {
       </box>
     )
   }
-  if (node.type === "button") {
-    const ref = { kind: "button" as const, mod: props.pane.plugin, pane: props.pane.id, key: node.key }
+  if (node.type === "button" || node.type === "menu") {
+    const ref = { kind: node.type, mod: props.pane.plugin, pane: props.pane.id, key: node.key }
     const focused = sameModControl(ref, props.cursor)
     return (
       <text
         flexShrink={0}
         wrapMode="none"
-        fg={toneColor(node.tone ?? "info", theme)}
+        ref={
+          node.type === "menu"
+            ? (el) => {
+                if (el) props.anchors.set(draftKey(ref), el)
+                else props.anchors.delete(draftKey(ref))
+              }
+            : undefined
+        }
+        fg={toneColor(node.type === "menu" ? "info" : (node.tone ?? "info"), theme)}
         attributes={focused ? TextAttributes.BOLD | TextAttributes.UNDERLINE : TextAttributes.BOLD}
         onMouseUp={(e: { stopPropagation(): void }) => {
           e.stopPropagation()
           props.onPress(ref)
         }}
       >
-        {`[ ${node.label} ]`}
+        {`[ ${node.label}${node.type === "menu" ? " ▾" : ""} ]`}
       </text>
     )
   }
@@ -139,6 +148,15 @@ export function ModsPage(props: {
   const drafts = useRef(new Map<string, string>()).current
   const [epoch, setEpoch] = useState(0)
 
+  const root = useRef<BoxRenderable>(null)
+  const anchors = useRef(new Map<string, TextRenderable>()).current
+  const [opened, setOpened] = useState<ModControlRef | null>(null)
+  const menu = props.focused && sameModControl(cursor, opened) ? cursor?.menu : undefined
+  const anchor = cursor && anchors.get(draftKey(cursor))
+  useEffect(() => {
+    if (!menu) setOpened(null)
+  }, [menu])
+
   const report = (ref: ModControlRef, sent: Promise<unknown>): void => {
     sent
       .then((res) => {
@@ -166,6 +184,10 @@ export function ModsPage(props: {
 
   const press = (ref: ModControlRef): void => {
     setCursor(ref)
+    if (ref.kind === "menu") {
+      setOpened(ref)
+      return
+    }
     report(ref, props.orchestrator.pressMod(ref.mod, ref.pane, ref.key))
   }
 
@@ -179,7 +201,7 @@ export function ModsPage(props: {
   const inField = cursor?.kind === "input"
 
   useBindings(() => ({
-    enabled: props.focused,
+    enabled: props.focused && !menu,
     bindings: [
       ...(inField ? [{ key: "escape", cmd: props.onClose }] : pageCloseBindings(props.onClose)),
       { key: "down", cmd: () => setCursor(moveModCursor(controls, cursor, 1)) },
@@ -191,7 +213,7 @@ export function ModsPage(props: {
   }))
 
   return (
-    <box flexDirection="column" flexGrow={1} paddingTop={1} paddingLeft={1} paddingRight={1}>
+    <box ref={root} flexDirection="column" flexGrow={1} paddingTop={1} paddingLeft={1} paddingRight={1}>
       <box flexDirection="row" gap={1} flexShrink={0}>
         <text attributes={TextAttributes.BOLD} fg={theme.text} wrapMode="none" flexShrink={0}>
           {panes[0]?.name ?? t("mods.title")}
@@ -236,6 +258,7 @@ export function ModsPage(props: {
                 onPress={press}
                 onSubmit={submit}
                 onFocusControl={setCursor}
+                anchors={anchors}
                 drafts={drafts}
                 epoch={epoch}
               />
@@ -243,6 +266,140 @@ export function ModsPage(props: {
           ))}
         </scrollbox>
       )}
+      {menu && cursor && root.current && anchor && (
+        <MenuOverlay
+          menu={menu}
+          parent={root.current}
+          anchor={anchor}
+          theme={theme}
+          close={() => setOpened(null)}
+          pick={(key, value) => {
+            setOpened(null)
+            report(
+              cursor,
+              value === undefined
+                ? props.orchestrator.pressMod(cursor.mod, cursor.pane, key)
+                : props.orchestrator.submitMod(cursor.mod, cursor.pane, key, value),
+            )
+          }}
+        />
+      )}
+    </box>
+  )
+}
+
+function MenuOverlay({
+  menu,
+  parent,
+  anchor,
+  theme,
+  close,
+  pick,
+}: {
+  menu: Extract<ModNode, { type: "menu" }>
+  parent: BoxRenderable
+  anchor: TextRenderable
+  theme: Theme
+  close: () => void
+  pick: (key: string, value?: string) => void
+}) {
+  const rows: (typeof menu.items)[number][] = menu.other ? [...menu.items, menu.other] : [...menu.items]
+  const [selected, select] = useState(() => rows.find((row) => row.checked && !row.disabled)?.key)
+  const [editing, setEditing] = useState(false)
+  const draft = useRef("")
+  const field = editing && menu.other
+  const active = rows.find((row) => row.key === selected && !row.disabled) ?? rows.find((row) => !row.disabled)
+  const at = active ? rows.indexOf(active) : 0
+  const move = (delta: number) => {
+    for (let i = at + delta; i >= 0 && i < rows.length; i += delta) {
+      const row = rows[i]
+      if (row && !row.disabled) return select(row.key)
+    }
+  }
+  const choose = (key: string) => (key === menu.other?.key ? setEditing(true) : pick(key))
+  useBindings(() => ({
+    bindings: [
+      { key: "escape", cmd: close },
+      ...(field
+        ? []
+        : [
+            { key: "down", cmd: () => move(1) },
+            { key: "up", cmd: () => move(-1) },
+            {
+              key: "return",
+              cmd: () => {
+                if (active) choose(active.key)
+              },
+            },
+          ]),
+    ],
+  }))
+  const y = anchor.y - parent.y
+  const below = parent.height - y - 1
+  const count = field ? 1 : Math.max(1, Math.min(rows.length, 10, Math.max(y, below) - 2))
+  const start = Math.max(0, Math.min(rows.length - count, at - Math.floor(count / 2)))
+  const width = Math.min(parent.width, Math.max(28, ...rows.map((row) => Bun.stringWidth(row.label) + 6)))
+  const left = Math.max(0, Math.min(anchor.x - parent.x, parent.width - width))
+  const top = Math.max(0, below >= count + 2 ? y + 1 : y - count - 2)
+  return (
+    <box
+      position="absolute"
+      left={0}
+      top={0}
+      width="100%"
+      height="100%"
+      zIndex={20}
+      onMouseUp={(e) => {
+        e.stopPropagation()
+        close()
+      }}
+    >
+      <box
+        position="absolute"
+        left={left}
+        top={top}
+        width={width}
+        height={count + 2}
+        {...FRAME}
+        borderColor={theme.primary}
+        backgroundColor={theme.backgroundElement}
+        onMouseUp={(e) => e.stopPropagation()}
+        onMouseScroll={(e) => {
+          e.stopPropagation()
+          if (!field && e.scroll) move(e.scroll.direction === "up" ? -1 : 1)
+        }}
+      >
+        {field ? (
+          <input
+            {...INPUT_SCROLL}
+            focused
+            placeholder={field.placeholder ?? field.label}
+            onInput={(value) => {
+              draft.current = value
+            }}
+            onSubmit={() => pick(field.key, draft.current)}
+          />
+        ) : (
+          rows.slice(start, start + count).map((row) => (
+            <box
+              key={row.key}
+              height={1}
+              backgroundColor={row === active ? theme.primary : theme.backgroundElement}
+              onMouseUp={(e) => {
+                e.stopPropagation()
+                if (!row.disabled) choose(row.key)
+              }}
+            >
+              <text
+                wrapMode="none"
+                fg={row.disabled ? theme.textMuted : row === active ? theme.selectedListItemText : theme.text}
+              >
+                {` ${row.checked ? "✓" : " "} ${row.label}`}
+              </text>
+            </box>
+          ))
+        )}
+      </box>
     </box>
   )
 }
