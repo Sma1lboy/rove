@@ -38,6 +38,8 @@ const PASTE_START = "\x1b[200~"
 const PASTE_END = "\x1b[201~"
 const FLUSH_MS = 50
 const CONTROL_MS = 50
+const idleTool = { tool: null, toolId: undefined, output: "" }
+const idleTurn = { working: false, compacting: false, text: "", ask: null, ...idleTool }
 
 export interface TypedInput {
   line(text: string): void
@@ -184,14 +186,10 @@ export async function runHeadlessSubcommand(argv: readonly string[]): Promise<vo
   let state: Omit<HeadlessLive, "pid"> = {
     engine,
     followUps: true,
-    working: false,
-    compacting: false,
+    ...idleTurn,
     mode: null,
     modes,
-    text: "",
     settled: "",
-    tool: null,
-    ask: null,
     model: null,
   }
   let timer: ReturnType<typeof setTimeout> | null = null
@@ -230,11 +228,11 @@ export async function runHeadlessSubcommand(argv: readonly string[]): Promise<vo
       if (!checkin) {
         if (!state.working) {
           compactingIdle = true
-          set({ working: true, compacting: true, tool: null, error: null })
+          set({ working: true, compacting: true, ...idleTool, error: null })
           title(true)
           report("turn-start")
         } else {
-          set({ compacting: true, tool: null })
+          set({ compacting: true, ...idleTool })
         }
       }
       report("pre-compact")
@@ -294,34 +292,30 @@ export async function runHeadlessSubcommand(argv: readonly string[]): Promise<vo
       prose.end()
       set({ settled: text, text: "" })
     },
-    tool: (label) => {
+    tool: (label, toolId) => {
       if (label) {
         prose.end()
         fresh()
         note(`[tool] ${label}`)
         turnStart()
       }
-      if (!checkin) set({ tool: label, output: "" })
+      if (!checkin) set({ tool: label, toolId, output: "" })
     },
     output: (text) => {
       if (!checkin && state.tool) set({ output: outputTail(text) })
     },
     compacting: setCompacting,
     compacted,
-    update: (patch) => set(patch),
+    update: set,
     turnStart,
     turnEnd: (error) => {
+      if (engine === "codex") answer?.(ASK_REPLIED)
       prose.end()
       fresh()
       if (interrupted) note("Interrupted.")
       else if (error) say(`\x1b[31m${error}\x1b[0m\n`)
       set({
-        working: false,
-        compacting: false,
-        tool: null,
-        output: "",
-        text: "",
-        ask: null,
+        ...idleTurn,
         error: interrupted ? null : (error ?? null),
       })
       title(false)

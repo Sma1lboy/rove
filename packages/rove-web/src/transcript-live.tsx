@@ -111,14 +111,25 @@ export function useLiveChat(o: {
     const { [task.id]: _old, ...rest } = doing.get()
     doing.set(busy && step ? { ...rest, [task.id]: step } : rest)
   }, [busy, step, task.id])
+  const lastEntry = entries.at(-1)
+  const savedError = lastEntry?.role === "system" ? lastEntry.text : undefined
   const sendTab = engineTab ?? (isBot(task) ? botTab([]) : null)
   if (headless && engineTab) {
+    const toolId = headless.toolId
+    const running =
+      toolId && headless.tool && !entries.slice(-12).some((entry) => entry.tools.some((tool) => tool.callId === toolId))
+        ? {
+            callId: toolId,
+            name: headless.tool.split(" ")[0] ?? "",
+            summary: headless.tool.split(" ").slice(1).join(" "),
+          }
+        : null
     const liveText = liveQuiet(headless.text, headless.working) ? "" : headless.text
     const texts = [unsettled(headless, entries), liveText].filter((text) => text !== "")
     return {
       live: headless.working || compacting || headless.ask !== null,
       compacting,
-      screen: texts.length > 0 || compacting ? headless : null,
+      screen: texts.length > 0 || compacting || running || headless.ask || headless.error ? headless : null,
       from: null,
       thread: (
         <>
@@ -139,6 +150,21 @@ export function useLiveChat(o: {
               </div>
             </article>
           ))}
+          {running && (
+            <ToolRow
+              key={running.callId}
+              tool={running}
+              failed={false}
+              running
+              output={headless.output}
+              show={NOTE_SHOW}
+            />
+          )}
+          {headless.engine === "codex" && headless.error && headless.error !== savedError && (
+            <ChatRow as="output" lead="failed" className={s.CHAT_NOTE}>
+              {headless.error}
+            </ChatRow>
+          )}
           {compacting && (
             <ChatRow as="output" lead="running" className={s.CHAT_COMPACTING} data-tp-part="compacting">
               <span className={s.CHAT_TOOL_TEXT_RUNNING}>{t("transcript.compacting")}</span>
@@ -173,7 +199,7 @@ export function useLiveChat(o: {
     from: tail?.from ?? null,
     thread: (
       <>
-        {screen?.error && !entries.at(-1)?.interrupted && (
+        {screen?.error && !lastEntry?.interrupted && screen.error !== savedError && (
           <ChatRow as="output" lead="failed" className={s.CHAT_NOTE}>
             {screen.error}
           </ChatRow>

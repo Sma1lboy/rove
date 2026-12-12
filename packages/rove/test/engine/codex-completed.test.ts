@@ -56,3 +56,16 @@ it("keeps user interruptions as system events", () => {
     { role: "system", blocks: [{ type: "interrupted" }] },
   ])
 })
+
+it("restores terminal errors after reload without promoting retry notices to failures", () => {
+  const error = { message: "Usage limit reached", codex_error_info: "usage_limit_exceeded" }
+  const raw = [
+    { type: "error", ...error },
+    { type: "task_complete", error },
+  ]
+    .map((payload) => JSON.stringify({ type: "event_msg", timestamp: "2026-12-12T00:00:00Z", payload }))
+    .join("\n")
+  expect(parseRolloutRaw("quota", raw, "s").messages).toMatchObject([
+    { role: "system", blocks: [{ type: "text", text: error.message }] },
+  ])
+})

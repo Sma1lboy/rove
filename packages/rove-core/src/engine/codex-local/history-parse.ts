@@ -100,6 +100,18 @@ function foldRolloutChunk(chunk: string, prev: CodexParseState, sessionId: strin
         })
         continue
       }
+      if ((event.type === "task_complete" || event.type === "turn_complete") && isObject(event.error)) {
+        const text = event.error.message
+        if (typeof text === "string" && text.trim()) {
+          writableMessages().push({
+            role: "system",
+            blocks: [{ type: "text", text }],
+            timestamp: parsed.timestamp,
+            sessionId,
+          })
+        }
+        continue
+      }
       const blocks = completedTools(event)
       if (blocks.length) {
         const id = isObject(event.item) ? event.item.id : undefined

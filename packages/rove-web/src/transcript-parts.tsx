@@ -72,7 +72,7 @@ interface MadeBots {
 }
 const Bots = createContext<MadeBots>({ find: () => undefined, open: () => {} })
 
-const RunningOutput = createContext("")
+const RunningOutput = createContext<{ toolId?: string; output?: string } | null>(null)
 
 function Elapsed({ since }: { since: number }) {
   const [now, setNow] = useState(Date.now)
@@ -92,7 +92,7 @@ export function TaskTitlesFrom(props: { model: AppModel; taskId?: string; childr
   const { model, children } = props
   const rows = useStore(model.tasks)
   const tab = useEngineTab(model, props.taskId ?? "")
-  const output = useStore(headlessLive)[liveKey(props.taskId ?? "", tab ?? "")]?.output ?? ""
+  const output = useStore(headlessLive)[liveKey(props.taskId ?? "", tab ?? "")] ?? null
   const bots: MadeBots = {
     find: ({ name, id }) => {
       const all = (rows?.tasks ?? []).filter(isBot)
@@ -222,7 +222,8 @@ export function ToolRow(props: {
   const broke = props.failed && !props.declined
   const edit = show.edits ? editSides(tool.input) : null
   const sharedByRunningCalls = useContext(RunningOutput)
-  const output = props.output ?? (props.running ? sharedByRunningCalls : "")
+  const matched = !sharedByRunningCalls?.toolId || sharedByRunningCalls.toolId === props.tool.callId
+  const output = props.output ?? (props.running && matched ? sharedByRunningCalls?.output : "")
   const tail =
     !props.declined && picked.length === 0 && (show.output || props.running) && output
       ? output.trimEnd().split("\n")
