@@ -22,7 +22,21 @@ const AVATARS = [
   },
 ] as const
 
-export const HAIRS = ["short", "long", "bob", "twin", "spiky", "pony", "curly"] as const
+export const HAIRS = [
+  "short",
+  "long",
+  "bob",
+  "twin",
+  "spiky",
+  "pony",
+  "curly",
+  "bun",
+  "straight",
+  "side",
+  "space",
+  "hawk",
+  "pixie",
+] as const
 export const ACCS = [
   "glasses",
   "headphones",
@@ -40,6 +54,12 @@ export const ACCS = [
   "flower",
   "halo",
   "bowtie",
+  "bear",
+  "sprout",
+  "pins",
+  "party",
+  "cherries",
+  "drops",
 ] as const
 export const HAIR_COLORS = [
   "#17474f",
@@ -57,6 +77,14 @@ export interface BotLook {
   readonly hair?: string
   readonly color?: string
   readonly acc?: readonly string[]
+}
+
+export function visibleLook(look: BotLook): BotLook {
+  const hair = look.hair === "helmet" ? "helmet" : HAIRS.find((id) => id === look.hair)
+  const acc = Array.isArray(look.acc) ? [...new Set(look.acc.filter((id) => ACCS.includes(id)))] : []
+  const color =
+    typeof look.color === "string" && /^#[0-9a-f]{6}$/i.test(look.color) ? look.color.toLowerCase() : undefined
+  return { hair, color, acc }
 }
 
 export interface BotFace {

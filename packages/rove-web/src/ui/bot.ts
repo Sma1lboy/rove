@@ -141,3 +141,8 @@ const MESSENGER_POSE = {
 export const botMessengerHead = (action: keyof typeof MESSENGER_POSE): string =>
   `origin-[91px_115px] transition-transform duration-200 ease-out motion-reduce:transition-none ${MESSENGER_POSE[action]}`
 export const BOT_MESSENGER_WAVE = "origin-[122px_170px] motion-safe:animate-messenger-wave"
+
+export const botLookColor = (custom: boolean): string =>
+  `${botLookSwatch(custom)} overflow-hidden focus-within:ring-2 focus-within:ring-line-active ${
+    custom ? "" : "bg-[conic-gradient(#f46,#fc5,#6c8,#5cf,#96f,#f46)]"
+  }`

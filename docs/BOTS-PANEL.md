@@ -11,7 +11,8 @@ Each sidebar row shows the bot's face and one status line: working, idle, or how
 A bot's face reacts to live state: idle, working, waiting on you, or done with unseen replies.
 
 - The **Rove** bot always uses the orange-haired character.
-- For any other bot, pick a hairstyle, hair color, and extras in the New bot dialog, or change them later by right-clicking the bot in the sidebar and choosing **Change look**.
+- For any other bot, pick a hairstyle, hair color, and extras in the New bot dialog, or change them later by right-clicking the bot in the sidebar and choosing **Change look**. Select the rainbow swatch to choose a custom color. You can combine up to 22 extras.
+- For example, `rove api bot-create --name Fern --look '{"hair":"bun","color":"#13a4bc","acc":["sprout"]}'` gives Fern a teal bun with a sprout.
 - To use your own image, put `avatar/idle.svg` (or `.png`, `.webp`, `.gif`, `.jpg`, under 512 KB) in `~/.rove/bots/<id>/`. Rove animates it subtly across states, or uses `avatar/working.*`, `avatar/waiting.*`, and `avatar/done.*` when present. SVGs can carry their own CSS animations.
 
 ## Bot panel

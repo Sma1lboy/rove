@@ -24,6 +24,7 @@ import {
   botLaptop,
   botPart,
   isRoveBot,
+  visibleLook,
 } from "./bots.ts"
 import { t } from "./i18n/index.ts"
 import { useSelector } from "./store.ts"
@@ -82,7 +83,7 @@ export function BotAvatar(props: {
   const own = face?.images[action]
   const unknown = !own && !face && Boolean(task.id) && !isRoveBot(task)
   const one = face?.images.idle
-  const look = face?.look
+  const look = face?.look && visibleLook(face.look)
   const generated = !own && !unknown && !one
   const messenger = generated && !look && isRoveBot(task)
   const builtin = generated && !look && !messenger
