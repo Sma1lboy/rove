@@ -1,5 +1,21 @@
 import type { AutomationRun } from "@sma1lboy/rove-core/automations/automation-run-core.ts"
 
+export interface RunHistory {
+  readonly runs: readonly AutomationRun[]
+  readonly failed: boolean
+}
+
+export function runHistory(
+  id: string,
+  reply: { runs: readonly AutomationRun[] } | null,
+  previous?: RunHistory,
+): RunHistory {
+  if (Array.isArray(reply?.runs) && reply.runs.every((run) => run?.automationId === id)) {
+    return { runs: reply.runs, failed: false }
+  }
+  return { runs: previous?.runs.filter((run) => run.automationId === id) ?? [], failed: true }
+}
+
 export const OUTCOMES = ["ok", "blocked", "failed", "skipped"] as const
 export type Outcome = (typeof OUTCOMES)[number]
 

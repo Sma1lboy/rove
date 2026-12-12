@@ -32,7 +32,7 @@ import { lastReply, requestRemembered } from "./remembered.ts"
 import { RoutineComposer } from "./routine-composer.tsx"
 import { RoutineDetail } from "./routine-detail.tsx"
 import { routineEngineEditor } from "./routine-engine-editor.tsx"
-import { useRoutineRuns } from "./routine-run-log.tsx"
+import { historyNotice, useRoutineRuns } from "./routine-run-log.tsx"
 import { RoutineSheet } from "./routine-sheet.tsx"
 import { type RoutinesReply, routineNeedsYou, whenText } from "./routines-data.ts"
 import { RoutinesDesktopList } from "./routines-list.tsx"
@@ -121,7 +121,8 @@ export function RoutinesView({ model }: { model: AppModel }) {
 
   const selectedRuns = useRoutineRuns(c, selected ? [selected.id] : [], tick)
   const [sheet, setSheet] = useState(false)
-  const runs = selected ? (selectedRuns[selected.id] ?? []) : []
+  const history = selected && selectedRuns[selected.id]
+  const runs = history?.runs ?? []
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: the id is the trigger
   useEffect(() => setNotice(null), [selected?.id])
@@ -330,7 +331,8 @@ export function RoutinesView({ model }: { model: AppModel }) {
         )
   const detailProps = selected && {
     routine: selected,
-    runs: runs,
+    runs,
+    historyNotice: historyNotice(history),
     busy: busy === selected.id,
     project: repoName(selected.repo),
     engine: engineOf(selected)?.full ?? null,
