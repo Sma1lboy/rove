@@ -31,11 +31,13 @@ struct Composer: View {
             HStack(spacing: 8) {
                 attachMenu
                 FieldBox {
-                    TextField("", text: $text, prompt: Text(placeholder).foregroundStyle(Theme.muted), axis: .vertical)
-                        .lineLimit(1...5)
-                        .submitLabel(.send)
-                        .onSubmit(send)
-                        .accessibilityIdentifier("composerField")
+                    ComposerInput(text: $text, placeholder: placeholder, send: send)
+                        .overlay(alignment: .topLeading) {
+                            if text.isEmpty {
+                                Text(placeholder).foregroundStyle(Theme.muted).lineLimit(1)
+                                    .allowsHitTesting(false).accessibilityHidden(true)
+                            }
+                        }
                 }
                 Button { text += "\n" } label: {
                     Text("↵").font(Theme.mono(16, .medium)).foregroundStyle(Theme.muted)

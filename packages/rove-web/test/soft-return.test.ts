@@ -24,3 +24,19 @@ test("a mobile Return sends after candidate confirmation and leaves Shift+Enter 
   expect(input("insertParagraph")).toBe(true)
   expect(sent).toBe(2)
 })
+
+test("a keyboard newline sent as text submits once, leaving paste and marked text alone", () => {
+  let sent = 0
+  const field = Object.assign(new EventTarget(), { form: { requestSubmit: () => sent++ } })
+  const dispose = listenForReturn(field as unknown as HTMLTextAreaElement)
+  const input = (inputType: string, data: string) =>
+    field.dispatchEvent(Object.assign(new Event("beforeinput", { cancelable: true }), { inputType, data }))
+  field.dispatchEvent(new Event("compositionstart"))
+  expect(input("insertText", "\n")).toBe(true)
+  field.dispatchEvent(new Event("compositionend"))
+  expect(input("insertFromPaste", "\n")).toBe(true)
+  expect(input("insertText", "a\nb")).toBe(true)
+  expect(input("insertText", "\n")).toBe(false)
+  expect(sent).toBe(1)
+  dispose()
+})

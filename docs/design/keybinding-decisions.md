@@ -1191,3 +1191,7 @@ The owner asked for every remaining terminal-style operation in the desktop app 
 - **Pressing the left and right Shift together captures the frontmost window into Rove**, in Rove Desktop on macOS only, when SnapShot is turned on in Settings (off by default). The owner picked this over a double-tap of Shift (clashes with JetBrains' Search Everywhere) and a `ctrl+alt+cmd` chord.
 - **Settings can switch the pair to Control, Option or Command**; no other chord can be recorded.
 - **Typing never triggers it**: a pair held while other keys went down, as when rolling Shifts over capitals, is ignored.
+
+## iOS native composer (2026-12-11, PROPOSED)
+
+The owner chose Return to send committed text. Shift+Return on a hardware keyboard inserts a line break, matching the web composer and the existing ↵ button.
