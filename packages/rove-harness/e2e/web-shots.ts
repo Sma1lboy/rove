@@ -3,6 +3,7 @@ import { execFileSync } from "node:child_process"
 import { cp, mkdir, readFile, writeFile } from "node:fs/promises"
 import { join, resolve } from "node:path"
 import { chromium } from "@playwright/test"
+import { en } from "../../rove-web/src/i18n/index.ts"
 import setupVisualFixture, { ROVE_DIR, VISUAL_ENV, VISUAL_HOME } from "./visual-fixture.ts"
 
 const REPO_ROOT = resolve(import.meta.dirname, "../../..")
@@ -15,16 +16,16 @@ const NEXT = join(DIR, "next")
 const VIEWPORTS = { desktop: { width: 1440, height: 900 }, phone: { width: 390, height: 844 } }
 interface Scene {
   readonly click?: string
-  readonly phoneSheet?: string
+  readonly phoneSheet?: boolean
   readonly railKey?: string
   readonly storage?: Record<string, string>
 }
 const SCENES: Record<string, Scene> = {
   "new-session": { click: "New session" },
-  kanban: { click: "Kanban", phoneSheet: "Extensions" },
+  kanban: { click: "Kanban", phoneSheet: true },
   routines: { click: "Routines" },
   update: { railKey: "u" },
-  issues: { click: "Issues", phoneSheet: "Extensions" },
+  issues: { click: "Issues", phoneSheet: true },
   settings: { click: "Settings" },
   ...Object.fromEntries(
     ["worktrees", "mods", "compare", "usage"].map((id) => [id, { storage: { "rove.web.page": JSON.stringify(id) } }]),
@@ -92,6 +93,7 @@ try {
   for (const [viewportName, viewport] of Object.entries(VIEWPORTS)) {
     const context = await browser.newContext({ viewport, deviceScaleFactor: 1, reducedMotion: "reduce", locale: "en-US" })
     const page = await context.newPage()
+    page.setDefaultTimeout(10_000)
     const loaded = () => page.getByText("Visual Fixture").first().waitFor()
     await page.goto(link)
     await loaded()
@@ -105,8 +107,10 @@ try {
       try {
         await page.reload()
         await loaded()
-        if (phoneSheet && viewportName === "phone") await page.getByRole("button", { name: phoneSheet }).click()
-        if (click)
+        if (phoneSheet && viewportName === "phone") {
+          await page.getByRole("button", { name: en.rail.extensions, exact: true }).click()
+          await page.locator(`[data-ext-row="${scene}"]`).click()
+        } else if (click)
           await page
             .getByText(new RegExp(`^${click}`))
             .or(page.getByRole("button", { name: new RegExp(`^${click}`) }))
