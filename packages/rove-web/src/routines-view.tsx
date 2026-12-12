@@ -10,6 +10,7 @@ import {
 } from "@sma1lboy/rove-core/automations/automation-trigger-core.ts"
 import { useEffect, useRef, useState } from "react"
 import { ConfirmDialog } from "./dialogs.tsx"
+import { EditRoutinePrompt } from "./edit-routine-prompt.tsx"
 import { useEngineIcons, useEnginesVersion } from "./engine-icons.ts"
 import { t } from "./i18n/index.ts"
 import { useNarrow } from "./layout.ts"
@@ -338,6 +339,9 @@ export function RoutinesView({ model }: { model: AppModel }) {
     now: now,
     when: when,
     openRun: openRun,
+    promptAction: !busy && (
+      <EditRoutinePrompt client={c} routine={selected} tasks={payload?.tasks ?? []} reload={reload} />
+    ),
     onRunNow: () => void runNow(),
     onToggle: () => void toggleEnabled(),
     onDelete: requestDelete,

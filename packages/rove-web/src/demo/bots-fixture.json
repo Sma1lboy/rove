@@ -516,7 +516,7 @@
       "id": "r-b3",
       "name": "Friday week review",
       "repo": "/Users/demo/.rove/bots/alfred",
-      "prompt": "",
+      "prompt": "Summarize this week’s progress.",
       "schedule": "0 17 * * FRI",
       "enabled": true,
       "nextRunAt": {
@@ -1477,7 +1477,7 @@
             "id": "r-b3",
             "name": "Friday week review",
             "repo": "/Users/demo/.rove/bots/alfred",
-            "prompt": "",
+            "prompt": "Summarize this week’s progress.",
             "schedule": "0 17 * * FRI",
             "enabled": true,
             "nextRunAt": {

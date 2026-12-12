@@ -101,6 +101,7 @@ export function RoutineSheet(props: ComponentProps<typeof RoutineDetail> & { onC
               <p className={`${CARD_TEXT} ${routine.script ? "font-mono" : "font-sans"}`}>
                 {routine.script ? routine.script.command : routine.prompt}
               </p>
+              {props.promptAction}
               {routine.precheck && (
                 <PhoneFact label={t("pages.phone.precheck")}>
                   <span className="font-mono">{routine.precheck.command}</span>

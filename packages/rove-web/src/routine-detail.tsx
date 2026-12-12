@@ -18,6 +18,7 @@ import { KICKER } from "./ui/text.ts"
 
 export function RoutineDetail(props: {
   routine: Automation
+  promptAction?: React.ReactNode
   runs: readonly AutomationRun[]
   busy: boolean
   project: string
@@ -139,6 +140,7 @@ export function RoutineDetail(props: {
           <p className={rtPromptClass(promptOpen || !promptLong)}>
             <span className={promptOpen || !promptLong ? undefined : RT_PROMPT_CLAMP}>{routine.prompt}</span>
           </p>
+          {props.promptAction}
           {promptLong && (
             <Button className="self-start" onClick={() => setOpenFor(promptOpen ? null : routine.id)}>
               {t(promptOpen ? "pages.routineShowLess" : "pages.routineShowAll")}

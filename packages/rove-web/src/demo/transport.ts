@@ -82,6 +82,13 @@ export function answer(op: string, args: Obj = {}, now = Date.now()): Json {
     return {}
   }
   let entry: Json = ops[op] ?? {}
+  if (op === "routine.update" && typeof args.prompt === "string" && isObj(ops["bots.routines"])) {
+    for (const reply of [ops["routine.list"], ...Object.values(ops["bots.routines"])]) {
+      if (!isObj(reply) || !Array.isArray(reply.automations)) continue
+      for (const row of reply.automations) if (isObj(row) && row.id === args.id) row.prompt = args.prompt
+    }
+    return {}
+  }
   if (isObj(entry) && typeof entry.$same_as === "string") entry = ops[entry.$same_as] ?? {}
   if (isObj(entry) && entry.$by !== undefined) {
     const fields = Array.isArray(entry.$by) ? entry.$by : [entry.$by]
