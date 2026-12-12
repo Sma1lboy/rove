@@ -3,10 +3,12 @@ import { FIELD_EDGE } from "./text.ts"
 
 export const BOT_AVATAR = "block flex-none object-contain"
 export const BOT_AVATAR_ROW = `${BOT_AVATAR} size-8`
+export const BOT_AVATAR_INLINE = "inline-block size-4 flex-none object-contain align-text-bottom"
 export const BOT_AVATAR_HERO = `${BOT_AVATAR} size-16`
 export const BOT_ROW = "min-h-[calc(var(--rail-row)+14px)] gap-2.5"
 export const BOT_ROW_TEXT = "flex min-w-0 flex-auto flex-col leading-[1.3]"
 export const BOT_ROW_SUB = "truncate text-meta text-subtle"
+export const BOT_ASKS_LINK = `cursor-pointer underline decoration-dotted underline-offset-2 ${EASE_COLORS} hover:text-ink`
 
 export const BOT_AVATAR_NEW = `${BOT_AVATAR} mx-auto my-1 size-28 short:my-0 short:size-18`
 export const BOT_FIRST = "flex flex-col items-center gap-0.5 text-center"

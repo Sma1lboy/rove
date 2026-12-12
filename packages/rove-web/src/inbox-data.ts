@@ -1,6 +1,7 @@
 import { INBOX_SECTIONS, inboxSection } from "@sma1lboy/rove-client/lib/inbox.ts"
 import { useEffect, useState } from "react"
 import type { AttentionRow, GateRow, TaskRow } from "rove-bridge/protocol"
+import { botOwners } from "./bots.ts"
 import { t } from "./i18n/index.ts"
 import { openRoutineEpisode, updateEpisode } from "./inbox-open.ts"
 import type { PeekMode } from "./inbox-peek.tsx"
@@ -21,6 +22,7 @@ export interface Card {
   readonly subtitle: string
   readonly at: number
   readonly attention?: AttentionRow
+  readonly bot?: TaskRow
 }
 
 export interface Peek {
@@ -32,13 +34,17 @@ export interface Peek {
 
 const RECENT_MAX = 6
 
-function identityOf(task: TaskRow | undefined, fallback: string): Pick<Card, "identity" | "project" | "label"> {
+function identityOf(
+  task: TaskRow | undefined,
+  fallback: string,
+  bot?: TaskRow,
+): Pick<Card, "identity" | "project" | "label" | "bot"> {
   if (!task) return { identity: fallback, project: "", label: fallback }
-  const project = projectName(task)
-  return { identity: `${project} › ${task.label}`, project, label: task.label }
+  const project = bot && bot !== task ? bot.label : projectName(task)
+  return { identity: `${project} › ${task.label}`, project, label: task.label, bot }
 }
 
-export function useInbox(model: AppModel) {
+export function useInbox(model: AppModel, botId?: string) {
   const payload = useStore(model.tasks)
   const visits = useStore(model.visits)
   const tabs = useStore(model.tabs)
@@ -49,19 +55,23 @@ export function useInbox(model: AppModel) {
   }, [])
 
   const tasks = new Map((payload?.tasks ?? []).map((task) => [task.id, task]))
+  const owners = botOwners(payload?.tasks ?? [])
+  const ownBot = (taskId: string | null) => (taskId ? owners.get(taskId) : undefined)
   const tabTitle = (taskId: string | null, tabId: string | null) =>
     (taskId && tabId && tabs[taskId]?.find((tab) => tab.id === tabId)?.title) || ""
   const attention: Card[] = sortAttention(
     availableAttention(payload, tabs),
     payload?.tasks.map((task) => task.id) ?? [],
-  ).map((row) => {
+  ).flatMap((row) => {
     const task = row.taskId ? tasks.get(row.taskId) : undefined
+    const bot = ownBot(row.taskId)
+    if (botId && bot?.id !== botId) return []
     return {
       key: `a:${row.episodeKey ?? row.gateId ?? row.deliveryId ?? row.automationId ?? row.taskId}:${row.at}`,
       section: "attention",
       taskId: row.taskId,
       tabId: row.tabId,
-      ...identityOf(task, row.label ?? row.taskId ?? ""),
+      ...identityOf(task, row.label ?? row.taskId ?? "", bot),
       subtitle:
         payload?.gates?.find((g) => g.id === row.gateId)?.question ||
         tabTitle(row.taskId, row.tabId) ||
@@ -77,7 +87,7 @@ export function useInbox(model: AppModel) {
   })).filter((g) => g.rows.length)
   const pending = (v: Visit) =>
     attention.some((c) => c.taskId === v.taskId && (!c.tabId || !v.tabId || c.tabId === v.tabId))
-  const recent: Card[] = visits
+  const recent: Card[] = (botId ? [] : visits)
     .filter(
       (v: Visit) =>
         tasks.has(v.taskId) && !pending(v) && (!v.tabId || tabs[v.taskId]?.some((tab) => tab.id === v.tabId) !== false),
@@ -88,7 +98,7 @@ export function useInbox(model: AppModel) {
       section: "recent",
       taskId: v.taskId,
       tabId: v.tabId,
-      ...identityOf(tasks.get(v.taskId), v.taskId),
+      ...identityOf(tasks.get(v.taskId), v.taskId, ownBot(v.taskId)),
       subtitle: tabTitle(v.taskId, v.tabId) || tasks.get(v.taskId)?.branch || "",
       at: v.at,
     }))
@@ -145,6 +155,7 @@ export function useInbox(model: AppModel) {
     ]
   }
   return {
+    filterBot: botId ? owners.get(botId) : undefined,
     attention,
     groups,
     canHandle,

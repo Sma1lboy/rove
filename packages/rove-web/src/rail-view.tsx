@@ -176,6 +176,7 @@ export const RailView = memo(function RailView({ model, narrow }: { model: AppMo
   const settingsOpen = useStore(settingsAt)
   const settingsOn = settingsOpen !== null && !narrow
   const openInbox = useCallback(() => dialog.set(<InboxDialog model={model} />), [model])
+  const openBotInbox = useCallback((botId: string) => dialog.set(<InboxDialog model={model} botId={botId} />), [model])
   const inbox = useMemo(() => ({ count: unread, onClick: openInbox }), [unread, openInbox])
   const keys = useRailKeys(model, rows, filters, { selectedId, onNewTask: startNewTask, onSettings: openSettings })
   const total = filters.search.active ? stops(build("").rows).length : 0
@@ -301,6 +302,7 @@ export const RailView = memo(function RailView({ model, narrow }: { model: AppMo
           : undefined
       }
       asks={row.kind === "task" && isBot(row.task) ? botNeedsCount(row.task, allTasks, payload?.gates) : undefined}
+      onAsks={openBotInbox}
       onToggleFold={handlersFor(row.id).onToggleFold}
       onClick={handlersFor(row.id).onClick}
       onWarm={row.kind === "task" && isBot(row.task) ? handlersFor(row.id).onWarm : undefined}

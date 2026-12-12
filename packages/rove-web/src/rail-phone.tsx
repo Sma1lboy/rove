@@ -13,7 +13,7 @@ import { extPages, lastExtPage, modPane, rememberExtPage, sessionLine2 } from ".
 import { PrChip } from "./pr-chip.tsx"
 import { openArchive } from "./rail-archive.tsx"
 import { agentless } from "./rail-glyphs.ts"
-import { groupSlotData, rowSlotData, sameRailRowProps } from "./rail-row.tsx"
+import { BotAsks, groupSlotData, rowSlotData, sameRailRowProps } from "./rail-row.tsx"
 import { openViewMenu } from "./rail-sort.ts"
 import type { RailRowProps } from "./rail-view.tsx"
 import { BOTS_KEY } from "./rail.ts"
@@ -117,7 +117,13 @@ function PhoneRailRowInner(props: RailRowProps) {
       flash={props.selected ? returns : 0}
       line2={
         <>
-          {bot && <span className="min-w-0 truncate">{botStatusLabel(task, action, props.asks, status)}</span>}
+          {bot && (
+            <BotAsks
+              label={botStatusLabel(task, action, props.asks, status)}
+              className="min-w-0 truncate"
+              onOpen={props.asks && props.onAsks ? () => props.onAsks?.(task.id) : undefined}
+            />
+          )}
           {props.repo && <span className="max-w-24 flex-none truncate text-subtle">{props.repo}</span>}
           {line.branch && <span className="min-w-0 truncate">{line.branch}</span>}
           {line.behind && <span className="flex-none tabular-nums">{line.behind}</span>}

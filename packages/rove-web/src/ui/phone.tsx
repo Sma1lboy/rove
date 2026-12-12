@@ -357,6 +357,7 @@ export function PhoneBarHost({ show }: { show: BarSlot | null }) {
 }
 
 export function PhoneListRow(props: {
+  lead?: ReactNode
   title: string
   trailing?: ReactNode
   subtitle?: string
@@ -371,7 +372,10 @@ export function PhoneListRow(props: {
       onContextMenu={props.onContextMenu}
     >
       <span className="flex w-full min-w-0 items-baseline gap-2">
-        <span className="min-w-0 flex-1 truncate font-sans text-body text-ink">{props.title}</span>
+        <span className="min-w-0 flex-1 truncate font-sans text-body text-ink">
+          {props.lead}
+          {props.title}
+        </span>
         {props.trailing}
       </span>
       {props.subtitle && <span className="w-full truncate font-sans text-meta text-muted">{props.subtitle}</span>}

@@ -48,6 +48,24 @@ if (query.has("bots")) {
     },
   ])
   also("tasks.subscribe", "gates", extra.gates)
+  also(
+    "tasks.subscribe",
+    "attention",
+    extra.gates.flatMap((gate) =>
+      isObj(gate) && typeof gate.id === "string"
+        ? [
+            {
+              taskId: gate.taskId,
+              tabId: gate.tabId,
+              state: "decision_needed",
+              gateId: gate.id,
+              at: isObj(gate.createdAt) ? { ...gate.createdAt, $as: "ms" } : Date.now(),
+              unread: true,
+            },
+          ]
+        : [],
+    ),
+  )
   also("routine.list", "automations", extra.routines)
   if (isObj(ops["task.tabs"])) ops["task.tabs"] = { ...ops["task.tabs"], ...extra.tabs, "T-MERGED": { tabs: [] } }
   Object.assign(ops, extra.ops)

@@ -240,6 +240,16 @@ export function botFamily(bot: TaskRow, tasks: readonly TaskRow[]): TaskRow[] {
   return out
 }
 
+export function botOwners(tasks: readonly TaskRow[]): Map<string, TaskRow> {
+  const owners = new Map<string, TaskRow>()
+  for (const bot of tasks) {
+    if (!isBot(bot) || bot.archived) continue
+    owners.set(bot.id, bot)
+    for (const row of botFamily(bot, tasks)) owners.set(row.id, bot)
+  }
+  return owners
+}
+
 export type WorkerLiveMap = Readonly<Record<string, { readonly compacting?: boolean } | null | undefined>>
 
 const RUNNING_FALLBACK: RowStatus = { kind: "running", since: 0 }

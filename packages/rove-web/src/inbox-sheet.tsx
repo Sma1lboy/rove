@@ -1,18 +1,33 @@
+import type { TaskRow } from "rove-bridge/protocol"
+import { BotAvatar } from "./bot-avatar.tsx"
 import { t, useLocale } from "./i18n/index.ts"
 import { type Card, useInbox } from "./inbox-data.ts"
 import { InboxPeek } from "./inbox-peek.tsx"
 import { compactAge, inboxBadge } from "./inbox.ts"
 import type { AppModel } from "./model.ts"
 import { closeDialog, menu } from "./ui.ts"
+import { BOT_AVATAR_INLINE } from "./ui/bot.ts"
+import { Button } from "./ui/button.tsx"
 import { Mark } from "./ui/glyph.tsx"
 import { PhoneGroup, PhoneListRow } from "./ui/phone.tsx"
 import { SHEET_LIST, Sheet, SheetRow } from "./ui/sheet.tsx"
 import { SwipeRow } from "./ui/swipe-row.tsx"
 import { TONE_CLASS } from "./ui/tone.ts"
 
-export function InboxSheet({ model }: { model: AppModel }) {
+export function InboxBotFilter({ bot, onClear }: { bot: TaskRow; onClear: () => void }) {
+  return (
+    <Button variant="pill" aria-label={t("inbox.showAll")} title={t("inbox.showAll")} onClick={onClear}>
+      <BotAvatar task={bot} className={BOT_AVATAR_INLINE} />
+      {bot.label}
+      <Mark is="x" />
+    </Button>
+  )
+}
+
+export function InboxSheet({ model, botId, onClearBot }: { model: AppModel; botId?: string; onClearBot: () => void }) {
   useLocale()
   const {
+    filterBot,
     attention,
     groups,
     canHandle,
@@ -28,13 +43,14 @@ export function InboxSheet({ model }: { model: AppModel }) {
     menuOf,
     openTab,
     peeked,
-  } = useInbox(model)
+  } = useInbox(model, botId)
   const row = (card: Card) => {
     const badge = card.attention ? inboxBadge(card.attention.state) : null
     const peek = peekOf(card)
     const items = menuOf(card)
     const body = (
       <PhoneListRow
+        lead={card.bot && <BotAvatar task={card.bot} className={`${BOT_AVATAR_INLINE} mr-1.5`} />}
         title={`${card.attention?.unread ? "• " : ""}${card.identity}`}
         subtitle={card.subtitle}
         onClick={() => open(card)}
@@ -87,6 +103,11 @@ export function InboxSheet({ model }: { model: AppModel }) {
       {() => (
         <>
           <div className={`${SHEET_LIST} gap-4`}>
+            {filterBot && (
+              <div className="flex px-2">
+                <InboxBotFilter bot={filterBot} onClear={onClearBot} />
+              </div>
+            )}
             {attention.length === 0 && recent.length === 0 && (
               <p className="m-0 px-2 py-3 font-sans text-body text-muted">{t("inbox.phone.empty")}</p>
             )}

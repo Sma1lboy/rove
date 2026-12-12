@@ -7,14 +7,16 @@ import { workerErrorBadge } from "./bot-working.tsx"
 import { openNewBot } from "./bots-dialog.tsx"
 import { botAction, botNeedsCount, botStatusLabel, loadBotFace } from "./bots.ts"
 import { t } from "./i18n/index.ts"
+import { InboxDialog } from "./lazy-views.tsx"
 import type { AppModel } from "./model.ts"
 import { useCopy, usePageFocus, usePageKeys } from "./pages-kit.ts"
+import { BotAsks } from "./rail-row.tsx"
 import { openMenu } from "./rail-view.tsx"
 import { botManagementItems } from "./row-actions.tsx"
 import { useStore } from "./store.ts"
 import { archiveFlow } from "./task-flows.tsx"
 import { tc } from "./tui-copy.ts"
-import { page } from "./ui.ts"
+import { dialog, page } from "./ui.ts"
 import { BOT_AVATAR, BOT_AVATAR_HERO, BOT_ROW_TEXT } from "./ui/bot.ts"
 import { Button } from "./ui/button.tsx"
 import { EASE_COLORS } from "./ui/motion.tsx"
@@ -39,11 +41,11 @@ function BotRow({ model, task, asks }: { model: AppModel; task: TaskRow; asks: n
         <span className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-0.5">
           <strong className="truncate text-title">{task.label}</strong>
           {!task.archived && (
-            <span
+            <BotAsks
+              label={state}
               className={`max-w-full text-meta ${error?.tone ?? (action === "waiting" ? "text-warning" : action === "working" ? "text-accent" : "text-muted")}`}
-            >
-              {state}
-            </span>
+              onOpen={asks ? () => dialog.set(<InboxDialog model={model} botId={task.id} />) : undefined}
+            />
           )}
         </span>
         <span className="truncate font-mono text-meta text-subtle" title={info}>
