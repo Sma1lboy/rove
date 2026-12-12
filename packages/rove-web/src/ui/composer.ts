@@ -8,17 +8,18 @@ export const HERO =
   "flex min-h-0 flex-1 flex-col items-center justify-center gap-1.5 overflow-hidden text-center keyboard:hidden"
 
 export const COMPOSER = "relative mx-auto flex w-full max-w-[104ch] flex-none flex-col gap-2 keyboard:mt-auto"
-export const NOTE = "pointer-events-none absolute bottom-full left-0 mb-2 flex flex-col gap-1"
+export const NOTE = "order-first narrow:order-last flex flex-none flex-col gap-1"
 export const CARD =
   "relative flex flex-col gap-2 rounded-md border-hairline border-line bg-surface px-3 py-2.5 keyboard:min-h-0 keyboard:max-h-[100cqh] keyboard:py-2 shadow-popover focus-within:border-line-active"
 export const CARD_ACTIONS = "flex flex-none flex-wrap items-center justify-end gap-1.5"
 export const PROMPT_BOX = "relative flex min-h-0 flex-1 flex-col"
 export const PROMPT = `${GROWS} min-h-[4.5em] keyboard:min-h-[2.5em] keyboard:max-h-full w-full bg-transparent text-ink [border:0] [outline:0]`
-export const BAR = "group/bar flex items-center gap-1.5 narrow:order-first narrow:flex-col narrow:items-stretch"
+export const OPTIONS = "flex flex-wrap items-center gap-1.5 motion-safe:animate-fade-in"
+export const BAR = "group/bar flex items-center gap-1.5 narrow:order-first narrow:flex-wrap"
 export const TIGHT_WORD = "wide:group-data-tight/bar:sr-only"
 export const TIGHT_MARK = "hidden wide:group-data-tight/bar:contents narrow:contents"
-export const BAR_GROUP = "flex min-w-0 items-center gap-1.5 narrow:w-full"
-export const BAR_GROUP_END = "group/end ml-auto flex min-w-0 flex-none items-center gap-1.5 narrow:ml-0 narrow:w-full"
+export const BAR_GROUP = "flex min-w-0 items-center gap-1.5 narrow:flex-1"
+export const BAR_GROUP_END = "group/end ml-auto flex min-w-0 flex-none items-center gap-1.5 narrow:max-w-[68%]"
 export const GROW = "flex-1"
 export const cardIcon = (on = false): string =>
   `flex h-7 min-w-7 cursor-pointer items-center justify-center rounded-sm px-1 narrow:first:-ml-1.25 has-[:disabled]:opacity-60 disabled:opacity-60 hover:bg-hover hover:text-ink ${on ? "text-accent" : "text-muted"}`
@@ -49,7 +50,7 @@ export type ChipYield = boolean | "high" | "keep" | "trail"
 export const chipWrap = (yields: ChipYield = false): string => {
   if (yields === "trail") return `group/chip relative inline-flex ${CHIP_FLOOR} shrink-0 narrow:ml-auto`
   if (yields === "keep") {
-    return `group/chip relative inline-flex ${CHIP_FLOOR} narrow:min-w-0 narrow:max-w-[50%] narrow:shrink-0 wide:group-data-tight/bar:min-w-0 wide:group-data-tight/bar:shrink`
+    return `group/chip relative inline-flex ${CHIP_FLOOR} narrow:min-w-0 narrow:max-w-full narrow:shrink wide:group-data-tight/bar:min-w-0 wide:group-data-tight/bar:shrink`
   }
   if (yields === "high") {
     return `group/chip relative inline-flex ${CHIP_FLOOR} narrow:min-w-0 narrow:shrink-[4] wide:group-data-tight/bar:min-w-0 wide:group-data-tight/bar:shrink`

@@ -51,7 +51,8 @@ const SCENES: readonly Scene[] = [
   },
   { name: "new-folder", steps: ["Choose folder"], phone: null },
   { name: "new-engine", steps: ["Claude"], phone: null },
-  { name: "new-mode", steps: ["Default"], phone: null },
+  { name: "new-mode", steps: ["Advanced", "Default"], phone: null },
+  { name: "new-error", steps: [] },
   { name: "kanban", steps: ["Kanban"], phone: ["Mods", "Kanban"] },
   { name: "routines", steps: ["Routines"] },
   { name: "connectors", steps: ["Connectors"] },
@@ -154,6 +155,12 @@ async function run({ size, scheme, scene }: (typeof jobs)[number]): Promise<void
     await page.getByText("payments-api").first().waitFor()
     try {
       for (const step of steps) await click(page, step)
+      if (scene.name === "new-error") {
+        if (size <= 390) await click(page, "New session worktree")
+        await page.getByPlaceholder("Describe a task or ask a question").fill("Review checkout", { timeout: STEP_MS })
+        await click(page, "Start session")
+        await page.getByRole("alert").filter({ hasText: "Engine unavailable" }).waitFor({ timeout: STEP_MS })
+      }
       if (scene.name === "session-setup") await page.getByText("Preparing the worktree…").waitFor({ timeout: STEP_MS })
     } catch {
       unreached.push(id)

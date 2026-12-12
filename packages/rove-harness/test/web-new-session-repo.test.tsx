@@ -2,7 +2,7 @@
 import { act } from "react"
 import { createRoot } from "react-dom/client"
 import { afterEach, describe, expect, test, vi } from "vitest"
-import { BridgeClient } from "rove-web/src/bridge.ts"
+import { BridgeClient, BridgeRequestError } from "rove-web/src/bridge.ts"
 import { AppModel } from "rove-web/src/model.ts"
 import { NewSessionView } from "rove-web/src/new-session-view.tsx"
 
@@ -183,6 +183,7 @@ describe("NewSessionView multi-repo picker", () => {
 
     expect(repoChip().textContent).toBe("finda-app +1")
     expect(ghRow.getAttribute("aria-current")).toBe("true")
+    await click(buttonByText("Advanced"))
     expect(buttonByText("Worktree").disabled).toBe(true)
 
     const form = container.querySelector("form")
@@ -255,5 +256,85 @@ describe("NewSessionView multi-repo picker", () => {
       document.documentElement.removeAttribute("data-keyboard")
       Object.defineProperty(window, "visualViewport", { configurable: true, value: prevVV })
     }
+  })
+})
+
+describe("New session recovery", () => {
+  async function submitTwice() {
+    const form = container.querySelector("form")
+    if (!form) throw new Error("missing form")
+    await act(async () => {
+      for (let i = 0; i < 2; i++) form.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }))
+    })
+  }
+
+  test("retry reuses the created checkout, including uploaded files and the selected engine", async () => {
+    const { model, calls } = setup({
+      "task.openCheckout": () => ({ taskId: "existing" }),
+      "tab.new": () => {
+        throw new BridgeRequestError("SESSION_FAILED", "Engine unavailable", { taskId: "existing" })
+      },
+      "tab.send": () => ({ delivered: true }),
+    })
+    sessionStorage.setItem(
+      "rove.web.newSession.attachments",
+      JSON.stringify([{ id: "shot", name: "shot.png", path: "/tmp/shot.png", mime: "image/png", size: 10 }]),
+    )
+    root = createRoot(container)
+    await act(async () =>
+      root?.render(
+        <NewSessionView model={model} seed={{ repo: "/w/finda-app", prompt: "Review checkout", worktree: false }} />,
+      ),
+    )
+    await submitTwice()
+    expect(container.querySelector('[role="alert"]')?.textContent).toContain("Engine unavailable")
+    expect(container.querySelector("textarea")?.value).toBe("Review checkout")
+    expect(container.querySelectorAll('[data-field="attachments"] li')).toHaveLength(1)
+    await click(buttonByText("Retry"))
+    expect(calls.filter((c) => c.op === "task.openCheckout")).toHaveLength(1)
+    expect(calls.filter((c) => c.op === "tab.new")).toHaveLength(1)
+    expect(calls.find((c) => c.op === "task.openCheckout")?.args?.engine).toBe("claude")
+    expect(calls.find((c) => c.op === "tab.send")?.args).toEqual({
+      taskId: "existing",
+      prompt: "Review checkout\n\nimages[0]: /tmp/shot.png",
+    })
+    expect(sessionStorage.getItem("rove.web.newSession.attachments")).toBe("[]")
+  })
+
+  test("failed worktree delivery sends the edited prompt to the existing session", async () => {
+    const { model, calls } = setup({
+      "task.spawn": () => {
+        throw new BridgeRequestError("SESSION_FAILED", "Start failed", { taskId: "T1" })
+      },
+      "tab.send": () => ({ delivered: true }),
+    })
+    root = createRoot(container)
+    await act(async () =>
+      root?.render(<NewSessionView model={model} seed={{ repo: "/w/finda-app", prompt: "First" }} />),
+    )
+    expect(container.querySelector('[data-field="branch"]')).toBeNull()
+    await submitTwice()
+    const area = container.querySelector("textarea")
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")?.set?.call(area, "Revised")
+      area?.dispatchEvent(new Event("input", { bubbles: true }))
+    })
+    await click(buttonByText("Retry"))
+    expect(calls.filter((c) => c.op === "task.spawn")).toHaveLength(1)
+    expect(calls.find((c) => c.op === "tab.send")?.args).toEqual({ taskId: "T1", prompt: "Revised" })
+  })
+
+  test("losing the reply to creation blocks another submit", async () => {
+    const { model, calls } = setup({
+      "task.openScratch": () => {
+        throw new BridgeRequestError("NOT_CONNECTED", "connection lost")
+      },
+    })
+    root = createRoot(container)
+    await act(async () => root?.render(<NewSessionView model={model} seed={{ ungrouped: true, prompt: "Try once" }} />))
+    await submitTwice()
+    expect(container.querySelector('[role="alert"]')?.textContent).toContain("Check Sessions")
+    await submitTwice()
+    expect(calls.filter((c) => c.op === "task.openScratch")).toHaveLength(1)
   })
 })
