@@ -5,8 +5,9 @@ import type { Message } from "@sma1lboy/rove-core/types/engine.ts"
 import { realPathOrSelf } from "../../lib/real-path.ts"
 import { readTextFileIfRegular } from "../file-bounds.ts"
 import type { EngineHistoryReader } from "../registry.ts"
+import { scanJsonlFromEnd } from "../transcript-tail.ts"
 import { userHome, vendorAgentDir } from "../vendor-home.ts"
-import { parsePiSessionRaw } from "./history-parse.ts"
+import { parsePiSessionRaw, piContextFromRecord } from "./history-parse.ts"
 
 export type PiStoreVendor = "pi" | "omp"
 
@@ -189,9 +190,7 @@ function piFamilyHistoryReader(vendor: PiStoreVendor): EngineHistoryReader {
     readUsageSnapshot: async (sessionId) => {
       const file = await findSessionFile(vendor, sessionId)
       if (!file) return undefined
-      const raw = await readTextFileIfRegular(file)
-      if (raw === null) return undefined
-      return parsePiSessionRaw(file, raw, sessionId).usageMetrics
+      return (await scanJsonlFromEnd(file, piContextFromRecord)).value
     },
     transcriptPath: (sessionId, worktree) => transcriptPath(vendor, sessionId, worktree),
     latestTranscriptMtimeForWorktree: (worktree) => latestTranscriptMtimeForWorktree(vendor, worktree),

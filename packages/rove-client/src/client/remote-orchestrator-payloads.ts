@@ -81,10 +81,6 @@ export interface ContextUsage {
   readonly contextTokens: number
   readonly contextWindowTokens?: number
   readonly approximate?: boolean
-  readonly inputTokens?: number
-  readonly outputTokens?: number
-  readonly cacheReadTokens?: number
-  readonly cacheCreationTokens?: number
   readonly parts?: readonly ContextUsagePart[]
 }
 type ContextUsageItem = { readonly name: string; readonly tokens: number }
@@ -111,8 +107,6 @@ function contextPart(p: Record<string, unknown>): ContextUsagePart {
 }
 export type ContextUsageMap = ReadonlyMap<string, ContextUsage>
 
-const TOKEN_TOTAL_FIELDS = ["inputTokens", "outputTokens", "cacheReadTokens", "cacheCreationTokens"] as const
-
 export function parseContextUsagePayload(payload: unknown): Map<string, ContextUsage> | null {
   const context = (payload as { context?: unknown } | undefined)?.context
   if (!context || typeof context !== "object" || Array.isArray(context)) return null
@@ -127,18 +121,10 @@ export function parseContextUsagePayload(payload: unknown): Map<string, ContextU
       (!Array.isArray(parts) || !parts.every((p) => typeof p?.key === "string" && typeof p?.tokens === "number"))
     )
       return null
-    const totals: Record<string, number> = {}
-    for (const field of TOKEN_TOTAL_FIELDS) {
-      const raw = v[field]
-      if (raw === undefined) continue
-      if (typeof raw !== "number") return null
-      totals[field] = raw
-    }
     map.set(key, {
       contextTokens: v.contextTokens,
       ...(typeof v.contextWindowTokens === "number" ? { contextWindowTokens: v.contextWindowTokens } : {}),
       ...(v.approximate === true ? { approximate: true } : {}),
-      ...totals,
       ...(Array.isArray(parts) ? { parts: parts.map(contextPart) } : {}),
     })
   }
@@ -154,7 +140,6 @@ export function sameContextUsageMap(a: ContextUsageMap, b: ContextUsageMap): boo
       other.contextTokens !== value.contextTokens ||
       other.contextWindowTokens !== value.contextWindowTokens ||
       other.approximate !== value.approximate ||
-      TOKEN_TOTAL_FIELDS.some((field) => other[field] !== value[field]) ||
       JSON.stringify(other.parts) !== JSON.stringify(value.parts)
     )
       return false

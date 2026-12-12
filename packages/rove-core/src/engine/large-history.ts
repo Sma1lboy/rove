@@ -83,40 +83,6 @@ async function indexFile(
   }
 }
 
-const folds = new Map<string, { id: string; size: number; state: unknown }>()
-
-export async function foldLargeFile<S>(
-  path: string,
-  initial: () => S,
-  fold: (text: string, prev: S) => S,
-): Promise<S | undefined> {
-  const file = await open(path, constants.O_RDONLY | constants.O_NONBLOCK)
-  try {
-    const info = await file.stat()
-    if (!info.isFile() || info.size <= MAX_ENGINE_FILE_BYTES) return
-    const id = [info.dev, info.ino].join(":")
-    const cached = folds.get(path)
-    const resume = cached?.id === id && info.size >= cached.size
-    let size = resume ? cached.size : 0
-    let state = resume ? (cached.state as S) : initial()
-    while (size < info.size) {
-      const bytes = await readBytes(file, size, Math.min(CHUNK, info.size - size))
-      const stop = bytes.lastIndexOf(10) + 1
-      if (stop) state = fold(bytes.subarray(0, stop).toString("utf8"), state)
-      else if (size + bytes.length >= info.size) break
-      size += stop || bytes.length
-    }
-    folds.delete(path)
-    folds.set(path, { id, size, state })
-    const oldest = folds.keys().next().value
-    if (folds.size > 8 && oldest !== undefined) folds.delete(oldest)
-    const rest = size < info.size ? (await readBytes(file, size, info.size - size)).toString("utf8") : ""
-    return rest.trim() ? fold(rest, state) : state
-  } finally {
-    await file.close()
-  }
-}
-
 export function fullHistory(messages: readonly Message[]): HistoryWindow {
   return { messages, offset: 0, total: messages.length }
 }

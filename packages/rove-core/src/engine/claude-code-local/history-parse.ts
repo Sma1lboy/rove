@@ -2,6 +2,7 @@ import { isObject } from "@sma1lboy/rove-core/lib/is-object.ts"
 import type { Message } from "@sma1lboy/rove-core/types/engine.ts"
 import { isJsonlLineWithinBound } from "../file-bounds"
 import { createAppendParseCache, sortByTimestamp } from "../history-cache"
+import { STOP } from "../transcript-tail.ts"
 import { normalizeClaudeContent } from "./normalize"
 import {
   claudeImageSources,
@@ -134,38 +135,19 @@ function compactionMessage(record: Record<string, unknown>, fallbackSessionId: s
   }
 }
 
-export function foldSessionUsage(raw: string): {
-  byMessage: Map<string, NonNullable<Message["usage"]>>
-  last: NonNullable<Message["usage"]> | undefined
-} {
-  const byMessage = new Map<string, NonNullable<Message["usage"]>>()
-  let last: NonNullable<Message["usage"]> | undefined
-  let lastAt = Number.NEGATIVE_INFINITY
-  let anon = 0
-  for (const line of raw.split("\n")) {
-    const trimmed = line.trim()
-    if (!trimmed || !isJsonlLineWithinBound(trimmed)) continue
-    let parsed: unknown
-    try {
-      parsed = JSON.parse(trimmed)
-    } catch {
-      continue
-    }
-    if (!isObject(parsed) || isSyntheticClaudeRecord(parsed)) continue
-    const inner = isObject(parsed.message) ? (parsed.message as Record<string, unknown>) : parsed
-    if (inner.role !== "assistant") continue
-    const usage = extractUsage(inner.usage)
-    if (!usage) continue
-    const id = typeof inner.id === "string" && inner.id ? inner.id : `#anon-${anon++}`
-    byMessage.set(id, usage)
-    const at = typeof parsed.timestamp === "string" ? Date.parse(parsed.timestamp) : Number.NaN
-    const ts = Number.isFinite(at) ? at : lastAt
-    if (ts >= lastAt) {
-      last = usage
-      lastAt = ts
-    }
+export function lastContextTokens(record: Record<string, unknown>): number | typeof STOP | undefined {
+  if (record.type === "system" && record.subtype === "compact_boundary") {
+    const meta = isObject(record.compactMetadata) ? record.compactMetadata : {}
+    return typeof meta.postTokens === "number" && meta.postTokens > 0 ? meta.postTokens : STOP
   }
-  return { byMessage, last }
+  if (isSyntheticClaudeRecord(record)) return undefined
+  const inner = isObject(record.message) ? record.message : record
+  if (inner.role !== "assistant") return undefined
+  const usage = extractUsage(inner.usage)
+  if (!usage) return undefined
+  return (
+    usage.input_tokens + (usage.cache_read_input_tokens ?? 0) + (usage.cache_creation_input_tokens ?? 0) || undefined
+  )
 }
 
 function extractUsage(v: unknown): Message["usage"] {

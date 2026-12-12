@@ -1,10 +1,11 @@
 import { unlink } from "node:fs/promises"
 import { isObject } from "@sma1lboy/rove-core/lib/is-object.ts"
-import type { EngineHistory, EngineUsageSnapshot, Message } from "@sma1lboy/rove-core/types/engine.ts"
+import type { EngineHistory, Message } from "@sma1lboy/rove-core/types/engine.ts"
 import { isJsonlLineWithinBound } from "../file-bounds"
-import { type HistoryRange, foldLargeFile, fullHistory, largeHistory } from "../large-history.ts"
+import { type HistoryRange, fullHistory, largeHistory } from "../large-history.ts"
 import { START_WINDOW_MS, matchFirstInput, transcriptPrefix } from "../task-transcript.ts"
-import { deriveCodexUsageMetrics, parseJsonl, parseRolloutRaw } from "./history-parse"
+import { scanJsonlFromEnd } from "../transcript-tail.ts"
+import { codexContextFromRecord, parseJsonl, parseRolloutRaw } from "./history-parse"
 import {
   type HistoryDeps,
   defaultHistoryDeps,
@@ -137,14 +138,7 @@ export const codexHistoryReader: EngineHistoryReader = {
   readHistoryWindow: (id, range) => historyWindow(id, defaultHistoryDeps, range),
   readUsageSnapshot: async (sessionId) => {
     const file = await findRolloutFile(sessionId)
-    const large =
-      file &&
-      (await foldLargeFile<EngineUsageSnapshot | undefined>(
-        file,
-        () => undefined,
-        (text, prev) => deriveCodexUsageMetrics(text) ?? prev,
-      ))
-    return large || (await readHistoryWithMetrics(sessionId)).usageMetrics
+    return file ? (await scanJsonlFromEnd(file, codexContextFromRecord)).value : undefined
   },
   readSessionModel: (sessionId) => readSessionModel(sessionId),
   transcriptPath: async (sessionId) => (await findRolloutFile(sessionId)) ?? null,

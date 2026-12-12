@@ -1,15 +1,19 @@
+import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs"
+import { readFile } from "node:fs/promises"
+import { tmpdir } from "node:os"
+import path from "node:path"
 import type { HistoryDeps } from "@sma1lboy/rove-core/engine/claude-code-local/history.ts"
 import { probeSessionContext, readUsageSnapshot } from "@sma1lboy/rove-core/engine/claude-code-local/history.ts"
 import { describe, expect, it } from "vitest"
 
 function deps(sessionId: string, raw: string): HistoryDeps {
+  const root = mkdtempSync(path.join(tmpdir(), "rove-probe-"))
+  mkdirSync(path.join(root, "proj"))
+  writeFileSync(path.join(root, "proj", `${sessionId}.jsonl`), `${raw}\n`)
   return {
-    projectsDir: () => "/fake",
+    projectsDir: () => root,
     readdir: async () => ["proj"],
-    readFile: async (p) => {
-      if (p !== `/fake/proj/${sessionId}.jsonl`) throw new Error("ENOENT")
-      return raw
-    },
+    readFile: (p) => readFile(p, "utf8"),
     pathExists: async () => true,
   }
 }

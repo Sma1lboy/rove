@@ -65,13 +65,11 @@ describe("usage.get", () => {
 
   test("with taskId+tabId it adds that session's context reading; no reading is null, not zero", async () => {
     const { deps } = settingsDeps()
-    deps.usage.setContext(
-      new Map([["t1::tab-1", { contextTokens: 50_000, contextWindowTokens: 200_000, inputTokens: 900 }]]),
-    )
+    deps.usage.setContext(new Map([["t1::tab-1", { contextTokens: 50_000, contextWindowTokens: 200_000 }]]))
     const ops = createSettingsOps(deps)
     expect((await run(ops, "usage.get", { taskId: "t1", tabId: "tab-1" })).result).toEqual({
       usage: null,
-      context: { contextTokens: 50_000, contextWindowTokens: 200_000, inputTokens: 900 },
+      context: { contextTokens: 50_000, contextWindowTokens: 200_000 },
     })
     expect((await run(ops, "usage.get", { taskId: "t1", tabId: "tab-2" })).result).toEqual({
       usage: null,

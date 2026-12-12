@@ -52,6 +52,11 @@ export type EngineUsageSnapshot = {
   readonly context_parts?: readonly ContextPart[]
 }
 
+export type EngineContextSnapshot = Pick<
+  EngineUsageSnapshot,
+  "context_tokens" | "context_tokens_approximate" | "context_window_tokens" | "context_parts"
+>
+
 export type ContextPart = {
   readonly key: string
   readonly tokens: number
