@@ -1,6 +1,14 @@
 export const en = {
   decision: {
     title: "Decision needed",
+    run: "Allow this command?",
+    files: "Allow these file changes?",
+    permissions: "Grant these permissions for this turn?",
+    allow: "Allow",
+    session: "Allow for this session",
+    deny: "Deny",
+    skip: "Skip",
+    failed: "The turn failed.",
     optionsLabel: "choose",
     recommended: "recommended",
     noteLabel: "note",
@@ -21,6 +29,14 @@ export const en = {
 export const zh: typeof en = {
   decision: {
     title: "等你决定",
+    run: "允许运行这条命令？",
+    files: "允许修改这些文件？",
+    permissions: "本轮允许使用这些权限？",
+    allow: "允许",
+    session: "本次会话允许",
+    deny: "拒绝",
+    skip: "跳过",
+    failed: "本轮执行失败。",
     optionsLabel: "选择",
     recommended: "推荐",
     noteLabel: "备注",

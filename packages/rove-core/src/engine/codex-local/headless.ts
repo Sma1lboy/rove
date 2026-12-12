@@ -1,6 +1,7 @@
 import { spawn } from "node:child_process"
 import { basename } from "node:path"
 import { createInterface } from "node:readline"
+import { t } from "../../i18n/index.ts"
 import { ASK_REPLIED, type HeadlessHost, type HeadlessMode, type HeadlessRunner, outputTail } from "../headless/live.ts"
 import { findCodexBinary } from "./binary.ts"
 
@@ -95,13 +96,23 @@ export function createCodexNotifier(
   hooks?: { readonly onTurn?: (turnId: string) => void; readonly onModel?: (model: string) => void },
 ): (method: string, params: Record<string, unknown>) => void {
   let compacting = false
-  let printed = ""
+  const tools = new Map<string, { label: string; output: string }>()
+  let active = ""
+  let turn: string | undefined
+  let failure: string | undefined
   return (method, params) => {
     const item = (params.item ?? {}) as Json
+    const id = String(item.id ?? params.itemId ?? "")
+    const current = params.turn as Json | undefined
+    const turnId = params.turnId ?? current?.id
+    if (method !== "turn/started" && turn !== undefined && turnId && turnId !== turn) return
     if (method === "turn/started") {
-      const turnObj = params.turn as Json | undefined
-      hooks?.onTurn?.(String(turnObj?.id ?? ""))
-      const turnModel = turnObj?.model ?? params.model
+      tools.clear()
+      active = ""
+      turn = String(turnId ?? "")
+      failure = undefined
+      hooks?.onTurn?.(turn)
+      const turnModel = current?.model ?? params.model
       if (typeof turnModel === "string" && turnModel) hooks?.onModel?.(turnModel)
       host.turnStart()
     } else if (method === "item/agentMessage/delta") host.stream(String(params.delta ?? ""))
@@ -111,18 +122,28 @@ export function createCodexNotifier(
         host.compacting(true)
       } else {
         const label = toolOf(item)
-        if (label) host.tool(label)
-        if (item.type === "commandExecution") printed = ""
+        if (label) {
+          tools.set(id, { label, output: "" })
+          active = id
+          host.tool(label, id)
+        }
       }
-    } else if (method === "item/commandExecution/outputDelta") {
-      printed = outputTail(printed + String(params.delta ?? ""))
-      host.output?.(printed)
+    } else if (method === "item/commandExecution/outputDelta" || method === "item/fileChange/outputDelta") {
+      const tool = tools.get(id)
+      if (!tool) return
+      tool.output = outputTail(tool.output + String(params.delta ?? ""))
+      if (id === active) host.output?.(tool.output)
     } else if (method === "item/completed") {
       if (item.type === "contextCompaction") {
         compacting = false
         host.compacted()
       } else if (item.type === "agentMessage" && typeof item.text === "string") host.settle(item.text)
-      else if (toolOf(item)) host.tool(null)
+      else if (tools.delete(id) && id === active) {
+        active = [...tools.keys()].at(-1) ?? ""
+        const previous = tools.get(active)
+        host.tool(previous?.label ?? null, active)
+        if (previous?.output) host.output?.(previous.output)
+      }
     } else if (method === "thread/compacted") {
       if (compacting) {
         compacting = false
@@ -133,8 +154,16 @@ export function createCodexNotifier(
       if (typeof done.model === "string" && done.model) hooks?.onModel?.(done.model)
       compacting = false
       hooks?.onTurn?.("")
-      host.turnEnd(done.status === "failed" ? done.error?.message || "failed" : undefined)
-    } else if (method === "error") host.note(String((params.error as Json | undefined)?.message ?? "error"))
+      tools.clear()
+      turn = ""
+      host.turnEnd(
+        done.error?.message || failure || (done.status === "failed" ? t("gates.decision.failed") : undefined),
+      )
+    } else if (method === "error") {
+      const message = String((params.error as Json | undefined)?.message ?? t("gates.decision.failed"))
+      if (params.willRetry === false) failure = message
+      host.note(message)
+    }
   }
 }
 
@@ -152,7 +181,7 @@ async function askQuestions(host: HeadlessHost, id: string, questions: readonly 
           label: o.label,
           ...(o.description ? { detail: o.description } : {}),
         })),
-        { key: "deny", label: "Skip" },
+        { key: "deny", label: t("gates.decision.skip") },
       ],
     })
     const picked = options[Number(key)]
@@ -165,19 +194,40 @@ async function askQuestions(host: HeadlessHost, id: string, questions: readonly 
   return { answers }
 }
 
-async function approve(host: HeadlessHost, method: string, params: Json): Promise<Json> {
+export async function approveCodex(host: Pick<HeadlessHost, "ask">, method: string, params: Json): Promise<Json> {
+  const permissions = method === "item/permissions/requestApproval"
   const command = method === "item/commandExecution/requestApproval"
+  const choices = Array.isArray(params.availableDecisions) ? params.availableDecisions : null
+  const allowed = (key: string) => !choices || choices.includes(key)
+  const body = [
+    params.command,
+    params.grantRoot,
+    params.cwd,
+    params.reason,
+    params.permissions,
+    params.additionalPermissions,
+    params.networkApprovalContext,
+  ]
+    .filter(Boolean)
+    .map((value) => (typeof value === "string" ? value : JSON.stringify(value)))
   const key = await host.ask({
     id: String(params.approvalId ?? params.itemId),
-    title: command ? "Allow Codex to run this?" : "Allow Codex to change files?",
-    body: [String(params.command ?? params.grantRoot ?? ""), String(params.reason ?? "")].filter(Boolean),
+    title: permissions
+      ? t("gates.decision.permissions")
+      : command
+        ? t("gates.decision.run")
+        : t("gates.decision.files"),
+    body,
     options: [
-      { key: "allow", label: "Allow" },
-      { key: "always", label: "Always allow" },
-      { key: "deny", label: "Deny" },
+      ...(allowed("accept") ? [{ key: "allow", label: t("gates.decision.allow") }] : []),
+      ...(!permissions && allowed("acceptForSession") ? [{ key: "always", label: t("gates.decision.session") }] : []),
+      { key: "deny", label: t("gates.decision.deny") },
     ],
   })
-  return { decision: key === "allow" ? "accept" : key === "always" ? "acceptForSession" : "decline" }
+  if (permissions) return { permissions: key === "allow" ? params.permissions : {}, scope: "turn" }
+  if (key === "allow" && allowed("accept")) return { decision: "accept" }
+  if (key === "always" && allowed("acceptForSession")) return { decision: "acceptForSession" }
+  return { decision: allowed("decline") ? "decline" : "cancel" }
 }
 
 export const runCodexHeadless: HeadlessRunner = async (argv, host) => {
@@ -204,13 +254,20 @@ export const runCodexHeadless: HeadlessRunner = async (argv, host) => {
   let thread = ""
   let turn = ""
 
+  let pendingRequest = Promise.resolve()
   const serve = async (id: unknown, method: string, params: Json): Promise<void> => {
     try {
+      if ((params.threadId && params.threadId !== thread) || (params.turnId && params.turnId !== turn)) {
+        write({ id, error: { code: -32600, message: "Inactive turn" } })
+        return
+      }
       const result =
         method === "item/tool/requestUserInput"
-          ? await askQuestions(host, String(params.itemId), params.questions as Question[])
-          : method === "item/commandExecution/requestApproval" || method === "item/fileChange/requestApproval"
-            ? await approve(host, method, params)
+          ? await askQuestions(host, String(id), params.questions as Question[])
+          : method === "item/commandExecution/requestApproval" ||
+              method === "item/fileChange/requestApproval" ||
+              method === "item/permissions/requestApproval"
+            ? await approveCodex(host, method, { ...params, approvalId: String(id) })
             : null
       if (result) write({ id, result })
       else write({ id, error: { code: -32601, message: `Rove does not answer ${method}` } })
@@ -240,8 +297,11 @@ export const runCodexHeadless: HeadlessRunner = async (argv, host) => {
       return
     }
     const method = typeof message.method === "string" ? message.method : null
-    if (method && message.id !== undefined) void serve(message.id, method, (message.params ?? {}) as Json)
-    else if (method) notify(method, (message.params ?? {}) as Json)
+    const params = (message.params ?? {}) as Json
+    if (method && message.id === undefined && params.threadId && thread && params.threadId !== thread) return
+    if (method && message.id !== undefined) {
+      pendingRequest = pendingRequest.then(() => serve(message.id, method, params))
+    } else if (method) notify(method, params)
     else {
       const pending = waiting.get(Number(message.id))
       waiting.delete(Number(message.id))

@@ -39,6 +39,7 @@ export interface HeadlessLive {
   readonly text: string
   readonly settled: string
   readonly tool: string | null
+  readonly toolId?: string
   readonly output?: string
   readonly ask: HeadlessAsk | null
   readonly model?: string | null
@@ -97,7 +98,7 @@ export interface HeadlessHost {
   note(text: string): void
   stream(delta: string): void
   settle(text: string): void
-  tool(label: string | null): void
+  tool(label: string | null, id?: string): void
   output(text: string): void
   compacting(active: boolean): void
   compacted(): void
