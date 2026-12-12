@@ -4,7 +4,7 @@ import path from "node:path"
 import { isObject } from "@sma1lboy/rove-core/lib/is-object.ts"
 import type { EngineUsageSnapshot, Message } from "@sma1lboy/rove-core/types/engine.ts"
 import { isJsonlLineWithinBound, readTextFileBounded } from "../file-bounds"
-import { type HistoryRange, fullHistory, largeHistory } from "../large-history.ts"
+import { type HistoryRange, foldLargeFile, fullHistory, largeHistory } from "../large-history.ts"
 import type { EngineHistoryReader } from "../registry.ts"
 import { vendorConfigHome } from "../vendor-home"
 import { probeContext, probedContext } from "./context-probe"
@@ -125,7 +125,20 @@ export async function readUsageSnapshot(
 ): Promise<EngineUsageSnapshot | undefined> {
   const found = await findSessionRaw(sessionId, deps)
   if (!found) return undefined
-  const { byMessage, last } = foldSessionUsage(found.raw)
+  const large =
+    !found.raw && deps === defaultDeps
+      ? await foldLargeFile(
+          found.path,
+          () => foldSessionUsage(""),
+          (text, prev) => {
+            const next = foldSessionUsage(text)
+            for (const [id, usage] of next.byMessage)
+              prev.byMessage.set(id.startsWith("#anon-") ? `#anon-${prev.byMessage.size}` : id, usage)
+            return { byMessage: prev.byMessage, last: next.last ?? prev.last }
+          },
+        )
+      : undefined
+  const { byMessage, last } = large ?? foldSessionUsage(found.raw)
   let input = 0
   let output = 0
   let cacheRead = 0

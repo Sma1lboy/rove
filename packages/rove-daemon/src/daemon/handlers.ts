@@ -331,10 +331,11 @@ export function createDaemonHandlerRegistry(): ReadonlyMap<DaemonRequestName, Da
       async handle(payload, ctx) {
         const taskId = requireString(payload, "taskId")
         const tabId = requireString(payload, "tabId")
-        const vendor = ctx.orch.getTask(taskId)?.vendor
-        const sessionId = ctx.activity
-          .liveSessions()
-          .find((state) => state.taskId === taskId && state.tabId === tabId)?.sessionId
+        const row = ctx.tabs?.get(taskId).state?.tabs.find((tab) => tab.id === tabId && tab.kind === "engine")
+        const vendor = (typeof row?.vendor === "string" ? row.vendor : undefined) ?? ctx.orch.getTask(taskId)?.vendor
+        const sessionId =
+          ctx.activity.liveSessions().find((state) => state.taskId === taskId && state.tabId === tabId)?.sessionId ??
+          (typeof row?.sessionId === "string" && row.sessionId ? row.sessionId : undefined)
         if (!vendor || !sessionId) return { usage: null }
         if (objectPayload(payload).probe === true) await ctx.runtime.probeEngineContext?.(vendor, sessionId)
         return { usage: await ctx.runtime.readEngineContextUsage(vendor, sessionId) }

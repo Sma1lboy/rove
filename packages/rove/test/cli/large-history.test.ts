@@ -70,3 +70,38 @@ it("reads only the appended tail of a large transcript, not the whole file again
   await appendFile(file, `${record(3)}\n`)
   expect((await read())?.total).toBe(3)
 })
+
+it.each(["claude", "codex"])("reads context usage from a %s transcript past the size cap", async (vendor) => {
+  const root = await mkdtemp(path.join(tmpdir(), "rove-large-usage-"))
+  const claude = vendor === "claude"
+  vi.stubEnv(claude ? "CLAUDE_CONFIG_DIR" : "CODEX_HOME", root)
+  const dir = path.join(root, claude ? "projects/example" : "sessions/2026/01/01")
+  await mkdir(dir, { recursive: true })
+  const sid = "6c1f1e3a-0d4b-4c38-9a51-2f7f0a0b9c11"
+  const file = path.join(dir, claude ? `${sid}.jsonl` : `rollout-2026-01-01T00-00-00-${sid}.jsonl`)
+  const record = (n: number) => {
+    const timestamp = `2026-01-01T00:00:0${n}Z`
+    return JSON.stringify(
+      claude
+        ? { timestamp, message: { role: "assistant", id: `m${n}`, usage: { input_tokens: n * 100, output_tokens: 1 } } }
+        : {
+            timestamp,
+            type: "event_msg",
+            payload: {
+              type: "token_count",
+              info: {
+                total_token_usage: { input_tokens: n * 1000, output_tokens: 1 },
+                last_token_usage: { input_tokens: n * 100, output_tokens: 1 },
+              },
+            },
+          },
+    )
+  }
+  await writeFile(file, `${record(1)}\n`)
+  await truncate(file, 101 * 1024 * 1024)
+  await appendFile(file, `\n${record(2)}\n`)
+  const reader = claude ? claudeHistoryReader : codexHistoryReader
+  expect(await reader.readUsageSnapshot?.(sid)).toMatchObject({ context_tokens: 200 })
+  await appendFile(file, `${record(3)}\n`)
+  expect(await reader.readUsageSnapshot?.(sid)).toMatchObject({ context_tokens: 300 })
+})
