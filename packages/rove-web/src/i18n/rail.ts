@@ -93,6 +93,7 @@ export const en = {
     replyPlaceholder: "reply to this session",
     gateKept: "Saved; the engine isn't running and will get it with its next message.",
     gateAnswer: "Answer",
+    noticeUnavailable: "Couldn’t find the original bot tab. Open Inbox to review the notification.",
     phone: {
       title: "Inbox",
       empty: "Nothing needs you right now.",
@@ -199,6 +200,7 @@ export const zh: typeof en = {
     replyPlaceholder: "回复这个会话",
     gateKept: "已记下；引擎没在运行，下次发消息时一并送达。",
     gateAnswer: "回答",
+    noticeUnavailable: "找不到原来的 Bot 标签页，请到收件箱查看通知。",
     phone: {
       title: "收件箱",
       empty: "现在没有需要你处理的。",
