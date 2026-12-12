@@ -74,7 +74,7 @@ export function SessionRecap({
         </span>
       </Button>
       <Fold open={expanded}>
-        <div className="max-h-[35dvh] overflow-y-auto border-b-hairline border-line pb-1.5">
+        <div className="max-h-60 overflow-y-auto border-b-hairline border-line pb-1.5">
           {groups.flatMap((group) =>
             changes
               .filter((item) => item.group === group)
