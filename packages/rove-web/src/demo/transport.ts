@@ -44,10 +44,13 @@ if (new URLSearchParams(globalThis.location?.search).has("bots")) {
   also("routine.list", "automations", extra.routines)
   if (isObj(ops["task.tabs"])) ops["task.tabs"] = { ...ops["task.tabs"], ...extra.tabs, "T-MERGED": { tabs: [] } }
   Object.assign(ops, extra.ops)
+}
+
+const byTask = ops["bots.routines"]
+if (isObj(byTask)) {
   const failure = bots.failedRun
-  const byTask = ops["bots.routines"]
-  for (const reply of [isObj(byTask) && byTask["B-ALFRED"], ops["routine.list"]]) {
-    if (reply && isObj(reply)) {
+  for (const reply of [byTask["B-ALFRED"], ops["routine.list"]]) {
+    if (isObj(reply)) {
       const statuses = isObj(reply.lastRunStatus) ? reply.lastRunStatus : {}
       reply.lastRunStatus = { ...statuses, [failure.automationId]: failure.status }
     }
