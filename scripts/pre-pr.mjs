@@ -425,8 +425,6 @@ async function main() {
   p.add(cachedJob(cache, "changeset frontmatter", "changeset-frontmatter", null, [bun(["scripts/check-changeset.mjs"])]))
 
   await fetchPromise
-  const review = !opts.quick && !process.env.CI && process.env.ROVE_PRE_PR_REVIEW !== "off"
-    ? spawnStatus("bun", ["packages/rove/scripts/review-pr.ts", "origin/" + opts.base]) : null
   const touched = diffChecks(opts, body, diffState ?? (await collectDiffState(ROOT, opts.base, range)))
   p.add(
     cachedJob(cache, "opentui-submodule", "opentui-submodule", null, [
@@ -473,7 +471,6 @@ async function main() {
   }
 
   await p.drain()
-  if (await review) console.warn("Advisory review unavailable")
   if (cache.enabled) console.log(cacheSummary(ROOT, results, CACHEABLE, cache.flush()))
   if (!opts.quick) {
     if (opts.full) for (const note of skippedNotes(touched)) console.log(`skip ${note}`)
