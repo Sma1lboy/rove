@@ -38,6 +38,7 @@ export async function saveRoutineTime(client: BridgeClient, current: RoutineTime
     latest.schedule !== current.schedule ||
     latest.target?.taskId !== target?.taskId ||
     latest.target?.tabId !== target?.tabId ||
+    latest.persistentSession !== current.routine.persistentSession ||
     latest.sessionTaskId !== current.routine.sessionTaskId ||
     latest.tag === BOT_ROUTINE_TAG ||
     latest.script

@@ -1,10 +1,12 @@
+import type { Automation } from "@sma1lboy/rove-core/automations/automation-run-core.ts"
 import { describeCronWith } from "@sma1lboy/rove-core/automations/cron-core.ts"
 import { useState } from "react"
+import type { TaskRow } from "rove-bridge/protocol"
 import type { BridgeClient } from "./bridge.ts"
 import { DialogShell, useSubmit } from "./dialogs.tsx"
 import { t } from "./i18n/index.ts"
 import { useCopy, useCronTranslate } from "./pages-kit.ts"
-import { type RoutineTime, changedSchedule, saveRoutineTime } from "./routine-time.ts"
+import { type RoutineTime, changedSchedule, routineTime, saveRoutineTime } from "./routine-time.ts"
 import { closeDialog, dialog, toast } from "./ui.ts"
 import { Button } from "./ui/button.tsx"
 import { FIELD, FIELD_LABEL } from "./ui/form.ts"
@@ -18,13 +20,25 @@ interface Props {
   reload: () => void
 }
 
-export function ChangeRoutineTime(props: Props) {
+export function ChangeRoutineTime({
+  client,
+  routine,
+  tasks,
+  reload,
+}: {
+  client: BridgeClient
+  routine: Automation
+  tasks: readonly TaskRow[]
+  reload: () => void
+}) {
+  const current = routineTime(routine, tasks)
+  if (!current) return null
   return (
     <Button
       variant="link"
       hit="none"
       className="ml-2 w-narrow:ml-0 w-narrow:min-h-11 w-narrow:px-3 w-narrow:text-left transition-transform duration-150 active:scale-97 motion-reduce:transition-none motion-reduce:active:scale-none"
-      onClick={() => dialog.set(<TimeDialog {...props} />)}
+      onClick={() => dialog.set(<TimeDialog client={client} current={current} reload={reload} />)}
     >
       {t("routineTime.change")}
     </Button>
@@ -34,6 +48,7 @@ export function ChangeRoutineTime(props: Props) {
 function TimeDialog({ client, current, reload }: Props) {
   const { auto, common } = useCopy()
   const tr = useCronTranslate()
+  const [stale, setStale] = useState(false)
   const [time, setTime] = useState(current.time)
   const { busy, error, setError, submit } = useSubmit()
   const next = changedSchedule(current, time)
@@ -43,6 +58,7 @@ function TimeDialog({ client, current, reload }: Props) {
     void submit(async () => {
       if (!(await saveRoutineTime(client, current, time))) {
         reload()
+        setStale(true)
         throw new Error(t("routineTime.stale"))
       }
       reload()
@@ -63,7 +79,7 @@ function TimeDialog({ client, current, reload }: Props) {
             type="time"
             className={INPUT}
             value={time}
-            disabled={busy}
+            disabled={busy || stale}
             onChange={(e) => {
               setTime(e.target.value)
               setError(null)
@@ -87,7 +103,7 @@ function TimeDialog({ client, current, reload }: Props) {
           <Button variant="link" disabled={busy} onClick={closeDialog}>
             {common.cancel}
           </Button>
-          <Button variant="filled" disabled={!next || busy} onClick={save}>
+          <Button variant="filled" disabled={!next || busy || stale} onClick={save}>
             {busy ? common.loading : t("dialog.save")}
           </Button>
         </div>

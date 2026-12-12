@@ -180,10 +180,6 @@ async function run({ size, scheme, scene }: (typeof jobs)[number]): Promise<void
         await page.getByRole("checkbox", { name: "Update invoice labels" }).check({ timeout: STEP_MS })
         await page.getByRole("button", { name: "Archive 1 session" }).waitFor({ timeout: STEP_MS })
       }
-      if (scene.name === "bot-time") {
-        await page.locator('dialog input[type="time"]').fill("16:15", { timeout: STEP_MS })
-        await page.getByText(/New schedule .*16:15/).waitFor({ timeout: STEP_MS })
-      }
       if (scene.name === "resume-handoff") {
         await page.locator("form textarea[data-field=message]").waitFor({timeout:STEP_MS})
         if (size <= 390) await page.locator("main:visible button:visible").first().click({timeout:STEP_MS})
@@ -242,6 +238,10 @@ async function run({ size, scheme, scene }: (typeof jobs)[number]): Promise<void
         await page.locator('form [data-field="model"]').waitFor({ timeout: STEP_MS })
         const after = await positions()
         if (before.some((y, i) => Math.abs(y - after[i]) > 0.5)) throw new Error("Advanced moved the composer")
+      }
+      if (scene.name === "bot-time") {
+        await page.locator('dialog input[type="time"]').fill("16:15", { timeout: STEP_MS })
+        await page.getByText(/New schedule .*16:15/).waitFor({ timeout: STEP_MS })
       }
       if (scene.name === "session-recap") await page.getByText("Since your last visit").waitFor({ timeout: STEP_MS })
       if (scene.name === "new-error") {
