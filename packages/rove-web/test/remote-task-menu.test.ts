@@ -31,7 +31,7 @@ const task = (extra: Partial<TaskRow> = {}): TaskRow =>
     status: "in_progress",
     ...extra,
   }) as TaskRow
-const model = { client: { request: async () => ({}) } } as unknown as AppModel
+const model = { tasks: { get: () => ({ tasks: [] }) }, client: { request: async () => ({}) } } as unknown as AppModel
 const labels = (row: TaskRow) => taskMenu(model, row, null).map((item) => item.label)
 
 describe("a task on another machine keeps its menu", () => {
@@ -85,4 +85,32 @@ describe("a bot's row", () => {
     expect(bindings).toEqual(["sidebar.rename", "sidebar.pin", "sidebar.delete"])
     expect(items.at(-1)).toMatchObject({ binding: "sidebar.delete", danger: true })
   })
+})
+
+test("asking a local bot drafts a session reference once on its engine tab without sending", async () => {
+  const { draftKey, setDraft, getDraft } = await import("../src/term-drafts.ts")
+  const bot = task({ id: "scout", connector: "bot", label: "Scout" })
+  const tasks = [
+    bot,
+    task({ id: "hidden", connector: "bot", archived: true }),
+    task({ id: "remote", connector: "bot", machine: { id: "m", label: "m" } }),
+  ]
+  const selected: string[][] = []
+  const app = {
+    tasks: { get: () => ({ tasks }) },
+    tabs: { get: () => ({ scout: [{ id: "tab-2", kind: "engine" }] }) },
+    select: (...args: string[]) => selected.push(args),
+  } as unknown as AppModel
+  const key = draftKey("scout", "tab-2")
+  setDraft(key, "Keep this draft")
+  const menu = taskMenu(app, task({ id: "source-123" }), null).find(
+    (item) => item.label === "Ask a bot about this session",
+  )
+  expect(menu?.children?.map((item) => item.label)).toEqual(["Scout"])
+  menu?.children?.[0]?.run?.()
+  menu?.children?.[0]?.run?.()
+  expect(selected[0]).toEqual(["scout", "tab-2"])
+  expect(getDraft(key)).toStartWith("Keep this draft")
+  expect(getDraft(key).split("source-123")).toHaveLength(2)
+  setDraft(key, "")
 })

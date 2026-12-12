@@ -1,5 +1,11 @@
 export const en = {
   bots: {
+    askBot: "Ask a bot about this session",
+    askBotSession:
+      "Check session {id} and summarize progress, blockers and any decisions I need to make. Read only, please.",
+    askBotTab:
+      "Check tab {tab} of session {id} and summarize progress, blockers and any decisions I need to make. Read only, please.",
+    botUnavailable: "This bot is no longer available.",
     group: "Bots",
     panel: "Bot",
     working: "Working",
@@ -141,6 +147,10 @@ export const en = {
 
 export const zh: typeof en = {
   bots: {
+    askBot: "请 Bot 查看此会话",
+    askBotSession: "请查看会话 {id}，总结当前进展、阻塞项和需要我决定的事。只读，不做修改。",
+    askBotTab: "请查看会话 {id} 的 {tab} 标签页，总结当前进展、阻塞项和需要我决定的事。只读，不做修改。",
+    botUnavailable: "此 Bot 已不可用。",
     group: "Bot",
     panel: "Bot",
     working: "正在处理",
