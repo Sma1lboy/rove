@@ -12,7 +12,7 @@ import type { Terminal } from "@xterm/xterm"
 import { useEffect, useRef, useState } from "react"
 import type { AppModel } from "./model.ts"
 import { createStore, useStore } from "./store.ts"
-import { type TermHandle, streamKey } from "./term-contract.ts"
+import { type TermHandle, engineTabId, streamKey } from "./term-contract.ts"
 import { liveHandle } from "./term-pool.ts"
 import type { Entry, ToolLine } from "./transcript-data.ts"
 
@@ -319,9 +319,8 @@ export function useChatReadable(model: AppModel, taskId: string | undefined): bo
 
 export function useEngineTab(model: AppModel, taskId: string): string | undefined {
   const tabs = useStore(model.tabs)[taskId]
-  const picked = useStore(model.selection).tabId
-  return (tabs?.find((tab) => tab.id === picked && tab.kind === "engine") ?? tabs?.find((tab) => tab.kind === "engine"))
-    ?.id
+  const selection = useStore(model.selection)
+  return engineTabId(tabs, selection.taskId === taskId ? selection.tabId : null)
 }
 
 export interface ScreenFacts {
