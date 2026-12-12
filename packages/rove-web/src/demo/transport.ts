@@ -28,10 +28,21 @@ if (new URLSearchParams(globalThis.location?.search).has("bots")) {
       noWorktree: true,
       branch: "fix/payment-retries",
     },
+    {
+      id: "T-MERGED",
+      kind: "task",
+      status: "done",
+      repo: "/work/payments-api",
+      title: "Update invoice labels",
+      label: "Update invoice labels",
+      branch: "fix/invoice-labels",
+      changes: { added: 0, deleted: 0 },
+      pr: { number: 82, lifecycle: "merged", url: "https://github.com/example/payments-api/pull/82" },
+    },
   ])
   also("tasks.subscribe", "gates", extra.gates)
   also("routine.list", "automations", extra.routines)
-  if (isObj(ops["task.tabs"])) ops["task.tabs"] = { ...ops["task.tabs"], ...extra.tabs }
+  if (isObj(ops["task.tabs"])) ops["task.tabs"] = { ...ops["task.tabs"], ...extra.tabs, "T-MERGED": { tabs: [] } }
   Object.assign(ops, extra.ops)
 }
 

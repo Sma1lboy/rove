@@ -24,6 +24,8 @@ interface Scene {
 }
 const SCENES: readonly Scene[] = [
   { name: "home", steps: [] },
+  { name: "archive", steps: ["Session archive"] },
+  { name: "archive-active", steps: ["Session archive", "Active"] },
   { name: "bot-chat", steps: ["Alfred"] },
   { name: "bot-panel", steps: ["Alfred", "Bot"] },
   { name: "bot-panel-stopped", steps: ["Alfred", "Bot", "1 more stopped"] },

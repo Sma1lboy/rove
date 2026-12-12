@@ -1,3 +1,5 @@
+import * as archive from "./archive.ts"
+
 export const en = {
   dialog: {
     cancel: "Cancel",
@@ -60,9 +62,7 @@ export const en = {
     groupSubmit: "Group",
     ungroup: "Remove from group",
     ungroupAll: "Ungroup",
-    archiveMany: "Archive {count} sessions",
-    archivedMany: "Archived {count} sessions",
-    archiveManyBusy: "These are still working or waiting on you:",
+    ...archive.en,
     removeMany: "Remove {count} sessions",
     removedMany: "Removed {count} sessions",
     removeManyTitle: "Remove {count} sessions?",
@@ -303,9 +303,7 @@ export const zh: typeof en = {
     groupSubmit: "分组",
     ungroup: "移出分组",
     ungroupAll: "解散分组",
-    archiveMany: "归档 {count} 个会话",
-    archivedMany: "已归档 {count} 个会话",
-    archiveManyBusy: "这些会话还在运行或在等你：",
+    ...archive.zh,
     removeMany: "移除 {count} 个会话",
     removedMany: "已移除 {count} 个会话",
     removeManyTitle: "移除 {count} 个会话？",
