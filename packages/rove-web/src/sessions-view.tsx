@@ -1,16 +1,21 @@
 import { relativeAge } from "@sma1lboy/rove-core/lib/relative-time.ts"
+import { IconArchive, IconSearch } from "@tabler/icons-react"
 import { useEffect, useRef, useState } from "react"
 import { isBot } from "./bots.ts"
 import { t } from "./i18n/index.ts"
 import type { AppModel } from "./model.ts"
 import { projectLabel, repoKey, useCopy, usePageKeys } from "./pages-kit.ts"
+import { openArchive } from "./rail-archive.tsx"
 import { openMenu } from "./rail-view.tsx"
 import { isNoProject } from "./rail.ts"
 import { taskMenu } from "./row-actions.tsx"
 import { SessionRecap } from "./session-recap-view.tsx"
-import { type SessionsTab, sessionRepos, sessionRows } from "./sessions-data.ts"
+import { type SessionsTab, matchesSession, sessionRepos, sessionRows } from "./sessions-data.ts"
 import { useStore } from "./store.ts"
+import { archiveFlow } from "./task-flows.tsx"
+import { tc } from "./tui-copy.ts"
 import { page, sessionsRepo, tuckRare } from "./ui.ts"
+import { Button } from "./ui/button.tsx"
 import {
   PAGE_SCROLL,
   PAGE_TITLE,
@@ -20,19 +25,27 @@ import {
   PG_LIST,
   PG_TOP,
   pgHintClass,
-  pgIssueClass,
 } from "./ui/page.ts"
+import { SETTINGS_SEARCH_ICON, SETTINGS_SEARCH_INPUT, SETTINGS_SEARCH_WRAP } from "./ui/settings.ts"
 import { Tabs } from "./ui/tabs.tsx"
 
 export function SessionsView({ model }: { model: AppModel }) {
+  const scope = useStore(sessionsRepo) ?? ""
+  return <WorkspaceSessions key={scope} scope={scope} model={model} />
+}
+
+function WorkspaceSessions({ scope, model }: { scope: string; model: AppModel }) {
   const { common } = useCopy()
   const payload = useStore(model.tasks)
-  const scope = useStore(sessionsRepo) ?? ""
+  const [query, setQuery] = useState("")
   const [tab, setTab] = useState<SessionsTab>("active")
   const [cursor, setCursor] = useState(0)
   const repos = sessionRepos(payload)
   const repo = scope === "" ? null : scope
-  const rows = sessionRows(payload, repo, tab)
+  const active = sessionRows(payload, repo, "active")
+  const archived = sessionRows(payload, repo, "archived")
+  const needle = query.trim().toLowerCase()
+  const rows = (tab === "active" ? active : archived).filter((task) => matchesSession(task, needle))
   const at = Math.min(cursor, Math.max(0, rows.length - 1))
 
   const root = useRef<HTMLDivElement>(null)
@@ -48,6 +61,7 @@ export function SessionsView({ model }: { model: AppModel }) {
   }
   const flip = (next: SessionsTab) => {
     setTab(next)
+    setQuery("")
     setCursor(0)
   }
   const cycle = (back: boolean) => {
@@ -72,7 +86,7 @@ export function SessionsView({ model }: { model: AppModel }) {
         return true
       case "j":
       case "ArrowDown":
-        setCursor(Math.min(rows.length - 1, at + 1))
+        setCursor(Math.max(0, Math.min(rows.length - 1, at + 1)))
         return true
       case "k":
       case "ArrowUp":
@@ -97,28 +111,59 @@ export function SessionsView({ model }: { model: AppModel }) {
     // biome-ignore lint/a11y/noNoninteractiveTabindex: the page takes the TUI page keys while focused
     <div className={`group/pane ${PAGE_SCROLL}`} tabIndex={0} ref={root}>
       <div className={PG_TOP}>
-        <div className="flex min-w-0 items-center gap-3">
-          <h1 className={PAGE_TITLE}>{t("sessions.title")}</h1>
-          <Tabs
-            tabs={[
-              { id: "active", label: t("sessions.active") },
-              { id: "archived", label: t("sessions.archived") },
-            ]}
-            value={tab}
-            onChange={flip}
-          />
-        </div>
+        <h1 className={PAGE_TITLE}>{t("sessions.title")}</h1>
         <span className={`mono touch:empty:hidden! text-muted ${pgHintClass(true)}`}>
           {repo ? projectLabel(repo, repos) : t("sessions.allProjects")}
         </span>
       </div>
+      <div className="my-3 flex flex-wrap items-center justify-between gap-2 border-b-hairline border-line pb-3">
+        <Tabs
+          boxed
+          tabs={[
+            { id: "active", label: `${t("sessions.active")} ${active.length}` },
+            { id: "archived", label: `${t("sessions.archived")} ${archived.length}` },
+          ]}
+          value={tab}
+          onChange={flip}
+        />
+        <div className="flex min-w-0 flex-wrap items-center gap-2 narrow:w-full">
+          <div className={`${SETTINGS_SEARCH_WRAP} min-w-0 w-60 narrow:flex-1`}>
+            <IconSearch className={SETTINGS_SEARCH_ICON} aria-hidden="true" />
+            <input
+              type="search"
+              className={SETTINGS_SEARCH_INPUT}
+              aria-label={t("menu.archiveSearch")}
+              placeholder={t("menu.searchSessions")}
+              value={query}
+              onChange={(e) => {
+                setQuery(e.target.value)
+                setCursor(0)
+              }}
+            />
+          </div>
+          {tab === "active" && active.length > 0 && (
+            <Button
+              variant="compact"
+              title={t("menu.archiveSessions")}
+              aria-label={t("menu.archiveSessions")}
+              className="gap-1.5 narrow:size-10"
+              onClick={() => openArchive(model, [], repo)}
+            >
+              <IconArchive aria-hidden="true" className="size-3.5" />
+              <span className="narrow:hidden">{t("menu.archiveSessions")}</span>
+            </Button>
+          )}
+        </div>
+      </div>
       {payload && tab === "active" && model.hasLiveTasks() ? (
-        <SessionRecap key={repoKey(scope)} scope={repoKey(scope)} rows={rows} payload={payload} open={open} />
+        <SessionRecap key={repoKey(scope)} scope={repoKey(scope)} rows={active} payload={payload} open={open} />
       ) : null}
       {!payload ? (
         <p className="text-muted">{common.loading}</p>
       ) : rows.length === 0 ? (
-        <p className="text-muted">{t(tab === "archived" ? "sessions.emptyArchived" : "sessions.emptyActive")}</p>
+        <p className="text-muted">
+          {t(needle ? "menu.archiveNone" : tab === "archived" ? "sessions.emptyArchived" : "sessions.emptyActive")}
+        </p>
       ) : (
         <div className={PG_LIST} ref={list}>
           {rows.map((task, index) => {
@@ -128,16 +173,19 @@ export function SessionsView({ model }: { model: AppModel }) {
               <div
                 key={task.id}
                 data-row={index}
-                className={pgIssueClass(index === at)}
+                className={`flex items-center gap-2 rounded-sm px-2.5 py-1.5 cursor-pointer ${index === at ? "bg-menu" : "hover:bg-hover"}`}
                 onClick={() => open(task.id)}
                 onContextMenu={(e) => {
                   setCursor(index)
                   openMenu(e, tuckRare(taskMenu(model, task, null), t("menu.more")))
                 }}
               >
-                <div className={PG_ISSUE_LINE}>
-                  <span className={PG_GROW} title={task.label}>
-                    {task.label}
+                <div className={`${PG_ISSUE_LINE} flex-1`}>
+                  <span className={`flex flex-col ${PG_GROW}`} title={task.label}>
+                    <span className="truncate">{task.label}</span>
+                    {tab === "archived" && task.branch && (
+                      <span className="truncate font-mono text-meta text-muted">{task.branch}</span>
+                    )}
                   </span>
                   {repo === null && !isNoProject(task) ? (
                     <span className={`mono text-meta ${PG_ISSUE_NUM}`}>
@@ -148,6 +196,18 @@ export function SessionsView({ model }: { model: AppModel }) {
                     {Number.isFinite(changed) ? relativeAge(changed, now) : ""}
                   </span>
                 </div>
+                {tab === "archived" && (
+                  <Button
+                    variant="compact"
+                    disabled={task.deleting || task.machine?.stale}
+                    onClick={(e) => {
+                      e.stopPropagation()
+                      void archiveFlow(model, task)
+                    }}
+                  >
+                    {tc("tasks", "menu.unarchive")}
+                  </Button>
+                )}
               </div>
             )
           })}
