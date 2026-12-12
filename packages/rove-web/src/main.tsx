@@ -13,6 +13,7 @@ import { captureErrors } from "./crash-log.ts"
 import { CrashBoundary } from "./crash-screen.tsx"
 import { trapDialogFocus } from "./focus-trap.ts"
 import { GUEST_TOKEN_PREFIX, GuestApp } from "./guest-view.tsx"
+import { isNarrow } from "./layout.ts"
 import { watchLeaving } from "./leave.ts"
 import { LoginScreen } from "./login-view.tsx"
 import { openWithoutToken, passwordLoginOn } from "./login.ts"
@@ -47,6 +48,7 @@ const show = (node: ReactNode) =>
 function start(token: string): void {
   const client = new BridgeClient(bridgeUrl(), token)
   const model = new AppModel(client)
+  if (isNarrow()) model.setTaskShown(false)
   client.on("prompt", (data) => {
     if (isPromptPush(data)) openPrompt(client, data)
   })

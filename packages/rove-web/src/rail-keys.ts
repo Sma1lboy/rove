@@ -1,13 +1,15 @@
 import type { KeyboardEvent, PointerEvent } from "react"
 import { useEffect, useRef, useState } from "react"
+import { listedBotTab } from "./bot-replies.ts"
 import { isBot } from "./bots.ts"
 import { chordCandidates } from "./chord.ts"
 import { t } from "./i18n/index.ts"
-import { enterWorkspace, openCompare, openPage } from "./layout.ts"
+import { enterWorkspace, isNarrow, openCompare, openPage } from "./layout.ts"
 import type { AppModel } from "./model.ts"
 import { moveMode, moveRow, setMoveMode } from "./move-mode.ts"
 import { offeredEngines } from "./new-session.ts"
 import { focusActiveTerminal } from "./pane-focus.ts"
+import { narrowView } from "./panel-layout.ts"
 import { railCursorTask } from "./rail-aim.ts"
 import { openPane } from "./rail-pane-row.tsx"
 import { cycleRailSort, railSort } from "./rail-sort.ts"
@@ -123,9 +125,15 @@ function railAction(candidates: readonly string[]): { id: RailId; slot: number }
   return null
 }
 
+export function selectListedTask(model: AppModel, taskId: string): void {
+  const tabId = isNarrow() ? listedBotTab(model.tasks.get(), model.tabs.get(), taskId) : undefined
+  model.select(taskId, tabId)
+  if (tabId) narrowView.set("terminal")
+}
+
 export function openTaskRow(model: AppModel, taskId: string): void {
   const open = model.selection.get().taskId === taskId
-  model.select(taskId)
+  selectListedTask(model, taskId)
   enterWorkspace()
   if (open && !talksFirst(model.client)) focusActiveTerminal()
 }
@@ -165,7 +173,7 @@ export function useRailKeys(
     if (row) setCursor(row.id)
   }
   const open = (row: Stop | undefined) => {
-    if (row?.kind === "task") model.select(row.task.id)
+    if (row?.kind === "task") selectListedTask(model, row.task.id)
     if (row?.kind === "round" && !row.tasks[0]?.groupTitle) openCompare(row.groupId)
     if (row?.kind === "pane") openPane(model, row)
     if (row) enterWorkspace()

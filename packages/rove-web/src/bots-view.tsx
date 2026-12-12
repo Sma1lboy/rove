@@ -9,6 +9,7 @@ import { botAction, botNeedsCount, loadBotFace } from "./bots.ts"
 import { t } from "./i18n/index.ts"
 import type { AppModel } from "./model.ts"
 import { useCopy, usePageFocus, usePageKeys } from "./pages-kit.ts"
+import { selectListedTask } from "./rail-keys.ts"
 import { openMenu } from "./rail-view.tsx"
 import { botManagementItems } from "./row-actions.tsx"
 import { useStore } from "./store.ts"
@@ -69,7 +70,7 @@ function BotRow({ model, task, asks }: { model: AppModel; task: TaskRow; asks: n
             className={`${row} ${EASE_COLORS} rounded-sm hover:bg-hover active:scale-99 motion-reduce:active:scale-none`}
             onClick={() => {
               page.set(null)
-              model.select(task.id)
+              selectListedTask(model, task.id)
             }}
           >
             {identity}

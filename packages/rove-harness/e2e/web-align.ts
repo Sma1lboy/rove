@@ -72,6 +72,7 @@ const SCENES: readonly Scene[] = [
   { name: "mods", steps: ["Mods"] },
   { name: "inbox", steps: ["inbox 3"] },
   { name: "bots", steps: ["Bots"] },
+  { name: "bot-unread", steps: ["Alfred"] },
   { name: "add-bot", steps: ["Add bot"] },
   { name: "group-sort", steps: ["Group and sort"] },
   { name: "computers", steps: ["Switch computer or pair another"] },
@@ -166,7 +167,8 @@ async function run({ size, scheme, scene }: (typeof jobs)[number]): Promise<void
   try {
     const page = await context.newPage()
     page.setDefaultTimeout(30_000)
-    await page.goto(scene.name === "session-recap" ? `${URL}&recap` : URL)
+    const fixture = scene.name === "session-recap" ? "&recap" : scene.name === "bot-unread" ? "&unread" : ""
+    await page.goto(URL + fixture)
     await page.getByText("payments-api").first().waitFor()
     try {
       if (scene.name === "session-recap" && size <= 390) {
@@ -245,6 +247,8 @@ async function run({ size, scheme, scene }: (typeof jobs)[number]): Promise<void
         await click(page, "Start session")
         await page.getByRole("alert").filter({ hasText: "Engine unavailable" }).waitFor({ timeout: STEP_MS })
       }
+      if (scene.name === "bot-unread" && size <= 390)
+        await page.getByRole("button", { name: "Open Yuzu · 2 unread bot conversations" }).waitFor({ timeout: STEP_MS })
       if (scene.name === "session-setup") await page.getByText("Preparing the worktree…").waitFor({ timeout: STEP_MS })
     } catch {
       unreached.push(id)
@@ -270,6 +274,70 @@ async function run({ size, scheme, scene }: (typeof jobs)[number]): Promise<void
       const draft = page.locator("form textarea[data-field=message]")
       await draft.press("Enter", { timeout: STEP_MS })
       await draft.waitFor({ state: "hidden", timeout: STEP_MS })
+    }
+    if (scene.name === "bot-unread" && size <= 390) {
+      const next = page.getByRole("button", { name: "Open Yuzu · 2 unread bot conversations" })
+      const remaining = page.getByRole("button", { name: "Open Iris · 1 unread bot conversation" })
+      const workspace = page.locator("main:visible")
+      await next.hover({ timeout: STEP_MS })
+      await page.mouse.down()
+      await page.evaluate(() => {
+        const demo = Reflect.get(window, "__roveDemo")
+        const snapshot = demo.answer("tasks.subscribe")
+        for (const row of snapshot.attention) if (row.taskId === "B-MOMO") row.unread = false
+        demo.push("tasks", snapshot)
+      })
+      await remaining.waitFor({ timeout: STEP_MS })
+      await page.mouse.up()
+      await workspace.getByText("Alfred", { exact: true }).first().waitFor({ timeout: STEP_MS })
+      await page.evaluate(() => {
+        const demo = Reflect.get(window, "__roveDemo")
+        demo.push("tasks", demo.answer("tasks.subscribe"))
+      })
+      const field = workspace.locator("textarea:visible").last()
+      const firstDraft = "Keep the refund on hold"
+      await field.fill(firstDraft, { timeout: STEP_MS })
+      await next.tap({ timeout: STEP_MS })
+      await workspace.getByText("Yuzu", { exact: true }).first().waitFor({ timeout: STEP_MS })
+      await remaining.waitFor({ timeout: STEP_MS })
+      const pending = await page.evaluate(() => {
+        const demo = Reflect.get(window, "__roveDemo")
+        return demo.answer("tasks.subscribe").attention.filter((row: { taskId: string; unread: boolean }) =>
+          row.taskId?.startsWith("B-") && row.unread).map((row: { taskId: string }) => row.taskId)
+      })
+      if (pending.join() !== "B-IRIS") throw new Error("Viewing Yuzu must read only tab-2")
+      if (await field.inputValue({ timeout: STEP_MS })) throw new Error("Alfred draft leaked into Yuzu")
+      const draft = "Meet at the south entrance"
+      await field.fill(draft, { timeout: STEP_MS })
+      await remaining.tap({ timeout: STEP_MS })
+      await workspace.getByText("Iris", { exact: true }).first().waitFor({ timeout: STEP_MS })
+      if (await field.inputValue({ timeout: STEP_MS })) throw new Error("Draft appeared in the wrong chat")
+      await page.getByRole("button", { name: "Return to draft in Yuzu" }).waitFor({ timeout: STEP_MS })
+      const acknowledged = await page.evaluate(() => Reflect.get(window, "__roveDemo").answer("tasks.subscribe"))
+      await page.reload({ timeout: STEP_MS })
+      await page.getByText("payments-api").first().waitFor({ timeout: STEP_MS })
+      const irisUnread = await page.evaluate(() => Reflect.get(window, "__roveDemo").answer("tasks.subscribe")
+        .attention.some((row: { taskId: string; unread: boolean }) => row.taskId === "B-IRIS" && row.unread))
+      if (!irisUnread) throw new Error("Phone startup read Iris before its chat was visible")
+      await click(page, "Iris")
+      await page.getByRole("button", { name: "Open Yuzu · 1 unread bot conversation" }).waitFor({ timeout: STEP_MS })
+      await page.evaluate((snapshot) => Reflect.get(window, "__roveDemo").push("tasks", snapshot), acknowledged)
+      await page.getByRole("button", { name: "Return to draft in Yuzu" }).tap({ timeout: STEP_MS })
+      await workspace.getByText("Yuzu", { exact: true }).first().waitFor({ timeout: STEP_MS })
+      if (await field.inputValue({ timeout: STEP_MS }) !== draft) throw new Error("Lost the interrupted tab-2 draft")
+      await page.getByRole("button", { name: "Return to draft in Alfred" }).tap({ timeout: STEP_MS })
+      await workspace.getByText("Alfred", { exact: true }).first().waitFor({ timeout: STEP_MS })
+      if (await field.inputValue({ timeout: STEP_MS }) !== firstDraft) throw new Error("Lost the first interrupted draft")
+      if (await page.locator('[data-nav="bot-reply"], [data-nav="bot-draft"]').count()) throw new Error("Finished shortcut looped")
+      for (const directory of [false, true]) {
+        await page.reload({ timeout: STEP_MS })
+        await page.getByText("payments-api").first().waitFor({ timeout: STEP_MS })
+        if (directory) await click(page, "Bots")
+        await page.getByText("Yuzu", { exact: true }).filter({ visible: true }).first().tap({ timeout: STEP_MS })
+        await workspace.getByText("Yuzu", { exact: true }).first().waitFor({ timeout: STEP_MS })
+        await remaining.waitFor({ timeout: STEP_MS })
+        if (await field.inputValue({ timeout: STEP_MS }) !== draft) throw new Error("Bot list opened the wrong tab")
+      }
     }
     report.push({ scene: scene.name, size, scheme, shot, findings })
   } finally {

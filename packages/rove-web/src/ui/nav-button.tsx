@@ -1,5 +1,5 @@
 import { IconChevronLeft, IconInbox, IconPlus, IconX } from "@tabler/icons-react"
-import type { ReactNode } from "react"
+import type { MouseEventHandler, ReactNode } from "react"
 import { t } from "../i18n/index.ts"
 import { useNarrow } from "../layout.ts"
 import { GLASS_HOVER, PRESS, SQUARE, SQUARE_BAR, glass } from "./glass.ts"
@@ -7,19 +7,21 @@ import { Mark } from "./glyph.tsx"
 import { DIALOG_CLOSE } from "./overlay.ts"
 
 export function GlassButton(props: {
-  size: "nav"
+  size: "nav" | "labeled"
   label: string
-  onClick: () => void
+  onPointerDown?: () => void
+  onClick: MouseEventHandler<HTMLButtonElement>
   kind?: string
   children: ReactNode
 }) {
   return (
     <button
       type="button"
-      className={`pointer-events-auto relative grid flex-none cursor-pointer place-items-center size-11 ${SQUARE} ${glass()} ${GLASS_HOVER} text-ink ${PRESS}`}
+      className={`pointer-events-auto relative grid flex-none cursor-pointer place-items-center ${props.size === "labeled" ? "h-11 max-w-[40%] grid-cols-1 px-2" : "size-11"} ${SQUARE} ${glass()} ${GLASS_HOVER} text-ink ${PRESS}`}
       data-nav={props.kind}
       aria-label={props.label}
       title={props.label}
+      onPointerDown={props.onPointerDown}
       onClick={props.onClick}
     >
       {props.children}
