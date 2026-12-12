@@ -252,6 +252,11 @@ async function run({ size, scheme, scene }: (typeof jobs)[number]): Promise<void
       return
     }
     await page.mouse.move(0, 0)
+    await settle(page)
+    if (await page.getByRole("button", { name: "Copy report" }).count()) {
+      unreached.push(`${id} (crashed)`)
+      return
+    }
     if (scene.name === "bot-file-limit") {
       const field = page.getByRole("textbox", { name: "MEMORY.md", exact: true })
       await field.evaluate((el: HTMLTextAreaElement) => {
@@ -264,11 +269,7 @@ async function run({ size, scheme, scene }: (typeof jobs)[number]): Promise<void
       await select.click({ timeout: STEP_MS })
       const selected = await field.evaluate((el: HTMLTextAreaElement) => el.value.slice(el.selectionStart, el.selectionEnd))
       if (selected !== "蓝莓派") throw new Error("Wrong UTF-8 boundary")
-    }
-    await settle(page)
-    if (await page.getByRole("button", { name: "Copy report" }).count()) {
-      unreached.push(`${id} (crashed)`)
-      return
+      await settle(page)
     }
     const findings = [
       ...(await page.evaluate(measureAlignment, { min: 0.5, max: AUDIT ? 6 : 3, wide: AUDIT ? 40 : 12 })),
