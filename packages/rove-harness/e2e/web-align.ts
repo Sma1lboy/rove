@@ -68,6 +68,7 @@ const SCENES: readonly Scene[] = [
   { name: "routines", steps: ["Routines"] },
   { name: "connectors", steps: ["Connectors"] },
   { name: "issues", steps: ["Issues"], phone: ["Mods", "Issues"] },
+  { name: "routine-prompt", steps: ["Routines", "Friday week review", "Edit prompt"] },
   { name: "mod-menu", steps: ["Dispatch", "Repo default"], phone: ["Mods", "Dispatch", "Repo default"] },
   { name: "mods", steps: ["Mods"] },
   { name: "inbox", steps: ["inbox 3"] },
@@ -251,6 +252,12 @@ async function run({ size, scheme, scene }: (typeof jobs)[number]): Promise<void
       return
     }
     await page.mouse.move(0, 0)
+    if (scene.name === "routine-prompt") {
+      const editor = page.getByRole("dialog", { name: "Edit prompt" })
+      await editor.getByRole("textbox").fill("Summarize the week and flag blockers.", { timeout: STEP_MS })
+      await editor.getByRole("button", { name: "Review prompt" }).click({ timeout: STEP_MS })
+      await page.getByText("Summarize the week and flag blockers.", { exact: true }).waitFor({ timeout: STEP_MS })
+    }
     await settle(page)
     if (await page.getByRole("button", { name: "Copy report" }).count()) {
       unreached.push(`${id} (crashed)`)
