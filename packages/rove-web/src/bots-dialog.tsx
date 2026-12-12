@@ -1,5 +1,6 @@
 import { useState } from "react"
 import { BotAvatar } from "./bot-avatar.tsx"
+import { useNewBotEngine } from "./bot-engine-picker.tsx"
 import { BotLookPicker, FIRST_LOOK } from "./bot-look.tsx"
 import { BOT_WAKE, type BotLook, isBot, loadBotFace, warmBotParts } from "./bots.ts"
 import { DialogActions, DialogShell, useSubmit } from "./dialogs.tsx"
@@ -16,16 +17,20 @@ import { INPUT } from "./ui/text.ts"
 const ROVE_HOME = /[\\/]bots[\\/]rove$/
 
 function NewBotDialog({ model }: { model: AppModel }) {
-  const bots = (useStore(model.tasks)?.tasks ?? []).filter(isBot)
+  const payload = useStore(model.tasks)
+  const bots = (payload?.tasks ?? []).filter(isBot)
+  const hiddenRove = payload?.archived?.some((task) => isBot(task) && ROVE_HOME.test(task.repo))
   const hasRove = bots.some((task) => ROVE_HOME.test(task.repo))
   const [name, setName] = useState("")
   const [first, setFirst] = useState(!hasRove)
+  const { engine, picker } = useNewBotEngine(model)
   const [look, setLook] = useState<BotLook>(FIRST_LOOK)
   const { busy, error, submit } = useSubmit()
   const create = (args: Record<string, unknown>, wake: string) =>
     submit(async () => {
       const { taskId } = await model.client.request<{ taskId: string }>("bots.create", {
         ...args,
+        ...(engine ? { engine } : {}),
         hello: `${BOT_WAKE}${wake}`,
       })
       void loadBotFace(model, taskId)
@@ -48,6 +53,7 @@ function NewBotDialog({ model }: { model: AppModel }) {
             Rove
             <span className={BOT_ROW_SUB}>{t("bots.roveHint")}</span>
           </p>
+          {!hiddenRove && picker}
           <Button variant="link" className="self-center" disabled={busy} onClick={() => setFirst(false)}>
             {t("bots.other")}
           </Button>
@@ -66,6 +72,7 @@ function NewBotDialog({ model }: { model: AppModel }) {
         }}
       >
         <BotAvatar task={{ repo: name.trim() }} className={BOT_AVATAR_NEW} face={{ images: {}, look }} followEyes />
+        {picker}
         <input
           className={`${INPUT} flex-none text-center`}
           aria-label={t("bots.name")}
