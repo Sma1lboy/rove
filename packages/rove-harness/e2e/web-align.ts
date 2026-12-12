@@ -69,7 +69,8 @@ const SCENES: readonly Scene[] = [
   { name: "issues", steps: ["Issues"], phone: ["Mods", "Issues"] },
   { name: "mods", steps: ["Mods"] },
   { name: "inbox", steps: ["inbox 3"] },
-  { name: "add-bot", steps: ["Add bot"], phone: ["New session"] },
+  { name: "bots", steps: ["Bots"] },
+  { name: "add-bot", steps: ["Add bot"] },
   { name: "group-sort", steps: ["Group and sort"] },
   { name: "computers", steps: ["Switch computer or pair another"] },
   ...["General", "Appearance", "Notifications", "Keybindings", "Voice", "About"].map(
