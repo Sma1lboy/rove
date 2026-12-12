@@ -1,7 +1,9 @@
 import { EYE_GAZE_CONFIG, type EyeGazeSpec, type EyePairGaze } from "./bot-eye-gaze.ts"
 import type { BotAction } from "./bots.ts"
 import {
+  BOT_FACE_BLINK,
   BOT_FACE_EYE_TRACK,
+  BOT_FACE_FOCUS,
   BOT_FACE_HANDS,
   BOT_FACE_MARK,
   BOT_FACE_SPARK,
@@ -72,14 +74,9 @@ export function BuiltinEyeOverlay(props: { index: 0 | 1; gaze: EyePairGaze }) {
               style={{ transform: `translate(${offset.x}px, ${offset.y}px)` }}
               data-tp-part={i === 0 ? "bot-eye-left" : "bot-eye-right"}
             >
-              <ellipse
-                cx={e.cx}
-                cy={e.cy}
-                rx={e.rx}
-                ry={e.ry}
-                transform={`rotate(${e.a} ${e.cx} ${e.cy})`}
-                fill={spec.fill}
-              />
+              <g transform={`rotate(${e.a} ${e.cx} ${e.cy})`}>
+                <ellipse className={BOT_FACE_BLINK} cx={e.cx} cy={e.cy} rx={e.rx} ry={e.ry} fill={spec.fill} />
+              </g>
             </g>
           )
         })}
@@ -141,21 +138,25 @@ export function BuiltFaceEyes(props: { action: BotAction; gaze: EyePairGaze }) {
       <g data-tp-part="bot-eyes">
         {BUILT_EYES.map((e, i) => {
           const offset = gaze[i as 0 | 1]
+          const x = action === "working" ? offset.x * 0.4 : offset.x
+          const y = action === "working" ? 3 + offset.y * 0.4 : offset.y
           return (
             <g
               key={e.cx}
               className={BOT_FACE_EYE_TRACK}
-              style={{ transform: `translate(${offset.x}px, ${offset.y}px)` }}
+              style={{ transform: `translate(${x}px, ${y}px)` }}
               data-tp-part={i === 0 ? "bot-eye-left" : "bot-eye-right"}
             >
-              <ellipse
-                cx={e.cx}
-                cy={e.cy}
-                rx={e.rx}
-                ry={e.ry}
-                transform={`rotate(${e.a} ${e.cx} ${e.cy})`}
-                fill="#3b3735"
-              />
+              <g transform={`rotate(${e.a} ${e.cx} ${e.cy})`}>
+                <ellipse
+                  className={action === "working" ? BOT_FACE_FOCUS : BOT_FACE_BLINK}
+                  cx={e.cx}
+                  cy={e.cy}
+                  rx={e.rx}
+                  ry={e.ry}
+                  fill="#3b3735"
+                />
+              </g>
             </g>
           )
         })}
@@ -175,7 +176,7 @@ const LAPTOP_BACK_TO_VIEWER = {
   glow: { cx: 98, cy: 151, rx: 40, ry: 7, fill: "#98deff", opacity: 0.4 },
 } as const
 
-export function BuiltFaceWorking() {
+export function BuiltFaceWorking({ ticks }: { ticks: boolean }) {
   const { glow } = LAPTOP_BACK_TO_VIEWER
   return (
     <svg className={BOT_FACE_HANDS} viewBox="0 0 192 192" aria-hidden="true" data-tp-part="bot-working">
@@ -208,22 +209,26 @@ export function BuiltFaceWorking() {
           strokeLinejoin="round"
         />
       </g>
-      <g className={botFaceTick(false)}>
-        <path
-          d="M 27 160 L 20 155 M 26 168 L 18 168"
-          stroke={LAPTOP_BACK_TO_VIEWER.ink}
-          strokeWidth={2.5}
-          strokeLinecap="round"
-        />
-      </g>
-      <g className={botFaceTick(true)}>
-        <path
-          d="M 169 160 L 176 155 M 170 168 L 178 168"
-          stroke={LAPTOP_BACK_TO_VIEWER.ink}
-          strokeWidth={2.5}
-          strokeLinecap="round"
-        />
-      </g>
+      {ticks && (
+        <>
+          <g className={botFaceTick(false)}>
+            <path
+              d="M 27 160 L 20 155 M 26 168 L 18 168"
+              stroke={LAPTOP_BACK_TO_VIEWER.ink}
+              strokeWidth={2.5}
+              strokeLinecap="round"
+            />
+          </g>
+          <g className={botFaceTick(true)}>
+            <path
+              d="M 169 160 L 176 155 M 170 168 L 178 168"
+              stroke={LAPTOP_BACK_TO_VIEWER.ink}
+              strokeWidth={2.5}
+              strokeLinecap="round"
+            />
+          </g>
+        </>
+      )}
     </svg>
   )
 }
@@ -264,7 +269,7 @@ export function BuiltFaceWaiting() {
   )
 }
 
-export function BuiltFaceDone() {
+export function BuiltFaceDone({ thumb }: { thumb: boolean }) {
   return (
     <svg className={BOT_FACE_HANDS} viewBox="0 0 192 192" aria-hidden="true" data-tp-part="bot-done">
       <g className={BOT_FACE_MARK}>
@@ -310,21 +315,23 @@ export function BuiltFaceDone() {
           strokeLinejoin="round"
         />
       </g>
-      <g className={BOT_FACE_THUMB}>
-        <path
-          d="M 35 156 L 35 144 Q 35 137 41 137 Q 46 137 46 144 L 46 155 L 54 155 Q 59 155 59 160 L 59 175 Q 59 182 51 182 L 35 182 Q 28 182 28 174 L 28 163 Q 28 156 35 156 Z"
-          fill="#fbede0"
-          stroke="#4e3f3b"
-          strokeWidth={3}
-          strokeLinejoin="round"
-        />
-        <path
-          d="M 46 163 L 57 163 M 46 170 L 57 170 M 46 176 L 56 176"
-          stroke="#4e3f3b"
-          strokeWidth={2.2}
-          strokeLinecap="round"
-        />
-      </g>
+      {thumb && (
+        <g className={BOT_FACE_THUMB}>
+          <path
+            d="M 35 156 L 35 144 Q 35 137 41 137 Q 46 137 46 144 L 46 155 L 54 155 Q 59 155 59 160 L 59 175 Q 59 182 51 182 L 35 182 Q 28 182 28 174 L 28 163 Q 28 156 35 156 Z"
+            fill="#fbede0"
+            stroke="#4e3f3b"
+            strokeWidth={3}
+            strokeLinejoin="round"
+          />
+          <path
+            d="M 46 163 L 57 163 M 46 170 L 57 170 M 46 176 L 56 176"
+            stroke="#4e3f3b"
+            strokeWidth={2.2}
+            strokeLinecap="round"
+          />
+        </g>
+      )}
     </svg>
   )
 }

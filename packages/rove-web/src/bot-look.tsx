@@ -76,6 +76,7 @@ export function BotLookPicker(props: { look: BotLook | null; onChange: (look: Bo
           <h4 className={BOT_HEAD}>{t("bots.hair")}</h4>
           <div className={BOT_LOOK_GRID}>
             {part("none", !look.hair, { ...look, hair: undefined }, {})}
+            {part("helmet", look.hair === "helmet", { ...look, hair: "helmet" }, { hair: "helmet", color: look.color })}
             {HAIRS.map((hair) => part(hair, look.hair === hair, { ...look, hair }, { hair, color: look.color }))}
           </div>
           <h4 className={BOT_HEAD}>{t("bots.hairColor")}</h4>

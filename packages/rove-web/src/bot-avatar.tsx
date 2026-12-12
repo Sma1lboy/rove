@@ -10,13 +10,22 @@ import {
   BuiltFaceWorking,
   BuiltinEyeOverlay,
 } from "./bot-avatar-art.tsx"
-import { useEyeGaze } from "./bot-eye-gaze.ts"
-import { type BotAction, type BotFace, botAvatar, botBuiltinIndex, botFaces, botPart, isRoveBot } from "./bots.ts"
+import { type EyePairGaze, useEyeGaze } from "./bot-eye-gaze.ts"
+import { BotHelmet, BotMittens } from "./bot-helmet.tsx"
+import {
+  type BotAction,
+  type BotFace,
+  type BotLook,
+  botAvatar,
+  botBuiltinIndex,
+  botFaces,
+  botPart,
+  isRoveBot,
+} from "./bots.ts"
 import { t } from "./i18n/index.ts"
 import { useSelector } from "./store.ts"
 import { reducedMotion } from "./ui.ts"
 import {
-  BOT_FACE,
   BOT_FACE_BADGE,
   BOT_FACE_BODY,
   BOT_FACE_HAIR,
@@ -27,6 +36,7 @@ import {
   BOT_PAT,
   BOT_PAT_BODY,
   BOT_PAT_HEART,
+  botFace,
   botFaceBadge,
   botFaceMotion,
 } from "./ui/bot.ts"
@@ -72,6 +82,7 @@ export function BotAvatar(props: {
   const look = face?.look
   const builtin = !own && !unknown && !one && !look
   const built = !own && !unknown && !one && Boolean(look)
+  const helmet = built && look?.hair === "helmet"
   const trackBuiltin = followEyes && builtin && action === "idle" && !reducedMotion()
   const trackBuilt = followEyes && built && (action === "idle" || action === "working")
   const builtinIndex = botBuiltinIndex(task)
@@ -81,41 +92,31 @@ export function BotAvatar(props: {
   )
   if (own) return <img className={className} src={own} alt="" />
   if (unknown) return <span className={`${BOT_FACE_UNKNOWN} ${className}`} />
-  if (builtin) {
-    const src = botAvatar(task, action)
-    if (!trackBuiltin) return <img className={className} src={src} alt="" />
-    return (
-      <span ref={hostRef} className={`${BOT_FACE} ${className}`} aria-hidden="true">
-        <img className={BOT_FACE_LAYER} src={src} alt="" />
-        <BuiltinEyeOverlay index={builtinIndex} gaze={gaze} />
-      </span>
-    )
-  }
-  const Badge = action === "idle" || built ? null : BADGE[action]
-  const bodyAction = built && action === "working" ? "idle" : action
+  const still = action === "working" ? "workingStill" : action
+  if (builtin && !followEyes) return <img className={className} src={botAvatar(task, still)} alt="" />
+  const Badge = action !== "idle" && one ? BADGE[action] : null
+  const motion = followEyes && !(builtin && action === "working") ? botFaceMotion(action) : ""
   return (
-    <span ref={hostRef} className={`${BOT_FACE} ${className}`} aria-hidden="true">
-      <span className={`${BOT_FACE_BODY} ${botFaceMotion(bodyAction)}`}>
-        {one ? (
+    <span ref={hostRef} className={`${botFace(followEyes)} ${className}`} aria-hidden="true">
+      <span className={`${BOT_FACE_BODY} ${motion}`}>
+        {builtin ? (
+          <>
+            <picture>
+              {action === "working" && (
+                <source media="(prefers-reduced-motion: no-preference)" srcSet={botAvatar(task, "working")} />
+              )}
+              <img className={BOT_FACE_LAYER} src={botAvatar(task, still)} alt="" />
+            </picture>
+            {trackBuiltin && <BuiltinEyeOverlay index={builtinIndex} gaze={gaze} />}
+          </>
+        ) : one ? (
           <img className={BOT_FACE_LAYER} src={one} alt="" />
         ) : (
           <>
-            <img className={BOT_FACE_LAYER} src={botPart(look?.hair ? "base-under" : "base")} alt="" />
-            <BuiltFaceEyes action={action} gaze={gaze} />
-            {look?.hair && (
-              <span className={BOT_FACE_HAIR}>
-                <span
-                  className={BOT_FACE_LAYER}
-                  style={{
-                    backgroundColor: look.color ?? "#5a3a30",
-                    maskImage: `url(${botPart(`hair-${look.hair}`)})`,
-                    maskSize: "contain",
-                    WebkitMaskImage: `url(${botPart(`hair-${look.hair}`)})`,
-                    WebkitMaskSize: "contain",
-                  }}
-                />
-                <img className={BOT_FACE_SHADE} src={botPart(`hair-${look.hair}`)} alt="" />
-              </span>
+            {helmet ? (
+              <BotHelmet action={action} gaze={gaze} color={look.color} />
+            ) : (
+              <HumanFace look={look} action={action} gaze={gaze} />
             )}
             {look?.acc?.map((acc) => (
               <img key={acc} className={BOT_FACE_LAYER} src={botPart(`acc-${acc}`)} alt="" />
@@ -123,14 +124,39 @@ export function BotAvatar(props: {
           </>
         )}
       </span>
-      {built && action === "working" && <BuiltFaceWorking />}
+      {helmet && <BotMittens action={action} />}
+      {built && action === "working" && <BuiltFaceWorking ticks={!helmet} />}
       {built && action === "waiting" && <BuiltFaceWaiting />}
-      {built && action === "done" && <BuiltFaceDone />}
+      {built && action === "done" && <BuiltFaceDone thumb={!helmet} />}
       {Badge && (
         <span className={`${BOT_FACE_BADGE} ${botFaceBadge(action)}`}>
           <Badge className={BOT_FACE_ICON} stroke={3} />
         </span>
       )}
     </span>
+  )
+}
+
+function HumanFace({ look, action, gaze }: { look?: BotLook; action: BotAction; gaze: EyePairGaze }) {
+  return (
+    <>
+      <img className={BOT_FACE_LAYER} src={botPart(look?.hair ? "base-under" : "base")} alt="" />
+      <BuiltFaceEyes action={action} gaze={gaze} />
+      {look?.hair && (
+        <span className={BOT_FACE_HAIR}>
+          <span
+            className={BOT_FACE_LAYER}
+            style={{
+              backgroundColor: look.color ?? "#5a3a30",
+              maskImage: `url(${botPart(`hair-${look.hair}`)})`,
+              maskSize: "contain",
+              WebkitMaskImage: `url(${botPart(`hair-${look.hair}`)})`,
+              WebkitMaskSize: "contain",
+            }}
+          />
+          <img className={BOT_FACE_SHADE} src={botPart(`hair-${look.hair}`)} alt="" />
+        </span>
+      )}
+    </>
   )
 }
