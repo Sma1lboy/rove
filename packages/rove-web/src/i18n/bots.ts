@@ -1,5 +1,20 @@
 export const en = {
   bots: {
+    facts: "Manage facts",
+    factEmpty: "No unique, single-line facts found. Edit the full file to change this memory.",
+    factHint:
+      "Select a fact to correct it or use the trash icon to preview removal. Edit the full file for duplicates or complex Markdown.",
+    factNew: "Corrected fact on one line",
+    factInvalid: "Enter a different, unique line of plain text.",
+    factSave: "Confirm correction",
+    factForgetAction: "Forget this fact",
+    factForgetWhich: "Forget “{fact}”",
+    factForget: "Confirm removal",
+    factRemove: "Remove only this fact from MEMORY.md. Chat history stays intact.",
+    factWhole: "Edit full file",
+    factConflict: "Memory changed. Nothing was saved. Select again from the latest facts.",
+    factChanged: "Fact corrected",
+    factForgotten: "Removed from MEMORY.md",
     group: "Bots",
     panel: "Bot",
     working: "Working",
@@ -141,6 +156,20 @@ export const en = {
 
 export const zh: typeof en = {
   bots: {
+    facts: "逐条管理",
+    factEmpty: "没有可单独修改的单行记忆，请编辑全文。",
+    factHint: "点击一条记忆来纠正，或点垃圾桶预览删除。重复和复杂内容请编辑全文。",
+    factNew: "改为一条单行事实",
+    factInvalid: "请填写一条不同且不重复的纯文本事实。",
+    factSave: "确认纠正",
+    factForgetAction: "忘记这条记忆",
+    factForgetWhich: "忘记「{fact}」",
+    factForget: "确认忘记",
+    factRemove: "只从 MEMORY.md 移除这一条，聊天记录会保留。",
+    factWhole: "编辑全文",
+    factConflict: "记忆已更新，未写入。请从最新内容中重新选择。",
+    factChanged: "已纠正这条记忆",
+    factForgotten: "已从 MEMORY.md 移除",
     group: "Bot",
     panel: "Bot",
     working: "正在处理",
