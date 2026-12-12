@@ -6,6 +6,7 @@ import { composing } from "./ime.ts"
 import type { AppModel } from "./model.ts"
 import { deliver } from "./outbox.tsx"
 import { toast } from "./ui.ts"
+import { DraftSearch } from "./ui/bot-search.tsx"
 import {
   BOT_EMPTY,
   BOT_FILE,
@@ -90,7 +91,7 @@ export function BotFile(props: { model: AppModel; taskId: string; name: string; 
     })
   return (
     <div className={BOT_FILE} data-tp-part="bot-file">
-      <div className={BOT_FILE_TOP}>
+      <div className={editing ? `${BOT_FILE_TOP} flex-wrap` : BOT_FILE_TOP}>
         <span className={BOT_FILE_NAME}>{name}</span>
         {draft === null && ask === null && (
           <span className="flex items-center gap-1">
@@ -113,6 +114,7 @@ export function BotFile(props: { model: AppModel; taskId: string; name: string; 
             </Button>
           </span>
         )}
+        {draft !== null && <DraftSearch draft={draft} field={field} name={name} />}
       </div>
       {ask !== null ? (
         <>
