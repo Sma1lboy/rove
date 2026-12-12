@@ -2,6 +2,7 @@ import { IconCpu } from "@tabler/icons-react"
 import { useEffect, useState } from "react"
 import type { TabRow, TaskRow } from "rove-bridge/protocol"
 import { BotAvatar, BotPat } from "./bot-avatar.tsx"
+import { connectorBotName } from "./bot-directory.ts"
 import { BotFile } from "./bot-file.tsx"
 import { useBotRuntime } from "./bot-model.ts"
 import { BotWorkerRow, BotWorkingSection } from "./bot-working.tsx"
@@ -124,7 +125,7 @@ export function BotPanel({ model, task }: { model: AppModel; task: TaskRow }) {
   const [tick, reload] = useReload(ROUTINES_POLL_MS)
   const routines = useRead<RoutinesReply>(model, "bots.routines", { taskId: task.id }, tick)
   const chat = useRead<{
-    connectors: { id: string; connected: boolean; account?: string; botTaskId?: string }[]
+    connectors: { id: string; connected: boolean; account?: string; botTaskId?: string; botName?: string }[]
   }>(model, "connectors.chat", {})
   const [moved, setMoved] = useState<Record<string, string | null>>({})
   const hub = useRead<{ status: { account: string | null } | null }>(model, "github.status", {})
@@ -191,7 +192,10 @@ export function BotPanel({ model, task }: { model: AppModel; task: TaskRow }) {
       : live?.text
         ? t("bots.writing")
         : (now ?? t("bots.reading"))
-  const titleOf = (id: string): string => taskTitle(id) ?? ""
+  const titleOf = (id: string): string => {
+    const binding = chat?.connectors.find((row) => row.botTaskId === id)
+    return connectorBotName(payload, id, binding?.botName)
+  }
   const owned = (conn: Conn): boolean => conn.id !== "github"
   const isOn = (conn: Conn): boolean => (owned(conn) ? conn.agent === task.id : !off.includes(conn.id))
   const route = (conn: Conn, here: boolean): void => {
