@@ -63,7 +63,6 @@ export async function resolveAddParent(
   const { tasks } = await daemon.request<{ tasks: SerializedTask[] }>("task.list", {}).catch(() => ({ tasks: [] }))
   const caller = tasks.find((task) => task.id === resolvePtyOwner(tasks, self.taskId, self.tabId))
   if (!caller) return requireOrNull(flags)
-  // An archived tree hides whatever nests under it: implicit nesting falls back to top level.
   if ([caller, tasks.find((task) => task.id === lineageRootId(tasks, caller.id))].some((t) => t?.archived)) {
     return requireOrNull(flags)
   }
@@ -85,14 +84,16 @@ function requireOrNull(flags: ParentFlags): null {
 
 async function getLivePlace(daemon: DaemonRpc, taskId: string): Promise<SerializedTask> {
   const parent = await getParent(daemon, taskId)
-  // Children are stored under the top-level ancestor, so one hop reaches the root.
   const root = parent.parentTaskId ? await getParent(daemon, parent.parentTaskId) : parent
   const archived = [parent, root].find((t) => t.archived)
   if (archived) {
     throw new ApiError(
       `"${archived.title}" (${archived.id}) is archived, so its subtree is hidden — unarchive it or omit --parent`,
       "PARENT_ARCHIVED",
-      { hint: `rove api unarchive --task-id ${archived.id}`, nextCommandArgs: ["api", "unarchive", "--task-id", archived.id] },
+      {
+        hint: `rove api unarchive --task-id ${archived.id}`,
+        nextCommandArgs: ["api", "unarchive", "--task-id", archived.id],
+      },
     )
   }
   return parent
