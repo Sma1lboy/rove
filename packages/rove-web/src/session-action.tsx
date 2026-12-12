@@ -73,7 +73,7 @@ export function SessionAction({
             {source}
           </span>
           <IconArrowRight className="size-3.5 shrink-0 text-subtle" aria-hidden="true" />
-          <span className="max-w-[56%] shrink-0 truncate font-medium text-ink" title={target}>
+          <span className="max-w-1/2 shrink-0 truncate font-medium text-ink" title={target}>
             {target}
           </span>
         </div>
