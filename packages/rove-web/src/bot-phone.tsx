@@ -44,7 +44,7 @@ function hasDraft(place: Selection) {
 function NextBotReply({ model }: { model: AppModel }) {
   useLocale()
   const pressed = useRef<string | null>(null)
-  const [interrupted, setInterrupted] = useState<Selection[]>([])
+  const [interrupted, setInterrupted] = useState<Selection[]>(() => model.visits.get().filter(hasDraft))
   useEffect(() => {
     if (!interrupted.length) return
     return subscribeDrafts(() => {
@@ -53,7 +53,7 @@ function NextBotReply({ model }: { model: AppModel }) {
   }, [interrupted.length])
   const current = useStore(model.selection)
   const { next, count } = botChatShortcut(useStore(model.tasks), useStore(model.tabs), current, interrupted)
-  if (!next) return null
+  if (!model.hasLiveTasks() || !next) return null
   const { bot, tabId } = next
   const target = `${count ? "unread" : "draft"}:${bot.id}::${tabId}`
   return (
