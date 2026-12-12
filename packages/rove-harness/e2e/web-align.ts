@@ -72,6 +72,7 @@ const SCENES: readonly Scene[] = [
   { name: "kanban", steps: ["Kanban"], phone: ["Mods", "Kanban"] },
   { name: "routines", steps: ["Routines"] },
   { name: "bot-routine-open", steps: ["Alfred", "Bot", "Morning brief: PRs, CI, inbox"] },
+  { name: "bot-new-routine", steps: ["Alfred", "Bot", "New routine"] },
   { name: "connectors", steps: ["Connectors"] },
   { name: "routine-no-runs", steps: ["Routines", "Morning brief: PRs, CI, inbox"] },
   { name: "issues", steps: ["Issues"], phone: ["Mods", "Issues"] },
@@ -211,6 +212,12 @@ async function run({ size, scheme, scene }: (typeof jobs)[number]): Promise<void
         await page.getByText("payments-api", { exact: true }).first().click({ button: "right", timeout: STEP_MS })
       }
       for (const step of steps) await click(page, step)
+      if (scene.name === "bot-new-routine") {
+        const composer = page.getByRole("dialog", { name: "New routine" })
+        await composer.getByText("Alfred", { exact: true }).waitFor({ timeout: STEP_MS })
+        await composer.getByRole("button", { name: "Cancel" }).click({ trial: true, timeout: STEP_MS })
+        if ((await composer.locator("input").nth(1).inputValue({ timeout: STEP_MS })) !== "tab-1") throw new Error("Expected Alfred's engine tab")
+      }
       if (scene.name === "bot-routine-open") {
         const name = "Morning brief: PRs, CI, inbox"
         if (size <= 390) await page.locator("[data-routine-sheet]").waitFor({ timeout: STEP_MS })

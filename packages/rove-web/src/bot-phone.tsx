@@ -7,6 +7,7 @@ import { nextBotReply } from "./bot-replies.ts"
 import { t } from "./i18n/index.ts"
 import type { AppModel } from "./model.ts"
 import { useStore } from "./store.ts"
+import { dialog } from "./ui.ts"
 import { BOT_AVATAR_ROW, BOT_SHEET } from "./ui/bot.ts"
 import { CountBadge, GlassButton } from "./ui/nav-button.tsx"
 import { Sheet } from "./ui/sheet.tsx"
@@ -14,13 +15,14 @@ import { NARROW_VIEW_ICON } from "./ui/shell.ts"
 
 export function PhoneBotButton({ model, task }: { model: AppModel; task: TaskRow }) {
   const [open, setOpen] = useState(false)
+  const dialogOpen = useStore(dialog) !== null
   return (
     <>
       <NextBotReply model={model} />
       <GlassButton size="nav" kind="bot" label={t("bots.panel")} onClick={() => setOpen(true)}>
         <IconMoodSmile className={NARROW_VIEW_ICON} aria-hidden="true" />
       </GlassButton>
-      {open && (
+      {open && !dialogOpen && (
         <Sheet label={t("bots.panel")} onClose={() => setOpen(false)}>
           {() => (
             <div className={BOT_SHEET}>
