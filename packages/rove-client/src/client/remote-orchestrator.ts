@@ -319,6 +319,7 @@ export class RemoteOrchestrator {
   readonly spawnChildTask = this.bind(writes.spawnChildTaskOp)
   readonly dismissAttention = this.bind(writes.dismissAttentionOp)
   readonly dismissRoutineAttention = this.bind(writes.dismissRoutineAttentionOp)
+  readonly updateAttention = this.bind(writes.updateAttentionOp)
   readonly markAttentionRead = this.bind(writes.markAttentionReadOp)
   readonly answerGate = this.bind(writes.answerGateOp)
   readonly withdrawGate = this.bind(writes.withdrawGateOp)

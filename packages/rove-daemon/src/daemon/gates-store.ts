@@ -159,9 +159,17 @@ export class GatesStore {
         tabId: g.tabId,
         state: "decision_needed",
         detail: { gate: detail },
-        unread: true,
+        unread: !g.inboxRead,
         at: Date.parse(g.createdAt),
       }
+    })
+  }
+
+  async markInboxRead(id: string, at: number): Promise<boolean> {
+    return this.mutate((gates) => {
+      const gate = gates.find((g) => g.id === id)
+      if (!gate || gate.inboxRead || isClosed(gate) || Date.parse(gate.createdAt) !== at) return { result: false }
+      return { gates: gates.map((g) => (g === gate ? { ...g, inboxRead: true } : g)), result: true }
     })
   }
 

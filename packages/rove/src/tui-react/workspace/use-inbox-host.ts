@@ -17,7 +17,7 @@ import {
   partitionAttentionInboxAvailability,
   visitResolvedEpisodes,
 } from "./attention-inbox-core"
-import { dismissEpisode, requestInboxItemOpen } from "./inbox-open-action"
+import { requestInboxItemOpen, updateEpisode } from "./inbox-open-action"
 import { notifyInboxRpcFailure } from "./inbox-rpc-errors"
 import { writeInboxVisit } from "./inbox-visits"
 import { activeTabIdFor, requestTabActivation, tabsRevision, taskTabExists } from "./terminal-tabs-shared"
@@ -44,48 +44,18 @@ export function useInboxHost(args: {
 }) {
   const { orchestrator: orch } = args
   const tabsRev = useAccessor(tabsRevision)
-  const { availableItems, unavailableItems } = useMemo(() => {
+  const { availableItems } = useMemo(() => {
     void tabsRev
     return partitionAttentionInboxAvailability(args.items, args.tasks, (taskId, tabId) =>
       taskTabExists(args.kv, taskId, tabId),
     )
   }, [args.items, args.tasks, args.kv, tabsRev])
-  const viewingResolved = args.selectedId
-    ? new Set(
-        visitResolvedEpisodes(availableItems, {
-          taskId: args.selectedId,
-          tabId: activeTabIdFor(args.selectedId),
-        }).map(episodeKey),
-      )
-    : null
-  const visibleItems =
-    viewingResolved && viewingResolved.size > 0
-      ? availableItems.filter((item) => !viewingResolved.has(episodeKey(item)))
-      : availableItems
-  const counts = attentionInboxCounts(visibleItems)
+  const counts = attentionInboxCounts(availableItems)
   const notifyErrorRef = useLatest(args.notifyError)
-  const unavailableItemsRef = useLatest(unavailableItems)
-  const unavailableSignature = episodeSignature(unavailableItems)
-  const attemptedUnavailable = useRef(new Set<string>())
-
-  useEffect(() => {
-    const currentItems = unavailableItemsRef.current
-    if (episodeSignature(currentItems) !== unavailableSignature) return
-    const currentKeys = new Set(currentItems.map(episodeKey))
-    for (const attempted of attemptedUnavailable.current) {
-      if (!currentKeys.has(attempted)) attemptedUnavailable.current.delete(attempted)
-    }
-    for (const item of currentItems) {
-      const key = episodeKey(item)
-      if (attemptedUnavailable.current.has(key)) continue
-      attemptedUnavailable.current.add(key)
-      notifyInboxRpcFailure(dismissEpisode(item, orch), "dismiss", notifyErrorRef.current)
-    }
-  }, [unavailableSignature, orch])
 
   function openItem(item: AttentionInboxItem, knownAvailable?: boolean): void {
     if (isRoutineInboxState(item.state)) {
-      notifyInboxRpcFailure(dismissEpisode(item, orch), "dismiss", args.notifyError)
+      notifyInboxRpcFailure(updateEpisode(item, orch, "read"), "mark read", args.notifyError)
       if (args.dialog.stack.length > 0) args.dialog.clear({ refocus: false })
       args.openAutomations()
       return
@@ -93,6 +63,7 @@ export function useInboxHost(args: {
 
     const gate = item.state === "decision_needed" ? item.detail?.gate : undefined
     if (gate && !gate.undelivered && item.taskId !== null) {
+      notifyInboxRpcFailure(updateEpisode(item, orch, "read"), "mark read", args.notifyError)
       const taskTitle = orch.getTask(item.taskId)?.title ?? item.taskId
       void GateDecisionDialog.show(args.dialog, { gate, taskTitle }).then((answer) => {
         if (!answer) return
@@ -124,15 +95,7 @@ export function useInboxHost(args: {
   }
 
   function closeItem(item: AttentionInboxItem): void {
-    const gate = item.state === "decision_needed" ? item.detail?.gate : undefined
-    if (!gate) {
-      notifyInboxRpcFailure(dismissEpisode(item, orch, true), "dismiss", args.notifyError)
-      return
-    }
-    if (!gate.undelivered) return
-    orch
-      .withdrawGate(gate.id)
-      .catch((err) => args.notifyError(t("gates.toast.withdrawFailed", { error: userFacingErrorMessage(err) })))
+    notifyInboxRpcFailure(updateEpisode(item, orch, "handle"), "dismiss", args.notifyError)
   }
 
   function show(): void {
@@ -142,6 +105,12 @@ export function useInboxHost(args: {
       onOpen: openItem,
       onOpenTask: openTask,
       onDelete: closeItem,
+      onLater: (item) =>
+        notifyInboxRpcFailure(
+          updateEpisode(item, orch, item.later ? "restore" : "later"),
+          "mark read",
+          args.notifyError,
+        ),
     })
   }
 
@@ -159,7 +128,7 @@ export function useInboxHost(args: {
         const key = episodeKey(item)
         if (attemptedResolved.current.has(key)) continue
         attemptedResolved.current.add(key)
-        notifyInboxRpcFailure(dismissEpisode(item, orch), "dismiss", notifyErrorRef.current)
+        notifyInboxRpcFailure(updateEpisode(item, orch, "read"), "mark read", notifyErrorRef.current)
       }
     },
     [orch],
@@ -180,5 +149,5 @@ export function useInboxHost(args: {
     resolveEpisodes(currentItems, { taskId: selectedId, tabId: activeTab })
   }, [availableSignature, resolveEpisodes])
 
-  return { availableItems: visibleItems, counts, openItem, openTask, show, resolveVisited }
+  return { availableItems, counts, openItem, openTask, show, resolveVisited }
 }

@@ -6,6 +6,7 @@ import { openNewBot } from "./bots-dialog.tsx"
 import { botNeedsCount, isBot, loadBotFace, watchNewBots } from "./bots.ts"
 import { useEngineIcons } from "./engine-icons.ts"
 import { t, useLocale } from "./i18n/index.ts"
+import { availableAttention } from "./inbox.ts"
 import { LaunchRows, useLaunches } from "./launches.tsx"
 import { enterWorkspace } from "./layout.ts"
 import { InboxDialog, openSettings as openSettingsPage } from "./lazy-views.tsx"
@@ -101,7 +102,7 @@ export const RailView = memo(function RailView({ model, narrow }: { model: AppMo
   const tasks = statusFilter.filter
     ? allTasks.filter((task) => inStatusBucket(task, statusFilter.filter ?? ""))
     : allTasks
-  const unread = payload?.attention.filter((row) => row.unread).length ?? 0
+  const unread = availableAttention(payload, tabs).filter((row) => !row.later).length
   const selectedId = selection.taskId
   const launching = useStore(launchFocus)
   const launches = useLaunches(model)

@@ -43,6 +43,28 @@ export const ATTENTION_HANDLERS: readonly DaemonRequestHandler[] = [
     },
   },
   {
+    name: "attention.update",
+    async handle(payload, ctx) {
+      const action = requireString(payload, "action")
+      const at = requireNumber(payload, "at")
+      const gateId = optionalString(payload, "gateId")
+      if (gateId) return { updated: action === "read" && (await ctx.gates.markInboxRead(gateId, at)) }
+      if (action !== "read" && action !== "later" && action !== "restore" && action !== "handle")
+        throw new Error("invalid inbox action")
+      const item = await ctx.inbox.update(requireString(payload, "key"), at, action)
+      if (item && action === "handle") {
+        if (item.detail?.delivery) await ctx.deliveries.dismiss(item.detail.delivery.id)
+        if (item.taskId)
+          ctx.mods?.handleUiReport({
+            kind: "attention.handled",
+            taskId: item.taskId,
+            detail: { how: "dismissed", ...(item.tabId ? { tabId: item.tabId } : {}) },
+          })
+      }
+      return { updated: !!item }
+    },
+  },
+  {
     name: "attention.read",
     async handle(payload, ctx) {
       const taskId = requireString(payload, "taskId")

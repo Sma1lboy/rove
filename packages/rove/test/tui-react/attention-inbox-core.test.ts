@@ -47,8 +47,9 @@ describe("inbox rows", () => {
       ],
     )
     expect(rows.map((row) => row.id)).toEqual([
-      "header:attention",
+      "header:exceptions",
       `a:${attentionInboxKey(older)}`,
+      "header:review",
       `a:${attentionInboxKey(newer)}`,
       "header:recent",
       "r:c",
@@ -251,10 +252,10 @@ describe("attention inbox availability", () => {
 })
 
 describe("windowInboxRows", () => {
-  const header = (section: "attention" | "recent"): InboxRow => ({ kind: "header", id: `header:${section}`, section })
+  const header = (section: "exceptions" | "recent"): InboxRow => ({ kind: "header", id: `header:${section}`, section })
   const card = (id: string): InboxRow => ({ kind: "attention", id, item: item(id, null, "error", 1) })
 
-  const queue = [header("attention"), card("a"), card("b"), card("c"), card("d"), header("recent"), card("e")]
+  const queue = [header("exceptions"), card("a"), card("b"), card("c"), card("d"), header("recent"), card("e")]
 
   test("everything fits: no clipping, headers included", () => {
     const { visible, hiddenAbove, hiddenBelow } = windowInboxRows(queue, 1, 5)
@@ -265,7 +266,7 @@ describe("windowInboxRows", () => {
 
   test("clips below and reports the hidden card count", () => {
     const { visible, hiddenAbove, hiddenBelow } = windowInboxRows(queue, 1, 3)
-    expect(visible.map((row) => row.id)).toEqual(["header:attention", "a", "b", "c"])
+    expect(visible.map((row) => row.id)).toEqual(["header:exceptions", "a", "b", "c"])
     expect(hiddenAbove).toBe(0)
     expect(hiddenBelow).toBe(2)
   })

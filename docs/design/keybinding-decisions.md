@@ -8,6 +8,12 @@ reasoning is recorded so the next agent has the context.
 The user-facing vocabulary lives in [`../KEYBINDINGS.md`](../KEYBINDINGS.md).
 `F1` renders the live keymap and is authoritative over both.
 
+## PROPOSED — Inbox `s` moves an item to Later or restores it
+
+**2026-12-11 — owner sign-off pending.** In the Web and TUI Inbox only, `s`
+sets the item aside. The same key restores it. This leaves `d` for handling
+one item and `D` for handling active items. Both skip gates and `D` skips Later.
+
 ## PROPOSED: `p` on an engine row opens its profiles
 
 **2026-12-06 — PROPOSED, awaits owner sign-off.** In the terminal UI, Settings → Engines, `p` on an engine row opens that engine's profile list (only for engines with a config directory to isolate: Claude Code, Codex). Inside the list, `enter` on the last row adds a profile and `x` removes the one under the cursor, the same letter that resets or removes an engine one level up. `p` was unbound in Settings; `r`, `x`, `d`, `space` and `enter` on the row keep their meaning. The account list opened from the sidebar quota slot has no key yet: it opens by click only.

@@ -1,5 +1,13 @@
 import { describe, expect, test } from "bun:test"
-import { PEEK_LINES, inboxBadge, nextPeekTail, tailOf } from "../src/inbox.ts"
+import {
+  PEEK_LINES,
+  availableAttention,
+  inboxBadge,
+  nextAttention,
+  nextPeekTail,
+  sortAttention,
+  tailOf,
+} from "../src/inbox.ts"
 
 describe("Inbox peek", () => {
   test("the tail drops row padding and blank rows at both ends, keeping blanks between text", () => {
@@ -24,4 +32,36 @@ describe("Inbox peek", () => {
   test("a decision gate reads as needing a decision, not as an error", () => {
     expect(inboxBadge("decision_needed").stateKey).toBe("inbox.state.decision")
   })
+})
+
+test("decisions precede exceptions and review, Later stays out of F7", () => {
+  const row = (taskId: string, state: string, at: number, later = false) => ({
+    taskId,
+    tabId: "tab-1",
+    state,
+    at,
+    unread: false,
+    later,
+  })
+  const rows = [
+    row("a", "error", 1, true),
+    row("b", "turn_complete", 2),
+    row("c", "error", 3),
+    row("d", "decision_needed", 4),
+  ]
+  const order = ["a", "b", "c", "d"]
+  expect(sortAttention(rows, order).map((r) => r.taskId)).toEqual(["d", "c", "b", "a"])
+  expect(nextAttention(rows, order, { taskId: "b", tabId: "tab-1" })?.taskId).toBe("d")
+})
+
+test("a known closed tab hides its engine item but keeps independent gates and deliveries", () => {
+  const row = { taskId: "a", tabId: "tab-1", state: "error", at: 1, unread: true }
+  const gate = { ...row, state: "decision_needed", gateId: "g-1" }
+  const delivery = { ...row, state: "report_missing", deliveryId: "d-1" }
+  const payload = {
+    tasks: [{ id: "a", deleting: false } as import("rove-bridge/protocol").TaskRow],
+    attention: [row, gate, delivery],
+  }
+  expect(availableAttention(payload, {})).toEqual(payload.attention)
+  expect(availableAttention(payload, { a: [{ id: "tab-2" }] })).toEqual([gate, delivery])
 })

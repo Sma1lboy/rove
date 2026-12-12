@@ -26,11 +26,19 @@ export const INBOX_BINDINGS: readonly RoveBinding[] = [
     hint: { keys: "enter" },
   },
   {
+    id: "inbox.later",
+    scope: "inbox",
+    keys: ["s"],
+    category: "Inbox",
+    description: "Move to Later or restore",
+    hint: { keys: "s" },
+  },
+  {
     id: "inbox.delete",
     scope: "inbox",
     keys: ["d"],
     category: "Inbox",
-    description: "Ack the selected Inbox item",
+    description: "Mark the selected item handled",
     hint: { keys: "d" },
   },
   {
@@ -38,7 +46,7 @@ export const INBOX_BINDINGS: readonly RoveBinding[] = [
     scope: "inbox",
     keys: ["shift+d"],
     category: "Inbox",
-    description: "Ack every ATTENTION item",
+    description: "Handle active items except gates",
     hint: { keys: "D" },
   },
 ]

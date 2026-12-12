@@ -1,9 +1,10 @@
+import { INBOX_SECTIONS, inboxSection } from "@sma1lboy/rove-client/lib/inbox.ts"
 import { useEffect, useState } from "react"
 import type { AttentionRow, GateRow, TaskRow } from "rove-bridge/protocol"
 import { t } from "./i18n/index.ts"
-import { dismissEpisode, openRoutineEpisode } from "./inbox-open.ts"
+import { openRoutineEpisode, updateEpisode } from "./inbox-open.ts"
 import type { PeekMode } from "./inbox-peek.tsx"
-import { isRoutineState, sortAttention } from "./inbox.ts"
+import { availableAttention, isRoutineState, sortAttention } from "./inbox.ts"
 import type { AppModel, Visit } from "./model.ts"
 import { projectName } from "./rail.ts"
 import { useStore } from "./store.ts"
@@ -50,24 +51,37 @@ export function useInbox(model: AppModel) {
   const tasks = new Map((payload?.tasks ?? []).map((task) => [task.id, task]))
   const tabTitle = (taskId: string | null, tabId: string | null) =>
     (taskId && tabId && tabs[taskId]?.find((tab) => tab.id === tabId)?.title) || ""
-  const attention: Card[] = sortAttention(payload?.attention ?? [], payload?.tasks.map((task) => task.id) ?? []).map(
-    (row, i) => {
-      const task = row.taskId ? tasks.get(row.taskId) : undefined
-      return {
-        key: `a${i}:${row.taskId}:${row.tabId}`,
-        section: "attention",
-        taskId: row.taskId,
-        tabId: row.tabId,
-        ...identityOf(task, row.label ?? row.taskId ?? ""),
-        subtitle: tabTitle(row.taskId, row.tabId) || task?.branch || "",
-        at: row.at,
-        attention: row,
-      }
-    },
-  )
-  const pending = new Set(attention.map((c) => `${c.taskId}:${c.tabId}`))
+  const attention: Card[] = sortAttention(
+    availableAttention(payload, tabs),
+    payload?.tasks.map((task) => task.id) ?? [],
+  ).map((row) => {
+    const task = row.taskId ? tasks.get(row.taskId) : undefined
+    return {
+      key: `a:${row.episodeKey ?? row.gateId ?? row.deliveryId ?? row.automationId ?? row.taskId}:${row.at}`,
+      section: "attention",
+      taskId: row.taskId,
+      tabId: row.tabId,
+      ...identityOf(task, row.label ?? row.taskId ?? ""),
+      subtitle:
+        payload?.gates?.find((g) => g.id === row.gateId)?.question ||
+        tabTitle(row.taskId, row.tabId) ||
+        task?.branch ||
+        "",
+      at: row.at,
+      attention: row,
+    }
+  })
+  const groups = INBOX_SECTIONS.map((section) => ({
+    section,
+    rows: attention.filter((c) => c.attention && inboxSection(c.attention) === section),
+  })).filter((g) => g.rows.length)
+  const pending = (v: Visit) =>
+    attention.some((c) => c.taskId === v.taskId && (!c.tabId || !v.tabId || c.tabId === v.tabId))
   const recent: Card[] = visits
-    .filter((v: Visit) => tasks.has(v.taskId) && !pending.has(`${v.taskId}:${v.tabId}`))
+    .filter(
+      (v: Visit) =>
+        tasks.has(v.taskId) && !pending(v) && (!v.tabId || tabs[v.taskId]?.some((tab) => tab.id === v.tabId) !== false),
+    )
     .slice(0, RECENT_MAX)
     .map((v) => ({
       key: `r:${v.taskId}:${v.tabId}`,
@@ -80,18 +94,27 @@ export function useInbox(model: AppModel) {
     }))
   const cards = [...attention, ...recent]
 
-  const open = (card: Card) => {
+  const [peeked, setPeeked] = useState<string | null>(null)
+  const togglePeek = (card: Card) => {
+    if (card.attention && peeked !== card.key) void updateEpisode(model, card.attention)
+    setPeeked(peeked === card.key ? null : card.key)
+  }
+  const openTab = (card: Card) => {
     if (card.attention && isRoutineState(card.attention.state)) return openRoutineEpisode(model, card.attention)
-    if (card.attention) void dismissEpisode(model, card.attention)
+    if (card.attention) void updateEpisode(model, card.attention)
     if (card.taskId && tasks.has(card.taskId)) {
       model.select(card.taskId, card.tabId)
       closeDialog()
     }
   }
-  const ackAll = () =>
-    void Promise.all(attention.map((card) => card.attention && dismissEpisode(model, card.attention, true)))
-
-  const ack = (card: Card) => card.attention && void dismissEpisode(model, card.attention, true)
+  const canHandle = (card: Card) =>
+    !!card.attention && !card.attention.gateId && card.attention.state !== "decision_needed"
+  const active = attention.filter((card) => canHandle(card) && !card.attention?.later)
+  const ack = (card: Card) => card.attention && void updateEpisode(model, card.attention, "handle")
+  const ackAll = () => active.forEach(ack)
+  const laterLabel = (card: Card) => t(card.attention?.later ? "inbox.restore" : "inbox.later")
+  const later = (card: Card) =>
+    card.attention && void updateEpisode(model, card.attention, card.attention.later ? "restore" : "later")
   const peekOf = (card: Card): Peek | null => {
     const row = card.attention
     const task = card.taskId ? tasks.get(card.taskId) : undefined
@@ -102,15 +125,42 @@ export function useInbox(model: AppModel) {
     if (!peekable) return null
     const atMenu = row?.state === "permission_needed" || (!!tabId && task?.tabStatus?.[tabId]?.kind === "needs-input")
     const mode: PeekMode = gate ? "gate" : row?.state === "dead" ? "readonly" : atMenu ? "menu" : "reply"
-    return { id: `${card.taskId}:${card.tabId}:${row?.gateId ?? ""}`, tabId, mode, gate }
+    return { id: card.key, tabId, mode, gate }
   }
-  const menuOf = (card: Card, reply: (peek: Peek) => void): MenuItem[] => {
+  const open = (card: Card) => (peekOf(card)?.gate ? togglePeek(card) : openTab(card))
+  const menuOf = (card: Card): MenuItem[] => {
     const peek = peekOf(card)
     return [
-      ...(peek ? [{ label: t("inbox.phone.reply"), run: () => reply(peek) }] : []),
-      { label: t("inbox.phone.open"), run: () => open(card) },
-      ...(card.attention ? [{ label: t("inbox.phone.ack"), run: () => ack(card) }] : []),
+      ...(peek ? [{ label: t("inbox.phone.reply"), run: () => togglePeek(card) }] : []),
+      {
+        label: t(card.attention?.state === "turn_complete" ? "inbox.jumpReview" : "inbox.phone.open"),
+        run: () => openTab(card),
+      },
+      ...(canHandle(card)
+        ? [
+            { label: laterLabel(card), run: () => later(card) },
+            { label: t("inbox.phone.ack"), run: () => ack(card) },
+          ]
+        : []),
     ]
   }
-  return { attention, recent, cards, now, open, ack, ackAll, peekOf, menuOf }
+  return {
+    attention,
+    groups,
+    canHandle,
+    later,
+    laterLabel,
+    hasActive: active.length > 0,
+    recent,
+    cards,
+    now,
+    open,
+    openTab,
+    peeked,
+    togglePeek,
+    ack,
+    ackAll,
+    peekOf,
+    menuOf,
+  }
 }

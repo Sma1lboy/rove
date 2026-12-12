@@ -13,8 +13,8 @@ import { MAC_DESKTOP } from "./desktop-browser.ts"
 import { TextDialog } from "./dialogs.tsx"
 import { openHelp } from "./help-view.tsx"
 import { t } from "./i18n/index.ts"
-import { dismissEpisode, openRoutineEpisode } from "./inbox-open.ts"
-import { isRoutineState, nextAttention } from "./inbox.ts"
+import { openRoutineEpisode, updateEpisode } from "./inbox-open.ts"
+import { availableAttention, isRoutineState, nextAttention } from "./inbox.ts"
 import type { AppModel } from "./model.ts"
 import { focusPane } from "./pane-focus.ts"
 import { tabLabel } from "./rail.ts"
@@ -184,20 +184,23 @@ export function jumpToNextAttention(model: AppModel): void {
   const payload = model.tasks.get()
   if (!payload) return
   const selected = model.selection.get()
-  const activeTabAlert = splitAlertsOf(model).find(
-    (item) => item.taskId === selected.taskId && item.tabId === selected.tabId,
-  )
+  const deferred = payload.attention.filter((row) => row.later)
+  const eligible = (item: { taskId: string; tabId: string }) =>
+    !deferred.some((row) => row.taskId === item.taskId && row.tabId === item.tabId)
+  const activeTabAlert = splitAlertsOf(model)
+    .filter(eligible)
+    .find((item) => item.taskId === selected.taskId && item.tabId === selected.tabId)
   if (activeTabAlert) {
     jumpToAlertPane(model, activeTabAlert)
     return
   }
   const row = nextAttention(
-    payload.attention,
+    availableAttention(payload, model.tabs.get()),
     payload.tasks.map((task) => task.id),
     selected,
   )
   if (!row) {
-    if (!jumpToNextAlertPane(model)) toast(t("inbox.empty"))
+    if (!jumpToNextAlertPane(model, eligible)) toast(t("inbox.empty"))
     return
   }
   if (isRoutineState(row.state)) {
@@ -210,5 +213,5 @@ export function jumpToNextAttention(model: AppModel): void {
   )
   if (targetAlert) jumpToAlertPane(model, targetAlert)
   else model.select(row.taskId, row.tabId)
-  void dismissEpisode(model, row)
+  void updateEpisode(model, row)
 }

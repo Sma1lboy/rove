@@ -455,7 +455,7 @@ describe("attention rows", () => {
     const [row] = attentionRows([{ taskId: "a", tabId: null, state: "rate_limited", unread: true, at: 2 }] as never, [
       task("a"),
     ])
-    expect(Object.keys(row ?? {}).sort()).toEqual(["at", "state", "tabId", "taskId", "unread"])
+    expect(Object.keys(row ?? {}).sort()).toEqual(["at", "episodeKey", "state", "tabId", "taskId", "unread"])
   })
 
   test("a report_missing item exposes its delivery id, the only key that can dismiss it", () => {

@@ -181,6 +181,24 @@ describe("decision gates", () => {
     ])
   })
 
+  it("reads a gate independently from its tab and rejects handle and later", async () => {
+    const s = await setup()
+    await raise(s.call)
+    const at = (await s.rows())[0]!.at
+    await s.inbox.record(TASK.id, "turn-complete", undefined, "tab-2", at)
+    for (const action of ["read", "later", "handle"]) {
+      expect(await s.call("attention.update", { gateId: "g-1", at, action })).toEqual({ updated: action === "read" })
+    }
+    expect(await s.rows()).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ state: "decision_needed", unread: false }),
+        expect.objectContaining({ state: "turn_complete", unread: true }),
+      ]),
+    )
+    await s.call("attention.update", { key: `${TASK.id}\0tab-2`, at, action: "handle" })
+    expect(await s.rows()).toMatchObject([{ state: "decision_needed", unread: false }])
+  })
+
   it("survives the tab's turn-start and attention.dismiss; only an answer clears it", async () => {
     const s = await setup()
     await raise(s.call)

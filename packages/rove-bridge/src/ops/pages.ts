@@ -287,6 +287,17 @@ export const pagesOps: OpTable = {
     wraps: "rove api routine-delete (the routine and its history; tasks it created stay)",
     run: (args, { api }) => api.verb("routine-delete", [flag("id", taskId(args, "id"))]),
   },
+  "attention.update": {
+    kind: "write",
+    destructive: false,
+    wraps: "daemon RPC attention.update",
+    run: (args, { api }) =>
+      api.rpc("attention.update", {
+        action: oneOf(args, "action", ["read", "later", "restore", "handle"]),
+        at: optInt(args, "at", 0, Number.MAX_SAFE_INTEGER),
+        ...(args.gateId ? { gateId: taskId(args, "gateId") } : { key: text(args, "key", 1024) }),
+      }),
+  },
   "attention.dismissRoutine": {
     kind: "write",
     destructive: false,

@@ -36,7 +36,7 @@ describe("attention inbox ordering", () => {
       ],
       ["a", "b"],
     )
-    expect(ordered.map(attentionInboxKey)).toEqual(["b\u0000tab-2", "a\u0000tab-2", "a\u0000tab-1", "b\u0000tab-1"])
+    expect(ordered.map(attentionInboxKey)).toEqual(["a\u0000tab-1", "b\u0000tab-2", "a\u0000tab-2", "b\u0000tab-1"])
   })
 
   test("a NEWER blocked episode still outranks an older finished turn", () => {
@@ -114,7 +114,7 @@ describe("attention inbox ordering", () => {
     ).toBe(open)
   })
 
-  test("visiting a tab resolves its exact episode plus the task-level one", () => {
+  test("visiting a tab reads its exact episode plus the task-level one", () => {
     const exact = item("a", "tab-1", "turn_complete", 1)
     const otherTab = item("a", "tab-2", "error", 2)
     const taskLevel = item("a", null, "permission_needed", 3)

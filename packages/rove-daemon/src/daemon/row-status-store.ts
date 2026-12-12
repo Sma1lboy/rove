@@ -173,6 +173,7 @@ export class RowStatusStore {
 
   private readViewedEpisodes(): void {
     for (const item of this.inbox) {
+      if (!item.unread || item.detail?.gate || item.detail?.delivery || item.detail?.routine) continue
       if (item.taskId === null || !this.isViewed(item.taskId, item.tabId)) continue
       void this.deps
         .readEpisode(item.taskId, item.tabId, item.at)
@@ -220,6 +221,7 @@ export class RowStatusStore {
   private recompute(): void {
     const pending = new Map<string, { state: string; at: number }>()
     for (const item of this.inbox) {
+      if (item.state === "turn_complete" && !item.unread) continue
       if (item.taskId !== null) pending.set(episodeKey(item), { state: item.state, at: item.at })
     }
     const now = this.now()

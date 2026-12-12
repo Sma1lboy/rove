@@ -105,7 +105,7 @@ test("the clear hint dims on a RECENT row — only attention rows are dismissibl
   )
 
   const clearHintAttrs = async (): Promise<number> => {
-    const hint = (await spans()).lines.flatMap((line) => line.spans).find((span) => span.text.includes("d ack"))
+    const hint = (await spans()).lines.flatMap((line) => line.spans).find((span) => span.text.includes("d handle"))
     expect(hint).toBeDefined()
     return hint?.attributes ?? 0
   }
@@ -116,7 +116,7 @@ test("the clear hint dims on a RECENT row — only attention rows are dismissibl
   expect((await clearHintAttrs()) & TextAttributes.DIM).not.toBe(0)
 })
 
-test("d closes a decision answered while the engine was away, but never an open one", async () => {
+test("d leaves open decisions and pending handoffs intact", async () => {
   const decision = (undelivered: boolean): AttentionInboxItem => ({
     ...item("t-att", "decision_needed"),
     detail: { gate: { id: "g-1", question: "Ship?", options: [], ...(undelivered ? { undelivered } : {}) } },
@@ -139,6 +139,6 @@ test("d closes a decision answered while the engine was away, but never an open 
     await settle()
     return deleted
   }
-  expect(await pressD(decision(true))).toHaveLength(1)
+  expect(await pressD(decision(true))).toHaveLength(0)
   expect(await pressD(decision(false))).toHaveLength(0)
 })

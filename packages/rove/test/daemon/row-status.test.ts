@@ -183,17 +183,18 @@ describe("the store", () => {
     vi.useRealTimers()
   })
 
-  it("a viewer looking at a tab clears its inbox episode for every client; leaving stops it", async () => {
+  it("a viewer reads a tab and leaving does not make it unseen again", async () => {
     const { store, emit, latest, reads, flush } = harness()
     emit("engine-state", { taskId: "t", tabId: "tab-1", state: "turn_complete", at: 10 })
     emit("attention.inbox", { items: [{ taskId: "t", tabId: "tab-1", state: "turn_complete", at: 10, unread: true }] })
     store.setViewing(7, "", "t", "tab-1")
     await flush()
     expect(reads).toEqual(["t:tab-1"])
+    emit("attention.inbox", { items: [{ taskId: "t", tabId: "tab-1", state: "turn_complete", at: 10, unread: false }] })
     expect(latest().tabs["tab-1"]?.kind).toBe("idle")
     store.dropClient(7)
     await flush()
-    expect(latest().tabs["tab-1"]?.kind).toBe("unseen")
+    expect(latest().tabs["tab-1"]?.kind).toBe("idle")
     store.close()
     vi.useRealTimers()
   })

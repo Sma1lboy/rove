@@ -61,7 +61,7 @@ flowchart TB
 - **After the switch:** the new host owns the sessions. It is not the parent of the moved processes, so it detects their exit by end-of-file on the terminal or the pid disappearing, and reports the exit code as unknown.
 - **Not supported:** Windows, and PTY hosts that cannot expose a raw terminal fd. The command answers `HANDOFF_UNSUPPORTED` and nothing changes; restarting the host there still ends live sessions and falls back to frozen screens. New sessions are refused with `HANDOFF_IN_PROGRESS` during the few hundred milliseconds a handoff takes.
 
-While running, the PTY host freezes session screens to disk (up to 64 MB restored newest-first on boot; frozen records expire after 14 days untouched). Each restored tab adds one Inbox notice until opened or cleared.
+While running, the PTY host freezes session screens to disk (up to 64 MB restored newest-first on boot; frozen records expire after 14 days untouched). Each restored tab adds one Inbox notice until handled or superseded.
 
 ## Not supported
 

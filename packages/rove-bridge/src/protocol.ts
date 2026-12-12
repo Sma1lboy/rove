@@ -178,6 +178,8 @@ export interface MachineTag {
 }
 
 export interface AttentionRow {
+  readonly episodeKey?: string
+  readonly later?: boolean
   readonly taskId: string | null
   readonly tabId: string | null
   readonly state: string
