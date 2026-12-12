@@ -387,3 +387,31 @@ describe("a message sent right before the phone puts the page away", () => {
     expect(await sent).toEqual({ delivered: true })
   })
 })
+
+test("a visible phone recovers a missing send acknowledgement with the original delivery key", async () => {
+  const savedFetch = globalThis.fetch
+  const posts: unknown[] = []
+  globalThis.fetch = (async (_url: string, init: RequestInit) => {
+    posts.push(JSON.parse(String(init.body)))
+    return Response.json({ ok: true, result: { delivered: true } })
+  }) as typeof fetch
+  try {
+    const client = await connected()
+    const ws = FakeSocket.all[0]
+    push(ws)
+    const sent = client.request("tab.send", { taskId: "t", prompt: "hi" })
+    const first = ws.sent.find((s) => s.op === "tab.send")
+    expect(posts).toHaveLength(0)
+    advance(2000)
+    expect(posts).toEqual([first?.args])
+    expect(await sent).toEqual({ delivered: true })
+    dropAndWaitForRetry()
+    const next = FakeSocket.all.at(-1) as FakeSocket
+    next.open()
+    next.answerHello()
+    await Promise.resolve()
+    expect(next.sent.some((s) => s.op === "tab.send")).toBe(false)
+  } finally {
+    globalThis.fetch = savedFetch
+  }
+})
