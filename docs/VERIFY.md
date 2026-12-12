@@ -53,3 +53,12 @@ Parallel worktrees often pass local tests while colliding semantically at merge 
 
 - [Agent API](API.md)
 - [Verification flywheel design](design/verification-flywheel.md)
+
+## Review during land
+
+Use `rove api land --task-id <id> --verify` for a clean local single-repository branch.
+After preflight Rove runs `verify --if-risky --repair` against the current destination commit.
+A BLOCK stops the merge with `VERIFY_BLOCKED` and includes repair delivery details in
+`verification`. Review the fixes and run the command again. PASS, WARN and low-risk
+or empty skips can proceed after a second check of both tips. This check does not lock Git.
+A verifier failure stops the merge. Plain land and dry runs never start a reviewer.

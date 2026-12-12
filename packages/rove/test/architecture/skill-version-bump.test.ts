@@ -9,10 +9,10 @@ const ROOT = fileURLToPath(new URL("../../../../", import.meta.url))
 const SKILL_DIR = join(ROOT, ".agents", "skills", "rove")
 
 const FINGERPRINT = {
-  version: 174,
+  version: 175,
   sha256: {
-    "SKILL.md": "cee9521f80b630632df8746fd7333ab815fbd55118c550db8bbe167076b4e94a",
-    "references/api-flags.md": "07b8ade11132862255ea60c9f7cbf68f3e86003f88152de9a893f428538b4016",
+    "SKILL.md": "138c740327b5f703ab61d23ac062d8ce0c700941a7f2e47f2539620eb43889b6",
+    "references/api-flags.md": "66b0861786ff9b85ccdbde2f3963011a5ba43574e4355807ccfea39f8fc29747",
   },
 } as const
 

@@ -221,6 +221,9 @@ export async function land(ctx: VerbContext): Promise<unknown> {
     const res = await daemon.request<{ result: unknown }>("task.landPreflight", { taskId, ...(repo ? { repo } : {}) })
     return res.result
   }
+  const verification = ctx.args.bool("verify")
+    ? await (await import("./land-review.ts")).reviewLand(ctx, taskId)
+    : undefined
   const strategy = ctx.args.str("strategy") === "squash" ? "squash" : "merge"
   let res: { result: LandResult }
   try {
@@ -235,7 +238,7 @@ export async function land(ctx: VerbContext): Promise<unknown> {
   } catch (err) {
     throw landStoppedError(err, taskId) ?? landRecoveryError(err, taskId)
   }
-  return { ok: true, taskId, ...res.result }
+  return { ok: true, taskId, ...res.result, ...(verification ? { verification } : {}) }
 }
 
 interface LandStoppedData {

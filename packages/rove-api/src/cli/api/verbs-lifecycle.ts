@@ -12,6 +12,12 @@ export const LIFECYCLE_VERBS: readonly VerbSpec[] = [
     flags: [
       F.taskId(),
       {
+        name: "verify",
+        type: "bool",
+        description:
+          "Before landing a clean local single-repo branch, run verify --if-risky --repair against the current destination. BLOCK stops the merge. Ignored with --dry-run.",
+      },
+      {
         name: "dry-run",
         type: "bool",
         description:
