@@ -1,5 +1,13 @@
 # @sma1lboy/rove-api
 
+## 0.0.24
+
+### Patch Changes
+
+- Updated dependencies [[`d6c5023`](https://github.com/Sma1lboy/rove/commit/d6c5023dc57c60e0dbd79ce35983be928661ffce)]:
+  - @sma1lboy/rove-client@0.0.24
+  - @sma1lboy/rove-core@0.0.24
+
 ## 0.0.23
 
 ### Patch Changes

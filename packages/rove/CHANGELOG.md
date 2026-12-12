@@ -1,5 +1,35 @@
 # Changelog
 
+## 0.9.333
+
+### Patch Changes
+
+- [#3223](https://github.com/Sma1lboy/rove/pull/3223) [`43255a0`](https://github.com/Sma1lboy/rove/commit/43255a0988787fc738ae3ebb0f990818feb27b2c) **web** Review engine handoffs in the new session composer and group overlapping files by session in Diff. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3218](https://github.com/Sma1lboy/rove/pull/3218) [`f45d5c0`](https://github.com/Sma1lboy/rove/commit/f45d5c0f31621b872edffa3bafa248651dadff13) **web · tui · daemon** Opening an Inbox item marks it read and keeps it pending. Review finished turns, handle exceptions, or move items to Later across clients. Bulk handling leaves decisions and deferred items alone. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3211](https://github.com/Sma1lboy/rove/pull/3211) [`2860d53`](https://github.com/Sma1lboy/rove/commit/2860d53298e6a56afe673d35fa0a2bb999fcb1ce) **web** With two `rove --web` on one computer, Show code now works on both pages: the one without the relay asks the one holding it, and the device can be allowed from either. A relayed phone no longer gets a 401 from a `--preset cf` bridge. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3217](https://github.com/Sma1lboy/rove/pull/3217) [`dd140a8`](https://github.com/Sma1lboy/rove/commit/dd140a8df296f28005530dae3c6dc91a64479c4e) **web** Review merged PRs and uncommitted changes before archiving sessions together. Batch archive skips live terminals. Find and restore archived sessions from the sidebar. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3212](https://github.com/Sma1lboy/rove/pull/3212) [`d6c5023`](https://github.com/Sma1lboy/rove/commit/d6c5023dc57c60e0dbd79ce35983be928661ffce) **web · tui** Remote sessions stay listed when the connection drops. The web and terminal sidebars stop showing old activity, so a tab that exited while offline no longer looks busy after reconnecting. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3216](https://github.com/Sma1lboy/rove/pull/3216) [`804f846`](https://github.com/Sma1lboy/rove/commit/804f846017d226a87032db6c294c011f68a3be85) **web** Review and edit the handoff before continuing in another engine on Web or Desktop. Choose the destination explicitly and keep your draft if sending fails. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3214](https://github.com/Sma1lboy/rove/pull/3214) [`9c6a6da`](https://github.com/Sma1lboy/rove/commit/9c6a6da65c4b604147a57f3b2ddc86e1f4c21397) **web** Open a workspace’s Sessions page to catch up on finished turns, blockers and requests for input since your last visit. Expand or fold the summary and jump straight to a session. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3215](https://github.com/Sma1lboy/rove/pull/3215) [`dda5225`](https://github.com/Sma1lboy/rove/commit/dda5225a6063b03313368667ce45ded0f4307fa8) **web** Diff shows when another session changes the same file. Select a match to review that session’s changes. Only files Git reports as unmerged carry a conflict label. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3222](https://github.com/Sma1lboy/rove/pull/3222) [`6860042`](https://github.com/Sma1lboy/rove/commit/6860042ddf92469e2fcab4ea6aae71be1ddec2b3) **web** Keep the new session prompt and Advanced button in place when expanding options on desktop and mobile. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3220](https://github.com/Sma1lboy/rove/pull/3220) [`5837dca`](https://github.com/Sma1lboy/rove/commit/5837dca74ef44c712df749292ddb91a6be70d324) **web** Phones stop showing "reconnecting" on a slow link: the page checks its connection far less often, one return to the page sends one check, and any data arriving counts as an answer. A connection that really died is still replaced within about 9 seconds of coming back. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3221](https://github.com/Sma1lboy/rove/pull/3221) [`f6e6f2f`](https://github.com/Sma1lboy/rove/commit/f6e6f2f60260c0e1f0ccde5629ecafb48e635f77) **web** A message sent from a phone right before switching away now still goes out: the page posts it over HTTP as it goes to the background, and a message caught by a dropped connection is sent again on reconnect instead of failing, never twice. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3219](https://github.com/Sma1lboy/rove/pull/3219) [`db23ae9`](https://github.com/Sma1lboy/rove/commit/db23ae955848f3402f1da934576c1b221d47e162) **web** A picture or message sent from a phone no longer fails with "connection lost": coming back to the page mid-upload no longer drops a busy socket, an upload cut off by a drop resumes after the reconnect, a message sent while reconnecting goes out once the socket is back, and a settings change on another device no longer sends iPhone Safari the uncompressed frame that makes it hang up. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3213](https://github.com/Sma1lboy/rove/pull/3213) [`a3b4f00`](https://github.com/Sma1lboy/rove/commit/a3b4f002c2ee7ad1336c8db4a885669c8ec3d225) **web** Retry failed session starts with the draft, attachments and settings intact. Keep workspace and engine choices visible and expand Advanced for other options. — [@Sma1lboy](https://github.com/Sma1lboy)
+
 ## 0.9.332
 
 ### Patch Changes

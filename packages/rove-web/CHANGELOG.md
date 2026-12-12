@@ -1,5 +1,12 @@
 # rove-web
 
+## 0.0.25
+
+### Patch Changes
+
+- Updated dependencies [[`d6c5023`](https://github.com/Sma1lboy/rove/commit/d6c5023dc57c60e0dbd79ce35983be928661ffce)]:
+  - @sma1lboy/rove-client@0.0.24
+
 ## 0.0.24
 
 ### Patch Changes

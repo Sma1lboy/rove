@@ -1,6 +1,6 @@
 {
   "name": "rove-bridge",
-  "version": "0.0.93",
+  "version": "0.0.94",
   "description": "Mac-side WebSocket bridge between the Rove daemon and its phone and browser clients. Off unless started.",
   "private": true,
   "type": "module",
