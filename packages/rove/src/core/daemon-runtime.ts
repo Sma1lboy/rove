@@ -9,7 +9,7 @@ import {
   protocolUpgradeFromLiveSession,
   protocolWriteBackFromLiveSession,
 } from "@sma1lboy/rove-core/engine/protocol-sniff.ts"
-import { collectQuotaUsage } from "@sma1lboy/rove-core/engine/quota-pool.ts"
+import { collectQuotaUsage, quotaEnabled } from "@sma1lboy/rove-core/engine/quota-pool.ts"
 import { protocolEntry } from "@sma1lboy/rove-core/engine/registry.ts"
 import { engineEntry, engineTitleTurnHint, vendorsWithQuotaProbe } from "@sma1lboy/rove-core/engine/registry.ts"
 import { createEngineTurnDetector } from "@sma1lboy/rove-core/engine/turn-detector.ts"
@@ -251,6 +251,7 @@ export const daemonRuntime: DaemonRuntimeAdapter = {
     }
   },
   probeEngineContext: async (vendor, sessionId) => protocolEntry(vendor).history.probeContext?.(sessionId),
+  quotaEnabled,
   quotaUsage: collectQuotaUsage,
   quotaOverlay: () => magpieQuotaOverlay(),
   vendorsWithQuotaProbe,

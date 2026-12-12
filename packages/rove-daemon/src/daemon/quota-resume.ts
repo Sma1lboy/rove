@@ -132,6 +132,10 @@ export function startQuotaResumeRunner(
     tickMs,
     run: async () => {
       for (const task of dueQuotaResumes(orch.listTasks(), now())) {
+        if (runtime.quotaEnabled?.(task.vendor ?? runtime.defaultTaskVendor) === false) {
+          await orch.setQuotaResume(task.id, null)
+          continue
+        }
         await resumeQuotaTask(orch, runtime, task, claims, mods, runnability).catch((err) =>
           logDaemonError("quota-resume", err),
         )

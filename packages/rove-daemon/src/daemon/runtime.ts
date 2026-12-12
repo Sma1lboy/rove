@@ -105,6 +105,7 @@ export interface DaemonRuntimeAdapter {
   ): Promise<{ started: boolean; error?: string; resumed?: boolean }>
   tearDownTaskSession(taskId: string, scope?: TeardownScope): Promise<void>
   stopTaskEngineTab(taskId: string, tabId: string, scope?: PtyScope): Promise<void>
+  quotaEnabled?(vendor: VendorId): boolean
   quotaUsage(vendor: VendorId): Promise<EngineQuotaUsage | null>
   quotaOverlay?(): Promise<ReadonlyMap<string, EngineQuotaOverlay>>
   vendorsWithQuotaProbe(): readonly VendorId[]
