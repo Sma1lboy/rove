@@ -19,6 +19,7 @@ import { KICKER } from "./ui/text.ts"
 export function RoutineDetail(props: {
   routine: Automation
   runs: readonly AutomationRun[]
+  historyNotice?: string
   busy: boolean
   project: string
   engine: string | null
@@ -147,8 +148,8 @@ export function RoutineDetail(props: {
         </>
       )}
 
-      <RunLog runs={props.runs} now={props.now} when={when} openRun={props.openRun} />
-      <RoutineRuns runs={props.runs} when={when} />
+      <RunLog runs={props.runs} notice={props.historyNotice} now={props.now} when={when} openRun={props.openRun} />
+      <RoutineRuns runs={props.runs} notice={props.historyNotice} when={when} />
     </>
   )
 }

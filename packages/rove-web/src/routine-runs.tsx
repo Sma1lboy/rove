@@ -12,6 +12,7 @@ import { KICKER } from "./ui/text.ts"
 export function RoutineRuns(props: {
   runs: readonly AutomationRun[]
   when: (iso: string | undefined) => string
+  notice?: string
 }) {
   const { auto } = useCopy()
   const { runs, when } = props
@@ -23,7 +24,7 @@ export function RoutineRuns(props: {
 
       <h2 className={`${KICKER} text-muted`}>{t("pages.routineResponses")}</h2>
       {responded.length === 0 ? (
-        <p className="text-muted">{codeText(auto.noResponses)}</p>
+        <p className="text-muted">{props.notice ?? codeText(auto.noResponses)}</p>
       ) : (
         groupRuns(responded).map(({ runs: same }) => {
           const run = same[0] as AutomationRun

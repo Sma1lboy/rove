@@ -72,6 +72,7 @@ const SCENES: readonly Scene[] = [
   { name: "routines", steps: ["Routines"] },
   { name: "bot-routine-open", steps: ["Alfred", "Bot", "Morning brief: PRs, CI, inbox"] },
   { name: "connectors", steps: ["Connectors"] },
+  { name: "routine-no-runs", steps: ["Routines", "Morning brief: PRs, CI, inbox"] },
   { name: "issues", steps: ["Issues"], phone: ["Mods", "Issues"] },
   { name: "mod-menu", steps: ["Dispatch", "Repo default"], phone: ["Mods", "Dispatch", "Repo default"] },
   { name: "mods", steps: ["Mods"] },
@@ -320,6 +321,10 @@ async function run({ size, scheme, scene }: (typeof jobs)[number]): Promise<void
     }
     await page.mouse.move(0, 0)
     await settle(page)
+    if (scene.name === "routine-no-runs") {
+      await page.getByText("Not run yet.", { exact: true }).first().waitFor({ timeout: STEP_MS })
+      if (await page.getByText(/Audited 41 packages/).count()) throw new Error("Another routine's reply in this one")
+    }
     if (await page.getByRole("button", { name: "Copy report" }).count()) {
       unreached.push(`${id} (crashed)`)
       return
