@@ -29,7 +29,7 @@ export const FileTreeRowView = memo(function FileTreeRowView(props: FileTreeRowP
     </text>
   )
   const hover = useHoverFill()
-  const rowBg = !props.cursor && hover.fill ? hover.fill : selection.backgroundColor
+  const rowBg = !props.cursor && hover.hovered ? (hover.fill ?? theme.backgroundElement) : selection.backgroundColor
   const row = props.row
   if (row.kind === "dir") {
     const indent = "  ".repeat(row.depth)
