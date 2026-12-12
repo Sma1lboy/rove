@@ -16,3 +16,5 @@ BLOCK is advisory in this pilot. Inspect the reported finding and reproduce it.
 Review failures are visible warnings and never count as passes. No repair prompt
 is sent. Local tests, the PR's hosted unit-gate and human judgment still apply.
 Use `rove api outcomes` to inspect the local record by its printed ID.
+
+The same step refreshes the previous 20 PRs via the GitHub CLI, with a 15-second timeout. A network failure leaves the local review available.

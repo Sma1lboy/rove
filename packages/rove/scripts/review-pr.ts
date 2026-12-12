@@ -1,4 +1,4 @@
-import { execFileSync } from "node:child_process"
+import { execFileSync, spawnSync } from "node:child_process"
 import { createHash } from "node:crypto"
 import { dirname } from "node:path"
 import { appendOutcome, createOutcomeRecord, readOutcomes } from "@sma1lboy/rove-core/verify/outcomes.ts"
@@ -40,9 +40,13 @@ export async function review({ cwd, base, writer, ledger, run = runVerifier, whi
   if (!branch || git("status", "--porcelain").trim()) return `${label} skipped: need a clean branch`
   const taskId = `pre-pr:${branch}`
   const prior = readOutcomes({ repo, taskId, limit: 0 }, ledger).find(
-    (r) => "head" in r && r.head === head && r.baseRef === baseRef && r.writerVendor === writer,
+    (r) => r.head === head && r.baseRef === baseRef && r.writerVendor === writer,
   )
-  if (prior) return `${label} cached ${prior.verdict} ${prior.id}`
+  if (prior)
+    return [
+      `${label} cached ${prior.verdict} ${prior.id}`,
+      ...rankTopFindings(prior.findings ?? []).map((f) => JSON.stringify([f.file, f.title, f.minimal_test])),
+    ].join("\n")
   const packet: VerifyEvidencePacket = {
     taskId,
     branch,
@@ -100,6 +104,11 @@ if (import.meta.main) {
   if (!writer) console.log("Review skipped: set ROVE_REVIEW_WRITER to identify the writer")
   else {
     process.env.ROVE_PRE_PR_REVIEW = "off"
+    const feedback = spawnSync(process.execPath, ["packages/rove/scripts/review-feedback.ts", "sync"], {
+      timeout: 15000,
+      stdio: "ignore",
+    })
+    if (feedback.status !== 0) console.warn("Hosted feedback unavailable. Review continues locally.")
     try {
       console.log(await review({ cwd: process.cwd(), base: process.argv[2] ?? "origin/main", writer }))
     } catch (error) {
