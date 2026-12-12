@@ -1,5 +1,4 @@
 import { expect, test } from "bun:test"
-import { parseJsonl } from "@sma1lboy/rove-core/engine/codex-local/history-parse.ts"
 import { screenChatParser } from "@sma1lboy/rove-core/engine/screen-chat.ts"
 import { EMPTY, addPage } from "../src/transcript-data.ts"
 
@@ -41,10 +40,7 @@ test("only the active reply streams, and a quota notice remains readable while i
 })
 
 test("a stopped turn survives a reload without becoming a new prompt", () => {
-  const raw = JSON.stringify({
-    type: "event_msg",
-    timestamp: "2026-12-12T00:00:00Z",
-    payload: { type: "turn_aborted", reason: "interrupted" },
-  })
-  expect(addPage(EMPTY, parseJsonl(raw, "s"), 0).entries).toMatchObject([{ role: "system", interrupted: true }])
+  expect(addPage(EMPTY, [{ role: "system", blocks: [{ type: "interrupted" }] }], 0).entries).toMatchObject([
+    { role: "system", interrupted: true },
+  ])
 })

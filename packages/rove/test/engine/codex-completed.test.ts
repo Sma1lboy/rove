@@ -45,3 +45,14 @@ it("keeps one failed result when the response and completed item share an ID", (
     { type: "tool_result", callId: "a", isError: true },
   ])
 })
+
+it("keeps user interruptions as system events", () => {
+  const raw = JSON.stringify({
+    type: "event_msg",
+    timestamp: "2026-12-12T00:00:00Z",
+    payload: { type: "turn_aborted", reason: "interrupted" },
+  })
+  expect(parseRolloutRaw("stopped", raw, "s").messages).toMatchObject([
+    { role: "system", blocks: [{ type: "interrupted" }] },
+  ])
+})

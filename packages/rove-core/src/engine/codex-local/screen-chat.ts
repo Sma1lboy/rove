@@ -1,8 +1,13 @@
 import type { ScreenChatParser, ScreenMenu } from "../../types/screen-chat.ts"
 
+function lastLine(lines: readonly string[], matches: (line: string) => boolean): number {
+  for (let i = lines.length - 1; i >= 0; i--) if (matches(lines[i] ?? "")) return i
+  return -1
+}
+
 function approval(lines: string[]): ScreenMenu | null {
   if (lines.at(-1)?.trim() !== "Press enter to confirm or esc to cancel") return null
-  const start = lines.findLastIndex((line) => line.startsWith("  Would you like to "))
+  const start = lastLine(lines, (line) => line.startsWith("  Would you like to "))
   if (start < 0) return null
   const gap = lines.indexOf("", start)
   if (gap < 0) return null
@@ -45,15 +50,15 @@ export const parseCodexScreen: ScreenChatParser = (rows) => {
   )
   while (lines.length && !lines.at(-1)) lines.pop()
   const menu = approval(lines)
-  const busy = lines.findLastIndex((line) => /\besc to interrupt\)/i.test(line))
+  const busy = lastLine(lines, (line) => /\besc to interrupt\)/i.test(line))
   const working = busy >= 0 && !menu
   const status = working ? { text: lines[busy]?.replace(/^[•◦]\s*/, "").split(" (")[0] ?? "", working } : null
   const chat = { menu, working, status, blocks: [] }
   if (menu) return chat
-  const prompt = lines.findLastIndex((line) => /^›(?: |$)/.test(line))
+  const prompt = lastLine(lines, (line) => /^›(?: |$)/.test(line))
   const end = working ? busy : prompt >= 0 ? prompt : lines.length
   const visible = lines.slice(0, end)
-  const at = visible.findLastIndex((line) => /^[■•›◦] /.test(line))
+  const at = lastLine(visible, (line) => /^[■•›◦] /.test(line))
   const lead = visible[at]
   if (!lead || !/^[■•] /.test(lead)) return chat
   const parts = [lead.slice(2)]
