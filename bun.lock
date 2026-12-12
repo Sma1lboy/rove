@@ -9,7 +9,7 @@
         "@changesets/changelog-github": "^1.0.1",
         "@changesets/cli": "^2.31.1",
         "@typescript/native-preview": "7.0.0-dev.20260707.2",
-        "smol-toml": "^1.7.1",
+        "smol-toml": "^1.9.1",
       },
     },
     "packages/branding": {
@@ -83,7 +83,7 @@
         "rove-bridge": "0.0.94",
         "rove-lark": "0.0.29",
         "rove-weixin": "0.0.94",
-        "smol-toml": "^1.7.1",
+        "smol-toml": "^1.9.1",
         "typescript": "5.8.2",
         "vitest": "2.1.9",
         "yaml": "^2.9.0",
@@ -162,7 +162,7 @@
         "@sma1lboy/rove-daemon": "workspace:*",
         "@xterm/headless": "^6.0.0",
         "e2b": "^2.67.1",
-        "smol-toml": "^1.7.1",
+        "smol-toml": "^1.9.1",
       },
       "devDependencies": {
         "@tsconfig/bun": "1.0.11",
@@ -178,7 +178,7 @@
         "@sma1lboy/rove-mod-sdk": "workspace:*",
         "age-encryption": "0.3.1",
         "node-pty": "^1.1.0",
-        "smol-toml": "^1.7.1",
+        "smol-toml": "^1.9.1",
       },
       "devDependencies": {
         "@tsconfig/bun": "1.0.11",
@@ -2853,7 +2853,7 @@
 
     "slash": ["slash@3.0.0", "", {}, "sha512-g9Q1haeby36OSStwb4ntCGGGaKsaVSjQ68fBxoQcutl5fS1vuY18H3wSt3jFyFtrkx+Kz0V1G85A4MyAdDMi2Q=="],
 
-    "smol-toml": ["smol-toml@1.7.1", "", {}, "sha512-PPlsspAZ4jbMBu5DMFhfUGDQLu/vrL4SyBROVS37x8ynnVmFIs1VPBz1Co8Xks3TvpIaZXmU85y4DrQ+UyVFoQ=="],
+    "smol-toml": ["smol-toml@1.9.1", "", {}, "sha512-j7WyPdf0CJoutMzMoPLF/bVXHtKZIT9Rb4eGeEbWw8X2t5oirjPgpL+OpaENZrILYaXqYwnVH+qgUwVbl+pUJQ=="],
 
     "snake-case": ["snake-case@3.0.4", "", { "dependencies": { "dot-case": "^3.0.4", "tslib": "^2.0.3" } }, "sha512-LAOh4z89bGQvl9pFfNF8V146i7o7/CqFPbqzYgP+yYzDIDeS9HaNFtXABamRW+AQzEVODcvE79ljJ+8a9YSdMg=="],
 
@@ -3418,8 +3418,6 @@
     "jsdom/undici": ["undici@7.28.0", "", {}, "sha512-cRZYrTDwWznlnRiPjggAGxZXanty6M8RV1ff8Wm4LWXBp7/IG8v5DnOm74DtUBp9OONpK75YlPnIjQqX0dBDtA=="],
 
     "katex/commander": ["commander@8.3.0", "", {}, "sha512-OkTL9umf+He2DZkUq8f8J9of7yL6RJKI24dVITBmNfZBmri9zYZQrKkuXiKhyfPSu8tUhnVBB1iKXevvnlR4Ww=="],
-
-    "knip/smol-toml": ["smol-toml@1.7.0", "", {}, "sha512-aqVvWoyO21L23mb+drl4RmMXbf6N7FdHjAhTRA9ZBL7apWBgfWC16KjrASI+1p9GAroljyMHj6fK67i0UiTNvQ=="],
 
     "knip/yaml": ["yaml@2.9.0", "", { "bin": { "yaml": "bin.mjs" } }, "sha512-2AvhNX3mb8zd6Zy7INTtSpl1F15HW6Wnqj0srWlkKLcpYl/gMIMJiyuGq2KeI2YFxUPjdlB+3Lc10seMLtL4cA=="],
 
