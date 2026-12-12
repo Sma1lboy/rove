@@ -1,8 +1,9 @@
 import type { RenderCell, RenderColor, RenderFrame, RenderRow, ViewportSnapshot } from "@gespenst/core/headless"
+import { createBackgroundPainter } from "./bg-painters.ts"
 import { drawBlockOrPowerlineGlyph } from "./glyphs-block.ts"
 import { drawBoxDrawingGlyph } from "./glyphs-box.ts"
 import type { RenderMetrics, RendererBackend } from "./protocol.ts"
-import { type BackgroundPainter, collectBgRects, colorCss, createBackgroundPainter } from "./renderer-bg.ts"
+import { type BackgroundPainter, collectBgRects, colorCss } from "./renderer-bg.ts"
 
 const DIM_OPACITY = 0.5
 const IS_FIREFOX = typeof navigator !== "undefined" && /firefox/i.test(navigator.userAgent)
@@ -101,12 +102,17 @@ export class GhosttyRenderer {
   private blinkVisible = true
   private focused = false
   private disposed = false
+  private recovering: Promise<void> | null = null
+  private failedAgain = false
+  private surfaceChanged: ((surfaceIndex: number) => void) | null = null
   private readonly blinkTimer: ReturnType<typeof setInterval>
 
   private constructor(
     private readonly textCanvas: OffscreenCanvas,
-    private readonly background: BackgroundPainter,
-    readonly surfaceIndex: number,
+    private background: BackgroundPainter,
+    private readonly surfaces: readonly OffscreenCanvas[],
+    private order: number,
+    private surface: number,
     private metrics: RenderMetrics,
     initialBg: RenderColor,
   ) {
@@ -115,6 +121,7 @@ export class GhosttyRenderer {
     this.text = ctx
     this.resize(metrics)
     this.ensureSurfacesSized()
+    this.bindBackground(background)
     this.background.clear(initialBg)
     this.blinkTimer = setInterval(() => {
       const frame = this.lastFrame
@@ -135,12 +142,20 @@ export class GhosttyRenderer {
     metrics: RenderMetrics,
     initialBg: RenderColor,
   ): Promise<GhosttyRenderer> {
-    const { painter, surfaceIndex } = await createBackgroundPainter(backgrounds)
-    return new GhosttyRenderer(textCanvas, painter, surfaceIndex, metrics, initialBg)
+    const { painter, order, surfaceIndex } = await createBackgroundPainter(backgrounds)
+    return new GhosttyRenderer(textCanvas, painter, backgrounds, order, surfaceIndex, metrics, initialBg)
   }
 
   get backend(): RendererBackend {
     return this.background.backend
+  }
+
+  get surfaceIndex(): number {
+    return this.surface
+  }
+
+  onSurfaceChange(handler: (surfaceIndex: number) => void): void {
+    this.surfaceChanged = handler
   }
 
   get snapshot(): ViewportSnapshot | null {
@@ -222,6 +237,54 @@ export class GhosttyRenderer {
     this.background.dispose()
     this.textCanvas.width = 1
     this.textCanvas.height = 1
+  }
+
+  private bindBackground(painter: BackgroundPainter): void {
+    painter.onFailure(() => this.startRecovery())
+  }
+
+  private startRecovery(): void {
+    if (this.disposed) return
+    if (this.recovering) {
+      this.failedAgain = true
+      return
+    }
+    const run = (async () => {
+      do {
+        this.failedAgain = false
+        await this.recover()
+      } while (this.failedAgain && !this.disposed)
+    })()
+    this.recovering = run
+    void run
+      .catch(() => {})
+      .finally(() => {
+        if (this.recovering === run) this.recovering = null
+      })
+  }
+
+  private async recover(): Promise<void> {
+    try {
+      await this.background.recover()
+      this.repaintAll()
+      return
+    } catch {}
+    if (this.disposed) return
+    this.background.dispose()
+    const next = await createBackgroundPainter(this.surfaces, this.order + 1)
+    if (this.disposed) {
+      next.painter.dispose()
+      return
+    }
+    next.painter.resize(this.metrics.width, this.metrics.height)
+    this.background = next.painter
+    this.order = next.order
+    this.bindBackground(next.painter)
+    if (next.surfaceIndex !== this.surface) {
+      this.surface = next.surfaceIndex
+      this.surfaceChanged?.(next.surfaceIndex)
+    }
+    this.repaintAll()
   }
 
   private ensureSurfacesSized(): void {
