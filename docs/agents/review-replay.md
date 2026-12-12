@@ -21,3 +21,18 @@ regression set for evaluating new checks.
 | #2789 | #2799 | 1 |
 | #3178 | #3177 | 4 |
 | #3236 | #3243 | 4 |
+
+## Propose a regression test
+
+Run `bun packages/rove/scripts/propose-guard.ts --preview` to replay the last
+500 PRs. The first supported pattern is missing CLI error documentation.
+Two distinct introductions must each have a later repair. The generator
+checks the old and repaired contract, extracts one literal example per PR
+as data and builds a test that rejects the omission and accepts the repair.
+No model text or historical code runs. A published guard suppresses duplicates.
+
+Use a fresh Rove worktree-only checkout on `test/replay-*` based on origin/main.
+From its root, run the same command with `--write` to create and test locally,
+or `--publish TASK_ID` to also commit, run pre-pr, push and open a PR.
+Choose one mode per checkout. If main moves, publication stops for review.
+Wait for the hosted unit-gate to succeed before merging. No schedule is installed.
