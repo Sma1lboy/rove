@@ -18,6 +18,7 @@ import {
   planWorktreeHandoff,
 } from "@sma1lboy/rove-core/engine/session-handoff-plan.ts"
 import { buildHandoffPrompt } from "@sma1lboy/rove-core/engine/session-handoff.ts"
+import type { TranscriptOrigin } from "@sma1lboy/rove-core/engine/task-transcript.ts"
 import { promptAttachmentsDir } from "@sma1lboy/rove-core/env.ts"
 import { buildPRPrompt } from "@sma1lboy/rove-core/github/pr-prompt.ts"
 import { requireMachine } from "@sma1lboy/rove-core/machines/forward.ts"
@@ -47,6 +48,7 @@ export interface TerminalOpDeps extends AttachmentDeps {
     worktree: string,
     taskTitle?: string,
     review?: boolean,
+    origin?: TranscriptOrigin,
   ): Promise<ChatForkPlan>
   prPrompt(worktree: string): Promise<string>
 }
@@ -202,11 +204,12 @@ export function terminalOps(deps: TerminalOpDeps = realDeps): OpTable {
         const id = taskId(a)
         const tab = tabId(a)
         const { task, worktree } = await worktreeOf(api, id)
-        const active = deps.readTab(id, tab) ?? (initialTabs().tabs[0] as TerminalTab)
+        const active = deps.readTab(id, tab) ?? ({ ...initialTabs().tabs[0], id: tab } as TerminalTab)
         const tabVendor = ((active.kind === "engine" ? active.vendor : undefined) ?? task.vendor) as VendorId
         const source = liveSourceProtocol(active, tabVendor)
         const review = optBool(a, "review")
-        const plan = await deps.planHandoff(active, source, worktree, task.title, review)
+        const plan = await deps.planHandoff(active, source, worktree, task.title, review, task)
+        if (plan.kind === "no-transcript" && plan.unmatched) return { kind: plan.kind, engine: plan.engine }
         if (plan.kind !== "handoff" && active.kind === "engine") {
           const reply = await api
             .verb<{ terminal?: { tail?: readonly string[] } }>("read-output", [

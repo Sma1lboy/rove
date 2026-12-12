@@ -45,6 +45,7 @@ export const en = {
     nothingToFork: "No conversation in this tab to fork yet",
     noSessionYet: "No conversation in this tab yet",
     noSessionYetHint: "Send the engine a prompt; its session ID exists once the conversation starts.",
+    transcriptNotFound: "{engine} transcript not found for {tab}",
     noTranscriptToHandOff: "{engine} keeps no readable transcript to hand over",
   },
   split: {
@@ -112,6 +113,7 @@ export const zh: typeof en = {
     nothingToFork: "这个标签页还没有可派生的对话",
     noSessionYet: "这个标签页还没有对话",
     noSessionYetHint: "先给引擎发一条消息，对话开始后才有会话 ID。",
+    transcriptNotFound: "找不到 {tab} 的 {engine} 对话记录",
     noTranscriptToHandOff: "{engine} 没有可读的对话记录，无法交接",
   },
   split: {

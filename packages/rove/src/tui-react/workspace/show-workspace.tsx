@@ -167,6 +167,7 @@ export function ShowWorkspace(props: {
       onQuickFork={props.onQuickFork}
       initialPrompt={props.initialPrompt}
       hookTabStates={props.task ? engineTabStates.get(props.task.id) : undefined}
+      origin={props.task ?? undefined}
       taskTitle={props.task?.title}
       taskDispatched={props.task?.dispatcher !== undefined}
       onTabVisited={(tabId) => {

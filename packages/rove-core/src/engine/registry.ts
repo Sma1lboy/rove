@@ -41,6 +41,7 @@ export interface EngineProfileSpec {
 }
 
 export interface EngineHistoryReader {
+  matchSession?(worktree: string, origin: import("./task-transcript.ts").TranscriptOrigin): Promise<string | null>
   listSessionIdsForWorktree(worktree: string): Promise<readonly string[]>
   readHistory(sessionId: string): Promise<readonly Message[]>
   readUsageSnapshot?(sessionId: string): Promise<EngineUsageSnapshot | undefined>

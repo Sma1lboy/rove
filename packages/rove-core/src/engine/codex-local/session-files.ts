@@ -37,24 +37,32 @@ function sameStamp(a: FileStamp, b: FileStamp): boolean {
   return a.mtimeMs === b.mtimeMs && a.size === b.size && a.ctimeMs === b.ctimeMs && a.ino === b.ino && a.dev === b.dev
 }
 
-export function rolloutCwd(raw: string): string {
+function rolloutMeta(raw: string) {
   for (const line of raw.split("\n")) {
-    if (!isJsonlLineWithinBound(line)) return ""
+    if (!isJsonlLineWithinBound(line)) return null
     if (!line.trim()) continue
     try {
       const record: unknown = JSON.parse(line)
       if (typeof record !== "object" || record === null || !("type" in record) || record.type !== "session_meta")
-        return ""
-      if (!("payload" in record) || typeof record.payload !== "object" || record.payload === null) return ""
-      return "cwd" in record.payload && typeof record.payload.cwd === "string" ? record.payload.cwd : ""
+        return null
+      if (!("payload" in record) || typeof record.payload !== "object" || record.payload === null) return null
+      const cwd = "cwd" in record.payload && typeof record.payload.cwd === "string" ? record.payload.cwd : ""
+      const timestamp =
+        "timestamp" in record ? record.timestamp : "timestamp" in record.payload ? record.payload.timestamp : undefined
+      return { cwd, startedMs: typeof timestamp === "string" ? Date.parse(timestamp) : Number.NaN }
     } catch {
-      return ""
+      return null
     }
   }
-  return ""
+  return null
+}
+
+export function rolloutCwd(raw: string): string {
+  return rolloutMeta(raw)?.cwd ?? ""
 }
 
 interface SessionFile {
+  startedMs: number
   path: string
   sessionId: string
   cwd: string
@@ -161,9 +169,9 @@ class RolloutCatalog {
           continue
         }
         const raw = await (this.deps.readHead ?? this.deps.readFile)(file).catch(() => "")
-        const cwd = rolloutCwd(raw)
+        const meta = rolloutMeta(raw)
         const sessionId = path.basename(file).match(UUID_AT_END)?.[1]
-        if (cwd && sessionId) next.set(file, { path: file, sessionId, cwd, stamp })
+        if (meta?.cwd && sessionId) next.set(file, { path: file, sessionId, ...meta, stamp })
       }
     }
     await Promise.all(Array.from({ length: Math.min(IO_CONCURRENCY, files.length) }, readNext))
@@ -199,15 +207,16 @@ export function findRolloutFile(
   return catalog(deps).locate(sessionId)
 }
 
+export async function worktreeRollouts(worktree: string, deps: HistoryDeps = defaultHistoryDeps) {
+  if (!worktree) return []
+  return (await catalog(deps).sessions()).filter((file) => sameHistoryWorktree(file.cwd, worktree))
+}
+
 export async function listSessionIdsForWorktree(
   worktree: string,
   deps: HistoryDeps = defaultHistoryDeps,
 ): Promise<string[]> {
-  if (!worktree) return []
-  return (await catalog(deps).sessions())
-    .filter((file) => sameHistoryWorktree(file.cwd, worktree))
-    .map((file) => file.sessionId)
-    .reverse()
+  return (await worktreeRollouts(worktree, deps)).map((file) => file.sessionId).reverse()
 }
 
 export async function findLatestRolloutForWorktree(

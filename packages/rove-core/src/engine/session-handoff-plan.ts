@@ -2,8 +2,10 @@ import type { VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
 import { engineCanFork, getEngineProtocol } from "./engine-presets"
 import { engineDisplayName } from "./interactive-command"
 import { buildHandoffPrompt, handoffContext } from "./session-handoff"
+import { type TranscriptOrigin, taskSessionId } from "./task-transcript.ts"
 
 export interface HandoffSourceTab {
+  readonly id?: string
   readonly kind: string
   readonly sessionId?: string | null
   readonly liveVendor?: string | null
@@ -14,7 +16,7 @@ export type ChatForkPlan =
   | { readonly kind: "fork"; readonly sessionId: string }
   | { readonly kind: "handoff"; readonly prompt: string }
   | { readonly kind: "no-session" }
-  | { readonly kind: "no-transcript"; readonly engine: string }
+  | { readonly kind: "no-transcript"; readonly engine: string; readonly unmatched?: true }
 
 export function liveSourceProtocol(active: HandoffSourceTab, tabVendor: VendorId): VendorId {
   if (getEngineProtocol(tabVendor)) return tabVendor
@@ -28,12 +30,13 @@ export async function planChatContinuation(
   target: VendorId,
   worktree: string,
   taskTitle?: string,
+  origin?: TranscriptOrigin,
 ): Promise<ChatForkPlan> {
   if (target === source && engineCanFork(source)) {
-    const sessionId = await forkSourceSessionId(active, source, worktree)
+    const sessionId = await forkSourceSessionId(active, source, worktree, origin)
     return sessionId ? { kind: "fork", sessionId } : { kind: "no-session" }
   }
-  return planWorktreeHandoff(active, source, worktree, taskTitle)
+  return planWorktreeHandoff(active, source, worktree, taskTitle, false, origin)
 }
 
 export async function planWorktreeHandoff(
@@ -42,11 +45,18 @@ export async function planWorktreeHandoff(
   worktree: string,
   taskTitle?: string,
   excerptOnly = false,
+  origin?: TranscriptOrigin,
 ): Promise<ChatForkPlan> {
-  const sessionId = excerptOnly ? active.sessionId : await forkSourceSessionId(active, source, worktree)
-  if (!sessionId) return { kind: "no-session" }
   const { protocolEntry } = await import("./registry.ts")
   const { history } = protocolEntry(source)
+  const sessionId =
+    excerptOnly && !history.matchSession
+      ? active.sessionId
+      : await forkSourceSessionId(active, source, worktree, origin)
+  if (!sessionId)
+    return history.matchSession
+      ? { kind: "no-transcript", engine: engineDisplayName(source), unmatched: true }
+      : { kind: "no-session" }
   const transcriptPath = excerptOnly ? undefined : await history.transcriptPath(sessionId, worktree)
   const context = handoffContext(await history.readHistory(sessionId).catch(() => []))
   if (!transcriptPath && context.excerpt.length === 0)
@@ -63,18 +73,23 @@ export async function planWorktreeHandoff(
   }
 }
 
-export function tabSessionId(active: HandoffSourceTab, tabVendor: VendorId, worktree: string): Promise<string | null> {
-  return forkSourceSessionId(active, liveSourceProtocol(active, tabVendor), worktree)
+export function tabSessionId(
+  active: HandoffSourceTab,
+  tabVendor: VendorId,
+  worktree: string,
+  origin?: TranscriptOrigin,
+): Promise<string | null> {
+  return forkSourceSessionId(active, liveSourceProtocol(active, tabVendor), worktree, origin)
 }
 
 async function forkSourceSessionId(
   active: HandoffSourceTab,
   vendor: VendorId,
   worktree: string,
+  origin?: TranscriptOrigin,
 ): Promise<string | null> {
   if (active.kind !== "engine") return null
   if (active.sessionId) return active.sessionId
   const { protocolEntry } = await import("./registry.ts")
-  const ids = await protocolEntry(vendor).history.listSessionIdsForWorktree(worktree)
-  return ids.at(-1) ?? null
+  return taskSessionId(protocolEntry(vendor).history, worktree, origin, active.id)
 }

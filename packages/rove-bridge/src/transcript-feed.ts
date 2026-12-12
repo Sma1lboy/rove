@@ -1,6 +1,7 @@
 import { sessionProtocol } from "@sma1lboy/rove-core/engine/engine-presets.ts"
 import { protocolEntry } from "@sma1lboy/rove-core/engine/registry.ts"
 import { supportsStructuredHistory } from "@sma1lboy/rove-core/engine/registry.ts"
+import { taskSessionId } from "@sma1lboy/rove-core/engine/task-transcript.ts"
 import { readTabsSnapshot } from "@sma1lboy/rove-core/tabs/tab-snapshot.ts"
 import type { VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
 import { canonicalEngineTab } from "@sma1lboy/rove-daemon/daemon/engine-tabs"
@@ -348,9 +349,8 @@ export function createBridgeTranscriptFeed(deps: {
       const reader = protocolEntry(vendor).history
       const pinnedId = tab?.kind === "engine" ? tab.sessionId : undefined
       if (pinnedId) return reader.transcriptPath(pinnedId, worktree)
-      const ids = await reader.listSessionIdsForWorktree(worktree)
-      const newest = ids[ids.length - 1]
-      return newest ? reader.transcriptPath(newest, worktree) : null
+      const id = await taskSessionId(reader, worktree, task, tabId ?? tab?.id)
+      return id ? reader.transcriptPath(id, worktree) : null
     },
   })
 }

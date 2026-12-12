@@ -1,4 +1,5 @@
 import { liveSourceProtocol, planWorktreeHandoff } from "@sma1lboy/rove-core/engine/session-handoff-plan.ts"
+import { t } from "@sma1lboy/rove-core/i18n/index.ts"
 import { taskCwd } from "@sma1lboy/rove-core/orchestrator/task-tree.ts"
 import { readDaemonTabs, readTabsSnapshot } from "@sma1lboy/rove-core/tabs/tab-snapshot.ts"
 import type { VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
@@ -22,11 +23,18 @@ export async function handoffBrief(
     throw new ApiError(`${tabId} is not an engine conversation; nothing to hand over`, "BAD_FLAG", helpStep(verb))
   }
   const tabVendor = (source.vendor ?? task.vendor) as VendorId
-  const plan = await planWorktreeHandoff(source, liveSourceProtocol(source, tabVendor), taskCwd(task), task.title)
+  const plan = await planWorktreeHandoff(
+    source,
+    liveSourceProtocol(source, tabVendor),
+    taskCwd(task),
+    task.title,
+    false,
+    task,
+  )
   if (plan.kind === "handoff") return plan.prompt
   throw new ApiError(
     plan.kind === "no-transcript"
-      ? `${plan.engine} keeps no transcript Rove can name, so ${tabId} cannot be handed to another engine`
+      ? t("terminal.tab.transcriptNotFound", { engine: plan.engine, tab: tabId })
       : `${tabId} has no conversation yet; send the prompt directly`,
     plan.kind === "no-transcript" ? "NO_TRANSCRIPT" : "NO_CONVERSATION",
     { taskId: task.id, tabId },

@@ -1,6 +1,7 @@
 import { execFile } from "node:child_process"
 import { open, realpath, stat } from "node:fs/promises"
 import { protocolEntry } from "@sma1lboy/rove-core/engine/registry.ts"
+import { taskSessionId } from "@sma1lboy/rove-core/engine/task-transcript.ts"
 import { isRemoteWorkspace } from "@sma1lboy/rove-core/machines/remote-workspace.ts"
 import { readTabsSnapshot } from "@sma1lboy/rove-core/tabs/tab-snapshot.ts"
 import type { BackgroundCommand } from "@sma1lboy/rove-core/types/engine.ts"
@@ -55,7 +56,7 @@ async function sessionCommands(api: BridgeApi, id: string): Promise<readonly Bac
   const entry = protocolEntry(vendor)
   if (!entry.backgroundCommands) return []
   const pinned = tab?.kind === "engine" ? tab.sessionId : undefined
-  const session = pinned ?? (await entry.history.listSessionIdsForWorktree(worktree)).at(-1)
+  const session = pinned ?? (await taskSessionId(entry.history, worktree, task, tab?.id))
   return session ? entry.backgroundCommands(await entry.history.readHistory(session)) : []
 }
 

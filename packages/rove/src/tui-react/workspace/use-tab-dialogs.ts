@@ -1,5 +1,6 @@
 import { engineDisplayName } from "@sma1lboy/rove-core/engine/interactive-command.ts"
 import { liveSourceProtocol, planChatContinuation } from "@sma1lboy/rove-core/engine/session-handoff-plan.ts"
+import type { TranscriptOrigin } from "@sma1lboy/rove-core/engine/task-transcript.ts"
 import { SHELL_TASK_TITLE } from "@sma1lboy/rove-core/orchestrator/title.ts"
 import { resolveMainRepoRoot } from "@sma1lboy/rove-core/state/repos.ts"
 import {
@@ -42,6 +43,7 @@ export function useTabDialogs(deps: {
   vendor: VendorId
   taskId: string
   worktree: string
+  origin?: TranscriptOrigin
   taskTitle?: string
   liveTitles: ReadonlyMap<string, string>
   update: (next: TabsState) => void
@@ -126,7 +128,14 @@ export function useTabDialogs(deps: {
         replace,
         destination: deps.onSpawnChild ? "child" : "tab",
         plan: (vendor) =>
-          planChatContinuation(active, source, vendor === tabVendor ? source : vendor, deps.worktree, deps.taskTitle),
+          planChatContinuation(
+            active,
+            source,
+            vendor === tabVendor ? source : vendor,
+            deps.worktree,
+            deps.taskTitle,
+            deps.origin,
+          ),
       })
       if (!choice || signal.aborted) return
       const { vendor, plan } = choice

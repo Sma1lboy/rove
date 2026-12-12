@@ -61,7 +61,7 @@ export function HandoffComposer({
   const [prompt, setPrompt] = useState("")
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const [status, setStatus] = useState<"loading" | "ready" | "failed">("loading")
+  const [status, setStatus] = useState<"loading" | "ready" | "failed" | "missing">("loading")
   const bar = useTightBar()
   const uploads = useAttachments(model, setError, undefined, taskId)
   const { attachments, attach, ready } = uploads
@@ -85,7 +85,7 @@ export function HandoffComposer({
         if (res.kind === "handoff" && res.prompt) {
           setPrompt(res.prompt)
           setStatus("ready")
-        } else setStatus("failed")
+        } else setStatus(res.kind === "no-transcript" ? "missing" : "failed")
       },
       () => {
         if (active) setStatus("failed")
@@ -152,9 +152,9 @@ export function HandoffComposer({
             target={engine?.name ?? t("newChat.choose")}
             hint={replace ? t("newChat.replace") : t("newChat.review")}
           />
-          {status === "failed" && (
+          {(status === "failed" || status === "missing") && (
             <div role="alert">
-              {t("newChat.failed")}{" "}
+              {status === "missing" ? t("newChat.transcriptMissing") : t("newChat.failed")}{" "}
               {!prompt && (
                 <Button variant="link" onClick={() => setStatus("loading")}>
                   {t("newSession.retry")}

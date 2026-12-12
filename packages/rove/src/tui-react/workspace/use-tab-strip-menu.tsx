@@ -5,6 +5,7 @@ import { useRenderer } from "@opentui/react"
 import { formatChord } from "@sma1lboy/rove-client/keys/chord-glyphs.ts"
 import { legendCap } from "@sma1lboy/rove-client/keys/help-groups.ts"
 import { tabSessionId } from "@sma1lboy/rove-core/engine/session-handoff-plan.ts"
+import type { TranscriptOrigin } from "@sma1lboy/rove-core/engine/task-transcript.ts"
 import type { TerminalTab } from "@sma1lboy/rove-core/tabs/terminal-tabs-core.ts"
 import type { VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
 import { type ReactNode, useRef, useState } from "react"
@@ -22,6 +23,7 @@ import { DialogConfirm } from "../ui/dialog-confirm"
 import { closeOtherTaskTabs } from "./terminal-tabs-close"
 
 export interface TabStripMenuDeps {
+  readonly origin?: TranscriptOrigin
   readonly taskId: string
   readonly vendor: VendorId
   readonly worktree: string
@@ -99,7 +101,7 @@ export function useTabStripMenu(deps: TabStripMenuDeps): TabStripMenu {
   const copySessionId = async (tabId: string): Promise<void> => {
     const tab = deps.tabs.find((candidate) => candidate.id === tabId)
     if (tab?.kind !== "engine") return
-    const sessionId = await tabSessionId(tab, tab.vendor ?? deps.vendor, deps.worktree)
+    const sessionId = await tabSessionId(tab, tab.vendor ?? deps.vendor, deps.worktree, deps.origin)
     if (sessionId) await copy(tabId, sessionId, "tasks.toast.copiedSession")
     else
       notif.notify({
