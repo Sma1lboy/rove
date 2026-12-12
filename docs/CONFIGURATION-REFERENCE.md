@@ -63,7 +63,7 @@ Set `ROVE_OPEN_EDITOR` (for example `ROVE_OPEN_EDITOR=zed`) to pick the GUI edit
 
 | Key | Values | Default | Effect |
 |---|---|---|---|
-| `engineFallback` | comma-separated engine IDs with optional `:model` | empty | Ordered [routine fallback](./ROUTINES-SESSIONS.md#engine-fallback) preferences |
+| `engineFallback` | comma-separated engine IDs with optional `:model` | empty | Ordered [session handoff](./ENGINES.md#automatic-handoff) and [routine fallback](./ROUTINES-SESSIONS.md#engine-fallback) preferences |
 | `defaultVendor` | engine id | `"claude"` | Fallback default engine |
 | `lastActiveVendor` | engine id | unset | Last picked engine (outranks default) |
 | `engineCommand.<id>` | command string | built-in | Launch command override |

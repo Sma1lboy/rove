@@ -23,6 +23,7 @@ export interface PtyExitWatchOptions {
   readonly inbox?: Pick<AttentionInboxStore, "recordEngineDeath">
   readonly deliveries?: DeliveryDeps
   readonly log?: (line: string) => void
+  readonly onStartupFailure?: (taskId: string, tabId: string) => void
   readonly ownerOf?: PtyOwnerResolver
   readonly path?: string
 }
@@ -35,14 +36,14 @@ export function startPtyExitWatch(opts: PtyExitWatchOptions): () => void {
 
   const sweep = (): void => {
     const host = opts.mods()
-    if (!host) return
+    if (!host && !opts.onStartupFailure) return
     const { records, readable } = readPtyExitStore(path)
     if (!readable) return
     for (const [storeKey, record] of Object.entries(records)) {
       if (seen.get(storeKey) === record.at) continue
       seen.set(storeKey, record.at)
       if (!baselined) continue
-      host.handleUiReport({ kind: "session.exited", ...exitReport(record, ownerOf) })
+      host?.handleUiReport({ kind: "session.exited", ...exitReport(record, ownerOf) })
       publishDeath(record)
     }
     baselined = true
@@ -51,11 +52,19 @@ export function startPtyExitWatch(opts: PtyExitWatchOptions): () => void {
 
   const publishDeath = (record: PtyExitRecord): void => {
     const registry = opts.activity
-    if (!registry && !opts.inbox && !opts.deliveries) return
+    if (!registry && !opts.inbox && !opts.deliveries && !opts.onStartupFailure) return
     const death = engineDeathOf(record)
     if (!death) return
     const { taskId: keyTask, tabId, exit, at } = death
     const taskId = ownerOf(keyTask, tabId, at)
+    if (
+      exit.code !== null &&
+      exit.code > 0 &&
+      exit.code < 128 &&
+      !exit.signal &&
+      (record.layer === "engine" || record.tail.some((line) => ENGINE_EXIT_BANNER.test(line)))
+    )
+      opts.onStartupFailure?.(taskId, tabId)
     registry?.recordEngineDeath(taskId, tabId, exit, at)
     opts.inbox
       ?.recordEngineDeath(taskId, tabId, { exit }, at)

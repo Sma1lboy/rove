@@ -110,3 +110,21 @@ it.each([
     vi.useRealTimers()
   }
 })
+
+it("arms the timer when the second report supplies the reset time and does not notify twice", async () => {
+  const h = harness()
+  await h.fail("w1", "tab-1", "rate_limit")
+  await vi.waitFor(() => expect(h.pasted).toHaveLength(1))
+  await dispatch(
+    "engine.reportEvent",
+    {
+      taskId: "w1",
+      tabId: "tab-1",
+      kind: "turn-failed",
+      detail: { failure: "rate_limit", note: "You've hit your usage limit. Resets in 30m." },
+    },
+    h.ctx,
+  )
+  expect(h.ctx.orch.getTask("w1")?.quotaResume).toBeDefined()
+  expect(h.pasted).toHaveLength(1)
+})

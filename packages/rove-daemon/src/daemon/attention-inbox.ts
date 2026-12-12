@@ -298,12 +298,13 @@ export class AttentionInboxStore {
     await this.deleteTask(taskId).catch((err) => logDaemonError("attention-inbox-task-delete", err))
   }
 
-  notifyEngineSwitch(name: string, engine: string, reason: "startup" | "quota" | "recovered") {
+  notifyEngineSwitch(name: string, engine: string, reason: "startup" | "quota" | "recovered", taskId?: string) {
     this.bus.publish("notice.event", {
       title: this.switchTitle?.(name, engine, reason) ?? name,
       kind: "needs_input",
       at: this.now(),
       source: "engine",
+      ...(taskId ? { taskId } : {}),
     })
   }
   notifyRoutinePause(name: string, count: number, reason: string) {

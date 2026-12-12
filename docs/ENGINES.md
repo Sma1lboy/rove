@@ -113,3 +113,13 @@ Not covered yet: Magpie accounts that report only a balance, and a session sent 
 - [Configuration](CONFIGURATION.md)
 - [API reference](API.md)
 - [Mod authoring](MOD-AUTHORING.md)
+
+## Automatic handoff
+
+Automatic switching is off by default. In `rove config`, set `"engineFallback": "codex:gpt-6.3-astra,claude:claude-sonnet-5-5,antigravity"` to opt into that order. Use `rove api engine-list --status` to choose installed engines. Each entry can receive a brief containing your last request, recent conversation and the transcript path. Only list engines you trust with that content and the working directory.
+
+When a listed engine hits its usage limit or exits with a launch error before work begins, Rove tries the first available alternative. It uses the same `add --parent … --no-worktree --handoff-from tab-N` operation as a manual handoff. A child session continues in the same directory and branch. If a launch failed before a conversation existed, Rove passes the pending initial prompt or starts an idle engine when there is no prompt. Rove sends one switch notice and leaves the source conversation intact. Avoid working in both at once.
+
+The preferred engine is eligible at the next handoff after reset. Rove lets an active turn finish. Failed starts and limits without known resets have an hour-long retry window. These timers live in the daemon. A successful handoff is recorded on the source tab until its next turn to prevent replay after a restart.
+
+If a launch error identifies a child that may already be running, Rove stops trying alternatives to avoid duplicate work. Check that child before retrying. Open gates, billing errors and connector sessions do not trigger automatic handoff. If no transcript or backup is available, the normal quota timer can still resume the original session. [Routines](./ROUTINES-SESSIONS.md#engine-fallback) use their next scheduled run instead.

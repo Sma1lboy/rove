@@ -56,6 +56,7 @@ import { sandboxWatchFromEnv, startSandboxWatch } from "./sandbox-watch.ts"
 import { serializeTask } from "./serialize-task.ts"
 import type { DaemonServer, DaemonServerOptions } from "./server-options.ts"
 import { DaemonResources } from "./server-resources.ts"
+import { SessionFallback } from "./session-fallback.ts"
 import { createSocketOwnershipGuard, listenOnUnixSocket } from "./socket-guard.ts"
 import type { DaemonStopReason, DaemonStoppingPayload } from "./stop-reason.ts"
 import { closeDaemonStores, initDaemonStores } from "./stores.ts"
@@ -330,17 +331,21 @@ async function startOwnedServer(
 
   const modRuntime = maybeStartModRuntime(bus, options, socketPath, (line) => logDaemonInfo("mod-runtime", line))
   resources.defer(() => modRuntime?.stop())
-  const stopPtyExitWatch = modRuntime
-    ? startPtyExitWatch({
-        ...(options.homeDir ? { homeDir: options.homeDir } : {}),
-        mods: () => modRuntime,
-        activity,
-        inbox,
-        deliveries: deliveryDeps,
-        ownerOf,
-        log: (line) => logDaemonInfo("mod-runtime", line),
-      })
-    : () => {}
+  const sessionFallback = new SessionFallback()
+  const stopPtyExitWatch = startPtyExitWatch({
+    ...(options.homeDir ? { homeDir: options.homeDir } : {}),
+    mods: () => modRuntime,
+    activity,
+    inbox,
+    deliveries: deliveryDeps,
+    ownerOf,
+    onStartupFailure: (taskId, tabId) => {
+      const prior = activity.stateOf(taskId, tabId)
+      if (prior === undefined || prior === "idle")
+        void sessionFallback.continue(handlerContext(0), taskId, tabId, "startup")
+    },
+    log: (line) => logDaemonInfo("mod-runtime", line),
+  })
 
   resources.defer(stopPtyExitWatch)
 
@@ -388,6 +393,7 @@ async function startOwnedServer(
       ...stores,
       rowStatus,
       selfLink,
+      sessionFallback,
       promptQueue,
       ...(modRuntime ? { mods: modRuntime } : {}),
       prompts,

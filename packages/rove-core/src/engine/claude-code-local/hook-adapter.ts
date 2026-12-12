@@ -38,7 +38,8 @@ export function claudeVerbForHookEvent(event: string): EngineActivityKind | unde
 
 function failureFromErrorType(errorType: unknown): EngineActivityDetail["failure"] {
   if (typeof errorType !== "string") return "other"
-  if (errorType === "rate_limit" || errorType === "overloaded") return "rate_limit"
+  if (errorType === "rate_limit") return "rate_limit"
+  if (errorType === "overloaded") return "transient"
   if (errorType === "billing_error") return "billing"
   if (errorType === "server_error") return "transient"
   return "other"
