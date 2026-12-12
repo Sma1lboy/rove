@@ -95,6 +95,10 @@ export async function readSessionModel(
 
 export const codexHistoryReader: EngineHistoryReader = {
   async matchSession(worktree, origin) {
+    if (origin.staleSessionId && !origin.prompt) {
+      const ids = await listSessionIdsForWorktree(worktree)
+      return ids.length === 1 ? (ids[0] ?? null) : null
+    }
     if (!origin.prompt?.trim() || !origin.createdAt) return null
     const files = await worktreeRollouts(worktree)
     const start = Date.parse(origin.createdAt ?? "")

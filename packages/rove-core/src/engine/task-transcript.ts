@@ -3,6 +3,7 @@ import { open } from "node:fs/promises"
 import type { EngineHistoryReader } from "./registry.ts"
 
 export interface TranscriptOrigin {
+  readonly staleSessionId?: string
   readonly prompt?: string
   readonly createdAt?: string
 }

@@ -19,6 +19,8 @@ export async function engineSessionExists(
   sessionId: string,
 ): Promise<boolean> {
   if (!sessionId) return false
+  const reader = protocolEntry(vendor).history
+  if (reader.matchSession) return !!(await reader.transcriptPath(sessionId, worktree).catch(() => null))
   return (await sessionIds(vendor, worktree)).includes(sessionId)
 }
 
@@ -28,10 +30,12 @@ export async function discoverSessionId(
   claimed: ReadonlySet<string>,
   origin?: TranscriptOrigin,
   tabId?: string,
+  staleId?: string | null,
 ): Promise<string | null> {
   const reader = protocolEntry(vendor).history
   if (reader.matchSession) {
-    const id = await taskSessionId(reader, worktree, origin, tabId).catch(() => null)
+    const lookup = staleId ? { ...origin, staleSessionId: staleId } : origin
+    const id = await taskSessionId(reader, worktree, lookup, tabId).catch(() => null)
     return id && !claimed.has(id) ? id : null
   }
   return pickUnclaimedSessionId(await sessionIds(vendor, worktree), claimed)

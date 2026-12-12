@@ -1,7 +1,7 @@
 import { discoverSessionId, engineSessionExists } from "@/engine/session-discovery"
 import { deriveTitleFromSessionId } from "@/monitor/auto-title"
 import { protocolSpec } from "@sma1lboy/rove-core/engine/engine-presets.ts"
-import { engineSessionIdFromTitle, protocolEntry } from "@sma1lboy/rove-core/engine/registry.ts"
+import { engineSessionIdFromTitle } from "@sma1lboy/rove-core/engine/registry.ts"
 import type { TranscriptOrigin } from "@sma1lboy/rove-core/engine/task-transcript.ts"
 import {
   type EngineTab,
@@ -42,15 +42,23 @@ export function useTabHydration(rehydrated: boolean, io: TabLifecycleIO): boolea
         for (const tab of engines) {
           const vendor = vendorOfTab(tab)
           if (tab.sessionId) {
-            if (protocolEntry(vendor).history.matchSession && tab.spawned) continue
             const exists = await engineSessionExists(vendor, worktree, tab.sessionId)
             if (cancelled) return
             io.update(setTabSpawned(io.stateRef.current, tab.id, exists))
             if (exists || protocolSpec(vendor).sessionIdentity?.pinFlag) continue
           }
-          const found = await discoverSessionId(vendor, worktree, claimedIds(io), io.propsRef.current.origin, tab.id)
+          const current = io.stateRef.current.tabs.find((t) => t.id === tab.id)
+          if (current?.kind !== "engine" || current.sessionId !== tab.sessionId) continue
+          const found = await discoverSessionId(
+            vendor,
+            worktree,
+            claimedIds(io),
+            io.propsRef.current.origin,
+            tab.id,
+            tab.sessionId,
+          )
           if (cancelled) return
-          if (!found || io.stateRef.current.tabs.find((t) => t.id === tab.id) !== tab) continue
+          if (!found || io.stateRef.current.tabs.find((t) => t.id === tab.id) !== current) continue
           io.update(setTabSpawned(setTabSessionId(io.stateRef.current, tab.id, found), tab.id, true))
         }
       } finally {
