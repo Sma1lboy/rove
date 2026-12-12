@@ -12,7 +12,7 @@ import { useTheme } from "../context/theme"
 import { useAccessor } from "../lib/use-accessor"
 import { useTerminalSize } from "../lib/use-terminal-size"
 
-function ContextChip(props: { chip: ReturnType<typeof contextChip> }) {
+function ContextChip(props: { chip: ReturnType<typeof contextChip>; showAmount: boolean }) {
   const { theme } = useTheme()
   const chip = props.chip
   if (!chip) return null
@@ -25,6 +25,11 @@ function ContextChip(props: { chip: ReturnType<typeof contextChip> }) {
       <text fg={toneColor[chip.tone]} wrapMode="none">
         {chip.percentText}
       </text>
+      {props.showAmount ? (
+        <text fg={theme.textMuted} wrapMode="none">
+          {chip.amountText}
+        </text>
+      ) : null}
     </box>
   )
 }
@@ -75,7 +80,7 @@ export function WorkspaceFrame(props: {
             {footerVisible ? (
               <box flexDirection="row" flexShrink={0} height={1} paddingLeft={1} paddingRight={1} gap={2}>
                 <box flexGrow={1} flexShrink={1} flexDirection="row" gap={2} overflow="hidden">
-                  <ContextChip chip={ctxChip} />
+                  <ContextChip chip={ctxChip} showAmount={!narrow} />
                 </box>
                 <StatusKeyHintBar onOpenSettings={narrow ? undefined : props.onOpenSettings} compact={narrow} />
               </box>
