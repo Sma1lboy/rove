@@ -118,9 +118,8 @@ export function planRoveFastTests(touched, root, { exists = existsSync, listDir 
   for (const rel of normalized) {
     if (isExcludedTest(rel) || rel.startsWith(ARCH_TEST_PREFIX)) continue
 
-    if (rel === "docs/API-CONTRACT.md") {
+    if (rel === "docs/API-CONTRACT.md" || /^packages\/rove(?:-api)?\/src\/cli\/.*\.ts$/.test(rel)) {
       if (exists(join(roveDir, API_DOC_TEST))) targets.add(API_DOC_TEST)
-      continue
     }
     if (rel.startsWith(".agents/skills/rove/")) {
       for (const testRel of SKILL_TESTS) {

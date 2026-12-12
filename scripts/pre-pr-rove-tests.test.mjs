@@ -209,3 +209,21 @@ test("cloudUnitGateDecision skips web/docs/native-only PRs and triggers on rove 
   assert.equal(cloudUnitGateDecision([".github/workflows/unit-gate.yml"]).runTests, true)
   assert.equal(cloudUnitGateDecision(["scripts/pre-pr-rove-tests.mjs"]).runTests, true)
 })
+
+test("a CLI-only diff runs the error table scan alongside its related tests", () => {
+  const contract = "test/cli/api-error-codes-documented.test.ts"
+  const cli = "packages/rove/src/cli/rove.ts"
+  const api = "packages/rove-api/src/cli/api/land-review.ts"
+  const dir = makeTree([`packages/rove/${contract}`, cli, api])
+  try {
+    for (const [source, target] of [
+      [cli, "src/cli/rove.ts"],
+      [api, "../rove-api/src/cli/api/land-review.ts"],
+    ]) {
+      const plan = planRoveFastTests([source], dir)
+      assert.deepEqual(plan.files, [target, contract])
+    }
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
