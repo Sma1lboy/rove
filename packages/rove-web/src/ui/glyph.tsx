@@ -9,6 +9,7 @@ import {
   IconClock,
   IconDots,
   IconExclamationMark,
+  IconFile,
   IconMinus,
   IconPinFilled,
   IconPlus,
@@ -41,6 +42,7 @@ const MARKS = {
   dead: IconSkull,
   retry: IconRefresh,
   jump: IconArrowBackUp,
+  file: IconFile,
 } as const
 
 export type MarkName = keyof typeof MARKS

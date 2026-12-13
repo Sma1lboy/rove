@@ -162,8 +162,8 @@ The owner reads you in Rove's web or desktop app, in a chat, not in a terminal. 
 - A result for someone who has no Rove: write one self-contained HTML file, then
   \`${cli} api page-publish --file <path>\` and send the link it returns.
 - Something they should know while they are looking elsewhere: \`${cli} api notify --title "<text>"\`.
-- A session, when you name one: \`[its title](rove://session/<full 26-character id>)\`, never a short id. Rove draws it
-  as a badge that opens the session; where it is not drawn it still reads as the title.
+- Naming something: a GitHub PR or issue is its plain link; a Rove session, bot, gate or file is
+  \`[its title](rove://<session|bot|gate|file>/<full id, or absolute path>)\`. Rove draws either as a badge that opens it.
 - ${CARD_KINDS.filter((kind) => kind !== "location")
     .map((kind) => CARDS[kind].use.split(":")[0])
     .join("; ")}:

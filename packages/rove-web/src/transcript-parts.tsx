@@ -1,10 +1,11 @@
 import { type ReactNode, createContext, useContext, useEffect, useState } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
 import { BotAvatar } from "./bot-avatar.tsx"
-import { isBot } from "./bots.ts"
+import { botById, isBot } from "./bots.ts"
 import { headlessLive, liveKey } from "./headless-live.ts"
 import { t } from "./i18n/index.ts"
-import { MarkdownView, type SessionLinks, SessionLinksContext } from "./markdown-view.tsx"
+import { MarkdownView, MentionsContext } from "./markdown-view.tsx"
+import { renderMention } from "./mentions.tsx"
 import type { AppModel } from "./model.ts"
 import { ownFileBrief, roveApiBrief } from "./rove-api-brief.ts"
 import { useEngineTab } from "./screen-chat.ts"
@@ -95,22 +96,18 @@ export function TaskTitlesFrom(props: { model: AppModel; taskId?: string; childr
   const output = useStore(headlessLive)[liveKey(props.taskId ?? "", tab ?? "")] ?? null
   const bots: MadeBots = {
     find: ({ name, id }) => {
-      const all = (rows?.tasks ?? []).filter(isBot)
-      const home = (task: TaskRow) => task.repo.replace(/\\/g, "/").endsWith(`/bots/${id}`)
-      return (id ? all.find(home) : undefined) ?? all.filter((task) => task.label === name).pop()
+      const tasks = rows?.tasks ?? []
+      return (id ? botById(tasks, id) : undefined) ?? tasks.filter((task) => isBot(task) && task.label === name).pop()
     },
     open: (taskId) => model.select(taskId),
   }
-  const sessions: SessionLinks = {
-    find: (id) => rows?.tasks.find((row) => row.id === id),
-    open: (id) => model.select(id),
-  }
+  const mention = (href: string) => renderMention(href, { rows, model, taskId: props.taskId })
   return (
     <TaskTitles.Provider value={(id) => rows?.tasks.find((row) => row.id === id)?.label}>
       <Bots.Provider value={bots}>
-        <SessionLinksContext.Provider value={sessions}>
+        <MentionsContext.Provider value={mention}>
           <RunningOutput.Provider value={output}>{children}</RunningOutput.Provider>
-        </SessionLinksContext.Provider>
+        </MentionsContext.Provider>
       </Bots.Provider>
     </TaskTitles.Provider>
   )

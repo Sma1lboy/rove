@@ -1,4 +1,5 @@
 import type { ContextPayload } from "@sma1lboy/rove-api/cli/api/context-view.ts"
+import { plainRoveLinks } from "@sma1lboy/rove-core/lib/connector-sent.ts"
 import type { TaskGroup } from "@sma1lboy/rove-core/lib/task-group.ts"
 
 export const BUBBLE_CHARS = 1800
@@ -84,7 +85,7 @@ export function renderStatus(payload: ContextPayload): string {
 }
 
 export function toBubbles(text: string): string[] {
-  const pieces = text
+  const pieces = plainRoveLinks(text)
     .trim()
     .split("\n")
     .flatMap((line) => line.match(new RegExp(`[\\s\\S]{1,${BUBBLE_CHARS}}`, "g")) ?? [""])

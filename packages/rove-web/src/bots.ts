@@ -173,6 +173,8 @@ export function dropSilentCheckins(entries: readonly Entry[]): Entry[] {
 }
 
 export const isBot = (task: Pick<TaskRow, "connector"> | null | undefined): boolean => task?.connector === "bot"
+export const botById = (tasks: readonly TaskRow[], id: string): TaskRow | undefined =>
+  tasks.find((task) => isBot(task) && task.repo.replace(/\\/g, "/").endsWith(`/bots/${id}`))
 export const botTab = (tabs: readonly { readonly id: string; readonly kind: string }[]): string =>
   tabs.find((tab) => tab.kind === "engine")?.id ?? "tab-1"
 
