@@ -1,6 +1,5 @@
 import { legendCap } from "@sma1lboy/rove-client/keys/help-groups.ts"
 import type { SplitView, TabRow } from "rove-bridge/protocol"
-import { ConfirmDialog, TextDialog } from "./dialogs.tsx"
 import { t } from "./i18n/index.ts"
 import { terminalText } from "./keymap-text.ts"
 import { type AppModel, preferredTab } from "./model.ts"
@@ -10,6 +9,7 @@ import { createStore } from "./store.ts"
 import { streamKey } from "./term-contract.ts"
 import { termFor } from "./term-control.ts"
 import { type MenuItem, dialog, toast } from "./ui.ts"
+import { ConfirmDialog, TextDialog } from "./ui/dialogs.tsx"
 import { prefixHint } from "./user-keys.ts"
 
 export const activeLeaves = createStore<Readonly<Record<string, { readonly sig: string; readonly leaf: string }>>>({})

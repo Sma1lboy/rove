@@ -1,7 +1,6 @@
 import { IconClock, IconLayoutKanban, IconRobot } from "@tabler/icons-react"
 import { useState } from "react"
 import type { RowStatus, TaskRow } from "rove-bridge/protocol"
-import { Choice, Group, IntRow, ReadOnlyRow, Row, TextRow, Toggle } from "../settings-rows.tsx"
 import { Button } from "../ui/button.tsx"
 import { PickerMenu, type PickerRow, QueueRows } from "../ui/chat-composer.tsx"
 import { Chip } from "../ui/chip.tsx"
@@ -15,6 +14,7 @@ import { projectHead } from "../ui/rail.ts"
 import { CHIPS, ROW_TITLE_RAIL, rowClass } from "../ui/row.ts"
 import { SEARCH_HEAD } from "../ui/search.ts"
 import { SessionPill } from "../ui/session-pill.tsx"
+import { Choice, Group, IntRow, ReadOnlyRow, Row, TextRow, Toggle } from "../ui/settings-rows.tsx"
 import { SETTINGS_GROUP_LABEL } from "../ui/settings.ts"
 import { SheetRow } from "../ui/sheet.tsx"
 import { StatusDots } from "../ui/status-dots.tsx"
@@ -213,7 +213,7 @@ function Pages() {
   const [did, setDid] = useState("")
   return (
     <>
-      <Tile name="Group · Row · Toggle · Choice · TextRow · IntRow · ReadOnlyRow" from="settings-rows.tsx" wide>
+      <Tile name="Group · Row · Toggle · Choice · TextRow · IntRow · ReadOnlyRow" from="ui/settings-rows.tsx" wide>
         <div className="w-full">
           <Group title="Updates" hint="How this computer hears about new versions.">
             <Choice

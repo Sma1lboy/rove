@@ -1,11 +1,11 @@
 import type { TaskRow } from "rove-bridge/protocol"
 import { BridgeRequestError } from "./bridge.ts"
-import { ConfirmDialog, errorText } from "./dialogs.tsx"
 import { t } from "./i18n/index.ts"
 import type { AppModel } from "./model.ts"
 import { type RetryBrief, retrySeed } from "./retry-seed.ts"
 import { tc } from "./tui-copy.ts"
 import { actionDrafts, dialog, newSession, openNewSessionFrom, toast } from "./ui.ts"
+import { ConfirmDialog, errorText } from "./ui/dialogs.tsx"
 
 export async function openRetry(model: AppModel, task: TaskRow): Promise<void> {
   const saved = actionDrafts.get().find((seed) => seed.retryOf?.id === task.id)

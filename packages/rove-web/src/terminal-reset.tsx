@@ -1,10 +1,10 @@
 import type { BridgeClient } from "./bridge.ts"
-import { ConfirmDialog } from "./dialogs.tsx"
 import { t } from "./i18n/index.ts"
 import { terminalText } from "./keymap-text.ts"
 import { beginReset, endReset } from "./reset-guard.ts"
 import { streamKey } from "./term-contract.ts"
 import { dialog } from "./ui.ts"
+import { ConfirmDialog } from "./ui/dialogs.tsx"
 
 export function confirmTerminalReset(
   client: BridgeClient,

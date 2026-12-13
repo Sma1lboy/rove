@@ -9,10 +9,10 @@ import type {
 import { t } from "./i18n/index.ts"
 import { putAttachment } from "./kanban-attach.ts"
 import type { AppModel } from "./model.ts"
-import { Choice, Group, Row, Toggle } from "./settings-rows.tsx"
 import { termFor } from "./term-control.ts"
 import { activeStream, toast } from "./ui.ts"
 import { Button } from "./ui/button.tsx"
+import { Choice, Group, Row, Toggle } from "./ui/settings-rows.tsx"
 
 const MODIFIERS: readonly SnapshotModifier[] = ["shift", "control", "option", "command"]
 

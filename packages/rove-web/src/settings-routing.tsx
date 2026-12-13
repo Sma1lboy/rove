@@ -1,15 +1,15 @@
 import { useState } from "react"
 import type { BridgeClient } from "./bridge.ts"
-import { errorText } from "./dialogs.tsx"
 import { t } from "./i18n/index.ts"
 import { useNarrow } from "./layout.ts"
 import { useRemembered } from "./remembered.ts"
 import { ts, tt } from "./settings-copy.ts"
-import { Choice, Group, ReadOnlyRow, Row } from "./settings-rows.tsx"
 import { toast } from "./ui.ts"
 import { Button } from "./ui/button.tsx"
 import { Chevron } from "./ui/chevron.tsx"
+import { errorText } from "./ui/dialogs.tsx"
 import { Segmented } from "./ui/segmented.tsx"
+import { Choice, Group, ReadOnlyRow, Row } from "./ui/settings-rows.tsx"
 import {
   SETTINGS_ACTIONS,
   SETTINGS_BODY,

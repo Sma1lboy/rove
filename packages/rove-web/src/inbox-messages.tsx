@@ -1,11 +1,11 @@
 import { type ReactNode, useEffect, useState } from "react"
-import { errorText } from "./dialogs.tsx"
 import { t } from "./i18n/index.ts"
 import { MarkdownView } from "./markdown-view.tsx"
 import type { AppModel } from "./model.ts"
 import { ImageRef } from "./transcript-image.tsx"
 import { toast } from "./ui.ts"
 import { Button } from "./ui/button.tsx"
+import { errorText } from "./ui/dialogs.tsx"
 import * as s from "./ui/transcript.ts"
 
 interface Message {

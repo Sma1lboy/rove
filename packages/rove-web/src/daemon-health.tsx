@@ -1,11 +1,11 @@
 import { useEffect } from "react"
 import type { BridgeClient } from "./bridge.ts"
-import { ConfirmDialog } from "./dialogs.tsx"
 import { everyVisible } from "./every-visible.ts"
 import { t } from "./i18n/index.ts"
 import { createStore } from "./store.ts"
 import { tc } from "./tui-copy.ts"
 import { dialog, toast } from "./ui.ts"
+import { ConfirmDialog } from "./ui/dialogs.tsx"
 
 interface DaemonHealth {
   readonly stale: boolean

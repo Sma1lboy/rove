@@ -1,10 +1,10 @@
 import { useState } from "react"
 import type { BridgeClient } from "./bridge.ts"
-import { errorText } from "./dialogs.tsx"
 import { t } from "./i18n/index.ts"
 import { remember, useRemembered } from "./remembered.ts"
-import { Group, Row, TextRow } from "./settings-rows.tsx"
 import { toast } from "./ui.ts"
+import { errorText } from "./ui/dialogs.tsx"
+import { Group, Row, TextRow } from "./ui/settings-rows.tsx"
 import { SETTINGS_INPUT } from "./ui/settings.ts"
 import { SectionPending, Stale } from "./ui/stale.tsx"
 

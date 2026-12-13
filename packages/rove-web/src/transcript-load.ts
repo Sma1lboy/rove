@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
 import { type BridgeClient, BridgeRequestError } from "./bridge.ts"
-import { errorText } from "./dialogs.tsx"
 import { keepEntry, keptEntries } from "./kept.ts"
 import type { AppModel } from "./model.ts"
 import { createStore, useSelector } from "./store.ts"
@@ -14,6 +13,7 @@ import {
   addPage,
   isTranscriptUpdateEvent,
 } from "./transcript-data.ts"
+import { errorText } from "./ui/dialogs.tsx"
 
 const PAGE = 50
 

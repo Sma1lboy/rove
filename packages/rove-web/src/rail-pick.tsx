@@ -2,7 +2,6 @@ import type { KeyboardEvent, MouseEvent } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
 import { isBot } from "./bots.ts"
 import { BridgeRequestError } from "./bridge.ts"
-import { ConfirmDialog, TextDialog, errorText } from "./dialogs.tsx"
 import { t } from "./i18n/index.ts"
 import type { AppModel } from "./model.ts"
 import { taskEdit } from "./optimistic.ts"
@@ -11,6 +10,7 @@ import type { NavRow } from "./rail.ts"
 import { createStore } from "./store.ts"
 import { tc } from "./tui-copy.ts"
 import { type MenuItem, dialog, toast } from "./ui.ts"
+import { ConfirmDialog, TextDialog, errorText } from "./ui/dialogs.tsx"
 
 export const railPick = createStore<{ readonly ids: ReadonlySet<string>; readonly anchor: string | null }>({
   ids: new Set(),

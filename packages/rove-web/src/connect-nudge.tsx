@@ -1,10 +1,10 @@
 import { CONNECTORS, type ConnectorId, readConnectors } from "./connectors-status.ts"
-import { DialogShell } from "./dialogs.tsx"
 import { t } from "./i18n/index.ts"
 import { openConnectors } from "./layout.ts"
 import type { AppModel } from "./model.ts"
 import { closeDialog, dialog } from "./ui.ts"
 import { Button } from "./ui/button.tsx"
+import { DialogShell } from "./ui/dialogs.tsx"
 import { DIALOG_BODY } from "./ui/overlay.ts"
 import { ACTIONS } from "./ui/text.ts"
 

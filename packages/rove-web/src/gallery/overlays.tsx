@@ -1,12 +1,12 @@
 import { IconSettings } from "@tabler/icons-react"
 import { useState } from "react"
 import { ChipRow } from "../chip-row.tsx"
-import { ChoiceDialog, ConfirmDialog, DialogActions, DialogShell, TextDialog } from "../dialogs.tsx"
 import { BranchesMenu, ChipPopover, ChoiceMenu, SearchList } from "../new-session-menus.tsx"
 import { type MenuItem, type ToastTone, closeDialog, dialog, menu, toast } from "../ui.ts"
 import { Button } from "../ui/button.tsx"
 import { ConfirmInline } from "../ui/confirm-inline.tsx"
 import { ConnectorHead } from "../ui/connector-head.tsx"
+import { ChoiceDialog, ConfirmDialog, DialogActions, DialogShell, TextDialog } from "../ui/dialogs.tsx"
 import { ErrorLine } from "../ui/error-line.tsx"
 import { MenuBackRow } from "../ui/menu-back.tsx"
 import { BarCapsule, CountBadge, DialogClose, NavButton } from "../ui/nav-button.tsx"
@@ -43,7 +43,7 @@ function Dialogs() {
     setSaid(text)
   }
   return (
-    <Tile name="TextDialog, ConfirmDialog, ChoiceDialog, DialogShell" from="dialogs.tsx" wide>
+    <Tile name="TextDialog, ConfirmDialog, ChoiceDialog, DialogShell" from="ui/dialogs.tsx" wide>
       <Button
         variant="action"
         onClick={() =>

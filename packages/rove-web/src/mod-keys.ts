@@ -1,9 +1,9 @@
 import { useEffect } from "react"
 import { chordCandidates } from "./chord.ts"
-import { errorText } from "./dialogs.tsx"
 import { t } from "./i18n/index.ts"
 import type { AppModel } from "./model.ts"
 import { dialog, page, toast } from "./ui.ts"
+import { errorText } from "./ui/dialogs.tsx"
 import { type ModChord, modChordsLive, modHit, userKeys } from "./user-keys.ts"
 import { typingInField } from "./workspace-keys.tsx"
 

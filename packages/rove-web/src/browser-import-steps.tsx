@@ -5,11 +5,11 @@ import {
   type DesktopChromeCookieErrorCode,
   desktopBrowser,
 } from "./desktop-browser.ts"
-import { DialogShell } from "./dialogs.tsx"
 import { t, useLocale } from "./i18n/index.ts"
 import { BrowserLogo } from "./ui/browser-logo.tsx"
 import { BROWSER_PICK_LIST } from "./ui/browser-picker-row.tsx"
 import { Button } from "./ui/button.tsx"
+import { DialogShell } from "./ui/dialogs.tsx"
 import { ErrorLine } from "./ui/error-line.tsx"
 import { DIALOG_BODY } from "./ui/overlay.ts"
 import { ACTIONS, HINT } from "./ui/text.ts"

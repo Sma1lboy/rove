@@ -5,7 +5,6 @@ import {
   moveBoardSelection,
 } from "@sma1lboy/rove-core/state/issue-board.ts"
 import { useEffect, useRef, useState } from "react"
-import { ConfirmDialog, errorText } from "./dialogs.tsx"
 import { t } from "./i18n/index.ts"
 import { ISSUE_STATUSES, type Issue, IssueDrawer, type IssueStatus, type Outcome } from "./kanban-drawer.tsx"
 import { type Placement, startStory } from "./kanban-start.ts"
@@ -22,6 +21,7 @@ import {
 } from "./pages-kit.ts"
 import { useStore } from "./store.ts"
 import { type MenuItem, dialog, menu, page, toast } from "./ui.ts"
+import { ConfirmDialog, errorText } from "./ui/dialogs.tsx"
 
 import { type Board, Card, TONE, useBoards, useEngines } from "./kanban-parts.tsx"
 import { useNarrow } from "./layout.ts"

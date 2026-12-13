@@ -6,9 +6,9 @@ import type { AppModel } from "./model.ts"
 import { setPref, usePrefs } from "./prefs.ts"
 import { ts } from "./settings-copy.ts"
 import { BindingCaps, BindingRows, bindingHint, useBindingEditor } from "./settings-keys-editor.tsx"
-import { Choice, Group, Row } from "./settings-rows.tsx"
 import { useStore } from "./store.ts"
 import { Button } from "./ui/button.tsx"
+import { Choice, Group, Row } from "./ui/settings-rows.tsx"
 import { DEFAULT_USER_KEYS, loadUserKeys, userKeys } from "./user-keys.ts"
 
 export function KeysSection({ model }: { model: AppModel }) {
