@@ -39,7 +39,7 @@ export function useBoards(model: AppModel, tick: number) {
   const repoKey = taskRepos.join("\n")
   const [kept] = useState(() => recall<readonly Board[]>(model, "kanban.boards"))
   const [boards, setBoards] = useState<readonly Board[] | null>(kept.value ?? null)
-  const [stale, setStale] = useState(kept.kept)
+  const [stale, setStale] = useState(kept.value !== undefined)
   // biome-ignore lint/correctness/useExhaustiveDependencies: tick is a trigger; the body reads taskRepos through repoKey
   useEffect(() => {
     let live = true

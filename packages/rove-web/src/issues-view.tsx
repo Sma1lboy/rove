@@ -85,7 +85,7 @@ function IssueList({ model }: { model: AppModel }) {
   const linkMap = (reply: Links) => Object.fromEntries(reply.links.map((link) => [link.number, link.taskId]))
   const [kept] = useState(() => (repo ? recall<{ items: WorkItem[] }>(c, "workitem.list", listKey(repo, false)) : null))
   const [items, setItems] = useState<readonly WorkItem[] | null>(kept?.value?.items ?? null)
-  const [stale, setStale] = useState(kept?.kept === true)
+  const [stale, setStale] = useState(kept?.value !== undefined)
   const [links, setLinks] = useState<Readonly<Record<number, string>>>(() => {
     const last = repo ? lastReply<Links>(c, "workitem.links", { repo }) : undefined
     return last ? linkMap(last) : {}
@@ -112,7 +112,7 @@ function IssueList({ model }: { model: AppModel }) {
     const key = listKey(repo, mine)
     const last = recall<{ items: WorkItem[] }>(c, "workitem.list", key)
     setItems(last.value?.items ?? null)
-    setStale(last.kept)
+    setStale(last.value !== undefined)
     c.request<{ items: WorkItem[] }>("workitem.list", { ...key, ...(forced ? { refresh: true } : {}) })
       .then((res) => {
         if (!live) return
