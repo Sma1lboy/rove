@@ -180,6 +180,8 @@ export const LIVE_STATUS_TEXT =
   "min-w-0 flex-1 truncate bg-[linear-gradient(90deg,var(--muted)_0%,var(--muted)_35%,var(--ink)_50%,var(--muted)_65%,var(--muted)_100%)] bg-size-[300%_100%] bg-clip-text text-transparent motion-safe:animate-shimmer motion-reduce:text-muted"
 
 export const LIVE_MENU = `mt-3 flex flex-col gap-1 rounded-md border-hairline border-line bg-inset p-1.5 ${BOT_WIDTH} group-data-bot/chat:min-w-[min(100%,22rem)] group-data-bot/chat:rounded-3xl group-data-bot/chat:border-none group-data-bot/chat:bg-surface group-data-bot/chat:p-3`
+export const LIVE_MENU_TABS =
+  "mx-1 mt-1 mb-1 flex-wrap group-data-bot/chat:mt-0 group-data-bot/chat:mx-2 group-data-bot/chat:mb-2"
 export const LIVE_MENU_HEAD = "flex items-start gap-1"
 export const LIVE_MENU_SKIP = "ml-auto flex-none"
 export const LIVE_MENU_TITLE = "m-0 min-w-0 flex-1 px-2 pt-1 pb-0.5 font-semibold group-data-bot/chat:pb-2.5"

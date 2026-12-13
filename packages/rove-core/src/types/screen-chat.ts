@@ -48,8 +48,16 @@ export interface ScreenMenuOption {
   readonly keys: string
 }
 
+export interface ScreenMenuTab {
+  readonly label: string
+  readonly current?: true
+  readonly done?: true
+  readonly keys: string
+}
+
 export interface ScreenMenu {
   readonly title: string
+  readonly tabs?: readonly ScreenMenuTab[]
   readonly body: readonly string[]
   readonly options: readonly ScreenMenuOption[]
 }

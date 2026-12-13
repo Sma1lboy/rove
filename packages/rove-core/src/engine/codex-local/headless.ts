@@ -8,6 +8,7 @@ import {
   type HeadlessHost,
   type HeadlessMode,
   type HeadlessRunner,
+  askSteps,
   outputTail,
 } from "../headless/live.ts"
 import { findCodexBinary } from "./binary.ts"
@@ -79,6 +80,7 @@ const POLICY: Record<string, { approval: string; sandbox: string; policy: Record
 type Json = Record<string, unknown>
 interface Question {
   readonly id: string
+  readonly header?: string
   readonly question: string
   readonly options: readonly { readonly label: string; readonly description: string }[] | null
 }
@@ -187,28 +189,27 @@ export function createCodexNotifier(
 }
 
 async function askQuestions(host: HeadlessHost, id: string, questions: readonly Question[]): Promise<Json> {
-  const answers: Record<string, { answers: string[] }> = {}
-  for (const q of questions) {
-    const options = q.options ?? []
-    const key = await host.ask({
-      id: `${id}:${q.id}`,
+  const keys = await askSteps(
+    host,
+    id,
+    questions.map((q) => ({
+      label: q.header,
       title: q.question,
-      body: [],
       options: [
-        ...options.map((o, n) => ({
+        ...(q.options ?? []).map((o, n) => ({
           key: String(n),
           label: o.label,
           ...(o.description ? { detail: o.description } : {}),
         })),
         { key: "deny", label: t("gates.decision.skip") },
       ],
-    })
-    const picked = options[Number(key)]
-    answers[q.id] = { answers: picked ? [picked.label] : key === ASK_REPLIED ? [ASK_DEFERRED] : [] }
-    if (key === ASK_REPLIED) {
-      for (const rest of questions) answers[rest.id] ??= { answers: [] }
-      break
-    }
+    })),
+    (key) => key === ASK_REPLIED,
+  )
+  const answers: Record<string, { answers: string[] }> = {}
+  for (const [i, q] of questions.entries()) {
+    const picked = q.options?.[Number(keys[i])]
+    answers[q.id] = { answers: picked ? [picked.label] : keys[i] === ASK_REPLIED ? [ASK_DEFERRED] : [] }
   }
   return { answers }
 }

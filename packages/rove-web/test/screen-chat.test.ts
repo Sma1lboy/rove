@@ -288,6 +288,10 @@ describe("the choices the engine's source defines, as recorded from 2.1.333", ()
     ])
     expect(menu).toEqual({
       title: "Which languages?",
+      tabs: [
+        { label: "Languages", keys: "", current: true, done: true },
+        { label: "Submit", keys: "\x1b[C" },
+      ],
       body: [],
       options: [
         { label: "TypeScript", detail: "Typed JavaScript.", checked: true, keys: "\x1b[A\x1b[A\r" },

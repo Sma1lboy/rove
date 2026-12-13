@@ -4,6 +4,7 @@ import { CardView } from "../cards/card-view.tsx"
 import type { DesktopBrowserImportSourceId } from "../desktop-browser.ts"
 import { MarkdownView } from "../markdown-view.tsx"
 import { RowTokens } from "../row-tokens.tsx"
+import { ScreenBlocks } from "../screen-chat-view.tsx"
 import { Thinking, ToolRow, ToolsFold } from "../transcript-parts.tsx"
 import { BotSection } from "../ui/bot-section.tsx"
 import { BrowserLogo } from "../ui/browser-logo.tsx"
@@ -11,7 +12,14 @@ import { BrowserPickerRow } from "../ui/browser-picker-row.tsx"
 import { Button } from "../ui/button.tsx"
 import { Arrive } from "../ui/motion.tsx"
 import { Segmented } from "../ui/segmented.tsx"
+import { CHAT } from "../ui/transcript.ts"
 import { Tile } from "./tile.tsx"
+
+const QUESTIONS = [
+  { label: "Install", title: "How do others install Rove UI?" },
+  { label: "Docs site", title: "Where do the docs live?" },
+  { label: "Name", title: "What is the package called?" },
+]
 
 const MARKDOWN = `## Refund rounding
 
@@ -113,6 +121,7 @@ function Transcript() {
 function More() {
   const [picked, setPicked] = useState<readonly string[]>(["chrome"])
   const [rows, setRows] = useState<readonly number[]>([1, 2])
+  const [asked, setAsked] = useState(1)
   return (
     <>
       <Tile name="BrowserPickerRow, BrowserLogo" from="ui/browser-picker-row.tsx, ui/browser-logo.tsx">
@@ -153,6 +162,38 @@ function More() {
               ]}
             />
           </span>
+        </div>
+      </Tile>
+      <Tile name="Question card, several questions" from="screen-chat-view.tsx" wide>
+        <div className="flex w-full flex-col gap-4">
+          {[false, true].map((bot) => (
+            <div key={String(bot)} className={CHAT} data-bot={bot ? "" : undefined}>
+              <ScreenBlocks
+                blocks={[]}
+                details={new Map()}
+                skip=""
+                onAnswer={(keys) => keys && setAsked(Number(keys))}
+                menu={{
+                  title: QUESTIONS[asked]?.title ?? "",
+                  body: [],
+                  tabs: QUESTIONS.map((q, i) => ({
+                    label: q.label,
+                    keys: String(i),
+                    ...(i === asked && { current: true as const }),
+                    ...(i < 1 && { done: true as const }),
+                  })),
+                  options: [
+                    {
+                      label: "Reuse shadcn's CLI",
+                      detail: "Publish a registry and let npx shadcn add fetch it",
+                      keys: "",
+                    },
+                    { label: "A GitHub repo", detail: "A manifest at the repo root, no site to host", keys: "" },
+                  ],
+                }}
+              />
+            </div>
+          ))}
         </div>
       </Tile>
       <Tile name="Arrive" from="ui/motion.tsx">

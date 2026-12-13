@@ -5,6 +5,7 @@ import type {
   ScreenInline,
   ScreenMenu,
   ScreenMenuOption,
+  ScreenMenuTab,
   ScreenMode,
   ScreenPart,
   ScreenRow,
@@ -274,6 +275,26 @@ function optionWords(row: ScreenRow, from: number): { label: string; aside: stri
   }
 }
 
+const TAB = /([☐☒✔]) (.+?)(?=\s+[☐☒✔] |\s*→?\s*$)/g
+
+function tabsOf(row: ScreenRow): ScreenMenuTab[] {
+  const text = textOf(row)
+  let from = 0
+  let lit = -1
+  for (const run of row) {
+    if (hued(run.bg)) lit = from + run.text.search(/\S/)
+    from += run.text.length
+  }
+  const found = [...text.matchAll(TAB)]
+  const current = found.findIndex((tab) => tab.index === lit)
+  return found.map((tab, i) => ({
+    label: (tab[2] as string).trim(),
+    keys: (i > current ? "\x1b[C" : "\x1b[D").repeat(current === -1 ? 0 : Math.abs(i - current)),
+    ...(i === current && { current: true as const }),
+    ...(tab[1] === "☒" && { done: true as const }),
+  }))
+}
+
 function menuOf(rows: readonly ScreenRow[]): { start: number; menu: ScreenMenu } | null {
   const line = (i: number): string => textOf(rows[i] as ScreenRow).trimEnd()
   const isCursor = (row: ScreenRow): boolean => {
@@ -340,10 +361,13 @@ function menuOf(rows: readonly ScreenRow[]): { start: number; menu: ScreenMenu }
     })
   const titleRow = above.find((i) => inked(rows[i] as ScreenRow).every((run) => run.bold)) ?? above.at(-1)
   if (start === top && titleRow !== undefined) start = Math.min(...above)
+  const bar = rows.slice(start, top).find((row) => textOf(row).trimStart().startsWith("←"))
+  const tabs = bar ? tabsOf(bar) : []
   return {
     start,
     menu: {
       title: titleRow === undefined ? "" : line(titleRow).trim(),
+      ...(tabs.length > 1 && { tabs }),
       body: above.filter((i) => i !== titleRow).map((i) => line(i).trim()),
       options,
     },

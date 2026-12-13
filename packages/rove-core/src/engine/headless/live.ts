@@ -13,6 +13,7 @@ export interface HeadlessAsk {
   readonly title: string
   readonly body: readonly string[]
   readonly options: readonly { readonly key: string; readonly label: string; readonly detail?: string }[]
+  readonly steps?: readonly { readonly label: string; readonly current?: true; readonly done?: true }[]
 }
 
 export interface HeadlessModel {
@@ -133,6 +134,41 @@ export interface HeadlessSession {
 }
 
 export const ASK_REPLIED = "replied"
+export const ASK_STEP = "step:"
+
+export async function askSteps(
+  host: Pick<HeadlessHost, "ask">,
+  id: string,
+  cards: readonly (Pick<HeadlessAsk, "title" | "options"> & { readonly label?: string })[],
+  last: (key: string) => boolean,
+): Promise<(string | undefined)[]> {
+  const keys: (string | undefined)[] = cards.map(() => undefined)
+  for (let at = 0; at !== -1; ) {
+    const card = cards[at] as (typeof cards)[number]
+    const key = await host.ask({
+      id: `${id}:${at}`,
+      title: card.title,
+      body: [],
+      options: card.options,
+      ...(cards.length > 1 && {
+        steps: cards.map((step, i) => ({
+          label: step.label?.trim() || String(i + 1),
+          ...(i === at && { current: true as const }),
+          ...(keys[i] !== undefined && { done: true as const }),
+        })),
+      }),
+    })
+    if (key.startsWith(ASK_STEP)) {
+      const to = Number(key.slice(ASK_STEP.length))
+      if (cards[to]) at = to
+      continue
+    }
+    keys[at] = key
+    if (last(key)) break
+    at = keys.indexOf(undefined)
+  }
+  return keys
+}
 
 export const ASK_DEFERRED =
   "The user has not answered yet and sent a message instead; it follows, handle it first. Rove keeps this question open for them, and their answer reaches you later as a message that starts with [ROVE GATE … answered]. Do not ask it again."
