@@ -36,7 +36,7 @@ cat > components.json <<JSON
   "registries": { "@rove": "http://localhost:$port/r/{name}.json" }
 }
 JSON
-bunx shadcn@latest add @rove/theme-rove @rove/button @rove/agent-status @rove/menu @rove/segmented @rove/tabs @rove/switch @rove/keycap @rove/dots @rove/error-line @rove/confirm-inline @rove/text-field @rove/number-field @rove/toolbar-search @rove/stale @rove/sheet @rove/swipe-row -y
+bunx shadcn@latest add @rove/theme-rove @rove/button @rove/agent-status @rove/menu @rove/segmented @rove/tabs @rove/switch @rove/keycap @rove/dots @rove/error-line @rove/confirm-inline @rove/text-field @rove/number-field @rove/toolbar-search @rove/stale @rove/sheet @rove/swipe-row @rove/select -y
 cat > src/App.tsx <<'APP'
 import { useState } from "react"
 import { AGENT_STATES, AgentStatus } from "@/components/ui/rove/agent-status"
@@ -49,6 +49,7 @@ import { Menu, type MenuState } from "@/components/ui/rove/menu"
 import { Fold } from "@/components/ui/rove/motion"
 import { NumberField } from "@/components/ui/rove/number-field"
 import { Segmented } from "@/components/ui/rove/segmented"
+import { Select } from "@/components/ui/rove/select"
 import { PickSheet } from "@/components/ui/rove/sheet"
 import { Pending, SectionPending, Stale } from "@/components/ui/rove/stale"
 import { SwipeRow } from "@/components/ui/rove/swipe-row"
@@ -101,6 +102,7 @@ export default function App() {
       <ToolbarSearch label="Search" value={query} onChange={setQuery} />
       <span>count: {count}</span>
       <Pending rows={2} className="w-40" />
+      <Select label="Size" value={size} onPick={setSize} picks={[{ value: "s", label: "Small" }, { value: "m", label: "Medium" }, { value: "l", label: "Large" }]} />
       <Button onClick={() => setSheet(true)}>Open sheet</Button>
       {sheet && <PickSheet title="Size" value={size} onPick={setSize} onClose={() => setSheet(false)} picks={[{ value: "s", label: "Small" }, { value: "m", label: "Medium" }, { value: "l", label: "Large" }]} />}
       <div className="w-60">

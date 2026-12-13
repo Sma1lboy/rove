@@ -1,70 +1,8 @@
-import { useRef, useState } from "react"
+import { Select as Base } from "@sma1lboy/rove-ui/select.tsx"
+import type { ComponentProps } from "react"
 import { isNarrow } from "../layout.ts"
 import { menu } from "../ui.ts"
-import { Chevron } from "./chevron.tsx"
-import { PickSheet } from "./sheet.tsx"
-import { FORM_HEIGHT } from "./toolbar.ts"
 
-export function Select<T extends string | number>({
-  label,
-  value,
-  picks,
-  onPick,
-}: {
-  label: string
-  value: T
-  picks: readonly { readonly value: T; readonly label: string }[]
-  onPick: (next: T) => void
-}) {
-  const wasOpen = useRef(false)
-  const [sheet, setSheet] = useState(false)
-  const open = (button: HTMLButtonElement) => {
-    if (isNarrow()) return setSheet(true)
-    const box = button.getBoundingClientRect()
-    menu.set({
-      x: box.left,
-      y: box.bottom + 4,
-      right: box.right,
-      minWidth: box.width,
-      start: Math.max(
-        picks.findIndex((pick) => pick.value === value),
-        0,
-      ),
-      target: button,
-      items: picks.map((pick) => ({
-        label: pick.label,
-        checked: pick.value === value,
-        run: () => {
-          button.focus()
-          if (pick.value !== value) onPick(pick.value)
-        },
-      })),
-    })
-  }
-  return (
-    <>
-      {sheet && <PickSheet title={label} value={value} picks={picks} onPick={onPick} onClose={() => setSheet(false)} />}
-      <button
-        type="button"
-        aria-label={`${label}: ${picks.find((pick) => pick.value === value)?.label ?? value}`}
-        aria-haspopup="menu"
-        className={`${FORM_HEIGHT} relative inline-flex max-w-full min-w-0 items-center rounded-sm border-hairline border-border bg-secondary py-1.5 pr-7 pl-2.5 text-left font-sans text-meta text-foreground transition-colors duration-120 motion-reduce:transition-none hover:border-border-strong focus-visible:border-border-strong focus-visible:outline-none data-menu-open:border-border-strong w-narrow:border-0 w-narrow:bg-transparent w-narrow:pr-5 w-narrow:pl-0 w-narrow:text-body w-narrow:text-muted-foreground`}
-        onMouseDown={(e) => {
-          wasOpen.current = e.currentTarget.hasAttribute("data-menu-open")
-        }}
-        onClick={(e) => {
-          if (!wasOpen.current) open(e.currentTarget)
-          wasOpen.current = false
-        }}
-        onKeyDown={(e) => {
-          if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return
-          e.preventDefault()
-          open(e.currentTarget)
-        }}
-      >
-        <span className="min-w-0 truncate">{picks.find((pick) => pick.value === value)?.label ?? value}</span>
-        <Chevron className="pointer-events-none absolute top-1/2 right-2.5 -translate-y-1/2 text-subtle-foreground w-narrow:right-0" />
-      </button>
-    </>
-  )
-}
+export const Select = <T extends string | number>(
+  props: Omit<ComponentProps<typeof Base<T>>, "openMenu" | "narrow">,
+) => <Base {...props} openMenu={menu.set} narrow={isNarrow} />
