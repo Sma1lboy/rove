@@ -25,7 +25,9 @@
           "text-body": "var(--fs-body)",
           "text-body--line-height": "normal",
           "animate-sink-out": "sink-out 140ms ease-in forwards",
-          "animate-menu-in": "menu-in 120ms cubic-bezier(0.16, 1, 0.3, 1)"
+          "animate-menu-in": "menu-in 120ms cubic-bezier(0.16, 1, 0.3, 1)",
+          "ease-snap": "cubic-bezier(0.2, 0, 0, 1)",
+          "animate-dot": "dot 1s ease-in-out infinite"
         },
         "light": {
           "subtle-foreground": "var(--muted-foreground)",
@@ -50,6 +52,7 @@
       "css": {
         "@custom-variant touch (@media (hover: none) and (pointer: coarse))": {},
         "@custom-variant narrow (@media (max-width: 559px))": {},
+        "@custom-variant w-narrow (@media (max-width: 559px))": {},
         "@utility border-hairline": {
           "border-width": "var(--hairline)",
           "border-style": "solid"
@@ -72,6 +75,14 @@
           "from": {
             "opacity": "0",
             "transform": "scale(0.96)"
+          }
+        },
+        "@keyframes dot": {
+          "0%, 100%": {
+            "opacity": "0.25"
+          },
+          "40%": {
+            "opacity": "1"
           }
         }
       }
@@ -242,6 +253,95 @@
           "path": "src/menu-items.ts",
           "type": "registry:ui",
           "target": "@ui/rove/menu-items.ts"
+        }
+      ]
+    },
+    {
+      "name": "segmented",
+      "type": "registry:ui",
+      "title": "Segmented",
+      "description": "A short row of choices where one is picked; the highlight slides to the new pick.",
+      "registryDependencies": ["@rove/theme", "@rove/cn"],
+      "files": [
+        {
+          "path": "src/segmented.tsx",
+          "type": "registry:ui",
+          "target": "@ui/rove/segmented.tsx"
+        }
+      ]
+    },
+    {
+      "name": "tabs",
+      "type": "registry:ui",
+      "title": "Tabs",
+      "description": "A tab list in three looks: plain, boxed, and full width for a phone.",
+      "registryDependencies": ["@rove/theme", "@rove/cn"],
+      "files": [
+        {
+          "path": "src/tabs.tsx",
+          "type": "registry:ui",
+          "target": "@ui/rove/tabs.tsx"
+        },
+        {
+          "path": "src/recipes.ts",
+          "type": "registry:ui",
+          "target": "@ui/rove/recipes.ts"
+        }
+      ]
+    },
+    {
+      "name": "switch",
+      "type": "registry:ui",
+      "title": "Switch",
+      "description": "An on/off switch.",
+      "registryDependencies": ["@rove/theme"],
+      "files": [
+        {
+          "path": "src/switch.tsx",
+          "type": "registry:ui",
+          "target": "@ui/rove/switch.tsx"
+        }
+      ]
+    },
+    {
+      "name": "keycap",
+      "type": "registry:ui",
+      "title": "Keycap",
+      "description": "A keyboard shortcut drawn as a key you can press to rebind, with an optional remove button.",
+      "registryDependencies": ["@rove/theme", "@rove/cn", "@rove/icons"],
+      "files": [
+        {
+          "path": "src/keycap.tsx",
+          "type": "registry:ui",
+          "target": "@ui/rove/keycap.tsx"
+        }
+      ]
+    },
+    {
+      "name": "dots",
+      "type": "registry:ui",
+      "title": "Dots",
+      "description": "Three dots that pulse in turn while something is being waited for.",
+      "registryDependencies": ["@rove/theme"],
+      "files": [
+        {
+          "path": "src/dots.tsx",
+          "type": "registry:ui",
+          "target": "@ui/rove/dots.tsx"
+        }
+      ]
+    },
+    {
+      "name": "error-line",
+      "type": "registry:ui",
+      "title": "ErrorLine",
+      "description": "One line that says what went wrong, announced to screen readers; renders nothing when there is no error.",
+      "registryDependencies": ["@rove/theme", "@rove/cn"],
+      "files": [
+        {
+          "path": "src/error-line.tsx",
+          "type": "registry:ui",
+          "target": "@ui/rove/error-line.tsx"
         }
       ]
     }

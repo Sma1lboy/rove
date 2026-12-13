@@ -19,7 +19,7 @@ function rules(block: Block, indent = ""): string {
 export function themeCss(): string {
   const item = registry.items.find((i) => i.name === "theme")
   if (!item?.cssVars || !item.css) throw new Error("registry.json has no theme item")
-  const motion = Object.entries(item.cssVars.theme).filter(([name]) => name.startsWith("animate-"))
+  const motion = Object.entries(item.cssVars.theme).filter(([name]) => /^(animate|ease)-/.test(name))
   const shared = Object.entries(item.css).filter(([key]) => !ROVE_WEB_HAS_ITS_OWN.has(key))
   return [
     "/* Generated from registry.json by scripts/theme-css.ts. Edit registry.json, then run the script. */\n",

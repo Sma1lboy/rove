@@ -14,7 +14,8 @@
 /* What Rove UI's components need besides colours, written once in packages/rove-ui/registry.json: the `touch`
    variant (phones and tablets, where a control grows an invisible hit area), `border-hairline` (the one rule
    weight; pair it with a colour, since Tailwind's `border` is 1px and, with no preflight, styleless) and the
-   shimmer a running row's title wears. */
+   shimmer a running row's title wears, the menu's and the waiting dots' motion, `ease-snap` (the rail's fold and
+   the panels' slide) and `w-narrow` (NARROW_QUERY of layout.ts as a media query, for what sits outside `.app`). */
 @import "../../rove-ui/theme.css";
 
 /* Nerd Font icons (engine status lines, prompt themes, rail marks) without a font installed on the viewer's machine. */
@@ -470,9 +471,6 @@ button:focus-visible {
   --radius-sm: var(--radius-sm);
   --radius-md: var(--radius);
 
-  /* The rail's fold and the panels' slide. */
-  --ease-snap: cubic-bezier(0.2, 0, 0, 1);
-
   /* Text measures: a reading column, a key-cap column. */
   --container-reading: 72ch;
   --container-cap: 8ch;
@@ -792,7 +790,6 @@ button:focus-visible {
   /* The hold-to-talk bubble grows out of the control under it. */
   --animate-bubble-in: bubble-in 220ms cubic-bezier(0.16, 1, 0.3, 1);
   /* Three dots taking turns: the wait while a take is turned into text. */
-  --animate-dot: dot 1s ease-in-out infinite;
   /* A refresh glyph turns once per press. */
   --animate-spin-once: spin-once 480ms var(--ease-snap);
   @keyframes spin-once {
@@ -837,15 +834,6 @@ button:focus-visible {
     from {
       opacity: 0;
       translate: 0 0.6em;
-    }
-  }
-  @keyframes dot {
-    0%,
-    100% {
-      opacity: 0.25;
-    }
-    40% {
-      opacity: 1;
     }
   }
   @keyframes bubble-in {
@@ -996,8 +984,6 @@ button:focus-visible {
 /* A short screen (a phone on its side): dialogs take nearly all its height. */
 @custom-variant short (@media (max-height: 500px));
 
-/* NARROW_QUERY (layout.ts) as a media query, for what sits outside `.app` (a dialog). */
-@custom-variant w-narrow (@media (max-width: 559px));
 /* The rail is a size container (ui/rail.ts): what drops when it is narrow. */
 @custom-variant rail-tight (@container (max-width: 360px));
 
