@@ -1,4 +1,4 @@
 {
   "title": "Rove UI",
-  "pages": ["index", "installation", "theming", "theme-builder", "---Components---", "...components"]
+  "pages": ["introduction", "installation", "theming", "theme-builder", "---Components---", "...components"]
 }
