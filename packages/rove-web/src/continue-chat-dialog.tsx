@@ -239,7 +239,7 @@ export function RunAgainComposer({ model, taskId, seed }: SourceProps) {
             <CancelAction />
             <Button
               type="submit"
-              variant="filled"
+              tone="primary"
               className={FORM_HEIGHT}
               disabled={!brief?.prompt || !task || busy || blocked}
             >

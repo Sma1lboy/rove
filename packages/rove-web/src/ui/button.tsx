@@ -1,4 +1,4 @@
-import type { ComponentProps } from "react"
+import { Children, type ComponentProps, type ReactNode } from "react"
 import { cn } from "./cn.ts"
 import { EASE_COLORS } from "./motion.tsx"
 import { iconButton } from "./panel.ts"
@@ -6,27 +6,28 @@ import { TOOLBAR_HEIGHT } from "./toolbar.ts"
 
 const BUTTON_FRAME = `inline-flex items-center justify-center rounded-sm border-hairline text-center font-sans text-meta not-italic normal-nums no-underline ${EASE_COLORS} active:scale-97 motion-reduce:active:scale-none disabled:cursor-default disabled:opacity-50 touch:min-h-10 focus-visible:outline-1 focus-visible:outline-offset-1 focus-visible:outline-focus`
 
-const ROOMY = "px-3.5 py-1.5"
-const SURFACE = `${BUTTON_FRAME} border-line bg-inset hover:border-line-active hover:bg-menu`
-const ACTION = `${SURFACE} ${ROOMY}`
+const SURFACE = "border-line bg-inset hover:border-line-active hover:bg-menu"
+const TONE = {
+  primary: "border-transparent bg-accent font-semibold text-paper",
+  danger: "border-transparent bg-error font-semibold text-paper",
+  neutral: `${SURFACE} text-ink`,
+  dangerQuiet: `${SURFACE} text-error`,
+} as const
+const SIZE = {
+  sm: "min-h-6 px-2 py-0.5",
+  md: "min-h-7 px-3.5 py-1",
+  lg: `${TOOLBAR_HEIGHT} px-2.5 py-1`,
+} as const
 
-export const buttonClass = ({
-  danger = false,
-  secondary = false,
-}: { danger?: boolean; secondary?: boolean } = {}): string =>
-  secondary
-    ? `${ACTION} text-ink`
-    : `${BUTTON_FRAME} ${ROOMY} border-transparent font-semibold text-paper ${danger ? "bg-error" : "bg-accent"}`
+export type ButtonTone = keyof typeof TONE
+export type ButtonSize = keyof typeof SIZE
+
+export const buttonClass = ({ tone = "neutral", size = "md" }: { tone?: ButtonTone; size?: ButtonSize } = {}): string =>
+  `${BUTTON_FRAME} ${TONE[tone]} ${SIZE[size]}`
 
 const VARIANT = {
   link: "link text-accent hover:underline",
   linkDanger: "link text-error hover:underline",
-  filled: buttonClass(),
-  danger: buttonClass({ danger: true }),
-  action: buttonClass({ secondary: true }),
-  actionDanger: `${ACTION} text-error`,
-  toolbar: `${SURFACE} ${TOOLBAR_HEIGHT} px-2.5 py-1 text-ink`,
-  compact: `${SURFACE} px-2 py-0.5 text-ink`,
   floating:
     "whitespace-nowrap rounded-sm border-hairline border-line-active bg-float px-2 py-0.5 font-mono text-meta text-ink shadow-popover",
   row: "",
@@ -47,14 +48,51 @@ const HIT = {
   none: "",
 } as const
 
+const CAP_CENTRED = "[text-box:trim-both_cap_alphabetic]"
+
+function capCentred(children: ReactNode): ReactNode[] {
+  const out: ReactNode[] = []
+  let text = ""
+  const flush = () => {
+    if (text.trim())
+      out.push(
+        <span key={`text-${out.length}`} className={CAP_CENTRED}>
+          {text}
+        </span>,
+      )
+    text = ""
+  }
+  for (const child of Children.toArray(children)) {
+    if (typeof child === "string" || typeof child === "number") text += child
+    else {
+      flush()
+      out.push(child)
+    }
+  }
+  flush()
+  return out
+}
+
 export function Button({
-  variant: v,
+  variant,
+  tone,
+  size,
   hit: h,
   className,
   type = "button",
+  children,
   ...rest
-}: { variant?: keyof typeof VARIANT; hit?: keyof typeof HIT } & ComponentProps<"button">) {
-  const variant = v ?? (h === "tight" ? "compact" : "action")
+}: {
+  variant?: keyof typeof VARIANT
+  tone?: ButtonTone
+  size?: ButtonSize
+  hit?: keyof typeof HIT
+} & ComponentProps<"button">) {
+  const look = variant ? VARIANT[variant] : buttonClass({ tone, size: size ?? (h === "tight" ? "sm" : "md") })
   const hit = h ?? (variant === "link" ? "roomy" : "none")
-  return <button type={type} className={cn(VARIANT[variant], HIT[hit], className)} {...rest} />
+  return (
+    <button type={type} className={cn(look, HIT[hit], className)} {...rest}>
+      {variant ? children : capCentred(children)}
+    </button>
+  )
 }

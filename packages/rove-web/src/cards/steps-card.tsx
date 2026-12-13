@@ -67,7 +67,7 @@ export function StepsCardView({ card, live }: { card: StepsCard | null; live: bo
             <Button disabled={index === 0} onClick={() => setAt(index - 1)}>
               {t("transcript.cardPrev")}
             </Button>
-            <Button variant="filled" disabled={index >= steps.length - 1} onClick={() => setAt(index + 1)}>
+            <Button tone="primary" disabled={index >= steps.length - 1} onClick={() => setAt(index + 1)}>
               {t("transcript.cardNext")}
             </Button>
           </>

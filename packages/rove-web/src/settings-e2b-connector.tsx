@@ -184,12 +184,12 @@ export function E2bConnector({ model }: { model: AppModel }) {
         {status?.key && (
           <span className="flex flex-none items-center gap-2.5">
             {toggle && (
-              <Button variant="action" disabled={busy} onClick={() => github(!status.github)}>
+              <Button disabled={busy} onClick={() => github(!status.github)}>
                 {c(status.github ? "e2bGithubStop" : "e2bGithubAllow")}
               </Button>
             )}
             {status.key === "saved" && (
-              <Button variant="action" disabled={busy} onClick={() => setConfirming(true)}>
+              <Button disabled={busy} onClick={() => setConfirming(true)}>
                 {c("disconnect")}
               </Button>
             )}
@@ -219,7 +219,7 @@ export function E2bConnector({ model }: { model: AppModel }) {
               onChange={(e) => setKey(e.target.value)}
               onKeyDown={(e) => e.key === "Enter" && connect()}
             />
-            <Button variant="filled" disabled={busy || !key.trim()} onClick={connect}>
+            <Button tone="primary" disabled={busy || !key.trim()} onClick={connect}>
               {busy ? c("e2bChecking") : c("e2bConnect")}
             </Button>
           </span>
@@ -250,7 +250,7 @@ export function E2bConnector({ model }: { model: AppModel }) {
             <Button disabled={busy} onClick={() => github(true)}>
               {c("e2bGithubAllow")}
             </Button>
-            <Button variant="filled" disabled={busy} onClick={() => github(false)}>
+            <Button tone="primary" disabled={busy} onClick={() => github(false)}>
               {c("e2bGithubDeny")}
             </Button>
           </div>

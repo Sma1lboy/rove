@@ -83,7 +83,6 @@ export function FeedbackSection({ model }: { model: AppModel }) {
         />
         <div className={ACTIONS}>
           <Button
-            variant="action"
             type="button"
             disabled={busy || empty}
             onClick={() => {
@@ -102,7 +101,7 @@ export function FeedbackSection({ model }: { model: AppModel }) {
           >
             {t("settings.feedback.fileAsIs")}
           </Button>
-          <Button variant="filled" type="submit" disabled={busy}>
+          <Button tone="primary" type="submit" disabled={busy}>
             {t("settings.feedback.draft")}
           </Button>
         </div>

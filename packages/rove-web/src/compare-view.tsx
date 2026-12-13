@@ -162,7 +162,7 @@ function Attempt(props: {
             {t("compare.unkeep")}
           </Button>
         ) : (
-          <Button variant="filled" onClick={() => void keepAttempt(model, row, round)}>
+          <Button tone="primary" onClick={() => void keepAttempt(model, row, round)}>
             {t("compare.keep")}
           </Button>
         )}

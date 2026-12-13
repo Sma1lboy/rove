@@ -24,7 +24,7 @@ export function DiffToolbar(props: {
     >
       {props.picker}
       <Button
-        variant="toolbar"
+        size="lg"
         aria-pressed={props.ignoreWs}
         title={t("review.ignoreWsHint")}
         className="opacity-60 aria-pressed:underline aria-pressed:opacity-100"
@@ -48,17 +48,17 @@ export function DiffToolbar(props: {
       )}
       <span className="ml-auto flex items-center gap-x-3">
         {props.files > 1 && (
-          <Button variant="toolbar" onClick={props.onNextFile}>
+          <Button size="lg" onClick={props.onNextFile}>
             {t("review.nextFile")}
           </Button>
         )}
         {props.onNextComment && (
-          <Button variant="toolbar" onClick={props.onNextComment}>
+          <Button size="lg" onClick={props.onNextComment}>
             {t("review.nextComment")}
           </Button>
         )}
         {props.files > 1 && (
-          <Button variant="toolbar" onClick={props.onFoldAll}>
+          <Button size="lg" onClick={props.onFoldAll}>
             {props.allFolded ? t("review.unfoldAll") : t("review.foldAll")}
           </Button>
         )}

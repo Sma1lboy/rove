@@ -13,7 +13,7 @@ import { lastReply, requestRemembered } from "./remembered.ts"
 import { useStore } from "./store.ts"
 import { tc } from "./tui-copy.ts"
 import { dialog, page, startNewTask, toast } from "./ui.ts"
-import { Button, buttonClass } from "./ui/button.tsx"
+import { Button } from "./ui/button.tsx"
 import { CK_GLYPH } from "./ui/checks.ts"
 import { ICON } from "./ui/composer.ts"
 import { FIRST_RUN, FIRST_RUN_COLUMN } from "./ui/first-run.ts"
@@ -130,14 +130,9 @@ export function WelcomePane({ model }: { model: AppModel }) {
           <p className="m-0 font-sans text-body text-muted">{t("firstRun.body")}</p>
         </div>
         <div className="flex items-center gap-3">
-          <button
-            type="button"
-            className={buttonClass()}
-            data-field="start-first-task"
-            onClick={() => startNewTask(env?.start?.repo)}
-          >
+          <Button tone="primary" data-field="start-first-task" onClick={() => startNewTask(env?.start?.repo)}>
             {t("firstRun.start")}
-          </button>
+          </Button>
         </div>
         {env === null && (
           <SectionPending

@@ -58,7 +58,7 @@ export function LocationCardView({ card, live }: { card: LocationCard | null; li
           <span className={s.CARD_NOTE}>{t("transcript.cardLocationClosed")}</span>
         ) : (
           <>
-            <Button variant="filled" disabled={live || state === "finding"} onClick={allow}>
+            <Button tone="primary" disabled={live || state === "finding"} onClick={allow}>
               {t(state === "finding" ? "transcript.cardLocationFinding" : "transcript.cardLocationAllow")}
             </Button>
             <Button

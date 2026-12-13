@@ -51,7 +51,7 @@ function ClearCookiesDialog({
             {t("dialog.cancel")}
           </Button>
           <Button
-            variant="danger"
+            tone="danger"
             disabled={busy}
             onClick={() => {
               setBusy(true)
@@ -206,16 +206,14 @@ export function BrowserSettingsSection() {
       >
         <Row label={t("browserImport.importRowLabel")} hint={detectedHint} sample={detectedLogos}>
           {loadError ? (
-            <Button variant="action" onClick={() => void refresh()}>
-              {t("settings.retry")}
-            </Button>
+            <Button onClick={() => void refresh()}>{t("settings.retry")}</Button>
           ) : (
             <div className="flex items-center gap-2">
               <Button variant="link" onClick={() => void refresh()} disabled={loading}>
                 {t("browserImport.refresh")}
               </Button>
               <Button
-                variant="filled"
+                tone="primary"
                 disabled={loading || !sources || sources.length === 0}
                 onClick={() => openWizard()}
               >
@@ -234,7 +232,6 @@ export function BrowserSettingsSection() {
             })}
           >
             <Button
-              variant="action"
               disabled={loading || !sources || sources.length === 0}
               onClick={() => openWizard(lastImport.items.map(({ sourceId, profileId }) => ({ sourceId, profileId })))}
             >
@@ -253,7 +250,7 @@ export function BrowserSettingsSection() {
         />
         <Row settingId="browser.clearCookies" label={t("browserImport.clearLabel")} hint={t("browserImport.clearHint")}>
           <Button
-            variant="actionDanger"
+            tone="dangerQuiet"
             disabled={!bridge?.clearBrowserCookies || (summary !== null && summary.count === 0)}
             onClick={() => setClearingDialog(true)}
           >

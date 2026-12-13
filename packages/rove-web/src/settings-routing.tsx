@@ -114,10 +114,10 @@ function TierEditor(props: {
         />
       )}
       <div className={SETTINGS_ACTIONS}>
-        <Button variant={narrow ? "action" : "link"} onClick={props.onCancel}>
+        <Button variant={narrow ? undefined : "link"} onClick={props.onCancel}>
           {t("dialog.cancel")}
         </Button>
-        <Button variant="filled" type="submit">
+        <Button tone="primary" type="submit">
           {ts("action.save")}
         </Button>
       </div>

@@ -457,7 +457,7 @@ export function RoutinesView({ model }: { model: AppModel }) {
               {fill(t("pages.routinesNeedYouCount"), { count: String(needAttention), total: String(rows.length) })}
             </span>
           )}
-          <Button variant="filled" onClick={() => void createRoutine()}>
+          <Button tone="primary" onClick={() => void createRoutine()}>
             {t("pages.routineNew")}
           </Button>
         </span>

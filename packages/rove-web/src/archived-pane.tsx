@@ -13,7 +13,7 @@ export function ArchivedPane({ model, task }: { model: AppModel; task: TaskRow }
       <div className={CHAT_BAR}>
         <span className="text-warning">{t("workspace.archived")}</span>
         <span className="min-w-0 flex-1 truncate text-subtle">{t("workspace.archivedNote")}</span>
-        <Button variant="filled" onClick={() => void archiveFlow(model, task)}>
+        <Button tone="primary" onClick={() => void archiveFlow(model, task)}>
           {tc("tasks", "menu.unarchive")}
         </Button>
       </div>

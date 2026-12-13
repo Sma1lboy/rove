@@ -57,7 +57,7 @@ function UpdatePrompt(props: { current: string; latest: string; notes: readonly 
           </Button>
           <Button onClick={closeDialog}>{t("updatePrompt.later")}</Button>
           <Button
-            variant="filled"
+            tone="primary"
             // biome-ignore lint/a11y/noAutofocus: the dialog's primary action takes Enter, as every dialog here
             autoFocus
             onClick={() => {

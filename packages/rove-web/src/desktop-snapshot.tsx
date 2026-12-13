@@ -75,9 +75,7 @@ export function SnapshotGroup() {
       {granted ? (
         <span>{t("snapshot.granted")}</span>
       ) : (
-        <Button variant="action" onClick={() => void snap.openPrivacy(pane)}>
-          {t("snapshot.openSettings")}
-        </Button>
+        <Button onClick={() => void snap.openPrivacy(pane)}>{t("snapshot.openSettings")}</Button>
       )}
     </Row>
   )

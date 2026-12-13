@@ -89,7 +89,6 @@ export function KeysSection({ model }: { model: AppModel }) {
           }
         >
           <Button
-            variant="action"
             onClick={() => {
               setAskFailed(false)
               askAgent(model, t("keys.agentPrompt", { path: keys.path })).catch(() => setAskFailed(true))

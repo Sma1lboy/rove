@@ -45,7 +45,6 @@ function Dialogs() {
   return (
     <Tile name="TextDialog, ConfirmDialog, ChoiceDialog, DialogShell" from="ui/dialogs.tsx" wide>
       <Button
-        variant="action"
         onClick={() =>
           dialog.set(
             <TextDialog
@@ -63,7 +62,6 @@ function Dialogs() {
         Text
       </Button>
       <Button
-        variant="action"
         onClick={() =>
           dialog.set(
             <TextDialog
@@ -78,7 +76,6 @@ function Dialogs() {
         Text, several lines
       </Button>
       <Button
-        variant="action"
         onClick={() =>
           dialog.set(
             <ConfirmDialog
@@ -94,7 +91,6 @@ function Dialogs() {
         Confirm, two answers
       </Button>
       <Button
-        variant="action"
         onClick={() =>
           dialog.set(
             <ConfirmDialog
@@ -117,7 +113,6 @@ function Dialogs() {
         Confirm that is refused
       </Button>
       <Button
-        variant="action"
         onClick={() =>
           dialog.set(
             <ChoiceDialog
@@ -136,7 +131,6 @@ function Dialogs() {
         Choice
       </Button>
       <Button
-        variant="action"
         onClick={() =>
           dialog.set(
             <DialogShell title="A shell with its own body" wide>
@@ -182,7 +176,6 @@ function Menus() {
     <>
       <Tile name="ContextMenu (MenuSheet on a phone)" from="overlays.tsx, menu-sheet.tsx">
         <Button
-          variant="action"
           onClick={(e) => {
             const box = e.currentTarget.getBoundingClientRect()
             menu.set({ x: box.left, y: box.bottom + 4, items, target: e.currentTarget })
@@ -194,12 +187,11 @@ function Menus() {
       </Tile>
       <Tile name="toast" from="ui.ts, ui/toaster.tsx">
         {TONES.map((tone) => (
-          <Button key={tone} variant="action" onClick={() => toast(`A ${tone} toast`, tone)}>
+          <Button key={tone} onClick={() => toast(`A ${tone} toast`, tone)}>
             {tone}
           </Button>
         ))}
         <Button
-          variant="action"
           onClick={() => toast("Session deleted", "info", { label: "Undo", run: () => toast("Restored", "success") })}
         >
           with an action
@@ -315,12 +307,8 @@ function Sheets() {
   return (
     <>
       <Tile name="Sheet, PickSheet" from="ui/sheet.tsx">
-        <Button variant="action" onClick={() => setOpen("sheet")}>
-          Bottom sheet
-        </Button>
-        <Button variant="action" onClick={() => setOpen("pick")}>
-          Pick sheet, {size}px
-        </Button>
+        <Button onClick={() => setOpen("sheet")}>Bottom sheet</Button>
+        <Button onClick={() => setOpen("pick")}>Pick sheet, {size}px</Button>
         <Echo text={`picked: ${said}`} />
         {open === "sheet" && (
           <Sheet label="Session" title="Refund flow" onClose={() => setOpen(null)}>
@@ -406,7 +394,7 @@ function InlineConfirm() {
                 : "Sessions on this computer stop seeing your GitHub account."
             }
             action={title ? "Restart" : "Disconnect"}
-            variant={title ? "filled" : "danger"}
+            tone={title ? "primary" : "danger"}
             onCancel={() => done("Cancelled")}
             onConfirm={() => done("Confirmed")}
           />

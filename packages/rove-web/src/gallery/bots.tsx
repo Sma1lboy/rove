@@ -79,7 +79,7 @@ export function BotTiles() {
       </Tile>
       <Tile name="BotHello" from="bot-hello.tsx">
         <div className="flex w-full flex-col gap-2">
-          <Button variant="action" className="self-start" onClick={() => setHello(hello + 1)}>
+          <Button className="self-start" onClick={() => setHello(hello + 1)}>
             Type it again
           </Button>
           <BotHello key={hello} typed={hello > 0} />

@@ -102,7 +102,7 @@ export function TermEngineModal(props: { readonly model: AppModel }) {
         </div>
         <div className={ACTIONS}>
           <Button onClick={useOld}>{t("rail.termEngineNoticeUndo")}</Button>
-          <Button variant="filled" autoFocus onClick={keepNew}>
+          <Button tone="primary" autoFocus onClick={keepNew}>
             {t("rail.termEngineNoticeKeep")}
           </Button>
         </div>

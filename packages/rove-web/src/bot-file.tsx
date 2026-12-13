@@ -173,7 +173,7 @@ export function BotFile(props: FileTarget & { text: string }) {
           />
           <div className={BOT_FILE_ACTIONS}>
             <Button onClick={() => setAsk(null)}>{t("dialog.cancel")}</Button>
-            <Button variant="filled" disabled={ask.trim() === ""} onClick={send}>
+            <Button tone="primary" disabled={ask.trim() === ""} onClick={send}>
               {t("bots.fileAskSend")}
             </Button>
           </div>
@@ -204,7 +204,7 @@ export function BotFile(props: FileTarget & { text: string }) {
                   </p>
                   <span className={BOT_FILE_BODY}>{added.trim()}</span>
                   <div className={BOT_ASK_CHOICES}>
-                    <Button variant="filled" disabled={busy} onClick={addAdded}>
+                    <Button tone="primary" disabled={busy} onClick={addAdded}>
                       {t("bots.fileAddAdded")}
                     </Button>
                   </div>
@@ -227,7 +227,7 @@ export function BotFile(props: FileTarget & { text: string }) {
             <Button disabled={busy} onClick={() => setDraft(null)}>
               {t("dialog.cancel")}
             </Button>
-            <Button variant="filled" disabled={busy || draft === latest} onClick={() => void save()}>
+            <Button tone="primary" disabled={busy || draft === latest} onClick={() => void save()}>
               {conflict === null ? t("dialog.save") : t("bots.fileReplace")}
             </Button>
           </div>

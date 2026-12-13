@@ -65,7 +65,7 @@ function RemoveButton(props: { label: string; ask: string; disabled: boolean; on
   const [asking, setAsking] = useState(false)
   if (!asking) {
     return (
-      <Button variant="action" disabled={props.disabled} onClick={() => setAsking(true)}>
+      <Button disabled={props.disabled} onClick={() => setAsking(true)}>
         {props.label}
       </Button>
     )
@@ -74,7 +74,6 @@ function RemoveButton(props: { label: string; ask: string; disabled: boolean; on
     <>
       <span className={SETTINGS_VALUE}>{props.ask}</span>
       <Button
-        variant="action"
         disabled={props.disabled}
         onClick={() => {
           setAsking(false)
@@ -83,9 +82,7 @@ function RemoveButton(props: { label: string; ask: string; disabled: boolean; on
       >
         {props.label}
       </Button>
-      <Button variant="action" onClick={() => setAsking(false)}>
-        {t("voice.setup.cancel")}
-      </Button>
+      <Button onClick={() => setAsking(false)}>{t("voice.setup.cancel")}</Button>
     </>
   )
 }
@@ -190,11 +187,7 @@ export function VoiceSection({ client }: { client: BridgeClient }) {
               />
             ) : (
               !setup.blocked && (
-                <Button
-                  variant="action"
-                  disabled={busy}
-                  onClick={() => void act("voice.install", { model: local?.id })}
-                >
+                <Button disabled={busy} onClick={() => void act("voice.install", { model: local?.id })}>
                   {t("voice.setup.install")}
                 </Button>
               )
@@ -261,7 +254,6 @@ export function VoiceSection({ client }: { client: BridgeClient }) {
                 />
               )}
               <Button
-                variant="action"
                 type="submit"
                 disabled={busy || !baseURL.trim() || !model.trim() || !(apiKey || setup.cloud?.hasKey)}
               >

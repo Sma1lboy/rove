@@ -121,9 +121,7 @@ function Market({ model, onDone, phone }: { model: AppModel; onDone: () => void;
             {e.installed ? (
               <span className={`flex-none ${MOD_CARD_META}`}>{t("mods.manage.installed")}</span>
             ) : (
-              <Button variant="action" onClick={() => phone(e.ref)}>
-                {t("mods.manage.install")}
-              </Button>
+              <Button onClick={() => phone(e.ref)}>{t("mods.manage.install")}</Button>
             )}
           </div>
         ))}
@@ -148,7 +146,6 @@ function Market({ model, onDone, phone }: { model: AppModel; onDone: () => void;
                   <span className={MOD_CARD_META}>{t("mods.manage.installed")}</span>
                 ) : (
                   <Button
-                    variant="action"
                     onClick={() =>
                       askInstall(model, e.ref, () => {
                         reload()

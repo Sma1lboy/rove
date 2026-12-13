@@ -55,18 +55,18 @@ export function RoutineDetail(props: {
       <div className={RT_HEAD}>
         <h2 className={RT_NAME}>{routine.name}</h2>
         <span className={PG_ACTIONS}>
-          <Button variant="filled" disabled={busy} onClick={props.onRunNow}>
+          <Button tone="primary" disabled={busy} onClick={props.onRunNow}>
             {t("pages.routineRunNow")}
           </Button>
-          <Button variant="action" disabled={busy} onClick={props.onToggle}>
+          <Button disabled={busy} onClick={props.onToggle}>
             {t(routine.enabled ? "pages.routinePause" : "pages.routineEnable")}
           </Button>
           {props.onEdit && (
-            <Button variant="action" disabled={busy} onClick={props.onEdit}>
+            <Button disabled={busy} onClick={props.onEdit}>
               {t("pages.routineEdit")}
             </Button>
           )}
-          <Button variant="actionDanger" disabled={busy} onClick={props.onDelete}>
+          <Button tone="dangerQuiet" disabled={busy} onClick={props.onDelete}>
             {t("pages.routineDelete")}
           </Button>
         </span>

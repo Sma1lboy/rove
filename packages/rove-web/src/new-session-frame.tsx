@@ -266,7 +266,7 @@ export function ActionCard({
         {count && <span className="min-w-0 flex-1 truncate text-muted narrow:sr-only">{count}</span>}
         <CancelAction />
         {picker}
-        <Button variant="filled" className={FORM_HEIGHT} type="submit" disabled={blocked}>
+        <Button tone="primary" className={FORM_HEIGHT} type="submit" disabled={blocked}>
           {submitLabel}
         </Button>
       </div>

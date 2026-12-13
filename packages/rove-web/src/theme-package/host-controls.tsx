@@ -90,7 +90,7 @@ function Decision({ decision, sendLabel }: { decision: SlotDecision; sendLabel?:
     <div className="flex flex-wrap items-center gap-2" data-tp-part="decision" data-answered={answered || undefined}>
       {decision.options.map((option) => (
         <Button
-          variant={option.key === decision.recommended ? "filled" : "action"}
+          tone={option.key === decision.recommended ? "primary" : "neutral"}
           key={option.key}
           data-tp-part="decision-option"
           data-recommended={option.key === decision.recommended || undefined}
@@ -117,7 +117,7 @@ function Decision({ decision, sendLabel }: { decision: SlotDecision; sendLabel?:
             aria-label={decision.question}
             onChange={(e) => setText(e.target.value)}
           />
-          <Button variant="action" type="submit" data-tp-part="decision-option" disabled={answered || !text.trim()}>
+          <Button type="submit" data-tp-part="decision-option" disabled={answered || !text.trim()}>
             {sendLabel ?? t("inbox.gateAnswer")}
           </Button>
         </form>

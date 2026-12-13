@@ -158,12 +158,8 @@ function More() {
       <Tile name="Arrive" from="ui/motion.tsx">
         <div className="flex w-full flex-col gap-1">
           <span className="flex gap-2">
-            <Button variant="action" onClick={() => setRows([...rows, (rows.at(-1) ?? 0) + 1])}>
-              Add a row
-            </Button>
-            <Button variant="action" onClick={() => setRows(rows.slice(0, -1))}>
-              Remove one
-            </Button>
+            <Button onClick={() => setRows([...rows, (rows.at(-1) ?? 0) + 1])}>Add a row</Button>
+            <Button onClick={() => setRows(rows.slice(0, -1))}>Remove one</Button>
           </span>
           {rows.map((row, i) => (
             <Arrive key={row} fresh={i === rows.length - 1 && row > 2}>

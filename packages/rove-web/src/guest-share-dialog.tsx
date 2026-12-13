@@ -80,11 +80,11 @@ export function GuestShareDialog({ model, task }: { model: AppModel; task: TaskR
             </Button>
           )}
           {share?.link ? (
-            <Button variant="filled" onClick={() => copy(share.link ?? "")}>
+            <Button tone="primary" onClick={() => copy(share.link ?? "")}>
               {t("guest.copy")}
             </Button>
           ) : (
-            <Button variant="filled" disabled={busy} onClick={make}>
+            <Button tone="primary" disabled={busy} onClick={make}>
               {t(share ? "guest.remake" : "guest.make")}
             </Button>
           )}

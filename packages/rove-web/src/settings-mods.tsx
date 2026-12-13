@@ -88,7 +88,7 @@ export function InstallForm({ model, onDone }: { model: AppModel; onDone: () => 
         placeholder="owner/repo"
         onChange={(e) => setSpec(e.target.value)}
       />
-      <Button type="submit" variant="action" disabled={!spec.trim()}>
+      <Button type="submit" disabled={!spec.trim()}>
         {t("mods.manage.install")}
       </Button>
     </form>

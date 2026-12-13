@@ -248,13 +248,7 @@ export function TermComposer({
       inPackage={
         inPackage && {
           send: inPackage.sendLabel ? (
-            <Button
-              variant="filled"
-              type="submit"
-              className="m-1 flex-none"
-              data-tp-part="composer-send"
-              disabled={busy}
-            >
+            <Button tone="primary" type="submit" className="m-1 flex-none" data-tp-part="composer-send" disabled={busy}>
               {inPackage.sendLabel}
             </Button>
           ) : undefined,

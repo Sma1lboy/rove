@@ -98,7 +98,7 @@ function LegacyAdoptPrompt(props: { model: AppModel; tasks: readonly Leftover[] 
             {tc("tasks", "confirm.legacyAdoptNever")}
           </Button>
           <Button onClick={closeDialog}>{tc("tasks", "confirm.legacyAdoptLater")}</Button>
-          <Button variant="filled" disabled={busy} autoFocus onClick={() => void clean()}>
+          <Button tone="primary" disabled={busy} autoFocus onClick={() => void clean()}>
             {tc("tasks", "confirm.legacyAdoptClean")}
           </Button>
         </div>

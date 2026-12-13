@@ -310,7 +310,7 @@ export function InboxTile() {
           <span className={`${PEEK_FIELD} min-h-7 ${sent ? "text-subtle!" : ""}`}>
             {sent ? "Sent to the agent" : reply || <span className="text-subtle">Reply…</span>}
           </span>
-          <Button variant="filled" style={{ scale: t > 6000 && t < 6200 ? "0.94" : "1", transition: "scale 120ms" }}>
+          <Button tone="primary" style={{ scale: t > 6000 && t < 6200 ? "0.94" : "1", transition: "scale 120ms" }}>
             Send
           </Button>
         </div>

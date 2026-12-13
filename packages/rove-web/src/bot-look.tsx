@@ -142,7 +142,7 @@ function BotLookDialog({ model, task }: { model: AppModel; task: TaskRow }) {
           <BotLookPicker look={face?.look ?? null} onChange={setLook} />
         )}
         <div className={ACTIONS}>
-          <Button variant="filled" onClick={closeDialog}>
+          <Button tone="primary" onClick={closeDialog}>
             {t("dialog.close")}
           </Button>
         </div>

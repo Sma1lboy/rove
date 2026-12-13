@@ -66,7 +66,6 @@ function UpdateRows({ client }: { client: BridgeClient }) {
       <Row settingId="about.updateCheck" label={ts("general.updates")} hint={ts("general.updateCheckHint")}>
         {phase === "done" && info?.hasUpdate && (
           <Button
-            variant="action"
             onClick={() => {
               closeDialog()
               openPage("update")
@@ -75,7 +74,7 @@ function UpdateRows({ client }: { client: BridgeClient }) {
             {ts("general.updateOpenPage")}
           </Button>
         )}
-        <Button variant="action" disabled={phase === "checking"} onClick={run}>
+        <Button disabled={phase === "checking"} onClick={run}>
           {phase === "checking" ? ts("general.updateChecking") : ts("general.updateCheckButton")}
         </Button>
       </Row>
@@ -173,7 +172,7 @@ function SignInRows({ client }: { client: BridgeClient }) {
               onChange={(e) => setPassword(e.target.value)}
               onKeyDown={(e) => e.key === "Enter" && !short && void set("password", password)}
             />
-            <Button variant="action" disabled={short} onClick={() => void set("password", password)}>
+            <Button disabled={short} onClick={() => void set("password", password)}>
               {t("settings.about.passwordSave")}
             </Button>
           </Row>
@@ -204,11 +203,7 @@ function BuildRow() {
       label={t("settings.about.build")}
       hint={t(old ? "settings.about.buildOld" : "settings.about.buildCurrent", { build: mine })}
     >
-      {old && (
-        <Button variant="action" onClick={() => window.location.reload()}>
-          {t("settings.about.buildReload")}
-        </Button>
-      )}
+      {old && <Button onClick={() => window.location.reload()}>{t("settings.about.buildReload")}</Button>}
     </Row>
   )
 }
@@ -246,7 +241,7 @@ export function AboutSection({ client }: { client: BridgeClient }) {
       <Group title={t("settings.about.browser")}>
         <BuildRow />
         <Row settingId="about.signOut" label={t("settings.about.signOut")} hint={t("settings.about.browserHint")}>
-          <Button variant="action" onClick={() => void signOut().then(() => window.location.reload())}>
+          <Button onClick={() => void signOut().then(() => window.location.reload())}>
             {t("settings.about.signOut")}
           </Button>
         </Row>

@@ -44,7 +44,7 @@ export function LaterField(props: {
           submit()
         }}
       />
-      <Button variant="filled" className="shrink-0" disabled={!text.trim()} onClick={submit}>
+      <Button tone="primary" className="shrink-0" disabled={!text.trim()} onClick={submit}>
         {t("newSession.laterConfirm")}
       </Button>
     </div>

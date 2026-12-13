@@ -91,7 +91,7 @@ export function PairingPrompt({ model }: { model: AppModel }) {
           {more}
           <div className={ACTIONS}>
             <Button onClick={() => decide(false)}>{t("pairing.deny")}</Button>
-            <Button variant="filled" onClick={() => decide(true)}>
+            <Button tone="primary" onClick={() => decide(true)}>
               {t("pairing.allow")}
             </Button>
           </div>

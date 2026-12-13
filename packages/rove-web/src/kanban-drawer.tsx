@@ -10,7 +10,7 @@ import type { AppModel } from "./model.ts"
 import { fill, useCopy } from "./pages-kit.ts"
 import { SelectorField } from "./selector-field.tsx"
 import { closeDialog, toast } from "./ui.ts"
-import { buttonClass } from "./ui/button.tsx"
+import { Button } from "./ui/button.tsx"
 import { errorText } from "./ui/dialogs.tsx"
 import { CHIPS_ROW, FIELD, FIELD_LABEL, TEXTAREA, chipClass } from "./ui/form.ts"
 import { useGrow } from "./ui/grow.ts"
@@ -428,9 +428,9 @@ export function IssueDrawer(props: {
                     {t("pages.storySave")}
                   </button>
                 )}
-                <button type="button" className={buttonClass()} onClick={commit}>
+                <Button tone="primary" onClick={commit}>
                   {t(create ? "pages.storySaveStart" : "pages.storyStart")}
-                </button>
+                </Button>
               </div>
             </>
           ) : linkedTaskId ? (

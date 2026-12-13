@@ -225,12 +225,12 @@ function MachineLine(p: LineProps) {
         {detailOf(status)}
       </span>
       {actions && p.onSync && p.rove && (
-        <Button variant="action" disabled={p.busy} onClick={p.onSync}>
+        <Button disabled={p.busy} onClick={p.onSync}>
           {c("useRove")}
         </Button>
       )}
       {actions && p.onLogin && (
-        <Button variant="action" disabled={p.busy} onClick={p.onLogin}>
+        <Button disabled={p.busy} onClick={p.onLogin}>
           {c("loginThere")}
         </Button>
       )}
@@ -343,13 +343,13 @@ export function GithubCard({ model }: { model: AppModel }) {
       >
         {!local && <Pending rows={1} row="h-8" className="w-24 flex-none" />}
         {rove ? (
-          <Button variant="action" disabled={busy} onClick={() => setConfirming(true)}>
+          <Button disabled={busy} onClick={() => setConfirming(true)}>
             {c("disconnect")}
           </Button>
         ) : (
           local?.status &&
           !flowing && (
-            <Button variant="filled" disabled={busy} onClick={() => void login(LOCAL)}>
+            <Button tone="primary" disabled={busy} onClick={() => void login(LOCAL)}>
               {c("connect")}
             </Button>
           )

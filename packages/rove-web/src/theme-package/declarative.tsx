@@ -138,11 +138,7 @@ function DeclarativeTree({
     return <span className={modTextClass(node.tone, node.bold === true)}>{text}</span>
   }
   if (node.type === "button") {
-    return (
-      <Button variant="action" onClick={() => onAction?.(node.key)}>
-        {interpolateSlotTemplate(node.label, values)}
-      </Button>
-    )
+    return <Button onClick={() => onAction?.(node.key)}>{interpolateSlotTemplate(node.label, values)}</Button>
   }
   if (node.type === "input" || node.type === "menu") return null
   return (
@@ -259,7 +255,7 @@ function renderDeclarativeSlot<K extends ThemeSlotId>(
         <span className="flex min-w-0 items-center gap-2 truncate">
           {fields.map((f) => (values[f] ? <span key={f}>{String(values[f])}</span> : null))}
         </span>
-        <Button variant="action" onClick={d.onClose}>
+        <Button onClick={d.onClose}>
           <Mark is="close" />
         </Button>
       </div>

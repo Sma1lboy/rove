@@ -35,12 +35,10 @@ function CrashScreen({ report }: { report: string }) {
     <div className="flex h-full min-h-0 flex-col gap-3 bg-surface p-4 text-ink">
       <p className="font-sans text-title">{t("crash.title")}</p>
       <div className="flex gap-4">
-        <Button variant="filled" onClick={copy}>
+        <Button tone="primary" onClick={copy}>
           {copied ? t("crash.copied") : t("crash.copy")}
         </Button>
-        <Button variant="action" onClick={() => location.reload()}>
-          {t("crash.reload")}
-        </Button>
+        <Button onClick={() => location.reload()}>{t("crash.reload")}</Button>
       </div>
       <pre className="min-h-0 flex-1 select-text overflow-auto whitespace-pre-wrap break-all font-mono text-meta text-muted">
         {report}
