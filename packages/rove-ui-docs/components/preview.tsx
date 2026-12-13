@@ -6,7 +6,7 @@ import { Segmented } from "@sma1lboy/rove-ui/segmented.tsx"
 import { useTheme } from "next-themes"
 import { type CSSProperties, type ReactNode, useEffect, useState } from "react"
 
-const LOOKS = [
+export const LOOKS = [
   { value: "rove", label: "Rove" },
   { value: "shadcn", label: "shadcn default" },
 ] as const
@@ -29,21 +29,27 @@ export function Stage({ style, children }: { style?: CSSProperties; children: Re
   )
 }
 
-export function Preview({ name }: { name: string }) {
-  const Demo = DEMOS[name]
+export function useLook() {
   const dark = useTheme().resolvedTheme === "dark"
   const [look, setLook] = useState<Look>("rove")
   useEffect(() => setLook(localStorage.getItem(KEY) === "shadcn" ? "shadcn" : "rove"), [])
-  if (!Demo) return null
   const pick = (next: Look) => {
     localStorage.setItem(KEY, next)
     setLook(next)
   }
+  const style = look === "shadcn" ? themeStyle(SHADCN_NEUTRAL[dark ? "dark" : "light"], dark) : undefined
+  return { look, pick, style, dark }
+}
+
+export function Preview({ name }: { name: string }) {
+  const Demo = DEMOS[name]
+  const { look, pick, style } = useLook()
+  if (!Demo) return null
   return (
     <div className="not-prose flex flex-col items-end gap-2">
       <Segmented label="Colours" value={look} picks={LOOKS} onPick={pick} />
       <div className="w-full">
-        <Stage style={look === "shadcn" ? themeStyle(SHADCN_NEUTRAL[dark ? "dark" : "light"], dark) : undefined}>
+        <Stage style={style}>
           <Demo />
         </Stage>
       </div>

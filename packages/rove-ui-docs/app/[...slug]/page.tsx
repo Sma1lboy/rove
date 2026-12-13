@@ -6,7 +6,7 @@ import defaultMdxComponents from "fumadocs-ui/mdx"
 import type { Metadata } from "next"
 import { notFound } from "next/navigation"
 
-export default async function Page(props: PageProps<"/[[...slug]]">) {
+export default async function Page(props: PageProps<"/[...slug]">) {
   const page = source.getPage((await props.params).slug)
   if (!page) notFound()
   const MDX = page.data.body
@@ -25,7 +25,7 @@ export async function generateStaticParams() {
   return source.generateParams()
 }
 
-export async function generateMetadata(props: PageProps<"/[[...slug]]">): Promise<Metadata> {
+export async function generateMetadata(props: PageProps<"/[...slug]">): Promise<Metadata> {
   const page = source.getPage((await props.params).slug)
   if (!page) notFound()
   return {
