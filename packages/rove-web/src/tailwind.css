@@ -19,6 +19,7 @@
    - `border-hairline`: the one rule weight. Pair it with a colour. Tailwind's `border` is 1px and styleless here.
    - `ease-snap`: the rail's fold and the panels' slide.
    - Motion: the shimmer of a running row's title, the menu, the waiting dots, an overlay fading and a sheet rising, and what Fold, Swap and Arrive play.
+     A popover rises out of the chip underneath and settles back on close.
      A row that arrives opens its own height and the rows under it slide down. Then its tint fades.
      `--fold-gap` is the parent's row gap. The box takes it back while closed and nothing jumps by a gap. */
 @import "../../rove-ui/theme.css";
@@ -492,23 +493,6 @@ button:focus-visible {
     from {
       opacity: 0;
       translate: -4px 0;
-    }
-  }
-  /* Popovers rise out of the chip underneath and settle back on close. */
-  --animate-pop-in: pop-in 170ms cubic-bezier(0.16, 1, 0.3, 1);
-  --animate-pop-out: pop-out 110ms ease-in forwards;
-  @keyframes pop-in {
-    from {
-      opacity: 0;
-      translate: 0 6px;
-      scale: 0.96;
-    }
-  }
-  @keyframes pop-out {
-    to {
-      opacity: 0;
-      translate: 0 4px;
-      scale: 0.97;
     }
   }
 

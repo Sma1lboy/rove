@@ -36,7 +36,7 @@ cat > components.json <<JSON
   "registries": { "@rove": "http://localhost:$port/r/{name}.json" }
 }
 JSON
-bunx shadcn@latest add @rove/theme-rove @rove/button @rove/agent-status @rove/menu @rove/segmented @rove/tabs @rove/switch @rove/keycap @rove/dots @rove/error-line @rove/confirm-inline @rove/text-field @rove/number-field @rove/toolbar-search @rove/stale @rove/sheet @rove/swipe-row @rove/select @rove/menu-sheet @rove/settings-rows @rove/dialog @rove/toaster @rove/tooltip @rove/chip -y
+bunx shadcn@latest add @rove/theme-rove @rove/button @rove/agent-status @rove/menu @rove/segmented @rove/tabs @rove/switch @rove/keycap @rove/dots @rove/error-line @rove/confirm-inline @rove/text-field @rove/number-field @rove/toolbar-search @rove/stale @rove/sheet @rove/swipe-row @rove/select @rove/menu-sheet @rove/settings-rows @rove/dialog @rove/toaster @rove/tooltip @rove/chip @rove/popover @rove/option-list -y
 cat > src/App.tsx <<'APP'
 import { useState } from "react"
 import { AGENT_STATES, AgentStatus } from "@/components/ui/rove/agent-status"
@@ -52,6 +52,8 @@ import { Segmented } from "@/components/ui/rove/segmented"
 import { MenuSheet } from "@/components/ui/rove/menu-sheet"
 import { ChoiceDialog, ConfirmDialog, TextDialog } from "@/components/ui/rove/dialog"
 import { Chip } from "@/components/ui/rove/chip"
+import { OptionList, SearchList } from "@/components/ui/rove/option-list"
+import { Popover } from "@/components/ui/rove/popover"
 import { Select } from "@/components/ui/rove/select"
 import { Toaster, showToast } from "@/components/ui/rove/toaster"
 import { installTooltips } from "@/components/ui/rove/tooltip"
@@ -74,6 +76,8 @@ export default function App() {
   const [on, setOn] = useState(false)
   const [asking, setAsking] = useState(false)
   const [sheet, setSheet] = useState(false)
+  const [engines, setEngines] = useState<string[]>(["claude"])
+  const [repoQuery, setRepoQuery] = useState("")
   const [dialog, setDialog] = useState<"text" | "confirm" | "choice" | null>(null)
   const closeDialog = () => setDialog(null)
   const [text, setText] = useState("")
@@ -115,6 +119,21 @@ export default function App() {
       <Select label="Size" value={size} onPick={setSize} picks={[{ value: "s", label: "Small" }, { value: "m", label: "Medium" }, { value: "l", label: "Large" }]} />
       <Button onClick={() => setSheet(true)}>Open sheet</Button>
       <Toaster />
+      <Popover label={`Engine: ${size}`} title="Engine">
+        {(close) => (
+          <OptionList heading="Size" digits value={size} options={[{ id: "s", label: "Small" }, { id: "m", label: "Medium", detail: "The default" }, { id: "l", label: "Large", note: "slow" }]} onPick={(id) => { setSize(id); close() }} />
+        )}
+      </Popover>
+      <Popover label={`${engines.length} engines`} title="Engines">
+        {() => (
+          <OptionList heading="Run on several" value={engines[0] ?? ""} values={engines} options={[{ id: "claude", label: "Claude" }, { id: "codex", label: "Codex" }, { id: "kimi", label: "Kimi", disabled: true }]} onPick={(id) => setEngines(engines.includes(id) ? engines.filter((one) => one !== id) : [...engines, id])} />
+        )}
+      </Popover>
+      <Popover label={`Repo: ${picked}`} title="Repo">
+        {(close) => (
+          <SearchList placeholder="Find a repo" empty="No repo matches" query={repoQuery} onQuery={setRepoQuery} rows={["rove", "magpie", "quill"].filter((name) => name.includes(repoQuery)).map((name) => ({ key: name, text: name, checked: name === picked }))} onPick={(key) => { setPicked(key); close() }} />
+        )}
+      </Popover>
       <span className="flex gap-2">
         <Chip tone="primary">primary</Chip>
         <Chip tone="muted">muted</Chip>
