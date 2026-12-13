@@ -36,16 +36,25 @@ cat > components.json <<JSON
   "registries": { "@rove": "http://localhost:$port/r/{name}.json" }
 }
 JSON
-bunx shadcn@latest add @rove/theme-rove @rove/button @rove/agent-status @rove/menu -y
+bunx shadcn@latest add @rove/theme-rove @rove/button @rove/agent-status @rove/menu @rove/segmented @rove/tabs @rove/switch @rove/keycap @rove/dots @rove/error-line -y
 cat > src/App.tsx <<'APP'
 import { useState } from "react"
 import { AGENT_STATES, AgentStatus } from "@/components/ui/rove/agent-status"
 import { Button } from "@/components/ui/rove/button"
+import { Dots } from "@/components/ui/rove/dots"
+import { ErrorLine } from "@/components/ui/rove/error-line"
+import { Keycap } from "@/components/ui/rove/keycap"
 import { Menu, type MenuState } from "@/components/ui/rove/menu"
+import { Segmented } from "@/components/ui/rove/segmented"
+import { Switch } from "@/components/ui/rove/switch"
+import { Tabs } from "@/components/ui/rove/tabs"
 
 export default function App() {
   const [menu, setMenu] = useState<MenuState | null>(null)
   const [picked, setPicked] = useState("nothing")
+  const [size, setSize] = useState("m")
+  const [tab, setTab] = useState("one")
+  const [on, setOn] = useState(false)
   const items = [
     { label: "Rename", key: "R", run: () => setPicked("Rename") },
     { label: "Move to", children: [{ label: "Done", run: () => setPicked("Done") }] },
@@ -68,6 +77,12 @@ export default function App() {
       </Button>
       <span>picked: {picked}</span>
       <Menu state={menu} onClose={() => setMenu(null)} />
+      <Segmented label="Size" value={size} onPick={setSize} picks={[{ value: "s", label: "Small" }, { value: "m", label: "Medium" }, { value: "l", label: "Large" }]} />
+      <Tabs boxed value={tab} onChange={setTab} tabs={[{ id: "one", label: "One" }, { id: "two", label: "Two" }]} />
+      <Switch on={on} aria-label="Demo switch" onClick={() => setOn(!on)} />
+      <Keycap label="Rebind" onPress={() => {}} onRemove={() => {}} removeLabel="Remove" removeShown>⌘K</Keycap>
+      <Dots />
+      <ErrorLine>Could not reach the server.</ErrorLine>
       {AGENT_STATES.map((state) => (
         <AgentStatus key={state} state={state} />
       ))}
