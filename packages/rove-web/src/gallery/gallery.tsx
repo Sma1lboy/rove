@@ -28,6 +28,7 @@ import { CLAUDE_ICON, CODEX_ICON } from "../wall/icons.ts"
 import { ChatTiles } from "./chat.tsx"
 import { IndexList } from "./index-list.tsx"
 import { Lists } from "./lists.tsx"
+import { LiveTiles } from "./live.tsx"
 import { OverlayTiles } from "./overlays.tsx"
 import { ComposerTiles, PhoneTiles } from "./phone.tsx"
 import { Named, Tile } from "./tile.tsx"
@@ -274,6 +275,7 @@ export function Gallery() {
             ["Composer", <ComposerTiles key="composer" />],
             ["Phone pieces", <PhoneTiles key="phone" />],
             ["Chat, transcript and cards", <ChatTiles key="chat" />],
+            ["Settings and connectors", <LiveTiles key="live" />],
             ["Marks and status", <Marks key="marks" />],
             ["States and motion", <States key="states" />],
           ] as const

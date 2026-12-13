@@ -4991,5 +4991,105 @@
         ]
       }
     ]
+  },
+  "autoRouting.get": {
+    "configured": true,
+    "tiers": [
+      {
+        "tier": "swift",
+        "engine": "claude",
+        "engineName": "Claude",
+        "model": "sonnet",
+        "effort": "low",
+        "block": null
+      },
+      {
+        "tier": "standard",
+        "engine": "claude",
+        "engineName": "Claude",
+        "model": "opus",
+        "effort": "medium",
+        "block": null
+      },
+      {
+        "tier": "deep",
+        "engine": "codex",
+        "engineName": "Codex",
+        "model": null,
+        "effort": "high",
+        "block": null
+      }
+    ],
+    "engines": [
+      {
+        "id": "claude",
+        "name": "Claude",
+        "effortLevels": ["low", "medium", "high"],
+        "takesModel": true
+      },
+      {
+        "id": "codex",
+        "name": "Codex",
+        "effortLevels": ["low", "medium", "high"],
+        "takesModel": true
+      }
+    ],
+    "classifier": {
+      "mode": "jev",
+      "endpointHost": "api.example.com",
+      "canCustom": true,
+      "threshold": 0.6,
+      "keyConfigured": true,
+      "keySource": "file"
+    }
+  },
+  "inbox.status": {
+    "address": {
+      "url": "https://inbox.example.com/in/demo",
+      "recipient": "demo-mac"
+    },
+    "tokens": [
+      {
+        "id": "tok-1",
+        "name": "Grok Bot",
+        "agent": false,
+        "routineId": null,
+        "routineName": null,
+        "rate": 6,
+        "burst": 3,
+        "lastUsedAt": "2026-06-01T09:12:00Z",
+        "last24h": {
+          "accepted": 14,
+          "rejected": 1
+        },
+        "recent": [
+          {
+            "at": "2026-06-01T09:12:00Z",
+            "accepted": true,
+            "reason": ""
+          },
+          {
+            "at": "2026-06-01T08:40:00Z",
+            "accepted": false,
+            "reason": "rate"
+          }
+        ]
+      },
+      {
+        "id": "tok-2",
+        "name": "CI",
+        "agent": true,
+        "routineId": null,
+        "routineName": null,
+        "rate": 2,
+        "burst": 2,
+        "lastUsedAt": null,
+        "last24h": {
+          "accepted": 0,
+          "rejected": 0
+        },
+        "recent": []
+      }
+    ]
   }
 }
