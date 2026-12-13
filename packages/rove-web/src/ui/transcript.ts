@@ -1,3 +1,4 @@
+import { PENDING_BLOCK } from "@sma1lboy/rove-ui/stale.tsx"
 const CHAT_INDENT = "pl-5.5"
 
 export const CHAT = "group/chat relative flex min-h-0 min-w-0 flex-1 flex-col font-sans text-body"
@@ -131,7 +132,7 @@ export const CARD =
 export const CARD_LIVE = `${CARD} motion-safe:animate-fade-in`
 export const CARD_HEAD = "flex min-h-7 min-w-0 items-start justify-between gap-2 @max-[22rem]:flex-col"
 export const CARD_TITLE = "m-0 line-clamp-2 min-w-0 flex-1 self-center text-title font-semibold @max-[22rem]:self-start"
-export const PENDING_BLOCK = "rounded-xs bg-accent motion-safe:animate-mark-pulse"
+export { PENDING_BLOCK }
 export const CARD_TITLE_PENDING = `my-2 h-3 w-32 flex-none self-center @max-[22rem]:self-start ${PENDING_BLOCK}`
 export const CARD_UNIT = "ml-1.5 font-normal text-meta text-subtle-foreground"
 export const CARD_BODY = "h-56 min-w-0 @min-[36rem]:h-72"

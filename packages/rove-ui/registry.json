@@ -33,7 +33,8 @@
           "animate-row-out": "row-out 200ms ease-in forwards",
           "animate-row-new": "row-new 2600ms ease-out both",
           "animate-fold-in": "fold-in 180ms var(--ease-snap) both",
-          "animate-fold-out": "fold-out 140ms ease-in forwards"
+          "animate-fold-out": "fold-out 140ms ease-in forwards",
+          "animate-mark-pulse": "mark-pulse 1.6s ease-in-out infinite"
         },
         "light": {
           "subtle-foreground": "var(--muted-foreground)",
@@ -143,6 +144,11 @@
             "grid-template-rows": "0fr",
             "opacity": "0",
             "margin-bottom": "calc(-1 * var(--fold-gap, 0px))"
+          }
+        },
+        "@keyframes mark-pulse": {
+          "50%": {
+            "opacity": "0.3"
           }
         }
       }
@@ -476,8 +482,8 @@
       "name": "toolbar-search",
       "type": "registry:ui",
       "title": "ToolbarSearch",
-      "description": "A search field with a magnifier, the height of the other controls in a toolbar.",
-      "registryDependencies": ["@rove/theme", "@rove/cn"],
+      "description": "A search field with a magnifier and a clear button, the height of the other controls in a toolbar.",
+      "registryDependencies": ["@rove/theme", "@rove/cn", "@rove/text-field"],
       "dependencies": ["@tabler/icons-react"],
       "files": [
         {
@@ -489,6 +495,20 @@
           "path": "src/recipes.ts",
           "type": "registry:ui",
           "target": "@ui/rove/recipes.ts"
+        }
+      ]
+    },
+    {
+      "name": "stale",
+      "type": "registry:ui",
+      "title": "Pending and Stale",
+      "description": "The two looks of content that is still loading: Pending is pulsing bars where it will be; Stale shows the last known value dimmed and slightly blurred, and brings it into focus when the fresh one lands. SectionPending adds the failed state with a Retry.",
+      "registryDependencies": ["@rove/theme", "@rove/button"],
+      "files": [
+        {
+          "path": "src/stale.tsx",
+          "type": "registry:ui",
+          "target": "@ui/rove/stale.tsx"
         }
       ]
     }
