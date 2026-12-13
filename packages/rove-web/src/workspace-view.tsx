@@ -117,12 +117,12 @@ function CurrentWorkspace({ model, narrow }: WorkspaceProps) {
   const shell = useContext(ShellData)
   const drawsView = usePackageDraws("package.view")
   const panelOn = view !== "terminal" && narrow && !!task
-  const chatPicked = useChatMode(task?.id, isBot(task))
+  const chatPicked = useChatMode(task?.id)
   const chatSide = useStore(chatSidebar)
   const chatReadable = useChatReadable(model, task?.id)
-  const phoneBot = narrow && isBot(task)
-  const chatOn =
-    chatPicked && (chatReadable || isBot(task)) && !chatSide && (!narrow || (phoneBot && !panelOn)) && !!task
+  const bot = isBot(task)
+  const phoneBot = narrow && bot
+  const chatOn = !!task && (bot ? !panelOn : chatPicked && chatReadable && !chatSide && !narrow)
   const selectedTab = tabs.find((tab) => tab.id === selection.tabId)
   const composerTab = selectedTab?.kind === "engine" ? selectedTab.id : isBot(task) ? botTab(tabs) : undefined
   const tabKind = task && selectedTab ? task.tabStatus?.[selectedTab.id]?.kind : undefined
@@ -341,7 +341,7 @@ function CurrentWorkspace({ model, narrow }: WorkspaceProps) {
                 model={model}
                 taskId={task.id}
                 tab={tabs.find((tab) => tab.id === selection.tabId) ?? tabs[0]}
-                dictate={!panelOn && !chatOn}
+                shown={!panelOn && !chatOn}
               />
             </div>
           )}

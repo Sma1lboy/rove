@@ -20,7 +20,7 @@ export function PanelLauncher({ model, taskId }: { model: AppModel; taskId: stri
   const readable = useChatReadable(model, taskId)
   const task = useStore(model.tasks)?.tasks.find((row) => row.id === taskId)
   const bot = isBot(task)
-  const mode = useChatMode(taskId, bot)
+  const mode = useChatMode(taskId)
   const selection = useStore(model.selection)
   const tabs = useStore(model.tabs)[taskId] ?? []
   const picked = selection.taskId === taskId ? tabs.find((tab) => tab.id === selection.tabId) : undefined
@@ -28,7 +28,9 @@ export function PanelLauncher({ model, taskId }: { model: AppModel; taskId: stri
   const percent = useContextPercent(model, taskId, engineTab, engineTab && task?.tabStatus?.[engineTab]?.kind)
   return (
     <div className={PANEL_LAUNCH}>
-      {LAUNCHED_KINDS.filter((kind) => (kind !== "chat" || readable) && (kind !== "bot" || bot)).map((kind) => {
+      {LAUNCHED_KINDS.filter((kind) =>
+        bot ? kind !== "chat" && kind !== "quota" : kind !== "bot" && (kind !== "chat" || readable),
+      ).map((kind) => {
         const inMain = kind === "chat" && !sidebar
         const on = inMain ? mode : shown && !!columnOf(panel, kind)
         const KindIcon = ICONS[kind]
