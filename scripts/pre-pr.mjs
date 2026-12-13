@@ -255,6 +255,8 @@ function fastJobs(touched, includeAlways = true, cache = null) {
   const roveJob = buildRoveFastTestJob({ root: ROOT, roveDir: ROVE, touched, bun, cache, cachedJob })
   if (roveJob) jobs.push(roveJob)
   if (touchedAreas(touched).docs) jobs.push(job("docs site build", [bun(["run", "--filter", "@sma1lboy/rove-docs", "build"])]))
+  if (touchedAreas(touched).uiDocs)
+    jobs.push(job("Rove UI site build", [bun(["run", "--filter", "@sma1lboy/rove-ui-docs", "build"])]))
   return jobs
 }
 

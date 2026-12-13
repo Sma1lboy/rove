@@ -110,6 +110,7 @@ export function buildHeavyJobs({ root, touched, manifests, job, bun, packageTest
     ...packagesToTest(touched, manifests).map((name) => packageTestJob(name, manifests)),
   ]
   if (areas.docs) jobs.push(job("docs site build", [bun(["run", "--filter", "@sma1lboy/rove-docs", "build"])]))
+  if (areas.uiDocs) jobs.push(job("Rove UI site build", [bun(["run", "--filter", "@sma1lboy/rove-ui-docs", "build"])]))
   if (areas.ios)
     jobs.push(
       job("iOS color guard", [

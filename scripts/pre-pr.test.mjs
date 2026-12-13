@@ -54,9 +54,10 @@ test('test:packages names every workspace with tests except rove and rove-deskto
 })
 
 test('path-filtered suites follow their workflow paths', () => {
-  assert.deepEqual(touchedAreas(['docs/HARNESS.md']), { docs: true, ios: false, modWindows: false })
-  assert.deepEqual(touchedAreas(['packages/rove-ios/App.swift', 'packages/rove-daemon/src/mods/mod-host.ts']), { docs: false, ios: true, modWindows: true })
-  assert.deepEqual(touchedAreas(['packages/rove-daemon/src/client/other.ts']), { docs: false, ios: false, modWindows: false })
+  assert.equal(touchedAreas(['packages/rove-ui/registry.json']).uiDocs, true)
+  assert.deepEqual(touchedAreas(['docs/HARNESS.md']), { docs: true, uiDocs: false, ios: false, modWindows: false })
+  assert.deepEqual(touchedAreas(['packages/rove-ios/App.swift', 'packages/rove-daemon/src/mods/mod-host.ts']), { docs: false, uiDocs: false, ios: true, modWindows: true })
+  assert.deepEqual(touchedAreas(['packages/rove-daemon/src/client/other.ts']), { docs: false, uiDocs: false, ios: false, modWindows: false })
 })
 
 test('published-package source needs an added changeset', () => {
