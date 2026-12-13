@@ -50,7 +50,7 @@ describe("OpenCode first message behind the update dialog", () => {
       "fix it",
       {
         snapshot: async () => "42 1 /bin/zsh\n43 42 opencode\n",
-        timeoutMs: 100,
+        timeoutMs: ending === "timeout" ? 100 : 60_000,
         intervalMs: 1,
         sleep: async () => {
           cleared = true
