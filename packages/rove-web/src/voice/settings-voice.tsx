@@ -4,6 +4,7 @@ import { errorText } from "../dialogs.tsx"
 import { t } from "../i18n/index.ts"
 import { Choice, Group, Row } from "../settings-rows.tsx"
 import { Button } from "../ui/button.tsx"
+import { ErrorLine } from "../ui/error-line.tsx"
 import { FIELD_LABEL } from "../ui/form.ts"
 import { SETTINGS_ACTIONS, SETTINGS_FIELD, SETTINGS_INPUT, SETTINGS_STATUS, SETTINGS_VALUE } from "../ui/settings.ts"
 import { setVoiceAvailable } from "./dictation-button.tsx"
@@ -270,7 +271,7 @@ export function VoiceSection({ client }: { client: BridgeClient }) {
           </form>
         </Group>
       )}
-      {error && <p className={`${SETTINGS_STATUS} text-error`}>{error}</p>}
+      <ErrorLine className={SETTINGS_STATUS}>{error}</ErrorLine>
     </>
   )
 }

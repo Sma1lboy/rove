@@ -7,6 +7,7 @@ import { type MenuItem, type ToastTone, closeDialog, dialog, menu, toast } from 
 import { Button } from "../ui/button.tsx"
 import { ConfirmInline } from "../ui/confirm-inline.tsx"
 import { ConnectorHead } from "../ui/connector-head.tsx"
+import { ErrorLine } from "../ui/error-line.tsx"
 import { MenuBackRow } from "../ui/menu-back.tsx"
 import { BarCapsule, CountBadge, DialogClose, NavButton } from "../ui/nav-button.tsx"
 import { DIALOG_BODY } from "../ui/overlay.ts"
@@ -48,10 +49,13 @@ function Dialogs() {
         onClick={() =>
           dialog.set(
             <TextDialog
-              title="Rename session"
+              title="Rename session (type fail to see the error)"
               initial="Refund flow"
               submitLabel="rename"
-              onSubmit={async (value) => done(`renamed to: ${value}`)()}
+              onSubmit={async (value) => {
+                if (value === "fail") throw new Error("Rename failed: that name is taken.")
+                done(`renamed to: ${value}`)()
+              }}
             />,
           )
         }
@@ -431,12 +435,26 @@ function CardHead() {
   )
 }
 
+function Errors() {
+  const [failed, setFailed] = useState(true)
+  return (
+    <Tile name="ErrorLine" from="ui/error-line.tsx">
+      <div className="flex w-full flex-col items-start gap-2.5">
+        <Button onClick={() => setFailed(!failed)}>{failed ? "Clear the error" : "Fail"}</Button>
+        <ErrorLine>{failed && "Could not reach GitHub: the token was rejected."}</ErrorLine>
+        <ErrorLine className="m-0 text-meta">{failed && "The same line, small, inside a settings card."}</ErrorLine>
+      </div>
+    </Tile>
+  )
+}
+
 export function OverlayTiles() {
   return (
     <>
       <Dialogs />
       <InlineConfirm />
       <CardHead />
+      <Errors />
       <Menus />
       <Popovers />
       <Sheets />

@@ -11,6 +11,7 @@ import { useStore } from "./store.ts"
 import { dialog, page } from "./ui.ts"
 import { BOT_AVATAR_NEW, BOT_DIALOG_BODY, BOT_FIRST, BOT_ROW_SUB } from "./ui/bot.ts"
 import { Button } from "./ui/button.tsx"
+import { ErrorLine } from "./ui/error-line.tsx"
 import { DIALOG_BODY } from "./ui/overlay.ts"
 import { INPUT } from "./ui/text.ts"
 
@@ -57,7 +58,7 @@ function NewBotDialog({ model }: { model: AppModel }) {
           <Button variant="link" className="self-center" disabled={busy} onClick={() => setFirst(false)}>
             {t("bots.other")}
           </Button>
-          {error && <p className="text-error">{error}</p>}
+          <ErrorLine>{error}</ErrorLine>
           <DialogActions busy={busy} submitLabel={t("bots.use")} />
         </form>
       </DialogShell>
@@ -84,7 +85,7 @@ function NewBotDialog({ model }: { model: AppModel }) {
         />
         <BotLookPicker look={look} onChange={setLook} />
         {picker}
-        {error && <p className="flex-none text-error">{error}</p>}
+        <ErrorLine className="flex-none">{error}</ErrorLine>
         <DialogActions busy={busy || !name.trim()} submitLabel={t("bots.create")} />
       </form>
     </DialogShell>

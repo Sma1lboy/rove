@@ -5,6 +5,7 @@ import { requestErrorText } from "./request-error.ts"
 import { tc } from "./tui-copy.ts"
 import { closeDialog, dialog } from "./ui.ts"
 import { Button } from "./ui/button.tsx"
+import { ErrorLine } from "./ui/error-line.tsx"
 import { DIALOG_BODY } from "./ui/overlay.ts"
 import { ACTIONS } from "./ui/text.ts"
 
@@ -86,7 +87,7 @@ function LegacyAdoptPrompt(props: { model: AppModel; tasks: readonly Leftover[] 
         <p className="text-muted whitespace-pre-wrap">
           {tc("tasks", "confirm.legacyAdoptBody", { list: summary(props.tasks) })}
         </p>
-        {error && <p className="text-error">{error}</p>}
+        <ErrorLine>{error}</ErrorLine>
         <div className={ACTIONS}>
           <Button
             onClick={() => {

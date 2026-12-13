@@ -26,6 +26,7 @@ import { projectLabel, repoKey, useCopy, useCronTranslate } from "./pages-kit.ts
 import { SelectorField } from "./selector-field.tsx"
 import { closeDialog } from "./ui.ts"
 import { buttonClass } from "./ui/button.tsx"
+import { ErrorLine } from "./ui/error-line.tsx"
 import { FIELD, FIELD_LABEL, TEXTAREA } from "./ui/form.ts"
 import { Mark } from "./ui/glyph.tsx"
 import { useGrow } from "./ui/grow.ts"
@@ -386,7 +387,7 @@ export function RoutineComposer(props: {
               </label>
             </>
           )}
-          {error && <p className="text-error">※ {error}</p>}
+          {error && <ErrorLine>※ {error}</ErrorLine>}
           {!editing && (
             <p className={`touch:empty:hidden! text-muted ${KB_LEGEND}`}>
               <Legend text={deviceHint(auto.composerLegend)} />

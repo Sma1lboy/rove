@@ -10,6 +10,7 @@ import { Button } from "./ui/button.tsx"
 import { ConfirmInline } from "./ui/confirm-inline.tsx"
 import { ConnectorHead } from "./ui/connector-head.tsx"
 import { PhoneConfirmSheet, PhoneConnectorActionRow, PhoneConnectorHeader } from "./ui/connectors-phone.tsx"
+import { ErrorLine } from "./ui/error-line.tsx"
 import { PhoneGroup } from "./ui/phone.tsx"
 import {
   CONFIRM_INLINE,
@@ -241,7 +242,7 @@ export function E2bConnector({ model }: { model: AppModel }) {
           onConfirm={disconnect}
         />
       )}
-      {error && <p className="m-0 text-meta text-error">※ {error}</p>}
+      {error && <ErrorLine className="m-0 text-meta">※ {error}</ErrorLine>}
       {status?.key && status.github === null && (
         <div className={CONFIRM_INLINE} data-field="e2b-github">
           <p>{c("e2bGithubAsk")}</p>
