@@ -7,7 +7,7 @@ Style with Tailwind token classes in TSX and shared primitives/recipes in `src/u
 - Before adding any row, control, badge, disclosure, or icon, search `packages/rove-web/src/ui/` and sibling views first and reuse what already exists (add a variant there if none fits).
 - Second use of the same visual pattern → extract it into `packages/rove-web/src/ui/` instead of copying class lists or eyeballing sizes/spacing.
 - In the PR body (`## Evidence`), name the `src/ui/` primitive(s) you reused or extracted.
-- `gallery.html` (`packages/rove-web/src/gallery/`, any rove-web dev server) shows the `src/ui` pieces live, with made-up data and no bridge. Look there before building; a piece you add to `src/ui` gets a tile in the same PR.
+- `gallery.html` (`packages/rove-web/src/gallery/`, any rove-web dev server) lists every component in the source by kind and shows the pieces live, with made-up data and no bridge (sections that read the bridge run on the demo transport, so an op they need goes into `src/demo/web-fixture.json`). Look there before building; a piece you add to `src/ui` gets a tile in the same PR.
 
 ## Scale & icons
 
