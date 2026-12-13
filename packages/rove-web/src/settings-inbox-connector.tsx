@@ -8,6 +8,7 @@ import type { RoutinesReply } from "./routines-data.ts"
 import { InboxConnectorPhone } from "./settings-inbox-phone.tsx"
 import { dialog, page, toast } from "./ui.ts"
 import { Button } from "./ui/button.tsx"
+import { ConfirmInline } from "./ui/confirm-inline.tsx"
 import { Fact } from "./ui/fact.tsx"
 import { FIELD, FIELD_LABEL } from "./ui/form.ts"
 import { DIALOG_BODY } from "./ui/overlay.ts"
@@ -16,9 +17,7 @@ import {
   BENTO,
   CARD_HEAD,
   CARD_HEAD_TITLE,
-  CONFIRM_INLINE,
   ENG_FACTS,
-  SETTINGS_ACTIONS,
   SETTINGS_GROUP_HINT,
   SETTINGS_GROUP_LABEL,
   SETTINGS_INPUT,
@@ -322,22 +321,16 @@ function TokenCard({
         )}
       </dl>
       {confirming && (
-        <div className={CONFIRM_INLINE}>
-          <p>{c("inboxRevokeBody", { name: row.name })}</p>
-          <div className={SETTINGS_ACTIONS}>
-            <Button onClick={() => setConfirming(false)}>{t("dialog.cancel")}</Button>
-            <Button
-              variant="danger"
-              disabled={busy}
-              onClick={() => {
-                setBusy(true)
-                void onRevoke().finally(() => setBusy(false))
-              }}
-            >
-              {c("inboxRevoke")}
-            </Button>
-          </div>
-        </div>
+        <ConfirmInline
+          body={c("inboxRevokeBody", { name: row.name })}
+          action={c("inboxRevoke")}
+          busy={busy}
+          onCancel={() => setConfirming(false)}
+          onConfirm={() => {
+            setBusy(true)
+            void onRevoke().finally(() => setBusy(false))
+          }}
+        />
       )}
     </div>
   )
@@ -436,24 +429,18 @@ export function InboxConnector({ model }: { model: AppModel }) {
             <SectionPending failed={failed !== null} error={failed ?? ""} rows={2} onRetry={retry} />
           )}
           {confirmRotate && (
-            <div className={CONFIRM_INLINE}>
-              <p>{c("inboxRotateBody")}</p>
-              <div className={SETTINGS_ACTIONS}>
-                <Button onClick={() => setConfirmRotate(false)}>{t("dialog.cancel")}</Button>
-                <Button
-                  variant="danger"
-                  disabled={busy}
-                  onClick={() =>
-                    void act("inbox.rotate").then(() => {
-                      setConfirmRotate(false)
-                      toast(c("inboxRotated"))
-                    })
-                  }
-                >
-                  {c("inboxRotate")}
-                </Button>
-              </div>
-            </div>
+            <ConfirmInline
+              body={c("inboxRotateBody")}
+              action={c("inboxRotate")}
+              busy={busy}
+              onCancel={() => setConfirmRotate(false)}
+              onConfirm={() =>
+                void act("inbox.rotate").then(() => {
+                  setConfirmRotate(false)
+                  toast(c("inboxRotated"))
+                })
+              }
+            />
           )}
         </div>
         {status?.tokens.map((row) => (

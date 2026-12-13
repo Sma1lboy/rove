@@ -5,6 +5,7 @@ import { ChoiceDialog, ConfirmDialog, DialogActions, DialogShell, TextDialog } f
 import { BranchesMenu, ChipPopover, ChoiceMenu, SearchList } from "../new-session-menus.tsx"
 import { type MenuItem, type ToastTone, closeDialog, dialog, menu, toast } from "../ui.ts"
 import { Button } from "../ui/button.tsx"
+import { ConfirmInline } from "../ui/confirm-inline.tsx"
 import { MenuBackRow } from "../ui/menu-back.tsx"
 import { BarCapsule, CountBadge, DialogClose, NavButton } from "../ui/nav-button.tsx"
 import { DIALOG_BODY } from "../ui/overlay.ts"
@@ -377,10 +378,44 @@ function Sheets() {
   )
 }
 
+function InlineConfirm() {
+  const [asking, setAsking] = useState(true)
+  const [title, setTitle] = useState(false)
+  const done = (text: string) => {
+    setAsking(false)
+    toast(text)
+  }
+  return (
+    <Tile name="ConfirmInline" from="ui/confirm-inline.tsx">
+      <div className="flex w-full flex-col gap-2.5">
+        <div className="flex gap-2.5">
+          <Button onClick={() => setAsking(true)}>Disconnect…</Button>
+          <Button onClick={() => setTitle(!title)}>{title ? "Without a title" : "With a title"}</Button>
+        </div>
+        {asking && (
+          <ConfirmInline
+            title={title ? "Restart the daemon" : undefined}
+            body={
+              title
+                ? "Every session keeps running. The page reconnects by itself."
+                : "Sessions on this computer stop seeing your GitHub account."
+            }
+            action={title ? "Restart" : "Disconnect"}
+            variant={title ? "filled" : "danger"}
+            onCancel={() => done("Cancelled")}
+            onConfirm={() => done("Confirmed")}
+          />
+        )}
+      </div>
+    </Tile>
+  )
+}
+
 export function OverlayTiles() {
   return (
     <>
       <Dialogs />
+      <InlineConfirm />
       <Menus />
       <Popovers />
       <Sheets />

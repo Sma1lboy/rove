@@ -8,6 +8,7 @@ import { lastReply, requestRemembered } from "./remembered.ts"
 import { useStore } from "./store.ts"
 import { toast } from "./ui.ts"
 import { Button } from "./ui/button.tsx"
+import { ConfirmInline } from "./ui/confirm-inline.tsx"
 import {
   PhoneConfirmSheet,
   PhoneConnectorActionRow,
@@ -22,9 +23,7 @@ import {
   CARD_HEAD,
   CARD_HEAD_TITLE,
   CARD_NAME_LINE,
-  CONFIRM_INLINE,
   ENG_FACTS,
-  SETTINGS_ACTIONS,
   SETTINGS_GROUP_HINT,
   SETTINGS_GROUP_LABEL,
   SETTINGS_NAME,
@@ -334,15 +333,13 @@ export function McpConnector({ model }: { model: AppModel }) {
           )}
           {status?.lastError && <p className="m-0 text-meta text-error">{status.lastError}</p>}
           {confirmRotate && (
-            <div className={CONFIRM_INLINE}>
-              <p>{c("mcpRotateBody")}</p>
-              <div className={SETTINGS_ACTIONS}>
-                <Button onClick={() => setConfirmRotate(false)}>{t("dialog.cancel")}</Button>
-                <Button variant="danger" disabled={busy} onClick={() => void rotateToken()}>
-                  {c("mcpRotate")}
-                </Button>
-              </div>
-            </div>
+            <ConfirmInline
+              body={c("mcpRotateBody")}
+              action={c("mcpRotate")}
+              busy={busy}
+              onCancel={() => setConfirmRotate(false)}
+              onConfirm={() => void rotateToken()}
+            />
           )}
         </div>
       </div>

@@ -8,7 +8,7 @@ import { Group, Row, Toggle } from "./settings-rows.tsx"
 import { VoiceTakes } from "./settings-voice-takes.tsx"
 import { toast } from "./ui.ts"
 import { Button } from "./ui/button.tsx"
-import { CONFIRM_INLINE, SETTINGS_ACTIONS } from "./ui/settings.ts"
+import { ConfirmInline } from "./ui/confirm-inline.tsx"
 
 const FLAGS: readonly { key: PrefKey; label: string; hint: string }[] = [
   { key: "remoteProjects", label: "dev.remote", hint: "dev.remoteHint" },
@@ -57,16 +57,15 @@ export function DevSection({ client }: { client: BridgeClient }) {
       </Row>
       {pending === kind && (
         <div className="pb-3">
-          <div className={CONFIRM_INLINE}>
-            <strong>{ts(`${kind}.title`)}</strong>
-            <p>{t(kind === "reset" ? "prefs.resetBody" : "prefs.restartBody")}</p>
-            <div className={SETTINGS_ACTIONS}>
-              <Button onClick={() => setPending(null)}>{t("dialog.cancel")}</Button>
-              <Button variant={danger ? "danger" : "filled"} disabled={busy} onClick={() => void confirm()}>
-                {button}
-              </Button>
-            </div>
-          </div>
+          <ConfirmInline
+            title={ts(`${kind}.title`)}
+            body={t(kind === "reset" ? "prefs.resetBody" : "prefs.restartBody")}
+            action={button}
+            variant={danger ? "danger" : "filled"}
+            busy={busy}
+            onCancel={() => setPending(null)}
+            onConfirm={() => void confirm()}
+          />
         </div>
       )}
     </div>
