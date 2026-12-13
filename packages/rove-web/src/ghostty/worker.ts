@@ -265,6 +265,9 @@ async function handleMessage(msg: MainToWorker): Promise<void> {
       terminalDirty = true
       await scheduleRender()
       return
+    case "parsed":
+      post({ type: "written", requestId: msg.requestId })
+      return
     case "getSelection":
       post({ type: "selection", requestId: msg.requestId, value: t.getSelection() })
       return

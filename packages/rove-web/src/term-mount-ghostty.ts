@@ -112,11 +112,11 @@ export async function mountGhosttyTerminal(o: MountOpts): Promise<TermHandle> {
       .writeAsync(paintFills(bytes, !!parsed))
       .then(() => {
         if (disposed) return
-        parsed?.()
         acks.parsed(chars)
         wrote()
       })
       .catch(() => {})
+    if (parsed) void gterm.whenEarlierWritesParsed().then(parsed, () => {})
   }
 
   let firstFrame: ReturnType<typeof replayFrame> | undefined
@@ -213,7 +213,6 @@ export async function mountGhosttyTerminal(o: MountOpts): Promise<TermHandle> {
           .writeAsync(withReset(paintFills(bytes, true)))
           .then(() => {
             if (disposed) return
-            parsed()
             if (frame) frame.parsed()
             else painted(true)
             wrote()
@@ -226,6 +225,7 @@ export async function mountGhosttyTerminal(o: MountOpts): Promise<TermHandle> {
           .catch(() => {
             if (!disposed) painted(false)
           })
+        void gterm.whenEarlierWritesParsed().then(parsed, () => {})
       })
       for (const h of held) writeAcked(h.bytes, h.chars)
       stream = res.stream
