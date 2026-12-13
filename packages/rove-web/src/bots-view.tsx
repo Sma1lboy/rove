@@ -61,7 +61,7 @@ function BotRow({ model, task, asks }: { model: AppModel; task: TaskRow; asks: n
       {task.archived ? (
         <>
           <div className={row}>{identity}</div>
-          <Button variant="compact" title={tc("tasks", "menu.showBot")} onClick={() => void archiveFlow(model, task)}>
+          <Button size="sm" title={tc("tasks", "menu.showBot")} onClick={() => void archiveFlow(model, task)}>
             {t("bots.restore")}
           </Button>
         </>
@@ -110,7 +110,7 @@ export function BotsView({ model }: { model: AppModel }) {
       <div className="mx-auto max-w-3xl">
         <div className={`${PG_TOP} items-center`}>
           <h1 className={PAGE_TITLE}>{t("bots.manager")}</h1>
-          <Button variant="filled" className="gap-1.5" onClick={() => openNewBot(model)}>
+          <Button tone="primary" className="gap-1.5" onClick={() => openNewBot(model)}>
             <IconPlus className="size-3.5" aria-hidden="true" />
             {t("bots.fresh")}
           </Button>

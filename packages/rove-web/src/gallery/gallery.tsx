@@ -1,4 +1,4 @@
-import { useState } from "react"
+import { type ReactNode, useLayoutEffect, useRef, useState } from "react"
 import type { RowStatus } from "rove-bridge/protocol"
 import { Overlays } from "../overlays.tsx"
 import { Button } from "../ui/button.tsx"
@@ -36,7 +36,9 @@ import { Named, Tile } from "./tile.tsx"
 
 const PICKS = ["Dark", "Light", "Auto"].map((label) => ({ value: label, label }))
 const VIEWS = ["Terminal", "Chat", "Files", "Diff"].map((label) => ({ id: label, label }))
-const BUTTONS = ["filled", "action", "toolbar", "compact", "danger", "actionDanger", "link", "linkDanger"] as const
+const TONES = ["primary", "neutral", "danger", "dangerQuiet"] as const
+const SIZES = ["sm", "md", "lg"] as const
+const LABEL = { primary: "Primary", neutral: "Neutral", danger: "Danger", dangerQuiet: "Danger quiet" } as const
 const MARKS: readonly MarkName[] = [
   "check",
   "x",
@@ -73,6 +75,18 @@ const STATUSES: readonly (readonly [string, RowStatus])[] = [
 ]
 const LOADS = ["no value", "remembered", "loaded", "failed"].map((label) => ({ value: label, label }))
 
+function Sized({ children }: { children: ReactNode }) {
+  const box = useRef<HTMLSpanElement>(null)
+  const [height, setHeight] = useState(0)
+  useLayoutEffect(() => setHeight(Math.round(box.current?.firstElementChild?.getBoundingClientRect().height ?? 0)), [])
+  return (
+    <span ref={box} className="flex flex-col items-center gap-1">
+      {children}
+      <span className="font-mono text-meta text-subtle">{height}</span>
+    </span>
+  )
+}
+
 function Controls() {
   const [theme, setTheme] = useState("Dark")
   const [view, setView] = useState("Files")
@@ -83,17 +97,49 @@ function Controls() {
   const [pressed, setPressed] = useState("")
   return (
     <>
-      <Tile name="Button" from="ui/button.tsx" wide>
-        {BUTTONS.map((variant) => (
-          <Button key={variant} variant={variant} onClick={() => setPressed(variant)}>
-            {variant}
-          </Button>
-        ))}
-        <Button disabled>disabled</Button>
-        <Button variant="icon" aria-label="more" onClick={() => setPressed("icon")}>
-          <Mark is="more" />
-        </Button>
-        <span className="font-mono text-meta text-subtle">{pressed && `pressed: ${pressed}`}</span>
+      <Tile name="Button: tone × size" from="ui/button.tsx" wide>
+        <div className="flex w-full flex-col gap-4">
+          {SIZES.map((size) => (
+            <div key={size} className="flex flex-wrap items-start gap-2.5">
+              <span className="w-8 pt-1 font-mono text-meta text-subtle">{size}</span>
+              {TONES.map((tone) => (
+                <Sized key={tone}>
+                  <Button tone={tone} size={size} onClick={() => setPressed(`${tone} ${size}`)}>
+                    {LABEL[tone]}
+                  </Button>
+                </Sized>
+              ))}
+              <Sized>
+                <Button size={size} disabled>
+                  Disabled
+                </Button>
+              </Sized>
+              {size === "md" && (
+                <Sized>
+                  <Button variant="icon" aria-label="more" onClick={() => setPressed("icon")}>
+                    <Mark is="more" />
+                  </Button>
+                </Sized>
+              )}
+              {size === "lg" && (
+                <>
+                  <Sized>
+                    <Select label="Theme" value={theme} picks={PICKS} onPick={setTheme} />
+                  </Sized>
+                  <Sized>
+                    <ToolbarSearch label="Search" value={find} onChange={setFind} />
+                  </Sized>
+                </>
+              )}
+            </div>
+          ))}
+          <div className="flex flex-wrap items-center gap-2.5">
+            <span className="w-8 font-mono text-meta text-subtle">text</span>
+            <Button variant="link">link</Button>
+            <Button variant="linkDanger">linkDanger</Button>
+            <span className="font-mono text-meta text-subtle">{pressed && `pressed: ${pressed}`}</span>
+          </div>
+        </div>
       </Tile>
       <Tile name="Segmented" from="ui/segmented.tsx">
         <Segmented label="Theme" value={theme} picks={PICKS} onPick={setTheme} />

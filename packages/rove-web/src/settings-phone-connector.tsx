@@ -146,11 +146,7 @@ function PhoneRow({ phone, model, onForgot }: { phone: PairedPhone; model: AppMo
             <span className="font-mono">{roveAppOf(phone.userAgent)?.deviceId ?? phone.device}</span>
           </span>
         </span>
-        {!confirming && (
-          <Button variant="action" onClick={() => setConfirming(true)}>
-            {c("phoneForget")}
-          </Button>
-        )}
+        {!confirming && <Button onClick={() => setConfirming(true)}>{c("phoneForget")}</Button>}
       </div>
       {confirming && (
         <ConfirmInline
@@ -269,7 +265,7 @@ export function PhoneConnector({ model }: { model: AppModel }) {
             {open ? (
               <Button onClick={() => setOpen(false)}>{c("phoneHide")}</Button>
             ) : (
-              <Button variant="filled" onClick={() => void show()}>
+              <Button tone="primary" onClick={() => void show()}>
                 {c("phoneShow")}
               </Button>
             )}

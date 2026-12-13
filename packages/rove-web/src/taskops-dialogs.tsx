@@ -3,7 +3,7 @@ import { t } from "./i18n/index.ts"
 import type { AppModel } from "./model.ts"
 import { tc } from "./tui-copy.ts"
 import { closeDialog } from "./ui.ts"
-import { buttonClass } from "./ui/button.tsx"
+import { Button } from "./ui/button.tsx"
 import { DialogShell, errorText } from "./ui/dialogs.tsx"
 import { ErrorLine } from "./ui/error-line.tsx"
 import { CHOICES } from "./ui/form.ts"
@@ -114,9 +114,9 @@ export function FieldNotesDialog({ model, repo }: { model: AppModel; repo: strin
               <button type="button" className={LINK} onClick={() => setConfirming(null)}>
                 {t("dialog.cancel")}
               </button>
-              <button type="button" className={buttonClass({ danger: true })} onClick={() => void retire(confirming)}>
+              <Button tone="danger" onClick={() => void retire(confirming)}>
                 {t("taskops.retire")}
-              </button>
+              </Button>
             </div>
           </div>
         )}

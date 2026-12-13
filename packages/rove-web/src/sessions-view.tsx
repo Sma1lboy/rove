@@ -175,14 +175,14 @@ function WorkspaceSessions({ scope, model }: { scope: string; model: AppModel })
             />
           </div>
           {picked ? (
-            <Button variant="toolbar" disabled={busy} onClick={() => setPicked(null)}>
+            <Button size="lg" disabled={busy} onClick={() => setPicked(null)}>
               {t("dialog.cancel")}
             </Button>
           ) : (
             tab === "active" &&
             active.length > 0 && (
               <Button
-                variant="toolbar"
+                size="lg"
                 className="gap-1.5"
                 onClick={() => {
                   setPicked(new Set())
@@ -201,7 +201,7 @@ function WorkspaceSessions({ scope, model }: { scope: string; model: AppModel })
           <span className={chosen.length ? "flex-1 narrow:hidden" : "flex-1"}>{t("menu.archiveNote")}</span>
           {hidden > 0 && <span className="text-warning">{t("menu.archiveHidden", { count: hidden })}</span>}
           {chosen.length > 0 && (
-            <Button variant="filled" className="ml-auto" disabled={busy} onClick={() => void submit(chosen)}>
+            <Button tone="primary" className="ml-auto" disabled={busy} onClick={() => void submit(chosen)}>
               {archiveLabel(chosen.length)}
             </Button>
           )}

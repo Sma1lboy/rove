@@ -185,7 +185,7 @@ export function ChipPopover(props: {
         onFocus={props.action?.onFocus}
         className={
           props.action
-            ? `${buttonClass({ secondary: true })} min-w-0 gap-1 ${props.action.className ?? ""}`
+            ? `${buttonClass()} min-w-0 gap-1 ${props.action.className ?? ""}`
             : props.chat
               ? CHAT_CHIP
               : chipClass()

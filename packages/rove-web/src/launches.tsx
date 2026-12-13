@@ -168,11 +168,11 @@ export function LaunchView({ model, id }: { model: AppModel; id: string }) {
         </p>
         <p className="flex gap-2">
           {launch.error && (
-            <Button variant="filled" onClick={() => void act(model, "pendingStart.retry", id)}>
+            <Button tone="primary" onClick={() => void act(model, "pendingStart.retry", id)}>
               {t("launch.retry")}
             </Button>
           )}
-          <Button variant="actionDanger" onClick={() => void act(model, "pendingStart.cancel", id)}>
+          <Button tone="dangerQuiet" onClick={() => void act(model, "pendingStart.cancel", id)}>
             {t("launch.remove")}
           </Button>
         </p>

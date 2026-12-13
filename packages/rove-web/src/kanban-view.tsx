@@ -471,7 +471,7 @@ export function KanbanView({ model }: { model: AppModel }) {
         {board && board.issues.length === 0 && !board.readError && (
           <span className="text-meta text-muted">{kanban.empty}</span>
         )}
-        <Button variant="filled" className="ml-auto whitespace-nowrap" disabled={!board} onClick={openIntake}>
+        <Button tone="primary" className="ml-auto whitespace-nowrap" disabled={!board} onClick={openIntake}>
           {t("pages.newCard")}
         </Button>
       </div>

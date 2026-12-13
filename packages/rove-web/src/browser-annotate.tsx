@@ -170,7 +170,7 @@ export function BrowserAnnotate({
           >
             <IconArrowBackUp aria-hidden="true" />
           </Button>
-          <Button variant="filled" onClick={() => void send()}>
+          <Button tone="primary" onClick={() => void send()}>
             {t("browser.addToChat")}
           </Button>
           <Button

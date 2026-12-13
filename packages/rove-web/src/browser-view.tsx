@@ -65,9 +65,7 @@ function BlankTab(props: { model: AppModel; taskId: string; hostKey?: string; on
       )}
       <p>{t(ports.length > 0 ? "browser.empty" : "browser.emptyPorts")}</p>
       {hasDesktopBrowser() && (
-        <Button variant="action" onClick={() => void openBrowserImportWizard()}>
-          {t("browserImport.emptyTabAction")}
-        </Button>
+        <Button onClick={() => void openBrowserImportWizard()}>{t("browserImport.emptyTabAction")}</Button>
       )}
     </div>
   )
@@ -360,7 +358,7 @@ export function BrowserView({
         <div className={SIDE_EMPTY}>
           <p>{t("browser.proxyConfirm", { host: proxy.host, machine: machineLabel })}</p>
           <Button
-            variant="filled"
+            tone="primary"
             onClick={() => {
               approveProxyPort(proxy.port, hello?.host)
               setApprovalTick((n) => n + 1)
@@ -381,9 +379,7 @@ export function BrowserView({
                 : t("browser.proxyFailed", { host: proxy.host, error: proxy.error })}
           </p>
           {proxy.code !== "PORT_BLOCKED" && proxy.code !== "SW_UNAVAILABLE" && (
-            <Button variant="action" onClick={() => setReloads((n) => n + 1)}>
-              {t("browser.proxyRetry")}
-            </Button>
+            <Button onClick={() => setReloads((n) => n + 1)}>{t("browser.proxyRetry")}</Button>
           )}
         </div>
       ) : verdict === null && problem === null ? (

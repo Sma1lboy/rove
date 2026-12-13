@@ -132,7 +132,7 @@ export function DiffScopeMenu(props: {
       }}
     >
       <Button
-        variant="toolbar"
+        size="lg"
         aria-expanded={open}
         aria-haspopup="menu"
         onClick={(e) => {

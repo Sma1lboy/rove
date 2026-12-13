@@ -52,14 +52,10 @@ export function BrowserImportFdaStep({
           <Button variant="link" onClick={onBack} disabled={checking}>
             {t("dialog.cancel")}
           </Button>
-          <Button
-            variant="action"
-            onClick={() => void desktopBrowser()?.openFullDiskAccessSettings?.()}
-            disabled={checking}
-          >
+          <Button onClick={() => void desktopBrowser()?.openFullDiskAccessSettings?.()} disabled={checking}>
             {t("browserImport.fdaOpenSettings")}
           </Button>
-          <Button variant="filled" onClick={onRecheck} disabled={checking}>
+          <Button tone="primary" onClick={onRecheck} disabled={checking}>
             {t("browserImport.fdaRecheck")}
           </Button>
         </div>
@@ -173,7 +169,6 @@ export function BrowserImportDoneStep({
         <div className={ACTIONS}>
           {failed.length > 0 && (
             <Button
-              variant="action"
               onClick={() =>
                 onRetryFailed(
                   failed.map((f) => f.sourceId),
@@ -184,7 +179,7 @@ export function BrowserImportDoneStep({
               {t("browserImport.doneRetryFailed")}
             </Button>
           )}
-          <Button variant="filled" onClick={onClose}>
+          <Button tone="primary" onClick={onClose}>
             {t("browserImport.doneButton")}
           </Button>
         </div>

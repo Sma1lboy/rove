@@ -284,25 +284,19 @@ export function UpdateView({ client }: { client: BridgeClient }) {
   const actions = (
     <div className={`${ACTIONS} pt-2.5`}>
       {url ? (
-        <a
-          className={buttonClass({ secondary: true })}
-          href={url}
-          target="_blank"
-          rel="noopener noreferrer"
-          aria-keyshortcuts="r"
-        >
+        <a className={buttonClass()} href={url} target="_blank" rel="noopener noreferrer" aria-keyshortcuts="r">
           {u.actions.openRelease}
         </a>
       ) : (
         <span className="text-muted">{u.releaseUrlUnavailable}</span>
       )}
       {installed && (
-        <Button variant="filled" disabled={restarting} onClick={() => activate("restart")}>
+        <Button tone="primary" disabled={restarting} onClick={() => activate("restart")}>
           {u.webRestart}
         </Button>
       )}
       {canUpdate && (
-        <Button variant="filled" aria-keyshortcuts="u" onClick={() => activate("update")}>
+        <Button tone="primary" aria-keyshortcuts="u" onClick={() => activate("update")}>
           {u.actions.updateNow}
         </Button>
       )}
@@ -419,10 +413,10 @@ function WhatsNewDialog(props: { from: string; to: string; notes: ReleaseNotesRa
       <div className={WHATS_NEW_BODY}>{notesBody}</div>
       <div className={ACTIONS}>
         <span className={`mono text-muted ${WHATS_NEW_KEYS} touch:hidden!`}>{t("whatsNew.keys")}</span>
-        <a className={buttonClass({ secondary: true })} href={releaseHref} target="_blank" rel="noopener noreferrer">
+        <a className={buttonClass()} href={releaseHref} target="_blank" rel="noopener noreferrer">
           {t("whatsNew.openRelease")}
         </a>
-        <Button ref={ok} variant="filled" onClick={closeDialog}>
+        <Button ref={ok} tone="primary" onClick={closeDialog}>
           {t("whatsNew.continue")}
         </Button>
       </div>

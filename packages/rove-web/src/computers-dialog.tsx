@@ -105,7 +105,7 @@ function PairByCode({ relay, onPaired }: { relay: string; onPaired: (computer: C
             value={code}
             onChange={(e) => setCode(e.target.value)}
           />
-          <Button variant="filled" type="submit" disabled={busy || !code.trim()}>
+          <Button tone="primary" type="submit" disabled={busy || !code.trim()}>
             {t("pairing.codeSubmit")}
           </Button>
         </div>

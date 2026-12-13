@@ -99,9 +99,7 @@ export function ThemePackageErrorBanner({
         <Button variant="link" onClick={onOpenSettings}>
           {t("settings.appearance.themeErrorDetails")}
         </Button>
-        <Button variant="action" onClick={() => void switchToDefaultTheme(client)}>
-          {t("settings.appearance.themeSwitchDefault")}
-        </Button>
+        <Button onClick={() => void switchToDefaultTheme(client)}>{t("settings.appearance.themeSwitchDefault")}</Button>
       </div>
     </div>
   )

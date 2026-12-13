@@ -1,7 +1,7 @@
 import { type ReactNode, useEffect, useRef, useState } from "react"
 import { t, useLocale } from "../i18n/index.ts"
 import { closeDialog } from "../ui.ts"
-import { buttonClass } from "./button.tsx"
+import { Button } from "./button.tsx"
 import { ErrorLine } from "./error-line.tsx"
 import { CHOICES, TEXTAREA } from "./form.ts"
 import { Mark } from "./glyph.tsx"
@@ -167,19 +167,13 @@ export function ConfirmDialog(props: {
             {t("dialog.cancel")}
           </button>
           {props.secondary && !escalated && (
-            <button type="button" className={buttonClass({ danger: true })} disabled={busy} onClick={() => go(true)}>
+            <Button tone="danger" disabled={busy} onClick={() => go(true)}>
               {sentence(props.secondary.label)}
-            </button>
+            </Button>
           )}
-          <button
-            ref={confirm}
-            type="button"
-            className={buttonClass({ danger: true })}
-            disabled={busy}
-            onClick={() => go(false)}
-          >
+          <Button ref={confirm} tone="danger" disabled={busy} onClick={() => go(false)}>
             {sentence(escalated && props.escalate ? props.escalate.label : props.confirmLabel)}
-          </button>
+          </Button>
         </div>
       </div>
     </DialogShell>
@@ -249,9 +243,9 @@ export function DialogActions({ busy, submitLabel }: { busy: boolean; submitLabe
       <button type="button" className={LINK} onClick={closeDialog}>
         {t("dialog.cancel")}
       </button>
-      <button type="submit" className={buttonClass()} disabled={busy}>
+      <Button type="submit" tone="primary" disabled={busy}>
         {sentence(submitLabel)}
-      </button>
+      </Button>
     </div>
   )
 }

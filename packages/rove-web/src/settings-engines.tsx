@@ -324,11 +324,7 @@ function EngineDetail(props: { id: string; engine: EngineSetting; icon: EngineIc
         />
       ) : e.custom || e.customized ? (
         <div className={ENG_ACTIONS}>
-          {e.custom ? (
-            <Button variant="action" onClick={() => setRenaming(true)}>
-              {t("settings.engines.rename")}
-            </Button>
-          ) : null}
+          {e.custom ? <Button onClick={() => setRenaming(true)}>{t("settings.engines.rename")}</Button> : null}
           <Button
             variant={e.custom ? "linkDanger" : "link"}
             className={ENG_ACTION_END}
@@ -389,7 +385,7 @@ function NotInstalled(props: {
         {e.install ? <span className={ENG_ABSENT_COMMAND}>{e.install}</span> : null}
       </span>
       {e.install ? (
-        <Button variant="action" className={ENG_ACTION_END} onClick={() => install(e.install ?? "")}>
+        <Button className={ENG_ACTION_END} onClick={() => install(e.install ?? "")}>
           {ts("engines.install")}
         </Button>
       ) : null}
@@ -430,14 +426,14 @@ function Integrations({ engines, run }: { engines: readonly EngineSetting[]; run
       <Row label={ts("engines.integrations.summary", { installed: current, total: hookable.length })}>
         <div className={SETTINGS_ACTIONS}>
           {needInstall > 0 ? (
-            <Button variant="filled" onClick={() => run("engines.hooks.install")}>
+            <Button tone="primary" onClick={() => run("engines.hooks.install")}>
               {ts("engines.integrations.install", { count: needInstall })}
             </Button>
           ) : (
             <span className={ENG_UPTODATE}>{ts("engines.integrations.upToDate")}</span>
           )}
           {onDisk > 0 ? (
-            <Button variant="action" onClick={() => run("engines.hooks.uninstall")}>
+            <Button onClick={() => run("engines.hooks.uninstall")}>
               {ts("engines.integrations.remove", { count: onDisk })}
             </Button>
           ) : null}
@@ -462,7 +458,7 @@ function SkillSection(props: { engines: readonly EngineSetting[]; client: Bridge
         }
       >
         {needInstall > 0 ? (
-          <Button variant="filled" onClick={install}>
+          <Button tone="primary" onClick={install}>
             {ts("engines.skill.install", { count: needInstall })}
           </Button>
         ) : skillable.length > 0 ? (

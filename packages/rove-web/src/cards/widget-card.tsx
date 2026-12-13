@@ -91,7 +91,7 @@ export function WidgetCardView({ card, live }: { card: WidgetCard | null; live: 
       {host && send && !live ? (
         <div className={s.CARD_FOOT}>
           <Button
-            variant="filled"
+            tone="primary"
             disabled={asked === send.text}
             onClick={() => {
               setAsked(send.text)

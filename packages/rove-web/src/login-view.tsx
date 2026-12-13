@@ -1,7 +1,7 @@
 import { useState } from "react"
 import { t, useLocale } from "./i18n/index.ts"
 import { type LoginOutcome, submitPassword } from "./login.ts"
-import { buttonClass } from "./ui/button.tsx"
+import { Button } from "./ui/button.tsx"
 import { BRACKET, CONNECT, CONNECT_CARD, WORDMARK } from "./ui/shell.ts"
 import { ACTIONS, INPUT, KICKER } from "./ui/text.ts"
 
@@ -71,9 +71,9 @@ export function LoginScreen() {
           </p>
         )}
         <div className={ACTIONS}>
-          <button type="submit" className={buttonClass()} disabled={busy || !password}>
+          <Button type="submit" tone="primary" disabled={busy || !password}>
             {busy ? t("login.checking") : t("login.submit")}
-          </button>
+          </Button>
         </div>
       </form>
     </div>

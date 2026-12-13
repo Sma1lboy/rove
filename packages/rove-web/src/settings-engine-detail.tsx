@@ -168,12 +168,10 @@ export function EngineRename(props: {
           }
         }}
       />
-      <Button variant="filled" type="submit">
+      <Button tone="primary" type="submit">
         {t("settings.engines.save")}
       </Button>
-      <Button variant="action" onClick={props.onCancel}>
-        {t("settings.engines.cancel")}
-      </Button>
+      <Button onClick={props.onCancel}>{t("settings.engines.cancel")}</Button>
     </form>
   )
 }

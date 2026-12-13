@@ -25,7 +25,7 @@ import { deviceHint } from "./key-hints.ts"
 import { projectLabel, repoKey, useCopy, useCronTranslate } from "./pages-kit.ts"
 import { SelectorField } from "./selector-field.tsx"
 import { closeDialog } from "./ui.ts"
-import { buttonClass } from "./ui/button.tsx"
+import { Button } from "./ui/button.tsx"
 import { ErrorLine } from "./ui/error-line.tsx"
 import { FIELD, FIELD_LABEL, TEXTAREA } from "./ui/form.ts"
 import { Mark } from "./ui/glyph.tsx"
@@ -397,9 +397,9 @@ export function RoutineComposer(props: {
             <button type="button" className={LINK} onClick={closeDialog}>
               {common.cancel}
             </button>
-            <button ref={at("confirm")} type="button" className={buttonClass()} onClick={commit}>
+            <Button ref={at("confirm")} tone="primary" onClick={commit}>
               {editing ? t("dialog.save") : common.create}
-            </button>
+            </Button>
           </div>
         </div>
       </dialog>

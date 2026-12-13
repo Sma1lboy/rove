@@ -276,12 +276,12 @@ function ChatCard({ model, row, reload }: { model: AppModel; row: ChatStatus; re
     <div className={bentoCardClass()}>
       <ConnectorHead mark={<ChatMark id={row.id} />} name={c(`${meta.copy}Name`)} note={c(`${meta.copy}Description`)}>
         {row.connected ? (
-          <Button variant="action" disabled={busy} onClick={() => setConfirming(true)}>
+          <Button disabled={busy} onClick={() => setConfirming(true)}>
             {c("disconnect")}
           </Button>
         ) : (
           row.connectable && (
-            <Button variant="filled" disabled={busy} onClick={() => void connect()}>
+            <Button tone="primary" disabled={busy} onClick={() => void connect()}>
               {busy ? c("chatConnecting") : c("connect")}
             </Button>
           )

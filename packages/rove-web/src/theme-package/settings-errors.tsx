@@ -22,7 +22,7 @@ export function ThemePackageNotes({ model }: { readonly model: AppModel }) {
               {latestError.slot ? ` · ${latestError.slot}` : ""}
               {latestError.file ? ` (${latestError.file})` : ""}
             </span>
-            <Button variant="action" onClick={() => void switchToDefaultTheme(model.client)}>
+            <Button onClick={() => void switchToDefaultTheme(model.client)}>
               {t("settings.appearance.themeSwitchDefault")}
             </Button>
           </div>

@@ -32,7 +32,7 @@ export function useCancelAction(seed: NewSessionStart) {
 
 export function CancelAction() {
   return (
-    <Button variant="action" className={`ml-auto ${FORM_HEIGHT}`} onClick={discardAction}>
+    <Button className={`ml-auto ${FORM_HEIGHT}`} onClick={discardAction}>
       {t("dialog.cancel")}
     </Button>
   )

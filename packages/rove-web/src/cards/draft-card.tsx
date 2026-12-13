@@ -63,7 +63,7 @@ export function DraftCardView({ card, live }: { card: DraftCard | null; live: bo
           {t("transcript.copy")}
         </Button>
         {via ? (
-          <Button variant="filled" disabled={live || sent === "sending" || sent === "asked"} onClick={send}>
+          <Button tone="primary" disabled={live || sent === "sending" || sent === "asked"} onClick={send}>
             {sent === "asked"
               ? t("transcript.cardSendAsked")
               : t("transcript.cardSend", { via: t(`transcript.cardVia.${via.via}`), to: via.to })}

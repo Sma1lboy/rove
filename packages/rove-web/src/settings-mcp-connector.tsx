@@ -316,7 +316,7 @@ export function McpConnector({ model }: { model: AppModel }) {
                 </>
               )}
               <Fact term={c("mcpSnippet")}>
-                <Button variant="action" disabled={busy} onClick={() => void copyConfig()}>
+                <Button disabled={busy} onClick={() => void copyConfig()}>
                   {c("mcpCopyConfig")}
                 </Button>
               </Fact>

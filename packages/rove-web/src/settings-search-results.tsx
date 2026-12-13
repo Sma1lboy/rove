@@ -108,9 +108,7 @@ export function DesktopSearchResults(props: {
           {props.results.length === 0 ? (
             <div className="flex flex-col items-start gap-2">
               <p className={SETTINGS_STATUS}>{ts("search.empty", { query: props.query.trim() })}</p>
-              <Button variant="action" onClick={props.onClear}>
-                {ts("search.clear")}
-              </Button>
+              <Button onClick={props.onClear}>{ts("search.clear")}</Button>
             </div>
           ) : (
             <div ref={listRef} className={SETTINGS_RESULTS}>

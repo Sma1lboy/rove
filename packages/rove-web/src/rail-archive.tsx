@@ -75,7 +75,7 @@ function SessionArchive({ model, initial }: { model: AppModel; initial: readonly
           <Button
             key={String(mode)}
             disabled={busy}
-            variant={mode === archived ? "filled" : "action"}
+            tone={mode === archived ? "primary" : "neutral"}
             aria-pressed={mode === archived}
             onClick={() => {
               setArchived(mode)
@@ -120,7 +120,7 @@ function SessionArchive({ model, initial }: { model: AppModel; initial: readonly
               <div key={task.id} className={rowClass({})}>
                 {info}
                 <Button
-                  variant="compact"
+                  size="sm"
                   disabled={task.deleting || task.machine?.stale}
                   onClick={() => void archiveFlow(model, task)}
                 >
@@ -151,7 +151,7 @@ function SessionArchive({ model, initial }: { model: AppModel; initial: readonly
         <span className="text-warning text-meta">{t("menu.archiveHidden", { count: hidden })}</span>
       )}
       {!archived && (
-        <Button variant="filled" disabled={busy || !chosen.length} onClick={() => void submit(chosen)}>
+        <Button tone="primary" disabled={busy || !chosen.length} onClick={() => void submit(chosen)}>
           {archiveLabel(chosen.length)}
         </Button>
       )}

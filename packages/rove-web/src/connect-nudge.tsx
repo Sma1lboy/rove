@@ -76,7 +76,7 @@ function ConnectNudge({ missing }: { missing: readonly ConnectorId[] }) {
           >
             {t("connectNudge.never")}
           </Button>
-          <Button variant="filled" autoFocus onClick={closeDialog}>
+          <Button tone="primary" autoFocus onClick={closeDialog}>
             {t("connectNudge.later")}
           </Button>
         </div>

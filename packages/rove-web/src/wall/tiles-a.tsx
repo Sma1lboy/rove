@@ -154,7 +154,7 @@ export function ComposerTile() {
           <span className={cardIcon(files.length > 0)}>
             <IconPaperclip className={ICON} aria-hidden="true" />
           </span>
-          <Button variant="filled" style={{ scale: t > 6400 && t < 6600 ? "0.94" : "1", transition: "scale 120ms" }}>
+          <Button tone="primary" style={{ scale: t > 6400 && t < 6600 ? "0.94" : "1", transition: "scale 120ms" }}>
             Start
           </Button>
         </div>
@@ -261,7 +261,7 @@ export function StartTile() {
   return (
     <div className="flex h-full items-center justify-between gap-2">
       <Select label="Model" value="opus" picks={[{ value: "opus", label: "Opus 5.5" }]} onPick={noop} />
-      <Button variant="filled" style={{ scale: t > 1000 && t < 1220 ? "0.94" : "1", transition: "scale 120ms" }}>
+      <Button tone="primary" style={{ scale: t > 1000 && t < 1220 ? "0.94" : "1", transition: "scale 120ms" }}>
         Start
       </Button>
     </div>

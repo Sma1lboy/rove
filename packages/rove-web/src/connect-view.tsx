@@ -2,7 +2,7 @@ import { useState } from "react"
 import { forgetToken, saveToken } from "./auth.ts"
 import { t, useLocale } from "./i18n/index.ts"
 import { tokenFromInput } from "./token-input.ts"
-import { buttonClass } from "./ui/button.tsx"
+import { Button } from "./ui/button.tsx"
 import { ErrorLine } from "./ui/error-line.tsx"
 import { BRACKET, CONNECT, CONNECT_CARD, WORDMARK } from "./ui/shell.ts"
 import { ACTIONS, INPUT, KICKER, LINK } from "./ui/text.ts"
@@ -57,9 +57,9 @@ export function ConnectScreen({ failing = false }: { failing?: boolean }) {
               {t("connect.forget")}
             </button>
           )}
-          <button type="submit" className={buttonClass()}>
+          <Button type="submit" tone="primary">
             {t("connect.submit")}
-          </button>
+          </Button>
         </div>
       </form>
     </div>

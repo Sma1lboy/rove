@@ -358,7 +358,7 @@ export function BrowserImportWizard({
                   onToggle={() => toggleSource(source.id)}
                   right={
                     source.status === "needs_full_disk_access" ? (
-                      <Button variant="compact" onClick={() => setStep({ kind: "fda", stillDenied: false })}>
+                      <Button size="sm" onClick={() => setStep({ kind: "fda", stillDenied: false })}>
                         {t("browserImport.authorize")}
                       </Button>
                     ) : ready && source.profiles.length > 1 ? (
@@ -418,7 +418,7 @@ export function BrowserImportWizard({
           <Button variant="link" onClick={dismiss}>
             {t("dialog.cancel")}
           </Button>
-          <Button variant="filled" type="submit" disabled={selectedSources.length === 0}>
+          <Button tone="primary" type="submit" disabled={selectedSources.length === 0}>
             {submitLabel}
           </Button>
         </div>

@@ -289,9 +289,7 @@ export function ThemeGallery(props: {
       )}
       {dir && (
         <div className="flex flex-wrap items-center gap-2.5">
-          <Button variant="action" onClick={() => askForTheme(dir)}>
-            {t("prefs.themeAgent")}
-          </Button>
+          <Button onClick={() => askForTheme(dir)}>{t("prefs.themeAgent")}</Button>
           <span className={SETTINGS_NOTE}>{askFailed ? t("prefs.themeAgentFailed") : t("prefs.themeAgentHint")}</span>
         </div>
       )}

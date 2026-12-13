@@ -51,9 +51,7 @@ export function DevSection({ client }: { client: BridgeClient }) {
   const ask = (kind: "reset" | "restart", title: string, hint: string, button: string, danger: boolean) => (
     <div>
       <Row settingId={`dev.${kind}`} label={title} hint={hint}>
-        <Button variant="action" onClick={() => setPending(kind)}>
-          {button}
-        </Button>
+        <Button onClick={() => setPending(kind)}>{button}</Button>
       </Row>
       {pending === kind && (
         <div className="pb-3">
@@ -61,7 +59,7 @@ export function DevSection({ client }: { client: BridgeClient }) {
             title={ts(`${kind}.title`)}
             body={t(kind === "reset" ? "prefs.resetBody" : "prefs.restartBody")}
             action={button}
-            variant={danger ? "danger" : "filled"}
+            tone={danger ? "danger" : "primary"}
             busy={busy}
             onCancel={() => setPending(null)}
             onConfirm={() => void confirm()}

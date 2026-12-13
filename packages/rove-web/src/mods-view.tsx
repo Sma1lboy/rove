@@ -179,7 +179,7 @@ function ModTree(props: TreeProps): ReactNode {
     const ref = { kind: "button" as const, mod: props.pane.plugin, pane: props.pane.id, key: node.key }
     return (
       <Button
-        variant={node.tone === "error" ? "actionDanger" : "action"}
+        tone={node.tone === "error" ? "dangerQuiet" : "neutral"}
         id={controlId(ref)}
         className={props.moved && sameModControl(ref, props.cursor) ? MOD_BUTTON_CURSOR : undefined}
         onFocus={() => props.onFocus(ref)}

@@ -150,10 +150,8 @@ function NewTokenDialog({ model }: { model: AppModel }) {
           <Secret label={c("inboxCommand")} value={created.command} />
           <p className={`${SETTINGS_NOTE} m-0`}>{c("inboxCopyPromptNote")}</p>
           <div className={ACTIONS}>
-            <Button variant="action" onClick={() => copy(created.prompt)}>
-              {c("inboxCopyPrompt")}
-            </Button>
-            <Button variant="filled" onClick={close}>
+            <Button onClick={() => copy(created.prompt)}>{c("inboxCopyPrompt")}</Button>
+            <Button tone="primary" onClick={close}>
               {c("inboxDone")}
             </Button>
           </div>
@@ -242,7 +240,7 @@ function NewTokenDialog({ model }: { model: AppModel }) {
         <ErrorLine className="m-0">{error}</ErrorLine>
         <div className={ACTIONS}>
           <Button onClick={close}>{t("dialog.cancel")}</Button>
-          <Button type="submit" variant="filled" disabled={busy || !name.trim()}>
+          <Button type="submit" tone="primary" disabled={busy || !name.trim()}>
             {c("inboxCreate")}
           </Button>
         </div>
@@ -278,7 +276,7 @@ function TokenCard({
             : c(row.agent ? "inboxStartsAgent" : "inboxKeeps")
         }
       >
-        <Button variant="action" disabled={busy} onClick={() => setConfirming(true)}>
+        <Button disabled={busy} onClick={() => setConfirming(true)}>
           {c("inboxRevoke")}
         </Button>
       </ConnectorHead>
@@ -395,7 +393,7 @@ export function InboxConnector({ model }: { model: AppModel }) {
       <div className={`${BENTO} ${status ? staleClass(stale) : ""}`} aria-busy={(status && stale) || undefined}>
         <div className={bentoCardClass(true)}>
           <ConnectorHead name={c("inboxTitle")} note={c("inboxNote")}>
-            <Button variant="filled" onClick={() => dialog.set(<NewTokenDialog model={model} />)}>
+            <Button tone="primary" onClick={() => dialog.set(<NewTokenDialog model={model} />)}>
               {c("inboxNew")}
             </Button>
           </ConnectorHead>

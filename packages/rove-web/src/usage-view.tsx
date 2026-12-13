@@ -205,7 +205,6 @@ export function UsageChips({
             </div>
             <div className={QUOTA_POP_FOOT}>
               <Button
-                variant="action"
                 className="w-full"
                 onClick={() => {
                   setPhase(leave)

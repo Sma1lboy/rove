@@ -226,12 +226,12 @@ function CurrentWorkspace({ model, narrow }: WorkspaceProps) {
     <div className={PLACEHOLDER_BOX}>
       <p>{t("workspace.noTabs")}</p>
       <Button
-        variant="filled"
+        tone="primary"
         onClick={() => void openTab(model, task.id, { kind: "engine" }).catch((e) => toast(String(e), "error"))}
       >
         {task.engine ? t("workspace.startEngine", { engine: task.engine.name }) : t("workspace.startSession")}
       </Button>{" "}
-      <Button variant="filled" onClick={() => openNewSessionFor(task)}>
+      <Button tone="primary" onClick={() => openNewSessionFor(task)}>
         {t("menu.newTask")}
       </Button>
     </div>

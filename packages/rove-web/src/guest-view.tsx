@@ -98,7 +98,7 @@ function AskBox({ model }: { model: AppModel }) {
             onChange={(e) => setName(e.target.value)}
           />
           <Button
-            variant="filled"
+            tone="primary"
             type="submit"
             className="grid size-8 min-h-0 flex-none place-items-center rounded-full! border-0 p-0!"
             disabled={busy || !text.trim()}
