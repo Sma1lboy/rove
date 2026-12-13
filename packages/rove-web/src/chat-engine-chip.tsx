@@ -1,17 +1,19 @@
-import { normalizeUsageShow } from "@sma1lboy/rove-core/state/usage-show.ts"
 import { useEffect, useRef, useState } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
-import { setOptimisticBotModel, useBotEngines, useBotRuntime, useKnownEngines } from "./bot-model.ts"
+import {
+  setObservedCompactWindow,
+  setOptimisticBotModel,
+  useBotEngines,
+  useBotRuntime,
+  useKnownEngines,
+} from "./bot-model.ts"
 import { botTab, isBot } from "./bots.ts"
 import { openChangeEngine } from "./engine-dialog.tsx"
-import { engineQuotaDetail } from "./engine-quota-detail.ts"
 import { liveKey } from "./headless-live.ts"
 import { t, useLocale } from "./i18n/index.ts"
 import type { AppModel } from "./model.ts"
 import { ChipPopover, ChoiceMenu } from "./new-session-menus.tsx"
 import { type Choice, modelChipLabel, offeredEngines } from "./new-session.ts"
-import { usePrefs } from "./prefs.ts"
-import { requestRemembered } from "./remembered.ts"
 import { useEngineTab } from "./screen-chat.ts"
 import type { EngineChoice } from "./task-dialogs.tsx"
 import { tc } from "./tui-copy.ts"
@@ -21,7 +23,6 @@ import { CHAT_ENGINE_COMPACT, CHAT_ENGINE_FULL, CHAT_ENGINE_TEXT } from "./ui/ch
 import { Chevron } from "./ui/chevron.tsx"
 import { CLIP, MENU_NOTE, RULE, SUBMENU_DIM, rowClass } from "./ui/composer.ts"
 import { EngineIcon, type EngineIconData } from "./ui/engine-icon.tsx"
-import type { UsageRow } from "./usage-view.tsx"
 
 function EngineChipLabel({
   text,
@@ -107,7 +108,7 @@ function BotEngineChip(props: {
 }) {
   const { model, task } = props
   const { engines: offered } = useBotEngines(model)
-  const [view, setView] = useState<"engine" | "model" | string>("engine")
+  const [view, setView] = useState<"engine" | "model" | "compact" | string>("engine")
   const liveTab = props.tab ?? botTab([])
   const key = liveKey(task.id, liveTab)
   const runtime = useBotRuntime(model, task, liveTab, props.label)
@@ -129,16 +130,6 @@ function BotEngineChip(props: {
     if (err && err !== lastTurnErr.current) toast(err, "error")
     lastTurnErr.current = err
   }, [live?.error])
-  const [usage, setUsage] = useState<readonly UsageRow[]>([])
-  const show = normalizeUsageShow(usePrefs().prefs.usageShow)
-  const loadQuota = () => {
-    if (task.machine) return
-    setUsage([])
-    void requestRemembered<{ usage: readonly UsageRow[] | null }>(model, "usage.get", {}).then(
-      (reply) => setUsage(reply.usage ?? []),
-      () => setUsage([]),
-    )
-  }
   const picked = runtime.selectedModelId
   const modelOptions = runtime.modelOptions
   const choices = engines.filter((e) => offered.includes(e.id) && (e.ready !== false || e.id === current))
@@ -150,7 +141,6 @@ function BotEngineChip(props: {
       chat
       sans
       title={runtime.title || t("chatbar.engine")}
-      onOpen={loadQuota}
       onClose={() => setView("engine")}
       label={
         <EngineChipLabel
@@ -191,6 +181,24 @@ function BotEngineChip(props: {
               }}
             />
           )
+        if (view === "compact")
+          return (
+            <ChoiceMenu
+              key="compact"
+              heading={t("chatbar.compactAt")}
+              options={COMPACT_WINDOWS.map((w) => ({ id: String(w), label: compactLabel(w) }))}
+              value={String(runtime.compactWindow ?? 0)}
+              onBack={() => setView("engine")}
+              onPick={(id) => {
+                done()
+                const window = Number(id) || null
+                if (window === runtime.compactWindow) return
+                model.client
+                  .request("bots.setCompactWindow" as never, { taskId: task.id, tabId: liveTab, window })
+                  .then(() => setObservedCompactWindow(key, window), fail)
+              }}
+            />
+          )
         if (view !== "engine")
           return (
             <ChoiceMenu
@@ -217,18 +225,23 @@ function BotEngineChip(props: {
           <ChoiceMenu
             key="engine"
             heading={t("bots.engine")}
-            options={choices.map((e) => ({
-              id: e.id,
-              label: e.name,
-              detail: task.machine ? undefined : engineQuotaDetail(usage, e.id, Date.now(), show),
-            }))}
+            options={choices.map((e) => ({ id: e.id, label: e.name }))}
             value={current}
             onPick={(id) => (id === current ? done() : setView(id))}
             footer={
-              <ModelMenuRow
-                label={runtime.modelLabel || t("bots.modelEngineDefault")}
-                onOpen={() => setView("model")}
-              />
+              <>
+                <ModelMenuRow
+                  label={runtime.modelLabel || t("bots.modelEngineDefault")}
+                  onOpen={() => setView("model")}
+                />
+                {current === "claude" && (
+                  <MenuRow
+                    title={t("chatbar.compactAt")}
+                    label={compactLabel(runtime.compactWindow ?? 0)}
+                    onOpen={() => setView("compact")}
+                  />
+                )}
+              </>
             }
           />
         )
@@ -237,17 +250,28 @@ function BotEngineChip(props: {
   )
 }
 
+const COMPACT_WINDOWS = [0, 1_000_000] as const
+
+const compactLabel = (window: number): string =>
+  !window ? t("chatbar.compactDefault") : window >= 1_000_000 ? `${window / 1_000_000}M` : `${window / 1000}K`
+
+function MenuRow({ title, label, onOpen }: { title: string; label: string; onOpen: () => void }) {
+  return (
+    <Button variant="row" className={`${rowClass({ cursor: false })} hover:bg-hover`} onClick={onOpen}>
+      <span>{title}</span>
+      <span className={`${SUBMENU_DIM} min-w-0 text-muted`}>
+        <span className={CLIP}>{label}</span>
+        <Chevron right />
+      </span>
+    </Button>
+  )
+}
+
 function ModelMenuRow({ label, onOpen }: { label: string; onOpen: () => void }) {
   return (
     <>
       <div className={RULE} />
-      <Button variant="row" className={`${rowClass({ cursor: false })} hover:bg-hover`} onClick={onOpen}>
-        <span>{t("chatbar.model")}</span>
-        <span className={`${SUBMENU_DIM} min-w-0 text-muted`}>
-          <span className={CLIP}>{label}</span>
-          <Chevron right />
-        </span>
-      </Button>
+      <MenuRow title={t("chatbar.model")} label={label} onOpen={onOpen} />
     </>
   )
 }

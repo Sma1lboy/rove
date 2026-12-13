@@ -290,7 +290,12 @@ export async function runHeadlessSubcommand(argv: readonly string[]): Promise<vo
     process.exit(1)
   }
   const locked = session.lockedModes ?? []
-  set({ mode: session.mode ?? state.mode, model: session.model ?? state.model, lockedModes: locked })
+  set({
+    mode: session.mode ?? state.mode,
+    model: session.model ?? state.model,
+    compactWindow: session.compactWindow ?? null,
+    lockedModes: locked,
+  })
 
   const setMode = (mode: HeadlessMode): void => {
     const refuse = (message: string): void => {
@@ -343,6 +348,15 @@ export async function runHeadlessSubcommand(argv: readonly string[]): Promise<vo
           note(`model not changed: ${message}`)
           set({ modelError: message })
         },
+      )
+    else if (
+      got.op === "compactWindow" &&
+      (got.window === null || typeof got.window === "number") &&
+      session.setCompactWindow
+    )
+      session.setCompactWindow(got.window).then(
+        () => set({ compactWindow: got.window }),
+        (err) => note(`compact window not changed: ${errorText(err)}`),
       )
   }
   const stopControl = controlPath ? watchControl(controlPath, control) : () => {}

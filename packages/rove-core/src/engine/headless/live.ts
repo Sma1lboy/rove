@@ -45,6 +45,7 @@ export interface HeadlessLive {
   readonly model?: string | null
   readonly models?: readonly HeadlessModel[]
   readonly modelError?: string | null
+  readonly compactWindow?: number | null
   readonly error?: string | null
 }
 
@@ -55,6 +56,7 @@ export type HeadlessControl =
   | { readonly op: "reply"; readonly text: string }
   | { readonly op: "mode"; readonly mode: HeadlessMode }
   | { readonly op: "model"; readonly model: string }
+  | { readonly op: "compactWindow"; readonly window: number | null }
 
 const SAFE = /^[A-Za-z0-9_-]{1,64}$/
 
@@ -119,12 +121,14 @@ export interface HeadlessSession {
   readonly mode: HeadlessMode | null
   readonly lockedModes?: readonly HeadlessMode[]
   readonly model: string | null
+  readonly compactWindow?: number | null
   readonly prompt?: string
   readonly done: Promise<void>
   send(text: string): void
   interrupt(): Promise<unknown>
   setMode(mode: HeadlessMode): Promise<unknown>
   setModel(model: string): Promise<unknown>
+  setCompactWindow?(window: number | null): Promise<unknown>
   close(): void
 }
 

@@ -13,6 +13,7 @@ export interface SessionModelReply {
   readonly model: string | null
   readonly source: "live" | "configured" | "history" | "default"
   readonly models?: readonly HeadlessModel[] | null
+  readonly compactWindow?: number
 }
 
 export interface OptimisticModelPick {
@@ -253,7 +254,11 @@ export function useBotRuntime(
   task: TaskRow,
   tabId: string,
   fallbackEngineLabel?: string,
-): BotRuntimeView & { readonly engines: readonly PickerEngine[]; readonly live: HeadlessLive | null | undefined } {
+): BotRuntimeView & {
+  readonly engines: readonly PickerEngine[]
+  readonly live: HeadlessLive | null | undefined
+  readonly compactWindow: number | null
+} {
   const key = liveKey(task.id, tabId)
   const engines = useKnownEngines(model)
   const live = useStore(headlessLive)[key]
@@ -288,5 +293,13 @@ export function useBotRuntime(
   }, [model, key, task.id, tabId, liveModel, liveEngine, liveWorking, statusKind, taskEngine, taskModel])
 
   const resolved = resolveBotRuntime({ task, live, observed, engines, optimistic, fallbackEngineLabel })
-  return { ...resolved, engines, live }
+  const compactWindow = live ? (live.compactWindow ?? null) : (observed?.compactWindow ?? null)
+  return { ...resolved, engines, live, compactWindow }
+}
+
+export function setObservedCompactWindow(key: string, window: number | null): void {
+  const prev = sessionModels.get()[key]
+  if (!prev) return
+  const { compactWindow: _old, ...rest } = prev
+  sessionModels.set({ ...sessionModels.get(), [key]: window ? { ...rest, compactWindow: window } : rest })
 }

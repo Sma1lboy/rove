@@ -57,6 +57,11 @@ export function botLook(value: unknown): BotLook {
   return { ...(hair ? { hair } : {}), ...(color ? { color } : {}), ...(acc ? { acc: acc as string[] } : {}) }
 }
 
+export const MIN_COMPACT_WINDOW = 100_000
+
+export const isCompactWindow = (value: unknown): value is number =>
+  typeof value === "number" && Number.isInteger(value) && value >= MIN_COMPACT_WINDOW
+
 export interface BotRecord {
   readonly id: string
   readonly name: string
@@ -64,6 +69,7 @@ export interface BotRecord {
   readonly paused?: boolean
   readonly engine?: string
   readonly model?: string
+  readonly compactWindow?: number
   readonly taskId?: string
   readonly look?: BotLook
   readonly wake?: string
@@ -319,6 +325,7 @@ function readRecord(dir: string): BotRecord | null {
       ...(r.paused === true ? { paused: true } : {}),
       ...(typeof r.engine === "string" && r.engine ? { engine: r.engine } : {}),
       ...(typeof r.model === "string" && r.model ? { model: r.model } : {}),
+      ...(isCompactWindow(r.compactWindow) ? { compactWindow: r.compactWindow } : {}),
       ...(typeof r.taskId === "string" && r.taskId ? { taskId: r.taskId } : {}),
       ...(look ? { look } : {}),
       ...(typeof r.wake === "string" && r.wake ? { wake: r.wake } : {}),
@@ -416,6 +423,7 @@ export function updateBot(
     readonly paused?: boolean
     readonly engine?: string
     readonly model?: string | null
+    readonly compactWindow?: number | null
     readonly taskId?: string | null
     readonly look?: BotLook | null
     readonly wake?: string
@@ -426,18 +434,20 @@ export function updateBot(
 ): BotRecord {
   const bot = getBot(id, homeDir)
   if (!bot) throw new Error(`no bot "${id}"`)
-  const { paused: _p, model: _m, taskId: _t, look: _l, off: _o, wakeHidden: _w, ...rest } = bot
+  const { paused: _p, model: _m, compactWindow: _c, taskId: _t, look: _l, off: _o, wakeHidden: _w, ...rest } = bot
   const wakeHidden = patch.wakeHidden ?? bot.wakeHidden
   const off = patch.off ?? bot.off
   const look = patch.look === null ? undefined : (patch.look ?? bot.look)
   const paused = patch.paused ?? bot.paused
   const model = patch.model === null ? undefined : patch.model?.trim() || bot.model
   const taskId = patch.taskId === null ? undefined : (patch.taskId ?? bot.taskId)
+  const compactWindow = patch.compactWindow === null ? undefined : (patch.compactWindow ?? bot.compactWindow)
   const next: BotRecord = {
     ...rest,
     ...(patch.name?.trim() ? { name: patch.name.trim() } : {}),
     ...(patch.engine ? { engine: patch.engine } : {}),
     ...(model ? { model } : {}),
+    ...(isCompactWindow(compactWindow) ? { compactWindow } : {}),
     ...(look ? { look } : {}),
     ...(paused ? { paused: true } : {}),
     ...(taskId ? { taskId } : {}),

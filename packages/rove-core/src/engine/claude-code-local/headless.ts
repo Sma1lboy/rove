@@ -1,5 +1,6 @@
 import { type CanUseTool, type Options, type PermissionMode, query } from "@anthropic-ai/claude-agent-sdk"
 import { botEndpointEnv } from "../../bots/endpoint.ts"
+import { listBots } from "../../bots/store.ts"
 import {
   APPROVAL_DEFERRED,
   ASK_DEFERRED,
@@ -217,6 +218,8 @@ export const runClaudeHeadless: HeadlessRunner = async (argv, host) => {
         process.env.CLAUDE_CODE_USE_VERTEX ||
         process.env.CLAUDE_CODE_USE_FOUNDRY,
     )
+  const taskId = process.env.ROVE_TASK_ID
+  let compactWindow = (taskId && listBots().find((bot) => bot.taskId === taskId)?.compactWindow) || null
   const options: Options = {
     cwd: host.cwd,
     pathToClaudeCodeExecutable: await findClaudeBinary(),
@@ -226,6 +229,7 @@ export const runClaudeHeadless: HeadlessRunner = async (argv, host) => {
     canUseTool,
     ...(args.resume ? { resume: args.resume } : args.sessionId ? { sessionId: args.sessionId } : {}),
     ...(args.model ? { model: args.model } : {}),
+    ...(compactWindow ? { settings: { autoCompactWindow: compactWindow } } : {}),
     ...(args.effort ? { extraArgs: { effort: args.effort } } : {}),
     ...(args.addDirs.length > 0 ? { additionalDirectories: [...args.addDirs] } : {}),
     ...(args.mode ? { permissionMode: args.mode as PermissionMode } : {}),
@@ -357,6 +361,7 @@ export const runClaudeHeadless: HeadlessRunner = async (argv, host) => {
     mode: args.mode ?? null,
     lockedModes: claudeLockedModes(args.mode),
     model: currentModel,
+    compactWindow,
     ...(args.prompt ? { prompt: args.prompt } : {}),
     done: read(),
     send: (text) => {
@@ -371,6 +376,10 @@ export const runClaudeHeadless: HeadlessRunner = async (argv, host) => {
       await session.setModel(model)
       currentModel = model
       unrecognizedModel = null
+    },
+    setCompactWindow: async (window) => {
+      await session.applyFlagSettings({ autoCompactWindow: window })
+      compactWindow = window
     },
     close: () => {
       closed = true
