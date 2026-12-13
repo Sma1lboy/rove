@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs"
 import { fileURLToPath } from "node:url"
 import { OPENTUI_CORE_VERSION } from "@opentui/core"
 import { describe, expect, it } from "vitest"
-import { type NativeLibProbe, roveNativeLibPath } from "../../src/tui/lib/opentui-native"
+import { type NativeLibProbe, installedRoveNativeLibPath, roveNativeLibPath } from "../../src/tui/lib/opentui-native"
 
 function probe(over: {
   built?: string
@@ -54,4 +54,11 @@ describe("roveNativeLibPath", () => {
     const manifest = JSON.parse(readFileSync(manifestPath, "utf8")) as { version: string }
     expect(OPENTUI_CORE_VERSION).toBe(manifest.version)
   })
+
+  it.runIf(`${process.platform}-${process.arch}` in { "darwin-arm64": 1, "linux-x64": 1 })(
+    "loads Rove's installed build on the platforms that ship without the stock library",
+    () => {
+      expect(installedRoveNativeLibPath()).not.toBeNull()
+    },
+  )
 })
