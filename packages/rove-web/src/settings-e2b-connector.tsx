@@ -7,6 +7,7 @@ import type { AppModel } from "./model.ts"
 import { lastReply, requestRemembered } from "./remembered.ts"
 import { useStore } from "./store.ts"
 import { Button } from "./ui/button.tsx"
+import { ConfirmInline } from "./ui/confirm-inline.tsx"
 import { PhoneConfirmSheet, PhoneConnectorActionRow, PhoneConnectorHeader } from "./ui/connectors-phone.tsx"
 import { PhoneGroup } from "./ui/phone.tsx"
 import {
@@ -240,15 +241,13 @@ export function E2bConnector({ model }: { model: AppModel }) {
         </p>
       )}
       {confirming && status?.key === "saved" && (
-        <div className={CONFIRM_INLINE}>
-          <p>{c("e2bDisconnectBody")}</p>
-          <div className={SETTINGS_ACTIONS}>
-            <Button onClick={() => setConfirming(false)}>{t("dialog.cancel")}</Button>
-            <Button variant="danger" disabled={busy} onClick={disconnect}>
-              {c("disconnect")}
-            </Button>
-          </div>
-        </div>
+        <ConfirmInline
+          body={c("e2bDisconnectBody")}
+          action={c("disconnect")}
+          busy={busy}
+          onCancel={() => setConfirming(false)}
+          onConfirm={disconnect}
+        />
       )}
       {error && <p className="m-0 text-meta text-error">※ {error}</p>}
       {status?.key && status.github === null && (

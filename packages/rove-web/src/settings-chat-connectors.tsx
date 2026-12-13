@@ -8,6 +8,7 @@ import { lastReply, requestRemembered } from "./remembered.ts"
 import { useStore } from "./store.ts"
 import { page, toast } from "./ui.ts"
 import { Button } from "./ui/button.tsx"
+import { ConfirmInline } from "./ui/confirm-inline.tsx"
 import {
   PhoneConfirmSheet,
   PhoneConnectorActionRow,
@@ -25,9 +26,7 @@ import {
   BENTO,
   CARD_HEAD,
   CARD_HEAD_TITLE,
-  CONFIRM_INLINE,
   ENG_FACTS,
-  SETTINGS_ACTIONS,
   SETTINGS_GROUP_HINT,
   SETTINGS_GROUP_LABEL,
   SETTINGS_INPUT,
@@ -371,19 +370,13 @@ function ChatCard({ model, row, reload }: { model: AppModel; row: ChatStatus; re
         </dl>
       )}
       {confirming && (
-        <div className={CONFIRM_INLINE}>
-          <p>{c("chatDisconnectBody", { name: c(`${meta.copy}Name`), command: meta.command })}</p>
-          <div className={SETTINGS_ACTIONS}>
-            <Button onClick={() => setConfirming(false)}>{t("dialog.cancel")}</Button>
-            <Button
-              variant="danger"
-              disabled={busy}
-              onClick={() => void run("connectors.chatDisconnect").then(() => setConfirming(false))}
-            >
-              {c("disconnect")}
-            </Button>
-          </div>
-        </div>
+        <ConfirmInline
+          body={c("chatDisconnectBody", { name: c(`${meta.copy}Name`), command: meta.command })}
+          action={c("disconnect")}
+          busy={busy}
+          onCancel={() => setConfirming(false)}
+          onConfirm={() => void run("connectors.chatDisconnect").then(() => setConfirming(false))}
+        />
       )}
     </div>
   )

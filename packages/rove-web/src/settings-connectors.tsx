@@ -15,6 +15,7 @@ import type { MachineRow } from "./machines-view.tsx"
 import type { AppModel } from "./model.ts"
 import { toast } from "./ui.ts"
 import { Button } from "./ui/button.tsx"
+import { ConfirmInline } from "./ui/confirm-inline.tsx"
 import {
   PhoneConfirmSheet,
   PhoneConnectorActionRow,
@@ -28,14 +29,12 @@ import {
   CARD_HEAD,
   CARD_HEAD_TITLE,
   CARD_NAME_LINE,
-  CONFIRM_INLINE,
   MACHINE_DETAIL,
   MACHINE_HEAD,
   MACHINE_LIST,
   MACHINE_MARK,
   MACHINE_NAME,
   MACHINE_ROW,
-  SETTINGS_ACTIONS,
   SETTINGS_GROUP_HINT,
   SETTINGS_GROUP_LABEL,
   SETTINGS_NAME,
@@ -364,15 +363,13 @@ export function GithubCard({ model }: { model: AppModel }) {
         )}
       </div>
       {confirming && (
-        <div className={CONFIRM_INLINE}>
-          <p>{c("disconnectBody")}</p>
-          <div className={SETTINGS_ACTIONS}>
-            <Button onClick={() => setConfirming(false)}>{t("dialog.cancel")}</Button>
-            <Button variant="danger" disabled={busy} onClick={() => void disconnect()}>
-              {c("disconnect")}
-            </Button>
-          </div>
-        </div>
+        <ConfirmInline
+          body={c("disconnectBody")}
+          action={c("disconnect")}
+          busy={busy}
+          onCancel={() => setConfirming(false)}
+          onConfirm={() => void disconnect()}
+        />
       )}
       {!rove && local?.status?.login && <DeviceFlow login={local.status.login} onCancel={() => void cancel(LOCAL)} />}
     </div>

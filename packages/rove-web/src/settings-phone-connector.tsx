@@ -9,6 +9,7 @@ import { phoneLabel } from "./phone-label.ts"
 import { toast } from "./ui.ts"
 import { Button } from "./ui/button.tsx"
 import { cn } from "./ui/cn.ts"
+import { ConfirmInline } from "./ui/confirm-inline.tsx"
 import {
   PairCodeButton,
   PhoneConfirmSheet,
@@ -24,8 +25,6 @@ import {
   BENTO,
   CARD_HEAD,
   CARD_HEAD_TITLE,
-  CONFIRM_INLINE,
-  SETTINGS_ACTIONS,
   SETTINGS_GROUP_HINT,
   SETTINGS_GROUP_LABEL,
   SETTINGS_NAME,
@@ -155,15 +154,13 @@ function PhoneRow({ phone, model, onForgot }: { phone: PairedPhone; model: AppMo
         )}
       </div>
       {confirming && (
-        <div className={CONFIRM_INLINE}>
-          <p>{c("phoneForgetBody")}</p>
-          <div className={SETTINGS_ACTIONS}>
-            <Button onClick={() => setConfirming(false)}>{t("dialog.cancel")}</Button>
-            <Button variant="danger" disabled={busy} onClick={() => void forget()}>
-              {c("phoneForget")}
-            </Button>
-          </div>
-        </div>
+        <ConfirmInline
+          body={c("phoneForgetBody")}
+          action={c("phoneForget")}
+          busy={busy}
+          onCancel={() => setConfirming(false)}
+          onConfirm={() => void forget()}
+        />
       )}
     </li>
   )
