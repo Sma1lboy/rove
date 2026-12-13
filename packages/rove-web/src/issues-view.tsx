@@ -14,7 +14,7 @@ import {
   useSelectedRepo,
   useTaskRepos,
 } from "./pages-kit.ts"
-import { lastReply, remember, requestRemembered } from "./remembered.ts"
+import { lastReply, recall, remember, requestRemembered } from "./remembered.ts"
 import { ReviewQueueView } from "./review-queue-view.tsx"
 import { issuesSource } from "./review-queue.ts"
 import { SourceSwitch } from "./source-switch.tsx"
@@ -34,6 +34,7 @@ import {
   pgIssueClass,
 } from "./ui/page.ts"
 import { PhonePage } from "./ui/phone.tsx"
+import { staleClass } from "./ui/stale.tsx"
 
 const LIMIT = 30
 
@@ -82,9 +83,9 @@ function IssueList({ model }: { model: AppModel }) {
   })
   type Links = { links: { number: number; taskId: string }[] }
   const linkMap = (reply: Links) => Object.fromEntries(reply.links.map((link) => [link.number, link.taskId]))
-  const [items, setItems] = useState<readonly WorkItem[] | null>(() =>
-    repo ? (lastReply<{ items: WorkItem[] }>(c, "workitem.list", listKey(repo, false))?.items ?? null) : null,
-  )
+  const [kept] = useState(() => (repo ? recall<{ items: WorkItem[] }>(c, "workitem.list", listKey(repo, false)) : null))
+  const [items, setItems] = useState<readonly WorkItem[] | null>(kept?.value?.items ?? null)
+  const [stale, setStale] = useState(kept?.kept === true)
   const [links, setLinks] = useState<Readonly<Record<number, string>>>(() => {
     const last = repo ? lastReply<Links>(c, "workitem.links", { repo }) : undefined
     return last ? linkMap(last) : {}
@@ -109,14 +110,20 @@ function IssueList({ model }: { model: AppModel }) {
     const forced = refresh.current
     refresh.current = false
     const key = listKey(repo, mine)
-    const last = lastReply<{ items: WorkItem[] }>(c, "workitem.list", key)
-    if (last) setItems(last.items)
+    const last = recall<{ items: WorkItem[] }>(c, "workitem.list", key)
+    if (last.value) setItems(last.value.items)
+    setStale(last.kept)
     c.request<{ items: WorkItem[] }>("workitem.list", { ...key, ...(forced ? { refresh: true } : {}) })
-      .then((res) => live && setItems(remember(c, "workitem.list", key, res).items))
+      .then((res) => {
+        if (!live) return
+        setItems(remember(c, "workitem.list", key, res).items)
+        setStale(false)
+      })
       .catch((err: unknown) => {
         if (!live) return
         setError(errorMessage(err))
         setItems([])
+        setStale(false)
       })
     requestRemembered<Links>(c, "workitem.links", { repo })
       .then((res) => live && setLinks(linkMap(res)))
@@ -216,7 +223,7 @@ function IssueList({ model }: { model: AppModel }) {
       ) : rows.length === 0 ? (
         <p className="text-muted">{copy.empty}</p>
       ) : (
-        <div className={PG_LIST} ref={list}>
+        <div className={`${PG_LIST} ${staleClass(stale)}`} aria-busy={stale || undefined} ref={list}>
           {rows.map((item, index) => {
             const linked = links[item.number]
             const updated = Date.parse(item.updatedAt)

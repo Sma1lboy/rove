@@ -3,11 +3,11 @@ import { type UsageShow, normalizeUsageShow } from "@sma1lboy/rove-core/state/us
 import type { EngineQuotaUsage } from "@sma1lboy/rove-core/types/engine.ts"
 import { type CSSProperties, useEffect, useRef, useState } from "react"
 import { createPortal } from "react-dom"
-import { everyVisible } from "./every-visible.ts"
 import { t } from "./i18n/index.ts"
 import { openPage } from "./layout.ts"
 import type { AppModel } from "./model.ts"
 import { usePrefs } from "./prefs.ts"
+import { useRemembered } from "./remembered.ts"
 import { useStore } from "./store.ts"
 import { closeDialog, reducedMotion } from "./ui.ts"
 import { Button } from "./ui/button.tsx"
@@ -33,6 +33,7 @@ import {
   quotaWindows,
   usageBar,
 } from "./ui/shell.ts"
+import { staleClass } from "./ui/stale.tsx"
 import { useMasked } from "./usage-mask.ts"
 
 const POLL_MS = 10_000
@@ -123,32 +124,14 @@ export function UsageChips({
   inset = true,
   popover = true,
 }: { model: AppModel; inset?: boolean; popover?: boolean }) {
-  const { client } = model
-  const conn = useStore(client.conn)
   const selected = useStore(model.selection).taskId
   const tasks = useStore(model.tasks)
-  const [usage, setUsage] = useState<readonly UsageRow[] | null>(null)
+  const quota = useRemembered<{ usage: readonly UsageRow[] | null }>(model, "usage.get", {}, { poll: POLL_MS })
+  const usage = quota.value?.usage ?? null
   const [phase, setPhase] = useState<Phase>("closed")
   const open = phase === "open"
   const root = useRef<HTMLDivElement>(null)
   const pop = useRef<HTMLElement>(null)
-  useEffect(() => {
-    if (conn.state !== "open") return
-    let live = true
-    const load = () =>
-      client
-        .request<{ usage: readonly UsageRow[] | null }>("usage.get", {})
-        .then((r) => {
-          if (live) setUsage(r.usage)
-        })
-        .catch(() => {})
-    void load()
-    const stop = everyVisible(POLL_MS, load)
-    return () => {
-      live = false
-      stop()
-    }
-  }, [client, conn.state])
   useEffect(() => {
     if (!open) return
     const away = (e: MouseEvent) => {
@@ -175,7 +158,8 @@ export function UsageChips({
   return (
     <div
       ref={root}
-      className={`${USAGE_LINES} ${inset ? "px-2" : ""}`}
+      className={`${USAGE_LINES} ${inset ? "px-2" : ""} ${staleClass(quota.stale)}`}
+      aria-busy={quota.stale || undefined}
       onKeyDown={(e) => {
         if (e.key !== "Escape" || !open) return
         e.stopPropagation()

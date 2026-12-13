@@ -9,8 +9,6 @@ export const CTX_HEAD_USED = "text-display font-semibold text-ink"
 export const CTX_BAR = "flex h-2.5 w-full gap-0.5 overflow-hidden rounded-full bg-inset"
 export const ctxSegClass = (dim: boolean): string =>
   `h-full min-w-[2px] flex-none transition-[width,opacity] duration-300 ease-snap motion-reduce:transition-none ${dim ? "opacity-35" : ""}`
-export const ctxStaleClass = (stale: boolean): string =>
-  `transition-[opacity,filter] duration-200 ease-out motion-reduce:transition-none ${stale ? "opacity-50 blur-[1.5px]" : ""}`
 export const CTX_PENDING_TEXT = `h-3 w-20 flex-none ${PENDING_BLOCK}`
 export const CTX_PENDING_BAR = `${CTX_BAR} ${PENDING_BLOCK}`
 export const CTX_ROWS = "m-0 flex list-none flex-col gap-0.5 p-0"

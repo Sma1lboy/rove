@@ -5,7 +5,7 @@ import { type BridgeClient, BridgeRequestError } from "./bridge.ts"
 import { nextSky } from "./celestial/visits.ts"
 import { narrowPane } from "./layout.ts"
 import { type TasksEdit, provisioned, taskEdit } from "./optimistic.ts"
-import { requestRemembered } from "./remembered.ts"
+import { lastReply, remember, requestRemembered } from "./remembered.ts"
 import { type Store, createStore } from "./store.ts"
 import { newSession, temporarySession, toast } from "./ui.ts"
 
@@ -45,6 +45,11 @@ interface Boot {
   readonly remote: readonly TaskRow[]
   readonly tabs: Readonly<Record<string, readonly TabRow[]>>
 }
+
+type ModsReply = { mods: readonly { id: string; installed: boolean }[] }
+
+const installedOf = (reply: ModsReply | undefined): ReadonlySet<string> =>
+  new Set(reply?.mods.filter((mod) => mod.installed).map((mod) => mod.id))
 
 function loadBoot(): Boot {
   try {
@@ -92,7 +97,7 @@ export class AppModel {
   readonly tabs: Store<Readonly<Record<string, readonly TabRow[]>>> = createStore({})
   readonly tabsSettled: Store<boolean> = createStore(false)
   readonly mods: Store<readonly ModPaneView[]> = createStore<readonly ModPaneView[]>([])
-  readonly installedMods: Store<ReadonlySet<string>> = createStore<ReadonlySet<string>>(new Set())
+  readonly installedMods: Store<ReadonlySet<string>>
   readonly selection: Store<Selection> = createStore(loadSelection())
   readonly visits: Store<readonly Visit[]> = createStore(loadVisits())
   private tabTimer: number | null = null
@@ -115,6 +120,7 @@ export class AppModel {
   viewingExtras: () => Readonly<Record<string, boolean>> = () => ({})
 
   constructor(readonly client: BridgeClient) {
+    this.installedMods = createStore(installedOf(lastReply<ModsReply>(client, "builtinMods.list")))
     const boot = loadBoot()
     this.tasks.set(boot.tasks)
     this.remote.set(boot.remote)
@@ -174,8 +180,8 @@ export class AppModel {
 
   async refreshMods(): Promise<void> {
     try {
-      const { mods } = await this.client.request<{ mods: { id: string; installed: boolean }[] }>("builtinMods.list")
-      this.installedMods.set(new Set(mods.filter((mod) => mod.installed).map((mod) => mod.id)))
+      const reply = await this.client.request<ModsReply>("builtinMods.list")
+      this.installedMods.set(installedOf(remember(this.client, "builtinMods.list", undefined, reply)))
     } catch {}
   }
 

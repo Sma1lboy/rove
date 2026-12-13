@@ -3,7 +3,7 @@ import { useEffect, useState } from "react"
 import type { EngineOption, Issue } from "./kanban-drawer.tsx"
 import type { AppModel } from "./model.ts"
 import { errorMessage, mergeRepos, useTaskRepos } from "./pages-kit.ts"
-import { lastReply, remember } from "./remembered.ts"
+import { recall, remember } from "./remembered.ts"
 import { useEngineChoice } from "./task-dialogs.tsx"
 import {
   KB_CARD_BADGE,
@@ -37,9 +37,9 @@ export function useEngines(model: AppModel): { engines: readonly EngineOption[];
 export function useBoards(model: AppModel, tick: number) {
   const taskRepos = useTaskRepos(model)
   const repoKey = taskRepos.join("\n")
-  const [boards, setBoards] = useState<readonly Board[] | null>(
-    () => lastReply<readonly Board[]>(model, "kanban.boards") ?? null,
-  )
+  const [kept] = useState(() => recall<readonly Board[]>(model, "kanban.boards"))
+  const [boards, setBoards] = useState<readonly Board[] | null>(kept.value ?? null)
+  const [stale, setStale] = useState(kept.kept)
   // biome-ignore lint/correctness/useExhaustiveDependencies: tick is a trigger; the body reads taskRepos through repoKey
   useEffect(() => {
     let live = true
@@ -69,13 +69,15 @@ export function useBoards(model: AppModel, tick: number) {
           undefined,
           [...results].sort((a, b) => a.repoRoot.localeCompare(b.repoRoot)),
         )
-        if (live) setBoards(sorted)
+        if (!live) return
+        setBoards(sorted)
+        setStale(false)
       })
     return () => {
       live = false
     }
   }, [model, tick, repoKey])
-  return boards
+  return { boards, stale }
 }
 
 export function Card(props: {
