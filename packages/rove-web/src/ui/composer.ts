@@ -21,7 +21,7 @@ export const OPTION_ITEMS =
   "flex min-w-0 flex-wrap items-center gap-1.5 narrow:w-full narrow:order-first narrow:gap-2 narrow:[&_button[data-field=more]]:w-11 narrow:[&_button[data-field=more]]:justify-center motion-safe:animate-options-in"
 export const ADVANCED = "narrow:order-[-1] narrow:size-11 narrow:justify-center narrow:self-end"
 export const BAR =
-  "group/bar flex items-center gap-1.5 narrow:contents narrow:[&_button[aria-pressed]]:order-[-2] narrow:[&_button]:h-11 narrow:[&_button]:justify-center narrow:[&_button]:px-1.5 narrow:[&_button[aria-pressed]]:w-11 narrow:[&_button[data-field]]:w-full narrow:[&_button_svg]:size-5"
+  "group/bar @container/bar flex items-center gap-1.5 narrow:contents narrow:[&_button[aria-pressed]]:order-[-2] narrow:[&_button]:h-11 narrow:[&_button]:justify-center narrow:[&_button]:px-1.5 narrow:[&_button[aria-pressed]]:w-11 narrow:[&_button[data-field]]:w-full narrow:[&_button_svg]:size-5"
 const PHONE_GROUP =
   "narrow:contents narrow:[&>span]:order-[-2] narrow:[&>span]:flex-1 narrow:[&>span:has(>button[data-field=branch])]:order-[-3] narrow:[&>span:has(>button[data-field=branch])]:basis-full"
 export const ENGINE_MARKS = "flex min-h-[1lh] items-center gap-1.5"

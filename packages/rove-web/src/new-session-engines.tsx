@@ -77,7 +77,7 @@ export function EngineChip(props: {
         ) : hasIcons ? (
           <>
             <span className={ENGINE_MARKS}>{marks}</span>
-            <span data-engine-name className={`${CLIP} group-data-tight/bar:sr-only`}>
+            <span data-engine-name className={`${CLIP} @max-sm/bar:group-data-tight/bar:sr-only`}>
               {label}
             </span>
           </>
