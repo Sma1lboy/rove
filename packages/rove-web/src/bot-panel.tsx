@@ -29,6 +29,7 @@ import { remember, useRemembered } from "./remembered.ts"
 import { RoutineComposer, routineCreateArgs } from "./routine-composer.tsx"
 import { type RoutinesReply, routineNeedsYou } from "./routines-data.ts"
 import { isRoveApiCommand, liveToolBrief } from "./rove-api-brief.ts"
+import { SectionPending } from "./settings-rows.tsx"
 import { createStore, useStore } from "./store.ts"
 import { engineTabId } from "./term-contract.ts"
 import { dialog, routineFocus, toast } from "./ui.ts"
@@ -352,7 +353,18 @@ export function BotPanel({ model, task }: { model: AppModel; task: TaskRow }) {
         </BotSection>
       )}
       <BotSection title={t("bots.connectors")}>
-        {!(chat && hub) && <Pending rows={2} row={BOT_PENDING_ROW} />}
+        {!(chat && hub) && (
+          <SectionPending
+            failed={chatRead.failed || hubRead.failed}
+            error={chatRead.error ?? hubRead.error}
+            rows={2}
+            row={BOT_PENDING_ROW}
+            onRetry={() => {
+              chatRead.reload()
+              hubRead.reload()
+            }}
+          />
+        )}
         <Stale
           key={String(!(chat && hub))}
           stale={chatRead.stale || hubRead.stale}
@@ -389,7 +401,15 @@ export function BotPanel({ model, task }: { model: AppModel; task: TaskRow }) {
         </Stale>
       </BotSection>
       <BotSection title={t("bots.files")} hidden={files !== undefined && !files.files}>
-        {!files && <Pending rows={2} row={BOT_PENDING_ROW} />}
+        {!files && (
+          <SectionPending
+            failed={filesRead.failed}
+            error={filesRead.error}
+            rows={2}
+            row={BOT_PENDING_ROW}
+            onRetry={filesRead.reload}
+          />
+        )}
         <Stale key={String(!files)} stale={filesRead.stale} className="flex flex-col gap-1 empty:hidden">
           {files?.files &&
             FILES.map((name) => (

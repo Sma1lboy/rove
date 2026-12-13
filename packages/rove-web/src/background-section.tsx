@@ -55,7 +55,11 @@ function Output({
     const read = () =>
       model.client.request<{ text: string; truncated: boolean }>("background.output", { taskId, id: row.id }).then(
         (res) => live && setOut((prev) => (prev?.text === res.text ? prev : res)),
-        () => {},
+        (err) =>
+          live &&
+          setOut(
+            (prev) => prev ?? { text: t("settings.loadFailed", { error: requestErrorText(err) }), truncated: false },
+          ),
       )
     void read()
     const stop = running ? everyVisible(OUTPUT_MS, () => void read()) : undefined

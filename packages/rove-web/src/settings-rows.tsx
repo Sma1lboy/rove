@@ -143,8 +143,15 @@ export function ReadOnlyRow(props: { label: string; value: string; note?: string
   )
 }
 
-export function SectionPending(props: { failed: boolean; error?: string; onRetry: () => void }) {
-  if (!props.failed) return <Pending rows={4} />
+export function SectionPending(props: {
+  failed: boolean
+  error?: string
+  rows?: number
+  row?: string
+  className?: string
+  onRetry: () => void
+}) {
+  if (!props.failed) return <Pending rows={props.rows ?? 4} row={props.row} className={props.className} />
   return (
     <p className={SETTINGS_STATUS}>
       {t("settings.loadFailed", { error: props.error ?? "" })}{" "}

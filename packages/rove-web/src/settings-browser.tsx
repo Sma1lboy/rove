@@ -159,7 +159,11 @@ export function BrowserSettingsSection() {
 
   const savedValue =
     summary === null ? (
-      <Pending rows={1} row="h-5" className="w-48" />
+      loading ? (
+        <Pending rows={1} row="h-5" className="w-48" />
+      ) : (
+        t("settings.loadFailed", { error: loadError ?? "" })
+      )
     ) : summary.count > 0 ? (
       t("browserImport.savedCount", { count: summary.count, domains: summary.totalDomains })
     ) : (

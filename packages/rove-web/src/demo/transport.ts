@@ -162,7 +162,7 @@ export function answer(op: string, args: Obj = {}, now = Date.now()): Json {
   return resolve(entry, now)
 }
 
-export type DemoLoad = "live" | "slow" | "hold"
+export type DemoLoad = "live" | "slow" | "hold" | "fail"
 const LOAD_KEY = "rove.demo.load"
 const SLOW_MS = 1500
 const SHELL_OPS = new Set([
@@ -207,9 +207,10 @@ export const demoLoad = {
   },
 }
 
-function paced(op: string, send: () => void, delay: number): void {
+function paced(op: string, send: () => void, delay: number, fail: () => void): void {
   const mode = SHELL_OPS.has(op) ? "live" : (demoLoad.get() ?? "live")
-  if (mode === "hold") held.push(send)
+  if (mode === "fail") setTimeout(fail, delay)
+  else if (mode === "hold") held.push(send)
   else setTimeout(send, mode === "slow" ? Math.max(delay, SLOW_MS) : delay)
 }
 
@@ -252,7 +253,13 @@ class DemoSocket {
       (op === "task.ensureWorktree" && args?.taskId === "T-SETUP") ||
       (op === "context.usage" && new URLSearchParams(location.search).has("slowContext"))
     const delay = slow ? 5000 : 0
-    paced(op, () => this.onmessage?.({ data: JSON.stringify({ id, ok: true, result: answer(op, args) }) }), delay)
+    const error = { code: "DEMO_FAILED", message: "the demo bridge refused this read" }
+    paced(
+      op,
+      () => this.onmessage?.({ data: JSON.stringify({ id, ok: true, result: answer(op, args) }) }),
+      delay,
+      () => this.onmessage?.({ data: JSON.stringify({ id, ok: false, error }) }),
+    )
   }
 
   close(): void {

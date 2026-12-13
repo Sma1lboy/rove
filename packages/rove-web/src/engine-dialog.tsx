@@ -3,6 +3,7 @@ import { DialogActions, DialogShell, useSubmit } from "./dialogs.tsx"
 import { t } from "./i18n/index.ts"
 import type { AppModel } from "./model.ts"
 import { offeredEngines } from "./new-session.ts"
+import { SectionPending } from "./settings-rows.tsx"
 import { tc } from "./tui-copy.ts"
 import { dialog, toast } from "./ui.ts"
 import type { EngineIconData } from "./ui/engine-icon.tsx"
@@ -11,7 +12,7 @@ import { Mark } from "./ui/glyph.tsx"
 import { Legend } from "./ui/legend.tsx"
 import { DIALOG_BODY } from "./ui/overlay.ts"
 import { GLYPH, ROW_TITLE, rowClass } from "./ui/row.ts"
-import { Pending, staleClass } from "./ui/stale.tsx"
+import { staleClass } from "./ui/stale.tsx"
 import { HINT, INPUT } from "./ui/text.ts"
 
 export interface PickerEngine {
@@ -56,10 +57,14 @@ export function ChangeEngineDialog(props: {
   const [effort, setEffort] = useState("")
   const [modelText, setModelText] = useState("")
   const [loaded, setLoaded] = useState(false)
+  const [failed, setFailed] = useState<string | null>(null)
+  const [attempt, setAttempt] = useState(0)
   const { busy, error, submit } = useSubmit()
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: read once, as the dialog opens
+  // biome-ignore lint/correctness/useExhaustiveDependencies: read as the dialog opens and on retry
   useEffect(() => {
+    setFailed(null)
+    const fail = (e: unknown) => setFailed(e instanceof Error ? e.message : String(e))
     void Promise.all([
       model.client.request<{ engines: PickerEngine[] }>("engines.list", { all: true }),
       props.current(),
@@ -74,8 +79,8 @@ export function ChangeEngineDialog(props: {
       setEffort(seedEffort(start, got.effort))
       setModelText(start?.id === got.engine ? (got.model ?? "") : "")
       setLoaded(true)
-    })
-  }, [model])
+    }, fail)
+  }, [model, attempt])
 
   const engine = engines.find((e) => e.id === pick)
   const levels = props.modelOnly ? [] : (engine?.effortLevels ?? [])
@@ -139,7 +144,15 @@ export function ChangeEngineDialog(props: {
           void apply()
         }}
       >
-        {!loaded && <Pending rows={4} row="h-9" />}
+        {!loaded && (
+          <SectionPending
+            failed={failed !== null}
+            error={failed ?? ""}
+            rows={4}
+            row="h-9"
+            onRetry={() => setAttempt((n) => n + 1)}
+          />
+        )}
         {loaded && (
           <ul className={`${CHOICES} ${staleClass(false)}`} aria-label={tc("tasks", "changeEngine.title")}>
             {engines.map((e) => (
