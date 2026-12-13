@@ -80,7 +80,6 @@
   },
   "//": "biome.json + bunfig.toml live at the monorepo root since they apply repo-wide; bun.lock also lives at root (workspace-shared).",
   "dependencies": {
-    "web-tree-sitter": "0.25.10",
     "ws": "^8.21.3"
   },
   "optionalDependencies": {
@@ -123,6 +122,7 @@
     "smol-toml": "^1.9.1",
     "typescript": "5.8.2",
     "vitest": "2.1.9",
+    "web-tree-sitter": "0.25.10",
     "yaml": "^2.9.0"
   },
   "trustedDependencies": []
