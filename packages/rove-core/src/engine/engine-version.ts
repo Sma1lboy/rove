@@ -14,7 +14,7 @@ export function parseVersionOutput(output: string): string | null {
   return /\b\d+(?:\.\d+)+(?:-[0-9A-Za-z.]+)?\b/.exec(output)?.[0] ?? null
 }
 
-const runVersionCommand: VersionRunner = (bin, args) =>
+export const runVersionCommand: VersionRunner = (bin, args) =>
   new Promise((resolve) => {
     let out = ""
     let child: ReturnType<typeof spawn>

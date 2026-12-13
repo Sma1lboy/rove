@@ -66,4 +66,46 @@ describe("OpenCode first message behind the update dialog", () => {
       expect(writes).toEqual([])
     }
   })
+
+  it("waits out opencode 2.x's blank boot screen, which already enables bracketed paste", async () => {
+    let peeks = 0
+    const writes: string[] = []
+    const request = vi.fn(async (name: string, payload?: unknown) => {
+      if (name === "pty.list") return { sessions: [{ key: "task::tab-1", alive: true, pid: 42 }] }
+      if (name === "pty.peek") {
+        peeks++
+        const screen = peeks > 10 ? '\x1b[20;1H  Ask anything… "What is the tech stack?"\r\n  Build · Big Pickle' : ""
+        return {
+          alive: true,
+          exists: true,
+          pid: 42,
+          offset: 1,
+          cols: 100,
+          rows: 30,
+          sinceValid: false,
+          data: Buffer.from(`\x1b[?2004h${screen}${writes.join("")}`).toString("base64"),
+        }
+      }
+      if (name === "pty.write") {
+        expect(peeks).toBeGreaterThan(10)
+        writes.push((payload as { data: string }).data)
+        return {}
+      }
+      throw new Error(`unexpected ${name}`)
+    })
+    const outcome = await pastePromptWhenEngineUp(
+      { request: request as HostedSessionRpc["request"] },
+      "task::tab-1",
+      "opencode",
+      "fix it",
+      {
+        snapshot: async () => "42 1 /bin/zsh\n43 42 opencode\n",
+        timeoutMs: 5_000,
+        intervalMs: 1,
+        sleep: () => new Promise((resolve) => setTimeout(resolve, 1)),
+      },
+    )
+    expect(outcome?.confirmed).toBe(true)
+    expect(writes).toEqual(["\x1b[200~fix it\x1b[201~", "\r"])
+  })
 })

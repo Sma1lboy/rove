@@ -4,10 +4,12 @@ import { ROVE_HOOK_VERSION } from "../json-hooks.ts"
 export interface OpencodePluginSourceOptions {
   readonly vendor: VendorId
   readonly invocation: readonly string[]
+  readonly module?: "named" | "definition"
 }
 
 export function renderOpencodePluginSource(opts: OpencodePluginSourceOptions): string {
   const { vendor, invocation } = opts
+  const definition = opts.module === "definition"
   return `/**
  * Rove activity hook — GENERATED, installed and rewritten by Rove on every
  * launch (${vendor}). Local edits are overwritten; to stop reporting, delete
@@ -49,6 +51,9 @@ const CHILD_VERBS = new Map([
   ["permission.replied", "turn-start"],
   ["question.replied", "turn-start"],
   ["question.rejected", "turn-start"],
+  ["form.created", "awaiting-input"],
+  ["form.replied", "turn-start"],
+  ["form.cancelled", "turn-start"],
 ])
 
 function emit(cwd, verb, sessionID, extra) {
@@ -73,7 +78,7 @@ function emit(cwd, verb, sessionID, extra) {
   }
 }
 
-export const RoveAgentState = async (input) => {
+${definition ? "" : "export "}const RoveAgentState = async (input) => {
   const cwd = text(input && input.directory) || text(input && input.worktree)
 
   return {
@@ -134,5 +139,72 @@ export const RoveAgentState = async (input) => {
     },
   }
 }
-`
+${definition ? V2_SETUP : ""}`
 }
+
+const V2_SETUP = `
+/**
+ * opencode 2.x reads \`setup\` from the default export; 1.3.4+ reads \`server\`. One background
+ * server hosts every directory and each directory's instance sees every event, so an instance
+ * reports only sessions it can place in its own directory (execution events carry no location).
+ */
+function v2Verb(type, data) {
+  switch (type) {
+    case "session.created":
+      return data.parentID ? undefined : ["session-start"]
+    case "session.execution.started":
+    case "permission.replied":
+    case "form.replied":
+    case "form.cancelled":
+      return ["turn-start"]
+    case "session.execution.succeeded":
+    case "session.execution.interrupted":
+      return ["turn-complete"]
+    case "session.execution.failed":
+      return ["turn-failed", { error_message: text(data.error && data.error.message) || text(data.error && data.error.type) }]
+    case "permission.asked":
+      return ["awaiting-input", { waiting: "permission" }]
+    case "form.created":
+      return ["awaiting-input", { waiting: "input" }]
+    case "session.compaction.ended":
+      return ["post-compact"]
+    default:
+      return undefined
+  }
+}
+
+function setup(ctx) {
+  const cwd = text(ctx && ctx.location && ctx.location.directory)
+  if (!cwd || !ctx.event || typeof ctx.event.subscribe !== "function") return
+  const sessionDirs = new Map()
+  const onEvent = (event) => {
+    const type = event && event.type
+    const data = (event && event.data) || {}
+    const sessionID = text(data.sessionID) || text(data.form && data.form.sessionID)
+    if (!sessionID) return
+    const located = text(event.location && event.location.directory)
+    if (located) sessionDirs.set(sessionID, located)
+    if (type === "session.created" && data.parentID) childSessions.add(sessionID)
+    if ((located || sessionDirs.get(sessionID)) !== cwd) return
+    if (childSessions.has(sessionID)) {
+      const verb = CHILD_VERBS.get(type)
+      if (verb) emit(cwd, verb, undefined)
+      return
+    }
+    const hit = v2Verb(type, data)
+    if (hit) emit(cwd, hit[0], sessionID, hit[1])
+  }
+  const controller = new AbortController()
+  void (async () => {
+    while (!controller.signal.aborted) {
+      try {
+        for await (const event of ctx.event.subscribe({ signal: controller.signal })) onEvent(event)
+      } catch {}
+      if (!controller.signal.aborted) await new Promise((resolve) => setTimeout(resolve, 5000))
+    }
+  })()
+  return () => controller.abort()
+}
+
+export default { id: "rove-agent-state", server: RoveAgentState, setup }
+`

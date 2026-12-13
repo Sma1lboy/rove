@@ -4,6 +4,7 @@ import path from "node:path"
 import type { EngineActivityDetail, EngineActivityKind } from "@sma1lboy/rove-core/engine/hook-events.ts"
 import { roveHookInvocation } from "@sma1lboy/rove-core/lib/invocation.ts"
 import type { VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
+import { type VersionRunner, runVersionCommand } from "../engine-version.ts"
 import { isTransientFailureText } from "../failure-text.ts"
 import type { EngineHookAdapter, EngineSessionRef } from "../hook-adapter.ts"
 import type { HookEditOutcome } from "../json-hooks.ts"
@@ -44,10 +45,20 @@ function opencodeFailureDetail(payload: Record<string, unknown>): EngineActivity
   return { failure, ...(note ? { note } : {}) }
 }
 
+export function opencodeTakesDefinition(versionOutput: string | null): boolean {
+  const m = versionOutput && /(\d+)\.(\d+)\.(\d+)/.exec(versionOutput)
+  if (!m) return true
+  const [major, minor, patch] = m.slice(1).map(Number) as [number, number, number]
+  return major > 1 || (major === 1 && (minor > 3 || (minor === 3 && patch >= 4)))
+}
+
 export class OpencodeFamilyHookAdapter implements EngineHookAdapter {
   readonly vendor: VendorId
 
-  constructor(private readonly family: OpencodeFamilyVendor) {
+  constructor(
+    private readonly family: OpencodeFamilyVendor,
+    private readonly runVersion: VersionRunner = runVersionCommand,
+  ) {
     this.vendor = family
   }
 
@@ -76,7 +87,13 @@ export class OpencodeFamilyHookAdapter implements EngineHookAdapter {
   async installActivityHooks(settingsFilePath: string): Promise<HookEditOutcome> {
     const configDir = path.dirname(path.dirname(settingsFilePath))
     if (!existsSync(configDir)) return { ok: true }
-    const source = renderOpencodePluginSource({ vendor: this.family, invocation: roveHookInvocation() })
+    const definition =
+      this.family === "opencode" && opencodeTakesDefinition(await this.runVersion("opencode", ["--version"]))
+    const source = renderOpencodePluginSource({
+      vendor: this.family,
+      invocation: roveHookInvocation(),
+      module: definition ? "definition" : "named",
+    })
     await writeIfChanged(settingsFilePath, source)
     return { ok: true }
   }
