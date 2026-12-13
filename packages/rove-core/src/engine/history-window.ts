@@ -12,6 +12,7 @@ export interface HistoryRange {
   readonly limit: number
   readonly before?: HistoryPos
   readonly from?: HistoryPos
+  readonly readBudget?: number
 }
 
 export interface HistoryWindow {
@@ -100,7 +101,7 @@ export async function readJsonlWindow<S>(
       const body = end >= size ? bytes : bytes.subarray(0, stop)
       const region = foldLines(splitLines(body, line), (id) => id >= from.id)
       const capped = span >= MAX_REGION
-      if (region.messages.length >= range.limit || end >= size || capped) {
+      if (region.messages.length >= range.limit || end >= size || capped || spent(end - line, region)) {
         const next = line + stop
         return { ...region, first: from, next: { id: next, line: next }, hasOlder: from.line > 0, limited: capped }
       }
@@ -114,6 +115,7 @@ export async function readJsonlWindow<S>(
     let carry: Buffer | null = Buffer.alloc(0)
     let held = 0
     let target = range.limit
+    let checkAt = range.readBudget ?? MAX_REGION
     for (;;) {
       if (pos > 0) {
         const start = Math.max(0, pos - CHUNK)
@@ -133,9 +135,9 @@ export async function readJsonlWindow<S>(
         carry = head && head.text.length > MAX_LINE_BYTES ? null : (head?.text ?? Buffer.alloc(0))
         if (head && carry && buf === chunk) carry = Buffer.from(carry)
       }
-      if (lines.length < target && pos > 0 && held < MAX_REGION) continue
+      if (lines.length < target && held < checkAt && pos > 0 && held < MAX_REGION) continue
       const region = foldLines([...lines].reverse(), (id) => !before || id < before.id)
-      if (region.messages.length >= range.limit || pos === 0 || held >= MAX_REGION) {
+      if (region.messages.length >= range.limit || pos === 0 || held >= MAX_REGION || spent(held, region)) {
         const first = lines.at(-1)?.start ?? end
         return {
           ...region,
@@ -146,7 +148,12 @@ export async function readJsonlWindow<S>(
         }
       }
       target *= 2
+      checkAt = Math.max(checkAt, held * 2)
     }
+  }
+
+  function spent(bytes: number, region: { readonly messages: readonly Message[] }) {
+    return range.readBudget !== undefined && bytes >= range.readBudget && region.messages.length > 0
   }
 
   async function completeEnd(size: number) {

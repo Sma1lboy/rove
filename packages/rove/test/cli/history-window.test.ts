@@ -5,7 +5,7 @@ import { readTaskOutput } from "@sma1lboy/rove-api/cli/api/read-output.ts"
 import { claudeFold } from "@sma1lboy/rove-core/engine/claude-code-local/history-parse.ts"
 import { claudeHistoryReader } from "@sma1lboy/rove-core/engine/claude-code-local/history.ts"
 import { codexHistoryReader } from "@sma1lboy/rove-core/engine/codex-local/history.ts"
-import { readJsonlWindow } from "@sma1lboy/rove-core/engine/history-window.ts"
+import { type HistoryRange, readJsonlWindow } from "@sma1lboy/rove-core/engine/history-window.ts"
 import { afterEach, expect, it, vi } from "vitest"
 
 afterEach(() => vi.unstubAllEnvs())
@@ -119,4 +119,44 @@ it.each(["claude", "codex"])("reads context usage from a %s transcript past the 
   expect(await reader.readUsageSnapshot?.(sid)).toMatchObject({ context_tokens: 200 })
   await appendFile(file, `${record(3)}\n`)
   expect(await reader.readUsageSnapshot?.(sid)).toMatchObject({ context_tokens: 300 })
+})
+
+it("stops a page of a rollout whose messages sit megabytes apart once it has read its byte budget", async () => {
+  const root = await mkdtemp(path.join(tmpdir(), "rove-sparse-history-"))
+  vi.stubEnv("CODEX_HOME", root)
+  const dir = path.join(root, "sessions/2026/01/01")
+  await mkdir(dir, { recursive: true })
+  const sid = "9e0f2c4a-1b3d-4e5f-8a7b-6c5d4e3f2a10"
+  const file = path.join(dir, `rollout-2026-01-01T00-00-00-${sid}.jsonl`)
+  await writeFile(file, "")
+  for (let n = 1; n <= 40; n++) {
+    const message = { role: "assistant", content: `m${n}` }
+    await appendFile(file, `${JSON.stringify({ type: "response_item", payload: { type: "message", ...message } })}\n`)
+    await truncate(file, n * 2 * 1024 * 1024)
+    await appendFile(file, "\n")
+  }
+  const reads: number[] = []
+  const reader = {
+    ...codexHistoryReader,
+    readHistoryWindow: async (id: string, range: HistoryRange) => {
+      const window = await (
+        codexHistoryReader.readHistoryWindow as NonNullable<typeof codexHistoryReader.readHistoryWindow>
+      )(id, range)
+      reads.push(window.bytesRead ?? 0)
+      return window
+    },
+  }
+  const read = (cursor?: string | null) =>
+    readTaskOutput(
+      { taskId: "task", worktree: root, source: "auto", tab: "tab-1", cursor: cursor ?? undefined },
+      { history: reader, tabHistory: () => ({ reader, sessionId: sid }), peekTerminal: async () => null },
+    )
+  const seen: string[] = []
+  for (let page = await read(); ; page = await read(page.olderCursor)) {
+    const texts = (page.history?.messages as { blocks: { text: string }[] }[]).map((m) => m.blocks[0]?.text ?? "")
+    seen.unshift(...texts)
+    if (!page.olderCursor) break
+  }
+  expect(seen).toEqual(Array.from({ length: 40 }, (_, i) => `m${i + 1}`))
+  expect(Math.max(...reads)).toBeLessThan(16 * 1024 * 1024)
 })

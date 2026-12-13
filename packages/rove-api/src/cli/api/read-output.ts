@@ -75,9 +75,11 @@ function sourceChanged(detail: string): ApiError {
   return new ApiError(`${detail} — restart the read without the cursor`, "SOURCE_CHANGED")
 }
 
+const PAGE_READ_BUDGET = 4 * 1024 * 1024
+
 async function readWindow({ reader, sessionId }: PinnedHistory, range: HistoryRange) {
   return reader.readHistoryWindow
-    ? reader.readHistoryWindow(sessionId, range)
+    ? reader.readHistoryWindow(sessionId, { ...range, readBudget: PAGE_READ_BUDGET })
     : fullHistory(await reader.readHistory(sessionId), range)
 }
 
