@@ -48,6 +48,7 @@ describe("a message interrupting a multi-question card", () => {
     await h.settled()
     expect(keys).toEqual(["0", ASK_REPLIED, undefined, undefined])
     expect((await s.call("gate.list")).gates.map((g) => g.question).sort()).toEqual([...unanswered].sort())
+    expect(new Set((await s.call("gate.list")).gates.map((g) => g.group))).toEqual(new Set(["toolu_1"]))
     const name = (await s.call("gate.list")).gates.find((g) => g.question === "Which name?")
     await s.call("gate.answer", { gateId: name?.id, option: "2", by: "bridge" })
     expect(s.delivered[0]?.text).toContain(`[ROVE GATE ${name?.id} answered] Which name?\nAnswer: 2 — B`)

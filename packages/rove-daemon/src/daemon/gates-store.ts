@@ -41,6 +41,7 @@ export interface RaiseGateInput {
   readonly recommended?: string
   readonly context?: string
   readonly forward?: string
+  readonly group?: string
 }
 
 export interface GateFilter {
@@ -186,6 +187,7 @@ export class GatesStore {
         ...(input.recommended ? { recommended: input.recommended } : {}),
         ...(input.context ? { context: input.context } : {}),
         ...(input.forward !== undefined ? { forward: input.forward } : {}),
+        ...(input.group ? { group: input.group.slice(0, 200) } : {}),
         status: "open",
         createdAt: this.now().toISOString(),
       }

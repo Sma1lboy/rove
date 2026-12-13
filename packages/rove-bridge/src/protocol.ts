@@ -200,6 +200,7 @@ export interface GateRow {
   readonly options: readonly { readonly key: string; readonly label: string; readonly detail?: string }[]
   readonly recommended?: string
   readonly context?: string
+  readonly group?: string
   readonly status: "open" | "answered"
   readonly handoff?: "delivered" | "undelivered"
   readonly createdAt: string

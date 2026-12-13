@@ -1,13 +1,13 @@
 import { IconArrowUp } from "@tabler/icons-react"
 import { useEffect, useRef, useState } from "react"
 import type { GateRow } from "rove-bridge/protocol"
+import { GateChoices, GateStepTabs, useGateSteps } from "./gate-asks.tsx"
 import { t, useLocale } from "./i18n/index.ts"
-import { answerGate, pressKeys, readTail, sendReply } from "./inbox-peek.ts"
+import { pressKeys, readTail, sendReply } from "./inbox-peek.ts"
 import { PEEK_LINES, type PeekTail, nextPeekTail } from "./inbox.ts"
 import type { AppModel } from "./model.ts"
 import { MENU_KEYS } from "./term-keys.ts"
 import { Button } from "./ui/button.tsx"
-import { Mark } from "./ui/glyph.tsx"
 import { PEEK, PEEK_CHOICES, PEEK_CONTEXT, PEEK_FIELD, PEEK_QUESTION, PEEK_REPLY, PEEK_TAIL } from "./ui/inbox-peek.ts"
 
 const REFRESH_MS = 2000
@@ -65,11 +65,13 @@ export function InboxPeek(props: {
   taskId: string
   tabId: string | null
   mode: PeekMode
-  gate?: GateRow
+  gates?: readonly GateRow[]
   onOpenTab: () => void
 }) {
   useLocale()
-  const { model, taskId, tabId, mode, gate } = props
+  const { model, taskId, tabId, mode } = props
+  const steps = useGateSteps(model, props.gates ?? [])
+  const gate = steps.current
   const { lines, refresh } = useTail(model, taskId, tabId)
   const tail = useRef<HTMLPreElement>(null)
   const pinned = useRef(true)
@@ -94,7 +96,7 @@ export function InboxPeek(props: {
     if (!prompt || busy) return
     const sent = await run(() =>
       mode === "gate" && gate
-        ? answerGate(model, gate.id, { text: prompt })
+        ? steps.answer({ text: prompt })
         : tabId
           ? sendReply(model, taskId, tabId, prompt)
           : Promise.resolve(false),
@@ -104,6 +106,7 @@ export function InboxPeek(props: {
 
   return (
     <div className={PEEK}>
+      {gate && <GateStepTabs steps={steps} />}
       {gate && <p className={PEEK_QUESTION}>{gate.question}</p>}
       {gate?.context && <p className={PEEK_CONTEXT}>{gate.context}</p>}
       {tabId && (
@@ -125,21 +128,7 @@ export function InboxPeek(props: {
                 : lines.join("\n")}
         </pre>
       )}
-      {mode === "gate" && gate && (
-        <div className={PEEK_CHOICES}>
-          {gate.options.map((option) => (
-            <Button
-              key={option.key}
-              disabled={busy}
-              title={option.detail}
-              onClick={() => void run(() => answerGate(model, gate.id, { option: option.key }))}
-            >
-              {option.key === gate.recommended && <Mark is="star" className="mr-1" />}
-              {option.label}
-            </Button>
-          ))}
-        </div>
-      )}
+      {mode === "gate" && gate && <GateChoices steps={steps} className={PEEK_CHOICES} />}
       {mode === "menu" && tabId && (
         <div className={PEEK_CHOICES}>
           {MENU_KEYS.map((key) => (

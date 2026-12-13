@@ -33,6 +33,7 @@ export interface Gate {
   readonly recommended?: string
   readonly context?: string
   readonly forward?: string
+  readonly group?: string
   readonly status: GateStatus
   readonly answer?: GateAnswer
   readonly handoff?: "delivered" | "undelivered"
