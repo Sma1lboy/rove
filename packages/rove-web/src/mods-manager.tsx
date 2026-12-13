@@ -5,8 +5,9 @@ import { t, useLocale } from "./i18n/index.ts"
 import { useNarrow } from "./layout.ts"
 import type { AppModel } from "./model.ts"
 import { usePageFocus, usePageKeys } from "./pages-kit.ts"
+import { useRemembered } from "./remembered.ts"
 import { InstallForm, type ModRow, askInstall, askRemove, setModEnabled, useBuiltinMods } from "./settings-mods.tsx"
-import { SectionPending, useSectionReply } from "./settings-rows.tsx"
+import { SectionPending } from "./settings-rows.tsx"
 import { page } from "./ui.ts"
 import { Button } from "./ui/button.tsx"
 import { codeText } from "./ui/code-text.tsx"
@@ -102,11 +103,12 @@ interface MarketRow {
 }
 
 function Market({ model, onDone, phone }: { model: AppModel; onDone: () => void; phone?: (ref: string) => void }) {
-  const { value, failed, reload } = useSectionReply<{ entries: MarketRow[]; offline: boolean }>(
+  const { value, failed, error, reload } = useRemembered<{ entries: MarketRow[]; offline: boolean }>(
     model.client,
     "plugins.market",
+    undefined,
   )
-  if (!value) return <SectionPending failed={failed} onRetry={reload} />
+  if (!value) return <SectionPending failed={failed} error={error} onRetry={reload} />
   if (phone)
     return (
       <PhoneGroup label={value.offline ? t("mods.manage.offline") : t("mods.manage.tabMarket")} inset>
@@ -317,7 +319,7 @@ export function ModsManager({ model }: { model: AppModel }) {
   })
   const [tab, setTab] = useState<"installed" | "market">("installed")
   const builtin = useBuiltinMods(model)
-  const { value, failed, reload } = useSectionReply<{ plugins: ModRow[] }>(model.client, "plugins.list")
+  const { value, failed, error, reload } = useRemembered<{ plugins: ModRow[] }>(model.client, "plugins.list", undefined)
   const mods = value?.plugins
   const phone = useNarrow()
   if (phone)
@@ -326,7 +328,7 @@ export function ModsManager({ model }: { model: AppModel }) {
         model={model}
         title={copy.title}
         mods={mods}
-        pending={<SectionPending failed={failed} onRetry={reload} />}
+        pending={<SectionPending failed={failed} error={error} onRetry={reload} />}
         builtin={builtin}
         reload={reload}
         rootRef={root}
@@ -362,7 +364,7 @@ export function ModsManager({ model }: { model: AppModel }) {
           <section className={MOD_GROUP}>
             <h2 className={MOD_GROUP_LABEL}>{t("settings.mods.registered")}</h2>
             {!mods ? (
-              <SectionPending failed={failed} onRetry={reload} />
+              <SectionPending failed={failed} error={error} onRetry={reload} />
             ) : mods.length === 0 ? (
               <p className={SETTINGS_STATUS}>{t("settings.mods.empty")}</p>
             ) : (

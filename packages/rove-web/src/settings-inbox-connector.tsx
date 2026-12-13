@@ -27,6 +27,7 @@ import {
   TOKEN_RECENT_ROW,
   bentoCardClass,
 } from "./ui/settings.ts"
+import { Pending, staleClass } from "./ui/stale.tsx"
 import { ACTIONS } from "./ui/text.ts"
 
 const c = (key: string, params?: Record<string, string | number>): string => t(`settings.connectors.${key}`, params)
@@ -346,11 +347,20 @@ export function InboxConnector({ model }: { model: AppModel }) {
   const narrow = useNarrow()
   const { client } = model
   const [status, setStatus] = useState(() => lastReply<InboxStatus>(client, "inbox.status") ?? null)
+  const [stale, setStale] = useState(() => lastReply(client, "inbox.status") !== undefined)
+  const [failed, setFailed] = useState(false)
   const [confirmRotate, setConfirmRotate] = useState(false)
   const [busy, setBusy] = useState(false)
   const reload = () =>
-    requestRemembered<InboxStatus>(client, "inbox.status").then(setStatus, (err: unknown) =>
-      toast(c("inboxFailed", { error: errorText(err) }), "error"),
+    requestRemembered<InboxStatus>(client, "inbox.status").then(
+      (next) => {
+        setStatus(next)
+        setStale(false)
+      },
+      (err: unknown) => {
+        setFailed(true)
+        toast(c("inboxFailed", { error: errorText(err) }), "error")
+      },
     )
   // biome-ignore lint/correctness/useExhaustiveDependencies: read once per client
   useEffect(() => {
@@ -375,6 +385,8 @@ export function InboxConnector({ model }: { model: AppModel }) {
     return (
       <InboxConnectorPhone
         status={status}
+        stale={stale}
+        failed={failed}
         busy={busy}
         onNewToken={() => dialog.set(<NewTokenDialog model={model} />)}
         onRotate={() => void act("inbox.rotate").then(() => toast(c("inboxRotated")))}
@@ -388,7 +400,7 @@ export function InboxConnector({ model }: { model: AppModel }) {
     <section className="flex flex-col pt-4">
       <h2 className={SETTINGS_GROUP_LABEL}>{c("inbox")}</h2>
       <p className={SETTINGS_GROUP_HINT}>{c("inboxHint")}</p>
-      <div className={BENTO}>
+      <div className={`${BENTO} ${status ? staleClass(stale) : ""}`} aria-busy={(status && stale) || undefined}>
         <div className={bentoCardClass(true)}>
           <div className={CARD_HEAD}>
             <span className={CARD_HEAD_TITLE}>
@@ -413,8 +425,10 @@ export function InboxConnector({ model }: { model: AppModel }) {
                 </Button>
               </Fact>
             </dl>
+          ) : status ? (
+            <p className={`${SETTINGS_NOTE} m-0`}>{c("inboxNone")}</p>
           ) : (
-            status && <p className={`${SETTINGS_NOTE} m-0`}>{c("inboxNone")}</p>
+            !failed && <Pending rows={2} />
           )}
           {confirmRotate && (
             <div className={CONFIRM_INLINE}>

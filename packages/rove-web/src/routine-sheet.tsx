@@ -19,6 +19,7 @@ import { PhoneStatusRow } from "./ui/phone-rows.tsx"
 import { PhoneActions, PhoneFact, PhoneGroup } from "./ui/phone.tsx"
 import { Segmented } from "./ui/segmented.tsx"
 import { SHEET_LIST, SHEET_SEP, Sheet, SheetRow } from "./ui/sheet.tsx"
+import { Pending, Stale, staleClass } from "./ui/stale.tsx"
 import { LookDots } from "./ui/status-dots.tsx"
 
 const SHOWN = 20
@@ -79,7 +80,11 @@ export function RoutineSheet(props: ComponentProps<typeof RoutineDetail> & { onC
                 </PhoneFact>
               )}
               <PhoneFact label={t("pages.phone.lastRun")}>
-                {last ? `${statusText(last)} · ${when(last.at)}` : props.historyNotice ? "—" : auto.noRuns}
+                {last
+                  ? `${statusText(last)} · ${when(last.at)}`
+                  : props.historyNotice || props.runsPending
+                    ? "—"
+                    : auto.noRuns}
               </PhoneFact>
             </PhoneGroup>
 
@@ -110,23 +115,27 @@ export function RoutineSheet(props: ComponentProps<typeof RoutineDetail> & { onC
                 ]}
                 onPick={setOutcome}
               />
-              {shown.length === 0 ? (
+              {props.runsPending ? (
+                <Pending rows={3} className="px-3" />
+              ) : shown.length === 0 ? (
                 <p className="m-0 px-3 font-sans text-body text-muted">
                   {props.historyNotice ?? (runs.length === 0 ? auto.noRuns : t("runLog.empty"))}
                 </p>
               ) : (
-                <PhoneGroup inset>
-                  {shown.slice(0, SHOWN).map((run) => (
-                    <RunRow
-                      key={run.id}
-                      run={run}
-                      status={statusText(run)}
-                      now={props.now}
-                      when={when}
-                      open={props.openRun}
-                    />
-                  ))}
-                </PhoneGroup>
+                <Stale stale={props.runsStale === true}>
+                  <PhoneGroup inset>
+                    {shown.slice(0, SHOWN).map((run) => (
+                      <RunRow
+                        key={run.id}
+                        run={run}
+                        status={statusText(run)}
+                        now={props.now}
+                        when={when}
+                        open={props.openRun}
+                      />
+                    ))}
+                  </PhoneGroup>
+                </Stale>
               )}
               {shown.length > SHOWN && (
                 <p className="m-0 px-3 font-sans text-meta text-muted">
@@ -136,13 +145,18 @@ export function RoutineSheet(props: ComponentProps<typeof RoutineDetail> & { onC
             </div>
 
             <PhoneGroup inset label={t("pages.phone.responses")}>
-              {responded.length === 0 ? (
+              {props.runsPending ? (
+                <Pending rows={2} className="px-3 py-1" />
+              ) : responded.length === 0 ? (
                 <p className={`${CARD_TEXT} font-sans text-muted`}>
                   {props.historyNotice ?? t("pages.phone.noResponses")}
                 </p>
               ) : (
                 responded.map((run) => (
-                  <div key={run.id} className="flex flex-col gap-1 px-3 py-2.5">
+                  <div
+                    key={run.id}
+                    className={`flex flex-col gap-1 px-3 py-2.5 ${staleClass(props.runsStale === true)}`}
+                  >
                     <span className="font-mono text-meta text-muted">{`#${run.runNumber} · ${when(run.response?.at)}`}</span>
                     <p className="m-0 font-sans text-body whitespace-pre-wrap wrap-anywhere text-ink">
                       {responseText(run.response?.text ?? "")}

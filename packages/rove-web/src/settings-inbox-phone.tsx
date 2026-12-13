@@ -11,6 +11,7 @@ import {
 } from "./ui/connectors-phone.tsx"
 import { PhoneFact, PhoneGroup } from "./ui/phone.tsx"
 import { TOKEN_RECENT_ROW } from "./ui/settings.ts"
+import { Pending, staleClass } from "./ui/stale.tsx"
 
 const c = (key: string, params?: Record<string, string | number>): string => t(`settings.connectors.${key}`, params)
 
@@ -131,6 +132,8 @@ function PhoneTokenCard({
 
 export function InboxConnectorPhone(props: {
   status: InboxPhoneStatus | null
+  stale: boolean
+  failed: boolean
   busy: boolean
   onNewToken: () => void
   onRotate: () => void
@@ -142,43 +145,48 @@ export function InboxConnectorPhone(props: {
   return (
     <>
       <PhoneConnectorSection label={c("inbox")} hint={c("inboxHint")}>
-        <PhoneGroup>
-          <PhoneConnectorHeader title={c("inboxTitle")} note={c("inboxNote")} />
-          {address ? (
-            <>
-              <PhoneConnectorStackRow label={c("inboxAddress")}>
-                <code className="select-all break-all font-mono text-meta">{address.url}</code>
-              </PhoneConnectorStackRow>
-              <PhoneConnectorStackRow
-                label={c("inboxKey")}
-                trailing={
-                  <PhoneConnectorLink tone="danger" disabled={props.busy} onClick={() => setConfirmRotate(true)}>
-                    {c("inboxRotate")}
-                  </PhoneConnectorLink>
-                }
-              >
-                <code className="select-all break-all font-mono text-meta">{address.recipient}</code>
-              </PhoneConnectorStackRow>
-            </>
-          ) : (
-            props.status && (
+        <div
+          className={`flex flex-col gap-3 ${props.status ? staleClass(props.stale) : ""}`}
+          aria-busy={(props.status && props.stale) || undefined}
+        >
+          <PhoneGroup>
+            <PhoneConnectorHeader title={c("inboxTitle")} note={c("inboxNote")} />
+            {address ? (
+              <>
+                <PhoneConnectorStackRow label={c("inboxAddress")}>
+                  <code className="select-all break-all font-mono text-meta">{address.url}</code>
+                </PhoneConnectorStackRow>
+                <PhoneConnectorStackRow
+                  label={c("inboxKey")}
+                  trailing={
+                    <PhoneConnectorLink tone="danger" disabled={props.busy} onClick={() => setConfirmRotate(true)}>
+                      {c("inboxRotate")}
+                    </PhoneConnectorLink>
+                  }
+                >
+                  <code className="select-all break-all font-mono text-meta">{address.recipient}</code>
+                </PhoneConnectorStackRow>
+              </>
+            ) : props.status ? (
               <div className="px-3 py-2.5">
                 <p className="m-0 font-sans text-meta text-muted">{c("inboxNone")}</p>
               </div>
-            )
-          )}
-          <PhoneConnectorActionRow tone="accent" onClick={props.onNewToken}>
-            {c("inboxNew")}
-          </PhoneConnectorActionRow>
-        </PhoneGroup>
-        {props.status?.tokens.map((row) => (
-          <PhoneTokenCard
-            key={row.id}
-            row={row}
-            onOpen={props.onOpenTask}
-            onRevoke={() => props.onRevokeToken(row.id)}
-          />
-        ))}
+            ) : (
+              !props.failed && <Pending rows={2} className="px-3" />
+            )}
+            <PhoneConnectorActionRow tone="accent" onClick={props.onNewToken}>
+              {c("inboxNew")}
+            </PhoneConnectorActionRow>
+          </PhoneGroup>
+          {props.status?.tokens.map((row) => (
+            <PhoneTokenCard
+              key={row.id}
+              row={row}
+              onOpen={props.onOpenTask}
+              onRevoke={() => props.onRevokeToken(row.id)}
+            />
+          ))}
+        </div>
       </PhoneConnectorSection>
       {confirmRotate && (
         <PhoneConfirmSheet

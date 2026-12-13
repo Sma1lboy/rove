@@ -1,4 +1,4 @@
-import { useState } from "react"
+import { type ReactNode, useState } from "react"
 import {
   type GithubStatus,
   LOCAL,
@@ -44,6 +44,7 @@ import {
   SETTINGS_VALUE,
   bentoCardClass,
 } from "./ui/settings.ts"
+import { Pending, staleClass } from "./ui/stale.tsx"
 
 const MARK_KEY: Readonly<Record<Exclude<Mark, "loading">, string>> = {
   same: "markSame",
@@ -73,6 +74,10 @@ const MARK_TONE: Readonly<Record<Mark, string>> = {
 function markText(mark: Mark, status: GithubStatus | null): string {
   if (mark === "loading") return c("loading")
   return c(MARK_KEY[mark], { login: status?.account ?? "" })
+}
+
+function markNode(mark: Mark, status: GithubStatus | null): ReactNode {
+  return mark === "loading" ? <Pending rows={1} row="h-4" className="w-16" /> : markText(mark, status)
 }
 
 function detailOf(status: GithubStatus | null): string {
@@ -149,6 +154,7 @@ interface LineProps {
   readonly machine: MachineRow["state"] | null
   readonly rove: string | null
   readonly busy: boolean
+  readonly stale: boolean
   readonly onSync?: () => void
   readonly onLogin?: () => void
   readonly onCancel: () => void
@@ -163,42 +169,44 @@ function MachineLinePhone(p: LineProps) {
   const actions = needsAccount && !flowing
   const detail = detailOf(status)
   return (
-    <PhoneConnectorStackRow
-      label={<span className="font-sans text-body font-medium text-ink">{p.name}</span>}
-      trailing={
-        <span className={`flex-none font-sans text-meta ${MARK_TONE[mark]}`} title={p.probe?.message}>
-          {markText(mark, status)}
-        </span>
-      }
-    >
-      {detail && (
-        <p
-          className="m-0 font-sans text-meta text-muted"
-          title={[status?.authDetail, status?.ssh.detail].filter(Boolean).join(", ") || undefined}
-        >
-          {detail}
-        </p>
-      )}
-      {actions && (p.onSync || p.onLogin) && (
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 pt-1">
-          {p.onSync && p.rove && (
-            <PhoneConnectorLink disabled={p.busy} onClick={p.onSync}>
-              {c("useRove")}
-            </PhoneConnectorLink>
-          )}
-          {p.onLogin && (
-            <PhoneConnectorLink disabled={p.busy} onClick={p.onLogin}>
-              {c("loginThere")}
-            </PhoneConnectorLink>
-          )}
-        </div>
-      )}
-      {login && (
-        <div className="pt-1.5">
-          <DeviceFlow login={login} onCancel={p.onCancel} />
-        </div>
-      )}
-    </PhoneConnectorStackRow>
+    <div className={p.probe ? staleClass(p.stale) : ""} aria-busy={p.stale || undefined}>
+      <PhoneConnectorStackRow
+        label={<span className="font-sans text-body font-medium text-ink">{p.name}</span>}
+        trailing={
+          <span className={`flex-none font-sans text-meta ${MARK_TONE[mark]}`} title={p.probe?.message}>
+            {markNode(mark, status)}
+          </span>
+        }
+      >
+        {detail && (
+          <p
+            className="m-0 font-sans text-meta text-muted"
+            title={[status?.authDetail, status?.ssh.detail].filter(Boolean).join(", ") || undefined}
+          >
+            {detail}
+          </p>
+        )}
+        {actions && (p.onSync || p.onLogin) && (
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 pt-1">
+            {p.onSync && p.rove && (
+              <PhoneConnectorLink disabled={p.busy} onClick={p.onSync}>
+                {c("useRove")}
+              </PhoneConnectorLink>
+            )}
+            {p.onLogin && (
+              <PhoneConnectorLink disabled={p.busy} onClick={p.onLogin}>
+                {c("loginThere")}
+              </PhoneConnectorLink>
+            )}
+          </div>
+        )}
+        {login && (
+          <div className="pt-1.5">
+            <DeviceFlow login={login} onCancel={p.onCancel} />
+          </div>
+        )}
+      </PhoneConnectorStackRow>
+    </div>
   )
 }
 
@@ -210,10 +218,10 @@ function MachineLine(p: LineProps) {
   const login = status?.login
   const actions = needsAccount && !flowing
   return (
-    <li className={MACHINE_ROW}>
+    <li className={`${MACHINE_ROW} ${p.probe ? staleClass(p.stale) : ""}`} aria-busy={p.stale || undefined}>
       <span className={MACHINE_NAME}>{p.name}</span>
       <span className={`${MACHINE_MARK} ${MARK_TONE[mark]}`} title={p.probe?.message}>
-        {markText(mark, status)}
+        {markNode(mark, status)}
       </span>
       <span
         className={MACHINE_DETAIL}
@@ -268,8 +276,10 @@ function useGithubActions(model: AppModel) {
 
 export function GithubCard({ model }: { model: AppModel }) {
   const narrow = useNarrow()
-  const { act, refresh, busy, local, rove, run, login, cancel } = useGithubActions(model)
+  const { act, refresh, busy, local, rove, run, login, cancel, unconfirmed } = useGithubActions(model)
   const [confirming, setConfirming] = useState(false)
+  const stale = unconfirmed(LOCAL)
+  const look = local ? staleClass(stale) : ""
   const flowing = loginBusy(local?.status)
   const disconnect = () =>
     run(LOCAL, async () => {
@@ -278,22 +288,16 @@ export function GithubCard({ model }: { model: AppModel }) {
       await refresh()
     })
 
-  const badge = rove
-    ? `@${rove}`
-    : local?.status
-      ? ""
-      : local
-        ? markText(markOf(local, null, null), null)
-        : c("loading")
+  const badge = rove ? `@${rove}` : local?.status ? "" : local ? markText(markOf(local, null, null), null) : null
 
   if (narrow) {
     return (
-      <>
+      <div className={look} aria-busy={stale || undefined}>
         <PhoneGroup>
           <PhoneConnectorHeader
             icon={<GithubMark />}
             title="GitHub"
-            badge={badge || undefined}
+            badge={badge ?? <Pending rows={1} row="h-4" className="w-16" />}
             note={c("githubDescription")}
           />
           {!rove && local?.status?.login && (
@@ -301,6 +305,7 @@ export function GithubCard({ model }: { model: AppModel }) {
               <DeviceFlow login={local.status.login} onCancel={() => void cancel(LOCAL)} />
             </div>
           )}
+          {!local && <Pending rows={1} row="h-11" className="px-3" />}
           {rove ? (
             <PhoneConnectorActionRow tone="danger" disabled={busy} onClick={() => setConfirming(true)}>
               {c("disconnect")}
@@ -325,12 +330,12 @@ export function GithubCard({ model }: { model: AppModel }) {
             onClose={() => setConfirming(false)}
           />
         )}
-      </>
+      </div>
     )
   }
 
   return (
-    <div className={bentoCardClass()}>
+    <div className={`${bentoCardClass()} ${look}`} aria-busy={stale || undefined}>
       <div className={CARD_HEAD}>
         <span className={CARD_HEAD_TITLE}>
           <GithubMark />
@@ -338,18 +343,13 @@ export function GithubCard({ model }: { model: AppModel }) {
             <span className={CARD_NAME_LINE}>
               <span className={SETTINGS_NAME}>GitHub</span>
               <span className={SETTINGS_VALUE} title={local?.message}>
-                {rove
-                  ? `@${rove}`
-                  : local?.status
-                    ? ""
-                    : local
-                      ? markText(markOf(local, null, null), null)
-                      : c("loading")}
+                {badge ?? <Pending rows={1} row="h-4" className="w-16" />}
               </span>
             </span>
             <span className={SETTINGS_NOTE}>{c("githubDescription")}</span>
           </span>
         </span>
+        {!local && <Pending rows={1} row="h-8" className="w-24 flex-none" />}
         {rove ? (
           <Button variant="action" disabled={busy} onClick={() => setConfirming(true)}>
             {c("disconnect")}
@@ -381,7 +381,7 @@ export function GithubCard({ model }: { model: AppModel }) {
 
 export function MachinesConnector({ model }: { model: AppModel }) {
   const narrow = useNarrow()
-  const { machines, probes, refreshing, refresh, probe, act, busy, local, rove, run, login, cancel } =
+  const { machines, probes, unconfirmed, refreshing, refresh, probe, act, busy, local, rove, run, login, cancel } =
     useGithubActions(model)
   const sync = (alias: string) =>
     run(alias, async () => {
@@ -406,6 +406,7 @@ export function MachinesConnector({ model }: { model: AppModel }) {
           <MachineLinePhone
             name={c("thisMachine")}
             probe={local}
+            stale={unconfirmed(LOCAL)}
             machine={null}
             rove={rove}
             busy={busy}
@@ -416,6 +417,7 @@ export function MachinesConnector({ model }: { model: AppModel }) {
               key={m.alias}
               name={m.alias}
               probe={probes[m.alias]}
+              stale={unconfirmed(m.alias)}
               machine={m.state}
               rove={rove}
               busy={busy}
@@ -445,6 +447,7 @@ export function MachinesConnector({ model }: { model: AppModel }) {
         <MachineLine
           name={c("thisMachine")}
           probe={local}
+          stale={unconfirmed(LOCAL)}
           machine={null}
           rove={rove}
           busy={busy}
@@ -455,6 +458,7 @@ export function MachinesConnector({ model }: { model: AppModel }) {
             key={m.alias}
             name={m.alias}
             probe={probes[m.alias]}
+            stale={unconfirmed(m.alias)}
             machine={m.state}
             rove={rove}
             busy={busy}

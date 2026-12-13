@@ -11,12 +11,13 @@ import type { AppModel } from "./model.ts"
 import { startShell } from "./new-session-shell.ts"
 import { setPref, usePrefs } from "./prefs.ts"
 import { openMenu } from "./rail-view.tsx"
+import { useRemembered } from "./remembered.ts"
 import { BotEndpoint } from "./settings-bot-endpoint.tsx"
 import { ts, tt } from "./settings-copy.ts"
 import { EngineFacts, EngineRename, type EngineSetting, type Run, TONE, health } from "./settings-engine-detail.tsx"
 import { moveTo, useEngineDrag } from "./settings-engines-drag.ts"
 import { EnginesPhone } from "./settings-engines-phone.tsx"
-import { Group, Row, SectionPending, Toggle, useSectionReply } from "./settings-rows.tsx"
+import { Group, Row, SectionPending, Toggle } from "./settings-rows.tsx"
 import { installSkill } from "./skill-status.ts"
 import { type MenuItem, toast } from "./ui.ts"
 import { Button } from "./ui/button.tsx"
@@ -52,14 +53,21 @@ import {
   engNameClass,
   engStatusClass,
 } from "./ui/settings.ts"
-import { SETTINGS_ACTIONS, SETTINGS_FLASH, SETTINGS_GROUP_HINT } from "./ui/settings.ts"
+import { SETTINGS_ACTIONS, SETTINGS_BODY, SETTINGS_FLASH, SETTINGS_GROUP_HINT } from "./ui/settings.ts"
+import { Stale } from "./ui/stale.tsx"
 import { Switch } from "./ui/switch.tsx"
 
 export function EnginesSection({ model }: { model: AppModel }) {
   const { client } = model
   const narrow = useNarrow()
   const icons = useEngineIcons(model)
-  const { value, failed, reload: load } = useSectionReply<{ engines: EngineSetting[] }>(client, "engines.settings")
+  const {
+    value,
+    stale,
+    failed,
+    error,
+    reload: load,
+  } = useRemembered<{ engines: EngineSetting[] }>(client, "engines.settings", undefined)
   const [open, setOpen] = useState<string | null>(null)
   const [order, setOrder] = useState<readonly string[] | null>(null)
   const isListed = (e: EngineSetting) => engineListed(e.binaryFound, e.custom || e.customized, e.isDefault)
@@ -91,7 +99,7 @@ export function EnginesSection({ model }: { model: AppModel }) {
     )
   }
   const drag = useEngineDrag(ids, () => setOpen(null), move)
-  if (!engines) return <SectionPending failed={failed} onRetry={load} />
+  if (!engines) return <SectionPending failed={failed} error={error} onRetry={load} />
   const moves = (id: string): MenuItem[] => {
     const at = ids.indexOf(id)
     return [
@@ -102,48 +110,50 @@ export function EnginesSection({ model }: { model: AppModel }) {
   }
   return (
     <>
-      {narrow ? (
-        <EnginesPhone engines={engines} icons={icons} run={run} />
-      ) : (
-        <section data-setting-id="engines.list" className={SETTINGS_FLASH}>
-          <p className={SETTINGS_GROUP_HINT}>
-            {ts("engines.hint")} {ts("engines.orderHint")}
-          </p>
-          <div className={ENG_LIST} {...drag.list}>
-            {engines.map((e) => {
-              const place = drag.place(e.id)
-              return (
-                <div
-                  key={e.id}
-                  className={`${engItemClass(drag.active, place.lifted)} ${SETTINGS_FLASH}`}
-                  data-lifted={place.lifted ? "" : undefined}
-                  style={place.style}
-                  data-engine={e.id}
-                  data-setting-id={`engines.item:${e.id}`}
-                  onContextMenu={(ev) => openMenu(ev, moves(e.id))}
-                >
-                  <EngineItem
-                    engine={e}
-                    icon={icons.get(e.id)}
-                    open={open === e.id}
-                    onToggleOpen={() => setOpen(open === e.id ? null : e.id)}
-                    run={run}
-                    drag={drag.row(e.id)}
-                  />
-                </div>
-              )
-            })}
-          </div>
-        </section>
-      )}
-      <NotInstalled
-        engines={value?.engines.filter((e) => !isListed(e)) ?? []}
-        icons={icons}
-        model={model}
-        narrow={narrow}
-      />
-      <Integrations engines={engines} run={run} />
-      <SkillSection engines={engines} client={client} reload={load} />
+      <Stale stale={stale} className={SETTINGS_BODY}>
+        {narrow ? (
+          <EnginesPhone engines={engines} icons={icons} run={run} />
+        ) : (
+          <section data-setting-id="engines.list" className={SETTINGS_FLASH}>
+            <p className={SETTINGS_GROUP_HINT}>
+              {ts("engines.hint")} {ts("engines.orderHint")}
+            </p>
+            <div className={ENG_LIST} {...drag.list}>
+              {engines.map((e) => {
+                const place = drag.place(e.id)
+                return (
+                  <div
+                    key={e.id}
+                    className={`${engItemClass(drag.active, place.lifted)} ${SETTINGS_FLASH}`}
+                    data-lifted={place.lifted ? "" : undefined}
+                    style={place.style}
+                    data-engine={e.id}
+                    data-setting-id={`engines.item:${e.id}`}
+                    onContextMenu={(ev) => openMenu(ev, moves(e.id))}
+                  >
+                    <EngineItem
+                      engine={e}
+                      icon={icons.get(e.id)}
+                      open={open === e.id}
+                      onToggleOpen={() => setOpen(open === e.id ? null : e.id)}
+                      run={run}
+                      drag={drag.row(e.id)}
+                    />
+                  </div>
+                )
+              })}
+            </div>
+          </section>
+        )}
+        <NotInstalled
+          engines={value?.engines.filter((e) => !isListed(e)) ?? []}
+          icons={icons}
+          model={model}
+          narrow={narrow}
+        />
+        <Integrations engines={engines} run={run} />
+        <SkillSection engines={engines} client={client} reload={load} />
+      </Stale>
       <PermissionBypass client={client} />
       <BotEndpoint client={client} />
     </>

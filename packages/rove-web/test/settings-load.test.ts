@@ -23,7 +23,7 @@ const { SectionPending } = await import("../src/settings-rows.tsx")
 
 test("a section whose read failed says why and offers a retry, instead of loading forever", () => {
   const html = renderToStaticMarkup(
-    createElement(SectionPending, { failed: "not connected to rove", onRetry: () => {} }),
+    createElement(SectionPending, { failed: true, error: "not connected to rove", onRetry: () => {} }),
   )
   expect(html).toContain("Couldn&#x27;t load this: not connected to rove")
   expect(html).toContain("Retry")

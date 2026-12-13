@@ -1,5 +1,5 @@
 import { en as tasksEn, zh as tasksZh } from "@sma1lboy/rove-core/i18n/messages/tasks.ts"
-import { useEffect, useState } from "react"
+import { useState } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
 import { DialogShell } from "./dialogs.tsx"
 import { t, useLocale } from "./i18n/index.ts"
@@ -8,7 +8,7 @@ import { groupByState, reasonKey, tasksOfMachine } from "./machines-overview.ts"
 import { type MachineRow, e2bReady, machineLabel, useMachines } from "./machines-view.tsx"
 import type { AppModel } from "./model.ts"
 import type { RemoteRepo } from "./new-session-remote.ts"
-import { requestRemembered } from "./remembered.ts"
+import { recall, requestRemembered, useRemembered } from "./remembered.ts"
 import { useStore } from "./store.ts"
 import { startNewTask } from "./ui.ts"
 import { closeDialog, dialog } from "./ui.ts"
@@ -26,6 +26,7 @@ import {
   MC_SECTION,
 } from "./ui/machines.ts"
 import { DIALOG_BODY } from "./ui/overlay.ts"
+import { Pending, Stale } from "./ui/stale.tsx"
 import { TONE } from "./ui/tone.ts"
 
 export function openMachines(model: AppModel): void {
@@ -63,31 +64,26 @@ function TaskList({ model, tasks }: { model: AppModel; tasks: readonly TaskRow[]
 }
 
 function RepoList({ model, alias }: { model: AppModel; alias: string }) {
-  const [reply, setReply] = useState<ReposReply | { readonly failed: string } | null>(null)
-  useEffect(() => {
-    let live = true
-    requestRemembered<ReposReply>(model, "machines.repos", { machine: alias }).then(
-      (next) => live && setReply(next),
-      (err: unknown) => live && setReply({ failed: err instanceof Error ? err.message : String(err) }),
-    )
-    return () => {
-      live = false
-    }
-  }, [model, alias])
-  if (!reply) return <p className={MC_NOTE}>{t("machines.loading")}</p>
-  if ("failed" in reply) return <p className={MC_NOTE}>{t("machines.reposFailed", { message: reply.failed })}</p>
+  const read = useRemembered<ReposReply>(model, "machines.repos", { machine: alias })
+  const reply = read.value
+  if (read.failed) return <p className={MC_NOTE}>{t("machines.reposFailed", { message: read.error ?? "" })}</p>
+  if (!reply) return <Pending rows={2} row="h-5" className="pl-2" />
   if (reply.reason) {
     return <p className={MC_NOTE}>{t("machines.reposFailed", { message: reply.message ?? reply.reason })}</p>
   }
   if (reply.repos.length === 0) return <p className={MC_NOTE}>{t("machines.noRepos")}</p>
-  return reply.repos.map((repo) => (
-    <div key={repo.id} className={MC_ITEM}>
-      <span className={MC_ITEM_TITLE}>{repo.id}</span>
-      <span className={MC_ITEM_META} title={repo.primary ?? repo.checkouts[0]}>
-        {repo.primary ?? repo.checkouts[0] ?? ""}
-      </span>
-    </div>
-  ))
+  return (
+    <Stale stale={read.stale} className="flex flex-col gap-1">
+      {reply.repos.map((repo) => (
+        <div key={repo.id} className={MC_ITEM}>
+          <span className={MC_ITEM_TITLE}>{repo.id}</span>
+          <span className={MC_ITEM_META} title={repo.primary ?? repo.checkouts[0]}>
+            {repo.primary ?? repo.checkouts[0] ?? ""}
+          </span>
+        </div>
+      ))}
+    </Stale>
+  )
 }
 
 type UpdateReply =
@@ -230,22 +226,29 @@ function NewSandbox({ model }: { model: AppModel }) {
 export function MachinesDialog({ model }: { model: AppModel }) {
   const locale = useLocale()
   const machines = useMachines(model)
+  const known = recall(model, "machines.list")
   const remote = useStore(model.remote)
   const local = useStore(model.tasks)?.tasks ?? []
   const words = (locale === "zh" ? tasksZh : tasksEn).machine
   return (
     <DialogShell title={t("machines.title")} wide>
       <div className={`${DIALOG_BODY} ${MC}`}>
-        {machines.length === 0 && <p className={MC_NOTE}>{t("machines.none")}</p>}
-        {machines.map((row) => (
-          <Machine
-            key={row.alias}
-            model={model}
-            row={row}
-            tasks={tasksOfMachine([...remote, ...local], row.alias)}
-            words={words}
-          />
-        ))}
+        {known.value === undefined ? (
+          <Pending rows={2} row="h-10" />
+        ) : (
+          <Stale stale={known.kept} className="flex flex-col">
+            {machines.length === 0 && <p className={MC_NOTE}>{t("machines.none")}</p>}
+            {machines.map((row) => (
+              <Machine
+                key={row.alias}
+                model={model}
+                row={row}
+                tasks={tasksOfMachine([...remote, ...local], row.alias)}
+                words={words}
+              />
+            ))}
+          </Stale>
+        )}
         <NewSandbox model={model} />
       </div>
     </DialogShell>

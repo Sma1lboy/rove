@@ -43,6 +43,7 @@ function makeModel(task: TaskRow): AppModel {
     tabs: createStore({ [task.id]: [{ id: "tab-1", kind: "engine", engineAlive: true }] }),
     selection: createStore({ taskId: task.id, tabId: "tab-1" }),
     client: {
+      conn: createStore({ state: "connecting", hello: null, failures: 0 }),
       on: () => () => {},
       onOpen: () => () => {},
       request: () => new Promise(() => {}),

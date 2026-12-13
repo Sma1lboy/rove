@@ -32,6 +32,7 @@ import {
   SETTINGS_VALUE,
   bentoCardClass,
 } from "./ui/settings.ts"
+import { Pending, staleClass } from "./ui/stale.tsx"
 import { Switch } from "./ui/switch.tsx"
 
 type McpMode = "readonly" | "standard" | "full"
@@ -93,14 +94,25 @@ export function McpConnector({ model }: { model: AppModel }) {
   const { client } = model
   const open = useStore(client.conn).state === "open"
   const [status, setStatus] = useState<McpStatus | null>(() => lastReply<McpStatus>(client, "mcp.status") ?? null)
+  const [stale, setStale] = useState(() => lastReply(client, "mcp.status") !== undefined)
+  const [failed, setFailed] = useState(false)
   const [token, setToken] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [confirmRotate, setConfirmRotate] = useState(false)
 
   const reload = () =>
-    requestRemembered<McpStatus>(client, "mcp.status").then(setStatus, (err: unknown) =>
-      toast(c("mcpFailed", { error: errorText(err) }), "error"),
+    requestRemembered<McpStatus>(client, "mcp.status").then(
+      (next) => {
+        setStatus(next)
+        setStale(false)
+      },
+      (err: unknown) => {
+        setFailed(true)
+        toast(c("mcpFailed", { error: errorText(err) }), "error")
+      },
     )
+  const look = status ? staleClass(stale) : ""
+  const busyAria = (status && stale) || undefined
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: read once when connected
   useEffect(() => {
@@ -112,6 +124,7 @@ export function McpConnector({ model }: { model: AppModel }) {
     try {
       const next = await client.request<McpStatus>("mcp.configure", patch)
       setStatus(next)
+      setStale(false)
       if (!next.enabled) setToken(null)
     } catch (err) {
       toast(errorText(err), "error")
@@ -172,55 +185,58 @@ export function McpConnector({ model }: { model: AppModel }) {
     return (
       <>
         <PhoneConnectorSection label={c("mcp")} hint={c("mcpHint")}>
-          <PhoneGroup>
-            <PhoneConnectorHeader
-              icon={<IconPlugConnected className="size-7 flex-none" stroke={1.5} aria-hidden="true" />}
-              title={c("mcpTitle")}
-              badge={badge}
-              note={c("mcpNote")}
-            />
-            {status && (
-              <>
-                <div className="flex min-h-12 items-center gap-3 px-3 py-2.5">
-                  <span className="min-w-0 flex-1 font-sans text-body text-ink">{c("mcpToggle")}</span>
-                  <Switch
-                    on={status.enabled}
-                    disabled={busy}
-                    aria-label={c("mcpToggle")}
-                    onClick={() => void configure({ enabled: !status.enabled })}
-                  />
-                </div>
-                <div className="flex min-h-12 items-center justify-between gap-3 px-3 py-2.5">
-                  <span className="font-sans text-body text-ink">{c("mcpMode")}</span>
-                  <Select
-                    label={c("mcpMode")}
-                    value={status.mode}
-                    picks={modePicks}
-                    onPick={(value) => void configure({ mode: value as McpMode })}
-                  />
-                </div>
-                {status.endpointUrl && (
-                  <div className="flex flex-col gap-1 px-3 py-2.5">
-                    <span className="font-sans text-meta text-muted">{c("mcpEndpoint")}</span>
-                    <code className="select-all break-all font-mono text-meta text-ink">{status.endpointUrl}</code>
+          <div className={look} aria-busy={busyAria}>
+            <PhoneGroup>
+              <PhoneConnectorHeader
+                icon={<IconPlugConnected className="size-7 flex-none" stroke={1.5} aria-hidden="true" />}
+                title={c("mcpTitle")}
+                badge={badge}
+                note={c("mcpNote")}
+              />
+              {!status && !failed && <Pending rows={3} className="px-3" />}
+              {status && (
+                <>
+                  <div className="flex min-h-12 items-center gap-3 px-3 py-2.5">
+                    <span className="min-w-0 flex-1 font-sans text-body text-ink">{c("mcpToggle")}</span>
+                    <Switch
+                      on={status.enabled}
+                      disabled={busy}
+                      aria-label={c("mcpToggle")}
+                      onClick={() => void configure({ enabled: !status.enabled })}
+                    />
                   </div>
-                )}
-                {status.lastError && (
-                  <div className="px-3 py-2.5">
-                    <p className="m-0 text-meta text-error">{status.lastError}</p>
+                  <div className="flex min-h-12 items-center justify-between gap-3 px-3 py-2.5">
+                    <span className="font-sans text-body text-ink">{c("mcpMode")}</span>
+                    <Select
+                      label={c("mcpMode")}
+                      value={status.mode}
+                      picks={modePicks}
+                      onPick={(value) => void configure({ mode: value as McpMode })}
+                    />
                   </div>
-                )}
-                <PhoneConnectorActionRow tone="accent" disabled={busy} onClick={() => void copyConfig()}>
-                  {c("mcpCopyConfig")}
-                </PhoneConnectorActionRow>
-                {status.enabled && (
-                  <PhoneConnectorActionRow tone="danger" disabled={busy} onClick={() => setConfirmRotate(true)}>
-                    {c("mcpRotate")}
+                  {status.endpointUrl && (
+                    <div className="flex flex-col gap-1 px-3 py-2.5">
+                      <span className="font-sans text-meta text-muted">{c("mcpEndpoint")}</span>
+                      <code className="select-all break-all font-mono text-meta text-ink">{status.endpointUrl}</code>
+                    </div>
+                  )}
+                  {status.lastError && (
+                    <div className="px-3 py-2.5">
+                      <p className="m-0 text-meta text-error">{status.lastError}</p>
+                    </div>
+                  )}
+                  <PhoneConnectorActionRow tone="accent" disabled={busy} onClick={() => void copyConfig()}>
+                    {c("mcpCopyConfig")}
                   </PhoneConnectorActionRow>
-                )}
-              </>
-            )}
-          </PhoneGroup>
+                  {status.enabled && (
+                    <PhoneConnectorActionRow tone="danger" disabled={busy} onClick={() => setConfirmRotate(true)}>
+                      {c("mcpRotate")}
+                    </PhoneConnectorActionRow>
+                  )}
+                </>
+              )}
+            </PhoneGroup>
+          </div>
         </PhoneConnectorSection>
         {confirmRotate && (
           <PhoneConfirmSheet
@@ -242,7 +258,7 @@ export function McpConnector({ model }: { model: AppModel }) {
       <h2 className={SETTINGS_GROUP_LABEL}>{c("mcp")}</h2>
       <p className={SETTINGS_GROUP_HINT}>{c("mcpHint")}</p>
       <div className={BENTO}>
-        <div className={bentoCardClass(true)}>
+        <div className={`${bentoCardClass(true)} ${look}`} aria-busy={busyAria}>
           <div className={CARD_HEAD}>
             <span className={CARD_HEAD_TITLE}>
               <IconPlugConnected className="size-7 flex-none" stroke={1.5} aria-hidden="true" />
@@ -261,6 +277,7 @@ export function McpConnector({ model }: { model: AppModel }) {
               onClick={() => status && void configure({ enabled: !status.enabled })}
             />
           </div>
+          {!status && !failed && <Pending rows={3} />}
           {status && (
             <dl className={ENG_FACTS}>
               <Fact term={c("mcpMode")}>

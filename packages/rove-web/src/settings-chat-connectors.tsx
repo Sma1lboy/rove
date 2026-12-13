@@ -35,6 +35,7 @@ import {
   SETTINGS_NOTE,
   bentoCardClass,
 } from "./ui/settings.ts"
+import { Pending, Stale } from "./ui/stale.tsx"
 import { TONE } from "./ui/tone.ts"
 
 const c = (key: string, params?: Record<string, string | number>): string => t(`settings.connectors.${key}`, params)
@@ -392,23 +393,30 @@ export function ChatConnectors({ model }: { model: AppModel }) {
   const narrow = useNarrow()
   const { client } = model
   const [rows, setRows] = useState(() => lastReply<{ connectors: ChatStatus[] }>(client, "connectors.chat")?.connectors)
+  const [stale, setStale] = useState(rows !== undefined)
   const reload = () =>
     requestRemembered<{ connectors: ChatStatus[] }>(client, "connectors.chat").then(
-      (reply) => setRows(reply.connectors),
+      (reply) => {
+        setRows(reply.connectors)
+        setStale(false)
+      },
       () => setRows((now) => now ?? []),
     )
   // biome-ignore lint/correctness/useExhaustiveDependencies: read once per client
   useEffect(() => {
     void reload()
   }, [client])
-  const known = (rows ?? []).filter((row) => CHAT[row.id])
+  if (rows === undefined) return <Pending rows={3} className="pt-4" />
+  const known = rows.filter((row) => CHAT[row.id])
   if (known.length === 0) return null
   if (narrow) {
     return (
       <PhoneConnectorSection label={c("chat")} hint={c("chatHint")}>
-        {known.map((row) => (
-          <ChatCard key={row.id} model={model} row={row} reload={reload} />
-        ))}
+        <Stale stale={stale} className="flex flex-col gap-3">
+          {known.map((row) => (
+            <ChatCard key={row.id} model={model} row={row} reload={reload} />
+          ))}
+        </Stale>
       </PhoneConnectorSection>
     )
   }
@@ -416,11 +424,11 @@ export function ChatConnectors({ model }: { model: AppModel }) {
     <section className="flex flex-col pt-4">
       <h2 className={SETTINGS_GROUP_LABEL}>{c("chat")}</h2>
       <p className={SETTINGS_GROUP_HINT}>{c("chatHint")}</p>
-      <div className={BENTO}>
+      <Stale stale={stale} className={BENTO}>
         {known.map((row) => (
           <ChatCard key={row.id} model={model} row={row} reload={reload} />
         ))}
-      </div>
+      </Stale>
     </section>
   )
 }

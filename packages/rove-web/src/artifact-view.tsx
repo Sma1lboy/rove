@@ -6,6 +6,7 @@ import { t, useLocale } from "./i18n/index.ts"
 import { MarkdownView } from "./markdown-view.tsx"
 import type { AppModel } from "./model.ts"
 import { fill } from "./pages-kit.ts"
+import { Pending, staleClass } from "./ui/stale.tsx"
 import { LINK, PLACEHOLDER_LINE } from "./ui/text.ts"
 
 interface FileReply {
@@ -74,11 +75,11 @@ function ArtifactBody({ model, taskId, path, kind, changeKey }: ViewProps) {
   const base64 =
     load.kind === "ready" && (kind === "svg" || kind === "image" || kind === "pdf") ? load.file.base64 : null
   const url = useBlobUrl(base64, kind === "md" || kind === "html" ? "" : blobType(kind, path))
-  if (load.kind === "loading") return <p className={PLACEHOLDER_LINE}>{t("artifact.loading")}</p>
+  if (load.kind === "loading") return <Pending rows={6} className="px-3 py-2" />
   if (load.kind === "failed") return <p className={`${PLACEHOLDER_LINE} text-error`}>{load.text}</p>
   if (kind === "md") {
     return (
-      <div className="min-h-0 flex-1 overflow-auto px-3 py-2">
+      <div className={`min-h-0 flex-1 overflow-auto px-3 py-2 ${staleClass(false)}`}>
         <MarkdownView source={textOf(load.file.base64)} />
       </div>
     )
@@ -106,7 +107,7 @@ function ArtifactBody({ model, taskId, path, kind, changeKey }: ViewProps) {
     )
   }
   return (
-    <div className="min-h-0 flex-1 overflow-auto p-3">
+    <div className={`min-h-0 flex-1 overflow-auto p-3 ${staleClass(false)}`}>
       <img src={url} alt={path} className="max-w-full" />
     </div>
   )

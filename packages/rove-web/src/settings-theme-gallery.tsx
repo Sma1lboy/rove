@@ -25,6 +25,7 @@ import {
   THEME_SWATCH_RAIL,
   themeCardClass,
 } from "./ui/settings.ts"
+import { staleClass } from "./ui/stale.tsx"
 
 interface HostedTheme extends PreviewTheme {
   readonly installed: boolean
@@ -219,7 +220,7 @@ export function ThemeGallery(props: {
         </Grid>
       </div>
       {terminals.length > 0 && (
-        <div>
+        <div className={staleClass(false)}>
           <p className={THEME_GROUP_LABEL}>{t("prefs.themeTerminals")}</p>
           <p className={`${SETTINGS_NOTE} m-0 pb-2`}>{t("prefs.themeTerminalsHint")}</p>
           <Grid>
@@ -247,7 +248,7 @@ export function ThemeGallery(props: {
         </div>
       )}
       {more.length > 0 && (
-        <div>
+        <div className={staleClass(false)}>
           <Button
             variant="link"
             className={narrow ? THEME_BROWSE_PHONE : "inline-flex items-center gap-1.5"}

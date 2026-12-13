@@ -1,10 +1,7 @@
-import { type ReactNode, useCallback, useEffect, useId, useState } from "react"
-import type { BridgeClient } from "./bridge.ts"
-import { errorText } from "./dialogs.tsx"
+import { type ReactNode, useEffect, useId, useState } from "react"
 import { t } from "./i18n/index.ts"
 import { composing } from "./ime.ts"
 import { useNarrow } from "./layout.ts"
-import { lastReply, requestRemembered } from "./remembered.ts"
 import { menu } from "./ui.ts"
 import { Button } from "./ui/button.tsx"
 import { codeText } from "./ui/code-text.tsx"
@@ -30,6 +27,7 @@ import {
   SETTINGS_TEXT,
   SETTINGS_VALUE,
 } from "./ui/settings.ts"
+import { Pending } from "./ui/stale.tsx"
 import { Switch } from "./ui/switch.tsx"
 import { TextField } from "./ui/text-field.tsx"
 
@@ -145,29 +143,12 @@ export function ReadOnlyRow(props: { label: string; value: string; note?: string
   )
 }
 
-export function useSectionReply<T>(client: BridgeClient, op: string) {
-  const [value, setValue] = useState<T | undefined>(() => lastReply<T>(client, op))
-  const [failed, setFailed] = useState<string | null>(null)
-  const reload = useCallback(
-    () =>
-      requestRemembered<T>(client, op).then(
-        (reply) => {
-          setValue(reply)
-          setFailed(null)
-        },
-        (e) => setFailed(errorText(e)),
-      ),
-    [client, op],
-  )
-  useEffect(() => client.onOpen(() => void reload()), [client, reload])
-  return { value, failed, reload }
-}
-
-export function SectionPending(props: { failed: string | null; onRetry: () => void }) {
-  if (props.failed === null) return <p className={SETTINGS_STATUS}>{t("preview.loading")}</p>
+export function SectionPending(props: { failed: boolean; error?: string; onRetry: () => void }) {
+  if (!props.failed) return <Pending rows={4} />
   return (
     <p className={SETTINGS_STATUS}>
-      {t("settings.loadFailed", { error: props.failed })} <Button onClick={props.onRetry}>{t("settings.retry")}</Button>
+      {t("settings.loadFailed", { error: props.error ?? "" })}{" "}
+      <Button onClick={props.onRetry}>{t("settings.retry")}</Button>
     </p>
   )
 }

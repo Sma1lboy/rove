@@ -7,6 +7,7 @@ import { formatStartsAt } from "./schedule-start.ts"
 import { toast } from "./ui.ts"
 import { Button } from "./ui/button.tsx"
 import { RT_GROUP, RT_ROW_LINE, RT_ROW_SUB, RT_WHEN, rtNameClass, rtRowClass } from "./ui/routines.ts"
+import { staleClass } from "./ui/stale.tsx"
 import { KICKER } from "./ui/text.ts"
 
 interface PendingStart {
@@ -23,11 +24,16 @@ export function PendingStarts(props: { client: BridgeClient; tick: number; reloa
   const [starts, setStarts] = useState<readonly PendingStart[]>(
     () => lastReply<{ starts: PendingStart[] }>(c, "pendingStart.list")?.starts ?? [],
   )
+  const [stale, setStale] = useState(() => lastReply(c, "pendingStart.list") !== undefined)
   // biome-ignore lint/correctness/useExhaustiveDependencies: tick is a trigger the body doesn't read
   useEffect(() => {
     let live = true
     requestRemembered<{ starts: PendingStart[] }>(c, "pendingStart.list")
-      .then((res) => live && setStarts(res.starts))
+      .then((res) => {
+        if (!live) return
+        setStarts(res.starts)
+        setStale(false)
+      })
       .catch(() => undefined)
     return () => {
       live = false
@@ -47,7 +53,7 @@ export function PendingStarts(props: { client: BridgeClient; tick: number; reloa
     }
   }
   return (
-    <section data-field="later" className="mt-2.5">
+    <section data-field="later" className={`mt-2.5 ${staleClass(stale)}`} aria-busy={stale || undefined}>
       <h2 className={`${KICKER} ${RT_GROUP} text-muted`}>{t("pages.laterStarts")}</h2>
       {later.map((start) => (
         <div key={start.id} className={rtRowClass(false)}>

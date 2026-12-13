@@ -1,4 +1,3 @@
-import { useEffect, useState } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
 import {
   type AttemptChanges,
@@ -16,7 +15,7 @@ import type { AppModel } from "./model.ts"
 import { usePageFocus } from "./pages-kit.ts"
 import { openDiff } from "./panel-state.ts"
 import { agentless, statusMark } from "./rail-glyphs.ts"
-import { lastReply, requestRemembered } from "./remembered.ts"
+import { useRemembered } from "./remembered.ts"
 import { useStatusMarkStyle } from "./status-mark.ts"
 import { useStore } from "./store.ts"
 import { compareGroup, page } from "./ui.ts"
@@ -35,57 +34,46 @@ import {
 } from "./ui/compare.ts"
 import { EngineIcon, type EngineIconData } from "./ui/engine-icon.tsx"
 import { PAGE_SCROLL, PAGE_TITLE, PG_TOP } from "./ui/page.ts"
+import { Pending, staleClass } from "./ui/stale.tsx"
 import { StatusDots } from "./ui/status-dots.tsx"
-import { PLACEHOLDER_LINE } from "./ui/text.ts"
 
 function useAttemptData(model: AppModel, row: TaskRow) {
-  const [reply, setReply] = useState<string | null>(null)
-  const [diff, setDiff] = useState<DiffReply | null>(
-    () => lastReply<DiffReply>(model, "diff.files", { taskId: row.id }) ?? null,
-  )
   const statusKey = `${row.rowStatus?.kind ?? ""}:${row.rowStatus?.since ?? 0}`
   const changeKey = JSON.stringify(row.changes ?? null)
-
-  // biome-ignore lint/correctness/useExhaustiveDependencies: statusKey is a refetch trigger
-  useEffect(() => {
-    let live = true
-    requestRemembered<OutputReply>(model, "output.read", { taskId: row.id, limit: 8 }).then(
-      (res) => live && setReply(replyExcerpt(res)),
-      () => live && setReply(null),
-    )
-    return () => {
-      live = false
-    }
-  }, [model, row.id, statusKey])
-
-  // biome-ignore lint/correctness/useExhaustiveDependencies: changeKey and statusKey are refetch triggers
-  useEffect(() => {
-    let live = true
-    requestRemembered<DiffReply>(model, "diff.files", { taskId: row.id }).then(
-      (res) => live && setDiff(res),
-      () => {},
-    )
-    return () => {
-      live = false
-    }
-  }, [model, row.id, changeKey, statusKey])
-
-  return { reply, changes: diff ? attemptChanges(diff) : null, refresh: `${changeKey}|${statusKey}` }
+  const refresh = `${changeKey}|${statusKey}`
+  const output = useRemembered<OutputReply>(model, "output.read", { taskId: row.id, limit: 8 }, { cue: statusKey })
+  const diff = useRemembered<DiffReply>(model, "diff.files", { taskId: row.id }, { cue: refresh })
+  return {
+    reply: output.value ? replyExcerpt(output.value) : output.failed ? null : undefined,
+    replyStale: output.stale,
+    changes: diff.value ? attemptChanges(diff.value) : null,
+    changesStale: diff.stale,
+    refresh,
+  }
 }
 
 function Changes(props: {
   model: AppModel
   row: TaskRow
   changes: AttemptChanges | null
+  stale: boolean
   refresh: string
   onOpen: (path: string) => void
 }) {
   const { changes } = props
-  if (!changes) return <p className={PLACEHOLDER_LINE}>…</p>
-  if (changes.files.length === 0) return <p className="m-0 font-mono text-meta text-subtle">{t("compare.noChanges")}</p>
+  if (!changes) return <Pending rows={4} row="h-5" />
+  if (changes.files.length === 0)
+    return (
+      <p
+        className={`m-0 font-mono text-meta text-subtle ${staleClass(props.stale)}`}
+        aria-busy={props.stale || undefined}
+      >
+        {t("compare.noChanges")}
+      </p>
+    )
   return (
     <>
-      <p className={CMP_SUMMARY}>
+      <p className={`${CMP_SUMMARY} ${staleClass(props.stale)}`} aria-busy={props.stale || undefined}>
         <span>{t("compare.files", { count: changes.files.length })}</span>
         {changes.added > 0 && <Chip tone="added">+{changes.added}</Chip>}
         {changes.deleted > 0 && <Chip tone="removed">−{changes.deleted}</Chip>}
@@ -121,7 +109,7 @@ function Attempt(props: {
   icon: EngineIconData | undefined
 }) {
   const { model, row, round } = props
-  const { reply, changes, refresh } = useAttemptData(model, row)
+  const { reply, replyStale, changes, changesStale, refresh } = useAttemptData(model, row)
   const { look } = statusMark(row.rowStatus)
   const kept = row.kept === true
   const showDiff = (path: string) => {
@@ -139,8 +127,17 @@ function Attempt(props: {
       <span className={CMP_BRANCH} title={row.branch}>
         {row.branch}
       </span>
-      {reply ? <p className={CMP_REPLY}>{reply}</p> : <p className="m-0 text-muted">{t("compare.noReply")}</p>}
-      <Changes model={model} row={row} changes={changes} refresh={refresh} onOpen={showDiff} />
+      {reply === undefined ? (
+        <Pending rows={2} row="h-5" />
+      ) : (
+        <p
+          className={`${reply ? CMP_REPLY : "m-0 text-muted"} ${staleClass(replyStale)}`}
+          aria-busy={replyStale || undefined}
+        >
+          {reply || t("compare.noReply")}
+        </p>
+      )}
+      <Changes model={model} row={row} changes={changes} stale={changesStale} refresh={refresh} onOpen={showDiff} />
       <div className={CMP_ACTIONS}>
         {kept ? (
           <Button hit="tight" onClick={() => void unkeepAttempt(model, row)}>
@@ -162,23 +159,9 @@ function Attempt(props: {
   )
 }
 
-function useRoundPrompt(model: AppModel, taskId: string | undefined): string | null {
-  type Reply = { task?: { prompt?: string } }
-  const [prompt, setPrompt] = useState<string | null>(() =>
-    taskId ? (lastReply<Reply>(model, "task.get", { taskId })?.task?.prompt ?? null) : null,
-  )
-  useEffect(() => {
-    if (!taskId) return
-    let live = true
-    requestRemembered<Reply>(model, "task.get", { taskId }).then(
-      (res) => live && setPrompt(res.task?.prompt?.trim() || null),
-      () => {},
-    )
-    return () => {
-      live = false
-    }
-  }, [model, taskId])
-  return prompt
+function useRoundPrompt(model: AppModel, taskId: string | undefined) {
+  const read = useRemembered<{ task?: { prompt?: string } }>(model, "task.get", taskId ? { taskId } : null)
+  return { prompt: read.value?.task?.prompt?.trim() || null, stale: read.stale }
 }
 
 export function CompareView({ model }: { model: AppModel }) {
@@ -188,7 +171,7 @@ export function CompareView({ model }: { model: AppModel }) {
   const root = usePageFocus()
   const icons = useEngineIcons(model)
   const round = groupId && payload ? attemptsOf(payload.tasks, groupId) : []
-  const prompt = useRoundPrompt(model, round[0]?.id)
+  const { prompt, stale: promptStale } = useRoundPrompt(model, round[0]?.id)
   return (
     <div
       className={PAGE_SCROLL}
@@ -210,7 +193,7 @@ export function CompareView({ model }: { model: AppModel }) {
         )}
       </div>
       {prompt && (
-        <p className={CMP_PROMPT} title={prompt}>
+        <p className={`${CMP_PROMPT} ${staleClass(promptStale)}`} title={prompt} aria-busy={promptStale || undefined}>
           {prompt}
         </p>
       )}

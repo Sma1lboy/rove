@@ -17,6 +17,7 @@ import { useStore } from "./store.ts"
 import { type MenuItem, activeStream, toast } from "./ui.ts"
 import { Chevron } from "./ui/chevron.tsx"
 import { CHEVRON_CELL, GLYPH, ROW_TITLE, rowClass } from "./ui/row.ts"
+import { Pending, staleClass } from "./ui/stale.tsx"
 import { PLACEHOLDER_LINE } from "./ui/text.ts"
 import { TONE } from "./ui/tone.ts"
 
@@ -37,6 +38,7 @@ export function FilesView({ model, task, narrow = false }: { model: AppModel; ta
   const [states, setStates] = useState<ReadonlyMap<string, FileState>>(() =>
     treeStates(lastReply<{ files: DiffFileRow[] }>(model, "diff.files", { taskId: task.id })?.files ?? []),
   )
+  const [stale, setStale] = useState(() => lastReply(model, "files.list", { taskId: task.id }) !== undefined)
   const [root, setRoot] = useState<string | null>(null)
   const [truncated, setTruncated] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -60,6 +62,7 @@ export function FilesView({ model, task, narrow = false }: { model: AppModel; ta
       setTruncated(r.truncated === true)
       setRoot(r.root ?? null)
       setError(null)
+      setStale(false)
     }, failed)
     return () => {
       live = false
@@ -173,33 +176,38 @@ export function FilesView({ model, task, narrow = false }: { model: AppModel; ta
       <div className="min-h-0 flex-1 overflow-y-auto">
         {error && <p className="mono text-error">{error}</p>}
         {!error && loaded && rows.length === 0 && <p className={PLACEHOLDER_LINE}>{t("files.emptyAll")}</p>}
-        {rows.map((r, i) => (
-          <button
-            type="button"
-            key={r.path}
-            className={rowClass({ selected: i === at, size: narrow ? "file-narrow" : "file" })}
-            style={{ paddingLeft: 8 + r.depth * 14 }}
-            title={r.path}
-            onContextMenu={(e) => {
-              setCursor(i)
-              openMenu(e, menuFor(r))
-            }}
-            onClick={() => {
-              setCursor(i)
-              pane.current?.focus()
-              if (r.dir) toggle(r.path)
-              else open(r.path)
-            }}
-          >
-            <span className={CHEVRON_CELL}>{r.dir ? <Chevron right={!r.open} /> : null}</span>
-            <span className={`${ROW_TITLE} ${r.state ? TONE[STATE_TONE[r.state]] : ""}`}>{r.label}</span>
-            {r.state && (
-              <span className={`${GLYPH} ${TONE[STATE_TONE[r.state]]}`} title={t(`files.state.${r.state}`)}>
-                {r.dir ? "•" : STATE_LETTER[r.state]}
-              </span>
-            )}
-          </button>
-        ))}
+        {!loaded && !error && <Pending rows={8} row={narrow ? "h-9" : "h-6"} className="px-2" />}
+        {loaded && (
+          <div key={task.id} className={staleClass(stale)} aria-busy={stale || undefined}>
+            {rows.map((r, i) => (
+              <button
+                type="button"
+                key={r.path}
+                className={rowClass({ selected: i === at, size: narrow ? "file-narrow" : "file" })}
+                style={{ paddingLeft: 8 + r.depth * 14 }}
+                title={r.path}
+                onContextMenu={(e) => {
+                  setCursor(i)
+                  openMenu(e, menuFor(r))
+                }}
+                onClick={() => {
+                  setCursor(i)
+                  pane.current?.focus()
+                  if (r.dir) toggle(r.path)
+                  else open(r.path)
+                }}
+              >
+                <span className={CHEVRON_CELL}>{r.dir ? <Chevron right={!r.open} /> : null}</span>
+                <span className={`${ROW_TITLE} ${r.state ? TONE[STATE_TONE[r.state]] : ""}`}>{r.label}</span>
+                {r.state && (
+                  <span className={`${GLYPH} ${TONE[STATE_TONE[r.state]]}`} title={t(`files.state.${r.state}`)}>
+                    {r.dir ? "•" : STATE_LETTER[r.state]}
+                  </span>
+                )}
+              </button>
+            ))}
+          </div>
+        )}
         {!error && truncated && (
           <p className={PLACEHOLDER_LINE}>{t("files.truncated", { count: (files?.length ?? 0).toLocaleString() })}</p>
         )}

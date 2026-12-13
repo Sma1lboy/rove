@@ -17,7 +17,7 @@ The owner judges a UI change by clicking it, not by reading about it. A board of
 ## Steps
 
 1. Make the change in your worktree. Give every control a step has to click or ring a `data-*` attribute if it has none; text selectors break on the first copy edit.
-2. Check the mock data covers the screens you touch. An op with no entry in `packages/rove-web/src/demo/web-fixture.json` answers `{}`, and a component that maps over a missing array takes the whole page down. Add the entry. The fixture is shared by both copies and by the phone apps' "try a demo", so keep additions realistic. If a change only shows on data in a certain state (an engine that is not signed in, an empty list), put that state in the fixture.
+2. Check the mock data covers the screens you touch. An op with no entry in `packages/rove-web/src/demo/web-fixture.json` answers `{}`, and a component that maps over a missing array takes the whole page down. Add the entry. Everything under `src/demo/` is shared by both copies (`build.sh` leaves it out of the diff it reverses), and the fixture also feeds the phone apps' "try a demo", so keep additions realistic. If a change only shows on data in a certain state (an engine that is not signed in, an empty list), put that state in the fixture.
 3. Write `steps.js` in a scratch folder (`packages/rove-harness/.scratch/<name>/`). Copy `example.steps.js` from this skill. Each step:
    - `id`, `title`, `modes` (`"desktop"`, `"phone"` or both), `before`, `after`. The two sentences say what he sees, in his words: "点 Add mod 落到一页空话", not "ModsView renders the empty state".
    - `go({ d, after, mode, live, ping, wait })` runs once per visible copy. `d` is that copy's `document`, `after` says which copy. Click with `el.click()`, mark with `ping(d, el, "一句话")`, pause with `await wait(ms)` so he can follow, and `if (!live()) return` after each pause (he may have clicked another step).
@@ -35,6 +35,10 @@ The owner judges a UI change by clicking it, not by reading about it. A board of
    A step whose ring sits on the wrong element, or on nothing, is a broken selector in `steps.js`.
 6. Send him the link with one line per step. Say what was not checked: touch, the soft keyboard and sheet drag gestures cannot be tested this way.
 7. He answers per item. Revert the dropped ones in the same turn, rework the ones he criticised, and publish a new round with only what is still open. Open the PR when every remaining item is accepted.
+
+## Loading states
+
+`window.__roveDemo.load` in each copy controls how the mock answers: `set("live" | "slow" | "hold")` (at once, after 1.5 s, never; the few ops the shell needs always answer) and `forget()` (drop remembered replies and reload). The mode survives a reload, and once one is set the copy shows the same switch at the bottom of the page. A step that shows a loading look sets `hold`, reloads with `await fresh(d.defaultView.frameElement)`, walks to the screen, rings it, then sets `live` so he sees it land.
 
 ## Limits
 

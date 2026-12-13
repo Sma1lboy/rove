@@ -13,7 +13,7 @@ export interface ContextRead {
   readonly settled: boolean
 }
 
-const keptMeter = (at: string) => keptEntries<Kept>(KEPT_KEY).find((kept) => kept.at === at)?.meter ?? null
+export const keptMeter = (at: string) => keptEntries<Kept>(KEPT_KEY).find((kept) => kept.at === at)?.meter ?? null
 const detailed = (meter: ContextMeter | null) => (meter?.rows.filter((row) => row.share !== undefined).length ?? 0) > 1
 
 export function useContextPercent(model: AppModel, taskId: string, tabId: string | null, cue: unknown): number | null {

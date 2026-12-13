@@ -21,6 +21,7 @@ import {
   SETTINGS_VALUE,
   bentoCardClass,
 } from "./ui/settings.ts"
+import { Pending, staleClass } from "./ui/stale.tsx"
 import { Switch } from "./ui/switch.tsx"
 
 export interface E2bStatus {
@@ -37,16 +38,27 @@ export function E2bConnector({ model }: { model: AppModel }) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [confirming, setConfirming] = useState(false)
+  const [stale, setStale] = useState(() => lastReply(model, "e2b.status") !== undefined)
+  const [failed, setFailed] = useState(false)
   const open = useStore(model.client.conn).state === "open"
   useEffect(() => {
-    if (open) requestRemembered<E2bStatus>(model, "e2b.status").then(setStatus, () => {})
+    if (open)
+      requestRemembered<E2bStatus>(model, "e2b.status").then(
+        (next) => {
+          setStatus(next)
+          setStale(false)
+        },
+        () => setFailed(true),
+      )
   }, [model, open])
+  const look = status ? staleClass(stale) : ""
 
   const send = async (op: string, args: Record<string, unknown>) => {
     setBusy(true)
     setError(null)
     try {
       setStatus(await model.client.request<E2bStatus>(op, args))
+      setStale(false)
       setKey("")
       setConfirming(false)
       connectorsChanged.set(connectorsChanged.get() + 1)
@@ -64,7 +76,7 @@ export function E2bConnector({ model }: { model: AppModel }) {
   const toggle = status?.key && status.github !== null
   if (narrow) {
     return (
-      <>
+      <div className={look} aria-busy={(status && stale) || undefined}>
         <PhoneGroup>
           <PhoneConnectorHeader
             icon={<IconCloudComputing className="size-7 flex-none" stroke={1.5} aria-hidden="true" />}
@@ -72,6 +84,7 @@ export function E2bConnector({ model }: { model: AppModel }) {
             badge={status?.key ? c(`e2bFrom.${status.key}`) : undefined}
             note={c("e2bHint")}
           />
+          {!status && !failed && <Pending rows={2} className="px-3" />}
           {status && !status.key && (
             <>
               <div className="flex flex-col gap-2 px-3 py-2.5">
@@ -147,11 +160,11 @@ export function E2bConnector({ model }: { model: AppModel }) {
             onClose={() => setConfirming(false)}
           />
         )}
-      </>
+      </div>
     )
   }
   return (
-    <div className={bentoCardClass()}>
+    <div className={`${bentoCardClass()} ${look}`} aria-busy={(status && stale) || undefined}>
       <div className={CARD_HEAD}>
         <span className={CARD_HEAD_TITLE}>
           <IconCloudComputing className="size-7 flex-none" stroke={1.5} aria-hidden="true" />
@@ -177,6 +190,7 @@ export function E2bConnector({ model }: { model: AppModel }) {
             )}
           </span>
         )}
+        {!status && !failed && <Pending rows={1} row="h-8" className="w-56" />}
         {status && !status.key && (
           <span className="flex min-w-0 items-stretch gap-2.5">
             <input

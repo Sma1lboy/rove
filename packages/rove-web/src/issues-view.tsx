@@ -34,7 +34,7 @@ import {
   pgIssueClass,
 } from "./ui/page.ts"
 import { PhonePage } from "./ui/phone.tsx"
-import { staleClass } from "./ui/stale.tsx"
+import { Pending, staleClass } from "./ui/stale.tsx"
 
 const LIMIT = 30
 
@@ -64,7 +64,7 @@ function useErrorHint() {
 }
 
 function IssueList({ model }: { model: AppModel }) {
-  const { items: copy, common, nav } = useCopy()
+  const { items: copy, nav } = useCopy()
   const phone = useNarrow()
   const hint = useErrorHint()
   const c = model.client
@@ -111,7 +111,7 @@ function IssueList({ model }: { model: AppModel }) {
     refresh.current = false
     const key = listKey(repo, mine)
     const last = recall<{ items: WorkItem[] }>(c, "workitem.list", key)
-    if (last.value) setItems(last.value.items)
+    setItems(last.value?.items ?? null)
     setStale(last.kept)
     c.request<{ items: WorkItem[] }>("workitem.list", { ...key, ...(forced ? { refresh: true } : {}) })
       .then((res) => {
@@ -219,11 +219,16 @@ function IssueList({ model }: { model: AppModel }) {
           <p className="text-muted">{deviceHint(hint(error))}</p>
         </div>
       ) : items === null ? (
-        <p className="text-muted">{common.loading}</p>
+        <Pending rows={6} row="h-11" className="mt-2.5" />
       ) : rows.length === 0 ? (
         <p className="text-muted">{copy.empty}</p>
       ) : (
-        <div className={`${PG_LIST} ${staleClass(stale)}`} aria-busy={stale || undefined} ref={list}>
+        <div
+          key={`${repo} ${mine}`}
+          className={`${PG_LIST} ${staleClass(stale)}`}
+          aria-busy={stale || undefined}
+          ref={list}
+        >
           {rows.map((item, index) => {
             const linked = links[item.number]
             const updated = Date.parse(item.updatedAt)

@@ -29,7 +29,7 @@ import { isTouch } from "./key-hints.ts"
 import type { AppModel } from "./model.ts"
 import { useNoteComposer } from "./note-composer.tsx"
 import { openDiff } from "./panel-state.ts"
-import { type Loaded, bridgeError, diffCacheId, load } from "./preview-load.ts"
+import { type Loaded, bridgeError, diffCacheId, diffParams, load } from "./preview-load.ts"
 import { lastReply, remember, requestRemembered } from "./remembered.ts"
 import { requestErrorText } from "./request-error.ts"
 import { type Note, type NoteState, locate, noteState } from "./review-notes.ts"
@@ -38,6 +38,7 @@ import { ReviewTray } from "./review-tray.tsx"
 import { useStore } from "./store.ts"
 import { termFor } from "./term-control.ts"
 import { type Preview, activeStream, toast } from "./ui.ts"
+import { Pending, staleClass } from "./ui/stale.tsx"
 import { PLACEHOLDER_LINE } from "./ui/text.ts"
 
 const NO_ROWS: DiffRow[] = []
@@ -60,21 +61,16 @@ export function PreviewView({
   const [turnPick, setTurnPick] = useState<number | null>(null)
   const turn = view.scope === "turn" ? turnPick : null
   const [turnShown, setTurnShown] = useState<{ n: number; live: boolean } | null>(null)
-  const params = {
-    taskId: view.taskId,
-    path: view.path,
-    scope: view.scope,
-    ...(file ? { content: true } : {}),
-    ...(ws ? { ignoreWhitespace: true } : {}),
-    ...(custom ? { base: custom } : {}),
-    ...(turn !== null ? { turn } : {}),
-  }
+  const params = diffParams(view, { file, ws, base: custom, turn })
   const cacheId = diffCacheId(model, view.taskId)
   const cached = { ...params, taskId: cacheId }
   const [loaded, setLoaded] = useState<Loaded | null>(() => {
     const last = lastReply<unknown>(model, "diff.file", cached)
     return last === undefined ? null : load(last, view.path, foreign)
   })
+  const asked = JSON.stringify(params)
+  const [confirmed, setConfirmed] = useState<string | null>(null)
+  const stale = loaded !== null && confirmed !== asked
   const [notes, setNotes] = useState<readonly Note[]>(
     () => lastReply<{ notes: Note[] }>(model, "review.list", { taskId: view.taskId })?.notes ?? [],
   )
@@ -97,11 +93,13 @@ export function PreviewView({
     c.request<unknown>("diff.file", params).then(
       (data) => {
         if (!live) return
+        setConfirmed(asked)
         setLoaded(load(remember(c, "diff.file", cached, data), view.path, foreign))
         setTurnShown(data && typeof data === "object" && "turn" in data ? (data.turn as typeof turnShown) : null)
       },
       (err) => {
         if (!live) return
+        setConfirmed(asked)
         if (err instanceof BridgeRequestError && err.code === "NO_CHECKPOINT") {
           setLoaded({ kind: "text", text: t("review.turnNone") })
           return
@@ -421,65 +419,69 @@ export function PreviewView({
         className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto py-1.5 font-mono text-meta/normal"
         onMouseUp={selectDragged}
       >
-        {!loaded && <p className={PLACEHOLDER_LINE}>{t("preview.loading")}</p>}
-        {loaded?.kind === "text" && (
-          <p className={`${PLACEHOLDER_LINE} ${loaded.error ? "text-error" : ""}`}>{loaded.text}</p>
-        )}
-        {shown.slice(0, draw.count).map((i) => {
-          const row = rows[i] as DiffRow
-          const inCursor = i >= lo && i <= hi
-          if (row.kind === "file") {
-            const stat = stats.get(i)
-            const path = row.path
-            return (
-              <DiffFileRow
-                key={rowIds[i]}
-                index={i}
-                name={row.text}
-                path={path}
-                closed={path !== null && folded.has(path)}
-                viewed={path !== null && viewed.has(path)}
-                cursor={inCursor}
-                added={stat?.added ?? 0}
-                removed={stat?.removed ?? 0}
-                onToggleFold={stable.fileClick}
-                onToggleViewed={stable.viewedClick}
-              />
-            )
-          }
-          return (
-            <DiffLine
-              key={rowIds[i]}
-              index={i}
-              row={row}
-              cursor={inCursor}
-              noted={covered.has(i)}
-              actions={
-                picked &&
-                target &&
-                !composer.node &&
-                i === hi && (
-                  <DiffRowActions
-                    showRange={touch && anchor === null}
-                    ranged={anchor !== null}
-                    onComment={composer.add}
-                    onRange={() => setAnchor(cursor)}
-                    onAsk={askInChat}
+        {!loaded && <Pending rows={12} row="h-5" className="px-3" />}
+        {loaded && (
+          <div className={staleClass(stale)} aria-busy={stale || undefined}>
+            {loaded.kind === "text" && (
+              <p className={`${PLACEHOLDER_LINE} ${loaded.error ? "text-error" : ""}`}>{loaded.text}</p>
+            )}
+            {shown.slice(0, draw.count).map((i) => {
+              const row = rows[i] as DiffRow
+              const inCursor = i >= lo && i <= hi
+              if (row.kind === "file") {
+                const stat = stats.get(i)
+                const path = row.path
+                return (
+                  <DiffFileRow
+                    key={rowIds[i]}
+                    index={i}
+                    name={row.text}
+                    path={path}
+                    closed={path !== null && folded.has(path)}
+                    viewed={path !== null && viewed.has(path)}
+                    cursor={inCursor}
+                    added={stat?.added ?? 0}
+                    removed={stat?.removed ?? 0}
+                    onToggleFold={stable.fileClick}
+                    onToggleViewed={stable.viewedClick}
                   />
                 )
               }
-              notes={endingAt.get(i)}
-              changed={row.newNo !== null && changedLines?.has(row.newNo) === true}
-              syntax={syntax.get(i)}
-              partner={pairs.has(i) ? rows[pairs.get(i) as number]?.text : undefined}
-              query={search.hitSet.has(i) ? search.query : undefined}
-              composer={i === composer.row ? composer.node : undefined}
-              editId={i === composer.row ? composer.editId : undefined}
-              onClick={stable.rowClick}
-              onEditNote={stable.editNote}
-            />
-          )
-        })}
+              return (
+                <DiffLine
+                  key={rowIds[i]}
+                  index={i}
+                  row={row}
+                  cursor={inCursor}
+                  noted={covered.has(i)}
+                  actions={
+                    picked &&
+                    target &&
+                    !composer.node &&
+                    i === hi && (
+                      <DiffRowActions
+                        showRange={touch && anchor === null}
+                        ranged={anchor !== null}
+                        onComment={composer.add}
+                        onRange={() => setAnchor(cursor)}
+                        onAsk={askInChat}
+                      />
+                    )
+                  }
+                  notes={endingAt.get(i)}
+                  changed={row.newNo !== null && changedLines?.has(row.newNo) === true}
+                  syntax={syntax.get(i)}
+                  partner={pairs.has(i) ? rows[pairs.get(i) as number]?.text : undefined}
+                  query={search.hitSet.has(i) ? search.query : undefined}
+                  composer={i === composer.row ? composer.node : undefined}
+                  editId={i === composer.row ? composer.editId : undefined}
+                  onClick={stable.rowClick}
+                  onEditNote={stable.editNote}
+                />
+              )
+            })}
+          </div>
+        )}
         <div ref={draw.end} />
         {composer.row === -1 && composer.node}
       </div>

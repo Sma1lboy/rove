@@ -1,5 +1,5 @@
 import { routineEngineText } from "@sma1lboy/rove-core/automations/automation-engine-core.ts"
-import type { Automation } from "@sma1lboy/rove-core/automations/automation-run-core.ts"
+import type { Automation, AutomationRun } from "@sma1lboy/rove-core/automations/automation-run-core.ts"
 import {
   matchesRoutineFilter,
   routineTriggerSubtitle,
@@ -24,11 +24,10 @@ import {
   useTaskRepos,
 } from "./pages-kit.ts"
 import { PendingStarts } from "./pending-starts.tsx"
-import { lastReply, remember, requestRemembered, useRemembered } from "./remembered.ts"
+import { remember, useRemembered } from "./remembered.ts"
 import { RoutineComposer, routineCreateArgs } from "./routine-composer.tsx"
 import { RoutineDetail } from "./routine-detail.tsx"
 import { routineEngineEditor } from "./routine-engine-editor.tsx"
-import { useRoutineRuns } from "./routine-run-log.tsx"
 import { RoutineSheet } from "./routine-sheet.tsx"
 import { type RoutinesReply, routineNeedsYou, whenText } from "./routines-data.ts"
 import { RoutinesDesktopList } from "./routines-list.tsx"
@@ -40,7 +39,7 @@ import { PAGE, PAGE_TITLE, PG_ACTIONS, PG_LIST, PG_NOTICE, PG_TOP } from "./ui/p
 import { PhonePage } from "./ui/phone.tsx"
 import { RT_BODY, RT_DETAIL, RT_PAGE } from "./ui/routines.ts"
 import { Segmented } from "./ui/segmented.tsx"
-import { Stale, staleClass } from "./ui/stale.tsx"
+import { Pending, Stale, staleClass } from "./ui/stale.tsx"
 
 const POLL_MS = 5_000
 const NO_ROUTINES: RoutinesReply = { automations: [], keepsDaemonAlive: false }
@@ -48,7 +47,7 @@ const NO_ROUTINES: RoutinesReply = { automations: [], keepsDaemonAlive: false }
 type EngineName = { readonly id: string; readonly name: string }
 
 export function RoutinesView({ model }: { model: AppModel }) {
-  const { auto, common, nav } = useCopy()
+  const { auto, nav } = useCopy()
   const phone = useNarrow()
   const icons = useEngineIcons(model)
   const c = model.client
@@ -67,19 +66,9 @@ export function RoutinesView({ model }: { model: AppModel }) {
   const detail = useRef<HTMLDivElement>(null)
 
   const enginesVersion = useEnginesVersion()
-  const [engineNames, setEngineNames] = useState<readonly EngineName[]>(
-    () => lastReply<{ engines: EngineName[] }>(c, "engines.list", { all: true })?.engines ?? [],
-  )
-  // biome-ignore lint/correctness/useExhaustiveDependencies: enginesVersion only signals a refetch
-  useEffect(
-    () =>
-      c.onOpen(() => {
-        requestRemembered<{ engines: EngineName[] }>(c, "engines.list", { all: true })
-          .then((res) => setEngineNames(res.engines))
-          .catch(() => {})
-      }),
-    [c, enginesVersion],
-  )
+  const engineNames =
+    useRemembered<{ engines: EngineName[] }>(c, "engines.list", { all: true }, { cue: enginesVersion }).value
+      ?.engines ?? []
 
   const listed = reply?.automations ?? []
   const visible = listed.filter((routine) => matchesRoutineFilter(routine, modeFilter))
@@ -112,8 +101,15 @@ export function RoutinesView({ model }: { model: AppModel }) {
     routineFocus.set(null)
   }, [wanted, reply, phone])
 
-  const selectedRuns = useRoutineRuns(c, selected ? [selected.id] : [], tick)
-  const history = selected ? selectedRuns[selected.id] : []
+  const selectedRuns = useRemembered<{ runs: AutomationRun[] }>(
+    c,
+    "routine.runs",
+    selected ? { id: selected.id } : null,
+    {
+      cue: tick,
+    },
+  )
+  const history = selected ? (selectedRuns.value?.runs ?? (selectedRuns.failed ? null : undefined)) : []
   const runs = history ?? []
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: the id is the trigger
@@ -346,7 +342,9 @@ export function RoutinesView({ model }: { model: AppModel }) {
   const detailProps = selected && {
     routine: selected,
     runs: runs,
-    historyNotice: history === undefined ? common.loading : history === null ? t("runLog.failed") : undefined,
+    historyNotice: history === null ? t("runLog.failed") : undefined,
+    runsPending: history === undefined,
+    runsStale: selectedRuns.stale,
     busy: busy === selected.id,
     project: repoName(selected.repo),
     engine: engineOf(selected)?.full ?? null,
@@ -383,7 +381,7 @@ export function RoutinesView({ model }: { model: AppModel }) {
       <PendingStarts client={c} tick={tick} reload={reload} />
 
       {reply === null ? (
-        <p className="text-muted">{common.loading}</p>
+        <Pending rows={6} row="h-11" />
       ) : listed.length === 0 ? (
         <div className={PG_LIST}>
           <p className="text-muted">{auto.empty}</p>

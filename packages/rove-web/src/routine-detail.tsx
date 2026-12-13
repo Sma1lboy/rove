@@ -20,6 +20,8 @@ export function RoutineDetail(props: {
   routine: Automation
   runs: readonly AutomationRun[]
   historyNotice?: string
+  runsPending?: boolean
+  runsStale?: boolean
   busy: boolean
   project: string
   engine: string | null
@@ -146,8 +148,24 @@ export function RoutineDetail(props: {
         </>
       )}
 
-      <RunLog runs={props.runs} notice={props.historyNotice} now={props.now} when={when} openRun={props.openRun} />
-      <RoutineRuns runs={props.runs} notice={props.historyNotice} when={when} />
+      <RunLog
+        runs={props.runs}
+        notice={props.historyNotice}
+        pending={props.runsPending}
+        stale={props.runsStale}
+        of={routine.id}
+        now={props.now}
+        when={when}
+        openRun={props.openRun}
+      />
+      <RoutineRuns
+        runs={props.runs}
+        notice={props.historyNotice}
+        pending={props.runsPending}
+        stale={props.runsStale}
+        of={routine.id}
+        when={when}
+      />
     </>
   )
 }

@@ -19,6 +19,7 @@ import { BrowserLogo } from "./ui/browser-logo.tsx"
 import { Button } from "./ui/button.tsx"
 import { DIALOG_BODY } from "./ui/overlay.ts"
 import { SETTINGS_STATUS } from "./ui/settings.ts"
+import { Pending } from "./ui/stale.tsx"
 import { ACTIONS } from "./ui/text.ts"
 
 interface CookieSummaryState {
@@ -157,24 +158,28 @@ export function BrowserSettingsSection() {
   }
 
   const savedValue =
-    summary === null
-      ? t("preview.loading")
-      : summary.count > 0
-        ? t("browserImport.savedCount", { count: summary.count, domains: summary.totalDomains })
-        : t("browserImport.savedNone")
+    summary === null ? (
+      <Pending rows={1} row="h-5" className="w-48" />
+    ) : summary.count > 0 ? (
+      t("browserImport.savedCount", { count: summary.count, domains: summary.totalDomains })
+    ) : (
+      t("browserImport.savedNone")
+    )
   const savedSample =
     summary && summary.domains.length > 0
       ? formatCookieDomainsPreview(summary.domains, summary.totalDomains)
       : undefined
 
   const detectedHint =
-    loading && sources === null
-      ? t("browserImport.detecting")
-      : loadError
-        ? t("settings.loadFailed", { error: loadError })
-        : !sources || sources.length === 0
-          ? t("browserImport.noBrowsers")
-          : t("browserImport.detectedSummary", { count: sources.length })
+    loading && sources === null ? (
+      <Pending rows={1} row="h-5" className="w-48" />
+    ) : loadError ? (
+      t("settings.loadFailed", { error: loadError })
+    ) : !sources || sources.length === 0 ? (
+      t("browserImport.noBrowsers")
+    ) : (
+      t("browserImport.detectedSummary", { count: sources.length })
+    )
 
   const detectedLogos =
     sources && sources.length > 0 ? (

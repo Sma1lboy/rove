@@ -19,6 +19,7 @@ import { ICON } from "./ui/composer.ts"
 import { FIRST_RUN, FIRST_RUN_COLUMN } from "./ui/first-run.ts"
 import { Mark } from "./ui/glyph.tsx"
 import { MACHINE_LIST } from "./ui/settings.ts"
+import { Pending, staleClass } from "./ui/stale.tsx"
 
 interface EngineChip {
   readonly id: string
@@ -86,6 +87,8 @@ function checksFor(env: WelcomeEnv, model: AppModel): Check[] {
 export function WelcomePane({ model }: { model: AppModel }) {
   useLocale()
   const [env, setEnv] = useState<WelcomeEnv | null>(() => lastReply<WelcomeEnv>(model, "welcome.env") ?? null)
+  const [stale, setStale] = useState(env !== null)
+  const [failed, setFailed] = useState(false)
   const dialogOpen = useStore(dialog) !== null
   const onPage = useStore(page) !== null
   const connectors = useConnectors(model, `${dialogOpen} ${onPage}`)
@@ -95,8 +98,12 @@ export function WelcomePane({ model }: { model: AppModel }) {
     let live = true
     const read = () =>
       requestRemembered<WelcomeEnv>(model, "welcome.env")
-        .then((res) => live && setEnv(res))
-        .catch(() => {})
+        .then((res) => {
+          if (!live) return
+          setEnv(res)
+          setStale(false)
+        })
+        .catch(() => live && setFailed(true))
     read()
     window.addEventListener("focus", read)
     return () => {
@@ -126,8 +133,13 @@ export function WelcomePane({ model }: { model: AppModel }) {
             {t("firstRun.start")}
           </button>
         </div>
+        {env === null && !failed && <Pending rows={4} row="h-9" className="w-full" />}
         {env !== null && (
-          <div className="flex w-full flex-col gap-4 font-sans text-meta" data-field="first-run-checks">
+          <div
+            className={`flex w-full flex-col gap-4 font-sans text-meta ${staleClass(stale)}`}
+            aria-busy={stale || undefined}
+            data-field="first-run-checks"
+          >
             <ul className={`${MACHINE_LIST} text-left`}>
               {checks.map((check) => (
                 <li
