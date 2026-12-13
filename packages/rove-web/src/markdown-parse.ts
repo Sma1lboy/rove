@@ -13,7 +13,11 @@ export type Block =
       readonly t: "list"
       readonly ordered: boolean
       readonly start?: number
-      readonly items: readonly { readonly depth: number; readonly c: readonly Inline[] }[]
+      readonly items: readonly {
+        readonly depth: number
+        readonly done?: boolean
+        readonly c: readonly Inline[]
+      }[]
     }
   | { readonly t: "quote"; readonly c: readonly Inline[] }
   | { readonly t: "table"; readonly rows: readonly (readonly (readonly Inline[])[])[] }
@@ -87,6 +91,7 @@ export function parseInline(text: string): Inline[] {
 const FENCE = /^\s*(```+|~~~+)\s*([\w+#.-]*)\s*$/
 const HEADING = /^(#{1,6})\s+(.*?)\s*#*\s*$/
 const BULLET = /^(\s*)([-*+])\s+(.*)$/
+const TASK = /^\[([ xX])\](?:\s+|$)/
 const NUMBERED = /^(\s*)(\d+)[.)]\s+(.*)$/
 const RULE = /^\s*([-*_])(\s*\1){2,}\s*$/
 const TABLE_ROW = /^\s*\|.*\|\s*$/
@@ -163,14 +168,17 @@ export function parseMarkdown(source: string): Block[] {
     if (bullet || numbered) {
       endPara()
       const ordered = !bullet
-      const items: { depth: number; c: Inline[] }[] = []
+      const items: { depth: number; done?: boolean; c: Inline[] }[] = []
       for (; i < lines.length; i++) {
         const item = ordered ? NUMBERED.exec(lines[i] as string) : BULLET.exec(lines[i] as string)
         if (!item) break
         const indent = (item[1] as string).length
+        const body = item[3] as string
+        const task = TASK.exec(body)
         items.push({
           depth: Math.min(3, Math.floor(indent / 2)),
-          c: parseInline(item[3] as string),
+          ...(task && { done: task[1] !== " " }),
+          c: parseInline(task ? body.slice(task[0].length) : body),
         })
       }
       i--

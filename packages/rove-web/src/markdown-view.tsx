@@ -3,6 +3,7 @@ import { Children, Fragment, type ReactNode, createContext, useContext, useMemo 
 import { CardView } from "./cards/card-view.tsx"
 import { type Block, type Inline, parseMarkdown } from "./markdown-parse.ts"
 import { SEARCH_MARK } from "./ui/search.ts"
+import { TaskBox } from "./ui/task-box.tsx"
 import * as s from "./ui/transcript.ts"
 
 export function markText(text: string, needle: string): ReactNode {
@@ -137,7 +138,11 @@ function BlockView({ block, needle, cards }: { block: Block; needle: string; car
       return (
         <Tag start={block.start} className={`${s.MD_LIST} ${block.ordered ? "list-decimal" : "list-disc"}`}>
           {each(block.items, (item) => (
-            <li style={{ marginLeft: `${item.depth * 1.25}rem` }}>
+            <li
+              className={item.done === undefined ? undefined : "list-none"}
+              style={{ marginLeft: `${item.depth * 1.25}rem` }}
+            >
+              {item.done !== undefined && <TaskBox done={item.done} />}
               <InlineView nodes={item.c} needle={needle} />
             </li>
           ))}
