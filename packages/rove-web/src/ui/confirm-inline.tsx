@@ -1,6 +1,7 @@
 import type { ReactNode } from "react"
 import { t } from "../i18n/index.ts"
 import { Button } from "./button.tsx"
+import { Arrive } from "./motion.tsx"
 import { CONFIRM_INLINE, SETTINGS_ACTIONS } from "./settings.ts"
 
 export function ConfirmInline(props: {
@@ -13,15 +14,17 @@ export function ConfirmInline(props: {
   onConfirm: () => void
 }) {
   return (
-    <div className={CONFIRM_INLINE}>
-      {props.title && <strong>{props.title}</strong>}
-      <p>{props.body}</p>
-      <div className={SETTINGS_ACTIONS}>
-        <Button onClick={props.onCancel}>{t("dialog.cancel")}</Button>
-        <Button variant={props.variant ?? "danger"} disabled={props.busy} onClick={props.onConfirm}>
-          {props.action}
-        </Button>
+    <Arrive fresh plain leave={() => true}>
+      <div className={CONFIRM_INLINE}>
+        {props.title && <strong>{props.title}</strong>}
+        <p>{props.body}</p>
+        <div className={SETTINGS_ACTIONS}>
+          <Button onClick={props.onCancel}>{t("dialog.cancel")}</Button>
+          <Button variant={props.variant ?? "danger"} disabled={props.busy} onClick={props.onConfirm}>
+            {props.action}
+          </Button>
+        </div>
       </div>
-    </div>
+    </Arrive>
   )
 }

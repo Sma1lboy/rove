@@ -38,11 +38,13 @@ export const ARRIVE_OUT = "grid animate-row-out motion-reduce:hidden"
 export function Arrive({
   fresh,
   leave,
+  plain = false,
   ref,
   children,
 }: {
   fresh: boolean
   leave?: () => boolean
+  plain?: boolean
   ref?: Ref<HTMLDivElement>
   children: ReactNode
 }) {
@@ -51,10 +53,13 @@ export function Arrive({
   leaveRef.current = leave
   useLayoutEffect(() => {
     const el = own.current
+    const gap = (plain && el?.parentElement && Number.parseFloat(getComputedStyle(el.parentElement).rowGap)) || 0
+    el?.style.setProperty("--fold-gap", `${gap}px`)
     return () => {
       if (!el?.parentNode || reducedMotion() || !leaveRef.current?.()) return
       const ghost = document.createElement("div")
-      ghost.className = ARRIVE_OUT
+      ghost.className = plain ? "grid animate-fold-out motion-reduce:hidden" : ARRIVE_OUT
+      ghost.style.setProperty("--fold-gap", `${gap}px`)
       ghost.inert = true
       ghost.setAttribute("aria-hidden", "true")
       const inner = ghost.appendChild(document.createElement("div"))
@@ -63,7 +68,7 @@ export function Arrive({
       el.parentNode.insertBefore(ghost, el)
       window.setTimeout(() => ghost.remove(), ARRIVE_OUT_MS + 60)
     }
-  }, [])
+  }, [plain])
   return (
     <div
       ref={(node) => {
@@ -71,10 +76,14 @@ export function Arrive({
         if (typeof ref === "function") ref(node)
         else if (ref) ref.current = node
       }}
-      className={fresh ? "grid animate-row-in motion-reduce:animate-none" : "contents"}
+      className={fresh ? `grid ${plain ? "animate-fold-in" : "animate-row-in"} motion-reduce:animate-none` : "contents"}
     >
       <div
-        className={fresh ? "min-h-0 overflow-hidden rounded-sm animate-row-new motion-reduce:animate-none" : "contents"}
+        className={
+          fresh
+            ? `min-h-0 overflow-hidden ${plain ? "" : "rounded-sm animate-row-new motion-reduce:animate-none"}`
+            : "contents"
+        }
       >
         {children}
       </div>

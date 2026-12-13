@@ -33,6 +33,7 @@ The pieces in `packages/rove-web/src/ui` carry their motion. Build with them and
 | Two or three choices, one picked | `Segmented`: the thumb slides |
 | On / off | `Switch` |
 | Rows open and close | `Fold` in `ui/motion.tsx`, with `Chevron` for the arrow. Not `{open && <X />}`, which has no way out |
+| A box opens in place under the control that was pressed, and is unmounted when closed | `Arrive plain` in `ui/motion.tsx`: it grows on mount and leaves a copy that shrinks back, taking the parent's row gap with it. `ConfirmInline` carries it. `Fold` would keep a gap in a flex column while closed |
 | Text or an icon is replaced by another | `Swap` in `ui/motion.tsx` |
 | A value changes | `usageBar`: the fill travels |
 | Menu, popover, sheet, dialog | `--animate-pop-in` / `--animate-pop-out`, `--animate-sheet-in` / `--animate-sheet-out`, `--animate-rise-in` / `--animate-sink-out` in `tailwind.css`; `leave.ts` plays the exit on a copy after React has removed the node |
