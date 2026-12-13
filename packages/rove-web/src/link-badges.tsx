@@ -65,6 +65,7 @@ export function useLinkBadges(o: {
   area: RefObject<HTMLTextAreaElement | null>
   field: ReturnType<typeof usePromptField>
   onFilePaste?: (e: ClipboardEvent<HTMLTextAreaElement>) => void
+  layer?: string
 }) {
   const [links, setLinksState] = useState(loadLinks)
   const latest = useRef({ value: o.value, links })
@@ -192,7 +193,7 @@ export function useLinkBadges(o: {
 
   return {
     layer: (
-      <div ref={layer} aria-hidden className={L.LAYER}>
+      <div ref={layer} aria-hidden className={o.layer ? `${L.LAYER} ${o.layer}` : L.LAYER}>
         {parts}
       </div>
     ),

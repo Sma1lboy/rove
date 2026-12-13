@@ -26,7 +26,10 @@ const CHIPS = "basis-full px-1.5 pt-1.5 pb-1"
 const row = (faint: boolean): string =>
   `relative flex min-w-0 flex-1 flex-wrap items-end gap-0.5 rounded-[14px] p-0.5 ${glassSurface(faint ? "faint" : "neutral")} focus-within:border-line-active transition-colors duration-150 has-[[data-recording]]:border-accent has-[[data-recording=on]]:bg-accent-soft has-[[data-recording=on]]:text-accent has-[[data-recording]]:*:text-inherit`
 const FIELD_BOX = "flex min-h-11 min-w-0 flex-1 items-end has-[textarea:disabled]:opacity-60"
-const FIELD = `${GROW} min-w-0 flex-1 resize-none bg-transparent py-[11px] pr-2 pl-1 font-sans text-display leading-[22px] text-ink outline-none [border:0] placeholder:text-muted has-[+button]:pr-0`
+const FIELD_PAD = "py-[11px] pr-2 pl-1"
+const FIELD_TEXT = "relative flex min-w-0 flex-1 font-sans text-display leading-[22px] [&:has(+button)>*]:pr-0"
+const FIELD = `${GROW} ${FIELD_PAD} w-full resize-none bg-transparent text-transparent caret-ink outline-none [border:0] placeholder:text-muted`
+export const COMPOSER_LAYER = FIELD_PAD
 const PRESS_WIDE =
   "transition-[scale,background-color,color] duration-150 active:scale-[0.98] motion-reduce:transition-none motion-reduce:active:scale-none"
 export function DropHint({ label }: { label: string }) {
@@ -262,7 +265,9 @@ export function TermComposerBar(props: {
   dictate?: ReactNode
   voice?: ReactNode
   onChange: (e: ChangeEvent<HTMLTextAreaElement>) => void
-  onPaste: (e: ClipboardEvent) => void
+  onPaste: (e: ClipboardEvent<HTMLTextAreaElement>) => void
+  onScroll?: (e: { currentTarget: HTMLTextAreaElement }) => void
+  layer?: ReactNode
   onBlur?: (e: FocusEvent<HTMLTextAreaElement>) => void
   onFormFocus?: () => void
   onFormBlur?: (e: FocusEvent<HTMLFormElement>) => void
@@ -306,21 +311,25 @@ export function TermComposerBar(props: {
         {props.voice && !props.bar && <span className="size-11 shrink-0" aria-hidden="true" />}
         {!props.voice && (
           <div className={props.bar ? `${FIELD_BOX} basis-full px-2` : FIELD_BOX} data-tp-part="composer-field">
-            <textarea
-              ref={grow}
-              className={FIELD}
-              data-tp-part="composer-input"
-              rows={1}
-              value={props.value}
-              placeholder={props.placeholder}
-              readOnly={props.busy}
-              enterKeyHint="send"
-              onChange={props.onChange}
-              onSelect={props.onSelect}
-              onKeyDown={props.onKeyDown}
-              onPaste={props.onPaste}
-              onBlur={props.onBlur}
-            />
+            <div className={FIELD_TEXT}>
+              {props.layer}
+              <textarea
+                ref={grow}
+                className={FIELD}
+                data-tp-part="composer-input"
+                rows={1}
+                value={props.value}
+                placeholder={props.placeholder}
+                readOnly={props.busy}
+                enterKeyHint="send"
+                onChange={props.onChange}
+                onSelect={props.onSelect}
+                onKeyDown={props.onKeyDown}
+                onPaste={props.onPaste}
+                onBlur={props.onBlur}
+                onScroll={props.onScroll}
+              />
+            </div>
             {props.dictate}
           </div>
         )}

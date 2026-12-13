@@ -8,6 +8,7 @@ import { headlessLive, liveKey } from "./headless-live.ts"
 import { t } from "./i18n/index.ts"
 import { composing } from "./ime.ts"
 import { isTouch } from "./key-hints.ts"
+import { useLinkBadges } from "./link-badges.tsx"
 import type { AppModel } from "./model.ts"
 import { OutboxWaiting, type SendReply, deliver, sendError } from "./outbox.tsx"
 import { usePromptField } from "./prompt-field.ts"
@@ -19,6 +20,7 @@ import { Button } from "./ui/button.tsx"
 import { GATE_STACK, SendOrStop, chatMic, chatTool } from "./ui/chat-composer.tsx"
 import { GROW_MS } from "./ui/grow.ts"
 import {
+  COMPOSER_LAYER,
   ClipGlyph,
   HoldFace,
   MicFace,
@@ -115,6 +117,16 @@ export function TermComposer({
     [key],
   )
   const picker = useChatPicker({ model, task, on: chat, text, setText: (next) => setDraft(key, next), field })
+  const fileDrop = useFileDrop(attach)
+  const badges = useLinkBadges({
+    model,
+    value: text,
+    onChange: (next) => setDraft(key, next),
+    area: field,
+    field: prompt,
+    onFilePaste: fileDrop.onPaste,
+    layer: COMPOSER_LAYER,
+  })
   const insertDictated = (spoken: string, focus = true): void => {
     const el = field.current
     const res = insertDraft(key, spoken, el?.selectionStart ?? undefined, el?.selectionEnd ?? undefined)
@@ -137,7 +149,7 @@ export function TermComposer({
     submitting.current = true
     setBusy(true)
     try {
-      const prompt = withRefs(draft.trim(), await ready()).trim()
+      const prompt = withRefs(badges.expand(draft).trim(), await ready()).trim()
       if (!prompt) return false
       const tab = terminal && model.tabs.get()[taskId]?.find((row) => row.id === tabId)
       const direct =
@@ -181,7 +193,6 @@ export function TermComposer({
       }
     }
   }
-  const fileDrop = useFileDrop(attach)
   if (!local || !task) return null
   const stop = async () => {
     setStopping(true)
@@ -329,15 +340,20 @@ export function TermComposer({
         prompt.onChange(e)
         picker.track(e.currentTarget)
       }}
-      onSelect={(e) => picker.track(e.currentTarget)}
+      onSelect={(e) => {
+        badges.field.onSelect(e)
+        picker.track(e.currentTarget)
+      }}
+      onScroll={badges.field.onScroll}
+      layer={badges.layer}
       onKeyDown={(e) => {
         if (picker.onKeyDown(e)) return
         if (chat && e.key === "Enter" && (e.metaKey || e.ctrlKey) && !composing(e)) {
           e.preventDefault()
           void send(text, true)
-        } else prompt.onKeyDown(e)
+        } else badges.field.onKeyDown(e)
       }}
-      onPaste={fileDrop.onPaste}
+      onPaste={badges.field.onPaste}
       drop={fileDrop.drop}
       dropHint={fileDrop.over ? t("layout.composerDrop") : undefined}
       onBlur={(e) => {
