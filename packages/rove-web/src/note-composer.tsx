@@ -6,6 +6,7 @@ import { bridgeError } from "./preview-load.ts"
 import { type Note, locate, noteLabel, quoteRows } from "./review-notes.ts"
 import { Button } from "./ui/button.tsx"
 import { OLD_GUTTER, diffRowClass } from "./ui/diff-row.ts"
+import { ErrorLine } from "./ui/error-line.tsx"
 import { TEXTAREA } from "./ui/form.ts"
 import { Mark } from "./ui/glyph.tsx"
 import { useGrow } from "./ui/grow.ts"
@@ -140,7 +141,7 @@ export function NoteComposer(props: {
             }
           }}
         />
-        {error && <p className="m-0 text-error">{error}</p>}
+        <ErrorLine className="m-0">{error}</ErrorLine>
         <div className="flex items-center gap-3">
           <Button hit="tight" disabled={busy || !body} onClick={() => void submit()}>
             {t(editing ? "review.noteSave" : "review.noteAdd")}

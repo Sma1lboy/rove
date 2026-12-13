@@ -10,6 +10,7 @@ import { t, useLocale } from "./i18n/index.ts"
 import { BrowserLogo } from "./ui/browser-logo.tsx"
 import { BROWSER_PICK_LIST } from "./ui/browser-picker-row.tsx"
 import { Button } from "./ui/button.tsx"
+import { ErrorLine } from "./ui/error-line.tsx"
 import { DIALOG_BODY } from "./ui/overlay.ts"
 import { ACTIONS, HINT } from "./ui/text.ts"
 
@@ -46,7 +47,7 @@ export function BrowserImportFdaStep({
           <IconShieldLock className="mt-0.5 size-5 flex-none text-accent" aria-hidden="true" />
           <p className="text-body text-ink">{t("browserImport.fdaBody")}</p>
         </div>
-        {stillDenied && <p className="text-meta text-error">{t("browserImport.fdaStillDenied")}</p>}
+        {stillDenied && <ErrorLine className="text-meta">{t("browserImport.fdaStillDenied")}</ErrorLine>}
         <div className={ACTIONS}>
           <Button variant="link" onClick={onBack} disabled={checking}>
             {t("dialog.cancel")}

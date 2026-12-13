@@ -10,6 +10,7 @@ import { dialog, page, toast } from "./ui.ts"
 import { Button } from "./ui/button.tsx"
 import { ConfirmInline } from "./ui/confirm-inline.tsx"
 import { ConnectorHead } from "./ui/connector-head.tsx"
+import { ErrorLine } from "./ui/error-line.tsx"
 import { Fact } from "./ui/fact.tsx"
 import { FIELD, FIELD_LABEL } from "./ui/form.ts"
 import { DIALOG_BODY } from "./ui/overlay.ts"
@@ -238,7 +239,7 @@ function NewTokenDialog({ model }: { model: AppModel }) {
             />
           </div>
         </div>
-        {error && <p className="m-0 text-error">{error}</p>}
+        <ErrorLine className="m-0">{error}</ErrorLine>
         <div className={ACTIONS}>
           <Button onClick={close}>{t("dialog.cancel")}</Button>
           <Button type="submit" variant="filled" disabled={busy || !name.trim()}>

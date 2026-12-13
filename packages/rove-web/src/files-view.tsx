@@ -16,6 +16,7 @@ import { copy } from "./row-actions.tsx"
 import { useStore } from "./store.ts"
 import { type MenuItem, activeStream, toast } from "./ui.ts"
 import { Chevron } from "./ui/chevron.tsx"
+import { ErrorLine } from "./ui/error-line.tsx"
 import { CHEVRON_CELL, GLYPH, ROW_TITLE, rowClass } from "./ui/row.ts"
 import { Pending, staleClass } from "./ui/stale.tsx"
 import { PLACEHOLDER_LINE } from "./ui/text.ts"
@@ -178,7 +179,7 @@ export function FilesView({ model, task, narrow = false }: { model: AppModel; ta
       <PortsStrip model={model} task={task} />
       <BackgroundSection model={model} task={task} />
       <div className="min-h-0 flex-1 overflow-y-auto">
-        {error && <p className="mono text-error">{error}</p>}
+        <ErrorLine className="mono">{error}</ErrorLine>
         {!error && loaded && rows.length === 0 && <p className={PLACEHOLDER_LINE}>{t("files.emptyAll")}</p>}
         {!loaded && !error && <Pending rows={8} row={narrow ? "h-9" : "h-6"} className="px-2" />}
         {loaded && (

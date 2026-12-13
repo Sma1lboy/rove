@@ -2,6 +2,7 @@ import { type ReactNode, useEffect, useRef, useState } from "react"
 import { t, useLocale } from "./i18n/index.ts"
 import { closeDialog } from "./ui.ts"
 import { buttonClass } from "./ui/button.tsx"
+import { ErrorLine } from "./ui/error-line.tsx"
 import { CHOICES, TEXTAREA } from "./ui/form.ts"
 import { Mark } from "./ui/glyph.tsx"
 import { useGrow } from "./ui/grow.ts"
@@ -112,7 +113,7 @@ export function TextDialog(props: {
             onFocus={(e) => e.currentTarget.select()}
           />
         )}
-        {error && <p className="text-error">{error}</p>}
+        <ErrorLine>{error}</ErrorLine>
         <DialogActions busy={busy} submitLabel={props.submitLabel} />
       </form>
     </DialogShell>
@@ -160,7 +161,7 @@ export function ConfirmDialog(props: {
         <p className="whitespace-pre-line text-muted">
           {escalated && props.escalate?.body ? props.escalate.body(refusal) : props.body}
         </p>
-        {error && !(escalated && props.escalate?.body) && <p className="text-error">{error}</p>}
+        {error && !(escalated && props.escalate?.body) && <ErrorLine>{error}</ErrorLine>}
         <div className={ACTIONS}>
           <button type="button" className={LINK} onClick={closeDialog}>
             {t("dialog.cancel")}
@@ -236,7 +237,7 @@ export function ChoiceDialog(props: {
             </li>
           ))}
         </ul>
-        {error && <p className="text-error">{error}</p>}
+        <ErrorLine>{error}</ErrorLine>
       </div>
     </DialogShell>
   )

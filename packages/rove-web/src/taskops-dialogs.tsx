@@ -5,6 +5,7 @@ import type { AppModel } from "./model.ts"
 import { tc } from "./tui-copy.ts"
 import { closeDialog } from "./ui.ts"
 import { buttonClass } from "./ui/button.tsx"
+import { ErrorLine } from "./ui/error-line.tsx"
 import { CHOICES } from "./ui/form.ts"
 import { DIALOG_BODY } from "./ui/overlay.ts"
 import { Pending, staleClass } from "./ui/stale.tsx"
@@ -77,7 +78,7 @@ export function FieldNotesDialog({ model, repo }: { model: AppModel; repo: strin
       <div className={DIALOG_BODY} onKeyDown={onKeyDown}>
         <p className="font-mono text-meta break-all text-muted">{repo}</p>
         {state.kind === "loading" && <Pending rows={3} row="h-12" />}
-        {state.kind === "error" && <p className="text-error">{state.message}</p>}
+        {state.kind === "error" && <ErrorLine>{state.message}</ErrorLine>}
         {state.kind === "ready" && notes.length === 0 && (
           <p className="text-muted">{tc("tasks", "fieldNotes.empty")}</p>
         )}
@@ -108,7 +109,7 @@ export function FieldNotesDialog({ model, repo }: { model: AppModel; repo: strin
               <strong>{tc("tasks", "fieldNotes.confirmDelete.title")}</strong>
             </p>
             <p className="text-muted">{tc("tasks", "fieldNotes.confirmDelete.body", { text: confirming.text })}</p>
-            {deleteError && <p className="text-error">{deleteError}</p>}
+            <ErrorLine>{deleteError}</ErrorLine>
             <div className={ACTIONS}>
               <button type="button" className={LINK} onClick={() => setConfirming(null)}>
                 {t("dialog.cancel")}

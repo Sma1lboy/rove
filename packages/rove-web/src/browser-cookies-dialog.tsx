@@ -11,6 +11,7 @@ import { DialogShell } from "./dialogs.tsx"
 import { t, useLocale } from "./i18n/index.ts"
 import { closeDialog, dialog, toast } from "./ui.ts"
 import { Button } from "./ui/button.tsx"
+import { ErrorLine } from "./ui/error-line.tsx"
 import { FIELD, FIELD_LABEL } from "./ui/form.ts"
 import { DIALOG_BODY } from "./ui/overlay.ts"
 import { Select } from "./ui/select.tsx"
@@ -129,7 +130,7 @@ function ChromeCookiesDialog({
           />
         </label>
         <p className={HINT}>{t("browser.cookieImportHint")}</p>
-        {error && <p className="text-error">{error}</p>}
+        <ErrorLine>{error}</ErrorLine>
         <div className={ACTIONS}>
           <Button variant="link" onClick={closeDialog} disabled={busy}>
             {t("dialog.cancel")}
