@@ -2,10 +2,9 @@ import { useState } from "react"
 import { Chevron } from "./chevron"
 import { Menu } from "./menu"
 import type { MenuState } from "./menu-items"
+import { isPhoneWide } from "./phone-wide"
 import { FORM_HEIGHT } from "./recipes"
 import { PickSheet } from "./sheet"
-
-const phoneWide = () => matchMedia("(max-width: 559px)").matches
 
 export function Select<T extends string | number>({
   label,
@@ -13,7 +12,7 @@ export function Select<T extends string | number>({
   picks,
   onPick,
   openMenu,
-  narrow = phoneWide,
+  narrow = isPhoneWide,
 }: {
   label: string
   value: T

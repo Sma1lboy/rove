@@ -581,6 +581,11 @@
           "target": "@ui/rove/select.tsx"
         },
         {
+          "path": "src/phone-wide.ts",
+          "type": "registry:ui",
+          "target": "@ui/rove/phone-wide.ts"
+        },
+        {
           "path": "src/recipes.ts",
           "type": "registry:ui",
           "target": "@ui/rove/recipes.ts"
@@ -607,6 +612,11 @@
           "path": "src/settings-rows.tsx",
           "type": "registry:ui",
           "target": "@ui/rove/settings-rows.tsx"
+        },
+        {
+          "path": "src/phone-wide.ts",
+          "type": "registry:ui",
+          "target": "@ui/rove/phone-wide.ts"
         },
         {
           "path": "src/settings-recipes.ts",
@@ -646,6 +656,41 @@
           "path": "src/recipes.ts",
           "type": "registry:ui",
           "target": "@ui/rove/recipes.ts"
+        }
+      ]
+    },
+    {
+      "name": "toaster",
+      "type": "registry:ui",
+      "title": "Toaster",
+      "description": "Pill toasts on sonner: Toaster is the host, showToast puts one up with a tone, an optional action and your own icon, dismissToast takes it down. ToastPill is the pill alone.",
+      "registryDependencies": ["@rove/theme"],
+      "dependencies": ["sonner", "@tabler/icons-react"],
+      "files": [
+        {
+          "path": "src/toaster.tsx",
+          "type": "registry:ui",
+          "target": "@ui/rove/toaster.tsx"
+        },
+        {
+          "path": "src/phone-wide.ts",
+          "type": "registry:ui",
+          "target": "@ui/rove/phone-wide.ts"
+        }
+      ]
+    },
+    {
+      "name": "tooltip",
+      "type": "registry:ui",
+      "title": "Tip",
+      "description": "One tooltip for the whole page. Call installTooltips() once and every title or data-tip attribute shows as a tip on hover or keyboard focus; showTip and hideTip place one by hand.",
+      "registryDependencies": ["@rove/theme"],
+      "dependencies": ["@floating-ui/dom"],
+      "files": [
+        {
+          "path": "src/tooltip.ts",
+          "type": "registry:ui",
+          "target": "@ui/rove/tooltip.ts"
         }
       ]
     },

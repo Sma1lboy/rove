@@ -36,7 +36,7 @@ cat > components.json <<JSON
   "registries": { "@rove": "http://localhost:$port/r/{name}.json" }
 }
 JSON
-bunx shadcn@latest add @rove/theme-rove @rove/button @rove/agent-status @rove/menu @rove/segmented @rove/tabs @rove/switch @rove/keycap @rove/dots @rove/error-line @rove/confirm-inline @rove/text-field @rove/number-field @rove/toolbar-search @rove/stale @rove/sheet @rove/swipe-row @rove/select @rove/menu-sheet @rove/settings-rows @rove/dialog -y
+bunx shadcn@latest add @rove/theme-rove @rove/button @rove/agent-status @rove/menu @rove/segmented @rove/tabs @rove/switch @rove/keycap @rove/dots @rove/error-line @rove/confirm-inline @rove/text-field @rove/number-field @rove/toolbar-search @rove/stale @rove/sheet @rove/swipe-row @rove/select @rove/menu-sheet @rove/settings-rows @rove/dialog @rove/toaster @rove/tooltip -y
 cat > src/App.tsx <<'APP'
 import { useState } from "react"
 import { AGENT_STATES, AgentStatus } from "@/components/ui/rove/agent-status"
@@ -52,6 +52,8 @@ import { Segmented } from "@/components/ui/rove/segmented"
 import { MenuSheet } from "@/components/ui/rove/menu-sheet"
 import { ChoiceDialog, ConfirmDialog, TextDialog } from "@/components/ui/rove/dialog"
 import { Select } from "@/components/ui/rove/select"
+import { Toaster, showToast } from "@/components/ui/rove/toaster"
+import { installTooltips } from "@/components/ui/rove/tooltip"
 import { Choice, Group, IntRow, ReadOnlyRow, TextRow, Toggle } from "@/components/ui/rove/settings-rows"
 import { PickSheet } from "@/components/ui/rove/sheet"
 import { Pending, SectionPending, Stale } from "@/components/ui/rove/stale"
@@ -60,6 +62,8 @@ import { Switch } from "@/components/ui/rove/switch"
 import { Tabs } from "@/components/ui/rove/tabs"
 import { TextField } from "@/components/ui/rove/text-field"
 import { ToolbarSearch } from "@/components/ui/rove/toolbar-search"
+
+installTooltips()
 
 export default function App() {
   const [menu, setMenu] = useState<MenuState | null>(null)
@@ -109,6 +113,9 @@ export default function App() {
       <Pending rows={2} className="w-40" />
       <Select label="Size" value={size} onPick={setSize} picks={[{ value: "s", label: "Small" }, { value: "m", label: "Medium" }, { value: "l", label: "Large" }]} />
       <Button onClick={() => setSheet(true)}>Open sheet</Button>
+      <Toaster />
+      <Button title="Shows a toast with an action" onClick={() => showToast({ id: Date.now(), text: "Session archived", tone: "success", action: { label: "Undo", run: () => setPicked("undone") } }, { duration: 60000 })}>Toast</Button>
+      <Button onClick={() => showToast({ id: "err", text: "Could not reach the server", tone: "error" }, { duration: 60000 })}>Error toast</Button>
       <Button onClick={() => setDialog("text")}>Rename dialog</Button>
       <Button onClick={() => setDialog("confirm")}>Delete dialog</Button>
       <Button onClick={() => setDialog("choice")}>Size dialog</Button>
