@@ -16,6 +16,7 @@ import { usePageFocus } from "./pages-kit.ts"
 import { openDiff } from "./panel-state.ts"
 import { agentless, statusMark } from "./rail-glyphs.ts"
 import { useRemembered } from "./remembered.ts"
+import { SectionPending } from "./settings-rows.tsx"
 import { useStatusMarkStyle } from "./status-mark.ts"
 import { useStore } from "./store.ts"
 import { compareGroup, page } from "./ui.ts"
@@ -48,6 +49,7 @@ function useAttemptData(model: AppModel, row: TaskRow) {
     replyStale: output.stale,
     changes: diff.value ? attemptChanges(diff.value) : null,
     changesStale: diff.stale,
+    changesRead: diff,
     refresh,
   }
 }
@@ -57,11 +59,13 @@ function Changes(props: {
   row: TaskRow
   changes: AttemptChanges | null
   stale: boolean
+  read: { failed: boolean; error?: string; reload: () => void }
   refresh: string
   onOpen: (path: string) => void
 }) {
   const { changes } = props
-  if (!changes) return <Pending rows={4} row="h-5" />
+  if (!changes)
+    return <SectionPending failed={props.read.failed} error={props.read.error} row="h-5" onRetry={props.read.reload} />
   if (changes.files.length === 0)
     return (
       <p
@@ -109,7 +113,7 @@ function Attempt(props: {
   icon: EngineIconData | undefined
 }) {
   const { model, row, round } = props
-  const { reply, replyStale, changes, changesStale, refresh } = useAttemptData(model, row)
+  const { reply, replyStale, changes, changesStale, changesRead, refresh } = useAttemptData(model, row)
   const { look } = statusMark(row.rowStatus)
   const kept = row.kept === true
   const showDiff = (path: string) => {
@@ -137,7 +141,15 @@ function Attempt(props: {
           {reply || t("compare.noReply")}
         </p>
       )}
-      <Changes model={model} row={row} changes={changes} stale={changesStale} refresh={refresh} onOpen={showDiff} />
+      <Changes
+        model={model}
+        row={row}
+        changes={changes}
+        stale={changesStale}
+        read={changesRead}
+        refresh={refresh}
+        onOpen={showDiff}
+      />
       <div className={CMP_ACTIONS}>
         {kept ? (
           <Button hit="tight" onClick={() => void unkeepAttempt(model, row)}>

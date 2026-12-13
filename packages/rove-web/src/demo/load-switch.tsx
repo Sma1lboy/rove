@@ -12,6 +12,7 @@ const COPY = {
     live: "Loaded",
     slow: "Slow 1.5 s",
     hold: "Never answers",
+    fail: "Fails",
     forget: "Forget last values",
   },
   zh: {
@@ -19,6 +20,7 @@ const COPY = {
     live: "已加载",
     slow: "慢 1.5 秒",
     hold: "一直加载",
+    fail: "读取失败",
     forget: "清掉旧值",
   },
 }
@@ -35,7 +37,7 @@ function LoadSwitch() {
       <Segmented
         label={tFrom(COPY, "label")}
         value={mode ?? "live"}
-        picks={[pick("live"), pick("slow"), pick("hold")]}
+        picks={[pick("live"), pick("slow"), pick("hold"), pick("fail")]}
         onPick={demoLoad.set}
       />
       <Button onClick={demoLoad.forget}>{tFrom(COPY, "forget")}</Button>

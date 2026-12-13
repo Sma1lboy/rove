@@ -44,10 +44,11 @@ A region that shows something read from the bridge has three looks and no others
 
 - Read with `useRemembered(source, op, params, { poll, cue })` (`packages/rove-web/src/remembered.ts`). It returns `{ value, stale, failed, error, reload }`. Do not hand-wire `useState(() => lastReply(...))` plus an effect, and do not add another private `useRead`.
 - Mount the wrapper when the value arrives (`value ? <Stale …> : <Pending …>`), and give it a `key` when the person switches what it shows (a tab, a segment, a picked repo or bot), so it blurs in again.
+- A read that fails stops the placeholder: show the reason and a Retry (`SectionPending` in `settings-rows.tsx` does both). Bars that never end tell the person to keep waiting.
 - No "Loading…" line and no blank hole. The empty-state sentence ("No routines yet") shows only after a reply that is actually empty.
 - Page chrome (title, toolbar, buttons) stays outside the wrapper. A `filter` breaks `position: fixed` and sticky children while it is on, so wrap the list or body, not a container that holds menus or sticky bars. Terminals, canvases, iframes and the chat transcript are not wrapped.
 - An op whose last reply should survive a reload goes into `KEPT_OPS` in `remembered.ts`. Small lists only: no diffs, file contents or transcripts.
-- Check each state in the demo: `demo.html?bots&load` shows a switch (Loaded / Slow 1.5 s / Never answers / Forget last values) that holds back every reply except the ones the shell needs.
+- Check each state in the demo: `demo.html?bots&load` shows a switch (Loaded / Slow 1.5 s / Never answers / Fails / Forget last values) that holds back every reply except the ones the shell needs.
 
 ## Alignment
 
