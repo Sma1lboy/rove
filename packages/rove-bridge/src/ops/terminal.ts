@@ -6,6 +6,7 @@ import { terminalTabsKey } from "@sma1lboy/rove-client/tabs/terminal-tabs-persis
 import { refreshBotFiles } from "@sma1lboy/rove-core/bots/session.ts"
 import { listBots } from "@sma1lboy/rove-core/bots/store.ts"
 import {
+  defersOpenCard,
   headlessControlPath,
   headlessLivePath,
   readHeadlessLive,
@@ -264,7 +265,7 @@ export function terminalOps(deps: TerminalOpDeps = realDeps): OpTable {
       kind: "write",
       destructive: false,
       wraps:
-        "An attached terminal composer with bracketed paste ready writes directly to its stream. Otherwise refreshBotFiles (a bot's AGENTS.md and skills, rewritten when this Rove's differ) + rove api send --plain [--queue] (a message typed in the page's composer, pasted and submitted by the engine's own composer; with `queue`, held for a busy tab until its turn ends). A bot followUp uses its once key to wait in the headless host for the next turn. A headless tab showing a question or approval card takes the message through sendHeadlessControl instead: the card closes and the agent reads the message now, queued or not",
+        "An attached terminal composer with bracketed paste ready writes directly to its stream. Otherwise refreshBotFiles (a bot's AGENTS.md and skills, rewritten when this Rove's differ) + rove api send --plain [--queue] (a message typed in the page's composer, pasted and submitted by the engine's own composer; with `queue`, held for a busy tab until its turn ends). A bot followUp uses its once key to wait in the headless host for the next turn. A headless tab showing a question or approval card, whose host keeps cards (defersCards), takes the message through sendHeadlessControl instead: every unanswered question stays open as an Inbox decision and the agent reads the message now, queued or not; an older host gets the held send",
       async run(a, { api, streams }) {
         const id = taskId(a)
         const bot = listBots().find((row) => row.taskId === id)
@@ -279,7 +280,7 @@ export function terminalOps(deps: TerminalOpDeps = realDeps): OpTable {
             sendHeadlessControl(headlessControlPath(id, tab), { op: "follow-up", id: token, text: prompt })
             return { delivered: true, followUp: token }
           }
-          if (live?.ask) {
+          if (defersOpenCard(live)) {
             sendHeadlessControl(headlessControlPath(id, tab), { op: "reply", text: prompt })
             return { delivered: true }
           }

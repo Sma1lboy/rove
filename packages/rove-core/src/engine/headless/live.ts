@@ -32,6 +32,7 @@ export interface HeadlessLive {
   readonly engine: string
   readonly working: boolean
   readonly followUps?: boolean
+  readonly defersCards?: boolean
   readonly compacting?: boolean
   readonly mode: HeadlessMode | null
   readonly modes: readonly HeadlessMode[]
@@ -90,6 +91,8 @@ export function readHeadlessLive(path: string): HeadlessLive | null {
   }
 }
 
+export const defersOpenCard = (live: HeadlessLive | null): boolean => live?.ask != null && live.defersCards === true
+
 export function sendHeadlessControl(path: string, control: HeadlessControl): void {
   mkdirSync(dirname(path), { recursive: true })
   appendFileSync(path, `${JSON.stringify(control)}\n`)
@@ -137,7 +140,7 @@ export const ASK_REPLIED = "replied"
 export const ASK_STEP = "step:"
 
 export async function askSteps(
-  host: Pick<HeadlessHost, "ask">,
+  host: Pick<HeadlessHost, "ask" | "keep">,
   id: string,
   cards: readonly (Pick<HeadlessAsk, "title" | "options"> & { readonly label?: string })[],
   last: (key: string) => boolean,
@@ -164,6 +167,10 @@ export async function askSteps(
       continue
     }
     keys[at] = key
+    if (key === ASK_REPLIED)
+      cards.forEach((card, i) => {
+        if (keys[i] === undefined) host.keep({ id: `${id}:${i}`, title: card.title, body: [], options: card.options })
+      })
     if (last(key)) break
     at = keys.indexOf(undefined)
   }

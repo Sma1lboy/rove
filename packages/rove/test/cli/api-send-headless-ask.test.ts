@@ -8,10 +8,10 @@ import { FakeClient, recordingDelivery, stubRuntime, taskFixture } from "./api-h
 
 const ask = { id: "a1", title: "Which one?", body: [], options: [{ key: "x", label: "X" }] }
 
-function live(open: boolean): void {
+function live(open: boolean, defersCards = true): void {
   const path = headlessLivePath("t1", "tab-1")
   mkdirSync(dirname(path), { recursive: true })
-  writeFileSync(path, JSON.stringify({ pid: process.pid, engine: "claude", ask: open ? ask : null }))
+  writeFileSync(path, JSON.stringify({ pid: process.pid, engine: "claude", defersCards, ask: open ? ask : null }))
 }
 
 const client = (awaiting: string[] = []) =>
@@ -56,6 +56,17 @@ describe("send to a headless session with a question card open", () => {
     expect(fake.requests.map((r) => r.name)).not.toContain("queue.add")
     expect(delivery.calls).toEqual([])
     expect(controlLines()).toEqual([{ op: "reply", text: "succeeded: merged" }])
+  })
+
+  it("holds the message when the session runs older code that would close the card without keeping it", async () => {
+    live(true, false)
+    const fake = client(["tab-1"])
+    const delivery = recordingDelivery()
+    const result = await send(fake, delivery)
+
+    expect(result).toMatchObject({ queued: true, queueId: "q-1", tabId: "tab-1" })
+    expect(delivery.calls).toEqual([])
+    expect(controlLines()).toEqual([])
   })
 
   it("delivers at once when no card is open", async () => {

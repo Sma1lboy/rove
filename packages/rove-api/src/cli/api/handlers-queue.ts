@@ -1,5 +1,6 @@
 import type { DaemonRpc } from "@sma1lboy/rove-core/client/daemon-session.ts"
 import {
+  defersOpenCard,
   headlessControlPath,
   headlessLivePath,
   readHeadlessLive,
@@ -48,7 +49,7 @@ const targetTab = (task: SerializedTask, tab: string | undefined): string | unde
 export function openCardTab(ctx: VerbContext, task: SerializedTask, tab: string | undefined): string | null {
   const tabId = targetTab(task, tab)
   if (!tabId || assertsOwnTurn(ctx)) return null
-  return readHeadlessLive(headlessLivePath(task.id, tabId))?.ask ? tabId : null
+  return defersOpenCard(readHeadlessLive(headlessLivePath(task.id, tabId))) ? tabId : null
 }
 
 export function replyPastCard(taskId: string, tabId: string, text: string): DeliveredPrompt {
@@ -65,7 +66,9 @@ export async function queueIfBusy(
   text: string,
 ): Promise<object | null> {
   const tabId = targetTab(task, tab)
-  if (!tabId || !holds(ctx)) return null
+  if (!tabId) return null
+  const askingOwner = !assertsOwnTurn(ctx) && readHeadlessLive(headlessLivePath(task.id, tabId))?.ask != null
+  if (!holds(ctx) && !askingOwner) return null
   const interrupt = ctx.args.bool("interrupt") === true
   if (interrupt) interruptSequenceFor(task)
   const reply = await daemon.request<QueueAddReply>("queue.add", {

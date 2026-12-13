@@ -19,6 +19,7 @@ it("asks several questions as steps the owner can walk between, and ends once ea
         seen.push(card)
         return replies.shift() as string
       },
+      keep: () => {},
     },
     "call",
     cards,
@@ -38,13 +39,13 @@ it("asks several questions as steps the owner can walk between, and ends once ea
 
 it("a single question carries no steps, and a closing key ends the round early", async () => {
   const one = await askSteps(
-    { ask: async (card) => (card.steps ? "steps" : "0") },
+    { ask: async (card) => (card.steps ? "steps" : "0"), keep: () => {} },
     "call",
     cards.slice(0, 1),
     () => false,
   )
   expect(one).toEqual(["0"])
-  expect(await askSteps({ ask: async () => "deny" }, "call", cards, (key) => key === "deny")).toEqual([
+  expect(await askSteps({ ask: async () => "deny", keep: () => {} }, "call", cards, (key) => key === "deny")).toEqual([
     "deny",
     undefined,
   ])

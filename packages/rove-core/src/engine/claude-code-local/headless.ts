@@ -191,13 +191,18 @@ export const runClaudeHeadless: HeadlessRunner = async (argv, host) => {
         })),
         (key) => !/^\d+$/.test(key),
       )
+      let dismissed = false
       for (const [i, q] of questions.entries()) {
-        const key = keys[i]
-        const picked = q.options[Number(key)]
-        if (key !== undefined && !picked)
-          return { behavior: "deny", message: key === ASK_REPLIED ? ASK_DEFERRED : "The user dismissed the question." }
+        const picked = q.options[Number(keys[i])]
         if (picked) answers[q.question] = picked.label
+        else if (keys[i] !== undefined) dismissed = true
       }
+      if (keys.includes(ASK_REPLIED)) {
+        const given = Object.entries(answers).map(([question, label]) => `- ${question} → ${label}`)
+        const message = given.length ? `${ASK_DEFERRED}\nAlready answered:\n${given.join("\n")}` : ASK_DEFERRED
+        return { behavior: "deny", message }
+      }
+      if (dismissed) return { behavior: "deny", message: "The user dismissed the question." }
       return { behavior: "allow", updatedInput: { ...input, answers } }
     }
     const always = o.suggestions && o.suggestions.length > 0

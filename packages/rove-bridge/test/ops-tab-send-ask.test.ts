@@ -35,7 +35,7 @@ test("a message sent while the agent waits on a question closes the card and rea
     const live = headlessLivePath(TASK, "tab-1")
     mkdirSync(dirname(live), { recursive: true })
     const ask = { id: "q:0", title: "Which?", body: [], options: [{ key: "0", label: "A" }] }
-    writeFileSync(live, JSON.stringify({ pid: process.pid, engine: "claude", working: true, ask }))
+    writeFileSync(live, JSON.stringify({ pid: process.pid, engine: "claude", working: true, defersCards: true, ask }))
     for (const queue of [false, true]) {
       const { result, calls } = await send({ prompt: "neither", queue })
       expect(result).toEqual({ delivered: true })
@@ -43,6 +43,10 @@ test("a message sent while the agent waits on a question closes the card and rea
     }
     const lines = readFileSync(headlessControlPath(TASK, "tab-1"), "utf8").trim().split("\n")
     expect(lines.map((line) => JSON.parse(line))).toEqual(Array(2).fill({ op: "reply", text: "neither" }))
+
+    writeFileSync(live, JSON.stringify({ pid: process.pid, engine: "claude", working: true, ask }))
+    const old = await send({ prompt: "older host" })
+    expect(old.calls.map((c) => c.name)).toEqual(["send"])
 
     writeFileSync(live, JSON.stringify({ pid: process.pid, engine: "claude", working: true, ask: null }))
     const busy = await send({ prompt: "later", queue: true })
