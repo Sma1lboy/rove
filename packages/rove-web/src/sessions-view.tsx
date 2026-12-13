@@ -1,5 +1,5 @@
 import { relativeAge } from "@sma1lboy/rove-core/lib/relative-time.ts"
-import { IconSearch, IconSelect } from "@tabler/icons-react"
+import { IconArchiveOff, IconSearch, IconSelect } from "@tabler/icons-react"
 import { useEffect, useRef, useState } from "react"
 import { archivePlan } from "./archive-batch.ts"
 import { isBot } from "./bots.ts"
@@ -289,14 +289,16 @@ function WorkspaceSessions({ scope, model }: { scope: string; model: AppModel })
                 </div>
                 {tab === "archived" && (
                   <Button
-                    variant="compact"
+                    variant="icon"
+                    title={tc("tasks", "menu.unarchive")}
+                    aria-label={tc("tasks", "menu.unarchive")}
                     disabled={task.deleting || task.machine?.stale}
                     onClick={(e) => {
                       e.stopPropagation()
                       void archiveFlow(model, task)
                     }}
                   >
-                    {tc("tasks", "menu.unarchive")}
+                    <IconArchiveOff className="size-3.5" aria-hidden="true" />
                   </Button>
                 )}
               </div>
