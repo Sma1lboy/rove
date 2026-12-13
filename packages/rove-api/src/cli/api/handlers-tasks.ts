@@ -21,7 +21,7 @@ import { assertNotEmptySuccess } from "./empty-success-guard.ts"
 import { F } from "./flags.ts"
 import { daemonOf, simpleRpc, taskToActOn } from "./handler-helpers.ts"
 import { markGateAnswersDelivered, takeOwedGateAnswers } from "./handlers-gates.ts"
-import { assertQueueFlags, queueIfBusy } from "./handlers-queue.ts"
+import { assertQueueFlags, openCardTab, queueIfBusy, replyPastCard } from "./handlers-queue.ts"
 import { handoffBrief } from "./handoff-brief.ts"
 import { replaceDeadTab } from "./handoff-replace.ts"
 import { modPrompt } from "./mod-prompt.ts"
@@ -189,10 +189,11 @@ async function sendNow(ctx: VerbContext, rollback: ReplaceRollback): Promise<unk
   }
   const woke = await wakeExitedBot(daemon, ctx.runtime, res.task, tab)
   const plain = ctx.args.bool("plain") ? prompt : modPrompt(await withPeerProvenance(daemon, taskId, prompt))
-  const held = await queueIfBusy(ctx, daemon, res.task, tab, plain)
+  const card = openCardTab(ctx, res.task, tab)
+  const held = card ? null : await queueIfBusy(ctx, daemon, res.task, tab, plain)
   if (held) return held
   const target = await activityView(await readActivityRegistry(daemon), res.task, tab)
-  const waiting = await tabsAwaitingChoice(daemon, taskId, tab, target)
+  const waiting = card ? null : await tabsAwaitingChoice(daemon, taskId, tab, target)
   if (waiting) throw awaitingChoiceError(taskId, waiting)
   const owed = reviewed ? undefined : await takeOwedGateAnswers(daemon, taskId, tab)
   const withAnswers = owed ? `${owed.text}\n\n${plain}` : plain
@@ -243,24 +244,26 @@ async function sendNow(ctx: VerbContext, rollback: ReplaceRollback): Promise<unk
   }
   let delivered: Awaited<ReturnType<typeof ctx.runtime.deliverPrompt>>
   try {
-    delivered = await ctx.runtime.deliverPrompt(
-      daemon,
-      {
-        id: alias && tab === alias.tabId ? alias.taskId : taskId,
-        worktreePath: taskCwd(res.task),
-        kind: res.task.kind,
-        vendor: res.task.vendor as VendorId | undefined,
-        command: res.task.command,
-        modelEffort: res.task.modelEffort,
-        model: res.task.model,
-        ...(res.task.profile ? { profile: res.task.profile } : {}),
-        repo: res.task.repo,
-        ...(res.task.extraRepos?.length || res.task.sharesWorkspaceOf ? { multiRepo: true } : {}),
-        tab,
-        respawn,
-      },
-      text,
-    )
+    delivered = card
+      ? replyPastCard(res.task.id, card, text)
+      : await ctx.runtime.deliverPrompt(
+          daemon,
+          {
+            id: alias && tab === alias.tabId ? alias.taskId : taskId,
+            worktreePath: taskCwd(res.task),
+            kind: res.task.kind,
+            vendor: res.task.vendor as VendorId | undefined,
+            command: res.task.command,
+            modelEffort: res.task.modelEffort,
+            model: res.task.model,
+            ...(res.task.profile ? { profile: res.task.profile } : {}),
+            repo: res.task.repo,
+            ...(res.task.extraRepos?.length || res.task.sharesWorkspaceOf ? { multiRepo: true } : {}),
+            tab,
+            respawn,
+          },
+          text,
+        )
   } catch (err) {
     await settle(false)
     throw err
