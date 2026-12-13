@@ -9,7 +9,7 @@ export const chatSidebar = createStore(localStorage.getItem(SIDEBAR_KEY) === "1"
 function readModes(): readonly string[] {
   try {
     const raw: unknown = JSON.parse(localStorage.getItem(MODE_KEY) ?? "[]")
-    return Array.isArray(raw) ? raw.filter((id): id is string => typeof id === "string") : []
+    return Array.isArray(raw) ? raw.filter((id): id is string => typeof id === "string" && !id.startsWith("!")) : []
   } catch {
     return []
   }
@@ -29,14 +29,13 @@ function saveModes(ids: readonly string[]): void {
 }
 
 export function setChatMode(taskId: string, on: boolean): void {
-  const rest = chatModes.get().filter((id) => id !== taskId && id !== `!${taskId}`)
-  saveModes([...rest, on ? taskId : `!${taskId}`].slice(-MODE_KEPT))
+  const rest = chatModes.get().filter((id) => id !== taskId)
+  saveModes(on ? [...rest, taskId].slice(-MODE_KEPT) : rest)
 }
 
-export function useChatMode(taskId: string | undefined, byDefault = false): boolean {
+export function useChatMode(taskId: string | undefined): boolean {
   const ids = useStore(chatModes)
-  if (taskId === undefined || ids.includes(`!${taskId}`)) return false
-  return byDefault || ids.includes(taskId)
+  return taskId !== undefined && ids.includes(taskId)
 }
 
 export const sideColumns = (columns: readonly Column[], narrow: boolean): readonly Column[] =>

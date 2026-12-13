@@ -39,7 +39,7 @@ export interface TerminalViewProps {
   readonly onActivate?: () => void
   readonly onExit?: () => void
   readonly composer?: boolean
-  readonly dictate?: boolean
+  readonly shown?: boolean
 }
 
 export async function dropFiles(client: BridgeClient, handle: TermHandle, files: File[]): Promise<void> {
@@ -136,6 +136,7 @@ function WebTerminal(props: TerminalViewProps) {
           leafId,
           engine: termEngine,
           cancelled: () => cancelled,
+          shown: () => latest.current.shown !== false,
           focusOnMount: latest.current.focused !== false && !quietNow.current,
         },
         {
@@ -291,7 +292,7 @@ function WebTerminal(props: TerminalViewProps) {
           <CtrlDictation
             client={client}
             to={{ taskId, tabId }}
-            active={props.focused !== false && props.dictate !== false && !inComposer}
+            active={props.focused !== false && props.shown !== false && !inComposer}
           />
         )}
         {scrolled > 0 && handle && (

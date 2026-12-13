@@ -50,6 +50,7 @@ interface Entry {
   readonly handle: TermHandle
   readonly box: HTMLElement
   readonly slot: Slot
+  readonly shown: () => boolean
   resting: boolean
   leaving: number | null
   restTimer: number | null
@@ -166,6 +167,7 @@ export async function leaseTerminal(
     readonly host: HTMLElement
     readonly engine?: TermEngine
     readonly cancelled?: () => boolean
+    readonly shown?: () => boolean
   },
   binding: TermBinding,
 ): Promise<Leased> {
@@ -264,6 +266,7 @@ export async function leaseTerminal(
     handle,
     box,
     slot,
+    shown: o.shown ?? (() => true),
     resting: false,
     leaving: null,
     restTimer: null,
@@ -282,7 +285,7 @@ function park(pool: Pool, entry: Entry): void {
   entry.handle.term.blur()
   slot.parkedAt = performance.now()
   parkingLot().append(entry.box)
-  pool.left = entry
+  pool.left = entry.shown() ? entry : null
   scheduleTrim(pool)
   entry.restTimer = window.setTimeout(() => {
     entry.restTimer = null

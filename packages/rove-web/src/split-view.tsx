@@ -102,8 +102,8 @@ export function SplitPane({
   model,
   taskId,
   tab,
-  dictate = true,
-}: { model: AppModel; taskId: string; tab: TabRow; dictate?: boolean }) {
+  shown = true,
+}: { model: AppModel; taskId: string; tab: TabRow; shown?: boolean }) {
   useLocale()
   const split = tab.split
   useStore(activeLeaves)
@@ -162,7 +162,7 @@ export function SplitPane({
               engineExit={box.id === "leaf-1" ? engineExit : null}
               usageLimit={box.id === "leaf-1" ? usageLimit : null}
               composer={tab.kind === "engine" && box.id === "leaf-1"}
-              dictate={dictate}
+              shown={shown}
               taskId={taskId}
               tabId={tab.id}
               leafId={box.id}

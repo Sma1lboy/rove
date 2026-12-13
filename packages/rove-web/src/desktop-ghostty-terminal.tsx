@@ -475,7 +475,7 @@ export function DesktopGhosttyTerminal(props: TerminalViewProps) {
           <CtrlDictation
             client={client}
             to={{ taskId, tabId }}
-            active={props.focused !== false && props.dictate !== false && !inComposer}
+            active={props.focused !== false && props.shown !== false && !inComposer}
           />
         )}
         {scrolled > 0 && (
