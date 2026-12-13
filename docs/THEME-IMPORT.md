@@ -19,7 +19,7 @@ Import via `rove theme import [ghostty|kitty|alacritty|wezterm]`, `rove api them
 
 ## Hosted themes and sharing
 
-Ten additional themes are hosted at `rove.run/themes`: `catppuccin`, `dracula`, `everforest`, `gruvbox`, `kanagawa`, `nord`, `opencode`, `osaka-jade`, `rose-pine`, `solarized`.
+Eleven additional themes are hosted at `rove.run/themes`: `catppuccin`, `dracula`, `eigengrau`, `everforest`, `gruvbox`, `kanagawa`, `nord`, `opencode`, `osaka-jade`, `rose-pine`, `solarized`.
 
 ```bash
 rove theme add https://rove.run/themes/gruvbox.json --use
