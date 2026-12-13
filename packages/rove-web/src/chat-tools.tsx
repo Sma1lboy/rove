@@ -275,6 +275,7 @@ const NO_DATA: PickerData = { commands: [], files: [] }
 export function useChatPicker(o: {
   model: AppModel
   task: TaskRow | undefined
+  members?: readonly PickerItem[]
   on: boolean
   text: string
   setText: (text: string) => void
@@ -286,7 +287,8 @@ export function useChatPicker(o: {
   const [dismissed, setDismissed] = useState<string | null>(null)
   const [data, setData] = useState<PickerData>(NO_DATA)
   const tasks = useStore(model.tasks)?.tasks
-  const trigger: PickerTrigger | null = o.on && task ? pickerTrigger(text, caret) : null
+  const hit = o.on && (task || o.members) ? pickerTrigger(text, caret) : null
+  const trigger: PickerTrigger | null = o.members && hit?.kind === "slash" ? null : hit
   const token = trigger ? `${trigger.kind}:${trigger.from}` : null
   const open = trigger !== null && token !== dismissed
   const kind = open ? trigger.kind : null
@@ -315,11 +317,12 @@ export function useChatPicker(o: {
   // biome-ignore lint/correctness/useExhaustiveDependencies: the trigger is its kind, start and query
   const items = useMemo(() => {
     if (!open || !trigger) return []
+    if (o.members) return o.members.filter((m) => m.name.toLowerCase().includes(trigger.query.toLowerCase()))
     const sessions = (tasks ?? [])
       .filter((row) => row.id !== taskId && !row.deleting)
       .map((row) => ({ id: row.id, label: row.label }))
     return pickerItems(trigger, { ...data, sessions })
-  }, [open, trigger?.kind, trigger?.from, trigger?.query, data, tasks, taskId])
+  }, [open, trigger?.kind, trigger?.from, trigger?.query, data, tasks, taskId, o.members])
 
   const of = `${token}:${trigger?.query ?? ""}`
   const at = cursor.of === of ? Math.min(cursor.at, Math.max(0, items.length - 1)) : 0
@@ -365,7 +368,7 @@ export function useChatPicker(o: {
     <PickerMenu
       rows={items.map((item, i) => ({
         key: item.key,
-        head: item.group !== items[i - 1]?.group ? t(`chatbar.pick.${item.group}`) : undefined,
+        head: o.members ? undefined : item.group !== items[i - 1]?.group ? t(`chatbar.pick.${item.group}`) : undefined,
         name: item.name,
         note: item.builtin ? t(`chatbar.command.${item.name.slice(1)}`) : (item.note ?? ""),
         session: item.group === "session",
@@ -379,5 +382,9 @@ export function useChatPicker(o: {
       }}
     />
   )
-  return { menu, onKeyDown, track, blur: () => setCaret(-1) }
+  const openAt = (position: number) => {
+    setDismissed(null)
+    setCaret(position)
+  }
+  return { menu, onKeyDown, track, openAt, blur: () => setCaret(-1) }
 }

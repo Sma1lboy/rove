@@ -219,6 +219,7 @@ export function useLinkBadges(o: {
       const edit = insertAt(value, text, el?.selectionStart ?? value.length, el?.selectionEnd ?? value.length)
       if (focus) el?.focus()
       change(edit.next, edit.caret)
+      return edit.caret
     },
     expand: (text: string) => expandLinks(text, shared.get()),
   }

@@ -124,7 +124,10 @@ function More() {
   const [asked, setAsked] = useState(1)
   return (
     <>
-      <Tile name="BrowserPickerRow, BrowserLogo" from="ui/browser-picker-row.tsx, ui/browser-logo.tsx">
+      <Tile
+        name="CheckRow, BrowserPickerRow, BrowserLogo"
+        from="ui/check-row.tsx, ui/browser-picker-row.tsx, ui/browser-logo.tsx"
+      >
         <div className="flex w-full flex-col gap-1">
           {BROWSERS.map((browser) => (
             <BrowserPickerRow

@@ -1,0 +1,53 @@
+import { writeFileSync } from "node:fs"
+import { setRoveEnv } from "@sma1lboy/rove-daemon/compat-env"
+import { engineEntry } from "../registry.ts"
+import type { HeadlessHost } from "./live.ts"
+
+const ignore = () => {}
+
+export async function runGroupReply([engine = "", model]: string[]): Promise<void> {
+  setRoveEnv("HEADLESS", "1")
+  const headless = engineEntry(engine).headless
+  if (!headless) throw new Error("No headless engine")
+  const prompt = await Bun.stdin.text()
+  let reply = ""
+  const result = Promise.withResolvers<string>()
+  const host: HeadlessHost = {
+    cwd: process.cwd(),
+    say: ignore,
+    note: ignore,
+    stream: ignore,
+    settle: (text) => {
+      if (text.trim()) reply = text.trim()
+    },
+    tool: ignore,
+    output: ignore,
+    compacting: ignore,
+    compacted: ignore,
+    update: ignore,
+    turnStart: ignore,
+    turnEnd: (error) => (error || !reply ? result.reject(new Error(error || "Empty reply")) : result.resolve(reply)),
+    ask: async () => "deny",
+    keep: ignore,
+    session: ignore,
+  }
+  const run = await headless.load()
+  const session = await run(model ? ["--model", model] : [], host)
+  process.once("SIGTERM", () => {
+    session.close()
+    process.exit(1)
+  })
+  try {
+    session.send(prompt)
+    const text = await Promise.race([
+      result.promise,
+      session.done.then(() => {
+        throw new Error("Engine exited")
+      }),
+    ])
+    writeFileSync(1, text)
+  } finally {
+    session.close()
+  }
+  process.exit(0)
+}
