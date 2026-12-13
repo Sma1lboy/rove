@@ -14,9 +14,10 @@
 /* What Rove UI's components need besides colours, written once in packages/rove-ui/registry.json.
    - `touch`: phones and tablets, where a control grows an invisible hit area.
    - `w-narrow`: NARROW_QUERY of layout.ts as a media query, for what sits outside `.app`.
+   - `keyboard`: the soft keyboard is up (viewport.ts). What is left of the screen goes to the field being typed in.
    - `border-hairline`: the one rule weight. Pair it with a colour. Tailwind's `border` is 1px and styleless here.
    - `ease-snap`: the rail's fold and the panels' slide.
-   - Motion: the shimmer of a running row's title, the menu, the waiting dots, and what Fold, Swap and Arrive play.
+   - Motion: the shimmer of a running row's title, the menu, the waiting dots, an overlay fading and a sheet rising, and what Fold, Swap and Arrive play.
      A row that arrives opens its own height and the rows under it slide down. Then its tint fades.
      `--fold-gap` is the parent's row gap. The box takes it back while closed and nothing jumps by a gap. */
 @import "../../rove-ui/theme.css";
@@ -715,8 +716,6 @@ button:focus-visible {
 
   /* Overlays: what appears fades in or rises 4px; what goes is a DOM copy (leave.ts) that sinks back out. */
   --animate-options-in: options-in 180ms ease-out;
-  --animate-fade-in: fade-in 140ms ease-out;
-  --animate-fade-out: fade-out 140ms ease-in forwards;
   --animate-rise-in: rise-in 180ms cubic-bezier(0.16, 1, 0.3, 1);
   --animate-char-in: char-in 420ms cubic-bezier(0.16, 1, 0.3, 1) both;
   --animate-settle-in: char-in 700ms cubic-bezier(0.16, 1, 0.3, 1) 500ms both;
@@ -747,16 +746,6 @@ button:focus-visible {
       clip-path: inset(-1rem);
     }
   }
-  @keyframes fade-in {
-    from {
-      opacity: 0;
-    }
-  }
-  @keyframes fade-out {
-    to {
-      opacity: 0;
-    }
-  }
   @keyframes rise-in {
     from {
       opacity: 0;
@@ -778,21 +767,9 @@ button:focus-visible {
 
   /* The phone: sheets and dialogs come up from the bottom edge and go back down; a page pushes in from the right
      and pops back out (the leaving ones fit leave.ts's ghost, gone after LEAVE_MS + 60). A count pops when it changes. */
-  --animate-sheet-in: sheet-in 260ms cubic-bezier(0.2, 0, 0, 1);
-  --animate-sheet-out: sheet-out 180ms ease-in forwards;
   --animate-push-in: push-in 260ms cubic-bezier(0.2, 0, 0, 1);
   --animate-push-out: push-out 180ms ease-in forwards;
   --animate-pop: pop 260ms cubic-bezier(0.16, 1, 0.3, 1);
-  @keyframes sheet-in {
-    from {
-      translate: 0 100%;
-    }
-  }
-  @keyframes sheet-out {
-    to {
-      translate: 0 100%;
-    }
-  }
   @keyframes push-in {
     from {
       translate: 100% 0;
@@ -840,8 +817,6 @@ button:focus-visible {
 @custom-variant hud-row (:where(.app.is-narrow, .app.is-rail-folded:has(main form[data-composer])) &);
 @custom-variant panel-closed (:where(.app:not(.is-narrow, .is-panel-open)) &);
 
-/* The soft keyboard is up (viewport.ts): what is left of the screen goes to the field being typed in. */
-@custom-variant keyboard (html[data-keyboard] &);
 
 /* The phone layout (app.tsx `is-narrow`). */
 @custom-variant narrow (:where(.app.is-narrow) &);

@@ -36,7 +36,7 @@ cat > components.json <<JSON
   "registries": { "@rove": "http://localhost:$port/r/{name}.json" }
 }
 JSON
-bunx shadcn@latest add @rove/theme-rove @rove/button @rove/agent-status @rove/menu @rove/segmented @rove/tabs @rove/switch @rove/keycap @rove/dots @rove/error-line @rove/confirm-inline @rove/text-field @rove/number-field @rove/toolbar-search @rove/stale -y
+bunx shadcn@latest add @rove/theme-rove @rove/button @rove/agent-status @rove/menu @rove/segmented @rove/tabs @rove/switch @rove/keycap @rove/dots @rove/error-line @rove/confirm-inline @rove/text-field @rove/number-field @rove/toolbar-search @rove/stale @rove/sheet @rove/swipe-row -y
 cat > src/App.tsx <<'APP'
 import { useState } from "react"
 import { AGENT_STATES, AgentStatus } from "@/components/ui/rove/agent-status"
@@ -49,7 +49,9 @@ import { Menu, type MenuState } from "@/components/ui/rove/menu"
 import { Fold } from "@/components/ui/rove/motion"
 import { NumberField } from "@/components/ui/rove/number-field"
 import { Segmented } from "@/components/ui/rove/segmented"
+import { PickSheet } from "@/components/ui/rove/sheet"
 import { Pending, SectionPending, Stale } from "@/components/ui/rove/stale"
+import { SwipeRow } from "@/components/ui/rove/swipe-row"
 import { Switch } from "@/components/ui/rove/switch"
 import { Tabs } from "@/components/ui/rove/tabs"
 import { TextField } from "@/components/ui/rove/text-field"
@@ -62,6 +64,7 @@ export default function App() {
   const [tab, setTab] = useState("one")
   const [on, setOn] = useState(false)
   const [asking, setAsking] = useState(false)
+  const [sheet, setSheet] = useState(false)
   const [text, setText] = useState("")
   const [count, setCount] = useState(3)
   const [query, setQuery] = useState("")
@@ -98,6 +101,13 @@ export default function App() {
       <ToolbarSearch label="Search" value={query} onChange={setQuery} />
       <span>count: {count}</span>
       <Pending rows={2} className="w-40" />
+      <Button onClick={() => setSheet(true)}>Open sheet</Button>
+      {sheet && <PickSheet title="Size" value={size} onPick={setSize} onClose={() => setSheet(false)} picks={[{ value: "s", label: "Small" }, { value: "m", label: "Medium" }, { value: "l", label: "Large" }]} />}
+      <div className="w-60">
+        <SwipeRow left={{ label: "Delete", tone: "danger", run: () => setPicked("swiped") }}>
+          <div className="p-3">Swipe me left</div>
+        </SwipeRow>
+      </div>
       <Stale stale={on}>Dims while the switch is on.</Stale>
       <SectionPending failed error="timed out" onRetry={() => {}} />
       <div className="flex w-80 flex-col gap-2">
