@@ -15,6 +15,7 @@
    - `touch`: phones and tablets, where a control grows an invisible hit area.
    - `w-narrow`: NARROW_QUERY of layout.ts as a media query, for what sits outside `.app`.
    - `keyboard`: the soft keyboard is up (viewport.ts). What is left of the screen goes to the field being typed in.
+   - `short`: a phone on its side. Dialogs take nearly all its height.
    - `border-hairline`: the one rule weight. Pair it with a colour. Tailwind's `border` is 1px and styleless here.
    - `ease-snap`: the rail's fold and the panels' slide.
    - Motion: the shimmer of a running row's title, the menu, the waiting dots, an overlay fading and a sheet rising, and what Fold, Swap and Arrive play.
@@ -716,7 +717,6 @@ button:focus-visible {
 
   /* Overlays: what appears fades in or rises 4px; what goes is a DOM copy (leave.ts) that sinks back out. */
   --animate-options-in: options-in 180ms ease-out;
-  --animate-rise-in: rise-in 180ms cubic-bezier(0.16, 1, 0.3, 1);
   --animate-char-in: char-in 420ms cubic-bezier(0.16, 1, 0.3, 1) both;
   --animate-settle-in: char-in 700ms cubic-bezier(0.16, 1, 0.3, 1) 500ms both;
   /* The hold-to-talk bubble grows out of the control under it. */
@@ -744,12 +744,6 @@ button:focus-visible {
     }
     to {
       clip-path: inset(-1rem);
-    }
-  }
-  @keyframes rise-in {
-    from {
-      opacity: 0;
-      translate: 0 4px;
     }
   }
   @keyframes char-in {
@@ -889,23 +883,8 @@ button:focus-visible {
   }
 }
 
-/* A short screen (a phone on its side): dialogs take nearly all its height. */
-@custom-variant short (@media (max-height: 500px));
-
 /* The rail is a size container (ui/rail.ts): what drops when it is narrow. */
 @custom-variant rail-tight (@container (max-width: 360px));
-
-/* A text action's invisible touch target on phones: 12px above and below, 6px each side. */
-@utility touch-hit {
-  @media (hover: none) and (pointer: coarse) {
-    position: relative;
-    &::after {
-      content: "";
-      position: absolute;
-      inset: -12px -6px;
-    }
-  }
-}
 
 /* The meta size alone, line height inherited (`text-meta` also sets it to normal). */
 @utility text-size-meta {

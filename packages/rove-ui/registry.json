@@ -39,7 +39,12 @@
           "animate-fade-out": "fade-out 140ms ease-in forwards",
           "animate-sheet-in": "sheet-in 260ms cubic-bezier(0.2, 0, 0, 1)",
           "animate-sheet-out": "sheet-out 180ms ease-in forwards",
-          "shadow-dialog": "var(--shadow-dialog)"
+          "shadow-dialog": "var(--shadow-dialog)",
+          "text-title": "var(--fs-title)",
+          "text-title--line-height": "normal",
+          "text-display": "var(--fs-display)",
+          "text-display--line-height": "normal",
+          "animate-rise-in": "rise-in 180ms cubic-bezier(0.16, 1, 0.3, 1)"
         },
         "light": {
           "subtle-foreground": "var(--muted-foreground)",
@@ -55,7 +60,9 @@
           "shadow-popover": "0 2px 8px rgb(0 0 0 / 25%)",
           "fs-body": "13px",
           "shadow-dialog": "0 4px 12px rgb(0 0 0 / 30%)",
-          "scrim": "rgb(0 0 0 / 50%)"
+          "scrim": "rgb(0 0 0 / 50%)",
+          "fs-title": "14px",
+          "fs-display": "16px"
         },
         "dark": {
           "success": "#9aca86",
@@ -68,6 +75,13 @@
         "@custom-variant narrow (@media (max-width: 559px))": {},
         "@custom-variant w-narrow (@media (max-width: 559px))": {},
         "@custom-variant keyboard (html[data-keyboard] &)": {},
+        "@custom-variant short (@media (max-height: 500px))": {},
+        "@keyframes rise-in": {
+          "from": {
+            "opacity": "0",
+            "translate": "0 4px"
+          }
+        },
         "@utility border-hairline": {
           "border-width": "var(--hairline)",
           "border-style": "solid"
@@ -603,6 +617,35 @@
           "path": "src/code-text.tsx",
           "type": "registry:ui",
           "target": "@ui/rove/code-text.tsx"
+        }
+      ]
+    },
+    {
+      "name": "dialog",
+      "type": "registry:ui",
+      "title": "Dialog",
+      "description": "A centred dialog that closes on Escape, the scrim or its close button, through the onClose you pass. DialogShell is the frame for your own content; TextDialog, ConfirmDialog and ChoiceDialog are whole dialogs that run an async action, show its error and close when it succeeds.",
+      "registryDependencies": ["@rove/theme", "@rove/icons", "@rove/button", "@rove/error-line"],
+      "files": [
+        {
+          "path": "src/dialog.tsx",
+          "type": "registry:ui",
+          "target": "@ui/rove/dialog.tsx"
+        },
+        {
+          "path": "src/dialog-recipes.ts",
+          "type": "registry:ui",
+          "target": "@ui/rove/dialog-recipes.ts"
+        },
+        {
+          "path": "src/grow.ts",
+          "type": "registry:ui",
+          "target": "@ui/rove/grow.ts"
+        },
+        {
+          "path": "src/recipes.ts",
+          "type": "registry:ui",
+          "target": "@ui/rove/recipes.ts"
         }
       ]
     },

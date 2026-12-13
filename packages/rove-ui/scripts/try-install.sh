@@ -6,7 +6,7 @@ here="$(cd "$(dirname "$0")/.." && pwd)"
 work="${1:-$(mktemp -d)}"
 port=5392
 cd "$here" && bunx shadcn@latest build --output "$work/public/r"
-python3 -m http.server "$port" --directory "$work/public" >/dev/null 2>&1 &
+SERVE_DIR="$work/public" SERVE_PORT="$port" bun -e 'Bun.serve({ port: Number(process.env.SERVE_PORT), fetch: (req) => new Response(Bun.file(process.env.SERVE_DIR + new URL(req.url).pathname)) })' >/dev/null 2>&1 &
 server=$!
 trap 'kill "$server"' EXIT
 cd "$work" && bun create vite app --template react-ts >/dev/null
@@ -36,7 +36,7 @@ cat > components.json <<JSON
   "registries": { "@rove": "http://localhost:$port/r/{name}.json" }
 }
 JSON
-bunx shadcn@latest add @rove/theme-rove @rove/button @rove/agent-status @rove/menu @rove/segmented @rove/tabs @rove/switch @rove/keycap @rove/dots @rove/error-line @rove/confirm-inline @rove/text-field @rove/number-field @rove/toolbar-search @rove/stale @rove/sheet @rove/swipe-row @rove/select @rove/menu-sheet @rove/settings-rows -y
+bunx shadcn@latest add @rove/theme-rove @rove/button @rove/agent-status @rove/menu @rove/segmented @rove/tabs @rove/switch @rove/keycap @rove/dots @rove/error-line @rove/confirm-inline @rove/text-field @rove/number-field @rove/toolbar-search @rove/stale @rove/sheet @rove/swipe-row @rove/select @rove/menu-sheet @rove/settings-rows @rove/dialog -y
 cat > src/App.tsx <<'APP'
 import { useState } from "react"
 import { AGENT_STATES, AgentStatus } from "@/components/ui/rove/agent-status"
@@ -50,6 +50,7 @@ import { Fold } from "@/components/ui/rove/motion"
 import { NumberField } from "@/components/ui/rove/number-field"
 import { Segmented } from "@/components/ui/rove/segmented"
 import { MenuSheet } from "@/components/ui/rove/menu-sheet"
+import { ChoiceDialog, ConfirmDialog, TextDialog } from "@/components/ui/rove/dialog"
 import { Select } from "@/components/ui/rove/select"
 import { Choice, Group, IntRow, ReadOnlyRow, TextRow, Toggle } from "@/components/ui/rove/settings-rows"
 import { PickSheet } from "@/components/ui/rove/sheet"
@@ -68,6 +69,8 @@ export default function App() {
   const [on, setOn] = useState(false)
   const [asking, setAsking] = useState(false)
   const [sheet, setSheet] = useState(false)
+  const [dialog, setDialog] = useState<"text" | "confirm" | "choice" | null>(null)
+  const closeDialog = () => setDialog(null)
   const [text, setText] = useState("")
   const [count, setCount] = useState(3)
   const [query, setQuery] = useState("")
@@ -106,6 +109,16 @@ export default function App() {
       <Pending rows={2} className="w-40" />
       <Select label="Size" value={size} onPick={setSize} picks={[{ value: "s", label: "Small" }, { value: "m", label: "Medium" }, { value: "l", label: "Large" }]} />
       <Button onClick={() => setSheet(true)}>Open sheet</Button>
+      <Button onClick={() => setDialog("text")}>Rename dialog</Button>
+      <Button onClick={() => setDialog("confirm")}>Delete dialog</Button>
+      <Button onClick={() => setDialog("choice")}>Size dialog</Button>
+      {dialog === "text" && <TextDialog title="Rename" initial={picked} submitLabel="rename" onClose={closeDialog} onSubmit={async (next) => setPicked(next)} />}
+      {dialog === "confirm" && (
+        <ConfirmDialog title="Delete it?" body="This cannot be undone." confirmLabel="delete" onClose={closeDialog} onConfirm={async () => { throw new Error("The server said no") }} />
+      )}
+      {dialog === "choice" && (
+        <ChoiceDialog title="Size" current={size} onClose={closeDialog} onPick={async (next) => setSize(next)} choices={[{ value: "s", label: "Small" }, { value: "m", label: "Medium" }, { value: "l", label: "Large" }]} />
+      )}
       <div className="w-full max-w-xl">
         <Group title="Editor" hint="Saved to `settings.json`.">
           <Toggle label="Word wrap" hint="Long lines fold." checked={asking} onChange={setAsking} />
