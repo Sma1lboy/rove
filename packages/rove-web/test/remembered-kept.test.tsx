@@ -6,10 +6,14 @@ import { AppModel } from "../src/model.ts"
 import { PageNav } from "../src/pages-host.tsx"
 import { lastReply, remember } from "../src/remembered.ts"
 import { createStore } from "../src/store.ts"
-import { UsageChips } from "../src/usage-view.tsx"
 
 const before = globalThis.localStorage
 afterAll(() => void Object.assign(globalThis, { localStorage: before }))
+
+const leaked = Reflect.get(globalThis, "window")
+Reflect.deleteProperty(globalThis, "window")
+const { UsageChips } = await import("../src/usage-view.tsx")
+if (leaked !== undefined) Reflect.set(globalThis, "window", leaked)
 
 const stored = new Map<string, string>()
 Object.assign(globalThis, {
@@ -31,9 +35,14 @@ const offline = () =>
 test("after a reload the rail paints the last mods and quota before the bridge answers", () => {
   const earlier = offline()
   remember(earlier, "builtinMods.list", undefined, { mods: [{ id: "kanban", installed: true }] })
-  remember(earlier, "usage.get", {}, {
-    usage: [{ vendor: "claude", name: "Claude", windows: [{ kind: "week", label: "7d", percent: 81 }] }],
-  })
+  remember(
+    earlier,
+    "usage.get",
+    {},
+    {
+      usage: [{ vendor: "claude", name: "Claude", windows: [{ kind: "week", label: "7d", percent: 81 }] }],
+    },
+  )
   remember(earlier, "diff.file", { path: "a" }, "big")
 
   locale.set("en")

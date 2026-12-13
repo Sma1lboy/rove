@@ -3,9 +3,10 @@ import type { TabRow, TaskRow, TasksPayload } from "rove-bridge/protocol"
 import { applyTasksPatch, isTasksPatch } from "rove-bridge/tasks-patch"
 import { type BridgeClient, BridgeRequestError } from "./bridge.ts"
 import { nextSky } from "./celestial/visits.ts"
+import { fetchInstalledMods, installedMods } from "./installed-mods.ts"
 import { narrowPane } from "./layout.ts"
 import { type TasksEdit, provisioned, taskEdit } from "./optimistic.ts"
-import { lastReply, remember, requestRemembered } from "./remembered.ts"
+import { requestRemembered } from "./remembered.ts"
 import { type Store, createStore } from "./store.ts"
 import { newSession, temporarySession, toast } from "./ui.ts"
 
@@ -45,11 +46,6 @@ interface Boot {
   readonly remote: readonly TaskRow[]
   readonly tabs: Readonly<Record<string, readonly TabRow[]>>
 }
-
-type ModsReply = { mods: readonly { id: string; installed: boolean }[] }
-
-const installedOf = (reply: ModsReply | undefined): ReadonlySet<string> =>
-  new Set(reply?.mods.filter((mod) => mod.installed).map((mod) => mod.id))
 
 function loadBoot(): Boot {
   try {
@@ -120,7 +116,7 @@ export class AppModel {
   viewingExtras: () => Readonly<Record<string, boolean>> = () => ({})
 
   constructor(readonly client: BridgeClient) {
-    this.installedMods = createStore(installedOf(lastReply<ModsReply>(client, "builtinMods.list")))
+    this.installedMods = createStore(installedMods(client))
     const boot = loadBoot()
     this.tasks.set(boot.tasks)
     this.remote.set(boot.remote)
@@ -179,10 +175,7 @@ export class AppModel {
   }
 
   async refreshMods(): Promise<void> {
-    try {
-      const reply = await this.client.request<ModsReply>("builtinMods.list")
-      this.installedMods.set(installedOf(remember(this.client, "builtinMods.list", undefined, reply)))
-    } catch {}
+    this.installedMods.set(await fetchInstalledMods(this.client).catch(() => this.installedMods.get()))
   }
 
   onSelect: () => void = () => {}
