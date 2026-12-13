@@ -1,4 +1,5 @@
-import { Preview } from "@/components/previews"
+import { Preview } from "@/components/preview"
+import { ThemeBuilder } from "@/components/theme-builder"
 import { source } from "@/lib/source"
 import { DocsBody, DocsDescription, DocsPage, DocsTitle } from "fumadocs-ui/layouts/docs/page"
 import defaultMdxComponents from "fumadocs-ui/mdx"
@@ -14,7 +15,7 @@ export default async function Page(props: PageProps<"/[[...slug]]">) {
       <DocsTitle>{page.data.title}</DocsTitle>
       <DocsDescription>{page.data.description}</DocsDescription>
       <DocsBody>
-        <MDX components={{ ...defaultMdxComponents, Preview }} />
+        <MDX components={{ ...defaultMdxComponents, Preview, ThemeBuilder }} />
       </DocsBody>
     </DocsPage>
   )
