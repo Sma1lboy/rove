@@ -175,7 +175,7 @@ worktree on the shared branch name. `taskRepos(task)` (in `rove-daemon`'s
   browser and phone clients (`rove --web`).
 - `packages/rove-web/` — the browser client the bridge serves.
 - `packages/rove-ui/` — Rove UI: component source the web client imports and other projects install with the
-  shadcn CLI (`registry.json`). Imports nothing from `rove-web`. Only `Button` so far.
+  shadcn CLI (`registry.json`). Imports nothing from `rove-web`. `Button` and `AgentStatus` so far.
 - `packages/rove-desktop/` — the desktop app: rove-web in its own Electron
   window against the local Rove (see [docs/DESKTOP.md](./DESKTOP.md)).
 - `packages/rove-weixin/` — the WeChat chat connector, bundled into the CLI.

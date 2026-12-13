@@ -1,3 +1,4 @@
+import { AGENT_STATES, AgentStatus } from "@sma1lboy/rove-ui/agent-status.tsx"
 import { type ReactNode, useLayoutEffect, useRef, useState } from "react"
 import type { RowStatus } from "rove-bridge/protocol"
 import { Overlays } from "../overlays.tsx"
@@ -224,6 +225,13 @@ function Marks() {
         <Named name="Dots">
           <Dots />
         </Named>
+      </Tile>
+      <Tile name="AgentStatus · AgentGlyph" from="packages/rove-ui/src/agent-status.tsx" wide>
+        <div className="flex flex-wrap gap-x-6 gap-y-2.5">
+          {AGENT_STATES.map((state) => (
+            <AgentStatus key={state} state={state} className="w-36" />
+          ))}
+        </div>
       </Tile>
       <Tile name="EngineIcon" from="ui/engine-icon.tsx">
         <EngineIcon icon={CLAUDE_ICON} name="Claude" />

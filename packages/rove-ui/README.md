@@ -8,7 +8,7 @@ npx shadcn@latest add @rove/button
 
 Rove imports these files directly (`@sma1lboy/rove-ui/button.tsx`), so there is one copy. `registry.json` lists what gets published; `bun run registry` turns it into the JSON files a registry serves.
 
-Today only `Button` lives here. The rest of `packages/rove-web/src/ui` moves over in later steps.
+Today `Button` and `AgentStatus` live here. The rest of `packages/rove-web/src/ui` moves over in later steps.
 
 ## Rules for a file in `src/`
 
