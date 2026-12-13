@@ -1,0 +1,10 @@
+/.source
+/.next
+/out
+next-env.d.ts
+*.tsbuildinfo
+node_modules
+.vercel/output
+/content/docs/components
+/app/rove-theme.css
+/public/r

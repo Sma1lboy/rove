@@ -4,7 +4,7 @@ const ROVE_WEB_HAS_ITS_OWN = new Set(["@custom-variant narrow (@media (max-width
 
 type Block = { [key: string]: string | Block }
 
-function rules(block: Block, indent = ""): string {
+export function rules(block: Block, indent = ""): string {
   return Object.entries(block)
     .map(([key, value]) =>
       typeof value === "string"
