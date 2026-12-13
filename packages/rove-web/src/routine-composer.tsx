@@ -387,7 +387,7 @@ export function RoutineComposer(props: {
               </label>
             </>
           )}
-          {error && <ErrorLine>※ {error}</ErrorLine>}
+          <ErrorLine>{error}</ErrorLine>
           {!editing && (
             <p className={`touch:empty:hidden! text-muted ${KB_LEGEND}`}>
               <Legend text={deviceHint(auto.composerLegend)} />

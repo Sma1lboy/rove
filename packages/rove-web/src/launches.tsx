@@ -8,6 +8,7 @@ import { createStore, useStore } from "./store.ts"
 import { launchFocus, newSession, page, toast } from "./ui.ts"
 import { Button } from "./ui/button.tsx"
 import { EngineIcon } from "./ui/engine-icon.tsx"
+import { ErrorLine } from "./ui/error-line.tsx"
 import { LAUNCH_HEAD, LAUNCH_HEAD_TEXT, LaunchRailRow } from "./ui/launch-row.tsx"
 import { PhoneStatusRow } from "./ui/phone-rows.tsx"
 import { ROW_TITLE_RUNNING } from "./ui/row.ts"
@@ -149,7 +150,7 @@ export function LaunchView({ model, id }: { model: AppModel; id: string }) {
         <p className="max-w-full truncate">{launch.repo}</p>
         {reason ? (
           <>
-            <p className="text-error">※ {t("launch.didNotStart", { error: reason.short })}</p>
+            <ErrorLine>{t("launch.didNotStart", { error: reason.short })}</ErrorLine>
             {reason.raw && (
               <pre className="m-0 max-h-24 w-full overflow-y-auto whitespace-pre-wrap break-words text-left font-mono text-meta text-subtle">
                 {reason.raw}
