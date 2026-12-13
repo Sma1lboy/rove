@@ -300,7 +300,22 @@ function States() {
       </Tile>
       <Tile name="ChatRow · ChatFoldRow" from="ui/transcript-row.tsx">
         <div className="flex w-full flex-col font-mono text-meta">
-          <ChatRow lead="running">Bash bun test test/refunds</ChatRow>
+          <ChatRow lead="running">Thinking</ChatRow>
+          <ChatRow lead="running" doing="reading">
+            Read src/webhooks/refund.ts
+          </ChatRow>
+          <ChatRow lead="running" doing="searching">
+            Grep "idempotency"
+          </ChatRow>
+          <ChatRow lead="running" doing="streaming">
+            Edit src/webhooks/refund.ts
+          </ChatRow>
+          <ChatRow lead="running" doing="executing">
+            Bash bun test test/refunds
+          </ChatRow>
+          <ChatRow lead="running" doing="indexing">
+            Compacting the conversation
+          </ChatRow>
           <ChatRow lead="ok">Read src/webhooks/refund.ts</ChatRow>
           <ChatRow lead="failed">Edit src/webhooks/refund.ts</ChatRow>
           <ChatFoldRow summary="3 tool calls">
