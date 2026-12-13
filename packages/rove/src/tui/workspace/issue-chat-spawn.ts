@@ -1,4 +1,5 @@
 import { withPinnedSessionId } from "@sma1lboy/rove-core/engine/engine-presets.ts"
+import type { FirstPrompt } from "@sma1lboy/rove-core/engine/first-prompt.ts"
 import { interactiveEngineCommand } from "@sma1lboy/rove-core/engine/interactive-command.ts"
 
 import { issueWorktreePrompt } from "@sma1lboy/rove-core/state/issue-chat.ts"
@@ -19,7 +20,7 @@ export interface IssueChatBackgroundSpawn {
   readonly ptyKey: string
   readonly command: readonly string[]
   readonly initialInput?: string
-  readonly firstMessage?: string
+  readonly firstMessage?: FirstPrompt
   readonly engineBin?: string
   readonly tabsSnapshot: TabsState
 }
@@ -69,7 +70,7 @@ export function buildIssueTabSpawn(input: {
 }): {
   readonly ptyKey: string
   readonly command: readonly string[]
-  readonly firstMessage?: string
+  readonly firstMessage?: FirstPrompt
   readonly engineBin?: string
 } {
   const base = interactiveEngineCommand(input.vendor)

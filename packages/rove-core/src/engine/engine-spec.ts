@@ -9,6 +9,7 @@ import {
   isBuiltinVendor,
 } from "@sma1lboy/rove-core/types/vendor.ts"
 import { ACP_ENGINE_SPEC, ACP_PROTOCOL } from "./acp-local/adapter.ts"
+import { antigravityCapabilities } from "./antigravity-local/capabilities.ts"
 import { trustAntigravityWorktree } from "./antigravity-local/trust.ts"
 import { BOB_SCREEN_MANIFEST } from "./bob-local/screen.ts"
 import { trustBobWorktree } from "./bob-local/trust.ts"
@@ -370,7 +371,7 @@ export const CONTRIB_ENGINE_SPECS: Record<string, ContribEngineSpec> = {
     effortLevels: ["low", "medium", "high", "xhigh", "max"],
     effortArgv: (base, level) => [...base, "--effort", level],
     permissionBypass: bypassFlag("--dangerously-skip-permissions"),
-    capabilities: { interruptSequence: "\u001b" },
+    capabilities: antigravityCapabilities,
     sessionIdentity: {
       sessionControlFlags: ["--conversation", "-r", "--resume", "--continue", "-c"],
       resumeArgv: (base, id) => [...base, "--conversation", id],

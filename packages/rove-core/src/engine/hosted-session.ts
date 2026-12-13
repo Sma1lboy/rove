@@ -7,6 +7,7 @@ import type { TerminalDefaultColors } from "@sma1lboy/rove-daemon/daemon/termina
 import { readPersistedTerminalDefaultColors } from "../theme/terminal-colors.ts"
 import { withDeliveryLock } from "./delivery-lock.ts"
 import { engineSpec } from "./engine-spec.ts"
+import { pasteImages } from "./first-prompt.ts"
 import {
   type HostedSessionClient,
   type HostedSessionRpc,
@@ -52,6 +53,7 @@ export function findHostedEngineKey(
 const SUBMIT_DELAY_MS = 150
 
 export interface HostedPromptDeliveryOpts {
+  readonly images?: readonly string[]
   readonly vendor?: VendorId | null
   readonly pasteReadyTimeoutMs?: number
 }
@@ -97,7 +99,7 @@ async function writeAndConfirm(
   opts?: HostedPromptDeliveryOpts,
 ): Promise<PromptWriteOutcome> {
   const ready = await awaitPasteReady(rpc, key, { timeoutMs: opts?.pasteReadyTimeoutMs })
-  const { bytes } = await writeHostedPrompt(rpc, key, prompt, { ready, vendor: opts?.vendor })
+  const { bytes } = await writeHostedPrompt(rpc, key, prompt, { ready, vendor: opts?.vendor, images: opts?.images })
   const confirmed = await confirmPromptLanded(rpc, key, prompt, sinceOffset)
   return { bytes, ready, confirmed }
 }
@@ -133,18 +135,24 @@ export async function writeHostedPrompt(
   rpc: HostedSessionRpc,
   key: string,
   prompt: string,
-  opts?: { readonly ready?: boolean; readonly vendor?: VendorId | null },
+  opts?: HostedPromptDeliveryOpts & { readonly ready?: boolean },
 ): Promise<{ readonly bytes: number }> {
   const bracketed = opts?.ready ?? (await awaitPasteReady(rpc, key))
   const capabilities = opts?.vendor ? engineSpec(opts.vendor).capabilities : undefined
   const prepared = capabilities?.preparePromptSubmission?.(prompt)
   const data = encodePaste(prepared ?? prompt, bracketed)
+  let bytes = prompt ? Buffer.byteLength(data) : 0
   await withDeliveryLock(key, async () => {
-    await rpc.request("pty.write", { key, data })
+    if (opts?.images?.length) {
+      if (!bracketed || capabilities?.firstPromptImages?.kind !== "paste")
+        throw new Error("Engine not ready for image paste")
+      bytes += await pasteImages(rpc, key, opts.images, capabilities.firstPromptImages.ready)
+    }
+    if (prompt) await rpc.request("pty.write", { key, data })
     await new Promise((resolve) => setTimeout(resolve, SUBMIT_DELAY_MS))
     await rpc.request("pty.write", { key, data: `${capabilities?.beforePromptSubmit ?? ""}\r` })
   })
-  return { bytes: Buffer.byteLength(data, "utf8") }
+  return { bytes }
 }
 
 export const deliverToHostedKey = writeHostedPromptIfLive

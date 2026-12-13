@@ -1,3 +1,4 @@
+import type { FirstPrompt } from "@sma1lboy/rove-core/engine/first-prompt.ts"
 /** @jsxImportSource @opentui/react */
 
 import type { BoxRenderable } from "@opentui/core"
@@ -46,7 +47,7 @@ export type TerminalProps = {
   onRequestFocus?: () => void
   command?: readonly string[]
   initialInput?: string
-  firstMessage?: string
+  firstMessage?: FirstPrompt
   engineBin?: string
   onExit?: (info?: { deadOnAttach?: boolean }) => void
   resetToken?: number

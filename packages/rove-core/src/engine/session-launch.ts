@@ -12,6 +12,7 @@ import type { TaskRepoView } from "@sma1lboy/rove-daemon/task-tree"
 import { readFieldNotes } from "../state/field-notes.ts"
 import { type PromptDeliveryIntent, resolveEngineLaunchInit } from "../state/repo-init.ts"
 import { protocolSpec, sessionProtocol } from "./engine-presets.ts"
+import { type FirstPrompt, firstPromptImages } from "./first-prompt.ts"
 import { exposedRepos, multiRepoNote, repoEnv } from "./multi-repo-launch.ts"
 import { prepareEngineProfileEnv } from "./profiles.ts"
 import { roveCliShimExport } from "./rove-cli-shim.ts"
@@ -178,7 +179,7 @@ export interface EngineSessionLaunchInput {
 export interface EngineSessionLaunch {
   readonly key: string
   readonly command: readonly string[]
-  readonly firstMessage?: string
+  readonly firstMessage?: FirstPrompt
   readonly initMarkerPath?: string
   readonly initTimeoutMs?: number
   readonly envPolicy?: AutomationEnvPolicy
@@ -206,7 +207,19 @@ export function buildEngineSessionLaunch(input: EngineSessionLaunchInput): Engin
   const remoteKey = remoteKeyForRepo(input.task.repo) ?? remoteKeyForRepo(input.worktreePath)
   if (remoteKey) throw new RemoteEngineLaunchError(remoteKey)
   const gates = input.protocolGates
-  const launchInit = resolveEngineLaunchInit(input.task.repo ?? "", input.worktreePath, input.promptIntent)
+  const protocol = protocolSpec(input.task.vendor)
+  const remote = (input.isRemoteWorkspace ?? isRemoteWorkspace)(input.worktreePath)
+  const imageInput = !remote && !input.envPolicy ? protocol.capabilities?.firstPromptImages : undefined
+  let intent = input.promptIntent
+  let images: readonly string[] | undefined
+  if (imageInput && "prompt" in intent) {
+    const message = firstPromptImages(intent.prompt)
+    if (message) {
+      images = message.images
+      intent = { ...intent, prompt: message.text }
+    }
+  }
+  const launchInit = resolveEngineLaunchInit(input.task.repo ?? "", input.worktreePath, intent)
   const notes = (input.readNotes ?? readFieldNotes)(input.task.repo ?? "")
   let argv = withWorktreeProtocol(
     input.argv,
@@ -223,16 +236,18 @@ export function buildEngineSessionLaunch(input: EngineSessionLaunchInput): Engin
     const extraDirs = repos.filter((r) => !r.primary).map((r) => r.worktreePath)
     argv = protocolSpec(input.task.vendor).addDirArgv?.(argv, extraDirs) ?? argv
   }
-  const protocol = protocolSpec(input.task.vendor)
-  const remote = (input.isRemoteWorkspace ?? isRemoteWorkspace)(input.worktreePath)
   if (remote) argv = protocol.remoteWorkspace?.argv(argv, input.worktreePath) ?? argv
   const delivery = input.firstMessageDelivery ?? protocol.firstMessageDelivery ?? "argv"
   const firstText =
     launchInit.firstMessage && repos
       ? `${multiRepoNote(repos)}\n\n${launchInit.firstMessage.text}`
       : launchInit.firstMessage?.text
-  const pasteFirstMessage = delivery === "paste" ? firstText : undefined
-  if (firstText && !pasteFirstMessage) argv = protocol.firstMessageArgv?.(argv, firstText) ?? [...argv, firstText]
+  let pasteFirstMessage: EngineSessionLaunch["firstMessage"]
+  if (images && imageInput) {
+    if (imageInput.kind === "argv") argv = imageInput.build(argv, images, firstText ?? "")
+    else pasteFirstMessage = { text: firstText ?? "", images }
+  } else if (delivery === "paste") pasteFirstMessage = firstText
+  else if (firstText) argv = protocol.firstMessageArgv?.(argv, firstText) ?? [...argv, firstText]
   const markerPath = launchInit.initScript ? worktreeInitMarkerPath(input.worktreePath) : undefined
   const initTimeoutMs = resolveRepoInitTimeoutSeconds(input.initTimeoutSeconds) * 1000
   const imageVars =
@@ -240,7 +255,7 @@ export function buildEngineSessionLaunch(input: EngineSessionLaunchInput): Engin
   const prefix = Object.entries(imageVars ?? {})
     .map(([key, value]) => `${key}=${quoteShellArg(value)} `)
     .join("")
-  const engine = prefix + quoteShellArgv(argv, { bareSafe: true })
+  const engine = prefix + quoteShellArgv(argv, { bareSafe: !images })
   const paths = [input.worktreePath, ...(repos ?? []).filter((r) => !r.primary).map((r) => r.worktreePath)]
   const trust = !remote && input.task.kind === "task" ? protocol.trustWorktreeArgv?.(paths) : undefined
   const script = engineLaunchLine(trust ? `${quoteShellArgv(trust)}\n${engine}` : engine, {

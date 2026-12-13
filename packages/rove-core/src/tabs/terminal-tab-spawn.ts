@@ -1,9 +1,10 @@
+import type { FirstPrompt } from "@sma1lboy/rove-core/engine/first-prompt.ts"
 import { remoteShellInput } from "@sma1lboy/rove-core/machines/remote-workspace.ts"
 
 export interface TabSpawn {
   readonly command: readonly string[]
   readonly initialInput?: string
-  readonly firstMessage?: string
+  readonly firstMessage?: FirstPrompt
   readonly engineBin?: string
 }
 
