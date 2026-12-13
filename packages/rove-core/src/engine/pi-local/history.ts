@@ -4,10 +4,11 @@ import path from "node:path"
 import type { Message } from "@sma1lboy/rove-core/types/engine.ts"
 import { realPathOrSelf } from "../../lib/real-path.ts"
 import { readTextFileIfRegular } from "../file-bounds.ts"
+import { fullHistory, readJsonlWindow } from "../history-window.ts"
 import type { EngineHistoryReader } from "../registry.ts"
 import { scanJsonlFromEnd } from "../transcript-tail.ts"
 import { userHome, vendorAgentDir } from "../vendor-home.ts"
-import { parsePiSessionRaw, piContextFromRecord } from "./history-parse.ts"
+import { parsePiSessionRaw, piContextFromRecord, piFold } from "./history-parse.ts"
 
 export type PiStoreVendor = "pi" | "omp"
 
@@ -179,7 +180,8 @@ export async function readHistory(
   const file = await findSessionFile(vendor, sessionId, deps)
   if (!file) return []
   const raw = await deps.readFile(file)
-  if (raw === null) return []
+  if (raw === null)
+    return deps === defaultPiHistoryDeps ? (await readJsonlWindow(file, piFold(sessionId), { limit: 50 })).messages : []
   return parsePiSessionRaw(file, raw, sessionId).messages
 }
 
@@ -187,6 +189,10 @@ function piFamilyHistoryReader(vendor: PiStoreVendor): EngineHistoryReader {
   return {
     listSessionIdsForWorktree: (worktree) => listSessionIdsForWorktree(vendor, worktree),
     readHistory: (sessionId) => readHistory(vendor, sessionId),
+    readHistoryWindow: async (sessionId, range) => {
+      const file = await findSessionFile(vendor, sessionId)
+      return file ? readJsonlWindow(file, piFold(sessionId), range) : fullHistory([], range)
+    },
     readUsageSnapshot: async (sessionId) => {
       const file = await findSessionFile(vendor, sessionId)
       if (!file) return undefined

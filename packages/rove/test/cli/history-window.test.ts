@@ -6,33 +6,48 @@ import { claudeFold } from "@sma1lboy/rove-core/engine/claude-code-local/history
 import { claudeHistoryReader } from "@sma1lboy/rove-core/engine/claude-code-local/history.ts"
 import { codexHistoryReader } from "@sma1lboy/rove-core/engine/codex-local/history.ts"
 import { type HistoryRange, readJsonlWindow } from "@sma1lboy/rove-core/engine/history-window.ts"
+import { piHistoryReader } from "@sma1lboy/rove-core/engine/pi-local/history.ts"
 import { afterEach, expect, it, vi } from "vitest"
 
 afterEach(() => vi.unstubAllEnvs())
 
-it.each(["claude", "codex"])(
+it.each(["claude", "codex", "pi"])(
   "pages a %s transcript far past 100 MB across a skipped line and a live append",
   async (vendor) => {
     const root = await mkdtemp(path.join(tmpdir(), "rove-large-history-"))
     const claude = vendor === "claude"
-    vi.stubEnv(claude ? "CLAUDE_CONFIG_DIR" : "CODEX_HOME", root)
-    const dir = path.join(root, claude ? "projects/example" : "sessions/2026/01/01")
+    const pi = vendor === "pi"
+    vi.stubEnv(claude ? "CLAUDE_CONFIG_DIR" : pi ? "PI_CODING_AGENT_DIR" : "CODEX_HOME", root)
+    const dir = path.join(root, claude ? "projects/example" : pi ? "sessions/example" : "sessions/2026/01/01")
     await mkdir(dir, { recursive: true })
     const sid = "0a5bc960-dca3-4d96-84e0-e3ec2e01d1a3"
-    const file = path.join(dir, claude ? `${sid}.jsonl` : `rollout-2026-01-01T00-00-00-${sid}.jsonl`)
+    const file = path.join(
+      dir,
+      claude
+        ? `${sid}.jsonl`
+        : pi
+          ? `2026-01-01T00-00-00-000Z_${sid}.jsonl`
+          : `rollout-2026-01-01T00-00-00-${sid}.jsonl`,
+    )
     const record = (n: number) => {
       const timestamp = `2026-01-01T00:00:0${n}Z`
       const message = { role: "assistant", content: `你好${n}` }
       return JSON.stringify(
         claude
           ? { timestamp, message }
-          : { timestamp, type: "response_item", payload: { type: "message", ...message } },
+          : pi
+            ? {
+                timestamp,
+                type: "message",
+                message: { role: "assistant", content: [{ type: "text", text: `你好${n}` }] },
+              }
+            : { timestamp, type: "response_item", payload: { type: "message", ...message } },
       )
     }
     await writeFile(file, `${record(1)}\n`)
     await truncate(file, 101 * 1024 * 1024)
     await appendFile(file, `\n${" ".repeat(256 * 1024 - 24)}${record(2)}\r\n${record(3)}`)
-    const reader = claude ? claudeHistoryReader : codexHistoryReader
+    const reader = claude ? claudeHistoryReader : pi ? piHistoryReader : codexHistoryReader
     const read = (cursor?: string | null) =>
       readTaskOutput(
         { taskId: "task", worktree: root, source: "auto", tab: "tab-1", limit: 2, cursor: cursor ?? undefined },
