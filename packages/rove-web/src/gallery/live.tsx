@@ -1,7 +1,18 @@
 import { type ReactNode, useState } from "react"
+import { BackgroundSection } from "../background-section.tsx"
+import { BotPanel } from "../bot-panel.tsx"
+import { BotsView } from "../bots-view.tsx"
 import { BridgeClient, bridgeUrl } from "../bridge.ts"
+import { ChecksSection } from "../checks-section.tsx"
+import { ContextView } from "../context-view.tsx"
 import { CrashBoundary } from "../crash-screen.tsx"
+import { FilesView } from "../files-view.tsx"
+import { IssuesView } from "../issues-view.tsx"
+import { KanbanView } from "../kanban-view.tsx"
 import { AppModel } from "../model.ts"
+import { ReviewQueueView } from "../review-queue-view.tsx"
+import { RoutinesView } from "../routines-view.tsx"
+import { SessionsView } from "../sessions-view.tsx"
 import { AboutSection } from "../settings-about.tsx"
 import { AppearanceSection } from "../settings-appearance.tsx"
 import { BotEndpoint } from "../settings-bot-endpoint.tsx"
@@ -19,8 +30,11 @@ import { McpConnector } from "../settings-mcp-connector.tsx"
 import { NotificationsSection } from "../settings-notifications.tsx"
 import { PhoneConnector } from "../settings-phone-connector.tsx"
 import { RoutingSection } from "../settings-routing.tsx"
+import { useStore } from "../store.ts"
 import { Select } from "../ui/select.tsx"
+import { UsageView } from "../usage-page.tsx"
 import { VoiceSection } from "../voice/settings-voice.tsx"
+import { WorktreesView } from "../worktrees-view.tsx"
 import { Tile } from "./tile.tsx"
 
 const client = new BridgeClient(bridgeUrl(), "")
@@ -52,7 +66,37 @@ const CONNECTORS: Record<string, () => ReactNode> = {
   "Bot endpoint": () => <BotEndpoint client={client} />,
 }
 
-function Pick(props: { name: string; from: string; label: string; of: Record<string, () => ReactNode> }) {
+function On({ id, show }: { id: string; show: (task: never) => ReactNode }) {
+  const task = useStore(model.tasks)?.tasks.find((row) => row.id === id)
+  return task ? show(task as never) : null
+}
+
+const PAGES: Record<string, () => ReactNode> = {
+  Sessions: () => <SessionsView model={model} />,
+  Bots: () => <BotsView model={model} />,
+  Routines: () => <RoutinesView model={model} />,
+  Issues: () => <IssuesView model={model} />,
+  Kanban: () => <KanbanView model={model} />,
+  "PRs waiting on me": () => <ReviewQueueView model={model} />,
+  Usage: () => <UsageView model={model} />,
+  Worktrees: () => <WorktreesView model={model} />,
+}
+
+const PANELS: Record<string, () => ReactNode> = {
+  "Bot panel": () => <On id="B-ALFRED" show={(task) => <BotPanel model={model} task={task} />} />,
+  Files: () => <On id="T-WORK" show={(task) => <FilesView model={model} task={task} />} />,
+  Checks: () => <On id="T-LAND" show={(task) => <ChecksSection model={model} task={task} />} />,
+  "Background tasks": () => <On id="T-WORK" show={(task) => <BackgroundSection model={model} task={task} />} />,
+  Context: () => <On id="B-ALFRED" show={(task) => <ContextView model={model} task={task} active />} />,
+}
+
+function Pick(props: {
+  name: string
+  from: string
+  label: string
+  of: Record<string, () => ReactNode>
+  page?: boolean
+}) {
   const names = Object.keys(props.of)
   const [at, setAt] = useState(names[0] as string)
   return (
@@ -64,7 +108,12 @@ function Pick(props: { name: string; from: string; label: string; of: Record<str
           picks={names.map((value) => ({ value, label: value }))}
           onPick={(next) => setAt(String(next))}
         />
-        <div key={at} className="max-h-150 min-w-0 overflow-y-auto">
+        <div
+          key={at}
+          className={
+            props.page ? "relative flex h-150 min-w-0 flex-col overflow-hidden" : "max-h-150 min-w-0 overflow-y-auto"
+          }
+        >
           <CrashBoundary>{props.of[at]?.()}</CrashBoundary>
         </div>
       </div>
@@ -77,6 +126,8 @@ export function LiveTiles() {
     <>
       <Pick name="Settings sections" from="settings-*.tsx, demo data" label="Section" of={SECTIONS} />
       <Pick name="Connectors" from="settings-*-connector.tsx, demo data" label="Connector" of={CONNECTORS} />
+      <Pick name="Pages" from="*-view.tsx, demo data" label="Page" of={PAGES} page />
+      <Pick name="Side panels" from="demo data" label="Panel" of={PANELS} page />
     </>
   )
 }

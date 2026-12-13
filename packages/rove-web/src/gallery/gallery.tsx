@@ -275,7 +275,7 @@ export function Gallery() {
             ["Composer", <ComposerTiles key="composer" />],
             ["Phone pieces", <PhoneTiles key="phone" />],
             ["Chat, transcript and cards", <ChatTiles key="chat" />],
-            ["Settings and connectors", <LiveTiles key="live" />],
+            ["Pages, panels and settings on demo data", <LiveTiles key="live" />],
             ["Marks and status", <Marks key="marks" />],
             ["States and motion", <States key="states" />],
           ] as const
