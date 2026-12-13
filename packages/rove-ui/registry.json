@@ -7,7 +7,7 @@
       "name": "theme",
       "type": "registry:theme",
       "title": "Rove UI tokens",
-      "description": "What Rove UI components need on top of a shadcn theme: seven more colour names with defaults worked out from the theme's own colours, a 4px radius, the 12px text size, a hairline rule, and the motion.",
+      "description": "What Rove UI components need on top of a shadcn theme: seven more colour names with defaults worked out from the theme's own colours, a 4px radius, the 12px and 13px text sizes, a hairline rule, and the motion.",
       "cssVars": {
         "theme": {
           "color-subtle-foreground": "var(--subtle-foreground)",
@@ -21,7 +21,11 @@
           "text-meta": "var(--fs-meta)",
           "text-meta--line-height": "normal",
           "shadow-popover": "var(--shadow-popover)",
-          "animate-shimmer": "shimmer 2.4s linear infinite"
+          "animate-shimmer": "shimmer 2.4s linear infinite",
+          "text-body": "var(--fs-body)",
+          "text-body--line-height": "normal",
+          "animate-sink-out": "sink-out 140ms ease-in forwards",
+          "animate-menu-in": "menu-in 120ms cubic-bezier(0.16, 1, 0.3, 1)"
         },
         "light": {
           "subtle-foreground": "var(--muted-foreground)",
@@ -34,7 +38,8 @@
           "hairline": "1px",
           "radius-xs": "4px",
           "fs-meta": "12px",
-          "shadow-popover": "0 2px 8px rgb(0 0 0 / 25%)"
+          "shadow-popover": "0 2px 8px rgb(0 0 0 / 25%)",
+          "fs-body": "13px"
         },
         "dark": {
           "success": "#9aca86",
@@ -55,6 +60,18 @@
           },
           "to": {
             "background-position": "-100% 0"
+          }
+        },
+        "@keyframes sink-out": {
+          "to": {
+            "opacity": "0",
+            "translate": "0 4px"
+          }
+        },
+        "@keyframes menu-in": {
+          "from": {
+            "opacity": "0",
+            "transform": "scale(0.96)"
           }
         }
       }
@@ -85,7 +102,8 @@
           "color-border": "var(--border)",
           "color-input": "var(--input)",
           "color-ring": "var(--ring)",
-          "radius-sm": "6px"
+          "radius-sm": "6px",
+          "radius-md": "8px"
         },
         "light": {
           "background": "#faf9f5",
@@ -186,6 +204,44 @@
           "path": "src/agent-status.tsx",
           "type": "registry:ui",
           "target": "@ui/rove/agent-status.tsx"
+        }
+      ]
+    },
+    {
+      "name": "icons",
+      "type": "registry:ui",
+      "title": "Chevron and Mark",
+      "description": "The two icon pieces the other components draw with: a fold chevron that turns, and Mark, a set of small inline symbols (check, close, more, back\u2026) sized to the text around them.",
+      "dependencies": ["@tabler/icons-react"],
+      "files": [
+        {
+          "path": "src/chevron.tsx",
+          "type": "registry:ui",
+          "target": "@ui/rove/chevron.tsx"
+        },
+        {
+          "path": "src/glyph.tsx",
+          "type": "registry:ui",
+          "target": "@ui/rove/glyph.tsx"
+        }
+      ]
+    },
+    {
+      "name": "menu",
+      "type": "registry:ui",
+      "title": "Menu",
+      "description": "A context or dropdown menu at a point on screen: sections, one level of submenu, checked items, shortcut hints, arrow and vim keys, type-ahead, and it flips to stay inside the window. You hold the open state and pass it in.",
+      "registryDependencies": ["@rove/theme", "@rove/icons"],
+      "files": [
+        {
+          "path": "src/menu.tsx",
+          "type": "registry:ui",
+          "target": "@ui/rove/menu.tsx"
+        },
+        {
+          "path": "src/menu-items.ts",
+          "type": "registry:ui",
+          "target": "@ui/rove/menu-items.ts"
         }
       ]
     }

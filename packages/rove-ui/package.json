@@ -18,7 +18,8 @@
     "try-install": "bash scripts/try-install.sh"
   },
   "peerDependencies": {
-    "react": "^19.0.0"
+    "react": "^19.0.0",
+    "@tabler/icons-react": "^3.55.0"
   },
   "devDependencies": {
     "@types/react": "^19.2.17"

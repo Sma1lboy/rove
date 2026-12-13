@@ -174,7 +174,7 @@ function Menus() {
   ]
   return (
     <>
-      <Tile name="ContextMenu (MenuSheet on a phone)" from="overlays.tsx, menu-sheet.tsx">
+      <Tile name="Menu (MenuSheet on a phone)" from="packages/rove-ui/src/menu.tsx, menu-sheet.tsx">
         <Button
           onClick={(e) => {
             const box = e.currentTarget.getBoundingClientRect()

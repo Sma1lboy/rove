@@ -1,3 +1,4 @@
+import { MENU_CHECK, MENU_SEP, menuClass, menuItemClass, menuKeyClass } from "@sma1lboy/rove-ui/menu.tsx"
 import type { CSSProperties } from "react"
 import { NERD } from "../rail-glyphs.ts"
 import { Button } from "../ui/button.tsx"
@@ -15,16 +16,7 @@ import {
   kbLaneClass,
   kbLaneDotClass,
 } from "../ui/kanban.ts"
-import {
-  INBOX_AGE,
-  INBOX_BADGE,
-  INBOX_LINE,
-  MENU_CHECK,
-  MENU_SEP,
-  menuClass,
-  menuItemClass,
-  menuKeyClass,
-} from "../ui/overlay.ts"
+import { INBOX_AGE, INBOX_BADGE, INBOX_LINE } from "../ui/overlay.ts"
 import {
   PR_LIST_GLYPH,
   PR_LIST_ITEM,

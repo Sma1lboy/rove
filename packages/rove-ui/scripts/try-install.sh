@@ -36,12 +36,21 @@ cat > components.json <<JSON
   "registries": { "@rove": "http://localhost:$port/r/{name}.json" }
 }
 JSON
-bunx shadcn@latest add @rove/theme-rove @rove/button @rove/agent-status -y
+bunx shadcn@latest add @rove/theme-rove @rove/button @rove/agent-status @rove/menu -y
 cat > src/App.tsx <<'APP'
+import { useState } from "react"
 import { AGENT_STATES, AgentStatus } from "@/components/ui/rove/agent-status"
 import { Button } from "@/components/ui/rove/button"
+import { Menu, type MenuState } from "@/components/ui/rove/menu"
 
 export default function App() {
+  const [menu, setMenu] = useState<MenuState | null>(null)
+  const [picked, setPicked] = useState("nothing")
+  const items = [
+    { label: "Rename", key: "R", run: () => setPicked("Rename") },
+    { label: "Move to", children: [{ label: "Done", run: () => setPicked("Done") }] },
+    { label: "Delete", danger: true, section: "danger", run: () => setPicked("Delete") },
+  ]
   return (
     <main className="flex min-h-screen flex-wrap items-center gap-2 bg-background p-6">
       <Button size="sm">Small</Button>
@@ -49,6 +58,16 @@ export default function App() {
       <Button tone="primary">Primary</Button>
       <Button tone="danger">Danger</Button>
       <Button tone="dangerQuiet" size="lg">Danger quiet</Button>
+      <Button
+        onClick={(e) => {
+          const box = e.currentTarget.getBoundingClientRect()
+          setMenu({ x: box.left, y: box.bottom + 4, items, target: e.currentTarget })
+        }}
+      >
+        Open menu
+      </Button>
+      <span>picked: {picked}</span>
+      <Menu state={menu} onClose={() => setMenu(null)} />
       {AGENT_STATES.map((state) => (
         <AgentStatus key={state} state={state} />
       ))}
