@@ -2,6 +2,7 @@ import { cardKind, cardLangPending } from "@sma1lboy/rove-core/cards/cards.ts"
 import { Children, Fragment, type ReactNode, createContext, useContext, useMemo } from "react"
 import { CardView } from "./cards/card-view.tsx"
 import { type Block, type Inline, parseMarkdown } from "./markdown-parse.ts"
+import { Mark } from "./ui/glyph.tsx"
 import { SEARCH_MARK } from "./ui/search.ts"
 import * as s from "./ui/transcript.ts"
 
@@ -100,6 +101,19 @@ function InlineView({ nodes, needle }: { nodes: readonly Inline[]; needle: strin
   })
 }
 
+// Read-only twin of the checkbox in ui/browser-picker-row.tsx.
+function TaskBox({ done }: { done: boolean }) {
+  return (
+    <span
+      role="img"
+      aria-label={done ? "done" : "not done"}
+      className={`mr-1.5 -ml-5 inline-grid size-4 translate-y-[3px] place-items-center rounded-sm border-hairline ${done ? "border-accent bg-accent text-paper" : "border-line-active bg-surface text-transparent"}`}
+    >
+      <Mark is="check" />
+    </span>
+  )
+}
+
 function BlockView({ block, needle, cards }: { block: Block; needle: string; cards: boolean }) {
   switch (block.t) {
     case "heading":
@@ -137,7 +151,11 @@ function BlockView({ block, needle, cards }: { block: Block; needle: string; car
       return (
         <Tag start={block.start} className={`${s.MD_LIST} ${block.ordered ? "list-decimal" : "list-disc"}`}>
           {each(block.items, (item) => (
-            <li style={{ marginLeft: `${item.depth * 1.25}rem` }}>
+            <li
+              className={item.done === undefined ? undefined : "list-none"}
+              style={{ marginLeft: `${item.depth * 1.25}rem` }}
+            >
+              {item.done !== undefined && <TaskBox done={item.done} />}
               <InlineView nodes={item.c} needle={needle} />
             </li>
           ))}

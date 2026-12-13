@@ -70,3 +70,13 @@ describe("parseInline", () => {
     expect(parseInline("<script>x</script>")).toEqual([{ t: "text", v: "<script>x</script>" }])
   })
 })
+
+describe("task lists", () => {
+  test("GFM `[ ]` / `[x]` items carry done, in any list marker and depth; plain `[` text stays text", () => {
+    const [bullets, numbered] = parseMarkdown("- [x] a\n  * [ ] b\n- [link](https://x.io)\n\n1. [X] c")
+    const done = (b: unknown) => (b as unknown as { items: { done?: boolean }[] }).items.map((i) => i.done)
+    expect(done(bullets)).toEqual([true, false, undefined])
+    expect(done(numbered)).toEqual([true])
+    expect((bullets as unknown as { items: { c: unknown }[] }).items[0]?.c).toEqual([{ t: "text", v: "a" }])
+  })
+})

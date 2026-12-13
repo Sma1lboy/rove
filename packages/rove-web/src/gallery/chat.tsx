@@ -22,6 +22,7 @@ The total was off by a cent because each line was rounded **before** the sum. Tw
 
 - [x] unit test for the 3-line case
 - [ ] backfill the 41 affected orders
+  * [x] dry run on staging
 
 \`\`\`ts
 const total = Math.round(lines.reduce((sum, line) => sum + line.cents, 0))
