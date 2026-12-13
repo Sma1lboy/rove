@@ -24,7 +24,7 @@ import {
   useTaskRepos,
 } from "./pages-kit.ts"
 import { PendingStarts } from "./pending-starts.tsx"
-import { lastReply, requestRemembered } from "./remembered.ts"
+import { lastReply, remember, requestRemembered, useRemembered } from "./remembered.ts"
 import { RoutineComposer, routineCreateArgs } from "./routine-composer.tsx"
 import { RoutineDetail } from "./routine-detail.tsx"
 import { routineEngineEditor } from "./routine-engine-editor.tsx"
@@ -40,8 +40,10 @@ import { PAGE, PAGE_TITLE, PG_ACTIONS, PG_LIST, PG_NOTICE, PG_TOP } from "./ui/p
 import { PhonePage } from "./ui/phone.tsx"
 import { RT_BODY, RT_DETAIL, RT_PAGE } from "./ui/routines.ts"
 import { Segmented } from "./ui/segmented.tsx"
+import { Stale, staleClass } from "./ui/stale.tsx"
 
 const POLL_MS = 5_000
+const NO_ROUTINES: RoutinesReply = { automations: [], keepsDaemonAlive: false }
 
 type EngineName = { readonly id: string; readonly name: string }
 
@@ -54,7 +56,8 @@ export function RoutinesView({ model }: { model: AppModel }) {
   const payload = useStore(model.tasks)
   const taskRepos = useTaskRepos(model)
   const focusRepo = useSelectedRepo(model)
-  const [reply, setReply] = useState<RoutinesReply | null>(() => lastReply<RoutinesReply>(c, "routine.list") ?? null)
+  const routines = useRemembered<RoutinesReply>(c, "routine.list", undefined, { cue: tick })
+  const reply = routines.value ?? (routines.failed ? NO_ROUTINES : null)
   const [modeFilter, setModeFilter] = useState<"all" | "schedule" | "event">("all")
   const [cursorId, setCursorId] = useState<string | null>(null)
   const [busy, setBusy] = useState<string | null>(null)
@@ -62,17 +65,6 @@ export function RoutinesView({ model }: { model: AppModel }) {
   const root = usePageFocus()
   const cronT = useCronTranslate()
   const detail = useRef<HTMLDivElement>(null)
-
-  // biome-ignore lint/correctness/useExhaustiveDependencies: tick is a trigger the body doesn't read
-  useEffect(() => {
-    let live = true
-    requestRemembered<RoutinesReply>(c, "routine.list")
-      .then((res) => live && setReply(res))
-      .catch(() => live && setReply((prev) => prev ?? { automations: [], keepsDaemonAlive: false }))
-    return () => {
-      live = false
-    }
-  }, [c, tick])
 
   const enginesVersion = useEnginesVersion()
   const [engineNames, setEngineNames] = useState<readonly EngineName[]>(
@@ -329,9 +321,11 @@ export function RoutinesView({ model }: { model: AppModel }) {
             id: selected.id,
             ...fields,
           })
-          setReply((old) =>
-            old ? { ...old, automations: old.automations.map((a) => (a.id === selected.id ? automation : a)) } : old,
-          )
+          if (reply)
+            remember(c, "routine.list", undefined, {
+              ...reply,
+              automations: reply.automations.map((a) => (a.id === selected.id ? automation : a)),
+            })
           reload()
         } finally {
           setBusy(null)
@@ -396,7 +390,7 @@ export function RoutinesView({ model }: { model: AppModel }) {
           <p className="keys-only">{auto.emptyHint}</p>
         </div>
       ) : phone ? (
-        <>
+        <Stale stale={routines.stale}>
           <div className="mb-2">{modePicker}</div>
           <RoutinesPhoneList
             sections={sections}
@@ -409,9 +403,9 @@ export function RoutinesView({ model }: { model: AppModel }) {
               setSheet(true)
             }}
           />
-        </>
+        </Stale>
       ) : (
-        <div className={RT_BODY}>
+        <div className={`${RT_BODY} ${staleClass(routines.stale)}`} aria-busy={routines.stale || undefined}>
           <RoutinesDesktopList
             listRef={list}
             header={modePicker}

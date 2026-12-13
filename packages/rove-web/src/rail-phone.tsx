@@ -2,6 +2,7 @@ import type { ThemePackageManifest } from "@sma1lboy/rove-core/theme/package/ind
 import { type ReactNode, memo, useEffect, useState } from "react"
 import { BotAvatar } from "./bot-avatar.tsx"
 import { botAction, botStatusLabel, freshBots, isBot } from "./bots.ts"
+import type { Hello } from "./bridge.ts"
 import { openComputers } from "./computers-dialog.tsx"
 import { nameCurrentComputer } from "./computers.ts"
 import { t, useLocale } from "./i18n/index.ts"
@@ -18,7 +19,7 @@ import { openViewMenu } from "./rail-sort.ts"
 import type { RailRowProps } from "./rail-view.tsx"
 import { BOTS_KEY } from "./rail.ts"
 import { relayed } from "./relay-transport.ts"
-import { lastReply, requestRemembered } from "./remembered.ts"
+import { lastReply, remember, requestRemembered } from "./remembered.ts"
 import { type RoutinesReply, routineNeedsYou } from "./routines-data.ts"
 import { DOWN_GRACE_MS, useDownFor } from "./status-bar.tsx"
 import { useSelector, useStore } from "./store.ts"
@@ -261,9 +262,13 @@ function iosShell(): { postMessage(body: string): void } | undefined {
 
 export function PhoneComputer({ model }: { model: AppModel }) {
   useLocale()
-  const hello = useStore(model.client.conn).hello
+  const live = useStore(model.client.conn).hello
+  const hello = live ?? lastReply<Hello>(model, "hello")
   const host = hello ? (hello.name ?? hello.host.replace(/\.(local|lan|home|localdomain)$/i, "")) : undefined
   const shell = iosShell()
+  useEffect(() => {
+    if (live) remember(model, "hello", undefined, live)
+  }, [model, live])
   useEffect(() => {
     if (host) shell?.postMessage(`host:${host}`)
     if (host && relayed) nameCurrentComputer(host)

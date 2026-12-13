@@ -28,6 +28,7 @@ import { useNarrow } from "./layout.ts"
 import { Button } from "./ui/button.tsx"
 import { PAGE } from "./ui/page.ts"
 import { PhonePage } from "./ui/phone.tsx"
+import { staleClass } from "./ui/stale.tsx"
 const POLL_MS = 5_000
 const MIN_BOARD_PX = 760
 import {
@@ -54,7 +55,7 @@ export function KanbanView({ model }: { model: AppModel }) {
   const { kanban, group, nav } = useCopy()
   const phone = useNarrow()
   const [tick, reload] = useReload(POLL_MS)
-  const boards = useBoards(model, tick)
+  const { boards, stale } = useBoards(model, tick)
   const { engines, defaultEngine } = useEngines(model)
   const payload = useStore(model.tasks)
   const selectedRepo = useSelectedRepo(model)
@@ -401,7 +402,7 @@ export function KanbanView({ model }: { model: AppModel }) {
         {board.readError ? (
           <p className="text-error">{fill(kanban.readFailed, { error: board.readError })}</p>
         ) : narrow && activeLane ? (
-          <div className={KB_SINGLE} ref={scroller}>
+          <div className={`${KB_SINGLE} ${staleClass(stale)}`} aria-busy={stale || undefined} ref={scroller}>
             <div className={`mono ${KB_STRIP}`}>
               {columns.map((col) => (
                 <button
@@ -427,7 +428,7 @@ export function KanbanView({ model }: { model: AppModel }) {
             {lane(activeLane, false)}
           </div>
         ) : (
-          <div className={KB_BOARD} ref={scroller}>
+          <div className={`${KB_BOARD} ${staleClass(stale)}`} aria-busy={stale || undefined} ref={scroller}>
             {columns.map((col) => lane(col, true))}
           </div>
         )}

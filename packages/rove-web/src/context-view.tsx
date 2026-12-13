@@ -11,6 +11,7 @@ import { Chevron } from "./ui/chevron.tsx"
 import * as s from "./ui/context.ts"
 import { Mark } from "./ui/glyph.tsx"
 import { Fold } from "./ui/motion.tsx"
+import { Stale } from "./ui/stale.tsx"
 
 const POLL_MS = 10_000
 const COLOURS: Readonly<Record<string, string>> = {
@@ -231,7 +232,7 @@ export function ContextReading({
   )
   if (compact)
     return (
-      <div className={s.ctxStaleClass(stale)} aria-busy={stale}>
+      <Stale stale={stale}>
         <Button
           variant="row"
           className={`${BOT_FOLD_TOGGLE} w-full`}
@@ -249,7 +250,7 @@ export function ContextReading({
             {breakdown}
           </div>
         </Fold>
-      </div>
+      </Stale>
     )
   return (
     <div className={s.CTX} data-align-left="panel">
