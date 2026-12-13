@@ -1,0 +1,17 @@
+/* Generated from registry.json by scripts/theme-css.ts. Edit registry.json, then run the script. */
+@theme inline {
+  --animate-shimmer: shimmer 2.4s linear infinite;
+}
+@custom-variant touch (@media (hover: none) and (pointer: coarse));
+@utility border-hairline {
+  border-width: var(--hairline);
+  border-style: solid;
+}
+@keyframes shimmer {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: -100% 0;
+  }
+}

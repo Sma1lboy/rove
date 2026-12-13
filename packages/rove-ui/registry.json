@@ -7,25 +7,16 @@
       "name": "theme",
       "type": "registry:theme",
       "title": "Rove UI tokens",
-      "description": "The colour, radius, type and motion variables Rove UI components read, and the variants and utility they use.",
+      "description": "What Rove UI components need on top of a shadcn theme: seven more colour names with defaults worked out from the theme's own colours, a 4px radius, the 12px text size, a hairline rule, and the motion.",
       "cssVars": {
         "theme": {
-          "color-background": "var(--background)",
-          "color-foreground": "var(--foreground)",
-          "color-popover": "var(--popover)",
-          "color-primary": "var(--primary)",
-          "color-primary-foreground": "var(--primary-foreground)",
-          "color-primary-soft": "var(--primary-soft)",
-          "color-secondary": "var(--secondary)",
-          "color-muted-foreground": "var(--muted-foreground)",
           "color-subtle-foreground": "var(--subtle-foreground)",
-          "color-accent": "var(--accent)",
-          "color-selected": "var(--selected)",
-          "color-destructive": "var(--destructive)",
-          "color-border": "var(--border)",
           "color-border-strong": "var(--border-strong)",
-          "color-ring": "var(--ring)",
-          "radius-sm": "var(--radius-sm)",
+          "color-primary-soft": "var(--primary-soft)",
+          "color-selected": "var(--selected)",
+          "color-success": "var(--success)",
+          "color-warning": "var(--warning)",
+          "color-info": "var(--info)",
           "radius-xs": "var(--radius-xs)",
           "text-meta": "var(--fs-meta)",
           "text-meta--line-height": "normal",
@@ -33,26 +24,22 @@
           "animate-shimmer": "shimmer 2.4s linear infinite"
         },
         "light": {
-          "background": "#141413",
-          "secondary": "#2b2a27",
-          "selected": "#33312e",
-          "border": "#3a3835",
-          "border-strong": "#75706a",
-          "foreground": "#eae7df",
-          "muted-foreground": "#a9a39a",
-          "subtle-foreground": "#9d9a95",
-          "primary": "#cc785c",
+          "subtle-foreground": "var(--muted-foreground)",
+          "border-strong": "color-mix(in oklab, var(--foreground) 45%, var(--background))",
           "primary-soft": "color-mix(in srgb, var(--primary) 14%, transparent)",
-          "accent": "color-mix(in srgb, var(--foreground) 7%, transparent)",
-          "destructive": "#ec6f74",
-          "ring": "var(--primary)",
-          "popover": "#121211",
+          "selected": "color-mix(in oklab, var(--foreground) 12%, var(--background))",
+          "success": "#2e7c4c",
+          "warning": "#8a6220",
+          "info": "#1b6cc0",
           "hairline": "1px",
-          "radius-sm": "6px",
           "radius-xs": "4px",
           "fs-meta": "12px",
-          "shadow-popover": "0 2px 8px rgb(0 0 0 / 25%)",
-          "primary-foreground": "#141413"
+          "shadow-popover": "0 2px 8px rgb(0 0 0 / 25%)"
+        },
+        "dark": {
+          "success": "#9aca86",
+          "warning": "#e8c96b",
+          "info": "#61aaf2"
         }
       },
       "css": {
@@ -68,6 +55,90 @@
           },
           "to": {
             "background-position": "-100% 0"
+          }
+        }
+      }
+    },
+    {
+      "name": "theme-rove",
+      "type": "registry:theme",
+      "title": "Rove's colours",
+      "description": "Rove's own look as a shadcn theme, light and dark: warm paper, dark ink and a terracotta brand colour. Install it in place of another shadcn theme, or skip it and keep yours.",
+      "registryDependencies": ["@rove/theme"],
+      "cssVars": {
+        "theme": {
+          "color-background": "var(--background)",
+          "color-foreground": "var(--foreground)",
+          "color-card": "var(--card)",
+          "color-card-foreground": "var(--card-foreground)",
+          "color-popover": "var(--popover)",
+          "color-popover-foreground": "var(--popover-foreground)",
+          "color-primary": "var(--primary)",
+          "color-primary-foreground": "var(--primary-foreground)",
+          "color-secondary": "var(--secondary)",
+          "color-secondary-foreground": "var(--secondary-foreground)",
+          "color-muted": "var(--muted)",
+          "color-muted-foreground": "var(--muted-foreground)",
+          "color-accent": "var(--accent)",
+          "color-accent-foreground": "var(--accent-foreground)",
+          "color-destructive": "var(--destructive)",
+          "color-border": "var(--border)",
+          "color-input": "var(--input)",
+          "color-ring": "var(--ring)",
+          "radius-sm": "6px"
+        },
+        "light": {
+          "background": "#faf9f5",
+          "foreground": "#1a1917",
+          "card": "#f0eee6",
+          "popover": "#f7f6f2",
+          "card-foreground": "#1a1917",
+          "popover-foreground": "#1a1917",
+          "secondary-foreground": "#1a1917",
+          "accent-foreground": "#1a1917",
+          "primary": "#b5532f",
+          "primary-foreground": "#faf9f5",
+          "secondary": "#eae7df",
+          "muted": "#eae7df",
+          "muted-foreground": "#5e5953",
+          "accent": "color-mix(in srgb, var(--foreground) 7%, transparent)",
+          "destructive": "#ad2f36",
+          "border": "#d9d5cc",
+          "input": "#d9d5cc",
+          "ring": "#b5532f",
+          "subtle-foreground": "#66615a",
+          "border-strong": "#8d877d",
+          "selected": "#e2ded4"
+        },
+        "dark": {
+          "background": "#141413",
+          "foreground": "#eae7df",
+          "card": "#1a1917",
+          "popover": "#121211",
+          "card-foreground": "#eae7df",
+          "popover-foreground": "#eae7df",
+          "secondary-foreground": "#eae7df",
+          "accent-foreground": "#eae7df",
+          "primary": "#cc785c",
+          "primary-foreground": "#141413",
+          "secondary": "#2b2a27",
+          "muted": "#2b2a27",
+          "muted-foreground": "#a9a39a",
+          "accent": "color-mix(in srgb, var(--foreground) 7%, transparent)",
+          "destructive": "#ec6f74",
+          "border": "#3a3835",
+          "input": "#3a3835",
+          "ring": "#cc785c",
+          "subtle-foreground": "#9d9a95",
+          "border-strong": "#75706a",
+          "selected": "#33312e"
+        }
+      },
+      "css": {
+        "@layer base": {
+          "body": {
+            "background-color": "var(--background)",
+            "color": "var(--foreground)"
           }
         }
       }

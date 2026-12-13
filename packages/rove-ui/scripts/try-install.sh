@@ -36,7 +36,7 @@ cat > components.json <<JSON
   "registries": { "@rove": "http://localhost:$port/r/{name}.json" }
 }
 JSON
-bunx shadcn@latest add @rove/button @rove/agent-status -y
+bunx shadcn@latest add @rove/theme-rove @rove/button @rove/agent-status -y
 cat > src/App.tsx <<'APP'
 import { AGENT_STATES, AgentStatus } from "@/components/ui/rove/agent-status"
 import { Button } from "@/components/ui/rove/button"
