@@ -36,18 +36,22 @@ cat > components.json <<JSON
   "registries": { "@rove": "http://localhost:$port/r/{name}.json" }
 }
 JSON
-bunx shadcn@latest add @rove/button -y
+bunx shadcn@latest add @rove/button @rove/agent-status -y
 cat > src/App.tsx <<'APP'
+import { AGENT_STATES, AgentStatus } from "@/components/ui/rove/agent-status"
 import { Button } from "@/components/ui/rove/button"
 
 export default function App() {
   return (
-    <main className="flex min-h-screen items-center gap-2 bg-paper p-6">
+    <main className="flex min-h-screen flex-wrap items-center gap-2 bg-paper p-6">
       <Button size="sm">Small</Button>
       <Button>Neutral</Button>
       <Button tone="primary">Primary</Button>
       <Button tone="danger">Danger</Button>
       <Button tone="dangerQuiet" size="lg">Danger quiet</Button>
+      {AGENT_STATES.map((state) => (
+        <AgentStatus key={state} state={state} />
+      ))}
     </main>
   )
 }

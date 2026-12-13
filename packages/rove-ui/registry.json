@@ -7,7 +7,7 @@
       "name": "theme",
       "type": "registry:theme",
       "title": "Rove UI tokens",
-      "description": "The colour, radius and type variables Rove UI components read, and the two variants and one utility they use.",
+      "description": "The colour, radius, type and motion variables Rove UI components read, and the variants and utility they use.",
       "cssVars": {
         "theme": {
           "color-paper": "var(--paper)",
@@ -28,7 +28,8 @@
           "radius-xs": "var(--radius-xs)",
           "text-meta": "var(--fs-meta)",
           "text-meta--line-height": "normal",
-          "shadow-popover": "var(--shadow-popover)"
+          "shadow-popover": "var(--shadow-popover)",
+          "animate-shimmer": "shimmer 2.4s linear infinite"
         },
         "light": {
           "paper": "#141413",
@@ -58,15 +59,36 @@
         "@utility border-hairline": {
           "border-width": "var(--hairline)",
           "border-style": "solid"
+        },
+        "@keyframes shimmer": {
+          "from": {
+            "background-position": "100% 0"
+          },
+          "to": {
+            "background-position": "-100% 0"
+          }
         }
       }
+    },
+    {
+      "name": "cn",
+      "type": "registry:ui",
+      "title": "cn",
+      "description": "Joins class names, skipping the falsy ones.",
+      "files": [
+        {
+          "path": "src/cn.ts",
+          "type": "registry:ui",
+          "target": "@ui/rove/cn.ts"
+        }
+      ]
     },
     {
       "name": "button",
       "type": "registry:ui",
       "title": "Button",
       "description": "A boxed button in three heights (24, 28, 32) and four tones, plus the link, icon and pill kinds.",
-      "registryDependencies": ["@rove/theme"],
+      "registryDependencies": ["@rove/theme", "@rove/cn"],
       "files": [
         {
           "path": "src/button.tsx",
@@ -74,14 +96,23 @@
           "target": "@ui/rove/button.tsx"
         },
         {
-          "path": "src/cn.ts",
-          "type": "registry:ui",
-          "target": "@ui/rove/cn.ts"
-        },
-        {
           "path": "src/recipes.ts",
           "type": "registry:ui",
           "target": "@ui/rove/recipes.ts"
+        }
+      ]
+    },
+    {
+      "name": "agent-status",
+      "type": "registry:ui",
+      "title": "Agent status",
+      "description": "One line that says what an agent is doing: a moving dot-matrix glyph, a label with a sweep of light and cycling dots. Twelve states from thinking to done and error.",
+      "registryDependencies": ["@rove/theme", "@rove/cn"],
+      "files": [
+        {
+          "path": "src/agent-status.tsx",
+          "type": "registry:ui",
+          "target": "@ui/rove/agent-status.tsx"
         }
       ]
     }
