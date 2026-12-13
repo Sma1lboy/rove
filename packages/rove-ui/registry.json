@@ -432,6 +432,65 @@
           "target": "@ui/rove/confirm-inline.tsx"
         }
       ]
+    },
+    {
+      "name": "text-field",
+      "type": "registry:ui",
+      "title": "TextField",
+      "description": "A one-line text field with a clear button and, optionally, a chevron that opens a list of suggestions you draw.",
+      "registryDependencies": ["@rove/theme", "@rove/icons"],
+      "dependencies": ["@tabler/icons-react"],
+      "files": [
+        {
+          "path": "src/text-field.tsx",
+          "type": "registry:ui",
+          "target": "@ui/rove/text-field.tsx"
+        },
+        {
+          "path": "src/recipes.ts",
+          "type": "registry:ui",
+          "target": "@ui/rove/recipes.ts"
+        }
+      ]
+    },
+    {
+      "name": "number-field",
+      "type": "registry:ui",
+      "title": "NumberField",
+      "description": "A whole-number field with step arrows; arrow keys and the wheel step it, and it clamps to its range when you leave.",
+      "registryDependencies": ["@rove/theme", "@rove/icons"],
+      "files": [
+        {
+          "path": "src/number-field.tsx",
+          "type": "registry:ui",
+          "target": "@ui/rove/number-field.tsx"
+        },
+        {
+          "path": "src/recipes.ts",
+          "type": "registry:ui",
+          "target": "@ui/rove/recipes.ts"
+        }
+      ]
+    },
+    {
+      "name": "toolbar-search",
+      "type": "registry:ui",
+      "title": "ToolbarSearch",
+      "description": "A search field with a magnifier, the height of the other controls in a toolbar.",
+      "registryDependencies": ["@rove/theme", "@rove/cn"],
+      "dependencies": ["@tabler/icons-react"],
+      "files": [
+        {
+          "path": "src/toolbar-search.tsx",
+          "type": "registry:ui",
+          "target": "@ui/rove/toolbar-search.tsx"
+        },
+        {
+          "path": "src/recipes.ts",
+          "type": "registry:ui",
+          "target": "@ui/rove/recipes.ts"
+        }
+      ]
     }
   ]
 }

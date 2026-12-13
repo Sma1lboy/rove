@@ -11,7 +11,7 @@ function rules(block: Block, indent = ""): string {
         ? `${indent}${key}: ${value};\n`
         : Object.keys(value).length === 0
           ? `${indent}${key};\n`
-          : `${indent}${key} {\n${rules(value, `${indent}  `)}${indent}}\n`,
+          : `${indent}${key.replaceAll(", ", `,\n${indent}`)} {\n${rules(value, `${indent}  `)}${indent}}\n`,
     )
     .join("")
 }

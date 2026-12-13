@@ -39,7 +39,8 @@
   }
 }
 @keyframes dot {
-  0%, 100% {
+  0%,
+  100% {
     opacity: 0.25;
   }
   40% {
@@ -73,7 +74,8 @@
   }
 }
 @keyframes row-new {
-  0%, 45% {
+  0%,
+  45% {
     background-color: var(--primary-soft);
   }
   100% {
