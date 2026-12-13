@@ -8,7 +8,7 @@ npx shadcn@latest add @rove/button
 
 Rove imports these files directly (`@sma1lboy/rove-ui/button.tsx`), so there is one copy. `registry.json` lists what gets published; `bun run registry` turns it into the JSON files a registry serves.
 
-Today `Button`, `AgentStatus`, `Menu`, `MenuSheet`, `Segmented`, `Tabs`, `Switch`, `Keycap`, `Dots`, `ErrorLine`, `Fold`, `Swap`, `Arrive`, `ConfirmInline`, `TextField`, `NumberField`, `ToolbarSearch`, `Pending`, `Stale`, `Sheet`, `PickSheet`, `SwipeRow`, `Select`, the settings rows (`Group`, `Row`, `Toggle`, `Choice`, `TextRow`, `IntRow`, `ReadOnlyRow`), `Chevron` and `Mark` live here. The rest of `packages/rove-web/src/ui` moves over in later steps.
+Today `Button`, `AgentStatus`, `Menu`, `MenuSheet`, `Segmented`, `Tabs`, `Switch`, `Keycap`, `Dots`, `ErrorLine`, `Fold`, `Swap`, `Arrive`, `ConfirmInline`, `TextField`, `NumberField`, `ToolbarSearch`, `Pending`, `Stale`, `DialogShell`, `TextDialog`, `ConfirmDialog`, `ChoiceDialog`, `Sheet`, `PickSheet`, `SwipeRow`, `Select`, the settings rows (`Group`, `Row`, `Toggle`, `Choice`, `TextRow`, `IntRow`, `ReadOnlyRow`), `Chevron` and `Mark` live here. The rest of `packages/rove-web/src/ui` moves over in later steps.
 
 ## Rules for a file in `src/`
 
@@ -26,7 +26,7 @@ Today `Button`, `AgentStatus`, `Menu`, `MenuSheet`, `Segmented`, `Tabs`, `Switch
 
 Components read shadcn's colour names plus seven of ours (`subtle-foreground`, `border-strong`, `primary-soft`, `selected`, `success`, `warning`, `info`). Two registry items cover them:
 
-- `theme` is what every component depends on. It adds the seven names with defaults worked out from the project's own shadcn colours, and never sets a name shadcn owns, so a project keeps the theme it has. It also carries the 4px radius, the 12px and 13px text sizes, the hairline rule, the `touch`, `narrow`, `w-narrow` and `keyboard` variants, the scrim colour behind a sheet (half-black unless the project sets `--scrim`) and the motion.
+- `theme` is what every component depends on. It adds the seven names with defaults worked out from the project's own shadcn colours, and never sets a name shadcn owns, so a project keeps the theme it has. It also carries the 4px radius, the 12px and 13px text sizes, the hairline rule, the `touch`, `narrow`, `w-narrow`, `keyboard` and `short` variants, the 14px and 16px text sizes, the scrim colour behind a sheet (half-black unless the project sets `--scrim`) and the motion.
 - `theme-rove` is Rove's own colours as a shadcn theme: light on `:root`, dark under `.dark`. A project without a shadcn theme installs it; a project with one can skip it. `packages/rove-web/test/rove-ui-theme.test.ts` fails when these values drift from Rove's bundled `claude` theme.
 
-Rove's stylesheet does not take colours from here, a Rove theme sets them at run time. It does import `theme.css`, which `bun scripts/theme-css.ts` writes from the `theme` item: the motion, `border-hairline`, `touch`, `w-narrow` and `keyboard`. Run the script after editing that item; the same test fails when the file is out of date. `narrow` is left out of `theme.css` because Rove's follows its own layout class, not the viewport.
+Rove's stylesheet does not take colours from here, a Rove theme sets them at run time. It does import `theme.css`, which `bun scripts/theme-css.ts` writes from the `theme` item: the motion, `border-hairline`, `touch`, `w-narrow`, `keyboard` and `short`. Run the script after editing that item; the same test fails when the file is out of date. `narrow` is left out of `theme.css` because Rove's follows its own layout class, not the viewport.

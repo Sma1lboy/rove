@@ -1,6 +1,7 @@
 import { FIELD_EDGE, FIELD_FRAME } from "@sma1lboy/rove-ui/recipes.ts"
 
 export { FIELD_EDGE, FIELD_FRAME }
+export { ACTIONS, INPUT, INPUT_FRAME, LINK } from "@sma1lboy/rove-ui/dialog-recipes.ts"
 
 export const PLACEHOLDER_LINE = "mx-2.5 my-3 font-mono text-meta text-subtle-foreground"
 
@@ -22,13 +23,6 @@ export const suggestRowClass = (o: { readonly cursor: boolean; readonly accent: 
 
 export const KICKER = "m-0 font-sans text-meta font-medium normal-nums"
 
-export const LINK = "link text-primary hover:underline touch-hit"
-
 export const COMPOSER_FRAME = `rounded-md ${FIELD_EDGE} bg-card/65`
-export const INPUT_FRAME = `${FIELD_FRAME} font-mono text-meta font-normal normal-nums`
-export const INPUT = `${INPUT_FRAME} w-full px-2.5 py-2`
 
 export const EMPTY = "px-2.5 py-4 font-mono text-size-meta [&_p]:mx-0 [&_p]:mt-0 [&_p]:mb-1"
-
-export const ACTIONS =
-  "actions flex items-center justify-end gap-3.5 w-narrow:grid w-narrow:auto-cols-fr w-narrow:grid-flow-col w-narrow:items-stretch w-narrow:gap-2.5 w-narrow:[&>:is(a,button)]:inline-flex w-narrow:[&>:is(a,button)]:min-h-11! w-narrow:[&>:is(a,button)]:items-center w-narrow:[&>:is(a,button)]:justify-center w-narrow:[&>:is(a,button)]:px-3.5 w-narrow:[&>:is(a,button)]:py-1.5 w-narrow:[&>:is(a,button)]:text-center w-narrow:[&>:is(a,button)]:text-body w-narrow:[&>.link]:rounded-sm w-narrow:[&>.link]:border-hairline w-narrow:[&>.link]:border-border w-narrow:[&>.link]:bg-secondary w-narrow:[&>.link]:text-foreground w-narrow:[&>.link]:no-underline! w-narrow:[&>.link]:active:scale-97 w-narrow:[&>.link]:motion-reduce:active:scale-none"

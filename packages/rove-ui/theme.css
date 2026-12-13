@@ -16,10 +16,18 @@
   --animate-fade-out: fade-out 140ms ease-in forwards;
   --animate-sheet-in: sheet-in 260ms cubic-bezier(0.2, 0, 0, 1);
   --animate-sheet-out: sheet-out 180ms ease-in forwards;
+  --animate-rise-in: rise-in 180ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 @custom-variant touch (@media (hover: none) and (pointer: coarse));
 @custom-variant w-narrow (@media (max-width: 559px));
 @custom-variant keyboard (html[data-keyboard] &);
+@custom-variant short (@media (max-height: 500px));
+@keyframes rise-in {
+  from {
+    opacity: 0;
+    translate: 0 4px;
+  }
+}
 @utility border-hairline {
   border-width: var(--hairline);
   border-style: solid;
