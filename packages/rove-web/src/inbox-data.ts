@@ -29,7 +29,7 @@ export interface Peek {
   readonly id: string
   readonly tabId: string | null
   readonly mode: PeekMode
-  readonly gate?: GateRow
+  readonly gates?: readonly GateRow[]
 }
 
 const RECENT_MAX = 6
@@ -59,6 +59,8 @@ export function useInbox(model: AppModel, botId?: string) {
   const ownBot = (taskId: string | null) => (taskId ? owners.get(taskId) : undefined)
   const tabTitle = (taskId: string | null, tabId: string | null) =>
     (taskId && tabId && tabs[taskId]?.find((tab) => tab.id === tabId)?.title) || ""
+  const gateOf = (row: AttentionRow) => (row.gateId ? payload?.gates?.find((g) => g.id === row.gateId) : undefined)
+  const shownGroups = new Set<string>()
   const attention: Card[] = sortAttention(
     availableAttention(payload, tabs),
     payload?.tasks.map((task) => task.id) ?? [],
@@ -66,17 +68,18 @@ export function useInbox(model: AppModel, botId?: string) {
     const task = row.taskId ? tasks.get(row.taskId) : undefined
     const bot = ownBot(row.taskId)
     if (botId && bot?.id !== botId) return []
+    const group = gateOf(row)?.group
+    if (group && shownGroups.has(group)) return []
+    if (group) shownGroups.add(group)
     return {
-      key: `a:${row.episodeKey ?? row.gateId ?? row.deliveryId ?? row.automationId ?? row.taskId}:${row.at}`,
+      key: group
+        ? `a:gates:${group}`
+        : `a:${row.episodeKey ?? row.gateId ?? row.deliveryId ?? row.automationId ?? row.taskId}:${row.at}`,
       section: "attention",
       taskId: row.taskId,
       tabId: row.tabId,
       ...identityOf(task, row.label ?? row.taskId ?? "", bot),
-      subtitle:
-        payload?.gates?.find((g) => g.id === row.gateId)?.question ||
-        tabTitle(row.taskId, row.tabId) ||
-        task?.branch ||
-        "",
+      subtitle: gateOf(row)?.question || tabTitle(row.taskId, row.tabId) || task?.branch || "",
       at: row.at,
       attention: row,
     }
@@ -128,16 +131,20 @@ export function useInbox(model: AppModel, botId?: string) {
   const peekOf = (card: Card): Peek | null => {
     const row = card.attention
     const task = card.taskId ? tasks.get(card.taskId) : undefined
-    const gate = row?.gateId ? payload?.gates?.find((g) => g.id === row.gateId && g.status === "open") : undefined
+    const found = row ? gateOf(row) : undefined
+    const gate = found?.status === "open" ? found : undefined
     const tabId = card.tabId ?? gate?.tabId ?? null
     const peekable =
       !!row && !!task && !task.machine && !isRoutineState(row.state) && (!row.gateId || !!gate) && (!!tabId || !!gate)
     if (!peekable) return null
     const atMenu = row?.state === "permission_needed" || (!!tabId && task?.tabStatus?.[tabId]?.kind === "needs-input")
     const mode: PeekMode = gate ? "gate" : row?.state === "dead" ? "readonly" : atMenu ? "menu" : "reply"
-    return { id: card.key, tabId, mode, gate }
+    const gates = gate?.group
+      ? (payload?.gates ?? []).filter((g) => g.group === gate.group && g.status === "open")
+      : gate && [gate]
+    return { id: card.key, tabId, mode, ...(gates ? { gates } : {}) }
   }
-  const open = (card: Card) => (peekOf(card)?.gate ? togglePeek(card) : openTab(card))
+  const open = (card: Card) => (peekOf(card)?.gates ? togglePeek(card) : openTab(card))
   const menuOf = (card: Card): MenuItem[] => {
     const peek = peekOf(card)
     return [

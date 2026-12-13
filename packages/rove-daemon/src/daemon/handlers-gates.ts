@@ -76,6 +76,7 @@ export const GATE_HANDLERS: readonly DaemonRequestHandler[] = [
       const recommended = optionalString(payload, "recommended")
       const context = optionalString(payload, "context")
       const forward = optionalString(payload, "forward")
+      const group = optionalString(payload, "group")
       const gate = await ctx.gates.raise({
         taskId,
         tabId: optionalString(payload, "tabId") ?? null,
@@ -84,6 +85,7 @@ export const GATE_HANDLERS: readonly DaemonRequestHandler[] = [
         ...(recommended ? { recommended } : {}),
         ...(context ? { context } : {}),
         ...(forward ? { forward } : {}),
+        ...(group ? { group } : {}),
       })
       if (forward || payload.report === false) return { gate }
       const reported = await countGateRaiseAsReport(ctx, gate)

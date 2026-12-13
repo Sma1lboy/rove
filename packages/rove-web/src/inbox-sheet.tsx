@@ -90,7 +90,7 @@ export function InboxSheet({ model, botId, onClearBot }: { model: AppModel; botI
             taskId={card.taskId}
             tabId={peek.tabId}
             mode={peek.mode}
-            gate={peek.gate}
+            gates={peek.gates}
             onOpenTab={() => openTab(card)}
           />
         )}

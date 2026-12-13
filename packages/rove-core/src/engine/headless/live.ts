@@ -187,6 +187,7 @@ export function deferredGate(card: HeadlessAsk): {
   readonly question: string
   readonly options: readonly { readonly key: string; readonly label: string; readonly detail?: string }[]
   readonly context?: string
+  readonly group?: string
 } {
   const [first = "", ...rest] = card.body
   const question = [card.title.trim(), first.trim()].filter(Boolean).join("\n").slice(0, 500) || "?"
@@ -199,7 +200,8 @@ export function deferredGate(card: HeadlessAsk): {
       ...(option.detail ? { detail: option.detail } : {}),
     }))
   const context = rest.join("\n").slice(0, 4000)
-  return { question, options, ...(context ? { context } : {}) }
+  const group = /^(.+):\d+$/.exec(card.id)?.[1]
+  return { question, options, ...(context ? { context } : {}), ...(group ? { group } : {}) }
 }
 
 export const LOCKED_MODE_MESSAGE = "this session was not started with permissions skipped"

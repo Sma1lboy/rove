@@ -192,7 +192,7 @@ function InboxDesk({ model, botId, onClearBot }: { model: AppModel; botId?: stri
             taskId={card.taskId}
             tabId={peek.tabId}
             mode={peek.mode}
-            gate={peek.gate}
+            gates={peek.gates}
             onOpenTab={() => openTab(card)}
           />
         )}

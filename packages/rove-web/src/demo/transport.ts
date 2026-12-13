@@ -142,6 +142,15 @@ export function answer(op: string, args: Obj = {}, now = Date.now()): Json {
       return {}
     }
   }
+  const subscribed = ops["tasks.subscribe"]
+  if (op === "gate.answer" && isObj(subscribed)) {
+    const other = (row: Json) => !isObj(row) || (row.id !== args.gateId && row.gateId !== args.gateId)
+    for (const field of ["gates", "attention"]) {
+      const rows = subscribed[field]
+      if (Array.isArray(rows)) subscribed[field] = rows.filter(other)
+    }
+    return { delivered: true }
+  }
   const routines = ops["routine.list"]
   if (op === "routine.update" && isObj(routines) && Array.isArray(routines.automations)) {
     for (const row of routines.automations) if (isObj(row) && row.id === args.id) Object.assign(row, args)
@@ -260,7 +269,11 @@ class DemoSocket {
     const error = { code: "DEMO_FAILED", message: "the demo bridge refused this read" }
     paced(
       op,
-      () => this.onmessage?.({ data: JSON.stringify({ id, ok: true, result: answer(op, args) }) }),
+      () => {
+        this.onmessage?.({ data: JSON.stringify({ id, ok: true, result: answer(op, args) }) })
+        if (op === "gate.answer")
+          this.onmessage?.({ data: JSON.stringify({ event: "tasks", data: answer("tasks.subscribe") }) })
+      },
       delay,
       () => this.onmessage?.({ data: JSON.stringify({ id, ok: false, error }) }),
     )

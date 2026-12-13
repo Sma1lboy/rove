@@ -417,6 +417,112 @@
         "$ago_min": 8
       },
       "label": "Triage issue #412"
+    },
+    {
+      "id": "g-b3",
+      "taskId": "B-ALFRED",
+      "tabId": "tab-1",
+      "group": "ask-rove-ui",
+      "question": "How should Rove UI name its color and size variables? Rove has its own set; shadcn uses --background / --primary.",
+      "options": [
+        {
+          "key": "1",
+          "label": "Keep both (Recommended)",
+          "detail": "Components use shadcn names; Rove maps them to its own variables"
+        },
+        {
+          "key": "2",
+          "label": "Only shadcn's",
+          "detail": "Rename everything in Rove; a big change"
+        },
+        {
+          "key": "3",
+          "label": "Only Rove's",
+          "detail": "Outsiders can't use shadcn themes"
+        }
+      ],
+      "status": "open",
+      "createdAt": {
+        "$ago_min": 5
+      },
+      "label": "Alfred"
+    },
+    {
+      "id": "g-b4",
+      "taskId": "B-ALFRED",
+      "tabId": "tab-1",
+      "group": "ask-rove-ui",
+      "question": "Which pieces ship in the first batch?",
+      "options": [
+        {
+          "key": "1",
+          "label": "Basics + loading states (Recommended)",
+          "detail": "Button, Segmented, Tabs, Input, Dialog, plus 12 agent loading states"
+        },
+        {
+          "key": "2",
+          "label": "Basics only",
+          "detail": "Agent controls in the second batch"
+        },
+        {
+          "key": "3",
+          "label": "Basics + every agent control",
+          "detail": "All at once; takes longer"
+        }
+      ],
+      "status": "open",
+      "createdAt": {
+        "$ago_min": 5
+      },
+      "label": "Alfred"
+    },
+    {
+      "id": "g-b5",
+      "taskId": "B-ALFRED",
+      "tabId": "tab-1",
+      "group": "ask-rove-ui",
+      "question": "How do components ship their built-in words, like Copy and Cancel?",
+      "options": [
+        {
+          "key": "1",
+          "label": "English by default, props override (Recommended)",
+          "detail": "Rove passes t() translations through props"
+        },
+        {
+          "key": "2",
+          "label": "Built-in i18n",
+          "detail": "Components carry their own translations"
+        }
+      ],
+      "status": "open",
+      "createdAt": {
+        "$ago_min": 5
+      },
+      "label": "Alfred"
+    },
+    {
+      "id": "g-b6",
+      "taskId": "B-ALFRED",
+      "tabId": "tab-1",
+      "group": "ask-rove-ui",
+      "question": "Do phone components go into v1?",
+      "options": [
+        {
+          "key": "1",
+          "label": "Desktop only in v1 (Recommended)",
+          "detail": "Phone after desktop settles"
+        },
+        {
+          "key": "2",
+          "label": "Both in v1",
+          "detail": "Bigger scope, later release"
+        }
+      ],
+      "status": "open",
+      "createdAt": {
+        "$ago_min": 5
+      },
+      "label": "Alfred"
     }
   ],
   "tabs": {
@@ -658,7 +764,12 @@
           "used": 361400,
           "window": null,
           "approximate": true,
-          "rows": [{ "key": "used", "tokens": 361400 }]
+          "rows": [
+            {
+              "key": "used",
+              "tokens": 361400
+            }
+          ]
         }
       },
       "B-ALFRED": {
