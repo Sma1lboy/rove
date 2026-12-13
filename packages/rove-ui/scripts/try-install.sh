@@ -36,7 +36,7 @@ cat > components.json <<JSON
   "registries": { "@rove": "http://localhost:$port/r/{name}.json" }
 }
 JSON
-bunx shadcn@latest add @rove/theme-rove @rove/button @rove/agent-status @rove/menu @rove/segmented @rove/tabs @rove/switch @rove/keycap @rove/dots @rove/error-line @rove/confirm-inline @rove/text-field @rove/number-field @rove/toolbar-search @rove/stale @rove/sheet @rove/swipe-row @rove/select @rove/menu-sheet -y
+bunx shadcn@latest add @rove/theme-rove @rove/button @rove/agent-status @rove/menu @rove/segmented @rove/tabs @rove/switch @rove/keycap @rove/dots @rove/error-line @rove/confirm-inline @rove/text-field @rove/number-field @rove/toolbar-search @rove/stale @rove/sheet @rove/swipe-row @rove/select @rove/menu-sheet @rove/settings-rows -y
 cat > src/App.tsx <<'APP'
 import { useState } from "react"
 import { AGENT_STATES, AgentStatus } from "@/components/ui/rove/agent-status"
@@ -51,6 +51,7 @@ import { NumberField } from "@/components/ui/rove/number-field"
 import { Segmented } from "@/components/ui/rove/segmented"
 import { MenuSheet } from "@/components/ui/rove/menu-sheet"
 import { Select } from "@/components/ui/rove/select"
+import { Choice, Group, IntRow, ReadOnlyRow, TextRow, Toggle } from "@/components/ui/rove/settings-rows"
 import { PickSheet } from "@/components/ui/rove/sheet"
 import { Pending, SectionPending, Stale } from "@/components/ui/rove/stale"
 import { SwipeRow } from "@/components/ui/rove/swipe-row"
@@ -105,6 +106,16 @@ export default function App() {
       <Pending rows={2} className="w-40" />
       <Select label="Size" value={size} onPick={setSize} picks={[{ value: "s", label: "Small" }, { value: "m", label: "Medium" }, { value: "l", label: "Large" }]} />
       <Button onClick={() => setSheet(true)}>Open sheet</Button>
+      <div className="w-full max-w-xl">
+        <Group title="Editor" hint="Saved to `settings.json`.">
+          <Toggle label="Word wrap" hint="Long lines fold." checked={asking} onChange={setAsking} />
+          <Choice label="Size" value={size} onPick={setSize} picks={[{ value: "s", label: "Small" }, { value: "m", label: "Medium" }, { value: "l", label: "Large" }]} />
+          <Choice label="Density" value={size} onPick={setSize} picks={[{ value: "s", label: "Compact rows" }, { value: "m", label: "Comfortable rows" }, { value: "l", label: "Spacious rows" }, { value: "x", label: "Follow the window" }, { value: "y", label: "Custom" }]} />
+          <TextRow settingId="font" label="Font" clearLabel="Clear" value={picked} suggest={["Menlo", "Monaco"]} onCommit={setPicked} />
+          <IntRow settingId="tab" label="Tab width" value={count} min={1} max={8} onCommit={setCount} />
+          <ReadOnlyRow label="Version" value="2027.01" />
+        </Group>
+      </div>
       {sheet && <PickSheet title="Size" value={size} onPick={setSize} onClose={() => setSheet(false)} picks={[{ value: "s", label: "Small" }, { value: "m", label: "Medium" }, { value: "l", label: "Large" }]} />}
       <div className="w-60">
         <SwipeRow left={{ label: "Delete", tone: "danger", run: () => setPicked("swiped") }}>
