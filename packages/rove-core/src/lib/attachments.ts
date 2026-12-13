@@ -28,7 +28,7 @@ export function asAttachmentPath(text: string, exists: (p: string) => boolean = 
 
 export function asAttachmentPaths(pasted: string, exists: (p: string) => boolean = existsSync): string[] | null {
   const lines = pasted
-    .split("\n")
+    .split(/\r\n?|\n/)
     .map((l) => l.trim())
     .filter((l) => l.length > 0)
   if (lines.length === 0) return null

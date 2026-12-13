@@ -255,7 +255,6 @@ export function buildEngineSessionLaunch(input: EngineSessionLaunchInput): Engin
   const prefix = Object.entries(imageVars ?? {})
     .map(([key, value]) => `${key}=${quoteShellArg(value)} `)
     .join("")
-  // Shell aliases can duplicate CLI flags and prevent the image-bearing launch.
   const engine = prefix + quoteShellArgv(argv, { bareSafe: !images })
   const paths = [input.worktreePath, ...(repos ?? []).filter((r) => !r.primary).map((r) => r.worktreePath)]
   const trust = !remote && input.task.kind === "task" ? protocol.trustWorktreeArgv?.(paths) : undefined

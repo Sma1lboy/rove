@@ -12,7 +12,6 @@ interface ImagePrompt {
 
 export type FirstPrompt = string | ImagePrompt
 
-// Only the composer's trailing attachment list can request a local file paste.
 export function firstPromptImages(prompt: string): ImagePrompt | undefined {
   const start = prompt.lastIndexOf("\n\n")
   const refs = prompt.slice(start < 0 ? 0 : start + 2).split("\n")

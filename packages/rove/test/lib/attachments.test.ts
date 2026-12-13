@@ -34,6 +34,7 @@ describe("asAttachmentPaths (whole-paste gate)", () => {
   test("multi-line Finder copy: all lines must resolve", () => {
     const known = ["/a/x.png", "/a/y.pdf"]
     expect(asAttachmentPaths("/a/x.png\n/a/y.pdf\n", exists(known))).toEqual(known)
+    expect(asAttachmentPaths("/a/x.png\r/a/y.pdf\r", exists(known))).toEqual(known)
     expect(asAttachmentPaths("/a/x.png\nfix this bug", exists(known))).toBeNull()
   })
 
