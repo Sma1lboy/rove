@@ -206,6 +206,28 @@ describe("statusFiles", () => {
     ])
   })
 
+  test("keeps untracked children whose names git prints quoted", async () => {
+    routeGit(
+      [sub("status"), ok('?? "caf\\303\\251/"\n')],
+      [sub("diff"), ok("")],
+      [sub("ls-files"), ok('"caf\\303\\251/men\\303\\274.txt"\n"caf\\303\\251/plain.txt"\n')],
+    )
+    readFile.mockResolvedValue("one\ntwo\n")
+    const rows = await statusFiles("/repo")
+    expect(rows).toEqual([
+      {
+        path: "café/",
+        status: "?",
+        added: 4,
+        deleted: 0,
+        children: [
+          { path: "café/menü.txt", status: "?", added: 2, deleted: 0 },
+          { path: "café/plain.txt", status: "?", added: 2, deleted: 0 },
+        ],
+      },
+    ])
+  })
+
   test("falls back to the cached diff when `diff HEAD` fails (unborn branch)", async () => {
     routeGit(
       [sub("status"), ok("A  new.ts\n")],

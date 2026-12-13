@@ -98,6 +98,7 @@ export async function statusFiles(worktreePath: string, signal?: AbortSignal): P
     try {
       const others = (await runGit(["ls-files", "--others", "--exclude-standard", "--full-name"], worktreePath, signal))
         .split("\n")
+        .map((l) => unquoteGitPath(l.replace(/\r$/, "")))
         .filter((l) => l.length > 0)
       attachUntrackedChildren(merged, others)
     } catch {}
