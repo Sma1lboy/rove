@@ -2,8 +2,7 @@ import { type ReactNode, type Ref, useLayoutEffect, useRef } from "react"
 import { reducedMotion } from "../ui.ts"
 import { cn } from "./cn.ts"
 
-export const EASE_COLORS =
-  "transition-[color,background-color,border-color,scale] duration-120 ease-out motion-reduce:transition-none"
+export { EASE_COLORS } from "@sma1lboy/rove-ui/recipes.ts"
 
 export function Fold({ open, className, children }: { open: boolean; className?: string; children: ReactNode }) {
   return (

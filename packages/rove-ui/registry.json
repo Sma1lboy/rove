@@ -1,0 +1,89 @@
+{
+  "$schema": "https://ui.shadcn.com/schema/registry.json",
+  "name": "rove",
+  "homepage": "https://rove.run",
+  "items": [
+    {
+      "name": "theme",
+      "type": "registry:theme",
+      "title": "Rove UI tokens",
+      "description": "The colour, radius and type variables Rove UI components read, and the two variants and one utility they use.",
+      "cssVars": {
+        "theme": {
+          "color-paper": "var(--paper)",
+          "color-inset": "var(--inset)",
+          "color-menu": "var(--menu)",
+          "color-line": "var(--line)",
+          "color-line-active": "var(--line-active)",
+          "color-ink": "var(--ink)",
+          "color-muted": "var(--muted)",
+          "color-subtle": "var(--subtle)",
+          "color-accent": "var(--accent)",
+          "color-accent-soft": "var(--accent-soft)",
+          "color-hover": "var(--hover)",
+          "color-error": "var(--error)",
+          "color-focus": "var(--focus)",
+          "color-float": "var(--sidebar)",
+          "radius-sm": "var(--radius-sm)",
+          "radius-xs": "var(--radius-xs)",
+          "text-meta": "var(--fs-meta)",
+          "text-meta--line-height": "normal",
+          "shadow-popover": "var(--shadow-popover)"
+        },
+        "light": {
+          "paper": "#141413",
+          "inset": "#2b2a27",
+          "menu": "#33312e",
+          "line": "#3a3835",
+          "line-active": "#75706a",
+          "ink": "#eae7df",
+          "muted": "#a9a39a",
+          "subtle": "#9d9a95",
+          "accent": "#cc785c",
+          "accent-soft": "color-mix(in srgb, var(--accent) 14%, transparent)",
+          "hover": "color-mix(in srgb, var(--ink) 7%, transparent)",
+          "error": "#ec6f74",
+          "focus": "var(--accent)",
+          "sidebar": "#121211",
+          "hairline": "1px",
+          "radius-sm": "6px",
+          "radius-xs": "4px",
+          "fs-meta": "12px",
+          "shadow-popover": "0 2px 8px rgb(0 0 0 / 25%)"
+        }
+      },
+      "css": {
+        "@custom-variant touch (@media (hover: none) and (pointer: coarse))": {},
+        "@custom-variant narrow (@media (max-width: 559px))": {},
+        "@utility border-hairline": {
+          "border-width": "var(--hairline)",
+          "border-style": "solid"
+        }
+      }
+    },
+    {
+      "name": "button",
+      "type": "registry:ui",
+      "title": "Button",
+      "description": "A boxed button in three heights (24, 28, 32) and four tones, plus the link, icon and pill kinds.",
+      "registryDependencies": ["@rove/theme"],
+      "files": [
+        {
+          "path": "src/button.tsx",
+          "type": "registry:ui",
+          "target": "@ui/rove/button.tsx"
+        },
+        {
+          "path": "src/cn.ts",
+          "type": "registry:ui",
+          "target": "@ui/rove/cn.ts"
+        },
+        {
+          "path": "src/recipes.ts",
+          "type": "registry:ui",
+          "target": "@ui/rove/recipes.ts"
+        }
+      ]
+    }
+  ]
+}

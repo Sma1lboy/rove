@@ -298,6 +298,16 @@
       "name": "rove-relay",
       "version": "0.0.0",
     },
+    "packages/rove-ui": {
+      "name": "@sma1lboy/rove-ui",
+      "version": "0.0.0",
+      "devDependencies": {
+        "@types/react": "^19.2.17",
+      },
+      "peerDependencies": {
+        "react": "^19.0.0",
+      },
+    },
     "packages/rove-web": {
       "name": "rove-web",
       "version": "0.0.26",
@@ -308,6 +318,7 @@
         "@fontsource/maple-mono": "^5.3.0",
         "@gespenst/core": "0.2.0",
         "@sma1lboy/rove-client": "workspace:*",
+        "@sma1lboy/rove-ui": "workspace:*",
         "@tabler/icons-react": "^3.55.0",
         "@xterm/addon-canvas": "^0.7.0",
         "@xterm/addon-fit": "^0.11.0",
@@ -1218,6 +1229,8 @@
     "@sma1lboy/rove-mod-sdk": ["@sma1lboy/rove-mod-sdk@workspace:packages/rove-mod-sdk"],
 
     "@sma1lboy/rove-pty-win32": ["@sma1lboy/rove-pty-win32@workspace:packages/rove-pty-win32"],
+
+    "@sma1lboy/rove-ui": ["@sma1lboy/rove-ui@workspace:packages/rove-ui"],
 
     "@stablelib/base64": ["@stablelib/base64@1.0.1", "", {}, "sha512-1bnPQqSxSuc3Ii6MhBysoWCg58j97aUjuCSZrGSmDxNqtytIi0k8utUenAwTZN4V5mXXYGsVUI9zeBqy+jBOSQ=="],
 
