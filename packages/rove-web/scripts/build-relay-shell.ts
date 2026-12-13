@@ -1,5 +1,14 @@
 import { createHash } from "node:crypto"
-import { copyFileSync, existsSync, mkdirSync, renameSync, rmSync, writeFileSync } from "node:fs"
+import {
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  readdirSync,
+  renameSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs"
 import { build } from "vite"
 
 const staged = process.argv[2]
@@ -10,6 +19,20 @@ await build({
   logLevel: "warn",
   build: { outDir: `${out}/relay-client`, emptyOutDir: true, rolldownOptions: { output: { codeSplitting: false } } },
 })
+
+const client = `${out}/relay-client`
+const shared = readdirSync(`${client}/assets`).filter(
+  (f) =>
+    existsSync(`${out}/assets/${f}`) &&
+    readFileSync(`${out}/assets/${f}`).equals(readFileSync(`${client}/assets/${f}`)),
+)
+for (const f of shared) rmSync(`${client}/assets/${f}`)
+for (const f of ["index.html", ...readdirSync(`${client}/assets`).map((a) => `assets/${a}`)]) {
+  if (!/\.(html|js|css)$/.test(f)) continue
+  const text = readFileSync(`${client}/${f}`, "utf8")
+  const next = shared.reduce((t, a) => t.replaceAll(`/relay-client/assets/${a}`, `/assets/${a}`), text)
+  if (next !== text) writeFileSync(`${client}/${f}`, next)
+}
 
 const built = await Bun.build({ entrypoints: ["src/relay-shell.ts"], target: "browser", minify: true })
 if (!built.success) throw new AggregateError(built.logs, "relay shell build failed")
