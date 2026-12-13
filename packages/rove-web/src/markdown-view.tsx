@@ -2,8 +2,8 @@ import { cardKind, cardLangPending } from "@sma1lboy/rove-core/cards/cards.ts"
 import { Children, Fragment, type ReactNode, createContext, useContext, useMemo } from "react"
 import { CardView } from "./cards/card-view.tsx"
 import { type Block, type Inline, parseMarkdown } from "./markdown-parse.ts"
-import { Mark } from "./ui/glyph.tsx"
 import { SEARCH_MARK } from "./ui/search.ts"
+import { TaskBox } from "./ui/task-box.tsx"
 import * as s from "./ui/transcript.ts"
 
 export function markText(text: string, needle: string): ReactNode {
@@ -99,19 +99,6 @@ function InlineView({ nodes, needle }: { nodes: readonly Inline[]; needle: strin
       </a>
     )
   })
-}
-
-// Read-only twin of the checkbox in ui/browser-picker-row.tsx.
-function TaskBox({ done }: { done: boolean }) {
-  return (
-    <span
-      role="img"
-      aria-label={done ? "done" : "not done"}
-      className={`mr-1.5 -ml-5 inline-grid size-4 translate-y-[3px] place-items-center rounded-sm border-hairline ${done ? "border-accent bg-accent text-paper" : "border-line-active bg-surface text-transparent"}`}
-    >
-      <Mark is="check" />
-    </span>
-  )
 }
 
 function BlockView({ block, needle, cards }: { block: Block; needle: string; cards: boolean }) {

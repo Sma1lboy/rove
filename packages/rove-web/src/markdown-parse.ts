@@ -15,7 +15,6 @@ export type Block =
       readonly start?: number
       readonly items: readonly {
         readonly depth: number
-        /** GFM task item: undefined for a plain bullet, else whether it is ticked. */
         readonly done?: boolean
         readonly c: readonly Inline[]
       }[]
