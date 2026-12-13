@@ -21,4 +21,11 @@ Today `Button` and `AgentStatus` live here. The rest of `packages/rove-web/src/u
 
 `bun run try-install` builds the registry, serves it on localhost, installs every item into a new Vite + React + Tailwind v4 project, then type-checks and builds that project. It needs the network and takes about a minute, so `pre-pr` does not run it.
 
-The `theme` item holds only the variables `Button` reads, copied by hand from `packages/rove-web/src/tailwind.css`, dark values only. Splitting that stylesheet so both sides read one file is the next step.
+## Colours and motion
+
+Components read shadcn's colour names plus seven of ours (`subtle-foreground`, `border-strong`, `primary-soft`, `selected`, `success`, `warning`, `info`). Two registry items cover them:
+
+- `theme` is what every component depends on. It adds the seven names with defaults worked out from the project's own shadcn colours, and never sets a name shadcn owns, so a project keeps the theme it has. It also carries the 4px radius, the 12px text size, the hairline rule, the `touch` and `narrow` variants and the motion.
+- `theme-rove` is Rove's own colours as a shadcn theme: light on `:root`, dark under `.dark`. A project without a shadcn theme installs it; a project with one can skip it. `packages/rove-web/test/rove-ui-theme.test.ts` fails when these values drift from Rove's bundled `claude` theme.
+
+Rove's stylesheet does not take colours from here, a Rove theme sets them at run time. It does import `theme.css`, which `bun scripts/theme-css.ts` writes from the `theme` item: the motion, `border-hairline` and `touch`. Run the script after editing that item; the same test fails when the file is out of date. `narrow` is left out of `theme.css` because Rove's follows its own layout class, not the viewport.

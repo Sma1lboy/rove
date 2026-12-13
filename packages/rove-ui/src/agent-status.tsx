@@ -187,17 +187,23 @@ function everyFrame(each: Tick): () => void {
 
 const still = (): boolean => matchMedia("(prefers-reduced-motion: reduce)").matches
 
+const REPORTS_COLOUR_CHANGE = "transition-colors duration-1"
+const COLOUR_CHANGED = "transitionend"
+
 export function AgentGlyph({ state, className }: { state: AgentState; className?: string }) {
   const canvas = useRef<HTMLCanvasElement>(null)
   useEffect(() => {
     const el = canvas.current
     if (!el) return
-    if (SETTLED(state) || still()) return paint(el, state, RESTING)
-    return everyFrame((t) => paint(el, state, t))
+    if (!SETTLED(state) && !still()) return everyFrame((t) => paint(el, state, t))
+    const repaint = () => paint(el, state, RESTING)
+    repaint()
+    el.addEventListener(COLOUR_CHANGED, repaint)
+    return () => el.removeEventListener(COLOUR_CHANGED, repaint)
   }, [state])
   return (
     <span aria-hidden="true" className={cn("size-4 flex-none text-foreground", className)}>
-      <canvas ref={canvas} className="block size-full" />
+      <canvas ref={canvas} className={cn("block size-full", REPORTS_COLOUR_CHANGE)} />
     </span>
   )
 }

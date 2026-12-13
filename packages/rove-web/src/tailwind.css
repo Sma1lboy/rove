@@ -11,6 +11,11 @@
 @import "tailwindcss/theme.css" layer(theme);
 @import "tailwindcss/utilities.css";
 @source "../../rove-ui/src";
+/* What Rove UI's components need besides colours, written once in packages/rove-ui/registry.json: the `touch`
+   variant (phones and tablets, where a control grows an invisible hit area), `border-hairline` (the one rule
+   weight; pair it with a colour, since Tailwind's `border` is 1px and, with no preflight, styleless) and the
+   shimmer a running row's title wears. */
+@import "../../rove-ui/theme.css";
 
 /* Nerd Font icons (engine status lines, prompt themes, rail marks) without a font installed on the viewer's machine. */
 @font-face {
@@ -513,16 +518,6 @@ button:focus-visible {
     }
   }
 
-  /* Appearance prefs: a light band sweeps a running row's title. */
-  --animate-shimmer: shimmer 2.4s linear infinite;
-  @keyframes shimmer {
-    from {
-      background-position: 100% 0;
-    }
-    to {
-      background-position: -100% 0;
-    }
-  }
   /* A bot's built or single-picture face: one motion per thing it is doing. */
   --animate-messenger-flight: messenger-flight 780ms ease-in-out;
   @keyframes messenger-flight {
@@ -920,16 +915,6 @@ button:focus-visible {
       @slot;
     }
   }
-}
-
-/* Phones and tablets: where a control grows an invisible hit area. */
-@custom-variant touch (@media (hover: none) and (pointer: coarse));
-
-/* The one rule weight (a device pixel on retina); pair it with a colour (`border-line`). Tailwind's `border` is
-   1px and, with no preflight, styleless. */
-@utility border-hairline {
-  border-width: var(--hairline);
-  border-style: solid;
 }
 
 /* Page layout states set on `.app` (app.tsx). `wide` comes first so the folded and peek states override it. */
