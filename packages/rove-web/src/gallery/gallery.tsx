@@ -1,4 +1,4 @@
-import { type ReactNode, useState } from "react"
+import { useState } from "react"
 import type { RowStatus } from "rove-bridge/protocol"
 import { Button } from "../ui/button.tsx"
 import { Chevron } from "../ui/chevron.tsx"
@@ -24,6 +24,8 @@ import { TONE, type Tone } from "../ui/tone.ts"
 import { ToolbarSearch } from "../ui/toolbar-search.tsx"
 import { ChatFoldRow, ChatRow } from "../ui/transcript-row.tsx"
 import { CLAUDE_ICON, CODEX_ICON } from "../wall/icons.ts"
+import { Lists } from "./lists.tsx"
+import { Named, Tile } from "./tile.tsx"
 
 const PICKS = ["Dark", "Light", "Auto"].map((label) => ({ value: label, label }))
 const VIEWS = ["Terminal", "Chat", "Files", "Diff"].map((label) => ({ id: label, label }))
@@ -63,30 +65,6 @@ const STATUSES: readonly (readonly [string, RowStatus])[] = [
   ["idle", status("idle")],
 ]
 const LOADS = ["no value", "remembered", "loaded", "failed"].map((label) => ({ value: label, label }))
-
-function Tile(props: { name: string; from: string; wide?: boolean; children: ReactNode }) {
-  return (
-    <section
-      data-tile={props.name}
-      className={`flex min-w-0 flex-col gap-2.5 rounded-md border-hairline border-line bg-surface px-3 py-2.5 ${props.wide ? "sm:col-span-2" : ""}`}
-    >
-      <header className="flex items-baseline justify-between gap-3">
-        <h2 className="m-0 font-mono text-body font-medium">{props.name}</h2>
-        <span className="truncate font-mono text-meta text-subtle">{props.from}</span>
-      </header>
-      <div className="flex min-w-0 flex-wrap items-center gap-2.5">{props.children}</div>
-    </section>
-  )
-}
-
-function Named({ name, children }: { name: string; children: ReactNode }) {
-  return (
-    <span className="inline-flex flex-col items-center gap-1 font-mono text-meta text-subtle">
-      <span className="text-ink">{children}</span>
-      {name}
-    </span>
-  )
-}
 
 function Controls() {
   const [theme, setTheme] = useState("Dark")
@@ -284,6 +262,7 @@ export function Gallery() {
         {(
           [
             ["Controls", <Controls key="controls" />],
+            ["Lists and rows", <Lists key="lists" />],
             ["Marks and status", <Marks key="marks" />],
             ["States and motion", <States key="states" />],
           ] as const
