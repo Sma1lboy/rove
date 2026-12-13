@@ -121,6 +121,7 @@ export type MainToWorker =
   | { readonly type: "scrollReset" }
   | { readonly type: "clearSelection" }
   | { readonly type: "selectAll" }
+  | { readonly type: "parsed"; readonly requestId: number }
   | { readonly type: "getSelection"; readonly requestId: number }
   | { readonly type: "viewport"; readonly requestId: number }
   | { readonly type: "buffer"; readonly range?: TerminalBufferRange; readonly requestId: number }

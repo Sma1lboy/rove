@@ -225,6 +225,10 @@ export class GhosttyTerminal {
     return this.request((requestId) => ({ type: "write", data: buf, requestId }), [buf])
   }
 
+  whenEarlierWritesParsed(): Promise<void> {
+    return this.request((requestId) => ({ type: "parsed", requestId }))
+  }
+
   focus(): void {
     if (!this.disposed) this.dom.input.focus({ preventScroll: true })
   }
