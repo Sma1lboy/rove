@@ -1,5 +1,249 @@
 # Changelog
 
+## 0.9.334
+
+### Patch Changes
+
+- [#3249](https://github.com/Sma1lboy/rove/pull/3249) [`076dd71`](https://github.com/Sma1lboy/rove/commit/076dd713cb9646ad3fdefbf6974728009cbf7a4b) **web** Open Advanced from the left above the new session prompt, with its options beside the button. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3258](https://github.com/Sma1lboy/rove/pull/3258) [`c55a4ca`](https://github.com/Sma1lboy/rove/commit/c55a4ca50ed35104eb69593573650a0638762b13) **web** A compact sliders button above the new session prompt opens Advanced options. Its arrow shows whether the options are open. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3250](https://github.com/Sma1lboy/rove/pull/3250) [`a7a067d`](https://github.com/Sma1lboy/rove/commit/a7a067d5e95b4d61c9b426fee70a04ac33be4268) **cli** Handoffs and history reads now follow the original conversation when several sessions share a folder. Rove records the Antigravity conversation ID after launch and refuses ambiguous transcript matches. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3304](https://github.com/Sma1lboy/rove/pull/3304) [`b092f42`](https://github.com/Sma1lboy/rove/commit/b092f425889383b36efcc50b2e796096bbfc0862) **web** Ask a bot about a local session from its menu. Review the draft in the bot chat before sending. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3316](https://github.com/Sma1lboy/rove/pull/3316) [`b5ec2ab`](https://github.com/Sma1lboy/rove/commit/b5ec2ab08b88a491a4891be0ccd1b175787f4634) **web** See when a bot is rate limited, set to resume automatically or stopped by an engine error in the sidebar and bot panel. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3321](https://github.com/Sma1lboy/rove/pull/3321) [`ec91948`](https://github.com/Sma1lboy/rove/commit/ec91948c9377d028eb1fbda7295d9151ccf356fb) **web** Keep chat card replies in the selected bot conversation and show a failed delivery when its tab disappears. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3340](https://github.com/Sma1lboy/rove/pull/3340) [`a8b14ec`](https://github.com/Sma1lboy/rove/commit/a8b14ece64cde141e8a104cf9f68adbd15d7f964) **web** A bot's conversation opens at once: the bridge answers the first page in about 70 ms instead of 300–900 ms, the last few bots you opened show from the browser's copy while it loads, and a new bot no longer flips between "Reading the conversation…" and "Nothing said yet." — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3292](https://github.com/Sma1lboy/rove/pull/3292) [`714a722`](https://github.com/Sma1lboy/rove/commit/714a72217971f1c66fec711a1142e0681866244e) **web** Show the name of the bot receiving chat messages even when it is absent from the sidebar. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3359](https://github.com/Sma1lboy/rove/pull/3359) [`73215a4`](https://github.com/Sma1lboy/rove/commit/73215a44f84dacec61d363f73eaf09258cf4f3f9) **web** The bot panel's Context section keeps its place on a refresh: it shows the last reading dimmed (or a placeholder) until the new one arrives, and Rove no longer re-measures a conversation that has not changed. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3343](https://github.com/Sma1lboy/rove/pull/3343) [`57e09c2`](https://github.com/Sma1lboy/rove/commit/57e09c2788c0997357406cb19fcc03f57d8a7d63) **web** A bot's Context row stays in its panel after its transcript passes 100 MB and after Rove restarts, for Claude and Codex. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3241](https://github.com/Sma1lboy/rove/pull/3241) [`4e31f71`](https://github.com/Sma1lboy/rove/commit/4e31f7129fe53899f227619b95d23fee687cae14) **web** See context usage under Routines in the Bot panel. Tap the bar to see what fills the context window. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3299](https://github.com/Sma1lboy/rove/pull/3299) [`da40949`](https://github.com/Sma1lboy/rove/commit/da409493a7911cfc1f9cfa9d01583e1e2830a6cc) **web** Pick a ready engine when creating a bot. Codex and Antigravity can start the first conversation without Claude Code installed. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3357](https://github.com/Sma1lboy/rove/pull/3357) [`f6eb524`](https://github.com/Sma1lboy/rove/commit/f6eb524f65e054b216ac8a2cefcf97713a3a44fb) **web** A bot's Engine menu no longer shows a quota line under each engine. For Claude it adds "Compact at", where you can set the auto-compact window to 1M. The setting is saved with the bot and applies right away to a running session. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3307](https://github.com/Sma1lboy/rove/pull/3307) [`9af8b3d`](https://github.com/Sma1lboy/rove/commit/9af8b3dcff9b482a599ba3727baa98d0f77f67cf) **web** Compare engine quota windows and reset times in the bot engine picker before starting a new conversation. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3229](https://github.com/Sma1lboy/rove/pull/3229) [`9642a66`](https://github.com/Sma1lboy/rove/commit/9642a66b95cbf7db2427a077e07e75f3f39cf6e2) **web** Choose a leaf-topped robot in Change look. It blinks, types, rests a hand on its chin when it needs you and waves when done. Small portraits show each state without looping. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3277](https://github.com/Sma1lboy/rove/pull/3277) [`9136622`](https://github.com/Sma1lboy/rove/commit/913662204e1687b921b3912161572b9fec9f9455) **web** Keep your draft and review the latest SOUL.md or MEMORY.md when the file changes while you edit it. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3305](https://github.com/Sma1lboy/rove/pull/3305) [`77d4387`](https://github.com/Sma1lboy/rove/commit/77d43877520858348450674148f8442d6248f335) **web** Return to an unsaved MEMORY.md or SOUL.md edit after closing the Bot panel or switching bots in the same page. Cancel discards the draft. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3317](https://github.com/Sma1lboy/rove/pull/3317) [`6c6efe5`](https://github.com/Sma1lboy/rove/commit/6c6efe5f9de1e3846aec3754f1fcf69d0d7b8b5d) **web** Pressing Escape or Enter to pick or dismiss an input method candidate no longer closes a dialog or the phone sheet, and no longer saves or discards an unfinished MEMORY.md or SOUL.md edit. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3282](https://github.com/Sma1lboy/rove/pull/3282) [`96e32e3`](https://github.com/Sma1lboy/rove/commit/96e32e38686d5eb391f0c7ad768604d9e7daf291) **web** Expand long SOUL.md and MEMORY.md previews in the bot panel without entering edit mode. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3322](https://github.com/Sma1lboy/rove/pull/3322) [`02f24b3`](https://github.com/Sma1lboy/rove/commit/02f24b3e6880f715c0189b3c94105f7f769068f7) **web** Asking a bot to edit MEMORY.md or SOUL.md now uses the selected conversation, where failed requests can be retried. Panel activity and context follow the same engine. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3331](https://github.com/Sma1lboy/rove/pull/3331) [`6ec6bed`](https://github.com/Sma1lboy/rove/commit/6ec6bed7421d886b9e5e36494c7d10e503226563) **web** Inbox rows name the bot a request belongs to, and clicking a bot's "N waiting on you" opens Inbox showing only that bot's requests. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3237](https://github.com/Sma1lboy/rove/pull/3237) [`90e5378`](https://github.com/Sma1lboy/rove/commit/90e5378ce0c92786460c74878bb3a683efec0b1a) **web** Pick a custom hair color for your bot and try six new hairstyles and six new extras, including double buns, bear ears and a sprout. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3291](https://github.com/Sma1lboy/rove/pull/3291) [`22ff8ee`](https://github.com/Sma1lboy/rove/commit/22ff8ee4719ae71c8bf2eaf027a96bf142f3898a) **web** Filter an expanded MEMORY.md by keyword in the bot panel. Editing still opens the entire file. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3364](https://github.com/Sma1lboy/rove/pull/3364) [`2acbf1e`](https://github.com/Sma1lboy/rove/commit/2acbf1efa56d4a2135c8b79a83cfab4f666f26d0) **web** A bot's chat now draws more of what it names as badges: a GitHub PR link shows the PR's live state, and Rove links to a bot, a pending decision or a file open that bot, that decision or that file. On WeChat those Rove links are sent as their titles. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3319](https://github.com/Sma1lboy/rove/pull/3319) [`cdc5c2a`](https://github.com/Sma1lboy/rove/commit/cdc5c2ae0c563f77a21afe1c836a520a71e19772) **web** Open an in-app bot notification in the engine tab that triggered it. Opening one tab keeps other tabs’ notices available. Hiding the bot removes them all. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3332](https://github.com/Sma1lboy/rove/pull/3332) [`1a50df8`](https://github.com/Sma1lboy/rove/commit/1a50df8f69c412eae68069f08480fa9ae78ee5b6) **web** Right-click or long-press a message in a bot chat for "Remember this", which drafts "Remember: <message>" for you to send. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3231](https://github.com/Sma1lboy/rove/pull/3231) [`eb5155e`](https://github.com/Sma1lboy/rove/commit/eb5155e4db331c028fc718d9847c828a9ed05a27) **cli** `rove api bot-rename --name NAME` renames a bot everywhere its name shows: the bots list, its sidebar row and session title, its `AGENTS.md`, the first line of `SOUL.md` and its check-in routine. A bot can run it from its own session when you ask it to pick or change its name (`--id` defaults to itself and can name no other bot); `update --title` from a bot's own session is still refused and now points at `bot-rename`. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3280](https://github.com/Sma1lboy/rove/pull/3280) [`999a41c`](https://github.com/Sma1lboy/rove/commit/999a41c955c4b4efc6ceecc24a8bb43538d4deac) **web** See when a bot routine last failed to deliver, failed to run its script or skipped a run due to unavailability. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3286](https://github.com/Sma1lboy/rove/pull/3286) [`98232e4`](https://github.com/Sma1lboy/rove/commit/98232e470ed10706a4d895b70762fe79336db4c3) **web** See the date alongside the time when a bot routine is scheduled for another day. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3293](https://github.com/Sma1lboy/rove/pull/3293) [`d01cbc2`](https://github.com/Sma1lboy/rove/commit/d01cbc294993c7cd99a7d66c886d170f02ca11ff) **web** Click a routine in a bot's panel to open its details, run history and replies in Routines. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3310](https://github.com/Sma1lboy/rove/pull/3310) [`cb45894`](https://github.com/Sma1lboy/rove/commit/cb458941119951f16535aa38529f52acece0b04c) **web** Edit a routine's name, prompt and schedule from its details in Routines. The prompt field keeps line breaks (Shift+Enter adds one). — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3334](https://github.com/Sma1lboy/rove/pull/3334) [`029d806`](https://github.com/Sma1lboy/rove/commit/029d806e86c51fbb99e732e9db8275c278fea217) **web** A bot's session keeps opening in chat even if its task record briefly loses its bot marker: the web server also checks the bot directory. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3297](https://github.com/Sma1lboy/rove/pull/3297) [`001a133`](https://github.com/Sma1lboy/rove/commit/001a133225fd7441abd71e8d94d0d4d9c244d959) **web** Add a routine from a bot's panel. The new-routine form opens with that bot and its engine tab already chosen. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3260](https://github.com/Sma1lboy/rove/pull/3260) [`1d2dc97`](https://github.com/Sma1lboy/rove/commit/1d2dc97bdb63f2692ff2cf7d6207405e3947644f) **web** Send now keeps your bot message until the interrupted turn ends, so you no longer have to send it again. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3360](https://github.com/Sma1lboy/rove/pull/3360) [`735fd45`](https://github.com/Sma1lboy/rove/commit/735fd45ba2541d0bfefaddf3ab5ca9650a719567) **web** When a bot names a session in chat it shows as a badge with the session's title and status; click it to open that session. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3198](https://github.com/Sma1lboy/rove/pull/3198) [`5ce4791`](https://github.com/Sma1lboy/rove/commit/5ce479130f0e731c5339745cbfa1073e4c85ca92) **cli** `rove bot set <id> --model <model>` moves a bot to another model from the shell; a running conversation switches at once, and later launches keep the new model. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3335](https://github.com/Sma1lboy/rove/pull/3335) [`0b06311`](https://github.com/Sma1lboy/rove/commit/0b06311449731bc22686b31f8cb37c480629e479) **web · cli** A new bot no longer asks for its role in the create dialog. In its first message it guesses from its name what it is for and asks you to confirm, asks how it should talk and what it must not do, then writes `SOUL.md` and shows it to you to approve. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3318](https://github.com/Sma1lboy/rove/pull/3318) [`40c9d85`](https://github.com/Sma1lboy/rove/commit/40c9d85c9d78ecbc420da419a21d762118f44a3a) **web** Open a bot's second conversation and see the history and live replies for that tab. Returning to another tab restores its own transcript. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3330](https://github.com/Sma1lboy/rove/pull/3330) [`90c3d69`](https://github.com/Sma1lboy/rove/commit/90c3d6908d073ca0357fc0f1e2679feb7be8ad71) **web** A bot's Working on list shows the report summary and time of workers that finished in the last day. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3228](https://github.com/Sma1lboy/rove/pull/3228) [`b9bbd42`](https://github.com/Sma1lboy/rove/commit/b9bbd42164af689149417640545470536940473a) **web** Open Bots to search your agents, jump into a conversation, change a name or look, and bring hidden bots back to the sidebar. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3254](https://github.com/Sma1lboy/rove/pull/3254) [`f90b7f2`](https://github.com/Sma1lboy/rove/commit/f90b7f2c20815ee964a735d8a8758eee28d6a7f6) **daemon** Set `"usage.claudeQuota": false` in `rove config` to keep using Claude Code without letting Rove's quota probe read subscription credentials or contact Anthropic. This also disables Claude quota display and quota-based auto-resume. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3339](https://github.com/Sma1lboy/rove/pull/3339) [`2be4e3c`](https://github.com/Sma1lboy/rove/commit/2be4e3c1c322a68ec85687be529dce8b6e317151) **web** Open Chat on a Codex terminal tab to read replies, inspect output and edits, and answer command or file approval prompts. Stopped turns remain visible after reload. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3337](https://github.com/Sma1lboy/rove/pull/3337) [`5302052`](https://github.com/Sma1lboy/rove/commit/53020524a3b6fb0fa246c23dc12886a1eab9e13a) **web** Codex chat history shows commands and file changes inside scripts, including failures and declined edits. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3358](https://github.com/Sma1lboy/rove/pull/3358) [`cfbfdff`](https://github.com/Sma1lboy/rove/commit/cfbfdfffb51d96b5ee62a10bc72a18251926af93) **web · cli** A Codex chat with large tool output opens without reading tens of megabytes first: each history page stops after about 4 MB of transcript and the rest loads as you scroll. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3341](https://github.com/Sma1lboy/rove/pull/3341) [`de40315`](https://github.com/Sma1lboy/rove/commit/de403152720618cecba9001f99df3b74bd2969fd) **web** Codex chats keep parallel command output separate, show turn failures inline and offer only the approval choices the engine supports. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3208](https://github.com/Sma1lboy/rove/pull/3208) [`3ac1c06`](https://github.com/Sma1lboy/rove/commit/3ac1c06df20ebc1fba4a1e242e887fc12271e541) **web** In the message box, a new line in a Markdown list starts the next item and an empty item ends the list, and Enter inside an open code block adds a line instead of sending. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3356](https://github.com/Sma1lboy/rove/pull/3356) [`d9af22a`](https://github.com/Sma1lboy/rove/commit/d9af22a313e46aec23aa334c1892d4d5d45c1e87) **web** When the context window is not known yet, the Context panel shows tokens used without a full bar or a 100% reading. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3252](https://github.com/Sma1lboy/rove/pull/3252) [`5033bbb`](https://github.com/Sma1lboy/rove/commit/5033bbb7c984406cc2297d687f30c4fed60bb4e9) **web** Match context rows to usage segments with square dots. Hovering or expanding a row highlights its full width in both the Bot and Context panels. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3351](https://github.com/Sma1lboy/rove/pull/3351) [`1e0c89e`](https://github.com/Sma1lboy/rove/commit/1e0c89ec4e1c78c363278abe58a1bbc62992ae82) **web · tui · daemon** The Context meter reads only the end of a session's transcript, so it costs the same for a 117 MB session as for a new one, and it no longer goes blank when the last reply was an API error. Right after a compaction it shows the compacted size instead of the old one. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3325](https://github.com/Sma1lboy/rove/pull/3325) [`3841b8f`](https://github.com/Sma1lboy/rove/commit/3841b8fa95a6bfca6867980fb1d1ae61f20529fb) **tui** The footer's context reading shows tokens beside the percent, like `ctx 62% 124k/200k`, so you can see how much room a session has left. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3346](https://github.com/Sma1lboy/rove/pull/3346) [`83fbb91`](https://github.com/Sma1lboy/rove/commit/83fbb9193cbb056d17ada1fa144b7828d7efd259) **web** Open generated images in the Codex preview pane in new local Web sessions. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3354](https://github.com/Sma1lboy/rove/pull/3354) [`af42085`](https://github.com/Sma1lboy/rove/commit/af42085ca986621780fc938172395e8766d2a6b4) **web · ios** A question or permission card you don't answer no longer blocks the chat: send a message instead and the agent answers it, while the card stays open above the message box and in the Inbox until you pick. Your pick reaches the agent later as a new message. Codex bots now also show the questions they ask with their non-blocking question tool, and a message you send a busy Codex bot joins its running turn. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3326](https://github.com/Sma1lboy/rove/pull/3326) [`1e65aac`](https://github.com/Sma1lboy/rove/commit/1e65aacbef36f24d254562ade3f4e427a7955a4c) **web** Bot chat checks for delayed messages before offering to resend and clears the warning when the message arrives. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3246](https://github.com/Sma1lboy/rove/pull/3246) [`e93b8b5`](https://github.com/Sma1lboy/rove/commit/e93b8b5a1803cf1f259e73db5daa5222966af115) **tui** Highlight the file under the pointer in the Files pane on transparent backgrounds. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3273](https://github.com/Sma1lboy/rove/pull/3273) [`4dd6aed`](https://github.com/Sma1lboy/rove/commit/4dd6aed509e117cca57dbfb05708abdec12baea5) **web** New session shows the engine name next to its icon when the toolbar has room and hides the name when space gets tight. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3256](https://github.com/Sma1lboy/rove/pull/3256) [`89ad26b`](https://github.com/Sma1lboy/rove/commit/89ad26ba51bda27b3990160e51ff9bc198d65999) **web** Keep stale terminal output hidden while a running session redraws at the new window size. Paint wide characters and adjacent padding with a continuous background. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3336](https://github.com/Sma1lboy/rove/pull/3336) [`fa1ce28`](https://github.com/Sma1lboy/rove/commit/fa1ce2836b3c6b336f9c8488cf2dad33d7a75de7) **web · tui** A bot's terminal no longer prints the long reply instructions under every WeChat or Lark message; they collapse to a dim "(sent from WeChat)" line. The agent still receives them in full. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3352](https://github.com/Sma1lboy/rove/pull/3352) [`79024cc`](https://github.com/Sma1lboy/rove/commit/79024cc02c6fb14ee5ab77a85ad467fa4e489491) **web · cli** Opening a long Claude or Codex conversation reads only its end: the 117 MB session that took 200 ms to open now takes 15 ms, and paging back or picking up new messages reads only the part you asked for. `read-output` history messages now carry a stable `index`, and these engines no longer report `totalMessages`. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3269](https://github.com/Sma1lboy/rove/pull/3269) [`e63fe5c`](https://github.com/Sma1lboy/rove/commit/e63fe5cbf5996d992024ec1d0e73d8db936ba034) **web** Start, fork or hand off a session with just a picture. Chat shows the mode and engine icons with details on hover. The Codex model picker now includes GPT-6.3 Astra. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3255](https://github.com/Sma1lboy/rove/pull/3255) [`0ab3c21`](https://github.com/Sma1lboy/rove/commit/0ab3c21f6ae47f107f6b9ee3c87984a459be9c51) **web** See queued messages immediately and watch a follow-up move into the chat as soon as you press Send now. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3239](https://github.com/Sma1lboy/rove/pull/3239) [`73faca6`](https://github.com/Sma1lboy/rove/commit/73faca683821ca7e99f30a4b6358f9a8cf174825) **cli** Detect workspace subpath imports in `integrate` and avoid pairing unrelated global events with dynamic loads. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3253](https://github.com/Sma1lboy/rove/pull/3253) [`a312282`](https://github.com/Sma1lboy/rove/commit/a3122825151295a68a6bbc67ca0c2d0495901b05) **web · ios** Send a reply on the first Return in the native composer and when a web keyboard inserts a newline as text. Keep Shift-Return for line breaks and let Return confirm an active input method candidate first. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3301](https://github.com/Sma1lboy/rove/pull/3301) [`637429c`](https://github.com/Sma1lboy/rove/commit/637429cdb80a171f15e5774b23068d5888757048) **web** When a bot adds to MEMORY.md or SOUL.md while you edit it, the save conflict shows just the added lines and can add them to your draft in one press. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3236](https://github.com/Sma1lboy/rove/pull/3236) [`c0a22ee`](https://github.com/Sma1lboy/rove/commit/c0a22ee4bc2b481750e302748d635973ea2f34e3) **cli** Use `rove api land --verify` to review risky changes and send blocking findings back before merging. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3328](https://github.com/Sma1lboy/rove/pull/3328) [`97ca677`](https://github.com/Sma1lboy/rove/commit/97ca67783180ab43891c1573eb2febcec0477744) **cli** Keep bot chat and read-output pagination working when Claude Code or Codex session logs exceed 100 MiB. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3362](https://github.com/Sma1lboy/rove/pull/3362) [`cc12f73`](https://github.com/Sma1lboy/rove/commit/cc12f73899c7faf103e9de1e7e7ad4492a534ac2) **web** Chat, Settings, Inbox, rail pages and side panels no longer show a blank pane for about 300 ms the first time they open after a page load. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3240](https://github.com/Sma1lboy/rove/pull/3240) [`42d32ea`](https://github.com/Sma1lboy/rove/commit/42d32eada08bfb529072bc6603856938efc47ff7) **web** Keep Worktree and branch selection beside the workspace in New session. Advanced opens from the left above the prompt. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3245](https://github.com/Sma1lboy/rove/pull/3245) [`c24a0c0`](https://github.com/Sma1lboy/rove/commit/c24a0c06cce37e70b5713fce64b1745530a3e2f3) **cli** Run `verify` and explicit `integrate --task-ids` probes where linked worktrees live. Keep repair delivery local and require explicit machine selection for remote shell checks. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3234](https://github.com/Sma1lboy/rove/pull/3234) [`dc76cae`](https://github.com/Sma1lboy/rove/commit/dc76caef260d63df2d8d28fa4a98b387c191dcff) **tui · web** Press the prefix twice in a focused terminal to send it once to the app. Unbound chords no longer leave empty shortcut notifications. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3347](https://github.com/Sma1lboy/rove/pull/3347) [`db3a194`](https://github.com/Sma1lboy/rove/commit/db3a1947546ff7248fdad87858565b386141bbf4) **web** On macOS, ⌘⌫ in a terminal now deletes to the start of the line and ⌃⌫ deletes the previous word, as in Ghostty, iTerm and Warp. ⌘⌫ used to do nothing and ⌃⌫ deleted one character. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3283](https://github.com/Sma1lboy/rove/pull/3283) [`e03dc83`](https://github.com/Sma1lboy/rove/commit/e03dc838ce3042874fce755b6b51862a3b2c20e9) **web** Recover a delayed send confirmation over HTTP and ignore repeated Enter presses while the phone terminal is sending the same draft. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3289](https://github.com/Sma1lboy/rove/pull/3289) [`da6db3d`](https://github.com/Sma1lboy/rove/commit/da6db3d06c41e3d45d909e0edce2d7cdba930ef9) **web** On phones, New session puts workspace, worktree, engine and advanced controls in one row. The terminal input and shortcut keys share a single panel. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3257](https://github.com/Sma1lboy/rove/pull/3257) [`9b1c2a2`](https://github.com/Sma1lboy/rove/commit/9b1c2a2cb018b378b47b11500cdc9ea59d7dc6e1) **web · tui · daemon** Mods can offer popup menus with checked choices, disabled options and a custom text field without shifting the board. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3261](https://github.com/Sma1lboy/rove/pull/3261) [`4e691f8`](https://github.com/Sma1lboy/rove/commit/4e691f8bd77a8a15042dc2e42ce2d4c79731fe78) **web** Prompts sent by mods such as GitHub Flow now show the mod’s name in chat and use the incoming message style. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3355](https://github.com/Sma1lboy/rove/pull/3355) [`8b09216`](https://github.com/Sma1lboy/rove/commit/8b092168fec27c1d6d156c28e2a04abd03ccf586) **web · daemon** A Claude session over 100 MB shows its model in chat again, and its context breakdown can be probed. Finding the model, the folder to probe from, and the record an interrupted prompt continues now reads only the end of the transcript. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3342](https://github.com/Sma1lboy/rove/pull/3342) [`7f300ea`](https://github.com/Sma1lboy/rove/commit/7f300ea6be9fc73192d48ee83940f44dc5d54f34) **web** Opening New session clears the highlight from the session you were on in the sidebar. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3272](https://github.com/Sma1lboy/rove/pull/3272) [`dd34136`](https://github.com/Sma1lboy/rove/commit/dd34136b7c0fa02d7eeebd1f799886418db61e5a) **web** The bottom-right engine picker in New session shows the selected engines' icons when available. Hover for their names. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3345](https://github.com/Sma1lboy/rove/pull/3345) [`61349aa`](https://github.com/Sma1lboy/rove/commit/61349aabd160066a5755705be1f9f70e3f061c42) **web** A new session opens as soon as it exists instead of waiting on the New session page until the agent confirms your first message. If that message then fails to send, a toast says so; the session itself shows what went wrong. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3201](https://github.com/Sma1lboy/rove/pull/3201) [`967d099`](https://github.com/Sma1lboy/rove/commit/967d0990cc07bd4b35982f8a2ffd65c9eba54f07) **web** The New task backdrop picks its next sky from the one this tab last showed, read fresh each time, instead of a copy taken when the page loaded. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3233](https://github.com/Sma1lboy/rove/pull/3233) [`dea446c`](https://github.com/Sma1lboy/rove/commit/dea446c0654095c88950e36e5c64338ff6c12a10) **cli** `rove api add --parent` and `update --parent` (also `--group`) now refuse an archived parent, or a child of an archived tree, with PARENT_ARCHIVED instead of creating tasks the sidebar hides. Implicit nesting under an archived caller falls back to top level. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3187](https://github.com/Sma1lboy/rove/pull/3187) [`08341bf`](https://github.com/Sma1lboy/rove/commit/08341bfd5181b82c0c0fa662af5537106418fca2) **tui** Pasting into the New session prompt, the quick-task composer or a Kanban card drops invisible characters that can hide instructions from you (zero-width spaces, bidi overrides, Unicode tag text) and shows a toast with how many were removed; emoji, flags and joined scripts paste unchanged. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3303](https://github.com/Sma1lboy/rove/pull/3303) [`6637fca`](https://github.com/Sma1lboy/rove/commit/6637fcab07ecd2f93f0e36ea922c747d90e734a8) **web** On a phone, a bot chat's header shows the next bot with an unread reply; tap its avatar to jump to that conversation's tab. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3365](https://github.com/Sma1lboy/rove/pull/3365) [`c73f7de`](https://github.com/Sma1lboy/rove/commit/c73f7de15d49913cf0afcfee216a6d557e6fe3a9) **web · tui · cli** Pi and OMP chats open and refresh by reading the end of the transcript instead of the whole file, search reads them from the end, and a transcript past 100 MB still shows its history. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3242](https://github.com/Sma1lboy/rove/pull/3242) [`b78bdd6`](https://github.com/Sma1lboy/rove/commit/b78bdd64770da26780e9fa66f6caf08403a7cff2) **web · tui** Keep the Ctrl+A command guide compact, clear of the web chat composer. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3287](https://github.com/Sma1lboy/rove/pull/3287) [`6247b7e`](https://github.com/Sma1lboy/rove/commit/6247b7eac0f9b99a096a39848f2a1e0434d22df7) **tui** Switching sessions no longer re-renders the whole workspace one extra time when no forked prompt is waiting. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3259](https://github.com/Sma1lboy/rove/pull/3259) [`1943a92`](https://github.com/Sma1lboy/rove/commit/1943a92877a65f2be1db022f2c3303b5153152e3) **web** Use a quieter horizontal sliders icon for Advanced and keep the button neutral when expanded. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3366](https://github.com/Sma1lboy/rove/pull/3366) [`e71f513`](https://github.com/Sma1lboy/rove/commit/e71f5130f8e3c833259cc8759072f1a46b6d83ca) **web** The rail no longer rearranges itself on every reload: Kanban and Issues, the quota line, engine icons and the computer name paint from the last reply right away, and Routines, Kanban, Issues and Connectors show their last contents dimmed instead of "Loading…" until the fresh reply arrives. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3284](https://github.com/Sma1lboy/rove/pull/3284) [`f7f5123`](https://github.com/Sma1lboy/rove/commit/f7f5123c70ccbf7792cc2062ace660a9d54e6751) **cli** New sessions and routines based on a local branch now start at its upstream commit when the branch is strictly behind. Your local branch stays in place. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3271](https://github.com/Sma1lboy/rove/pull/3271) [`f97d655`](https://github.com/Sma1lboy/rove/commit/f97d655a99c0bdfbd708750107356052f04a0d17) **cli** Refuse remote `land --verify` instead of silently publishing without a review. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3276](https://github.com/Sma1lboy/rove/pull/3276) [`cdb7284`](https://github.com/Sma1lboy/rove/commit/cdb72848ff60f60c50508949ab662a799905338c) **cli** Report `symbol_import_drift` in `rove api integrate` when one branch removes an export or renames its file and another adds a relative import from the old path. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3348](https://github.com/Sma1lboy/rove/pull/3348) [`6d55c46`](https://github.com/Sma1lboy/rove/commit/6d55c46b447a757c90b101971941e554bec28844) **web · tui** Workspace search in New session matches folder names only. Type a `/` to search the whole path, e.g. `i/rove` or `.rove/repos`. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3344](https://github.com/Sma1lboy/rove/pull/3344) [`7a523b1`](https://github.com/Sma1lboy/rove/commit/7a523b1694845527541d584c4189efc8f9b69873) **web · tui** Workspace search in New session lists folders whose name matches first, so typing `rove` no longer puts a repo cloned under `~/.rove/repos/` above the `rove` folder itself. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3251](https://github.com/Sma1lboy/rove/pull/3251) [`e29e52c`](https://github.com/Sma1lboy/rove/commit/e29e52ca6272d0352884d6cf386f0584e11b972a) **web · tui** Restore the Ctrl+A guide and shortcut hints to the bottom-left corner. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3263](https://github.com/Sma1lboy/rove/pull/3263) [`9d3a5ad`](https://github.com/Sma1lboy/rove/commit/9d3a5ad2a17e1d994722f4513cbf717fdda11583) **cli** Keep review findings and feedback in local outcomes and link clean reviews to their commits. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3306](https://github.com/Sma1lboy/rove/pull/3306) [`21da151`](https://github.com/Sma1lboy/rove/commit/21da15140db218811325f8adedecc616a61837b4) **web** In a routine's details, click "Delivers to" to open the session it delivers to. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3278](https://github.com/Sma1lboy/rove/pull/3278) [`6884a5a`](https://github.com/Sma1lboy/rove/commit/6884a5a7a949c3b1552322d45cdbabe1c8a9cff7) **web · daemon · cli** Standing routines keep their worktree when you change engines. Usage limits resume at the reported reset time. Repeated failures share one Inbox entry, retry less often and pause with a notice after four failures. Order backup engines in Routines. Runs shows which engine ran and why it switched. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3315](https://github.com/Sma1lboy/rove/pull/3315) [`f98f717`](https://github.com/Sma1lboy/rove/commit/f98f717d7282cb2de6ffc54c25a31c33403380d8) **web** Routines says when a routine's run history is still loading or couldn't be read, instead of showing it as never run. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3323](https://github.com/Sma1lboy/rove/pull/3323) [`9d20c15`](https://github.com/Sma1lboy/rove/commit/9d20c15c999a21cb206b5bda7103987ec1e1e572) **web** Open the engine tab recorded for a routine run from its history or with Enter. If that tab is gone, the session opens on its usual tab. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3230](https://github.com/Sma1lboy/rove/pull/3230) [`cb8092f`](https://github.com/Sma1lboy/rove/commit/cb8092fa9a1b28af7591c688b10946ddb63f8bde) **web** Meet Rove’s messenger in a red beret. It types, props up its chin when it needs an answer and waves when finished. Each bot keeps its own randomly assigned Mac or Windows laptop. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3227](https://github.com/Sma1lboy/rove/pull/3227) [`51517f6`](https://github.com/Sma1lboy/rove/commit/51517f6a78051381152a7a243f58b2961542afeb) **web** Show the source and destination in the session composer for forks, reruns, retries and handoffs. Pick up unfinished actions from the sidebar without reopening them automatically after navigation or reconnect. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3285](https://github.com/Sma1lboy/rove/pull/3285) [`19a6ce3`](https://github.com/Sma1lboy/rove/commit/19a6ce32bf07f8891ab5752357da41176c8c1b82) **daemon · cli** Set engineFallback to let an interrupted session continue with a backup engine. Rove shares the same worktree and passes the conversation brief to one child session. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3235](https://github.com/Sma1lboy/rove/pull/3235) [`41843a0`](https://github.com/Sma1lboy/rove/commit/41843a063987aa02c8a5a44838abcd0c6b08cfe6) **web** Choose Select on the Sessions page to pick sessions. The archive button appears only after a selection and shows how many sessions it will archive. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3363](https://github.com/Sma1lboy/rove/pull/3363) [`b025c37`](https://github.com/Sma1lboy/rove/commit/b025c37b5db5ccccf0922da4b234978cd55edd66) **tui · cli** Searching sessions finds the newest matches in a Claude or Codex transcript, reads it from the end instead of loading it whole, and now covers the early part of transcripts past 100 MB. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3353](https://github.com/Sma1lboy/rove/pull/3353) [`ac2b461`](https://github.com/Sma1lboy/rove/commit/ac2b46106b57a6c09d227537461e00e6935c2a49) **cli** The TOML parser built into the CLI is smol-toml 1.9.1, which fixes the slow parse reported in GHSA-r4xh-jqrq-34v2. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3274](https://github.com/Sma1lboy/rove/pull/3274) [`369c4c5`](https://github.com/Sma1lboy/rove/commit/369c4c5edc8c90d9999ecd3040a7dc70b1d9990e) **web** Keep the empty prompt steady after rotating a phone, separate adjacent sidebar touch targets, and fit Issues and Kanban actions in narrow windows. Settings fields and panel controls now have more consistent heights. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3262](https://github.com/Sma1lboy/rove/pull/3262) [`3767739`](https://github.com/Sma1lboy/rove/commit/37677396a6fda30e299f6e009784eb4977dc01e4) **web** Soften input borders and remove floating shadows from message composers. Focused fields keep a clear outline. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3290](https://github.com/Sma1lboy/rove/pull/3290) [`2be075d`](https://github.com/Sma1lboy/rove/commit/2be075db09cdafc7ae9840890dc41d940a365601) **web** The phone input box sends directly to the connected engine terminal when it is ready for paste. It no longer waits for the text to reappear on screen before you can type again. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3226](https://github.com/Sma1lboy/rove/pull/3226) [`bdb8701`](https://github.com/Sma1lboy/rove/commit/bdb87010eb6d277ae8073a1f9119f1150211d73f) **tui** Review the source and destination before continuing, forking or running again. Edit a handoff or saved prompt before sending it. Resume a paused handoff from its source tab. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3361](https://github.com/Sma1lboy/rove/pull/3361) [`aa35709`](https://github.com/Sma1lboy/rove/commit/aa35709169b3a17782d8741874f70c11f752a844) **daemon · tui · web** A session whose transcript passes 100 MB keeps recording its turns and still shows when a turn finishes, and the daemon stops rereading the whole transcript each time a turn ends. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3267](https://github.com/Sma1lboy/rove/pull/3267) [`b591a0b`](https://github.com/Sma1lboy/rove/commit/b591a0b85b194430179c052f48285e8e9898ed54) **cli** Return the worker's commit-and-retry action when `land --verify` finds uncommitted work on an empty branch. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3186](https://github.com/Sma1lboy/rove/pull/3186) [`99e3a58`](https://github.com/Sma1lboy/rove/commit/99e3a58ef83fc388eff4ed030e45409794fa76e9) **cli** `rove api verify` now sees files a session created but never staged: they count toward the risk profile and reach the verifier, so a session whose only change is new files is no longer skipped as an empty diff, and the session's own git index is left untouched. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3238](https://github.com/Sma1lboy/rove/pull/3238) [`29912a9`](https://github.com/Sma1lboy/rove/commit/29912a908517f54013faac8bd893f1b4249d5f00) **cli** Review each local repository in a multi-repository session with `rove api verify`, including when the primary branch is empty. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3279](https://github.com/Sma1lboy/rove/pull/3279) [`a6cace5`](https://github.com/Sma1lboy/rove/commit/a6cace5b8bd483843e370f835f7c0e508c1d2a3b) **cli** Open independent reviewers as child sessions in Rove. Inspect their evidence, question them and see which findings survived validation before repair. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3244](https://github.com/Sma1lboy/rove/pull/3244) [`941b660`](https://github.com/Sma1lboy/rove/commit/941b660643c692f8cd59db36d63b7a64e161e7bf) **web** Align Select and Cancel with search and tabs in Sessions. Match control heights on Bots, Diff, and the fork, handoff and rerun forms. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3275](https://github.com/Sma1lboy/rove/pull/3275) [`644cca7`](https://github.com/Sma1lboy/rove/commit/644cca790b11647cb17069fd44640f2d4c227b48) **web** Continue in another engine now suggests a ready destination and puts the engine and model picker beside Send. Enter sends the draft, Shift+Enter inserts a line break, and confirming an input method candidate keeps the draft open. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3338](https://github.com/Sma1lboy/rove/pull/3338) [`556ec13`](https://github.com/Sma1lboy/rove/commit/556ec13373cdd2ab8cb57561b2bea03474737df2) **web** Opening a session whose terminal was put away no longer shows a page of plain uncoloured text for a moment before the Claude or Codex screen: the Ghostty renderer now holds the terminal's last picture there instead of re-typing its text. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3329](https://github.com/Sma1lboy/rove/pull/3329) [`b2175f9`](https://github.com/Sma1lboy/rove/commit/b2175f93c26cd9f35e560a5aae5656a987f53b95) **web** Coming back to the iPhone app or a phone browser no longer leaves the terminal on a black background with faded text: the terminal redraws its background after the phone drops its graphics memory. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3327](https://github.com/Sma1lboy/rove/pull/3327) [`f3d09bf`](https://github.com/Sma1lboy/rove/commit/f3d09bfafa1e2a12329b9145909509d7e040c165) **web** Returning to a session restores the terminal to the full pane after another window or phone resized it. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3232](https://github.com/Sma1lboy/rove/pull/3232) [`dea86a2`](https://github.com/Sma1lboy/rove/commit/dea86a2c27cc49ed10b69810ce1820e56f2a91c9) **web** Find and restore archived sessions from each workspace’s Sessions page. The sidebar shows a batch archive action only while selecting sessions. The command palette opens the full archive. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3333](https://github.com/Sma1lboy/rove/pull/3333) [`a22672b`](https://github.com/Sma1lboy/rove/commit/a22672b49f059488537b98db6b989d9ac204f7c0) **daemon** Deleting many sessions at once no longer floods the machine: worktree removals now queue and run two at a time instead of all at once. — [@Sma1lboy](https://github.com/Sma1lboy)
+
 ## 0.9.333
 
 ### Patch Changes

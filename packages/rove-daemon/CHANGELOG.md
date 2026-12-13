@@ -1,5 +1,12 @@
 # @sma1lboy/kobe-daemon
 
+## 0.7.24
+
+### Patch Changes
+
+- Updated dependencies [[`9b1c2a2`](https://github.com/Sma1lboy/rove/commit/9b1c2a2cb018b378b47b11500cdc9ea59d7dc6e1)]:
+  - @sma1lboy/rove-mod-sdk@0.1.13
+
 ## 0.7.23
 
 ### Patch Changes
