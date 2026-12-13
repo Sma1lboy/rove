@@ -16,6 +16,8 @@ export function GateAsks({ model, gates }: { model: AppModel; gates: readonly Ga
           <Button
             key={option.key}
             title={option.detail}
+            variant="toolbar"
+            className="whitespace-nowrap"
             onClick={() => void answerGate(model, gate.id, { option: option.key })}
           >
             {option.key === gate.recommended && <Mark is="star" className="mr-1" />}
