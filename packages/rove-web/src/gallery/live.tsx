@@ -1,4 +1,5 @@
-import { type ReactNode, useState } from "react"
+import { type ReactNode, useEffect, useMemo, useState } from "react"
+import type { TabRow } from "rove-bridge/protocol"
 import { ArchivedPane } from "../archived-pane.tsx"
 import { AutoFixLine } from "../auto-fix-line.tsx"
 import { BackgroundSection } from "../background-section.tsx"
@@ -15,9 +16,12 @@ import { AppModel } from "../model.ts"
 import { ModsManager } from "../mods-manager.tsx"
 import { ModsView } from "../mods-view.tsx"
 import { NewSessionView } from "../new-session-page.tsx"
+import { PortsStrip } from "../ports-strip.tsx"
 import { PrChip } from "../pr-chip.tsx"
 import { PrStrip } from "../pr-strip.tsx"
+import { prefsStore } from "../prefs.ts"
 import { RailView } from "../rail-view.tsx"
+import { ResumeActions } from "../resume-actions.tsx"
 import { ReviewQueueView } from "../review-queue-view.tsx"
 import { RoutinesView } from "../routines-view.tsx"
 import { SessionsView } from "../sessions-view.tsx"
@@ -38,9 +42,12 @@ import { McpConnector } from "../settings-mcp-connector.tsx"
 import { NotificationsSection } from "../settings-notifications.tsx"
 import { PhoneConnector } from "../settings-phone-connector.tsx"
 import { RoutingSection } from "../settings-routing.tsx"
-import { useStore } from "../store.ts"
+import { StackStrip } from "../stack-strip.tsx"
+import { createStore, useStore } from "../store.ts"
+import { TabStrip } from "../tab-strip.tsx"
+import { actionDrafts } from "../ui.ts"
 import { Select } from "../ui/select.tsx"
-import { UpdateView } from "../update-view.tsx"
+import { UpdateChip, UpdateView, updateState } from "../update-view.tsx"
 import { UsageView } from "../usage-page.tsx"
 import { UsageChips } from "../usage-view.tsx"
 import { VoiceSection } from "../voice/settings-voice.tsx"
@@ -124,7 +131,92 @@ const SHELL: Record<string, () => ReactNode> = {
   Update: () => <UpdateView client={client} />,
 }
 
+function Scene({ enter, children }: { enter: () => () => void; children: ReactNode }) {
+  const [on, setOn] = useState(false)
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a scene is entered once, when its tile mounts
+  useEffect(() => {
+    const leave = enter()
+    setOn(true)
+    return leave
+  }, [])
+  return on ? children : null
+}
+
+function put<T>(store: { get(): T; set(next: T): void }, next: T) {
+  const before = store.get()
+  store.set(next)
+  return () => store.set(before)
+}
+
+function Tabs() {
+  const [tabs, setTabs] = useState<TabRow[]>([])
+  useEffect(() => {
+    void client.request<{ tabs: TabRow[] }>("task.tabs", { taskId: "T-WAIT" }).then((reply) => setTabs(reply.tabs))
+  }, [])
+  const state = prefsStore.get()
+  return (
+    <Scene enter={() => put(prefsStore, { ...state, prefs: { ...state.prefs, tabStrip: "always" } })}>
+      <On id="T-WAIT" show={(task) => <TabStrip model={model} task={task} tabs={tabs} narrow={false} />} />
+    </Scene>
+  )
+}
+
+function Stacked() {
+  const payload = useStore(model.tasks)
+  const on = "T-WORK"
+  const stacked = useMemo(() => {
+    if (!payload) return null
+    const base: Record<string, string> = { "T-WORK": "fix/retry-failed-charges", "T-IDLE": "feat/invoice-pagination" }
+    const tasks = payload.tasks.map((row) => (base[row.id] ? { ...row, baseRef: base[row.id] } : row))
+    return Object.create(model, { tasks: { value: createStore({ ...payload, tasks }) } }) as AppModel
+  }, [payload])
+  return stacked ? <StackStrip model={stacked} taskId={on} /> : null
+}
+
+const withPorts = Object.create(model, {
+  client: {
+    value: Object.create(client, {
+      request: {
+        value: (op: string, args: unknown) =>
+          op === "browser.ports"
+            ? Promise.resolve({
+                ports: [
+                  { port: 5173, url: "http://localhost:5173", command: "vite" },
+                  { port: 8787, url: "http://localhost:8787", command: "wrangler dev" },
+                ],
+              })
+            : client.request(op, args as never),
+      },
+    }),
+  },
+}) as AppModel
+
 const STRIPS: Record<string, () => ReactNode> = {
+  Tabs: () => <Tabs />,
+  "Stack strip": () => <Stacked />,
+  "Ports strip": () => <On id="T-WORK" show={(task) => <PortsStrip model={withPorts} task={task} />} />,
+  "Update chip": () => (
+    <Scene
+      enter={() =>
+        put(updateState, {
+          current: "0.9.308",
+          info: { current: "0.9.308", latest: "0.9.312", hasUpdate: true, channel: "latest" },
+          notes: [],
+        } as never)
+      }
+    >
+      <UpdateChip />
+    </Scene>
+  ),
+  "Resume actions": () => (
+    <Scene
+      enter={() =>
+        put(actionDrafts, [{ forkOf: "T-WORK" }, { runAgain: "T-IDLE" }, { retryOf: { id: "T-LAND", label: "" } }])
+      }
+    >
+      <ResumeActions model={model} />
+    </Scene>
+  ),
   "PR strip": () => <On id="T-LAND" show={(task) => <PrStrip model={model} task={task} />} />,
   "PR chip": () => <Tasks show={(tasks) => <PrChip tasks={tasks} />} />,
   "Auto-fix line": () => <On id="T-LAND" show={(task) => <AutoFixLine model={model} task={task} />} />,
