@@ -1,4 +1,4 @@
-import { mkdirSync } from "node:fs"
+import { existsSync, mkdirSync, readFileSync } from "node:fs"
 import { fileURLToPath } from "node:url"
 import registry from "@sma1lboy/rove-ui/registry.json"
 import { rules } from "@sma1lboy/rove-ui/scripts/theme-css.ts"
@@ -27,8 +27,38 @@ await Bun.write(
   }),
 )
 
+const base = themes.find((item) => item.name === "theme")?.cssVars as Record<string, Vars> | undefined
+const rove = themes.find((item) => item.name === "theme-rove")?.cssVars as Record<string, Vars> | undefined
+await Bun.write(
+  here("lib/registry-themes.json"),
+  JSON.stringify({ base: { light: base?.light, dark: base?.dark }, rove: { light: rove?.light, dark: rove?.dark } }),
+)
+
 mkdirSync(here("content/docs/components"), { recursive: true })
 const components = registry.items.filter((item) => item.type === "registry:ui")
+const demoOf = (name: string) => here(`components/demos/${name}.tsx`)
+const demos = components.map((item) => item.name).filter((name) => existsSync(demoOf(name)))
+await Bun.write(
+  here("components/demos.generated.ts"),
+  `import type { ComponentType } from "react"
+${demos.map((name, i) => `import d${i} from "./demos/${name}"`).join("\n")}
+
+export const DEMOS: Record<string, ComponentType> = { ${demos.map((name, i) => `"${name}": d${i}`).join(", ")} }
+`,
+)
+const usage = (name: string) =>
+  existsSync(demoOf(name))
+    ? `## Usage
+
+\`\`\`tsx
+${readFileSync(demoOf(name), "utf8")
+  .replace(/@sma1lboy\/rove-ui\/([\w-]+)\.tsx?/g, "@/components/ui/rove/$1")
+  .trim()}
+\`\`\`
+
+`
+    : ""
+
 for (const item of components) {
   const files = (item.files ?? []).map((file) => `- [\`${file.path.replace("src/", "")}\`](${SOURCE}/${file.path})`)
   await Bun.write(
@@ -40,7 +70,7 @@ description: ${JSON.stringify(item.description)}
 
 <Preview name="${item.name}" />
 
-## Install
+${usage(item.name)}## Install
 
 \`\`\`bash
 npx shadcn@latest add @rove/${item.name}

@@ -8,3 +8,5 @@ node_modules
 /content/docs/components
 /app/rove-theme.css
 /public/r
+/components/demos.generated.ts
+/lib/registry-themes.json
