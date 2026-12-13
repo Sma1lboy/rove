@@ -5,6 +5,20 @@ import { FIELD_EDGE, FORM_HEIGHT, TOOLBAR_HEIGHT } from "./recipes"
 
 const SIDE = "grid flex-none place-items-center text-subtle-foreground hover:text-foreground"
 
+export function ClearButton(props: { label: string; className?: string; onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      aria-label={props.label}
+      className={`${SIDE} w-6 touch:w-9 ${props.className ?? ""}`}
+      onMouseDown={(e) => e.preventDefault()}
+      onClick={props.onClick}
+    >
+      <IconX className="size-3" stroke={2.5} aria-hidden="true" />
+    </button>
+  )
+}
+
 export function TextField(props: {
   toolbar?: boolean
   label: string
@@ -38,17 +52,7 @@ export function TextField(props: {
         onBlur={props.onBlur}
         onKeyDown={props.onKeyDown}
       />
-      {props.value.length > 0 && (
-        <button
-          type="button"
-          aria-label={props.clearLabel}
-          className={`${SIDE} w-6 last:mr-1 touch:w-9`}
-          onMouseDown={(e) => e.preventDefault()}
-          onClick={props.onClear}
-        >
-          <IconX className="size-3" stroke={2.5} aria-hidden="true" />
-        </button>
-      )}
+      {props.value.length > 0 && <ClearButton label={props.clearLabel} className="last:mr-1" onClick={props.onClear} />}
       {props.onOpen && (
         <button
           type="button"

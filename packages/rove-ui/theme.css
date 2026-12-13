@@ -11,6 +11,7 @@
   --animate-row-new: row-new 2600ms ease-out both;
   --animate-fold-in: fold-in 180ms var(--ease-snap) both;
   --animate-fold-out: fold-out 140ms ease-in forwards;
+  --animate-mark-pulse: mark-pulse 1.6s ease-in-out infinite;
 }
 @custom-variant touch (@media (hover: none) and (pointer: coarse));
 @custom-variant w-narrow (@media (max-width: 559px));
@@ -100,5 +101,10 @@
     grid-template-rows: 0fr;
     opacity: 0;
     margin-bottom: calc(-1 * var(--fold-gap, 0px));
+  }
+}
+@keyframes mark-pulse {
+  50% {
+    opacity: 0.3;
   }
 }

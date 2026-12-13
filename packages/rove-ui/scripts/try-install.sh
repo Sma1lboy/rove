@@ -36,7 +36,7 @@ cat > components.json <<JSON
   "registries": { "@rove": "http://localhost:$port/r/{name}.json" }
 }
 JSON
-bunx shadcn@latest add @rove/theme-rove @rove/button @rove/agent-status @rove/menu @rove/segmented @rove/tabs @rove/switch @rove/keycap @rove/dots @rove/error-line @rove/confirm-inline @rove/text-field @rove/number-field @rove/toolbar-search -y
+bunx shadcn@latest add @rove/theme-rove @rove/button @rove/agent-status @rove/menu @rove/segmented @rove/tabs @rove/switch @rove/keycap @rove/dots @rove/error-line @rove/confirm-inline @rove/text-field @rove/number-field @rove/toolbar-search @rove/stale -y
 cat > src/App.tsx <<'APP'
 import { useState } from "react"
 import { AGENT_STATES, AgentStatus } from "@/components/ui/rove/agent-status"
@@ -49,6 +49,7 @@ import { Menu, type MenuState } from "@/components/ui/rove/menu"
 import { Fold } from "@/components/ui/rove/motion"
 import { NumberField } from "@/components/ui/rove/number-field"
 import { Segmented } from "@/components/ui/rove/segmented"
+import { Pending, SectionPending, Stale } from "@/components/ui/rove/stale"
 import { Switch } from "@/components/ui/rove/switch"
 import { Tabs } from "@/components/ui/rove/tabs"
 import { TextField } from "@/components/ui/rove/text-field"
@@ -96,6 +97,9 @@ export default function App() {
       <NumberField label="Count" value={count} min={0} max={5} onCommit={setCount} />
       <ToolbarSearch label="Search" value={query} onChange={setQuery} />
       <span>count: {count}</span>
+      <Pending rows={2} className="w-40" />
+      <Stale stale={on}>Dims while the switch is on.</Stale>
+      <SectionPending failed error="timed out" onRetry={() => {}} />
       <div className="flex w-80 flex-col gap-2">
         <Button onClick={() => setAsking(true)}>Disconnect…</Button>
         {asking && <ConfirmInline body="Sessions stop seeing your account." action="Disconnect" onCancel={() => setAsking(false)} onConfirm={() => setAsking(false)} />}
