@@ -3,6 +3,19 @@ import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/protocol"
 
 export const MACHINE_LIST_DEADLINE_MS = 8_000
 
+export function withinDeadline<T>(
+  run: (signal: AbortSignal) => Promise<T | null>,
+  deadlineMs: number = MACHINE_LIST_DEADLINE_MS,
+): Promise<T | null> {
+  const late = Promise.withResolvers<null>()
+  const abort = new AbortController()
+  const timer = setTimeout(() => {
+    abort.abort()
+    late.resolve(null)
+  }, deadlineMs)
+  return Promise.race([run(abort.signal).catch(() => null), late.promise]).finally(() => clearTimeout(timer))
+}
+
 export interface MergeDeps {
   readonly machines: () => readonly MachineEntry[]
   readonly tasksOf: (entry: MachineEntry, signal: AbortSignal) => Promise<SerializedTask[] | null>
@@ -22,17 +35,7 @@ export async function mergeTaskList(
     origin: { machineId: "local", hostLabel: "local" },
   }))
   const answers = await Promise.all(
-    machines.map((entry) => {
-      const late = Promise.withResolvers<null>()
-      const abort = new AbortController()
-      const timer = setTimeout(() => {
-        abort.abort()
-        late.resolve(null)
-      }, deadlineMs)
-      return Promise.race([tasksOf(entry, abort.signal).catch(() => null), late.promise]).finally(() =>
-        clearTimeout(timer),
-      )
-    }),
+    machines.map((entry) => withinDeadline((signal) => tasksOf(entry, signal), deadlineMs)),
   )
   const unreachableMachines: string[] = []
   machines.forEach((entry, i) => {

@@ -28,6 +28,7 @@ import {
 } from "@sma1lboy/rove-daemon/daemon/protocol"
 import { type MachineLoad, readMachineLoad } from "@sma1lboy/rove-daemon/machine-load"
 import { recordSend } from "../client/dispatch-provenance.ts"
+import { withinDeadline } from "./api-merge.ts"
 import { discoverMachine, learnedFrom } from "./discover.ts"
 import { ensureForwards } from "./tunnel.ts"
 
@@ -125,10 +126,11 @@ export const AUTO_MACHINE = "auto"
 
 const LOCAL_HEAD_START = 0.25
 
-export async function machineLoad(entry: MachineEntry): Promise<number | null> {
-  const socketPath = await machineDaemonSocket(entry)
-  if (!socketPath) return null
+export async function machineLoad(entry: MachineEntry, signal?: AbortSignal): Promise<number | null> {
+  const socketPath = await machineDaemonSocket(entry, signal)
+  if (!socketPath || signal?.aborted) return null
   const client = new RoveDaemonClient(socketPath)
+  signal?.addEventListener("abort", () => client.close(), { once: true })
   try {
     const res = await client.request<{ load?: MachineLoad }>("daemon.status")
     return res.load?.load ?? null
@@ -140,7 +142,7 @@ export async function machineLoad(entry: MachineEntry): Promise<number | null> {
 }
 
 export async function pickMachine(
-  readLoad: (entry: MachineEntry) => Promise<number | null> = machineLoad,
+  readLoad: (entry: MachineEntry, signal: AbortSignal) => Promise<number | null> = machineLoad,
   machines: readonly MachineEntry[] = dedupeMachines(listMachines()),
   hosts?: (entry: MachineEntry | null) => Promise<boolean>,
   localLoad: number = readMachineLoad().load ?? 0,
@@ -149,7 +151,7 @@ export async function pickMachine(
   readonly loads: Readonly<Record<string, number>>
   readonly skipped?: readonly string[]
 }> {
-  const remote = await Promise.all(machines.map((entry) => readLoad(entry).catch(() => null)))
+  const remote = await Promise.all(machines.map((entry) => withinDeadline((signal) => readLoad(entry, signal))))
   const loads: Record<string, number> = { [LOCAL_MACHINE]: localLoad }
   machines.forEach((entry, i) => {
     const load = remote[i]
@@ -227,11 +229,8 @@ export async function routeTarget(args: {
   if (args.machine === LOCAL_MACHINE || !args.taskId) return null
   const machines = dedupeMachines(listMachines())
   if (machines.length === 0 || (await args.isLocalTask(args.taskId))) return null
-  for (const entry of machines) {
-    const tasks = await machineTasks(entry)
-    if (tasks?.some((task) => task.id === args.taskId)) return entry
-  }
-  return null
+  const answers = await Promise.all(machines.map((entry) => withinDeadline((signal) => machineTasks(entry, signal))))
+  return machines.find((_, i) => answers[i]?.some((task) => task.id === args.taskId)) ?? null
 }
 
 export async function forwardVerb(

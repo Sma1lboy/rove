@@ -23,7 +23,7 @@ Every verb shares one contract (names, flags, results, error codes) across three
 Pass `--machine <alias>` (or `"machine"` over socket/bridge) to run a verb on a registered machine ([Machines](MACHINES.md)).
 
 - `--machine local` targets this machine; `--machine auto` picks the lowest-load eligible machine (prefers one holding `--repo` unless `--clone` is set).
-- Calling a verb with a remote `--task-id` routes to that machine automatically.
+- Calling a verb with a remote `--task-id` routes to that machine automatically; a machine that does not list its tasks within 8s is not searched.
 - `add --machine <alias>` keeps the agent local and places only its workspace there (`--workspace-on`), unless `--engine-there` is set.
 - Paths on the remote side must be absolute there; `--prompt-file` is read locally and sent as `--prompt`; `--repo` matches by repo id (`--allow-fork` accepts forks, `--clone` clones missing repos).
 
