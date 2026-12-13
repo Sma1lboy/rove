@@ -56,7 +56,6 @@
         "rove": "dist/cli/rove.js",
       },
       "dependencies": {
-        "web-tree-sitter": "0.25.10",
         "ws": "^8.21.3",
       },
       "devDependencies": {
@@ -86,6 +85,7 @@
         "smol-toml": "^1.9.1",
         "typescript": "5.8.2",
         "vitest": "2.1.9",
+        "web-tree-sitter": "0.25.10",
         "yaml": "^2.9.0",
       },
       "optionalDependencies": {

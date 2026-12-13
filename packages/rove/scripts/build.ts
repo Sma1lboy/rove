@@ -120,8 +120,8 @@ const result = await Bun.build({
   conditions: ["browser"],
   splitting: true,
   naming: { chunk: "cli/chunk-[hash].[ext]", asset: "cli/assets/[name]-[hash].[ext]" },
-  external: ["node-pty", "web-tree-sitter", "web-tree-sitter/*", "@opentui/core-*", "@sma1lboy/opentui-rove-*"],
-  minify: { syntax: true, whitespace: true, identifiers: false },
+  external: ["node-pty", "@opentui/core-*", "@sma1lboy/opentui-rove-*"],
+  minify: { syntax: true, whitespace: true, identifiers: true, keepNames: true },
   define: { "process.env.NODE_ENV": JSON.stringify("production") },
 })
 
@@ -152,8 +152,7 @@ const parserWorker = await Bun.build({
   target: "bun",
   format: "esm",
   naming: "parser.worker.js",
-  external: ["web-tree-sitter"],
-  minify: { syntax: true, whitespace: true, identifiers: false },
+  minify: { syntax: true, whitespace: true, identifiers: true, keepNames: true },
 })
 
 if (!parserWorker.success) {
