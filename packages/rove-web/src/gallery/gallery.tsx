@@ -24,6 +24,7 @@ import { TONE, type Tone } from "../ui/tone.ts"
 import { ToolbarSearch } from "../ui/toolbar-search.tsx"
 import { ChatFoldRow, ChatRow } from "../ui/transcript-row.tsx"
 import { CLAUDE_ICON, CODEX_ICON } from "../wall/icons.ts"
+import { IndexList } from "./index-list.tsx"
 import { Lists } from "./lists.tsx"
 import { Named, Tile } from "./tile.tsx"
 
@@ -256,9 +257,11 @@ export function Gallery() {
         <header className="flex flex-col gap-1">
           <h1 className="m-0 text-display font-bold">rove web components</h1>
           <p className="m-0 text-muted">
-            Every tile is the real piece from src/ui with made-up data. Click, type and toggle them.
+            The list below is every component in the source, read at build time. The tiles under it are the real pieces
+            with made-up data: click, type and toggle them.
           </p>
         </header>
+        <IndexList />
         {(
           [
             ["Controls", <Controls key="controls" />],
