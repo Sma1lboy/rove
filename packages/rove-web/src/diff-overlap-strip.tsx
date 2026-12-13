@@ -63,7 +63,7 @@ export function DiffOverlap({
   if (!stale && !paged && !result?.count && !result?.failed) return null
   const next = t("overlap.nextSessions", { start: offset + 1, end: offset + page.length, total: others.length })
   return (
-    <div className="mx-2 my-1 min-w-0 flex-none border-y border-line py-1 font-sans text-meta text-muted">
+    <div className="mx-2 my-1 min-w-0 flex-none border-y border-line py-1 font-sans text-meta text-muted-foreground">
       <div className="flex items-center gap-1">
         <span className="min-w-0 flex-1 truncate font-medium text-ink" title={t("overlap.hint")}>
           {stale ? t("overlap.outdated") : result?.count ? t("overlap.sameFile") : t("overlap.checkSessions")}
@@ -73,7 +73,7 @@ export function DiffOverlap({
             variant="icon"
             title={next}
             aria-label={next}
-            className="w-auto grid-flow-col gap-1 px-1.5 tabular-nums text-muted"
+            className="w-auto grid-flow-col gap-1 px-1.5 tabular-nums text-muted-foreground"
             onClick={() => {
               setResult(null)
               setOffset(offset + PAGE >= others.length ? 0 : offset + PAGE)
@@ -97,7 +97,7 @@ export function DiffOverlap({
               const label = task.label || task.title || task.branch || task.id
               return (
                 <div key={task.id} className="py-0.5">
-                  <div className="truncate text-accent" title={label}>
+                  <div className="truncate text-primary" title={label}>
                     {label}
                   </div>
                   {matches.map(({ id, here, there }) => {
@@ -121,7 +121,11 @@ export function DiffOverlap({
                           <span className="min-w-0 truncate text-subtle">{here.path.slice(0, split)}</span>
                           <span className="max-w-full shrink-0 truncate text-ink">{here.path.slice(split)}</span>
                         </span>
-                        <span className={here.status === "U" || there.status === "U" ? "text-error" : "text-muted"}>
+                        <span
+                          className={
+                            here.status === "U" || there.status === "U" ? "text-error" : "text-muted-foreground"
+                          }
+                        >
                           {local === other ? local : `${local} → ${other}`}
                         </span>
                       </Button>

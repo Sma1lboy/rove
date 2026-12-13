@@ -16,7 +16,7 @@ export function GlassButton(props: {
   return (
     <button
       type="button"
-      className={`pointer-events-auto relative grid flex-none cursor-pointer place-items-center size-11 ${SQUARE} ${glass()} ${GLASS_HOVER} text-ink ${PRESS}`}
+      className={`pointer-events-auto relative grid flex-none cursor-pointer place-items-center size-11 ${SQUARE} ${glass()} ${GLASS_HOVER} text-foreground ${PRESS}`}
       data-nav={props.kind}
       aria-label={props.label}
       title={props.label}
@@ -27,7 +27,7 @@ export function GlassButton(props: {
   )
 }
 
-const SEGMENT = `pointer-events-auto relative grid h-full w-13 flex-none cursor-pointer place-items-center text-ink first:rounded-l-[13px] last:rounded-r-[13px] ${GLASS_HOVER} ${PRESS}`
+const SEGMENT = `pointer-events-auto relative grid h-full w-13 flex-none cursor-pointer place-items-center text-foreground first:rounded-l-[13px] last:rounded-r-[13px] ${GLASS_HOVER} ${PRESS}`
 
 export function BarCapsule(props: {
   settings: { label: string; onClick: () => void; glyph: ReactNode }
@@ -81,7 +81,7 @@ export function CountBadge({ count }: { count: number }) {
   return (
     <span
       key={count}
-      className="absolute -top-1 -right-1.5 z-1 grid h-4.5 min-w-4.5 place-items-center rounded-full bg-accent px-1.5 font-sans text-[12px] leading-none font-semibold text-paper normal-nums motion-safe:animate-pop"
+      className="absolute -top-1 -right-1.5 z-1 grid h-4.5 min-w-4.5 place-items-center rounded-full bg-primary px-1.5 font-sans text-[12px] leading-none font-semibold text-primary-foreground normal-nums motion-safe:animate-pop"
     >
       {count > 99 ? "99+" : count}
     </span>

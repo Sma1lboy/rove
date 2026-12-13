@@ -154,7 +154,8 @@ function track(canvas: HTMLCanvasElement, look: DotLook): () => void {
   }
 }
 
-const ORB_TONE = (tone: Tone): string => (tone === "muted" ? "text-muted" : tone === "ink" ? "text-ink" : TONE[tone])
+const ORB_TONE = (tone: Tone): string =>
+  tone === "muted" ? "text-muted-foreground" : tone === "ink" ? "text-foreground" : TONE[tone]
 
 export function StatusOrb({ status }: { status: RowStatus | undefined }) {
   const { look, tone } = statusMark(status)

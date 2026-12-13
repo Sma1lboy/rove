@@ -148,7 +148,7 @@ export function ComposerTile() {
         <AttachThumbs items={files} onRemove={noop} />
         <div className="min-h-9 flex-1 text-ink">
           {text || <span className="text-subtle">What should the agent do?</span>}
-          {text && !sent && <span className="ml-px inline-block h-3.5 w-px translate-y-0.5 bg-accent" />}
+          {text && !sent && <span className="ml-px inline-block h-3.5 w-px translate-y-0.5 bg-primary" />}
         </div>
         <div className={CARD_ACTIONS}>
           <span className={cardIcon(files.length > 0)}>
@@ -182,7 +182,7 @@ const LOOKS: readonly (readonly [string, RowStatus])[] = [
 
 export function DotsTile() {
   return (
-    <div className="flex h-full items-center justify-around gap-2 font-mono text-meta text-muted">
+    <div className="flex h-full items-center justify-around gap-2 font-mono text-meta text-muted-foreground">
       {LOOKS.map(([name, status]) => (
         <span key={name} className="flex flex-col items-center gap-2">
           <span className="scale-180">
@@ -198,10 +198,10 @@ export function DotsTile() {
 export function WordmarkTile() {
   return (
     <div className="flex h-full items-baseline justify-between gap-2 px-1 pt-3">
-      <span className="font-mono leading-none font-bold text-accent" style={{ fontSize: 26 }}>
+      <span className="font-mono leading-none font-bold text-primary" style={{ fontSize: 26 }}>
         rove
       </span>
-      <span className="font-mono text-meta text-muted">web components</span>
+      <span className="font-mono text-meta text-muted-foreground">web components</span>
     </div>
   )
 }
@@ -213,7 +213,7 @@ export function SwitchTile() {
   const on = [t > 1200 && t < 6800, t < 3600 || t > 7200, t > 2600]
   return (
     <div className="flex h-full flex-col justify-center gap-2.5">
-      <p className={`${KICKER} text-muted`}>Appearance</p>
+      <p className={`${KICKER} text-muted-foreground`}>Appearance</p>
       {PREFS.map((label, i) => (
         <div key={label} className="flex items-center justify-between gap-3 font-sans text-body">
           {label}

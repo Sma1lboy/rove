@@ -26,7 +26,7 @@ export function RoutineRuns(props: {
   if (props.pending)
     return (
       <>
-        <h2 className={`${KICKER} text-muted`}>{t("pages.routineResponses")}</h2>
+        <h2 className={`${KICKER} text-muted-foreground`}>{t("pages.routineResponses")}</h2>
         <Pending rows={2} row="h-5" />
       </>
     )
@@ -38,10 +38,10 @@ export function RoutineRuns(props: {
         </Stale>
       )}
 
-      <h2 className={`${KICKER} text-muted`}>{t("pages.routineResponses")}</h2>
+      <h2 className={`${KICKER} text-muted-foreground`}>{t("pages.routineResponses")}</h2>
       <Stale key={props.of} stale={stale} className="flex flex-col gap-1.5">
         {responded.length === 0 ? (
-          <p className="text-muted">{props.notice ?? codeText(auto.noResponses)}</p>
+          <p className="text-muted-foreground">{props.notice ?? codeText(auto.noResponses)}</p>
         ) : (
           groupRuns(responded).map(({ runs: same }) => {
             const run = same[0] as AutomationRun
@@ -57,7 +57,7 @@ export function RoutineRuns(props: {
                   <span className="font-mono text-subtle">
                     {same.length > 1 ? `#${run.runNumber}–${oldest.runNumber}` : `#${run.runNumber}`}
                   </span>
-                  <span className="text-muted">{when(run.response?.at)}</span>
+                  <span className="text-muted-foreground">{when(run.response?.at)}</span>
                 </p>
                 <p className={`${RT_RESPONSE_TEXT} ${rtResponseClass(false)}`}>
                   {responseText(run.response?.text ?? "")}
@@ -84,11 +84,11 @@ function PrecheckDetail({ run }: { run: AutomationRun }) {
   ].filter((stream) => stream.text.trim().length > 0)
   return (
     <div>
-      <h2 className={`${KICKER} text-muted`}>
+      <h2 className={`${KICKER} text-muted-foreground`}>
         {fill(auto.precheckDetail, { exit, duration: String(result.durationMs) })}
       </h2>
       {streams.length === 0 ? (
-        <p className="text-muted">{auto.precheckNoOutput}</p>
+        <p className="text-muted-foreground">{auto.precheckNoOutput}</p>
       ) : (
         streams.map((stream) => (
           <p key={stream.label} className={`mono ${rtResponseClass(true)}`}>

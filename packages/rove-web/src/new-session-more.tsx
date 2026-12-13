@@ -91,7 +91,7 @@ function Row(props: { label: string; dim?: ReactNode; sub?: boolean; disabled?: 
     >
       <span className={C.CLIP}>{props.label}</span>
       {(props.dim !== undefined || props.sub) && (
-        <span className={`${C.SUBMENU_DIM} text-muted`}>
+        <span className={`${C.SUBMENU_DIM} text-muted-foreground`}>
           {props.dim}
           {props.sub && <Chevron right />}
         </span>

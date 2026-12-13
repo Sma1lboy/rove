@@ -91,7 +91,7 @@ export function ThemePackageErrorBanner({
     <div className={TP_ERROR_BANNER} role="alert" data-theme-package-error-banner>
       <span className={TP_ERROR_BADGE}>{t("settings.appearance.themeErrorBadge")}</span>
       <span className="font-semibold text-ink">{latest.packId}</span>
-      {location && <span className="text-muted">{location}</span>}
+      {location && <span className="text-muted-foreground">{location}</span>}
       <span className={TP_ERROR_MSG} title={latest.message}>
         {latest.message}
       </span>

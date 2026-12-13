@@ -112,7 +112,7 @@ function PhoneRow({ phone, model, onForgot }: { phone: PairedPhone; model: AppMo
             </PhoneConnectorLink>
           }
         >
-          <p className="m-0 font-sans text-meta text-muted">
+          <p className="m-0 font-sans text-meta text-muted-foreground">
             <span className={phone.connected ? "text-success" : undefined}>{seen}</span>
             {" · "}
             {c("phonePairedOn", { date: day(phone.pairedAt) })}
@@ -219,13 +219,13 @@ export function PhoneConnector({ model }: { model: AppModel }) {
                   src={`data:image/svg+xml;utf8,${encodeURIComponent(renderSVG(pairing.link, { blackColor: "#000", whiteColor: "#fff" }))}`}
                 />
               ) : (
-                <output className="flex size-48 flex-none flex-col items-center justify-center gap-2 rounded-sm border-hairline border-dashed border-line text-meta text-muted">
+                <output className="flex size-48 flex-none flex-col items-center justify-center gap-2 rounded-sm border-hairline border-dashed border-line text-meta text-muted-foreground">
                   <Dots />
                   {c("phoneMaking")}
                 </output>
               )}
               {pairing && (
-                <div className="flex w-full min-w-0 flex-col items-center gap-2 text-meta text-muted motion-safe:animate-rise-in">
+                <div className="flex w-full min-w-0 flex-col items-center gap-2 text-meta text-muted-foreground motion-safe:animate-rise-in">
                   <PairCode pairing={pairing} narrow />
                   <p className="m-0">{c("phoneSecret")}</p>
                   <p className="m-0">{c("phoneDevice", { device: pairing.device })}</p>
@@ -288,13 +288,13 @@ export function PhoneConnector({ model }: { model: AppModel }) {
                     src={`data:image/svg+xml;utf8,${encodeURIComponent(renderSVG(pairing.link, { blackColor: "#000", whiteColor: "#fff" }))}`}
                   />
                 ) : (
-                  <output className="flex size-48 flex-none flex-col items-center justify-center gap-2 rounded-sm border-hairline border-dashed border-line text-meta text-muted">
+                  <output className="flex size-48 flex-none flex-col items-center justify-center gap-2 rounded-sm border-hairline border-dashed border-line text-meta text-muted-foreground">
                     <Dots />
                     {c("phoneMaking")}
                   </output>
                 )}
                 {pairing && (
-                  <div className="flex min-w-0 flex-1 flex-col gap-2 text-meta text-muted motion-safe:animate-rise-in">
+                  <div className="flex min-w-0 flex-1 flex-col gap-2 text-meta text-muted-foreground motion-safe:animate-rise-in">
                     <PairCode pairing={pairing} />
                     <p>{c("phoneSecret")}</p>
                     <p>{c("phoneDevice", { device: pairing.device })}</p>

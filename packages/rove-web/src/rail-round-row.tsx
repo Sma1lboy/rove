@@ -42,7 +42,7 @@ export function RoundRowView(props: {
           ))}
         </span>
       )}
-      <span className={`${ROW_TITLE} text-(length:--fs-meta) text-muted`}>{row.title}</span>
+      <span className={`${ROW_TITLE} text-(length:--fs-meta) text-muted-foreground`}>{row.title}</span>
       <span className={`${CHIPS} ml-auto items-center`}>
         {props.repo && <span className="max-w-24 truncate text-subtle">{props.repo}</span>}
         <span className="text-subtle">{row.tasks.length}</span>

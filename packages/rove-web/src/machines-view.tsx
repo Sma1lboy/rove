@@ -88,8 +88,8 @@ export function RemoteNotice({ host, onMachines }: { host: string; onMachines: (
   useLocale()
   return (
     <div className={REMOTE_NOTICE}>
-      <p className="text-muted">{tc("tasks", "machine.filesElsewhere", { host })}</p>
-      <p className="text-muted">{tc("tasks", "machine.filesHint", { host })}</p>
+      <p className="text-muted-foreground">{tc("tasks", "machine.filesElsewhere", { host })}</p>
+      <p className="text-muted-foreground">{tc("tasks", "machine.filesHint", { host })}</p>
       <div>
         <Button hit="tight" onClick={onMachines}>
           {t("machines.open")}

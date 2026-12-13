@@ -27,7 +27,7 @@ export function StackStrip({ model, taskId }: { model: AppModel; taskId: string 
     return <PhoneStackLine stack={stack} taskId={taskId} onSelect={select} onLand={land} scroller={scroller} />
   const pill = (n: TaskRow) => (
     <SessionPill key={n.id} task={n} current={n.id === taskId} onOpen={select}>
-      {isMerged(n) ? <Mark is="check" className="text-accent" /> : n.pr?.number ? <span>PR</span> : null}
+      {isMerged(n) ? <Mark is="check" className="text-primary" /> : n.pr?.number ? <span>PR</span> : null}
     </SessionPill>
   )
   const node = (n: TaskRow) =>

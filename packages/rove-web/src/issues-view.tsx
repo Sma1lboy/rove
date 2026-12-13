@@ -218,7 +218,7 @@ function IssueList({ model }: { model: AppModel }) {
       {error ? (
         <div className={PG_LIST}>
           <p className="text-error">{error}</p>
-          <p className="text-muted">{deviceHint(hint(error))}</p>
+          <p className="text-muted-foreground">{deviceHint(hint(error))}</p>
           <p>
             <Button
               onClick={() => {
@@ -233,7 +233,7 @@ function IssueList({ model }: { model: AppModel }) {
       ) : items === null ? (
         <Pending rows={6} row="h-11" className="mt-2.5" />
       ) : rows.length === 0 ? (
-        <p className="text-muted">{copy.empty}</p>
+        <p className="text-muted-foreground">{copy.empty}</p>
       ) : (
         <div
           key={`${repo} ${mine}`}
@@ -266,7 +266,7 @@ function IssueList({ model }: { model: AppModel }) {
           })}
         </div>
       )}
-      {notice && <p className={`text-muted ${PG_NOTICE}`}>{notice}</p>}
+      {notice && <p className={`text-muted-foreground ${PG_NOTICE}`}>{notice}</p>}
     </>
   )
   if (phone)
@@ -281,7 +281,7 @@ function IssueList({ model }: { model: AppModel }) {
     <div className={PAGE_SCROLL} tabIndex={0} ref={root}>
       <div className={SOURCE_TOP}>
         <h1 className={`${PAGE_TITLE} min-w-0 flex-1`}>{copy.title}</h1>
-        <span className={`mono touch:empty:hidden! text-muted ${pgHintClass(true)}`}>
+        <span className={`mono touch:empty:hidden! text-muted-foreground ${pgHintClass(true)}`}>
           {repo ? projectLabel(repo, repos) : copy.noRepo}
           {mine ? `  ${copy.assignedFilter}` : ""}
         </span>

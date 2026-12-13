@@ -235,7 +235,7 @@ export function RoutingSection({ client }: { client: BridgeClient }) {
       <Group title={ts("autoRouting.classifierTitle")} hint={ts("autoRouting.classifierHint")}>
         <Row
           label={
-            <span className={c.mode === "off" ? "text-muted" : "text-warning"}>
+            <span className={c.mode === "off" ? "text-muted-foreground" : "text-warning"}>
               {ts("autoRouting.classifierDataFlow")}
             </span>
           }

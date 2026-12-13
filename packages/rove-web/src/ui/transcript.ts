@@ -11,75 +11,77 @@ export const CHAT_FLOAT_IN = `${CHAT_FLOAT} motion-safe:animate-settle-in`
 export const CHAT_FLOAT_STATUS = "px-[max(--spacing(2),calc((100%-var(--container-3xl))/2))]"
 export const CHAT_BAR_STATUS = "px-3"
 export const CHAT_JUMP = "pointer-events-none absolute inset-x-0 bottom-0 z-5 flex [&>*]:pointer-events-auto"
-export const CHAT_NOTE = "m-0 px-3 py-2 font-mono text-meta text-subtle"
-export const CHAT_TAIL = "m-0 whitespace-pre-wrap px-3 pb-3 font-mono text-meta leading-[1.45] text-muted wrap-anywhere"
+export const CHAT_NOTE = "m-0 px-3 py-2 font-mono text-meta text-subtle-foreground"
+export const CHAT_TAIL =
+  "m-0 whitespace-pre-wrap px-3 pb-3 font-mono text-meta leading-[1.45] text-muted-foreground wrap-anywhere"
 
 export const chatEntryClass = (o: { flash: boolean }): string =>
-  `group/entry mt-3 rounded-sm border-l-2 py-0.5 pl-2.5 ${o.flash ? "border-accent bg-accent-soft" : "border-transparent"}`
+  `group/entry mt-3 rounded-sm border-l-2 py-0.5 pl-2.5 ${o.flash ? "border-primary bg-primary-soft" : "border-transparent"}`
 export const CHAT_HEAD = "mb-0.5 flex items-center gap-2 font-mono text-meta"
-export const chatWho = (role: string): string => (role === "user" ? "text-accent" : "text-muted")
-export const CHAT_WHEN = "text-subtle"
+export const chatWho = (role: string): string => (role === "user" ? "text-primary" : "text-muted-foreground")
+export const CHAT_WHEN = "text-subtle-foreground"
 export const chatTurnClass = (o: { flash: boolean; role: string }): string =>
-  `group/entry relative -mx-1.5 mt-4 flex min-w-0 flex-col rounded-sm px-1.5 py-0.5 first:mt-1 data-[lead=tool]:py-0 [[data-tp-part=notice]+&[data-lead=tool]]:mt-0.5 [[data-lead=tool]+&[data-lead=tool]]:mt-0.5 ${o.role === "user" || o.role === "other" ? "items-end" : "items-stretch"} ${o.flash ? "bg-accent-soft" : ""}`
+  `group/entry relative -mx-1.5 mt-4 flex min-w-0 flex-col rounded-sm px-1.5 py-0.5 first:mt-1 data-[lead=tool]:py-0 [[data-tp-part=notice]+&[data-lead=tool]]:mt-0.5 [[data-lead=tool]+&[data-lead=tool]]:mt-0.5 ${o.role === "user" || o.role === "other" ? "items-end" : "items-stretch"} ${o.flash ? "bg-primary-soft" : ""}`
 const BOT_WIDTH = "group-data-bot/chat:w-fit group-data-bot/chat:max-w-[min(80%,35rem)]"
 const BOT_BUBBLE = `${BOT_WIDTH} group-data-bot/chat:rounded-[18px] group-data-bot/chat:px-5.5 group-data-bot/chat:py-2.5`
-const BUBBLE = `max-w-[88%] min-w-0 rounded-md bg-inset px-3 py-2 [&_code]:bg-hover ${BOT_BUBBLE}`
+const BUBBLE = `max-w-[88%] min-w-0 rounded-md bg-secondary px-3 py-2 [&_code]:bg-accent ${BOT_BUBBLE}`
 const BOT_BUBBLE_INLINE_IN_BUBBLE_COLOURS =
-  "group-data-bot/chat:[&_a]:text-inherit group-data-bot/chat:[&_:is(pre,code)]:border-transparent group-data-bot/chat:[&_:is(pre,code)]:bg-ink/15 group-data-bot/chat:[&_:is(pre,code)]:text-inherit group-data-bot/chat:[&_:is(pre,code)_*]:text-inherit"
-export const CHAT_BUBBLE = `${BUBBLE} group-data-bot/chat:bg-accent group-data-bot/chat:text-paper ${BOT_BUBBLE_INLINE_IN_BUBBLE_COLOURS}`
+  "group-data-bot/chat:[&_a]:text-inherit group-data-bot/chat:[&_:is(pre,code)]:border-transparent group-data-bot/chat:[&_:is(pre,code)]:bg-foreground/15 group-data-bot/chat:[&_:is(pre,code)]:text-inherit group-data-bot/chat:[&_:is(pre,code)_*]:text-inherit"
+export const CHAT_BUBBLE = `${BUBBLE} group-data-bot/chat:bg-primary group-data-bot/chat:text-primary-foreground ${BOT_BUBBLE_INLINE_IN_BUBBLE_COLOURS}`
 export const CHAT_BUBBLE_OTHER = BUBBLE
 export const CHAT_VIA =
-  "mb-1 flex w-fit max-w-full items-center gap-1 rounded-full border-hairline border-line px-2 py-px font-sans text-meta text-muted"
-export const CHAT_VIA_WHO = "truncate text-ink"
+  "mb-1 flex w-fit max-w-full items-center gap-1 rounded-full border-hairline border-border px-2 py-px font-sans text-meta text-muted-foreground"
+export const CHAT_VIA_WHO = "truncate text-foreground"
 export const CHAT_VIA_ICON = "size-3.5 flex-none"
-export const CHAT_SENT = "mt-1 flex items-center gap-1 font-sans text-meta text-subtle"
+export const CHAT_SENT = "mt-1 flex items-center gap-1 font-sans text-meta text-subtle-foreground"
 export const CHAT_SAID = "min-w-0 [[data-tp-part=thinking]+&]:mt-1.5"
 export const CHAT_HELLO = `${chatTurnClass({ flash: false, role: "assistant" })} motion-safe:animate-char-in`
 export const MD_RISE = "inline-block motion-safe:animate-char-in"
-export const CHAT_DAY = "m-0 mt-5 mb-1 text-center font-sans text-meta text-subtle first:mt-0"
+export const CHAT_DAY = "m-0 mt-5 mb-1 text-center font-sans text-meta text-subtle-foreground first:mt-0"
 export const CHAT_BUBBLE_IN = `${CHAT_BUBBLE} origin-bottom-right motion-safe:animate-bubble-in`
 export const chatSaidClass = (role: string, fresh: boolean): string =>
   role === "other" ? CHAT_BUBBLE_OTHER : role !== "user" ? CHAT_SAID : fresh ? CHAT_BUBBLE_IN : CHAT_BUBBLE
 export const CHAT_FOOT =
   "absolute left-0 -bottom-5.5 z-1 flex opacity-0 group-hover/entry:opacity-100 focus-within:opacity-100 touch:static touch:mt-0.5 touch:-ml-3 touch:opacity-100"
 
-export const CHAT_ROW = "m-0 flex min-h-7 min-w-0 items-center gap-1.5 font-mono text-meta leading-body text-subtle"
+export const CHAT_ROW =
+  "m-0 flex min-h-7 min-w-0 items-center gap-1.5 font-mono text-meta leading-body text-subtle-foreground"
 export const CHAT_ROW_STEP = "mt-0.5 first:mt-0"
 export const CHAT_ROW_AFTER_SAID = "mt-1.5"
 export const CHAT_ROW_LEAD = "inline-flex w-4 flex-none items-center justify-center"
 export const CHAT_ROW_CHEVRON =
   "inline-flex items-center justify-center transition-transform duration-140 ease-snap motion-reduce:transition-none"
-export const CHAT_ROW_DOTS = "inline-flex items-center gap-0.5 text-accent"
+export const CHAT_ROW_DOTS = "inline-flex items-center gap-0.5 text-primary"
 export const CHAT_ROW_DOT_PULSE = "block size-[3px] rounded-full bg-current motion-safe:animate-dot"
 export const CHAT_ROW_FOLD = "fold-ease [&[open]>summary_[data-fold-chevron]]:rotate-90"
 export const chatRowSummary = (fit: boolean): string =>
-  `${CHAT_ROW} -ml-1.5 ${fit ? "w-fit max-w-full" : "-mr-1.5"} cursor-pointer list-none rounded-sm px-1.5 transition-colors duration-140 select-none hover:bg-hover hover:text-ink active:bg-inset focus-visible:outline focus-visible:outline-1 focus-visible:outline-focus motion-reduce:transition-none [&::-webkit-details-marker]:hidden`
-export const CHAT_ROW_WHEN = "flex-none text-subtle tabular-nums"
-export const CHAT_TOOL_NAME = "min-w-0 truncate text-muted"
+  `${CHAT_ROW} -ml-1.5 ${fit ? "w-fit max-w-full" : "-mr-1.5"} cursor-pointer list-none rounded-sm px-1.5 transition-colors duration-140 select-none hover:bg-accent hover:text-foreground active:bg-secondary focus-visible:outline focus-visible:outline-1 focus-visible:outline-ring motion-reduce:transition-none [&::-webkit-details-marker]:hidden`
+export const CHAT_ROW_WHEN = "flex-none text-subtle-foreground tabular-nums"
+export const CHAT_TOOL_NAME = "min-w-0 truncate text-muted-foreground"
 export const CHAT_TOOL_TEXT = "min-w-0 flex-1 truncate"
-export const CHAT_TOOL_TEXT_RUNNING = `${CHAT_TOOL_TEXT} bg-[linear-gradient(90deg,var(--muted)_0%,var(--muted)_35%,var(--ink)_50%,var(--muted)_65%,var(--muted)_100%)] bg-size-[300%_100%] bg-clip-text text-transparent motion-safe:animate-shimmer motion-reduce:text-muted`
-export const CHAT_TOOL_FAILED = "flex-none text-error"
+export const CHAT_TOOL_TEXT_RUNNING = `${CHAT_TOOL_TEXT} bg-[linear-gradient(90deg,var(--muted)_0%,var(--muted)_35%,var(--ink)_50%,var(--muted)_65%,var(--muted)_100%)] bg-size-[300%_100%] bg-clip-text text-transparent motion-safe:animate-shimmer motion-reduce:text-muted-foreground`
+export const CHAT_TOOL_FAILED = "flex-none text-destructive"
 export const CHAT_TOOL_FULL =
-  "m-0 mt-1 mb-1 max-h-60 overflow-auto rounded-sm border-hairline border-line bg-inset px-2.5 py-1.5 font-mono text-meta leading-[1.45] whitespace-pre-wrap text-muted wrap-anywhere"
+  "m-0 mt-1 mb-1 max-h-60 overflow-auto rounded-sm border-hairline border-border bg-secondary px-2.5 py-1.5 font-mono text-meta leading-[1.45] whitespace-pre-wrap text-muted-foreground wrap-anywhere"
 
 export const CHAT_QUEUE_ICON = "size-3.5"
-export const CHAT_INTERRUPTED = "m-0 mt-4 font-mono text-meta text-subtle"
+export const CHAT_INTERRUPTED = "m-0 mt-4 font-mono text-meta text-subtle-foreground"
 export const CHAT_EDIT_ADD = "text-diff-added"
 export const CHAT_EDIT_DEL = "text-diff-removed"
 export const CHAT_THINKING_PREVIEW = "min-w-0 flex-1 truncate italic"
 
 export const chatNoticeClass = (o: { flash: boolean }): string =>
-  `mt-4 [[data-tp-part=notice]+&]:mt-0.5 [[data-lead=tool]+&]:mt-0.5 ${o.flash ? "rounded-sm bg-accent-soft" : ""}`
-export const CHAT_NOTICE_BODY = "mb-1 font-sans text-body text-ink"
+  `mt-4 [[data-tp-part=notice]+&]:mt-0.5 [[data-lead=tool]+&]:mt-0.5 ${o.flash ? "rounded-sm bg-primary-soft" : ""}`
+export const CHAT_NOTICE_BODY = "mb-1 font-sans text-body text-foreground"
 export const chatNoticeStatus = (status: string): string =>
-  `flex-none ${/fail|error|kill|cancel/i.test(status) ? "text-error" : /complet|succe|done|pass/i.test(status) ? "text-success" : "text-warning"}`
+  `flex-none ${/fail|error|kill|cancel/i.test(status) ? "text-destructive" : /complet|succe|done|pass/i.test(status) ? "text-success" : "text-warning"}`
 
 export const CHAT_COMPACTING =
   "mt-4 [[data-tp-part=notice]+&]:mt-0.5 [[data-lead=tool]+&]:mt-0.5 motion-safe:animate-fade-in"
 export const chatCompactionClass = (o: { flash: boolean }): string =>
-  `mt-4 flex min-w-0 items-center gap-2 rounded-sm font-mono text-meta text-subtle before:h-px before:min-w-3 before:flex-1 before:bg-line after:h-px after:min-w-3 after:flex-1 after:bg-line ${o.flash ? "bg-accent-soft" : ""}`
+  `mt-4 flex min-w-0 items-center gap-2 rounded-sm font-mono text-meta text-subtle-foreground before:h-px before:min-w-3 before:flex-1 before:bg-border after:h-px after:min-w-3 after:flex-1 after:bg-border ${o.flash ? "bg-primary-soft" : ""}`
 export const CHAT_COMPACTION_TEXT = "min-w-0 truncate"
-export const CHAT_COMPACTION_WHEN = "flex-none whitespace-nowrap text-subtle"
+export const CHAT_COMPACTION_WHEN = "flex-none whitespace-nowrap text-subtle-foreground"
 
 export const CHAT_FOLD_BODY = CHAT_INDENT
 
@@ -93,114 +95,117 @@ export const CHAT_IMAGE_FULL =
   "block max-h-[calc(100dvh-32px)] max-w-[calc(100vw-32px)] rounded-sm object-contain shadow-dialog"
 export const CHAT_IMAGES = "mt-1 flex flex-wrap gap-1.5"
 export const CHAT_IMAGE =
-  "block h-20 min-w-20 max-w-48 rounded-sm border-hairline border-line bg-inset object-cover transition-colors duration-120 ease-out hover:border-line-active motion-reduce:transition-none"
+  "block h-20 min-w-20 max-w-48 rounded-sm border-hairline border-border bg-secondary object-cover transition-colors duration-120 ease-out hover:border-border-strong motion-reduce:transition-none"
 export const CHAT_IMAGE_READY = `${CHAT_IMAGE} motion-safe:animate-fade-in`
 export const CHAT_IMAGE_LOADING =
-  "block h-20 w-24 rounded-sm border-hairline border-line bg-inset motion-safe:animate-mark-pulse"
+  "block h-20 w-24 rounded-sm border-hairline border-border bg-secondary motion-safe:animate-mark-pulse"
 export const CHAT_IMAGE_FAILED =
-  "inline-flex h-20 min-w-28 max-w-48 flex-col items-center justify-center gap-1 rounded-sm border-hairline border-line bg-inset px-2.5 text-center font-sans text-meta text-muted"
-export const CHAT_IMAGE_FAILED_LABEL = "flex items-center gap-1 text-error [&_svg]:size-3.5 [&_svg]:flex-none"
+  "inline-flex h-20 min-w-28 max-w-48 flex-col items-center justify-center gap-1 rounded-sm border-hairline border-border bg-secondary px-2.5 text-center font-sans text-meta text-muted-foreground"
+export const CHAT_IMAGE_FAILED_LABEL = "flex items-center gap-1 text-destructive [&_svg]:size-3.5 [&_svg]:flex-none"
 
 export const CHAT_IMAGE_LARGE =
-  "block max-h-80 max-w-full rounded-sm border-hairline border-line bg-inset object-contain transition-colors duration-120 ease-out hover:border-line-active motion-reduce:transition-none"
+  "block max-h-80 max-w-full rounded-sm border-hairline border-border bg-secondary object-contain transition-colors duration-120 ease-out hover:border-border-strong motion-reduce:transition-none"
 export const CHAT_IMAGE_LARGE_READY = `${CHAT_IMAGE_LARGE} motion-safe:animate-fade-in`
 export const CHAT_IMAGE_LARGE_LOADING =
-  "block h-40 w-56 max-w-full rounded-sm border-hairline border-line bg-inset motion-safe:animate-mark-pulse"
+  "block h-40 w-56 max-w-full rounded-sm border-hairline border-border bg-secondary motion-safe:animate-mark-pulse"
 export const CHAT_IMAGE_LARGE_FAILED =
-  "inline-flex h-28 min-w-40 max-w-full flex-col items-center justify-center gap-1.5 rounded-sm border-hairline border-line bg-inset px-3 text-center font-sans text-meta text-muted"
+  "inline-flex h-28 min-w-40 max-w-full flex-col items-center justify-center gap-1.5 rounded-sm border-hairline border-border bg-secondary px-3 text-center font-sans text-meta text-muted-foreground"
 
 export const MD = "leading-[1.5] select-text wrap-anywhere"
 export const MD_P = "m-0 mb-2 whitespace-pre-wrap last:mb-0"
 export const MD_H = "m-0 mt-3 mb-1.5 font-semibold first:mt-0"
 export const MD_LIST = `m-0 mb-2 flex flex-col gap-0.5 ${CHAT_INDENT} last:mb-0`
-export const MD_QUOTE = "m-0 mb-2 border-l-2 border-line pl-2.5 whitespace-pre-wrap text-muted last:mb-0"
+export const MD_QUOTE = "m-0 mb-2 border-l-2 border-border pl-2.5 whitespace-pre-wrap text-muted-foreground last:mb-0"
 export const MD_PRE =
-  "m-0 mb-2 overflow-x-auto rounded-sm border-hairline border-line bg-inset px-2.5 py-2 font-mono text-meta leading-[1.45] last:mb-0 supports-[selector(::-webkit-scrollbar)]:overflow-x-scroll supports-[selector(::-webkit-scrollbar)]:pt-2.5 supports-[selector(::-webkit-scrollbar)]:pb-0"
-export const MD_CODE = "rounded-xs bg-inset px-1 font-mono text-meta"
-export const MD_LINK = "text-accent underline"
+  "m-0 mb-2 overflow-x-auto rounded-sm border-hairline border-border bg-secondary px-2.5 py-2 font-mono text-meta leading-[1.45] last:mb-0 supports-[selector(::-webkit-scrollbar)]:overflow-x-scroll supports-[selector(::-webkit-scrollbar)]:pt-2.5 supports-[selector(::-webkit-scrollbar)]:pb-0"
+export const MD_CODE = "rounded-xs bg-secondary px-1 font-mono text-meta"
+export const MD_LINK = "text-primary underline"
 export const MD_TABLE =
   "mb-2 block w-fit max-w-full overflow-x-auto border-collapse text-meta wrap-break-word last:mb-0 [&_a]:wrap-anywhere"
 export const MD_CELL =
-  "min-w-16 border-hairline border-line px-2.5 py-1 text-left align-top [th&]:whitespace-nowrap [th&]:bg-inset [th&]:font-semibold"
-export const MD_RULE = "my-2 border-0 border-t border-line"
+  "min-w-16 border-hairline border-border px-2.5 py-1 text-left align-top [th&]:whitespace-nowrap [th&]:bg-secondary [th&]:font-semibold"
+export const MD_RULE = "my-2 border-0 border-t border-border"
 
 export const CARD =
-  "@container m-0 mb-2 flex w-full min-w-0 flex-col gap-2.5 rounded-md border-hairline border-line bg-inset p-3 font-sans last:mb-0"
+  "@container m-0 mb-2 flex w-full min-w-0 flex-col gap-2.5 rounded-md border-hairline border-border bg-secondary p-3 font-sans last:mb-0"
 export const CARD_LIVE = `${CARD} motion-safe:animate-fade-in`
 export const CARD_HEAD = "flex min-h-7 min-w-0 items-start justify-between gap-2 @max-[22rem]:flex-col"
 export const CARD_TITLE = "m-0 line-clamp-2 min-w-0 flex-1 self-center text-title font-semibold @max-[22rem]:self-start"
-export const PENDING_BLOCK = "rounded-xs bg-hover motion-safe:animate-mark-pulse"
+export const PENDING_BLOCK = "rounded-xs bg-accent motion-safe:animate-mark-pulse"
 export const CARD_TITLE_PENDING = `my-2 h-3 w-32 flex-none self-center @max-[22rem]:self-start ${PENDING_BLOCK}`
-export const CARD_UNIT = "ml-1.5 font-normal text-meta text-subtle"
+export const CARD_UNIT = "ml-1.5 font-normal text-meta text-subtle-foreground"
 export const CARD_BODY = "h-56 min-w-0 @min-[36rem]:h-72"
-export const CARD_NOTE = "m-0 mb-2 font-sans text-meta text-subtle last:mb-0"
-export const CHART_AXIS = "font-sans text-meta leading-none text-subtle tabular-nums whitespace-nowrap"
+export const CARD_NOTE = "m-0 mb-2 font-sans text-meta text-subtle-foreground last:mb-0"
+export const CHART_AXIS = "font-sans text-meta leading-none text-subtle-foreground tabular-nums whitespace-nowrap"
 export const CARD_TEXT = "m-0 text-body wrap-anywhere"
 export const DIAGRAM = "mt-2.5 flex min-w-0 flex-col gap-2"
 export const DIAGRAM_LIVE = `${DIAGRAM} *:motion-safe:animate-fade-in`
-const DIAGRAM_BOX_BASE = "min-w-0 rounded-sm border-hairline border-line px-3 py-2.5 text-center"
-export const DIAGRAM_BOX = `${DIAGRAM_BOX_BASE} bg-paper`
-export const DIAGRAM_BOX_FIRST = `${DIAGRAM_BOX_BASE} bg-accent-soft`
+const DIAGRAM_BOX_BASE = "min-w-0 rounded-sm border-hairline border-border px-3 py-2.5 text-center"
+export const DIAGRAM_BOX = `${DIAGRAM_BOX_BASE} bg-background`
+export const DIAGRAM_BOX_FIRST = `${DIAGRAM_BOX_BASE} bg-primary-soft`
 export const DIAGRAM_GROUP =
   "grid min-w-0 grid-cols-2 gap-x-4 gap-y-3 py-1 @max-[22rem]:grid-cols-1 @min-[30rem]:grid-cols-3 @min-[40rem]:grid-cols-4"
 export const DIAGRAM_ITEM = "min-w-0"
 export const DIAGRAM_TITLE = "m-0 text-title font-semibold wrap-anywhere"
-export const DIAGRAM_TEXT = "m-0 mt-0.5 text-body text-subtle wrap-anywhere"
-export const DIAGRAM_ARROW = "self-center text-subtle"
+export const DIAGRAM_TEXT = "m-0 mt-0.5 text-body text-subtle-foreground wrap-anywhere"
+export const DIAGRAM_ARROW = "self-center text-subtle-foreground"
 export const CARD_FOOT = "flex min-w-0 flex-wrap items-center gap-2"
 export const CARD_FRAME =
   "block w-full border-none bg-transparent transition-[height] duration-150 motion-reduce:transition-none"
-export const CARD_SEND_PREVIEW = "min-w-0 flex-1 basis-40 text-meta text-subtle line-clamp-2"
-export const CARD_FOOT_ERROR = "text-meta text-error"
+export const CARD_SEND_PREVIEW = "min-w-0 flex-1 basis-40 text-meta text-subtle-foreground line-clamp-2"
+export const CARD_FOOT_ERROR = "text-meta text-destructive"
 export const CARD_STEPS_ONE = "flex min-w-0 flex-col gap-2.5"
 export const CARD_STEPS_ALL = "flex min-w-0 flex-col gap-3"
 export const CARD_STEP = "flex min-w-0 flex-col gap-1 text-body"
 export const CARD_STEP_ROOM = "min-h-16"
 export const CARD_STEP_TITLE = "m-0 flex min-w-0 items-baseline gap-2 text-title font-semibold"
-export const CARD_STEP_NO = "flex-none font-mono text-meta font-normal text-subtle tabular-nums"
-export const CARD_DRAFT = "min-h-24 rounded-sm border-hairline border-line bg-paper px-3 py-2.5 text-body select-text"
-export const CARD_DRAFT_SUBJECT = "m-0 mb-2 border-b border-line pb-2 font-semibold"
+export const CARD_STEP_NO = "flex-none font-mono text-meta font-normal text-subtle-foreground tabular-nums"
+export const CARD_DRAFT =
+  "min-h-24 rounded-sm border-hairline border-border bg-background px-3 py-2.5 text-body select-text"
+export const CARD_DRAFT_SUBJECT = "m-0 mb-2 border-b border-border pb-2 font-semibold"
 export const CARD_DRAFT_TEXT = "m-0 whitespace-pre-wrap wrap-anywhere"
 export const CHART_GRID =
   "grid h-full grid-cols-[2.5rem_minmax(0,1fr)] grid-rows-[minmax(0,1fr)_1rem] gap-x-2 gap-y-1.5"
-export const CHART_HIT = "min-w-0 flex-1 hover:bg-ink/6 aria-[describedby]:bg-ink/6"
-export const CHART_LEGEND = "flex min-h-4 flex-wrap gap-x-3 gap-y-1 text-meta text-muted"
+export const CHART_HIT = "min-w-0 flex-1 hover:bg-foreground/6 aria-[describedby]:bg-foreground/6"
+export const CHART_LEGEND = "flex min-h-4 flex-wrap gap-x-3 gap-y-1 text-meta text-muted-foreground"
 
 export const LIVE_ITEM = "m-0 mb-1 flex min-w-0 gap-2"
-export const LIVE_ITEM_MARK = "flex-none font-mono text-subtle tabular-nums"
-export const LIVE_RESULT = "m-0 mt-0.5 line-clamp-4 whitespace-pre-wrap font-mono text-meta text-subtle wrap-anywhere"
+export const LIVE_ITEM_MARK = "flex-none font-mono text-subtle-foreground tabular-nums"
+export const LIVE_RESULT =
+  "m-0 mt-0.5 line-clamp-4 whitespace-pre-wrap font-mono text-meta text-subtle-foreground wrap-anywhere"
 export const LIVE_DIFF =
-  "m-0 mt-1 mb-1 max-h-72 overflow-auto rounded-sm border-hairline border-line bg-inset py-1 font-mono text-meta leading-[1.45] whitespace-pre"
-export const LIVE_DIFF_NO = "mr-2 inline-block w-7 select-none text-right text-subtle"
+  "m-0 mt-1 mb-1 max-h-72 overflow-auto rounded-sm border-hairline border-border bg-secondary py-1 font-mono text-meta leading-[1.45] whitespace-pre"
+export const LIVE_DIFF_NO = "mr-2 inline-block w-7 select-none text-right text-subtle-foreground"
 export const liveDiffLine = (kind: "add" | "del" | "ctx"): string =>
-  `block px-2 ${kind === "add" ? "bg-diff-added-bg text-diff-added" : kind === "del" ? "bg-diff-removed-bg text-diff-removed" : "text-muted"}`
+  `block px-2 ${kind === "add" ? "bg-diff-added-bg text-diff-added" : kind === "del" ? "bg-diff-removed-bg text-diff-removed" : "text-muted-foreground"}`
 export const toolDot = (state: "running" | "ok" | "failed"): string =>
-  `inline-block size-1.5 flex-none self-center rounded-full ${state === "ok" ? "bg-line-active" : state === "failed" ? "bg-error" : "bg-accent motion-safe:animate-mark-pulse"}`
+  `inline-block size-1.5 flex-none self-center rounded-full ${state === "ok" ? "bg-border-strong" : state === "failed" ? "bg-destructive" : "bg-primary motion-safe:animate-mark-pulse"}`
 export const LIVE_STATUS_TEXT =
-  "min-w-0 flex-1 truncate bg-[linear-gradient(90deg,var(--muted)_0%,var(--muted)_35%,var(--ink)_50%,var(--muted)_65%,var(--muted)_100%)] bg-size-[300%_100%] bg-clip-text text-transparent motion-safe:animate-shimmer motion-reduce:text-muted"
+  "min-w-0 flex-1 truncate bg-[linear-gradient(90deg,var(--muted)_0%,var(--muted)_35%,var(--ink)_50%,var(--muted)_65%,var(--muted)_100%)] bg-size-[300%_100%] bg-clip-text text-transparent motion-safe:animate-shimmer motion-reduce:text-muted-foreground"
 
-export const LIVE_MENU = `mt-3 flex flex-col gap-1 rounded-md border-hairline border-line bg-inset p-1.5 ${BOT_WIDTH} group-data-bot/chat:min-w-[min(100%,22rem)] group-data-bot/chat:rounded-3xl group-data-bot/chat:border-none group-data-bot/chat:bg-surface group-data-bot/chat:p-3`
+export const LIVE_MENU = `mt-3 flex flex-col gap-1 rounded-md border-hairline border-border bg-secondary p-1.5 ${BOT_WIDTH} group-data-bot/chat:min-w-[min(100%,22rem)] group-data-bot/chat:rounded-3xl group-data-bot/chat:border-none group-data-bot/chat:bg-card group-data-bot/chat:p-3`
 export const LIVE_MENU_TABS =
   "mx-1 mt-1 mb-1 flex-wrap group-data-bot/chat:mt-0 group-data-bot/chat:mx-2 group-data-bot/chat:mb-2"
 export const LIVE_MENU_HEAD = "flex items-start gap-1"
 export const LIVE_MENU_SKIP = "ml-auto flex-none"
 export const LIVE_MENU_TITLE = "m-0 min-w-0 flex-1 px-2 pt-1 pb-0.5 font-semibold group-data-bot/chat:pb-2.5"
 export const LIVE_MENU_OPTION =
-  "flex min-w-0 cursor-pointer items-start gap-2.5 rounded-sm px-2 py-1.5 text-left hover:bg-hover active:scale-99 touch:min-h-11 touch:items-center group-data-bot/chat:rounded-[10px]"
+  "flex min-w-0 cursor-pointer items-start gap-2.5 rounded-sm px-2 py-1.5 text-left hover:bg-accent active:scale-99 touch:min-h-11 touch:items-center group-data-bot/chat:rounded-[10px]"
 export const LIVE_MENU_BADGE =
-  "hidden size-6 flex-none place-items-center rounded-md bg-hover font-sans text-meta font-semibold text-muted group-data-bot/chat:grid"
+  "hidden size-6 flex-none place-items-center rounded-md bg-accent font-sans text-meta font-semibold text-muted-foreground group-data-bot/chat:grid"
 export const LIVE_MENU_TEXT = "flex min-w-0 flex-col items-start gap-0.5 group-data-bot/chat:pt-0.5"
-export const LIVE_MENU_DETAIL = "text-meta text-muted"
+export const LIVE_MENU_DETAIL = "text-meta text-muted-foreground"
 export const LIVE_MENU_BODY =
-  "m-0 max-h-40 overflow-y-auto px-2 pb-1 font-mono text-meta whitespace-pre-wrap text-muted wrap-anywhere"
+  "m-0 max-h-40 overflow-y-auto px-2 pb-1 font-mono text-meta whitespace-pre-wrap text-muted-foreground wrap-anywhere"
 export const LIVE_MENU_LABEL = "flex min-w-0 items-center gap-2"
 export const liveCheck = (on: boolean): string =>
-  `inline-block size-3 flex-none rounded-xs border-hairline ${on ? "border-accent bg-accent" : "border-line-active"}`
+  `inline-block size-3 flex-none rounded-xs border-hairline ${on ? "border-primary bg-primary" : "border-border-strong"}`
 export const chatBubble = (queued: boolean): string => (queued ? `${CHAT_BUBBLE} opacity-60` : CHAT_BUBBLE)
 export const LIVE_WORD = "motion-safe:animate-fade-in"
-export const LIVE_THOUGHT = "m-0 mt-1 mb-1 whitespace-pre-wrap font-mono text-meta text-subtle italic wrap-anywhere"
+export const LIVE_THOUGHT =
+  "m-0 mt-1 mb-1 whitespace-pre-wrap font-mono text-meta text-subtle-foreground italic wrap-anywhere"
 export const CHAT_LOADING =
-  "m-auto flex items-center text-subtle motion-safe:animate-[fade-in_200ms_ease-out_300ms_both]"
+  "m-auto flex items-center text-subtle-foreground motion-safe:animate-[fade-in_200ms_ease-out_300ms_both]"
 export const CHAT_ARRIVED = "motion-safe:animate-fade-in"
-export const CHAT_UNSENT = "mt-1 flex max-w-full items-center gap-2 text-meta text-error"
-export const CHAT_IMAGE_TINY = "block size-5 flex-none rounded-xs bg-hover object-cover"
+export const CHAT_UNSENT = "mt-1 flex max-w-full items-center gap-2 text-meta text-destructive"
+export const CHAT_IMAGE_TINY = "block size-5 flex-none rounded-xs bg-accent object-cover"

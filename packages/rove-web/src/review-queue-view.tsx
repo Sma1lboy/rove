@@ -184,9 +184,9 @@ export function ReviewQueueView({ model }: { model: AppModel }) {
       ) : reply === null ? (
         <Pending rows={6} row="h-11" className="mt-2.5" />
       ) : reply.reason ? (
-        <p className="text-muted">{t(GH_REASON[reply.reason])}</p>
+        <p className="text-muted-foreground">{t(GH_REASON[reply.reason])}</p>
       ) : rows.length === 0 ? (
-        <p className="text-muted">{t("reviewQueue.empty")}</p>
+        <p className="text-muted-foreground">{t("reviewQueue.empty")}</p>
       ) : (
         <div className={`${PG_LIST} ${staleClass(false)}`} ref={list}>
           {rows.map((pr, index) => (
@@ -204,9 +204,9 @@ export function ReviewQueueView({ model }: { model: AppModel }) {
         </div>
       )}
       {reply && reply.other > 0 && (
-        <p className={`text-muted ${PG_NOTICE}`}>{t("reviewQueue.other", { count: reply.other })}</p>
+        <p className={`text-muted-foreground ${PG_NOTICE}`}>{t("reviewQueue.other", { count: reply.other })}</p>
       )}
-      {notice && <p className={`text-muted ${PG_NOTICE}`}>{notice}</p>}
+      {notice && <p className={`text-muted-foreground ${PG_NOTICE}`}>{notice}</p>}
     </div>
   )
 }

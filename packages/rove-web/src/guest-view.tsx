@@ -26,8 +26,8 @@ function Notice({ title, body }: { title: string; body?: string }) {
         <span className={WORDMARK}>
           <span className={BRACKET}>[</span> rove <span className={BRACKET}>]</span>
         </span>
-        <h1 className={`${KICKER} text-muted`}>{title}</h1>
-        {body && <p className="text-muted">{body}</p>}
+        <h1 className={`${KICKER} text-muted-foreground`}>{title}</h1>
+        {body && <p className="text-muted-foreground">{body}</p>}
       </div>
     </div>
   )
@@ -70,7 +70,9 @@ function AskBox({ model }: { model: AppModel }) {
       }}
     >
       {note && (
-        <output className={`mb-2 px-1 text-meta ${note.error ? "text-error" : "text-muted"}`}>{note.text}</output>
+        <output className={`mb-2 px-1 text-meta ${note.error ? "text-error" : "text-muted-foreground"}`}>
+          {note.text}
+        </output>
       )}
       <div className={GUEST_ASK_CARD}>
         <textarea
@@ -150,7 +152,7 @@ export function GuestApp({ model }: { model: AppModel }) {
     <div className="relative flex h-full min-h-0 flex-col font-sans">
       <header className={GUEST_HEAD}>
         <h1 className={GUEST_TITLE}>{guest.title}</h1>
-        <p className="relative mt-2.5 mb-0 flex flex-wrap gap-x-3 pl-3.5 text-meta text-muted">
+        <p className="relative mt-2.5 mb-0 flex flex-wrap gap-x-3 pl-3.5 text-meta text-muted-foreground">
           <span className={`${GUEST_DOT} ${live ? "bg-success" : "bg-subtle"}`} aria-hidden="true" />
           <span>{live ? t("guest.viewing", { name: conn.hello?.name ?? "" }) : t("guest.offline")}</span>
           {live && <span className="text-subtle">{t("guest.until", { time: timeOf(guest.expiresAt) })}</span>}

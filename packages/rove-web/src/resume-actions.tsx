@@ -45,8 +45,8 @@ export function ResumeActions({ model }: { model: AppModel }) {
             title={`${label} · ${name}`}
             onClick={() => openNewSessionFrom(seed)}
           >
-            <IconArrowBackUp className={`${RAIL_NAV_ICON} text-accent`} aria-hidden="true" />
-            <span className="shrink-0 font-sans text-title text-accent">{label}</span>
+            <IconArrowBackUp className={`${RAIL_NAV_ICON} text-primary`} aria-hidden="true" />
+            <span className="shrink-0 font-sans text-title text-primary">{label}</span>
             <span className="ml-1.5 min-w-0 truncate font-sans text-meta">{name}</span>
           </Button>
         )

@@ -11,6 +11,23 @@ Style with Tailwind token classes in TSX and shared primitives/recipes in `src/u
 - In the PR body (`## Evidence`), name the `src/ui/` primitive(s) you reused or extracted.
 - `gallery.html` (`packages/rove-web/src/gallery/`, any rove-web dev server) lists every component in the source by kind and shows the pieces live, with made-up data and no bridge (sections that read the bridge run on the demo transport, so an op they need goes into `src/demo/web-fixture.json`). Look there before building; a piece you add to `src/ui` gets a tile in the same PR.
 
+## Colours
+
+Components (`src/ui`, `packages/rove-ui`) name colours the way shadcn does, so a shadcn theme fits them; `tailwind.css` points each name at the Rove variable a theme sets. App code outside `src/ui` may use either column, except the two marked rows.
+
+| shadcn name (components) | Rove name | What it is |
+| --- | --- | --- |
+| `background` / `foreground` | `paper` / `ink` | page and body text |
+| `muted-foreground`, `subtle-foreground` | (was `muted`), `subtle` | second and third text colour. **`text-muted` no longer exists as a text colour** |
+| `primary`, `primary-soft`, `primary-foreground` | (was `accent`), `accent-soft`, `paper` | brand colour, its tint, text on it. **`text-accent` / `border-accent` no longer mean the brand colour** |
+| `accent` | `hover` | hover wash |
+| `secondary`, `selected` | `inset`, `menu` | control fill, selected row |
+| `card`, `popover` | `surface`, `float` | card and floating surface |
+| `border`, `border-strong` | `line`, `line-active` | lines |
+| `destructive`, `ring` | `error`, `focus` | danger, focus outline |
+
+`success`, `warning`, `info` are the same in both. `web-ui-gate` refuses `-muted` and `-accent` as a text or line colour.
+
 ## Scale & icons
 
 - **Font sizes** (`tailwind.css` clears Tailwind's default scale — `text-xs`/`text-sm`/`text-base`/`text-lg`/`text-xl` do not exist): use only `text-meta` (12px), `text-body` (13px), `text-title` (14px), `text-display` (16px).
@@ -30,7 +47,7 @@ When adding or changing anything in the chat transcript or composer, pick from t
 | Single tool / status / compacting line | `<ChatRow>` (`ToolRow`, `LiveStatus`, compacting), `CHAT_TOOL_NAME`, `CHAT_TOOL_TEXT`, `CHAT_TOOL_FAILED` | `packages/rove-web/src/ui/transcript-row.tsx`, `packages/rove-web/src/ui/transcript.ts`, `packages/rove-web/src/transcript-parts.tsx` |
 | Inline running / ok / failed / fold indicator | `<ChatRowLeadMark lead="fold" \| "running" \| "ok" \| "failed" />`, shimmer `CHAT_TOOL_TEXT_RUNNING` / `LIVE_STATUS_TEXT`, waiting `<Dots />` | `packages/rove-web/src/ui/transcript-row.tsx`, `packages/rove-web/src/ui/transcript.ts`, `packages/rove-web/src/ui/dots.tsx` |
 | Session / bot / worker status glyph | `<StatusGlyph status={…} />` (switches `StatusDots` / `StatusOrb`) | `packages/rove-web/src/ui/status-orb.tsx`, `packages/rove-web/src/ui/status-dots.tsx` |
-| Status text tones | `TONE` (`text-success`, `text-warning`, `text-error`, `text-subtle`), `chatNoticeStatus` | `packages/rove-web/src/ui/tone.ts`, `packages/rove-web/src/ui/transcript.ts` |
+| Status text tones | `TONE` (`text-success`, `text-warning`, `text-destructive`, `text-subtle-foreground`), `chatNoticeStatus` | `packages/rove-web/src/ui/tone.ts`, `packages/rove-web/src/ui/transcript.ts` |
 | Turn-level spacing (messages, notices, compaction, interrupted) | `mt-4` (`chatTurnClass`, `chatNoticeClass`, `chatCompactionClass`, `CHAT_INTERRUPTED`) | `packages/rove-web/src/ui/transcript.ts` |
 | Consecutive activity / in-turn row spacing (tools, folds, notices, thinking, unsent alert) | `CHAT_ROW_STEP` (`mt-0.5 first:mt-0`), `CHAT_ROW_AFTER_SAID` (`mt-1.5`), `CHAT_UNSENT`; body indent `CHAT_FOLD_BODY` (`pl-5.5`) | `packages/rove-web/src/ui/transcript.ts` |
 | Buttons & composer controls | `Button`, `ChatBar`, `ChatChip`, `SendOrStop`, `ContextRing`, `PickerMenu`, `QueueRows`, `JumpToLatest`, `TermComposerBar` | `packages/rove-web/src/ui/button.tsx`, `packages/rove-web/src/ui/chat-composer.tsx`, `packages/rove-web/src/ui/term-composer.tsx` |

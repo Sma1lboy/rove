@@ -9,17 +9,17 @@ import { LookDots } from "./status-dots.tsx"
 const TOASTER_STYLE = { "--width": "380px" } as CSSProperties
 
 const PILL_BASE =
-  "group relative inline-flex w-fit max-w-full items-center gap-2 border-hairline border-line bg-float font-sans text-[12.5px] leading-[1.4] text-ink shadow-popover transition-[background-color,border-color,opacity] duration-150 motion-reduce:transition-none"
+  "group relative inline-flex w-fit max-w-full items-center gap-2 border-hairline border-border bg-popover font-sans text-[12.5px] leading-[1.4] text-foreground shadow-popover transition-[background-color,border-color,opacity] duration-150 motion-reduce:transition-none"
 const PILL_ACTION =
-  "flex-none cursor-pointer whitespace-nowrap rounded-full bg-hover px-2.5 py-[3px] font-sans text-meta font-medium text-ink transition-[background-color,transform] duration-120 hover:bg-menu active:scale-97 motion-reduce:active:scale-none focus-visible:outline-1 focus-visible:outline-offset-1 focus-visible:outline-focus"
+  "flex-none cursor-pointer whitespace-nowrap rounded-full bg-accent px-2.5 py-[3px] font-sans text-meta font-medium text-foreground transition-[background-color,transform] duration-120 hover:bg-selected active:scale-97 motion-reduce:active:scale-none focus-visible:outline-1 focus-visible:outline-offset-1 focus-visible:outline-ring"
 const PILL_CLOSE =
-  "absolute -top-1.5 -left-1.5 grid size-4.5 cursor-pointer place-items-center rounded-full border-hairline border-line bg-float text-muted opacity-0 shadow-popover transition-[opacity,background-color,color] duration-120 hover:bg-menu hover:text-ink group-hover:opacity-100 focus-visible:opacity-100 focus-visible:outline-1 focus-visible:outline-offset-1 focus-visible:outline-focus touch:opacity-100"
-const PILL_TEXT = "min-w-0 flex-1 font-[450] text-ink wrap-anywhere"
+  "absolute -top-1.5 -left-1.5 grid size-4.5 cursor-pointer place-items-center rounded-full border-hairline border-border bg-popover text-muted-foreground opacity-0 shadow-popover transition-[opacity,background-color,color] duration-120 hover:bg-selected hover:text-foreground group-hover:opacity-100 focus-visible:opacity-100 focus-visible:outline-1 focus-visible:outline-offset-1 focus-visible:outline-ring touch:opacity-100"
+const PILL_TEXT = "min-w-0 flex-1 font-[450] text-foreground wrap-anywhere"
 
 export const TOAST_TILE_CARD =
-  "inline-flex w-fit max-w-full items-center gap-2 rounded-full border-hairline border-line bg-float py-1.5 pr-2 pl-3 font-sans text-[12.5px] font-[450] leading-[1.4] text-ink shadow-popover"
+  "inline-flex w-fit max-w-full items-center gap-2 rounded-full border-hairline border-border bg-popover py-1.5 pr-2 pl-3 font-sans text-[12.5px] font-[450] leading-[1.4] text-foreground shadow-popover"
 export const TOAST_TILE_ACTION =
-  "flex-none whitespace-nowrap rounded-full bg-hover px-2.5 py-[3px] font-sans text-meta font-medium text-ink"
+  "flex-none whitespace-nowrap rounded-full bg-accent px-2.5 py-[3px] font-sans text-meta font-medium text-foreground"
 
 function ToneIcon({ tone }: { readonly tone: ToastTone }) {
   if (tone === "success") return <LookDots look="done" animate />
@@ -52,7 +52,7 @@ function PillToast({
         type="button"
         data-pill-toast
         onClick={onClose}
-        className={`${PILL_BASE} ${shape} cursor-pointer text-left hover:border-line-active`}
+        className={`${PILL_BASE} ${shape} cursor-pointer text-left hover:border-border-strong`}
       >
         <ToneIcon tone={item.tone} />
         <span className={PILL_TEXT}>{item.text}</span>

@@ -11,13 +11,13 @@ export interface Thumb {
   readonly pending?: boolean
 }
 
-const BLOCK = "size-14 rounded-sm border-hairline border-line object-cover"
+const BLOCK = "size-14 rounded-sm border-hairline border-border object-cover"
 
 function Face({ name, thumb }: Thumb) {
   if (thumb) return <img src={thumb} alt="" draggable={false} className={BLOCK} />
   const ext = name.includes(".") ? (name.split(".").pop() ?? "") : ""
   return (
-    <span className={`${BLOCK} flex items-center justify-center font-mono text-meta uppercase text-muted`}>
+    <span className={`${BLOCK} flex items-center justify-center font-mono text-meta uppercase text-muted-foreground`}>
       {ext.slice(0, 4) || "file"}
     </span>
   )
@@ -39,7 +39,7 @@ function Item({ item, onRemove }: { item: Thumb; onRemove?: (id: string) => void
         <button
           type="button"
           aria-label={t("newSession.removeAttachment", { name: item.name })}
-          className="absolute top-0.5 right-0.5 flex size-5 cursor-pointer items-center justify-center rounded-full border-hairline border-line bg-paper p-0 text-meta leading-none text-ink opacity-0 group-focus-within:opacity-100 group-hover:opacity-100 touch:size-7 touch:opacity-100 touch:after:absolute touch:after:-inset-2 touch:after:content-['']"
+          className="absolute top-0.5 right-0.5 flex size-5 cursor-pointer items-center justify-center rounded-full border-hairline border-border bg-background p-0 text-meta leading-none text-foreground opacity-0 group-focus-within:opacity-100 group-hover:opacity-100 touch:size-7 touch:opacity-100 touch:after:absolute touch:after:-inset-2 touch:after:content-['']"
           onClick={() => onRemove(item.id)}
         >
           <Mark is="close" />

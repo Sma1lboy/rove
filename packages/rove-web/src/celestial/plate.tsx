@@ -135,7 +135,9 @@ export function CelestialPlate({ scene }: { scene: SkyScene }) {
         width={COLS * PITCH}
         height={ROWS * PITCH}
         className={
-          scene === "starlings" ? "absolute inset-0 block h-full w-full text-muted" : "block h-auto w-full text-muted"
+          scene === "starlings"
+            ? "absolute inset-0 block h-full w-full text-muted-foreground"
+            : "block h-auto w-full text-muted-foreground"
         }
       />
     </div>

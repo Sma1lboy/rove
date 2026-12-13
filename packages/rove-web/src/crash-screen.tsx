@@ -40,7 +40,7 @@ function CrashScreen({ report }: { report: string }) {
         </Button>
         <Button onClick={() => location.reload()}>{t("crash.reload")}</Button>
       </div>
-      <pre className="min-h-0 flex-1 select-text overflow-auto whitespace-pre-wrap break-all font-mono text-meta text-muted">
+      <pre className="min-h-0 flex-1 select-text overflow-auto whitespace-pre-wrap break-all font-mono text-meta text-muted-foreground">
         {report}
       </pre>
     </div>

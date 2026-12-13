@@ -109,7 +109,7 @@ export function InboxSheet({ model, botId, onClearBot }: { model: AppModel; botI
               </div>
             )}
             {attention.length === 0 && recent.length === 0 && (
-              <p className="m-0 px-2 py-3 font-sans text-body text-muted">{t("inbox.phone.empty")}</p>
+              <p className="m-0 px-2 py-3 font-sans text-body text-muted-foreground">{t("inbox.phone.empty")}</p>
             )}
             {groups.map((group) => (
               <PhoneGroup key={group.section} label={t(`inbox.${group.section}`)}>

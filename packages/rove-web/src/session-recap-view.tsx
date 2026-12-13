@@ -88,7 +88,7 @@ export function SessionRecap({
                   <span className={PG_GROW} title={task.label}>
                     {task.label}
                   </span>
-                  <span className="text-meta text-muted">
+                  <span className="text-meta text-muted-foreground">
                     {reason === "turn_complete"
                       ? t("sessions.turn")
                       : reason === "done"

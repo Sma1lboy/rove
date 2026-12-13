@@ -116,7 +116,7 @@ export function NoteComposer(props: {
     >
       <span className={OLD_GUTTER} />
       <span />
-      <span className="text-accent">
+      <span className="text-primary">
         <Mark is="dot" />
       </span>
       <div className="flex min-w-0 flex-col gap-1.5 whitespace-normal">
@@ -146,7 +146,7 @@ export function NoteComposer(props: {
           <Button hit="tight" disabled={busy || !body} onClick={() => void submit()}>
             {t(editing ? "review.noteSave" : "review.noteAdd")}
           </Button>
-          <Button hit="tight" className="text-muted" disabled={busy} onClick={props.onCancel}>
+          <Button hit="tight" className="text-muted-foreground" disabled={busy} onClick={props.onCancel}>
             {t("review.noteCancel")}
           </Button>
         </div>

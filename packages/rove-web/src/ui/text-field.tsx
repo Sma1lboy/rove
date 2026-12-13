@@ -4,7 +4,7 @@ import { Chevron } from "./chevron.tsx"
 import { FIELD_EDGE } from "./text.ts"
 import { FORM_HEIGHT, TOOLBAR_HEIGHT } from "./toolbar.ts"
 
-const SIDE = "grid flex-none place-items-center text-subtle hover:text-ink"
+const SIDE = "grid flex-none place-items-center text-subtle-foreground hover:text-foreground"
 
 export function TextField(props: {
   toolbar?: boolean
@@ -29,7 +29,7 @@ export function TextField(props: {
     >
       <input
         ref={props.inputRef}
-        className="min-w-0 flex-1 border-0 bg-transparent py-1.5 pr-1 pl-2.5 font-sans text-meta text-ink outline-none placeholder:text-subtle"
+        className="min-w-0 flex-1 border-0 bg-transparent py-1.5 pr-1 pl-2.5 font-sans text-meta text-foreground outline-none placeholder:text-subtle-foreground"
         value={props.value}
         spellCheck={false}
         autoComplete="off"
@@ -55,7 +55,7 @@ export function TextField(props: {
           type="button"
           aria-label={props.label}
           aria-haspopup="menu"
-          className={`${SIDE} pr-2.5 pl-1 data-menu-open:text-ink touch:pl-3`}
+          className={`${SIDE} pr-2.5 pl-1 data-menu-open:text-foreground touch:pl-3`}
           onMouseDown={(e) => {
             e.preventDefault()
             wasOpen.current = e.currentTarget.hasAttribute("data-menu-open")

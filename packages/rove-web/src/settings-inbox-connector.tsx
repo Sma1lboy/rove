@@ -286,7 +286,7 @@ function TokenCard({
             {row.taskId ? (
               <Button onClick={() => onOpen(row.taskId as string)}>{c("chatOpen")}</Button>
             ) : (
-              <span className="text-muted">{c("inboxNoSession")}</span>
+              <span className="text-muted-foreground">{c("inboxNoSession")}</span>
             )}
           </Fact>
         )}

@@ -174,7 +174,7 @@ export function WorktreesView({ model }: { model: AppModel }) {
       {projects === null ? (
         loadError === null && <Pending rows={6} row="h-9" />
       ) : visible.length === 0 ? (
-        <p className="text-muted">{w.noProjects}</p>
+        <p className="text-muted-foreground">{w.noProjects}</p>
       ) : (
         <Stale stale={stale}>
           {visible.map((project) => {
@@ -186,7 +186,7 @@ export function WorktreesView({ model }: { model: AppModel }) {
                   <span className="select-text">{project.repo}</span>
                   <span className="rule" />
                 </h2>
-                {project.worktrees.length === 0 && <p className="mono text-muted">{w.noWorktrees}</p>}
+                {project.worktrees.length === 0 && <p className="mono text-muted-foreground">{w.noWorktrees}</p>}
                 {project.worktrees.map((row, i) => {
                   const n = start + i
                   return (
@@ -194,11 +194,13 @@ export function WorktreesView({ model }: { model: AppModel }) {
                     <div key={row.path} data-row={n} className={wtRowClass(n === at)} onClick={() => setCursor(n)}>
                       <div className={WT_LINE}>
                         <span className={WT_BRANCH}>{row.branch || w.row.detached}</span>
-                        {row.roveManaged && <span className="chip text-muted">{w.badge.roveManaged}</span>}
+                        {row.roveManaged && <span className="chip text-muted-foreground">{w.badge.roveManaged}</span>}
                         {row.dirty === true && <span className="chip text-warning">{w.badge.dirty}</span>}
-                        {row.dirty === null && <span className="chip text-muted">{w.badge.dirtyUnknown}</span>}
+                        {row.dirty === null && (
+                          <span className="chip text-muted-foreground">{w.badge.dirtyUnknown}</span>
+                        )}
                         <span
-                          className={`chip ${row.branchOnRemote === true ? "text-success" : row.branchOnRemote === false ? "text-warning" : "text-muted"}`}
+                          className={`chip ${row.branchOnRemote === true ? "text-success" : row.branchOnRemote === false ? "text-warning" : "text-muted-foreground"}`}
                         >
                           {row.branchOnRemote === true
                             ? w.badge.remoteOn
@@ -208,13 +210,13 @@ export function WorktreesView({ model }: { model: AppModel }) {
                         </span>
                         {row.verdictReason !== "dirty" && row.verdictReason !== "fresh" && (
                           <span
-                            className={`chip ${row.verdict === "merged" ? "text-success" : row.verdict === "stale" ? "text-warning" : "text-accent"}`}
+                            className={`chip ${row.verdict === "merged" ? "text-success" : row.verdict === "stale" ? "text-warning" : "text-primary"}`}
                           >
                             {(w.verdict as Record<string, string>)[row.verdictReason] ?? row.verdictReason}
                           </span>
                         )}
                       </div>
-                      <div className={`${WT_LINE_META} mono text-muted`}>
+                      <div className={`${WT_LINE_META} mono text-muted-foreground`}>
                         <span className={WT_PATH}>{row.path}</span>
                         {row.createdAtMs > 0 && (
                           <span>{fill(w.row.created, { age: compactAge(Date.now() - row.createdAtMs) })}</span>
@@ -240,7 +242,7 @@ export function WorktreesView({ model }: { model: AppModel }) {
           })}
         </Stale>
       )}
-      <p className={`${WT_HINTS} mono keys-only text-muted`}>
+      <p className={`${WT_HINTS} mono keys-only text-muted-foreground`}>
         <Legend text={`j/k · d ${w.delete.button} · l ${w.land.button} · q/esc`} />
       </p>
     </div>

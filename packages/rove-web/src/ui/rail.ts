@@ -13,7 +13,7 @@ const GUIDE = {
 export const guideClass = (kind: keyof typeof GUIDE): string => `w-3 ${GUIDE[kind]}`
 
 export const FOLD_TOGGLE =
-  "-mx-1 inline-flex min-w-6 cursor-pointer items-center justify-center gap-1 self-stretch px-2 font-mono text-muted hover:text-ink"
+  "-mx-1 inline-flex min-w-6 cursor-pointer items-center justify-center gap-1 self-stretch px-2 font-mono text-muted-foreground hover:text-foreground"
 
 export const FOLD_OPEN = "opacity-0 group-hover/row:opacity-100 group-focus-visible/row:opacity-100 touch:opacity-100"
 
@@ -21,20 +21,20 @@ export const PR_CHIP = "inline-flex items-center gap-1"
 export const PR_CHIP_COUNT = "min-w-[1ch] font-sans tabular-nums"
 export const PR_CHIP_HIT = "group -mx-2.5 -my-2 grid min-h-11 min-w-11 flex-none cursor-pointer place-items-center px-1"
 export const PR_CHIP_FACE =
-  "inline-flex items-center gap-1 whitespace-nowrap rounded-sm px-1.5 py-0.5 font-mono text-[13px] leading-[1.3] group-hover:bg-hover group-active:bg-hover motion-safe:transition-transform motion-safe:duration-120 motion-safe:ease-out group-active:scale-97"
+  "inline-flex items-center gap-1 whitespace-nowrap rounded-sm px-1.5 py-0.5 font-mono text-[13px] leading-[1.3] group-hover:bg-accent group-active:bg-accent motion-safe:transition-transform motion-safe:duration-120 motion-safe:ease-out group-active:scale-97"
 export const PR_SHEET_LIST = "max-h-[60dvh] overscroll-contain"
 export const prListClass = (closing: boolean): string =>
-  `fixed z-35 flex max-h-[min(380px,60vh)] w-85 max-w-[calc(100vw-24px)] animate-pr-list-in flex-col overflow-y-auto overscroll-contain rounded-md border-hairline border-line bg-float p-1.5 shadow-popover transition-[opacity,translate] duration-120 ease-in motion-reduce:animate-none motion-reduce:transition-none ${closing ? "-translate-x-1 opacity-0" : ""}`
+  `fixed z-35 flex max-h-[min(380px,60vh)] w-85 max-w-[calc(100vw-24px)] animate-pr-list-in flex-col overflow-y-auto overscroll-contain rounded-md border-hairline border-border bg-popover p-1.5 shadow-popover transition-[opacity,translate] duration-120 ease-in motion-reduce:animate-none motion-reduce:transition-none ${closing ? "-translate-x-1 opacity-0" : ""}`
 export const PR_LIST_ITEM =
-  "flex flex-col gap-1 rounded-[calc(var(--radius)-6px)] px-3 py-2 text-left font-sans enabled:hover:bg-hover"
-export const PR_LIST_TITLE = "truncate font-semibold text-ink"
+  "flex flex-col gap-1 rounded-[calc(var(--radius)-6px)] px-3 py-2 text-left font-sans enabled:hover:bg-accent"
+export const PR_LIST_TITLE = "truncate font-semibold text-foreground"
 export const PR_LIST_LINE = "flex items-baseline gap-0 text-meta leading-[inherit] whitespace-nowrap"
 export const PR_LIST_STATE = "inline-flex items-baseline gap-1.25"
 export const PR_LIST_GLYPH = "font-mono"
-export const PR_LIST_META = "overflow-hidden text-ellipsis whitespace-pre text-muted"
+export const PR_LIST_META = "overflow-hidden text-ellipsis whitespace-pre text-muted-foreground"
 export const PR_LIST_STATS = "ml-auto flex gap-1.5 pl-3 tabular-nums"
 
-export const CLOUD_MARK = "inline-flex flex-none items-center text-subtle"
+export const CLOUD_MARK = "inline-flex flex-none items-center text-subtle-foreground"
 export const CLOUD_ICON = "size-3.5 flex-none"
 
 export const railClass = (flushTop = false): string =>
@@ -44,21 +44,21 @@ export const RAIL_HEAD =
   "flex min-w-0 items-center gap-2.5 overflow-hidden px-3.5 pt-3.5 pb-2.5 whitespace-nowrap wide:pt-1 narrow:px-4"
 export const RAIL_SEARCH = "flex gap-1 px-3.5 pb-2 text-meta"
 export const RAIL_SEARCH_FIELD =
-  "min-w-0 flex-1 border-none bg-transparent p-0 text-ink [font:inherit] outline-none placeholder:text-subtle"
-export const RAIL_EMPTY = "m-0 px-2 py-3 font-mono text-meta text-subtle"
+  "min-w-0 flex-1 border-none bg-transparent p-0 text-foreground [font:inherit] outline-none placeholder:text-subtle-foreground"
+export const RAIL_EMPTY = "m-0 px-2 py-3 font-mono text-meta text-subtle-foreground"
 export const railBody = (sorting: boolean): string =>
   `flex-1 overflow-y-auto px-1.5 pt-1 pb-3 narrow:px-2 narrow:pb-24 scrollbar-none ${sorting ? "[&_[data-row]]:[transition:transform_150ms_ease-out,scale_150ms_ease-out,opacity_150ms_ease-out] motion-reduce:[&_[data-row]]:transition-none [&_[data-row]]:[box-shadow:none]! [&_[data-row]:not([data-lifted])]:opacity-45" : ""}`
 export const RAIL_CURSOR =
   "group-[:is(:focus-visible,:has(:focus-visible))]/rail:[box-shadow:inset_0_0_0_1px_var(--focus)]"
 
 export const projectHead = (o: { moving: boolean; dragging: boolean; grab: boolean; section?: boolean }): string =>
-  `group/head mx-2 mb-1 flex items-center gap-1 font-mono text-meta normal-nums ${o.section ? "mt-2 pl-2 font-medium" : "mt-1.5 font-semibold not-first:mt-4.5"} ${o.dragging ? "origin-left scale-[1.03] cursor-grabbing text-ink motion-reduce:scale-none" : "text-subtle"} ${o.grab && !o.dragging ? "cursor-grab [&>button:first-child]:cursor-grab" : ""} ${o.moving ? "bg-accent-soft after:font-mono after:text-meta after:font-medium after:normal-nums after:text-accent after:content-['move']" : ""}`
+  `group/head mx-2 mb-1 flex items-center gap-1 font-mono text-meta normal-nums ${o.section ? "mt-2 pl-2 font-medium" : "mt-1.5 font-semibold not-first:mt-4.5"} ${o.dragging ? "origin-left scale-[1.03] cursor-grabbing text-foreground motion-reduce:scale-none" : "text-subtle-foreground"} ${o.grab && !o.dragging ? "cursor-grab [&>button:first-child]:cursor-grab" : ""} ${o.moving ? "bg-primary-soft after:font-mono after:text-meta after:font-medium after:normal-nums after:text-primary after:content-['move']" : ""}`
 const PROJECT_BUTTON =
-  "inline-flex min-w-0 cursor-pointer items-center gap-1 rounded-xs border-none bg-transparent px-1 py-0.5 text-inherit [font:inherit] hover:text-ink touch:min-h-11"
+  "inline-flex min-w-0 cursor-pointer items-center gap-1 rounded-xs border-none bg-transparent px-1 py-0.5 text-inherit [font:inherit] hover:text-foreground touch:min-h-11"
 export const PROJECT_NAME = `-ml-1 ${PROJECT_BUTTON}`
 export const PROJECT_TOGGLE = `group/toggle touch:min-w-11 ${PROJECT_BUTTON}`
 export const projectChevron = (folded: boolean): string =>
   folded ? "" : "opacity-0 group-hover/head:opacity-100 group-focus-visible/toggle:opacity-100 touch:opacity-100"
 export const PROJECT_TOOLS = "-mr-[4.5px] ml-auto flex shrink-0 items-center narrow:-mr-0.5"
 export const PROJECT_ADD =
-  "flex size-5 shrink-0 items-center justify-center cursor-pointer rounded-xs border-none bg-transparent text-muted opacity-0 group-hover/head:opacity-100 hover:bg-hover hover:text-ink focus-visible:opacity-100 touch:opacity-100 touch:size-11"
+  "flex size-5 shrink-0 items-center justify-center cursor-pointer rounded-xs border-none bg-transparent text-muted-foreground opacity-0 group-hover/head:opacity-100 hover:bg-accent hover:text-foreground focus-visible:opacity-100 touch:opacity-100 touch:size-11"

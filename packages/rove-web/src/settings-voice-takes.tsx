@@ -59,7 +59,7 @@ function Revision({ before, after }: { before: string; after: string }) {
   const dropped = before.slice(kept)
   return (
     <span className="whitespace-pre-wrap text-body">
-      <span className="text-muted">{after.slice(0, kept)}</span>
+      <span className="text-muted-foreground">{after.slice(0, kept)}</span>
       {dropped && <del className="text-error">{dropped}</del>}
       <span className="text-ink">{after.slice(kept)}</span>
     </span>
@@ -94,7 +94,7 @@ function Partials({ take }: { take: VoiceTake }) {
         ))}
         {take.stages?.[0] && (
           <li className="flex items-baseline gap-2.5">
-            <span className="w-28 flex-none whitespace-nowrap font-mono text-meta text-accent">
+            <span className="w-28 flex-none whitespace-nowrap font-mono text-meta text-primary">
               {t("voice.takes.final")}
             </span>
             <Revision before={last} after={take.stages[0].text} />
@@ -112,12 +112,14 @@ function TakeRow({ take }: { take: VoiceTake }) {
     <details className="py-2.5">
       <summary className="flex cursor-pointer list-none items-baseline gap-3 text-body">
         <span className="flex-none font-mono text-meta text-subtle tabular-nums">{clock(take.at)}</span>
-        <span className="flex-none font-mono text-meta text-muted tabular-nums">{take.seconds.toFixed(1)}s</span>
-        <span className={`min-w-0 flex-1 truncate ${take.reason || take.error ? "text-muted" : "text-ink"}`}>
+        <span className="flex-none font-mono text-meta text-muted-foreground tabular-nums">
+          {take.seconds.toFixed(1)}s
+        </span>
+        <span className={`min-w-0 flex-1 truncate ${take.reason || take.error ? "text-muted-foreground" : "text-ink"}`}>
           {summary(take)}
         </span>
         {take.ms !== undefined && (
-          <span className="flex-none font-mono text-meta text-muted tabular-nums">{take.ms} ms</span>
+          <span className="flex-none font-mono text-meta text-muted-foreground tabular-nums">{take.ms} ms</span>
         )}
       </summary>
       {stages.length > 0 && (
@@ -149,11 +151,11 @@ function TakeRow({ take }: { take: VoiceTake }) {
               return (
                 <li
                   key={stage.stage}
-                  className={`flex flex-col gap-0.5 border-l-2 pl-2.5 ${changed ? "border-accent" : "border-line"}`}
+                  className={`flex flex-col gap-0.5 border-l-2 pl-2.5 ${changed ? "border-primary" : "border-line"}`}
                 >
                   <span className="flex items-baseline gap-2 text-meta">
-                    <span className="text-muted">{stageName(stage.stage)}</span>
-                    {changed && <span className="text-accent">{t("voice.takes.changed")}</span>}
+                    <span className="text-muted-foreground">{stageName(stage.stage)}</span>
+                    {changed && <span className="text-primary">{t("voice.takes.changed")}</span>}
                     {i > 0 && !changed && <span className="text-subtle">{t("voice.takes.same")}</span>}
                   </span>
                   {(changed || i === 0) && (
@@ -201,7 +203,7 @@ export function VoiceTakes({ client }: { client: BridgeClient }) {
   return (
     <Group title={t("voice.takes.title")} hint={t("voice.takes.hint")}>
       <div className="flex items-center justify-between gap-3 py-3">
-        <span className="text-meta text-muted">
+        <span className="text-meta text-muted-foreground">
           {error ?? (takes ? t("voice.takes.count", { count: takes.length }) : t("voice.takes.notLoaded"))}
         </span>
         <Button disabled={busy} onClick={() => void load()}>

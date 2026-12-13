@@ -76,11 +76,11 @@ export function FieldNotesDialog({ model, repo }: { model: AppModel; repo: strin
   return (
     <DialogShell title={tc("tasks", "fieldNotes.title")} wide>
       <div className={DIALOG_BODY} onKeyDown={onKeyDown}>
-        <p className="font-mono text-meta break-all text-muted">{repo}</p>
+        <p className="font-mono text-meta break-all text-muted-foreground">{repo}</p>
         {state.kind === "loading" && <Pending rows={3} row="h-12" />}
         {state.kind === "error" && <ErrorLine>{state.message}</ErrorLine>}
         {state.kind === "ready" && notes.length === 0 && (
-          <p className="text-muted">{tc("tasks", "fieldNotes.empty")}</p>
+          <p className="text-muted-foreground">{tc("tasks", "fieldNotes.empty")}</p>
         )}
         {notes.length > 0 && (
           <ul className={`${CHOICES} ${NOTES} ${staleClass(false)}`} ref={list}>
@@ -93,7 +93,7 @@ export function FieldNotesDialog({ model, repo }: { model: AppModel; repo: strin
                   // biome-ignore lint/a11y/noAutofocus: the reader's keys need focus inside the dialog
                   autoFocus={i === 0}
                 >
-                  <span className="font-mono text-meta whitespace-pre text-accent">
+                  <span className="font-mono text-meta whitespace-pre text-primary">
                     {i === cursor ? "▸ " : "  "}
                     {formatAt(note.at)}, {note.author}
                   </span>
@@ -108,7 +108,9 @@ export function FieldNotesDialog({ model, repo }: { model: AppModel; repo: strin
             <p>
               <strong>{tc("tasks", "fieldNotes.confirmDelete.title")}</strong>
             </p>
-            <p className="text-muted">{tc("tasks", "fieldNotes.confirmDelete.body", { text: confirming.text })}</p>
+            <p className="text-muted-foreground">
+              {tc("tasks", "fieldNotes.confirmDelete.body", { text: confirming.text })}
+            </p>
             <ErrorLine>{deleteError}</ErrorLine>
             <div className={ACTIONS}>
               <button type="button" className={LINK} onClick={() => setConfirming(null)}>

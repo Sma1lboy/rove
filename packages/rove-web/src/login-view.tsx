@@ -48,8 +48,8 @@ export function LoginScreen() {
         <span className={WORDMARK}>
           <span className={BRACKET}>[</span> rove <span className={BRACKET}>]</span>
         </span>
-        <h1 className={`${KICKER} text-muted`}>{t("login.title")}</h1>
-        <p className="text-muted">{t("login.body")}</p>
+        <h1 className={`${KICKER} text-muted-foreground`}>{t("login.title")}</h1>
+        <p className="text-muted-foreground">{t("login.body")}</p>
         <input
           className={INPUT}
           type="password"

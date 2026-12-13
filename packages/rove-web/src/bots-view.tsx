@@ -44,7 +44,7 @@ function BotRow({ model, task, asks }: { model: AppModel; task: TaskRow; asks: n
           {!task.archived && (
             <BotAsks
               label={state}
-              className={`max-w-full text-meta ${error?.tone ?? (action === "waiting" ? "text-warning" : action === "working" ? "text-accent" : "text-muted")}`}
+              className={`max-w-full text-meta ${error?.tone ?? (action === "waiting" ? "text-warning" : action === "working" ? "text-primary" : "text-muted-foreground")}`}
               onOpen={asks ? () => dialog.set(<InboxDialog model={model} botId={task.id} />) : undefined}
             />
           )}
@@ -121,7 +121,7 @@ export function BotsView({ model }: { model: AppModel }) {
           <div className="mt-16 flex flex-col items-center gap-2 text-center">
             <BotAvatar task={{ repo: "rove" }} className={BOT_AVATAR_HERO} followEyes />
             <strong>{t("bots.first")}</strong>
-            <span className="max-w-72 text-muted">{t("bots.intro")}</span>
+            <span className="max-w-72 text-muted-foreground">{t("bots.intro")}</span>
           </div>
         ) : (
           <>
@@ -158,7 +158,7 @@ export function BotsView({ model }: { model: AppModel }) {
                 ))}
               </ul>
             ) : (
-              <output className="block my-10 text-center text-muted">
+              <output className="block my-10 text-center text-muted-foreground">
                 {t(term ? "bots.noMatch" : tab === "hidden" ? "bots.noHidden" : "bots.noVisible")}
               </output>
             )}

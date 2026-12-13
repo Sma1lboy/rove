@@ -196,14 +196,14 @@ export function AgentGlyph({ state, className }: { state: AgentState; className?
     return everyFrame((t) => paint(el, state, t))
   }, [state])
   return (
-    <span aria-hidden="true" className={cn("size-4 flex-none text-ink", className)}>
+    <span aria-hidden="true" className={cn("size-4 flex-none text-foreground", className)}>
       <canvas ref={canvas} className="block size-full" />
     </span>
   )
 }
 
 const LABEL = "font-mono text-meta"
-const WORKING = `${LABEL} bg-[linear-gradient(90deg,var(--muted)_0%,var(--muted)_35%,var(--ink)_50%,var(--muted)_65%,var(--muted)_100%)] bg-size-[300%_100%] bg-clip-text text-transparent motion-safe:animate-shimmer motion-reduce:text-muted`
+const WORKING = `${LABEL} bg-[linear-gradient(90deg,var(--muted-foreground)_0%,var(--muted-foreground)_35%,var(--foreground)_50%,var(--muted-foreground)_65%,var(--muted-foreground)_100%)] bg-size-[300%_100%] bg-clip-text text-transparent motion-safe:animate-shimmer motion-reduce:text-muted-foreground`
 
 export function AgentStatus({
   state,
@@ -229,11 +229,11 @@ export function AgentStatus({
     <output className={cn("inline-flex items-center gap-2", className)}>
       <AgentGlyph state={state} />
       {settled ? (
-        <span className={`${LABEL} font-semibold text-ink`}>{text}</span>
+        <span className={`${LABEL} font-semibold text-foreground`}>{text}</span>
       ) : (
         <span className="inline-flex">
           <span className={WORKING}>{text}</span>
-          <span ref={dots} aria-hidden="true" className={`${LABEL} inline-block w-[3ch] text-muted`}>
+          <span ref={dots} aria-hidden="true" className={`${LABEL} inline-block w-[3ch] text-muted-foreground`}>
             ...
           </span>
         </span>

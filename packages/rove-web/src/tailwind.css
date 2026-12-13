@@ -48,6 +48,23 @@
   --accent-soft: color-mix(in srgb, var(--accent) 14%, transparent);
   /* Pointer hover and a menu's highlight are a neutral ink wash, as claude.ai's; the accent stays for selection and focus. */
   --hover: color-mix(in srgb, var(--ink) 7%, transparent);
+  /* shadcn's variable names, for a component that reads a variable directly. `--accent` and `--muted` are not
+     here: a theme sets them with Rove's meaning, so components reach those two through a colour class. */
+  --background: var(--paper);
+  --foreground: var(--ink);
+  --card: var(--surface);
+  --popover: var(--sidebar);
+  --primary: var(--accent);
+  --primary-foreground: var(--paper);
+  --primary-soft: var(--accent-soft);
+  --secondary: var(--inset);
+  --muted-foreground: var(--muted);
+  --subtle-foreground: var(--subtle);
+  --selected: var(--menu);
+  --destructive: var(--error);
+  --border: var(--line);
+  --border-strong: var(--line-active);
+  --ring: var(--focus);
   /* Elevation, one scale for every floating surface: the surface's own border plus ONE soft shadow.
      A ring or a second offset shadow on top of the border reads as stacked edges. */
   --shadow-popover: 0 2px 8px rgb(0 0 0 / 25%);
@@ -374,6 +391,7 @@ button:focus-visible {
 
 @theme inline {
   --color-*: initial;
+  /* Rove's own names, for app code outside src/ui. */
   --color-paper: var(--paper);
   --color-sidebar: var(--sidebar);
   --color-float: var(--sidebar);
@@ -383,12 +401,30 @@ button:focus-visible {
   --color-line: var(--line);
   --color-line-active: var(--line-active);
   --color-ink: var(--ink);
-  --color-muted: var(--muted);
   --color-subtle: var(--subtle);
-  --color-accent: var(--accent);
   --color-accent-soft: var(--accent-soft);
   --color-hover: var(--hover);
   --color-focus: var(--focus);
+  /* shadcn's names, which components (src/ui, packages/rove-ui) use, each pointed at the Rove variable a theme
+     sets. Two of them meant something else here before: `accent` was the brand colour (now `primary`) and
+     `muted` was the second text colour (now `muted-foreground`). */
+  --color-background: var(--paper);
+  --color-foreground: var(--ink);
+  --color-card: var(--surface);
+  --color-popover: var(--sidebar);
+  --color-primary: var(--accent);
+  --color-primary-foreground: var(--paper);
+  --color-primary-soft: var(--accent-soft);
+  --color-secondary: var(--inset);
+  --color-muted: var(--inset);
+  --color-muted-foreground: var(--muted);
+  --color-subtle-foreground: var(--subtle);
+  --color-accent: var(--hover);
+  --color-selected: var(--menu);
+  --color-destructive: var(--error);
+  --color-border: var(--line);
+  --color-border-strong: var(--line-active);
+  --color-ring: var(--focus);
   --color-info: var(--info);
   --color-error: var(--error);
   --color-success: var(--success);

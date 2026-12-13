@@ -120,7 +120,7 @@ export function KanbanView({ model }: { model: AppModel }) {
             : g === "working"
               ? group.working
               : null
-    return g && label ? { label, tone: TONE[g] ?? "text-muted" } : null
+    return g && label ? { label, tone: TONE[g] ?? "text-muted-foreground" } : null
   }
 
   const mutate = async (op: string, args: Record<string, unknown>, failed: string, id: number) => {
@@ -372,10 +372,12 @@ export function KanbanView({ model }: { model: AppModel }) {
           />
         ))}
         {col.issues.length === 0 && col.hiddenCount === 0 && (
-          <p className={`mono text-muted ${KB_CARDS_NOTE}`}>{kanban.columnEmpty}</p>
+          <p className={`mono text-muted-foreground ${KB_CARDS_NOTE}`}>{kanban.columnEmpty}</p>
         )}
         {col.hiddenCount > 0 && (
-          <p className={`mono text-muted ${KB_CARDS_NOTE}`}>{fill(kanban.more, { count: String(col.hiddenCount) })}</p>
+          <p className={`mono text-muted-foreground ${KB_CARDS_NOTE}`}>
+            {fill(kanban.more, { count: String(col.hiddenCount) })}
+          </p>
         )}
       </div>
     </section>
@@ -385,17 +387,17 @@ export function KanbanView({ model }: { model: AppModel }) {
     boards === null ? (
       <Pending rows={6} row="h-14" />
     ) : !board ? (
-      <p className="text-muted">{kanban.noRepos}</p>
+      <p className="text-muted-foreground">{kanban.noRepos}</p>
     ) : (
       <>
         {phone && (
           <div className={KB_PROJECT}>
             <button type="button" className={KB_PROJECT_NAME} onClick={() => cycleProject(1)}>
               {projectLabel(board.repoRoot, repoRoots)}
-              {list.length > 1 && <span className="text-muted">{` ${index + 1}/${list.length}`}</span>}
+              {list.length > 1 && <span className="text-muted-foreground">{` ${index + 1}/${list.length}`}</span>}
             </button>
             {board.issues.length === 0 && !board.readError && (
-              <span className={`text-muted ${KB_EMPTY}`}>{kanban.empty}</span>
+              <span className={`text-muted-foreground ${KB_EMPTY}`}>{kanban.empty}</span>
             )}
           </div>
         )}
@@ -469,7 +471,7 @@ export function KanbanView({ model }: { model: AppModel }) {
           </Button>
         )}
         {board && board.issues.length === 0 && !board.readError && (
-          <span className="text-meta text-muted">{kanban.empty}</span>
+          <span className="text-meta text-muted-foreground">{kanban.empty}</span>
         )}
         <Button tone="primary" className="ml-auto whitespace-nowrap" disabled={!board} onClick={openIntake}>
           {t("pages.newCard")}

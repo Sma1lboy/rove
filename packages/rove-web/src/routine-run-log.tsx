@@ -63,7 +63,7 @@ export function RunLog(props: {
   const statusText = useRunStatusText()
   return (
     <>
-      <h2 className={`${KICKER} text-muted`}>{t("runLog.title")}</h2>
+      <h2 className={`${KICKER} text-muted-foreground`}>{t("runLog.title")}</h2>
       <div>
         <Segmented
           label={t("runLog.title")}
@@ -80,7 +80,9 @@ export function RunLog(props: {
       ) : (
         <Stale key={props.of} stale={props.stale === true} className="flex flex-col gap-1.5">
           {shown.length === 0 ? (
-            <p className="text-muted">{props.notice ?? (props.runs.length === 0 ? auto.noRuns : t("runLog.empty"))}</p>
+            <p className="text-muted-foreground">
+              {props.notice ?? (props.runs.length === 0 ? auto.noRuns : t("runLog.empty"))}
+            </p>
           ) : (
             groupRuns(shown.slice(0, SHOWN)).map(({ runs }) => {
               const run = runs[0] as AutomationRun
@@ -103,8 +105,8 @@ export function RunLog(props: {
                   </span>
                   <span className="font-mono text-subtle">{numbers}</span>
                   <span className="text-subtle">{t(`runLog.source.${SOURCES[run.trigger]}`)}</span>
-                  {duration !== null && <span className="text-muted">{formatDuration(duration)}</span>}
-                  <span className="text-muted">{props.when(run.at)}</span>
+                  {duration !== null && <span className="text-muted-foreground">{formatDuration(duration)}</span>}
+                  <span className="text-muted-foreground">{props.when(run.at)}</span>
                 </>
               )
               const error = run.error ? runErrorText(run.error) : null
@@ -123,7 +125,7 @@ export function RunLog(props: {
                   ) : (
                     <span className={RT_RUN_LINE}>{line}</span>
                   )}
-                  {run.engine && <div className="pl-5 text-muted wrap-anywhere">{runEngineLabel(run)}</div>}
+                  {run.engine && <div className="pl-5 text-muted-foreground wrap-anywhere">{runEngineLabel(run)}</div>}
                   {error && (
                     <details className={RT_RUN_ERROR}>
                       <summary>{error.summary}</summary>
@@ -134,7 +136,9 @@ export function RunLog(props: {
               )
             })
           )}
-          {shown.length > SHOWN && <p className="text-muted">{t("runLog.more", { count: shown.length - SHOWN })}</p>}
+          {shown.length > SHOWN && (
+            <p className="text-muted-foreground">{t("runLog.more", { count: shown.length - SHOWN })}</p>
+          )}
         </Stale>
       )}
     </>

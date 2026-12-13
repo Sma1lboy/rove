@@ -158,7 +158,7 @@ export function ConfirmDialog(props: {
   return (
     <DialogShell title={(escalated && props.escalate?.title) || props.title}>
       <div className={DIALOG_BODY}>
-        <p className="whitespace-pre-line text-muted">
+        <p className="whitespace-pre-line text-muted-foreground">
           {escalated && props.escalate?.body ? props.escalate.body(refusal) : props.body}
         </p>
         {error && !(escalated && props.escalate?.body) && <ErrorLine>{error}</ErrorLine>}
@@ -225,7 +225,7 @@ export function ChoiceDialog(props: {
                 onMouseEnter={() => setIndex(i)}
                 onClick={() => pick(choice.value)}
               >
-                <span className={`${GLYPH} text-accent`}>{choice.value === props.current && <Mark is="dot" />}</span>
+                <span className={`${GLYPH} text-primary`}>{choice.value === props.current && <Mark is="dot" />}</span>
                 <span className={ROW_TITLE}>{choice.label}</span>
               </button>
             </li>

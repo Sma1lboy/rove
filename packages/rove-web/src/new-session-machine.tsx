@@ -292,7 +292,7 @@ export function MachineChip({
           ]}
           footer={
             at.picked === AUTO || at.picked === SANDBOX ? (
-              <p className={`${EMPTY_NOTE} text-muted`}>
+              <p className={`${EMPTY_NOTE} text-muted-foreground`}>
                 {t(at.picked === AUTO ? "newSession.machineAutoNote" : "newSession.machineE2bNote")}
               </p>
             ) : null
@@ -331,7 +331,7 @@ export function AgentPlaceMenu(props: AgentPlace & { onBack: () => void }) {
       onBack={props.onBack}
       onPick={(id) => props.onPick(id !== "")}
       footer={
-        <p className={`${EMPTY_NOTE} text-muted`}>
+        <p className={`${EMPTY_NOTE} text-muted-foreground`}>
           {t(props.there ? "newSession.agentThereNote" : "newSession.agentHereNote", { machine })}
         </p>
       }
@@ -424,7 +424,7 @@ export function ComposerNote(props: {
   return (
     <div className={NOTE}>
       {progress && (
-        <p className="m-0 flex items-center gap-2 text-muted" data-field="clone-progress">
+        <p className="m-0 flex items-center gap-2 text-muted-foreground" data-field="clone-progress">
           <BusyDots />
           <span className={ROW_TITLE_RUNNING}>{progress}</span>
         </p>

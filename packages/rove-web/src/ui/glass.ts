@@ -2,10 +2,10 @@ const BLUR = "border-hairline backdrop-blur-md backdrop-saturate-150 opaque:back
 const ELEVATION = "[box-shadow:inset_0_1px_0_color-mix(in_srgb,white_14%,transparent),var(--shadow-popover)]"
 const TONE = {
   neutral:
-    "border-[color-mix(in_srgb,var(--ink)_12%,transparent)] bg-[color-mix(in_srgb,var(--inset)_60%,transparent)] opaque:bg-inset",
+    "border-[color-mix(in_srgb,var(--ink)_12%,transparent)] bg-[color-mix(in_srgb,var(--inset)_60%,transparent)] opaque:bg-secondary",
   faint:
-    "border-[color-mix(in_srgb,var(--ink)_5%,transparent)] bg-[color-mix(in_srgb,var(--inset)_60%,transparent)] opaque:bg-inset",
-  on: "border-accent bg-[color-mix(in_srgb,var(--inset)_60%,transparent)] opaque:bg-inset",
+    "border-[color-mix(in_srgb,var(--ink)_5%,transparent)] bg-[color-mix(in_srgb,var(--inset)_60%,transparent)] opaque:bg-secondary",
+  on: "border-primary bg-[color-mix(in_srgb,var(--inset)_60%,transparent)] opaque:bg-secondary",
 } as const
 
 export const glassSurface = (tone: keyof typeof TONE): string => `${BLUR} ${TONE[tone]}`

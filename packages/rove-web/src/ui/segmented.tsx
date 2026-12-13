@@ -34,12 +34,12 @@ export function Segmented<T extends string | number>({
     <fieldset
       ref={box}
       aria-label={label}
-      className="relative m-0 inline-flex min-w-0 flex-wrap gap-0.5 rounded-sm border-hairline border-line bg-inset p-0.5"
+      className="relative m-0 inline-flex min-w-0 flex-wrap gap-0.5 rounded-sm border-hairline border-border bg-secondary p-0.5"
     >
       {thumb && (
         <span
           aria-hidden="true"
-          className="pointer-events-none absolute rounded-xs bg-menu transition-[left,top,width,height] duration-180 ease-snap motion-reduce:transition-none"
+          className="pointer-events-none absolute rounded-xs bg-selected transition-[left,top,width,height] duration-180 ease-snap motion-reduce:transition-none"
           style={thumb}
         />
       )}
@@ -53,8 +53,12 @@ export function Segmented<T extends string | number>({
             className={cn(
               "relative flex-1 rounded-xs px-2.5 py-1 text-center font-sans text-meta whitespace-nowrap transition-colors duration-150 min-h-6.5 touch:min-h-10 w-narrow:min-h-10",
               "active:scale-97 motion-reduce:active:scale-none",
-              "focus-visible:outline-1 focus-visible:outline-offset-1 focus-visible:outline-focus",
-              on ? (thumb ? "text-ink" : "bg-menu text-ink") : "text-muted hover:bg-hover",
+              "focus-visible:outline-1 focus-visible:outline-offset-1 focus-visible:outline-ring",
+              on
+                ? thumb
+                  ? "text-foreground"
+                  : "bg-selected text-foreground"
+                : "text-muted-foreground hover:bg-accent",
             )}
             onClick={() => !on && onPick(pick.value)}
           >

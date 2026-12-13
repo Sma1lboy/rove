@@ -17,13 +17,13 @@ export function PhoneStackLine(props: {
     <button
       key={node.id}
       type="button"
-      className={`${LINK} max-w-[20ch] truncate ${node.id === props.taskId ? "text-ink" : "text-muted"}`}
+      className={`${LINK} max-w-[20ch] truncate ${node.id === props.taskId ? "text-foreground" : "text-muted-foreground"}`}
       aria-current={node.id === props.taskId}
       title={node.title}
       onClick={() => props.onSelect(node.id)}
     >
       {node.label || node.title}
-      {isMerged(node) && <Mark is="check" className="ml-[0.5ch] text-accent" />}
+      {isMerged(node) && <Mark is="check" className="ml-[0.5ch] text-primary" />}
     </button>
   )
   const group = (nodes: readonly TaskRow[], link: (n: TaskRow) => ReactNode) =>
@@ -31,21 +31,21 @@ export function PhoneStackLine(props: {
       link(nodes[0] as TaskRow)
     ) : (
       <span className="flex flex-none items-center gap-2">
-        <span className="text-subtle">{"{"}</span>
+        <span className="text-subtle-foreground">{"{"}</span>
         {nodes.map((n, i) => (
           <span key={n.id} className="flex flex-none items-center gap-2">
-            {i > 0 && <span className="text-subtle">|</span>}
+            {i > 0 && <span className="text-subtle-foreground">|</span>}
             {link(n)}
           </span>
         ))}
-        <span className="text-subtle">{"}"}</span>
+        <span className="text-subtle-foreground">{"}"}</span>
       </span>
     )
   const link = (node: TaskRow) =>
     node.id === props.taskId && props.stack.kids.length > 0 ? (
       <span key={node.id} className="flex flex-none items-center gap-2">
         {anchor(node)}
-        <Mark is="left" className="text-subtle" />
+        <Mark is="left" className="text-subtle-foreground" />
         {group(props.stack.kids, anchor)}
       </span>
     ) : (
@@ -53,7 +53,7 @@ export function PhoneStackLine(props: {
     )
   return (
     <nav
-      className="flex min-w-0 flex-none items-center gap-3 px-2 font-sans text-meta text-muted"
+      className="flex min-w-0 flex-none items-center gap-3 px-2 font-sans text-meta text-muted-foreground"
       aria-label={t("compare.stackLabel")}
     >
       <div
@@ -61,21 +61,21 @@ export function PhoneStackLine(props: {
         className="flex min-w-0 flex-1 items-center gap-2 overflow-x-auto scrollbar-none mask-r-from-[calc(100%-1.5rem)]"
       >
         {props.stack.base && (
-          <span className="flex-none text-subtle">
+          <span className="flex-none text-subtle-foreground">
             {props.stack.base} <Mark is="left" />
           </span>
         )}
         {props.stack.path.map((node) => (
           <span key={node.id} className="flex flex-none items-center gap-2">
             {anchor(node)}
-            <Mark is="left" className="text-subtle" />
+            <Mark is="left" className="text-subtle-foreground" />
           </span>
         ))}
         {group(props.stack.level, link)}
         <span className="w-4 flex-none" aria-hidden="true" />
       </div>
       {props.onLand && (
-        <button type="button" className={`${LINK} text-accent`} onClick={props.onLand}>
+        <button type="button" className={`${LINK} text-primary`} onClick={props.onLand}>
           {t("compare.landBottomPhone")}
         </button>
       )}

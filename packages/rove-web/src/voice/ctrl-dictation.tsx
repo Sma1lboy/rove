@@ -213,7 +213,7 @@ export function CtrlDictation(props: {
   const pill = (
     <output className={PILL} aria-label={recording ? undefined : t("voice.working")}>
       {!recording ? (
-        <span className="flex items-center gap-1.5 px-2 text-meta text-muted">
+        <span className="flex items-center gap-1.5 px-2 text-meta text-muted-foreground">
           <Dots />
           {stageLabel(landing?.stage)}
         </span>
@@ -242,7 +242,7 @@ export function CtrlDictation(props: {
         {live ? (
           <>
             {pill}
-            <span className={`truncate text-meta ${recording ? "text-ink" : "text-muted"}`}>{heard}</span>
+            <span className={`truncate text-meta ${recording ? "text-ink" : "text-muted-foreground"}`}>{heard}</span>
           </>
         ) : (
           hosted === true && !voiceTouch() && <span className={PILL_HINT}>{t("voice.keyHint", { key: keyLabel })}</span>
@@ -254,7 +254,7 @@ export function CtrlDictation(props: {
   return createPortal(
     <div className={PILL_STACK}>
       {heard && (
-        <span className={`${PILL_HEARD} ${recording ? "text-ink" : "text-muted"}`}>
+        <span className={`${PILL_HEARD} ${recording ? "text-ink" : "text-muted-foreground"}`}>
           <span>
             {words(heard).map((word, i) => (
               // biome-ignore lint/suspicious/noArrayIndexKey: a word is its place in the take; only new ones mount

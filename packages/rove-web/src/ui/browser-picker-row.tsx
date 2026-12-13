@@ -5,7 +5,7 @@ import { BrowserLogo } from "./browser-logo.tsx"
 import { cn } from "./cn.ts"
 
 export const BROWSER_PICK_LIST =
-  "flex flex-col divide-y divide-line overflow-hidden rounded-sm border-hairline border-line bg-inset"
+  "flex flex-col divide-y divide-border overflow-hidden rounded-sm border-hairline border-border bg-secondary"
 
 export function BrowserPickerRow({
   sourceId,
@@ -28,7 +28,7 @@ export function BrowserPickerRow({
     <div
       className={cn(
         "flex items-center gap-2.5 px-3 py-2.5 transition-colors",
-        checked && !disabled && "bg-accent-soft",
+        checked && !disabled && "bg-primary-soft",
         disabled && "opacity-65",
       )}
     >
@@ -42,18 +42,18 @@ export function BrowserPickerRow({
         <span
           aria-hidden="true"
           className={cn(
-            "grid size-4 flex-none place-items-center rounded-sm border-hairline transition-colors peer-focus-visible:outline-1 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-focus",
+            "grid size-4 flex-none place-items-center rounded-sm border-hairline transition-colors peer-focus-visible:outline-1 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-ring",
             checked && !disabled
-              ? "border-accent bg-accent text-paper"
-              : "border-line-active bg-surface text-transparent",
+              ? "border-primary bg-primary text-primary-foreground"
+              : "border-border-strong bg-card text-transparent",
           )}
         >
           <IconCheck className="size-3" stroke={3} aria-hidden="true" />
         </span>
         <BrowserLogo id={sourceId} size="md" />
         <span className="flex min-w-0 flex-col">
-          <span className="truncate font-sans text-body font-medium text-ink">{name}</span>
-          <span className="truncate font-sans text-meta text-muted">{subtitle}</span>
+          <span className="truncate font-sans text-body font-medium text-foreground">{name}</span>
+          <span className="truncate font-sans text-meta text-muted-foreground">{subtitle}</span>
         </span>
       </label>
       {right && <div className="flex flex-none items-center gap-1.5">{right}</div>}

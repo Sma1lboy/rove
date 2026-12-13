@@ -103,7 +103,7 @@ function Checks({ model, task }: { model: AppModel; task: TaskRow }) {
     return (
       <div className={shell} aria-busy={stale || undefined}>
         <div className={CK_HEAD}>
-          <span className="min-w-0 flex-1 text-muted wrap-anywhere">
+          <span className="min-w-0 flex-1 text-muted-foreground wrap-anywhere">
             {reply.outcome === "none"
               ? t("files.checks.none")
               : t("files.checks.unavailable", { detail: reply.detail })}

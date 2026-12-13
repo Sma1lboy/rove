@@ -43,7 +43,7 @@ import { Button } from "@/components/ui/rove/button"
 
 export default function App() {
   return (
-    <main className="flex min-h-screen flex-wrap items-center gap-2 bg-paper p-6">
+    <main className="flex min-h-screen flex-wrap items-center gap-2 bg-background p-6">
       <Button size="sm">Small</Button>
       <Button>Neutral</Button>
       <Button tone="primary">Primary</Button>

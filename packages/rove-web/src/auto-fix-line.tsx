@@ -18,7 +18,7 @@ export function AutoFixLine({ model, task }: { model: AppModel; task: TaskRow })
     <div className="flex items-center gap-3 px-2 pt-1 font-mono text-meta">
       {state ? (
         <>
-          <span className={state.stopped ? TONE.attention : "text-muted"} title={t("files.autoFix.hint")}>
+          <span className={state.stopped ? TONE.attention : "text-muted-foreground"} title={t("files.autoFix.hint")}>
             {t(state.stopped ? "files.autoFix.stopped" : "files.autoFix.count", { n: state.attempts, max: MAX })}
           </span>
           <Button hit="tight" onClick={() => set(false)}>

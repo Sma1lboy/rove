@@ -176,7 +176,7 @@ function PhoneModRow(props: {
   const text = (
     <>
       <span className="w-full truncate font-sans text-body text-ink">{props.name}</span>
-      <span className="w-full truncate font-sans text-meta text-muted">{props.meta}</span>
+      <span className="w-full truncate font-sans text-meta text-muted-foreground">{props.meta}</span>
     </>
   )
   const TEXT = "flex min-h-11 min-w-0 flex-1 flex-col justify-center text-left"
@@ -258,7 +258,7 @@ function PhoneMods(props: {
         <Sheet label={shown.name ?? shown.id} title={shown.name ?? shown.id} onClose={() => setShown(null)}>
           {(close) => (
             <div className={SHEET_LIST}>
-              <p className="m-0 px-2 pb-1 font-sans text-body text-muted">{codeText(about(shown))}</p>
+              <p className="m-0 px-2 pb-1 font-sans text-body text-muted-foreground">{codeText(about(shown))}</p>
               <p className={`m-0 px-2 pb-2 ${MOD_CARD_META}`}>
                 {[shown.id, modMeta(shown)].filter(Boolean).join(" · ")}
               </p>
@@ -281,7 +281,7 @@ function PhoneMods(props: {
           {(close) => (
             <div className={`${SHEET_LIST} gap-4 pb-4`} data-add-mod>
               <div className="flex flex-col gap-2 px-2">
-                <p className="m-0 font-sans text-meta text-muted">{t("mods.manage.installHint")}</p>
+                <p className="m-0 font-sans text-meta text-muted-foreground">{t("mods.manage.installHint")}</p>
                 <InstallForm
                   model={model}
                   onDone={() => {

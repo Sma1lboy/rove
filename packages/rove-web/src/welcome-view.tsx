@@ -127,7 +127,7 @@ export function WelcomePane({ model }: { model: AppModel }) {
         <CelestialPlate scene="rings" />
         <div className="flex flex-col gap-1">
           <h1 className="m-0 font-sans text-title font-semibold text-ink">{t("firstRun.title")}</h1>
-          <p className="m-0 font-sans text-body text-muted">{t("firstRun.body")}</p>
+          <p className="m-0 font-sans text-body text-muted-foreground">{t("firstRun.body")}</p>
         </div>
         <div className="flex items-center gap-3">
           <Button tone="primary" data-field="start-first-task" onClick={() => startNewTask(env?.start?.repo)}>
@@ -168,7 +168,9 @@ export function WelcomePane({ model }: { model: AppModel }) {
                     title={check.label}
                   >
                     {check.label}
-                    {check === next && check.instead && <span className="block text-muted">{check.instead}</span>}
+                    {check === next && check.instead && (
+                      <span className="block text-muted-foreground">{check.instead}</span>
+                    )}
                   </span>
                   {check === next && !check.instead && (
                     <Button hit="tight" className="flex-none" onClick={check.run}>
@@ -204,7 +206,7 @@ export function WelcomePane({ model }: { model: AppModel }) {
             {!env.git && (
               <div className="flex flex-col gap-0.5">
                 <p className="m-0 text-warning">{tc("workspace", "welcome.gitMissing")}</p>
-                <p className="mono m-0 text-accent">{tc("doctor", "fix.gitAction")}</p>
+                <p className="mono m-0 text-primary">{tc("doctor", "fix.gitAction")}</p>
               </div>
             )}
           </div>

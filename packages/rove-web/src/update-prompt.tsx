@@ -44,7 +44,7 @@ function UpdatePrompt(props: { current: string; latest: string; notes: readonly 
   return (
     <DialogShell title={t("updatePrompt.title", { version: props.latest })} wide={props.notes.length > 0}>
       <div className={DIALOG_BODY}>
-        <p className="text-muted">{t("updatePrompt.body", { current: props.current })}</p>
+        <p className="text-muted-foreground">{t("updatePrompt.body", { current: props.current })}</p>
         {props.notes.length === 1 && only ? <ReleaseNotes body={only.body} /> : <NotesRange notes={props.notes} />}
         <div className={ACTIONS}>
           <Button

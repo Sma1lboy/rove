@@ -12,7 +12,7 @@ export function SearchChip(props: { query: string; count: string; onChange: (que
   }, [])
   return (
     <div className={`${RAIL_SEARCH} mono items-center`}>
-      <span className="text-accent">/</span>
+      <span className="text-primary">/</span>
       <input
         ref={field}
         className={RAIL_SEARCH_FIELD}
@@ -28,7 +28,7 @@ export function SearchChip(props: { query: string; count: string; onChange: (que
         aria-label={t("rail.searchPlaceholder")}
         onChange={(e) => props.onChange(e.target.value)}
       />
-      {props.query && <span className="ml-1.5 text-muted">{props.count}</span>}
+      {props.query && <span className="ml-1.5 text-muted-foreground">{props.count}</span>}
     </div>
   )
 }

@@ -62,7 +62,8 @@ export function LookDots({ look, animate = false }: { look: DotLook; animate?: b
   return <Dots key={look} look={look} tone={LOOK_TONE[look]} since={animate ? Date.now() : 0} />
 }
 
-const DOT_TONE = (tone: Tone): string => (tone === "muted" ? "text-muted" : tone === "ink" ? "text-ink" : TONE[tone])
+const DOT_TONE = (tone: Tone): string =>
+  tone === "muted" ? "text-muted-foreground" : tone === "ink" ? "text-foreground" : TONE[tone]
 
 export function BusyDots() {
   return <Dots look="working" tone="info" since={Date.now()} />

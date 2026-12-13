@@ -284,7 +284,7 @@ function ModPanes({ model, open, phone }: { model: AppModel; open: readonly ModP
     panes.length === 0 ? (
       <div className={MODS_EMPTY}>
         <p>{copy.empty}</p>
-        <p className="text-muted">{copy.emptyHint}</p>
+        <p className="text-muted-foreground">{copy.emptyHint}</p>
       </div>
     ) : (
       panes.map((pane) => (
@@ -313,7 +313,7 @@ function ModPanes({ model, open, phone }: { model: AppModel; open: readonly ModP
     <div className={`${PAGE_SCROLL} ${MODS_PAGE}`} tabIndex={0} ref={root}>
       <div className={PG_TOP}>
         <h1 className={PAGE_TITLE}>{open[0]?.name ?? copy.title}</h1>
-        <span className={`keys-only touch:empty:hidden! text-muted ${pgHintClass(false)}`}>{copy.keys}</span>
+        <span className={`keys-only touch:empty:hidden! text-muted-foreground ${pgHintClass(false)}`}>{copy.keys}</span>
       </div>
       {body}
     </div>

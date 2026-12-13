@@ -67,7 +67,7 @@ export function ReviewTray({
                   {t("review.drop")}
                 </Button>
               </div>
-              <p className="m-0 line-clamp-2 whitespace-pre-wrap wrap-anywhere text-muted">{note.body}</p>
+              <p className="m-0 line-clamp-2 whitespace-pre-wrap wrap-anywhere text-muted-foreground">{note.body}</p>
             </li>
           ))}
         </ul>

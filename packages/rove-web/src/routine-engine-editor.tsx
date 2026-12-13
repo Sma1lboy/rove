@@ -76,7 +76,7 @@ export function routineEngineEditor(props: {
         return (
           <div key={row.vendor} className="flex min-w-0 items-center gap-2">
             <Swap on={i + value} className="min-w-0 flex-1 wrap-anywhere">
-              <span className="mr-2 text-meta text-muted">{label}</span>
+              <span className="mr-2 text-meta text-muted-foreground">{label}</span>
               {value}
             </Swap>
             <Button hit="tight" disabled={busy} onClick={() => change(i)}>

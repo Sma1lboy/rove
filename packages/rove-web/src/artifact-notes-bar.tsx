@@ -96,7 +96,7 @@ export function ArtifactNotesBar({ model, taskId, path }: { model: AppModel; tas
               {notes.map((note) => (
                 <li key={note.id} className="flex items-baseline gap-2 py-1">
                   <p className="m-0 min-w-0 flex-1 whitespace-pre-wrap wrap-anywhere text-ink">
-                    {note.where && <span className="text-muted">[{note.where}] </span>}
+                    {note.where && <span className="text-muted-foreground">[{note.where}] </span>}
                     {note.body}
                   </p>
                   <Button hit="tight" onClick={() => startEdit(note)}>

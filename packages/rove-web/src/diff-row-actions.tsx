@@ -60,7 +60,7 @@ export function DiffNoteLine({ note, onEdit }: { note: Note; onEdit: () => void 
     >
       <span className={OLD_GUTTER} />
       <span />
-      <span className="text-accent">
+      <span className="text-primary">
         <Mark is="dot" />
       </span>
       <span className={DIFF_NOTE_TEXT}>{note.body}</span>

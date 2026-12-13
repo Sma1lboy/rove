@@ -72,7 +72,7 @@ export function mostUrgentStatus(tasks: readonly TaskRow[]): RowStatus | undefin
 
 export interface PrMark {
   readonly glyph: string
-  readonly tone: "text-success" | "text-warning" | "text-error" | "text-merged" | "text-muted"
+  readonly tone: "text-success" | "text-warning" | "text-error" | "text-merged" | "text-muted-foreground"
   readonly state: "open" | "merged" | "closed"
   readonly checks?: "conflict" | "failing" | "passing" | "pending"
 }
@@ -80,7 +80,7 @@ export interface PrMark {
 export function prMarkOf(pr: TaskRowPr | null | undefined, chip: TaskRow["prChip"] | undefined): PrMark | null {
   if (!pr) return null
   if (pr.lifecycle === "merged") return { glyph: NERD.prMerged, tone: "text-merged", state: "merged" }
-  if (pr.lifecycle === "closed") return { glyph: NERD.prClosed, tone: "text-muted", state: "closed" }
+  if (pr.lifecycle === "closed") return { glyph: NERD.prClosed, tone: "text-muted-foreground", state: "closed" }
   if (pr.lifecycle !== "open" && pr.lifecycle !== "ready_to_merge" && pr.lifecycle !== "unknown") return null
   const checks =
     chip === "conflict"

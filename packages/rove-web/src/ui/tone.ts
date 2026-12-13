@@ -1,8 +1,8 @@
 import type { Tone as RailTone } from "../rail-glyphs.ts"
 export const TONE = {
-  accent: "text-accent",
-  muted: "text-subtle",
-  attention: "text-error",
+  accent: "text-primary",
+  muted: "text-subtle-foreground",
+  attention: "text-destructive",
   warning: "text-warning",
   info: "text-info",
   success: "text-success",
@@ -13,11 +13,11 @@ export const TONE = {
 export type Tone = keyof typeof TONE
 
 export const TONE_CLASS: Readonly<Record<RailTone, string>> = {
-  accent: "text-accent",
-  muted: "text-subtle",
-  attention: "text-error",
+  accent: "text-primary",
+  muted: "text-subtle-foreground",
+  attention: "text-destructive",
   warning: "text-warning",
   success: "text-success",
-  info: "text-accent",
-  ink: "text-ink",
+  info: "text-primary",
+  ink: "text-foreground",
 }

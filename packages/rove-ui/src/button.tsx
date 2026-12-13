@@ -2,14 +2,14 @@ import { Children, type ComponentProps, type ReactNode } from "react"
 import { cn } from "./cn"
 import { EASE_COLORS, TOOLBAR_HEIGHT, iconButton } from "./recipes"
 
-const BUTTON_FRAME = `inline-flex items-center justify-center rounded-sm border-hairline text-center font-sans text-meta not-italic normal-nums no-underline ${EASE_COLORS} active:scale-97 motion-reduce:active:scale-none disabled:cursor-default disabled:opacity-50 touch:min-h-10 focus-visible:outline-1 focus-visible:outline-offset-1 focus-visible:outline-focus`
+const BUTTON_FRAME = `inline-flex items-center justify-center rounded-sm border-hairline text-center font-sans text-meta not-italic normal-nums no-underline ${EASE_COLORS} active:scale-97 motion-reduce:active:scale-none disabled:cursor-default disabled:opacity-50 touch:min-h-10 focus-visible:outline-1 focus-visible:outline-offset-1 focus-visible:outline-ring`
 
-const SURFACE = "border-line bg-inset hover:border-line-active hover:bg-menu"
+const SURFACE = "border-border bg-secondary hover:border-border-strong hover:bg-selected"
 const TONE = {
-  primary: "border-transparent bg-accent font-semibold text-paper",
-  danger: "border-transparent bg-error font-semibold text-paper",
-  neutral: `${SURFACE} text-ink`,
-  dangerQuiet: `${SURFACE} text-error`,
+  primary: "border-transparent bg-primary font-semibold text-primary-foreground",
+  danger: "border-transparent bg-destructive font-semibold text-background",
+  neutral: `${SURFACE} text-foreground`,
+  dangerQuiet: `${SURFACE} text-destructive`,
 } as const
 const SIZE = {
   sm: "min-h-6 px-2 py-0.5",
@@ -24,20 +24,20 @@ export const buttonClass = ({ tone = "neutral", size = "md" }: { tone?: ButtonTo
   `${BUTTON_FRAME} ${TONE[tone]} ${SIZE[size]}`
 
 const VARIANT = {
-  link: "link text-accent hover:underline",
-  linkDanger: "link text-error hover:underline",
+  link: "link text-primary hover:underline",
+  linkDanger: "link text-destructive hover:underline",
   floating:
-    "whitespace-nowrap rounded-sm border-hairline border-line-active bg-float px-2 py-0.5 font-mono text-meta text-ink shadow-popover",
+    "whitespace-nowrap rounded-sm border-hairline border-border-strong bg-popover px-2 py-0.5 font-mono text-meta text-foreground shadow-popover",
   row: "",
-  pill: "transition-colors duration-120 motion-reduce:transition-none inline-flex flex-none items-center gap-1.5 whitespace-nowrap font-mono text-meta text-muted hover:text-ink aria-[current=true]:text-accent",
+  pill: "transition-colors duration-120 motion-reduce:transition-none inline-flex flex-none items-center gap-1.5 whitespace-nowrap font-mono text-meta text-muted-foreground hover:text-foreground aria-[current=true]:text-primary",
   mention:
-    "transition-colors duration-120 motion-reduce:transition-none inline-flex max-w-full items-center gap-1.5 rounded-xs bg-inset px-1.5 align-bottom text-ink hover:bg-hover hover:text-accent",
+    "transition-colors duration-120 motion-reduce:transition-none inline-flex max-w-full items-center gap-1.5 rounded-xs bg-secondary px-1.5 align-bottom text-foreground hover:bg-accent hover:text-primary",
   icon: iconButton({ small: true }),
   iconOn: iconButton({ small: true, on: true }),
   pillDrop:
-    "transition-colors duration-120 motion-reduce:transition-none grid size-5 place-items-center rounded-full bg-hover text-muted hover:text-ink",
-  pillSend: "grid size-5 place-items-center rounded-full bg-ink text-paper",
-  card: "flex min-w-0 flex-col gap-1.5 rounded-sm border-hairline p-1.5 text-left focus-visible:outline-1 focus-visible:outline-offset-1 focus-visible:outline-focus",
+    "transition-colors duration-120 motion-reduce:transition-none grid size-5 place-items-center rounded-full bg-accent text-muted-foreground hover:text-foreground",
+  pillSend: "grid size-5 place-items-center rounded-full bg-foreground text-background",
+  card: "flex min-w-0 flex-col gap-1.5 rounded-sm border-hairline p-1.5 text-left focus-visible:outline-1 focus-visible:outline-offset-1 focus-visible:outline-ring",
 } as const
 
 const HIT = {

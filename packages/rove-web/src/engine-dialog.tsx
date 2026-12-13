@@ -163,9 +163,11 @@ export function ChangeEngineDialog(props: {
                   className={rowClass({ selected: e.id === pick })}
                   onClick={() => choose(e.id)}
                 >
-                  <span className={`${GLYPH} text-accent`}>{e.id === pick && <Mark is="dot" />}</span>
+                  <span className={`${GLYPH} text-primary`}>{e.id === pick && <Mark is="dot" />}</span>
                   <span className={ROW_TITLE}>{e.name}</span>
-                  {e.id === current.engine && <span className="text-muted">{tc("tasks", "changeEngine.current")}</span>}
+                  {e.id === current.engine && (
+                    <span className="text-muted-foreground">{tc("tasks", "changeEngine.current")}</span>
+                  )}
                 </button>
               </li>
             ))}

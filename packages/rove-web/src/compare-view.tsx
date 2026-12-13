@@ -125,8 +125,8 @@ function Attempt(props: {
       <div className={CMP_HEAD}>
         <AttemptMark model={model} row={row} icon={props.icon} />
         <span className={CMP_ENGINE}>{row.engine?.name ?? row.label}</span>
-        <span className="flex-none text-meta text-muted">{t(`compare.status.${look}`)}</span>
-        {kept && <span className="ml-auto flex-none font-mono text-meta text-accent">{t("compare.kept")}</span>}
+        <span className="flex-none text-meta text-muted-foreground">{t(`compare.status.${look}`)}</span>
+        {kept && <span className="ml-auto flex-none font-mono text-meta text-primary">{t("compare.kept")}</span>}
       </div>
       <span className={CMP_BRANCH} title={row.branch}>
         {row.branch}
@@ -141,7 +141,7 @@ function Attempt(props: {
         />
       ) : (
         <p
-          className={`${reply ? CMP_REPLY : "m-0 text-muted"} ${staleClass(replyStale)}`}
+          className={`${reply ? CMP_REPLY : "m-0 text-muted-foreground"} ${staleClass(replyStale)}`}
           aria-busy={replyStale || undefined}
         >
           {reply || t("compare.noReply")}
@@ -205,7 +205,7 @@ export function CompareView({ model }: { model: AppModel }) {
       <div className={PG_TOP}>
         <h1 className={PAGE_TITLE}>{t("compare.title")}</h1>
         {round.length > 0 && (
-          <span className="flex-none font-mono text-meta text-muted">
+          <span className="flex-none font-mono text-meta text-muted-foreground">
             {t("compare.attempts", { count: round.length })}
           </span>
         )}
@@ -216,7 +216,7 @@ export function CompareView({ model }: { model: AppModel }) {
         </p>
       )}
       {round.length === 0 ? (
-        <p className="text-muted">{t("compare.empty")}</p>
+        <p className="text-muted-foreground">{t("compare.empty")}</p>
       ) : (
         <div className={CMP_GRID}>
           {round.map((row) => (
