@@ -10,6 +10,7 @@ import {
   type HeadlessMode,
   type HeadlessModel,
   type HeadlessRunner,
+  askSteps,
   toolLabel,
 } from "../headless/live.ts"
 import { findClaudeBinary } from "./binary.ts"
@@ -64,6 +65,7 @@ export function parseClaudeHeadlessArgs(argv: readonly string[]): ClaudeHeadless
 }
 
 interface Question {
+  readonly header?: string
   readonly question: string
   readonly options: readonly { readonly label: string; readonly description?: string }[]
 }
@@ -173,22 +175,28 @@ export const runClaudeHeadless: HeadlessRunner = async (argv, host) => {
   const canUseTool: CanUseTool = async (name, input, o) => {
     const id = o.toolUseID
     if (name === "AskUserQuestion" && Array.isArray(input.questions)) {
+      const questions = input.questions as Question[]
       const answers: Record<string, string> = {}
-      for (const [i, q] of (input.questions as Question[]).entries()) {
-        const key = await host.ask({
-          id: `${id}:${i}`,
+      const keys = await askSteps(
+        host,
+        id,
+        questions.map((q) => ({
+          label: q.header,
           title: q.question,
-          body: [],
           options: q.options.map((option, n) => ({
             key: String(n),
             label: option.label,
             ...(option.description ? { detail: option.description } : {}),
           })),
-        })
+        })),
+        (key) => !/^\d+$/.test(key),
+      )
+      for (const [i, q] of questions.entries()) {
+        const key = keys[i]
         const picked = q.options[Number(key)]
-        if (!picked)
+        if (key !== undefined && !picked)
           return { behavior: "deny", message: key === ASK_REPLIED ? ASK_DEFERRED : "The user dismissed the question." }
-        answers[q.question] = picked.label
+        if (picked) answers[q.question] = picked.label
       }
       return { behavior: "allow", updatedInput: { ...input, answers } }
     }

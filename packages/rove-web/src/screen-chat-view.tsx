@@ -4,6 +4,7 @@ import { t } from "./i18n/index.ts"
 import { type LiveInline, splitWords, useTyped } from "./screen-chat.ts"
 import { Button } from "./ui/button.tsx"
 import { Mark } from "./ui/glyph.tsx"
+import { Tabs } from "./ui/tabs.tsx"
 import { ChatFoldRow, ChatRow } from "./ui/transcript-row.tsx"
 import * as s from "./ui/transcript.ts"
 
@@ -169,6 +170,15 @@ function Block({ block, detail }: { block: ScreenBlock; detail?: ReactNode }) {
 function Menu({ menu, onAnswer, skip }: { menu: ScreenMenu; onAnswer: (keys: string) => void; skip?: string }) {
   return (
     <section className={s.LIVE_MENU} data-tp-part="live-menu">
+      {menu.tabs && (
+        <Tabs
+          boxed
+          className={s.LIVE_MENU_TABS}
+          tabs={menu.tabs.map((tab, i) => ({ id: String(i), label: tab.done ? `✓ ${tab.label}` : tab.label }))}
+          value={String(menu.tabs.findIndex((tab) => tab.current))}
+          onChange={(id) => onAnswer(menu.tabs?.[Number(id)]?.keys ?? "")}
+        />
+      )}
       <div className={s.LIVE_MENU_HEAD}>
         {menu.title && <p className={s.LIVE_MENU_TITLE}>{menu.title}</p>}
         {skip !== undefined && (
