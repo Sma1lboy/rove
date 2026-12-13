@@ -238,7 +238,7 @@ describe("ClaudeTurnDetector on a real transcript file", () => {
 
   test("a truncated or replaced transcript is scanned again from the start", async () => {
     const f = await fixture()
-    await f.writeFile(f.file, done("2026-05-29T01:00:09.000Z") + done("2026-05-29T01:00:08.000Z"))
+    await f.writeFile(f.file, done("2026-05-29T01:00:08.000Z") + done("2026-05-29T01:00:09.000Z"))
     expect((await f.scan())?.marker?.timestampMs).toBe(Date.parse("2026-05-29T01:00:09.000Z"))
     await f.truncate(f.file, 0)
     await f.appendFile(f.file, done("2026-05-29T01:00:02.000Z"))

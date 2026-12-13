@@ -1,11 +1,11 @@
-import { constants } from "node:fs"
-import { open, stat } from "node:fs/promises"
+import { stat } from "node:fs/promises"
 import { isObject } from "@sma1lboy/rove-core/lib/is-object.ts"
 import type { VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
 import * as claudeHistory from "./claude-code-local/history"
 import * as codexHistory from "./codex-local/history"
-import { MAX_ENGINE_FILE_BYTES, isJsonlLineWithinBound } from "./file-bounds"
+import { isJsonlLineWithinBound } from "./file-bounds"
 import { engineEntry } from "./registry.ts"
+import { followJsonl, startOfNthLast } from "./transcript-tail.ts"
 
 export type ChatTabTurnState =
   | "idle"
@@ -66,90 +66,31 @@ export interface CodexTurnDetectorDeps extends TranscriptFileDeps {
 
 const statFile: NonNullable<TranscriptFileDeps["statFile"]> = (path) => stat(path).catch(() => null)
 
-interface FileState {
-  readonly dev: number
-  readonly ino: number
-  readonly size: number
-  readonly mtimeMs: number
-  readonly ctimeMs: number
-  readonly scan: MarkerScan
-  readonly pending: Buffer
-  readonly result: TranscriptScan
-}
-
-const SCAN_CHUNK_BYTES = 1024 * 1024
-
-async function scanAppended(
-  path: string,
-  info: { size: number; dev: number; ino: number; mtimeMs: number; ctimeMs: number },
-  prev: FileState | undefined,
-  kind: CompletionKind,
-): Promise<FileState | null> {
-  if (info.size > MAX_ENGINE_FILE_BYTES) return null
-  const file = await open(path, constants.O_RDONLY | constants.O_NONBLOCK)
-  try {
-    if (!(await file.stat()).isFile()) return null
-    const scan = prev ? { ...prev.scan } : newMarkerScan()
-    let pending = prev?.pending ?? Buffer.alloc(0)
-    let pos = prev?.size ?? 0
-    while (pos < info.size) {
-      const chunk = Buffer.allocUnsafe(Math.min(SCAN_CHUNK_BYTES, info.size - pos))
-      const { bytesRead } = await file.read(chunk, 0, chunk.length, pos)
-      if (bytesRead === 0) break
-      pos += bytesRead
-      let from = 0
-      for (let nl = chunk.indexOf(10, 0); nl !== -1 && nl < bytesRead; nl = chunk.indexOf(10, from)) {
-        const line = pending.length ? Buffer.concat([pending, chunk.subarray(from, nl)]) : chunk.subarray(from, nl)
-        pending = Buffer.alloc(0)
-        scanBufferLine(scan, kind, line)
-        from = nl + 1
-      }
-      if (from < bytesRead) pending = Buffer.concat([pending, chunk.subarray(from, bytesRead)])
-    }
-    const result = { marker: markerOf(scan, kind, path, info.mtimeMs), mtimeMs: info.mtimeMs }
-    return { ...info, size: pos, scan, pending, result }
-  } finally {
-    await file.close()
-  }
-}
-
-function incrementalReader(deps: TranscriptFileDeps, kind: CompletionKind) {
-  const cache = new Map<string, FileState>()
-  const statOf = deps.statFile ?? statFile
+function incrementalReader(kind: CompletionKind) {
+  const follow = followJsonl<MarkerScan>(
+    {
+      start: (path) => startOfNthLast(path, 1, kind.isCompletion, kind.needles),
+      initial: newMarkerScan,
+      step: (scan, line, offset) => {
+        if (kind.needles.some((n) => line.includes(n))) scanRecordLine(scan, kind, line.toString("utf8"), offset + 1)
+      },
+    },
+    8,
+  )
   return async (path: string): Promise<TranscriptScan | null> => {
-    const info = await statOf(path)
-    if (!info) return null
-    const hit = cache.get(path)
-    const sameFile = hit !== undefined && hit.dev === info.dev && hit.ino === info.ino
-    if (
-      sameFile &&
-      info.mtimeMs > 0 &&
-      hit.size === info.size &&
-      hit.mtimeMs === info.mtimeMs &&
-      hit.ctimeMs === info.ctimeMs
-    )
-      return hit.result
-    let next: FileState | null
     try {
-      next = await scanAppended(path, info, sameFile && info.size > hit.size ? hit : undefined, kind)
+      const followed = await follow(path)
+      return followed && { marker: markerOf(followed.state, kind, path, followed.mtimeMs), mtimeMs: followed.mtimeMs }
     } catch {
-      next = null
+      return null
     }
-    cache.delete(path)
-    if (!next) return null
-    cache.set(path, next)
-    if (cache.size > 8) {
-      const oldest = cache.keys().next().value
-      if (oldest !== undefined) cache.delete(oldest)
-    }
-    return next.result
   }
 }
 
 function completionReader(deps: TranscriptFileDeps, kind: CompletionKind) {
   const readFile = deps.readFile
   if (!readFile) {
-    const read = incrementalReader(deps, kind)
+    const read = incrementalReader(kind)
     return (path: string, _knownMtime?: number) => read(path)
   }
   const cache = new Map<string, { key: string; scan: TranscriptScan }>()
@@ -291,31 +232,20 @@ const CODEX_COMPLETION: CompletionKind = {
 }
 
 interface MarkerScan {
-  lines: number
   timed: { ts: number; line: number } | null
   untimedLine: number
 }
 
 function newMarkerScan(): MarkerScan {
-  return { lines: 0, timed: null, untimedLine: 0 }
+  return { timed: null, untimedLine: 0 }
 }
 
-function scanRecordLine(scan: MarkerScan, kind: CompletionKind, line: string): void {
+function scanRecordLine(scan: MarkerScan, kind: CompletionKind, line: string, at: number): void {
   const record = parseJsonLine(line)
   if (!record || !kind.isCompletion(record)) return
   const ts = typeof record.timestamp === "string" ? Date.parse(record.timestamp) : Number.NaN
-  if (!Number.isFinite(ts)) scan.untimedLine = scan.lines
-  else if (!scan.timed || ts >= scan.timed.ts) scan.timed = { ts, line: scan.lines }
-}
-
-function scanStringLine(scan: MarkerScan, kind: CompletionKind, line: string): void {
-  scan.lines++
-  if (kind.needles.some((n) => line.includes(n))) scanRecordLine(scan, kind, line)
-}
-
-function scanBufferLine(scan: MarkerScan, kind: CompletionKind, line: Buffer): void {
-  scan.lines++
-  if (kind.needles.some((n) => line.includes(n))) scanRecordLine(scan, kind, line.toString("utf8"))
+  if (!Number.isFinite(ts)) scan.untimedLine = at
+  else if (!scan.timed || ts >= scan.timed.ts) scan.timed = { ts, line: at }
 }
 
 function markerOf(
@@ -337,7 +267,11 @@ function markerOf(
 
 function latestMarkerFromJsonl(kind: CompletionKind, raw: string, sourceId: string, fallbackTs: number) {
   const scan = newMarkerScan()
-  for (const line of raw.split("\n")) scanStringLine(scan, kind, line)
+  let at = 0
+  for (const line of raw.split("\n")) {
+    if (kind.needles.some((n) => line.includes(n))) scanRecordLine(scan, kind, line, at + 1)
+    at += Buffer.byteLength(line) + 1
+  }
   return markerOf(scan, kind, sourceId, fallbackTs)
 }
 

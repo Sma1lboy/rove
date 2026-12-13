@@ -1,7 +1,7 @@
 import { appendFile, mkdtemp, truncate, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import path from "node:path"
-import { STOP, scanJsonlFromEnd } from "@sma1lboy/rove-core/engine/transcript-tail.ts"
+import { STOP, followJsonl, scanJsonlFromEnd, startOfNthLast } from "@sma1lboy/rove-core/engine/transcript-tail.ts"
 import { expect, it } from "vitest"
 
 const tmp = async (name: string) => path.join(await mkdtemp(path.join(tmpdir(), "rove-tail-")), name)
@@ -52,4 +52,46 @@ it("stops at STOP without reaching older lines", async () => {
   await writeFile(file, `${JSON.stringify({ n: 1 })}\n${JSON.stringify({ boundary: true })}\n`)
   const scan = await scanJsonlFromEnd(file, (r) => (r.boundary ? STOP : pickN(r)))
   expect(scan.value).toBeUndefined()
+})
+
+it("follows a file from the start of its last record, through a half-written line and a split UTF-8 character", async () => {
+  const file = await tmp("follow.jsonl")
+  await writeFile(file, `${JSON.stringify({ n: 1 })}\n`)
+  await truncate(file, 300 * 1024 * 1024)
+  const tailAt = 300 * 1024 * 1024 + 1
+  await appendFile(file, `\n${JSON.stringify({ n: 2 })}\n${JSON.stringify({ other: true })}\n`)
+  const seen: [string, number][] = []
+  const follow = followJsonl<[string, number][]>({
+    start: (p) => startOfNthLast(p, 1, (r) => typeof r.n === "number"),
+    initial: () => seen,
+    step: (state, line, offset) => void state.push([line.toString("utf8"), offset]),
+  })
+  const cold = await follow(file)
+  expect(seen).toEqual([
+    ['{"n":2}', tailAt],
+    ['{"other":true}', tailAt + 8],
+  ])
+  expect(cold?.bytesRead).toBeLessThan(128 * 1024)
+  const wide = JSON.stringify({ text: `${"a".repeat(1024 * 1024 - 3)}你好` })
+  const cut = Buffer.from(wide).indexOf(Buffer.from("你")) + 1
+  await appendFile(file, Buffer.from(wide).subarray(0, cut))
+  expect((await follow(file))?.bytesRead).toBe(cut)
+  expect(seen).toHaveLength(2)
+  await appendFile(file, Buffer.concat([Buffer.from(wide).subarray(cut), Buffer.from("\n")]))
+  await follow(file)
+  expect(seen.at(-1)).toEqual([wide, tailAt + 8 + 15])
+  expect(await follow(file)).toMatchObject({ bytesRead: 0 })
+})
+
+it("rereads a file rewritten in place at the same size", async () => {
+  const file = await tmp("rewrite.jsonl")
+  await writeFile(file, `${JSON.stringify({ n: 1 })}\n`)
+  const follow = followJsonl<number[]>({
+    start: async () => 0,
+    initial: () => [],
+    step: (state, line) => void state.push(JSON.parse(line.toString("utf8")).n),
+  })
+  expect((await follow(file))?.state).toEqual([1])
+  await writeFile(file, `${JSON.stringify({ n: 7 })}\n`)
+  expect((await follow(file))?.state).toEqual([7])
 })

@@ -1,4 +1,7 @@
-import { parseClaudeTurns } from "@sma1lboy/rove-core/engine/claude-code-local/turns.ts"
+import { appendFile, mkdtemp, truncate, writeFile } from "node:fs/promises"
+import { tmpdir } from "node:os"
+import path from "node:path"
+import { parseClaudeTurns, readClaudeTurns } from "@sma1lboy/rove-core/engine/claude-code-local/turns.ts"
 import { describe, expect, test } from "vitest"
 
 const SID = "sess-1"
@@ -154,4 +157,28 @@ describe("parseClaudeTurns", () => {
       endedAt: Date.parse("2026-08-15T10:00:02.000Z"),
     })
   })
+})
+
+test("reads the last turns of a transcript far past 100 MB and keeps a turn whole as it grows", async () => {
+  const dir = await mkdtemp(path.join(tmpdir(), "rove-claude-turns-"))
+  const file = path.join(dir, "big.jsonl")
+  await writeFile(file, `${user("2026-08-15T09:00:00.000Z")}\n${assistant("2026-08-15T09:00:01.000Z", "msg_old")}\n`)
+  await truncate(file, 300 * 1024 * 1024)
+  const usage = { input_tokens: 10, output_tokens: 1 }
+  await appendFile(
+    file,
+    `\n${[
+      user("2026-08-15T10:00:00.000Z"),
+      assistant("2026-08-15T10:00:01.000Z", "msg_b", { usage }),
+      user("2026-08-15T10:01:00.000Z"),
+      assistant("2026-08-15T10:01:01.000Z", "msg_c1", { usage }),
+    ].join("\n")}\n`,
+  )
+  expect((await readClaudeTurns(file)).map((t) => t.id)).toEqual(["msg_b", "msg_c1"])
+  await appendFile(file, `${assistant("2026-08-15T10:01:05.000Z", "msg_c2", { usage })}\n`)
+  const turns = await readClaudeTurns(file)
+  expect(turns.map((t) => [t.id, t.usage?.input_tokens])).toEqual([
+    ["msg_b", 10],
+    ["msg_c2", 20],
+  ])
 })

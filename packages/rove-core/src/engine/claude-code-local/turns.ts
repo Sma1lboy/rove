@@ -1,6 +1,7 @@
 import { isObject } from "@sma1lboy/rove-core/lib/is-object.ts"
 import type { AgentTurn } from "../agent-turn.ts"
-import { isJsonlLineWithinBound, readTextFileBounded } from "../file-bounds.ts"
+import { isJsonlLineWithinBound } from "../file-bounds.ts"
+import { followJsonl, startOfNthLast } from "../transcript-tail.ts"
 import { isSyntheticClaudeRecord, trackClaudeSideRequest } from "./synthetic.ts"
 
 function opensTurn(content: unknown): boolean {
@@ -63,61 +64,85 @@ function finish(draft: Draft): AgentTurn | null {
   }
 }
 
-export function parseClaudeTurns(raw: string, fallbackSessionId = ""): AgentTurn[] {
-  const out: AgentTurn[] = []
-  let draft: Draft | null = null
-  let side: ReadonlySet<string> = new Set()
-
-  for (const line of raw.split("\n")) {
-    const trimmed = line.trim()
-    if (!trimmed || !isJsonlLineWithinBound(trimmed)) continue
-    let record: unknown
-    try {
-      record = JSON.parse(trimmed)
-    } catch {
-      continue
-    }
-    if (!isObject(record) || isSyntheticClaudeRecord(record)) continue
-    const before = side
-    side = trackClaudeSideRequest(record, side)
-    if (side !== before) continue
-
-    const inner = isObject(record.message) ? record.message : record
-    const at = typeof record.timestamp === "string" ? Date.parse(record.timestamp) : Number.NaN
-    if (!Number.isFinite(at)) continue
-    const sessionId = typeof record.sessionId === "string" ? record.sessionId : fallbackSessionId
-
-    if (inner.role === "user") {
-      if (!opensTurn(inner.content)) continue
-      if (draft) {
-        const done = finish(draft)
-        if (done) out.push(done)
-      }
-      draft = { id: "", sessionId, startedAt: at, endedAt: at, usageByMessage: new Map() }
-      continue
-    }
-    if (inner.role !== "assistant" || !draft) continue
-    if (record.isApiErrorMessage === true || inner.model === "<synthetic>") continue
-
-    draft.endedAt = at
-    if (typeof inner.model === "string") draft.model = inner.model
-    const messageId = typeof inner.id === "string" ? inner.id : ""
-    if (messageId) draft.id = messageId
-    const usage = readUsage(inner.usage)
-    if (usage && messageId) draft.usageByMessage.set(messageId, usage)
-  }
-
-  if (draft) {
-    const done = finish(draft)
-    if (done) out.push(done)
-  }
-  return out
+interface TurnState {
+  readonly fallbackSessionId: string
+  readonly out: AgentTurn[]
+  draft: Draft | null
+  side: ReadonlySet<string>
 }
+
+const KEEP_TURNS = 64
+
+function newTurnState(fallbackSessionId = ""): TurnState {
+  return { fallbackSessionId, out: [], draft: null, side: new Set() }
+}
+
+function stepTurns(state: TurnState, line: string): void {
+  const trimmed = line.trim()
+  if (!trimmed || !isJsonlLineWithinBound(trimmed)) return
+  let record: unknown
+  try {
+    record = JSON.parse(trimmed)
+  } catch {
+    return
+  }
+  if (!isObject(record) || isSyntheticClaudeRecord(record)) return
+  const before = state.side
+  state.side = trackClaudeSideRequest(record, state.side)
+  if (state.side !== before) return
+
+  const inner = isObject(record.message) ? record.message : record
+  const at = typeof record.timestamp === "string" ? Date.parse(record.timestamp) : Number.NaN
+  if (!Number.isFinite(at)) return
+  const sessionId = typeof record.sessionId === "string" ? record.sessionId : state.fallbackSessionId
+
+  if (inner.role === "user") {
+    if (!opensTurn(inner.content)) return
+    const done = state.draft && finish(state.draft)
+    if (done) state.out.push(done)
+    if (state.out.length > KEEP_TURNS) state.out.splice(0, state.out.length - KEEP_TURNS)
+    state.draft = { id: "", sessionId, startedAt: at, endedAt: at, usageByMessage: new Map() }
+    return
+  }
+  const draft = state.draft
+  if (inner.role !== "assistant" || !draft) return
+  if (record.isApiErrorMessage === true || inner.model === "<synthetic>") return
+
+  draft.endedAt = at
+  if (typeof inner.model === "string") draft.model = inner.model
+  const messageId = typeof inner.id === "string" ? inner.id : ""
+  if (messageId) draft.id = messageId
+  const usage = readUsage(inner.usage)
+  if (usage && messageId) draft.usageByMessage.set(messageId, usage)
+}
+
+function turnsOf(state: TurnState): AgentTurn[] {
+  const open = state.draft && finish(state.draft)
+  return open ? [...state.out, open] : [...state.out]
+}
+
+export function parseClaudeTurns(raw: string, fallbackSessionId = ""): AgentTurn[] {
+  const state = newTurnState(fallbackSessionId)
+  for (const line of raw.split("\n")) stepTurns(state, line)
+  return turnsOf(state)
+}
+
+const opensTurnRecord = (record: Record<string, unknown>) =>
+  !isSyntheticClaudeRecord(record) &&
+  isObject(record.message) &&
+  record.message.role === "user" &&
+  opensTurn(record.message.content)
+
+const followTurns = followJsonl<TurnState>({
+  start: (path) => startOfNthLast(path, 2, opensTurnRecord, ['"user"']),
+  initial: () => newTurnState(),
+  step: (state, line) => stepTurns(state, line.toString("utf8")),
+})
 
 export async function readClaudeTurns(transcriptPath: string): Promise<readonly AgentTurn[]> {
   try {
-    const raw = await readTextFileBounded(transcriptPath)
-    return parseClaudeTurns(raw)
+    const followed = await followTurns(transcriptPath)
+    return followed ? turnsOf(followed.state) : []
   } catch {
     return []
   }

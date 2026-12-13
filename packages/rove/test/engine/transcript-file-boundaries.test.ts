@@ -1,4 +1,4 @@
-import { mkdtemp, open, rename, stat, utimes, writeFile } from "node:fs/promises"
+import { appendFile, mkdtemp, open, rename, stat, utimes, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import path from "node:path"
 import {
@@ -56,13 +56,14 @@ describe.each([
     expect(await detector.latestActivityInFile(f.file)).toBeNull()
   })
 
-  it("does not load a transcript above the file byte bound", async () => {
+  it("finds the latest completion in a transcript past 100 MB", async () => {
     const f = await fixture(record(at))
     const file = await open(f.file, "r+")
     await file.truncate(100 * 1024 * 1024 + 1)
     await file.close()
+    await appendFile(f.file, `\n${record("2026-01-01T00:00:09Z")}`)
     const scan = await make().latestActivityInFile(f.file)
-    expect(scan).toBeNull()
+    expect(scan?.marker?.timestampMs).toBe(Date.parse("2026-01-01T00:00:09Z"))
   })
 })
 
