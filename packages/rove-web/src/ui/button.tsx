@@ -31,6 +31,8 @@ const VARIANT = {
     "whitespace-nowrap rounded-sm border-hairline border-line-active bg-float px-2 py-0.5 font-mono text-meta text-ink shadow-popover",
   row: "",
   pill: "transition-colors duration-120 motion-reduce:transition-none inline-flex flex-none items-center gap-1.5 whitespace-nowrap font-mono text-meta text-muted hover:text-ink aria-[current=true]:text-accent",
+  mention:
+    "transition-colors duration-120 motion-reduce:transition-none inline-flex max-w-full items-center gap-1.5 rounded-xs bg-inset px-1.5 align-bottom text-ink hover:bg-hover hover:text-accent",
   icon: iconButton({ small: true }),
   iconOn: iconButton({ small: true, on: true }),
   pillDrop:

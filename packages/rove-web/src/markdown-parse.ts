@@ -19,7 +19,8 @@ export type Block =
   | { readonly t: "table"; readonly rows: readonly (readonly (readonly Inline[])[])[] }
   | { readonly t: "hr" }
 
-const LINK = /^\[([^\]\n]+)\]\((https?:\/\/[^\s)]+)\)/
+const LINK = /^\[([^\]\n]+)\]\((https?:\/\/[^\s)]+|rove:\/\/session\/[\w-]+)\)/
+export const SESSION_HREF = /^rove:\/\/session\/([\w-]+)$/
 const BARE_URL = /^https?:\/\/[^\s<>)\]]+/
 const WORD = /[\p{L}\p{N}]/u
 
