@@ -1,3 +1,7 @@
+import { FIELD_EDGE, FIELD_FRAME } from "@sma1lboy/rove-ui/recipes.ts"
+
+export { FIELD_EDGE, FIELD_FRAME }
+
 export const PLACEHOLDER_LINE = "mx-2.5 my-3 font-mono text-meta text-subtle-foreground"
 
 export const HINT = "font-sans text-meta text-subtle-foreground"
@@ -20,10 +24,7 @@ export const KICKER = "m-0 font-sans text-meta font-medium normal-nums"
 
 export const LINK = "link text-primary hover:underline touch-hit"
 
-export const FIELD_EDGE =
-  "border-hairline border-border/60 hover:not-focus-within:border-border focus-within:border-border-strong"
 export const COMPOSER_FRAME = `rounded-md ${FIELD_EDGE} bg-card/65`
-export const FIELD_FRAME = `rounded-sm ${FIELD_EDGE} bg-transparent text-foreground placeholder:text-subtle-foreground focus-visible:outline-none`
 export const INPUT_FRAME = `${FIELD_FRAME} font-mono text-meta font-normal normal-nums`
 export const INPUT = `${INPUT_FRAME} w-full px-2.5 py-2`
 

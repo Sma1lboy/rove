@@ -1,6 +1,7 @@
+import { SEARCH_FIELD } from "@sma1lboy/rove-ui/toolbar-search.tsx"
 import { OVERLAY_BASE } from "./overlay.ts"
 import { FIELD_FRAME } from "./text.ts"
-import { FORM_HEIGHT, TOOLBAR_HEIGHT } from "./toolbar.ts"
+import { FORM_HEIGHT } from "./toolbar.ts"
 
 export const SETTINGS_OVERLAY = `${OVERLAY_BASE} w-narrow:pt-0`
 export const SETTINGS_DIALOG =
@@ -25,12 +26,12 @@ export const SETTINGS_RAIL_BACK_MARK = "size-4 flex-none text-muted-foreground"
 export const SETTINGS_PAGE_PANE = "flex min-h-0 flex-1 flex-col overflow-hidden rounded-md bg-background"
 export const SETTINGS_NAV_TITLE = "m-0 px-2 pb-0.5 font-sans text-title font-semibold normal-nums text-foreground"
 export const SETTINGS_NAV_TOP = "flex flex-col gap-2.5"
-export const SETTINGS_SEARCH_WRAP = "relative flex items-center"
-export const SETTINGS_SEARCH_ICON =
-  "pointer-events-none absolute left-2.5 block size-3.5 text-subtle-foreground w-narrow:left-3 w-narrow:size-4"
-const SEARCH_FIELD = `${FIELD_FRAME} w-full py-1.25 pl-7.5 font-sans w-narrow:rounded-[10px] w-narrow:bg-card/65 w-narrow:py-2 w-narrow:pl-9`
+export {
+  SEARCH_ICON as SETTINGS_SEARCH_ICON,
+  SEARCH_WRAP as SETTINGS_SEARCH_WRAP,
+  TOOLBAR_SEARCH_INPUT,
+} from "@sma1lboy/rove-ui/toolbar-search.tsx"
 export const SETTINGS_SEARCH_INPUT = `${SEARCH_FIELD} ${FORM_HEIGHT} pr-7 text-body w-narrow:pr-9`
-export const TOOLBAR_SEARCH_INPUT = `${SEARCH_FIELD} ${TOOLBAR_HEIGHT} pr-2.5 text-meta narrow:text-body`
 export const SETTINGS_SEARCH_CLEAR =
   "absolute right-1 grid size-5.5 place-items-center rounded-xs text-body leading-none text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:outline-1 focus-visible:outline-ring w-narrow:right-1.5 w-narrow:size-7"
 export const SETTINGS_RESULTS =
