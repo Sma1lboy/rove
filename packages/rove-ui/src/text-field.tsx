@@ -33,7 +33,6 @@ export function TextField(props: {
   inputRef?: Ref<HTMLInputElement>
 }) {
   const frame = useRef<HTMLDivElement>(null)
-  const wasOpen = useRef(false)
   return (
     <div
       ref={frame}
@@ -59,15 +58,8 @@ export function TextField(props: {
           aria-label={props.label}
           aria-haspopup="menu"
           className={`${SIDE} pr-2.5 pl-1 data-menu-open:text-foreground touch:pl-3`}
-          onMouseDown={(e) => {
-            e.preventDefault()
-            wasOpen.current = e.currentTarget.hasAttribute("data-menu-open")
-          }}
-          onClick={(e) => {
-            if (!wasOpen.current && frame.current)
-              props.onOpen?.(frame.current.getBoundingClientRect(), e.currentTarget)
-            wasOpen.current = false
-          }}
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={(e) => frame.current && props.onOpen?.(frame.current.getBoundingClientRect(), e.currentTarget)}
         >
           <Chevron />
         </button>

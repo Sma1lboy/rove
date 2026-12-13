@@ -1,4 +1,4 @@
-import { useRef, useState } from "react"
+import { useState } from "react"
 import { Chevron } from "./chevron"
 import { Menu } from "./menu"
 import type { MenuState } from "./menu-items"
@@ -22,7 +22,6 @@ export function Select<T extends string | number>({
   openMenu?: (state: MenuState) => void
   narrow?: () => boolean
 }) {
-  const wasOpen = useRef(false)
   const [sheet, setSheet] = useState(false)
   const [own, setOwn] = useState<MenuState | null>(null)
   const show = openMenu ?? setOwn
@@ -58,13 +57,7 @@ export function Select<T extends string | number>({
         aria-label={`${label}: ${picks.find((pick) => pick.value === value)?.label ?? value}`}
         aria-haspopup="menu"
         className={`${FORM_HEIGHT} relative inline-flex max-w-full min-w-0 items-center rounded-sm border-hairline border-border bg-secondary py-1.5 pr-7 pl-2.5 text-left font-sans text-meta text-foreground transition-colors duration-120 motion-reduce:transition-none hover:border-border-strong focus-visible:border-border-strong focus-visible:outline-none data-menu-open:border-border-strong w-narrow:border-0 w-narrow:bg-transparent w-narrow:pr-5 w-narrow:pl-0 w-narrow:text-body w-narrow:text-muted-foreground`}
-        onMouseDown={(e) => {
-          wasOpen.current = e.currentTarget.hasAttribute("data-menu-open")
-        }}
-        onClick={(e) => {
-          if (!wasOpen.current) open(e.currentTarget)
-          wasOpen.current = false
-        }}
+        onClick={(e) => open(e.currentTarget)}
         onKeyDown={(e) => {
           if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return
           e.preventDefault()
