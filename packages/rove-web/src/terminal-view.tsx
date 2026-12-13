@@ -38,6 +38,7 @@ export interface TerminalViewProps {
   readonly focused?: boolean
   readonly onActivate?: () => void
   readonly onExit?: () => void
+  readonly engineProtocol?: string
   readonly composer?: boolean
   readonly shown?: boolean
 }
@@ -135,6 +136,7 @@ function WebTerminal(props: TerminalViewProps) {
           tabId,
           leafId,
           engine: termEngine,
+          engineProtocol: props.engineProtocol,
           cancelled: () => cancelled,
           shown: () => latest.current.shown !== false,
           focusOnMount: latest.current.focused !== false && !quietNow.current,
@@ -173,7 +175,7 @@ function WebTerminal(props: TerminalViewProps) {
       setHandle(null)
       leased?.release()
     }
-  }, [client, taskId, tabId, leafId, termEngine])
+  }, [client, taskId, tabId, leafId, termEngine, props.engineProtocol])
 
   const [selected, setSelected] = useState(false)
   useEffect(() => {

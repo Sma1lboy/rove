@@ -161,6 +161,7 @@ export function SplitPane({
               model={model}
               engineExit={box.id === "leaf-1" ? engineExit : null}
               usageLimit={box.id === "leaf-1" ? usageLimit : null}
+              engineProtocol={box.id === "leaf-1" ? (tab.engineProtocol ?? undefined) : undefined}
               composer={tab.kind === "engine" && box.id === "leaf-1"}
               shown={shown}
               taskId={taskId}

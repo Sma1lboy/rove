@@ -9,6 +9,7 @@ import { markScrolling } from "./scroll-reveal.ts"
 import { type TermHandle, streamKey } from "./term-contract.ts"
 import { attachDictationGuard } from "./term-dictation.ts"
 import { termScrollbackRows } from "./term-engine.ts"
+import { terminalFills } from "./term-fills.ts"
 import { reclaimTerminalSize } from "./term-focus.ts"
 import { attachGhosttyCopy } from "./term-ghostty-copy.ts"
 import { createGhosttyCover } from "./term-ghostty-cover.ts"
@@ -39,10 +40,8 @@ const utf8 = new TextDecoder()
 
 export async function mountGhosttyTerminal(o: MountOpts): Promise<TermHandle> {
   const { client, el, taskId, tabId } = o
-  if (el.dataset) {
-    el.dataset.termEngine = "ghostty"
-    el.dataset.termReady = "0"
-  }
+  const paintFills = terminalFills(o.engineProtocol)
+  if (el.dataset) Object.assign(el.dataset, { termEngine: "ghostty", termReady: "0" })
   const look = termLook()
   paintGhosttyHost(el)
 
@@ -110,7 +109,7 @@ export async function mountGhosttyTerminal(o: MountOpts): Promise<TermHandle> {
   const writeAcked = (bytes: Uint8Array, chars: number, parsed?: () => void) => {
     images.push(bytes)
     void gterm
-      .writeAsync(bytes)
+      .writeAsync(paintFills(bytes, !!parsed))
       .then(() => {
         if (disposed) return
         parsed?.()
@@ -211,7 +210,7 @@ export async function mountGhosttyTerminal(o: MountOpts): Promise<TermHandle> {
         const bytes = decode(res.replay)
         images.push(bytes)
         void gterm
-          .writeAsync(withReset(bytes))
+          .writeAsync(withReset(paintFills(bytes, true)))
           .then(() => {
             if (disposed) return
             parsed()
