@@ -16,7 +16,17 @@ type Start = (typeof STARTS)[number]["value"]
 
 const PRESETS: Record<Start, { light: Palette; dark: Palette }> = { rove: themes.rove, shadcn: SHADCN_NEUTRAL }
 const SHOWN = ["button", "chip", "segmented", "switch", "agent-status", "confirm-inline", "settings-rows"]
-const HEX = /^#[0-9a-f]{6}$/i
+const OPAQUE = /^(#[0-9a-f]{6}|oklch\([^/]+\))$/i
+
+function hex(value: string) {
+  if (value.startsWith("#") || typeof document === "undefined") return value
+  const ctx = document.createElement("canvas").getContext("2d")
+  if (!ctx) return value
+  ctx.fillStyle = value
+  ctx.fillRect(0, 0, 1, 1)
+  const [r, g, b] = ctx.getImageData(0, 0, 1, 1).data
+  return `#${[r, g, b].map((n) => n.toString(16).padStart(2, "0")).join("")}`
+}
 
 export function ThemeBuilder() {
   const mode = useTheme().resolvedTheme === "dark" ? "dark" : "light"
@@ -41,12 +51,12 @@ export function ThemeBuilder() {
       </div>
       <div className="grid grid-cols-2 gap-x-6 gap-y-2 sm:grid-cols-3">
         {Object.entries(palette)
-          .filter(([, value]) => HEX.test(value))
+          .filter(([, value]) => OPAQUE.test(value))
           .map(([name, value]) => (
             <label key={name} className="flex items-center gap-2 font-mono text-meta text-fd-muted-foreground">
               <input
                 type="color"
-                value={value}
+                value={hex(value)}
                 onChange={(e) => setEdits({ ...edits, [slot]: { ...edits[slot], [name]: e.target.value } })}
                 className="size-6 flex-none cursor-pointer rounded-sm border border-fd-border bg-transparent p-0"
               />
