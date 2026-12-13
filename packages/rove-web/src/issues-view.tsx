@@ -1,5 +1,6 @@
 import { relativeAge } from "@sma1lboy/rove-core/lib/relative-time.ts"
 import { useEffect, useRef, useState } from "react"
+import { t } from "./i18n/index.ts"
 import { deviceHint } from "./key-hints.ts"
 import { useNarrow } from "./layout.ts"
 import type { AppModel } from "./model.ts"
@@ -20,6 +21,7 @@ import { issuesSource } from "./review-queue.ts"
 import { SourceSwitch } from "./source-switch.tsx"
 import { useStore } from "./store.ts"
 import { page, toast } from "./ui.ts"
+import { Button } from "./ui/button.tsx"
 import {
   PAGE_SCROLL,
   PAGE_TITLE,
@@ -217,6 +219,16 @@ function IssueList({ model }: { model: AppModel }) {
         <div className={PG_LIST}>
           <p className="text-error">{error}</p>
           <p className="text-muted">{deviceHint(hint(error))}</p>
+          <p>
+            <Button
+              onClick={() => {
+                refresh.current = true
+                setReloadTick((n) => n + 1)
+              }}
+            >
+              {t("settings.retry")}
+            </Button>
+          </p>
         </div>
       ) : items === null ? (
         <Pending rows={6} row="h-11" className="mt-2.5" />

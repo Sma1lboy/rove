@@ -1,5 +1,7 @@
 import type { ReactNode } from "react"
 import { t } from "../i18n/index.ts"
+import { Button } from "./button.tsx"
+import { SETTINGS_STATUS } from "./settings.ts"
 import { PENDING_BLOCK } from "./transcript.ts"
 
 export const staleClass = (stale: boolean): string =>
@@ -33,5 +35,22 @@ export function Pending({
         </span>
       ))}
     </output>
+  )
+}
+
+export function SectionPending(props: {
+  failed: boolean
+  error?: string
+  rows?: number
+  row?: string
+  className?: string
+  onRetry: () => void
+}) {
+  if (!props.failed) return <Pending rows={props.rows ?? 4} row={props.row} className={props.className} />
+  return (
+    <p className={SETTINGS_STATUS}>
+      {t("settings.loadFailed", { error: props.error ?? "" })}{" "}
+      <Button onClick={props.onRetry}>{t("settings.retry")}</Button>
+    </p>
   )
 }

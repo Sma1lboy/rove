@@ -1,6 +1,5 @@
 import { type ReactNode, useState } from "react"
 import type { RowStatus } from "rove-bridge/protocol"
-import { SectionPending } from "../settings-rows.tsx"
 import { Button } from "../ui/button.tsx"
 import { Chevron } from "../ui/chevron.tsx"
 import { Chip } from "../ui/chip.tsx"
@@ -15,7 +14,7 @@ import { NumberField } from "../ui/number-field.tsx"
 import { Segmented } from "../ui/segmented.tsx"
 import { Select } from "../ui/select.tsx"
 import { ENG_FACTS } from "../ui/settings.ts"
-import { Pending, Stale } from "../ui/stale.tsx"
+import { Pending, SectionPending, Stale } from "../ui/stale.tsx"
 import { BusyDots, StatusDots } from "../ui/status-dots.tsx"
 import { StatusGlyph, StatusOrb } from "../ui/status-orb.tsx"
 import { Switch } from "../ui/switch.tsx"
@@ -229,7 +228,7 @@ function States() {
   )
   return (
     <>
-      <Tile name="Pending · Stale · SectionPending" from="ui/stale.tsx, settings-rows.tsx" wide>
+      <Tile name="Pending · Stale · SectionPending" from="ui/stale.tsx" wide>
         <Segmented label="Load state" value={load} picks={LOADS} onPick={setLoad} />
         <div className="w-full">
           {load === "no value" || load === "failed" ? (

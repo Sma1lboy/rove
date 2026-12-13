@@ -5,7 +5,7 @@ import { t } from "./i18n/index.ts"
 import { useNarrow } from "./layout.ts"
 import { useRemembered } from "./remembered.ts"
 import { ts, tt } from "./settings-copy.ts"
-import { Choice, Group, ReadOnlyRow, Row, SectionPending } from "./settings-rows.tsx"
+import { Choice, Group, ReadOnlyRow, Row } from "./settings-rows.tsx"
 import { toast } from "./ui.ts"
 import { Button } from "./ui/button.tsx"
 import { Chevron } from "./ui/chevron.tsx"
@@ -24,7 +24,7 @@ import {
   TIER_HEAD,
   TIER_ROW,
 } from "./ui/settings.ts"
-import { Stale } from "./ui/stale.tsx"
+import { SectionPending, Stale } from "./ui/stale.tsx"
 
 interface Tier {
   readonly tier: "swift" | "standard" | "deep"

@@ -400,7 +400,10 @@ export function KanbanView({ model }: { model: AppModel }) {
           </div>
         )}
         {board.readError ? (
-          <p className="text-error">{fill(kanban.readFailed, { error: board.readError })}</p>
+          <p className="text-error">
+            {fill(kanban.readFailed, { error: board.readError })}{" "}
+            <Button onClick={reload}>{t("settings.retry")}</Button>
+          </p>
         ) : narrow && activeLane ? (
           <div
             key={board.repoRoot}

@@ -6,7 +6,6 @@ import { t, useLocale } from "./i18n/index.ts"
 import { useNarrow } from "./layout.ts"
 import type { AppModel } from "./model.ts"
 import { phoneLabel } from "./phone-label.ts"
-import { SectionPending } from "./settings-rows.tsx"
 import { toast } from "./ui.ts"
 import { Button } from "./ui/button.tsx"
 import { cn } from "./ui/cn.ts"
@@ -34,7 +33,7 @@ import {
   bentoCardClass,
   foldClass,
 } from "./ui/settings.ts"
-import { staleClass } from "./ui/stale.tsx"
+import { SectionPending, staleClass } from "./ui/stale.tsx"
 
 const c = (key: string, params?: Record<string, string | number>): string => t(`settings.connectors.${key}`, params)
 

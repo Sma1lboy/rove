@@ -32,7 +32,6 @@ import { RoutineSheet } from "./routine-sheet.tsx"
 import { type RoutinesReply, routineNeedsYou, whenText } from "./routines-data.ts"
 import { RoutinesDesktopList } from "./routines-list.tsx"
 import { RoutinesPhoneList } from "./routines-phone.tsx"
-import { SectionPending } from "./settings-rows.tsx"
 import { useStore } from "./store.ts"
 import { dialog, page, routineFocus, toast } from "./ui.ts"
 import { Button } from "./ui/button.tsx"
@@ -40,7 +39,7 @@ import { PAGE, PAGE_TITLE, PG_ACTIONS, PG_LIST, PG_NOTICE, PG_TOP } from "./ui/p
 import { PhonePage } from "./ui/phone.tsx"
 import { RT_BODY, RT_DETAIL, RT_PAGE } from "./ui/routines.ts"
 import { Segmented } from "./ui/segmented.tsx"
-import { Stale, staleClass } from "./ui/stale.tsx"
+import { SectionPending, Stale, staleClass } from "./ui/stale.tsx"
 
 const POLL_MS = 5_000
 

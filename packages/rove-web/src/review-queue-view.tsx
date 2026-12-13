@@ -178,7 +178,9 @@ export function ReviewQueueView({ model }: { model: AppModel }) {
         <SourceSwitch />
       </div>
       {error ? (
-        <p className="text-error">{error}</p>
+        <p className="text-error">
+          {error} <Button onClick={() => setTick((n) => n + 1)}>{t("settings.retry")}</Button>
+        </p>
       ) : reply === null ? (
         <Pending rows={6} row="h-11" className="mt-2.5" />
       ) : reply.reason ? (

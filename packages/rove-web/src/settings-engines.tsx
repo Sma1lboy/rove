@@ -17,7 +17,7 @@ import { ts, tt } from "./settings-copy.ts"
 import { EngineFacts, EngineRename, type EngineSetting, type Run, TONE, health } from "./settings-engine-detail.tsx"
 import { moveTo, useEngineDrag } from "./settings-engines-drag.ts"
 import { EnginesPhone } from "./settings-engines-phone.tsx"
-import { Group, Row, SectionPending, Toggle } from "./settings-rows.tsx"
+import { Group, Row, Toggle } from "./settings-rows.tsx"
 import { installSkill } from "./skill-status.ts"
 import { type MenuItem, toast } from "./ui.ts"
 import { Button } from "./ui/button.tsx"
@@ -54,7 +54,7 @@ import {
   engStatusClass,
 } from "./ui/settings.ts"
 import { SETTINGS_ACTIONS, SETTINGS_BODY, SETTINGS_FLASH, SETTINGS_GROUP_HINT } from "./ui/settings.ts"
-import { Stale } from "./ui/stale.tsx"
+import { SectionPending, Stale } from "./ui/stale.tsx"
 import { Switch } from "./ui/switch.tsx"
 
 export function EnginesSection({ model }: { model: AppModel }) {

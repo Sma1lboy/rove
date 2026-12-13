@@ -5,7 +5,6 @@ import { t } from "./i18n/index.ts"
 import { useNarrow } from "./layout.ts"
 import type { AppModel } from "./model.ts"
 import { lastReply, requestRemembered } from "./remembered.ts"
-import { SectionPending } from "./settings-rows.tsx"
 import { useStore } from "./store.ts"
 import { toast } from "./ui.ts"
 import { Button } from "./ui/button.tsx"
@@ -33,7 +32,7 @@ import {
   SETTINGS_VALUE,
   bentoCardClass,
 } from "./ui/settings.ts"
-import { staleClass } from "./ui/stale.tsx"
+import { SectionPending, staleClass } from "./ui/stale.tsx"
 import { Switch } from "./ui/switch.tsx"
 
 type McpMode = "readonly" | "standard" | "full"
