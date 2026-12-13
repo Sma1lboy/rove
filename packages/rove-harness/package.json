@@ -50,6 +50,7 @@
     "@xterm/addon-canvas": "^0.7.0",
     "@xterm/headless": "^6.0.0",
     "jsdom": "^28.1.0",
+    "@sma1lboy/rove-ui": "workspace:*",
     "rove-web": "workspace:*",
     "typescript": "5.8.2",
     "vite": "^8.2.2",

@@ -188,15 +188,23 @@ export function Menu({ state, onClose }: { state: MenuState | null; onClose: () 
       e.preventDefault()
       e.stopPropagation()
     }
+    const onOpener = (e: Event) => e.target instanceof Node && Boolean(state.target?.contains(e.target))
     const onDown = (e: MouseEvent) => {
       const inside = e.target instanceof Node && (ref.current?.contains(e.target) || subRef.current?.contains(e.target))
-      if (!inside) onClose()
+      if (!inside && !onOpener(e)) onClose()
+    }
+    const onOpenerClick = (e: MouseEvent) => {
+      if (!onOpener(e)) return
+      e.stopPropagation()
+      onClose()
     }
     window.addEventListener("keydown", onKey, true)
     window.addEventListener("pointerdown", onDown, true)
+    window.addEventListener("click", onOpenerClick, true)
     return () => {
       window.removeEventListener("keydown", onKey, true)
       window.removeEventListener("pointerdown", onDown, true)
+      window.removeEventListener("click", onOpenerClick, true)
     }
   }, [state, index, sub, subIndex, inSub, onClose])
 
