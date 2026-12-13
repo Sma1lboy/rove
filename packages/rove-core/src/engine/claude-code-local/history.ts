@@ -183,6 +183,11 @@ export async function probeSessionContext(
       return found
     },
     run,
+    async () => {
+      const file = await findSessionPath(sessionId, deps)
+      const mtime = file ? (await stat(file).catch(() => null))?.mtimeMs : undefined
+      return mtime === undefined ? undefined : Math.floor(mtime)
+    },
   )
 }
 
