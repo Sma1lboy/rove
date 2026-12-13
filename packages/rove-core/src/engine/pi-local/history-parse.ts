@@ -2,6 +2,7 @@ import type { ContentBlock } from "@sma1lboy/rove-core/types/content.ts"
 import type { EngineHistory, EngineUsageSnapshot, Message } from "@sma1lboy/rove-core/types/engine.ts"
 import { isJsonlLineWithinBound } from "../file-bounds"
 import { createAppendParseCache, sortByTimestamp } from "../history-cache"
+import type { JsonlFold } from "../history-window.ts"
 import { normalizePiContent } from "./normalize"
 
 const ROLE_MAP: Readonly<Record<string, Message["role"]>> = {
@@ -21,6 +22,12 @@ const emptyState: PiParseState = { messages: [], usage: undefined }
 const cache = createAppendParseCache<PiParseState, string>({
   initial: () => emptyState,
   parseChunk: foldChunk,
+})
+
+export const piFold = (sessionId: string): JsonlFold<PiParseState> => ({
+  initial: () => emptyState,
+  step: (line, state) => foldChunk(line, state, sessionId),
+  messages: (state) => state.messages,
 })
 
 export function parsePiSessionRaw(filePath: string, raw: string, sessionId: string): EngineHistory {
