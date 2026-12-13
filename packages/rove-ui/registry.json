@@ -574,6 +574,39 @@
       ]
     },
     {
+      "name": "settings-rows",
+      "type": "registry:ui",
+      "title": "Settings rows",
+      "description": "The rows a settings page is built from: Group, Row, Toggle, Choice (segments when the picks fit, a Select when they do not), TextRow, IntRow and ReadOnlyRow. On a phone a group becomes a rounded card.",
+      "registryDependencies": [
+        "@rove/theme",
+        "@rove/menu",
+        "@rove/menu-sheet",
+        "@rove/select",
+        "@rove/segmented",
+        "@rove/switch",
+        "@rove/text-field",
+        "@rove/number-field"
+      ],
+      "files": [
+        {
+          "path": "src/settings-rows.tsx",
+          "type": "registry:ui",
+          "target": "@ui/rove/settings-rows.tsx"
+        },
+        {
+          "path": "src/settings-recipes.ts",
+          "type": "registry:ui",
+          "target": "@ui/rove/settings-recipes.ts"
+        },
+        {
+          "path": "src/code-text.tsx",
+          "type": "registry:ui",
+          "target": "@ui/rove/code-text.tsx"
+        }
+      ]
+    },
+    {
       "name": "sheet",
       "type": "registry:ui",
       "title": "Sheet",

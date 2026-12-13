@@ -2,6 +2,25 @@ import { OVERLAY_BASE } from "./overlay.ts"
 import { FIELD_FRAME } from "./text.ts"
 import { FORM_HEIGHT } from "./toolbar.ts"
 
+export {
+  ROW_NAME,
+  ROW_UNDER,
+  SETTINGS_CONTROL,
+  SETTINGS_FLASH,
+  SETTINGS_GROUP,
+  SETTINGS_GROUP_HINT,
+  SETTINGS_GROUP_LABEL,
+  SETTINGS_NAME,
+  SETTINGS_NOTE,
+  SETTINGS_ROW,
+  SETTINGS_ROWS,
+  SETTINGS_ROW_INLINE,
+  SETTINGS_ROW_STACK,
+  SETTINGS_SAMPLE,
+  SETTINGS_TEXT,
+  SETTINGS_VALUE,
+} from "@sma1lboy/rove-ui/settings-recipes.ts"
+
 export const SETTINGS_OVERLAY = `${OVERLAY_BASE} w-narrow:pt-0`
 export const SETTINGS_DIALOG =
   "dialog relative m-0 flex h-[min(640px,80vh)] w-[min(880px,calc(100vw-32px))] overflow-hidden rounded-md border-hairline border-border bg-popover text-inherit shadow-dialog focus:outline-none motion-safe:animate-rise-in [.is-leaving_&]:animate-sink-out w-narrow:motion-safe:animate-push-in w-narrow:[.is-leaving_&]:animate-push-out w-narrow:bg-background w-narrow:h-dvh w-narrow:w-screen w-narrow:flex-col w-narrow:rounded-none w-narrow:border-0 w-narrow:pt-[env(safe-area-inset-top)] w-narrow:translate-x-[var(--back-x,0px)] w-narrow:px-0 w-narrow:pb-[env(safe-area-inset-bottom)] short:h-[calc(100dvh-24px)]"
@@ -31,8 +50,6 @@ export const settingsResultClass = (selected: boolean): string =>
   `flex w-full flex-col gap-0.5 px-2.5 py-2.5 text-left transition-none focus-visible:outline-1 focus-visible:outline-offset-[-1px] focus-visible:outline-ring ${selected ? "bg-selected" : "hover:bg-accent"}`
 export const SETTINGS_RESULT_HEAD = "flex w-full min-w-0 items-baseline justify-between gap-3"
 export const SETTINGS_RESULT_PATH = "flex-none whitespace-nowrap font-mono text-meta text-subtle-foreground"
-export const SETTINGS_FLASH =
-  "data-[setting-flash=true]:-mx-2 data-[setting-flash=true]:rounded-sm data-[setting-flash=true]:border-b-transparent data-[setting-flash=true]:bg-primary-soft data-[setting-flash=true]:px-2 w-narrow:data-[setting-flash=true]:mx-0 w-narrow:data-[setting-flash=true]:rounded-none w-narrow:data-[setting-flash=true]:px-3"
 export const SETTINGS_NAV_GROUP = "flex flex-col gap-0.5"
 export const SETTINGS_NAV_LABEL = "m-0 px-2 pb-1 font-mono text-meta font-normal text-subtle-foreground"
 export const SETTINGS_CARD = "flex flex-col gap-0.5"
@@ -50,32 +67,8 @@ export const SETTINGS_TITLE = "m-0 font-sans text-display font-semibold normal-n
 export const SETTINGS_DESC = "m-0 text-body text-muted-foreground w-narrow:px-3 w-narrow:text-meta"
 export const SETTINGS_BODY = "flex flex-col gap-7 w-narrow:gap-4"
 
-export const SETTINGS_GROUP = "flex flex-col"
-export const SETTINGS_SAMPLE = "mt-1.5 flex min-w-0"
 export const SETTINGS_SAMPLE_ROWS = "flex min-w-0 flex-wrap gap-x-4 text-meta"
 export const SETTINGS_SAMPLE_ROW = "inline-flex min-h-6.5 min-w-0 items-center gap-2"
-export const SETTINGS_GROUP_LABEL =
-  "m-0 pb-1.5 font-sans text-meta font-medium normal-nums text-muted-foreground w-narrow:px-3 w-narrow:font-normal w-narrow:text-subtle-foreground"
-export const SETTINGS_GROUP_HINT =
-  "m-0 pb-2 text-meta text-subtle-foreground w-narrow:order-last w-narrow:px-3 w-narrow:pt-1.5 w-narrow:pb-0"
-export const SETTINGS_ROWS =
-  "flex flex-col border-t-hairline border-t-border [&>*]:border-b-hairline [&>*]:border-b-border [&>*:last-child]:border-b-0 w-narrow:overflow-hidden w-narrow:rounded-[12px] w-narrow:border-t-0 w-narrow:bg-card w-narrow:[&>*]:px-3"
-
-const ROW_GRID =
-  "w-narrow:grid w-narrow:grid-cols-[minmax(0,1fr)_auto] w-narrow:items-center w-narrow:gap-x-3 w-narrow:gap-y-0.5"
-export const SETTINGS_ROW = `flex flex-wrap items-center justify-between gap-x-6 gap-y-2 py-3 w-narrow:min-h-11 ${ROW_GRID}`
-export const SETTINGS_ROW_INLINE = `flex items-center justify-between gap-x-6 py-3 ${ROW_GRID}`
-export const ROW_NAME =
-  "w-narrow:col-start-1 w-narrow:row-start-1 w-narrow:line-clamp-2 w-narrow:has-data-full:line-clamp-none"
-export const ROW_UNDER = "w-narrow:col-span-2"
-export const SETTINGS_ROW_STACK = "flex flex-col gap-3 py-3"
-export const SETTINGS_TEXT = "flex min-w-48 flex-1 flex-col gap-0.5 w-narrow:contents"
-export const SETTINGS_NAME = "text-body text-foreground w-narrow:text-title"
-export const SETTINGS_NOTE = "text-meta text-muted-foreground [&_a]:text-primary"
-export const SETTINGS_CONTROL =
-  "flex max-w-full min-w-0 flex-none items-center justify-end gap-2 w-narrow:col-start-2 w-narrow:row-start-1 w-narrow:max-w-[55vw]"
-export const SETTINGS_VALUE =
-  "max-w-90 min-w-0 truncate font-mono text-meta text-muted-foreground [overflow-wrap:anywhere]"
 
 export const SETTINGS_OPEN_ROW = "flex min-h-13 w-full items-center gap-3 py-2 text-left active:bg-accent"
 export const SETTINGS_TEXT_STACK = "flex min-w-0 flex-1 flex-col gap-0.5"
