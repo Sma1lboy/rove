@@ -1,9 +1,10 @@
-import { type ReactNode, useEffect, useId, useState, useSyncExternalStore } from "react"
+import { type ReactNode, useEffect, useId, useState } from "react"
 import { codeText } from "./code-text"
 import { Menu } from "./menu"
 import type { MenuState } from "./menu-items"
 import { MenuSheet } from "./menu-sheet"
 import { NumberField } from "./number-field"
+import { usePhoneWide } from "./phone-wide"
 import { Segmented } from "./segmented"
 import { Select } from "./select"
 import {
@@ -26,18 +27,6 @@ import {
 } from "./settings-recipes"
 import { Switch } from "./switch"
 import { TextField } from "./text-field"
-
-const phoneWide = () => matchMedia("(max-width: 559px)")
-const usePhoneWide = () =>
-  useSyncExternalStore(
-    (notify) => {
-      const query = phoneWide()
-      query.addEventListener("change", notify)
-      return () => query.removeEventListener("change", notify)
-    },
-    () => phoneWide().matches,
-    () => false,
-  )
 
 export function Group(props: { title?: string; hint?: string; settingId?: string; children: ReactNode }) {
   return (
