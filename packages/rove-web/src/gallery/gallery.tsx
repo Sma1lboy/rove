@@ -28,6 +28,7 @@ import { CLAUDE_ICON, CODEX_ICON } from "../wall/icons.ts"
 import { IndexList } from "./index-list.tsx"
 import { Lists } from "./lists.tsx"
 import { OverlayTiles } from "./overlays.tsx"
+import { ComposerTiles, PhoneTiles } from "./phone.tsx"
 import { Named, Tile } from "./tile.tsx"
 
 const PICKS = ["Dark", "Light", "Auto"].map((label) => ({ value: label, label }))
@@ -269,6 +270,8 @@ export function Gallery() {
             ["Controls", <Controls key="controls" />],
             ["Lists and rows", <Lists key="lists" />],
             ["Dialogs, menus and sheets", <OverlayTiles key="overlays" />],
+            ["Composer", <ComposerTiles key="composer" />],
+            ["Phone pieces", <PhoneTiles key="phone" />],
             ["Marks and status", <Marks key="marks" />],
             ["States and motion", <States key="states" />],
           ] as const
