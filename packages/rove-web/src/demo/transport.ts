@@ -185,14 +185,14 @@ const KEPT_PREFIXES = [
   "rove.web.transcript",
   "rove.web.engines",
 ]
-const held: (() => void)[] = []
+const held: { send: () => void; fail: () => void }[] = []
 const loadWatchers = new Set<() => void>()
 
 export const demoLoad = {
   get: (): DemoLoad | null => sessionStorage.getItem(LOAD_KEY) as DemoLoad | null,
   set(mode: DemoLoad): void {
     sessionStorage.setItem(LOAD_KEY, mode)
-    if (mode !== "hold") for (const send of held.splice(0)) send()
+    if (mode !== "hold") for (const one of held.splice(0)) (mode === "fail" ? one.fail : one.send)()
     for (const tell of loadWatchers) tell()
   },
   watch(tell: () => void): () => void {
@@ -210,7 +210,7 @@ export const demoLoad = {
 function paced(op: string, send: () => void, delay: number, fail: () => void): void {
   const mode = SHELL_OPS.has(op) ? "live" : (demoLoad.get() ?? "live")
   if (mode === "fail") setTimeout(fail, delay)
-  else if (mode === "hold") held.push(send)
+  else if (mode === "hold") held.push({ send, fail })
   else setTimeout(send, mode === "slow" ? Math.max(delay, SLOW_MS) : delay)
 }
 

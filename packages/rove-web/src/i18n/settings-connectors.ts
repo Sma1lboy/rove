@@ -131,7 +131,6 @@ export const connectorsEn = {
   inboxRevoke: "Revoke",
   inboxRevokeBody: "{name} stops working at once; whoever holds it gets 401.",
   inboxMissingRoutine: "Its routine was deleted",
-  inboxFailed: "Couldn't load the inbox: {error}",
   inboxDialogTitle: "New inbox token",
   inboxName: "Name",
   inboxId: "ID",
@@ -180,7 +179,6 @@ export const connectorsEn = {
   mcpSnippet: "Client config",
   mcpCopyConfig: "Copy JSON config",
   mcpCopied: "Copied",
-  mcpFailed: "Couldn't load MCP status: {error}",
 }
 
 export const connectorsZh: typeof connectorsEn = {
@@ -310,7 +308,6 @@ export const connectorsZh: typeof connectorsEn = {
   inboxRevoke: "吊销",
   inboxRevokeBody: "{name} 立即失效；拿着它的发送方会收到 401。",
   inboxMissingRoutine: "它的例行任务已被删除",
-  inboxFailed: "无法读取收件箱：{error}",
   inboxDialogTitle: "新建收件箱 token",
   inboxName: "名字",
   inboxId: "ID",
@@ -357,5 +354,4 @@ export const connectorsZh: typeof connectorsEn = {
   mcpSnippet: "客户端配置",
   mcpCopyConfig: "复制 JSON 配置",
   mcpCopied: "已复制",
-  mcpFailed: "无法读取 MCP 状态：{error}",
 }

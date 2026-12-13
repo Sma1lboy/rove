@@ -8,12 +8,12 @@ import { signOut } from "./login.ts"
 import { type Prefs, setPref, usePrefs } from "./prefs.ts"
 import { useRemembered } from "./remembered.ts"
 import { ts } from "./settings-copy.ts"
-import { Choice, Group, Row, Toggle } from "./settings-rows.tsx"
+import { Choice, Group, Row, SectionPending, Toggle } from "./settings-rows.tsx"
 import { useStore } from "./store.ts"
 import { closeDialog } from "./ui.ts"
 import { Button } from "./ui/button.tsx"
 import { SETTINGS_INPUT, SETTINGS_VALUE } from "./ui/settings.ts"
-import { Pending, Stale } from "./ui/stale.tsx"
+import { Stale } from "./ui/stale.tsx"
 import { checkForUpdate, updateState, useCatalog, versionLabel } from "./update-view.tsx"
 
 type DaemonInfo = { daemonVersion?: string; stale?: boolean }
@@ -110,15 +110,21 @@ interface SignInStatus {
 }
 
 function SignInRows({ client }: { client: BridgeClient }) {
-  const [status, setStatus] = useState<SignInStatus | null | undefined>(undefined)
+  const [status, setStatus] = useState<SignInStatus | undefined>(undefined)
+  const [failed, setFailed] = useState<string | null>(null)
   const [asking, setAsking] = useState(false)
   const [password, setPassword] = useState("")
   const [error, setError] = useState<string | null>(null)
-  const read = () => client.request<SignInStatus>("auth.status").then(setStatus, () => setStatus(null))
+  const read = () => {
+    setFailed(null)
+    return client
+      .request<SignInStatus>("auth.status")
+      .then(setStatus, (err: unknown) => setFailed(err instanceof Error ? err.message : String(err)))
+  }
   // biome-ignore lint/correctness/useExhaustiveDependencies: read once per client
   useEffect(() => void read(), [client])
-  if (status === undefined) return <Pending rows={3} />
-  if (!status) return null
+  if (!status)
+    return <SectionPending failed={failed !== null} error={failed ?? ""} rows={3} onRetry={() => void read()} />
   const set = async (mode: SignInMode, withPassword?: string): Promise<void> => {
     setError(null)
     try {
@@ -212,12 +218,14 @@ export function AboutSection({ client }: { client: BridgeClient }) {
   const u = useCatalog()
   const check = useStore(updateState)
   const read = useRemembered<DaemonInfo>(client, "daemon.info", undefined)
-  const daemon = read.failed ? null : read.value
+  const daemon = read.value
   return (
     <>
       <Group title={t("settings.about.groupRove")}>
         {host && <Row label={t("settings.about.computer")} hint={host} />}
-        {daemon === undefined && <Pending rows={1} row="h-16" />}
+        {daemon === undefined && (
+          <SectionPending failed={read.failed} error={read.error} rows={1} row="h-16" onRetry={read.reload} />
+        )}
         {daemon?.daemonVersion && (
           <Stale stale={read.stale}>
             <Row

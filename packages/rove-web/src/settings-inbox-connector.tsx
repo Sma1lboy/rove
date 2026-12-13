@@ -6,6 +6,7 @@ import type { AppModel } from "./model.ts"
 import { lastReply, requestRemembered } from "./remembered.ts"
 import type { RoutinesReply } from "./routines-data.ts"
 import { InboxConnectorPhone } from "./settings-inbox-phone.tsx"
+import { SectionPending } from "./settings-rows.tsx"
 import { dialog, page, toast } from "./ui.ts"
 import { Button } from "./ui/button.tsx"
 import { Fact } from "./ui/fact.tsx"
@@ -27,7 +28,7 @@ import {
   TOKEN_RECENT_ROW,
   bentoCardClass,
 } from "./ui/settings.ts"
-import { Pending, staleClass } from "./ui/stale.tsx"
+import { staleClass } from "./ui/stale.tsx"
 import { ACTIONS } from "./ui/text.ts"
 
 const c = (key: string, params?: Record<string, string | number>): string => t(`settings.connectors.${key}`, params)
@@ -348,7 +349,7 @@ export function InboxConnector({ model }: { model: AppModel }) {
   const { client } = model
   const [status, setStatus] = useState(() => lastReply<InboxStatus>(client, "inbox.status") ?? null)
   const [stale, setStale] = useState(() => lastReply(client, "inbox.status") !== undefined)
-  const [failed, setFailed] = useState(false)
+  const [failed, setFailed] = useState<string | null>(null)
   const [confirmRotate, setConfirmRotate] = useState(false)
   const [busy, setBusy] = useState(false)
   const reload = () =>
@@ -358,10 +359,14 @@ export function InboxConnector({ model }: { model: AppModel }) {
         setStale(false)
       },
       (err: unknown) => {
-        setFailed(true)
-        toast(c("inboxFailed", { error: errorText(err) }), "error")
+        setStale(false)
+        setFailed(errorText(err))
       },
     )
+  const retry = () => {
+    setFailed(null)
+    void reload()
+  }
   // biome-ignore lint/correctness/useExhaustiveDependencies: read once per client
   useEffect(() => {
     void reload()
@@ -387,6 +392,7 @@ export function InboxConnector({ model }: { model: AppModel }) {
         status={status}
         stale={stale}
         failed={failed}
+        onRetry={retry}
         busy={busy}
         onNewToken={() => dialog.set(<NewTokenDialog model={model} />)}
         onRotate={() => void act("inbox.rotate").then(() => toast(c("inboxRotated")))}
@@ -428,7 +434,7 @@ export function InboxConnector({ model }: { model: AppModel }) {
           ) : status ? (
             <p className={`${SETTINGS_NOTE} m-0`}>{c("inboxNone")}</p>
           ) : (
-            !failed && <Pending rows={2} />
+            <SectionPending failed={failed !== null} error={failed ?? ""} rows={2} onRetry={retry} />
           )}
           {confirmRotate && (
             <div className={CONFIRM_INLINE}>

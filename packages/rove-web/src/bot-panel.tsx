@@ -59,7 +59,7 @@ import {
 import { Button } from "./ui/button.tsx"
 import { Mark } from "./ui/glyph.tsx"
 import { Swap } from "./ui/motion.tsx"
-import { Pending, Stale } from "./ui/stale.tsx"
+import { Stale } from "./ui/stale.tsx"
 import { StatusGlyph } from "./ui/status-orb.tsx"
 import { Switch } from "./ui/switch.tsx"
 
@@ -289,7 +289,15 @@ export function BotPanel({ model, task }: { model: AppModel; task: TaskRow }) {
         live={liveAll}
       />
       <BotSection title={t("bots.next")}>
-        {!routines && <Pending rows={2} row={BOT_PENDING_ROW} />}
+        {!routines && (
+          <SectionPending
+            failed={routinesRead.failed}
+            error={routinesRead.error}
+            rows={2}
+            row={BOT_PENDING_ROW}
+            onRetry={routinesRead.reload}
+          />
+        )}
         <Stale key={String(!routines)} stale={routinesRead.stale} className="flex flex-col gap-1 empty:hidden">
           {routines && next.length === 0 && <p className={BOT_EMPTY}>{t("bots.nextEmpty")}</p>}
           {next.map((routine) => {

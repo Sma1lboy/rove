@@ -35,7 +35,7 @@ import {
 } from "./ui/compare.ts"
 import { EngineIcon, type EngineIconData } from "./ui/engine-icon.tsx"
 import { PAGE_SCROLL, PAGE_TITLE, PG_TOP } from "./ui/page.ts"
-import { Pending, staleClass } from "./ui/stale.tsx"
+import { staleClass } from "./ui/stale.tsx"
 import { StatusDots } from "./ui/status-dots.tsx"
 
 function useAttemptData(model: AppModel, row: TaskRow) {
@@ -45,7 +45,8 @@ function useAttemptData(model: AppModel, row: TaskRow) {
   const output = useRemembered<OutputReply>(model, "output.read", { taskId: row.id, limit: 8 }, { cue: statusKey })
   const diff = useRemembered<DiffReply>(model, "diff.files", { taskId: row.id }, { cue: refresh })
   return {
-    reply: output.value ? replyExcerpt(output.value) : output.failed ? null : undefined,
+    reply: output.value ? replyExcerpt(output.value) : undefined,
+    replyRead: output,
     replyStale: output.stale,
     changes: diff.value ? attemptChanges(diff.value) : null,
     changesStale: diff.stale,
@@ -113,7 +114,7 @@ function Attempt(props: {
   icon: EngineIconData | undefined
 }) {
   const { model, row, round } = props
-  const { reply, replyStale, changes, changesStale, changesRead, refresh } = useAttemptData(model, row)
+  const { reply, replyRead, replyStale, changes, changesStale, changesRead, refresh } = useAttemptData(model, row)
   const { look } = statusMark(row.rowStatus)
   const kept = row.kept === true
   const showDiff = (path: string) => {
@@ -132,7 +133,13 @@ function Attempt(props: {
         {row.branch}
       </span>
       {reply === undefined ? (
-        <Pending rows={2} row="h-5" />
+        <SectionPending
+          failed={replyRead.failed}
+          error={replyRead.error}
+          rows={2}
+          row="h-5"
+          onRetry={replyRead.reload}
+        />
       ) : (
         <p
           className={`${reply ? CMP_REPLY : "m-0 text-muted"} ${staleClass(replyStale)}`}
