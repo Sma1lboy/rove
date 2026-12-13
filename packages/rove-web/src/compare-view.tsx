@@ -16,7 +16,6 @@ import { usePageFocus } from "./pages-kit.ts"
 import { openDiff } from "./panel-state.ts"
 import { agentless, statusMark } from "./rail-glyphs.ts"
 import { useRemembered } from "./remembered.ts"
-import { SectionPending } from "./settings-rows.tsx"
 import { useStatusMarkStyle } from "./status-mark.ts"
 import { useStore } from "./store.ts"
 import { compareGroup, page } from "./ui.ts"
@@ -35,7 +34,7 @@ import {
 } from "./ui/compare.ts"
 import { EngineIcon, type EngineIconData } from "./ui/engine-icon.tsx"
 import { PAGE_SCROLL, PAGE_TITLE, PG_TOP } from "./ui/page.ts"
-import { staleClass } from "./ui/stale.tsx"
+import { SectionPending, staleClass } from "./ui/stale.tsx"
 import { StatusDots } from "./ui/status-dots.tsx"
 
 function useAttemptData(model: AppModel, row: TaskRow) {

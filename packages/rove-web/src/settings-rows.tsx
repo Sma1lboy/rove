@@ -1,9 +1,7 @@
 import { type ReactNode, useEffect, useId, useState } from "react"
-import { t } from "./i18n/index.ts"
 import { composing } from "./ime.ts"
 import { useNarrow } from "./layout.ts"
 import { menu } from "./ui.ts"
-import { Button } from "./ui/button.tsx"
 import { codeText } from "./ui/code-text.tsx"
 import { NumberField } from "./ui/number-field.tsx"
 import { Segmented } from "./ui/segmented.tsx"
@@ -23,11 +21,9 @@ import {
   SETTINGS_ROW_INLINE,
   SETTINGS_ROW_STACK,
   SETTINGS_SAMPLE,
-  SETTINGS_STATUS,
   SETTINGS_TEXT,
   SETTINGS_VALUE,
 } from "./ui/settings.ts"
-import { Pending } from "./ui/stale.tsx"
 import { Switch } from "./ui/switch.tsx"
 import { TextField } from "./ui/text-field.tsx"
 
@@ -140,23 +136,6 @@ export function ReadOnlyRow(props: { label: string; value: string; note?: string
     <Row label={props.label} hint={props.note} settingId={props.settingId}>
       <span className={SETTINGS_VALUE}>{props.value}</span>
     </Row>
-  )
-}
-
-export function SectionPending(props: {
-  failed: boolean
-  error?: string
-  rows?: number
-  row?: string
-  className?: string
-  onRetry: () => void
-}) {
-  if (!props.failed) return <Pending rows={props.rows ?? 4} row={props.row} className={props.className} />
-  return (
-    <p className={SETTINGS_STATUS}>
-      {t("settings.loadFailed", { error: props.error ?? "" })}{" "}
-      <Button onClick={props.onRetry}>{t("settings.retry")}</Button>
-    </p>
   )
 }
 

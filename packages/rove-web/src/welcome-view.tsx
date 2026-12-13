@@ -10,7 +10,6 @@ import { openSettings } from "./lazy-views.tsx"
 import type { AppModel } from "./model.ts"
 import { startShell } from "./new-session-shell.ts"
 import { lastReply, requestRemembered } from "./remembered.ts"
-import { SectionPending } from "./settings-rows.tsx"
 import { useStore } from "./store.ts"
 import { tc } from "./tui-copy.ts"
 import { dialog, page, startNewTask, toast } from "./ui.ts"
@@ -20,7 +19,7 @@ import { ICON } from "./ui/composer.ts"
 import { FIRST_RUN, FIRST_RUN_COLUMN } from "./ui/first-run.ts"
 import { Mark } from "./ui/glyph.tsx"
 import { MACHINE_LIST } from "./ui/settings.ts"
-import { staleClass } from "./ui/stale.tsx"
+import { SectionPending, staleClass } from "./ui/stale.tsx"
 
 interface EngineChip {
   readonly id: string

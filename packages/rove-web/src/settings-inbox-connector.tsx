@@ -6,7 +6,6 @@ import type { AppModel } from "./model.ts"
 import { lastReply, requestRemembered } from "./remembered.ts"
 import type { RoutinesReply } from "./routines-data.ts"
 import { InboxConnectorPhone } from "./settings-inbox-phone.tsx"
-import { SectionPending } from "./settings-rows.tsx"
 import { dialog, page, toast } from "./ui.ts"
 import { Button } from "./ui/button.tsx"
 import { Fact } from "./ui/fact.tsx"
@@ -28,7 +27,7 @@ import {
   TOKEN_RECENT_ROW,
   bentoCardClass,
 } from "./ui/settings.ts"
-import { staleClass } from "./ui/stale.tsx"
+import { SectionPending, staleClass } from "./ui/stale.tsx"
 import { ACTIONS } from "./ui/text.ts"
 
 const c = (key: string, params?: Record<string, string | number>): string => t(`settings.connectors.${key}`, params)

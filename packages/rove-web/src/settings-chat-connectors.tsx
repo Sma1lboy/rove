@@ -5,7 +5,6 @@ import { composing } from "./ime.ts"
 import { useNarrow } from "./layout.ts"
 import type { AppModel } from "./model.ts"
 import { lastReply, requestRemembered } from "./remembered.ts"
-import { SectionPending } from "./settings-rows.tsx"
 import { useStore } from "./store.ts"
 import { page, toast } from "./ui.ts"
 import { Button } from "./ui/button.tsx"
@@ -36,7 +35,7 @@ import {
   SETTINGS_NOTE,
   bentoCardClass,
 } from "./ui/settings.ts"
-import { Stale } from "./ui/stale.tsx"
+import { SectionPending, Stale } from "./ui/stale.tsx"
 import { TONE } from "./ui/tone.ts"
 
 const c = (key: string, params?: Record<string, string | number>): string => t(`settings.connectors.${key}`, params)

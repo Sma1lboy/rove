@@ -3,10 +3,10 @@ import type { BridgeClient } from "./bridge.ts"
 import { errorText } from "./dialogs.tsx"
 import { t } from "./i18n/index.ts"
 import { remember, useRemembered } from "./remembered.ts"
-import { Group, Row, SectionPending, TextRow } from "./settings-rows.tsx"
+import { Group, Row, TextRow } from "./settings-rows.tsx"
 import { toast } from "./ui.ts"
 import { SETTINGS_INPUT } from "./ui/settings.ts"
-import { Stale } from "./ui/stale.tsx"
+import { SectionPending, Stale } from "./ui/stale.tsx"
 
 interface Endpoint {
   readonly baseUrl: string

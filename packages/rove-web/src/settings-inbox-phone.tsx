@@ -1,6 +1,5 @@
 import { useState } from "react"
 import { t } from "./i18n/index.ts"
-import { SectionPending } from "./settings-rows.tsx"
 import {
   PhoneConfirmSheet,
   PhoneConnectorActionRow,
@@ -12,7 +11,7 @@ import {
 } from "./ui/connectors-phone.tsx"
 import { PhoneFact, PhoneGroup } from "./ui/phone.tsx"
 import { TOKEN_RECENT_ROW } from "./ui/settings.ts"
-import { staleClass } from "./ui/stale.tsx"
+import { SectionPending, staleClass } from "./ui/stale.tsx"
 
 const c = (key: string, params?: Record<string, string | number>): string => t(`settings.connectors.${key}`, params)
 
