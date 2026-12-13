@@ -183,7 +183,9 @@ export function ContextReading({
               </span>
               <span className={s.CTX_VALUE}>{tokens(row.tokens)}</span>
               <span className={s.CTX_PCT}>
-                {row.deferred ? "—" : percentText((row.tokens / (meter.window ?? meter.used)) * 100)}
+                {row.deferred
+                  ? "—"
+                  : shared.length > 0 && percentText((row.tokens / (meter.window ?? meter.used)) * 100)}
               </span>
             </>
           )

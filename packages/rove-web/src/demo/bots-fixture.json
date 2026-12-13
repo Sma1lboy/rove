@@ -652,6 +652,15 @@
   "ops": {
     "context.usage": {
       "$by": "taskId",
+      "B-MOMO": {
+        "meter": {
+          "percent": null,
+          "used": 361400,
+          "window": null,
+          "approximate": true,
+          "rows": [{ "key": "used", "tokens": 361400 }]
+        }
+      },
       "B-ALFRED": {
         "meter": {
           "percent": 24,
