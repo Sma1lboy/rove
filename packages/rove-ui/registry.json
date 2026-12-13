@@ -44,7 +44,9 @@
           "text-title--line-height": "normal",
           "text-display": "var(--fs-display)",
           "text-display--line-height": "normal",
-          "animate-rise-in": "rise-in 180ms cubic-bezier(0.16, 1, 0.3, 1)"
+          "animate-rise-in": "rise-in 180ms cubic-bezier(0.16, 1, 0.3, 1)",
+          "animate-pop-in": "pop-in 170ms cubic-bezier(0.16, 1, 0.3, 1)",
+          "animate-pop-out": "pop-out 110ms ease-in forwards"
         },
         "light": {
           "subtle-foreground": "var(--muted-foreground)",
@@ -76,6 +78,20 @@
         "@custom-variant w-narrow (@media (max-width: 559px))": {},
         "@custom-variant keyboard (html[data-keyboard] &)": {},
         "@custom-variant short (@media (max-height: 500px))": {},
+        "@keyframes pop-in": {
+          "from": {
+            "opacity": "0",
+            "translate": "0 6px",
+            "scale": "0.96"
+          }
+        },
+        "@keyframes pop-out": {
+          "to": {
+            "opacity": "0",
+            "translate": "0 4px",
+            "scale": "0.97"
+          }
+        },
         "@keyframes rise-in": {
           "from": {
             "opacity": "0",
@@ -705,6 +721,55 @@
           "path": "src/chip.tsx",
           "type": "registry:ui",
           "target": "@ui/rove/chip.tsx"
+        }
+      ]
+    },
+    {
+      "name": "popover",
+      "type": "registry:ui",
+      "title": "Popover",
+      "description": "A button with a floating panel that holds anything: it opens above the button, flips and shifts to stay on screen, closes on Escape or a press outside, and becomes a bottom sheet on a phone.",
+      "registryDependencies": ["@rove/theme", "@rove/button", "@rove/sheet"],
+      "dependencies": ["@floating-ui/dom"],
+      "files": [
+        {
+          "path": "src/popover.tsx",
+          "type": "registry:ui",
+          "target": "@ui/rove/popover.tsx"
+        },
+        {
+          "path": "src/popover-recipes.ts",
+          "type": "registry:ui",
+          "target": "@ui/rove/popover-recipes.ts"
+        },
+        {
+          "path": "src/phone-wide.ts",
+          "type": "registry:ui",
+          "target": "@ui/rove/phone-wide.ts"
+        }
+      ]
+    },
+    {
+      "name": "option-list",
+      "type": "registry:ui",
+      "title": "OptionList",
+      "description": "What goes inside a Popover. OptionList picks one or several with arrow keys, Enter and digit keys, and can show a way back. SearchList filters rows as you type. OptionRow and MenuBackRow are their rows.",
+      "registryDependencies": ["@rove/theme", "@rove/icons"],
+      "files": [
+        {
+          "path": "src/option-list.tsx",
+          "type": "registry:ui",
+          "target": "@ui/rove/option-list.tsx"
+        },
+        {
+          "path": "src/popover-recipes.ts",
+          "type": "registry:ui",
+          "target": "@ui/rove/popover-recipes.ts"
+        },
+        {
+          "path": "src/phone-wide.ts",
+          "type": "registry:ui",
+          "target": "@ui/rove/phone-wide.ts"
         }
       ]
     },
