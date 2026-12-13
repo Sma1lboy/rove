@@ -1,5 +1,6 @@
 import { useState } from "react"
 import type { RowStatus } from "rove-bridge/protocol"
+import { Overlays } from "../overlays.tsx"
 import { Button } from "../ui/button.tsx"
 import { Chevron } from "../ui/chevron.tsx"
 import { Chip } from "../ui/chip.tsx"
@@ -26,6 +27,7 @@ import { ChatFoldRow, ChatRow } from "../ui/transcript-row.tsx"
 import { CLAUDE_ICON, CODEX_ICON } from "../wall/icons.ts"
 import { IndexList } from "./index-list.tsx"
 import { Lists } from "./lists.tsx"
+import { OverlayTiles } from "./overlays.tsx"
 import { Named, Tile } from "./tile.tsx"
 
 const PICKS = ["Dark", "Light", "Auto"].map((label) => ({ value: label, label }))
@@ -266,6 +268,7 @@ export function Gallery() {
           [
             ["Controls", <Controls key="controls" />],
             ["Lists and rows", <Lists key="lists" />],
+            ["Dialogs, menus and sheets", <OverlayTiles key="overlays" />],
             ["Marks and status", <Marks key="marks" />],
             ["States and motion", <States key="states" />],
           ] as const
@@ -276,6 +279,7 @@ export function Gallery() {
           </section>
         ))}
       </main>
+      <Overlays />
     </div>
   )
 }
