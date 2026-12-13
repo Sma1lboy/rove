@@ -2,6 +2,10 @@ import type { EngineCapabilities, EngineIdentity } from "@sma1lboy/rove-core/typ
 import { codexTerminalPresentation } from "./terminal-presentation"
 
 export const codexCapabilities: EngineCapabilities = {
+  firstPromptImages: {
+    kind: "argv",
+    build: (argv, images, text) => [...argv, ...images.map((path) => `--image=${path}`), "--", text],
+  },
   cursorImageEnv: { TERM_PROGRAM: "rove-kitty" },
   preparePromptSubmission: (prompt) => {
     return /^[\/!]/.test(prompt.trimStart()) ? prompt : `${prompt} `

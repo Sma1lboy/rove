@@ -1,10 +1,12 @@
 import { AUTO_ROUTING_TIERS, readAutoRoutingTable } from "@sma1lboy/rove-core/engine/auto-routing.ts"
+import { protocolSpec } from "@sma1lboy/rove-core/engine/engine-presets.ts"
 import { engineEntry } from "@sma1lboy/rove-core/engine/registry.ts"
 import { t } from "@sma1lboy/rove-core/i18n/index.ts"
 import {
   appendAttachmentRefs,
   asAttachmentPaths,
   captureClipboardAttachment,
+  stagePromptImage,
 } from "@sma1lboy/rove-core/lib/attachments.ts"
 import { type VendorId, nextVendorWithin, prevVendorWithin } from "@sma1lboy/rove-core/types/vendor.ts"
 import type { AdoptableWorktree } from "@sma1lboy/rove-core/types/worktree.ts"
@@ -76,7 +78,6 @@ export function useNewTaskViewModel(props: NewTaskDialogProps) {
   const [attachments, setAttachments] = useState<readonly string[]>([])
   const addAttachments = (paths: readonly string[]) =>
     setAttachments((prev) => [...prev, ...paths.filter((p) => !prev.includes(p))])
-  const firstMessage = appendAttachmentRefs(prompt.trim(), attachments).trim()
 
   usePromptPaste(active && field === "prompt", (text, event) => {
     const paths = asAttachmentPaths(text)
@@ -157,6 +158,10 @@ export function useNewTaskViewModel(props: NewTaskDialogProps) {
   }, [repoField.repo, clone.cloneUrl, clone.cloneParent, clone.cloneFolder, adopt.adoptFilter])
 
   function commitExisting(): void {
+    const firstMessage = appendAttachmentRefs(
+      prompt.trim(),
+      protocolSpec(vendor).capabilities?.firstPromptImages ? attachments.map(stagePromptImage) : attachments,
+    ).trim()
     const model = modelVisible ? modelField.value.trim() : ""
     const r = expandedRepo
     const plain = !noFolder && r !== "" && isPlainFolder(r)

@@ -3,6 +3,7 @@ import type { PtyPeekResult } from "@sma1lboy/rove-daemon/daemon/protocol"
 import type { PtySessionInfo } from "@sma1lboy/rove-daemon/daemon/pty-host"
 import { terminalRows } from "@sma1lboy/rove-daemon/daemon/terminal-rows"
 import { engineSpec } from "./engine-spec.ts"
+import type { FirstPrompt } from "./first-prompt.ts"
 import type { PsSnapshot } from "./foreground.ts"
 import { awaitUnblockedScreen } from "./hosted-screen-readiness.ts"
 import {
@@ -84,7 +85,7 @@ export async function pastePromptWhenEngineUp(
   rpc: HostedSessionRpc,
   key: string,
   engineBin: string | undefined,
-  prompt: string,
+  prompt: FirstPrompt,
   opts: PasteFirstMessageOptions = {},
 ): Promise<PromptWriteOutcome | null> {
   const sleep = opts.sleep ?? ((ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)))
@@ -103,7 +104,11 @@ export async function pastePromptWhenEngineUp(
       }))
     )
       return null
-    return await writeHostedPromptIfLive(rpc, key, prompt, { ...opts, vendor: engine.vendor })
+    return await writeHostedPromptIfLive(rpc, key, typeof prompt === "string" ? prompt : prompt.text, {
+      ...opts,
+      vendor: engine.vendor,
+      images: typeof prompt === "string" ? undefined : prompt.images,
+    })
   }
   return null
 }

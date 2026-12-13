@@ -1,4 +1,5 @@
 import { parse } from "@ansi-tools/parser"
+import type { FirstPrompt } from "@sma1lboy/rove-core/engine/first-prompt.ts"
 import type { TerminalStyleRewrite } from "@sma1lboy/rove-core/types/terminal-presentation.ts"
 import { resolveSessionShell } from "@sma1lboy/rove-daemon/daemon/platform-shell"
 import type { TerminalDefaultColors } from "@sma1lboy/rove-daemon/daemon/terminal-colors"
@@ -24,7 +25,7 @@ export type TaskPtyOpts = {
   shell?: string
   command?: readonly string[]
   initialInput?: string
-  firstMessage?: string
+  firstMessage?: FirstPrompt
   engineBin?: string
   restore?: ParkedScreen
 }

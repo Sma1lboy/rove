@@ -1,3 +1,4 @@
+import type { FirstPrompt } from "@sma1lboy/rove-core/engine/first-prompt.ts"
 /** @jsxImportSource @opentui/react */
 
 import { TextAttributes } from "@opentui/core"
@@ -55,7 +56,7 @@ export function TerminalSplit(props: {
   cwd: string
   command: readonly string[]
   initialInput?: string
-  firstMessage?: string
+  firstMessage?: FirstPrompt
   engineBin?: string
   splitTree: PersistedSplit | null
   onSplitChange: (next: PersistedSplit | null) => void

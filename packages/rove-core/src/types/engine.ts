@@ -6,6 +6,12 @@ export type { EngineQuotaAccount, EngineQuotaUsage, EngineQuotaWindow }
 export type { ContentBlock } from "./content"
 
 export interface EngineCapabilities {
+  readonly firstPromptImages?:
+    | { readonly kind: "paste"; readonly ready: (screen: string, count: number) => boolean }
+    | {
+        readonly kind: "argv"
+        readonly build: (argv: readonly string[], images: readonly string[], text: string) => readonly string[]
+      }
   readonly preparePromptSubmission?: (prompt: string) => string | null
   readonly beforePromptSubmit?: string
   readonly terminalPresentation?: EngineTerminalPresentation

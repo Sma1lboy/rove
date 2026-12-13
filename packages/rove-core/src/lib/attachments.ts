@@ -1,6 +1,6 @@
 import { randomBytes } from "node:crypto"
-import { existsSync, mkdirSync, writeFileSync } from "node:fs"
-import { isAbsolute, join } from "node:path"
+import { copyFileSync, existsSync, mkdirSync, writeFileSync } from "node:fs"
+import { dirname, extname, isAbsolute, join } from "node:path"
 import { promptAttachmentsDir } from "../env.ts"
 
 const ATTACHMENT_EXTENSION_REGEX = /\.(png|jpe?g|gif|webp|pdf)$/i
@@ -104,9 +104,25 @@ export async function captureClipboardAttachment(): Promise<string | null> {
   return null
 }
 
-function newAttachmentPath(): string {
+export function stagePromptImage(path: string): string {
+  if (
+    dirname(path) === promptAttachmentsDir() ||
+    !ATTACHMENT_EXTENSION_REGEX.test(path) ||
+    PDF_EXTENSION_REGEX.test(path)
+  )
+    return path
+  try {
+    const dest = newAttachmentPath(extname(path))
+    copyFileSync(path, dest)
+    return dest
+  } catch {
+    return path
+  }
+}
+
+function newAttachmentPath(extension = ".png"): string {
   const dir = promptAttachmentsDir()
   mkdirSync(dir, { recursive: true })
   const stamp = new Date().toISOString().slice(0, 10).replaceAll("-", "")
-  return join(dir, `paste-${stamp}-${randomBytes(4).toString("hex")}.png`)
+  return join(dir, `paste-${stamp}-${randomBytes(4).toString("hex")}${extension}`)
 }

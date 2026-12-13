@@ -1,7 +1,8 @@
 import { repoBasename } from "@sma1lboy/rove-client/sidebar/groups.ts"
+import { protocolSpec } from "@sma1lboy/rove-core/engine/engine-presets.ts"
 import { engineDisplayName } from "@sma1lboy/rove-core/engine/interactive-command.ts"
 import { t } from "@sma1lboy/rove-core/i18n/index.ts"
-import { appendAttachmentRefs } from "@sma1lboy/rove-core/lib/attachments.ts"
+import { appendAttachmentRefs, stagePromptImage } from "@sma1lboy/rove-core/lib/attachments.ts"
 import { userFacingErrorMessage } from "@sma1lboy/rove-core/lib/error-message.ts"
 import { FORK_UNSUPPORTED_CODE } from "@sma1lboy/rove-core/orchestrator/errors.ts"
 import type { SpawnChildInput } from "@sma1lboy/rove-core/orchestrator/spawn-child.ts"
@@ -219,7 +220,12 @@ export function useQuickFork(
   }, [hooks.selectedId])
 
   async function onQuickFork(repo: string, result: QuickTaskResult, source?: QuickForkSource): Promise<void> {
-    const prompt = appendAttachmentRefs(result.prompt, result.attachments)
+    const prompt = appendAttachmentRefs(
+      result.prompt,
+      protocolSpec(result.vendor).capabilities?.firstPromptImages
+        ? result.attachments.map(stagePromptImage)
+        : result.attachments,
+    )
     if (result.attempts > 1) {
       const outcome = await runQuickForkRound(orch, repo, { ...result, prompt, attempts: result.attempts })
       if (outcome.failures.length > 0) {

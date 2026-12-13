@@ -1,4 +1,5 @@
 import { useRenderer } from "@opentui/react"
+import type { FirstPrompt } from "@sma1lboy/rove-core/engine/first-prompt.ts"
 import { errorMessage } from "@sma1lboy/rove-core/lib/error-message.ts"
 import { type RefObject, useCallback, useEffect, useRef, useState } from "react"
 import type {
@@ -38,7 +39,7 @@ export interface UseTerminalPtyOpts {
   machine?: string
   command: readonly string[] | undefined
   initialInput?: string
-  firstMessage?: string
+  firstMessage?: FirstPrompt
   engineBin?: string
   defaultColors?: TaskPtyOpts["defaultColors"]
   alternateScreenStyleRewrites?: TaskPtyOpts["alternateScreenStyleRewrites"]
