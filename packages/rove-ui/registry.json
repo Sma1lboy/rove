@@ -27,7 +27,13 @@
           "animate-sink-out": "sink-out 140ms ease-in forwards",
           "animate-menu-in": "menu-in 120ms cubic-bezier(0.16, 1, 0.3, 1)",
           "ease-snap": "cubic-bezier(0.2, 0, 0, 1)",
-          "animate-dot": "dot 1s ease-in-out infinite"
+          "animate-dot": "dot 1s ease-in-out infinite",
+          "animate-blur-in": "blur-in 260ms ease-out",
+          "animate-row-in": "row-in 320ms var(--ease-snap) both",
+          "animate-row-out": "row-out 200ms ease-in forwards",
+          "animate-row-new": "row-new 2600ms ease-out both",
+          "animate-fold-in": "fold-in 180ms var(--ease-snap) both",
+          "animate-fold-out": "fold-out 140ms ease-in forwards"
         },
         "light": {
           "subtle-foreground": "var(--muted-foreground)",
@@ -83,6 +89,60 @@
           },
           "40%": {
             "opacity": "1"
+          }
+        },
+        "@keyframes blur-in": {
+          "from": {
+            "opacity": "0.2",
+            "filter": "blur(5px)"
+          }
+        },
+        "@keyframes row-in": {
+          "from": {
+            "grid-template-rows": "0fr",
+            "opacity": "0",
+            "translate": "-8px 0"
+          },
+          "to": {
+            "grid-template-rows": "1fr"
+          }
+        },
+        "@keyframes row-out": {
+          "from": {
+            "grid-template-rows": "1fr"
+          },
+          "to": {
+            "grid-template-rows": "0fr",
+            "opacity": "0",
+            "translate": "-8px 0"
+          }
+        },
+        "@keyframes row-new": {
+          "0%, 45%": {
+            "background-color": "var(--primary-soft)"
+          },
+          "100%": {
+            "background-color": "transparent"
+          }
+        },
+        "@keyframes fold-in": {
+          "from": {
+            "grid-template-rows": "0fr",
+            "opacity": "0",
+            "margin-bottom": "calc(-1 * var(--fold-gap, 0px))"
+          },
+          "to": {
+            "grid-template-rows": "1fr"
+          }
+        },
+        "@keyframes fold-out": {
+          "from": {
+            "grid-template-rows": "1fr"
+          },
+          "to": {
+            "grid-template-rows": "0fr",
+            "opacity": "0",
+            "margin-bottom": "calc(-1 * var(--fold-gap, 0px))"
           }
         }
       }
@@ -342,6 +402,34 @@
           "path": "src/error-line.tsx",
           "type": "registry:ui",
           "target": "@ui/rove/error-line.tsx"
+        }
+      ]
+    },
+    {
+      "name": "motion",
+      "type": "registry:ui",
+      "title": "Fold, Swap and Arrive",
+      "description": "Three wrappers that show a change instead of jumping: Fold opens and closes a block by its own height, Swap blurs new text into focus, Arrive lets a row open into a list and fold back out when it leaves.",
+      "registryDependencies": ["@rove/theme", "@rove/cn"],
+      "files": [
+        {
+          "path": "src/motion.tsx",
+          "type": "registry:ui",
+          "target": "@ui/rove/motion.tsx"
+        }
+      ]
+    },
+    {
+      "name": "confirm-inline",
+      "type": "registry:ui",
+      "title": "ConfirmInline",
+      "description": "A confirm that opens in place under the thing it is about: a sentence, Cancel and the action.",
+      "registryDependencies": ["@rove/theme", "@rove/button", "@rove/motion"],
+      "files": [
+        {
+          "path": "src/confirm-inline.tsx",
+          "type": "registry:ui",
+          "target": "@ui/rove/confirm-inline.tsx"
         }
       ]
     }

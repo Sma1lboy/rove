@@ -8,13 +8,14 @@ npx shadcn@latest add @rove/button
 
 Rove imports these files directly (`@sma1lboy/rove-ui/button.tsx`), so there is one copy. `registry.json` lists what gets published; `bun run registry` turns it into the JSON files a registry serves.
 
-Today `Button`, `AgentStatus`, `Menu`, `Segmented`, `Tabs`, `Switch`, `Keycap`, `Dots`, `ErrorLine`, `Chevron` and `Mark` live here. The rest of `packages/rove-web/src/ui` moves over in later steps.
+Today `Button`, `AgentStatus`, `Menu`, `Segmented`, `Tabs`, `Switch`, `Keycap`, `Dots`, `ErrorLine`, `Fold`, `Swap`, `Arrive`, `ConfirmInline`, `Chevron` and `Mark` live here. The rest of `packages/rove-web/src/ui` moves over in later steps.
 
 ## Rules for a file in `src/`
 
 - Import a sibling as `./name`, with no `.ts` suffix. The shadcn CLI copies relative imports as they are, and not every project allows the suffix.
 - Every file of an item is `registry:ui` with `target: "@ui/rove/<file>"`, so the files land in one folder and the relative imports still resolve. The `rove/` folder keeps them apart from a project's own `button.tsx`.
 - Import nothing from `packages/rove-web`.
+- No `t()` and no store. Copy a component shows by itself is an English default that a prop overrides (`cancelLabel`); Rove passes its translation from a wrapper in `packages/rove-web/src/ui`. State comes in as props.
 - Name colours the way shadcn does (`bg-background`, `text-foreground`, `border-border`, `bg-primary`…). To read a variable directly use those names too (`var(--foreground)`), never `var(--accent)` or `var(--muted)`: in Rove a theme sets those two with a different meaning.
 
 ## Checking an install

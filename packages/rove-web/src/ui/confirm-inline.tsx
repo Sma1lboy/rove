@@ -1,30 +1,7 @@
-import type { ReactNode } from "react"
+import { ConfirmInline as UiConfirmInline } from "@sma1lboy/rove-ui/confirm-inline.tsx"
+import type { ComponentProps } from "react"
 import { t } from "../i18n/index.ts"
-import { Button, type ButtonTone } from "./button.tsx"
-import { Arrive } from "./motion.tsx"
-import { CONFIRM_INLINE, SETTINGS_ACTIONS } from "./settings.ts"
 
-export function ConfirmInline(props: {
-  title?: ReactNode
-  body: ReactNode
-  action: ReactNode
-  tone?: ButtonTone
-  busy?: boolean
-  onCancel: () => void
-  onConfirm: () => void
-}) {
-  return (
-    <Arrive fresh plain leave={() => true}>
-      <div className={CONFIRM_INLINE}>
-        {props.title && <strong>{props.title}</strong>}
-        <p>{props.body}</p>
-        <div className={SETTINGS_ACTIONS}>
-          <Button onClick={props.onCancel}>{t("dialog.cancel")}</Button>
-          <Button tone={props.tone ?? "danger"} disabled={props.busy} onClick={props.onConfirm}>
-            {props.action}
-          </Button>
-        </div>
-      </div>
-    </Arrive>
-  )
+export function ConfirmInline(props: Omit<ComponentProps<typeof UiConfirmInline>, "cancelLabel">) {
+  return <UiConfirmInline {...props} cancelLabel={t("dialog.cancel")} />
 }

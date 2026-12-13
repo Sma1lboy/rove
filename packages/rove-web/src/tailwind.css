@@ -11,11 +11,14 @@
 @import "tailwindcss/theme.css" layer(theme);
 @import "tailwindcss/utilities.css";
 @source "../../rove-ui/src";
-/* What Rove UI's components need besides colours, written once in packages/rove-ui/registry.json: the `touch`
-   variant (phones and tablets, where a control grows an invisible hit area), `border-hairline` (the one rule
-   weight; pair it with a colour, since Tailwind's `border` is 1px and, with no preflight, styleless) and the
-   shimmer a running row's title wears, the menu's and the waiting dots' motion, `ease-snap` (the rail's fold and
-   the panels' slide) and `w-narrow` (NARROW_QUERY of layout.ts as a media query, for what sits outside `.app`). */
+/* What Rove UI's components need besides colours, written once in packages/rove-ui/registry.json.
+   - `touch`: phones and tablets, where a control grows an invisible hit area.
+   - `w-narrow`: NARROW_QUERY of layout.ts as a media query, for what sits outside `.app`.
+   - `border-hairline`: the one rule weight. Pair it with a colour. Tailwind's `border` is 1px and styleless here.
+   - `ease-snap`: the rail's fold and the panels' slide.
+   - Motion: the shimmer of a running row's title, the menu, the waiting dots, and what Fold, Swap and Arrive play.
+     A row that arrives opens its own height and the rows under it slide down. Then its tint fades.
+     `--fold-gap` is the parent's row gap. The box takes it back while closed and nothing jumps by a gap. */
 @import "../../rove-ui/theme.css";
 
 /* Nerd Font icons (engine status lines, prompt themes, rail marks) without a font installed on the viewer's machine. */
@@ -507,14 +510,6 @@ button:focus-visible {
     }
   }
 
-  /* Text that was just swapped comes into focus: hiding and showing account names. */
-  --animate-blur-in: blur-in 260ms ease-out;
-  @keyframes blur-in {
-    from {
-      opacity: 0.2;
-      filter: blur(5px);
-    }
-  }
 
   /* A bot's built or single-picture face: one motion per thing it is doing. */
   --animate-messenger-flight: messenger-flight 780ms ease-in-out;
@@ -662,63 +657,7 @@ button:focus-visible {
       translate: 0 0;
     }
   }
-  /* A row that arrives in a list opens its own height, so the rows under it slide down; then its tint fades. */
-  --animate-row-in: row-in 320ms var(--ease-snap) both;
-  --animate-row-out: row-out 200ms ease-in forwards;
-  --animate-row-new: row-new 2600ms ease-out both;
-  --animate-fold-in: fold-in 180ms var(--ease-snap) both;
-  --animate-fold-out: fold-out 140ms ease-in forwards;
   --animate-bot-land: bot-land 460ms cubic-bezier(0.16, 1, 0.3, 1) 140ms both;
-  @keyframes row-in {
-    from {
-      grid-template-rows: 0fr;
-      opacity: 0;
-      translate: -8px 0;
-    }
-    to {
-      grid-template-rows: 1fr;
-    }
-  }
-  @keyframes row-out {
-    from {
-      grid-template-rows: 1fr;
-    }
-    to {
-      grid-template-rows: 0fr;
-      opacity: 0;
-      translate: -8px 0;
-    }
-  }
-  /* --fold-gap is the parent's row gap: the box takes it back while closed, so nothing jumps by a gap at either end. */
-  @keyframes fold-in {
-    from {
-      grid-template-rows: 0fr;
-      opacity: 0;
-      margin-bottom: calc(-1 * var(--fold-gap, 0px));
-    }
-    to {
-      grid-template-rows: 1fr;
-    }
-  }
-  @keyframes fold-out {
-    from {
-      grid-template-rows: 1fr;
-    }
-    to {
-      grid-template-rows: 0fr;
-      opacity: 0;
-      margin-bottom: calc(-1 * var(--fold-gap, 0px));
-    }
-  }
-  @keyframes row-new {
-    0%,
-    45% {
-      background-color: var(--accent-soft);
-    }
-    100% {
-      background-color: transparent;
-    }
-  }
   @keyframes bot-land {
     from {
       opacity: 0;
