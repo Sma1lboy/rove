@@ -1,5 +1,5 @@
 import { relativeAge } from "@sma1lboy/rove-core/lib/relative-time.ts"
-import { IconArchiveOff, IconSearch, IconSelect } from "@tabler/icons-react"
+import { IconArchiveOff, IconSelect } from "@tabler/icons-react"
 import { useEffect, useRef, useState } from "react"
 import { archivePlan } from "./archive-batch.ts"
 import { isBot } from "./bots.ts"
@@ -28,9 +28,9 @@ import {
   PG_TOP,
   pgHintClass,
 } from "./ui/page.ts"
-import { SETTINGS_SEARCH_ICON, SETTINGS_SEARCH_WRAP, TOOLBAR_SEARCH_INPUT } from "./ui/settings.ts"
 import { Pending, staleClass } from "./ui/stale.tsx"
 import { Tabs } from "./ui/tabs.tsx"
+import { ToolbarSearch } from "./ui/toolbar-search.tsx"
 import { TOOLBAR_HEIGHT } from "./ui/toolbar.ts"
 
 export function SessionsView({ model }: { model: AppModel }) {
@@ -160,20 +160,16 @@ function WorkspaceSessions({ scope, model }: { scope: string; model: AppModel })
           onChange={flip}
         />
         <div className="flex min-w-0 flex-wrap items-center gap-2 narrow:w-full">
-          <div className={`${SETTINGS_SEARCH_WRAP} min-w-0 w-60 narrow:flex-1`}>
-            <IconSearch className={SETTINGS_SEARCH_ICON} aria-hidden="true" />
-            <input
-              type="search"
-              className={TOOLBAR_SEARCH_INPUT}
-              aria-label={t("menu.archiveSearch")}
-              placeholder={t("menu.searchSessions")}
-              value={query}
-              onChange={(e) => {
-                setQuery(e.target.value)
-                setCursor(0)
-              }}
-            />
-          </div>
+          <ToolbarSearch
+            className="min-w-0 w-60 narrow:flex-1"
+            label={t("menu.archiveSearch")}
+            placeholder={t("menu.searchSessions")}
+            value={query}
+            onChange={(next) => {
+              setQuery(next)
+              setCursor(0)
+            }}
+          />
           {picked ? (
             <Button size="lg" disabled={busy} onClick={() => setPicked(null)}>
               {t("dialog.cancel")}
