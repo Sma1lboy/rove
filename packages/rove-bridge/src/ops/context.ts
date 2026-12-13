@@ -29,7 +29,7 @@ function contextMeter(ctx: EngineContextUsage | null): ContextMeter | null {
   const counted = (ctx.parts ?? []).filter((part) => !part.deferred)
   const rows: ContextRow[] = counted.length
     ? counted.map((part) => ({ ...part, share: share(part.tokens) })).sort((a, b) => b.tokens - a.tokens)
-    : [{ key: "used", tokens: used, share: share(used) }]
+    : [{ key: "used", tokens: used, ...(window ? { share: share(used) } : {}) }]
   if (window) rows.push({ key: "free", tokens: Math.max(0, window - used) })
   rows.push(...(ctx.parts ?? []).filter((part) => part.deferred))
   return { percent: window ? share(used) : null, used, window, rows, approximate: ctx.approximate === true }
