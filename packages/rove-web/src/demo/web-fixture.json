@@ -5091,5 +5091,25 @@
         "recent": []
       }
     ]
-  }
+  },
+  "welcome.env": {
+    "engines": [
+      {
+        "id": "claude",
+        "name": "Claude"
+      }
+    ],
+    "signedOut": [
+      {
+        "id": "codex",
+        "name": "Codex",
+        "signIn": "codex login"
+      }
+    ],
+    "git": true,
+    "start": {
+      "repo": "/work/payments-api"
+    }
+  },
+  "phone.list": { "phones": [] }
 }
