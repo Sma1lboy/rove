@@ -40,3 +40,17 @@ export function Save() {
 ## Copy that components show
 
 A few components show words of their own, such as the Cancel button of a dialog. The default is English and each one takes a prop to replace it (`cancelLabel`, `closeLabel`), so you can pass your own translation.
+
+## Two calls at startup
+
+Two pieces work through a script you start once, where your app mounts:
+
+```tsx
+import { followVisualViewport } from "@/components/ui/rove/follow-viewport"
+import { installTooltips } from "@/components/ui/rove/tooltip"
+
+followVisualViewport()
+installTooltips()
+```
+
+`followVisualViewport()` comes with Dialog and Sheet. It tracks the on-screen keyboard of a phone, so a dialog moves up when the keyboard opens and never sits under it. Without the call both still work, they just do not react to the keyboard. `installTooltips()` comes with the tooltip item and turns every `title` into a styled tooltip.
