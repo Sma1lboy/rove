@@ -30,9 +30,10 @@ You can also point to a newer binary with `ROVE_BUN=/path/to/bun`. `ROVE_SKIP_BU
 
 ## Rove will not start, or the screen is garbled, on an Apple silicon Mac or 64-bit Intel Linux
 
-On macOS arm64 and Linux x64, Rove uses a custom OpenTUI build for lower SSH bandwidth. Test with the stock library:
+On macOS arm64 and Linux x64, Rove uses a custom OpenTUI build for lower SSH bandwidth and does not install the stock library next to it. Install the stock library for your platform (`@opentui/core-darwin-arm64` or `@opentui/core-linux-x64`, at the version before `-rove` in `npm ls -g --all @sma1lboy/opentui-rove-darwin-arm64`, or the `linux-x64` one) and test with it:
 
 ```bash
+npm install -g @opentui/core-darwin-arm64@0.8.4
 ROVE_STOCK_OPENTUI=1 rove
 ```
 

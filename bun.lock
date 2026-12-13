@@ -89,11 +89,9 @@
         "yaml": "^2.9.0",
       },
       "optionalDependencies": {
-        "@opentui/core-darwin-arm64": "0.8.4",
         "@opentui/core-darwin-x64": "0.8.4",
         "@opentui/core-linux-arm64": "0.8.4",
         "@opentui/core-linux-arm64-musl": "0.8.4",
-        "@opentui/core-linux-x64": "0.8.4",
         "@opentui/core-linux-x64-musl": "0.8.4",
         "@opentui/core-win32-arm64": "0.8.4",
         "@opentui/core-win32-x64": "0.8.4",
