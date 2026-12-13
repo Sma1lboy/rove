@@ -1,4 +1,4 @@
-# The public docs site (packages/rove-docs), gated only when it can break.
+# The public docs site (packages/rove-docs) and Rove UI's site (packages/rove-ui-docs), gated only when they can break.
 #
 # This lived in ci.yml and ran on every PR, costing ~60s on changes that
 # could not possibly affect it. GitHub's `paths` filter only exists at the
@@ -25,6 +25,8 @@ on:
     paths:
       - "docs/**"
       - "packages/rove-docs/**"
+      - "packages/rove-ui/**"
+      - "packages/rove-ui-docs/**"
       - ".github/workflows/docs-site.yml"
   # Others' PRs; the owner's run `bun run pre-pr`, which builds the site when docs change.
   pull_request:
@@ -32,6 +34,8 @@ on:
     paths:
       - "docs/**"
       - "packages/rove-docs/**"
+      - "packages/rove-ui/**"
+      - "packages/rove-ui-docs/**"
       - ".github/workflows/docs-site.yml"
   workflow_dispatch:
 
@@ -70,3 +74,9 @@ jobs:
 
       - name: Build docs site (sync + next build)
         run: bun run --filter @sma1lboy/rove-docs build
+
+      # Rove UI's site (ui.rove.run): pages, stylesheet and the shadcn registry
+      # are all generated from packages/rove-ui/registry.json, so a broken
+      # registry fails here.
+      - name: Build Rove UI site (gen + next build)
+        run: bun run --filter @sma1lboy/rove-ui-docs build

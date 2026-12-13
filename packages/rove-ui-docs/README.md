@@ -17,4 +17,6 @@ Both run `scripts/gen.ts` first. It reads `packages/rove-ui/registry.json` and w
 
 ## Live previews
 
-`components/previews.tsx` maps a registry name to a small demo that imports the component from `@sma1lboy/rove-ui`. A component page shows its demo when the map has one and nothing when it does not. Five have one today: Button, Chip, AgentStatus, Switch and Segmented.
+`components/previews.tsx` maps a registry name to a small demo that imports the component from `@sma1lboy/rove-ui`. A component page shows its demo when the map has one and nothing when it does not. Every component has one except `cn`, which draws nothing.
+
+`bun run pre-pr` builds this site when `packages/rove-ui` or this package changes, and `.github/workflows/docs-site.yml` does on `main`, so a broken `registry.json` fails a check.

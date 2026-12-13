@@ -11,13 +11,16 @@
     "build": "bun run gen && next build"
   },
   "dependencies": {
+    "@floating-ui/dom": "^1.8.0",
     "@sma1lboy/rove-ui": "workspace:*",
+    "@tabler/icons-react": "^3.55.0",
     "fumadocs-core": "^16.15.10",
     "fumadocs-mdx": "^15.4.6",
     "fumadocs-ui": "^16.15.10",
     "next": "^16.3.8",
     "react": "^19.2.8",
-    "react-dom": "^19.2.8"
+    "react-dom": "^19.2.8",
+    "sonner": "^2.0.8"
   },
   "devDependencies": {
     "@tailwindcss/postcss": "^4.3.3",

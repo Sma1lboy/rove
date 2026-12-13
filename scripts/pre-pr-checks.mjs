@@ -184,6 +184,7 @@ export function touchedAreas(files) {
   const any = (re) => files.some((f) => re.test(f))
   return {
     docs: any(/^(docs\/|packages\/rove-docs\/|\.github\/workflows\/docs-site\.yml$)/),
+    uiDocs: any(/^packages\/(rove-ui|rove-ui-docs)\//),
     ios: any(/^(packages\/rove-ios\/|\.github\/workflows\/ios\.yml$)/),
     modWindows: any(
       /^(packages\/rove-daemon\/src\/mods\/|packages\/rove-daemon\/src\/client\/detached-spawn\.ts$|packages\/rove\/test\/behavior\/mod-process\/|packages\/rove-harness\/e2e\/mod-windows|\.github\/workflows\/mod-windows\.yml$)/,
