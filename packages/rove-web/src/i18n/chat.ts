@@ -34,8 +34,7 @@ export const en = {
     modeSwitch: "{mode} · click to switch",
     modelEffort: "Model and effort…",
     model: "Model",
-    compactAt: "Compact at",
-    compactDefault: "Claude default",
+    maxMode: "Max mode",
     mode: {
       ask: "Ask first",
       acceptEdits: "Accept edits",
@@ -107,8 +106,7 @@ export const zh: typeof en = {
     modeSwitch: "{mode} · 点击切换",
     modelEffort: "模型和推理强度…",
     model: "模型",
-    compactAt: "压缩上下文于",
-    compactDefault: "Claude 默认",
+    maxMode: "Max 模式",
     mode: {
       ask: "先问我",
       acceptEdits: "自动接受编辑",
