@@ -68,7 +68,7 @@ To force an immediate reload in the TUI, open **Settings → Dev → Reload sett
 
 ## Themes
 
-Rove bundles four themes (`claude`, `conductor`, `skylight`, `tokyonight`) with ten more hosted at [rove.run/themes](https://rove.run/themes). Pick light and dark themes in **Settings → Appearance** or switch from the CLI:
+Rove bundles four themes (`claude`, `conductor`, `skylight`, `tokyonight`) with eleven more hosted at [rove.run/themes](https://rove.run/themes). Pick light and dark themes in **Settings → Appearance** or switch from the CLI:
 
 ```bash
 rove theme list
