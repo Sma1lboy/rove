@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react"
 import { type PairedPhone, describeAgent, roveAppOf } from "rove-bridge/protocol"
 import { renderSVG } from "uqr"
-import { errorText } from "./dialogs.tsx"
 import { t, useLocale } from "./i18n/index.ts"
 import { useNarrow } from "./layout.ts"
 import type { AppModel } from "./model.ts"
@@ -20,6 +19,7 @@ import {
   PhoneConnectorSection,
   PhoneConnectorStackRow,
 } from "./ui/connectors-phone.tsx"
+import { errorText } from "./ui/dialogs.tsx"
 import { Dots } from "./ui/dots.tsx"
 import { PhoneGroup } from "./ui/phone.tsx"
 import {

@@ -1,11 +1,11 @@
 import { type FormEvent, useEffect, useState } from "react"
-import { ConfirmDialog, errorText } from "./dialogs.tsx"
 import { t } from "./i18n/index.ts"
 import type { AppModel } from "./model.ts"
 import { useRemembered } from "./remembered.ts"
 import { useStore } from "./store.ts"
 import { type PageId, dialog, page, toast } from "./ui.ts"
 import { Button } from "./ui/button.tsx"
+import { ConfirmDialog, errorText } from "./ui/dialogs.tsx"
 import { MOD_INSTALL } from "./ui/mods.ts"
 import { INPUT } from "./ui/text.ts"
 

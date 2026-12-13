@@ -5,8 +5,8 @@ import { t } from "./i18n/index.ts"
 import type { AppModel } from "./model.ts"
 import { type PrefKey, type Prefs, choicesOf, setPref, usePrefs } from "./prefs.ts"
 import { ts } from "./settings-copy.ts"
-import { Choice, Group, IntRow, TextRow, Toggle } from "./settings-rows.tsx"
 import { useStore } from "./store.ts"
+import { Choice, Group, IntRow, TextRow, Toggle } from "./ui/settings-rows.tsx"
 
 const LANGUAGES = [
   { value: "en", label: "English" },

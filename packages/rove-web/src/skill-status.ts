@@ -1,10 +1,10 @@
 import { useEffect } from "react"
 import type { BridgeClient } from "./bridge.ts"
-import { errorText } from "./dialogs.tsx"
 import { everyVisible } from "./every-visible.ts"
 import { ts } from "./settings-copy.ts"
 import { createStore } from "./store.ts"
 import { toast } from "./ui.ts"
+import { errorText } from "./ui/dialogs.tsx"
 
 export const skillMissing = createStore<readonly string[]>([])
 

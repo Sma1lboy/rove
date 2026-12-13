@@ -2,13 +2,13 @@ import { isDiskFull } from "@sma1lboy/rove-core/lib/error-message.ts"
 import { landRefusalText } from "@sma1lboy/rove-core/lib/land-refusal.ts"
 import type { TaskRow } from "rove-bridge/protocol"
 import { BridgeRequestError } from "./bridge.ts"
-import { ConfirmDialog, errorText } from "./dialogs.tsx"
 import { t } from "./i18n/index.ts"
 import type { AppModel } from "./model.ts"
 import { lastReply } from "./remembered.ts"
 import { openTodos } from "./task-todos.ts"
 import { tc } from "./tui-copy.ts"
 import { dialog, toast } from "./ui.ts"
+import { ConfirmDialog, errorText } from "./ui/dialogs.tsx"
 
 interface LandPreflight {
   readonly landedOn: string

@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
-import { errorText } from "./dialogs.tsx"
 import { type MachineRow, useMachines } from "./machines-view.tsx"
 import type { AppModel } from "./model.ts"
 import { lastReply, requestRemembered } from "./remembered.ts"
 import { toast } from "./ui.ts"
+import { errorText } from "./ui/dialogs.tsx"
 
 export interface LoginState {
   readonly state: "pending" | "syncing" | "failed"

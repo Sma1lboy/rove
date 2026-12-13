@@ -1,9 +1,9 @@
-import { DialogShell } from "./dialogs.tsx"
 import { t, useLocale } from "./i18n/index.ts"
 import type { AppModel } from "./model.ts"
 import { setPref } from "./prefs.ts"
 import { closeDialog } from "./ui.ts"
 import { Button } from "./ui/button.tsx"
+import { DialogShell } from "./ui/dialogs.tsx"
 import { DIALOG_BODY } from "./ui/overlay.ts"
 import {
   TERM_MODAL_BAR_HIGH,

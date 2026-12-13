@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test"
-import { fitsJoined } from "../src/settings-rows.tsx"
+import { fitsJoined } from "../src/ui/settings-rows.tsx"
 
 const picks = (...labels: string[]) => labels.map((label) => ({ label }))
 

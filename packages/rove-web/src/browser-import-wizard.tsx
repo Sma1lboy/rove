@@ -17,11 +17,11 @@ import {
   type SourceOutcome,
 } from "./browser-import-steps.tsx"
 import { type DesktopBrowserImportSourceId, type DesktopBrowserSource, desktopBrowser } from "./desktop-browser.ts"
-import { DialogShell } from "./dialogs.tsx"
 import { t, useLocale } from "./i18n/index.ts"
 import { closeDialog, dialog, toast } from "./ui.ts"
 import { BROWSER_PICK_LIST, BrowserPickerRow } from "./ui/browser-picker-row.tsx"
 import { Button } from "./ui/button.tsx"
+import { DialogShell } from "./ui/dialogs.tsx"
 import { ErrorLine } from "./ui/error-line.tsx"
 import { FIELD, FIELD_LABEL } from "./ui/form.ts"
 import { DIALOG_BODY } from "./ui/overlay.ts"

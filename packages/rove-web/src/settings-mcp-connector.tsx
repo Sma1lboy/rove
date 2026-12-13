@@ -1,6 +1,5 @@
 import { IconPlugConnected } from "@tabler/icons-react"
 import { useEffect, useState } from "react"
-import { errorText } from "./dialogs.tsx"
 import { t } from "./i18n/index.ts"
 import { useNarrow } from "./layout.ts"
 import type { AppModel } from "./model.ts"
@@ -16,6 +15,7 @@ import {
   PhoneConnectorHeader,
   PhoneConnectorSection,
 } from "./ui/connectors-phone.tsx"
+import { errorText } from "./ui/dialogs.tsx"
 import { Fact } from "./ui/fact.tsx"
 import { PhoneGroup } from "./ui/phone.tsx"
 import { Select } from "./ui/select.tsx"

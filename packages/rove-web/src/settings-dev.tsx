@@ -1,14 +1,14 @@
 import { useState } from "react"
 import type { BridgeClient } from "./bridge.ts"
-import { errorText } from "./dialogs.tsx"
 import { t } from "./i18n/index.ts"
 import { type PrefKey, type Prefs, setPref, usePrefs } from "./prefs.ts"
 import { ts } from "./settings-copy.ts"
-import { Group, Row, Toggle } from "./settings-rows.tsx"
 import { VoiceTakes } from "./settings-voice-takes.tsx"
 import { toast } from "./ui.ts"
 import { Button } from "./ui/button.tsx"
 import { ConfirmInline } from "./ui/confirm-inline.tsx"
+import { errorText } from "./ui/dialogs.tsx"
+import { Group, Row, Toggle } from "./ui/settings-rows.tsx"
 
 const FLAGS: readonly { key: PrefKey; label: string; hint: string }[] = [
   { key: "remoteProjects", label: "dev.remote", hint: "dev.remoteHint" },

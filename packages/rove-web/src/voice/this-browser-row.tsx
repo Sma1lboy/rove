@@ -1,9 +1,9 @@
 import { useEffect, useState } from "react"
 import { t } from "../i18n/index.ts"
 import { isTouch } from "../key-hints.ts"
-import { Choice, Row } from "../settings-rows.tsx"
 import { useStore } from "../store.ts"
 import { Button } from "../ui/button.tsx"
+import { Choice, Row } from "../ui/settings-rows.tsx"
 import { SETTINGS_VALUE } from "../ui/settings.ts"
 import { DEFAULT_DICTATE_CODE, dictateCode, keyName, recordingKey, setDictateCode } from "./dictate-key.ts"
 import {

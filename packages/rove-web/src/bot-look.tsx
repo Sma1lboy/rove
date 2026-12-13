@@ -2,7 +2,6 @@ import { useCallback, useEffect, useRef, useState } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
 import { BotAvatar } from "./bot-avatar.tsx"
 import { ACCS, type BotLook, HAIRS, HAIR_COLORS, botFaces, loadBotFace, visibleLook, warmBotParts } from "./bots.ts"
-import { DialogShell } from "./dialogs.tsx"
 import { t } from "./i18n/index.ts"
 import type { AppModel } from "./model.ts"
 import { markScrolling } from "./scroll-reveal.ts"
@@ -24,6 +23,7 @@ import {
   botLookWrap,
 } from "./ui/bot.ts"
 import { Button } from "./ui/button.tsx"
+import { DialogShell } from "./ui/dialogs.tsx"
 import { ACTIONS } from "./ui/text.ts"
 
 const NOBODY = { repo: "" }

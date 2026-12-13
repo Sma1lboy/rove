@@ -5,11 +5,11 @@ import { useNarrow } from "./layout.ts"
 import type { AppModel } from "./model.ts"
 import { type Mode, type PreviewTheme, themePreview, themesFor } from "./prefs-theme.ts"
 import { type ThemeEntry, loadPrefs, setPref } from "./prefs.ts"
-import { Row } from "./settings-rows.tsx"
 import { createStore, useStore } from "./store.ts"
 import { useThemePackages } from "./theme-package/runtime.ts"
 import { Button } from "./ui/button.tsx"
 import { Chevron } from "./ui/chevron.tsx"
+import { Row } from "./ui/settings-rows.tsx"
 import {
   SETTINGS_NAV_CHEVRON,
   SETTINGS_NOTE,

@@ -1,11 +1,11 @@
 import { type ReactNode, useEffect, useId, useState } from "react"
-import { composing } from "./ime.ts"
-import { useNarrow } from "./layout.ts"
-import { menu } from "./ui.ts"
-import { codeText } from "./ui/code-text.tsx"
-import { NumberField } from "./ui/number-field.tsx"
-import { Segmented } from "./ui/segmented.tsx"
-import { Select } from "./ui/select.tsx"
+import { composing } from "../ime.ts"
+import { useNarrow } from "../layout.ts"
+import { menu } from "../ui.ts"
+import { codeText } from "./code-text.tsx"
+import { NumberField } from "./number-field.tsx"
+import { Segmented } from "./segmented.tsx"
+import { Select } from "./select.tsx"
 import {
   ROW_NAME,
   ROW_UNDER,
@@ -23,9 +23,9 @@ import {
   SETTINGS_SAMPLE,
   SETTINGS_TEXT,
   SETTINGS_VALUE,
-} from "./ui/settings.ts"
-import { Switch } from "./ui/switch.tsx"
-import { TextField } from "./ui/text-field.tsx"
+} from "./settings.ts"
+import { Switch } from "./switch.tsx"
+import { TextField } from "./text-field.tsx"
 
 export function Group(props: { title?: string; hint?: string; settingId?: string; children: ReactNode }) {
   return (

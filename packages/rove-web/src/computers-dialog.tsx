@@ -8,7 +8,6 @@ import {
   rememberComputer,
   savedComputers,
 } from "./computers.ts"
-import { DialogShell } from "./dialogs.tsx"
 import { t, useLocale } from "./i18n/index.ts"
 import type { AppModel } from "./model.ts"
 import { claimPairCode } from "./pair-claim.ts"
@@ -17,6 +16,7 @@ import { ShowPairCode } from "./show-pair-code.tsx"
 import { useStore } from "./store.ts"
 import { dialog } from "./ui.ts"
 import { Button } from "./ui/button.tsx"
+import { DialogShell } from "./ui/dialogs.tsx"
 import { Dots } from "./ui/dots.tsx"
 import { FIELD, FIELD_LABEL } from "./ui/form.ts"
 import { DIALOG_BODY } from "./ui/overlay.ts"

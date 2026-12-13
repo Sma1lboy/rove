@@ -10,7 +10,6 @@ import {
   specificity,
 } from "./commands.ts"
 import { MAC_DESKTOP } from "./desktop-browser.ts"
-import { TextDialog } from "./dialogs.tsx"
 import { openHelp } from "./help-view.tsx"
 import { t } from "./i18n/index.ts"
 import { openRoutineEpisode, updateEpisode } from "./inbox-open.ts"
@@ -23,6 +22,7 @@ import { isSplit } from "./split-model.ts"
 import { openTab } from "./task-dialogs.tsx"
 import { TERMINAL } from "./term-focus.ts"
 import { dialog, openNewSessionFor, page, toast } from "./ui.ts"
+import { TextDialog } from "./ui/dialogs.tsx"
 
 export function typingInField(target: EventTarget | null): boolean {
   if (!(target instanceof HTMLElement)) return false

@@ -5,7 +5,7 @@ import type { AppModel } from "./model.ts"
 import { allowDesktopNotices, chime } from "./notify.ts"
 import { type PrefKey, type Prefs, choicesOf, prefsStore, setPref, usePrefs } from "./prefs.ts"
 import { ts } from "./settings-copy.ts"
-import { Choice, Group, Toggle } from "./settings-rows.tsx"
+import { Choice, Group, Toggle } from "./ui/settings-rows.tsx"
 import { type PushState, disablePush, enablePush, pushState } from "./web-push.ts"
 
 function PushToggle({ client }: { client: BridgeClient }) {

@@ -1,7 +1,6 @@
 import { en as tasksEn, zh as tasksZh } from "@sma1lboy/rove-core/i18n/messages/tasks.ts"
 import { useState } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
-import { DialogShell } from "./dialogs.tsx"
 import { t, useLocale } from "./i18n/index.ts"
 import { enterWorkspace } from "./layout.ts"
 import { groupByState, reasonKey, tasksOfMachine } from "./machines-overview.ts"
@@ -13,6 +12,7 @@ import { useStore } from "./store.ts"
 import { startNewTask } from "./ui.ts"
 import { closeDialog, dialog } from "./ui.ts"
 import { Button } from "./ui/button.tsx"
+import { DialogShell } from "./ui/dialogs.tsx"
 import {
   MC,
   MC_ACTIONS,

@@ -10,7 +10,6 @@ import { type PrefKey, type Prefs, choicesOf, setPref, usePrefs } from "./prefs.
 import { RAIL_GROUPS, RAIL_GROUP_LABEL, type RailGroup, railGroup, setRailGroup } from "./rail-group.ts"
 import { ts } from "./settings-copy.ts"
 import { FontSample, RunningTitleSample, StatusMarkSample } from "./settings-preview.tsx"
-import { Choice, Group, IntRow, TextRow, Toggle } from "./settings-rows.tsx"
 import { ThemeGallery } from "./settings-theme-gallery.tsx"
 import { STATUS_MARKS, type StatusMarkStyle, setStatusMarkStyle, useStatusMarkStyle } from "./status-mark.ts"
 import { useStore } from "./store.ts"
@@ -18,6 +17,7 @@ import { useMode } from "./task-colors.ts"
 import { ThemePackageNotes } from "./theme-package/settings-errors.tsx"
 import { closeDialog, settingsAt } from "./ui.ts"
 import { Segmented } from "./ui/segmented.tsx"
+import { Choice, Group, IntRow, TextRow, Toggle } from "./ui/settings-rows.tsx"
 
 const CHOICE_LABEL: Partial<Record<PrefKey, Record<string, string>>> = {
   themeMode: { dark: "appearance.modeDark", light: "appearance.modeLight", auto: "appearance.modeAuto" },
