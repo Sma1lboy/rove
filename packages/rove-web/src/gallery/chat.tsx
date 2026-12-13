@@ -1,0 +1,185 @@
+import { CARDS, CARD_KINDS, type CardKind } from "@sma1lboy/rove-core/cards/cards.ts"
+import { useState } from "react"
+import { CardView } from "../cards/card-view.tsx"
+import type { DesktopBrowserImportSourceId } from "../desktop-browser.ts"
+import { MarkdownView } from "../markdown-view.tsx"
+import { RowTokens } from "../row-tokens.tsx"
+import { Thinking, ToolRow, ToolsFold } from "../transcript-parts.tsx"
+import { BotSection } from "../ui/bot-section.tsx"
+import { BrowserLogo } from "../ui/browser-logo.tsx"
+import { BrowserPickerRow } from "../ui/browser-picker-row.tsx"
+import { Button } from "../ui/button.tsx"
+import { Arrive } from "../ui/motion.tsx"
+import { Segmented } from "../ui/segmented.tsx"
+import { Tile } from "./tile.tsx"
+
+const MARKDOWN = `## Refund rounding
+
+The total was off by a cent because each line was rounded **before** the sum. Two changes:
+
+1. Sum first, round once in \`refund.ts\`.
+2. Keep cents as integers through the whole path.
+
+- [x] unit test for the 3-line case
+- [ ] backfill the 41 affected orders
+
+\`\`\`ts
+const total = Math.round(lines.reduce((sum, line) => sum + line.cents, 0))
+\`\`\`
+
+| Order | Before | After |
+| --- | --- | --- |
+| 1042 | 19.99 | 20.00 |
+| 1043 | 7.49 | 7.50 |
+
+> Nothing else reads the rounded lines. See [the migration notes](https://example.com/notes).
+`
+
+const SHOW = { thinking: true, output: true, duration: true, edits: true }
+
+const BROWSERS: readonly { id: DesktopBrowserImportSourceId; name: string; subtitle: string }[] = [
+  { id: "chrome", name: "Chrome", subtitle: "3 profiles" },
+  { id: "arc", name: "Arc", subtitle: "1 profile" },
+  { id: "brave", name: "Brave", subtitle: "not signed in anywhere" },
+]
+
+function Transcript() {
+  const [needle, setNeedle] = useState("")
+  const [kind, setKind] = useState<CardKind>("chart")
+  return (
+    <>
+      <Tile name="MarkdownView" from="markdown-view.tsx" wide>
+        <div className="flex w-full flex-col gap-2.5">
+          <Segmented
+            label="Highlight"
+            value={needle}
+            picks={[
+              { value: "", label: "No search" },
+              { value: "round", label: 'Highlight "round"' },
+            ]}
+            onPick={setNeedle}
+          />
+          <MarkdownView source={MARKDOWN} needle={needle} />
+        </div>
+      </Tile>
+      <Tile name="CardView and the six cards" from="cards/card-view.tsx" wide>
+        <div className="flex w-full flex-col gap-2.5">
+          <Segmented
+            label="Card"
+            value={kind}
+            picks={CARD_KINDS.map((value) => ({ value, label: value }))}
+            onPick={(value) => setKind(value as CardKind)}
+          />
+          <CardView key={kind} kind={kind} body={JSON.stringify(CARDS[kind].example)} open={false} />
+        </div>
+      </Tile>
+      <Tile name="ToolsFold, ToolRow, Thinking" from="transcript-parts.tsx" wide>
+        <div className="flex w-full flex-col">
+          <Thinking
+            text={
+              "The sum is rounded per line.\nRounding once at the end fixes the cent, and nothing else reads the rounded lines."
+            }
+          />
+          <ToolsFold count={3} bad={1} open>
+            <ToolRow
+              tool={{ callId: "1", name: "Read", summary: "src/refund.ts" }}
+              failed={false}
+              output={"export function refund(lines: Line[]) {\n  return lines.map(round).reduce(add, 0)\n}"}
+              ran={120}
+              show={SHOW}
+            />
+            <ToolRow
+              tool={{ callId: "2", name: "Bash", summary: "bun test refund" }}
+              failed
+              output={"refund › three lines\n  expected 20.00, received 19.99"}
+              ran={2300}
+              show={SHOW}
+            />
+            <ToolRow
+              tool={{ callId: "3", name: "Edit", summary: "src/refund.ts" }}
+              failed={false}
+              running
+              began={Date.now()}
+              show={SHOW}
+            />
+          </ToolsFold>
+        </div>
+      </Tile>
+    </>
+  )
+}
+
+function More() {
+  const [picked, setPicked] = useState<readonly string[]>(["chrome"])
+  const [rows, setRows] = useState<readonly number[]>([1, 2])
+  return (
+    <>
+      <Tile name="BrowserPickerRow, BrowserLogo" from="ui/browser-picker-row.tsx, ui/browser-logo.tsx">
+        <div className="flex w-full flex-col gap-1">
+          {BROWSERS.map((browser) => (
+            <BrowserPickerRow
+              key={browser.id}
+              sourceId={browser.id}
+              name={browser.name}
+              subtitle={browser.subtitle}
+              checked={picked.includes(browser.id)}
+              disabled={browser.id === "brave"}
+              onToggle={() =>
+                setPicked(
+                  picked.includes(browser.id) ? picked.filter((id) => id !== browser.id) : [...picked, browser.id],
+                )
+              }
+            />
+          ))}
+          <span className="flex items-center gap-2 pt-1">
+            <BrowserLogo id="chrome" size="sm" />
+            <BrowserLogo id="arc" size="sm" />
+            <BrowserLogo id="brave" size="sm" />
+          </span>
+        </div>
+      </Tile>
+      <Tile name="BotSection, RowTokens" from="ui/bot-section.tsx, row-tokens.tsx">
+        <div className="flex w-full flex-col gap-2">
+          <BotSection title="Working on" trailing={<Button variant="link">See all</Button>}>
+            <p className="m-0 text-muted">Two sessions, one waiting on you.</p>
+          </BotSection>
+          <span className="flex items-center gap-2 font-mono text-meta">
+            <RowTokens
+              tokens={[
+                { text: "CI red", tone: "error", source: "github-flow", expiresAt: 0 },
+                { text: "2 reviews", tone: "warning", source: "github-flow", expiresAt: 0 },
+                { text: "v1.4.2", source: "release", expiresAt: 0 },
+              ]}
+            />
+          </span>
+        </div>
+      </Tile>
+      <Tile name="Arrive" from="ui/motion.tsx">
+        <div className="flex w-full flex-col gap-1">
+          <span className="flex gap-2">
+            <Button variant="action" onClick={() => setRows([...rows, (rows.at(-1) ?? 0) + 1])}>
+              Add a row
+            </Button>
+            <Button variant="action" onClick={() => setRows(rows.slice(0, -1))}>
+              Remove one
+            </Button>
+          </span>
+          {rows.map((row, i) => (
+            <Arrive key={row} fresh={i === rows.length - 1 && row > 2}>
+              <div className="rounded-sm bg-raised px-2 py-1">Row {row}</div>
+            </Arrive>
+          ))}
+        </div>
+      </Tile>
+    </>
+  )
+}
+
+export function ChatTiles() {
+  return (
+    <>
+      <Transcript />
+      <More />
+    </>
+  )
+}
