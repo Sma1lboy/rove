@@ -15,6 +15,7 @@ import { type ThemeJson, themePicksFor } from "./theme-data"
 export const HOSTED_THEMES = [
   "catppuccin",
   "dracula",
+  "eigengrau",
   "everforest",
   "gruvbox",
   "kanagawa",

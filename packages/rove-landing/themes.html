@@ -100,7 +100,7 @@
     <div class="fig-col">
       <div class="t-scroll">
         <table class="sched">
-          <caption data-i18n="sched.cap">3 bundled, 10 hosted</caption>
+          <caption data-i18n="sched.cap">3 bundled, 11 hosted</caption>
           <thead>
             <tr>
               <th data-i18n="sched.th.theme">Theme</th>
@@ -130,6 +130,10 @@
           <tr style="--sp-bg:#282a36;--sp-panel:#21222c;--sp-bd:#44475a;--sp-txt:#f8f8f2;--sp-pri:#bd93f9;--sp-acc:#8be9fd;--sp-ok:#50fa7b;--sp-wrn:#f1fa8c;--sp-err:#ff5555">
             <th scope="row">dracula</th><td data-i18n="sched.hosted">Hosted</td><td class="t-n">50</td><td class="t-hex">#282a36</td>
             <td><span class="swt" role="img" aria-label="dracula specimen: ground #282a36, panel #21222c, border #44475a, text #f8f8f2, primary #bd93f9, accent #8be9fd, success #50fa7b, warning #f1fa8c, error #ff5555"><span class="c-bg"></span><span class="c-panel"></span><span class="c-bd"></span><span class="c-txt"></span><span class="c-pri"></span><span class="c-acc"></span><span class="c-ok"></span><span class="c-wrn"></span><span class="c-err"></span></span></td>
+          </tr>
+          <tr style="--sp-bg:#16161d;--sp-panel:#111117;--sp-bd:#2c2c38;--sp-txt:#ececf1;--sp-pri:#a9a9d4;--sp-acc:#8b8bb0;--sp-ok:#8cc8a0;--sp-wrn:#d8c27a;--sp-err:#e07a86">
+            <th scope="row">eigengrau</th><td data-i18n="sched.hosted">Hosted</td><td class="t-n">18</td><td class="t-hex">#16161d</td>
+            <td><span class="swt" role="img" aria-label="eigengrau specimen: ground #16161d, panel #111117, border #2c2c38, text #ececf1, primary #a9a9d4, accent #8b8bb0, success #8cc8a0, warning #d8c27a, error #e07a86"><span class="c-bg"></span><span class="c-panel"></span><span class="c-bd"></span><span class="c-txt"></span><span class="c-pri"></span><span class="c-acc"></span><span class="c-ok"></span><span class="c-wrn"></span><span class="c-err"></span></span></td>
           </tr>
           <tr style="--sp-bg:#2d353b;--sp-panel:#272e33;--sp-bd:#56635f;--sp-txt:#d3c6aa;--sp-pri:#a7c080;--sp-acc:#83c092;--sp-ok:#a7c080;--sp-wrn:#dbbc7f;--sp-err:#e67e80">
             <th scope="row">everforest</th><td data-i18n="sched.hosted">Hosted</td><td class="t-n">53</td><td class="t-hex">#2d353b</td>
@@ -242,7 +246,7 @@
           </div>
         </article>
       </div>
-      <p class="t-note" data-i18n-html="bundled.note">A selected row is filled with <code>primary</code> and its text is set to <code>selectedListItemText</code>. All thirteen themes resolve that text to their background, so a theme that spends <code>primary</code> on near-white reads as a plain inversion.</p>
+      <p class="t-note" data-i18n-html="bundled.note">A selected row is filled with <code>primary</code> and its text is set to <code>selectedListItemText</code>. All fourteen themes resolve that text to their background, so a theme that spends <code>primary</code> on near-white reads as a plain inversion.</p>
     </div>
   </section>
 
@@ -297,6 +301,29 @@
             <div class="sw"><span style="background:#bd93f9"></span><span style="background:#ff79c6"></span><span style="background:#50fa7b"></span><span style="background:#f1fa8c"></span><span style="background:#ff5555"></span><span style="background:#8be9fd"></span></div>
           </div>
           <button class="tc-cmd" type="button" data-install="https://rove.run/themes/dracula.json" title="rove theme add https://rove.run/themes/dracula.json"><span class="tc-cmd-t">dracula.json</span><span class="tc-hint" data-i18n="card.copy">Copy</span></button>
+        </article>
+        <article class="tcard" style="--t-bg:#16161d;--t-panel:#111117;--t-element:#1e1e27;--t-text:#ececf1;--t-muted:#7d7d94;--t-primary:#a9a9d4;--t-accent:#8b8bb0;--t-border:#2c2c38;--t-bordersub:#1e1e27;--t-success:#8cc8a0;--t-warning:#d8c27a;--t-error:#e07a86;--t-seltext:#16161d">
+          <h3 class="tc-name">eigengrau</h3>
+          <p class="tc-note" data-i18n="note.eigengrau">The grey you see with your eyes closed in a dark room, #16161d, not pure black. Muted lavender on top.</p>
+          <div class="preview">
+            <div class="mock">
+              <div class="mock-side">
+                <div class="m-hdr">Tasks</div>
+                <div class="m-row sel">fix/auth-retry</div>
+                <div class="m-row">feat/theme-picker</div>
+                <div class="m-row dim">chore/bump-deps</div>
+              </div>
+              <div class="mock-main">
+                <div class="m-top"><span class="m-state">● running</span><span class="m-chip">3 tabs</span></div>
+                <div class="m-add">+ retry on 401 once</div>
+                <div class="m-del">- throw immediately</div>
+                <div class="m-ctx">return session</div>
+                <div class="m-warn">! 2 files unstaged</div>
+              </div>
+            </div>
+            <div class="sw"><span style="background:#a9a9d4"></span><span style="background:#8b8bb0"></span><span style="background:#8cc8a0"></span><span style="background:#d8c27a"></span><span style="background:#e07a86"></span><span style="background:#7fa8e0"></span></div>
+          </div>
+          <button class="tc-cmd" type="button" data-install="https://rove.run/themes/eigengrau.json" title="rove theme add https://rove.run/themes/eigengrau.json"><span class="tc-cmd-t">eigengrau.json</span><span class="tc-hint" data-i18n="card.copy">Copy</span></button>
         </article>
         <article class="tcard" style="--t-bg:#2d353b;--t-panel:#272e33;--t-element:#343f44;--t-text:#d3c6aa;--t-muted:#9da9a0;--t-primary:#a7c080;--t-accent:#83c092;--t-border:#56635f;--t-bordersub:#4f585e;--t-success:#a7c080;--t-warning:#dbbc7f;--t-error:#e67e80;--t-seltext:#2d353b">
           <h3 class="tc-name">everforest</h3>
