@@ -1,6 +1,7 @@
 import fixture from "../../../rove-ios/Sources/RoveMobile/Demo/demo-fixture.json"
 import type { RelayTransport } from "../relay-transport.ts"
 import bots from "./bots-fixture.json"
+import { demoGroups } from "./groups.ts"
 import extras from "./web-fixture.json"
 
 type Json = null | boolean | number | string | Json[] | { [key: string]: Json }
@@ -119,6 +120,7 @@ function resolve(value: Json, now: number): Json {
 }
 
 export function answer(op: string, args: Obj = {}, now = Date.now()): Json {
+  if (op.startsWith("bots.group")) return demoGroups(op, args) as unknown as Json
   if (op === "tasks.tabs" && Array.isArray(args.taskIds)) {
     const tabsByTask: Obj = {}
     for (const id of args.taskIds) {

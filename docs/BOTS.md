@@ -27,6 +27,18 @@ rove bot create "Scout" --prompt "Each morning, tell me which of my pull request
 
 That one command creates `~/.rove/bots/scout/`, writes the prompt into its `SOUL.md`, opens its pinned session, and sends its first message, so the bot appears in the sidebar and greets you. It prints the session's task id. Leave out `--prompt` and the bot asks what it is for. `--hello "…"` gives it a first thing to do, `--no-hello` sends nothing and waits for your first message, and `--soul-file PATH` supplies the whole `SOUL.md` when you have written one.
 
+## Group chats
+
+In **Bots → New group**, select two to six visible bots on this computer. Give the group a name or keep the suggested one. Return through **Bots → Groups** and use **Edit group** to rename it or change who participates. New members can see recent group messages when they reply.
+
+- Write normally for a reply from the first bot you picked. The composer shows who will answer before you send.
+- Type `@` and choose one or more bots, for example `@Scout find the gaps. @Writer turn the findings into a checklist.` They answer once each in mention order. Each sees the earlier replies. Use `@everyone` for all members in selection order.
+- Only your messages start turns. A mention in a bot reply cannot start another turn. Wait for the replies before sending again. A hidden or unavailable bot gets a status in the thread and the other bots carry on.
+
+Each reply starts a fresh headless conversation with that bot's engine, model and `SOUL.md` in a separate group working directory. Rove includes the current turn and up to eight earlier group turns. It does not copy private chat transcripts or `MEMORY.md` into the prompt. The engine still runs locally with its normal file access. Group chat is text-only and declines tool approval requests. Use the bot's private chat for approvals and attachments. Each addressed bot uses its own engine quota.
+
+The bridge saves membership and numbered turns under `~/.rove/bot-groups/<group-id>/`. You can leave the page and come back while replies run. An interrupted turn stays in the history without automatically repeating work. Lark and WeChat keep their existing bot bindings.
+
 ## Ask a bot to make a bot
 
 In any bot's chat, say what you want: "make me a bot that sums up my GitHub notifications every morning". The bot asks what it still needs to know, writes the new bot's `SOUL.md` as a draft, opens the draft beside the chat, and asks you to approve it with a card. When you choose **Create it**, it creates the bot, which appears in the Bots list and says hello in its own chat.

@@ -11,6 +11,13 @@ export const DYNAMIC_COMMANDS = new Map<string, CommandHandler>([
     },
   ],
   [
+    "_bot-group-reply",
+    async (args) => {
+      const { runGroupReply } = await import("@sma1lboy/rove-core/engine/headless/group-reply.ts")
+      await runGroupReply(args)
+    },
+  ],
+  [
     "_headless",
     async (args) => {
       const { runHeadlessSubcommand } = await import("@sma1lboy/rove-core/engine/headless/host.ts")

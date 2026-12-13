@@ -84,6 +84,9 @@ const SCENES: readonly Scene[] = [
   { name: "inbox", steps: ["inbox 9"] },
   { name: "inbox-bot", steps: ["6 waiting on you"] },
   { name: "bots", steps: ["Bots"] },
+  { name: "bot-group-new", steps: ["Bots", "New group"] },
+  { name: "bot-group-chat", steps: ["Bots", "Groups", "Release planning"] },
+  { name: "bot-group-mention", steps: ["Bots", "Groups", "Release planning", "Mention a bot"] },
   { name: "bot-unread", steps: ["Alfred"] },
   { name: "add-bot", steps: ["Add bot"] },
   { name: "group-sort", steps: ["Group and sort"] },
@@ -216,6 +219,10 @@ async function run({ size, scheme, scene }: (typeof jobs)[number]): Promise<void
         await page.getByText("payments-api", { exact: true }).first().click({ button: "right", timeout: STEP_MS })
       }
       for (const step of steps) await click(page, step)
+      if (scene.name === "bot-group-mention") {
+        const menu = page.locator('[data-tp-part="composer-picker"]')
+        await menu.getByRole("button", { name: "Yuzu" }).waitFor({ timeout: STEP_MS })
+      }
       if (scene.name === "bot-new-routine") {
         const composer = page.getByRole("dialog", { name: "New routine" })
         await composer.getByText("Alfred", { exact: true }).waitFor({ timeout: STEP_MS })

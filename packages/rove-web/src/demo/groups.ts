@@ -1,0 +1,67 @@
+import { type BotGroup, type GroupTurn, groupMembers, groupRecipients } from "@sma1lboy/rove-core/bots/group.ts"
+
+import { t } from "../i18n/index.ts"
+
+const members = groupMembers([
+  { taskId: "B-ALFRED", id: "alfred", name: "Alfred" },
+  { taskId: "B-MOMO", id: "yuzu", name: "Yuzu" },
+])
+const first: BotGroup = { id: "brief", name: "Release planning", members, updated: 1, seq: 1 }
+const groups = new Map([[first.id, first]])
+const history = new Map<string, GroupTurn[]>([
+  [
+    first.id,
+    [
+      {
+        seq: 1,
+        text: "@Alfred what’s still open? @Yuzu turn that into a launch checklist.",
+        replies: members.map((member) => ({
+          member,
+          state: "done",
+          text:
+            member.id === "alfred"
+              ? "The refund webhook test is still flaky. The invoice labels are already merged."
+              : "1. Fix the webhook test and rerun the payments suite.\n2. Check the invoice labels on staging.\n3. Tag the release once both checks pass.",
+        })),
+      },
+    ],
+  ],
+])
+
+export function demoGroups(op: string, args: Record<string, unknown>) {
+  if (op === "bots.groups") return { groups: [...groups.values()] }
+  const id = String(args.id ?? groups.size)
+  const group = groups.get(id)
+  const turns = history.get(id) ?? []
+  if (op === "bots.groupSave") {
+    const chosen = (args.members as { id: string }[]).flatMap((bot) => members.find((m) => m.id === bot.id) ?? [])
+    const next = { id, name: String(args.name), members: chosen, updated: Date.now(), seq: turns.length }
+    groups.set(id, next)
+    return next
+  }
+  if (!group) return {}
+  if (op === "bots.groupRead") {
+    const turn = turns.at(-1) ?? null
+    if (turn?.replies.some((r) => r.state === "pending")) {
+      turns[turns.length - 1] = {
+        ...turn,
+        replies: turn.replies.map(({ member }) => ({ member, state: "done", text: t("bots.demoReply") })),
+      }
+    }
+    return { group, turn }
+  }
+  if (op === "bots.groupHistory") return { turns: turns.slice(0, Number(args.before) - 1) }
+  if (op === "bots.groupSend") {
+    const text = String(args.text)
+    const seq = turns.length + 1
+    turns.push({
+      seq,
+      text,
+      replies: groupRecipients(group.members, text).map((member) => ({ member, state: "pending" })),
+    })
+    history.set(id, turns)
+    groups.set(id, { ...group, seq, updated: Date.now() })
+    return { seq }
+  }
+  return {}
+}

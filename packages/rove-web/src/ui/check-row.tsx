@@ -1,0 +1,58 @@
+import { IconCheck } from "@tabler/icons-react"
+import type { ReactNode } from "react"
+import { cn } from "./cn.ts"
+
+export interface PickProps {
+  readonly name: string
+  readonly subtitle?: string
+  readonly checked: boolean
+  readonly disabled?: boolean
+  readonly onToggle: () => void
+  readonly right?: ReactNode
+}
+
+export function CheckRow({
+  icon,
+  name,
+  subtitle,
+  checked,
+  disabled,
+  onToggle,
+  right,
+}: PickProps & { icon: ReactNode }) {
+  return (
+    <div
+      className={cn(
+        "flex items-center gap-2.5 px-3 py-2.5 transition-colors",
+        checked && !disabled && "bg-primary-soft",
+        disabled && "opacity-65",
+      )}
+    >
+      <label
+        className={cn(
+          "flex min-w-0 flex-1 items-center gap-2.5 text-left",
+          disabled ? "cursor-default" : "cursor-pointer",
+        )}
+      >
+        <input type="checkbox" className="peer sr-only" checked={checked} disabled={disabled} onChange={onToggle} />
+        <span
+          aria-hidden="true"
+          className={cn(
+            "grid size-4 flex-none place-items-center rounded-sm border-hairline transition-colors peer-focus-visible:outline-1 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-ring",
+            checked && !disabled
+              ? "border-primary bg-primary text-primary-foreground"
+              : "border-border-strong bg-card text-transparent",
+          )}
+        >
+          <IconCheck className="size-3" stroke={3} aria-hidden="true" />
+        </span>
+        {icon}
+        <span className="flex min-w-0 flex-col">
+          <span className="truncate font-sans text-body font-medium text-foreground">{name}</span>
+          {subtitle && <span className="truncate font-sans text-meta text-muted-foreground">{subtitle}</span>}
+        </span>
+      </label>
+      {right && <div className="flex flex-none items-center gap-1.5">{right}</div>}
+    </div>
+  )
+}
