@@ -7,6 +7,7 @@ import {
   CHOICE_TITLE,
   DIALOG_BODY,
   DIALOG_CLOSE,
+  DIALOG_CLOSE_GLASS,
   DIALOG_HEAD,
   DIALOG_TITLE,
   INPUT,
@@ -19,6 +20,8 @@ import {
 import { ErrorLine } from "./error-line"
 import { Mark } from "./glyph"
 import { useGrow } from "./grow"
+import { usePhoneWide } from "./phone-wide"
+import { usePullDown } from "./pull-down"
 
 export interface DialogChrome {
   onClose: () => void
@@ -39,8 +42,15 @@ function errorText(err: unknown): string {
 }
 
 export function DialogClose({ label = "Close", onClick }: { label?: string; onClick: () => void }) {
+  const narrow = usePhoneWide()
   return (
-    <button type="button" className={DIALOG_CLOSE} aria-label={label} title={label} onClick={onClick}>
+    <button
+      type="button"
+      className={narrow ? DIALOG_CLOSE_GLASS : DIALOG_CLOSE}
+      aria-label={label}
+      title={label}
+      onClick={onClick}
+    >
       <Mark is="close" />
     </button>
   )
@@ -49,6 +59,8 @@ export function DialogClose({ label = "Close", onClick }: { label?: string; onCl
 export function DialogShell(props: { title: string; children: ReactNode; wide?: boolean } & DialogChrome) {
   const ref = useRef<HTMLDialogElement>(null)
   const close = props.onClose
+  const narrow = usePhoneWide()
+  const pull = usePullDown(close)
   useEffect(() => {
     if (ref.current && !ref.current.contains(document.activeElement)) ref.current.focus()
     const onKey = (e: KeyboardEvent) => {
@@ -62,7 +74,15 @@ export function DialogShell(props: { title: string; children: ReactNode; wide?: 
   }, [close])
   return (
     <div className={OVERLAY} onMouseDown={(e) => e.target === e.currentTarget && close()}>
-      <dialog ref={ref} tabIndex={-1} open className={dialogClass(props.wide)} aria-label={props.title}>
+      <dialog
+        ref={ref}
+        tabIndex={-1}
+        open
+        className={`${dialogClass(props.wide)} ${pull.className}`}
+        style={pull.style}
+        aria-label={props.title}
+        {...(narrow ? pull.bind : {})}
+      >
         <div className={DIALOG_HEAD}>
           <h1 className={DIALOG_TITLE}>{props.title}</h1>
           {props.closeButton ?? <DialogClose label={props.closeLabel} onClick={close} />}
