@@ -1,3 +1,6 @@
+import { appendFile, mkdtemp, truncate, writeFile } from "node:fs/promises"
+import { tmpdir } from "node:os"
+import path from "node:path"
 import {
   type SearchableTask,
   matchMessages,
@@ -7,7 +10,13 @@ import {
 import type { Message } from "@sma1lboy/rove-core/types/engine.ts"
 import { describe, expect, it, vi } from "vitest"
 
-const fake = vi.hoisted(() => ({ sessions: new Map<string, readonly unknown[]>(), tabs: new Map<string, string[]>() }))
+const fake = vi.hoisted(() => ({
+  sessions: new Map<string, readonly unknown[]>(),
+  tabs: new Map<string, string[]>(),
+  files: new Map<string, string>(),
+  bytes: 0,
+  wholeReads: 0,
+}))
 
 vi.mock("@sma1lboy/rove-core/tabs/tab-snapshot.ts", () => ({
   readTabsSnapshot: (taskId: string) => ({
@@ -17,17 +26,31 @@ vi.mock("@sma1lboy/rove-core/tabs/tab-snapshot.ts", () => ({
 vi.mock("@sma1lboy/rove-core/engine/engine-presets.ts", () => ({
   sessionProtocol: (v: string) => v,
 }))
-vi.mock("@sma1lboy/rove-core/engine/registry.ts", () => ({
-  supportsStructuredHistory: () => true,
-  protocolEntry: () => ({
-    history: {
-      listSessionIdsForWorktree: async () => [],
-      readHistory: async (id: string) => fake.sessions.get(id) ?? [],
-      transcriptPath: async () => null,
-      latestTranscriptMtimeForWorktree: async () => 0,
-    },
-  }),
-}))
+vi.mock("@sma1lboy/rove-core/engine/registry.ts", async () => {
+  const { claudeFold } = await import("@sma1lboy/rove-core/engine/claude-code-local/history-parse.ts")
+  const { fullHistory, readJsonlWindow } = await import("@sma1lboy/rove-core/engine/history-window.ts")
+  return {
+    supportsStructuredHistory: () => true,
+    protocolEntry: () => ({
+      history: {
+        listSessionIdsForWorktree: async () => [],
+        readHistory: async (id: string) => {
+          fake.wholeReads++
+          return fake.sessions.get(id) ?? []
+        },
+        readHistoryWindow: async (id: string, range: never) => {
+          const file = fake.files.get(id)
+          if (!file) return fullHistory((fake.sessions.get(id) ?? []) as never, range)
+          const window = await readJsonlWindow(file, claudeFold(id), range)
+          fake.bytes += window.bytesRead ?? 0
+          return window
+        },
+        transcriptPath: async (id: string) => fake.files.get(id) ?? null,
+        latestTranscriptMtimeForWorktree: async () => 0,
+      },
+    }),
+  }
+})
 
 const msg = (role: Message["role"], blocks: Message["blocks"], at = "2026-11-01T00:00:00Z"): Message => ({
   role,
@@ -107,5 +130,46 @@ describe("searchTasks", () => {
     const result = await searchTasks([task("t2")], "the   signing", 5)
     expect(result.matches.map((m) => m.snippet)).toEqual(["rotate the signing key today"])
     expect(result.truncated).toBe(false)
+  })
+})
+
+describe("searchTasks over a transcript file", () => {
+  const task: SearchableTask = { id: "big", title: "big", repo: "/r", worktreePath: "/w/big", vendor: "claude" }
+  const said = (n: number, text: string) =>
+    JSON.stringify({ timestamp: `2026-11-01T00:00:0${n % 10}Z`, message: { role: "user", content: text } })
+
+  it("reads the newest matching turns from the end of a large transcript without loading it", async () => {
+    const file = path.join(await mkdtemp(path.join(tmpdir(), "rove-search-")), "big.jsonl")
+    await writeFile(file, `${said(0, "first relay note")}\n`)
+    await truncate(file, 90 * 1024 * 1024)
+    await appendFile(
+      file,
+      `\n${[1, 2, 3, 4].map((n) => said(n, `relay note ${n}`)).join("\n")}\n${said(5, "unrelated")}\n`,
+    )
+    fake.tabs.set("big", ["s-big"])
+    fake.files.set("s-big", file)
+    fake.bytes = 0
+    fake.wholeReads = 0
+    const result = await searchTasks([task], "relay", 10)
+    expect(result.matches.map((m) => m.snippet)).toEqual(["relay note 4", "relay note 3", "relay note 2"])
+    expect(result.truncated).toBe(false)
+    expect(fake.wholeReads).toBe(0)
+    expect(fake.bytes).toBeLessThan(1024 * 1024)
+  })
+
+  it("stops at the per-session byte cap and says the result is partial", async () => {
+    const file = path.join(await mkdtemp(path.join(tmpdir(), "rove-search-")), "capped.jsonl")
+    const filler = Array.from({ length: 4000 }, (_, n) => said(n, `filler ${"x".repeat(500)}`)).join("\n")
+    await writeFile(file, `${said(0, "ancient relay")}\n${filler}\n`)
+    fake.tabs.set("big", ["s-cap"])
+    fake.files.set("s-cap", file)
+    fake.bytes = 0
+    const capped = await searchTasks([task], "ancient", 10, 1500, 256 * 1024)
+    expect(capped.matches).toEqual([])
+    expect(capped.truncated).toBe(true)
+    expect(fake.bytes).toBeLessThan(1024 * 1024)
+    const whole = await searchTasks([task], "ancient", 10)
+    expect(whole.matches.map((m) => m.snippet)).toEqual(["ancient relay"])
+    expect(whole.truncated).toBe(false)
   })
 })

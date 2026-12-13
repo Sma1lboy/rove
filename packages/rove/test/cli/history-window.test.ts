@@ -1,4 +1,4 @@
-import { appendFile, mkdir, mkdtemp, truncate, writeFile } from "node:fs/promises"
+import { appendFile, mkdir, mkdtemp, stat, truncate, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import path from "node:path"
 import { readTaskOutput } from "@sma1lboy/rove-api/cli/api/read-output.ts"
@@ -159,4 +159,36 @@ it("stops a page of a rollout whose messages sit megabytes apart once it has rea
   }
   expect(seen).toEqual(Array.from({ length: 40 }, (_, i) => `m${i + 1}`))
   expect(Math.max(...reads)).toBeLessThan(16 * 1024 * 1024)
+})
+
+it("pages back through stretches with no matching line, reading each byte once", async () => {
+  const root = await mkdtemp(path.join(tmpdir(), "rove-match-history-"))
+  const file = path.join(root, "t.jsonl")
+  const record = (text: string) =>
+    JSON.stringify({ timestamp: "2026-01-01T00:00:00Z", message: { role: "user", content: text } })
+  const filler = Array.from({ length: 4000 }, (_, n) => record(`filler ${n} ${"x".repeat(500)}`)).join("\n")
+  await writeFile(file, `${record("ancient relay")}\n${filler}\n`)
+  const size = (await stat(file)).size
+  const fold = claudeFold("s")
+  let before: { id: number; line: number } | undefined
+  let read = 0
+  let pages = 0
+  while (pages < 50) {
+    const page = await readJsonlWindow(file, fold, {
+      limit: 3,
+      readBudget: 256 * 1024,
+      match: "ancient",
+      ...(before ? { before } : {}),
+    })
+    read += page.bytesRead ?? 0
+    pages++
+    if (page.messages.length > 0 || !page.hasOlder) {
+      expect(page.messages.map((m) => (m.blocks[0] as { text: string }).text)).toEqual(["ancient relay"])
+      break
+    }
+    before = page.first
+  }
+  expect(pages).toBeGreaterThan(3)
+  expect(pages).toBeLessThan(50)
+  expect(read).toBeLessThan(size * 2.5)
 })

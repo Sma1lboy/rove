@@ -13,6 +13,7 @@ export interface HistoryRange {
   readonly before?: HistoryPos
   readonly from?: HistoryPos
   readonly readBudget?: number
+  readonly match?: string
 }
 
 export interface HistoryWindow {
@@ -114,6 +115,7 @@ export async function readJsonlWindow<S>(
     let pos = end
     let carry: Buffer | null = Buffer.alloc(0)
     let held = 0
+    let seen = end
     let target = range.limit
     let checkAt = range.readBudget ?? MAX_REGION
     for (;;) {
@@ -130,7 +132,8 @@ export async function readJsonlWindow<S>(
         }
         const found = splitLines(buf, start)
         const head = pos > 0 ? found.shift() : undefined
-        for (let i = found.length - 1; i >= 0; i--) lines.push(found[i] as Line)
+        if (found[0]) seen = found[0].start
+        for (let i = found.length - 1; i >= 0; i--) if (wanted(found[i] as Line)) lines.push(found[i] as Line)
         held += buf.length - (head?.text.length ?? 0)
         carry = head && head.text.length > MAX_LINE_BYTES ? null : (head?.text ?? Buffer.alloc(0))
         if (head && carry && buf === chunk) carry = Buffer.from(carry)
@@ -138,7 +141,7 @@ export async function readJsonlWindow<S>(
       if (lines.length < target && held < checkAt && pos > 0 && held < MAX_REGION) continue
       const region = foldLines([...lines].reverse(), (id) => !before || id < before.id)
       if (region.messages.length >= range.limit || pos === 0 || held >= MAX_REGION || spent(held, region)) {
-        const first = lines.at(-1)?.start ?? end
+        const first = seen
         return {
           ...region,
           first: { id: first, line: first },
@@ -152,8 +155,15 @@ export async function readJsonlWindow<S>(
     }
   }
 
+  function wanted(line: Line) {
+    return (
+      !range.match ||
+      (line.text.length <= MAX_LINE_BYTES && line.text.toString("utf8").toLowerCase().includes(range.match))
+    )
+  }
+
   function spent(bytes: number, region: { readonly messages: readonly Message[] }) {
-    return range.readBudget !== undefined && bytes >= range.readBudget && region.messages.length > 0
+    return range.readBudget !== undefined && bytes >= range.readBudget && (region.messages.length > 0 || !!range.match)
   }
 
   async function completeEnd(size: number) {
@@ -180,6 +190,7 @@ export async function readJsonlWindow<S>(
     const starts: number[] = []
     for (const { start, text } of lines) {
       if (text.length > MAX_LINE_BYTES) continue
+      if (!wanted({ start, text })) continue
       const before = fold.messages(state).length
       state = fold.step(text.toString("utf8"), state)
       for (let k = 0; k < fold.messages(state).length - before; k++) {
