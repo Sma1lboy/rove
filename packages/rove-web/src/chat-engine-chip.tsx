@@ -21,7 +21,7 @@ import { toast } from "./ui.ts"
 import { Button } from "./ui/button.tsx"
 import { CHAT_ENGINE_COMPACT, CHAT_ENGINE_FULL, CHAT_ENGINE_TEXT } from "./ui/chat-composer.tsx"
 import { Chevron } from "./ui/chevron.tsx"
-import { CLIP, MENU_NOTE, RULE, SUBMENU_DIM, rowClass } from "./ui/composer.ts"
+import { CLIP, DIM, MENU_NOTE, RULE, SUBMENU_DIM, rowClass } from "./ui/composer.ts"
 import { EngineIcon, type EngineIconData } from "./ui/engine-icon.tsx"
 import { Switch } from "./ui/switch.tsx"
 
@@ -218,19 +218,22 @@ function BotEngineChip(props: {
                   onOpen={() => setView("model")}
                 />
                 {current === "claude" && (
-                  <div className={`${rowClass({ cursor: false })} hover:bg-hover`}>
+                  // biome-ignore lint/a11y/noLabelWithoutControl: the control is the Switch button inside
+                  <label className={`${rowClass({ cursor: false })} cursor-pointer hover:bg-hover`}>
                     <span>{t("chatbar.maxMode")}</span>
-                    <Switch
-                      on={!!runtime.compactWindow}
-                      aria-label={t("chatbar.maxMode")}
-                      onClick={() => {
-                        const window = runtime.compactWindow ? null : MAX_MODE_WINDOW
-                        model.client
-                          .request("bots.setCompactWindow" as never, { taskId: task.id, tabId: liveTab, window })
-                          .then(() => setObservedCompactWindow(key, window), fail)
-                      }}
-                    />
-                  </div>
+                    <span className={DIM}>
+                      <Switch
+                        on={!!runtime.compactWindow}
+                        aria-label={t("chatbar.maxMode")}
+                        onClick={() => {
+                          const window = runtime.compactWindow ? null : MAX_MODE_WINDOW
+                          model.client
+                            .request("bots.setCompactWindow" as never, { taskId: task.id, tabId: liveTab, window })
+                            .then(() => setObservedCompactWindow(key, window), fail)
+                        }}
+                      />
+                    </span>
+                  </label>
                 )}
               </>
             }
