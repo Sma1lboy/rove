@@ -397,6 +397,7 @@ async function main() {
   }
 
   p.add(cachedJob(cache, "agent text", "agent-text", null, [{ cmd: "node", args: ["scripts/agent-text-gate.mjs"] }]))
+  p.add(job("no worktree hook", [{ cmd: "node", args: ["scripts/no-worktree-hook.mjs"] }]))
   p.add(
     incrementalJob(
       cache,

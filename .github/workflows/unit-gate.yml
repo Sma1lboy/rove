@@ -35,6 +35,9 @@ jobs:
         with:
           fetch-depth: 0
 
+      - name: No per-worktree hook in this repo
+        run: node scripts/no-worktree-hook.mjs
+
       - name: Check whether @sma1lboy/rove tests can be affected
         id: filter
         env:

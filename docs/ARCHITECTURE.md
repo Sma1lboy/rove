@@ -188,7 +188,7 @@ worktree on the shared branch name. `taskRepos(task)` (in `rove-daemon`'s
   export). Content is synced from `docs/` by `packages/rove-docs/scripts/sync-docs.mjs`
   (frontmatter injection + link rewriting); edit the source in `docs/`,
   never the generated copies.
-- `vendor/opentui/` — git submodule tracking Rove's maintained OpenTUI fork (`Sma1lboy/opentui-rove`, branch `rove`). Its `core` and `react` packages join the Bun workspace as `@opentui/core` and `@opentui/react` and are bundled into `@sma1lboy/rove`'s `dist/cli/` at build time; native libraries ship as platform `optionalDependencies` (`@sma1lboy/opentui-rove-*`, with upstream `@opentui/core-*` fallback on uncovered platforms or under `ROVE_STOCK_OPENTUI=1`). `.rove/init.sh` and `bun run setup` initialize the submodule for fresh worktrees.
+- `vendor/opentui/` — git submodule tracking Rove's maintained OpenTUI fork (`Sma1lboy/opentui-rove`, branch `rove`). Its `core` and `react` packages join the Bun workspace as `@opentui/core` and `@opentui/react` and are bundled into `@sma1lboy/rove`'s `dist/cli/` at build time; native libraries ship as platform `optionalDependencies` (`@sma1lboy/opentui-rove-*`, with upstream `@opentui/core-*` fallback on uncovered platforms or under `ROVE_STOCK_OPENTUI=1`). `bun run setup` initializes the submodule and installs dependencies in a fresh worktree; this repo ships no `.rove/init.sh`.
 - Official mods live in the separate
   [Sma1lboy/rove-mods](https://github.com/Sma1lboy/rove-mods) repo
   (`rove mod install Sma1lboy/rove-mods/<name>`). New mods use

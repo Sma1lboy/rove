@@ -2,7 +2,7 @@
 
 Local-first terminal UI for parallel AI coding sessions with git worktrees and local engine CLIs. A Session is one agent conversation in a Workspace; code/CLI still say Task and repo/project ([`docs/CONCEPTS.md`](./docs/CONCEPTS.md)). Bun monorepo under `packages/`; bare `src/…`/`test/…` paths mean `packages/rove/`.
 
-**`bun run pre-pr -- --body-file <body>` is the gate.** Failures say what to fix (commit, branch, PR/changeset form, AI attribution, comments, file size, UI evidence, web UI rules, doc paths, architecture guards); wrong test runner says which to use. This file holds only what no check sees.
+**`bun run pre-pr -- --body-file <body>` is the gate.** Failures say what to fix; wrong test runner says which to use. This file holds only what no check sees.
 
 ## How work lands on `main`
 
@@ -19,6 +19,7 @@ Local-first terminal UI for parallel AI coding sessions with git worktrees and l
 - **Every NEW or MOVED keybinding** ships only as PROPOSED: surface it, record it in `docs/design/keybinding-decisions.md`, update `docs/KEYBINDINGS.md`.
 - **Tech stack is locked:** TypeScript + `@opentui/core` + `@opentui/react` + React 19 + Bun.
 - Don't touch other agents' worktrees, `/Users/jacksonc/i/CLAUDE.md`, or global git config. `refs/` is read-only.
+- **No worktree install hook here**, committed or via `rove repo set` (we support them, don't use them): run `bun run setup` by hand.
 - No Linear. Backlog: `TODO.md` ([`docs/WORK-TRACKING.md`](./docs/WORK-TRACKING.md)). GitHub Issues are inbound user reports only.
 
 ## Running it
