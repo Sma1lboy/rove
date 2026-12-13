@@ -1,6 +1,15 @@
 import tailwindcss from "@tailwindcss/vite"
 import react from "@vitejs/plugin-react"
-import { defineConfig } from "vite"
+import { type Plugin, defineConfig } from "vite"
+
+const woff2Only: Plugin = {
+  name: "woff2-only",
+  enforce: "pre",
+  transform: (code, id) =>
+    id.includes("@fontsource/") && id.endsWith(".css")
+      ? code.replace(/,\s*url\([^)]+\.woff\) format\('woff'\)/g, "")
+      : null,
+}
 
 const bridge = process.env.ROVE_BRIDGE_URL ?? "ws://127.0.0.1:7878"
 const bridgeHttp = bridge.replace(/^ws/, "http")
@@ -16,7 +25,7 @@ export default defineConfig({
       "/themes": { target: bridgeHttp },
     },
   },
-  plugins: [react(), tailwindcss()],
+  plugins: [woff2Only, react(), tailwindcss()],
   worker: { format: "es" },
   build: {
     outDir: "dist",
