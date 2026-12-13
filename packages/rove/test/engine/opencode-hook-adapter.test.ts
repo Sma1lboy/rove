@@ -7,6 +7,7 @@ import {
   OpencodeFamilyHookAdapter,
   opencodeFamilyConfigDir,
   opencodeFamilyPluginPath,
+  opencodeTakesDefinition,
 } from "@sma1lboy/rove-core/engine/opencode-local/hook-adapter.ts"
 import { renderOpencodePluginSource } from "@sma1lboy/rove-core/engine/opencode-local/plugin-source.ts"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
@@ -40,6 +41,25 @@ async function loadPlugin(
     i: Record<string, unknown>,
   ) => Promise<Hooks>
   return { hooks: await factory(input), spawns }
+}
+
+interface Definition {
+  id: string
+  server: unknown
+  setup(ctx: unknown): (() => void) | undefined
+}
+
+function loadDefinition(): { definition: Definition; spawns: SpawnCall[] } {
+  const source = renderOpencodePluginSource({ vendor: "opencode", invocation: INVOCATION, module: "definition" })
+  const body = source
+    .replace(/^import \{ spawn \} from "node:child_process"$/m, "")
+    .replace(/^export default /m, "return ")
+  const spawns: SpawnCall[] = []
+  const spawn = (command: string, args: string[]) => {
+    spawns.push({ command, args })
+    return { on: () => {} }
+  }
+  return { definition: new Function("spawn", body)(spawn) as Definition, spawns }
 }
 
 function payloadOf(call: SpawnCall): Record<string, unknown> {
@@ -215,6 +235,62 @@ describe("generated opencode plugin source", () => {
   })
 })
 
+describe("generated opencode 2.x plugin definition", () => {
+  it("is the single default export, carrying the 1.x server and the 2.x setup", () => {
+    const source = renderOpencodePluginSource({ vendor: "opencode", invocation: INVOCATION, module: "definition" })
+    expect(source.match(/^export /gm)).toEqual(["export "])
+    expect(source).toMatch(/^export default \{ id: "rove-agent-state", server: RoveAgentState, setup \}$/m)
+  })
+
+  it("reports only its own directory's sessions from the shared event stream", async () => {
+    const { definition, spawns } = loadDefinition()
+    const at = (directory: string) => ({ directory })
+    const events = [
+      { type: "session.created", data: { sessionID: "s1" }, location: at("/repo/a") },
+      { type: "session.inbox.enqueued", data: { sessionID: "s1" }, location: at("/repo/a") },
+      { type: "session.execution.started", data: { sessionID: "s1" } },
+      { type: "session.inbox.enqueued", data: { sessionID: "other" }, location: at("/repo/b") },
+      { type: "session.execution.started", data: { sessionID: "other" } },
+      { type: "session.created", data: { sessionID: "kid", parentID: "s1" }, location: at("/repo/a") },
+      { type: "session.execution.succeeded", data: { sessionID: "kid" } },
+      { type: "permission.asked", data: { sessionID: "s1" }, location: at("/repo/a") },
+      { type: "form.created", data: { form: { sessionID: "kid" } }, location: at("/repo/a") },
+      {
+        type: "session.execution.failed",
+        data: { sessionID: "s1", error: { type: "api", message: "429 rate limit" } },
+      },
+      { type: "session.execution.succeeded", data: { sessionID: "s1" } },
+    ]
+    const stream = async function* () {
+      yield* events
+    }
+    const cleanup = definition.setup({ location: { directory: "/repo/a" }, event: { subscribe: stream } })
+    await vi.waitFor(() => expect(spawns).toHaveLength(6))
+    cleanup?.()
+    expect(spawns.map((c) => [verbOf(c), payloadOf(c)])).toEqual([
+      ["session-start", { cwd: "/repo/a", session_id: "s1" }],
+      ["turn-start", { cwd: "/repo/a", session_id: "s1" }],
+      ["awaiting-input", { cwd: "/repo/a", session_id: "s1", waiting: "permission" }],
+      ["awaiting-input", { cwd: "/repo/a" }],
+      ["turn-failed", { cwd: "/repo/a", session_id: "s1", error_message: "429 rate limit" }],
+      ["turn-complete", { cwd: "/repo/a", session_id: "s1" }],
+    ])
+  })
+})
+
+describe("opencodeTakesDefinition", () => {
+  it.each([
+    ["opencode v2.2.1", true],
+    ["1.19.6", true],
+    ["1.3.4", true],
+    ["1.3.3", false],
+    ["0.6.3", false],
+    [null, true],
+  ])("%s → %s", (output, expected) => {
+    expect(opencodeTakesDefinition(output)).toBe(expected)
+  })
+})
+
 describe("opencodeFamilyPluginPath", () => {
   it("uses each vendor's own config dir and plugin subdirectory", () => {
     expect(opencodeFamilyConfigDir("opencode", "/home/x")).toBe(join("/home/x", ".config", "opencode"))
@@ -255,6 +331,16 @@ describe("OpencodeFamilyHookAdapter install", () => {
     expect(first).toContain("--engine")
     await adapter.installActivityHooks(file)
     expect(readFileSync(file, "utf8")).toBe(first)
+  })
+
+  it("writes the 2.x definition or the legacy named export by installed opencode version", async () => {
+    mkdirSync(join(home, ".config", "opencode"), { recursive: true })
+    const file = opencodeFamilyPluginPath("opencode", home)
+    await new OpencodeFamilyHookAdapter("opencode", async () => "opencode v2.2.1").installActivityHooks(file)
+    expect(readFileSync(file, "utf8")).toContain("export default {")
+    await new OpencodeFamilyHookAdapter("opencode", async () => "0.6.3").installActivityHooks(file)
+    expect(readFileSync(file, "utf8")).toContain("export const RoveAgentState")
+    expect(readFileSync(file, "utf8")).not.toContain("export default")
   })
 
   it("removal deletes the file Rove owns and is safe to repeat", async () => {

@@ -14,7 +14,7 @@ export const OPENCODE: EngineScreenManifest = {
     { state: "blocked", any: ["△ permission required"] },
     { state: "blocked", all: ["esc dismiss"], any: ["enter confirm", "enter submit", "enter toggle"] },
     { state: "working", any: ["esc interrupt", "esc to interrupt", "ctrl+c to interrupt", "esc again to interrupt"] },
-    { state: "idle", any: ["enter send"] },
+    { state: "idle", any: ["enter send", "ask anything"] },
   ],
 }
 

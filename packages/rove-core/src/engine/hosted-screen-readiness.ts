@@ -10,6 +10,8 @@ export async function awaitUnblockedScreen(
 ): Promise<boolean> {
   const { Terminal } = await import("@xterm/headless")
   const deadline = Date.now() + opts.timeoutMs
+  const untilIdle = manifest.rules.some((rule) => rule.state === "idle")
+  let state: ReturnType<typeof classifyScreen> = null
   for (;;) {
     const peek = await rpc.request<PtyPeekResult>("pty.peek", { key, preamble: true })
     if (!peek.alive) return false
@@ -27,11 +29,12 @@ export async function awaitUnblockedScreen(
         { length: terminal.rows },
         (_, row) => buffer.getLine(buffer.baseY + row)?.translateToString(true) ?? "",
       )
-      if (classifyScreen(manifest, lines.join("\n")) !== "blocked") return true
+      state = classifyScreen(manifest, lines.join("\n"))
+      if (state !== "blocked" && (!untilIdle || state === "idle")) return true
     } finally {
       terminal.dispose()
     }
-    if (Date.now() >= deadline) return false
+    if (Date.now() >= deadline) return untilIdle && state !== "blocked"
     await opts.sleep(opts.intervalMs)
   }
 }
