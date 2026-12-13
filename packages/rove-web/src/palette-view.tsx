@@ -193,7 +193,9 @@ function PaletteDialog({
           }}
         />
         <div className={PALETTE_LIST} ref={list} style={{ maxHeight: `${(extra ? 18 : VISIBLE_ROWS) * 1.9}em` }}>
-          {entries.length === 0 && said.kind !== "searching" && <p className="text-muted">{helpText("noResults")}</p>}
+          {entries.length === 0 && said.kind !== "searching" && (
+            <p className="text-muted-foreground">{helpText("noResults")}</p>
+          )}
           {extra && shown.length > 0 && <SectionHead>{t("search.commands")}</SectionHead>}
           {shown.map((row) => {
             const i = next()
@@ -291,7 +293,7 @@ function PaletteDialog({
             <Note>{t("search.skipped", { count: said.reply.skipped.length })}</Note>
           )}
         </div>
-        <p className="keys-only text-muted">{helpText("run")}</p>
+        <p className="keys-only text-muted-foreground">{helpText("run")}</p>
       </div>
     </DialogShell>
   )

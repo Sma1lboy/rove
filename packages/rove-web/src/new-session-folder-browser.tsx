@@ -130,7 +130,7 @@ export function FolderBrowser(props: {
         ruled={false}
         onClick={props.onBack}
         trail={
-          <span className={`${CLIP_HEAD} ml-auto text-meta font-normal text-muted`}>
+          <span className={`${CLIP_HEAD} ml-auto text-meta font-normal text-muted-foreground`}>
             <bdi>{base}</bdi>
           </span>
         }
@@ -177,7 +177,7 @@ export function FolderBrowser(props: {
             <Fragment key={row.key}>
               {i === actions && (
                 <>
-                  {empty && <p className={`${EMPTY_NOTE} text-muted`}>{t("newSession.folderEmpty")}</p>}
+                  {empty && <p className={`${EMPTY_NOTE} text-muted-foreground`}>{t("newSession.folderEmpty")}</p>}
                   <div className={RULE} />
                 </>
               )}
@@ -192,7 +192,7 @@ export function FolderBrowser(props: {
                 onClick={(e) => open(row.key, withAdd(e))}
               >
                 <span className={NAME}>{row.text}</span>
-                {row.dim && <span className={`${DIM} text-muted`}>{row.dim}</span>}
+                {row.dim && <span className={`${DIM} text-muted-foreground`}>{row.dim}</span>}
                 {checked && (
                   <span className={row.dim ? CHECK_AFTER : CHECK} aria-hidden="true">
                     <Mark is="check" />

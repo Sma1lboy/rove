@@ -84,7 +84,7 @@ function LegacyAdoptPrompt(props: { model: AppModel; tasks: readonly Leftover[] 
   return (
     <DialogShell title={tc("tasks", "confirm.legacyAdoptTitle", { count: props.tasks.length })}>
       <div className={DIALOG_BODY}>
-        <p className="text-muted whitespace-pre-wrap">
+        <p className="text-muted-foreground whitespace-pre-wrap">
           {tc("tasks", "confirm.legacyAdoptBody", { list: summary(props.tasks) })}
         </p>
         <ErrorLine>{error}</ErrorLine>

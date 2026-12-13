@@ -88,7 +88,7 @@ export function SuggestField(props: {
                 }}
               >
                 <span>{item.text}</span>
-                {item.dim && <span className="text-muted"> {item.dim}</span>}
+                {item.dim && <span className="text-muted-foreground"> {item.dim}</span>}
               </button>
             </li>
           ))}

@@ -155,7 +155,7 @@ export function ContextReading({
       ? t("context.usedTokens", { tokens: used })
       : t("context.used", { percent: percentText(meter.percent) })
   const capacity = meter.window !== null && (
-    <span className="text-muted">
+    <span className="text-muted-foreground">
       {used} / {tokens(meter.window)}
     </span>
   )

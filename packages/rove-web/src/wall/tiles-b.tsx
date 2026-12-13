@@ -116,7 +116,7 @@ export function AgentMenuTile() {
   const picked = t > 4800 && t < 7400 ? 1 : 0
   return (
     <div className="flex h-full flex-col justify-center gap-1.5">
-      <p className={`${KICKER} px-1 text-muted`}>Out of quota? Switch agent</p>
+      <p className={`${KICKER} px-1 text-muted-foreground`}>Out of quota? Switch agent</p>
       <div className={menuClass().replace("fixed", "relative").replace("min-w-50", "")}>
         {AGENTS.map(([name, icon, key], i) => (
           <div key={name} className={menuItemClass({ selected: i === cursor })}>
@@ -155,7 +155,7 @@ export function ChecksTile() {
           {passed === JOBS.length ? "✓" : "●"}
         </span>
         Checks
-        <span className="text-muted">
+        <span className="text-muted-foreground">
           {passed} of {JOBS.length}
         </span>
       </div>
@@ -222,7 +222,7 @@ function Lane(p: { name: string; laneKey: string; cards: readonly (readonly [str
             <div className={KB_CARD_HEAD}>
               <span className={kbCardTitleClass(p.laneKey === "done")}>{title}</span>
             </div>
-            <div className={`${KB_CARD_FOOT} text-muted`}>
+            <div className={`${KB_CARD_FOOT} text-muted-foreground`}>
               <span>{agent}</span>
               <span>{p.laneKey === "done" ? "merged" : "12m"}</span>
             </div>
@@ -265,7 +265,7 @@ export function SearchTile() {
       <div className={`${INPUT} flex items-center gap-2`}>
         <span className="text-subtle">⌘K</span>
         {query || <span className="text-subtle">Search tasks and chats</span>}
-        {query && <span className="-ml-2 inline-block h-3.5 w-px bg-accent" />}
+        {query && <span className="-ml-2 inline-block h-3.5 w-px bg-primary" />}
       </div>
       {found && <p className={SEARCH_HEAD}>Tasks and chats</p>}
       {found &&
@@ -302,9 +302,9 @@ export function InboxTile() {
         <pre className={PEEK_TAIL}>{"● Added the toggle to Settings.\n● One thing I need from you:"}</pre>
         <p className={PEEK_QUESTION}>Which theme should be the default?</p>
         <div className={PEEK_CHOICES}>
-          <span className="text-accent">[ dark ]</span>
-          <span className="text-accent">[ light ]</span>
-          <span className={t > 1400 && t < 2400 ? "text-ink underline" : "text-accent"}>[ type an answer ]</span>
+          <span className="text-primary">[ dark ]</span>
+          <span className="text-primary">[ light ]</span>
+          <span className={t > 1400 && t < 2400 ? "text-ink underline" : "text-primary"}>[ type an answer ]</span>
         </div>
         <div className={PEEK_REPLY}>
           <span className={`${PEEK_FIELD} min-h-7 ${sent ? "text-subtle!" : ""}`}>
@@ -332,19 +332,19 @@ export function UsageTile() {
   const grow = Math.min(1, t / 2400)
   return (
     <div className="flex h-full flex-col justify-center font-mono text-meta">
-      <p className={`${KICKER} mb-1 text-muted`}>Tokens this week</p>
+      <p className={`${KICKER} mb-1 text-muted-foreground`}>Tokens this week</p>
       {DAYS.map(([day, len, tokens], i) => (
         <div key={day} className={USG_DAY}>
-          <span className="text-muted">{day}</span>
+          <span className="text-muted-foreground">{day}</span>
           <span className="flex min-w-0">
             <span
               className={USG_BAR}
               style={{ "--fill": `${(len / 14) * Math.min(1, grow * (1 + i * 0.15)) * 100}%` } as CSSProperties}
             >
-              <span className={`${USG_SEG} grow bg-accent`} />
+              <span className={`${USG_SEG} grow bg-primary`} />
             </span>
           </span>
-          <span className="col-span-3 text-right text-muted">{tokens}</span>
+          <span className="col-span-3 text-right text-muted-foreground">{tokens}</span>
         </div>
       ))}
     </div>

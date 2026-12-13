@@ -34,7 +34,7 @@ export function DiffToolbar(props: {
       </Button>
       {props.search}
       {props.files > 0 && (
-        <span className="flex min-w-0 basis-full flex-wrap items-center gap-x-1.5 text-muted">
+        <span className="flex min-w-0 basis-full flex-wrap items-center gap-x-1.5 text-muted-foreground">
           {t(props.files === 1 ? "review.totalsOne" : "review.totals", {
             files: props.files,
             added: props.added,

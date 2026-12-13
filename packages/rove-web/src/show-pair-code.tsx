@@ -39,7 +39,7 @@ export function ShowPairCode({ model }: { model: AppModel }) {
             alt={t("settings.connectors.phoneQrAlt")}
             src={`data:image/svg+xml;utf8,${encodeURIComponent(renderSVG(pairing.link, { blackColor: "#000", whiteColor: "#fff" }))}`}
           />
-          <div className="flex min-w-0 flex-1 flex-col gap-2 text-meta text-muted">
+          <div className="flex min-w-0 flex-1 flex-col gap-2 text-meta text-muted-foreground">
             {pairing.code && (
               <p className="flex flex-col gap-0.5">
                 <span>

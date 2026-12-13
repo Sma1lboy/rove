@@ -223,7 +223,7 @@ export function McpConnector({ model }: { model: AppModel }) {
                   </div>
                   {status.endpointUrl && (
                     <div className="flex flex-col gap-1 px-3 py-2.5">
-                      <span className="font-sans text-meta text-muted">{c("mcpEndpoint")}</span>
+                      <span className="font-sans text-meta text-muted-foreground">{c("mcpEndpoint")}</span>
                       <code className="select-all break-all font-mono text-meta text-ink">{status.endpointUrl}</code>
                     </div>
                   )}

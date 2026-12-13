@@ -82,7 +82,7 @@ export function PairingPrompt({ model }: { model: AppModel }) {
           <h1 className={DIALOG_TITLE}>{title}</h1>
         </div>
         <div className={DIALOG_BODY}>
-          <p className="text-muted">{lead}</p>
+          <p className="text-muted-foreground">{lead}</p>
           <div className={PAIR_VERIFY}>
             {digits}
             <span className={HINT}>{t("pairing.match")}</span>

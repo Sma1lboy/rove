@@ -250,7 +250,7 @@ function MenuRow({ title, label, onOpen }: { title: string; label: string; onOpe
   return (
     <Button variant="row" className={`${rowClass({ cursor: false })} hover:bg-hover`} onClick={onOpen}>
       <span>{title}</span>
-      <span className={`${SUBMENU_DIM} min-w-0 text-muted`}>
+      <span className={`${SUBMENU_DIM} min-w-0 text-muted-foreground`}>
         <span className={CLIP}>{label}</span>
         <Chevron right />
       </span>

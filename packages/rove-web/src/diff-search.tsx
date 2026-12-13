@@ -70,7 +70,7 @@ export function DiffSearchField({ search, onDone }: { search: DiffSearch; onDone
       />
       {search.query && (
         <>
-          <span className="whitespace-nowrap text-muted" aria-live="polite">
+          <span className="whitespace-nowrap text-muted-foreground" aria-live="polite">
             {search.hits.length
               ? t("review.searchCount", { n: search.at + 1, total: search.hits.length })
               : t("review.searchNone")}

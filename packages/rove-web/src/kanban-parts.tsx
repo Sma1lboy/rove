@@ -26,7 +26,7 @@ export const TONE: Record<string, string> = {
   "waiting-on-you": "text-error",
   landing: "text-success",
   "ready-for-review": "text-ink",
-  working: "text-accent",
+  working: "text-primary",
 }
 
 export function useEngines(model: AppModel): { engines: readonly EngineOption[]; defaultEngine: string } {

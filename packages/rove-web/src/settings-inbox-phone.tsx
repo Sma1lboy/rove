@@ -81,7 +81,7 @@ function PhoneTokenCard({
             />
           ) : (
             <PhoneFact label={c("chatAgent")}>
-              <span className="text-muted">{c("inboxNoSession")}</span>
+              <span className="text-muted-foreground">{c("inboxNoSession")}</span>
             </PhoneFact>
           ))}
         <PhoneFact label={c("inboxRate")}>{limits.join(" · ")}</PhoneFact>
@@ -170,7 +170,7 @@ export function InboxConnectorPhone(props: {
               </>
             ) : props.status ? (
               <div className="px-3 py-2.5">
-                <p className="m-0 font-sans text-meta text-muted">{c("inboxNone")}</p>
+                <p className="m-0 font-sans text-meta text-muted-foreground">{c("inboxNone")}</p>
               </div>
             ) : (
               <SectionPending

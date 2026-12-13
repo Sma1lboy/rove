@@ -92,17 +92,17 @@ function EventsFeed({ model, taskId }: { model: AppModel; taskId: string }) {
   }, [model, taskId])
   return (
     <div className={KB_SECTION}>
-      <h2 className={`${KICKER} text-muted`}>{kanban.detail.eventsLabel}</h2>
+      <h2 className={`${KICKER} text-muted-foreground`}>{kanban.detail.eventsLabel}</h2>
       {rows === null ? (
-        <p className="text-muted">{kanban.detail.eventsLoading}</p>
+        <p className="text-muted-foreground">{kanban.detail.eventsLoading}</p>
       ) : rows.length === 0 ? (
-        <p className="text-muted">{kanban.detail.eventsNone}</p>
+        <p className="text-muted-foreground">{kanban.detail.eventsNone}</p>
       ) : (
         rows.map((row) => (
           <div key={`${row.at}:${row.kind}:${row.tail}`} className={`mono ${KB_EVENT}`}>
-            <span className={`text-muted ${KB_AGE}`}>{relativeAge(row.at)}</span>
+            <span className={`text-muted-foreground ${KB_AGE}`}>{relativeAge(row.at)}</span>
             <span>{row.kind}</span>
-            {row.tail && <span className="text-muted">{row.tail}</span>}
+            {row.tail && <span className="text-muted-foreground">{row.tail}</span>}
           </div>
         ))
       )}
@@ -227,8 +227,8 @@ export function IssueDrawer(props: {
       : status === "hold"
         ? "text-warning"
         : status === "doing"
-          ? "text-accent"
-          : "text-muted"
+          ? "text-primary"
+          : "text-muted-foreground"
   const statusLabel = (value: IssueStatus) => kanban.detail.status[value]
 
   return (
@@ -243,13 +243,13 @@ export function IssueDrawer(props: {
       >
         <div className={DIALOG_HEAD}>
           {create ? (
-            <h1 className={`${KICKER} text-muted`}>{kanban.detail.newStory}</h1>
+            <h1 className={`${KICKER} text-muted-foreground`}>{kanban.detail.newStory}</h1>
           ) : (
-            <h1 className={`${KICKER} text-muted ${KB_DRAWER_HEAD}`}>
+            <h1 className={`${KICKER} text-muted-foreground ${KB_DRAWER_HEAD}`}>
               <span>#{issue.id}</span>
               <span className={statusTone}>{statusLabel(status)}</span>
-              <span className="text-muted">{fill(kanban.detail.created, { date: issue.created })}</span>
-              {linkedTaskId && <span className="text-accent">{kanban.detail.linked}</span>}
+              <span className="text-muted-foreground">{fill(kanban.detail.created, { date: issue.created })}</span>
+              {linkedTaskId && <span className="text-primary">{kanban.detail.linked}</span>}
             </h1>
           )}
           <DialogClose onClick={() => latest.current.close()} />
@@ -274,10 +274,10 @@ export function IssueDrawer(props: {
           <label className={FIELD}>
             <span className={`${FIELD_LABEL} ${KB_LABEL}`}>
               {kanban.detail.description}
-              <span className={`text-muted ${KB_HINT}`}>
+              <span className={`text-muted-foreground ${KB_HINT}`}>
                 {isTouch() ? t("pages.attachHintTouch") : kanban.detail.attachHint}
               </span>
-              {uploading && <span className="text-accent">…</span>}
+              {uploading && <span className="text-primary">…</span>}
             </span>
             <textarea
               ref={grow}
@@ -294,7 +294,7 @@ export function IssueDrawer(props: {
             <div className={FIELD}>
               <span className={`${FIELD_LABEL} ${KB_LABEL}`}>
                 {kanban.detail.statusLabel}
-                <span className={`keys-only text-muted ${KB_HINT}`}>←/→</span>
+                <span className={`keys-only text-muted-foreground ${KB_HINT}`}>←/→</span>
               </span>
               <SelectorField
                 fieldRef={at("status")}
@@ -326,7 +326,7 @@ export function IssueDrawer(props: {
               <div className={FIELD}>
                 <span className={`${FIELD_LABEL} ${KB_LABEL}`}>
                   {kanban.detail.engine}
-                  <span className={`keys-only text-muted ${KB_HINT}`}>←/→</span>
+                  <span className={`keys-only text-muted-foreground ${KB_HINT}`}>←/→</span>
                 </span>
                 <SelectorField
                   fieldRef={at("engine")}
@@ -365,7 +365,7 @@ export function IssueDrawer(props: {
               <div className={FIELD}>
                 <span className={`${FIELD_LABEL} ${KB_LABEL}`}>
                   {kanban.detail.workspace}
-                  <span className={`keys-only text-muted ${KB_HINT}`}>↑/↓</span>
+                  <span className={`keys-only text-muted-foreground ${KB_HINT}`}>↑/↓</span>
                 </span>
                 <SelectorField
                   fieldRef={at("workspace")}
@@ -394,7 +394,7 @@ export function IssueDrawer(props: {
               <div className={FIELD}>
                 <span className={`${FIELD_LABEL} ${KB_LABEL}`}>
                   {kanban.detail.jumpLabel}
-                  <span className={`keys-only text-muted ${KB_HINT}`}>←/→</span>
+                  <span className={`keys-only text-muted-foreground ${KB_HINT}`}>←/→</span>
                 </span>
                 <SelectorField
                   fieldRef={at("jump")}
@@ -419,7 +419,7 @@ export function IssueDrawer(props: {
                   ))}
                 </SelectorField>
               </div>
-              <p className={`touch:empty:hidden! text-muted ${KB_LEGEND}`}>
+              <p className={`touch:empty:hidden! text-muted-foreground ${KB_LEGEND}`}>
                 <Legend text={deviceHint(create ? kanban.detail.createLegend : kanban.detail.startLegend)} />
               </p>
               <div className={ACTIONS}>
@@ -457,12 +457,12 @@ export function IssueDrawer(props: {
                 </div>
               </div>
               <EventsFeed model={props.model} taskId={linkedTaskId} />
-              <p className={`touch:empty:hidden! text-muted ${KB_LEGEND}`}>
+              <p className={`touch:empty:hidden! text-muted-foreground ${KB_LEGEND}`}>
                 <Legend text={deviceHint(kanban.detail.openLegend)} />
               </p>
             </>
           ) : (
-            <p className={`touch:empty:hidden! text-muted ${KB_LEGEND}`}>
+            <p className={`touch:empty:hidden! text-muted-foreground ${KB_LEGEND}`}>
               <Legend text={deviceHint(kanban.detail.doneNote)} />
             </p>
           )}

@@ -63,7 +63,7 @@ export function TermEngineModal(props: { readonly model: AppModel }) {
   return (
     <DialogShell title={t("rail.termEngineModalTitle")} wide>
       <div className={DIALOG_BODY}>
-        <p className="text-muted">{t("rail.termEngineNotice")}</p>
+        <p className="text-muted-foreground">{t("rail.termEngineNotice")}</p>
         <div className={TERM_MODAL_GRID}>
           <div className={TERM_MODAL_CARD}>
             <div className={TERM_MODAL_HEAD}>

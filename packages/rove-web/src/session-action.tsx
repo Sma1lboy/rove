@@ -65,12 +65,12 @@ export function SessionAction({
   return (
     <div className="order-first flex min-w-0 flex-col gap-1 font-sans text-meta">
       <div className="flex min-w-0 flex-wrap items-center gap-1.5">
-        <span className="inline-flex max-w-full items-center gap-1.5 rounded-sm bg-accent-soft px-2 py-1 font-medium text-accent">
+        <span className="inline-flex max-w-full items-center gap-1.5 rounded-sm bg-accent-soft px-2 py-1 font-medium text-primary">
           <Icon className="size-3.5 shrink-0" aria-hidden="true" />
           <span className="truncate">{badge}</span>
         </span>
         <div className="flex min-w-0 flex-1 basis-60 items-center gap-1.5 narrow:order-last narrow:basis-full">
-          <span className="min-w-0 truncate text-muted" title={from}>
+          <span className="min-w-0 truncate text-muted-foreground" title={from}>
             {source}
           </span>
           <IconArrowRight className="size-3.5 shrink-0 text-subtle" aria-hidden="true" />
@@ -84,7 +84,7 @@ export function SessionAction({
           </Button>
         )}
       </div>
-      {hint && <span className="text-muted">{hint}</span>}
+      {hint && <span className="text-muted-foreground">{hint}</span>}
     </div>
   )
 }

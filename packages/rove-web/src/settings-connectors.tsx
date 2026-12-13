@@ -61,9 +61,9 @@ const MARK_TONE: Readonly<Record<Mark, string>> = {
   denied: "text-diff-removed",
   different: "text-warning",
   outdated: "text-warning",
-  offline: "text-muted",
-  noGh: "text-muted",
-  loading: "text-muted",
+  offline: "text-muted-foreground",
+  noGh: "text-muted-foreground",
+  loading: "text-muted-foreground",
 }
 
 function markText(mark: Mark, status: GithubStatus | null): string {
@@ -103,7 +103,7 @@ function DeviceFlow({ login, onCancel }: { login: LoginState; onCancel: () => vo
   if (login.state === "failed") {
     return (
       <div className={SETTINGS_PANEL}>
-        <span className="text-muted">{c("loginFailed", { error: login.error ?? "" })}</span>
+        <span className="text-muted-foreground">{c("loginFailed", { error: login.error ?? "" })}</span>
         <Button className="ml-auto" onClick={onCancel}>
           {c("dismiss")}
         </Button>
@@ -113,7 +113,7 @@ function DeviceFlow({ login, onCancel }: { login: LoginState; onCancel: () => vo
   if (login.state === "syncing") {
     return (
       <div className={SETTINGS_PANEL}>
-        <span className="text-muted">{c("syncing")}</span>
+        <span className="text-muted-foreground">{c("syncing")}</span>
       </div>
     )
   }
@@ -134,7 +134,7 @@ function DeviceFlow({ login, onCancel }: { login: LoginState; onCancel: () => vo
           </a>
         </>
       ) : (
-        <span className="text-muted">{c("loading")}</span>
+        <span className="text-muted-foreground">{c("loading")}</span>
       )}
       <Button className="ml-auto" onClick={onCancel}>
         {t("dialog.cancel")}
@@ -175,7 +175,7 @@ function MachineLinePhone(p: LineProps) {
       >
         {detail && (
           <p
-            className="m-0 font-sans text-meta text-muted"
+            className="m-0 font-sans text-meta text-muted-foreground"
             title={[status?.authDetail, status?.ssh.detail].filter(Boolean).join(", ") || undefined}
           >
             {detail}
@@ -385,7 +385,7 @@ export function MachinesConnector({ model }: { model: AppModel }) {
         label={c("machines")}
         trailing={
           refreshing ? (
-            <span className="font-sans text-meta text-muted">{c("refreshing")}</span>
+            <span className="font-sans text-meta text-muted-foreground">{c("refreshing")}</span>
           ) : (
             <PhoneConnectorLink onClick={() => void refresh()}>{c("refresh")}</PhoneConnectorLink>
           )
@@ -425,7 +425,7 @@ export function MachinesConnector({ model }: { model: AppModel }) {
       <div className={MACHINE_HEAD}>
         <h2 className={SETTINGS_GROUP_LABEL}>{c("machines")}</h2>
         {refreshing ? (
-          <span className="text-meta text-muted">{c("refreshing")}</span>
+          <span className="text-meta text-muted-foreground">{c("refreshing")}</span>
         ) : (
           <Button hit="tight" onClick={() => void refresh()}>
             {c("refresh")}

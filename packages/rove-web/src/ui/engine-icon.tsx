@@ -51,11 +51,11 @@ export function EngineIcon(props: {
       />
     )
   }
-  const tone = props.status && (look === "idle" ? "text-muted" : TONE_CLASS[props.status.tone])
+  const tone = props.status && (look === "idle" ? "text-muted-foreground" : TONE_CLASS[props.status.tone])
   const seed = props.icon ? "" : (props.seed ?? props.name ?? "").trim()
   return (
     <svg
-      className={`${CELL} ${tone ?? (props.icon || seed ? "text-ink" : "text-muted")} ${look === "working" ? BREATH : ""}`}
+      className={`${CELL} ${tone ?? (props.icon || seed ? "text-foreground" : "text-muted-foreground")} ${look === "working" ? BREATH : ""}`}
       viewBox={props.icon?.viewBox ?? "0 0 14 14"}
       role={props.name ? "img" : undefined}
       aria-label={props.name}
@@ -92,7 +92,7 @@ export function EngineIcon(props: {
       ) : seed ? (
         <>
           <rect
-            className={tone ? undefined : "stroke-accent"}
+            className={tone ? undefined : "stroke-primary"}
             x="0.9"
             y="0.9"
             width="12.2"

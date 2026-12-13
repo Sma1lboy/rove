@@ -131,7 +131,7 @@ export function BackgroundSection({ model, task }: { model: AppModel; task: Task
       onKeyDown={(e) => e.stopPropagation()}
     >
       <div className={CK_HEAD}>
-        <span className="flex-1 text-muted">{t("files.background.title")}</span>
+        <span className="flex-1 text-muted-foreground">{t("files.background.title")}</span>
       </div>
       {rows.map((row) => {
         const { glyph, tone } = GLYPH[row.status]

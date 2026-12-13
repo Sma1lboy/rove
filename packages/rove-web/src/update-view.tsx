@@ -230,21 +230,23 @@ export function UpdateView({ client }: { client: BridgeClient }) {
   const notesBody = (
     <>
       <p className={`mono ${UPDATE_VERSIONS}`}>
-        <span className="text-muted">{u.current}</span> <b>{versionLabel(current, info, u)}</b>{" "}
-        <span className="text-muted">{u.latest}</span>{" "}
+        <span className="text-muted-foreground">{u.current}</span> <b>{versionLabel(current, info, u)}</b>{" "}
+        <span className="text-muted-foreground">{u.latest}</span>{" "}
         {latestUnknown ? (
-          <b className="text-muted">{u.latestUnknown}</b>
+          <b className="text-muted-foreground">{u.latestUnknown}</b>
         ) : checked ? (
           <b className={hasUpdate ? "text-warning" : "text-success"}>v{latest}</b>
         ) : (
-          <span className="text-muted">…</span>
+          <span className="text-muted-foreground">…</span>
         )}
       </p>
-      {latestUnknown && <p className="text-muted">{u.registryRetry}</p>}
+      {latestUnknown && <p className="text-muted-foreground">{u.registryRetry}</p>}
       {upToDate && (
-        <p className={info.source ? "text-muted" : "text-success"}>{info.source ? u.sourceNote : u.upToDate}</p>
+        <p className={info.source ? "text-muted-foreground" : "text-success"}>
+          {info.source ? u.sourceNote : u.upToDate}
+        </p>
       )}
-      {status && <p className="mono text-accent">{status}</p>}
+      {status && <p className="mono text-primary">{status}</p>}
       {run && (
         <>
           {run.running && (
@@ -254,7 +256,9 @@ export function UpdateView({ client }: { client: BridgeClient }) {
               ))}
             </div>
           )}
-          <p className={`mono ${run.running ? "text-muted" : run.code === 0 ? "text-success" : "text-error"}`}>
+          <p
+            className={`mono ${run.running ? "text-muted-foreground" : run.code === 0 ? "text-success" : "text-error"}`}
+          >
             {run.running
               ? fill(u.webStep, { n: String(step + 1), label: u.webSteps[step] ?? "" })
               : run.code === 0
@@ -271,9 +275,11 @@ export function UpdateView({ client }: { client: BridgeClient }) {
           )}
         </>
       )}
-      {hasUpdate && <p className="mono text-muted">{fill(u.changesSectionHeader, { from: current, to: latest })}</p>}
+      {hasUpdate && (
+        <p className="mono text-muted-foreground">{fill(u.changesSectionHeader, { from: current, to: latest })}</p>
+      )}
       {!checked && notes.length === 0 && <Pending rows={4} />}
-      {checked && hasUpdate && notes.length === 0 && <p className="text-muted">{u.notesUnavailable}</p>}
+      {checked && hasUpdate && notes.length === 0 && <p className="text-muted-foreground">{u.notesUnavailable}</p>}
       {notes.length > 0 && (
         <Stale stale={!checked}>
           <NotesRange notes={notes} />
@@ -288,7 +294,7 @@ export function UpdateView({ client }: { client: BridgeClient }) {
           {u.actions.openRelease}
         </a>
       ) : (
-        <span className="text-muted">{u.releaseUrlUnavailable}</span>
+        <span className="text-muted-foreground">{u.releaseUrlUnavailable}</span>
       )}
       {installed && (
         <Button tone="primary" disabled={restarting} onClick={() => activate("restart")}>
@@ -380,7 +386,7 @@ function WhatsNewDialog(props: { from: string; to: string; notes: ReleaseNotesRa
   const notesBody = props.notes ? (
     <ReleaseNotes body={props.notes.body} />
   ) : (
-    <p className="text-muted">{u.whatsNew.notesUnavailable}</p>
+    <p className="text-muted-foreground">{u.whatsNew.notesUnavailable}</p>
   )
   if (phone)
     return (
@@ -390,7 +396,7 @@ function WhatsNewDialog(props: { from: string; to: string; notes: ReleaseNotesRa
           return (
             <>
               <div className={WHATS_NEW_SHEET_BODY}>
-                <p className="text-muted">{fill(u.whatsNew.upgraded, { from: props.from, to: props.to })}</p>
+                <p className="text-muted-foreground">{fill(u.whatsNew.upgraded, { from: props.from, to: props.to })}</p>
                 {notesBody}
               </div>
               <div className={WHATS_NEW_SHEET_FOOT}>
@@ -409,10 +415,10 @@ function WhatsNewDialog(props: { from: string; to: string; notes: ReleaseNotesRa
   dismiss.current = closeDialog
   return (
     <DialogShell title={title} wide>
-      <p className="m-0 text-muted">{fill(u.whatsNew.upgraded, { from: props.from, to: props.to })}</p>
+      <p className="m-0 text-muted-foreground">{fill(u.whatsNew.upgraded, { from: props.from, to: props.to })}</p>
       <div className={WHATS_NEW_BODY}>{notesBody}</div>
       <div className={ACTIONS}>
-        <span className={`mono text-muted ${WHATS_NEW_KEYS} touch:hidden!`}>{t("whatsNew.keys")}</span>
+        <span className={`mono text-muted-foreground ${WHATS_NEW_KEYS} touch:hidden!`}>{t("whatsNew.keys")}</span>
         <a className={buttonClass()} href={releaseHref} target="_blank" rel="noopener noreferrer">
           {t("whatsNew.openRelease")}
         </a>

@@ -39,7 +39,7 @@ function MarkShape({ mark }: { mark: Mark }) {
   if (mark.kind === "pen") return <path d={mark.d} />
   if (mark.kind === "box") return <rect x={mark.x} y={mark.y} width={mark.w} height={mark.h} rx={2} />
   return (
-    <text x={mark.x} y={mark.y} className="fill-accent stroke-none font-mono text-body font-semibold">
+    <text x={mark.x} y={mark.y} className="fill-primary stroke-none font-mono text-body font-semibold">
       {mark.text}
     </text>
   )

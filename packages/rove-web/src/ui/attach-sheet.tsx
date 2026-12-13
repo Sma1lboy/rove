@@ -7,11 +7,11 @@ import { PhoneGroup } from "./phone.tsx"
 import { Sheet } from "./sheet.tsx"
 
 const HEADER = "grid grid-cols-[44px_1fr_44px] items-center gap-2 px-4 pt-2 pb-3"
-const HEADING = "m-0 truncate text-center font-sans text-title font-semibold text-ink"
+const HEADING = "m-0 truncate text-center font-sans text-title font-semibold text-foreground"
 const BODY = "flex flex-col gap-3 px-4 pb-2"
 const ROW =
-  "flex min-h-13 cursor-pointer select-none items-center gap-3.5 px-4 py-2 text-left font-sans text-body font-medium text-ink hover:bg-hover active:bg-hover focus-within:bg-hover focus-within:outline focus-within:outline-1 focus-within:-outline-offset-1 focus-within:outline-focus"
-const ICON = "size-5.5 flex-none text-ink"
+  "flex min-h-13 cursor-pointer select-none items-center gap-3.5 px-4 py-2 text-left font-sans text-body font-medium text-foreground hover:bg-accent active:bg-accent focus-within:bg-accent focus-within:outline focus-within:outline-1 focus-within:-outline-offset-1 focus-within:outline-ring"
+const ICON = "size-5.5 flex-none text-foreground"
 
 export function AttachTrigger(props: {
   className: string

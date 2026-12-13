@@ -93,12 +93,12 @@ function HelpDialog({
       <div className={`${DIALOG_BODY} help`}>
         <div className={HELP_HEAD}>
           <div>
-            <p className="text-muted">
+            <p className="text-muted-foreground">
               {surface
                 ? helpText("focused", { surface: categoryName(scopeCategory(surface)) })
                 : helpText("allBindings")}
             </p>
-            <p className="text-muted">{helpText("grammar", { prefix: prefixCap() })}</p>
+            <p className="text-muted-foreground">{helpText("grammar", { prefix: prefixCap() })}</p>
           </div>
           <div className={HELP_CORNER}>
             <span className="subtle">{helpText("scrollKeys")}</span>
@@ -121,9 +121,9 @@ function HelpDialog({
             }}
           />
         ) : (
-          <p className="text-muted">{helpText("filter")}</p>
+          <p className="text-muted-foreground">{helpText("filter")}</p>
         )}
-        {shown.length === 0 && <p className="text-muted">{helpText("noResults")}</p>}
+        {shown.length === 0 && <p className="text-muted-foreground">{helpText("noResults")}</p>}
         <div className={HELP_SCROLL} ref={scroll}>
           {shown.map((section, i) => (
             <section key={`${section.kind}-${section.scope ?? i}`} className={HELP_SECTION}>
@@ -133,7 +133,7 @@ function HelpDialog({
                   <span className={`mono ${HELP_CAP}`}>{displayCap(row.primary)}</span>
                   <span className="flex-1">{actionDesc(row.binding.id)}</span>
                   {row.aliases.length > 0 && (
-                    <span className="text-muted">{`(${row.aliases.map(displayCap).join(", ")})`}</span>
+                    <span className="text-muted-foreground">{`(${row.aliases.map(displayCap).join(", ")})`}</span>
                   )}
                 </div>
               ))}

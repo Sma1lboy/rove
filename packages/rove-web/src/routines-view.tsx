@@ -383,7 +383,7 @@ export function RoutinesView({ model }: { model: AppModel }) {
         <SectionPending failed={routines.failed} error={routines.error} rows={6} row="h-11" onRetry={routines.reload} />
       ) : listed.length === 0 ? (
         <div className={PG_LIST}>
-          <p className="text-muted">{auto.empty}</p>
+          <p className="text-muted-foreground">{auto.empty}</p>
           <p className="keys-only">{auto.emptyHint}</p>
         </div>
       ) : phone ? (
@@ -423,11 +423,11 @@ export function RoutinesView({ model }: { model: AppModel }) {
           />
 
           <div className={RT_DETAIL} ref={detail}>
-            {detailNode ?? <p className="text-muted">{auto.noSelection}</p>}
+            {detailNode ?? <p className="text-muted-foreground">{auto.noSelection}</p>}
           </div>
         </div>
       )}
-      {notice && <p className={`text-muted ${PG_NOTICE}`}>{notice}</p>}
+      {notice && <p className={`text-muted-foreground ${PG_NOTICE}`}>{notice}</p>}
     </>
   )
   if (phone)

@@ -50,7 +50,7 @@ export function RailHead({
         <span className="relative">
           <button
             type="button"
-            className={`m-0 text-meta font-medium normal-nums inbox-chip relative ${INBOX_CHIP} ${HEAD_CHIP} ${unread > 0 ? "text-accent" : "text-muted"}`}
+            className={`m-0 text-meta font-medium normal-nums inbox-chip relative ${INBOX_CHIP} ${HEAD_CHIP} ${unread > 0 ? "text-primary" : "text-muted-foreground"}`}
             onClick={onOpenInbox}
           >
             {t("rail.inbox", { count: unread })}

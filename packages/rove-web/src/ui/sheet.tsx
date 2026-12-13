@@ -7,26 +7,26 @@ import { haptic } from "./haptic.ts"
 
 const SCRIM = "fixed inset-x-0 top-0 z-50 flex h-(--vvh,100dvh) items-end bg-[var(--scrim)]"
 const PANEL =
-  "static m-0 flex max-h-[85dvh] w-full max-w-none flex-col rounded-t-[16px] border-0 p-0 text-inherit bg-surface pb-[calc(env(safe-area-inset-bottom)+12px)] shadow-dialog focus:outline-none keyboard:max-h-[calc(var(--vvh,100dvh)-24px)] keyboard:pb-3"
+  "static m-0 flex max-h-[85dvh] w-full max-w-none flex-col rounded-t-[16px] border-0 p-0 text-inherit bg-card pb-[calc(env(safe-area-inset-bottom)+12px)] shadow-dialog focus:outline-none keyboard:max-h-[calc(var(--vvh,100dvh)-24px)] keyboard:pb-3"
 const HEAD = "flex flex-none touch-none flex-col"
 const DRAGGING = "transition-none"
 const SETTLING = "transition-transform duration-200 ease-snap motion-reduce:transition-none"
-const HANDLE = "mx-auto mt-2 mb-1 h-1 w-9 rounded-full bg-line-active"
-const TITLE = "m-0 px-5 pt-2 pb-2 font-sans text-body font-semibold text-ink"
+const HANDLE = "mx-auto mt-2 mb-1 h-1 w-9 rounded-full bg-border-strong"
+const TITLE = "m-0 px-5 pt-2 pb-2 font-sans text-body font-semibold text-foreground"
 export const SHEET_LIST = "flex min-h-0 flex-col overflow-y-auto px-3 pb-1"
 const ROW =
-  "flex min-h-11 w-full flex-none items-center gap-3 rounded-sm px-2 text-left font-sans text-body hover:bg-hover active:bg-hover focus-visible:bg-hover focus-visible:outline-none"
+  "flex min-h-11 w-full flex-none items-center gap-3 rounded-sm px-2 text-left font-sans text-body hover:bg-accent active:bg-accent focus-visible:bg-accent focus-visible:outline-none"
 const ROW_TONE = {
-  ink: "text-ink",
-  danger: "text-error",
-  muted: "text-muted",
-  cancel: "justify-center font-semibold text-ink",
-  action: "justify-center font-semibold text-accent",
+  ink: "text-foreground",
+  danger: "text-destructive",
+  muted: "text-muted-foreground",
+  cancel: "justify-center font-semibold text-foreground",
+  action: "justify-center font-semibold text-primary",
 } as const
 const STACK =
-  "flex min-h-11 w-full flex-none flex-col justify-center gap-1 rounded-sm px-2 py-2 text-left font-sans text-ink hover:bg-hover active:bg-hover focus-visible:bg-hover focus-visible:outline-none disabled:opacity-60"
-export const SHEET_SEP = "mx-2 my-1 h-px flex-none border-none bg-line"
-const CHECK = "ml-auto size-4 flex-none text-accent"
+  "flex min-h-11 w-full flex-none flex-col justify-center gap-1 rounded-sm px-2 py-2 text-left font-sans text-foreground hover:bg-accent active:bg-accent focus-visible:bg-accent focus-visible:outline-none disabled:opacity-60"
+export const SHEET_SEP = "mx-2 my-1 h-px flex-none border-none bg-border"
+const CHECK = "ml-auto size-4 flex-none text-primary"
 const FLICK_PX_PER_MS = 0.5
 const LET_GO = 1 / 3
 

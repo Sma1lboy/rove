@@ -3,16 +3,16 @@ import { cn } from "./cn.ts"
 import { Mark } from "./glyph.tsx"
 
 const CAP =
-  "group/cap relative inline-flex flex-none items-stretch rounded-sm border-hairline bg-surface font-mono text-meta has-[:focus-visible]:outline-1 has-[:focus-visible]:outline-offset-1 has-[:focus-visible]:outline-focus"
+  "group/cap relative inline-flex flex-none items-stretch rounded-sm border-hairline bg-card font-mono text-meta has-[:focus-visible]:outline-1 has-[:focus-visible]:outline-offset-1 has-[:focus-visible]:outline-ring"
 const TONE = {
-  idle: "border-line text-ink hover:border-line-active",
-  changed: "border-line text-accent hover:border-line-active",
-  empty: "border-dashed border-line text-subtle hover:border-line-active",
-  active: "border-accent text-accent",
+  idle: "border-border text-foreground hover:border-border-strong",
+  changed: "border-border text-primary hover:border-border-strong",
+  empty: "border-dashed border-border text-subtle-foreground hover:border-border-strong",
+  active: "border-primary text-primary",
 } as const
 
 const REMOVE =
-  "absolute -top-1.5 -right-1.5 flex size-4 cursor-pointer items-center justify-center rounded-full border-hairline border-line bg-paper p-0 leading-none text-subtle hover:border-line-active hover:text-error focus-visible:opacity-100 group-hover/cap:opacity-100 touch:size-5 touch:opacity-100 touch:after:absolute touch:after:-inset-2.5 touch:after:content-['']"
+  "absolute -top-1.5 -right-1.5 flex size-4 cursor-pointer items-center justify-center rounded-full border-hairline border-border bg-background p-0 leading-none text-subtle-foreground hover:border-border-strong hover:text-destructive focus-visible:opacity-100 group-hover/cap:opacity-100 touch:size-5 touch:opacity-100 touch:after:absolute touch:after:-inset-2.5 touch:after:content-['']"
 
 export function Keycap(props: {
   tone?: keyof typeof TONE

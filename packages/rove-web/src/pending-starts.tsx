@@ -54,19 +54,19 @@ export function PendingStarts(props: { client: BridgeClient; tick: number; reloa
   }
   return (
     <section data-field="later" className={`mt-2.5 ${staleClass(stale)}`} aria-busy={stale || undefined}>
-      <h2 className={`${KICKER} ${RT_GROUP} text-muted`}>{t("pages.laterStarts")}</h2>
+      <h2 className={`${KICKER} ${RT_GROUP} text-muted-foreground`}>{t("pages.laterStarts")}</h2>
       {later.map((start) => (
         <div key={start.id} className={rtRowClass(false)}>
           <span className={RT_ROW_LINE}>
             <span className={rtNameClass(false)}>{start.title}</span>
-            <span className={`mono text-muted ${RT_WHEN}`} title={new Date(start.at).toLocaleString()}>
+            <span className={`mono text-muted-foreground ${RT_WHEN}`} title={new Date(start.at).toLocaleString()}>
               {formatStartsAt(new Date(start.at))}
             </span>
             <Button className="font-mono" hit="tight" onClick={() => void cancel(start)}>
               {t("pages.laterCancel")}
             </Button>
           </span>
-          <span className={`mono text-muted ${RT_ROW_SUB}`}>{projectLabel(start.repo, repos)}</span>
+          <span className={`mono text-muted-foreground ${RT_ROW_SUB}`}>{projectLabel(start.repo, repos)}</span>
           {start.error && (
             <span className={`mono text-warning ${RT_ROW_SUB}`} title={start.error}>
               {fill(t("pages.laterFailed"), { error: start.error })}

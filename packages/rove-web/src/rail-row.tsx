@@ -285,7 +285,7 @@ function RailRowInner(props: RailRowProps) {
         )}
         {row.fold && <FoldToggle fold={row.fold} onToggle={props.onToggleFold} />}
         {task.kept && (
-          <span className="text-accent" title={t("compare.kept")}>
+          <span className="text-primary" title={t("compare.kept")}>
             <Mark is="check" />
           </span>
         )}

@@ -141,7 +141,7 @@ function WorkspaceSessions({ scope, model }: { scope: string; model: AppModel })
     <div className={`group/pane ${layout}`} tabIndex={0} ref={root}>
       <div className={PG_TOP}>
         <h1 className={PAGE_TITLE}>{t("sessions.title")}</h1>
-        <span className={`mono touch:empty:hidden! text-muted ${pgHintClass(true)}`}>
+        <span className={`mono touch:empty:hidden! text-muted-foreground ${pgHintClass(true)}`}>
           {repo ? projectLabel(repo, repos) : t("sessions.allProjects")}
         </span>
       </div>
@@ -197,7 +197,7 @@ function WorkspaceSessions({ scope, model }: { scope: string; model: AppModel })
         </div>
       </div>
       {picked && (
-        <div className="mb-2 flex min-h-10 flex-wrap items-center gap-2 text-meta text-muted">
+        <div className="mb-2 flex min-h-10 flex-wrap items-center gap-2 text-meta text-muted-foreground">
           <span className={chosen.length ? "flex-1 narrow:hidden" : "flex-1"}>{t("menu.archiveNote")}</span>
           {hidden > 0 && <span className="text-warning">{t("menu.archiveHidden", { count: hidden })}</span>}
           {chosen.length > 0 && (
@@ -218,7 +218,7 @@ function WorkspaceSessions({ scope, model }: { scope: string; model: AppModel })
       {!payload ? (
         <Pending rows={6} row="h-11" className="mt-2.5" />
       ) : rows.length === 0 ? (
-        <p className="text-muted">
+        <p className="text-muted-foreground">
           {t(needle ? "menu.archiveNone" : tab === "archived" ? "sessions.emptyArchived" : "sessions.emptyActive")}
         </p>
       ) : (
@@ -238,7 +238,7 @@ function WorkspaceSessions({ scope, model }: { scope: string; model: AppModel })
                     aria-label={task.label}
                     checked={checked}
                     disabled={busy || !!why}
-                    className="accent-accent"
+                    className="accent-primary"
                     onKeyDown={(e) => {
                       if (e.key === "Escape" && !busy) {
                         e.preventDefault()
@@ -252,7 +252,7 @@ function WorkspaceSessions({ scope, model }: { scope: string; model: AppModel })
                     <span className="truncate" title={task.label}>
                       {task.label}
                     </span>
-                    <span className="truncate font-mono text-meta text-muted">{task.branch}</span>
+                    <span className="truncate font-mono text-meta text-muted-foreground">{task.branch}</span>
                     <ArchiveFlags task={task} why={why} />
                   </span>
                 </label>
@@ -275,7 +275,7 @@ function WorkspaceSessions({ scope, model }: { scope: string; model: AppModel })
                   <span className={`flex flex-col ${PG_GROW}`} title={task.label}>
                     <span className="truncate">{task.label}</span>
                     {tab === "archived" && task.branch && (
-                      <span className="truncate font-mono text-meta text-muted">{task.branch}</span>
+                      <span className="truncate font-mono text-meta text-muted-foreground">{task.branch}</span>
                     )}
                   </span>
                   {repo === null && !isNoProject(task) ? (

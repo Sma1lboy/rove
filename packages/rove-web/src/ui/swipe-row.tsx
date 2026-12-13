@@ -6,12 +6,12 @@ const SLOP_PX = 16
 const COMMIT_PX = 120
 
 const TONE = {
-  accent: "bg-accent text-paper",
-  danger: "bg-error text-paper",
-  neutral: "bg-line-active text-ink",
+  accent: "bg-primary text-primary-foreground",
+  danger: "bg-destructive text-background",
+  neutral: "bg-border-strong text-foreground",
 } as const
 
-const GROUND = { surface: "bg-surface", paper: "bg-paper" } as const
+const GROUND = { surface: "bg-card", paper: "bg-background" } as const
 
 export interface SwipeAction {
   readonly label: string

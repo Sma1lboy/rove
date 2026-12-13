@@ -66,7 +66,9 @@ export function IndexList() {
                       key={`${entry.file}:${entry.name}`}
                       className="flex min-w-0 items-baseline gap-2 py-0.5 text-meta"
                     >
-                      <span className={`font-mono ${entry.shown ? "text-ink" : "text-muted"}`}>{entry.name}</span>
+                      <span className={`font-mono ${entry.shown ? "text-ink" : "text-muted-foreground"}`}>
+                        {entry.name}
+                      </span>
                       <span className="min-w-0 flex-1 truncate font-mono text-subtle">{entry.file}</span>
                       {entry.shown && <Chip tone="success">shown</Chip>}
                       {!entry.exported && <Chip tone="muted">local</Chip>}

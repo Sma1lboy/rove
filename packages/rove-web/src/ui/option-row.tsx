@@ -48,7 +48,9 @@ export function OptionRow(props: {
         </span>
       ) : (
         props.digit !== undefined &&
-        !props.option.disabled && <span className={`${DIM} flex-none keys-only text-muted`}>{props.digit}</span>
+        !props.option.disabled && (
+          <span className={`${DIM} flex-none keys-only text-muted-foreground`}>{props.digit}</span>
+        )
       )}
     </button>
   )

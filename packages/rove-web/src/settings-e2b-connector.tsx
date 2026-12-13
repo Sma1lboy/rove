@@ -130,7 +130,7 @@ export function E2bConnector({ model }: { model: AppModel }) {
           {status?.key && status.github === null && (
             <>
               <div className="px-3 py-2.5" data-field="e2b-github">
-                <p className="m-0 font-sans text-meta text-muted">{c("e2bGithubAsk")}</p>
+                <p className="m-0 font-sans text-meta text-muted-foreground">{c("e2bGithubAsk")}</p>
               </div>
               <PhoneConnectorActionRow tone="accent" disabled={busy} onClick={() => github(true)}>
                 {c("e2bGithubAllow")}
@@ -142,7 +142,7 @@ export function E2bConnector({ model }: { model: AppModel }) {
           )}
           {toggle && (
             <div className="flex min-h-12 items-center gap-3 px-3 py-2.5" data-field="e2b-github">
-              <span className="min-w-0 flex-1 font-sans text-meta leading-snug text-muted">
+              <span className="min-w-0 flex-1 font-sans text-meta leading-snug text-muted-foreground">
                 {c(status.github ? "e2bGithubOn" : "e2bGithubOff")}
               </span>
               <Switch

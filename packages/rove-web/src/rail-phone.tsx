@@ -163,7 +163,7 @@ export function PhoneRailNote({ model }: { model: AppModel }) {
   return (
     <div className="relative z-1 h-0">
       <p
-        className="absolute inset-x-0 top-0 m-0 truncate bg-paper px-4 pb-2 font-sans text-meta text-muted"
+        className="absolute inset-x-0 top-0 m-0 truncate bg-paper px-4 pb-2 font-sans text-meta text-muted-foreground"
         data-rail-note
       >
         {t(conn.state === "retrying" ? "rail.reconnecting" : "status.connecting")}
@@ -230,7 +230,7 @@ export function PhoneExtensions({ model }: { model: AppModel }) {
                   openPage("mods")
                 }}
               >
-                <span className="grid size-4 flex-none place-items-center text-accent" aria-hidden="true">
+                <span className="grid size-4 flex-none place-items-center text-primary" aria-hidden="true">
                   <Mark is="plus" className="size-3.5" />
                 </span>
                 <span className="min-w-0 flex-1 truncate">{t("rail.addExtension")}</span>

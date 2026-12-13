@@ -6,27 +6,28 @@ import type {
 } from "@sma1lboy/rove-core/theme/package/index.ts"
 
 export const TP_ERROR_BANNER =
-  "flex flex-wrap items-center gap-2 border-b-hairline border-error bg-surface px-3 py-1.5 font-mono text-meta text-ink"
-export const TP_ERROR_BADGE = "rounded-xs bg-error px-1.5 py-0.5 font-semibold text-paper"
-export const TP_ERROR_MSG = "min-w-0 flex-1 truncate text-error"
+  "flex flex-wrap items-center gap-2 border-b-hairline border-destructive bg-card px-3 py-1.5 font-mono text-meta text-foreground"
+export const TP_ERROR_BADGE = "rounded-xs bg-destructive px-1.5 py-0.5 font-semibold text-background"
+export const TP_ERROR_MSG = "min-w-0 flex-1 truncate text-destructive"
 export const TP_ERROR_ACTIONS = "ml-auto flex flex-none items-center gap-2"
 
 export const TP_ERROR_BOX =
-  "flex flex-col gap-2 rounded-sm border-hairline border-error bg-inset p-3 font-mono text-meta text-ink"
+  "flex flex-col gap-2 rounded-sm border-hairline border-destructive bg-secondary p-3 font-mono text-meta text-foreground"
 export const TP_ERROR_STACK =
-  "m-0 max-h-40 overflow-auto whitespace-pre-wrap break-all rounded-xs bg-paper p-2 font-mono text-meta text-muted"
+  "m-0 max-h-40 overflow-auto whitespace-pre-wrap break-all rounded-xs bg-background p-2 font-mono text-meta text-muted-foreground"
 
 export const TP_DECL_ROW_BASE =
   "flex w-full min-w-0 flex-col gap-0.5 rounded-sm px-2.5 py-1.5 text-left transition-colors"
-export const TP_DECL_PRIMARY = "flex min-w-0 items-center gap-1.5 text-title text-ink"
-export const TP_DECL_SECONDARY = "flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 font-mono text-meta text-muted"
+export const TP_DECL_PRIMARY = "flex min-w-0 items-center gap-1.5 text-title text-foreground"
+export const TP_DECL_SECONDARY =
+  "flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 font-mono text-meta text-muted-foreground"
 export const TP_DECL_PILL =
-  "inline-flex items-center gap-1 rounded-xs bg-inset px-1.5 py-0.5 font-mono text-meta text-muted"
+  "inline-flex items-center gap-1 rounded-xs bg-secondary px-1.5 py-0.5 font-mono text-meta text-muted-foreground"
 
-export const TP_CARD_PANE = "rounded-md border-hairline border-line bg-surface overflow-hidden"
+export const TP_CARD_PANE = "rounded-md border-hairline border-border bg-card overflow-hidden"
 
 export function tpShellClass(frame: ThemeFrame | undefined): string {
-  return frame === "cards" ? "bg-paper p-[var(--tp-shell-pad,8px)] gap-[var(--tp-pane-gap,8px)]" : ""
+  return frame === "cards" ? "bg-background p-[var(--tp-shell-pad,8px)] gap-[var(--tp-pane-gap,8px)]" : ""
 }
 
 export function tpPaneCardClass(frame: ThemeFrame | undefined): string {
@@ -41,18 +42,21 @@ export function tpDensityRowClass(density: ThemeDensity | undefined): string {
 
 export function tpSlotSurfaceClass(surface: ThemeSlotSurface | undefined, selected: boolean): string {
   if (surface === "surface")
-    return selected ? "bg-menu border-hairline border-accent" : "bg-surface border-hairline border-line hover:bg-hover"
-  if (surface === "inset") return selected ? "bg-menu border-hairline border-accent" : "bg-inset hover:bg-hover"
+    return selected
+      ? "bg-selected border-hairline border-primary"
+      : "bg-card border-hairline border-border hover:bg-accent"
+  if (surface === "inset")
+    return selected ? "bg-selected border-hairline border-primary" : "bg-secondary hover:bg-accent"
   if (surface === "accentSoft")
-    return selected ? "bg-accent-soft border-hairline border-accent" : "bg-accent-soft/60 hover:bg-accent-soft"
-  if (surface === "paper") return selected ? "bg-menu" : "bg-paper hover:bg-hover"
-  if (surface === "sidebar") return selected ? "bg-menu" : "bg-sidebar hover:bg-hover"
+    return selected ? "bg-primary-soft border-hairline border-primary" : "bg-primary-soft/60 hover:bg-primary-soft"
+  if (surface === "paper") return selected ? "bg-selected" : "bg-background hover:bg-accent"
+  if (surface === "sidebar") return selected ? "bg-selected" : "bg-sidebar hover:bg-accent"
   if (surface === "engineTint") {
     return selected
-      ? "border-hairline border-accent bg-[color-mix(in_srgb,var(--tp-engine-color,var(--accent))_22%,var(--surface))]"
-      : "border-hairline border-line bg-[color-mix(in_srgb,var(--tp-engine-color,var(--surface))_11%,var(--surface))] hover:bg-[color-mix(in_srgb,var(--tp-engine-color,var(--surface))_17%,var(--surface))]"
+      ? "border-hairline border-primary bg-[color-mix(in_srgb,var(--tp-engine-color,var(--accent))_22%,var(--surface))]"
+      : "border-hairline border-border bg-[color-mix(in_srgb,var(--tp-engine-color,var(--surface))_11%,var(--surface))] hover:bg-[color-mix(in_srgb,var(--tp-engine-color,var(--surface))_17%,var(--surface))]"
   }
-  return selected ? "bg-menu" : "hover:bg-hover"
+  return selected ? "bg-selected" : "hover:bg-accent"
 }
 
 export function tpSlotVariantClass(variant: ThemeSlotVariant | undefined): string {
@@ -64,9 +68,9 @@ export function tpSlotVariantClass(variant: ThemeSlotVariant | undefined): strin
 }
 
 export const TP_STATUS_BAR =
-  "col-span-full flex min-w-0 items-center gap-3 border-t-hairline border-line bg-surface px-3 py-1 font-mono text-meta whitespace-nowrap text-muted"
+  "col-span-full flex min-w-0 items-center gap-3 border-t-hairline border-border bg-card px-3 py-1 font-mono text-meta whitespace-nowrap text-muted-foreground"
 
 export const TP_PANEL_HEADER =
-  "flex min-w-0 items-center justify-between gap-2 border-b-hairline border-line bg-surface px-2.5 py-1.5 font-mono text-meta text-ink"
+  "flex min-w-0 items-center justify-between gap-2 border-b-hairline border-border bg-card px-2.5 py-1.5 font-mono text-meta text-foreground"
 export const TP_PANEL_SUMMARY =
-  "flex flex-wrap items-center gap-2 border-b-hairline border-line bg-inset px-2.5 py-1.5 font-mono text-meta text-muted"
+  "flex flex-wrap items-center gap-2 border-b-hairline border-border bg-secondary px-2.5 py-1.5 font-mono text-meta text-muted-foreground"

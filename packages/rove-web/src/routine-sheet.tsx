@@ -118,7 +118,7 @@ export function RoutineSheet(props: ComponentProps<typeof RoutineDetail> & { onC
               {props.runsPending ? (
                 <Pending rows={3} className="px-3" />
               ) : shown.length === 0 ? (
-                <p className="m-0 px-3 font-sans text-body text-muted">
+                <p className="m-0 px-3 font-sans text-body text-muted-foreground">
                   {props.historyNotice ?? (runs.length === 0 ? auto.noRuns : t("runLog.empty"))}
                 </p>
               ) : (
@@ -138,7 +138,7 @@ export function RoutineSheet(props: ComponentProps<typeof RoutineDetail> & { onC
                 </Stale>
               )}
               {shown.length > SHOWN && (
-                <p className="m-0 px-3 font-sans text-meta text-muted">
+                <p className="m-0 px-3 font-sans text-meta text-muted-foreground">
                   {t("runLog.more", { count: shown.length - SHOWN })}
                 </p>
               )}
@@ -148,7 +148,7 @@ export function RoutineSheet(props: ComponentProps<typeof RoutineDetail> & { onC
               {props.runsPending ? (
                 <Pending rows={2} className="px-3 py-1" />
               ) : responded.length === 0 ? (
-                <p className={`${CARD_TEXT} font-sans text-muted`}>
+                <p className={`${CARD_TEXT} font-sans text-muted-foreground`}>
                   {props.historyNotice ?? t("pages.phone.noResponses")}
                 </p>
               ) : (
@@ -157,7 +157,7 @@ export function RoutineSheet(props: ComponentProps<typeof RoutineDetail> & { onC
                     key={run.id}
                     className={`flex flex-col gap-1 px-3 py-2.5 ${staleClass(props.runsStale === true)}`}
                   >
-                    <span className="font-mono text-meta text-muted">{`#${run.runNumber} · ${when(run.response?.at)}`}</span>
+                    <span className="font-mono text-meta text-muted-foreground">{`#${run.runNumber} · ${when(run.response?.at)}`}</span>
                     <p className="m-0 font-sans text-body whitespace-pre-wrap wrap-anywhere text-ink">
                       {responseText(run.response?.text ?? "")}
                     </p>

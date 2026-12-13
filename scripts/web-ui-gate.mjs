@@ -18,6 +18,8 @@ const BANNED = [
   [/<IconChevron[A-Z]\w*\b/, 'raw IconChevron outside src/ui; use <Chevron> or <Mark is="fold|down|back" />'],
   [/<Icon[A-Z]\w*\b[^>]*\bsize=\{/, "numeric icon size={} outside src/ui; size via src/ui or Tailwind size-3.5/size-4"],
 ]
+const OLD_COLOUR =
+  /(?<![\w-])(?:text|border(?:-[trblxyse])?|outline|fill|stroke|decoration|caret)-(?:muted|accent)(?![\w-])/
 const STUCK_HIDDEN = /\bopacity-0\b[^"'`]*animate-\[fade-in|animate-\[fade-in[^"'`]*\bopacity-0\b/
 const ARBITRARY = /(?:^|[\s"'`:])-?[a-z][\w-]*-\[[^\]\s]+\]/
 const TEXT_GLYPH = /^\s*[+×✕−✓✗◷⋯]\s*$|>[+×✕−✓✗◷⋯]<\/(?:button|Button|span)>/
@@ -39,6 +41,10 @@ export function check(diff, sheets = []) {
       errors.push(`${file}: new rule (tokens, reset, scrollbars and xterm only): ${text.trim()}`)
     if (sign > 0 && /\.tsx?$/.test(file) && !text.includes("ui-ok:") && BAD_TYPE_SCALE.test(text))
       errors.push(`${file}: undefined Tailwind text-* size (use text-meta/body/title/display): ${text.trim()}`)
+    if (sign > 0 && /\.tsx?$/.test(file) && !text.includes("ui-ok:") && OLD_COLOUR.test(text))
+      errors.push(
+        `${file}: -muted is now a fill and -accent the hover wash; the second text colour is -muted-foreground and the brand colour is -primary: ${text.trim()}`,
+      )
     if (sign > 0 && file.endsWith(".tsx") && !text.includes("ui-ok:") && TEXT_GLYPH.test(text))
       errors.push(`${file}: typed symbol glyph in JSX; use Mark or a Tabler icon: ${text.trim()}`)
     if (sign > 0 && /\.tsx?$/.test(file) && STUCK_HIDDEN.test(text))

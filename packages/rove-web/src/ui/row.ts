@@ -8,7 +8,7 @@ const SIZE: Readonly<Record<RowSize, string>> = {
   pane: "min-h-[calc(var(--rail-row)-4px)] touch:min-h-10 narrow:min-h-11",
 }
 
-export const LIFTED = "bg-hover cursor-grabbing scale-[1.02] motion-reduce:scale-none"
+export const LIFTED = "bg-accent cursor-grabbing scale-[1.02] motion-reduce:scale-none"
 export function rowClass(o: {
   readonly selected?: boolean
   readonly moving?: boolean
@@ -21,10 +21,10 @@ export function rowClass(o: {
   const bg = o.lifted
     ? LIFTED
     : o.moving
-      ? "bg-accent-soft"
+      ? "bg-primary-soft"
       : o.selected
-        ? "bg-menu"
-        : "hover:bg-hover data-menu-open:bg-hover"
+        ? "bg-selected"
+        : "hover:bg-accent data-menu-open:bg-accent"
   const press = o.lifted ? "" : "active:scale-97 motion-reduce:active:scale-none"
   const grab = o.grab && !o.lifted ? "cursor-grab" : ""
   return `relative flex w-full rounded-sm text-left ${press} ${grab} ${layout} ${SIZE[o.size ?? "row"]} ${bg}`
@@ -37,6 +37,6 @@ export const ROW_TITLE_RUNNING =
   "running-shimmer:bg-[linear-gradient(90deg,var(--ink)_0%,var(--ink)_35%,var(--accent)_50%,var(--ink)_65%,var(--ink)_100%)] running-shimmer:bg-size-[300%_100%] running-shimmer:bg-clip-text running-shimmer:text-transparent running-shimmer:animate-shimmer"
 
 export const GLYPH = "flex w-[1ch] flex-none items-center justify-center font-mono"
-export const CHEVRON_CELL = "grid w-[2ch] flex-none place-items-center font-mono text-subtle"
+export const CHEVRON_CELL = "grid w-[2ch] flex-none place-items-center font-mono text-subtle-foreground"
 
 export const CHIPS = "flex flex-none gap-1.5 font-mono text-meta"

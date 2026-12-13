@@ -32,6 +32,13 @@ test("arbitrary values only inside src/ui", () => {
   assert.deepEqual(check(diff("packages/rove-web/src/x.tsx", "+const a = rows[i - 1]")), [])
 })
 
+test("the two colour names that changed meaning are refused as text or line colours", () => {
+  const bad = (l) => check(diff("packages/rove-web/src/x.tsx", l)).length
+  assert.equal(bad('+<p className="text-muted">'), 1)
+  assert.equal(bad('+<p className="hover:border-accent">'), 1)
+  assert.equal(bad('+<p className="bg-accent text-muted-foreground border-primary">'), 0)
+})
+
 test("hover selectors that stick on touch, transition-all and a bare outline-none are refused", () => {
   const bad = (l) => check(diff("packages/rove-web/src/x.tsx", l)).length
   assert.equal(bad('+<div className="[&:hover]:bg-rise">'), 1)

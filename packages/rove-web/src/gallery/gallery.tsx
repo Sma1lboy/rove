@@ -154,7 +154,7 @@ function Controls() {
       </Tile>
       <Tile name="Switch" from="ui/switch.tsx">
         <Switch on={on} aria-label="Shimmer on running tasks" onClick={() => setOn(!on)} />
-        <span className="text-meta text-muted">{on ? "on" : "off"}</span>
+        <span className="text-meta text-muted-foreground">{on ? "on" : "off"}</span>
       </Tile>
       <Tile name="NumberField" from="ui/number-field.tsx">
         <NumberField label="Parallel attempts" value={count} min={1} max={10} onCommit={setCount} />
@@ -293,7 +293,9 @@ function States() {
           <span className="font-mono text-meta">{["working", "waiting", "done"][word % 3]}</span>
         </Swap>
         <Fold open={open} className="w-full">
-          <p className="m-0 text-meta text-muted">The body opens its own height, so what is under it slides.</p>
+          <p className="m-0 text-meta text-muted-foreground">
+            The body opens its own height, so what is under it slides.
+          </p>
         </Fold>
       </Tile>
       <Tile name="ChatRow · ChatFoldRow" from="ui/transcript-row.tsx">
@@ -316,7 +318,7 @@ export function Gallery() {
       <main className="mx-auto flex max-w-300 flex-col gap-4 p-4 font-sans text-body text-ink">
         <header className="flex flex-col gap-1">
           <h1 className="m-0 text-display font-bold">rove web components</h1>
-          <p className="m-0 text-muted">
+          <p className="m-0 text-muted-foreground">
             The list below is every component in the source, read at build time. The tiles under it are the real pieces
             with made-up data: click, type and toggle them.
           </p>

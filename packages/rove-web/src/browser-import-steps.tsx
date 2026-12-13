@@ -43,8 +43,8 @@ export function BrowserImportFdaStep({
   return (
     <DialogShell title={t("browserImport.fdaTitle")} onClose={onClose}>
       <div className={DIALOG_BODY}>
-        <div className="flex items-start gap-2.5 text-muted">
-          <IconShieldLock className="mt-0.5 size-5 flex-none text-accent" aria-hidden="true" />
+        <div className="flex items-start gap-2.5 text-muted-foreground">
+          <IconShieldLock className="mt-0.5 size-5 flex-none text-primary" aria-hidden="true" />
           <p className="text-body text-ink">{t("browserImport.fdaBody")}</p>
         </div>
         {stillDenied && <ErrorLine className="text-meta">{t("browserImport.fdaStillDenied")}</ErrorLine>}
@@ -135,7 +135,7 @@ export function BrowserImportDoneStep({
                 <div className="flex min-w-0 flex-col">
                   <span className="truncate font-sans text-body font-medium text-ink">{item.sourceName}</span>
                   {item.ok ? (
-                    <span className="truncate font-sans text-meta text-muted">{item.profileName}</span>
+                    <span className="truncate font-sans text-meta text-muted-foreground">{item.profileName}</span>
                   ) : (
                     <span className="font-sans text-meta text-error">{item.error}</span>
                   )}
@@ -144,7 +144,7 @@ export function BrowserImportDoneStep({
               <div className="flex flex-none items-center gap-1.5 font-sans text-meta">
                 {item.ok ? (
                   <>
-                    <IconCheck className="size-4 text-accent" aria-hidden="true" />
+                    <IconCheck className="size-4 text-primary" aria-hidden="true" />
                     <span className="text-ink">
                       {item.imported > 0
                         ? t("browserImport.doneItemImported", { count: item.imported })

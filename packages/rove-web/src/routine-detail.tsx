@@ -72,16 +72,16 @@ export function RoutineDetail(props: {
         </span>
       </div>
       <dl className={RT_META}>
-        <dt className="text-muted">{t("pages.routineTrigger")}</dt>
+        <dt className="text-muted-foreground">{t("pages.routineTrigger")}</dt>
         <dd>{triggerLabel}</dd>
         {routine.schedule && (
           <>
-            <dt className="text-muted">{t("pages.routineSchedule")}</dt>
+            <dt className="text-muted-foreground">{t("pages.routineSchedule")}</dt>
             <dd>
               {described ?? <span className="mono">{routine.schedule}</span>}
-              {described && <span className="mono text-muted">{`  ${routine.schedule}`}</span>}
+              {described && <span className="mono text-muted-foreground">{`  ${routine.schedule}`}</span>}
             </dd>
-            <dt className="text-muted">{t("pages.routineNext")}</dt>
+            <dt className="text-muted-foreground">{t("pages.routineNext")}</dt>
             <dd className={routine.enabled ? "" : "text-warning"}>
               {routine.enabled
                 ? Number.isFinite(nextAt)
@@ -99,21 +99,21 @@ export function RoutineDetail(props: {
         )}
         {eventsText && (
           <>
-            <dt className="text-muted">{t("pages.routineEvents")}</dt>
+            <dt className="text-muted-foreground">{t("pages.routineEvents")}</dt>
             <dd className="mono">{eventsText}</dd>
           </>
         )}
         {routine.webhook && (
           <>
-            <dt className="text-muted">{t("pages.routineWebhook")}</dt>
+            <dt className="text-muted-foreground">{t("pages.routineWebhook")}</dt>
             <dd className="mono">{routineWebhookPath(routine.id)}</dd>
           </>
         )}
-        <dt className="text-muted">{t("pages.routineProject")}</dt>
+        <dt className="text-muted-foreground">{t("pages.routineProject")}</dt>
         <dd>{props.project}</dd>
         {!routine.script && (
           <>
-            <dt className="text-muted">{t("pages.routineDelivers")}</dt>
+            <dt className="text-muted-foreground">{t("pages.routineDelivers")}</dt>
             <dd>
               <Delivers routine={routine} targetTitle={props.targetTitle} onOpen={props.onOpenDelivery} />
             </dd>
@@ -121,22 +121,22 @@ export function RoutineDetail(props: {
         )}
         {props.engine && (
           <>
-            <dt className="text-muted">{t("pages.routineEngine")}</dt>
+            <dt className="text-muted-foreground">{t("pages.routineEngine")}</dt>
             <dd className="min-w-0">{props.engineList}</dd>
           </>
         )}
       </dl>
       {routine.precheck && (
-        <p className="mono text-muted">{fill(auto.precheck, { command: routine.precheck.command })}</p>
+        <p className="mono text-muted-foreground">{fill(auto.precheck, { command: routine.precheck.command })}</p>
       )}
       {routine.script ? (
         <>
-          <h2 className={`${KICKER} text-muted`}>{t("pages.routineScript")}</h2>
+          <h2 className={`${KICKER} text-muted-foreground`}>{t("pages.routineScript")}</h2>
           <p className={`mono ${rtPromptClass(true)}`}>{routine.script.command}</p>
         </>
       ) : (
         <>
-          <h2 className={`${KICKER} text-muted`}>{t("pages.routinePrompt")}</h2>
+          <h2 className={`${KICKER} text-muted-foreground`}>{t("pages.routinePrompt")}</h2>
           <p className={rtPromptClass(promptOpen || !promptLong)}>
             <span className={promptOpen || !promptLong ? undefined : RT_PROMPT_CLAMP}>{routine.prompt}</span>
           </p>

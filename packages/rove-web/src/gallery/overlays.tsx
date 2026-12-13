@@ -142,7 +142,7 @@ function Dialogs() {
                   closeDialog()
                 }}
               >
-                <p className="text-muted">DialogShell gives the frame, title, close button and Escape.</p>
+                <p className="text-muted-foreground">DialogShell gives the frame, title, close button and Escape.</p>
                 <input className={INPUT} aria-label="Anything" placeholder="Anything" />
                 <DialogActions busy={false} submitLabel="done" />
               </form>
@@ -412,7 +412,7 @@ function CardHead() {
         <ConnectorHead
           mark={<IconSettings className="size-7 flex-none" stroke={1.5} aria-hidden="true" />}
           name="GitHub"
-          badge={<span className="text-meta text-muted">{on ? "@octocat" : "not connected"}</span>}
+          badge={<span className="text-meta text-muted-foreground">{on ? "@octocat" : "not connected"}</span>}
           note="Pull requests, checks and issues for your sessions."
         >
           <Button onClick={() => setOn(!on)}>{on ? "Disconnect" : "Connect"}</Button>

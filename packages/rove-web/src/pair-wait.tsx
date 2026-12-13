@@ -58,10 +58,12 @@ export function PairWaitScreen({ wait }: { wait: PairWait }) {
         <span className={WORDMARK}>
           <span className={BRACKET}>[</span> rove <span className={BRACKET}>]</span>
         </span>
-        <h1 className={`${KICKER} text-muted`}>
+        <h1 className={`${KICKER} text-muted-foreground`}>
           {t("pairing.waitTitle")} <Dots />
         </h1>
-        <p className="text-muted">{t("pairing.waitBody", { computer: wait.computer ?? t("rail.computer") })}</p>
+        <p className="text-muted-foreground">
+          {t("pairing.waitBody", { computer: wait.computer ?? t("rail.computer") })}
+        </p>
         {wait.verify && (
           <div className={PAIR_VERIFY}>
             <PairDigits verify={wait.verify} label={t("pairing.waitMatch")} />

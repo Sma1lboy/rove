@@ -180,7 +180,7 @@ export function RecentRow({ title }: { title: string }) {
   useLocale()
   return (
     <button type="button" className={rowClass({ size: "rail" })} onClick={enterWorkspace}>
-      <span className={`${GLYPH} font-bold text-accent`}>
+      <span className={`${GLYPH} font-bold text-primary`}>
         <Mark is="jump" />
       </span>
       <span className={ROW_TITLE}>{tasksText("recentJump", { title })}</span>

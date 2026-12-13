@@ -160,7 +160,7 @@ function ChatCard({ model, row, reload }: { model: AppModel; row: ChatStatus; re
           />
           {!row.connected && (next ?? !row.connectable) && (
             <div className="px-3 py-2.5">
-              <p className="m-0 font-sans text-meta text-muted">
+              <p className="m-0 font-sans text-meta text-muted-foreground">
                 {c("chatRunInTerminal", { command: next ?? meta.command })}
               </p>
             </div>
@@ -200,7 +200,7 @@ function ChatCard({ model, row, reload }: { model: AppModel; row: ChatStatus; re
                 <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
                   <span>{row.owner ? c("chatYouNamed", { name: row.owner }) : c("chatYou")}</span>
                   {allow.map((id) => (
-                    <span key={id} className="inline-flex min-w-0 items-center gap-1 text-muted">
+                    <span key={id} className="inline-flex min-w-0 items-center gap-1 text-muted-foreground">
                       <span className="max-w-44 truncate" title={id}>
                         {id}
                       </span>
@@ -312,7 +312,7 @@ function ChatCard({ model, row, reload }: { model: AppModel; row: ChatStatus; re
           <Fact term={c("chatAllowed")}>
             <span>{row.owner ? c("chatYouNamed", { name: row.owner }) : c("chatYou")}</span>
             {allow.map((id) => (
-              <span key={id} className="inline-flex min-w-0 items-baseline gap-1 text-muted">
+              <span key={id} className="inline-flex min-w-0 items-baseline gap-1 text-muted-foreground">
                 <span className="max-w-40 truncate" title={id}>
                   {id}
                 </span>

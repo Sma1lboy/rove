@@ -204,7 +204,7 @@ function InboxDesk({ model, botId, onClearBot }: { model: AppModel; botId?: stri
     <DialogShell title={t("inbox.title")} wide>
       <div ref={list} className={DIALOG_BODY}>
         <div className={INBOX_HINTS_ROW}>
-          <p className={`${KICKER} text-muted ${INBOX_HINTS} touch:hidden!`}>
+          <p className={`${KICKER} text-muted-foreground ${INBOX_HINTS} touch:hidden!`}>
             <Legend text={t("inbox.hints")} />
           </p>
           {filterBot && <InboxBotFilter bot={filterBot} onClear={onClearBot} />}
@@ -214,16 +214,16 @@ function InboxDesk({ model, botId, onClearBot }: { model: AppModel; botId?: stri
             </Button>
           )}
         </div>
-        {attention.length === 0 && <p className="mono text-muted">{t("inbox.empty")}</p>}
+        {attention.length === 0 && <p className="mono text-muted-foreground">{t("inbox.empty")}</p>}
         {groups.map((group) => (
           <section key={group.section}>
-            <h2 className={`${KICKER} text-muted ${INBOX_KICKER}`}>{t(`inbox.${group.section}`)}</h2>
+            <h2 className={`${KICKER} text-muted-foreground ${INBOX_KICKER}`}>{t(`inbox.${group.section}`)}</h2>
             <ul className={INBOX_CARDS}>{group.rows.map(renderCard)}</ul>
           </section>
         ))}
         {recent.length > 0 && (
           <>
-            <h2 className={`${KICKER} text-muted ${INBOX_KICKER}`}>{t("inbox.recent")}</h2>
+            <h2 className={`${KICKER} text-muted-foreground ${INBOX_KICKER}`}>{t("inbox.recent")}</h2>
             <ul className={INBOX_CARDS}>{recent.map(renderCard)}</ul>
           </>
         )}

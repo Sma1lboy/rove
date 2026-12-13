@@ -281,7 +281,7 @@ export function SearchList(props: {
     >
       <span className={NAME}>{item.text}</span>
       {item.dim && (
-        <span className={`${DIM} text-muted ${item.dimPath ? CLIP_HEAD : CLIP}`}>
+        <span className={`${DIM} text-muted-foreground ${item.dimPath ? CLIP_HEAD : CLIP}`}>
           {item.dimPath ? <bdi>{item.dim}</bdi> : item.dim}
         </span>
       )}
@@ -318,10 +318,12 @@ export function SearchList(props: {
         }}
       />
       <div className={ROWS}>
-        {listed.length === 0 && <p className={`${EMPTY_NOTE} text-muted`}>{props.empty}</p>}
+        {listed.length === 0 && <p className={`${EMPTY_NOTE} text-muted-foreground`}>{props.empty}</p>}
         {listed.map((item, i) => (
           <Fragment key={item.key}>
-            {props.moreLabel && item === props.more?.[0] && <p className={`${GROUP} text-muted`}>{props.moreLabel}</p>}
+            {props.moreLabel && item === props.more?.[0] && (
+              <p className={`${GROUP} text-muted-foreground`}>{props.moreLabel}</p>
+            )}
             {item.ruled && i > 0 && <div className={RULE} />}
             {row(item, i)}
           </Fragment>
@@ -441,7 +443,7 @@ export function BranchesMenu(props: {
     <div className={`${MENU} ${BRANCHES}`}>
       <p className={HEADING}>{t("newSession.branches")}</p>
       <label className={FIELD}>
-        <span className="text-muted">{t("newSession.branchName")}</span>
+        <span className="text-muted-foreground">{t("newSession.branchName")}</span>
         <input
           className={INPUT}
           // biome-ignore lint/a11y/noAutofocus: the menu's first field
@@ -456,7 +458,7 @@ export function BranchesMenu(props: {
         <label key={repo.path} className={FIELD}>
           <span>
             {repo.name}
-            {repo.primary && <span className="text-muted"> {t("newSession.primary")}</span>}
+            {repo.primary && <span className="text-muted-foreground"> {t("newSession.primary")}</span>}
           </span>
           <select
             className={INPUT}

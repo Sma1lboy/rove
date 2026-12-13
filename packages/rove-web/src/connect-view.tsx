@@ -29,8 +29,10 @@ export function ConnectScreen({ failing = false }: { failing?: boolean }) {
         <span className={WORDMARK}>
           <span className={BRACKET}>[</span> rove <span className={BRACKET}>]</span>
         </span>
-        <h1 className={`${KICKER} text-muted`}>{t("connect.title")}</h1>
-        <p className={failing ? "text-error" : "text-muted"}>{failing ? t("connect.failing") : t("connect.body")}</p>
+        <h1 className={`${KICKER} text-muted-foreground`}>{t("connect.title")}</h1>
+        <p className={failing ? "text-error" : "text-muted-foreground"}>
+          {failing ? t("connect.failing") : t("connect.body")}
+        </p>
         <input
           className={INPUT}
           // biome-ignore lint/a11y/noAutofocus: the only control on the page

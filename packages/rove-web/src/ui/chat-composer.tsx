@@ -8,13 +8,13 @@ export const CHAT_BAR_END = "flex min-w-0 flex-initial items-center gap-0.5"
 const TOOL =
   "relative grid size-8 flex-none cursor-pointer place-items-center rounded-md border-none bg-transparent p-0 transition-colors duration-150 disabled:cursor-default disabled:opacity-40 has-[:disabled]:opacity-40 [&_svg]:size-4"
 export const chatTool = (on = false): string =>
-  `${TOOL} ${on ? "text-accent" : "text-muted enabled:hover:bg-hover enabled:hover:text-ink has-[:enabled]:hover:bg-hover"}`
+  `${TOOL} ${on ? "text-primary" : "text-muted-foreground enabled:hover:bg-accent enabled:hover:text-foreground has-[:enabled]:hover:bg-accent"}`
 export const chatMic = (recording: boolean): string =>
   recording
-    ? "flex h-8 flex-none cursor-pointer items-center rounded-md border-none bg-accent-soft px-2 text-accent [&_svg]:size-4"
+    ? "flex h-8 flex-none cursor-pointer items-center rounded-md border-none bg-primary-soft px-2 text-primary [&_svg]:size-4"
     : chatTool()
 export const CHAT_CHIP =
-  "flex h-8 min-w-0 max-w-full flex-initial cursor-pointer items-center gap-1.5 overflow-hidden rounded-md border-none bg-transparent px-2 font-sans text-meta text-muted whitespace-nowrap transition-[scale,background-color,color] duration-150 ease-snap hover:bg-hover hover:text-ink active:scale-97 active:bg-hover active:text-ink aria-expanded:bg-hover aria-expanded:text-ink disabled:cursor-default disabled:opacity-60 motion-reduce:transition-none motion-reduce:active:scale-none [&_svg]:block [&_svg]:size-4 [&_svg]:flex-none"
+  "flex h-8 min-w-0 max-w-full flex-initial cursor-pointer items-center gap-1.5 overflow-hidden rounded-md border-none bg-transparent px-2 font-sans text-meta text-muted-foreground whitespace-nowrap transition-[scale,background-color,color] duration-150 ease-snap hover:bg-accent hover:text-foreground active:scale-97 active:bg-accent active:text-foreground aria-expanded:bg-accent aria-expanded:text-foreground disabled:cursor-default disabled:opacity-60 motion-reduce:transition-none motion-reduce:active:scale-none [&_svg]:block [&_svg]:size-4 [&_svg]:flex-none"
 export const CHAT_CHIP_WRAP = "group/chip relative inline-flex min-w-0 max-w-full flex-initial"
 export const CHAT_ENGINE_TEXT = "min-w-0 truncate font-sans text-meta leading-4"
 export const CHAT_ENGINE_FULL = `${CHAT_ENGINE_TEXT} @max-[30rem]/chatbar:hidden`
@@ -43,7 +43,7 @@ export function SendOrStop(props: {
     return (
       <button
         type="button"
-        className={`${SEND} bg-hover text-ink`}
+        className={`${SEND} bg-accent text-foreground`}
         title={props.stopLabel}
         aria-label={props.stopLabel}
         disabled={props.busy}
@@ -55,7 +55,7 @@ export function SendOrStop(props: {
   return (
     <button
       type="submit"
-      className={`${SEND} ${props.ready ? "bg-accent text-paper" : "bg-hover text-subtle"}`}
+      className={`${SEND} ${props.ready ? "bg-primary text-primary-foreground" : "bg-accent text-subtle-foreground"}`}
       title={props.sendLabel}
       aria-label={props.sendLabel}
       disabled={!props.ready || props.busy}
@@ -71,7 +71,7 @@ const WEDGE_LEN = 2 * Math.PI * WEDGE_R
 
 export function ContextWedge(props: { percent: number }) {
   const share = Math.max(0, Math.min(100, props.percent))
-  const tone = share >= 90 ? "text-error" : share >= 70 ? "text-warning" : ""
+  const tone = share >= 90 ? "text-destructive" : share >= 70 ? "text-warning" : ""
   return (
     <svg viewBox="0 0 18 18" aria-hidden="true" className={`-rotate-90 ${tone}`}>
       <circle cx="9" cy="9" r={RING_R} fill="none" stroke="currentColor" strokeWidth="1.5" opacity="0.4" />
@@ -97,9 +97,9 @@ export function ContextRing(props: { percent: number; label: string; onClick: ()
 }
 
 const PICKER =
-  "absolute inset-x-0 bottom-[calc(100%+6px)] z-20 flex max-h-72 flex-col overflow-y-auto rounded-md border-hairline border-line bg-float p-1 font-sans text-body shadow-popover"
+  "absolute inset-x-0 bottom-[calc(100%+6px)] z-20 flex max-h-72 flex-col overflow-y-auto rounded-md border-hairline border-border bg-popover p-1 font-sans text-body shadow-popover"
 const pickerRow = (on: boolean): string =>
-  `flex min-h-7 w-full min-w-0 flex-none cursor-pointer items-center gap-2 rounded-sm border-none px-2 py-1 text-left ${on ? "bg-hover text-ink" : "bg-transparent text-muted"}`
+  `flex min-h-7 w-full min-w-0 flex-none cursor-pointer items-center gap-2 rounded-sm border-none px-2 py-1 text-left ${on ? "bg-accent text-foreground" : "bg-transparent text-muted-foreground"}`
 
 export interface PickerRow {
   readonly key: string
@@ -118,10 +118,10 @@ export function PickerMenu(props: {
 }) {
   return (
     <div className={PICKER} data-tp-part="composer-picker">
-      {props.rows.length === 0 && <p className="m-0 px-2 py-1.5 text-meta text-subtle">{props.empty}</p>}
+      {props.rows.length === 0 && <p className="m-0 px-2 py-1.5 text-meta text-subtle-foreground">{props.empty}</p>}
       {props.rows.map((row, i) => (
         <div key={row.key} className="contents">
-          {row.head && <div className="px-2 pt-1.5 pb-1 font-mono text-meta text-subtle">{row.head}</div>}
+          {row.head && <div className="px-2 pt-1.5 pb-1 font-mono text-meta text-subtle-foreground">{row.head}</div>}
           <button
             type="button"
             tabIndex={-1}
@@ -133,8 +133,8 @@ export function PickerMenu(props: {
             onClick={() => props.onPick(i)}
           >
             {row.session && <IconAt className="size-3.5 flex-none" aria-hidden="true" />}
-            <span className="min-w-0 max-w-[60%] flex-none truncate text-ink">{row.name}</span>
-            <span className="min-w-0 flex-auto truncate text-meta text-subtle">{row.note}</span>
+            <span className="min-w-0 max-w-[60%] flex-none truncate text-foreground">{row.name}</span>
+            <span className="min-w-0 flex-auto truncate text-meta text-subtle-foreground">{row.note}</span>
           </button>
         </div>
       ))}
@@ -166,9 +166,9 @@ export function QueueRows<T extends { readonly id: string; readonly text: string
       {props.items.map((item) => (
         <li
           key={item.id}
-          className={`flex min-h-8 min-w-0 items-center gap-1.5 rounded-sm bg-hover pl-2 font-sans text-meta text-muted ${onNow || item.pending ? "motion-safe:animate-fade-in" : ""} ${(onNow || (onEdit && onRemove)) && !props.fixed?.(item) ? "" : "pr-2"}`}
+          className={`flex min-h-8 min-w-0 items-center gap-1.5 rounded-sm bg-accent pl-2 font-sans text-meta text-muted-foreground ${onNow || item.pending ? "motion-safe:animate-fade-in" : ""} ${(onNow || (onEdit && onRemove)) && !props.fixed?.(item) ? "" : "pr-2"}`}
         >
-          <span className="flex-none font-mono text-subtle">
+          <span className="flex-none font-mono text-subtle-foreground">
             {typeof props.tag === "function" ? props.tag(item) : props.tag}
           </span>
           {props.before?.(item)}
@@ -217,7 +217,7 @@ export function JumpToLatest(props: { label: string; onClick: () => void }) {
   return (
     <button
       type="button"
-      className="mx-auto mb-1.5 flex h-7 cursor-pointer items-center gap-1 rounded-full border-hairline border-line bg-float px-2.5 font-sans text-meta text-muted shadow-popover hover:text-ink motion-safe:animate-fade-in [&_svg]:size-3.5"
+      className="mx-auto mb-1.5 flex h-7 cursor-pointer items-center gap-1 rounded-full border-hairline border-border bg-popover px-2.5 font-sans text-meta text-muted-foreground shadow-popover hover:text-foreground motion-safe:animate-fade-in [&_svg]:size-3.5"
       onClick={props.onClick}
     >
       <IconArrowDown aria-hidden="true" />

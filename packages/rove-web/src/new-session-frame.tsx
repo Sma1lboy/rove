@@ -38,8 +38,10 @@ export function NewSessionFrame({
     <div ref={scroller} className={C.NEW_SESSION}>
       <div className={C.HERO}>
         <CelestialPlate scene={seed.sky ?? "orbit"} />
-        <h1 className="m-0 font-sans text-title font-semibold text-accent">{actionTitle(seed)}</h1>
-        {!temporarySession(seed) && <p className="m-0 text-muted narrow:hidden">{t("newSession.tagline")}</p>}
+        <h1 className="m-0 font-sans text-title font-semibold text-primary">{actionTitle(seed)}</h1>
+        {!temporarySession(seed) && (
+          <p className="m-0 text-muted-foreground narrow:hidden">{t("newSession.tagline")}</p>
+        )}
       </div>
       {children}
     </div>
@@ -149,7 +151,7 @@ export function HandoffComposer({
           void attach(Array.from(e.dataTransfer.files))
         }}
       >
-        <div className="order-first flex flex-col gap-1 font-sans text-meta text-muted">
+        <div className="order-first flex flex-col gap-1 font-sans text-meta text-muted-foreground">
           <SessionAction
             seed={seed}
             source={[tab?.engineName ?? task?.engine?.name, task?.label || task?.title || tab?.title || tabId]
@@ -263,7 +265,7 @@ export function ActionCard({
           <span className="sr-only">{t("newSession.attach")}</span>
           <ClipGlyph />
         </AttachPicker>
-        {count && <span className="min-w-0 flex-1 truncate text-muted narrow:sr-only">{count}</span>}
+        {count && <span className="min-w-0 flex-1 truncate text-muted-foreground narrow:sr-only">{count}</span>}
         <CancelAction />
         {picker}
         <Button tone="primary" className={FORM_HEIGHT} type="submit" disabled={blocked}>

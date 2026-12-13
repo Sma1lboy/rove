@@ -151,7 +151,7 @@ function More() {
       <Tile name="BotSection, RowTokens" from="ui/bot-section.tsx, row-tokens.tsx">
         <div className="flex w-full flex-col gap-2">
           <BotSection title="Working on" trailing={<Button variant="link">See all</Button>}>
-            <p className="m-0 text-muted">Two sessions, one waiting on you.</p>
+            <p className="m-0 text-muted-foreground">Two sessions, one waiting on you.</p>
           </BotSection>
           <span className="flex items-center gap-2 font-mono text-meta">
             <RowTokens

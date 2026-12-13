@@ -109,7 +109,7 @@ function SessionArchive({ model, initial }: { model: AppModel; initial: readonly
           const info = (
             <span className="flex min-w-0 flex-1 flex-col">
               <span className="truncate text-body text-ink">{task.label}</span>
-              <span className="truncate text-meta text-muted" title={task.repo}>
+              <span className="truncate text-meta text-muted-foreground" title={task.repo}>
                 {(task.machine ? `${task.machine.label} · ` : "") + repoLabel(task.repo)} · {task.branch}
               </span>
               {!archived && <ArchiveFlags task={task} why={why} />}
@@ -132,7 +132,7 @@ function SessionArchive({ model, initial }: { model: AppModel; initial: readonly
             <label key={task.id} className={rowClass({ selected: checked })}>
               <input
                 type="checkbox"
-                className="accent-accent"
+                className="accent-primary"
                 disabled={busy || !!why}
                 checked={checked}
                 onChange={() => {
@@ -166,12 +166,12 @@ export function ArchiveFlags({ task, why }: { task: TaskRow; why: string | undef
   return (
     <span className="flex flex-wrap gap-x-2 text-meta">
       {merged && (
-        <span className={ready ? "text-success" : "text-muted"}>
+        <span className={ready ? "text-success" : "text-muted-foreground"}>
           {t(ready ? "menu.archiveReady" : "menu.archiveMerged")}
         </span>
       )}
       {risk && <span className={task.changes && "added" in task.changes ? "text-warning" : "text-subtle"}>{risk}</span>}
-      {why && <span className="text-muted">{why}</span>}
+      {why && <span className="text-muted-foreground">{why}</span>}
     </span>
   )
 }

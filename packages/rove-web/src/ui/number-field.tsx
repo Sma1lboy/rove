@@ -5,7 +5,7 @@ import { FIELD_EDGE } from "./text.ts"
 import { FORM_HEIGHT } from "./toolbar.ts"
 
 const STEP =
-  "grid flex-1 place-items-center pr-2.5 pl-1.5 text-subtle hover:bg-hover hover:text-ink disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:text-subtle touch:w-10 touch:px-0"
+  "grid flex-1 place-items-center pr-2.5 pl-1.5 text-subtle-foreground hover:bg-accent hover:text-foreground disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:text-subtle-foreground touch:w-10 touch:px-0"
 
 export function NumberField(props: {
   label: string
@@ -59,7 +59,7 @@ export function NumberField(props: {
     >
       <input
         ref={field}
-        className="min-w-0 flex-1 border-0 bg-transparent py-1.5 pr-1 pl-2.5 text-right font-sans text-meta text-ink tabular-nums outline-none"
+        className="min-w-0 flex-1 border-0 bg-transparent py-1.5 pr-1 pl-2.5 text-right font-sans text-meta text-foreground tabular-nums outline-none"
         role="spinbutton"
         inputMode="numeric"
         autoComplete="off"

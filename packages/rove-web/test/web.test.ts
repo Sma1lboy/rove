@@ -272,7 +272,7 @@ describe("a task's PR mark", () => {
 
   test("merged and closed PRs keep their own icon instead of disappearing", () => {
     expect(prMark(withPr("merged"))).toMatchObject({ state: "merged", tone: "text-merged" })
-    expect(prMark(withPr("closed"))).toMatchObject({ state: "closed", tone: "text-muted" })
+    expect(prMark(withPr("closed"))).toMatchObject({ state: "closed", tone: "text-muted-foreground" })
     expect(prMark(withPr("merged"))?.glyph).not.toBe(prMark(withPr("open"))?.glyph)
   })
 

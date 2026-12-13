@@ -45,7 +45,7 @@ function UpdateRows({ client }: { client: BridgeClient }) {
       : unknown
         ? u.latestUnknown
         : undefined
-  const tone = unknown || info?.source ? "text-muted" : info?.hasUpdate ? "text-warning" : "text-success"
+  const tone = unknown || info?.source ? "text-muted-foreground" : info?.hasUpdate ? "text-warning" : "text-success"
   return (
     <>
       <Choice

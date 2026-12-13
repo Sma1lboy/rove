@@ -7,8 +7,8 @@ export const BOT_AVATAR_INLINE = "inline-block size-4 flex-none object-contain a
 export const BOT_AVATAR_HERO = `${BOT_AVATAR} size-16`
 export const BOT_ROW = "min-h-[calc(var(--rail-row)+14px)] gap-2.5"
 export const BOT_ROW_TEXT = "flex min-w-0 flex-auto flex-col leading-[1.3]"
-export const BOT_ROW_SUB = "truncate text-meta text-subtle"
-export const BOT_ASKS_LINK = `cursor-pointer underline decoration-dotted underline-offset-2 ${EASE_COLORS} hover:text-ink`
+export const BOT_ROW_SUB = "truncate text-meta text-subtle-foreground"
+export const BOT_ASKS_LINK = `cursor-pointer underline decoration-dotted underline-offset-2 ${EASE_COLORS} hover:text-foreground`
 
 export const BOT_AVATAR_NEW = `${BOT_AVATAR} mx-auto my-1 size-28 short:my-0 short:size-18`
 export const BOT_FIRST = "flex flex-col items-center gap-0.5 text-center"
@@ -16,56 +16,56 @@ export const BOT_DIALOG_BODY = "flex min-h-0 flex-1 flex-col gap-3 [&_p]:m-0"
 
 export const BOT_SHEET = "flex max-h-[80dvh] min-h-0 flex-col"
 export const BOT_PANEL = "flex min-h-0 flex-1 flex-col overflow-y-auto pb-4 font-sans text-body"
-export const BOT_HERO = "flex items-center gap-3 border-b-hairline border-line px-3.5 py-3.5"
-export const BOT_NAME = "m-0 truncate text-display font-semibold text-ink"
-export const BOT_STATE = "flex items-center gap-1.5 text-meta text-muted"
+export const BOT_HERO = "flex items-center gap-3 border-b-hairline border-border px-3.5 py-3.5"
+export const BOT_NAME = "m-0 truncate text-display font-semibold text-foreground"
+export const BOT_STATE = "flex items-center gap-1.5 text-meta text-muted-foreground"
 export const BOT_STATE_LEAD = "inline-grid size-3.5 flex-none place-items-center"
-export const BOT_RUNTIME = "mt-0.5 flex min-w-0 items-center gap-1.5 text-meta text-subtle"
+export const BOT_RUNTIME = "mt-0.5 flex min-w-0 items-center gap-1.5 text-meta text-subtle-foreground"
 export const BOT_SECTION = "flex flex-col gap-1 px-3.5 pt-4"
-export const BOT_HEAD = "m-0 mb-1 flex items-center gap-1.5 font-mono text-meta font-semibold text-subtle"
+export const BOT_HEAD = "m-0 mb-1 flex items-center gap-1.5 font-mono text-meta font-semibold text-subtle-foreground"
 export const BOT_COUNT = "text-warning tabular-nums"
 export const BOT_ASK =
-  "flex flex-col gap-1.5 rounded-md border-hairline border-[color-mix(in_srgb,var(--warning)_40%,var(--line))] bg-surface px-3 py-2.5"
-export const BOT_ASK_CONTEXT = "m-0 text-meta text-muted wrap-anywhere"
+  "flex flex-col gap-1.5 rounded-md border-hairline border-[color-mix(in_srgb,var(--warning)_40%,var(--line))] bg-card px-3 py-2.5"
+export const BOT_ASK_CONTEXT = "m-0 text-meta text-muted-foreground wrap-anywhere"
 export const BOT_ASK_CHOICES = "flex flex-wrap items-center gap-1.5 pt-0.5"
 export const BOT_PENDING_ROW = "h-6 touch:h-7"
 export const BOT_LINE = "flex min-h-6 touch:min-h-7 min-w-0 items-center justify-start gap-2 text-left leading-body"
-export const BOT_LINE_ROW = `${BOT_LINE} ${EASE_COLORS} hover:text-ink`
-export const BOT_LINE_MUTED = `${BOT_LINE} text-muted ${EASE_COLORS} hover:text-ink`
-export const BOT_LINE_LEAD = "inline-grid size-[11px] flex-none place-items-center narrow:size-4 text-subtle"
+export const BOT_LINE_ROW = `${BOT_LINE} ${EASE_COLORS} hover:text-foreground`
+export const BOT_LINE_MUTED = `${BOT_LINE} text-muted-foreground ${EASE_COLORS} hover:text-foreground`
+export const BOT_LINE_LEAD = "inline-grid size-[11px] flex-none place-items-center narrow:size-4 text-subtle-foreground"
 export const BOT_LINE_TEXT = "min-w-0 flex-auto truncate"
 export const BOT_LINE_STACK = "flex min-w-0 flex-auto flex-col py-0.5"
-export const BOT_REPORT = "truncate text-meta text-muted"
-export const BOT_LINE_META = "ml-auto flex flex-none items-center gap-2 text-meta text-subtle"
-export const BOT_FOLD_TOGGLE = `${BOT_LINE} text-meta text-subtle ${EASE_COLORS} hover:text-ink`
+export const BOT_REPORT = "truncate text-meta text-muted-foreground"
+export const BOT_LINE_META = "ml-auto flex flex-none items-center gap-2 text-meta text-subtle-foreground"
+export const BOT_FOLD_TOGGLE = `${BOT_LINE} text-meta text-subtle-foreground ${EASE_COLORS} hover:text-foreground`
 export const BOT_FOLD_LIST = "flex flex-col gap-1 pt-1"
-export const BOT_MADE = `ml-5.5 w-fit max-w-[calc(100%-1.375rem)] rounded-md bg-surface py-1.5 pr-3 pl-1.5 font-sans text-body text-ink ${EASE_COLORS} animate-rise-in hover:bg-hover active:scale-97 motion-reduce:animate-none motion-reduce:active:scale-none`
+export const BOT_MADE = `ml-5.5 w-fit max-w-[calc(100%-1.375rem)] rounded-md bg-card py-1.5 pr-3 pl-1.5 font-sans text-body text-foreground ${EASE_COLORS} animate-rise-in hover:bg-accent active:scale-97 motion-reduce:animate-none motion-reduce:active:scale-none`
 export const BOT_AVATAR_LAND = "motion-safe:animate-bot-land"
-export const BOT_WHEN = "min-w-16 flex-none whitespace-nowrap text-meta text-muted tabular-nums"
-export const BOT_EMPTY = "m-0 flex min-h-6 touch:min-h-7 items-center text-meta text-subtle"
+export const BOT_WHEN = "min-w-16 flex-none whitespace-nowrap text-meta text-muted-foreground tabular-nums"
+export const BOT_EMPTY = "m-0 flex min-h-6 touch:min-h-7 items-center text-meta text-subtle-foreground"
 export const BOT_CONNS = "grid grid-cols-[repeat(auto-fill,minmax(9.5rem,1fr))] gap-2"
 export const botConn = (on: boolean): string =>
-  `flex min-h-12 min-w-0 items-center gap-2 rounded-md px-2.5 py-2 ${on ? "bg-surface" : "border-hairline border-dashed border-line text-muted"}`
+  `flex min-h-12 min-w-0 items-center gap-2 rounded-md px-2.5 py-2 ${on ? "bg-card" : "border-hairline border-dashed border-border text-muted-foreground"}`
 export const BOT_CONN_ICON = "size-4 flex-none"
 export const BOT_CONN_TEXT = "flex min-w-0 flex-auto flex-col leading-[1.25]"
-export const BOT_CONN_SUB = "truncate text-meta text-subtle"
-export const BOT_FILE = "flex flex-col gap-1 rounded-md bg-surface px-3 py-2.5"
+export const BOT_CONN_SUB = "truncate text-meta text-subtle-foreground"
+export const BOT_FILE = "flex flex-col gap-1 rounded-md bg-card px-3 py-2.5"
 export const BOT_FILE_TOP = "flex min-h-7 items-center justify-between gap-2"
-export const BOT_FILE_EDIT = `min-h-48 w-full resize-y rounded-sm ${FIELD_EDGE} bg-paper px-2 py-1.5 font-mono text-meta leading-[1.5] text-ink outline-none`
-export const BOT_PAT = `relative flex-none cursor-pointer rounded-full ${EASE_COLORS} hover:scale-104 motion-reduce:hover:scale-none focus-visible:outline-1 focus-visible:outline-offset-2 focus-visible:outline-focus`
+export const BOT_FILE_EDIT = `min-h-48 w-full resize-y rounded-sm ${FIELD_EDGE} bg-background px-2 py-1.5 font-mono text-meta leading-[1.5] text-foreground outline-none`
+export const BOT_PAT = `relative flex-none cursor-pointer rounded-full ${EASE_COLORS} hover:scale-104 motion-reduce:hover:scale-none focus-visible:outline-1 focus-visible:outline-offset-2 focus-visible:outline-ring`
 export const BOT_PAT_BODY = "block origin-bottom"
 export const BOT_PAT_HEART =
-  "pointer-events-none absolute -top-1 left-[calc(50%-0.5rem)] size-4 text-error motion-safe:animate-bot-pat-heart motion-reduce:animate-fade-out"
+  "pointer-events-none absolute -top-1 left-[calc(50%-0.5rem)] size-4 text-destructive motion-safe:animate-bot-pat-heart motion-reduce:animate-fade-out"
 export const BOT_FILE_ACTIONS = "flex justify-end gap-1.5"
-export const BOT_FILE_ASK = `min-h-16 w-full resize-y rounded-sm ${FIELD_EDGE} bg-paper px-2 py-1.5 font-sans text-body leading-[1.4] text-ink outline-none`
-export const BOT_FILE_NAME = "font-mono text-meta text-ink"
-export const BOT_FILE_BODY = "m-0 wrap-anywhere whitespace-pre-wrap text-meta text-muted"
+export const BOT_FILE_ASK = `min-h-16 w-full resize-y rounded-sm ${FIELD_EDGE} bg-background px-2 py-1.5 font-sans text-body leading-[1.4] text-foreground outline-none`
+export const BOT_FILE_NAME = "font-mono text-meta text-foreground"
+export const BOT_FILE_BODY = "m-0 wrap-anywhere whitespace-pre-wrap text-meta text-muted-foreground"
 
 export const botFace = (animated: boolean): string =>
   animated
     ? "relative inline-block motion-safe:animate-fade-in"
     : "relative inline-block [&_*]:animate-none [&_*]:transition-none"
-export const BOT_FACE_UNKNOWN = "inline-block rounded-full bg-hover motion-safe:animate-pulse"
+export const BOT_FACE_UNKNOWN = "inline-block rounded-full bg-accent motion-safe:animate-pulse"
 export const BOT_FACE_BODY =
   "absolute inset-0 origin-[50%_85%] transition-transform duration-200 ease-out motion-reduce:transition-none"
 export const BOT_FACE_LAYER = "absolute inset-0 size-full object-contain"
@@ -103,25 +103,25 @@ export const botFaceBadge = (action: keyof typeof FACE_BADGE): string => FACE_BA
 export const BOT_LOOK = "flex flex-col gap-2"
 export const botLookWrap = (moreBelow: boolean): string =>
   `relative flex min-h-0 flex-1 flex-col border-b-hairline transition-colors duration-150 ease-out motion-reduce:transition-none ${
-    moreBelow ? "border-line" : "border-transparent"
+    moreBelow ? "border-border" : "border-transparent"
   }`
 export const BOT_LOOK_SCROLL = "-mx-2.5 min-h-0 flex-1 overflow-y-auto px-2.5 pt-1 pb-2.5"
 export const botLookFade = (edge: "top" | "bottom", on: boolean): string =>
   `pointer-events-none absolute -inset-x-2.5 ${
     edge === "top" ? "top-0 h-5 bg-gradient-to-b" : "bottom-0 h-8 bg-gradient-to-t"
-  } from-float to-transparent transition-opacity duration-150 ease-out motion-reduce:transition-none ${
+  } from-popover to-transparent transition-opacity duration-150 ease-out motion-reduce:transition-none ${
     on ? "opacity-100" : "opacity-0"
   }`
-export const BOT_LOOK_ON = "border-line-active bg-menu"
+export const BOT_LOOK_ON = "border-border-strong bg-selected"
 export const BOT_LOOK_GRID = "grid grid-cols-[repeat(auto-fill,minmax(2.625rem,1fr))] gap-1.5"
 export const BOT_LOOK_SWATCHES = "flex flex-wrap items-center gap-1.5 py-0.5"
 export const botLookPart = (on: boolean): string =>
-  `block aspect-square w-full rounded-md bg-surface p-0.5 ${EASE_COLORS} hover:bg-hover active:scale-95 motion-reduce:active:scale-none ${
-    on ? "outline-2 outline-line-active" : "outline-1 outline-line"
+  `block aspect-square w-full rounded-md bg-card p-0.5 ${EASE_COLORS} hover:bg-accent active:scale-95 motion-reduce:active:scale-none ${
+    on ? "outline-2 outline-border-strong" : "outline-1 outline-border"
   }`
 export const botLookSwatch = (on: boolean): string =>
   `size-6 flex-none rounded-full ${EASE_COLORS} active:scale-92 motion-reduce:active:scale-none ${
-    on ? "outline-2 outline-offset-2 outline-line-active" : "outline-1 outline-line"
+    on ? "outline-2 outline-offset-2 outline-border-strong" : "outline-1 outline-border"
   }`
 
 export function botMitten(action: keyof typeof FACE_MOTION, right: boolean): string {
@@ -147,6 +147,6 @@ export const botMessengerHead = (action: keyof typeof MESSENGER_POSE): string =>
 export const BOT_MESSENGER_WAVE = "origin-[122px_170px] motion-safe:animate-messenger-wave"
 
 export const botLookColor = (custom: boolean): string =>
-  `${botLookSwatch(custom)} overflow-hidden focus-within:ring-2 focus-within:ring-line-active ${
+  `${botLookSwatch(custom)} overflow-hidden focus-within:ring-2 focus-within:ring-border-strong ${
     custom ? "" : "bg-[conic-gradient(#f46,#fc5,#6c8,#5cf,#96f,#f46)]"
   }`

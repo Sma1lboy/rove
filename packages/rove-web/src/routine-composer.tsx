@@ -189,7 +189,7 @@ export function RoutineComposer(props: {
   return (
     <div className={OVERLAY} onMouseDown={(e) => e.target === e.currentTarget && closeDialog()}>
       <dialog open className={`${dialogClass(true)} ${KB_DRAWER}`} aria-label={title}>
-        <h1 className={`${KICKER} text-muted`}>{title}</h1>
+        <h1 className={`${KICKER} text-muted-foreground`}>{title}</h1>
         <div className={DIALOG_BODY}>
           <label className={FIELD}>
             <span className={`${FIELD_LABEL}`}>{auto.fieldName}</span>
@@ -208,7 +208,7 @@ export function RoutineComposer(props: {
               <div className={FIELD}>
                 <span className={`${FIELD_LABEL} ${KB_LABEL}`}>
                   {auto.fieldRepo}
-                  <span className={`keys-only text-muted ${KB_HINT}`}>↑/↓</span>
+                  <span className={`keys-only text-muted-foreground ${KB_HINT}`}>↑/↓</span>
                 </span>
                 <SelectorField
                   fieldRef={at("repo")}
@@ -238,7 +238,7 @@ export function RoutineComposer(props: {
               <div className={FIELD}>
                 <span className={`${FIELD_LABEL} ${KB_LABEL}`}>
                   {auto.fieldTarget}
-                  <span className={`keys-only text-muted ${KB_HINT}`}>↑/↓</span>
+                  <span className={`keys-only text-muted-foreground ${KB_HINT}`}>↑/↓</span>
                 </span>
                 <SelectorField
                   fieldRef={at("target")}
@@ -302,7 +302,7 @@ export function RoutineComposer(props: {
             <div className={FIELD}>
               <span className={`${FIELD_LABEL} ${KB_LABEL}`}>
                 {auto.fieldSchedule}
-                <span className={`keys-only text-muted ${KB_HINT}`}>←/→ ↑/↓</span>
+                <span className={`keys-only text-muted-foreground ${KB_HINT}`}>←/→ ↑/↓</span>
               </span>
               <SelectorField
                 fieldRef={at("schedule")}
@@ -361,7 +361,7 @@ export function RoutineComposer(props: {
               <div className={FIELD}>
                 <span className={`${FIELD_LABEL} ${KB_LABEL}`}>
                   {auto.fieldEventKind}
-                  <span className={`keys-only text-muted ${KB_HINT}`}>↑/↓</span>
+                  <span className={`keys-only text-muted-foreground ${KB_HINT}`}>↑/↓</span>
                 </span>
                 <SelectorField
                   fieldRef={at("eventKind")}
@@ -389,7 +389,7 @@ export function RoutineComposer(props: {
           )}
           <ErrorLine>{error}</ErrorLine>
           {!editing && (
-            <p className={`touch:empty:hidden! text-muted ${KB_LEGEND}`}>
+            <p className={`touch:empty:hidden! text-muted-foreground ${KB_LEGEND}`}>
               <Legend text={deviceHint(auto.composerLegend)} />
             </p>
           )}

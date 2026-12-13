@@ -54,7 +54,7 @@ export function GuestShareDialog({ model, task }: { model: AppModel; task: TaskR
   return (
     <DialogShell title={t("guest.title")}>
       <div className={DIALOG_BODY}>
-        <p className="text-muted">{t("guest.lead")}</p>
+        <p className="text-muted-foreground">{t("guest.lead")}</p>
         {!listed && !share && <Pending rows={2} />}
         {share?.link && (
           <input
@@ -66,8 +66,10 @@ export function GuestShareDialog({ model, task }: { model: AppModel; task: TaskR
           />
         )}
         {share && !share.link && <p>{t("guest.active")}</p>}
-        {share && <p className="text-meta text-muted">{t("guest.expires", { time: timeOf(share.expiresAt) })}</p>}
-        {share && !share.link && <p className="text-meta text-muted">{t("guest.remakeHint")}</p>}
+        {share && (
+          <p className="text-meta text-muted-foreground">{t("guest.expires", { time: timeOf(share.expiresAt) })}</p>
+        )}
+        {share && !share.link && <p className="text-meta text-muted-foreground">{t("guest.remakeHint")}</p>}
         {error && (
           <p className="text-error" role="alert">
             {error}

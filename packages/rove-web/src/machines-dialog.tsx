@@ -138,7 +138,7 @@ function Machine(props: {
     <section className={MC_SECTION}>
       <div className={MC_HEAD}>
         <span className={`${MC_NAME} ${online ? "" : TONE.warning}`}>{machineLabel(row, words)}</span>
-        <span className="text-muted">{counts.length > 0 ? counts.join(" · ") : t("machines.noTasks")}</span>
+        <span className="text-muted-foreground">{counts.length > 0 ? counts.join(" · ") : t("machines.noTasks")}</span>
       </div>
       {key && <p className={MC_NOTE}>{t(key)}</p>}
       {row.closeFailed && (

@@ -46,7 +46,9 @@ export function PaneRowView(props: {
           <span key={i} className={guideClass(guide)} />
         ))}
       </span>
-      <span className={`${ROW_TITLE} text-(length:--fs-meta) ${active ? "text-ink" : "text-muted"}`}>{row.label}</span>
+      <span className={`${ROW_TITLE} text-(length:--fs-meta) ${active ? "text-ink" : "text-muted-foreground"}`}>
+        {row.label}
+      </span>
     </button>
   )
 }
