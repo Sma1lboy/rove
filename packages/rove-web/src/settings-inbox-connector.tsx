@@ -9,19 +9,17 @@ import { InboxConnectorPhone } from "./settings-inbox-phone.tsx"
 import { dialog, page, toast } from "./ui.ts"
 import { Button } from "./ui/button.tsx"
 import { ConfirmInline } from "./ui/confirm-inline.tsx"
+import { ConnectorHead } from "./ui/connector-head.tsx"
 import { Fact } from "./ui/fact.tsx"
 import { FIELD, FIELD_LABEL } from "./ui/form.ts"
 import { DIALOG_BODY } from "./ui/overlay.ts"
 import { Select } from "./ui/select.tsx"
 import {
   BENTO,
-  CARD_HEAD,
-  CARD_HEAD_TITLE,
   ENG_FACTS,
   SETTINGS_GROUP_HINT,
   SETTINGS_GROUP_LABEL,
   SETTINGS_INPUT,
-  SETTINGS_NAME,
   SETTINGS_NOTE,
   TOKEN_RECENT_ROW,
   bentoCardClass,
@@ -270,24 +268,19 @@ function TokenCard({
   ].filter(Boolean)
   return (
     <div className={bentoCardClass()}>
-      <div className={CARD_HEAD}>
-        <span className={CARD_HEAD_TITLE}>
-          <span className="flex min-w-0 flex-col gap-0.5">
-            <span className="flex min-w-0 items-baseline gap-2">
-              <span className={SETTINGS_NAME}>{row.name}</span>
-              {row.id !== row.name && <span className={`${SETTINGS_NOTE} font-mono`}>{row.id}</span>}
-            </span>
-            <span className={SETTINGS_NOTE}>
-              {row.routineId
-                ? (row.routineName ?? c("inboxMissingRoutine"))
-                : c(row.agent ? "inboxStartsAgent" : "inboxKeeps")}
-            </span>
-          </span>
-        </span>
+      <ConnectorHead
+        name={row.name}
+        badge={row.id !== row.name && <span className={`${SETTINGS_NOTE} font-mono`}>{row.id}</span>}
+        note={
+          row.routineId
+            ? (row.routineName ?? c("inboxMissingRoutine"))
+            : c(row.agent ? "inboxStartsAgent" : "inboxKeeps")
+        }
+      >
         <Button variant="action" disabled={busy} onClick={() => setConfirming(true)}>
           {c("inboxRevoke")}
         </Button>
-      </div>
+      </ConnectorHead>
       <dl className={ENG_FACTS}>
         {!row.routineId && (
           <Fact term={c("chatAgent")}>
@@ -400,17 +393,11 @@ export function InboxConnector({ model }: { model: AppModel }) {
       <p className={SETTINGS_GROUP_HINT}>{c("inboxHint")}</p>
       <div className={`${BENTO} ${status ? staleClass(stale) : ""}`} aria-busy={(status && stale) || undefined}>
         <div className={bentoCardClass(true)}>
-          <div className={CARD_HEAD}>
-            <span className={CARD_HEAD_TITLE}>
-              <span className="flex min-w-0 flex-col gap-0.5">
-                <span className={SETTINGS_NAME}>{c("inboxTitle")}</span>
-                <span className={SETTINGS_NOTE}>{c("inboxNote")}</span>
-              </span>
-            </span>
+          <ConnectorHead name={c("inboxTitle")} note={c("inboxNote")}>
             <Button variant="filled" onClick={() => dialog.set(<NewTokenDialog model={model} />)}>
               {c("inboxNew")}
             </Button>
-          </div>
+          </ConnectorHead>
           {address ? (
             <dl className={ENG_FACTS}>
               <Fact term={c("inboxAddress")}>

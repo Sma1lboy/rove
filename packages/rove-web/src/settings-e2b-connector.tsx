@@ -8,16 +8,13 @@ import { lastReply, requestRemembered } from "./remembered.ts"
 import { useStore } from "./store.ts"
 import { Button } from "./ui/button.tsx"
 import { ConfirmInline } from "./ui/confirm-inline.tsx"
+import { ConnectorHead } from "./ui/connector-head.tsx"
 import { PhoneConfirmSheet, PhoneConnectorActionRow, PhoneConnectorHeader } from "./ui/connectors-phone.tsx"
 import { PhoneGroup } from "./ui/phone.tsx"
 import {
-  CARD_HEAD,
-  CARD_HEAD_TITLE,
-  CARD_NAME_LINE,
   CONFIRM_INLINE,
   SETTINGS_ACTIONS,
   SETTINGS_INPUT,
-  SETTINGS_NAME,
   SETTINGS_NOTE,
   SETTINGS_VALUE,
   bentoCardClass,
@@ -177,17 +174,12 @@ export function E2bConnector({ model }: { model: AppModel }) {
   }
   return (
     <div className={`${bentoCardClass()} ${look}`} aria-busy={(status && stale) || undefined}>
-      <div className={CARD_HEAD}>
-        <span className={CARD_HEAD_TITLE}>
-          <IconCloudComputing className="size-7 flex-none" stroke={1.5} aria-hidden="true" />
-          <span className="flex min-w-0 flex-col gap-0.5">
-            <span className={CARD_NAME_LINE}>
-              <span className={SETTINGS_NAME}>{c("e2bTitle")}</span>
-              {status?.key && <span className={SETTINGS_VALUE}>{c(`e2bFrom.${status.key}`)}</span>}
-            </span>
-            <span className={SETTINGS_NOTE}>{c("e2bHint")}</span>
-          </span>
-        </span>
+      <ConnectorHead
+        mark={<IconCloudComputing className="size-7 flex-none" stroke={1.5} aria-hidden="true" />}
+        name={c("e2bTitle")}
+        badge={status?.key && <span className={SETTINGS_VALUE}>{c(`e2bFrom.${status.key}`)}</span>}
+        note={c("e2bHint")}
+      >
         {status?.key && (
           <span className="flex flex-none items-center gap-2.5">
             {toggle && (
@@ -231,7 +223,7 @@ export function E2bConnector({ model }: { model: AppModel }) {
             </Button>
           </span>
         )}
-      </div>
+      </ConnectorHead>
       {status && !status.key && (
         <p className={`m-0 ${SETTINGS_NOTE}`}>
           {c("e2bGetKey")}{" "}

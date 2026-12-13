@@ -9,6 +9,7 @@ import { useStore } from "./store.ts"
 import { toast } from "./ui.ts"
 import { Button } from "./ui/button.tsx"
 import { ConfirmInline } from "./ui/confirm-inline.tsx"
+import { ConnectorHead } from "./ui/connector-head.tsx"
 import {
   PhoneConfirmSheet,
   PhoneConnectorActionRow,
@@ -20,14 +21,9 @@ import { PhoneGroup } from "./ui/phone.tsx"
 import { Select } from "./ui/select.tsx"
 import {
   BENTO,
-  CARD_HEAD,
-  CARD_HEAD_TITLE,
-  CARD_NAME_LINE,
   ENG_FACTS,
   SETTINGS_GROUP_HINT,
   SETTINGS_GROUP_LABEL,
-  SETTINGS_NAME,
-  SETTINGS_NOTE,
   SETTINGS_VALUE,
   bentoCardClass,
 } from "./ui/settings.ts"
@@ -270,24 +266,19 @@ export function McpConnector({ model }: { model: AppModel }) {
       <p className={SETTINGS_GROUP_HINT}>{c("mcpHint")}</p>
       <div className={BENTO}>
         <div className={`${bentoCardClass(true)} ${look}`} aria-busy={busyAria}>
-          <div className={CARD_HEAD}>
-            <span className={CARD_HEAD_TITLE}>
-              <IconPlugConnected className="size-7 flex-none" stroke={1.5} aria-hidden="true" />
-              <span className="flex min-w-0 flex-col gap-0.5">
-                <span className={CARD_NAME_LINE}>
-                  <span className={SETTINGS_NAME}>{c("mcpTitle")}</span>
-                  {badge && <span className={SETTINGS_VALUE}>{badge}</span>}
-                </span>
-                <span className={SETTINGS_NOTE}>{c("mcpNote")}</span>
-              </span>
-            </span>
+          <ConnectorHead
+            mark={<IconPlugConnected className="size-7 flex-none" stroke={1.5} aria-hidden="true" />}
+            name={c("mcpTitle")}
+            badge={badge && <span className={SETTINGS_VALUE}>{badge}</span>}
+            note={c("mcpNote")}
+          >
             <Switch
               on={status?.enabled === true}
               disabled={busy || !status}
               aria-label={c("mcpToggle")}
               onClick={() => status && void configure({ enabled: !status.enabled })}
             />
-          </div>
+          </ConnectorHead>
           {!status && <SectionPending failed={failed !== null} error={failed ?? ""} rows={3} onRetry={retry} />}
           {status && (
             <dl className={ENG_FACTS}>

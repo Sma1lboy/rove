@@ -6,6 +6,7 @@ import { BranchesMenu, ChipPopover, ChoiceMenu, SearchList } from "../new-sessio
 import { type MenuItem, type ToastTone, closeDialog, dialog, menu, toast } from "../ui.ts"
 import { Button } from "../ui/button.tsx"
 import { ConfirmInline } from "../ui/confirm-inline.tsx"
+import { ConnectorHead } from "../ui/connector-head.tsx"
 import { MenuBackRow } from "../ui/menu-back.tsx"
 import { BarCapsule, CountBadge, DialogClose, NavButton } from "../ui/nav-button.tsx"
 import { DIALOG_BODY } from "../ui/overlay.ts"
@@ -411,11 +412,31 @@ function InlineConfirm() {
   )
 }
 
+function CardHead() {
+  const [on, setOn] = useState(true)
+  return (
+    <Tile name="ConnectorHead" from="ui/connector-head.tsx">
+      <div className="flex w-full flex-col gap-4">
+        <ConnectorHead
+          mark={<IconSettings className="size-7 flex-none" stroke={1.5} aria-hidden="true" />}
+          name="GitHub"
+          badge={<span className="text-meta text-muted">{on ? "@octocat" : "not connected"}</span>}
+          note="Pull requests, checks and issues for your sessions."
+        >
+          <Button onClick={() => setOn(!on)}>{on ? "Disconnect" : "Connect"}</Button>
+        </ConnectorHead>
+        <ConnectorHead name="Phone" note="Pair a phone to follow sessions away from this computer." />
+      </div>
+    </Tile>
+  )
+}
+
 export function OverlayTiles() {
   return (
     <>
       <Dialogs />
       <InlineConfirm />
+      <CardHead />
       <Menus />
       <Popovers />
       <Sheets />

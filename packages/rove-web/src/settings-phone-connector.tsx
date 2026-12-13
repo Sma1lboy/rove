@@ -10,6 +10,7 @@ import { toast } from "./ui.ts"
 import { Button } from "./ui/button.tsx"
 import { cn } from "./ui/cn.ts"
 import { ConfirmInline } from "./ui/confirm-inline.tsx"
+import { ConnectorHead } from "./ui/connector-head.tsx"
 import {
   PairCodeButton,
   PhoneConfirmSheet,
@@ -23,8 +24,6 @@ import { Dots } from "./ui/dots.tsx"
 import { PhoneGroup } from "./ui/phone.tsx"
 import {
   BENTO,
-  CARD_HEAD,
-  CARD_HEAD_TITLE,
   SETTINGS_GROUP_HINT,
   SETTINGS_GROUP_LABEL,
   SETTINGS_NAME,
@@ -266,13 +265,7 @@ export function PhoneConnector({ model }: { model: AppModel }) {
       <p className={SETTINGS_GROUP_HINT}>{c("phoneHint")}</p>
       <div className={BENTO}>
         <div className={bentoCardClass(true)} ref={card}>
-          <div className={CARD_HEAD}>
-            <span className={CARD_HEAD_TITLE}>
-              <span className="flex min-w-0 flex-col gap-0.5">
-                <span className={SETTINGS_NAME}>{c("phoneTitle")}</span>
-                <span className={SETTINGS_NOTE}>{c("phoneNote")}</span>
-              </span>
-            </span>
+          <ConnectorHead name={c("phoneTitle")} note={c("phoneNote")}>
             {open ? (
               <Button onClick={() => setOpen(false)}>{c("phoneHide")}</Button>
             ) : (
@@ -280,7 +273,7 @@ export function PhoneConnector({ model }: { model: AppModel }) {
                 {c("phoneShow")}
               </Button>
             )}
-          </div>
+          </ConnectorHead>
           <div
             className={foldClass(open)}
             inert={!open}
