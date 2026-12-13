@@ -124,7 +124,7 @@ export function E2bConnector({ model }: { model: AppModel }) {
           )}
           {error && (
             <div className="px-3 py-2.5">
-              <p className="m-0 text-meta text-error">※ {error}</p>
+              <ErrorLine className="m-0 text-meta">{error}</ErrorLine>
             </div>
           )}
           {status?.key && status.github === null && (
@@ -242,7 +242,7 @@ export function E2bConnector({ model }: { model: AppModel }) {
           onConfirm={disconnect}
         />
       )}
-      {error && <ErrorLine className="m-0 text-meta">※ {error}</ErrorLine>}
+      <ErrorLine className="m-0 text-meta">{error}</ErrorLine>
       {status?.key && status.github === null && (
         <div className={CONFIRM_INLINE} data-field="e2b-github">
           <p>{c("e2bGithubAsk")}</p>
