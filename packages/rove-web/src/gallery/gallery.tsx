@@ -25,6 +25,7 @@ import { TONE, type Tone } from "../ui/tone.ts"
 import { ToolbarSearch } from "../ui/toolbar-search.tsx"
 import { ChatFoldRow, ChatRow } from "../ui/transcript-row.tsx"
 import { CLAUDE_ICON, CODEX_ICON } from "../wall/icons.ts"
+import { ChatTiles } from "./chat.tsx"
 import { IndexList } from "./index-list.tsx"
 import { Lists } from "./lists.tsx"
 import { OverlayTiles } from "./overlays.tsx"
@@ -272,6 +273,7 @@ export function Gallery() {
             ["Dialogs, menus and sheets", <OverlayTiles key="overlays" />],
             ["Composer", <ComposerTiles key="composer" />],
             ["Phone pieces", <PhoneTiles key="phone" />],
+            ["Chat, transcript and cards", <ChatTiles key="chat" />],
             ["Marks and status", <Marks key="marks" />],
             ["States and motion", <States key="states" />],
           ] as const
