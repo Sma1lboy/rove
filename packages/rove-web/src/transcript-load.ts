@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
 import { type BridgeClient, BridgeRequestError } from "./bridge.ts"
 import { errorText } from "./dialogs.tsx"
+import { keepEntry, keptEntries } from "./kept.ts"
 import type { AppModel } from "./model.ts"
 import { createStore, useSelector } from "./store.ts"
 import { engineTabId, streamKey } from "./term-contract.ts"
@@ -146,31 +147,12 @@ type KeptReply = TranscriptTarget & { reply: ReadReply }
 
 const sameTarget = (a: TranscriptTarget, b: TranscriptTarget) => a.taskId === b.taskId && a.tab === b.tab
 
-function keptReplies(): KeptReply[] {
-  try {
-    const kept = JSON.parse(localStorage.getItem(LAST_KEY) ?? "[]") as KeptReply | KeptReply[]
-    return Array.isArray(kept) ? kept : [kept]
-  } catch {
-    return []
-  }
-}
-
 function storedReply(target: TranscriptTarget): ReadReply | null {
-  return keptReplies().find((kept) => sameTarget(kept, target))?.reply ?? null
+  return keptEntries<KeptReply>(LAST_KEY).find((kept) => sameTarget(kept, target))?.reply ?? null
 }
 
 function keepReply(target: TranscriptTarget, reply: ReadReply | null): void {
-  const others = keptReplies().filter((kept) => !sameTarget(kept, target))
-  const next = reply ? [{ ...target, reply }, ...others].slice(0, KEPT_REPLIES) : others
-  for (const kept of [next, next.slice(0, 1)]) {
-    try {
-      localStorage.setItem(LAST_KEY, JSON.stringify(kept))
-      return
-    } catch {}
-  }
-  try {
-    localStorage.removeItem(LAST_KEY)
-  } catch {}
+  keepEntry<KeptReply>(LAST_KEY, KEPT_REPLIES, (kept) => sameTarget(kept, target), reply ? { ...target, reply } : null)
 }
 
 function readyFrom(reply: ReadReply): TranscriptState | null {

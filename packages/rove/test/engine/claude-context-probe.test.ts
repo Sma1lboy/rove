@@ -1,10 +1,10 @@
-import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs"
+import { mkdirSync, mkdtempSync, utimesSync, writeFileSync } from "node:fs"
 import { readFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import path from "node:path"
 import type { HistoryDeps } from "@sma1lboy/rove-core/engine/claude-code-local/history.ts"
 import { probeSessionContext, readUsageSnapshot } from "@sma1lboy/rove-core/engine/claude-code-local/history.ts"
-import { describe, expect, it } from "vitest"
+import { describe, expect, it, vi } from "vitest"
 
 function deps(sessionId: string, raw: string): HistoryDeps {
   const root = mkdtempSync(path.join(tmpdir(), "rove-probe-"))
@@ -108,5 +108,28 @@ describe("Claude context probe pacing", () => {
     await probeSessionContext("probe-4", d, empty)
     await probeSessionContext("probe-4", d, empty)
     expect(runs).toBe(1)
+  })
+
+  it("probes an hour-old session again only once its transcript has moved", async () => {
+    const d = deps("probe-5", turn("claude-opus-5-5", 50_000))
+    let runs = 0
+    const probe = () =>
+      probeSessionContext("probe-5", d, async () => {
+        runs++
+        return reply("claude-opus-5-5")
+      })
+    await probe()
+    const later = Date.now() + 60 * 60_000
+    vi.spyOn(Date, "now").mockReturnValue(later)
+    try {
+      await probe()
+      expect(runs).toBe(1)
+      const file = path.join(d.projectsDir(), "proj", "probe-5.jsonl")
+      utimesSync(file, new Date(later), new Date(later))
+      await probe()
+      expect(runs).toBe(2)
+    } finally {
+      vi.restoreAllMocks()
+    }
   })
 })

@@ -196,7 +196,10 @@ class DemoSocket {
         this.onmessage?.({ data: JSON.stringify({ event: "tasks", data: answer("tasks.subscribe") }) })
       }
     }
-    const delay = op === "task.ensureWorktree" && args?.taskId === "T-SETUP" ? 5000 : 0
+    const slow =
+      (op === "task.ensureWorktree" && args?.taskId === "T-SETUP") ||
+      (op === "context.usage" && new URLSearchParams(location.search).has("slowContext"))
+    const delay = slow ? 5000 : 0
     setTimeout(() => this.onmessage?.({ data: JSON.stringify({ id, ok: true, result: answer(op, args) }) }), delay)
   }
 

@@ -113,11 +113,22 @@ export function ContextView({ model, task, active }: { model: AppModel; task: Ta
   return <ContextReading meter={load.meter} probing={probing} />
 }
 
+export function ContextPending() {
+  return (
+    <Button variant="row" className={`${BOT_FOLD_TOGGLE} w-full`} disabled aria-busy aria-label={t("context.loading")}>
+      <Chevron right />
+      <span className={s.CTX_PENDING_TEXT} />
+      <span className={s.CTX_PENDING_BAR} />
+    </Button>
+  )
+}
+
 export function ContextReading({
   meter,
   probing,
   compact,
-}: { meter: ContextMeter; probing?: boolean; compact?: boolean }) {
+  stale = false,
+}: { meter: ContextMeter; probing?: boolean; compact?: boolean; stale?: boolean }) {
   const [pointed, setPointed] = useState<string | null>(null)
   const [open, setOpen] = useState(false)
   const shared = meter.rows.filter((row) => row.share !== undefined)
@@ -220,7 +231,7 @@ export function ContextReading({
   )
   if (compact)
     return (
-      <div>
+      <div className={s.ctxStaleClass(stale)} aria-busy={stale}>
         <Button
           variant="row"
           className={`${BOT_FOLD_TOGGLE} w-full`}

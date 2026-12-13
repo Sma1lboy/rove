@@ -152,17 +152,23 @@ export function probeContext(
   sessionId: string,
   readCwdAndModel: () => Promise<{ cwd?: string; model?: string }>,
   run: (sessionId: string, cwd: string, model?: string) => Promise<string> = runClaude,
+  transcriptChangedAt?: () => Promise<number | undefined>,
 ): Promise<void> {
   const held = probed.get(sessionId)
   if (held && Date.now() - held.at < FRESH_MS) return Promise.resolve()
   let pending = inFlight.get(sessionId)
   if (!pending) {
+    if (held && transcriptChangedAt)
+      return transcriptChangedAt().then((at) =>
+        at !== undefined && at <= held.at ? undefined : probeContext(sessionId, readCwdAndModel, run),
+      )
     if (Date.now() - (triedAt.get(sessionId) ?? 0) < RETRY_MS) return Promise.resolve()
     triedAt.set(sessionId, Date.now())
     pending = (async () => {
       const { cwd, model } = await readCwdAndModel()
       if (!cwd) return
-      const reading = parseContextProbe(await run(sessionId, cwd, model), model, Date.now())
+      const startedAt = Date.now()
+      const reading = parseContextProbe(await run(sessionId, cwd, model), model, startedAt)
       if (reading) probed.set(sessionId, reading)
     })()
       .catch(() => {})
