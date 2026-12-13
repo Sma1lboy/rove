@@ -1,4 +1,4 @@
-import { lazy } from "react"
+import { type ComponentType, useEffect, useReducer, useState } from "react"
 import { isNarrow } from "./layout.ts"
 import type { AppModel } from "./model.ts"
 import { prefsStore } from "./prefs.ts"
@@ -7,39 +7,87 @@ import { FIRST_SECTION, type SettingsSection } from "./settings-sections.ts"
 import { dialog, dismissSessionAction, settingsAt } from "./ui.ts"
 import { requireChunk } from "./version-reload.ts"
 
-const loadSettings = () => requireChunk(import("./lazy-settings.tsx"))
-const loadPages = () => requireChunk(import("./lazy-pages.tsx"))
-const loadPanels = () => requireChunk(import("./lazy-panels.tsx"))
-const loadInbox = () => requireChunk(import("./inbox-view.tsx"))
-const loadNewSession = () => requireChunk(import("./new-session-page.tsx"))
-
-export function preloadSettings(): void {
-  void loadSettings().catch(() => {})
+interface Chunk<M> {
+  mod?: M
+  load(): Promise<void>
 }
 
-export const SettingsPaneBody = lazy(() => loadSettings().then((m) => ({ default: m.SettingsPaneBody })))
-export const SettingsSearchPane = lazy(() => loadSettings().then((m) => ({ default: m.SettingsSearchPane })))
-export const SettingsDialog = lazy(() => loadSettings().then((m) => ({ default: m.SettingsDialog })))
-export const ConnectorsView = lazy(() => loadSettings().then((m) => ({ default: m.ConnectorsView })))
-export const InboxDialog = lazy(() => loadInbox().then((m) => ({ default: m.InboxDialog })))
-export const NewSessionView = lazy(() => loadNewSession().then((m) => ({ default: m.NewSessionView })))
-export const CompareView = lazy(() => loadPages().then((m) => ({ default: m.CompareView })))
-export const IssuesView = lazy(() => loadPages().then((m) => ({ default: m.IssuesView })))
-export const KanbanView = lazy(() => loadPages().then((m) => ({ default: m.KanbanView })))
-export const ModsView = lazy(() => loadPages().then((m) => ({ default: m.ModsView })))
-export const RoutinesView = lazy(() => loadPages().then((m) => ({ default: m.RoutinesView })))
-export const BotsView = lazy(() => loadPages().then((m) => ({ default: m.BotsView })))
-export const SessionsView = lazy(() => loadPages().then((m) => ({ default: m.SessionsView })))
-export const UpdateView = lazy(() => loadPages().then((m) => ({ default: m.UpdateView })))
-export const UsageView = lazy(() => loadPages().then((m) => ({ default: m.UsageView })))
-export const WorktreesView = lazy(() => loadPages().then((m) => ({ default: m.WorktreesView })))
-export const BrowserView = lazy(() => loadPanels().then((m) => ({ default: m.BrowserView })))
-export const PreviewHost = lazy(() => loadPanels().then((m) => ({ default: m.PreviewHost })))
-export const TranscriptView = lazy(() => loadPanels().then((m) => ({ default: m.TranscriptView })))
-export const FilesView = lazy(() => loadPanels().then((m) => ({ default: m.FilesView })))
-export const ContextView = lazy(() => loadPanels().then((m) => ({ default: m.ContextView })))
-export const ArchivedPane = lazy(() => loadPanels().then((m) => ({ default: m.ArchivedPane })))
-export const ExternalMessage = lazy(() => loadPanels().then((m) => ({ default: m.ExternalMessage })))
+export function chunk<M>(importer: () => Promise<M | undefined>): Chunk<M> {
+  let pending: Promise<void> | undefined
+  const c: Chunk<M> = {
+    load() {
+      pending ??= requireChunk(importer()).then(
+        (m) => {
+          c.mod = m
+        },
+        (e: unknown) => {
+          pending = undefined
+          throw e
+        },
+      )
+      return pending
+    },
+  }
+  return c
+}
+
+export function view<M, K extends keyof M>(c: Chunk<M>, key: K): M[K] {
+  function View(props: Record<string, unknown>) {
+    const [, loaded] = useReducer((n: number) => n + 1, 0)
+    const [failed, setFailed] = useState<{ error: unknown }>()
+    const ready = c.mod !== undefined
+    useEffect(() => {
+      if (!ready) void c.load().then(loaded, (error: unknown) => setFailed({ error }))
+    }, [ready, c])
+    if (failed) throw failed.error
+    if (!c.mod) return null
+    const C = c.mod[key] as ComponentType<Record<string, unknown>>
+    return <C {...props} />
+  }
+  return View as M[K]
+}
+
+const settings = chunk(() => import("./lazy-settings.tsx"))
+const pages = chunk(() => import("./lazy-pages.tsx"))
+const panels = chunk(() => import("./lazy-panels.tsx"))
+const inbox = chunk(() => import("./inbox-view.tsx"))
+const newSession = chunk(() => import("./new-session-page.tsx"))
+
+export function preloadSettings(): void {
+  void settings.load().catch(() => {})
+}
+
+export function preloadViews(): void {
+  const warm = () => {
+    for (const c of [panels, settings, inbox, newSession, pages]) void c.load().catch(() => {})
+  }
+  if (typeof requestIdleCallback === "function") requestIdleCallback(warm, { timeout: 2500 })
+  else window.setTimeout(warm, 800)
+}
+
+export const SettingsPaneBody = view(settings, "SettingsPaneBody")
+export const SettingsSearchPane = view(settings, "SettingsSearchPane")
+export const SettingsDialog = view(settings, "SettingsDialog")
+export const ConnectorsView = view(settings, "ConnectorsView")
+export const InboxDialog = view(inbox, "InboxDialog")
+export const NewSessionView = view(newSession, "NewSessionView")
+export const CompareView = view(pages, "CompareView")
+export const IssuesView = view(pages, "IssuesView")
+export const KanbanView = view(pages, "KanbanView")
+export const ModsView = view(pages, "ModsView")
+export const RoutinesView = view(pages, "RoutinesView")
+export const BotsView = view(pages, "BotsView")
+export const SessionsView = view(pages, "SessionsView")
+export const UpdateView = view(pages, "UpdateView")
+export const UsageView = view(pages, "UsageView")
+export const WorktreesView = view(pages, "WorktreesView")
+export const BrowserView = view(panels, "BrowserView")
+export const PreviewHost = view(panels, "PreviewHost")
+export const TranscriptView = view(panels, "TranscriptView")
+export const FilesView = view(panels, "FilesView")
+export const ContextView = view(panels, "ContextView")
+export const ArchivedPane = view(panels, "ArchivedPane")
+export const ExternalMessage = view(panels, "ExternalMessage")
 
 export function openSettings(model: AppModel, section?: SettingsSection, focus?: string): void {
   dismissSessionAction()
