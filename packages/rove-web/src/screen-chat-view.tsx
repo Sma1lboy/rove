@@ -1,4 +1,5 @@
 import type { ScreenBlock, ScreenMenu, ScreenPart } from "@sma1lboy/rove-core/types/screen-chat.ts"
+import type { AgentState } from "@sma1lboy/rove-ui/agent-status.tsx"
 import { Fragment, type ReactNode } from "react"
 import { t } from "./i18n/index.ts"
 import { type LiveInline, splitWords, useTyped } from "./screen-chat.ts"
@@ -246,9 +247,9 @@ export function ScreenBlocks({
   )
 }
 
-export function LiveStatus({ text }: { text: string }) {
+export function LiveStatus({ text, doing }: { text: string; doing?: AgentState }) {
   return (
-    <ChatRow lead="running" data-tp-part="live-status">
+    <ChatRow lead="running" doing={doing} data-tp-part="live-status">
       <span className={s.LIVE_STATUS_TEXT}>{text}</span>
     </ChatRow>
   )

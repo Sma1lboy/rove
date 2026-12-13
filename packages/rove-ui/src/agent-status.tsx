@@ -100,8 +100,8 @@ const SHADE: Record<AgentState, Shade> = {
     return ((LINES[line] as number) >> x) & 1 ? DIM : 0
   },
   streaming: (x, y, t) => {
-    const off = Math.abs(y - MID - Math.sin(x * 0.85 - t * 4.2) * 2.4)
-    return off < 0.6 ? 1 : off < 1.3 ? DIM : 0
+    const off = Math.abs(y - MID - Math.sin(x * 1.05 - t * 4.2) * 1.15)
+    return off < 0.7 ? 1 : off < 1.7 && noise(x, y, Math.floor(t * 6)) > 0.5 ? DIM : 0
   },
   planning: (x, y, t) => {
     if (reach(x, y, PLAN, clamp(frac(t / 2.4) * 1.35)) < THIN) return 1
@@ -112,7 +112,7 @@ const SHADE: Record<AgentState, Shade> = {
     const bar = Math.floor(x / 3)
     const phase = frac(t / 2.4)
     const grown = phase < 0.8 ? clamp(phase * 3.2 - bar * 0.7) : clamp((1 - phase) * 5)
-    const fill = grown * (RISE[bar] as number) - (GRID - 1 - y)
+    const fill = (0.55 + 0.45 * grown) * (RISE[bar] as number) - (GRID - 1 - y)
     return fill >= 1 ? 1 : fill > 0 ? DIM : 0
   },
   waiting: (x, y, t) => {
@@ -125,7 +125,7 @@ const SHADE: Record<AgentState, Shade> = {
     let v = 0
     for (const arm of FORK) {
       if (reach(x, y, arm) < THIN) v = Math.max(v, DIM)
-      if (reach(x, y, arm, at) < THIN && reach(x, y, arm, at - 0.3) >= THIN) v = 1
+      if (reach(x, y, arm, at) < BOLD && reach(x, y, arm, at - 0.35) >= BOLD) v = 1
     }
     return v
   },
@@ -140,8 +140,21 @@ const SHADE: Record<AgentState, Shade> = {
   },
   verifying: (x, y, t) => (reach(x, y, CHECK, clamp(frac(t / 1.8) * 1.5)) < BOLD ? 1 : 0),
   done: (x, y) => (reach(x, y, CHECK) < BOLD ? 1 : 0),
-  error: (x, y) => (x - y === 0 || x - y === 1 || x + y === GRID - 1 || x + y === GRID ? 1 : 0),
+  error: (x, y) =>
+    Math.min(Math.abs(x - y), Math.abs(x + y - 2 * MID)) < 1.35 && Math.max(Math.abs(x - MID), Math.abs(y - MID)) < 3.4
+      ? 1
+      : 0,
 }
+
+const FINE: ReadonlySet<AgentState> = new Set([
+  "thinking",
+  "streaming",
+  "planning",
+  "syncing",
+  "verifying",
+  "done",
+  "error",
+])
 
 const RESTING = 0.9
 const SETTLED = (state: AgentState): boolean => state === "done" || state === "error"
@@ -152,14 +165,17 @@ function paint(canvas: HTMLCanvasElement, state: AgentState, t: number): void {
   if (canvas.width !== side) canvas.width = canvas.height = side
   const ctx = canvas.getContext("2d")
   if (!ctx) return
-  const cell = side / GRID
+  const fine = FINE.has(state)
+  const grid = fine ? GRID * 2 : GRID
+  const cell = side / grid
   ctx.clearRect(0, 0, side, side)
   ctx.fillStyle = getComputedStyle(canvas).color
-  for (let y = 0; y < GRID; y++)
-    for (let x = 0; x < GRID; x++) {
-      const v = SHADE[state](x, y, t)
+  for (let y = 0; y < grid; y++)
+    for (let x = 0; x < grid; x++) {
+      const v = fine ? SHADE[state]((x - 0.5) / 2, (y - 0.5) / 2, t) : SHADE[state](x, y, t)
       if (v < 0.15) continue
-      const size = v > 0.6 ? cell : Math.max(1, Math.round(cell * 0.5))
+      if (fine && v <= 0.6 && (x + y) % 2) continue
+      const size = v > 0.6 || fine ? cell : Math.max(1, Math.round(cell * 0.5))
       const inset = (cell - size) / 2
       ctx.globalAlpha = v > 0.6 ? 1 : 0.55
       ctx.fillRect(Math.round(x * cell + inset), Math.round(y * cell + inset), Math.ceil(size), Math.ceil(size))
@@ -185,6 +201,20 @@ function everyFrame(each: Tick): () => void {
   return () => void ticking.delete(each)
 }
 
+const TOOL_STATE: readonly (readonly [RegExp, AgentState])[] = [
+  [/todo|plan/, "planning"],
+  [/read|view/, "reading"],
+  [/grep|glob|search|fetch|find/, "searching"],
+  [/edit|write|patch/, "streaming"],
+  [/bash|shell|exec|command|run/, "executing"],
+  [/task|agent/, "syncing"],
+]
+
+export function agentStateFor(tool: string): AgentState {
+  const name = tool.toLowerCase()
+  return TOOL_STATE.find(([match]) => match.test(name))?.[1] ?? "thinking"
+}
+
 const still = (): boolean => matchMedia("(prefers-reduced-motion: reduce)").matches
 
 const REPORTS_COLOUR_CHANGE = "transition-colors duration-1"
@@ -202,7 +232,7 @@ export function AgentGlyph({ state, className }: { state: AgentState; className?
     return () => el.removeEventListener(COLOUR_CHANGED, repaint)
   }, [state])
   return (
-    <span aria-hidden="true" className={cn("size-4 flex-none text-foreground", className)}>
+    <span aria-hidden="true" data-agent-state={state} className={cn("size-4 flex-none", className)}>
       <canvas ref={canvas} className={cn("block size-full", REPORTS_COLOUR_CHANGE)} />
     </span>
   )
@@ -232,10 +262,16 @@ export function AgentStatus({
   }, [settled])
   const text = label ?? state[0]?.toUpperCase() + state.slice(1)
   return (
-    <output className={cn("inline-flex items-center gap-2", className)}>
+    <output
+      className={cn(
+        "inline-flex items-center gap-2",
+        state === "error" ? "text-destructive" : "text-foreground",
+        className,
+      )}
+    >
       <AgentGlyph state={state} />
       {settled ? (
-        <span className={`${LABEL} font-semibold text-foreground`}>{text}</span>
+        <span className={`${LABEL} font-semibold`}>{text}</span>
       ) : (
         <span className="inline-flex">
           <span className={WORKING}>{text}</span>

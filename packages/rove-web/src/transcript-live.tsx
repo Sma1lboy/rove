@@ -1,4 +1,5 @@
 import type { ScreenBlock } from "@sma1lboy/rove-core/types/screen-chat.ts"
+import { agentStateFor } from "@sma1lboy/rove-ui/agent-status.tsx"
 import type { ReactNode } from "react"
 import { useEffect, useMemo } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
@@ -105,6 +106,15 @@ export function useLiveChat(o: {
   const doingNow = compacting
     ? t("transcript.compacting")
     : (brief?.summary ?? own?.summary ?? (headless?.tool || t("bots.thinking")))
+  const doingState = compacting
+    ? "indexing"
+    : open
+      ? agentStateFor(last.name)
+      : headless?.tool
+        ? agentStateFor(headless.tool)
+        : headless?.text
+          ? "streaming"
+          : "thinking"
   const busy = (headless?.working === true || compacting) && !headless?.ask
   useEffect(() => {
     if (busy ? step === null : !(task.id in doing.get())) return
@@ -166,7 +176,13 @@ export function useLiveChat(o: {
             </ChatRow>
           )}
           {compacting && (
-            <ChatRow as="output" lead="running" className={s.CHAT_COMPACTING} data-tp-part="compacting">
+            <ChatRow
+              as="output"
+              lead="running"
+              doing="indexing"
+              className={s.CHAT_COMPACTING}
+              data-tp-part="compacting"
+            >
               <span className={s.CHAT_TOOL_TEXT_RUNNING}>{t("transcript.compacting")}</span>
             </ChatRow>
           )}
@@ -190,7 +206,7 @@ export function useLiveChat(o: {
           />
         </>
       ),
-      status: (headless.working || compacting) && !headless.ask && <LiveStatus text={doingNow} />,
+      status: (headless.working || compacting) && !headless.ask && <LiveStatus text={doingNow} doing={doingState} />,
     }
   }
   return {
