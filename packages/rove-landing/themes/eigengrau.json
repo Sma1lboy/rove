@@ -1,0 +1,106 @@
+{
+  "$schema": "https://raw.githubusercontent.com/sma1lboy/rove/main/packages/rove/src/tui/context/theme/theme.schema.json",
+  "description": "Eigengrau #16161D \u2014 the grey you see in total darkness. Ink-white text, muted lavender accents.",
+  "defs": {
+    "dBg": "#16161d",
+    "dPanel": "#111117",
+    "dInset": "#1e1e27",
+    "dMenu": "#24242f",
+    "dLine": "#2c2c38",
+    "dText": "#ececf1",
+    "dMuted": "#7d7d94",
+    "dMain": "#a9a9d4",
+    "dSecond": "#8b8bb0",
+    "dRed": "#e07a86",
+    "dYellow": "#d8c27a",
+    "dGreen": "#8cc8a0",
+    "dBlue": "#7fa8e0",
+    "lBg": "#ececf1",
+    "lPanel": "#e2e2e9",
+    "lInset": "#d6d6df",
+    "lMenu": "#cbcbd6",
+    "lLine": "#b8b8c6",
+    "lText": "#16161d",
+    "lMuted": "#5c5c72",
+    "lMain": "#4a4a86",
+    "lSecond": "#5e5e84",
+    "lRed": "#a8303f",
+    "lYellow": "#7a6416",
+    "lGreen": "#2f7348",
+    "lBlue": "#2f5f9e"
+  },
+  "theme": {
+    "primary": {
+      "dark": "dMain",
+      "light": "lMain"
+    },
+    "secondary": {
+      "dark": "dSecond",
+      "light": "lSecond"
+    },
+    "accent": {
+      "dark": "dSecond",
+      "light": "lSecond"
+    },
+    "error": {
+      "dark": "dRed",
+      "light": "lRed"
+    },
+    "warning": {
+      "dark": "dYellow",
+      "light": "lYellow"
+    },
+    "success": {
+      "dark": "dGreen",
+      "light": "lGreen"
+    },
+    "info": {
+      "dark": "dBlue",
+      "light": "lBlue"
+    },
+    "text": {
+      "dark": "dText",
+      "light": "lText"
+    },
+    "textMuted": {
+      "dark": "dMuted",
+      "light": "lMuted"
+    },
+    "background": {
+      "dark": "dBg",
+      "light": "lBg"
+    },
+    "backgroundPanel": {
+      "dark": "dPanel",
+      "light": "lPanel"
+    },
+    "backgroundElement": {
+      "dark": "dInset",
+      "light": "lInset"
+    },
+    "backgroundMenu": {
+      "dark": "dMenu",
+      "light": "lMenu"
+    },
+    "backgroundDialog": {
+      "dark": "dPanel",
+      "light": "lPanel"
+    },
+    "border": {
+      "dark": "dLine",
+      "light": "lLine"
+    },
+    "borderActive": {
+      "dark": "dMain",
+      "light": "lMain"
+    },
+    "borderSubtle": {
+      "dark": "dInset",
+      "light": "lInset"
+    },
+    "selectedListItemText": {
+      "dark": "dBg",
+      "light": "lBg"
+    }
+  }
+}
