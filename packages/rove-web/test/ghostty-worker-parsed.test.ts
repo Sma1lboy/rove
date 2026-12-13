@@ -1,7 +1,7 @@
-import { afterAll, expect, mock, test } from "bun:test"
+import { afterAll, expect, mock, spyOn, test } from "bun:test"
 import * as realCore from "@gespenst/core/headless"
 import type { MainToWorker, WorkerToMain } from "../src/ghostty/protocol.ts"
-import * as realRenderer from "../src/ghostty/renderer.ts"
+import { GhosttyRenderer } from "../src/ghostty/renderer.ts"
 
 const posted: WorkerToMain[] = []
 const frames: FrameRequestCallback[] = []
@@ -26,19 +26,25 @@ const terminal = {
   render: () => ({}),
   viewport: () => ({}),
 }
+const core = { ...realCore }
 mock.module("@gespenst/core/headless", () => ({
-  ...realCore,
+  ...core,
   createCoreRuntime: async () => ({ createTerminal: () => terminal }),
   resolveTerminalTheme: () => ({ background: "#000" }),
 }))
-mock.module("../src/ghostty/renderer.ts", () => ({
-  GhosttyRenderer: {
-    create: async () => ({ backend: "canvas2d", surfaceIndex: 0, snapshot: null, render() {}, onSurfaceChange() {} }),
-  },
-}))
+const create = spyOn(GhosttyRenderer, "create").mockImplementation(
+  async () =>
+    ({
+      backend: "canvas2d",
+      surfaceIndex: 0,
+      snapshot: null,
+      render() {},
+      onSurfaceChange() {},
+    }) as unknown as GhosttyRenderer,
+)
 afterAll(() => {
-  mock.module("@gespenst/core/headless", () => realCore)
-  mock.module("../src/ghostty/renderer.ts", () => realRenderer)
+  mock.module("@gespenst/core/headless", () => core)
+  create.mockRestore()
   ;(globalThis as { self?: unknown }).self = realSelf
 })
 
