@@ -5,6 +5,7 @@ import { t } from "./i18n/index.ts"
 import { useNarrow } from "./layout.ts"
 import type { AppModel } from "./model.ts"
 import { lastReply, requestRemembered } from "./remembered.ts"
+import { SectionPending } from "./settings-rows.tsx"
 import { useStore } from "./store.ts"
 import { toast } from "./ui.ts"
 import { Button } from "./ui/button.tsx"
@@ -32,7 +33,7 @@ import {
   SETTINGS_VALUE,
   bentoCardClass,
 } from "./ui/settings.ts"
-import { Pending, staleClass } from "./ui/stale.tsx"
+import { staleClass } from "./ui/stale.tsx"
 import { Switch } from "./ui/switch.tsx"
 
 type McpMode = "readonly" | "standard" | "full"
@@ -95,7 +96,7 @@ export function McpConnector({ model }: { model: AppModel }) {
   const open = useStore(client.conn).state === "open"
   const [status, setStatus] = useState<McpStatus | null>(() => lastReply<McpStatus>(client, "mcp.status") ?? null)
   const [stale, setStale] = useState(() => lastReply(client, "mcp.status") !== undefined)
-  const [failed, setFailed] = useState(false)
+  const [failed, setFailed] = useState<string | null>(null)
   const [token, setToken] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [confirmRotate, setConfirmRotate] = useState(false)
@@ -107,10 +108,14 @@ export function McpConnector({ model }: { model: AppModel }) {
         setStale(false)
       },
       (err: unknown) => {
-        setFailed(true)
-        toast(c("mcpFailed", { error: errorText(err) }), "error")
+        setStale(false)
+        setFailed(errorText(err))
       },
     )
+  const retry = () => {
+    setFailed(null)
+    void reload()
+  }
   const look = status ? staleClass(stale) : ""
   const busyAria = (status && stale) || undefined
 
@@ -193,7 +198,15 @@ export function McpConnector({ model }: { model: AppModel }) {
                 badge={badge}
                 note={c("mcpNote")}
               />
-              {!status && !failed && <Pending rows={3} className="px-3" />}
+              {!status && (
+                <SectionPending
+                  failed={failed !== null}
+                  error={failed ?? ""}
+                  rows={3}
+                  className="px-3"
+                  onRetry={retry}
+                />
+              )}
               {status && (
                 <>
                   <div className="flex min-h-12 items-center gap-3 px-3 py-2.5">
@@ -277,7 +290,7 @@ export function McpConnector({ model }: { model: AppModel }) {
               onClick={() => status && void configure({ enabled: !status.enabled })}
             />
           </div>
-          {!status && !failed && <Pending rows={3} />}
+          {!status && <SectionPending failed={failed !== null} error={failed ?? ""} rows={3} onRetry={retry} />}
           {status && (
             <dl className={ENG_FACTS}>
               <Fact term={c("mcpMode")}>

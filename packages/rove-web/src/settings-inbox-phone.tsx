@@ -1,5 +1,6 @@
 import { useState } from "react"
 import { t } from "./i18n/index.ts"
+import { SectionPending } from "./settings-rows.tsx"
 import {
   PhoneConfirmSheet,
   PhoneConnectorActionRow,
@@ -11,7 +12,7 @@ import {
 } from "./ui/connectors-phone.tsx"
 import { PhoneFact, PhoneGroup } from "./ui/phone.tsx"
 import { TOKEN_RECENT_ROW } from "./ui/settings.ts"
-import { Pending, staleClass } from "./ui/stale.tsx"
+import { staleClass } from "./ui/stale.tsx"
 
 const c = (key: string, params?: Record<string, string | number>): string => t(`settings.connectors.${key}`, params)
 
@@ -133,7 +134,8 @@ function PhoneTokenCard({
 export function InboxConnectorPhone(props: {
   status: InboxPhoneStatus | null
   stale: boolean
-  failed: boolean
+  failed: string | null
+  onRetry: () => void
   busy: boolean
   onNewToken: () => void
   onRotate: () => void
@@ -172,7 +174,13 @@ export function InboxConnectorPhone(props: {
                 <p className="m-0 font-sans text-meta text-muted">{c("inboxNone")}</p>
               </div>
             ) : (
-              !props.failed && <Pending rows={2} className="px-3" />
+              <SectionPending
+                failed={props.failed !== null}
+                error={props.failed ?? ""}
+                rows={2}
+                className="px-3"
+                onRetry={props.onRetry}
+              />
             )}
             <PhoneConnectorActionRow tone="accent" onClick={props.onNewToken}>
               {c("inboxNew")}

@@ -34,7 +34,7 @@ export function PendingStarts(props: { client: BridgeClient; tick: number; reloa
         setStarts(res.starts)
         setStale(false)
       })
-      .catch(() => undefined)
+      .catch(() => live && setStale(false))
     return () => {
       live = false
     }

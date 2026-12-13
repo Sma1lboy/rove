@@ -32,6 +32,7 @@ import { RoutineSheet } from "./routine-sheet.tsx"
 import { type RoutinesReply, routineNeedsYou, whenText } from "./routines-data.ts"
 import { RoutinesDesktopList } from "./routines-list.tsx"
 import { RoutinesPhoneList } from "./routines-phone.tsx"
+import { SectionPending } from "./settings-rows.tsx"
 import { useStore } from "./store.ts"
 import { dialog, page, routineFocus, toast } from "./ui.ts"
 import { Button } from "./ui/button.tsx"
@@ -39,10 +40,9 @@ import { PAGE, PAGE_TITLE, PG_ACTIONS, PG_LIST, PG_NOTICE, PG_TOP } from "./ui/p
 import { PhonePage } from "./ui/phone.tsx"
 import { RT_BODY, RT_DETAIL, RT_PAGE } from "./ui/routines.ts"
 import { Segmented } from "./ui/segmented.tsx"
-import { Pending, Stale, staleClass } from "./ui/stale.tsx"
+import { Stale, staleClass } from "./ui/stale.tsx"
 
 const POLL_MS = 5_000
-const NO_ROUTINES: RoutinesReply = { automations: [], keepsDaemonAlive: false }
 
 type EngineName = { readonly id: string; readonly name: string }
 
@@ -56,7 +56,7 @@ export function RoutinesView({ model }: { model: AppModel }) {
   const taskRepos = useTaskRepos(model)
   const focusRepo = useSelectedRepo(model)
   const routines = useRemembered<RoutinesReply>(c, "routine.list", undefined, { cue: tick })
-  const reply = routines.value ?? (routines.failed ? NO_ROUTINES : null)
+  const reply = routines.value ?? null
   const [modeFilter, setModeFilter] = useState<"all" | "schedule" | "event">("all")
   const [cursorId, setCursorId] = useState<string | null>(null)
   const [busy, setBusy] = useState<string | null>(null)
@@ -381,7 +381,7 @@ export function RoutinesView({ model }: { model: AppModel }) {
       <PendingStarts client={c} tick={tick} reload={reload} />
 
       {reply === null ? (
-        <Pending rows={6} row="h-11" />
+        <SectionPending failed={routines.failed} error={routines.error} rows={6} row="h-11" onRetry={routines.reload} />
       ) : listed.length === 0 ? (
         <div className={PG_LIST}>
           <p className="text-muted">{auto.empty}</p>

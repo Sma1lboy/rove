@@ -6,6 +6,7 @@ import { t, useLocale } from "./i18n/index.ts"
 import { useNarrow } from "./layout.ts"
 import type { AppModel } from "./model.ts"
 import { phoneLabel } from "./phone-label.ts"
+import { SectionPending } from "./settings-rows.tsx"
 import { toast } from "./ui.ts"
 import { Button } from "./ui/button.tsx"
 import { cn } from "./ui/cn.ts"
@@ -33,7 +34,7 @@ import {
   bentoCardClass,
   foldClass,
 } from "./ui/settings.ts"
-import { Pending, staleClass } from "./ui/stale.tsx"
+import { staleClass } from "./ui/stale.tsx"
 
 const c = (key: string, params?: Record<string, string | number>): string => t(`settings.connectors.${key}`, params)
 
@@ -56,11 +57,13 @@ function deviceLabel(userAgent: string | undefined): string | null {
 
 function usePairedPhones(model: AppModel) {
   const [phones, setPhones] = useState<readonly PairedPhone[] | null>(null)
+  const [failed, setFailed] = useState<string | null>(null)
   const load = useCallback(async () => {
     try {
       setPhones((await model.client.request<{ phones: PairedPhone[] }>("phone.list")).phones)
-    } catch {
-      setPhones((now) => now ?? [])
+      setFailed(null)
+    } catch (err) {
+      setFailed(err instanceof Error ? err.message : String(err))
     }
   }, [model])
   useEffect(() => {
@@ -72,7 +75,7 @@ function usePairedPhones(model: AppModel) {
       off()
     }
   }, [model, load])
-  return { phones, load }
+  return { phones, failed, load }
 }
 
 function PhoneRow({ phone, model, onForgot }: { phone: PairedPhone; model: AppModel; onForgot: () => void }) {
@@ -196,7 +199,7 @@ function PairCode({ pairing, narrow = false }: { pairing: Pairing; narrow?: bool
 
 export function PhoneConnector({ model }: { model: AppModel }) {
   const narrow = useNarrow()
-  const { phones, load } = usePairedPhones(model)
+  const { phones, failed, load } = usePairedPhones(model)
   const [open, setOpen] = useState(false)
   const card = useRef<HTMLDivElement>(null)
   const [pairing, setPairing] = useState<Pairing | null>(null)
@@ -242,7 +245,16 @@ export function PhoneConnector({ model }: { model: AppModel }) {
           <PhoneConnectorActionRow tone="accent" onClick={() => (open ? setOpen(false) : void show())}>
             {open ? c("phoneHide") : c("phoneShow")}
           </PhoneConnectorActionRow>
-          {phones === null && <Pending rows={1} row="h-14" className="px-3" />}
+          {phones === null && (
+            <SectionPending
+              failed={failed !== null}
+              error={failed ?? ""}
+              rows={1}
+              row="h-14"
+              className="px-3"
+              onRetry={() => void load()}
+            />
+          )}
           {phones?.map((phone) => (
             <div key={phone.device} className={staleClass(false)}>
               <PhoneRow phone={phone} model={model} onForgot={() => void load()} />
@@ -306,7 +318,15 @@ export function PhoneConnector({ model }: { model: AppModel }) {
               </div>
             </div>
           </div>
-          {phones === null && <Pending rows={1} row="h-14" />}
+          {phones === null && (
+            <SectionPending
+              failed={failed !== null}
+              error={failed ?? ""}
+              rows={1}
+              row="h-14"
+              onRetry={() => void load()}
+            />
+          )}
           {phones && phones.length > 0 && (
             <ul
               className={`m-0 flex list-none flex-col border-t-hairline border-t-line p-0 [&>li+li]:border-t-hairline [&>li+li]:border-t-line ${staleClass(false)}`}

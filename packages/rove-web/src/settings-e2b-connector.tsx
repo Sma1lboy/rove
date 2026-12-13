@@ -5,6 +5,7 @@ import { t } from "./i18n/index.ts"
 import { useNarrow } from "./layout.ts"
 import type { AppModel } from "./model.ts"
 import { lastReply, requestRemembered } from "./remembered.ts"
+import { SectionPending } from "./settings-rows.tsx"
 import { useStore } from "./store.ts"
 import { Button } from "./ui/button.tsx"
 import { PhoneConfirmSheet, PhoneConnectorActionRow, PhoneConnectorHeader } from "./ui/connectors-phone.tsx"
@@ -21,7 +22,7 @@ import {
   SETTINGS_VALUE,
   bentoCardClass,
 } from "./ui/settings.ts"
-import { Pending, staleClass } from "./ui/stale.tsx"
+import { staleClass } from "./ui/stale.tsx"
 import { Switch } from "./ui/switch.tsx"
 
 export interface E2bStatus {
@@ -39,8 +40,14 @@ export function E2bConnector({ model }: { model: AppModel }) {
   const [error, setError] = useState<string | null>(null)
   const [confirming, setConfirming] = useState(false)
   const [stale, setStale] = useState(() => lastReply(model, "e2b.status") !== undefined)
-  const [failed, setFailed] = useState(false)
+  const [failed, setFailed] = useState<string | null>(null)
+  const [attempt, setAttempt] = useState(0)
+  const retry = () => {
+    setFailed(null)
+    setAttempt((n) => n + 1)
+  }
   const open = useStore(model.client.conn).state === "open"
+  // biome-ignore lint/correctness/useExhaustiveDependencies: attempt is a retry trigger the body does not read
   useEffect(() => {
     if (open)
       requestRemembered<E2bStatus>(model, "e2b.status").then(
@@ -48,9 +55,12 @@ export function E2bConnector({ model }: { model: AppModel }) {
           setStatus(next)
           setStale(false)
         },
-        () => setFailed(true),
+        (err: unknown) => {
+          setStale(false)
+          setFailed(err instanceof Error ? err.message : String(err))
+        },
       )
-  }, [model, open])
+  }, [model, open, attempt])
   const look = status ? staleClass(stale) : ""
 
   const send = async (op: string, args: Record<string, unknown>) => {
@@ -84,7 +94,9 @@ export function E2bConnector({ model }: { model: AppModel }) {
             badge={status?.key ? c(`e2bFrom.${status.key}`) : undefined}
             note={c("e2bHint")}
           />
-          {!status && !failed && <Pending rows={2} className="px-3" />}
+          {!status && (
+            <SectionPending failed={failed !== null} error={failed ?? ""} rows={2} className="px-3" onRetry={retry} />
+          )}
           {status && !status.key && (
             <>
               <div className="flex flex-col gap-2 px-3 py-2.5">
@@ -190,7 +202,16 @@ export function E2bConnector({ model }: { model: AppModel }) {
             )}
           </span>
         )}
-        {!status && !failed && <Pending rows={1} row="h-8" className="w-56" />}
+        {!status && (
+          <SectionPending
+            failed={failed !== null}
+            error={failed ?? ""}
+            rows={1}
+            row="h-8"
+            className="w-56"
+            onRetry={retry}
+          />
+        )}
         {status && !status.key && (
           <span className="flex min-w-0 items-stretch gap-2.5">
             <input

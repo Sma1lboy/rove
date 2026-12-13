@@ -10,6 +10,7 @@ import { openSettings } from "./lazy-views.tsx"
 import type { AppModel } from "./model.ts"
 import { startShell } from "./new-session-shell.ts"
 import { lastReply, requestRemembered } from "./remembered.ts"
+import { SectionPending } from "./settings-rows.tsx"
 import { useStore } from "./store.ts"
 import { tc } from "./tui-copy.ts"
 import { dialog, page, startNewTask, toast } from "./ui.ts"
@@ -19,7 +20,7 @@ import { ICON } from "./ui/composer.ts"
 import { FIRST_RUN, FIRST_RUN_COLUMN } from "./ui/first-run.ts"
 import { Mark } from "./ui/glyph.tsx"
 import { MACHINE_LIST } from "./ui/settings.ts"
-import { Pending, staleClass } from "./ui/stale.tsx"
+import { staleClass } from "./ui/stale.tsx"
 
 interface EngineChip {
   readonly id: string
@@ -88,11 +89,13 @@ export function WelcomePane({ model }: { model: AppModel }) {
   useLocale()
   const [env, setEnv] = useState<WelcomeEnv | null>(() => lastReply<WelcomeEnv>(model, "welcome.env") ?? null)
   const [stale, setStale] = useState(env !== null)
-  const [failed, setFailed] = useState(false)
+  const [failed, setFailed] = useState<string | null>(null)
+  const [attempt, setAttempt] = useState(0)
   const dialogOpen = useStore(dialog) !== null
   const onPage = useStore(page) !== null
   const connectors = useConnectors(model, `${dialogOpen} ${onPage}`)
   useEffect(markInstallDay, [])
+  // biome-ignore lint/correctness/useExhaustiveDependencies: attempt is a retry trigger the body does not read
   useEffect(() => {
     if (dialogOpen) return
     let live = true
@@ -103,14 +106,18 @@ export function WelcomePane({ model }: { model: AppModel }) {
           setEnv(res)
           setStale(false)
         })
-        .catch(() => live && setFailed(true))
+        .catch((err: unknown) => {
+          if (!live) return
+          setStale(false)
+          setFailed(err instanceof Error ? err.message : String(err))
+        })
     read()
     window.addEventListener("focus", read)
     return () => {
       live = false
       window.removeEventListener("focus", read)
     }
-  }, [model, dialogOpen])
+  }, [model, dialogOpen, attempt])
 
   const checks = env === null ? [] : checksFor(env, model)
   const next = checks.find((c) => !c.ok)
@@ -133,7 +140,18 @@ export function WelcomePane({ model }: { model: AppModel }) {
             {t("firstRun.start")}
           </button>
         </div>
-        {env === null && !failed && <Pending rows={4} row="h-9" className="w-full" />}
+        {env === null && (
+          <SectionPending
+            failed={failed !== null}
+            error={failed ?? ""}
+            row="h-9"
+            className="w-full"
+            onRetry={() => {
+              setFailed(null)
+              setAttempt((n) => n + 1)
+            }}
+          />
+        )}
         {env !== null && (
           <div
             className={`flex w-full flex-col gap-4 font-sans text-meta ${staleClass(stale)}`}

@@ -72,7 +72,9 @@ export function WorktreesView({ model }: { model: AppModel }) {
             }
           })
           .catch((err: unknown) => {
-            if (live) setLoadError(requestErrorText(err))
+            if (!live) return
+            setStale(false)
+            setLoadError(requestErrorText(err))
           })
       void load(false)
       void load(true)

@@ -53,7 +53,11 @@ export function FilesView({ model, task, narrow = false }: { model: AppModel; ta
   // biome-ignore lint/correctness/useExhaustiveDependencies: changeKey and nonce are refetch triggers.
   useEffect(() => {
     let live = true
-    const failed = (err: unknown) => live && setError(requestErrorText(err))
+    const failed = (err: unknown) => {
+      if (!live) return
+      setStale(false)
+      setError(requestErrorText(err))
+    }
     requestRemembered<{ files: string[]; truncated?: boolean; root?: string }>(model, "files.list", {
       taskId: task.id,
     }).then((r) => {

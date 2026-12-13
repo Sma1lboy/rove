@@ -3,10 +3,10 @@ import type { BridgeClient } from "./bridge.ts"
 import { errorText } from "./dialogs.tsx"
 import { t } from "./i18n/index.ts"
 import { remember, useRemembered } from "./remembered.ts"
-import { Group, Row, TextRow } from "./settings-rows.tsx"
+import { Group, Row, SectionPending, TextRow } from "./settings-rows.tsx"
 import { toast } from "./ui.ts"
 import { SETTINGS_INPUT } from "./ui/settings.ts"
-import { Pending, Stale } from "./ui/stale.tsx"
+import { Stale } from "./ui/stale.tsx"
 
 interface Endpoint {
   readonly baseUrl: string
@@ -15,9 +15,9 @@ interface Endpoint {
 }
 
 export function BotEndpoint({ client }: { client: BridgeClient }) {
-  const { value, stale, failed, reload } = useRemembered<Endpoint>(client, "bots.endpoint", undefined)
+  const { value, stale, failed, error, reload } = useRemembered<Endpoint>(client, "bots.endpoint", undefined)
   const [key, setKey] = useState("")
-  if (!value) return failed ? null : <Pending rows={4} />
+  if (!value) return <SectionPending failed={failed} error={error} onRetry={reload} />
   const save = (args: Record<string, string>) =>
     void client.request<Endpoint>("bots.endpointSet", args).then(
       (next) => {

@@ -5,6 +5,7 @@ import { composing } from "./ime.ts"
 import { useNarrow } from "./layout.ts"
 import type { AppModel } from "./model.ts"
 import { lastReply, requestRemembered } from "./remembered.ts"
+import { SectionPending } from "./settings-rows.tsx"
 import { useStore } from "./store.ts"
 import { page, toast } from "./ui.ts"
 import { Button } from "./ui/button.tsx"
@@ -35,7 +36,7 @@ import {
   SETTINGS_NOTE,
   bentoCardClass,
 } from "./ui/settings.ts"
-import { Pending, Stale } from "./ui/stale.tsx"
+import { Stale } from "./ui/stale.tsx"
 import { TONE } from "./ui/tone.ts"
 
 const c = (key: string, params?: Record<string, string | number>): string => t(`settings.connectors.${key}`, params)
@@ -394,19 +395,35 @@ export function ChatConnectors({ model }: { model: AppModel }) {
   const { client } = model
   const [rows, setRows] = useState(() => lastReply<{ connectors: ChatStatus[] }>(client, "connectors.chat")?.connectors)
   const [stale, setStale] = useState(rows !== undefined)
+  const [failed, setFailed] = useState<string | null>(null)
   const reload = () =>
     requestRemembered<{ connectors: ChatStatus[] }>(client, "connectors.chat").then(
       (reply) => {
         setRows(reply.connectors)
         setStale(false)
       },
-      () => setRows((now) => now ?? []),
+      (err: unknown) => {
+        setStale(false)
+        setFailed(err instanceof Error ? err.message : String(err))
+      },
     )
   // biome-ignore lint/correctness/useExhaustiveDependencies: read once per client
   useEffect(() => {
     void reload()
   }, [client])
-  if (rows === undefined) return <Pending rows={3} className="pt-4" />
+  if (rows === undefined)
+    return (
+      <SectionPending
+        failed={failed !== null}
+        error={failed ?? ""}
+        rows={3}
+        className="pt-4"
+        onRetry={() => {
+          setFailed(null)
+          void reload()
+        }}
+      />
+    )
   const known = rows.filter((row) => CHAT[row.id])
   if (known.length === 0) return null
   if (narrow) {
