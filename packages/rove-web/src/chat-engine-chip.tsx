@@ -23,6 +23,7 @@ import { CHAT_ENGINE_COMPACT, CHAT_ENGINE_FULL, CHAT_ENGINE_TEXT } from "./ui/ch
 import { Chevron } from "./ui/chevron.tsx"
 import { CLIP, MENU_NOTE, RULE, SUBMENU_DIM, rowClass } from "./ui/composer.ts"
 import { EngineIcon, type EngineIconData } from "./ui/engine-icon.tsx"
+import { Switch } from "./ui/switch.tsx"
 
 function EngineChipLabel({
   text,
@@ -108,7 +109,7 @@ function BotEngineChip(props: {
 }) {
   const { model, task } = props
   const { engines: offered } = useBotEngines(model)
-  const [view, setView] = useState<"engine" | "model" | "compact" | string>("engine")
+  const [view, setView] = useState<"engine" | "model" | string>("engine")
   const liveTab = props.tab ?? botTab([])
   const key = liveKey(task.id, liveTab)
   const runtime = useBotRuntime(model, task, liveTab, props.label)
@@ -181,24 +182,6 @@ function BotEngineChip(props: {
               }}
             />
           )
-        if (view === "compact")
-          return (
-            <ChoiceMenu
-              key="compact"
-              heading={t("chatbar.compactAt")}
-              options={COMPACT_WINDOWS.map((w) => ({ id: String(w), label: compactLabel(w) }))}
-              value={String(runtime.compactWindow ?? 0)}
-              onBack={() => setView("engine")}
-              onPick={(id) => {
-                done()
-                const window = Number(id) || null
-                if (window === runtime.compactWindow) return
-                model.client
-                  .request("bots.setCompactWindow" as never, { taskId: task.id, tabId: liveTab, window })
-                  .then(() => setObservedCompactWindow(key, window), fail)
-              }}
-            />
-          )
         if (view !== "engine")
           return (
             <ChoiceMenu
@@ -235,11 +218,19 @@ function BotEngineChip(props: {
                   onOpen={() => setView("model")}
                 />
                 {current === "claude" && (
-                  <MenuRow
-                    title={t("chatbar.compactAt")}
-                    label={compactLabel(runtime.compactWindow ?? 0)}
-                    onOpen={() => setView("compact")}
-                  />
+                  <div className={`${rowClass({ cursor: false })} hover:bg-hover`}>
+                    <span>{t("chatbar.maxMode")}</span>
+                    <Switch
+                      on={!!runtime.compactWindow}
+                      aria-label={t("chatbar.maxMode")}
+                      onClick={() => {
+                        const window = runtime.compactWindow ? null : MAX_MODE_WINDOW
+                        model.client
+                          .request("bots.setCompactWindow" as never, { taskId: task.id, tabId: liveTab, window })
+                          .then(() => setObservedCompactWindow(key, window), fail)
+                      }}
+                    />
+                  </div>
                 )}
               </>
             }
@@ -250,10 +241,7 @@ function BotEngineChip(props: {
   )
 }
 
-const COMPACT_WINDOWS = [0, 1_000_000] as const
-
-const compactLabel = (window: number): string =>
-  !window ? t("chatbar.compactDefault") : window >= 1_000_000 ? `${window / 1_000_000}M` : `${window / 1000}K`
+const MAX_MODE_WINDOW = 1_000_000
 
 function MenuRow({ title, label, onOpen }: { title: string; label: string; onOpen: () => void }) {
   return (
