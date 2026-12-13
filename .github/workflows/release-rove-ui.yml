@@ -62,18 +62,15 @@ jobs:
       - name: Install dependencies
         run: bun install --frozen-lockfile
 
-      - name: Build the site and the registry
-        run: bun run --filter @sma1lboy/rove-ui-docs build
-        env:
-          NEXT_PUBLIC_ROVE_UI_VERSION: ${{ steps.version.outputs.version }}
-
       - name: Install Vercel CLI
         run: npm install -g vercel@latest
 
-      - name: Deploy to Vercel (production)
+      # `vercel build` runs the package's own `build` script, so the version goes here.
+      - name: Build and deploy to Vercel (production)
         working-directory: packages/rove-ui-docs
         env:
           VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          NEXT_PUBLIC_ROVE_UI_VERSION: ${{ steps.version.outputs.version }}
         run: |
           vercel pull --yes --environment=production --token="$VERCEL_TOKEN"
           vercel build --prod --yes --token="$VERCEL_TOKEN"
@@ -84,7 +81,7 @@ jobs:
           VERSION: ${{ steps.version.outputs.version }}
         run: |
           curl -fsS --retry 5 --retry-delay 10 --retry-all-errors https://ui.rove.run/r/button.json | grep -q '"name": *"button"'
-          curl -fsS https://ui.rove.run/ | grep -qF "$VERSION"
+          curl -fsS --retry 5 --retry-delay 10 --retry-all-errors https://ui.rove.run/ | grep -qF "$VERSION"
 
       - name: Tag and GitHub release
         env:
