@@ -4,6 +4,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     static let shared = AppDelegate()
     private(set) var bridge: Bridge?
     private(set) var main: MainWindow?
+    let shim = Shim()
     private var setup: SetupWindow?
     private var booting = false
     private var quitting = false
@@ -17,7 +18,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         log("start \(appVersion) (WebKit \(webkitVersion), \(ProcessInfo.processInfo.operatingSystemVersionString))")
         buildMenu()
-        boot()
+        Shim.loadPermission { self.boot() }
+    }
+
+    func application(_ sender: NSApplication, open urls: [URL]) {
+        for url in urls where url.isFileURL { shim.openFolder(url.path) }
     }
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
@@ -72,7 +77,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 log("bridge up on \(running.origin) in \(Int(Date().timeIntervalSince(started) * 1000))ms")
                 bridge = running
                 keepUp(bin, running)
-                main = MainWindow(bridge: running)
+                let window = MainWindow(bridge: running) { self.shim.install($0, localOrigin: running.origin) }
+                shim.main = window
+                main = window
                 log("window created")
                 setup?.close()
                 setup = nil

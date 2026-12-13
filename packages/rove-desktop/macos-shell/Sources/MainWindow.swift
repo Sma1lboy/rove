@@ -3,6 +3,23 @@ import WebKit
 
 final class RoveWebView: WKWebView {
     var lastMouseDown: NSEvent?
+    var onDragPaths: (([String]) -> Void)?
+
+    override func draggingEntered(_ sender: NSDraggingInfo) -> NSDragOperation {
+        publishPaths(sender)
+        return super.draggingEntered(sender)
+    }
+
+    override func performDragOperation(_ sender: NSDraggingInfo) -> Bool {
+        publishPaths(sender)
+        return super.performDragOperation(sender)
+    }
+
+    private func publishPaths(_ info: NSDraggingInfo) {
+        let urls = info.draggingPasteboard.readObjects(forClasses: [NSURL.self],
+                                                       options: [.urlReadingFileURLsOnly: true]) as? [URL] ?? []
+        if !urls.isEmpty { onDragPaths?(urls.map(\.path)) }
+    }
 
     override func mouseDown(with event: NSEvent) {
         lastMouseDown = event
@@ -55,6 +72,7 @@ final class MainWindow: NSObject, NSWindowDelegate, WKNavigationDelegate, WKUIDe
         web.isInspectable = true
         web.setValue(false, forKey: "drawsBackground")
         web.underPageBackgroundColor = paper
+        web.onDragPaths = { [weak self] in self?.emit("drop.paths", $0) }
         titleWatch = web.observe(\.title) { [weak self] web, _ in self?.titleChanged(web.title ?? "") }
         web.load(URLRequest(url: home))
         window.makeKeyAndOrderFront(nil)
@@ -77,6 +95,12 @@ final class MainWindow: NSObject, NSWindowDelegate, WKNavigationDelegate, WKUIDe
     }
 
     func goHome() { web.load(URLRequest(url: home)) }
+
+    func emit(_ channel: String, _ payload: Any? = nil) {
+        web.callAsyncJavaScript("window.__roveDesktopEmit?.(channel, payload)",
+                                arguments: ["channel": channel, "payload": payload ?? NSNull()],
+                                in: nil, in: .page, completionHandler: nil)
+    }
 
     func rehome(_ bridge: Bridge) { home = bridge.url }
 
@@ -214,13 +238,17 @@ final class MainWindow: NSObject, NSWindowDelegate, WKNavigationDelegate, WKUIDe
                 web.evaluateJavaScript("[...document.querySelectorAll('[data-rail-body] button')][\(task - 1)]?.click()")
             }
             DispatchQueue.main.asyncAfter(deadline: .now() + (task > 0 ? 9 : 0)) { [self] in
-                web.evaluateJavaScript(facts) { [self] result, _ in
+                let probe = ProcessInfo.processInfo.environment["ROVE_DESKTOP_SMOKE_EVAL"] ?? "null"
+                web.callAsyncJavaScript("return [\(facts), await (\(probe))]", arguments: [:], in: nil, in: .page) { [self] out in
+                    let value = try? out.get()
+                    let result = value.flatMap { try? JSONSerialization.data(withJSONObject: $0) }
+                        .flatMap { String(data: $0, encoding: .utf8) } ?? "\(out)"
                     web.takeSnapshot(with: nil) { image, _ in
                         if let tiff = image?.tiffRepresentation, let png = NSBitmapImageRep(data: tiff)?
                             .representation(using: .png, properties: [:]) {
                             try? png.write(to: URL(fileURLWithPath: target))
                         }
-                        log("smoke: \(result ?? "nil") badge=\(NSApp.dockTile.badgeLabel ?? "")")
+                        log("smoke: \(result) badge=\(NSApp.dockTile.badgeLabel ?? "")")
                         log("smoke: wrote \(target)")
                         NSApp.terminate(nil)
                     }
