@@ -13,6 +13,7 @@ const LEAVING_MAX_MS = 3000
 const ADOPT_WITHIN_MS = 100
 const REST_AFTER_MS = 30_000
 
+const always = () => true
 let preloadedEngine: TermEngine | null = null
 
 export function preloadTerminal(): void {
@@ -39,6 +40,7 @@ export type TermBinding = Pick<
 
 interface Slot {
   binding: TermBinding | null
+  shown: () => boolean
   notice: Notice
   scrolled: number
   parkedAt: number | null
@@ -51,7 +53,6 @@ interface Entry {
   readonly handle: TermHandle
   readonly box: HTMLElement
   readonly slot: Slot
-  readonly shown: () => boolean
   resting: boolean
   leaving: number | null
   restTimer: number | null
@@ -188,6 +189,7 @@ export async function leaseTerminal(
     const { slot, handle, box } = parked
     slot.parkedAt = null
     slot.binding = binding
+    slot.shown = o.shown ?? always
     parked.resting = false
     clearParkTimers(parked)
     if (parked.leaving !== null) {
@@ -211,7 +213,7 @@ export async function leaseTerminal(
   o.host.append(box)
   adoptLeft(pool, o.host)
   const pooled = !parked
-  const slot: Slot = { binding, notice: { kind: "none" }, scrolled: 0, parkedAt: null }
+  const slot: Slot = { binding, shown: o.shown ?? always, notice: { kind: "none" }, scrolled: 0, parkedAt: null }
   let entry: Entry | null = null
   const snapshot = pooled ? pool.snapshots.get(key) : undefined
   if (snapshot) pool.snapshots.delete(key)
@@ -272,7 +274,6 @@ export async function leaseTerminal(
     handle,
     box,
     slot,
-    shown: o.shown ?? (() => true),
     resting: false,
     leaving: null,
     restTimer: null,
@@ -291,7 +292,7 @@ function park(pool: Pool, entry: Entry): void {
   entry.handle.term.blur()
   slot.parkedAt = performance.now()
   parkingLot().append(entry.box)
-  pool.left = entry.shown() ? entry : null
+  pool.left = slot.shown() ? entry : null
   scheduleTrim(pool)
   entry.restTimer = window.setTimeout(() => {
     entry.restTimer = null
