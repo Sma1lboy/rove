@@ -541,6 +541,20 @@
       ]
     },
     {
+      "name": "menu-sheet",
+      "type": "registry:ui",
+      "title": "MenuSheet",
+      "description": "The same menu state Menu takes, drawn as a bottom sheet for a phone: sections become separators, a submenu replaces the list with a way back, and Cancel sits last.",
+      "registryDependencies": ["@rove/theme", "@rove/icons", "@rove/menu", "@rove/sheet"],
+      "files": [
+        {
+          "path": "src/menu-sheet.tsx",
+          "type": "registry:ui",
+          "target": "@ui/rove/menu-sheet.tsx"
+        }
+      ]
+    },
+    {
       "name": "select",
       "type": "registry:ui",
       "title": "Select",
