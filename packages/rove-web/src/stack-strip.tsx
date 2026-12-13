@@ -9,7 +9,7 @@ import { landFlow } from "./task-flows.tsx"
 import { Button } from "./ui/button.tsx"
 import { Mark } from "./ui/glyph.tsx"
 import { PhoneStackLine } from "./ui/phone-stack-line.tsx"
-import { StatusDots } from "./ui/status-dots.tsx"
+import { SessionPill } from "./ui/session-pill.tsx"
 
 export function StackStrip({ model, taskId }: { model: AppModel; taskId: string }) {
   useLocale()
@@ -26,18 +26,9 @@ export function StackStrip({ model, taskId }: { model: AppModel; taskId: string 
   if (narrow)
     return <PhoneStackLine stack={stack} taskId={taskId} onSelect={select} onLand={land} scroller={scroller} />
   const pill = (n: TaskRow) => (
-    <Button
-      key={n.id}
-      variant="pill"
-      hit="tight"
-      aria-current={n.id === taskId}
-      title={n.title}
-      onClick={() => select(n.id)}
-    >
-      <StatusDots status={n.rowStatus} />
-      <span className="max-w-48 truncate">{n.label || n.title}</span>
+    <SessionPill key={n.id} task={n} current={n.id === taskId} onOpen={select}>
       {isMerged(n) ? <Mark is="check" className="text-accent" /> : n.pr?.number ? <span>PR</span> : null}
-    </Button>
+    </SessionPill>
   )
   const node = (n: TaskRow) =>
     n.id === taskId && stack.kids.length > 0 ? (

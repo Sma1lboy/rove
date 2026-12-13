@@ -4,7 +4,7 @@ import { BotAvatar } from "./bot-avatar.tsx"
 import { isBot } from "./bots.ts"
 import { headlessLive, liveKey } from "./headless-live.ts"
 import { t } from "./i18n/index.ts"
-import { MarkdownView } from "./markdown-view.tsx"
+import { MarkdownView, type SessionLinks, SessionLinksContext } from "./markdown-view.tsx"
 import type { AppModel } from "./model.ts"
 import { ownFileBrief, roveApiBrief } from "./rove-api-brief.ts"
 import { useEngineTab } from "./screen-chat.ts"
@@ -101,10 +101,16 @@ export function TaskTitlesFrom(props: { model: AppModel; taskId?: string; childr
     },
     open: (taskId) => model.select(taskId),
   }
+  const sessions: SessionLinks = {
+    find: (id) => rows?.tasks.find((row) => row.id === id),
+    open: (id) => model.select(id),
+  }
   return (
     <TaskTitles.Provider value={(id) => rows?.tasks.find((row) => row.id === id)?.label}>
       <Bots.Provider value={bots}>
-        <RunningOutput.Provider value={output}>{children}</RunningOutput.Provider>
+        <SessionLinksContext.Provider value={sessions}>
+          <RunningOutput.Provider value={output}>{children}</RunningOutput.Provider>
+        </SessionLinksContext.Provider>
       </Bots.Provider>
     </TaskTitles.Provider>
   )

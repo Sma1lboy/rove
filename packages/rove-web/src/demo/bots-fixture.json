@@ -1075,7 +1075,7 @@
               "blocks": [
                 {
                   "type": "text",
-                  "text": "我先复现一下,再看测试是怎么写的。"
+                  "text": "我派了 [修退款回调测试](rove://session/B-W1) 去复现,我自己再看测试是怎么写的。"
                 },
                 {
                   "type": "tool_call",

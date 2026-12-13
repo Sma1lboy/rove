@@ -1,8 +1,10 @@
 import { cardKind, cardLangPending } from "@sma1lboy/rove-core/cards/cards.ts"
 import { Children, Fragment, type ReactNode, createContext, useContext, useMemo } from "react"
+import type { TaskRow } from "rove-bridge/protocol"
 import { CardView } from "./cards/card-view.tsx"
-import { type Block, type Inline, parseMarkdown } from "./markdown-parse.ts"
+import { type Block, type Inline, SESSION_HREF, parseMarkdown } from "./markdown-parse.ts"
 import { SEARCH_MARK } from "./ui/search.ts"
+import { SessionPill } from "./ui/session-pill.tsx"
 import * as s from "./ui/transcript.ts"
 
 export function markText(text: string, needle: string): ReactNode {
@@ -25,6 +27,12 @@ export function markText(text: string, needle: string): ReactNode {
 }
 
 const Rise = createContext(false)
+
+export interface SessionLinks {
+  readonly find: (taskId: string) => TaskRow | undefined
+  readonly open: (taskId: string) => void
+}
+export const SessionLinksContext = createContext<SessionLinks | null>(null)
 const RISE_MS = 420
 
 export function settleRiseByClock(el: HTMLElement | null): (() => void) | undefined {
@@ -63,6 +71,7 @@ function each<T>(items: readonly T[], render: (item: T) => ReactNode): ReactNode
 
 function InlineView({ nodes, needle }: { nodes: readonly Inline[]; needle: string }): ReactNode {
   const rise = useContext(Rise)
+  const sessions = useContext(SessionLinksContext)
   return each(nodes, (node) => {
     if (node.t === "text") return rise ? riseText(node.v) : markText(node.v, needle)
     if (node.t === "code") return <code className={s.MD_CODE}>{markText(node.v, needle)}</code>
@@ -78,6 +87,15 @@ function InlineView({ nodes, needle }: { nodes: readonly Inline[]; needle: strin
         <em>
           <InlineView nodes={node.c} needle={needle} />
         </em>
+      )
+    }
+    const sessionId = SESSION_HREF.exec(node.href)?.[1]
+    if (sessionId !== undefined) {
+      const task = sessions?.find(sessionId)
+      return task && sessions ? (
+        <SessionPill task={task} onOpen={sessions.open} variant="mention" />
+      ) : (
+        <InlineView nodes={node.c} needle={needle} />
       )
     }
     return (
