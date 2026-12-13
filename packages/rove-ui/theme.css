@@ -12,9 +12,14 @@
   --animate-fold-in: fold-in 180ms var(--ease-snap) both;
   --animate-fold-out: fold-out 140ms ease-in forwards;
   --animate-mark-pulse: mark-pulse 1.6s ease-in-out infinite;
+  --animate-fade-in: fade-in 140ms ease-out;
+  --animate-fade-out: fade-out 140ms ease-in forwards;
+  --animate-sheet-in: sheet-in 260ms cubic-bezier(0.2, 0, 0, 1);
+  --animate-sheet-out: sheet-out 180ms ease-in forwards;
 }
 @custom-variant touch (@media (hover: none) and (pointer: coarse));
 @custom-variant w-narrow (@media (max-width: 559px));
+@custom-variant keyboard (html[data-keyboard] &);
 @utility border-hairline {
   border-width: var(--hairline);
   border-style: solid;
@@ -106,5 +111,25 @@
 @keyframes mark-pulse {
   50% {
     opacity: 0.3;
+  }
+}
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes fade-out {
+  to {
+    opacity: 0;
+  }
+}
+@keyframes sheet-in {
+  from {
+    translate: 0 100%;
+  }
+}
+@keyframes sheet-out {
+  to {
+    translate: 0 100%;
   }
 }

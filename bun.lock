@@ -303,10 +303,12 @@
       "version": "0.0.0",
       "devDependencies": {
         "@types/react": "^19.2.17",
+        "@types/react-dom": "^19.2.0",
       },
       "peerDependencies": {
         "@tabler/icons-react": "^3.55.0",
         "react": "^19.0.0",
+        "react-dom": "^19.0.0",
       },
     },
     "packages/rove-web": {
