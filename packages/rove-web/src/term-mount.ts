@@ -11,6 +11,7 @@ import { attachCopy } from "./term-copy.ts"
 import { createCover } from "./term-cover.ts"
 import { attachDictationGuard } from "./term-dictation.ts"
 import { termScrollbackRows } from "./term-engine.ts"
+import { terminalFills } from "./term-fills.ts"
 import { OverlayFitAddon } from "./term-fit.ts"
 import { reclaimTerminalSize } from "./term-focus.ts"
 import { attachKittyImages } from "./term-images.ts"
@@ -30,6 +31,7 @@ import { createAcks, decode, resetPayload, streamPayload } from "./term-wire.ts"
 import { activeStream, layoutMoving } from "./ui.ts"
 
 export interface MountOpts {
+  readonly engineProtocol?: string
   readonly client: BridgeClient
   readonly el: HTMLElement
   readonly taskId: string
@@ -59,6 +61,7 @@ function withReset(bytes: Uint8Array): Uint8Array {
 
 export function mountTerminal(o: MountOpts): TermHandle {
   const { client, el, taskId, tabId } = o
+  const paintFills = terminalFills(o.engineProtocol)
   if (el.dataset) el.dataset.termEngine = "xterm"
   const term = new Terminal({
     fontFamily: terminalFontFamily.get() ?? FONT_FAMILY,
@@ -110,7 +113,7 @@ export function mountTerminal(o: MountOpts): TermHandle {
   })
   const writeAcked = (bytes: Uint8Array, chars: number, parsed?: () => void) => {
     images.push(bytes)
-    term.write(bytes, () => {
+    term.write(paintFills(bytes, !!parsed), () => {
       parsed?.()
       acks.parsed(chars)
     })
@@ -206,7 +209,7 @@ export function mountTerminal(o: MountOpts): TermHandle {
         images.resetCursorImages()
         const bytes = decode(res.replay)
         images.push(bytes)
-        term.write(withReset(bytes), () => {
+        term.write(withReset(paintFills(bytes, true)), () => {
           ignoreWipe = false
           parsed()
           painted(true)

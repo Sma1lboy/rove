@@ -47,6 +47,7 @@ interface Slot {
 interface Entry {
   readonly key: string
   readonly engine: TermEngine
+  readonly engineProtocol?: string
   readonly handle: TermHandle
   readonly box: HTMLElement
   readonly slot: Slot
@@ -175,7 +176,11 @@ export async function leaseTerminal(
   const key = streamKey(o.taskId, o.tabId, o.leafId)
   const engine = o.engine ?? activeTermEngine()
   const existing = pool.entries.get(key)
-  if (existing && existing.slot.parkedAt !== null && existing.engine !== engine) {
+  if (
+    existing &&
+    existing.slot.parkedAt !== null &&
+    (existing.engine !== engine || existing.engineProtocol !== o.engineProtocol)
+  ) {
     drop(pool, existing, false)
   }
   const parked = pool.entries.get(key)
@@ -263,6 +268,7 @@ export async function leaseTerminal(
   const leased: Entry = {
     key,
     engine,
+    engineProtocol: o.engineProtocol,
     handle,
     box,
     slot,
