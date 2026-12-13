@@ -1,4 +1,7 @@
-import { parseCodexTurns } from "@sma1lboy/rove-core/engine/codex-local/turns.ts"
+import { appendFile, mkdtemp, truncate, writeFile } from "node:fs/promises"
+import { tmpdir } from "node:os"
+import path from "node:path"
+import { parseCodexTurns, readCodexTurns } from "@sma1lboy/rove-core/engine/codex-local/turns.ts"
 import { describe, expect, test } from "vitest"
 
 const SID = "01a060d6-aae5-7c90-91c0-d5f81da8f343"
@@ -110,4 +113,16 @@ describe("parseCodexTurns", () => {
     expect(() => parseCodexTurns(messy, "fallback-sid")).not.toThrow()
     expect(parseCodexTurns(messy, "fallback-sid")[0]?.sessionId).toBe("fallback-sid")
   })
+})
+
+test("reads the turns at the end of a rollout far past 100 MB, then only what is appended", async () => {
+  const dir = await mkdtemp(path.join(tmpdir(), "rove-codex-turns-"))
+  const file = path.join(dir, `rollout-2026-09-02T06-38-09-${SID}.jsonl`)
+  const lines = ROLLOUT.split("\n").slice(1)
+  await writeFile(file, `${meta}\n`)
+  await truncate(file, 300 * 1024 * 1024)
+  await appendFile(file, `\n${lines.slice(0, 7).join("\n")}\n`)
+  expect(await readCodexTurns(file)).toEqual(parseCodexTurns(lines.slice(0, 7).join("\n"), SID))
+  await appendFile(file, `${lines.slice(7).join("\n")}\n`)
+  expect(await readCodexTurns(file)).toEqual(parseCodexTurns(ROLLOUT))
 })

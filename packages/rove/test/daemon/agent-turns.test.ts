@@ -185,8 +185,8 @@ describe("ingestAgentTurns", () => {
           payload: { type: "task_complete", turn_id: turnId },
         },
       ]
-        .map((r) => JSON.stringify(r))
-        .join("\n"),
+        .map((r) => `${JSON.stringify(r)}\n`)
+        .join(""),
     )
     const orch = { getTask: () => ({ repo: "/repo", vendor: "codex" }) } as unknown as DaemonOrchestrator
 
