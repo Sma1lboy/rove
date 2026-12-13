@@ -541,6 +541,25 @@
       ]
     },
     {
+      "name": "select",
+      "type": "registry:ui",
+      "title": "Select",
+      "description": "A pick-one control in our own look: a menu under the button on a desktop, a bottom sheet on a phone. It draws its own menu unless openMenu hands the menu to the app.",
+      "registryDependencies": ["@rove/theme", "@rove/icons", "@rove/menu", "@rove/sheet"],
+      "files": [
+        {
+          "path": "src/select.tsx",
+          "type": "registry:ui",
+          "target": "@ui/rove/select.tsx"
+        },
+        {
+          "path": "src/recipes.ts",
+          "type": "registry:ui",
+          "target": "@ui/rove/recipes.ts"
+        }
+      ]
+    },
+    {
       "name": "sheet",
       "type": "registry:ui",
       "title": "Sheet",
