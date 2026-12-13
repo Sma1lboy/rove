@@ -10,6 +10,7 @@ import {
 } from "react"
 import type { AppModel } from "./model.ts"
 import type { usePromptField } from "./prompt-field.ts"
+import { createStore, useStore } from "./store.ts"
 import { insertAt } from "./term-drafts.ts"
 import * as L from "./ui/link-badge.ts"
 
@@ -52,6 +53,22 @@ function loadLinks(): Record<string, Link> {
   }
 }
 
+const shared = createStore(loadLinks())
+
+function saveLinks(next: Record<string, Link>): void {
+  shared.set(next)
+  try {
+    sessionStorage.setItem(LINKS_KEY, JSON.stringify(next))
+  } catch {}
+}
+
+export function claimLabel(links: Readonly<Record<string, Link>>, label: string, url: string): string {
+  const taken = (name: string) => links[name] !== undefined && links[name].url !== url
+  let name = label
+  for (let n = 2; taken(name); n++) name = `${cut(label, LABEL_MAX - 1 - String(n).length)} ${n}`
+  return name
+}
+
 export function expandLinks(text: string, links: Readonly<Record<string, Link>>): string {
   return text
     .replace(TOKEN, (whole, label: string) => links[label.replaceAll(JOIN, "")]?.url ?? whole)
@@ -67,18 +84,11 @@ export function useLinkBadges(o: {
   onFilePaste?: (e: ClipboardEvent<HTMLTextAreaElement>) => void
   layer?: string
 }) {
-  const [links, setLinksState] = useState(loadLinks)
-  const latest = useRef({ value: o.value, links })
-  latest.current = { value: o.value, links }
+  const links = useStore(shared)
+  const latest = useRef({ value: o.value })
+  latest.current = { value: o.value }
   const layer = useRef<HTMLDivElement>(null)
-
-  const setLinks = (next: Record<string, Link>): void => {
-    latest.current.links = next
-    setLinksState(next)
-    try {
-      sessionStorage.setItem(LINKS_KEY, JSON.stringify(next))
-    } catch {}
-  }
+  const setLinks = (label: string, link: Link): void => saveLinks({ ...shared.get(), [label]: link })
   const landing = useRef<number | null>(null)
   useLayoutEffect(() => {
     const to = landing.current
@@ -91,18 +101,12 @@ export function useLinkBadges(o: {
     o.onChange(value)
     landing.current = caret
   }
-  const free = (label: string, url: string): string => {
-    const { links: all, value } = latest.current
-    const taken = (name: string) => all[name] && all[name].url !== url && value.includes(token(name))
-    let name = label
-    for (let n = 2; taken(name); n++) name = `${cut(label, LABEL_MAX - 1 - String(n).length)} ${n}`
-    return name
-  }
+  const free = (label: string, url: string): string => claimLabel(shared.get(), label, url)
 
   const retitle = (from: string, url: string, title: string, icon: string): void => {
     const label = free(cut(title), url)
-    const { value, links: now } = latest.current
-    setLinks({ ...now, [label]: { url, icon } })
+    const { value } = latest.current
+    setLinks(label, { url, icon })
     if (label === from) return
     const at = value.indexOf(token(from))
     if (at < 0) return
@@ -124,7 +128,7 @@ export function useLinkBadges(o: {
     const el = e.currentTarget
     const { value } = latest.current
     const label = free(place(url), url.href)
-    setLinks({ ...latest.current.links, [label]: { url: url.href, loading: true } })
+    setLinks(label, { url: url.href, loading: true })
     const piece = token(label)
     change(value.slice(0, el.selectionStart) + piece + value.slice(el.selectionEnd), el.selectionStart + piece.length)
     void o.model.client
@@ -216,7 +220,7 @@ export function useLinkBadges(o: {
       if (focus) el?.focus()
       change(edit.next, edit.caret)
     },
-    expand: (text: string) => expandLinks(text, latest.current.links),
+    expand: (text: string) => expandLinks(text, shared.get()),
   }
 }
 
