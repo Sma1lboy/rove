@@ -84,8 +84,10 @@ function serve(path: string, argv: readonly string[], preamble: boolean): Promis
   })
 }
 
-export async function relayAnswers(alias: string, home?: string): Promise<boolean> {
+export async function relayAnswers(alias: string, home?: string, signal?: AbortSignal): Promise<boolean> {
+  if (signal?.aborted) return false
   const client = new RoveDaemonClient(localDaemonSocketPath(alias, home))
+  signal?.addEventListener("abort", () => client.close(), { once: true })
   try {
     await client.request("hello", {})
     return true

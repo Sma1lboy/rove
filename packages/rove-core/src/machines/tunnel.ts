@@ -123,11 +123,12 @@ export async function ensureForwards(args: {
   readonly remoteDaemonSocket: string
   readonly remotePtySocket: string
   readonly home?: string
+  readonly signal?: AbortSignal
 }): Promise<boolean> {
   const home = args.home ?? homeDir()
   if (useStdioTransport(undefined, args.config)) {
     return ensureStdioForwards({ alias: args.alias, config: args.config, home })
-      .then(() => relayAnswers(args.alias, home))
+      .then(() => relayAnswers(args.alias, home, args.signal))
       .catch(() => false)
   }
   const daemonLocal = localDaemonSocketPath(args.alias, home)
@@ -142,25 +143,28 @@ export async function ensureForwards(args: {
     } catch {}
   }
   const base = machineSshArgs(args.alias, args.config, { home })
-  if ((await runSsh([...base, "true"])) !== 0) return false
+  if ((await runSsh([...base, "true"], args.signal)) !== 0) return false
   const target = base.at(-1) ?? args.alias
   const flags = base.slice(0, -1)
-  const forwarded = await runSsh([
-    ...flags,
-    "-O",
-    "forward",
-    "-L",
-    `${daemonLocal}:${args.remoteDaemonSocket}`,
-    "-L",
-    `${ptyLocal}:${args.remotePtySocket}`,
-    target,
-  ])
+  const forwarded = await runSsh(
+    [
+      ...flags,
+      "-O",
+      "forward",
+      "-L",
+      `${daemonLocal}:${args.remoteDaemonSocket}`,
+      "-L",
+      `${ptyLocal}:${args.remotePtySocket}`,
+      target,
+    ],
+    args.signal,
+  )
   return forwarded === 0 && (await socketAnswers(daemonLocal))
 }
 
-function runSsh(argv: readonly string[]): Promise<number> {
+function runSsh(argv: readonly string[], signal?: AbortSignal): Promise<number> {
   return new Promise((resolve) => {
-    const child = spawn(argv[0] ?? "ssh", argv.slice(1), { stdio: "ignore" })
+    const child = spawn(argv[0] ?? "ssh", argv.slice(1), { stdio: "ignore", signal })
     child.on("error", () => resolve(-1))
     child.on("close", (code) => resolve(code ?? -1))
   })

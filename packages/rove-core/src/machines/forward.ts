@@ -35,24 +35,32 @@ export const LOCAL_MACHINE = "local"
 
 export const HUB_VERBS: ReadonlySet<string> = new Set(["session-move"])
 
-export async function machineDaemonSocket(entry: MachineEntry): Promise<string | null> {
+export async function machineDaemonSocket(entry: MachineEntry, signal?: AbortSignal): Promise<string | null> {
   const socketPath = localDaemonSocketPath(entry.alias)
   if (await answers(socketPath)) return socketPath
-  if (!entry.sockets || !(await forward(entry, entry.sockets))) return null
+  if (!entry.sockets || !(await forward(entry, entry.sockets, signal))) return null
   if (await answers(socketPath)) return socketPath
-  const found = await discoverMachine(entry.alias, entry)
+  if (signal?.aborted) return null
+  const found = await discoverMachine(entry.alias, entry, { signal })
   if (!found.ok) return null
   const learned = learnedFrom(found)
   updateMachine(entry.alias, learned)
-  return (await forward({ ...entry, ...learned }, learned.sockets)) && (await answers(socketPath)) ? socketPath : null
+  return (await forward({ ...entry, ...learned }, learned.sockets, signal)) && (await answers(socketPath))
+    ? socketPath
+    : null
 }
 
-function forward(entry: MachineEntry, sockets: { readonly daemon: string; readonly pty: string }): Promise<boolean> {
+function forward(
+  entry: MachineEntry,
+  sockets: { readonly daemon: string; readonly pty: string },
+  signal?: AbortSignal,
+): Promise<boolean> {
   return ensureForwards({
     alias: entry.alias,
     config: { ...entry, sockets },
     remoteDaemonSocket: sockets.daemon,
     remotePtySocket: sockets.pty,
+    signal,
   })
 }
 
@@ -86,7 +94,7 @@ async function answers(socketPath: string): Promise<boolean> {
 }
 
 export async function machineTasks(entry: MachineEntry, signal?: AbortSignal): Promise<SerializedTask[] | null> {
-  const socketPath = await machineDaemonSocket(entry)
+  const socketPath = await machineDaemonSocket(entry, signal)
   if (!socketPath || signal?.aborted) return null
   const client = new RoveDaemonClient(socketPath)
   signal?.addEventListener("abort", () => client.close(), { once: true })
