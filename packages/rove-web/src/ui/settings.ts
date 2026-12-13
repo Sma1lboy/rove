@@ -102,8 +102,7 @@ export const SETTINGS_FONT_SAMPLE_UI = "min-w-0 truncate font-sans text-body tex
 export const SETTINGS_FIELD = "flex flex-col gap-1.5"
 export const SETTINGS_ACTIONS = "flex flex-wrap items-center justify-end gap-2.5"
 
-export const CONFIRM_INLINE =
-  "flex flex-col gap-2 rounded-sm border-hairline border-border bg-secondary px-3 py-2.5 [&_p]:m-0 [&_p]:text-meta [&_p]:text-muted-foreground"
+export { CONFIRM_INLINE } from "@sma1lboy/rove-ui/confirm-inline.tsx"
 export const SETTINGS_PANEL = "flex items-center gap-2.5 rounded-sm bg-secondary px-3 py-2 text-meta"
 
 export const ENG_LIST = "grid grid-cols-[minmax(0,1fr)_auto_auto_auto] gap-x-3 border-t-hairline border-t-border"

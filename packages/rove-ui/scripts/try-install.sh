@@ -36,15 +36,17 @@ cat > components.json <<JSON
   "registries": { "@rove": "http://localhost:$port/r/{name}.json" }
 }
 JSON
-bunx shadcn@latest add @rove/theme-rove @rove/button @rove/agent-status @rove/menu @rove/segmented @rove/tabs @rove/switch @rove/keycap @rove/dots @rove/error-line -y
+bunx shadcn@latest add @rove/theme-rove @rove/button @rove/agent-status @rove/menu @rove/segmented @rove/tabs @rove/switch @rove/keycap @rove/dots @rove/error-line @rove/confirm-inline -y
 cat > src/App.tsx <<'APP'
 import { useState } from "react"
 import { AGENT_STATES, AgentStatus } from "@/components/ui/rove/agent-status"
 import { Button } from "@/components/ui/rove/button"
+import { ConfirmInline } from "@/components/ui/rove/confirm-inline"
 import { Dots } from "@/components/ui/rove/dots"
 import { ErrorLine } from "@/components/ui/rove/error-line"
 import { Keycap } from "@/components/ui/rove/keycap"
 import { Menu, type MenuState } from "@/components/ui/rove/menu"
+import { Fold } from "@/components/ui/rove/motion"
 import { Segmented } from "@/components/ui/rove/segmented"
 import { Switch } from "@/components/ui/rove/switch"
 import { Tabs } from "@/components/ui/rove/tabs"
@@ -55,6 +57,7 @@ export default function App() {
   const [size, setSize] = useState("m")
   const [tab, setTab] = useState("one")
   const [on, setOn] = useState(false)
+  const [asking, setAsking] = useState(false)
   const items = [
     { label: "Rename", key: "R", run: () => setPicked("Rename") },
     { label: "Move to", children: [{ label: "Done", run: () => setPicked("Done") }] },
@@ -83,6 +86,11 @@ export default function App() {
       <Keycap label="Rebind" onPress={() => {}} onRemove={() => {}} removeLabel="Remove" removeShown>⌘K</Keycap>
       <Dots />
       <ErrorLine>Could not reach the server.</ErrorLine>
+      <div className="flex w-80 flex-col gap-2">
+        <Button onClick={() => setAsking(true)}>Disconnect…</Button>
+        {asking && <ConfirmInline body="Sessions stop seeing your account." action="Disconnect" onCancel={() => setAsking(false)} onConfirm={() => setAsking(false)} />}
+        <Fold open={on}>Shown while the switch is on.</Fold>
+      </div>
       {AGENT_STATES.map((state) => (
         <AgentStatus key={state} state={state} />
       ))}
