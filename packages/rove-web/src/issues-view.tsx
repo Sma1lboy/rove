@@ -268,12 +268,12 @@ function IssueList({ model }: { model: AppModel }) {
     // biome-ignore lint/a11y/noNoninteractiveTabindex: the page takes the TUI page keys while focused
     <div className={PAGE_SCROLL} tabIndex={0} ref={root}>
       <div className={SOURCE_TOP}>
-        <h1 className={PAGE_TITLE}>{copy.title}</h1>
-        <SourceSwitch />
+        <h1 className={`${PAGE_TITLE} min-w-0 flex-1`}>{copy.title}</h1>
         <span className={`mono touch:empty:hidden! text-muted ${pgHintClass(true)}`}>
           {repo ? projectLabel(repo, repos) : copy.noRepo}
           {mine ? `  ${copy.assignedFilter}` : ""}
         </span>
+        <SourceSwitch />
       </div>
       {body}
     </div>
