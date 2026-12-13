@@ -11,6 +11,7 @@ import { dialog, page, toast } from "./ui.ts"
 import { Button } from "./ui/button.tsx"
 import { Legend } from "./ui/legend.tsx"
 import { PAGE_SCROLL, PAGE_TITLE } from "./ui/page.ts"
+import { Pending, Stale } from "./ui/stale.tsx"
 import { LINK } from "./ui/text.ts"
 import { WT_BRANCH, WT_GROUP, WT_HINTS, WT_LINE, WT_LINE_META, WT_PATH, wtRowClass } from "./ui/update.ts"
 
@@ -45,6 +46,7 @@ export function WorktreesView({ model }: { model: AppModel }) {
       lastReply<{ projects: Project[] }>(c, "worktrees.list", { network: false })
     return last?.projects ?? null
   })
+  const [stale, setStale] = useState(projects !== null)
   const [removing, setRemoving] = useState<readonly string[]>([])
   const [loadError, setLoadError] = useState<string | null>(null)
   const [cursor, setCursor] = useState(0)
@@ -63,6 +65,7 @@ export function WorktreesView({ model }: { model: AppModel }) {
             if (network) full = true
             setLoadError(null)
             setProjects(r.projects)
+            setStale(false)
             if (network) {
               const listed = new Set(r.projects.flatMap((p) => p.worktrees.map((x) => x.path)))
               setRemoving((paths) => paths.filter((p) => listed.has(p)))
@@ -167,71 +170,73 @@ export function WorktreesView({ model }: { model: AppModel }) {
         </p>
       )}
       {projects === null ? (
-        loadError === null && <p className="text-muted">{w.loading}</p>
+        loadError === null && <Pending rows={6} row="h-9" />
       ) : visible.length === 0 ? (
         <p className="text-muted">{w.noProjects}</p>
       ) : (
-        visible.map((project) => {
-          const start = base
-          base += project.worktrees.length
-          return (
-            <section key={project.repo} className={WT_GROUP}>
-              <h2 className="mt-1.5 mr-2 mb-1 ml-0 flex items-center gap-1 font-mono text-meta font-semibold normal-nums text-subtle">
-                <span className="select-text">{project.repo}</span>
-                <span className="rule" />
-              </h2>
-              {project.worktrees.length === 0 && <p className="mono text-muted">{w.noWorktrees}</p>}
-              {project.worktrees.map((row, i) => {
-                const n = start + i
-                return (
-                  // biome-ignore lint/a11y/useKeyWithClickEvents: the page's keys (j/k) move the cursor
-                  <div key={row.path} data-row={n} className={wtRowClass(n === at)} onClick={() => setCursor(n)}>
-                    <div className={WT_LINE}>
-                      <span className={WT_BRANCH}>{row.branch || w.row.detached}</span>
-                      {row.roveManaged && <span className="chip text-muted">{w.badge.roveManaged}</span>}
-                      {row.dirty === true && <span className="chip text-warning">{w.badge.dirty}</span>}
-                      {row.dirty === null && <span className="chip text-muted">{w.badge.dirtyUnknown}</span>}
-                      <span
-                        className={`chip ${row.branchOnRemote === true ? "text-success" : row.branchOnRemote === false ? "text-warning" : "text-muted"}`}
-                      >
-                        {row.branchOnRemote === true
-                          ? w.badge.remoteOn
-                          : row.branchOnRemote === false
-                            ? w.badge.remoteOff
-                            : w.badge.remoteUnknown}
-                      </span>
-                      {row.verdictReason !== "dirty" && row.verdictReason !== "fresh" && (
-                        <span
-                          className={`chip ${row.verdict === "merged" ? "text-success" : row.verdict === "stale" ? "text-warning" : "text-accent"}`}
-                        >
-                          {(w.verdict as Record<string, string>)[row.verdictReason] ?? row.verdictReason}
-                        </span>
-                      )}
-                    </div>
-                    <div className={`${WT_LINE_META} mono text-muted`}>
-                      <span className={WT_PATH}>{row.path}</span>
-                      {row.createdAtMs > 0 && (
-                        <span>{fill(w.row.created, { age: compactAge(Date.now() - row.createdAtMs) })}</span>
-                      )}
-                    </div>
-                    {n === at && (
+        <Stale stale={stale}>
+          {visible.map((project) => {
+            const start = base
+            base += project.worktrees.length
+            return (
+              <section key={project.repo} className={WT_GROUP}>
+                <h2 className="mt-1.5 mr-2 mb-1 ml-0 flex items-center gap-1 font-mono text-meta font-semibold normal-nums text-subtle">
+                  <span className="select-text">{project.repo}</span>
+                  <span className="rule" />
+                </h2>
+                {project.worktrees.length === 0 && <p className="mono text-muted">{w.noWorktrees}</p>}
+                {project.worktrees.map((row, i) => {
+                  const n = start + i
+                  return (
+                    // biome-ignore lint/a11y/useKeyWithClickEvents: the page's keys (j/k) move the cursor
+                    <div key={row.path} data-row={n} className={wtRowClass(n === at)} onClick={() => setCursor(n)}>
                       <div className={WT_LINE}>
-                        <button type="button" className={LINK} onClick={() => requestDelete(row)}>
-                          {w.delete.button}
-                        </button>
-                        {row.taskId && (
-                          <button type="button" className={LINK} onClick={() => requestLand(row)}>
-                            {w.land.button}
-                          </button>
+                        <span className={WT_BRANCH}>{row.branch || w.row.detached}</span>
+                        {row.roveManaged && <span className="chip text-muted">{w.badge.roveManaged}</span>}
+                        {row.dirty === true && <span className="chip text-warning">{w.badge.dirty}</span>}
+                        {row.dirty === null && <span className="chip text-muted">{w.badge.dirtyUnknown}</span>}
+                        <span
+                          className={`chip ${row.branchOnRemote === true ? "text-success" : row.branchOnRemote === false ? "text-warning" : "text-muted"}`}
+                        >
+                          {row.branchOnRemote === true
+                            ? w.badge.remoteOn
+                            : row.branchOnRemote === false
+                              ? w.badge.remoteOff
+                              : w.badge.remoteUnknown}
+                        </span>
+                        {row.verdictReason !== "dirty" && row.verdictReason !== "fresh" && (
+                          <span
+                            className={`chip ${row.verdict === "merged" ? "text-success" : row.verdict === "stale" ? "text-warning" : "text-accent"}`}
+                          >
+                            {(w.verdict as Record<string, string>)[row.verdictReason] ?? row.verdictReason}
+                          </span>
                         )}
                       </div>
-                    )}
-                  </div>
-                )
-              })}
-            </section>
-          )
-        })
+                      <div className={`${WT_LINE_META} mono text-muted`}>
+                        <span className={WT_PATH}>{row.path}</span>
+                        {row.createdAtMs > 0 && (
+                          <span>{fill(w.row.created, { age: compactAge(Date.now() - row.createdAtMs) })}</span>
+                        )}
+                      </div>
+                      {n === at && (
+                        <div className={WT_LINE}>
+                          <button type="button" className={LINK} onClick={() => requestDelete(row)}>
+                            {w.delete.button}
+                          </button>
+                          {row.taskId && (
+                            <button type="button" className={LINK} onClick={() => requestLand(row)}>
+                              {w.land.button}
+                            </button>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  )
+                })}
+              </section>
+            )
+          })}
+        </Stale>
       )}
       <p className={`${WT_HINTS} mono keys-only text-muted`}>
         <Legend text={`j/k · d ${w.delete.button} · l ${w.land.button} · q/esc`} />

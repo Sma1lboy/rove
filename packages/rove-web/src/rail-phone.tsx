@@ -19,7 +19,7 @@ import { openViewMenu } from "./rail-sort.ts"
 import type { RailRowProps } from "./rail-view.tsx"
 import { BOTS_KEY } from "./rail.ts"
 import { relayed } from "./relay-transport.ts"
-import { lastReply, remember, requestRemembered } from "./remembered.ts"
+import { lastReply, remember, useRemembered } from "./remembered.ts"
 import { type RoutinesReply, routineNeedsYou } from "./routines-data.ts"
 import { DOWN_GRACE_MS, useDownFor } from "./status-bar.tsx"
 import { useSelector, useStore } from "./store.ts"
@@ -178,20 +178,7 @@ export function PhoneRoutines({ model }: { model: AppModel }) {
   const { nav } = useCopy()
   const c = model.client
   const [tick] = useReload(ROUTINES_POLL_MS)
-  const [reply, setReply] = useState(() => lastReply<RoutinesReply>(c, "routine.list") ?? null)
-  // biome-ignore lint/correctness/useExhaustiveDependencies: tick is a trigger the body doesn't read
-  useEffect(() => {
-    let live = true
-    const read = () =>
-      requestRemembered<RoutinesReply>(c, "routine.list")
-        .then((res) => live && setReply(res))
-        .catch(() => {})
-    const off = c.onOpen(read)
-    return () => {
-      live = false
-      off()
-    }
-  }, [c, tick])
+  const reply = useRemembered<RoutinesReply>(c, "routine.list", undefined, { cue: tick }).value ?? null
   const count = (reply?.automations ?? []).filter((routine) => routineNeedsYou(reply, routine.id)).length
   return <RoutinesButton label={nav.automations} count={count} onClick={() => openPage("routines")} />
 }

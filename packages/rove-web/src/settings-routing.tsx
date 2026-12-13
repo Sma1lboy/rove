@@ -3,14 +3,16 @@ import type { BridgeClient } from "./bridge.ts"
 import { errorText } from "./dialogs.tsx"
 import { t } from "./i18n/index.ts"
 import { useNarrow } from "./layout.ts"
+import { useRemembered } from "./remembered.ts"
 import { ts, tt } from "./settings-copy.ts"
-import { Choice, Group, ReadOnlyRow, Row, SectionPending, useSectionReply } from "./settings-rows.tsx"
+import { Choice, Group, ReadOnlyRow, Row, SectionPending } from "./settings-rows.tsx"
 import { toast } from "./ui.ts"
 import { Button } from "./ui/button.tsx"
 import { Chevron } from "./ui/chevron.tsx"
 import { Segmented } from "./ui/segmented.tsx"
 import {
   SETTINGS_ACTIONS,
+  SETTINGS_BODY,
   SETTINGS_FLASH,
   SETTINGS_INPUT,
   SETTINGS_NAME,
@@ -22,6 +24,7 @@ import {
   TIER_HEAD,
   TIER_ROW,
 } from "./ui/settings.ts"
+import { Stale } from "./ui/stale.tsx"
 
 interface Tier {
   readonly tier: "swift" | "standard" | "deep"
@@ -123,7 +126,13 @@ function TierEditor(props: {
 }
 
 export function RoutingSection({ client }: { client: BridgeClient }) {
-  const { value: routing, failed, reload: load } = useSectionReply<Routing>(client, "autoRouting.get")
+  const {
+    value: routing,
+    stale,
+    failed,
+    error,
+    reload: load,
+  } = useRemembered<Routing>(client, "autoRouting.get", undefined)
   const [editing, setEditing] = useState<Tier["tier"] | null>(null)
   const narrow = useNarrow()
   const write = (op: string, args: Record<string, unknown>) =>
@@ -131,7 +140,7 @@ export function RoutingSection({ client }: { client: BridgeClient }) {
       .request(op, args)
       .then(load)
       .catch((e) => toast(errorText(e), "error"))
-  if (!routing) return <SectionPending failed={failed} onRetry={load} />
+  if (!routing) return <SectionPending failed={failed} error={error} onRetry={load} />
   const c = routing.classifier
   const modes: { value: Classifier["mode"]; label: string }[] = [
     { value: "off", label: ts("autoRouting.classifierOff") },
@@ -155,7 +164,7 @@ export function RoutingSection({ client }: { client: BridgeClient }) {
           ? ts("autoRouting.keyMissing")
           : ts("autoRouting.keyCustomUnused")
   return (
-    <>
+    <Stale stale={stale} className={SETTINGS_BODY}>
       <Group hint={ts("autoRouting.hint")}>
         {!routing.configured && <Row label={<span className="text-warning">{ts("autoRouting.unconfigured")}</span>} />}
         {routing.tiers.map((row) => {
@@ -253,6 +262,6 @@ export function RoutingSection({ client }: { client: BridgeClient }) {
         />
         <Row settingId="autoRouting.key" label={ts("autoRouting.keyLabel")} hint={keyLine} />
       </Group>
-    </>
+    </Stale>
   )
 }

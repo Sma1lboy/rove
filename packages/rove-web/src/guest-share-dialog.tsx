@@ -6,6 +6,7 @@ import type { AppModel } from "./model.ts"
 import { toast } from "./ui.ts"
 import { Button } from "./ui/button.tsx"
 import { DIALOG_BODY } from "./ui/overlay.ts"
+import { Pending } from "./ui/stale.tsx"
 import { ACTIONS, INPUT } from "./ui/text.ts"
 
 interface Share {
@@ -21,11 +22,15 @@ export function GuestShareDialog({ model, task }: { model: AppModel; task: TaskR
   const [share, setShare] = useState<Share | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [listed, setListed] = useState(false)
   useEffect(() => {
-    model.client.request<{ links: Share[] }>("guest.list").then(
-      (res) => setShare((cur) => cur ?? res.links.find((l) => l.taskId === task.id) ?? null),
-      () => {},
-    )
+    model.client
+      .request<{ links: Share[] }>("guest.list")
+      .then(
+        (res) => setShare((cur) => cur ?? res.links.find((l) => l.taskId === task.id) ?? null),
+        () => {},
+      )
+      .finally(() => setListed(true))
   }, [model, task.id])
   const run = (work: () => Promise<void>) => {
     setBusy(true)
@@ -50,6 +55,7 @@ export function GuestShareDialog({ model, task }: { model: AppModel; task: TaskR
     <DialogShell title={t("guest.title")}>
       <div className={DIALOG_BODY}>
         <p className="text-muted">{t("guest.lead")}</p>
+        {!listed && !share && <Pending rows={2} />}
         {share?.link && (
           <input
             className={INPUT}

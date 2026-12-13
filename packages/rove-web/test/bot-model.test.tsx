@@ -128,6 +128,7 @@ test("BotEngineChip and BotPanel both render live/observed model and engine-defa
     tasks: createStore({ tasks: [task], gates: [] }),
     tabs: createStore({ "BOT-42": [{ id: "tab-1", kind: "engine" }] }),
     selection: createStore({ taskId: "BOT-42", tabId: "tab-1" }),
+    client: { conn: createStore({ state: "connecting", hello: null, failures: 0 }) },
   } as unknown as AppModel
 
   const defaultChip = renderToStaticMarkup(<ChatEngineChip model={model} task={task} tabId="tab-1" label="Claude" />)

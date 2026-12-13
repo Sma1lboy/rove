@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
+import { keptMeter } from "./context-percent.ts"
 import { everyVisible } from "./every-visible.ts"
 import { t, useLocale } from "./i18n/index.ts"
 import type { AppModel } from "./model.ts"
@@ -11,7 +12,7 @@ import { Chevron } from "./ui/chevron.tsx"
 import * as s from "./ui/context.ts"
 import { Mark } from "./ui/glyph.tsx"
 import { Fold } from "./ui/motion.tsx"
-import { Stale } from "./ui/stale.tsx"
+import { Pending, Stale, staleClass } from "./ui/stale.tsx"
 
 const POLL_MS = 10_000
 const COLOURS: Readonly<Record<string, string>> = {
@@ -93,12 +94,18 @@ export function ContextView({ model, task, active }: { model: AppModel; task: Ta
     }
   }, [model, active, conn.state, task.id, tabId])
 
-  if (load.kind === "loading")
+  const session = `${task.id}::${tabId}`
+  if (load.kind === "loading") {
+    const kept = tabId ? keptMeter(`${task.id}/${tabId}`) : null
+    if (kept) return <ContextReading key={session} meter={kept} stale />
     return (
-      <p className={s.CTX_EMPTY} data-align-left="panel">
-        {t("context.loading")}
-      </p>
+      <div className={s.CTX} data-align-left="panel">
+        <Pending rows={1} row="h-5" />
+        <span className={s.CTX_PENDING_BAR} />
+        <Pending rows={6} />
+      </div>
     )
+  }
   if (load.kind === "failed")
     return (
       <p className={s.CTX_EMPTY} data-align-left="panel">
@@ -111,7 +118,7 @@ export function ContextView({ model, task, active }: { model: AppModel; task: Ta
         {t("context.none")}
       </p>
     )
-  return <ContextReading meter={load.meter} probing={probing} />
+  return <ContextReading key={session} meter={load.meter} probing={probing} />
 }
 
 export function ContextPending() {
@@ -253,7 +260,7 @@ export function ContextReading({
       </Stale>
     )
   return (
-    <div className={s.CTX} data-align-left="panel">
+    <div className={`${s.CTX} ${staleClass(stale)}`} data-align-left="panel" aria-busy={stale || undefined}>
       <div className={s.CTX_HEAD}>
         <span className={s.CTX_HEAD_USED}>{summary}</span>
         {capacity}

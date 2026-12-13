@@ -132,5 +132,6 @@ export function useGithubConnector(model: AppModel) {
     [client],
   )
 
-  return { machines, probes, refreshing, refresh, probe, act }
+  const unconfirmed = (key: string): boolean => probes[key] !== undefined && fresh[key] === undefined
+  return { machines, probes, unconfirmed, refreshing, refresh, probe, act }
 }

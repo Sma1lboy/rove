@@ -25,6 +25,7 @@ import { t, useLocale } from "./i18n/index.ts"
 import { openConnectors, openPage } from "./layout.ts"
 import type { AppModel } from "./model.ts"
 import { errorMessage, fill, useCopy, useReload } from "./pages-kit.ts"
+import { remember, useRemembered } from "./remembered.ts"
 import { RoutineComposer, routineCreateArgs } from "./routine-composer.tsx"
 import { type RoutinesReply, routineNeedsYou } from "./routines-data.ts"
 import { isRoveApiCommand, liveToolBrief } from "./rove-api-brief.ts"
@@ -46,6 +47,7 @@ import {
   BOT_LINE_TEXT,
   BOT_NAME,
   BOT_PANEL,
+  BOT_PENDING_ROW,
   BOT_ROW_TEXT,
   BOT_RUNTIME,
   BOT_STATE,
@@ -56,6 +58,7 @@ import {
 import { Button } from "./ui/button.tsx"
 import { Mark } from "./ui/glyph.tsx"
 import { Swap } from "./ui/motion.tsx"
+import { Pending, Stale } from "./ui/stale.tsx"
 import { StatusGlyph } from "./ui/status-orb.tsx"
 import { Switch } from "./ui/switch.tsx"
 
@@ -70,43 +73,6 @@ interface Conn {
 }
 const FILES = ["SOUL.md", "MEMORY.md"] as const
 const ROUTINES_POLL_MS = 15_000
-
-const KEPT = "rove.web.botPanel."
-const seen = {
-  get(key: string): unknown {
-    try {
-      return JSON.parse(sessionStorage.getItem(KEPT + key) ?? "null") ?? undefined
-    } catch {
-      return undefined
-    }
-  },
-  set(key: string, value: unknown): void {
-    try {
-      sessionStorage.setItem(KEPT + key, JSON.stringify(value))
-    } catch {}
-  },
-}
-
-function useRead<T>(model: AppModel, op: string, args: Record<string, unknown>, tick = 0): T | null {
-  const key = `${op} ${JSON.stringify(args)}`
-  const [value, setValue] = useState<T | null>(() => (seen.get(key) as T | undefined) ?? null)
-  // biome-ignore lint/correctness/useExhaustiveDependencies: `key` stands for op and args, `tick` asks again
-  useEffect(() => {
-    let live = true
-    setValue((seen.get(key) as T | undefined) ?? null)
-    model.client.request<T>(op as never, args).then(
-      (reply) => {
-        seen.set(key, reply)
-        if (live) setValue(reply)
-      },
-      () => live && setValue((seen.get(key) as T | undefined) ?? null),
-    )
-    return () => {
-      live = false
-    }
-  }, [model, key, tick])
-  return value
-}
 
 export function BotPanel({ model, task }: { model: AppModel; task: TaskRow }) {
   useLocale()
@@ -123,14 +89,18 @@ export function BotPanel({ model, task }: { model: AppModel; task: TaskRow }) {
   const gates = openAsks(task, payload?.tasks ?? [], payload?.gates)
   const needsCount = gates.length + needs.length
   const [tick, reload] = useReload(ROUTINES_POLL_MS)
-  const routines = useRead<RoutinesReply>(model, "bots.routines", { taskId: task.id }, tick)
-  const chat = useRead<{
+  const routinesRead = useRemembered<RoutinesReply>(model, "bots.routines", { taskId: task.id }, { cue: tick })
+  const routines = routinesRead.value
+  const chatRead = useRemembered<{
     connectors: { id: string; connected: boolean; account?: string; botTaskId?: string; botName?: string }[]
-  }>(model, "connectors.chat", {})
+  }>(model, "connectors.chat", undefined)
+  const chat = chatRead.value
   const [moved, setMoved] = useState<Record<string, string | null>>({})
-  const hub = useRead<{ status: { account: string | null } | null }>(model, "github.status", {})
+  const hubRead = useRemembered<{ status: { account: string | null } | null }>(model, "github.status", {})
+  const hub = hubRead.value
   const github = hub?.status
-  const files = useRead<{ files: Record<string, string> }>(model, "bots.files", { taskId: task.id })
+  const filesRead = useRemembered<{ files: Record<string, string> }>(model, "bots.files", { taskId: task.id })
+  const files = filesRead.value
   useEffect(() => void loadBotFace(model, task.id), [model, task.id])
   const face = useStore(botFaces)[task.id]
   const off = face?.off ?? []
@@ -227,10 +197,10 @@ export function BotPanel({ model, task }: { model: AppModel; task: TaskRow }) {
     setMoved((old) => ({ ...old, [conn.id]: here ? task.id : null }))
     model.client
       .request("connectors.chatUpdate" as never, { id: conn.id, botTaskId: here ? task.id : null })
-      .then(() => model.client.request<NonNullable<typeof chat>>("connectors.chat", {}))
+      .then(() => model.client.request<NonNullable<typeof chat>>("connectors.chat"))
       .then(
         (fresh) => {
-          seen.set("connectors.chat {}", fresh)
+          remember(model, "connectors.chat", undefined, fresh)
           setMoved((old) => ({
             ...old,
             [conn.id]: fresh.connectors.find((row) => row.id === conn.id)?.botTaskId ?? null,
@@ -318,52 +288,55 @@ export function BotPanel({ model, task }: { model: AppModel; task: TaskRow }) {
         live={liveAll}
       />
       <BotSection title={t("bots.next")}>
-        {next.length === 0 && <p className={BOT_EMPTY}>{t("bots.nextEmpty")}</p>}
-        {next.map((routine) => {
-          const line = (
-            <>
-              <span className={BOT_WHEN}>
-                {!(flipped[routine.id] ?? routine.enabled) ? (
-                  t("bots.off")
-                ) : routine.nextRunAt ? (
-                  <WhenTime iso={routine.nextRunAt} />
-                ) : (
-                  t("bots.onEvent")
-                )}
-              </span>
-              <span className={BOT_ROW_TEXT}>
-                <span className={BOT_LINE_TEXT} title={routineName(routine)}>
-                  {routineName(routine)}
+        {!routines && <Pending rows={2} row={BOT_PENDING_ROW} />}
+        <Stale key={String(!routines)} stale={routinesRead.stale} className="flex flex-col gap-1 empty:hidden">
+          {routines && next.length === 0 && <p className={BOT_EMPTY}>{t("bots.nextEmpty")}</p>}
+          {next.map((routine) => {
+            const line = (
+              <>
+                <span className={BOT_WHEN}>
+                  {!(flipped[routine.id] ?? routine.enabled) ? (
+                    t("bots.off")
+                  ) : routine.nextRunAt ? (
+                    <WhenTime iso={routine.nextRunAt} />
+                  ) : (
+                    t("bots.onEvent")
+                  )}
                 </span>
-                {routineNeedsYou(routines, routine.id) && (
-                  <Swap on={routines?.lastRunStatus?.[routine.id] ?? ""} className="text-meta text-warning">
-                    {lastIssue(routine.id)}
-                  </Swap>
+                <span className={BOT_ROW_TEXT}>
+                  <span className={BOT_LINE_TEXT} title={routineName(routine)}>
+                    {routineName(routine)}
+                  </span>
+                  {routineNeedsYou(routines ?? null, routine.id) && (
+                    <Swap on={routines?.lastRunStatus?.[routine.id] ?? ""} className="text-meta text-warning">
+                      {lastIssue(routine.id)}
+                    </Swap>
+                  )}
+                </span>
+              </>
+            )
+            return (
+              <div key={routine.id} className={BOT_LINE}>
+                {routine.tag === BOT_ROUTINE_TAG ? (
+                  line
+                ) : (
+                  <Button
+                    variant="row"
+                    className={`${BOT_LINE_ROW} flex-1 active:scale-97 motion-reduce:active:scale-none`}
+                    onClick={() => openRoutine(routine.id)}
+                  >
+                    {line}
+                  </Button>
                 )}
-              </span>
-            </>
-          )
-          return (
-            <div key={routine.id} className={BOT_LINE}>
-              {routine.tag === BOT_ROUTINE_TAG ? (
-                line
-              ) : (
-                <Button
-                  variant="row"
-                  className={`${BOT_LINE_ROW} flex-1 active:scale-97 motion-reduce:active:scale-none`}
-                  onClick={() => openRoutine(routine.id)}
-                >
-                  {line}
-                </Button>
-              )}
-              <Switch
-                on={flipped[routine.id] ?? routine.enabled}
-                aria-label={routineName(routine)}
-                onClick={() => setRoutine(routine.id, !(flipped[routine.id] ?? routine.enabled))}
-              />
-            </div>
-          )
-        })}
+                <Switch
+                  on={flipped[routine.id] ?? routine.enabled}
+                  aria-label={routineName(routine)}
+                  onClick={() => setRoutine(routine.id, !(flipped[routine.id] ?? routine.enabled))}
+                />
+              </div>
+            )
+          })}
+        </Stale>
         <Button variant="link" className="inline-flex items-center gap-1 self-start" onClick={newRoutine}>
           <Mark is="plus" />
           {t("pages.newRoutine")}
@@ -378,8 +351,13 @@ export function BotPanel({ model, task }: { model: AppModel; task: TaskRow }) {
           )}
         </BotSection>
       )}
-      <BotSection title={t("bots.connectors")} hidden={!(chat && hub)}>
-        <div className={BOT_CONNS}>
+      <BotSection title={t("bots.connectors")}>
+        {!(chat && hub) && <Pending rows={2} row={BOT_PENDING_ROW} />}
+        <Stale
+          key={String(!(chat && hub))}
+          stale={chatRead.stale || hubRead.stale}
+          className={chat && hub ? BOT_CONNS : "hidden"}
+        >
           {conns.map((conn) => {
             const ConnIcon = CONN_ICON[conn.id]
             return (
@@ -408,23 +386,25 @@ export function BotPanel({ model, task }: { model: AppModel; task: TaskRow }) {
               </div>
             )
           })}
-        </div>
+        </Stale>
       </BotSection>
-      {files?.files && (
-        <BotSection title={t("bots.files")}>
-          {FILES.map((name) => (
-            <BotFile
-              key={`${task.id}:${name}`}
-              model={model}
-              taskId={task.id}
-              name={name}
-              tabId={engine}
-              text={files.files[name] ?? ""}
-              busy={working}
-            />
-          ))}
-        </BotSection>
-      )}
+      <BotSection title={t("bots.files")} hidden={files !== undefined && !files.files}>
+        {!files && <Pending rows={2} row={BOT_PENDING_ROW} />}
+        <Stale key={String(!files)} stale={filesRead.stale} className="flex flex-col gap-1 empty:hidden">
+          {files?.files &&
+            FILES.map((name) => (
+              <BotFile
+                key={`${task.id}:${name}`}
+                model={model}
+                taskId={task.id}
+                name={name}
+                tabId={engine}
+                text={files.files[name] ?? ""}
+                busy={working}
+              />
+            ))}
+        </Stale>
+      </BotSection>
     </div>
   )
 }

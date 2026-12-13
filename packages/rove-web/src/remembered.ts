@@ -19,6 +19,8 @@ const KEPT_OPS: ReadonlySet<string> = new Set([
   "engines.list",
   "routine.list",
   "routine.runs",
+  "bots.routines",
+  "bots.files",
   "kanban.boards",
   "workitem.list",
   "workitem.links",
@@ -26,6 +28,7 @@ const KEPT_OPS: ReadonlySet<string> = new Set([
   "e2b.status",
   "connectors.chat",
   "machines.list",
+  "background.list",
 ])
 const KEPT_PREFIX = "rove.web.reply.v1."
 const KEPT_PER_OP = 8
@@ -113,6 +116,7 @@ export interface Remembered<T> {
   readonly value: T | undefined
   readonly stale: boolean
   readonly failed: boolean
+  readonly error?: string
   readonly reload: () => void
 }
 
@@ -128,7 +132,7 @@ export function useRemembered<T>(
   asked.current = params
   const open = useStore(client.conn).state === "open"
   const [tick, setTick] = useState(0)
-  const [read, setRead] = useState<{ key: string | null; value?: T; failed: boolean } | null>(null)
+  const [read, setRead] = useState<{ key: string | null; value?: T; failed: boolean; error?: string } | null>(null)
   const reload = useRef(() => setTick((n) => n + 1)).current
   // biome-ignore lint/correctness/useExhaustiveDependencies: `key` stands for params; tick and cue are re-read triggers
   useEffect(() => {
@@ -138,7 +142,7 @@ export function useRemembered<T>(
     const load = () =>
       requestRemembered<T>(source, op, params).then(
         (value) => live && setRead({ key, value, failed: false }),
-        () => live && setRead({ key, failed: true }),
+        (e: unknown) => live && setRead({ key, failed: true, error: e instanceof Error ? e.message : String(e) }),
       )
     void load()
     const stop = poll ? everyVisible(poll, () => void load()) : undefined
@@ -151,5 +155,11 @@ export function useRemembered<T>(
   const here = read?.key === key ? read : null
   if (here && !here.failed)
     return { value: last.kept ? here.value : (last.value ?? here.value), stale: false, failed: false, reload }
-  return { value: last.value, stale: last.kept, failed: here?.failed === true, reload }
+  return {
+    value: last.value,
+    stale: last.value !== undefined && !here?.failed,
+    failed: here?.failed === true,
+    error: here?.error,
+    reload,
+  }
 }

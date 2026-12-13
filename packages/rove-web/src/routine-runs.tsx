@@ -6,6 +6,7 @@ import { responseText } from "./routine-run-text.ts"
 import { routineLook } from "./routines-data.ts"
 import { codeText } from "./ui/code-text.tsx"
 import { RT_RESPONSE, RT_RESPONSE_TEXT, RT_RUN_COUNT, RT_RUN_HEAD, rtResponseClass } from "./ui/routines.ts"
+import { Pending, Stale } from "./ui/stale.tsx"
 import { LookDots } from "./ui/status-dots.tsx"
 import { KICKER } from "./ui/text.ts"
 
@@ -13,42 +14,59 @@ export function RoutineRuns(props: {
   runs: readonly AutomationRun[]
   when: (iso: string | undefined) => string
   notice?: string
+  pending?: boolean
+  stale?: boolean
+  of?: string
 }) {
   const { auto } = useCopy()
   const { runs, when } = props
   const statusText = (status: string) => (auto.runStatus as Record<string, string>)[status] ?? status
   const responded = runs.filter((run) => run.response)
+  const stale = props.stale === true
+  if (props.pending)
+    return (
+      <>
+        <h2 className={`${KICKER} text-muted`}>{t("pages.routineResponses")}</h2>
+        <Pending rows={2} row="h-5" />
+      </>
+    )
   return (
     <>
-      {runs[0]?.precheckResult && <PrecheckDetail run={runs[0]} />}
+      {runs[0]?.precheckResult && (
+        <Stale key={`precheck ${props.of}`} stale={stale}>
+          <PrecheckDetail run={runs[0]} />
+        </Stale>
+      )}
 
       <h2 className={`${KICKER} text-muted`}>{t("pages.routineResponses")}</h2>
-      {responded.length === 0 ? (
-        <p className="text-muted">{props.notice ?? codeText(auto.noResponses)}</p>
-      ) : (
-        groupRuns(responded).map(({ runs: same }) => {
-          const run = same[0] as AutomationRun
-          const oldest = same.at(-1) as AutomationRun
-          return (
-            <div key={run.id} className={RT_RESPONSE}>
-              <p className={RT_RUN_HEAD}>
-                <LookDots look={routineLook(run.status, true)} />
-                <span>
-                  {statusText(run.status)}
-                  {same.length > 1 && <span className={RT_RUN_COUNT}>{`×${same.length}`}</span>}
-                </span>
-                <span className="font-mono text-subtle">
-                  {same.length > 1 ? `#${run.runNumber}–${oldest.runNumber}` : `#${run.runNumber}`}
-                </span>
-                <span className="text-muted">{when(run.response?.at)}</span>
-              </p>
-              <p className={`${RT_RESPONSE_TEXT} ${rtResponseClass(false)}`}>
-                {responseText(run.response?.text ?? "")}
-              </p>
-            </div>
-          )
-        })
-      )}
+      <Stale key={props.of} stale={stale} className="flex flex-col gap-1.5">
+        {responded.length === 0 ? (
+          <p className="text-muted">{props.notice ?? codeText(auto.noResponses)}</p>
+        ) : (
+          groupRuns(responded).map(({ runs: same }) => {
+            const run = same[0] as AutomationRun
+            const oldest = same.at(-1) as AutomationRun
+            return (
+              <div key={run.id} className={RT_RESPONSE}>
+                <p className={RT_RUN_HEAD}>
+                  <LookDots look={routineLook(run.status, true)} />
+                  <span>
+                    {statusText(run.status)}
+                    {same.length > 1 && <span className={RT_RUN_COUNT}>{`×${same.length}`}</span>}
+                  </span>
+                  <span className="font-mono text-subtle">
+                    {same.length > 1 ? `#${run.runNumber}–${oldest.runNumber}` : `#${run.runNumber}`}
+                  </span>
+                  <span className="text-muted">{when(run.response?.at)}</span>
+                </p>
+                <p className={`${RT_RESPONSE_TEXT} ${rtResponseClass(false)}`}>
+                  {responseText(run.response?.text ?? "")}
+                </p>
+              </div>
+            )
+          })
+        )}
+      </Stale>
     </>
   )
 }

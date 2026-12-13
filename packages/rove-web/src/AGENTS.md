@@ -32,6 +32,23 @@ When adding or changing anything in the chat transcript or composer, pick from t
 | Consecutive activity / in-turn row spacing (tools, folds, notices, thinking, unsent alert) | `CHAT_ROW_STEP` (`mt-0.5 first:mt-0`), `CHAT_ROW_AFTER_SAID` (`mt-1.5`), `CHAT_UNSENT`; body indent `CHAT_FOLD_BODY` (`pl-5.5`) | `packages/rove-web/src/ui/transcript.ts` |
 | Buttons & composer controls | `Button`, `ChatBar`, `ChatChip`, `SendOrStop`, `ContextRing`, `PickerMenu`, `QueueRows`, `JumpToLatest`, `TermComposerBar` | `packages/rove-web/src/ui/button.tsx`, `packages/rove-web/src/ui/chat-composer.tsx`, `packages/rove-web/src/ui/term-composer.tsx` |
 
+## Loading: one look for every region that shows bridge data
+
+A region that shows something read from the bridge has three looks and no others. The owner asked for this after seeing a list blur into focus on one page and pop in on the next.
+
+| State | What it shows | Use |
+| --- | --- | --- |
+| No value yet (no reply, nothing remembered) | Pulsing bars where the content will be, about as tall as it will be, so nothing jumps when it lands | `<Pending rows={n} />`, or a hand-shaped placeholder built from `PENDING_BLOCK` when the region has a distinctive shape (`ContextPending`) |
+| A remembered value the bridge has not confirmed | The real content, dimmed and slightly blurred | `<Stale stale={read.stale}>`, or `staleClass(read.stale)` plus `aria-busy` on a container that already exists |
+| Loaded | The same wrapper, sharp. It comes into focus from a blur when it mounts | the same `Stale` / `staleClass` |
+
+- Read with `useRemembered(source, op, params, { poll, cue })` (`packages/rove-web/src/remembered.ts`). It returns `{ value, stale, failed, error, reload }`. Do not hand-wire `useState(() => lastReply(...))` plus an effect, and do not add another private `useRead`.
+- Mount the wrapper when the value arrives (`value ? <Stale …> : <Pending …>`), and give it a `key` when the person switches what it shows (a tab, a segment, a picked repo or bot), so it blurs in again.
+- No "Loading…" line and no blank hole. The empty-state sentence ("No routines yet") shows only after a reply that is actually empty.
+- Page chrome (title, toolbar, buttons) stays outside the wrapper. A `filter` breaks `position: fixed` and sticky children while it is on, so wrap the list or body, not a container that holds menus or sticky bars. Terminals, canvases, iframes and the chat transcript are not wrapped.
+- An op whose last reply should survive a reload goes into `KEPT_OPS` in `remembered.ts`. Small lists only: no diffs, file contents or transcripts.
+- Check each state in the demo: `demo.html?bots&load` shows a switch (Loaded / Slow 1.5 s / Never answers / Forget last values) that holds back every reply except the ones the shell needs.
+
 ## Alignment
 
 `bun run web:align` opens the demo (`demo.html?bots`) in Chromium at 1440 and 390 wide and fails when two things that read as one line, one size or one rhythm differ by more than 0.5px: row and section-title left edges, trailing icons, heights of controls in one bar, gaps between siblings. `pre-pr` runs it for any change under `packages/rove-web/src/`. `bun run web:align -- --audit` adds 1280, 760, 320 and dark, and loosens the limits to list candidates without failing. The same run fails when the page or a chat thread is wider than what it shows (`scrollWidth` past `clientWidth`): content that cannot wrap has to truncate or scroll inside its own box.

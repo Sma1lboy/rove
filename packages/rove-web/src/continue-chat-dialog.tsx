@@ -20,6 +20,7 @@ import { Button } from "./ui/button.tsx"
 import * as C from "./ui/composer.ts"
 import { FIELD_LABEL } from "./ui/form.ts"
 import { useGrow, useKeyboardScroll } from "./ui/grow.ts"
+import { Pending } from "./ui/stale.tsx"
 import { INPUT_FRAME } from "./ui/text.ts"
 import { FORK_CONTROLS, FORM_HEIGHT } from "./ui/toolbar.ts"
 
@@ -261,7 +262,7 @@ export function RetryLoading({ seed }: { seed: NewSessionStart }) {
     <NewSessionFrame seed={seed} scroller={null}>
       <div className={C.COMPOSER}>
         <div className={C.CARD_ACTIONS}>
-          <output>{tc("tasks", "fieldNotes.loading")}</output>
+          <Pending rows={1} row="h-8" className="flex-1" />
           <CancelAction />
         </div>
       </div>

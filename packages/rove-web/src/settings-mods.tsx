@@ -2,7 +2,7 @@ import { type FormEvent, useEffect, useState } from "react"
 import { ConfirmDialog, errorText } from "./dialogs.tsx"
 import { t } from "./i18n/index.ts"
 import type { AppModel } from "./model.ts"
-import { useSectionReply } from "./settings-rows.tsx"
+import { useRemembered } from "./remembered.ts"
 import { useStore } from "./store.ts"
 import { type PageId, dialog, page, toast } from "./ui.ts"
 import { Button } from "./ui/button.tsx"
@@ -31,7 +31,11 @@ const MOD_PAGE: Readonly<Record<string, PageId>> = { kanban: "kanban", issues: "
 
 export function useBuiltinMods(model: AppModel) {
   const installed = useStore(model.installedMods)
-  const { value, failed, reload } = useSectionReply<{ mods: BuiltinModRow[] }>(model.client, "builtinMods.list")
+  const { value, failed, reload } = useRemembered<{ mods: BuiltinModRow[] }>(
+    model.client,
+    "builtinMods.list",
+    undefined,
+  )
   useEffect(() => {
     void model.refreshMods()
   }, [model])

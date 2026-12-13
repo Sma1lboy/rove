@@ -20,11 +20,12 @@ const meter = {
   approximate: false,
 }
 
-function firstPaint(stored: string | null): string {
+function firstPaint(stored: string | null, id = "T1"): string {
   Object.assign(globalThis, { localStorage: { getItem: () => stored, setItem: () => {}, removeItem: () => {} } })
   locale.set("en")
-  const model = { tasks: createStore(null) } as unknown as AppModel
-  return renderToStaticMarkup(<BotPanel model={model} task={{ id: "T1", label: "bot", repo: "/r" } as TaskRow} />)
+  const client = { conn: createStore({ state: "connecting", hello: null, failures: 0 }) }
+  const model = { tasks: createStore(null), client } as unknown as AppModel
+  return renderToStaticMarkup(<BotPanel model={model} task={{ id, label: "bot", repo: "/r" } as TaskRow} />)
 }
 
 test("after a refresh the context section paints at once: last reading dimmed, else a placeholder", () => {
@@ -34,4 +35,13 @@ test("after a refresh the context section paints at once: last reading dimmed, e
   const cold = firstPaint(null)
   expect(cold).toContain("Context")
   expect(cold).toContain('aria-label="Reading context…"')
+})
+
+test("routines wait as placeholder bars, and say they are empty only after a reply", () => {
+  const cold = firstPaint(null)
+  expect(cold).toContain("data-pending")
+  expect(cold).not.toContain("No routine wakes this bot yet")
+  const at = 'bots.routines {"taskId":"T2"}'
+  const kept = firstPaint(JSON.stringify([{ at, value: { automations: [] } }]), "T2")
+  expect(kept).toContain("No routine wakes this bot yet")
 })

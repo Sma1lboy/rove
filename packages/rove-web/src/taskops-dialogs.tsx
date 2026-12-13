@@ -7,6 +7,7 @@ import { closeDialog } from "./ui.ts"
 import { buttonClass } from "./ui/button.tsx"
 import { CHOICES } from "./ui/form.ts"
 import { DIALOG_BODY } from "./ui/overlay.ts"
+import { Pending, staleClass } from "./ui/stale.tsx"
 import { ACTIONS, HINT, INSET_BOX, LINK, NOTES, noteClass } from "./ui/text.ts"
 
 interface FieldNote {
@@ -75,13 +76,13 @@ export function FieldNotesDialog({ model, repo }: { model: AppModel; repo: strin
     <DialogShell title={tc("tasks", "fieldNotes.title")} wide>
       <div className={DIALOG_BODY} onKeyDown={onKeyDown}>
         <p className="font-mono text-meta break-all text-muted">{repo}</p>
-        {state.kind === "loading" && <p className="text-muted">{tc("tasks", "fieldNotes.loading")}</p>}
+        {state.kind === "loading" && <Pending rows={3} row="h-12" />}
         {state.kind === "error" && <p className="text-error">{state.message}</p>}
         {state.kind === "ready" && notes.length === 0 && (
           <p className="text-muted">{tc("tasks", "fieldNotes.empty")}</p>
         )}
         {notes.length > 0 && (
-          <ul className={`${CHOICES} ${NOTES}`} ref={list}>
+          <ul className={`${CHOICES} ${NOTES} ${staleClass(false)}`} ref={list}>
             {notes.map((note, i) => (
               <li key={`${note.at}:${i}`}>
                 <button

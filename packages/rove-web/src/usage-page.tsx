@@ -1,14 +1,15 @@
-import { type CSSProperties, type ReactNode, useEffect, useState } from "react"
+import type { CSSProperties, ReactNode } from "react"
 import { t, useLocale } from "./i18n/index.ts"
 import type { AppModel } from "./model.ts"
-import { errorMessage, fill, usePageFocus, useReload } from "./pages-kit.ts"
-import { lastReply, requestRemembered } from "./remembered.ts"
+import { fill, usePageFocus, useReload } from "./pages-kit.ts"
+import { useRemembered } from "./remembered.ts"
 import { formatDuration } from "./routine-run-log.ts"
 import { useStore } from "./store.ts"
 import { page } from "./ui.ts"
 import { Button } from "./ui/button.tsx"
 import { PAGE_SCROLL } from "./ui/page.ts"
 import { BRACKET } from "./ui/shell.ts"
+import { Pending, Stale } from "./ui/stale.tsx"
 import {
   USG_BAR,
   USG_BARCODE,
@@ -60,33 +61,6 @@ interface EngineRow {
 
 interface UsageReply {
   readonly usage: readonly UsageRow[] | null
-}
-
-type Load<T> =
-  | { readonly kind: "loading" }
-  | { readonly kind: "ready"; readonly value: T }
-  | { readonly kind: "failed"; readonly error: string }
-
-function useRead<T>(model: AppModel, op: string, params: Record<string, unknown>, tick: number): Load<T> {
-  const cached = lastReply<T>(model, op, params)
-  const [state, setState] = useState<Load<T>>(cached ? { kind: "ready", value: cached } : { kind: "loading" })
-  const connected = useStore(model.client.conn).state === "open"
-  const key = JSON.stringify(params)
-  // biome-ignore lint/correctness/useExhaustiveDependencies: `key` stands for `params`; tick is a trigger
-  useEffect(() => {
-    if (!connected) return
-    let live = true
-    requestRemembered<T>(model, op, params)
-      .then((value) => live && setState({ kind: "ready", value }))
-      .catch(
-        (err) =>
-          live && setState((prev) => (prev.kind === "ready" ? prev : { kind: "failed", error: errorMessage(err) })),
-      )
-    return () => {
-      live = false
-    }
-  }, [model, op, key, tick, connected])
-  return state
 }
 
 const Rule = () => <div className={USG_RULE} />
@@ -141,25 +115,28 @@ export function UsageView({ model }: { model: AppModel }) {
   useLocale()
   const root = usePageFocus()
   const [tick] = useReload(POLL_MS)
-  const turns = useRead<TurnsReply>(model, "turns.list", { sinceDays: DAYS, limit: LIMIT }, tick)
-  const engines = useRead<{ engines: readonly EngineRow[] }>(model, "engines.list", { all: true }, tick)
-  const quota = useRead<UsageReply>(model, "usage.get", {}, tick)
+  const turns = useRemembered<TurnsReply>(model, "turns.list", { sinceDays: DAYS, limit: LIMIT }, { cue: tick })
+  const engines = useRemembered<{ engines: readonly EngineRow[] }>(model, "engines.list", { all: true }, { cue: tick })
+  const quota = useRemembered<UsageReply>(model, "usage.get", {}, { cue: tick })
   const payload = useStore(model.tasks)
 
-  const names = engines.kind === "ready" ? engines.value.engines : []
+  const names = engines.value?.engines ?? []
   const nameOf = (id: string) => names.find((engine) => engine.id === id)?.name ?? id
   const findTask = (taskId: string) =>
     payload?.tasks.find((task) => task.id === taskId) ?? payload?.archived?.find((task) => task.id === taskId)
   const titleOf = (taskId: string) => findTask(taskId)?.label ?? t("usage.removedTask")
 
-  const quotaBlock = quota.kind === "ready" && quota.value.usage && (
-    <Quota model={model} usage={quota.value.usage} nameOf={nameOf} />
+  const quotaBlock = quota.value?.usage && (
+    <Stale stale={quota.stale}>
+      <Quota model={model} usage={quota.value.usage} nameOf={nameOf} />
+    </Stale>
   )
 
   const body = () => {
-    if (turns.kind === "loading") return <p className={`m-0 ${USG_DIM}`}>{t("usage.loading")}</p>
-    if (turns.kind === "failed")
-      return <p className="m-0 text-error">{fill(t("usage.failed"), { error: turns.error })}</p>
+    if (!turns.value) {
+      if (turns.failed) return <p className="m-0 text-error">{fill(t("usage.failed"), { error: turns.error ?? "" })}</p>
+      return <Pending rows={12} row="h-6" />
+    }
     const records = turns.value.turns
     const readers = new Set(turns.value.readers ?? [])
     const window = lastDays(records, Date.now(), DAYS, LIMIT)
@@ -189,7 +166,7 @@ export function UsageView({ model }: { model: AppModel }) {
       ),
     ]
     return (
-      <>
+      <Stale stale={turns.stale} className="flex flex-col">
         <div className={USG_TOP}>
           <div>
             <h1 className={USG_MARK}>
@@ -323,7 +300,7 @@ export function UsageView({ model }: { model: AppModel }) {
           )}
           <span className={`${USG_CAPS} ml-auto`}>{t("usage.thanks")}</span>
         </div>
-      </>
+      </Stale>
     )
   }
 

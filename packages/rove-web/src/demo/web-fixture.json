@@ -4794,6 +4794,7 @@
     "git": ["marketing-site", "payments-api"],
     "dir": null
   },
+  "bots.endpoint": { "baseUrl": "", "model": "", "keyHint": "" },
   "browser.ports": {
     "ports": []
   },

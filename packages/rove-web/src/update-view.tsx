@@ -17,6 +17,7 @@ import { PAGE_TITLE } from "./ui/page.ts"
 import { PhoneActions, PhonePage } from "./ui/phone.tsx"
 import { Sheet } from "./ui/sheet.tsx"
 import { HEAD_CHIP } from "./ui/shell.ts"
+import { Pending, Stale } from "./ui/stale.tsx"
 import { ACTIONS } from "./ui/text.ts"
 import {
   RELEASE_NOTES,
@@ -271,9 +272,13 @@ export function UpdateView({ client }: { client: BridgeClient }) {
         </>
       )}
       {hasUpdate && <p className="mono text-muted">{fill(u.changesSectionHeader, { from: current, to: latest })}</p>}
-      {!checked && <p className="text-muted">{u.loadingNotes}</p>}
+      {!checked && notes.length === 0 && <Pending rows={4} />}
       {checked && hasUpdate && notes.length === 0 && <p className="text-muted">{u.notesUnavailable}</p>}
-      <NotesRange notes={notes} />
+      {notes.length > 0 && (
+        <Stale stale={!checked}>
+          <NotesRange notes={notes} />
+        </Stale>
+      )}
     </>
   )
   const actions = (

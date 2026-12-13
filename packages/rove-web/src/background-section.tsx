@@ -5,6 +5,7 @@ import { everyVisible } from "./every-visible.ts"
 import { t, useLocale } from "./i18n/index.ts"
 import { compactAge } from "./inbox.ts"
 import type { AppModel } from "./model.ts"
+import { useRemembered } from "./remembered.ts"
 import { requestErrorText } from "./request-error.ts"
 import { toast } from "./ui.ts"
 import { Button } from "./ui/button.tsx"
@@ -12,6 +13,7 @@ import { CK, CK_AGE, CK_GLYPH, CK_HEAD, CK_LOG, CK_NAME, CK_ROW } from "./ui/che
 import { Chevron } from "./ui/chevron.tsx"
 import { Mark, type MarkName } from "./ui/glyph.tsx"
 import { Fold } from "./ui/motion.tsx"
+import { Pending, staleClass } from "./ui/stale.tsx"
 import { TONE, type Tone } from "./ui/tone.ts"
 
 type Status = "running" | "completed" | "failed" | "stopped" | "ended"
@@ -36,27 +38,7 @@ const GLYPH: Record<Status, { glyph: MarkName; tone: Tone }> = {
   ended: { glyph: "minus", tone: "muted" },
 }
 
-function useBackground(model: AppModel, taskId: string): [readonly BackgroundRow[], () => void] {
-  const [rows, setRows] = useState<readonly BackgroundRow[]>([])
-  const [nonce, setNonce] = useState(0)
-  // biome-ignore lint/correctness/useExhaustiveDependencies: nonce is a refetch trigger.
-  useEffect(() => {
-    let live = true
-    const read = () =>
-      model.client.request<{ commands: BackgroundRow[] }>("background.list", { taskId }).then(
-        (res) =>
-          live && setRows((prev) => (JSON.stringify(prev) === JSON.stringify(res.commands) ? prev : res.commands)),
-        () => {},
-      )
-    void read()
-    const stop = everyVisible(LIST_MS, () => void read())
-    return () => {
-      live = false
-      stop()
-    }
-  }, [model, taskId, nonce])
-  return [rows, () => setNonce((n) => n + 1)]
-}
+const NO_ROWS: readonly BackgroundRow[] = []
 
 function Output({
   model,
@@ -95,7 +77,7 @@ function Output({
         pinned.current = el.scrollHeight - el.scrollTop - el.clientHeight < 8
       }}
     >
-      {out === null ? t("files.checks.loading") : out.text === "" ? t("files.background.noOutput") : null}
+      {out === null ? <Pending rows={2} row="h-4" /> : out.text === "" ? t("files.background.noOutput") : null}
       {out?.truncated && <span className="text-subtle">{"…\n"}</span>}
       {out?.text}
     </pre>
@@ -116,7 +98,9 @@ function timing(row: BackgroundRow, now: number): string {
 export function BackgroundSection({ model, task }: { model: AppModel; task: TaskRow }) {
   useLocale()
   const taskId = task.id
-  const [rows, refresh] = useBackground(model, taskId)
+  const list = useRemembered<{ commands: BackgroundRow[] }>(model, "background.list", { taskId }, { poll: LIST_MS })
+  const rows = list.value?.commands ?? NO_ROWS
+  const refresh = list.reload
   const [open, setOpen] = useState<ReadonlyMap<string, boolean>>(new Map())
   const [stopping, setStopping] = useState<ReadonlySet<string>>(new Set())
   const [now, setNow] = useState(Date.now)
@@ -137,7 +121,11 @@ export function BackgroundSection({ model, task }: { model: AppModel; task: Task
   }
 
   return (
-    <div className={CK} onKeyDown={(e) => e.stopPropagation()}>
+    <div
+      className={`${CK} ${staleClass(list.stale)}`}
+      aria-busy={list.stale || undefined}
+      onKeyDown={(e) => e.stopPropagation()}
+    >
       <div className={CK_HEAD}>
         <span className="flex-1 text-muted">{t("files.background.title")}</span>
       </div>

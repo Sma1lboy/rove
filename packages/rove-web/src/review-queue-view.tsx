@@ -19,6 +19,7 @@ import {
   SOURCE_TOP,
   pgIssueClass,
 } from "./ui/page.ts"
+import { Pending, staleClass } from "./ui/stale.tsx"
 
 const CHECKS = {
   passing: "reviewQueue.checksPassing",
@@ -179,13 +180,13 @@ export function ReviewQueueView({ model }: { model: AppModel }) {
       {error ? (
         <p className="text-error">{error}</p>
       ) : reply === null ? (
-        <p className="text-muted">…</p>
+        <Pending rows={6} row="h-11" className="mt-2.5" />
       ) : reply.reason ? (
         <p className="text-muted">{t(GH_REASON[reply.reason])}</p>
       ) : rows.length === 0 ? (
         <p className="text-muted">{t("reviewQueue.empty")}</p>
       ) : (
-        <div className={PG_LIST} ref={list}>
+        <div className={`${PG_LIST} ${staleClass(false)}`} ref={list}>
           {rows.map((pr, index) => (
             <Row
               key={`${pr.nameWithOwner}#${pr.number}`}

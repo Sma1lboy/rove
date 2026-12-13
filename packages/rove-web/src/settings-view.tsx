@@ -54,6 +54,7 @@ import {
   SETTINGS_USAGE_CARD,
   settingsPageClass,
 } from "./ui/settings.ts"
+import { staleClass } from "./ui/stale.tsx"
 import { UsageChips } from "./usage-view.tsx"
 import { VoiceSection } from "./voice/settings-voice.tsx"
 
@@ -417,7 +418,7 @@ export function SettingsDialog({
                     {!narrow && <h1 className={SETTINGS_TITLE}>{sectionLabel(view.section)}</h1>}
                     <p className={SETTINGS_DESC}>{t(`settings.pages.${view.section}`)}</p>
                   </header>
-                  <div className={SETTINGS_BODY}>{BODY[view.section](model)}</div>
+                  <div className={`${SETTINGS_BODY} ${staleClass(false)}`}>{BODY[view.section](model)}</div>
                 </div>
               </div>
             )}

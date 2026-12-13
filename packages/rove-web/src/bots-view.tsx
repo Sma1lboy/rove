@@ -9,7 +9,7 @@ import { botAction, botNeedsCount, botStatusLabel, loadBotFace } from "./bots.ts
 import { t } from "./i18n/index.ts"
 import { InboxDialog } from "./lazy-views.tsx"
 import type { AppModel } from "./model.ts"
-import { useCopy, usePageFocus, usePageKeys } from "./pages-kit.ts"
+import { usePageFocus, usePageKeys } from "./pages-kit.ts"
 import { BotAsks } from "./rail-row.tsx"
 import { openMenu } from "./rail-view.tsx"
 import { botManagementItems } from "./row-actions.tsx"
@@ -21,6 +21,7 @@ import { BOT_AVATAR, BOT_AVATAR_HERO, BOT_ROW_TEXT } from "./ui/bot.ts"
 import { Button } from "./ui/button.tsx"
 import { EASE_COLORS } from "./ui/motion.tsx"
 import { PAGE_SCROLL, PAGE_TITLE, PG_TOP } from "./ui/page.ts"
+import { Pending, staleClass } from "./ui/stale.tsx"
 import { Tabs } from "./ui/tabs.tsx"
 import { ToolbarSearch } from "./ui/toolbar-search.tsx"
 import { TOOLBAR_HEIGHT } from "./ui/toolbar.ts"
@@ -94,7 +95,6 @@ function BotRow({ model, task, asks }: { model: AppModel; task: TaskRow; asks: n
 
 export function BotsView({ model }: { model: AppModel }) {
   const payload = useStore(model.tasks)
-  const { common } = useCopy()
   const root = usePageFocus()
   const [tab, setTab] = useState<"visible" | "hidden">("visible")
   const [query, setQuery] = useState("")
@@ -116,7 +116,7 @@ export function BotsView({ model }: { model: AppModel }) {
           </Button>
         </div>
         {!payload ? (
-          <p>{common.loading}</p>
+          <Pending rows={3} row="h-18" className="mt-4" />
         ) : empty ? (
           <div className="mt-16 flex flex-col items-center gap-2 text-center">
             <BotAvatar task={{ repo: "rove" }} className={BOT_AVATAR_HERO} followEyes />
@@ -147,7 +147,7 @@ export function BotsView({ model }: { model: AppModel }) {
               />
             </div>
             {rows.length ? (
-              <ul key={tab} className="m-0 list-none p-0 motion-safe:animate-blur-in">
+              <ul key={tab} className={`m-0 list-none p-0 ${staleClass(!model.hasLiveTasks())}`}>
                 {rows.map((task) => (
                   <BotRow
                     key={task.id}

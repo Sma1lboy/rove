@@ -5,7 +5,7 @@ import { archivePlan } from "./archive-batch.ts"
 import { isBot } from "./bots.ts"
 import { t } from "./i18n/index.ts"
 import type { AppModel } from "./model.ts"
-import { projectLabel, repoKey, useCopy, usePageKeys } from "./pages-kit.ts"
+import { projectLabel, repoKey, usePageKeys } from "./pages-kit.ts"
 import { ArchiveFlags, archiveLabel, useArchiveSubmit } from "./rail-archive.tsx"
 import { openMenu } from "./rail-view.tsx"
 import { isNoProject } from "./rail.ts"
@@ -29,6 +29,7 @@ import {
   pgHintClass,
 } from "./ui/page.ts"
 import { SETTINGS_SEARCH_ICON, SETTINGS_SEARCH_WRAP, TOOLBAR_SEARCH_INPUT } from "./ui/settings.ts"
+import { Pending, staleClass } from "./ui/stale.tsx"
 import { Tabs } from "./ui/tabs.tsx"
 import { TOOLBAR_HEIGHT } from "./ui/toolbar.ts"
 
@@ -38,7 +39,6 @@ export function SessionsView({ model }: { model: AppModel }) {
 }
 
 function WorkspaceSessions({ scope, model }: { scope: string; model: AppModel }) {
-  const { common } = useCopy()
   const payload = useStore(model.tasks)
   const [query, setQuery] = useState("")
   const [tab, setTab] = useState<SessionsTab>("active")
@@ -216,13 +216,13 @@ function WorkspaceSessions({ scope, model }: { scope: string; model: AppModel })
         <SessionRecap key={repoKey(scope)} scope={repoKey(scope)} rows={active} payload={payload} open={open} />
       ) : null}
       {!payload ? (
-        <p className="text-muted">{common.loading}</p>
+        <Pending rows={6} row="h-11" className="mt-2.5" />
       ) : rows.length === 0 ? (
         <p className="text-muted">
           {t(needle ? "menu.archiveNone" : tab === "archived" ? "sessions.emptyArchived" : "sessions.emptyActive")}
         </p>
       ) : (
-        <div className={picked ? `${PG_LIST} overflow-y-auto` : PG_LIST} ref={list}>
+        <div key={tab} className={`${picked ? `${PG_LIST} overflow-y-auto` : PG_LIST} ${staleClass(false)}`} ref={list}>
           {rows.map((task, index) => {
             if (picked && plan) {
               const why = plan.blocked.get(task.id)

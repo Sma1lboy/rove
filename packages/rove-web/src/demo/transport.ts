@@ -162,6 +162,57 @@ export function answer(op: string, args: Obj = {}, now = Date.now()): Json {
   return resolve(entry, now)
 }
 
+export type DemoLoad = "live" | "slow" | "hold"
+const LOAD_KEY = "rove.demo.load"
+const SLOW_MS = 1500
+const SHELL_OPS = new Set([
+  "hello",
+  "tasks.subscribe",
+  "tasks.tabs",
+  "task.tabs",
+  "prefs.get",
+  "prefs.set",
+  "keybindings.get",
+  "builtinMods.list",
+  "ui.viewing",
+  "output.read",
+  "queue.list",
+])
+const KEPT_PREFIXES = [
+  "rove.web.reply.",
+  "rove.web.context",
+  "rove.web.botPanel.",
+  "rove.web.transcript",
+  "rove.web.engines",
+]
+const held: (() => void)[] = []
+const loadWatchers = new Set<() => void>()
+
+export const demoLoad = {
+  get: (): DemoLoad | null => sessionStorage.getItem(LOAD_KEY) as DemoLoad | null,
+  set(mode: DemoLoad): void {
+    sessionStorage.setItem(LOAD_KEY, mode)
+    if (mode !== "hold") for (const send of held.splice(0)) send()
+    for (const tell of loadWatchers) tell()
+  },
+  watch(tell: () => void): () => void {
+    loadWatchers.add(tell)
+    return () => loadWatchers.delete(tell)
+  },
+  forget(): void {
+    for (const store of [localStorage, sessionStorage])
+      for (const key of Object.keys(store))
+        if (KEPT_PREFIXES.some((prefix) => key.startsWith(prefix))) store.removeItem(key)
+    location.reload()
+  },
+}
+
+function paced(op: string, send: () => void, delay: number): void {
+  const mode = SHELL_OPS.has(op) ? "live" : (demoLoad.get() ?? "live")
+  if (mode === "hold") held.push(send)
+  else setTimeout(send, mode === "slow" ? Math.max(delay, SLOW_MS) : delay)
+}
+
 class DemoSocket {
   static readonly OPEN = 1
   readyState = 0
@@ -172,6 +223,7 @@ class DemoSocket {
   constructor() {
     Reflect.set(globalThis, "__roveDemo", {
       answer,
+      load: demoLoad,
       push: (event: string, data: Json) => this.onmessage?.({ data: JSON.stringify({ event, data }) }),
     })
     queueMicrotask(() => {
@@ -200,7 +252,7 @@ class DemoSocket {
       (op === "task.ensureWorktree" && args?.taskId === "T-SETUP") ||
       (op === "context.usage" && new URLSearchParams(location.search).has("slowContext"))
     const delay = slow ? 5000 : 0
-    setTimeout(() => this.onmessage?.({ data: JSON.stringify({ id, ok: true, result: answer(op, args) }) }), delay)
+    paced(op, () => this.onmessage?.({ data: JSON.stringify({ id, ok: true, result: answer(op, args) }) }), delay)
   }
 
   close(): void {

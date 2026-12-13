@@ -18,6 +18,7 @@ import { Button } from "./ui/button.tsx"
 import { CK, CK_AGE, CK_GLYPH, CK_HEAD, CK_LOG, CK_NAME, CK_ROW, CK_TOGGLE } from "./ui/checks.ts"
 import { Chevron } from "./ui/chevron.tsx"
 import { Mark, type MarkName } from "./ui/glyph.tsx"
+import { Pending, staleClass } from "./ui/stale.tsx"
 import { TONE, type Tone } from "./ui/tone.ts"
 
 const GLYPH: Record<CheckState, { glyph: MarkName; tone: Tone }> = {
@@ -36,6 +37,7 @@ function Checks({ model, task }: { model: AppModel; task: TaskRow }) {
   const [reply, setReply] = useState<ChecksReply | null>(
     () => lastReply<ChecksReply>(model, "pr.checks", { taskId }) ?? null,
   )
+  const [stale, setStale] = useState(() => lastReply(model, "pr.checks", { taskId }) !== undefined)
   const [open, setOpen] = useState<boolean | null>(null)
   const [logs, setLogs] = useState<Readonly<Record<string, LogView>>>({})
   const [refresh, setRefresh] = useState(0)
@@ -50,8 +52,13 @@ function Checks({ model, task }: { model: AppModel; task: TaskRow }) {
         if (!live) return
         remember(model, "pr.checks", params, next)
         setReply(next)
+        setStale(false)
       },
-      (err) => live && setReply({ outcome: "unavailable", detail: err instanceof Error ? err.message : String(err) }),
+      (err) => {
+        if (!live) return
+        setReply({ outcome: "unavailable", detail: err instanceof Error ? err.message : String(err) })
+        setStale(false)
+      },
     )
     return () => {
       live = false
@@ -90,20 +97,11 @@ function Checks({ model, task }: { model: AppModel; task: TaskRow }) {
     </Button>
   )
 
-  if (!reply) {
-    return (
-      <div className={CK}>
-        <div className={CK_HEAD}>
-          <span className="flex-1 text-muted">
-            {t("files.checks.title")} {t("files.checks.loading")}
-          </span>
-        </div>
-      </div>
-    )
-  }
+  if (!reply) return <Pending rows={1} row="h-6" className={CK} />
+  const shell = `${CK} ${staleClass(stale)}`
   if (reply.outcome !== "ok") {
     return (
-      <div className={CK}>
+      <div className={shell} aria-busy={stale || undefined}>
         <div className={CK_HEAD}>
           <span className="min-w-0 flex-1 text-muted wrap-anywhere">
             {reply.outcome === "none"
@@ -121,7 +119,7 @@ function Checks({ model, task }: { model: AppModel; task: TaskRow }) {
   const expanded = open ?? (counts.fail > 0 || counts.pending > 0)
   const merge = mergeParts(reply)
   return (
-    <div className={CK}>
+    <div className={shell} aria-busy={stale || undefined}>
       <div className={CK_HEAD}>
         <Button
           variant="row"
@@ -172,7 +170,9 @@ function Checks({ model, task }: { model: AppModel; task: TaskRow }) {
                   </Button>
                 )}
               </div>
-              {log && <pre className={CK_LOG}>{log.state === "loading" ? t("files.checks.loading") : log.text}</pre>}
+              {log && (
+                <pre className={CK_LOG}>{log.state === "loading" ? <Pending rows={2} row="h-4" /> : log.text}</pre>
+              )}
             </div>
           )
         })}

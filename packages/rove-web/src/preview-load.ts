@@ -3,6 +3,7 @@ import { type DiffRow, codeRows, parseUnifiedDiff } from "./diff.ts"
 import { t } from "./i18n/index.ts"
 import type { AppModel } from "./model.ts"
 import { orderByGroup } from "./review-shape.ts"
+import type { Preview } from "./ui.ts"
 
 export type Loaded =
   | { readonly kind: "rows"; readonly rows: DiffRow[]; readonly diff: boolean }
@@ -40,4 +41,19 @@ export function bridgeError(err: unknown): Error {
 export function diffCacheId(model: AppModel, taskId: string): string {
   const row = model.tasks.get()?.tasks.find((task) => task.id === taskId)
   return row?.workspace ? `${row.machine?.id ?? ""}:${row.workspace}` : taskId
+}
+
+export function diffParams(
+  view: Preview,
+  { file, ws, base, turn }: { file: boolean; ws: boolean; base: string | null; turn: number | null },
+) {
+  return {
+    taskId: view.taskId,
+    path: view.path,
+    scope: view.scope,
+    ...(file ? { content: true } : {}),
+    ...(ws ? { ignoreWhitespace: true } : {}),
+    ...(base ? { base } : {}),
+    ...(turn !== null ? { turn } : {}),
+  }
 }

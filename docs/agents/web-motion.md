@@ -37,6 +37,7 @@ The pieces in `packages/rove-web/src/ui` carry their motion. Build with them and
 | A value changes | `usageBar`: the fill travels |
 | Menu, popover, sheet, dialog | `--animate-pop-in` / `--animate-pop-out`, `--animate-sheet-in` / `--animate-sheet-out`, `--animate-rise-in` / `--animate-sink-out` in `tailwind.css`; `leave.ts` plays the exit on a copy after React has removed the node |
 | A new item arrives in a list | `--animate-rise-in` or `--animate-fade-in` |
+| Data from the bridge arrives, or is shown before the bridge confirms it | `Stale` / `staleClass` and `Pending` in `ui/stale.tsx`: the three looks in `packages/rove-web/src/AGENTS.md` § Loading |
 | Waiting | `--animate-mark-pulse`, `--animate-dot`, `--animate-shimmer` |
 
 `<details>` in chat and the Context panel still fold with their own CSS; they move onto one shared fold after PR #3000, which rewrites those rows.

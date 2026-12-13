@@ -11,6 +11,7 @@ import { Mark } from "./ui/glyph.tsx"
 import { Legend } from "./ui/legend.tsx"
 import { DIALOG_BODY } from "./ui/overlay.ts"
 import { GLYPH, ROW_TITLE, rowClass } from "./ui/row.ts"
+import { Pending, staleClass } from "./ui/stale.tsx"
 import { HINT, INPUT } from "./ui/text.ts"
 
 export interface PickerEngine {
@@ -138,22 +139,25 @@ export function ChangeEngineDialog(props: {
           void apply()
         }}
       >
-        <ul className={CHOICES} aria-label={tc("tasks", "changeEngine.title")}>
-          {engines.map((e) => (
-            <li key={e.id}>
-              <button
-                type="button"
-                aria-pressed={e.id === pick}
-                className={rowClass({ selected: e.id === pick })}
-                onClick={() => choose(e.id)}
-              >
-                <span className={`${GLYPH} text-accent`}>{e.id === pick && <Mark is="dot" />}</span>
-                <span className={ROW_TITLE}>{e.name}</span>
-                {e.id === current.engine && <span className="text-muted">{tc("tasks", "changeEngine.current")}</span>}
-              </button>
-            </li>
-          ))}
-        </ul>
+        {!loaded && <Pending rows={4} row="h-9" />}
+        {loaded && (
+          <ul className={`${CHOICES} ${staleClass(false)}`} aria-label={tc("tasks", "changeEngine.title")}>
+            {engines.map((e) => (
+              <li key={e.id}>
+                <button
+                  type="button"
+                  aria-pressed={e.id === pick}
+                  className={rowClass({ selected: e.id === pick })}
+                  onClick={() => choose(e.id)}
+                >
+                  <span className={`${GLYPH} text-accent`}>{e.id === pick && <Mark is="dot" />}</span>
+                  <span className={ROW_TITLE}>{e.name}</span>
+                  {e.id === current.engine && <span className="text-muted">{tc("tasks", "changeEngine.current")}</span>}
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
         {loaded && !engine && <p className={HINT}>{t("pages.noOtherEngines")}</p>}
         {loaded && engine && engine.acceptsModel && (
           <label className={FIELD}>

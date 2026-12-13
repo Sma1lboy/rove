@@ -28,6 +28,7 @@ export const BOT_ASK =
   "flex flex-col gap-1.5 rounded-md border-hairline border-[color-mix(in_srgb,var(--warning)_40%,var(--line))] bg-surface px-3 py-2.5"
 export const BOT_ASK_CONTEXT = "m-0 text-meta text-muted wrap-anywhere"
 export const BOT_ASK_CHOICES = "flex flex-wrap items-center gap-1.5 pt-0.5"
+export const BOT_PENDING_ROW = "h-6 touch:h-7"
 export const BOT_LINE = "flex min-h-6 touch:min-h-7 min-w-0 items-center justify-start gap-2 text-left leading-body"
 export const BOT_LINE_ROW = `${BOT_LINE} ${EASE_COLORS} hover:text-ink`
 export const BOT_LINE_MUTED = `${BOT_LINE} text-muted ${EASE_COLORS} hover:text-ink`

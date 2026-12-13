@@ -6,13 +6,14 @@ import { t } from "./i18n/index.ts"
 import { openPage } from "./layout.ts"
 import { signOut } from "./login.ts"
 import { type Prefs, setPref, usePrefs } from "./prefs.ts"
-import { lastReply, requestRemembered } from "./remembered.ts"
+import { useRemembered } from "./remembered.ts"
 import { ts } from "./settings-copy.ts"
 import { Choice, Group, Row, Toggle } from "./settings-rows.tsx"
 import { useStore } from "./store.ts"
 import { closeDialog } from "./ui.ts"
 import { Button } from "./ui/button.tsx"
 import { SETTINGS_INPUT, SETTINGS_VALUE } from "./ui/settings.ts"
+import { Pending, Stale } from "./ui/stale.tsx"
 import { checkForUpdate, updateState, useCatalog, versionLabel } from "./update-view.tsx"
 
 type DaemonInfo = { daemonVersion?: string; stale?: boolean }
@@ -109,13 +110,14 @@ interface SignInStatus {
 }
 
 function SignInRows({ client }: { client: BridgeClient }) {
-  const [status, setStatus] = useState<SignInStatus | null>(null)
+  const [status, setStatus] = useState<SignInStatus | null | undefined>(undefined)
   const [asking, setAsking] = useState(false)
   const [password, setPassword] = useState("")
   const [error, setError] = useState<string | null>(null)
   const read = () => client.request<SignInStatus>("auth.status").then(setStatus, () => setStatus(null))
   // biome-ignore lint/correctness/useExhaustiveDependencies: read once per client
   useEffect(() => void read(), [client])
+  if (status === undefined) return <Pending rows={3} />
   if (!status) return null
   const set = async (mode: SignInMode, withPassword?: string): Promise<void> => {
     setError(null)
@@ -137,39 +139,41 @@ function SignInRows({ client }: { client: BridgeClient }) {
   const shown = asking ? "password" : status.mode
   const short = password.length < status.minPassword
   return (
-    <Group title={t("settings.about.access")}>
-      <Choice
-        settingId="about.signIn"
-        label={t("settings.about.signIn")}
-        hint={t(`settings.about.signInHint.${shown}`)}
-        value={shown}
-        picks={status.modes.map((value) => ({ value, label: t(`settings.about.signInMode.${value}`) }))}
-        onPick={(mode) => {
-          if (mode === "password" && !status.hasPassword) setAsking(true)
-          else void set(mode)
-        }}
-      />
-      {shown === "password" && (
-        <Row
-          label={t(status.hasPassword ? "settings.about.passwordChange" : "settings.about.passwordSet")}
-          hint={error ?? t("settings.about.passwordHint", { min: status.minPassword })}
-        >
-          <input
-            className={`${SETTINGS_INPUT} w-48`}
-            type="password"
-            autoComplete="new-password"
-            aria-label={t("settings.about.passwordField")}
-            placeholder={t("settings.about.passwordField")}
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            onKeyDown={(e) => e.key === "Enter" && !short && void set("password", password)}
-          />
-          <Button variant="action" disabled={short} onClick={() => void set("password", password)}>
-            {t("settings.about.passwordSave")}
-          </Button>
-        </Row>
-      )}
-    </Group>
+    <Stale stale={false}>
+      <Group title={t("settings.about.access")}>
+        <Choice
+          settingId="about.signIn"
+          label={t("settings.about.signIn")}
+          hint={t(`settings.about.signInHint.${shown}`)}
+          value={shown}
+          picks={status.modes.map((value) => ({ value, label: t(`settings.about.signInMode.${value}`) }))}
+          onPick={(mode) => {
+            if (mode === "password" && !status.hasPassword) setAsking(true)
+            else void set(mode)
+          }}
+        />
+        {shown === "password" && (
+          <Row
+            label={t(status.hasPassword ? "settings.about.passwordChange" : "settings.about.passwordSet")}
+            hint={error ?? t("settings.about.passwordHint", { min: status.minPassword })}
+          >
+            <input
+              className={`${SETTINGS_INPUT} w-48`}
+              type="password"
+              autoComplete="new-password"
+              aria-label={t("settings.about.passwordField")}
+              placeholder={t("settings.about.passwordField")}
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              onKeyDown={(e) => e.key === "Enter" && !short && void set("password", password)}
+            />
+            <Button variant="action" disabled={short} onClick={() => void set("password", password)}>
+              {t("settings.about.passwordSave")}
+            </Button>
+          </Row>
+        )}
+      </Group>
+    </Stale>
   )
 }
 
@@ -207,25 +211,26 @@ export function AboutSection({ client }: { client: BridgeClient }) {
   const host = useStore(client.conn).hello?.host
   const u = useCatalog()
   const check = useStore(updateState)
-  const [daemon, setDaemon] = useState<DaemonInfo | null>(() => lastReply<DaemonInfo>(client, "daemon.info") ?? null)
-  useEffect(() => {
-    void requestRemembered<DaemonInfo>(client, "daemon.info").then(setDaemon, () => setDaemon(null))
-  }, [client])
+  const read = useRemembered<DaemonInfo>(client, "daemon.info", undefined)
+  const daemon = read.failed ? null : read.value
   return (
     <>
       <Group title={t("settings.about.groupRove")}>
         {host && <Row label={t("settings.about.computer")} hint={host} />}
+        {daemon === undefined && <Pending rows={1} row="h-16" />}
         {daemon?.daemonVersion && (
-          <Row
-            settingId="about.daemon"
-            label={t("settings.about.daemon")}
-            hint={t(daemon.stale ? "settings.about.daemonStale" : "settings.about.daemonCurrent", {
-              version:
-                daemon.daemonVersion === check?.current
-                  ? versionLabel(check.current, check.info, u).slice(1)
-                  : daemon.daemonVersion,
-            })}
-          />
+          <Stale stale={read.stale}>
+            <Row
+              settingId="about.daemon"
+              label={t("settings.about.daemon")}
+              hint={t(daemon.stale ? "settings.about.daemonStale" : "settings.about.daemonCurrent", {
+                version:
+                  daemon.daemonVersion === check?.current
+                    ? versionLabel(check.current, check.info, u).slice(1)
+                    : daemon.daemonVersion,
+              })}
+            />
+          </Stale>
         )}
         <UpdateRows client={client} />
       </Group>

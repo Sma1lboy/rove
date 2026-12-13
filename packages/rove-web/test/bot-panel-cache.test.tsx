@@ -1,32 +1,25 @@
-import { afterAll, expect, test } from "bun:test"
+import { expect, test } from "bun:test"
 import { renderToStaticMarkup } from "react-dom/server"
 import type { TaskRow } from "rove-bridge/protocol"
 import { BotPanel } from "../src/bot-panel.tsx"
 import { botFaces } from "../src/bots.ts"
+import type { BridgeClient } from "../src/bridge.ts"
 import { ContextReading } from "../src/context-view.tsx"
 import { doing, headlessLive, liveKey } from "../src/headless-live.ts"
 import { locale } from "../src/i18n/index.ts"
 import type { AppModel } from "../src/model.ts"
+import { remember } from "../src/remembered.ts"
 import { createStore } from "../src/store.ts"
 
-const before = globalThis.sessionStorage
-afterAll(() => void Object.assign(globalThis, { sessionStorage: before }))
+const offline = () =>
+  ({ conn: createStore({ state: "connecting", hello: null, failures: 0 }) }) as unknown as BridgeClient
+const client = offline()
 
-test("each panel read has its own cache slot, and a wrong-shaped one does not crash the panel", () => {
-  const keys: string[] = []
-  Object.assign(globalThis, {
-    sessionStorage: {
-      getItem: (key: string) => {
-        keys.push(key)
-        return key.includes("bots.files") ? '{"on":true}' : null
-      },
-    },
-  })
-  const model = { tasks: createStore(null) } as unknown as AppModel
+test("a remembered reply of the wrong shape does not crash the panel", () => {
+  const model = { tasks: createStore(null), client } as unknown as AppModel
   const task = { id: "T1", label: "bot", repo: "/r" } as TaskRow
+  remember(client, "bots.files", { taskId: "T1" }, { on: true })
   expect(() => renderToStaticMarkup(<BotPanel model={model} task={task} />)).not.toThrow()
-  expect(keys.length).toBeGreaterThan(1)
-  expect(new Set(keys).size).toBe(keys.length)
 })
 
 test("bot panel activity follows the selected engine in this bot only", () => {
@@ -44,6 +37,7 @@ test("bot panel activity follows the selected engine in this bot only", () => {
     tasks: createStore({ tasks: [task], gates: [] }),
     tabs: createStore({ [task.id]: tabs }),
     selection,
+    client,
   } as unknown as AppModel
   const previous = headlessLive.get()
   try {
@@ -112,6 +106,7 @@ test("Working on shows plain-word action and active dispatched workers, and empt
         gates: [{ id: "g-1", taskId: "W-ACTIVE-999", status: "open", question: "Proceed?", options: [] }],
       }),
       tabs: createStore({ "BOT-1": [{ id: "tab-1", kind: "engine" }] }),
+      client,
     } as unknown as AppModel
 
     headlessLive.set({
@@ -159,6 +154,7 @@ test("Working on shows plain-word action and active dispatched workers, and empt
     const idleEmptyModel = {
       tasks: createStore({ tasks: [bot, doneWorker], gates: [] }),
       tabs: createStore({ "BOT-1": [{ id: "tab-1", kind: "engine" }] }),
+      client,
     } as unknown as AppModel
     const idleEmptyHtml = renderToStaticMarkup(
       <BotPanel model={idleEmptyModel} task={{ ...bot, rowStatus: { kind: "idle", since: 0 } }} />,
@@ -242,6 +238,7 @@ test("Working on shows plain-word action and active dispatched workers, and empt
         gates: [],
       }),
       tabs: createStore({ "BOT-1": [{ id: "tab-1", kind: "engine" }] }),
+      client,
     } as unknown as AppModel
 
     locale.set("en")
@@ -276,20 +273,19 @@ test("Working on shows plain-word action and active dispatched workers, and empt
 })
 
 test("a connector that belongs to one bot is switched on in that bot's panel only", () => {
-  const kept: Record<string, unknown> = {
-    "connectors.chat {}": { connectors: ["lark", "weixin"].map((id) => ({ id, connected: true, botTaskId: "B-1" })) },
-    "github.status {}": { status: { account: "demo-dev" } },
-  }
-  Object.assign(globalThis, {
-    sessionStorage: {
-      getItem: (key: string) => JSON.stringify(kept[key.replace("rove.web.botPanel.", "")] ?? null),
-    },
+  remember(client, "connectors.chat", undefined, {
+    connectors: ["lark", "weixin"].map((id) => ({ id, connected: true, botTaskId: "B-1" })),
   })
+  remember(client, "github.status", {}, { status: { account: "demo-dev" } })
   const prevLocale = locale.get()
   locale.set("en")
   try {
     const bots = ["B-1", "B-2"].map((id) => ({ id, label: id, title: id, repo: `/bots/${id}` }) as TaskRow)
-    const model = { tasks: createStore({ tasks: bots, gates: [] }), tabs: createStore({}) } as unknown as AppModel
+    const model = {
+      tasks: createStore({ tasks: bots, gates: [] }),
+      tabs: createStore({}),
+      client,
+    } as unknown as AppModel
     const on = (task: TaskRow, name: string): boolean => {
       const html = renderToStaticMarkup(<BotPanel model={model} task={task} />)
       const sw = html.match(new RegExp(`<button[^>]*aria-label="[^"]*${name}"[^>]*>`))?.[0] ?? ""
@@ -329,7 +325,7 @@ test("compact context reports tokens without inventing a percentage for an unkno
 
 test("the bot panel reports an interrupted engine and only promises automatic resume when scheduled", () => {
   const previous = locale.get()
-  const model = { tasks: createStore(null) } as unknown as AppModel
+  const model = { tasks: createStore(null), client } as unknown as AppModel
   const panel = (reason: "dead" | "rate_limited", autoResumes = false) => {
     const task = {
       id: "T-LIMIT",

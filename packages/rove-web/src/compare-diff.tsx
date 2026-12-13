@@ -8,6 +8,7 @@ import { Button } from "./ui/button.tsx"
 import { Chip } from "./ui/chip.tsx"
 import { CMP_DIFF, CMP_DIFF_FILE, CMP_DIFF_NAME } from "./ui/compare.ts"
 import { DIFF_FILE_NAME, DIFF_GUTTER, OLD_GUTTER, diffCodeClass, diffRowClass, diffSignClass } from "./ui/diff-row.ts"
+import { Pending, staleClass } from "./ui/stale.tsx"
 import { PLACEHOLDER_LINE } from "./ui/text.ts"
 
 const MAX_ROWS = 400
@@ -25,12 +26,21 @@ export function CompareDiff(props: {
     const last = lastReply<unknown>(model, "diff.file", params)
     return last === undefined ? null : load(last, ".", false)
   })
+  const [stale, setStale] = useState(loaded !== null)
   // biome-ignore lint/correctness/useExhaustiveDependencies: refresh is the reread trigger
   useEffect(() => {
     let live = true
     requestRemembered<unknown>(model, "diff.file", { taskId, path: ".", scope }).then(
-      (data) => live && setLoaded(load(data, ".", false)),
-      (err) => live && setLoaded({ kind: "text", text: err instanceof Error ? err.message : String(err), error: true }),
+      (data) => {
+        if (!live) return
+        setLoaded(load(data, ".", false))
+        setStale(false)
+      },
+      (err) => {
+        if (!live) return
+        setLoaded({ kind: "text", text: err instanceof Error ? err.message : String(err), error: true })
+        setStale(false)
+      },
     )
     return () => {
       live = false
@@ -44,10 +54,15 @@ export function CompareDiff(props: {
   const stats = useMemo(() => fileStats(rows), [rows])
   const more = rows.length - MAX_ROWS
 
+  if (!loaded)
+    return (
+      <div className={CMP_DIFF}>
+        <Pending rows={8} row="h-5" className="px-3" />
+      </div>
+    )
   return (
-    <div className={CMP_DIFF}>
-      {!loaded && <p className={PLACEHOLDER_LINE}>{t("preview.loading")}</p>}
-      {loaded?.kind === "text" && (
+    <div key={scope} className={`${CMP_DIFF} ${staleClass(stale)}`} aria-busy={stale || undefined}>
+      {loaded.kind === "text" && (
         <p className={`${PLACEHOLDER_LINE} ${loaded.error ? "text-error" : ""}`}>{loaded.text}</p>
       )}
       {rows.slice(0, MAX_ROWS).map((row, i) =>

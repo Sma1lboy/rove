@@ -5,6 +5,7 @@ import { t } from "./i18n/index.ts"
 import { Group } from "./settings-rows.tsx"
 import { Button } from "./ui/button.tsx"
 import { SETTINGS_STATUS } from "./ui/settings.ts"
+import { Pending } from "./ui/stale.tsx"
 
 interface Stage {
   readonly stage: string
@@ -207,6 +208,7 @@ export function VoiceTakes({ client }: { client: BridgeClient }) {
           {takes ? t("voice.takes.refresh") : t("voice.takes.load")}
         </Button>
       </div>
+      {busy && !takes && <Pending rows={3} row="h-11" />}
       {takes?.length === 0 && <p className={SETTINGS_STATUS}>{t("voice.takes.empty")}</p>}
       {takes?.map((take) => (
         <TakeRow key={`${take.at}-${take.seconds}`} take={take} />
