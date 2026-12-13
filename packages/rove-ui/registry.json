@@ -695,6 +695,20 @@
       ]
     },
     {
+      "name": "chip",
+      "type": "registry:ui",
+      "title": "Chip",
+      "description": "A short monospace label in one of six tones (primary, muted, danger, warning, info, success), for a count or a state beside a row title. className takes a colour of your own.",
+      "registryDependencies": ["@rove/theme", "@rove/cn"],
+      "files": [
+        {
+          "path": "src/chip.tsx",
+          "type": "registry:ui",
+          "target": "@ui/rove/chip.tsx"
+        }
+      ]
+    },
+    {
       "name": "sheet",
       "type": "registry:ui",
       "title": "Sheet",
