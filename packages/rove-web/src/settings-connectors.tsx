@@ -16,6 +16,7 @@ import type { AppModel } from "./model.ts"
 import { toast } from "./ui.ts"
 import { Button } from "./ui/button.tsx"
 import { ConfirmInline } from "./ui/confirm-inline.tsx"
+import { ConnectorHead } from "./ui/connector-head.tsx"
 import {
   PhoneConfirmSheet,
   PhoneConnectorActionRow,
@@ -26,9 +27,6 @@ import {
 } from "./ui/connectors-phone.tsx"
 import { PhoneGroup } from "./ui/phone.tsx"
 import {
-  CARD_HEAD,
-  CARD_HEAD_TITLE,
-  CARD_NAME_LINE,
   MACHINE_DETAIL,
   MACHINE_HEAD,
   MACHINE_LIST,
@@ -37,8 +35,6 @@ import {
   MACHINE_ROW,
   SETTINGS_GROUP_HINT,
   SETTINGS_GROUP_LABEL,
-  SETTINGS_NAME,
-  SETTINGS_NOTE,
   SETTINGS_PANEL,
   SETTINGS_VALUE,
   bentoCardClass,
@@ -335,19 +331,16 @@ export function GithubCard({ model }: { model: AppModel }) {
 
   return (
     <div className={`${bentoCardClass()} ${look}`} aria-busy={stale || undefined}>
-      <div className={CARD_HEAD}>
-        <span className={CARD_HEAD_TITLE}>
-          <GithubMark />
-          <span className="flex min-w-0 flex-col gap-0.5">
-            <span className={CARD_NAME_LINE}>
-              <span className={SETTINGS_NAME}>GitHub</span>
-              <span className={SETTINGS_VALUE} title={local?.message}>
-                {badge ?? <Pending rows={1} row="h-4" className="w-16" />}
-              </span>
-            </span>
-            <span className={SETTINGS_NOTE}>{c("githubDescription")}</span>
+      <ConnectorHead
+        mark={<GithubMark />}
+        name="GitHub"
+        badge={
+          <span className={SETTINGS_VALUE} title={local?.message}>
+            {badge ?? <Pending rows={1} row="h-4" className="w-16" />}
           </span>
-        </span>
+        }
+        note={c("githubDescription")}
+      >
         {!local && <Pending rows={1} row="h-8" className="w-24 flex-none" />}
         {rove ? (
           <Button variant="action" disabled={busy} onClick={() => setConfirming(true)}>
@@ -361,7 +354,7 @@ export function GithubCard({ model }: { model: AppModel }) {
             </Button>
           )
         )}
-      </div>
+      </ConnectorHead>
       {confirming && (
         <ConfirmInline
           body={c("disconnectBody")}

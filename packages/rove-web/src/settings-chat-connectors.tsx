@@ -9,6 +9,7 @@ import { useStore } from "./store.ts"
 import { page, toast } from "./ui.ts"
 import { Button } from "./ui/button.tsx"
 import { ConfirmInline } from "./ui/confirm-inline.tsx"
+import { ConnectorHead } from "./ui/connector-head.tsx"
 import {
   PhoneConfirmSheet,
   PhoneConnectorActionRow,
@@ -24,13 +25,10 @@ import { PhoneFact, PhoneGroup } from "./ui/phone.tsx"
 import { Select } from "./ui/select.tsx"
 import {
   BENTO,
-  CARD_HEAD,
-  CARD_HEAD_TITLE,
   ENG_FACTS,
   SETTINGS_GROUP_HINT,
   SETTINGS_GROUP_LABEL,
   SETTINGS_INPUT,
-  SETTINGS_NAME,
   SETTINGS_NOTE,
   bentoCardClass,
 } from "./ui/settings.ts"
@@ -276,14 +274,7 @@ function ChatCard({ model, row, reload }: { model: AppModel; row: ChatStatus; re
 
   return (
     <div className={bentoCardClass()}>
-      <div className={CARD_HEAD}>
-        <span className={CARD_HEAD_TITLE}>
-          <ChatMark id={row.id} />
-          <span className="flex min-w-0 flex-col gap-0.5">
-            <span className={SETTINGS_NAME}>{c(`${meta.copy}Name`)}</span>
-            <span className={SETTINGS_NOTE}>{c(`${meta.copy}Description`)}</span>
-          </span>
-        </span>
+      <ConnectorHead mark={<ChatMark id={row.id} />} name={c(`${meta.copy}Name`)} note={c(`${meta.copy}Description`)}>
         {row.connected ? (
           <Button variant="action" disabled={busy} onClick={() => setConfirming(true)}>
             {c("disconnect")}
@@ -295,7 +286,7 @@ function ChatCard({ model, row, reload }: { model: AppModel; row: ChatStatus; re
             </Button>
           )
         )}
-      </div>
+      </ConnectorHead>
       {!row.connected && (next ?? !row.connectable) && (
         <p className={`${SETTINGS_NOTE} m-0 pl-10 w-narrow:pl-0`}>
           {c("chatRunInTerminal", { command: next ?? meta.command })}
