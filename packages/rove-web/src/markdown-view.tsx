@@ -36,10 +36,16 @@ export function settleRiseByClock(el: HTMLElement | null): (() => void) | undefi
   }, RISE_MS + 80)
   return () => window.clearTimeout(timer)
 }
-const PIECES = /\s+|[\u2e80-\uffff]|[^\s\u2e80-\uffff]+/g
+const NEVER_ENDS_A_LINE = "（「『【《〈〔“‘"
+const NEVER_STARTS_A_LINE = "、。，．：；？！）」』】》〉〕”’…～,.:;!?)\\]}"
+const PIECES = new RegExp(
+  `\\s+|[${NEVER_ENDS_A_LINE}]*(?:[\\u2e80-\\uffff]|[^\\s\\u2e80-\\uffff]+)[${NEVER_STARTS_A_LINE}]*`,
+  "g",
+)
+export const risePieces = (text: string): string[] => text.match(PIECES) ?? []
 
 function riseText(text: string): ReactNode {
-  return (text.match(PIECES) ?? []).map((piece, i) =>
+  return risePieces(text).map((piece, i) =>
     piece.trim() === "" ? (
       piece
     ) : (

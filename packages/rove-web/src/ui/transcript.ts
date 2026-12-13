@@ -32,8 +32,8 @@ export const CHAT_VIA =
   "mb-1 flex w-fit max-w-full items-center gap-1 rounded-full border-hairline border-line px-2 py-px font-sans text-meta text-muted"
 export const CHAT_VIA_WHO = "truncate text-ink"
 export const CHAT_VIA_ICON = "size-3.5 flex-none"
-export const CHAT_SENT = "mt-1 flex items-center gap-1 font-sans text-meta text-subtle group-data-bot/chat:pl-5.5"
-export const CHAT_SAID = "min-w-0 [[data-tp-part=thinking]+&]:mt-1.5 group-data-bot/chat:pl-5.5"
+export const CHAT_SENT = "mt-1 flex items-center gap-1 font-sans text-meta text-subtle"
+export const CHAT_SAID = "min-w-0 [[data-tp-part=thinking]+&]:mt-1.5"
 export const CHAT_HELLO = `${chatTurnClass({ flash: false, role: "assistant" })} motion-safe:animate-char-in`
 export const MD_RISE = "inline-block motion-safe:animate-char-in"
 export const CHAT_DAY = "m-0 mt-5 mb-1 text-center font-sans text-meta text-subtle first:mt-0"
@@ -41,7 +41,7 @@ export const CHAT_BUBBLE_IN = `${CHAT_BUBBLE} origin-bottom-right motion-safe:an
 export const chatSaidClass = (role: string, fresh: boolean): string =>
   role === "other" ? CHAT_BUBBLE_OTHER : role !== "user" ? CHAT_SAID : fresh ? CHAT_BUBBLE_IN : CHAT_BUBBLE
 export const CHAT_FOOT =
-  "absolute left-0 -bottom-5.5 z-1 flex opacity-0 group-hover/entry:opacity-100 focus-within:opacity-100 group-data-bot/chat:left-5.5 touch:static touch:mt-0.5 touch:-ml-1.5 touch:opacity-100 group-data-bot/chat:touch:ml-4"
+  "absolute left-0 -bottom-5.5 z-1 flex opacity-0 group-hover/entry:opacity-100 focus-within:opacity-100 touch:static touch:mt-0.5 touch:-ml-3 touch:opacity-100"
 
 export const CHAT_ROW = "m-0 flex min-h-7 min-w-0 items-center gap-1.5 font-mono text-meta leading-body text-subtle"
 export const CHAT_ROW_STEP = "mt-0.5 first:mt-0"
