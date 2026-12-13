@@ -46,7 +46,12 @@ export async function runOnMachine(
   alias: string,
   config: MachineConfig,
   command: string,
-  opts: { readonly home?: string; readonly timeoutMs?: number; readonly sshFlags?: readonly string[] } = {},
+  opts: {
+    readonly home?: string
+    readonly timeoutMs?: number
+    readonly sshFlags?: readonly string[]
+    readonly signal?: AbortSignal
+  } = {},
 ): Promise<{ stdout: string; stderr: string; exitCode: number }> {
   try {
     mkdirSync(machineSocketDir(alias, opts.home), { recursive: true, mode: 0o700 })
@@ -63,7 +68,7 @@ export async function runOnMachine(
       clearTimeout(timer)
       resolve({ stdout, stderr, exitCode })
     }
-    const child = spawn(argv[0] ?? "ssh", argv.slice(1), { stdio: ["ignore", "pipe", "pipe"] })
+    const child = spawn(argv[0] ?? "ssh", argv.slice(1), { stdio: ["ignore", "pipe", "pipe"], signal: opts.signal })
     const timer = setTimeout(() => {
       child.kill("SIGKILL")
       stderr += "\ntimed out"
@@ -88,7 +93,7 @@ export function unansweringDaemonPid(stdout: string): number | null {
 export async function discoverMachine(
   alias: string,
   config: MachineConfig,
-  opts: { readonly home?: string } = {},
+  opts: { readonly home?: string; readonly signal?: AbortSignal } = {},
 ): Promise<DiscoverResult | DiscoverFailure> {
   const loginPath =
     config.loginPath ?? (isWindowsMachine(config) ? undefined : await resolveLoginPath(alias, config, opts))
@@ -116,7 +121,7 @@ export function parseLoginPath(stdout: string): string | undefined {
 async function resolveLoginPath(
   alias: string,
   config: MachineConfig,
-  opts: { readonly home?: string },
+  opts: { readonly home?: string; readonly signal?: AbortSignal },
 ): Promise<string | undefined> {
   return parseLoginPath((await runOnMachine(alias, config, LOGIN_PATH_SCRIPT, { ...opts, timeoutMs: 10_000 })).stdout)
 }
@@ -169,7 +174,7 @@ async function probe(
   alias: string,
   config: MachineConfig,
   roveBin: string | undefined,
-  opts: { readonly home?: string },
+  opts: { readonly home?: string; readonly signal?: AbortSignal },
 ): Promise<DiscoverResult | DiscoverFailure> {
   const status = remoteRove({ ...config, roveBin }, ["daemon", "status", "--json"])
   const first = await runOnMachine(alias, config, status, opts)
@@ -239,7 +244,7 @@ function withNoise(found: DiscoverResult | DiscoverFailure, stdout: string): Dis
 export async function sshServerIsWindows(
   alias: string,
   config: MachineConfig,
-  opts: { readonly home?: string } = {},
+  opts: { readonly home?: string; readonly signal?: AbortSignal } = {},
 ): Promise<boolean> {
   const run = await runOnMachine(alias, config, "exit", { ...opts, timeoutMs: 15_000, sshFlags: ["-v"] })
   return WINDOWS_SSHD_BANNER.test(run.stderr)
