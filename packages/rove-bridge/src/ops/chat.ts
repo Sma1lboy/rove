@@ -20,6 +20,7 @@ import {
   botLook,
   createBot,
   getBot,
+  isCompactWindow,
   listBots,
   readBotAvatar,
   readBotFile,
@@ -156,17 +157,19 @@ export const chatOps: OpTable = {
       const tabRow = tabs.find((t) => t.id === tab) ?? canonicalEngineTab(tabs)
       const engine = live?.engine || (tabRow?.kind === "engine" ? tabRow.vendor : undefined) || task?.vendor || null
       const models = live?.models ?? null
-      if (live?.model) return { engine, model: live.model, source: "live", models }
-      if (task?.model) return { engine, model: task.model, source: "configured", models }
+      const window = listBots().find((bot) => bot.taskId === id)?.compactWindow
+      const compactWindow = window ? { compactWindow: window } : {}
+      if (live?.model) return { engine, model: live.model, source: "live", models, ...compactWindow }
+      if (task?.model) return { engine, model: task.model, source: "configured", models, ...compactWindow }
       const worktree = task?.worktreePath
       if (engine && worktree && !api.machineOf?.(id) && !isRemoteWorkspace(worktree)) {
         const pinned = tabRow?.kind === "engine" ? (tabRow.sessionId ?? undefined) : undefined
         const observed = await chatDeps
           .historyModel(engine, worktree, pinned, task ?? undefined, tabRow?.id ?? tab)
           .catch(() => null)
-        if (observed) return { engine, model: observed, source: "history", models }
+        if (observed) return { engine, model: observed, source: "history", models, ...compactWindow }
       }
-      return { engine, model: null, source: "default", models }
+      return { engine, model: null, source: "default", models, ...compactWindow }
     },
   },
 
@@ -211,6 +214,26 @@ export const chatOps: OpTable = {
       if (!bot) return {}
       const { live } = await setBotModel({ request: api.rpc.bind(api) }, bot, model, tab)
       return { model, live }
+    },
+  },
+
+  "bots.setCompactWindow": {
+    kind: "write",
+    destructive: false,
+    wraps:
+      "updateBot + headless compactWindow control: persist the bot's Claude auto-compact window (tokens, or null for Claude's default) and apply it live when the headless session is running",
+    async run(args) {
+      const task = taskId(args)
+      const tab = typeof args.tabId === "string" ? tabId(args) : "tab-1"
+      const window = args.window ?? null
+      if (window !== null && !isCompactWindow(window))
+        throw new BridgeError("BAD_ARGS", "window must be null or a whole number of tokens, at least 100000")
+      const bot = getBot(botOf(args))
+      if (!bot) return {}
+      updateBot(bot.id, { compactWindow: window })
+      const live = readHeadlessLive(headlessLivePath(task, tab)) !== null
+      if (live) sendHeadlessControl(headlessControlPath(task, tab), { op: "compactWindow", window })
+      return { window, live }
     },
   },
 

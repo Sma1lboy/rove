@@ -426,3 +426,32 @@ test("session.model resolves live > configured > session history > engine defaul
     chatDeps.historyModel = origHistory
   }
 })
+
+test("bots.setCompactWindow persists the window, pushes it live, reads back through session.model, and clears", async () => {
+  home = mkdtempSync(join(tmpdir(), "rove-chat-ops-"))
+  process.env.ROVE_HOME_DIR = home
+  createBot({ name: "Cody", engine: "claude" })
+  updateBot("cody", { taskId: "T-BOT" })
+  const { api } = fakeApi({ "task.get": () => ({ task: { id: "T-BOT", vendor: "claude", model: "claude-opus-5-5" } }) })
+  const op = (name: string, args: Record<string, unknown>) => chatOps[name]?.run(args, { api })
+
+  await expect(op("bots.setCompactWindow", { taskId: "T-BOT", window: 5000 })).rejects.toThrow()
+  expect(await op("bots.setCompactWindow", { taskId: "T-BOT", window: 1_000_000 })).toEqual({
+    window: 1_000_000,
+    live: false,
+  })
+  expect(getBot("cody")?.compactWindow).toBe(1_000_000)
+  expect(await op("session.model", { taskId: "T-BOT" })).toMatchObject({ compactWindow: 1_000_000 })
+
+  mkdirSync(join(home, ".rove", "headless-live"), { recursive: true })
+  writeFileSync(headlessLivePath("T-BOT", "tab-1"), JSON.stringify({ pid: process.pid, engine: "claude" }))
+  expect(await op("bots.setCompactWindow", { taskId: "T-BOT", tabId: "tab-1", window: null })).toEqual({
+    window: null,
+    live: true,
+  })
+  expect(JSON.parse(readFileSync(headlessControlPath("T-BOT", "tab-1"), "utf8").trim())).toEqual({
+    op: "compactWindow",
+    window: null,
+  })
+  expect(getBot("cody")?.compactWindow).toBeUndefined()
+})
