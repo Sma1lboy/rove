@@ -4,6 +4,10 @@ export interface ConnectorSent {
   readonly files?: readonly string[]
 }
 
+const ROVE_LINK = /\[([^\]\n]+)\]\(rove:\/\/[a-z]+\/[^\s)]+\)/g
+
+export const plainRoveLinks = (text: string): string => text.replace(ROVE_LINK, "$1")
+
 const LABEL = { weixin: "WeChat", lark: "Lark" } as const
 const LINE = /^Sent to (WeChat|Lark): (\{.*\})$/m
 

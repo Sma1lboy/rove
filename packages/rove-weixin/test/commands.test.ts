@@ -74,6 +74,12 @@ describe("toBubbles", () => {
     expect(toBubbles("a\n\nb")).toEqual(["a\n\nb"])
   })
 
+  it("sends a rove:// link as its title, since WeChat cannot open it, and leaves web links alone", () => {
+    expect(
+      toBubbles("see [fix tests](rove://session/01M9935G6PWNHRHG6EZ9WB3AZW) and [#1](https://github.com/o/r/pull/1)"),
+    ).toEqual(["see fix tests and [#1](https://github.com/o/r/pull/1)"])
+  })
+
   it("splits on line boundaries and cuts past the bubble cap with a count", () => {
     const line = "x".repeat(1000)
     const bubbles = toBubbles(Array.from({ length: 8 }, () => line).join("\n"))
