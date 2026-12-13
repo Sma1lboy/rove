@@ -35,7 +35,6 @@ final class MainWindow: NSObject, NSWindowDelegate, WKNavigationDelegate, WKUIDe
     private(set) var remoteOrigin: String?
     var onLoaded: (() -> Void)?
     private var titleWatch: NSKeyValueObservation?
-    private var lightsGap: CGFloat?
     private var smoked = false
 
     init(bridge: Bridge, configure: (WKWebViewConfiguration) -> Void = { _ in }) {
@@ -63,6 +62,8 @@ final class MainWindow: NSObject, NSWindowDelegate, WKNavigationDelegate, WKUIDe
         window.minSize = NSSize(width: 900, height: 600)
         window.isReleasedWhenClosed = false
         window.tabbingMode = .disallowed
+        window.toolbar = NSToolbar()
+        window.toolbarStyle = .unifiedCompact
         window.center()
         window.setFrameAutosaveName("RoveMain")
         window.contentView = web
@@ -77,7 +78,7 @@ final class MainWindow: NSObject, NSWindowDelegate, WKNavigationDelegate, WKUIDe
         web.load(URLRequest(url: home))
         window.makeKeyAndOrderFront(nil)
         window.makeFirstResponder(web)
-        placeLights()
+        DispatchQueue.main.async { self.placeLights() }
     }
 
     var showsLocalPage: Bool { originOf(web.url) == localOrigin }
@@ -99,7 +100,9 @@ final class MainWindow: NSObject, NSWindowDelegate, WKNavigationDelegate, WKUIDe
     func emit(_ channel: String, _ payload: Any? = nil) {
         web.callAsyncJavaScript("window.__roveDesktopEmit?.(channel, payload)",
                                 arguments: ["channel": channel, "payload": payload ?? NSNull()],
-                                in: nil, in: .page, completionHandler: nil)
+                                in: nil, in: .page) { result in
+            if case .failure(let err) = result { log("emit \(channel) failed: \(err)") }
+        }
     }
 
     func rehome(_ bridge: Bridge) { home = bridge.url }
@@ -119,24 +122,16 @@ final class MainWindow: NSObject, NSWindowDelegate, WKNavigationDelegate, WKUIDe
     }
 
     private func placeLights() {
-        guard !window.styleMask.contains(.fullScreen),
-              let close = window.standardWindowButton(.closeButton),
-              let mini = window.standardWindowButton(.miniaturizeButton),
-              let zoom = window.standardWindowButton(.zoomButton),
-              let container = close.superview?.superview else { return }
-        let margin = NSPoint(x: 14, y: 13)
-        var frame = container.frame
-        frame.size.height = close.frame.height + margin.y * 2
-        frame.origin.y = window.frame.height - frame.height
-        container.frame = frame
-        let gap = lightsGap ?? (mini.frame.minX - close.frame.minX)
-        lightsGap = gap
-        for (i, button) in [close, mini, zoom].enumerated() {
-            button.setFrameOrigin(NSPoint(x: margin.x + CGFloat(i) * gap, y: (frame.height - button.frame.height) / 2))
+        for (i, kind) in [NSWindow.ButtonType.closeButton, .miniaturizeButton, .zoomButton].enumerated() {
+            guard let button = window.standardWindowButton(kind), let bar = button.superview else { continue }
+            let top: CGFloat = 13
+            let y = bar.isFlipped ? top : bar.bounds.height - top - button.frame.height
+            let origin = NSPoint(x: 14 + CGFloat(i) * 20, y: y)
+            if button.frame.origin != origin { button.setFrameOrigin(origin) }
         }
     }
 
-    func windowDidResize(_ notification: Notification) { placeLights() }
+    func windowDidUpdate(_ notification: Notification) { placeLights() }
     func windowDidEnterFullScreen(_ notification: Notification) { markShell() }
     func windowDidExitFullScreen(_ notification: Notification) {
         markShell()

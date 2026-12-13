@@ -5,6 +5,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private(set) var bridge: Bridge?
     private(set) var main: MainWindow?
     let shim = Shim()
+    let menus = Menus()
     private var setup: SetupWindow?
     private var booting = false
     private var quitting = false
@@ -17,7 +18,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             exit(0)
         }
         log("start \(appVersion) (WebKit \(webkitVersion), \(ProcessInfo.processInfo.operatingSystemVersionString))")
-        buildMenu()
+        menus.build()
+        shim.onKeys = { [weak self] in self?.menus.keys = $0 }
         Shim.loadPermission { self.boot() }
     }
 
@@ -39,16 +41,57 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if let main { main.show() } else { boot() }
     }
 
-    func buildMenu() {
-        let bar = NSMenu()
-        let app = NSMenu(title: appName)
-        app.addItem(withTitle: "Quit \(appName)", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
-        bar.addItem(withTitle: appName, action: nil, keyEquivalent: "").submenu = app
-        let edit = NSMenu(title: "Edit")
-        edit.addItem(withTitle: "Copy", action: #selector(NSText.copy(_:)), keyEquivalent: "c")
-        edit.addItem(withTitle: "Paste", action: #selector(NSText.paste(_:)), keyEquivalent: "v")
-        bar.addItem(withTitle: "Edit", action: nil, keyEquivalent: "").submenu = edit
-        NSApp.mainMenu = bar
+    func runCommand(_ id: String) {
+        if let main { main.emit("menu.command", id) } else { showWindow() }
+    }
+
+    func applicationDockMenu(_ sender: NSApplication) -> NSMenu? {
+        let menu = NSMenu()
+        let saved = menus.keys
+        menus.keys = [:]
+        menu.addItem(menus.command("New Session", "task.new.global"))
+        menus.keys = saved
+        return menu
+    }
+
+    func openInBrowser() {
+        guard let bridge, var parts = URLComponents(url: bridge.url, resolvingAgainstBaseURL: false) else { return }
+        parts.fragment = nil
+        if let url = parts.url { openExternal(url) }
+    }
+
+    func checkForUpdate() {
+        ask("Rove Native is a local trial build", """
+            It has no update feed. To update, pull the feat/desktop-native-shell branch and run:
+            bash packages/rove-desktop/scripts/build-native-mac.sh --install
+            """, ["OK"])
+    }
+
+    func exportDiagnostics() {
+        let stamp = ISO8601DateFormatter().string(from: Date()).replacingOccurrences(of: ":", with: "-")
+        let panel = NSSavePanel()
+        panel.nameFieldStringValue = "rove-native-diagnostics-\(stamp).txt"
+        panel.directoryURL = FileManager.default.urls(for: .downloadsDirectory, in: .userDomainMask).first
+        guard panel.runModal() == .OK, let file = panel.url else { return }
+        let page = """
+            JSON.stringify({ crashLog: JSON.parse(localStorage.getItem("rove.crashLog") ?? "[]").join("\\n"),
+              canvases: document.querySelectorAll("canvas").length, dpr: devicePixelRatio,
+              visibility: document.visibilityState, url: location.origin })
+            """
+        let write: (Any?) -> Void = { facts in
+            let log = [Paths.logFile.path + ".1", Paths.logFile.path]
+                .compactMap { try? String(contentsOfFile: $0, encoding: .utf8) }.joined()
+            let text = [
+                "\(appName) \(appVersion) (\(Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") ?? "")) WebKit \(webkitVersion) \(ProcessInfo.processInfo.operatingSystemVersionString) zoom=\(self.main?.web.pageZoom ?? 1)",
+                "bridge: pid \(self.bridge?.pid.map(String.init) ?? "-")",
+                "== page ==\n\(redact(facts as? String ?? ""))",
+                "== desktop.log ==\n\(log)",
+            ].joined(separator: "\n\n")
+            try? text.write(to: file, atomically: true, encoding: .utf8)
+            NSWorkspace.shared.activateFileViewerSelecting([file])
+        }
+        guard let web = main?.web else { return write(nil) }
+        web.evaluateJavaScript(page) { facts, _ in write(facts) }
     }
 
     private func boot() {
