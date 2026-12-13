@@ -6,8 +6,8 @@ function codexFills() {
     if (!hex || !/^#[\da-f]{6}$/i.test(hex)) return
     const rgb = [1, 3, 5].map((i) => Number.parseInt(hex.slice(i, i + 2), 16))
     const light = rgb[0] * 0.2126 + rgb[1] * 0.7152 + rgb[2] * 0.0722 > 127.5
-    const blend = (amount: number) => rgb.map((c) => Math.round(c + ((light ? 0 : 255) - c) * amount)).join(";")
-    fills.set(blend(light ? 0.02 : 0.06), "233")
+    const blend = (amount: number) => rgb.map((c) => Math.floor(c + ((light ? 0 : 255) - c) * amount)).join(";")
+    fills.set(blend(light ? 0.02 : 0.16), "233")
     fills.set(blend(light ? 0.04 : 0.12), "234")
   }
   add("#141413")

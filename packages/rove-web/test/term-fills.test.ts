@@ -29,5 +29,6 @@ test("reset discards incomplete styles and leaves other colours and shell bytes 
   expect(paint(raw, true)).toEqual(raw)
   const shell = bytes("\x1b[48;2;245;244;240m")
   expect(terminalFills(undefined)(shell)).toBe(shell)
+  expect(text(paint(bytes("\x1b[48;2;57;57;56m")))).toBe("\x1b[48;5;233m")
   expect(text(paint(bytes("\x1b[48;2;48;48;47m")))).toBe("\x1b[48;5;234m")
 })
