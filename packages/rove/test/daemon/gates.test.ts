@@ -6,11 +6,9 @@ import { deferredGate } from "@sma1lboy/rove-core/engine/headless/live.ts"
 import { AttentionInboxStore } from "@sma1lboy/rove-daemon/daemon/attention-inbox"
 import { dispatchAutomation } from "@sma1lboy/rove-daemon/daemon/automation-dispatch"
 import { AutomationsStore } from "@sma1lboy/rove-daemon/daemon/automations-store"
-import type { AttentionInboxItem, DaemonTask, Gate } from "@sma1lboy/rove-daemon/daemon/contracts"
-import { DeliveriesStore } from "@sma1lboy/rove-daemon/daemon/deliveries-store"
+import type { AttentionInboxItem, Gate } from "@sma1lboy/rove-daemon/daemon/contracts"
 import { DaemonEventBus } from "@sma1lboy/rove-daemon/daemon/event-bus"
 import { GatesStore } from "@sma1lboy/rove-daemon/daemon/gates-store"
-import type { DaemonRequestName } from "@sma1lboy/rove-daemon/daemon/protocol"
 import {
   type DaemonHandlerContext,
   createDaemonHandlerRegistry,
@@ -18,84 +16,14 @@ import {
 } from "@sma1lboy/rove-daemon/daemon/server"
 import { afterEach, describe, expect, it, vi } from "vitest"
 import { NOW, REPO, automation, fakeDeps } from "./automation-runner-fixtures.ts"
-import { fakeCtx } from "./handler-test-context.ts"
-
-type Delivery = { tabId?: string; text: string }
-
-interface GateRpc {
-  gate: Gate
-  gates: Gate[]
-  items: AttentionInboxItem[]
-  delivered: boolean
-  text: string | null
-  gateIds: string[]
-}
-type Call = (name: DaemonRequestName, payload?: Record<string, unknown>) => Promise<GateRpc>
-
-const TASK = {
-  id: "t1",
-  title: "Worker",
-  repo: "/repo",
-  worktreePath: "/repo",
-  kind: "task",
-  status: "in_progress",
-  branch: "feat/x",
-  createdAt: new Date(NOW).toISOString(),
-  updatedAt: new Date(NOW).toISOString(),
-} satisfies DaemonTask
+import { type Call, TASK, gatesHarness } from "./gates-fixtures.ts"
 
 describe("decision gates", () => {
   const dirs: string[] = []
   afterEach(async () => {
     for (const dir of dirs.splice(0)) await rm(dir, { recursive: true, force: true })
   })
-
-  async function setup(opts: { engine?: "live" | "none"; requireReport?: boolean } = {}) {
-    const dir = mkdtempSync(join(tmpdir(), "rove-gates-"))
-    dirs.push(dir)
-    const bus = new DaemonEventBus()
-    const published: Array<{ channel: string; payload: unknown }> = []
-    bus.onPublish((e) => published.push({ channel: e.channel, payload: e.payload }))
-    const inbox = new AttentionInboxStore(join(dir, "attention-inbox.json"), bus, () => 100)
-    await inbox.init()
-    const gates = new GatesStore(join(dir, "gates.json"), () => new Date("2026-10-12T00:00:00.000Z"))
-    inbox.setProjection(() => gates.inboxItems())
-    gates.setOnChange(() => {
-      bus.publish("gates", { gates: gates.active() })
-      inbox.publish()
-    })
-    await gates.init()
-    const deliveries = new DeliveriesStore(join(dir, "deliveries.json"))
-    await deliveries.init()
-
-    const delivered: Delivery[] = []
-    const engine = opts.engine ?? "live"
-    const deliver = async (target: { tabId?: string }, text: string) => {
-      if (engine === "none") return { outcome: "no-session" as const }
-      delivered.push({ ...(target.tabId ? { tabId: target.tabId } : {}), text })
-      return { outcome: "delivered" as const, tabId: target.tabId ?? "tab-1" }
-    }
-    const task = opts.requireReport ? { ...TASK, requireReport: true } : TASK
-    const base = fakeCtx({
-      getTask: (id: string) => (id === TASK.id ? task : undefined),
-      setWorkerReport: async () => {},
-    })
-    const ctx: DaemonHandlerContext = {
-      ...base.ctx,
-      inbox,
-      gates,
-      deliveries,
-      runtime: {
-        ...base.ctx.runtime,
-        deliverPromptToLiveEngineTabDetailed: deliver,
-        deliverPromptToLiveEngineDetailed: (_task: unknown, text: string) => deliver({}, text),
-      } as unknown as DaemonHandlerContext["runtime"],
-    }
-    const call: Call = (name, payload = {}) =>
-      dispatchDaemonRequest(createDaemonHandlerRegistry(), name, payload, ctx) as Promise<GateRpc>
-    const rows = async () => (await call("attention.list")).items
-    return { dir, bus, published, inbox, gates, deliveries, ctx, call, rows, delivered }
-  }
+  const setup = gatesHarness(dirs)
 
   describe("with delivery reports", () => {
     it("raising a gate reports the tab's armed delivery as blocked, so it is not report_missing", async () => {

@@ -109,6 +109,7 @@ export async function runHeadlessSubcommand(argv: readonly string[]): Promise<vo
   let state: Omit<HeadlessLive, "pid"> = {
     engine,
     followUps: true,
+    defersCards: true,
     ...idleTurn,
     mode: null,
     modes,

@@ -188,7 +188,11 @@ export function createCodexNotifier(
   }
 }
 
-async function askQuestions(host: HeadlessHost, id: string, questions: readonly Question[]): Promise<Json> {
+export async function askQuestions(
+  host: Pick<HeadlessHost, "ask" | "keep">,
+  id: string,
+  questions: readonly Question[],
+): Promise<Json> {
   const keys = await askSteps(
     host,
     id,
@@ -207,9 +211,11 @@ async function askQuestions(host: HeadlessHost, id: string, questions: readonly 
     (key) => key === ASK_REPLIED,
   )
   const answers: Record<string, { answers: string[] }> = {}
+  const deferred = keys.includes(ASK_REPLIED)
   for (const [i, q] of questions.entries()) {
     const picked = q.options?.[Number(keys[i])]
-    answers[q.id] = { answers: picked ? [picked.label] : keys[i] === ASK_REPLIED ? [ASK_DEFERRED] : [] }
+    const kept = keys[i] === ASK_REPLIED || (deferred && keys[i] === undefined)
+    answers[q.id] = { answers: picked ? [picked.label] : kept ? [ASK_DEFERRED] : [] }
   }
   return { answers }
 }
