@@ -108,7 +108,11 @@ function resolve(value: Json, now: number): Json {
   const minutes = value.$ago_min ?? value.$in_min
   if (typeof minutes === "number") {
     const at = now + (value.$ago_min === undefined ? 1 : -1) * minutes * 60_000
-    return value.$as === "ms" ? at : new Date(at).toISOString()
+    if (value.$as === "ms") return at
+    const day = new Date(at)
+    const pad = (n: number): string => String(n).padStart(2, "0")
+    if (value.$as === "day") return `${day.getFullYear()}-${pad(day.getMonth() + 1)}-${pad(day.getDate())}`
+    return day.toISOString()
   }
   if (typeof value.$b64 === "string") return base64(value.$b64)
   return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, resolve(v, now)]))

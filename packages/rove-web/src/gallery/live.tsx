@@ -1,4 +1,6 @@
 import { type ReactNode, useState } from "react"
+import { ArchivedPane } from "../archived-pane.tsx"
+import { AutoFixLine } from "../auto-fix-line.tsx"
 import { BackgroundSection } from "../background-section.tsx"
 import { BotPanel } from "../bot-panel.tsx"
 import { BotsView } from "../bots-view.tsx"
@@ -10,6 +12,12 @@ import { FilesView } from "../files-view.tsx"
 import { IssuesView } from "../issues-view.tsx"
 import { KanbanView } from "../kanban-view.tsx"
 import { AppModel } from "../model.ts"
+import { ModsManager } from "../mods-manager.tsx"
+import { ModsView } from "../mods-view.tsx"
+import { NewSessionView } from "../new-session-page.tsx"
+import { PrChip } from "../pr-chip.tsx"
+import { PrStrip } from "../pr-strip.tsx"
+import { RailView } from "../rail-view.tsx"
 import { ReviewQueueView } from "../review-queue-view.tsx"
 import { RoutinesView } from "../routines-view.tsx"
 import { SessionsView } from "../sessions-view.tsx"
@@ -32,8 +40,11 @@ import { PhoneConnector } from "../settings-phone-connector.tsx"
 import { RoutingSection } from "../settings-routing.tsx"
 import { useStore } from "../store.ts"
 import { Select } from "../ui/select.tsx"
+import { UpdateView } from "../update-view.tsx"
 import { UsageView } from "../usage-page.tsx"
+import { UsageChips } from "../usage-view.tsx"
 import { VoiceSection } from "../voice/settings-voice.tsx"
+import { WelcomePane } from "../welcome-view.tsx"
 import { WorktreesView } from "../worktrees-view.tsx"
 import { Tile } from "./tile.tsx"
 
@@ -90,6 +101,37 @@ const PANELS: Record<string, () => ReactNode> = {
   Context: () => <On id="B-ALFRED" show={(task) => <ContextView model={model} task={task} active />} />,
 }
 
+function Tasks({ show }: { show: (tasks: never) => ReactNode }) {
+  const payload = useStore(model.tasks)
+  return payload ? show(payload.tasks as never) : null
+}
+
+const SHELL: Record<string, () => ReactNode> = {
+  Sidebar: () => (
+    <div className="flex h-full w-80 min-w-0 flex-col">
+      <RailView model={model} narrow={false} />
+    </div>
+  ),
+  "Sidebar, phone": () => (
+    <div className="flex h-full w-90 min-w-0 flex-col">
+      <RailView model={model} narrow />
+    </div>
+  ),
+  "New session": () => <NewSessionView model={model} seed={{ repo: "/work/payments-api" }} />,
+  Welcome: () => <WelcomePane model={model} />,
+  Mods: () => <ModsView model={model} />,
+  "Mods manager": () => <ModsManager model={model} />,
+  Update: () => <UpdateView client={client} />,
+}
+
+const STRIPS: Record<string, () => ReactNode> = {
+  "PR strip": () => <On id="T-LAND" show={(task) => <PrStrip model={model} task={task} />} />,
+  "PR chip": () => <Tasks show={(tasks) => <PrChip tasks={tasks} />} />,
+  "Auto-fix line": () => <On id="T-LAND" show={(task) => <AutoFixLine model={model} task={task} />} />,
+  "Archived pane": () => <On id="T-IDLE" show={(task) => <ArchivedPane model={model} task={task} />} />,
+  "Usage chips": () => <UsageChips model={model} />,
+}
+
 function Pick(props: {
   name: string
   from: string
@@ -128,6 +170,8 @@ export function LiveTiles() {
       <Pick name="Connectors" from="settings-*-connector.tsx, demo data" label="Connector" of={CONNECTORS} />
       <Pick name="Pages" from="*-view.tsx, demo data" label="Page" of={PAGES} page />
       <Pick name="Side panels" from="demo data" label="Panel" of={PANELS} page />
+      <Pick name="Sidebar, new session, mods" from="demo data" label="Piece" of={SHELL} page />
+      <Pick name="Session strips and chips" from="demo data" label="Strip" of={STRIPS} />
     </>
   )
 }

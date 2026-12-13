@@ -1463,7 +1463,8 @@
           "title": "Fix layout shift on the pricing page",
           "status": "doing",
           "created": {
-            "$ago_min": 1440
+            "$ago_min": 1440,
+            "$as": "day"
           },
           "body": "CLS is 0.31 on mobile.",
           "taskId": "T-IDLE"
@@ -1473,7 +1474,8 @@
           "title": "Add a changelog page",
           "status": "open",
           "created": {
-            "$ago_min": 11520
+            "$ago_min": 11520,
+            "$as": "day"
           },
           "body": ""
         }
@@ -1490,7 +1492,8 @@
           "title": "Rate limit the refund endpoint",
           "status": "open",
           "created": {
-            "$ago_min": 0
+            "$ago_min": 0,
+            "$as": "day"
           },
           "body": "Token bucket per api key.\nCap at 10 rpm."
         },
@@ -1499,7 +1502,8 @@
           "title": "Webhook signature checks",
           "status": "doing",
           "created": {
-            "$ago_min": 1440
+            "$ago_min": 1440,
+            "$as": "day"
           },
           "body": "HMAC-SHA256 with timingSafeEqual.",
           "taskId": "T-WAIT"
@@ -1509,7 +1513,8 @@
           "title": "Invoice pagination",
           "status": "open",
           "created": {
-            "$ago_min": 2880
+            "$ago_min": 2880,
+            "$as": "day"
           },
           "body": "Cursor based.",
           "taskId": "T-WORK"
@@ -1519,7 +1524,8 @@
           "title": "Retry charges on 5xx",
           "status": "doing",
           "created": {
-            "$ago_min": 2880
+            "$ago_min": 2880,
+            "$as": "day"
           },
           "body": "",
           "taskId": "T-LAND"
@@ -1529,7 +1535,8 @@
           "title": "Move to the new ledger",
           "status": "hold",
           "created": {
-            "$ago_min": 5760
+            "$ago_min": 5760,
+            "$as": "day"
           },
           "body": "Blocked on infra."
         },
@@ -1538,7 +1545,8 @@
           "title": "Drop the legacy sandbox flag",
           "status": "done",
           "created": {
-            "$ago_min": 7200
+            "$ago_min": 7200,
+            "$as": "day"
           },
           "body": ""
         },
@@ -1547,7 +1555,8 @@
           "title": "Audit log export",
           "status": "open",
           "created": {
-            "$ago_min": 8640
+            "$ago_min": 8640,
+            "$as": "day"
           },
           "body": "CSV for finance."
         }
