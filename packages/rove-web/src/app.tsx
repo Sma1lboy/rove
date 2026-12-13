@@ -19,7 +19,7 @@ import {
   surfaceFor,
   useNarrow,
 } from "./layout.ts"
-import { InboxDialog, SettingsDialog, openSettings } from "./lazy-views.tsx"
+import { InboxDialog, SettingsDialog, openSettings, preloadViews } from "./lazy-views.tsx"
 import { maybeAskLegacyAdopt } from "./legacy-adopt-prompt.tsx"
 import { LoginScreen } from "./login-view.tsx"
 import { passwordLoginOn } from "./login.ts"
@@ -115,6 +115,7 @@ function Shell({ model }: { model: AppModel }) {
   useEffect(() => {
     if (!hello) return
     preloadTerminal()
+    preloadViews()
     void maybeAskLegacyAdopt(model).then(() => maybeNudgeConnectors(model))
   }, [hello, model])
   useModChords(model)
