@@ -10,6 +10,7 @@ import {
   writeFileSync,
 } from "node:fs"
 import { build } from "vite"
+import { relayClientUrl } from "./relay-client-urls.ts"
 
 const staged = process.argv[2]
 const out = staged ?? "dist"
@@ -17,6 +18,7 @@ const out = staged ?? "dist"
 await build({
   base: "/relay-client/",
   logLevel: "warn",
+  experimental: { renderBuiltUrl: relayClientUrl },
   build: { outDir: `${out}/relay-client`, emptyOutDir: true, rolldownOptions: { output: { codeSplitting: false } } },
 })
 
