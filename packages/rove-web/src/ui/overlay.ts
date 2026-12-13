@@ -16,23 +16,6 @@ export const DIALOG_CLOSE =
 export const DIALOG_BODY =
   "dialog-body -m-0.5 flex min-h-0 flex-col gap-3 overflow-y-auto p-0.5 [&_p]:m-0 [&>.actions]:sticky [&>.actions]:-bottom-0.5 [&>.actions]:-mt-3 [&>.actions]:bg-popover [&>.actions]:pt-3 [&>.actions]:pb-0.5 [.dialog-body+div>&]:mt-3.5"
 
-export const menuClass = (sub = false): string =>
-  `menu fixed z-30 flex max-h-[calc(100vh-16px)] ${sub ? "min-w-40" : "min-w-50"} origin-top-left flex-col overflow-y-auto rounded-md border-hairline border-border bg-popover p-1 shadow-popover motion-safe:animate-menu-in [&.is-leaving]:pointer-events-none [&.is-leaving]:animate-sink-out`
-
-export const menuItemClass = (s: { selected?: boolean; open?: boolean; danger?: boolean }): string =>
-  `flex items-baseline justify-between gap-6 rounded-[calc(var(--radius)-4px)] px-2.5 py-1.25 text-left text-body leading-[inherit] focus-visible:outline-none touch:py-2.5 ${
-    s.danger && s.selected ? "bg-destructive text-background" : s.selected || s.open ? "bg-accent" : ""
-  } ${s.danger && !s.selected ? "text-destructive" : ""} ${s.selected ? "forced-colors:outline-2 forced-colors:-outline-offset-2 forced-colors:outline-[Highlight] forced-colors:outline-solid" : ""}`
-
-const MENU_META = "font-mono text-meta normal-nums"
-export const menuKeyClass = (s: { selected?: boolean; danger?: boolean }): string =>
-  `${MENU_META} ${s.danger && s.selected ? "text-inherit" : s.selected ? "text-muted-foreground" : "text-subtle-foreground"} touch:hidden!`
-export const menuChevronClass = (lit: boolean): string =>
-  `${MENU_META} ${lit ? "text-foreground" : "text-subtle-foreground"}`
-export const MENU_CHECK = `${MENU_META} text-primary`
-
-export const MENU_SEP = "-mx-1 my-1 h-px flex-none border-none bg-border"
-
 export const INBOX_HINTS = "text-subtle-foreground"
 export const INBOX_HINTS_ROW = "flex items-baseline justify-between gap-3 px-2"
 export const INBOX_KICKER = "mt-1 px-2"

@@ -1,4 +1,5 @@
 import { isUngrouped } from "@sma1lboy/rove-core/types/task-scratch.ts"
+import type { MenuState, MenuItem as UiMenuItem } from "@sma1lboy/rove-ui/menu-items.ts"
 import type { ReactNode } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
 import { type SkyScene, nextSky } from "./celestial/visits.ts"
@@ -6,16 +7,13 @@ import type { DiffScope } from "./panel-model.ts"
 import { SECTION_GROUPS, type SettingsSection } from "./settings-sections.ts"
 import { createStore } from "./store.ts"
 
-export interface MenuItem {
-  readonly label: string
-  readonly danger?: boolean
-  readonly key?: string
+export type { MenuKeyHit, MenuState } from "@sma1lboy/rove-ui/menu-items.ts"
+export { menuKeyHit } from "@sma1lboy/rove-ui/menu-items.ts"
+
+export interface MenuItem extends UiMenuItem {
   readonly binding?: string
-  readonly section?: string
   readonly children?: readonly MenuItem[]
-  readonly checked?: boolean
   readonly rare?: boolean
-  readonly run?: () => void
 }
 
 export function tuckRare(items: readonly MenuItem[], label: string): MenuItem[] {
@@ -38,31 +36,6 @@ export function findBinding(items: readonly MenuItem[], binding: string): MenuIt
     if (inner) return inner
   }
   return undefined
-}
-
-export type MenuKeyHit = { readonly run: MenuItem } | { readonly index: number }
-
-export function menuKeyHit(items: readonly MenuItem[], typed: string, from: number): MenuKeyHit | null {
-  const shortcut = typed.length === 1 ? items.find((item) => item.key === typed && item.run) : undefined
-  if (shortcut) return { run: shortcut }
-  const want = typed.toLowerCase()
-  const start = typed.length === 1 ? from + 1 : Math.max(from, 0)
-  for (let step = 0; step < items.length; step++) {
-    const index = (start + step) % items.length
-    if (items[index]?.label.toLowerCase().startsWith(want)) return { index }
-  }
-  return null
-}
-
-export interface MenuState {
-  readonly x: number
-  readonly y: number
-  readonly items: readonly MenuItem[]
-  readonly target?: Element
-  readonly fromKeyboard?: boolean
-  readonly minWidth?: number
-  readonly right?: number
-  readonly start?: number
 }
 
 export type ToastTone = "info" | "success" | "warning" | "error" | "question"
