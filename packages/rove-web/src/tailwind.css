@@ -10,6 +10,7 @@
 @layer base, theme, components;
 @import "tailwindcss/theme.css" layer(theme);
 @import "tailwindcss/utilities.css";
+@source "../../rove-ui/src";
 
 /* Nerd Font icons (engine status lines, prompt themes, rail marks) without a font installed on the viewer's machine. */
 @font-face {

@@ -1,0 +1,57 @@
+#!/usr/bin/env bash
+# Builds the registry, serves it on localhost and installs every item into a new Vite + React + Tailwind v4
+# project with the shadcn CLI, then type-checks and builds that project. Needs the network; not part of pre-pr.
+set -euo pipefail
+here="$(cd "$(dirname "$0")/.." && pwd)"
+work="${1:-$(mktemp -d)}"
+port=5392
+cd "$here" && bunx shadcn@latest build --output "$work/public/r"
+python3 -m http.server "$port" --directory "$work/public" >/dev/null 2>&1 &
+server=$!
+trap 'kill "$server"' EXIT
+cd "$work" && bun create vite app --template react-ts >/dev/null
+cd app && bun add -d tailwindcss @tailwindcss/vite >/dev/null
+printf '@import "tailwindcss";\n' > src/index.css
+cat > vite.config.ts <<'VITE'
+import tailwindcss from "@tailwindcss/vite"
+import react from "@vitejs/plugin-react"
+import { defineConfig } from "vite"
+
+export default defineConfig({
+  plugins: [react(), tailwindcss()],
+  resolve: { alias: { "@": new URL("./src", import.meta.url).pathname } },
+})
+VITE
+for f in tsconfig.json tsconfig.app.json; do
+  bun -e 'const f=process.argv[1],fs=require("fs");const j=JSON.parse(fs.readFileSync(f,"utf8").replace(/\/\*.*?\*\//g,""));(j.compilerOptions??={}).paths={"@/*":["./src/*"]};fs.writeFileSync(f,JSON.stringify(j,null,2))' "$f"
+done
+cat > components.json <<JSON
+{
+  "\$schema": "https://ui.shadcn.com/schema.json",
+  "style": "new-york",
+  "rsc": false,
+  "tsx": true,
+  "tailwind": { "config": "", "css": "src/index.css", "baseColor": "neutral", "cssVariables": true },
+  "aliases": { "components": "@/components", "utils": "@/lib/utils", "ui": "@/components/ui", "lib": "@/lib", "hooks": "@/hooks" },
+  "registries": { "@rove": "http://localhost:$port/r/{name}.json" }
+}
+JSON
+bunx shadcn@latest add @rove/button -y
+cat > src/App.tsx <<'APP'
+import { Button } from "@/components/ui/rove/button"
+
+export default function App() {
+  return (
+    <main className="flex min-h-screen items-center gap-2 bg-paper p-6">
+      <Button size="sm">Small</Button>
+      <Button>Neutral</Button>
+      <Button tone="primary">Primary</Button>
+      <Button tone="danger">Danger</Button>
+      <Button tone="dangerQuiet" size="lg">Danger quiet</Button>
+    </main>
+  )
+}
+APP
+bunx tsc -b
+bunx vite build --logLevel error
+echo "installed and built in $work/app"
