@@ -1,10 +1,8 @@
-import { IconSearch } from "@tabler/icons-react"
-import { type KeyboardEvent, type RefObject, useEffect, useRef } from "react"
+import { useEffect, useRef } from "react"
 import { ts } from "./settings-copy.ts"
 import type { WebSettingHit } from "./settings-search.ts"
 import { Button } from "./ui/button.tsx"
 import { Chevron } from "./ui/chevron.tsx"
-import { Mark } from "./ui/glyph.tsx"
 import { PhoneGroup } from "./ui/phone.tsx"
 import {
   SETTINGS_BODY,
@@ -19,60 +17,11 @@ import {
   SETTINGS_RESULT_HEAD,
   SETTINGS_RESULT_PATH,
   SETTINGS_SCROLL,
-  SETTINGS_SEARCH_CLEAR,
-  SETTINGS_SEARCH_ICON,
-  SETTINGS_SEARCH_INPUT,
-  SETTINGS_SEARCH_WRAP,
   SETTINGS_STATUS,
   SETTINGS_TEXT_STACK,
   SETTINGS_TITLE,
   settingsResultClass,
 } from "./ui/settings.ts"
-
-function SearchGlyph() {
-  return <IconSearch className={SETTINGS_SEARCH_ICON} aria-hidden="true" />
-}
-
-export function SettingsSearchField(props: {
-  inputRef: RefObject<HTMLInputElement | null>
-  query: string
-  onChange: (next: string) => void
-  onKeyDown?: (e: KeyboardEvent<HTMLInputElement>) => void
-}) {
-  return (
-    <div className={SETTINGS_SEARCH_WRAP}>
-      <SearchGlyph />
-      <input
-        ref={props.inputRef}
-        type="text"
-        role="searchbox"
-        className={SETTINGS_SEARCH_INPUT}
-        value={props.query}
-        placeholder={ts("search.placeholder")}
-        aria-label={ts("search.placeholder")}
-        spellCheck={false}
-        autoComplete="off"
-        data-settings-search
-        onChange={(e) => props.onChange(e.target.value)}
-        onKeyDown={props.onKeyDown}
-      />
-      {props.query !== "" && (
-        <Button
-          variant="row"
-          className={SETTINGS_SEARCH_CLEAR}
-          aria-label={ts("search.clear")}
-          title={ts("search.clear")}
-          onClick={() => {
-            props.onChange("")
-            props.inputRef.current?.focus()
-          }}
-        >
-          <Mark is="close" />
-        </Button>
-      )}
-    </div>
-  )
-}
 
 function resultPath(hit: WebSettingHit): string {
   return hit.groupLabel && hit.groupLabel !== hit.sectionLabel

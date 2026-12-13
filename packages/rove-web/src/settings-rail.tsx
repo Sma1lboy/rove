@@ -1,17 +1,17 @@
-import { IconChevronLeft, IconSearch } from "@tabler/icons-react"
+import { IconChevronLeft } from "@tabler/icons-react"
 import { type KeyboardEvent as ReactKeyboardEvent, Suspense, useEffect, useRef } from "react"
 import { t, useLocale } from "./i18n/index.ts"
 import { SettingsPaneBody, SettingsSearchPane } from "./lazy-views.tsx"
 import type { AppModel } from "./model.ts"
-import { ts, tt } from "./settings-copy.ts"
+import { tt } from "./settings-copy.ts"
 import { SectionIcon } from "./settings-icons.tsx"
 import { sectionLabel } from "./settings-label.ts"
 import { clearSettingsSearch, runSettingsSearchKey, setSettingsQuery, settingsSearch } from "./settings-rail-state.ts"
+import { SettingsSearchField } from "./settings-search-field.tsx"
 import { type SettingsSection, visibleSectionGroups } from "./settings-sections.ts"
 import { useStore } from "./store.ts"
 import { type PageId, dialog, menu, page, settingsAt } from "./ui.ts"
 import { Button } from "./ui/button.tsx"
-import { Mark } from "./ui/glyph.tsx"
 import {
   SETTINGS_BODY,
   SETTINGS_CARD,
@@ -26,10 +26,6 @@ import {
   SETTINGS_RAIL_HEAD,
   SETTINGS_RAIL_NAV,
   SETTINGS_SCROLL,
-  SETTINGS_SEARCH_CLEAR,
-  SETTINGS_SEARCH_ICON,
-  SETTINGS_SEARCH_INPUT,
-  SETTINGS_SEARCH_WRAP,
   SETTINGS_TITLE,
   settingsNavItemClass,
 } from "./ui/settings.ts"
@@ -114,37 +110,12 @@ export function SettingsRail({ section, onClose }: { section: SettingsSection; o
         </Button>
       </div>
       <div className={SETTINGS_RAIL_NAV}>
-        <div className={SETTINGS_SEARCH_WRAP}>
-          <IconSearch className={SETTINGS_SEARCH_ICON} aria-hidden="true" />
-          <input
-            ref={searchRef}
-            type="text"
-            role="searchbox"
-            className={SETTINGS_SEARCH_INPUT}
-            value={query}
-            placeholder={ts("search.placeholder")}
-            aria-label={ts("search.placeholder")}
-            spellCheck={false}
-            autoComplete="off"
-            data-settings-search
-            onChange={(e) => setSettingsQuery(e.target.value)}
-            onKeyDown={onSearchKeyDown}
-          />
-          {query !== "" && (
-            <Button
-              variant="row"
-              className={SETTINGS_SEARCH_CLEAR}
-              aria-label={ts("search.clear")}
-              title={ts("search.clear")}
-              onClick={() => {
-                clearSettingsSearch()
-                searchRef.current?.focus()
-              }}
-            >
-              <Mark is="close" />
-            </Button>
-          )}
-        </div>
+        <SettingsSearchField
+          inputRef={searchRef}
+          query={query}
+          onChange={setSettingsQuery}
+          onKeyDown={onSearchKeyDown}
+        />
         {visibleSectionGroups().map((group) => (
           <div key={group.id} className={SETTINGS_NAV_GROUP}>
             <p className={SETTINGS_NAV_LABEL}>{t(`settings.groups.${group.id}`)}</p>
