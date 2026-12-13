@@ -1,0 +1,32 @@
+{
+  "$schema": "https://json.schemastore.org/package.json",
+  "name": "@sma1lboy/rove-ui-docs",
+  "version": "0.0.0",
+  "description": "Rove UI's site (ui.rove.run): Fumadocs on Next.js as a static export, with the shadcn registry under /r.",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "gen": "bun scripts/gen.ts",
+    "dev": "bun run gen && next dev",
+    "build": "bun run gen && next build"
+  },
+  "dependencies": {
+    "@sma1lboy/rove-ui": "workspace:*",
+    "fumadocs-core": "^16.15.10",
+    "fumadocs-mdx": "^15.4.6",
+    "fumadocs-ui": "^16.15.10",
+    "next": "^16.3.8",
+    "react": "^19.2.8",
+    "react-dom": "^19.2.8"
+  },
+  "devDependencies": {
+    "@tailwindcss/postcss": "^4.3.3",
+    "@types/mdx": "^2.0.14",
+    "@types/node": "25.6.2",
+    "@types/react": "^19.2.17",
+    "@types/react-dom": "^19.2.3",
+    "postcss": "^8.5.28",
+    "tailwindcss": "^4.3.3",
+    "typescript": "5.8.2"
+  }
+}

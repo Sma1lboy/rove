@@ -1,0 +1,24 @@
+---
+title: Theming
+description: The colour names Rove UI reads, and the two registry items that give them values.
+---
+
+Components use shadcn's colour names (`bg-background`, `text-foreground`, `border-border`, `bg-primary`), so a project that already has a shadcn theme keeps its look.
+
+## The theme item
+
+Every component depends on `@rove/theme`, and the CLI installs it with the first component. It adds seven colour names shadcn does not have: `subtle-foreground`, `border-strong`, `primary-soft`, `selected`, `success`, `warning` and `info`. Each gets a default worked out from your own shadcn colours, and the item never sets a name shadcn owns.
+
+It also adds a 4px radius, four text sizes (12, 13, 14 and 16px), the hairline border, the `touch`, `narrow` and `short` variants, and the keyframes the components animate with.
+
+## Rove's colours
+
+`@rove/theme-rove` is Rove's own look as a shadcn theme: warm paper and dark ink in light mode, and its dark counterpart under `.dark`. This site wears it. Install it when your project has no theme of its own:
+
+```bash
+npx shadcn@latest add @rove/theme-rove
+```
+
+## Dark mode
+
+Dark values live under the `.dark` class, the same as shadcn. Put `class="dark"` on `<html>` to switch.
