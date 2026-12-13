@@ -6,6 +6,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private(set) var main: MainWindow?
     let shim = Shim()
     let menus = Menus()
+    private var snapshot: Snapshot?
     private var setup: SetupWindow?
     private var booting = false
     private var quitting = false
@@ -19,6 +20,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         log("start \(appVersion) (WebKit \(webkitVersion), \(ProcessInfo.processInfo.operatingSystemVersionString))")
         menus.build()
+        snapshot = Snapshot(shim: shim)
         shim.onKeys = { [weak self] in self?.menus.keys = $0 }
         Shim.loadPermission { self.boot() }
     }
@@ -34,6 +36,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationWillTerminate(_ notification: Notification) {
         quitting = true
+        snapshot?.stop()
         bridge?.stop()
     }
 

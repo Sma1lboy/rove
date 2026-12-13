@@ -220,6 +220,7 @@ final class MainWindow: NSObject, NSWindowDelegate, WKNavigationDelegate, WKUIDe
     private func smokeTest() {
         guard !smoked, let target = ProcessInfo.processInfo.environment["ROVE_DESKTOP_SMOKE"] else { return }
         smoked = true
+        show()
         let task = Int(ProcessInfo.processInfo.environment["ROVE_DESKTOP_SMOKE_TASK"] ?? "") ?? 0
         let facts = """
             JSON.stringify({ title: document.title, shell: document.documentElement.dataset.shell,
