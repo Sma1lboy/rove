@@ -6,6 +6,8 @@ Your first ADE UI components. The component source Rove's web client uses, kept 
 npx shadcn@latest add @rove/button
 ```
 
+The registry and the docs are at https://ui.rove.run ; a project adds `"@rove": "https://ui.rove.run/r/{name}.json"` to `registries` in its `components.json`. Releases are named by month (`2026.12`) and cut with one button, see `docs/RELEASING.md`.
+
 Rove imports these files directly (`@sma1lboy/rove-ui/button.tsx`), so there is one copy. `registry.json` lists what gets published; `bun run registry` turns it into the JSON files a registry serves.
 
 Today `Button`, `AgentStatus`, `Menu`, `MenuSheet`, `Segmented`, `Tabs`, `Switch`, `Keycap`, `Dots`, `ErrorLine`, `Fold`, `Swap`, `Arrive`, `ConfirmInline`, `TextField`, `NumberField`, `ToolbarSearch`, `Pending`, `Stale`, `Popover`, `OptionList`, `SearchList`, `Chip`, `Toaster`, the tooltip (`installTooltips`), `DialogShell`, `TextDialog`, `ConfirmDialog`, `ChoiceDialog`, `Sheet`, `PickSheet`, `SwipeRow`, `followVisualViewport`, `usePullDown`, `Select`, the settings rows (`Group`, `Row`, `Toggle`, `Choice`, `TextRow`, `IntRow`, `ReadOnlyRow`), `Chevron` and `Mark` live here. The rest of `packages/rove-web/src/ui` moves over in later steps.

@@ -78,6 +78,12 @@ The push triggers `.github/workflows/release.yml`, which gates on **lint + typec
 
 The same job translates that section into Simplified Chinese (`scripts/translate-release-notes.mjs`, `claude -p` on the repo's `CLAUDE_CODE_OAUTH_TOKEN`) and attaches it to the release as `release-notes.zh.md`. The update page, What's New and the versions page read that asset when Rove's language is Chinese and fall back to the English body without it. The script rejects a translation that drops a PR reference, a client tag or a backtick span, and the step is `continue-on-error`, so a failed translation never blocks a release. To add or redo one by hand: `node scripts/translate-release-notes.mjs en.md release-notes.zh.md && gh release upload vX.Y.Z release-notes.zh.md --clobber`.
 
+## Rove UI — its own button
+
+Rove UI (`packages/rove-ui`) is not on npm. It ships source through a shadcn registry at https://ui.rove.run , so its release is a deploy of `packages/rove-ui-docs`: the site plus the `/r/*.json` files the shadcn CLI reads. Nothing deploys on a push to `main`; what people install changes only when someone runs **Actions → Release Rove UI → Run workflow** (`.github/workflows/release-rove-ui.yml`), or `gh workflow run release-rove-ui.yml`.
+
+The run builds from `main`, deploys to the Vercel project `rove-ui`, checks that `https://ui.rove.run/r/button.json` answers, then tags `rove-ui-vYYYY.MM` and adds a GitHub release that is not marked latest. The version is the month; a second run in the same month gets `YYYY.MM.1`, then `.2`. It needs no changeset and does not touch the CLI's version. Cut one when the owner asks, at most monthly otherwise.
+
 ## Style rule — no soft wraps inside bullets or paragraphs
 
 GitHub renders release bodies with GFM's hard-break extension: every single newline inside a list item or paragraph becomes a `<br>`, which makes the release page look like a narrow column broken every ~70 chars. **Write each changeset bullet (and each paragraph) as one long line.** Editors can soft-wrap at display time. KOB-13 has the rationale; the [`changelog-generator`](../.claude/skills/changelog-generator/SKILL.md) skill knows this rule.
