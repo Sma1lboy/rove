@@ -60,9 +60,9 @@ final class Bridge {
         let task = disclaimed(ProcessInfo.processInfo.environment["SHELL"] ?? "/bin/zsh", ["-lc", "command -v rove"])
         task.standardOutput = pipe
         task.standardError = FileHandle.nullDevice
-        guard (try? task.run()) != nil else { return nil }
         let done = DispatchSemaphore(value: 0)
         task.terminationHandler = { _ in done.signal() }
+        guard (try? task.run()) != nil else { return nil }
         if done.wait(timeout: .now() + 5) == .timedOut { task.terminate() }
         let out = String(data: pipe.fileHandleForReading.availableData, encoding: .utf8) ?? ""
         return executable(out.split(separator: "\n").last.map(String.init))

@@ -11,7 +11,7 @@ final class Shim: NSObject, WKScriptMessageHandlerWithReply, UNUserNotificationC
     private var notices: [String: String] = [:]
     private static var permission = "default"
     private static let fromRemote: Set = ["computers.home", "menu.setKeys", "notify.request", "notify.show", "notify.close",
-                                          "clipboard.readText", "clipboard.read", "clipboard.write", "window.drag", "window.zoom"]
+                                          "notify.permission", "clipboard.readText", "clipboard.read", "clipboard.write", "window.drag", "window.zoom"]
 
     static func loadPermission(_ then: @escaping () -> Void) {
         UNUserNotificationCenter.current().getNotificationSettings { settings in
@@ -76,6 +76,7 @@ final class Shim: NSObject, WKScriptMessageHandlerWithReply, UNUserNotificationC
                     reply(Shim.permission)
                 }
             }
+        case "notify.permission": Shim.loadPermission { reply(Shim.permission) }
         case "notify.show": notify(args as? [String: Any] ?? [:], reply)
         case "notify.close":
             if let id = args as? String, let key = notices.first(where: { $0.value == id })?.key {
@@ -219,6 +220,7 @@ final class Shim: NSObject, WKScriptMessageHandlerWithReply, UNUserNotificationC
             : { menu, computers: { home: () => call("computers.home") }, platform: "darwin" }) })
 
           let permission = \(json(permission))
+          call("notify.permission").then((p) => { permission = p }, () => {})
           const notices = new Map()
           let seq = 0
           class RoveNotification extends EventTarget {
