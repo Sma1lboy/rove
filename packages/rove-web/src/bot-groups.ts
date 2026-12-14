@@ -5,7 +5,7 @@ import { openPage } from "./layout.ts"
 import type { AppModel } from "./model.ts"
 import { useRemembered } from "./remembered.ts"
 import { createStore, useStore } from "./store.ts"
-import { botGroupFocus } from "./ui.ts"
+import { botGroupFocus, botGroupFrom } from "./ui.ts"
 
 export const canGroup = (task: TaskRow) => isBot(task) && !task.machine && !task.deleting && !task.archived
 
@@ -18,8 +18,9 @@ export function useGroups(model: AppModel) {
   return useRemembered<{ groups: BotGroup[] }>(model, "bots.groups", undefined, { cue: useStore(groupsCue) })
 }
 
-export function openGroup(id: string) {
+export function openGroup(id: string, from: "rail" | "list" = "rail") {
   openPage("bots")
+  botGroupFrom.set(from)
   botGroupFocus.set(id)
 }
 

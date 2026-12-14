@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, test } from "bun:test"
-import { existsSync, mkdtempSync, rmSync } from "node:fs"
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
 import { setImmediate } from "node:timers/promises"
@@ -165,4 +165,165 @@ test("the owner dissolves a group after confirming; its bots and their private c
   expect(existsSync(kept)).toBe(true)
   expect(members.map(({ id }) => getBot(id)?.taskId)).toEqual(["T-scout", "T-writer", "T-desk"])
   expect(readBotFile("scout", "MEMORY.md")).toBe("private-note")
+})
+
+const turnOf = async (id: string) => (await read(id)).turn
+const queueOf = async (id: string) => (await read(id)).queue ?? []
+
+test("a discussion runs each addressed bot again after reading the others, capped at two rounds", async () => {
+  const group = await create()
+  const { turn } = await send({ ...group }, "@Scout @Writer pick a name")
+  expect(turn?.replies).toHaveLength(2)
+  await expect(
+    run("groupSend", { id: group.id, updated: (await read(group.id)).group.updated, text: "x", rounds: 3 }),
+  ).rejects.toThrow()
+  const now = (await read(group.id)).group
+  await run("groupSend", { id: now.id, updated: now.updated, text: "@Scout @Writer discuss", rounds: 2 })
+  await setImmediate()
+  const done = await turnOf(group.id)
+  expect(prompts.slice(2).map((p) => p.id)).toEqual(["scout", "writer", "scout", "writer"])
+  expect(prompts[4].input).toContain("result from writer")
+  expect(prompts[4].input).toContain("round 2 of 2")
+  expect(done?.replies.map((r) => r.round ?? 1)).toEqual([1, 1, 2, 2])
+  expect(done?.rounds).toBe(2)
+})
+
+test("a message sent during a reply waits in a queue the owner can cancel, then goes out once, in order", async () => {
+  const group = await create()
+  const gates: PromiseWithResolvers<string>[] = []
+  groupDeps.run = async (_, bot, input) => {
+    prompts.push({ id: bot.id, input })
+    const gate = Promise.withResolvers<string>()
+    gates.push(gate)
+    return gate.promise
+  }
+  const busy = await send(group, "first")
+  const queued = (text: string) =>
+    run<{ queued?: string }>("groupSend", { id: group.id, updated: busy.group.updated, text, queue: true })
+  const second = await queued("second")
+  const third = await queued("third")
+  await queued("fourth")
+  expect((await queueOf(group.id)).map((q) => q.text)).toEqual(["second", "third", "fourth"])
+  await run("groupCancel", { id: group.id, queued: third.queued })
+  expect((await queueOf(group.id)).map((q) => q.text)).toEqual(["second", "fourth"])
+  await expect(run("groupCancel", { id: group.id, queued: third.queued })).rejects.toThrow()
+  await Promise.all([read(group.id), read(group.id)])
+  gates[0].resolve("one")
+  await setImmediate()
+  await Promise.all([read(group.id), read(group.id)])
+  expect(prompts.map((p) => p.input.split("\n").at(-1))).toHaveLength(2)
+  expect((await turnOf(group.id))?.text).toBe("second")
+  await expect(run("groupCancel", { id: group.id, queued: second.queued })).rejects.toThrow()
+  gates[1].resolve("two")
+  await setImmediate()
+  gates[2]?.resolve("three")
+  await setImmediate()
+  expect(prompts).toHaveLength(3)
+  expect((await turnOf(group.id))?.text).toBe("fourth")
+  expect(await queueOf(group.id)).toEqual([])
+})
+
+test("a queued message is held back, not sent to new members, when the group changed before it went out", async () => {
+  const group = await create()
+  const blocked = Promise.withResolvers<string>()
+  groupDeps.run = () => blocked.promise
+  const busy = await send(group, "first")
+  await run("groupSend", { id: group.id, updated: busy.group.updated, text: "for the old members", queue: true })
+  const turnFile = join(dirname(botsDir()), "bot-groups", group.id, "1.json")
+  writeFileSync(turnFile, readFileSync(turnFile, "utf8").replace(/"pid":\d+/, '"pid":999999'))
+  const edited = await run<BotGroup>("groupSave", {
+    id: group.id,
+    updated: busy.group.updated,
+    name: "Brief",
+    members: members.slice(1),
+  })
+  groupDeps.run = async (_, bot, input) => {
+    prompts.push({ id: bot.id, input })
+    return "late"
+  }
+  expect((await read(group.id)).queue?.map((q) => q.state)).toEqual([undefined])
+  await run("groupResume", { id: group.id })
+  await setImmediate()
+  const after = await read(group.id)
+  expect(prompts).toHaveLength(0)
+  expect(after.queue?.map((q) => q.state)).toEqual(["stale"])
+  expect(edited.members.map((m) => m.id)).toEqual(["writer", "desk"])
+  blocked.resolve("x")
+})
+
+test("attached text files reach the bot's prompt; images are named as unreadable; filenames never route", async () => {
+  const dir = join(dirname(botsDir()), "attachments")
+  mkdirSync(dir, { recursive: true })
+  const note = join(dir, "attach-1-plan-@writer.txt")
+  writeFileSync(note, "secret-plan-42")
+  const chinese = join(dir, "attach-3-群聊附件.txt")
+  writeFileSync(chinese, "群聊附件".repeat(3000))
+  const image = join(dir, "attach-2-shot.png")
+  writeFileSync(image, Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))
+  const group = await create()
+  await run("groupSend", { id: group.id, updated: group.updated, text: "see files", files: [note, image, chinese] })
+  await setImmediate()
+  const last = prompts.at(-1)
+  expect(last?.id).toBe("scout")
+  expect(last?.input).toContain("secret-plan-42")
+  expect(last?.input).toContain("cannot open")
+  expect(last?.input).toContain("群聊附件群聊附件")
+  expect(last?.input).toContain("the rest was cut")
+  expect((await turnOf(group.id))?.files?.map((f) => f.kind)).toEqual(["text", "image", "text"])
+  const outside = join(dirname(botsDir()), "outside.txt")
+  writeFileSync(outside, "nope")
+  const later = (await read(group.id)).group
+  await expect(
+    run("groupSend", { id: later.id, updated: later.updated, text: "x", files: [outside] }),
+  ).rejects.toThrow()
+})
+
+test("after a restart cut a reply short, reading never runs a bot; the owner resumes the waiting message", async () => {
+  const group = await create()
+  const blocked = Promise.withResolvers<string>()
+  groupDeps.run = () => blocked.promise
+  const busy = await send(group, "first")
+  await run("groupSend", { id: group.id, updated: busy.group.updated, text: "waiting", queue: true })
+  const turnFile = join(dirname(botsDir()), "bot-groups", group.id, "1.json")
+  writeFileSync(turnFile, readFileSync(turnFile, "utf8").replace(/"pid":\d+/, '"pid":999999'))
+  groupDeps.run = async (_, bot, input) => {
+    prompts.push({ id: bot.id, input })
+    return "ok"
+  }
+  for (let i = 0; i < 3; i++) await read(group.id)
+  await setImmediate()
+  expect(prompts).toHaveLength(0)
+  expect((await queueOf(group.id)).map((q) => q.text)).toEqual(["waiting"])
+  await run("groupResume", { id: group.id })
+  await setImmediate()
+  expect(prompts).toHaveLength(1)
+  expect((await turnOf(group.id))?.text).toBe("waiting")
+  blocked.resolve("x")
+})
+
+test("stop ends the replies that have not started; the running one finishes", async () => {
+  const group = await create()
+  const blocked = Promise.withResolvers<string>()
+  groupDeps.run = async (_, bot, input) => {
+    prompts.push({ id: bot.id, input })
+    return blocked.promise
+  }
+  const busy = await send(group, "@Scout @Writer discuss")
+  await expect(run("groupStop", { id: group.id, seq: busy.group.seq + 1 })).rejects.toThrow()
+  await run("groupStop", { id: group.id, seq: busy.group.seq })
+  blocked.resolve("ok")
+  await setImmediate()
+  await setImmediate()
+  expect(prompts.map((p) => p.id)).toEqual(["scout"])
+  expect((await turnOf(group.id))?.replies.map((r) => r.state)).toEqual(["done", "stopped"])
+})
+
+test("a discussion with no one named includes every member; naming one bot cannot start a discussion", async () => {
+  const group = await create()
+  await expect(
+    run("groupSend", { id: group.id, updated: group.updated, text: "@Scout alone", rounds: 2 }),
+  ).rejects.toThrow()
+  await run("groupSend", { id: group.id, updated: group.updated, text: "tea or coffee?", rounds: 2 })
+  await setImmediate()
+  expect(prompts.map((p) => p.id)).toEqual(["scout", "writer", "desk", "scout", "writer", "desk"])
 })

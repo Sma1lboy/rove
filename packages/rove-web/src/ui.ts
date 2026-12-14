@@ -137,6 +137,9 @@ export const compareGroup = keptAcrossReload<string>("rove.web.compareGroup", (r
 export const botGroupFocus = keptAcrossReload<string>("rove.web.botGroup", (raw) =>
   typeof raw === "string" ? raw : null,
 )
+export const botGroupFrom = keptAcrossReload<"rail" | "list">("rove.web.botGroupFrom", (raw) =>
+  raw === "list" ? "list" : "rail",
+)
 export const sessionsRepo = keptAcrossReload<string>("rove.web.sessionsRepo", (raw) =>
   typeof raw === "string" ? raw : null,
 )

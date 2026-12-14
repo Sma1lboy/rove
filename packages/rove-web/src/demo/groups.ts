@@ -58,6 +58,7 @@ export function demoGroups(op: string, args: Record<string, unknown>) {
     }
     return { group, turn }
   }
+  if (op === "bots.groupCancel" || op === "bots.groupStop" || op === "bots.groupResume") return { ok: true }
   if (op === "bots.groupHistory") return { turns: turns.slice(0, Number(args.before) - 1) }
   if (op === "bots.groupSend") {
     const text = String(args.text)

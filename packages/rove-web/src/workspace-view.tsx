@@ -39,6 +39,7 @@ import {
   type NewSessionStart,
   actionDrafts,
   actionKey,
+  botGroupFocus,
   launchFocus,
   newSession,
   openNewSessionFor,
@@ -105,6 +106,7 @@ function CurrentWorkspace({ model, narrow }: WorkspaceProps) {
   const tabs = task ? (allTabs[task.id] ?? []) : []
   const tabsKnown = task ? task.id in allTabs : false
   const pageOn = useStore(page)
+  const groupOn = useStore(botGroupFocus)
   const settingsOpen = useStore(settingsAt)
   const settingsOn = settingsOpen !== null && !narrow
   const taskInk = useTaskColor(task?.id)
@@ -168,7 +170,9 @@ function CurrentWorkspace({ model, narrow }: WorkspaceProps) {
   if (pageOn) {
     return (
       <main key="page" data-tp-region="workspace" className={`${WORKSPACE} ${WORKSPACE_FRAME}`}>
-        {narrow && <PhoneSlot slot="phone.sessionHeader" fallback={<NarrowBackBar client={model.client} />} />}
+        {narrow && !(pageOn === "bots" && groupOn) && (
+          <PhoneSlot slot="phone.sessionHeader" fallback={<NarrowBackBar client={model.client} />} />
+        )}
         <PagesHost model={model} page={pageOn} />
       </main>
     )

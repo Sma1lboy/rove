@@ -1,4 +1,4 @@
-import { useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { BotAvatar } from "./bot-avatar.tsx"
 import { useNewBotEngine } from "./bot-engine-picker.tsx"
 import { BotLookPicker, FIRST_LOOK } from "./bot-look.tsx"
@@ -17,7 +17,22 @@ import { INPUT } from "./ui/text.ts"
 
 const ROVE_HOME = /[\\/]bots[\\/]rove$/
 
-function NewBotDialog({ model }: { model: AppModel }) {
+export interface BotReturn {
+  readonly made: (taskId: string) => void
+  readonly cancelled: () => void
+}
+
+function NewBotDialog({ model, back }: { model: AppModel; back?: BotReturn }) {
+  const made = useRef<string | null>(null)
+  useEffect(() => {
+    if (!back) return
+    return () =>
+      queueMicrotask(() => {
+        if (dialog.get() !== null) return
+        if (made.current) back.made(made.current)
+        else back.cancelled()
+      })
+  }, [back])
   const payload = useStore(model.tasks)
   const bots = (payload?.tasks ?? []).filter(isBot)
   const hiddenRove = payload?.archived?.some((task) => isBot(task) && ROVE_HOME.test(task.repo))
@@ -35,6 +50,10 @@ function NewBotDialog({ model }: { model: AppModel }) {
         hello: `${BOT_WAKE}${wake}`,
       })
       void loadBotFace(model, taskId)
+      if (back) {
+        made.current = taskId
+        return
+      }
       page.set(null)
       launchPanel(taskId, "bot")
       model.selectWhenListed(taskId)
@@ -92,7 +111,7 @@ function NewBotDialog({ model }: { model: AppModel }) {
   )
 }
 
-export function openNewBot(model: AppModel): void {
+export function openNewBot(model: AppModel, back?: BotReturn): void {
   warmBotParts()
-  dialog.set(<NewBotDialog model={model} />)
+  dialog.set(<NewBotDialog model={model} back={back} />)
 }

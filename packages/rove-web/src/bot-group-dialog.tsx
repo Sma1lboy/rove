@@ -27,18 +27,11 @@ import { ErrorLine } from "./ui/error-line.tsx"
 import { SectionPending } from "./ui/stale.tsx"
 import { INPUT } from "./ui/text.ts"
 
-function NeedAnotherBot({ model }: { model: AppModel }) {
+function NeedAnotherBot({ addBot }: { addBot: () => void }) {
   return (
     <div className="flex flex-col items-start gap-2">
       <p className="text-muted-foreground">{t("bots.needAnother")}</p>
-      <Button
-        tone="primary"
-        className="gap-1.5"
-        onClick={() => {
-          closeDialog()
-          openNewBot(model)
-        }}
-      >
+      <Button tone="primary" className="gap-1.5" onClick={addBot}>
         <IconPlus className="size-3.5" aria-hidden="true" />
         {t("bots.fresh")}
       </Button>
@@ -50,17 +43,19 @@ export function GroupDialog({
   model,
   group,
   preset = [],
+  draftName = "",
   saved,
 }: {
   model: AppModel
   group?: BotGroup
   preset?: readonly string[]
+  draftName?: string
   saved: (group: BotGroup) => void
 }) {
   const bots = (useStore(model.tasks)?.tasks ?? [])
     .filter(canGroup)
     .sort((a, b) => Number(preset.includes(b.id)) - Number(preset.includes(a.id)))
-  const [name, setName] = useState(group?.name ?? "")
+  const [name, setName] = useState(group?.name ?? draftName)
   const [picked, setPicked] = useState(() => group?.members.map((member) => member.taskId) ?? [...preset])
   const { busy, error, submit } = useSubmit()
   const selected = picked.flatMap((id) => bots.find((task) => task.id === id) ?? [])
@@ -71,6 +66,16 @@ export function GroupDialog({
     .slice(0, 100)
   const ready = !busy && !gone.length && selected.length >= 2 && selected.length <= GROUP_LIMIT
   const toggle = (id: string) => setPicked(picked.includes(id) ? picked.filter((p) => p !== id) : [...picked, id])
+  const arriving = group ? [] : picked.filter((id) => !bots.some((bot) => bot.id === id))
+  const reopen = (ids: readonly string[]) =>
+    dialog.set(<GroupDialog model={model} preset={ids} draftName={name} saved={saved} />)
+  const addBot = () => {
+    closeDialog()
+    openNewBot(model, {
+      made: (id) => reopen(picked.length < GROUP_LIMIT ? [...picked, id] : picked),
+      cancelled: () => reopen(picked),
+    })
+  }
   const save = () =>
     submit(async () => {
       const next = await model.client.request<BotGroup>("bots.groupSave", {
@@ -98,8 +103,8 @@ export function GroupDialog({
           placeholder={suggested || t("bots.groupName")}
           onChange={(e) => setName(e.target.value)}
         />
-        {bots.length < 2 && !group ? (
-          <NeedAnotherBot model={model} />
+        {bots.length + arriving.length < 2 && !group ? (
+          <NeedAnotherBot addBot={addBot} />
         ) : (
           <>
             <p className="text-muted-foreground">{t("bots.ownerNote")}</p>
@@ -133,6 +138,16 @@ export function GroupDialog({
             />
           ))}
         </div>
+        {arriving.length > 0 && (
+          <p className={BOT_ROW_SUB} data-group-arriving="">
+            {t("bots.botArriving")}
+          </p>
+        )}
+        {!group && bots.length + arriving.length >= 2 && (
+          <Button variant="link" className="self-start" onClick={addBot}>
+            {t("bots.addNewBot")}
+          </Button>
+        )}
         {group && selected.some((bot) => !group.members.some((m) => m.taskId === bot.id)) && (
           <p className="text-muted-foreground">{t("bots.newMembersSee")}</p>
         )}
