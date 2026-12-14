@@ -163,9 +163,22 @@ const FINE: ReadonlySet<AgentState> = new Set([
 ])
 
 const RESTING = 0.9
+const STEPS: Partial<Record<AgentState, number>> = { waiting: 1 / 0.27, verifying: 10 }
 const SETTLED = (state: AgentState): boolean => state === "done" || state === "error"
 
-function paint(canvas: HTMLCanvasElement, state: AgentState, t: number): void {
+const INK = new WeakMap<HTMLCanvasElement, { colour: string; at: number }>()
+const INK_FRESH_MS = 500
+
+function inkOf(canvas: HTMLCanvasElement, fresh: boolean): string {
+  const now = performance.now()
+  const held = INK.get(canvas)
+  if (held && !fresh && now - held.at < INK_FRESH_MS) return held.colour
+  const colour = getComputedStyle(canvas).color
+  INK.set(canvas, { colour, at: now })
+  return colour
+}
+
+function paint(canvas: HTMLCanvasElement, state: AgentState, t: number, fresh = false): void {
   const side = Math.round(canvas.clientWidth * (window.devicePixelRatio || 1))
   if (!side) return
   if (canvas.width !== side) canvas.width = canvas.height = side
@@ -175,7 +188,7 @@ function paint(canvas: HTMLCanvasElement, state: AgentState, t: number): void {
   const grid = fine ? GRID * 2 : GRID
   const cell = side / grid
   ctx.clearRect(0, 0, side, side)
-  ctx.fillStyle = getComputedStyle(canvas).color
+  ctx.fillStyle = inkOf(canvas, fresh)
   for (let y = 0; y < grid; y++)
     for (let x = 0; x < grid; x++) {
       const v = fine ? SHADE[state]((x - 0.5) / 2, (y - 0.5) / 2, t) : SHADE[state](x, y, t)
@@ -190,9 +203,14 @@ function paint(canvas: HTMLCanvasElement, state: AgentState, t: number): void {
 
 type Tick = (t: number) => void
 const ticking = new Set<Tick>()
+const FRAME_MS = 1000 / 60
+let drawnAt = 0
 
 function tick(now: number): void {
-  for (const each of ticking) each(now / 1000)
+  if (now - drawnAt >= FRAME_MS - 2) {
+    drawnAt = now
+    for (const each of ticking) each(now / 1000)
+  }
   if (ticking.size) requestAnimationFrame(tick)
 }
 
@@ -226,8 +244,27 @@ export function AgentGlyph({ state, className }: { state: AgentState; className?
   useEffect(() => {
     const el = canvas.current
     if (!el) return
-    if (!SETTLED(state) && !still()) return everyFrame((t) => paint(el, state, t))
-    const repaint = () => paint(el, state, RESTING)
+    if (!SETTLED(state) && !still()) {
+      let stop: (() => void) | undefined
+      const seen = new IntersectionObserver(([entry]) => {
+        stop?.()
+        let drawn = -1
+        stop = entry?.isIntersecting
+          ? everyFrame((t) => {
+              const step = STEPS[state] ? Math.floor(t * (STEPS[state] as number)) : t
+              if (step === drawn) return
+              drawn = step
+              paint(el, state, t)
+            })
+          : undefined
+      })
+      seen.observe(el)
+      return () => {
+        seen.disconnect()
+        stop?.()
+      }
+    }
+    const repaint = () => paint(el, state, RESTING, true)
     repaint()
     el.addEventListener(COLOUR_CHANGED, repaint)
     return () => el.removeEventListener(COLOUR_CHANGED, repaint)

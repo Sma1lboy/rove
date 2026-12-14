@@ -40,7 +40,11 @@ export function Sheet(props: {
   const pressedScrim = useRef(false)
   const close = () => (reducedMotion() ? props.onClose() : setLeaving(true))
   useEffect(() => {
-    if (!panel.current?.contains(document.activeElement)) panel.current?.focus()
+    const before = document.activeElement
+    if (!panel.current?.contains(before)) panel.current?.focus()
+    return () => {
+      if (before instanceof HTMLElement && before.isConnected) before.focus()
+    }
   }, [])
   return createPortal(
     <div
