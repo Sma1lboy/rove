@@ -11,6 +11,7 @@ export interface BotGroup {
   readonly members: readonly GroupMember[]
   readonly seq: number
   readonly updated: number
+  readonly dissolved?: number
 }
 
 export interface GroupReply {

@@ -1,6 +1,8 @@
 import { legendCap } from "@sma1lboy/rove-client/keys/help-groups.ts"
 import type { TabRow, TaskRow } from "rove-bridge/protocol"
 import { askBotMenu } from "./ask-bot.ts"
+import { inviteBot } from "./bot-group-dialog.tsx"
+import { canGroup } from "./bot-groups.ts"
 import { openBotLook } from "./bot-look.tsx"
 import { isBot, isRoveBot } from "./bots.ts"
 import { openChangeEngine } from "./engine-dialog.tsx"
@@ -189,6 +191,7 @@ const copyPath = (model: AppModel, task: TaskRow, what: string): void =>
 export function botManagementItems(model: AppModel, task: TaskRow): MenuItem[] {
   const items: MenuItem[] = []
   if (!isRoveBot(task)) items.push({ label: t("bots.faceEdit"), section: "edit", run: () => openBotLook(model, task) })
+  if (canGroup(task)) items.push({ label: t("bots.addToGroup"), section: "edit", run: () => inviteBot(model, task) })
   items.push(
     renameItem(model, task),
     pinItem(model, task),

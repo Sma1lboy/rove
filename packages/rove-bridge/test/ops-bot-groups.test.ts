@@ -1,10 +1,10 @@
 import { afterEach, beforeEach, expect, test } from "bun:test"
-import { mkdtempSync, rmSync } from "node:fs"
+import { existsSync, mkdtempSync, rmSync } from "node:fs"
 import { tmpdir } from "node:os"
-import { join } from "node:path"
+import { dirname, join } from "node:path"
 import { setImmediate } from "node:timers/promises"
 import type { BotGroup, GroupThread, GroupTurn } from "@sma1lboy/rove-core/bots/group.ts"
-import { createBot, updateBot, writeBotFile } from "@sma1lboy/rove-core/bots/store.ts"
+import { botsDir, createBot, getBot, readBotFile, updateBot, writeBotFile } from "@sma1lboy/rove-core/bots/store.ts"
 import { groupDeps, groupOps } from "../src/ops/bot-groups.ts"
 import type { BridgeApi } from "../src/ops/types.ts"
 import { fakeApi } from "./task-ops-harness.ts"
@@ -142,4 +142,27 @@ test("the thread pages back, and old turns fall out of the engine prompt", async
   expect(prompts[9].input).toContain("note-1")
   const page = await run<{ turns: GroupTurn[] }>("groupHistory", { id: group.id, before: 10 })
   expect(page.turns.map((turn) => turn.seq)).toEqual([2, 3, 4, 5, 6, 7, 8, 9])
+})
+
+test("the owner dissolves a group after confirming; its bots and their private chats stay", async () => {
+  const group = await create()
+  const chatted = await send(group, "hello")
+  await expect(run("groupDelete", { id: group.id, updated: group.updated })).rejects.toThrow()
+  const blocked = Promise.withResolvers<string>()
+  groupDeps.run = () => blocked.promise
+  const busy = await send(chatted.group, "again")
+  await expect(run("groupDelete", { id: group.id, updated: busy.group.updated })).rejects.toThrow()
+  blocked.resolve("done")
+  await setImmediate()
+  const done = (await read(group.id)).group
+  await run("groupDelete", { id: group.id, updated: done.updated })
+  expect((await run<{ groups: BotGroup[] }>("groups", {})).groups).toEqual([])
+  await expect(read(group.id)).rejects.toThrow()
+  await expect(run("groupHistory", { id: group.id, before: 2 })).rejects.toThrow()
+  await expect(send(done, "after")).rejects.toThrow()
+  await expect(run("groupSave", { ...done, members })).rejects.toThrow()
+  const kept = join(dirname(botsDir()), "bot-groups", group.id, "1.json")
+  expect(existsSync(kept)).toBe(true)
+  expect(members.map(({ id }) => getBot(id)?.taskId)).toEqual(["T-scout", "T-writer", "T-desk"])
+  expect(readBotFile("scout", "MEMORY.md")).toBe("private-note")
 })

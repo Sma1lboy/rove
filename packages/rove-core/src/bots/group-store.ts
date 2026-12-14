@@ -28,15 +28,22 @@ function save(path: string, value: unknown): void {
   renameSync(tmp, path)
 }
 
-function readGroup(id: string): BotGroup {
+function stored(id: string): BotGroup {
   return JSON.parse(readFileSync(meta(id), "utf8"))
+}
+
+function readGroup(id: string): BotGroup {
+  const group = existsSync(meta(id)) ? stored(id) : null
+  if (!group || group.dissolved) throw new Error("Unknown group")
+  return group
 }
 
 export function listGroups(): BotGroup[] {
   if (!existsSync(root())) return []
   return readdirSync(root())
     .filter((id) => valid.test(id) && existsSync(meta(id)))
-    .map(readGroup)
+    .map(stored)
+    .filter((group) => !group.dissolved)
     .sort((a, b) => b.updated - a.updated)
 }
 
@@ -92,6 +99,11 @@ export function saveGroup(name: string, members: GroupMember[], edit?: Pick<BotG
   const id = randomUUID()
   mkdirSync(dir(id), { recursive: true, mode: 0o700 })
   return write({ id, name, members, seq: 0, updated: Date.now() })
+}
+
+// Soft: turns stay on disk, but the id stops answering every read and write.
+export function dissolveGroup(id: string, updated: number): void {
+  changeGroup(id, updated, (group) => save(meta(id), { ...group, dissolved: group.updated }))
 }
 
 export const GROUP_REPLY_MS = 120_000

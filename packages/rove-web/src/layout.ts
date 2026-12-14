@@ -3,6 +3,7 @@ import { useSyncExternalStore } from "react"
 import { createStore } from "./store.ts"
 import {
   type PageId,
+  botGroupFocus,
   closeDialog,
   compareGroup,
   connectorFocus,
@@ -31,6 +32,7 @@ export const enterWorkspace = (): void => narrowPane.set("workspace")
 export const backToTasks = (): void => narrowPane.set("sidebar")
 export function openPage(id: PageId): void {
   settingsAt.set(null)
+  botGroupFocus.set(null)
   page.set(id)
   enterWorkspace()
 }

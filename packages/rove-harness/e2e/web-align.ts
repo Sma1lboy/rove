@@ -87,6 +87,9 @@ const SCENES: readonly Scene[] = [
   { name: "bot-group-new", steps: ["Bots", "New group"] },
   { name: "bot-group-chat", steps: ["Bots", "Groups", "Release planning"] },
   { name: "bot-group-mention", steps: ["Bots", "Groups", "Release planning", "Mention a bot"] },
+  { name: "bot-group-invite", steps: ["Alfred", "Add to group", "New group with Alfred"] },
+  { name: "bot-group-rail", steps: ["Release planning"] },
+  { name: "bot-group-dissolve", steps: ["Release planning", "Group actions", "Dissolve group", "Dissolve"] },
   { name: "bot-unread", steps: ["Alfred"] },
   { name: "add-bot", steps: ["Add bot"] },
   { name: "group-sort", steps: ["Group and sort"] },
@@ -219,6 +222,18 @@ async function run({ size, scheme, scene }: (typeof jobs)[number]): Promise<void
         await page.getByText("payments-api", { exact: true }).first().click({ button: "right", timeout: STEP_MS })
       }
       for (const step of steps) await click(page, step)
+      if (scene.name === "bot-group-invite") {
+        const dialog = page.getByRole("dialog", { name: "New group" })
+        await dialog.getByText("Default reply").waitFor({ timeout: STEP_MS })
+      }
+      if (scene.name === "bot-group-rail") {
+        await page.getByRole("heading", { name: "Release planning" }).waitFor({ timeout: STEP_MS })
+        await page.getByText("You · owner").waitFor({ timeout: STEP_MS })
+      }
+      if (scene.name === "bot-group-dissolve") {
+        await page.getByText("Start a group with two or more bots.").waitFor({ timeout: STEP_MS })
+        if (await page.locator("[data-group-row]").count()) throw new Error("dissolved group still in the sidebar")
+      }
       if (scene.name === "bot-group-mention") {
         const menu = page.locator('[data-tp-part="composer-picker"]')
         await menu.getByRole("button", { name: "Yuzu" }).waitFor({ timeout: STEP_MS })

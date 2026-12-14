@@ -1,0 +1,34 @@
+import { type BotGroup, GROUP_LIMIT } from "@sma1lboy/rove-core/bots/group.ts"
+import type { TaskRow } from "rove-bridge/protocol"
+import { isBot } from "./bots.ts"
+import { openPage } from "./layout.ts"
+import type { AppModel } from "./model.ts"
+import { useRemembered } from "./remembered.ts"
+import { createStore, useStore } from "./store.ts"
+import { botGroupFocus } from "./ui.ts"
+
+export const canGroup = (task: TaskRow) => isBot(task) && !task.machine && !task.deleting && !task.archived
+
+const groupsCue = createStore(0)
+export const groupsChanged = () => groupsCue.set(groupsCue.get() + 1)
+
+export function useGroups(model: AppModel) {
+  return useRemembered<{ groups: BotGroup[] }>(model, "bots.groups", undefined, { cue: useStore(groupsCue) })
+}
+
+export function openGroup(id: string) {
+  openPage("bots")
+  botGroupFocus.set(id)
+}
+
+export const botRef = (task: TaskRow) => ({ taskId: task.id, id: task.repo.split(/[\\/]/).pop() ?? "" })
+
+export function groupChoices(groups: readonly BotGroup[], taskId: string) {
+  const joined: BotGroup[] = []
+  const open: BotGroup[] = []
+  for (const group of groups) {
+    if (group.members.some((m) => m.taskId === taskId)) joined.push(group)
+    else if (group.members.length < GROUP_LIMIT) open.push(group)
+  }
+  return { joined, open }
+}

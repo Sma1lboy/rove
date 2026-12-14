@@ -1,0 +1,54 @@
+import type { BotGroup } from "@sma1lboy/rove-core/bots/group.ts"
+import type { TaskRow } from "rove-bridge/protocol"
+import { BotAvatar } from "./bot-avatar.tsx"
+import { openGroup, useGroups } from "./bot-groups.ts"
+import type { AppModel } from "./model.ts"
+import { useStore } from "./store.ts"
+import { botGroupFocus, page } from "./ui.ts"
+import { BOT_AVATAR, BOT_ROW, BOT_ROW_SUB, BOT_ROW_TEXT } from "./ui/bot.ts"
+import { ROW_TITLE_RAIL, rowClass } from "./ui/row.ts"
+
+export function GroupFace({
+  group,
+  task,
+  large,
+}: { group: BotGroup; task: (id: string) => TaskRow | undefined; large?: boolean }) {
+  const face = large ? "size-8" : "size-5"
+  return (
+    <span className={`relative flex-none ${large ? "size-12" : "size-8"}`} aria-hidden="true">
+      {group.members.slice(0, 2).map((m, i) => (
+        <BotAvatar
+          key={m.taskId}
+          task={task(m.taskId) ?? { repo: m.id }}
+          className={`${BOT_AVATAR} ${face} absolute ${i ? "right-0 bottom-0" : "top-0 left-0"}`}
+        />
+      ))}
+    </span>
+  )
+}
+
+export function GroupRailRows({
+  model,
+  query,
+  task,
+}: { model: AppModel; query: string; task: (id: string) => TaskRow | undefined }) {
+  const focus = useStore(botGroupFocus)
+  const current = useStore(page) === "bots" ? focus : null
+  const term = query.trim().toLowerCase()
+  const groups = (useGroups(model).value?.groups ?? []).filter((g) => g.name.toLowerCase().includes(term))
+  return groups.map((group) => (
+    <button
+      key={group.id}
+      type="button"
+      data-group-row={group.id}
+      className={`${rowClass({ selected: current === group.id, size: "rail" })} ${BOT_ROW}`}
+      onClick={() => openGroup(group.id)}
+    >
+      <GroupFace group={group} task={task} />
+      <span className={BOT_ROW_TEXT}>
+        <span className={ROW_TITLE_RAIL}>{group.name}</span>
+        <span className={BOT_ROW_SUB}>{group.members.map((m) => m.name).join(" · ")}</span>
+      </span>
+    </button>
+  ))
+}
