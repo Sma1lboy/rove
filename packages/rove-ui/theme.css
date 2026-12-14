@@ -157,3 +157,16 @@
     translate: 0 100%;
   }
 }
+@utility fold-ease {
+  interpolate-size: allow-keywords;
+  &::details-content {
+    block-size: 0;
+    overflow: clip;
+    opacity: 0;
+    transition: block-size 180ms cubic-bezier(0.2, 0, 0, 1), opacity 140ms ease-out, content-visibility 180ms allow-discrete;
+  }
+  &[open]::details-content {
+    block-size: auto;
+    opacity: 1;
+  }
+}

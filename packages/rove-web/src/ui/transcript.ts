@@ -1,4 +1,14 @@
 import { PENDING_BLOCK } from "@sma1lboy/rove-ui/stale.tsx"
+export {
+  CHAT_FOLD_BODY,
+  CHAT_ROW,
+  CHAT_ROW_CHEVRON,
+  CHAT_ROW_FOLD,
+  CHAT_ROW_GLYPH,
+  CHAT_ROW_LEAD,
+  chatRowSummary,
+  toolDot,
+} from "@sma1lboy/rove-ui/chat-row.tsx"
 const CHAT_INDENT = "pl-5.5"
 
 export const CHAT = "group/chat relative flex min-h-0 min-w-0 flex-1 flex-col font-sans text-body"
@@ -45,17 +55,8 @@ export const chatSaidClass = (role: string, fresh: boolean): string =>
 export const CHAT_FOOT =
   "absolute left-0 -bottom-5.5 z-1 flex opacity-0 group-hover/entry:opacity-100 focus-within:opacity-100 touch:static touch:mt-0.5 touch:-ml-3 touch:opacity-100"
 
-export const CHAT_ROW =
-  "m-0 flex min-h-7 min-w-0 items-center gap-1.5 font-mono text-meta leading-body text-subtle-foreground"
 export const CHAT_ROW_STEP = "mt-0.5 first:mt-0"
 export const CHAT_ROW_AFTER_SAID = "mt-1.5"
-export const CHAT_ROW_LEAD = "inline-flex w-4 flex-none items-center justify-center"
-export const CHAT_ROW_CHEVRON =
-  "inline-flex items-center justify-center transition-transform duration-140 ease-snap motion-reduce:transition-none"
-export const CHAT_ROW_GLYPH = "text-primary"
-export const CHAT_ROW_FOLD = "fold-ease [&[open]>summary_[data-fold-chevron]]:rotate-90"
-export const chatRowSummary = (fit: boolean): string =>
-  `${CHAT_ROW} -ml-1.5 ${fit ? "w-fit max-w-full" : "-mr-1.5"} cursor-pointer list-none rounded-sm px-1.5 transition-colors duration-140 select-none hover:bg-accent hover:text-foreground active:bg-secondary focus-visible:outline focus-visible:outline-1 focus-visible:outline-ring motion-reduce:transition-none [&::-webkit-details-marker]:hidden`
 export const CHAT_ROW_WHEN = "flex-none text-subtle-foreground tabular-nums"
 export const CHAT_TOOL_NAME = "min-w-0 truncate text-muted-foreground"
 export const CHAT_TOOL_TEXT = "min-w-0 flex-1 truncate"
@@ -82,8 +83,6 @@ export const chatCompactionClass = (o: { flash: boolean }): string =>
   `mt-4 flex min-w-0 items-center gap-2 rounded-sm font-mono text-meta text-subtle-foreground before:h-px before:min-w-3 before:flex-1 before:bg-border after:h-px after:min-w-3 after:flex-1 after:bg-border ${o.flash ? "bg-primary-soft" : ""}`
 export const CHAT_COMPACTION_TEXT = "min-w-0 truncate"
 export const CHAT_COMPACTION_WHEN = "flex-none whitespace-nowrap text-subtle-foreground"
-
-export const CHAT_FOLD_BODY = CHAT_INDENT
 
 export const CHAT_IMAGE_OPEN =
   "cursor-zoom-in rounded-sm p-0 transition-transform duration-120 ease-out active:scale-97 motion-reduce:transition-none motion-reduce:active:scale-none"
@@ -178,8 +177,6 @@ export const LIVE_DIFF =
 export const LIVE_DIFF_NO = "mr-2 inline-block w-7 select-none text-right text-subtle-foreground"
 export const liveDiffLine = (kind: "add" | "del" | "ctx"): string =>
   `block px-2 ${kind === "add" ? "bg-diff-added-bg text-diff-added" : kind === "del" ? "bg-diff-removed-bg text-diff-removed" : "text-muted-foreground"}`
-export const toolDot = (state: "running" | "ok" | "failed"): string =>
-  `inline-block size-1.5 flex-none self-center rounded-full ${state === "ok" ? "bg-border-strong" : state === "failed" ? "bg-destructive" : "bg-primary motion-safe:animate-mark-pulse"}`
 export const LIVE_STATUS_TEXT =
   "min-w-0 flex-1 truncate bg-[linear-gradient(90deg,var(--muted)_0%,var(--muted)_35%,var(--ink)_50%,var(--muted)_65%,var(--muted)_100%)] bg-size-[300%_100%] bg-clip-text text-transparent motion-safe:animate-shimmer motion-reduce:text-muted-foreground"
 
