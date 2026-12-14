@@ -1,4 +1,4 @@
-import { IconChevronLeft, IconFilter2, IconPlus, IconX } from "@tabler/icons-react"
+import { IconChevronLeft, IconFilter2, IconPlus, IconUsersPlus, IconX } from "@tabler/icons-react"
 import type { ComponentProps, MouseEvent, ReactNode } from "react"
 import { Chevron } from "./chevron"
 import { GLASS_HOVER, PRESS, SQUARE, SQUARE_BAR, glass } from "./glass"
@@ -226,6 +226,7 @@ export function PhoneGroupHead(props: {
   onToggle: () => void
   view?: { label: string; onClick: (e: MouseEvent<HTMLButtonElement>) => void }
   add?: { label: string; onClick: () => void }
+  addGroup?: { label: string; onClick: () => void } | undefined
 }) {
   return (
     <>
@@ -250,7 +251,7 @@ export function PhoneGroupHead(props: {
           <Chevron right={props.collapsed} />
         </button>
       )}
-      {(props.view || props.add) && (
+      {(props.view || props.add || props.addGroup) && (
         <span className="-mr-2 flex flex-none items-center gap-2">
           {props.view && (
             <button
@@ -262,6 +263,18 @@ export function PhoneGroupHead(props: {
               onClick={props.view.onClick}
             >
               <IconFilter2 className="size-4" stroke={2} aria-hidden="true" />
+            </button>
+          )}
+          {props.addGroup && (
+            <button
+              type="button"
+              className={HEAD_ACTION}
+              aria-label={props.addGroup.label}
+              aria-haspopup="dialog"
+              data-group-add-group
+              onClick={props.addGroup.onClick}
+            >
+              <IconUsersPlus className="size-4" stroke={2} aria-hidden="true" />
             </button>
           )}
           {props.add && (

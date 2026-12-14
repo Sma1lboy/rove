@@ -89,6 +89,7 @@ const SCENES: readonly Scene[] = [
   { name: "bot-group-mention", steps: ["Bots", "Groups", "Release planning", "Mention a bot"] },
   { name: "bot-group-invite", steps: ["Alfred", "Add to group", "New group with Alfred"] },
   { name: "bot-group-rail", steps: ["Release planning"] },
+  { name: "bot-group-rail-new", steps: ["Collapse Bots", "New group", "Alfred", "Yuzu", "Start chat"] },
   { name: "bot-group-dissolve", steps: ["Release planning", "Group actions", "Dissolve group", "Dissolve"] },
   { name: "bot-unread", steps: ["Alfred"] },
   { name: "add-bot", steps: ["Add bot"] },
@@ -229,6 +230,11 @@ async function run({ size, scheme, scene }: (typeof jobs)[number]): Promise<void
       if (scene.name === "bot-group-rail") {
         await page.getByRole("heading", { name: "Release planning" }).waitFor({ timeout: STEP_MS })
         await page.getByText("You · owner").waitFor({ timeout: STEP_MS })
+      }
+      if (scene.name === "bot-group-rail-new") {
+        await page.getByRole("heading", { name: "Alfred · Yuzu" }).waitFor({ timeout: STEP_MS })
+        const folded = await page.evaluate(() => localStorage.getItem("rove.collapsedProjects") ?? "[]")
+        if (folded.includes("~bots")) throw new Error("Bots stayed collapsed")
       }
       if (scene.name === "bot-group-dissolve") {
         await page.getByText("Start a group with two or more bots.").waitFor({ timeout: STEP_MS })

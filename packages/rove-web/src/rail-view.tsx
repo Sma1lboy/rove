@@ -2,7 +2,8 @@ import { en as tasksEn, zh as tasksZh } from "@sma1lboy/rove-core/i18n/messages/
 import type { MouseEvent, ReactNode } from "react"
 import { memo, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef } from "react"
 import type { TaskRow, TasksPayload } from "rove-bridge/protocol"
-import { GroupRailRows } from "./bot-group-rows.tsx"
+import { newGroup } from "./bot-group-dialog.tsx"
+import { GroupRailRows, withGroupRows } from "./bot-group-rows.tsx"
 import { openNewBot } from "./bots-dialog.tsx"
 import { botNeedsCount, isBot, loadBotFace, watchNewBots } from "./bots.ts"
 import { useEngineIcons } from "./engine-icons.ts"
@@ -201,6 +202,14 @@ export const RailView = memo(function RailView({ model, narrow }: { model: AppMo
   const rowsById = new Map(rows.map((row) => [row.id, row]))
   const latestRef = useRef({ rows, rowsById, activeTaskId, keys, filters, model, projectInfo })
   latestRef.current = { rows, rowsById, activeTaskId, keys, filters, model, projectInfo }
+  const newBotGroup = useCallback(
+    () =>
+      newGroup(latestRef.current.model, [], () => {
+        const { filters } = latestRef.current
+        if (filters.collapsed.has(`project:${BOTS_KEY}`)) filters.toggleProject(`project:${BOTS_KEY}`)
+      }),
+    [],
+  )
   const handlersRef = useRef(new Map<string, RowHandlers>())
   const handlersFor = (rowId: string): RowHandlers => {
     const cached = handlersRef.current.get(rowId)
@@ -291,6 +300,7 @@ export const RailView = memo(function RailView({ model, narrow }: { model: AppMo
       onNewTask={
         row.kind === "project" ? (row.noProject ? startNewUngrouped : handlersFor(row.id).onNewTask) : undefined
       }
+      onNewGroup={row.id === `project:${BOTS_KEY}` ? newBotGroup : undefined}
       moving={
         picked.has(row.id) || (moving && row.machine === undefined && row.kind !== "project" && row.id === keys.cursor)
       }
@@ -312,27 +322,10 @@ export const RailView = memo(function RailView({ model, narrow }: { model: AppMo
       onMenu={handlersFor(row.id).onMenu}
     />
   )
-  const botsAt = rows.findIndex((row) => row.id === `project:${BOTS_KEY}`)
-  const nextProject = rows.findIndex((row, i) => i > botsAt && row.kind === "project")
-  const searching = filters.search.active ? filters.search.query : ""
-  const groupsAt =
-    botsAt < 0
-      ? searching
-        ? 0
-        : -1
-      : filters.collapsed.has(`project:${BOTS_KEY}`)
-        ? -1
-        : nextProject < 0
-          ? rows.length
-          : nextProject
   const withGroups = (body: ReactNode[]) =>
-    groupsAt < 0
-      ? body
-      : [
-          ...body.slice(0, groupsAt),
-          <GroupRailRows key="bot-groups" model={model} query={searching} task={(id) => byId.get(id)} />,
-          ...body.slice(groupsAt),
-        ]
+    withGroupRows(body, rows, filters.collapsed, filters.search.active ? filters.search.query : "", (query) => (
+      <GroupRailRows key="bot-groups" model={model} query={query} task={(id) => byId.get(id)} />
+    ))
   const archive = picked.size > 0 && <ArchiveButton model={model} picked={picked} clear={clearPick} />
   const nav = (
     <nav

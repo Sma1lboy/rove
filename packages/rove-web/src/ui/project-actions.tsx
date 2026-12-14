@@ -1,4 +1,4 @@
-import { IconFilter2, IconPlus } from "@tabler/icons-react"
+import { IconFilter2, IconPlus, IconUsersPlus } from "@tabler/icons-react"
 import { t } from "../i18n/index.ts"
 import { openPage, openSessions } from "../layout.ts"
 import { openViewMenu } from "../rail-sort.ts"
@@ -13,6 +13,7 @@ export function GroupActions(props: {
   collapsed: boolean
   onToggle: () => void
   onNewTask?: (() => void) | undefined
+  onNewGroup?: (() => void) | undefined
 }) {
   const { repo, label, collapsed } = props
   const bots = props.bots
@@ -48,6 +49,18 @@ export function GroupActions(props: {
         >
           <IconFilter2 className="size-3" stroke={2.5} aria-hidden="true" />
         </button>
+        {props.onNewGroup && (
+          <button
+            type="button"
+            className={PROJECT_ADD}
+            title={t("bots.newGroup")}
+            aria-label={t("bots.newGroup")}
+            aria-haspopup="dialog"
+            onClick={props.onNewGroup}
+          >
+            <IconUsersPlus className="size-3.5" stroke={2.25} aria-hidden="true" />
+          </button>
+        )}
         {props.onNewTask && (
           <button
             type="button"

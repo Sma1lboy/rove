@@ -142,13 +142,14 @@ export function GroupDialog({
   )
 }
 
-export function newGroup(model: AppModel, preset?: readonly string[]) {
+export function newGroup(model: AppModel, preset?: readonly string[], made?: () => void) {
   dialog.set(
     <GroupDialog
       model={model}
       preset={preset}
       saved={(next) => {
         freshGroups.add(next.id)
+        made?.()
         openGroup(next.id)
       }}
     />,
