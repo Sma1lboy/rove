@@ -3,6 +3,7 @@ import { createECDH } from "node:crypto"
 import { mkdtempSync, readFileSync, statSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
+import { NoticeFeed } from "../src/notices.ts"
 import type { TasksPayload } from "../src/protocol.ts"
 import { PushHub, type PushMessage } from "../src/push.ts"
 import { b64url } from "../src/web-push.ts"
@@ -18,7 +19,9 @@ const tasks = (states: Record<string, string>) =>
     tasks: Object.entries(states).map(([id, state]) => ({ id, title: `T ${id}`, activity: { state, forMs: 0 } })),
   }) as unknown as TasksPayload
 
-function hub(opts: { crossTask?: boolean; valid?: (c: string) => boolean; status?: number } = {}) {
+function hub(
+  opts: { crossTask?: boolean; valid?: (c: string) => boolean; status?: number; notices?: NoticeFeed } = {},
+) {
   const path = join(mkdtempSync(join(tmpdir(), "rove-push-")), "bridge", "push.json")
   const sent: { endpoint: string; message: PushMessage }[] = []
   let listener: ((p: TasksPayload) => void) | null = null
@@ -32,6 +35,7 @@ function hub(opts: { crossTask?: boolean; valid?: (c: string) => boolean; status
         }
       },
     },
+    notices: opts.notices,
     crossTask: () => opts.crossTask ?? true,
     credentialValid: opts.valid ?? (() => true),
     send: async (target, message) => {
@@ -85,6 +89,33 @@ describe("PushHub", () => {
     await off.push({ a: "running" })
     await off.push({ a: "turn_complete" })
     expect(off.sent).toEqual([])
+  })
+
+  test("a notice sent with push reaches every phone even while a page is open; one without push never does", async () => {
+    const notices = new NoticeFeed()
+    const { h, sent } = hub({ notices, crossTask: false })
+    h.subscribe(sub(FCM), "phone")
+    h.setVisible("bridge-1", true)
+    const at = Date.now()
+    notices.push({ title: "build green", kind: "done", at })
+    notices.push({
+      title: "3 PRs wait on you",
+      body: "#12 #14 #19",
+      kind: "done",
+      source: "Daybook",
+      at: at + 1,
+      push: true,
+    })
+    notices.push({ title: "untitled", kind: "error", taskId: "t1", at: at + 2, push: true })
+    await Bun.sleep(0)
+    expect(sent.map((s) => s.message)).toEqual([
+      { taskId: "", kind: "done", title: "Daybook", body: "3 PRs wait on you\n#12 #14 #19", tag: `notice:${at + 1}` },
+      { taskId: "t1", kind: "error", title: "Rove", body: "untitled", tag: `notice:${at + 2}` },
+    ])
+    h.unsubscribe(FCM, "phone")
+    notices.push({ title: "after", kind: "done", at: at + 3, push: true })
+    await Bun.sleep(0)
+    expect(sent.length).toBe(2)
   })
 
   test("a revoked credential's subscription is dropped unsent, and a push service's 410 drops its own", async () => {

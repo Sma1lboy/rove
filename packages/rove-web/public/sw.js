@@ -416,10 +416,12 @@ self.addEventListener("push", (event) => {
   const taskId = typeof message.taskId === "string" ? message.taskId : ""
   const kind = typeof message.kind === "string" ? message.kind : "done"
   const title = typeof message.title === "string" && message.title ? message.title : "Rove"
+  const body = typeof message.body === "string" ? message.body : (GLYPH[kind] ?? "")
+  const tag = typeof message.tag === "string" ? message.tag : `task:${taskId}:${kind}`
   event.waitUntil(
     self.registration.showNotification(`Rove — ${title}`, {
-      body: GLYPH[kind] ?? "",
-      tag: `task:${taskId}:${kind}`,
+      body,
+      tag,
       icon: "icon-192.png",
       data: { taskId },
     }),

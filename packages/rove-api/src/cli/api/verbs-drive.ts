@@ -71,7 +71,7 @@ export const DRIVE_VERBS: readonly VerbSpec[] = [
     name: "notify",
     group: "drive",
     summary:
-      "Show a toast in every attached Rove UI — broadcast over the daemon's notice.event channel. Agents/scripts use it to surface 'done / needs input / error' moments without touching the task's session. Returns `clients` (attached connections; 0 = no UI showed the toast).",
+      "Show a toast in every attached Rove UI — broadcast over the daemon's notice.event channel. Agents/scripts use it to surface 'done / needs input / error' moments without touching the task's session. Returns `clients` (attached connections; 0 = no UI showed the toast). With --push it also reaches the owner's phone: the way a bot, routine or script tells the owner something while they are away.",
     flags: [
       {
         name: "title",
@@ -99,7 +99,14 @@ export const DRIVE_VERBS: readonly VerbSpec[] = [
         name: "source",
         type: "string",
         placeholder: "TAG",
-        description: "Free-form origin tag (e.g. an agent name) recorded on the event.",
+        description:
+          "Free-form origin tag (e.g. a bot name) recorded on the event and used as the phone notification's title. Defaults to the calling session's title.",
+      },
+      {
+        name: "push",
+        type: "bool",
+        description:
+          "Also send it to every phone and browser that turned on Web Push (Settings → Notifications → Notify when this page is closed), even while a Rove page is open. Not limited by any chat app's reply window. At most 6 per sender and 20 in total per hour: the reply has `pushed: true`, or `pushed: false` with `throttled`.",
       },
     ],
     handler: async (ctx) => {
@@ -109,6 +116,8 @@ export const DRIVE_VERBS: readonly VerbSpec[] = [
         kind: ctx.args.str("kind") ?? "done",
         taskId: ctx.args.str("task-id"),
         source: ctx.args.str("source"),
+        fromTaskId: process.env.ROVE_TASK_ID,
+        ...(ctx.args.bool("push") ? { push: true } : {}),
       })
     },
   },

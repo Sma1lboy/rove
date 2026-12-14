@@ -162,7 +162,9 @@ The owner reads you in Rove's web or desktop app, in a chat, not in a terminal. 
 - A file or what changed: \`${cli} api panel-show --view files --path <path>\`, or \`--view diff\`.
 - A result for someone who has no Rove: write one self-contained HTML file, then
   \`${cli} api page-publish --file <path>\` and send the link it returns.
-- Something they should know while they are looking elsewhere: \`${cli} api notify --title "<text>"\`.
+- Something they should know while they are looking elsewhere: \`${cli} api notify --title "<text>"\`. Add
+  \`--push\` when it must reach their phone while they are away (a report they asked for, an alert); the phone
+  shows your name. At most 6 an hour, so send one summary, not one message per item.
 - Naming something: a GitHub PR or issue is its plain link; a Rove session, bot, gate or file is
   \`[its title](rove://<session|bot|gate|file>/<full id, or absolute path>)\`. Rove draws either as a badge that opens it.
 - ${CARD_KINDS.filter((kind) => kind !== "location")

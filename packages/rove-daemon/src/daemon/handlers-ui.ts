@@ -4,11 +4,13 @@ import { objectPayload, optionalBoolean, optionalString, requireNumber, requireS
 import { senderOf } from "./handlers-dispatch.ts"
 import type { DaemonRequestHandler } from "./handlers.ts"
 import { ptyScopeFor } from "./pty-alias.ts"
+import { PUSH_LIMITS, PushThrottle } from "./push-throttle.ts"
 import { displayTaskTitle } from "./serialize-task.ts"
 
 const PROMPT_DEFAULT_TIMEOUT_MS = 120_000
 const PROMPT_MAX_TIMEOUT_MS = 600_000
 const TAB_CLOSE_TUI_TIMEOUT_MS = 750
+const pushThrottle = new PushThrottle()
 
 function reaches(ctx: Parameters<DaemonRequestHandler["handle"]>[1], channel: ChannelName): boolean {
   return ctx.daemon.hasSubscribersFor?.(channel) ?? true
@@ -286,9 +288,19 @@ export const UI_HANDLERS: readonly DaemonRequestHandler[] = [
       if (kind.trim() === "") throw new Error("kind must be a non-empty string")
       const taskId = optionalString(payload, "taskId")
       if (taskId !== undefined && !ctx.orch.getTask(taskId)) throw new Error(`task not found: ${taskId}`)
-      const source = optionalString(payload, "source")
-      ctx.bus.publish("notice.event", { title, body, kind, taskId, at: Date.now(), source })
-      return { ok: true, clients: ctx.daemon.clientCount() }
+      const sender = senderOf(payload)
+      const senderTask = sender ? ctx.orch.getTask(sender.taskId) : undefined
+      const source = optionalString(payload, "source") ?? (senderTask ? displayTaskTitle(senderTask) : undefined)
+      const at = Date.now()
+      const pushed = optionalBoolean(payload, "push") === true ? pushThrottle.take(source ?? "", at) : undefined
+      ctx.bus.publish("notice.event", { title, body, kind, taskId, at, source, ...(pushed ? { push: true } : {}) })
+      const throttled = `at most ${PUSH_LIMITS.perSource} pushes per sender and ${PUSH_LIMITS.total} in total per hour`
+      return {
+        ok: true,
+        clients: ctx.daemon.clientCount(),
+        ...(pushed === undefined ? {} : { pushed }),
+        ...(pushed === false ? { throttled } : {}),
+      }
     },
   },
   {

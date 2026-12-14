@@ -237,6 +237,29 @@ describe("daemon handler registry", () => {
       expect(payload.source).toBe("api")
     })
 
+    it("marks a --push notice for phones, names the sender, and throttles a noisy sender without dropping the toast", async () => {
+      const { ctx, rec } = fakeCtx({
+        getTask: (id: string) => (id === "bot1" ? { ...TASK, title: "Tech Radar" } : undefined),
+      })
+      const first = await dispatch("notice.send", { title: "radar", push: true, fromTaskId: "bot1" }, ctx)
+      expect(first).toEqual({ ok: true, clients: 1, pushed: true })
+      expect((rec.published[0] as { payload: Record<string, unknown> }).payload).toMatchObject({
+        source: "Tech Radar",
+        push: true,
+      })
+      for (let i = 1; i < 6; i++)
+        await dispatch("notice.send", { title: `radar ${i}`, push: true, fromTaskId: "bot1" }, ctx)
+      const over = await dispatch("notice.send", { title: "radar 7", push: true, fromTaskId: "bot1" }, ctx)
+      expect(over).toMatchObject({ ok: true, pushed: false, throttled: expect.stringContaining("6 pushes per sender") })
+      const last = (rec.published.at(-1) as { payload: Record<string, unknown> }).payload
+      expect(last.title).toBe("radar 7")
+      expect(last.push).toBeUndefined()
+      await expect(
+        dispatch("notice.send", { title: "other bot", push: true, source: "Service Watch" }, ctx),
+      ).resolves.toMatchObject({ pushed: true })
+      await expect(dispatch("notice.send", { title: "toast only" }, ctx)).resolves.toEqual({ ok: true, clients: 1 })
+    })
+
     it("rejects an empty kind and an unknown task", async () => {
       const { ctx, rec } = fakeCtx({ getTask: () => undefined })
       await expect(dispatch("notice.send", { title: "x", kind: "  " }, ctx)).rejects.toThrow(
