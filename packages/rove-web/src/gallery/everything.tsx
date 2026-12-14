@@ -7,6 +7,7 @@ import { type Mode, cssVars, paletteFor } from "../prefs-theme.ts"
 import type { ThemeEntry } from "../prefs.ts"
 import { Segmented } from "../ui/segmented.tsx"
 import { SECTIONS } from "./gallery.tsx"
+import { StressTiles } from "./stress.tsx"
 import { InWall } from "./tile.tsx"
 
 const SITE = "https://ui.rove.run/components/"
@@ -120,12 +121,14 @@ export function Everything() {
   const [mode, setMode] = useState<Mode>("dark")
   return (
     <InWall value>
-      <main className="flex h-dvh flex-col flex-wrap content-start gap-2.5 overflow-x-auto overflow-y-hidden bg-paper p-4 font-sans text-body text-ink">
+      <main className="flex h-dvh flex-col flex-wrap content-start gap-2.5 overflow-x-auto overflow-y-hidden bg-paper p-4 [&_[data-sonner-toaster]]:hidden font-sans text-body text-ink">
         <section className="flex w-72 flex-none flex-col gap-2.5 rounded-md border-hairline border-line bg-surface px-3 py-2.5">
           <h1 className="m-0 font-mono text-display font-bold text-primary">rove</h1>
           <p className="m-0 text-muted-foreground">
             Every component on one wall. First the {items.length} pieces of Rove UI, one tile for each variant and state
-            ({Object.keys(demos).length} tiles), then what rove-web keeps for itself. Scroll sideways.
+            ({Object.keys(demos).length} tiles), then what rove-web keeps for itself. The first column of tiles is for
+            piling things up: several toasts, a dialog with menus inside, long text, loading and failure. Scroll
+            sideways.
           </p>
           <Segmented
             label="Theme"
@@ -137,6 +140,9 @@ export function Everything() {
             }}
           />
         </section>
+        <Kind title="Stacked and edge cases">
+          <StressTiles />
+        </Kind>
         {kinds.map(([title, names]) => (
           <Kind key={title} title={`Rove UI · ${title}`}>
             {names.map((name) => (
