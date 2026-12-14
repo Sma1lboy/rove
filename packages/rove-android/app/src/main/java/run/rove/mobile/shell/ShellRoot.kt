@@ -2,6 +2,7 @@ package run.rove.mobile.shell
 
 import android.app.Activity
 import androidx.compose.foundation.background
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -22,6 +23,7 @@ import androidx.core.graphics.ColorUtils
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import run.rove.mobile.ui.Rove
+import run.rove.mobile.ui.RoveTheme
 
 /**
  * Top-level shell container mirroring iOS `ShellRoot.swift`:
@@ -78,6 +80,8 @@ fun ShellRoot(
     }
 
     val errorMessage = pairingError?.let { shellLinkErrorText(it) }
+    val relay = PairCode.relay(current)
+    val pageDark = pageColor?.let { ColorUtils.calculateLuminance(it.toArgb()) <= 0.5 } ?: isSystemInDarkTheme()
 
     fun tryPair(link: String): Boolean = try {
         model.pair(link)
@@ -87,6 +91,10 @@ fun ShellRoot(
     } catch (e: ShellLinkException) {
         onPairingError(e.error)
         false
+    }
+
+    fun paired(link: String, name: String?) {
+        if (tryPair(link) && name != null) model.name(name)
     }
 
     Box(Modifier.fillMaxSize().background(effectiveBg)) {
@@ -105,32 +113,36 @@ fun ShellRoot(
                     onLoaded = { lastLoadedMs = System.currentTimeMillis() },
                     onHost = { model.name(it) },
                 )
-                failure?.let { msg ->
-                    ShellFailedScreen(
-                        computer = current,
-                        message = msg,
-                        failedAtMs = failedAtMs,
-                        lastLoadedMs = lastLoadedMs,
-                        onRetry = { reloadToken += 1 },
-                        onComputers = { switching = true },
-                    )
-                }
-                if (switching) {
-                    ComputersSheet(
-                        computers = computers,
-                        current = current,
-                        addingText = pairingText,
-                        addingError = errorMessage,
-                        onAddingText = {
-                            onPairingText(it)
-                            onPairingError(null)
-                        },
-                        onSelect = { model.use(it) },
-                        onForget = { model.forget(it) },
-                        onPair = ::tryPair,
-                        onScan = onScan,
-                        onDismiss = { switching = false },
-                    )
+                RoveTheme(dark = if (failure == null) pageDark else isSystemInDarkTheme()) {
+                    failure?.let { msg ->
+                        ShellFailedScreen(
+                            computer = current,
+                            message = msg,
+                            failedAtMs = failedAtMs,
+                            lastLoadedMs = lastLoadedMs,
+                            onRetry = { reloadToken += 1 },
+                            onComputers = { switching = true },
+                        )
+                    }
+                    if (switching) {
+                        ComputersSheet(
+                            computers = computers,
+                            current = current,
+                            relay = relay,
+                            addingText = pairingText,
+                            addingError = errorMessage,
+                            onAddingText = {
+                                onPairingText(it)
+                                onPairingError(null)
+                            },
+                            onSelect = { model.use(it) },
+                            onForget = { model.forget(it) },
+                            onPair = ::tryPair,
+                            onPaired = ::paired,
+                            onScan = onScan,
+                            onDismiss = { switching = false },
+                        )
+                    }
                 }
             }
             demo && demoBundled -> {
@@ -154,6 +166,8 @@ fun ShellRoot(
                 ShellPairingScreen(
                     text = pairingText,
                     error = errorMessage,
+                    relay = relay,
+                    onPaired = ::paired,
                     onText = {
                         onPairingText(it)
                         onPairingError(null)
