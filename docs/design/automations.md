@@ -60,7 +60,12 @@ writer). Types in [`contracts.ts`](../../packages/rove-daemon/src/daemon/contrac
   `eventTriggers`, or `webhook`); `automationTriggerMode` derives `schedule` vs `event` vs `hybrid`.
   PR-backed triggers (`ci_failed`, `pr_review_requested`) reuse the daemon PR poller's
   `TaskPRStatus` updates via `automation-events.ts` (`startAutomationEventWatcher`), seeded on
-  boot so existing PR states do not replay on restart. Types in
+  boot so existing PR states do not replay on restart. `automation-github-poller.ts` covers the
+  rest of GitHub without a webhook: one `gh api graphql` search per tick for PRs requesting the
+  viewer's review and the viewer's failing PRs, plus `repos/<slug>/events` (with ETag) for each
+  repo a routine scopes to. It dedupes by event id and PR URL, persisted in
+  `<ROVE_HOME>/.rove/automation-github.json`; event ids are not time-ordered, so it keeps a
+  seen set, not a cursor. Types in
   [`automation-contracts.ts`](../../packages/rove-daemon/src/daemon/automation-contracts.ts) and
   [`automation-event-contracts.ts`](../../packages/rove-daemon/src/daemon/automation-event-contracts.ts).
 - **`AutomationRun`** — one firing. `scheduledFor` (when it *should* have run),

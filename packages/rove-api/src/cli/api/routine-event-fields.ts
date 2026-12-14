@@ -14,7 +14,7 @@ export const EVENT_FLAGS: readonly FlagSpec[] = [
     name: "event",
     type: "csv",
     placeholder: "KIND[,KIND…]",
-    description: `Event trigger source(s) (${KIND_LIST}). Works alone (pure event-driven routine, no --schedule) or alongside --schedule (hybrid). '' on update clears event triggers.`,
+    description: `Event trigger source(s) (${KIND_LIST}). Works alone (pure event-driven routine, no --schedule) or alongside --schedule (hybrid). GitHub kinds are polled through the machine's gh login, no webhook needed. '' on update clears event triggers.`,
   },
   {
     name: "event-branch",
