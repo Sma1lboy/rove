@@ -10,7 +10,6 @@ export default function SegmentedDemo() {
       picks={[
         { value: "split", label: "Split" },
         { value: "unified", label: "Unified" },
-        { value: "off", label: "Off" },
       ]}
       onPick={setValue}
     />

@@ -1,27 +1,12 @@
-import { OptionList } from "@sma1lboy/rove-ui/option-list.tsx"
 import { Popover } from "@sma1lboy/rove-ui/popover.tsx"
-import { useState } from "react"
-
-const ENGINES = [
-  { id: "claude", label: "Claude" },
-  { id: "codex", label: "Codex" },
-  { id: "gemini", label: "Gemini" },
-]
 
 export default function PopoverDemo() {
-  const [engine, setEngine] = useState("claude")
   return (
-    <Popover label={`Engine: ${engine}`} title="Pick an engine">
+    <Popover label="Engine: claude" title="Pick an engine">
       {(close) => (
-        <OptionList
-          heading="Engine"
-          options={ENGINES}
-          value={engine}
-          onPick={(id) => {
-            setEngine(id)
-            close()
-          }}
-        />
+        <button type="button" className="px-2 py-1 text-left text-meta" onClick={close}>
+          Claude
+        </button>
       )}
     </Popover>
   )

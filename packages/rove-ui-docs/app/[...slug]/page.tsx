@@ -1,6 +1,9 @@
-import { Preview } from "@/components/preview"
+import { Example, PageLinks, Preview } from "@/components/preview"
 import { ThemeBuilder } from "@/components/theme-builder"
 import { source } from "@/lib/source"
+import { Step, Steps } from "fumadocs-ui/components/steps"
+import { Tab, Tabs } from "fumadocs-ui/components/tabs"
+import { TypeTable } from "fumadocs-ui/components/type-table"
 import { DocsBody, DocsDescription, DocsPage, DocsTitle } from "fumadocs-ui/layouts/docs/page"
 import defaultMdxComponents from "fumadocs-ui/mdx"
 import type { Metadata } from "next"
@@ -15,7 +18,20 @@ export default async function Page(props: PageProps<"/[...slug]">) {
       <DocsTitle>{page.data.title}</DocsTitle>
       <DocsDescription>{page.data.description}</DocsDescription>
       <DocsBody>
-        <MDX components={{ ...defaultMdxComponents, Preview, ThemeBuilder }} />
+        <MDX
+          components={{
+            ...defaultMdxComponents,
+            Example,
+            PageLinks,
+            Preview,
+            Step,
+            Steps,
+            Tab,
+            Tabs,
+            ThemeBuilder,
+            TypeTable,
+          }}
+        />
       </DocsBody>
     </DocsPage>
   )

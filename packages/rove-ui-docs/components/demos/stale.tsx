@@ -1,17 +1,9 @@
-import { Button } from "@sma1lboy/rove-ui/button.tsx"
-import { Pending, Stale } from "@sma1lboy/rove-ui/stale.tsx"
-import { useState } from "react"
+import { Stale } from "@sma1lboy/rove-ui/stale.tsx"
 
 export default function StaleDemo() {
-  const [stale, setStale] = useState(false)
   return (
-    <div className="flex w-full max-w-sm flex-col gap-3">
-      <Button onClick={() => setStale(!stale)}>{stale ? "Fresh again" : "Make it stale"}</Button>
-      <Stale stale={stale}>
-        <p className="m-0">nightly dependency audit</p>
-        <p className="m-0">docs link check</p>
-      </Stale>
-      <Pending rows={2} />
-    </div>
+    <Stale stale>
+      <p className="m-0">nightly dependency audit</p>
+    </Stale>
   )
 }

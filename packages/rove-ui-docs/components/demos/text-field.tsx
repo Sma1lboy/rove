@@ -7,7 +7,6 @@ export default function TextFieldDemo() {
     <TextField
       label="Branch"
       value={value}
-      placeholder="Branch name"
       clearLabel="Clear"
       onChange={setValue}
       onBlur={() => {}}
