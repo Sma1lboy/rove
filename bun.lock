@@ -366,6 +366,7 @@
       "devDependencies": {
         "@hsinsekai-nanami/client": "0.2.4",
         "@sma1lboy/rove-core": "workspace:*",
+        "@sma1lboy/rove-ui-docs": "workspace:*",
         "@tailwindcss/vite": "^4.3.3",
         "@types/bun": "1.3.14",
         "@types/prismjs": "^1.26.6",

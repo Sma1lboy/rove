@@ -327,6 +327,19 @@ function States() {
   )
 }
 
+export const SECTIONS: readonly (readonly [string, ReactNode])[] = [
+  ["Controls", <Controls key="controls" />],
+  ["Lists and rows", <Lists key="lists" />],
+  ["Dialogs, menus and sheets", <OverlayTiles key="overlays" />],
+  ["Composer", <ComposerTiles key="composer" />],
+  ["Phone pieces", <PhoneTiles key="phone" />],
+  ["Chat, transcript and cards", <ChatTiles key="chat" />],
+  ["Bots", <BotTiles key="bots" />],
+  ["Pages, panels and settings on demo data", <LiveTiles key="live" />],
+  ["Marks and status", <Marks key="marks" />],
+  ["States and motion", <States key="states" />],
+]
+
 export function Gallery() {
   return (
     <div className="h-dvh overflow-y-auto bg-paper">
@@ -339,20 +352,7 @@ export function Gallery() {
           </p>
         </header>
         <IndexList />
-        {(
-          [
-            ["Controls", <Controls key="controls" />],
-            ["Lists and rows", <Lists key="lists" />],
-            ["Dialogs, menus and sheets", <OverlayTiles key="overlays" />],
-            ["Composer", <ComposerTiles key="composer" />],
-            ["Phone pieces", <PhoneTiles key="phone" />],
-            ["Chat, transcript and cards", <ChatTiles key="chat" />],
-            ["Bots", <BotTiles key="bots" />],
-            ["Pages, panels and settings on demo data", <LiveTiles key="live" />],
-            ["Marks and status", <Marks key="marks" />],
-            ["States and motion", <States key="states" />],
-          ] as const
-        ).map(([title, tiles]) => (
+        {SECTIONS.map(([title, tiles]) => (
           <section key={title} className="flex flex-col gap-2.5">
             <h2 className="m-0 font-mono text-meta text-subtle">{title}</h2>
             <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">{tiles}</div>
