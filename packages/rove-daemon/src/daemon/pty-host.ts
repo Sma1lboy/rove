@@ -23,7 +23,7 @@ import {
   sessionInfo,
 } from "./pty-observability.ts"
 import { WarmSpare } from "./pty-warm.ts"
-import { parseTerminalDefaultColors } from "./terminal-colors.ts"
+import { type TerminalDefaultColors, formatColorSchemeReport, parseTerminalDefaultColors } from "./terminal-colors.ts"
 import { replayStart, terminalModePreamble } from "./terminal-modes.ts"
 
 export type { PtyHostStats, PtySessionInfo } from "./pty-observability.ts"
@@ -148,7 +148,7 @@ export class PtyHost {
     }
     if (created || respawned) this.opts.onSessionSpawned?.(key)
     const defaultColors = parseTerminalDefaultColors(spec.defaultColors)
-    if (defaultColors) session.defaultColors = defaultColors
+    if (defaultColors) this.setColors(key, defaultColors)
     session.sinks.set(token, sink)
     if (answersQueries) session.emulatorSinks.add(token)
     else session.emulatorSinks.delete(token)
@@ -207,6 +207,18 @@ export class PtyHost {
       this.opts.log?.("pty", `write failed on ${key} (${data.length} bytes): ${String(error)}`)
       return false
     }
+  }
+
+  setColors(key: string, colors: TerminalDefaultColors): void {
+    const session = this.sessions.get(key)
+    if (!session) return
+    const before = session.defaultColors
+    session.defaultColors = colors
+    if (before.foreground === colors.foreground && before.background === colors.background) return
+    if (!session.alive || !session.modes.modes.colorSchemeReport) return
+    try {
+      session.proc?.write(formatColorSchemeReport(colors))
+    } catch {}
   }
 
   resize(key: string, cols: number, rows: number): void {

@@ -22,6 +22,7 @@ export const OPS = [
   "term.attach",
   "term.input",
   "term.resize",
+  "term.colors",
   "term.detach",
   "term.ack",
   "term.revive",

@@ -206,17 +206,18 @@ async function handle(
         optInt(a, "rows", 4, 500) ?? 24,
       )
       return {}
+    case "term.colors":
+      return owner(str(a, "stream")).colors(str(a, "stream"), str(a, "foreground"), str(a, "background"))
     case "term.ack":
       conn.streamOwner.get(str(a, "stream"))?.ack(str(a, "stream"), optInt(a, "chars", 0, 1e9) ?? 0)
       return {}
-    case "term.detach":
-      {
-        const stream = str(a, "stream")
-        const forwarder = conn.streamOwner.get(stream) ?? conn.terminal
-        conn.streamOwner.delete(stream)
-        await forwarder?.detach(stream)
-      }
+    case "term.detach": {
+      const stream = str(a, "stream")
+      const forwarder = conn.streamOwner.get(stream) ?? conn.terminal
+      conn.streamOwner.delete(stream)
+      await forwarder?.detach(stream)
       return {}
+    }
     case "term.revive": {
       const taskId = str(a, "taskId")
       const tabId = str(a, "tabId")

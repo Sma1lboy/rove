@@ -37,6 +37,16 @@ export function formatDefaultColorReply(slot: DefaultColorSlot, colors: Terminal
   return `\x1b]${slot};rgb:${oscRgb(color)}\x1b\\`
 }
 
+const luminance = (hex: string) =>
+  [1, 3, 5].reduce((sum, at, i) => sum + Number.parseInt(hex.slice(at, at + 2), 16) * [0.2126, 0.7152, 0.0722][i], 0)
+
+const COLOR_SCHEME = { dark: 1, light: 2 } as const
+
+export function formatColorSchemeReport(colors: TerminalDefaultColors): string {
+  const light = luminance(colors.background) > luminance(colors.foreground)
+  return `\x1b[?997;${light ? COLOR_SCHEME.light : COLOR_SCHEME.dark}n`
+}
+
 function trailingQueryPrefix(text: string): string {
   const maxLength = QUERY_PREFIXES[0].length + 1
   const start = Math.max(0, text.length - maxLength)

@@ -1,6 +1,7 @@
 import type { Terminal } from "@xterm/xterm"
+import type { BridgeClient } from "./bridge.ts"
 import { isNarrow, onNarrowChange } from "./layout.ts"
-import { terminalFontFamily, terminalFontSize } from "./prefs-theme.ts"
+import { terminalFontFamily, terminalFontSize, terminalTheme } from "./prefs-theme.ts"
 import { prefsStore } from "./prefs.ts"
 
 export const termLook = () => {
@@ -66,6 +67,11 @@ export const XTERM_THEME = {
   brightMagenta: "#9b87f5",
   brightCyan: "#e0ab96",
   brightWhite: "#eae7df",
+}
+
+export const syncTermColors = (client: BridgeClient, stream: string): void => {
+  const { foreground, background } = terminalTheme.get() ?? XTERM_THEME
+  void client.request("term.colors", { stream, foreground, background }).catch(() => {})
 }
 
 export const NERD_SYMBOLS_FAMILY = "Rove Nerd Symbols"

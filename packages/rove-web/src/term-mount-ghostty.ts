@@ -28,7 +28,7 @@ import {
 import { ghosttyScreenRows } from "./term-ghostty-screen.ts"
 import { attachGhosttyScroll } from "./term-ghostty-scroll.ts"
 import { ctrlChord } from "./term-keys.ts"
-import { FONT_FAMILY, XTERM_THEME, termFontSize, termLook } from "./term-look.ts"
+import { FONT_FAMILY, XTERM_THEME, syncTermColors, termFontSize, termLook } from "./term-look.ts"
 import type { MountOpts } from "./term-mount.ts"
 import { createReplyGate } from "./term-replies.ts"
 import { createAcks, decode, resetPayload, streamPayload } from "./term-wire.ts"
@@ -226,6 +226,7 @@ export async function mountGhosttyTerminal(o: MountOpts): Promise<TermHandle> {
       for (const h of held) writeAcked(h.bytes, h.chars)
       stream = res.stream
       alive = res.alive
+      if (res.alive) syncTermColors(client, res.stream)
       if (res.alive && gterm.geometry.rows > 2) {
         void nudgeRepaint(res.stream)
           .then(() => {
@@ -328,7 +329,10 @@ export async function mountGhosttyTerminal(o: MountOpts): Promise<TermHandle> {
     el,
     gterm,
     () => disposed,
-    () => images.redraw(),
+    () => {
+      images.redraw()
+      if (stream && alive) syncTermColors(client, stream)
+    },
   )
 
   const offViewport = gterm.on("viewportChange", ({ state }) => {

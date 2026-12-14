@@ -17,7 +17,7 @@ import { reclaimTerminalSize } from "./term-focus.ts"
 import { attachKittyImages } from "./term-images.ts"
 import { ctrlChord } from "./term-keys.ts"
 import { linkProvider } from "./term-links.ts"
-import { FONT_FAMILY, XTERM_THEME, followFontSize, termFontSize, termLook } from "./term-look.ts"
+import { FONT_FAMILY, XTERM_THEME, followFontSize, syncTermColors, termFontSize, termLook } from "./term-look.ts"
 import { withExtendedAnsi } from "./term-palette.ts"
 import { createReplyGate } from "./term-replies.ts"
 import { linesFromBottom, viewportAfterWrite } from "./term-scroll.ts"
@@ -218,6 +218,7 @@ export function mountTerminal(o: MountOpts): TermHandle {
       for (const h of held) writeAcked(h.bytes, h.chars)
       stream = res.stream
       alive = res.alive
+      if (res.alive) syncTermColors(client, res.stream)
       if (res.alive && term.rows > 2) {
         void nudgeRepaint(res.stream)
           .then(() => window.setTimeout(cover.lower, 250))
@@ -306,6 +307,7 @@ export function mountTerminal(o: MountOpts): TermHandle {
   const offTheme = terminalTheme.subscribe(() => {
     term.options.theme = withExtendedAnsi(terminalTheme.get() ?? XTERM_THEME)
     paintHost()
+    if (stream && alive) syncTermColors(client, stream)
   })
 
   const detachCopy = attachCopy(term, el, typing, o.copyText, o.pasteImage, replies.replaying)
