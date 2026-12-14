@@ -1,7 +1,0 @@
-{
-  "$schema": "https://unpkg.com/knip@6/schema.json",
-  "entry": ["src/cli/launcher.ts!", "test/**/*.{ts,tsx}"],
-  "project": ["src/**/*.{ts,tsx}", "scripts/**/*.ts"],
-  "ignoreBinaries": ["tmux", "wslpath", "ps"],
-  "ignoreDependencies": ["@sma1lboy/rove-pty-win32"]
-}

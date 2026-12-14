@@ -1,6 +1,0 @@
-.vercel
-node_modules
-.shots/
-themes/*.package.json
-themes/packages.json
-themes/shots/

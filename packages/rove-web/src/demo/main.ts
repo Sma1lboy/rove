@@ -1,9 +1,0 @@
-import { demoLoad, demoTransport } from "./transport.ts"
-
-if (new URLSearchParams(location.search).has("recap")) {
-  localStorage.setItem("rove.web.sessions.recap.v1:/work/payments-api", "[]")
-}
-Reflect.set(globalThis, "__roveRelay", demoTransport)
-if (new URLSearchParams(location.search).has("load") && demoLoad.get() === null) demoLoad.set("live")
-void import("../main.tsx")
-void import("./load-switch.tsx").then((it) => it.mountLoadSwitch())
