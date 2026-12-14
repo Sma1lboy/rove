@@ -18,7 +18,6 @@ export const AGENT_STATES = [
 export type AgentState = (typeof AGENT_STATES)[number]
 
 const GRID = 8
-const FPS = 12
 const MID = (GRID - 1) / 2
 
 type Shade = (x: number, y: number, t: number) => number
@@ -75,7 +74,13 @@ const FORK: readonly (readonly Point[])[] = [
 const LINES = [0b01010100, 0b10111010, 0b01101101, 0b11011010]
 const BARS = [3, 6, 4, 7, 2, 5]
 const RISE = [4, 6, 8]
-const PULSE = [3.5, 3.5, 2.5, 1.5, 1.5, 1.5, 2.5]
+const PULSE = [3.5, 2.5, 2.5, 1.5, 1.5, 0.5, 0.5, 1.5, 2.5, 3.5]
+const VERIFY: readonly Point[] = [
+  [1.9, 3.1],
+  [2.75, 4.15],
+  [3.6, 5.2],
+  [5.4, 3.3],
+]
 
 const SHADE: Record<AgentState, Shade> = {
   thinking: (x, y, t) => {
@@ -89,39 +94,39 @@ const SHADE: Record<AgentState, Shade> = {
     const d = Math.hypot(x - MID, y - MID)
     if (d >= 4) return 0
     if (d >= 3) return 1
-    if (y === 4 || Math.abs(x - MID - Math.cos(t * 2.2) * 2.6) < 0.5) return 1
+    if (y === 4 || Math.abs(x - MID - (0.5 - frac(t / 1.12)) * GRID) < 0.5) return 1
     return (x + y) % 2 ? DIM : 0
   },
   reading: (x, y, t) => {
     if (y % 2 === 0) return 0
     const line = (y - 1) / 2
-    const at = frac(t / 1.8) * 4
+    const at = frac(t / 1.32) * 4
     if (Math.floor(at) === line) return x <= frac(at) * 11 ? 1 : DIM
     return ((LINES[line] as number) >> x) & 1 ? DIM : 0
   },
   streaming: (x, y, t) => {
-    const off = Math.abs(y - MID - Math.sin(x * 1.05 - t * 4.2) * 1.15)
+    const off = Math.abs(y - MID - Math.sin(x * 1.05 - t * 3.9) * 1.15)
     return off < 0.7 ? 1 : off < 1.7 && noise(x, y, Math.floor(t * 6)) > 0.5 ? DIM : 0
   },
   planning: (x, y, t) => {
-    if (reach(x, y, PLAN, clamp(frac(t / 2.4) * 1.35)) < THIN) return 1
+    if (reach(x, y, PLAN, clamp(frac(t / 5.6) * 1.15)) < THIN) return 1
     return PLAN.some(([px, py]) => Math.abs(x - px) + Math.abs(y - py) <= 1) ? DIM : 0
   },
   executing: (x, y, t) => {
     if (x % 3 === 2) return 0
     const bar = Math.floor(x / 3)
-    const phase = frac(t / 2.4)
+    const phase = frac(t / 1.77)
     const grown = phase < 0.8 ? clamp(phase * 3.2 - bar * 0.7) : clamp((1 - phase) * 5)
     const fill = (0.55 + 0.45 * grown) * (RISE[bar] as number) - (GRID - 1 - y)
     return fill >= 1 ? 1 : fill > 0 ? DIM : 0
   },
   waiting: (x, y, t) => {
-    const half = PULSE[Math.floor(t * 5) % PULSE.length] as number
+    const half = PULSE[Math.floor(t / 0.27) % PULSE.length] as number
     const d = Math.max(Math.abs(x - MID), Math.abs(y - MID))
     return d === half ? 1 : d < half ? DIM : 0
   },
   syncing: (x, y, t) => {
-    const at = frac(t / 1.3) * 1.3
+    const at = frac(t / 0.85) * 1.3
     let v = 0
     for (const arm of FORK) {
       if (reach(x, y, arm) < THIN) v = Math.max(v, DIM)
@@ -131,14 +136,15 @@ const SHADE: Record<AgentState, Shade> = {
   },
   indexing: (x, y, t) => {
     if (y % 2 === 0) return 0
-    const step = t / 0.45
+    const step = t / 0.625
     const slot = (y - 1) / 2
     const length = BARS[(Math.floor(step) + slot) % BARS.length] as number
     const indent = (Math.floor(step) + slot) % 3
     if (x < indent || x >= indent + length) return 0
     return slot === 3 && x - indent > frac(step) * length ? DIM : 1
   },
-  verifying: (x, y, t) => (reach(x, y, CHECK, clamp(frac(t / 1.8) * 1.5)) < BOLD ? 1 : 0),
+  verifying: (x, y, t) =>
+    reach(x, y, VERIFY, Math.max(0.02, clamp(frac(Math.floor(t * 10) / 15) * 1.2))) < 0.7 ? 1 : 0,
   done: (x, y) => (reach(x, y, CHECK) < BOLD ? 1 : 0),
   error: (x, y) =>
     Math.min(Math.abs(x - y), Math.abs(x + y - 2 * MID)) < 1.35 && Math.max(Math.abs(x - MID), Math.abs(y - MID)) < 3.4
@@ -184,14 +190,9 @@ function paint(canvas: HTMLCanvasElement, state: AgentState, t: number): void {
 
 type Tick = (t: number) => void
 const ticking = new Set<Tick>()
-let frame = -1
 
 function tick(now: number): void {
-  const step = Math.floor((now / 1000) * FPS)
-  if (step !== frame) {
-    frame = step
-    for (const each of ticking) each(step / FPS)
-  }
+  for (const each of ticking) each(now / 1000)
   if (ticking.size) requestAnimationFrame(tick)
 }
 
