@@ -11,11 +11,12 @@ import { openMachines } from "./machines-dialog.tsx"
 import { RemoteNotice } from "./machines-view.tsx"
 import { type AppModel, selectedRow } from "./model.ts"
 import { trackNav } from "./nav-history.ts"
+import { awaitsTerminal } from "./opening-session.ts"
 import { PagesHost } from "./pages-host.tsx"
 import { type NarrowView, narrowView, openNarrowView } from "./panel-layout.ts"
 import type { PanelKind } from "./panel-model.ts"
 import { showPanel } from "./panel-state.ts"
-import { PreparingWorktree, useSlowSetup } from "./preparing-worktree.tsx"
+import { PreparingWorktree, useOpening, useSlowSetup } from "./preparing-worktree.tsx"
 import { NarrowBackBar, VIEWS, showNarrowView } from "./rail-chrome.tsx"
 import { composerKey } from "./retry-seed.ts"
 import { useChatReadable } from "./screen-chat.ts"
@@ -52,6 +53,7 @@ import {
   CHAT_MAIN,
   HEAD_FLOAT,
   PANE,
+  PANE_COVER,
   PLACEHOLDER_BOX,
   TERM_UNDER_CHAT,
   WORKSPACE,
@@ -108,6 +110,9 @@ function CurrentWorkspace({ model, narrow }: WorkspaceProps) {
   const taskInk = useTaskColor(task?.id)
   const composing = useStore(newSession)
   const preparing = useSlowSetup(useStore(model.preparing))
+  const terminalDue = !!task && !task.archived && task.connector !== "inbox" && awaitsTerminal(task)
+  const opening = useOpening(task && terminalDue ? task.id : null, tabs.length > 0)
+  const tabless = tabsKnown && tabs.length === 0 && !opening.pending
   const launching = useStore(launchFocus)
   const pack = useActiveThemePackage()
   const mode = useMode()
@@ -281,8 +286,13 @@ function CurrentWorkspace({ model, narrow }: WorkspaceProps) {
               <RemoteNotice host={remoteTask.machine.label} onMachines={() => openMachines(model)} />
             </div>
           )}
-          {task && tabsKnown && tabs.length === 0 && !panelOn && !chatOn && task.connector !== "inbox" && noTabs(task)}
-          {task && tabsKnown && tabs.length === 0 && !panelOn && task.connector === "inbox" && (
+          {task && opening.shown && !panelOn && !chatOn && (
+            <div className={PANE_COVER}>
+              <PreparingWorktree title={task.title} opening />
+            </div>
+          )}
+          {task && tabless && !panelOn && !chatOn && task.connector !== "inbox" && noTabs(task)}
+          {task && tabless && !panelOn && task.connector === "inbox" && (
             <Suspense fallback={null}>
               <ExternalMessage model={model} taskId={task.id} stamp={task.title} fallback={noTabs(task)} />
             </Suspense>

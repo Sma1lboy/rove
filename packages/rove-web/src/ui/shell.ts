@@ -161,6 +161,7 @@ export const PLACEHOLDER_BOX = `${PLACEHOLDER} flex flex-col items-center gap-3 
 export const WORKSPACE = "workspace isolate row-1 flex min-h-0 min-w-0 flex-col gap-1.5 px-1 pt-2 pb-1 keyboard:pb-0"
 export const PANE =
   "relative flex min-h-0 flex-1 overflow-hidden rounded-md border-hairline border-transparent bg-background narrow:rounded-none narrow:border-0"
+export const PANE_COVER = "absolute inset-0 z-10 flex bg-background"
 export const DITHER_WAVE = "pointer-events-none absolute inset-0 z-20 size-full rounded-[inherit]"
 
 export const TERM_PANE = "relative flex min-w-0 flex-1 flex-col"

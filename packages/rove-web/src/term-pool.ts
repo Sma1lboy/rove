@@ -2,6 +2,7 @@ import type { BridgeClient } from "./bridge.ts"
 import { type Notice, type TermHandle, streamKey } from "./term-contract.ts"
 import { type TermEngine, activeTermEngine } from "./term-engine.ts"
 import type { MountOpts } from "./term-mount.ts"
+import { notePainted } from "./term-painted.ts"
 import { TERM_BOX } from "./ui/shell.ts"
 import { requireChunk } from "./version-reload.ts"
 
@@ -67,26 +68,6 @@ interface Pool {
 }
 
 const pools = new WeakMap<BridgeClient, Pool>()
-const painted = new Set<string>()
-const paintWaiters = new Map<string, () => void>()
-
-export function whenPainted(taskId: string, fn: () => void): () => void {
-  if (painted.has(taskId)) {
-    fn()
-    return () => {}
-  }
-  paintWaiters.set(taskId, fn)
-  return () => {
-    if (paintWaiters.get(taskId) === fn) paintWaiters.delete(taskId)
-  }
-}
-
-function notePainted(taskId: string): void {
-  painted.add(taskId)
-  const fn = paintWaiters.get(taskId)
-  paintWaiters.delete(taskId)
-  fn?.()
-}
 let parking: HTMLElement | null = null
 
 function poolOf(client: BridgeClient): Pool {

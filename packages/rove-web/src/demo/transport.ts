@@ -1,4 +1,5 @@
 import fixture from "../../../rove-ios/Sources/RoveMobile/Demo/demo-fixture.json"
+import { sessionStarting } from "../opening-session.ts"
 import type { RelayTransport } from "../relay-transport.ts"
 import bots from "./bots-fixture.json"
 import { demoGroups } from "./groups.ts"
@@ -37,6 +38,16 @@ if (query.has("bots")) {
       branch: "fix/payment-retries",
     },
     {
+      id: "T-OPENING",
+      kind: "task",
+      status: "in_progress",
+      repo: "/work/payments-api",
+      label: "Add retry backoff",
+      title: "Add retry backoff",
+      branch: "feat/retry-backoff",
+      createdAt: new Date().toISOString(),
+    },
+    {
       id: "T-MERGED",
       kind: "task",
       status: "done",
@@ -68,7 +79,9 @@ if (query.has("bots")) {
     ),
   )
   also("routine.list", "automations", extra.routines)
-  if (isObj(ops["task.tabs"])) ops["task.tabs"] = { ...ops["task.tabs"], ...extra.tabs, "T-MERGED": { tabs: [] } }
+  if (isObj(ops["task.tabs"]))
+    ops["task.tabs"] = { ...ops["task.tabs"], ...extra.tabs, "T-MERGED": { tabs: [] }, "T-OPENING": { tabs: [] } }
+  sessionStarting("T-OPENING")
   Object.assign(ops, extra.ops)
   if (unreadDemo && isObj(ops["task.tabs"])) {
     const yuzu = extra.tasks.find((task) => isObj(task) && task.id === "B-MOMO")
