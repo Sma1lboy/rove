@@ -134,9 +134,7 @@ export function BotAvatar(props: {
         )}
       </span>
       {helmet && <BotMittens action={action} />}
-      {built && action === "working" && (
-        <BuiltFaceWorking ticks={!helmet} laptop={botLaptop(task)} />
-      )}
+      {built && action === "working" && <BuiltFaceWorking ticks={!helmet} laptop={botLaptop(task)} />}
       {built && action === "waiting" && <BuiltFaceWaiting messenger={false} />}
       {built && action === "done" && <BuiltFaceDone thumb={!helmet} />}
       {Badge && (
