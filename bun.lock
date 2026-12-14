@@ -317,6 +317,7 @@
       "version": "0.0.0",
       "dependencies": {
         "@floating-ui/dom": "^1.8.0",
+        "@sma1lboy/rove-core": "workspace:*",
         "@sma1lboy/rove-ui": "workspace:*",
         "@tabler/icons-react": "^3.55.0",
         "fumadocs-core": "^16.15.10",

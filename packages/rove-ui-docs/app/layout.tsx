@@ -8,6 +8,7 @@ export const metadata: Metadata = {
   description:
     "Your first ADE UI components. The component source Rove's web client runs on, installed into your project with the shadcn CLI.",
   openGraph: { type: "website", siteName: "Rove UI", url: "https://ui.rove.run" },
+  twitter: { card: "summary_large_image" },
 }
 
 export default function Layout({ children }: LayoutProps<"/">) {
