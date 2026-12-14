@@ -19,6 +19,7 @@ import {
 import { CONN_ICON } from "./connector-icon.ts"
 import { useContextMeter } from "./context-percent.ts"
 import { ContextPending, ContextReading } from "./context-view.tsx"
+import { useEngineIcons } from "./engine-icons.ts"
 import { GateAsks } from "./gate-asks.tsx"
 import { doing, headlessLive } from "./headless-live.ts"
 import { t, useLocale } from "./i18n/index.ts"
@@ -56,6 +57,7 @@ import {
   botConn,
 } from "./ui/bot.ts"
 import { Button } from "./ui/button.tsx"
+import { EngineIcon } from "./ui/engine-icon.tsx"
 import { Mark } from "./ui/glyph.tsx"
 import { Swap } from "./ui/motion.tsx"
 import { SectionPending, Stale } from "./ui/stale.tsx"
@@ -167,6 +169,7 @@ export function BotPanel({ model, task }: { model: AppModel; task: TaskRow }) {
   const context = useContextMeter(model, task.id, tabId, turn)
   const runtimeTask = tabId === botTab(tabs) ? task : { ...task, engine: null, model: undefined }
   const runtime = useBotRuntime(model, runtimeTask, tabId, tab?.engineName ?? undefined)
+  const engineIcon = useEngineIcons(model).get(runtimeTask.engine?.id ?? "")
   const live = runtime.live
   const state = botAction(
     live?.compacting && task.rowStatus?.kind !== "needs-input" ? "running" : task.rowStatus?.kind,
@@ -259,7 +262,13 @@ export function BotPanel({ model, task }: { model: AppModel; task: TaskRow }) {
           </div>
           {runtime.summary && (
             <div className={BOT_RUNTIME} title={runtime.title || undefined} data-bot-runtime="">
-              <IconCpu className="size-3.5 flex-none" stroke={1.75} aria-hidden="true" />
+              {engineIcon ? (
+                <span className={`${BOT_STATE_LEAD} [&>*]:size-3.5 [&>*]:translate-y-0`}>
+                  <EngineIcon icon={engineIcon} />
+                </span>
+              ) : (
+                <IconCpu className="size-3.5 flex-none" stroke={1.75} aria-hidden="true" />
+              )}
               <Swap on={runtime.summary} className="min-w-0 truncate">
                 <span className="truncate">{runtime.summary}</span>
               </Swap>
