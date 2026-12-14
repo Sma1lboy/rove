@@ -23,6 +23,7 @@ export interface TabCloseDeps {
   readonly resumeTriedRef: { readonly current: Set<string> }
   readonly notifyCannotCloseLast: (tabId: string) => void
   readonly onLastTabClosed?: () => void
+  readonly onActiveClosed?: (closed: TerminalTab, index: number, last: boolean) => void
 }
 
 export interface TabClose {
@@ -68,7 +69,9 @@ export function useTabClose(deps: TabCloseDeps): TabClose {
     }
     deps.updateRef.current(next)
     releaseClosedTabPtys(taskId(), closing, closedId)
-    if (next.tabs.length === 0) deps.onLastTabClosed?.()
+    const last = next.tabs.length === 0
+    if (closing) deps.onActiveClosed?.(closing, current.tabs.indexOf(closing), last)
+    if (last) deps.onLastTabClosed?.()
   }
 
   function retryActive(): void {

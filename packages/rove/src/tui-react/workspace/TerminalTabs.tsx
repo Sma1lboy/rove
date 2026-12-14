@@ -57,6 +57,7 @@ import { TerminalSplit } from "./TerminalSplit"
 import { activeLeafCells } from "./active-leaf-size"
 import type { ChildSpawnRequest, QuickForkSource } from "./quick-fork"
 import { noteAnswerInput } from "./row-status-sync"
+import { offerReopenClosedTab } from "./tab-reopen-toast"
 import { TabStrip } from "./tab-strip"
 import { ensureTabReservation, releaseTabReservation, tabsLoaded, taskTabsView } from "./tabs-sync"
 import { reportTabsDelta, setTaskTabs, shellScratchTasks, tabsByTask, tabsRevision } from "./terminal-tabs-shared"
@@ -262,6 +263,18 @@ export function TerminalTabs(props: TerminalTabsProps): ReactNode {
       if (shouldArchiveOnLastTabClose(kv.get(ARCHIVE_ON_LAST_TAB_CLOSE_KEY, false), propsRef.current.taskKind)) {
         propsRef.current.onArchiveTask?.(propsRef.current.taskId)
       }
+    },
+    onActiveClosed: (closed, index, last) => {
+      const archives = shouldArchiveOnLastTabClose(
+        kv.get(ARCHIVE_ON_LAST_TAB_CLOSE_KEY, false),
+        propsRef.current.taskKind,
+      )
+      if (last && archives) return
+      offerReopenClosedTab(
+        { notif, t, kv, taskId: propsRef.current.taskId, vendor: propsRef.current.vendor },
+        closed,
+        index,
+      )
     },
   })
   const tabCloseRef = useLatest(tabClose)

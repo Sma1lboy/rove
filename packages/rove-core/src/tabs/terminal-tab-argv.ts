@@ -77,3 +77,8 @@ export function tabExitAction(tab: TerminalTab, deadOnAttach: boolean, resumeTri
   if (tab.kind === "engine" && deadOnAttach && !!tab.sessionId && tab.spawned && !resumeTried) return "resume"
   return "close"
 }
+
+export function canReopenClosedTab(tab: TerminalTab, fallbackVendor?: VendorId): tab is EngineTab {
+  if (tab.kind !== "engine" || !tab.spawned || !tab.sessionId || tab.ptyTask) return false
+  return engineResumeArgv([], tab.vendor ?? fallbackVendor, tab.sessionId) !== null
+}
