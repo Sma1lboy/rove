@@ -3,5 +3,5 @@ import { useState } from "react"
 
 export default function ToolbarSearchDemo() {
   const [value, setValue] = useState("")
-  return <ToolbarSearch label="Search sessions" placeholder="Search sessions" value={value} onChange={setValue} />
+  return <ToolbarSearch label="Search sessions" value={value} onChange={setValue} />
 }

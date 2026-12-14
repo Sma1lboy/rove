@@ -1,0 +1,11 @@
+import { Button } from "@sma1lboy/rove-ui/button.tsx"
+
+export default function ButtonSize() {
+  return (
+    <>
+      <Button size="sm">Small</Button>
+      <Button size="md">Medium</Button>
+      <Button size="lg">Large</Button>
+    </>
+  )
+}

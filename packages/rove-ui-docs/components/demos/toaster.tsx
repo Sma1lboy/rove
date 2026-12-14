@@ -7,13 +7,6 @@ export default function ToasterDemo() {
       <Button onClick={() => showToast({ id: Date.now(), tone: "success", text: "Pull request merged" })}>
         Show a toast
       </Button>
-      <Button
-        onClick={() =>
-          showToast({ id: Date.now(), tone: "error", text: "Push rejected", action: { label: "Retry", run: () => {} } })
-        }
-      >
-        With an action
-      </Button>
       <Toaster />
     </>
   )

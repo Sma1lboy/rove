@@ -1,19 +1,15 @@
 import { ConfirmInline } from "@sma1lboy/rove-ui/confirm-inline.tsx"
-import { useState } from "react"
 
 export default function ConfirmInlineDemo() {
-  const [answer, setAnswer] = useState("")
   return (
-    <div className="flex w-full max-w-sm flex-col gap-2">
+    <div className="w-full max-w-sm">
       <ConfirmInline
         title="Delete this worktree?"
         body="The branch stays. Uncommitted changes are lost."
         action="Delete"
-        tone="danger"
-        onCancel={() => setAnswer("Kept")}
-        onConfirm={() => setAnswer("Deleted")}
+        onCancel={() => {}}
+        onConfirm={() => {}}
       />
-      <span className="text-meta text-muted-foreground">{answer}</span>
     </div>
   )
 }

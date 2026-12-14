@@ -7,14 +7,6 @@ export default function TaskBoxDemo() {
         <TaskBox done />
         Round half up
       </li>
-      <li>
-        <TaskBox done />
-        Add a test for 10.005
-      </li>
-      <li>
-        <TaskBox done={false} />
-        Update the changelog
-      </li>
     </ul>
   )
 }
