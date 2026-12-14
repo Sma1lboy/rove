@@ -7,6 +7,14 @@ export default function TaskBoxDemo() {
         <TaskBox done />
         Round half up
       </li>
+      <li>
+        <TaskBox done />
+        Keep the customer's currency
+      </li>
+      <li>
+        <TaskBox done={false} />
+        Add a test for partial refunds
+      </li>
     </ul>
   )
 }

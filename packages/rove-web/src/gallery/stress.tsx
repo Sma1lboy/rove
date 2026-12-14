@@ -207,8 +207,8 @@ function LongText() {
   const [tab, setTab] = useState("a")
   const [on, setOn] = useState(true)
   return (
-    <Tile name="Long text in a narrow box" from="packages/rove-ui/src">
-      <div className="flex w-72 flex-col gap-2.5 rounded-sm border-hairline border-line p-2">
+    <Tile name="Long text in two narrow boxes" from="packages/rove-ui/src" wide>
+      <div className="flex w-72 flex-col gap-2.5 self-start rounded-sm border-hairline border-line p-2">
         <Button className="max-w-full">
           <span className="truncate">{LONG}</span>
         </Button>
@@ -232,6 +232,8 @@ function LongText() {
             /Users/someone/.rove/worktrees/payments-api/{LONG}
           </Fact>
         </Facts>
+      </div>
+      <div className="flex w-72 flex-col gap-2.5 self-start rounded-sm border-hairline border-line p-2">
         <PhoneGroup label={LONG}>
           <PhoneListRow title={LONG} subtitle={LONG} trailing={<Chip>2m</Chip>} onClick={() => {}} />
         </PhoneGroup>
@@ -308,8 +310,8 @@ export function StressTiles() {
       <Toasts />
       <Layers />
       <Menus />
-      <LongText />
       <Loads />
+      <LongText />
     </>
   )
 }
