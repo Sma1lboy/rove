@@ -25,6 +25,10 @@ Tab rows show live engine state (drawn as one braille cell in the default glyph 
 
 `⚠ <name>` flags a live hosted process recovered outside the saved tab list. Press `F1` and type `/` to search the live glyph legend.
 
+## Context in the footer
+
+The footer shows how full the open session's context window is, for example `ctx 62% 124k/200k`: the percent, then tokens used out of the window. A trailing `~` marks an estimate. Set [`usage.show`](CONFIGURATION-REFERENCE.md) to `left` to show what remains instead. Narrow terminals show only the percent.
+
 ## Whose turn is it
 
 Rove groups sessions by derived attention state: **needs you** (permission prompt, quota wall, settled error, dead engine, failed delete), **ready to land** (PR open and approved), **needs review** (report filed or unseen turn), **working**, and quiet. Cycle the sidebar sort with `t` to **attention** (or run `rove api context --repo . --text`) to put what needs you first.
