@@ -1,105 +1,74 @@
 # Android parity with the web phone layout
 
-The web client at 390 wide (`packages/rove-web`, narrow layout below 560 px) is the reference for what `packages/rove-android` should offer. A routine updates this page each run; open `[routine] parity-android:` PRs carry the work in progress.
+The web client at 390 wide (`packages/rove-web`, narrow layout below 560 px) is the reference for what `packages/rove-android` should offer. A routine updates this page each run; open `[routine] parity-android:` PRs carry the work in progress. The iOS page is [`mobile-parity-ios.md`](mobile-parity-ios.md).
 
-Last run: run 9, 2026-11-30, `main` at `2f7288a04`, rove 0.9.309. Run 8 was 2026-11-26 at `717e6b7b5`. Since run 8 the web phone layout gained one Ungrouped group for No folder sessions with Move to project back to it (#2386, #2414), a `+` on each project header in place of `⋯` (#2459), firmer row swipes, an archived session that opens read only (#2394), a composer that sends on return with no Send button (#2415), hold to talk transcribed by the computer (#2462), paired phones with Forget and an Encrypted inbox under Connectors (#2419, #2424), a reconnect screen that offers another computer (#2410), Settings search (#2440), and theme packages that can redraw the phone layout (#2428, #2451).
+Last run: run 13, 2026-12-14, `main` at `02c96aaf9`, rove 0.9.335. Run 10's inventory PR (#2629) was closed and runs 11 and 12 opened nothing, so this page jumps from run 9.
 
-## How the pages were listed
+## What is compared changed
 
-Since #2345 the web has a page-listing tool: `bun run tour --viewports phone` shoots every phone entry of `MANIFEST` in `packages/rove-harness/e2e/tour/manifest.ts` against seeded throwaway homes, and prints `manifest misses` for any `PageId` or Settings section no entry reaches. Run 9 used it: 41 phone shots, none failed, no misses. Pages marked **opened** were opened at 390x844 with touch emulation; **read only** means the row comes from source. The column keeps the last run that opened a page. Run 9 also opened the task list, Move to project and a project header's `+` against the Android fixture's bridge.
+Since #2559 (2026-12-02) the Android app is a shell around rove-web: after pairing it opens that computer's `rove --web` page full screen in a WebView ([`ANDROID.md`](ANDROID.md)). The person sees the web phone layout itself, so a feature the web phone layout gains is in the app the same day. The native Compose screens are still in the source and only show with the debug extra `--ez native_ui true`.
 
-Android frames come from the allen emulator `rove_test` sized with `wm size 1024x2216` (390x844 dp), paired through `10.0.2.2` to a `rove --web` bound to allen's loopback in a throwaway `HOME`. The web frames in this run's PRs load that same bridge through an SSH tunnel, so both clients show the same data. Fake `claude` and `codex` scripts stand in for the engines.
+This page therefore tracks two things: the screens the shell draws itself, and the browser features the web phone layout uses that a WebView only has if the shell wires them. Shell code is in `app/src/main/java/run/rove/mobile/shell/`.
 
-States seeded in run 3: a failing `--script` routine run twice under one name for the Inbox, `engine-report --kind awaiting-input` for a tab at a menu, a second repo for move to project, and a commit on a task branch for land. Run 4 added a live claude task with one finished turn (`engine-report --kind turn-complete`) and a codex task, and rebuilt `rove-web/dist` in the fixture checkout: a stale build had hidden the engine marks. Run 5 set `ROVE_FAKE_UPDATE=99.0.0` and put a fake `sh` first on the fixture's PATH that answers the `curl … | sh` installer, so Update now and Restart Rove ran end to end without installing anything. Run 8 reused that home: #2100 turned its old main row into a dir session, and a task with three children covered archive. Run 9 added two No folder sessions with `task.openScratch` and archived `Audit login flow`.
+The run 9 tables (what the native screens lacked, op by op) stopped being updated. They are in git history at `2f7288a04` of this file.
 
-## Pages and states
+## Screens the shell draws
 
-| Web phone page or state | How it opens | Checked | Android | Status |
-| --- | --- | --- | --- | --- |
-| Pair / log in | first load | read only | Pairing screen | has |
-| Welcome (first run) | first load, no projects | opened (tour) | none | missing |
-| Task list: projects, tasks, marks, `↩ Recent` | home | opened | Task list | has, no Recent row. #2471 groups No folder sessions under Ungrouped above every project. Swipe actions on a row are missing |
-| Row labels | task list, `rove api row-token` | read only | Task row | missing: the row field `rowTokens`; it lands in `TaskRowView.kt`, which #1998 changes, so it waits for #1998 |
-| Engine mark before a task title | task list | opened | Task row | #1998 adds the static brand mark; the status-coloured mark, its Appearance setting and the returning-user notice are missing |
-| Row menu, `More` fold | long-press a row | opened | Row menu | has land, copy, move, change engine, remove, archive and the fold; #2213 asks about children on archive and lists Move to project targets from `repos.list` (empty since #2100); #2471 puts Ungrouped first for a directory session; retry, compare, continue in another engine, scheduled start still missing |
-| Project header | `+` on a project header (`⋯` until #2459) | opened | Project menu | Android keeps `···` with order, field notes and remove; #2471 adds the `+` that starts New task in that project. View all sessions missing |
-| Archived fold | end of the list on Android | read only | Archived fold | Android keeps its fold |
-| Sessions page | desktop rail; no phone entry since #2459 | read only | Archived fold | not planned: Android's fold already lists archived sessions with Unarchive and Remove |
-| New session | `New task` | opened | Create sheet | partial: no branch, folder, machine chip or automatic placement, `Later`, start from a task's branch, GitHub project picker and clone; an engine task needs its first prompt. #2214 adds the Shell row, worktree only |
-| Compare attempts | row menu `Compare` on a round | read only | none | missing; since #2199 it shows the prompt and each attempt's diff |
-| Terminal, key row | tap a task | opened (tour) | Task detail | has |
-| Archived session, read only | open an archived session | not reachable on the phone | Task detail | #2470 shows the history and Unarchive instead of tabs and a terminal |
-| Message bar: hold to talk, type instead | engine tab | opened (tour) | Composer | typing has, with a Send button the web dropped in #2415; voice missing |
-| Attachments | message bar | read only | Composer | images and PDFs up to 5 MB; the web sends any file up to 500 MB in parts (`attachment.part`) |
-| Swipe back to the task list | swipe right on a task | read only | system back gesture | has, Android's own |
-| Queued messages | | gone from the web (#1781) | none | gone since #1817; the engine queues input itself |
-| Context panel | panel switch | opened, no reading in the fixture | none | missing |
-| Files panel, create PR, file preview | panel switch | opened | none | missing |
-| Diff panel | panel switch | opened | Diff screen | has, no review notes or base picker |
-| Browser panel | panel switch | opened | none | undecided: it opens addresses on the Mac, which a phone may not reach |
-| Land dialog | row menu or `land` | Android opened | Two-step dialog with preflight | has |
-| Inbox, `[ reply ]` peek | `inbox` | opened with rows, peek opened and sent | Inbox | #1997 adds reply in place; a tab at a menu opens the tab instead of offering keys in the Inbox |
-| Routines | rail | opened | Routines | has, no run filters |
-| Kanban, Issues | rail after install | read only | Board, GitHub issues | has; review queue missing |
-| Mods | rail when present | read only, none in fixture | Mods as a gate only | missing |
-| Machines | rail when registered | read only, none in fixture | none | missing |
-| Usage page | usage chips, which a phone does not show | read only | Settings › Usage | has its own usage screen |
-| Update | sidebar page since #2119 | read only | Settings › About | has channel, notify, `Update now` and `Restart Rove` |
-| Worktrees | no phone rail entry | read only | Worktrees | Android has more than the phone rail |
-| Search | none since #1673 (command palette) | not on a phone | Search | Android keeps its page |
-| Dispatch | removed from the web (#1673) | gone | none | no longer a gap |
-| Settings › General, Appearance | Settings | opened (tour) | none | missing; Appearance now holds theme packages |
-| Settings search | Settings | read only | none | missing |
-| Bridge lost | the bridge goes away | opened (tour) | Loading with `pair again` | partial: no switch computer or copyable details (#2410) |
-| Settings › Notifications | Settings | opened | Notifications | has, Android's own permission flow |
-| Settings › Engines | Settings | opened | Engines | #1996 adds engine integrations (install missing, remove all) and the Rove agent skill install |
-| Settings › Auto routing | Settings | opened | none | missing |
-| Settings › Voice | Settings | opened | none | missing |
-| Settings › Connectors | Settings | opened (tour) | none | missing; now also paired phones, Lark and the Encrypted inbox |
-| Settings › Mods | Settings | opened | Mods | has |
-| Settings › Keybindings, Dev | Settings | opened | none | not applicable: chords and desktop reset |
-| Settings › About | Settings | opened | About | has |
-| Settings › Feedback | Settings | opened | Feedback | has, no agent report entry |
-
-## Still missing, by value on a phone
-
-An op exists in `packages/rove-bridge/src/ops` for each unless the row says otherwise. Size is a rough guess.
-
-| Feature | Op | Size |
+| Screen | When | Status |
 | --- | --- | --- |
-| A task's other PRs on its row | row field `sessionPrs` | S |
-| Files browser, file preview, create PR | `files.list`, `file.read`, `tab.requestPR` | M |
-| Row labels on task rows, after #1998 | row field `rowTokens` | S |
-| Usage as what is left | `prefs.get`, `prefs.set` (`usage.show`) | S |
-| Compare attempts with their diffs | `diff.files`, `diff.file`, `output.read` | M |
-| New task: shell in the project checkout or no folder | `task.openCheckout`, `task.openScratch`, `tab.new` with `own` | S |
-| GitHub project picker and clone in New session | `github.repos`, `repo.clone` | M |
-| Status-coloured engine mark and the task status setting | `prefs.get`, `prefs.set` (`statusMark`) | M |
-| Attach any file up to 500 MB | `attachment.part` | M |
-| Machines page | `machines.list`, `machines.repos` | M |
-| Context panel | `context.usage` | S |
-| Swipe actions on a task row | as the row menu | S |
-| Settings search | none, client-side | S |
-| Change engine: model, effort, hide engines the Mac cannot start | `task.setEngine`, `engines.list` | S |
-| Retry an engine that died inside a live shell | `term.revive` with `restartExited` | S |
-| Retry with an edited prompt | `task.prompt`, `task.spawn` | M |
-| Continue in another engine | `tab.handoff`, `tab.forkTask` | M |
-| Review notes and base picker on a diff | `review.add`, `review.list`, `review.send`, `diff.refs` | M |
-| Connectors | `github.*`, `connectors.chat` | M |
-| Auto routing | `autoRouting.get`, `autoRouting.setTier`, `autoRouting.setClassifier` | M |
-| Mods page | `mod.press`, `mod.submit` | M |
-| Voice dictation | `voice.*` | L |
-| New session: branch, folder, machine and automatic placement, `Later`, from a task's branch | `repo.branches`, `fs.subdirs`, `machines.list`, `task.spawn` | L |
-| Settings › General and Appearance | `prefs.get`, `prefs.set`, `theme.*` | L |
+| Pairing | first launch, or after forgetting the last computer | Material 3 since #3486: Scan QR code, Enter pairing code, a link field with paste, Try a demo |
+| Enter pairing code | Pairing, or Computers › Pair another computer | #3486: the eight characters the computer shows under Connectors › Other devices, claimed through the relay's own loader page. Before, Android could only scan or paste a link |
+| Computers | the computer name beside `[ rove ]`, or two fingers held on the page | #3486: follows the page's light or dark, and Forget asks first |
+| Could not reach the computer | the page fails to load | #3486: Material buttons for Retry and Switch computer |
+| QR scanner | Scan QR code | zxing's stock screen. #3489 keeps it upright; it was forced to landscape. The grey mask and red laser line are still zxing's |
+| Launcher icon, opening screen | home screen, cold start | #3489: adaptive icon with a monochrome layer, and the window starts in the paper colour instead of white. The themed icon was not looked at on a launcher that draws one |
+| Demo strip | Try a demo | unchanged this run |
 
-Run 4's code-reading find, the `+` sheet dropping the `taskId` of the `tab.new` reply, was real: on the emulator a second `+` on a main started a child task that never opened. #2097 fixed it.
+## Browser features the web uses
 
-Found in run 4: Android read the `output.read` terminal tail as one string, but the bridge sends a list of rows, so the engine history's terminal fallback failed to decode; #1997 fixes it. iOS `OutputEnvelope` decodes the same field as a string and likely has the same bug. On the web phone, the engine-mark notice showed twice, stacked, on first load.
+Status: **wired**, **PR** (open), **missing** (the shell can do it), **needs backend**, **not checked**.
 
-Found in run 5, web: at 390 wide, Settings › About › Open Update page rendered the Update page under Settings. #2119 and #2121 made Update its own page; run 8 did not reopen it.
+| Feature | Web code | Shell |
+| --- | --- | --- |
+| Microphone for hold to talk | `voice/` | wired: granted to the paired origin only, Android asks once. Needs https, so relay or a tunnel |
+| Haptics | `rove-ui/src/haptic.ts` → `messageHandlers.haptic` | wired |
+| Switch computer, computer name | `rail-phone.tsx`, `relay-shell.ts` → `messageHandlers.shell` | wired |
+| Page colour on the system bars | `theme-color` meta | wired |
+| Links to other sites | `window.open`, `target=_blank` | wired: the system browser |
+| Downloads | `<a download>`, blob links | wired: the share sheet |
+| Copy | `navigator.clipboard.writeText` | wired, including on a LAN `http://` page where WebView leaves `navigator.clipboard` out |
+| Attach › Photos, Files | `rove-ui/src/attach.tsx`, `<input type=file>` | wired: the system picker. Opened in run 13 |
+| Attach › Camera | `attach.tsx`, `<input capture="environment">` | wired since #3488: asks for the camera, takes the photo, hands it to the page. Before, it opened the photo picker, because `FileChooserParams.createIntent()` ignores `capture` |
+| Back | none: rove-web keeps no browser history | **PR** [#3490](https://github.com/Sma1lboy/rove/pull/3490). On `main`, Back inside a session, a Settings page or a sheet leaves the app. The PR presses the page's `data-nav` back or close control, or sends Escape to the open dialog |
+| The native attach sheet | `native-attach.ts` → `messageHandlers.attach` | missing: iOS draws its own sheet through this channel; Android shows the web's sheet |
+| Sessions for a home screen widget | `ios-widget.ts` → `sessions:` on the shell channel | missing: the shell ignores the message and there is no Android widget |
+| Notifications | `web-push.ts`, Web Push with a service worker | **needs backend**: WebView has no Web Push and the bridge has no FCM channel |
+| Paste an image into the terminal | `terminal-view.tsx`, `navigator.clipboard.read` | not checked |
+| Browser panel through the relay | `local-proxy-client.ts`, a service worker | not checked |
+| Mac host channel | `mac-host.ts` → `messageHandlers.roveMac` | not planned: Rove Desktop only |
 
-Found in run 8: #2100 removed main rows, and Android had read a project's order and its Move to project targets from them, so both went empty; #2213 fixes both. On the web phone, after the project order changed, the rail still drew `repo` above `repo2` while `repo2`'s menu offered only Move down, as if it were first.
+## Pages
 
-Found in run 9: the daemon now refuses to revive an archived task's tabs, and Android still loaded and attached them; #2470 fixes it. On the web phone, an archived session cannot be opened at all: the Sessions page was reached from the header's `⋯`, which #2459 replaced, and archiving the open session drops to New session.
+The pages are the web's. Run 13 did not run `bun run tour -- --viewports phone`; the iOS page lists what the tour covers. Opened in the shell on the emulator this run: the session list, a session's terminal with the attach sheet, a row's long-press menu, Inbox, Settings and Settings › About, and Connectors › Other devices on the desktop side to get a code.
 
-Backend gaps found: none. Every missing feature above has an op.
+## Next run
+
+1. After #3490 merges, change the Back row to wired and check the predictive back preview on the session list.
+2. Notifications need a decision first: FCM in the bridge, or local notifications only while the app is open.
+3. The QR scanner screen: replace zxing's stock screen with one drawn in the app's own style.
+4. Check paste image and the Browser panel through the relay on an https page.
+5. A home screen widget fed by `sessions:`, as iOS has.
+
+## Found in run 13, web side
+
+- rove-web has no back hook a shell can call. A shell has to find a `data-nav` button in the DOM and click it. An event or a function the page exposes would hold up better than that.
+- The attach sheet's Camera row depends on `capture`, which a WebView ignores unless the shell handles the file chooser itself.
+
+## How it was checked
+
+Emulator `rove_test` on allen, Android 15, WebView 124, sized with `wm size 1024x2216` at density 420 (390x844 dp). A throwaway `rove --web --port 7979` in its own `HOME` on allen is the computer; the app pairs to it through the hosted relay, with `pairing.decide` sent to the bridge to approve the phone.
+
+- The checkout on allen needs `bun run setup` before `packages/rove-android/scripts/build-demo-web.sh`, or the build stops on `@gespenst/core/headless`.
+- The emulator's animation scales are 0 by default there, which draws a progress spinner as a dot. Set the three scales to 1 for screenshots and back to 0 after.
+- The stock camera app has no Cancel label; leave it with Back.
+- With the keyboard open, the first Back closes the keyboard. That is the system's, not the app's.
