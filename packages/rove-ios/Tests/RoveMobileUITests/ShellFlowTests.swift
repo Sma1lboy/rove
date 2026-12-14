@@ -66,5 +66,43 @@ final class ShellFlowTests: XCTestCase {
         checkpoint("07-computers")
         app.buttons["pairAnotherButton"].tap()
         XCTAssertTrue(app.descendants(matching: .any)["pairingField"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["pairCodeButton"].isHittable)
+        checkpoint("07-pair-another")
+    }
+
+    /// "enter a pairing code" opens the code form. With ROVE_PAIR_CODE (a code a `rove --web` on the hosted relay is
+    /// showing; someone has to allow the phone there) it goes on to that computer's session list.
+    func testPairingByCode() throws {
+        app = XCUIApplication()
+        app.launchArguments = ["-resetPairing"]
+        app.launch()
+        let enter = app.buttons["pairCodeButton"]
+        XCTAssertTrue(enter.waitForExistence(timeout: 10))
+        checkpoint("08-pairing")
+        enter.tap()
+        let field = app.webViews.textFields.firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 10))
+        checkpoint("09-code-form")
+        guard let code = env["ROVE_PAIR_CODE"], !code.isEmpty else { return }
+        field.tap()
+        field.typeText(code)
+        checkpoint("10-code-typed")
+        app.webViews.buttons.firstMatch.tap()
+        XCTAssertTrue(app.webViews.staticTexts.matching(NSPredicate(format: "label MATCHES %@", "[0-9]{3} [0-9]{3}")).firstMatch
+            .waitForExistence(timeout: 30))
+        checkpoint("11-code-waiting")
+        XCTAssertTrue(enter.waitForNonExistence(timeout: 90))
+        Thread.sleep(forTimeInterval: 6)
+        checkpoint("12-paired")
+        // The computer is in the list, from where a second one pairs the same way.
+        app.webViews.buttons.matching(NSPredicate(format: "label BEGINSWITH[c] 'Switch computer'")).firstMatch.tap()
+        XCTAssertTrue(app.buttons["pairAnotherButton"].waitForExistence(timeout: 10))
+        checkpoint("13-computers")
+        app.buttons["pairAnotherButton"].tap()
+        XCTAssertTrue(enter.waitForExistence(timeout: 5))
+        checkpoint("14-pair-another")
+        enter.tap()
+        XCTAssertTrue(app.webViews.textFields.firstMatch.waitForExistence(timeout: 10))
+        checkpoint("15-code-form-again")
     }
 }

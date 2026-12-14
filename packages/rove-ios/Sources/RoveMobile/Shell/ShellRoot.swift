@@ -67,6 +67,10 @@ struct ShellRoot: View {
     @State private var splash = true
     @State private var splashPlayed = false
     @State private var splashTimedOut = false
+    @Environment(\.colorScheme) private var system
+
+    /// Light or dark as the page is, for the native screens shown over it; the phone's own until a page says.
+    private var scheme: ColorScheme? { Theme.colorScheme(for: page) }
 
     var body: some View {
         Group {
@@ -81,10 +85,9 @@ struct ShellRoot: View {
                              openTask: openTask, onOpenedTask: { openTask = nil },
                              onAttach: { attachSession = $0 })
                     .ignoresSafeArea()
-                    .overlay { if let failure { failed(computer, failure) } }
+                    .overlay { if let failure { failed(computer, failure).environment(\.colorScheme, scheme ?? system) } }
                     .sheet(isPresented: $switching) {
-                        ComputersSheet(model: model) { switching = false }
-                            .presentationDetents([.medium, .large])
+                        ComputersSheet(model: model, scheme: scheme) { switching = false }
                     }
             } else if demo {
                 VStack(spacing: 0) {
@@ -103,7 +106,7 @@ struct ShellRoot: View {
         .background(pageColor.ignoresSafeArea())
         .sheet(item: $attachSession) { session in
             AttachSheet(session: session) { attachSession = nil }
-                .preferredColorScheme(Theme.colorScheme(for: page))
+                .preferredColorScheme(scheme)
         }
         .overlay {
             if splash {
@@ -190,8 +193,11 @@ struct FailureDetails: View {
 /// Every paired computer: open one, forget one, or pair another.
 struct ComputersSheet: View {
     var model: ShellModel
+    var scheme: ColorScheme? = nil
     var close: () -> Void
     @State private var adding = false
+    /// Half height for the list; the pairing screen needs all of it.
+    @State private var detent = PresentationDetent.medium
 
     var body: some View {
         NavigationStack {
@@ -223,21 +229,29 @@ struct ComputersSheet: View {
                 .padding(20)
             }
             .background(Theme.paper.ignoresSafeArea())
-            .navigationDestination(isPresented: $adding) { ShellPairingView(model: model, onDone: { adding = false; close() }) }
+            .navigationDestination(isPresented: $adding) {
+                ShellPairingView(model: model, scheme: scheme, onDone: { adding = false; close() })
+            }
             .toolbar(.hidden, for: .navigationBar)
         }
+        .preferredColorScheme(scheme)
+        .presentationDetents([.medium, .large], selection: $detent)
+        .onChange(of: adding) { _, on in detent = on ? .large : .medium }
     }
 }
 
 /// Scan the QR code the computer shows, or paste the link it prints.
 struct ShellPairingView: View {
     var model: ShellModel
+    /// Set when this is shown over a page: its own sheets are light or dark as that page is.
+    var scheme: ColorScheme? = nil
     var onDone: (() -> Void)?
     /// First launch only: the way in without a computer.
     var onDemo: (() -> Void)?
     @State private var text = ""
     @State private var error: String?
     @State private var scanning = false
+    @State private var typing = false
 
     private static let privacyPolicy = URL(string: "https://rove.run/privacy")!
 
@@ -249,13 +263,15 @@ struct ShellPairingView: View {
                         BracketChip(size: 19).accessibilityAddTraits(.isHeader).padding(.bottom, 12)
                         Theme.kicker(String(localized: "pair a computer"))
                         Text("open rove on your phone").font(Theme.face(24, .semibold)).foregroundStyle(Theme.ink)
-                        Text("Run `rove --web` on your computer, then scan the QR code it shows or paste the link it prints.")
+                        Text("Run `rove --web` on your computer, then scan the QR code it shows, type its pairing code, or paste the link it prints.")
                             .font(Theme.face(16)).foregroundStyle(Theme.ink)
                             .fixedSize(horizontal: false, vertical: true)
                     }
                     // Shown without a camera too: the scanner says why it can't scan.
                     PhoneButton(label: String(localized: "scan qr code"), systemImage: "qrcode.viewfinder",
                                 identifier: "scanButton") { scanning = true }
+                    PhoneButton(label: String(localized: "enter a pairing code"), systemImage: "keyboard",
+                                identifier: "pairCodeButton") { typing = true }
                     FormSection(label: String(localized: "or paste the link")) {
                         FieldBox {
                             TextField("", text: $text, prompt: Text(verbatim: "http://host:7878/#token=…").foregroundStyle(Theme.muted), axis: .vertical)
@@ -290,6 +306,10 @@ struct ShellPairingView: View {
             // Not `quillSheetChrome()`: that reads the native app's `AppModel`, which the shell doesn't have.
             QRScannerView { code in scanning = false; text = code; pair(code) }
                 .presentationBackground(Theme.paper)
+                .preferredColorScheme(scheme)
+        }
+        .sheet(isPresented: $typing) {
+            PairCodeSheet(model: model) { typing = false; onDone?() }.preferredColorScheme(scheme)
         }
     }
 

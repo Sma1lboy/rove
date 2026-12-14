@@ -67,4 +67,30 @@ final class ShellLinkTests: XCTestCase {
         XCTAssertEqual(code("rove://other?url=x"), .invalidURL)
         XCTAssertEqual(code("rove://pair?url=rove%3A%2F%2Fpair"), .invalidURL)
     }
+
+    /// A computer approved by its code comes back from the loader page as the relay link the shell keeps.
+    func testAnApprovedCodeBecomesTheRelayLink() throws {
+        let found = try XCTUnwrap(PairCode.paired(["server": "https://relay.example", "code": "c0de_1", "token": token, "name": "studio-mac"]))
+        XCTAssertEqual(found.link, "https://relay.example/#code=c0de_1&relay=https://relay.example&token=\(token)")
+        XCTAssertEqual(found.name, "studio-mac")
+        let computer = try ShellLink.parse(found.link)
+        XCTAssertEqual(computer.relayCode, "c0de_1")
+        XCTAssertTrue(RelayShell.opens(computer.url))
+        XCTAssertNil(PairCode.paired(["server": "https://relay.example", "code": "c", "token": "", "name": ""]))
+        XCTAssertNil(PairCode.paired(["server": "javascript:1", "code": "c", "token": "t"]))
+        XCTAssertNil(try XCTUnwrap(PairCode.paired(["server": "https://r.dev", "code": "c", "token": "t", "name": ""])).name)
+    }
+
+    func testCodesAreAskedOfTheOpenComputersRelay() throws {
+        XCTAssertEqual(PairCode.relay(for: nil), PairCode.hostedRelay)
+        XCTAssertEqual(PairCode.relay(for: try ShellLink.parse("http://192.168.1.5:7878/#token=t")), PairCode.hostedRelay)
+        XCTAssertEqual(PairCode.relay(for: try ShellLink.parse("https://relay.example/#code=aaa&token=t1")).absoluteString,
+                       "https://relay.example")
+    }
+
+    /// The code sheet is the loader page the app carries: it must still have the form and the storage keys.
+    func testTheCarriedLoaderStillHasTheCodeForm() throws {
+        let html = try XCTUnwrap(RelayShell.html, "DemoWeb/relay-shell.html is not in the app: run scripts/build-demo-web.sh")
+        for piece in PairCode.pageContract { XCTAssertTrue(html.contains(piece), piece) }
+    }
 }
