@@ -4,7 +4,7 @@ import type { PersistedSplit } from "./split-core"
 export { type PersistedSplit, collapseSplit, hasEngineLeaf, isTabSplit, splitLeafPtyKey } from "./split-core"
 
 export type { CommandTab, ContentTab, EngineTab, TabsState, TerminalTab } from "./terminal-tab-shapes"
-import type { CommandTab, ContentTab, TabsState, TerminalTab } from "./terminal-tab-shapes"
+import type { CommandTab, ContentTab, EngineTab, TabsState, TerminalTab } from "./terminal-tab-shapes"
 
 export { initialShellTabs, initialTabs, recycleTabs, rehydrateTabs, reopenTabs } from "./terminal-tabs-lifecycle"
 import { reopenHintFor } from "./terminal-tabs-lifecycle"
@@ -79,6 +79,21 @@ export function closeTab(
   }
   const next = tabs[Math.max(0, i - 1)]
   return { state: { ...state, tabs, activeId: (next ?? tabs[0]).id }, closedId: id }
+}
+
+export function reopenClosedTab(state: TabsState, closed: EngineTab, index: number): TabsState {
+  if (state.tabs.some((tab) => tab.kind === "engine" && tab.sessionId === closed.sessionId)) return state
+  const ordinal = state.nextOrdinal
+  const { splitTree: _split, ptyTask: _pty, initialPrompt: _prompt, forkFrom: _fork, ...kept } = closed
+  const tab: EngineTab = { ...kept, id: `tab-${ordinal}`, ordinal, spawned: true }
+  const at = Math.max(0, Math.min(index, state.tabs.length))
+  const { reopenAs: _reopen, ...rest } = state
+  return {
+    ...rest,
+    tabs: [...state.tabs.slice(0, at), tab, ...state.tabs.slice(at)],
+    activeId: tab.id,
+    nextOrdinal: ordinal + 1,
+  }
 }
 
 export function closeActiveTab(state: TabsState): { state: TabsState; closedId: string | null } {
