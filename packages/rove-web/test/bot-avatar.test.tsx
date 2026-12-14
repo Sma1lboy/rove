@@ -173,17 +173,17 @@ test("compact built-ins use still portraits, and only the large working portrait
   expect(large).toContain("(prefers-reduced-motion: no-preference)")
 })
 
-test("the Rove welcome, sidebar and session share the striped R unless a saved face takes precedence", () => {
+test("the Rove welcome, sidebar and session share the messenger unless a saved face takes precedence", () => {
   for (const repo of ["rove", "/tmp/bots/rove", "C:\\bots\\rove"]) {
     const task = { repo }
     for (const action of ["idle", "working", "waiting", "done"] as const) {
       const html = renderToStaticMarkup(<BotAvatar task={task} action={action} className="size-16" followEyes />)
-      expect(html).not.toContain("rove-messenger")
-      expect(html).toContain("<img")
+      expect(html).toContain('data-tp-part="rove-messenger"')
+      if (action === "idle") expect(html).toContain('data-tp-part="bot-eye-left"')
     }
   }
   const task = { repo: "/tmp/bots/rove", id: "T" }
-  expect(renderToStaticMarkup(<BotAvatar task={task} className="size-8" />)).not.toContain("rove-messenger")
+  expect(renderToStaticMarkup(<BotAvatar task={task} className="size-8" />)).toContain("rove-messenger")
   expect(renderToStaticMarkup(<BotAvatar task={task} className="size-8" face={{ look, images: {} }} />)).toContain(
     "hair-pony.webp",
   )
@@ -197,7 +197,7 @@ test("the Rove welcome, sidebar and session share the striped R unless a saved f
 test("each bot keeps one laptop across compact and full portraits and changes of look", () => {
   const laptops = new Set<string>()
   for (let i = 0; i < 16; i++) {
-    const task = { id: `session-${i}`, repo: "/tmp/bots/helper" }
+    const task = { id: `session-${i}`, repo: "/tmp/bots/rove" }
     const show = (repo: string, followEyes: boolean, face = { images: {} }) => {
       const html = renderToStaticMarkup(
         <BotAvatar
