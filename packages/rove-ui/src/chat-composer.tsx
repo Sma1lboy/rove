@@ -181,7 +181,7 @@ export function QueueRows<T extends { readonly id: string; readonly text: string
       {props.items.map((item) => (
         <li
           key={item.id}
-          className={`flex min-h-8 min-w-0 items-center gap-1.5 rounded-sm bg-accent pl-2 font-sans text-meta text-muted-foreground ${onNow || item.pending ? "motion-safe:animate-fade-in" : ""} ${(onNow || (onEdit && onRemove)) && !props.fixed?.(item) ? "" : "pr-2"}`}
+          className={`flex min-h-8 min-w-0 items-center gap-1.5 rounded-sm bg-accent pl-2 font-sans text-meta text-muted-foreground ${onNow || item.pending ? "motion-safe:animate-fade-in" : ""} ${(onNow || onRemove) && !props.fixed?.(item) ? "" : "pr-2"}`}
         >
           <span className="flex-none font-mono text-subtle-foreground">
             {typeof props.tag === "function" ? props.tag(item) : props.tag}
@@ -200,17 +200,19 @@ export function QueueRows<T extends { readonly id: string; readonly text: string
               <IconArrowUp aria-hidden="true" />
             </button>
           )}
-          {onEdit && onRemove && !props.fixed?.(item) && (
+          {onRemove && !props.fixed?.(item) && (
             <>
-              <button
-                type="button"
-                className={chatTool()}
-                title={props.editLabel}
-                aria-label={props.editLabel}
-                onClick={() => onEdit(item)}
-              >
-                <IconPencil aria-hidden="true" />
-              </button>
+              {onEdit && (
+                <button
+                  type="button"
+                  className={chatTool()}
+                  title={props.editLabel}
+                  aria-label={props.editLabel}
+                  onClick={() => onEdit(item)}
+                >
+                  <IconPencil aria-hidden="true" />
+                </button>
+              )}
               <button
                 type="button"
                 className={chatTool()}

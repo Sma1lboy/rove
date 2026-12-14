@@ -3,7 +3,7 @@ import { t } from "../i18n/index.ts"
 import { openPage, openSessions } from "../layout.ts"
 import { openViewMenu } from "../rail-sort.ts"
 import { Chevron } from "./chevron.tsx"
-import { PROJECT_ADD, PROJECT_NAME, PROJECT_TOGGLE, PROJECT_TOOLS, projectChevron } from "./rail.ts"
+import { PROJECT_ADD, PROJECT_ADD_SHOWN, PROJECT_NAME, PROJECT_TOGGLE, PROJECT_TOOLS, projectChevron } from "./rail.ts"
 
 export function GroupActions(props: {
   label: string
@@ -49,18 +49,6 @@ export function GroupActions(props: {
         >
           <IconFilter2 className="size-3" stroke={2.5} aria-hidden="true" />
         </button>
-        {props.onNewGroup && (
-          <button
-            type="button"
-            className={PROJECT_ADD}
-            title={t("bots.newGroup")}
-            aria-label={t("bots.newGroup")}
-            aria-haspopup="dialog"
-            onClick={props.onNewGroup}
-          >
-            <IconUsersPlus className="size-3.5" stroke={2.25} aria-hidden="true" />
-          </button>
-        )}
         {props.onNewTask && (
           <button
             type="button"
@@ -70,6 +58,18 @@ export function GroupActions(props: {
             onClick={props.onNewTask}
           >
             <IconPlus className="size-3.5" stroke={2.25} aria-hidden="true" />
+          </button>
+        )}
+        {props.onNewGroup && (
+          <button
+            type="button"
+            className={PROJECT_ADD_SHOWN}
+            title={t("bots.newGroup")}
+            aria-label={t("bots.newGroup")}
+            aria-haspopup="dialog"
+            onClick={props.onNewGroup}
+          >
+            <IconUsersPlus className="size-3.5" stroke={2.25} aria-hidden="true" />
           </button>
         )}
       </span>

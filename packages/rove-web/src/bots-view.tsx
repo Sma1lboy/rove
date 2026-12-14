@@ -20,7 +20,7 @@ import { botManagementItems } from "./row-actions.tsx"
 import { useStore } from "./store.ts"
 import { archiveFlow } from "./task-flows.tsx"
 import { tc } from "./tui-copy.ts"
-import { botGroupFocus, dialog, page } from "./ui.ts"
+import { botGroupFocus, botGroupFrom, dialog, page } from "./ui.ts"
 import { BOT_AVATAR, BOT_AVATAR_HERO, BOT_ROW_TEXT } from "./ui/bot.ts"
 import { Button } from "./ui/button.tsx"
 import { EASE_COLORS } from "./ui/motion.tsx"
@@ -154,6 +154,7 @@ export function BotsView({ model }: { model: AppModel }) {
   const { visible, hidden, empty, term, rows } = botDirectory(payload, tab === "hidden" ? tab : "visible", query)
   const openGroup = (id: string) => {
     setTab("groups")
+    botGroupFrom.set("list")
     setGroup(id)
   }
   const back = () => {

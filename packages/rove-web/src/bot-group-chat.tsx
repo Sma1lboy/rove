@@ -1,17 +1,24 @@
 import {
-  type BotGroup,
+  GROUP_FILES,
+  GROUP_FILE_TEXT,
   GROUP_MESSAGE_LIMIT,
+  GROUP_QUEUE,
+  GROUP_ROUNDS,
+  GROUP_TEXT_FILE_BYTES,
+  type GroupFile,
+  type GroupQueued,
   type GroupThread,
   type GroupTurn,
   groupBusy,
-  groupRecipients,
+  groupTargets,
   memberLabel,
 } from "@sma1lboy/rove-core/bots/group.ts"
-import { IconAt, IconDots } from "@tabler/icons-react"
+import { IconAt, IconMessages, IconPaperclip } from "@tabler/icons-react"
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
+import { AttachPicker, type Attachment, AttachmentThumbs, useAttachments, useFileDrop } from "./attachments.tsx"
 import { BotAvatar } from "./bot-avatar.tsx"
-import { GroupDialog, dissolveGroup } from "./bot-group-dialog.tsx"
+import { GroupBack, GroupHead } from "./bot-group-head.tsx"
 import { useChatPicker } from "./chat-tools.tsx"
 import { everyVisible } from "./every-visible.ts"
 import { t } from "./i18n/index.ts"
@@ -19,44 +26,94 @@ import { useLinkBadges } from "./link-badges.tsx"
 import { MarkdownView } from "./markdown-view.tsx"
 import type { AppModel } from "./model.ts"
 import { usePromptField } from "./prompt-field.ts"
-import { openMenu } from "./rail-view.tsx"
 import { useRemembered } from "./remembered.ts"
 import { useStore } from "./store.ts"
 import { getDraft, setDraft, subscribeDrafts } from "./term-drafts.ts"
-import { dialog } from "./ui.ts"
-import { BOT_AVATAR_ROW, BOT_ROW_SUB, BOT_ROW_TEXT } from "./ui/bot.ts"
+import { toast } from "./ui.ts"
+import { BOT_ROW_SUB } from "./ui/bot.ts"
 import { Button } from "./ui/button.tsx"
-import { ChatChip, SendOrStop } from "./ui/chat-composer.tsx"
+import { ChatChip, QueueRows, SendOrStop, chatTool } from "./ui/chat-composer.tsx"
 import { Dots } from "./ui/dots.tsx"
 import { ErrorLine } from "./ui/error-line.tsx"
-import { Mark } from "./ui/glyph.tsx"
-import { PAGE, PAGE_TITLE } from "./ui/page.ts"
+import { PANE } from "./ui/shell.ts"
 import { SectionPending } from "./ui/stale.tsx"
-import { COMPOSER_LAYER, TermComposerBar } from "./ui/term-composer.tsx"
-import { CHAT, CHAT_BUBBLE_IN, CHAT_SAID, CHAT_THREAD, chatTurnClass } from "./ui/transcript.ts"
+import { COMPOSER_LAYER, ClipGlyph, TermComposerBar } from "./ui/term-composer.tsx"
+import { CHAT, CHAT_BUBBLE_IN, CHAT_FILES, CHAT_SAID, CHAT_THREAD, chatTurnClass } from "./ui/transcript.ts"
+
+const GROUP_REPLY = "mt-4 min-w-0"
+const GROUP_REPLY_NEXT = "mt-3 min-w-0"
+const GROUP_AVATAR = "block size-7 flex-none object-contain"
+const GROUP_NAME = "block truncate text-meta leading-5 font-medium text-muted-foreground"
+const GROUP_ROUND = "m-0 mb-2 text-center font-sans text-meta text-subtle-foreground"
+const GROUP_FILE =
+  "flex min-w-0 max-w-full items-center gap-1 rounded-full border-hairline border-border px-2 py-px text-meta text-muted-foreground"
+
+function fileScope(list: readonly Attachment[]): string {
+  const shut: string[] = []
+  const big: string[] = []
+  const cut: string[] = []
+  let room = GROUP_FILE_TEXT
+  for (const a of list) {
+    if (a.kind === "image" || a.kind === "pdf" || a.mime.startsWith("image/")) shut.push(a.name)
+    else if (a.size > GROUP_TEXT_FILE_BYTES) big.push(a.name)
+    else {
+      if (a.size > room) cut.push(a.name)
+      room -= a.size
+    }
+  }
+  const names = (list: string[]) => list.join(", ")
+  return [
+    shut.length ? t("bots.filesShut", { names: names(shut) }) : "",
+    big.length ? t("bots.filesBig", { names: names(big) }) : "",
+    cut.length ? t("bots.filesLong", { names: names(cut), kb: GROUP_FILE_TEXT / 1000 }) : "",
+  ]
+    .filter(Boolean)
+    .join(" ")
+}
+
+function Files({ files }: { files: readonly GroupFile[] }) {
+  return (
+    <ul className={CHAT_FILES} data-group-files="">
+      {files.map((file) => (
+        <li key={file.path} className={GROUP_FILE}>
+          <IconPaperclip className="size-3.5 flex-none" aria-hidden="true" />
+          <span className="truncate">{file.name}</span>
+          {file.kind !== "text" && <span className="flex-none text-subtle-foreground">{t("bots.fileUnread")}</span>}
+        </li>
+      ))}
+    </ul>
+  )
+}
 
 function Turn({ turn, tasks }: { turn: GroupTurn; tasks: readonly TaskRow[] }) {
   const working = turn.replies.find((r) => r.state === "pending")
+  const rounds = turn.rounds ?? 1
+  const shown = turn.replies.filter((r) => r.state !== "stopped")
+  const skipped = turn.replies.length - shown.length
   return (
     <>
       <div className={chatTurnClass({ role: "user", flash: false })}>
         <div className={CHAT_BUBBLE_IN}>
           <MarkdownView source={turn.text} />
         </div>
+        {turn.files && turn.files.length > 0 && <Files files={turn.files} />}
       </div>
-      {turn.replies.map((reply) => {
+      {shown.map((reply, i) => {
         const { member, state } = reply
         const task = tasks.find((row) => row.id === member.taskId)
+        const round = reply.round ?? 1
+        const opens = rounds > 1 && shown[i - 1]?.round !== round
         return (
-          <div key={member.taskId} className={chatTurnClass({ role: "assistant", flash: false })}>
+          <div key={`${member.taskId}-${round}`} className={i ? GROUP_REPLY_NEXT : GROUP_REPLY} data-group-reply="">
+            {opens && <p className={GROUP_ROUND}>{t("bots.round", { round, rounds })}</p>}
             <div className="flex min-w-0 items-start gap-2.5">
               <BotAvatar
                 task={task ?? { repo: member.id }}
                 action={working === reply ? "working" : "idle"}
-                className={BOT_AVATAR_ROW}
+                className={GROUP_AVATAR}
               />
               <div className="min-w-0 flex-1">
-                <strong className="block truncate text-meta text-muted-foreground">{memberLabel(member)}</strong>
+                <strong className={GROUP_NAME}>{memberLabel(member)}</strong>
                 {state === "done" ? (
                   <div className={`${CHAT_SAID} motion-safe:animate-fade-in`}>
                     <MarkdownView source={reply.text ?? ""} />
@@ -79,6 +136,11 @@ function Turn({ turn, tasks }: { turn: GroupTurn; tasks: readonly TaskRow[] }) {
           </div>
         )
       })}
+      {skipped > 0 && (
+        <p className={GROUP_ROUND} data-group-skipped="">
+          {t("bots.skipped", { count: skipped })}
+        </p>
+      )}
     </>
   )
 }
@@ -113,21 +175,29 @@ function History({
 
 function GroupComposer({
   model,
-  group,
+  thread,
   disabled,
   reload,
 }: {
   model: AppModel
-  group: BotGroup
+  thread: GroupThread
   disabled: boolean
   reload: () => void
 }) {
+  const { group, turn, queue = [] } = thread
   const key = `bot-group/${group.id}`
   const text = useSyncExternalStore(subscribeDrafts, () => getDraft(key))
   const setText = (value: string) => setDraft(key, value)
   const [failed, setFailed] = useState(false)
   const [sending, setSending] = useState(false)
+  const [discuss, setDiscuss] = useState(false)
   const field = useRef<HTMLTextAreaElement>(null)
+  const { attachments, attach, remove, ready, clear } = useAttachments(
+    model,
+    (message) => toast(message, "error"),
+    `rove.web.attach.${key}`,
+  )
+  const fileDrop = useFileDrop(attach)
   const prompt = usePromptField({ onChange: setText, onEnter: () => void send() })
   const badges = useLinkBadges({
     model,
@@ -135,6 +205,7 @@ function GroupComposer({
     onChange: setText,
     area: field,
     field: prompt,
+    onFilePaste: fileDrop.onPaste,
     layer: COMPOSER_LAYER,
   })
   const picker = useChatPicker({
@@ -153,21 +224,39 @@ function GroupComposer({
     })),
   })
   const message = badges.expand(text).trim()
-  const targets = groupRecipients(group.members, message)
+  const rounds = discuss ? GROUP_ROUNDS : 1
+  const targets = groupTargets(group.members, message, rounds)
+  const busy = groupBusy(turn) || queue.some((q) => !q.state)
   const error =
     message.length > GROUP_MESSAGE_LIMIT
       ? t("bots.tooLong", { limit: GROUP_MESSAGE_LIMIT })
-      : !targets.length
-        ? t("bots.badMention")
-        : null
-  const ready = !!message && !/(?:^|\s)@$/.test(message) && !sending && !disabled && !error
+      : attachments.length > GROUP_FILES
+        ? t("bots.tooManyFiles", { limit: GROUP_FILES })
+        : !targets.length
+          ? t("bots.badMention")
+          : discuss && targets.length < 2
+            ? t("bots.discussNeedsTwo")
+            : queue.length >= GROUP_QUEUE && busy
+              ? t("bots.queueFull")
+              : null
+  const ready_ = !!message && !/(?:^|\s)@$/.test(message) && !sending && !disabled && !error
   async function send() {
-    if (!ready) return
+    if (!ready_) return
     setFailed(false)
     setSending(true)
     try {
-      await model.client.request("bots.groupSend", { id: group.id, updated: group.updated, text: message })
+      const files = (await ready()).flatMap((a) => (a.path ? [{ path: a.path, name: a.name }] : []))
+      await model.client.request("bots.groupSend", {
+        id: group.id,
+        updated: group.updated,
+        text: message,
+        queue: true,
+        ...(files.length && { files }),
+        ...(rounds > 1 && { rounds }),
+      })
       setText("")
+      clear()
+      setDiscuss(false)
     } catch {
       setFailed(true)
     } finally {
@@ -175,41 +264,113 @@ function GroupComposer({
       setSending(false)
     }
   }
+  const cancel = async (item: GroupQueued) => {
+    try {
+      await model.client.request("bots.groupCancel", { id: group.id, queued: item.id })
+      return true
+    } catch {
+      toast(t("bots.queueGone"), "error")
+      return false
+    } finally {
+      reload()
+    }
+  }
+  const resumable = !groupBusy(turn) && queue.some((q) => !q.state)
+  const names = targets.map((m) => m.name).join(" · ")
+  const plan = discuss
+    ? targets.length > 1
+      ? t("bots.discussTargets", { names, count: targets.length * rounds })
+      : ""
+    : message && targets.length
+      ? t("bots.groupTargets", { names })
+      : ""
+  const scope = fileScope(attachments)
   return (
     <>
       <ErrorLine>{error ?? (failed ? t("bots.groupSendError") : null)}</ErrorLine>
+      {scope && (
+        <p className="m-0 px-3 pb-1 text-meta text-muted-foreground" data-group-file-scope="">
+          {scope}
+        </p>
+      )}
       <TermComposerBar
         value={text}
         placeholder={t("bots.groupPrompt")}
         fieldRef={field}
         inPackage={{}}
         busy={sending}
+        drop={fileDrop.drop}
+        attached={
+          attachments.length > 0 && <AttachmentThumbs attachments={attachments} onRemove={remove} returnFocus={field} />
+        }
         attach={
-          <ChatChip
-            part="group-mention"
-            icon={<IconAt />}
-            label={t("bots.mention")}
-            title={t("bots.mention")}
-            onClick={() => {
-              const before = text.slice(0, field.current?.selectionStart)
-              picker.openAt(badges.insert(/\S$/.test(before) ? " @" : "@", true))
-            }}
+          <>
+            <AttachPicker className={chatTool()} title={t("layout.composerAttach")} disabled={sending} onFiles={attach}>
+              <span className="sr-only">{t("layout.composerAttach")}</span>
+              <ClipGlyph />
+            </AttachPicker>
+            <ChatChip
+              part="group-mention"
+              icon={<IconAt />}
+              label={t("bots.mention")}
+              title={t("bots.mention")}
+              onClick={() => {
+                const before = text.slice(0, field.current?.selectionStart)
+                picker.openAt(badges.insert(/\S$/.test(before) ? " @" : "@", true))
+              }}
+            />
+            {group.members.length > 1 && (
+              <Button
+                variant="row"
+                className={chatTool(discuss)}
+                aria-pressed={discuss}
+                title={t("bots.discussHint", { rounds: GROUP_ROUNDS })}
+                aria-label={t("bots.discussHint", { rounds: GROUP_ROUNDS })}
+                data-tp-part="group-discuss"
+                onClick={() => setDiscuss(!discuss)}
+              >
+                <IconMessages aria-hidden="true" />
+              </Button>
+            )}
+          </>
+        }
+        queue={
+          <QueueRows
+            items={queue}
+            tag={(item) => (item.state ? t("bots.queueStale") : t("chatbar.queued"))}
+            removeLabel={t("chatbar.queueRemove")}
+            onRemove={(item) => void cancel(item)}
           />
         }
         bar={{
-          start: (
-            <span className={BOT_ROW_SUB}>
-              {targets.length > 0 && t("bots.groupTargets", { names: targets.map(memberLabel).join(" · ") })}
+          start: resumable ? (
+            <Button
+              variant="link"
+              data-group-resume=""
+              onClick={() =>
+                void model.client
+                  .request("bots.groupResume", { id: group.id })
+                  .catch(() => {})
+                  .finally(reload)
+              }
+            >
+              {t("bots.queueResume")}
+            </Button>
+          ) : (
+            <span className={BOT_ROW_SUB} data-group-plan="">
+              {plan}
             </span>
           ),
           end: (
             <SendOrStop
-              ready={ready}
+              ready={ready_}
               busy={sending}
-              stops={false}
-              sendLabel={t("chatbar.send")}
-              stopLabel={t("chatbar.stop")}
-              onStop={() => {}}
+              stops={groupBusy(turn) && !message}
+              sendLabel={t(busy ? "bots.queueSend" : "chatbar.send")}
+              stopLabel={t("bots.stopReplies")}
+              onStop={() =>
+                turn && void model.client.request("bots.groupStop", { id: group.id, seq: turn.seq }).finally(reload)
+              }
             />
           ),
         }}
@@ -238,14 +399,16 @@ function GroupComposer({
 export function GroupChat({ model, id, back }: { model: AppModel; id: string; back: () => void }) {
   const tasks = useStore(model.tasks)?.tasks ?? []
   const read = useRemembered<GroupThread>(model, "bots.groupRead", { id })
-  const { group, turn } = (!read.failed && read.value) || {}
+  const thread = (!read.failed && read.value) || null
+  const { group, turn } = thread ?? {}
   const gone = read.failed && /Unknown group/.test(read.error ?? "")
   const busy = groupBusy(turn ?? null)
+  const waiting = busy || !!thread?.queue?.some((q) => !q.state)
   useEffect(() => {
-    if (busy) return everyVisible(1200, read.reload)
+    if (waiting) return everyVisible(1200, read.reload)
     window.addEventListener("focus", read.reload)
     return () => window.removeEventListener("focus", read.reload)
-  }, [busy, read.reload])
+  }, [waiting, read.reload])
   const scroll = useRef<HTMLDivElement>(null)
   const list = useRef<HTMLDivElement>(null)
   const follow = useRef(true)
@@ -262,55 +425,13 @@ export function GroupChat({ model, id, back }: { model: AppModel; id: string; ba
     return () => observer.disconnect()
   }, [])
   return (
-    <div className={`${PAGE} flex min-w-0 flex-col narrow:px-2`}>
+    <div className={`${PANE} flex-col`} data-group-chat="">
       <div className={`${CHAT} mx-auto w-full max-w-3xl`} data-bot="">
-        <div className="flex items-center gap-2 border-b-hairline border-line pb-3">
-          <Button variant="icon" className="touch:size-10" aria-label={t("bots.groups")} onClick={back}>
-            <Mark is="back" />
-          </Button>
-          {group && (
-            <>
-              <div className={BOT_ROW_TEXT}>
-                <h1 className={`${PAGE_TITLE} truncate`}>{group.name}</h1>
-                <span className="truncate text-meta text-foreground" data-group-roles="">
-                  {t("bots.youOwner")}
-                </span>
-                <span className={BOT_ROW_SUB}>
-                  {group.members
-                    .map((m, i) => (i ? memberLabel(m) : t("bots.defaultMember", { name: memberLabel(m) })))
-                    .join(" · ")}
-                </span>
-              </div>
-              <Button
-                className="flex-none"
-                disabled={busy || read.stale}
-                onClick={() => dialog.set(<GroupDialog model={model} group={group} saved={read.reload} />)}
-              >
-                {t("bots.editGroup")}
-              </Button>
-              <Button
-                variant="icon"
-                className="flex-none touch:size-10"
-                aria-label={t("bots.groupActions")}
-                title={t("bots.groupActions")}
-                aria-haspopup="menu"
-                disabled={busy || read.stale}
-                onClick={(e) =>
-                  openMenu(e, [
-                    {
-                      label: t("bots.dissolve"),
-                      section: "danger",
-                      danger: true,
-                      run: () => dissolveGroup(model, group),
-                    },
-                  ])
-                }
-              >
-                <IconDots aria-hidden="true" />
-              </Button>
-            </>
-          )}
-        </div>
+        {group ? (
+          <GroupHead model={model} group={group} locked={busy || read.stale} saved={read.reload} back={back} />
+        ) : (
+          <GroupBack back={back} />
+        )}
         <div
           className={CHAT_THREAD}
           ref={scroll}
@@ -319,7 +440,7 @@ export function GroupChat({ model, id, back }: { model: AppModel; id: string; ba
             follow.current = el.scrollHeight - el.scrollTop - el.clientHeight < 50
           }}
         >
-          <div ref={list}>
+          <div ref={list} className="pt-3">
             {!group &&
               (gone ? (
                 <p className="mx-auto my-10 max-w-80 text-center text-muted-foreground">{t("bots.groupGone")}</p>
@@ -339,16 +460,18 @@ export function GroupChat({ model, id, back }: { model: AppModel; id: string; ba
             )}
           </div>
         </div>
-        {group && (
-          <GroupComposer
-            model={model}
-            group={group}
-            disabled={busy || read.stale}
-            reload={() => {
-              follow.current = true
-              read.reload()
-            }}
-          />
+        {thread && (
+          <div className="px-2 pb-1">
+            <GroupComposer
+              model={model}
+              thread={thread}
+              disabled={read.stale}
+              reload={() => {
+                follow.current = true
+                read.reload()
+              }}
+            />
+          </div>
         )}
       </div>
     </div>

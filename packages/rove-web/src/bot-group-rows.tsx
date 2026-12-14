@@ -23,11 +23,9 @@ export function GroupFace({
   return (
     <span className={`relative flex-none ${large ? "size-12" : "size-8"}`} aria-hidden="true">
       {group.members.slice(0, 2).map((m, i) => (
-        <BotAvatar
-          key={m.taskId}
-          task={task(m.taskId) ?? { repo: m.id }}
-          className={`${BOT_AVATAR} ${face} absolute ${i ? "right-0 bottom-0" : "top-0 left-0"}`}
-        />
+        <span key={m.taskId} className={`absolute ${face} ${i ? "right-0 bottom-0" : "top-0 left-0"}`}>
+          <BotAvatar task={task(m.taskId) ?? { repo: m.id }} className={`${BOT_AVATAR} ${face}`} />
+        </span>
       ))}
     </span>
   )

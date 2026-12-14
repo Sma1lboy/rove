@@ -91,6 +91,9 @@ const SCENES: readonly Scene[] = [
   { name: "bot-group-invite", steps: ["Alfred", "Add to group"] },
   { name: "bot-group-rail", steps: ["Release planning"] },
   { name: "bot-group-rail-new", steps: ["Collapse Bots", "New group", "Alfred", "Yuzu", "Start chat"] },
+  { name: "bot-group-details", steps: ["Release planning", "Group actions", "Members and details"] },
+  { name: "bot-group-discuss", steps: ["Release planning"] },
+  { name: "bot-group-new-bot-return", steps: ["Bots", "New group", "Make a new bot", "Cancel"] },
   { name: "bot-group-dissolve", steps: ["Release planning", "Group actions", "Dissolve group", "Dissolve"] },
   { name: "bot-unread", steps: ["Alfred"] },
   { name: "add-bot", steps: ["Add bot"] },
@@ -229,8 +232,21 @@ async function run({ size, scheme, scene }: (typeof jobs)[number]): Promise<void
         await dialog.getByText("Default reply").waitFor({ timeout: STEP_MS })
       }
       if (scene.name === "bot-group-rail") {
-        await page.getByRole("heading", { name: "Release planning" }).waitFor({ timeout: STEP_MS })
-        await page.getByText("You · owner").waitFor({ timeout: STEP_MS })
+        await page.locator("[data-group-title]").getByText("2 bots · Alfred replies first").waitFor({ timeout: STEP_MS })
+        const backs = await page.getByRole("button", { name: /^(Back to the list|Groups|Sessions)$/ }).filter({ visible: true }).count()
+        if (backs !== (size < 600 ? 1 : 0)) throw new Error(`group shows ${backs} back buttons`)
+      }
+      if (scene.name === "bot-group-details") {
+        const details = page.locator("[data-group-details]")
+        await details.getByText("Owner", { exact: true }).waitFor({ timeout: STEP_MS })
+        await details.getByText("Default reply", { exact: true }).waitFor({ timeout: STEP_MS })
+      }
+      if (scene.name === "bot-group-discuss") {
+        await page.locator('[data-tp-part="group-discuss"]').click({ timeout: STEP_MS })
+        await page.locator("[data-group-plan]").getByText("4 replies · Alfred · Yuzu").waitFor({ timeout: STEP_MS })
+      }
+      if (scene.name === "bot-group-new-bot-return") {
+        await page.getByRole("dialog", { name: "New group" }).getByRole("textbox").waitFor({ timeout: STEP_MS })
       }
       if (scene.name === "bot-group-rail-new") {
         await page.getByRole("heading", { name: "Alfred · Yuzu" }).waitFor({ timeout: STEP_MS })
