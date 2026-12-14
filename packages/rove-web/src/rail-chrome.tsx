@@ -1,5 +1,5 @@
 import { IconChevronLeft, IconChevronRight, IconLayoutSidebar, IconTerminal2 } from "@tabler/icons-react"
-import { type PointerEvent, type ReactNode, memo, useRef, useState } from "react"
+import { type ReactNode, memo, useRef, useState } from "react"
 import type { BridgeClient } from "./bridge.ts"
 import { t, useLocale } from "./i18n/index.ts"
 import { tasksText, workspaceText } from "./keymap-text.ts"
@@ -11,7 +11,15 @@ import { LAUNCHED_KINDS, type NarrowView, narrowView, pickNarrowView } from "./p
 import { showPanel } from "./panel-state.ts"
 import { ICONS } from "./panel-tabs.tsx"
 import { needsPerson } from "./rail-glyphs.ts"
-import { clampRailWidth, peekRail, railFolded, railPeek, railWidth } from "./rail-layout.ts"
+import {
+  RAIL_DEFAULT_PX,
+  RAIL_MIN_PX,
+  clampRailWidth,
+  peekRail,
+  railFolded,
+  railPeek,
+  railWidth,
+} from "./rail-layout.ts"
 import { useSelector, useStore } from "./store.ts"
 import { dragLayout } from "./ui.ts"
 import { Mark } from "./ui/glyph.tsx"
@@ -28,28 +36,11 @@ const DOUBLE_CLICK_MS = 400
 
 export function RailGrip({ rail }: { rail: React.RefObject<HTMLElement | null> }) {
   useLocale()
-  const drag = useRef<{ x: number; width: number; moved: boolean } | null>(null)
+  const from = useRef<{ width: number; kept: number | null }>({ width: 0, kept: null })
   const lastUp = useRef(0)
   const fold = useRef<number | null>(null)
-  const down = (e: PointerEvent<HTMLDivElement>) => {
-    drag.current = { x: e.clientX, width: rail.current?.getBoundingClientRect().width ?? 0, moved: false }
-    e.currentTarget.setPointerCapture(e.pointerId)
-    dragLayout(true)
-  }
-  const move = (e: PointerEvent<HTMLDivElement>) => {
-    const from = drag.current
-    if (!from || e.clientX === from.x) return
-    from.moved = true
-    railWidth.set(clampRailWidth(from.width + e.clientX - from.x))
-  }
-  const up = () => {
-    const from = drag.current
-    drag.current = null
-    if (!from) return
-    if (from.moved) {
-      lastUp.current = 0
-      return
-    }
+  const width = useStore(railWidth)
+  const press = () => {
     const now = Date.now()
     if (fold.current !== null) window.clearTimeout(fold.current)
     fold.current = null
@@ -61,14 +52,26 @@ export function RailGrip({ rail }: { rail: React.RefObject<HTMLElement | null> }
       fold.current = window.setTimeout(() => railFolded.set(true), DOUBLE_CLICK_MS)
     }
   }
+  const measured = () =>
+    rail.current?.getBoundingClientRect().width ?? clampRailWidth(railWidth.get() ?? RAIL_DEFAULT_PX)
   return (
     <ResizeGrip
       edge="right"
       title={t("layout.railResize")}
-      onPointerDown={down}
-      onPointerMove={move}
-      onPointerUp={up}
-      onLostPointerCapture={() => dragLayout(false)}
+      aria-valuenow={Math.round(width ?? RAIL_DEFAULT_PX)}
+      aria-valuemin={RAIL_MIN_PX}
+      onResizeStart={() => {
+        from.current = { width: measured(), kept: railWidth.get() }
+        dragLayout(true)
+      }}
+      onResize={(dx) => railWidth.set(clampRailWidth(from.current.width + dx))}
+      onResizeEnd={(how) => {
+        if (how === "press") return press()
+        lastUp.current = 0
+        if (how === "cancel") railWidth.set(from.current.kept)
+        dragLayout(false)
+      }}
+      onNudge={(dx) => railWidth.set(clampRailWidth((railWidth.get() ?? measured()) + dx))}
     />
   )
 }

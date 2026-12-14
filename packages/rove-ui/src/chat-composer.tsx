@@ -1,5 +1,5 @@
 import { IconArrowDown, IconArrowUp, IconAt, IconPencil, IconPlayerStopFilled, IconX } from "@tabler/icons-react"
-import type { ReactNode } from "react"
+import { type ReactNode, useEffect, useId, useRef } from "react"
 
 const BAR_INSET = "px-1"
 export const CHAT_BAR = `@container/chatbar flex min-w-0 basis-full items-center gap-0.5 ${BAR_INSET} pb-1`
@@ -109,27 +109,42 @@ export interface PickerRow {
   readonly session: boolean
 }
 
+export const pickerOptionId = (list: string, index: number): string => `${list}-${index}`
+
 export function PickerMenu(props: {
   rows: readonly PickerRow[]
   at: number
   empty: string
+  id?: string
   onHover: (index: number) => void
   onPick: (index: number) => void
 }) {
+  const own = useId()
+  const id = props.id ?? own
+  const list = useRef<HTMLDivElement>(null)
+  const hovered = useRef(-1)
+  useEffect(() => {
+    if (props.at !== hovered.current) list.current?.querySelector("[data-on]")?.scrollIntoView({ block: "nearest" })
+    hovered.current = -1
+  }, [props.at])
   return (
-    <div className={PICKER} data-tp-part="composer-picker">
+    <div ref={list} id={id} className={PICKER} data-tp-part="composer-picker">
       {props.rows.length === 0 && <p className="m-0 px-2 py-1.5 text-meta text-subtle-foreground">{props.empty}</p>}
       {props.rows.map((row, i) => (
         <div key={row.key} className="contents">
           {row.head && <div className="px-2 pt-1.5 pb-1 font-mono text-meta text-subtle-foreground">{row.head}</div>}
           <button
             type="button"
+            id={pickerOptionId(id, i)}
             tabIndex={-1}
             className={pickerRow(i === props.at)}
             data-on={i === props.at || undefined}
-            ref={i === props.at ? (el) => el?.scrollIntoView({ block: "nearest" }) : undefined}
             onMouseDown={(e) => e.preventDefault()}
-            onMouseMove={() => i !== props.at && props.onHover(i)}
+            onMouseMove={() => {
+              if (i === props.at) return
+              hovered.current = i
+              props.onHover(i)
+            }}
             onClick={() => props.onPick(i)}
           >
             {row.session && <IconAt className="size-3.5 flex-none" aria-hidden="true" />}

@@ -1,4 +1,5 @@
 import { IconCheck } from "@tabler/icons-react"
+import { bindLayer } from "@ui-sdk/core"
 import { type ComponentProps, type ReactNode, useEffect, useRef, useState } from "react"
 import { createPortal } from "react-dom"
 import { haptic } from "./haptic"
@@ -37,8 +38,10 @@ export function Sheet(props: {
   const panel = useRef<HTMLDialogElement>(null)
   const [leaving, setLeaving] = useState(false)
   const pull = usePullDown(props.onClose, () => setLeaving(true))
-  const pressedScrim = useRef(false)
-  const close = () => (reducedMotion() ? props.onClose() : setLeaving(true))
+  const scrim = useRef<HTMLDivElement>(null)
+  const onClose = useRef(props.onClose)
+  onClose.current = props.onClose
+  const close = () => (reducedMotion() ? onClose.current() : setLeaving(true))
   useEffect(() => {
     const before = document.activeElement
     if (!panel.current?.contains(before)) panel.current?.focus()
@@ -46,13 +49,23 @@ export function Sheet(props: {
       if (before instanceof HTMLElement && before.isConnected) before.focus()
     }
   }, [])
+  useEffect(() => {
+    const el = panel.current
+    if (!el || leaving) return
+    return bindLayer(el, {
+      modal: true,
+      contains: (node) => !scrim.current?.contains(node),
+      onDismiss: (reason, e) => {
+        if (reason === "escape-key") e.stopImmediatePropagation()
+        if (reducedMotion()) onClose.current()
+        else setLeaving(true)
+      },
+    })
+  }, [leaving])
   return createPortal(
     <div
+      ref={scrim}
       className={`${SCRIM} ${leaving ? "pointer-events-none animate-fade-out" : "motion-safe:animate-fade-in"}`}
-      onPointerDown={(e) => {
-        pressedScrim.current = e.target === e.currentTarget
-      }}
-      onClick={(e) => pressedScrim.current && e.target === e.currentTarget && close()}
       onKeyDown={(e) => {
         if (e.key !== "Escape" || e.nativeEvent.isComposing || e.keyCode === 229) return
         e.stopPropagation()

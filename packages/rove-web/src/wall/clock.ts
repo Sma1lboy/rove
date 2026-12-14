@@ -1,4 +1,4 @@
-import { useSyncExternalStore } from "react"
+import { type RefObject, useEffect, useRef, useState, useSyncExternalStore } from "react"
 
 export const INTRO = 1400
 export const LOOP = 8000
@@ -37,3 +37,29 @@ export function at<T>(t: number, steps: readonly (readonly [number, T])[]): T {
 
 export const typed = (text: string, t: number, start: number, ms = 45): string =>
   text.slice(0, Math.max(0, Math.floor((t - start) / ms)))
+
+export function useHeld(tile: RefObject<HTMLElement | null>, idle = 15000): boolean {
+  const [held, setHeld] = useState(false)
+  const timer = useRef(0)
+  useEffect(() => {
+    const el = tile.current
+    if (!el) return
+    const release = () => {
+      if (el.contains(document.activeElement) && document.hasFocus()) timer.current = window.setTimeout(release, idle)
+      else setHeld(false)
+    }
+    const take = () => {
+      setHeld(true)
+      window.clearTimeout(timer.current)
+      timer.current = window.setTimeout(release, idle)
+    }
+    el.addEventListener("pointerdown", take, true)
+    el.addEventListener("keydown", take, true)
+    return () => {
+      el.removeEventListener("pointerdown", take, true)
+      el.removeEventListener("keydown", take, true)
+      window.clearTimeout(timer.current)
+    }
+  }, [tile, idle])
+  return held
+}

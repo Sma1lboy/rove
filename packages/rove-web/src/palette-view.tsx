@@ -1,6 +1,6 @@
 import { matchesHelpAction } from "@sma1lboy/rove-client/keys/help-groups.ts"
 import { fuzzyMatch } from "@sma1lboy/rove-core/lib/fuzzy.ts"
-import { useEffect, useMemo, useRef, useState } from "react"
+import { useEffect, useId, useMemo, useRef, useState } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
 import { type Surface, type WebCommand, allCommands, appliesOn, currentSurface } from "./commands.ts"
 import { t, useLocale } from "./i18n/index.ts"
@@ -83,6 +83,13 @@ function PaletteDialog({
   const [query, setQuery] = useState("")
   const [selected, setSelected] = useState(0)
   const list = useRef<HTMLDivElement>(null)
+  const listId = useId()
+  const rowId = (i: number) => `${listId}-${i}`
+  const hovered = useRef(-1)
+  const hover = (i: number) => {
+    hovered.current = i
+    setSelected(i)
+  }
   const keys = useStore(userKeys)
   const payload = useStore(model.tasks)
   const remote = useStore(model.remote)
@@ -129,9 +136,9 @@ function PaletteDialog({
   const index = Math.min(selected, Math.max(0, entries.length - 1))
 
   useEffect(() => () => origin?.focus(), [origin])
-  // biome-ignore lint/correctness/useExhaustiveDependencies: the selection moving is the trigger
   useEffect(() => {
-    list.current?.querySelector(".is-selected")?.scrollIntoView({ block: "nearest" })
+    if (index !== hovered.current) list.current?.querySelector(".is-selected")?.scrollIntoView({ block: "nearest" })
+    hovered.current = -1
   }, [index])
 
   const open = (entry: Entry) => {
@@ -165,8 +172,9 @@ function PaletteDialog({
 
   const onKeyDown = (e: React.KeyboardEvent) => {
     if (composing(e)) return
-    if (e.key === "ArrowDown") setSelected(Math.min(entries.length - 1, index + 1))
-    else if (e.key === "ArrowUp") setSelected(Math.max(0, index - 1))
+    const n = entries.length
+    if (e.key === "ArrowDown") setSelected(n === 0 ? 0 : (index + 1) % n)
+    else if (e.key === "ArrowUp") setSelected(n === 0 ? 0 : (index - 1 + n) % n)
     else if (e.key === "Enter") {
       const entry = entries[index]
       if (entry) open(entry)
@@ -187,12 +195,20 @@ function PaletteDialog({
           spellCheck={false}
           value={query}
           placeholder={helpText("search")}
+          aria-autocomplete="list"
+          aria-controls={listId}
+          aria-activedescendant={entries.length > 0 ? rowId(index) : undefined}
           onChange={(e) => {
             setQuery(e.target.value)
             setSelected(0)
           }}
         />
-        <div className={PALETTE_LIST} ref={list} style={{ maxHeight: `${(extra ? 18 : VISIBLE_ROWS) * 1.9}em` }}>
+        <div
+          id={listId}
+          className={PALETTE_LIST}
+          ref={list}
+          style={{ maxHeight: `${(extra ? 18 : VISIBLE_ROWS) * 1.9}em` }}
+        >
           {entries.length === 0 && said.kind !== "searching" && (
             <p className="text-muted-foreground">{helpText("noResults")}</p>
           )}
@@ -203,9 +219,10 @@ function PaletteDialog({
               <button
                 type="button"
                 key={row.command.id}
+                id={rowId(i)}
                 className={paletteRow(i === index)}
                 title={row.name}
-                onMouseEnter={() => setSelected(i)}
+                onMouseEnter={() => hover(i)}
                 onClick={() => open({ kind: "command", row })}
               >
                 <span className={PALETTE_NAME}>{`${i === index ? "› " : "  "}${row.name}`}</span>
@@ -218,9 +235,10 @@ function PaletteDialog({
               <Button
                 variant="row"
                 key={entry.id}
+                id={rowId(i)}
                 className={paletteRow(i === index)}
                 title={entry.name}
-                onMouseEnter={() => setSelected(i)}
+                onMouseEnter={() => hover(i)}
                 onClick={() => open({ kind: "page", ...entry })}
               >
                 <span className={PALETTE_NAME}>{`${i === index ? "› " : "  "}${entry.name}`}</span>
@@ -233,9 +251,10 @@ function PaletteDialog({
               <Button
                 variant="row"
                 key={entry.kind}
+                id={rowId(i)}
                 className={paletteRow(i === index)}
                 title={entry.name}
-                onMouseEnter={() => setSelected(i)}
+                onMouseEnter={() => hover(i)}
                 onClick={() => open(entry)}
               >
                 <span className={PALETTE_NAME}>{`${i === index ? "› " : "  "}${entry.name}`}</span>
@@ -248,9 +267,10 @@ function PaletteDialog({
               <Button
                 variant="row"
                 key="report"
+                id={rowId(i)}
                 className={paletteRow(i === index)}
                 title={entry.name}
-                onMouseEnter={() => setSelected(i)}
+                onMouseEnter={() => hover(i)}
                 onClick={() => open({ kind: "report", ...entry })}
               >
                 <span className={PALETTE_NAME}>{`${i === index ? "› " : "  "}${entry.name}`}</span>
@@ -263,10 +283,11 @@ function PaletteDialog({
             return (
               <TaskEntry
                 key={task.id}
+                id={rowId(i)}
                 title={task.label}
                 repo={task.archived ? t("search.archived", { repo: projectName(task) }) : projectName(task)}
                 selected={i === index}
-                onHover={() => setSelected(i)}
+                onHover={() => hover(i)}
                 onOpen={() => open({ kind: "task", task })}
               />
             )
@@ -280,10 +301,11 @@ function PaletteDialog({
             return (
               <HitEntry
                 key={`${hit.taskId}:${hit.tabId ?? ""}:${hit.at}:${i}`}
+                id={rowId(i)}
                 hit={hit}
                 query={said.kind === "done" ? said.query : ""}
                 selected={i === index}
-                onHover={() => setSelected(i)}
+                onHover={() => hover(i)}
                 onOpen={() => open({ kind: "hit", hit })}
               />
             )

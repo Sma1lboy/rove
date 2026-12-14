@@ -1,4 +1,5 @@
 import { IconPaperclip } from "@tabler/icons-react"
+import { useRef, useState } from "react"
 import type { RowStatus } from "rove-bridge/protocol"
 import { NERD } from "../rail-glyphs.ts"
 import { AttachThumbs, type Thumb } from "../ui/attach-thumbs.tsx"
@@ -15,7 +16,7 @@ import { StatusDots } from "../ui/status-dots.tsx"
 import { Switch } from "../ui/switch.tsx"
 import { Tabs } from "../ui/tabs.tsx"
 import { KICKER } from "../ui/text.ts"
-import { at, typed, useT } from "./clock.ts"
+import { at, typed, useHeld, useT } from "./clock.ts"
 import { CLAUDE_ICON, CODEX_ICON } from "./icons.ts"
 
 const st = (kind: RowStatus["kind"], reason?: RowStatus["reason"]): RowStatus => ({
@@ -238,10 +239,14 @@ const THEMES = [
 
 export function TabsTile() {
   const t = useT(1500)
-  const tab = TABS[Math.floor(t / 2000) % 4]?.id ?? "term"
+  const tile = useRef<HTMLDivElement>(null)
+  const held = useHeld(tile)
+  const demo = TABS[Math.floor(t / 2000) % 4]?.id ?? "term"
+  const [own, setOwn] = useState<(typeof TABS)[number]["id"]>(demo)
+  if (!held && own !== demo) setOwn(demo)
   return (
-    <div className="group/pane flex h-full items-center justify-center">
-      <Tabs tabs={TABS} value={tab} onChange={noop} />
+    <div ref={tile} className="group/pane flex h-full items-center justify-center">
+      <Tabs tabs={TABS} value={held ? own : demo} onChange={setOwn} label="Pane" />
     </div>
   )
 }

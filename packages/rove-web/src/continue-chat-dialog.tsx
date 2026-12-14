@@ -84,7 +84,7 @@ export function ForkComposer({ model, taskId, seed }: SourceProps) {
         onKeyDown={(e) => {
           if (
             e.key === "Tab" &&
-            !(e.target as HTMLElement).closest("[role=menu]") &&
+            !(e.target as HTMLElement).closest("[role=menu], [role=listbox]") &&
             !e.ctrlKey &&
             !e.metaKey &&
             !e.altKey

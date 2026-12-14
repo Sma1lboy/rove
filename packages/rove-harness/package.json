@@ -14,6 +14,8 @@
     "preview": "vite preview",
     "test": "vitest run",
     "test:e2e": "playwright test",
+    "e2e:controls": "bun e2e/web-controls.ts",
+    "e2e:overlays": "bun e2e/web-overlays.ts",
     "visual": "ROVE_VISUAL=1 playwright test e2e/sandbox.spec.ts",
     "visual:serve": "ROVE_VISUAL=1 bun e2e/visual-serve.ts",
     "visual:dev": "ROVE_VISUAL=1 ROVE_VISUAL_KEEP=1 playwright test e2e/sandbox.spec.ts",

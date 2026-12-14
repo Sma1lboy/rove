@@ -11,6 +11,7 @@ export default function OptionListBackAndFooter() {
   return (
     <div className="w-64">
       <OptionList
+        autoFocus={false}
         heading="Base branch"
         options={BRANCHES}
         value={branch}

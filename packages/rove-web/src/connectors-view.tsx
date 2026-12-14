@@ -66,18 +66,25 @@ export function ConnectorsView({ model }: { model: AppModel }) {
 
   const tabs = GROUPS.map((g) => ({ id: g.id, label: t(`settings.connectors.group.${g.id}`) }))
   const items = GROUPS.find((g) => g.id === group)?.items ?? []
+  const sections = items.map((id) => (
+    <section key={id} data-connector={id} className={`${CONNECTOR_SECTION} ${SETTINGS_FLASH}`}>
+      {BODY[id](model)}
+    </section>
+  ))
 
   if (narrow) {
     return (
       <PhonePage title={t("settings.sections.connectors")} note={t("settings.pages.connectors")} rootRef={root}>
-        <Tabs full tabs={tabs} value={group} onChange={setGroup} />
-        <div className="flex flex-col gap-5">
-          {items.map((id) => (
-            <section key={id} data-connector={id} className={`${CONNECTOR_SECTION} ${SETTINGS_FLASH}`}>
-              {BODY[id](model)}
-            </section>
-          ))}
-        </div>
+        <Tabs
+          full
+          tabs={tabs}
+          value={group}
+          onChange={setGroup}
+          label={t("settings.sections.connectors")}
+          panelClassName="flex flex-col gap-5"
+        >
+          {sections}
+        </Tabs>
       </PhonePage>
     )
   }
@@ -89,14 +96,17 @@ export function ConnectorsView({ model }: { model: AppModel }) {
           <h1 className={PAGE_TITLE}>{t("settings.sections.connectors")}</h1>
         </div>
         <p className={CONNECTORS_HINT}>{t("settings.pages.connectors")}</p>
-        <Tabs boxed tabs={tabs} value={group} onChange={setGroup} className={CONNECTORS_TABS} />
-        <div className={connectorStackClass(group === "accounts")}>
-          {items.map((id) => (
-            <section key={id} data-connector={id} className={`${CONNECTOR_SECTION} ${SETTINGS_FLASH}`}>
-              {BODY[id](model)}
-            </section>
-          ))}
-        </div>
+        <Tabs
+          boxed
+          tabs={tabs}
+          value={group}
+          onChange={setGroup}
+          className={CONNECTORS_TABS}
+          label={t("settings.sections.connectors")}
+          panelClassName={connectorStackClass(group === "accounts")}
+        >
+          {sections}
+        </Tabs>
       </div>
     </div>
   )

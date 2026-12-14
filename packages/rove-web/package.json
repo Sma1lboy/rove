@@ -20,6 +20,8 @@
     "@sma1lboy/rove-client": "workspace:*",
     "@sma1lboy/rove-ui": "workspace:*",
     "@tabler/icons-react": "^3.55.0",
+    "@ui-sdk/core": "0.1.0-beta.25",
+    "@ui-sdk/react": "0.1.0-beta.25",
     "@xterm/addon-canvas": "^0.7.0",
     "@xterm/addon-fit": "^0.11.0",
     "@xterm/addon-serialize": "^0.14.0",

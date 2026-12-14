@@ -12,6 +12,10 @@ Rove imports these files directly (`@sma1lboy/rove-ui/button.tsx`), so there is 
 
 Today `Button`, `AgentStatus`, `Menu`, `MenuSheet`, `Segmented`, `Tabs`, `Switch`, `Keycap`, `Dots`, `ErrorLine`, `Fold`, `Swap`, `Arrive`, `ConfirmInline`, `TextField`, `NumberField`, `ToolbarSearch`, `Pending`, `Stale`, `Popover`, `OptionList`, `SearchList`, `Chip`, `Toaster`, the tooltip (`installTooltips`), `DialogShell`, `TextDialog`, `ConfirmDialog`, `ChoiceDialog`, `Sheet`, `PickSheet`, `SwipeRow`, `followVisualViewport`, `usePullDown`, `Select`, the settings rows (`Group`, `Row`, `Toggle`, `Choice`, `TextRow`, `IntRow`, `ReadOnlyRow`), `Chevron`, `Mark`, the transcript rows (`ChatRow`, `ChatFoldRow`) and the chat composer pieces (`ChatBar`, `ChatChip`, `SendOrStop`, `ContextRing`, `PickerMenu`, `QueueRows`, `JumpToLatest`), `CheckRow`, `NavRow`, `ResizeGrip`, `TaskBox`, `PairDigits`, `CountBadge`, `Legend`, `Facts`, `CardHead` and `Section` live here. The rest of `packages/rove-web/src/ui` moves over in later steps.
 
+## Behaviour from UI SDK
+
+`Tabs`, `OptionList`, `SearchList`, `Segmented`, `NumberField` and `ToolbarSearch` take their keyboard, focus and ARIA from [UI SDK](https://ui-sdk.dev) (`@ui-sdk/react` and `@ui-sdk/core`, pinned to `0.1.0-beta.25`, imported by subpath such as `@ui-sdk/react/listbox`). Rove's classes still draw every part, and the props are the ones these components always had. An item built on it lists both packages under `dependencies` in `registry.json`, so the shadcn CLI installs them with it.
+
 ## Rules for a file in `src/`
 
 - Import a sibling as `./name`, with no `.ts` suffix. The shadcn CLI copies relative imports as they are, and not every project allows the suffix.

@@ -12,6 +12,7 @@ export default function OptionListMultiWithDigits() {
   return (
     <div className="w-64">
       <OptionList
+        autoFocus={false}
         heading="Engines"
         digits
         options={ENGINES}

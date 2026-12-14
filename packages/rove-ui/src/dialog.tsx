@@ -1,3 +1,4 @@
+import { bindLayer, keepFocus } from "@ui-sdk/core"
 import { type ReactNode, useEffect, useRef, useState } from "react"
 import { Button } from "./button"
 import {
@@ -58,22 +59,32 @@ export function DialogClose({ label = "Close", onClick }: { label?: string; onCl
 
 export function DialogShell(props: { title: string; children: ReactNode; wide?: boolean } & DialogChrome) {
   const ref = useRef<HTMLDialogElement>(null)
+  const overlay = useRef<HTMLDivElement>(null)
   const close = props.onClose
+  const onClose = useRef(close)
+  onClose.current = close
+  const [opener] = useState(() => (typeof document === "undefined" ? null : document.activeElement))
   const narrow = usePhoneWide()
   const pull = usePullDown(close)
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a new onClose is the trigger to pull focus back in, as before
   useEffect(() => {
     if (ref.current && !ref.current.contains(document.activeElement)) ref.current.focus()
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && !e.isComposing && e.keyCode !== 229) {
-        e.preventDefault()
-        close()
-      }
-    }
-    window.addEventListener("keydown", onKey)
-    return () => window.removeEventListener("keydown", onKey)
   }, [close])
+  useEffect(() => {
+    const el = ref.current
+    if (!el) return
+    const unbind = bindLayer(el, {
+      modal: true,
+      contains: (node) => !overlay.current?.contains(node),
+      onDismiss: () => onClose.current(),
+    })
+    return () => {
+      unbind()
+      if (opener instanceof HTMLElement && !el.contains(opener)) keepFocus(() => opener)
+    }
+  }, [opener])
   return (
-    <div className={OVERLAY} onMouseDown={(e) => e.target === e.currentTarget && close()}>
+    <div ref={overlay} className={OVERLAY}>
       <dialog
         ref={ref}
         tabIndex={-1}

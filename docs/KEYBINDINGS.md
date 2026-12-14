@@ -95,6 +95,14 @@ Whenever no text field has focus, `h` and `l` mirror `←` and `→` in pickers,
 
 Enter opens the focused menu. ↑ and ↓ move through choices. Enter selects a choice or submits the custom field. Esc dismisses the menu and keeps the mod open.
 
+## Web tab lists, pickers and controls (PROPOSED)
+
+In rove-web, a row of tabs (Connectors, Sessions, Bots, Mods…) is one `tab` stop: `←` and `→` move to the previous or next tab and show it, wrapping at the ends, and `home` and `end` jump to the first and last. In a picker (engine, model, folder, branch), typing a letter jumps to the next choice that starts with it, `↑` and `↓` wrap from the last choice to the first, `home`, `end`, `pgup` and `pgdn` move further, and `space` picks like `enter`. Where you can pick several, each key press picks or clears one choice: `shift` with an arrow and `ctrl+a` (`cmd+a` on macOS) do nothing, so one press never runs more than one action. In a picker with a search field, the arrows move through the rows while typing stays in the field. The digit keys, `enter`, `esc` and `←` back out of a sub-list keep working as before.
+
+A segmented control (a short row of choices, one picked) is one `tab` stop too, and `←`/`→` move the pick. In a number field, `↑` and `↓` step by one step, `pgup` and `pgdn` by ten, `home` and `end` jump to the lowest and highest value, and holding a step button keeps stepping. In a toolbar search field (Sessions, Bots, Settings), `esc` empties a filled field and leaves the cursor in it; on an empty field it does what it did before.
+
+The grip on the edge of the session list or a side panel is a `tab` stop: `←` and `→` move it 16px, `shift+←`/`shift+→` 64px, and `esc` while dragging puts it back where the drag started. In the command palette, `↑` and `↓` wrap from the last row to the first. In a menu, typing jumps to the next item that starts with what you typed, ignoring case and accents. `esc` closes only the topmost layer (a menu over a dialog closes the menu first), and focus goes back to what opened it.
+
 ## In this section
 
 - [Keys by pane](KEYBINDINGS-PANES.md)

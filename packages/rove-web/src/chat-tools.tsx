@@ -1,5 +1,5 @@
 import { IconBolt, IconHandStop, IconListCheck, IconPencilCheck, IconShieldOff } from "@tabler/icons-react"
-import { type KeyboardEvent, type RefObject, useCallback, useEffect, useMemo, useRef, useState } from "react"
+import { type KeyboardEvent, type RefObject, useCallback, useEffect, useId, useMemo, useRef, useState } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
 import { isBot } from "./bots.ts"
 import { ChatEngineChip } from "./chat-engine-chip.tsx"
@@ -25,7 +25,7 @@ import { streamKey } from "./term-contract.ts"
 import { parseNotice } from "./transcript-data.ts"
 import { useNoticeLabel } from "./transcript-parts.tsx"
 import { toast } from "./ui.ts"
-import { ChatChip, ContextRing, PickerMenu, QueueRows } from "./ui/chat-composer.tsx"
+import { ChatChip, ContextRing, PickerMenu, QueueRows, pickerOptionId } from "./ui/chat-composer.tsx"
 import { requireChunk } from "./version-reload.ts"
 
 const QUEUE_POLL_MS = 4_000
@@ -329,6 +329,17 @@ export function useChatPicker(o: {
   useEffect(() => {
     if (token === null) setDismissed(null)
   }, [token])
+  const listId = useId()
+  const active = open && items.length > 0 ? pickerOptionId(listId, at) : null
+  useEffect(() => {
+    const el = o.field.current
+    if (!el) return
+    if (open) el.setAttribute("aria-controls", listId)
+    else el.removeAttribute("aria-controls")
+    el.setAttribute("aria-autocomplete", "list")
+    if (active) el.setAttribute("aria-activedescendant", active)
+    else el.removeAttribute("aria-activedescendant")
+  }, [o.field, open, active, listId])
   const track = (el: HTMLTextAreaElement) => setCaret(el.selectionStart ?? el.value.length)
   const accept = (item: PickerItem) => {
     if (!trigger) return
@@ -366,6 +377,7 @@ export function useChatPicker(o: {
   }
   const menu = open && (
     <PickerMenu
+      id={listId}
       rows={items.map((item, i) => ({
         key: item.key,
         head: o.members ? undefined : item.group !== items[i - 1]?.group ? t(`chatbar.pick.${item.group}`) : undefined,

@@ -56,11 +56,11 @@ test("a mod menu stays local until a choice or custom value is sent", async()=>{
   await act(async()=>root?.render(<ModsView model={model}/>))
   const trigger=container.querySelector("button")!
   const open=async()=>act(async()=>trigger.click())
-  const rows=()=>document.querySelectorAll<HTMLButtonElement>('[role="menuitemcheckbox"]')
+  const rows=()=>document.querySelectorAll<HTMLElement>('[role="option"]')
   await open()
-  expect(container.querySelector('[role="menu"]')).toBeNull()
-  expect(rows()[0]?.getAttribute("aria-checked")).toBe("true")
-  expect(rows()[1]?.disabled).toBe(true)
+  expect(container.querySelector('[role="listbox"]')).toBeNull()
+  expect(rows()[0]?.getAttribute("aria-selected")).toBe("true")
+  expect(rows()[1]?.getAttribute("aria-disabled")).toBe("true")
   await act(async()=>rows()[1]?.click())
   await act(async()=>{document.activeElement?.dispatchEvent(new KeyboardEvent("keydown",{key:"Escape",bubbles:true}))})
   expect(document.activeElement).toBe(trigger)
@@ -84,4 +84,32 @@ test("a mod menu stays local until a choice or custom value is sent", async()=>{
   expect(request).toHaveBeenLastCalledWith("mod.submit",{plugin:"demo",pane:"main",key:"custom",value:"typed"})
   expect(request).toHaveBeenCalledTimes(2)
   expect(document.activeElement).toBe(trigger)
+})
+
+test("one key press in a mod menu sends at most one choice and never opens Other in passing", async () => {
+  const client = new BridgeClient("ws://test", "test")
+  const model = new AppModel(client)
+  const request = vi.spyOn(client, "request").mockResolvedValue({})
+  modFocus.set("demo")
+  model.mods.set([{ plugin: "demo", id: "main", title: "Demo", tree: { type: "menu", key: "model", label: "Model", items: [
+    { key: "slow", label: "Slow", checked: true }, { key: "fast", label: "Fast" }, { key: "auto", label: "Auto" },
+  ], other: { key: "custom", label: "Other" } } }])
+  root = createRoot(container)
+  await act(async () => root?.render(<ModsView model={model} />))
+  await act(async () => container.querySelector("button")!.click())
+  const press = (key: string, init: KeyboardEventInit = {}) =>
+    act(async () => {
+      document.activeElement?.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true, ...init }))
+    })
+  await press("a", { ctrlKey: true })
+  await press("a", { metaKey: true })
+  await press("End", { shiftKey: true })
+  await press("ArrowDown", { shiftKey: true })
+  await press(" ", { shiftKey: true })
+  expect(request).not.toHaveBeenCalled()
+  expect(document.querySelector("input:not([type=hidden])")).toBeNull()
+  await press("ArrowDown")
+  await press("Enter")
+  expect(request).toHaveBeenCalledTimes(1)
+  expect(request).toHaveBeenCalledWith("mod.press", { plugin: "demo", pane: "main", key: "fast" })
 })

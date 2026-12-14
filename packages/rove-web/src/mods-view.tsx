@@ -253,7 +253,7 @@ function ModPanes({ model, open, phone }: { model: AppModel; open: readonly ModP
   }
 
   usePageKeys((e) => {
-    if (e.target instanceof HTMLElement && e.target.closest('[role="menu"]')) return false
+    if (e.target instanceof HTMLElement && e.target.closest('[role="menu"], [role="listbox"]')) return false
     if (e.ctrlKey) {
       if (e.key !== "c") return false
       page.set(null)

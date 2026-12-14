@@ -47,6 +47,7 @@ export function Note({ children, error }: { children: string; error?: boolean })
 }
 
 export function TaskEntry(props: {
+  id?: string
   title: string
   repo: string
   selected: boolean
@@ -56,6 +57,7 @@ export function TaskEntry(props: {
   return (
     <Button
       variant="row"
+      id={props.id}
       className={s.searchRowClass(props.selected)}
       onMouseEnter={props.onHover}
       onClick={props.onOpen}
@@ -69,6 +71,7 @@ export function TaskEntry(props: {
 }
 
 export function HitEntry(props: {
+  id?: string
   hit: Hit
   query: string
   selected: boolean
@@ -79,6 +82,7 @@ export function HitEntry(props: {
   return (
     <Button
       variant="row"
+      id={props.id}
       className={s.searchRowClass(props.selected)}
       onMouseEnter={props.onHover}
       onClick={props.onOpen}

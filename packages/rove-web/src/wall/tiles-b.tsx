@@ -1,5 +1,7 @@
-import { MENU_CHECK, MENU_SEP, menuClass, menuItemClass, menuKeyClass } from "@sma1lboy/rove-ui/menu.tsx"
-import type { CSSProperties } from "react"
+import { menuClass } from "@sma1lboy/rove-ui/menu.tsx"
+import { OptionList } from "@sma1lboy/rove-ui/option-list.tsx"
+import { Command, CommandInput, CommandItem, CommandList } from "@ui-sdk/react/command"
+import { type CSSProperties, useRef, useState } from "react"
 import { NERD } from "../rail-glyphs.ts"
 import { Button } from "../ui/button.tsx"
 import { CK, CK_AGE, CK_GLYPH, CK_NAME, CK_ROW } from "../ui/checks.ts"
@@ -39,7 +41,7 @@ import { LookDots } from "../ui/status-dots.tsx"
 import { INPUT, KICKER } from "../ui/text.ts"
 import { TOAST_TILE_ACTION, TOAST_TILE_CARD } from "../ui/toaster.tsx"
 import { USG_BAR, USG_DAY, USG_SEG } from "../ui/usage.ts"
-import { at, typed, useT } from "./clock.ts"
+import { at, typed, useHeld, useT } from "./clock.ts"
 import { CLAUDE_ICON, CODEX_ICON, COPILOT_ICON, KIMI_ICON } from "./icons.ts"
 
 const DIFF: readonly (readonly [string, string, string, string])[] = [
@@ -90,39 +92,32 @@ export function DiffTile() {
 }
 
 const AGENTS = [
-  ["Claude Code", CLAUDE_ICON, "⌥1"],
-  ["Codex", CODEX_ICON, "⌥2"],
-  ["Copilot", COPILOT_ICON, "⌥3"],
-  ["Kimi", KIMI_ICON, "⌥4"],
-] as const
+  { id: "claude", label: "Claude Code", mark: <EngineIcon icon={CLAUDE_ICON} /> },
+  { id: "codex", label: "Codex", mark: <EngineIcon icon={CODEX_ICON} /> },
+  { id: "copilot", label: "Copilot", mark: <EngineIcon icon={COPILOT_ICON} /> },
+  { id: "kimi", label: "Kimi", mark: <EngineIcon icon={KIMI_ICON} /> },
+  { id: "add", label: "Add an agent…", pinned: true },
+]
 
 export function AgentMenuTile() {
   const t = useT(1100)
-  const cursor = at(t, [
-    [0, 0],
-    [1800, 1],
-    [3400, 2],
-    [4200, 1],
-    [6600, 0],
-  ])
-  const picked = t > 4800 && t < 7400 ? 1 : 0
+  const tile = useRef<HTMLDivElement>(null)
+  const held = useHeld(tile)
+  const demo = t > 4800 && t < 7400 ? "codex" : "claude"
+  const [own, setOwn] = useState(demo)
+  if (!held && own !== demo) setOwn(demo)
   return (
-    <div className="flex h-full flex-col justify-center gap-1.5">
-      <p className={`${KICKER} px-1 text-muted-foreground`}>Out of quota? Switch agent</p>
+    <div ref={tile} className="flex h-full flex-col justify-center">
       <div className={menuClass().replace("fixed", "relative").replace("min-w-50", "")}>
-        {AGENTS.map(([name, icon, key], i) => (
-          <div key={name} className={menuItemClass({ selected: i === cursor })}>
-            <span className="flex items-center gap-2">
-              <EngineIcon icon={icon} />
-              {name}
-            </span>
-            {i === picked ? <span className={MENU_CHECK}>✓</span> : <span className={menuKeyClass({})}>{key}</span>}
-          </div>
-        ))}
-        <hr className={MENU_SEP} />
-        <div className={menuItemClass({})}>
-          Add an agent…<span className={menuKeyClass({})}>⌘,</span>
-        </div>
+        <OptionList
+          heading="Out of quota? Switch agent"
+          options={AGENTS}
+          value={held ? own : demo}
+          onPick={(id) => id !== "add" && setOwn(id)}
+          digits
+          narrow={false}
+          autoFocus={false}
+        />
       </div>
     </div>
   )
@@ -236,44 +231,79 @@ export function BoardTile() {
 }
 
 const HITS = [
-  ["Fix the flaky ", "login", " test", "task · running"],
-  ["Add ", "login", " with a passkey", "task · done"],
-  ["the ", "login", " button moved, so the click missed", "chat · 2m"],
-  ["retry the ", "login", " step once", "chat · 1h"],
+  { key: "a", text: "Fix the flaky login test", meta: "task · running" },
+  { key: "b", text: "Add login with a passkey", meta: "task · done" },
+  { key: "c", text: "the login button moved, so the click missed", meta: "chat · 2m" },
+  { key: "d", text: "retry the login step once", meta: "chat · 1h" },
 ] as const
+
+function Marked(props: { text: string; query: string }) {
+  const at = props.text.toLowerCase().indexOf(props.query)
+  if (at < 0) return props.text
+  const end = at + props.query.length
+  return (
+    <>
+      {props.text.slice(0, at)}
+      <mark className={SEARCH_MARK}>{props.text.slice(at, end)}</mark>
+      {props.text.slice(end)}
+    </>
+  )
+}
 
 export function SearchTile() {
   const t = useT(2000)
-  const query = t > 7000 ? "" : typed("login", t, 500, 160)
+  const tile = useRef<HTMLDivElement>(null)
+  const held = useHeld(tile)
+  const demo = t > 7000 ? "" : typed("login", t, 500, 160)
+  const [own, setOwn] = useState(demo)
+  if (!held && own !== demo) setOwn(demo)
+  const shown = held ? own : demo
+  const query = shown.trim().toLowerCase()
   const cursor = at(t, [
     [0, 0],
     [3200, 1],
     [4400, 2],
     [5600, 1],
   ])
-  const found = query.length >= 3
+  const rows = query.length >= 3 ? HITS.filter((h) => `${h.text} ${h.meta}`.toLowerCase().includes(query)) : []
   return (
-    <div className="flex h-full flex-col gap-1.5 font-sans">
+    <Command
+      ref={tile}
+      className="flex h-full flex-col gap-1.5 font-sans"
+      query={shown}
+      onQueryChange={setOwn}
+      filter={false}
+      loop
+    >
       <div className={`${INPUT} flex items-center gap-2`}>
         <span className="text-subtle">⌘K</span>
-        {query || <span className="text-subtle">Search tasks and chats</span>}
-        {query && <span className="-ml-2 inline-block h-3.5 w-px bg-primary" />}
+        <CommandInput
+          className="field-sizing-content min-w-1 max-w-full border-0 bg-transparent p-0 text-inherit placeholder:text-subtle focus-visible:outline-none focus-visible:placeholder:text-muted-foreground"
+          placeholder="Search tasks and chats"
+          aria-label="Search tasks and chats"
+          spellCheck={false}
+        />
+        {!held && query && <span className="-ml-2 inline-block h-3.5 w-px bg-primary" />}
       </div>
-      {found && <p className={SEARCH_HEAD}>Tasks and chats</p>}
-      {found &&
-        HITS.map(([a, hit, b, meta], i) => (
-          <div key={meta} className={`${searchRowClass(i === cursor)} motion-safe:animate-rise-in`}>
+      <CommandList className="flex min-h-0 flex-col gap-1.5 pt-2">
+        {rows.length > 0 && <p className={SEARCH_HEAD}>Tasks and chats</p>}
+        {rows.map((hit, i) => (
+          <CommandItem
+            key={hit.key}
+            value={hit.key}
+            label={hit.text}
+            className={(s) => `${searchRowClass(held ? s.highlighted : i === cursor)} motion-safe:animate-rise-in`}
+          >
             <div className={SEARCH_ROW_HEAD}>
               <span className={i < 2 ? SEARCH_ROW_TITLE : `${SEARCH_SNIPPET} min-w-0 flex-1 truncate`}>
-                {a}
-                <mark className={SEARCH_MARK}>{hit}</mark>
-                {b}
+                <Marked text={hit.text} query={query} />
               </span>
-              <span className={SEARCH_ROW_META}>{meta}</span>
+              <span className={SEARCH_ROW_META}>{hit.meta}</span>
             </div>
-          </div>
+          </CommandItem>
         ))}
-    </div>
+      </CommandList>
+    </Command>
   )
 }
 

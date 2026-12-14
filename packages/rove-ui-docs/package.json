@@ -14,6 +14,8 @@
     "@floating-ui/dom": "^1.8.0",
     "@sma1lboy/rove-ui": "workspace:*",
     "@tabler/icons-react": "^3.55.0",
+    "@ui-sdk/core": "0.1.0-beta.25",
+    "@ui-sdk/react": "0.1.0-beta.25",
     "fumadocs-core": "^16.15.10",
     "fumadocs-mdx": "^15.4.6",
     "fumadocs-ui": "^16.15.10",

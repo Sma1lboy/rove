@@ -1,4 +1,5 @@
-import { type ReactNode, useRef, useState } from "react"
+import { bindDrag } from "@ui-sdk/core"
+import { type ReactNode, useEffect, useRef, useState } from "react"
 import { haptic } from "./haptic"
 
 const EDGE_PX = 24
@@ -26,58 +27,39 @@ export function SwipeRow(props: {
   children: ReactNode
 }) {
   const [dx, setDx] = useState(0)
-  const drag = useRef<{ x: number; y: number; on: boolean } | null>(null)
-  const swallow = useRef(false)
+  const stop = useRef<(() => void) | undefined>(undefined)
+  useEffect(() => () => stop.current?.(), [])
   const action = dx < 0 ? props.left : dx > 0 ? props.right : undefined
   const clamp = (x: number) =>
     Math.max(props.left ? -window.innerWidth : 0, Math.min(props.right ? window.innerWidth : 0, x))
   return (
     <div
       className="relative overflow-hidden touch-pan-y"
-      onTouchStart={(e) => {
-        const touch = e.touches[0]
-        drag.current =
-          touch && e.touches.length === 1 && touch.clientX > EDGE_PX
-            ? { x: touch.clientX, y: touch.clientY, on: false }
-            : null
-      }}
-      onTouchMove={(e) => {
-        const start = drag.current
-        const touch = e.touches[0]
-        if (!start || !touch) return
-        const x = touch.clientX - start.x
-        if (!start.on) {
-          const y = touch.clientY - start.y
-          if (Math.hypot(x, y) < SLOP_PX) return
-          if (Math.abs(x) <= 2 * Math.abs(y)) {
-            drag.current = null
-            return
-          }
-          start.on = true
-          start.x = touch.clientX
-        }
-        setDx(clamp(Math.round(touch.clientX - start.x)))
-      }}
-      onTouchEnd={() => {
-        const was = drag.current
-        drag.current = null
-        if (!was?.on) return
-        swallow.current = true
-        if (action && Math.abs(dx) >= COMMIT_PX) {
-          haptic("medium")
-          action.run()
-        }
-        setDx(0)
-      }}
-      onTouchCancel={() => {
-        drag.current = null
-        setDx(0)
-      }}
-      onClickCapture={(e) => {
-        if (!swallow.current) return
-        swallow.current = false
-        e.preventDefault()
-        e.stopPropagation()
+      onPointerDown={(e) => {
+        if (e.pointerType !== "touch" || !e.isPrimary || e.clientX <= EDGE_PX) return
+        const from = { x: e.clientX, y: e.clientY }
+        let last = 0
+        stop.current?.()
+        stop.current = bindDrag(e.currentTarget, e.nativeEvent, {
+          threshold: SLOP_PX,
+          onStart: (at) => {
+            if (Math.abs(at.clientX - from.x) <= 2 * Math.abs(at.clientY - from.y)) return false
+            from.x = at.clientX
+          },
+          onMove: (at) => {
+            last = clamp(Math.round(at.x - from.x))
+            setDx(last)
+          },
+          onEnd: (_, canceled) => {
+            stop.current = undefined
+            const run = last < 0 ? props.left : last > 0 ? props.right : undefined
+            if (!canceled && run && Math.abs(last) >= COMMIT_PX) {
+              haptic("medium")
+              run.run()
+            }
+            setDx(0)
+          },
+        })
       }}
     >
       {action && (

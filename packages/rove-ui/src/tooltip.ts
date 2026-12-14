@@ -1,4 +1,5 @@
 import { type Placement, autoUpdate, computePosition, flip, offset, shift } from "@floating-ui/dom"
+import { isFocusFromKeyboard, sourceOf } from "@ui-sdk/core"
 
 export const TIP =
   "pointer-events-none fixed top-0 left-0 z-35 max-w-80 rounded-sm border-hairline border-border bg-secondary px-2.5 py-1.5 font-sans text-meta leading-[1.4] whitespace-normal wrap-anywhere text-foreground shadow-popover transition-[opacity,translate,scale] duration-150 ease-[cubic-bezier(0.16,1,0.3,1)] data-[side=top]:origin-bottom data-[side=bottom]:origin-top data-[side=left]:origin-right data-[side=right]:origin-left data-[open=true]:opacity-100 data-[open=true]:scale-100 data-[open=true]:translate-none data-[open=false]:opacity-0 data-[open=false]:scale-[0.96] data-[open=false]:duration-100 data-[open=false]:ease-in data-[open=false]:data-[side=top]:translate-y-1 data-[open=false]:data-[side=bottom]:-translate-y-1 data-[open=false]:data-[side=left]:translate-x-1 data-[open=false]:data-[side=right]:-translate-x-1 motion-reduce:transition-none"
@@ -16,10 +17,9 @@ let stopFollow: (() => void) | null = null
 let timer: number | null = null
 let hideTimer: number | null = null
 let closedAt = 0
-let keyed = false
 let seq = 0
 
-export const lastInputWasKey = (): boolean => keyed
+export const lastInputWasKey = (): boolean => sourceOf() === "keyboard"
 
 function cardEl(): HTMLDivElement {
   if (card?.isConnected) return card
@@ -137,6 +137,7 @@ let installed = false
 export function installTooltips(): void {
   if (installed) return
   installed = true
+  sourceOf()
   document.addEventListener("pointerover", (e) => {
     if (e.pointerType === "touch") return
     const el = tipped(e.target)
@@ -150,21 +151,13 @@ export function installTooltips(): void {
   document.addEventListener(
     "keydown",
     (e) => {
-      keyed = true
       if (e.key === "Escape") hideTip()
     },
     true,
   )
-  document.addEventListener(
-    "pointerdown",
-    () => {
-      keyed = false
-      hideTip()
-    },
-    true,
-  )
+  document.addEventListener("pointerdown", hideTip, true)
   document.addEventListener("focusin", (e) => {
-    const el = keyed ? tipped(e.target) : null
+    const el = isFocusFromKeyboard() ? tipped(e.target) : null
     if (el) showSoon(el)
   })
   document.addEventListener("focusout", (e) => {
