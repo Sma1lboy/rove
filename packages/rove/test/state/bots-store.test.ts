@@ -96,10 +96,12 @@ describe("bot store", () => {
     expect(readFileSync(join(dir, "AGENTS.md"), "utf8")).toContain("A procedure the owner follows one step at a time")
   })
 
-  it("writes a whole SOUL.md when one is given, and remembers which bot and gate made it", () => {
+  it("writes a whole SOUL.md when one is given, keeps the ask-first rule, and remembers which bot and gate made it", () => {
     const h = home()
     const bot = createBot({ name: "Scout", soul: "# Who I am\n\nI am Scout.", madeBy: { bot: "rove", gate: "g-3" } }, h)
-    expect(readBotFile(bot.id, "SOUL.md", h)).toBe("# Who I am\n\nI am Scout.\n")
+    expect(readBotFile(bot.id, "SOUL.md", h)).toBe(
+      "# Who I am\n\nI am Scout.\n\n## Boundaries\n\n- I ask before merging, publishing, deleting, or messaging anyone else.\n",
+    )
     expect(getBot(bot.id, h)?.madeBy).toEqual({ bot: "rove", gate: "g-3" })
   })
 

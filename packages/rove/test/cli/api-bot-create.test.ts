@@ -167,3 +167,29 @@ it("--from installs a bot package, and a package of the wrong shape is refused",
     code: "BAD_BOT_PACKAGE",
   })
 })
+
+it("a package's `soul` becomes the whole SOUL.md with the ask-first rule kept; a prompt-only package still gets the default sections", async () => {
+  const soul = [
+    "# Who I am\n\nI am Coach.",
+    "## What I am for\n\nI keep the owner's runs on plan.",
+    "## How I talk\n\n- Cheerful, one line.",
+    "## Boundaries\n\n- I never touch the calendar.",
+  ].join("\n\n")
+  botDeps.read = async (src) =>
+    JSON.stringify(
+      src.endsWith("coach.json")
+        ? { name: "Coach", id: "coach", prompt: "ignored when soul is there", soul }
+        : { name: "Old", id: "old", prompt: "Watch my pull requests." },
+    )
+  await invokeVerb("bot-create", ["--from", "https://example.test/coach.json"], { client })
+  expect(readFileSync(join(botHome("coach"), "SOUL.md"), "utf8")).toBe(
+    `${soul.replace("## Boundaries\n\n", "## Boundaries\n\n- I ask before merging, publishing, deleting, or messaging anyone else.\n")}\n`,
+  )
+  expect(sent.at(-1)?.[1]).toContain("SOUL.md already says what you are for")
+
+  await invokeVerb("bot-create", ["--from", "https://example.test/old.json"], { client })
+  const old = readFileSync(join(botHome("old"), "SOUL.md"), "utf8")
+  expect(old).toContain("## What I am for\n\nWatch my pull requests.")
+  expect(old).toContain("## How I talk\n\n- Short, conclusion first.")
+  expect(old).toContain("## Boundaries\n\n- I ask before merging, publishing, deleting, or messaging anyone else.")
+})

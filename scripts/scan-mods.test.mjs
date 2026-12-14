@@ -276,10 +276,12 @@ test("bots come from the seeds, then rove-bot repos and their folders; a bad pac
     stubFetch({
       items: [],
       botItems: [theirs, empty, botsRepo],
-      folders: { "Sma1lboy/rove-bots": ["coach", "dupe", "huge"] },
+      folders: { "Sma1lboy/rove-bots": ["coach", "dupe", "flat", "huge", "whole"] },
       bots: {
         "Sma1lboy/rove-bots/coach": pkg({ id: "coach", avatar: "coach.png" }),
         "Sma1lboy/rove-bots/dupe": pkg({ id: "helper" }),
+        "Sma1lboy/rove-bots/flat": pkg({ id: "flat", soul: "just one paragraph" }),
+        "Sma1lboy/rove-bots/whole": pkg({ id: "whole", prompt: undefined, soul: "# Who I am\n\nW.\n\n## Boundaries\n\n- B." }),
         "Sma1lboy/rove-bots/huge": pkg({ id: "huge", prompt: "x".repeat(8001) }),
         "zeta/my-bot": pkg({ id: "Bad Id" }),
       },
@@ -307,15 +309,25 @@ test("bots come from the seeds, then rove-bot repos and their folders; a bad pac
       ref: "Sma1lboy/rove-bots/coach",
       package: "https://raw.githubusercontent.com/Sma1lboy/rove-bots/HEAD/coach/rove-bot.json",
     },
+    {
+      id: "whole",
+      name: "N",
+      description: "D",
+      by: "Sma1lboy",
+      official: true,
+      ref: "Sma1lboy/rove-bots/whole",
+      package: "https://raw.githubusercontent.com/Sma1lboy/rove-bots/HEAD/whole/rove-bot.json",
+    },
   ])
   assert.deepEqual(
     skipped.map((s) => s.where),
-    ["Sma1lboy/rove-bots/dupe", "Sma1lboy/rove-bots/huge", "zeta/my-bot", "zeta/nothing"],
+    ["Sma1lboy/rove-bots/dupe", "Sma1lboy/rove-bots/flat", "Sma1lboy/rove-bots/huge", "zeta/my-bot", "zeta/nothing"],
   )
   assert.match(skipped[0].why, /already listed/)
-  assert.match(skipped[1].why, /prompt/)
-  assert.match(skipped[2].why, /`id`/)
-  assert.match(skipped[3].why, /no rove-bot\.json/)
+  assert.match(skipped[1].why, /whole SOUL\.md/)
+  assert.match(skipped[2].why, /prompt/)
+  assert.match(skipped[3].why, /`id`/)
+  assert.match(skipped[4].why, /no rove-bot\.json/)
 })
 
 test("the shipped seed bots all pass the format check", async () => {

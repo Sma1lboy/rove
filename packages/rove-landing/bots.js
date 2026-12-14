@@ -36,15 +36,17 @@ var ROVE_I18N = (function () {
     'bot.desc.lark-desk': '核对同事在飞书里的代码和进度提问，起草回复等你确认。',
     'bot.desc.routine-keeper': '帮你建定时任务，把失败或停止触发的任务拎出来提醒你。',
     'fmt.h': '一个 Bot 就是一个 JSON 文件。',
-    'fmt.note': '<span class="mono">id</span>、<span class="mono">name</span>、<span class="mono">description</span> 和 <span class="mono">prompt</span> 必填，<span class="mono">avatar</span> 和 <span class="mono">by</span> 可选。',
+    'fmt.note': '<span class="mono">id</span>、<span class="mono">name</span>、<span class="mono">description</span> 必填，<span class="mono">prompt</span> 和 <span class="mono">soul</span> 至少填一个；<span class="mono">avatar</span> 和 <span class="mono">by</span> 可选。',
     'fmt.th1': '字段', 'fmt.th2': '状态', 'fmt.th3': '作用',
     'fmt.req': '必填', 'fmt.opt': '可选',
     'fmt.d1': '小写字母、数字、- 和 _，最多 32 个字符。',
     'fmt.d2': '在 Rove 里和卡片上展示的名字。',
     'fmt.d3': '一句话介绍，显示在市场卡片上。',
-    'fmt.d4': '纯文本，最多 8000 个字符。会写进 SOUL.md：说明它是干什么的、怎么说话、有什么边界。',
+    'fmt.d4': '纯文本，最多 8000 个字符。写进 SOUL.md 的「What I am for」，说话方式和边界由 Rove 补上默认内容。',
     'fmt.d5': '相对路径或 HTTPS 图片地址，目前仅市场页使用。',
     'fmt.d6': '作者名，显示在卡片和详情页上。',
+    'fmt.either': '没有 soul 时必填',
+    'fmt.d7': '完整的 SOUL.md，最多 8000 个字符：一个 <span class="mono">#</span> 标题，下面是若干 <span class="mono">##</span> 小节，比如 Who I am、What I am for、How I talk、Boundaries。原样写入，有它时以它为准、不再用 <span class="mono">prompt</span>。Boundaries 里没有「I ask before merging, publishing, deleting, or messaging anyone else.」这条时，Rove 会补上。',
     'bring.h': '把别家的助手搬过来，或者发布你自己的。',
     'bring.th1': '步骤', 'bring.th2': '发生什么',
     'bring.n1': '包文件', 'bring.d1': '任何公开仓库的 Raw 链接、Gist，或你自己的 HTTPS 服务器。',
@@ -91,15 +93,17 @@ var ROVE_I18N = (function () {
     'det.promptFail': 'Could not load this bot package.',
     'det.afterInstall': 'Once installed, the bot opens its pinned session and greets you on its own, with no first message needed.',
     'fmt.h': 'A bot is one JSON file.',
-    'fmt.note': '<span class="mono">id</span>, <span class="mono">name</span>, <span class="mono">description</span> and <span class="mono">prompt</span> are required. <span class="mono">avatar</span> and <span class="mono">by</span> are optional.',
+    'fmt.note': '<span class="mono">id</span>, <span class="mono">name</span> and <span class="mono">description</span> are required, plus <span class="mono">prompt</span> or <span class="mono">soul</span>. <span class="mono">avatar</span> and <span class="mono">by</span> are optional.',
     'fmt.th1': 'Field', 'fmt.th2': 'Status', 'fmt.th3': 'What it does',
     'fmt.req': 'Required', 'fmt.opt': 'Optional',
     'fmt.d1': 'Lowercase letters, digits, - and _, up to 32 characters.',
     'fmt.d2': 'Display name shown in Rove and on the card.',
     'fmt.d3': 'One sentence shown on the market card.',
-    'fmt.d4': 'Plain text up to 8,000 characters. Written into SOUL.md: what the bot does, how it talks, and its boundaries.',
+    'fmt.d4': 'Plain text up to 8,000 characters, written into SOUL.md under “What I am for”; Rove fills in how it talks and its boundaries.',
     'fmt.d5': 'Relative path or HTTPS image URL, used on the market page.',
     'fmt.d6': 'Author name shown on the card and detail page.',
+    'fmt.either': 'Required without soul',
+    'fmt.d7': 'A whole SOUL.md up to 8,000 characters: a <span class="mono">#</span> title, then <span class="mono">##</span> sections such as Who I am, What I am for, How I talk and Boundaries. Written as is and wins over <span class="mono">prompt</span>. If Boundaries lacks “I ask before merging, publishing, deleting, or messaging anyone else.”, Rove adds it.',
     'bring.h': 'Bring a bot from another tool, or publish your own.',
     'bring.th1': 'Step', 'bring.th2': 'What happens',
     'bring.n1': 'Package URL', 'bring.d1': 'Any public GitHub file (Raw link), gist, or server over HTTPS.',
@@ -263,14 +267,14 @@ var ROVE_I18N = (function () {
     var host = detailSec.querySelector('.det-prompt-body');
     if (!host) return;
     if (packages[it.id] !== undefined) {
-      host.textContent = packages[it.id] ? packages[it.id].prompt : ROVE_I18N.t('det.promptFail');
+      host.textContent = packages[it.id] ? packages[it.id].soul || packages[it.id].prompt : ROVE_I18N.t('det.promptFail');
       return;
     }
     fetch(it.package)
       .then(function (r) { if (!r.ok) throw new Error('http ' + r.status); return r.json(); })
       .then(function (pkg) {
         packages[it.id] = pkg;
-        if (currentId() === it.id) host.textContent = pkg.prompt || '';
+        if (currentId() === it.id) host.textContent = pkg.soul || pkg.prompt || '';
       })
       .catch(function () {
         packages[it.id] = false;

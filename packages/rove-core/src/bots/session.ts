@@ -17,6 +17,7 @@ import { quoteShellArg } from "../lib/shell-command.ts"
 import { ROVE_PRODUCT_NAME } from "../product.ts"
 import { getCustomEngineIds } from "../state/repos.ts"
 import { patchStateFile } from "../state/store.ts"
+import { soulIntro } from "./soul.ts"
 import {
   BOT_CHECKIN_SCHEDULE,
   BOT_CONNECTOR,
@@ -30,7 +31,6 @@ import {
   listBots,
   readBotFile,
   refreshBotRules,
-  soulIntro,
   updateBot,
   writeBotFile,
 } from "./store.ts"

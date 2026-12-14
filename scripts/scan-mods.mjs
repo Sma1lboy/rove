@@ -223,13 +223,19 @@ export function readBot(text, base) {
     return { why: "not JSON" }
   }
   if (!data || typeof data !== "object" || Array.isArray(data)) return { why: "not a JSON object" }
-  const { id, name, description, prompt, avatar, by } = data
+  const { id, name, description, prompt, soul, avatar, by } = data
   const text1 = (v, max) => typeof v === "string" && v.trim() !== "" && v.length <= max
   if (typeof id !== "string" || !BOT_ID.test(id))
     return { why: "`id` must be lowercase letters, digits, - and _, up to 32 characters" }
   if (!text1(name, 80)) return { why: "`name` must be text of at most 80 characters" }
   if (!text1(description, 300)) return { why: "`description` must be text of at most 300 characters" }
-  if (!text1(prompt, BOT_PROMPT_MAX)) return { why: `\`prompt\` must be text of at most ${BOT_PROMPT_MAX} characters` }
+  if (soul !== undefined) {
+    if (!text1(soul, BOT_PROMPT_MAX)) return { why: `\`soul\` must be text of at most ${BOT_PROMPT_MAX} characters` }
+    if (!/^# \S/.test(soul.trimStart()) || !/^## \S/m.test(soul))
+      return { why: "`soul` must be a whole SOUL.md: a `# ` title, then `## ` sections" }
+  }
+  if (soul === undefined ? !text1(prompt, BOT_PROMPT_MAX) : prompt !== undefined && !text1(prompt, BOT_PROMPT_MAX))
+    return { why: `\`prompt\` must be text of at most ${BOT_PROMPT_MAX} characters` }
   if (by !== undefined && !text1(by, 80)) return { why: "`by` must be text of at most 80 characters" }
   const art = avatar === undefined ? undefined : avatarUrl(avatar, base)
   if (avatar !== undefined && !art) return { why: "`avatar` must be a relative image path or an https URL" }
