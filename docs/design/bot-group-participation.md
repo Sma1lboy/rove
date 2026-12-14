@@ -40,9 +40,8 @@ invites everyone without forcing anyone.
 **Judge, then reply, one member at a time.**
 
 1. *Judge.* A short call with the member's own engine, model and endpoint: its
-   `SOUL.md` (cut to 4 KB), the roster, whether it was mentioned, the last two
-   turns, what it already said this turn, and the replies so far, newest kept
-   when they must be cut (4 KB). A member asked again is told the owner's
+   `SOUL.md`, the roster, whether it was mentioned, earlier group turns, what
+   it already said this turn, and the replies so far (sizes under Cost). A member asked again is told the owner's
    message and mentions were already handled, so it only weighs the new
    replies. The engine adapter runs this bare where it can: Claude gets a
    one-line system prompt, no tools, no settings sources or MCP servers, one
@@ -106,10 +105,15 @@ plain `@handle`. Ordinary sessions' file and command picker is unchanged.
 
 ## Cost
 
-Each judge call is small (about 12 KB in at most, one line out) but still
+Each judge call is small but still
 counts against that bot's engine quota. The owner's message costs N judge calls
 for N bots, plus one full call per bot that speaks; each reply then costs at
 most N-1 more judge calls. Two bots where one answers and the other has nothing
 to add is three calls (the passer judged after the reply) or four (it judged
 first, so it is asked once more about the reply). Full replies are
 never run and thrown away. The fuse caps a turn at 24 calls.
+
+What a judge call reads, each part cut to 4000 JavaScript characters: the
+bot's SOUL.md, earlier group turns (up to the 8 before this one, newest kept),
+the owner's message, and this turn's replies (newest kept). The bot's own
+replies in this turn are added at 300 characters each. The answer is one line.

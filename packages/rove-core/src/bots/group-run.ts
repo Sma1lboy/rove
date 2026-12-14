@@ -264,7 +264,7 @@ export async function answerGroup(
             signal: control.signal,
           },
         ).then(
-          (out) => readVerdict(out) ?? judgeFailed(bot, `unreadable answer: ${out.slice(0, 120)}`),
+          (out) => readVerdict(out) ?? judgeFailed(bot, `unreadable answer (${out.length} characters)`),
           (err) => judgeFailed(bot, err instanceof Error ? err.message.split("\n")[0] : String(err)),
         )
         if (stopped()) {
