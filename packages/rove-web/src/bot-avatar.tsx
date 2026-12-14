@@ -44,7 +44,6 @@ import {
   botFaceMotion,
 } from "./ui/bot.ts"
 import { Button } from "./ui/button.tsx"
-import { RoveMark } from "./ui/rove-mark.tsx"
 
 const PAT_SQUASH = { scale: ["1 1", "1.08 0.84", "0.97 1.04", "1.04 0.92", "1 1"] }
 
@@ -85,8 +84,7 @@ export function BotAvatar(props: {
   const one = face?.images.idle
   const look = face?.look && visibleLook(face.look)
   const generated = !own && !unknown && !one
-  const messenger = generated && !look && isRoveBot(task)
-  const builtin = generated && !look && !messenger
+  const builtin = generated && !look
   const built = generated && Boolean(look)
   const helmet = built && look?.hair === "helmet"
   const trackBuiltin = followEyes && builtin && action === "idle" && !reducedMotion()
@@ -97,7 +95,6 @@ export function BotAvatar(props: {
     builtin ? BUILTIN_EYE_SPECS[builtinIndex] : BUILT_EYE_SPEC,
   )
   if (own) return <img className={className} src={own} alt="" />
-  if (messenger) return <RoveMark solid={!followEyes} className={`${className} object-contain`} />
   if (unknown) return <span className={`${BOT_FACE_UNKNOWN} ${className}`} />
   const still = action === "working" ? "workingStill" : action
   if (builtin && !followEyes && action !== "working")
@@ -135,7 +132,7 @@ export function BotAvatar(props: {
       </span>
       {helmet && <BotMittens action={action} />}
       {built && action === "working" && <BuiltFaceWorking ticks={!helmet} laptop={botLaptop(task)} />}
-      {built && action === "waiting" && <BuiltFaceWaiting messenger={false} />}
+      {built && action === "waiting" && <BuiltFaceWaiting />}
       {built && action === "done" && <BuiltFaceDone thumb={!helmet} />}
       {Badge && (
         <span className={`${BOT_FACE_BADGE} ${botFaceBadge(action)}`}>

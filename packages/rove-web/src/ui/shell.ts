@@ -224,7 +224,6 @@ export const usageBar = (tone: string): string =>
 
 export const WORDMARK =
   "font-mono text-title font-bold normal-nums tracking-[0.02em] whitespace-nowrap narrow:text-[22px]"
-export const BRACKET = "text-primary"
 
 export const CONNECT = "grid h-full place-items-center p-6"
 export const CONNECT_CARD =

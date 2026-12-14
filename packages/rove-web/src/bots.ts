@@ -215,6 +215,7 @@ export function botLaptop(task: Pick<TaskRow, "repo"> & { id?: string }): BotLap
 }
 
 export function botBuiltinIndex(task: Pick<TaskRow, "repo">): 0 | 1 {
+  if (ROVE_HOME.test(task.repo)) return 1
   let sum = 0
   for (const ch of task.repo) sum = (sum * 31 + ch.charCodeAt(0)) >>> 0
   return (sum % AVATARS.length) as 0 | 1
