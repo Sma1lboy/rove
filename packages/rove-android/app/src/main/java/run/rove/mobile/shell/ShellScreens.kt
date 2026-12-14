@@ -5,7 +5,9 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -13,20 +15,40 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedCard
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -38,24 +60,20 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.painter.Painter
+import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import run.rove.mobile.R
-import run.rove.mobile.ui.ErrorLine
-import run.rove.mobile.ui.FieldBox
-import run.rove.mobile.ui.FormSection
-import run.rove.mobile.ui.Hint
-import run.rove.mobile.ui.Kicker
-import run.rove.mobile.ui.PrimaryBar
 import run.rove.mobile.ui.Rove
-import run.rove.mobile.ui.TileLabel
-import run.rove.mobile.ui.Wordmark
 import run.rove.mobile.ui.pressable
-import run.rove.mobile.ui.tile
 import java.time.Instant
 import java.time.format.DateTimeFormatter
 
@@ -71,22 +89,6 @@ fun shellLinkErrorText(error: ShellLinkError): String = stringResource(
         ShellLinkError.UNKNOWN_PRESET -> R.string.shell_err_unknown_preset
     },
 )
-
-/** Full-width secondary action bar matching iOS secondary `PhoneButton`. */
-@Composable
-fun ShellSecondaryBar(label: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
-    Row(
-        modifier
-            .fillMaxWidth()
-            .height(52.dp)
-            .tile(fill = Rove.c.surface, radius = 14.dp)
-            .pressable(onClick = onClick)
-            .padding(horizontal = 18.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(label, Modifier.weight(1f), color = Rove.c.ink, style = Rove.mono(15, FontWeight.Medium))
-    }
-}
 
 /** Demo strip at the top of the screen while running the bundled offline demo. */
 @Composable
@@ -123,21 +125,57 @@ fun ShellDemoStrip(fill: Color?, onConnect: () -> Unit) {
     }
 }
 
-/** Scan the QR code the computer shows, or paste the link it prints. */
+@Composable
+private fun AppMark() {
+    val ink = Color(0xFF0E1116)
+    val paper = Color(0xFFF4F1EA)
+    val onDark = Rove.c.paper.luminance() < 0.5f
+    Icon(
+        painterResource(R.drawable.ic_shell_mark),
+        contentDescription = null,
+        modifier = Modifier.size(56.dp).background(if (onDark) paper else ink, RoundedCornerShape(14.dp)),
+        tint = if (onDark) ink else paper,
+    )
+}
+
+@Composable
+private fun OptionRow(icon: Painter, title: String, detail: String? = null, trailing: @Composable (() -> Unit)? = null, onClick: () -> Unit) {
+    ListItem(
+        headlineContent = { Text(title) },
+        supportingContent = detail?.let { { Text(it) } },
+        leadingContent = { Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary) },
+        trailingContent = trailing,
+        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+        modifier = Modifier.clickable(onClick = onClick),
+    )
+}
+
+@Composable
+private fun OptionCard(content: @Composable () -> Unit) {
+    OutlinedCard(
+        colors = CardDefaults.outlinedCardColors(containerColor = Rove.c.surface),
+        shape = MaterialTheme.shapes.large,
+    ) { content() }
+}
+
+/** Scan the QR code the computer shows, type the code it shows, or paste the link it prints. */
 @Composable
 fun ShellPairingScreen(
     text: String,
     error: String?,
+    relay: String,
     onText: (String) -> Unit,
     onScan: () -> Unit,
     onConnect: (String) -> Unit,
+    onPaired: (link: String, name: String?) -> Unit,
     onDemo: (() -> Unit)? = null,
     inSheet: Boolean = false,
 ) {
     val context = LocalContext.current
     val ready = text.trim().isNotEmpty()
+    var typingCode by remember { mutableStateOf(false) }
     val rootModifier = if (inSheet) {
-        Modifier.fillMaxWidth().background(Rove.c.paper).imePadding()
+        Modifier.fillMaxWidth().imePadding()
     } else {
         Modifier.fillMaxSize().background(Rove.c.paper).statusBarsPadding().navigationBarsPadding().imePadding()
     }
@@ -146,56 +184,95 @@ fun ShellPairingScreen(
             Modifier
                 .then(if (inSheet) Modifier.weight(1f, fill = false) else Modifier.weight(1f))
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp, vertical = 20.dp),
+                .padding(start = 24.dp, end = 24.dp, top = if (inSheet) 0.dp else 32.dp, bottom = 16.dp),
             verticalArrangement = Arrangement.spacedBy(24.dp),
         ) {
+            if (!inSheet) AppMark()
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Wordmark(19, Modifier.padding(bottom = 12.dp))
-                Kicker(stringResource(R.string.shell_pair_kicker))
-                Text(stringResource(R.string.shell_pair_title), color = Rove.c.ink, style = Rove.face(24, FontWeight.SemiBold))
-                Text(stringResource(R.string.shell_pair_intro), color = Rove.c.ink, style = Rove.face(16))
-            }
-            ShellSecondaryBar(stringResource(R.string.shell_scan_qr), onClick = onScan)
-            FormSection(stringResource(R.string.shell_or_paste)) {
-                FieldBox(
-                    value = text,
-                    onValue = onText,
-                    placeholder = stringResource(R.string.shell_link_placeholder),
-                    singleLine = false,
-                    keyboard = KeyboardOptions(keyboardType = KeyboardType.Uri),
+                Text(
+                    stringResource(R.string.shell_pair_title),
+                    color = MaterialTheme.colorScheme.onSurface,
+                    style = if (inSheet) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.headlineMedium,
                 )
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    TileLabel(stringResource(R.string.shell_paste)) {
-                        val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
-                        val clip = cm?.primaryClip
-                        clip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(context)?.toString()?.let(onText)
-                    }
+                Text(
+                    stringResource(R.string.shell_pair_intro),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.bodyLarge,
+                )
+            }
+            OptionCard {
+                val chevron: @Composable () -> Unit = {
+                    Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
+                OptionRow(
+                    painterResource(R.drawable.ic_shell_qr),
+                    stringResource(R.string.shell_scan_qr),
+                    stringResource(R.string.shell_scan_qr_detail),
+                    chevron,
+                    onScan,
+                )
+                HorizontalDivider()
+                OptionRow(
+                    painterResource(R.drawable.ic_shell_keyboard),
+                    stringResource(R.string.shell_enter_code),
+                    stringResource(R.string.shell_enter_code_detail),
+                    chevron,
+                ) { typingCode = true }
+            }
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(
+                    stringResource(R.string.shell_or_paste),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.titleSmall,
+                )
+                OutlinedTextField(
+                    value = text,
+                    onValueChange = onText,
+                    modifier = Modifier.fillMaxWidth(),
+                    label = { Text(stringResource(R.string.shell_link_label)) },
+                    placeholder = { Text(stringResource(R.string.shell_link_placeholder)) },
+                    trailingIcon = {
+                        IconButton(onClick = {
+                            val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                            val clip = cm?.primaryClip
+                            clip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(context)?.toString()?.let(onText)
+                        }) { Icon(painterResource(R.drawable.ic_shell_paste), stringResource(R.string.shell_paste)) }
+                    },
+                    isError = error != null,
+                    supportingText = error?.let { { Text(it) } },
+                    maxLines = 3,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Go),
+                    keyboardActions = KeyboardActions(onGo = { if (ready) onConnect(text) }),
+                )
+                Button(
+                    onClick = { onConnect(text) },
+                    enabled = ready,
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                ) { Text(stringResource(R.string.shell_connect)) }
             }
         }
-        Column(
-            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            if (error != null) ErrorLine(error)
-            PrimaryBar(stringResource(R.string.shell_connect), enabled = ready) { onConnect(text) }
-            if (onDemo != null) {
-                ShellSecondaryBar(stringResource(R.string.shell_try_demo), onClick = onDemo)
-            }
-            if (!inSheet) {
-                Box(
-                    Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 44.dp)
-                        .pressable {
-                            runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(PRIVACY_URL))) }
-                        },
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(stringResource(R.string.shell_privacy_policy), color = Rove.c.muted, style = Rove.mono(13))
-                }
+        if (!inSheet) {
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                if (onDemo != null) TextButton(onClick = onDemo) { Text(stringResource(R.string.shell_try_demo)) }
+                Spacer(Modifier.weight(1f))
+                TextButton(onClick = {
+                    runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(PRIVACY_URL))) }
+                }) { Text(stringResource(R.string.shell_privacy_policy), color = MaterialTheme.colorScheme.onSurfaceVariant) }
             }
         }
+    }
+    if (typingCode) {
+        PairCodeSheet(
+            relay = relay,
+            onPaired = { link, name ->
+                typingCode = false
+                onPaired(link, name)
+            },
+            onDismiss = { typingCode = false },
+        )
     }
 }
 
@@ -226,39 +303,53 @@ fun ShellFailedScreen(
             .background(Rove.c.paper)
             .statusBarsPadding()
             .navigationBarsPadding()
-            .padding(20.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+            .padding(start = 24.dp, end = 24.dp, top = 32.dp, bottom = 16.dp),
     ) {
-        Wordmark(19)
-        Text(
-            stringResource(R.string.shell_cant_reach, computer.display),
-            color = Rove.c.ink,
-            style = Rove.face(22, FontWeight.SemiBold),
-        )
-        Hint(stringResource(R.string.shell_cant_reach_hint))
-        ErrorLine(message)
-
-        Box(Modifier.heightIn(min = 44.dp).pressable { showDetails = !showDetails }, contentAlignment = Alignment.CenterStart) {
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Icon(Icons.Filled.Warning, contentDescription = null, modifier = Modifier.size(40.dp), tint = MaterialTheme.colorScheme.error)
+            Spacer(Modifier.size(8.dp))
             Text(
-                stringResource(if (showDetails) R.string.shell_hide_details else R.string.shell_details),
-                color = Rove.c.muted,
-                style = Rove.mono(13, FontWeight.Medium),
+                stringResource(R.string.shell_cant_reach, computer.display),
+                color = MaterialTheme.colorScheme.onSurface,
+                style = MaterialTheme.typography.headlineMedium,
             )
-        }
-        if (showDetails) {
-            SelectionContainer {
-                Text(details, Modifier.fillMaxWidth(), color = Rove.c.ink, style = Rove.mono(12))
+            Text(
+                stringResource(R.string.shell_cant_reach_hint),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MaterialTheme.typography.bodyLarge,
+            )
+            Text(message, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
+            TextButton(onClick = { showDetails = !showDetails }, modifier = Modifier.padding(start = 0.dp)) {
+                Text(stringResource(if (showDetails) R.string.shell_hide_details else R.string.shell_details))
             }
-            TileLabel(stringResource(if (copied) R.string.shell_copied else R.string.shell_copy_details)) {
-                val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
-                cm?.setPrimaryClip(ClipData.newPlainText("rove-details", details))
-                copied = true
+            AnimatedVisibility(showDetails) {
+                OptionCard {
+                    Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 4.dp)) {
+                        SelectionContainer {
+                            Text(details, color = MaterialTheme.colorScheme.onSurface, style = Rove.mono(12))
+                        }
+                        TextButton(
+                            onClick = {
+                                val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                                cm?.setPrimaryClip(ClipData.newPlainText("rove-details", details))
+                                copied = true
+                            },
+                            modifier = Modifier.align(Alignment.End),
+                        ) { Text(stringResource(if (copied) R.string.shell_copied else R.string.shell_copy_details)) }
+                    }
+                }
             }
         }
-
-        Spacer(Modifier.weight(1f))
-        PrimaryBar(stringResource(R.string.shell_retry), onClick = onRetry)
-        ShellSecondaryBar(stringResource(R.string.shell_computers), onClick = onComputers)
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(onClick = onRetry, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+                Icon(Icons.Filled.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.size(8.dp))
+                Text(stringResource(R.string.shell_retry))
+            }
+            OutlinedButton(onClick = onComputers, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+                Text(stringResource(R.string.shell_computers))
+            }
+        }
     }
 }
 
@@ -268,28 +359,30 @@ fun ShellFailedScreen(
 fun ComputersSheet(
     computers: List<ShellComputer>,
     current: ShellComputer?,
+    relay: String,
     addingText: String,
     addingError: String?,
     onAddingText: (String) -> Unit,
     onSelect: (ShellComputer) -> Unit,
     onForget: (ShellComputer) -> Unit,
     onPair: (String) -> Boolean,
+    onPaired: (link: String, name: String?) -> Unit,
     onScan: () -> Unit,
     onDismiss: () -> Unit,
 ) {
     var adding by remember { mutableStateOf(false) }
+    var forgetting by remember { mutableStateOf<ShellComputer?>(null) }
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         containerColor = Rove.c.paper,
         scrimColor = Rove.scrim,
-        dragHandle = null,
-        shape = RoundedCornerShape(topStart = 14.dp, topEnd = 14.dp),
     ) {
         if (adding) {
             ShellPairingScreen(
                 text = addingText,
                 error = addingError,
+                relay = relay,
                 onText = onAddingText,
                 onScan = onScan,
                 onConnect = { link ->
@@ -298,63 +391,67 @@ fun ComputersSheet(
                         onDismiss()
                     }
                 },
+                onPaired = { link, name ->
+                    adding = false
+                    onDismiss()
+                    onPaired(link, name)
+                },
                 onDemo = null,
                 inSheet = true,
             )
-            Spacer(Modifier.navigationBarsPadding())
         } else {
-            Column(
-                Modifier
-                    .fillMaxWidth()
-                    .verticalScroll(rememberScrollState())
-                    .padding(20.dp)
-                    .navigationBarsPadding(),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                Kicker(stringResource(R.string.shell_computers))
+            Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = 16.dp)) {
+                Text(
+                    stringResource(R.string.shell_computers),
+                    Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp),
+                    color = MaterialTheme.colorScheme.onSurface,
+                    style = MaterialTheme.typography.headlineSmall,
+                )
                 computers.forEach { computer ->
-                    Row(
-                        Modifier.fillMaxWidth().tile(),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Row(
-                            Modifier
-                                .weight(1f)
-                                .heightIn(min = 48.dp)
-                                .pressable {
-                                    onSelect(computer)
-                                    onDismiss()
-                                }
-                                .padding(horizontal = 14.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Text(
-                                computer.display,
-                                Modifier.weight(1f),
-                                color = Rove.c.ink,
-                                style = Rove.mono(14, FontWeight.Medium),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                            if (computer.id == current?.id) {
-                                Text(
-                                    stringResource(R.string.shell_computer_open),
-                                    color = Rove.c.accent,
-                                    style = Rove.mono(12),
+                    val open = computer.id == current?.id
+                    OptionRow(
+                        icon = painterResource(R.drawable.ic_shell_computer),
+                        title = computer.display,
+                        detail = if (open) stringResource(R.string.shell_computer_open) else null,
+                        trailing = {
+                            IconButton(onClick = { forgetting = computer }) {
+                                Icon(
+                                    Icons.Filled.Delete,
+                                    contentDescription = "${stringResource(R.string.shell_forget)} ${computer.display}",
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                             }
-                        }
-                        TileLabel(
-                            stringResource(R.string.shell_forget),
-                            Modifier.padding(end = 8.dp),
-                            tint = Rove.c.error,
-                        ) { onForget(computer) }
+                        },
+                    ) {
+                        onSelect(computer)
+                        onDismiss()
                     }
                 }
-                TileLabel(stringResource(R.string.shell_pair_another)) { adding = true }
-                Hint(stringResource(R.string.shell_two_finger_hint))
+                HorizontalDivider(Modifier.padding(vertical = 8.dp))
+                OptionRow(rememberVectorPainter(Icons.Filled.Add), stringResource(R.string.shell_pair_another)) { adding = true }
+                Text(
+                    stringResource(R.string.shell_two_finger_hint),
+                    Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.bodySmall,
+                )
             }
         }
+    }
+    forgetting?.let { computer ->
+        AlertDialog(
+            onDismissRequest = { forgetting = null },
+            title = { Text(stringResource(R.string.shell_forget_title, computer.display)) },
+            text = { Text(stringResource(R.string.shell_forget_body)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    forgetting = null
+                    onForget(computer)
+                }) { Text(stringResource(R.string.shell_forget), color = MaterialTheme.colorScheme.error) }
+            },
+            dismissButton = { TextButton(onClick = { forgetting = null }) { Text(stringResource(R.string.shell_cancel)) } },
+            containerColor = Rove.c.surface,
+        )
     }
 }
 
