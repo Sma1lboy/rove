@@ -1,9 +1,6 @@
 import { resolve } from "node:path"
 import { type Locator, type Page, chromium, expect } from "@playwright/test"
 
-// Menus, popovers, dialogs, sheets and tooltips in a real browser: Escape and outside presses close
-// the topmost one, a press inside one opened over another keeps both, and focus goes back.
-// `bun e2e/web-overlays.ts`, or set ROVE_OVERLAYS_URL to a rove-web dev server that is already up.
 
 const WEB = resolve(import.meta.dirname, "../../rove-web")
 const server = process.env.ROVE_OVERLAYS_URL

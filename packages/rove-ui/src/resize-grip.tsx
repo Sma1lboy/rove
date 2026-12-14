@@ -68,7 +68,6 @@ export function ResizeGrip({
       onKeyDown={(e) => {
         onKeyDown?.(e)
         if (!onNudge || e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey) return
-        // A focused grip keeps plain keys from the list around it, so Enter or j there opens nothing behind it.
         if (e.key !== "Tab" && e.key !== "Escape") e.stopPropagation()
         const dir = e.key === "ArrowLeft" ? -1 : e.key === "ArrowRight" ? 1 : 0
         if (!dir) return

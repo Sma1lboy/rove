@@ -137,7 +137,6 @@ let installed = false
 export function installTooltips(): void {
   if (installed) return
   installed = true
-  // Starts the SDK's input tracking now, so the first Tab already counts as the keyboard.
   sourceOf()
   document.addEventListener("pointerover", (e) => {
     if (e.pointerType === "touch") return

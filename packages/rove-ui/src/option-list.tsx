@@ -126,11 +126,9 @@ export interface PickRow {
   readonly checked?: boolean
 }
 
-// A row's key can be "", which a command item would treat as no value at all.
 const itemValue = (key: string) => `k${key}`
 const withMods = (e: Event) =>
   e instanceof MouseEvent || e instanceof KeyboardEvent ? e.shiftKey || e.metaKey || e.ctrlKey : false
-// The rows are ListboxItem / CommandItem divs, not buttons, so disabled is a data attribute.
 const ITEM = "data-disabled:cursor-default data-disabled:opacity-50"
 
 export function SearchList(props: {
@@ -145,7 +143,6 @@ export function SearchList(props: {
   pinned?: PickRow | null
   hint?: string
   onPick: (key: string, add: boolean) => void
-  /** Off where the list sits on a page instead of in a popover the person just opened. */
   autoFocus?: boolean
 }) {
   const listed = [...(props.extra ? [props.extra] : []), ...props.rows, ...(props.more ?? [])]
@@ -243,7 +240,6 @@ export function OptionList(props: {
   onBack?: () => void
   footer?: ReactNode
   narrow?: boolean
-  /** Off where the list sits on a page instead of in a popover the person just opened. */
   autoFocus?: boolean
 }) {
   const multi = props.values !== undefined
@@ -253,7 +249,6 @@ export function OptionList(props: {
   const [list] = useState(createListboxController<string>)
   const root = useRef<HTMLDivElement>(null)
   const checked = (o: Option) => (props.values ? props.values.includes(o.id) : o.id === props.value)
-  // Opens with the keyboard in it, like the menu it lives in. On a phone nothing is lit until a finger or key says so.
   const lit = narrow && !props.options.some(checked)
   const focus = props.autoFocus ?? true
   useEffect(() => {
@@ -268,7 +263,6 @@ export function OptionList(props: {
       disabled={option.disabled}
       className={(s) => `${rowClass({ cursor: s.highlighted, dim: option.dim })} ${ITEM}`}
       onPointerMove={() => list.getHighlighted() !== option.id && list.highlight(option.id)}
-      // A single list picks the option already picked too: that is how a popover holding it closes.
       onClick={() => !multi && option.id === props.value && !option.disabled && props.onPick(option.id)}
     >
       <OptionBody option={option} checked={checked(option)} digit={props.digits && i < 9 ? i + 1 : undefined} />
@@ -279,7 +273,6 @@ export function OptionList(props: {
       ref={root}
       className={props.onBack ? `${MENU} motion-safe:animate-fade-in` : MENU}
       onKeyDownCapture={(e) => {
-        // Each pick runs an action, so one key press picks at most one row: no select-all, no Shift ranges.
         if (!multi) return
         const all = (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "a"
         if (all || (e.shiftKey && RANGE_KEYS.has(e.key))) {
@@ -322,7 +315,6 @@ export function OptionList(props: {
         virtualFocus
         value={(multi ? props.values : props.value) as string}
         onValueChange={(next, details) => {
-          // The parent owns the value: every change goes through onPick, which a multiple list calls per option.
           details.cancel()
           if (!multi) return next != null && props.onPick(next as string)
           const was = new Set(props.values)

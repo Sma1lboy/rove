@@ -76,7 +76,6 @@ test("OptionList: a multiple list hands one toggled option per key press to onPi
   expect(picks).toEqual(["codex", "claude"])
   expect(document.querySelectorAll('[role="option"][aria-selected="true"]')).toHaveLength(1)
   picks.length = 0
-  // Each pick is an action (Mods), and the pinned row opens an editor: no press may pick several or reach it in passing.
   await key("a", { ctrlKey: true })
   await key("a", { metaKey: true })
   await key("ArrowDown", { shiftKey: true })

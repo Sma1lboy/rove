@@ -278,7 +278,7 @@ export function SearchTile() {
       <div className={`${INPUT} flex items-center gap-2`}>
         <span className="text-subtle">⌘K</span>
         <CommandInput
-          className="field-sizing-content min-w-1 max-w-full border-0 bg-transparent p-0 text-inherit outline-none placeholder:text-subtle"
+          className="field-sizing-content min-w-1 max-w-full border-0 bg-transparent p-0 text-inherit placeholder:text-subtle focus-visible:outline-none focus-visible:placeholder:text-muted-foreground"
           placeholder="Search tasks and chats"
           aria-label="Search tasks and chats"
           spellCheck={false}

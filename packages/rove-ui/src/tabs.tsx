@@ -20,9 +20,7 @@ export function Tabs<Id extends string>({
   boxed?: boolean
   full?: boolean
   className?: string
-  /** The tab list's accessible name. */
   label?: string
-  /** What the selected tab shows. Given, it sits in the tab's panel and the tab points at it. */
   children?: ReactNode
   panelClassName?: string
 }) {

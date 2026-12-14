@@ -38,8 +38,6 @@ export function at<T>(t: number, steps: readonly (readonly [number, T])[]): T {
 export const typed = (text: string, t: number, start: number, ms = 45): string =>
   text.slice(0, Math.max(0, Math.floor((t - start) / ms)))
 
-// A tile's demo plays until the person presses or types in it, then the tile is theirs. The demo comes back once
-// they have left it alone for `idle` ms and nothing in it holds focus.
 export function useHeld(tile: RefObject<HTMLElement | null>, idle = 15000): boolean {
   const [held, setHeld] = useState(false)
   const timer = useRef(0)

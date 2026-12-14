@@ -125,7 +125,6 @@ function Level({
     tookFocus.current = false
     typeahead.reset()
     const opener = document.activeElement
-    // The outermost level joins the layer stack; a press in any of its submenus or on its opener is inside it.
     const unbind = beside
       ? undefined
       : bindLayer(ref.current, {
