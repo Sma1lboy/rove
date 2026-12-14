@@ -52,6 +52,7 @@ const SCENES: readonly Scene[] = [
   { name: "resume-handoff", steps: ["menu:Verify refund webhook signatures", "Continue in another engine…"] },
   { name: "handoff", steps: ["menu:Fix flaky refund webhook test", "Continue in another engine…"] },
   { name: "session-setup", steps: ["Prepare payment retries"] },
+  { name: "session-opening", steps: ["Add retry backoff"] },
   { name: "session-terminal", steps: ["Add pagination to invoices"] },
   {
     name: "session-chat",
@@ -376,6 +377,7 @@ async function run({ size, scheme, scene }: (typeof jobs)[number]): Promise<void
       if (scene.name === "bot-unread" && size <= 390)
         await page.locator('[data-nav="bot-reply"]').waitFor({ timeout: STEP_MS })
       if (scene.name === "session-setup") await page.getByText("Preparing the worktree…").waitFor({ timeout: STEP_MS })
+      if (scene.name === "session-opening") await page.getByText("Opening the session…").waitFor({ timeout: STEP_MS })
     } catch {
       unreached.push(id)
       return

@@ -4,9 +4,17 @@ import { t } from "./i18n/index.ts"
 import type { AppModel } from "./model.ts"
 import { keepDraft, promptDraft } from "./new-session-draft.ts"
 import { startError } from "./new-session-machine.tsx"
+import { sessionStarting } from "./opening-session.ts"
 import { type NewSessionStart, newSession, toast } from "./ui.ts"
 
 type Args = Record<string, unknown>
+
+function startedBy(op: string, args: Args, result: unknown): readonly string[] {
+  if (args.at) return []
+  if (op === "tab.new") return typeof args.taskId === "string" ? [args.taskId] : []
+  if (op !== "task.spawn" || !result || typeof result !== "object" || !("taskIds" in result)) return []
+  return Array.isArray(result.taskIds) ? result.taskIds.filter((id) => typeof id === "string") : []
+}
 
 function resumable(client: BridgeClient, seed?: NewSessionStart) {
   const opened = new Map<string, string>()
@@ -24,6 +32,7 @@ function resumable(client: BridgeClient, seed?: NewSessionStart) {
         return (op === "tab.new" ? sent : { taskIds: [taskId] }) as T
       }
       const result = await client.request<T>(op, args)
+      for (const id of startedBy(op, args, result)) sessionStarting(id)
       if (
         (op === "task.openScratch" || op === "task.openCheckout") &&
         result &&
