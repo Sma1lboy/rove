@@ -117,8 +117,8 @@ function openingStar(
 
 function drawFlock(ink: CanvasRenderingContext2D, time: number, small: boolean, style: CSSStyleDeclaration) {
   const bright = style.getPropertyValue("--color-ink").trim()
-  const muted = style.getPropertyValue("--color-muted").trim()
-  const accent = style.getPropertyValue("--color-accent").trim()
+  const muted = style.getPropertyValue("--color-muted-foreground").trim()
+  const accent = style.getPropertyValue("--color-primary").trim()
   const subtle = style.getPropertyValue("--color-subtle").trim()
   const starCore = `color-mix(in srgb, ${bright} 60%, ${style.colorScheme === "light" ? "black" : "white"})`
   const rays = `color-mix(in srgb, ${muted} 60%, ${bright})`

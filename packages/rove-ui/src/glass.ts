@@ -18,5 +18,6 @@ export const SQUARE_BAR = "rounded-[14px]"
 export const PRESS =
   "transition-transform duration-120 active:scale-95 motion-reduce:transition-none motion-reduce:active:scale-none"
 
-export const GLASS_HOVER = "enabled:hover:bg-[linear-gradient(var(--accent),var(--accent))]"
-export const GLASS_HOVER_IN = "group-enabled/glass:group-hover/glass:bg-[linear-gradient(var(--accent),var(--accent))]"
+export const GLASS_HOVER = "enabled:hover:bg-linear-to-b enabled:hover:from-accent enabled:hover:to-accent"
+export const GLASS_HOVER_IN =
+  "group-enabled/glass:group-hover/glass:bg-linear-to-b group-enabled/glass:group-hover/glass:from-accent group-enabled/glass:group-hover/glass:to-accent"
