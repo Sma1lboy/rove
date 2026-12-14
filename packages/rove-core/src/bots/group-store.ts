@@ -101,7 +101,6 @@ export function saveGroup(name: string, members: GroupMember[], edit?: Pick<BotG
   return write({ id, name, members, seq: 0, updated: Date.now() })
 }
 
-// Soft: turns stay on disk, but the id stops answering every read and write.
 export function dissolveGroup(id: string, updated: number): void {
   changeGroup(id, updated, (group) => save(meta(id), { ...group, dissolved: group.updated }))
 }

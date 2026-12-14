@@ -1,12 +1,14 @@
 import type { BotGroup } from "@sma1lboy/rove-core/bots/group.ts"
 import type { TaskRow } from "rove-bridge/protocol"
 import { BotAvatar } from "./bot-avatar.tsx"
-import { openGroup, useGroups } from "./bot-groups.ts"
+import { freshGroups, goneGroups, openGroup, useGroups } from "./bot-groups.ts"
 import { useNarrow } from "./layout.ts"
 import type { AppModel } from "./model.ts"
 import { useStore } from "./store.ts"
 import { botGroupFocus, page } from "./ui.ts"
 import { BOT_AVATAR, BOT_ROW, BOT_ROW_SUB, BOT_ROW_TEXT } from "./ui/bot.ts"
+import { Button } from "./ui/button.tsx"
+import { Arrive } from "./ui/motion.tsx"
 import { PhoneStatusRow } from "./ui/phone-rows.tsx"
 import { ROW_TITLE_RAIL, rowClass } from "./ui/row.ts"
 
@@ -39,31 +41,31 @@ export function GroupRailRows({
   const current = useStore(page) === "bots" ? focus : null
   const term = query.trim().toLowerCase()
   const groups = (useGroups(model).value?.groups ?? []).filter((g) => g.name.toLowerCase().includes(term))
-  return groups.map((group) =>
-    narrow ? (
-      <PhoneStatusRow
-        key={group.id}
-        data-group-row={group.id}
-        mark={<GroupFace group={group} task={task} />}
-        title={group.name}
-        line2={group.members.map((m) => m.name).join(" · ")}
-        status={null}
-        onClick={() => openGroup(group.id)}
-      />
-    ) : (
-      <button
-        key={group.id}
-        type="button"
-        data-group-row={group.id}
-        className={`${rowClass({ selected: current === group.id, size: "rail" })} ${BOT_ROW}`}
-        onClick={() => openGroup(group.id)}
-      >
-        <GroupFace group={group} task={task} />
-        <span className={BOT_ROW_TEXT}>
-          <span className={ROW_TITLE_RAIL}>{group.name}</span>
-          <span className={BOT_ROW_SUB}>{group.members.map((m) => m.name).join(" · ")}</span>
-        </span>
-      </button>
-    ),
-  )
+  return groups.map((group) => (
+    <Arrive key={group.id} fresh={freshGroups.has(group.id)} leave={() => goneGroups.has(group.id)}>
+      {narrow ? (
+        <PhoneStatusRow
+          data-group-row={group.id}
+          mark={<GroupFace group={group} task={task} />}
+          title={group.name}
+          line2={group.members.map((m) => m.name).join(" · ")}
+          status={null}
+          onClick={() => openGroup(group.id)}
+        />
+      ) : (
+        <Button
+          variant="row"
+          data-group-row={group.id}
+          className={`${rowClass({ selected: current === group.id, size: "rail" })} ${BOT_ROW}`}
+          onClick={() => openGroup(group.id)}
+        >
+          <GroupFace group={group} task={task} />
+          <span className={BOT_ROW_TEXT}>
+            <span className={ROW_TITLE_RAIL}>{group.name}</span>
+            <span className={BOT_ROW_SUB}>{group.members.map((m) => m.name).join(" · ")}</span>
+          </span>
+        </Button>
+      )}
+    </Arrive>
+  ))
 }

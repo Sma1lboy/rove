@@ -13,8 +13,9 @@ test("a selected session with no tabs is not re-selected when its tabs load, so 
   const client = new BridgeClient("ws://test", "test")
   client.conn.set({ state: "open", hello: null, failures: 0 })
   spyOn(client, "on").mockImplementation(() => () => {})
-  spyOn(client, "request").mockImplementation(async (op: string) =>
-    (op === "tasks" ? { tasks: [{ id: "bot" }], archived: [], attention: [] } : { tabs: [] }) as never,
+  spyOn(client, "request").mockImplementation(
+    async (op: string) =>
+      (op === "tasks" ? { tasks: [{ id: "bot" }], archived: [], attention: [] } : { tabs: [] }) as never,
   )
   const model = new AppModel(client)
   await new Promise((resolve) => setTimeout(resolve, 0))

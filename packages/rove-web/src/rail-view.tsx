@@ -315,7 +315,6 @@ export const RailView = memo(function RailView({ model, narrow }: { model: AppMo
   const botsAt = rows.findIndex((row) => row.id === `project:${BOTS_KEY}`)
   const nextProject = rows.findIndex((row, i) => i > botsAt && row.kind === "project")
   const searching = filters.search.active ? filters.search.query : ""
-  // With no Bots header (state/latest views, or a search that only matches a group), groups show only while searching, at the top.
   const groupsAt =
     botsAt < 0
       ? searching

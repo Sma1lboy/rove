@@ -490,8 +490,7 @@ export class AppModel {
     const selected = this.selection.get()
     if (selected.taskId !== taskId) return
     const tabs = this.tabs.get()[taskId] ?? []
-    if (tabs.some((tab) => tab.id === selected.tabId)) return
-    if (selected.tabId === null && !preferredTab(tabs)) return
+    if (tabs.some((tab) => tab.id === selected.tabId) || (selected.tabId === null && !preferredTab(tabs))) return
     this.commitSelection(taskId, null)
   }
 }

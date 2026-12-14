@@ -12,6 +12,7 @@ import { launchPanel, usePanelShown, useTaskPanel } from "./panel-state.ts"
 import { ICONS } from "./panel-tabs.tsx"
 import { useChatReadable } from "./screen-chat.ts"
 import { useStore } from "./store.ts"
+import { Button } from "./ui/button.tsx"
 import { ContextWedge } from "./ui/chat-composer.tsx"
 import { PANEL_LAUNCH, iconButton } from "./ui/panel.ts"
 
@@ -54,8 +55,8 @@ export function PanelLauncher({ model, taskId }: { model: AppModel; taskId: stri
         )
       })}
       {task && canGroup(task) && (
-        <button
-          type="button"
+        <Button
+          variant="row"
           className={iconButton({ on: false })}
           title={t("bots.addToGroup")}
           aria-label={t("bots.addToGroup")}
@@ -63,7 +64,7 @@ export function PanelLauncher({ model, taskId }: { model: AppModel; taskId: stri
           onClick={() => inviteBot(model, task)}
         >
           <IconUsersPlus aria-hidden="true" />
-        </button>
+        </Button>
       )}
     </div>
   )

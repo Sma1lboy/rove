@@ -9,6 +9,8 @@ import { botGroupFocus } from "./ui.ts"
 
 export const canGroup = (task: TaskRow) => isBot(task) && !task.machine && !task.deleting && !task.archived
 
+export const freshGroups = new Set<string>()
+export const goneGroups = new Set<string>()
 const groupsCue = createStore(0)
 export const groupsChanged = () => groupsCue.set(groupsCue.get() + 1)
 

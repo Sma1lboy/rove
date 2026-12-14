@@ -4,7 +4,16 @@ import { useState } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
 import { BotAvatar } from "./bot-avatar.tsx"
 import { GroupFace } from "./bot-group-rows.tsx"
-import { botRef, canGroup, groupChoices, groupsChanged, openGroup, useGroups } from "./bot-groups.ts"
+import {
+  botRef,
+  canGroup,
+  freshGroups,
+  goneGroups,
+  groupChoices,
+  groupsChanged,
+  openGroup,
+  useGroups,
+} from "./bot-groups.ts"
 import { openNewBot } from "./bots-dialog.tsx"
 import { t } from "./i18n/index.ts"
 import type { AppModel } from "./model.ts"
@@ -134,7 +143,16 @@ export function GroupDialog({
 }
 
 export function newGroup(model: AppModel, preset?: readonly string[]) {
-  dialog.set(<GroupDialog model={model} preset={preset} saved={(next) => openGroup(next.id)} />)
+  dialog.set(
+    <GroupDialog
+      model={model}
+      preset={preset}
+      saved={(next) => {
+        freshGroups.add(next.id)
+        openGroup(next.id)
+      }}
+    />,
+  )
 }
 
 function InviteDialog({ model, task }: { model: AppModel; task: TaskRow }) {
@@ -220,6 +238,7 @@ export function dissolveGroup(model: AppModel, group: BotGroup) {
         await model.client.request("bots.groupDelete", { id: group.id, updated: group.updated }).catch(() => {
           throw new Error(t("bots.dissolveError"))
         })
+        goneGroups.add(group.id)
         groupsChanged()
         if (botGroupFocus.get() === group.id) botGroupFocus.set(null)
       }}
