@@ -1,5 +1,6 @@
 // biome-ignore lint/suspicious/noControlCharactersInRegex: matching raw terminal replies is the point
-const HOST_ANSWERED = /\x1b\[\?[0-9;]*c|\x1b\[\??[0-9;]*\$y|\x1b\](?:10|11);[^\x07\x1b]*(?:\x07|\x1b\\)/g
+const HOST_ANSWERED =
+  /\x1b\[\?[0-9;]*c|\x1b\[\??[0-9;]*\$y|\x1b\[\?997;[12]n|\x1b\](?:10|11);[^\x07\x1b]*(?:\x07|\x1b\\)/g
 const XTERM_REPORTS =
   // biome-ignore lint/suspicious/noControlCharactersInRegex: matching raw terminal replies is the point
   /\x1b\[[?>=]?[0-9;]*(?:[cnRt]|\$y)|\x1b\[\?[0-9;]*u|\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)|\x1b[P_][^\x1b]*\x1b\\/g

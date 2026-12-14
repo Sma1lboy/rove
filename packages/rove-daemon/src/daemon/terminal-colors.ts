@@ -37,6 +37,14 @@ export function formatDefaultColorReply(slot: DefaultColorSlot, colors: Terminal
   return `\x1b]${slot};rgb:${oscRgb(color)}\x1b\\`
 }
 
+const luminance = (hex: string) =>
+  [1, 3, 5].reduce((sum, at, i) => sum + Number.parseInt(hex.slice(at, at + 2), 16) * [0.2126, 0.7152, 0.0722][i], 0)
+
+// DEC mode 2031 notification: 1 is dark, 2 is light.
+export function formatColorSchemeReport(colors: TerminalDefaultColors): string {
+  return `\x1b[?997;${luminance(colors.background) > luminance(colors.foreground) ? 2 : 1}n`
+}
+
 function trailingQueryPrefix(text: string): string {
   const maxLength = QUERY_PREFIXES[0].length + 1
   const start = Math.max(0, text.length - maxLength)

@@ -5,7 +5,7 @@ import { prefsStore } from "./prefs.ts"
 import { exitIsReset } from "./reset-guard.ts"
 import { type Notice, streamKey } from "./term-contract.ts"
 import { focusedTerm, registerTerm } from "./term-control.ts"
-import { XTERM_THEME } from "./term-look.ts"
+import { XTERM_THEME, syncTermColors } from "./term-look.ts"
 import { TermNotice } from "./term-notice.tsx"
 import { createReplyGate } from "./term-replies.ts"
 import { createAcks, resetPayload, streamPayload } from "./term-wire.ts"
@@ -100,6 +100,7 @@ export function MacTerminal(props: TerminalViewProps) {
         })
         if (generation !== n) return
         live = r.alive
+        if (live) syncTermColors(client, expected)
         if (live && (cols !== size.cols || rows !== size.rows)) request("term.resize", { stream: expected, cols, rows })
         post("replay", { data: r.replay })
         for (const data of held ?? []) post("data", { data })
@@ -201,7 +202,13 @@ export function MacTerminal(props: TerminalViewProps) {
       }
     }
     const refreshAppearance = () => post("appearance", appearance())
-    off.push(terminalTheme.subscribe(refreshAppearance), prefsStore.subscribe(refreshAppearance))
+    off.push(
+      terminalTheme.subscribe(() => {
+        refreshAppearance()
+        if (live) syncTermColors(client, expected)
+      }),
+      prefsStore.subscribe(refreshAppearance),
+    )
     const untrack = trackFrame(el, (r, visible) =>
       post("frame", {
         x: r.x,

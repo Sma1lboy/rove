@@ -81,6 +81,12 @@ export function dispatchPtyRequest(req: PtyRequest, client: PtyClientState, deps
       )
       return {}
     }
+    case "pty.colors": {
+      const payload = objectPayload(req.payload)
+      const colors = parseTerminalDefaultColors(payload.defaultColors)
+      if (colors) ptys.setColors(requireString(payload, "key"), colors)
+      return {}
+    }
     case "pty.kill": {
       const payload = objectPayload(req.payload)
       const key = requireString(payload, "key")

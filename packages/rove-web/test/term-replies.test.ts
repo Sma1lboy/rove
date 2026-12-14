@@ -68,6 +68,7 @@ test("live replies the PTY host already sent are dropped, the ones only xterm ca
   g.forward("\x1b[4;1$y")
   g.forward("\x1b]11;rgb:1414/1414/1313\x1b\\")
   g.forward("\x1b]10;rgb:fafa/f9f9/f5f5\x07")
+  g.forward("\x1b[?997;2n")
   g.forward("\x1b[>0;276;0c")
   g.forward("\x1b[12;1R")
   g.forward("\x1b[0n")

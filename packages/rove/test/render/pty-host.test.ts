@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, test } from "bun:test"
 import type { DaemonFrame } from "@sma1lboy/rove-daemon/daemon/protocol"
 import { PtyHost, foldOscTitle } from "@sma1lboy/rove-daemon/daemon/pty-host"
+import { type PtyRequest, dispatchPtyRequest } from "@sma1lboy/rove-daemon/daemon/pty-server-verbs"
 import { foldDefaultColorQueries, parseTerminalDefaultColors } from "@sma1lboy/rove-daemon/daemon/terminal-colors"
 
 const hosts: PtyHost[] = []
@@ -355,6 +356,46 @@ describe("PtyHost", () => {
     await until(() => frames.some((frame) => frame.type === "event" && frame.name === "pty.exit"))
     expect(dataText(frames)).toContain("colors-ok")
     expect(host.list()[0]?.exit?.code).toBe(0)
+  })
+})
+
+describe("viewer colors change", () => {
+  test("a program in mode 2031 gets DSR 997 and its re-query answers the new colors", async () => {
+    const host = makeHost()
+    const { frames, sink } = collector()
+    const probe = [
+      "process.stdin.setRawMode?.(true)",
+      "process.stdin.resume()",
+      "let input = ''",
+      "process.stdin.on('data', (chunk) => {",
+      "  input += chunk.toString('latin1')",
+      "  if (input.includes('\\x1b[?997;2n') && !input.includes('\\x1b]11;rgb')) process.stdout.write('\\x1b]11;?\\x1b\\\\')",
+      "  if (input.includes('\\x1b]11;rgb:fafa/f9f9/f5f5\\x1b\\\\')) { process.stdout.write('light-ok'); process.exit(0) }",
+      "})",
+      "process.stdout.write('\\x1b[?2031hready')",
+      "setTimeout(() => process.exit(2), 2000)",
+    ].join(";")
+    host.open(
+      "t1::scheme",
+      {
+        ...SPEC,
+        command: [process.execPath, "--eval", probe],
+        defaultColors: { foreground: "#eae7df", background: "#141413" },
+      },
+      {},
+      sink,
+    )
+    await until(() => dataText(frames).includes("ready"))
+    const request = { type: "request", id: "1", name: "pty.colors" } as PtyRequest
+    const deps = { ptys: host, writeFrame() {}, requestStop() {} }
+    dispatchPtyRequest(
+      { ...request, payload: { key: "t1::scheme", defaultColors: { foreground: "#1a1917", background: "#faf9f5" } } },
+      {} as never,
+      deps,
+    )
+
+    await until(() => frames.some((frame) => frame.type === "event" && frame.name === "pty.exit"))
+    expect(dataText(frames)).toContain("light-ok")
   })
 })
 

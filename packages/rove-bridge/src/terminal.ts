@@ -13,7 +13,7 @@ import { TermFlow } from "./terminal-flow.ts"
 
 export interface PtyHostClient {
   request<T = unknown>(
-    name: "pty.list" | "pty.open" | "pty.peek" | "pty.write" | "pty.resize" | "pty.detach",
+    name: "pty.list" | "pty.open" | "pty.peek" | "pty.write" | "pty.resize" | "pty.colors" | "pty.detach",
     payload?: unknown,
   ): Promise<T>
   on(name: "pty.data" | "pty.exit" | "pty.size", handler: (frame: { payload: unknown }) => void): () => void
@@ -146,6 +146,11 @@ export class TerminalForwarder {
   async resize(stream: string, cols: number, rows: number): Promise<void> {
     this.requireAttached(stream)
     await this.pty.request("pty.resize", { key: stream, cols, rows })
+  }
+
+  async colors(stream: string, defaultColors: { foreground: string; background: string }): Promise<void> {
+    this.requireAttached(stream)
+    await this.pty.request("pty.colors", { key: stream, defaultColors })
   }
 
   ack(stream: string, chars: number): void {

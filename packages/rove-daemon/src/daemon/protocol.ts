@@ -221,6 +221,7 @@ export type DaemonRequestName =
   | "pty.openChecked"
   | "pty.write"
   | "pty.resize"
+  | "pty.colors"
   | "pty.kill"
   | "pty.detach"
   | "pty.list"

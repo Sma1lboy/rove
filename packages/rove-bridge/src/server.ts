@@ -206,6 +206,12 @@ async function handle(
         optInt(a, "rows", 4, 500) ?? 24,
       )
       return {}
+    case "term.colors":
+      await owner(str(a, "stream")).colors(str(a, "stream"), {
+        foreground: str(a, "foreground"),
+        background: str(a, "background"),
+      })
+      return {}
     case "term.ack":
       conn.streamOwner.get(str(a, "stream"))?.ack(str(a, "stream"), optInt(a, "chars", 0, 1e9) ?? 0)
       return {}
