@@ -1,6 +1,7 @@
 import { syncStandingEngine } from "./automation-dispatch.ts"
 import { parseEnvAllow } from "./automation-env.ts"
 import { dispatchAutomationEvent, webhookMatchesTriggers } from "./automation-events.ts"
+import { noteGithubWebhookDelivery } from "./automation-github-poller.ts"
 import { assertRoutineBaseRef, assertRoutineRepo } from "./automation-repo-check.ts"
 import { type RunnerDeps, runAutomationOnce } from "./automation-runner.ts"
 import {
@@ -363,6 +364,7 @@ export const AUTOMATION_HANDLERS: readonly DaemonRequestHandler[] = [
         return { verdict: "bad_signature" satisfies WebhookVerdict }
       }
       const name = optionalString(payload, "event")
+      if (name) noteGithubWebhookDelivery(automation.id)
       if (name === "ping") return { verdict: "pong" satisfies WebhookVerdict }
       if (!automation.enabled) return { verdict: "disabled" satisfies WebhookVerdict }
       const event = readWebhookEvent(name, body)

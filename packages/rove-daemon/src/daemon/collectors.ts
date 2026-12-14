@@ -9,6 +9,11 @@ import { DEFAULT_AUTO_FIX_TICK_MS, needsPrPoll, startAutoFixRunner } from "./aut
 import { DEFAULT_AUTO_TITLE_POLL_MS, pinnedConversation, startAutoTitlePoller } from "./auto-title-poller.ts"
 import type { DispatchRunnability } from "./automation-dispatch.ts"
 import { hasPrEventRoutine, startAutomationEventWatcher } from "./automation-events.ts"
+import {
+  defaultGithubPollStatePath,
+  defaultGithubPollerIo,
+  startGithubEventPoller,
+} from "./automation-github-poller.ts"
 import { DEFAULT_AUTOMATION_TICK_MS, startAutomationRunner } from "./automation-runner.ts"
 import type { AutomationsStore } from "./automations-store.ts"
 import type { ChannelName } from "./channels.ts"
@@ -62,6 +67,7 @@ export interface DaemonCollectorOptions {
   readonly autoFixTickMs?: number
   readonly quotaUsageTickMs?: number
   readonly automationTickMs?: number
+  readonly githubPollMs?: number
   readonly lowDiskTickMs?: number
   readonly ownerOf?: PtyOwnerResolver
   readonly onLiveEngine?: (taskId: string, tabId: string, vendor: string | null) => void
@@ -353,6 +359,15 @@ export function startDaemonCollectors(
   const stopAutomationEventWatcher = automationRunnerDeps
     ? startAutomationEventWatcher(orch, bus, automationRunnerDeps)
     : () => {}
+  const stopGithubEventPoller =
+    automationRunnerDeps && options.githubPollMs !== 0
+      ? startGithubEventPoller(
+          automationRunnerDeps,
+          () => orch.listTasks(),
+          options.githubPollMs,
+          defaultGithubPollerIo(defaultGithubPollStatePath(options.homeDir)),
+        )
+      : async () => {}
 
   const deliverySweepBootedAt = (automations?.deliveryDeps.now ?? Date.now)()
   const stopDeliverySweep =
@@ -386,6 +401,7 @@ export function startDaemonCollectors(
         stopAutoFixRunner,
         stopAutomationRunner,
         stopAutomationEventWatcher,
+        stopGithubEventPoller,
         stopDeliverySweep,
         stopQuotaUsagePoller,
         stopUiPrefsWatcher,

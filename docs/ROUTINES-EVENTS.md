@@ -10,10 +10,10 @@ Omit `--schedule` to create a pure event-driven routine, or combine `--schedule`
 
 | Event source | Fires when | Filters |
 |---|---|---|
-| `ci_failed` | PR checks fail (daemon poller or webhook) | `--event-branch` |
-| `pr_review_requested` | PR enters review or changes requested | `--event-branch` |
-| `issue_opened` | GitHub `issues.opened` webhook or `routine-emit` | `--event-action`, `--event-branch` |
-| `webhook` | Any signed POST to `/hooks/routines/<id>` | `--event-name`, `--event-action`, `--event-branch` |
+| `ci_failed` | Checks fail on a session's PR, or on any open PR you authored ([GitHub polling](#github-events-without-a-webhook)) | `--event-branch` |
+| `pr_review_requested` | A session's PR enters review or gets changes requested, or someone requests your review on any PR | `--event-branch` |
+| `issue_opened` | An issue opens in the routine's GitHub repo (polled or webhook), or `routine-emit` | `--event-action`, `--event-branch` |
+| `webhook` | Any signed POST to `/hooks/routines/<id>`, or, with `--event-name`, a matching GitHub event in the routine's repo | `--event-name`, `--event-action`, `--event-branch` |
 | `local` | Local script calls `rove api routine-emit` | `--event-name`, `--event-action`, `--event-branch` |
 
 ```bash
@@ -26,6 +26,29 @@ rove api routine-list --mode event
 ```
 
 Prechecks and scripts receive `ROVE_EVENT_KIND`, `ROVE_EVENT_NAME`, `ROVE_EVENT_ACTION`, `ROVE_EVENT_BRANCH`, `ROVE_EVENT_URL`, and `ROVE_EVENT_SUMMARY`.
+
+## GitHub events without a webhook
+
+The daemon polls GitHub with the machine's `gh` login, about once a minute, whenever an enabled routine needs it. There is nothing to configure per repo, and no public address is needed.
+
+- **Your account, every repo:** `pr_review_requested` fires when a PR newly asks for your review. `ci_failed` fires when checks go red on an open PR you authored, once per head commit. PRs that a Rove session already tracks are left to the session's own poller, so they do not fire twice.
+- **The routine's repo:** with `--repo` pointing at a GitHub checkout, `issue_opened` and `webhook` triggers with `--event-name` read that repo's activity. The names match GitHub webhooks: `issues`, `pull_request`, `release`, `create`, `push`, `issue_comment`, `pull_request_review`. `create` and `delete` carry the ref type (`tag` or `branch`) as their action. A `webhook` trigger without `--event-name` only fires on a real POST.
+
+A routine whose `--repo` is a GitHub checkout only sees events from that repo. A routine with `--no-repo`, or one whose repo has no GitHub remote, sees account events from every repo.
+
+```bash
+# PRs that ask for my review, any repo
+rove api routine-create --no-repo --name "Review desk" --event pr_review_requested \
+  --prompt "Get the PR ready for me to review."
+
+# PRs opened by anyone, and new releases or tags, in this repo
+rove api routine-create --repo . --name "PR watch" \
+  --event webhook --event-name pull_request --event-action opened --prompt "Look at the new PR."
+rove api routine-create --repo . --name "Release notes" \
+  --event webhook --event-name create --event-action tag --prompt "Write release notes for the new tag."
+```
+
+Each event fires once. The daemon remembers which events it has handled in `<home>/.rove/automation-github.json`, so restarts do not replay them. The first poll for a new routine records what already exists without firing. After the daemon was down, events from the last 24 hours are caught up. A routine that receives real GitHub webhook deliveries is not polled, so you can still use a webhook where you want it.
 
 ## Fire it from a webhook
 

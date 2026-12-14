@@ -37,7 +37,9 @@ export function readWebhookEvent(name: string | null | undefined, body: string):
   } catch {
     payload = undefined
   }
-  const action = text(field(payload, "action"))
+  const action =
+    text(field(payload, "action")) ??
+    (event === "create" || event === "delete" ? text(field(payload, "ref_type")) : undefined)
   const repo = text(field(field(payload, "repository"), "full_name"))
   const item = field(payload, "issue") ?? field(payload, "pull_request")
   const number = field(item, "number")
