@@ -46,7 +46,8 @@
           "text-display--line-height": "normal",
           "animate-rise-in": "rise-in 180ms cubic-bezier(0.16, 1, 0.3, 1)",
           "animate-pop-in": "pop-in 170ms cubic-bezier(0.16, 1, 0.3, 1)",
-          "animate-pop-out": "pop-out 110ms ease-in forwards"
+          "animate-pop-out": "pop-out 110ms ease-in forwards",
+          "leading-body": "1.4"
         },
         "light": {
           "subtle-foreground": "var(--muted-foreground)",
@@ -207,6 +208,19 @@
         "@keyframes sheet-out": {
           "to": {
             "translate": "0 100%"
+          }
+        },
+        "@utility fold-ease": {
+          "interpolate-size": "allow-keywords",
+          "&::details-content": {
+            "block-size": "0",
+            "overflow": "clip",
+            "opacity": "0",
+            "transition": "block-size 180ms cubic-bezier(0.2, 0, 0, 1), opacity 140ms ease-out, content-visibility 180ms allow-discrete"
+          },
+          "&[open]::details-content": {
+            "block-size": "auto",
+            "opacity": "1"
           }
         }
       }
@@ -846,6 +860,35 @@
           "target": "@ui/rove/haptic.ts"
         }
       ]
+    },
+    {
+      "name": "chat-row",
+      "type": "registry:ui",
+      "title": "ChatRow",
+      "description": "One line of an agent transcript: a tool call, a note, a step. It leads with a mark for its state (a live glyph while running, a dot when done or failed) and ChatFoldRow opens to show what is inside.",
+      "registryDependencies": ["@rove/theme", "@rove/cn", "@rove/agent-status", "@rove/icons"],
+      "files": [
+        {
+          "path": "src/chat-row.tsx",
+          "type": "registry:ui",
+          "target": "@ui/rove/chat-row.tsx"
+        }
+      ]
+    },
+    {
+      "name": "chat-composer",
+      "type": "registry:ui",
+      "title": "Chat composer",
+      "description": "The pieces of a chat input bar: ChatBar lays them out, SendOrStop is the round send button that turns into stop, ContextRing shows how full the context is, PickerMenu is the list for @ and / completions, QueueRows are messages waiting their turn, JumpToLatest scrolls back down.",
+      "registryDependencies": ["@rove/theme"],
+      "files": [
+        {
+          "path": "src/chat-composer.tsx",
+          "type": "registry:ui",
+          "target": "@ui/rove/chat-composer.tsx"
+        }
+      ],
+      "dependencies": ["@tabler/icons-react"]
     }
   ]
 }
