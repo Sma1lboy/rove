@@ -3,13 +3,13 @@ import { type Computer, PAIR_HASH, isCurrent, openComputer, rememberComputer, sa
 import { t } from "./i18n/index.ts"
 import { claimPairCode } from "./pair-claim.ts"
 import { relayTransport } from "./relay-adapters.ts"
+import { CSS_ASSET, JS_ASSET, inlineAssets } from "./relay-assets.ts"
 import { type ClientCache, cachingTransport, keepOnlyBuild, pairingCache } from "./relay-cache.ts"
 import { createRelayStatus } from "./relay-status.ts"
 import type { RelayTransport } from "./relay-transport.ts"
 
 const STORAGE_KEY = "rove.relay"
 const LAST_OK_KEY = "rove.relay.lastOk"
-const ASSET_URL = /url\(((?:\/relay-client)?\/assets\/[^)]+)\)/g
 const PAPER_DARK = "#141413"
 const PAPER_LIGHT = "#faf9f5"
 
@@ -270,12 +270,6 @@ function handOff(): void {
   requestAnimationFrame(settle)
 }
 
-async function blobUrl(transport: RelayTransport, path: string, type: string): Promise<string> {
-  const res = await transport.fetch(path)
-  if (!res.ok) throw new Error(`${path}: HTTP ${res.status}`)
-  return URL.createObjectURL(new Blob([await res.arrayBuffer()], { type }))
-}
-
 async function loadClient(transport: RelayTransport, cache: ClientCache | null): Promise<void> {
   const shell = await transport.fetch("/relay-client/index.html")
   const doc = new DOMParser().parseFromString(await shell.text(), "text/html")
@@ -284,18 +278,17 @@ async function loadClient(transport: RelayTransport, cache: ClientCache | null):
   await keepOnlyBuild(cache, script)
   for (const link of doc.querySelectorAll('link[rel="stylesheet"][href]')) {
     const res = await transport.fetch(link.getAttribute("href") ?? "")
-    let css = await res.text()
-    const assets = [...new Set([...css.matchAll(ASSET_URL)].map((m) => m[1] ?? ""))]
-    const blobs = await Promise.all(assets.map(async (path) => [path, await blobUrl(transport, path, "")] as const))
-    for (const [path, blob] of blobs) css = css.replaceAll(`url(${path})`, `url(${blob})`)
     const style = document.createElement("style")
-    style.textContent = css
+    style.textContent = await inlineAssets(transport, await res.text(), CSS_ASSET, (blob) => `url(${blob})`)
     document.head.append(style)
   }
+  const res = await transport.fetch(script)
+  if (!res.ok) throw new Error(`${script}: HTTP ${res.status}`)
+  const js = await inlineAssets(transport, await res.text(), JS_ASSET, JSON.stringify)
   Reflect.set(globalThis, "__roveRelay", transport)
   const el = document.createElement("script")
   el.type = "module"
-  el.src = await blobUrl(transport, script, "text/javascript")
+  el.src = URL.createObjectURL(new Blob([js], { type: "text/javascript" }))
   handOff()
   document.head.append(el)
 }
