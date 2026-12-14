@@ -13,7 +13,6 @@ import {
 } from "./bot-avatar-art.tsx"
 import { type EyePairGaze, useEyeGaze } from "./bot-eye-gaze.ts"
 import { BotHelmet, BotMittens } from "./bot-helmet.tsx"
-import { Messenger, MessengerHands } from "./bot-messenger.tsx"
 import {
   type BotAction,
   type BotFace,
@@ -45,6 +44,7 @@ import {
   botFaceMotion,
 } from "./ui/bot.ts"
 import { Button } from "./ui/button.tsx"
+import { RoveMark } from "./ui/rove-mark.tsx"
 
 const PAT_SQUASH = { scale: ["1 1", "1.08 0.84", "0.97 1.04", "1.04 0.92", "1 1"] }
 
@@ -90,25 +90,24 @@ export function BotAvatar(props: {
   const built = generated && Boolean(look)
   const helmet = built && look?.hair === "helmet"
   const trackBuiltin = followEyes && builtin && action === "idle" && !reducedMotion()
-  const trackBuilt = followEyes && (built || messenger) && (action === "idle" || action === "working")
+  const trackBuilt = followEyes && built && (action === "idle" || action === "working")
   const builtinIndex = botBuiltinIndex(task)
   const { hostRef, gaze } = useEyeGaze(
     trackBuiltin || trackBuilt,
     builtin ? BUILTIN_EYE_SPECS[builtinIndex] : BUILT_EYE_SPEC,
   )
   if (own) return <img className={className} src={own} alt="" />
+  if (messenger) return <RoveMark solid={!followEyes} className={`${className} object-contain`} />
   if (unknown) return <span className={`${BOT_FACE_UNKNOWN} ${className}`} />
   const still = action === "working" ? "workingStill" : action
   if (builtin && !followEyes && action !== "working")
     return <img className={className} src={botAvatar(task, still)} alt="" />
   const Badge = action !== "idle" && one ? BADGE[action] : null
-  const motion = followEyes && !messenger && !(builtin && action === "working") ? botFaceMotion(action) : ""
+  const motion = followEyes && !(builtin && action === "working") ? botFaceMotion(action) : ""
   return (
     <span ref={hostRef} className={`${botFace(followEyes)} ${className}`} aria-hidden="true">
       <span className={`${BOT_FACE_BODY} ${motion}`}>
-        {messenger ? (
-          <Messenger action={action} gaze={gaze} />
-        ) : builtin ? (
+        {builtin ? (
           <>
             <picture>
               {followEyes && action === "working" && (
@@ -134,12 +133,9 @@ export function BotAvatar(props: {
           </>
         )}
       </span>
-      {messenger && <MessengerHands action={action} />}
       {helmet && <BotMittens action={action} />}
-      {(built || messenger) && action === "working" && (
-        <BuiltFaceWorking ticks={!helmet && !messenger} laptop={botLaptop(task)} />
-      )}
-      {(built || messenger) && action === "waiting" && <BuiltFaceWaiting messenger={messenger} />}
+      {built && action === "working" && <BuiltFaceWorking ticks={!helmet} laptop={botLaptop(task)} />}
+      {built && action === "waiting" && <BuiltFaceWaiting messenger={false} />}
       {built && action === "done" && <BuiltFaceDone thumb={!helmet} />}
       {Badge && (
         <span className={`${BOT_FACE_BADGE} ${botFaceBadge(action)}`}>
