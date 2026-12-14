@@ -1,4 +1,4 @@
-import { IconLink } from "@tabler/icons-react"
+import { IconAt, IconLink } from "@tabler/icons-react"
 import {
   type ClipboardEvent,
   type KeyboardEvent,
@@ -26,7 +26,9 @@ const LABEL_MAX = 22
 const LINKS_KEY = "rove.web.newSession.links"
 
 interface Link {
+  /** A pasted URL, or `@handle` for a mention badge. */
   readonly url: string
+  readonly mention?: true
   readonly icon?: string
   readonly loading?: boolean
 }
@@ -185,7 +187,7 @@ export function useLinkBadges(o: {
         {t.slice(4, 6)}
         <span className="relative">
           {t[6]}
-          {link && <Favicon src={link.icon} />}
+          {link?.mention ? <IconAt aria-hidden="true" className={L.GLYPH} /> : link && <Favicon src={link.icon} />}
         </span>
         {t.slice(7, -3)}
       </span>,
@@ -222,6 +224,11 @@ export function useLinkBadges(o: {
       return edit.caret
     },
     expand: (text: string) => expandLinks(text, shared.get()),
+    mention: (name: string, handle: string) => {
+      const label = free(cut(name), `@${handle}`)
+      setLinks(label, { url: `@${handle}`, mention: true })
+      return `${token(label)} `
+    },
   }
 }
 

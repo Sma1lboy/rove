@@ -5,7 +5,14 @@ import type { HeadlessHost } from "./live.ts"
 
 const ignore = () => {}
 
-export async function runGroupReply([engine = "", model]: string[]): Promise<void> {
+// Claude runs the judgment bare (see ClaudeHeadlessArgs.judge); Codex can only lower its effort; ACP engines get the plain call.
+const JUDGE: Record<string, readonly string[]> = {
+  claude: ["--judge", "--effort", "low"],
+  codex: ["-c", 'model_reasoning_effort="low"'],
+}
+
+/** `judge` asks the same engine and model for a one-line decision, as cheaply as that engine allows. */
+export async function runGroupReply([engine = "", model, mode]: string[]): Promise<void> {
   setRoveEnv("HEADLESS", "1")
   const headless = engineEntry(engine).headless
   if (!headless) throw new Error("No headless engine")
@@ -32,7 +39,8 @@ export async function runGroupReply([engine = "", model]: string[]): Promise<voi
     session: ignore,
   }
   const run = await headless.load()
-  const session = await run(model ? ["--model", model] : [], host)
+  const effort = mode === "judge" ? (JUDGE[engine] ?? []) : []
+  const session = await run([...(model ? ["--model", model] : []), ...effort], host)
   process.once("SIGTERM", () => {
     session.close()
     process.exit(1)

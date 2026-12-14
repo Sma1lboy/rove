@@ -92,7 +92,7 @@ const SCENES: readonly Scene[] = [
   { name: "bot-group-rail", steps: ["Release planning"] },
   { name: "bot-group-rail-new", steps: ["Collapse Bots", "New group", "Alfred", "Yuzu", "Start chat"] },
   { name: "bot-group-details", steps: ["Release planning", "Group actions", "Members and details"] },
-  { name: "bot-group-discuss", steps: ["Release planning"] },
+  { name: "bot-group-say", steps: ["Release planning"] },
   { name: "bot-group-new-bot-return", steps: ["Bots", "New group", "Make a new bot", "Cancel"] },
   { name: "bot-group-dissolve", steps: ["Release planning", "Group actions", "Dissolve group", "Dissolve"] },
   { name: "bot-unread", steps: ["Alfred"] },
@@ -229,21 +229,23 @@ async function run({ size, scheme, scene }: (typeof jobs)[number]): Promise<void
       for (const step of steps) await click(page, step)
       if (scene.name === "bot-group-invite") {
         const dialog = page.getByRole("dialog", { name: "New group" })
-        await dialog.getByText("Default reply").waitFor({ timeout: STEP_MS })
+        await dialog.getByText("Choose 2–6 bots.").waitFor({ timeout: STEP_MS })
       }
       if (scene.name === "bot-group-rail") {
-        await page.locator("[data-group-title]").getByText("2 bots · Alfred replies first").waitFor({ timeout: STEP_MS })
+        await page.locator("[data-group-title]").getByText("2 bots", { exact: true }).waitFor({ timeout: STEP_MS })
         const backs = await page.getByRole("button", { name: /^(Back to the list|Groups|Sessions)$/ }).filter({ visible: true }).count()
         if (backs !== (size < 600 ? 1 : 0)) throw new Error(`group shows ${backs} back buttons`)
       }
       if (scene.name === "bot-group-details") {
         const details = page.locator("[data-group-details]")
         await details.getByText("Owner", { exact: true }).waitFor({ timeout: STEP_MS })
-        await details.getByText("Default reply", { exact: true }).waitFor({ timeout: STEP_MS })
       }
-      if (scene.name === "bot-group-discuss") {
-        await page.locator('[data-tp-part="group-discuss"]').click({ timeout: STEP_MS })
-        await page.locator("[data-group-plan]").getByText("4 replies · Alfred · Yuzu").waitFor({ timeout: STEP_MS })
+      if (scene.name === "bot-group-say") {
+        const box = page.getByPlaceholder("Message the group or @mention a bot")
+        await box.fill("Any blockers?", { timeout: STEP_MS })
+        await box.press("Enter", { timeout: STEP_MS })
+        await page.locator("[data-group-passed]").getByText("Nothing to add from Yuzu").waitFor({ timeout: STEP_MS })
+        if (await page.locator('[data-tp-part="group-discuss"], [data-group-plan]').count()) throw new Error("rounds UI is back")
       }
       if (scene.name === "bot-group-new-bot-return") {
         await page.getByRole("dialog", { name: "New group" }).getByRole("textbox").waitFor({ timeout: STEP_MS })
@@ -259,7 +261,10 @@ async function run({ size, scheme, scene }: (typeof jobs)[number]): Promise<void
       }
       if (scene.name === "bot-group-mention") {
         const menu = page.locator('[data-tp-part="composer-picker"]')
-        await menu.getByRole("button", { name: "Yuzu" }).waitFor({ timeout: STEP_MS })
+        await menu.getByRole("button", { name: /Yuzu.*@Yuzu/ }).click({ timeout: STEP_MS })
+        if (await menu.count()) throw new Error("picking a member kept the menu open")
+        const sent = await page.getByPlaceholder("Message the group or @mention a bot").inputValue()
+        if (sent.includes("@Yuzu")) throw new Error("the pick stayed raw text instead of a badge")
       }
       if (scene.name === "bot-new-routine") {
         const composer = page.getByRole("dialog", { name: "New routine" })

@@ -41,11 +41,10 @@ function GroupDetails(props: {
           <span className="min-w-0 flex-auto truncate">{t("bots.you")}</span>
           <span className={ROLE}>{t("bots.owner")}</span>
         </li>
-        {group.members.map((member, i) => (
+        {group.members.map((member) => (
           <li key={member.taskId} className={MEMBER}>
             <BotAvatar task={props.task(member.taskId) ?? { repo: member.id }} className={BOT_AVATAR_ROW} />
             <span className="min-w-0 flex-auto truncate">{memberLabel(member)}</span>
-            {i === 0 && <span className={ROLE}>{t("bots.firstReply")}</span>}
           </li>
         ))}
       </ul>
@@ -140,9 +139,7 @@ export function GroupHead(props: {
       <GroupFace group={group} task={task} />
       <span className={BOT_ROW_TEXT}>
         <h1 className="m-0 truncate text-title font-semibold text-foreground">{group.name}</h1>
-        <span className={BOT_ROW_SUB}>
-          {t("bots.groupSub", { count: group.members.length, name: group.members[0]?.name ?? "" })}
-        </span>
+        <span className={BOT_ROW_SUB}>{t("bots.groupSub", { count: group.members.length })}</span>
       </span>
     </Button>
   )

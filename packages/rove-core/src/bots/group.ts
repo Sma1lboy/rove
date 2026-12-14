@@ -14,10 +14,16 @@ export interface BotGroup {
   readonly dissolved?: number
 }
 
+export const GROUP_WHY = ["asked", "expertise", "adds", "answer", "covered", "not-mine", "nothing-new"] as const
+export type GroupWhy = (typeof GROUP_WHY)[number]
+
 export interface GroupReply {
   readonly member: GroupMember
-  readonly state: "pending" | "done" | "unavailable" | "failed" | "interrupted" | "stopped"
+  readonly state: "pending" | "done" | "silent" | "unavailable" | "failed" | "interrupted" | "stopped"
+  readonly stage?: "judge" | "reply"
+  readonly why?: GroupWhy
   readonly text?: string
+  /** Legacy: turns saved before members judged for themselves ran fixed discussion rounds. */
   readonly round?: number
 }
 
@@ -31,12 +37,16 @@ export interface GroupFile {
 export interface GroupPost {
   readonly text: string
   readonly files?: readonly GroupFile[]
-  readonly rounds?: number
 }
 
 export interface GroupTurn extends GroupPost {
   readonly seq: number
   readonly replies: readonly GroupReply[]
+  readonly open?: true
+  readonly calls?: number
+  readonly ended?: "quiet" | "fuse" | "stopped" | "interrupted"
+  /** Legacy, read only: see GroupReply.round. */
+  readonly rounds?: number
 }
 
 export interface GroupQueued extends GroupPost {
@@ -53,12 +63,15 @@ export interface GroupThread {
 
 export const GROUP_LIMIT = 6
 export const GROUP_MESSAGE_LIMIT = 12000
-export const GROUP_ROUNDS = 2
+export const GROUP_CALLS = 24
+export const GROUP_TURN_MS = 10 * 60_000
+export const GROUP_JUDGE_MS = 45_000
 export const GROUP_QUEUE = 5
 export const GROUP_FILES = 5
 export const GROUP_FILE_TEXT = 32000
 export const GROUP_TEXT_FILE_BYTES = 256 * 1024
-export const groupBusy = (turn: GroupTurn | null) => !!turn?.replies.some((row) => row.state === "pending")
+export const groupBusy = (turn: GroupTurn | null) =>
+  !!turn && (turn.open === true || turn.replies.some((row) => row.state === "pending"))
 
 export function groupMembers(bots: readonly Omit<GroupMember, "handle">[]): GroupMember[] {
   const used = new Set(["everyone"])
@@ -75,25 +88,25 @@ export function memberLabel(member: GroupMember): string {
   return member.name === member.handle ? member.name : `${member.name} (@${member.handle})`
 }
 
-export function groupTargets(members: readonly GroupMember[], text: string, rounds = 1): GroupMember[] {
-  const named = groupRecipients(members, text)
-  return rounds > 1 && named.length === 1 && !/(?:^|[\s,，、。：:；;!！?？(（])@[\p{L}\p{M}\p{N}_-]/u.test(text)
-    ? [...members]
-    : named
-}
-
-export function groupRecipients(members: readonly GroupMember[], text: string): GroupMember[] {
-  const targets = new Set<GroupMember>()
+/** Members the owner named; a hint for each bot's own judgment, never a route. */
+export function groupMentions(members: readonly GroupMember[], text: string): GroupMember[] {
+  const named = new Set<GroupMember>()
   for (const match of text.matchAll(/(?:^|[\s,，、。：:；;!！?？(（])@([\p{L}\p{M}\p{N}_-]+)/gu)) {
     if (text[match.index + match[0].length] === "/") continue
     const handle = match[1]?.toLowerCase()
-    if (handle === "everyone") {
-      for (const member of members) targets.add(member)
-      continue
-    }
-    const selected = members.find((member) => member.handle.toLowerCase() === handle)
-    if (!selected) return []
-    targets.add(selected)
+    const member = members.find((m) => m.handle.toLowerCase() === handle)
+    if (member) named.add(member)
   }
-  return targets.size ? [...targets] : members.slice(0, 1)
+  return [...named]
+}
+
+export const mentionsEveryone = (text: string) =>
+  /(?:^|[\s,，、。：:；;!！?？(（])@everyone(?![\p{L}\p{M}\p{N}_/-])/iu.test(text)
+
+/** Who judges first: named members, then the rest rotated by message number so nobody always leads. */
+export function groupOrder(members: readonly GroupMember[], text: string, seq: number): GroupMember[] {
+  const named = groupMentions(members, text)
+  const rest = members.filter((m) => !named.includes(m))
+  const at = rest.length ? seq % rest.length : 0
+  return [...named, ...rest.slice(at), ...rest.slice(0, at)]
 }

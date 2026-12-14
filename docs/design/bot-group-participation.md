@@ -39,15 +39,18 @@ invites everyone without forcing anyone.
 
 **Judge, then reply, one member at a time.**
 
-1. *Judge.* A short call with the member's own engine and model: its `SOUL.md`
-   (cut to 4 KB), the roster, whether it was mentioned, the last two turns and
-   everything said so far in this turn (cut to 4 KB), and the message (cut to
-   4 KB). Low effort where the engine has a knob (Claude `--effort low`, Codex
-   `model_reasoning_effort="low"`), tools denied as in every group call, 45 s
-   timeout. It must answer one line of JSON: `{"speak":true|false,"why":"<category>"}`
-   with `why` one of `asked`, `expertise`, `adds`, `answer`, `covered`,
-   `not-mine`, `nothing-new`. Anything else counts as a failed judgment, never
-   as "speak".
+1. *Judge.* A short call with the member's own engine, model and endpoint: its
+   `SOUL.md` (cut to 4 KB), the roster, whether it was mentioned, the last two
+   turns, what it already said this turn, and the replies so far, newest kept
+   when they must be cut (4 KB). A member asked again is told the owner's
+   message and mentions were already handled, so it only weighs the new
+   replies. The engine adapter runs this bare where it can: Claude gets a
+   one-line system prompt, no tools, no settings sources or MCP servers, one
+   turn, no saved session, low effort. Codex only lowers its reasoning effort.
+   ACP engines get the plain call. 45 s timeout. It must answer one line of
+   JSON: `{"speak":true|false,"why":"<category>"}` with `why` one of `asked`,
+   `expertise`, `adds`, `answer`, `covered`, `not-mine`, `nothing-new`.
+   Anything else counts as a failed judgment, never as "speak".
 2. *Reply.* Only a bot that chose to speak gets the full reply call.
 
 **The conversation runs until nobody has anything new.** After the owner's
@@ -62,7 +65,9 @@ new reply, the turn ends on its own. Only the owner starts a turn; bot text
 never starts a new one.
 
 **A resource fuse, not a round count.** A turn stops after 24 engine calls or
-10 minutes, whichever comes first, and says so. It caps runaway back-and-forth;
+10 minutes, whichever comes first, and says so. The call count is checked
+before a judgment and again before the reply it leads to; the time limit kills
+the call in flight. It caps runaway back-and-forth;
 it does not decide who speaks or how often.
 
 **Stop works at any moment**, while judging, replying, or with a draft in the
