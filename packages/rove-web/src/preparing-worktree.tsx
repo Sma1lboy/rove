@@ -1,33 +1,33 @@
-import { useEffect, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { t } from "./i18n/index.ts"
+import { placeholderWait } from "./opening-session.ts"
 import { whenPainted } from "./term-painted.ts"
 import { ROW_TITLE_RUNNING } from "./ui/row.ts"
 import { PLACEHOLDER } from "./ui/shell.ts"
 import { BusyDots } from "./ui/status-dots.tsx"
 
-const SHOW_MS = 350
 const OPENING_MAX_MS = 10_000
-const OPENING_TABLESS_MS = 700
-const OPENING_UNDRAWN_MS = 1500
 const HANDOFF_MS = 1000
 
 let placeholderGoneAt = 0
 
-export function useSlowSetup(id: string | null, after: number = SHOW_MS): string | null {
+export function useSlowSetup(id: string | null): string | null {
   const [shown, show] = useState<string | null>(null)
   useEffect(() => {
     if (!id) return
-    const timer = setTimeout(() => show(id), after)
+    const timer = setTimeout(() => show(id), 350)
     return () => {
       clearTimeout(timer)
       show(null)
     }
-  }, [id, after])
+  }, [id])
   return shown === id ? id : null
 }
 
 export function useOpening(id: string | null, hasTab: boolean): { readonly pending: boolean; readonly shown: boolean } {
   const [over, end] = useState<string | null>(null)
+  const [slow, show] = useState<string | null>(null)
+  const since = useRef<{ readonly id: string; readonly at: number } | null>(null)
   // biome-ignore lint/correctness/useExhaustiveDependencies: the first tab arriving restarts the wait
   useEffect(() => {
     if (!id) return
@@ -38,9 +38,14 @@ export function useOpening(id: string | null, hasTab: boolean): { readonly pendi
       off()
     }
   }, [id, hasTab])
-  const slow = useSlowSetup(id, hasTab ? OPENING_UNDRAWN_MS : OPENING_TABLESS_MS)
+  useEffect(() => {
+    if (!id) return
+    if (since.current?.id !== id) since.current = { id, at: Date.now() }
+    const timer = setTimeout(() => show(id), placeholderWait(hasTab, Date.now() - since.current.at))
+    return () => clearTimeout(timer)
+  }, [id, hasTab])
   const pending = id !== null && over !== id
-  return { pending, shown: pending && (slow !== null || Date.now() - placeholderGoneAt < HANDOFF_MS) }
+  return { pending, shown: pending && (slow === id || Date.now() - placeholderGoneAt < HANDOFF_MS) }
 }
 
 export function PreparingWorktree({ title, opening }: { title?: string; opening?: boolean }) {

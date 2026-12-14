@@ -1,32 +1,38 @@
 import { expect, test } from "bun:test"
-import { awaitsTerminal, sessionStarting } from "../src/opening-session.ts"
+import { awaitsTerminal, placeholderWait, sessionStarting } from "../src/opening-session.ts"
 import { notePainted, whenPainted } from "../src/term-painted.ts"
 
 const NOW = Date.parse("2026-12-13T10:00:00Z")
-const ago = (ms: number): string => new Date(NOW - ms).toISOString()
 
 test("a session this page started a moment ago, whose terminal has not drawn yet, is still opening", () => {
-  sessionStarting("fresh")
-  expect(awaitsTerminal({ id: "fresh", createdAt: ago(3_000) }, NOW)).toBe(true)
+  sessionStarting("fresh", NOW - 3_000)
+  expect(awaitsTerminal("fresh", NOW)).toBe(true)
 })
 
-test("a new task this page did not start is not opening: with no tabs it offers to start one", () => {
-  expect(awaitsTerminal({ id: "worktree-only", createdAt: ago(3_000) }, NOW)).toBe(false)
+test("a task this page did not start is not opening: with no tabs it offers to start one", () => {
+  expect(awaitsTerminal("worktree-only", NOW)).toBe(false)
 })
 
 test("once its terminal has drawn the session is open, and it stays open", () => {
-  const task = { id: "drawn", createdAt: ago(3_000) }
-  sessionStarting(task.id)
-  expect(awaitsTerminal(task, NOW)).toBe(true)
-  notePainted(task.id)
-  expect(awaitsTerminal(task, NOW)).toBe(false)
+  sessionStarting("drawn", NOW - 3_000)
+  expect(awaitsTerminal("drawn", NOW)).toBe(true)
+  notePainted("drawn")
+  expect(awaitsTerminal("drawn", NOW)).toBe(false)
 })
 
-test("a session started more than a minute ago is not opening any more", () => {
-  sessionStarting("old")
-  sessionStarting("undated")
-  expect(awaitsTerminal({ id: "old", createdAt: ago(10 * 60_000) }, NOW)).toBe(false)
-  expect(awaitsTerminal({ id: "undated" }, NOW)).toBe(false)
+test("the minute is counted from when this page started the session, whatever the host's clock says", () => {
+  sessionStarting("slow", NOW - 59_000)
+  sessionStarting("old", NOW - 61_000)
+  expect(awaitsTerminal("slow", NOW)).toBe(true)
+  expect(awaitsTerminal("old", NOW)).toBe(false)
+})
+
+test("the placeholder waits 700 ms without a tab and 1500 ms with one, counted from the same start", () => {
+  expect(placeholderWait(false, 0)).toBe(700)
+  expect(placeholderWait(false, 900)).toBe(0)
+  expect(placeholderWait(true, 0)).toBe(1500)
+  expect(placeholderWait(true, 600)).toBe(900)
+  expect(placeholderWait(true, 2_000)).toBe(0)
 })
 
 test("everything waiting on a session's first draw hears about it, and a late listener hears at once", () => {
