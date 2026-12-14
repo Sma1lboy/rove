@@ -21,7 +21,9 @@
     "web:shots": "ROVE_VISUAL=1 bun e2e/web-shots.ts",
     "web:align": "bun e2e/web-align.ts",
     "web:gpu-flicker": "ROVE_VISUAL=1 bun e2e/gpu-flicker.ts",
-    "perf:measure": "ROVE_VISUAL=1 bun e2e/perf-measure.ts"
+    "perf:measure": "ROVE_VISUAL=1 bun e2e/perf-measure.ts",
+    "term:caps": "bun e2e/term-caps.ts",
+    "term:bench": "bun e2e/term-caps.ts --bench"
   },
   "dependencies": {
     "@fontsource/jetbrains-mono": "^5.2.8",

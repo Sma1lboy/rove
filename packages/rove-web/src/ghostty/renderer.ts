@@ -87,6 +87,24 @@ function drawDecoration(
   if (cell.style.overline) ctx.fillRect(x, y, w, line)
 }
 
+// Characters that programming fonts fuse into one glyph (=>, !=, ->, <=, ===, |>, ::, ...).
+const LIGATURE_CHARS = new Set("!#$%&*+-./:;<=>?@\\^_|~")
+
+function ligatable(cell: RenderCell | undefined): cell is RenderCell {
+  return !!cell && cell.width === "narrow" && cell.text.length === 1 && LIGATURE_CHARS.has(cell.text)
+}
+
+function sameInk(a: RenderCell, b: RenderCell, fa: string, fb: string): boolean {
+  return (
+    fa === fb &&
+    a.style.bold === b.style.bold &&
+    a.style.italic === b.style.italic &&
+    a.style.faint === b.style.faint &&
+    !b.style.invisible &&
+    !b.style.blink
+  )
+}
+
 function hasBlinking(frame: ViewportSnapshot): boolean {
   return frame.cursor.blinking || frame.viewportRows.some((r) => r.cells.some((c) => c.style.blink))
 }
@@ -101,6 +119,7 @@ export class GhosttyRenderer {
   private surfacesSized = false
   private blinkVisible = true
   private focused = false
+  private ligatures = true
   private disposed = false
   private recovering: Promise<void> | null = null
   private failedAgain = false
@@ -184,6 +203,12 @@ export class GhosttyRenderer {
     this.focused = focused
     this.blinkVisible = true
     if (this.lastFrame) this.repaintAll()
+  }
+
+  setLigatures(on: boolean): void {
+    if (this.ligatures === on) return
+    this.ligatures = on
+    this.repaintAll()
   }
 
   repaintAll(): void {
@@ -327,6 +352,8 @@ export class GhosttyRenderer {
       const rowY = row.y * m.cellHeight + offsetY
       if (clearRow) ctx.clearRect(0, rowY, m.width, m.cellHeight)
       const baseline = rowY + yOffset + m.charHeight
+      const isSelected = (c: RenderCell) =>
+        Boolean(row.selection && c.x >= row.selection.start && c.x < row.selection.end)
 
       for (let i = 0; i < row.cells.length; i++) {
         const cell = row.cells[i]
@@ -343,7 +370,7 @@ export class GhosttyRenderer {
         const decorated = cell.style.underline > 0 || cell.style.strikethrough || cell.style.overline
         if (cell.text === " " && !decorated) continue
 
-        const selected = Boolean(row.selection && cell.x >= row.selection.start && cell.x < row.selection.end)
+        const selected = isSelected(cell)
         const fg = effectiveForeground(
           cell,
           row.y,
@@ -383,9 +410,37 @@ export class GhosttyRenderer {
           ctx.font = font
           lastFont = font
         }
-        ctx.fillText(cell.text, cellX + letterPad, baseline)
+        let text = cell.text
+        let end = i
+        if (this.ligatures && ligatable(cell)) {
+          const fgAt = (c: RenderCell) =>
+            colorCss(
+              effectiveForeground(
+                c,
+                row.y,
+                frame,
+                isSelected(c),
+                this.focused && (!frame.cursor.blinking || this.blinkVisible),
+              ),
+            )
+          for (
+            let next = row.cells[end + 1];
+            ligatable(next) && next.x === cell.x + (end + 1 - i);
+            next = row.cells[end + 1]
+          ) {
+            if (!sameInk(cell, next, fill, fgAt(next))) break
+            text += next.text
+            end++
+          }
+        }
+        ctx.fillText(text, cellX + letterPad, baseline)
 
         if (decorated) drawDecoration(ctx, cell, cellX, rowY, cellW, m)
+        while (i < end) {
+          const next = row.cells[++i] as RenderCell
+          if (next.style.underline > 0 || next.style.strikethrough || next.style.overline)
+            drawDecoration(ctx, next, next.x * m.cellWidth, rowY, m.cellWidth, m)
+        }
       }
     }
 

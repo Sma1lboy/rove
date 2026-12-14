@@ -28,10 +28,14 @@ const SETUPS: Record<string, string> = {
 }
 
 describe.each(Object.entries(SETUPS))("terminal mode tracking after %s", (_name, setup) => {
-  it("answers DA1 and DECRQM exactly as xterm.js", async () => {
+  it("answers DA1 with what rove-web supports", () => {
+    const track = freshModeTrack()
+    scanTerminalModes(track, setup)
+    expect(scanTerminalModes(track, "\x1b[c\x1b[0c").join("")).toBe("\x1b[?62;22;52c".repeat(2))
+  })
+
+  it("answers DECRQM exactly as xterm.js", async () => {
     const queries = [
-      "\x1b[c",
-      "\x1b[0c",
       ...PRIVATE_MODES.map((mode) => `\x1b[?${mode}$p`),
       ...ANSI_MODES.map((mode) => `\x1b[${mode}$p`),
     ].join("")

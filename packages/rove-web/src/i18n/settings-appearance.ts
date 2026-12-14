@@ -22,7 +22,7 @@ export const appearanceEn = {
   termLetterSpacingNote: "Extra pixels between characters in terminals.",
   fontLigatures: "Font ligatures",
   fontLigaturesNote:
-    "Draws pairs like -> and != as one glyph in diffs and code, in a font that has them. Terminals draw each character on its own.",
+    "Draws pairs like -> and != as one glyph in terminals, diffs and code, in a font that has them.",
   termCursorStyle: "Terminal cursor",
   termCursorStyleNote: "A program in the terminal can set its own.",
   termCursor_block: "Block",
@@ -96,7 +96,7 @@ export const appearanceZh: typeof appearanceEn = {
   termLetterSpacing: "终端字间距",
   termLetterSpacingNote: "终端里每个字符之间多留的像素。",
   fontLigatures: "连字",
-  fontLigaturesNote: "在 diff 和代码里把 ->、!= 这类组合画成一个字形，字体要带连字才有效。终端里每个字符单独画。",
+  fontLigaturesNote: "在终端、diff 和代码里把 ->、!= 这类组合画成一个字形，字体要带连字才有效。",
   termCursorStyle: "终端光标",
   termCursorStyleNote: "终端里的程序可以自己改。",
   termCursor_block: "方块",

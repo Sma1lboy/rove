@@ -23,6 +23,7 @@ export interface GhosttyTerminalOptions {
   readonly fontWeight?: string | number
   readonly fontWeightBold?: string | number
   readonly letterSpacingPx?: number
+  readonly ligatures?: boolean
   readonly scrollbackLines?: number
   readonly defaultCursorStyle?: CursorStyle
   readonly defaultCursorBlink?: boolean
@@ -100,6 +101,7 @@ export interface WorkerInitOptions {
   readonly theme: TerminalTheme
   readonly defaultCursorStyle: CursorStyle
   readonly defaultCursorBlink: boolean
+  readonly ligatures: boolean
   readonly wasm: WebAssembly.Module
   readonly callbacksWasm: WebAssembly.Module
 }
@@ -130,6 +132,7 @@ export type MainToWorker =
   | { readonly type: "scrollback"; readonly lines: number }
   | { readonly type: "defaultCursor"; readonly style: CursorStyle; readonly blink: boolean }
   | { readonly type: "repaint" }
+  | { readonly type: "ligatures"; readonly on: boolean }
   | { readonly type: "dispose" }
 
 export type WorkerToMain =

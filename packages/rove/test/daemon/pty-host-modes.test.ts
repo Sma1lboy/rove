@@ -130,7 +130,7 @@ describe("PtyHost terminal modes", () => {
     const h = harness(4096)
     h.host.open(KEY, SPEC, {}, () => {})
     h.children[0]?.emit("\x1b[?2026$p\x1b[?2004$p\x1b[c")
-    expect(h.children[0]?.stdin.join("")).toBe("\x1b[?2026;2$y\x1b[?2004;2$y\x1b[?1;2c")
+    expect(h.children[0]?.stdin.join("")).toBe("\x1b[?2026;2$y\x1b[?2004;2$y\x1b[?62;22;52c")
   })
 
   it("leaves the probe to an attached emulator, and takes it back once it detaches", () => {
@@ -142,6 +142,6 @@ describe("PtyHost terminal modes", () => {
 
     h.host.detach(KEY, tui)
     h.children[0]?.emit("\x1b[c")
-    expect(h.children[0]?.stdin.join("")).toBe("\x1b[?1;2c")
+    expect(h.children[0]?.stdin.join("")).toBe("\x1b[?62;22;52c")
   })
 })
