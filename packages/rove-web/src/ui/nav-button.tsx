@@ -1,3 +1,4 @@
+import { CountBadge } from "@sma1lboy/rove-ui/count-badge.tsx"
 import { DialogClose as BaseDialogClose } from "@sma1lboy/rove-ui/dialog.tsx"
 import { IconChevronLeft, IconInbox, IconPlus, IconX } from "@tabler/icons-react"
 import type { ReactNode } from "react"
@@ -76,17 +77,6 @@ export function NavButton(props: { kind: keyof typeof ICONS; label: string; onCl
   )
 }
 
-export function CountBadge({ count }: { count: number }) {
-  return (
-    <span
-      key={count}
-      className="absolute -top-1 -right-1.5 z-1 grid h-4.5 min-w-4.5 place-items-center rounded-full bg-primary px-1.5 font-sans text-[12px] leading-none font-semibold text-primary-foreground normal-nums motion-safe:animate-pop"
-    >
-      {count > 99 ? "99+" : count}
-    </span>
-  )
-}
-
 function TrayGlyph() {
   return <IconInbox className="size-5.5" aria-hidden="true" />
 }
@@ -101,3 +91,5 @@ export function DialogClose({ onClick }: { onClick: () => void }) {
   if (narrow) return <NavButton kind="close" label={label} onClick={onClick} />
   return <BaseDialogClose label={label} onClick={onClick} />
 }
+
+export { CountBadge }

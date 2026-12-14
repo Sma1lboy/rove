@@ -27,10 +27,7 @@ export const RAIL_NAV = "flex max-h-[max(5rem,calc(100dvh-320px))] flex-col over
 export const RAIL_FOOT = "flex flex-col border-t-hairline border-t-border px-1.5 py-1.5"
 export const RAIL_FOOT_ROW = "relative flex flex-col"
 export const RAIL_BAR_ICON = "size-5.5"
-export const railNavRowClass = (active: boolean): string =>
-  `flex min-h-(--rail-row) items-center rounded-sm px-2 py-0.5 text-left touch:min-h-10 narrow:min-h-13 narrow:text-(length:--fs-title) ${active ? "bg-selected text-foreground" : "text-muted-foreground hover:bg-accent"}`
-export const RAIL_NAV_PLUS = "ml-auto -mr-[4.5px] grid size-5 flex-none place-items-center text-primary"
-export const RAIL_NAV_ICON = "mr-2 size-4 flex-none"
+export { NAV_ROW_ICON as RAIL_NAV_ICON, navRowClass as railNavRowClass } from "@sma1lboy/rove-ui/nav-row.tsx"
 export const RAIL_NAV_CUE = "ml-2 min-w-0 truncate text-meta text-subtle-foreground"
 export const RAIL_NAV_BADGE =
   "ml-1.5 rounded-xs bg-primary-soft px-1 py-px font-mono text-meta leading-none text-primary uppercase"
