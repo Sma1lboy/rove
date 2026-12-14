@@ -1,3 +1,4 @@
+import { bindLayer, createTypeahead, isTypeaheadKey, keepFocus } from "@ui-sdk/core"
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
 import { Chevron } from "./chevron"
 import { Mark } from "./glyph"
@@ -23,7 +24,6 @@ export const MENU_CHECK = `${MENU_META} text-primary`
 export const MENU_SEP = "-mx-1 my-1 h-px flex-none border-none bg-border"
 
 const SUB_OPEN_MS = 120
-const TYPE_AHEAD_MS = 500
 
 function flip(at: number, size: number, room: number, other = at - size): number {
   return at + size + 8 <= room ? at : Math.max(8, Math.min(other, room - size - 8))
@@ -95,7 +95,9 @@ function Level({
   const rows = useRef<(HTMLButtonElement | null)[]>([])
   const byKey = useRef(false)
   const tookFocus = useRef(false)
-  const typed = useRef({ text: "", at: 0 })
+  const [typeahead] = useState(() => createTypeahead())
+  const onCloseRef = useRef(onClose)
+  onCloseRef.current = onClose
   const timer = useRef<number | undefined>(undefined)
   const [pos, setPos] = useState({ x: 0, y: 0 })
 
@@ -121,14 +123,24 @@ function Level({
     target?.setAttribute("data-menu-open", "")
     byKey.current = Boolean(state.fromKeyboard)
     tookFocus.current = false
-    typed.current.text = ""
+    typeahead.reset()
     const opener = document.activeElement
+    // The outermost level joins the layer stack; a press in any of its submenus or on its opener is inside it.
+    const unbind = beside
+      ? undefined
+      : bindLayer(ref.current, {
+          contains: (node) =>
+            Boolean(
+              (node instanceof Element ? node : node.parentElement)?.closest("[role=menu]") || target?.contains(node),
+            ),
+          onDismiss: () => onCloseRef.current(),
+        })
     return () => {
+      unbind?.()
       target?.removeAttribute("data-menu-open")
-      const lost = document.activeElement === document.body || document.activeElement?.closest("[role=menu]")
-      if (tookFocus.current && lost && opener instanceof HTMLElement) opener.focus()
+      if (tookFocus.current && opener instanceof HTMLElement) keepFocus(() => opener)
     }
-  }, [state, beside])
+  }, [state, beside, typeahead])
 
   useEffect(() => {
     if (!state || !byKey.current || inSub || !active) return
@@ -155,21 +167,27 @@ function Level({
       const last = items.length - 1
       const here = items[index]
       const openHere = () => {
+        typeahead.reset()
         setSub(index)
         setSubByKey(true)
         setInSub(true)
       }
       const cycle = (step: 1 | -1) => setIndex((i) => (step === 1 ? (i >= last ? 0 : i + 1) : i <= 0 ? last : i - 1))
       const typeAhead = () => {
-        if (e.key.length !== 1 || e.key === " " || e.ctrlKey || e.metaKey || e.altKey) return false
-        const fresh = e.timeStamp - typed.current.at > TYPE_AHEAD_MS
-        const grown = fresh ? null : menuKeyHit(items, typed.current.text + e.key, index)
-        const text = grown ? typed.current.text + e.key : e.key
-        const hit = grown ?? menuKeyHit(items, text, index)
-        if (!hit) return false
-        typed.current = { text, at: e.timeStamp }
-        if ("run" in hit) pick(hit.run)
-        else setIndex(hit.index)
+        if (!isTypeaheadKey(e) || (e.key === " " && !typeahead.active())) return false
+        const shortcut = typeahead.active() ? null : menuKeyHit(items, e.key, index)
+        if (shortcut && "run" in shortcut) {
+          pick(shortcut.run)
+          return true
+        }
+        const labels = items.map((item) => item.label)
+        let hit = typeahead(e.key, labels, index)
+        if (hit === -1) {
+          typeahead.reset()
+          hit = typeahead(e.key, labels, index)
+        }
+        if (hit === -1) return false
+        setIndex(hit)
         return true
       }
       if (k === "Escape" || (beside && (k === "ArrowLeft" || k === "h"))) onClose()
@@ -187,24 +205,17 @@ function Level({
     }
     window.addEventListener("keydown", onKey, true)
     if (beside) return () => window.removeEventListener("keydown", onKey, true)
-    const onOpener = (e: Event) => e.target instanceof Node && Boolean(state.target?.contains(e.target))
-    const onDown = (e: MouseEvent) => {
-      const inside = e.target instanceof Element && e.target.closest("[role=menu]")
-      if (!inside && !onOpener(e)) onClose()
-    }
     const onOpenerClick = (e: MouseEvent) => {
-      if (!onOpener(e)) return
+      if (!(e.target instanceof Node && state.target?.contains(e.target))) return
       e.stopPropagation()
       onClose()
     }
-    window.addEventListener("pointerdown", onDown, true)
     window.addEventListener("click", onOpenerClick, true)
     return () => {
       window.removeEventListener("keydown", onKey, true)
-      window.removeEventListener("pointerdown", onDown, true)
       window.removeEventListener("click", onOpenerClick, true)
     }
-  }, [state, index, inSub, active, beside, onClose, onDone])
+  }, [state, index, inSub, active, beside, onClose, onDone, typeahead])
 
   const children = state && sub !== null ? state.items[sub]?.children : undefined
   const subState = useMemo<MenuState | null>(

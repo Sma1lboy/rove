@@ -1,0 +1,201 @@
+import { resolve } from "node:path"
+import { type Locator, type Page, chromium, expect } from "@playwright/test"
+
+// Menus, popovers, dialogs, sheets and tooltips in a real browser: Escape and outside presses close
+// the topmost one, a press inside one opened over another keeps both, and focus goes back.
+// `bun e2e/web-overlays.ts`, or set ROVE_OVERLAYS_URL to a rove-web dev server that is already up.
+
+const WEB = resolve(import.meta.dirname, "../../rove-web")
+const server = process.env.ROVE_OVERLAYS_URL
+  ? null
+  : Bun.spawn(["bunx", "vite", "dev", "--port", "5531"], {
+      cwd: WEB,
+      env: { ...process.env, ROVE_BRIDGE_URL: "ws://127.0.0.1:9" },
+      stdout: "pipe",
+      stderr: "ignore",
+    })
+let origin = process.env.ROVE_OVERLAYS_URL ?? ""
+if (server) {
+  const decoder = new TextDecoder()
+  let seen = ""
+  for await (const chunk of server.stdout as unknown as AsyncIterable<Uint8Array>) {
+    seen += decoder.decode(chunk).replace(/\x1b\[[0-9;]*m/g, "")
+    origin = /Local:\s+(http:\/\/\S+?)\/?\s/.exec(seen)?.[1] ?? ""
+    if (origin) break
+  }
+  if (!origin) throw new Error(`vite did not start:\n${seen}`)
+}
+
+const step = (name: string) => console.log(`ok  ${name}`)
+const focusedText = (page: Page) => page.evaluate(() => document.activeElement?.textContent?.trim() ?? "")
+const settled = (el: Locator) =>
+  el.evaluate((node) => Promise.all(node.getAnimations({ subtree: true }).map((a) => a.finished)))
+const menuOver = (page: Page, label: string) =>
+  page.evaluate(
+    async ([label, path]) => {
+      const ui = await import(path)
+      ui.menu.set({ x: 300, y: 300, fromKeyboard: true, items: [{ label, run: () => {} }] })
+    },
+    [label, "/src/ui.ts"],
+  )
+
+async function desktop(page: Page) {
+  await page.goto(`${origin}/gallery.html`)
+  const menus = page.locator(".menu[role=menu]")
+
+  const opener = page.getByRole("button", { name: "Session actions" })
+  await opener.click()
+  await page.keyboard.press("ArrowDown")
+  expect(await focusedText(page)).toContain("Rename")
+  await page.keyboard.press("d")
+  expect(await focusedText(page)).toBe("Delete")
+  await page.keyboard.press("m")
+  expect(await focusedText(page)).toBe("Move to")
+  step("menu: typing a label moves to it, and a key that misses starts over")
+  await page.keyboard.press("ArrowRight")
+  await expect(menus).toHaveCount(2)
+  await page.keyboard.press("Escape")
+  await expect(menus).toHaveCount(1)
+  await page.keyboard.press("Escape")
+  await expect(menus).toHaveCount(0)
+  await expect(opener).toBeFocused()
+  step("menu: Escape closes the submenu, then the menu, and focus goes back to the opener")
+  await opener.click()
+  await opener.click()
+  await expect(menus).toHaveCount(0)
+  await opener.click()
+  await page.mouse.click(1200, 780)
+  await expect(menus).toHaveCount(0)
+  await opener.click()
+  await page.keyboard.press("Shift+R")
+  await expect(menus).toHaveCount(0)
+  await expect(page.getByText("picked: Rename")).toBeVisible()
+  step("menu: the opener toggles it, a press outside closes it, a shortcut key runs its item")
+
+  const chip = page.locator(`button[title="Engine"], button[data-tip="Engine"]`).first()
+  await chip.click()
+  await expect(chip).toHaveAttribute("aria-expanded", "true")
+  await menuOver(page, "Over popover")
+  await page.getByRole("menuitem", { name: "Over popover", exact: true }).click()
+  await expect(chip).toHaveAttribute("aria-expanded", "true")
+  await menuOver(page, "Over popover")
+  await page.keyboard.press("Escape")
+  await expect(page.getByRole("menuitem", { name: "Over popover" })).toHaveCount(0)
+  await expect(chip).toHaveAttribute("aria-expanded", "true")
+  await page.keyboard.press("Escape")
+  await expect(chip).toHaveAttribute("aria-expanded", "false")
+  await expect(chip).toBeFocused()
+  step("popover: a menu over it takes the press and the first Escape; the next Escape closes it")
+  await page.evaluate(() => {
+    Object.assign(window, { leaked: 0 })
+    window.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") Object.assign(window, { leaked: (window as unknown as { leaked: number }).leaked + 1 })
+    })
+  })
+  await chip.click()
+  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur())
+  await page.keyboard.press("Escape")
+  await expect(chip).toHaveAttribute("aria-expanded", "false")
+  expect(await page.evaluate(() => (window as unknown as { leaked: number }).leaked)).toBe(0)
+  await chip.click()
+  await page.mouse.click(1200, 780)
+  await expect(chip).toHaveAttribute("aria-expanded", "false")
+  step("popover: Escape from outside it stops there; a press outside closes it")
+
+  const text = page.getByRole("button", { name: "Text", exact: true })
+  const dialog = page.locator("dialog[open]")
+  await text.click()
+  await expect(dialog.locator("input")).toBeFocused()
+  await page.evaluate(() =>
+    document.activeElement?.dispatchEvent(
+      new KeyboardEvent("keydown", { key: "Escape", isComposing: true, bubbles: true, cancelable: true }),
+    ),
+  )
+  await expect(dialog).toBeVisible()
+  await menuOver(page, "Over dialog")
+  await page.getByRole("menuitem", { name: "Over dialog", exact: true }).click()
+  await expect(dialog).toBeVisible()
+  await menuOver(page, "Over dialog")
+  await page.keyboard.press("Escape")
+  await expect(dialog).toBeVisible()
+  await page.keyboard.press("Escape")
+  await expect(dialog).toHaveCount(0)
+  await expect(text).toBeFocused()
+  step("dialog: IME Escape and a menu over it leave it open; Escape closes it and focus goes back")
+  await page.getByRole("button", { name: "with an action" }).click()
+  await text.click()
+  await page.getByRole("button", { name: "Undo" }).click()
+  await expect(dialog).toBeVisible()
+  await page.mouse.click(10, 10)
+  await expect(dialog).toHaveCount(0)
+  step("dialog: a toast's button leaves it open, the backdrop closes it")
+}
+
+async function tooltip(page: Page) {
+  await page.clock.install()
+  await page.goto(`${origin}/demo.html?bots`)
+  await page.locator("button[title]").first().waitFor()
+  const tip = page.locator("#rove-tip[data-open=true]")
+  for (let i = 0; i < 60; i++) {
+    await page.keyboard.press("Tab")
+    if (await page.evaluate(() => Boolean((document.activeElement as HTMLElement | null)?.dataset.tip))) break
+  }
+  await page.clock.runFor(1000)
+  await expect(tip).toBeVisible()
+  await page.mouse.click(1, 1)
+  await expect(tip).toHaveCount(0)
+  await page.keyboard.press("Tab")
+  await page.evaluate(() => window.dispatchEvent(new FocusEvent("blur")))
+  await page.locator("[data-tip]").first().evaluate((el: HTMLElement) => el.focus())
+  await page.clock.runFor(1000)
+  await expect(tip).toHaveCount(0)
+  step("tooltip: Tab shows it; focus that comes back with the window does not")
+}
+
+async function phone(page: Page) {
+  await page.goto(`${origin}/gallery.html`)
+  const sheet = page.locator("dialog[aria-modal=true]")
+  const opener = page.getByRole("button", { name: "Session actions" })
+  await opener.tap()
+  await settled(sheet)
+  await page.touchscreen.tap(195, 60)
+  await expect(sheet).toHaveCount(0)
+  await opener.tap()
+  await sheet.getByRole("menuitem", { name: "Move to" }).tap()
+  await sheet.getByRole("menuitem", { name: "Done" }).tap()
+  await expect(sheet).toHaveCount(0)
+  await expect(page.getByText("picked: Move to: Done")).toBeVisible()
+  step("phone: MenuSheet closes on a scrim tap and runs a submenu pick")
+  const pick = page.getByRole("button", { name: /Pick sheet/ })
+  await pick.tap()
+  await page.keyboard.press("Escape")
+  await expect(sheet).toHaveCount(0)
+  await pick.tap()
+  await sheet.getByRole("button", { name: "16px" }).tap()
+  await expect(sheet).toHaveCount(0)
+  await expect(page.getByRole("button", { name: /Pick sheet, 16px/ })).toBeVisible()
+  const chip = page.locator(`button[title="Engine"], button[data-tip="Engine"]`).first()
+  await chip.tap()
+  await settled(sheet)
+  await page.touchscreen.tap(195, 60)
+  await expect(sheet).toHaveCount(0)
+  step("phone: PickSheet closes on Escape and picks; a popover's sheet closes on a scrim tap")
+}
+
+const browser = await chromium.launch()
+const errors: string[] = []
+try {
+  for (const [run, options] of [
+    [desktop, { viewport: { width: 1280, height: 800 } }],
+    [tooltip, { viewport: { width: 1280, height: 800 } }],
+    [phone, { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }],
+  ] as const) {
+    const page = await (await browser.newContext(options)).newPage()
+    page.on("pageerror", (e) => errors.push(String(e)))
+    await run(page)
+  }
+  expect(errors).toEqual([])
+} finally {
+  await browser.close()
+  server?.kill()
+}

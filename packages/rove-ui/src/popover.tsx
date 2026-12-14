@@ -1,4 +1,5 @@
 import { type Placement, autoUpdate, computePosition, flip, offset, shift } from "@floating-ui/dom"
+import { bindLayer, keepFocus } from "@ui-sdk/core"
 import { type ComponentProps, type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react"
 import { createPortal } from "react-dom"
 import { buttonClass } from "./button"
@@ -106,27 +107,34 @@ export function Popover(props: {
   const dismiss = (refocus: boolean) => {
     if (narrow || reducedMotion()) setPhase("closed")
     else setPhase((now) => (now === "open" ? "leaving" : now))
-    if (refocus) button.current?.focus()
+    if (refocus) keepFocus(() => button.current ?? undefined)
   }
   const close = () => dismiss(true)
+  const away = useRef(props.refocusOnAway)
+  away.current = props.refocusOnAway
+  // biome-ignore lint/correctness/useExhaustiveDependencies: dismiss reads only narrow, already listed
   useEffect(() => {
-    if (!open || narrow) return
-    const away = (e: MouseEvent) => {
-      const target = e.target as Node
-      if (!root.current?.contains(target) && !pop.current?.contains(target)) {
+    const el = pop.current
+    if (!open || narrow || !el) return
+    return bindLayer(el, {
+      contains: (node) => Boolean(root.current?.contains(node)),
+      onDismiss: (reason, e) => {
+        if (reason === "escape-key") {
+          e.stopPropagation()
+          return dismiss(true)
+        }
+        const target = e.target
         if (
-          props.refocusOnAway &&
+          away.current &&
           target instanceof Element &&
           !target.closest("button, input, textarea, select, a, [contenteditable]")
         ) {
           requestAnimationFrame(() => button.current?.focus({ preventScroll: true }))
         }
-        setPhase((now) => (reducedMotion() ? "closed" : now === "open" ? "leaving" : now))
-      }
-    }
-    window.addEventListener("pointerdown", away, true)
-    return () => window.removeEventListener("pointerdown", away, true)
-  }, [open, narrow, props.refocusOnAway])
+        dismiss(false)
+      },
+    })
+  }, [open, narrow])
   return (
     <span
       ref={root}
