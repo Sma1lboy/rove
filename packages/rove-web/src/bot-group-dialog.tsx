@@ -57,7 +57,9 @@ export function GroupDialog({
   preset?: readonly string[]
   saved: (group: BotGroup) => void
 }) {
-  const bots = (useStore(model.tasks)?.tasks ?? []).filter(canGroup)
+  const bots = (useStore(model.tasks)?.tasks ?? [])
+    .filter(canGroup)
+    .sort((a, b) => Number(preset.includes(b.id)) - Number(preset.includes(a.id)))
   const [name, setName] = useState(group?.name ?? "")
   const [picked, setPicked] = useState(() => group?.members.map((member) => member.taskId) ?? [...preset])
   const { busy, error, submit } = useSubmit()
@@ -142,18 +144,20 @@ export function GroupDialog({
   )
 }
 
+const NewGroupDialog = ({ model, preset, made }: { model: AppModel; preset?: readonly string[]; made?: () => void }) => (
+  <GroupDialog
+    model={model}
+    preset={preset}
+    saved={(next) => {
+      freshGroups.add(next.id)
+      made?.()
+      openGroup(next.id)
+    }}
+  />
+)
+
 export function newGroup(model: AppModel, preset?: readonly string[], made?: () => void) {
-  dialog.set(
-    <GroupDialog
-      model={model}
-      preset={preset}
-      saved={(next) => {
-        freshGroups.add(next.id)
-        made?.()
-        openGroup(next.id)
-      }}
-    />,
-  )
+  dialog.set(<NewGroupDialog model={model} preset={preset} made={made} />)
 }
 
 function InviteDialog({ model, task }: { model: AppModel; task: TaskRow }) {
@@ -180,6 +184,7 @@ function InviteDialog({ model, task }: { model: AppModel; task: TaskRow }) {
         throw err
       }
     })
+  if (read.value && !open.length) return <NewGroupDialog model={model} preset={[task.id]} />
   return (
     <DialogShell title={t("bots.inviteTitle", { name: task.label })}>
       <form
@@ -191,7 +196,7 @@ function InviteDialog({ model, task }: { model: AppModel; task: TaskRow }) {
       >
         {!read.value ? (
           <SectionPending {...read} onRetry={read.reload} rows={2} />
-        ) : open.length ? (
+        ) : (
           <div className="min-h-0 overflow-y-auto" data-invite-groups="">
             {open.map((group) => (
               <CheckRow
@@ -205,15 +210,12 @@ function InviteDialog({ model, task }: { model: AppModel; task: TaskRow }) {
               />
             ))}
           </div>
-        ) : (
-          <p className="text-muted-foreground">{t("bots.noOpenGroups")}</p>
         )}
         {joined.length > 0 && (
           <p className={BOT_ROW_SUB}>{t("bots.alreadyIn", { names: joined.map((g) => g.name).join(" · ") })}</p>
         )}
         {open.length > 0 && <p className="text-muted-foreground">{t("bots.joinNote", { name: task.label })}</p>}
         <Button
-          tone={open.length ? "neutral" : "primary"}
           className="gap-1.5 self-start"
           onClick={() => newGroup(model, [task.id])}
         >
