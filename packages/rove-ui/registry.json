@@ -415,8 +415,9 @@
       "name": "segmented",
       "type": "registry:ui",
       "title": "Segmented",
-      "description": "A short row of choices where one is picked; the highlight slides to the new pick.",
+      "description": "A short row of choices where one is picked; the highlight slides to the new pick. It is one Tab stop and the arrow keys move the pick. Keyboard and ARIA from @ui-sdk/react.",
       "registryDependencies": ["@rove/theme", "@rove/cn"],
+      "dependencies": ["@ui-sdk/react@0.1.0-beta.25", "@ui-sdk/core@0.1.0-beta.25"],
       "files": [
         {
           "path": "src/segmented.tsx",
@@ -553,8 +554,9 @@
       "name": "number-field",
       "type": "registry:ui",
       "title": "NumberField",
-      "description": "A whole-number field with step arrows; arrow keys and the wheel step it, and it clamps to its range when you leave.",
+      "description": "A whole-number field with step arrows; arrow keys, the wheel and a held button step it, Page keys step ten times as far, Home and End jump to the ends, and it clamps to its range when you leave. Keyboard and ARIA from @ui-sdk/react.",
       "registryDependencies": ["@rove/theme", "@rove/icons"],
+      "dependencies": ["@ui-sdk/react@0.1.0-beta.25", "@ui-sdk/core@0.1.0-beta.25"],
       "files": [
         {
           "path": "src/number-field.tsx",
@@ -572,9 +574,9 @@
       "name": "toolbar-search",
       "type": "registry:ui",
       "title": "ToolbarSearch",
-      "description": "A search field with a magnifier and a clear button, the height of the other controls in a toolbar.",
+      "description": "A search field with a magnifier and a clear button, the height of the other controls in a toolbar. Escape or the clear button empties it and keeps focus in it. Behaviour from @ui-sdk/react.",
       "registryDependencies": ["@rove/theme", "@rove/cn", "@rove/text-field"],
-      "dependencies": ["@tabler/icons-react"],
+      "dependencies": ["@tabler/icons-react", "@ui-sdk/react@0.1.0-beta.25", "@ui-sdk/core@0.1.0-beta.25"],
       "files": [
         {
           "path": "src/toolbar-search.tsx",
