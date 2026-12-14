@@ -193,3 +193,73 @@ it("a package's `soul` becomes the whole SOUL.md with the ask-first rule kept; a
   expect(old).toContain("## How I talk\n\n- Short, conclusion first.")
   expect(old).toContain("## Boundaries\n\n- I ask before merging, publishing, deleting, or messaging anyone else.")
 })
+
+it("a package's routines deliver into the bot's chat, and a missing requirement stops the install before anything is made", async () => {
+  const calls: [string, Record<string, unknown>][] = []
+  const rpc = {
+    request: async (name: string, payload: Record<string, unknown>) => {
+      calls.push([name, payload])
+      if (name === "task.list") return { tasks: [] }
+      if (name === "task.openDir") return { taskId: "T-1" }
+      if (name === "automation.create") return { automation: { id: `R-${calls.length}` } }
+      return {}
+    },
+  } as unknown as DaemonRpc
+  const pkg = {
+    name: "Desk",
+    id: "desk",
+    prompt: "Review what waits on me.",
+    routines: [
+      { name: "Queue", schedule: "*/15 * * * *", prompt: "Look at the review queue.", precheck: "test -f queue" },
+    ],
+    requires: { connectors: ["github"], mods: ["issues"], cli: ["osv-scanner"] },
+  }
+  botDeps.read = async (src) => JSON.stringify(src.endsWith("old.json") ? { name: "Old", id: "old", prompt: "P" } : pkg)
+  botDeps.has = {
+    connector: (id) => id === "github",
+    mod: () => false,
+    cli: () => false,
+  }
+  const refused = (await invokeVerb("bot-create", ["--from", "https://example.test/desk.json"], { client: rpc }).catch(
+    (err: unknown) => err,
+  )) as Error & { code?: string }
+  expect(refused).toMatchObject({ code: "BOT_REQUIREMENTS_MISSING" })
+  expect(refused.message).toContain("`rove mod install issues`")
+  expect(refused.message).toContain("`osv-scanner` is not on PATH")
+  expect(refused.message).not.toContain("GitHub")
+  expect(getBot("desk")).toBeNull()
+
+  botDeps.has = { connector: () => true, mod: () => true, cli: () => true }
+  const made = await invokeVerb("bot-create", ["--from", "https://example.test/desk.json"], { client: rpc })
+  expect(made).toMatchObject({ routines: [{ name: "Desk: Queue", schedule: "*/15 * * * *" }] })
+  expect(calls.filter(([n, p]) => n === "automation.create" && p.target).map(([, p]) => p)).toEqual([
+    {
+      name: "Desk: Queue",
+      prompt: "Look at the review queue.",
+      schedule: "*/15 * * * *",
+      precheck: { command: "test -f queue", timeoutSeconds: 120 },
+      target: { kind: "existing-tab", taskId: "T-1", tabId: "tab-1" },
+    },
+  ])
+
+  calls.length = 0
+  expect(
+    await invokeVerb("bot-create", ["--from", "https://example.test/old.json"], { client: rpc }),
+  ).not.toHaveProperty("routines")
+  expect(calls.some(([n, p]) => n === "automation.create" && p.target)).toBe(false)
+})
+
+it("a package with a malformed routine or requirement is refused", async () => {
+  for (const bad of [
+    { routines: [{ name: "x", schedule: "every day", prompt: "p" }] },
+    { requires: { connectors: ["slack"] } },
+    { requires: { cli: ["rm -rf /"] } },
+  ]) {
+    botDeps.read = async () => JSON.stringify({ name: "B", id: "b", prompt: "p", ...bad })
+    await expect(invokeVerb("bot-create", ["--from", "https://example.test/b.json"], { client })).rejects.toMatchObject(
+      {
+        code: "BAD_BOT_PACKAGE",
+      },
+    )
+  }
+})
