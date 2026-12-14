@@ -1,64 +1,8 @@
-import { formatBytes } from "@sma1lboy/rove-core/lib/format-bytes.ts"
-import { useState } from "react"
+import { AttachThumbs as BaseAttachThumbs, type Thumb } from "@sma1lboy/rove-ui/attach.tsx"
 import { t } from "../i18n/index.ts"
-import { Mark } from "./glyph.tsx"
 
-export interface Thumb {
-  readonly id: string
-  readonly name: string
-  readonly size?: number
-  readonly thumb?: string
-  readonly pending?: boolean
-}
+export type { Thumb }
 
-const BLOCK = "size-14 rounded-sm border-hairline border-border object-cover"
-
-function Face({ name, thumb }: Thumb) {
-  if (thumb) return <img src={thumb} alt="" draggable={false} className={BLOCK} />
-  const ext = name.includes(".") ? (name.split(".").pop() ?? "") : ""
-  return (
-    <span className={`${BLOCK} flex items-center justify-center font-mono text-meta uppercase text-muted-foreground`}>
-      {ext.slice(0, 4) || "file"}
-    </span>
-  )
-}
-
-function Item({ item, onRemove }: { item: Thumb; onRemove?: (id: string) => void }) {
-  const [added] = useState(item.pending)
-  return (
-    <li
-      className={`group relative size-14 shrink-0 ${added ? "motion-safe:animate-rise-in" : ""}`}
-      title={item.size === undefined ? item.name : `${item.name} · ${formatBytes(item.size)}`}
-    >
-      <div
-        className={`transition-opacity duration-150 motion-reduce:transition-none ${item.pending ? "opacity-50" : ""}`}
-      >
-        <Face {...item} />
-      </div>
-      {onRemove && (
-        <button
-          type="button"
-          aria-label={t("newSession.removeAttachment", { name: item.name })}
-          className="absolute top-0.5 right-0.5 flex size-5 cursor-pointer items-center justify-center rounded-full border-hairline border-border bg-background p-0 text-meta leading-none text-foreground opacity-0 group-focus-within:opacity-100 group-hover:opacity-100 touch:size-7 touch:opacity-100 touch:after:absolute touch:after:-inset-2 touch:after:content-['']"
-          onClick={() => onRemove(item.id)}
-        >
-          <Mark is="close" />
-        </button>
-      )}
-    </li>
-  )
-}
-
-export function AttachThumbs({ items, onRemove }: { items: readonly Thumb[]; onRemove?: (id: string) => void }) {
-  if (items.length === 0) return null
-  return (
-    <ul
-      className="m-0 flex min-w-0 flex-none list-none flex-wrap gap-1.5 p-0 keyboard:flex-nowrap keyboard:overflow-x-auto keyboard:scrollbar-none"
-      data-field="attachments"
-    >
-      {items.map((item) => (
-        <Item key={item.id} item={item} onRemove={onRemove} />
-      ))}
-    </ul>
-  )
+export function AttachThumbs(props: { items: readonly Thumb[]; onRemove?: (id: string) => void }) {
+  return <BaseAttachThumbs removeLabel={(name) => t("newSession.removeAttachment", { name })} {...props} />
 }

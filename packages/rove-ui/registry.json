@@ -1078,6 +1078,21 @@
           "target": "@ui/rove/haptic.ts"
         }
       ]
+    },
+    {
+      "name": "attach",
+      "type": "registry:ui",
+      "title": "Attachments",
+      "description": "A row of attached files as thumbnails you can remove, and the bottom sheet a phone opens to add photos, take a picture or choose files.",
+      "dependencies": ["@tabler/icons-react"],
+      "registryDependencies": ["@rove/theme", "@rove/icons", "@rove/phone", "@rove/sheet"],
+      "files": [
+        {
+          "path": "src/attach.tsx",
+          "type": "registry:ui",
+          "target": "@ui/rove/attach.tsx"
+        }
+      ]
     }
   ]
 }
