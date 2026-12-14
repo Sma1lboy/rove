@@ -65,6 +65,21 @@ test("a resize grip tells a press from a drag, puts a drag back on Escape, and s
   expect(seen.splice(0)).toEqual(["step -16"])
 })
 
+test("keys on a focused grip stay off the list around it, except Tab, Escape and shortcut chords", async () => {
+  const outer: string[] = []
+  await mount(
+    <div onKeyDown={(e) => outer.push(e.metaKey ? `meta+${e.key}` : e.key)}>
+      <ResizeGrip edge="right" title="Resize" onNudge={() => {}} />
+    </div>,
+  )
+  const grip = container.querySelector('[role="separator"]')!
+  for (const k of ["Enter", " ", "j", "ArrowDown", "ArrowRight", "Tab", "Escape"]) await key(grip, k)
+  await act(async () => {
+    grip.dispatchEvent(new KeyboardEvent("keydown", { key: "k", metaKey: true, bubbles: true, cancelable: true }))
+  })
+  expect(outer).toEqual(["Tab", "Escape", "meta+k"])
+})
+
 test("a finger swiping a row past 120px runs its action; a scroll or a short swipe does not", async () => {
   let ran = 0
   await mount(

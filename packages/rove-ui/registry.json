@@ -398,6 +398,7 @@
       "title": "Menu",
       "description": "A context or dropdown menu at a point on screen: sections, submenus inside submenus, checked items, shortcut hints, arrow and vim keys, type-ahead, and it flips to stay inside the window. You hold the open state and pass it in.",
       "registryDependencies": ["@rove/theme", "@rove/icons"],
+      "dependencies": ["@ui-sdk/core@0.1.0-beta.25"],
       "files": [
         {
           "path": "src/menu.tsx",
@@ -686,6 +687,7 @@
       "title": "Dialog",
       "description": "A centred dialog that closes on Escape, the scrim or its close button, through the onClose you pass. DialogShell is the frame for your own content; TextDialog, ConfirmDialog and ChoiceDialog are whole dialogs that run an async action, show its error and close when it succeeds. On a phone it rises from the bottom, has a larger glass close button, drags down to dismiss, and followVisualViewport() keeps it above the keyboard.",
       "registryDependencies": ["@rove/theme", "@rove/icons", "@rove/button", "@rove/error-line"],
+      "dependencies": ["@ui-sdk/core@0.1.0-beta.25"],
       "files": [
         {
           "path": "src/dialog.tsx",
@@ -755,7 +757,7 @@
       "title": "Tip",
       "description": "One tooltip for the whole page. Call installTooltips() once and every title or data-tip attribute shows as a tip on hover or keyboard focus; showTip and hideTip place one by hand.",
       "registryDependencies": ["@rove/theme"],
-      "dependencies": ["@floating-ui/dom"],
+      "dependencies": ["@floating-ui/dom", "@ui-sdk/core@0.1.0-beta.25"],
       "files": [
         {
           "path": "src/tooltip.ts",
@@ -784,7 +786,7 @@
       "title": "Popover",
       "description": "A button with a floating panel that holds anything: it opens above the button, flips and shifts to stay on screen, closes on Escape or a press outside, and becomes a bottom sheet on a phone.",
       "registryDependencies": ["@rove/theme", "@rove/button", "@rove/sheet"],
-      "dependencies": ["@floating-ui/dom"],
+      "dependencies": ["@floating-ui/dom", "@ui-sdk/core@0.1.0-beta.25"],
       "files": [
         {
           "path": "src/popover.tsx",
@@ -834,7 +836,7 @@
       "title": "Sheet",
       "description": "A bottom sheet for a phone: it rises from the bottom edge, drags down to dismiss, and closes on the scrim or Escape. SheetRow and SheetCheck are its rows; PickSheet is a ready-made pick-one list.",
       "registryDependencies": ["@rove/theme"],
-      "dependencies": ["@tabler/icons-react"],
+      "dependencies": ["@tabler/icons-react", "@ui-sdk/core@0.1.0-beta.25"],
       "files": [
         {
           "path": "src/sheet.tsx",
@@ -869,6 +871,7 @@
       "title": "SwipeRow",
       "description": "A list row you drag sideways on a touch screen to run an action, one for each direction.",
       "registryDependencies": ["@rove/theme"],
+      "dependencies": ["@ui-sdk/core@0.1.0-beta.25"],
       "files": [
         {
           "path": "src/swipe-row.tsx",
@@ -947,6 +950,7 @@
       "title": "ResizeGrip",
       "description": "The strip on a panel's edge that you drag to change its width. It shows a line on hover and takes your pointer handlers.",
       "registryDependencies": ["@rove/theme", "@rove/cn"],
+      "dependencies": ["@ui-sdk/core@0.1.0-beta.25"],
       "files": [
         {
           "path": "src/resize-grip.tsx",
