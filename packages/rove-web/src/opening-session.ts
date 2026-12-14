@@ -1,15 +1,19 @@
 import { hasPainted } from "./term-painted.ts"
 
 const FRESH_MS = 60_000
-const started = new Set<string>()
+const TABLESS_MS = 700
+const UNDRAWN_MS = 1500
+const started = new Map<string, number>()
 
-export function sessionStarting(taskId: string): void {
-  started.add(taskId)
+export function sessionStarting(taskId: string, now: number = Date.now()): void {
+  started.set(taskId, now)
 }
 
-export function awaitsTerminal(
-  task: { readonly id: string; readonly createdAt?: string },
-  now: number = Date.now(),
-): boolean {
-  return started.has(task.id) && !hasPainted(task.id) && now - Date.parse(task.createdAt ?? "") < FRESH_MS
+export function awaitsTerminal(taskId: string, now: number = Date.now()): boolean {
+  const at = started.get(taskId)
+  return at !== undefined && !hasPainted(taskId) && now - at < FRESH_MS
+}
+
+export function placeholderWait(hasTab: boolean, waited: number): number {
+  return Math.max(0, (hasTab ? UNDRAWN_MS : TABLESS_MS) - waited)
 }
