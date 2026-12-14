@@ -28,6 +28,9 @@ var ROVE_I18N = (function () {
     'det.promptH': '将写入 SOUL.md 的内容',
     'det.promptLoading': '正在读取包文件…',
     'det.promptFail': '暂时读不到这个包文件。',
+    'det.routinesH': '它会建的定时任务',
+    'det.precheck': '先跑',
+    'det.needsH': '安装前需要',
     'det.afterInstall': '装完之后 bot 会自动打开它的固定会话并先开口打招呼，不需要你再发第一条消息。',
     'bot.desc.rove': '管好本机的 Rove 会话、定时任务和模组，也能教你怎么用。',
     'bot.desc.morning-brief': '每天早上汇总等你回复的会话、可合并 PR 和停住的任务。',
@@ -47,6 +50,8 @@ var ROVE_I18N = (function () {
     'fmt.d6': '作者名，显示在卡片和详情页上。',
     'fmt.either': '没有 soul 时必填',
     'fmt.d7': '完整的 SOUL.md，最多 8000 个字符：一个 <span class="mono">#</span> 标题，下面是若干 <span class="mono">##</span> 小节，比如 Who I am、What I am for、How I talk、Boundaries。原样写入，有它时以它为准、不再用 <span class="mono">prompt</span>。Boundaries 里没有「I ask before merging, publishing, deleting, or messaging anyone else.」这条时，Rove 会补上。',
+    'fmt.d8': '最多 5 个 <span class="mono">{ name, schedule, prompt, precheck? }</span>。每个都会建成一个定时任务，按 cron <span class="mono">schedule</span> 把 <span class="mono">prompt</span> 发进 bot 的对话；<span class="mono">precheck</span> 是一条 shell 命令，退出码非 0 就跳过这次。可以在定时任务里暂停或删除。',
+    'fmt.d9': '<span class="mono">{ connectors?, mods?, cli? }</span>：connector 可选 github、lark、weixin，mod 写 id，CLI 写 PATH 上的命令名。缺了哪样，安装会先停下并列出来，什么都不会建。',
     'bring.h': '把别家的助手搬过来，或者发布你自己的。',
     'bring.th1': '步骤', 'bring.th2': '发生什么',
     'bring.n1': '包文件', 'bring.d1': '任何公开仓库的 Raw 链接、Gist，或你自己的 HTTPS 服务器。',
@@ -91,6 +96,9 @@ var ROVE_I18N = (function () {
     'det.promptH': 'What gets written to SOUL.md',
     'det.promptLoading': 'Loading package…',
     'det.promptFail': 'Could not load this bot package.',
+    'det.routinesH': 'Routines it sets up',
+    'det.precheck': 'precheck',
+    'det.needsH': 'It needs',
     'det.afterInstall': 'Once installed, the bot opens its pinned session and greets you on its own, with no first message needed.',
     'fmt.h': 'A bot is one JSON file.',
     'fmt.note': '<span class="mono">id</span>, <span class="mono">name</span> and <span class="mono">description</span> are required, plus <span class="mono">prompt</span> or <span class="mono">soul</span>. <span class="mono">avatar</span> and <span class="mono">by</span> are optional.',
@@ -104,6 +112,8 @@ var ROVE_I18N = (function () {
     'fmt.d6': 'Author name shown on the card and detail page.',
     'fmt.either': 'Required without soul',
     'fmt.d7': 'A whole SOUL.md up to 8,000 characters: a <span class="mono">#</span> title, then <span class="mono">##</span> sections such as Who I am, What I am for, How I talk and Boundaries. Written as is and wins over <span class="mono">prompt</span>. If Boundaries lacks “I ask before merging, publishing, deleting, or messaging anyone else.”, Rove adds it.',
+    'fmt.d8': 'Up to 5 of <span class="mono">{ name, schedule, prompt, precheck? }</span>. Each becomes a routine that sends <span class="mono">prompt</span> into the bot’s chat on the cron <span class="mono">schedule</span>; a <span class="mono">precheck</span> shell command that exits non-zero skips the run. You can pause or delete them in Routines.',
+    'fmt.d9': '<span class="mono">{ connectors?, mods?, cli? }</span>: connectors from github, lark and weixin, mod ids, and commands on PATH. Install stops and says what is missing before it makes anything.',
     'bring.h': 'Bring a bot from another tool, or publish your own.',
     'bring.th1': 'Step', 'bring.th2': 'What happens',
     'bring.n1': 'Package URL', 'bring.d1': 'Any public GitHub file (Raw link), gist, or server over HTTPS.',
@@ -268,18 +278,39 @@ var ROVE_I18N = (function () {
     if (!host) return;
     if (packages[it.id] !== undefined) {
       host.textContent = packages[it.id] ? packages[it.id].soul || packages[it.id].prompt : ROVE_I18N.t('det.promptFail');
+      showExtra(packages[it.id]);
       return;
     }
     fetch(it.package)
       .then(function (r) { if (!r.ok) throw new Error('http ' + r.status); return r.json(); })
       .then(function (pkg) {
         packages[it.id] = pkg;
-        if (currentId() === it.id) host.textContent = pkg.soul || pkg.prompt || '';
+        if (currentId() !== it.id) return;
+        host.textContent = pkg.soul || pkg.prompt || '';
+        showExtra(pkg);
       })
       .catch(function () {
         packages[it.id] = false;
         if (currentId() === it.id) host.textContent = ROVE_I18N.t('det.promptFail');
       });
+  }
+
+  function showExtra(pkg) {
+    var box = detailSec.querySelector('.det-extra');
+    if (!box || !pkg) return;
+    var jobs = Array.isArray(pkg.routines) ? pkg.routines : [];
+    var req = pkg.requires || {};
+    var needs = [].concat(req.connectors || [], req.mods || [], req.cli || []);
+    var html = '';
+    if (jobs.length) {
+      html += '<h3>' + esc(ROVE_I18N.t('det.routinesH')) + '</h3><pre>' + jobs.map(function (r) {
+        return esc(r.schedule) + '  ' + esc(r.name) + '\n  ' + esc(r.prompt) +
+          (r.precheck ? '\n  ' + esc(ROVE_I18N.t('det.precheck')) + ': ' + esc(r.precheck) : '');
+      }).join('\n\n') + '</pre>';
+    }
+    if (needs.length) html += '<h3>' + esc(ROVE_I18N.t('det.needsH')) + '</h3><p class="det-note">' + needs.map(esc).join(', ') + '</p>';
+    box.innerHTML = html;
+    box.hidden = !html;
   }
 
   function detailHtml(it) {
@@ -299,7 +330,8 @@ var ROVE_I18N = (function () {
         '<span class="ps" aria-hidden="true">$</span><span class="cmd">' + esc(cmd) + '</span></button>' +
       '<p class="det-note">' + esc(ROVE_I18N.t('det.afterInstall')) + '</p>' +
       '<div class="det-prompt"><h3>' + esc(ROVE_I18N.t('det.promptH')) + '</h3>' +
-        '<pre class="det-prompt-body">' + esc(ROVE_I18N.t('det.promptLoading')) + '</pre></div>';
+        '<pre class="det-prompt-body">' + esc(ROVE_I18N.t('det.promptLoading')) + '</pre></div>' +
+      '<div class="det-prompt det-extra" hidden></div>';
   }
 
   function currentId() { try { return decodeURIComponent((location.hash || '').slice(1)); } catch (e) { return ''; } }

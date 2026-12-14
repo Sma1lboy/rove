@@ -1,0 +1,98 @@
+import { spawnSync } from "node:child_process"
+import { existsSync } from "node:fs"
+import { join } from "node:path"
+import { ROVE_STATE_DIR_BASENAME } from "@sma1lboy/rove-daemon/compat-env"
+import { resolveDaemonHomeDir } from "@sma1lboy/rove-daemon/daemon/paths"
+import { BUILTIN_MODS, isBuiltinModId, isBuiltinModInstalled } from "@sma1lboy/rove-daemon/mods/builtin-mods"
+import { loadModRegistry } from "@sma1lboy/rove-daemon/mods/registry"
+
+export const PACKAGE_ROUTINES_MAX = 5
+const TEXT_MAX = 8000
+
+export interface PackageRoutine {
+  readonly name: string
+  readonly schedule: string
+  readonly prompt: string
+  readonly precheck?: string
+}
+
+export interface PackageRequires {
+  readonly connectors: readonly Connector[]
+  readonly mods: readonly string[]
+  readonly cli: readonly string[]
+}
+
+const CONNECTORS = {
+  github: { label: "GitHub", fix: "gh auth login" },
+  lark: { label: "Lark", fix: "rove lark connect" },
+  weixin: { label: "WeChat", fix: "rove weixin login" },
+} as const
+type Connector = keyof typeof CONNECTORS
+
+const MOD_ID = /^[a-z0-9][a-z0-9._-]{0,63}$/
+const CLI_NAME = /^[A-Za-z0-9][A-Za-z0-9._+-]{0,63}$/
+const CRON = /^\S+( \S+){4}$/
+
+const isText = (v: unknown, max: number): v is string => typeof v === "string" && v.trim() !== "" && v.length <= max
+
+export function packageRoutines(raw: unknown): PackageRoutine[] | string {
+  if (raw === undefined) return []
+  if (!Array.isArray(raw) || raw.length > PACKAGE_ROUTINES_MAX)
+    return `\`routines\` must be a list of at most ${PACKAGE_ROUTINES_MAX}`
+  const out: PackageRoutine[] = []
+  for (const [i, r] of raw.entries()) {
+    const at = `\`routines[${i}]\``
+    if (!r || typeof r !== "object") return `${at} must be an object`
+    const { name, schedule, prompt, precheck } = r as Record<string, unknown>
+    if (!isText(name, 80)) return `${at}.name must be text of at most 80 characters`
+    if (typeof schedule !== "string" || !CRON.test(schedule.trim()))
+      return `${at}.schedule must be a five-field cron line`
+    if (!isText(prompt, TEXT_MAX)) return `${at}.prompt must be text of at most ${TEXT_MAX} characters`
+    if (precheck !== undefined && !isText(precheck, 2000)) return `${at}.precheck must be a shell command`
+    out.push({ name: name.trim(), schedule: schedule.trim(), prompt, ...(precheck ? { precheck } : {}) })
+  }
+  return out
+}
+
+export function packageRequires(raw: unknown): PackageRequires | string {
+  if (raw === undefined) return { connectors: [], mods: [], cli: [] }
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return "`requires` must be an object"
+  const { connectors = [], mods = [], cli = [] } = raw as Record<string, unknown>
+  const list = (v: unknown, ok: (s: string) => boolean): v is string[] =>
+    Array.isArray(v) && v.length <= 20 && v.every((s) => typeof s === "string" && ok(s))
+  if (!list(connectors, (s) => s in CONNECTORS))
+    return `\`requires.connectors\` takes ${Object.keys(CONNECTORS).join(", ")}`
+  if (!list(mods, (s) => MOD_ID.test(s))) return "`requires.mods` must list mod ids"
+  if (!list(cli, (s) => CLI_NAME.test(s))) return "`requires.cli` must list command names"
+  return { connectors: connectors as Connector[], mods, cli }
+}
+
+export const requirementChecks = {
+  connector(id: Connector): boolean {
+    if (id === "github") return spawnSync("gh", ["auth", "status"], { stdio: "ignore" }).status === 0
+    const state = join(resolveDaemonHomeDir(), ROVE_STATE_DIR_BASENAME, id)
+    return existsSync(join(state, id === "lark" ? "config.json" : "account.json"))
+  },
+  mod(id: string): boolean {
+    if (isBuiltinModId(id)) return isBuiltinModInstalled(id)
+    return loadModRegistry().mods.some((m) => m.id === id && m.enabled)
+  },
+  cli: (name: string): boolean => Bun.which(name) !== null,
+}
+
+export function missingRequirements(req: PackageRequires, has = requirementChecks): string[] {
+  return [
+    ...req.connectors
+      .filter((id) => !has.connector(id))
+      .map((id) => `${CONNECTORS[id].label} is not connected (\`${CONNECTORS[id].fix}\`)`),
+    ...req.mods
+      .filter((id) => !has.mod(id))
+      .map((id) => {
+        const builtin = BUILTIN_MODS.find((m) => m.id === id)
+        return builtin
+          ? `the ${builtin.name} mod is not installed (\`rove mod install ${id}\`)`
+          : `the mod \`${id}\` is not installed or is turned off`
+      }),
+    ...req.cli.filter((name) => !has.cli(name)).map((name) => `\`${name}\` is not on PATH`),
+  ]
+}

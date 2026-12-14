@@ -52,6 +52,22 @@ rove bot install https://example.com/scout.json
 
 `prompt` is written into `SOUL.md` under "What I am for". `soul` is a whole `SOUL.md` (up to 8,000 characters) and wins over `prompt`. Extra fields are ignored. To bring over an assistant from another tool, put its instructions in `prompt` and install the file.
 
+A package can also bring routines and say what it needs:
+
+```json
+{
+  "routines": [
+    { "name": "Review queue", "schedule": "*/15 * * * *", "prompt": "Look at PRs waiting on my review.", "precheck": "gh search prs --review-requested=@me --state=open | grep -q ." }
+  ],
+  "requires": { "connectors": ["github"], "mods": ["issues"], "cli": ["gh"] }
+}
+```
+
+- `routines` (up to 5): each becomes a routine named `<bot name>: <name>` that sends `prompt` into the bot's chat on the cron `schedule`. A `precheck` command that exits non-zero skips that run ([Routines](ROUTINES.md)). You can pause or delete them in Routines, and deleting the bot deletes them.
+- `requires`: `connectors` (`github`, `lark`, `weixin`), `mods` (mod ids) and `cli` (commands on `PATH`) are checked before anything is made. If one is missing, the install stops with `BOT_REQUIREMENTS_MISSING` and says how to set it up.
+
+A precheck runs on your machine on every firing, so read it before you install a package you did not write.
+
 ## Commands
 
 ```bash

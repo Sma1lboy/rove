@@ -18,7 +18,8 @@ const USAGE = `Usage:
                                       --prompt: what it is for (goes into its SOUL.md);
                                       --soul-file: its whole SOUL.md; --hello: the first thing it does
   ${CLI} install URL|PATH [--id ID] [--engine ENGINE] [--no-hello] [--json]
-                                      the same, from a bot package: JSON { name, id?, prompt?, soul? }
+                                      the same, from a bot package: JSON { name, id?, prompt?, soul?,
+                                      routines?, requires? }
   ${CLI} list [--json]
   ${CLI} show ID [--json]
   ${CLI} open ID [--json]             make sure the bot has its pinned session; prints the task id
@@ -88,8 +89,17 @@ export async function runBotSubcommand(argv: readonly string[]): Promise<void> {
             ...(values["no-hello"] ? ["--no-hello"] : []),
           ],
           { client: session.client },
-        )) as { bot: BotRecord; home: string; taskId: string; greetError?: string }
-        print(values.json, made, `Created ${made.bot.id} in ${made.home}\n${made.taskId}`)
+        )) as {
+          bot: BotRecord
+          home: string
+          taskId: string
+          greetError?: string
+          routines?: { name: string; schedule: string }[]
+          routineError?: string
+        }
+        const jobs = (made.routines ?? []).map((r) => `\nRoutine: ${r.name} (${r.schedule})`).join("")
+        print(values.json, made, `Created ${made.bot.id} in ${made.home}\n${made.taskId}${jobs}`)
+        if (made.routineError) process.stderr.write(`${CLI}: a routine was not created: ${made.routineError}\n`)
         if (made.greetError) process.stderr.write(`${CLI}: the first message did not go out: ${made.greetError}\n`)
       } finally {
         session.close()

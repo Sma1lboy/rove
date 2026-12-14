@@ -223,7 +223,7 @@ export function readBot(text, base) {
     return { why: "not JSON" }
   }
   if (!data || typeof data !== "object" || Array.isArray(data)) return { why: "not a JSON object" }
-  const { id, name, description, prompt, soul, avatar, by } = data
+  const { id, name, description, prompt, soul, routines, requires, avatar, by } = data
   const text1 = (v, max) => typeof v === "string" && v.trim() !== "" && v.length <= max
   if (typeof id !== "string" || !BOT_ID.test(id))
     return { why: "`id` must be lowercase letters, digits, - and _, up to 32 characters" }
@@ -237,6 +237,30 @@ export function readBot(text, base) {
   if (soul === undefined ? !text1(prompt, BOT_PROMPT_MAX) : prompt !== undefined && !text1(prompt, BOT_PROMPT_MAX))
     return { why: `\`prompt\` must be text of at most ${BOT_PROMPT_MAX} characters` }
   if (by !== undefined && !text1(by, 80)) return { why: "`by` must be text of at most 80 characters" }
+  const routine = (r) =>
+    r &&
+    typeof r === "object" &&
+    text1(r.name, 80) &&
+    typeof r.schedule === "string" &&
+    /^\S+( \S+){4}$/.test(r.schedule.trim()) &&
+    text1(r.prompt, BOT_PROMPT_MAX) &&
+    (r.precheck === undefined || text1(r.precheck, 2000))
+  if (routines !== undefined && !(Array.isArray(routines) && routines.length <= 5 && routines.every(routine)))
+    return { why: "`routines` must be up to 5 of { name, schedule (five-field cron), prompt, precheck? }" }
+  const names = (v, ok) =>
+    v === undefined || (Array.isArray(v) && v.length <= 20 && v.every((s) => typeof s === "string" && ok.test(s)))
+  if (
+    requires !== undefined &&
+    !(
+      requires &&
+      typeof requires === "object" &&
+      !Array.isArray(requires) &&
+      names(requires.connectors, /^(github|lark|weixin)$/) &&
+      names(requires.mods, /^[a-z0-9][a-z0-9._-]{0,63}$/) &&
+      names(requires.cli, /^[A-Za-z0-9][A-Za-z0-9._+-]{0,63}$/)
+    )
+  )
+    return { why: "`requires` must be { connectors?, mods?, cli? } lists (connectors: github, lark, weixin)" }
   const art = avatar === undefined ? undefined : avatarUrl(avatar, base)
   if (avatar !== undefined && !art) return { why: "`avatar` must be a relative image path or an https URL" }
   return {
@@ -259,7 +283,9 @@ export async function collectBots(fetchImpl = fetch, seedDir = SEED_DIR) {
     if (bots.some((b) => b.id === bot.id)) skipped.push({ where, why: `id \`${bot.id}\` is already listed` })
     else bots.push(bot)
   }
-  for (const file of readdirSync(seedDir).filter((f) => f.endsWith(".json")).sort(seedOrder)) {
+  for (const file of readdirSync(seedDir)
+    .filter((f) => f.endsWith(".json"))
+    .sort(seedOrder)) {
     const { bot, why } = readBot(readFileSync(join(seedDir, file), "utf8"), null)
     if (why) throw new Error(`seed bot packages/rove-landing/bots/${file}: ${why}`)
     add({ ...bot, by: bot.by ?? "Rove", official: true, package: `/bots/${file}` }, file)

@@ -148,6 +148,7 @@ How `rove api` formats JSON responses, sets exit codes, and reports structured e
 | `BAD_BOT` | `bot-create`: empty name, bad or taken id, a `--soul-file` that cannot be read or is over 8000 characters, a bad `--look`, or an engine that cannot run without its terminal screen |
 | `BOT_NEEDS_OWNER_OK` | `bot-create` from a bot's own session: no `--gate`, or the gate is not one that bot raised and the owner answered `create` in the app, or it already made a bot |
 | `BAD_BOT_PACKAGE` | `bot-create --from` / `bot install`: the package is not https or a local path, is too large, or is not valid bot JSON |
+| `BOT_REQUIREMENTS_MISSING` | `bot-create --from` / `bot install`: the package's `requires` names a connector, mod or CLI this machine lacks; the message lists each with its fix, and nothing was created |
 | `ENGINE_NOT_INSTALLED` | `bot-create`: the bot's engine is not installed on this machine |
 | `BAD_REF` | `verify`: `--base` is empty or not a commit, or no base ref could be found |
 | `REMOTE_WORKTREE_UNSUPPORTED` | `verify`: the task's worktree is on another machine; run it with `--machine` |

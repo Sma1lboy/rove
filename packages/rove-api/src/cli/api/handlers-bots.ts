@@ -18,6 +18,14 @@ import { findClaudeBinary } from "@sma1lboy/rove-core/engine/claude-code-local/b
 import { engineEntry } from "@sma1lboy/rove-core/engine/registry.ts"
 import { ROVE_PRODUCT_NAME } from "@sma1lboy/rove-core/product.ts"
 import type { Gate } from "@sma1lboy/rove-daemon/daemon/contracts"
+import {
+  type PackageRequires,
+  type PackageRoutine,
+  missingRequirements,
+  packageRequires,
+  packageRoutines,
+  requirementChecks,
+} from "./bot-package.ts"
 import { ownSession } from "./dispatcher.ts"
 import { daemonOf } from "./handler-helpers.ts"
 import { ApiError, type VerbContext, type VerbSpec, helpStep } from "./types.ts"
@@ -42,6 +50,7 @@ export const botDeps = {
     return res.text()
   },
   claude: (): Promise<string> => findClaudeBinary(),
+  has: requirementChecks,
   self: (ctx: VerbContext): Promise<{ taskId: string } | null> =>
     ctx.caller.cli ? ownSession(daemonOf(ctx)).catch(() => null) : Promise.resolve(null),
   async send(ctx: VerbContext, taskId: string, prompt: string): Promise<void> {
@@ -59,6 +68,8 @@ interface BotPackage {
   readonly id?: string
   readonly prompt?: string
   readonly soul?: string
+  readonly routines: readonly PackageRoutine[]
+  readonly requires: PackageRequires
 }
 
 async function botPackage(src: string): Promise<BotPackage> {
@@ -73,14 +84,25 @@ async function botPackage(src: string): Promise<BotPackage> {
   } catch {
     throw bad("not JSON")
   }
-  const { name, id, prompt, soul } = data ?? {}
+  const { name, id, prompt, soul, routines, requires } = data ?? {}
   if (typeof name !== "string" || !name.trim() || name.length > 80) throw bad("needs a `name` of at most 80 characters")
   if (id !== undefined && typeof id !== "string") throw bad("`id` must be text")
   if (prompt !== undefined && (typeof prompt !== "string" || prompt.length > PROMPT_MAX))
     throw bad(`\`prompt\` must be text of at most ${PROMPT_MAX} characters`)
   if (soul !== undefined && (typeof soul !== "string" || soul.length > PROMPT_MAX))
     throw bad(`\`soul\` must be text of at most ${PROMPT_MAX} characters`)
-  return { name, ...(id ? { id } : {}), ...(prompt ? { prompt } : {}), ...(soul?.trim() ? { soul } : {}) }
+  const jobs = packageRoutines(routines)
+  if (typeof jobs === "string") throw bad(jobs)
+  const needs = packageRequires(requires)
+  if (typeof needs === "string") throw bad(needs)
+  return {
+    name,
+    ...(id ? { id } : {}),
+    ...(prompt ? { prompt } : {}),
+    ...(soul?.trim() ? { soul } : {}),
+    routines: jobs,
+    requires: needs,
+  }
 }
 
 async function ownerOk(ctx: VerbContext): Promise<BotMaker | undefined> {
@@ -139,6 +161,11 @@ async function botCreate(ctx: VerbContext): Promise<unknown> {
   if (rove && from)
     throw new ApiError("pass --template or --from, not both", "CONFLICTING_FLAGS", helpStep("bot-create"))
   const pkg = from ? await botPackage(from) : null
+  const missing = pkg ? missingRequirements(pkg.requires, botDeps.has) : []
+  if (missing.length > 0)
+    throw new ApiError(`this bot needs what is not set up here: ${missing.join("; ")}`, "BOT_REQUIREMENTS_MISSING", {
+      hint: "set those up, then install it again; nothing was created",
+    })
   const name = args.str("name") ?? pkg?.name
   if (!rove && !name)
     throw new ApiError("pass --name NAME, --from SRC or --template rove", "MISSING_FLAG", helpStep("bot-create"))
@@ -174,6 +201,25 @@ async function botCreate(ctx: VerbContext): Promise<unknown> {
   }
   if (bot && !old && model) bot = updateBot(bot.id, { model })
   const taskId = await ensureBotSession(daemonOf(ctx), bot)
+  const routines: { id: string; name: string; schedule: string }[] = []
+  let routineError: string | undefined
+  if (!old)
+    for (const job of pkg?.routines ?? []) {
+      const name = `${bot.name}: ${job.name}`
+      try {
+        const made = await daemonOf(ctx).request<{ automation: { id: string } }>("automation.create", {
+          name,
+          prompt: job.prompt,
+          schedule: job.schedule,
+          ...(job.precheck ? { precheck: { command: job.precheck, timeoutSeconds: 120 } } : {}),
+          target: { kind: "existing-tab", taskId, tabId: "tab-1" },
+        })
+        routines.push({ id: made.automation.id, name, schedule: job.schedule })
+      } catch (err) {
+        routineError = `${name}: ${err instanceof Error ? err.message : String(err)}`
+        break
+      }
+    }
   const hello =
     args.bool("no-hello") || old
       ? undefined
@@ -189,7 +235,17 @@ async function botCreate(ctx: VerbContext): Promise<unknown> {
         greetError = err instanceof Error ? err.message : String(err)
       },
     )
-  return { ok: true, bot, home: botHome(bot.id), taskId, created: !old, greeted, ...(greetError ? { greetError } : {}) }
+  return {
+    ok: true,
+    bot,
+    home: botHome(bot.id),
+    taskId,
+    created: !old,
+    greeted,
+    ...(greetError ? { greetError } : {}),
+    ...(routines.length ? { routines } : {}),
+    ...(routineError ? { routineError } : {}),
+  }
 }
 
 async function botRename(ctx: VerbContext): Promise<unknown> {
@@ -220,7 +276,7 @@ export const BOT_VERBS: readonly VerbSpec[] = [
     name: "bot-create",
     group: "create",
     summary:
-      "Make a bot (a standing personal agent with a home under ~/.rove/bots/<id>/), open its pinned session and send it its first message, so it greets the owner without a separate `send`: one call, and it is in the sidebar and working. `bot-create --name Scout --prompt \"Each morning, tell me which of my pull requests need me.\"` is the whole thing; --hello gives it a first thing to do, --engine/--model/--look the rest. Returns { bot, home, taskId, created, greeted }; talk to it afterwards with `send --task-id <taskId>`. `--from` installs a bot package: a JSON file `{ name, id?, prompt?, soul? }` at an https address or a local path; `soul` is written as the whole SOUL.md, otherwise `prompt` goes under “What I am for”, so read what it says before installing one you did not write. `greeted: false` with `greetError` means the bot and its session exist but the first message did not go out. A bot calling this from its own session needs the owner's approval first: `--gate g-N` names a gate it raised that the owner answered `create` in the app, and each gate makes one bot (BOT_NEEDS_OWNER_OK otherwise; the make-bot skill in a bot's home is the whole flow). BAD_BOT: empty name, bad id, an id that is taken, or a --soul-file that cannot be read. BAD_BOT_PACKAGE: the package could not be read or is not the shape above. ENGINE_NOT_INSTALLED: the default headless engine needs Claude Code.",
+      "Make a bot (a standing personal agent with a home under ~/.rove/bots/<id>/), open its pinned session and send it its first message, so it greets the owner without a separate `send`: one call, and it is in the sidebar and working. `bot-create --name Scout --prompt \"Each morning, tell me which of my pull requests need me.\"` is the whole thing; --hello gives it a first thing to do, --engine/--model/--look the rest. Returns { bot, home, taskId, created, greeted }; talk to it afterwards with `send --task-id <taskId>`. `--from` installs a bot package: a JSON file `{ name, id?, prompt?, soul?, routines?, requires? }` at an https address or a local path; `soul` is written as the whole SOUL.md, otherwise `prompt` goes under “What I am for”; each of `routines` (`{ name, schedule, prompt, precheck? }`) becomes a routine delivering into the bot's chat (returned as `routines`, a failure as `routineError`); `requires` (`{ connectors?, mods?, cli? }`) is checked first and BOT_REQUIREMENTS_MISSING lists what is missing. Read what a package says before installing one you did not write. `greeted: false` with `greetError` means the bot and its session exist but the first message did not go out. A bot calling this from its own session needs the owner's approval first: `--gate g-N` names a gate it raised that the owner answered `create` in the app, and each gate makes one bot (BOT_NEEDS_OWNER_OK otherwise; the make-bot skill in a bot's home is the whole flow). BAD_BOT: empty name, bad id, an id that is taken, or a --soul-file that cannot be read. BAD_BOT_PACKAGE: the package could not be read or is not the shape above. ENGINE_NOT_INSTALLED: the default headless engine needs Claude Code.",
     flags: [
       {
         name: "name",
@@ -278,7 +334,7 @@ export const BOT_VERBS: readonly VerbSpec[] = [
         type: "string",
         placeholder: "URL|PATH",
         description:
-          "A bot package to install: JSON `{ name, id?, prompt?, soul? }` (other keys are ignored) over https or from a file. `soul` is the whole SOUL.md and wins over `prompt`. --name, --id, --prompt and --soul-file override what it says.",
+          "A bot package to install: JSON `{ name, id?, prompt?, soul?, routines?, requires? }` (other keys are ignored) over https or from a file. `soul` is the whole SOUL.md and wins over `prompt`. --name, --id, --prompt and --soul-file override what it says.",
       },
       {
         name: "template",
