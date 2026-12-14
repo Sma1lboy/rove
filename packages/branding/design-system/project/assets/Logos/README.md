@@ -9,7 +9,7 @@ Where each one goes:
 
 - Striped wordmark: rove.run's header, the share card, the README banner, and the TUI welcome screen (drawn in half-block characters). Never narrower than 120 px on screen, and never orange on a paper ground.
 - Dynamic wordmark: splash screens, video intros and a site's first screen only.
-- Striped R icon: Rove Desktop, the iPhone app and the PWA.
-- Browser-tab favicons (16 and 32 px) still use the bracketed R in `packages/branding/assets/rove-logo/icon.svg`. Eight bars do not survive below 32 px.
+- Striped R icon: every app and site icon of 48 px and up: Rove Desktop, the iPhone and Android apps, the PWA, apple-touch icons, the TUI harness and the share card on ui.rove.run.
+- Browser-tab favicons and marks under 32 px (rove-web, rove.run, docs.rove.run, ui.rove.run and its nav, the harness `.ico`) use the solid R, `icon-solid.svg`: eight bars do not survive below 32 px. The Android notification icon is the same R as a one-colour silhouette. The bracketed R in `packages/branding/assets/rove-logo/` is no longer used.
 
 Inside the product UI the wordmark stays `[ rove ]` as live text (see Wordmark).
