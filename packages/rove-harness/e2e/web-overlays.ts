@@ -132,6 +132,7 @@ async function tooltip(page: Page) {
   await page.clock.install()
   await page.goto(`${origin}/demo.html?bots`)
   await page.locator("button[title]").first().waitFor()
+  await page.waitForFunction(() => document.activeElement?.tagName === "TEXTAREA")
   const tip = page.locator("#rove-tip[data-open=true]")
   for (let i = 0; i < 60; i++) {
     await page.keyboard.press("Tab")
