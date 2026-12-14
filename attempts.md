@@ -757,3 +757,11 @@ Run 1 (patched) exited 0, nothing past tolerance: firstFrame 416.1, boot.ready 1
 **Next:** unchanged. Every count above floor waits on an owner call: #2897's sidebar age (12-06), dropping the Enter from perf-measure's `openTask` (12-02), or the tombstone-burst levers (12-08 a–c). With the Enter dropped, 12-01's mount-chain change plus this keymap fix should read switch commit.workspace 4.5.
 
 **Sandbox:** as 12-12, plus: `vendor/opentui` needs `git submodule update --init vendor/opentui` before `bun install`. The preinstalled `/opt/pw-browsers/chromium_headless_shell-1243` already has the `chrome-headless-shell-linux64/` layout, so a dir symlink is enough for both `chromium_headless_shell-1228` and `-1243` under `/tmp/pwshim`.
+
+## 2026-12-14 — notes, no attempt (main 839288c)
+
+**No regression.** Two runs, both exit 1 on the idle burst only: idle commit.sidebar/root 8 then 7, frame 7, commit.workspace 3, stateNotify 4, stateListener 15 (#2897's seconds-precision sidebar age plus the tab tombstones, as 12-06 to 12-13). switch commit.root 5.8 / 5.7 (#3287 still holding), workspace 5, sidebar 1.8 / 1.7, overlay 3, paintRow 2.1 / 2.0 with feed 0.5 / 0.2, spawns 0; typing at floor. typing.echo 130 → 42 / 40 ✓ and boot.ready 2474 → 1287 / 945 are the fast sandbox; baseline not moved. 63 commits since 05e89dc (linear; the "forced update" on fetch is only the shallow clone). The ones under rove/src, rove-daemon or rove-core are bots (#3446, #3477), web terminal (#3460, #3464, #3470) and a Changes-tree fix (#3433); none moved a count. No open `perf:` issues. Tonight's history line is run 2.
+
+**Why no attempt.** Unchanged from 12-09 to 12-13: every count above floor waits on an owner call (#2897 sidebar age, 12-06; `openTask` Enter in perf-measure, 12-02; keymap unmount fix as a hand PR, 12-13) or on the tombstone-burst levers judged not worth a PR (12-08 a–c). The 12-13 keymap fix is still not on main.
+
+**Sandbox:** as 12-13. `git submodule update --init vendor/opentui` before install; first `bun install` fails on the rove-desktop postinstall, the re-run passes; `/tmp/pwshim/chromium_headless_shell-{1228,1243}` dir symlinks → `/opt/pw-browsers/chromium_headless_shell-1243` (the harness asks for 1228). Clone is shallow: `git fetch --unshallow origin main` before comparing with the last history commit.
