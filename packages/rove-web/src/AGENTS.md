@@ -11,6 +11,7 @@ Style with Tailwind token classes in TSX and shared primitives/recipes in `src/u
 - A context or dropdown menu is opened with `menu.set({ x, y, items, target })` (`ui.ts`); `Overlays` draws it with `Menu` from `packages/rove-ui/src/menu.tsx`, which takes the open state as a prop and reads no store, or with `MenuSheet` on a phone. `Chevron` and `Mark` live in `packages/rove-ui/src` too; `src/ui/chevron.tsx` and `src/ui/glyph.tsx` re-export them.
 - In the PR body (`## Evidence`), name the `src/ui/` primitive(s) you reused or extracted.
 - `gallery.html` (`packages/rove-web/src/gallery/`, any rove-web dev server) lists every component in the source by kind and shows the pieces live, with made-up data and no bridge (sections that read the bridge run on the demo transport, so an op they need goes into `src/demo/web-fixture.json`). Look there before building; a piece you add to `src/ui` gets a tile in the same PR.
+- `everything.html` (same folder, `everything.tsx`) is the whole set on one wall that scrolls sideways: every Rove UI item with one tile for each example file in `packages/rove-ui-docs/components/demos`, then the gallery's own tiles for what rove-web keeps. A new library example shows up there by itself. Tile names link to ui.rove.run or the source.
 
 ## Colours
 
