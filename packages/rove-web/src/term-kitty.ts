@@ -272,14 +272,12 @@ const DIACRITIC_RANGES = `305-305 30d-30e 310-310 312-312 33d-33f 346-346 34a-34
 a67c-a67d a6f0-a6f1 a8e0-a8f1 aab0-aab0 aab2-aab3 aab7-aab8 aabe-aabf aac1-aac1 fe20-fe26 10a0f-10a0f 10a38-10a38 1d185-1d189
 1d1aa-1d1ad 1d242-1d244`
 
-const DIACRITIC_INDEX = (() => {
-  const index = new Map<number, number>()
-  for (const range of DIACRITIC_RANGES.split(/\s+/)) {
-    const [from, to] = range.split("-").map((h) => Number.parseInt(h, 16)) as [number, number]
-    for (let cp = from; cp <= to; cp++) index.set(cp, index.size)
-  }
-  return index
-})()
+export const DIACRITICS: readonly number[] = DIACRITIC_RANGES.split(/\s+/).flatMap((range) => {
+  const [from, to] = range.split("-").map((h) => Number.parseInt(h, 16)) as [number, number]
+  return Array.from({ length: to - from + 1 }, (_, i) => from + i)
+})
+
+const DIACRITIC_INDEX = new Map(DIACRITICS.map((cp, i) => [cp, i]))
 
 export function placeholderDiacritics(chars: string): number[] | null {
   if (chars.codePointAt(0) !== PLACEHOLDER) return null
@@ -292,6 +290,24 @@ export function placeholderDiacritics(chars: string): number[] | null {
   return numbers
 }
 
+const SYNTHETIC_IDS = DIACRITICS.length * DIACRITICS.length
+
+export function syntheticId(hi: number, lo: number): number {
+  return -(1 + hi * DIACRITICS.length + lo)
+}
+
+export function syntheticCell(row: number, col: number, id: number): string {
+  const n = -id - 1
+  const d = (i: number) => String.fromCodePoint(DIACRITICS[i] as number)
+  return `\u{10EEEE}${d(row)}${d(col)}${d(0)}${d(Math.floor(n / DIACRITICS.length))}${d(n % DIACRITICS.length)}`
+}
+
+export function nextSyntheticId(last: number): number {
+  return last <= -SYNTHETIC_IDS ? -1 : last - 1
+}
+
+export const PLACEHOLDER_MAX = DIACRITICS.length
+
 export interface PlaceholderCell {
   readonly id: number
   readonly row: number
@@ -303,7 +319,12 @@ export function resolvePlaceholder(
   numbers: readonly number[],
   left: PlaceholderCell | null,
 ): PlaceholderCell {
-  const id = numbers[2] !== undefined ? (fgId | (numbers[2] << 24)) >>> 0 : fgId
+  const id =
+    numbers[4] !== undefined
+      ? syntheticId(numbers[3] as number, numbers[4])
+      : numbers[2] !== undefined
+        ? (fgId | (numbers[2] << 24)) >>> 0
+        : fgId
   const continues = left !== null && left.id === id
   const row = numbers[0] ?? (continues ? left.row : 0)
   const col = numbers[1] ?? (continues && left.row === row ? left.col + 1 : 0)

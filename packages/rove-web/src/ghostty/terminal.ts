@@ -414,6 +414,9 @@ export class GhosttyTerminal {
         return
       case "clipboardWrite":
         this.emit("clipboardWrite", msg.request)
+        break
+      case "image":
+        this.emit("image", msg.event)
         return
       case "selection":
         this.resolveReq(msg.requestId, msg.value)

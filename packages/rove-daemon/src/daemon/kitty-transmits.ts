@@ -88,8 +88,17 @@ export class KittyTransmits {
     if (!body || body[0] !== 0x47) return
     const semi = body.indexOf(0x3b)
     const keys = parseKeys(body.subarray(1, semi === -1 ? body.length : semi).toString("latin1"))
-    const raw = Buffer.concat([OPEN, body, CLOSE])
-    if (this.upload && [...keys.keys()].every((k) => k === "m" || k === "q")) {
+    const control =
+      keys.get("a") === "T" ? [...keys].map(([k, v]) => (k === "a" ? "a=t" : `${k}=${v}`)).join(",") : null
+    const raw = control
+      ? Buffer.concat([
+          OPEN,
+          Buffer.from(`G${control}`, "latin1"),
+          semi === -1 ? Buffer.alloc(0) : body.subarray(semi),
+          CLOSE,
+        ])
+      : Buffer.concat([OPEN, body, CLOSE])
+    if (this.upload && ["t", "T"].includes(keys.get("a") ?? "t")) {
       this.upload.parts.push(raw)
       this.upload.bytes += raw.length
       if (this.upload.bytes > MAX_BYTES) this.upload = null

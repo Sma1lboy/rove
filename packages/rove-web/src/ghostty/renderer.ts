@@ -359,6 +359,7 @@ export class GhosttyRenderer {
         if (!cell) break
         if (
           !cell.text ||
+          cell.text.codePointAt(0) === 0x10eeee ||
           cell.style.invisible ||
           (cell.style.blink && !this.blinkVisible) ||
           cell.width === "spacer-tail" ||

@@ -1,63 +1,21 @@
-import type { RenderCell, ViewportSnapshot } from "@gespenst/core/headless"
+import { type ImageBox, type ImageEvent, ghosttyVisibleRuns } from "./ghostty/images.ts"
 import type { GhosttyTerminal } from "./ghostty/terminal.ts"
-import { KittyImages, type PlaceholderCell, placeholderDiacritics, resolvePlaceholder } from "./term-kitty.ts"
 import { TERM_IMAGES } from "./ui/shell.ts"
 
-export interface GhosttyImageRun extends PlaceholderCell {
-  readonly x: number
-  readonly y: number
-  len: number
-}
+export { ghosttyVisibleRuns }
 
-const PLACEHOLDER_TEXT = "\u{10EEEE}"
-const PLACEHOLDER_UTF8_LEAD = 0xf4
-
-function cellFgId(cell: RenderCell): number {
-  const src = cell.foregroundSource
-  if (src?.mode === "rgb") return (src.value.r << 16) | (src.value.g << 8) | src.value.b
-  if (src?.mode === "palette") return src.value
-  const fg = cell.foreground
-  if (fg) return (fg.r << 16) | (fg.g << 8) | fg.b
-  return 0
-}
-
-export function ghosttyVisibleRuns(snapshot: ViewportSnapshot): GhosttyImageRun[] {
-  const runs: GhosttyImageRun[] = []
-  for (let y = 0; y < snapshot.viewportRows.length; y++) {
-    const row = snapshot.viewportRows[y]
-    if (!row?.text.includes(PLACEHOLDER_TEXT)) continue
-    let left: PlaceholderCell | null = null
-    let run: GhosttyImageRun | null = null
-    for (const cell of row.cells) {
-      const numbers = placeholderDiacritics(cell.text)
-      if (!numbers) {
-        left = null
-        run = null
-        continue
-      }
-      const p = resolvePlaceholder(cellFgId(cell), numbers, left)
-      if (run && run.id === p.id && run.row === p.row && run.col + run.len === p.col && run.x + run.len === cell.x) {
-        run.len++
-      } else {
-        run = { ...p, x: cell.x, y, len: 1 }
-        runs.push(run)
-      }
-      left = p
-    }
-  }
-  return runs
-}
+const MAX_BITMAPS = 128
+const MAX_PLACEMENTS = 4096
 
 export interface GhosttyTermImages {
-  resetCursorImages(): void
-  push(bytes: Uint8Array): void
   redraw(back?: number): void
   dispose(): void
 }
 
 export function attachGhosttyImages(gterm: GhosttyTerminal, getBackground: () => string): GhosttyTermImages {
+  const bitmaps = new Map<string, ImageBitmap>()
+  const placements = new Map<number, { key: string; box: ImageBox } | null>()
   let canvas: HTMLCanvasElement | null = null
-  let scrollback = 0
   let frame = 0
   let active = false
   let disposed = false
@@ -65,7 +23,7 @@ export function attachGhosttyImages(gterm: GhosttyTerminal, getBackground: () =>
   let dirtyAgain = false
 
   const schedule = () => {
-    if (disposed || (!active && !canvas)) return
+    if (disposed || !active) return
     if (reading) {
       dirtyAgain = true
       return
@@ -73,10 +31,33 @@ export function attachGhosttyImages(gterm: GhosttyTerminal, getBackground: () =>
     if (!frame) frame = requestAnimationFrame(draw)
   }
 
-  const images = new KittyImages(() => {
+  const forget = (key: string) => {
+    bitmaps.get(key)?.close()
+    bitmaps.delete(key)
+  }
+
+  const onImage = (event: ImageEvent) => {
     active = true
+    if (event.type === "bitmap") {
+      forget(event.key)
+      bitmaps.set(event.key, event.bitmap)
+      for (const old of bitmaps.keys()) {
+        if (bitmaps.size <= MAX_BITMAPS) break
+        forget(old)
+      }
+    } else if (event.type === "place") {
+      placements.delete(event.id)
+      placements.set(event.id, { key: event.key, box: event.box })
+      for (const old of placements.keys()) {
+        if (placements.size <= MAX_PLACEMENTS) break
+        placements.delete(old)
+      }
+    } else if (event.type === "drop") {
+      for (const id of event.ids) if (placements.has(id) || id < 0) placements.set(id, null)
+    } else for (const key of event.keys) forget(key)
     schedule()
-  })
+  }
+  const offImage = gterm.on("image", onImage)
 
   const draw = () => {
     frame = 0
@@ -91,10 +72,11 @@ export function attachGhosttyImages(gterm: GhosttyTerminal, getBackground: () =>
         reading = false
         if (disposed) return
         const runs = ghosttyVisibleRuns(snapshot)
-        if (runs.length === 0 && !canvas && !images.hasPlacements) return
+        if (runs.length === 0 && !canvas) return
         if (!canvas) {
           canvas = document.createElement("canvas")
           canvas.className = TERM_IMAGES
+          canvas.dataset.termImages = ""
           gterm.element.append(canvas)
         }
         const dpr = window.devicePixelRatio || 1
@@ -109,9 +91,8 @@ export function attachGhosttyImages(gterm: GhosttyTerminal, getBackground: () =>
         if (!ctx) return
         ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
         ctx.clearRect(0, 0, w, h)
-        const cw = w / snapshot.cols
-        const ch = h / snapshot.rows
-        images.drawPlacements(ctx, cw, ch, scrollback)
+        const cw = gterm.geometry.cellWidthPx / dpr
+        const ch = gterm.geometry.cellHeightPx / dpr
         const background = getBackground()
         for (const run of runs) {
           const rx = run.x * cw
@@ -119,25 +100,32 @@ export function attachGhosttyImages(gterm: GhosttyTerminal, getBackground: () =>
           const rw = run.len * cw
           ctx.fillStyle = background
           ctx.fillRect(rx, ry, rw, ch)
-          const image = images.images.get(run.id)
-          const bitmap = image?.bitmap
-          if (!bitmap) {
+          const placement = placements.get(run.id)
+          if (placement === null) continue
+          const bitmap = placement ? bitmaps.get(placement.key) : undefined
+          if (!placement || !bitmap) {
+            if (placement === undefined && run.id < 0) continue
             ctx.fillStyle = "rgba(128, 128, 128, 0.14)"
             ctx.fillRect(rx, ry, rw, ch)
             continue
           }
-          const imgCols = image.cols ?? Math.ceil(bitmap.width / cw)
-          const imgRows = image.rows ?? Math.ceil(bitmap.height / ch)
-          const scale = Math.min((imgCols * cw) / bitmap.width, (imgRows * ch) / bitmap.height)
-          const dw = bitmap.width * scale
-          const dh = bitmap.height * scale
-          const bx = rx - run.col * cw + (imgCols * cw - dw) / 2
-          const by = ry - run.row * ch + (imgRows * ch - dh) / 2
+          const b = placement.box
+          let dx = b.dx * cw
+          let dy = b.dy * ch
+          let dw = b.dw * cw
+          let dh = b.dh * ch
+          if (b.contain) {
+            const scale = Math.min(dw / b.sw, dh / b.sh)
+            dx += (dw - b.sw * scale) / 2
+            dy += (dh - b.sh * scale) / 2
+            dw = b.sw * scale
+            dh = b.sh * scale
+          }
           ctx.save()
           ctx.beginPath()
           ctx.rect(rx, ry, rw, ch)
           ctx.clip()
-          ctx.drawImage(bitmap, bx, by, dw, dh)
+          ctx.drawImage(bitmap, b.sx, b.sy, b.sw, b.sh, rx - run.col * cw + dx, ry - run.row * ch + dy, dw, dh)
           ctx.restore()
         }
         if (dirtyAgain) schedule()
@@ -148,23 +136,14 @@ export function attachGhosttyImages(gterm: GhosttyTerminal, getBackground: () =>
   }
 
   return {
-    push(bytes) {
-      images.push(bytes)
-      if (!active && (images.images.size > 0 || bytes.includes(PLACEHOLDER_UTF8_LEAD))) {
-        active = true
-        schedule()
-      }
-    },
-    redraw(back = scrollback) {
-      scrollback = back
-      schedule()
-    },
-    resetCursorImages: () => images.resetCursorImages(),
+    redraw: schedule,
     dispose() {
       disposed = true
+      offImage.dispose()
       if (frame) cancelAnimationFrame(frame)
       canvas?.remove()
-      images.dispose()
+      for (const b of bitmaps.values()) b.close()
+      bitmaps.clear()
     },
   }
 }

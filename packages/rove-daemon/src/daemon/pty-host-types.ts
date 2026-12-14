@@ -59,6 +59,8 @@ export interface PtySessionState {
   modes: TerminalModeTrack
   ringModes: TerminalModeTrack
   readonly kitty: KittyTransmits
+  ringImageBytes?: number
+  imageBytes?: import("./image-bytes.ts").ImageBytes
   readonly emulatorSinks: Set<object>
   readonly sinks: Map<object, PtySink>
   parked: boolean

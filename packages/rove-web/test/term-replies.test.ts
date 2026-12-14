@@ -83,3 +83,15 @@ test("typing that arrives glued to a dropped reply is kept", () => {
 
   expect(g.sent).toEqual(["ab"])
 })
+
+test("a kitty graphics reply reaches the app live, and is dropped while the ring replays", () => {
+  const g = gate()
+  g.forward("\x1b_Gi=31;OK\x1b\\")
+  let parsed = () => {}
+  g.replay((done) => {
+    parsed = done
+  })
+  g.forward("\x1b_Gi=31;OK\x1b\\")
+  parsed()
+  expect(g.sent).toEqual(["\x1b_Gi=31;OK\x1b\\"])
+})

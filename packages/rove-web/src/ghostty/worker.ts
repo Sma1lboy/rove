@@ -7,6 +7,7 @@ import {
   resolveTerminalTheme,
 } from "@gespenst/core/headless"
 import { type CellGeometry, type GhosttyExt, extendGhostty } from "./ghostty-ext.ts"
+import { ImageFilter, type PixelSource } from "./images.ts"
 import type { MainToWorker, WorkerToMain } from "./protocol.ts"
 import { GhosttyRenderer } from "./renderer.ts"
 import { SmoothScrollController, edgeRowSpec } from "./smooth-scroll.ts"
@@ -26,6 +27,7 @@ let terminal: CoreTerminal | null = null
 let renderer: GhosttyRenderer | null = null
 let ext: GhosttyExt | null = null
 let geometry: CellGeometry = { cols: 80, rows: 24, cellWidth: 9, cellHeight: 18 }
+let images: ImageFilter | null = null
 let renderPending = false
 let forceNextRender = false
 let needFullSnapshot = false
@@ -135,6 +137,34 @@ function scheduleRender(force = false): Promise<void> {
   return p
 }
 
+function attachImages(t: CoreTerminal): ImageFilter {
+  const encoder = new TextEncoder()
+  const bitmap = (source: PixelSource): Promise<ImageBitmap> =>
+    source.rgba
+      ? createImageBitmap(new ImageData(source.rgba, source.width, source.height))
+      : createImageBitmap(new Blob([source.encoded ?? new Uint8Array()]))
+  return new ImageFilter({
+    write: (bytes) => t.write(bytes),
+    cursor: () => {
+      const s = t.bufferState()
+      return { x: s.cursorX, y: s.cursorY }
+    },
+    geometry: () => t.geometry,
+    viewport: () => t.viewport(),
+    reply: (text) => {
+      const data = encoder.encode(text).buffer as ArrayBuffer
+      post({ type: "input", data, source: "reply" }, [data])
+    },
+    emit: (event) => post({ type: "image", event }),
+    pixels: (key, source) => {
+      void bitmap(source).then(
+        (b) => post({ type: "image", event: { type: "bitmap", key, bitmap: b } }, [b]),
+        () => {},
+      )
+    },
+  })
+}
+
 async function handleMessage(msg: MainToWorker): Promise<void> {
   if (msg.type === "init") {
     const o = msg.options
@@ -163,6 +193,7 @@ async function handleMessage(msg: MainToWorker): Promise<void> {
       post({ type: "input", data: copy, source }, [copy])
     })
     terminal.on("clipboardWrite", (request) => post({ type: "clipboardWrite", request }))
+    images = attachImages(terminal)
     renderer.onSurfaceChange((surfaceIndex) => post({ type: "surfaceChange", surfaceIndex }))
     post({ type: "ready", backend: renderer.backend, surfaceIndex: renderer.surfaceIndex })
     return
@@ -175,7 +206,8 @@ async function handleMessage(msg: MainToWorker): Promise<void> {
   switch (msg.type) {
     case "write": {
       const bytes = new Uint8Array(msg.data)
-      t.write(bytes)
+      if (images) images.write(bytes)
+      else t.write(bytes)
       terminalDirty = true
       if (syncGate.observeWrite(bytes, isSyncMode(t))) {
         if (msg.requestId !== undefined) post({ type: "written", requestId: msg.requestId })
@@ -364,6 +396,7 @@ async function handleMessage(msg: MainToWorker): Promise<void> {
       runtime?.dispose()
       renderer = null
       terminal = null
+      images = null
       runtime = null
       return
   }
