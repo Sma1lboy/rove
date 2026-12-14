@@ -7,11 +7,11 @@ import {
   groupRecipients,
   memberLabel,
 } from "@sma1lboy/rove-core/bots/group.ts"
-import { IconAt } from "@tabler/icons-react"
+import { IconAt, IconDots } from "@tabler/icons-react"
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
 import { BotAvatar } from "./bot-avatar.tsx"
-import { GroupDialog } from "./bot-group-dialog.tsx"
+import { GroupDialog, dissolveGroup } from "./bot-group-dialog.tsx"
 import { useChatPicker } from "./chat-tools.tsx"
 import { everyVisible } from "./every-visible.ts"
 import { t } from "./i18n/index.ts"
@@ -19,6 +19,7 @@ import { useLinkBadges } from "./link-badges.tsx"
 import { MarkdownView } from "./markdown-view.tsx"
 import type { AppModel } from "./model.ts"
 import { usePromptField } from "./prompt-field.ts"
+import { openMenu } from "./rail-view.tsx"
 import { useRemembered } from "./remembered.ts"
 import { useStore } from "./store.ts"
 import { getDraft, setDraft, subscribeDrafts } from "./term-drafts.ts"
@@ -237,7 +238,8 @@ function GroupComposer({
 export function GroupChat({ model, id, back }: { model: AppModel; id: string; back: () => void }) {
   const tasks = useStore(model.tasks)?.tasks ?? []
   const read = useRemembered<GroupThread>(model, "bots.groupRead", { id })
-  const { group, turn } = read.value ?? {}
+  const { group, turn } = (!read.failed && read.value) || {}
+  const gone = read.failed && /Unknown group/.test(read.error ?? "")
   const busy = groupBusy(turn ?? null)
   useEffect(() => {
     if (busy) return everyVisible(1200, read.reload)
@@ -270,14 +272,41 @@ export function GroupChat({ model, id, back }: { model: AppModel; id: string; ba
             <>
               <div className={BOT_ROW_TEXT}>
                 <h1 className={`${PAGE_TITLE} truncate`}>{group.name}</h1>
-                <span className={BOT_ROW_SUB}>{group.members.map(memberLabel).join(" · ")}</span>
+                <span className="truncate text-meta text-foreground" data-group-roles="">
+                  {t("bots.youOwner")}
+                </span>
+                <span className={BOT_ROW_SUB}>
+                  {group.members
+                    .map((m, i) => (i ? memberLabel(m) : t("bots.defaultMember", { name: memberLabel(m) })))
+                    .join(" · ")}
+                </span>
               </div>
               <Button
                 className="flex-none"
-                disabled={busy || read.stale || read.failed}
+                disabled={busy || read.stale}
                 onClick={() => dialog.set(<GroupDialog model={model} group={group} saved={read.reload} />)}
               >
                 {t("bots.editGroup")}
+              </Button>
+              <Button
+                variant="icon"
+                className="flex-none touch:size-10"
+                aria-label={t("bots.groupActions")}
+                title={t("bots.groupActions")}
+                aria-haspopup="menu"
+                disabled={busy || read.stale}
+                onClick={(e) =>
+                  openMenu(e, [
+                    {
+                      label: t("bots.dissolve"),
+                      section: "danger",
+                      danger: true,
+                      run: () => dissolveGroup(model, group),
+                    },
+                  ])
+                }
+              >
+                <IconDots aria-hidden="true" />
               </Button>
             </>
           )}
@@ -291,7 +320,12 @@ export function GroupChat({ model, id, back }: { model: AppModel; id: string; ba
           }}
         >
           <div ref={list}>
-            {(!group || read.failed) && <SectionPending {...read} onRetry={read.reload} />}
+            {!group &&
+              (gone ? (
+                <p className="mx-auto my-10 max-w-80 text-center text-muted-foreground">{t("bots.groupGone")}</p>
+              ) : (
+                <SectionPending {...read} onRetry={read.reload} />
+              ))}
             {group && !turn && (
               <p className="mx-auto my-10 max-w-80 text-center text-muted-foreground">
                 {t("bots.groupHint", { name: group.members[0]?.name ?? "" })}
@@ -309,7 +343,7 @@ export function GroupChat({ model, id, back }: { model: AppModel; id: string; ba
           <GroupComposer
             model={model}
             group={group}
-            disabled={busy || read.stale || read.failed}
+            disabled={busy || read.stale}
             reload={() => {
               follow.current = true
               read.reload()

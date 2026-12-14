@@ -29,7 +29,16 @@ That one command creates `~/.rove/bots/scout/`, writes the prompt into its `SOUL
 
 ## Group chats
 
-In **Bots → New group**, select two to six visible bots on this computer. Give the group a name or keep the suggested one. Return through **Bots → Groups** and use **Edit group** to rename it or change who participates. New members can see recent group messages when they reply.
+Start a group in either of two places:
+
+- **Bots → New group**: select two to six visible bots on this computer. With fewer than two, the dialog says so and offers **New bot**.
+- **Add to group** (the people icon at the top of a bot's chat, or the bot's menu in Bots and the sidebar): pick an existing group to add the bot to, or **New group with** that bot already selected. Groups that already have the bot or six members are not offered.
+
+Give the group a name or keep the suggested one. Groups show under **Bots** in the sidebar and in **Bots → Groups**.
+
+You are the owner of every group you make; the group header shows **You · owner**, and the first bot you picked is marked as the default replier. Bots are only members. As the owner you can use **Edit group** to rename the group or add and remove bots (a group keeps at least two), and **Dissolve group** from the group's menu. Bots you add see recent group messages when they reply. A bot that is hidden or unavailable stays in the edit list until you remove it yourself. Edits and dissolving are refused while a reply is running or when someone else changed the group first.
+
+Dissolving asks first. The group leaves Bots and the sidebar and stops taking messages. Its bots, your private chats with them and the saved group messages under `~/.rove/bot-groups/` stay.
 
 - Write normally for a reply from the first bot you picked. The composer shows who will answer before you send.
 - Type `@` and choose one or more bots, for example `@Scout find the gaps. @Writer turn the findings into a checklist.` They answer once each in mention order. Each sees the earlier replies. Use `@everyone` for all members in selection order.

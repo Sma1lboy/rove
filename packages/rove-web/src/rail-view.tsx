@@ -1,7 +1,8 @@
 import { en as tasksEn, zh as tasksZh } from "@sma1lboy/rove-core/i18n/messages/tasks.ts"
-import type { MouseEvent } from "react"
+import type { MouseEvent, ReactNode } from "react"
 import { memo, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef } from "react"
 import type { TaskRow, TasksPayload } from "rove-bridge/protocol"
+import { GroupRailRows } from "./bot-group-rows.tsx"
 import { openNewBot } from "./bots-dialog.tsx"
 import { botNeedsCount, isBot, loadBotFace, watchNewBots } from "./bots.ts"
 import { useEngineIcons } from "./engine-icons.ts"
@@ -311,6 +312,27 @@ export const RailView = memo(function RailView({ model, narrow }: { model: AppMo
       onMenu={handlersFor(row.id).onMenu}
     />
   )
+  const botsAt = rows.findIndex((row) => row.id === `project:${BOTS_KEY}`)
+  const nextProject = rows.findIndex((row, i) => i > botsAt && row.kind === "project")
+  const searching = filters.search.active ? filters.search.query : ""
+  const groupsAt =
+    botsAt < 0
+      ? searching
+        ? 0
+        : -1
+      : filters.collapsed.has(`project:${BOTS_KEY}`)
+        ? -1
+        : nextProject < 0
+          ? rows.length
+          : nextProject
+  const withGroups = (body: ReactNode[]) =>
+    groupsAt < 0
+      ? body
+      : [
+          ...body.slice(0, groupsAt),
+          <GroupRailRows key="bot-groups" model={model} query={searching} task={(id) => byId.get(id)} />,
+          ...body.slice(groupsAt),
+        ]
   const archive = picked.size > 0 && <ArchiveButton model={model} picked={picked} clear={clearPick} />
   const nav = (
     <nav
@@ -386,46 +408,48 @@ export const RailView = memo(function RailView({ model, narrow }: { model: AppMo
             )}
             {recent && <RecentRow title={recent.title} />}
             <LaunchRows launches={launches} narrow={narrow} />
-            {rows.map((row, i) =>
-              row.kind === "round" ? (
-                <RoundRowView
-                  key={row.id}
-                  row={row}
-                  guides={row.depth > 1 ? treeGuides(rows, i) : undefined}
-                  repo={byState && row.depth === 1 ? rowRepo(row.tasks[0]) : undefined}
-                  cursor={row.id === keys.cursor}
-                  place={place(row)}
-                  onClick={() => keys.setCursor(row.id)}
-                  onMenu={
-                    row.tasks[0]?.groupTitle === undefined
-                      ? undefined
-                      : (e) => openMenu(e, ungroupItem(model, row.tasks, t("menu.ungroupAll")))
-                  }
-                />
-              ) : row.kind === "pane" ? (
-                <PaneRowView
-                  key={row.id}
-                  selectedTabId={row.task.id === activeTaskId ? selection.tabId : null}
-                  row={row}
-                  guides={treeGuides(rows, i)}
-                  cursor={row.id === keys.cursor}
-                  place={place(row)}
-                  onClick={() => {
-                    keys.setCursor(row.id)
-                    openPane(model, row)
-                    enterWorkspace()
-                  }}
-                  onMenu={(e) => {
-                    keys.setCursor(row.id)
-                    openMenu(e, paneEdits(model, row.task.id, row.tab, row.leaf))
-                  }}
-                />
-              ) : row.kind === "task" && isBot(row.task) && row.machine === undefined ? (
-                <BotArrival key={row.id} model={model} taskId={row.task.id}>
-                  {railRow(row, i)}
-                </BotArrival>
-              ) : (
-                railRow(row, i)
+            {withGroups(
+              rows.map((row, i) =>
+                row.kind === "round" ? (
+                  <RoundRowView
+                    key={row.id}
+                    row={row}
+                    guides={row.depth > 1 ? treeGuides(rows, i) : undefined}
+                    repo={byState && row.depth === 1 ? rowRepo(row.tasks[0]) : undefined}
+                    cursor={row.id === keys.cursor}
+                    place={place(row)}
+                    onClick={() => keys.setCursor(row.id)}
+                    onMenu={
+                      row.tasks[0]?.groupTitle === undefined
+                        ? undefined
+                        : (e) => openMenu(e, ungroupItem(model, row.tasks, t("menu.ungroupAll")))
+                    }
+                  />
+                ) : row.kind === "pane" ? (
+                  <PaneRowView
+                    key={row.id}
+                    selectedTabId={row.task.id === activeTaskId ? selection.tabId : null}
+                    row={row}
+                    guides={treeGuides(rows, i)}
+                    cursor={row.id === keys.cursor}
+                    place={place(row)}
+                    onClick={() => {
+                      keys.setCursor(row.id)
+                      openPane(model, row)
+                      enterWorkspace()
+                    }}
+                    onMenu={(e) => {
+                      keys.setCursor(row.id)
+                      openMenu(e, paneEdits(model, row.task.id, row.tab, row.leaf))
+                    }}
+                  />
+                ) : row.kind === "task" && isBot(row.task) && row.machine === undefined ? (
+                  <BotArrival key={row.id} model={model} taskId={row.task.id}>
+                    {railRow(row, i)}
+                  </BotArrival>
+                ) : (
+                  railRow(row, i)
+                ),
               ),
             )}
           </div>

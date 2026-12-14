@@ -1,3 +1,6 @@
+import { IconUsersPlus } from "@tabler/icons-react"
+import { inviteBot } from "./bot-group-dialog.tsx"
+import { canGroup } from "./bot-groups.ts"
 import { isBot } from "./bots.ts"
 import { chatSidebar, setChatMode, useChatMode } from "./chat-mode.ts"
 import { useContextPercent } from "./context-percent.ts"
@@ -9,6 +12,7 @@ import { launchPanel, usePanelShown, useTaskPanel } from "./panel-state.ts"
 import { ICONS } from "./panel-tabs.tsx"
 import { useChatReadable } from "./screen-chat.ts"
 import { useStore } from "./store.ts"
+import { Button } from "./ui/button.tsx"
 import { ContextWedge } from "./ui/chat-composer.tsx"
 import { PANEL_LAUNCH, iconButton } from "./ui/panel.ts"
 
@@ -50,6 +54,18 @@ export function PanelLauncher({ model, taskId }: { model: AppModel; taskId: stri
           </button>
         )
       })}
+      {task && canGroup(task) && (
+        <Button
+          variant="row"
+          className={iconButton({ on: false })}
+          title={t("bots.addToGroup")}
+          aria-label={t("bots.addToGroup")}
+          aria-haspopup="dialog"
+          onClick={() => inviteBot(model, task)}
+        >
+          <IconUsersPlus aria-hidden="true" />
+        </Button>
+      )}
     </div>
   )
 }

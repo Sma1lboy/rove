@@ -1,7 +1,9 @@
-import { IconMoodSmile } from "@tabler/icons-react"
+import { IconMoodSmile, IconUsersPlus } from "@tabler/icons-react"
 import { useState } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
 import { BotAvatar } from "./bot-avatar.tsx"
+import { inviteBot } from "./bot-group-dialog.tsx"
+import { canGroup } from "./bot-groups.ts"
 import { BotPanel } from "./bot-panel.tsx"
 import { nextBotReply } from "./bot-replies.ts"
 import { t } from "./i18n/index.ts"
@@ -19,6 +21,11 @@ export function PhoneBotButton({ model, task }: { model: AppModel; task: TaskRow
   return (
     <>
       <NextBotReply model={model} />
+      {canGroup(task) && (
+        <GlassButton kind="bot-group" label={t("bots.addToGroup")} onClick={() => inviteBot(model, task)}>
+          <IconUsersPlus className={NARROW_VIEW_ICON} aria-hidden="true" />
+        </GlassButton>
+      )}
       <GlassButton kind="bot" label={t("bots.panel")} onClick={() => setOpen(true)}>
         <IconMoodSmile className={NARROW_VIEW_ICON} aria-hidden="true" />
       </GlassButton>

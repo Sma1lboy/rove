@@ -1,5 +1,6 @@
 import { answerGroup, runMember } from "@sma1lboy/rove-core/bots/group-run.ts"
 import {
+  dissolveGroup,
   earlierTurns,
   listGroups,
   readThread,
@@ -59,6 +60,15 @@ export const groupOps: OpTable = {
         throw new BridgeError("BAD_ARGS", "Duplicate bot")
       const edit = args.id === undefined ? undefined : { id: text(args, "id", 36), updated: integer(args, "updated") }
       return saveGroup(text(args, "name", 100).trim(), groupMembers(members), edit)
+    },
+  },
+  "bots.groupDelete": {
+    kind: "write",
+    destructive: true,
+    wraps: "dissolveGroup: close a group; its bots, their private chats and saved turns stay",
+    async run(args) {
+      dissolveGroup(text(args, "id", 36), integer(args, "updated"))
+      return { ok: true }
     },
   },
   "bots.groupRead": {

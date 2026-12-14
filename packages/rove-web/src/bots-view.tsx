@@ -1,11 +1,12 @@
-import type { BotGroup } from "@sma1lboy/rove-core/bots/group.ts"
 import { IconDots, IconPlus } from "@tabler/icons-react"
 import { type ReactNode, useEffect, useState } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
 import { BotAvatar } from "./bot-avatar.tsx"
 import { botDetails, botDirectory } from "./bot-directory.ts"
 import { GroupChat } from "./bot-group-chat.tsx"
-import { GroupDialog, canGroup } from "./bot-group-dialog.tsx"
+import { newGroup } from "./bot-group-dialog.tsx"
+import { GroupFace } from "./bot-group-rows.tsx"
+import { canGroup, useGroups } from "./bot-groups.ts"
 import { workerErrorBadge } from "./bot-working.tsx"
 import { openNewBot } from "./bots-dialog.tsx"
 import { botAction, botNeedsCount, botStatusLabel, loadBotFace } from "./bots.ts"
@@ -15,12 +16,11 @@ import type { AppModel } from "./model.ts"
 import { usePageFocus, usePageKeys } from "./pages-kit.ts"
 import { BotAsks } from "./rail-row.tsx"
 import { openMenu } from "./rail-view.tsx"
-import { useRemembered } from "./remembered.ts"
 import { botManagementItems } from "./row-actions.tsx"
 import { useStore } from "./store.ts"
 import { archiveFlow } from "./task-flows.tsx"
 import { tc } from "./tui-copy.ts"
-import { dialog, page } from "./ui.ts"
+import { botGroupFocus, dialog, page } from "./ui.ts"
 import { BOT_AVATAR, BOT_AVATAR_HERO, BOT_ROW_TEXT } from "./ui/bot.ts"
 import { Button } from "./ui/button.tsx"
 import { EASE_COLORS } from "./ui/motion.tsx"
@@ -115,7 +115,8 @@ function BotRow({ model, task, asks }: { model: AppModel; task: TaskRow; asks: n
 
 function GroupRows({ model, term, open }: { model: AppModel; term: string; open: (id: string) => void }) {
   const tasks = useStore(model.tasks)?.tasks ?? []
-  const read = useRemembered<{ groups: BotGroup[] }>(model, "bots.groups", undefined)
+  const byId = new Map(tasks.map((row) => [row.id, row]))
+  const read = useGroups(model)
   if (!read.value) return <SectionPending {...read} onRetry={read.reload} rows={2} row="h-18" />
   const groups = read.value.groups.filter((group) =>
     [group.name, ...group.members.map((m) => m.name)].some((name) => name.toLowerCase().includes(term)),
@@ -123,21 +124,14 @@ function GroupRows({ model, term, open }: { model: AppModel; term: string; open:
   return (
     <ul className={`m-0 list-none p-0 ${staleClass(read.stale)}`}>
       {!groups.length && (
-        <li className="my-10 text-center text-muted-foreground">
-          {t(term ? "bots.noGroupMatch" : tasks.filter(canGroup).length >= 2 ? "bots.noGroups" : "bots.needBots")}
+        <li className="my-10 flex flex-col items-center gap-3 text-center text-muted-foreground">
+          {t(term ? "bots.noGroupMatch" : tasks.filter(canGroup).length >= 2 ? "bots.noGroups" : "bots.needAnother")}
+          {!term && <Button onClick={() => newGroup(model)}>{t("bots.newGroup")}</Button>}
         </li>
       )}
       {groups.map((group) => (
         <DirectoryRow key={group.id} open={() => open(group.id)}>
-          <span className="flex w-12 shrink-0 -space-x-4">
-            {group.members.slice(0, 2).map((m) => (
-              <BotAvatar
-                key={m.taskId}
-                task={tasks.find((task) => task.id === m.taskId) ?? { repo: m.id }}
-                className={`${BOT_AVATAR} size-8 first:mb-4 last:mt-4`}
-              />
-            ))}
-          </span>
+          <GroupFace group={group} task={(id) => byId.get(id)} large />
           <span className={`${BOT_ROW_TEXT} gap-1`}>
             <strong className="truncate text-title">{group.name}</strong>
             <span className="truncate text-meta text-muted-foreground">
@@ -153,21 +147,26 @@ function GroupRows({ model, term, open }: { model: AppModel; term: string; open:
 export function BotsView({ model }: { model: AppModel }) {
   const payload = useStore(model.tasks)
   const root = usePageFocus()
-  const [tab, setTab] = useState<"visible" | "hidden" | "groups">("visible")
-  const [group, setGroup] = useState<string | null>(null)
+  const group = useStore(botGroupFocus)
+  const setGroup = (id: string | null) => botGroupFocus.set(id)
+  const [tab, setTab] = useState<"visible" | "hidden" | "groups">(() => (group ? "groups" : "visible"))
   const [query, setQuery] = useState("")
   const { visible, hidden, empty, term, rows } = botDirectory(payload, tab === "hidden" ? tab : "visible", query)
   const openGroup = (id: string) => {
     setTab("groups")
     setGroup(id)
   }
+  const back = () => {
+    setTab("groups")
+    setGroup(null)
+  }
   usePageKeys((e) => {
     if (e.key !== "Escape" && e.key !== "q" && !(e.ctrlKey && e.key === "c")) return false
-    if (group) setGroup(null)
+    if (group) back()
     else page.set(null)
     return true
   })
-  if (group) return <GroupChat key={group} model={model} id={group} back={() => setGroup(null)} />
+  if (group) return <GroupChat key={group} model={model} id={group} back={back} />
   return (
     // biome-ignore lint/a11y/noNoninteractiveTabindex: the page takes focus for page navigation
     <div className={`group/pane ${PAGE_SCROLL}`} tabIndex={0} ref={root}>
@@ -175,19 +174,12 @@ export function BotsView({ model }: { model: AppModel }) {
         <div className={`${PG_TOP} items-center`}>
           <h1 className={PAGE_TITLE}>{t("bots.manager")}</h1>
           <div className={PG_ACTIONS}>
-            {payload && payload.tasks.filter(canGroup).length >= 2 && (
+            {payload && (
               <Button
-                onClick={() =>
-                  dialog.set(
-                    <GroupDialog
-                      model={model}
-                      saved={(next) => {
-                        setQuery("")
-                        openGroup(next.id)
-                      }}
-                    />,
-                  )
-                }
+                onClick={() => {
+                  setQuery("")
+                  newGroup(model)
+                }}
               >
                 {t("bots.newGroup")}
               </Button>

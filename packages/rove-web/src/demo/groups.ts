@@ -30,16 +30,24 @@ const history = new Map<string, GroupTurn[]>([
 
 export function demoGroups(op: string, args: Record<string, unknown>) {
   if (op === "bots.groups") return { groups: [...groups.values()] }
-  const id = String(args.id ?? groups.size)
+  const id = String(args.id ?? crypto.randomUUID())
   const group = groups.get(id)
   const turns = history.get(id) ?? []
   if (op === "bots.groupSave") {
-    const chosen = (args.members as { id: string }[]).flatMap((bot) => members.find((m) => m.id === bot.id) ?? [])
+    const chosen = groupMembers(
+      (args.members as { id: string; taskId: string }[]).map(
+        (bot) => members.find((m) => m.taskId === bot.taskId) ?? { ...bot, name: bot.id },
+      ),
+    )
     const next = { id, name: String(args.name), members: chosen, updated: Date.now(), seq: turns.length }
     groups.set(id, next)
     return next
   }
-  if (!group) return {}
+  if (!group) throw new Error("Unknown group")
+  if (op === "bots.groupDelete") {
+    groups.delete(id)
+    return { ok: true }
+  }
   if (op === "bots.groupRead") {
     const turn = turns.at(-1) ?? null
     if (turn?.replies.some((r) => r.state === "pending")) {

@@ -67,9 +67,10 @@ describe("an archived task", () => {
 describe("a bot's row", () => {
   const bot = task({ kind: "dir", branch: "", connector: "bot", repo: "/home/.rove/bots/scout", pinned: true })
 
-  test("offers only what a bot has, flat: its look, rename, pin, copy its id, hide it, and deleting the bot", () => {
+  test("offers only what a bot has, flat: its look, adding it to a group, rename, pin, copy its id, hide it, and deleting the bot", () => {
     expect(labels(bot)).toEqual([
       "Change look",
+      "Add to group",
       "Rename",
       "Unpin",
       "Copy session ID",
