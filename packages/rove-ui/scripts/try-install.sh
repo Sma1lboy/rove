@@ -36,7 +36,7 @@ cat > components.json <<JSON
   "registries": { "@rove": "http://localhost:$port/r/{name}.json" }
 }
 JSON
-bunx shadcn@latest add @rove/theme-rove @rove/button @rove/agent-status @rove/menu @rove/segmented @rove/tabs @rove/switch @rove/keycap @rove/dots @rove/error-line @rove/confirm-inline @rove/text-field @rove/number-field @rove/toolbar-search @rove/stale @rove/sheet @rove/swipe-row @rove/select @rove/menu-sheet @rove/settings-rows @rove/dialog @rove/toaster @rove/tooltip @rove/chip @rove/popover @rove/option-list @rove/chat-row @rove/chat-composer @rove/check-row @rove/nav-row @rove/resize-grip @rove/task-box @rove/pair-digits @rove/count-badge @rove/legend @rove/facts @rove/card-head @rove/section -y
+bunx shadcn@latest add @rove/theme-rove @rove/button @rove/agent-status @rove/menu @rove/segmented @rove/tabs @rove/switch @rove/keycap @rove/dots @rove/error-line @rove/confirm-inline @rove/text-field @rove/number-field @rove/toolbar-search @rove/stale @rove/sheet @rove/swipe-row @rove/select @rove/menu-sheet @rove/settings-rows @rove/dialog @rove/toaster @rove/tooltip @rove/chip @rove/popover @rove/option-list @rove/chat-row @rove/chat-composer @rove/check-row @rove/nav-row @rove/resize-grip @rove/task-box @rove/pair-digits @rove/count-badge @rove/legend @rove/facts @rove/card-head @rove/section @rove/phone -y
 cat > src/App.tsx <<'APP'
 import { useState } from "react"
 import { AGENT_STATES, AgentStatus } from "@/components/ui/rove/agent-status"
@@ -70,6 +70,7 @@ import { Select } from "@/components/ui/rove/select"
 import { Toaster, showToast } from "@/components/ui/rove/toaster"
 import { installTooltips } from "@/components/ui/rove/tooltip"
 import { Choice, Group, IntRow, ReadOnlyRow, TextRow, Toggle } from "@/components/ui/rove/settings-rows"
+import { NavButton, PhoneActions, PhoneGroup, PhoneListRow } from "@/components/ui/rove/phone"
 import { PickSheet } from "@/components/ui/rove/sheet"
 import { Pending, SectionPending, Stale } from "@/components/ui/rove/stale"
 import { SwipeRow } from "@/components/ui/rove/swipe-row"
@@ -103,6 +104,11 @@ export default function App() {
   return (
     <main className="flex min-h-screen flex-wrap items-center gap-2 bg-background p-6">
       <Button size="sm">Small</Button>
+      <NavButton kind="back" label="Back" onClick={() => {}} />
+      <PhoneGroup label="Sessions">
+        <PhoneListRow title="Fix login" subtitle="main" onClick={() => {}} />
+      </PhoneGroup>
+      <PhoneActions actions={[{ label: "Merge", tone: "accent" }]} />
       <Section title="Engine" trailing={<Legend text="a · b" />}>
         <CardHead name="Claude" note="Installed" />
         <Facts><Fact term="Version">2.4.1</Fact></Facts>

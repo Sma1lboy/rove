@@ -1,31 +1,11 @@
 import { CountBadge } from "@sma1lboy/rove-ui/count-badge.tsx"
 import { DialogClose as BaseDialogClose } from "@sma1lboy/rove-ui/dialog.tsx"
-import { IconChevronLeft, IconInbox, IconPlus, IconX } from "@tabler/icons-react"
+import { GlassButton, NavButton } from "@sma1lboy/rove-ui/phone.tsx"
+import { IconInbox, IconPlus } from "@tabler/icons-react"
 import type { ReactNode } from "react"
 import { t } from "../i18n/index.ts"
 import { useNarrow } from "../layout.ts"
-import { GLASS_HOVER, PRESS, SQUARE, SQUARE_BAR, glass } from "./glass.ts"
-
-export function GlassButton(props: {
-  size: "nav"
-  label: string
-  onClick: () => void
-  kind?: string
-  children: ReactNode
-}) {
-  return (
-    <button
-      type="button"
-      className={`pointer-events-auto relative grid flex-none cursor-pointer place-items-center size-11 ${SQUARE} ${glass()} ${GLASS_HOVER} text-foreground ${PRESS}`}
-      data-nav={props.kind}
-      aria-label={props.label}
-      title={props.label}
-      onClick={props.onClick}
-    >
-      {props.children}
-    </button>
-  )
-}
+import { GLASS_HOVER, PRESS, SQUARE_BAR, glass } from "./glass.ts"
 
 const SEGMENT = `pointer-events-auto relative grid h-full w-13 flex-none cursor-pointer place-items-center text-foreground first:rounded-l-[13px] last:rounded-r-[13px] ${GLASS_HOVER} ${PRESS}`
 
@@ -66,17 +46,6 @@ export function BarCapsule(props: {
   )
 }
 
-const ICONS = { back: IconChevronLeft, close: IconX } as const
-
-export function NavButton(props: { kind: keyof typeof ICONS; label: string; onClick: () => void }) {
-  const KindIcon = ICONS[props.kind]
-  return (
-    <GlassButton size="nav" kind={props.kind} label={props.label} onClick={props.onClick}>
-      <KindIcon className="size-5.5" aria-hidden="true" />
-    </GlassButton>
-  )
-}
-
 function TrayGlyph() {
   return <IconInbox className="size-5.5" aria-hidden="true" />
 }
@@ -92,4 +61,4 @@ export function DialogClose({ onClick }: { onClick: () => void }) {
   return <BaseDialogClose label={label} onClick={onClick} />
 }
 
-export { CountBadge }
+export { CountBadge, GlassButton, NavButton }

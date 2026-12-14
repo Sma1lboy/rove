@@ -19,7 +19,7 @@ export function PhoneBotButton({ model, task }: { model: AppModel; task: TaskRow
   return (
     <>
       <NextBotReply model={model} />
-      <GlassButton size="nav" kind="bot" label={t("bots.panel")} onClick={() => setOpen(true)}>
+      <GlassButton kind="bot" label={t("bots.panel")} onClick={() => setOpen(true)}>
         <IconMoodSmile className={NARROW_VIEW_ICON} aria-hidden="true" />
       </GlassButton>
       {open && !dialogOpen && (
@@ -41,7 +41,6 @@ function NextBotReply({ model }: { model: AppModel }) {
   const { bot, tabId, count } = next
   return (
     <GlassButton
-      size="nav"
       kind="bot-reply"
       label={t("bots.nextUnread", { name: bot.label, count })}
       onClick={() => model.select(bot.id, tabId)}
