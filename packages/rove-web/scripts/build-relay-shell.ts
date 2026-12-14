@@ -62,6 +62,7 @@ const css = [
   "#root{box-sizing:border-box;height:100%;overflow-y:auto;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}",
   "#relay-splash{box-sizing:border-box;min-height:100%;display:grid;grid-template-rows:calc(50dvh - 11px - 24px - env(safe-area-inset-top)) auto 1fr;justify-items:center;padding:24px;text-align:center}",
   '#relay-logo{grid-row:2;font:700 22px/1 "JetBrains Mono","IBM Plex Mono","SF Mono",Menlo,Consolas,ui-monospace,monospace;letter-spacing:.02em;white-space:nowrap;user-select:none;-webkit-user-select:none}',
+  "#relay-logo .b{color:var(--rs-accent)}",
   "#relay-logo .w i{display:inline-block;font-style:normal;animation:rs-hop 1.4s cubic-bezier(.3,0,.3,1) infinite}",
   "#relay-logo .w i:nth-child(2){animation-delay:.09s}#relay-logo .w i:nth-child(3){animation-delay:.18s}#relay-logo .w i:nth-child(4){animation-delay:.27s}",
   "#relay-logo[data-still] .w i{animation:none}",
@@ -107,7 +108,7 @@ const html = `<!doctype html>
     <style>${css}</style>
   </head>
   <body>
-    <div id="root"><main id="relay-splash"><div id="relay-logo" role="img" aria-label="rove"><span class="w" aria-hidden="true"><i>r</i><i>o</i><i>v</i><i>e</i></span></div><div id="relay-body"><p id="relay-status" role="status" aria-live="polite"></p><output id="relay-verify" hidden></output><form id="relay-pair" hidden><input id="relay-code" type="text" inputmode="latin" autocapitalize="characters" autocomplete="off" spellcheck="false" maxlength="12" /><button id="relay-pair-go" type="submit"></button></form><div id="relay-computers" hidden></div><div id="relay-actions"><button id="relay-retry" type="button" hidden></button><button id="relay-switch" class="ghost" type="button" hidden></button></div><details id="relay-details" hidden><summary id="relay-details-label"></summary><pre id="relay-detail-text"></pre><button id="relay-copy" class="ghost" type="button"></button></details></div></main></div>
+    <div id="root"><main id="relay-splash"><div id="relay-logo" role="img" aria-label="rove"><span class="b" aria-hidden="true">[</span> <span class="w" aria-hidden="true"><i>r</i><i>o</i><i>v</i><i>e</i></span> <span class="b" aria-hidden="true">]</span></div><div id="relay-body"><p id="relay-status" role="status" aria-live="polite"></p><output id="relay-verify" hidden></output><form id="relay-pair" hidden><input id="relay-code" type="text" inputmode="latin" autocapitalize="characters" autocomplete="off" spellcheck="false" maxlength="12" /><button id="relay-pair-go" type="submit"></button></form><div id="relay-computers" hidden></div><div id="relay-actions"><button id="relay-retry" type="button" hidden></button><button id="relay-switch" class="ghost" type="button" hidden></button></div><details id="relay-details" hidden><summary id="relay-details-label"></summary><pre id="relay-detail-text"></pre><button id="relay-copy" class="ghost" type="button"></button></details></div></main></div>
     <script type="module">${js}</script>
   </body>
 </html>

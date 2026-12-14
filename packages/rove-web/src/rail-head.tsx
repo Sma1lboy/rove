@@ -1,5 +1,4 @@
 import type { PhoneBarSlotData } from "@sma1lboy/rove-core/theme/package/index.ts"
-import { BotAvatar } from "./bot-avatar.tsx"
 import { t } from "./i18n/index.ts"
 import { openConnectors } from "./layout.ts"
 import type { AppModel } from "./model.ts"
@@ -9,15 +8,12 @@ import { PhoneComputer, PhoneExtensions, PhoneRoutines } from "./rail-phone.tsx"
 import type { useStatusFilter } from "./rail-status-filter.ts"
 import { ThemeSlot } from "./theme-package/declarative.tsx"
 import { startNewUngrouped } from "./ui.ts"
-import { BOT_AVATAR_ROW } from "./ui/bot.ts"
 import { INBOX_CHIP } from "./ui/overlay.ts"
 import { ConnectorsButton } from "./ui/phone-rows.tsx"
 import { RAIL_HEAD } from "./ui/rail.ts"
 import { RefreshRoveButton } from "./ui/refresh-rove-button.tsx"
-import { HEAD_CHIP, WORDMARK } from "./ui/shell.ts"
+import { BRACKET, HEAD_CHIP, WORDMARK } from "./ui/shell.ts"
 import { UpdateChip } from "./update-view.tsx"
-
-const ROVE_AVATAR = { repo: "bots/rove" }
 
 export function RailHead({
   model,
@@ -45,9 +41,8 @@ export function RailHead({
   const pages = usePageNav(model)
   const head = (
     <header className={RAIL_HEAD}>
-      <span className={`${WORDMARK} inline-flex items-center gap-1.5`}>
-        <BotAvatar task={ROVE_AVATAR} className={BOT_AVATAR_ROW} />
-        <span data-wordmark>rove</span>
+      <span className={WORDMARK} data-wordmark>
+        <span className={BRACKET}>[</span> rove <span className={BRACKET}>]</span>
       </span>
       <PhoneComputer model={model} />
       <span className="mr-auto" />
