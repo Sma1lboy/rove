@@ -1,5 +1,6 @@
 import { menuClass } from "@sma1lboy/rove-ui/menu.tsx"
-import { OptionList, SearchList } from "@sma1lboy/rove-ui/option-list.tsx"
+import { OptionList } from "@sma1lboy/rove-ui/option-list.tsx"
+import { Command, CommandInput, CommandItem, CommandList } from "@ui-sdk/react/command"
 import { type CSSProperties, useRef, useState } from "react"
 import { NERD } from "../rail-glyphs.ts"
 import { Button } from "../ui/button.tsx"
@@ -27,11 +28,20 @@ import {
   PR_LIST_STATS,
   PR_LIST_TITLE,
 } from "../ui/rail.ts"
+import {
+  SEARCH_HEAD,
+  SEARCH_MARK,
+  SEARCH_ROW_HEAD,
+  SEARCH_ROW_META,
+  SEARCH_ROW_TITLE,
+  SEARCH_SNIPPET,
+  searchRowClass,
+} from "../ui/search.ts"
 import { LookDots } from "../ui/status-dots.tsx"
-import { KICKER } from "../ui/text.ts"
+import { INPUT, KICKER } from "../ui/text.ts"
 import { TOAST_TILE_ACTION, TOAST_TILE_CARD } from "../ui/toaster.tsx"
 import { USG_BAR, USG_DAY, USG_SEG } from "../ui/usage.ts"
-import { typed, useHeld, useT } from "./clock.ts"
+import { at, typed, useHeld, useT } from "./clock.ts"
 import { CLAUDE_ICON, CODEX_ICON, COPILOT_ICON, KIMI_ICON } from "./icons.ts"
 
 const DIFF: readonly (readonly [string, string, string, string])[] = [
@@ -221,11 +231,24 @@ export function BoardTile() {
 }
 
 const HITS = [
-  { key: "a", text: "Fix the flaky login test", dim: "task · running" },
-  { key: "b", text: "Add login with a passkey", dim: "task · done" },
-  { key: "c", text: "the login button moved, so the click missed", dim: "chat · 2m" },
-  { key: "d", text: "retry the login step once", dim: "chat · 1h" },
+  { key: "a", text: "Fix the flaky login test", meta: "task · running" },
+  { key: "b", text: "Add login with a passkey", meta: "task · done" },
+  { key: "c", text: "the login button moved, so the click missed", meta: "chat · 2m" },
+  { key: "d", text: "retry the login step once", meta: "chat · 1h" },
 ] as const
+
+function Marked(props: { text: string; query: string }) {
+  const at = props.text.toLowerCase().indexOf(props.query)
+  if (at < 0) return props.text
+  const end = at + props.query.length
+  return (
+    <>
+      {props.text.slice(0, at)}
+      <mark className={SEARCH_MARK}>{props.text.slice(at, end)}</mark>
+      {props.text.slice(end)}
+    </>
+  )
+}
 
 export function SearchTile() {
   const t = useT(2000)
@@ -233,22 +256,54 @@ export function SearchTile() {
   const held = useHeld(tile)
   const demo = t > 7000 ? "" : typed("login", t, 500, 160)
   const [own, setOwn] = useState(demo)
-  const [picked, setPicked] = useState("")
   if (!held && own !== demo) setOwn(demo)
-  const query = (held ? own : demo).trim().toLowerCase()
-  const rows = query ? HITS.filter((h) => `${h.text} ${h.dim}`.toLowerCase().includes(query)) : []
+  const shown = held ? own : demo
+  const query = shown.trim().toLowerCase()
+  const cursor = at(t, [
+    [0, 0],
+    [3200, 1],
+    [4400, 2],
+    [5600, 1],
+  ])
+  const rows = query.length >= 3 ? HITS.filter((h) => `${h.text} ${h.meta}`.toLowerCase().includes(query)) : []
   return (
-    <div ref={tile} className="flex h-full flex-col font-sans">
-      <SearchList
-        placeholder="Search tasks and chats"
-        empty={query ? "No task or chat matches" : ""}
-        rows={rows.map((h) => ({ ...h, checked: h.key === picked }))}
-        query={held ? own : demo}
-        onQuery={setOwn}
-        onPick={setPicked}
-        autoFocus={false}
-      />
-    </div>
+    <Command
+      ref={tile}
+      className="flex h-full flex-col gap-1.5 font-sans"
+      query={shown}
+      onQueryChange={setOwn}
+      filter={false}
+      loop
+    >
+      <div className={`${INPUT} flex items-center gap-2`}>
+        <span className="text-subtle">⌘K</span>
+        <CommandInput
+          className="field-sizing-content min-w-1 max-w-full border-0 bg-transparent p-0 text-inherit outline-none placeholder:text-subtle"
+          placeholder="Search tasks and chats"
+          aria-label="Search tasks and chats"
+          spellCheck={false}
+        />
+        {!held && query && <span className="-ml-2 inline-block h-3.5 w-px bg-primary" />}
+      </div>
+      <CommandList className="flex min-h-0 flex-col gap-1.5 pt-2">
+        {rows.length > 0 && <p className={SEARCH_HEAD}>Tasks and chats</p>}
+        {rows.map((hit, i) => (
+          <CommandItem
+            key={hit.key}
+            value={hit.key}
+            label={hit.text}
+            className={(s) => `${searchRowClass(held ? s.highlighted : i === cursor)} motion-safe:animate-rise-in`}
+          >
+            <div className={SEARCH_ROW_HEAD}>
+              <span className={i < 2 ? SEARCH_ROW_TITLE : `${SEARCH_SNIPPET} min-w-0 flex-1 truncate`}>
+                <Marked text={hit.text} query={query} />
+              </span>
+              <span className={SEARCH_ROW_META}>{hit.meta}</span>
+            </div>
+          </CommandItem>
+        ))}
+      </CommandList>
+    </Command>
   )
 }
 
