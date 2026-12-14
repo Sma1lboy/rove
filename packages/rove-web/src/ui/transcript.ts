@@ -4,7 +4,6 @@ export {
   CHAT_ROW,
   CHAT_ROW_CHEVRON,
   CHAT_ROW_FOLD,
-  CHAT_ROW_GLYPH,
   CHAT_ROW_LEAD,
   chatRowSummary,
   toolDot,
@@ -55,6 +54,8 @@ export const chatSaidClass = (role: string, fresh: boolean): string =>
 export const CHAT_FOOT =
   "absolute left-0 -bottom-5.5 z-1 flex opacity-0 group-hover/entry:opacity-100 focus-within:opacity-100 touch:static touch:mt-0.5 touch:-ml-3 touch:opacity-100"
 
+export const CHAT_ROW_DOTS = "inline-flex items-center gap-0.5 text-primary"
+export const CHAT_ROW_DOT_PULSE = "block size-[3px] rounded-full bg-current motion-safe:animate-dot"
 export const CHAT_ROW_STEP = "mt-0.5 first:mt-0"
 export const CHAT_ROW_AFTER_SAID = "mt-1.5"
 export const CHAT_ROW_WHEN = "flex-none text-subtle-foreground tabular-nums"
