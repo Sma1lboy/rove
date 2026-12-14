@@ -56,7 +56,7 @@ var ROVE_I18N = (function () {
     'bring.s1': '<b>把指令贴进一个包文件。</b>把原来写好的人设、说话方式和边界贴到 JSON 的 <code>prompt</code> 字段里，补上 <code>id</code>、<code>name</code> 和 <code>description</code>。',
     'bring.s2': '<b>放到任何能直链访问的地方。</b>公开 GitHub 仓库（点 <b>Raw</b> 复制地址）、GitHub Gist 或你自己的服务器都可以。',
     'bring.s3': '<b>运行 <code>rove bot install &lt;地址&gt;</code>。</b>Rove 会在本机建好这个 bot，把提示词写进 <code>SOUL.md</code>，装完它就会自己开口打招呼。',
-    'bring.p3': '想让更多人在这里看到？把包文件加到 <span class="mono">packages/rove-landing/bots/</span> 并在 <span class="mono">bots.json</span> 里补一条，提一个 PR 就行。更多用法见 <a href="https://docs.rove.run/rove/bots">docs.rove.run/rove/bots</a>。',
+    'bring.p3': '想让更多人在这里看到？给公开的 GitHub 仓库加上 <span class="mono">rove-bot</span> topic，在根目录或每个子文件夹放一个 <span class="mono">rove-bot.json</span>；也可以提 PR 往 <a href="https://github.com/Sma1lboy/rove-bots">Sma1lboy/rove-bots</a> 加一个文件夹。下一次每日扫描后就会出现在这里，不符合上面格式的会被跳过。更多用法见 <a href="https://docs.rove.run/rove/bots">docs.rove.run/rove/bots</a>。',
     'footer.docs': '文档', 'footer.bots': 'Bots', 'footer.mods': '模组', 'footer.themesLink': '主题', 'footer.changelog': '更新日志', 'footer.keybindings': '快捷键',
     'ga.copyright': '© 2026 Sma1lboy。MIT 许可。',
   };
@@ -111,7 +111,7 @@ var ROVE_I18N = (function () {
     'bring.s1': '<b>Paste its instructions into a package JSON.</b> Copy the persona, tone and rules you wrote into the <code>prompt</code> field, along with an <code>id</code>, <code>name</code> and <code>description</code>.',
     'bring.s2': '<b>Put the file at any direct HTTPS link.</b> A public GitHub repository (click <b>Raw</b>), a GitHub Gist, or your own host all work.',
     'bring.s3': '<b>Run <code>rove bot install &lt;url&gt;</code>.</b> Rove creates the bot on your machine, writes your prompt into <code>SOUL.md</code>, and the bot greets you on its own.',
-    'bring.p3': 'Want your bot listed on this page? Open a PR adding your JSON under <span class="mono">packages/rove-landing/bots/</span> and an entry in <span class="mono">bots.json</span>. More on how bots work: <a href="https://docs.rove.run/rove/bots">docs.rove.run/rove/bots</a>.',
+    'bring.p3': 'Want your bot listed here? Add the <span class="mono">rove-bot</span> topic to a public GitHub repo with a <span class="mono">rove-bot.json</span> at its root or in each folder, or open a PR adding a folder to <a href="https://github.com/Sma1lboy/rove-bots">Sma1lboy/rove-bots</a>. It shows up after the next daily scan; a package that breaks the format above is skipped. More on how bots work: <a href="https://docs.rove.run/rove/bots">docs.rove.run/rove/bots</a>.',
     'footer.docs': 'Docs', 'footer.bots': 'Bots', 'footer.mods': 'Mods', 'footer.themesLink': 'Themes', 'footer.changelog': 'Changelog', 'footer.keybindings': 'Keybindings',
     'ga.copyright': '© 2026 Sma1lboy. MIT license.',
   };
@@ -213,7 +213,7 @@ var ROVE_I18N = (function () {
 
   function installCmd(it) {
     if (it.id === 'rove') return 'rove api bot-create --template rove';
-    return 'rove bot install https://rove.run' + it.package;
+    return 'rove bot install ' + (it.package.charAt(0) === '/' ? 'https://rove.run' + it.package : it.package);
   }
 
   function descOf(it) {
@@ -225,7 +225,7 @@ var ROVE_I18N = (function () {
   }
 
   function isOfficial(it) {
-    return String(it.by || '').toLowerCase() === 'rove';
+    return it.official === true;
   }
 
   function avatarHtml(it) {
