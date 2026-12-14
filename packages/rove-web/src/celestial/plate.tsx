@@ -8,7 +8,7 @@ import type { SkyScene } from "./visits.ts"
 
 const PITCH = 3
 const DOT = 2
-const TOKEN = ["", "--color-subtle", "--color-muted", "--color-ink", "--color-accent"] as const
+const TOKEN = ["", "--color-subtle", "--color-muted-foreground", "--color-ink", "--color-primary"] as const
 const FRAMES = { orbit: orbitFrame, rings: ringsFrame, comet: cometFrame }
 const STILL_T = 7
 
