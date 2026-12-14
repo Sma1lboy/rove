@@ -135,7 +135,6 @@ export const en = {
     joinNote:
       "{name} joins as a member and sees recent messages in that group when it replies. Your private chat with it is not shared.",
     alreadyIn: "Already in {names}",
-    noOpenGroups: "No group it can join yet. Full groups (6 bots) are not listed.",
     newGroupWith: "New group with {name}",
     join: "Add to group",
     needAnother: "A group needs 2–6 bots on this computer. Add another bot, then come back here.",
@@ -336,7 +335,6 @@ export const zh: typeof en = {
     inviteTitle: "把 {name} 拉入群聊",
     joinNote: "{name} 以成员身份加入，在群里回复时能看到群里的近期消息。你和它的单聊不会共享。",
     alreadyIn: "已在 {names}",
-    noOpenGroups: "暂时没有它能加入的群。满员（6 个 Bot）的群不显示。",
     newGroupWith: "和 {name} 新建群聊",
     join: "拉入群聊",
     needAnother: "群聊需要本机 2–6 个可用 Bot。先再建一个 Bot，再回来建群。",
