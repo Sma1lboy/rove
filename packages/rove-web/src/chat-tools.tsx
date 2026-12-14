@@ -2,6 +2,7 @@ import { IconBolt, IconHandStop, IconListCheck, IconPencilCheck, IconShieldOff }
 import { type KeyboardEvent, type RefObject, useCallback, useEffect, useId, useMemo, useRef, useState } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
 import { isBot } from "./bots.ts"
+import { caretPoint } from "./caret.ts"
 import { ChatEngineChip } from "./chat-engine-chip.tsx"
 import {
   type PickerCommand,
@@ -276,6 +277,7 @@ export function useChatPicker(o: {
   model: AppModel
   task: TaskRow | undefined
   members?: readonly PickerItem[]
+  insert?: (item: PickerItem) => string
   on: boolean
   text: string
   setText: (text: string) => void
@@ -317,7 +319,8 @@ export function useChatPicker(o: {
   // biome-ignore lint/correctness/useExhaustiveDependencies: the trigger is its kind, start and query
   const items = useMemo(() => {
     if (!open || !trigger) return []
-    if (o.members) return o.members.filter((m) => m.name.toLowerCase().includes(trigger.query.toLowerCase()))
+    if (o.members)
+      return o.members.filter((m) => `${m.name} ${m.note ?? ""}`.toLowerCase().includes(trigger.query.toLowerCase()))
     const sessions = (tasks ?? [])
       .filter((row) => row.id !== taskId && !row.deleting)
       .map((row) => ({ id: row.id, label: row.label }))
@@ -343,7 +346,7 @@ export function useChatPicker(o: {
   const track = (el: HTMLTextAreaElement) => setCaret(el.selectionStart ?? el.value.length)
   const accept = (item: PickerItem) => {
     if (!trigger) return
-    const next = applyPick(text, caret, trigger, item.insert)
+    const next = applyPick(text, caret, trigger, o.insert?.(item) ?? item.insert)
     o.setText(next.text)
     setCaret(next.caret)
     requestAnimationFrame(() => {
@@ -384,7 +387,11 @@ export function useChatPicker(o: {
         name: item.name,
         note: item.builtin ? t(`chatbar.command.${item.name.slice(1)}`) : (item.note ?? ""),
         session: item.group === "session",
+        lead: item.lead,
+        trail: item.trail,
+        dim: item.dim,
       }))}
+      anchor={o.members && trigger ? () => caretPoint(o.field.current as HTMLTextAreaElement, trigger.from) : undefined}
       at={at}
       empty={t("chatbar.pick.none")}
       onHover={(i) => setCursor({ of, at: i })}

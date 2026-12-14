@@ -1,4 +1,5 @@
 import { fuzzyMatch } from "@sma1lboy/rove-core/lib/fuzzy.ts"
+import type { ReactNode } from "react"
 
 export interface PickerTrigger {
   readonly kind: "slash" | "at"
@@ -14,6 +15,9 @@ export interface PickerCommand {
 
 export interface PickerItem {
   readonly key: string
+  readonly lead?: ReactNode
+  readonly trail?: ReactNode
+  readonly dim?: boolean
   readonly group: "command" | "file" | "session"
   readonly name: string
   readonly note?: string

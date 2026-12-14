@@ -21,6 +21,7 @@ export interface ClaudeHeadlessArgs {
   readonly sessionId?: string
   readonly model?: string
   readonly effort?: string
+  readonly judge?: boolean
   readonly mode?: HeadlessMode
   readonly addDirs: readonly string[]
   readonly prompt?: string
@@ -43,9 +44,11 @@ export function parseClaudeHeadlessArgs(argv: readonly string[]): ClaudeHeadless
   const addDirs: string[] = []
   const words: string[] = []
   let bypass = false
+  let judge = false
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i] as string
     if (arg === "--dangerously-skip-permissions") bypass = true
+    else if (arg === "--judge") judge = true
     else if (arg.startsWith("--add-dir=")) addDirs.push(arg.slice("--add-dir=".length))
     else if (VALUE_FLAGS.has(arg)) values.set(arg, argv[++i] ?? "")
     else if (!arg.startsWith("-")) words.push(arg)
@@ -58,6 +61,7 @@ export function parseClaudeHeadlessArgs(argv: readonly string[]): ClaudeHeadless
     ...(values.get("--session-id") ? { sessionId: values.get("--session-id") } : {}),
     ...(values.get("--model") ? { model: values.get("--model") } : {}),
     ...(values.get("--effort") ? { effort: values.get("--effort") } : {}),
+    ...(judge ? { judge } : {}),
     ...(mode ? { mode } : {}),
     addDirs,
     ...(words.length > 0 ? { prompt: words.join(" ") } : {}),
@@ -249,6 +253,14 @@ export const runClaudeHeadless: HeadlessRunner = async (argv, host) => {
     ...(args.mode === "bypassPermissions" ? { allowDangerouslySkipPermissions: true } : {}),
     stderr: (data) => host.note(data.trimEnd()),
     ...(Object.keys(endpoint).length > 0 ? { env: { ...(process.env as Record<string, string>), ...endpoint } } : {}),
+    ...(args.judge && {
+      systemPrompt: "Answer only with the single line of JSON the user asks for.",
+      settingSources: [],
+      tools: [],
+      maxTurns: 1,
+      persistSession: false,
+      includePartialMessages: false,
+    }),
   }
   const session = query({ prompt: prompts(), options })
   let currentModel: string | null = args.model ?? endpoint.ANTHROPIC_MODEL ?? null

@@ -122,7 +122,6 @@ export function GroupDialog({
                 icon={<BotAvatar task={bot} className={BOT_AVATAR_ROW} />}
                 disabled={busy || (!checked && selected.length >= GROUP_LIMIT)}
                 onToggle={() => toggle(bot.id)}
-                right={selected[0] === bot && <span className={BOT_ROW_SUB}>{t("bots.firstReply")}</span>}
               />
             )
           })}

@@ -2,43 +2,42 @@
 
 A group chat puts two to six of your bots in one thread. Use it to get several answers to one question, or to pass one bot's answer to the next.
 
-![You mention Scout and Writer in a three-bot group: Scout replies first, Writer replies second and sees Scout's reply, the bot you did not mention stays quiet, and a message you send meanwhile waits in the queue](assets/automation/bots-groups.svg)
+![You ask a three-bot group a question without mentioning anyone: Scout decides to speak, Writer reads Scout's reply and speaks, Ledger decides it is not its field and stays quiet, and a message you send meanwhile waits in the queue](assets/automation/bots-groups.svg)
 
-**Every bot that replies spends its own engine quota.** `@everyone` in a six-bot group is six replies, and **Discuss** doubles that.
+**Every bot spends its own engine quota.** Each bot makes a short call to decide whether to reply, and a full call only if it does. A message to a six-bot group where two bots answer costs at least eight calls: six decisions, two replies, plus one more decision for each other bot after each reply.
 
 ## Start a group
 
 1. Click the people icon beside **Bots** in the sidebar (**New group**).
-2. Pick two to six bots. The first one you pick replies by default.
+2. Pick two to six bots.
 3. Name the group or keep the suggested name, then click **Start chat**.
 
 To add one bot to a group, choose **Add to group** at the top of its chat or in its menu. **Make a new bot** in the dialog creates one and returns you to the same draft.
 
 Groups show under **Bots** in the sidebar and in **Bots → Groups**.
 
-## Pick who replies
+## Who replies
 
-| You write | Who replies |
-|---|---|
-| A plain message | The default replier |
-| `@Scout …` | Scout |
-| `@Scout … @Writer …` | Each once, in mention order |
-| `@everyone …` | Every member, in the order you picked them |
+It works like a group chat with people. Whoever you **@** answers; the others chime in only when the topic is theirs.
 
-```text
-@Scout find the gaps. @Writer turn the findings into a checklist.
-```
+- `@Scout` means Scout answers. It replies straight away, without deciding first. If Scout is unavailable, fails or you stop it, the chat says so.
+- `@everyone` means every bot answers.
+- Every other bot still reads the message and decides for itself. It joins only if the topic is close to its role, its current work or what was said before, and it has something new. It does not reply just to agree, add something general or be polite.
+- With no **@** there is no default bot. Each one decides, and all of them may stay quiet.
+- When a bot replies, the others read it and decide again, the bot you mentioned included: it answers again only if there is something new for it. An **@** in a bot's reply does not make another bot answer. The conversation ends on its own when nobody has anything new.
+- A bot is never asked about its own reply, and only your messages start a conversation.
 
-The composer shows who will answer before you send. Each bot sees the replies before it. Only your messages start replies, so a bot that mentions another bot starts nothing. An unavailable bot gets a status line and the others carry on.
+Bots that stayed quiet show as one line, **Nothing to add from …**. If nobody had anything to add, the chat says so. A long back-and-forth stops after 24 engine calls or 10 minutes and says it stopped.
 
-**Discuss** (the speech-bubbles button) runs two rounds: the named bots reply, then each answers the others once. Name nobody to include everyone. Naming one bot is refused. It switches off after each message.
+**Stop** in the composer works at any time, even while a bot is deciding or you are typing. It ends the call that is running, and nothing after it runs.
+
+How a bot decides: it gets its `SOUL.md`, your message, and what was already said, and answers yes or no in one line. Bots you mention skip this and answer. With Claude this is a bare one-turn call with no tools, settings or MCP servers, at low effort, on the same model and endpoint. Codex runs it at low reasoning effort with its usual setup. Other engines get the plain call. An answer that is not the expected line counts as a failure, never as a yes.
 
 ## While bots are replying
 
 - Send again and the message waits above the composer, up to five. Waiting messages go out in order. Remove one with **×**.
-- **Stop the next replies** skips replies that have not started. The running one finishes.
 - If the group's members change first, a waiting message shows **Not sent: the group changed**.
-- If Rove restarted during a reply, waiting messages stay until you choose **Send the waiting messages in order**.
+- If Rove restarted during a conversation, waiting messages stay until you choose **Send the waiting messages in order**.
 
 ## Attach files
 

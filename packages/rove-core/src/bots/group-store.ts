@@ -5,14 +5,13 @@ import { acquireSync, releaseSync } from "../orchestrator/index/lockfile.ts"
 import {
   type BotGroup,
   GROUP_QUEUE,
+  GROUP_TURN_MS,
   type GroupMember,
   type GroupPost,
   type GroupQueued,
-  type GroupReply,
   type GroupThread,
   type GroupTurn,
   groupBusy,
-  groupTargets,
 } from "./group.ts"
 import { botsDir } from "./store.ts"
 
@@ -59,14 +58,14 @@ interface SavedTurn extends GroupTurn {
 
 function readTurn(id: string, seq: number): GroupTurn {
   const { pid, deadline, ...turn }: SavedTurn = JSON.parse(readFileSync(file(id, seq), "utf8"))
-  if (turn.replies.some((reply) => reply.state === "pending")) {
-    try {
-      process.kill(pid, 0)
-      if (Date.now() <= deadline) return turn
-    } catch {}
-    return { ...turn, replies: turn.replies.map((r) => (r.state === "pending" ? { ...r, state: "interrupted" } : r)) }
-  }
-  return turn
+  if (!groupBusy(turn)) return turn
+  try {
+    process.kill(pid, 0)
+    if (Date.now() <= deadline) return turn
+  } catch {}
+  const { open: _, ...closed } = turn
+  const replies = turn.replies.map((r) => (r.state === "pending" ? { ...r, state: "interrupted" as const } : r))
+  return { ...closed, replies, ended: "interrupted" }
 }
 
 const readQueue = (id: string): GroupQueued[] =>
@@ -121,26 +120,16 @@ export function dissolveGroup(id: string, updated: number): void {
 
 export const GROUP_REPLY_MS = 120_000
 
-function recipients(group: BotGroup, text: string, rounds?: number): GroupMember[] {
-  const members = groupTargets(group.members, text, rounds)
-  if (!members.length) throw new Error("Unknown group mention")
-  return members
-}
-
-function startTurn(old: BotGroup, post: GroupPost) {
-  const rounds = post.rounds ?? 1
-  const members = recipients(old, post.text, rounds)
-  if (rounds > 1 && members.length < 2) throw new Error("A discussion needs two bots")
+function startTurn(old: BotGroup, { text, files }: GroupPost) {
   const group = { ...old, seq: old.seq + 1, updated: Math.max(Date.now(), old.updated + 1) }
-  const replies: GroupReply[] = []
-  for (let round = 1; round <= rounds; round++)
-    for (const member of members) replies.push({ member, state: "pending", ...(rounds > 1 && { round }) })
   const turn: SavedTurn = {
-    ...post,
+    text,
+    ...(files && { files }),
     seq: group.seq,
+    open: true,
     pid: process.pid,
-    deadline: Date.now() + GROUP_REPLY_MS * replies.length + 30_000,
-    replies,
+    deadline: Date.now() + GROUP_TURN_MS + GROUP_REPLY_MS,
+    replies: [],
   }
   save(file(old.id, turn.seq), turn)
   save(meta(old.id), group)
@@ -160,11 +149,14 @@ export function postGroup(
   return locked(id, ({ group, turn, queue = [] }) => {
     const busy = groupBusy(turn) || queue.some((q) => !q.state)
     if (group.updated !== updated || (busy && !wait)) throw new Error("Group changed or busy")
-    const named = recipients(group, post.text, post.rounds)
-    if ((post.rounds ?? 1) > 1 && named.length < 2) throw new Error("A discussion needs two bots")
     if (!busy) return startTurn(group, post)
     if (queue.length >= GROUP_QUEUE) throw new Error("Group queue full")
-    const queued: GroupQueued = { ...post, id: randomUUID(), members: roster(group) }
+    const queued: GroupQueued = {
+      text: post.text,
+      ...(post.files && { files: post.files }),
+      id: randomUUID(),
+      members: roster(group),
+    }
     save(queueFile(id), [...queue, queued])
     return { queued: queued.id }
   })
@@ -214,8 +206,7 @@ export function groupStopped(id: string, seq: number): boolean {
   return true
 }
 
-export function finishGroupReply(id: string, turn: SavedTurn, index: number, reply: GroupReply): SavedTurn {
-  const next = { ...turn, replies: turn.replies.map((r, i) => (i === index ? reply : r)) }
-  save(file(id, turn.seq), next)
-  return next
+export function saveTurn(id: string, turn: SavedTurn): SavedTurn {
+  save(file(id, turn.seq), turn)
+  return turn
 }

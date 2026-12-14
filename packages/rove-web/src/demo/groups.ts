@@ -1,4 +1,4 @@
-import { type BotGroup, type GroupTurn, groupMembers, groupRecipients } from "@sma1lboy/rove-core/bots/group.ts"
+import { type BotGroup, type GroupTurn, groupMembers, groupOrder } from "@sma1lboy/rove-core/bots/group.ts"
 
 import { t } from "../i18n/index.ts"
 
@@ -14,6 +14,7 @@ const history = new Map<string, GroupTurn[]>([
     [
       {
         seq: 1,
+        ended: "quiet",
         text: "@Alfred what’s still open? @Yuzu turn that into a launch checklist.",
         replies: members.map((member) => ({
           member,
@@ -50,10 +51,16 @@ export function demoGroups(op: string, args: Record<string, unknown>) {
   }
   if (op === "bots.groupRead") {
     const turn = turns.at(-1) ?? null
-    if (turn?.replies.some((r) => r.state === "pending")) {
+    if (turn?.open) {
+      const [lead, ...rest] = groupOrder(group.members, turn.text, turn.seq)
       turns[turns.length - 1] = {
-        ...turn,
-        replies: turn.replies.map(({ member }) => ({ member, state: "done", text: t("bots.demoReply") })),
+        text: turn.text,
+        seq: turn.seq,
+        ended: "quiet",
+        replies: [
+          ...(lead ? [{ member: lead, state: "done" as const, text: t("bots.demoReply") }] : []),
+          ...rest.map((member) => ({ member, state: "silent" as const, why: "nothing-new" as const })),
+        ],
       }
     }
     return { group, turn }
@@ -63,11 +70,8 @@ export function demoGroups(op: string, args: Record<string, unknown>) {
   if (op === "bots.groupSend") {
     const text = String(args.text)
     const seq = turns.length + 1
-    turns.push({
-      seq,
-      text,
-      replies: groupRecipients(group.members, text).map((member) => ({ member, state: "pending" })),
-    })
+    const lead = groupOrder(group.members, text, seq)[0]
+    turns.push({ seq, text, open: true, replies: lead ? [{ member: lead, state: "pending", stage: "judge" }] : [] })
     history.set(id, turns)
     groups.set(id, { ...group, seq, updated: Date.now() })
     return { seq }

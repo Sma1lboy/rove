@@ -1,6 +1,6 @@
 import { closeSync, openSync, readSync, realpathSync, statSync } from "node:fs"
 import { basename, dirname } from "node:path"
-import { answerGroup, runMember } from "@sma1lboy/rove-core/bots/group-run.ts"
+import { abortGroupTurn, answerGroup, runMember } from "@sma1lboy/rove-core/bots/group-run.ts"
 import {
   type StartedTurn,
   cancelQueued,
@@ -14,11 +14,12 @@ import {
   takeQueued,
 } from "@sma1lboy/rove-core/bots/group-store.ts"
 import {
+  GROUP_CALLS,
   GROUP_FILES,
   GROUP_LIMIT,
   GROUP_MESSAGE_LIMIT,
-  GROUP_ROUNDS,
   GROUP_TEXT_FILE_BYTES,
+  GROUP_TURN_MS,
   type GroupFile,
   groupMembers,
 } from "@sma1lboy/rove-core/bots/group.ts"
@@ -29,7 +30,7 @@ import { BridgeError } from "../protocol.ts"
 import { taskId, text } from "./args.ts"
 import type { Args, BridgeApi, OpTable } from "./types.ts"
 
-export const groupDeps = { run: runMember }
+export const groupDeps = { run: runMember, budget: { calls: GROUP_CALLS, ms: GROUP_TURN_MS } }
 
 function integer(args: Args, key: string) {
   const n = args[key]
@@ -94,15 +95,8 @@ function groupFiles(args: Args): GroupFile[] | undefined {
   })
 }
 
-function rounds(args: Args) {
-  if (args.rounds === undefined) return undefined
-  const n = integer(args, "rounds")
-  if (n > GROUP_ROUNDS) throw new BridgeError("BAD_ARGS", "rounds")
-  return n === 1 ? undefined : n
-}
-
 function answer(api: BridgeApi, started: StartedTurn): void {
-  void answerGroup(started, (m) => active(api, m.id, m.taskId), groupDeps.run)
+  void answerGroup(started, (m) => active(api, m.id, m.taskId), groupDeps.run, groupDeps.budget)
     .then(() => drain(api, started.group.id))
     .catch((err) => console.error("Group reply storage failed", err))
 }
@@ -173,15 +167,11 @@ export const groupOps: OpTable = {
   "bots.groupSend": {
     kind: "write",
     destructive: false,
-    wraps: "postGroup + answerGroup: post once, run only addressed members in order; with queue, wait behind a reply",
+    wraps:
+      "postGroup + answerGroup: post once; every member judges whether to reply until nobody adds anything; with queue, wait behind a reply",
     async run(args, { api }) {
       const files = groupFiles(args)
-      const many = rounds(args)
-      const post = {
-        text: text(args, "text", GROUP_MESSAGE_LIMIT).trim(),
-        ...(files && { files }),
-        ...(many && { rounds: many }),
-      }
+      const post = { text: text(args, "text", GROUP_MESSAGE_LIMIT).trim(), ...(files && { files }) }
       const started = postGroup(text(args, "id", 36), integer(args, "updated"), post, args.queue === true)
       if ("queued" in started) return started
       answer(api, started)
@@ -211,9 +201,12 @@ export const groupOps: OpTable = {
   "bots.groupStop": {
     kind: "write",
     destructive: false,
-    wraps: "stopGroupTurn: replies not yet started in this turn are skipped",
+    wraps: "stopGroupTurn + abortGroupTurn: the running engine call is killed and nothing after it runs",
     async run(args) {
-      stopGroupTurn(text(args, "id", 36), integer(args, "seq"))
+      const id = text(args, "id", 36)
+      const seq = integer(args, "seq")
+      stopGroupTurn(id, seq)
+      abortGroupTurn(id, seq)
       return { ok: true }
     },
   },

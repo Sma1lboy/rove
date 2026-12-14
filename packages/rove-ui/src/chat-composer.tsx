@@ -1,5 +1,5 @@
 import { IconArrowDown, IconArrowUp, IconAt, IconPencil, IconPlayerStopFilled, IconX } from "@tabler/icons-react"
-import { type ReactNode, useEffect, useId, useRef } from "react"
+import { type ReactNode, useEffect, useId, useLayoutEffect, useRef, useState } from "react"
 
 const BAR_INSET = "px-1"
 export const CHAT_BAR = `@container/chatbar flex min-w-0 basis-full items-center gap-0.5 ${BAR_INSET} pb-1`
@@ -96,8 +96,11 @@ export function ContextRing(props: { percent: number; label: string; onClick: ()
   )
 }
 
-const PICKER =
-  "absolute inset-x-0 bottom-[calc(100%+6px)] z-20 flex max-h-72 flex-col overflow-y-auto rounded-md border-hairline border-border bg-popover p-1 font-sans text-body shadow-popover"
+const PICKER_BOX =
+  "absolute bottom-[calc(100%+6px)] z-20 flex flex-col overflow-y-auto rounded-md border-hairline border-border bg-popover p-1 font-sans text-body shadow-popover"
+const PICKER = `${PICKER_BOX} inset-x-0 max-h-72`
+const PICKER_AT =
+  "absolute z-20 flex max-h-60 w-72 max-w-full flex-col overflow-y-auto rounded-md border-hairline border-border bg-popover p-1 font-sans text-body shadow-popover motion-safe:animate-fade-in"
 const pickerRow = (on: boolean): string =>
   `flex min-h-7 w-full min-w-0 flex-none cursor-pointer items-center gap-2 rounded-sm border-none px-2 py-1 text-left ${on ? "bg-accent text-foreground" : "bg-transparent text-muted-foreground"}`
 
@@ -107,6 +110,9 @@ export interface PickerRow {
   readonly name: string
   readonly note: string
   readonly session: boolean
+  readonly lead?: ReactNode
+  readonly trail?: ReactNode
+  readonly dim?: boolean
 }
 
 export const pickerOptionId = (list: string, index: number): string => `${list}-${index}`
@@ -118,17 +124,52 @@ export function PickerMenu(props: {
   id?: string
   onHover: (index: number) => void
   onPick: (index: number) => void
+  anchor?: () => { x: number; y: number }
 }) {
   const own = useId()
   const id = props.id ?? own
   const list = useRef<HTMLDivElement>(null)
   const hovered = useRef(-1)
+  const [spot, setSpot] = useState({ left: 0, bottom: 0 })
+  const [, relayout] = useState(0)
+  const anchor = useRef(props.anchor)
+  anchor.current = props.anchor
+  const anchored = props.anchor !== undefined
+  useLayoutEffect(() => {
+    const el = list.current
+    const box = (el?.offsetParent as HTMLElement | null)?.getBoundingClientRect()
+    if (!anchor.current || !el || !box) return
+    const { x, y } = anchor.current()
+    const left = Math.round(Math.max(0, Math.min(x - box.left - 12, box.width - el.offsetWidth)))
+    const bottom = Math.round(box.bottom - y + 4)
+    if (left !== spot.left || bottom !== spot.bottom) setSpot({ left, bottom })
+  })
+  useEffect(() => {
+    if (!anchored) return
+    const again = () => relayout((n) => n + 1)
+    const box = list.current?.offsetParent
+    const grow = new ResizeObserver(again)
+    if (box) grow.observe(box)
+    window.addEventListener("resize", again)
+    window.addEventListener("scroll", again, true)
+    return () => {
+      grow.disconnect()
+      window.removeEventListener("resize", again)
+      window.removeEventListener("scroll", again, true)
+    }
+  }, [anchored])
   useEffect(() => {
     if (props.at !== hovered.current) list.current?.querySelector("[data-on]")?.scrollIntoView({ block: "nearest" })
     hovered.current = -1
   }, [props.at])
   return (
-    <div ref={list} id={id} className={PICKER} data-tp-part="composer-picker">
+    <div
+      ref={list}
+      id={id}
+      className={props.anchor === undefined ? PICKER : PICKER_AT}
+      style={props.anchor === undefined ? undefined : spot}
+      data-tp-part="composer-picker"
+    >
       {props.rows.length === 0 && <p className="m-0 px-2 py-1.5 text-meta text-subtle-foreground">{props.empty}</p>}
       {props.rows.map((row, i) => (
         <div key={row.key} className="contents">
@@ -137,7 +178,7 @@ export function PickerMenu(props: {
             type="button"
             id={pickerOptionId(id, i)}
             tabIndex={-1}
-            className={pickerRow(i === props.at)}
+            className={`${pickerRow(i === props.at)} ${row.dim ? "opacity-60" : ""}`}
             data-on={i === props.at || undefined}
             onMouseDown={(e) => e.preventDefault()}
             onMouseMove={() => {
@@ -147,9 +188,10 @@ export function PickerMenu(props: {
             }}
             onClick={() => props.onPick(i)}
           >
-            {row.session && <IconAt className="size-3.5 flex-none" aria-hidden="true" />}
+            {row.lead ?? (row.session && <IconAt className="size-3.5 flex-none" aria-hidden="true" />)}
             <span className="min-w-0 max-w-[60%] flex-none truncate text-foreground">{row.name}</span>
             <span className="min-w-0 flex-auto truncate text-meta text-subtle-foreground">{row.note}</span>
+            {row.trail}
           </button>
         </div>
       ))}
