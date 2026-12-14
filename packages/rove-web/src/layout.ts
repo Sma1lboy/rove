@@ -74,6 +74,10 @@ export function useNarrow(): boolean {
   )
 }
 
+export function taskOnScreen(surface: "sidebar" | "content" | null, page: boolean, preparing: boolean): boolean {
+  return !preparing && !page && surface !== "sidebar"
+}
+
 export function surfaceFor(pane: "sidebar" | "workspace", hasTask: boolean, hasPage: boolean): "sidebar" | "content" {
   return narrowSurface({ focusedPane: pane, hasSelection: hasTask, hasOpenPage: hasPage })
 }

@@ -236,6 +236,7 @@ export const INBOX_HANDLERS: readonly DaemonRequestHandler[] = [
         const images = await saveImages(verdict.images)
         await messages().add({ id: taskId, from: name, text: verdict.text, ...(images.length ? { images } : {}) })
         await ctx.orch.setTitle(taskId, titleNow(name))
+        if (!verdict.agent) await ctx.inbox.record(taskId, "turn-complete", undefined, null)
         if (verdict.agent)
           void startOn(ctx, taskId, externalMessagePrompt(external, true)).catch((err: unknown) =>
             logDaemonError("relay-inbox", err),
