@@ -49,6 +49,17 @@
   border-width: var(--hairline);
   border-style: solid;
 }
+@utility border-t-hairline {
+  border-top-width: var(--hairline);
+  border-top-style: solid;
+}
+@utility border-b-hairline {
+  border-bottom-width: var(--hairline);
+  border-bottom-style: solid;
+}
+@utility scrollbar-none {
+  scrollbar-width: none;
+}
 @keyframes shimmer {
   from {
     background-position: 100% 0;

@@ -104,6 +104,17 @@
           "border-width": "var(--hairline)",
           "border-style": "solid"
         },
+        "@utility border-t-hairline": {
+          "border-top-width": "var(--hairline)",
+          "border-top-style": "solid"
+        },
+        "@utility border-b-hairline": {
+          "border-bottom-width": "var(--hairline)",
+          "border-bottom-style": "solid"
+        },
+        "@utility scrollbar-none": {
+          "scrollbar-width": "none"
+        },
         "@keyframes shimmer": {
           "from": {
             "background-position": "100% 0"
@@ -1040,6 +1051,31 @@
           "path": "src/section.tsx",
           "type": "registry:ui",
           "target": "@ui/rove/section.tsx"
+        }
+      ]
+    },
+    {
+      "name": "phone",
+      "type": "registry:ui",
+      "title": "Phone pieces",
+      "description": "What a phone screen is built from: frosted glass buttons that sit over content, a top bar with back or close, a large title, grouped cards of rows, list rows, a fact row, a bottom row of big actions, and a group heading that folds.",
+      "dependencies": ["@tabler/icons-react"],
+      "registryDependencies": ["@rove/theme", "@rove/icons"],
+      "files": [
+        {
+          "path": "src/phone.tsx",
+          "type": "registry:ui",
+          "target": "@ui/rove/phone.tsx"
+        },
+        {
+          "path": "src/glass.ts",
+          "type": "registry:ui",
+          "target": "@ui/rove/glass.ts"
+        },
+        {
+          "path": "src/haptic.ts",
+          "type": "registry:ui",
+          "target": "@ui/rove/haptic.ts"
         }
       ]
     }

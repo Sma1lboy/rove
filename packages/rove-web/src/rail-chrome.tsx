@@ -154,7 +154,6 @@ export function NarrowBackBar({
       {action}
       {taskId && !action && (
         <GlassButton
-          size="nav"
           kind="view"
           label={`${t("layout.narrowViews")}: ${viewName(view)}`}
           onClick={() => setPicking(true)}

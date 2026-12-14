@@ -1,128 +1,22 @@
+import { PHONE_LIST, type PhoneAction, PhoneTitle } from "@sma1lboy/rove-ui/phone.tsx"
 import { IconKeyboardHide } from "@tabler/icons-react"
-import { type MouseEvent, type ReactNode, type Ref, useLayoutEffect, useRef, useState } from "react"
+import { type ReactNode, type Ref, useLayoutEffect, useRef, useState } from "react"
 import { createStore, useStore } from "../store.ts"
-import { GLASS_HOVER, GLASS_HOVER_IN, PRESS, SQUARE_BAR, glass } from "./glass.ts"
+import { GLASS_HOVER_IN, PRESS, SQUARE_BAR, glass } from "./glass.ts"
 import { haptic } from "./haptic.ts"
-import { NavButton, PlusGlyph } from "./nav-button.tsx"
+import { PlusGlyph } from "./nav-button.tsx"
+export type { PhoneAction }
 import { termKey } from "./shell.ts"
 
-const BAR = {
-  pane: "flex items-center gap-2.5 px-1",
-  screen: "flex flex-none items-center gap-3 px-3 py-2",
-} as const
-const BAR_TITLE = {
-  name: "min-w-0 flex-1 truncate font-sans text-body font-normal text-foreground",
-  heading: "m-0 font-sans text-display font-semibold normal-nums text-foreground",
-} as const
-
-export function PhoneBar(props: {
-  back: { label: string; onClick: () => void; kind?: "back" | "close" }
-  frame?: keyof typeof BAR
-  title?: string
-  titleKind?: keyof typeof BAR_TITLE
-  children?: ReactNode
-}) {
-  const kind = props.titleKind ?? "name"
-  return (
-    <div className={BAR[props.frame ?? "pane"]}>
-      <NavButton kind={props.back.kind ?? "back"} label={props.back.label} onClick={props.back.onClick} />
-      {props.title &&
-        (kind === "heading" ? (
-          <h1 className={BAR_TITLE.heading}>{props.title}</h1>
-        ) : (
-          <span className={BAR_TITLE.name}>{props.title}</span>
-        ))}
-      {props.children}
-    </div>
-  )
-}
-
-export const PHONE_LIST = "flex min-h-0 w-full flex-1 flex-col gap-4 overflow-y-auto scrollbar-none px-3 pt-0 pb-8"
-
-export function PhoneTitle({ children }: { children: ReactNode }) {
-  return (
-    <h1 className="m-0 px-0 pb-0.5 font-sans text-[28px] leading-[1.2] font-bold normal-nums text-foreground">
-      {children}
-    </h1>
-  )
-}
-
-export function PhoneGroup({ label, inset, children }: { label?: string; inset?: boolean; children: ReactNode }) {
-  return (
-    <div className="flex flex-col gap-1.5">
-      {label && <p className="m-0 px-3 pb-0 font-mono text-meta font-normal text-subtle-foreground">{label}</p>}
-      <div
-        className={`flex flex-col overflow-hidden rounded-[12px] [&>*+*]:[border-top:var(--hairline)_solid_var(--line)] ${inset ? "bg-secondary" : "bg-card"}`}
-      >
-        {children}
-      </div>
-    </div>
-  )
-}
-
-export const PHONE_ROW =
-  "flex min-h-13 items-center gap-3 rounded-none px-3 py-1.25 text-left font-sans text-title text-foreground hover:bg-accent"
-
-export interface PhoneAction {
-  readonly label: string
-  readonly tone?: "accent"
-  readonly glyph?: ReactNode
-  readonly disabled?: boolean
-  readonly href?: string
-  readonly onClick?: () => void
-}
-
-export function PhoneActions({ actions }: { actions: readonly PhoneAction[] }) {
-  return (
-    <div className="pointer-events-auto flex min-w-0 flex-1 items-center gap-2.5" data-phone-actions>
-      {actions.map((action) => {
-        const cls = `grid h-13 cursor-pointer place-items-center px-2.5 font-sans text-body font-semibold no-underline disabled:opacity-50 ${SQUARE_BAR} ${GLASS_HOVER} ${PRESS} ${action.glyph ? "w-13 flex-none" : "min-w-0 flex-1"} ${action.tone === "accent" ? "border-hairline border-transparent bg-primary text-primary-foreground shadow-popover" : `${glass()} text-foreground`}`
-        const content = action.glyph ?? <span className="max-w-full truncate">{action.label}</span>
-        if (action.href && !action.disabled)
-          return (
-            <a
-              key={action.label}
-              href={action.href}
-              target="_blank"
-              rel="noopener noreferrer"
-              aria-label={action.glyph ? action.label : undefined}
-              className={cls}
-              onClick={() => {
-                haptic()
-                action.onClick?.()
-              }}
-            >
-              {content}
-            </a>
-          )
-        return (
-          <button
-            key={action.label}
-            type="button"
-            disabled={action.disabled}
-            aria-label={action.glyph ? action.label : undefined}
-            className={cls}
-            onClick={() => {
-              haptic()
-              action.onClick?.()
-            }}
-          >
-            {content}
-          </button>
-        )
-      })}
-    </div>
-  )
-}
-
-export function PhoneFact({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <div className="flex min-h-13 items-center gap-4 px-3 py-2 font-sans text-body">
-      <span className="flex-none text-muted-foreground">{label}</span>
-      <span className="ml-auto line-clamp-2 min-w-0 text-right wrap-anywhere text-foreground">{children}</span>
-    </div>
-  )
-}
+export {
+  PHONE_LIST,
+  PHONE_ROW,
+  PhoneActions,
+  PhoneBar,
+  PhoneFact,
+  PhoneGroup,
+  PhoneTitle,
+} from "@sma1lboy/rove-ui/phone.tsx"
 
 export interface PhoneBarSpec {
   readonly capsule?: ReactNode
@@ -362,34 +256,7 @@ export function PhoneBarHost({ show }: { show: BarSlot | null }) {
   )
 }
 
-export function PhoneListRow(props: {
-  lead?: ReactNode
-  title: string
-  trailing?: ReactNode
-  subtitle?: string
-  onClick: () => void
-  onContextMenu?: (e: MouseEvent<HTMLButtonElement>) => void
-}) {
-  return (
-    <button
-      type="button"
-      className="flex min-h-13 w-full flex-col justify-center gap-0.5 px-3 py-2 text-left hover:bg-accent active:bg-accent focus-visible:bg-accent focus-visible:outline-none"
-      onClick={props.onClick}
-      onContextMenu={props.onContextMenu}
-    >
-      <span className="flex w-full min-w-0 items-baseline gap-2">
-        <span className="min-w-0 flex-1 truncate font-sans text-body text-foreground">
-          {props.lead}
-          {props.title}
-        </span>
-        {props.trailing}
-      </span>
-      {props.subtitle && (
-        <span className="w-full truncate font-sans text-meta text-muted-foreground">{props.subtitle}</span>
-      )}
-    </button>
-  )
-}
+export { PhoneListRow } from "@sma1lboy/rove-ui/phone.tsx"
 
 export function PhonePage(props: {
   title: string

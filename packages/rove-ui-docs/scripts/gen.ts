@@ -85,7 +85,7 @@ function reference(item: (typeof components)[number]) {
     .flatMap((api) => api.components)
     .map(({ name, props }) =>
       Object.keys(props).length
-        ? `### ${name}\n\n<TypeTable type={${JSON.stringify(props)}} />`
+        ? `### ${name}\n\n<TypeTable className="[&_button>code]:flex-none" type={${JSON.stringify(props)}} />`
         : `### ${name}\n\nTakes no props.`,
     )
   const functions = apis.flatMap((api) => api.functions)
