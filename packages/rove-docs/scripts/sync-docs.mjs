@@ -197,9 +197,12 @@ const MODULES = [
             title: "Bots",
             pages: [
               ["BOTS.md", "rove/bots"],
+              ["BOTS-GROUPS.md", "rove/bots/groups"],
+              ["BOTS-CARDS.md", "rove/bots/cards"],
               ["BOTS-ENGINES.md", "rove/bots/engines"],
               ["BOTS-PANEL.md", "rove/bots/panel"],
               ["BOTS-CHECKINS.md", "rove/bots/check-ins"],
+              ["BOTS-MANAGE.md", "rove/bots/manage"],
             ],
           },
         ],
