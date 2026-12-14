@@ -16,6 +16,8 @@ import {
   type AutomationPrecheck,
   type AutomationRunStatus,
   type AutomationTriggerMode,
+  PRECHECK_FIRE_ON,
+  type PrecheckFireOn,
   ROUTINE_RESPONSE_MAX_CHARS,
   automationTriggerMode,
   hasAutomationEventTrigger,
@@ -81,7 +83,11 @@ function readPrecheck(
   const command = requireString(raw as Record<string, unknown>, "command")
   const timeoutSeconds = optionalNumber(raw as Record<string, unknown>, "timeoutSeconds") ?? 120
   if (timeoutSeconds <= 0) throw new Error(`${key}.timeoutSeconds must be greater than zero`)
-  return { command, timeoutSeconds }
+  const fireOn = (raw as Record<string, unknown>).fireOn
+  if (fireOn === undefined || fireOn === "pass") return { command, timeoutSeconds }
+  if (key !== "precheck" || !PRECHECK_FIRE_ON.includes(fireOn as PrecheckFireOn))
+    throw new Error(`${key}.fireOn must be one of ${PRECHECK_FIRE_ON.join(", ")}`)
+  return { command, timeoutSeconds, fireOn: fireOn as Exclude<PrecheckFireOn, "pass"> }
 }
 
 function assertScriptOptions(value: {

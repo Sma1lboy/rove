@@ -1,4 +1,10 @@
-import { AUTOMATION_EVENT_KINDS, ROUTINE_RESPONSE_MAX_CHARS, engineQueue } from "@sma1lboy/rove-daemon/daemon/contracts"
+import {
+  AUTOMATION_EVENT_KINDS,
+  PRECHECK_FIRE_ON,
+  type PrecheckFireOn,
+  ROUTINE_RESPONSE_MAX_CHARS,
+  engineQueue,
+} from "@sma1lboy/rove-daemon/daemon/contracts"
 import { F } from "./flags.ts"
 import { simpleRpc } from "./handler-helpers.ts"
 import { assertEngineAcceptsModel, engineListIds, taskEngine } from "./handlers-engines.ts"
@@ -56,6 +62,15 @@ const PRECHECK_FLAGS = [
     placeholder: "SEC",
     default: "120",
     description: "Seconds before the precheck is killed and the run skipped.",
+  },
+  {
+    name: "precheck-fire-on",
+    type: "enum",
+    values: PRECHECK_FIRE_ON,
+    placeholder: "WHEN",
+    default: "pass",
+    description:
+      "When the precheck starts a run: pass (exit 0, the default), change (exit state or stdout differs from the last check), recover (failing → passing), break (passing → failing; a first check that fails counts). The previous result reaches the precheck as ROVE_PRECHECK_PREV_STATE/EXIT/STDOUT/AT and, outside pass, the session prompt.",
   },
 ] as const
 
@@ -173,17 +188,21 @@ function targetPayload(ctx: Parameters<VerbSpec["handler"]>[0]): Record<string, 
 
 function precheckPayload(ctx: Parameters<VerbSpec["handler"]>[0]): Record<string, unknown> {
   if (!ctx.args.present("precheck")) {
-    if (ctx.args.present("precheck-timeout")) {
-      throw new ApiError(
-        "--precheck-timeout requires --precheck (pass the command again to change its timeout)",
-        "BAD_FLAG",
-      )
-    }
+    for (const flag of ["precheck-timeout", "precheck-fire-on"])
+      if (ctx.args.present(flag))
+        throw new ApiError(`--${flag} requires --precheck (pass the command again to change it)`, "BAD_FLAG")
     return {}
   }
   const command = ctx.args.str("precheck")
   if (command === undefined) return { precheck: null }
-  return { precheck: { command, timeoutSeconds: ctx.args.int("precheck-timeout") ?? 120 } }
+  const fireOn = ctx.args.enumOf<PrecheckFireOn>("precheck-fire-on")
+  return {
+    precheck: {
+      command,
+      timeoutSeconds: ctx.args.int("precheck-timeout") ?? 120,
+      ...(fireOn && fireOn !== "pass" ? { fireOn } : {}),
+    },
+  }
 }
 
 export const ROUTINE_VERBS: readonly VerbSpec[] = [

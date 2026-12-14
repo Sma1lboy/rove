@@ -1,7 +1,13 @@
 import { readFile } from "node:fs/promises"
 import { normalizeEnvAllow } from "./automation-env.ts"
 import { assertAutomationTargetOptions, readAutomationTarget } from "./automation-target.ts"
-import { type Automation, type AutomationPrecheck, type AutomationRun, normalizeEventTriggers } from "./contracts.ts"
+import {
+  type Automation,
+  type AutomationPrecheck,
+  type AutomationRun,
+  PRECHECK_FIRE_ON,
+  normalizeEventTriggers,
+} from "./contracts.ts"
 import { writeJsonAtomic } from "./json-file.ts"
 import { parseSkipVerdict } from "./runnability-contracts.ts"
 import { salvageUnreadable } from "./store-salvage.ts"
@@ -24,7 +30,8 @@ function readTimedCommand(value: unknown): AutomationPrecheck | undefined {
   const command = nonEmptyString(raw.command)
   if (!command) return undefined
   const timeoutSeconds = typeof raw.timeoutSeconds === "number" && raw.timeoutSeconds > 0 ? raw.timeoutSeconds : 120
-  return { command, timeoutSeconds }
+  const fireOn = raw.fireOn && PRECHECK_FIRE_ON.includes(raw.fireOn) ? raw.fireOn : undefined
+  return { command, timeoutSeconds, ...(fireOn ? { fireOn } : {}) }
 }
 
 function normalizeAutomation(value: unknown): Automation | null {
