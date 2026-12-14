@@ -182,8 +182,7 @@ function Shell({ model }: { model: AppModel }) {
     ? surfaceFor(pane, !!task || !!remoteTask || preparing, pageOn !== null || composing || viewOn)
     : null
   useEffect(
-    () =>
-      model.setTaskShown(taskOnScreen(surface, pageOn !== null || composing, preparing)),
+    () => model.setTaskShown(taskOnScreen(surface, pageOn !== null || composing, preparing)),
     [model, surface, pageOn, composing, preparing],
   )
   const pack = useActiveThemePackage()
