@@ -19,6 +19,7 @@
   --animate-rise-in: rise-in 180ms cubic-bezier(0.16, 1, 0.3, 1);
   --animate-pop-in: pop-in 170ms cubic-bezier(0.16, 1, 0.3, 1);
   --animate-pop-out: pop-out 110ms ease-in forwards;
+  --animate-pop: pop 260ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 @custom-variant touch (@media (hover: none) and (pointer: coarse));
 @custom-variant w-narrow (@media (max-width: 559px));
@@ -168,5 +169,10 @@
   &[open]::details-content {
     block-size: auto;
     opacity: 1;
+  }
+}
+@keyframes pop {
+  40% {
+    scale: 1.3;
   }
 }

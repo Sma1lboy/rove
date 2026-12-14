@@ -1,18 +1,1 @@
-import type { HTMLAttributes } from "react"
-import { cn } from "./cn.ts"
-
-export function ResizeGrip({ edge, className, ...rest }: { edge: "left" | "right" } & HTMLAttributes<HTMLDivElement>) {
-  return (
-    <div
-      data-grip=""
-      className={cn(
-        "absolute inset-y-0 z-5 w-1.5 cursor-col-resize touch-none",
-        "after:absolute after:inset-y-0 after:w-0.5 after:bg-border-strong after:opacity-0 after:transition-opacity after:duration-120",
-        "hover:after:opacity-100 hover:after:delay-250 active:after:bg-primary active:after:opacity-100 active:after:delay-0",
-        edge === "right" ? "right-0 after:right-0" : "left-0 after:left-0",
-        className,
-      )}
-      {...rest}
-    />
-  )
-}
+export * from "@sma1lboy/rove-ui/resize-grip.tsx"

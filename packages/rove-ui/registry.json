@@ -47,7 +47,8 @@
           "animate-rise-in": "rise-in 180ms cubic-bezier(0.16, 1, 0.3, 1)",
           "animate-pop-in": "pop-in 170ms cubic-bezier(0.16, 1, 0.3, 1)",
           "animate-pop-out": "pop-out 110ms ease-in forwards",
-          "leading-body": "1.4"
+          "leading-body": "1.4",
+          "animate-pop": "pop 260ms cubic-bezier(0.16, 1, 0.3, 1)"
         },
         "light": {
           "subtle-foreground": "var(--muted-foreground)",
@@ -221,6 +222,11 @@
           "&[open]::details-content": {
             "block-size": "auto",
             "opacity": "1"
+          }
+        },
+        "@keyframes pop": {
+          "40%": {
+            "scale": "1.3"
           }
         }
       }
@@ -889,6 +895,92 @@
         }
       ],
       "dependencies": ["@tabler/icons-react"]
+    },
+    {
+      "name": "check-row",
+      "type": "registry:ui",
+      "title": "CheckRow",
+      "description": "A row you tick: a checkbox, an icon, a name with an optional second line, and room on the right for a button. The whole row is the label.",
+      "dependencies": ["@tabler/icons-react"],
+      "registryDependencies": ["@rove/theme", "@rove/cn"],
+      "files": [
+        {
+          "path": "src/check-row.tsx",
+          "type": "registry:ui",
+          "target": "@ui/rove/check-row.tsx"
+        }
+      ]
+    },
+    {
+      "name": "nav-row",
+      "type": "registry:ui",
+      "title": "NavRow",
+      "description": "One row of a sidebar's navigation: an icon, a label, the current page marked, and an optional plus at the end for the row that creates something.",
+      "dependencies": ["@tabler/icons-react"],
+      "registryDependencies": ["@rove/theme", "@rove/cn"],
+      "files": [
+        {
+          "path": "src/nav-row.tsx",
+          "type": "registry:ui",
+          "target": "@ui/rove/nav-row.tsx"
+        }
+      ]
+    },
+    {
+      "name": "resize-grip",
+      "type": "registry:ui",
+      "title": "ResizeGrip",
+      "description": "The strip on a panel's edge that you drag to change its width. It shows a line on hover and takes your pointer handlers.",
+      "registryDependencies": ["@rove/theme", "@rove/cn"],
+      "files": [
+        {
+          "path": "src/resize-grip.tsx",
+          "type": "registry:ui",
+          "target": "@ui/rove/resize-grip.tsx"
+        }
+      ]
+    },
+    {
+      "name": "task-box",
+      "type": "registry:ui",
+      "title": "TaskBox",
+      "description": "The box in front of a task-list item in rendered markdown, ticked or empty.",
+      "registryDependencies": ["@rove/theme", "@rove/icons"],
+      "files": [
+        {
+          "path": "src/task-box.tsx",
+          "type": "registry:ui",
+          "target": "@ui/rove/task-box.tsx"
+        }
+      ]
+    },
+    {
+      "name": "pair-digits",
+      "type": "registry:ui",
+      "title": "PairDigits",
+      "description": "A six-digit code shown as two groups of three boxes, for pairing a device or confirming a login.",
+      "registryDependencies": ["@rove/theme", "@rove/cn"],
+      "files": [
+        {
+          "path": "src/pair-digits.tsx",
+          "type": "registry:ui",
+          "target": "@ui/rove/pair-digits.tsx"
+        }
+      ]
+    },
+    {
+      "name": "count-badge",
+      "type": "registry:ui",
+      "title": "CountBadge",
+      "description": "A small round count that sits on the corner of a button and pops when the number changes. Above 99 it says 99+.",
+      "registryDependencies": ["@rove/theme"],
+      "files": [
+        {
+          "path": "src/count-badge.tsx",
+          "type": "registry:ui",
+          "target": "@ui/rove/count-badge.tsx"
+        }
+      ]
     }
   ]
 }
