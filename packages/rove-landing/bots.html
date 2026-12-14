@@ -162,7 +162,7 @@
   <span class="k">"avatar"</span>: "https://rove.run/assets/bots/morning-brief.png",
   <span class="k">"by"</span>: "Rove"
 }</pre>
-      <p class="t-note" data-i18n-html="fmt.note"><span class="mono">id</span>, <span class="mono">name</span>, <span class="mono">description</span> and <span class="mono">prompt</span> are required. <span class="mono">avatar</span> and <span class="mono">by</span> are optional.</p>
+      <p class="t-note" data-i18n-html="fmt.note"><span class="mono">id</span>, <span class="mono">name</span> and <span class="mono">description</span> are required, plus <span class="mono">prompt</span> or <span class="mono">soul</span>. <span class="mono">avatar</span> and <span class="mono">by</span> are optional.</p>
     </div>
 
     <div class="txt-col">
@@ -175,7 +175,8 @@
             <tr><th scope="row" class="t-cmd nb">id</th><td class="nb" data-i18n="fmt.req">Required</td><td data-i18n="fmt.d1">Lowercase letters, digits, - and _, up to 32 characters.</td></tr>
             <tr><th scope="row" class="t-cmd nb">name</th><td class="nb" data-i18n="fmt.req">Required</td><td data-i18n="fmt.d2">Display name shown in Rove and on the card.</td></tr>
             <tr><th scope="row" class="t-cmd nb">description</th><td class="nb" data-i18n="fmt.req">Required</td><td data-i18n="fmt.d3">One sentence shown on the market card.</td></tr>
-            <tr><th scope="row" class="t-cmd nb">prompt</th><td class="nb" data-i18n="fmt.req">Required</td><td data-i18n="fmt.d4">Plain text up to 8,000 characters. Written into SOUL.md: what the bot does, how it talks, and its boundaries.</td></tr>
+            <tr><th scope="row" class="t-cmd nb">prompt</th><td class="nb" data-i18n="fmt.either">Required without soul</td><td data-i18n="fmt.d4">Plain text up to 8,000 characters, written into SOUL.md under “What I am for”; Rove fills in how it talks and its boundaries.</td></tr>
+            <tr><th scope="row" class="t-cmd nb">soul</th><td class="nb" data-i18n="fmt.opt">Optional</td><td data-i18n-html="fmt.d7">A whole SOUL.md up to 8,000 characters: a <span class="mono">#</span> title, then <span class="mono">##</span> sections such as Who I am, What I am for, How I talk and Boundaries. Written as is and wins over <span class="mono">prompt</span>. If Boundaries lacks “I ask before merging, publishing, deleting, or messaging anyone else.”, Rove adds it.</td></tr>
             <tr><th scope="row" class="t-cmd nb">avatar</th><td class="nb" data-i18n="fmt.opt">Optional</td><td data-i18n="fmt.d5">Relative path or HTTPS image URL, used on the market page.</td></tr>
             <tr><th scope="row" class="t-cmd nb">by</th><td class="nb" data-i18n="fmt.opt">Optional</td><td data-i18n="fmt.d6">Author name shown on the card and detail page.</td></tr>
           </tbody>
@@ -207,7 +208,7 @@
         <li data-i18n-html="bring.s2"><b>Put the file at any direct HTTPS link.</b> A public GitHub repository (click <b>Raw</b>), a GitHub Gist, or your own host all work.</li>
         <li data-i18n-html="bring.s3"><b>Run <code>rove bot install &lt;url&gt;</code>.</b> Rove creates the bot on your machine, writes your prompt into <code>SOUL.md</code>, and the bot greets you on its own.</li>
       </ol>
-      <p data-i18n-html="bring.p3">Want your bot listed on this page? Open a PR adding your JSON under <span class="mono">packages/rove-landing/bots/</span> and an entry in <span class="mono">bots.json</span>. More on how bots work: <a href="https://docs.rove.run/rove/bots">docs.rove.run/rove/bots</a>.</p>
+      <p data-i18n-html="bring.p3">Want your bot listed here? Add the <span class="mono">rove-bot</span> topic to a public GitHub repo with a <span class="mono">rove-bot.json</span> at its root or in each folder, or open a PR adding a folder to <a href="https://github.com/Sma1lboy/rove-bots">Sma1lboy/rove-bots</a>. It shows up after the next daily scan; a package that breaks the format above is skipped. More on how bots work: <a href="https://docs.rove.run/rove/bots">docs.rove.run/rove/bots</a>.</p>
     </div>
   </section>
   </div>

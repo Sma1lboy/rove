@@ -7,6 +7,7 @@ import { CARDS, CARD_KINDS } from "../cards/cards.ts"
 import { copyBundledSkill } from "../lib/skill-install.ts"
 import { CHAT_CARDS_SKILL, chatCardsSkill } from "./chat-cards-skill.ts"
 import { MAKE_BOT_SKILL, makeBotSkill } from "./make-bot-skill.ts"
+import { soulMd, withSoulFloor } from "./soul.ts"
 
 export const BOT_CONNECTOR = "bot"
 export const BOT_FILES = ["SOUL.md", "MEMORY.md"] as const
@@ -271,24 +272,6 @@ also the guide to it.
   brings the built-in face back; I ask before I delete.`
 }
 
-export const soulIntro = (name: string): string => `I am ${name}. I work for one person, on their machine.`
-
-function soulMd(name: string, prompt?: string): string {
-  return `# Who I am
-
-${soulIntro(name)}
-${prompt ? `\n## What I am for\n\n${prompt}\n` : ""}
-## How I talk
-
-- Short, conclusion first.
-- I say when I am not sure.
-
-## Boundaries
-
-- I ask before merging, publishing, deleting, or messaging anyone else.
-`
-}
-
 export function installBotSkill(id: string, homeDir?: string, cli = "rove"): void {
   for (const root of [".claude", ".agents"]) {
     const skills = join(botHome(id, homeDir), root, "skills")
@@ -388,7 +371,7 @@ export function createBot(input: CreateBotInput, homeDir?: string): BotRecord {
   mkdirSync(join(dir, "memory"), { recursive: true, mode: 0o700 })
   writeNew(join(dir, "AGENTS.md"), agentsMd(name, input.cli ?? "rove"))
   writeNew(join(dir, "CLAUDE.md"), CLAUDE_MD)
-  writeNew(join(dir, "SOUL.md"), input.soul?.trim() ? `${input.soul.trim()}\n` : soulMd(name, input.prompt?.trim()))
+  writeNew(join(dir, "SOUL.md"), input.soul?.trim() ? withSoulFloor(input.soul) : soulMd(name, input.prompt?.trim()))
   writeNew(join(dir, "MEMORY.md"), "")
   installBotSkill(id, homeDir, input.cli)
   const record: BotRecord = {

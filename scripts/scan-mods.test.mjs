@@ -1,9 +1,10 @@
 import assert from "node:assert/strict"
-import { mkdtempSync, readFileSync } from "node:fs"
+import { mkdtempSync, readFileSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { test } from "node:test"
 import {
+  collectBots,
   collectMods,
   fetchManifest,
   fetchTopicRepos,
@@ -45,10 +46,26 @@ const resolved = (repo, manifest) => ({
   manifest,
 })
 
-function stubFetch({ items, manifests = {}, folders = {}, incomplete_results = false, total_count = items.length }) {
+function stubFetch({
+  items,
+  manifests = {},
+  folders = {},
+  incomplete_results = false,
+  total_count = items.length,
+  botItems = [],
+  bots = {},
+}) {
   return async (url) => {
     if (url.startsWith("https://api.github.com/search/repositories")) {
+      if (url.includes("topic:rove-bot&")) {
+        return { ok: true, status: 200, json: async () => ({ items: botItems, incomplete_results, total_count: botItems.length }) }
+      }
       return { ok: true, status: 200, json: async () => ({ items, incomplete_results, total_count }) }
+    }
+    const bot = /raw\.githubusercontent\.com\/([^/]+\/[^/]+)\/HEAD\/(.*)rove-bot\.json$/.exec(url)
+    if (bot) {
+      const text = bots[bot[1] + (bot[2] ? `/${bot[2].slice(0, -1)}` : "")]
+      return text === undefined ? { ok: false, status: 404 } : { ok: true, status: 200, text: async () => text }
     }
     const listing = /api\.github\.com\/repos\/(.+)\/contents$/.exec(url)
     if (listing) {
@@ -245,4 +262,76 @@ test("invalid TOML aborts the scan without changing the existing directory", asy
   const fetchImpl = stubFetch({ items: [demoRepo], manifests: { [DEMO]: 'name = "unterminated' } })
   await assert.rejects(run({ fetchImpl, outPath, log }), /TOML/)
   assert.equal(readFileSync(outPath, "utf8"), before)
+})
+
+test("bots come from the seeds, then rove-bot repos and their folders; a bad package is skipped with its reason", async () => {
+  const seedDir = mkdtempSync(join(tmpdir(), "rove-bots-"))
+  const pkg = (fields) => JSON.stringify({ name: "N", description: "D", prompt: "P", ...fields })
+  writeFileSync(join(seedDir, "helper.json"), pkg({ id: "helper", avatar: "/assets/bots/helper.png" }))
+  writeFileSync(join(seedDir, "rove.json"), pkg({ id: "rove" }))
+  const botsRepo = { full_name: "Sma1lboy/rove-bots", html_url: "https://github.com/Sma1lboy/rove-bots" }
+  const theirs = { full_name: "zeta/my-bot", html_url: "https://github.com/zeta/my-bot" }
+  const empty = { full_name: "zeta/nothing", html_url: "https://github.com/zeta/nothing" }
+  const { bots, skipped } = await collectBots(
+    stubFetch({
+      items: [],
+      botItems: [theirs, empty, botsRepo],
+      folders: { "Sma1lboy/rove-bots": ["coach", "dupe", "flat", "huge", "whole"] },
+      bots: {
+        "Sma1lboy/rove-bots/coach": pkg({ id: "coach", avatar: "coach.png" }),
+        "Sma1lboy/rove-bots/dupe": pkg({ id: "helper" }),
+        "Sma1lboy/rove-bots/flat": pkg({ id: "flat", soul: "just one paragraph" }),
+        "Sma1lboy/rove-bots/whole": pkg({ id: "whole", prompt: undefined, soul: "# Who I am\n\nW.\n\n## Boundaries\n\n- B." }),
+        "Sma1lboy/rove-bots/huge": pkg({ id: "huge", prompt: "x".repeat(8001) }),
+        "zeta/my-bot": pkg({ id: "Bad Id" }),
+      },
+    }),
+    seedDir,
+  )
+  assert.deepEqual(bots, [
+    { id: "rove", name: "N", description: "D", by: "Rove", official: true, package: "/bots/rove.json" },
+    {
+      id: "helper",
+      name: "N",
+      description: "D",
+      avatar: "/assets/bots/helper.png",
+      by: "Rove",
+      official: true,
+      package: "/bots/helper.json",
+    },
+    {
+      id: "coach",
+      name: "N",
+      description: "D",
+      avatar: "https://raw.githubusercontent.com/Sma1lboy/rove-bots/HEAD/coach/coach.png",
+      by: "Sma1lboy",
+      official: true,
+      ref: "Sma1lboy/rove-bots/coach",
+      package: "https://raw.githubusercontent.com/Sma1lboy/rove-bots/HEAD/coach/rove-bot.json",
+    },
+    {
+      id: "whole",
+      name: "N",
+      description: "D",
+      by: "Sma1lboy",
+      official: true,
+      ref: "Sma1lboy/rove-bots/whole",
+      package: "https://raw.githubusercontent.com/Sma1lboy/rove-bots/HEAD/whole/rove-bot.json",
+    },
+  ])
+  assert.deepEqual(
+    skipped.map((s) => s.where),
+    ["Sma1lboy/rove-bots/dupe", "Sma1lboy/rove-bots/flat", "Sma1lboy/rove-bots/huge", "zeta/my-bot", "zeta/nothing"],
+  )
+  assert.match(skipped[0].why, /already listed/)
+  assert.match(skipped[1].why, /whole SOUL\.md/)
+  assert.match(skipped[2].why, /prompt/)
+  assert.match(skipped[3].why, /`id`/)
+  assert.match(skipped[4].why, /no rove-bot\.json/)
+})
+
+test("the shipped seed bots all pass the format check", async () => {
+  const { bots } = await collectBots(stubFetch({ items: [] }))
+  assert.equal(bots[0].id, "rove")
+  assert.ok(bots.length >= 6)
 })

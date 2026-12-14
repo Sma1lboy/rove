@@ -6,7 +6,7 @@ Use a bot for ongoing work like morning summaries, tracking what waits on you, o
 
 ![A personal bot stores SOUL.md, memory, and skills in its home directory under ~/.rove/bots/, wakes quietly three times a day, answers everyday chat directly, and spawns standard Rove worktree sessions via rove api for code changes](assets/automation/bots-lifecycle.svg)
 
-**New bots start in Bypass permissions**, so they run tools without pausing to ask. Read a third-party bot package's `prompt` before installing it, because Rove writes that prompt straight into `SOUL.md`.
+**New bots start in Bypass permissions**, so they run tools without pausing to ask. Read a third-party bot package's `prompt` or `soul` before installing it, because Rove writes it straight into `SOUL.md`.
 
 ## Create your first bot
 
@@ -89,7 +89,7 @@ Where a card cannot be drawn, the data is still there as text: the terminal prin
 
 ## Install from a package
 
-A bot package is a single JSON file (`https://` URL or local path) with `name`, optional `id`, and optional `prompt`:
+A bot package is a single JSON file (`https://` URL or local path) with `name`, optional `id`, and optional `prompt` or `soul`:
 
 ```json
 { "name": "Scout", "id": "scout", "prompt": "Each morning, tell me which of my pull requests need me." }
@@ -99,7 +99,7 @@ A bot package is a single JSON file (`https://` URL or local path) with `name`, 
 rove bot install https://example.com/scout.json
 ```
 
-`prompt` is written into `SOUL.md` under "What I am for". Extra fields (such as a description or avatar for a directory page) are ignored. To bring over an assistant from another tool, put its instructions in `prompt` and install the file.
+`prompt` is written into `SOUL.md` under "What I am for", between the default "Who I am", "How I talk" and "Boundaries" sections. `soul` is a whole `SOUL.md` (up to 8,000 characters) and wins over `prompt`: it is written as is, except that "I ask before merging, publishing, deleting, or messaging anyone else." is added under "Boundaries" when it is missing. A package with neither gets the default sections. Extra fields (such as a description or avatar for a directory page) are ignored. To bring over an assistant from another tool, put its instructions in `prompt` and install the file.
 
 ## A bot's row menu
 

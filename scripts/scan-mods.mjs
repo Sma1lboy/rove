@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 
-import { readFileSync, writeFileSync } from "node:fs"
+import { readFileSync, readdirSync, writeFileSync } from "node:fs"
 import { dirname, join, relative, resolve } from "node:path"
 import { fileURLToPath, pathToFileURL } from "node:url"
 import { parse } from "smol-toml"
@@ -8,10 +8,15 @@ import { parse } from "smol-toml"
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..")
 const OUT_PATH = join(repoRoot, "docs", "MOD-DIRECTORY.md")
 const JSON_PATH = join(repoRoot, "packages", "rove-landing", "mods.json")
+const BOTS_PATH = join(repoRoot, "packages", "rove-landing", "bots.json")
+const SEED_DIR = join(repoRoot, "packages", "rove-landing", "bots")
 
 const TOPIC = "rove-mod"
 const MANIFEST_NAME = "rove-mod.toml"
 const SEARCH_LIMIT = 100
+const BOT_TOPIC = "rove-bot"
+const BOT_FILE = "rove-bot.json"
+const OFFICIAL = "Sma1lboy"
 
 const token = process.env.GH_TOKEN || process.env.GITHUB_TOKEN || ""
 
@@ -21,8 +26,8 @@ function apiHeaders() {
   return headers
 }
 
-export async function fetchTopicRepos(fetchImpl = fetch) {
-  const url = `https://api.github.com/search/repositories?q=topic:${TOPIC}&per_page=${SEARCH_LIMIT}`
+export async function fetchTopicRepos(fetchImpl = fetch, topic = TOPIC) {
+  const url = `https://api.github.com/search/repositories?q=topic:${topic}&per_page=${SEARCH_LIMIT}`
   const res = await fetchImpl(url, { headers: apiHeaders() })
   if (!res.ok) throw new Error(`GitHub topic search failed: HTTP ${res.status}`)
   const body = await res.json()
@@ -47,9 +52,13 @@ export async function fetchTopicRepos(fetchImpl = fetch) {
     .sort((a, b) => a.fullName.toLowerCase().localeCompare(b.fullName.toLowerCase()))
 }
 
-async function fetchManifestText(ref, fetchImpl) {
+function rawUrl(ref, file) {
   const [owner, repo, ...dir] = ref.split("/")
-  const url = `https://raw.githubusercontent.com/${[owner, repo, "HEAD", ...dir, MANIFEST_NAME].join("/")}`
+  return `https://raw.githubusercontent.com/${[owner, repo, "HEAD", ...dir, file].join("/")}`
+}
+
+async function fetchManifestText(ref, fetchImpl, file = MANIFEST_NAME) {
+  const url = rawUrl(ref, file)
   const res = await fetchImpl(url, { headers: { "user-agent": "rove-mod-directory" } })
   if (res.status === 404) return null
   if (!res.ok) throw new Error(`manifest fetch failed for ${ref}: HTTP ${res.status}`)
@@ -193,20 +202,113 @@ export function renderJson(entries) {
   return `${JSON.stringify(mods, null, 2)}\n`
 }
 
+const BOT_ID = /^[a-z0-9][a-z0-9_-]{0,31}$/
+const AVATAR = /^[\w-][\w./-]*\.(?:svg|png|jpe?g|webp)$/
+const BOT_PACKAGE_MAX = 64_000
+const BOT_PROMPT_MAX = 8000
+
+function avatarUrl(avatar, base) {
+  if (typeof avatar !== "string" || avatar.includes("..")) return undefined
+  if (/^https:\/\/\S+$/.test(avatar)) return avatar
+  if (base === null) return avatar.startsWith("/") && AVATAR.test(avatar.slice(1)) ? avatar : undefined
+  return AVATAR.test(avatar) ? base + avatar : undefined
+}
+
+export function readBot(text, base) {
+  if (text.length > BOT_PACKAGE_MAX) return { why: `larger than ${BOT_PACKAGE_MAX} characters` }
+  let data
+  try {
+    data = JSON.parse(text)
+  } catch {
+    return { why: "not JSON" }
+  }
+  if (!data || typeof data !== "object" || Array.isArray(data)) return { why: "not a JSON object" }
+  const { id, name, description, prompt, soul, avatar, by } = data
+  const text1 = (v, max) => typeof v === "string" && v.trim() !== "" && v.length <= max
+  if (typeof id !== "string" || !BOT_ID.test(id))
+    return { why: "`id` must be lowercase letters, digits, - and _, up to 32 characters" }
+  if (!text1(name, 80)) return { why: "`name` must be text of at most 80 characters" }
+  if (!text1(description, 300)) return { why: "`description` must be text of at most 300 characters" }
+  if (soul !== undefined) {
+    if (!text1(soul, BOT_PROMPT_MAX)) return { why: `\`soul\` must be text of at most ${BOT_PROMPT_MAX} characters` }
+    if (!/^# \S/.test(soul.trimStart()) || !/^## \S/m.test(soul))
+      return { why: "`soul` must be a whole SOUL.md: a `# ` title, then `## ` sections" }
+  }
+  if (soul === undefined ? !text1(prompt, BOT_PROMPT_MAX) : prompt !== undefined && !text1(prompt, BOT_PROMPT_MAX))
+    return { why: `\`prompt\` must be text of at most ${BOT_PROMPT_MAX} characters` }
+  if (by !== undefined && !text1(by, 80)) return { why: "`by` must be text of at most 80 characters" }
+  const art = avatar === undefined ? undefined : avatarUrl(avatar, base)
+  if (avatar !== undefined && !art) return { why: "`avatar` must be a relative image path or an https URL" }
+  return {
+    bot: {
+      id,
+      name: name.trim(),
+      description: description.trim(),
+      ...(art ? { avatar: art } : {}),
+      ...(by ? { by: by.trim() } : {}),
+    },
+  }
+}
+
+const seedOrder = (a, b) => (a === "rove.json" ? -1 : b === "rove.json" ? 1 : a.localeCompare(b))
+
+export async function collectBots(fetchImpl = fetch, seedDir = SEED_DIR) {
+  const bots = []
+  const skipped = []
+  const add = (bot, where) => {
+    if (bots.some((b) => b.id === bot.id)) skipped.push({ where, why: `id \`${bot.id}\` is already listed` })
+    else bots.push(bot)
+  }
+  for (const file of readdirSync(seedDir).filter((f) => f.endsWith(".json")).sort(seedOrder)) {
+    const { bot, why } = readBot(readFileSync(join(seedDir, file), "utf8"), null)
+    if (why) throw new Error(`seed bot packages/rove-landing/bots/${file}: ${why}`)
+    add({ ...bot, by: bot.by ?? "Rove", official: true, package: `/bots/${file}` }, file)
+  }
+  for (const repo of await fetchTopicRepos(fetchImpl, BOT_TOPIC)) {
+    const owner = repo.fullName.split("/")[0]
+    const root = await fetchManifestText(repo.fullName, fetchImpl, BOT_FILE)
+    const found = root === null ? [] : [[repo.fullName, root]]
+    if (root === null) {
+      for (const folder of await fetchFolders(repo.fullName, fetchImpl)) {
+        const ref = `${repo.fullName}/${folder}`
+        const text = await fetchManifestText(ref, fetchImpl, BOT_FILE)
+        if (text !== null) found.push([ref, text])
+      }
+    }
+    if (!found.length) skipped.push({ where: repo.fullName, why: `no ${BOT_FILE} at the root or one folder down` })
+    for (const [ref, text] of found) {
+      const pkg = rawUrl(ref, BOT_FILE)
+      const { bot, why } = readBot(text, pkg.slice(0, -BOT_FILE.length))
+      if (why) skipped.push({ where: ref, why })
+      else add({ ...bot, by: bot.by ?? owner, official: owner === OFFICIAL, ref, package: pkg }, ref)
+    }
+  }
+  return { bots, skipped }
+}
+
 export async function run({
   check = false,
   fetchImpl = fetch,
   outPath = OUT_PATH,
   jsonPath = outPath === OUT_PATH ? JSON_PATH : outPath.replace(/\.md$/, ".json"),
+  botsPath = outPath === OUT_PATH ? BOTS_PATH : outPath.replace(/\.md$/, ".bots.json"),
+  seedDir = SEED_DIR,
   log = console.log,
 } = {}) {
   const mods = await collectMods(fetchImpl)
+  const { bots, skipped } = await collectBots(fetchImpl, seedDir)
+  for (const { where, why } of skipped) log(`skipped bot ${where}: ${why}`)
   const next = renderPage(mods)
   const nextJson = renderJson(mods)
-  const label = `${mods.length} mod ${mods.length === 1 ? "repository" : "repositories"}`
+  const nextBots = `${JSON.stringify(bots, null, 2)}\n`
+  const label = `${mods.length} mod ${mods.length === 1 ? "repository" : "repositories"}, ${bots.length} bots`
   const where = relative(repoRoot, outPath)
 
-  if (next === readCurrentPage(outPath) && nextJson === readCurrentPage(jsonPath)) {
+  if (
+    next === readCurrentPage(outPath) &&
+    nextJson === readCurrentPage(jsonPath) &&
+    nextBots === readCurrentPage(botsPath)
+  ) {
     log(`${where} is already current (${label})`)
     return { changed: false, wrote: false }
   }
@@ -216,6 +318,7 @@ export async function run({
   }
   writeFileSync(outPath, next)
   writeFileSync(jsonPath, nextJson)
+  writeFileSync(botsPath, nextBots)
   log(`wrote ${where} (${label})`)
   return { changed: true, wrote: true }
 }

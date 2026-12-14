@@ -58,6 +58,7 @@ interface BotPackage {
   readonly name: string
   readonly id?: string
   readonly prompt?: string
+  readonly soul?: string
 }
 
 async function botPackage(src: string): Promise<BotPackage> {
@@ -72,12 +73,14 @@ async function botPackage(src: string): Promise<BotPackage> {
   } catch {
     throw bad("not JSON")
   }
-  const { name, id, prompt } = data ?? {}
+  const { name, id, prompt, soul } = data ?? {}
   if (typeof name !== "string" || !name.trim() || name.length > 80) throw bad("needs a `name` of at most 80 characters")
   if (id !== undefined && typeof id !== "string") throw bad("`id` must be text")
   if (prompt !== undefined && (typeof prompt !== "string" || prompt.length > PROMPT_MAX))
     throw bad(`\`prompt\` must be text of at most ${PROMPT_MAX} characters`)
-  return { name, ...(id ? { id } : {}), ...(prompt ? { prompt } : {}) }
+  if (soul !== undefined && (typeof soul !== "string" || soul.length > PROMPT_MAX))
+    throw bad(`\`soul\` must be text of at most ${PROMPT_MAX} characters`)
+  return { name, ...(id ? { id } : {}), ...(prompt ? { prompt } : {}), ...(soul?.trim() ? { soul } : {}) }
 }
 
 async function ownerOk(ctx: VerbContext): Promise<BotMaker | undefined> {
@@ -149,7 +152,7 @@ async function botCreate(ctx: VerbContext): Promise<unknown> {
         "ENGINE_NOT_INSTALLED",
       )
     })
-  const soul = soulFile(ctx)
+  const soul = soulFile(ctx) ?? (args.str("prompt") === undefined ? pkg?.soul : undefined)
   const look = lookFlag(ctx)
   const model = args.str("model")?.trim()
   const madeBy = await ownerOk(ctx)
@@ -217,7 +220,7 @@ export const BOT_VERBS: readonly VerbSpec[] = [
     name: "bot-create",
     group: "create",
     summary:
-      "Make a bot (a standing personal agent with a home under ~/.rove/bots/<id>/), open its pinned session and send it its first message, so it greets the owner without a separate `send`: one call, and it is in the sidebar and working. `bot-create --name Scout --prompt \"Each morning, tell me which of my pull requests need me.\"` is the whole thing; --hello gives it a first thing to do, --engine/--model/--look the rest. Returns { bot, home, taskId, created, greeted }; talk to it afterwards with `send --task-id <taskId>`. `--from` installs a bot package: a JSON file `{ name, id?, prompt? }` at an https address or a local path, whose `prompt` becomes the bot's SOUL.md, so read what it says before installing one you did not write. `greeted: false` with `greetError` means the bot and its session exist but the first message did not go out. A bot calling this from its own session needs the owner's approval first: `--gate g-N` names a gate it raised that the owner answered `create` in the app, and each gate makes one bot (BOT_NEEDS_OWNER_OK otherwise; the make-bot skill in a bot's home is the whole flow). BAD_BOT: empty name, bad id, an id that is taken, or a --soul-file that cannot be read. BAD_BOT_PACKAGE: the package could not be read or is not the shape above. ENGINE_NOT_INSTALLED: the default headless engine needs Claude Code.",
+      "Make a bot (a standing personal agent with a home under ~/.rove/bots/<id>/), open its pinned session and send it its first message, so it greets the owner without a separate `send`: one call, and it is in the sidebar and working. `bot-create --name Scout --prompt \"Each morning, tell me which of my pull requests need me.\"` is the whole thing; --hello gives it a first thing to do, --engine/--model/--look the rest. Returns { bot, home, taskId, created, greeted }; talk to it afterwards with `send --task-id <taskId>`. `--from` installs a bot package: a JSON file `{ name, id?, prompt?, soul? }` at an https address or a local path; `soul` is written as the whole SOUL.md, otherwise `prompt` goes under “What I am for”, so read what it says before installing one you did not write. `greeted: false` with `greetError` means the bot and its session exist but the first message did not go out. A bot calling this from its own session needs the owner's approval first: `--gate g-N` names a gate it raised that the owner answered `create` in the app, and each gate makes one bot (BOT_NEEDS_OWNER_OK otherwise; the make-bot skill in a bot's home is the whole flow). BAD_BOT: empty name, bad id, an id that is taken, or a --soul-file that cannot be read. BAD_BOT_PACKAGE: the package could not be read or is not the shape above. ENGINE_NOT_INSTALLED: the default headless engine needs Claude Code.",
     flags: [
       {
         name: "name",
@@ -275,7 +278,7 @@ export const BOT_VERBS: readonly VerbSpec[] = [
         type: "string",
         placeholder: "URL|PATH",
         description:
-          "A bot package to install: JSON `{ name, id?, prompt? }` (other keys are ignored) over https or from a file. --name, --id and --prompt override what it says.",
+          "A bot package to install: JSON `{ name, id?, prompt?, soul? }` (other keys are ignored) over https or from a file. `soul` is the whole SOUL.md and wins over `prompt`. --name, --id, --prompt and --soul-file override what it says.",
       },
       {
         name: "template",
