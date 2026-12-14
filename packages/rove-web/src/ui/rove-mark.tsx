@@ -9,7 +9,7 @@ export function RoveMark({ size = 20 }: { readonly size?: number }) {
 
 export function RoveWordmark({ size = 20, ...rest }: { readonly size?: number } & HTMLAttributes<HTMLSpanElement>) {
   return (
-    <span className={WORDMARK} {...rest}>
+    <span className={`${WORDMARK} inline-flex items-center gap-2`} {...rest}>
       <RoveMark size={size} />
       rove
     </span>
