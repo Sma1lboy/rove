@@ -263,7 +263,9 @@ export function BotPanel({ model, task }: { model: AppModel; task: TaskRow }) {
           {runtime.summary && (
             <div className={BOT_RUNTIME} title={runtime.title || undefined} data-bot-runtime="">
               {engineIcon ? (
-                <EngineIcon icon={engineIcon} />
+                <span className={`${BOT_STATE_LEAD} [&>*]:size-3.5 [&>*]:translate-y-0`}>
+                  <EngineIcon icon={engineIcon} />
+                </span>
               ) : (
                 <IconCpu className="size-3.5 flex-none" stroke={1.75} aria-hidden="true" />
               )}
