@@ -33,9 +33,12 @@ export interface TaskRoutineLink {
 export const PRECHECK_FIRE_ON = ["pass", "change", "recover", "break"] as const
 export type PrecheckFireOn = (typeof PRECHECK_FIRE_ON)[number]
 
-export interface AutomationPrecheck {
+export interface AutomationTimedCommand {
   readonly command: string
   readonly timeoutSeconds: number
+}
+
+export interface AutomationPrecheck extends AutomationTimedCommand {
   readonly fireOn?: Exclude<PrecheckFireOn, "pass">
 }
 
@@ -50,7 +53,7 @@ export interface Automation {
   readonly schedule?: string
   readonly eventTriggers?: readonly AutomationEventTrigger[]
   readonly precheck?: AutomationPrecheck
-  readonly script?: AutomationPrecheck
+  readonly script?: AutomationTimedCommand
   readonly notify?: boolean
   readonly baseRef?: string
   readonly persistentSession?: boolean
@@ -156,7 +159,7 @@ export interface AutomationPatch {
   readonly schedule?: string | null
   readonly eventTriggers?: readonly AutomationEventTrigger[] | null
   readonly precheck?: AutomationPrecheck | null
-  readonly script?: AutomationPrecheck | null
+  readonly script?: AutomationTimedCommand | null
   readonly notify?: boolean
   readonly baseRef?: string | null
   readonly enabled?: boolean
