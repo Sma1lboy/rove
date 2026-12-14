@@ -17,6 +17,7 @@ import {
   enterWorkspace,
   narrowPane,
   surfaceFor,
+  taskOnScreen,
   useNarrow,
 } from "./layout.ts"
 import { InboxDialog, SettingsDialog, openSettings, preloadViews } from "./lazy-views.tsx"
@@ -182,7 +183,7 @@ function Shell({ model }: { model: AppModel }) {
     : null
   useEffect(
     () =>
-      model.setTaskShown(!preparing && (surface === null || (surface === "content" && pageOn === null && !composing))),
+      model.setTaskShown(taskOnScreen(surface, pageOn !== null || composing, preparing)),
     [model, surface, pageOn, composing, preparing],
   )
   const pack = useActiveThemePackage()
