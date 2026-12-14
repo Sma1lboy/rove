@@ -3,7 +3,7 @@ name: rove
 description: Use when controlling Rove tasks, parallel coding attempts, hosted agent sessions, task lifecycle, or the daemon-owned issue tracker from a shell. Also use when asked to build or change a Rove mod (模组): actions, events, panes, settings, a native panel, built in one turn from a one-line request. Also use when asked to change how Rove looks (外观, 主题, a theme, "make Rove cyberpunk"): write the theme and switch Rove to it in the same turn. Also the ONLY channel for messaging another agent session on this machine — `rove api send`, never a peer/MCP side channel.
 ---
 
-<!-- rove-skill-version: 181 — bump in lockstep with ROVE_SKILL_VERSION (src/lib/skill-install.ts). -->
+<!-- rove-skill-version: 182 — bump in lockstep with ROVE_SKILL_VERSION (src/lib/skill-install.ts). -->
 
 # Rove shell control
 
@@ -953,6 +953,13 @@ The same global list opts regular sessions into automatic handoff. On a
 usage limit or launch failure, check `list` for a child sharing the source
 worktree before sending another prompt. It already has the transcript brief.
 Only configure engines the owner trusts with the conversation and files.
+
+A watch routine (site health, new issues, PRs to review) should not wake an
+agent on every tick. Give it `--precheck CMD --precheck-fire-on
+change|recover|break`: it runs only when the result flipped or stdout changed
+since the last counted check. The previous result reaches the precheck as
+`ROVE_PRECHECK_PREV_STATE/EXIT/STDOUT/AT` and the prompt as a `Fired by
+precheck` block. Default `pass` is the old exit-0-runs rule.
 
 **Sending side.** Arm the prompt you send: `rove api send --expect-report
 …` (the reply carries `deliveryId`), or set it once with

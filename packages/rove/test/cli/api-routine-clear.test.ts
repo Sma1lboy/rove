@@ -28,6 +28,9 @@ describe("routine-update clear-by-empty", () => {
   it("still sends the precheck command and timeout when --precheck has a value", async () => {
     const payload = await updatePayload(["--id", "r1", "--precheck", "bun test", "--precheck-timeout", "30"])
     expect(payload.precheck).toEqual({ command: "bun test", timeoutSeconds: 30 })
+    const watched = await updatePayload(["--id", "r1", "--precheck", "curl -f x", "--precheck-fire-on", "recover"])
+    expect(watched.precheck).toEqual({ command: "curl -f x", timeoutSeconds: 120, fireOn: "recover" })
+    await expect(updatePayload(["--id", "r1", "--precheck-fire-on", "change"])).rejects.toThrow(/requires --precheck/)
   })
 
   it("omits precheck and baseRef entirely when neither flag is passed", async () => {

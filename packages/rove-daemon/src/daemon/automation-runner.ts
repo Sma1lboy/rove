@@ -1,7 +1,14 @@
 import type { DaemonRpcClient } from "../client/rpc.ts"
 import { type DispatchOutcome, type DispatchRunnability, dispatchAutomation } from "./automation-dispatch.ts"
 import { automationEnvPolicy } from "./automation-env.ts"
-import { formatPrecheckSkip, precheckPassed, precheckSkip, runAutomationPrecheck } from "./automation-precheck.ts"
+import {
+  formatPrecheckSkip,
+  lastPrecheck,
+  precheckPassed,
+  precheckSkip,
+  previousPrecheckEnv,
+  runAutomationPrecheck,
+} from "./automation-precheck.ts"
 import { routineRepoMissing } from "./automation-repo-check.ts"
 import type { AutomationsStore } from "./automations-store.ts"
 import {
@@ -23,7 +30,12 @@ import type { DispatchLedger } from "./dispatch-ledger.ts"
 import { chooseEngine, routineQueue } from "./engine-fallback.ts"
 import type { GateLedger } from "./gate-handoff.ts"
 import { ensureRoutineCwd } from "./routine-dir.ts"
-import { routinePromptHash, sessionHoldsPrompt, withRoutineRunHeader } from "./routine-prompt.ts"
+import {
+  type RoutinePrecheckFire,
+  routinePromptHash,
+  sessionHoldsPrompt,
+  withRoutineRunHeader,
+} from "./routine-prompt.ts"
 import { recordRoutineDelivery, recordRoutineResult } from "./routine-result.ts"
 import { SHOULD_RUN_SKIP_EXIT_CODE, type SkipVerdict, parseSkipVerdict } from "./runnability-contracts.ts"
 import type { DaemonRuntimeAdapter } from "./runtime.ts"
@@ -222,7 +234,10 @@ export async function runAutomationOnce(
   automation: Automation,
   args: { scheduledFor: number; trigger: AutomationTrigger; event?: AutomationTriggerEvent },
 ): Promise<AutomationRunStatus> {
-  const env = args.event ? eventPrecheckEnv(args.event, args.trigger === "webhook" ? "webhook" : "event") : undefined
+  let env: Readonly<Record<string, string>> | undefined = args.event
+    ? eventPrecheckEnv(args.event, args.trigger === "webhook" ? "webhook" : "event")
+    : undefined
+  let precheck: RoutinePrecheckFire | undefined
   const now = deps.now ?? Date.now
   if (args.trigger !== "manual" && automation.failureStreak && now() < Date.parse(automation.failureStreak.retryAt))
     return "skipped_blocked"
@@ -255,6 +270,7 @@ export async function runAutomationOnce(
         trigger: args.trigger,
         ...(args.event ? { event: args.event.summary } : {}),
         at: new Date(now()).toISOString(),
+        ...(precheck ? { precheckResult: precheck.now } : {}),
         ...extra,
         ...(engine ? { engine, ...(engineModel ? { engineModel } : {}) } : {}),
         ...(route?.reason ? { engineSwitch: route.reason } : {}),
@@ -297,9 +313,11 @@ export async function runAutomationOnce(
     return await record("skipped_unavailable", { error: `repo does not exist: ${automation.repo}` })
 
   if (args.trigger !== "manual" && automation.precheck) {
-    const skipped = await precheckSkip(automation, automation.precheck, await ensureRoutineCwd(automation), env)
-    if (skipped)
-      return await record("skipped_precheck", { precheckResult: skipped.precheckResult, error: skipped.reason })
+    const prev = lastPrecheck(deps.store.runsFor(automation.id))
+    const checked = await precheckSkip(automation, automation.precheck, await ensureRoutineCwd(automation), env, prev)
+    precheck = { fireOn: automation.precheck.fireOn, now: checked.precheckResult, prev }
+    if (checked.reason) return await record("skipped_precheck", { error: checked.reason })
+    env = { ...env, ...previousPrecheckEnv(prev) }
   }
 
   if (cancelled())
@@ -357,7 +375,7 @@ export async function runAutomationOnce(
         elided = sessionHoldsPrompt(automation, deps.store.runsFor(automation.id), target)
         if (!target.fresh) elidedLive = elided
         const api = deps.runtime.roveApiInvocation?.() ?? "rove api"
-        return withRoutineRunHeader(automation, reserved, api, deliveryId, args.event, elided)
+        return withRoutineRunHeader(automation, reserved, api, deliveryId, args.event, elided, precheck)
       },
     )
   } catch (err) {

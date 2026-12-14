@@ -1,7 +1,14 @@
 import { spawn } from "node:child_process"
 import { existsSync } from "node:fs"
 import { type AutomationEnvPolicy, automationEnvPolicy, filterAutomationEnv } from "./automation-env.ts"
-import type { Automation, AutomationPrecheck, AutomationPrecheckResult } from "./contracts.ts"
+import type {
+  Automation,
+  AutomationPrecheck,
+  AutomationPrecheckResult,
+  AutomationRun,
+  AutomationRunStatus,
+  PrecheckFireOn,
+} from "./contracts.ts"
 import { logOncePerChange } from "./log-once.ts"
 import { resolveLoginShell } from "./platform-shell.js"
 
@@ -126,18 +133,71 @@ export function formatPrecheckSkip(result: AutomationPrecheckResult): string {
   return `precheck exited ${result.exitCode}`
 }
 
+const COUNTED: ReadonlySet<AutomationRunStatus> = new Set([
+  "skipped_precheck",
+  "dispatched",
+  "revived",
+  "ran",
+  "script_failed",
+])
+
+export interface PrecheckSeen {
+  readonly result: AutomationPrecheckResult
+  readonly at: string
+}
+
+export function lastPrecheck(
+  runs: readonly Pick<AutomationRun, "status" | "precheckResult" | "at">[],
+): PrecheckSeen | undefined {
+  const run = runs.find((r) => r.precheckResult && COUNTED.has(r.status))
+  return run?.precheckResult ? { result: run.precheckResult, at: run.at } : undefined
+}
+
+export function previousPrecheckEnv(prev: PrecheckSeen | undefined): Record<string, string> {
+  return {
+    ROVE_PRECHECK_PREV_STATE: prev ? (precheckPassed(prev.result) ? "pass" : "fail") : "",
+    ROVE_PRECHECK_PREV_EXIT: prev?.result.exitCode == null ? "" : String(prev.result.exitCode),
+    ROVE_PRECHECK_PREV_STDOUT: prev?.result.stdout ?? "",
+    ROVE_PRECHECK_PREV_AT: prev?.at ?? "",
+  }
+}
+
+export function precheckHold(
+  fireOn: PrecheckFireOn,
+  now: AutomationPrecheckResult,
+  prev: AutomationPrecheckResult | undefined,
+): string | undefined {
+  const passed = precheckPassed(now)
+  const was = prev ? precheckPassed(prev) : undefined
+  switch (fireOn) {
+    case "pass":
+      return passed ? undefined : formatPrecheckSkip(now)
+    case "change":
+      return !prev || passed !== was || now.stdout.trim() !== prev.stdout.trim() ? undefined : "precheck unchanged"
+    case "recover":
+      if (!passed) return formatPrecheckSkip(now)
+      return was === false ? undefined : "precheck still passing"
+    case "break":
+      if (passed) return "precheck passed"
+      return was === false ? `precheck still failing (${formatPrecheckSkip(now)})` : undefined
+  }
+}
+
 export async function precheckSkip(
   routine: Pick<Automation, "id" | "name" | "scrubEnv" | "envAllow" | "webhook">,
   precheck: NonNullable<Automation["precheck"]>,
   cwd: string,
   env: Readonly<Record<string, string>> | undefined,
-): Promise<{ readonly precheckResult: AutomationPrecheckResult; readonly reason: string } | undefined> {
-  const result = await runAutomationPrecheck(precheck, cwd, undefined, env, automationEnvPolicy(routine))
-  if (precheckPassed(result)) {
-    logOncePerChange(`precheck:${routine.id}`, "automation", undefined)
-    return undefined
-  }
-  const reason = formatPrecheckSkip(result)
-  logOncePerChange(`precheck:${routine.id}`, "automation", `skip ${routine.name}: ${reason}`)
-  return { precheckResult: result, reason }
+  prev?: PrecheckSeen,
+): Promise<{ readonly precheckResult: AutomationPrecheckResult; readonly reason?: string }> {
+  const result = await runAutomationPrecheck(
+    precheck,
+    cwd,
+    undefined,
+    { ...env, ...previousPrecheckEnv(prev) },
+    automationEnvPolicy(routine),
+  )
+  const reason = precheckHold(precheck.fireOn ?? "pass", result, prev?.result)
+  logOncePerChange(`precheck:${routine.id}`, "automation", reason ? `skip ${routine.name}: ${reason}` : undefined)
+  return reason ? { precheckResult: result, reason } : { precheckResult: result }
 }

@@ -30,9 +30,13 @@ export interface TaskRoutineLink {
   readonly automationId: string
 }
 
+export const PRECHECK_FIRE_ON = ["pass", "change", "recover", "break"] as const
+export type PrecheckFireOn = (typeof PRECHECK_FIRE_ON)[number]
+
 export interface AutomationPrecheck {
   readonly command: string
   readonly timeoutSeconds: number
+  readonly fireOn?: Exclude<PrecheckFireOn, "pass">
 }
 
 export interface Automation {
