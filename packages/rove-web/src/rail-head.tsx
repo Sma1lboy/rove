@@ -12,8 +12,7 @@ import { INBOX_CHIP } from "./ui/overlay.ts"
 import { ConnectorsButton } from "./ui/phone-rows.tsx"
 import { RAIL_HEAD } from "./ui/rail.ts"
 import { RefreshRoveButton } from "./ui/refresh-rove-button.tsx"
-import { RoveWordmark } from "./ui/rove-mark.tsx"
-import { HEAD_CHIP } from "./ui/shell.ts"
+import { BRACKET, HEAD_CHIP, WORDMARK } from "./ui/shell.ts"
 import { UpdateChip } from "./update-view.tsx"
 
 export function RailHead({
@@ -42,7 +41,9 @@ export function RailHead({
   const pages = usePageNav(model)
   const head = (
     <header className={RAIL_HEAD}>
-      <RoveWordmark size={20} data-wordmark />
+      <span className={WORDMARK} data-wordmark>
+        <span className={BRACKET}>[</span> rove <span className={BRACKET}>]</span>
+      </span>
       <PhoneComputer model={model} />
       <span className="mr-auto" />
       {!narrow && (
