@@ -981,6 +981,67 @@
           "target": "@ui/rove/count-badge.tsx"
         }
       ]
+    },
+    {
+      "name": "legend",
+      "type": "registry:ui",
+      "title": "Legend",
+      "description": "A line of key hints. Write them as one string with a middle dot between hints and each hint stays whole when the line wraps.",
+      "registryDependencies": ["@rove/theme"],
+      "files": [
+        {
+          "path": "src/legend.tsx",
+          "type": "registry:ui",
+          "target": "@ui/rove/legend.tsx"
+        }
+      ]
+    },
+    {
+      "name": "facts",
+      "type": "registry:ui",
+      "title": "Facts",
+      "description": "A list of names and values in two columns, for a version, a path, a status. Facts is the list, Fact is one pair, and warn turns a value amber.",
+      "registryDependencies": ["@rove/theme"],
+      "files": [
+        {
+          "path": "src/facts.tsx",
+          "type": "registry:ui",
+          "target": "@ui/rove/facts.tsx"
+        }
+      ]
+    },
+    {
+      "name": "card-head",
+      "type": "registry:ui",
+      "title": "CardHead",
+      "description": "The top of a card for one thing you can connect or configure: a mark, its name with an optional badge, a note under it, and buttons on the right that wrap under when space runs out.",
+      "registryDependencies": ["@rove/theme"],
+      "files": [
+        {
+          "path": "src/card-head.tsx",
+          "type": "registry:ui",
+          "target": "@ui/rove/card-head.tsx"
+        },
+        {
+          "path": "src/settings-recipes.ts",
+          "type": "registry:ui",
+          "target": "@ui/rove/settings-recipes.ts"
+        }
+      ]
+    },
+    {
+      "name": "section",
+      "type": "registry:ui",
+      "title": "Section",
+      "description": "A block with a small monospace heading and an optional piece after the heading, such as a count or a link.",
+      "registryDependencies": ["@rove/theme", "@rove/cn"],
+      "files": [
+        {
+          "path": "src/section.tsx",
+          "type": "registry:ui",
+          "target": "@ui/rove/section.tsx"
+        }
+      ]
     }
   ]
 }

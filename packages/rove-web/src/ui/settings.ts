@@ -1,3 +1,5 @@
+export { CARD_HEAD, CARD_HEAD_TITLE, CARD_NAME_LINE } from "@sma1lboy/rove-ui/card-head.tsx"
+export { FACTS as ENG_FACTS, FACT_TERM as ENG_FACT_TERM, factClass as engFactClass } from "@sma1lboy/rove-ui/facts.tsx"
 import { OVERLAY_BASE } from "./overlay.ts"
 import { FIELD_FRAME } from "./text.ts"
 import { FORM_HEIGHT } from "./toolbar.ts"
@@ -138,12 +140,8 @@ export const ENG_ABSENT_HEAD =
   "flex w-full items-center gap-2 rounded-sm py-2 text-left text-meta text-subtle-foreground touch:min-h-11 touch:px-3"
 export const ENG_ABSENT_ROW = "flex min-w-0 items-center gap-3 py-1.5"
 export const ENG_ABSENT_COMMAND = "truncate font-mono text-meta text-subtle-foreground"
-export const ENG_FACTS = "m-0 grid grid-cols-[max-content_minmax(0,1fr)] gap-x-3.5 gap-y-1.5 text-meta leading-[1.5]"
 export const ENG_FACTS_RULED =
   "m-0 grid grid-cols-[max-content_minmax(0,1fr)] text-meta leading-[1.5] *:border-t-hairline *:border-t-border *:py-2 [&>dt]:pr-3.5 [&>:nth-child(-n+2)]:border-t-0 [&>:nth-child(-n+2)]:pt-0"
-export const ENG_FACT_TERM = "text-subtle-foreground"
-export const engFactClass = (warn: boolean, quiet = false): string =>
-  `m-0 wrap-anywhere ${warn ? "text-warning" : quiet ? "text-muted-foreground" : "text-foreground"}`
 export const ENG_FACT_PATH = "font-mono"
 export const ENG_FACT_COMMAND = "flex min-w-0 flex-wrap items-baseline gap-x-2.5 gap-y-1"
 export const ENG_ACTIONS = "flex items-center gap-2"
@@ -184,9 +182,6 @@ export const MACHINE_NAME = "w-32 flex-none truncate text-body text-foreground"
 export const MACHINE_MARK = "w-36 flex-none truncate text-meta"
 export const MACHINE_DETAIL = "min-w-56 flex-1 truncate text-meta text-muted-foreground"
 export const TOKEN_RECENT_ROW = "grid min-w-0 grid-cols-[7rem_minmax(0,1fr)] gap-2"
-export const CARD_NAME_LINE = "flex min-w-0 items-baseline gap-2"
-export const CARD_HEAD = "flex min-w-0 flex-wrap items-center justify-end gap-x-3 gap-y-2"
-export const CARD_HEAD_TITLE = "flex min-w-0 grow basis-60 items-center gap-3"
 
 export const foldClass = (open: boolean): string =>
   `grid transition-[grid-template-rows,opacity] duration-300 ease-out motion-reduce:transition-none ${open ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0"}`
