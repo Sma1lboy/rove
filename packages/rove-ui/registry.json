@@ -1112,6 +1112,35 @@
           "target": "@ui/rove/status-dots-levels.ts"
         }
       ]
+    },
+    {
+      "name": "celestial",
+      "type": "registry:ui",
+      "title": "CelestialPlate",
+      "description": "A slowly turning dot-matrix sky drawn on a canvas in your theme's colours: a planet in orbit, a ringed planet, or a comet. It stops when off screen and holds one frame when the system asks for less motion.",
+      "registryDependencies": ["@rove/theme", "@rove/cn"],
+      "files": [
+        {
+          "path": "src/celestial.tsx",
+          "type": "registry:ui",
+          "target": "@ui/rove/celestial.tsx"
+        },
+        {
+          "path": "src/celestial-grid.ts",
+          "type": "registry:ui",
+          "target": "@ui/rove/celestial-grid.ts"
+        },
+        {
+          "path": "src/celestial-orbit.ts",
+          "type": "registry:ui",
+          "target": "@ui/rove/celestial-orbit.ts"
+        },
+        {
+          "path": "src/celestial-scenes.ts",
+          "type": "registry:ui",
+          "target": "@ui/rove/celestial-scenes.ts"
+        }
+      ]
     }
   ]
 }
