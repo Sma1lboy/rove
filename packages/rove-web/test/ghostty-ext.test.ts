@@ -1,5 +1,4 @@
 import { expect, test } from "bun:test"
-import { freshModeTrack, scanTerminalModes } from "../../rove-daemon/src/daemon/terminal-modes.ts"
 import { extendGhostty } from "../src/ghostty/ghostty-ext.ts"
 
 async function webTerminal() {
@@ -55,17 +54,14 @@ test("pixel size queries and in-band resize reports use the cell metrics in devi
   expect(t.resize(100, 30)).toBe(`\x1b[48;30;100;${30 * 37};${100 * 17}t`)
 })
 
-test("the daemon answers DECRQM for 2027, 2031 and 2048 the way the web terminal would", async () => {
-  for (const setup of ["", "\x1b[?2027l\x1b[?2031h\x1b[?2048h", "\x1b[?2027l\x1b[?2031h\x1bc"]) {
-    const t = await webTerminal()
-    t.send(setup)
-    const track = freshModeTrack()
-    scanTerminalModes(track, setup)
-    for (const mode of [2027, 2031, 2048]) {
-      const query = `\x1b[?${mode}$p`
-      expect(scanTerminalModes(track, query).join("")).toBe(t.send(query))
-    }
-  }
+test("the web terminal reports 2027 set, 2031 and 2048 reset, as Ghostty does and the daemon answers for it", async () => {
+  const t = await webTerminal()
+  for (const [mode, value] of [
+    [2027, 1],
+    [2031, 2],
+    [2048, 2],
+  ])
+    expect(t.send(`\x1b[?${mode}$p`)).toBe(`\x1b[?${mode};${value}$y`)
 })
 
 test("a theme switch reaches the program as DSR 997 only after it turns on mode 2031", async () => {

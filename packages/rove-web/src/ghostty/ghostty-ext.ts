@@ -1,6 +1,5 @@
 import type { CoreRuntime, CoreTerminal } from "@gespenst/core/headless"
 
-// Reaches into @gespenst/core 0.2.0 (pinned exactly) for libghostty options it does not wrap.
 interface Bindings {
   readonly exports: {
     readonly memory: WebAssembly.Memory
@@ -27,7 +26,6 @@ const GRAPHEME_CLUSTER = 2027
 const REPORT_COLOR_SCHEME = 2031
 
 export interface GhosttyExt {
-  /** The DSR 997 a program asked for with mode 2031, or null when it did not ask. */
   readonly colorSchemeReport: (light: boolean) => string | null
   readonly resize: (cols: number, rows: number, cellWidth: number, cellHeight: number) => void
 }
@@ -51,11 +49,8 @@ export async function extendGhostty(
     modeCfg.view.setUint8(valueAt, on ? 1 : 0)
     b.check(b.exports.ghostty_terminal_set(handle, option(target), modeCfg.pointer), `set mode ${mode}`)
   }
-  // Grapheme clustering is what native Ghostty turns on at the app layer; as the reset default it survives RIS.
   setMode("MODE_DEFAULT", GRAPHEME_CLUSTER, true)
 
-  // The callback bridge's color_scheme trampoline has the size callback's wasm signature (i32 i32 i32 -> i32),
-  // so a second bridge instance routes CSI 14/16/18/19 t and mode 2048 reports here.
   const rows = b.abi.field("GhosttySizeReportSize", "rows").offset
   const columns = b.abi.field("GhosttySizeReportSize", "columns").offset
   const cellWidth = b.abi.field("GhosttySizeReportSize", "cell_width").offset
@@ -81,7 +76,6 @@ export async function extendGhostty(
   return {
     resize(cols, rows, cellWidth, cellHeight) {
       terminal.resize(cols, rows, cellWidth, cellHeight)
-      // gespenst flushes callbacks only after a write; this sends the mode 2048 report now.
       terminal.write(NOTHING)
     },
     colorSchemeReport(light) {

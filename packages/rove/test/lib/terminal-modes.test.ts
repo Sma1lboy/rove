@@ -58,3 +58,18 @@ describe.each(Object.entries(SETUPS))("terminal mode tracking after %s", (_name,
     expect(replayed.term.buffer.active.type).toBe(original.term.buffer.active.type)
   })
 })
+
+describe("modes xterm.js does not know, answered as rove-web's libghostty does", () => {
+  const ask = (track: ReturnType<typeof freshModeTrack>) =>
+    [2027, 2031, 2048].flatMap((mode) => scanTerminalModes(track, `\x1b[?${mode}$p`)).join("")
+
+  it("starts with grapheme clusters on, follows the program, and returns to that after RIS", () => {
+    const track = freshModeTrack()
+    expect(ask(track)).toBe("\x1b[?2027;1$y\x1b[?2031;2$y\x1b[?2048;2$y")
+    scanTerminalModes(track, "\x1b[?2027l\x1b[?2031h\x1b[?2048h")
+    expect(ask(track)).toBe("\x1b[?2027;2$y\x1b[?2031;1$y\x1b[?2048;1$y")
+    expect(terminalModePreamble(track.modes)).toBe("\x1b[?2031;2048h\x1b[?2027l")
+    scanTerminalModes(track, "\x1bc")
+    expect(ask(track)).toBe("\x1b[?2027;1$y\x1b[?2031;2$y\x1b[?2048;2$y")
+  })
+})

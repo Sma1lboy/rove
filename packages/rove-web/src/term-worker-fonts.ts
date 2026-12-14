@@ -59,7 +59,6 @@ export function primaryFontUrl(src: string, baseHref: string): string | null {
 
 const LATIN_A = 0x41
 
-// The CSSOM hands back ranges normalized ("U+0-FF", not "U+0000-00FF"), so parse them.
 export function isEssentialRange(family: string, unicodeRange?: string): boolean {
   if (SYMBOL_FAMILIES.has(family.toLowerCase())) return true
   if (!unicodeRange) return true

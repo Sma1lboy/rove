@@ -21,8 +21,7 @@ export const appearanceEn = {
   termLetterSpacing: "Terminal letter spacing",
   termLetterSpacingNote: "Extra pixels between characters in terminals.",
   fontLigatures: "Font ligatures",
-  fontLigaturesNote:
-    "Draws pairs like -> and != as one glyph in terminals, diffs and code, in a font that has them.",
+  fontLigaturesNote: "Draws pairs like -> and != as one glyph in terminals, diffs and code, in a font that has them.",
   termCursorStyle: "Terminal cursor",
   termCursorStyleNote: "A program in the terminal can set its own.",
   termCursor_block: "Block",

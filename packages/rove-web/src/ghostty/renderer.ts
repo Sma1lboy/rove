@@ -87,7 +87,6 @@ function drawDecoration(
   if (cell.style.overline) ctx.fillRect(x, y, w, line)
 }
 
-// Characters that programming fonts fuse into one glyph (=>, !=, ->, <=, ===, |>, ::, ...).
 const LIGATURE_CHARS = new Set("!#$%&*+-./:;<=>?@\\^_|~")
 
 function ligatable(cell: RenderCell | undefined): cell is RenderCell {

@@ -42,7 +42,6 @@ const DEFAULT_MODES: Readonly<TerminalModes> = {
   bracketedPaste: false,
   synchronizedOutput: false,
   altScreen: false,
-  // rove-web's libghostty starts with 2027 on (as native Ghostty does), so the default here matches it.
   graphemeCluster: true,
   colorSchemeReport: false,
   inBandResize: false,
@@ -57,7 +56,6 @@ const MAX_CARRY = 64
 
 const MODE_FINALS = new Set([0x68, 0x6c, 0x70, 0x63])
 
-// VT220 (62), ANSI color (22), OSC 52 clipboard (52): what rove-web answers for, same as Ghostty.
 const DA1_REPLY = "\x1b[?62;22;52c"
 
 export function freshModeTrack(modes: TerminalModes = { ...DEFAULT_MODES }): TerminalModeTrack {

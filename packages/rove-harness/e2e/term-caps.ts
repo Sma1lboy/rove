@@ -1,8 +1,3 @@
-// Real rove-web terminal (daemon -> bridge -> page in Chromium) against Ghostty 1.3.1's answers.
-//   bun e2e/term-caps.ts            caps: query replies and widths, exits 1 on a mismatch
-//   bun e2e/term-caps.ts --bench    throughput and DSR round trips (manual; note the machine load)
-//   bun e2e/term-caps.ts --card     screenshot of the ligature and grapheme lines
-// Add --no-build to reuse packages/rove-web/dist.
 import { execFileSync } from "node:child_process"
 import { existsSync, readFileSync } from "node:fs"
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises"
