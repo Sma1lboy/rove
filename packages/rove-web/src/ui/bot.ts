@@ -1,3 +1,4 @@
+export { SECTION as BOT_SECTION, SECTION_HEAD as BOT_HEAD } from "@sma1lboy/rove-ui/section.tsx"
 import { EASE_COLORS } from "./motion.tsx"
 import { FIELD_EDGE } from "./text.ts"
 
@@ -21,8 +22,6 @@ export const BOT_NAME = "m-0 truncate text-display font-semibold text-foreground
 export const BOT_STATE = "flex items-center gap-1.5 text-meta text-muted-foreground"
 export const BOT_STATE_LEAD = "inline-grid size-3.5 flex-none place-items-center"
 export const BOT_RUNTIME = "mt-0.5 flex min-w-0 items-center gap-1.5 text-meta text-subtle-foreground"
-export const BOT_SECTION = "flex flex-col gap-1 px-3.5 pt-4"
-export const BOT_HEAD = "m-0 mb-1 flex items-center gap-1.5 font-mono text-meta font-semibold text-subtle-foreground"
 export const BOT_COUNT = "text-warning tabular-nums"
 export const BOT_ASK =
   "flex flex-col gap-1.5 rounded-md border-hairline border-[color-mix(in_srgb,var(--warning)_40%,var(--line))] bg-card px-3 py-2.5"

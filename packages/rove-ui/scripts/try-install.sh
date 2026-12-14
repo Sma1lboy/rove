@@ -36,7 +36,7 @@ cat > components.json <<JSON
   "registries": { "@rove": "http://localhost:$port/r/{name}.json" }
 }
 JSON
-bunx shadcn@latest add @rove/theme-rove @rove/button @rove/agent-status @rove/menu @rove/segmented @rove/tabs @rove/switch @rove/keycap @rove/dots @rove/error-line @rove/confirm-inline @rove/text-field @rove/number-field @rove/toolbar-search @rove/stale @rove/sheet @rove/swipe-row @rove/select @rove/menu-sheet @rove/settings-rows @rove/dialog @rove/toaster @rove/tooltip @rove/chip @rove/popover @rove/option-list @rove/chat-row @rove/chat-composer @rove/check-row @rove/nav-row @rove/resize-grip @rove/task-box @rove/pair-digits @rove/count-badge -y
+bunx shadcn@latest add @rove/theme-rove @rove/button @rove/agent-status @rove/menu @rove/segmented @rove/tabs @rove/switch @rove/keycap @rove/dots @rove/error-line @rove/confirm-inline @rove/text-field @rove/number-field @rove/toolbar-search @rove/stale @rove/sheet @rove/swipe-row @rove/select @rove/menu-sheet @rove/settings-rows @rove/dialog @rove/toaster @rove/tooltip @rove/chip @rove/popover @rove/option-list @rove/chat-row @rove/chat-composer @rove/check-row @rove/nav-row @rove/resize-grip @rove/task-box @rove/pair-digits @rove/count-badge @rove/legend @rove/facts @rove/card-head @rove/section -y
 cat > src/App.tsx <<'APP'
 import { useState } from "react"
 import { AGENT_STATES, AgentStatus } from "@/components/ui/rove/agent-status"
@@ -51,7 +51,11 @@ import { NumberField } from "@/components/ui/rove/number-field"
 import { Segmented } from "@/components/ui/rove/segmented"
 import { MenuSheet } from "@/components/ui/rove/menu-sheet"
 import { ChoiceDialog, ConfirmDialog, TextDialog } from "@/components/ui/rove/dialog"
+import { CardHead } from "@/components/ui/rove/card-head"
 import { CheckRow } from "@/components/ui/rove/check-row"
+import { Fact, Facts } from "@/components/ui/rove/facts"
+import { Legend } from "@/components/ui/rove/legend"
+import { Section } from "@/components/ui/rove/section"
 import { Chip } from "@/components/ui/rove/chip"
 import { CountBadge } from "@/components/ui/rove/count-badge"
 import { NavRow } from "@/components/ui/rove/nav-row"
@@ -99,6 +103,10 @@ export default function App() {
   return (
     <main className="flex min-h-screen flex-wrap items-center gap-2 bg-background p-6">
       <Button size="sm">Small</Button>
+      <Section title="Engine" trailing={<Legend text="a · b" />}>
+        <CardHead name="Claude" note="Installed" />
+        <Facts><Fact term="Version">2.4.1</Fact></Facts>
+      </Section>
       <CheckRow icon={null} name="rove" checked={on} onToggle={() => setOn(!on)} />
       <NavRow active onSelect={() => {}} plus>Kanban</NavRow>
       <span className="relative"><ResizeGrip edge="right" /><TaskBox done /><CountBadge count={count} /></span>
