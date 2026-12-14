@@ -452,6 +452,14 @@ works a queue and needs no memory of earlier runs adds `--new-conversation`:
 same standing task and worktree, a new conversation every run, so the
 transcript does not grow.
 
+GitHub events need no webhook: the daemon polls with the machine's `gh` login.
+`--event pr_review_requested` fires when any PR newly asks for the owner's
+review; `--event ci_failed` when checks go red on any open PR they authored.
+With `--repo` on a GitHub checkout, `--event issue_opened` and `--event webhook
+--event-name pull_request|release|create|push … [--event-action opened|published|tag]`
+fire on that repo's activity; a repo-scoped routine sees only its repo, a
+`--no-repo` one sees every repo. Each event fires once, also across restarts.
+
 A bare `--enabled` means true, so pausing a routine is
 `routine-update --id <id> --enabled=false` (the same `=false` spelling
 `update --pinned=false` uses).

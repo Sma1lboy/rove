@@ -159,6 +159,7 @@
     "./daemon/automation-dispatch": "./src/daemon/automation-dispatch.ts",
     "./daemon/automation-env": "./src/daemon/automation-env.ts",
     "./daemon/automation-events": "./src/daemon/automation-events.ts",
+    "./daemon/automation-github-poller": "./src/daemon/automation-github-poller.ts",
     "./daemon/automation-repo-check": "./src/daemon/automation-repo-check.ts",
     "./daemon/automation-webhook": "./src/daemon/automation-webhook.ts",
     "./daemon/channels": "./src/daemon/channels.ts",
