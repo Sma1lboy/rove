@@ -148,9 +148,10 @@ export class TerminalForwarder {
     await this.pty.request("pty.resize", { key: stream, cols, rows })
   }
 
-  async colors(stream: string, defaultColors: { foreground: string; background: string }): Promise<void> {
+  async colors(stream: string, foreground: string, background: string): Promise<object> {
     this.requireAttached(stream)
-    await this.pty.request("pty.colors", { key: stream, defaultColors })
+    await this.pty.request("pty.colors", { key: stream, defaultColors: { foreground, background } })
+    return {}
   }
 
   ack(stream: string, chars: number): void {

@@ -69,7 +69,6 @@ export const XTERM_THEME = {
   brightWhite: "#eae7df",
 }
 
-// The PTY host answers OSC 10/11 for the session and tells apps that asked (mode 2031) when this changes.
 export const syncTermColors = (client: BridgeClient, stream: string): void => {
   const { foreground, background } = terminalTheme.get() ?? XTERM_THEME
   void client.request("term.colors", { stream, foreground, background }).catch(() => {})
