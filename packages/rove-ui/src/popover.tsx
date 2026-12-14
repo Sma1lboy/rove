@@ -69,7 +69,7 @@ export function Popover(props: {
   const button = useRef<HTMLButtonElement>(null)
   const pop = useRef<HTMLDivElement>(null)
   useLayoutEffect(() => {
-    const anchor = button.current
+    const anchor = root.current
     const el = pop.current
     if (!open || narrow || !anchor || !el) return
     const side = preferredAlign(anchor, el.offsetWidth, props.align)
