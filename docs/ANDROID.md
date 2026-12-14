@@ -4,12 +4,12 @@ Rove for Android is a thin shell around the [web client](WEB.md), matching the [
 
 ![Rove phone layout showing an active session terminal on the left and the mobile Diff view on the right](assets/clients/android-phone-session.png)
 
-Native features in the app: QR scanner, Android Keystore-encrypted computer list, microphone permission for hold-to-talk dictation, file download sharing, Android Back navigation, an offline demo, and a retry screen when a computer is unreachable.
+Native features in the app: QR scanner, pairing by typed code, Android Keystore-encrypted computer list, microphone permission for hold-to-talk dictation, the camera for photo attachments, file download sharing, an offline demo, and a retry screen when a computer is unreachable.
 
 ## Pair and open
 
 1. On your computer, run `rove --web` and open **Connectors → Other devices → Show code** to display a relay QR code ([Through an encrypted relay](WEB-SECURITY.md#through-an-encrypted-relay)). You can also use `--preset tailscale`, `--preset cf`, `--preset relay`, or `--host <LAN address>` ([Security](WEB-SECURITY.md)).
-2. In the app, scan the QR code, paste a link, or open a `rove://pair?url=…` deep link:
+2. In the app, scan the QR code, tap **Enter pairing code** and type the eight characters shown beside it, paste a link, or open a `rove://pair?url=…` deep link:
 
 | Link | Opens |
 |---|---|
@@ -21,7 +21,7 @@ Native features in the app: QR scanner, Android Keystore-encrypted computer list
 3. Approve the phone on your computer when using the relay. The app stores paired links encrypted in Android Keystore and reconnects on launch.
 
 - **Switch computers:** tap the computer name beside `[ rove ]` (or hold two fingers on the page) to switch computers, forget one, or pair another.
-- **Demo mode:** tap **try a demo** on the pairing screen to explore an offline bundled build without a computer.
+- **Demo mode:** tap **Try a demo** on the pairing screen to explore an offline bundled build without a computer.
 
 **Treat a pairing URL like a password.** Anyone holding it can read output, type into engine sessions, and delete sessions. Rotate leaked tokens with `rove --web --rotate-token`.
 
