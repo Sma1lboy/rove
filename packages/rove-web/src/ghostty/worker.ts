@@ -6,6 +6,7 @@ import {
   createCoreRuntime,
   resolveTerminalTheme,
 } from "@gespenst/core/headless"
+import { type CellGeometry, type GhosttyExt, extendGhostty } from "./ghostty-ext.ts"
 import type { MainToWorker, WorkerToMain } from "./protocol.ts"
 import { GhosttyRenderer } from "./renderer.ts"
 import { SmoothScrollController, edgeRowSpec } from "./smooth-scroll.ts"
@@ -23,6 +24,8 @@ const scope = self as unknown as WorkerScopeLike
 let runtime: CoreRuntime | null = null
 let terminal: CoreTerminal | null = null
 let renderer: GhosttyRenderer | null = null
+let ext: GhosttyExt | null = null
+let geometry: CellGeometry = { cols: 80, rows: 24, cellWidth: 9, cellHeight: 18 }
 let renderPending = false
 let forceNextRender = false
 let needFullSnapshot = false
@@ -152,6 +155,9 @@ async function handleMessage(msg: MainToWorker): Promise<void> {
       defaultCursorStyle: o.defaultCursorStyle,
       defaultCursorBlink: o.defaultCursorBlink,
     })
+    geometry = { cols: o.cols, rows: o.rows, cellWidth: o.metrics.cellWidth, cellHeight: o.metrics.cellHeight }
+    ext = await extendGhostty(runtime, terminal, o.callbacksWasm, () => geometry)
+    renderer.setLigatures(o.ligatures)
     terminal.on("input", ({ data, source }) => {
       const copy = data.slice().buffer
       post({ type: "input", data: copy, source }, [copy])
@@ -182,7 +188,14 @@ async function handleMessage(msg: MainToWorker): Promise<void> {
     case "resize":
       smoothScroll.reset()
       clearEdgeCache()
-      t.resize(msg.cols, msg.rows, msg.metrics.cellWidth, msg.metrics.cellHeight)
+      geometry = {
+        cols: msg.cols,
+        rows: msg.rows,
+        cellWidth: msg.metrics.cellWidth,
+        cellHeight: msg.metrics.cellHeight,
+      }
+      if (ext) ext.resize(msg.cols, msg.rows, msg.metrics.cellWidth, msg.metrics.cellHeight)
+      else t.resize(msg.cols, msg.rows, msg.metrics.cellWidth, msg.metrics.cellHeight)
       r.resize(msg.metrics)
       terminalDirty = true
       needFullSnapshot = true
@@ -293,7 +306,14 @@ async function handleMessage(msg: MainToWorker): Promise<void> {
     }
     case "theme": {
       clearEdgeCache()
+      const wasLight = resolveTerminalTheme(t.theme).appearance === "light"
       await t.setTheme(msg.theme)
+      const light = resolveTerminalTheme(t.theme).appearance === "light"
+      const report = light !== wasLight ? ext?.colorSchemeReport(light) : null
+      if (report) {
+        const data = new TextEncoder().encode(report).buffer as ArrayBuffer
+        post({ type: "input", data, source: "reply" }, [data])
+      }
       if (!syncGate.holding && !isSyncMode(t)) {
         const state = t.bufferState()
         smoothScroll.clamp(state)
@@ -328,6 +348,9 @@ async function handleMessage(msg: MainToWorker): Promise<void> {
       }
       return
     }
+    case "ligatures":
+      r.setLigatures(msg.on)
+      return
     case "dispose":
       syncGate.dispose()
       smoothScroll.dispose()

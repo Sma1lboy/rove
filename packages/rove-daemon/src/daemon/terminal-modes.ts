@@ -14,6 +14,9 @@ export interface TerminalModes {
   bracketedPaste: boolean
   synchronizedOutput: boolean
   altScreen: boolean
+  graphemeCluster: boolean
+  colorSchemeReport: boolean
+  inBandResize: boolean
   mouseProtocol: MouseProtocol
   mouseEncoding: MouseEncoding
 }
@@ -39,6 +42,9 @@ const DEFAULT_MODES: Readonly<TerminalModes> = {
   bracketedPaste: false,
   synchronizedOutput: false,
   altScreen: false,
+  graphemeCluster: true,
+  colorSchemeReport: false,
+  inBandResize: false,
   mouseProtocol: "none",
   mouseEncoding: "default",
 }
@@ -50,7 +56,7 @@ const MAX_CARRY = 64
 
 const MODE_FINALS = new Set([0x68, 0x6c, 0x70, 0x63])
 
-const DA1_REPLY = "\x1b[?1;2c"
+const DA1_REPLY = "\x1b[?62;22;52c"
 
 export function freshModeTrack(modes: TerminalModes = { ...DEFAULT_MODES }): TerminalModeTrack {
   return { modes, carry: "", inString: null }
@@ -134,6 +140,9 @@ export function terminalModePreamble(modes: TerminalModes): string {
   for (const [mode, encoding] of Object.entries(MOUSE_ENCODINGS)) if (modes.mouseEncoding === encoding) set.push(+mode)
   if (modes.sendFocus) set.push(1004)
   if (modes.bracketedPaste) set.push(2004)
+  if (!modes.graphemeCluster) reset.push(2027)
+  if (modes.colorSchemeReport) set.push(2031)
+  if (modes.inBandResize) set.push(2048)
   let out = modes.altScreen ? "\x1b[?1049h" : ""
   if (set.length > 0) out += `\x1b[?${set.join(";")}h`
   if (reset.length > 0) out += `\x1b[?${reset.join(";")}l`
@@ -243,6 +252,15 @@ function setPrivateMode(modes: TerminalModes, mode: number, on: boolean): void {
     case 2026:
       modes.synchronizedOutput = on
       break
+    case 2027:
+      modes.graphemeCluster = on
+      break
+    case 2031:
+      modes.colorSchemeReport = on
+      break
+    case 2048:
+      modes.inBandResize = on
+      break
   }
 }
 
@@ -305,6 +323,12 @@ function privateModeValue(modes: TerminalModes, mode: number): number {
       return flag(modes.bracketedPaste)
     case 2026:
       return flag(modes.synchronizedOutput)
+    case 2027:
+      return flag(modes.graphemeCluster)
+    case 2031:
+      return flag(modes.colorSchemeReport)
+    case 2048:
+      return flag(modes.inBandResize)
     default:
       return NOT_RECOGNIZED
   }

@@ -1,5 +1,6 @@
 import { afterAll, expect, mock, spyOn, test } from "bun:test"
 import * as realCore from "@gespenst/core/headless"
+import * as realExt from "../src/ghostty/ghostty-ext.ts"
 import type { MainToWorker, WorkerToMain } from "../src/ghostty/protocol.ts"
 import { GhosttyRenderer } from "../src/ghostty/renderer.ts"
 
@@ -32,6 +33,10 @@ mock.module("@gespenst/core/headless", () => ({
   createCoreRuntime: async () => ({ createTerminal: () => terminal }),
   resolveTerminalTheme: () => ({ background: "#000" }),
 }))
+const ext = { ...realExt }
+mock.module("../src/ghostty/ghostty-ext.ts", () => ({
+  extendGhostty: async () => ({ colorSchemeReport: () => null, resize() {} }),
+}))
 const create = spyOn(GhosttyRenderer, "create").mockImplementation(
   async () =>
     ({
@@ -40,10 +45,12 @@ const create = spyOn(GhosttyRenderer, "create").mockImplementation(
       snapshot: null,
       render() {},
       onSurfaceChange() {},
+      setLigatures() {},
     }) as unknown as GhosttyRenderer,
 )
 afterAll(() => {
   mock.module("@gespenst/core/headless", () => core)
+  mock.module("../src/ghostty/ghostty-ext.ts", () => ext)
   create.mockRestore()
   ;(globalThis as { self?: unknown }).self = realSelf
 })

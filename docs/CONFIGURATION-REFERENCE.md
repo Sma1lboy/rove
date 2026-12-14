@@ -30,7 +30,7 @@ Every key supported in `~/.config/rove/state.json`, with its valid values, defau
 | `appearance.termFontWeight` | `400` \| `500` \| `600` | `400` | Web/Desktop terminal font weight |
 | `appearance.termLineHeight` | integer `100`–`200` | `115` | Web/Desktop terminal line height, percent of the font size |
 | `appearance.termLetterSpacing` | integer `0`–`8` | `0` | Web/Desktop extra pixels between terminal characters |
-| `appearance.fontLigatures` | boolean | `true` | Web/Desktop: draw ligatures in diffs and code (terminals never do) |
+| `appearance.fontLigatures` | boolean | `true` | Web/Desktop: draw ligatures in terminals, diffs and code |
 | `appearance.termCursorStyle` | `block` \| `bar` \| `underline` | `"block"` | Web/Desktop terminal cursor shape |
 | `appearance.termCursorBlink` | boolean | `true` | Web/Desktop: the terminal cursor blinks |
 | `web.rail.rowHeight` | integer `24`–`44` | `32` | Web/Desktop sidebar row height (px); touch screens keep their larger rows |

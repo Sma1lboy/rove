@@ -59,6 +59,7 @@ export async function mountGhosttyTerminal(o: MountOpts): Promise<TermHandle> {
     fontWeight: prefsStore.get().prefs.termFontWeight,
     fontWeightBold: "bold",
     letterSpacingPx: look.letterSpacing,
+    ligatures: prefsStore.get().prefs.fontLigatures,
     scrollbackLines: termScrollbackRows(),
     defaultCursorStyle: look.cursorStyle,
     defaultCursorBlink: look.cursorBlink,

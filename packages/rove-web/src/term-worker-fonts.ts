@@ -57,12 +57,18 @@ export function primaryFontUrl(src: string, baseHref: string): string | null {
   }
 }
 
-const LATIN_SUBSET_RE = /\bU\+0000\b|\bU\+0020\b|\bU\+0021\b/i
+const LATIN_A = 0x41
 
 export function isEssentialRange(family: string, unicodeRange?: string): boolean {
   if (SYMBOL_FAMILIES.has(family.toLowerCase())) return true
   if (!unicodeRange) return true
-  return LATIN_SUBSET_RE.test(unicodeRange)
+  return unicodeRange.split(",").some((part) => {
+    const m = /U\+([0-9a-f?]+)(?:-([0-9a-f]+))?/i.exec(part)
+    if (!m?.[1]) return false
+    const lo = Number.parseInt(m[1].replaceAll("?", "0"), 16)
+    const hi = Number.parseInt(m[2] ?? m[1].replaceAll("?", "f"), 16)
+    return lo <= LATIN_A && LATIN_A <= hi
+  })
 }
 
 export interface FontFaceRuleLike {

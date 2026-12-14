@@ -224,6 +224,7 @@ export function bindGhosttyAppearance(
     const nextLook = termLook()
     gterm.setScrollbackLines(termScrollbackRows())
     gterm.setDefaultCursor(nextLook.cursorStyle, nextLook.cursorBlink)
+    gterm.setLigatures(prefsStore.get().prefs.fontLigatures)
     void gterm
       .setFont({
         lineHeight: nextLook.lineHeight,

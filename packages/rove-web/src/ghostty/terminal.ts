@@ -184,6 +184,7 @@ export class GhosttyTerminal {
             theme,
             defaultCursorStyle: options.defaultCursorStyle ?? "block",
             defaultCursorBlink: options.defaultCursorBlink ?? false,
+            ligatures: options.ligatures ?? true,
             wasm: options.wasm,
             callbacksWasm: options.callbacksWasm,
           },
@@ -352,6 +353,10 @@ export class GhosttyTerminal {
     const next = cloneTerminalTheme(theme)
     applyThemeCss(this.dom.root, next)
     await this.request((requestId) => ({ type: "theme", theme: next, requestId }))
+  }
+
+  setLigatures(on: boolean): void {
+    if (!this.disposed) this.post({ type: "ligatures", on })
   }
 
   repaint(): void {

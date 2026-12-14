@@ -38,6 +38,8 @@ describe("term-worker-fonts", () => {
     expect(isEssentialRange("Rove Nerd Symbols", "U+E000-F8FF")).toBe(true)
     expect(isEssentialRange("Rove Terminal Symbols", "U+23F8-23FA")).toBe(true)
     expect(isEssentialRange("JetBrains Mono", "U+0000-00FF, U+0131")).toBe(true)
+    expect(isEssentialRange("JetBrains Mono", "U+0-FF, U+131, U+152-153")).toBe(true)
+    expect(isEssentialRange("JetBrains Mono", "U+100-2BA, U+2BD-2C5")).toBe(false)
     expect(isEssentialRange("JetBrains Mono", "U+0400-045F, U+0490-0491")).toBe(false)
     expect(isEssentialRange("JetBrains Mono", undefined)).toBe(true)
   })

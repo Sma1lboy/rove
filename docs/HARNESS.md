@@ -51,6 +51,24 @@ and detached-service survival. `test/pty-sidecar-shutdown.test.mjs` drives the
 actual sidecar through explicit close and parent-pipe shutdown. CI runs it on
 Linux and Windows.
 
+## Web terminal capabilities
+
+`bun run term:caps` in `packages/rove-harness` builds rove-web, starts a throwaway
+home and `rove --web`, and opens a session whose command is
+`e2e/term-probe.py` in Chromium, so every answer goes daemon → bridge → page and
+back. It checks DA1, CSI 14t/16t, DECRQM for the modes Ghostty 1.3.1 reports and
+the column width of emoji, ZWJ families, flags and skin tones against Ghostty's,
+and exits 1 on any mismatch. Run it after touching `packages/rove-web/src/ghostty/`,
+`term-replies.ts` or the daemon's `terminal-modes.ts`; CI does not run it.
+
+`bun run term:bench` runs the same page as a manual benchmark: DSR round trips,
+and for each of plain text, truecolor, CJK + emoji and operator-heavy code the time
+from the first write until the DSR sent after the last byte is answered. That is
+the end-to-end number: the PTY host has no back pressure, so a tool that only times
+the writes measures how fast the host drains the PTY. Note the load average it
+prints next to the numbers; compare runs only at similar load. `--card` leaves a
+screenshot of the ligature and grapheme lines in `.scratch/term-caps/card.png`.
+
 ## PR screenshot evidence
 
 Every PR changing Rove TUI or harness source keeps the template's `## UI evidence`
