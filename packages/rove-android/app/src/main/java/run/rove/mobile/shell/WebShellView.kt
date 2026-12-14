@@ -105,6 +105,37 @@ fun WebShellView(
         }
     }
 
+    // ponytail: the callback lives in composition; a process death while the camera is open drops that one photo.
+    var pendingCapture by remember { mutableStateOf<Uri?>(null) }
+    val captureLauncher = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { saved ->
+        val cb = pendingFileCallback
+        val photo = pendingCapture
+        pendingFileCallback = null
+        pendingCapture = null
+        cb?.onReceiveValue(if (saved && photo != null) arrayOf(photo) else null)
+    }
+    fun capture() {
+        val photo = runCatching { ShellDownloads.newCapture(context) }.getOrNull()
+        pendingCapture = photo
+        if (photo == null || runCatching { captureLauncher.launch(photo) }.isFailure) {
+            pendingFileCallback?.onReceiveValue(null)
+            pendingFileCallback = null
+            pendingCapture = null
+        }
+    }
+    var pendingPicker by remember { mutableStateOf<Intent?>(null) }
+    fun pick(intent: Intent): Boolean = runCatching { fileChooserLauncher.launch(intent) }.isSuccess.also { launched ->
+        if (!launched) {
+            pendingFileCallback?.onReceiveValue(null)
+            pendingFileCallback = null
+        }
+    }
+    val cameraLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        val picker = pendingPicker
+        pendingPicker = null
+        if (granted) capture() else if (picker != null) pick(picker)
+    }
+
     val relayHtml = remember(context) { RelayShell.loadHtml(context) }
     val demoLoader = remember(context) { DemoWeb.assetLoader(context) }
     val state = remember { ShellWebState() }
@@ -340,13 +371,19 @@ fun WebShellView(
                     val intent = runCatching { fileChooserParams.createIntent() }.getOrElse {
                         Intent(Intent.ACTION_GET_CONTENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*")
                     }
-                    return runCatching {
-                        fileChooserLauncher.launch(intent)
-                        true
-                    }.getOrElse {
-                        pendingFileCallback = null
-                        false
+                    // `<input capture>` is the page asking for the camera; WebView's own intent only ever picks a file.
+                    // Without the permission the picker is what is left.
+                    if (fileChooserParams.isCaptureEnabled && context.packageManager.hasSystemFeature(PackageManager.FEATURE_CAMERA_ANY)) {
+                        if (ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) {
+                            capture()
+                        } else {
+                            pendingPicker = intent
+                            cameraLauncher.launch(Manifest.permission.CAMERA)
+                        }
+                        return true
                     }
+                    pick(intent)
+                    return true
                 }
             }
         }
