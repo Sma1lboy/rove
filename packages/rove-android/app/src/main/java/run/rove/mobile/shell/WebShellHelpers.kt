@@ -75,6 +75,29 @@ internal val SHELL_SHIM_SCRIPT = """
 })();
 """.trimIndent()
 
+/**
+ * Android Back, answered by the page: rove-web keeps no browser history, so the shell presses what the page itself
+ * offers. Every back and close button of the phone layout is a rove-ui `NavButton` marked `data-nav`; the one on top
+ * is pressed, else an open sheet gets the Escape it closes on. `false` means the page has nowhere to go back to.
+ */
+internal val SHELL_BACK_SCRIPT = """
+(function () {
+  var marks = document.querySelectorAll('[data-nav="back"],[data-nav="close"]');
+  for (var i = marks.length - 1; i >= 0; i--) {
+    var b = marks[i], r = b.getBoundingClientRect();
+    if (!r.width || !r.height) continue;
+    var hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+    if (hit && (hit === b || b.contains(hit))) { b.click(); return true; }
+  }
+  var open = document.querySelectorAll('dialog[open]');
+  if (open.length) {
+    open[open.length - 1].dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', keyCode: 27, bubbles: true, cancelable: true }));
+    return true;
+  }
+  return false;
+})()
+""".trimIndent()
+
 internal class ShellWebState {
     val handler = Handler(Looper.getMainLooper())
     var failingSince: Long? = null

@@ -2,6 +2,7 @@ package run.rove.mobile.shell
 
 import android.Manifest
 import android.annotation.SuppressLint
+import android.app.Activity
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Intent
@@ -415,8 +416,12 @@ fun WebShellView(
         }
     }
 
-    BackHandler(enabled = canGoBack) {
-        if (webView.canGoBack()) webView.goBack()
+    // ponytail: always claims Back, so leaving from the first screen has no predictive preview; have the page report whether it can go back if that matters.
+    BackHandler {
+        webView.evaluateJavascript(SHELL_BACK_SCRIPT) { handled ->
+            if (handled == "true") return@evaluateJavascript
+            if (webView.canGoBack()) webView.goBack() else (context as? Activity)?.moveTaskToBack(true)
+        }
     }
 
     // WebView < 139 reports 0 for system-bar env(safe-area-inset-*); consuming safeDrawing here keeps
