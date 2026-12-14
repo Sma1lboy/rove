@@ -21,7 +21,6 @@ export interface ClaudeHeadlessArgs {
   readonly sessionId?: string
   readonly model?: string
   readonly effort?: string
-  /** A one-shot yes/no call: short system prompt, no tools, no settings or MCP, one turn, nothing saved. */
   readonly judge?: boolean
   readonly mode?: HeadlessMode
   readonly addDirs: readonly string[]

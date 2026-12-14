@@ -277,7 +277,6 @@ export function useChatPicker(o: {
   model: AppModel
   task: TaskRow | undefined
   members?: readonly PickerItem[]
-  /** Text a picked member becomes; defaults to its `insert`. */
   insert?: (item: PickerItem) => string
   on: boolean
   text: string

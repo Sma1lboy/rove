@@ -26,7 +26,6 @@ const LABEL_MAX = 22
 const LINKS_KEY = "rove.web.newSession.links"
 
 interface Link {
-  /** A pasted URL, or `@handle` for a mention badge. */
   readonly url: string
   readonly mention?: true
   readonly icon?: string

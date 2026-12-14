@@ -70,5 +70,5 @@ text{font-family:"JBM","JetBrains Mono",ui-monospace,Menlo,monospace;font-size:1
 <text class="s mut" x="376" y="318">stays quiet · one short call</text>
 </g>
 
-<text class="dim xs" x="32" y="364">@ is a hint, not a route · it ends when nobody adds anything · only your messages start a turn</text>
+<text class="dim xs" x="32" y="364">an @ always gets an answer · the rest join when it is theirs · only your messages start a turn</text>
 </svg>

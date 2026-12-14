@@ -1,4 +1,4 @@
-# Bot groups: each bot decides whether to reply
+# Bot groups: @ gets an answer, the rest join when it is theirs
 
 Status: accepted, being built in the PR that adds this page.
 
@@ -9,7 +9,10 @@ Today the sender's text picks who answers. `groupRecipients` in
 mention only the first member runs, which is why the header says "Rivet replies
 first" and the composer says "Replies from Rivet". The owner wants the opposite:
 a message goes to the group, and each bot judges for itself whether it has
-something to add. The `@` menu is also a full-width bar with no faces or status.
+something to add. A later ruling from the owner sets the final rule: "at就是at某个特殊的回复
+然后其他的如果题目内容他们高度关联性对吧 也可以回复啥的 模拟人社交软件的感觉" — an @
+gets that bot's answer, and the others join only when the topic is closely
+theirs, like people in a chat app. The `@` menu is also a full-width bar with no faces or status.
 
 ## What others do
 
@@ -28,21 +31,33 @@ something to add. The `@` menu is also a full-width bar with no faces or status.
 - **Silence is an answer.** OpenClaw has an explicit `NO_REPLY` that stays
   silent, distinct from an empty or failed run
   ([docs.openclaw.ai](https://docs.openclaw.ai/channels/groups)).
+- **A mention is delivered.** Board delivers to an actor when it is mentioned
+  (the same inbox.ts lines above), and in people's chat apps an @ is how you
+  ask one person to answer.
 
 ## Design
 
-**Every owner message reaches every available member.** No client code, regex
-or central model picks who replies, and there is no fixed number of rounds or
-replies per bot. A mention is a strong hint in the prompt, not a route: an
-unmentioned bot may speak, a mentioned one may stay silent, and `@everyone`
-invites everyone without forcing anyone.
+**Every owner message reaches every available member.** There is no fixed
+number of rounds or replies per bot, and no default responder.
 
-**Judge, then reply, one member at a time.**
+- **@ gets an answer.** Every available bot the owner @mentions replies, with no
+  judgment call first. `@everyone` mentions every member. A mentioned bot that
+  is unavailable, fails or is stopped shows that, plainly.
+- **The rest judge, with a high bar.** Every other member decides for itself.
+  It speaks only if the topic is closely tied to its SOUL's role, its current
+  work or what was said before, and it has a contribution nobody made; general
+  additions, agreement and politeness stay silent.
+- **No @ means no default.** Every member judges, and all may stay silent.
+- **Only the owner's @ counts.** An @ inside a bot's reply is that bot talking:
+  it never obliges another bot and cannot start a loop.
+
+**Judge, then reply, one member at a time.** Mentioned members skip step 1 the
+first time.
 
 1. *Judge.* A short call with the member's own engine, model and endpoint: its
    `SOUL.md`, the roster, whether it was mentioned, earlier group turns, what
-   it already said this turn, and the replies so far (sizes under Cost). A member asked again is told the owner's
-   message and mentions were already handled, so it only weighs the new
+   it already said this turn, and the replies so far (sizes under Cost). A member asked again (mentioned or not) is told the owner's
+   message was already handled, so it only weighs the new
    replies. The engine adapter runs this bare where it can: Claude gets a
    one-line system prompt, no tools, no settings sources or MCP servers, one
    turn, no saved session, low effort. Codex only lowers its reasoning effort.
@@ -50,13 +65,16 @@ invites everyone without forcing anyone.
    JSON: `{"speak":true|false,"why":"<category>"}` with `why` one of `asked`,
    `expertise`, `adds`, `answer`, `covered`, `not-mine`, `nothing-new`.
    Anything else counts as a failed judgment, never as "speak".
-2. *Reply.* Only a bot that chose to speak gets the full reply call.
+2. *Reply.* A mentioned bot, or one that chose to speak, gets the full reply
+   call.
 
 **The conversation runs until nobody has anything new.** After the owner's
-message every available member judges once, in turn, so each sees what the
-earlier ones said. Mentioned members go first; the rest rotate with the message
+message mentioned members answer first, then every other available member
+judges once, in turn, so each sees what the earlier ones said. The unmentioned
+ones the rest rotate with the message
 number, so nobody is always first. Whenever a bot replies, every *other* member
-that has not yet seen that reply (including ones that spoke before) gets one
+that has not yet seen that reply (including ones that spoke before, and the
+mentioned ones: their mention is honoured once, not on every reply) gets one
 more judgment: it may follow up with something new, answer a question, or add
 to it. A bot is
 never asked about its own reply (Board's loop guard). When a pass brings no
@@ -106,11 +124,12 @@ plain `@handle`. Ordinary sessions' file and command picker is unchanged.
 ## Cost
 
 Each judge call is small but still
-counts against that bot's engine quota. The owner's message costs N judge calls
-for N bots, plus one full call per bot that speaks; each reply then costs at
-most N-1 more judge calls. Two bots where one answers and the other has nothing
-to add is three calls (the passer judged after the reply) or four (it judged
-first, so it is asked once more about the reply). Full replies are
+counts against that bot's engine quota. The owner's message costs one full call per
+mentioned bot, one judge call per other bot, and one full call per bot that
+chooses to speak; each reply then costs at most N-1 more judge calls. Two bots,
+one @mentioned and the other with nothing to add, is two calls: the reply and
+the other's judgment. If the other speaks too it is four, because the mentioned
+bot then judges that reply. With no @ and one bot answering it is three or four. Full replies are
 never run and thrown away. The fuse caps a turn at 24 calls.
 
 What a judge call reads, each part cut to 4000 JavaScript characters: the

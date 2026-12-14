@@ -18,18 +18,20 @@ Groups show under **Bots** in the sidebar and in **Bots → Groups**.
 
 ## Who replies
 
-Every available bot reads each of your messages and decides for itself whether it has something to add. Nobody is the default, and the order changes from message to message.
+It works like a group chat with people. Whoever you **@** answers; the others chime in only when the topic is theirs.
 
-- `@Scout` asks Scout directly. Scout will usually answer, but it can stay quiet if it has nothing to add, and other bots can still speak.
-- `@everyone` invites every bot. Nobody is obliged to answer.
-- When a bot replies, the others read it and decide again. One may answer a question, correct something or add a point; a bot that already spoke can follow up too. The conversation ends on its own when nobody has anything new.
+- `@Scout` means Scout answers. It replies straight away, without deciding first. If Scout is unavailable, fails or you stop it, the chat says so.
+- `@everyone` means every bot answers.
+- Every other bot still reads the message and decides for itself. It joins only if the topic is close to its role, its current work or what was said before, and it has something new. It does not reply just to agree, add something general or be polite.
+- With no **@** there is no default bot. Each one decides, and all of them may stay quiet.
+- When a bot replies, the others read it and decide again, the bot you mentioned included: it answers again only if there is something new for it. An **@** in a bot's reply does not make another bot answer. The conversation ends on its own when nobody has anything new.
 - A bot is never asked about its own reply, and only your messages start a conversation.
 
 Bots that stayed quiet show as one line, **Nothing to add from …**. If nobody had anything to add, the chat says so. A long back-and-forth stops after 24 engine calls or 10 minutes and says it stopped.
 
 **Stop** in the composer works at any time, even while a bot is deciding or you are typing. It ends the call that is running, and nothing after it runs.
 
-How a bot decides: it gets its `SOUL.md`, your message, whether you mentioned it, and what was already said, and answers yes or no in one line. With Claude this is a bare one-turn call with no tools, settings or MCP servers, at low effort, on the same model and endpoint. Codex runs it at low reasoning effort with its usual setup. Other engines get the plain call. An answer that is not the expected line counts as a failure, never as a yes.
+How a bot decides: it gets its `SOUL.md`, your message, and what was already said, and answers yes or no in one line. Bots you mention skip this and answer. With Claude this is a bare one-turn call with no tools, settings or MCP servers, at low effort, on the same model and endpoint. Codex runs it at low reasoning effort with its usual setup. Other engines get the plain call. An answer that is not the expected line counts as a failure, never as a yes.
 
 ## While bots are replying
 

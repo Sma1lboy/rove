@@ -112,8 +112,7 @@ export const en = {
     searchGroups: "Search groups or members",
     noGroups: "Start a group with two or more bots.",
     noGroupMatch: "No matching groups.",
-    groupHint:
-      "Every bot reads each message and decides for itself whether to reply. @mention a bot to ask it directly.",
+    groupHint: "@mention a bot and it answers. The others join only when the topic is theirs.",
     groupPrompt: "Message the group or @mention a bot",
     mention: "Mention a bot",
     everyone: "All members",
@@ -141,7 +140,7 @@ export const en = {
     you: "You",
     owner: "Owner",
     groupRules:
-      "You own this group. Each bot reads every message and decides whether it has something to add; an @ asks it directly but is not an order. Each bot sees only this group's recent messages.",
+      "You own this group. A bot you @mention always answers; @everyone asks them all. The others read every message and join only when it is close to their role and they have something new. Each bot sees only this group's recent messages.",
     fileUnread: "bots can't open",
     stopReplies: "Stop",
     judging: "{name} is reading",
@@ -340,7 +339,7 @@ export const zh: typeof en = {
     searchGroups: "搜索群聊或成员",
     noGroups: "选择至少两个 Bot 开始群聊。",
     noGroupMatch: "没有匹配的群聊。",
-    groupHint: "每个 Bot 都会读每条消息，自己决定要不要回复。想请某个 Bot 回答就 @ 它。",
+    groupHint: "@ 谁，谁就回答。其他 Bot 只在话题跟自己相关时插话。",
     groupPrompt: "发消息或 @ 群里的 Bot",
     mention: "提及 Bot",
     everyone: "所有成员",
@@ -367,7 +366,7 @@ export const zh: typeof en = {
     you: "你",
     owner: "群主",
     groupRules:
-      "你是群主。每个 Bot 都会读每条消息，自己判断有没有要补充的；@ 是请它回答，不是命令。每个 Bot 只看到本群最近的消息。",
+      "你是群主。被你 @ 的 Bot 一定回答，@everyone 是请所有 Bot 回答。其他 Bot 也会读每条消息，只在话题跟自己的角色高度相关、又有新内容时才插话。每个 Bot 只看到本群最近的消息。",
     fileUnread: "Bot 打不开",
     stopReplies: "停止",
     judging: "{name} 正在看",

@@ -5,13 +5,11 @@ import type { HeadlessHost } from "./live.ts"
 
 const ignore = () => {}
 
-// Claude runs the judgment bare (see ClaudeHeadlessArgs.judge); Codex can only lower its effort; ACP engines get the plain call.
 const JUDGE: Record<string, readonly string[]> = {
   claude: ["--judge", "--effort", "low"],
   codex: ["-c", 'model_reasoning_effort="low"'],
 }
 
-/** `judge` asks the same engine and model for a one-line decision, as cheaply as that engine allows. */
 export async function runGroupReply([engine = "", model, mode]: string[]): Promise<void> {
   setRoveEnv("HEADLESS", "1")
   const headless = engineEntry(engine).headless

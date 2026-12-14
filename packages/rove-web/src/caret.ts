@@ -19,7 +19,6 @@ const COPIED = [
   "textTransform",
 ] as const
 
-/** Viewport x and line top of position `at` in a textarea: the mirror-div trick of github.com/component/textarea-caret-position. */
 export function caretPoint(el: HTMLTextAreaElement, at: number): { x: number; y: number } {
   const style = getComputedStyle(el)
   const mirror = document.createElement("div")

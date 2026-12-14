@@ -124,7 +124,6 @@ export function PickerMenu(props: {
   id?: string
   onHover: (index: number) => void
   onPick: (index: number) => void
-  /** Where the trigger sits (viewport x, line top): the menu becomes a compact popover just above it, kept inside its container. */
   anchor?: () => { x: number; y: number }
 }) {
   const own = useId()

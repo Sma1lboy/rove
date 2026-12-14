@@ -23,7 +23,6 @@ export interface GroupReply {
   readonly stage?: "judge" | "reply"
   readonly why?: GroupWhy
   readonly text?: string
-  /** Legacy: turns saved before members judged for themselves ran fixed discussion rounds. */
   readonly round?: number
 }
 
@@ -45,7 +44,6 @@ export interface GroupTurn extends GroupPost {
   readonly open?: true
   readonly calls?: number
   readonly ended?: "quiet" | "fuse" | "stopped" | "interrupted"
-  /** Legacy, read only: see GroupReply.round. */
   readonly rounds?: number
 }
 
@@ -88,7 +86,6 @@ export function memberLabel(member: GroupMember): string {
   return member.name === member.handle ? member.name : `${member.name} (@${member.handle})`
 }
 
-/** Members the owner named; a hint for each bot's own judgment, never a route. */
 export function groupMentions(members: readonly GroupMember[], text: string): GroupMember[] {
   const named = new Set<GroupMember>()
   for (const match of text.matchAll(/(?:^|[\s,，、。：:；;!！?？(（])@([\p{L}\p{M}\p{N}_-]+)/gu)) {
@@ -103,7 +100,6 @@ export function groupMentions(members: readonly GroupMember[], text: string): Gr
 export const mentionsEveryone = (text: string) =>
   /(?:^|[\s,，、。：:；;!！?？(（])@everyone(?![\p{L}\p{M}\p{N}_/-])/iu.test(text)
 
-/** Who judges first: named members, then the rest rotated by message number so nobody always leads. */
 export function groupOrder(members: readonly GroupMember[], text: string, seq: number): GroupMember[] {
   const named = groupMentions(members, text)
   const rest = members.filter((m) => !named.includes(m))

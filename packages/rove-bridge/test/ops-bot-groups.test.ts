@@ -103,20 +103,24 @@ test("every member judges each owner message and only those who choose to speak 
   expect(JSON.stringify(await run("groups", {}))).not.toContain("result from")
 })
 
-test("@ is only a hint: a named bot may pass, others may speak, @everyone forces nobody, the lead rotates", async () => {
-  wants = (id, input) => id !== "scout" && !soFar(input).includes(`result from ${id}`)
+test("an @mentioned bot answers without a judgment, others join only by their own, @everyone has every bot answer, no @ has no default", async () => {
+  wants = () => false
   const group = await create()
   const named = await send(group, "@Scout what now?")
-  expect(prompts[0]).toMatchObject({ id: "scout", judge: true })
-  expect(prompts[0].input).toContain("@mentioned you")
-  expect(states(named.turn)).toEqual(["scout:silent", "desk:done", "writer:done"])
+  expect(prompts.map((p) => `${p.id}${p.judge ? "?" : "!"}`)).toEqual(["scout!", "desk?", "writer?"])
+  expect(prompts[0].input).toContain("@mentioned you, so you answer")
+  expect(states(named.turn)).toEqual(["scout:done", "desk:silent", "writer:silent"])
+  expect(named.turn).toMatchObject({ calls: 3, ended: "quiet" })
+  wants = (id, input) => id === "desk" && !soFar(input).includes("result from desk")
+  const both = await send(named.group, "@Scout again")
+  expect(states(both.turn)?.toSorted()).toEqual(["desk:done", "scout:done", "writer:silent"])
   wants = () => false
-  const everyone = await send(named.group, "@everyone anything?")
-  expect(states(everyone.turn)).toEqual(["desk:silent", "scout:silent", "writer:silent"])
-  expect(everyone.turn).toMatchObject({ calls: 3, ended: "quiet" })
-  const third = await send(everyone.group, "plain")
-  expect(third.turn?.replies[0].member.id).toBe("scout")
-  await send(third.group, "@nobody here")
+  const everyone = await send(both.group, "@everyone anything?")
+  expect(states(everyone.turn)?.toSorted()).toEqual(["desk:done", "scout:done", "writer:done"])
+  const plain = await send(everyone.group, "plain")
+  expect(states(plain.turn)?.every((s) => s.endsWith(":silent"))).toBe(true)
+  expect(plain.turn).toMatchObject({ calls: 3, ended: "quiet" })
+  await send(plain.group, "@nobody here")
   expect((await read(group.id)).turn?.replies).toHaveLength(3)
 })
 
