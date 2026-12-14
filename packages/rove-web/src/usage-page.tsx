@@ -8,7 +8,7 @@ import { useStore } from "./store.ts"
 import { page } from "./ui.ts"
 import { Button } from "./ui/button.tsx"
 import { PAGE_SCROLL } from "./ui/page.ts"
-import { BRACKET } from "./ui/shell.ts"
+import { RoveWordmark } from "./ui/rove-mark.tsx"
 import { Pending, Stale } from "./ui/stale.tsx"
 import {
   USG_BAR,
@@ -170,7 +170,7 @@ export function UsageView({ model }: { model: AppModel }) {
         <div className={USG_TOP}>
           <div>
             <h1 className={USG_MARK}>
-              <span className={BRACKET}>[</span> rove <span className={BRACKET}>]</span>
+              <RoveWordmark size={20} />
             </h1>
             <div>
               <span className={USG_CAPS}>{t("usage.receipt")}</span>

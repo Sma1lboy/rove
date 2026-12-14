@@ -11,6 +11,7 @@ import { BrowserLogo } from "../ui/browser-logo.tsx"
 import { BrowserPickerRow } from "../ui/browser-picker-row.tsx"
 import { Button } from "../ui/button.tsx"
 import { Arrive } from "../ui/motion.tsx"
+import { RoveMark, RoveWordmark } from "../ui/rove-mark.tsx"
 import { Segmented } from "../ui/segmented.tsx"
 import { CHAT } from "../ui/transcript.ts"
 import { Tile } from "./tile.tsx"
@@ -150,6 +151,13 @@ function More() {
             <BrowserLogo id="brave" size="sm" />
           </span>
         </div>
+      </Tile>
+      <Tile name="RoveMark, RoveWordmark" from="ui/rove-mark.tsx">
+        <span className="flex items-center gap-4">
+          <RoveMark size={16} />
+          <RoveMark size={48} />
+          <RoveWordmark />
+        </span>
       </Tile>
       <Tile name="BotSection, RowTokens" from="ui/bot-section.tsx, row-tokens.tsx">
         <div className="flex w-full flex-col gap-2">

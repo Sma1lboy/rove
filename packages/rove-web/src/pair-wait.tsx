@@ -5,7 +5,8 @@ import { bridgeFetch } from "./relay-transport.ts"
 import { Dots } from "./ui/dots.tsx"
 import { PairDigits } from "./ui/pair-digits.tsx"
 import { PAIR_VERIFY } from "./ui/pairing.ts"
-import { BRACKET, CONNECT, CONNECT_CARD, WORDMARK } from "./ui/shell.ts"
+import { RoveWordmark } from "./ui/rove-mark.tsx"
+import { CONNECT, CONNECT_CARD } from "./ui/shell.ts"
 import { HINT, KICKER } from "./ui/text.ts"
 
 const POLL_MS = 2000
@@ -55,9 +56,7 @@ export function PairWaitScreen({ wait }: { wait: PairWait }) {
   return (
     <div className={CONNECT}>
       <div className={CONNECT_CARD}>
-        <span className={WORDMARK}>
-          <span className={BRACKET}>[</span> rove <span className={BRACKET}>]</span>
-        </span>
+        <RoveWordmark size={32} />
         <h1 className={`${KICKER} text-muted-foreground`}>
           {t("pairing.waitTitle")} <Dots />
         </h1>
