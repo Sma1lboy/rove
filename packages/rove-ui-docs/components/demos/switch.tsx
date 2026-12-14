@@ -3,5 +3,10 @@ import { useState } from "react"
 
 export default function SwitchDemo() {
   const [on, setOn] = useState(true)
-  return <Switch on={on} aria-label="Notifications" onClick={() => setOn(!on)} />
+  return (
+    <div className="flex w-full max-w-xs items-center justify-between gap-3 rounded-md border border-border bg-card px-3 py-2">
+      <span>Notify when a session finishes</span>
+      <Switch on={on} aria-label="Notify when a session finishes" onClick={() => setOn(!on)} />
+    </div>
+  )
 }

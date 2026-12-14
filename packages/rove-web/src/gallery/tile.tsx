@@ -12,11 +12,7 @@ function sourceOf(from: string): string | undefined {
 export function Tile(props: { name: string; from: string; wide?: boolean; children: ReactNode }) {
   const wall = useContext(InWall)
   const href = sourceOf(props.from)
-  const size = wall
-    ? `max-h-full flex-none overflow-y-auto ${props.wide ? "w-300" : "w-150"}`
-    : props.wide
-      ? "sm:col-span-2"
-      : ""
+  const size = wall ? (props.wide ? "w-300 max-w-full" : "w-fit max-w-150") : props.wide ? "sm:col-span-2" : ""
   return (
     <section
       data-tile={props.name}
