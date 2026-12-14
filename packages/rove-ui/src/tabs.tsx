@@ -22,8 +22,8 @@ export function Tabs<Id extends string>({
         full
           ? "flex w-full gap-1 rounded-[10px] bg-card p-1"
           : boxed
-            ? "flex w-fit max-w-full gap-0.5 rounded-md border-hairline border-border bg-card p-0.5"
-            : "flex gap-1",
+            ? "flex w-fit max-w-full flex-wrap gap-0.5 rounded-md border-hairline border-border bg-card p-0.5"
+            : "flex max-w-full flex-wrap gap-1",
         className,
       )}
       role="tablist"
@@ -39,8 +39,8 @@ export function Tabs<Id extends string>({
             className={cn(
               EASE_COLORS,
               full
-                ? "min-h-9 flex-1 rounded-[7px] px-2 py-1.5 font-sans text-body font-medium"
-                : "relative rounded-sm px-2.5 py-0.75 font-mono text-meta font-semibold touch:after:absolute touch:after:content-[''] touch:after:-inset-x-0.5 touch:after:-top-2 touch:after:-bottom-1.5",
+                ? "min-h-9 min-w-0 flex-1 truncate rounded-[7px] px-2 py-1.5 font-sans text-body font-medium"
+                : "relative rounded-sm px-2.5 py-0.75 font-mono text-meta font-semibold whitespace-nowrap touch:after:absolute touch:after:content-[''] touch:after:-inset-x-0.5 touch:after:-top-2 touch:after:-bottom-1.5",
               on
                 ? `${boxed || full ? "bg-selected" : "bg-secondary"} text-foreground group-focus-within/pane:text-primary`
                 : "text-muted-foreground hover:text-foreground",

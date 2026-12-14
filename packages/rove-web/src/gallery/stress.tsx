@@ -151,9 +151,20 @@ const DEEP: readonly MenuItem[] = [
     label: "Move to",
     children: [
       { label: "rove", run: () => {} },
-      { label: "deck", run: () => {} },
-      { label: "win", checked: true, run: () => {} },
-      { label: LONG, run: () => {} },
+      {
+        label: "Another machine",
+        children: [
+          { label: "deck", run: () => {} },
+          { label: "win", checked: true, run: () => {} },
+          {
+            label: "More",
+            children: [
+              { label: "Add a machine…", run: () => {} },
+              { label: LONG, run: () => {} },
+            ],
+          },
+        ],
+      },
     ],
   },
   { label: LONG, run: () => {} },
@@ -172,7 +183,7 @@ function Menus() {
   }
   return (
     <Tile name="Menus and sheets, nested and long" from="packages/rove-ui/src/menu.tsx">
-      <Button onClick={at(DEEP)}>Menu with a submenu</Button>
+      <Button onClick={at(DEEP)}>Menu, four levels deep</Button>
       <Button onClick={at(MANY)}>Menu with 40 rows</Button>
       <Button onClick={at([])}>Empty menu</Button>
       <Button onClick={() => setSheet(true)}>Sheet that opens a sheet</Button>

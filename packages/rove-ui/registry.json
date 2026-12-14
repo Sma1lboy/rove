@@ -396,7 +396,7 @@
       "name": "menu",
       "type": "registry:ui",
       "title": "Menu",
-      "description": "A context or dropdown menu at a point on screen: sections, one level of submenu, checked items, shortcut hints, arrow and vim keys, type-ahead, and it flips to stay inside the window. You hold the open state and pass it in.",
+      "description": "A context or dropdown menu at a point on screen: sections, submenus inside submenus, checked items, shortcut hints, arrow and vim keys, type-ahead, and it flips to stay inside the window. You hold the open state and pass it in.",
       "registryDependencies": ["@rove/theme", "@rove/icons"],
       "files": [
         {
