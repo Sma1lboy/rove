@@ -429,8 +429,9 @@
       "name": "tabs",
       "type": "registry:ui",
       "title": "Tabs",
-      "description": "A tab list in three looks: plain, boxed, and full width for a phone.",
+      "description": "A tab list in three looks: plain, boxed, and full width for a phone. The arrow keys, Home and End move between tabs and the list is one Tab stop; give it children and they sit in the selected tab's panel. Keyboard and ARIA from @ui-sdk/react.",
       "registryDependencies": ["@rove/theme", "@rove/cn"],
+      "dependencies": ["@ui-sdk/react@0.1.0-beta.25", "@ui-sdk/core@0.1.0-beta.25"],
       "files": [
         {
           "path": "src/tabs.tsx",
@@ -804,8 +805,9 @@
       "name": "option-list",
       "type": "registry:ui",
       "title": "OptionList",
-      "description": "What goes inside a Popover. OptionList picks one or several with arrow keys, Enter and digit keys, and can show a way back. SearchList filters rows as you type. OptionRow and MenuBackRow are their rows.",
+      "description": "What goes inside a Popover. OptionList picks one or several with arrow keys, typing a name, Enter and digit keys, and can show a way back. SearchList keeps typing in its field while the arrow keys move through the rows, wrapping at the ends. OptionRow and MenuBackRow are their rows. Keyboard and ARIA from @ui-sdk/react.",
       "registryDependencies": ["@rove/theme", "@rove/icons"],
+      "dependencies": ["@ui-sdk/react@0.1.0-beta.25", "@ui-sdk/core@0.1.0-beta.25"],
       "files": [
         {
           "path": "src/option-list.tsx",

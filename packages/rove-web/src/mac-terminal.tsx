@@ -29,7 +29,7 @@ function trackFrame(el: HTMLElement, send: (rect: DOMRect, visible: boolean) => 
         [0.02, 0.97],
         [0.98, 0.03],
       ].every(([x, y]) => el.contains(document.elementFromPoint(r.x + r.width * x!, r.y + r.height * y!))) &&
-      !document.querySelector('[role="menu"], [aria-modal="true"], .overlay')
+      !document.querySelector('[role="menu"], [role="listbox"], [aria-modal="true"], .overlay')
     const key = [r.x, r.y, r.width, r.height, visible].join(",")
     if (key !== last) {
       last = key

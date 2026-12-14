@@ -20,7 +20,7 @@ export function useCancelAction(seed: NewSessionStart) {
     const cancel = (e: KeyboardEvent) => {
       if (e.key !== "Escape" || e.defaultPrevented || e.isComposing || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey)
         return
-      if (dialog.get() || menu.get() || document.querySelector('[role="menu"],dialog[open]')) return
+      if (dialog.get() || menu.get() || document.querySelector('[role="menu"],[role="listbox"],dialog[open]')) return
       if (newSession.get() !== seed) return
       e.preventDefault()
       discardAction()

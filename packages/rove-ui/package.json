@@ -22,7 +22,9 @@
     "@tabler/icons-react": "^3.55.0",
     "react-dom": "^19.0.0",
     "sonner": "^2.0.8",
-    "@floating-ui/dom": "^1.8.0"
+    "@floating-ui/dom": "^1.8.0",
+    "@ui-sdk/core": "0.1.0-beta.25",
+    "@ui-sdk/react": "0.1.0-beta.25"
   },
   "devDependencies": {
     "@types/react": "^19.2.17",

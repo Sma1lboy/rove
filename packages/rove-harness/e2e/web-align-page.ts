@@ -127,7 +127,7 @@ export function measureAlignment({ min, max, wide }: { min: number; max: number;
   for (const group of document.querySelectorAll("[data-align-controls]")) {
     const selector = '[role=tablist], [data-field-frame], [data-tp-part="composer-attach"], button, input, select'
     const fields = [...group.querySelectorAll(selector)]
-      .filter((el) => !el.parentElement?.closest("[role=tablist], [data-field-frame], [role=menu]") && !skip(el))
+      .filter((el) => !el.parentElement?.closest("[role=tablist], [data-field-frame], [role=menu], [role=listbox]") && !skip(el))
       .map(el => ({ el, rect: el.getBoundingClientRect() }))
       .filter(({ el, rect }) => inView(rect) && onTop(el, rect))
     for (let i = 1; i < fields.length; i++) {

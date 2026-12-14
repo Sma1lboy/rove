@@ -85,8 +85,10 @@ function setup(overrides: Record<string, (args?: Record<string, unknown>) => unk
 
 const flush = () => act(async () => void (await Promise.resolve()))
 
-function buttonByText(needle: string): HTMLButtonElement {
-  const hit = [...document.querySelectorAll("button")].find((el) => el.textContent?.includes(needle))
+function buttonByText(needle: string): HTMLElement {
+  const hit = [...document.querySelectorAll<HTMLElement>('button, [role="option"]')].find((el) =>
+    el.textContent?.includes(needle),
+  )
   if (!hit) throw new Error(`missing button matching ${needle}`)
   return hit
 }

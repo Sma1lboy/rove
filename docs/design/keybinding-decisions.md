@@ -8,6 +8,10 @@ reasoning is recorded so the next agent has the context.
 The user-facing vocabulary lives in [`../KEYBINDINGS.md`](../KEYBINDINGS.md).
 `F1` renders the live keymap and is authoritative over both.
 
+## PROPOSED — Web tab lists and pickers follow the WAI-ARIA keys
+
+2026-12-13 · `Tabs`, `OptionList` and `SearchList` in Rove UI now take their keyboard from UI SDK (`@ui-sdk/react`). New in rove-web: `←`/`→`, `home` and `end` move between tabs, which are one `tab` stop. In a picker, typing jumps to a choice, `↑`/`↓` wrap, `home`/`end`/`pgup`/`pgdn` move further, `space` picks, `shift`+arrow and `ctrl+a`/`cmd+a` pick a range or all in a multiple list, and in a search field the arrows wrap while typing stays in the field. These are the WAI-ARIA tabs, listbox and combobox patterns, so the keys are what a screen reader user and anyone used to native lists expect. Nothing that worked before moved: digits, `enter`, `esc` and `←` to go back, and `shift`/`cmd`/`ctrl`+`enter` to add a row, still do what they did. Awaits owner sign-off.
+
 ## PROPOSED — Mod menu navigation
 
 Use the mod page's existing ↑, ↓, Enter and Esc keys inside the popup. Keep the page cursor on the trigger so Esc dismisses one layer at a time.

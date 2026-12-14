@@ -1,4 +1,6 @@
-import { Fragment, type ReactNode, useEffect, useRef, useState } from "react"
+import { Command, CommandInput, CommandItem, CommandList } from "@ui-sdk/react/command"
+import { Listbox, ListboxItem, ListboxSeparator, createListboxController } from "@ui-sdk/react/listbox"
+import { Fragment, type ReactNode, useEffect, useId, useRef, useState } from "react"
 import { Chevron } from "./chevron"
 import { Mark } from "./glyph"
 import { usePhoneWide } from "./phone-wide"
@@ -123,6 +125,13 @@ export interface PickRow {
   readonly checked?: boolean
 }
 
+// A row's key can be "", which a command item would treat as no value at all.
+const itemValue = (key: string) => `k${key}`
+const withMods = (e: Event) =>
+  e instanceof MouseEvent || e instanceof KeyboardEvent ? e.shiftKey || e.metaKey || e.ctrlKey : false
+// The rows are ListboxItem / CommandItem divs, not buttons, so disabled is a data attribute.
+const ITEM = "data-disabled:cursor-default data-disabled:opacity-50"
+
 export function SearchList(props: {
   placeholder: string
   empty: string
@@ -136,32 +145,16 @@ export function SearchList(props: {
   hint?: string
   onPick: (key: string, add: boolean) => void
 }) {
-  const [cursor, setCursor] = useState(0)
-  const all = [
-    ...(props.extra ? [props.extra] : []),
-    ...props.rows,
-    ...(props.more ?? []),
-    ...(props.pinned ? [props.pinned] : []),
-  ]
-  const listed = props.pinned ? all.slice(0, -1) : all
-  const at = Math.min(cursor, Math.max(0, all.length - 1))
-  const active = useRef<HTMLButtonElement>(null)
-  const field = useRef<HTMLInputElement>(null)
-  useEffect(() => field.current?.focus(), [])
-  const rows = props.rows
-  useEffect(() => {
-    if (at >= 0 && rows) active.current?.scrollIntoView({ block: "nearest" })
-  }, [at, rows])
-  const row = (item: PickRow, i: number) => (
-    <button
-      type="button"
-      aria-current={item.checked === true}
-      ref={i === at ? active : undefined}
-      tabIndex={-1}
+  const listed = [...(props.extra ? [props.extra] : []), ...props.rows, ...(props.more ?? [])]
+  const row = (item: PickRow) => (
+    <CommandItem
+      key={item.key}
+      value={itemValue(item.key)}
+      label={item.text}
       title={item.title}
-      className={rowClass({ cursor: i === at })}
-      onMouseMove={() => setCursor(i)}
-      onClick={(e) => props.onPick(item.key, e.shiftKey || e.metaKey || e.ctrlKey)}
+      aria-current={item.checked === true}
+      className={(s) => `${rowClass({ cursor: s.highlighted })} ${ITEM}`}
+      onSelect={(e) => props.onPick(item.key, withMods(e))}
     >
       <span className={NAME}>{item.text}</span>
       {item.dim && (
@@ -174,52 +167,66 @@ export function SearchList(props: {
           <Mark is="check" />
         </span>
       )}
-    </button>
+    </CommandItem>
   )
   return (
-    <div className={MENU}>
-      <input
-        ref={field}
+    <Command className={MENU} query={props.query} onQueryChange={(q) => props.onQuery(q)} filter={false}>
+      <CommandInput
         className={MENU_INPUT}
+        autoFocus
         spellCheck={false}
         placeholder={props.placeholder}
-        value={props.query}
-        onChange={(e) => {
-          setCursor(0)
-          props.onQuery(e.target.value)
-        }}
-        onKeyDown={(e) => {
-          if (e.nativeEvent.isComposing || e.keyCode === 229) return
-          if (e.key === "ArrowDown" || e.key === "ArrowUp") {
-            e.preventDefault()
-            setCursor(Math.max(0, Math.min(all.length - 1, at + (e.key === "ArrowDown" ? 1 : -1))))
-          } else if (e.key === "Enter") {
-            e.preventDefault()
-            const row = all[at]
-            if (row) props.onPick(row.key, e.shiftKey || e.metaKey || e.ctrlKey)
-          }
-        }}
+        aria-label={props.placeholder}
       />
-      <div className={ROWS}>
-        {listed.length === 0 && <p className={`${EMPTY_NOTE} text-muted-foreground`}>{props.empty}</p>}
-        {listed.map((item, i) => (
-          <Fragment key={item.key}>
-            {props.moreLabel && item === props.more?.[0] && (
-              <p className={`${GROUP} text-muted-foreground`}>{props.moreLabel}</p>
-            )}
-            {item.ruled && i > 0 && <div className={RULE} />}
-            {row(item, i)}
-          </Fragment>
-        ))}
-      </div>
-      {props.pinned && (
-        <>
-          <div className={RULE} />
-          {row(props.pinned, all.length - 1)}
-        </>
-      )}
+      <CommandList className="flex min-h-0 flex-col gap-1">
+        <div className={ROWS}>
+          {listed.length === 0 && <p className={`${EMPTY_NOTE} text-muted-foreground`}>{props.empty}</p>}
+          {listed.map((item, i) => (
+            <Fragment key={item.key}>
+              {props.moreLabel && item === props.more?.[0] && (
+                <p className={`${GROUP} text-muted-foreground`}>{props.moreLabel}</p>
+              )}
+              {item.ruled && i > 0 && <div className={RULE} />}
+              {row(item)}
+            </Fragment>
+          ))}
+        </div>
+        {props.pinned && (
+          <>
+            <div className={RULE} />
+            {row(props.pinned)}
+          </>
+        )}
+      </CommandList>
       {props.hint && <p className={`${HINT} text-subtle-foreground touch:hidden`}>{props.hint}</p>}
-    </div>
+    </Command>
+  )
+}
+
+function OptionBody(props: { option: Option; checked: boolean; digit?: number }) {
+  return (
+    <>
+      {props.option.mark && <span className="flex-none self-center">{props.option.mark}</span>}
+      {props.option.detail ? (
+        <span className={OPTION_TEXT}>
+          <span className={CLIP}>{props.option.label}</span>
+          <span className={OPTION_DETAIL}>{props.option.detail}</span>
+        </span>
+      ) : (
+        <span className={CLIP}>{props.option.label}</span>
+      )}
+      {props.option.note && <span className={`${DIM} ml-auto flex-none text-warning`}>{props.option.note}</span>}
+      {props.checked ? (
+        <span className={CHECK} aria-hidden="true">
+          <Mark is="check" />
+        </span>
+      ) : (
+        props.digit !== undefined &&
+        !props.option.disabled && (
+          <span className={`${DIM} flex-none text-muted-foreground touch:hidden`}>{props.digit}</span>
+        )
+      )}
+    </>
   )
 }
 
@@ -234,76 +241,85 @@ export function OptionList(props: {
   footer?: ReactNode
   narrow?: boolean
 }) {
+  const multi = props.values !== undefined
   const measured = usePhoneWide()
   const narrow = props.narrow ?? measured
-  const [cursor, setCursor] = useState(() => {
-    const hit = props.options.findIndex((o) => o.id === props.value)
-    return narrow ? hit : Math.max(0, hit)
-  })
+  const head = useId()
+  const [list] = useState(createListboxController<string>)
   const root = useRef<HTMLDivElement>(null)
-  useEffect(() => root.current?.focus(), [])
+  const checked = (o: Option) => (props.values ? props.values.includes(o.id) : o.id === props.value)
+  // Opens with the keyboard in it, like the menu it lives in. On a phone nothing is lit until a finger or key says so.
+  const lit = narrow && !props.options.some(checked)
   useEffect(() => {
-    if (cursor >= 0)
-      root.current?.querySelectorAll<HTMLElement>('[role^="menuitem"]')[cursor]?.scrollIntoView?.({ block: "nearest" })
-  }, [cursor])
+    list.focus()
+    if (lit) list.highlight(null)
+  }, [list, lit])
   const pinned = props.options.filter((o) => o.pinned)
-  const row = (option: Option, i: number) => (
-    <OptionRow
+  const item = (option: Option, i: number) => (
+    <ListboxItem
       key={option.id}
-      option={option}
-      checked={props.values ? props.values.includes(option.id) : option.id === props.value}
-      multi={props.values !== undefined}
-      cursor={i === cursor}
-      digit={props.digits && i < 9 ? i + 1 : undefined}
-      onHover={() => setCursor(i)}
-      onPick={() => props.onPick(option.id)}
-    />
+      value={option.id}
+      disabled={option.disabled}
+      className={(s) => `${rowClass({ cursor: s.highlighted, dim: option.dim })} ${ITEM}`}
+      onPointerMove={() => list.getHighlighted() !== option.id && list.highlight(option.id)}
+      // A single list picks the option already picked too: that is how a popover holding it closes.
+      onClick={() => !multi && option.id === props.value && !option.disabled && props.onPick(option.id)}
+    >
+      <OptionBody option={option} checked={checked(option)} digit={props.digits && i < 9 ? i + 1 : undefined} />
+    </ListboxItem>
   )
   return (
     <div
       ref={root}
-      role="menu"
-      tabIndex={-1}
       className={props.onBack ? `${MENU} motion-safe:animate-fade-in` : MENU}
       onKeyDown={(e) => {
         if (e.ctrlKey || e.metaKey || e.altKey || e.nativeEvent.isComposing || e.keyCode === 229) return
-        if (e.key === "ArrowDown" || e.key === "ArrowUp") {
-          e.preventDefault()
-          const last = Math.max(0, props.options.length - 1)
-          const next =
-            e.key === "ArrowDown"
-              ? cursor < 0
-                ? 0
-                : Math.min(last, cursor + 1)
-              : cursor < 0
-                ? last
-                : Math.max(0, cursor - 1)
-          setCursor(next)
-        } else if (e.key === "Enter") {
-          e.preventDefault()
-          const option = props.options[cursor]
-          if (option && !option.disabled) props.onPick(option.id)
-        } else if (props.onBack && (e.key === "Escape" || e.key === "ArrowLeft")) {
+        if (props.onBack && (e.key === "Escape" || e.key === "ArrowLeft")) {
           e.preventDefault()
           e.stopPropagation()
           props.onBack()
-        } else {
-          const digit = props.digits ? digitRow(e.key, props.options.length) : null
-          const option = digit === null ? undefined : props.options[digit]
-          if (!option || option.disabled) return
-          e.preventDefault()
-          props.onPick(option.id)
+          return
         }
+        if ((e.key === "Enter" || e.key === " ") && !multi && list.getHighlighted() === props.value) {
+          props.onPick(props.value)
+          return
+        }
+        const digit = props.digits ? digitRow(e.key, props.options.length) : null
+        const option = digit === null ? undefined : props.options[digit]
+        if (!option || option.disabled) return
+        e.preventDefault()
+        props.onPick(option.id)
       }}
     >
       {props.onBack ? (
-        <MenuBackRow label={props.heading} onHover={() => setCursor(-1)} onClick={props.onBack} />
+        <MenuBackRow label={props.heading} onHover={() => list.highlight(null)} onClick={props.onBack} />
       ) : (
-        <p className={HEADING}>{props.heading}</p>
+        <p id={head} className={HEADING}>
+          {props.heading}
+        </p>
       )}
-      <div className={`${ROWS} gap-1`}>{props.options.map((o, i) => !o.pinned && row(o, i))}</div>
-      {pinned.length > 0 && <div className={RULE} />}
-      {props.options.map((o, i) => o.pinned && row(o, i))}
+      <Listbox<string, boolean>
+        controller={list}
+        aria-label={props.onBack ? props.heading : undefined}
+        aria-labelledby={props.onBack ? undefined : head}
+        multiple={multi}
+        activation="manual"
+        virtualFocus
+        value={(multi ? props.values : props.value) as string}
+        onValueChange={(next, details) => {
+          // The parent owns the value: every change goes through onPick, which a multiple list calls per option.
+          details.cancel()
+          if (!multi) return next != null && props.onPick(next as string)
+          const was = new Set(props.values)
+          const now = new Set((next ?? []) as readonly string[])
+          for (const o of props.options) if (was.has(o.id) !== now.has(o.id)) props.onPick(o.id)
+        }}
+        className="flex min-h-0 flex-col gap-1 outline-none"
+      >
+        <div className={`${ROWS} gap-1`}>{props.options.map((o, i) => !o.pinned && item(o, i))}</div>
+        {pinned.length > 0 && <ListboxSeparator className={RULE} />}
+        {props.options.map((o, i) => o.pinned && item(o, i))}
+      </Listbox>
       {props.footer}
     </div>
   )

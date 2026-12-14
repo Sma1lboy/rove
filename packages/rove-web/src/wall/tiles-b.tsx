@@ -1,5 +1,6 @@
-import { MENU_CHECK, MENU_SEP, menuClass, menuItemClass, menuKeyClass } from "@sma1lboy/rove-ui/menu.tsx"
-import type { CSSProperties } from "react"
+import { menuClass } from "@sma1lboy/rove-ui/menu.tsx"
+import { OptionList, SearchList } from "@sma1lboy/rove-ui/option-list.tsx"
+import { type CSSProperties, useRef, useState } from "react"
 import { NERD } from "../rail-glyphs.ts"
 import { Button } from "../ui/button.tsx"
 import { CK, CK_AGE, CK_GLYPH, CK_NAME, CK_ROW } from "../ui/checks.ts"
@@ -26,20 +27,11 @@ import {
   PR_LIST_STATS,
   PR_LIST_TITLE,
 } from "../ui/rail.ts"
-import {
-  SEARCH_HEAD,
-  SEARCH_MARK,
-  SEARCH_ROW_HEAD,
-  SEARCH_ROW_META,
-  SEARCH_ROW_TITLE,
-  SEARCH_SNIPPET,
-  searchRowClass,
-} from "../ui/search.ts"
 import { LookDots } from "../ui/status-dots.tsx"
-import { INPUT, KICKER } from "../ui/text.ts"
+import { KICKER } from "../ui/text.ts"
 import { TOAST_TILE_ACTION, TOAST_TILE_CARD } from "../ui/toaster.tsx"
 import { USG_BAR, USG_DAY, USG_SEG } from "../ui/usage.ts"
-import { at, typed, useT } from "./clock.ts"
+import { typed, useHeld, useT } from "./clock.ts"
 import { CLAUDE_ICON, CODEX_ICON, COPILOT_ICON, KIMI_ICON } from "./icons.ts"
 
 const DIFF: readonly (readonly [string, string, string, string])[] = [
@@ -90,39 +82,31 @@ export function DiffTile() {
 }
 
 const AGENTS = [
-  ["Claude Code", CLAUDE_ICON, "⌥1"],
-  ["Codex", CODEX_ICON, "⌥2"],
-  ["Copilot", COPILOT_ICON, "⌥3"],
-  ["Kimi", KIMI_ICON, "⌥4"],
-] as const
+  { id: "claude", label: "Claude Code", mark: <EngineIcon icon={CLAUDE_ICON} /> },
+  { id: "codex", label: "Codex", mark: <EngineIcon icon={CODEX_ICON} /> },
+  { id: "copilot", label: "Copilot", mark: <EngineIcon icon={COPILOT_ICON} /> },
+  { id: "kimi", label: "Kimi", mark: <EngineIcon icon={KIMI_ICON} /> },
+  { id: "add", label: "Add an agent…", pinned: true },
+]
 
 export function AgentMenuTile() {
   const t = useT(1100)
-  const cursor = at(t, [
-    [0, 0],
-    [1800, 1],
-    [3400, 2],
-    [4200, 1],
-    [6600, 0],
-  ])
-  const picked = t > 4800 && t < 7400 ? 1 : 0
+  const tile = useRef<HTMLDivElement>(null)
+  const held = useHeld(tile)
+  const demo = t > 4800 && t < 7400 ? "codex" : "claude"
+  const [own, setOwn] = useState(demo)
+  if (!held && own !== demo) setOwn(demo)
   return (
-    <div className="flex h-full flex-col justify-center gap-1.5">
-      <p className={`${KICKER} px-1 text-muted-foreground`}>Out of quota? Switch agent</p>
+    <div ref={tile} className="flex h-full flex-col justify-center">
       <div className={menuClass().replace("fixed", "relative").replace("min-w-50", "")}>
-        {AGENTS.map(([name, icon, key], i) => (
-          <div key={name} className={menuItemClass({ selected: i === cursor })}>
-            <span className="flex items-center gap-2">
-              <EngineIcon icon={icon} />
-              {name}
-            </span>
-            {i === picked ? <span className={MENU_CHECK}>✓</span> : <span className={menuKeyClass({})}>{key}</span>}
-          </div>
-        ))}
-        <hr className={MENU_SEP} />
-        <div className={menuItemClass({})}>
-          Add an agent…<span className={menuKeyClass({})}>⌘,</span>
-        </div>
+        <OptionList
+          heading="Out of quota? Switch agent"
+          options={AGENTS}
+          value={held ? own : demo}
+          onPick={(id) => id !== "add" && setOwn(id)}
+          digits
+          narrow={false}
+        />
       </div>
     </div>
   )
@@ -236,43 +220,32 @@ export function BoardTile() {
 }
 
 const HITS = [
-  ["Fix the flaky ", "login", " test", "task · running"],
-  ["Add ", "login", " with a passkey", "task · done"],
-  ["the ", "login", " button moved, so the click missed", "chat · 2m"],
-  ["retry the ", "login", " step once", "chat · 1h"],
+  { key: "a", text: "Fix the flaky login test", dim: "task · running" },
+  { key: "b", text: "Add login with a passkey", dim: "task · done" },
+  { key: "c", text: "the login button moved, so the click missed", dim: "chat · 2m" },
+  { key: "d", text: "retry the login step once", dim: "chat · 1h" },
 ] as const
 
 export function SearchTile() {
   const t = useT(2000)
-  const query = t > 7000 ? "" : typed("login", t, 500, 160)
-  const cursor = at(t, [
-    [0, 0],
-    [3200, 1],
-    [4400, 2],
-    [5600, 1],
-  ])
-  const found = query.length >= 3
+  const tile = useRef<HTMLDivElement>(null)
+  const held = useHeld(tile)
+  const demo = t > 7000 ? "" : typed("login", t, 500, 160)
+  const [own, setOwn] = useState(demo)
+  const [picked, setPicked] = useState("")
+  if (!held && own !== demo) setOwn(demo)
+  const query = (held ? own : demo).trim().toLowerCase()
+  const rows = query ? HITS.filter((h) => `${h.text} ${h.dim}`.toLowerCase().includes(query)) : []
   return (
-    <div className="flex h-full flex-col gap-1.5 font-sans">
-      <div className={`${INPUT} flex items-center gap-2`}>
-        <span className="text-subtle">⌘K</span>
-        {query || <span className="text-subtle">Search tasks and chats</span>}
-        {query && <span className="-ml-2 inline-block h-3.5 w-px bg-primary" />}
-      </div>
-      {found && <p className={SEARCH_HEAD}>Tasks and chats</p>}
-      {found &&
-        HITS.map(([a, hit, b, meta], i) => (
-          <div key={meta} className={`${searchRowClass(i === cursor)} motion-safe:animate-rise-in`}>
-            <div className={SEARCH_ROW_HEAD}>
-              <span className={i < 2 ? SEARCH_ROW_TITLE : `${SEARCH_SNIPPET} min-w-0 flex-1 truncate`}>
-                {a}
-                <mark className={SEARCH_MARK}>{hit}</mark>
-                {b}
-              </span>
-              <span className={SEARCH_ROW_META}>{meta}</span>
-            </div>
-          </div>
-        ))}
+    <div ref={tile} className="flex h-full flex-col font-sans">
+      <SearchList
+        placeholder="Search tasks and chats"
+        empty={query ? "No task or chat matches" : ""}
+        rows={rows.map((h) => ({ ...h, checked: h.key === picked }))}
+        query={held ? own : demo}
+        onQuery={setOwn}
+        onPick={setPicked}
+      />
     </div>
   )
 }
