@@ -2,6 +2,7 @@
 import { LOOKS, useLook } from "@/components/preview"
 import { AgentGlyph, type AgentState, AgentStatus } from "@sma1lboy/rove-ui/agent-status.tsx"
 import { Button } from "@sma1lboy/rove-ui/button.tsx"
+import { ChatRow } from "@sma1lboy/rove-ui/chat-row.tsx"
 import { Chip } from "@sma1lboy/rove-ui/chip.tsx"
 import { ConfirmDialog } from "@sma1lboy/rove-ui/dialog.tsx"
 import { Segmented } from "@sma1lboy/rove-ui/segmented.tsx"
@@ -178,13 +179,9 @@ export function HomeExamples() {
           <div className="flex flex-1 flex-col gap-2">
             {current?.lines.map((l, i) =>
               l.who === "tool" ? (
-                <div
-                  key={`${i}-${l.text}`}
-                  className="flex items-center gap-2 font-mono text-meta text-muted-foreground"
-                >
-                  <AgentGlyph state="done" />
+                <ChatRow key={`${i}-${l.text}`} lead="ok">
                   {l.text}
-                </div>
+                </ChatRow>
               ) : (
                 <p
                   key={`${i}-${l.text}`}
