@@ -1,5 +1,43 @@
 # Changelog
 
+## 0.9.336
+
+### Patch Changes
+
+- [#3489](https://github.com/Sma1lboy/rove/pull/3489) [`02c96aa`](https://github.com/Sma1lboy/rove/commit/02c96aaf90cdb31e60b9b74c9878e1685013b1ee) **android** The app icon fills the launcher's shape like other apps and follows themed icons, the app opens on Rove's paper colour instead of a white flash, and the QR scanner stays upright instead of turning the phone sideways. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3488](https://github.com/Sma1lboy/rove/pull/3488) [`10be83e`](https://github.com/Sma1lboy/rove/commit/10be83ee7dc5814a75bb62ffda54c3cbbbd40ab4) **android** Camera in the attach sheet opens the camera and attaches the photo you take. Before, it opened the photo picker. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3490](https://github.com/Sma1lboy/rove/pull/3490) [`dd7c6e8`](https://github.com/Sma1lboy/rove/commit/dd7c6e8223b3b6464b9d1a06d0cefbdfea9bb5c8) **android** Back goes back inside Rove: from a session to the list, out of a Settings page, and it closes an open sheet or menu. Before, Back anywhere left the app. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3486](https://github.com/Sma1lboy/rove/pull/3486) [`1068e05`](https://github.com/Sma1lboy/rove/commit/1068e05cb48f161e07462a693c2303c9b07e3fbc) **android** Pair a computer by typing the 8-character code it shows, approved on that computer, as the web phone layout does. The pairing screen, the computers list and the "can't reach" screen are rebuilt from Material 3 components, follow the page's light or dark theme, and forgetting a computer asks first. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3498](https://github.com/Sma1lboy/rove/pull/3498) [`80db299`](https://github.com/Sma1lboy/rove/commit/80db29952bd4b4067df72916ea808067fa5cf162) **web** Bot group chats get one header with a member details sheet and a **⋯** menu, keep a queue of messages sent while bots reply, take text file attachments, and can run a two-round discussion you turn on per message. Making a new bot from the new-group dialog brings you back to the draft, and the sidebar's **New group** button is always shown. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3499](https://github.com/Sma1lboy/rove/pull/3499) [`a4b061c`](https://github.com/Sma1lboy/rove/commit/a4b061c0b6fc16c656aa25c29d3dc6187b132e22) **cli** A bot package can bring routines and say what it needs. Each of `routines` becomes a routine that sends its prompt into the bot's chat on a schedule, with an optional precheck; you can pause or delete it in Routines, and deleting the bot deletes it. `requires` lists connectors, mods and command-line tools; when one is missing, `rove bot install` stops before making anything and says what to set up. Packages without them install as before. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3497](https://github.com/Sma1lboy/rove/pull/3497) [`28020c6`](https://github.com/Sma1lboy/rove/commit/28020c6835298da704df888caef9c9eb5de20d91) **cli** A bot package can carry its whole SOUL.md in a `soul` field. `rove bot install` writes it as is. Any whole SOUL.md (also `--soul-file`) gets "I ask before merging, publishing, deleting, or messaging anyone else." under Boundaries when it is missing. Packages with only `prompt` install as before. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3494](https://github.com/Sma1lboy/rove/pull/3494) [`9a4c5af`](https://github.com/Sma1lboy/rove/commit/9a4c5afb3440efa965b06cae9a520a98475f6b0a) **web** The bot panel's runtime line shows the engine's logo (a custom icon from Settings → Engines too) instead of a generic chip. Antigravity now has its own mark instead of the Gemini sparkle, and Gemini keeps the sparkle. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3500](https://github.com/Sma1lboy/rove/pull/3500) [`8c4afcb`](https://github.com/Sma1lboy/rove/commit/8c4afcbd2ed77951a02566754d9a24402ba2cf8f) **cli · daemon · web** Bots, routines and scripts can now reach your phone: `rove api notify --push` also sends the notice as Web Push to every phone and browser that turned on **Notify when this page is closed**, even while a Rove page is open, and with no WeChat 24-hour reply window. The notification is titled with `--source` or the sending session's name (a bot's name), and each sender gets 6 pushes an hour (20 for everyone together); past that the toast still shows and the reply says `pushed: false`. New bots are told to use it for reports and alerts. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3496](https://github.com/Sma1lboy/rove/pull/3496) [`967e301`](https://github.com/Sma1lboy/rove/commit/967e3016ddc26f6ae8a5427abe7343cf5a4ba454) **daemon · web** A message that arrives on an inbox token now marks its External messages row unread until you open it, the way a finished turn does. In the browser, the session you last opened no longer counts as read while New session or another page is in front of it. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3484](https://github.com/Sma1lboy/rove/pull/3484) [`8c1e341`](https://github.com/Sma1lboy/rove/commit/8c1e34128e6719108de6897ee02a1a07c4425573) **web** Over the hosted relay, bot avatars, the bot editor's parts and the notification chime load again; they used to 404 against the relay. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3502](https://github.com/Sma1lboy/rove/pull/3502) [`e718564`](https://github.com/Sma1lboy/rove/commit/e718564bf303b6b4af0c6661272c68697caa6ff7) **cli · daemon** Routines can now run only when their precheck changes instead of on every passing check: `--precheck-fire-on change` (exit state or output differs from last time), `recover` (it was failing and now passes) or `break` (it was passing and now fails). Each precheck and `--script` sees the last result as `ROVE_PRECHECK_PREV_STATE`, `_EXIT`, `_STDOUT` and `_AT`, and the session prompt shows the before and after output. Existing routines keep the old behaviour. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3492](https://github.com/Sma1lboy/rove/pull/3492) [`fd900cb`](https://github.com/Sma1lboy/rove/commit/fd900cb2bbe277cd7bf0f1cf5ffc60a2165ec3cd) **tui** Closing an agent tab by mistake no longer costs you the conversation: a Closed toast offers Undo, which puts the tab back and resumes the same session. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3493](https://github.com/Sma1lboy/rove/pull/3493) [`99295bf`](https://github.com/Sma1lboy/rove/commit/99295bfdbd3030c1a723c9fd6564ec5facababd7) **web** Add to group on a bot that has no group to join now opens New group directly, with that bot first in the list and picked. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3495](https://github.com/Sma1lboy/rove/pull/3495) [`d68002d`](https://github.com/Sma1lboy/rove/commit/d68002d580988ede81d83b4103b2446b76a0ab4a) **web** A running row in Chat, including the status line above the message box, leads with the three pulsing dots again instead of the pixel glyph. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3483](https://github.com/Sma1lboy/rove/pull/3483) [`3111783`](https://github.com/Sma1lboy/rove/commit/311178393b389f7fb8abe3468739197d4604b474) **web** Starting a session no longer flashes "no open tabs in this session" with Start and New session buttons, then an empty pane, in the seconds before its terminal appears: the workspace says "Opening the session…" until the terminal has drawn. — [@ZHallen122](https://github.com/ZHallen122)
+
+- [#3487](https://github.com/Sma1lboy/rove/pull/3487) [`4471cde`](https://github.com/Sma1lboy/rove/commit/4471cde8ba2d5dd5f7bb7b5c206450937f6ea5b0) **web** "Opening the session…" after starting a session now also holds when the browser and the computer running Rove disagree about the time, or when the start takes more than a minute, and it comes up sooner when the tab is listed quickly but the terminal is slow to attach. — [@ZHallen122](https://github.com/ZHallen122)
+
 ## 0.9.335
 
 ### Patch Changes
