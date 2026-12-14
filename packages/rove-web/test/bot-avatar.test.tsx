@@ -3,6 +3,7 @@ import { renderToStaticMarkup } from "react-dom/server"
 import { BUILTIN_EYE_SPECS, BUILT_EYE_SPEC } from "../src/bot-avatar-art.tsx"
 import { BotAvatar } from "../src/bot-avatar.tsx"
 import { EYE_GAZE_CONFIG, computeEyeOffset, computeEyePairGaze } from "../src/bot-eye-gaze.ts"
+import { botAvatar, botBuiltinIndex } from "../src/bots.ts"
 
 const look = { hair: "pony", color: "#e9e9ee", acc: ["scarf"] }
 
@@ -173,17 +174,14 @@ test("compact built-ins use still portraits, and only the large working portrait
   expect(large).toContain("(prefers-reduced-motion: no-preference)")
 })
 
-test("the Rove welcome, sidebar and session share the messenger unless a saved face takes precedence", () => {
+test("the Rove bot is the orange-haired built-in unless a saved face takes precedence", () => {
   for (const repo of ["rove", "/tmp/bots/rove", "C:\\bots\\rove"]) {
-    const task = { repo }
-    for (const action of ["idle", "working", "waiting", "done"] as const) {
-      const html = renderToStaticMarkup(<BotAvatar task={task} action={action} className="size-16" followEyes />)
-      expect(html).toContain('data-tp-part="rove-messenger"')
-      if (action === "idle") expect(html).toContain('data-tp-part="bot-eye-left"')
-    }
+    expect(botBuiltinIndex({ repo })).toBe(1)
+    expect(renderToStaticMarkup(<BotAvatar task={{ repo }} className="size-8" />)).toContain(
+      botAvatar({ repo }, "idle"),
+    )
   }
   const task = { repo: "/tmp/bots/rove", id: "T" }
-  expect(renderToStaticMarkup(<BotAvatar task={task} className="size-8" />)).toContain("rove-messenger")
   expect(renderToStaticMarkup(<BotAvatar task={task} className="size-8" face={{ look, images: {} }} />)).toContain(
     "hair-pony.webp",
   )

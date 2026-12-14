@@ -246,14 +246,9 @@ export function BuiltFaceWorking({ ticks, laptop }: { ticks: boolean; laptop: Bo
   )
 }
 
-export function BuiltFaceWaiting({ messenger }: { messenger: boolean }) {
+export function BuiltFaceWaiting() {
   return (
-    <svg
-      className={BOT_FACE_HANDS}
-      viewBox={messenger ? "-33 5 214 214" : "0 0 192 192"}
-      aria-hidden="true"
-      data-tp-part="bot-waiting"
-    >
+    <svg className={BOT_FACE_HANDS} viewBox="0 0 192 192" aria-hidden="true" data-tp-part="bot-waiting">
       <g className={BOT_FACE_MARK}>
         <path
           d="M 148 22 C 148 11 169 10 170 21 C 171 29 159 31 159 39"
