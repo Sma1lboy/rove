@@ -29,8 +29,9 @@ That one command creates `~/.rove/bots/scout/`, writes the prompt into its `SOUL
 
 ## Group chats
 
-Start a group in either of two places:
+Start a group in any of three places:
 
+- **New group** (the people icon next to **Bots** in the sidebar, beside its **+**): works when Bots is folded or has no groups yet. After you start the group, Bots unfolds and the group opens. Cancelling leaves the fold as it was.
 - **Bots → New group**: select two to six visible bots on this computer. With fewer than two, the dialog says so and offers **New bot**.
 - **Add to group** (the people icon at the top of a bot's chat, or the bot's menu in Bots and the sidebar): pick an existing group to add the bot to, or **New group with** that bot already selected. Groups that already have the bot or six members are not offered.
 

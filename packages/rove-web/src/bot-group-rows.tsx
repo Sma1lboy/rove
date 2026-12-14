@@ -1,9 +1,11 @@
 import type { BotGroup } from "@sma1lboy/rove-core/bots/group.ts"
+import type { ReactNode } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
 import { BotAvatar } from "./bot-avatar.tsx"
 import { freshGroups, goneGroups, openGroup, useGroups } from "./bot-groups.ts"
 import { useNarrow } from "./layout.ts"
 import type { AppModel } from "./model.ts"
+import { BOTS_KEY, type NavRow } from "./rail.ts"
 import { useStore } from "./store.ts"
 import { botGroupFocus, page } from "./ui.ts"
 import { BOT_AVATAR, BOT_ROW, BOT_ROW_SUB, BOT_ROW_TEXT } from "./ui/bot.ts"
@@ -68,4 +70,18 @@ export function GroupRailRows({
       )}
     </Arrive>
   ))
+}
+
+export function withGroupRows(
+  body: ReactNode[],
+  rows: readonly NavRow[],
+  collapsed: ReadonlySet<string>,
+  searching: string,
+  render: (query: string) => ReactNode,
+): ReactNode[] {
+  const bots = `project:${BOTS_KEY}`
+  const botsAt = rows.findIndex((row) => row.id === bots)
+  const nextProject = rows.findIndex((row, i) => i > botsAt && row.kind === "project")
+  const at = botsAt < 0 ? (searching ? 0 : -1) : collapsed.has(bots) ? -1 : nextProject < 0 ? rows.length : nextProject
+  return at < 0 ? body : [...body.slice(0, at), render(searching), ...body.slice(at)]
 }

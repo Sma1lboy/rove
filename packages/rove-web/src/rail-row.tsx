@@ -56,6 +56,7 @@ export interface RailRowProps {
   place: RowPlace
   collapsed?: boolean
   onNewTask?: () => void
+  onNewGroup?: (() => void) | undefined
   onClick: (e?: MouseEvent) => void
   onWarm?: (() => void) | undefined
   onMenu: (e: MouseEvent) => void
@@ -131,6 +132,7 @@ export function sameRailRowProps(a: RailRowProps, b: RailRowProps): boolean {
     (a.rollup === b.rollup || (a.rollup?.kind === b.rollup?.kind && a.rollup?.since === b.rollup?.since)) &&
     a.drag === b.drag &&
     a.onNewTask === b.onNewTask &&
+    a.onNewGroup === b.onNewGroup &&
     a.onClick === b.onClick &&
     a.onMenu === b.onMenu &&
     a.onToggleFold === b.onToggleFold &&
@@ -189,6 +191,7 @@ function RailRowInner(props: RailRowProps) {
           collapsed={!!props.collapsed}
           onToggle={props.onClick}
           onNewTask={props.onNewTask}
+          onNewGroup={props.onNewGroup}
         />
       </h2>
     )

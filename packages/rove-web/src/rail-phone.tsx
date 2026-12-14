@@ -78,6 +78,7 @@ function PhoneRailRowInner(props: RailRowProps) {
                 }
           }
           add={props.onNewTask ? { label: t(bots ? "bots.add" : "rail.newTask"), onClick: props.onNewTask } : undefined}
+          addGroup={props.onNewGroup ? { label: t("bots.newGroup"), onClick: props.onNewGroup } : undefined}
         />
       </h2>
     )
