@@ -14,6 +14,7 @@ export interface NoticeEventPayload {
   readonly taskId?: string
   readonly at: number
   readonly source?: string
+  readonly push?: true
 }
 
 export interface SessionDeliverPayload {

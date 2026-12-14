@@ -344,6 +344,7 @@ export async function runBridge(argv: readonly string[], opts: RunBridgeOptions)
     ? new PushHub({
         path: join(bridgeDir, "push.json"),
         feed,
+        notices,
         crossTask: () => PREF_DEFS.crossTask.read(readState()) === true,
         credentialValid: (credential) =>
           credential === sharedCredential(token) || listDevices(devicesPath).some((d) => d.name === credential),

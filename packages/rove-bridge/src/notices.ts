@@ -7,6 +7,7 @@ export interface Notice {
   readonly taskId?: string
   readonly source?: string
   readonly at: number
+  readonly push?: true
 }
 
 export class NoticeFeed {
@@ -20,7 +21,7 @@ export class NoticeFeed {
     if (notice.at <= this.lastAt) return
     this.lastAt = notice.at
     if (this.now() - notice.at > STALE_NOTICE_MS) return
-    const { title, body, kind, taskId, source, at } = notice
+    const { title, body, kind, taskId, source, at, push } = notice
     const clean: Notice = {
       title,
       kind: typeof kind === "string" ? kind : "done",
@@ -28,6 +29,7 @@ export class NoticeFeed {
       ...(body ? { body } : {}),
       ...(taskId ? { taskId } : {}),
       ...(source ? { source } : {}),
+      ...(push === true ? { push } : {}),
     }
     for (const listener of this.listeners) listener(clean)
   }

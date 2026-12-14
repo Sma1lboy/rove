@@ -170,7 +170,7 @@ web                --action{tab|nav|snap|batch|eval|fetch|handoff}(REQ)
                    --wait-until{load|domcontentloaded|none}(load) --interactive --root
                    --max-nodes --expr --await(true) --steps --steps-file --method(GET)
                    --headers --body --owner{human|agent} --reason --timeout
-notify             --title(REQ) --body --kind(done) --task-id --source
+notify             --title(REQ) --body --kind(done) --task-id --source --push
 prompt             --title(REQ) --placeholder --initial --timeout
 engine-report      --task-id
                    --kind{session-start|turn-start|turn-complete|turn-failed|turn-interrupted|awaiting-input|session-end|tool-pre|tool-post|tool-failed|pre-compact|post-compact|subagent-start|subagent-stop}(REQ)
@@ -233,7 +233,12 @@ arriving together cannot both pass. A refusal pastes nothing and replies
 question without sending. A skip is dropped, never queued.
 
 `notify --kind` styles the toast: `done`, `needs_input`, `error` get severity
-treatment and an unread mark, anything else renders neutrally.
+treatment and an unread mark, anything else renders neutrally. `--push` also
+sends it as Web Push to every subscribed phone and browser, titled by
+`--source` (default: the calling session's title), even while a page is open.
+It is the channel for bots, routines and scripts to reach the owner: no chat
+app reply window. Limit 6 per sender and 20 in total per hour; past it the
+toast still shows and the reply is `pushed: false` with `throttled`.
 
 `prompt` blocks on a human answering the attached TUI's input dialog —
 `--timeout` defaults to 120000ms, caps at 600000. Returns `{ value }` or

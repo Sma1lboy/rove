@@ -15,3 +15,5 @@ On iOS, the installed app uses separate storage from Safari, so paste the `#toke
 Enable **Settings → Notifications → Notify when this page is closed** for encrypted Web Push notifications when a session finishes, needs you, or fails while no Rove page is visible.
 
 Requires `https://` (or `localhost`). On iPhone and iPad, add the page to your home screen first (iOS 16.4+).
+
+The same subscription carries messages from bots, routines and scripts that call `rove api notify --push` ([API](API-DRIVE.md)). Those arrive even while a Rove page is open, titled with the bot or session that sent them. Each sender can push 6 an hour and all of them together 20, so a runaway bot cannot flood your phone. The Rove iOS app does not receive Web Push yet; use the home screen web app for these.

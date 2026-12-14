@@ -34,6 +34,8 @@ Transient network or 5xx turn failures allow the next scheduled run to retry; ot
 
 Pass `--notify` on create or update to forward each run's response (and runs needing attention) to the bot WeChat is connected to, with the header `[Routine <name> #<run>]`. That bot decides whether to message you. Connect WeChat first with `rove weixin login` and pick its bot ([WeChat](WEIXIN.md)).
 
+WeChat only lets a bot reply within 24 hours of your last message. To reach your phone without that window, end the routine's prompt or script with `rove api notify --title "<summary>" --push`, which arrives as a Web Push notification ([Phone](WEB-PHONE.md)).
+
 ## Retries and pauses
 
 A missing routine report, failed dispatch, unavailable target, failed script or explicit `failed` report counts as a failure. The Inbox keeps one entry per routine and counts consecutive identical errors. Individual runs and deliveries keep their history. A missing routine report allows another attempt. A missing report from an armed `send` still needs a late report or dismissal.
