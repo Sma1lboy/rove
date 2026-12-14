@@ -1093,6 +1093,25 @@
           "target": "@ui/rove/attach.tsx"
         }
       ]
+    },
+    {
+      "name": "status-dots",
+      "type": "registry:ui",
+      "title": "StatusDots",
+      "description": "Nine dots in a 3 by 3 grid that say what a session is doing: a ripple while it works, a blink while it waits for you, and a drawn shape once it is paused, failed, done or idle.",
+      "registryDependencies": ["@rove/theme", "@rove/cn"],
+      "files": [
+        {
+          "path": "src/status-dots.tsx",
+          "type": "registry:ui",
+          "target": "@ui/rove/status-dots.tsx"
+        },
+        {
+          "path": "src/status-dots-levels.ts",
+          "type": "registry:ui",
+          "target": "@ui/rove/status-dots-levels.ts"
+        }
+      ]
     }
   ]
 }
