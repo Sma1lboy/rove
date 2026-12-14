@@ -2,6 +2,7 @@ package run.rove.mobile.shell
 
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
 import android.util.Base64
 import android.webkit.MimeTypeMap
 import android.webkit.URLUtil
@@ -101,6 +102,14 @@ object ShellDownloads {
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
         runCatching { context.startActivity(chooser) }
+    }
+
+    /** An empty file in the private cache for the camera app to write a photo into, as a FileProvider uri. */
+    fun newCapture(context: Context): Uri {
+        val dir = File(context.cacheDir, "captures").apply { mkdirs() }
+        pruneOld(dir)
+        val file = File(dir, "photo-${System.currentTimeMillis()}.jpg")
+        return FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
     }
 
     private fun pruneOld(dir: File) {
