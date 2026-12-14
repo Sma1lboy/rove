@@ -1,3 +1,4 @@
+import { announce } from "@ui-sdk/core"
 import type { KeyboardEvent, PointerEvent } from "react"
 import { useEffect, useRef, useState } from "react"
 import { isBot } from "./bots.ts"
@@ -162,7 +163,10 @@ export function useRailKeys(
 
   const move = (to: number) => {
     const row = rows[Math.max(0, Math.min(rows.length - 1, to))]
-    if (row) setCursor(row.id)
+    if (!row) return
+    setCursor(row.id)
+    if (row.id !== cursor)
+      announce(row.kind === "task" ? (row.attempt ?? row.task.label) : row.kind === "round" ? row.title : row.label)
   }
   const open = (row: Stop | undefined) => {
     if (row?.kind === "task") model.select(row.task.id)

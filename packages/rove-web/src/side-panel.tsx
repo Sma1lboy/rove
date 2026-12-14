@@ -1,4 +1,4 @@
-import { type PointerEvent, type RefObject, useEffect, useRef } from "react"
+import { type RefObject, useEffect, useRef } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
 import { chatSidebar, sideColumns } from "./chat-mode.ts"
 import { t, useLocale } from "./i18n/index.ts"
@@ -6,7 +6,7 @@ import { openMachines } from "./machines-dialog.tsx"
 import { RemoteNotice } from "./machines-view.tsx"
 import type { AppModel } from "./model.ts"
 import { ColumnDivider, ColumnHead, ColumnView } from "./panel-column.tsx"
-import { clampPanelWidth, narrowView, panelExpanded, panelWidth } from "./panel-layout.ts"
+import { PANEL_MIN_PX, clampPanelWidth, narrowView, panelExpanded, panelWidth } from "./panel-layout.ts"
 import { type Column, PANEL_KINDS, type PanelKind, columnOf, columnWeights, showKind } from "./panel-model.ts"
 import { editPanel, usePanelShown, useTaskPanel } from "./panel-state.ts"
 import { RAIL_DEFAULT_PX, clampRailWidth, railFolded, railWidth } from "./rail-layout.ts"
@@ -24,30 +24,29 @@ import { tpPaneCardClass } from "./ui/theme-package.ts"
 
 function PanelGrip({ panel }: { panel: RefObject<HTMLElement | null> }) {
   useLocale()
-  const drag = useRef<{ x: number; width: number } | null>(null)
-  const down = (e: PointerEvent<HTMLDivElement>) => {
-    drag.current = { x: e.clientX, width: panel.current?.getBoundingClientRect().width ?? 0 }
-    panel.current?.classList.add("is-resizing")
-    e.currentTarget.setPointerCapture(e.pointerId)
-    dragLayout(true)
-  }
-  const move = (e: PointerEvent<HTMLDivElement>) => {
-    const from = drag.current
-    if (!from || e.clientX === from.x) return
-    const railPx = railFolded.get() ? 0 : clampRailWidth(railWidth.get() ?? RAIL_DEFAULT_PX)
-    panelWidth.set(clampPanelWidth(from.width - (e.clientX - from.x), railPx))
-  }
+  const from = useRef<{ width: number; kept: number | null }>({ width: 0, kept: null })
+  const width = useStore(panelWidth)
+  const railPx = () => (railFolded.get() ? 0 : clampRailWidth(railWidth.get() ?? RAIL_DEFAULT_PX))
+  const measured = () => panel.current?.getBoundingClientRect().width ?? 0
   return (
     <ResizeGrip
       edge="left"
       title={t("panel.resize")}
-      onPointerDown={down}
-      onPointerMove={move}
-      onLostPointerCapture={() => {
-        drag.current = null
+      aria-valuenow={width ?? undefined}
+      aria-valuemin={PANEL_MIN_PX}
+      onResizeStart={() => {
+        from.current = { width: measured(), kept: panelWidth.get() }
+        panel.current?.classList.add("is-resizing")
+        dragLayout(true)
+      }}
+      onResize={(dx) => panelWidth.set(clampPanelWidth(from.current.width - dx, railPx()))}
+      onResizeEnd={(how) => {
+        if (how === "press") return
+        if (how === "cancel") panelWidth.set(from.current.kept)
         panel.current?.classList.remove("is-resizing")
         dragLayout(false)
       }}
+      onNudge={(dx) => panelWidth.set(clampPanelWidth((panelWidth.get() ?? measured()) - dx, railPx()))}
       onDoubleClick={() => panelWidth.set(null)}
     />
   )
