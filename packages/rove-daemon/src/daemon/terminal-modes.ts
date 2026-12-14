@@ -56,7 +56,7 @@ const MAX_CARRY = 64
 
 const MODE_FINALS = new Set([0x68, 0x6c, 0x70, 0x63])
 
-const DA1_REPLY = "\x1b[?62;22;52c"
+const DA1_REPLY = "\x1b[?62;4;22;52c"
 
 export function freshModeTrack(modes: TerminalModes = { ...DEFAULT_MODES }): TerminalModeTrack {
   return { modes, carry: "", inString: null }
@@ -116,6 +116,10 @@ export function scanTerminalModes(track: TerminalModeTrack, chunk: string): stri
         if (text.endsWith("\x1b")) track.carry = "\x1b"
         break
       }
+      if (text[i + 1] === "_" && text[i + 2] === "G" && text.endsWith("\x1b\\", end)) {
+        const reply = kittyQueryReply(text.slice(i + 3, end - 2))
+        if (reply) replies.push(reply)
+      }
       i = text.indexOf("\x1b", end)
       continue
     }
@@ -159,6 +163,25 @@ export function replayStart(track: TerminalModeTrack, ring: Buffer): number {
 }
 
 const STRING_INTRODUCERS: Readonly<Record<string, StringKind>> = { _: "st", P: "st", "^": "st", X: "st", "]": "osc" }
+
+export function kittyQueryReply(body: string): string | null {
+  const semi = body.indexOf(";")
+  const keys = new Map(
+    (semi === -1 ? body : body.slice(0, semi)).split(",").map((pair) => pair.split("=", 2) as [string, string]),
+  )
+  const id = keys.get("i")
+  if (keys.get("a") !== "q" || !id || keys.get("q") === "2") return null
+  const medium = keys.get("t") ?? "d"
+  const format = keys.get("f") ?? "32"
+  const error =
+    medium !== "d"
+      ? "EBADF:only direct transmission is supported"
+      : !["24", "32", "100"].includes(format)
+        ? "EINVAL:unknown format"
+        : null
+  if (!error && keys.get("q") === "1") return null
+  return `\x1b_Gi=${id};${error ?? "OK"}\x1b\\`
+}
 
 function stringEnd(text: string, from: number, kind: StringKind): number {
   const esc = text.indexOf("\x1b", from)

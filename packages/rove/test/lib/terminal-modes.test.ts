@@ -28,10 +28,24 @@ const SETUPS: Record<string, string> = {
 }
 
 describe.each(Object.entries(SETUPS))("terminal mode tracking after %s", (_name, setup) => {
+  it("answers a Kitty graphics query before the DA1 that follows it", () => {
+    const track = freshModeTrack()
+    const q = (keys: string) => `\x1b_G${keys};AAAA\x1b\\`
+    const out = scanTerminalModes(
+      track,
+      `${q("i=1,s=1,v=1,a=q,t=d,f=24")}${q("i=2,a=q,t=f")}${q("i=3,a=q,q=2,t=s")}${q("i=4,a=t")}\x1b[c`,
+    )
+    expect(out).toEqual([
+      "\x1b_Gi=1;OK\x1b\\",
+      "\x1b_Gi=2;EBADF:only direct transmission is supported\x1b\\",
+      "\x1b[?62;4;22;52c",
+    ])
+  })
+
   it("answers DA1 with what rove-web supports", () => {
     const track = freshModeTrack()
     scanTerminalModes(track, setup)
-    expect(scanTerminalModes(track, "\x1b[c\x1b[0c").join("")).toBe("\x1b[?62;22;52c".repeat(2))
+    expect(scanTerminalModes(track, "\x1b[c\x1b[0c").join("")).toBe("\x1b[?62;4;22;52c".repeat(2))
   })
 
   it("answers DECRQM exactly as xterm.js", async () => {

@@ -63,6 +63,7 @@ Shortcuts the browser reserves never reach the page: close a tab with `ctrl+a` `
 - An open browser tab resizes the shared terminal to its own width, so an attached TUI may redraw at that width.
 - Over the relay, a single message is capped near 700 KB (large image pastes fail) and notification chimes do not play.
 - **New session from this branch** is unavailable for LayerFS sandboxed sessions.
+- The terminal shows Kitty graphics (sent inline, not as file paths), sixel and iTerm inline images. Over the relay the terminal is xterm.js, which shows only Kitty images that are placed by ID or with Unicode placeholders. Pictures in the last 8 MB of output come back when you switch sessions or reload.
 
 ## In this section
 

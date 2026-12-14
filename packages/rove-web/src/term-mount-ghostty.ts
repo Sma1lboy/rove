@@ -108,7 +108,6 @@ export async function mountGhosttyTerminal(o: MountOpts): Promise<TermHandle> {
   }
 
   const writeAcked = (bytes: Uint8Array, chars: number, parsed?: () => void) => {
-    images.push(bytes)
     void gterm
       .writeAsync(paintFills(bytes, !!parsed))
       .then(() => {
@@ -138,7 +137,6 @@ export async function mountGhosttyTerminal(o: MountOpts): Promise<TermHandle> {
     const p = resetPayload(raw)
     if (!p || p.stream !== expected || !stream || held) return
     const owner = stream
-    images.resetCursorImages()
     replies.replay((parsed) => writeAcked(withReset(decode(p.replay)), p.replay.length, parsed))
     if (alive) void nudgeRepaint(owner).catch(() => {})
   })
@@ -147,7 +145,6 @@ export async function mountGhosttyTerminal(o: MountOpts): Promise<TermHandle> {
     if (!p || p.stream !== expected) return
     alive = false
     o.setNotice({ kind: "exited", code: p.code ?? null })
-    images.resetCursorImages()
     o.onExit(p.code ?? null)
   })
 
@@ -207,9 +204,7 @@ export async function mountGhosttyTerminal(o: MountOpts): Promise<TermHandle> {
           : undefined
       firstFrame = frame
       replies.replay((parsed) => {
-        images.resetCursorImages()
         const bytes = decode(res.replay)
-        images.push(bytes)
         void gterm
           .writeAsync(withReset(paintFills(bytes, true)))
           .then(() => {

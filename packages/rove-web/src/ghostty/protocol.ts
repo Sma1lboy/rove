@@ -10,6 +10,7 @@ import type {
   TerminalTheme,
   ViewportSnapshot,
 } from "@gespenst/core/headless"
+import type { ImageEvent } from "./images.ts"
 
 export type RendererBackend = "webgpu" | "webgl2" | "canvas2d"
 
@@ -56,6 +57,7 @@ export interface GhosttyEventMap {
   viewportChange: { readonly revision: number; readonly state: TerminalBufferState }
   selectionChange: undefined
   clipboardWrite: ClipboardWriteRequest
+  image: ImageEvent
   error: Error
 }
 
@@ -147,4 +149,5 @@ export type WorkerToMain =
   | { readonly type: "fontLoaded"; readonly requestId: number }
   | { readonly type: "themed"; readonly requestId: number }
   | { readonly type: "surfaceChange"; readonly surfaceIndex: number }
+  | { readonly type: "image"; readonly event: ImageEvent }
   | { readonly type: "error"; readonly requestId?: number; readonly message: string }

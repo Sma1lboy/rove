@@ -5,6 +5,7 @@ import { randomUUID } from "node:crypto"
 import { readFileSync } from "node:fs"
 import path from "node:path"
 import { filterAutomationEnv } from "./automation-env.ts"
+import { ImageBytes, RING_IMAGE_CAP } from "./image-bytes.ts"
 import { resolveSessionShell } from "./platform-shell.js"
 import type { PtySessionExit } from "./protocol.ts"
 import { type PtyChild, type PtyDriver, type PtyExit, bunTerminalDriver } from "./pty-driver.ts"
@@ -198,18 +199,28 @@ export class PtyChildController {
     }
     scanOscTitle(session, buf)
     session.kitty.push(buf)
+    session.imageBytes ??= new ImageBytes()
+    const pictured = session.imageBytes.count(buf)
+    if (pictured > 0) chunkImageBytes.set(buf, pictured)
+    session.ringImageBytes = (session.ringImageBytes ?? 0) + pictured
     session.chunks.push(buf)
     session.bytes += buf.byteLength
     session.totalBytes += buf.byteLength
-    while (session.bytes > this.deps.scrollbackCap && session.chunks.length > 1) {
+    while (
+      (session.bytes - session.ringImageBytes > this.deps.scrollbackCap || session.ringImageBytes > RING_IMAGE_CAP) &&
+      session.chunks.length > 1
+    ) {
       const dropped = session.chunks.shift()
       if (!dropped) break
       session.bytes -= dropped.byteLength
+      session.ringImageBytes -= chunkImageBytes.get(dropped) ?? 0
       scanTerminalModes(session.ringModes, dropped.toString("latin1"))
     }
     this.deps.onOutput?.(session, buf)
   }
 }
+
+const chunkImageBytes = new WeakMap<Buffer, number>()
 
 function launchWrapper(cwd: string, id: string): { prefix: readonly string[]; reap: readonly string[] } {
   let raw: string
