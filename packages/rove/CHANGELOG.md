@@ -1,5 +1,129 @@
 # Changelog
 
+## 0.9.335
+
+### Patch Changes
+
+- [#3471](https://github.com/Sma1lboy/rove/pull/3471) [`0e21275`](https://github.com/Sma1lboy/rove/commit/0e21275de30437fc022a04fd528994d55d9f6604) **web** The small status marks beside a working agent (thinking, reading, searching and the rest) now move on every frame instead of twelve times a second, and "verifying" draws a small tick so it no longer looks like "done". — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3385](https://github.com/Sma1lboy/rove/pull/3385) [`a4a5bfb`](https://github.com/Sma1lboy/rove/commit/a4a5bfbd45e254b59fd2fd25c715ca221c463ae7) **cli** `rove api list` exits as soon as it prints, even when a registered machine never answers. It used to print the list, then sit there until the ssh it had started to that machine gave up, which could take minutes. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3404](https://github.com/Sma1lboy/rove/pull/3404) [`b1b08bd`](https://github.com/Sma1lboy/rove/commit/b1b08bd0840a706fea8f719d531039a2e9b14800) **web** A bot's page is only its chat: the chat/terminal switch and the Context button are gone from its top bar (Context is in the bot panel), and a bot that was switched to the terminal before opens in chat again. Opening a session right after a bot no longer shows the bot's plain-text output in place of that session's terminal while it loads. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3446](https://github.com/Sma1lboy/rove/pull/3446) [`783a811`](https://github.com/Sma1lboy/rove/commit/783a81148587e00951f3a504a990d94c0bbf9c15) **web** Start a group chat with two to six local bots from Bots. Mention one bot, several in order, or @everyone. Replies stay together and the first bot you chose answers unaddressed messages. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3477](https://github.com/Sma1lboy/rove/pull/3477) [`9aa56f1`](https://github.com/Sma1lboy/rove/commit/9aa56f1f8f9b68dd15b90ced17766b9859b9ab54) **web** Bot group chats are easier to find and run. Groups appear under Bots in the sidebar. A bot's chat has an Add to group button that adds it to an existing group or starts a new group with it already picked. **New group** stays visible with fewer than two bots and says what to do next. You are the group's owner: the group header says so, and you can rename the group, add or remove bots, and dissolve the group after confirming. Dissolving keeps the bots, your private chats with them and the saved group messages. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3478](https://github.com/Sma1lboy/rove/pull/3478) [`842b148`](https://github.com/Sma1lboy/rove/commit/842b148f17c1c81d81bd7d9937e707469e44902d) **web** The **Bots** heading in the sidebar has a **New group** button next to **+**, on desktop and phone. It works when Bots is folded, and once the group starts Bots unfolds and the group opens. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3406](https://github.com/Sma1lboy/rove/pull/3406) [`b1e7241`](https://github.com/Sma1lboy/rove/commit/b1e72419a472674624204549955a9aa5f46255e2) **web** Buttons come in three heights, 24, 28 and 32 px, instead of 21, 29 and 32. A regular button is now exactly as tall as the icon button next to it, and a button in a toolbar as tall as the search field and the dropdown beside it. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3440](https://github.com/Sma1lboy/rove/pull/3440) [`6bf5e44`](https://github.com/Sma1lboy/rove/commit/6bf5e4406795654c2e230780d1f9c03ba063a563) **web** A chat row that is still running now leads with a small moving glyph for what the agent is doing (thinking, reading, searching, writing, running a command, compacting) where it had three dots. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3415](https://github.com/Sma1lboy/rove/pull/3415) [`1d7c862`](https://github.com/Sma1lboy/rove/commit/1d7c86213e21e1d6a3fb2fd5bc2ca7d24362bf9b) **web** Reopening a long Codex session in the Ghostty terminal no longer leaves it half drawn for two seconds, with the input box missing and a lone cursor. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3372](https://github.com/Sma1lboy/rove/pull/3372) [`a33a96d`](https://github.com/Sma1lboy/rove/commit/a33a96db7a3b2d9e608b2a1a0329cd0649f57548) **web** Pasting a link into a session's message box turns it into the same badge as on the New task page (site icon and page title), and it is sent as the full link. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3395](https://github.com/Sma1lboy/rove/pull/3395) [`2e33295`](https://github.com/Sma1lboy/rove/commit/2e332958e0052e2bd6b8dcfa62cb6d3f86533a57) **web** The confirm that opens under a setting (Disconnect, Rotate, Revoke, Forget, Restart, Reset) now grows open under the button you pressed and shrinks back when you cancel, instead of appearing and vanishing in one frame. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3402](https://github.com/Sma1lboy/rove/pull/3402) [`ba16ed9`](https://github.com/Sma1lboy/rove/commit/ba16ed97ab39ee5f53173f08161159c5ae94631b) **web** New session keeps the engine name visible beside its icon when long folder and branch names crowd the desktop toolbar. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3443](https://github.com/Sma1lboy/rove/pull/3443) [`2a0123d`](https://github.com/Sma1lboy/rove/commit/2a0123d8209dd7a7fd8e978f60448149de597334) **web** On a phone, a dialog can be dragged down to dismiss it, the way a sheet already could. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3403](https://github.com/Sma1lboy/rove/pull/3403) [`fe148b5`](https://github.com/Sma1lboy/rove/commit/fe148b56668b33dc2d982356b36d6f42cfaa8509) **web · tui · cli** New hosted theme `eigengrau`: the grey you see with your eyes closed in a dark room (#16161d) instead of pure black, with muted lavender accents. Install it with `rove theme add https://rove.run/themes/eigengrau.json`. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3410](https://github.com/Sma1lboy/rove/pull/3410) [`03516c1`](https://github.com/Sma1lboy/rove/commit/03516c170ef997e89371342cf7e7fb475cb11412) **web** The engine menu's "Compact at" submenu is now one "Max mode" switch: on compacts at 1M, off uses Claude's default. A session already set to 1M shows as on. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3397](https://github.com/Sma1lboy/rove/pull/3397) [`b0ca376`](https://github.com/Sma1lboy/rove/commit/b0ca376bb70f4b654011b7fe14d9ef7b409e7fe2) **web** Screen readers now read an error out when it appears in a dialog or a settings card (rename, new bot, engine, cookies, import, inbox token, voice and others). Twenty error lines were plain red text that was never announced. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3400](https://github.com/Sma1lboy/rove/pull/3400) [`7b65d2f`](https://github.com/Sma1lboy/rove/commit/7b65d2f0d7a599ce81b6a7da94415bfde4947eeb) **web** Error lines no longer start with a ※ in the four places that had one (E2B key, routine editor, a session that did not start). They read like every other error: red text. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3376](https://github.com/Sma1lboy/rove/pull/3376) [`15a6e5d`](https://github.com/Sma1lboy/rove/commit/15a6e5d0b75063a6f9ee5c09b001ecc2b3f0d63b) **web** A page that fails to load now says so and offers Retry, everywhere. Routines no longer shows "No routines scheduled" when the list could not be read; the E2B, MCP, Inbox, chat app, phone, bot endpoint and About settings, the welcome page and a bot's Routines section no longer go blank. Content that was dimmed while being re-read also comes back sharp when that re-read fails, instead of staying dimmed. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3375](https://github.com/Sma1lboy/rove/pull/3375) [`43fddd4`](https://github.com/Sma1lboy/rove/commit/43fddd4649b8b09f26585c488dd8becb681a86da) **web** When something fails to load, the grey placeholder bars now give way to the reason and a Retry button instead of pulsing forever. This covers the Change engine dialog, a bot's Connectors and Files, the changes list on Compare, a background command's output, and saved logins under Settings › Browser. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3405](https://github.com/Sma1lboy/rove/pull/3405) [`559bcd6`](https://github.com/Sma1lboy/rove/commit/559bcd6d96a1b1353d2393b1a2af02aac1167b15) **web · tui** Images attached to a new local session reach Claude Code, Codex and Antigravity in the first message, so the agent can see them without calling a file reader. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3413](https://github.com/Sma1lboy/rove/pull/3413) [`726379c`](https://github.com/Sma1lboy/rove/commit/726379c3f533e6265a5c0d0f5001506c9749d7d9) **web** Leaving a session you read in Chat no longer flashes that session's raw terminal over the next session while it loads. The check that keeps a hidden terminal from being used as the loading cover now looks at how the session was shown this visit, not on the first visit. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3373](https://github.com/Sma1lboy/rove/pull/3373) [`540d07f`](https://github.com/Sma1lboy/rove/commit/540d07f2265a29873e27b18df66598fd769599dc) **web** Coming back to Issues or Kanban now shows the list you last saw dimmed until it has been re-read, like every other page. Before, it looked confirmed while the re-read was still on its way. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3374](https://github.com/Sma1lboy/rove/pull/3374) [`f34656e`](https://github.com/Sma1lboy/rove/commit/f34656e49b85fcc23c70d7af5e70bb4d6cd1418d) **web** Two links whose badges would read the same (same site, long paths ending alike) now each send their own URL. Before, pasting the second one in another message box could make the first draft send the second link. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3388](https://github.com/Sma1lboy/rove/pull/3388) [`85042ab`](https://github.com/Sma1lboy/rove/commit/85042ab09071b7cde8a58b88915773a79aaac547) **cli** `--machine auto`, and a `--task-id` that isn't on this machine, give up on a registered machine that hasn't answered after 8 seconds and stop the ssh they started to it. Before, they could wait on that ssh for minutes. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3386](https://github.com/Sma1lboy/rove/pull/3386) [`6b306df`](https://github.com/Sma1lboy/rove/commit/6b306df87c184a1268afc60d04101fbfc1445d56) **web** Checklists in a reply (`- [x] done`, `- [ ] todo`) show as checked and empty boxes instead of literal `[x]` text. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3414](https://github.com/Sma1lboy/rove/pull/3414) [`2f8d75d`](https://github.com/Sma1lboy/rove/commit/2f8d75dc49769ed9d2539ea634cd8d6bac510392) **web** In the engine menu, the Max mode switch sits at the right edge like the Model value, and clicking anywhere on the row toggles it. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3475](https://github.com/Sma1lboy/rove/pull/3475) [`0a260e3`](https://github.com/Sma1lboy/rove/commit/0a260e329f6510a035e4cb6c896e8423ddad5852) **web** Menus can hold submenus inside submenus and no longer grow wider than 416px for one long label, tab rows wrap when they run out of room, closing a sheet that opened over another gives the keyboard back to the one underneath, and the moving status marks stop drawing while they are off screen. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3430](https://github.com/Sma1lboy/rove/pull/3430) [`dc44ccf`](https://github.com/Sma1lboy/rove/commit/dc44ccf3f5999bb7952a6dc4f95882d7b52c696f) **web** Clicking a dropdown's button while its menu is open now closes the menu. It used to close and open again at once. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3412](https://github.com/Sma1lboy/rove/pull/3412) [`00ce103`](https://github.com/Sma1lboy/rove/commit/00ce1039fbdf283f3df1b7d76426e19ba4abf441) **web · cli** When a bot asks you several questions at once and a message arrives before you finish (yours or another session's), every question you have not answered yet stays open in the Inbox, and your answer still reaches the bot. Before, only the question on screen was kept, and a bot started before the last update lost all of them; such a bot now holds the message until you answer instead. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3450](https://github.com/Sma1lboy/rove/pull/3450) [`73a1728`](https://github.com/Sma1lboy/rove/commit/73a172826fe1ce60fc190e2c7a59b0206a2b27a2) **cli** On an Apple silicon Mac and 64-bit Intel Linux, installing Rove no longer downloads OpenTUI's stock native library next to Rove's own build, which is the one these platforms run. That saves about 6.6 MB. `ROVE_STOCK_OPENTUI=1` still switches to the stock library once you install it yourself; see Troubleshooting install. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3370](https://github.com/Sma1lboy/rove/pull/3370) [`48bcc1c`](https://github.com/Sma1lboy/rove/commit/48bcc1ce47b219a2c339f146398dd062040ff46f) **web** Lists and panels now load the same way everywhere. While something is on its way you see grey bars in its place instead of "Loading…" or an empty gap, the last known content shows dimmed and slightly blurred until it is confirmed, and content comes into focus from a blur when it arrives. The bot panel no longer says "No routine wakes this bot yet" before it has checked. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3470](https://github.com/Sma1lboy/rove/pull/3470) [`891f40f`](https://github.com/Sma1lboy/rove/commit/891f40f5a9eccc69fa481e08b97f7167cf55a82c) **web** A Codex session that is already open now follows a theme switch. Its input box and panels used to keep the colours of the theme it started in, such as a dark box on a light page. Rove now tells the program the colours changed, and Codex redraws in the new theme. Claude Code does the same when its theme is set to `auto`. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3369](https://github.com/Sma1lboy/rove/pull/3369) [`13bf1f0`](https://github.com/Sma1lboy/rove/commit/13bf1f0e6d678f4c539716426d8034234afcdc8d) **tui · web · cli** OpenCode 2.x sessions report their activity again. OpenCode 2 had refused Rove's activity plugin and showed a "Plugin failed" popup on every start, so the sidebar couldn't tell whether a session was working, done or waiting on you. Rove now writes the plugin in the form OpenCode 1.3.4 and later can load. Older OpenCode builds keep the previous form. A task created with `--prompt` on OpenCode 2 now sends its brief, where before the brief sat unsent in the input box. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3399](https://github.com/Sma1lboy/rove/pull/3399) [`1c65aa7`](https://github.com/Sma1lboy/rove/commit/1c65aa7aa3bdfdc21402800b355ab31ec3a21241) **cli** A message another session sends to a bot that is showing you a question or approval card now reaches the bot right away, instead of piling up above the composer until you answer. The card stays open in the Inbox, like when you type a message yourself. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3367](https://github.com/Sma1lboy/rove/pull/3367) [`3e15c11`](https://github.com/Sma1lboy/rove/commit/3e15c115b27f70472f119ed970aaa777528cdc5f) **web** In a bot chat the reply text now starts on the same edge as the tool rows, so it sits as far from the left as your own bubbles sit from the right, on phone and desktop. The copy and reply buttons under it line up with that edge on touch screens. A reply that just streamed in no longer starts a line with Chinese punctuation such as "。" or "，". — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3408](https://github.com/Sma1lboy/rove/pull/3408) [`b14dd34`](https://github.com/Sma1lboy/rove/commit/b14dd342c038d12ea4ea3b9e15b426eb4b1590a4) **web** When an agent asks several questions at once, the question card in Chat now has a tab for each one. Answered questions are ticked, and you can click a tab to go back and change an answer. Bots used to show the questions one at a time with no way back; other sessions hid the tabs Claude Code draws. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3417](https://github.com/Sma1lboy/rove/pull/3417) [`009e931`](https://github.com/Sma1lboy/rove/commit/009e931b6cae0a3fc9c749fbb376d8a577b6c670) **web** The questions a bot leaves open from one multi-question card now show as one card instead of a stack that fills the screen: one question at a time with numbered tabs above it. Picking a choice answers it and moves to the next open question, and answered tabs show a ✓ and the choice you picked. The Inbox shows them as one row too. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3479](https://github.com/Sma1lboy/rove/pull/3479) [`a6447ef`](https://github.com/Sma1lboy/rove/commit/a6447ef81aa5fbaf903cc2845801496059aa3d50) **web** The rail's top-left mark is the orange-haired Rove avatar next to "rove", and the Rove bot uses it again instead of the Messenger character. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3482](https://github.com/Sma1lboy/rove/pull/3482) [`bddec37`](https://github.com/Sma1lboy/rove/commit/bddec3747bce1f6d22a693b8c1415213c9aef361) **web** The rail's top-left mark is the "[ rove ]" bracket wordmark again. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3451](https://github.com/Sma1lboy/rove/pull/3451) [`cd55b2d`](https://github.com/Sma1lboy/rove/commit/cd55b2d9e19f2fc7b01fa0d98905605426d98b3a) **web** Opening Rove on your phone through the hosted relay shows the app again. Since the bot avatars arrived it could stop on a blank page right after "loading". — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3379](https://github.com/Sma1lboy/rove/pull/3379) [`59776f3`](https://github.com/Sma1lboy/rove/commit/59776f3704883cbc6a3c5edf01433e7d13694467) **web** Issues, PRs waiting on me and Kanban now have a Retry button next to the message when they fail to load. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3426](https://github.com/Sma1lboy/rove/pull/3426) [`56ebf9b`](https://github.com/Sma1lboy/rove/commit/56ebf9b317f20be6a4774507dbad43af5835a617) **web** A search field in a toolbar (bots, a bot's memory) clears with the same small × as the other text fields, in place of the browser's own blue one. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3401](https://github.com/Sma1lboy/rove/pull/3401) [`30ebdfd`](https://github.com/Sma1lboy/rove/commit/30ebdfdb77d454c5db320a3cdf40fc3c66917a4e) **web** A row of choices that fills its line (the trigger mode on the Routines page, for one) now splits the line evenly between the choices, instead of packing them to the left with an empty stretch on the right. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3427](https://github.com/Sma1lboy/rove/pull/3427) [`56c373d`](https://github.com/Sma1lboy/rove/commit/56c373dfc9a5234b9ffed424367090ad0109d286) **web** The search fields in Settings and on the Sessions page clear with the same small × as every other text field. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3447](https://github.com/Sma1lboy/rove/pull/3447) [`5592a23`](https://github.com/Sma1lboy/rove/commit/5592a23d68d424b9ef042bd5bb7c41216a73ba48) **cli** Installing Rove takes about 7 MB less disk: the code-highlighting runtime is bundled in, so npm no longer pulls the whole `web-tree-sitter` package with its debug builds and sources, and the CLI's JavaScript is minified further. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3455](https://github.com/Sma1lboy/rove/pull/3455) [`3f93a06`](https://github.com/Sma1lboy/rove/commit/3f93a062144fe3e6609ad5266846a2d806fa1cab) **web** The browser tab shows Rove's R, the same mark as the app icons, instead of the old bracket face. The Android app, rove.run, docs.rove.run and ui.rove.run use it too. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3472](https://github.com/Sma1lboy/rove/pull/3472) [`feba1af`](https://github.com/Sma1lboy/rove/commit/feba1af225209ab62859a0538f196bdaabb7f5c2) **web** The striped R now sits where the bracket "[ rove ]" used to be on the sign-in, connect and pairing screens and the usage page. The rail header and the loading splash on rove.run keep the bracket wordmark. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3377](https://github.com/Sma1lboy/rove/pull/3377) [`40cf4fd`](https://github.com/Sma1lboy/rove/commit/40cf4fdd2d925602c4479b92c1173052ebd79fb7) **web** The Issues / PRs waiting on me switch stays in the same place when you click it, instead of jumping sideways. The answer buttons on a bot's question card are narrower, so three short answers fit on one row in the side panel. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3407](https://github.com/Sma1lboy/rove/pull/3407) [`a74ee92`](https://github.com/Sma1lboy/rove/commit/a74ee92f08de047b54d01fa328c4538dd859d7de) **web** Codex messages and the input box stay readable when you open a light session in a dark theme or switch themes mid-session. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3392](https://github.com/Sma1lboy/rove/pull/3392) [`1825158`](https://github.com/Sma1lboy/rove/commit/182515899f3744314474320cf0a961667377ad01) **web** On the Sessions page, an archived session's Unarchive is a small icon button at the end of the row instead of a text button. Hover it for the name. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3433](https://github.com/Sma1lboy/rove/pull/3433) [`c51136a`](https://github.com/Sma1lboy/rove/commit/c51136af637d0da36badd1dbc1722b551aed60b4) **tui · web** In the Changes tree, a new folder whose files have accented or other non-ASCII names now lists every one of those files and counts their lines. Those files used to be missing, and a folder with such a name showed no files and no line count at all. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3371](https://github.com/Sma1lboy/rove/pull/3371) [`21f5966`](https://github.com/Sma1lboy/rove/commit/21f5966730375a4af847c3631e7e811c77fccde4) **web** A link you paste into a bot chat now shows in your own message bubble, underlined in the bubble's text colour, instead of vanishing into the bubble's fill. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3449](https://github.com/Sma1lboy/rove/pull/3449) [`bc5ffb8`](https://github.com/Sma1lboy/rove/commit/bc5ffb8615a003099e9566a938bcb2d878718df4) **web** Installing Rove takes about 6 MB less disk. The phone's relay client reuses the web client's fonts, pictures and terminal engine instead of shipping its own copy, and old `.woff` font fallbacks are gone because every supported browser reads `.woff2`. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3465](https://github.com/Sma1lboy/rove/pull/3465) [`67cf854`](https://github.com/Sma1lboy/rove/commit/67cf854bc4aa73ce40e7df9866c3fcb67881c991) **web** The glass buttons on the phone layout (back, close, the bottom actions) no longer turn solid copper under a mouse pointer, and the planets and starlings on New session and the welcome page have their dim and accent dots back in the right colours. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3468](https://github.com/Sma1lboy/rove/pull/3468) [`fae667c`](https://github.com/Sma1lboy/rove/commit/fae667c05ee7fc7b50a2930f828c8576b9cf9299) **web** Menus that open from a chip or button, like the engine and branch pickers, no longer nudge sideways while you press or release the button that opened them. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3480](https://github.com/Sma1lboy/rove/pull/3480) [`aad9e18`](https://github.com/Sma1lboy/rove/commit/aad9e189c062337abf3c99bb8f8ecec3b866cd6d) **web** Tabs and pickers now work fully from the keyboard. In a row of tabs, such as the ones in Connectors, `←` and `→` switch tabs, and the row takes a single `tab` press. In the engine, model, folder and branch pickers, typing a letter jumps to the first choice that starts with it, and `↑` and `↓` wrap around at either end. The digit keys, `enter` and `esc` work as before.
+
+  A row of choices like the Settings segmented controls is a single `tab` stop that `←` and `→` move through. A number field steps ten at a time with `pgup` and `pgdn`, jumps to its ends with `home` and `end`, and keeps stepping while you hold a step button. `esc` in a filled search field (Sessions, Bots, Settings) empties it and leaves the cursor there.
+
+  The grip between the session list or a side panel and the page can be moved from the keyboard: `tab` to it, then `←`/`→` (16px) or with `shift` (64px); `esc` cancels a drag. The command palette's `↑`/`↓` wrap around. A menu opened over a dialog or popover no longer closes it when you click in the menu, `esc` closes one layer at a time, and focus returns to the button that opened it. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3460](https://github.com/Sma1lboy/rove/pull/3460) [`59024cc`](https://github.com/Sma1lboy/rove/commit/59024cc6dfe4c73d5a6fea00e9ea3420c8c563f1) **web** The terminal now draws in the font you picked (JetBrains Mono by default) instead of falling back to the system monospace, and fuses `=>`, `!=`, `->` into one glyph like Ghostty (Settings → Appearance → Font ligatures turns it off). Emoji with VS16, ZWJ families, flags and skin tones take two columns, as in Ghostty. The terminal answers window and cell pixel size queries (`CSI 14t`/`16t`/`18t`), reports in-band size changes (mode 2048) and light/dark switches (mode 2031) to programs that ask, and DA1 now reports what it supports (`?62;22;52c`). — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3464](https://github.com/Sma1lboy/rove/pull/3464) [`397d0a3`](https://github.com/Sma1lboy/rove/commit/397d0a3f8609b549c292526238be1f098a9a9c19) **web** The terminal shows Kitty, sixel and iTerm inline images. They scroll with the text, stay in scrollback, and come back after a reload or session switch. `kitten icat` works, because the daemon answers the Kitty query before DA1. — [@Sma1lboy](https://github.com/Sma1lboy)
+
 ## 0.9.334
 
 ### Patch Changes
