@@ -9,7 +9,8 @@ import { TranscriptView } from "./transcript-view.tsx"
 import { Button } from "./ui/button.tsx"
 import { errorText } from "./ui/dialogs.tsx"
 import { GUEST_ASK_CARD, GUEST_ASK_FIELD, GUEST_DOT, GUEST_HEAD, GUEST_THREAD, GUEST_TITLE } from "./ui/guest.ts"
-import { BRACKET, CONNECT, CONNECT_CARD, WORDMARK } from "./ui/shell.ts"
+import { RoveWordmark } from "./ui/rove-mark.tsx"
+import { CONNECT, CONNECT_CARD } from "./ui/shell.ts"
 import { KICKER } from "./ui/text.ts"
 import { CHAT_FLOAT } from "./ui/transcript.ts"
 
@@ -23,9 +24,7 @@ function Notice({ title, body }: { title: string; body?: string }) {
   return (
     <div className={CONNECT}>
       <div className={CONNECT_CARD}>
-        <span className={WORDMARK}>
-          <span className={BRACKET}>[</span> rove <span className={BRACKET}>]</span>
-        </span>
+        <RoveWordmark size={32} />
         <h1 className={`${KICKER} text-muted-foreground`}>{title}</h1>
         {body && <p className="text-muted-foreground">{body}</p>}
       </div>

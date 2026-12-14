@@ -4,7 +4,8 @@ import { t, useLocale } from "./i18n/index.ts"
 import { tokenFromInput } from "./token-input.ts"
 import { Button } from "./ui/button.tsx"
 import { ErrorLine } from "./ui/error-line.tsx"
-import { BRACKET, CONNECT, CONNECT_CARD, WORDMARK } from "./ui/shell.ts"
+import { RoveWordmark } from "./ui/rove-mark.tsx"
+import { CONNECT, CONNECT_CARD } from "./ui/shell.ts"
 import { ACTIONS, INPUT, KICKER, LINK } from "./ui/text.ts"
 
 export function ConnectScreen({ failing = false }: { failing?: boolean }) {
@@ -26,9 +27,7 @@ export function ConnectScreen({ failing = false }: { failing?: boolean }) {
           window.location.reload()
         }}
       >
-        <span className={WORDMARK}>
-          <span className={BRACKET}>[</span> rove <span className={BRACKET}>]</span>
-        </span>
+        <RoveWordmark size={32} />
         <h1 className={`${KICKER} text-muted-foreground`}>{t("connect.title")}</h1>
         <p className={failing ? "text-error" : "text-muted-foreground"}>
           {failing ? t("connect.failing") : t("connect.body")}

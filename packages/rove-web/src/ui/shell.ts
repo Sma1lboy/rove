@@ -223,8 +223,7 @@ export const usageBar = (tone: string): string =>
   `relative h-0.75 overflow-hidden rounded-full bg-[color-mix(in_srgb,currentColor_18%,transparent)] after:absolute after:inset-y-0 after:left-0 after:w-(--fill) after:rounded-full after:bg-current after:content-[''] after:transition-[width] after:duration-300 after:ease-snap motion-reduce:after:transition-none ${BAR_TONE[tone] ?? BAR_TONE.ok}`
 
 export const WORDMARK =
-  "font-mono text-title font-bold normal-nums tracking-[0.02em] whitespace-nowrap narrow:text-[22px]"
-export const BRACKET = "text-primary"
+  "inline-flex items-center gap-2 font-mono text-title font-bold normal-nums tracking-[0.02em] whitespace-nowrap narrow:text-[22px]"
 
 export const CONNECT = "grid h-full place-items-center p-6"
 export const CONNECT_CARD =

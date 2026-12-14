@@ -34,6 +34,7 @@
   },
   "devDependencies": {
     "@sma1lboy/rove-ui-docs": "workspace:*",
+    "rove-branding": "workspace:*",
     "@hsinsekai-nanami/client": "0.2.4",
     "@sma1lboy/rove-core": "workspace:*",
     "@tailwindcss/vite": "^4.3.3",

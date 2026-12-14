@@ -2,7 +2,8 @@ import { useState } from "react"
 import { t, useLocale } from "./i18n/index.ts"
 import { type LoginOutcome, submitPassword } from "./login.ts"
 import { Button } from "./ui/button.tsx"
-import { BRACKET, CONNECT, CONNECT_CARD, WORDMARK } from "./ui/shell.ts"
+import { RoveWordmark } from "./ui/rove-mark.tsx"
+import { CONNECT, CONNECT_CARD } from "./ui/shell.ts"
 import { ACTIONS, INPUT, KICKER } from "./ui/text.ts"
 
 function message(outcome: LoginOutcome | null): string | null {
@@ -45,9 +46,7 @@ export function LoginScreen() {
           setBusy(false)
         }}
       >
-        <span className={WORDMARK}>
-          <span className={BRACKET}>[</span> rove <span className={BRACKET}>]</span>
-        </span>
+        <RoveWordmark size={32} />
         <h1 className={`${KICKER} text-muted-foreground`}>{t("login.title")}</h1>
         <p className="text-muted-foreground">{t("login.body")}</p>
         <input
