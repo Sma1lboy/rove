@@ -1,4 +1,3 @@
-import { agentStateFor } from "@sma1lboy/rove-ui/agent-status.tsx"
 import { type ReactNode, createContext, useContext, useEffect, useState } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
 import { BotAvatar } from "./bot-avatar.tsx"
@@ -270,7 +269,6 @@ export function ToolRow(props: {
       <>
         <ChatRow
           lead={broke ? "failed" : props.running ? "running" : "ok"}
-          doing={agentStateFor(tool.name)}
           className={spacing}
           title={`${tool.name} ${tool.summary}`}
           {...marks}
@@ -284,7 +282,6 @@ export function ToolRow(props: {
     <>
       <ChatFoldRow
         lead={props.running ? "running" : "fold"}
-        doing={agentStateFor(tool.name)}
         open={show.open && (edit !== null || tail !== null)}
         className={spacing}
         summary={line}
