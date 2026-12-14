@@ -85,3 +85,31 @@ test("a mod menu stays local until a choice or custom value is sent", async()=>{
   expect(request).toHaveBeenCalledTimes(2)
   expect(document.activeElement).toBe(trigger)
 })
+
+test("one key press in a mod menu sends at most one choice and never opens Other in passing", async () => {
+  const client = new BridgeClient("ws://test", "test")
+  const model = new AppModel(client)
+  const request = vi.spyOn(client, "request").mockResolvedValue({})
+  modFocus.set("demo")
+  model.mods.set([{ plugin: "demo", id: "main", title: "Demo", tree: { type: "menu", key: "model", label: "Model", items: [
+    { key: "slow", label: "Slow", checked: true }, { key: "fast", label: "Fast" }, { key: "auto", label: "Auto" },
+  ], other: { key: "custom", label: "Other" } } }])
+  root = createRoot(container)
+  await act(async () => root?.render(<ModsView model={model} />))
+  await act(async () => container.querySelector("button")!.click())
+  const press = (key: string, init: KeyboardEventInit = {}) =>
+    act(async () => {
+      document.activeElement?.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true, ...init }))
+    })
+  await press("a", { ctrlKey: true })
+  await press("a", { metaKey: true })
+  await press("End", { shiftKey: true })
+  await press("ArrowDown", { shiftKey: true })
+  await press(" ", { shiftKey: true })
+  expect(request).not.toHaveBeenCalled()
+  expect(document.querySelector("input:not([type=hidden])")).toBeNull()
+  await press("ArrowDown")
+  await press("Enter")
+  expect(request).toHaveBeenCalledTimes(1)
+  expect(request).toHaveBeenCalledWith("mod.press", { plugin: "demo", pane: "main", key: "fast" })
+})

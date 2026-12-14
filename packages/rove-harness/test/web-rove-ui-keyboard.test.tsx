@@ -63,7 +63,7 @@ test("OptionList: Enter or a press on the option already picked picks it again, 
   expect(picks).toEqual(["claude", "claude"])
 })
 
-test("OptionList: a multiple list hands each toggled option to onPick and leaves the value to the parent", async () => {
+test("OptionList: a multiple list hands one toggled option per key press to onPick and leaves the value to the parent", async () => {
   const picks: string[] = []
   await mount(
     <OptionList heading="Repos" options={AGENTS} value="" values={["claude"]} onPick={(id) => picks.push(id)} digits />,
@@ -76,8 +76,17 @@ test("OptionList: a multiple list hands each toggled option to onPick and leaves
   expect(picks).toEqual(["codex", "claude"])
   expect(document.querySelectorAll('[role="option"][aria-selected="true"]')).toHaveLength(1)
   picks.length = 0
+  // Each pick is an action (Mods), and the pinned row opens an editor: no press may pick several or reach it in passing.
   await key("a", { ctrlKey: true })
-  expect(picks).toEqual(["codex", "kimi", "add"])
+  await key("a", { metaKey: true })
+  await key("ArrowDown", { shiftKey: true })
+  await key("End", { shiftKey: true })
+  await key(" ", { shiftKey: true })
+  await key("Enter", { shiftKey: true })
+  expect(picks).toEqual([])
+  await key("End")
+  await key("Enter")
+  expect(picks).toEqual(["add"])
 })
 
 test("OptionList: Escape and ArrowLeft go back without reaching what holds the list", async () => {

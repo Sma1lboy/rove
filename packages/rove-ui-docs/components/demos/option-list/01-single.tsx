@@ -11,7 +11,7 @@ export default function OptionListSingle() {
   const [engine, setEngine] = useState("claude")
   return (
     <div className="w-64">
-      <OptionList heading="Engine" options={ENGINES} value={engine} onPick={setEngine} />
+      <OptionList autoFocus={false} heading="Engine" options={ENGINES} value={engine} onPick={setEngine} />
     </div>
   )
 }

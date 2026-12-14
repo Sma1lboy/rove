@@ -4,6 +4,7 @@ export default function OptionListDemo() {
   return (
     <div className="w-64">
       <OptionList
+        autoFocus={false}
         heading="Engine"
         value="claude"
         options={[

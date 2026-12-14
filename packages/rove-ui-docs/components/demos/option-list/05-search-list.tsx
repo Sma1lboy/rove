@@ -17,6 +17,7 @@ export default function OptionListSearchList() {
   return (
     <div className="w-72">
       <SearchList
+        autoFocus={false}
         placeholder="Find a repo"
         empty="No repo matches"
         rows={rows}

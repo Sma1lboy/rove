@@ -24,6 +24,7 @@ import {
   rowClass,
 } from "./popover-recipes"
 
+const RANGE_KEYS = new Set(["ArrowUp", "ArrowDown", "Home", "End", " ", "Enter"])
 const digitRow = (key: string, count: number): number | null =>
   /^[1-9]$/.test(key) && Number(key) <= count ? Number(key) - 1 : null
 
@@ -144,6 +145,8 @@ export function SearchList(props: {
   pinned?: PickRow | null
   hint?: string
   onPick: (key: string, add: boolean) => void
+  /** Off where the list sits on a page instead of in a popover the person just opened. */
+  autoFocus?: boolean
 }) {
   const listed = [...(props.extra ? [props.extra] : []), ...props.rows, ...(props.more ?? [])]
   const row = (item: PickRow) => (
@@ -173,7 +176,7 @@ export function SearchList(props: {
     <Command className={MENU} query={props.query} onQueryChange={(q) => props.onQuery(q)} filter={false}>
       <CommandInput
         className={MENU_INPUT}
-        autoFocus
+        autoFocus={props.autoFocus ?? true}
         spellCheck={false}
         placeholder={props.placeholder}
         aria-label={props.placeholder}
@@ -240,6 +243,8 @@ export function OptionList(props: {
   onBack?: () => void
   footer?: ReactNode
   narrow?: boolean
+  /** Off where the list sits on a page instead of in a popover the person just opened. */
+  autoFocus?: boolean
 }) {
   const multi = props.values !== undefined
   const measured = usePhoneWide()
@@ -250,10 +255,11 @@ export function OptionList(props: {
   const checked = (o: Option) => (props.values ? props.values.includes(o.id) : o.id === props.value)
   // Opens with the keyboard in it, like the menu it lives in. On a phone nothing is lit until a finger or key says so.
   const lit = narrow && !props.options.some(checked)
+  const focus = props.autoFocus ?? true
   useEffect(() => {
-    list.focus()
+    if (focus) list.focus()
     if (lit) list.highlight(null)
-  }, [list, lit])
+  }, [list, lit, focus])
   const pinned = props.options.filter((o) => o.pinned)
   const item = (option: Option, i: number) => (
     <ListboxItem
@@ -272,6 +278,15 @@ export function OptionList(props: {
     <div
       ref={root}
       className={props.onBack ? `${MENU} motion-safe:animate-fade-in` : MENU}
+      onKeyDownCapture={(e) => {
+        // Each pick runs an action, so one key press picks at most one row: no select-all, no Shift ranges.
+        if (!multi) return
+        const all = (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "a"
+        if (all || (e.shiftKey && RANGE_KEYS.has(e.key))) {
+          e.preventDefault()
+          e.stopPropagation()
+        }
+      }}
       onKeyDown={(e) => {
         if (e.ctrlKey || e.metaKey || e.altKey || e.nativeEvent.isComposing || e.keyCode === 229) return
         if (props.onBack && (e.key === "Escape" || e.key === "ArrowLeft")) {
@@ -312,7 +327,8 @@ export function OptionList(props: {
           if (!multi) return next != null && props.onPick(next as string)
           const was = new Set(props.values)
           const now = new Set((next ?? []) as readonly string[])
-          for (const o of props.options) if (was.has(o.id) !== now.has(o.id)) props.onPick(o.id)
+          const flipped = props.options.filter((o) => was.has(o.id) !== now.has(o.id))
+          if (flipped.length === 1) props.onPick(flipped[0].id)
         }}
         className="flex min-h-0 flex-col gap-1 outline-none"
       >

@@ -97,7 +97,7 @@ Enter opens the focused menu. ↑ and ↓ move through choices. Enter selects a 
 
 ## Web tab lists and pickers (PROPOSED)
 
-In rove-web, a row of tabs (Connectors, Sessions, Bots, Mods…) is one `tab` stop: `←` and `→` move to the previous or next tab and show it, wrapping at the ends, and `home` and `end` jump to the first and last. In a picker (engine, model, folder, branch), typing a letter jumps to the next choice that starts with it, `↑` and `↓` wrap from the last choice to the first, `home`, `end`, `pgup` and `pgdn` move further, and `space` picks like `enter`. Where you can pick several, `shift` with an arrow picks a range and `ctrl+a` (`cmd+a` on macOS) picks or clears them all. In a picker with a search field, the arrows move through the rows while typing stays in the field. The digit keys, `enter`, `esc` and `←` back out of a sub-list keep working as before.
+In rove-web, a row of tabs (Connectors, Sessions, Bots, Mods…) is one `tab` stop: `←` and `→` move to the previous or next tab and show it, wrapping at the ends, and `home` and `end` jump to the first and last. In a picker (engine, model, folder, branch), typing a letter jumps to the next choice that starts with it, `↑` and `↓` wrap from the last choice to the first, `home`, `end`, `pgup` and `pgdn` move further, and `space` picks like `enter`. Where you can pick several, each key press picks or clears one choice: `shift` with an arrow and `ctrl+a` (`cmd+a` on macOS) do nothing, so one press never runs more than one action. In a picker with a search field, the arrows move through the rows while typing stays in the field. The digit keys, `enter`, `esc` and `←` back out of a sub-list keep working as before.
 
 ## In this section
 

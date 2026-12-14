@@ -106,6 +106,7 @@ export function AgentMenuTile() {
           onPick={(id) => id !== "add" && setOwn(id)}
           digits
           narrow={false}
+          autoFocus={false}
         />
       </div>
     </div>
@@ -245,6 +246,7 @@ export function SearchTile() {
         query={held ? own : demo}
         onQuery={setOwn}
         onPick={setPicked}
+        autoFocus={false}
       />
     </div>
   )
