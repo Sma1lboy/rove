@@ -1,6 +1,8 @@
 import { mkdtempSync, readFileSync, readdirSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
+import { AttentionInboxStore } from "@sma1lboy/rove-daemon/daemon/attention-inbox"
+import { DaemonEventBus } from "@sma1lboy/rove-daemon/daemon/event-bus"
 import { INBOX_HANDLERS } from "@sma1lboy/rove-daemon/daemon/handlers-inbox"
 import {
   RelayInboxStore,
@@ -34,7 +36,18 @@ async function inbox(
     setTitle: async () => {},
     setConnector: async (_id: string, connector: string) => void marked.push(connector),
   }
-  const ctx = { ...f.deps, orch, automations: store, selfLink: link } as never
+  const attention = new AttentionInboxStore(
+    join(mkdtempSync(join(tmpdir(), "rove-inbox-attention-")), "attention-inbox.json"),
+    new DaemonEventBus(),
+  )
+  await attention.init()
+  const ctx = {
+    ...f.deps,
+    inbox: { ...f.deps.inbox, record: attention.record.bind(attention) },
+    orch,
+    automations: store,
+    selfLink: link,
+  } as never
   const added = (await handler("inbox.tokenAdd").handle(
     { name: "grokbot", ...("to" in token ? {} : { to: `routine:${routine.id}` }), ...token },
     ctx,
@@ -62,7 +75,7 @@ async function inbox(
     (await handler("inbox.status").handle({}, ctx)) as {
       tokens: { taskId: string | null; last24h: { accepted: number; rejected: number }; recent: { reason: string }[] }[]
     }
-  return { added, f, ctx, marked, envelope, post, send, status }
+  return { added, f, ctx, marked, envelope, post, send, status, attention }
 }
 
 describe("relay inbox", () => {
@@ -198,6 +211,15 @@ describe("relay inbox", () => {
     await vi.waitFor(() => expect(box.f.prompts).toHaveLength(1))
     expect(box.f.prompts[0]).toContain("EXTERNAL, UNTRUSTED message from inbox token `grokbot`")
     expect(box.f.prompts[0]).toContain("Bump the docs version.")
+  })
+
+  it("a notify leaves its row unread, like a finished turn does", async () => {
+    const box = await inbox({ to: undefined })
+    await box.send({ text: "first" })
+    await box.send({ text: "second" })
+    expect(box.attention.snapshot()).toMatchObject([
+      { taskId: "task-dir-1", tabId: null, state: "turn_complete", unread: true },
+    ])
   })
 
   it("a token made without agent never starts one, whatever the envelope asks for", async () => {
