@@ -6,7 +6,8 @@ import { DEFAULT_TASK_VENDOR } from "@sma1lboy/rove-core/types/task.ts"
 import { samePath } from "@sma1lboy/rove-daemon/path-identity"
 import { gitRepoOf } from "@sma1lboy/rove-daemon/task-tree"
 import type { AdoptableWorktree } from "../types/worktree.ts"
-import { deriveConventionBranch, inferBranchStyle, uniqueBranchName } from "./branch-style.ts"
+import { deriveRepoBranch } from "./branch-prefix.ts"
+import { uniqueBranchName } from "./branch-style.ts"
 import { ForkUnsupportedError, InvalidWorktreeNameError } from "./errors.ts"
 import type { TaskIndexStore } from "./index/store.ts"
 import {
@@ -177,7 +178,7 @@ export class WorktreeCoordinator {
 
   private async deriveAutoBranch(task: Task): Promise<string> {
     const names = await this.worktrees.listBranchNames(gitRepoOf(task))
-    const base = deriveConventionBranch(task.title, inferBranchStyle(names), task.id)
+    const base = deriveRepoBranch(gitRepoOf(task), task.title, names, task.id)
     const taken = new Set([...names, ...this.reservedBranches])
     const branch = uniqueBranchName(base, taken, task.id)
     this.reservedBranches.add(branch)
