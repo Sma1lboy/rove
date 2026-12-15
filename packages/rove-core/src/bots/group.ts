@@ -51,7 +51,7 @@ export interface GroupTook {
   readonly left?: number
 }
 
-export const GROUP_TEXT_MARK = "\u0000rove-group-text:"
+export const GROUP_TEXT_MARK = "\u0000rove-group-added:"
 export const GROUP_PASS = "PASS"
 
 export interface GroupFile {

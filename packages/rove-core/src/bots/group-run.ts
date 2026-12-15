@@ -20,7 +20,6 @@ import {
   GROUP_JUDGE_MS,
   GROUP_LIMIT,
   GROUP_PASS,
-  GROUP_TEXT_MARK,
   GROUP_TURN_MS,
   type GroupMember,
   type GroupOffer,
@@ -36,8 +35,10 @@ import {
 import { botEngine } from "./session.ts"
 import { type BotRecord, botsDir } from "./store.ts"
 
-import { JUDGE_PART, REPLY_LIMIT, attached, historyText, judgePrompt, prompt, readVerdict } from "./group-prompt.ts"
+import { JUDGE_PART, attached, historyText, judgePrompt, prompt, readVerdict } from "./group-prompt.ts"
 export { judgePrompt, readVerdict, type Verdict } from "./group-prompt.ts"
+import { cutReply, textWatch } from "./group-stream.ts"
+export { textWatch } from "./group-stream.ts"
 export interface RunOptions {
   readonly judge?: boolean
   readonly signal?: AbortSignal
@@ -57,7 +58,7 @@ export function runMember(group: BotGroup, bot: BotRecord, input: string, opts: 
       { cwd, env, timeout: opts.judge ? GROUP_JUDGE_MS : GROUP_REPLY_MS, signal: opts.signal },
       (error, output) => {
         if (error || !output.trim()) reject(error ?? new Error("Empty reply"))
-        else resolve(output.length > REPLY_LIMIT ? `${output.slice(0, REPLY_LIMIT)}…` : output.trim())
+        else resolve(cutReply(output))
       },
     )
     const watch = opts.onText && textWatch(opts.onText)
@@ -65,18 +66,6 @@ export function runMember(group: BotGroup, bot: BotRecord, input: string, opts: 
     child.stdin?.on("error", reject)
     child.stdin?.end(input)
   })
-}
-
-export function textWatch(onText: (soFar: string) => void): (chunk: string) => void {
-  let rest = ""
-  return (chunk) => {
-    const lines = (rest + chunk).split("\n")
-    rest = lines.pop() ?? ""
-    const frame = lines.findLast((line) => line.includes(GROUP_TEXT_MARK))
-    if (frame === undefined) return
-    const text = Buffer.from(frame.slice(frame.indexOf(GROUP_TEXT_MARK) + GROUP_TEXT_MARK.length), "base64").toString()
-    if (text.trim()) onText(text)
-  }
 }
 
 const PASSED = new RegExp(`^\\W*${GROUP_PASS}\\W*$`, "i")

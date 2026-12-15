@@ -1,6 +1,6 @@
 import { writeFileSync } from "node:fs"
 import { setRoveEnv } from "@sma1lboy/rove-daemon/compat-env"
-import { GROUP_TEXT_MARK } from "../../bots/group.ts"
+import { textFrames } from "../../bots/group-stream.ts"
 import { engineEntry } from "../registry.ts"
 import type { HeadlessHost } from "./live.ts"
 
@@ -21,6 +21,7 @@ export async function runGroupReply([engine = "", model, mode]: string[]): Promi
   let reply = ""
   let shown = ""
   let sent = 0
+  const frames = textFrames((frame) => writeFileSync(2, frame))
   const result = Promise.withResolvers<string>()
   const host: HeadlessHost = {
     cwd: process.cwd(),
@@ -31,10 +32,11 @@ export async function runGroupReply([engine = "", model, mode]: string[]): Promi
       shown += delta
       if (!shown.trim() || Date.now() - sent < FRAME_MS) return
       sent = Date.now()
-      writeFileSync(2, `${GROUP_TEXT_MARK}${Buffer.from(shown).toString("base64")}\n`)
+      frames.show(shown)
     },
     settle: (text) => {
       shown = ""
+      frames.restart()
       if (text.trim()) reply = text.trim()
     },
     tool: ignore,
