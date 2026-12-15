@@ -12,6 +12,7 @@ import { useStore } from "./store.ts"
 import { startNewTask } from "./ui.ts"
 import { closeDialog, dialog } from "./ui.ts"
 import { Button } from "./ui/button.tsx"
+import { codeText } from "./ui/code-text.tsx"
 import { DialogShell } from "./ui/dialogs.tsx"
 import {
   MC,
@@ -237,7 +238,7 @@ export function MachinesDialog({ model }: { model: AppModel }) {
           <Pending rows={2} row="h-10" />
         ) : (
           <Stale stale={known.kept} className="flex flex-col">
-            {machines.length === 0 && <p className={MC_NOTE}>{t("machines.none")}</p>}
+            {machines.length === 0 && <p className={MC_NOTE}>{codeText(t("machines.none"))}</p>}
             {machines.map((row) => (
               <Machine
                 key={row.alias}

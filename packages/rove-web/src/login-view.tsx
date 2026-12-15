@@ -2,9 +2,11 @@ import { useState } from "react"
 import { t, useLocale } from "./i18n/index.ts"
 import { type LoginOutcome, submitPassword } from "./login.ts"
 import { Button } from "./ui/button.tsx"
+import { codeText } from "./ui/code-text.tsx"
+import { DIALOG_TITLE } from "./ui/overlay.ts"
 import { RoveWordmark } from "./ui/rove-mark.tsx"
 import { CONNECT, CONNECT_CARD } from "./ui/shell.ts"
-import { ACTIONS, INPUT, KICKER } from "./ui/text.ts"
+import { ACTIONS, INPUT } from "./ui/text.ts"
 
 function message(outcome: LoginOutcome | null): string | null {
   if (!outcome) return null
@@ -47,7 +49,7 @@ export function LoginScreen() {
         }}
       >
         <RoveWordmark size={32} />
-        <h1 className={`${KICKER} text-muted-foreground`}>{t("login.title")}</h1>
+        <h1 className={DIALOG_TITLE}>{t("login.title")}</h1>
         <p className="text-muted-foreground">{t("login.body")}</p>
         <input
           className={INPUT}
@@ -66,7 +68,7 @@ export function LoginScreen() {
         />
         {error && (
           <p className="text-error" role="alert">
-            {error}
+            {codeText(error)}
           </p>
         )}
         <div className={ACTIONS}>
