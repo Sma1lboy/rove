@@ -215,12 +215,6 @@ export function GroupComposer({
       reload()
     }
   }
-  const stop = () =>
-    turn &&
-    void model.client
-      .request("bots.groupStop", { id: group.id, seq: turn.seq })
-      .catch(() => toast(t("bots.stopError"), "error"))
-      .finally(reload)
   const resumable = !groupBusy(turn) && queue.some((q) => !q.state)
   const scope = fileScope(attachments)
   return (
@@ -286,26 +280,14 @@ export function GroupComposer({
             </Button>
           ) : null,
           end: (
-            <>
-              {groupBusy(turn) && message && (
-                <SendOrStop
-                  stops
-                  ready={false}
-                  busy={false}
-                  sendLabel=""
-                  stopLabel={t("bots.stopReplies")}
-                  onStop={stop}
-                />
-              )}
-              <SendOrStop
-                ready={ready_}
-                busy={sending}
-                stops={groupBusy(turn) && !message}
-                sendLabel={t(busy ? "bots.queueSend" : "chatbar.send")}
-                stopLabel={t("bots.stopReplies")}
-                onStop={stop}
-              />
-            </>
+            <SendOrStop
+              ready={ready_}
+              busy={sending}
+              stops={false}
+              sendLabel={t(busy ? "bots.queueSend" : "chatbar.send")}
+              stopLabel=""
+              onStop={() => {}}
+            />
           ),
         }}
         menu={picker.menu}

@@ -3,14 +3,15 @@ import { type GroupMember, type GroupQuote, type GroupThread, groupBusy } from "
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
 import { BotAvatar } from "./bot-avatar.tsx"
-import { ActivityStrip } from "./bot-group-activity.tsx"
+import { ActivityStrip, stopMember } from "./bot-group-activity.tsx"
 import { GroupComposer, groupDraftKey } from "./bot-group-composer.tsx"
 import { GroupDialog } from "./bot-group-dialog.tsx"
 import { GroupBack, GroupHead } from "./bot-group-head.tsx"
-import { type GroupMsg, typing, useGroupTurns } from "./bot-group-messages.ts"
+import { type GroupMsg, turnIn, typing, useGroupTurns } from "./bot-group-messages.ts"
 import { GroupSide, type SideTab } from "./bot-group-side.tsx"
 import { GroupStream, type StreamActions, quotedIndex } from "./bot-group-stream.tsx"
 import { groupsChanged } from "./bot-groups.ts"
+import { loadOwnerFace, openOwnerLook } from "./bot-owner.tsx"
 import { everyVisible } from "./every-visible.ts"
 import { t, useLocale } from "./i18n/index.ts"
 import { useNarrow } from "./layout.ts"
@@ -138,6 +139,7 @@ export function GroupChat({ model, id, back }: { model: AppModel; id: string; ba
   }, [waiting, writing, read.reload, board.reload, threads.reload])
   const threadCounts = new Map((threads.value?.threads ?? []).map((th) => [th.root, th.count]))
 
+  useEffect(() => loadOwnerFace(model), [model])
   const [sideOpen, setSideOpen] = useState(sideDefault)
   const [tab, setTab] = useState<SideTab>("members")
   const [openThread, setThread] = useState<string | null>(null)
@@ -259,6 +261,8 @@ export function GroupChat({ model, id, back }: { model: AppModel; id: string; ba
         .catch(() => toast(t("bots.boardError"), "error"))
         .finally(board.reload),
     reveal: (ref) => void reveal(ref),
+    stop: (m) => m.who && stopMember(model, id, m.seq, m.who, read.reload),
+    me: () => openOwnerLook(model),
     boardItems: (ids) => {
       setMarked(ids)
       side("board")
@@ -376,7 +380,7 @@ export function GroupChat({ model, id, back }: { model: AppModel; id: string; ba
         {thread && (
           <div className="mx-auto flex w-full max-w-3xl flex-col px-2 pb-1">
             {away && <JumpToLatest label={t("chatbar.latest")} onClick={toLatest} />}
-            <ActivityStrip model={model} id={id} turn={turn} task={task} reload={read.reload} />
+            <ActivityStrip model={model} id={id} turn={turnIn(turn)} task={task} reload={read.reload} />
             <GroupComposer
               model={model}
               thread={thread}

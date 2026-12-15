@@ -398,6 +398,54 @@ Multica's floating chat window (it is one person with one agent). Scout's
 "Open work" strip on top of the stream: the header count does the same job
 without pushing messages down.
 
+## Round 11: one stop per bot, typing stays in its thread, the owner's face
+
+The owner pointed at four things in the running chat.
+
+**The composer has no stop button.** Each bot is its own caller, so one
+button that ends all of them did not belong next to Send. The reply being
+written carries its own stop at its bottom right (`Row` in
+`bot-group-turn.tsx`), which calls `bots.groupStop` with that member. "Stop
+all" stays in the typing strip's menu, and a stop word still cuts in. Measured
+with two Claude bots asked for 800 characters each: both were writing at
+2.8 s, Rivet was stopped at 3.2 s with 138 characters shown, Rove went on
+from 86 to 1007 characters and ended normally at 16.4 s. The draft typed
+meanwhile was still in the composer, and the composer showed no stop button in
+any of the 33 states the page went through.
+
+**Typing belongs to the place the reply lands.** `turnIn(turn, thread)` picks
+the running turn only for the stream it belongs to. The main chat's strip gets
+`turnIn(turn)`, a thread pane gets `turnIn(turn, root)` and also draws that
+turn itself, so the words appear there as they are written instead of when
+the reply ends. In 28 samples of a thread reply the main chat showed no strip
+and no reply being written; the thread showed both in 13. The two composers
+share one wrapper now: their top and bottom edges were 4 px apart (891 and
+895 in a 900 px window) and are equal.
+
+**The owner has a face.** A plain person icon stood where every bot has a
+character. The owner's face is built from the same parts as a bot's
+(`bot-owner.tsx`), brown short hair and a crown by default so it is not
+mistaken for either built-in bot. `bots.ownerLook` and `bots.ownerLookSet`
+keep it in `bot-groups/owner.json`, so a second browser shows the same face;
+a null look brings the default back. Uploading a picture was left out: bots'
+own pictures come from files in their home, and the owner has no such folder.
+
+**A mention badge's name is centred in its pill.** The pill and its icon are
+centred on the line, which suits a name that starts with a capital ("Alfred":
+ink centre 0.12 px from the pill's) and typed Chinese (0.5 px). An
+all-lowercase name sat low ("everyone": 3.12 px, with 8 px of pill above the
+letters and 2 px under the tail of the y). Moving the pill down was tried
+first and dropped: it trades that against every other name and the text
+beside it. Instead the name alone is lifted inside the pill by its shape
+(`badgeLift` in `link-badges.tsx`): 0.09 em when it has no capital, digit or
+ascender, 0.035 em more when a letter hangs below the line. "everyone" moves
+up 2 px, to 1.12 px from the centre with its letter bodies in the middle;
+3 px centred the whole word and left the letters visibly high. The textarea
+keeps the name's width, so the caret and line wrapping are unchanged; the
+cost is that such a name's baseline is up to 2 px above the text next to it.
+Link badges go through the same rule; a URL has tall characters, so it moves
+by the tail's half pixel at most.
+
 [c-route]: https://github.com/CodeFox-Repo/Convera/blob/8d3307fe951da141e9787c9e2ded63fade0c0999/packages/app/src/renderer/libs/agent-routing.ts#L85-L155
 [c-proj-ctx]: https://github.com/CodeFox-Repo/Convera/blob/8d3307fe951da141e9787c9e2ded63fade0c0999/packages/app/src/renderer/libs/agent-projection.ts#L44-L113
 [c-proj]: https://github.com/CodeFox-Repo/Convera/blob/8d3307fe951da141e9787c9e2ded63fade0c0999/packages/app/src/renderer/libs/agent-projection.ts#L217-L260

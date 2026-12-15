@@ -93,7 +93,14 @@ function demoBoard(op: string, args: Record<string, unknown>, id: string) {
   return op === "bots.boardRead" ? { next: items.length + 1, items } : { ok: true }
 }
 
+let ownerLook: unknown = null
+
 export function demoGroups(op: string, args: Record<string, unknown>) {
+  if (op === "bots.ownerLook") return ownerLook ? { look: ownerLook } : {}
+  if (op === "bots.ownerLookSet") {
+    ownerLook = args.look
+    return {}
+  }
   if (op === "bots.groups") return { groups: [...groups.values()] }
   const id = String(args.id ?? crypto.randomUUID())
   const group = groups.get(id)

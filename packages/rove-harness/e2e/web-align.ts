@@ -239,6 +239,7 @@ async function run({ size, scheme, scene }: (typeof jobs)[number]): Promise<void
       if (scene.name === "bot-group-details") {
         const members = page.locator("[data-group-members]")
         await members.locator("[data-member-mention]").first().waitFor({ timeout: STEP_MS })
+        await members.locator("[data-owner-face]").waitFor({ timeout: STEP_MS })
       }
       if (scene.name === "bot-group-say") {
         const box = page.getByPlaceholder("Message the group or @mention a bot")

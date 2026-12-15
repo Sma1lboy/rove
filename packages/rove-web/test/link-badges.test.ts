@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test"
-import { claimLabel, expandLinks, token } from "../src/link-badges.tsx"
+import { badgeLift, claimLabel, expandLinks, token } from "../src/link-badges.tsx"
 
 test("a send swaps each badge, CJK and emoji titles included, back for its URL", () => {
   const links = {
@@ -20,4 +20,13 @@ test("two URLs that cut to the same label each send their own URL, even from dif
   expect(expandLinks(token(first), all)).toBe("https://a.dev/very/long/path/to/page")
   expect(expandLinks(token(second), all)).toBe("https://b.dev/very/long/path/to/page")
   expect(claimLabel(all, label, "https://a.dev/very/long/path/to/page")).toBe(first)
+})
+
+test("a badge name with no tall letter is lifted to sit centred in its pill, more when it has a tail; other names stay on the line", () => {
+  expect(badgeLift("Alfred")).toBe(0)
+  expect(badgeLift("嘻嘻")).toBe(0)
+  expect(badgeLift("a1.dev/x")).toBe(0)
+  expect(badgeLift("rove")).toBeGreaterThan(0)
+  expect(badgeLift("everyone")).toBeGreaterThan(badgeLift("rove"))
+  expect(badgeLift("Poppy")).toBeLessThan(badgeLift("rove"))
 })

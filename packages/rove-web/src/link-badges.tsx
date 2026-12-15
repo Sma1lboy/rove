@@ -32,6 +32,13 @@ interface Link {
   readonly loading?: boolean
 }
 
+const LOW = /^[acegmnopqrsuvwxyz ]+$/
+const HANGS = /[gjpqy]/
+
+export function badgeLift(label: string): number {
+  return (LOW.test(label) ? 0.09 : 0) + (HANGS.test(label) ? 0.035 : 0)
+}
+
 export const token = (label: string) => `${HEAD}${glue(label)}${JOIN}${TAIL}`
 const labelOf = (m: RegExpExecArray) => (m[1] ?? "").replaceAll(JOIN, "")
 const clean = (text: string) => Array.from(text.replace(/[\u2063\u2060\n]/g, ""))
@@ -188,7 +195,9 @@ export function useLinkBadges(o: {
           {t[6]}
           {link?.mention ? <IconAt aria-hidden="true" className={L.GLYPH} /> : link && <Favicon src={link.icon} />}
         </span>
-        {t.slice(7, -3)}
+        <span className="relative" style={{ top: `${-badgeLift(labelOf(m))}em` }}>
+          {t.slice(7, -3)}
+        </span>
       </span>,
       t.slice(-3),
     )

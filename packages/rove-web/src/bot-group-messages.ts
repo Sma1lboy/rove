@@ -30,6 +30,9 @@ export function typing(turn: GroupTurn | null): GroupMember[] {
   )
 }
 
+export const turnIn = (turn: GroupTurn | null, thread?: string): GroupTurn | null =>
+  turn && turn.thread === thread ? turn : null
+
 const writing = (r: GroupReply) => r.state === "pending" && !!r.typing && !!r.partial
 
 const SHOWN = new Set<GroupReply["state"]>(["done", "failed", "unavailable", "interrupted", "stopped"])

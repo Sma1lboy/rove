@@ -1,9 +1,17 @@
 import { type GroupFile, type GroupMember, type GroupTurn, memberLabel } from "@sma1lboy/rove-core/bots/group.ts"
-import { IconArrowBackUp, IconCopy, IconMessages, IconPaperclip, IconPin, IconUser } from "@tabler/icons-react"
+import {
+  IconArrowBackUp,
+  IconCopy,
+  IconMessages,
+  IconPaperclip,
+  IconPin,
+  IconPlayerStopFilled,
+} from "@tabler/icons-react"
 import type { ReactNode } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
 import { BotAvatar } from "./bot-avatar.tsx"
 import { type GroupMsg, clock } from "./bot-group-messages.ts"
+import { OwnerAvatar } from "./bot-owner.tsx"
 import { t } from "./i18n/index.ts"
 import { MarkdownView } from "./markdown-view.tsx"
 import { toast } from "./ui.ts"
@@ -19,6 +27,8 @@ export interface StreamActions {
   readonly thread?: (m: GroupMsg) => void
   readonly board: (m: GroupMsg) => void
   readonly reveal: (ref: string) => void
+  readonly stop?: (m: GroupMsg) => void
+  readonly me?: () => void
 }
 
 export interface StreamCounts {
@@ -46,12 +56,21 @@ function Files({ files }: { files: readonly GroupFile[] }) {
   )
 }
 
-function Face({ m, task }: { m: GroupMsg; task: (id: string) => TaskRow | undefined }) {
+function Face({ m, task, me }: { m: GroupMsg; task: (id: string) => TaskRow | undefined; me?: () => void }) {
   if (!m.who)
-    return (
-      <span className="flex size-8 flex-none items-center justify-center rounded-full bg-secondary text-muted-foreground">
-        <IconUser className="size-4.5" aria-hidden="true" />
-      </span>
+    return me ? (
+      <Button
+        variant="row"
+        className="block size-8 cursor-pointer rounded-full focus-visible:outline-1 focus-visible:outline-ring"
+        aria-label={t("bots.ownerFace")}
+        title={t("bots.ownerFace")}
+        data-msg-me=""
+        onClick={me}
+      >
+        <OwnerAvatar className={FACE} />
+      </Button>
+    ) : (
+      <OwnerAvatar className={FACE} />
     )
   return <BotAvatar task={task(m.who.taskId) ?? { repo: m.who.id }} className={FACE} />
 }
@@ -143,13 +162,24 @@ export function Row(props: {
       />
     </div>
   )
+  const who = m.who
+  const stop = m.live && who && act.stop && (
+    <div data-msg-stop="" className="absolute right-1 bottom-0.5 z-1 flex h-(--act) motion-safe:animate-fade-in">
+      <Tool
+        part="stop"
+        label={t("bots.stopOne", { name: who.name })}
+        icon={<IconPlayerStopFilled className="size-3.5" />}
+        onClick={() => act.stop?.(m)}
+      />
+    </div>
+  )
   return (
     <div
       data-msg={m.ref}
       tabIndex={-1}
       className={`group/msg relative flex gap-2.5 rounded-md px-2 [--act:1.25rem] touch:[--act:2.25rem] ${head ? "mt-2.5 pt-1" : ""} pb-0.5 outline-none focus-visible:bg-accent/50 transition-colors duration-120 motion-safe:animate-fade-in data-flash:bg-primary-soft`}
     >
-      <div className="w-8 flex-none">{head && <Face m={m} task={props.task} />}</div>
+      <div className="w-8 flex-none">{head && <Face m={m} task={props.task} me={act.me} />}</div>
       <div className="min-w-0 flex-1">
         {head && (
           <div className="flex min-w-0 items-baseline gap-2 leading-5">
@@ -201,6 +231,7 @@ export function Row(props: {
         )}
       </div>
       {tools}
+      {stop}
     </div>
   )
 }
