@@ -33,6 +33,7 @@ import {
   headlessControlPath,
   headlessLivePath,
   outputTail,
+  replyKey,
 } from "./live.ts"
 import { typedInput } from "./typed-input.ts"
 
@@ -185,16 +186,17 @@ export async function runHeadlessSubcommand(argv: readonly string[]): Promise<vo
     void reporter.raiseGate(deferredGate(card)).then((kept) => {
       if (!kept) note(`could not keep "${card.title}" open for later`)
     })
-  const defer = (): void => {
+  const defer = (own = false): void => {
     const card = state.ask
     if (!card) return
-    answer?.(ASK_REPLIED)
-    keep(card)
+    const key = replyKey(card, own)
+    answer?.(key)
+    if (key === ASK_REPLIED) keep(card)
   }
-  const reply = (text: string) => {
+  const reply = (text: string, own = false) => {
     fresh()
     say(`> ${text}\n`)
-    defer()
+    defer(own)
     submit(text.trim())
   }
   const busy = () => state.working || checkin
@@ -337,9 +339,9 @@ export async function runHeadlessSubcommand(argv: readonly string[]): Promise<vo
     }
     if (got.op === "follow-up") pending.add(got.id, got.text)
     else if (got.op === "send-now") pending.now(got.id)
-    else if (got.op === "answer" && state.ask?.id === got.id && got.key === ASK_REPLIED) defer()
+    else if (got.op === "answer" && state.ask?.id === got.id && got.key === ASK_REPLIED) defer(got.own === true)
     else if (got.op === "answer" && state.ask?.id === got.id) answer?.(got.key)
-    else if (got.op === "reply" && typeof got.text === "string" && got.text.trim()) reply(got.text)
+    else if (got.op === "reply" && typeof got.text === "string" && got.text.trim()) reply(got.text, got.own === true)
     else if (got.op === "mode" && HEADLESS_MODES.includes(got.mode)) setMode(got.mode)
     else if (got.op === "model" && typeof got.model === "string" && got.model)
       session.setModel(got.model).then(
@@ -415,7 +417,7 @@ export async function runHeadlessSubcommand(argv: readonly string[]): Promise<vo
       const picked = askPick(state.ask, words)
       if (picked) return void answer?.(picked.key)
       if (!words) return
-      defer()
+      defer(true)
       submit(words)
     },
   })

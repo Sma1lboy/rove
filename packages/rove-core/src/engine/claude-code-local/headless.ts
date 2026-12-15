@@ -4,7 +4,9 @@ import { listBots } from "../../bots/store.ts"
 import {
   APPROVAL_DEFERRED,
   ASK_DEFERRED,
+  ASK_IN_WORDS,
   ASK_REPLIED,
+  ASK_SAID,
   HEADLESS_MODES,
   type HeadlessHost,
   type HeadlessMode,
@@ -205,9 +207,10 @@ export const runClaudeHeadless: HeadlessRunner = async (argv, host) => {
         if (picked) answers[q.question] = picked.label
         else if (keys[i] !== undefined) dismissed = true
       }
-      if (keys.includes(ASK_REPLIED)) {
+      const left = keys.includes(ASK_SAID) ? ASK_IN_WORDS : keys.includes(ASK_REPLIED) ? ASK_DEFERRED : null
+      if (left) {
         const given = Object.entries(answers).map(([question, label]) => `- ${question} → ${label}`)
-        const message = given.length ? `${ASK_DEFERRED}\nAlready answered:\n${given.join("\n")}` : ASK_DEFERRED
+        const message = given.length ? `${left}\nAlready answered:\n${given.join("\n")}` : left
         return { behavior: "deny", message }
       }
       if (dismissed) return { behavior: "deny", message: "The user dismissed the question." }

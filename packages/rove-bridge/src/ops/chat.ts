@@ -123,7 +123,7 @@ export const chatOps: OpTable = {
     kind: "write",
     destructive: false,
     wraps:
-      "sendHeadlessControl: answer the open question of a headless Claude session, close it because a message the owner already sent is on its way (`yield`), or switch its permission mode (the session's runner reads the line)",
+      "sendHeadlessControl: answer the open question of a headless Claude session, close it because a message the owner typed in this chat is on its way (`yield`: a question takes that message as its answer and is not kept; an approval stays open), or switch its permission mode (the session's runner reads the line)",
     async run(args) {
       const task = taskId(args)
       const tab = tabId(args)
@@ -133,7 +133,7 @@ export const chatOps: OpTable = {
         args.op === "model"
           ? ({ op: "model", model: text(args, "model", 200) } as const)
           : args.op === "yield"
-            ? ({ op: "answer", id: text(args, "id", 200), key: ASK_REPLIED } as const)
+            ? ({ op: "answer", id: text(args, "id", 200), key: ASK_REPLIED, own: true } as const)
             : oneOf(args, "op", ["answer", "mode"]) === "mode"
               ? ({ op: "mode", mode: oneOf(args, "mode", HEADLESS_MODES) } as const)
               : ({ op: "answer", id: text(args, "id", 200), key: text(args, "key", 40) } as const)

@@ -265,7 +265,7 @@ export function terminalOps(deps: TerminalOpDeps = realDeps): OpTable {
       kind: "write",
       destructive: false,
       wraps:
-        "An attached terminal composer with bracketed paste ready writes directly to its stream. Otherwise refreshBotFiles (a bot's AGENTS.md and skills, rewritten when this Rove's differ) + rove api send --plain [--queue] (a message typed in the page's composer, pasted and submitted by the engine's own composer; with `queue`, held for a busy tab until its turn ends). A bot followUp uses its once key to wait in the headless host for the next turn. A headless tab showing a question or approval card, whose host keeps cards (defersCards), takes the message through sendHeadlessControl instead: every unanswered question stays open as an Inbox decision and the agent reads the message now, queued or not; an older host gets the held send",
+        "An attached terminal composer with bracketed paste ready writes directly to its stream. Otherwise refreshBotFiles (a bot's AGENTS.md and skills, rewritten when this Rove's differ) + rove api send --plain [--queue] (a message typed in the page's composer, pasted and submitted by the engine's own composer; with `queue`, held for a busy tab until its turn ends). A bot followUp uses its once key to wait in the headless host for the next turn. A headless tab showing a question or approval card, whose host keeps cards (defersCards), takes the message through sendHeadlessControl instead: a question takes the message as its answer and closes, an approval stays open as an Inbox decision, and the agent reads the message now, queued or not; an older host gets the held send",
       async run(a, { api, streams }) {
         const id = taskId(a)
         const bot = listBots().find((row) => row.taskId === id)
@@ -281,7 +281,7 @@ export function terminalOps(deps: TerminalOpDeps = realDeps): OpTable {
             return { delivered: true, followUp: token }
           }
           if (defersOpenCard(live)) {
-            sendHeadlessControl(headlessControlPath(id, tab), { op: "reply", text: prompt })
+            sendHeadlessControl(headlessControlPath(id, tab), { op: "reply", text: prompt, own: true })
             return { delivered: true }
           }
           const stream = `${id}::${tab}`

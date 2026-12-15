@@ -4,7 +4,9 @@ import { createInterface } from "node:readline"
 import { t } from "../../i18n/index.ts"
 import {
   ASK_DEFERRED,
+  ASK_IN_WORDS,
   ASK_REPLIED,
+  ASK_SAID,
   type HeadlessHost,
   type HeadlessMode,
   type HeadlessRunner,
@@ -208,14 +210,15 @@ export async function askQuestions(
         { key: "deny", label: t("gates.decision.skip") },
       ],
     })),
-    (key) => key === ASK_REPLIED,
+    (key) => key === ASK_REPLIED || key === ASK_SAID,
   )
   const answers: Record<string, { answers: string[] }> = {}
-  const deferred = keys.includes(ASK_REPLIED)
+  const said = keys.includes(ASK_SAID)
+  const deferred = said || keys.includes(ASK_REPLIED)
   for (const [i, q] of questions.entries()) {
     const picked = q.options?.[Number(keys[i])]
-    const kept = keys[i] === ASK_REPLIED || (deferred && keys[i] === undefined)
-    answers[q.id] = { answers: picked ? [picked.label] : kept ? [ASK_DEFERRED] : [] }
+    const left = keys[i] === ASK_REPLIED || keys[i] === ASK_SAID || (deferred && keys[i] === undefined)
+    answers[q.id] = { answers: picked ? [picked.label] : left ? [said ? ASK_IN_WORDS : ASK_DEFERRED] : [] }
   }
   return { answers }
 }

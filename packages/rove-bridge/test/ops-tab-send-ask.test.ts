@@ -42,7 +42,7 @@ test("a message sent while the agent waits on a question closes the card and rea
       expect(calls).toEqual([])
     }
     const lines = readFileSync(headlessControlPath(TASK, "tab-1"), "utf8").trim().split("\n")
-    expect(lines.map((line) => JSON.parse(line))).toEqual(Array(2).fill({ op: "reply", text: "neither" }))
+    expect(lines.map((line) => JSON.parse(line))).toEqual(Array(2).fill({ op: "reply", text: "neither", own: true }))
 
     writeFileSync(live, JSON.stringify({ pid: process.pid, engine: "claude", working: true, ask }))
     const old = await send({ prompt: "older host" })

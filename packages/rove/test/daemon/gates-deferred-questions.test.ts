@@ -2,10 +2,13 @@ import { rm } from "node:fs/promises"
 import { askQuestions } from "@sma1lboy/rove-core/engine/codex-local/headless.ts"
 import {
   ASK_DEFERRED,
+  ASK_IN_WORDS,
   ASK_REPLIED,
+  ASK_SAID,
   type HeadlessAsk,
   askSteps,
   deferredGate,
+  replyKey,
 } from "@sma1lboy/rove-core/engine/headless/live.ts"
 import { afterEach, describe, expect, it } from "vitest"
 import { type Call, TASK, gatesHarness } from "./gates-fixtures.ts"
@@ -52,6 +55,39 @@ describe("a message interrupting a multi-question card", () => {
     const name = (await s.call("gate.list")).gates.find((g) => g.question === "Which name?")
     await s.call("gate.answer", { gateId: name?.id, option: "2", by: "bridge" })
     expect(s.delivered[0]?.text).toContain(`[ROVE GATE ${name?.id} answered] Which name?\nAnswer: 2 — B`)
+  })
+
+  it("a reply the owner types in the chat answers the question: nothing is kept open, and an approval is never answered by text", async () => {
+    const s = await setup()
+    const kept: HeadlessAsk[] = []
+    const asked: HeadlessAsk[] = []
+    const typed = {
+      ask: async (card: HeadlessAsk) => {
+        asked.push(card)
+        return asked.length === 1 ? "0" : replyKey(card, true)
+      },
+      keep: (card: HeadlessAsk) => void kept.push(card),
+    }
+    const cards = titles.map((title) => ({ title, options }))
+    expect(await askSteps(typed, "toolu_2", cards, (key) => !/^\d+$/.test(key))).toEqual([
+      "0",
+      ASK_SAID,
+      undefined,
+      undefined,
+    ])
+    expect(kept).toEqual([])
+    expect((await s.call("gate.list")).gates).toEqual([])
+    asked.length = 0
+    const questions = titles.map((question) => ({ id: question, question, options: [{ label: "A", description: "" }] }))
+    const result = (await askQuestions(typed, "item_2", questions)) as {
+      answers: Record<string, { answers: string[] }>
+    }
+    expect(result.answers["Which colour?"]).toEqual({ answers: ["A"] })
+    for (const q of unanswered) expect(result.answers[q]).toEqual({ answers: [ASK_IN_WORDS] })
+    expect(kept).toEqual([])
+    const approval: HeadlessAsk = { id: "toolu_3", title: "Allow Bash?", body: ["rm -rf build"], options: [] }
+    expect(replyKey(approval, true)).toBe(ASK_REPLIED)
+    expect(replyKey({ question: true }, false)).toBe(ASK_REPLIED)
   })
 
   it("tells Codex the unanswered questions are kept, not answered empty", async () => {

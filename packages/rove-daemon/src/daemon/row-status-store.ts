@@ -23,6 +23,7 @@ export interface RowStatusDeps {
   readonly bus: Pick<DaemonEventBus, "publish" | "onPublish" | "snapshot">
   readonly listSessions: () => Promise<readonly StatusSession[] | null>
   readonly readEpisode: (taskId: string, tabId: string | null, at: number) => Promise<unknown>
+  readonly dropEpisode?: (taskId: string, tabId: string | null, at: number) => Promise<unknown>
   readonly anyGui: () => boolean
   readonly tabIdsOf?: (taskId: string) => readonly string[] | null
   readonly onSessions?: (sessions: readonly StatusSession[]) => void
@@ -158,6 +159,7 @@ export class RowStatusStore {
     }
     if (channel === "task.snapshot") {
       this.tasks = (payload as { tasks?: SerializedTask[] }).tasks ?? []
+      this.readViewedEpisodes()
       return true
     }
     if (channel === "tabs.changed") return true
@@ -173,12 +175,18 @@ export class RowStatusStore {
 
   private readViewedEpisodes(): void {
     for (const item of this.inbox) {
-      if (!item.unread || item.detail?.gate || item.detail?.delivery || item.detail?.routine) continue
+      if (item.detail?.gate || item.detail?.delivery || item.detail?.routine) continue
       if (item.taskId === null || !this.isViewed(item.taskId, item.tabId)) continue
-      void this.deps
-        .readEpisode(item.taskId, item.tabId, item.at)
-        .catch((err) => logDaemonError("row-status-read", err))
+      const reply = item.state === "turn_complete" && this.isBotChat(item.taskId)
+      if (!reply && !item.unread) continue
+      void ((reply && this.deps.dropEpisode) || this.deps.readEpisode)(item.taskId, item.tabId, item.at).catch((err) =>
+        logDaemonError("row-status-read", err),
+      )
     }
+  }
+
+  private isBotChat(taskId: string): boolean {
+    return this.tasks.some((task) => task.id === taskId && task.connector === "bot")
   }
 
   private isViewed(taskId: string, tabId: string | null): boolean {
