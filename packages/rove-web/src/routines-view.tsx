@@ -376,6 +376,9 @@ export function RoutinesView({ model }: { model: AppModel }) {
       onPick={setModeFilter}
     />
   )
+  const none = visible.length === 0 && (
+    <p className="m-0 px-2 narrow:px-0 text-muted-foreground">{t("pages.routinesFilterEmpty")}</p>
+  )
   const body = (
     <>
       <PendingStarts client={c} tick={tick} reload={reload} />
@@ -390,6 +393,7 @@ export function RoutinesView({ model }: { model: AppModel }) {
       ) : phone ? (
         <Stale stale={routines.stale}>
           <div className="mb-2">{modePicker}</div>
+          {none}
           <RoutinesPhoneList
             sections={sections}
             lastRunStatus={lastRunStatus}
@@ -406,7 +410,12 @@ export function RoutinesView({ model }: { model: AppModel }) {
         <div className={`${RT_BODY} ${staleClass(routines.stale)}`} aria-busy={routines.stale || undefined}>
           <RoutinesDesktopList
             listRef={list}
-            header={modePicker}
+            header={
+              <>
+                {modePicker}
+                {none}
+              </>
+            }
             sections={sections}
             rows={rows}
             cursor={at}

@@ -12,14 +12,7 @@ import { ConnectorHead } from "./ui/connector-head.tsx"
 import { PhoneConfirmSheet, PhoneConnectorActionRow, PhoneConnectorHeader } from "./ui/connectors-phone.tsx"
 import { ErrorLine } from "./ui/error-line.tsx"
 import { PhoneGroup } from "./ui/phone.tsx"
-import {
-  CONFIRM_INLINE,
-  SETTINGS_ACTIONS,
-  SETTINGS_INPUT,
-  SETTINGS_NOTE,
-  SETTINGS_VALUE,
-  bentoCardClass,
-} from "./ui/settings.ts"
+import { CONFIRM_INLINE, SETTINGS_ACTIONS, SETTINGS_INPUT, SETTINGS_NOTE, bentoCardClass } from "./ui/settings.ts"
 import { SectionPending, staleClass } from "./ui/stale.tsx"
 import { Switch } from "./ui/switch.tsx"
 
@@ -178,7 +171,7 @@ export function E2bConnector({ model }: { model: AppModel }) {
       <ConnectorHead
         mark={<IconCloudComputing className="size-7 flex-none" stroke={1.5} aria-hidden="true" />}
         name={c("e2bTitle")}
-        badge={status?.key && <span className={SETTINGS_VALUE}>{c(`e2bFrom.${status.key}`)}</span>}
+        badge={status?.key && <span className="text-meta text-muted-foreground">{c(`e2bFrom.${status.key}`)}</span>}
         note={c("e2bHint")}
       >
         {status?.key && (

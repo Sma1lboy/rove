@@ -6,6 +6,7 @@ import { errorText } from "./ui/dialogs.tsx"
 import { Group } from "./ui/settings-rows.tsx"
 import { SETTINGS_STATUS } from "./ui/settings.ts"
 import { Pending } from "./ui/stale.tsx"
+import { clockSeconds } from "./when.ts"
 
 interface Stage {
   readonly stage: string
@@ -39,8 +40,7 @@ export interface VoiceTake {
 
 const STAGES = ["raw", "simplified", "vocab", "phonetic", "polish", "casing"]
 const stageName = (stage: string): string => (STAGES.includes(stage) ? t(`voice.takes.stage.${stage}`) : stage)
-const clock = (at: number): string =>
-  new Date(at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" })
+const clock = clockSeconds
 
 function summary(take: VoiceTake): string {
   if (take.reason) return t(`voice.takes.reason.${take.reason}`)

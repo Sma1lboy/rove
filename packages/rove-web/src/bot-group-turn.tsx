@@ -62,6 +62,7 @@ function Face({ m, task, me }: { m: GroupMsg; task: (id: string) => TaskRow | un
     return me ? (
       <Button
         variant="row"
+        hit="roomy"
         className="block size-8 cursor-pointer rounded-full focus-visible:outline-1 focus-visible:outline-ring"
         aria-label={t("bots.ownerFace")}
         title={t("bots.ownerFace")}

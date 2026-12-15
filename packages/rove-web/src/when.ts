@@ -6,6 +6,7 @@ const time = () => ({ hour: locale.get() === "zh" ? "2-digit" : "numeric", minut
 const DAY = { month: "short", day: "numeric" } as const
 
 export const clock = (at: At): string => new Date(at).toLocaleTimeString(tag(), time())
+export const clockSeconds = (at: At): string => new Date(at).toLocaleTimeString(tag(), { ...time(), second: "2-digit" })
 export const day = (at: At): string => new Date(at).toLocaleDateString(tag(), DAY)
 export const dayClock = (at: At): string => new Date(at).toLocaleString(tag(), { ...DAY, ...time() })
 export const weekdayClock = (at: At): string => new Date(at).toLocaleString(tag(), { weekday: "short", ...time() })

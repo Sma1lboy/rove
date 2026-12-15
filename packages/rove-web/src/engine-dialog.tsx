@@ -2,6 +2,7 @@ import { useEffect, useState } from "react"
 import { t } from "./i18n/index.ts"
 import type { AppModel } from "./model.ts"
 import { offeredEngines } from "./new-session.ts"
+import { sentenceCase } from "./pages-kit.ts"
 import { tc } from "./tui-copy.ts"
 import { dialog, toast } from "./ui.ts"
 import { DialogActions, DialogShell, useSubmit } from "./ui/dialogs.tsx"
@@ -176,7 +177,7 @@ export function ChangeEngineDialog(props: {
         {loaded && !engine && <p className={HINT}>{t("pages.noOtherEngines")}</p>}
         {loaded && engine && engine.acceptsModel && (
           <label className={FIELD}>
-            <span className={`${FIELD_LABEL}`}>{tc("tasks", "engineModel.label")}</span>
+            <span className={`${FIELD_LABEL}`}>{sentenceCase(tc("tasks", "engineModel.label"))}</span>
             <input
               className={INPUT}
               spellCheck={false}
@@ -197,7 +198,7 @@ export function ChangeEngineDialog(props: {
         )}
         {choices.length > 0 && (
           <div className={FIELD}>
-            <span className={`${FIELD_LABEL}`}>{tc("tasks", "changeEngine.effortLabel")}</span>
+            <span className={`${FIELD_LABEL}`}>{sentenceCase(tc("tasks", "changeEngine.effortLabel"))}</span>
             <div className={CHIPS_ROW}>
               {choices.map((level) => (
                 <button

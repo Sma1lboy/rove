@@ -7,7 +7,7 @@ export const KB_TOP =
 export const KB_TOP_TITLE = "m-0 font-sans text-title leading-8 font-semibold normal-nums"
 export const KB_PROJECT = "flex min-w-0 items-baseline gap-3"
 export const KB_PROJECT_NAME =
-  "font-bold whitespace-nowrap text-primary touch:relative touch:after:absolute touch:after:-inset-x-2 touch:after:-inset-y-1 touch:after:content-['']"
+  "font-sans text-meta whitespace-nowrap text-primary touch:relative touch:after:absolute touch:after:-inset-x-2 touch:after:-inset-y-3.5 touch:after:content-['']"
 export const KB_EMPTY = `ml-auto ${META}`
 export const KB_BOARD = "grid min-h-0 flex-1 grid-cols-4 items-start gap-3"
 export const KB_SINGLE = "flex min-h-0 flex-1 flex-col gap-2"

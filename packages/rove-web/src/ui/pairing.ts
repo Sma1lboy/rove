@@ -2,7 +2,7 @@ import { INPUT } from "./text.ts"
 
 export const PAIR_MORE = "font-sans text-meta text-subtle-foreground"
 export const PAIR_SHORT_CODE =
-  "font-mono text-[20px] leading-[1.3] font-semibold tracking-[0.1em] text-foreground select-all"
+  "font-mono text-display leading-[1.3] font-semibold tracking-[0.1em] text-foreground select-all"
 export const COMPUTER_LIST = "m-0 flex list-none flex-col p-0 [&>li+li]:border-t-hairline [&>li+li]:border-t-border"
 export const COMPUTER_ROW = "flex min-w-0 items-baseline gap-3 py-2"
 export const COMPUTER_NAME = "min-w-0 flex-1 truncate font-mono text-meta text-foreground"
