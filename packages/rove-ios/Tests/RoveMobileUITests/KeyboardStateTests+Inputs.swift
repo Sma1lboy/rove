@@ -276,11 +276,13 @@ extension KeyboardStateTests {
     }
 
     /// Taps `target` until `until` exists. A tap that lands while a sheet, menu or push is still animating is
-    /// dropped; only for openers, never for toggles.
+    /// dropped, and a target still covered by one is not hittable, so it waits for that first; only for openers,
+    /// never for toggles.
     @discardableResult
     func open(_ target: XCUIElement, until: XCUIElement, _ what: String) -> XCUIElement {
+        let hittable = NSPredicate(format: "hittable == true")
         for _ in 0..<3 where !until.exists {
-            if target.waitForExistence(timeout: 5) { target.tap() }
+            if XCTWaiter.wait(for: [expectation(for: hittable, evaluatedWith: target)], timeout: 8) == .completed { target.tap() }
             _ = until.waitForExistence(timeout: 6)
         }
         return waitFor(until, what)
