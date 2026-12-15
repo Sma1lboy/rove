@@ -227,6 +227,7 @@ async function botSetup(page: Page) {
         switches: [...body.querySelectorAll("[role=switch]")].map(right),
         on: [...body.querySelectorAll("[role=switch]")].map((el) => el.getAttribute("aria-checked")),
         room: body.scrollHeight - body.clientHeight,
+        left: body.scrollLeft,
         words: (body.innerText.match(/[A-Za-z0-9:'-]+/g) ?? []).length,
         back: (body.querySelector("button") as HTMLElement).innerText.trim(),
         hint: (body.querySelector("textarea") as HTMLTextAreaElement).placeholder,
@@ -238,6 +239,16 @@ async function botSetup(page: Page) {
   expect(first.room).toBe(0)
   expect(first.words).toBeLessThan(70)
   expect(first.hint.startsWith(first.back)).toBe(false)
+  const cdp = await page.context().newCDPSession(page)
+  const touch = (type: "touchStart" | "touchMove", x: number) =>
+    cdp.send("Input.dispatchTouchEvent", { type, touchPoints: [{ x, y: 430 }] })
+  await touch("touchStart", 300)
+  for (const x of [270, 240, 210, 180, 150]) {
+    await touch("touchMove", x)
+    await page.evaluate(() => new Promise((done) => requestAnimationFrame(done)))
+  }
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] })
+  expect((await read()).left).toBe(0)
   await dialog.getByRole("switch").nth(1).tap()
   expect((await read()).on).toEqual(["true", "true"])
   await dialog.getByRole("switch").nth(0).tap()

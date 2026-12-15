@@ -27,6 +27,7 @@ import {
   BOT_AVATAR_ROW,
   BOT_AVATAR_START,
   BOT_CONN_NOTE,
+  BOT_DIALOG,
   BOT_HEAD,
   BOT_LOOK_BOX,
   BOT_ROLE_ROW,
@@ -232,7 +233,7 @@ function NewBotDialog({ model, back }: { model: AppModel; back?: BotReturn }) {
   if (start === null)
     return (
       <DialogShell title={title}>
-        <div className={DIALOG_BODY}>
+        <div className={`${DIALOG_BODY} ${BOT_DIALOG}`}>
           <p className="text-muted-foreground">{t("bots.starts")}</p>
           {unread && <ErrorLine className="flex-none">{t("bots.roleUnread")}</ErrorLine>}
           <div className={BOT_STARTS}>
@@ -320,7 +321,7 @@ function NewBotDialog({ model, back }: { model: AppModel; back?: BotReturn }) {
   return (
     <DialogShell title={title}>
       <form
-        className={`${DIALOG_BODY} ${BOT_STEP}`}
+        className={`${DIALOG_BODY} ${BOT_DIALOG} ${BOT_STEP}`}
         onSubmit={(e) => {
           e.preventDefault()
           if (busy || !ready) return

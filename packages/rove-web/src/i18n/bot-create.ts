@@ -47,7 +47,7 @@ export const en = {
 
 export const zh: typeof en = {
   setupCheckins: "每天 10:00、14:00、18:00 醒来，每次都用额度。",
-  setupQuiet: "不定时醒来。问候和聊天仍用额度。",
+  setupQuiet: "定时检查已关闭。打招呼和聊天仍用额度。",
   setupBack: "全部角色",
   setupActs: "运行命令、改文件都不问你。",
   setupAsks: "引擎判定需要权限的步骤，先等你允许。",
