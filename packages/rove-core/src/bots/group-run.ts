@@ -55,16 +55,25 @@ export function runMember(group: BotGroup, bot: BotRecord, input: string, opts: 
         else resolve(output.length > REPLY_LIMIT ? `${output.slice(0, REPLY_LIMIT)}…` : output.trim())
       },
     )
-    const onText = opts.onText
-    if (onText)
+    const watch = opts.onText && typingWatch(opts.onText)
+    if (watch)
       child.stderr?.on("data", function first(chunk) {
-        if (!String(chunk).includes(GROUP_TYPING_MARK)) return
-        child.stderr?.off("data", first)
-        onText()
+        if (watch(String(chunk))) child.stderr?.off("data", first)
       })
     child.stdin?.on("error", reject)
     child.stdin?.end(input)
   })
+}
+
+export function typingWatch(onText: () => void): (chunk: string) => boolean {
+  let tail = ""
+  return (chunk) => {
+    const seen = tail + chunk
+    tail = seen.slice(-GROUP_TYPING_MARK.length)
+    if (!seen.includes(GROUP_TYPING_MARK)) return false
+    onText()
+    return true
+  }
 }
 
 function judgeFailed(bot: BotRecord, why: string): null {
@@ -193,7 +202,14 @@ export async function answerGroup(
     calls++
     const typing = () => {
       const now = turn.replies.find((r) => r.id === id)
-      if (!stopped() && !skipped(member) && now?.state === "pending" && now.stage === "reply" && !now.typing)
+      if (
+        running.get(key) === state &&
+        !stopped() &&
+        !skipped(member) &&
+        now?.state === "pending" &&
+        now.stage === "reply" &&
+        !now.typing
+      )
         put({ ...row, typing: true }, id)
     }
     const raw = await run(group, bot, prompt(group, member, historyText(earlier), scoped(), files), {

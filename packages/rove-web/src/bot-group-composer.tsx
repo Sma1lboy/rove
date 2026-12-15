@@ -286,14 +286,26 @@ export function GroupComposer({
             </Button>
           ) : null,
           end: (
-            <SendOrStop
-              ready={ready_}
-              busy={sending}
-              stops={groupBusy(turn) && !message}
-              sendLabel={t(busy ? "bots.queueSend" : "chatbar.send")}
-              stopLabel={t("bots.stopReplies")}
-              onStop={stop}
-            />
+            <>
+              {groupBusy(turn) && message && (
+                <SendOrStop
+                  stops
+                  ready={false}
+                  busy={false}
+                  sendLabel=""
+                  stopLabel={t("bots.stopReplies")}
+                  onStop={stop}
+                />
+              )}
+              <SendOrStop
+                ready={ready_}
+                busy={sending}
+                stops={groupBusy(turn) && !message}
+                sendLabel={t(busy ? "bots.queueSend" : "chatbar.send")}
+                stopLabel={t("bots.stopReplies")}
+                onStop={stop}
+              />
+            </>
           ),
         }}
         menu={picker.menu}

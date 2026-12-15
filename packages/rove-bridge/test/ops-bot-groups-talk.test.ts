@@ -361,6 +361,17 @@ test("a reply shows as typing only once its first text streams; judging, queued,
   expect(states(turn)).toEqual(["desk:silent", "quill:silent", "scout:silent", "writer:done"])
 
   seen.length = 0
+  let late: (() => void) | undefined
+  groupDeps.run = async (_, bot, input, opts) => {
+    if (opts.judge) return JSON.stringify(verdict(bot.id, input))
+    late = opts.onText
+    return answer(bot.id)
+  }
+  const done = await send(group, "@desk ping")
+  late?.()
+  expect((await read(group.id)).turn?.replies.some((r) => r.typing)).toBe(false)
+  expect(states(done.turn)).toContain("desk:done")
+
   groupDeps.run = async (_, bot, input, opts) => {
     if (opts.judge) return JSON.stringify(verdict(bot.id, input))
     const now = await read(group.id)
@@ -373,4 +384,16 @@ test("a reply shows as typing only once its first text streams; judging, queued,
   expect(seen.map((s) => s.at)).toContain("scout:after-stop")
   expect(seen.every((s) => s.rows.length === 0)).toBe(true)
   expect(states(stopped.turn)).toContain("scout:stopped")
+})
+
+test("the first-text marker is found once even when it arrives split across stderr chunks", async () => {
+  const { typingWatch } = await import("@sma1lboy/rove-core/bots/group-run.ts")
+  const { GROUP_TYPING_MARK } = await import("@sma1lboy/rove-core/bots/group.ts")
+  let hits = 0
+  const watch = typingWatch(() => hits++)
+  const cut = 7
+  expect(watch(`warning: x\n${GROUP_TYPING_MARK.slice(0, cut)}`)).toBe(false)
+  expect(watch(GROUP_TYPING_MARK.slice(cut))).toBe(true)
+  expect(hits).toBe(1)
+  expect(typingWatch(() => hits++)("rove-group-typing\n")).toBe(false)
 })
