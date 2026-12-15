@@ -5,7 +5,7 @@ import { BotAvatar } from "./bot-avatar.tsx"
 import { botDetails, botDirectory } from "./bot-directory.ts"
 import { GroupChat } from "./bot-group-chat.tsx"
 import { groupMenu, newGroup } from "./bot-group-dialog.tsx"
-import { GroupFace, groupLine } from "./bot-group-rows.tsx"
+import { GroupFace, GroupSub } from "./bot-group-rows.tsx"
 import { canGroup, useGroups } from "./bot-groups.ts"
 import { workerErrorBadge } from "./bot-working.tsx"
 import { openNewBot } from "./bots-dialog.tsx"
@@ -150,7 +150,7 @@ function GroupRows({ model, term, open }: { model: AppModel; term: string; open:
           <GroupFace group={group} task={(id) => byId.get(id)} large />
           <span className={`${BOT_ROW_TEXT} gap-1`}>
             <strong className="truncate text-title">{group.name}</strong>
-            <span className="truncate text-meta text-muted-foreground">{groupLine(group)}</span>
+            <GroupSub group={group} className="text-meta text-muted-foreground" />
           </span>
         </DirectoryRow>
       ))}

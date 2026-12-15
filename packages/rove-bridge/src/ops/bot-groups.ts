@@ -14,7 +14,7 @@ import {
   cancelQueued,
   dissolveGroup,
   earlierTurns,
-  groupLast,
+  groupGlance,
   listGroups,
   postGroup,
   readMessage,
@@ -182,9 +182,10 @@ export const groupOps: OpTable = {
   "bots.groups": {
     kind: "read",
     destructive: false,
-    wraps: "listGroups: group names, membership and the owner's latest line",
+    wraps:
+      "listGroups: group names, membership, the latest line with who said it, and whether a reply is being written",
     async run() {
-      return { groups: listGroups().map((group) => ({ ...group, last: groupLast(group) })) }
+      return { groups: listGroups().map((group) => ({ ...group, ...groupGlance(group) })) }
     },
   },
   "bots.groupSave": {

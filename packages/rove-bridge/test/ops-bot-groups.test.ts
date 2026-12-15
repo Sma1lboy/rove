@@ -101,7 +101,7 @@ test("every member judges each owner message and only those who choose to speak 
   expect(prompts.slice(before).some((p) => p.input.includes("draft the launch note"))).toBe(false)
   const history = await run<{ turns: GroupTurn[] }>("groupHistory", { id: group.id, before: 2 })
   expect(first.turn).toEqual(history.turns[0])
-  expect(JSON.stringify(await run("groups", {}))).not.toContain("result from")
+  expect(JSON.stringify(await run("groups", {}))).not.toContain("private-note")
 })
 
 test("an @mentioned bot answers without a judgment, others join only by their own, @everyone has every bot answer, no @ has no default", async () => {

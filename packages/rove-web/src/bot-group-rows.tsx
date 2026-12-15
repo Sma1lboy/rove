@@ -11,6 +11,7 @@ import { useStore } from "./store.ts"
 import { botGroupFocus, page } from "./ui.ts"
 import { BOT_AVATAR, BOT_ROW, BOT_ROW_SUB, BOT_ROW_TEXT } from "./ui/bot.ts"
 import { Button } from "./ui/button.tsx"
+import { Dots } from "./ui/dots.tsx"
 import { Arrive } from "./ui/motion.tsx"
 import { PhoneStatusRow } from "./ui/phone-rows.tsx"
 import { ROW_TITLE_RAIL, rowClass } from "./ui/row.ts"
@@ -58,9 +59,25 @@ export function FaceStack({
 }
 
 export function groupLine(group: BotGroup): string {
-  if (group.last) return group.last
+  if (group.last) return group.lastBy ? `${group.lastBy}: ${group.last}` : group.last
   const names = group.members.map((m) => m.name).join(" · ")
   return group.name.startsWith(names) ? t("bots.groupSub", { count: group.members.length }) : names
+}
+
+export function GroupSub({ group, className }: { group: BotGroup; className: string }) {
+  return (
+    <span
+      className={`flex min-w-0 items-center gap-1.5 ${className}`}
+      data-group-writing={group.writing ? "" : undefined}
+    >
+      <span className="truncate">{groupLine(group)}</span>
+      {group.writing && (
+        <span className="flex-none text-primary" title={t("bots.groupWriting")}>
+          <Dots />
+        </span>
+      )}
+    </span>
+  )
 }
 
 export function GroupRailRows({
@@ -86,7 +103,7 @@ export function GroupRailRows({
           data-group-row={group.id}
           mark={<GroupFace group={group} task={task} />}
           title={group.name}
-          line2={groupLine(group)}
+          line2={<GroupSub group={group} className="" />}
           status={null}
           onClick={() => openGroup(group.id)}
           onContextMenu={(e) => menu(e, group)}
@@ -102,7 +119,7 @@ export function GroupRailRows({
           <GroupFace group={group} task={task} />
           <span className={BOT_ROW_TEXT}>
             <span className={ROW_TITLE_RAIL}>{group.name}</span>
-            <span className={BOT_ROW_SUB}>{groupLine(group)}</span>
+            <GroupSub group={group} className={BOT_ROW_SUB} />
           </span>
         </Button>
       )}

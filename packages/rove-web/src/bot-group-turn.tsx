@@ -11,6 +11,7 @@ import { memberTone } from "./ui/bot.ts"
 import { Button } from "./ui/button.tsx"
 import { Dots } from "./ui/dots.tsx"
 import { ErrorLine } from "./ui/error-line.tsx"
+import { EASE_COLORS } from "./ui/motion.tsx"
 
 export interface StreamActions {
   readonly reply: (m: GroupMsg) => void
@@ -65,7 +66,7 @@ function Body({ m }: { m: GroupMsg }) {
     )
   if (m.state === "said" || m.state === "done")
     return m.text ? (
-      <div className="min-w-0 text-foreground">
+      <div className="msg-tail min-w-0 text-foreground">
         <MarkdownView source={m.text} />
       </div>
     ) : (
@@ -82,10 +83,11 @@ function Body({ m }: { m: GroupMsg }) {
 function Tool(props: { label: string; icon: ReactNode; onClick: () => void; part: string }) {
   return (
     <Button
-      variant="icon"
+      variant="row"
       aria-label={props.label}
       title={props.label}
       data-msg-action={props.part}
+      className={`grid size-(--act) cursor-pointer place-items-center rounded-sm text-subtle-foreground hover:text-foreground focus-visible:outline-1 focus-visible:outline-ring ${EASE_COLORS}`}
       onClick={props.onClick}
     >
       {props.icon}
@@ -108,11 +110,44 @@ export function Row(props: {
   const threaded = props.counts.threads.get(m.ref) ?? 0
   const name = m.who ? memberLabel(m.who) : t("bots.you")
   const icon = "size-4"
+  const tools = said && (
+    <div
+      data-msg-actions=""
+      className="pointer-events-none absolute right-1 bottom-0.5 z-1 flex h-(--act) opacity-0 transition-opacity duration-120 group-hover/msg:pointer-events-auto group-hover/msg:opacity-100 group-has-focus-visible/msg:pointer-events-auto group-has-focus-visible/msg:opacity-100 touch:group-focus-within/msg:pointer-events-auto touch:group-focus-within/msg:opacity-100"
+    >
+      <Tool
+        part="reply"
+        label={t("bots.reply")}
+        icon={<IconArrowBackUp className={icon} />}
+        onClick={() => act.reply(m)}
+      />
+      {act.thread && (
+        <Tool
+          part="thread"
+          label={t("bots.openThread")}
+          icon={<IconMessages className={icon} />}
+          onClick={() => act.thread?.(m)}
+        />
+      )}
+      <Tool part="board" label={t("bots.toBoard")} icon={<IconPin className={icon} />} onClick={() => act.board(m)} />
+      <Tool
+        part="copy"
+        label={t("bots.copy")}
+        icon={<IconCopy className={icon} />}
+        onClick={() =>
+          void navigator.clipboard.writeText(m.text).then(
+            () => toast(t("bots.copied")),
+            () => {},
+          )
+        }
+      />
+    </div>
+  )
   return (
     <div
       data-msg={m.ref}
       tabIndex={-1}
-      className={`group/msg relative flex gap-2.5 rounded-md px-2 ${head ? "mt-2.5 pt-1" : ""} pb-0.5 transition-colors duration-150 hover:bg-accent/50 focus-within:bg-accent/50 motion-safe:animate-fade-in data-flash:bg-primary-soft`}
+      className={`group/msg relative flex gap-2.5 rounded-md px-2 [--act:1.25rem] touch:[--act:2.25rem] ${head ? "mt-2.5 pt-1" : ""} pb-0.5 outline-none focus-visible:bg-accent/50 transition-colors duration-120 motion-safe:animate-fade-in data-flash:bg-primary-soft`}
     >
       <div className="w-8 flex-none">{head && <Face m={m} task={props.task} />}</div>
       <div className="min-w-0 flex-1">
@@ -165,41 +200,7 @@ export function Row(props: {
           </div>
         )}
       </div>
-      {said && (
-        <div className="absolute -top-3 right-2 z-1 flex gap-0.5 rounded-md border-hairline border-border bg-popover p-0.5 pointer-events-none opacity-0 shadow-popover transition-opacity duration-150 group-hover/msg:pointer-events-auto group-hover/msg:opacity-100 group-focus-within/msg:pointer-events-auto group-focus-within/msg:opacity-100">
-          <Tool
-            part="reply"
-            label={t("bots.reply")}
-            icon={<IconArrowBackUp className={icon} />}
-            onClick={() => act.reply(m)}
-          />
-          {act.thread && (
-            <Tool
-              part="thread"
-              label={t("bots.openThread")}
-              icon={<IconMessages className={icon} />}
-              onClick={() => act.thread?.(m)}
-            />
-          )}
-          <Tool
-            part="board"
-            label={t("bots.toBoard")}
-            icon={<IconPin className={icon} />}
-            onClick={() => act.board(m)}
-          />
-          <Tool
-            part="copy"
-            label={t("bots.copy")}
-            icon={<IconCopy className={icon} />}
-            onClick={() =>
-              void navigator.clipboard.writeText(m.text).then(
-                () => toast(t("bots.copied")),
-                () => {},
-              )
-            }
-          />
-        </div>
-      )}
+      {tools}
     </div>
   )
 }
