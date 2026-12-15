@@ -634,6 +634,51 @@ mid-dialog sent nothing; renaming the group between reading and tapping was
 refused, and the second tap sent the new text; at 98 of 100 a three-line
 suggestion added two and kept one, which went on after one item was removed.
 
+## Round 16: finding what was said last week
+
+The story: a bot mentioned a number last week and the owner wants the sentence,
+what was around it, and then to carry on. Before this the only way was **Load
+earlier**, eight turns a click. A board item's source link to a message 1,480
+turns back never arrived on `main`: it paged four times and stopped, with no
+message.
+
+- **No index.** A group is one small file per turn. `searchGroup` reads them
+  newest first and stops at 20 hits or 120 ms, returning `next`; the client asks
+  again from there. 1,500 turns take about 60 ms in one call. Nothing is built,
+  kept or loaded until the panel is used, so opening a group costs what it did
+  (10 ms median before and after, same script).
+- **What is searched.** The owner's text and replies in state `done`, in the
+  main chat and in threads. Not `partial` text, failures, or `why`. Every word
+  of the query must be in one message; NFKC and lowercase on both sides.
+- **Never "none" by default.** "No message contains" needs: scan reached turn
+  1, no unreadable turn, no error. An unreadable turn file is counted
+  (`unread`) and shown. A failed request keeps the hits and the date reached.
+- **Jump, not page.** `bots.groupAround` returns six turns each side of a
+  message, or the thread it is in. The chat shows that window (`usePeek`) in
+  place of its own list and joins the live list when the window reaches the
+  newest turn. Its own list, scroll position and drafts are untouched, so
+  **Back to where you were** is exact.
+- **Long threads.** A thread with 720 replies used to load 24 pages to reach an
+  early one (2.4 s, 1,440 rows). `bots.groupThreadRead` takes `after`; the pane
+  reads one page around the reply (0.25 s, 48 rows) and offers **Load later
+  messages**.
+- **Both ends.** `scanTurns` stepping forward from the last turn returned it
+  again, and skipped unreadable turns in silence. It now clamps only when
+  stepping back and hands every gap to the caller.
+
+Left out: search across groups, ranking, fuzzy matching, and filters by person
+or date. The excerpt in a result is cut by position in the folded text, so for
+full-width text, where NFKC changes length, it can start a few characters off;
+the match itself and the jump are exact. A window that does not reach the newest turn does not show new replies
+until the owner goes back or loads forward; the typing strip still shows them
+arriving.
+
+Checked in a new sandbox on a 1,500-turn group with 20 known sentences (codes,
+Chinese and English phrases, 1 to 1,498 turns deep, four in threads): at 1440
+and at 390 by touch, 20 of 20 found as the first result and 20 of 20 on screen
+after one tap; typing to result 284 ms median (250 ms of it is the typing
+pause), tap to message 33 ms and 42 ms.
+
 [c-route]: https://github.com/CodeFox-Repo/Convera/blob/8d3307fe951da141e9787c9e2ded63fade0c0999/packages/app/src/renderer/libs/agent-routing.ts#L85-L155
 [c-proj-ctx]: https://github.com/CodeFox-Repo/Convera/blob/8d3307fe951da141e9787c9e2ded63fade0c0999/packages/app/src/renderer/libs/agent-projection.ts#L44-L113
 [c-proj]: https://github.com/CodeFox-Repo/Convera/blob/8d3307fe951da141e9787c9e2ded63fade0c0999/packages/app/src/renderer/libs/agent-projection.ts#L217-L260

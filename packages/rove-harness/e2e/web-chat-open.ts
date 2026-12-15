@@ -1,5 +1,6 @@
 import { resolve } from "node:path"
 import { type Page, chromium } from "@playwright/test"
+import { groupFind } from "./web-group-find.ts"
 import { groupPhone } from "./web-group-phone.ts"
 
 const WEB = resolve(import.meta.dirname, "../../rove-web")
@@ -369,6 +370,7 @@ try {
     await readingPlace(width).catch((err) =>
       failures.push(`reading earlier in a single bot at ${width}: stopped at ${String(err).split("\n")[0]}`),
     )
+  failures.push(...(await groupFind(browser, origin, process.env.ROVE_FIND_SHOTS)))
 } finally {
   await browser.close()
   server?.kill()
@@ -377,4 +379,4 @@ if (failures.length) {
   console.error(failures.join("\n"))
   process.exit(1)
 }
-console.log("chat open: a single bot and a group each show all their messages at once on first open, on return and after a reload, and send what is typed before the first reply; a group whose members changed unseen sends nothing and says so; a long single chat keeps its newest message still while earlier ones load, keeps what it loaded on return and after a reload, and shows every turn in order when scrolled to the start; on a phone a hand-off from a board item, a thread message and a group message opens on top, says it sends the text that was picked, can be tapped through, and comes back to where it started; a single bot opened again at 1440 and 390 is where it was being read with its draft, says when replies arrived below, leaves a new scroll alone, and follows again from the newest message")
+console.log("chat open: a single bot and a group each show all their messages at once on first open, on return and after a reload, and send what is typed before the first reply; a group whose members changed unseen sends nothing and says so; a long single chat keeps its newest message still while earlier ones load, keeps what it loaded on return and after a reload, and shows every turn in order when scrolled to the start; on a phone a hand-off from a board item, a thread message and a group message opens on top, says it sends the text that was picked, can be tapped through, and comes back to where it started; a single bot opened again at 1440 and 390 is where it was being read with its draft, says when replies arrived below, leaves a new scroll alone, and follows again from the newest message; on a desktop and a phone a group's old message opens on screen from a board item and from a search hit, going back returns to the newest message, a repeated word lists every message newest first, an absent phrase is reported as absent, and the draft is kept throughout")

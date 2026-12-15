@@ -350,3 +350,32 @@ export function groupOrder(members: readonly GroupMember[], post: GroupPost, seq
   const at = rest.length ? seq % rest.length : 0
   return [...named, ...rest.slice(at), ...rest.slice(0, at)]
 }
+
+export const foldText = (text: string) => text.normalize("NFKC").toLowerCase()
+export const searchTerms = (query: string): string[] =>
+  [...new Set(foldText(query).split(/\s+/).filter(Boolean))].slice(0, 6)
+
+export interface GroupHit {
+  readonly ref: string
+  readonly seq: number
+  readonly at?: number
+  readonly member?: GroupMember
+  readonly thread?: string
+  readonly text: string
+  readonly count: number
+}
+
+export interface GroupFound {
+  readonly hits: GroupHit[]
+  readonly next?: number
+  readonly reached: number
+  readonly reachedAt?: number
+  readonly unread?: number
+}
+
+export interface GroupAround {
+  readonly thread?: string
+  readonly turns: GroupTurn[]
+  readonly older: boolean
+  readonly newer: boolean
+}

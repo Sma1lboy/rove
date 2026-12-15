@@ -16,6 +16,7 @@ import { BoardPane } from "./bot-group-board.tsx"
 import { GroupComposer } from "./bot-group-composer.tsx"
 import { dissolveGroup } from "./bot-group-dialog.tsx"
 import { type GroupMsg, engineErrors, turnIn, typing } from "./bot-group-messages.ts"
+import { SearchPane } from "./bot-group-search.tsx"
 import { GroupStream, type StreamActions } from "./bot-group-stream.tsx"
 import { OwnerAvatar, openOwnerLook } from "./bot-owner.tsx"
 import { t } from "./i18n/index.ts"
@@ -33,7 +34,7 @@ import { EASE_COLORS, Fold } from "./ui/motion.tsx"
 import { SectionPending } from "./ui/stale.tsx"
 import { clock } from "./when.ts"
 
-export type SideTab = "members" | "threads" | "board"
+export type SideTab = "members" | "threads" | "board" | "search"
 const COUNT = "font-normal tabular-nums"
 const ROW = "-mx-2 flex min-h-11 items-center gap-1 rounded-md pr-1 transition-colors duration-120 hover:bg-accent/50"
 
@@ -217,13 +218,26 @@ function ThreadPane(props: SideProps & { root: string }) {
   )
   const thread: GroupThread = { group, turn: props.turn }
   const [reply, setReply] = useState<GroupMsg | null>(null)
-  const [earlier, setEarlier] = useState<{ turns: GroupTurn[]; more: boolean }>({ turns: [], more: true })
+  const [earlier, setEarlier] = useState<{ turns: GroupTurn[]; more: boolean; gap?: boolean }>({
+    turns: [],
+    more: true,
+  })
   const box = useRef<HTMLDivElement>(null)
   const latest = read.value?.turns ?? []
   const seen = new Set(latest.map((x) => x.seq))
   const live = turnIn(props.turn, root)
-  const turns = [...earlier.turns.filter((x) => !seen.has(x.seq)), ...latest.filter((x) => x.seq !== live?.seq)]
-  if (live) turns.push(live)
+  const turns = earlier.gap
+    ? earlier.turns
+    : [...earlier.turns.filter((x) => !seen.has(x.seq)), ...latest.filter((x) => x.seq !== live?.seq)]
+  if (live && !earlier.gap) turns.push(live)
+  const page = (args: { before: number } | { after: number }) =>
+    model.client.request<{ turns: GroupTurn[] }>("bots.groupThreadRead", { id: group.id, root, ...args })
+  const later = async () => {
+    const got = await page({ after: turns.at(-1)?.seq ?? 0 }).catch(() => null)
+    if (!got) return toast(t("bots.jumpFailed"))
+    const joined = got.turns.length < THREAD_PAGE || got.turns.some((x) => seen.has(x.seq))
+    setEarlier((now) => ({ ...now, turns: [...now.turns, ...got.turns], gap: !joined }))
+  }
   const more = !!read.value && latest.length >= THREAD_PAGE && earlier.more
   const loading = useRef(false)
   const older = async (): Promise<boolean> => {
@@ -231,12 +245,8 @@ function ThreadPane(props: SideProps & { root: string }) {
     if (!more || !first || loading.current) return false
     loading.current = true
     try {
-      const got = await model.client.request<{ turns: GroupTurn[] }>("bots.groupThreadRead", {
-        id: group.id,
-        root,
-        before: first,
-      })
-      setEarlier((now) => ({ turns: [...got.turns, ...now.turns], more: got.turns.length >= THREAD_PAGE }))
+      const got = await page({ before: first })
+      setEarlier((now) => ({ ...now, turns: [...got.turns, ...now.turns], more: got.turns.length >= THREAD_PAGE }))
       return got.turns.length > 0
     } catch {
       return false
@@ -257,13 +267,23 @@ function ThreadPane(props: SideProps & { root: string }) {
       props.setTarget(null)
       return
     }
-    void older().then((went) => {
-      if (!went) {
+    const seq = Number.parseInt(target.ref, 10)
+    const far = seq < (turns[0]?.seq ?? 0) && more && !earlier.gap
+    const went = far
+      ? page({ before: seq + THREAD_PAGE / 2 }).then((got) => {
+          const found = got.turns.some((x) => x.seq === seq)
+          if (found) setEarlier({ turns: got.turns, more: got.turns.length >= THREAD_PAGE, gap: true })
+          return found
+        })
+      : older()
+    void went
+      .catch(() => false)
+      .then((ok) => {
+        if (ok) return
         props.setTarget(null)
         toast(t("bots.quoteMissing"))
-      }
-    })
-  }, [target, ready, turns.length])
+      })
+  }, [target, ready, turns.length, turns[0]?.seq])
   return (
     <div className="flex min-h-0 flex-1 flex-col" data-group-thread={root}>
       {!read.value ? (
@@ -295,6 +315,11 @@ function ThreadPane(props: SideProps & { root: string }) {
               counts={{ quoted: new Map(), threads: new Map() }}
               members={props.group.members}
             />
+            {earlier.gap && (
+              <Button variant="link" className="mx-auto block" data-thread-later="" onClick={() => void later()}>
+                {t("bots.peekNewer")}
+              </Button>
+            )}
           </div>
         </>
       )}
@@ -305,6 +330,7 @@ function ThreadPane(props: SideProps & { root: string }) {
           thread={thread}
           disabled={false}
           reload={() => {
+            setEarlier({ turns: [], more: true })
             read.reload()
             props.reload()
           }}
@@ -354,6 +380,7 @@ function Manage(props: SideProps) {
 
 export function GroupSide(props: SideProps) {
   const inThread = props.tab === "threads" && props.thread
+  const search = props.tab === "search"
   const body = useRef<HTMLDivElement>(null)
   const toBoard = props.tab === "board"
   const first = props.marked[0]
@@ -362,22 +389,22 @@ export function GroupSide(props: SideProps) {
   }, [toBoard, first])
   return (
     <div className="flex min-h-0 flex-1 flex-col" data-group-side={inThread ? "threads" : props.tab}>
-      {(props.close || inThread) && (
+      {(props.close || inThread || search) && (
         <div className="flex min-h-12 flex-none items-center gap-1 border-b-hairline border-border px-3.5 py-1.5">
-          {inThread && (
+          {(inThread || search) && (
             <Button
               variant="icon"
               className="-ml-1.5"
               aria-label={t("bots.sideBack")}
               title={t("bots.sideBack")}
               data-thread-back=""
-              onClick={() => props.setThread(null)}
+              onClick={() => (search ? props.setTab("members") : props.setThread(null))}
             >
               <Mark is="back" />
             </Button>
           )}
           <strong className="min-w-0 flex-1 truncate text-title font-semibold">
-            {t(inThread ? "bots.threadTitle" : "bots.sideTitle")}
+            {t(inThread ? "bots.threadTitle" : search ? "bots.searchTitle" : "bots.sideTitle")}
           </strong>
           {props.close && (
             <Button
@@ -395,6 +422,14 @@ export function GroupSide(props: SideProps) {
       )}
       {inThread ? (
         <ThreadPane key={inThread} {...props} root={inThread} />
+      ) : search ? (
+        <SearchPane
+          model={props.model}
+          group={props.group}
+          locale={props.locale}
+          open={props.reveal}
+          gone={props.reload}
+        />
       ) : (
         <div ref={body} className="flex min-h-0 flex-1 flex-col overflow-y-auto">
           <Members {...props} />

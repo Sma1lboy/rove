@@ -99,6 +99,28 @@ export const en = {
   offerRoom: "The board has room for {count} more. The first {count} ticked are added; the rest stay here.",
   offerNoRoom: "The board is full. Remove items from it first; these stay here.",
   tookLeft: "{count} did not fit because the board is full. They are still on the suggestion above.",
+  searchOpen: "Search messages",
+  searchTitle: "Search this group",
+  searchField: "Search this group's messages",
+  searchScope:
+    "Looks only at what you and the bots said in {name}, threads included. Other groups and private chats are not searched.",
+  searchNone: "No message in {name} contains “{q}”. Every message was checked.",
+  searchAll: "{count} messages found. Every message in this group was checked.",
+  searchAllOne: "1 message found. Every message in this group was checked.",
+  searchPart: "{count} found so far. Checked back to {date}; earlier messages are not checked yet.",
+  searchMore: "Search earlier",
+  searchFailed:
+    "The search stopped before it finished, so this is not “no results”. Try again to pick up where it stopped.",
+  searchUnread:
+    "{count} parts of this group's history could not be read, so they were not searched. A match in those parts would not show here.",
+  searchUnreadOne:
+    "One part of this group's history could not be read, so it was not searched. A match in that part would not show here.",
+  searchKept: "The messages listed above are real matches and open as usual.",
+  searchRetry: "Try again",
+  searchThread: "in a thread",
+  peekBack: "Back to where you were",
+  peekNewer: "Load later messages",
+  jumpFailed: "Could not open that message. Check the connection and try again.",
 }
 
 export const zh: typeof en = {
@@ -202,4 +224,22 @@ export const zh: typeof en = {
   offerRoom: "白板只剩 {count} 个位置。勾选的前 {count} 条会加上，其余留在这里。",
   offerNoRoom: "白板满了。先从白板删掉一些；这几条会留在这里。",
   tookLeft: "有 {count} 条没放下，因为白板满了。它们还留在上面的提议里。",
+  searchOpen: "搜索消息",
+  searchTitle: "搜索本群",
+  searchField: "搜索本群的消息",
+  searchScope: "只查你和 Bot 在「{name}」里说过的话，包括线程。不查别的群，也不查私聊。",
+  searchNone: "「{name}」里没有消息包含「{q}」。全部消息都查过了。",
+  searchAll: "找到 {count} 条。本群全部消息都查过了。",
+  searchAllOne: "找到 1 条。本群全部消息都查过了。",
+  searchPart: "目前找到 {count} 条。已查到 {date}，更早的还没查。",
+  searchMore: "继续往前查",
+  searchFailed: "这次没查完，不能当成没有结果。点「再试一次」从断开的地方接着查。",
+  searchUnread: "本群有 {count} 处历史读不出来，那几处没查。那里要是有匹配，这里看不到。",
+  searchUnreadOne: "本群有 1 处历史读不出来，那一处没查。那里要是有匹配，这里看不到。",
+  searchKept: "上面列出的都是真实匹配，可以照常打开。",
+  searchRetry: "再试一次",
+  searchThread: "线程里",
+  peekBack: "回到刚才的位置",
+  peekNewer: "加载更晚的消息",
+  jumpFailed: "没能打开那条消息。检查连接后再试。",
 }

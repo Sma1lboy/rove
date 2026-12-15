@@ -360,7 +360,8 @@ export const groupOps: OpTable = {
       const msg = readMessage(id, root)
       if (!msg) throw new BridgeError("BAD_ARGS", "Thread not found")
       const before = args.before === undefined ? Number.POSITIVE_INFINITY : integer(args, "before")
-      return { root, quote: msg.quote, turns: threadTurns(id, root, before, GROUP_THREAD_PAGE) }
+      const after = args.after === undefined ? undefined : integer(args, "after")
+      return { root, quote: msg.quote, turns: threadTurns(id, root, before, GROUP_THREAD_PAGE, after) }
     },
   },
   "bots.boardRead": {

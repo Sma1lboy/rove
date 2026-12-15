@@ -54,6 +54,14 @@ Hover a message (tap it on a phone, or Tab to it) for **Reply**, **Thread**, **A
 
 Reading back up doesn't move when new messages arrive; **Latest** takes you down again.
 
+### Find an old message
+
+The magnifier in the header (on a phone, **Search messages** in the group menu) searches this group: what you and the bots said in it, threads included. It does not look in other groups or in private chats, and it does not match a reply that failed, was stopped half way, or a bot's reason for staying quiet. Type a word, a number or a few words in any order; case does not matter, and Chinese is matched as written.
+
+Results are listed newest first, each with who said it and when. Click one and the chat shows that message with the few messages around it, without loading everything in between; a thread reply opens its thread at that reply. **Back to where you were** returns to the place you were reading, and whatever you had typed is still in the box. Sending a message also returns you to the newest one. A board item's source and a quoted reply open old messages the same way.
+
+A long history is read in steps. When the list ends with "Checked back to" a date, earlier messages have not been looked at yet: **Search earlier** continues from there. "No message contains" is only said when every message was checked. If the connection drops the panel says the search did not finish and offers **Try again**, and if part of the history cannot be read it says how many parts were skipped. What is already listed stays usable in both cases.
+
 ## From talk to tracked work
 
 Three things are kept apart: what was **said in the group**, what is **on this group's board**, and what was **handed to a workspace's Kanban or to a session**. Only you move something from one to the next.
