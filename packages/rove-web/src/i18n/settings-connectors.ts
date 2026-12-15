@@ -5,8 +5,7 @@ export const connectorsEn = {
   e2bKeyField: "E2B API key",
   e2bConnect: "Connect",
   e2bChecking: "Checking with E2B",
-  e2bGetKey:
-    "Get a key from your E2B dashboard. Rove checks it with E2B once, then keeps it in your Rove folder, readable only by you.",
+  e2bGetKey: "Get a key from your E2B dashboard. It stays in your Rove folder, readable only by you.",
   e2bFrom: {
     env: "Key from E2B_API_KEY",
     saved: "Key saved in Rove",
@@ -25,8 +24,7 @@ export const connectorsEn = {
   phone: "Other devices",
   phoneHint: "Open this computer's Rove on a phone or another computer, no VPN or tunnel to set up.",
   phoneTitle: "Pair a device",
-  phoneNote:
-    "Scan with a phone, or type the code on another computer. It connects through Rove's relay, end-to-end encrypted.",
+  phoneNote: "Scan with a phone, or type the code on another computer.",
   phoneShow: "Show code",
   phoneHide: "Done",
   phoneMaking: "Making a code",
@@ -102,8 +100,7 @@ export const connectorsEn = {
   detail: "git over {protocol} · SSH key {ssh}",
   synced: "{machine} now uses @{login}",
   inbox: "Inbox",
-  inboxHint:
-    "An end-to-end encrypted address outside agents can post to. Each message shows up under External messages in the sidebar, and starts an agent only if its token allows it; the relay in between can't read it.",
+  inboxHint: "An address outside agents can post to. Messages show up under External messages.",
   inboxTitle: "Encrypted inbox",
   inboxNote:
     "Give a token to an agent you trust, like Grok Bot. What it sends reaches an agent only marked as untrusted.",
@@ -155,11 +152,9 @@ export const connectorsEn = {
     "The prompt has everything the agent needs to send: installing age, the envelope, the limits and how to retry.",
   inboxDone: "Done",
   mcp: "MCP server",
-  mcpHint:
-    "Opt-in Model Context Protocol server for external clients without shell access (Claude Desktop, Cursor, Codex). Terminal sessions inside Rove should use `rove api` directly.",
+  mcpHint: "Lets clients without a shell (Claude Desktop, Cursor) drive Rove.",
   mcpTitle: "Local MCP server",
-  mcpNote:
-    "Disabled by default. Loopback HTTP listens only on 127.0.0.1 with Bearer token auth; stdio runs on demand via `rove mcp`.",
+  mcpNote: "Off by default. Listens on this computer only.",
   mcpOff: "Off",
   mcpListening: "Listening",
   mcpStopped: "Stopped",
@@ -188,7 +183,7 @@ export const connectorsZh: typeof connectorsEn = {
   e2bKeyField: "E2B API key",
   e2bConnect: "连接",
   e2bChecking: "正在向 E2B 核对",
-  e2bGetKey: "在 E2B 控制台拿一个 key。Rove 先向 E2B 核对一次，然后存在你的 Rove 目录里，只有你能读。",
+  e2bGetKey: "在 E2B 控制台拿一个 key。它存在你的 Rove 文件夹里，只有你能读。",
   e2bFrom: {
     env: "key 来自 E2B_API_KEY",
     saved: "key 存在 Rove 里",
@@ -206,7 +201,7 @@ export const connectorsZh: typeof connectorsEn = {
   phone: "其他设备",
   phoneHint: "在手机或另一台电脑上打开这台电脑的 Rove，不用装 VPN，也不用配隧道。",
   phoneTitle: "配对设备",
-  phoneNote: "手机扫码，另一台电脑输入配对码。连接经过 Rove 的中继，端到端加密。",
+  phoneNote: "用手机扫码，或在另一台电脑上输入这串码。",
   phoneShow: "显示配对码",
   phoneHide: "完成",
   phoneMaking: "正在生成",
@@ -281,8 +276,7 @@ export const connectorsZh: typeof connectorsEn = {
   detail: "git 走 {protocol} · SSH 密钥 {ssh}",
   synced: "{machine} 现在使用 @{login}",
   inbox: "收件箱",
-  inboxHint:
-    "一个端到端加密的地址，外部 agent 可以往里投消息。每条消息出现在侧栏的「外部消息」里，只有 token 允许时才会启动 agent；中间的中继读不到内容。",
+  inboxHint: "外部 agent 可以往这个地址发消息。消息会出现在侧栏的「外部消息」里。",
   inboxTitle: "加密收件箱",
   inboxNote: "把 token 交给你信任的 agent，比如 Grok Bot。它发来的内容交给 agent 时都会标明不可信。",
   inboxNew: "新建 token",
@@ -331,10 +325,9 @@ export const connectorsZh: typeof connectorsEn = {
   inboxCopyPromptNote: "提示词里有对方发送所需的一切：安装 age、信封格式、频率限制和重试方式。",
   inboxDone: "完成",
   mcp: "MCP 服务",
-  mcpHint:
-    "按需开启的 Model Context Protocol 服务，供没有 shell 权限的外部客户端（Claude Desktop、Cursor、Codex 等）遥控 Rove。Rove 终端内的 agent 直接用 `rove api` 即可。",
+  mcpHint: "让没有 shell 的客户端（Claude Desktop、Cursor）也能操作 Rove。",
   mcpTitle: "本地 MCP 服务",
-  mcpNote: "默认关闭。HTTP 端点仅监听 127.0.0.1 并校验 Bearer token；stdio 模式可随时通过 `rove mcp` 按需启动。",
+  mcpNote: "默认关闭。只在本机监听。",
   mcpOff: "未开启",
   mcpListening: "监听中",
   mcpStopped: "已停止",

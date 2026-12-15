@@ -103,7 +103,7 @@ export const en = {
   },
   newSession: {
     title: "New session",
-    tagline: "Describe the task. Pick a folder if it works on code. The session starts with your first message.",
+    tagline: "Describe the task. Pick a folder if it works on code.",
     placeholder: "Describe a task or ask a question",
     start: "Start session",
     later: "Start later…",
@@ -203,7 +203,6 @@ export const en = {
     turn: "Turn finished",
     emptyActive: "No sessions here. Start one from New session.",
     emptyArchived: "Nothing archived here. Archive a session from its row menu.",
-    keys: "tab workspace · a archived · enter open · q close",
   },
   search: {
     tasks: "Sessions",
@@ -350,7 +349,7 @@ export const zh: typeof en = {
   },
   newSession: {
     title: "新会话",
-    tagline: "描述任务。要动代码就选一个文件夹。发出第一条消息，会话就开始。",
+    tagline: "描述任务。要动代码就选一个文件夹。",
     placeholder: "描述一个任务，或提个问题",
     start: "开始会话",
     later: "稍后启动…",
@@ -450,7 +449,6 @@ export const zh: typeof en = {
     turn: "本轮已结束",
     emptyActive: "这里还没有会话。从「新建会话」开始一个。",
     emptyArchived: "这里没有已归档的会话。在会话的右键菜单里归档。",
-    keys: "tab 切换工作区 · a 已归档 · enter 打开 · q 关闭",
   },
   search: {
     tasks: "会话",

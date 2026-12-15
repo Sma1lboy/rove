@@ -45,12 +45,10 @@ export const en = {
       termEngine_xterm: "xterm.js",
       termEngine_ghostty: "Ghostty (Worker)",
       shell: "Default shell",
-      shellNote:
-        "The program a new terminal starts, as a full path such as /bin/bash. Leave blank to use your login shell.",
+      shellNote: "A full path such as /bin/bash. Blank uses your login shell.",
       shellPlaceholder: "Login shell ({shell})",
       worktreeCustom: "Custom worktree folder",
-      worktreeCustomNote:
-        "A full path, or one that starts with ~ or $project_dir. Setting it switches the location to Custom.",
+      worktreeCustomNote: "A full path, or one starting with ~ or $project_dir.",
       clearField: "Reset to default",
       nativeTerminal: "Native Ghostty terminal",
       nativeTerminalNote:
@@ -58,7 +56,6 @@ export const en = {
     },
     appearance: appearanceEn,
     notifications: {
-      toastNote: "A popup in the corner of this page.",
       volume: "Chime volume",
     },
     about: aboutEn,
@@ -88,7 +85,7 @@ export const en = {
       unsupportedPlatform: "unsupported platform",
     },
     feedback: {
-      hint: "Files a public GitHub issue on the Rove repo, through `gh` on the machine running rove. Without a signed-in `gh` you get a prefilled link to open instead.",
+      hint: "Files a public GitHub issue on the Rove repo.",
       kindLabel: "Kind",
       kindBug: "Bug",
       kindIdea: "Idea",
@@ -109,9 +106,7 @@ export const en = {
     },
   },
   prefs: {
-    languageHint: "Display language, shared with the TUI.",
     soundHint: "chime, plus a desktop notification while this tab is in the background",
-    soundVolumeHint: "Plays the new level when you pick it.",
     push: "Notify when this page is closed",
     pushHint:
       "This browser gets a notification when a session finishes, needs you or fails, even with no Rove page open. Follows the cross-session switch.",
@@ -126,7 +121,7 @@ export const en = {
     classifierConnection: "Classifier connection",
     unset: "(none)",
     modeAuto: "Auto (follow the browser)",
-    themePreviewHint: "Point at a theme to see this page in it; click to keep it. The TUI follows.",
+    themePreviewHint: "Hover to preview, click to keep.",
     themeUser: "yours",
     themePackage: "pkg",
     themeInstalled: "Installed",
@@ -160,15 +155,14 @@ export const en = {
     keysYaml: "The file is read on the Mac; changes apply when you come back to this page.",
   },
   keys: {
-    editHint:
-      "Click a key to record a new one, then press the key you want. To put it behind the prefix, press the prefix key first. The × removes it.",
+    editHint: "Click a key, then press the new one. Press the prefix first to put it behind the prefix.",
     reset: "Reset",
     recordFor: "Record a key for {name}",
     removeFor: "Remove the key for {name}",
     modNoTask: "Select a session before using a mod chord.",
     modChords: "Mod chords",
     agent: "Change them with an agent",
-    agentHint: "opens a Scratch session; reopen Settings to see what it changed.",
+    agentHint: "opens a Scratch session.",
     agentFailed: "couldn't open the session; try again.",
     agentPrompt:
       "Change my Rove keybindings. Ask me first what I want changed, unless I already said. Edit {path} (create it if it is missing; keep existing entries and comments you were not asked to change). The format, every binding id and its default chord are in https://github.com/sma1lboy/rove/blob/main/docs/KEYBINDINGS.md (see Customizing). Only use binding ids listed there; a direct override replaces that binding's whole chord list, and null unbinds. The file must stay valid YAML: check it parses (for example with `ruby -ryaml -e 'YAML.load_file(ARGV[0])' {path}` or any YAML parser you have). Rove reloads it live, and unknown ids or invalid chords are ignored with a warning, so when you are done tell me what you changed and ask me to reopen Settings → Keybindings: it lists every applied override and every warning.",
@@ -295,17 +289,16 @@ export const zh: typeof en = {
       termEngine_xterm: "xterm.js",
       termEngine_ghostty: "Ghostty（Worker）",
       shell: "默认 shell",
-      shellNote: "新终端启动的程序，填完整路径，例如 /bin/bash。留空时使用你的登录 shell。",
+      shellNote: "完整路径，例如 /bin/bash。留空用登录 shell。",
       shellPlaceholder: "登录 shell（{shell}）",
       worktreeCustom: "自定义 worktree 文件夹",
-      worktreeCustomNote: "填完整路径，或以 ~ 或 $project_dir 开头的路径。填了之后位置会切到「自定义」。",
+      worktreeCustomNote: "完整路径，或以 ~ 或 $project_dir 开头。",
       clearField: "恢复默认",
       nativeTerminal: "原生 Ghostty 终端",
       nativeTerminalNote: "在 macOS 桌面端用原生 libghostty（Metal）渲染终端，替代网页渲染器。灰度阶段默认关闭。",
     },
     appearance: appearanceZh,
     notifications: {
-      toastNote: "本页角落里的弹出提示。",
       volume: "提示音音量",
     },
     about: aboutZh,
@@ -335,7 +328,7 @@ export const zh: typeof en = {
       unsupportedPlatform: "平台不支持",
     },
     feedback: {
-      hint: "通过运行 rove 那台机器上的 `gh`，在 Rove 仓库提一个公开的 GitHub issue。没有登录 `gh` 时会给你一条预填好的链接。",
+      hint: "在 Rove 仓库提一个公开的 GitHub issue。",
       kindLabel: "类型",
       kindBug: "缺陷",
       kindIdea: "想法",
@@ -355,9 +348,7 @@ export const zh: typeof en = {
     },
   },
   prefs: {
-    languageHint: "显示语言，与 TUI 共用同一设置。",
     soundHint: "提示音；本页在后台时另发桌面通知",
-    soundVolumeHint: "选中后会播放新音量。",
     push: "页面关闭时也通知",
     pushHint: "会话完成、需要你或出错时，即使没有打开任何 Rove 页面，这个浏览器也会收到通知。跟随「跨会话通知」开关。",
     pushUnsupported: "这个浏览器在这里收不到推送：需要 https（或 localhost），iPhone/iPad 上还要先把页面添加到主屏幕。",
@@ -370,7 +361,7 @@ export const zh: typeof en = {
     classifierConnection: "分类器连接",
     unset: "（无）",
     modeAuto: "自动（跟随浏览器）",
-    themePreviewHint: "鼠标指向一个主题，整页就换成它看看；点一下就定下来。TUI 也会跟着换。",
+    themePreviewHint: "悬停预览，点一下定下来。",
     themeUser: "自装",
     themePackage: "包",
     themeInstalled: "已安装",
@@ -402,14 +393,14 @@ export const zh: typeof en = {
     keysYaml: "该文件在 Mac 上读取，改动会在你回到本页时生效。",
   },
   keys: {
-    editHint: "点一个按键开始录入，再按你想要的键。想放到 prefix 后面，就先按 prefix 键。× 是删掉它。",
+    editHint: "点一个键，再按新的键。要放到前缀键后面，就先按前缀键。",
     reset: "恢复默认",
     recordFor: "为「{name}」录入按键",
     removeFor: "删掉「{name}」的按键",
     modNoTask: "使用模组快捷键前请先选中一个会话。",
     modChords: "模组快捷键",
     agent: "让 agent 来改",
-    agentHint: "会开一个 Scratch 会话；改好后重新打开设置就能看到。",
+    agentHint: "会开一个 Scratch 会话。",
     agentFailed: "会话没打开，再试一次。",
     agentPrompt:
       "帮我改 Rove 的快捷键。先问我想改什么，除非我已经说过。编辑 {path}（不存在就新建；没让你改的条目和注释都保留）。格式、每个 binding id 及其默认按键见 https://github.com/sma1lboy/rove/blob/main/docs/KEYBINDINGS.md（Customizing 一节）。只用那里列出的 binding id；直接覆盖会替换该 binding 的整个按键列表，null 表示解绑。文件必须保持合法 YAML：确认它能解析（比如 `ruby -ryaml -e 'YAML.load_file(ARGV[0])' {path}`，或任何你有的 YAML 解析器）。Rove 会实时重新加载它，未知 id 或无效按键会被忽略并给出警告，所以改完后告诉我改了什么，并请我重新打开 设置 → 快捷键：那里会列出所有生效的覆盖和所有警告。",

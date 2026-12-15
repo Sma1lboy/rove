@@ -302,7 +302,6 @@ function WorkspaceSessions({ scope, model }: { scope: string; model: AppModel })
           })}
         </div>
       )}
-      {!picked && <p className="mt-2.5 mb-0 text-meta text-subtle touch:hidden">{t("sessions.keys")}</p>}
     </div>
   )
 }

@@ -49,7 +49,6 @@ export function NotificationsSection({ model }: { model: AppModel }) {
       <Toggle
         settingId="notifications.toast"
         label={ts("general.toast")}
-        hint={t("settings.notifications.toastNote")}
         checked={prefs.toast}
         onChange={(next) => set("toast", next)}
       />
@@ -66,7 +65,6 @@ export function NotificationsSection({ model }: { model: AppModel }) {
       <Choice
         settingId="notifications.soundVolume"
         label={t("settings.notifications.volume")}
-        hint={t("prefs.soundVolumeHint")}
         value={prefs.soundVolume}
         picks={(choicesOf(state, "soundVolume") as number[]).map((value) => ({
           value,
