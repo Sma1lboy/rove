@@ -37,9 +37,17 @@ describe("what a Claude bot's engine may load", () => {
     expect(options.persistSession).toBe(false)
   })
 
+  it.each(["--group", "--judge"])(
+    "a %s call brings its own title, so Claude makes no call to name it",
+    async (flag) => {
+      expect((await sdkOptions([flag])).title).toBeTruthy()
+    },
+  )
+
   it("a private chat keeps the user's Claude settings and memory", async () => {
     const options = await sdkOptions([])
     expect(options.settingSources).toEqual(["user", "project", "local"])
     expect(options.settings).toBeUndefined()
+    expect(options.title).toBeUndefined()
   })
 })
