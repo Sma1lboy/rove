@@ -21,14 +21,17 @@ import {
   PAGE,
   PAGE_SCROLL,
   PAGE_TITLE,
-  PG_GROW,
-  PG_ISSUE_LINE,
-  PG_ISSUE_NUM,
   PG_LIST,
+  PG_ROW_LINE,
+  PG_ROW_SUB,
+  PG_ROW_WHEN,
   PG_TOP,
   pgHintClass,
+  pgRowClass,
+  pgRowNameClass,
 } from "./ui/page.ts"
 import { Pending, staleClass } from "./ui/stale.tsx"
+import { StatusGlyph } from "./ui/status-orb.tsx"
 import { Tabs } from "./ui/tabs.tsx"
 import { ToolbarSearch } from "./ui/toolbar-search.tsx"
 import { TOOLBAR_HEIGHT } from "./ui/toolbar.ts"
@@ -141,7 +144,7 @@ function WorkspaceSessions({ scope, model }: { scope: string; model: AppModel })
     <div className={`group/pane ${layout}`} tabIndex={0} ref={root}>
       <div className={PG_TOP}>
         <h1 className={PAGE_TITLE}>{t("sessions.title")}</h1>
-        <span className={`mono touch:empty:hidden! text-muted-foreground ${pgHintClass(true)}`}>
+        <span className={`touch:empty:hidden! text-muted-foreground ${pgHintClass(false)}`}>
           {repo ? projectLabel(repo, repos) : t("sessions.allProjects")}
         </span>
       </div>
@@ -260,43 +263,40 @@ function WorkspaceSessions({ scope, model }: { scope: string; model: AppModel })
               <div
                 key={task.id}
                 data-row={index}
-                className={`flex items-center gap-2 rounded-sm px-2.5 py-1.5 cursor-pointer ${index === at ? "bg-menu" : "hover:bg-hover"}`}
+                className={pgRowClass(index === at)}
                 onClick={() => open(task.id)}
                 onContextMenu={(e) => {
                   setCursor(index)
                   openMenu(e, tuckRare(taskMenu(model, task, null), t("menu.more")))
                 }}
               >
-                <div className={`${PG_ISSUE_LINE} flex-1`}>
-                  <span className={`flex flex-col ${PG_GROW}`} title={task.label}>
-                    <span className="truncate">{task.label}</span>
-                    {tab === "archived" && task.branch && (
-                      <span className="truncate font-mono text-meta text-muted-foreground">{task.branch}</span>
+                <span className={PG_ROW_LINE} title={task.label}>
+                  <span className={pgRowNameClass(false)}>{task.label}</span>
+                  <span className={PG_ROW_WHEN}>
+                    {Number.isFinite(changed) ? relativeAge(changed, now) : ""}
+                    {tab === "active" && <StatusGlyph status={task.rowStatus} />}
+                    {tab === "archived" && (
+                      <Button
+                        variant="icon"
+                        title={tc("tasks", "menu.unarchive")}
+                        aria-label={tc("tasks", "menu.unarchive")}
+                        disabled={task.deleting || task.machine?.stale}
+                        onClick={(e) => {
+                          e.stopPropagation()
+                          void archiveFlow(model, task)
+                        }}
+                      >
+                        <IconArchiveOff className="size-3.5" aria-hidden="true" />
+                      </Button>
                     )}
                   </span>
-                  {repo === null && !isNoProject(task) ? (
-                    <span className={`mono text-meta ${PG_ISSUE_NUM}`}>
-                      {isBot(task) ? t("bots.group") : projectLabel(task.repo, repos)}
-                    </span>
-                  ) : null}
-                  <span className={`mono text-meta ${PG_ISSUE_NUM}`}>
-                    {Number.isFinite(changed) ? relativeAge(changed, now) : ""}
-                  </span>
-                </div>
-                {tab === "archived" && (
-                  <Button
-                    variant="icon"
-                    title={tc("tasks", "menu.unarchive")}
-                    aria-label={tc("tasks", "menu.unarchive")}
-                    disabled={task.deleting || task.machine?.stale}
-                    onClick={(e) => {
-                      e.stopPropagation()
-                      void archiveFlow(model, task)
-                    }}
-                  >
-                    <IconArchiveOff className="size-3.5" aria-hidden="true" />
-                  </Button>
-                )}
+                </span>
+                <span className={PG_ROW_SUB}>
+                  {repo === null && !isNoProject(task) && (
+                    <span className="flex-none">{isBot(task) ? t("bots.group") : projectLabel(task.repo, repos)}</span>
+                  )}
+                  {task.branch && <span className="truncate font-mono">{task.branch}</span>}
+                </span>
               </div>
             )
           })}

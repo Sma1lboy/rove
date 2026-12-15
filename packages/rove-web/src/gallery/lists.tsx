@@ -7,7 +7,7 @@ import { Chip } from "../ui/chip.tsx"
 import { LaunchRailRow } from "../ui/launch-row.tsx"
 import { MC_GROUP } from "../ui/machines.ts"
 import { type Option, OptionRow } from "../ui/option-row.tsx"
-import { PG_GROW, PG_ISSUE_LINE, PG_ISSUE_NUM, PG_ISSUE_SUB, PG_LIST, pgIssueClass } from "../ui/page.ts"
+import { PG_GROW, PG_LIST, PG_ROW_LINE, PG_ROW_SUB, PG_ROW_WHEN, pgRowClass, pgRowNameClass } from "../ui/page.ts"
 import { PhoneGroup, PhoneListRow } from "../ui/phone.tsx"
 import { RailNavRow } from "../ui/rail-nav.tsx"
 import { projectHead } from "../ui/rail.ts"
@@ -247,22 +247,23 @@ function Pages() {
           <span className="font-mono text-meta text-subtle">{did}</span>
         </div>
       </Tile>
-      <Tile name="pgIssueClass (number + title + second line)" from="ui/page.ts">
+      <Tile name="pgRowClass (title + when, second line)" from="ui/page.ts">
         <div className={`${PG_LIST} w-full`}>
           {ISSUES.map((issue, i) => (
             <Button
               key={issue.n}
               variant="row"
-              className={`${pgIssueClass(cursor === i)} text-left`}
+              className={`${pgRowClass(cursor === i)} text-left`}
               onClick={() => setCursor(i)}
             >
-              <span className={PG_ISSUE_NUM}>#{issue.n}</span>
-              <span className={PG_ISSUE_LINE}>
-                <span className={PG_GROW}>{issue.title}</span>
+              <span className={PG_ROW_LINE}>
+                <span className={pgRowNameClass(false)}>{issue.title}</span>
+                <span className={PG_ROW_WHEN}>{issue.age}</span>
               </span>
-              <span className={PG_ISSUE_SUB}>
-                <span className={PG_GROW}>{issue.sub}</span>
-                <span>{issue.age}</span>
+              <span className={PG_ROW_SUB}>
+                <span className={PG_GROW}>
+                  #{issue.n} · {issue.sub}
+                </span>
               </span>
             </Button>
           ))}

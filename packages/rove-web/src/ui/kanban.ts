@@ -31,7 +31,7 @@ export const kbCardClass = (o: { readonly selected: boolean; readonly attention:
 export const KB_CARD_HEAD = "flex items-start justify-between gap-2"
 export const kbCardTitleClass = (done: boolean): string =>
   `min-w-0 font-sans text-body font-medium leading-snug wrap-anywhere ${done ? "text-muted-foreground" : "text-foreground"}`
-export const KB_CARD_ID = "flex-none pt-px font-mono text-meta text-subtle-foreground"
+export const KB_CARD_ID = "flex-none pt-px font-sans text-meta tabular-nums text-subtle-foreground"
 export const KB_CARD_BODY = `line-clamp-2 whitespace-pre-wrap wrap-anywhere text-muted-foreground ${META}`
 export const KB_CARD_FOOT = "flex items-center justify-between gap-2 pt-0.5 font-sans text-meta text-subtle-foreground"
 export const KB_CARD_BADGE = "rounded-xs bg-secondary px-1.5 py-px font-sans text-meta"

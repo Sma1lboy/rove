@@ -25,11 +25,11 @@ export {
 } from "@sma1lboy/rove-ui/popover-recipes.ts"
 
 export const NEW_SESSION =
-  "flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto p-4 narrow:px-3 keyboard:py-1.5 keyboard:[container-type:size] font-mono text-meta leading-[1.5] font-normal not-italic normal-nums"
+  "flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto p-4 narrow:px-3 keyboard:py-1.5 keyboard:[container-type:size] font-sans text-meta leading-[1.5] font-normal not-italic normal-nums"
 export const HERO =
   "flex min-h-0 flex-1 flex-col items-center justify-center gap-1.5 overflow-hidden text-center keyboard:hidden"
 
-export const COMPOSER = "relative mx-auto flex w-full max-w-[104ch] flex-none flex-col gap-2 keyboard:mt-auto"
+export const COMPOSER = "relative mx-auto flex w-full max-w-187 flex-none flex-col gap-2 keyboard:mt-auto"
 export const SESSION_COMPOSER = `${COMPOSER} narrow:flex-row narrow:flex-wrap narrow:[&>div]:w-full`
 export const NOTE = "order-first narrow:order-last flex flex-none flex-col gap-1"
 export const CARD = `relative flex flex-col gap-2 ${COMPOSER_FRAME} px-3 py-2.5 keyboard:min-h-0 keyboard:max-h-[100cqh] keyboard:py-2`

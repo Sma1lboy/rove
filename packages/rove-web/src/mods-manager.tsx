@@ -35,6 +35,7 @@ import { SHEET_LIST, SHEET_SEP, Sheet, SheetRow } from "./ui/sheet.tsx"
 import { SectionPending } from "./ui/stale.tsx"
 import { Switch } from "./ui/switch.tsx"
 import { Tabs } from "./ui/tabs.tsx"
+import { TOOLBAR_HEIGHT } from "./ui/toolbar.ts"
 
 function monogram(name: string): string {
   const words = name.split(/[\s._-]+/).filter(Boolean)
@@ -337,6 +338,8 @@ export function ModsManager({ model }: { model: AppModel }) {
       <div className={PG_TOP}>
         <h1 className={PAGE_TITLE}>{copy.title}</h1>
         <Tabs
+          boxed
+          className={TOOLBAR_HEIGHT}
           tabs={[
             { id: "installed", label: t("mods.manage.tabInstalled") },
             { id: "market", label: t("mods.manage.tabMarket") },

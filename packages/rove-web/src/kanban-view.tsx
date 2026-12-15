@@ -372,10 +372,10 @@ export function KanbanView({ model }: { model: AppModel }) {
           />
         ))}
         {col.issues.length === 0 && col.hiddenCount === 0 && (
-          <p className={`mono text-muted-foreground ${KB_CARDS_NOTE}`}>{kanban.columnEmpty}</p>
+          <p className={`text-muted-foreground ${KB_CARDS_NOTE}`}>{kanban.columnEmpty}</p>
         )}
         {col.hiddenCount > 0 && (
-          <p className={`mono text-muted-foreground ${KB_CARDS_NOTE}`}>
+          <p className={`text-muted-foreground ${KB_CARDS_NOTE}`}>
             {fill(kanban.more, { count: String(col.hiddenCount) })}
           </p>
         )}

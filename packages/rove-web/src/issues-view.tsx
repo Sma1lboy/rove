@@ -26,14 +26,15 @@ import {
   PAGE_SCROLL,
   PAGE_TITLE,
   PG_GROW,
-  PG_ISSUE_LINE,
-  PG_ISSUE_NUM,
-  PG_ISSUE_SUB,
   PG_LIST,
   PG_NOTICE,
+  PG_ROW_LINE,
+  PG_ROW_SUB,
+  PG_ROW_WHEN,
   SOURCE_TOP,
   pgHintClass,
-  pgIssueClass,
+  pgRowClass,
+  pgRowNameClass,
 } from "./ui/page.ts"
 import { PhonePage } from "./ui/phone.tsx"
 import { Pending, staleClass } from "./ui/stale.tsx"
@@ -249,18 +250,19 @@ function IssueList({ model }: { model: AppModel }) {
               <div
                 key={item.number}
                 data-row={index}
-                className={pgIssueClass(index === at)}
+                className={pgRowClass(index === at)}
                 onClick={() => (index === at ? void startSelected() : setCursor(index))}
               >
-                <span className={`mono ${PG_ISSUE_NUM}`}>#{item.number}</span>
-                <span className={PG_ISSUE_LINE}>{item.title}</span>
-                <div className={PG_ISSUE_SUB}>
+                <span className={PG_ROW_LINE}>
+                  <span className={pgRowNameClass(false)}>{item.title}</span>
+                  <span className={PG_ROW_WHEN}>{Number.isFinite(updated) ? relativeAge(updated, now) : ""}</span>
+                </span>
+                <span className={PG_ROW_SUB}>
                   <span className={PG_GROW}>
-                    {[item.author, ...item.labels.slice(0, 2)].filter(Boolean).join(", ")}
+                    {[`#${item.number}`, item.author, ...item.labels.slice(0, 2)].filter(Boolean).join(" · ")}
                   </span>
                   {linked && <span>{fill(copy.linkedChip, { title: titleOf(linked) })}</span>}
-                  <span className="mono">{Number.isFinite(updated) ? relativeAge(updated, now) : ""}</span>
-                </div>
+                </span>
               </div>
             )
           })}
@@ -280,8 +282,8 @@ function IssueList({ model }: { model: AppModel }) {
     // biome-ignore lint/a11y/noNoninteractiveTabindex: the page takes the TUI page keys while focused
     <div className={PAGE_SCROLL} tabIndex={0} ref={root}>
       <div className={SOURCE_TOP}>
-        <h1 className={`${PAGE_TITLE} min-w-0 flex-1`}>{copy.title}</h1>
-        <span className={`mono touch:empty:hidden! text-muted-foreground ${pgHintClass(true)}`}>
+        <h1 className={`${PAGE_TITLE} min-w-0 flex-1`}>{nav.issues}</h1>
+        <span className={`touch:empty:hidden! text-muted-foreground ${pgHintClass(false)}`}>
           {repo ? projectLabel(repo, repos) : copy.noRepo}
           {mine ? `  ${copy.assignedFilter}` : ""}
         </span>

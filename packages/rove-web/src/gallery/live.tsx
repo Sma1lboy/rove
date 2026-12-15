@@ -47,6 +47,7 @@ import { createStore, useStore } from "../store.ts"
 import { TabStrip } from "../tab-strip.tsx"
 import { actionDrafts } from "../ui.ts"
 import { Select } from "../ui/select.tsx"
+import { SETTINGS_BODY } from "../ui/settings.ts"
 import { UpdateChip, UpdateView, updateState } from "../update-view.tsx"
 import { UsageView } from "../usage-page.tsx"
 import { UsageChips } from "../usage-view.tsx"
@@ -245,7 +246,9 @@ function Pick(props: {
         <div
           key={at}
           className={
-            props.page ? "relative flex h-150 min-w-0 flex-col overflow-hidden" : "max-h-150 min-w-0 overflow-y-auto"
+            props.page
+              ? "relative flex h-150 min-w-0 flex-col overflow-hidden"
+              : `${SETTINGS_BODY} max-h-150 min-w-0 overflow-y-auto`
           }
         >
           <CrashBoundary>{props.of[at]?.()}</CrashBoundary>

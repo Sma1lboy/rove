@@ -13,14 +13,16 @@ export const PG_ACTION_LINK = {
   kanban: "touch:after:-inset-x-0.75 touch:after:-top-1.5 touch:after:-bottom-1",
   header: "touch:after:-inset-x-0.75 touch:after:-top-2.5 touch:after:-bottom-1.25",
 } as const
-export const PG_LIST = "mt-2.5 flex flex-col gap-1.5"
+export const PG_LIST = "mt-2.5 flex flex-col"
 export const PG_NOTICE = "mx-0 mt-2 mb-0 text-meta leading-[inherit]"
 
-export const pgIssueClass = (cursor: boolean): string =>
-  `grid cursor-pointer grid-cols-[auto_minmax(0,1fr)] items-baseline gap-x-2.5 gap-y-0.5 rounded-sm px-2.5 py-1.5 ${cursor ? "bg-selected" : ""}`
-export const PG_ISSUE_LINE = "flex min-w-0 items-baseline gap-2.5"
-export const PG_ISSUE_NUM = "whitespace-nowrap text-muted-foreground"
-export const PG_ISSUE_SUB = "col-start-2 flex min-w-0 gap-2.5 text-meta leading-[inherit] text-muted-foreground"
+export const pgRowClass = (cursor: boolean): string =>
+  `flex min-w-0 cursor-pointer flex-col gap-0.5 rounded-sm px-2 py-1.5 select-none ${cursor ? "bg-selected" : "hover:bg-accent"}`
+export const PG_ROW_LINE = "flex min-w-0 items-center gap-2.5"
+export const pgRowNameClass = (off: boolean): string =>
+  `min-w-0 flex-1 truncate font-medium ${off ? "text-muted-foreground" : "text-foreground"}`
+export const PG_ROW_WHEN = "flex flex-none items-center gap-2 whitespace-nowrap text-meta text-muted-foreground"
+export const PG_ROW_SUB = "flex min-w-0 gap-2.5 text-meta text-muted-foreground"
 export const PG_GROW = "min-w-0 flex-1 truncate"
 
 export const RAIL_NAV = "flex max-h-[max(5rem,calc(100dvh-320px))] flex-col overflow-y-auto px-1.5 pb-2 narrow:px-2"
