@@ -162,9 +162,32 @@ async function longChat(): Promise<void> {
     fail(`scrolled to the start: turns shown were ${turns.join(",")}`)
   await page.close()
 }
+type Fiber = { child: Fiber | null; sibling: Fiber | null; alternate: Fiber | null; flags: number; tag: number }
+function countDraws(): void {
+  const drawn: number[] = []
+  const walk = (fiber: Fiber): number => {
+    let n = 0
+    for (let c = fiber.child; c; c = c.sibling) {
+      if (c.flags & 1 && (c.tag === 0 || c.tag === 15)) n++
+      if (!c.alternate || c.child !== c.alternate.child) n += walk(c)
+    }
+    return n
+  }
+  Reflect.set(window, "__drawn", drawn)
+  Reflect.set(window, "__REACT_DEVTOOLS_GLOBAL_HOOK__", {
+    supportsFiber: true,
+    renderers: new Map(),
+    inject: () => 1,
+    onCommitFiberUnmount() {},
+    onPostCommitFiberRoot() {},
+    checkDCE() {},
+    onCommitFiberRoot: (_: unknown, root: { current: Fiber }) => drawn.push(walk(root.current)),
+  })
+}
 async function readingPlace(width: number): Promise<void> {
   const phone = width < 560
   const context = await browser.newContext({ viewport: { width, height: phone ? 844 : 900 }, hasTouch: phone })
+  await context.addInitScript(countDraws)
   const page = await context.newPage()
   page.setDefaultTimeout(STEP_MS)
   await page.goto(`${origin}/demo.html?bots&long`)
@@ -238,8 +261,13 @@ async function readingPlace(width: number): Promise<void> {
   if ((await folds.count()) !== 1) fail("opened again: the tool calls that were unfolded are folded again")
   if ((await field.inputValue()) !== "half-written to Yuzu") fail("opened again: the draft was lost")
 
+  const shown = await thread.locator('[data-tp-part="entry"]').count()
+  await page.evaluate(() => Reflect.get(window, "__drawn").splice(0))
   await say("A reply that arrives while earlier messages are read.")
   await held("a reply arrived", row)
+  const drew = await page.evaluate(() => Math.max(0, ...(Reflect.get(window, "__drawn") as number[])))
+  console.log(`reading earlier at ${width}: one new reply among ${shown} messages drew ${drew} components`)
+  if (drew > shown) fail(`a reply arrived: ${drew} components were drawn again for one new message among ${shown}`)
   if (!(await jump("New messages").count())) fail("a reply arrived: nothing said there were new messages below")
 
   await away(() =>

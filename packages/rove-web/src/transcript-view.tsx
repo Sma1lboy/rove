@@ -1,10 +1,9 @@
 import { IconArrowBackUp, IconCopy } from "@tabler/icons-react"
-import { type MouseEvent, type ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
+import { type ReactNode, memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
 import { BotHello, flyFromComposer } from "./bot-hello.tsx"
 import { isBot } from "./bots.ts"
 import { CardHostFor, CardOpen } from "./cards/card-host.tsx"
-import { replyQuote } from "./chat-picker.ts"
 import { ReplyMarkdown, typedFrom } from "./decode-text.tsx"
 import { failedLine } from "./failed-turn.tsx"
 import { t, useLocale } from "./i18n/index.ts"
@@ -12,19 +11,19 @@ import type { AppModel } from "./model.ts"
 import { flies } from "./outbox.tsx"
 import { CODEX_SHOW, useEngineTab } from "./screen-chat.ts"
 import { useStore } from "./store.ts"
-import { appendAndFocus, draftKey } from "./term-drafts.ts"
+import { draftKey } from "./term-drafts.ts"
 import { askedAnswers } from "./tool-results.ts"
 import {
   EMPTY,
   type Entry,
   type ToolLine,
   dayBreak,
-  entryCopyText,
   hitIsOlder,
   locateHit,
   splitImageRefs,
   visibleEntries,
 } from "./transcript-data.ts"
+import { type EntryActs, entryUnchanged, useEntryActs } from "./transcript-entry.ts"
 import { transcriptTarget } from "./transcript-focus.ts"
 import { dayLabel, staysPinned, useThreadFollowsGrowth } from "./transcript-follow.ts"
 import { ImageRef } from "./transcript-image.tsx"
@@ -41,7 +40,6 @@ import {
 } from "./transcript-parts.tsx"
 import { useReadingPlace } from "./transcript-place.ts"
 import { FileThumbs, SentReplies, ViaLabel } from "./transcript-via.tsx"
-import { menu, toast } from "./ui.ts"
 import { Button } from "./ui/button.tsx"
 import { JumpToLatest } from "./ui/chat-composer.tsx"
 import { Dots } from "./ui/dots.tsx"
@@ -61,7 +59,7 @@ const timeOf = (at: string): string => (Number.isNaN(Date.parse(at)) ? "" : cloc
 
 const INTERRUPTED = /^\[Request interrupted by user[^\]]*\]$/
 
-function EntryView(props: {
+const EntryView = memo(function EntryView(props: {
   model: AppModel
   entry: Entry
   failed: ReadonlySet<string>
@@ -73,11 +71,10 @@ function EntryView(props: {
   thinking?: string
   show: TranscriptShow
   flash: boolean
-  onCopy: () => void
-  onQuote?: () => void
-  onMenu?: (e: MouseEvent) => void
+  locale: string
+  acts: EntryActs
 }) {
-  const { entry } = props
+  const { entry, acts } = props
   const said = useMemo(() => splitImageRefs(entry.text), [entry.text])
   const fresh = useRef(flies(entry)).current
   const typing = useRef(
@@ -129,7 +126,7 @@ function EntryView(props: {
       data-tp-part="entry"
       data-role={entry.role}
       data-lead={!hasSaid && (steps.length > 0 || sent.length === 0) ? "tool" : undefined}
-      onContextMenu={props.onMenu}
+      onContextMenu={acts.menu && ((e) => acts.menu?.(e, entry))}
     >
       {props.thinking && <Thinking text={props.thinking} />}
       {entry.role === "system" && (
@@ -183,17 +180,17 @@ function EntryView(props: {
             aria-label={t("transcript.copy")}
             title={`${t("transcript.copy")} · ${timeOf(entry.at)}`}
             data-tp-part="entry-copy"
-            onClick={props.onCopy}
+            onClick={() => acts.copy(entry)}
           >
             <IconCopy aria-hidden="true" />
           </Button>
-          {props.onQuote && (
+          {acts.quote && (
             <Button
               variant="icon"
               aria-label={t("chatbar.quote")}
               title={t("chatbar.quote")}
               data-tp-part="entry-quote"
-              onClick={props.onQuote}
+              onClick={() => acts.quote?.(entry)}
             >
               <IconArrowBackUp aria-hidden="true" />
             </Button>
@@ -202,7 +199,7 @@ function EntryView(props: {
       )}
     </article>
   )
-}
+}, entryUnchanged)
 
 const PLAIN: TranscriptShow = {}
 const NEW_CHAT: TranscriptState = { kind: "ready", transcript: EMPTY, cursor: null, older: null }
@@ -348,27 +345,9 @@ export function TranscriptView({
     return () => clearTimeout(timer)
   }, [flash])
 
+  const day = isBot(task)
+  const acts = useEntryActs({ draft, remembers: day, failed, declined })
   const historyOutlivesScreenRepaints = useMemo(() => {
-    const draftIn = (text: string | null) => draft && text && appendAndFocus(draft, text)
-    const said = (entry: Entry) => entryCopyText(entry, failed, declined).trim()
-    const quote = (entry: Entry) => draftIn(replyQuote(said(entry)))
-    const copy = (entry: Entry) =>
-      void navigator.clipboard.writeText(entryCopyText(entry, failed, declined)).then(
-        () => toast(t("transcript.copied")),
-        () => toast(t("menu.copyFailed"), "error"),
-      )
-    const day = isBot(task)
-    const openMenu = (e: MouseEvent, entry: Entry) => {
-      if (!said(entry) || window.getSelection()?.toString()) return
-      e.preventDefault()
-      const remember = () => draftIn(t("transcript.rememberDraft", { text: said(entry) }))
-      const items = [
-        { label: t("transcript.copy"), run: () => copy(entry) },
-        { label: t("chatbar.quote"), run: () => quote(entry) },
-        { label: t("transcript.remember"), run: remember },
-      ]
-      menu.set({ x: e.clientX, y: e.clientY, target: e.currentTarget as HTMLElement, items })
-    }
     const lastUser = settled.map((entry) => entry.role).lastIndexOf("user")
     return settled.map((entry, i) => (
       <CardOpen.Provider key={entry.index} value={i > lastUser}>
@@ -385,13 +364,12 @@ export function TranscriptView({
           thinking={thinking.get(entry.index)}
           show={show}
           flash={flash === entry.index}
-          onCopy={() => copy(entry)}
-          onQuote={draft ? () => quote(entry) : undefined}
-          onMenu={day && draft ? (e) => openMenu(e, entry) : undefined}
+          locale={locale}
+          acts={acts}
         />
       </CardOpen.Provider>
     ))
-  }, [settled, model, failed, declined, outputs, toolImages, ended, live, thinking, show, flash, locale, draft, task])
+  }, [settled, model, failed, declined, outputs, toolImages, ended, live, thinking, show, flash, locale, acts, day])
 
   const early =
     state.kind === "loading" ? (
