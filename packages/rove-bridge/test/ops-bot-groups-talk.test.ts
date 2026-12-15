@@ -193,7 +193,7 @@ test("a bot writes the board from the end of its reply; the block is removed, th
   const group = await create()
   verdict = (id) => ({ speak: id === "quill", why: "adds" })
   answer = (id) =>
-    `Notes are drafted.\n\n\`\`\`board\ntodo: Review the notes\ndecision: Ship Friday\nlink: Draft | https://example.com/d\nlink: Bad | javascript:alert(1)\nwhat: nope\n\`\`\``.replace(
+    "Notes are drafted.\n\n```board\ntodo: Review the notes\ndecision: Ship Friday\nlink: Draft | https://example.com/d\nlink: Bad | javascript:alert(1)\nwhat: nope\n```".replace(
       "Notes",
       id,
     )
