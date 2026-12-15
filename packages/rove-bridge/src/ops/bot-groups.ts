@@ -115,14 +115,44 @@ function ref(args: Args, key: string): string | undefined {
   return value
 }
 
-function soulLine(id: string): string {
-  let soul = ""
-  try {
-    soul = readBotFile(id, "SOUL.md")
-  } catch {}
-  const line = soul.split("\n").find((l) => l.trim() && !l.startsWith("#")) ?? ""
-  const flat = line.replace(/\s+/g, " ").trim()
+const ROLE_HEAD = /what i am for|what i do|my role|role|职责|负责|我做什么|用途/i
+const SKIP_HEAD = /boundar|how i talk|边界|说话|语气|规则/i
+
+export function soulRole(soul: string): string {
+  const sections: { head: string; paras: string[] }[] = [{ head: "", paras: [] }]
+  let para: string[] = []
+  const flush = () => {
+    if (para.length) sections.at(-1)?.paras.push(para.join(" "))
+    para = []
+  }
+  for (const raw of soul.split("\n")) {
+    const line = raw.trim()
+    if (/^#{1,6}\s/.test(line)) {
+      flush()
+      sections.push({ head: line.replace(/^#+\s*/, ""), paras: [] })
+    } else if (!line) flush()
+    else para.push(line.replace(/^[-*]\s+/, ""))
+  }
+  flush()
+  const intro = /^I am [^.]+\. I work for one person, on their machine\.$/
+  const pick =
+    sections.find((s) => ROLE_HEAD.test(s.head) && s.paras.length)?.paras[0] ??
+    sections
+      .filter((s) => !SKIP_HEAD.test(s.head))
+      .flatMap((s) => s.paras)
+      .find((p) => !intro.test(p)) ??
+    ""
+  const first = pick.split(/(?<=[.。!！?？])\s*/)[0] ?? ""
+  const flat = first.replace(/\s+/g, " ").trim()
   return flat.length > 120 ? `${flat.slice(0, 120)}…` : flat
+}
+
+function soulLine(id: string): string {
+  try {
+    return soulRole(readBotFile(id, "SOUL.md"))
+  } catch {
+    return ""
+  }
 }
 
 function answer(api: BridgeApi, started: StartedTurn): void {

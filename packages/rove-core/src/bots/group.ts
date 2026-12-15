@@ -184,11 +184,18 @@ export function groupMentions(members: readonly GroupMember[], raw: string): Gro
 export const mentionsEveryone = (text: string) =>
   /(?:^|[\s,，、。：:；;!！?？(（])@everyone(?![\p{L}\p{M}\p{N}_/-])/iu.test(plainText(text))
 
+const closesOnly = (text: string) =>
+  plainText(text)
+    .split(/[，,。.!！~～\s]+/)
+    .filter(Boolean)
+    .every((part) => ACK.test(part) || CLOSING.test(part))
+
 export function groupOwed(members: readonly GroupMember[], post: GroupPost): readonly GroupMember[] {
   if (mentionsEveryone(post.text)) return members
   if (!wantsNoReply(post.text) && addressesEveryone(post.text)) return members
   const named = groupMentions(members, post.text)
   if (named.length) return named
+  if (wantsNoReply(post.text) || closesOnly(post.text)) return []
   const quoted = post.quote?.member && members.find((m) => m.taskId === post.quote?.member?.taskId)
   return quoted ? [quoted] : []
 }

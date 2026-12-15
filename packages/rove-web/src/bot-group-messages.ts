@@ -126,14 +126,17 @@ export function useGroupTurns(model: AppModel, id: string, latest: GroupTurn | n
           loading.current = null
         })
   }, [gap, latest, page])
-  const older = useCallback(() => {
-    if (loading.current || !oldest || oldest <= 1) return loading.current ?? Promise.resolve()
-    loading.current = page(oldest)
-      .catch(() => {})
-      .finally(() => {
-        loading.current = null
-      })
-    return loading.current
+  const older = useCallback((): Promise<boolean> => {
+    if (loading.current) return loading.current.then(() => true)
+    if (!oldest || oldest <= 1) return Promise.resolve(false)
+    const run = page(oldest).then(
+      () => true,
+      () => false,
+    )
+    loading.current = run.then(() => {
+      loading.current = null
+    })
+    return run
   }, [oldest, page])
   const list = [...turns.values()].sort((a, b) => a.seq - b.seq)
   return { turns: list, older, more: !!oldest && oldest > 1, oldest }

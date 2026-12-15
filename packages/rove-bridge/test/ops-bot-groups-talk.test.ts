@@ -2,10 +2,10 @@ import { afterEach, beforeEach, expect, test } from "bun:test"
 import { mkdtempSync, rmSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { setImmediate } from "node:timers/promises"
+import { setImmediate, setTimeout as tick } from "node:timers/promises"
 import { type BotGroup, type GroupThread, type GroupTurn, groupBusy } from "@sma1lboy/rove-core/bots/group.ts"
 import { createBot, updateBot } from "@sma1lboy/rove-core/bots/store.ts"
-import { groupDeps, groupOps } from "../src/ops/bot-groups.ts"
+import { groupDeps, groupOps, soulRole } from "../src/ops/bot-groups.ts"
 import type { BridgeApi } from "../src/ops/types.ts"
 import { fakeApi } from "./task-ops-harness.ts"
 
@@ -53,7 +53,7 @@ const run = <T>(op: string, args: Record<string, unknown>) => groupOps[`bots.${o
 const create = (list = members) => run<BotGroup>("groupSave", { name: "Crew", members: list })
 const read = (id: string) => run<GroupThread>("groupRead", { id })
 async function settle(id: string) {
-  for (let i = 0; i < 300 && groupBusy((await read(id)).turn); i++) await setImmediate()
+  for (let i = 0; i < 2000 && groupBusy((await read(id)).turn); i++) await tick(1)
   return read(id)
 }
 async function send({ id }: BotGroup, text: string, extra: Record<string, unknown> = {}) {
@@ -97,7 +97,7 @@ test("a question nobody claims goes to the best-fitting bot, not the first; ackn
   expect(prompts).toEqual([])
   verdict = (id) => ({ speak: false, why: "not-mine", fit: 1, ask: true })
   const tie = await send(group, "anyone around?")
-  const lead = prompts.find((p) => p.judge)?.id
+  const lead = prompts.find((p) => p.judge)?.id ?? ""
   expect(said()).toEqual([lead])
   expect(tie.turn?.replies.find((r) => r.state === "done")?.member.id).toBe(lead)
   verdict = () => ({ speak: false, why: "nothing-new", fit: 0, ask: false })
@@ -121,14 +121,16 @@ test("a question that only mentions not replying still gets an answer, and the f
   expect(said()).toHaveLength(1)
   const slow = { scout: 40, writer: 30, desk: 20, quill: 10 } as Record<string, number>
   const fast = groupDeps.run
+  const started: string[] = []
   groupDeps.run = async (api_, bot, input, opts) => {
-    if (opts.judge) await new Promise((done) => setTimeout(done, slow[bot.id] ?? 0))
+    if (opts.judge) started.push(bot.id)
+    if (opts.judge) await tick(slow[bot.id] ?? 0)
     return fast(api_, bot, input, opts)
   }
   prompts.length = 0
   await send(group, "有人能看下 CI 吗？")
-  const first = prompts.find((p) => p.judge)?.id
-  expect(said()).toEqual([first])
+  expect(prompts.filter((p) => p.judge).map((p) => p.id)).not.toEqual(started.slice(0, 4))
+  expect(said()).toEqual([started[0]])
 })
 
 test("a reply prompt asks for a short greeting back, never a résumé, and quotes stay context", async () => {
@@ -183,6 +185,9 @@ test("a reply quotes by id: quoting a bot reaches it, the quote's own @ and gree
   expect(quoted.turn?.quote).toMatchObject({ ref, member: { id: "writer" }, excerpt: "@everyone 大家好 from writer" })
   expect(said()).toEqual(["writer"])
   expect(prompts.find((p) => p.id === "writer" && !p.judge)?.input).toContain("The owner is replying to your message")
+  prompts.length = 0
+  await send(group, "好，谢谢", { replyTo: ref })
+  expect(said()).toEqual([])
   for (const bad of ["99", "1.99", "0", "1.1.1", "../x"])
     await expect(
       run("groupSend", { id: group.id, updated: quoted.group.updated, text: "x", replyTo: bad }),
@@ -289,8 +294,17 @@ test("the owner adds, ticks and removes board items; only https links; each grou
   expect((await run<{ items: { id: string }[] }>("boardRead", { id: group.id })).items.at(-1)?.id).toBe("b-3")
 })
 
-test("member info carries only the first line of each SOUL", async () => {
+test("member info shows what each bot is for, never its intro line or its boundaries", async () => {
   const group = await create()
   const { members: info } = await run<{ members: { taskId: string; role: string }[] }>("groupInfo", { id: group.id })
   expect(info[0]).toEqual({ taskId: "T-scout", role: "role-scout" })
+  const { soulMd } = await import("@sma1lboy/rove-core/bots/soul.ts")
+  expect(
+    soulRole(soulMd("Rove", "I look after the owner's Rove: its sessions\nand routines. I am also the guide.")),
+  ).toBe("I look after the owner's Rove: its sessions and routines.")
+  expect(soulRole(soulMd("Bare"))).toBe("")
+  expect(soulRole("# Rivet\n\n你是 Rivet，负责写代码、跑测试。说话直接。\n\n## Boundaries\n\n- I ask first.")).toBe(
+    "你是 Rivet，负责写代码、跑测试。",
+  )
+  expect(soulRole("# 小助手\n\n## 边界\n\n- 不删文件\n\n## 职责\n\n- 整理日程和提醒")).toBe("整理日程和提醒")
 })

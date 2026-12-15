@@ -113,16 +113,23 @@ export function GroupChat({ model, id, back }: { model: AppModel; id: string; ba
   const gone = read.failed && /Unknown group/.test(read.error ?? "")
   const busy = groupBusy(turn)
   const waiting = busy || !!thread?.queue?.some((q) => !q.state)
-  useEffect(() => {
-    if (waiting) return everyVisible(1200, read.reload)
-    window.addEventListener("focus", read.reload)
-    return () => window.removeEventListener("focus", read.reload)
-  }, [waiting, read.reload])
   const history = useGroupTurns(model, id, turn)
   const main = history.turns.filter((x) => !x.thread)
   const cue = turn ? `${turn.seq}:${turn.replies.filter((r) => r.state !== "pending").length}` : "0"
-  const board = useRemembered<GroupBoard>(model, "bots.boardRead", { id }, { cue })
-  const threads = useRemembered<Threads>(model, "bots.groupThreads", { id }, { cue })
+  const boardCue = turn ? `${turn.seq}:${turn.replies.reduce((n, r) => n + (r.board?.length ?? 0), 0)}` : "0"
+  const threadCue = Math.max(0, ...history.turns.filter((x) => x.thread).map((x) => x.seq))
+  const board = useRemembered<GroupBoard>(model, "bots.boardRead", { id }, { cue: boardCue })
+  const threads = useRemembered<Threads>(model, "bots.groupThreads", { id }, { cue: threadCue })
+  useEffect(() => {
+    if (waiting) return everyVisible(1200, read.reload)
+    const again = () => {
+      read.reload()
+      board.reload()
+      threads.reload()
+    }
+    window.addEventListener("focus", again)
+    return () => window.removeEventListener("focus", again)
+  }, [waiting, read.reload, board.reload, threads.reload])
   const threadCounts = new Map((threads.value?.threads ?? []).map((th) => [th.root, th.count]))
 
   const [sideOpen, setSideOpen] = useState(sideDefault)
@@ -169,10 +176,11 @@ export function GroupChat({ model, id, back }: { model: AppModel; id: string; ba
   const older = async () => {
     const box = scroll.current
     const height = box?.scrollHeight ?? 0
-    await history.older()
+    const ok = await history.older()
     requestAnimationFrame(() => {
       if (box && !follow.current) box.scrollTop += box.scrollHeight - height
     })
+    return ok
   }
   const flash = (el: Element) => {
     follow.current = false
@@ -181,11 +189,27 @@ export function GroupChat({ model, id, back }: { model: AppModel; id: string; ba
     window.setTimeout(() => el.removeAttribute("data-flash"), 1600)
   }
   const find = (ref: string) => list.current?.querySelector(`[data-msg="${CSS.escape(ref)}"]`)
+  const filled = useRef(0)
+  const thin = !!turn && main.length < 3 && history.more && filled.current < 10
+  useEffect(() => {
+    if (!thin) return
+    filled.current++
+    void history.older()
+  }, [thin, history.older])
   const hist = useRef(history)
   hist.current = history
+  const live = useRef(id)
+  live.current = id
+  useEffect(
+    () => () => {
+      live.current = ""
+    },
+    [],
+  )
   const reveal = async (ref: string) => {
     const seq = Number(ref.split(".")[0])
-    for (;;) {
+    const mine = id
+    for (let pages = 0; live.current === mine; pages++) {
       const now = hist.current
       const root = now.turns.find((x) => x.seq === seq)?.thread
       if (root) {
@@ -195,12 +219,14 @@ export function GroupChat({ model, id, back }: { model: AppModel; id: string; ba
       }
       const el = find(ref)
       if (el) return flash(el)
-      if (!now.more || seq >= (now.oldest ?? 0)) break
+      if (!now.more || seq >= (now.oldest ?? 0) || pages >= 60) break
       follow.current = false
-      await older()
+      const before = now.oldest
+      if (!(await older())) break
       await new Promise((done) => requestAnimationFrame(done))
+      if (hist.current.oldest === before) break
     }
-    toast(t("bots.quoteMissing"))
+    if (live.current === mine) toast(t("bots.quoteMissing"))
   }
   const act: StreamActions = {
     reply: (m) => {
@@ -299,7 +325,7 @@ export function GroupChat({ model, id, back }: { model: AppModel; id: string; ba
                 }}
               />
             )}
-            {history.more && main.length > 0 && (
+            {history.more && (
               <Button variant="link" className="mx-auto block" onClick={() => void older()}>
                 {t("transcript.older")}
               </Button>

@@ -143,7 +143,7 @@ function ThreadPane(props: SideProps & { root: string }) {
     model,
     "bots.groupThreadRead",
     { id: group.id, root },
-    { cue: props.cue },
+    { cue: props.turn?.thread === root ? props.cue : null },
   )
   const thread: GroupThread = { group, turn: props.turn }
   const [reply, setReply] = useState<GroupMsg | null>(null)
