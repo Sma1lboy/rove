@@ -4,6 +4,7 @@ import {
   type GroupReply,
   type GroupTurn,
   groupBusy,
+  groupOwed,
 } from "@sma1lboy/rove-core/bots/group.ts"
 import { useCallback, useEffect, useRef, useState } from "react"
 import type { AppModel } from "./model.ts"
@@ -34,13 +35,18 @@ export function working(turn: GroupTurn | null): { member: GroupMember; act: Act
 }
 
 const SHOWN = new Set<GroupReply["state"]>(["done", "failed", "unavailable", "interrupted", "stopped"])
-// Only bots nobody called are judged, so a failed judgment is engine trouble, not a missed reply: Members shows it.
-const judgeFailed = (r: GroupReply) => r.state === "failed" && r.stage === "judge"
+// A bot nobody called that fails stays out of the stream; Members shows it as an engine error.
+function uncalledFailures(turn: GroupTurn): (r: GroupReply) => boolean {
+  const members = [...new Map(turn.replies.map((r) => [r.member.taskId, r.member])).values()]
+  const owed = new Set(groupOwed(members, turn).map((m) => m.taskId))
+  return (r) => r.state === "failed" && !owed.has(r.member.taskId)
+}
 
 export function engineErrors(turn: GroupTurn | null): Set<string> {
-  const last = new Map<string, GroupReply>()
-  for (const r of turn?.replies ?? []) last.set(r.member.taskId, r)
-  return new Set([...last].flatMap(([taskId, r]) => (judgeFailed(r) ? [taskId] : [])))
+  if (!turn) return new Set()
+  const hidden = uncalledFailures(turn)
+  const last = new Map(turn.replies.map((r) => [r.member.taskId, r]))
+  return new Set([...last].flatMap(([taskId, r]) => (hidden(r) ? [taskId] : [])))
 }
 
 export function turnMessages(turn: GroupTurn): GroupMsg[] {
@@ -54,8 +60,9 @@ export function turnMessages(turn: GroupTurn): GroupMsg[] {
     ...(turn.quote && { quote: turn.quote }),
     ...(turn.files && { files: turn.files }),
   }
+  const hidden = uncalledFailures(turn)
   const rows = turn.replies.flatMap((row, i) =>
-    SHOWN.has(row.state) && !judgeFailed(row)
+    SHOWN.has(row.state) && !hidden(row)
       ? [
           {
             ref: `${turn.seq}.${row.id ?? i + 1}`,
