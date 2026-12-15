@@ -35,6 +35,8 @@ Talk to a bot from its Chat tab or from a shell:
 rove api send --task-id <task-id> --prompt "what is waiting on me today?"
 ```
 
+On a phone, refreshing the page while you are in a bot's chat or a group keeps you in that chat with what you had typed. If you went back to the list yourself, a refresh stays on the list, and **Recent** at the top opens the chat you were last in, bot or group. A bot or group that is gone since then is not reopened: you land on the list. A dissolved group shows the message you had not sent, with **Copy**, and no longer its old messages.
+
 ## Ask a bot to make a bot
 
 In any bot's chat, say what you want: "make me a bot that sums up my GitHub notifications every morning". The bot asks what it still needs to know, drafts the new bot's `SOUL.md` beside the chat, and shows a card. Choose **Create it** and the new bot appears in the Bots list and says hello in its own chat.

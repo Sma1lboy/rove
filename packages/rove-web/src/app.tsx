@@ -1,6 +1,7 @@
 import type { PhoneBarSlotData, SlotShellData } from "@sma1lboy/rove-core/theme/package/index.ts"
 import { type CSSProperties, useEffect, useState } from "react"
 import { backSwiping } from "./back-swipe.ts"
+import { isBot } from "./bots.ts"
 import { maybeNudgeConnectors } from "./connect-nudge.tsx"
 import { ConnectScreen } from "./connect-view.tsx"
 import { useDaemonHealth } from "./daemon-health.tsx"
@@ -40,6 +41,7 @@ import {
   panelWidth,
 } from "./panel-layout.ts"
 import { usePanelShown, useTaskPanel } from "./panel-state.ts"
+import { chatOnScreen, lastGroup, noteChatOpen } from "./phone-return.ts"
 import { PrefixHud } from "./prefix-guide.tsx"
 import { usePrefixLayer } from "./prefix.tsx"
 import { usePrefsApply } from "./prefs-apply.ts"
@@ -61,6 +63,7 @@ import { packageView, showPackageView } from "./theme-package/package-view.ts"
 import { PhoneBarData, PhoneSlot, ShellData, usePackageDraws } from "./theme-package/phone-slots.tsx"
 import { useActiveThemePackage } from "./theme-package/runtime.ts"
 import {
+  botGroupFocus,
   dialog,
   dismissSessionAction,
   layoutMoving,
@@ -185,6 +188,25 @@ function Shell({ model }: { model: AppModel }) {
     () => model.setTaskShown(taskOnScreen(surface, pageOn !== null || composing, preparing)),
     [model, surface, pageOn, composing, preparing],
   )
+  const groupOn = useStore(botGroupFocus)
+  const shownId = task?.id ?? null
+  const shownBot = isBot(task)
+  const listed = payload !== null
+  useEffect(() => {
+    if (!narrow) return
+    const chat = chatOnScreen({
+      pane,
+      page: pageOn,
+      group: groupOn,
+      composing,
+      task: shownId === null ? null : { id: shownId, bot: shownBot },
+      listed,
+    })
+    if (chat === "unknown") return
+    noteChatOpen(chat)
+    if (chat && "group" in chat) lastGroup.set(chat.group)
+    else if (pane === "workspace" && pageOn === null && !composing && shownId !== null) lastGroup.set(null)
+  }, [narrow, pane, pageOn, groupOn, composing, shownId, shownBot, listed])
   const pack = useActiveThemePackage()
   const packFrame = pack?.manifest.layout?.frame
   const packRailWidth = pack?.manifest.layout?.railWidth

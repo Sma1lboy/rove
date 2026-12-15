@@ -8,14 +8,13 @@ import { narrowPane } from "./layout.ts"
 import { type TasksEdit, provisioned, taskEdit } from "./optimistic.ts"
 import { requestRemembered } from "./remembered.ts"
 import { type Store, createStore } from "./store.ts"
-import { newSession, temporarySession, toast } from "./ui.ts"
+import { SELECTION_KEY, newSession, temporarySession, toast } from "./ui.ts"
 
 export interface Selection {
   readonly taskId: string | null
   readonly tabId: string | null
 }
 
-const SELECTION_KEY = "rove.web.selection"
 const NOTHING_SHOWN = "null"
 const TAB_READ_GAP_MS = 300
 

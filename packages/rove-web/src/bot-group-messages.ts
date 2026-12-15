@@ -11,6 +11,7 @@ import { useCallback, useEffect, useRef, useState } from "react"
 import { currentComputer } from "./computers.ts"
 import { keepEntry, keptEntries } from "./kept.ts"
 import type { AppModel } from "./model.ts"
+import { lastGroup } from "./phone-return.ts"
 import { requestRemembered } from "./remembered.ts"
 
 export interface GroupMsg {
@@ -139,6 +140,7 @@ export function keepGroup(id: string, thread: GroupThread, turns: readonly Group
 
 export function forgetGroup(id: string): void {
   seen.delete(id)
+  if (lastGroup.get() === id) lastGroup.set(null)
   keepEntry<KeptGroup>(KEPT_KEY, KEPT_GROUPS, (kept) => kept.id === id, null)
 }
 

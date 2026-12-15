@@ -1,15 +1,18 @@
 import { IconChevronLeft, IconChevronRight, IconLayoutSidebar, IconTerminal2 } from "@tabler/icons-react"
 import { type ReactNode, memo, useRef, useState } from "react"
+import type { TaskRow } from "rove-bridge/protocol"
+import { openGroup, useGroups } from "./bot-groups.ts"
 import type { BridgeClient } from "./bridge.ts"
 import { t, useLocale } from "./i18n/index.ts"
 import { tasksText, workspaceText } from "./keymap-text.ts"
-import { backToTasks, enterWorkspace } from "./layout.ts"
+import { backToTasks } from "./layout.ts"
 import { macHost, useMacToolbar } from "./mac-host.ts"
 import type { AppModel } from "./model.ts"
 import { type NavPlace, go, isLive, navState, step } from "./nav-history.ts"
 import { LAUNCHED_KINDS, type NarrowView, narrowView, pickNarrowView } from "./panel-layout.ts"
 import { showPanel } from "./panel-state.ts"
 import { ICONS } from "./panel-tabs.tsx"
+import { lastGroup } from "./phone-return.ts"
 import { needsPerson } from "./rail-glyphs.ts"
 import {
   RAIL_DEFAULT_PX,
@@ -178,10 +181,19 @@ export function NarrowBackBar({
   )
 }
 
-export function RecentRow({ title }: { title: string }) {
+export function PhoneRecent(props: { model: AppModel; task: TaskRow | null; open: (taskId: string) => void }) {
+  const last = useStore(lastGroup)
+  const groups = useGroups(props.model).value?.groups
+  const group = last ? groups?.find((row) => row.id === last) : undefined
+  if (group) return <RecentRow title={group.name} onOpen={() => openGroup(group.id)} />
+  const { task } = props
+  return task && <RecentRow title={task.title} onOpen={() => props.open(task.id)} />
+}
+
+function RecentRow({ title, onOpen }: { title: string; onOpen: () => void }) {
   useLocale()
   return (
-    <button type="button" className={rowClass({ size: "rail" })} onClick={enterWorkspace}>
+    <button type="button" className={rowClass({ size: "rail" })} data-recent="" onClick={onOpen}>
       <span className={`${GLYPH} font-bold text-primary`}>
         <Mark is="jump" />
       </span>

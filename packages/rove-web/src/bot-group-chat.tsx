@@ -113,6 +113,24 @@ function EmptyGroup(props: {
   )
 }
 
+function GoneDraft({ text }: { text: string }) {
+  if (!text.trim()) return null
+  const copy = () =>
+    void navigator.clipboard.writeText(text).then(
+      () => toast(t("bots.copied")),
+      () => {},
+    )
+  return (
+    <div className="flex w-full flex-col items-center gap-2" data-gone-draft="">
+      <p className="m-0 text-meta text-subtle-foreground">{t("bots.goneDraft")}</p>
+      <p className="m-0 w-full select-text whitespace-pre-wrap break-words rounded-md bg-secondary px-3 py-2 text-left text-body text-foreground">
+        {text}
+      </p>
+      <Button onClick={copy}>{t("bots.copy")}</Button>
+    </div>
+  )
+}
+
 export function GroupChat({ model, id, back }: { model: AppModel; id: string; back: () => void }) {
   const tasks = useStore(model.tasks)?.tasks ?? []
   const task = (taskId: string) => tasks.find((row) => row.id === taskId)
@@ -390,7 +408,10 @@ export function GroupChat({ model, id, back }: { model: AppModel; id: string; ba
           <div ref={list} className="mx-auto w-full max-w-3xl pt-3 pb-2">
             {!group &&
               (gone ? (
-                <p className="mx-auto my-10 max-w-80 text-center text-muted-foreground">{t("bots.groupGone")}</p>
+                <div className="mx-auto my-10 flex max-w-80 flex-col items-center gap-3 px-4 text-center">
+                  <p className="m-0 text-muted-foreground">{t("bots.groupGone")}</p>
+                  <GoneDraft text={getDraft(groupDraftKey(id))} />
+                </div>
               ) : (
                 <SectionPending {...read} onRetry={read.reload} />
               ))}
@@ -408,19 +429,21 @@ export function GroupChat({ model, id, back }: { model: AppModel; id: string; ba
               />
             )}
             {turn && history.pending && <Pending rows={6} />}
-            {history.more && (
+            {history.more && !gone && (
               <Button variant="link" className="mx-auto block" onClick={() => void older()}>
                 {t("transcript.older")}
               </Button>
             )}
-            <GroupStream
-              turns={main}
-              task={task}
-              locale={locale}
-              act={act}
-              counts={{ quoted: quotedIndex(main), threads: threadCounts }}
-              members={group?.members}
-            />
+            {!gone && (
+              <GroupStream
+                turns={main}
+                task={task}
+                locale={locale}
+                act={act}
+                counts={{ quoted: quotedIndex(main), threads: threadCounts }}
+                members={group?.members}
+              />
+            )}
           </div>
         </div>
         {thread && (

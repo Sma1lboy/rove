@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test"
-import { shouldOpenTermEngineModal } from "../src/term-engine-notice.ts"
+import { shouldOpenTermEngineModal, terminalSessionCount } from "../src/term-engine-notice.ts"
 import { resolveTermEngine, termScrollbackRows, urlTermEngine } from "../src/term-engine.ts"
 
 describe("term-engine", () => {
@@ -38,5 +38,12 @@ describe("term-engine", () => {
     expect(shouldOpenTermEngineModal(true, 0, "ghostty", false)).toBe(false)
     expect(shouldOpenTermEngineModal(true, undefined, "ghostty", false)).toBe(false)
     expect(shouldOpenTermEngineModal(true, 2, "xterm", false)).toBe(false)
+  })
+
+  test("someone who only has bots is not asked about the terminal renderer", () => {
+    const bots = [{ connector: "bot" }, { connector: "bot" }]
+    expect(shouldOpenTermEngineModal(true, terminalSessionCount(bots), "ghostty", false)).toBe(false)
+    expect(shouldOpenTermEngineModal(true, terminalSessionCount([...bots, {}]), "ghostty", false)).toBe(true)
+    expect(terminalSessionCount(undefined)).toBeUndefined()
   })
 })

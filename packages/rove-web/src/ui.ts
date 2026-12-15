@@ -115,6 +115,7 @@ function keptAcrossReload<T>(key: string, valid: (raw: unknown) => T | null) {
   return store
 }
 
+export const SELECTION_KEY = "rove.web.selection"
 export const page = keptAcrossReload<PageId>("rove.web.page", (raw) => PAGE_IDS.find((id) => id === raw) ?? null)
 export interface SettingsAt {
   readonly section: SettingsSection
