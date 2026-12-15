@@ -1,5 +1,6 @@
 import { writeFileSync } from "node:fs"
 import { setRoveEnv } from "@sma1lboy/rove-daemon/compat-env"
+import { GROUP_TYPING_MARK } from "../../bots/group.ts"
 import { engineEntry } from "../registry.ts"
 import type { HeadlessHost } from "./live.ts"
 
@@ -16,12 +17,17 @@ export async function runGroupReply([engine = "", model, mode]: string[]): Promi
   if (!headless) throw new Error("No headless engine")
   const prompt = await Bun.stdin.text()
   let reply = ""
+  let typed = mode === "judge"
   const result = Promise.withResolvers<string>()
   const host: HeadlessHost = {
     cwd: process.cwd(),
     say: ignore,
     note: ignore,
-    stream: ignore,
+    stream: (delta) => {
+      if (typed || !delta.trim()) return
+      typed = true
+      writeFileSync(2, GROUP_TYPING_MARK)
+    },
     settle: (text) => {
       if (text.trim()) reply = text.trim()
     },

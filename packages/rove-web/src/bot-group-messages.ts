@@ -21,17 +21,12 @@ export interface GroupMsg {
   readonly board?: readonly string[]
 }
 
-export type Act = "reading" | "next" | "replying"
-const ACT: Record<NonNullable<GroupReply["stage"]>, Act> = { judge: "reading", queued: "next", reply: "replying" }
-
-export function working(turn: GroupTurn | null): { member: GroupMember; act: Act }[] {
+export function typing(turn: GroupTurn | null): GroupMember[] {
   if (!turn || !groupBusy(turn)) return []
   const seen = new Set<string>()
-  const order = { replying: 0, next: 1, reading: 2 }
-  return turn.replies
-    .flatMap((r) => (r.state === "pending" ? [{ member: r.member, act: ACT[r.stage ?? "reply"] }] : []))
-    .filter((w) => !seen.has(w.member.taskId) && !!seen.add(w.member.taskId))
-    .sort((a, b) => order[a.act] - order[b.act])
+  return turn.replies.flatMap((r) =>
+    r.state === "pending" && r.typing && !seen.has(r.member.taskId) && seen.add(r.member.taskId) ? [r.member] : [],
+  )
 }
 
 const SHOWN = new Set<GroupReply["state"]>(["done", "failed", "unavailable", "interrupted", "stopped"])

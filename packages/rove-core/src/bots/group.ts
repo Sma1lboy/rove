@@ -22,6 +22,7 @@ export interface GroupReply {
   readonly member: GroupMember
   readonly state: "pending" | "done" | "silent" | "unavailable" | "failed" | "interrupted" | "stopped"
   readonly stage?: "judge" | "queued" | "reply"
+  readonly typing?: true
   readonly why?: GroupWhy
   readonly fit?: number
   readonly at?: number
@@ -29,6 +30,8 @@ export interface GroupReply {
   readonly text?: string
   readonly round?: number
 }
+
+export const GROUP_TYPING_MARK = "\u0000rove-group-typing\n"
 
 export interface GroupFile {
   readonly name: string

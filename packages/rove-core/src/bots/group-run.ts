@@ -18,6 +18,7 @@ import {
   GROUP_CALLS,
   GROUP_JUDGE_MS,
   GROUP_TURN_MS,
+  GROUP_TYPING_MARK,
   type GroupMember,
   type GroupReply,
   type GroupTurn,
@@ -35,6 +36,7 @@ export { judgePrompt, readVerdict, type Verdict } from "./group-prompt.ts"
 export interface RunOptions {
   readonly judge?: boolean
   readonly signal?: AbortSignal
+  readonly onText?: () => void
 }
 
 export function runMember(group: BotGroup, bot: BotRecord, input: string, opts: RunOptions): Promise<string> {
@@ -53,6 +55,13 @@ export function runMember(group: BotGroup, bot: BotRecord, input: string, opts: 
         else resolve(output.length > REPLY_LIMIT ? `${output.slice(0, REPLY_LIMIT)}…` : output.trim())
       },
     )
+    const onText = opts.onText
+    if (onText)
+      child.stderr?.on("data", function first(chunk) {
+        if (!String(chunk).includes(GROUP_TYPING_MARK)) return
+        child.stderr?.off("data", first)
+        onText()
+      })
     child.stdin?.on("error", reject)
     child.stdin?.end(input)
   })
@@ -179,10 +188,17 @@ export async function answerGroup(
       put({ member, state: "stopped" }, id)
       return "stop"
     }
-    put({ member, state: "pending", stage: "reply", why, ...(fit !== undefined && { fit }) }, id)
+    const row: Row = { member, state: "pending", stage: "reply", why, ...(fit !== undefined && { fit }) }
+    put(row, id)
     calls++
+    const typing = () => {
+      const now = turn.replies.find((r) => r.id === id)
+      if (!stopped() && !skipped(member) && now?.state === "pending" && now.stage === "reply" && !now.typing)
+        put({ ...row, typing: true }, id)
+    }
     const raw = await run(group, bot, prompt(group, member, historyText(earlier), scoped(), files), {
       signal: signal(member),
+      onText: typing,
     }).catch(() => null)
     if (stopped()) return "stop"
     const { text, edits } = raw ? takeBoardBlock(raw) : { text: "", edits: [] }
