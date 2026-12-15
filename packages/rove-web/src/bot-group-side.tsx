@@ -14,7 +14,7 @@ import { stopMember } from "./bot-group-activity.tsx"
 import { BoardPane } from "./bot-group-board.tsx"
 import { GroupComposer } from "./bot-group-composer.tsx"
 import { GroupDetails } from "./bot-group-head.tsx"
-import { type GroupMsg, clock, working } from "./bot-group-messages.ts"
+import { type GroupMsg, clock, engineErrors, working } from "./bot-group-messages.ts"
 import { GroupStream, type StreamActions } from "./bot-group-stream.tsx"
 import { t } from "./i18n/index.ts"
 import type { AppModel } from "./model.ts"
@@ -60,6 +60,7 @@ function Members(props: SideProps) {
     id: group.id,
   })
   const busy = working(turn)
+  const broken = engineErrors(turn)
   return (
     <ul className="m-0 flex list-none flex-col p-0" data-group-members="">
       <li className={MEMBER}>
@@ -75,6 +76,13 @@ function Members(props: SideProps) {
         const task = props.task(member.taskId)
         const now = busy.find((w) => w.member.taskId === member.taskId)
         const role = info.value?.members.find((m) => m.taskId === member.taskId)?.role
+        const state = now
+          ? STATE[now.act]
+          : !task
+            ? "bots.memberUnavailable"
+            : broken.has(member.taskId)
+              ? "bots.memberEngineError"
+              : "bots.memberIdle"
         return (
           <li key={member.taskId} className={MEMBER} data-group-member={member.handle} data-member-act={now?.act ?? ""}>
             <BotAvatar
@@ -86,10 +94,10 @@ function Members(props: SideProps) {
               <span className="flex min-w-0 items-baseline gap-2">
                 <span className="min-w-0 truncate text-foreground">{memberLabel(member)}</span>
                 <span
-                  className={`ml-auto flex-none font-sans text-meta ${now ? "text-primary" : task ? "text-subtle-foreground" : "text-error"}`}
-                  data-member-state=""
+                  className={`ml-auto flex-none font-sans text-meta ${now ? "text-primary" : state === "bots.memberIdle" ? "text-subtle-foreground" : "text-error"}`}
+                  data-member-state={state === "bots.memberEngineError" ? "engine-error" : ""}
                 >
-                  {t(now ? STATE[now.act] : task ? "bots.memberIdle" : "bots.memberUnavailable")}
+                  {t(state)}
                 </span>
               </span>
               {role && <span className="line-clamp-2 font-sans text-meta text-muted-foreground">{role}</span>}

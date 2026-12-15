@@ -74,3 +74,23 @@ test("the working strip lists only bots with a live row, and nothing once the tu
   expect(working({ seq: 4, text: "q", ended: "stopped", replies: [{ member: alfred, state: "stopped" }] })).toEqual([])
   expect(working(null)).toEqual([])
 })
+
+test("a bot nobody called that fails to judge stays out of the stream and shows an engine error in Members", async () => {
+  const { engineErrors, turnMessages } = await import("../src/bot-group-messages.ts")
+  const turn = {
+    seq: 7,
+    text: "@alfred hi",
+    replies: [
+      { id: 1, member: alfred, state: "failed" as const, stage: "reply" as const },
+      { id: 2, member: yuzu, state: "failed" as const, stage: "judge" as const },
+    ],
+  }
+  expect(turnMessages(turn).map((m) => [m.ref, m.who?.id ?? "you", m.state])).toEqual([
+    ["7", "you", "said"],
+    ["7.1", "alfred", "failed"],
+  ])
+  expect([...engineErrors(turn)]).toEqual(["T-yuzu"])
+  const later = { ...turn, replies: [...turn.replies, { id: 3, member: yuzu, state: "silent" as const }] }
+  expect([...engineErrors(later)]).toEqual([])
+  expect([...engineErrors(null)]).toEqual([])
+})

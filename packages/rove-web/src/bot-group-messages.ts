@@ -18,7 +18,6 @@ export interface GroupMsg {
   readonly quote?: GroupQuote
   readonly files?: GroupTurn["files"]
   readonly board?: readonly string[]
-  readonly stage?: GroupReply["stage"]
 }
 
 export type Act = "reading" | "next" | "replying"
@@ -35,6 +34,14 @@ export function working(turn: GroupTurn | null): { member: GroupMember; act: Act
 }
 
 const SHOWN = new Set<GroupReply["state"]>(["done", "failed", "unavailable", "interrupted", "stopped"])
+// Only bots nobody called are judged, so a failed judgment is engine trouble, not a missed reply: Members shows it.
+const judgeFailed = (r: GroupReply) => r.state === "failed" && r.stage === "judge"
+
+export function engineErrors(turn: GroupTurn | null): Set<string> {
+  const last = new Map<string, GroupReply>()
+  for (const r of turn?.replies ?? []) last.set(r.member.taskId, r)
+  return new Set([...last].flatMap(([taskId, r]) => (judgeFailed(r) ? [taskId] : [])))
+}
 
 export function turnMessages(turn: GroupTurn): GroupMsg[] {
   const owner: GroupMsg = {
@@ -48,7 +55,7 @@ export function turnMessages(turn: GroupTurn): GroupMsg[] {
     ...(turn.files && { files: turn.files }),
   }
   const rows = turn.replies.flatMap((row, i) =>
-    SHOWN.has(row.state)
+    SHOWN.has(row.state) && !judgeFailed(row)
       ? [
           {
             ref: `${turn.seq}.${row.id ?? i + 1}`,
@@ -58,7 +65,6 @@ export function turnMessages(turn: GroupTurn): GroupMsg[] {
             text: row.text ?? "",
             ...(row.at && { at: row.at }),
             ...(row.board && { board: row.board }),
-            ...(row.stage && { stage: row.stage }),
           },
         ]
       : [],

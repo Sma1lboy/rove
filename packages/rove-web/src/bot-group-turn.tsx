@@ -64,13 +64,7 @@ function Body({ m }: { m: GroupMsg }) {
   if (m.state === "stopped") return <p className={NOTE}>{t("bots.memberStopped", { name: m.who?.name ?? "" })}</p>
   return (
     <ErrorLine>
-      {t(
-        m.state === "unavailable"
-          ? "bots.groupUnavailable"
-          : m.stage === "judge"
-            ? "bots.judgeFailed"
-            : `bots.${m.state as "failed" | "interrupted"}`,
-      )}
+      {t(m.state === "unavailable" ? "bots.groupUnavailable" : `bots.${m.state as "failed" | "interrupted"}`)}
     </ErrorLine>
   )
 }
