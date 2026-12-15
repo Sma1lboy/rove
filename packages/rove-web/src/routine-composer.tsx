@@ -27,10 +27,10 @@ import { SelectorField } from "./selector-field.tsx"
 import { closeDialog } from "./ui.ts"
 import { Button } from "./ui/button.tsx"
 import { ErrorLine } from "./ui/error-line.tsx"
-import { FIELD, FIELD_LABEL, TEXTAREA } from "./ui/form.ts"
+import { CHIPS_ROW, FIELD, FIELD_LABEL, TEXTAREA, chipClass } from "./ui/form.ts"
 import { Mark } from "./ui/glyph.tsx"
 import { useGrow } from "./ui/grow.ts"
-import { KB_DRAWER, KB_HINT, KB_LABEL, KB_LEGEND, KB_PLACES, kbPlaceClass } from "./ui/kanban.ts"
+import { KB_DRAWER, KB_HINT, KB_LABEL, KB_LEGEND } from "./ui/kanban.ts"
 import { Legend } from "./ui/legend.tsx"
 import { DIALOG_BODY, DIALOG_TITLE, OVERLAY, dialogClass } from "./ui/overlay.ts"
 import { RT_CRON, RT_CRON_STEP, RT_CRON_STEP_BUTTON, rtCronCellClass } from "./ui/routines.ts"
@@ -214,7 +214,7 @@ export function RoutineComposer(props: {
                   fieldRef={at("repo")}
                   kind="list"
                   label={auto.fieldRepo}
-                  className={KB_PLACES}
+                  className={`${CHIPS_ROW} flex-col items-start`}
                   onKeyDown={lists(pickRepo)}
                 >
                   {places.map((repo) => (
@@ -223,13 +223,12 @@ export function RoutineComposer(props: {
                       key={repo ?? ""}
                       tabIndex={-1}
                       aria-selected={repo === draft.repo}
-                      className={`touch:py-1.5 ${kbPlaceClass(repo === draft.repo)}`}
+                      className={chipClass(repo === draft.repo)}
                       onClick={() => {
                         patch({ repo, target: undefined })
                         refs.current.repo?.focus()
                       }}
                     >
-                      {repo === draft.repo ? "▸ " : "  "}
                       {repo === null ? t("rail.noProject") : projectLabel(repo, props.repos)}
                     </button>
                   ))}
@@ -348,12 +347,14 @@ export function RoutineComposer(props: {
                 })}
               </div>
               {preview.kind === "ok" ? (
-                <p className="mono text-success">
+                <p className="font-sans text-meta text-success">
                   {described ? `${described}, ` : ""}
                   {preview.relative}, {preview.absolute}
                 </p>
               ) : (
-                <p className="mono text-error">{preview.kind === "never" ? auto.cronNever : auto.cronInvalid}</p>
+                <p className="font-sans text-meta text-destructive">
+                  {preview.kind === "never" ? auto.cronNever : auto.cronInvalid}
+                </p>
               )}
             </div>
           ) : editing ? null : (
@@ -398,7 +399,7 @@ export function RoutineComposer(props: {
               {common.cancel}
             </button>
             <Button ref={at("confirm")} tone="primary" onClick={commit}>
-              {editing ? t("dialog.save") : common.create}
+              {editing ? t("dialog.save") : common.create.replace(/^./, (c) => c.toUpperCase())}
             </Button>
           </div>
         </div>

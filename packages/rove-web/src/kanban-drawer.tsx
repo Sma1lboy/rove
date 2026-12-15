@@ -24,9 +24,7 @@ import {
   KB_HINT,
   KB_LABEL,
   KB_LEGEND,
-  KB_PLACES,
   KB_SECTION,
-  kbPlaceClass,
 } from "./ui/kanban.ts"
 import { Legend } from "./ui/legend.tsx"
 import { DialogClose } from "./ui/nav-button.tsx"
@@ -370,7 +368,7 @@ export function IssueDrawer(props: {
                 <SelectorField
                   fieldRef={at("workspace")}
                   label={kanban.detail.workspace}
-                  className={KB_PLACES}
+                  className={`${CHIPS_ROW} flex-col items-start`}
                   onKeyDown={selector("y", (dir) => setPlacement(cycle(PLACEMENTS, placement, dir)), commit)}
                 >
                   {PLACEMENTS.map((option) => (
@@ -379,13 +377,12 @@ export function IssueDrawer(props: {
                       key={option}
                       tabIndex={-1}
                       aria-pressed={option === placement}
-                      className={`touch:py-1.5 ${kbPlaceClass(option === placement)}`}
+                      className={chipClass(option === placement)}
                       onClick={() => {
                         setPlacement(option)
                         refs.current.workspace?.focus()
                       }}
                     >
-                      {option === placement ? "▸ " : "  "}
                       {kanban.detail.placement[option]}
                     </button>
                   ))}
