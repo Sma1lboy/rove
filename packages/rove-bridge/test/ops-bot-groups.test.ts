@@ -177,7 +177,7 @@ test("bots do not keep answering each other: one named in a later reply gets one
 test("a bot that finds its point already made passes, and leaves no line", async () => {
   let land = () => {}
   const landed = new Promise<void>((done) => {
-    land = () => setTimeout(done, 5)
+    land = done
   })
   groupDeps.run = async (_, bot, input, opts) => {
     prompts.push({ id: bot.id, input, judge: !!opts.judge })
@@ -185,13 +185,19 @@ test("a bot that finds its point already made passes, and leaves no line", async
       if (bot.id !== "writer") await landed
       return speak(true)
     }
-    if (input.includes("result from")) return " pass. "
-    queueMicrotask(land)
-    return `result from ${bot.id}`
+    return input.includes("result from") ? " pass. " : `result from ${bot.id}`
   }
   const group = await create()
-  const { turn } = await send(group, "thoughts on the plan")
-  expect(states(turn)).toEqual(["writer:done", "desk:silent", "scout:silent"])
+  await run("groupSend", { id: group.id, updated: group.updated, text: "thoughts on the plan" })
+  const stored = async () => states((await read(group.id)).turn)
+  for (let i = 0; i < 200 && !(await stored())?.includes("writer:done"); i++) await setImmediate()
+  expect((await stored())?.toSorted()).toEqual(["desk:pending", "scout:pending", "writer:done"])
+  land()
+  const { turn } = await settle(group.id)
+  expect(states(turn)?.toSorted()).toEqual(["desk:silent", "scout:silent", "writer:done"])
+  const later = replies().filter((p) => p.id !== "writer")
+  expect(later.map((p) => p.id).toSorted()).toEqual(["desk", "scout"])
+  for (const p of later) expect(p.input).toContain("result from writer")
   expect(turn?.replies.filter((r) => r.text).map((r) => r.text)).toEqual(["result from writer"])
   expect(turn).toMatchObject({ calls: 6, ended: "quiet" })
   const named = await send((await read(group.id)).group, `@${names[2]} go on`)
