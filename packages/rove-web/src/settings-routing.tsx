@@ -7,6 +7,7 @@ import { ts, tt } from "./settings-copy.ts"
 import { toast } from "./ui.ts"
 import { Button } from "./ui/button.tsx"
 import { Chevron } from "./ui/chevron.tsx"
+import { codeText } from "./ui/code-text.tsx"
 import { errorText } from "./ui/dialogs.tsx"
 import { Mark } from "./ui/glyph.tsx"
 import { Segmented } from "./ui/segmented.tsx"
@@ -181,7 +182,10 @@ export function RoutingSection({ client }: { client: BridgeClient }) {
           )
           const verdict = (
             <span className={`text-meta ${row.block ? "text-warning" : "text-success"}`}>
-              {row.block ? ts("autoRouting.unavailable", { reason: row.block }) : ts("autoRouting.ready")}
+              {(row.block ? ts("autoRouting.unavailable", { reason: row.block }) : ts("autoRouting.ready")).replace(
+                /^(\S )(.)/,
+                (_, mark: string, first: string) => mark + first.toUpperCase(),
+              )}
             </span>
           )
           return (
@@ -238,7 +242,7 @@ export function RoutingSection({ client }: { client: BridgeClient }) {
           label={
             <span className="flex items-start gap-2 text-meta text-muted-foreground">
               <Mark is="alert" className={`mt-0.5 ${c.mode === "off" ? "" : "text-warning"}`} />
-              <span>{ts("autoRouting.classifierDataFlow").replace(/^! /, "")}</span>
+              <span>{codeText(ts("autoRouting.classifierDataFlow").replace(/^! /, ""))}</span>
             </span>
           }
         />

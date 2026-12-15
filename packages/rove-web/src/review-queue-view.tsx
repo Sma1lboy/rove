@@ -7,6 +7,7 @@ import { type ReviewPr, type ReviewQueueReply, reviewSeed } from "./review-queue
 import { SourceSwitch } from "./source-switch.tsx"
 import { openNewSessionFrom, page, toast } from "./ui.ts"
 import { Button } from "./ui/button.tsx"
+import { codeText } from "./ui/code-text.tsx"
 import {
   PAGE_SCROLL,
   PAGE_TITLE,
@@ -185,7 +186,7 @@ export function ReviewQueueView({ model }: { model: AppModel }) {
       ) : reply === null ? (
         <Pending rows={6} row="h-11" className={PG_PENDING} />
       ) : reply.reason ? (
-        <p className="text-muted-foreground">{t(GH_REASON[reply.reason])}</p>
+        <p className="text-muted-foreground">{codeText(t(GH_REASON[reply.reason]))}</p>
       ) : rows.length === 0 ? (
         <p className="text-muted-foreground">{t("reviewQueue.empty")}</p>
       ) : (
