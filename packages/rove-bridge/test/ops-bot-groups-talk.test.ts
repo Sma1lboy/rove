@@ -172,6 +172,30 @@ test("first judgments run three at once; one bot can be stopped while the others
   expect(said()).not.toContain(first)
 })
 
+test("stopping a bot that is waiting its turn takes it off the working list at once", async () => {
+  const group = await create()
+  let release = () => {}
+  groupDeps.run = (_, bot, input, opts) => {
+    prompts.push({ id: bot.id, input, judge: !!opts.judge })
+    if (opts.judge) return Promise.resolve(JSON.stringify({ speak: false, why: "nothing-new" }))
+    if (prompts.filter((p) => !p.judge).length > 1) return Promise.resolve(`result from ${bot.id}`)
+    return new Promise((done) => {
+      release = () => done(`result from ${bot.id}`)
+    })
+  }
+  await run("groupSend", { id: group.id, updated: group.updated, text: "@everyone status?" })
+  for (let i = 0; i < 50 && !said().length; i++) await setImmediate()
+  const busy = await read(group.id)
+  const waiting = busy.turn?.replies.find((r) => r.stage === "queued")
+  await run("groupStop", { id: group.id, seq: busy.group.seq, member: waiting?.member.taskId })
+  const now = await read(group.id)
+  expect(now.turn?.replies.find((r) => r.id === waiting?.id)?.state).toBe("stopped")
+  release()
+  const end = await settle(group.id)
+  expect(said()).not.toContain(waiting?.member.id)
+  expect(end.turn?.replies.find((r) => r.id === waiting?.id)?.state).toBe("stopped")
+})
+
 test("a reply quotes by id: quoting a bot reaches it, the quote's own @ and greetings do not count, forged ids are refused", async () => {
   const group = await create()
   answer = (id) => (id === "writer" ? "@everyone 大家好 from writer" : `result from ${id}`)

@@ -135,6 +135,7 @@ export function GroupChat({ model, id, back }: { model: AppModel; id: string; ba
   const [sideOpen, setSideOpen] = useState(sideDefault)
   const [tab, setTab] = useState<SideTab>("members")
   const [openThread, setThread] = useState<string | null>(null)
+  const [target, setTarget] = useState<{ ref: string } | null>(null)
   const [sheet, setSheet] = useState(false)
   const [reply, setReply] = useState<GroupMsg | null>(null)
   const field = useRef<HTMLTextAreaElement>(null)
@@ -214,6 +215,7 @@ export function GroupChat({ model, id, back }: { model: AppModel; id: string; ba
       const root = now.turns.find((x) => x.seq === seq)?.thread
       if (root) {
         setThread(root)
+        setTarget({ ref })
         side("threads")
         return
       }
@@ -266,6 +268,8 @@ export function GroupChat({ model, id, back }: { model: AppModel; id: string; ba
     },
     thread: openThread,
     setThread,
+    target,
+    setTarget,
     task,
     locale,
     locked: busy || read.stale,

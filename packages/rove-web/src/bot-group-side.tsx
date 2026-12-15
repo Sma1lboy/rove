@@ -7,7 +7,7 @@ import {
   memberLabel,
 } from "@sma1lboy/rove-core/bots/group.ts"
 import { IconChevronLeft, IconUser } from "@tabler/icons-react"
-import { type ReactNode, useState } from "react"
+import { type ReactNode, useEffect, useRef, useState } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
 import { BotAvatar } from "./bot-avatar.tsx"
 import { stopMember } from "./bot-group-activity.tsx"
@@ -20,6 +20,7 @@ import { t } from "./i18n/index.ts"
 import type { AppModel } from "./model.ts"
 import type { Remembered } from "./remembered.ts"
 import { useRemembered } from "./remembered.ts"
+import { toast } from "./ui.ts"
 import { BOT_AVATAR_ROW } from "./ui/bot.ts"
 import { Button } from "./ui/button.tsx"
 import { SectionPending } from "./ui/stale.tsx"
@@ -38,6 +39,8 @@ export interface SideProps {
   setTab: (tab: SideTab) => void
   thread: string | null
   setThread: (root: string | null) => void
+  target: { ref: string } | null
+  setTarget: (target: { ref: string } | null) => void
   task: (id: string) => TaskRow | undefined
   locale: string
   locked: boolean
@@ -137,6 +140,8 @@ function ThreadList(props: SideProps) {
   )
 }
 
+const THREAD_PAGE = 30
+
 function ThreadPane(props: SideProps & { root: string }) {
   const { model, group, root } = props
   const read = useRemembered<{ root: string; quote: GroupQuote; turns: GroupTurn[] }>(
@@ -147,6 +152,51 @@ function ThreadPane(props: SideProps & { root: string }) {
   )
   const thread: GroupThread = { group, turn: props.turn }
   const [reply, setReply] = useState<GroupMsg | null>(null)
+  const [earlier, setEarlier] = useState<{ turns: GroupTurn[]; more: boolean }>({ turns: [], more: true })
+  const box = useRef<HTMLDivElement>(null)
+  const latest = read.value?.turns ?? []
+  const seen = new Set(latest.map((x) => x.seq))
+  const turns = [...earlier.turns.filter((x) => !seen.has(x.seq)), ...latest]
+  const more = !!read.value && latest.length >= THREAD_PAGE && earlier.more
+  const loading = useRef(false)
+  const older = async (): Promise<boolean> => {
+    const first = turns[0]?.seq
+    if (!more || !first || loading.current) return false
+    loading.current = true
+    try {
+      const got = await model.client.request<{ turns: GroupTurn[] }>("bots.groupThreadRead", {
+        id: group.id,
+        root,
+        before: first,
+      })
+      setEarlier((now) => ({ turns: [...got.turns, ...now.turns], more: got.turns.length >= THREAD_PAGE }))
+      return got.turns.length > 0
+    } catch {
+      return false
+    } finally {
+      loading.current = false
+    }
+  }
+  const target = props.target
+  const ready = !!read.value
+  // biome-ignore lint/correctness/useExhaustiveDependencies: re-run per target request and per loaded page
+  useEffect(() => {
+    if (!target || !ready) return
+    const el = box.current?.querySelector(`[data-msg="${CSS.escape(target.ref)}"]`)
+    if (el) {
+      el.scrollIntoView({ block: "center", behavior: "smooth" })
+      el.setAttribute("data-flash", "")
+      window.setTimeout(() => el.removeAttribute("data-flash"), 1600)
+      props.setTarget(null)
+      return
+    }
+    void older().then((went) => {
+      if (!went) {
+        props.setTarget(null)
+        toast(t("bots.quoteMissing"))
+      }
+    })
+  }, [target, ready, turns.length])
   return (
     <div className="flex min-h-0 flex-1 flex-col" data-group-thread={root}>
       <Button variant="link" className="self-start px-2" onClick={() => props.setThread(null)}>
@@ -168,9 +218,14 @@ function ThreadPane(props: SideProps & { root: string }) {
             </strong>
             {read.value.quote.excerpt}
           </button>
-          <div className="min-h-0 flex-1 overflow-y-auto pb-2">
+          <div ref={box} className="mt-2 min-h-0 flex-1 overflow-y-auto border-t-hairline border-border pb-2">
+            {more && (
+              <Button variant="link" className="mx-auto block" data-thread-older="" onClick={() => void older()}>
+                {t("transcript.older")}
+              </Button>
+            )}
             <GroupStream
-              turns={read.value.turns}
+              turns={turns}
               task={props.task}
               locale={props.locale}
               act={{ ...props.act, thread: undefined, reply: setReply }}

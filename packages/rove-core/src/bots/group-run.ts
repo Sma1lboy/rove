@@ -242,6 +242,7 @@ interface Running {
   readonly control: AbortController
   readonly members: Map<string, AbortController>
   readonly skipped: Set<string>
+  settle?: (taskId: string) => void
 }
 
 const running = new Map<string, Running>()
@@ -256,6 +257,7 @@ export function abortGroupMember(id: string, seq: number, taskId: string): boole
   if (!run) return false
   run.skipped.add(taskId)
   run.members.get(taskId)?.abort()
+  run.settle?.(taskId)
   return true
 }
 
@@ -321,6 +323,11 @@ export async function answerGroup(
   }
   const drop = (id: number) => {
     turn = saveTurn(group.id, { ...turn, replies: turn.replies.filter((r) => r.id !== id), calls })
+  }
+  state.settle = (taskId) => {
+    for (const r of turn.replies)
+      if (r.state === "pending" && r.stage === "queued" && r.member.taskId === taskId && r.id !== undefined)
+        put({ member: r.member, state: "stopped" }, r.id)
   }
   const spoken = () => turn.replies.filter((r) => r.state === "done").length
   const judge = (member: GroupMember, bot: BotRecord, again: boolean) => {
