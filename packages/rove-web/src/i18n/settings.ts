@@ -239,9 +239,9 @@ export const en = {
     routineScript: "Script",
     cronDown: "Decrease {field}",
     cronUp: "Increase {field}",
-    storySave: "save",
-    storySaveStart: "save & start",
-    storyStart: "start",
+    storySave: "Save",
+    storySaveStart: "Save & start",
+    storyStart: "Start",
     attachHintTouch: "paste a path / a screenshot → inserts an image placeholder",
   },
 }

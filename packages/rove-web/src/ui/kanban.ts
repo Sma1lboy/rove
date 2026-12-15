@@ -41,9 +41,6 @@ export const KB_DRAWER_HEAD = "flex items-baseline gap-3.5"
 export const KB_LABEL = "flex items-baseline gap-2.5"
 export const KB_HINT = "tracking-[0] normal-case"
 export const KB_BODY = "min-h-40 font-mono touch:max-h-none w-narrow:max-h-none"
-export const KB_PLACES = "flex flex-col items-start gap-0.5"
-export const kbPlaceClass = (active: boolean): string =>
-  `text-left font-mono text-meta whitespace-pre-wrap normal-nums ${active ? "font-semibold text-primary" : "font-normal text-muted-foreground"}`
 export const KB_LEGEND = META
 export const KB_SECTION = "flex flex-col gap-1 [&_p]:m-0"
 export const KB_EVENT = `flex gap-2 ${MONO_META}`
