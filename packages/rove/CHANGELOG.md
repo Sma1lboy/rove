@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.9.337
+
+### Patch Changes
+
+- [#3508](https://github.com/Sma1lboy/rove/pull/3508) [`9b38f71`](https://github.com/Sma1lboy/rove/commit/9b38f710b23f58d5027fe6c0d3f4c2d049492fe2) **web** Bot group chats answer a greeting to everyone with short replies from every bot, and a question nobody claims goes to the bot it fits best. Bots that stay quiet no longer leave a line. A strip above the composer shows who is working, with Stop for one bot or all. Messages read like a team chat with names and times, and can be quoted, threaded, or kept on a shared board in a new side panel with members, threads, the board and settings. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3504](https://github.com/Sma1lboy/rove/pull/3504) [`359eb3f`](https://github.com/Sma1lboy/rove/commit/359eb3fff7113bd4c215945a8b20367cb1ef0f8f) **web** Bot group chats work more like a chat with people: a bot you **@** always answers, **@everyone** has every bot answer, and the other bots join in only when the topic is close to their role and they have something new. With no **@**, each bot decides for itself and all may stay quiet. Bots can follow up on each other, and the chat ends on its own when nobody has anything to add. The **Discuss** button is gone, and **Stop** works at any time. The **@** menu opens at the cursor with each bot's face and status, and a picked bot shows as a badge. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3507](https://github.com/Sma1lboy/rove/pull/3507) [`e530a73`](https://github.com/Sma1lboy/rove/commit/e530a73c57c801e2fd0884544f872f7c35c2f94a) **cli · daemon** A bot package's routines can fire on events (`ci_failed`, `pr_review_requested`, `issue_opened`, `webhook`, `local`) instead of or as well as a schedule, and can set `fireOn` to start only when the precheck result changes, recovers or breaks. Their precheck runs in the bot's home, which `$ROVE_ROUTINE_DIR` names, so it still works when the bot is installed under another `--id`. The bot pages on rove.run show the events and `fireOn` too. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3506](https://github.com/Sma1lboy/rove/pull/3506) [`8fc42ca`](https://github.com/Sma1lboy/rove/commit/8fc42ca9a9ad17f8dd4a7f287b34932cce8961a7) **web** **A terminal with nothing on screen no longer shows a lone cursor block in the pane's corner** — the Ghostty terminal stays hidden until a row has text, the way the xterm one already did. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#2619](https://github.com/Sma1lboy/rove/pull/2619) [`1420d8e`](https://github.com/Sma1lboy/rove/commit/1420d8e59d78e77c8d1adc833206501d9abc9fd8) **daemon** **LayerFS tasks start from the current base** — a LayerFS task created after new commits now starts from them instead of the commit the repo was first imported at. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3501](https://github.com/Sma1lboy/rove/pull/3501) [`2be5e51`](https://github.com/Sma1lboy/rove/commit/2be5e510ec21fd51193db7df0815713680279f15) **daemon · cli** Routines can react to GitHub without a webhook or a public address. Rove now checks GitHub with your `gh` login about once a minute. `pr_review_requested` fires when someone asks for your review on any PR. `ci_failed` fires when checks fail on any PR you opened, including PRs opened outside Rove. A routine tied to a GitHub repo can also fire on new issues, new PRs, releases and tags in that repo (`--event webhook --event-name release`). Each event fires once, and a daemon restart does not fire it again. — [@Sma1lboy](https://github.com/Sma1lboy)
+
 ## 0.9.336
 
 ### Patch Changes

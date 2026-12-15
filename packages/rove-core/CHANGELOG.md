@@ -1,5 +1,12 @@
 # @sma1lboy/rove-core
 
+## 0.0.28
+
+### Patch Changes
+
+- Updated dependencies [[`9b38f71`](https://github.com/Sma1lboy/rove/commit/9b38f710b23f58d5027fe6c0d3f4c2d049492fe2), [`359eb3f`](https://github.com/Sma1lboy/rove/commit/359eb3fff7113bd4c215945a8b20367cb1ef0f8f), [`e530a73`](https://github.com/Sma1lboy/rove/commit/e530a73c57c801e2fd0884544f872f7c35c2f94a), [`8fc42ca`](https://github.com/Sma1lboy/rove/commit/8fc42ca9a9ad17f8dd4a7f287b34932cce8961a7), [`1420d8e`](https://github.com/Sma1lboy/rove/commit/1420d8e59d78e77c8d1adc833206501d9abc9fd8), [`2be5e51`](https://github.com/Sma1lboy/rove/commit/2be5e510ec21fd51193db7df0815713680279f15)]:
+  - @sma1lboy/rove@0.9.337
+
 ## 0.0.27
 
 ### Patch Changes
