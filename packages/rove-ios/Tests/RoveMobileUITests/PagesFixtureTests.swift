@@ -67,8 +67,10 @@ final class PagesFixtureTests: XCTestCase {
         for _ in 0..<3 where !item.exists {
             // The list can redraw a row between the wait and the gesture; a gesture on a missing row fails the test.
             guard opener.waitReady() else { continue }
-            if press { opener.press(forDuration: 1.2) } else { opener.tap() }
+            if press { opener.press(forDuration: 2) } else { opener.tap() }
             if item.waitForExistence(timeout: 5) { break }
+            // A slow simulator can deliver a long press as a tap, which opens the row's task instead of its menu.
+            if press, !opener.exists, element("backButton").exists { element("backButton").tap() }
         }
         return waitFor(item, what, timeout: 1)
     }

@@ -141,6 +141,7 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: run.rove.app.uitests
         GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_NSPrincipalClass: RoveMobileUITests.UITestPrincipal
 schemes:
   RoveMobile:
     build:
