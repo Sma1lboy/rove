@@ -4,7 +4,7 @@ Every bot wakes on its own three times a day to check what needs you, and keeps 
 
 ![Daily 10:00, 14:00, and 18:00 check-ins wake the bot, hide quiet replies, and mark the bot unread when something needs you](assets/automation/bots-checkins.svg)
 
-**Each check-in makes one model call on the bot's engine** (three calls a day per bot). Turn check-ins off for bots that only answer when you message them.
+**Each check-in runs the bot's engine and uses your quota**, three times a day per bot. Turn check-ins off for bots that only answer when you message them.
 
 ## Automatic check-ins
 

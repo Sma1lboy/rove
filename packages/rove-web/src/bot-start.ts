@@ -1,4 +1,4 @@
-import { BOT_WAKE, type BotLook, HAIR_COLORS } from "./bots.ts"
+import { BOT_WAKE, type BotLook, HAIRS, HAIR_COLORS } from "./bots.ts"
 import { t } from "./i18n/index.ts"
 
 export const ROLES = {
@@ -33,4 +33,33 @@ export function botRequest(
     hello: `${BOT_WAKE}${t(prompt ? "bots.wakeBriefed" : "bots.wake")}`,
     ...quiet,
   }
+}
+
+export interface BotRole {
+  readonly id: string
+  readonly name: string
+  readonly purpose: string
+}
+
+function freeLook(worn: readonly (BotLook | undefined)[]): BotLook {
+  const free = <T extends string>(all: readonly T[], key: "hair" | "color"): T =>
+    all.find((value) => !worn.some((look) => look?.[key] === value)) ?? (all[worn.length % all.length] as T)
+  return { hair: free(HAIRS, "hair"), color: free(HAIR_COLORS, "color") }
+}
+
+export function roleLooks(count: number, worn: readonly (BotLook | undefined)[]): BotLook[] {
+  const looks: BotLook[] = []
+  for (let n = 0; n < count; n++) looks.push(freeLook([...worn, ...looks]))
+  return looks
+}
+
+export function roleStart(
+  role: BotRole,
+  taken: readonly string[],
+  look: BotLook,
+): { name: string; purpose: string; look: BotLook } {
+  const used = taken.map((name) => name.toLowerCase())
+  let name = role.name
+  for (let n = 2; used.includes(name.toLowerCase()); n++) name = `${role.name} ${n}`
+  return { name, purpose: role.purpose, look }
 }

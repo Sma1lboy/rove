@@ -3,6 +3,7 @@ import { BACKGROUND_OPS } from "./background.ts"
 import { findOps } from "./bot-group-find.ts"
 import { followOps } from "./bot-group-follow.ts"
 import { groupOps } from "./bot-groups.ts"
+import { roleOps } from "./bot-roles.ts"
 import { chatOps } from "./chat.ts"
 import { computerOps } from "./computers.ts"
 import { connectorOps } from "./connectors.ts"
@@ -83,6 +84,7 @@ export const AREA_OPS: OpTable = mergeOpTables(
   connectorOps,
   computerOps,
   chatOps,
+  roleOps,
   groupOps,
   findOps,
   followOps,

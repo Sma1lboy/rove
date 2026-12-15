@@ -14,10 +14,20 @@ In Rove on the web or desktop, click **Bots** in the sidebar (or **+** on the Bo
 
 1. Pick what it should do. The list has the ready-made **Rove** bot (it manages your sessions, routines, and connectors), four roles for everyday work (**PR Watch**, **Daily Brief**, **Researcher**, **Reviewer**), and **Something else** for a bot you describe yourself.
 2. A role fills in a name and what the bot is for. Change either, or write your own under **Something else**. **Change look** opens the hair and accessory picker.
-3. Read **Before you create it**. It says that permission prompts are off, that the bot wakes by itself at 10:00, 14:00 and 18:00, and which GitHub account it can use. The switch on the check-in line turns those three daily wake-ups off before the bot exists. It does not stop the greeting the bot sends when created or anything you ask of it later, which use your quota as usual; you can turn them on later under **Routines** in its panel. Creating a bot changes nothing for the bots you already have, and connects nothing: Lark and WeChat stay off until you connect one to it.
+3. Read **Before you create it**. It says that the bot wakes by itself at 10:00, 14:00 and 18:00, that permission prompts are off, and which GitHub account it can use. The switch on the check-in line turns those three daily wake-ups off before the bot exists. It does not stop the greeting the bot sends when created or anything you ask of it later, which use your quota as usual; you can turn them on later under **Routines** in its panel. Creating a bot changes nothing for the bots you already have, and connects nothing: Lark and WeChat stay off until you connect one to it.
 4. Click **Create**. The bot opens its chat, says in a line or two what it will do, and offers two or three first jobs as a card. Pick one.
 
 Leave **What it is for** empty and the bot asks instead: it guesses its job from its name, asks how it should talk to you and what it must never do, writes your answers into `SOUL.md`, and opens the file beside the chat until you choose **Looks right**.
+
+### Reuse a purpose as your own role
+
+When a bot's purpose is worth using again in another project, keep it as a role: open the bot's row menu and choose **Save as role…**, or click **Save as my role** under the purpose box in **New bot** once you have written or changed the text. Your roles are listed first in **New bot** under **Your roles**, newest first, three at a time with **Show all** for the rest; the pencil beside one edits or removes it. With roles saved, **Something else** moves to the top of **More ways to start**.
+
+**A role keeps a name and the purpose text, and nothing else.** **Save as role…** reads only the `## What I am for` part of the bot's `SOUL.md` (or the same part under a Chinese heading such as `## 我是做什么的`) and shows it for you to edit before anything is saved. If that part is not there, nothing is copied and you write the text yourself. The bot's memory, chats, files, connectors, routines, look and settings are never read into a role, so delete anything in the text that belongs to one project.
+
+A bot started from a role gets that purpose, a name no bot of yours has (`Notes 2` when `Notes` is taken), the look its row showed in **Your roles** (hair and colour no bot of yours and no other role has), and the same defaults as any new bot: empty memory, its own check-ins, no connectors. Saving, editing or removing a role runs no engine and changes no bot, including the bots made from it.
+
+Roles are stored in `~/.rove/bots/.roles.json`, up to 12. If that file cannot be read, **New bot** says so, lists none, and refuses to save until the file is fixed or moved away, so an unreadable file is never replaced with an empty one.
 
 Choose **Engine** before creating a bot. The dialog offers ready [headless engines](./BOTS-ENGINES.md) and selects Claude Code when it is available.
 
