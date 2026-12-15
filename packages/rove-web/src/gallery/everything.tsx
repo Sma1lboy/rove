@@ -146,42 +146,41 @@ export function Everything() {
   useEffect(() => top.current?.scrollTo(0, 0), [])
   return (
     <InWall value>
-      <main
-        ref={top}
-        className="flex h-dvh flex-col gap-2.5 overflow-y-auto bg-paper p-4 font-sans text-body text-ink [&_[data-sonner-toaster]]:hidden"
-      >
-        <header className="flex flex-wrap items-center gap-4">
-          <h1 className="m-0 font-mono text-display font-bold text-primary">rove</h1>
-          <p className="m-0 max-w-150 flex-1 text-muted-foreground">
-            Every component on one page. First five boxes for piling things up, then the {items.length} pieces of Rove
-            UI: one box each, with a line on what it is and buttons under it to switch between its variants. Then what
-            rove-web keeps for itself.
-          </p>
-          <Segmented
-            label="Theme"
-            value={mode}
-            picks={MODES}
-            onPick={(next) => {
-              paint(next)
-              setMode(next)
-            }}
-          />
-        </header>
-        <Kind title="Try things on top of each other">
-          <StressTiles />
-        </Kind>
-        {kinds.map(([title, names]) => (
-          <Kind key={title} title={`Rove UI · ${title}`} columns>
-            {names.map((name) => (
-              <LibraryCard key={name} name={name} />
-            ))}
+      <main ref={top} className="h-dvh overflow-x-hidden overflow-y-auto bg-paper font-sans text-body text-ink">
+        <div data-wall className="flex flex-col gap-2.5 overflow-x-clip p-4">
+          <header className="flex flex-wrap items-center gap-4">
+            <h1 className="m-0 font-mono text-display font-bold text-primary">rove</h1>
+            <p className="m-0 max-w-150 flex-1 text-muted-foreground">
+              Every component on one page. First five boxes for piling things up, then the {items.length} pieces of Rove
+              UI: one box each, with a line on what it is and buttons under it to switch between its variants. Then what
+              rove-web keeps for itself.
+            </p>
+            <Segmented
+              label="Theme"
+              value={mode}
+              picks={MODES}
+              onPick={(next) => {
+                paint(next)
+                setMode(next)
+              }}
+            />
+          </header>
+          <Kind title="Try things on top of each other">
+            <StressTiles />
           </Kind>
-        ))}
-        {SECTIONS.filter(([title]) => title !== "Controls").map(([title, tiles]) => (
-          <Kind key={title} title={`rove-web · ${title}`}>
-            {tiles}
-          </Kind>
-        ))}
+          {kinds.map(([title, names]) => (
+            <Kind key={title} title={`Rove UI · ${title}`} columns>
+              {names.map((name) => (
+                <LibraryCard key={name} name={name} />
+              ))}
+            </Kind>
+          ))}
+          {SECTIONS.filter(([title]) => title !== "Controls").map(([title, tiles]) => (
+            <Kind key={title} title={`rove-web · ${title}`}>
+              {tiles}
+            </Kind>
+          ))}
+        </div>
       </main>
       <Overlays />
     </InWall>

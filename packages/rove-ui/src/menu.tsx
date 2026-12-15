@@ -151,6 +151,11 @@ function Level({
 
   useEffect(() => () => window.clearTimeout(timer.current), [])
 
+  const empty = state?.items.length === 0
+  useEffect(() => {
+    if (empty) onClose()
+  }, [empty, onClose])
+
   useEffect(() => {
     if (!state) return
     const items = state.items
@@ -239,7 +244,7 @@ function Level({
   )
   const takeSub = useMemo(() => () => setInSub(true), [])
 
-  if (!state) return null
+  if (!state || empty) return null
   const openSub = (i: number) => {
     window.clearTimeout(timer.current)
     setSub(i)
