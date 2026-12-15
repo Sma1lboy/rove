@@ -1,5 +1,0 @@
----
-"@sma1lboy/rove": patch
----
-
-[web] Chat now says what happened to each question a bot or session asked. A question you answered by typing reads "Question … answered in your own words, below" where it read "AskUserQuestion … no option picked"; if you had already picked some options, those are kept on the line. A question still open reads "waiting for your answer" without a running timer, one a later message pushed aside reads "kept open for later", a closed card reads "skipped", and one cut off by a stopped session reads "ended without an answer". A command waiting for approval reads "not run yet, waiting for your approval", and one you answered with a message reads "not run, held for your decision" where it read "denied". A kept question answered later shows the answer you gave. Questions stay in the order they were asked. The Chat box says whether a card above is waiting for a pick or an approval, and a chat that has started but not replied yet says so. Approval rules are unchanged.
