@@ -12,6 +12,7 @@ import {
 import { PhoneFact, PhoneGroup } from "./ui/phone.tsx"
 import { TOKEN_RECENT_ROW } from "./ui/settings.ts"
 import { SectionPending, staleClass } from "./ui/stale.tsx"
+import { dayClock } from "./when.ts"
 
 const c = (key: string, params?: Record<string, string | number>): string => t(`settings.connectors.${key}`, params)
 
@@ -44,8 +45,7 @@ const rateText = (perSecond: number): string =>
       : `${+(perSecond * 3600).toFixed(2)}/h`
 
 const when = (iso: string): string => new Date(iso).toLocaleString()
-const shortWhen = (iso: string): string =>
-  new Date(iso).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })
+const shortWhen = dayClock
 
 function PhoneTokenCard({
   row,

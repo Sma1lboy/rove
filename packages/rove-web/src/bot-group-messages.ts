@@ -104,9 +104,6 @@ export function dayLine(at: number, locale: string): string {
   return `${day.charAt(0).toUpperCase()}${day.slice(1)}`
 }
 
-export const clock = (at: number, locale: string) =>
-  new Date(at).toLocaleTimeString(locale, { hour: "numeric", minute: "2-digit" })
-
 export interface HeldTurns {
   readonly turns: ReadonlyMap<number, GroupTurn>
   readonly oldest: number | null

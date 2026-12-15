@@ -9,6 +9,8 @@ const capital = (text: string): string => text.charAt(0).toUpperCase() + text.sl
 
 export function ts(key: string, params?: Record<string, string | number>): string {
   return capital(tFrom(SETTINGS, key, params))
+    .replaceAll("...", "…")
+    .replaceAll("**", "")
 }
 
 export function tt(key: string, params?: Record<string, string | number>): string {

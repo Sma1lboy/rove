@@ -1,3 +1,4 @@
+import { clock, weekdayClock } from "./when.ts"
 const MINUTE = 60_000
 
 const CLOCK = /^(?:(today|tomorrow|今天|明天)\s*)?(\d{1,2})(?::(\d{2}))?\s*(am|pm)?$/i
@@ -32,7 +33,5 @@ export function parseStartAt(text: string, now: Date): Date | null {
 }
 
 export function formatStartsAt(at: Date, now: Date = new Date()): string {
-  const time = at.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
-  if (at.toDateString() === now.toDateString()) return time
-  return `${at.toLocaleDateString([], { weekday: "short" })} ${time}`
+  return at.toDateString() === now.toDateString() ? clock(at) : weekdayClock(at)
 }

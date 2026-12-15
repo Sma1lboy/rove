@@ -14,7 +14,7 @@ export function SettingsSearchField(props: {
       size="form"
       type="text"
       role="searchbox"
-      label={ts("search.placeholder")}
+      label={ts("search.placeholder").replace(/…$/, "")}
       value={props.query}
       spellCheck={false}
       autoComplete="off"

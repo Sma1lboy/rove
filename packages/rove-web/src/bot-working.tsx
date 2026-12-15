@@ -33,6 +33,7 @@ import { Chevron } from "./ui/chevron.tsx"
 import { Arrive, Fold, Swap } from "./ui/motion.tsx"
 import { StatusGlyph } from "./ui/status-orb.tsx"
 import { TONE } from "./ui/tone.ts"
+import { clock } from "./when.ts"
 
 const RUNNING_STATUS: RowStatus = { kind: "running", since: 0 }
 
@@ -49,7 +50,7 @@ export function WhenTime({ iso }: { iso: string }) {
   const today = new Date()
   return (
     <time dateTime={iso} title={at.toLocaleString(intl)}>
-      {at.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
+      {clock(at)}
       {at.toDateString() !== today.toDateString() && (
         <span className="block">
           {at.toLocaleDateString(intl, {

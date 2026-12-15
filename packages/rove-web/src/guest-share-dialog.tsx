@@ -8,6 +8,7 @@ import { DialogShell, errorText } from "./ui/dialogs.tsx"
 import { DIALOG_BODY } from "./ui/overlay.ts"
 import { Pending } from "./ui/stale.tsx"
 import { ACTIONS, INPUT } from "./ui/text.ts"
+import { dayClock } from "./when.ts"
 
 interface Share {
   readonly taskId: string
@@ -15,8 +16,7 @@ interface Share {
   readonly link?: string
 }
 
-const timeOf = (iso: string): string =>
-  new Date(iso).toLocaleString(undefined, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" })
+const timeOf = dayClock
 
 export function GuestShareDialog({ model, task }: { model: AppModel; task: TaskRow }) {
   const [share, setShare] = useState<Share | null>(null)

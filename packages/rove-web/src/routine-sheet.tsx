@@ -21,6 +21,7 @@ import { Segmented } from "./ui/segmented.tsx"
 import { SHEET_LIST, SHEET_SEP, Sheet, SheetRow } from "./ui/sheet.tsx"
 import { Pending, Stale, staleClass } from "./ui/stale.tsx"
 import { LookDots } from "./ui/status-dots.tsx"
+import { weekdayClock } from "./when.ts"
 
 const SHOWN = 20
 const CARD_TEXT = "m-0 px-3 py-2.5 text-body whitespace-pre-wrap wrap-anywhere text-ink"
@@ -28,7 +29,7 @@ const CARD_TEXT = "m-0 px-3 py-2.5 text-body whitespace-pre-wrap wrap-anywhere t
 export function RoutineSheet(props: ComponentProps<typeof RoutineDetail> & { onClose: () => void }) {
   const { auto } = useCopy()
   const cronT = useCronTranslate()
-  const intl = useLocale() === "zh" ? "zh-CN" : "en-US"
+  useLocale()
   const statusText = useRunStatusText()
   const [outcome, setOutcome] = useState<Outcome | "all">("all")
   const [more, setMore] = useState(false)
@@ -58,7 +59,7 @@ export function RoutineSheet(props: ComponentProps<typeof RoutineDetail> & { onC
                   <PhoneFact label={t("pages.routineNext")}>
                     {routine.enabled
                       ? Number.isFinite(nextAt)
-                        ? `${capital(when(routine.nextRunAt))} · ${new Date(nextAt).toLocaleString(intl, { weekday: "short", hour: "2-digit", minute: "2-digit" })}`
+                        ? `${capital(when(routine.nextRunAt))} · ${weekdayClock(nextAt)}`
                         : "—"
                       : auto.paused}
                   </PhoneFact>
@@ -86,7 +87,7 @@ export function RoutineSheet(props: ComponentProps<typeof RoutineDetail> & { onC
                   ? `${capital(statusText(last))} · ${when(last.at)}`
                   : props.historyNotice || props.runsPending
                     ? "—"
-                    : auto.noRuns}
+                    : auto.noRuns.replace(/[.。]$/, "")}
               </PhoneFact>
             </PhoneGroup>
 

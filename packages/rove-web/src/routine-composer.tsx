@@ -32,7 +32,8 @@ import { Mark } from "./ui/glyph.tsx"
 import { useGrow } from "./ui/grow.ts"
 import { KB_DRAWER, KB_HINT, KB_LABEL, KB_LEGEND } from "./ui/kanban.ts"
 import { Legend } from "./ui/legend.tsx"
-import { DIALOG_BODY, DIALOG_TITLE, OVERLAY, dialogClass } from "./ui/overlay.ts"
+import { DialogClose } from "./ui/nav-button.tsx"
+import { DIALOG_BODY, DIALOG_HEAD, DIALOG_TITLE, OVERLAY, dialogClass } from "./ui/overlay.ts"
 import { RT_CRON, RT_CRON_STEP, RT_CRON_STEP_BUTTON, rtCronCellClass } from "./ui/routines.ts"
 import { Segmented } from "./ui/segmented.tsx"
 import { ACTIONS, INPUT, LINK } from "./ui/text.ts"
@@ -189,7 +190,10 @@ export function RoutineComposer(props: {
   return (
     <div className={OVERLAY} onMouseDown={(e) => e.target === e.currentTarget && closeDialog()}>
       <dialog open className={`${dialogClass(true)} ${KB_DRAWER}`} aria-label={title}>
-        <h1 className={DIALOG_TITLE}>{title}</h1>
+        <div className={DIALOG_HEAD}>
+          <h1 className={DIALOG_TITLE}>{title}</h1>
+          <DialogClose onClick={closeDialog} />
+        </div>
         <div className={DIALOG_BODY}>
           <label className={FIELD}>
             <span className={`${FIELD_LABEL}`}>{auto.fieldName}</span>

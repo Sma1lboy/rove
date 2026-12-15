@@ -9,6 +9,7 @@ import { useSessionAttempt } from "./new-session-attempt.ts"
 import { EngineChip, useEnginePicks } from "./new-session-engines.tsx"
 import { ActionCard, NewSessionFrame } from "./new-session-frame.tsx"
 import { partialRoundId } from "./new-session.ts"
+import { sentenceCase } from "./pages-kit.ts"
 import { CancelAction, SessionAction } from "./session-action.tsx"
 import { useStore } from "./store.ts"
 import { cycleStop } from "./tab-stops.ts"
@@ -143,9 +144,9 @@ export function ForkComposer({ model, taskId, seed }: SourceProps) {
             />
           </label>
           <div className="flex flex-wrap items-center gap-2">
-            <span className={FIELD_LABEL}>{tc("quickTask", "attemptsLabel")}</span>
+            <span className={FIELD_LABEL}>{sentenceCase(tc("quickTask", "attemptsLabel"))}</span>
             <ChipRow
-              label={tc("quickTask", "attemptsLabel")}
+              label={sentenceCase(tc("quickTask", "attemptsLabel"))}
               field="attempts"
               value={attempts}
               onChange={setAttempts}

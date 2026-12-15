@@ -8,6 +8,7 @@ import { SuggestField, type Suggestion } from "./suggest-field.tsx"
 import { menu } from "./ui.ts"
 import { Button } from "./ui/button.tsx"
 import { Mark } from "./ui/glyph.tsx"
+import { dayClock, clock as timeOf } from "./when.ts"
 
 interface Refs {
   readonly branches: readonly string[]
@@ -54,8 +55,7 @@ function choices(refs: Refs | null, base: string, typed: string): Choice[] {
 const clock = (at: string) => {
   const when = new Date(at)
   if (Number.isNaN(when.getTime())) return ""
-  const time = when.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
-  return when.toDateString() === new Date().toDateString() ? time : `${when.toLocaleDateString()} ${time}`
+  return when.toDateString() === new Date().toDateString() ? timeOf(when) : dayClock(when)
 }
 
 type TurnChoice = { readonly n: number | null; readonly suggestion: Suggestion }

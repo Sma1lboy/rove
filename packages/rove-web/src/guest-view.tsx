@@ -13,12 +13,12 @@ import { RoveWordmark } from "./ui/rove-mark.tsx"
 import { CONNECT, CONNECT_CARD } from "./ui/shell.ts"
 import { KICKER } from "./ui/text.ts"
 import { CHAT_FLOAT } from "./ui/transcript.ts"
+import { dayClock } from "./when.ts"
 
 export const GUEST_TOKEN_PREFIX = "guest-"
 const NAME_KEY = "rove.guest.name"
 
-const timeOf = (iso: string): string =>
-  new Date(iso).toLocaleString(undefined, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" })
+const timeOf = dayClock
 
 function Notice({ title, body }: { title: string; body?: string }) {
   return (

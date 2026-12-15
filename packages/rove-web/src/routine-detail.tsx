@@ -15,6 +15,7 @@ import { Button } from "./ui/button.tsx"
 import { PG_ACTIONS } from "./ui/page.ts"
 import { RT_HEAD, RT_META, RT_NAME, RT_PROMPT_CLAMP, rtPromptClass } from "./ui/routines.ts"
 import { KICKER } from "./ui/text.ts"
+import { weekdayDayClock } from "./when.ts"
 
 export function RoutineDetail(props: {
   routine: Automation
@@ -39,7 +40,7 @@ export function RoutineDetail(props: {
 }) {
   const { auto } = useCopy()
   const cronT = useCronTranslate()
-  const intl = useLocale() === "zh" ? "zh-CN" : "en-US"
+  useLocale()
   const { routine, busy, when } = props
   const mode = automationTriggerMode(routine)
   const described = routine.schedule ? capitalOr(describeCronWith(routine.schedule, cronT)) : null
@@ -85,13 +86,7 @@ export function RoutineDetail(props: {
             <dd className={routine.enabled ? "" : "text-warning"}>
               {routine.enabled
                 ? Number.isFinite(nextAt)
-                  ? `${capital(when(routine.nextRunAt))} · ${new Date(nextAt).toLocaleString(intl, {
-                      weekday: "short",
-                      month: "short",
-                      day: "numeric",
-                      hour: "2-digit",
-                      minute: "2-digit",
-                    })}`
+                  ? `${nextAt - Date.now() < 86_400_000 ? `${capital(when(routine.nextRunAt))} · ` : ""}${weekdayDayClock(nextAt)}`
                   : "—"
                 : auto.paused}
             </dd>

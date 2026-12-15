@@ -144,7 +144,7 @@ function WorkspaceSessions({ scope, model }: { scope: string; model: AppModel })
   return (
     // biome-ignore lint/a11y/noNoninteractiveTabindex: the page takes the TUI page keys while focused
     <div className={`group/pane ${layout}`} tabIndex={0} ref={root}>
-      <div className={PG_TOP}>
+      <div className={`${PG_TOP} narrow:flex-col narrow:gap-1`}>
         <h1 className={PAGE_TITLE}>{t("sessions.title")}</h1>
         <span className={`touch:empty:hidden! text-muted-foreground ${pgHintClass(false)}`}>
           {repo ? projectLabel(repo, repos) : t("sessions.allProjects")}

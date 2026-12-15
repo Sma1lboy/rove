@@ -41,6 +41,6 @@ function lookup(tree: unknown, key: string): string | undefined {
 export function tc(ns: CopyNamespace, key: string, params?: Record<string, string | number>): string {
   const catalog = CATALOGS[ns]
   const found = lookup(catalog[locale.get()], key) ?? lookup(catalog.en, key) ?? key
-  const text = MAC_DESKTOP ? macDesktopText(found) : found
+  const text = (MAC_DESKTOP ? macDesktopText(found) : found).replaceAll("...", "…")
   return params ? text.replace(/\{(\w+)\}/g, (match, name: string) => String(params[name] ?? match)) : text
 }

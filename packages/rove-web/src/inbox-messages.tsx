@@ -7,6 +7,7 @@ import { toast } from "./ui.ts"
 import { Button } from "./ui/button.tsx"
 import { errorText } from "./ui/dialogs.tsx"
 import * as s from "./ui/transcript.ts"
+import { dayClock } from "./when.ts"
 
 interface Message {
   readonly from: string
@@ -55,7 +56,7 @@ export function ExternalMessage({
         </header>
         {thread.messages.map((message) => (
           <article key={message.at} className="mt-5 text-display">
-            <time className="mb-1 block font-sans text-meta text-subtle">{new Date(message.at).toLocaleString()}</time>
+            <time className="mb-1 block font-sans text-meta text-subtle">{dayClock(message.at)}</time>
             <MarkdownView source={message.text} />
             {message.images && (
               <div className={s.CHAT_IMAGES}>
