@@ -37,6 +37,7 @@ export function working(turn: GroupTurn | null): { member: GroupMember; act: Act
 const SHOWN = new Set<GroupReply["state"]>(["done", "failed", "unavailable", "interrupted", "stopped"])
 // A bot nobody called that fails stays out of the stream; Members shows it as an engine error.
 function uncalledFailures(turn: GroupTurn): (r: GroupReply) => boolean {
+  if (!turn.replies.some((r) => r.state === "failed")) return () => false
   const members = [...new Map(turn.replies.map((r) => [r.member.taskId, r.member])).values()]
   const owed = new Set(groupOwed(members, turn).map((m) => m.taskId))
   return (r) => r.state === "failed" && !owed.has(r.member.taskId)
