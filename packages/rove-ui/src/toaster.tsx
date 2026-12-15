@@ -1,5 +1,5 @@
 import { IconX } from "@tabler/icons-react"
-import type { CSSProperties, ReactNode } from "react"
+import { type CSSProperties, type ReactNode, useEffect, useRef, useState } from "react"
 import { Toaster as Sonner, toast as sonner } from "sonner"
 import { usePhoneWide } from "./phone-wide"
 
@@ -120,24 +120,61 @@ export function showToast(
   )
 }
 
+const hosts: symbol[] = []
+const hostChanged = new Set<() => void>()
+
+function useFirstHost(): boolean {
+  const [me] = useState(() => Symbol("toaster"))
+  const [first, setFirst] = useState(false)
+  useEffect(() => {
+    const check = () => setFirst(hosts[0] === me)
+    hosts.push(me)
+    hostChanged.add(check)
+    for (const each of hostChanged) each()
+    return () => {
+      hosts.splice(hosts.indexOf(me), 1)
+      hostChanged.delete(check)
+      for (const each of hostChanged) each()
+    }
+  }, [me])
+  return first
+}
+
 export function Toaster(props: { narrow?: boolean; theme?: "light" | "dark" | "system" }) {
   const measured = usePhoneWide()
   const narrow = props.narrow ?? measured
+  const first = useFirstHost()
+  const box = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const el = box.current
+    if (!el) return
+    const sync = () => {
+      const width = el.querySelector<HTMLElement>("[data-front=true] [data-pill-toast]")?.offsetWidth
+      if (width) el.style.setProperty("--front-toast-width", `${width}px`)
+    }
+    const seen = new MutationObserver(sync)
+    seen.observe(el, { subtree: true, childList: true, attributes: true, attributeFilter: ["data-front"] })
+    return () => seen.disconnect()
+  }, [])
   return (
-    <Sonner
-      theme={props.theme}
-      position={narrow ? "top-center" : "top-right"}
-      visibleToasts={3}
-      gap={10}
-      offset={narrow ? undefined : { top: 48, right: 16 }}
-      mobileOffset={{ top: 52, left: 12, right: 12 }}
-      swipeDirections={["top", "right"]}
-      style={TOASTER_STYLE}
-      toastOptions={{
-        unstyled: true,
-        className:
-          "flex w-full justify-end narrow:justify-center origin-top-right narrow:origin-top [&[data-expanded=false][data-front=false]_[data-pill-toast]>*]:opacity-0",
-      }}
-    />
+    <div ref={box} className="contents">
+      {first && (
+        <Sonner
+          theme={props.theme}
+          position={narrow ? "top-center" : "top-right"}
+          visibleToasts={3}
+          gap={10}
+          offset={narrow ? undefined : { top: 48, right: 16 }}
+          mobileOffset={{ top: 52, left: 12, right: 12 }}
+          swipeDirections={["top", "right"]}
+          style={TOASTER_STYLE}
+          toastOptions={{
+            unstyled: true,
+            className:
+              "flex w-full justify-end narrow:justify-center origin-top-right narrow:origin-top [&[data-expanded=false][data-front=false]_[data-pill-toast]]:h-(--front-toast-height) [&[data-expanded=false][data-front=false]_[data-pill-toast]]:w-(--front-toast-width) [&[data-expanded=false][data-front=false]_[data-pill-toast]]:overflow-hidden [&[data-expanded=false][data-front=false]_[data-pill-toast]]:shadow-none [&[data-expanded=false][data-front=false]_[data-pill-toast]>*]:opacity-0",
+          }}
+        />
+      )}
+    </div>
   )
 }

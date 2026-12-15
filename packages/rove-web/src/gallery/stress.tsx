@@ -185,7 +185,7 @@ function Menus() {
     <Tile name="Menus and sheets, nested and long" from="packages/rove-ui/src/menu.tsx">
       <Button onClick={at(DEEP)}>Menu, four levels deep</Button>
       <Button onClick={at(MANY)}>Menu with 40 rows</Button>
-      <Button onClick={at([])}>Empty menu</Button>
+      <Button onClick={at([])}>Empty menu (opens nothing)</Button>
       <Button onClick={() => setSheet(true)}>Sheet that opens a sheet</Button>
       <span className="font-mono text-meta text-subtle">Engine: {engine}</span>
       <Menu state={menu} onClose={() => setMenu(null)} />
