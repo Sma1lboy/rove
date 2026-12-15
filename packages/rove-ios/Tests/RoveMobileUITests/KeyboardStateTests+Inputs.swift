@@ -280,9 +280,8 @@ extension KeyboardStateTests {
     /// never for toggles.
     @discardableResult
     func open(_ target: XCUIElement, until: XCUIElement, _ what: String) -> XCUIElement {
-        let hittable = NSPredicate(format: "hittable == true")
         for _ in 0..<3 where !until.exists {
-            if XCTWaiter.wait(for: [expectation(for: hittable, evaluatedWith: target)], timeout: 8) == .completed { target.tap() }
+            target.tapWhenReady()
             _ = until.waitForExistence(timeout: 6)
         }
         return waitFor(until, what)

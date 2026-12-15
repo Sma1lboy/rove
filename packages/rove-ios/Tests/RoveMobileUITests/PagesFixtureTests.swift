@@ -65,7 +65,8 @@ final class PagesFixtureTests: XCTestCase {
     private func openMenu(_ opener: XCUIElement, _ item: XCUIElement, _ what: String, press: Bool = false) -> XCUIElement {
         waitFor(opener, "opener of \(what)")
         for _ in 0..<3 where !item.exists {
-            _ = XCTWaiter.wait(for: [expectation(for: NSPredicate(format: "hittable == true"), evaluatedWith: opener)], timeout: 5)
+            // The list can redraw a row between the wait and the gesture; a gesture on a missing row fails the test.
+            guard opener.waitReady() else { continue }
             if press { opener.press(forDuration: 1.2) } else { opener.tap() }
             if item.waitForExistence(timeout: 5) { break }
         }
