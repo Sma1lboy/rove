@@ -74,9 +74,9 @@ export function PhoneTitle({ children }: { children: ReactNode }) {
 export function PhoneGroup({ label, inset, children }: { label?: string; inset?: boolean; children: ReactNode }) {
   return (
     <div className="flex flex-col gap-1.5">
-      {label && <p className="m-0 px-3 pb-0 font-mono text-meta font-normal text-subtle-foreground">{label}</p>}
+      {label && <p className="m-0 px-3 pb-0 font-sans text-meta font-normal text-subtle-foreground">{label}</p>}
       <div
-        className={`flex flex-col overflow-hidden rounded-[12px] [&>*+*]:border-t-hairline [&>*+*]:border-t-border ${inset ? "bg-secondary" : "bg-card"}`}
+        className={`flex flex-col overflow-hidden rounded-lg [&>*+*]:border-t-hairline [&>*+*]:border-t-border ${inset ? "bg-secondary" : "bg-card"}`}
       >
         {children}
       </div>
@@ -179,7 +179,7 @@ const ROW =
   "relative flex min-h-15 w-full items-center gap-3 rounded-sm px-3 py-2 text-left active:not-has-[[data-pr-chip]:active]:bg-accent focus-visible:bg-accent focus-visible:outline-none [&>svg]:translate-y-0"
 const FLASH =
   "pointer-events-none absolute inset-0 rounded-[inherit] bg-accent animate-[fade-out_560ms_ease-in_forwards] motion-reduce:hidden"
-const LINE2 = "flex min-w-0 items-center gap-1.5 font-mono text-[13px] leading-[1.3] text-muted-foreground empty:hidden"
+const LINE2 = "flex min-w-0 items-center gap-1.5 font-mono text-meta leading-[1.3] text-muted-foreground empty:hidden"
 
 export function PhoneStatusRow(
   props: Omit<ComponentProps<"button">, "className" | "type" | "title"> & {

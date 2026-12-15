@@ -9,7 +9,7 @@ const reducedMotion = (): boolean => matchMedia("(prefers-reduced-motion: reduce
 
 const SCRIM = "fixed inset-x-0 top-0 z-50 flex h-(--vvh,100dvh) items-end bg-[var(--scrim)]"
 const PANEL =
-  "static m-0 flex max-h-[85dvh] w-full max-w-none flex-col rounded-t-[16px] border-0 p-0 text-inherit bg-card pb-[calc(env(safe-area-inset-bottom)+12px)] shadow-dialog focus:outline-none keyboard:max-h-[calc(var(--vvh,100dvh)-24px)] keyboard:pb-3"
+  "static m-0 flex max-h-[85dvh] w-full max-w-none flex-col rounded-t-lg border-0 p-0 text-inherit bg-card pb-[calc(env(safe-area-inset-bottom)+12px)] shadow-dialog focus:outline-none keyboard:max-h-[calc(var(--vvh,100dvh)-24px)] keyboard:pb-3"
 const HEAD = "flex flex-none touch-none flex-col"
 const HANDLE = "mx-auto mt-2 mb-1 h-1 w-9 rounded-full bg-border-strong"
 const TITLE = "m-0 px-5 pt-2 pb-2 font-sans text-body font-semibold text-foreground"

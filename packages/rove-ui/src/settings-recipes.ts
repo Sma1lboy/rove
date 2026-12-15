@@ -5,7 +5,7 @@ export const SETTINGS_GROUP_LABEL =
 export const SETTINGS_GROUP_HINT =
   "m-0 pb-2 text-meta text-subtle-foreground w-narrow:order-last w-narrow:px-3 w-narrow:pt-1.5 w-narrow:pb-0"
 export const SETTINGS_ROWS =
-  "flex flex-col border-t-hairline border-t-border [&>*]:border-b-hairline [&>*]:border-b-border [&>*:last-child]:border-b-0 w-narrow:overflow-hidden w-narrow:rounded-[12px] w-narrow:border-t-0 w-narrow:bg-card w-narrow:[&>*]:px-3"
+  "flex flex-col border-t-hairline border-t-border [&>*]:border-b-hairline [&>*]:border-b-border [&>*:last-child]:border-b-0 w-narrow:overflow-hidden w-narrow:rounded-lg w-narrow:border-t-0 w-narrow:bg-card w-narrow:[&>*]:px-3"
 const ROW_GRID =
   "w-narrow:grid w-narrow:grid-cols-[minmax(0,1fr)_auto] w-narrow:items-center w-narrow:gap-x-3 w-narrow:gap-y-0.5"
 export const SETTINGS_ROW = `flex flex-wrap items-center justify-between gap-x-6 gap-y-2 py-3 w-narrow:min-h-11 ${ROW_GRID}`

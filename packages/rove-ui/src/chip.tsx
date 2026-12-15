@@ -13,5 +13,7 @@ const TONE = {
 export type ChipTone = keyof typeof TONE
 
 export function Chip({ tone, className, children }: { tone?: ChipTone; className?: string; children: ReactNode }) {
-  return <span className={cn("flex-none font-mono text-meta", tone && TONE[tone], className)}>{children}</span>
+  return (
+    <span className={cn("flex-none font-sans text-meta tabular-nums", tone && TONE[tone], className)}>{children}</span>
+  )
 }

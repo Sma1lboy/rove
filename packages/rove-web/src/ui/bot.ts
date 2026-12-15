@@ -66,7 +66,7 @@ export const botFace = (animated: boolean): string =>
     : "relative inline-block [&_*]:animate-none [&_*]:transition-none"
 export const BOT_FACE_UNKNOWN = "inline-block rounded-full bg-accent motion-safe:animate-pulse"
 export const BOT_FACE_BODY =
-  "absolute inset-0 origin-[50%_85%] transition-transform duration-200 ease-out motion-reduce:transition-none"
+  "absolute inset-0 origin-[50%_85%] transition-transform duration-180 ease-out motion-reduce:transition-none"
 export const BOT_FACE_LAYER = "absolute inset-0 size-full object-contain"
 export const BOT_FACE_HAIR = "absolute inset-0 isolate"
 export const BOT_FACE_SHADE = `${BOT_FACE_LAYER} mix-blend-multiply brightness-[1.75]`
@@ -74,7 +74,7 @@ export const BOT_FACE_BADGE =
   "absolute right-0 top-0 grid size-[38%] place-items-center rounded-full border-[1.5px] border-white shadow-[0_0_0_1px_#111]"
 export const BOT_FACE_ICON = "size-[72%]"
 export const BOT_FACE_HANDS = "pointer-events-none absolute inset-0 size-full overflow-visible"
-export const BOT_FACE_EYE_TRACK = "transition-transform duration-150 ease-out motion-reduce:transition-none"
+export const BOT_FACE_EYE_TRACK = "transition-transform duration-120 ease-out motion-reduce:transition-none"
 export const BOT_FACE_BLINK = "origin-center [transform-box:fill-box] motion-safe:animate-bot-blink"
 export const BOT_FACE_FOCUS = "origin-center [transform-box:fill-box] scale-y-80"
 export const BOT_FACE_WAIT_OPEN = "motion-safe:animate-bot-wait-open"
@@ -101,14 +101,14 @@ export const botFaceBadge = (action: keyof typeof FACE_BADGE): string => FACE_BA
 
 export const BOT_LOOK = "flex flex-col gap-2"
 export const botLookWrap = (moreBelow: boolean): string =>
-  `relative flex min-h-0 flex-1 flex-col border-b-hairline transition-colors duration-150 ease-out motion-reduce:transition-none ${
+  `relative flex min-h-0 flex-1 flex-col border-b-hairline transition-colors duration-120 ease-out motion-reduce:transition-none ${
     moreBelow ? "border-border" : "border-transparent"
   }`
 export const BOT_LOOK_SCROLL = "-mx-2.5 min-h-0 flex-1 overflow-y-auto px-2.5 pt-1 pb-2.5"
 export const botLookFade = (edge: "top" | "bottom", on: boolean): string =>
   `pointer-events-none absolute -inset-x-2.5 ${
     edge === "top" ? "top-0 h-5 bg-gradient-to-b" : "bottom-0 h-8 bg-gradient-to-t"
-  } from-popover to-transparent transition-opacity duration-150 ease-out motion-reduce:transition-none ${
+  } from-popover to-transparent transition-opacity duration-120 ease-out motion-reduce:transition-none ${
     on ? "opacity-100" : "opacity-0"
   }`
 export const BOT_LOOK_ON = "border-border-strong bg-selected"
@@ -125,7 +125,7 @@ export const botLookSwatch = (on: boolean): string =>
 
 export function botMitten(action: keyof typeof FACE_MOTION, right: boolean): string {
   const base =
-    "origin-center [transform-box:fill-box] transition-transform duration-200 ease-out motion-reduce:transition-none"
+    "origin-center [transform-box:fill-box] transition-transform duration-180 ease-out motion-reduce:transition-none"
   if (action === "working") return `${base} motion-safe:animate-bot-type ${right ? "[animation-delay:-230ms]" : ""}`
   if (right) return base
   if (action === "waiting") return `${base} translate-x-[24px] -translate-y-[18px] -rotate-45`
@@ -142,7 +142,7 @@ const MESSENGER_POSE = {
   done: "-rotate-[8deg]",
 } as const
 export const botMessengerHead = (action: keyof typeof MESSENGER_POSE): string =>
-  `origin-[91px_115px] transition-transform duration-200 ease-out motion-reduce:transition-none ${MESSENGER_POSE[action]}`
+  `origin-[91px_115px] transition-transform duration-180 ease-out motion-reduce:transition-none ${MESSENGER_POSE[action]}`
 export const BOT_MESSENGER_WAVE = "origin-[122px_170px] motion-safe:animate-messenger-wave"
 
 export const botLookColor = (custom: boolean): string =>

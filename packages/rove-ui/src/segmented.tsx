@@ -31,7 +31,7 @@ export function Segmented<T extends string | number>({
           key={pick.value}
           value={String(pick.value)}
           className={cn(
-            "relative flex-1 rounded-xs px-2.5 py-1 text-center font-sans text-meta whitespace-nowrap transition-colors duration-150 min-h-6.5 touch:min-h-10 w-narrow:min-h-10",
+            "relative flex-1 rounded-xs px-2.5 py-1 text-center font-sans text-meta whitespace-nowrap transition-colors duration-120 min-h-6.5 touch:min-h-10 w-narrow:min-h-10",
             "active:scale-97 motion-reduce:active:scale-none",
             "focus-visible:outline-1 focus-visible:outline-offset-1 focus-visible:outline-ring",
             "data-checked:bg-selected data-checked:text-foreground data-unchecked:text-muted-foreground data-unchecked:hover:bg-accent",

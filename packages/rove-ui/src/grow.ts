@@ -1,6 +1,6 @@
 import { type Ref, type RefCallback, useCallback, useEffect, useLayoutEffect, useRef } from "react"
 
-export const GROW = "max-h-(--field-max) transition-[height] duration-140 ease-snap motion-reduce:transition-none"
+export const GROW = "max-h-(--field-max) transition-[height] duration-120 ease-snap motion-reduce:transition-none"
 export const GROW_MS = 140
 
 function fit(el: HTMLTextAreaElement, animate: boolean): void {

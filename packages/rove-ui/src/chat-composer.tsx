@@ -6,7 +6,7 @@ export const CHAT_BAR = `@container/chatbar flex min-w-0 basis-full items-center
 export const CHAT_BAR_START = "flex min-w-8 flex-1 items-center gap-0.5 empty:min-w-0"
 export const CHAT_BAR_END = "flex min-w-0 flex-initial items-center gap-0.5"
 const TOOL =
-  "relative grid size-8 flex-none cursor-pointer place-items-center rounded-md border-none bg-transparent p-0 transition-colors duration-150 disabled:cursor-default disabled:opacity-40 has-[:disabled]:opacity-40 [&_svg]:size-4"
+  "relative grid size-8 flex-none cursor-pointer place-items-center rounded-md border-none bg-transparent p-0 transition-colors duration-120 disabled:cursor-default disabled:opacity-40 has-[:disabled]:opacity-40 [&_svg]:size-4"
 export const chatTool = (on = false): string =>
   `${TOOL} ${on ? "text-primary" : "text-muted-foreground enabled:hover:bg-accent enabled:hover:text-foreground has-[:enabled]:hover:bg-accent"}`
 export const chatMic = (recording: boolean): string =>
@@ -14,7 +14,7 @@ export const chatMic = (recording: boolean): string =>
     ? "flex h-8 flex-none cursor-pointer items-center rounded-md border-none bg-primary-soft px-2 text-primary [&_svg]:size-4"
     : chatTool()
 export const CHAT_CHIP =
-  "flex h-8 min-w-0 max-w-full flex-initial cursor-pointer items-center gap-1.5 overflow-hidden rounded-md border-none bg-transparent px-2 font-sans text-meta text-muted-foreground whitespace-nowrap transition-[scale,background-color,color] duration-150 ease-snap hover:bg-accent hover:text-foreground active:scale-97 active:bg-accent active:text-foreground aria-expanded:bg-accent aria-expanded:text-foreground disabled:cursor-default disabled:opacity-60 motion-reduce:transition-none motion-reduce:active:scale-none [&_svg]:block [&_svg]:size-4 [&_svg]:flex-none"
+  "flex h-8 min-w-0 max-w-full flex-initial cursor-pointer items-center gap-1.5 overflow-hidden rounded-md border-none bg-transparent px-2 font-sans text-meta text-muted-foreground whitespace-nowrap transition-[scale,background-color,color] duration-120 ease-snap hover:bg-accent hover:text-foreground active:scale-97 active:bg-accent active:text-foreground aria-expanded:bg-accent aria-expanded:text-foreground disabled:cursor-default disabled:opacity-60 motion-reduce:transition-none motion-reduce:active:scale-none [&_svg]:block [&_svg]:size-4 [&_svg]:flex-none"
 export const CHAT_CHIP_WRAP = "group/chip relative inline-flex min-w-0 max-w-full flex-initial"
 export const CHAT_ENGINE_TEXT = "min-w-0 truncate font-sans text-meta leading-4"
 export const CHAT_ENGINE_FULL = `${CHAT_ENGINE_TEXT} @max-[30rem]/chatbar:hidden`
@@ -29,7 +29,7 @@ export function ChatChip(props: { icon: ReactNode; label: string; title: string;
   )
 }
 const SEND =
-  "grid size-8 flex-none cursor-pointer place-items-center rounded-full border-none p-0 transition-[scale,background-color,color] duration-150 active:scale-95 motion-reduce:transition-none motion-reduce:active:scale-none [&_svg]:size-4"
+  "grid size-8 flex-none cursor-pointer place-items-center rounded-full border-none p-0 transition-[scale,background-color,color] duration-120 active:scale-95 motion-reduce:transition-none motion-reduce:active:scale-none [&_svg]:size-4"
 
 export function SendOrStop(props: {
   stops: boolean
@@ -173,7 +173,7 @@ export function PickerMenu(props: {
       {props.rows.length === 0 && <p className="m-0 px-2 py-1.5 text-meta text-subtle-foreground">{props.empty}</p>}
       {props.rows.map((row, i) => (
         <div key={row.key} className="contents">
-          {row.head && <div className="px-2 pt-1.5 pb-1 font-mono text-meta text-subtle-foreground">{row.head}</div>}
+          {row.head && <div className="px-2 pt-1.5 pb-1 font-sans text-meta text-subtle-foreground">{row.head}</div>}
           <button
             type="button"
             id={pickerOptionId(id, i)}

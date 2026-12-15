@@ -47,7 +47,7 @@ function Item(props: { item: Thumb; removeLabel: (name: string) => string; onRem
       title={item.size === undefined ? item.name : `${item.name} · ${bytes(item.size)}`}
     >
       <div
-        className={`transition-opacity duration-150 motion-reduce:transition-none ${item.pending ? "opacity-50" : ""}`}
+        className={`transition-opacity duration-120 motion-reduce:transition-none ${item.pending ? "opacity-50" : ""}`}
       >
         <Face {...item} />
       </div>

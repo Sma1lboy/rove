@@ -32,7 +32,7 @@ export function usePhoneBar(slot: BarSlot, spec: PhoneBarSpec | null): void {
   useLayoutEffect(() => () => barSlots.set({ ...barSlots.get(), [slot]: null }), [slot])
 }
 
-const SINK = "duration-220 ease-snap motion-reduce:transition-none"
+const SINK = "duration-180 ease-snap motion-reduce:transition-none"
 const BAR_LIFT = "pb-[max(8px,calc(12px_-_env(safe-area-inset-bottom)))]"
 const BLOB_LIFT = "bottom-[max(8px,calc(12px_-_env(safe-area-inset-bottom)))]"
 const FADE_OUT_MS = 80
@@ -40,7 +40,7 @@ const MELT_MS = 300
 const FADE_IN_MS = 120
 const LAP_PX = 14
 const GOO_BLUR = 6
-const BLOB = "rounded-[10px]"
+const BLOB = "rounded-lg"
 const contentKey = (spec: PhoneBarSpec): string =>
   `${spec.capsule ? "c" : ""}${spec.wide ? `w${spec.wide.label}\0${spec.wide.note ?? ""}` : `a${spec.action?.label}\0${spec.action?.tone ?? ""}`}`
 

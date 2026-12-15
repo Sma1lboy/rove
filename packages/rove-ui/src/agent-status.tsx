@@ -276,7 +276,7 @@ export function AgentGlyph({ state, className }: { state: AgentState; className?
   )
 }
 
-const LABEL = "font-mono text-meta"
+const LABEL = "font-sans text-meta"
 const WORKING = `${LABEL} bg-[linear-gradient(90deg,var(--muted-foreground)_0%,var(--muted-foreground)_35%,var(--foreground)_50%,var(--muted-foreground)_65%,var(--muted-foreground)_100%)] bg-size-[300%_100%] bg-clip-text text-transparent motion-safe:animate-shimmer motion-reduce:text-muted-foreground`
 
 export function AgentStatus({

@@ -8,7 +8,7 @@ const GUIDE = {
   blank: "",
   pipe: `${LINE} before:bottom-0`,
   tee: `${LINE} before:bottom-0`,
-  elbow: `${LINE} before:w-2 before:bottom-1/2 before:rounded-bl-[6px] before:[border-bottom:var(--hairline)_solid_var(--line-active)]`,
+  elbow: `${LINE} before:w-2 before:bottom-1/2 before:rounded-bl-sm before:[border-bottom:var(--hairline)_solid_var(--line-active)]`,
 } as const
 export const guideClass = (kind: keyof typeof GUIDE): string => `w-3 ${GUIDE[kind]}`
 
@@ -21,7 +21,7 @@ export const PR_CHIP = "inline-flex items-center gap-1"
 export const PR_CHIP_COUNT = "min-w-[1ch] font-sans tabular-nums"
 export const PR_CHIP_HIT = "group -mx-2.5 -my-2 grid min-h-11 min-w-11 flex-none cursor-pointer place-items-center px-1"
 export const PR_CHIP_FACE =
-  "inline-flex items-center gap-1 whitespace-nowrap rounded-sm px-1.5 py-0.5 font-mono text-[13px] leading-[1.3] group-hover:bg-accent group-active:bg-accent motion-safe:transition-transform motion-safe:duration-120 motion-safe:ease-out group-active:scale-97"
+  "inline-flex items-center gap-1 whitespace-nowrap rounded-sm px-1.5 py-0.5 font-mono text-body leading-[1.3] group-hover:bg-accent group-active:bg-accent motion-safe:transition-transform motion-safe:duration-120 motion-safe:ease-out group-active:scale-97"
 export const PR_SHEET_LIST = "max-h-[60dvh] overscroll-contain"
 export const prListClass = (closing: boolean): string =>
   `fixed z-35 flex max-h-[min(380px,60vh)] w-85 max-w-[calc(100vw-24px)] animate-pr-list-in flex-col overflow-y-auto overscroll-contain rounded-md border-hairline border-border bg-popover p-1.5 shadow-popover transition-[opacity,translate] duration-120 ease-in motion-reduce:animate-none motion-reduce:transition-none ${closing ? "-translate-x-1 opacity-0" : ""}`
@@ -45,14 +45,14 @@ export const RAIL_HEAD =
 export const RAIL_SEARCH = "flex gap-1 px-3.5 pb-2 text-meta"
 export const RAIL_SEARCH_FIELD =
   "min-w-0 flex-1 border-none bg-transparent p-0 text-foreground [font:inherit] outline-none placeholder:text-subtle-foreground"
-export const RAIL_EMPTY = "m-0 px-2 py-3 font-mono text-meta text-subtle-foreground"
+export const RAIL_EMPTY = "m-0 px-2 py-3 font-sans text-meta text-subtle-foreground"
 export const railBody = (sorting: boolean): string =>
   `flex-1 overflow-y-auto px-1.5 pt-1 pb-3 narrow:px-2 narrow:pb-24 scrollbar-none ${sorting ? "[&_[data-row]]:[transition:transform_150ms_ease-out,scale_150ms_ease-out,opacity_150ms_ease-out] motion-reduce:[&_[data-row]]:transition-none [&_[data-row]]:[box-shadow:none]! [&_[data-row]:not([data-lifted])]:opacity-45" : ""}`
 export const RAIL_CURSOR =
   "group-[:is(:focus-visible,:has(:focus-visible))]/rail:[box-shadow:inset_0_0_0_1px_var(--focus)]"
 
 export const projectHead = (o: { moving: boolean; dragging: boolean; grab: boolean; section?: boolean }): string =>
-  `group/head mx-2 mb-1 flex items-center gap-1 font-mono text-meta normal-nums ${o.section ? "mt-2 pl-2 font-medium" : "mt-1.5 font-semibold not-first:mt-4.5"} ${o.dragging ? "origin-left scale-[1.03] cursor-grabbing text-foreground motion-reduce:scale-none" : "text-subtle-foreground"} ${o.grab && !o.dragging ? "cursor-grab [&>button:first-child]:cursor-grab" : ""} ${o.moving ? "bg-primary-soft after:font-mono after:text-meta after:font-medium after:normal-nums after:text-primary after:content-['move']" : ""}`
+  `group/head mx-2 mb-1 flex items-center gap-1 font-sans text-meta normal-nums ${o.section ? "mt-2 pl-2 font-medium" : "mt-1.5 font-semibold not-first:mt-4.5"} ${o.dragging ? "origin-left scale-[1.03] cursor-grabbing text-foreground motion-reduce:scale-none" : "text-subtle-foreground"} ${o.grab && !o.dragging ? "cursor-grab [&>button:first-child]:cursor-grab" : ""} ${o.moving ? "bg-primary-soft after:font-mono after:text-meta after:font-medium after:normal-nums after:text-primary after:content-['move']" : ""}`
 const PROJECT_BUTTON =
   "inline-flex min-w-0 cursor-pointer items-center gap-1 rounded-xs border-none bg-transparent px-1 py-0.5 text-inherit [font:inherit] hover:text-foreground touch:min-h-11"
 export const PROJECT_NAME = `-ml-1 ${PROJECT_BUTTON}`

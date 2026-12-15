@@ -24,14 +24,14 @@ const BAR =
 const BAR_ALWAYS = "relative z-5 flex min-h-[calc(60px+2*var(--hairline))] items-end px-0.5 py-1.5"
 const CHIPS = "basis-full px-1.5 pt-1.5 pb-1"
 const row = (faint: boolean): string =>
-  `relative flex min-w-0 flex-1 flex-wrap items-end gap-0.5 rounded-[14px] p-0.5 ${glassSurface(faint ? "faint" : "neutral")} focus-within:border-border-strong transition-colors duration-150 has-[[data-recording]]:border-primary has-[[data-recording=on]]:bg-primary-soft has-[[data-recording=on]]:text-primary has-[[data-recording]]:*:text-inherit`
+  `relative flex min-w-0 flex-1 flex-wrap items-end gap-0.5 rounded-lg p-0.5 ${glassSurface(faint ? "faint" : "neutral")} focus-within:border-border-strong transition-colors duration-120 has-[[data-recording]]:border-primary has-[[data-recording=on]]:bg-primary-soft has-[[data-recording=on]]:text-primary has-[[data-recording]]:*:text-inherit`
 const FIELD_BOX = "flex min-h-11 min-w-0 flex-1 items-end has-[textarea:disabled]:opacity-60"
 const FIELD_PAD = "py-[11px] pr-2 pl-1"
 const FIELD_TEXT = "relative flex min-w-0 flex-1 font-sans text-display leading-[22px] [&:has(+button)>*]:pr-0"
 const FIELD = `${GROW} ${FIELD_PAD} w-full resize-none bg-transparent text-transparent caret-foreground outline-none [border:0] placeholder:text-muted-foreground`
 export const COMPOSER_LAYER = FIELD_PAD
 const PRESS_WIDE =
-  "transition-[scale,background-color,color] duration-150 active:scale-[0.98] motion-reduce:transition-none motion-reduce:active:scale-none"
+  "transition-[scale,background-color,color] duration-120 active:scale-[0.98] motion-reduce:transition-none motion-reduce:active:scale-none"
 export function DropHint({ label }: { label: string }) {
   return (
     <span className="pointer-events-none absolute -inset-px z-10 grid place-items-center rounded-[inherit] border-2 border-primary bg-[color-mix(in_srgb,var(--surface)_88%,transparent)] font-sans text-body text-primary motion-safe:animate-fade-in">
@@ -42,14 +42,14 @@ export function DropHint({ label }: { label: string }) {
 
 const KEY = `flex size-11 shrink-0 cursor-pointer items-center justify-center ${SQUARE} touch-manipulation active:bg-[color-mix(in_srgb,var(--ink)_14%,transparent)] disabled:opacity-60 has-[:disabled]:opacity-60 ${PRESS}`
 const send = (ready: boolean): string =>
-  `flex size-11 shrink-0 items-center justify-center ${SQUARE} touch-manipulation transition-[scale,background-color,color] duration-150 active:scale-95 motion-reduce:transition-none motion-reduce:active:scale-none ${ready ? "bg-primary text-primary-foreground" : "bg-accent text-muted-foreground"}`
+  `flex size-11 shrink-0 items-center justify-center ${SQUARE} touch-manipulation transition-[scale,background-color,color] duration-120 active:scale-95 motion-reduce:transition-none motion-reduce:active:scale-none ${ready ? "bg-primary text-primary-foreground" : "bg-accent text-muted-foreground"}`
 const GLYPH = "size-4.5 narrow:size-5.5 flex-none"
 
 export const composerAttach = (on = false): string => `${KEY} ${on ? "text-primary" : "text-muted-foreground"}`
 export const composerMic = (recording: boolean): string =>
   `${KEY} ${recording ? "text-primary" : "text-muted-foreground"}`
 
-const HOLD = `relative z-6 flex h-11 min-w-0 flex-1 items-center gap-2.5 rounded-[12px] px-3.5 font-sans touch-manipulation disabled:text-muted-foreground ${PRESS_WIDE}`
+const HOLD = `relative z-6 flex h-11 min-w-0 flex-1 items-center gap-2.5 rounded-lg px-3.5 font-sans touch-manipulation disabled:text-muted-foreground ${PRESS_WIDE}`
 
 export const composerHold = (recording: boolean): string =>
   `${HOLD} ${recording ? "bg-primary-soft text-primary" : "bg-transparent text-muted-foreground"}`
@@ -62,7 +62,7 @@ export function ClipGlyph() {
 }
 
 const CARD_SEND =
-  "flex size-7 flex-none items-center justify-center rounded-sm touch:size-11 narrow:size-11 narrow:rounded-[12px] bg-primary text-primary-foreground transition-[scale] duration-150 active:scale-95 disabled:bg-accent disabled:text-muted-foreground motion-reduce:transition-none motion-reduce:active:scale-none"
+  "flex size-7 flex-none items-center justify-center rounded-sm touch:size-11 narrow:size-11 narrow:rounded-lg bg-primary text-primary-foreground transition-[scale] duration-120 active:scale-95 disabled:bg-accent disabled:text-muted-foreground motion-reduce:transition-none motion-reduce:active:scale-none"
 
 export function SendButton(props: { label: string; disabled: boolean; card?: boolean }) {
   return (
@@ -114,7 +114,7 @@ function Wave({ level, seconds, wide }: { level: number; seconds: number; wide?:
         <i
           // biome-ignore lint/suspicious/noArrayIndexKey: a bar is its position in the strip
           key={i}
-          className={`block h-full flex-none rounded-full bg-current transition-transform duration-100 ease-linear motion-reduce:transition-none ${wide ? "w-[3px]" : "w-[2.5px]"}`}
+          className={`block h-full flex-none rounded-full bg-current transition-transform duration-120 ease-linear motion-reduce:transition-none ${wide ? "w-[3px]" : "w-[2.5px]"}`}
           style={{ transform: `scaleY(${Math.max(wide ? 0.08 : 0.12, Math.min(1, value * 10))})` }}
         />
       ))}
@@ -130,7 +130,7 @@ interface Bubble {
 }
 
 const BUBBLE =
-  "pointer-events-none absolute inset-x-0 bottom-full z-6 mb-2.5 flex min-h-17 origin-bottom items-center rounded-[16px] border-hairline bg-popover px-4 py-3 text-left shadow-dialog transition-colors duration-150"
+  "pointer-events-none absolute inset-x-0 bottom-full z-6 mb-2.5 flex min-h-17 origin-bottom items-center rounded-lg border-hairline bg-popover px-4 py-3 text-left shadow-dialog transition-colors duration-120"
 function HoldBubble({ bubble, leaving }: { bubble: Bubble; leaving: boolean }) {
   return (
     <span
@@ -139,7 +139,7 @@ function HoldBubble({ bubble, leaving }: { bubble: Bubble; leaving: boolean }) {
       {bubble.text ? (
         <span
           key="words"
-          className={`flex max-h-[5.8em] min-w-0 flex-1 flex-col justify-end overflow-hidden font-sans text-display leading-[1.45] transition-colors duration-150 motion-safe:animate-fade-in ${bubble.waiting ? "text-muted-foreground" : "text-foreground"}`}
+          className={`flex max-h-[5.8em] min-w-0 flex-1 flex-col justify-end overflow-hidden font-sans text-display leading-[1.45] transition-colors duration-120 motion-safe:animate-fade-in ${bubble.waiting ? "text-muted-foreground" : "text-foreground"}`}
         >
           <span>
             {words(bubble.text).map((word, i) => (

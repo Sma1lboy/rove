@@ -25,4 +25,4 @@ export const KICKER = "m-0 font-sans text-meta font-medium normal-nums"
 
 export const COMPOSER_FRAME = `rounded-md ${FIELD_EDGE} bg-card/65`
 
-export const EMPTY = "px-2.5 py-4 font-mono text-size-meta [&_p]:mx-0 [&_p]:mt-0 [&_p]:mb-1"
+export const EMPTY = "px-2.5 py-4 font-sans text-size-meta [&_p]:mx-0 [&_p]:mt-0 [&_p]:mb-1"

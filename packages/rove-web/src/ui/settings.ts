@@ -53,13 +53,13 @@ export const settingsResultClass = (selected: boolean): string =>
 export const SETTINGS_RESULT_HEAD = "flex w-full min-w-0 items-baseline justify-between gap-3"
 export const SETTINGS_RESULT_PATH = "flex-none whitespace-nowrap font-mono text-meta text-subtle-foreground"
 export const SETTINGS_NAV_GROUP = "flex flex-col gap-0.5"
-export const SETTINGS_NAV_LABEL = "m-0 px-2 pb-1 font-mono text-meta font-normal text-subtle-foreground"
+export const SETTINGS_NAV_LABEL = "m-0 px-2 pb-1 font-sans text-meta font-normal text-subtle-foreground"
 export const SETTINGS_CARD = "flex flex-col gap-0.5"
 export const settingsNavItemClass = (active: boolean): string =>
   `flex min-h-(--rail-row) items-center gap-2 rounded-sm px-2 py-0.5 text-left font-sans text-body text-foreground touch:min-h-10 ${active ? "bg-selected" : "hover:bg-accent"}`
 export const SETTINGS_NAV_CHEVRON = "ml-auto block text-subtle-foreground"
 export const SETTINGS_NAV_ICON = "block size-4 flex-none text-muted-foreground w-narrow:size-5"
-export const SETTINGS_USAGE_CARD = "rounded-[12px] bg-card px-3 py-1"
+export const SETTINGS_USAGE_CARD = "rounded-lg bg-card px-3 py-1"
 
 export const SETTINGS_SCROLL = "min-h-0 min-w-0 flex-1 overflow-y-auto scrollbar-none"
 export const SETTINGS_COLUMN =
@@ -94,7 +94,7 @@ export const SETTINGS_PANEL = "flex items-center gap-2.5 rounded-sm bg-secondary
 
 export const ENG_LIST = "grid grid-cols-[minmax(0,1fr)_auto_auto_auto] gap-x-3 border-t-hairline border-t-border"
 export const engItemClass = (dragging: boolean, lifted: boolean): string =>
-  `group/item col-span-full grid grid-cols-subgrid border-b-hairline border-b-border ${dragging ? "transition-transform duration-150 ease-out motion-reduce:transition-none" : ""} ${lifted ? "relative z-1" : ""}`
+  `group/item col-span-full grid grid-cols-subgrid border-b-hairline border-b-border ${dragging ? "transition-transform duration-120 ease-out motion-reduce:transition-none" : ""} ${lifted ? "relative z-1" : ""}`
 export const ENG_ROW = "group/eng relative col-span-full grid grid-cols-subgrid items-center py-1.5 pr-1"
 const FOCUS = "focus-visible:outline-1 focus-visible:outline-offset-1 focus-visible:outline-ring"
 export const ENG_SUMMARY = `flex min-w-0 items-center gap-3 rounded-sm py-1.5 text-left after:absolute after:inset-y-0 after:-inset-x-6 after:rounded-sm after:content-[''] group-hover/eng:after:bg-accent group-data-lifted/item:after:bg-primary-soft ${FOCUS}`
@@ -134,7 +134,7 @@ export const ENG_SHEET_FACTS = "px-2 pt-1 pb-3"
 
 export const ENG_DETAIL_AREA = "mr-1 mb-3 ml-10 flex flex-col gap-2.5 py-1"
 export const engCollapseClass = (open: boolean): string =>
-  `col-span-full grid transition-[grid-template-rows,opacity] duration-200 ease-out motion-reduce:transition-none ${open ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0"}`
+  `col-span-full grid transition-[grid-template-rows,opacity] duration-180 ease-out motion-reduce:transition-none ${open ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0"}`
 export const ENG_COLLAPSE_INNER = "min-h-0 overflow-hidden"
 export const ENG_ABSENT_HEAD =
   "flex w-full items-center gap-2 rounded-sm py-2 text-left text-meta text-subtle-foreground touch:min-h-11 touch:px-3"
@@ -173,7 +173,7 @@ export const THEME_CARD_NAME = "flex min-w-0 items-baseline gap-1.5 font-sans te
 export const BENTO = "grid grid-cols-2 gap-2.5 @max-[40rem]:grid-cols-1 w-narrow:grid-cols-1"
 export const BENTO_SPAN = "col-span-2 @max-[40rem]:col-span-1 w-narrow:col-span-1"
 export const bentoCardClass = (wide = false): string =>
-  `flex min-w-0 flex-col gap-2.5 rounded-md border-hairline border-border bg-card p-3.5 w-narrow:rounded-[12px] w-narrow:border-0 w-narrow:p-3 ${wide ? BENTO_SPAN : ""}`
+  `flex min-w-0 flex-col gap-2.5 rounded-md border-hairline border-border bg-card p-3.5 w-narrow:rounded-lg w-narrow:border-0 w-narrow:p-3 ${wide ? BENTO_SPAN : ""}`
 export const MACHINE_LIST =
   "m-0 flex list-none flex-col rounded-md border-hairline border-border bg-card px-3.5 py-0 [&>li+li]:border-t-hairline [&>li+li]:border-t-border"
 export const MACHINE_HEAD = "flex items-center justify-between gap-3 pb-1.5 [&>h2]:pb-0"
@@ -184,4 +184,4 @@ export const MACHINE_DETAIL = "min-w-56 flex-1 truncate text-meta text-muted-for
 export const TOKEN_RECENT_ROW = "grid min-w-0 grid-cols-[7rem_minmax(0,1fr)] gap-2"
 
 export const foldClass = (open: boolean): string =>
-  `grid transition-[grid-template-rows,opacity] duration-300 ease-out motion-reduce:transition-none ${open ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0"}`
+  `grid transition-[grid-template-rows,opacity] duration-180 ease-out motion-reduce:transition-none ${open ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0"}`

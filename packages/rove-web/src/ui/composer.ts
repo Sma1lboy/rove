@@ -63,10 +63,10 @@ export const CHIP_WORD = "narrow:sr-only"
 const CHIP_FLOOR = "min-w-8.5"
 
 const CHIP_PRESS =
-  "transition-[scale,background-color,color] duration-150 ease-snap active:scale-97 active:bg-accent active:text-foreground motion-reduce:transition-none motion-reduce:active:scale-none"
+  "transition-[scale,background-color,color] duration-120 ease-snap active:scale-97 active:bg-accent active:text-foreground motion-reduce:transition-none motion-reduce:active:scale-none"
 
 export const chipClass = (on = false): string =>
-  `inline-flex min-w-0 max-w-[28ch] narrow:max-w-full ${CHIP_FLOOR} items-center gap-1.5 overflow-hidden rounded-sm narrow:${SQUARE} ${CHIP_PRESS} border-hairline px-2.5 py-0.75 text-ellipsis whitespace-nowrap touch:py-1.75 touch:min-h-11 narrow:min-h-11 narrow:text-[15px] hover:bg-accent hover:text-foreground aria-expanded:bg-accent aria-expanded:text-foreground ${
+  `inline-flex min-w-0 max-w-[28ch] narrow:max-w-full ${CHIP_FLOOR} items-center gap-1.5 overflow-hidden rounded-sm narrow:${SQUARE} ${CHIP_PRESS} border-hairline px-2.5 py-0.75 text-ellipsis whitespace-nowrap touch:py-1.75 touch:min-h-11 narrow:min-h-11 narrow:text-meta hover:bg-accent hover:text-foreground aria-expanded:bg-accent aria-expanded:text-foreground ${
     on
       ? "border-[color-mix(in_srgb,var(--accent)_45%,transparent)] bg-primary-soft text-primary"
       : "border-transparent text-muted-foreground narrow:border-border"
