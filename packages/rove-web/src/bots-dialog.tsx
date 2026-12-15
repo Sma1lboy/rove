@@ -1,10 +1,11 @@
-import { IconClock, IconPlug, IconShieldOff } from "@tabler/icons-react"
+import { IconClock, IconPencil, IconPlug, IconShieldOff } from "@tabler/icons-react"
 import { type ReactNode, useEffect, useRef, useState } from "react"
 import { BotAvatar } from "./bot-avatar.tsx"
 import { useNewBotEngine } from "./bot-engine-picker.tsx"
 import { BotLookPicker, FIRST_LOOK } from "./bot-look.tsx"
-import { ROLES, ROLE_IDS, type Start, botRequest, botStart } from "./bot-start.ts"
-import { type BotLook, isBot, loadBotFace, warmBotParts } from "./bots.ts"
+import { RoleDialog, keepRole, useRoles } from "./bot-roles.tsx"
+import { type BotRole, ROLES, ROLE_IDS, type Start, botRequest, botStart, roleLooks, roleStart } from "./bot-start.ts"
+import { type BotLook, botFaces, isBot, loadBotFace, warmBotParts } from "./bots.ts"
 import { t } from "./i18n/index.ts"
 import type { AppModel } from "./model.ts"
 import { launchPanel } from "./panel-state.ts"
@@ -14,14 +15,17 @@ import { closeDialog, dialog, page, toast } from "./ui.ts"
 import {
   BOT_AVATAR_ROW,
   BOT_AVATAR_START,
+  BOT_CONN_NOTE,
   BOT_DEFAULTS,
   BOT_DEFAULT_LINE,
   BOT_HEAD,
   BOT_LOOK_BOX,
+  BOT_ROLE_ROW,
   BOT_ROW_TEXT,
   BOT_START,
   BOT_STARTS,
   BOT_START_SUB,
+  BOT_START_SUB_ONE,
   BOT_STEP,
 } from "./ui/bot.ts"
 import { Button } from "./ui/button.tsx"
@@ -35,6 +39,7 @@ import { Switch } from "./ui/switch.tsx"
 import { ACTIONS, INPUT } from "./ui/text.ts"
 
 const ROVE_HOME = /[\\/]bots[\\/]rove$/
+const ROLES_SHOWN = 3
 
 export interface BotReturn {
   readonly made: (taskId: string) => void
@@ -66,7 +71,6 @@ function BotDefaults({
         {t("bots.defaults")}
       </h4>
       <ul>
-        {line(<IconShieldOff aria-hidden="true" />, t("bots.defaultsActs"))}
         {checkins === null ? (
           line(<IconClock aria-hidden="true" />, t("bots.defaultsKept"))
         ) : (
@@ -78,6 +82,7 @@ function BotDefaults({
             <Switch on={checkins} aria-label={t("bots.checkins")} onClick={() => onCheckins(!checkins)} />
           </li>
         )}
+        {line(<IconShieldOff aria-hidden="true" />, t("bots.defaultsActs"))}
         {line(
           <IconPlug aria-hidden="true" />,
           account ? t("bots.defaultsGithub", { account }) : t(hub ? "bots.defaultsNoGithub" : "bots.defaultsChat"),
@@ -110,6 +115,31 @@ function NewBotDialog({ model, back }: { model: AppModel; back?: BotReturn }) {
   const { engine, picker } = useNewBotEngine(model)
   const [look, setLook] = useState<BotLook>(FIRST_LOOK)
   const [checkins, setCheckins] = useState(true)
+  const { roles, unread } = useRoles(model)
+  const [mine, setMine] = useState<BotRole | null>(null)
+  const [given, setGiven] = useState("")
+  const [allRoles, setAllRoles] = useState(false)
+  const faces = useStore(botFaces)
+  const roleLook = roleLooks(
+    roles.length,
+    bots.map((task) => faces[task.id]?.look),
+  )
+  const pickRole = (role: BotRole) => {
+    const draft = roleStart(
+      role,
+      bots.map((task) => task.label),
+      roleLook[roles.indexOf(role)] ?? FIRST_LOOK,
+    )
+    setName(draft.name)
+    setPurpose(draft.purpose)
+    setGiven(draft.purpose.trim())
+    setLook(draft.look)
+    setLooks(false)
+    setCheckins(true)
+    setMine(role)
+    setStart("own")
+  }
+  const reopen = () => openNewBot(model, back)
   const { busy, error, submit } = useSubmit()
   const title = t(bots.length > 0 ? "bots.fresh" : "bots.first")
   const pick = (next: Start) => {
@@ -119,9 +149,11 @@ function NewBotDialog({ model, back }: { model: AppModel; back?: BotReturn }) {
     )
     setName(draft.name)
     setPurpose(draft.purpose)
+    setGiven(draft.purpose.trim())
     setLook(draft.look ?? FIRST_LOOK)
     setLooks(false)
     setCheckins(true)
+    setMine(null)
     setStart(next)
   }
   const create = (args: Record<string, unknown>) =>
@@ -151,12 +183,57 @@ function NewBotDialog({ model, back }: { model: AppModel; back?: BotReturn }) {
       </span>
     </Button>
   )
+  const own = row(
+    "own",
+    t("bots.own"),
+    t("bots.ownHint"),
+    <BotAvatar task={{ repo: "" }} className={BOT_AVATAR_ROW} face={{ images: {}, look: {} }} />,
+  )
+  const shown = [...roles].reverse()
   if (start === null)
     return (
       <DialogShell title={title}>
         <div className={DIALOG_BODY}>
           <p className="text-muted-foreground">{t("bots.starts")}</p>
+          {unread && <ErrorLine className="flex-none">{t("bots.roleUnread")}</ErrorLine>}
           <div className={BOT_STARTS}>
+            {roles.length > 0 && <h4 className={`${BOT_HEAD} mx-2`}>{t("bots.roleMine")}</h4>}
+            {(allRoles ? shown : shown.slice(0, ROLES_SHOWN)).map((role) => (
+              <div key={role.id} className={BOT_ROLE_ROW}>
+                <Button variant="row" className={BOT_START} onClick={() => pickRole(role)}>
+                  <BotAvatar
+                    task={{ repo: role.id }}
+                    className={BOT_AVATAR_ROW}
+                    face={{ images: {}, look: roleLook[roles.indexOf(role)] ?? {} }}
+                  />
+                  <span className={BOT_ROW_TEXT}>
+                    {role.name}
+                    <span className={BOT_START_SUB_ONE}>{role.purpose}</span>
+                  </span>
+                </Button>
+                <Button
+                  variant="icon"
+                  className="mr-2 flex-none"
+                  aria-label={t("bots.roleEdit", { name: role.name })}
+                  title={t("bots.roleEdit", { name: role.name })}
+                  onClick={() => dialog.set(<RoleDialog model={model} role={role} onDone={reopen} />)}
+                >
+                  <IconPencil className="size-4" aria-hidden="true" />
+                </Button>
+              </div>
+            ))}
+            {roles.length > ROLES_SHOWN && (
+              <Button
+                variant="link"
+                className="mx-2 self-start"
+                aria-expanded={allRoles}
+                onClick={() => setAllRoles(!allRoles)}
+              >
+                {t(allRoles ? "bots.roleFewer" : "bots.roleAll", { count: roles.length })}
+              </Button>
+            )}
+            {roles.length > 0 && <h4 className={`${BOT_HEAD} mx-2 mt-2`}>{t("bots.roleOther")}</h4>}
+            {roles.length > 0 && own}
             {!hasRove &&
               row("rove", "Rove", t("bots.roveHint"), <BotAvatar task={{ repo: "rove" }} className={BOT_AVATAR_ROW} />)}
             {ROLE_IDS.map((id) =>
@@ -167,12 +244,7 @@ function NewBotDialog({ model, back }: { model: AppModel; back?: BotReturn }) {
                 <BotAvatar task={{ repo: id }} className={BOT_AVATAR_ROW} face={{ images: {}, look: ROLES[id] }} />,
               ),
             )}
-            {row(
-              "own",
-              t("bots.own"),
-              t("bots.ownHint"),
-              <BotAvatar task={{ repo: "" }} className={BOT_AVATAR_ROW} face={{ images: {}, look: {} }} />,
-            )}
+            {roles.length === 0 && own}
           </div>
           <div className={ACTIONS}>
             <Button variant="link" onClick={closeDialog}>
@@ -187,6 +259,25 @@ function NewBotDialog({ model, back }: { model: AppModel; back?: BotReturn }) {
   const called = name.trim()
   const taken = !rove && bots.some((task) => task.label.toLowerCase() === called.toLowerCase())
   const ready = rove || (!!called && !taken)
+  const edited = !unread && !!called && !!purpose.trim() && purpose.trim() !== given
+  const keep = (
+    <Button
+      variant="link"
+      className={mine ? "inline" : "flex-none self-end"}
+      disabled={!mine && roles.some((role) => role.name.toLowerCase() === called.toLowerCase())}
+      onClick={() =>
+        void keepRole(model, mine ? { id: mine.id, name: mine.name, purpose } : { name, purpose }).then(
+          (role) => {
+            setMine(role)
+            setGiven(role.purpose)
+          },
+          (err) => toast(err instanceof Error ? err.message : String(err)),
+        )
+      }
+    >
+      {t(mine ? "bots.roleUpdate" : "bots.roleKeep", { name: mine?.name ?? "" })}
+    </Button>
+  )
   return (
     <DialogShell title={title}>
       <form
@@ -244,6 +335,12 @@ function NewBotDialog({ model, back }: { model: AppModel; back?: BotReturn }) {
               value={purpose}
               onChange={(e) => setPurpose(e.target.value)}
             />
+            {mine && (
+              <p className={`${BOT_CONN_NOTE} mt-0 flex-none`}>
+                {t("bots.roleCopies", { name: mine.name })} {edited && keep}
+              </p>
+            )}
+            {!mine && edited && keep}
           </>
         )}
         {!restores && picker}

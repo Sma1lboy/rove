@@ -4,6 +4,7 @@ import { askBotMenu } from "./ask-bot.ts"
 import { inviteBot } from "./bot-group-dialog.tsx"
 import { canGroup } from "./bot-groups.ts"
 import { openBotLook } from "./bot-look.tsx"
+import { openSaveRole } from "./bot-roles.tsx"
 import { isBot, isRoveBot } from "./bots.ts"
 import { openChangeEngine } from "./engine-dialog.tsx"
 import { GuestShareDialog } from "./guest-share-dialog.tsx"
@@ -192,6 +193,8 @@ export function botManagementItems(model: AppModel, task: TaskRow): MenuItem[] {
   const items: MenuItem[] = []
   if (!isRoveBot(task)) items.push({ label: t("bots.faceEdit"), section: "edit", run: () => openBotLook(model, task) })
   if (canGroup(task)) items.push({ label: t("bots.addToGroup"), section: "edit", run: () => inviteBot(model, task) })
+  if (!isRoveBot(task) && !task.machine)
+    items.push({ label: t("bots.roleSave"), section: "edit", run: () => openSaveRole(model, task) })
   items.push(
     renameItem(model, task),
     pinItem(model, task),

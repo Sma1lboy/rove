@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test"
-import { ROLE_IDS, botRequest, botStart } from "../src/bot-start.ts"
+import { ROLE_IDS, botRequest, botStart, roleLooks, roleStart } from "../src/bot-start.ts"
+import type { BotLook } from "../src/bots.ts"
 import { locale, t } from "../src/i18n/index.ts"
 
 test("a bot made with a purpose is sent it once and is not told to ask for it again", () => {
@@ -38,4 +39,20 @@ test("only a bot whose check-ins were switched off in the dialog asks for that, 
   expect(botRequest(draft, true)).not.toHaveProperty("checkins")
   expect(botRequest(draft, false)).toMatchObject({ name: "Scout", checkins: false })
   expect(botRequest("rove", false)).toMatchObject({ template: "rove", checkins: false })
+})
+
+test("a bot started from a personal role takes its purpose, a name no bot has and the look its row showed, which no bot and no other role wears", () => {
+  locale.set("en")
+  const role = { id: "r1", name: "Release notes", purpose: "Write release notes." }
+  const worn = [{ hair: "short", color: "#17474f" }] as const
+  const [look, other] = roleLooks(2, worn)
+  expect(look?.hair).not.toBe("short")
+  expect(look?.color).not.toBe("#17474f")
+  expect(other?.hair).not.toBe(look?.hair)
+  expect(other?.color).not.toBe(look?.color)
+  expect(roleLooks(2, worn)).toEqual([look, other])
+  const first = roleStart(role, [], look as BotLook)
+  expect(first).toMatchObject({ name: "Release notes", purpose: "Write release notes." })
+  expect(first.look).toEqual(look as BotLook)
+  expect(roleStart(role, ["release notes", "Release notes 2"], other as BotLook).name).toBe("Release notes 3")
 })

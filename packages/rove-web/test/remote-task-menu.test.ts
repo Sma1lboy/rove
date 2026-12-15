@@ -67,10 +67,11 @@ describe("an archived task", () => {
 describe("a bot's row", () => {
   const bot = task({ kind: "dir", branch: "", connector: "bot", repo: "/home/.rove/bots/scout", pinned: true })
 
-  test("offers only what a bot has, flat: its look, adding it to a group, rename, pin, copy its id, hide it, and deleting the bot", () => {
+  test("offers only what a bot has, flat: its look, adding it to a group, keeping its purpose as a role, rename, pin, copy its id, hide it, and deleting the bot", () => {
     expect(labels(bot)).toEqual([
       "Change look",
       "Add to group",
+      "Save as role…",
       "Rename",
       "Unpin",
       "Copy session ID",
@@ -78,6 +79,11 @@ describe("a bot's row", () => {
       "Delete bot…",
     ])
     expect(taskMenu(model, bot, null).some((item) => item.children)).toBe(false)
+  })
+
+  test("Rove and a bot on another machine have no Save as role: there is no purpose of yours to read here", () => {
+    expect(labels(task({ ...bot, repo: "/home/.rove/bots/rove" }))).not.toContain("Save as role…")
+    expect(labels(task({ ...bot, machine: { id: "m", label: "m" } }))).not.toContain("Save as role…")
   })
 
   test("the keys of the session verbs it drops find nothing, and the delete key asks before deleting the bot", () => {
