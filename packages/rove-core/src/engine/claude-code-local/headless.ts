@@ -260,6 +260,7 @@ export const runClaudeHeadless: HeadlessRunner = async (argv, host) => {
     ...(args.group && {
       systemPrompt: "You are one member of a group chat. Answer the conversation in plain text or Markdown.",
       settingSources: [],
+      settings: { autoMemoryEnabled: false },
       tools: [],
       maxTurns: 1,
       persistSession: false,
@@ -267,6 +268,7 @@ export const runClaudeHeadless: HeadlessRunner = async (argv, host) => {
     ...(args.judge && {
       systemPrompt: "Answer only with the single line of JSON the user asks for.",
       settingSources: [],
+      settings: { autoMemoryEnabled: false },
       tools: [],
       maxTurns: 1,
       persistSession: false,

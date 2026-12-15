@@ -39,7 +39,7 @@ A reply appears in the chat as it is written, from its first words. Above the co
 
 To cut in while bots are writing, start your message with a stop word: "等等", "停", "先别…", "不对", "算了", "stop", "wait", "hold on", "never mind". The replies stop and your message goes out next. Any other message waits its turn.
 
-How a bot decides: it gets its `SOUL.md`, your message, and what was already said, and answers yes or no in one line. Bots you mention skip this and answer. With Claude both the decision and the reply are bare calls: the decision is a one-turn call with no tools, settings or MCP servers, at low effort, on the same model and endpoint. Codex runs it at low reasoning effort with its usual setup. Other engines get the plain call. An answer that is not the expected line counts as a failure, never as a yes. A bot you did not call (no @, no message to everyone, not the author you quoted) that fails, while deciding or while replying, stays out of the conversation; Members shows **Engine error** next to it while the latest message has that failure as its last result. A bot you called that fails says so in the conversation.
+How a bot decides: it gets its `SOUL.md`, your message, and what was already said, and answers yes or no in one line. Bots you mention skip this and answer. With Claude both the decision and the reply are bare calls: the decision is a one-turn call with no tools, settings, MCP servers or Claude memory, at low effort, on the same model and endpoint. Codex runs it at low reasoning effort with its usual setup. Other engines get the plain call. An answer that is not the expected line counts as a failure, never as a yes. A bot you did not call (no @, no message to everyone, not the author you quoted) that fails, while deciding or while replying, stays out of the conversation; Members shows **Engine error** next to it while the latest message has that failure as its last result. A bot you called that fails says so in the conversation.
 
 ## The chat
 
@@ -83,7 +83,7 @@ Add up to five files per message with the paperclip, by pasting, or by dropping 
 
 A group reply is a fresh conversation with that bot's engine, model, and `SOUL.md`. It gets your message and the group's earlier messages: up to 60 of them or 48 KB, whichever is less, with replies older than the last four messages cut to their first 1,200 characters. It does not get your private chats with the bot or its `MEMORY.md`.
 
-Bots in a group have no tools: they cannot look things up, ask for tool approval or open files, and a Claude bot's group reply loads none of your Claude settings or MCP servers. Use a bot's private chat for approvals, images, and PDFs. Lark and WeChat still reach one bot, not a group.
+Bots in a group have no tools: they cannot look things up, ask for tool approval or open files, and a Claude bot's group reply loads none of your Claude settings, MCP servers or Claude's own memory of the folder it runs in. Use a bot's private chat for approvals, images, and PDFs. Lark and WeChat still reach one bot, not a group.
 
 ## Edit or dissolve
 
