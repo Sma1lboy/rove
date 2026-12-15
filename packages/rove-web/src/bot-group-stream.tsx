@@ -2,6 +2,7 @@ import type { GroupMember, GroupTurn } from "@sma1lboy/rove-core/bots/group.ts"
 import type { ReactNode } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
 import { type GroupMsg, dayLine, joinsPrevious, sameDay, turnMessages } from "./bot-group-messages.ts"
+import { TookNote } from "./bot-group-offer.tsx"
 import { Row, type StreamActions, type StreamCounts, TurnNote } from "./bot-group-turn.tsx"
 import { CHAT_DAY } from "./ui/transcript.ts"
 
@@ -43,6 +44,10 @@ export function GroupStream(props: {
         />,
       )
       prev = m
+    }
+    if (turn.took) {
+      out.push(<TookNote key={`took-${turn.seq}`} turn={turn} view={props.act.boardItems} />)
+      prev = undefined
     }
     const note = <TurnNote key={`end-${turn.seq}`} turn={turn} />
     if (turn.ended === "fuse" || turn.ended === "stopped") {

@@ -45,13 +45,34 @@ How a bot decides: it gets its `SOUL.md`, your message, and what was already sai
 
 Messages read like a team chat: name, face and time, with runs by one author joined and a line for each day. Older messages saved before this version have no time and don't get one.
 
-Hover a message (tap it on a phone, or Tab to it) for **Reply**, **Thread**, **Add to board** and **Copy** at its bottom right. When the board has open items, the header shows how many are to do; click it to open the board.
+Hover a message (tap it on a phone, or Tab to it) for **Reply**, **Thread**, **Add to board**, **Hand off** and **Copy** at its bottom right. When the board has open items, the header shows how many are to do; click it to open the board.
 
 - **Reply** quotes the message in one line. Click the quote to jump back to the original; the original shows **N replies**. Replying to a bot's message reaches that bot. An @ inside the quote counts for nothing.
 - **Thread** opens the message in the side panel with its own replies and composer. Thread messages stay out of the main chat: a reply to a thread is written in the thread, and the typing strip shows above the thread's composer, not the main one.
 - **Add to board** keeps the message on the group's board.
+- **Hand off** sends that one message somewhere work is tracked: see [From talk to tracked work](#from-talk-to-tracked-work).
 
 Reading back up doesn't move when new messages arrive; **Latest** takes you down again.
+
+## From talk to tracked work
+
+Three things are kept apart: what was **said in the group**, what is **on this group's board**, and what was **handed to a workspace's Kanban or to a session**. Only you move something from one to the next.
+
+**A bot suggests, you decide.** When you ask a bot for tasks or a plan ("mock几个任务"), its list shows under its reply as a suggestion with a tick box per line. Nothing is on the board yet.
+
+- **Add N to the board** adds the ticked lines, under the bot's name, tied to that reply. **Not now** closes the suggestion.
+- Saying yes in your next message does the same as the button ("放呗", "加上吧", "可以", "go ahead"), and no bot is asked again. This works only when that suggestion is the one thing your yes can mean: it is the only open suggestion in the message before yours, and no other bot spoke after it. Replying to the suggestion's message with a yes always means that one.
+- When two bots each suggested a list, or another bot spoke after the suggestion, a yes adds nothing and a line under your message asks you to choose on the suggestion.
+- "好的", "收到", "ok" and the like acknowledge; they are not a yes. Replying to the suggestion with "收到", "知道了" or "谢谢" only says you read it, and adds nothing either. A refusal ("先不用了", "先别记到白板") closes the suggestion. Talking about something else leaves it open with its buttons, and a later yes no longer reaches it.
+
+**Hand off** is on every message and every open board item. It opens a dialog that shows everything that will be sent, word for word, as your computer will send it: the message or item, and one line saying which group it came from and who said it. Nothing else goes: not the rest of the conversation, not other board items, not any private chat. You cannot send before that text is shown.
+
+- **Kanban card** adds one card to the backlog of the workspace you pick, with a title you can edit. Nothing starts running. It needs the Kanban mod; without it the dialog says so and offers a session instead.
+- **A session** sends the text to the session you pick as a message from you, and that session starts working on it. The group's own bots are listed first: in the group they have no tools, in their own chat they do.
+- Afterwards the message or board item shows **Handed to …**; click it to open the card's board or the session. The card and the message both say which group and who said it.
+- Handing the same message or item to the same place again creates nothing and tells you where it already went. If it fails, the dialog stays open with the reason and nothing is recorded.
+
+Bots cannot hand anything off, cannot add to the board without your yes, and text someone pastes into the group never starts work by itself.
 
 A group you have opened before shows its latest messages at once when you come back to it or reload, from a copy your browser keeps for the six most recent groups. Rove then checks with your computer. If you press Send before that check is back, the message waits for it; if the members turn out to have changed, nothing is sent, your draft stays, and the composer tells you to look at who is here first. Dissolving a group deletes its copy.
 
@@ -61,7 +82,7 @@ The button beside **⋯** opens a column on the right (a sheet on a phone or nar
 
 - **Members**: you, marked **Owner**, with your own face, then each bot's face and what it is for (from its `SOUL.md`). Click a bot to put `@name` in the composer; the icon on the right opens your private chat with it. While a bot writes its row says **Typing** and has **Stop**.
 - **Your avatar**: the pencil on your row, or your face on any message you sent, opens the same hair, colour and extras picker bots have. It is saved on this machine's Rove, so every browser and phone connected to it shows it. **Use the default** brings the starting face back.
-- **Board**: one board per group for todos, decisions, points and https links. **+** adds one. Each item shows who added it and when, and jumps to the message it came from. You can tick todos and remove items; finished todos fold under **Done**. A bot writes on the board only when your message asks for it ("记到白板上", "记一下", "add a todo", "note it down"); otherwise the board is yours. What a bot adds is tied to that reply (**+N on the board** under it jumps to those items), and a stopped bot adds nothing. Bots see the newest 20 items.
+- **Board**: one board per group for todos, decisions, points and https links. **+** adds one. Each item shows who added it and when, and jumps to the message it came from. You can tick todos and remove items; finished todos fold under **Done**. A bot writes on the board only when your message plainly asks for it ("记到白板上", "记一下", "add a todo", "note it down"). A question about the board ("白板上有什么？") or telling it not to ("先别记到白板", "don't put this on the board") is not asking. Otherwise a bot can only suggest; see below. The same open item is never written twice. What a bot adds is tied to that reply (**+N on the board** under it jumps to those items), and a stopped bot adds nothing. Bots see the newest 20 items.
 - **Threads**: every thread, newest first. The section is hidden until there is one.
 - **Group**: how replies work, **Edit group** and **Dissolve group**.
 

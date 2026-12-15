@@ -1,6 +1,14 @@
-import { type GroupFile, type GroupMember, type GroupTurn, memberLabel } from "@sma1lboy/rove-core/bots/group.ts"
+import {
+  type BoardItem,
+  type GroupFile,
+  type GroupHandoff,
+  type GroupMember,
+  type GroupTurn,
+  memberLabel,
+} from "@sma1lboy/rove-core/bots/group.ts"
 import {
   IconArrowBackUp,
+  IconArrowForwardUp,
   IconCopy,
   IconMessages,
   IconPaperclip,
@@ -10,7 +18,9 @@ import {
 import type { ReactNode } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
 import { BotAvatar } from "./bot-avatar.tsx"
+import { SentLinks } from "./bot-group-handoff.tsx"
 import type { GroupMsg } from "./bot-group-messages.ts"
+import { OfferCard } from "./bot-group-offer.tsx"
 import { OwnerAvatar } from "./bot-owner.tsx"
 import { t } from "./i18n/index.ts"
 import { MarkdownView } from "./markdown-view.tsx"
@@ -30,6 +40,11 @@ export interface StreamActions {
   readonly reveal: (ref: string) => void
   readonly stop?: (m: GroupMsg) => void
   readonly me?: () => void
+  readonly offer?: (m: GroupMsg, picks: readonly number[] | null) => void
+  readonly hand?: (m: GroupMsg) => void
+  readonly handItem?: (item: BoardItem) => void
+  readonly sent?: readonly GroupHandoff[]
+  readonly openSent?: (h: GroupHandoff) => void
 }
 
 export interface StreamCounts {
@@ -90,7 +105,7 @@ function Body({ m }: { m: GroupMsg }) {
       <div className="msg-tail min-w-0 text-foreground">
         <MarkdownView source={m.text} />
       </div>
-    ) : (
+    ) : m.offer ? null : (
       <p className={NOTE}>{t("bots.wroteBoard")}</p>
     )
   if (m.state === "stopped") return <p className={NOTE}>{t("bots.memberStopped", { name: m.who?.name ?? "" })}</p>
@@ -130,6 +145,7 @@ export function Row(props: {
   const quoted = props.counts.quoted.get(m.ref) ?? []
   const threaded = props.counts.threads.get(m.ref) ?? 0
   const name = m.who ? memberLabel(m.who) : t("bots.you")
+  const sent = act.sent?.filter((h) => !h.item && h.from === m.ref) ?? []
   const icon = "size-4"
   const tools = said && (
     <div
@@ -151,6 +167,14 @@ export function Row(props: {
         />
       )}
       <Tool part="board" label={t("bots.toBoard")} icon={<IconPin className={icon} />} onClick={() => act.board(m)} />
+      {act.hand && (
+        <Tool
+          part="hand"
+          label={t("bots.hand")}
+          icon={<IconArrowForwardUp className={icon} />}
+          onClick={() => act.hand?.(m)}
+        />
+      )}
       <Tool
         part="copy"
         label={t("bots.copy")}
@@ -212,7 +236,8 @@ export function Row(props: {
         )}
         <Body m={m} />
         {m.files && m.files.length > 0 && <Files files={m.files} />}
-        {(quoted.length > 0 || threaded > 0 || (m.board?.length ?? 0) > 0) && (
+        {m.offer && act.offer && <OfferCard m={m} take={(picks) => act.offer?.(m, picks)} />}
+        {(quoted.length > 0 || threaded > 0 || (m.board?.length ?? 0) > 0 || sent.length > 0) && (
           <div className={META}>
             {quoted.length > 0 && (
               <Button variant="link" data-msg-replies={m.ref} onClick={() => act.reveal(quoted[0] ?? "")}>
@@ -229,6 +254,7 @@ export function Row(props: {
                 {t("bots.boardCount", { count: m.board.length })}
               </Button>
             )}
+            {act.openSent && <SentLinks sent={sent} open={act.openSent} />}
           </div>
         )}
       </div>

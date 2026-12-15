@@ -1,5 +1,6 @@
 import { BridgeError } from "../protocol.ts"
 import { BACKGROUND_OPS } from "./background.ts"
+import { followOps } from "./bot-group-follow.ts"
 import { groupOps } from "./bot-groups.ts"
 import { chatOps } from "./chat.ts"
 import { computerOps } from "./computers.ts"
@@ -82,6 +83,7 @@ export const AREA_OPS: OpTable = mergeOpTables(
   computerOps,
   chatOps,
   groupOps,
+  followOps,
   PR_CHECKS_OPS,
   BACKGROUND_OPS,
   contextOps,

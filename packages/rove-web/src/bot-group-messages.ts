@@ -23,6 +23,7 @@ export interface GroupMsg {
   readonly quote?: GroupQuote
   readonly files?: GroupTurn["files"]
   readonly board?: readonly string[]
+  readonly offer?: GroupReply["offer"]
   readonly live?: boolean
 }
 
@@ -78,6 +79,7 @@ export function turnMessages(turn: GroupTurn): GroupMsg[] {
             ...(writing(row) && { live: true }),
             ...(row.at && { at: row.at }),
             ...(row.board && { board: row.board }),
+            ...(row.offer && { offer: row.offer }),
           },
         ]
       : [],
@@ -205,6 +207,10 @@ export function useGroupTurns(model: AppModel, id: string, latest: GroupTurn | n
     if (!latest) return
     setHeld((now) => ({ turns: new Map(now.turns).set(latest.seq, latest), oldest: now.oldest ?? latest.seq }))
   }, [latest])
+  const took = latest?.took ? latest.seq : 0
+  useEffect(() => {
+    if (took) void page(took).catch(() => {})
+  }, [took, page])
   const gap =
     ready &&
     !!latest &&
@@ -231,5 +237,5 @@ export function useGroupTurns(model: AppModel, id: string, latest: GroupTurn | n
     return run
   }, [oldest, page])
   const list = ready ? [...turns.values()].sort((a, b) => a.seq - b.seq) : []
-  return { turns: list, older, more: ready && !!oldest && oldest > 1, oldest, pending: !ready }
+  return { turns: list, older, again: page, more: ready && !!oldest && oldest > 1, oldest, pending: !ready }
 }

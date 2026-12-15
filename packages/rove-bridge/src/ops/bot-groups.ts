@@ -113,7 +113,7 @@ function groupFiles(args: Args): GroupFile[] | undefined {
 
 const REF = /^[1-9]\d{0,8}(?:\.[1-9]\d{0,3})?$/
 
-function ref(args: Args, key: string): string | undefined {
+export function ref(args: Args, key: string): string | undefined {
   const value = args[key]
   if (value === undefined || value === null) return undefined
   if (typeof value !== "string" || !REF.test(value)) throw new BridgeError("BAD_ARGS", key)
@@ -374,16 +374,17 @@ export const groupOps: OpTable = {
   "bots.boardAdd": {
     kind: "write",
     destructive: false,
-    wraps: "applyBoard: the owner adds a point, todo, decision or link, optionally from a message",
+    wraps:
+      "applyBoard: the owner adds a point, todo, decision or link, optionally from a message; an open item with the same words is returned instead of written twice",
     async run(args) {
       const id = text(args, "id", 36)
       const write = boardWrite(args.kind, args.text, args.url)
       if (!write) throw new BridgeError("BAD_ARGS", "Board item")
       const from = ref(args, "from")
       if (from && !readMessage(id, from)) throw new BridgeError("BAD_ARGS", "Message not found")
-      const { added } = applyBoard(id, [write], { kind: "owner" }, from)
-      if (!added.length) throw new BridgeError("BAD_ARGS", "Board full")
-      return { id: added[0] }
+      const { added, same } = applyBoard(id, [write], { kind: "owner" }, from)
+      if (!added.length && !same.length) throw new BridgeError("BAD_ARGS", "Board full")
+      return added.length ? { id: added[0] } : { id: same[0], same: true }
     },
   },
   "bots.boardDone": {

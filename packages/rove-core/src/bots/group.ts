@@ -32,8 +32,21 @@ export interface GroupReply {
   readonly fit?: number
   readonly at?: number
   readonly board?: readonly string[]
+  readonly offer?: GroupOffer
   readonly text?: string
   readonly round?: number
+}
+
+export interface GroupOffer {
+  readonly items: readonly { readonly kind: BoardKind; readonly text: string; readonly url?: string }[]
+  readonly closed?: "declined"
+}
+
+export interface GroupTook {
+  readonly state: "added" | "declined" | "unclear"
+  readonly ref?: string
+  readonly member?: GroupMember
+  readonly board?: readonly string[]
 }
 
 export const GROUP_TEXT_MARK = "\u0000rove-group-text:"
@@ -67,6 +80,7 @@ export interface GroupTurn extends GroupPost {
   readonly calls?: number
   readonly ended?: "quiet" | "fuse" | "stopped" | "interrupted"
   readonly rounds?: number
+  readonly took?: GroupTook
 }
 
 export interface GroupQueued extends GroupPost {
@@ -90,9 +104,22 @@ export interface BoardItem {
   readonly done?: { readonly by: BoardAuthor; readonly at: number }
 }
 
+export type HandoffTarget =
+  | { readonly kind: "issue"; readonly repo: string; readonly issue: number; readonly title: string }
+  | { readonly kind: "session"; readonly task: string; readonly name: string }
+
+export interface GroupHandoff {
+  readonly id: string
+  readonly from?: string
+  readonly item?: string
+  readonly to: HandoffTarget
+  readonly at: number
+}
+
 export interface GroupBoard {
   readonly next: number
   readonly items: readonly BoardItem[]
+  readonly sent?: readonly GroupHandoff[]
 }
 
 export interface GroupThread {
@@ -276,7 +303,30 @@ export const interrupts = (text: string) => HALT.test(plainText(text).trim())
 const BOARD_ASK =
   /白板|看板|记下|记一下|记录一下|记到|记在|记上|待办|\bboard\b|\bto-?dos?\b|(?:write|note|jot) (?:it|this|that|these|those) down|keep track/i
 
-export const wantsBoard = (text: string) => BOARD_ASK.test(plainText(text))
+const BOARD_NOT =
+  /(?:不|别|甭|勿|\b(?:don'?t|do not|not|never|no need)\b)[^，,。.!！?？\n]{0,24}(?:记|写|放|加|贴|白板|看板|待办|board|note|add|write|track|to-?do)/i
+const withholds = (text: string) => BOARD_NOT.test(plainText(text))
+
+export const wantsBoard = (text: string) => {
+  const plain = plainText(text)
+  return BOARD_ASK.test(plain) && !BOARD_NOT.test(plain) && !QUESTION.test(plain.trim())
+}
+
+const TAIL = "(?:[\\s，,]*(?:吧|呗|啊|呀|了|谢谢|thanks|please))*[\\s.!。！~～]*$"
+const YES = new RegExp(
+  `^(?:好(?:的|呀|啊)?|行|可以|嗯+|对|是的?|要|没问题|就这(?:样|么办?)|(?:都|全部?)?(?:放|加|记|写)(?:上去?|进去|下来?)?|ok(?:ay)?|yes|yep|yeah|sure|do it|go ahead|please do|sounds good|lgtm|add (?:them|it|all|those)|put (?:them|it|those) (?:up|on|there))${TAIL}`,
+  "i",
+)
+const NO = new RegExp(
+  `^(?:(?:先)?(?:不|别)(?:用|要|必|行|放|加|记|写)?|算了|没必要|no|nope|nah|don'?t|not now|not yet|skip(?: it)?|no thanks?|leave it)${TAIL}`,
+  "i",
+)
+
+export const declines = (text: string) => NO.test(plainText(text).trim()) || withholds(text)
+export const acks = (text: string) => ACK.test(plainText(text).trim())
+const AGREE = /^(?:好的?|行|嗯+|ok(?:ay)?)[\s.!。！~～]*$/i
+export const agrees = (text: string) => AGREE.test(plainText(text).trim())
+export const assents = (text: string) => !declines(text) && !acks(text) && YES.test(plainText(text).trim())
 
 export function groupOwed(members: readonly GroupMember[], post: GroupPost): readonly GroupMember[] {
   if (mentionsEveryone(post.text)) return members

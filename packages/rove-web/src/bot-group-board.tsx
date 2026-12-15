@@ -1,6 +1,7 @@
-import type { BoardItem, BoardKind, GroupBoard } from "@sma1lboy/rove-core/bots/group.ts"
+import type { BoardItem, BoardKind, GroupBoard, GroupHandoff } from "@sma1lboy/rove-core/bots/group.ts"
 import {
   IconArrowBackUp,
+  IconArrowForwardUp,
   IconCheck,
   IconFlag,
   IconLink,
@@ -9,6 +10,7 @@ import {
   IconTrash,
 } from "@tabler/icons-react"
 import { type FormEvent, useEffect, useRef, useState } from "react"
+import { SentLinks } from "./bot-group-handoff.tsx"
 import { t } from "./i18n/index.ts"
 import type { AppModel } from "./model.ts"
 import type { Remembered } from "./remembered.ts"
@@ -37,6 +39,9 @@ function Item(props: {
   marked: boolean
   run: (op: string, args: Record<string, unknown>) => void
   reveal: (ref: string) => void
+  sent: readonly GroupHandoff[]
+  hand?: (item: BoardItem) => void
+  openSent?: (h: GroupHandoff) => void
 }) {
   const { item } = props
   const by = item.by.kind === "owner" ? t("bots.you") : item.by.member.name
@@ -86,6 +91,11 @@ function Item(props: {
         <p className="m-0 font-sans text-meta text-subtle-foreground">
           {by} · {clock(item.at)}
         </p>
+        {props.sent.length > 0 && props.openSent && (
+          <p className="m-0 flex flex-wrap gap-x-3 font-sans text-meta">
+            <SentLinks sent={props.sent} open={props.openSent} />
+          </p>
+        )}
       </div>
       <span className="absolute top-1 right-1 flex items-start gap-0.5 rounded-md bg-popover opacity-0 transition-opacity group-hover/item:opacity-100 group-focus-within/item:opacity-100 touch:static touch:flex-none touch:bg-transparent touch:opacity-100">
         {item.from && (
@@ -97,6 +107,17 @@ function Item(props: {
             onClick={() => props.reveal(item.from ?? "")}
           >
             <IconArrowBackUp className="size-4" aria-hidden="true" />
+          </Button>
+        )}
+        {props.hand && !done && (
+          <Button
+            variant="icon"
+            aria-label={t("bots.hand")}
+            title={t("bots.hand")}
+            data-board-hand={item.id}
+            onClick={() => props.hand?.(item)}
+          >
+            <IconArrowForwardUp className="size-4" aria-hidden="true" />
           </Button>
         )}
         <Button
@@ -119,6 +140,8 @@ export function BoardPane(props: {
   locale: string
   reveal: (ref: string) => void
   marked: readonly string[]
+  hand?: (item: BoardItem) => void
+  openSent?: (h: GroupHandoff) => void
 }) {
   const { model, id, read } = props
   const [adding, setAdding] = useState(false)
@@ -143,8 +166,14 @@ export function BoardPane(props: {
     if (!text.trim()) return
     if (kind === "link" && !/^https:\/\/\S+$/.test(url.trim())) return toast(t("bots.boardBadLink"), "error")
     void model.client
-      .request("bots.boardAdd", { id, kind, text: text.trim(), ...(kind === "link" && { url: url.trim() }) })
-      .then(() => {
+      .request<{ same?: boolean }>("bots.boardAdd", {
+        id,
+        kind,
+        text: text.trim(),
+        ...(kind === "link" && { url: url.trim() }),
+      })
+      .then((res) => {
+        if (res.same) toast(t("bots.boardSame"))
         setText("")
         setUrl("")
         setAdding(false)
@@ -164,6 +193,9 @@ export function BoardPane(props: {
       marked={props.marked.includes(item.id)}
       run={run}
       reveal={props.reveal}
+      sent={(read.value?.sent ?? []).filter((h) => h.item === item.id)}
+      hand={props.hand}
+      openSent={props.openSent}
     />
   )
   return (

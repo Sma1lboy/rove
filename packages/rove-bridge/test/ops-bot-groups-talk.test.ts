@@ -234,7 +234,11 @@ test("a bot writes the board only when the owner asks; the block is removed, the
   expect(unasked.turn?.replies.find((r) => r.member.id === "quill")).toMatchObject({ text: "quill are drafted." })
   expect(unasked.turn?.replies.some((r) => r.board)).toBe(false)
   expect((await run<{ items: unknown[] }>("boardRead", { id: group.id })).items).toEqual([])
-  expect(prompts.find((p) => !p.judge)?.input).not.toContain("```board")
+  expect(unasked.turn?.replies.find((r) => r.offer)?.offer?.items.map((i) => i.kind)).toEqual([
+    "todo",
+    "decision",
+    "link",
+  ])
   prompts.length = 0
   const { turn } = await send(group, "write the notes and put them on the board")
   expect(prompts.find((p) => !p.judge)?.input).toContain("```board")

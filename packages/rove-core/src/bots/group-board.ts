@@ -1,7 +1,14 @@
 import { existsSync, readFileSync, renameSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { groupDir, lockedGroup } from "./group-store.ts"
-import { BOARD_KINDS, type BoardAuthor, type BoardItem, type BoardKind, type GroupBoard } from "./group.ts"
+import {
+  BOARD_KINDS,
+  type BoardAuthor,
+  type BoardItem,
+  type BoardKind,
+  type GroupBoard,
+  type GroupHandoff,
+} from "./group.ts"
 export { BOARD_KINDS, type BoardAuthor, type BoardItem, type BoardKind, type GroupBoard } from "./group.ts"
 
 export const BOARD_TEXT = 280
@@ -53,13 +60,14 @@ export function applyBoard(
   edits: readonly BoardEdit[],
   by: BoardAuthor,
   from?: string,
-): { added: string[]; done: string[] } {
+): { added: string[]; done: string[]; same: string[] } {
   return lockedGroup(id, () => {
     const board = readBoard(id)
     let { next } = board
     const items = [...board.items]
     const added: string[] = []
     const done: string[] = []
+    const same: string[] = []
     const at = Date.now()
     for (const edit of edits) {
       if ("done" in edit) {
@@ -69,13 +77,36 @@ export function applyBoard(
         done.push(edit.done)
         continue
       }
+      const twin = items.find((x) => !x.done && x.kind === edit.kind && x.text === edit.text && x.url === edit.url)
+      if (twin) {
+        same.push(twin.id)
+        continue
+      }
       if (items.length >= BOARD_ITEMS) break
       const item: BoardItem = { id: `b-${next++}`, ...edit, by, at, ...(from && { from }) }
       items.push(item)
       added.push(item.id)
     }
-    if (added.length || done.length) saveBoard(id, { next, items })
-    return { added, done }
+    if (added.length || done.length) saveBoard(id, { ...board, next, items })
+    return { added, done, same }
+  })
+}
+
+type Sent = Pick<GroupHandoff, "from" | "item" | "to">
+const place = (to: GroupHandoff["to"]) => (to.kind === "issue" ? to.repo : to.task)
+
+export function sentAlready(id: string, source: Pick<GroupHandoff, "from" | "item">, to: string) {
+  return readBoard(id).sent?.find(
+    (h) => place(h.to) === to && (source.item ? h.item === source.item : !h.item && h.from === source.from),
+  )
+}
+
+export function recordHandoff(id: string, sent: Sent): GroupHandoff {
+  return lockedGroup(id, () => {
+    const board = readBoard(id)
+    const handoff = { id: `h-${(board.sent?.length ?? 0) + 1}`, ...sent, at: Date.now() }
+    saveBoard(id, { ...board, sent: [...(board.sent ?? []), handoff] })
+    return handoff
   })
 }
 
@@ -132,6 +163,18 @@ export function boardContext(id: string, limit = 1500): string {
   }
   return lines.join("\n")
 }
+
+export const BOARD_OFFER = [
+  "The group has a shared board that only the owner fills. You cannot write on it and must never say you did, and never say you are unable to: you propose, the owner confirms.",
+  "When the owner asks you for tasks, a plan or a decision worth keeping, or agrees that something should go on the board, end your reply with one block of at most five lines:",
+  "```board",
+  "todo: <a task>",
+  "decision: <what was decided>",
+  "point: <a key point>",
+  "link: <title> | https://<address>",
+  "```",
+  "The block is removed from your message and shown under it as a proposal the owner can add, in whole or in part. Say in one short sentence that the list is ready to add; do not repeat it as text and do not mention the block.",
+].join("\n")
 
 export const BOARD_HOWTO = [
   "The group has a shared board. Only when something is worth keeping, end your reply with one block of at most five lines:",
