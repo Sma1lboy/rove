@@ -1,7 +1,10 @@
 import { cardKind, cardLangPending } from "@sma1lboy/rove-core/cards/cards.ts"
 import { Children, Fragment, type ReactNode, createContext, useContext, useMemo } from "react"
 import { CardView } from "./cards/card-view.tsx"
+import { t } from "./i18n/index.ts"
 import { type Block, type Inline, parseMarkdown } from "./markdown-parse.ts"
+import { cn } from "./ui/cn.ts"
+import { CopyButton } from "./ui/copy-button.tsx"
 import { SEARCH_MARK } from "./ui/search.ts"
 import { TaskBox } from "./ui/task-box.tsx"
 import * as s from "./ui/transcript.ts"
@@ -120,9 +123,12 @@ function BlockView({ block, needle, cards }: { block: Block; needle: string; car
       if (card) return <CardView kind={card} body={block.v} open={block.open === true} />
       if (cards && block.open && block.v === "" && cardLangPending(block.lang)) return null
       return (
-        <pre className={s.MD_PRE}>
-          <code className="font-mono">{markText(block.v, needle)}</code>
-        </pre>
+        <div className={s.MD_PRE_BOX} data-md-code="">
+          <pre className={cn(s.MD_PRE, "mb-0 min-w-0 flex-1")}>
+            <code className="font-mono">{markText(block.v, needle)}</code>
+          </pre>
+          <CopyButton className={s.MD_PRE_COPY} data-md-copy="" label={t("transcript.copyCode")} text={block.v} />
+        </div>
       )
     }
     case "quote":

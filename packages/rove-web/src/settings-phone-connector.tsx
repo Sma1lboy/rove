@@ -19,6 +19,7 @@ import {
   PhoneConnectorSection,
   PhoneConnectorStackRow,
 } from "./ui/connectors-phone.tsx"
+import { CopiedLabel, CopiedNote, CopyButton, useCopied, writeClipboard } from "./ui/copy-button.tsx"
 import { errorText } from "./ui/dialogs.tsx"
 import { Dots } from "./ui/dots.tsx"
 import { PhoneGroup } from "./ui/phone.tsx"
@@ -161,12 +162,9 @@ function PhoneRow({ phone, model, onForgot }: { phone: PairedPhone; model: AppMo
 
 function PairCode({ pairing, narrow = false }: { pairing: Pairing; narrow?: boolean }) {
   const copy = (text: string, done: string) =>
-    navigator.clipboard.writeText(text).then(
-      () => toast(done),
-      () => {},
-    )
+    void writeClipboard(text).then((ok) => (ok ? toast(done) : toast(t("menu.copyFailed"), "error")))
   const code = pairing.code ? `${pairing.code.slice(0, 4)}-${pairing.code.slice(4)}` : null
-  const copyLink = () => copy(pairing.link, c("phoneCopied"))
+  const link = useCopied()
   return (
     <div className={cn("flex flex-col gap-0.5", narrow && "items-center")}>
       {code && <span>{c("phoneCode", { host: pairing.server ? new URL(pairing.server).host : "" })}</span>}
@@ -177,9 +175,16 @@ function PairCode({ pairing, narrow = false }: { pairing: Pairing; narrow?: bool
           </PairCodeButton>
         )}
         {narrow ? (
-          <PhoneConnectorLink onClick={copyLink}>{c("phoneCopy")}</PhoneConnectorLink>
+          <>
+            <PhoneConnectorLink onClick={() => void link.copy(pairing.link)}>
+              <CopiedLabel done={link.done}>{c("phoneCopy")}</CopiedLabel>
+            </PhoneConnectorLink>
+            <CopiedNote done={link.done} />
+          </>
         ) : (
-          <Button onClick={copyLink}>{c("phoneCopy")}</Button>
+          <CopyButton label={c("phoneCopy")} text={pairing.link}>
+            {c("phoneCopy")}
+          </CopyButton>
         )}
       </div>
     </div>

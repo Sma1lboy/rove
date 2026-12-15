@@ -1,0 +1,215 @@
+import type { Browser, BrowserContextOptions, Page } from "@playwright/test"
+
+const STEP_MS = 10_000
+
+function stubClipboard(): void {
+  const log: string[] = []
+  Reflect.set(window, "__copied", log)
+  Object.defineProperty(navigator, "clipboard", {
+    configurable: true,
+    value: {
+      writeText: (text: string) =>
+        sessionStorage.getItem("copy.fail") ? Promise.reject(new Error("denied")) : (log.push(text), Promise.resolve()),
+    },
+  })
+}
+
+const copied = (page: Page) => page.evaluate(() => (Reflect.get(window, "__copied") as string[]).slice())
+
+export async function messageCopy(browser: Browser, origin: string, shots?: string): Promise<string[]> {
+  const failures: string[] = []
+  const shot = async (page: Page, name: string) => {
+    if (!shots) return
+    await page
+      .waitForFunction(() =>
+        document
+          .getAnimations()
+          .every((a) => a.playState !== "running" || a.effect?.getComputedTiming().iterations === Number.POSITIVE_INFINITY),
+      )
+      .catch(() => {})
+    await page.screenshot({ path: `${shots}/${name}.png` })
+  }
+  const go = async (opts: BrowserContextOptions) => {
+    const context = await browser.newContext(opts)
+    await context.addInitScript(stubClipboard)
+    const page = await context.newPage()
+    page.setDefaultTimeout(STEP_MS)
+    await page.goto(`${origin}/demo.html?bots&rich`)
+    return { context, page }
+  }
+
+  {
+    const fail = (text: string) => failures.push(`group message copy at 1440: ${text}`)
+    const { context, page } = await go({ viewport: { width: 1440, height: 900 } })
+    try {
+      await page.getByRole("button", { name: "Release planning" }).filter({ visible: true }).first().click()
+      const row = page.locator('[data-group-chat] [data-msg="1.1"]')
+      await row.hover()
+      const parts = await row.locator("[data-msg-action]").evaluateAll((els) => els.map((e) => e.getAttribute("data-msg-action")))
+      if (parts.join() !== "reply,copy,more") fail(`the row shows ${parts.join()} instead of reply,copy,more`)
+      const look = await row.locator("[data-msg-action] svg").evaluateAll((els) =>
+        els.map((e) => {
+          const r = e.getBoundingClientRect()
+          const cs = getComputedStyle(e)
+          return `${r.width}x${r.height} ${cs.color} ${e.getAttribute("stroke-width")}`
+        }),
+      )
+      if (new Set(look).size !== 1) fail(`the icons differ: ${look.join(" | ")}`)
+      const copy = row.locator('[data-msg-action="copy"]')
+      await copy.hover()
+      const hoverBg = await copy.evaluate((e) => getComputedStyle(e).backgroundColor)
+      if (!/rgba\(0, 0, 0, 0\)|transparent/.test(hoverBg)) fail(`hovering copy paints a box (${hoverBg})`)
+      await copy.dblclick()
+      await page.locator('[data-group-chat] [data-msg="1.1"] [data-msg-action="copy"][data-copied]').waitFor()
+      if ((await page.getByRole("button", { name: "Copy", exact: true }).count()) < 1)
+        fail("while it shows the tick the button has no name")
+      await shot(page, "group-copied")
+      const text = await row.locator(".msg-tail").innerText()
+      const got = await copied(page)
+      if (got.length !== 2 || got.some((one) => one.trim() !== text.trim())) fail(`copied ${JSON.stringify(got)} for "${text}"`)
+      const others = await page.locator("[data-copied]").count()
+      if (others !== 1) fail(`${others} buttons show copied`)
+      const t0 = Date.now()
+      await page.locator('[data-msg="1.1"] [data-copied]').waitFor({ state: "detached", timeout: 3000 })
+      const held = Date.now() - t0
+      if (held < 1000) fail(`the tick went back after ${held}ms`)
+
+
+      await page.locator('[data-group-chat] [data-msg="1.1"] [data-msg-action="reply"]').focus()
+      await page.keyboard.press("Tab")
+      await page.keyboard.press("Tab")
+      await page.keyboard.press("Enter")
+      const more = await page.locator('[data-group-chat] [data-msg="1.1"] [data-msg-action="more"]').boundingBox()
+      const sheet = await page.locator("[role=menu]").first().boundingBox()
+      if (!more || !sheet || Math.abs(sheet.y - (more.y + more.height)) > 8 || Math.abs(sheet.x + sheet.width - (more.x + more.width)) > 8)
+        fail(`Enter on More opened the menu at ${JSON.stringify(sheet)}, not under the button ${JSON.stringify(more)}`)
+      if (!(await page.getByRole("menuitem", { name: "Thread" }).evaluate((e) => e === document.activeElement)))
+        fail("Enter on More did not put focus on the first item")
+      await shot(page, "group-more-keyboard")
+      await page.keyboard.press("Escape")
+
+      const code = page.locator('[data-group-chat] [data-msg="2.1"] [data-md-code]')
+      await code.hover()
+      const before = (await copied(page)).length
+      await code.locator("[data-md-copy]").click()
+      await code.locator("[data-md-copy][data-copied]").waitFor()
+      const raw = (await copied(page))[before]
+      if (raw !== "const now = Date.now()\nawait handleRefundWebhook(event, { now })")
+        fail(`the code block copied ${JSON.stringify(raw)}`)
+      const [pre, btn] = await Promise.all([code.locator("pre").boundingBox(), code.locator("[data-md-copy]").boundingBox()])
+      if (pre && btn && btn.x < pre.x + pre.width) fail("the code copy button sits over the code")
+      await shot(page, "group-code-copied")
+      await row.hover()
+      await copy.click()
+      await page.locator('[data-msg="1.1"] [data-msg-action="copy"][data-copied]').waitFor()
+      await page.evaluate(() => sessionStorage.setItem("copy.fail", "1"))
+      await copy.click()
+      await page.getByText("The browser refused the clipboard").first().waitFor()
+      if ((await copy.getAttribute("data-copied")) !== null) fail("a failed copy right after a good one kept the tick")
+      await shot(page, "group-copy-refused")
+      await page.evaluate(() => sessionStorage.removeItem("copy.fail"))
+
+      await row.hover()
+      await row.locator('[data-msg-action="more"]').click()
+      const items = await page.getByRole("menuitem").allInnerTexts()
+      if (items.join() !== "Thread,Add to board,Hand off…") fail(`More lists ${items.join()}`)
+      await shot(page, "group-more")
+      await page.getByRole("menuitem", { name: "Thread" }).click()
+      await page.locator('[data-group-thread="1.1"]').waitFor()
+
+      const rich = page.locator('[data-group-chat] [data-msg="2.1"]')
+      await page.evaluate(() =>
+        window.addEventListener("contextmenu", (e) => Reflect.set(window, "__menuTaken", e.defaultPrevented), { once: true }),
+      )
+      await rich.locator("a[href]").first().click({ button: "right" })
+      if (await page.evaluate(() => Reflect.get(window, "__menuTaken")))
+        fail("right-clicking a link in a message took its menu over")
+      await page.keyboard.press("Escape")
+    } catch (err) {
+      fail(String(err).split("\n")[0] ?? "")
+    }
+    await context.close()
+  }
+
+  {
+    const fail = (text: string) => failures.push(`group message on a 390 phone: ${text}`)
+    const { context, page } = await go({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true })
+    try {
+      await page.getByRole("button", { name: "Release planning" }).filter({ visible: true }).first().tap()
+      const row = page.locator('[data-group-chat] [data-msg="1.1"]')
+      const body = row.locator(".msg-tail")
+      await body.waitFor()
+      await body.scrollIntoViewIfNeeded()
+      await page.waitForFunction(
+        (el) => {
+          const r = (el as Element).getBoundingClientRect()
+          return r.top >= 0 && r.bottom <= innerHeight
+        },
+        await body.elementHandle(),
+      )
+      const box = await body.boundingBox()
+      if (!box) throw new Error("no message body")
+      const cdp = await context.newCDPSession(page)
+      const at = { x: box.x + 20, y: box.y + box.height / 2 }
+      await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [at] })
+      await page.getByRole("menuitem").first().waitFor()
+      await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] })
+      const items = await page.getByRole("menuitem").allInnerTexts()
+      if (items.join() !== "Reply,Copy,Thread,Add to board,Hand off…") fail(`long press lists ${items.join()}`)
+      await shot(page, "phone-long-press")
+      await page.getByRole("menuitem", { name: "Copy" }).tap()
+      const got = await copied(page)
+      if (got[0]?.trim() !== (await body.innerText()).trim()) fail(`long-press Copy copied ${JSON.stringify(got)}`)
+    } catch (err) {
+      fail(String(err).split("\n")[0] ?? "")
+    }
+    await context.close()
+  }
+
+  {
+    const fail = (text: string) => failures.push(`copy with reduced motion: ${text}`)
+    const { context, page } = await go({ viewport: { width: 1440, height: 900 }, reducedMotion: "reduce" })
+    try {
+      await page.getByRole("button", { name: "Release planning" }).filter({ visible: true }).first().click()
+      const row = page.locator('[data-group-chat] [data-msg="1.1"]')
+      await row.hover()
+      const copy = row.locator('[data-msg-action="copy"]')
+      for (let i = 0; i < 5; i++) await copy.click()
+      await row.locator('[data-msg-action="copy"][data-copied]').waitFor()
+      const moving = await copy.evaluate((e) => e.getAnimations({ subtree: true }).length)
+      if (moving) fail(`${moving} animations ran on the button`)
+      if ((await copied(page)).length !== 5) fail(`five clicks copied ${(await copied(page)).length} times`)
+      await row.locator("[data-copied]").waitFor({ state: "detached", timeout: 3000 })
+    } catch (err) {
+      fail(String(err).split("\n")[0] ?? "")
+    }
+    await context.close()
+  }
+
+  {
+    const fail = (text: string) => failures.push(`single bot reply copy: ${text}`)
+    const { context, page } = await go({ viewport: { width: 1440, height: 900 } })
+    try {
+      await page.getByRole("button", { name: "Alfred" }).filter({ visible: true }).first().click()
+      const entry = page.locator('[data-tp-part="transcript"] [data-tp-part="entry"]:has([data-tp-part="entry-copy"])').last()
+      await entry.hover()
+      await entry.locator('[data-tp-part="entry-copy"]').click()
+      await entry.locator('[data-tp-part="entry-copy"][data-copied]').waitFor()
+      await shot(page, "single-copied")
+      if ((await copied(page)).length !== 1) fail("nothing reached the clipboard")
+    } catch (err) {
+      fail(String(err).split("\n")[0] ?? "")
+    }
+    await context.close()
+  }
+  return failures
+}
+
+if (import.meta.main) {
+  const { chromium } = await import("@playwright/test")
+  const browser = await chromium.launch()
+  const failures = await messageCopy(browser, process.env.ROVE_URL ?? "http://localhost:5741", process.env.ROVE_SHOTS)
+  await browser.close()
+  console.log(failures.length ? failures.join("\n") : "ok")
+  process.exit(failures.length ? 1 : 0)
+}

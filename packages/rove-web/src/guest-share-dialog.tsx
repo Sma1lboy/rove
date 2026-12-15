@@ -4,6 +4,7 @@ import { t } from "./i18n/index.ts"
 import type { AppModel } from "./model.ts"
 import { toast } from "./ui.ts"
 import { Button } from "./ui/button.tsx"
+import { CopyButton } from "./ui/copy-button.tsx"
 import { DialogShell, errorText } from "./ui/dialogs.tsx"
 import { DIALOG_BODY } from "./ui/overlay.ts"
 import { Pending } from "./ui/stale.tsx"
@@ -46,11 +47,6 @@ export function GuestShareDialog({ model, task }: { model: AppModel; task: TaskR
       setShare(null)
       toast(t("guest.stopped"))
     })
-  const copy = (link: string) =>
-    void navigator.clipboard.writeText(link).then(
-      () => toast(t("guest.copied")),
-      () => toast(t("menu.copyFailed"), "error"),
-    )
   return (
     <DialogShell title={t("guest.title")}>
       <div className={DIALOG_BODY}>
@@ -82,9 +78,9 @@ export function GuestShareDialog({ model, task }: { model: AppModel; task: TaskR
             </Button>
           )}
           {share?.link ? (
-            <Button tone="primary" onClick={() => copy(share.link ?? "")}>
+            <CopyButton tone="primary" label={t("guest.copy")} text={share.link}>
               {t("guest.copy")}
-            </Button>
+            </CopyButton>
           ) : (
             <Button tone="primary" disabled={busy} onClick={make}>
               {t(share ? "guest.remake" : "guest.make")}

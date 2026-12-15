@@ -9,6 +9,7 @@ import { dialog, page, toast } from "./ui.ts"
 import { Button } from "./ui/button.tsx"
 import { ConfirmInline } from "./ui/confirm-inline.tsx"
 import { ConnectorHead } from "./ui/connector-head.tsx"
+import { CopyButton } from "./ui/copy-button.tsx"
 import { DialogShell, errorText } from "./ui/dialogs.tsx"
 import { ErrorLine } from "./ui/error-line.tsx"
 import { Fact } from "./ui/fact.tsx"
@@ -75,13 +76,6 @@ const rateText = (perSecond: number): string =>
 const when = weekdayDayClock
 const shortWhen = dayClock
 
-function copy(text: string): void {
-  navigator.clipboard.writeText(text).then(
-    () => toast(c("inboxCopied")),
-    () => {},
-  )
-}
-
 const backToSettings = () => () => openConnectors("inbox")
 
 function Secret({ label, value }: { label: string; value: string }) {
@@ -90,7 +84,9 @@ function Secret({ label, value }: { label: string; value: string }) {
       <span className={FIELD_LABEL}>{label}</span>
       <div className="flex min-w-0 items-start gap-2">
         <code className="min-w-0 flex-1 select-all break-all rounded-sm bg-inset px-2 py-1 text-meta">{value}</code>
-        <Button onClick={() => copy(value)}>{c("inboxCopy")}</Button>
+        <CopyButton label={c("inboxCopy")} text={value}>
+          {c("inboxCopy")}
+        </CopyButton>
       </div>
     </div>
   )
@@ -150,7 +146,9 @@ function NewTokenDialog({ model }: { model: AppModel }) {
           <Secret label={c("inboxCommand")} value={created.command} />
           <p className={`${SETTINGS_NOTE} m-0`}>{c("inboxCopyPromptNote")}</p>
           <div className={ACTIONS}>
-            <Button onClick={() => copy(created.prompt)}>{c("inboxCopyPrompt")}</Button>
+            <CopyButton label={c("inboxCopyPrompt")} text={created.prompt}>
+              {c("inboxCopyPrompt")}
+            </CopyButton>
             <Button tone="primary" onClick={close}>
               {c("inboxDone")}
             </Button>

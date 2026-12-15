@@ -6,16 +6,8 @@ import {
   type GroupTurn,
   memberLabel,
 } from "@sma1lboy/rove-core/bots/group.ts"
-import {
-  IconArrowBackUp,
-  IconArrowForwardUp,
-  IconCopy,
-  IconMessages,
-  IconPaperclip,
-  IconPin,
-  IconPlayerStopFilled,
-} from "@tabler/icons-react"
-import type { ReactNode } from "react"
+import { IconArrowBackUp, IconDots, IconPaperclip, IconPlayerStopFilled } from "@tabler/icons-react"
+import type { MouseEvent, ReactNode } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
 import { BotAvatar } from "./bot-avatar.tsx"
 import { SentLinks } from "./bot-group-handoff.tsx"
@@ -24,9 +16,10 @@ import { OfferCard } from "./bot-group-offer.tsx"
 import { OwnerAvatar } from "./bot-owner.tsx"
 import { t } from "./i18n/index.ts"
 import { MarkdownView } from "./markdown-view.tsx"
-import { toast } from "./ui.ts"
+import { type MenuItem, menu, toast } from "./ui.ts"
 import { memberTone } from "./ui/bot.ts"
 import { Button } from "./ui/button.tsx"
+import { CopyButton, writeClipboard } from "./ui/copy-button.tsx"
 import { Dots } from "./ui/dots.tsx"
 import { ErrorLine } from "./ui/error-line.tsx"
 import { EASE_COLORS } from "./ui/motion.tsx"
@@ -118,20 +111,62 @@ function Body({ m }: { m: GroupMsg }) {
   )
 }
 
-function Tool(props: { label: string; icon: ReactNode; onClick: () => void; part: string }) {
+const TOOL = `grid size-(--act) cursor-pointer place-items-center rounded-sm text-subtle-foreground hover:text-muted-foreground focus-visible:outline-1 focus-visible:outline-ring ${EASE_COLORS}`
+const GLYPH = "size-3.5"
+
+function Tool(props: {
+  label: string
+  icon: ReactNode
+  onClick: (e: MouseEvent<HTMLButtonElement>) => void
+  part: string
+  menu?: boolean
+}) {
   return (
     <Button
       variant="row"
       aria-label={props.label}
       title={props.label}
+      aria-haspopup={props.menu ? "menu" : undefined}
       data-msg-action={props.part}
-      className={`grid size-(--act) cursor-pointer place-items-center rounded-sm text-subtle-foreground hover:text-foreground focus-visible:outline-1 focus-visible:outline-ring ${EASE_COLORS}`}
+      className={TOOL}
       onClick={props.onClick}
     >
       {props.icon}
     </Button>
   )
 }
+
+function msgItems(m: GroupMsg, act: StreamActions, all: boolean): MenuItem[] {
+  const items: MenuItem[] = []
+  if (all) {
+    items.push({ label: t("bots.reply"), run: () => act.reply(m) })
+    items.push({
+      label: t("bots.copy"),
+      run: () =>
+        void writeClipboard(m.text).then((ok) => (ok ? toast(t("bots.copied")) : toast(t("menu.copyFailed"), "error"))),
+    })
+  }
+  if (act.thread) items.push({ label: t("bots.openThread"), run: () => act.thread?.(m) })
+  items.push({ label: t("bots.toBoard"), run: () => act.board(m) })
+  if (act.hand) items.push({ label: t("bots.hand"), run: () => act.hand?.(m) })
+  return items
+}
+
+const openMenu = (e: MouseEvent<HTMLElement>, items: readonly MenuItem[], at: "pointer" | "below") => {
+  e.preventDefault()
+  const box = e.currentTarget.getBoundingClientRect()
+  const pointed = at === "pointer" && (e.clientX || e.clientY)
+  menu.set({
+    x: pointed ? e.clientX : box.left,
+    y: pointed ? e.clientY : box.bottom + 2,
+    right: pointed ? undefined : box.right,
+    items,
+    target: e.currentTarget,
+    fromKeyboard: e.button !== 2,
+  })
+}
+
+const OWN_PRESS = "a, button, input, textarea, select, [data-msg-offer]"
 
 export function Row(props: {
   m: GroupMsg
@@ -148,7 +183,6 @@ export function Row(props: {
   const threaded = props.counts.threads.get(m.ref) ?? 0
   const name = m.who ? memberLabel(m.who) : t("bots.you")
   const sent = act.sent?.filter((h) => !h.item && h.from === m.ref) ?? []
-  const icon = "size-4"
   const tools = said && (
     <div
       data-msg-actions=""
@@ -157,39 +191,31 @@ export function Row(props: {
       <Tool
         part="reply"
         label={t("bots.reply")}
-        icon={<IconArrowBackUp className={icon} />}
+        icon={<IconArrowBackUp className={GLYPH} />}
         onClick={() => act.reply(m)}
       />
-      {act.thread && (
-        <Tool
-          part="thread"
-          label={t("bots.openThread")}
-          icon={<IconMessages className={icon} />}
-          onClick={() => act.thread?.(m)}
-        />
-      )}
-      <Tool part="board" label={t("bots.toBoard")} icon={<IconPin className={icon} />} onClick={() => act.board(m)} />
-      {act.hand && (
-        <Tool
-          part="hand"
-          label={t("bots.hand")}
-          icon={<IconArrowForwardUp className={icon} />}
-          onClick={() => act.hand?.(m)}
-        />
-      )}
-      <Tool
-        part="copy"
+      <CopyButton
+        variant="row"
+        data-msg-action="copy"
+        className={TOOL}
+        icon={GLYPH}
         label={t("bots.copy")}
-        icon={<IconCopy className={icon} />}
-        onClick={() =>
-          void navigator.clipboard.writeText(m.text).then(
-            () => toast(t("bots.copied")),
-            () => {},
-          )
-        }
+        text={m.text}
+      />
+      <Tool
+        part="more"
+        menu
+        label={t("menu.more")}
+        icon={<IconDots className={GLYPH} />}
+        onClick={(e) => openMenu(e, msgItems(m, act, false), "below")}
       />
     </div>
   )
+  const onMenu = (e: MouseEvent<HTMLDivElement>) => {
+    if (!said || window.getSelection()?.toString()) return
+    if (e.target instanceof Element && e.target.closest(OWN_PRESS)) return
+    openMenu(e, msgItems(m, act, true), "pointer")
+  }
   const who = m.who
   const stop = m.live && who && act.stop && (
     <div data-msg-stop="" className="absolute right-1 bottom-0.5 z-1 flex h-(--act) motion-safe:animate-fade-in">
@@ -205,6 +231,7 @@ export function Row(props: {
     <div
       data-msg={m.ref}
       tabIndex={-1}
+      onContextMenu={onMenu}
       className={`group/msg relative flex gap-2.5 rounded-md px-2 [--act:1.25rem] touch:[--act:2.25rem] ${head ? "mt-2.5 pt-1" : ""} pb-0.5 outline-none focus-visible:bg-accent/50 transition-colors duration-120 motion-safe:animate-fade-in data-flash:bg-primary-soft`}
     >
       <div className="w-8 flex-none">{head && <Face m={m} task={props.task} me={act.me} />}</div>

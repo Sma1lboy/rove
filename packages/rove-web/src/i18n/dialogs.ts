@@ -9,7 +9,6 @@ export const en = {
   crash: {
     title: "This page hit an error. Copy the report below before reloading.",
     copy: "Copy report",
-    copied: "Copied",
     reload: "Reload",
   },
   updatePrompt: {
@@ -73,6 +72,7 @@ export const en = {
     viewSessions: "View all sessions",
     more: "More",
     copied: "Copied {text}",
+    copyDone: "Copied",
     copyFailed: "The browser refused the clipboard",
     nothingToCopy: "This session has no {what} yet",
     what: {
@@ -255,7 +255,6 @@ export const zh: typeof en = {
   crash: {
     title: "页面出错了。刷新前先把下面的报告复制下来。",
     copy: "复制报告",
-    copied: "已复制",
     reload: "刷新",
   },
   updatePrompt: {
@@ -319,6 +318,7 @@ export const zh: typeof en = {
     viewSessions: "查看全部会话",
     more: "更多",
     copied: "已复制 {text}",
+    copyDone: "已复制",
     copyFailed: "浏览器拒绝了剪贴板访问",
     nothingToCopy: "这个会话还没有{what}",
     what: {

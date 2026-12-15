@@ -10,6 +10,7 @@ import { BotSection } from "../ui/bot-section.tsx"
 import { BrowserLogo } from "../ui/browser-logo.tsx"
 import { BrowserPickerRow } from "../ui/browser-picker-row.tsx"
 import { Button } from "../ui/button.tsx"
+import { CopyButton } from "../ui/copy-button.tsx"
 import { Arrive } from "../ui/motion.tsx"
 import { RoveMark, RoveWordmark } from "../ui/rove-mark.tsx"
 import { Segmented } from "../ui/segmented.tsx"
@@ -206,6 +207,17 @@ function More() {
             </div>
           ))}
         </div>
+      </Tile>
+      <Tile name="CopyButton, useCopied" from="ui/copy-button.tsx">
+        <span className="flex items-center gap-3">
+          <CopyButton label="Copy" text="A reply worth keeping." />
+          <CopyButton label="Copy link" text="https://example.com/share">
+            Copy link
+          </CopyButton>
+          <CopyButton tone="primary" label="Copy report" text="Error: example">
+            Copy report
+          </CopyButton>
+        </span>
       </Tile>
       <Tile name="Arrive" from="ui/motion.tsx">
         <div className="flex w-full flex-col gap-1">

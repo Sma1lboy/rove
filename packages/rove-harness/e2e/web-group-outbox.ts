@@ -38,7 +38,9 @@ export async function groupOutbox(browser: Browser, origin: string, shots?: stri
       await shot("main")
 
       await (phone ? last.tap() : last.hover())
-      const open = last.locator('[data-msg-action="thread"]')
+      const more = last.locator('[data-msg-action="more"]')
+      await (phone ? more.tap() : more.click())
+      const open = page.getByRole("menuitem", { name: "Thread" })
       await (phone ? open.tap() : open.click())
       await page.locator(`${THREAD} textarea`).waitFor()
       const waits = page.locator(`${THREAD} ${ROWS}`)

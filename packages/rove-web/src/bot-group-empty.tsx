@@ -2,8 +2,8 @@ import type { GroupThread } from "@sma1lboy/rove-core/bots/group.ts"
 import type { TaskRow } from "rove-bridge/protocol"
 import { BotAvatar } from "./bot-avatar.tsx"
 import { t } from "./i18n/index.ts"
-import { toast } from "./ui.ts"
 import { Button } from "./ui/button.tsx"
+import { CopyButton } from "./ui/copy-button.tsx"
 import { CHIPS_ROW, chipClass } from "./ui/form.ts"
 
 export function EmptyGroup(props: {
@@ -60,18 +60,15 @@ export function EmptyGroup(props: {
 
 export function GoneDraft({ text }: { text: string }) {
   if (!text.trim()) return null
-  const copy = () =>
-    void navigator.clipboard.writeText(text).then(
-      () => toast(t("bots.copied")),
-      () => {},
-    )
   return (
     <div className="flex w-full flex-col items-center gap-2" data-gone-draft="">
       <p className="m-0 text-meta text-subtle-foreground">{t("bots.goneDraft")}</p>
       <p className="m-0 w-full select-text whitespace-pre-wrap break-words rounded-md bg-secondary px-3 py-2 text-left text-body text-foreground">
         {text}
       </p>
-      <Button onClick={copy}>{t("bots.copy")}</Button>
+      <CopyButton label={t("bots.copy")} text={text}>
+        {t("bots.copy")}
+      </CopyButton>
     </div>
   )
 }
