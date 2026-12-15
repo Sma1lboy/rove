@@ -2,6 +2,7 @@
 
 import { TextAttributes } from "@opentui/core"
 import { useRenderer } from "@opentui/react"
+import { openExternally } from "@sma1lboy/rove-core/lib/open-path-external.ts"
 import { preferredReleaseChannel } from "@sma1lboy/rove-core/state/update-channel.ts"
 import {
   CURRENT_VERSION,
@@ -13,7 +14,6 @@ import {
   updateCommandFor,
 } from "@sma1lboy/rove-core/version.ts"
 import { useEffect, useState } from "react"
-import { openWithSystemViewer } from "../../lib/open-external.ts"
 import { useTheme } from "../context/theme"
 import { currentLang, useT } from "../i18n"
 import { pageCloseBindings, useBindings } from "../lib/keymap"
@@ -83,7 +83,8 @@ export function UpdatePage(props: { onClose: () => void }) {
     }
     if (id === "update" && !hasUpdate) return
     if (id === "release") {
-      setStatus(openWithSystemViewer(releaseUrl) ? t("update.statusReleaseOpened") : t("update.statusReleaseError"))
+      setStatus(t("update.statusReleaseOpened"))
+      openExternally(releaseUrl, () => setStatus(t("update.statusReleaseError")))
       return
     }
     void runUpdater()

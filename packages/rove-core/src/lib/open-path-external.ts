@@ -12,44 +12,50 @@ type EventedChild = {
   unref(): void
 }
 
-export function openExternally(absPath: string): void {
+export function openExternally(absPath: string, onFail?: () => void): void {
   if (!absPath) return
   const plat = platform()
-  if (plat === "linux") {
-    if (existsSync("/proc/sys/fs/binfmt_misc/WSLInterop") || process.env.WSL_DISTRO_NAME) {
-      spawnDetachedWithFallback("wslview", [absPath], () => {
-        const child = spawn("wslpath", ["-w", absPath], {
-          stdio: ["ignore", "pipe", "ignore"],
-        }) as unknown as EventedChild
-        let out = ""
-        child.stdout?.on("data", (b: Buffer) => {
-          out += b.toString()
-        })
-        child.on("close", (code: number | null) => {
-          if (code === 0) spawnDetachedWithFallback("explorer.exe", [out.trim()])
-        })
-      })
-      return
-    }
-    spawnDetachedWithFallback("xdg-open", [absPath])
-    return
-  }
   if (plat === "darwin") {
-    spawnDetachedWithFallback("open", [absPath])
+    spawnDetached("open", [absPath], { onError: onFail })
     return
   }
   if (plat === "win32") {
-    spawnDetachedWithFallback("cmd.exe", ["/c", "start", "", absPath])
+    spawnDetached("cmd.exe", ["/c", "start", "", absPath], { onError: onFail })
     return
   }
+  if (existsSync("/proc/sys/fs/binfmt_misc/WSLInterop") || process.env.WSL_DISTRO_NAME) {
+    spawnDetached("wslview", [absPath], { onError: () => openViaExplorer(absPath, onFail) })
+    return
+  }
+  spawnDetached("xdg-open", [absPath], { onError: onFail })
+}
+
+function openViaExplorer(absPath: string, onFail?: () => void): void {
+  let child: EventedChild
+  try {
+    child = spawn("wslpath", ["-w", absPath], { stdio: ["ignore", "pipe", "ignore"] }) as unknown as EventedChild
+  } catch {
+    onFail?.()
+    return
+  }
+  let out = ""
+  let failed = false
+  child.stdout?.on("data", (b: Buffer) => {
+    out += b.toString()
+  })
+  child.on("error", () => {
+    failed = true
+    onFail?.()
+  })
+  child.on("close", (code: number | null) => {
+    if (failed) return
+    if (code === 0 && out.trim()) spawnDetached("explorer.exe", [out.trim()], { onError: onFail })
+    else onFail?.()
+  })
 }
 
 export function revealInFileManager(absPath: string): void {
   if (!absPath) return
-  if (platform() === "darwin") spawnDetachedWithFallback("open", ["-R", absPath])
+  if (platform() === "darwin") spawnDetached("open", ["-R", absPath])
   else openExternally(dirname(absPath))
-}
-
-function spawnDetachedWithFallback(cmd: string, args: readonly string[], onError?: () => void): void {
-  spawnDetached(cmd, args, { onError: onError ? () => onError() : undefined })
 }

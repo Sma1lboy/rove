@@ -6,6 +6,7 @@ import { bindByIds } from "@sma1lboy/rove-client/keys/keybindings.ts"
 import { execHostForWorktreePath } from "@sma1lboy/rove-core/exec/resolve.ts"
 import { errorMessage } from "@sma1lboy/rove-core/lib/error-message.ts"
 import { formatBytes } from "@sma1lboy/rove-core/lib/format-bytes.ts"
+import { openExternally } from "@sma1lboy/rove-core/lib/open-path-external.ts"
 import { worktreeFilePath } from "@sma1lboy/rove-core/worktree/content.ts"
 import type { DiffReviewApi } from "@sma1lboy/rove-core/worktree/diff-comments.ts"
 import {
@@ -20,7 +21,6 @@ import {
   unifiedDiffFiles,
 } from "@sma1lboy/rove-core/worktree/preview-core.ts"
 import { useEffect, useMemo, useRef, useState } from "react"
-import { openWithSystemViewer } from "../../lib/open-external"
 import { remotePreview } from "../../machines/remote-worktree.ts"
 import { buildSyntaxStyle } from "../../tui/ops/preview-syntax"
 import { useDiffInks } from "../context/diff-inks"
@@ -122,7 +122,7 @@ export function PreviewScreen(props: OpsPreviewArgs) {
               key: "o",
               cmd: () => {
                 const abs = worktreeFilePath(props.worktree, props.relPath)
-                if (abs) openWithSystemViewer(abs)
+                if (abs) openExternally(abs)
               },
             },
           ]
