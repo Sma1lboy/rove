@@ -185,6 +185,7 @@ export const MANIFEST: readonly Entry[] = [
   { id: "new-task", caption: "New session", on: ["desktop", "phone"], variants: true, steps: composer, phoneSteps: phoneComposer },
   { id: "new-task-project-menu", caption: "New session: project menu", on: ["desktop", "phone"], steps: [...composer, chip("repo")], phoneSteps: [...phoneComposer, chip("repo")] },
   { id: "new-task-engine-menu", caption: "New session: engine menu", on: ["desktop", "phone"], steps: [...composer, chip("engine")], phoneSteps: [...phoneComposer, chip("engine")] },
+  { id: "new-task-model-menu", caption: "New session: model menu", steps: [...composer, chip("model")] },
   { id: "new-task-in-project", caption: "New session from a project's +", steps: [{ click: { css: 'button[title="New session"]' } }] },
   { id: "new-task-project", caption: "New session with a project picked", on: ["desktop", "phone"], steps: inProject, phoneSteps: [...phoneComposer, ...pickProject] },
   { id: "new-task-more-menu", caption: "New session: more options", steps: [...inProject, chip("more")] },

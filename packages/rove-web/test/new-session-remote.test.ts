@@ -79,7 +79,6 @@ describe("New session composer on another machine", () => {
       prompt: "fix it",
       baseRef: "",
       model: "opus",
-      effort: "high",
     }
     expect(remoteSpawnArgs({ ...input, engineThere: false })).toEqual({
       repo: "github.com/me/dotfiles",
@@ -87,7 +86,6 @@ describe("New session composer on another machine", () => {
       prompt: "fix it",
       engine: "claude",
       model: "opus",
-      effort: "high",
     })
     expect(remoteSpawnArgs({ ...input, engineThere: true })).toEqual({
       repo: "github.com/me/dotfiles",

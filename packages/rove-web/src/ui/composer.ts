@@ -40,7 +40,7 @@ export const PROMPT_BOX = "relative flex min-h-0 flex-1 flex-col"
 export const PROMPT = `${GROWS} min-h-[4.5em] keyboard:min-h-[2.5em] keyboard:max-h-full w-full bg-transparent text-foreground [border:0] [outline:0]`
 export const OPTIONS = "flex flex-none items-start gap-1.5 narrow:contents"
 export const OPTION_ITEMS =
-  "flex min-w-0 flex-wrap items-center gap-1.5 narrow:w-full narrow:order-first narrow:gap-2 narrow:[&_button[data-field=more]]:w-11 narrow:[&_button[data-field=more]]:justify-center narrow:[&_button[data-field=more]_svg]:size-5 motion-safe:animate-options-in"
+  "flex min-w-0 flex-wrap items-center gap-1.5 narrow:w-full narrow:order-first narrow:gap-2 narrow:[&_button[data-field=more]]:w-11 narrow:[&_button[data-field=more]]:justify-center motion-safe:animate-options-in"
 export const ADVANCED = "narrow:order-[-1] narrow:size-11 narrow:justify-center narrow:self-end"
 export const BAR =
   "group/bar @container/bar flex items-center gap-1.5 narrow:contents narrow:[&_button[aria-pressed]]:order-[-2] narrow:[&_button]:h-11 narrow:[&_button]:justify-center narrow:[&_button]:px-1.5 narrow:[&_button[aria-pressed]]:w-11 narrow:[&_button[data-field]]:w-full narrow:[&_button_svg]:size-5"

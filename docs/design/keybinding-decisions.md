@@ -8,10 +8,6 @@ reasoning is recorded so the next agent has the context.
 The user-facing vocabulary lives in [`../KEYBINDINGS.md`](../KEYBINDINGS.md).
 `F1` renders the live keymap and is authoritative over both.
 
-## PROPOSED — New session's engine menu: `←`/`→` move between its columns
-
-2026-12-15 · The web New session engine button opens one menu with an engine column, a Model column and an Effort column. New inside that menu only: `←`/`→` (and `h`/`l`) move to the next or previous column and land on its picked row; on a phone, where the engines and efforts lie in rows, `↑`/`↓` move from those rows to Model instead. Everything the old engine and model menus had still works in each column: `↑`/`↓` wrap, `home`/`end`/`pgup`/`pgdn`, typing a letter jumps, `space` and `enter` pick, `esc` closes. `1`-`9` still pick a Model row (the entry below), counted in the new order, where Default is the last row. In the model search field typing stays in the field and `↓` goes to the first row. No global key is added or moved. Awaits owner sign-off.
-
 ## PROPOSED — Web tab lists, pickers and controls follow the WAI-ARIA keys
 
 2026-12-13 · `Tabs`, `OptionList` and `SearchList` in Rove UI now take their keyboard from UI SDK (`@ui-sdk/react`). New in rove-web: `←`/`→`, `home` and `end` move between tabs, which are one `tab` stop. In a picker, typing jumps to a choice, `↑`/`↓` wrap, `home`/`end`/`pgup`/`pgdn` move further, `space` picks, and in a search field the arrows wrap while typing stays in the field. These are the WAI-ARIA tabs, listbox and combobox patterns, so the keys are what a screen reader user and anyone used to native lists expect. Nothing that worked before moved: digits, `enter`, `esc` and `←` to go back, and `shift`/`cmd`/`ctrl`+`enter` to add a row, still do what they did. A list where you can pick several keeps one pick per press: each pick there runs an action (Mods), so `shift`+arrow ranges and `ctrl+a`/`cmd+a` are turned off. `Segmented`, `NumberField` and `ToolbarSearch` moved too: a segmented control is one `tab` stop that the arrows move through (radio group), a number field takes `pgup`/`pgdn` (ten steps), `home`/`end` (its range) and a held step button (spinbutton), and `esc` in a filled toolbar search empties it and keeps focus there, like a native search field. Resize grips on the session list and side panels became a `tab` stop (`separator`): `←`/`→` move 16px, `shift` with them 64px, and `esc` cancels a drag; a grip with no keyboard handler stays out of the tab order. The palette's `↑`/`↓` wrap. Menus fold case and accents when you type to jump, and the layer stack means `esc` closes the topmost menu, popover, dialog or sheet only, with focus going back to its opener. Plain buttons, switches and text fields stay native so `disabled`, outside-controlled events and `esc` in a settings field behave as before. Awaits owner sign-off.
@@ -157,8 +153,6 @@ Open decisions are skipped, as `d` skips them.
 **2026-10-24 — PROPOSED, owner sign-off pending.** In the web New session
 composer, while the model/effort menu is open and focused, `1`-`9` pick that
 row of the model list (the claude.ai/code convention the owner asked to match).
-Since 2026-12-15 the model list sits in the engine menu and Default is its last
-row, so `1` is the first model.
 
 **Scope.** Menu-local only: the keys do nothing anywhere else, no global chord
 is added, and nothing is moved. Arrows move the highlight, Enter picks, Esc

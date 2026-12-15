@@ -285,14 +285,12 @@ export function taskOps(deps: TaskOpsDeps = realDeps): OpTable {
         const home = deps.homeDir()
         const picked = optStr(a, "engine") === undefined ? undefined : await engineId(a, "engine", ctx)
         const mdl = optModel(a)
-        const effort = optStr(a, "effort") ? effortLevel(a, "effort") : undefined
         const title = optStr(a, "title")
         const res = await ctx.api.rpc<{ taskId: string }>("task.openDir", {
           dir: home,
           noProject: true,
           vendor: picked ?? taskOpDeps.preferredEngine(),
           ...(mdl ? { model: mdl } : {}),
-          ...(effort ? { effort } : {}),
           ...(title ? { title } : {}),
         })
         if (picked) taskOpDeps.rememberEngine(picked)
