@@ -120,8 +120,11 @@ function ref(args: Args, key: string): string | undefined {
   return value
 }
 
-const ROLE_HEAD = /what i am for|what i do|my role|role|职责|负责|我做什么|用途/i
+const ROLE_HEAD = /what i am for|what i do|my role|role|职责|负责|干什么|做什么|用途/i
 const SKIP_HEAD = /boundar|how i talk|边界|说话|语气|规则/i
+const SELF_LINE =
+  /^(?:(?:I am|I'm|我是|我叫)\s*\S{1,24}|I work for one person, on their machine|我只为你?一个人工作[^。]*)[.。]$/i
+const sentences = (para: string): string[] => para.split(/(?<=[.。!！?？])\s*/)
 
 export function soulRole(soul: string): string {
   const sections: { head: string; paras: string[] }[] = [{ head: "", paras: [] }]
@@ -139,15 +142,13 @@ export function soulRole(soul: string): string {
     else para.push(line.replace(/^[-*]\s+/, ""))
   }
   flush()
-  const intro = /^I am [^.]+\. I work for one person, on their machine\.$/
-  const pick =
-    sections.find((s) => ROLE_HEAD.test(s.head) && s.paras.length)?.paras[0] ??
+  const first =
+    sentences(sections.find((s) => ROLE_HEAD.test(s.head) && s.paras.length)?.paras[0] ?? "")[0] ||
     sections
       .filter((s) => !SKIP_HEAD.test(s.head))
-      .flatMap((s) => s.paras)
-      .find((p) => !intro.test(p)) ??
+      .flatMap((s) => s.paras.flatMap(sentences))
+      .find((line) => line.trim() && !SELF_LINE.test(line.trim())) ||
     ""
-  const first = pick.split(/(?<=[.。!！?？])\s*/)[0] ?? ""
   const flat = first.replace(/\s+/g, " ").trim()
   return flat.length > 120 ? `${flat.slice(0, 120)}…` : flat
 }

@@ -212,8 +212,12 @@ export function BotsView({ model }: { model: AppModel }) {
             {empty && tab !== "groups" && (
               <div className="mt-16 flex flex-col items-center gap-2 text-center">
                 <BotAvatar task={{ repo: "rove" }} className={BOT_AVATAR_HERO} followEyes />
-                <strong>{t("bots.first")}</strong>
+                <strong>{t("bots.introHead")}</strong>
                 <span className="max-w-72 text-muted-foreground">{t("bots.intro")}</span>
+                <Button tone="primary" className="mt-1 gap-1.5" onClick={() => openNewBot(model)}>
+                  <IconPlus className="size-3.5" aria-hidden="true" />
+                  {t("bots.first")}
+                </Button>
               </div>
             )}
             <div data-align-controls className={PG_TOOLBAR}>
