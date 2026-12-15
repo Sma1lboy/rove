@@ -109,6 +109,7 @@ describe("the store", () => {
     const sinks = new Set<(e: { channel: string; payload: unknown }) => void>()
     const published: { tasks: Record<string, unknown>; rev: number }[] = []
     const reads: string[] = []
+    const drops: string[] = []
     const bus = {
       publish: (channel: string, payload: unknown) => {
         if (channel === "row.status") published.push(payload as never)
@@ -124,6 +125,7 @@ describe("the store", () => {
       bus: bus as never,
       listSessions: async () => sessions,
       readEpisode: async (taskId, tabId) => void reads.push(`${taskId}:${tabId}`),
+      dropEpisode: async (taskId, tabId) => void drops.push(`${taskId}:${tabId}`),
       anyGui: () => true,
       now: () => 1000,
       ...(tabIdsOf ? { tabIdsOf } : {}),
@@ -140,6 +142,7 @@ describe("the store", () => {
       emit,
       latest,
       reads,
+      drops,
       flush: async () => {
         await vi.advanceTimersByTimeAsync(100)
       },
@@ -195,6 +198,38 @@ describe("the store", () => {
     store.dropClient(7)
     await flush()
     expect(latest().tabs["tab-1"]?.kind).toBe("idle")
+    store.close()
+    vi.useRealTimers()
+  })
+
+  it("a bot's finished reply leaves the inbox once its chat is on screen, read or not, while a session's stays for review", async () => {
+    const { store, emit, reads, drops, flush } = harness()
+    const done = (taskId: string, unread: boolean) => ({
+      taskId,
+      tabId: "tab-1",
+      state: "turn_complete",
+      at: 10,
+      unread,
+    })
+    emit("task.snapshot", {
+      tasks: [
+        { id: "t", repo: "/r" },
+        { id: "bot", repo: "/bots/scout", connector: "bot" },
+      ],
+    })
+    emit("attention.inbox", { items: [done("t", false), done("bot", true)] })
+    await flush()
+    expect([reads, drops]).toEqual([[], []])
+    store.setViewing(8, "", "t", "tab-1")
+    store.setViewing(7, "", "bot", "tab-1")
+    await flush()
+    expect([reads, drops]).toEqual([[], ["bot:tab-1"]])
+    emit("attention.inbox", { items: [done("bot", false)] })
+    await flush()
+    expect(drops).toEqual(["bot:tab-1", "bot:tab-1"])
+    emit("attention.inbox", { items: [{ ...done("bot", true), state: "error" }] })
+    await flush()
+    expect([reads, drops]).toEqual([["bot:tab-1"], ["bot:tab-1", "bot:tab-1"]])
     store.close()
     vi.useRealTimers()
   })

@@ -14,6 +14,7 @@ export interface HeadlessAsk {
   readonly body: readonly string[]
   readonly options: readonly { readonly key: string; readonly label: string; readonly detail?: string }[]
   readonly steps?: readonly { readonly label: string; readonly current?: true; readonly done?: true }[]
+  readonly question?: true
 }
 
 export interface HeadlessModel {
@@ -54,8 +55,8 @@ export interface HeadlessLive {
 export type HeadlessControl =
   | { readonly op: "follow-up"; readonly id: string; readonly text: string }
   | { readonly op: "send-now"; readonly id: string }
-  | { readonly op: "answer"; readonly id: string; readonly key: string }
-  | { readonly op: "reply"; readonly text: string }
+  | { readonly op: "answer"; readonly id: string; readonly key: string; readonly own?: true }
+  | { readonly op: "reply"; readonly text: string; readonly own?: true }
   | { readonly op: "mode"; readonly mode: HeadlessMode }
   | { readonly op: "model"; readonly model: string }
   | { readonly op: "compactWindow"; readonly window: number | null }
@@ -137,7 +138,11 @@ export interface HeadlessSession {
 }
 
 export const ASK_REPLIED = "replied"
+export const ASK_SAID = "said"
 export const ASK_STEP = "step:"
+
+export const replyKey = (card: Pick<HeadlessAsk, "question">, own: boolean): string =>
+  own && card.question ? ASK_SAID : ASK_REPLIED
 
 export async function askSteps(
   host: Pick<HeadlessHost, "ask" | "keep">,
@@ -153,6 +158,7 @@ export async function askSteps(
       title: card.title,
       body: [],
       options: card.options,
+      question: true,
       ...(cards.length > 1 && {
         steps: cards.map((step, i) => ({
           label: step.label?.trim() || String(i + 1),
@@ -179,6 +185,9 @@ export async function askSteps(
 
 export const ASK_DEFERRED =
   "The user has not answered yet and sent a message instead; it follows, handle it first. Rove keeps this question open for them, and their answer reaches you later as a message that starts with [ROVE GATE … answered]. Do not ask it again."
+
+export const ASK_IN_WORDS =
+  "The user replied in their own words instead of picking an option; their message follows. If it answers this question, take it as the answer and carry on. If it does not, handle it first, then ask again only what you still need to know. Rove has closed this question card."
 
 export const APPROVAL_DEFERRED =
   "This did not run: the user has not decided yet and sent a message instead; it follows, handle it first. Rove keeps the request open for them. If they allow it later, a message that starts with [ROVE GATE … answered] says so; run it again then, not before."
