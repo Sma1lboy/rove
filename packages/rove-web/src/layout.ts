@@ -1,8 +1,10 @@
 import { NARROW_BREAKPOINT, narrowSurface } from "@sma1lboy/rove-core/lib/narrow-mode.ts"
 import { useSyncExternalStore } from "react"
+import { chatLeftOpen, resumesChat } from "./phone-return.ts"
 import { createStore } from "./store.ts"
 import {
   type PageId,
+  SELECTION_KEY,
   botGroupFocus,
   closeDialog,
   compareGroup,
@@ -17,7 +19,23 @@ export const CELL_PX = 8
 export const MIN_WORKSPACE_WIDTH = 40
 const NARROW_QUERY = `(max-width: ${NARROW_BREAKPOINT * CELL_PX - 1}px)`
 
-export const narrowPane = createStore<"sidebar" | "workspace">("sidebar")
+function selectedTaskId(): string | null {
+  try {
+    const raw: unknown = JSON.parse(localStorage.getItem(SELECTION_KEY) ?? "null")
+    const id = raw && typeof raw === "object" ? (raw as { taskId?: unknown }).taskId : null
+    return typeof id === "string" ? id : null
+  } catch {
+    return null
+  }
+}
+
+const reopensChat =
+  typeof window !== "undefined" &&
+  typeof window.matchMedia === "function" &&
+  window.matchMedia(NARROW_QUERY).matches &&
+  resumesChat(chatLeftOpen(), { page: page.get(), group: botGroupFocus.get(), taskId: selectedTaskId() })
+
+export const narrowPane = createStore<"sidebar" | "workspace">(reopensChat ? "workspace" : "sidebar")
 
 export const listReturns = createStore(0)
 let lastPane = narrowPane.get()

@@ -1,0 +1,250 @@
+import { resolve } from "node:path"
+import { type Page, chromium } from "@playwright/test"
+
+const WEB = resolve(import.meta.dirname, "../../rove-web")
+const STEP_MS = 10_000
+const GROUP = "Release planning"
+const GROUP_DRAFT = "half-written to the group"
+const BOT_DRAFT = "half-written to Yuzu"
+
+const server = process.env.ROVE_BOT_RETURN_URL
+  ? null
+  : Bun.spawn(["bunx", "vite", "dev"], { cwd: WEB, stdout: "pipe", stderr: "ignore" })
+let origin = process.env.ROVE_BOT_RETURN_URL ?? ""
+if (server) {
+  const decoder = new TextDecoder()
+  let seen = ""
+  for await (const chunk of server.stdout) {
+    seen += decoder.decode(chunk).replace(/\x1b\[[0-9;]*m/g, "")
+    origin = /Local:\s+(http:\/\/\S+?)\/?\s/.exec(seen)?.[1] ?? ""
+    if (origin) break
+  }
+  if (!origin) throw new Error(`vite did not start:\n${seen}`)
+}
+
+const failures: string[] = []
+const shots = process.env.ROVE_BOT_RETURN_SHOTS
+
+async function phone(run: (page: Page, check: (ok: boolean, what: string) => void) => Promise<void>, name: string) {
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true })
+  const page = await context.newPage()
+  page.setDefaultTimeout(STEP_MS)
+  await page.goto(`${origin}/demo.html?bots`)
+  await page.getByText("payments-api").first().waitFor()
+  try {
+    await run(page, (ok, what) => {
+      if (!ok) failures.push(`${name}: ${what}`)
+    })
+  } catch (err) {
+    failures.push(`${name}: ${err instanceof Error ? err.message.split("\n")[0] : String(err)}`)
+  }
+  await context.close()
+}
+
+const list = (page: Page) => page.locator("[data-rail-body]")
+const groupChat = (page: Page) => page.locator("[data-group-chat]")
+const groupField = (page: Page) => page.locator("[data-group-chat] [data-bot] textarea")
+const botField = (page: Page) => page.locator('[data-tp-part="transcript"] textarea')
+const recent = (page: Page) => page.locator("[data-recent]")
+const row = (page: Page, name: string) => page.getByRole("button", { name }).filter({ visible: true }).first()
+const back = (page: Page, name: string) =>
+  page.getByRole("button", { name, exact: true }).filter({ visible: true }).first()
+const title = (page: Page, name: string) => page.getByText(name, { exact: true }).filter({ visible: true }).first()
+const shown = (target: ReturnType<typeof list>) =>
+  target
+    .first()
+    .waitFor({ state: "visible" })
+    .then(
+      () => true,
+      () => false,
+    )
+const hidden = (target: ReturnType<typeof list>) =>
+  target
+    .first()
+    .waitFor({ state: "hidden" })
+    .then(
+      () => true,
+      () => false,
+    )
+async function reload(page: Page, shot?: string) {
+  await page.reload()
+  await page.locator("[data-rail-body], [data-group-chat]").first().waitFor({ state: "attached" })
+  if (shots && shot) {
+    await page.waitForTimeout(400)
+    await page.screenshot({ path: `${shots}/${shot}.png` })
+  }
+}
+
+const browser = await chromium.launch()
+try {
+  await phone(async (page, check) => {
+    await row(page, GROUP).click()
+    await groupField(page).fill(GROUP_DRAFT)
+    await reload(page, "group-reloaded")
+    check(await shown(groupChat(page)), "reloading while in the group left the group")
+    check(
+      (await groupField(page)
+        .inputValue()
+        .catch(() => "")) === GROUP_DRAFT,
+      "reloading while in the group lost the draft",
+    )
+
+    await back(page, "Back to the list").click()
+    check(await shown(list(page)), "Back did not return to the list")
+    check(
+      ((await recent(page).textContent()) ?? "").includes(GROUP),
+      "after leaving the group, Recent names something else",
+    )
+    await reload(page, "list-reloaded")
+    check(await shown(list(page)), "reloading on the list opened a chat nobody asked for")
+    check(
+      ((await recent(page).textContent()) ?? "").includes(GROUP),
+      "after a reload on the list, Recent names something else",
+    )
+    await recent(page).click()
+    check(await shown(groupChat(page)), "Recent did not open the group it names")
+    check(
+      (await groupField(page)
+        .inputValue()
+        .catch(() => "")) === GROUP_DRAFT,
+      "Recent opened the group without its draft",
+    )
+  }, "group")
+
+  await phone(async (page, check) => {
+    await row(page, "Yuzu").click()
+    await botField(page).fill(BOT_DRAFT)
+    await reload(page, "bot-reloaded")
+    check(await hidden(list(page)), "reloading while in a bot's chat went back to the list")
+    check(await shown(title(page, "Yuzu")), "reloading while in a bot's chat opened another chat")
+    check(
+      (await botField(page)
+        .inputValue()
+        .catch(() => "")) === BOT_DRAFT,
+      "reloading while in a bot's chat lost the draft",
+    )
+
+    await back(page, "Sessions").click()
+    await row(page, GROUP).click()
+    await shown(groupChat(page))
+    await back(page, "Back to the list").click()
+    check(
+      ((await recent(page).textContent()) ?? "").includes(GROUP),
+      "after a bot then a group, Recent still names the bot",
+    )
+    await row(page, "Yuzu").click()
+    await back(page, "Sessions").click()
+    check(
+      ((await recent(page).textContent()) ?? "").includes("Yuzu"),
+      "after a group then a bot, Recent still names the group",
+    )
+    await recent(page).click()
+    check(await shown(title(page, "Yuzu")), "Recent did not open the bot it names")
+    check(
+      (await botField(page)
+        .inputValue()
+        .catch(() => "")) === BOT_DRAFT,
+      "Recent opened the bot without its draft",
+    )
+  }, "single bot")
+
+  await phone(async (page, check) => {
+    await row(page, GROUP).click()
+    await groupField(page).fill(GROUP_DRAFT)
+    await page.evaluate(() => {
+      Reflect.get(window, "__roveDemo").answer("bots.groupDelete", { id: "brief" })
+      window.dispatchEvent(new Event("focus"))
+    })
+    const kept = page.locator("[data-gone-draft]")
+    check(await shown(kept), "a group dissolved elsewhere hid the unsent draft with no way to copy it")
+    check(((await kept.textContent()) ?? "").includes(GROUP_DRAFT), "the unsent draft shown is not what was typed")
+    check(
+      !(await page.locator("[data-group-chat] [data-msg]").count()),
+      "a dissolved group still shows its old messages",
+    )
+    await back(page, "Back to the list").click()
+    check(await shown(list(page)), "Back from a dissolved group did not return to the list")
+    check(
+      !(
+        (await recent(page)
+          .textContent()
+          .catch(() => "")) ?? ""
+      ).includes(GROUP),
+      "Recent still names a dissolved group",
+    )
+  }, "dissolved group")
+
+  await phone(async (page, check) => {
+    await row(page, GROUP).click()
+    await groupField(page).fill(GROUP_DRAFT)
+    const messages = page.locator("[data-group-chat] [data-msg]")
+    const had = await messages.count()
+    await page.evaluate(() => {
+      Reflect.get(window, "__roveDemo").load.set("fail")
+      window.dispatchEvent(new Event("focus"))
+    })
+    check(
+      await shown(page.locator("[data-group-chat]").getByRole("button", { name: "Retry" })),
+      "a read that failed offered no retry",
+    )
+    check(
+      (await messages.count()) === had && had > 0,
+      "a read that failed took the messages away as if the group were dissolved",
+    )
+    check(!(await page.locator("[data-gone-draft]").count()), "a read that failed was treated as a dissolved group")
+    await page.evaluate(() => Reflect.get(window, "__roveDemo").load.set("live"))
+    await page.locator("[data-group-chat]").getByRole("button", { name: "Retry" }).click()
+    check(
+      (await groupField(page)
+        .inputValue()
+        .catch(() => "")) === GROUP_DRAFT,
+      "the draft was lost after a failed read recovered",
+    )
+  }, "failed read")
+
+  await phone(async (page, check) => {
+    await page.evaluate(() => {
+      localStorage.setItem("rove.web.selection", JSON.stringify({ taskId: "B-GONE", tabId: "tab-1" }))
+      sessionStorage.setItem("rove.web.phoneChat", "bot:B-GONE")
+    })
+    await reload(page)
+    check(await shown(list(page)), "a bot that is gone did not fall back to the list")
+    check(!(await recent(page).count()), "Recent names a bot that is gone")
+  }, "bot gone")
+
+  await phone(async (page, check) => {
+    await row(page, "Add retry backoff").click()
+    await hidden(list(page))
+    await reload(page)
+    check(await shown(list(page)), "reloading in an ordinary session no longer returns to the list")
+    check(((await recent(page).textContent()) ?? "").includes("Add retry backoff"), "Recent lost the ordinary session")
+  }, "ordinary session")
+
+  const wide = await browser.newPage({ viewport: { width: 1440, height: 900 } })
+  wide.setDefaultTimeout(STEP_MS)
+  await wide.goto(`${origin}/demo.html?bots`)
+  await wide.getByText("payments-api").first().waitFor()
+  await row(wide, GROUP).click()
+  await groupField(wide).fill(GROUP_DRAFT)
+  await wide.reload()
+  if (
+    !(await shown(groupChat(wide))) ||
+    (await groupField(wide)
+      .inputValue()
+      .catch(() => "")) !== GROUP_DRAFT
+  )
+    failures.push("desktop: reloading in a group lost the group or its draft")
+  if (await recent(wide).count()) failures.push("desktop: a Recent row showed up in the sidebar")
+  if (shots) await wide.screenshot({ path: `${shots}/desktop-group-reloaded.png` })
+  await wide.close()
+} finally {
+  await browser.close()
+  server?.kill()
+}
+if (failures.length) {
+  console.error(failures.join("\n"))
+  process.exit(1)
+}
+console.log(
+  "bot return on a phone: a reload inside a group or a bot's chat stays there with the draft; after leaving by hand a reload stays on the list and Recent names and opens the last chat, group or bot; a dissolved group shows the unsent draft, none of its old messages, and leaves Recent; a read that fails keeps the messages and offers a retry; a bot that is gone falls back to the list; an ordinary session still reloads to the list; the desktop keeps the group and has no Recent row",
+)

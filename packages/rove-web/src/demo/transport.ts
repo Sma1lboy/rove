@@ -300,7 +300,15 @@ class DemoSocket {
     paced(
       op,
       () => {
-        this.onmessage?.({ data: JSON.stringify({ id, ok: true, result: answer(op, args) }) })
+        let result: Json
+        try {
+          result = answer(op, args)
+        } catch (err) {
+          const refused = { code: "DEMO_FAILED", message: err instanceof Error ? err.message : String(err) }
+          this.onmessage?.({ data: JSON.stringify({ id, ok: false, error: refused }) })
+          return
+        }
+        this.onmessage?.({ data: JSON.stringify({ id, ok: true, result }) })
         if (op === "gate.answer")
           this.onmessage?.({ data: JSON.stringify({ event: "tasks", data: answer("tasks.subscribe") }) })
       },

@@ -20,7 +20,7 @@ import { PageNav, PhoneBotsLink } from "./pages-host.tsx"
 import { ArchiveButton } from "./rail-archive.tsx"
 import { BotArrival } from "./rail-arrive.tsx"
 import { treeGuides } from "./rail-blocks.ts"
-import { RailGrip, RecentRow } from "./rail-chrome.tsx"
+import { PhoneRecent, RailGrip } from "./rail-chrome.tsx"
 import { useRowDrag } from "./rail-drag.ts"
 import { RailFoot } from "./rail-foot.tsx"
 import { mostUrgentStatus } from "./rail-glyphs.ts"
@@ -46,7 +46,7 @@ import { SettingsRail, blurSettingsField } from "./settings-rail.tsx"
 import { paneEdits, taskSplitItems } from "./split-actions.tsx"
 import { useStatusMarkNotice } from "./status-mark-notice.ts"
 import { useStore } from "./store.ts"
-import { useTermEngineNotice } from "./term-engine-notice.ts"
+import { terminalSessionCount, useTermEngineNotice } from "./term-engine-notice.ts"
 import { ThemeSlot } from "./theme-package/declarative.tsx"
 import { PhoneBarData } from "./theme-package/phone-slots.tsx"
 import { useActiveThemePackage } from "./theme-package/runtime.ts"
@@ -92,7 +92,7 @@ export const RailView = memo(function RailView({ model, narrow }: { model: AppMo
   const tabs = useStore(model.tabs)
   const engineIcons = useEngineIcons(model)
   useStatusMarkNotice(model, payload?.tasks.length)
-  useTermEngineNotice(model, payload?.tasks.length)
+  useTermEngineNotice(model, terminalSessionCount(payload?.tasks))
   const selection = useStore(model.selection)
   const allTasks = payload?.tasks ?? []
   const botIds = allTasks
@@ -406,7 +406,7 @@ export const RailView = memo(function RailView({ model, narrow }: { model: AppMo
             {payload && tasks.length + remoteTasks.length + launches.length === 0 && !narrow && (
               <p className={RAIL_EMPTY}>{t("rail.empty")}</p>
             )}
-            {recent && <RecentRow title={recent.title} />}
+            {narrow && <PhoneRecent model={model} task={recent} open={(id) => openTaskRow(model, id)} />}
             <LaunchRows launches={launches} narrow={narrow} />
             {withGroups(
               rows.map((row, i) =>
