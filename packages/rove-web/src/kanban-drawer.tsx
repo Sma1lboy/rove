@@ -7,7 +7,7 @@ import { MAX_ATTACHMENT_BYTES, putAttachment, withImagePlaceholders } from "./ka
 import { PLACEMENTS, type Placement } from "./kanban-start.ts"
 import { deviceHint, isTouch } from "./key-hints.ts"
 import type { AppModel } from "./model.ts"
-import { fill, useCopy } from "./pages-kit.ts"
+import { capital, fill, useCopy } from "./pages-kit.ts"
 import { SelectorField } from "./selector-field.tsx"
 import { closeDialog, toast } from "./ui.ts"
 import { Button } from "./ui/button.tsx"
@@ -227,27 +227,29 @@ export function IssueDrawer(props: {
         : status === "doing"
           ? "text-primary"
           : "text-muted-foreground"
-  const statusLabel = (value: IssueStatus) => kanban.detail.status[value]
+  const statusLabel = (value: IssueStatus) => capital(kanban.detail.status[value])
 
   return (
     <div className={OVERLAY} onMouseDown={(e) => e.target === e.currentTarget && latest.current.close()}>
       <dialog
         open
         className={`${dialogClass(true)} ${KB_DRAWER}`}
-        aria-label={create ? kanban.detail.newStory : `#${issue.id}`}
+        aria-label={create ? t("pages.newCard") : `#${issue.id}`}
         onPaste={onPaste}
         onDrop={onDrop}
         onDragOver={(e) => e.preventDefault()}
       >
         <div className={DIALOG_HEAD}>
           {create ? (
-            <h1 className={DIALOG_TITLE}>{kanban.detail.newStory}</h1>
+            <h1 className={DIALOG_TITLE}>{t("pages.newCard")}</h1>
           ) : (
-            <h1 className={`${KICKER} text-muted-foreground ${KB_DRAWER_HEAD}`}>
+            <h1 className={`${DIALOG_TITLE} ${KB_DRAWER_HEAD}`}>
               <span>#{issue.id}</span>
-              <span className={statusTone}>{statusLabel(status)}</span>
-              <span className="text-muted-foreground">{fill(kanban.detail.created, { date: issue.created })}</span>
-              {linkedTaskId && <span className="text-primary">{kanban.detail.linked}</span>}
+              <span className={`${KICKER} ${statusTone}`}>{statusLabel(status)}</span>
+              <span className={`${KICKER} text-muted-foreground`}>
+                {fill(kanban.detail.created, { date: issue.created })}
+              </span>
+              {linkedTaskId && <span className={`${KICKER} text-primary`}>{kanban.detail.linked}</span>}
             </h1>
           )}
           <DialogClose onClick={() => latest.current.close()} />
