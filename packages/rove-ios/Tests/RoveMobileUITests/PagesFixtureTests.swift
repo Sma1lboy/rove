@@ -57,8 +57,19 @@ final class PagesFixtureTests: XCTestCase {
     }
 
     private func openPage(_ name: String) {
-        waitFor(element("pagesMenu"), "pages menu").tap()
-        waitFor(button(name), "\(name) in pages menu").tap()
+        openMenu(element("pagesMenu"), button(name), "\(name) in pages menu").tap()
+    }
+
+    /// A tap or long press that lands while the screen is still settling opens nothing, so it is made again.
+    @discardableResult
+    private func openMenu(_ opener: XCUIElement, _ item: XCUIElement, _ what: String, press: Bool = false) -> XCUIElement {
+        waitFor(opener, "opener of \(what)")
+        for _ in 0..<3 where !item.exists {
+            _ = XCTWaiter.wait(for: [expectation(for: NSPredicate(format: "hittable == true"), evaluatedWith: opener)], timeout: 5)
+            if press { opener.press(forDuration: 1.2) } else { opener.tap() }
+            if item.waitForExistence(timeout: 5) { break }
+        }
+        return waitFor(item, what, timeout: 1)
     }
 
     private func fixture() throws -> String {
@@ -100,8 +111,7 @@ final class PagesFixtureTests: XCTestCase {
         log.clear()
         let fold = waitFor(element("archivedFold"), "archived fold")
         XCTAssertFalse(text("Spike a ledger rewrite").exists)
-        element("task-T-IDLE").press(forDuration: 1.2)
-        waitFor(element("actionArchive"), "archive item").tap()
+        openMenu(element("task-T-IDLE"), element("actionArchive"), "archive item", press: true).tap()
         let sent = NSPredicate { _, _ in
             log.entries().contains { $0.op == "task.archive" && $0.args["taskId"] as? String == "T-IDLE" && $0.args["archived"] as? Bool == true }
         }
@@ -111,8 +121,7 @@ final class PagesFixtureTests: XCTestCase {
         checkpoint("fx-archived-fold")
         // The fold exposes accessibility elements before its context-menu interaction has settled.
         Thread.sleep(forTimeInterval: 1)
-        element("task-T-OLD").press(forDuration: 1.2)
-        waitFor(button("Unarchive"), "unarchive item").tap()
+        openMenu(element("task-T-OLD"), button("Unarchive"), "unarchive item", press: true).tap()
         let back = NSPredicate { _, _ in
             log.entries().contains { $0.op == "task.archive" && $0.args["taskId"] as? String == "T-OLD" && $0.args["archived"] as? Bool == false }
         }
@@ -148,8 +157,7 @@ final class PagesFixtureTests: XCTestCase {
         let url = try fixture()
         let log = try XCTUnwrap(FixtureLog(socketURL: url))
         pair(url)
-        waitFor(element("task-T-FAIL"), "failing row").press(forDuration: 1.2)
-        let item = waitFor(element("actionFixChecks"), "fix item")
+        let item = openMenu(element("task-T-FAIL"), element("actionFixChecks"), "fix item", press: true)
         checkpoint("fx-fix-checks")
         item.tap()
         waitFor(element("actionBanner"), "fix result", timeout: 5)
@@ -162,8 +170,7 @@ final class PagesFixtureTests: XCTestCase {
         pair(url)
         let row = waitFor(element("task-T-LATER"), "later row")
         checkpoint("fx-later-row")
-        row.press(forDuration: 1.2)
-        let item = waitFor(element("actionStartNow"), "start now item")
+        let item = openMenu(row, element("actionStartNow"), "start now item", press: true)
         XCTAssertTrue(element("actionCancelStart").exists)
         XCTAssertTrue(button(startingWith: "Open PR #32").exists)
         checkpoint("fx-later-menu")
@@ -188,8 +195,7 @@ final class PagesFixtureTests: XCTestCase {
         let url = try fixture()
         let log = try XCTUnwrap(FixtureLog(socketURL: url))
         pair(url)
-        waitFor(element("task-T-IDLE"), "task row").press(forDuration: 1.2)
-        let item = waitFor(element("actionSyncBase"), "sync item")
+        let item = openMenu(element("task-T-IDLE"), element("actionSyncBase"), "sync item", press: true)
         checkpoint("fx-sync-base")
         item.tap()
         waitFor(element("actionBanner"), "sync result", timeout: 5)
