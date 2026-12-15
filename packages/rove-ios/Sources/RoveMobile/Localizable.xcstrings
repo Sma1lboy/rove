@@ -2038,12 +2038,12 @@
         }
       }
     },
-    "Run `rove --web` on your computer, then scan the QR code it shows or paste the link it prints." : {
+    "Run `rove --web` on your computer, then scan the QR code it shows, type its pairing code, or paste the link it prints." : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "在电脑上运行 `rove --web`，然后扫描它显示的二维码，或粘贴它打印的链接。"
+            "value" : "在电脑上运行 `rove --web`，然后扫描它显示的二维码、输入它的配对码，或粘贴它打印的链接。"
           }
         }
       }
@@ -4196,6 +4196,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "请输入 git 地址"
+          }
+        }
+      }
+    },
+    "enter a pairing code" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "输入配对码"
           }
         }
       }

@@ -33,10 +33,8 @@ struct WebShellView: UIViewRepresentable {
         // Pinch and double-tap zoom belong to a browser, not an app; the page fits the screen already.
         // `viewport-fit=cover` because this view runs edge to edge and never insets its scroll view: without it
         // (the relay's loader page had none) WebKit reports every `env(safe-area-inset-*)` as 0.
-        config.userContentController.addUserScript(WKUserScript(source: """
-            const m = document.querySelector('meta[name=viewport]');
-            if (m) m.content += ', viewport-fit=cover, maximum-scale=1, user-scalable=no';
-            """, injectionTime: .atDocumentEnd, forMainFrameOnly: true))
+        config.userContentController.addUserScript(WKUserScript(source: Self.viewportScript,
+                                                                injectionTime: .atDocumentEnd, forMainFrameOnly: true))
         // rove-web keeps `<meta name="theme-color">` on its background (prefs-apply.ts); report it and every change.
         config.userContentController.addUserScript(WKUserScript(source: """
             const post = () => {
@@ -278,7 +276,7 @@ struct WebShellView: UIViewRepresentable {
     }
 }
 
-private extension WKWebView {
+extension WKWebView {
     /// WebKit's ^ ∨ ✓ form bar sits between the page's key row and the keyboard; a content-view subclass returns nil.
     func hideFormAccessoryBar() {
         guard let content = scrollView.subviews.first(where: { "\(type(of: $0))".hasPrefix("WKContent") }),
@@ -297,6 +295,11 @@ private extension WKWebView {
 }
 
 extension WebShellView {
+    static let viewportScript = """
+        const m = document.querySelector('meta[name=viewport]');
+        if (m) m.content += ', viewport-fit=cover, maximum-scale=1, user-scalable=no';
+        """
+
     /// Appended to the page's user agent, so the bridge's paired-phones list can name this phone and know it again
     /// on a re-pair (`roveAppOf` in rove-bridge's protocol.ts): `RoveApp/<build> (<model id>; <device id>; <iOS>)`.
     /// `UIDevice.name` is only "iPhone" without an entitlement, so the model id stands in for it; the iOS version is
