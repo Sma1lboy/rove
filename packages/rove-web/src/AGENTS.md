@@ -85,7 +85,7 @@ A region that shows something read from the bridge has three looks and no others
 | Need | Use | File |
 | --- | --- | --- |
 | Side-panel column title and view body | `PANEL_GUTTER` | `packages/rove-web/src/ui/panel.ts` |
-| Number + title + second line list row (issues, PRs to review) | `pgIssueClass`, `PG_ISSUE_NUM`, `PG_ISSUE_LINE`, `PG_ISSUE_SUB` (one grid; the second line starts under the title) | `packages/rove-web/src/ui/page.ts` |
+| Page list row: title and when on the first line, details on the second (sessions, issues, PRs to review, routines) | `pgRowClass`, `PG_ROW_LINE`, `pgRowNameClass`, `PG_ROW_WHEN`, `PG_ROW_SUB` | `packages/rove-web/src/ui/page.ts` |
 | Indent under a transcript row lead (fold bodies, markdown lists) | `CHAT_FOLD_BODY`, `MD_LIST` (on the `5.5` / 22px rail); reply prose and its actions (`CHAT_SAID`, `CHAT_FOOT`) start on the row lead's edge, so the column is inset the same on both sides | `packages/rove-web/src/ui/transcript.ts` |
 | Composer queue strip and toolbar horizontal inset | `CHAT_BAR`, `QueueRows` (`BAR_INSET`, `px-1`) | `packages/rove-web/src/ui/chat-composer.tsx` |
 

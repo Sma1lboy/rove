@@ -73,7 +73,7 @@ function BotRow({ model, task, asks }: { model: AppModel; task: TaskRow; asks: n
             />
           )}
         </span>
-        <span className="truncate font-mono text-meta text-subtle" title={info}>
+        <span className="truncate text-meta text-muted-foreground" title={info}>
           {info}
         </span>
       </span>
@@ -185,7 +185,7 @@ export function BotsView({ model }: { model: AppModel }) {
   return (
     // biome-ignore lint/a11y/noNoninteractiveTabindex: the page takes focus for page navigation
     <div className={`group/pane ${PAGE_SCROLL}`} tabIndex={0} ref={root}>
-      <div className="mx-auto max-w-3xl">
+      <div>
         <div className={`${PG_TOP} items-center`}>
           <h1 className={PAGE_TITLE}>{t("bots.manager")}</h1>
           <div className={PG_ACTIONS}>

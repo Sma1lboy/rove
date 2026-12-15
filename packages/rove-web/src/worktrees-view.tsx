@@ -9,11 +9,9 @@ import { landFlow } from "./task-flows.tsx"
 import { dialog, page, toast } from "./ui.ts"
 import { Button } from "./ui/button.tsx"
 import { ConfirmDialog, errorText } from "./ui/dialogs.tsx"
-import { Legend } from "./ui/legend.tsx"
 import { PAGE_SCROLL, PAGE_TITLE } from "./ui/page.ts"
 import { Pending, Stale } from "./ui/stale.tsx"
-import { LINK } from "./ui/text.ts"
-import { WT_BRANCH, WT_GROUP, WT_HINTS, WT_LINE, WT_LINE_META, WT_PATH, wtRowClass } from "./ui/update.ts"
+import { WT_BRANCH, WT_GROUP, WT_LINE, WT_LINE_META, WT_PATH, wtRowClass } from "./ui/update.ts"
 
 interface WorktreeRow {
   readonly path: string
@@ -192,7 +190,7 @@ export function WorktreesView({ model }: { model: AppModel }) {
                   return (
                     // biome-ignore lint/a11y/useKeyWithClickEvents: the page's keys (j/k) move the cursor
                     <div key={row.path} data-row={n} className={wtRowClass(n === at)} onClick={() => setCursor(n)}>
-                      <div className={WT_LINE}>
+                      <div className={`${WT_LINE} min-h-6 items-center`}>
                         <span className={WT_BRANCH}>{row.branch || w.row.detached}</span>
                         {row.roveManaged && <span className="chip text-muted-foreground">{w.badge.roveManaged}</span>}
                         {row.dirty === true && <span className="chip text-warning">{w.badge.dirty}</span>}
@@ -215,25 +213,27 @@ export function WorktreesView({ model }: { model: AppModel }) {
                             {(w.verdict as Record<string, string>)[row.verdictReason] ?? row.verdictReason}
                           </span>
                         )}
-                      </div>
-                      <div className={`${WT_LINE_META} mono text-muted-foreground`}>
-                        <span className={WT_PATH}>{row.path}</span>
-                        {row.createdAtMs > 0 && (
-                          <span>{fill(w.row.created, { age: compactAge(Date.now() - row.createdAtMs) })}</span>
+                        {n === at && (
+                          <span className="ml-auto flex flex-none gap-1.5">
+                            {row.taskId && (
+                              <Button size="sm" onClick={() => requestLand(row)}>
+                                {w.land.button}
+                              </Button>
+                            )}
+                            <Button size="sm" tone="dangerQuiet" onClick={() => requestDelete(row)}>
+                              {w.delete.button}
+                            </Button>
+                          </span>
                         )}
                       </div>
-                      {n === at && (
-                        <div className={WT_LINE}>
-                          <button type="button" className={LINK} onClick={() => requestDelete(row)}>
-                            {w.delete.button}
-                          </button>
-                          {row.taskId && (
-                            <button type="button" className={LINK} onClick={() => requestLand(row)}>
-                              {w.land.button}
-                            </button>
-                          )}
-                        </div>
-                      )}
+                      <div className={`${WT_LINE_META} text-meta text-muted-foreground`}>
+                        <span className={`font-mono ${WT_PATH}`}>{row.path}</span>
+                        {row.createdAtMs > 0 && (
+                          <span className="flex-none">
+                            {fill(w.row.created, { age: compactAge(Date.now() - row.createdAtMs) })}
+                          </span>
+                        )}
+                      </div>
                     </div>
                   )
                 })}
@@ -242,9 +242,6 @@ export function WorktreesView({ model }: { model: AppModel }) {
           })}
         </Stale>
       )}
-      <p className={`${WT_HINTS} mono keys-only text-muted-foreground`}>
-        <Legend text={`j/k · d ${w.delete.button} · l ${w.land.button} · q/esc`} />
-      </p>
     </div>
   )
 }

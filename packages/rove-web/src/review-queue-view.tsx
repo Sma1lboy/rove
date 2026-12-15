@@ -11,13 +11,14 @@ import {
   PAGE_SCROLL,
   PAGE_TITLE,
   PG_GROW,
-  PG_ISSUE_LINE,
-  PG_ISSUE_NUM,
-  PG_ISSUE_SUB,
   PG_LIST,
   PG_NOTICE,
+  PG_ROW_LINE,
+  PG_ROW_SUB,
+  PG_ROW_WHEN,
   SOURCE_TOP,
-  pgIssueClass,
+  pgRowClass,
+  pgRowNameClass,
 } from "./ui/page.ts"
 import { Pending, staleClass } from "./ui/stale.tsx"
 
@@ -50,23 +51,22 @@ function Row(props: {
   ]
   return (
     // biome-ignore lint/a11y/useKeyWithClickEvents: the page's keys (j/k) move the cursor
-    <div data-row={props.index} className={pgIssueClass(props.at)} onClick={props.onPick}>
-      <span className={`mono ${PG_ISSUE_NUM}`}>
-        {pr.nameWithOwner.split("/")[1]}#{pr.number}
-      </span>
-      <div className={PG_ISSUE_LINE}>
-        <span className={PG_GROW}>{pr.title}</span>
+    <div data-row={props.index} className={pgRowClass(props.at)} onClick={props.onPick}>
+      <span className={PG_ROW_LINE}>
+        <span className={pgRowNameClass(false)}>{pr.title}</span>
+        <span className={PG_ROW_WHEN}>{Number.isFinite(created) ? relativeAge(created, props.now) : ""}</span>
         <Button disabled={props.busy} onClick={props.onReview}>
           {t("reviewQueue.start")}
         </Button>
-      </div>
-      <div className={PG_ISSUE_SUB}>
-        <span className={PG_GROW}>{[pr.author, ...tags].filter(Boolean).join(", ")}</span>
-        <span className="mono">
+      </span>
+      <span className={PG_ROW_SUB}>
+        <span className={PG_GROW}>
+          {[`${pr.nameWithOwner.split("/")[1]}#${pr.number}`, pr.author, ...tags].filter(Boolean).join(" · ")}
+        </span>
+        <span className="tabular-nums">
           +{pr.additions} −{pr.deletions}
         </span>
-        <span className="mono">{Number.isFinite(created) ? relativeAge(created, props.now) : ""}</span>
-      </div>
+      </span>
     </div>
   )
 }

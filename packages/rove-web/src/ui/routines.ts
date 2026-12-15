@@ -5,12 +5,12 @@ export const RT_LIST =
   "flex min-h-0 flex-col gap-3 overflow-y-auto scrollbar-none rt-narrow:shrink-0 rt-narrow:overflow-visible"
 export const RT_GROUP = "m-0 flex items-center gap-2 px-2 pt-0 pb-1 font-sans text-meta font-semibold text-foreground"
 export const RT_GROUP_COUNT = "font-normal text-subtle-foreground"
-export const rtRowClass = (cursor: boolean): string =>
-  `flex min-w-0 cursor-pointer flex-col gap-0.5 rounded-sm px-2 py-1.5 select-none ${cursor ? "bg-selected" : "hover:bg-accent"}`
-export const RT_ROW_LINE = "flex min-w-0 items-center gap-2.5"
-export const rtNameClass = (off: boolean): string =>
-  `min-w-0 flex-1 truncate font-medium ${off ? "text-muted-foreground" : "text-foreground"}`
-export const RT_WHEN = "flex flex-none items-center gap-2 whitespace-nowrap text-meta text-muted-foreground"
+export {
+  pgRowClass as rtRowClass,
+  PG_ROW_LINE as RT_ROW_LINE,
+  pgRowNameClass as rtNameClass,
+  PG_ROW_WHEN as RT_WHEN,
+} from "./page.ts"
 export const RT_ROW_SUB = "truncate text-meta text-muted-foreground"
 export const RT_ROW_FAIL = "flex min-w-0 gap-1.5 text-meta"
 export const RT_DETAIL =

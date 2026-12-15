@@ -8,6 +8,7 @@ import { toast } from "./ui.ts"
 import { Button } from "./ui/button.tsx"
 import { Chevron } from "./ui/chevron.tsx"
 import { errorText } from "./ui/dialogs.tsx"
+import { Mark } from "./ui/glyph.tsx"
 import { Segmented } from "./ui/segmented.tsx"
 import { Choice, Group, ReadOnlyRow, Row } from "./ui/settings-rows.tsx"
 import {
@@ -235,8 +236,9 @@ export function RoutingSection({ client }: { client: BridgeClient }) {
       <Group title={ts("autoRouting.classifierTitle")} hint={ts("autoRouting.classifierHint")}>
         <Row
           label={
-            <span className={c.mode === "off" ? "text-muted-foreground" : "text-warning"}>
-              {ts("autoRouting.classifierDataFlow")}
+            <span className="flex items-start gap-2 text-meta text-muted-foreground">
+              <Mark is="alert" className={`mt-0.5 ${c.mode === "off" ? "" : "text-warning"}`} />
+              <span>{ts("autoRouting.classifierDataFlow").replace(/^! /, "")}</span>
             </span>
           }
         />
