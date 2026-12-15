@@ -195,7 +195,9 @@ export function useAttachments(model: AppModel, onError: (message: string) => vo
     return list.current
   }
   const remove = (id: string) => update((now) => now.filter((a) => a.id !== id))
-  return { attachments, attach, remove, ready, clear: () => update(() => []) }
+  const restore = (files: readonly { readonly path: string; readonly name: string }[]) =>
+    update((now) => [...now, ...files.map((f) => ({ id: `${Date.now()}-${nextId++}`, size: 0, mime: "", ...f }))])
+  return { attachments, attach, remove, ready, restore, clear: () => update(() => []) }
 }
 
 export function AttachmentThumbs(props: {

@@ -1,4 +1,4 @@
-import type { BoardItem, GroupHandoff } from "@sma1lboy/rove-core/bots/group.ts"
+import type { BoardItem, GroupHandoff, GroupQueued } from "@sma1lboy/rove-core/bots/group.ts"
 import { type BotGroup, type GroupTurn, groupMembers, groupOrder } from "@sma1lboy/rove-core/bots/group.ts"
 
 import { t } from "../i18n/index.ts"
@@ -76,6 +76,15 @@ const history = new Map<string, GroupTurn[]>([
 ])
 
 const sent = new Map<string, GroupHandoff[]>()
+const waiting: GroupQueued[] = new URLSearchParams(globalThis.location?.search).has("outbox")
+  ? [
+      { id: "q-main", members: [], text: "Ask QA about the flaky case" },
+      { id: "q-thread", members: [], text: "Move the freeze to the 8th?", thread: "60.1" },
+      ...(globalThis.location?.search.includes("outbox=race")
+        ? [{ id: "q-main-2", members: [], text: "Who owns the rollback?" }]
+        : []),
+    ]
+  : []
 const boards = new Map<string, BoardItem[]>([
   [
     first.id,
@@ -218,7 +227,7 @@ export function demoGroups(op: string, args: Record<string, unknown>) {
         ],
       }
     }
-    return { group, turn }
+    return { group, turn, ...(id === "archive" && waiting.length && { queue: waiting }) }
   }
   if (op.startsWith("bots.board")) return demoBoard(op, args, id)
   if (op.startsWith("bots.offer") || op === "bots.handOff") return demoFollow(op, args, id)
@@ -240,6 +249,11 @@ export function demoGroups(op: string, args: Record<string, unknown>) {
     }
     asides.set(turn.seq, turn)
     return { root, quote: { ref: root, excerpt: asked }, turns: args.before ? [] : [turn] }
+  }
+  if (op === "bots.groupCancel") {
+    const at = waiting.findIndex((q) => q.id === args.queued)
+    if (at < 0) throw new Error("Already sent")
+    waiting.splice(at, 1)
   }
   if (op === "bots.groupCancel" || op === "bots.groupStop" || op === "bots.groupResume") return { ok: true }
   if (op === "bots.groupHistory") return { turns: turns.filter((turn) => turn.seq < Number(args.before)).slice(-8) }

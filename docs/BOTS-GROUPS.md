@@ -114,8 +114,11 @@ An empty group shows its members, how replies work, and two example messages tha
 
 ## While bots are replying
 
-- Send again and the message waits above the composer, up to five. Waiting messages go out in order. Remove one with **×**.
-- If the group's members change first, a waiting message shows **Not sent: the group changed**.
+- Send again and the message waits above the box you sent it from, up to five for the group. Waiting messages go out in order. Remove one with **×**.
+- A message sent from a thread waits above that thread's box, not the main one. Each box lists only its own and says how many more are unsent elsewhere.
+- **Edit** (the pencil) takes a waiting message back into the box it came from, with its files and the message it replied to. It leaves the queue, so sending it again puts it last. Send or clear what you are writing first; otherwise nothing changes. One edit runs at a time. Anything you type while it is coming back is kept under it.
+- If a message was already sent by the time you edit or remove it, Rove says so. If the request itself failed, Rove says the message is still waiting.
+- If the group's members change first, a waiting message shows **Not sent** and is never sent on its own. Edit it to send it to the current members, or remove it.
 - If Rove restarted during a conversation, waiting messages stay until you choose **Send the waiting messages in order**.
 
 ## Attach files

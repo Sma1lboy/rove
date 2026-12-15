@@ -732,6 +732,18 @@ twice, add nothing twice.
 Not done: the follow-up card does not poll while open, and it does not show
 a session's last message.
 
+## Round 18: a waiting message shows where it was sent
+
+Before this round the thread box never listed a waiting message: `ThreadPane` built its thread state without `queue`, and the composer drew the rows only when it was not in a thread. The main box listed every waiting message, including the ones sent from threads. A person who sent from a thread while a bot was replying saw nothing above the thread box and, on a phone, nothing at all until they went back to the main chat.
+
+- Each box lists the messages whose `thread` equals its own (`undefined` for the main chat) and one line counting the unsent ones elsewhere. No new queue: the store, the cap of five and the order are unchanged.
+- Edit is the single chat's edit: cancel on the server, then put the text, files and quote back into the same box. It is refused while the box holds a draft, a file or a reply, so nothing is overwritten. An edited message goes to the back.
+- The cancel is a request, so the box can change before it answers. A second Edit pressed meanwhile is refused before anything is cancelled. Text typed meanwhile stays, under the restored text; files are appended. If a reply was picked meanwhile it is kept and a toast says the waiting message replied to a different one. Before this, two quick edits cancelled both messages and kept only the second, and typed text was overwritten.
+- A cancel that fails with `Already sent` says the message was already sent or removed. Any other failure says it could not be removed and is still waiting. Neither clears the row before the server answers.
+- A message held back because the members changed keeps the short tag **Not sent** and a line under the rows gives the reason. The longer tag pushed the message text out of a 300 px thread.
+
+Measured in an isolated sandbox with three real bots, Chromium at 1440 and 390: a thread message waited above its thread box in both; after a reload each was still above its own box; an edited thread message was delivered once into the same thread; a removed one was not delivered; a reply with a file kept its quote and file through an edit. The held-back case was produced by writing the sandbox's `queue.json` with an older member list, then pressing **Send the waiting messages in order**: both messages were marked and no turn started. A failed cancel request other than `Already sent` was not produced in a browser. The edit race was produced in the demo by pressing two Edits and typing in one frame, not over a slow network; the reply-picked-meanwhile toast was not produced in a browser.
+
 [c-route]: https://github.com/CodeFox-Repo/Convera/blob/8d3307fe951da141e9787c9e2ded63fade0c0999/packages/app/src/renderer/libs/agent-routing.ts#L85-L155
 [c-proj-ctx]: https://github.com/CodeFox-Repo/Convera/blob/8d3307fe951da141e9787c9e2ded63fade0c0999/packages/app/src/renderer/libs/agent-projection.ts#L44-L113
 [c-proj]: https://github.com/CodeFox-Repo/Convera/blob/8d3307fe951da141e9787c9e2ded63fade0c0999/packages/app/src/renderer/libs/agent-projection.ts#L217-L260

@@ -42,6 +42,7 @@ export interface SideProps {
   model: AppModel
   group: BotGroup
   turn: GroupTurn | null
+  queue?: GroupThread["queue"]
   tab: SideTab
   setTab: (tab: SideTab) => void
   thread: string | null
@@ -216,7 +217,7 @@ function ThreadPane(props: SideProps & { root: string }) {
     { id: group.id, root },
     { cue: props.turn?.thread === root ? props.cue : null },
   )
-  const thread: GroupThread = { group, turn: props.turn }
+  const thread: GroupThread = { group, turn: props.turn, queue: props.queue }
   const [reply, setReply] = useState<GroupMsg | null>(null)
   const [earlier, setEarlier] = useState<{ turns: GroupTurn[]; more: boolean; gap?: boolean }>({
     turns: [],
@@ -337,6 +338,15 @@ function ThreadPane(props: SideProps & { root: string }) {
           inThread={root}
           reply={reply}
           clearReply={() => setReply(null)}
+          quoteBack={(q) =>
+            setReply({
+              ref: q.ref,
+              seq: Number.parseInt(q.ref, 10),
+              who: q.member ?? null,
+              state: "said",
+              text: q.excerpt,
+            })
+          }
         />
       </div>
     </div>
