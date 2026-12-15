@@ -27,6 +27,7 @@ import { BOT_AVATAR_ROW, BOT_SECTION as SECTION, BOT_HEAD as SECTION_HEAD, membe
 import { Button } from "./ui/button.tsx"
 import { Chevron } from "./ui/chevron.tsx"
 import { Mark } from "./ui/glyph.tsx"
+import { EASE_COLORS, Fold } from "./ui/motion.tsx"
 import { SectionPending } from "./ui/stale.tsx"
 
 export type SideTab = "members" | "threads" | "board"
@@ -302,18 +303,22 @@ function ThreadPane(props: SideProps & { root: string }) {
 }
 
 function Manage(props: SideProps) {
+  const [rules, setRules] = useState(false)
   return (
     <section className={`${SECTION} pb-4`} data-group-manage="">
       <h3 className={SECTION_HEAD}>{t("bots.sideManage")}</h3>
-      <details className="group/rules">
-        <summary className="flex cursor-pointer list-none items-center gap-1 font-sans text-meta text-muted-foreground hover:text-foreground">
-          <Chevron className="transition-transform duration-150 group-open/rules:rotate-90" right />
-          {t("bots.sideRules")}
-        </summary>
-        <p className="m-0 pt-1.5 pl-3.5 font-sans text-meta text-muted-foreground motion-safe:animate-fade-in">
-          {t("bots.groupRules")}
-        </p>
-      </details>
+      <Button
+        variant="row"
+        aria-expanded={rules}
+        onClick={() => setRules(!rules)}
+        className={`flex items-center gap-1 font-sans text-meta text-muted-foreground hover:text-foreground ${EASE_COLORS}`}
+      >
+        <Chevron right={!rules} />
+        {t("bots.sideRules")}
+      </Button>
+      <Fold open={rules}>
+        <p className="m-0 pt-1.5 pl-3.5 font-sans text-meta text-muted-foreground">{t("bots.groupRules")}</p>
+      </Fold>
       <div className="flex flex-wrap gap-2 pt-2">
         <Button size="sm" disabled={props.locked} data-group-edit="" onClick={props.edit}>
           {t("bots.editGroup")}

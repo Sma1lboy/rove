@@ -16,6 +16,8 @@ import type { Remembered } from "./remembered.ts"
 import { toast } from "./ui.ts"
 import { BOT_SECTION as SECTION, BOT_HEAD as SECTION_HEAD } from "./ui/bot.ts"
 import { Button } from "./ui/button.tsx"
+import { Chevron } from "./ui/chevron.tsx"
+import { EASE_COLORS, Fold } from "./ui/motion.tsx"
 import { Segmented } from "./ui/segmented.tsx"
 import { SectionPending } from "./ui/stale.tsx"
 import { INPUT } from "./ui/text.ts"
@@ -120,6 +122,7 @@ export function BoardPane(props: {
 }) {
   const { model, id, read } = props
   const [adding, setAdding] = useState(false)
+  const [more, setMore] = useState<boolean | null>(null)
   const [kind, setKind] = useState<BoardKind>("point")
   const [text, setText] = useState("")
   const [url, setUrl] = useState("")
@@ -152,6 +155,7 @@ export function BoardPane(props: {
   const items = [...(read.value?.items ?? [])].reverse()
   const open = KINDS.flatMap((k) => items.filter((item) => !item.done && item.kind === k))
   const done = items.filter((item) => item.done)
+  const showDone = more ?? done.some((item) => props.marked.includes(item.id))
   const row = (item: BoardItem) => (
     <Item
       key={item.id}
@@ -230,12 +234,20 @@ export function BoardPane(props: {
           )}
           <ul className="m-0 flex list-none flex-col p-0">{open.map(row)}</ul>
           {done.length > 0 && (
-            <details data-board-section="done" open={done.some((item) => props.marked.includes(item.id))}>
-              <summary className="cursor-pointer list-none py-1 font-sans text-meta text-subtle-foreground hover:text-foreground">
+            <div data-board-section="done">
+              <Button
+                variant="row"
+                aria-expanded={showDone}
+                onClick={() => setMore(!showDone)}
+                className={`flex items-center gap-1 py-1 font-sans text-meta text-subtle-foreground hover:text-foreground ${EASE_COLORS}`}
+              >
+                <Chevron right={!showDone} />
                 {t("bots.boardFinished", { count: done.length })}
-              </summary>
-              <ul className="m-0 flex list-none flex-col p-0">{done.map(row)}</ul>
-            </details>
+              </Button>
+              <Fold open={showDone}>
+                <ul className="m-0 flex list-none flex-col p-0">{done.map(row)}</ul>
+              </Fold>
+            </div>
           )}
         </>
       )}
