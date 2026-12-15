@@ -5,11 +5,12 @@ export { iconButton } from "@sma1lboy/rove-ui/recipes.ts"
 export const ICON_BUTTON_DOT = "absolute top-0.75 right-0.75 size-1.5 rounded-full bg-primary"
 
 export const RAIL_BAR =
-  "absolute top-2 left-[calc(--spacing(2)+var(--shell-inset-left,0px))] z-7 flex items-center gap-0.5"
+  "absolute top-2 left-[calc(--spacing(2)+var(--shell-inset-left,0px))] z-7 flex items-center gap-0.5 rounded-sm rail-folded:bg-background rail-peek:bg-transparent"
 
 const RAIL_SPACE = "[--rail-tools-width:100px] touch:[--rail-tools-width:136px]"
 
-export const TAB_STRIP = `flex min-w-0 items-center gap-0.5 font-sans text-meta/body transition-padding-left duration-180 ease-snap motion-reduce:transition-none rail-folded:min-h-7 touch:rail-folded:min-h-10 ${RAIL_SPACE} rail-folded:pl-[calc(var(--rail-tools-width)+var(--shell-inset-left,0px))]`
+export const TAB_STRIP =
+  "flex min-w-0 items-center gap-0.5 font-sans text-meta/body rail-folded:min-h-7 touch:rail-folded:min-h-10"
 
 const RESIZING = "[&.is-resizing_iframe]:pointer-events-none"
 
