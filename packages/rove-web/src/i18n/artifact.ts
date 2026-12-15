@@ -1,7 +1,7 @@
 export const en = {
   artifact: {
-    preview: "preview",
-    source: "source",
+    preview: "Preview",
+    source: "Source",
     open: "Open",
     tooLarge: "Too large to preview ({size}); the source view reads it as text.",
     notPreviewable: "This file cannot be previewed.",
@@ -17,8 +17,8 @@ export const en = {
     add: "Add note",
     save: "Save",
     cancel: "Cancel",
-    edit: "edit",
-    drop: "delete",
+    edit: "Edit",
+    drop: "Delete",
     clear: "Clear all",
     send: "Send to session",
     sending: "Sending…",

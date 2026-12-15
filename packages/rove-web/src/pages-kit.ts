@@ -15,6 +15,7 @@ import { TERMINAL } from "./term-focus.ts"
 import { dialog, menu } from "./ui.ts"
 
 export const capital = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1)
+export const capitalOr = <T>(text: T): T => (typeof text === "string" ? (capital(text) as T) : text)
 
 const cased = new WeakMap<object, object>()
 export function sentenceCase<T>(copy: T): T {

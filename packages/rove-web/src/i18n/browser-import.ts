@@ -58,7 +58,7 @@ export const en = {
     domainPlaceholder: "github.com, vercel.com, localhost",
     oneTimeNote:
       "One-time copy into Rove's embedded browser. Source browsers are untouched, and future logins stay separate.",
-    keychainNote: "macOS may ask to unlock each Chromium browser's Keychain item to decrypt its cookies.",
+    keychainNote: "MacOS may ask to unlock each Chromium browser's Keychain item to decrypt its cookies.",
     runningNote:
       "Selected browsers that are running import most cookies right away; quit them if very recent logins are missing.",
     submit: "Import",

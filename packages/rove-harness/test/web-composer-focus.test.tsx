@@ -195,7 +195,7 @@ describe("chat composer focus and toast placement", () => {
     expect(document.activeElement).toBe(composer)
   })
 
-  test("ToastHost anchors at top-right on desktop below the header and top-center on narrow screens", async () => {
+  test("ToastHost anchors at bottom-right on desktop and top-center on narrow screens", async () => {
     root = createRoot(container)
     await act(async () => root?.render(<ToastHost />))
     await act(async () => toast("Held until this turn ends"))
@@ -205,9 +205,9 @@ describe("chat composer focus and toast placement", () => {
       expect(el).not.toBeNull()
       return el
     })
-    expect(desktopToaster?.getAttribute("data-y-position")).toBe("top")
+    expect(desktopToaster?.getAttribute("data-y-position")).toBe("bottom")
     expect(desktopToaster?.getAttribute("data-x-position")).toBe("right")
-    expect(desktopToaster?.style.getPropertyValue("--offset-top")).toBe("48px")
+    expect(desktopToaster?.style.getPropertyValue("--offset-bottom")).toBe("16px")
     expect(desktopToaster?.style.getPropertyValue("--offset-right")).toBe("16px")
 
     await act(async () => {

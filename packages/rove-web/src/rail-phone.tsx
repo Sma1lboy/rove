@@ -127,7 +127,7 @@ function PhoneRailRowInner(props: RailRowProps) {
             />
           )}
           {props.repo && <span className="max-w-24 flex-none truncate text-subtle">{props.repo}</span>}
-          {line.branch && <span className="min-w-0 truncate">{line.branch}</span>}
+          {line.branch && <span className="min-w-0 truncate font-mono">{line.branch}</span>}
           {line.behind && <span className="flex-none tabular-nums">{line.behind}</span>}
           {row.fold?.collapsed && <span className="flex-none text-subtle">+{row.fold.count}</span>}
           {task.pinned && <Mark is="pin" className="text-subtle" />}

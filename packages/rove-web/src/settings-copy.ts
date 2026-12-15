@@ -5,10 +5,12 @@ import { tFrom } from "./i18n/index.ts"
 const SETTINGS = { en: settingsEn, zh: settingsZh }
 const TASKS = { en: tasksEn, zh: tasksZh }
 
+const capital = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1)
+
 export function ts(key: string, params?: Record<string, string | number>): string {
-  return tFrom(SETTINGS, key, params)
+  return capital(tFrom(SETTINGS, key, params))
 }
 
 export function tt(key: string, params?: Record<string, string | number>): string {
-  return tFrom(TASKS, key, params)
+  return capital(tFrom(TASKS, key, params))
 }
