@@ -16,6 +16,8 @@ for (const key of Object.keys(process.env)) {
   }
 }
 
+for (const key of ["CODEX_THREAD_ID", "CLAUDECODE"]) Reflect.deleteProperty(process.env, key)
+
 process.env.ROVE_TEST_BUILTIN_MODS = "kanban,issues"
 process.env.ROVE_WORKTREE_POOL_SIZE = "0"
 

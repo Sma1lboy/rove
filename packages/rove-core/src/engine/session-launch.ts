@@ -13,6 +13,7 @@ import { readFieldNotes } from "../state/field-notes.ts"
 import { type PromptDeliveryIntent, resolveEngineLaunchInit } from "../state/repo-init.ts"
 import { protocolSpec, sessionProtocol } from "./engine-presets.ts"
 import { type FirstPrompt, firstPromptImages } from "./first-prompt.ts"
+import { NESTED_ENGINE_ENV_RESET } from "./hook-events.ts"
 import { exposedRepos, multiRepoNote, repoEnv } from "./multi-repo-launch.ts"
 import { prepareEngineProfileEnv } from "./profiles.ts"
 import { roveCliShimExport } from "./rove-cli-shim.ts"
@@ -276,7 +277,7 @@ export function buildEngineSessionLaunch(input: EngineSessionLaunchInput): Engin
   const repoExports = (repos ? repoEnv(repos) : []).map(([name, value]) => ` ${name}=${quoteShellArg(value)}`)
   const rxExport = remote ? ` PATH=${quoteShellArg(remoteBinDir(input.worktreePath))}:"$PATH"` : roveCliShimExport()
   const tmuxExport = !remote && tmuxShimEnabled() ? tmuxShimExports(input.task.id, input.tabId ?? "tab-1") : ""
-  const identity = `export ROVE_TASK_ID=${taskId} ROVE_TAB_ID=${tabId}${imageExports.join("")}${profileExports.join("")}${gatewayExports.join("")}${repoExports.join("")}${rxExport}${tmuxExport}\n`
+  const identity = `export ROVE_TASK_ID=${taskId} ROVE_TAB_ID=${tabId}${NESTED_ENGINE_ENV_RESET}${imageExports.join("")}${profileExports.join("")}${gatewayExports.join("")}${repoExports.join("")}${rxExport}${tmuxExport}\n`
   return {
     key: engineSessionKey(input.task.id, input.tabId),
     command: [input.shell, "-ilc", SHELL_SESSION_MARK + identity + script],

@@ -12,6 +12,12 @@ vi.mock("@sma1lboy/rove-core/lib/invocation.ts", () => ({
 describe("CodexHookAdapter", () => {
   const adapter = new CodexHookAdapter()
 
+  it("calls a codex started from another engine's tool call unattended", () => {
+    expect(adapter.isUnattendedSession({ CODEX_THREAD_ID: "parent-thread" })).toBe(true)
+    expect(adapter.isUnattendedSession({ CLAUDECODE: "1" })).toBe(true)
+    expect(adapter.isUnattendedSession({ CODEX_THREAD_ID: "", CLAUDECODE: "" })).toBe(false)
+  })
+
   it("extracts session identity from a Stop payload", () => {
     expect(
       adapter.sessionFromPayload({

@@ -1,4 +1,5 @@
 import type { FirstPrompt } from "@sma1lboy/rove-core/engine/first-prompt.ts"
+import { NESTED_ENGINE_ENV_RESET } from "@sma1lboy/rove-core/engine/hook-events.ts"
 import { remoteShellInput } from "@sma1lboy/rove-core/machines/remote-workspace.ts"
 
 export interface TabSpawn {
@@ -37,5 +38,5 @@ export function shellIdentityInput(
   const task = shellCommandLine([taskId])
   const tab = shellCommandLine([tabId])
   const extra = extraEnv.map(([name, value]) => ` ${name}=${shellCommandLine([value])}`).join("")
-  return ` export ROVE_TASK_ID=${task} ROVE_TAB_ID=${tab}${extra} && clear\r`
+  return ` export ROVE_TASK_ID=${task} ROVE_TAB_ID=${tab}${NESTED_ENGINE_ENV_RESET}${extra} && clear\r`
 }

@@ -14,6 +14,8 @@ export const ENGINE_ACTIVITY_KINDS = [
   "subagent-start",
   "subagent-stop",
 ] as const
+export const NESTED_ENGINE_ENV_RESET = " CODEX_THREAD_ID= CLAUDECODE="
+
 export type EngineActivityKind = (typeof ENGINE_ACTIVITY_KINDS)[number]
 
 export function isEngineActivityKind(v: string): v is EngineActivityKind {
