@@ -30,7 +30,7 @@ test("a rove api call reads as what it does, with the session's title and the me
 
 test("a bot writing its own soul or memory reads as that, and nothing else does", () => {
   const edit = (file_path: string, name = "Edit") => ({ name, callId: "c1", input: { file_path } })
-  expect(ownFileBrief(edit("/Users/x/.rove/bots/alfred/SOUL.md"), true)?.name).toBe("Soul")
+  expect(ownFileBrief(edit("/Users/x/.rove/bots/alfred/SOUL.md"), true)?.name).toBe("Purpose")
   expect(ownFileBrief(edit("/Users/x/.rove/bots/alfred/MEMORY.md", "Write"), false)?.summary).toBe("Remembered")
   expect(ownFileBrief(edit("/Users/x/.rove/bots/alfred/SOUL.md", "Read"), true)).toBeNull()
   expect(ownFileBrief(edit("/Users/x/code/app/SOUL.md"), true)).toBeNull()
@@ -39,6 +39,6 @@ test("a bot writing its own soul or memory reads as that, and nothing else does"
 
 test("live headless tool labels resolve rove api and own-file actions to plain words", () => {
   expect(liveToolBrief('Bash rove api send --task-id T1 --prompt "hi"', titles)).toBe("Messaging bot2")
-  expect(liveToolBrief("Edit /Users/x/.rove/bots/alfred/SOUL.md", titles)).toMatch(/soul/i)
+  expect(liveToolBrief("Edit /Users/x/.rove/bots/alfred/SOUL.md", titles)).toMatch(/what it is for/i)
   expect(liveToolBrief("Read /Users/x/code/app/README.md", titles)).toBeNull()
 })

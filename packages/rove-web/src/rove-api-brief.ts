@@ -55,7 +55,7 @@ function key(verb: string, has: (name: string) => boolean, get: (name: string) =
 export function roveApiBrief(
   input: unknown,
   titleOf: (taskId: string) => string | undefined,
-): { summary: string; full?: string; bot?: { name: string; id?: string } } | null {
+): { summary: string; full?: string; panel?: true; bot?: { name: string; id?: string } } | null {
   const command = (input as { command?: unknown } | null)?.command
   if (typeof command !== "string") return null
   const verb = command.match(CALL)?.[1]
@@ -80,24 +80,50 @@ export function roveApiBrief(
   return {
     summary: t(`rove.${which}`, vars),
     ...(text ? { full: text.replace(/\\n/g, "\n") } : {}),
+    ...(verb === "panel-show" ? { panel: true } : {}),
     ...(which === "botCreate" ? { bot: { name: vars.name, ...(get("id") ? { id: get("id") } : {}) } } : {}),
   }
 }
 
+const WROTE_CHARS = 4000
 const OWN_FILE = /[\\/]bots[\\/][^\\/]+[\\/](SOUL|MEMORY)\.md$/
 
 export function ownFileBrief(
   tool: { readonly name: string; readonly callId: string; readonly input?: unknown },
   running: boolean,
-): { name: string; summary: string } | null {
+  failed = false,
+): { name: string; summary: string; full?: string | undefined } | null {
   if (!/^(edit|write|multiedit)$/i.test(tool.name)) return null
-  const path = (tool.input as { file_path?: unknown } | null)?.file_path
-  const file = typeof path === "string" ? path.match(OWN_FILE)?.[1] : undefined
+  const input = tool.input as { file_path?: unknown; content?: unknown; new_string?: unknown; edits?: unknown } | null
+  const file = typeof input?.file_path === "string" ? input.file_path.match(OWN_FILE)?.[1] : undefined
   if (!file) return null
   const which = file === "SOUL" ? "soul" : "memory"
+  const name = t(`own.${which}`)
+  if (failed) return { name, summary: t(`own.${which}Failed`), full: undefined }
   const pick = (tool.callId.charCodeAt(tool.callId.length - 1) || 0) % 2
-  return { name: t(`own.${which}`), summary: t(running ? `own.${which}Now${pick}` : `own.${which}Done`) }
+  if (running) return { name, summary: t(`own.${which}Now${pick}`) }
+  if (which === "memory") return { name, summary: t("own.memoryDone") }
+  const whole = typeof input?.content === "string"
+  const edits = Array.isArray(input?.edits)
+    ? input.edits.map((edit) => (edit as { new_string?: unknown })?.new_string)
+    : []
+  const wrote = [input?.content, input?.new_string, ...edits]
+    .filter((text) => typeof text === "string")
+    .join("\n\n")
+    .trim()
+  if (!wrote) return { name, summary: t("own.soulChanged") }
+  const full = [
+    ...(whole ? [] : [t("own.soulPart")]),
+    wrote.slice(0, WROTE_CHARS),
+    ...(wrote.length > WROTE_CHARS ? [`…\n${t("own.soulClipped")}`] : []),
+  ].join("\n\n")
+  return { name, summary: t(whole ? "own.soulDone" : "own.soulChanged"), full }
 }
+
+export const wroteSoul = (
+  tool: { readonly name: string; readonly callId: string; readonly input?: unknown },
+  failed = false,
+): boolean => typeof ownFileBrief(tool, false, failed)?.full === "string"
 
 export function isRoveApiCommand(tool: string): boolean {
   return CALL.test(tool)

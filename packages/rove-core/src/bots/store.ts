@@ -148,9 +148,11 @@ with your question tool, one card at a time, and stop after each card until the 
 3. Rewrite \`SOUL.md\` from their answers, in their language: "Who I am", "What I am for", "How I talk",
    "Boundaries". Keep "I ask before merging, publishing, deleting, or messaging anyone else." Put in what they said,
    not what you guess.
-4. Open it beside the chat (\`${cli} api panel-show --view files --path SOUL.md\`) and ask, with the options "Looks
-   right" and "Change something", whether it is right. Revise it and ask again until they agree, then say in one line
-   what you will do for them.
+4. Open it for them (\`${cli} api panel-show --view files --path SOUL.md\`) and ask, with the options "Looks right"
+   and "Change something", whether it is right. In the question, say in a line or two what you wrote. Do not say where
+   the file is open or give its path: a phone or a narrow window has no side panel, and Rove keeps what you wrote on
+   the line above your question, where the owner can open it and read it. Revise it and ask again until they agree,
+   then say in one line what you will do for them.
 
 ## What the owner sees
 

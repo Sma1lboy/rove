@@ -9,6 +9,7 @@ import { failedLine } from "./failed-turn.tsx"
 import { t, useLocale } from "./i18n/index.ts"
 import type { AppModel } from "./model.ts"
 import { flies } from "./outbox.tsx"
+import { wroteSoul } from "./rove-api-brief.ts"
 import { CODEX_SHOW, useEngineTab } from "./screen-chat.ts"
 import { useStore } from "./store.ts"
 import { draftKey } from "./term-drafts.ts"
@@ -83,8 +84,10 @@ const EntryView = memo(function EntryView(props: {
   const images = [...new Set([...said.images, ...(entry.images ?? [])])]
   const hasSaid = said.text !== "" || images.length > 0 || !!entry.files
   const sent = entry.tools.filter((tool) => tool.reply && !props.failed.has(tool.callId))
-  const answered = entry.tools.filter((tool) =>
-    isAsk(tool.input, props.outputs.get(tool.callId), props.failed.has(tool.callId)),
+  const answered = entry.tools.filter(
+    (tool) =>
+      isAsk(tool.input, props.outputs.get(tool.callId), props.failed.has(tool.callId)) ||
+      (props.outputs.has(tool.callId) && wroteSoul(tool, props.failed.has(tool.callId))),
   )
   const steps = entry.tools.filter((tool) => !sent.includes(tool) && !answered.includes(tool))
   const row = (tool: ToolLine, i: number) => {

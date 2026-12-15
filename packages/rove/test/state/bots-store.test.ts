@@ -38,6 +38,19 @@ describe("bot store", () => {
     expect(listBots(h).map((b) => b.id)).toEqual(["rove-butler"])
   })
 
+  it("has a new bot ask about its purpose without saying where the file is open or giving its path", () => {
+    const h = home()
+    const bot = createBot({ name: "Desk" }, h)
+    const rules = readFileSync(join(botHome(bot.id, h), "AGENTS.md"), "utf8")
+    const step = rules
+      .slice(rules.indexOf("## Setting yourself up"), rules.indexOf("## What the owner sees"))
+      .replace(/\s+/g, " ")
+    expect(step).toContain('"Looks right"')
+    expect(step).not.toContain("beside the chat")
+    expect(step).toContain("Do not say where the file is open")
+    expect(step).toContain("or give its path")
+  })
+
   it("brings an old bot's AGENTS.md up to date and keeps what was there", () => {
     const h = home()
     const bot = createBot({ name: "Butler" }, h)
