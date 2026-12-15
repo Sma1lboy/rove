@@ -244,7 +244,16 @@ export function TermComposer({
   const bar = (
     <TermComposerBar
       value={text}
-      placeholder={inPackage?.placeholder ?? t("layout.composerPlaceholder")}
+      placeholder={
+        inPackage?.placeholder ??
+        t(
+          live?.ask
+            ? live.ask.question
+              ? "layout.composerAnswer"
+              : "layout.composerApproval"
+            : "layout.composerPlaceholder",
+        )
+      }
       inPackage={
         inPackage && {
           send: inPackage.sendLabel ? (

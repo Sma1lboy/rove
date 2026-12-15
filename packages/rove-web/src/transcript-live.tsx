@@ -151,7 +151,7 @@ export function useLiveChat(o: {
               </div>
             </article>
           ))}
-          {running && (
+          {running && !headless.ask?.question && (
             <ToolRow
               key={running.callId}
               tool={running}

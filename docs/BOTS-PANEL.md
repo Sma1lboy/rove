@@ -27,6 +27,24 @@ Open the **Bot** panel on the right of a bot session to inspect and edit its set
 | Connectors | Pick this bot to answer on Lark or WeChat; allow or stop its use of GitHub |
 | Soul and memory | Edit `SOUL.md` and `MEMORY.md` directly or by prompt |
 
+### What Chat keeps of each question
+
+While a question is open, its line in Chat reads **Question · waiting for your answer**, and the Chat box says you can pick above or type. A command that needs your approval reads **not run yet, waiting for your approval** until you choose. Afterwards the line says what happened:
+
+| The line reads | What happened |
+|---|---|
+| **Your answer** and the option | You picked it. With several questions, every pick is listed |
+| **Question** … **answered in your own words, below** | You typed instead; your message is the next one |
+| **Your answer**, the picks, **the rest in your own words, below** | You picked some and typed the rest |
+| **Question** … **kept open for later** | A message arrived before you answered. The question waits under **Needs you**, and your later answer shows as **Your answer** |
+| **Question** … **skipped** | You closed the card without answering |
+| **Question** … **ended without an answer**, or **no answer recorded** | The session stopped while it waited. Ask again if you still need it |
+| a command … **not run, held for your decision** | You sent a message instead of choosing; it did not run |
+| a command … **denied** | You chose **Deny** |
+
+Open a line to see every question with its answer. Hover it for the engine's own tool name.
+
+
 ## Per-bot connector switches
 
 The switch on a card means one thing per connector.
