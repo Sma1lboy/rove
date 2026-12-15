@@ -6,6 +6,7 @@ import * as chat from "./chat.ts"
 import * as compare from "./compare.ts"
 import * as context from "./context.ts"
 import * as dialogs from "./dialogs.ts"
+import * as enginePicker from "./engine-picker.ts"
 import * as guest from "./guest.ts"
 import * as machines from "./machines.ts"
 import * as mods from "./mods.ts"
@@ -28,6 +29,7 @@ const parts = [
   rail,
   workspace,
   dialogs,
+  enginePicker,
   panel,
   settings,
   compare,
@@ -53,6 +55,7 @@ export const en = Object.assign({}, ...parts.map((part) => part.en)) as typeof r
   typeof mods.en &
   typeof workspace.en &
   typeof dialogs.en &
+  typeof enginePicker.en &
   typeof panel.en &
   typeof settings.en &
   typeof compare.en &

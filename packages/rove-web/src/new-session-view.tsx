@@ -9,7 +9,7 @@ import type { AppModel } from "./model.ts"
 import { useLeaveOnOpen, useSessionAttempt } from "./new-session-attempt.ts"
 import { BranchChips } from "./new-session-branch.tsx"
 import { ATTACHMENTS_KEY, WORKTREE_KEY, keepDraft, usePromptDraft } from "./new-session-draft.ts"
-import { EngineChip, ModelChip, useEnginePicks } from "./new-session-engines.tsx"
+import { useEnginePicks } from "./new-session-engines.tsx"
 import { NewSessionFrame, useFallbackRepo } from "./new-session-frame.tsx"
 import { FolderIcon } from "./new-session-icons.tsx"
 import {
@@ -27,6 +27,7 @@ import {
 } from "./new-session-machine.tsx"
 import { ChipPopover } from "./new-session-menus.tsx"
 import { AdvancedOptions, ComposerMore } from "./new-session-more.tsx"
+import { EngineSlot, useEngineTunes } from "./new-session-picker.tsx"
 import { useRepoProbes } from "./new-session-probes.ts"
 import type { ProbeResult } from "./new-session-probes.ts"
 import { cloneLabel, remoteCheckout, remoteRef } from "./new-session-remote.ts"
@@ -35,7 +36,6 @@ import { startShell, useShellPick } from "./new-session-shell.ts"
 import {
   REPO_CAP,
   type SpawnReply,
-  modelChoices,
   partialRoundId,
   repoChipLabel,
   spawnArgs,
@@ -97,7 +97,6 @@ export function StartComposer({ model, seed }: { model: AppModel; seed: NewSessi
   const [branchName, setBranchName] = useState("")
   const [repoQuery, setRepoQuery] = useState("")
   const [prompt, setPrompt] = usePromptDraft(seed.prompt, !seed.retryOf)
-  const [pickedModel, setPickedModel] = useState("")
   const [starting, setStarting] = useState(false)
   const slow = useSlowSetup(starting ? "spawn" : null)
   const { run, request, busy, blocked, error, setError, retry } = useSessionAttempt(
@@ -170,10 +169,10 @@ export function StartComposer({ model, seed }: { model: AppModel; seed: NewSessi
   const picks = useEnginePicks(sh.choice, compareAvailable)
   const engineMenu = picks.comparing ? shown : sh.choice
   const bar = useTightBar()
-  const engine = choice.engines.find((e) => e.id === engineId)
   const engineName = shown.engines.find((e) => e.id === engineId)?.name ?? engineId
-  const models = modelChoices(engine, t("newSession.modelDefault"))
-  const modelValue = models.some((m) => m.id === pickedModel) ? pickedModel : ""
+  const tunes = useEngineTunes(engineMenu.engines, remote && engineThere ? machineName : null)
+  const slot = { choice: engineMenu, picks, available: compareAvailable, missing: shown.missing, tunes }
+  const tune = picks.comparing || sh.on ? { model: "", effort: "" } : tunes.tuneOf(engineId)
 
   const finish = (created?: string, compared?: string, at?: Date) => {
     if (!sh.on && !(remote && engineThere) && picks.ids.length <= 1) rememberPreferredEngine(model, engineId)
@@ -202,7 +201,8 @@ export function StartComposer({ model, seed }: { model: AppModel; seed: NewSessi
         baseRef: remotePlain ? "" : remoteBase,
         ...(remoteInPlace ? { checkout: remoteCheckoutPath } : {}),
         engineThere,
-        model: modelValue,
+        model: tune.model,
+        effort: tune.effort,
       })
       finish(created)
     } finally {
@@ -239,14 +239,13 @@ export function StartComposer({ model, seed }: { model: AppModel; seed: NewSessi
       const picked = list.map((path, i) => ({ repo: fresh[i]?.repo ?? path, baseRef: bases[path] ?? "" }))
       const only = (list.length + clones.length === 1 && !worktree) || plainNow
       const checkout = only ? (picked[0]?.repo ?? clones[0] ?? "") : null
-      if (at_.sandbox)
-        created = await spawnInSandbox(model, request, sandboxRepo, remoteBase, engineId, first, modelValue)
+      if (at_.sandbox) created = await spawnInSandbox(model, request, sandboxRepo, remoteBase, engineId, first, tune)
       else if (sh.on) {
         const place = ungrouped ? null : (checkout ?? { repos: picked, branch: branchName.trim() })
         created = await startShell(request, place, text)
-      } else if (ungrouped) created = await startUngrouped(request, engineId, first, modelValue, mark)
+      } else if (ungrouped) created = await startUngrouped(request, engineId, first, tune, mark)
       else if (checkout !== null)
-        created = await startInCheckout(request, checkout, engineId, text, first, at, modelValue, launched, mark)
+        created = await startInCheckout(request, checkout, engineId, text, first, at, tune, launched, mark)
       else {
         const commandFrom = retryCommandFrom(seed, engineId)
         const alone = list.length === 1 && clones.length === 0
@@ -261,7 +260,8 @@ export function StartComposer({ model, seed }: { model: AppModel; seed: NewSessi
             engines: at ? [] : picks.ids,
             prompt: first,
             ...(at ? { at } : {}),
-            model: modelValue,
+            model: tune.model,
+            effort: tune.effort,
             clones,
           }),
           ...(place ? { machine: AUTO } : {}),
@@ -293,9 +293,8 @@ export function StartComposer({ model, seed }: { model: AppModel; seed: NewSessi
     onFilePaste: targets?.onPaste,
   })
 
-  const showModel = !(remote && engineThere) && !picks.comparing && !sh.on && models.length > 0
   const canSchedule = !remote && !ungrouped && !picks.comparing && !sh.on
-  const hasOptions = machines.length > 0 || at_.e2b || showModel || remote || canSchedule
+  const hasOptions = machines.length > 0 || at_.e2b || remote || canSchedule
   if (slow) return <PreparingWorktree title={prompt} />
   return (
     <NewSessionFrame seed={seed} scroller={scroller}>
@@ -322,7 +321,6 @@ export function StartComposer({ model, seed }: { model: AppModel; seed: NewSessi
                 onSilent={() => openMachines(model)}
               />
             )}
-            {showModel && <ModelChip models={models} model={modelValue} onModel={setPickedModel} />}
             <ComposerMore
               busy={busy}
               onLater={canSchedule ? (at) => void start(at) : undefined}
@@ -485,7 +483,7 @@ export function StartComposer({ model, seed }: { model: AppModel; seed: NewSessi
             />
           </div>
           <div className={C.BAR_GROUP_END}>
-            <EngineChip choice={engineMenu} picks={picks} available={compareAvailable} missing={shown.missing} />
+            <EngineSlot {...slot} />
           </div>
         </div>
         <ComposerNote

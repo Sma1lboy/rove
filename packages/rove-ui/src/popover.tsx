@@ -46,6 +46,7 @@ export function Popover(props: {
   wrapClassName?: string
   button?: ButtonExtras
   refocusOnAway?: boolean
+  gap?: number
   onOpen?: () => void
   onClose?: () => void
   children: (close: () => void) => ReactNode
@@ -54,6 +55,7 @@ export function Popover(props: {
   const [resolvedAlign, setResolvedAlign] = useState<"start" | "end">(props.align === "end" ? "end" : "start")
   const open = phase === "open"
   const leaving = phase === "leaving"
+  const gap = props.gap ?? POP_GAP
   const measured = usePhoneWide()
   const narrow = props.narrow ?? measured
   const onClose = useRef(props.onClose)
@@ -78,8 +80,8 @@ export function Popover(props: {
     const box = anchor.getBoundingClientRect()
     const rawX = side === "end" ? box.right - el.offsetWidth : box.left
     const x0 = Math.max(POP_PAD, Math.min(window.innerWidth - POP_PAD - el.offsetWidth, rawX))
-    const rawY = box.top - POP_GAP - el.offsetHeight
-    const y0 = rawY >= POP_PAD ? rawY : Math.min(window.innerHeight - POP_PAD - el.offsetHeight, box.bottom + POP_GAP)
+    const rawY = box.top - gap - el.offsetHeight
+    const y0 = rawY >= POP_PAD ? rawY : Math.min(window.innerHeight - POP_PAD - el.offsetHeight, box.bottom + gap)
     el.style.left = `${Math.round(x0)}px`
     el.style.top = `${Math.round(Math.max(POP_PAD, y0))}px`
     const placement: Placement = side === "end" ? "top-end" : "top-start"
@@ -90,7 +92,7 @@ export function Popover(props: {
       void computePosition(anchor, el, {
         strategy: "fixed",
         placement,
-        middleware: [offset(POP_GAP), flip({ fallbackPlacements, padding: POP_PAD }), shift({ padding: POP_PAD })],
+        middleware: [offset(gap), flip({ fallbackPlacements, padding: POP_PAD }), shift({ padding: POP_PAD })],
       }).then((pos) => {
         if (!live) return
         el.style.left = `${Math.round(pos.x)}px`
@@ -103,7 +105,7 @@ export function Popover(props: {
       live = false
       stop()
     }
-  }, [open, narrow, props.align])
+  }, [open, narrow, props.align, gap])
   const dismiss = (refocus: boolean) => {
     if (narrow || reducedMotion()) setPhase("closed")
     else setPhase((now) => (now === "open" ? "leaving" : now))

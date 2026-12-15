@@ -83,6 +83,7 @@ export interface RemoteStartInput {
   readonly checkout?: string
   readonly engineThere: boolean
   readonly model: string
+  readonly effort?: string
 }
 
 export function remoteSpawnArgs(input: RemoteStartInput): Record<string, unknown> {
@@ -96,6 +97,7 @@ export function remoteSpawnArgs(input: RemoteStartInput): Record<string, unknown
     ...(input.engine ? { engine: input.engine } : {}),
     ...(input.engineThere ? { engineThere: true } : {}),
     ...(!input.engineThere && input.model ? { model: input.model } : {}),
+    ...(!input.engineThere && input.effort ? { effort: input.effort } : {}),
     ...(input.pick.clone && !input.engineThere && input.prompt ? { background: true } : {}),
   }
 }

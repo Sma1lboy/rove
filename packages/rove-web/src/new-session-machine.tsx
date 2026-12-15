@@ -21,6 +21,7 @@ import {
   remoteSpawnArgs,
   seedRemotePick,
 } from "./new-session-remote.ts"
+import type { Tune } from "./new-session.ts"
 import { lastReply, requestRemembered } from "./remembered.ts"
 import { tc } from "./tui-copy.ts"
 import { Button } from "./ui/button.tsx"
@@ -399,7 +400,7 @@ export async function spawnInSandbox(
   baseRef: string,
   engine: string,
   prompt: string,
-  modelId: string,
+  tune: Tune,
 ): Promise<string | undefined> {
   const res = await request<Spawned>("task.spawn", {
     repo,
@@ -408,7 +409,8 @@ export async function spawnInSandbox(
     prompt,
     ...(baseRef ? { baseBranch: baseRef } : {}),
     ...(engine ? { engine } : {}),
-    ...(modelId ? { model: modelId } : {}),
+    ...(tune.model ? { model: tune.model } : {}),
+    ...(tune.effort ? { effort: tune.effort } : {}),
   })
   return taskOrLaunch(model, res)
 }
