@@ -133,6 +133,6 @@ test("the board collapses to one lane when four would leave the cards unreadable
   const wide = await boardFrame(140)
   expect(wide).toContain("Backlog (2)")
   expect(wide).toContain("In progress (0)")
-  expect(wide).toContain("Parked (0)")
+  expect(wide).toContain("Hold (0)")
   expect(wide).toContain("Done (0)")
 })

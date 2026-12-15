@@ -6,7 +6,7 @@ Pages replace the workspace pane while keeping the sidebar visible (`esc` or `q`
 
 ![The Kanban board: Backlog, In progress and Done for one project, with the card cursor on an in-progress story](assets/kanban.png)
 
-Local [issue store](CONCEPTS.md#the-issue-store) per workspace (`tab` switches workspace) across four columns: **Backlog** (`open`), **In progress** (`doing` or linked to a session, with attention badges floated to the top), **Parked** (`hold`), and **Done** (`done`).
+Local [issue store](CONCEPTS.md#the-issue-store) per workspace (`tab` switches workspace) across four columns: **Backlog** (`open`), **In progress** (`doing` or linked to a session, with attention badges floated to the top), **Hold** (`hold`), and **Done** (`done`).
 
 Press `n` to create a story, `d` to delete the story record (never deletes a linked session), or `enter` to open the detail drawer: edit title/description, change **STATUS** (`←`/`→`), inspect the last 12 engine events, or start a session linked to the card.
 

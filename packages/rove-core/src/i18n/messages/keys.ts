@@ -196,7 +196,7 @@ export const zh: typeof en = {
     "files.search.cancel": "关闭文件搜索",
     "files.createPR": "让 agent 从当前会话创建 PR",
     "files.fixChecks": "让 agent 修复失败的 PR 检查",
-    "files.syncBase": "把基础分支合并进该会话的工作树",
+    "files.syncBase": "把基础分支合并进该会话的 worktree",
     "diff.review.cursor": "在 diff 中移动行光标",
     "diff.review.range": "在光标处切换范围锚点",
     "diff.review.note": "在光标处添加审阅备注",

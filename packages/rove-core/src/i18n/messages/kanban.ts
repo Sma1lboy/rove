@@ -10,7 +10,7 @@ export const en = {
   column: {
     backlog: "Backlog",
     inProgress: "In progress",
-    parked: "Parked",
+    parked: "Hold",
     done: "Done",
   },
   more: "+{count} more",
@@ -21,8 +21,8 @@ export const en = {
   },
   detail: {
     status: {
-      open: "open",
-      doing: "doing",
+      open: "backlog",
+      doing: "in progress",
       hold: "hold",
       done: "done",
     },

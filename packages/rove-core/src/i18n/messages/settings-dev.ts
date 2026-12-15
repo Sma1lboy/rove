@@ -15,17 +15,13 @@ export const en = {
     reloadDone: "Reloaded: {count} changed.",
     reloadUnchanged: "Already matches state.json; nothing changed.",
     reloadFailed: "state.json could not be read, nothing changed: {error}",
-    doctorHint:
-      "Daemon wedged or unresponsive? Restart backend does it from here; from a shell it is `rove daemon restart`. Hosted engine sessions stay alive across a daemon restart.",
+    doctorHint: "Daemon stuck? Restart it here or with `rove daemon restart`; sessions stay alive.",
     experimental: "Experimental",
-    remoteHint:
-      "Remote workspaces (SSH): register a workspace whose git worktrees live on another host, driven from this local Rove. Unfinished — Hosted PTY engine launch over SSH is not implemented, and file/diff panes still degrade. Enables `rove add --remote`.",
+    remoteHint: "Remote workspaces (SSH): unfinished; enables `rove add --remote`.",
     remote: "Remote workspaces",
-    autoStatusHint:
-      "Auto status flow: a backlog session moves to in_progress when its engine starts a turn, and new sessions get a system-prompt note telling the agent to set in_review itself when the work is done. Never touches done/canceled.",
+    autoStatusHint: "Auto status flow: sessions move to In progress and In review on their own.",
     autoStatus: "Auto status flow",
-    dispatcherHint:
-      "Field-notes dispatcher: sessions file one-line gotchas (`rove api note`), and every session of that repo that starts later is handed them.",
+    dispatcherHint: "Field-notes dispatcher: notes saved with `rove api note` go to every later session in that repo.",
     dispatcher: "Field-notes dispatcher",
   },
 }
@@ -46,16 +42,13 @@ export const zh: typeof en = {
     reloadDone: "已重新加载：{count} 项有变化。",
     reloadUnchanged: "已与 state.json 一致，没有变化。",
     reloadFailed: "无法读取 state.json，未做任何改动：{error}",
-    doctorHint:
-      "daemon 卡住或无响应？「重启后端」就能在这里完成；在 shell 里则是 `rove daemon restart`。Hosted PTY 引擎会话不会因 daemon 重启而退出。",
+    doctorHint: "Daemon 卡住了？在这里重启或运行 `rove daemon restart`，会话不会中断。",
     experimental: "实验性",
-    remoteHint:
-      "远程工作区（SSH）：注册一个 git worktree + 引擎都通过 SSH 跑在另一台主机上、由本地 Rove 驱动的工作区。尚未完成——文件/diff 面板对远程仍会降级。启用 `rove add --remote`。",
+    remoteHint: "远程工作区（SSH）：还没做完，启用 `rove add --remote`。",
     remote: "远程工作区",
-    autoStatusHint:
-      "自动状态流转：backlog 会话在其引擎开始一轮时移到 in_progress，新会话会拿到一条系统提示，告诉 agent 完成后自行设为 in_review。绝不触碰 done/canceled。",
+    autoStatusHint: "自动状态流转：会话自己移到「进行中」和「待审阅」。",
     autoStatus: "自动状态流转",
-    dispatcherHint: "现场笔记调度器：会话提交一行经验（`rove api note`），之后在该仓库启动的每个会话都会拿到这些笔记。",
+    dispatcherHint: "现场笔记调度器：用 `rove api note` 记的笔记会发给这个仓库之后的每个会话。",
     dispatcher: "现场笔记调度器",
   },
 }

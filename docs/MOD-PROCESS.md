@@ -2,7 +2,7 @@
 
 A `[process]` is a long-lived process that draws native UI **element trees** simultaneously in both the TUI and web client. Pick a process over `[[pages]]` whenever your UI must work in the browser too.
 
-![The built-in Kanban mod selected in the sidebar rail with its Backlog, In progress, Parked, and Done board open in the workspace](assets/reference/mods-panel.png)
+![The built-in Kanban mod selected in the sidebar rail with its Backlog, In progress, Hold, and Done board open in the workspace](assets/reference/mods-panel.png)
 
 ```ts
 import { Box, Button, Text, runMod } from "@sma1lboy/rove-mod-sdk"

@@ -1,23 +1,21 @@
 export const en = {
   autoRouting: {
     title: "Auto routing",
-    hint: "Routing by depth: a session says how deep the work is — swift, standard, deep — and this table says which engine, model and reasoning effort that depth runs on. Pick a depth in the new-session dialog (or `rove api add --tier`) and Rove fills those three fields from the row; you still see them and can change them before the session starts. enter (or click) a row to point it somewhere else, with the same picker a session uses. A row whose target cannot start says why here, not at launch.",
-    unconfigured:
-      "Auto routing is off: a depth has nowhere to route — its engine is blank. Point it somewhere below, or remove the empty autoRouting.<tier>.engine from state.json.",
+    hint: "The engine, model and reasoning effort each depth runs on.",
+    unconfigured: "Auto routing is off: a depth has no engine.",
     engineDefault: "engine default",
     ready: "● ready",
     unavailable: "! unavailable — {reason}",
     classifierTitle: "Classifier",
-    classifierHint:
-      "The rows above say what each depth RUNS. This says who CHOOSES one: switch it on and `rove api add --tier auto` reads the session's first message and picks the depth for you. It is off by default, it is never required, and it can never fail a create — no key, no network, a timeout, or an answer it is not confident enough about all leave you on the depth you would have had.",
+    classifierHint: "`rove api add --tier auto` reads the first message and picks the depth.",
     classifierDataFlow:
-      "! Turning the classifier on sends the session's first message to a third party that is NOT the engine vendor you picked — TypeSafe System One for `jev`, or whatever address you point `custom` at. It reads the text before your engine does. Nothing leaves this machine while it is off.",
+      "! When on, the session's first message goes to a third party (`jev`: TypeSafe System One, `custom`: your address); nothing leaves this machine while it is off.",
     classifierLabel: "Choose with",
     classifierOff: "off",
     classifierCustomLabel: "custom",
     classifierOffHint: "— nothing is sent anywhere",
     classifierJevHint: "— TypeSafe System One, billed to your own key",
-    classifierCustomHint: "— your endpoint: POST the text, answer with a depth and a confidence",
+    classifierCustomHint: "— your endpoint: POST the text, return a depth and a confidence",
     endpointLabel: "Endpoint",
     endpointUnset: "(none — enter one, then set Choose with to custom)",
     endpointTitle: "Custom classifier endpoint",
@@ -37,16 +35,15 @@ export const en = {
     keyNone: "not set — enter to paste one",
     keyTitle: "{env}",
     keyPlaceholder: "paste the key; leave empty to clear the stored one",
-    keySaved: "● key stored in ~/.rove/secrets.json (owner-only, never in state.json)",
-    keyCustomUnused:
-      "● no Authorization header is sent to a custom endpoint — set autoRouting.classifierCustomKeyEnv to the variable holding its key if it needs one",
+    keySaved: "● key saved on this machine",
+    keyCustomUnused: "● no Authorization header is sent; set autoRouting.classifierCustomKeyEnv if it needs a key",
     keyNoVariableTitle: "No key variable for this endpoint",
     keyNoVariableBody:
       "A custom classifier endpoint is sent no Authorization header until autoRouting.classifierCustomKeyEnv names the variable its key lives in. Set that first — a key stored under a name nothing reads is a key at rest for no purpose.",
     keyWriteFailedTitle: "Key not saved",
     keyWriteFailedBody:
       "~/.rove/secrets.json could not be written: {reason}. Check directory permissions and disk space, then save again.",
-    keyMissing: "! no key — nothing is chosen and sessions keep their usual depth",
+    keyMissing: "! no key, so nothing is picked",
     keyPresentEnv: "● key read from ${env} in this process's environment",
   },
 }
@@ -54,23 +51,21 @@ export const en = {
 export const zh: typeof en = {
   autoRouting: {
     title: "自动路由",
-    hint: "按深度路由：会话说明这活有多深——轻快、标准、深入——这张表说明那一档跑在哪个引擎、哪个模型、哪个推理强度上。在新建会话对话框里选一档（或 `rove api add --tier`），Rove 就照那一行填进这三个字段；会话启动前你仍然看得见、改得了。enter（或点击）某一行，用和会话一样的选择器把它指到别处。目标起不来的行会在这里说明原因，而不是等到启动时才炸。",
-    unconfigured:
-      "自动路由已关闭：有一档无处可去——它的引擎是空的。在下面把它指到某个引擎，或从 state.json 里删掉空的 autoRouting.<tier>.engine。",
+    hint: "每一档用哪个引擎、模型和推理强度。",
+    unconfigured: "自动路由已关闭：有一档没有引擎。",
     engineDefault: "引擎默认",
     ready: "● 可用",
     unavailable: "! 不可用——{reason}",
     classifierTitle: "分类器",
-    classifierHint:
-      "上面几行说的是每一档**跑什么**，这里决定**由谁来选**：打开之后，`rove api add --tier auto` 会读会话的第一句话替你选档。默认关着，从来不是必需的，也永远不会让建 session 失败——没 key、断网、超时、或者它自己没把握，都只是让你停在本来就会用的那一档上。",
+    classifierHint: "`rove api add --tier auto` 读第一句话替你选档。",
     classifierDataFlow:
-      "! 打开分类器，会话的第一句话会发给一个**不是你选的那个引擎厂商**的第三方——`jev` 是 TypeSafe System One，`custom` 是你自己填的地址。它比你的引擎更早读到这段文字。关着的时候什么都不发。",
+      "! 打开后，会话的第一句话会发给第三方（`jev` 是 TypeSafe System One，`custom` 是你填的地址）；关着的时候什么都不发。",
     classifierLabel: "选档方式",
     classifierOff: "关",
     classifierCustomLabel: "自定义",
     classifierOffHint: "——不向任何地方发送",
     classifierJevHint: "——TypeSafe System One，走你自己的 key 计费",
-    classifierCustomHint: "——你自己的接口：POST 那段文本，返回一个档位加一个置信度",
+    classifierCustomHint: "——你自己的接口：POST 文本，返回档位和置信度",
     endpointLabel: "接口地址",
     endpointUnset: "（未填——先填一个，再把「选档方式」切到自定义）",
     endpointTitle: "自定义分类器接口",
@@ -90,15 +85,14 @@ export const zh: typeof en = {
     keyNone: "未设置——enter 粘贴一个",
     keyTitle: "{env}",
     keyPlaceholder: "粘贴 key；留空则清除已存的那个",
-    keySaved: "● key 存在 ~/.rove/secrets.json（仅本人可读，不会进 state.json）",
-    keyCustomUnused:
-      "● 自定义接口不会收到 Authorization 头——它若需要凭据，把 autoRouting.classifierCustomKeyEnv 指向存它的变量",
+    keySaved: "● key 已存在本机",
+    keyCustomUnused: "● 不发 Authorization 头，需要 key 就设 autoRouting.classifierCustomKeyEnv",
     keyNoVariableTitle: "这个接口还没有 key 变量",
     keyNoVariableBody:
       "在 autoRouting.classifierCustomKeyEnv 指定存 key 的变量之前，自定义分类器接口不会收到任何 Authorization 头。先设那个——存在一个没人读的名字下面的 key，只是白白落在盘上。",
     keyWriteFailedTitle: "key 没存下",
     keyWriteFailedBody: "写不了 ~/.rove/secrets.json：{reason}。请检查目录权限和磁盘空间，再次保存。",
-    keyMissing: "! 没有 key——不会替你选档，会话保持原来的档位",
+    keyMissing: "! 没有 key，不会替你选档",
     keyPresentEnv: "● key 来自本进程环境变量 ${env}",
   },
 }

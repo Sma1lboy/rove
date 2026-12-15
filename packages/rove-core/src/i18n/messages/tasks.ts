@@ -240,10 +240,10 @@ export const zh: typeof en = {
     footer: "↑↓ 选择 · enter 移动 · esc 取消",
   },
   sync: {
-    done: "已把 {base} 合并进该工作树",
+    done: "已把 {base} 合并进该 worktree",
     alreadyCurrent: "已经和 {base} 同步",
     conflict: "合并冲突——解决后提交：{files}",
-    dirty: "请先提交工作树里的改动，再同步：{files}",
+    dirty: "请先提交 worktree 里的改动，再同步：{files}",
     failed: "同步失败：{error}",
   },
   abortOp: {
@@ -302,7 +302,7 @@ export const zh: typeof en = {
   runAgain: {
     title: "重新运行",
     source: "来自会话「{title}」的指令",
-    hint: "在新会话里重新执行这段指令，新会话有自己的分支和工作树。",
+    hint: "在新会话里重新执行这段指令，新会话有自己的分支和 worktree。",
     confirm: "重新运行",
     footer: "\u2191\u2193 滚动 · tab 编辑 \u00B7 \u2190\u2192 选择 \u00B7 enter 运行 \u00B7 esc 取消",
   },
