@@ -1,4 +1,4 @@
-import { mkdtempSync, writeFileSync } from "node:fs"
+import { mkdtempSync, realpathSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { lastPrecheck, precheckHold } from "@sma1lboy/rove-daemon/daemon/automation-precheck"
@@ -83,5 +83,17 @@ describe("precheck fire-on", () => {
     expect(prompts).toHaveLength(2)
     expect(prompts[0]).toContain("Fired by precheck (break): the previous check (")
     expect(prompts[0]).toMatch(/exited 0; this one exited 1\.[\s\S]*Before:\nwas=\n\nNow:\nwas=pass/)
+  })
+
+  it("a routine with a workDir runs its precheck there and names it in ROVE_ROUTINE_DIR", async () => {
+    const dir = realpathSync(mkdtempSync(join(tmpdir(), "rove-workdir-")))
+    const store = await tempStore()
+    const { deps } = fakeDeps({ store })
+    const command = 'echo "$ROVE_ROUTINE_DIR|$(pwd -P)"; exit 1'
+    const a = await store.create(
+      automation({ repo: undefined, workDir: dir, precheck: { command, timeoutSeconds: 10 } }),
+    )
+    expect(await runAutomationOnce(deps, a, { scheduledFor: NOW, trigger: "scheduled" })).toBe("skipped_precheck")
+    expect(store.runsFor(a.id)[0]?.precheckResult?.stdout.trim().split("\n").at(-1)).toBe(`${dir}|${dir}`)
   })
 })

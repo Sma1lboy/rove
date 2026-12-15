@@ -214,6 +214,9 @@ function avatarUrl(avatar, base) {
   return AVATAR.test(avatar) ? base + avatar : undefined
 }
 
+const EVENT_KINDS = ["ci_failed", "pr_review_requested", "issue_opened", "webhook", "local"]
+const FIRE_ON = ["pass", "change", "recover", "break"]
+
 export function readBot(text, base) {
   if (text.length > BOT_PACKAGE_MAX) return { why: `larger than ${BOT_PACKAGE_MAX} characters` }
   let data
@@ -237,16 +240,31 @@ export function readBot(text, base) {
   if (soul === undefined ? !text1(prompt, BOT_PROMPT_MAX) : prompt !== undefined && !text1(prompt, BOT_PROMPT_MAX))
     return { why: `\`prompt\` must be text of at most ${BOT_PROMPT_MAX} characters` }
   if (by !== undefined && !text1(by, 80)) return { why: "`by` must be text of at most 80 characters" }
+  const events = (r) =>
+    r.events === undefined
+      ? r.eventFilter === undefined
+      : Array.isArray(r.events) &&
+        r.events.length > 0 &&
+        r.events.every((k) => EVENT_KINDS.includes(k)) &&
+        (r.eventFilter === undefined ||
+          (r.eventFilter &&
+            typeof r.eventFilter === "object" &&
+            !Array.isArray(r.eventFilter) &&
+            ["branch", "name", "action"].every((k) => r.eventFilter[k] === undefined || text1(r.eventFilter[k], 200))))
   const routine = (r) =>
     r &&
     typeof r === "object" &&
     text1(r.name, 80) &&
-    typeof r.schedule === "string" &&
-    /^\S+( \S+){4}$/.test(r.schedule.trim()) &&
+    (r.schedule === undefined || (typeof r.schedule === "string" && /^\S+( \S+){4}$/.test(r.schedule.trim()))) &&
+    events(r) &&
+    (r.schedule !== undefined || r.events !== undefined) &&
     text1(r.prompt, BOT_PROMPT_MAX) &&
-    (r.precheck === undefined || text1(r.precheck, 2000))
+    (r.precheck === undefined || text1(r.precheck, 2000)) &&
+    (r.fireOn === undefined || (r.precheck !== undefined && FIRE_ON.includes(r.fireOn)))
   if (routines !== undefined && !(Array.isArray(routines) && routines.length <= 5 && routines.every(routine)))
-    return { why: "`routines` must be up to 5 of { name, schedule (five-field cron), prompt, precheck? }" }
+    return {
+      why: `\`routines\` must be up to 5 of { name, schedule? (five-field cron), events? (${EVENT_KINDS.join(", ")}), eventFilter?, prompt, precheck?, fireOn? (${FIRE_ON.join(", ")}, needs precheck) }, each with a schedule or events`,
+    }
   const names = (v, ok) =>
     v === undefined || (Array.isArray(v) && v.length <= 20 && v.every((s) => typeof s === "string" && ok.test(s)))
   if (

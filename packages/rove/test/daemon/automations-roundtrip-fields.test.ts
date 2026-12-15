@@ -20,6 +20,7 @@ const FULL: Omit<DeepRequired<Automation>, "id" | "nextRunAt" | "createdAt" | "u
   failureStreak: { runNumber: 1, count: 1, repeats: 1, reason: "offline", retryAt: new Date(NOW).toISOString() },
   name: "nightly audit",
   repo: "/repo",
+  workDir: "/bots/desk",
   prompt: "run the audit",
   vendor: "codex",
   model: "gpt-5.5",

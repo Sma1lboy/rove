@@ -211,6 +211,14 @@ it("a package's routines deliver into the bot's chat, and a missing requirement 
     prompt: "Review what waits on me.",
     routines: [
       { name: "Queue", schedule: "*/15 * * * *", prompt: "Look at the review queue.", precheck: "test -f queue" },
+      {
+        name: "CI",
+        events: ["ci_failed", "ci_failed"],
+        eventFilter: { branch: "main" },
+        prompt: "Say what broke.",
+        precheck: "./ci-state",
+        fireOn: "break",
+      },
     ],
     requires: { connectors: ["github"], mods: ["issues"], cli: ["osv-scanner"] },
   }
@@ -231,13 +239,27 @@ it("a package's routines deliver into the bot's chat, and a missing requirement 
 
   botDeps.has = { connector: () => true, mod: () => true, cli: () => true }
   const made = await invokeVerb("bot-create", ["--from", "https://example.test/desk.json"], { client: rpc })
-  expect(made).toMatchObject({ routines: [{ name: "Desk: Queue", schedule: "*/15 * * * *" }] })
+  expect(made).toMatchObject({
+    routines: [
+      { name: "Desk: Queue", schedule: "*/15 * * * *" },
+      { name: "Desk: CI", events: ["ci_failed"] },
+    ],
+  })
   expect(calls.filter(([n, p]) => n === "automation.create" && p.target).map(([, p]) => p)).toEqual([
     {
       name: "Desk: Queue",
       prompt: "Look at the review queue.",
       schedule: "*/15 * * * *",
+      workDir: botHome("desk"),
       precheck: { command: "test -f queue", timeoutSeconds: 120 },
+      target: { kind: "existing-tab", taskId: "T-1", tabId: "tab-1" },
+    },
+    {
+      name: "Desk: CI",
+      prompt: "Say what broke.",
+      workDir: botHome("desk"),
+      eventTriggers: [{ kind: "ci_failed", filter: { branch: "main" } }],
+      precheck: { command: "./ci-state", timeoutSeconds: 120, fireOn: "break" },
       target: { kind: "existing-tab", taskId: "T-1", tabId: "tab-1" },
     },
   ])
@@ -252,6 +274,11 @@ it("a package's routines deliver into the bot's chat, and a missing requirement 
 it("a package with a malformed routine or requirement is refused", async () => {
   for (const bad of [
     { routines: [{ name: "x", schedule: "every day", prompt: "p" }] },
+    { routines: [{ name: "x", prompt: "p" }] },
+    { routines: [{ name: "x", events: ["push"], prompt: "p" }] },
+    { routines: [{ name: "x", schedule: "0 9 * * *", eventFilter: { branch: "main" }, prompt: "p" }] },
+    { routines: [{ name: "x", events: ["local"], prompt: "p", precheck: "true", fireOn: "sometimes" }] },
+    { routines: [{ name: "x", events: ["local"], prompt: "p", fireOn: "change" }] },
     { requires: { connectors: ["slack"] } },
     { requires: { cli: ["rm -rf /"] } },
   ]) {

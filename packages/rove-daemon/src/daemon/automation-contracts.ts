@@ -46,6 +46,7 @@ export interface Automation {
   readonly id: string
   readonly name: string
   readonly repo?: string
+  readonly workDir?: string
   readonly prompt: string
   readonly vendor?: VendorId
   readonly model?: string

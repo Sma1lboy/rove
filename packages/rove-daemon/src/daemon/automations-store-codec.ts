@@ -80,6 +80,7 @@ function normalizeAutomation(value: unknown): Automation | null {
     ...(raw.notify === true ? { notify: true } : {}),
     ...(webhook ? { webhook } : {}),
     ...(nonEmptyString(raw.baseRef) ? { baseRef: raw.baseRef } : {}),
+    ...(nonEmptyString(raw.workDir) ? { workDir: raw.workDir } : {}),
     ...(typeof raw.engineFallback === "string" ? { engineFallback: raw.engineFallback } : {}),
     ...(typeof raw.engineRoute?.active === "string" &&
     raw.engineRoute.holds &&

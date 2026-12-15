@@ -30,6 +30,8 @@ var ROVE_I18N = (function () {
     'det.promptFail': '暂时读不到这个包文件。',
     'det.routinesH': '它会建的定时任务',
     'det.precheck': '先跑',
+    'det.events': '事件',
+    'det.fireOn': '触发条件',
     'det.needsH': '安装前需要',
     'det.afterInstall': '装完之后 bot 会自动打开它的固定会话并先开口打招呼，不需要你再发第一条消息。',
     'bot.desc.rove': '管好本机的 Rove 会话、定时任务和模组，也能教你怎么用。',
@@ -50,7 +52,7 @@ var ROVE_I18N = (function () {
     'fmt.d6': '作者名，显示在卡片和详情页上。',
     'fmt.either': '没有 soul 时必填',
     'fmt.d7': '完整的 SOUL.md，最多 8000 个字符：一个 <span class="mono">#</span> 标题，下面是若干 <span class="mono">##</span> 小节，比如 Who I am、What I am for、How I talk、Boundaries。原样写入，有它时以它为准、不再用 <span class="mono">prompt</span>。Boundaries 里没有「I ask before merging, publishing, deleting, or messaging anyone else.」这条时，Rove 会补上。',
-    'fmt.d8': '最多 5 个 <span class="mono">{ name, schedule, prompt, precheck? }</span>。每个都会建成一个定时任务，按 cron <span class="mono">schedule</span> 把 <span class="mono">prompt</span> 发进 bot 的对话；<span class="mono">precheck</span> 是一条 shell 命令，退出码非 0 就跳过这次。可以在定时任务里暂停或删除。',
+    'fmt.d8': '最多 5 个 <span class="mono">{ name, schedule?, events?, eventFilter?, prompt, precheck?, fireOn? }</span>。每个都会建成一个定时任务，按 cron <span class="mono">schedule</span>、或在 <span class="mono">events</span> 里的事件（ci_failed、pr_review_requested、issue_opened、webhook、local）发生时，把 <span class="mono">prompt</span> 发进 bot 的对话，两者至少写一个。<span class="mono">precheck</span> 是一条 shell 命令，在 bot 的家目录里跑（<span class="mono">$ROVE_ROUTINE_DIR</span> 就是这个目录），退出码非 0 就跳过这次；<span class="mono">fireOn</span> 改成在结果变化（change）、恢复（recover）或出错（break）时才触发。可以在定时任务里暂停或删除。',
     'fmt.d9': '<span class="mono">{ connectors?, mods?, cli? }</span>：connector 可选 github、lark、weixin，mod 写 id，CLI 写 PATH 上的命令名。缺了哪样，安装会先停下并列出来，什么都不会建。',
     'bring.h': '把别家的助手搬过来，或者发布你自己的。',
     'bring.th1': '步骤', 'bring.th2': '发生什么',
@@ -98,6 +100,8 @@ var ROVE_I18N = (function () {
     'det.promptFail': 'Could not load this bot package.',
     'det.routinesH': 'Routines it sets up',
     'det.precheck': 'precheck',
+    'det.events': 'on',
+    'det.fireOn': 'fires on',
     'det.needsH': 'It needs',
     'det.afterInstall': 'Once installed, the bot opens its pinned session and greets you on its own, with no first message needed.',
     'fmt.h': 'A bot is one JSON file.',
@@ -112,7 +116,7 @@ var ROVE_I18N = (function () {
     'fmt.d6': 'Author name shown on the card and detail page.',
     'fmt.either': 'Required without soul',
     'fmt.d7': 'A whole SOUL.md up to 8,000 characters: a <span class="mono">#</span> title, then <span class="mono">##</span> sections such as Who I am, What I am for, How I talk and Boundaries. Written as is and wins over <span class="mono">prompt</span>. If Boundaries lacks “I ask before merging, publishing, deleting, or messaging anyone else.”, Rove adds it.',
-    'fmt.d8': 'Up to 5 of <span class="mono">{ name, schedule, prompt, precheck? }</span>. Each becomes a routine that sends <span class="mono">prompt</span> into the bot’s chat on the cron <span class="mono">schedule</span>; a <span class="mono">precheck</span> shell command that exits non-zero skips the run. You can pause or delete them in Routines.',
+    'fmt.d8': 'Up to 5 of <span class="mono">{ name, schedule?, events?, eventFilter?, prompt, precheck?, fireOn? }</span>. Each becomes a routine that sends <span class="mono">prompt</span> into the bot’s chat on the cron <span class="mono">schedule</span>, when one of its <span class="mono">events</span> happens (ci_failed, pr_review_requested, issue_opened, webhook, local), or both; it needs at least one. A <span class="mono">precheck</span> shell command runs in the bot’s home (<span class="mono">$ROVE_ROUTINE_DIR</span> names it) and a non-zero exit skips the run; <span class="mono">fireOn</span> makes it fire only when the result changes (change), recovers (recover) or breaks (break). You can pause or delete them in Routines.',
     'fmt.d9': '<span class="mono">{ connectors?, mods?, cli? }</span>: connectors from github, lark and weixin, mod ids, and commands on PATH. Install stops and says what is missing before it makes anything.',
     'bring.h': 'Bring a bot from another tool, or publish your own.',
     'bring.th1': 'Step', 'bring.th2': 'What happens',
@@ -304,8 +308,14 @@ var ROVE_I18N = (function () {
     var html = '';
     if (jobs.length) {
       html += '<h3>' + esc(ROVE_I18N.t('det.routinesH')) + '</h3><pre>' + jobs.map(function (r) {
-        return esc(r.schedule) + '  ' + esc(r.name) + '\n  ' + esc(r.prompt) +
-          (r.precheck ? '\n  ' + esc(ROVE_I18N.t('det.precheck')) + ': ' + esc(r.precheck) : '');
+        var on = Array.isArray(r.events) ? r.events : [];
+        var f = r.eventFilter || {};
+        var filter = ['branch', 'name', 'action'].filter(function (k) { return f[k]; }).map(function (k) { return k + '=' + f[k]; });
+        return esc(r.schedule || '') + (r.schedule ? '  ' : '') + esc(r.name) +
+          (on.length ? '\n  ' + esc(ROVE_I18N.t('det.events')) + ': ' + esc(on.join(', ')) + (filter.length ? ' (' + esc(filter.join(', ')) + ')' : '') : '') +
+          '\n  ' + esc(r.prompt) +
+          (r.precheck ? '\n  ' + esc(ROVE_I18N.t('det.precheck')) + ': ' + esc(r.precheck) : '') +
+          (r.fireOn ? '\n  ' + esc(ROVE_I18N.t('det.fireOn')) + ': ' + esc(r.fireOn) : '');
       }).join('\n\n') + '</pre>';
     }
     if (needs.length) html += '<h3>' + esc(ROVE_I18N.t('det.needsH')) + '</h3><p class="det-note">' + needs.map(esc).join(', ') + '</p>';
