@@ -133,7 +133,8 @@ function resolve(value: Json, now: number): Json {
 }
 
 export function answer(op: string, args: Obj = {}, now = Date.now()): Json {
-  if (op.startsWith("bots.group") || op.startsWith("bots.board")) return demoGroups(op, args) as unknown as Json
+  if (op.startsWith("bots.group") || op.startsWith("bots.board") || op.startsWith("bots.owner"))
+    return demoGroups(op, args) as unknown as Json
   if (op === "tasks.tabs" && Array.isArray(args.taskIds)) {
     const tabsByTask: Obj = {}
     for (const id of args.taskIds) {

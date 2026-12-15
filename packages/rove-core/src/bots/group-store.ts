@@ -16,7 +16,7 @@ import {
   groupBusy,
   messageAt,
 } from "./group.ts"
-import { botsDir } from "./store.ts"
+import { type BotLook, botLook, botsDir } from "./store.ts"
 
 const root = () => join(dirname(botsDir()), "bot-groups")
 const valid = /^[a-f0-9-]{36}$/
@@ -35,6 +35,21 @@ function save(path: string, value: unknown): void {
   const tmp = `${path}.${process.pid}.tmp`
   writeFileSync(tmp, JSON.stringify(value), { mode: 0o600 })
   renameSync(tmp, path)
+}
+
+const ownerFile = () => join(root(), "owner.json")
+
+export function readOwnerLook(): BotLook | undefined {
+  try {
+    return botLook(JSON.parse(readFileSync(ownerFile(), "utf8")).look)
+  } catch {
+    return undefined
+  }
+}
+
+export function saveOwnerLook(look: BotLook | null): void {
+  mkdirSync(root(), { recursive: true })
+  save(ownerFile(), look ? { look } : {})
 }
 
 function stored(id: string): BotGroup {

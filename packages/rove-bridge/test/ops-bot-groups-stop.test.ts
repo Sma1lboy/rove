@@ -73,6 +73,18 @@ async function send({ id, updated }: BotGroup, text: string, extra: Record<strin
 const turnOf = async (id: string) => (await read(id)).turn
 const queueOf = async (id: string) => (await read(id)).queue ?? []
 
+test("the owner's own face is saved, read back, refused when malformed and cleared by null", async () => {
+  expect(await run<{ look?: unknown }>("ownerLook", {})).toEqual({})
+  const look = { hair: "bob", color: "#f58a4b", acc: ["glasses"] }
+  await run("ownerLookSet", { look })
+  expect(await run<{ look?: unknown }>("ownerLook", {})).toEqual({ look })
+  await expect(run("ownerLookSet", { look: { hair: "../x" } })).rejects.toThrow("look: bad hair")
+  expect(await run<{ look?: unknown }>("ownerLook", {})).toEqual({ look })
+  expect((await run<{ groups: unknown[] }>("groups", {})).groups).toEqual([])
+  await run("ownerLookSet", { look: null })
+  expect(await run<{ look?: unknown }>("ownerLook", {})).toEqual({})
+})
+
 test("after a restart cut a reply short, reading never runs a bot; the owner resumes the waiting message", async () => {
   const group = await create()
   const blocked = Promise.withResolvers<string>()

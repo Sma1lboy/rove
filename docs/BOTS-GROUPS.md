@@ -35,7 +35,7 @@ It works like a group chat with people. Whoever you **@** answers; the others ch
 
 Bots that stay quiet leave no line in the chat. Errors, unavailable bots, a stopped bot, and the 24-call or 10-minute limit still show.
 
-A reply appears in the chat as it is written, from its first words. Above the composer, a strip shows the faces of the bots typing right now (up to three, then **+N**). A bot counts as typing only once the first words of its reply arrive from its engine; deciding and choosing not to answer show nothing. An engine that does not stream shows its reply when it lands. Click the strip to stop one bot or all of them. **Stop** in the composer works at any time and ends every call that is running. A reply stopped part-way keeps the words already shown, marked **Stopped here**.
+A reply appears in the chat as it is written, from its first words. Above the composer, a strip shows the faces of the bots typing right now (up to three, then **+N**). A bot counts as typing only once the first words of its reply arrive from its engine; deciding and choosing not to answer show nothing. An engine that does not stream shows its reply when it lands. The reply being written has its own stop button at its bottom right: it ends that bot only, and the others keep writing. Click the strip to stop one bot or all of them. The composer has no stop button, so you can keep typing and sending while bots write; what you had typed stays. A reply stopped part-way keeps the words already shown, marked **Stopped here**.
 
 To cut in while bots are writing, start your message with a stop word: "等等", "停", "先别…", "不对", "算了", "stop", "wait", "hold on", "never mind". The replies stop and your message goes out next. Any other message waits its turn.
 
@@ -48,7 +48,7 @@ Messages read like a team chat: name, face and time, with runs by one author joi
 Hover a message (tap it on a phone, or Tab to it) for **Reply**, **Thread**, **Add to board** and **Copy** at its bottom right. When the board has open items, the header shows how many are to do; click it to open the board.
 
 - **Reply** quotes the message in one line. Click the quote to jump back to the original; the original shows **N replies**. Replying to a bot's message reaches that bot. An @ inside the quote counts for nothing.
-- **Thread** opens the message in the side panel with its own replies and composer. Thread messages stay out of the main chat.
+- **Thread** opens the message in the side panel with its own replies and composer. Thread messages stay out of the main chat: a reply to a thread is written in the thread, and the typing strip shows above the thread's composer, not the main one.
 - **Add to board** keeps the message on the group's board.
 
 Reading back up doesn't move when new messages arrive; **Latest** takes you down again.
@@ -57,7 +57,8 @@ Reading back up doesn't move when new messages arrive; **Latest** takes you down
 
 The button beside **⋯** opens a column on the right (a sheet on a phone or narrow window; there it is **⋯ → Group info**). It is closed until you open it, and it is one list, top to bottom:
 
-- **Members**: you, marked **Owner**, then each bot's face and what it is for (from its `SOUL.md`). Click a bot to put `@name` in the composer; the icon on the right opens your private chat with it. While a bot writes its row says **Typing** and has **Stop**.
+- **Members**: you, marked **Owner**, with your own face, then each bot's face and what it is for (from its `SOUL.md`). Click a bot to put `@name` in the composer; the icon on the right opens your private chat with it. While a bot writes its row says **Typing** and has **Stop**.
+- **Your avatar**: the pencil on your row, or your face on any message you sent, opens the same hair, colour and extras picker bots have. It is saved on this machine's Rove, so every browser and phone connected to it shows it. **Use the default** brings the starting face back.
 - **Board**: one board per group for todos, decisions, points and https links. **+** adds one. Each item shows who added it and when, and jumps to the message it came from. You can tick todos and remove items; finished todos fold under **Done**. A bot writes on the board only when your message asks for it ("记到白板上", "记一下", "add a todo", "note it down"); otherwise the board is yours. What a bot adds is tied to that reply (**+N on the board** under it jumps to those items), and a stopped bot adds nothing. Bots see the newest 20 items.
 - **Threads**: every thread, newest first. The section is hidden until there is one.
 - **Group**: how replies work, **Edit group** and **Dissolve group**.

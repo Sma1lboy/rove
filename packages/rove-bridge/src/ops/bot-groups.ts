@@ -18,9 +18,11 @@ import {
   listGroups,
   postGroup,
   readMessage,
+  readOwnerLook,
   readThread,
   readThreads,
   saveGroup,
+  saveOwnerLook,
   stopGroupTurn,
   takeQueued,
   threadTurns,
@@ -37,7 +39,7 @@ import {
   groupMembers,
   interrupts,
 } from "@sma1lboy/rove-core/bots/group.ts"
-import { BOT_CONNECTOR, getBot, readBotFile } from "@sma1lboy/rove-core/bots/store.ts"
+import { BOT_CONNECTOR, botLook, getBot, readBotFile } from "@sma1lboy/rove-core/bots/store.ts"
 import { promptAttachmentsDir } from "@sma1lboy/rove-core/env.ts"
 import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/protocol"
 import { BridgeError } from "../protocol.ts"
@@ -297,6 +299,28 @@ export const groupOps: OpTable = {
       stopGroupTurn(id, seq)
       abortGroupTurn(id, seq)
       return { ok: true }
+    },
+  },
+  "bots.ownerLook": {
+    kind: "read",
+    destructive: false,
+    wraps: "readOwnerLook: the face the owner picked for themself in group chats; no look means the default face",
+    async run() {
+      const look = readOwnerLook()
+      return look ? { look } : {}
+    },
+  },
+  "bots.ownerLookSet": {
+    kind: "write",
+    destructive: false,
+    wraps: "saveOwnerLook: the owner's own hair, hair colour and accessories; a null look brings the default face back",
+    async run(args) {
+      try {
+        saveOwnerLook(args.look === null ? null : botLook(args.look))
+      } catch (err) {
+        throw new BridgeError("BAD_ARGS", `look: ${err instanceof Error ? err.message : String(err)}`)
+      }
+      return {}
     },
   },
   "bots.groupInfo": {

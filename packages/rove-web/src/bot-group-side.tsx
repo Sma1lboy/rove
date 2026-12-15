@@ -7,16 +7,17 @@ import {
   type GroupTurn,
   memberLabel,
 } from "@sma1lboy/rove-core/bots/group.ts"
-import { IconMessage, IconUser } from "@tabler/icons-react"
+import { IconMessage, IconPencil } from "@tabler/icons-react"
 import { useEffect, useRef, useState } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
 import { BotAvatar } from "./bot-avatar.tsx"
-import { stopMember } from "./bot-group-activity.tsx"
+import { ActivityStrip, stopMember } from "./bot-group-activity.tsx"
 import { BoardPane } from "./bot-group-board.tsx"
 import { GroupComposer } from "./bot-group-composer.tsx"
 import { dissolveGroup } from "./bot-group-dialog.tsx"
-import { type GroupMsg, clock, engineErrors, typing } from "./bot-group-messages.ts"
+import { type GroupMsg, clock, engineErrors, turnIn, typing } from "./bot-group-messages.ts"
 import { GroupStream, type StreamActions } from "./bot-group-stream.tsx"
+import { OwnerAvatar, openOwnerLook } from "./bot-owner.tsx"
 import { t } from "./i18n/index.ts"
 import type { AppModel } from "./model.ts"
 import { openTaskRow } from "./rail-keys.ts"
@@ -74,11 +75,19 @@ function Members(props: SideProps) {
       </h3>
       <ul className="m-0 flex list-none flex-col p-0">
         <li className="flex min-h-11 items-center gap-2.5 py-1.5" data-group-owner="">
-          <span className="grid size-8 flex-none place-items-center rounded-full bg-secondary text-muted-foreground">
-            <IconUser className="size-4" aria-hidden="true" />
-          </span>
+          <OwnerAvatar className="block size-8 flex-none object-contain" />
           <span className="min-w-0 flex-auto truncate font-medium text-foreground">{t("bots.you")}</span>
           <span className="flex-none font-sans text-meta text-subtle-foreground">{t("bots.owner")}</span>
+          <Button
+            variant="icon"
+            className="flex-none"
+            aria-label={t("bots.ownerFace")}
+            title={t("bots.ownerFace")}
+            data-owner-face=""
+            onClick={() => openOwnerLook(props.model)}
+          >
+            <IconPencil className="size-4" aria-hidden="true" />
+          </Button>
         </li>
         {group.members.map((member) => {
           const task = props.task(member.taskId)
@@ -211,7 +220,9 @@ function ThreadPane(props: SideProps & { root: string }) {
   const box = useRef<HTMLDivElement>(null)
   const latest = read.value?.turns ?? []
   const seen = new Set(latest.map((x) => x.seq))
-  const turns = [...earlier.turns.filter((x) => !seen.has(x.seq)), ...latest]
+  const live = turnIn(props.turn, root)
+  const turns = [...earlier.turns.filter((x) => !seen.has(x.seq)), ...latest.filter((x) => x.seq !== live?.seq)]
+  if (live) turns.push(live)
   const more = !!read.value && latest.length >= THREAD_PAGE && earlier.more
   const loading = useRef(false)
   const older = async (): Promise<boolean> => {
@@ -286,18 +297,21 @@ function ThreadPane(props: SideProps & { root: string }) {
           </div>
         </>
       )}
-      <GroupComposer
-        model={model}
-        thread={thread}
-        disabled={false}
-        reload={() => {
-          read.reload()
-          props.reload()
-        }}
-        inThread={root}
-        reply={reply}
-        clearReply={() => setReply(null)}
-      />
+      <div className="flex flex-none flex-col px-2 pb-1">
+        <ActivityStrip model={model} id={group.id} turn={live} task={props.task} reload={props.reload} />
+        <GroupComposer
+          model={model}
+          thread={thread}
+          disabled={false}
+          reload={() => {
+            read.reload()
+            props.reload()
+          }}
+          inThread={root}
+          reply={reply}
+          clearReply={() => setReply(null)}
+        />
+      </div>
     </div>
   )
 }
