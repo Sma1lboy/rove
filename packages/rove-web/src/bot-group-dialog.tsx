@@ -3,6 +3,7 @@ import { IconPlus } from "@tabler/icons-react"
 import { useState } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
 import { BotAvatar } from "./bot-avatar.tsx"
+import { forgetGroup } from "./bot-group-messages.ts"
 import { GroupFace } from "./bot-group-rows.tsx"
 import {
   botRef,
@@ -265,6 +266,7 @@ export function dissolveGroup(model: AppModel, group: BotGroup) {
           throw new Error(t("bots.dissolveError"))
         })
         goneGroups.add(group.id)
+        forgetGroup(group.id)
         groupsChanged()
         if (botGroupFocus.get() === group.id) botGroupFocus.set(null)
       }}

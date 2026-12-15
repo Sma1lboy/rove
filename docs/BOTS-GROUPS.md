@@ -53,6 +53,8 @@ Hover a message (tap it on a phone, or Tab to it) for **Reply**, **Thread**, **A
 
 Reading back up doesn't move when new messages arrive; **Latest** takes you down again.
 
+A group you have opened before shows its latest messages at once when you come back to it or reload, from a copy your browser keeps for the six most recent groups. Rove then checks with your computer. If you press Send before that check is back, the message waits for it; if the members turn out to have changed, nothing is sent, your draft stays, and the composer tells you to look at who is here first. Dissolving a group deletes its copy.
+
 ## Group info
 
 The button beside **⋯** opens a column on the right (a sheet on a phone or narrow window; there it is **⋯ → Group info**). It is closed until you open it, and it is one list, top to bottom:

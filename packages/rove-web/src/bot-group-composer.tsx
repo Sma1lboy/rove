@@ -4,6 +4,7 @@ import {
   GROUP_MESSAGE_LIMIT,
   GROUP_QUEUE,
   GROUP_TEXT_FILE_BYTES,
+  type GroupMember,
   type GroupQueued,
   type GroupThread,
   groupBusy,
@@ -83,6 +84,7 @@ export function GroupComposer({
   model,
   thread,
   disabled,
+  confirm,
   reload,
   reply,
   clearReply,
@@ -92,6 +94,7 @@ export function GroupComposer({
   model: AppModel
   thread: GroupThread
   disabled: boolean
+  confirm?: () => Promise<GroupThread>
   reload: () => void
   reply?: GroupMsg | null
   clearReply?: () => void
@@ -176,16 +179,26 @@ export function GroupComposer({
         : queue.length >= GROUP_QUEUE && busy
           ? t("bots.queueFull")
           : null
-  const ready_ = !!message && !/(?:^|\s)@$/.test(message) && !sending && !disabled && !error
+  const ready_ = !!message && !/(?:^|\s)@$/.test(message) && !sending && !(disabled && !confirm) && !error
   async function send() {
     if (!ready_) return
     setFailed(null)
     setSending(true)
     try {
       const files = (await ready()).flatMap((a) => (a.path ? [{ path: a.path, name: a.name }] : []))
+      const now = disabled && confirm ? (await confirm()).group : group
+      const same = (list: readonly GroupMember[]) =>
+        list
+          .map((m) => m.taskId)
+          .sort()
+          .join()
+      if (same(now.members) !== same(group.members)) {
+        setFailed(t("bots.groupMembersChanged"))
+        return
+      }
       await model.client.request("bots.groupSend", {
-        id: group.id,
-        updated: group.updated,
+        id: now.id,
+        updated: now.updated,
         text: message,
         queue: true,
         ...(files.length && { files }),
@@ -196,8 +209,13 @@ export function GroupComposer({
       clear()
       clearReply?.()
     } catch (err) {
+      const why = err instanceof Error ? err.message : ""
       setFailed(
-        err instanceof Error && /not found/.test(err.message) ? t("bots.quoteMissing") : t("bots.groupSendError"),
+        /Unknown group/.test(why)
+          ? t("bots.groupGone")
+          : /not found/.test(why)
+            ? t("bots.quoteMissing")
+            : t("bots.groupSendError"),
       )
     } finally {
       reload()

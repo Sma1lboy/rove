@@ -22,6 +22,7 @@ The owner's PRs get two gates: local `bun run pre-pr` and the cloud `unit-gate` 
 | visual ground truth (`bun run visual`) | no | yes | rove | no | yes |
 | built CLI answers `weixin` / `lark` | no | yes | rove | no | yes |
 | `web:align` | if rove-web `src` or the check changed | same | no | no | no |
+| chat open (`e2e:chat-open`) | if a chat's loading code, the demo or the check changed | same | no | no | no |
 | script tests (`scripts/*.test.mjs`) | yes | yes | no | no | 3 files |
 | typecheck | tsgo | tsgo | no | tsc and tsgo | tsc and tsgo |
 | lint | yes | yes | no | yes | yes |
