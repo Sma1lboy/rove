@@ -23,7 +23,7 @@ export function CheckRow({
   return (
     <div
       className={cn(
-        "flex items-center gap-2.5 px-3 py-2.5 transition-colors",
+        "flex items-center gap-2.5 rounded-sm px-2 py-1.5 transition-colors",
         checked && !disabled && "bg-primary-soft",
         disabled && "opacity-65",
       )}
