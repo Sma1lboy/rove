@@ -147,7 +147,7 @@ export function Row(props: {
     <div
       data-msg={m.ref}
       tabIndex={-1}
-      className={`group/msg relative flex gap-2.5 rounded-md px-2 [--act:1.25rem] touch:[--act:2.25rem] ${head ? "mt-2.5 pt-1" : ""} pb-0.5 outline-none transition-colors duration-120 motion-safe:animate-fade-in data-flash:bg-primary-soft`}
+      className={`group/msg relative flex gap-2.5 rounded-md px-2 [--act:1.25rem] touch:[--act:2.25rem] ${head ? "mt-2.5 pt-1" : ""} pb-0.5 outline-none focus-visible:bg-accent/50 transition-colors duration-120 motion-safe:animate-fade-in data-flash:bg-primary-soft`}
     >
       <div className="w-8 flex-none">{head && <Face m={m} task={props.task} />}</div>
       <div className="min-w-0 flex-1">
