@@ -1,25 +1,69 @@
-import { useEffect, useRef, useState } from "react"
+import { IconClock, IconPlug, IconShieldOff } from "@tabler/icons-react"
+import { type ReactNode, useEffect, useRef, useState } from "react"
 import { BotAvatar } from "./bot-avatar.tsx"
 import { useNewBotEngine } from "./bot-engine-picker.tsx"
 import { BotLookPicker, FIRST_LOOK } from "./bot-look.tsx"
-import { BOT_WAKE, type BotLook, isBot, loadBotFace, warmBotParts } from "./bots.ts"
+import { ROLES, ROLE_IDS, type Start, botRequest, botStart } from "./bot-start.ts"
+import { type BotLook, isBot, loadBotFace, warmBotParts } from "./bots.ts"
 import { t } from "./i18n/index.ts"
 import type { AppModel } from "./model.ts"
 import { launchPanel } from "./panel-state.ts"
+import { useRemembered } from "./remembered.ts"
 import { useStore } from "./store.ts"
-import { dialog, page } from "./ui.ts"
-import { BOT_AVATAR_NEW, BOT_DIALOG_BODY, BOT_FIRST, BOT_ROW_SUB } from "./ui/bot.ts"
+import { closeDialog, dialog, page } from "./ui.ts"
+import {
+  BOT_AVATAR_ROW,
+  BOT_AVATAR_START,
+  BOT_DEFAULTS,
+  BOT_DEFAULT_LINE,
+  BOT_HEAD,
+  BOT_LOOK_BOX,
+  BOT_ROW_TEXT,
+  BOT_START,
+  BOT_STARTS,
+  BOT_START_SUB,
+  BOT_STEP,
+} from "./ui/bot.ts"
 import { Button } from "./ui/button.tsx"
 import { DialogActions, DialogShell, useSubmit } from "./ui/dialogs.tsx"
 import { ErrorLine } from "./ui/error-line.tsx"
+import { TEXTAREA } from "./ui/form.ts"
+import { MenuBackRow } from "./ui/menu-back.tsx"
 import { DIALOG_BODY } from "./ui/overlay.ts"
-import { INPUT } from "./ui/text.ts"
+import { ACTIONS, INPUT } from "./ui/text.ts"
 
 const ROVE_HOME = /[\\/]bots[\\/]rove$/
 
 export interface BotReturn {
   readonly made: (taskId: string) => void
   readonly cancelled: () => void
+}
+
+function BotDefaults({ model, needsGithub }: { model: AppModel; needsGithub: boolean }) {
+  const hub = useRemembered<{ status: { account: string | null } | null }>(model, "github.status", {}).value
+  const account = hub?.status?.account
+  const line = (icon: ReactNode, text: string, warn = false) => (
+    <li className={BOT_DEFAULT_LINE}>
+      {icon}
+      <span className={warn ? "text-warning" : undefined}>{text}</span>
+    </li>
+  )
+  return (
+    <section className={BOT_DEFAULTS} aria-labelledby="bot-defaults">
+      <h4 id="bot-defaults" className={BOT_HEAD}>
+        {t("bots.defaults")}
+      </h4>
+      <ul>
+        {line(<IconShieldOff aria-hidden="true" />, t("bots.defaultsActs"))}
+        {line(<IconClock aria-hidden="true" />, t("bots.defaultsWakes"))}
+        {line(
+          <IconPlug aria-hidden="true" />,
+          account ? t("bots.defaultsGithub", { account }) : t(hub ? "bots.defaultsNoGithub" : "bots.defaultsChat"),
+          needsGithub && !!hub && !account,
+        )}
+      </ul>
+    </section>
+  )
 }
 
 function NewBotDialog({ model, back }: { model: AppModel; back?: BotReturn }) {
@@ -37,17 +81,30 @@ function NewBotDialog({ model, back }: { model: AppModel; back?: BotReturn }) {
   const bots = (payload?.tasks ?? []).filter(isBot)
   const hiddenRove = payload?.archived?.some((task) => isBot(task) && ROVE_HOME.test(task.repo))
   const hasRove = bots.some((task) => ROVE_HOME.test(task.repo))
+  const [start, setStart] = useState<Start | null>(null)
   const [name, setName] = useState("")
-  const [first, setFirst] = useState(!hasRove)
+  const [purpose, setPurpose] = useState("")
+  const [looks, setLooks] = useState(false)
   const { engine, picker } = useNewBotEngine(model)
   const [look, setLook] = useState<BotLook>(FIRST_LOOK)
   const { busy, error, submit } = useSubmit()
-  const create = (args: Record<string, unknown>, wake: string) =>
+  const title = t(bots.length > 0 ? "bots.fresh" : "bots.first")
+  const pick = (next: Start) => {
+    const draft = botStart(
+      next,
+      bots.map((task) => task.label),
+    )
+    setName(draft.name)
+    setPurpose(draft.purpose)
+    setLook(draft.look ?? FIRST_LOOK)
+    setLooks(false)
+    setStart(next)
+  }
+  const create = (args: Record<string, unknown>) =>
     submit(async () => {
       const { taskId } = await model.client.request<{ taskId: string }>("bots.create", {
         ...args,
         ...(engine ? { engine } : {}),
-        hello: `${BOT_WAKE}${wake}`,
       })
       void loadBotFace(model, taskId)
       if (back) {
@@ -58,54 +115,113 @@ function NewBotDialog({ model, back }: { model: AppModel; back?: BotReturn }) {
       launchPanel(taskId, "bot")
       model.selectWhenListed(taskId)
     })
-  if (first)
+  const row = (id: Start, label: string, sub: string, face: ReactNode) => (
+    <Button key={id} variant="row" className={BOT_START} onClick={() => pick(id)}>
+      {face}
+      <span className={BOT_ROW_TEXT}>
+        {label}
+        <span className={BOT_START_SUB}>{sub}</span>
+      </span>
+    </Button>
+  )
+  if (start === null)
     return (
-      <DialogShell title={t(bots.length > 0 ? "bots.fresh" : "bots.first")}>
-        <form
-          className={DIALOG_BODY}
-          onSubmit={(e) => {
-            e.preventDefault()
-            if (!busy) void create({ template: "rove" }, t("bots.wakeRove"))
-          }}
-        >
-          <BotAvatar task={{ repo: "rove" }} className={BOT_AVATAR_NEW} followEyes />
-          <p className={BOT_FIRST}>
-            Rove
-            <span className={BOT_ROW_SUB}>{t("bots.roveHint")}</span>
-          </p>
-          {!hiddenRove && picker}
-          <Button variant="link" className="self-center" disabled={busy} onClick={() => setFirst(false)}>
-            {t("bots.other")}
-          </Button>
-          <ErrorLine>{error}</ErrorLine>
-          <DialogActions busy={busy} submitLabel={t("bots.use")} />
-        </form>
+      <DialogShell title={title}>
+        <div className={DIALOG_BODY}>
+          <p className="text-muted-foreground">{t("bots.starts")}</p>
+          <div className={BOT_STARTS}>
+            {!hasRove &&
+              row("rove", "Rove", t("bots.roveHint"), <BotAvatar task={{ repo: "rove" }} className={BOT_AVATAR_ROW} />)}
+            {ROLE_IDS.map((id) =>
+              row(
+                id,
+                t(`bots.role_${id}`),
+                t(`bots.roleFor_${id}`),
+                <BotAvatar task={{ repo: id }} className={BOT_AVATAR_ROW} face={{ images: {}, look: ROLES[id] }} />,
+              ),
+            )}
+            {row(
+              "own",
+              t("bots.own"),
+              t("bots.ownHint"),
+              <BotAvatar task={{ repo: "" }} className={BOT_AVATAR_ROW} face={{ images: {}, look: {} }} />,
+            )}
+          </div>
+          <div className={ACTIONS}>
+            <Button variant="link" onClick={closeDialog}>
+              {t("dialog.cancel")}
+            </Button>
+          </div>
+        </div>
       </DialogShell>
     )
+  const rove = start === "rove"
+  const called = name.trim()
+  const taken = !rove && bots.some((task) => task.label.toLowerCase() === called.toLowerCase())
+  const ready = rove || (!!called && !taken)
   return (
-    <DialogShell title={t("bots.fresh")}>
+    <DialogShell title={title}>
       <form
-        className={BOT_DIALOG_BODY}
+        className={`${DIALOG_BODY} ${BOT_STEP}`}
         onSubmit={(e) => {
           e.preventDefault()
-          if (name.trim() && !busy) void create({ name: name.trim(), look }, t("bots.wake"))
+          if (busy || !ready) return
+          void create(botRequest(rove ? "rove" : { name, purpose, look }))
         }}
       >
-        <BotAvatar task={{ repo: name.trim() }} className={BOT_AVATAR_NEW} face={{ images: {}, look }} followEyes />
-        <input
-          className={`${INPUT} flex-none text-center`}
-          aria-label={t("bots.name")}
-          placeholder={t("bots.name")}
-          // biome-ignore lint/a11y/noAutofocus: a dialog's only field
-          autoFocus
-          spellCheck={false}
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-        />
-        <BotLookPicker look={look} onChange={setLook} />
-        {picker}
-        <ErrorLine className="flex-none">{error}</ErrorLine>
-        <DialogActions busy={busy || !name.trim()} submitLabel={t("bots.create")} />
+        <MenuBackRow label={t("bots.starts")} ruled={false} onClick={() => setStart(null)} />
+        {rove ? (
+          <div className="flex items-center gap-3">
+            <BotAvatar task={{ repo: "rove" }} className={BOT_AVATAR_START} followEyes />
+            <p className={BOT_ROW_TEXT}>
+              Rove
+              <span className={BOT_START_SUB}>{t("bots.roveHint")}</span>
+            </p>
+          </div>
+        ) : (
+          <>
+            <div className="flex items-center gap-3">
+              <BotAvatar
+                task={{ repo: name.trim() }}
+                className={BOT_AVATAR_START}
+                face={{ images: {}, look }}
+                followEyes
+              />
+              <input
+                className={`${INPUT} min-w-0 flex-auto`}
+                aria-label={t("bots.name")}
+                placeholder={t("bots.name")}
+                // biome-ignore lint/a11y/noAutofocus: the one field a blank bot still needs
+                autoFocus={start === "own"}
+                spellCheck={false}
+                maxLength={80}
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+              />
+              <Button variant="link" className="flex-none" aria-expanded={looks} onClick={() => setLooks(!looks)}>
+                {t("bots.faceEdit")}
+              </Button>
+            </div>
+            {looks && (
+              <div className={BOT_LOOK_BOX}>
+                <BotLookPicker look={look} onChange={setLook} />
+              </div>
+            )}
+            <textarea
+              className={`${INPUT} ${TEXTAREA} flex-none`}
+              aria-label={t("bots.purpose")}
+              placeholder={t("bots.purposeHint")}
+              maxLength={2000}
+              rows={3}
+              value={purpose}
+              onChange={(e) => setPurpose(e.target.value)}
+            />
+          </>
+        )}
+        {!(rove && hiddenRove) && picker}
+        <BotDefaults model={model} needsGithub={start === "prs"} />
+        <ErrorLine className="flex-none">{taken ? t("bots.nameTaken", { name: called }) : error}</ErrorLine>
+        <DialogActions busy={busy || !ready} submitLabel={t(rove ? "bots.use" : "bots.create")} />
       </form>
     </DialogShell>
   )

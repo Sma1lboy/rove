@@ -24,8 +24,17 @@ export const BOT_ROW_SUB = "truncate text-meta text-subtle-foreground"
 export const BOT_ASKS_LINK = `cursor-pointer underline decoration-dotted underline-offset-2 ${EASE_COLORS} hover:text-foreground`
 
 export const BOT_AVATAR_NEW = `${BOT_AVATAR} mx-auto my-1 size-28 short:my-0 short:size-18`
-export const BOT_FIRST = "flex flex-col items-center gap-0.5 text-center"
 export const BOT_DIALOG_BODY = "flex min-h-0 flex-1 flex-col gap-3 [&_p]:m-0"
+export const BOT_AVATAR_START = `${BOT_AVATAR} size-14 short:size-11 w-narrow:size-11`
+export const BOT_START = `flex w-full min-w-0 items-center gap-2.5 rounded-md px-2 py-1.5 text-left ${EASE_COLORS} hover:bg-accent active:scale-97 active:bg-accent motion-reduce:active:scale-none touch:py-2`
+export const BOT_STARTS = "-mx-2 flex flex-col"
+export const BOT_START_SUB = "line-clamp-2 text-meta text-subtle-foreground"
+export const BOT_STEP = "motion-safe:animate-fade-in w-narrow:gap-2"
+export const BOT_LOOK_BOX = "flex h-52 flex-none flex-col motion-safe:animate-fade-in"
+export const BOT_DEFAULTS =
+  "flex flex-none flex-col gap-1.5 [&_ul]:m-0 [&_ul]:flex [&_ul]:list-none [&_ul]:flex-col [&_ul]:gap-1.5 [&_ul]:p-0 w-narrow:[&_ul]:gap-1"
+export const BOT_DEFAULT_LINE =
+  "flex items-start gap-2 text-meta leading-[1.4] text-muted-foreground [&_svg]:mt-0.5 [&_svg]:size-3.5 [&_svg]:flex-none"
 
 export const BOT_SHEET = "flex max-h-[80dvh] min-h-0 flex-col"
 export const BOT_PANEL = "flex min-h-0 flex-1 flex-col overflow-y-auto pb-4 font-sans text-body"

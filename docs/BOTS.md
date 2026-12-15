@@ -12,11 +12,14 @@ Use a bot for ongoing work like morning summaries, tracking what waits on you, o
 
 In Rove on the web or desktop, click **Bots** in the sidebar (or **+** on the Bots group):
 
-1. The first time, Rove offers the ready-made **Rove** bot, which manages your sessions, routines, and connectors. Click **Add**, or click **Make a different one** to name your own.
-2. The bot opens its chat and speaks first. It guesses what it is for from its name and asks you to confirm, then asks how it should talk to you and what it must never do.
-3. It writes your answers into `SOUL.md`, opens the file beside the chat, and asks whether it is right. Choose **Change something** until it is.
+1. Pick what it should do. The list has the ready-made **Rove** bot (it manages your sessions, routines, and connectors), four roles for everyday work (**PR Watch**, **Daily Brief**, **Researcher**, **Reviewer**), and **Something else** for a bot you describe yourself.
+2. A role fills in a name and what the bot is for. Change either, or write your own under **Something else**. **Change look** opens the hair and accessory picker.
+3. Read **Before you create it**. It says that permission prompts are off, that the bot wakes by itself at 10:00, 14:00 and 18:00, and which GitHub account it can use. Creating a bot changes nothing for the bots you already have, and connects nothing: Lark and WeChat stay off until you connect one to it.
+4. Click **Create**. The bot opens its chat, says in a line or two what it will do, and offers two or three first jobs as a card. Pick one.
 
-Choose **Engine** before adding a bot. The dialog offers ready [headless engines](./BOTS-ENGINES.md) and selects Claude Code when it is available.
+Leave **What it is for** empty and the bot asks instead: it guesses its job from its name, asks how it should talk to you and what it must never do, writes your answers into `SOUL.md`, and opens the file beside the chat until you choose **Looks right**.
+
+Choose **Engine** before creating a bot. The dialog offers ready [headless engines](./BOTS-ENGINES.md) and selects Claude Code when it is available.
 
 From a shell:
 

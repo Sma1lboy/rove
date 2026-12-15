@@ -320,6 +320,17 @@ test("member info shows what each bot is for, never its intro line or its bounda
   expect(soulRole("# 小助手\n\n## 边界\n\n- 不删文件\n\n## 职责\n\n- 整理日程和提醒")).toBe("整理日程和提醒")
 })
 
+test("a SOUL.md the bot wrote in Chinese shows what it is for, not the line that says its name", () => {
+  const who = "# 我是谁\n\n我是 Scout。我只为一个人工作，在他的电脑上。\n\n"
+  const rest = "## 我怎么说话\n\n- 简短，先说结论。\n\n## 边界\n\n- 合并、发布、删除前先问。\n"
+  expect(soulRole(`${who}## 我是干什么的\n\n帮你盯着 PR，哪些要你处理就告诉你。每天早上说一次。\n\n${rest}`)).toBe(
+    "帮你盯着 PR，哪些要你处理就告诉你。",
+  )
+  expect(soulRole(`# 我是谁\n\n我是 Scout。帮你查资料，带上出处。\n\n${rest}`)).toBe("帮你查资料，带上出处。")
+  expect(soulRole(`${who}${rest}`)).toBe("")
+  expect(soulRole("# Who I am\n\nI am Scout. I look things up for you.\n")).toBe("I look things up for you.")
+})
+
 test("a reply shows as typing, with the words so far, only once its text streams; judging, queued, stopped and finished rows never do", async () => {
   const group = await create()
   const typingRows = async () =>
