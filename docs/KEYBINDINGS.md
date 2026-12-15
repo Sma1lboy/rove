@@ -95,10 +95,6 @@ Whenever no text field has focus, `h` and `l` mirror `←` and `→` in pickers,
 
 Enter opens the focused menu. ↑ and ↓ move through choices. Enter selects a choice or submits the custom field. Esc dismisses the menu and keeps the mod open.
 
-## New session engine menu (PROPOSED)
-
-In rove-web's New session, the engine button opens a menu with engines, Model and Effort side by side. `←` and `→` (or `h` and `l`) move between those columns; on a phone `↑` and `↓` move from the engine row or the Effort grid to Model. Inside a column the picker keys below apply, and `1`-`9` pick a model row, with Default last.
-
 ## Web tab lists, pickers and controls (PROPOSED)
 
 In rove-web, a row of tabs (Connectors, Sessions, Bots, Mods…) is one `tab` stop: `←` and `→` move to the previous or next tab and show it, wrapping at the ends, and `home` and `end` jump to the first and last. In a picker (engine, model, folder, branch), typing a letter jumps to the next choice that starts with it, `↑` and `↓` wrap from the last choice to the first, `home`, `end`, `pgup` and `pgdn` move further, and `space` picks like `enter`. Where you can pick several, each key press picks or clears one choice: `shift` with an arrow and `ctrl+a` (`cmd+a` on macOS) do nothing, so one press never runs more than one action. In a picker with a search field, the arrows move through the rows while typing stays in the field. The digit keys, `enter`, `esc` and `←` back out of a sub-list keep working as before.

@@ -21,17 +21,10 @@ export function Fold({ open, className, children }: { open: boolean; className?:
 export function Swap({
   on,
   className,
-  appear = true,
   children,
-}: { on: string | number | boolean; className?: string; appear?: boolean; children: ReactNode }) {
-  const first = useRef(on)
-  const changed = useRef(false)
-  if (on !== first.current) changed.current = true
+}: { on: string | number | boolean; className?: string; children: ReactNode }) {
   return (
-    <span
-      key={String(on)}
-      className={cn((appear || changed.current) && "animate-blur-in motion-reduce:animate-none", className)}
-    >
+    <span key={String(on)} className={cn("animate-blur-in motion-reduce:animate-none", className)}>
       {children}
     </span>
   )

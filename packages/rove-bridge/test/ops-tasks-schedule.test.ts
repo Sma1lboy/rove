@@ -45,11 +45,11 @@ describe("Later records a pending start: nothing is created until its time", () 
     taskOpDeps.validateRepoPath = () => null
     const { calls } = await run(
       "task.openCheckout",
-      { repo: "/w/app", scheduleAt: at, schedulePrompt: "fix it", effort: "max" },
+      { repo: "/w/app", scheduleAt: at, schedulePrompt: "fix it" },
       { "pendingStart.add": { id: "P1" } },
     )
     expect(calls.map((c) => ("rpc" in c ? c.rpc : c.verb))).toEqual(["pendingStart.add"])
-    expect(calls[0]).toMatchObject({ payload: { create: { via: "dir", dir: "/w/app", project: true, effort: "max" } } })
+    expect(calls[0]).toMatchObject({ payload: { create: { via: "dir", dir: "/w/app", project: true } } })
   })
 
   test("a bad time, an empty message, or a prompt beside it records nothing", async () => {

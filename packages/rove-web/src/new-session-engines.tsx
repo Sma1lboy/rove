@@ -1,10 +1,11 @@
+import { IconSparkles } from "@tabler/icons-react"
 import { type ReactNode, useState } from "react"
 import { t } from "./i18n/index.ts"
 import { ChipPopover, ChoiceMenu } from "./new-session-menus.tsx"
 import { SHELL } from "./new-session-shell.ts"
-import { engineChipLabel, toggleEngine } from "./new-session.ts"
+import { type Choice, engineChipLabel, modelChipLabel, toggleEngine } from "./new-session.ts"
 import { Button } from "./ui/button.tsx"
-import { CLIP, ENGINE_MARKS, RULE, TIGHT_MARK, TIGHT_WORD, rowClass } from "./ui/composer.ts"
+import { CLIP, ENGINE_MARKS, ICON, RULE, TIGHT_MARK, TIGHT_WORD, rowClass } from "./ui/composer.ts"
 import { EngineIcon, type EngineIconData } from "./ui/engine-icon.tsx"
 
 interface EngineRow {
@@ -131,6 +132,39 @@ export function EngineChip(props: {
               </>
             ) : null
           }
+        />
+      )}
+    </ChipPopover>
+  )
+}
+
+export function ModelChip(props: {
+  models: readonly Choice[]
+  model: string
+  onModel: (id: string) => void
+}) {
+  return (
+    <ChipPopover
+      field="model"
+      yields="high"
+      title={t("newSession.model")}
+      label={
+        <TightLabel
+          mark={<IconSparkles className={ICON} aria-hidden="true" />}
+          word={modelChipLabel(props.models, props.model, t("newSession.modelDefault"))}
+        />
+      }
+    >
+      {(close) => (
+        <ChoiceMenu
+          heading={t("newSession.modelHeading")}
+          options={props.models}
+          value={props.model}
+          digits
+          onPick={(id) => {
+            props.onModel(id)
+            close()
+          }}
         />
       )}
     </ChipPopover>

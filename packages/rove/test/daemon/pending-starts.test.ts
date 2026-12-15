@@ -21,7 +21,7 @@ function harness(store: PendingStartsStore, invoke: (verb: string, params: ApiPa
       setPrompt: async (id, p) => void calls.push(`prompt:${id}:${p}`),
       ensureProject: async (repo) => repo,
       openDirectoryTask: async (input) => {
-        calls.push(`openDir:${input.dir}:${input.title}${input.modelEffort ? `:${input.modelEffort}` : ""}`)
+        calls.push(`openDir:${input.dir}:${input.title}`)
         return { id: "d1" } as DaemonTask
       },
     },
@@ -96,10 +96,10 @@ describe("pending starts", () => {
   it("open a project's own checkout as a session with the prompt", async () => {
     const store = new PendingStartsStore(home())
     await store.init()
-    await store.add({ ...later, create: { via: "dir", dir: "/w/app", project: true, effort: "high" } })
+    await store.add({ ...later, create: { via: "dir", dir: "/w/app", project: true } })
     const { deps, calls } = harness(store, () => ({ ok: true }))
     await tickAt(deps, NOW)
-    expect(calls).toEqual(["openDir:/w/app:nightly sweep:high", "prompt:d1:nightly sweep", "start:d1:nightly sweep"])
+    expect(calls).toEqual(["openDir:/w/app:nightly sweep", "prompt:d1:nightly sweep", "start:d1:nightly sweep"])
   })
 
   const launch = {
