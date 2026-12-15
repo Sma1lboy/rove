@@ -54,6 +54,7 @@ function Item(props: {
   allSent?: readonly GroupHandoff[]
   hand?: (item: BoardItem) => void
   openSent?: (h: GroupHandoff) => void
+  sentNames?: ReadonlyMap<string, string>
 }) {
   const { item } = props
   const by = item.by.kind === "owner" ? t("bots.you") : item.by.member.name
@@ -105,7 +106,7 @@ function Item(props: {
         </p>
         {props.sent.length > 0 && props.openSent && (
           <p className="m-0 flex flex-wrap gap-x-3 font-sans text-meta">
-            <SentLinks sent={props.sent} all={props.allSent} open={props.openSent} />
+            <SentLinks sent={props.sent} all={props.allSent} names={props.sentNames} open={props.openSent} />
           </p>
         )}
       </div>
@@ -154,6 +155,7 @@ export function BoardPane(props: {
   marked: readonly string[]
   hand?: (item: BoardItem) => void
   openSent?: (h: GroupHandoff) => void
+  sentNames?: ReadonlyMap<string, string>
 }) {
   const { model, id, read } = props
   const [adding, setAdding] = useState(false)
@@ -209,6 +211,7 @@ export function BoardPane(props: {
       allSent={read.value?.sent}
       hand={props.hand}
       openSent={props.openSent}
+      sentNames={props.sentNames}
     />
   )
   return (

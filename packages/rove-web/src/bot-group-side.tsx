@@ -442,6 +442,7 @@ export function GroupSide(props: SideProps) {
             marked={props.marked}
             hand={props.act.handItem}
             openSent={props.act.openSent}
+            sentNames={props.act.sentNames}
           />
           <ThreadList {...props} />
           <Manage {...props} />

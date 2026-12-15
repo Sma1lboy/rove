@@ -679,6 +679,59 @@ and at 390 by touch, 20 of 20 found as the first result and 20 of 20 on screen
 after one tap; typing to result 284 ms median (250 ms of it is the typing
 pause), tap to message 33 ms and 42 ms.
 
+## Round 17: what became of it, from the message that sent it
+
+The story: three days after handing a message to a Kanban card or a session,
+the owner wants to know where it went and how it stands, from the group. On
+`main` the **Handed to …** link opened the Kanban page on whichever workspace
+it last showed, with no card open. Which link was pressed made no difference,
+so with two workspaces both named `shop` and both holding a card #1 the owner
+could not tell which card a link meant, or get back to the message.
+
+- **A card before the jump.** The link opens `followUpDialog`
+  (`bot-group-followup.tsx`): the target in full, when it was delivered, and
+  the state read at that moment. One `issue.list` for that one workspace, or
+  the session's row from the task list the app already holds. Opening a group
+  reads neither: the pass in the sandbox counted zero `issue.*` requests on
+  entry and one per look.
+- **Delivered is not done.** The delivery time and the current state are two
+  rows, and the note under them says so. The state is the card's column or the
+  session's derived group; nothing from the session's transcript is read.
+- **Looking is read-only.** No `handOff`, `issue.create`, `send` or `select`
+  runs until the owner presses open. The task list and the board were
+  byte-identical before and after looking.
+- **Gone is said.** A deleted card, a workspace no longer in Rove, a removed
+  Kanban mod and a deleted session each get a sentence and a disabled open
+  button. An archived session is not gone: the card says archived, and open
+  leads to the page that offers unarchive.
+- **The exact place.** `kanbanFocus` (`ui.ts`) carries `{repo, issue}` to the
+  Kanban page; `useCardFocus` switches to that board, then opens that card.
+  Paths are compared without the `/private` prefix macOS adds.
+- **And back.** `groupAt` carries the source to the group chat, which reuses
+  round 16's `reveal` for a message (a thread reply opens its thread) and the
+  board's mark for an item. The offer is a toast for 20 seconds, not a stack:
+  after a reload the link in the group is the way back in, and it reads the
+  state again.
+- **Same-named sessions.** A link to a session whose title another session
+  shares is labelled with its workspace and branch, by the picker's own
+  `sessionLabels`, so two links under one reply read differently before a
+  click.
+- **Stacked links on a phone.** Two links under one item sat 18 px apart with
+  a tap area 12 px larger on each side, so the centre of the first belonged to
+  the second. They are now 30 px tall with a 2 px margin.
+
+The same round closes a hole next to round 15's. When the owner tells a bot
+to write on the board and the board has room for fewer lines than the bot
+wrote, `applyBoard` returned the rest in `left` and `group-run.ts` dropped
+it, while the bot's sentence could still say all were written. The reply now
+keeps those lines as an offer marked `full`, the same one round 15 made for a
+taken suggestion. `applyBoard` runs under the group lock and skips a line
+already on the board, so two bots writing the same list, or the owner asking
+twice, add nothing twice.
+
+Not done: the follow-up card does not poll while open, and it does not show
+a session's last message.
+
 [c-route]: https://github.com/CodeFox-Repo/Convera/blob/8d3307fe951da141e9787c9e2ded63fade0c0999/packages/app/src/renderer/libs/agent-routing.ts#L85-L155
 [c-proj-ctx]: https://github.com/CodeFox-Repo/Convera/blob/8d3307fe951da141e9787c9e2ded63fade0c0999/packages/app/src/renderer/libs/agent-projection.ts#L44-L113
 [c-proj]: https://github.com/CodeFox-Repo/Convera/blob/8d3307fe951da141e9787c9e2ded63fade0c0999/packages/app/src/renderer/libs/agent-projection.ts#L217-L260

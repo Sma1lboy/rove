@@ -242,6 +242,28 @@ test("near a full board, a taken suggestion says which lines landed and keeps th
   expect(await texts(group)).toHaveLength(100)
 })
 
+test("told to write three lines on a board with room for two, the reply counts two and keeps the third to add later", async () => {
+  const group = await create()
+  for (let i = 0; i < 98; i++) await run("boardAdd", { id: group.id, kind: "point", text: `kept ${i}` })
+  const turn = await send(group, "@rivet 把这三项记到白板")
+  expect(turn.replies[0]?.board).toEqual(["b-99", "b-100"])
+  expect(turn.replies[0]?.offer).toEqual({ items: [{ kind: "decision", text: "Fixtures live in /mocks" }], full: true })
+  answer = () => LIST
+  const again = await send(group, "@rivet @rove 把这三项记到白板")
+  expect(again.replies.map((r) => [r.board, r.offer?.full])).toEqual([
+    [["b-99", "b-100"], true],
+    [["b-99", "b-100"], true],
+  ])
+  expect(await texts(group)).toHaveLength(100)
+  await run("boardRemove", { id: group.id, item: "b-1" })
+  expect(await run<object>("offerTake", { id: group.id, ref: "1.1" })).toMatchObject({ added: ["b-101"], left: 0 })
+  for (const ref of ["2.1", "2.2"])
+    expect(await run<object>("offerTake", { id: group.id, ref })).toMatchObject({ added: [], same: ["b-101"] })
+  const all = await texts(group)
+  expect(all.filter((text) => text === "Fixtures live in /mocks")).toHaveLength(1)
+  expect(all.filter((text) => text === "Mock the login API")).toHaveLength(1)
+})
+
 test("a hand-off sends only what the dialog showed: a changed text is refused and nothing goes out", async () => {
   const group = await create()
   await run("boardAdd", { id: group.id, kind: "todo", text: "Mock the login API" })

@@ -1,10 +1,13 @@
 import type { IssueBoardColumn } from "@sma1lboy/rove-core/state/issue-board.ts"
 import { useEffect, useState } from "react"
+import { t } from "./i18n/index.ts"
 import type { EngineOption, Issue } from "./kanban-drawer.tsx"
 import type { AppModel } from "./model.ts"
 import { errorMessage, mergeRepos, useTaskRepos } from "./pages-kit.ts"
 import { recall, remember } from "./remembered.ts"
+import { useStore } from "./store.ts"
 import { useEngineChoice } from "./task-dialogs.tsx"
+import { kanbanFocus, toast } from "./ui.ts"
 import {
   KB_CARD_BADGE,
   KB_CARD_BODY,
@@ -113,4 +116,25 @@ export function Card(props: {
       </div>
     </div>
   )
+}
+
+const plain = (path: string) => path.replace(/^\/private\//, "/")
+
+export function useCardFocus(
+  boards: readonly Board[] | null,
+  shown: string | undefined,
+  show: (repo: string) => void,
+  open: (issue: Issue) => void,
+) {
+  const focus = useStore(kanbanFocus)
+  // biome-ignore lint/correctness/useExhaustiveDependencies: runs when the asked card or the shown board changes
+  useEffect(() => {
+    if (!focus || !boards) return
+    const target = boards.find((b) => plain(b.repoRoot) === plain(focus.repo))
+    if (target && target.repoRoot !== shown) return show(target.repoRoot)
+    kanbanFocus.set(null)
+    const issue = target?.issues.find((entry) => entry.id === focus.issue)
+    if (issue) open(issue)
+    else toast(t("bots.followNoCard", { issue: focus.issue }), "error")
+  }, [focus, boards === null, shown])
 }

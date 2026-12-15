@@ -2,6 +2,7 @@ import fixture from "../../../rove-ios/Sources/RoveMobile/Demo/demo-fixture.json
 import { sessionStarting } from "../opening-session.ts"
 import type { RelayTransport } from "../relay-transport.ts"
 import bots from "./bots-fixture.json"
+import { demoKanban } from "./group-archive.ts"
 import { demoGroups } from "./groups.ts"
 import { LONG_CHAT, longChatRead, longChatSay } from "./long-chat.ts"
 import extras from "./web-fixture.json"
@@ -144,6 +145,8 @@ export function answer(op: string, args: Obj = {}, now = Date.now()): Json {
     op.startsWith("bots.owner")
   )
     return demoGroups(op, args) as unknown as Json
+  if (query.has("archive") && ["builtinMods.list", "repos.list", "issue.repos", "issue.list"].includes(op))
+    return demoKanban(op, args) as unknown as Json
   if (op === "tasks.tabs" && Array.isArray(args.taskIds)) {
     const tabsByTask: Obj = {}
     for (const id of args.taskIds) {

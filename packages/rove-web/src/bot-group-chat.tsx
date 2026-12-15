@@ -12,7 +12,8 @@ import { boardFailed } from "./bot-group-board.tsx"
 import { GroupComposer, groupDraftKey } from "./bot-group-composer.tsx"
 import { GroupDialog } from "./bot-group-dialog.tsx"
 import { EmptyGroup, GoneDraft } from "./bot-group-empty.tsx"
-import { type HandSource, handOffDialog, openSent } from "./bot-group-handoff.tsx"
+import { followUpDialog } from "./bot-group-followup.tsx"
+import { type HandSource, handOffDialog, sentNames } from "./bot-group-handoff.tsx"
 import { GroupBack, GroupHead } from "./bot-group-head.tsx"
 import {
   type GroupMsg,
@@ -34,10 +35,11 @@ import { everyVisible } from "./every-visible.ts"
 import { t, useLocale } from "./i18n/index.ts"
 import { useNarrow } from "./layout.ts"
 import type { AppModel } from "./model.ts"
+import { useTaskRepos } from "./pages-kit.ts"
 import { requestRemembered, useRemembered } from "./remembered.ts"
 import { useStore } from "./store.ts"
 import { getDraft, setDraft } from "./term-drafts.ts"
-import { dialog, toast } from "./ui.ts"
+import { dialog, groupAt, toast } from "./ui.ts"
 import { Button } from "./ui/button.tsx"
 import { JumpToLatest } from "./ui/chat-composer.tsx"
 import { Sheet } from "./ui/sheet.tsx"
@@ -102,6 +104,7 @@ export function GroupChat({ model, id, back }: { model: AppModel; id: string; ba
   const boardCue = turn ? `${turn.seq}:${turn.replies.reduce((n, r) => n + (r.board?.length ?? 0), 0)}` : "0"
   const threadCue = Math.max(0, ...history.turns.filter((x) => x.thread).map((x) => x.seq))
   const board = useRemembered<GroupBoard>(model, "bots.boardRead", { id }, { cue: boardCue })
+  const names = sentNames(tasks, useTaskRepos(model), board.value?.sent ?? [])
   const pending = (board.value?.items ?? []).filter((item) => !item.done)
   const boardCount = { todo: pending.filter((item) => item.kind === "todo").length, open: pending.length }
   const threads = useRemembered<Threads>(model, "bots.groupThreads", { id }, { cue: threadCue })
@@ -251,7 +254,9 @@ export function GroupChat({ model, id, back }: { model: AppModel; id: string; ba
     handItem: (item) => hand({ item: item.id, text: [item.text, item.url].filter(Boolean).join("\n") }),
     room: board.value && Math.max(0, BOARD_ITEMS - board.value.items.length),
     sent: board.value?.sent,
-    openSent: (h) => openSent(model, h),
+    sentNames: names,
+    openSent: (h) =>
+      group && dialog.set(followUpDialog({ model, group, h, all: board.value?.sent ?? [], names, locale })),
     reply: (m) => {
       setReply(m)
       field.current?.focus()
@@ -279,6 +284,15 @@ export function GroupChat({ model, id, back }: { model: AppModel; id: string; ba
       side("board")
     },
   }
+  const asked = useStore(groupAt)
+  const landed = !!turn && asked?.group === id
+  // biome-ignore lint/correctness/useExhaustiveDependencies: once, when the group asked for is on screen
+  useEffect(() => {
+    if (!landed || !asked) return
+    groupAt.set(null)
+    if (asked.item) act.boardItems?.([asked.item])
+    else if (asked.from) void reveal(asked.from)
+  }, [landed])
   const mention = (member: GroupMember) => {
     const key = groupDraftKey(id)
     const now = getDraft(key)

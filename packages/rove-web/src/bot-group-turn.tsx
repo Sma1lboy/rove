@@ -46,6 +46,7 @@ export interface StreamActions {
   readonly room?: number
   readonly sent?: readonly GroupHandoff[]
   readonly openSent?: (h: GroupHandoff) => void
+  readonly sentNames?: ReadonlyMap<string, string>
 }
 
 export interface StreamCounts {
@@ -255,7 +256,7 @@ export function Row(props: {
                 {t("bots.boardCount", { count: m.board.length })}
               </Button>
             )}
-            {act.openSent && <SentLinks sent={sent} all={act.sent} open={act.openSent} />}
+            {act.openSent && <SentLinks sent={sent} all={act.sent} names={act.sentNames} open={act.openSent} />}
           </div>
         )}
       </div>
