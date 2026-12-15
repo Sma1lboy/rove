@@ -103,10 +103,33 @@ describe("openExternally", () => {
     expect(fake.spawnCalls[2]?.args).toEqual(["C:\\Users\\me\\file.pdf"])
   })
 
-  test("an unknown platform is a silent no-op", async () => {
+  test("other Unix systems use xdg-open", async () => {
     fake.platform = "freebsd"
     openExternally("/wt/a.pdf")
     await flush()
-    expect(fake.spawnCalls).toEqual([])
+    expect(fake.spawnCalls).toEqual([{ cmd: "xdg-open", args: ["/wt/a.pdf"] }])
+  })
+
+  test("a launch that fails is reported once, and a launch that works is not", async () => {
+    fake.platform = "linux"
+    const onFail = vi.fn()
+    openExternally("/wt/a.pdf", onFail)
+    await flush()
+    expect(onFail).not.toHaveBeenCalled()
+    fake.failing = new Set(["xdg-open"])
+    openExternally("/wt/a.pdf", onFail)
+    await flush()
+    expect(onFail).toHaveBeenCalledTimes(1)
+  })
+
+  test("WSL with neither wslview nor wslpath reports the failure without opening explorer.exe", async () => {
+    fake.platform = "linux"
+    process.env.WSL_DISTRO_NAME = "Ubuntu"
+    fake.failing = new Set(["wslview", "wslpath"])
+    const onFail = vi.fn()
+    openExternally("https://example.com/releases", onFail)
+    await flush()
+    expect(fake.spawnCalls.map((c) => c.cmd)).toEqual(["wslview", "wslpath"])
+    expect(onFail).toHaveBeenCalledTimes(1)
   })
 })
