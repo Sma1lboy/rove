@@ -1,6 +1,12 @@
 import type { RawMessage, ReadReply, TranscriptUpdateEvent } from "../transcript-data.ts"
 
-export const LONG_CHAT = { taskId: "B-MOMO", turns: 30, tools: 10, page: 50 } as const
+const asked = Number(new URLSearchParams(globalThis.location?.search ?? "").get("long"))
+export const LONG_CHAT = {
+  taskId: "B-MOMO",
+  turns: asked > 0 ? Math.min(asked, 400) : 30,
+  tools: 10,
+  page: 50,
+} as const
 
 const START = Date.UTC(2026, 0, 5, 9)
 const messages: RawMessage[] = []

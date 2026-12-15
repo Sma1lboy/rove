@@ -1,4 +1,4 @@
-import { type ReactNode, createContext, useContext, useEffect, useState } from "react"
+import { type ReactNode, createContext, useCallback, useContext, useEffect, useMemo, useState } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
 import { BotAvatar } from "./bot-avatar.tsx"
 import { botById, isBot } from "./bots.ts"
@@ -94,16 +94,21 @@ export function TaskTitlesFrom(props: { model: AppModel; taskId?: string; childr
   const rows = useStore(model.tasks)
   const tab = useEngineTab(model, props.taskId ?? "")
   const output = useStore(headlessLive)[liveKey(props.taskId ?? "", tab ?? "")] ?? null
-  const bots: MadeBots = {
-    find: ({ name, id }) => {
-      const tasks = rows?.tasks ?? []
-      return (id ? botById(tasks, id) : undefined) ?? tasks.filter((task) => isBot(task) && task.label === name).pop()
-    },
-    open: (taskId) => model.select(taskId),
-  }
-  const mention = (href: string) => renderMention(href, { rows, model, taskId: props.taskId })
+  const { taskId } = props
+  const bots = useMemo<MadeBots>(
+    () => ({
+      find: ({ name, id }) => {
+        const tasks = rows?.tasks ?? []
+        return (id ? botById(tasks, id) : undefined) ?? tasks.filter((task) => isBot(task) && task.label === name).pop()
+      },
+      open: (id) => model.select(id),
+    }),
+    [rows, model],
+  )
+  const mention = useCallback((href: string) => renderMention(href, { rows, model, taskId }), [rows, model, taskId])
+  const titleOf = useCallback((id: string) => rows?.tasks.find((row) => row.id === id)?.label, [rows])
   return (
-    <TaskTitles.Provider value={(id) => rows?.tasks.find((row) => row.id === id)?.label}>
+    <TaskTitles.Provider value={titleOf}>
       <Bots.Provider value={bots}>
         <MentionsContext.Provider value={mention}>
           <RunningOutput.Provider value={output}>{children}</RunningOutput.Provider>
