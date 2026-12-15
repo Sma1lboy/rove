@@ -2,12 +2,14 @@ import { useEffect, useState } from "react"
 import { storedToken } from "./auth.ts"
 import { t, useLocale } from "./i18n/index.ts"
 import { bridgeFetch } from "./relay-transport.ts"
+import { codeText } from "./ui/code-text.tsx"
 import { Dots } from "./ui/dots.tsx"
+import { DIALOG_TITLE } from "./ui/overlay.ts"
 import { PairDigits } from "./ui/pair-digits.tsx"
 import { PAIR_VERIFY } from "./ui/pairing.ts"
 import { RoveWordmark } from "./ui/rove-mark.tsx"
 import { CONNECT, CONNECT_CARD } from "./ui/shell.ts"
-import { HINT, KICKER } from "./ui/text.ts"
+import { HINT } from "./ui/text.ts"
 
 const POLL_MS = 2000
 const FIRST_ASK_MS = 1200
@@ -57,11 +59,11 @@ export function PairWaitScreen({ wait }: { wait: PairWait }) {
     <div className={CONNECT}>
       <div className={CONNECT_CARD}>
         <RoveWordmark size={32} />
-        <h1 className={`${KICKER} text-muted-foreground`}>
+        <h1 className={DIALOG_TITLE}>
           {t("pairing.waitTitle")} <Dots />
         </h1>
         <p className="text-muted-foreground">
-          {t("pairing.waitBody", { computer: wait.computer ?? t("rail.computer") })}
+          {codeText(t("pairing.waitBody", { computer: wait.computer ?? t("rail.computer") }))}
         </p>
         {wait.verify && (
           <div className={PAIR_VERIFY}>
