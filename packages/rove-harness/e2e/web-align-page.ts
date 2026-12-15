@@ -296,3 +296,39 @@ export function measureOverflow(): AlignFinding[] {
   }
   return out
 }
+
+export async function measureRowInk(row: Element, png: string): Promise<AlignFinding[]> {
+  const img = new Image()
+  img.src = `data:image/png;base64,${png}`
+  await img.decode()
+  const canvas = document.createElement("canvas")
+  canvas.width = img.width
+  canvas.height = img.height
+  const ctx = canvas.getContext("2d")
+  const chips = row.querySelector(".chip")?.parentElement
+  const lead = row.querySelector("svg")
+  if (!ctx || !chips || !lead) return []
+  ctx.drawImage(img, 0, 0)
+  const frame = row.getBoundingClientRect()
+  const scale = img.width / frame.width
+  const px = ctx.getImageData(0, 0, img.width, img.height).data
+  const at = (x: number, y: number) => (y * img.width + x) * 4
+  const paper = at(img.width >> 1, 1)
+  const inked = (x: number, y: number) =>
+    [0, 1, 2].some((c) => Math.abs((px[at(x, y) + c] ?? 0) - (px[paper + c] ?? 0)) > 48)
+  const marks = [lead, ...chips.children].flatMap((el) => {
+    const r = el.getBoundingClientRect()
+    const from = Math.max(0, Math.round((r.left - frame.left) * scale))
+    const to = Math.min(img.width, Math.round((r.right - frame.left) * scale))
+    const lines: number[] = []
+    for (let y = 0; y < img.height; y++) for (let x = from; x < to; x++) if (inked(x, y) && lines.push(y)) break
+    if (!lines.length) return []
+    const centre = (lines[0]! + lines[lines.length - 1]! + 1) / 2 / scale
+    const what = `${el.tagName.toLowerCase()}.${el.getAttribute("class") ?? ""}`.slice(0, 80)
+    return [{ centre, box: { what, x: r.left, y: r.top, w: r.width, h: r.height } }]
+  })
+  marks.sort((p, q) => p.centre - q.centre)
+  const [high, low] = [marks[0], marks[marks.length - 1]]
+  if (!high || !low || low.centre - high.centre <= 0.5) return []
+  return [{ rule: "center", region: "the drawn shapes of a sidebar row", delta: low.centre - high.centre, a: high.box, b: low.box }]
+}

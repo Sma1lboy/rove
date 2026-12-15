@@ -1,7 +1,7 @@
 import { mkdir, writeFile } from "node:fs/promises"
 import { join, resolve } from "node:path"
 import { type Page, chromium } from "@playwright/test"
-import { type AlignFinding, measureAlignment, measureOverflow } from "./web-align-page.ts"
+import { type AlignFinding, measureAlignment, measureOverflow, measureRowInk } from "./web-align-page.ts"
 
 const WEB = resolve(import.meta.dirname, "../../rove-web")
 const AUDIT = process.argv.includes("--audit")
@@ -436,7 +436,24 @@ async function run({ size, scheme, scene }: (typeof jobs)[number]): Promise<void
   }
 }
 
+async function runRowInk(scheme: (typeof schemes)[number]): Promise<void> {
+  const context = await browser.newContext({ viewport: SIZES[1440], colorScheme: scheme, deviceScaleFactor: 4, reducedMotion: "reduce" })
+  try {
+    const page = await context.newPage()
+    await page.goto(URL)
+    const row = page.locator("button", { hasText: "Bump stripe SDK to 19" }).first()
+    await row.waitFor()
+    await settle(page)
+    const shot = join(OUT, `row-ink-${scheme}.png`)
+    const png = (await row.screenshot({ path: shot })).toString("base64")
+    report.push({ scene: "row-ink", size: 1440, scheme, shot, findings: await row.evaluate(measureRowInk, png) })
+  } finally {
+    await context.close()
+  }
+}
+
 try {
+  for (const scheme of schemes) await runRowInk(scheme)
   const queue = [...jobs]
   const worker = async () => {
     for (let job = queue.shift(); job; job = queue.shift()) await run(job)
