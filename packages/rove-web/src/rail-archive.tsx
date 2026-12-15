@@ -6,6 +6,7 @@ import { isBot } from "./bots.ts"
 import { t, useLocale } from "./i18n/index.ts"
 import type { AppModel } from "./model.ts"
 import { repoLabel } from "./rail-labels.ts"
+import { archiveMany } from "./rail-pick.tsx"
 import { matchesSession, sessionRows } from "./sessions-data.ts"
 import { useStore } from "./store.ts"
 import { archiveFlow } from "./task-flows.tsx"
@@ -35,7 +36,11 @@ export function ArchiveButton({
         className={`rail-nav-row ${railNavRowClass(false)}`}
         onClick={() => {
           clear()
-          openArchive(model, [...picked])
+          const ids = new Set(picked)
+          void archiveMany(
+            model,
+            [...(model.tasks.get()?.tasks ?? []), ...model.remote.get()].filter((task) => ids.has(task.id)),
+          )
         }}
       >
         <IconArchive className={RAIL_NAV_ICON} aria-hidden="true" />
