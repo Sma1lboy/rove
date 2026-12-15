@@ -1,7 +1,7 @@
 export const PAGE =
   "page min-h-0 flex-1 rounded-md border-hairline border-border bg-background px-4.5 py-3.5 focus:outline-none"
 export const PAGE_SCROLL = `${PAGE} overflow-y-auto`
-export const PAGE_TITLE = "page-title mx-0 mt-0 mb-1.5 font-sans text-title font-semibold normal-nums"
+export const PAGE_TITLE = "page-title mx-0 mt-0 mb-1.5 font-sans text-title leading-8 font-semibold normal-nums"
 
 export const PG_TOP =
   "flex items-baseline justify-between gap-4 panel-closed:pr-[var(--shell-inset-right,0px)] [&_.page-title]:m-0"

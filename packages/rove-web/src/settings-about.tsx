@@ -5,6 +5,7 @@ import type { BridgeClient } from "./bridge.ts"
 import { t } from "./i18n/index.ts"
 import { openPage } from "./layout.ts"
 import { signOut } from "./login.ts"
+import { capital } from "./pages-kit.ts"
 import { type Prefs, setPref, usePrefs } from "./prefs.ts"
 import { useRemembered } from "./remembered.ts"
 import { ts } from "./settings-copy.ts"
@@ -53,7 +54,7 @@ function UpdateRows({ client }: { client: BridgeClient }) {
         label={ts("general.updateChannelTitle")}
         hint={ts("general.updatesHint")}
         value={prefs.updateChannel}
-        picks={RELEASE_CHANNELS.map((value) => ({ value, label: ts(`general.updateChannelName.${value}`) }))}
+        picks={RELEASE_CHANNELS.map((value) => ({ value, label: capital(ts(`general.updateChannelName.${value}`)) }))}
         onPick={pick}
       />
       <Toggle

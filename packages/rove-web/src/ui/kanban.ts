@@ -4,7 +4,7 @@ const MONO_META = "text-meta"
 export const KB_PAGE = "flex flex-col gap-3 overflow-hidden"
 export const KB_TOP =
   "flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2 panel-closed:pr-[var(--shell-inset-right,0px)]"
-export const KB_TOP_TITLE = "m-0 font-sans text-title font-semibold normal-nums"
+export const KB_TOP_TITLE = "m-0 font-sans text-title leading-8 font-semibold normal-nums"
 export const KB_PROJECT = "flex min-w-0 items-baseline gap-3"
 export const KB_PROJECT_NAME =
   "font-bold whitespace-nowrap text-primary touch:relative touch:after:absolute touch:after:-inset-x-2 touch:after:-inset-y-1 touch:after:content-['']"
