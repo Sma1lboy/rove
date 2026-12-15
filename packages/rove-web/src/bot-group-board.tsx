@@ -44,7 +44,7 @@ function Item(props: {
   const Lead = item.kind === "todo" ? IconCheck : LEAD[item.kind]
   return (
     <li
-      className="group/item relative -mx-2 flex min-w-0 gap-2 rounded-md px-2 py-1.5 transition-colors duration-150 hover:bg-accent/50 motion-safe:animate-fade-in data-flash:bg-primary-soft"
+      className="group/item relative -mx-2 flex min-w-0 gap-2 rounded-md px-2 py-1.5 transition-colors duration-120 hover:bg-accent/50 motion-safe:animate-fade-in data-flash:bg-primary-soft"
       data-board-item={item.id}
       data-flash={props.marked ? "" : undefined}
       data-board-kind={item.kind}
@@ -181,7 +181,7 @@ export function BoardPane(props: {
           onClick={() => setAdding(!adding)}
         >
           <IconPlus
-            className={`size-4 transition-transform duration-150 ${adding ? "rotate-45" : ""}`}
+            className={`size-4 transition-transform duration-180 ${adding ? "rotate-45" : ""}`}
             aria-hidden="true"
           />
         </Button>

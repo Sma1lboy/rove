@@ -32,7 +32,7 @@ import { SectionPending } from "./ui/stale.tsx"
 
 export type SideTab = "members" | "threads" | "board"
 const COUNT = "font-normal tabular-nums"
-const ROW = "-mx-2 flex min-h-11 items-center gap-1 rounded-md pr-1 transition-colors duration-150 hover:bg-accent/50"
+const ROW = "-mx-2 flex min-h-11 items-center gap-1 rounded-md pr-1 transition-colors duration-120 hover:bg-accent/50"
 
 export interface SideProps {
   model: AppModel

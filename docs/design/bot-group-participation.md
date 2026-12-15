@@ -271,11 +271,23 @@ other with @.
 
 ## Round 9: what a real conversation measured
 
-Thirteen messages to four Claude Sonnet bots on `f77c4ce4`, then the same
-script after this round. The numbers are from the saved turns and from the
-page, sampled while each turn ran.
+Two separate conversations with four Claude Sonnet bots: thirteen messages
+on `f77c4ce4` (about RDS cost), and fourteen on this branch (about moving a
+Node service to the cloud). The questions, reply lengths and interruptions
+differ, so each row says what happened in each conversation; it is not a
+controlled comparison, and the call counts are not a saving rate. The numbers
+are from the saved turns and from the page, sampled while each turn ran.
 
-| | Before | After |
+What the rows do not say. An open question shows its first words only after a
+judgment (about 2 s), and a bot named in a later reply answers after that
+reply ends (15.5 s in one turn). Bots that join on their own write at the
+same time and cannot see each other's text, so two can make the same point.
+A bot reads the last 60 messages or 48 KB, whichever is less, and replies
+older than the four newest messages are cut to 1,200 characters: message 14
+could quote message 1 because fourteen short messages fit, not because
+nothing is ever dropped.
+
+| | On `f77c4ce4`, 13 messages | On this branch, 14 other messages |
 | --- | --- | --- |
 | First words on screen, bot called by @ or name | about 5 s, then the whole reply at once | 1.4–2.5 s, then it grows as it is written |
 | First words, open question | 13–16 s | 3–4.5 s |
