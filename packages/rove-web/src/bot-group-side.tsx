@@ -325,6 +325,7 @@ function Manage(props: SideProps) {
         variant="row"
         aria-expanded={rules}
         onClick={() => setRules(!rules)}
+        hit="roomy"
         className={`flex items-center gap-1 font-sans text-meta text-muted-foreground hover:text-foreground ${EASE_COLORS}`}
       >
         <Chevron right={!rules} />

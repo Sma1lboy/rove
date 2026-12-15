@@ -87,7 +87,7 @@ export function Button({
   hit?: keyof typeof HIT
 } & ComponentProps<"button">) {
   const look = variant ? VARIANT[variant] : buttonClass({ tone, size: size ?? (h === "tight" ? "sm" : "md") })
-  const hit = h ?? (variant === "link" ? "roomy" : "none")
+  const hit = h ?? (variant === "link" || variant === "pill" ? "roomy" : "none")
   return (
     <button type={type} className={cn(look, HIT[hit], className)} {...rest}>
       {variant ? children : capCentred(children)}

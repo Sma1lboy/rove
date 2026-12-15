@@ -9,7 +9,8 @@ import { ErrorLine } from "./ui/error-line.tsx"
 import { CHOICES } from "./ui/form.ts"
 import { DIALOG_BODY } from "./ui/overlay.ts"
 import { Pending, staleClass } from "./ui/stale.tsx"
-import { ACTIONS, HINT, INSET_BOX, LINK, NOTES, noteClass } from "./ui/text.ts"
+import { ACTIONS, HINT, INSET_BOX, NOTES, noteClass } from "./ui/text.ts"
+import { dayClock } from "./when.ts"
 
 interface FieldNote {
   readonly id?: number
@@ -20,9 +21,7 @@ interface FieldNote {
 
 function formatAt(at: string): string {
   const d = new Date(at)
-  if (Number.isNaN(d.getTime())) return at
-  const pad = (n: number) => String(n).padStart(2, "0")
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`
+  return Number.isNaN(d.getTime()) ? at : dayClock(d)
 }
 
 type NotesState =
@@ -93,9 +92,8 @@ export function FieldNotesDialog({ model, repo }: { model: AppModel; repo: strin
                   // biome-ignore lint/a11y/noAutofocus: the reader's keys need focus inside the dialog
                   autoFocus={i === 0}
                 >
-                  <span className="font-mono text-meta whitespace-pre text-primary">
-                    {i === cursor ? "▸ " : "  "}
-                    {formatAt(note.at)}, {note.author}
+                  <span className="font-sans text-meta text-muted-foreground">
+                    {[formatAt(note.at), note.author].filter(Boolean).join(" · ")}
                   </span>
                   <span className="text-ink whitespace-pre-wrap wrap-anywhere">{note.text}</span>
                 </button>
@@ -113,9 +111,9 @@ export function FieldNotesDialog({ model, repo }: { model: AppModel; repo: strin
             </p>
             <ErrorLine>{deleteError}</ErrorLine>
             <div className={ACTIONS}>
-              <button type="button" className={LINK} onClick={() => setConfirming(null)}>
+              <Button variant="link" onClick={() => setConfirming(null)}>
                 {t("dialog.cancel")}
-              </button>
+              </Button>
               <Button tone="danger" onClick={() => void retire(confirming)}>
                 {t("taskops.retire")}
               </Button>
@@ -126,17 +124,16 @@ export function FieldNotesDialog({ model, repo }: { model: AppModel; repo: strin
           <>
             <p className={`keys-only ${HINT}`}>{tc("tasks", "fieldNotes.footerDeletable")}</p>
             <div className={ACTIONS}>
-              <button
-                type="button"
-                className={LINK}
+              <Button variant="link" onClick={closeDialog}>
+                {t("taskops.close")}
+              </Button>
+              <Button
+                tone="dangerQuiet"
                 disabled={notes[cursor]?.id === undefined}
                 onClick={() => setConfirming(notes[cursor] ?? null)}
               >
                 {t("taskops.retire")}
-              </button>
-              <button type="button" className={LINK} onClick={closeDialog}>
-                {t("taskops.close")}
-              </button>
+              </Button>
             </div>
           </>
         )}

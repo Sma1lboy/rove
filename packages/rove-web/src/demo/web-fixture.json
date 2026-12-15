@@ -5112,5 +5112,17 @@
       "repo": "/work/payments-api"
     }
   },
-  "phone.list": { "phones": [] }
+  "phone.list": { "phones": [] },
+  "guest.list": { "links": [] },
+  "mcp.status": {
+    "enabled": false,
+    "running": false,
+    "host": "127.0.0.1",
+    "configuredPort": 7801,
+    "port": null,
+    "endpointUrl": null,
+    "mode": "standard",
+    "tokenConfigured": false,
+    "lastError": null
+  }
 }

@@ -18,7 +18,7 @@ export const SETTINGS_TEXT = "flex min-w-48 flex-1 flex-col gap-0.5 w-narrow:con
 export const SETTINGS_NAME = "text-body text-foreground w-narrow:text-title"
 export const SETTINGS_NOTE = "text-meta text-muted-foreground [&_a]:text-primary"
 export const SETTINGS_CONTROL =
-  "flex max-w-full min-w-0 flex-none items-center justify-end gap-2 w-narrow:col-start-2 w-narrow:row-start-1 w-narrow:max-w-[55vw]"
+  "flex max-w-full min-w-0 flex-none items-center justify-end gap-2 [&>button:not([role])]:min-h-8 touch:[&>button:not([role])]:min-h-11 w-narrow:col-start-2 w-narrow:row-start-1 w-narrow:max-w-[55vw]"
 export const SETTINGS_VALUE =
   "max-w-90 min-w-0 truncate font-mono text-meta text-muted-foreground [overflow-wrap:anywhere]"
 export const SETTINGS_FLASH =

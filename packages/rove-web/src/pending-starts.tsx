@@ -9,6 +9,7 @@ import { Button } from "./ui/button.tsx"
 import { RT_GROUP, RT_ROW_LINE, RT_ROW_SUB, RT_WHEN, rtNameClass, rtRowClass } from "./ui/routines.ts"
 import { staleClass } from "./ui/stale.tsx"
 import { KICKER } from "./ui/text.ts"
+import { weekdayDayClock } from "./when.ts"
 
 interface PendingStart {
   readonly id: string
@@ -59,7 +60,7 @@ export function PendingStarts(props: { client: BridgeClient; tick: number; reloa
         <div key={start.id} className={rtRowClass(false)}>
           <span className={RT_ROW_LINE}>
             <span className={rtNameClass(false)}>{start.title}</span>
-            <span className={`mono text-muted-foreground ${RT_WHEN}`} title={new Date(start.at).toLocaleString()}>
+            <span className={`mono text-muted-foreground ${RT_WHEN}`} title={weekdayDayClock(start.at)}>
               {formatStartsAt(new Date(start.at))}
             </span>
             <Button className="font-sans" hit="tight" onClick={() => void cancel(start)}>

@@ -38,6 +38,7 @@ import {
 import { type QuotaWindow, runway } from "./usage-data.ts"
 import { setMasked, useMasked } from "./usage-mask.ts"
 import type { UsageRow } from "./usage-view.tsx"
+import { clock, weekdayClock } from "./when.ts"
 
 const FOLD_OVER = 8
 const FOLD_TO = 5
@@ -108,12 +109,7 @@ function Windows({ row, now, inset }: { row: Row; now: number; inset: boolean })
             {pace?.kind === "full" && (
               <div className={USG_PACE}>
                 {fill(t("usage.full"), {
-                  time: new Date(pace.at).toLocaleString([], {
-                    ...(pace.at - now < 20 * 3_600_000 ? {} : { weekday: "short" }),
-                    hour: "2-digit",
-                    minute: "2-digit",
-                    hourCycle: "h23",
-                  }),
+                  time: pace.at - now < 20 * 3_600_000 ? clock(pace.at) : weekdayClock(pace.at),
                 })}
               </div>
             )}

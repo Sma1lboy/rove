@@ -19,14 +19,7 @@ import { errorText } from "./ui/dialogs.tsx"
 import { Fact } from "./ui/fact.tsx"
 import { PhoneGroup } from "./ui/phone.tsx"
 import { Select } from "./ui/select.tsx"
-import {
-  BENTO,
-  ENG_FACTS,
-  SETTINGS_GROUP_HINT,
-  SETTINGS_GROUP_LABEL,
-  SETTINGS_VALUE,
-  bentoCardClass,
-} from "./ui/settings.ts"
+import { BENTO, ENG_FACTS, SETTINGS_GROUP_HINT, SETTINGS_GROUP_LABEL, bentoCardClass } from "./ui/settings.ts"
 import { SectionPending, staleClass } from "./ui/stale.tsx"
 import { Switch } from "./ui/switch.tsx"
 
@@ -269,7 +262,7 @@ export function McpConnector({ model }: { model: AppModel }) {
           <ConnectorHead
             mark={<IconPlugConnected className="size-7 flex-none" stroke={1.5} aria-hidden="true" />}
             name={c("mcpTitle")}
-            badge={badge && <span className={SETTINGS_VALUE}>{badge}</span>}
+            badge={badge && <span className="text-meta text-muted-foreground">{badge}</span>}
             note={c("mcpNote")}
           >
             <Switch
@@ -281,7 +274,7 @@ export function McpConnector({ model }: { model: AppModel }) {
           </ConnectorHead>
           {!status && <SectionPending failed={failed !== null} error={failed ?? ""} rows={3} onRetry={retry} />}
           {status && (
-            <dl className={ENG_FACTS}>
+            <dl className={`${ENG_FACTS} pl-10 w-narrow:pl-0`}>
               <Fact term={c("mcpMode")}>
                 <Select
                   label={c("mcpMode")}

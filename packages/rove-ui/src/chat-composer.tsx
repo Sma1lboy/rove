@@ -6,7 +6,7 @@ export const CHAT_BAR = `@container/chatbar flex min-w-0 basis-full items-center
 export const CHAT_BAR_START = "flex min-w-8 flex-1 items-center gap-0.5 empty:min-w-0"
 export const CHAT_BAR_END = "flex min-w-0 flex-initial items-center gap-0.5"
 const TOOL =
-  "relative grid size-8 flex-none cursor-pointer place-items-center rounded-md border-none bg-transparent p-0 transition-colors duration-120 disabled:cursor-default disabled:opacity-40 has-[:disabled]:opacity-40 [&_svg]:size-4"
+  "relative grid size-8 flex-none cursor-pointer place-items-center rounded-md border-none bg-transparent p-0 touch:after:absolute touch:after:content-[''] touch:after:-inset-1.5 transition-colors duration-120 disabled:cursor-default disabled:opacity-40 has-[:disabled]:opacity-40 [&_svg]:size-4"
 export const chatTool = (on = false): string =>
   `${TOOL} ${on ? "text-primary" : "text-muted-foreground enabled:hover:bg-accent enabled:hover:text-foreground has-[:enabled]:hover:bg-accent"}`
 export const chatMic = (recording: boolean): string =>
@@ -29,7 +29,7 @@ export function ChatChip(props: { icon: ReactNode; label: string; title: string;
   )
 }
 const SEND =
-  "grid size-8 flex-none cursor-pointer place-items-center rounded-full border-none p-0 transition-[scale,background-color,color] duration-120 active:scale-95 motion-reduce:transition-none motion-reduce:active:scale-none [&_svg]:size-4"
+  "relative grid size-8 flex-none cursor-pointer place-items-center rounded-full border-none p-0 touch:after:absolute touch:after:content-[''] touch:after:-inset-1.5 transition-[scale,background-color,color] duration-120 active:scale-95 motion-reduce:transition-none motion-reduce:active:scale-none [&_svg]:size-4"
 
 export function SendOrStop(props: {
   stops: boolean

@@ -1,7 +1,7 @@
 import type { ButtonHTMLAttributes } from "react"
 
 const TRACK =
-  "group relative h-4.5 w-7.5 flex-none justify-self-center rounded-full border-hairline border-border bg-secondary transition-[background,border-color] duration-120 ease-[ease] aria-checked:border-primary aria-checked:bg-primary motion-reduce:transition-none"
+  "group relative h-4.5 w-7.5 flex-none justify-self-center rounded-full border-hairline border-border bg-secondary transition-[background,border-color] duration-120 ease-[ease] aria-checked:border-primary aria-checked:bg-primary motion-reduce:transition-none touch:after:absolute touch:after:content-[''] touch:after:-inset-x-2 touch:after:-inset-y-3.5"
 const KNOB =
   "absolute top-0.5 left-0.5 size-3 rounded-full bg-muted-foreground transition-[transform,background] duration-120 ease-[ease] group-aria-checked:[transform:translateX(12px)] group-aria-checked:bg-background motion-reduce:transition-none"
 

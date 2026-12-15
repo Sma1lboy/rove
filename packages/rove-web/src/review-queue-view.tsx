@@ -1,6 +1,7 @@
 import { relativeAge } from "@sma1lboy/rove-core/lib/relative-time.ts"
 import { useEffect, useRef, useState } from "react"
 import { t, useLocale } from "./i18n/index.ts"
+import { useNarrow } from "./layout.ts"
 import type { AppModel } from "./model.ts"
 import { errorMessage, usePageFocus, usePageKeys } from "./pages-kit.ts"
 import { type ReviewPr, type ReviewQueueReply, reviewSeed } from "./review-queue.ts"
@@ -22,6 +23,7 @@ import {
   pgRowClass,
   pgRowNameClass,
 } from "./ui/page.ts"
+import { PhonePage } from "./ui/phone.tsx"
 import { Pending, staleClass } from "./ui/stale.tsx"
 
 const CHECKS = {
@@ -85,6 +87,7 @@ export function ReviewQueueView({ model }: { model: AppModel }) {
   const refresh = useRef(false)
   const root = usePageFocus()
   const list = useRef<HTMLDivElement>(null)
+  const phone = useNarrow()
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: tick is a trigger the body doesn't read
   useEffect(() => {
@@ -172,13 +175,8 @@ export function ReviewQueueView({ model }: { model: AppModel }) {
   })
 
   const now = Date.now()
-  return (
-    // biome-ignore lint/a11y/noNoninteractiveTabindex: the page takes the TUI page keys while focused
-    <div className={PAGE_SCROLL} tabIndex={0} ref={root}>
-      <div className={SOURCE_TOP}>
-        <h1 className={`${PAGE_TITLE} min-w-0 flex-1`}>{t("reviewQueue.title")}</h1>
-        <SourceSwitch />
-      </div>
+  const body = (
+    <>
       {error ? (
         <p className="text-error">
           {error} <Button onClick={() => setTick((n) => n + 1)}>{t("settings.retry")}</Button>
@@ -209,6 +207,23 @@ export function ReviewQueueView({ model }: { model: AppModel }) {
         <p className={`text-muted-foreground ${PG_NOTICE}`}>{t("reviewQueue.other", { count: reply.other })}</p>
       )}
       {notice && <p className={`text-muted-foreground ${PG_NOTICE}`}>{notice}</p>}
+    </>
+  )
+  if (phone)
+    return (
+      <PhonePage title={t("reviewQueue.title")} rootRef={root}>
+        <SourceSwitch />
+        {body}
+      </PhonePage>
+    )
+  return (
+    // biome-ignore lint/a11y/noNoninteractiveTabindex: the page takes the TUI page keys while focused
+    <div className={PAGE_SCROLL} tabIndex={0} ref={root}>
+      <div className={SOURCE_TOP}>
+        <h1 className={`${PAGE_TITLE} min-w-0 flex-1`}>{t("reviewQueue.title")}</h1>
+        <SourceSwitch />
+      </div>
+      {body}
     </div>
   )
 }

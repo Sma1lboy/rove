@@ -18,7 +18,7 @@ export const MENU_INPUT =
 export const HEADING =
   "sticky top-0 z-1 m-0 font-sans text-meta font-medium normal-nums bg-popover px-2 pt-1.5 pb-0.5 text-left text-muted-foreground w-narrow:bg-card w-narrow:pt-1 w-narrow:pb-1.5 w-narrow:text-body w-narrow:font-semibold w-narrow:text-foreground"
 export const rowClass = (o: { readonly cursor: boolean; readonly dim?: boolean }): string =>
-  `flex w-full items-baseline gap-2 rounded-[calc(var(--radius)-6px)] px-2 py-1 text-left transition-colors duration-120 motion-reduce:transition-none touch:py-2.5 w-narrow:min-h-11 w-narrow:items-center w-narrow:rounded-sm w-narrow:py-2 w-narrow:active:bg-accent disabled:cursor-default disabled:opacity-50 ${
+  `flex w-full items-baseline gap-2 rounded-xs px-2 py-1 text-left transition-colors duration-120 motion-reduce:transition-none touch:py-2.5 w-narrow:min-h-11 w-narrow:items-center w-narrow:rounded-sm w-narrow:py-2 w-narrow:active:bg-accent disabled:cursor-default disabled:opacity-50 ${
     o.dim ? "text-subtle-foreground" : "text-foreground"
   } ${o.cursor ? "bg-accent" : ""}`
 export const DIM = "ml-auto pl-3"

@@ -87,7 +87,8 @@ export const SETTINGS_INPUT = `${FIELD_FRAME} ${FORM_HEIGHT} px-2.5 py-1.5 font-
 export const SETTINGS_FONT_SAMPLE_MONO = "min-w-0 truncate font-mono text-meta text-foreground"
 export const SETTINGS_FONT_SAMPLE_UI = "min-w-0 truncate font-sans text-body text-foreground"
 export const SETTINGS_FIELD = "flex flex-col gap-1.5"
-export const SETTINGS_ACTIONS = "flex flex-wrap items-center justify-end gap-2.5"
+export const SETTINGS_ACTIONS =
+  "flex flex-wrap items-center justify-end gap-2.5 [&>button:not([role])]:min-h-8 touch:[&>button:not([role])]:min-h-11"
 
 export { CONFIRM_INLINE } from "@sma1lboy/rove-ui/confirm-inline.tsx"
 export const SETTINGS_PANEL = "flex items-center gap-2.5 rounded-sm bg-secondary px-3 py-2 text-meta"
@@ -159,7 +160,7 @@ export const TIER_EDITOR = "flex flex-col gap-2.5 pt-2 w-narrow:pb-3"
 
 export const THEME_GRID = "grid grid-cols-[repeat(auto-fill,minmax(96px,1fr))] gap-2"
 export const THEME_BROWSE_PHONE = "flex min-h-11 w-full items-center gap-3 text-left"
-export const THEME_GROUP_LABEL = "m-0 pb-1.5 text-meta font-medium text-subtle-foreground"
+export const THEME_GROUP_LABEL = "m-0 pb-1.5 text-meta font-medium text-muted-foreground"
 export const themeCardClass = (active: boolean): string =>
   active ? "border-primary bg-primary-soft" : "border-border hover:bg-accent"
 export const THEME_SWATCH = "flex h-9 overflow-hidden rounded-xs border-hairline"
