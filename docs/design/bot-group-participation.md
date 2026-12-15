@@ -492,6 +492,65 @@ open on slow replies, return and reload while no reply arrives, Enter before
 the first reply, and a member added unseen. It waits on what the page shows,
 never on a time.
 
+## Round 13: a long single chat stays where it is
+
+Seen on a real bot with a long working history: its chat opened on 6 messages,
+then 15, then 26, each step pushing the newest one down; coming back to it
+went 26, 6, 15, 26 again. Measured in Chromium on a sandbox bot with 41 turns
+of 12 tool calls each (over 1,000 stored messages, 123 rows when all are loaded),
+150 ms added to every frame each way, median of three runs. "Newest in place"
+is when the last message is on screen at the spot it then keeps.
+
+| desktop, 1440 wide | before | after |
+| --- | --- | --- |
+| first open, newest in place | 695 ms, pushed down 276 px | 370 ms, 0 px |
+| leave and return, newest in place | 675 ms, 31 rows fall to 7 and refill | 27 ms, 31 rows stay |
+| reload, newest in place | 701 ms, 7 rows then four more steps | 54 ms, 31 rows at once |
+| scrolled to the first message, then leave and return | 123 rows fall to 7 | 123 rows stay |
+| send from the page, reply shown | not measured | 1.6 s, rows 31 to 33, still 33 on return |
+
+At 390 wide a page of rows already fills the screen, so nothing was pushed
+there; coming back and reloading still dropped the rows loaded by scrolling
+(123 to 7), and now keep them. With no added delay the same steps happen
+within 100 ms, which is why this only showed through the relay.
+
+One page is the 50 newest stored messages, and a run of tool calls folds into
+one row, so a page of a working bot is five to seven rows. Three causes:
+
+- A thread shorter than its box sat at the top, and the view loads earlier
+  pages until it has two screens of rows, so each page pushed the rows already
+  shown downward. A chat with more history than one page now sits at the
+  bottom of its thread (`CHAT_THREAD_END`); a chat that fits one page keeps
+  its place at the top.
+- Every mount read the newest page again and replaced what was loaded.
+  `useTranscript` now reads on from the position its copy ends at, up to four
+  pages; further behind than that, or when the bridge says the session changed
+  or the file shrank, it starts over from the newest page as before.
+- The copy kept for a reload was one page. It is now the newest pages that
+  fit 256 KB (`transcript-kept.ts`), cut only at a page edge so the cursor for
+  "earlier" stays the one the bridge gave for that edge. Hovering a row used
+  to overwrite that copy with one page; it no longer does.
+
+Scrolling back had one more move: the first scroll shows "Jump to latest",
+which grows the padding under the thread, and the position was restored from
+the thread's whole height, so the row being read slid up 34 px. It is restored
+from the height of the messages alone.
+
+History is unchanged: the same pages are read with the bridge's own cursors,
+nothing is skipped, and the check counts every turn in order after scrolling
+to the start. No bridge or protocol change, so an older bridge behaves the
+same.
+
+`e2e/web-chat-open.ts` holds this on the demo's long chat
+(`demo.html?bots&long`, 30 turns of 10 tool calls served a page at a time):
+the newest message does not move while earlier pages load, a return and a
+reload show every row that was loaded, a row being read stays put when a page
+loads above it, and all 30 turns are there in order at the start. On the old
+code it fails the first three. `bun run --filter rove-harness bench:chat`
+prints the table above for the demo's long chat, or for a real one:
+`--url <web> --long '<row selector>' --other '<row selector>' --turn '<regex
+with the turn number>' --turns <n> --lag <ms> --width 1440|390`.
+
 [c-route]: https://github.com/CodeFox-Repo/Convera/blob/8d3307fe951da141e9787c9e2ded63fade0c0999/packages/app/src/renderer/libs/agent-routing.ts#L85-L155
 [c-proj-ctx]: https://github.com/CodeFox-Repo/Convera/blob/8d3307fe951da141e9787c9e2ded63fade0c0999/packages/app/src/renderer/libs/agent-projection.ts#L44-L113
 [c-proj]: https://github.com/CodeFox-Repo/Convera/blob/8d3307fe951da141e9787c9e2ded63fade0c0999/packages/app/src/renderer/libs/agent-projection.ts#L217-L260

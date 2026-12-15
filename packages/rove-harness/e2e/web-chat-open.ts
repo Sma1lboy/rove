@@ -38,17 +38,20 @@ const CHATS = [
   },
 ] as const
 
-type Watch = { rows: string; first: number | null }
+type Watch = { rows: string; has?: string; first: number | null; low: number }
 
 function record(): void {
   if (!sessionStorage.getItem("rove.demo.load")) sessionStorage.setItem("rove.demo.load", "slow")
-  const state: Watch = { rows: "", first: null }
+  const state: Watch = { rows: "", first: null, low: 0 }
   Reflect.set(window, "__chatOpen", state)
   const channel = new MessageChannel()
   channel.port1.onmessage = () => {
-    if (!state.rows || state.first !== null) return
-    const shown = document.querySelectorAll(state.rows).length
-    if (shown) state.first = shown
+    if (!state.rows) return
+    const all = [...document.querySelectorAll(state.rows)]
+    const shown = !state.has || all.some((row) => row.textContent?.includes(state.has ?? "")) ? all.length : 0
+    if (!shown) return
+    state.first ??= shown
+    state.low = Math.min(state.low || shown, shown)
   }
   const frame = () => {
     channel.port2.postMessage(0)
@@ -57,9 +60,12 @@ function record(): void {
   requestAnimationFrame(frame)
 }
 
-type Chat = (typeof CHATS)[number]
+type Chat = { readonly rows: string; readonly has?: string }
 const watch = (page: Page, chat: Chat) =>
-  page.evaluate((rows) => Object.assign(Reflect.get(window, "__chatOpen"), { rows, first: null }), chat.rows)
+  page.evaluate(
+    ({ rows, has }) => Object.assign(Reflect.get(window, "__chatOpen"), { rows, has, first: null, low: 0 }),
+    { rows: chat.rows, has: chat.has },
+  )
 const first = (page: Page) =>
   page
     .waitForFunction(() => (Reflect.get(window, "__chatOpen") as Watch).first)
@@ -70,10 +76,84 @@ const open = (page: Page, label: string) =>
   page.getByRole("button", { name: label }).filter({ visible: true }).first().click({ timeout: STEP_MS })
 
 const failures: string[] = []
+
+async function longChat(): Promise<void> {
+  const chat = { rows: '[data-tp-part="transcript"] [data-tp-part="entry"]', has: "Turn 30 done" }
+  const page = await browser.newPage({ viewport: { width: 1440, height: 900 } })
+  page.setDefaultTimeout(STEP_MS)
+  await page.addInitScript(record)
+  await page.goto(`${origin}/demo.html?bots&long`)
+  await page.getByText("payments-api").first().waitFor()
+  const rows = page.locator(chat.rows)
+  const newest = () => rows.last().evaluate((el) => Math.round(el.getBoundingClientRect().bottom))
+  const filled = () =>
+    page.waitForFunction(() => {
+      const thread = document.querySelector('[data-tp-part="transcript-thread"]')
+      return !!thread && thread.scrollHeight >= thread.clientHeight * 2
+    })
+  const reads = () => page.evaluate(() => Reflect.get(window, "__roveDemo").reads.count as number)
+  const painted = () => page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))))
+  const fail = (text: string) => failures.push(`long single bot, ${text}`)
+
+  await replies(page, "hold")
+  await watch(page, chat)
+  await open(page, "Yuzu")
+  await first(page)
+  const before = await newest()
+  await replies(page, "live")
+  await filled()
+  const moved = Math.abs((await newest()) - before)
+  if (moved > 1) fail(`first open: loading earlier messages moved the newest one by ${moved}px`)
+  const loaded = await rows.count()
+
+  await open(page, "Alfred")
+  await page.getByText("退款回调的测试").first().waitFor()
+  await replies(page, "hold")
+  const asked = await reads()
+  await watch(page, chat)
+  await open(page, "Yuzu")
+  await first(page)
+  await page.waitForFunction((n) => Reflect.get(window, "__roveDemo").reads.count > n, asked)
+  await painted()
+  const low = await page.evaluate(() => (Reflect.get(window, "__chatOpen") as Watch).low)
+  if (low < loaded) fail(`opened again: went back from ${loaded} messages to ${low}`)
+
+  await page.reload()
+  await page.getByText("payments-api").first().waitFor()
+  await watch(page, chat)
+  const again = await first(page)
+  if (again < loaded) fail(`reloaded: showed ${again} of the ${loaded} messages it had`)
+
+  await replies(page, "live")
+  const thread = page.locator('[data-tp-part="transcript-thread"]')
+  const more = page.getByRole("button", { name: "Load earlier" })
+  for (let n = await rows.count(), slid = 0; await more.count(); n = await rows.count()) {
+    const held = await rows.first().elementHandle()
+    await thread.evaluate((el) => el.scrollTo(0, 0))
+    const top = await held?.evaluate((el) => el.getBoundingClientRect().top)
+    const grew = await page
+      .waitForFunction(([sel, had]) => document.querySelectorAll(sel as string).length > (had as number), [chat.rows, n] as const)
+      .then(
+        () => true,
+        () => false,
+      )
+    if (!grew) break
+    await painted()
+    const now = await held?.evaluate((el) => el.getBoundingClientRect().top)
+    const last = !(await more.count())
+    if (!last && !slid && Math.abs((now ?? 0) - (top ?? 0)) > 2) {
+      slid = Math.abs((now ?? 0) - (top ?? 0))
+      fail(`scrolling back: the message being read moved ${Math.round(slid)}px when earlier ones loaded`)
+    }
+  }
+  const turns = await page.locator('[data-tp-part="transcript"]').evaluate((el) => [...(el.textContent ?? "").matchAll(/Turn (\d+) done/g)].map((m) => Number(m[1])))
+  if (turns.length !== 30 || turns.some((turn, i) => turn !== i + 1)) fail(`scrolled to the start: turns shown were ${turns.join(",")}`)
+  await page.close()
+}
 const browser = await chromium.launch()
 try {
   for (const chat of CHATS) {
-    const other = CHATS.find((c) => c !== chat) as Chat
+    const other = CHATS.find((c) => c !== chat) as (typeof CHATS)[number]
     const page = await browser.newPage({ viewport: { width: 1440, height: 900 } })
     page.setDefaultTimeout(STEP_MS)
     await page.addInitScript(record)
@@ -147,6 +227,7 @@ try {
     }
     await page.close()
   }
+  await longChat()
 } finally {
   await browser.close()
   server?.kill()
@@ -155,4 +236,4 @@ if (failures.length) {
   console.error(failures.join("\n"))
   process.exit(1)
 }
-console.log("chat open: a single bot and a group each show all their messages at once on first open, on return and after a reload, and send what is typed before the first reply; a group whose members changed unseen sends nothing and says so")
+console.log("chat open: a single bot and a group each show all their messages at once on first open, on return and after a reload, and send what is typed before the first reply; a group whose members changed unseen sends nothing and says so; a long single chat keeps its newest message still while earlier ones load, keeps what it loaded on return and after a reload, and shows every turn in order when scrolled to the start")

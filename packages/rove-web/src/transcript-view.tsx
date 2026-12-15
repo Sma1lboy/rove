@@ -25,7 +25,7 @@ import {
   visibleEntries,
 } from "./transcript-data.ts"
 import { transcriptTarget } from "./transcript-focus.ts"
-import { staysPinned, useThreadFollowsGrowth } from "./transcript-follow.ts"
+import { dayLabel, staysPinned, useThreadFollowsGrowth } from "./transcript-follow.ts"
 import { ImageRef } from "./transcript-image.tsx"
 import { useLiveChat } from "./transcript-live.tsx"
 import { type TranscriptState, useChatPending, useTranscript } from "./transcript-load.ts"
@@ -203,16 +203,6 @@ function EntryView(props: {
 const PLAIN: TranscriptShow = {}
 const NEW_CHAT: TranscriptState = { kind: "ready", transcript: EMPTY, cursor: null, older: null }
 
-function dayLabel(at: string, locale: string): string {
-  const when = new Date(at)
-  const days = Math.round((new Date().setHours(0, 0, 0, 0) - new Date(when).setHours(0, 0, 0, 0)) / 86_400_000)
-  const day =
-    days <= 1
-      ? new Intl.RelativeTimeFormat(locale, { numeric: "auto" }).format(-days, "day")
-      : when.toLocaleDateString(locale, { month: "short", day: "numeric" })
-  return `${day.charAt(0).toUpperCase()}${day.slice(1)} ${clock(when)}`
-}
-
 export function TranscriptView({
   model,
   task,
@@ -304,7 +294,7 @@ export function TranscriptView({
     const el = thread.current
     if (!el) return
     if (anchor.current) {
-      el.scrollTop = anchor.current.top + (el.scrollHeight - anchor.current.height)
+      el.scrollTop = anchor.current.top + ((el.firstElementChild?.clientHeight ?? 0) - anchor.current.height)
       anchor.current = null
     } else if (pinned.current) el.scrollTop = el.scrollHeight
   }, [entries, screen])
@@ -315,7 +305,7 @@ export function TranscriptView({
 
   const older = async () => {
     const el = thread.current
-    if (el) anchor.current = { height: el.scrollHeight, top: el.scrollTop }
+    if (el) anchor.current = { height: el.firstElementChild?.clientHeight ?? 0, top: el.scrollTop }
     await loader.loadOlder()
   }
   const canOlder = !!ready?.older && !loader.paging
@@ -442,7 +432,7 @@ export function TranscriptView({
           {early ?? (
             <div
               ref={thread}
-              className={`${footer ? s.CHAT_THREAD_WIDE : s.CHAT_THREAD} ${arrived ? s.CHAT_ARRIVED : ""}`}
+              className={`${footer ? s.CHAT_THREAD_WIDE : s.CHAT_THREAD} ${arrived ? s.CHAT_ARRIVED : ""} ${loader.paged ? s.CHAT_THREAD_END : ""}`}
               data-tp-part="transcript-thread"
               onScroll={(e) => {
                 const el = e.currentTarget
@@ -463,20 +453,22 @@ export function TranscriptView({
                 if (pull > 24 && e.currentTarget.scrollTop === 0 && canOlder) void older()
               }}
             >
-              {ready?.older && (
-                <p className={s.CHAT_NOTE}>
-                  <Button onClick={() => void older()} disabled={loader.paging}>
-                    {t("transcript.older")}
-                  </Button>
-                </p>
-              )}
-              {startedOver && !ready?.older && entries.find((e) => e.role !== "system")?.role !== "assistant" ? (
-                <BotHello typed={hello} />
-              ) : (
-                blank && <p className={s.CHAT_NOTE}>{t("transcript.empty")}</p>
-              )}
-              {historyOutlivesScreenRepaints}
-              {liveThread}
+              <div className={s.CHAT_THREAD_ROWS}>
+                {ready?.older && (
+                  <p className={s.CHAT_NOTE}>
+                    <Button onClick={() => void older()} disabled={loader.paging}>
+                      {t("transcript.older")}
+                    </Button>
+                  </p>
+                )}
+                {startedOver && !ready?.older && entries.find((e) => e.role !== "system")?.role !== "assistant" ? (
+                  <BotHello typed={hello} />
+                ) : (
+                  blank && <p className={s.CHAT_NOTE}>{t("transcript.empty")}</p>
+                )}
+                {historyOutlivesScreenRepaints}
+                {liveThread}
+              </div>
             </div>
           )}
           {footer ? (

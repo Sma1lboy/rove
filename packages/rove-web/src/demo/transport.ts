@@ -3,6 +3,7 @@ import { sessionStarting } from "../opening-session.ts"
 import type { RelayTransport } from "../relay-transport.ts"
 import bots from "./bots-fixture.json"
 import { demoGroups } from "./groups.ts"
+import { LONG_CHAT, longChatRead } from "./long-chat.ts"
 import extras from "./web-fixture.json"
 
 type Json = null | boolean | number | string | Json[] | { [key: string]: Json }
@@ -23,6 +24,8 @@ const botTurns = [
   { taskId: "B-IRIS", tabId: "tab-1", state: "turn_complete", at: Date.now(), unread: true },
 ]
 const unreadDemo = query.has("unread") && query.has("bots")
+const longDemo = query.has("long") && query.has("bots")
+const lag = Number(query.get("lag")) || 0
 if (query.has("bots")) {
   const extra = bots as unknown as { tasks: Json[]; gates: Json[]; routines: Json[]; tabs: Obj; ops: Obj }
   also("tasks.subscribe", "tasks", [
@@ -177,6 +180,8 @@ export function answer(op: string, args: Obj = {}, now = Date.now()): Json {
     for (const row of chat.connectors) if (isObj(row) && row.id === args.id) row.botTaskId = args.botTaskId ?? null
     return {}
   }
+  if (longDemo && op === "output.read" && args.taskId === LONG_CHAT.taskId)
+    return longChatRead(args.cursor) as unknown as Json
   let entry: Json = ops[op] ?? {}
   if (isObj(entry) && typeof entry.$same_as === "string") entry = ops[entry.$same_as] ?? {}
   if (op === "output.read" && args.taskId === "B-ALFRED" && args.tab === "tab-2" && ops["bots.routines"])
@@ -215,6 +220,7 @@ const KEPT_PREFIXES = [
   "rove.web.engines",
 ]
 const held: { send: () => void; fail: () => void }[] = []
+const reads = { count: 0 }
 const loadWatchers = new Set<() => void>()
 
 export const demoLoad = {
@@ -236,11 +242,11 @@ export const demoLoad = {
   },
 }
 
-function paced(op: string, send: () => void, delay: number, fail: () => void): void {
-  const mode = SHELL_OPS.has(op) ? "live" : (demoLoad.get() ?? "live")
+function paced(op: string, send: () => void, delay: number, fail: () => void, more = false): void {
+  const mode = SHELL_OPS.has(op) && !more ? "live" : (demoLoad.get() ?? "live")
   if (mode === "fail") setTimeout(fail, delay)
   else if (mode === "hold") held.push({ send, fail })
-  else setTimeout(send, mode === "slow" ? Math.max(delay, SLOW_MS) : delay)
+  else setTimeout(send, mode === "slow" ? Math.max(delay, SLOW_MS) : Math.max(delay, lag))
 }
 
 class DemoSocket {
@@ -253,6 +259,7 @@ class DemoSocket {
   constructor() {
     Reflect.set(globalThis, "__roveDemo", {
       answer,
+      reads,
       load: demoLoad,
       push: (event: string, data: Json) => this.onmessage?.({ data: JSON.stringify({ event, data }) }),
     })
@@ -266,6 +273,7 @@ class DemoSocket {
 
   send(data: string): void {
     const { id, op, args } = JSON.parse(data) as { id: number; op: string; args?: Obj }
+    if (op === "output.read") reads.count++
     if (op === "task.openScratch" && args?.title === "Review checkout") {
       const error = { code: "SESSION_FAILED", message: "Engine unavailable" }
       queueMicrotask(() => this.onmessage?.({ data: JSON.stringify({ id, ok: false, error }) }))
@@ -292,6 +300,7 @@ class DemoSocket {
       },
       delay,
       () => this.onmessage?.({ data: JSON.stringify({ id, ok: false, error }) }),
+      longDemo && op === "output.read" && !!args?.cursor,
     )
   }
 
