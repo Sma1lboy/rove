@@ -22,9 +22,11 @@ import {
   PAGE_SCROLL,
   PAGE_TITLE,
   PG_LIST,
+  PG_PENDING,
   PG_ROW_LINE,
   PG_ROW_SUB,
   PG_ROW_WHEN,
+  PG_TOOLBAR,
   PG_TOP,
   pgHintClass,
   pgRowClass,
@@ -148,10 +150,7 @@ function WorkspaceSessions({ scope, model }: { scope: string; model: AppModel })
           {repo ? projectLabel(repo, repos) : t("sessions.allProjects")}
         </span>
       </div>
-      <div
-        data-align-controls
-        className="my-3 flex flex-wrap items-center justify-between gap-2 border-b-hairline border-line pb-3"
-      >
+      <div data-align-controls className={PG_TOOLBAR}>
         <Tabs
           className={TOOLBAR_HEIGHT}
           boxed
@@ -215,7 +214,7 @@ function WorkspaceSessions({ scope, model }: { scope: string; model: AppModel })
         <SessionRecap key={repoKey(scope)} scope={repoKey(scope)} rows={active} payload={payload} open={open} />
       ) : null}
       {!payload ? (
-        <Pending rows={6} row="h-11" className="mt-2.5" />
+        <Pending rows={6} row="h-11" className={PG_PENDING} />
       ) : rows.length === 0 ? (
         <p className="text-muted-foreground">
           {t(needle ? "menu.archiveNone" : tab === "archived" ? "sessions.emptyArchived" : "sessions.emptyActive")}

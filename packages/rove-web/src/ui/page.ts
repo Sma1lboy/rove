@@ -13,7 +13,9 @@ export const PG_ACTION_LINK = {
   kanban: "touch:after:-inset-x-0.75 touch:after:-top-1.5 touch:after:-bottom-1",
   header: "touch:after:-inset-x-0.75 touch:after:-top-2.5 touch:after:-bottom-1.25",
 } as const
-export const PG_LIST = "mt-2.5 flex flex-col"
+export const PG_LIST = "mt-3 flex flex-col"
+export const PG_PENDING = "mt-3"
+export const PG_TOOLBAR = "mt-3 flex flex-wrap items-center justify-between gap-2 border-b-hairline border-line pb-3"
 export const PG_NOTICE = "mx-0 mt-2 mb-0 text-meta leading-[inherit]"
 
 export const pgRowClass = (cursor: boolean): string =>

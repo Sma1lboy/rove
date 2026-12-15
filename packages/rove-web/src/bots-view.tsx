@@ -24,7 +24,7 @@ import { botGroupFocus, botGroupFrom, dialog, page } from "./ui.ts"
 import { BOT_AVATAR, BOT_AVATAR_HERO, BOT_ROW_TEXT } from "./ui/bot.ts"
 import { Button } from "./ui/button.tsx"
 import { EASE_COLORS } from "./ui/motion.tsx"
-import { PAGE_SCROLL, PAGE_TITLE, PG_ACTIONS, PG_TOP } from "./ui/page.ts"
+import { PAGE_SCROLL, PAGE_TITLE, PG_ACTIONS, PG_PENDING, PG_TOOLBAR, PG_TOP } from "./ui/page.ts"
 import { Pending, SectionPending, staleClass } from "./ui/stale.tsx"
 import { Tabs } from "./ui/tabs.tsx"
 import { ToolbarSearch } from "./ui/toolbar-search.tsx"
@@ -206,7 +206,7 @@ export function BotsView({ model }: { model: AppModel }) {
           </div>
         </div>
         {!payload ? (
-          <Pending rows={3} row="h-18" className="mt-4" />
+          <Pending rows={3} row="h-18" className={PG_PENDING} />
         ) : (
           <>
             {empty && tab !== "groups" && (
@@ -216,10 +216,7 @@ export function BotsView({ model }: { model: AppModel }) {
                 <span className="max-w-72 text-muted-foreground">{t("bots.intro")}</span>
               </div>
             )}
-            <div
-              data-align-controls
-              className="mt-4 flex flex-wrap items-center justify-between gap-3 border-b-hairline border-line pb-3"
-            >
+            <div data-align-controls className={PG_TOOLBAR}>
               <Tabs
                 className={TOOLBAR_HEIGHT}
                 boxed

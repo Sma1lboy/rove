@@ -335,7 +335,7 @@ export function ModsManager({ model }: { model: AppModel }) {
   return (
     // biome-ignore lint/a11y/noNoninteractiveTabindex: the page takes the TUI page keys while focused
     <div className={`${PAGE_SCROLL} ${MODS_MANAGER}`} tabIndex={0} ref={root}>
-      <div className={PG_TOP}>
+      <div className={`${PG_TOP} -mb-3`}>
         <h1 className={PAGE_TITLE}>{copy.title}</h1>
         <Tabs
           boxed

@@ -28,6 +28,7 @@ import {
   PG_GROW,
   PG_LIST,
   PG_NOTICE,
+  PG_PENDING,
   PG_ROW_LINE,
   PG_ROW_SUB,
   PG_ROW_WHEN,
@@ -232,7 +233,7 @@ function IssueList({ model }: { model: AppModel }) {
           </p>
         </div>
       ) : items === null ? (
-        <Pending rows={6} row="h-11" className="mt-2.5" />
+        <Pending rows={6} row="h-11" className={PG_PENDING} />
       ) : rows.length === 0 ? (
         <p className="text-muted-foreground">{copy.empty}</p>
       ) : (
