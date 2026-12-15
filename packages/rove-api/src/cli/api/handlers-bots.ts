@@ -201,7 +201,7 @@ async function botCreate(ctx: VerbContext): Promise<unknown> {
   }
   if (bot && !old && model) bot = updateBot(bot.id, { model })
   const taskId = await ensureBotSession(daemonOf(ctx), bot)
-  const routines: { id: string; name: string; schedule: string }[] = []
+  const routines: { id: string; name: string; schedule?: string; events?: string[] }[] = []
   let routineError: string | undefined
   if (!old)
     for (const job of pkg?.routines ?? []) {
@@ -210,11 +210,22 @@ async function botCreate(ctx: VerbContext): Promise<unknown> {
         const made = await daemonOf(ctx).request<{ automation: { id: string } }>("automation.create", {
           name,
           prompt: job.prompt,
-          schedule: job.schedule,
-          ...(job.precheck ? { precheck: { command: job.precheck, timeoutSeconds: 120 } } : {}),
+          workDir: botHome(bot.id),
+          ...(job.schedule ? { schedule: job.schedule } : {}),
+          ...(job.events ? { eventTriggers: job.events } : {}),
+          ...(job.precheck
+            ? {
+                precheck: { command: job.precheck, timeoutSeconds: 120, ...(job.fireOn ? { fireOn: job.fireOn } : {}) },
+              }
+            : {}),
           target: { kind: "existing-tab", taskId, tabId: "tab-1" },
         })
-        routines.push({ id: made.automation.id, name, schedule: job.schedule })
+        routines.push({
+          id: made.automation.id,
+          name,
+          ...(job.schedule ? { schedule: job.schedule } : {}),
+          ...(job.events ? { events: job.events.map((e) => e.kind) } : {}),
+        })
       } catch (err) {
         routineError = `${name}: ${err instanceof Error ? err.message : String(err)}`
         break
@@ -276,7 +287,7 @@ export const BOT_VERBS: readonly VerbSpec[] = [
     name: "bot-create",
     group: "create",
     summary:
-      "Make a bot (a standing personal agent with a home under ~/.rove/bots/<id>/), open its pinned session and send it its first message, so it greets the owner without a separate `send`: one call, and it is in the sidebar and working. `bot-create --name Scout --prompt \"Each morning, tell me which of my pull requests need me.\"` is the whole thing; --hello gives it a first thing to do, --engine/--model/--look the rest. Returns { bot, home, taskId, created, greeted }; talk to it afterwards with `send --task-id <taskId>`. `--from` installs a bot package: a JSON file `{ name, id?, prompt?, soul?, routines?, requires? }` at an https address or a local path; `soul` is written as the whole SOUL.md, otherwise `prompt` goes under “What I am for”; each of `routines` (`{ name, schedule, prompt, precheck? }`) becomes a routine delivering into the bot's chat (returned as `routines`, a failure as `routineError`); `requires` (`{ connectors?, mods?, cli? }`) is checked first and BOT_REQUIREMENTS_MISSING lists what is missing. Read what a package says before installing one you did not write. `greeted: false` with `greetError` means the bot and its session exist but the first message did not go out. A bot calling this from its own session needs the owner's approval first: `--gate g-N` names a gate it raised that the owner answered `create` in the app, and each gate makes one bot (BOT_NEEDS_OWNER_OK otherwise; the make-bot skill in a bot's home is the whole flow). BAD_BOT: empty name, bad id, an id that is taken, or a --soul-file that cannot be read. BAD_BOT_PACKAGE: the package could not be read or is not the shape above. ENGINE_NOT_INSTALLED: the default headless engine needs Claude Code.",
+      "Make a bot (a standing personal agent with a home under ~/.rove/bots/<id>/), open its pinned session and send it its first message, so it greets the owner without a separate `send`: one call, and it is in the sidebar and working. `bot-create --name Scout --prompt \"Each morning, tell me which of my pull requests need me.\"` is the whole thing; --hello gives it a first thing to do, --engine/--model/--look the rest. Returns { bot, home, taskId, created, greeted }; talk to it afterwards with `send --task-id <taskId>`. `--from` installs a bot package: a JSON file `{ name, id?, prompt?, soul?, routines?, requires? }` at an https address or a local path; `soul` is written as the whole SOUL.md, otherwise `prompt` goes under “What I am for”; each of `routines` (`{ name, schedule?, events?, eventFilter?, prompt, precheck?, fireOn? }`, a schedule or events or both) becomes a routine delivering into the bot's chat, its precheck running in the bot's home (also $ROVE_ROUTINE_DIR) (returned as `routines`, a failure as `routineError`); `requires` (`{ connectors?, mods?, cli? }`) is checked first and BOT_REQUIREMENTS_MISSING lists what is missing. Read what a package says before installing one you did not write. `greeted: false` with `greetError` means the bot and its session exist but the first message did not go out. A bot calling this from its own session needs the owner's approval first: `--gate g-N` names a gate it raised that the owner answered `create` in the app, and each gate makes one bot (BOT_NEEDS_OWNER_OK otherwise; the make-bot skill in a bot's home is the whole flow). BAD_BOT: empty name, bad id, an id that is taken, or a --soul-file that cannot be read. BAD_BOT_PACKAGE: the package could not be read or is not the shape above. ENGINE_NOT_INSTALLED: the default headless engine needs Claude Code.",
     flags: [
       {
         name: "name",

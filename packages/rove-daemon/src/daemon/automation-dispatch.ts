@@ -89,7 +89,7 @@ async function createRunTask(deps: DispatchDeps, automation: Automation): Promis
   const routine = { routine: { automationId: automation.id } }
   if (!automation.repo) {
     return await deps.orch.openDirectoryTask({
-      dir: routineDir(automation.id),
+      dir: automation.workDir ?? routineDir(automation.id),
       title: automation.name,
       noProject: true,
       ...(automation.vendor ? { vendor: automation.vendor } : {}),

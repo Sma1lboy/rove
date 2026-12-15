@@ -94,10 +94,12 @@ export async function runBotSubcommand(argv: readonly string[]): Promise<void> {
           home: string
           taskId: string
           greetError?: string
-          routines?: { name: string; schedule: string }[]
+          routines?: { name: string; schedule?: string; events?: string[] }[]
           routineError?: string
         }
-        const jobs = (made.routines ?? []).map((r) => `\nRoutine: ${r.name} (${r.schedule})`).join("")
+        const jobs = (made.routines ?? [])
+          .map((r) => `\nRoutine: ${r.name} (${[r.schedule, ...(r.events ?? [])].filter(Boolean).join(", ")})`)
+          .join("")
         print(values.json, made, `Created ${made.bot.id} in ${made.home}\n${made.taskId}${jobs}`)
         if (made.routineError) process.stderr.write(`${CLI}: a routine was not created: ${made.routineError}\n`)
         if (made.greetError) process.stderr.write(`${CLI}: the first message did not go out: ${made.greetError}\n`)

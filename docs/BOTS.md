@@ -57,13 +57,19 @@ A package can also bring routines and say what it needs:
 ```json
 {
   "routines": [
-    { "name": "Review queue", "schedule": "*/15 * * * *", "prompt": "Look at PRs waiting on my review.", "precheck": "gh search prs --review-requested=@me --state=open | grep -q ." }
+    { "name": "Review queue", "schedule": "*/15 * * * *", "prompt": "Look at PRs waiting on my review.", "precheck": "gh search prs --review-requested=@me --state=open | grep -q ." },
+    { "name": "CI broke", "events": ["ci_failed"], "eventFilter": { "branch": "main" }, "prompt": "Say what broke and who touched it last." },
+    { "name": "Site down", "schedule": "*/5 * * * *", "prompt": "The site stopped answering. Find out why.", "precheck": "./check-site.sh", "fireOn": "break" }
   ],
   "requires": { "connectors": ["github"], "mods": ["issues"], "cli": ["gh"] }
 }
 ```
 
-- `routines` (up to 5): each becomes a routine named `<bot name>: <name>` that sends `prompt` into the bot's chat on the cron `schedule`. A `precheck` command that exits non-zero skips that run ([Routines](ROUTINES.md)). You can pause or delete them in Routines, and deleting the bot deletes them.
+- `routines` (up to 5): each becomes a routine named `<bot name>: <name>` that sends `prompt` into the bot's chat. It fires on the cron `schedule`, on `events`, or both, and needs at least one ([Routines](ROUTINES.md)):
+  - `events` lists event kinds, the same as `routine-create --event`: `ci_failed`, `pr_review_requested`, `issue_opened`, `webhook`, `local`. `ci_failed` and `pr_review_requested` are polled across your GitHub account through `gh`. `issue_opened` and `webhook` get a webhook secret, which `rove api routine-list` shows. `eventFilter` (`{ branch?, name?, action? }`) narrows them like `--event-branch`, `--event-name` and `--event-action`.
+  - A `precheck` command that exits non-zero skips that run. `fireOn` (`pass`, the default, or `change`, `recover`, `break`) works like `--precheck-fire-on` and needs a `precheck`.
+  - The precheck runs in the bot's home, `~/.rove/bots/<id>/`, and `$ROVE_ROUTINE_DIR` names it, so it still works when the bot is installed with another `--id`. The prompt arrives in the bot's own session, which already works in that folder.
+  - You can pause or delete them in Routines, and deleting the bot deletes them.
 - `requires`: `connectors` (`github`, `lark`, `weixin`), `mods` (mod ids) and `cli` (commands on `PATH`) are checked before anything is made. If one is missing, the install stops with `BOT_REQUIREMENTS_MISSING` and says how to set it up.
 
 A precheck runs on your machine on every firing, so read it before you install a package you did not write.

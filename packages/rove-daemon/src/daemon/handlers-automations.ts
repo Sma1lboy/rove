@@ -1,3 +1,4 @@
+import { isAbsolute } from "node:path"
 import { syncStandingEngine } from "./automation-dispatch.ts"
 import { parseEnvAllow } from "./automation-env.ts"
 import { dispatchAutomationEvent, webhookMatchesTriggers } from "./automation-events.ts"
@@ -158,6 +159,9 @@ export const AUTOMATION_HANDLERS: readonly DaemonRequestHandler[] = [
       const baseRef = optionalString(payload, "baseRef")
       const target = "target" in payload ? readAutomationTarget(payload.target) : undefined
       if (!repo && baseRef) throw new Error(NO_PROJECT_BASE_REF)
+      const workDir = optionalString(payload, "workDir")
+      if (workDir && (repo || !isAbsolute(workDir)))
+        throw new Error("workDir must be an absolute path on a routine with no repo")
       if (repo && !target) await assertRoutineRepo(repo)
       if (repo && baseRef) await assertRoutineBaseRef(repo, baseRef)
       const model = optionalString(payload, "model")
@@ -191,6 +195,7 @@ export const AUTOMATION_HANDLERS: readonly DaemonRequestHandler[] = [
         ...fallbackField(payload),
         name: requireString(payload, "name"),
         ...(repo ? { repo } : {}),
+        ...(workDir ? { workDir } : {}),
         ...(target ? { target } : {}),
         prompt: script ? "" : prompt,
         ...(script ? { script } : {}),

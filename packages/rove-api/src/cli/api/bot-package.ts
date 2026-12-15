@@ -2,6 +2,13 @@ import { spawnSync } from "node:child_process"
 import { existsSync } from "node:fs"
 import { join } from "node:path"
 import { ROVE_STATE_DIR_BASENAME } from "@sma1lboy/rove-daemon/compat-env"
+import {
+  AUTOMATION_EVENT_KINDS,
+  type AutomationEventTrigger,
+  PRECHECK_FIRE_ON,
+  type PrecheckFireOn,
+  isAutomationEventKind,
+} from "@sma1lboy/rove-daemon/daemon/contracts"
 import { resolveDaemonHomeDir } from "@sma1lboy/rove-daemon/daemon/paths"
 import { BUILTIN_MODS, isBuiltinModId, isBuiltinModInstalled } from "@sma1lboy/rove-daemon/mods/builtin-mods"
 import { loadModRegistry } from "@sma1lboy/rove-daemon/mods/registry"
@@ -11,9 +18,11 @@ const TEXT_MAX = 8000
 
 export interface PackageRoutine {
   readonly name: string
-  readonly schedule: string
+  readonly schedule?: string
+  readonly events?: readonly AutomationEventTrigger[]
   readonly prompt: string
   readonly precheck?: string
+  readonly fireOn?: Exclude<PrecheckFireOn, "pass">
 }
 
 export interface PackageRequires {
@@ -43,15 +52,47 @@ export function packageRoutines(raw: unknown): PackageRoutine[] | string {
   for (const [i, r] of raw.entries()) {
     const at = `\`routines[${i}]\``
     if (!r || typeof r !== "object") return `${at} must be an object`
-    const { name, schedule, prompt, precheck } = r as Record<string, unknown>
+    const { name, schedule, events, eventFilter, prompt, precheck, fireOn } = r as Record<string, unknown>
     if (!isText(name, 80)) return `${at}.name must be text of at most 80 characters`
-    if (typeof schedule !== "string" || !CRON.test(schedule.trim()))
+    if (schedule !== undefined && (typeof schedule !== "string" || !CRON.test(schedule.trim())))
       return `${at}.schedule must be a five-field cron line`
+    const triggers = packageEvents(events, eventFilter)
+    if (typeof triggers === "string") return `${at}.${triggers}`
+    if (schedule === undefined && !triggers.length) return `${at} needs a \`schedule\`, \`events\`, or both`
     if (!isText(prompt, TEXT_MAX)) return `${at}.prompt must be text of at most ${TEXT_MAX} characters`
     if (precheck !== undefined && !isText(precheck, 2000)) return `${at}.precheck must be a shell command`
-    out.push({ name: name.trim(), schedule: schedule.trim(), prompt, ...(precheck ? { precheck } : {}) })
+    if (fireOn !== undefined && !(PRECHECK_FIRE_ON as readonly unknown[]).includes(fireOn))
+      return `${at}.fireOn must be one of ${PRECHECK_FIRE_ON.join(", ")}`
+    if (fireOn !== undefined && precheck === undefined) return `${at}.fireOn needs a \`precheck\``
+    out.push({
+      name: name.trim(),
+      ...(typeof schedule === "string" ? { schedule: schedule.trim() } : {}),
+      ...(triggers.length ? { events: triggers } : {}),
+      prompt,
+      ...(precheck ? { precheck } : {}),
+      ...(fireOn && fireOn !== "pass" ? { fireOn: fireOn as Exclude<PrecheckFireOn, "pass"> } : {}),
+    })
   }
   return out
+}
+
+function packageEvents(events: unknown, filter: unknown): AutomationEventTrigger[] | string {
+  if (events === undefined) return filter === undefined ? [] : "eventFilter needs `events`"
+  const kinds = AUTOMATION_EVENT_KINDS.join(", ")
+  if (!Array.isArray(events) || !events.length || !events.every(isAutomationEventKind))
+    return `events must list event kinds (${kinds})`
+  if (filter === undefined) return [...new Set(events)].map((kind) => ({ kind }))
+  if (!filter || typeof filter !== "object" || Array.isArray(filter))
+    return "eventFilter must be { branch?, name?, action? }"
+  const { branch, name, action } = filter as Record<string, unknown>
+  if (![branch, name, action].every((v) => v === undefined || isText(v, 200)))
+    return "eventFilter values must be text of at most 200 characters"
+  const f = {
+    ...(branch ? { branch: (branch as string).trim() } : {}),
+    ...(name ? { event: (name as string).trim() } : {}),
+    ...(action ? { action: (action as string).trim() } : {}),
+  }
+  return [...new Set(events)].map((kind) => (Object.keys(f).length ? { kind, filter: f } : { kind }))
 }
 
 export function packageRequires(raw: unknown): PackageRequires | string {

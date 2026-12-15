@@ -95,7 +95,7 @@ export function runAutomationPrecheck(
     try {
       const childEnv = filterAutomationEnv(process.env, {
         ...envPolicy,
-        ...(env ? { extraEnv: env } : {}),
+        extraEnv: { ...env, ROVE_ROUTINE_DIR: cwd },
       })
       child = spawn(shell, ["-ilc", withWatchdog(precheck.command, timeoutMs / 1000 + 1)], {
         cwd,

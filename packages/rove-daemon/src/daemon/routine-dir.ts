@@ -7,9 +7,9 @@ export function routineDir(id: string, homeDir = resolveProductHomeDir()): strin
   return join(homeDir, ROVE_STATE_DIR_BASENAME, "routines", id)
 }
 
-export async function ensureRoutineCwd(automation: { id: string; repo?: string }): Promise<string> {
+export async function ensureRoutineCwd(automation: { id: string; repo?: string; workDir?: string }): Promise<string> {
   if (automation.repo) return automation.repo
-  const dir = routineDir(automation.id)
+  const dir = automation.workDir ?? routineDir(automation.id)
   await mkdir(dir, { recursive: true })
   return dir
 }
