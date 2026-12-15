@@ -33,6 +33,10 @@ export class CodexHookAdapter extends JsonHookAdapter {
     return codexHooksPath()
   }
 
+  isUnattendedSession(env: NodeJS.ProcessEnv): boolean {
+    return Boolean(env.CODEX_THREAD_ID) || env.CLAUDECODE === "1"
+  }
+
   override activityDetailFromPayload(
     kind: EngineActivityKind,
     payload: Record<string, unknown>,

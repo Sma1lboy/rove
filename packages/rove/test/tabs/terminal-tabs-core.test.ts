@@ -273,8 +273,12 @@ describe("terminal tabs state", () => {
   })
 
   it("shellIdentityInput builds the typed export line for bare shell tabs", () => {
-    expect(shellIdentityInput("t1", "tab-4")).toBe(" export ROVE_TASK_ID=t1 ROVE_TAB_ID=tab-4 && clear\r")
-    expect(shellIdentityInput("t 1", "tab-4")).toBe(" export ROVE_TASK_ID='t 1' ROVE_TAB_ID=tab-4 && clear\r")
+    expect(shellIdentityInput("t1", "tab-4")).toBe(
+      " export ROVE_TASK_ID=t1 ROVE_TAB_ID=tab-4 CODEX_THREAD_ID= CLAUDECODE= && clear\r",
+    )
+    expect(shellIdentityInput("t 1", "tab-4")).toBe(
+      " export ROVE_TASK_ID='t 1' ROVE_TAB_ID=tab-4 CODEX_THREAD_ID= CLAUDECODE= && clear\r",
+    )
   })
 
   it("engineTabSpawnFor exports the task+tab identity in the launch script", () => {
@@ -286,7 +290,7 @@ describe("terminal tabs state", () => {
       task: { id: "01TASK", kind: "task" },
       worktreePath: "/wt",
     })
-    expect(spawn.command[2]).toContain("export ROVE_TASK_ID='01TASK' ROVE_TAB_ID='tab-2'")
+    expect(spawn.command[2]).toContain("export ROVE_TASK_ID='01TASK' ROVE_TAB_ID='tab-2' CODEX_THREAD_ID= CLAUDECODE=")
   })
 
   it("collapseSplit folds only a sole-survivor leaf-1; isTabSplit gates the chord fall-through", () => {
