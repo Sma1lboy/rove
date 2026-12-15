@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react"
-import { connectorBots } from "./bot-directory.ts"
+import { connectorBotName, connectorBots } from "./bot-directory.ts"
+import { handConnector } from "./connector-handoff.tsx"
 import { t } from "./i18n/index.ts"
 import { composing } from "./ime.ts"
 import { useNarrow } from "./layout.ts"
@@ -143,7 +144,18 @@ function ChatCard({ model, row, reload }: { model: AppModel; row: ChatStatus; re
   }
   const allow = row.allow ?? []
   const setAllow = (ids: readonly string[]) => void run("connectors.chatUpdate", { allow: ids })
-  const setBot = (taskId: string | null) => void run("connectors.chatUpdate", { botTaskId: taskId })
+  const tasks = useStore(model.tasks)
+  const party = (id: string | null | undefined) =>
+    id ? { id, name: connectorBotName(tasks, id, id === row.botTaskId ? row.botName : undefined) } : null
+  const setBot = (taskId: string | null) =>
+    handConnector(model, {
+      id: row.id,
+      name: c(`${meta.copy}Name`),
+      from: party(row.botTaskId),
+      to: party(taskId),
+      nameOf: (id, fallback) => connectorBotName(tasks, id, fallback),
+      done: () => void reload(),
+    })
   const openAgent = (taskId: string) => {
     page.set(null)
     model.select(taskId)
