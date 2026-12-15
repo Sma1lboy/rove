@@ -139,7 +139,7 @@ test("a refusal closes the offer, a change of subject leaves it for the card, an
   expect((await send(group, "@rivet 我们现在用 RDS，值得迁吗？")).took).toBeUndefined()
   expect((await send(group, "好")).took).toBeUndefined()
   expect(await texts(group)).toEqual([])
-  expect((await run<{ board: string[] }>("offerTake", { id: group.id, ref: "3.1", picks: [1] })).board).toEqual(["b-1"])
+  expect((await run<{ added: string[] }>("offerTake", { id: group.id, ref: "3.1", picks: [1] })).added).toEqual(["b-1"])
   expect(await texts(group)).toEqual(["Mock the order list"])
 })
 
@@ -171,22 +171,26 @@ test("one message goes to a workspace's Kanban once, carrying only its own text,
   answer = () => "Ship the mock server first."
   await send(group, "@rove 先做哪个？")
   const args = { id: group.id, from: "2.1", to: "issue", repo: "/work/shop" }
+  const { text: seen } = await run<{ text: string }>("handOff", { ...args, dry: true })
   failing = true
-  await expect(run("handOff", args)).rejects.toThrow("MOD_NOT_INSTALLED")
+  await expect(run("handOff", { ...args, seen })).rejects.toThrow("MOD_NOT_INSTALLED")
   expect((await board(group)).sent).toBeUndefined()
   failing = false
   const shown = await run<{ text: string }>("handOff", { ...args, dry: true })
   expect(created()).toHaveLength(1)
-  const done = await run<{ handoff: GroupHandoff; same?: boolean }>("handOff", args)
+  const done = await run<{ handoff: GroupHandoff; same?: boolean }>("handOff", { ...args, seen })
   expect(created().at(-1)).toContain(`--body=${shown.text}`)
   expect(done.handoff).toMatchObject({ from: "2.1", to: { kind: "issue", repo: "/work/shop", issue: 1 } })
   const argv = created().at(-1) ?? ""
   expect(argv).toContain("Ship the mock server first.")
   expect(argv).toContain('From the group chat "Crew", said by Rove.')
   expect(argv).not.toContain("别带走")
-  expect(await run<{ same?: boolean }>("handOff", args)).toMatchObject({ same: true, handoff: { id: "h-1" } })
+  expect(await run<{ same?: boolean }>("handOff", { ...args, seen })).toMatchObject({
+    same: true,
+    handoff: { id: "h-1" },
+  })
   expect(created()).toHaveLength(2)
-  expect((await run<{ handoff: GroupHandoff }>("handOff", { ...args, repo: "/work/api" })).handoff.id).toBe("h-2")
+  expect((await run<{ handoff: GroupHandoff }>("handOff", { ...args, seen, repo: "/work/api" })).handoff.id).toBe("h-2")
   await expect(run("handOff", { ...args, from: "9.1" })).rejects.toThrow("Message not found")
 })
 
@@ -197,14 +201,59 @@ test("a board item goes to a session by name, and the board says where it went",
   const shown = await run<{ text: string }>("handOff", { ...args, dry: true })
   expect(argvs("send")).toEqual([])
   expect((await board(group)).sent).toBeUndefined()
-  const { handoff } = await run<{ handoff: GroupHandoff }>("handOff", args)
+  const { handoff } = await run<{ handoff: GroupHandoff }>("handOff", { ...args, seen: shown.text })
   expect(argvs("send")[0]).toContain(`--prompt=${shown.text}`)
   expect(handoff).toMatchObject({ item: "b-1", to: { kind: "session", task: "T-rove", name: "Rove" } })
   expect(argvs("send")).toHaveLength(1)
   expect(argvs("send")[0]).toContain("The owner hands this to you:\n\nMock the login API")
-  expect(await run<{ same?: boolean }>("handOff", args)).toMatchObject({ same: true })
+  expect(await run<{ same?: boolean }>("handOff", { ...args, seen: shown.text })).toMatchObject({ same: true })
   expect(argvs("send")).toHaveLength(1)
   expect((await board(group)).sent).toHaveLength(1)
   await run("boardAdd", { id: group.id, kind: "todo", text: "Mock the login API" })
   expect(await texts(group)).toEqual(["Mock the login API"])
+})
+
+test("near a full board, a taken suggestion says which lines landed and keeps the ones that did not fit", async () => {
+  const group = await create()
+  for (let i = 0; i < 98; i++) await run("boardAdd", { id: group.id, kind: "point", text: `kept ${i}` })
+  await send(group, "@rivet mock几个任务")
+  const first = await run<{ added: string[]; left: number }>("offerTake", {
+    id: group.id,
+    ref: "1.1",
+    picks: [0, 1, 2],
+  })
+  const reply = (await read(group.id)).turn?.replies[0]
+  expect(reply?.offer).toEqual({ items: [{ kind: "decision", text: "Fixtures live in /mocks" }], full: true })
+  expect(reply?.board).toEqual(["b-99", "b-100"])
+  expect(first).toMatchObject({ added: ["b-99", "b-100"], left: 1 })
+  expect(await texts(group)).toHaveLength(100)
+  expect(await run<object>("offerTake", { id: group.id, ref: "1.1" })).toEqual({
+    added: [],
+    same: [],
+    left: 1,
+  })
+  await run("boardRemove", { id: group.id, item: "b-1" })
+  expect((await send(group, "放呗")).took).toMatchObject({ state: "added", board: ["b-101"] })
+  expect((await read(group.id)).turn?.replies).toEqual([])
+  expect((await texts(group)).at(-1)).toBe("Fixtures live in /mocks")
+  answer = () => "One more.\n\n```board\ntodo: Mock the cart\n```"
+  await send(group, "@rivet 再来一个")
+  expect((await send(group, "放呗")).took).toMatchObject({ state: "added", board: [], left: 1 })
+  expect(await texts(group)).toHaveLength(100)
+})
+
+test("a hand-off sends only what the dialog showed: a changed text is refused and nothing goes out", async () => {
+  const group = await create()
+  await run("boardAdd", { id: group.id, kind: "todo", text: "Mock the login API" })
+  const args = { id: group.id, item: "b-1", to: "session", task: "T-rove" }
+  const { text: seen } = await run<{ text: string }>("handOff", { ...args, dry: true })
+  const now = await read(group.id)
+  await run("groupSave", { id: group.id, updated: now.group.updated, name: "Renamed", members: now.group.members })
+  await expect(run("handOff", { ...args, seen })).rejects.toThrow("changed")
+  await expect(run("handOff", args)).rejects.toThrow()
+  expect(argvs("send")).toEqual([])
+  expect((await board(group)).sent).toBeUndefined()
+  const again = await run<{ text: string }>("handOff", { ...args, dry: true })
+  await run("handOff", { ...args, seen: again.text })
+  expect(argvs("send")).toEqual([`--task-id=T-rove\n--plain\n--prompt=${again.text}`])
 })

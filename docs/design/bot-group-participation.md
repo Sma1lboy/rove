@@ -595,6 +595,45 @@ message went to a workspace's Kanban once and the second try pointed at the
 first; a board item went to a bot's own session; with Kanban removed the dialog
 kept the reason and recorded nothing.
 
+## Round 15: the hand-off you can see, to the place you chose
+
+The round 14 report said the hand-off dialog was usable at 390. It was not: from
+a board item or a thread the dialog opened under the group panel (a `Sheet` is
+drawn above a dialog on purpose, so a `Select` inside a dialog can open its
+picker), and only the title and the close button showed. The check then measured
+the dialog's box, not whether a finger could reach its button.
+
+- **Phone.** While any dialog is open the group panel is closed, and it reopens
+  when the dialog closes, on the board or the thread it was on. This covers
+  hand-off, Edit group, Dissolve and the owner's picture. The dialog's rows no
+  longer squash when the text is long; the body scrolls. On a suggestion's
+  message the row of message tools sits at the top, so it no longer covers the
+  card's buttons.
+- **One exact place.** The choice is pinned once the lists have loaded.
+  Same-named workspaces show `parent/folder`; same-named sessions show workspace
+  and branch, then the end of the id. A "Goes to" line names the place. A choice
+  that leaves the list is not replaced: the dialog says it is gone and the button
+  is off.
+- **Sent is what was shown.** `bots.handOff` takes `seen`, the previewed text,
+  and refuses with `CHANGED` when what it would send differs.
+- **A nearly full board.** `takeOffer` adds what fits, returns
+  `{ added, same, left }`, and leaves the lines that did not fit on the offer
+  (`full`). Unticked lines are still dropped: keeping them would let a later
+  "放呗" add what the owner had unticked.
+
+Left out: a session being renamed is not a change (its id is the identity); a
+"Handed to" link tells same-named workspaces apart only among the places this
+group has sent to, with the full path as its tooltip.
+
+Checked in a new sandbox with two real bots, at 390 by touch and at 1440: a
+board item went to the second of two workspaces both named `shop` and only that
+one got a card; a reply went to one of two sessions both titled "Fix checkout"
+and only that session's history has it; a thread reply went to a member bot and
+its session log starts with the previewed text; deleting the chosen session
+mid-dialog sent nothing; renaming the group between reading and tapping was
+refused, and the second tap sent the new text; at 98 of 100 a three-line
+suggestion added two and kept one, which went on after one item was removed.
+
 [c-route]: https://github.com/CodeFox-Repo/Convera/blob/8d3307fe951da141e9787c9e2ded63fade0c0999/packages/app/src/renderer/libs/agent-routing.ts#L85-L155
 [c-proj-ctx]: https://github.com/CodeFox-Repo/Convera/blob/8d3307fe951da141e9787c9e2ded63fade0c0999/packages/app/src/renderer/libs/agent-projection.ts#L44-L113
 [c-proj]: https://github.com/CodeFox-Repo/Convera/blob/8d3307fe951da141e9787c9e2ded63fade0c0999/packages/app/src/renderer/libs/agent-projection.ts#L217-L260

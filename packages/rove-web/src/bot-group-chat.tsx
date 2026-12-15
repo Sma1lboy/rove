@@ -1,4 +1,4 @@
-import type { GroupBoard } from "@sma1lboy/rove-core/bots/group.ts"
+import { BOARD_ITEMS, type GroupBoard } from "@sma1lboy/rove-core/bots/group.ts"
 import {
   type GroupMember,
   type GroupQuote,
@@ -10,6 +10,7 @@ import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } fr
 import type { TaskRow } from "rove-bridge/protocol"
 import { BotAvatar } from "./bot-avatar.tsx"
 import { ActivityStrip, stopMember } from "./bot-group-activity.tsx"
+import { boardFailed } from "./bot-group-board.tsx"
 import { GroupComposer, groupDraftKey } from "./bot-group-composer.tsx"
 import { GroupDialog } from "./bot-group-dialog.tsx"
 import { type HandSource, handOffDialog, openSent } from "./bot-group-handoff.tsx"
@@ -23,7 +24,8 @@ import {
   typing,
   useGroupTurns,
 } from "./bot-group-messages.ts"
-import { GroupSide, type SideTab } from "./bot-group-side.tsx"
+import { type Taken, tookToast } from "./bot-group-offer.tsx"
+import { GroupSide, type SideTab, useStepAside } from "./bot-group-side.tsx"
 import { GroupStream, type StreamActions, quotedIndex } from "./bot-group-stream.tsx"
 import { groupsChanged } from "./bot-groups.ts"
 import { loadOwnerFace, openOwnerLook } from "./bot-owner.tsx"
@@ -189,6 +191,7 @@ export function GroupChat({ model, id, back }: { model: AppModel; id: string; ba
   const [openThread, setThread] = useState<string | null>(null)
   const [target, setTarget] = useState<{ ref: string } | null>(null)
   const [sheet, setSheet] = useState(false)
+  useStepAside(sheet, setSheet)
   const [reply, setReply] = useState<GroupMsg | null>(null)
   const [marked, setMarked] = useState<readonly string[]>([])
   const field = useRef<HTMLTextAreaElement>(null)
@@ -287,13 +290,19 @@ export function GroupChat({ model, id, back }: { model: AppModel; id: string; ba
     }
     if (live.current === mine) toast(t("bots.quoteMissing"))
   }
-  const hand = (source: HandSource) =>
-    group && dialog.set(handOffDialog({ model, id, source, members: group.members, done: board.reload }))
+  const hand = (source: HandSource) => {
+    if (source.item) setTab("board")
+    if (group) dialog.set(handOffDialog({ model, id, source, members: group.members, done: board.reload }))
+  }
   const act: StreamActions = {
     offer: (m, picks) =>
       void model.client
-        .request(picks ? "bots.offerTake" : "bots.offerDecline", { id, ref: m.ref, ...(picks && { picks }) })
-        .then(() => picks && toast(t("bots.addedToBoard")))
+        .request<Partial<Taken>>(picks ? "bots.offerTake" : "bots.offerDecline", {
+          id,
+          ref: m.ref,
+          ...(picks && { picks }),
+        })
+        .then((took) => picks && tookToast(took))
         .catch(() => toast(t("bots.offerBusy"), "error"))
         .finally(() => {
           read.reload()
@@ -302,6 +311,7 @@ export function GroupChat({ model, id, back }: { model: AppModel; id: string; ba
         }),
     hand: (m) => hand({ from: m.ref, text: m.text }),
     handItem: (item) => hand({ item: item.id, text: [item.text, item.url].filter(Boolean).join("\n") }),
+    room: board.value && Math.max(0, BOARD_ITEMS - board.value.items.length),
     sent: board.value?.sent,
     openSent: (h) => openSent(model, h),
     reply: (m) => {
@@ -321,7 +331,7 @@ export function GroupChat({ model, id, back }: { model: AppModel; id: string; ba
           from: m.ref,
         })
         .then((res) => toast(t(res.same ? "bots.boardSame" : "bots.addedToBoard")))
-        .catch(() => toast(t("bots.boardError"), "error"))
+        .catch((err: unknown) => toast(boardFailed(err), "error"))
         .finally(board.reload),
     reveal: (ref) => void reveal(ref),
     stop: (m) => m.who && stopMember(model, id, m.seq, m.who, read.reload),

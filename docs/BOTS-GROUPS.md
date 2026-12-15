@@ -61,6 +61,7 @@ Three things are kept apart: what was **said in the group**, what is **on this g
 **A bot suggests, you decide.** When you ask a bot for tasks or a plan ("mock几个任务"), its list shows under its reply as a suggestion with a tick box per line. Nothing is on the board yet.
 
 - **Add N to the board** adds the ticked lines, under the bot's name, tied to that reply. **Not now** closes the suggestion.
+- A board holds 100 items. When fewer places are left than you ticked, the suggestion says how many will fit before you press. Afterwards the message says how many were added, how many were already there and how many did not fit. The lines that did not fit stay on the suggestion, so you can remove something from the board and add them. Lines you unticked are dropped.
 - Saying yes in your next message does the same as the button ("放呗", "加上吧", "可以", "go ahead"), and no bot is asked again. This works only when that suggestion is the one thing your yes can mean: it is the only open suggestion in the message before yours, and no other bot spoke after it. Replying to the suggestion's message with a yes always means that one.
 - When two bots each suggested a list, or another bot spoke after the suggestion, a yes adds nothing and a line under your message asks you to choose on the suggestion.
 - "好的", "收到", "ok" and the like acknowledge; they are not a yes. Replying to the suggestion with "收到", "知道了" or "谢谢" only says you read it, and adds nothing either. A refusal ("先不用了", "先别记到白板") closes the suggestion. Talking about something else leaves it open with its buttons, and a later yes no longer reaches it.
@@ -71,6 +72,10 @@ Three things are kept apart: what was **said in the group**, what is **on this g
 - **A session** sends the text to the session you pick as a message from you, and that session starts working on it. The group's own bots are listed first: in the group they have no tools, in their own chat they do.
 - Afterwards the message or board item shows **Handed to …**; click it to open the card's board or the session. The card and the message both say which group and who said it.
 - Handing the same message or item to the same place again creates nothing and tells you where it already went. If it fails, the dialog stays open with the reason and nothing is recorded.
+- Under the picker, **Goes to** names the one place it will reach: a workspace's full path, or a session's name, workspace, branch and the end of its id. Two workspaces with the same folder name are listed with their parent folder, and two sessions with the same name with their workspace and branch.
+- What you picked stays picked when the list changes. If that workspace or session goes away while the dialog is open, the dialog says so, asks you to choose again and sends nothing; it never moves to the next one in the list.
+- Your computer sends only the text the dialog showed. If that text changed in between (the group was renamed, the board item was edited), nothing is sent and the dialog shows the new text to read first.
+- On a phone the group panel steps aside while the dialog is open and comes back when it closes, at the board item or thread you started from.
 
 Bots cannot hand anything off, cannot add to the board without your yes, and text someone pastes into the group never starts work by itself.
 

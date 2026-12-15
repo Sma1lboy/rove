@@ -40,15 +40,24 @@ const change = (id: string, { seq, n }: Open, to: (reply: GroupReply) => GroupRe
     replies: turn.replies.map((r) => (messageAt(turn, n) === r ? to(r) : r)),
   }))
 
-export function takeOffer(id: string, ref: string, picks?: readonly number[]): string[] {
+export interface Taken {
+  readonly added: string[]
+  readonly same: string[]
+  readonly left: number
+}
+
+export function takeOffer(id: string, ref: string, picks?: readonly number[]): Taken {
   const found = at(id, ref)
   const items = (found.reply.offer?.items ?? []).filter((_, i) => !picks || picks.includes(i))
   if (!items.length) throw new Error("Nothing chosen")
-  const { added, same } = applyBoard(id, items, { kind: "bot", member: found.reply.member }, ref)
+  const { added, same, left } = applyBoard(id, items, { kind: "bot", member: found.reply.member }, ref)
   const board = [...added, ...same]
-  if (!board.length) throw new Error("Board full")
-  change(id, found, ({ offer: _, ...reply }) => ({ ...reply, board: [...(reply.board ?? []), ...board] }))
-  return board
+  change(id, found, ({ offer: _, ...reply }) => ({
+    ...reply,
+    ...((reply.board?.length || board.length) && { board: [...(reply.board ?? []), ...board] }),
+    ...(left.length && { offer: { items: left, full: true as const } }),
+  }))
+  return { added, same, left: left.length }
 }
 
 export function declineOffer(id: string, ref: string): void {
@@ -72,5 +81,12 @@ export function settleOffer(id: string, turn: GroupTurn, earlier: readonly Group
   }
   const last = before?.replies.findLast((r) => r.state === "done" && r.text)
   if (offers.length > 1 || (!quoted && last !== only.reply)) return { state: "unclear" }
-  return { state: "added", ref: only.ref, member: only.reply.member, board: takeOffer(id, only.ref) }
+  const taken = takeOffer(id, only.ref)
+  return {
+    state: "added",
+    ref: only.ref,
+    member: only.reply.member,
+    board: [...taken.added, ...taken.same],
+    ...(taken.left && { left: taken.left }),
+  }
 }

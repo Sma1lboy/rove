@@ -2,6 +2,7 @@ import { existsSync, readFileSync, renameSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { groupDir, lockedGroup } from "./group-store.ts"
 import {
+  BOARD_ITEMS,
   BOARD_KINDS,
   type BoardAuthor,
   type BoardItem,
@@ -13,7 +14,7 @@ export { BOARD_KINDS, type BoardAuthor, type BoardItem, type BoardKind, type Gro
 
 export const BOARD_TEXT = 280
 export const BOARD_URL = 500
-export const BOARD_ITEMS = 100
+export { BOARD_ITEMS } from "./group.ts"
 export const BOARD_LINES = 5
 
 export interface BoardWrite {
@@ -60,7 +61,7 @@ export function applyBoard(
   edits: readonly BoardEdit[],
   by: BoardAuthor,
   from?: string,
-): { added: string[]; done: string[]; same: string[] } {
+): { added: string[]; done: string[]; same: string[]; left: BoardWrite[] } {
   return lockedGroup(id, () => {
     const board = readBoard(id)
     let { next } = board
@@ -68,6 +69,7 @@ export function applyBoard(
     const added: string[] = []
     const done: string[] = []
     const same: string[] = []
+    const left: BoardWrite[] = []
     const at = Date.now()
     for (const edit of edits) {
       if ("done" in edit) {
@@ -82,13 +84,16 @@ export function applyBoard(
         same.push(twin.id)
         continue
       }
-      if (items.length >= BOARD_ITEMS) break
+      if (items.length >= BOARD_ITEMS) {
+        left.push(edit)
+        continue
+      }
       const item: BoardItem = { id: `b-${next++}`, ...edit, by, at, ...(from && { from }) }
       items.push(item)
       added.push(item.id)
     }
     if (added.length || done.length) saveBoard(id, { ...board, next, items })
-    return { added, done, same }
+    return { added, done, same, left }
   })
 }
 

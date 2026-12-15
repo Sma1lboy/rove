@@ -1,9 +1,12 @@
 import type { GroupHandoff, GroupMember } from "@sma1lboy/rove-core/bots/group.ts"
-import { useState } from "react"
+import { useEffect, useState } from "react"
+import type { TaskRow } from "rove-bridge/protocol"
+import { pinned, sessionLabels } from "./bot-group-handoff-pick.ts"
+import { BridgeRequestError } from "./bridge.ts"
 import { t } from "./i18n/index.ts"
 import { enterWorkspace, openPage } from "./layout.ts"
 import type { AppModel } from "./model.ts"
-import { mergeRepos, useTaskRepos } from "./pages-kit.ts"
+import { mergeRepos, projectLabel, useTaskRepos } from "./pages-kit.ts"
 import { useRemembered } from "./remembered.ts"
 import { useStore } from "./store.ts"
 import { toast } from "./ui.ts"
@@ -17,10 +20,10 @@ import { Select } from "./ui/select.tsx"
 import { SectionPending } from "./ui/stale.tsx"
 import { HINT, INPUT, INSET_BOX } from "./ui/text.ts"
 
-const folder = (repo: string) => repo.replace(/\/+$/, "").split("/").pop() || repo
+const places = (all: readonly GroupHandoff[]) => all.flatMap(({ to }) => (to.kind === "issue" ? [to.repo] : []))
 
-export const sentWhere = (to: GroupHandoff["to"]) =>
-  to.kind === "issue" ? t("bots.handCard", { repo: folder(to.repo), issue: to.issue }) : to.name
+export const sentWhere = (to: GroupHandoff["to"], all: readonly string[] = []) =>
+  to.kind === "issue" ? t("bots.handCard", { repo: projectLabel(to.repo, all), issue: to.issue }) : to.name
 
 export function openSent(model: AppModel, { to }: GroupHandoff): void {
   if (to.kind === "session") {
@@ -30,12 +33,33 @@ export function openSent(model: AppModel, { to }: GroupHandoff): void {
   else toast(t("bots.handNoKanban"))
 }
 
-export function SentLinks({ sent, open }: { sent: readonly GroupHandoff[]; open: (h: GroupHandoff) => void }) {
-  return sent.map((h) => (
-    <Button key={h.id} variant="link" data-sent={h.id} title={t("bots.handOpen")} onClick={() => open(h)}>
-      {t("bots.handDone", { where: sentWhere(h.to) })}
+const FRESH_MS = 10_000
+
+function Sent(props: { h: GroupHandoff; where: string; open: (h: GroupHandoff) => void }) {
+  const { h } = props
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a chip that just appeared shows itself once
+  useEffect(() => {
+    if (Date.now() - h.at < FRESH_MS)
+      document.querySelector(`[data-sent="${CSS.escape(h.id)}"]`)?.scrollIntoView({ block: "nearest" })
+  }, [])
+  return (
+    <Button
+      variant="link"
+      data-sent={h.id}
+      title={h.to.kind === "issue" ? h.to.repo : t("bots.handOpen")}
+      onClick={() => props.open(h)}
+    >
+      {t("bots.handDone", { where: props.where })}
     </Button>
-  ))
+  )
+}
+
+export function SentLinks({
+  sent,
+  open,
+  all = sent,
+}: { sent: readonly GroupHandoff[]; open: (h: GroupHandoff) => void; all?: readonly GroupHandoff[] }) {
+  return sent.map((h) => <Sent key={h.id} h={h} where={sentWhere(h.to, places(all))} open={open} />)
 }
 
 export interface HandSource {
@@ -60,36 +84,68 @@ function HandOffDialog(props: {
     .filter((task) => !task.archived && (task.connector !== "bot" || members.has(task.id)))
     .sort((a, b) => Number(members.has(b.id)) - Number(members.has(a.id)))
   const [to, setTo] = useState<"issue" | "session">(kanban ? "issue" : "session")
-  const [repo, setRepo] = useState("")
-  const [task, setTask] = useState("")
+  const [repo, setRepo] = useState<string | null>(null)
+  const [task, setTask] = useState<string | null>(null)
+  const listed = saved.value !== undefined || saved.failed
+  const firstRepo = listed ? repos[0] : undefined
+  const firstTask = sessions[0]?.id
+  useEffect(() => {
+    if (repo === null && firstRepo) setRepo(firstRepo)
+  }, [repo, firstRepo])
+  useEffect(() => {
+    if (task === null && firstTask) setTask(firstTask)
+  }, [task, firstTask])
   const [title, setTitle] = useState(() => source.text.split("\n")[0]?.replace(/\s+/g, " ").trim().slice(0, 120) ?? "")
   const { busy, error, submit } = useSubmit()
-  const place = to === "issue" ? repo || repos[0] : task || sessions[0]?.id
+  const { place, gone } =
+    to === "issue"
+      ? pinned(repo, repos)
+      : pinned(
+          task,
+          sessions.map((s) => s.id),
+        )
   const blocked =
-    to === "issue" ? (!kanban ? "bots.handNoKanban" : !repos.length ? "bots.handNoWorkspace" : null) : null
+    to === "issue" ? (!kanban ? "bots.handNoKanban" : listed && !repos.length ? "bots.handNoWorkspace" : null) : null
   const empty = to === "session" && !sessions.length ? "bots.handNoSession" : blocked
-  const ask = {
+  const ask = place && {
     id: props.id,
     ...(source.item ? { item: source.item } : { from: source.from }),
     to,
     ...(to === "issue" ? { repo: place } : { task: place }),
   }
-  const shown = useRemembered<{ text: string }>(model, "bots.handOff", { ...ask, dry: true }, { cue: empty ?? "" })
-  const text = empty ? source.text : shown.stale ? undefined : shown.value?.text
+  const shown = useRemembered<{ text: string }>(model, "bots.handOff", ask ? { ...ask, dry: true } : null)
+  const text = empty ? source.text : !ask || shown.stale ? undefined : shown.value?.text
+  const spot = (s: TaskRow) => (s.connector === "bot" ? "" : projectLabel(s.repo, repos))
+  const names = sessionLabels(sessions.map((s) => ({ ...s, place: spot(s) })))
+  const row = sessions.find((s) => s.id === place)
+  const where =
+    to === "issue"
+      ? place
+      : row && [row.title, spot(row), row.branch, `…${row.id.slice(-6)}`].filter(Boolean).join(" · ")
+  const choose = gone ? [{ value: "", label: t("bots.handChoose") }] : []
   return (
     <DialogShell title={t("bots.handTitle")}>
       <form
-        className={DIALOG_BODY}
+        className={`${DIALOG_BODY} [&>*]:shrink-0`}
         data-hand-off=""
         onSubmit={(e) => {
           e.preventDefault()
-          if (!place || empty || !text) return
+          if (!ask || empty || !text) return
           void submit(async () => {
-            const { handoff, same } = await model.client.request<{ handoff: GroupHandoff; same?: boolean }>(
-              "bots.handOff",
-              { ...ask, ...(to === "issue" && { title: title.trim() }) },
-            )
-            toast(t(same ? "bots.handSame" : "bots.handDone", { where: sentWhere(handoff.to) }))
+            const { handoff, same } = await model.client
+              .request<{ handoff: GroupHandoff; same?: boolean }>("bots.handOff", {
+                ...ask,
+                seen: text,
+                ...(to === "issue" && { title: title.trim() }),
+              })
+              .catch((err: unknown) => {
+                const code = err instanceof BridgeRequestError ? err.code : ""
+                if (code === "CHANGED") shown.reload()
+                if (code === "CHANGED" || code === "NOT_FOUND")
+                  throw new Error(t(code === "CHANGED" ? "bots.handChanged" : "bots.handGone"))
+                throw err
+              })
+            toast(t(same ? "bots.handSame" : "bots.handDone", { where: sentWhere(handoff.to, repos) }))
             props.done()
           })
         }}
@@ -114,8 +170,8 @@ function HandOffDialog(props: {
               <Select
                 label={t("bots.handWorkspace")}
                 value={place ?? ""}
-                picks={repos.map((r) => ({ value: r, label: folder(r) }))}
-                onPick={setRepo}
+                picks={[...choose, ...repos.map((r) => ({ value: r, label: projectLabel(r, repos) }))]}
+                onPick={(next) => next && setRepo(next)}
               />
             </div>
             <label className={FIELD}>
@@ -135,22 +191,41 @@ function HandOffDialog(props: {
             <Select
               label={t("bots.handSessionPick")}
               value={place ?? ""}
-              picks={sessions.map((s) => ({
-                value: s.id,
-                label: members.has(s.id) ? t("bots.handMember", { name: s.title }) : s.title,
-              }))}
-              onPick={setTask}
+              picks={[
+                ...choose,
+                ...sessions.map((s) => ({
+                  value: s.id,
+                  label: members.has(s.id)
+                    ? t("bots.handMember", { name: names.get(s.id) ?? s.title })
+                    : (names.get(s.id) ?? s.title),
+                })),
+              ]}
+              onPick={(next) => next && setTask(next)}
             />
           </div>
         )}
-        <div className={INSET_BOX} data-hand-text="">
-          <p className={HINT}>{t("bots.handCarries")}</p>
-          {text === undefined ? (
-            <SectionPending {...shown} onRetry={shown.reload} rows={2} />
-          ) : (
-            <p className="max-h-40 overflow-y-auto whitespace-pre-wrap break-words text-body text-foreground">{text}</p>
-          )}
-        </div>
+        {!empty && gone && (
+          <ErrorLine>
+            <span data-hand-gone="">{t("bots.handGone")}</span>
+          </ErrorLine>
+        )}
+        {!empty && where && (
+          <p className={`${HINT} break-all`} data-hand-where="">
+            {t("bots.handWhere", { where })}
+          </p>
+        )}
+        {(empty || ask) && (
+          <div className={INSET_BOX} data-hand-text="">
+            <p className={HINT}>{t("bots.handCarries")}</p>
+            {text === undefined ? (
+              <SectionPending {...shown} onRetry={shown.reload} rows={2} />
+            ) : (
+              <p className="max-h-40 overflow-y-auto whitespace-pre-wrap break-words text-body text-foreground">
+                {text}
+              </p>
+            )}
+          </div>
+        )}
         {!empty && <p className={HINT}>{t(to === "issue" ? "bots.handIssueHint" : "bots.handSessionHint")}</p>}
         <ErrorLine>{error}</ErrorLine>
         <DialogActions busy={busy || !!empty || !text} submitLabel={t("bots.handSend")} />

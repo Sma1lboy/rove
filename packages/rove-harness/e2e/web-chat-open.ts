@@ -1,5 +1,6 @@
 import { resolve } from "node:path"
 import { type Page, chromium } from "@playwright/test"
+import { groupPhone } from "./web-group-phone.ts"
 
 const WEB = resolve(import.meta.dirname, "../../rove-web")
 const STEP_MS = 10_000
@@ -228,6 +229,7 @@ try {
     await page.close()
   }
   await longChat()
+  failures.push(...(await groupPhone(browser, origin)))
 } finally {
   await browser.close()
   server?.kill()
@@ -236,4 +238,4 @@ if (failures.length) {
   console.error(failures.join("\n"))
   process.exit(1)
 }
-console.log("chat open: a single bot and a group each show all their messages at once on first open, on return and after a reload, and send what is typed before the first reply; a group whose members changed unseen sends nothing and says so; a long single chat keeps its newest message still while earlier ones load, keeps what it loaded on return and after a reload, and shows every turn in order when scrolled to the start")
+console.log("chat open: a single bot and a group each show all their messages at once on first open, on return and after a reload, and send what is typed before the first reply; a group whose members changed unseen sends nothing and says so; a long single chat keeps its newest message still while earlier ones load, keeps what it loaded on return and after a reload, and shows every turn in order when scrolled to the start; on a phone a hand-off from a board item, a thread message and a group message opens on top, says it sends the text that was picked, can be tapped through, and comes back to where it started")

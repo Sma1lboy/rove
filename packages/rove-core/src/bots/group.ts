@@ -40,6 +40,7 @@ export interface GroupReply {
 export interface GroupOffer {
   readonly items: readonly { readonly kind: BoardKind; readonly text: string; readonly url?: string }[]
   readonly closed?: "declined"
+  readonly full?: true
 }
 
 export interface GroupTook {
@@ -47,6 +48,7 @@ export interface GroupTook {
   readonly ref?: string
   readonly member?: GroupMember
   readonly board?: readonly string[]
+  readonly left?: number
 }
 
 export const GROUP_TEXT_MARK = "\u0000rove-group-text:"
@@ -89,6 +91,7 @@ export interface GroupQueued extends GroupPost {
   readonly state?: "stale"
 }
 
+export const BOARD_ITEMS = 100
 export const BOARD_KINDS = ["point", "todo", "decision", "link"] as const
 export type BoardKind = (typeof BOARD_KINDS)[number]
 export type BoardAuthor = { readonly kind: "owner" } | { readonly kind: "bot"; readonly member: GroupMember }
