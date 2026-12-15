@@ -107,6 +107,8 @@ enum Theme {
     static let cameraBackdropUI = UIColor(hex: 0x000000)
     /// Behind the web shell while rove-web paints its first frame, so a launch doesn't flash white.
     static let paperUI = UIColor { UIColor(hex: $0.userInterfaceStyle == .dark ? Hex.paperDark : Hex.paperLight) }
+    /// `ink` for UIKit text (the composer's text view).
+    static let inkUI = UIColor { UIColor(hex: $0.userInterfaceStyle == .dark ? Hex.inkDark : Hex.inkLight) }
 
     static let radius: CGFloat = 8
     static let smallRadius: CGFloat = 6
