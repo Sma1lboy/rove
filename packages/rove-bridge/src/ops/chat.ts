@@ -15,6 +15,7 @@ import {
   BOT_ROUTINE_TAG,
   type BotConnector,
   type BotLook,
+  type BotRecord,
   ROVE_BOT,
   botConnectorNote,
   botFileNote,
@@ -32,6 +33,7 @@ import {
 } from "@sma1lboy/rove-core/bots/store.ts"
 import { findClaudeBinary } from "@sma1lboy/rove-core/engine/claude-code-local/binary.ts"
 import { sessionProtocol } from "@sma1lboy/rove-core/engine/engine-presets.ts"
+import { headlessModePath, keepMode } from "@sma1lboy/rove-core/engine/headless/kept-mode.ts"
 import {
   ASK_REPLIED,
   HEADLESS_MODES,
@@ -40,7 +42,12 @@ import {
   readHeadlessLive,
   sendHeadlessControl,
 } from "@sma1lboy/rove-core/engine/headless/live.ts"
-import { headlessEngineIds, protocolEntry, supportsStructuredHistory } from "@sma1lboy/rove-core/engine/registry.ts"
+import {
+  engineEntry,
+  headlessEngineIds,
+  protocolEntry,
+  supportsStructuredHistory,
+} from "@sma1lboy/rove-core/engine/registry.ts"
 import { slashCommands } from "@sma1lboy/rove-core/engine/slash-commands.ts"
 import { taskSessionId } from "@sma1lboy/rove-core/engine/task-transcript.ts"
 import type { TranscriptOrigin } from "@sma1lboy/rove-core/engine/task-transcript.ts"
@@ -52,7 +59,7 @@ import { canonicalEngineTab } from "@sma1lboy/rove-daemon/daemon/engine-tabs"
 import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/protocol"
 import { BridgeError } from "../protocol.ts"
 import { flag, oneOf, optText, tabId, taskId, text } from "./args.ts"
-import type { Args, OpTable } from "./types.ts"
+import type { Args, BridgeApi, OpTable } from "./types.ts"
 
 const FILE_MAX = 256 * 1024
 const STOP_MS = 5000
@@ -101,6 +108,69 @@ function botOf(args: Args): string {
   const bot = listBots().find((row) => row.taskId === id)
   if (!bot) throw new BridgeError("NOT_FOUND", `task ${id} is not a bot's session`)
   return bot.id
+}
+
+const dropBot = (bot: BotRecord, api: BridgeApi): Promise<string> =>
+  removeBot(bot, {
+    routine: (id) => api.rpc("automation.delete", { id }),
+    routines: async () => (await api.rpc<{ automations: { id: string }[] }>("automation.list", {})).automations,
+    session: async (taskId) => {
+      const { tasks } = await api.rpc<{ tasks: { id: string }[] }>("task.list", {})
+      if (tasks.some((task) => task.id === taskId)) await api.rpc("task.delete", { taskId })
+    },
+  })
+
+async function makeBot(args: Args, api: BridgeApi, asks: boolean) {
+  const old = args.template === ROVE_BOT ? getBot(ROVE_BOT) : null
+  if (asks && old)
+    throw new BridgeError(
+      "BAD_ARGS",
+      "This bot already exists and keeps its own permission mode. Change it in its chat.",
+    )
+  const engine = old
+    ? botEngine(old)
+    : args.engine === undefined
+      ? DEFAULT_BOT_ENGINE
+      : oneOf(args, "engine", headlessEngineIds())
+  if (asks && !engineEntry(engine).headless?.modes.includes("default"))
+    throw new BridgeError("BAD_ARGS", `${engine} has no mode that asks before it acts`)
+  if (engine === "claude") {
+    await chatDeps.claude().catch(() => {
+      throw new BridgeError("NOT_FOUND", "Claude Code is not installed on this machine. Install it, then add the bot.")
+    })
+  }
+  if (args.checkins !== undefined && typeof args.checkins !== "boolean")
+    throw new BridgeError("BAD_ARGS", "checkins must be true or false")
+  const base = { engine, cli: ROVE_PRODUCT_NAME, ...(args.checkins === false ? { checkins: false } : {}), asks }
+  const bot =
+    old ??
+    (args.template === ROVE_BOT
+      ? createBot({ ...base, name: "Rove", id: ROVE_BOT, prompt: roveBotPrompt(ROVE_PRODUCT_NAME) })
+      : createBot({
+          ...base,
+          name: text(args, "name", 80),
+          prompt: optText(args, "prompt", 8000) ?? "",
+          ...(args.look === undefined ? {} : { look: lookOf(args) }),
+        }))
+  if (asks && getBot(bot.id)?.startMode !== "default")
+    throw new BridgeError("ASK_FIRST_NOT_KEPT", "Could not set this bot to ask before it acts. Nothing ran.")
+  const id = await ensureBotSession({ request: api.rpc.bind(api) }, bot)
+  if (asks) {
+    try {
+      keepMode(headlessModePath(id, "tab-1"), "default")
+    } catch {}
+  }
+  if (old) {
+    const { tasks } = await api.rpc<{ tasks: { id: string; archived?: boolean }[] }>("task.list", {})
+    if (tasks.find((task) => task.id === id)?.archived) await api.verb("unarchive", [flag("task-id", id)])
+  }
+  const hello = optText(args, "hello", 400)
+  if (hello && !old) void api.verb("send", [flag("task-id", id), "--plain", flag("prompt", hello)]).catch(() => {})
+  return {
+    taskId: id,
+    checkins: await botCheckins({ request: api.rpc.bind(api) }, bot.id),
+    ...(asks ? { mode: "default" as const } : {}),
+  }
 }
 
 export const chatOps: OpTable = {
@@ -243,43 +313,15 @@ export const chatOps: OpTable = {
     destructive: false,
     wraps:
       "createBot + ensureBotSession: make a bot from a name and what it does (or the Rove template), open its pinned session and send it a first message. An existing Rove bot is reused as it is and brought back if it was hidden. `checkins: false` makes a new bot's check-in switched off; the reply's `checkins` is what is really set (null when it could not be read)",
-    async run(args, { api }) {
-      const old = args.template === ROVE_BOT ? getBot(ROVE_BOT) : null
-      const engine = old
-        ? botEngine(old)
-        : args.engine === undefined
-          ? DEFAULT_BOT_ENGINE
-          : oneOf(args, "engine", headlessEngineIds())
-      if (engine === "claude") {
-        await chatDeps.claude().catch(() => {
-          throw new BridgeError(
-            "NOT_FOUND",
-            "Claude Code is not installed on this machine. Install it, then add the bot.",
-          )
-        })
-      }
-      if (args.checkins !== undefined && typeof args.checkins !== "boolean")
-        throw new BridgeError("BAD_ARGS", "checkins must be true or false")
-      const base = { engine, cli: ROVE_PRODUCT_NAME, ...(args.checkins === false ? { checkins: false } : {}) }
-      const bot =
-        old ??
-        (args.template === ROVE_BOT
-          ? createBot({ ...base, name: "Rove", id: ROVE_BOT, prompt: roveBotPrompt(ROVE_PRODUCT_NAME) })
-          : createBot({
-              ...base,
-              name: text(args, "name", 80),
-              prompt: optText(args, "prompt", 8000) ?? "",
-              ...(args.look === undefined ? {} : { look: lookOf(args) }),
-            }))
-      const id = await ensureBotSession({ request: api.rpc.bind(api) }, bot)
-      if (old) {
-        const { tasks } = await api.rpc<{ tasks: { id: string; archived?: boolean }[] }>("task.list", {})
-        if (tasks.find((task) => task.id === id)?.archived) await api.verb("unarchive", [flag("task-id", id)])
-      }
-      const hello = optText(args, "hello", 400)
-      if (hello && !old) void api.verb("send", [flag("task-id", id), "--plain", flag("prompt", hello)]).catch(() => {})
-      return { taskId: id, checkins: await botCheckins({ request: api.rpc.bind(api) }, bot.id) }
-    },
+    run: (args, { api }) => makeBot(args, api, false),
+  },
+
+  "bots.createAsking": {
+    kind: "write",
+    destructive: false,
+    wraps:
+      "bots.create for a new bot that asks before it acts: the permission mode `default` is kept for its session before its first message is sent, the choice is written on the bot's record before its session exists, so every start of its engine, the first included, is switched to permission mode `default` before the first turn and refuses to run when it cannot be (`mode` in the reply). Refused for an engine with no such mode and for the existing Rove bot; a creation that stops halfway leaves a bot that still asks first",
+    run: (args, { api }) => makeBot(args, api, true),
   },
 
   "bots.delete": {
@@ -290,14 +332,7 @@ export const chatOps: OpTable = {
     async run(args, { api }) {
       const bot = getBot(botOf(args))
       if (!bot) return {}
-      const trash = await removeBot(bot, {
-        routine: (id) => api.rpc("automation.delete", { id }),
-        routines: async () => (await api.rpc<{ automations: { id: string }[] }>("automation.list", {})).automations,
-        session: async (taskId) => {
-          const { tasks } = await api.rpc<{ tasks: { id: string }[] }>("task.list", {})
-          if (tasks.some((task) => task.id === taskId)) await api.rpc("task.delete", { taskId })
-        },
-      })
+      const trash = await dropBot(bot, api)
       return { trash }
     },
   },

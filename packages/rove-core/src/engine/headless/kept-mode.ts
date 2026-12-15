@@ -1,5 +1,5 @@
 import { mkdirSync, readFileSync, realpathSync, renameSync, writeFileSync } from "node:fs"
-import { dirname } from "node:path"
+import { dirname, join } from "node:path"
 import { botsDir } from "../../bots/store.ts"
 import { HEADLESS_MODES, type HeadlessMode, type HeadlessSession, headlessBase } from "./live.ts"
 
@@ -31,6 +31,22 @@ export function keptMode(path: string): HeadlessMode | "unreadable" | null {
   return HEADLESS_MODES.find((mode) => mode === kept) ?? "unreadable"
 }
 
+export function chosenMode(path: string, botHome: string): HeadlessMode | "unreadable" | null {
+  const kept = keptMode(path)
+  if (kept !== null) return kept
+  let record: string
+  try {
+    record = readFileSync(join(botHome, "bot.json"), "utf8")
+  } catch (err) {
+    return (err as NodeJS.ErrnoException).code === "ENOENT" ? null : "unreadable"
+  }
+  try {
+    return (JSON.parse(record) as { startMode?: unknown } | null)?.startMode === "default" ? "default" : null
+  } catch {
+    return "unreadable"
+  }
+}
+
 export function modeToRestore(
   kept: HeadlessMode | "unreadable" | null,
   started: HeadlessMode | null,
@@ -45,12 +61,13 @@ const errorText = (err: unknown): string => (err instanceof Error ? err.message 
 
 export async function restoreKeptMode(
   path: string,
+  botHome: string,
   session: Pick<HeadlessSession, "mode" | "setMode" | "close">,
   modes: readonly HeadlessMode[],
   name: string,
   say: (text: string) => void,
 ): Promise<HeadlessMode | null> {
-  const chosen = keptMode(path)
+  const chosen = chosenMode(path, botHome)
   const back = modeToRestore(chosen, session.mode ?? null, modes)
   if (!back) return null
   const giveUp = (why: string): never => {

@@ -78,6 +78,7 @@ export interface BotRecord {
   readonly wakeOff?: boolean
   readonly off?: readonly BotConnector[]
   readonly madeBy?: BotMaker
+  readonly startMode?: "default"
 }
 
 export interface BotMaker {
@@ -321,6 +322,7 @@ function readRecord(dir: string): BotRecord | null {
       ...(typeof r.wake === "string" && r.wake ? { wake: r.wake } : {}),
       ...(r.wakeHidden === true ? { wakeHidden: true } : {}),
       ...(r.wakeOff === true ? { wakeOff: true } : {}),
+      ...(r.startMode === "default" ? { startMode: "default" as const } : {}),
       ...(Array.isArray(r.off) && r.off.some(isBotConnector) ? { off: r.off.filter(isBotConnector) } : {}),
       ...(typeof r.madeBy?.bot === "string" && typeof r.madeBy.gate === "string"
         ? { madeBy: { bot: r.madeBy.bot, gate: r.madeBy.gate } }
@@ -366,6 +368,7 @@ export interface CreateBotInput {
   readonly look?: BotLook
   readonly madeBy?: BotMaker
   readonly checkins?: boolean
+  readonly asks?: boolean
 }
 
 export function createBot(input: CreateBotInput, homeDir?: string): BotRecord {
@@ -389,6 +392,7 @@ export function createBot(input: CreateBotInput, homeDir?: string): BotRecord {
     ...(input.look ? { look: input.look } : {}),
     ...(input.madeBy ? { madeBy: input.madeBy } : {}),
     ...(input.checkins === false ? { wakeOff: true } : {}),
+    ...(input.asks ? { startMode: "default" as const } : {}),
   }
   writeRecord(record, homeDir)
   return record

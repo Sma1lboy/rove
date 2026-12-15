@@ -19,6 +19,8 @@ export function botStart(start: Start, taken: readonly string[]): { name: string
   return { name, purpose: t(`bots.roleFor_${start}`), look: ROLES[start] }
 }
 
+export const botOp = (asks: boolean): string => (asks ? "bots.createAsking" : "bots.create")
+
 export function botRequest(
   draft: { name: string; purpose: string; look: BotLook } | "rove",
   checkins = true,
