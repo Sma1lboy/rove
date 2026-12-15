@@ -7,6 +7,13 @@ export const en = {
   defaultsQuiet:
     "No daily check-ins at 10:00, 14:00 and 18:00. It still greets you when created and answers when you message it, and both use your quota. Turn check-ins on under Routines in its panel.",
   defaultsKept: "Whether it checks in on you stays as you last set it.",
+  defaultsAsks:
+    "It starts in Ask first: steps that need permission, such as running a command or changing a file, wait in its chat for you to allow them. Which steps ask is up to the engine; reading usually does not. Change the mode in its chat.",
+  asksFirst: "Ask before it acts",
+  asksTooOld:
+    "Nothing was created: the Rove on this computer is too old to start a bot that asks first. Update Rove there, then try again.",
+  asksUnsure:
+    "The bot was created, but Rove could not confirm that it asks first. Check the mode under its chat box before you send it anything.",
   checkinsUnsure:
     "The bot is created, but Rove could not confirm its check-ins. See Routines in its panel for what is set.",
   defaultsGithub: "It uses this machine's GitHub account ({account}). Lark and WeChat are off until you connect one.",
@@ -50,6 +57,11 @@ export const zh: typeof en = {
   defaultsQuiet:
     "不做每天 10:00、14:00、18:00 的定时检查。创建后它仍会跟你打招呼，你发消息它也会回答，这些都用额度。之后可在它面板的「例行任务」里打开。",
   defaultsKept: "它会不会主动找你，保持你上次的设置。",
+  defaultsAsks:
+    "以「先问我」模式启动：运行命令、改文件这类需要权限的步骤，先在聊天里等你允许。哪些步骤会问由引擎决定，读文件通常不问。之后可在聊天里换模式。",
+  asksFirst: "先问再操作",
+  asksTooOld: "没有创建：这台电脑上的 Rove 版本太旧，建不了先问再操作的 Bot。在那台电脑上更新 Rove 后再试。",
+  asksUnsure: "Bot 已创建，但没能确认它会先问再操作。给它发消息之前，先看输入框下面的模式。",
   checkinsUnsure: "Bot 已创建，但没能确认它会不会主动找你。到它面板的「例行任务」里看实际设置。",
   defaultsGithub: "可以用这台机器已登录的 GitHub 账号（{account}）。飞书、微信要你接给它才启用。",
   defaultsNoGithub: "这台机器没有登录 GitHub 账号，它暂时读不到你的 PR。飞书、微信要你接给它才启用。",

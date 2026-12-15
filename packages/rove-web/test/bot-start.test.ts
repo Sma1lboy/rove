@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test"
-import { ROLE_IDS, botRequest, botStart, roleLooks, roleStart } from "../src/bot-start.ts"
+import { ROLE_IDS, botOp, botRequest, botStart, roleLooks, roleStart } from "../src/bot-start.ts"
 import type { BotLook } from "../src/bots.ts"
 import { locale, t } from "../src/i18n/index.ts"
 
@@ -55,4 +55,9 @@ test("a bot started from a personal role takes its purpose, a name no bot has an
   expect(first).toMatchObject({ name: "Release notes", purpose: "Write release notes." })
   expect(first.look).toEqual(look as BotLook)
   expect(roleStart(role, ["release notes", "Release notes 2"], other as BotLook).name).toBe("Release notes 3")
+})
+
+test("asking first is its own request, so a bridge that does not know it creates nothing", () => {
+  expect(botOp(false)).toBe("bots.create")
+  expect(botOp(true)).toBe("bots.createAsking")
 })

@@ -1,11 +1,22 @@
-import { IconClock, IconPencil, IconPlug, IconShieldOff } from "@tabler/icons-react"
+import { IconClock, IconPencil, IconPlug, IconShieldCheck, IconShieldOff } from "@tabler/icons-react"
 import { type ReactNode, useEffect, useRef, useState } from "react"
 import { BotAvatar } from "./bot-avatar.tsx"
 import { useNewBotEngine } from "./bot-engine-picker.tsx"
 import { BotLookPicker, FIRST_LOOK } from "./bot-look.tsx"
 import { RoleDialog, keepRole, useRoles } from "./bot-roles.tsx"
-import { type BotRole, ROLES, ROLE_IDS, type Start, botRequest, botStart, roleLooks, roleStart } from "./bot-start.ts"
+import {
+  type BotRole,
+  ROLES,
+  ROLE_IDS,
+  type Start,
+  botOp,
+  botRequest,
+  botStart,
+  roleLooks,
+  roleStart,
+} from "./bot-start.ts"
 import { type BotLook, botFaces, isBot, loadBotFace, warmBotParts } from "./bots.ts"
+import { BridgeRequestError } from "./bridge.ts"
 import { t } from "./i18n/index.ts"
 import type { AppModel } from "./model.ts"
 import { launchPanel } from "./panel-state.ts"
@@ -51,11 +62,15 @@ function BotDefaults({
   needsGithub,
   checkins,
   onCheckins,
+  asks,
+  onAsks,
 }: {
   model: AppModel
   needsGithub: boolean
   checkins: boolean | null
   onCheckins: (on: boolean) => void
+  asks: boolean | null
+  onAsks: (on: boolean) => void
 }) {
   const hub = useRemembered<{ status: { account: string | null } | null }>(model, "github.status", {}).value
   const account = hub?.status?.account
@@ -82,7 +97,17 @@ function BotDefaults({
             <Switch on={checkins} aria-label={t("bots.checkins")} onClick={() => onCheckins(!checkins)} />
           </li>
         )}
-        {line(<IconShieldOff aria-hidden="true" />, t("bots.defaultsActs"))}
+        {asks === null ? (
+          line(<IconShieldOff aria-hidden="true" />, t("bots.defaultsActs"))
+        ) : (
+          <li className={BOT_DEFAULT_LINE}>
+            {asks ? <IconShieldCheck aria-hidden="true" /> : <IconShieldOff aria-hidden="true" />}
+            <Swap on={String(asks)} className="flex-auto">
+              {t(asks ? "bots.defaultsAsks" : "bots.defaultsActs")}
+            </Swap>
+            <Switch on={asks} aria-label={t("bots.asksFirst")} onClick={() => onAsks(!asks)} />
+          </li>
+        )}
         {line(
           <IconPlug aria-hidden="true" />,
           account ? t("bots.defaultsGithub", { account }) : t(hub ? "bots.defaultsNoGithub" : "bots.defaultsChat"),
@@ -115,6 +140,7 @@ function NewBotDialog({ model, back }: { model: AppModel; back?: BotReturn }) {
   const { engine, picker } = useNewBotEngine(model)
   const [look, setLook] = useState<BotLook>(FIRST_LOOK)
   const [checkins, setCheckins] = useState(true)
+  const [asks, setAsks] = useState(false)
   const { roles, unread } = useRoles(model)
   const [mine, setMine] = useState<BotRole | null>(null)
   const [given, setGiven] = useState("")
@@ -136,6 +162,7 @@ function NewBotDialog({ model, back }: { model: AppModel; back?: BotReturn }) {
     setLook(draft.look)
     setLooks(false)
     setCheckins(true)
+    setAsks(false)
     setMine(role)
     setStart("own")
   }
@@ -153,15 +180,24 @@ function NewBotDialog({ model, back }: { model: AppModel; back?: BotReturn }) {
     setLook(draft.look ?? FIRST_LOOK)
     setLooks(false)
     setCheckins(true)
+    setAsks(false)
     setMine(null)
     setStart(next)
   }
   const create = (args: Record<string, unknown>) =>
     submit(async () => {
-      const reply = await model.client.request<{ taskId: string; checkins?: boolean | null }>("bots.create", {
-        ...args,
-        ...(engine ? { engine } : {}),
-      })
+      const asking = asks && !(start === "rove" && hiddenRove)
+      const reply = await model.client
+        .request<{ taskId: string; checkins?: boolean | null; mode?: string }>(botOp(asking), {
+          ...args,
+          ...(engine ? { engine } : {}),
+        })
+        .catch((err) => {
+          if (asking && err instanceof BridgeRequestError && err.code === "UNKNOWN_OP")
+            throw new Error(t("bots.asksTooOld"))
+          throw err
+        })
+      if (asking && reply.mode !== "default") toast(t("bots.asksUnsure"), "error")
       const { taskId } = reply
       if (!(start === "rove" && hiddenRove) && "checkins" in reply && reply.checkins !== (args.checkins !== false))
         toast(t("bots.checkinsUnsure"))
@@ -349,6 +385,8 @@ function NewBotDialog({ model, back }: { model: AppModel; back?: BotReturn }) {
           needsGithub={start === "prs"}
           checkins={restores ? null : checkins}
           onCheckins={setCheckins}
+          asks={restores ? null : asks}
+          onAsks={setAsks}
         />
         <ErrorLine className="flex-none">{taken ? t("bots.nameTaken", { name: called }) : error}</ErrorLine>
         <DialogActions busy={busy || !ready} submitLabel={t(rove ? "bots.use" : "bots.create")} />

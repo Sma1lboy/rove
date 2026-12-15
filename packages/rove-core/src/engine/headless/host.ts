@@ -295,17 +295,14 @@ export async function runHeadlessSubcommand(argv: readonly string[]): Promise<vo
     process.exit(1)
   }
   const locked = session.lockedModes ?? []
+  const back = modePath && (await restoreKeptMode(modePath, cwd, session, modes, name, say))
   set({
-    mode: session.mode ?? state.mode,
+    mode: back || (session.mode ?? state.mode),
     model: session.model ?? state.model,
     compactWindow: session.compactWindow ?? null,
     lockedModes: locked,
   })
-  const back = modePath && (await restoreKeptMode(modePath, session, modes, name, say))
-  if (back) {
-    set({ mode: back })
-    note(`mode: ${back}`)
-  }
+  if (back) note(`mode: ${back}`)
 
   const setMode = (mode: HeadlessMode): void => {
     const refuse = (message: string): void => {
