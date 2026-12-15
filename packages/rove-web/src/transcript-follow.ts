@@ -1,4 +1,5 @@
 import { type RefObject, useLayoutEffect } from "react"
+import { clock } from "./when.ts"
 
 export function useThreadFollowsGrowth(
   thread: RefObject<HTMLDivElement | null>,
@@ -36,4 +37,14 @@ export function staysPinned(el: HTMLElement, pinned: boolean, lastTop: number, e
   const atBottom = el.scrollHeight - el.scrollTop - el.clientHeight < edge
   const movedUp = el.scrollTop < lastTop
   return atBottom || (pinned && !movedUp)
+}
+
+export function dayLabel(at: string, locale: string): string {
+  const when = new Date(at)
+  const days = Math.round((new Date().setHours(0, 0, 0, 0) - new Date(when).setHours(0, 0, 0, 0)) / 86_400_000)
+  const day =
+    days <= 1
+      ? new Intl.RelativeTimeFormat(locale, { numeric: "auto" }).format(-days, "day")
+      : when.toLocaleDateString(locale, { month: "short", day: "numeric" })
+  return `${day.charAt(0).toUpperCase()}${day.slice(1)} ${clock(when)}`
 }

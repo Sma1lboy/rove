@@ -13,9 +13,11 @@ import {
   addPage,
   isTranscriptUpdateEvent,
 } from "./transcript-data.ts"
+import { type KeptPages, keptFrom, keptNewer, keptOlder, keptReply } from "./transcript-kept.ts"
 import { errorText } from "./ui/dialogs.tsx"
 
 const PAGE = 50
+const CATCH_UP_PAGES = 4
 
 export type TranscriptState =
   | { readonly kind: "loading" }
@@ -33,6 +35,7 @@ export interface TranscriptLoader {
   readonly state: TranscriptState
   readonly paging: boolean
   readonly streaming: boolean
+  readonly paged: boolean
   readonly loadOlder: () => Promise<void>
   readonly loadAll: () => Promise<Transcript | null>
   readonly refresh: () => Promise<void>
@@ -131,28 +134,44 @@ export async function readUntilLoaded<T>(opts: RetryOpts<T>): Promise<T | null> 
 
 const SEEN_KEPT = 30
 const seen = new Map<string, TranscriptState>()
+const pages = new Map<string, KeptPages>()
+const paged = new Set<string>()
 
 function remember(key: string, state: TranscriptState): void {
   if (state.kind !== "ready" && state.kind !== "terminal") return
+  if (state.kind === "ready" && state.older) paged.add(key)
   seen.delete(key)
   seen.set(key, state)
-  if (seen.size > SEEN_KEPT) seen.delete(seen.keys().next().value as string)
+  if (seen.size <= SEEN_KEPT) return
+  const oldest = seen.keys().next().value as string
+  for (const kept of [seen, pages, paged, written]) kept.delete(oldest)
+}
+
+function turnPages(key: string, next: (kept: KeptPages) => KeptPages): void {
+  const kept = pages.get(key)
+  if (kept) pages.set(key, next(kept))
 }
 
 const LAST_KEY = "rove.web.transcript"
 const KEPT_REPLIES = 6
 
 type TranscriptTarget = { taskId: string; tab?: string }
-type KeptReply = TranscriptTarget & { reply: ReadReply }
+type KeptReply = TranscriptTarget & { reply: ReadReply; paged?: boolean }
 
 const sameTarget = (a: TranscriptTarget, b: TranscriptTarget) => a.taskId === b.taskId && a.tab === b.tab
 
-function storedReply(target: TranscriptTarget): ReadReply | null {
-  return keptEntries<KeptReply>(LAST_KEY).find((kept) => sameTarget(kept, target))?.reply ?? null
+function keepReply(target: TranscriptTarget, reply: ReadReply | null, key?: string): void {
+  const entry = reply ? { ...target, reply, ...(key && paged.has(key) ? { paged: true } : {}) } : null
+  keepEntry<KeptReply>(LAST_KEY, KEPT_REPLIES, (kept) => sameTarget(kept, target), entry)
 }
 
-function keepReply(target: TranscriptTarget, reply: ReadReply | null): void {
-  keepEntry<KeptReply>(LAST_KEY, KEPT_REPLIES, (kept) => sameTarget(kept, target), reply ? { ...target, reply } : null)
+const written = new Map<string, KeptPages>()
+
+function keepShown(key: string, target: TranscriptTarget, state: TranscriptState): void {
+  const kept = pages.get(key)
+  if (state.kind !== "ready" || !kept || written.get(key) === kept) return
+  written.set(key, kept)
+  keepReply(target, keptReply(kept, state.cursor, state.startedOver), key)
 }
 
 function readyFrom(reply: ReadReply): TranscriptState | null {
@@ -164,8 +183,12 @@ function readyFrom(reply: ReadReply): TranscriptState | null {
 function firstState(key: string, target: TranscriptTarget): TranscriptState {
   const cached = seen.get(key)
   if (cached) return cached
-  const reply = storedReply(target)
-  return (reply && readyFrom(reply)) ?? { kind: "loading" }
+  const stored = keptEntries<KeptReply>(LAST_KEY).find((kept) => sameTarget(kept, target))
+  const ready = stored && readyFrom(stored.reply)
+  if (!stored || !ready) return { kind: "loading" }
+  pages.set(key, keptFrom(stored.reply))
+  if (stored.paged) paged.add(key)
+  return ready
 }
 
 export const chatPending = createStore<string | null>(null)
@@ -189,12 +212,19 @@ export function warmTranscript(model: AppModel, taskId: string): void {
   if (!tab) return
   const key = streamKey(taskId, tab)
   if (seen.has(key) || warming.has(key)) return
+  const kept = firstState(key, { taskId, tab })
+  if (kept.kind !== "loading") {
+    remember(key, kept)
+    return
+  }
   warming.add(key)
   model.client
     .request<ReadReply>("output.read", { taskId, tab, limit: PAGE })
     .then((reply) => {
       const ready = readyFrom(reply)
-      if (ready && !seen.has(key)) remember(key, ready)
+      if (!ready || seen.has(key)) return
+      pages.set(key, keptFrom(reply))
+      remember(key, ready)
     })
     .catch(() => {})
     .finally(() => warming.delete(key))
@@ -245,19 +275,69 @@ export function useTranscript(model: AppModel, taskId: string, active = true, bo
     busy.current = false
     if (!reply) return
     const ready = readyFrom(reply)
-    keepReply(target, ready ? reply : null)
+    if (ready) pages.set(key, keptFrom(reply))
+    else pages.delete(key)
+    if (ready?.kind === "ready" && ready.older) paged.add(key)
+    else paged.delete(key)
+    keepReply(target, ready ? reply : null, key)
     setState(ready ?? { kind: "terminal", tail: reply.terminal?.tail ?? [], ...over(reply) })
-  }, [read, target, model])
+  }, [read, target, model, key])
+
+  const refresh = useCallback(async () => {
+    const now = latest.current
+    if (busy.current) return
+    if (now.kind === "terminal") return load()
+    if (now.kind !== "ready" || !now.cursor) return
+    const mine = turn.current
+    busy.current = true
+    try {
+      const news: ReadReply[] = []
+      for (let from: string | null = now.cursor; from; ) {
+        const reply = await read({ cursor: from, source: "history" })
+        if (mine !== turn.current) return
+        news.push(reply)
+        const more = (reply.history?.messages?.length ?? 0) >= PAGE || reply.history?.limited === true
+        if (more && news.length >= CATCH_UP_PAGES) throw new Error("too far behind")
+        from = more ? (reply.cursor ?? null) : null
+      }
+      for (const reply of news) turnPages(key, (kept) => keptNewer(kept, reply.history, reply.olderCursor))
+      setState((cur) =>
+        cur.kind !== "ready"
+          ? cur
+          : {
+              ...cur,
+              transcript: news.reduce(
+                (all, reply) => addPage(all, reply.history?.messages ?? [], reply.history?.firstIndex ?? 0),
+                cur.transcript,
+              ),
+              cursor: news.at(-1)?.cursor ?? cur.cursor,
+            },
+      )
+    } catch {
+      if (mine === turn.current) {
+        busy.current = false
+        await load()
+      }
+    } finally {
+      if (mine === turn.current) busy.current = false
+    }
+  }, [read, load, key])
 
   useEffect(() => {
     setStreaming(false)
     if (!taskId) return
-    void load()
+    const shown = latest.current
+    void (shown.kind === "ready" && shown.cursor ? refresh() : load())
+    const keep = () => keepShown(key, target, latest.current)
+    window.addEventListener("pagehide", keep)
     return () => {
       turn.current++
       busy.current = false
+      window.removeEventListener("pagehide", keep)
+      const left = latest.current
+      setTimeout(() => keepShown(key, target, left))
     }
-  }, [load, taskId])
+  }, [load, refresh, taskId, key, target])
 
   const loadedKind = state.kind === "ready" || state.kind === "terminal" ? state.kind : null
   useEffect(() => {
@@ -269,39 +349,16 @@ export function useTranscript(model: AppModel, taskId: string, active = true, bo
       model.client,
       target,
       () => (latest.current.kind === "ready" ? latest.current.cursor : null),
-      (event) => setState((cur) => applyTranscriptUpdate(cur, event)),
+      (event) => {
+        if (event.reset && !event.olderCursor) paged.delete(key)
+        if (event.reset && event.source === "history" && event.history) pages.set(key, keptFrom(event))
+        else if (event.reset) pages.delete(key)
+        else if (event.history) turnPages(key, (kept) => keptNewer(kept, event.history, event.olderCursor))
+        setState((cur) => applyTranscriptUpdate(cur, event))
+      },
       setStreaming,
     )
-  }, [active, loadedKind, model, target])
-
-  const refresh = useCallback(async () => {
-    const now = latest.current
-    if (busy.current) return
-    if (now.kind === "terminal") return load()
-    if (now.kind !== "ready" || !now.cursor) return
-    const mine = turn.current
-    busy.current = true
-    try {
-      const reply = await read({ cursor: now.cursor, source: "history" })
-      if (mine !== turn.current) return
-      setState((cur) =>
-        cur.kind !== "ready"
-          ? cur
-          : {
-              ...cur,
-              transcript: addPage(cur.transcript, reply.history?.messages ?? [], reply.history?.firstIndex ?? 0),
-              cursor: reply.cursor ?? cur.cursor,
-            },
-      )
-    } catch {
-      if (mine === turn.current) {
-        busy.current = false
-        await load()
-      }
-    } finally {
-      if (mine === turn.current) busy.current = false
-    }
-  }, [read, load])
+  }, [active, loadedKind, model, target, key])
 
   const loadOlder = useCallback(async () => {
     const now = latest.current
@@ -312,6 +369,7 @@ export function useTranscript(model: AppModel, taskId: string, active = true, bo
     try {
       const reply = await read({ cursor: now.older, source: "history" })
       if (mine !== turn.current) return
+      turnPages(key, (kept) => keptOlder(kept, reply.history, reply.olderCursor))
       setState((cur) =>
         cur.kind !== "ready"
           ? cur
@@ -332,7 +390,7 @@ export function useTranscript(model: AppModel, taskId: string, active = true, bo
         setPaging(false)
       }
     }
-  }, [read, load])
+  }, [read, load, key])
 
   const loadAll = useCallback(async (): Promise<Transcript | null> => {
     const now = latest.current
@@ -377,7 +435,16 @@ export function useTranscript(model: AppModel, taskId: string, active = true, bo
     void load()
   }, [load])
 
-  return { state, paging, streaming, loadOlder, loadAll, refresh, reload }
+  return {
+    state,
+    paging,
+    streaming,
+    paged: paged.has(key) || (state.kind === "ready" && !!state.older),
+    loadOlder,
+    loadAll,
+    refresh,
+    reload,
+  }
 }
 
 export function subscribeTranscript(

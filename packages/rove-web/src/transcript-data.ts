@@ -11,6 +11,7 @@ export interface ReadReply {
     readonly messages?: readonly RawMessage[]
     readonly firstIndex?: number
     readonly totalMessages?: number
+    readonly limited?: boolean
   }
   readonly terminal?: { readonly tail?: readonly string[] }
   readonly cursor?: string | null
