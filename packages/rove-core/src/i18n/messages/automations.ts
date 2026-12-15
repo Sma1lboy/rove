@@ -206,10 +206,10 @@ export const zh: typeof en = {
   },
 
   schedule: {
-    everyDay: "每天{at}",
-    weekdays: "工作日{at}",
-    weekends: "周末{at}",
-    onWeekday: "{weekday}{at}",
+    everyDay: "每天 {at}",
+    weekdays: "工作日 {at}",
+    weekends: "周末 {at}",
+    onWeekday: "{weekday} {at}",
     everyMinute: "每分钟",
     everyMinutes: "每 {n} 分钟",
     everyHours: "每 {n} 小时",

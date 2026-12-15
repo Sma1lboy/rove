@@ -74,7 +74,7 @@ export const en = {
 }
 
 export const zh: typeof en = {
-  title: "工作树",
+  title: "Worktree",
   loading: "正在加载 worktree…",
   noProjects: "Rove 还没有已知的本地工作区。",
   loadFailed: "读不到 worktree 列表：{message}",

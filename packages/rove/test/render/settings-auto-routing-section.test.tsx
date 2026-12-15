@@ -64,8 +64,8 @@ describe("AutoRoutingSettingsSection", () => {
   test("says where the prompt goes even while the classifier is OFF", async () => {
     const { frame } = await mount(READY, OFF)
     const text = await frame()
-    expect(text).toContain("third party that is NOT the engine vendor you picked")
-    expect(text).toContain("Nothing leaves this machine while it is off")
+    expect(text).toContain("goes to a third party")
+    expect(text).toContain("nothing leaves this machine while it is off")
     expect(text).toContain("Choose with")
   })
 
@@ -79,17 +79,17 @@ describe("AutoRoutingSettingsSection", () => {
     const text = await frame()
     expect(text).toContain("custom")
     expect(text).toContain("http://127.0.0.1:8000/tier")
-    expect(text).toContain("no Authorization header is sent to a custom endpoint")
-    expect(text).not.toContain("no key — nothing is chosen")
+    expect(text).toContain("no Authorization header is sent")
+    expect(text).not.toContain("no key, so nothing is picked")
   })
 
   test("warns that jev without a key does nothing, and stops warning once one is stored", async () => {
     const missing = await mount(READY, { ...OFF, mode: "jev" })
-    expect(await missing.frame()).toContain("no key — nothing is chosen")
+    expect(await missing.frame()).toContain("no key, so nothing is picked")
 
     const stored = await mount(READY, { ...OFF, mode: "jev", keySource: "file", keyHint: "…wxyz" })
     const text = await stored.frame()
-    expect(text).toContain("key stored in ~/.rove/secrets.json")
+    expect(text).toContain("key saved on this machine")
     expect(text).toContain("stored …wxyz")
   })
 

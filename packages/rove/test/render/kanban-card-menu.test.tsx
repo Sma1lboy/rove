@@ -65,11 +65,11 @@ async function openMenu() {
 
 test("right-clicking a card offers every status except the one it is already in", async () => {
   const { frame } = await openMenu()
-  const shown = await waitForFrameText(frame, "status → doing", { timeoutMs: 2_000 })
-  expect(shown).toContain("status → doing")
+  const shown = await waitForFrameText(frame, "status → in progress", { timeoutMs: 2_000 })
+  expect(shown).toContain("status → in progress")
   expect(shown).toContain("status → hold")
   expect(shown).toContain("status → done")
-  expect(shown).not.toContain("status → open")
+  expect(shown).not.toContain("status → backlog")
 })
 
 test("picking a status writes it as a setStatus op", async () => {
@@ -77,7 +77,7 @@ test("picking a status writes it as a setStatus op", async () => {
   act(() => mockInput.pressEnter())
   await settle()
   expect(mutations).toEqual([{ type: "setStatus", id: 1, status: "doing" }])
-  expect(await frame()).not.toContain("status → doing")
+  expect(await frame()).not.toContain("status → in progress")
 })
 
 test("a right-click never falls through to the card's open handler", async () => {

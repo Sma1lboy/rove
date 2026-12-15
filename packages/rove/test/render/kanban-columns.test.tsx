@@ -84,10 +84,10 @@ test("h / l cycle projects on an empty board like the arrows", async () => {
   expect(await frame()).toContain("1/2")
 })
 
-test("a linked hold story renders under Parked, not In progress", async () => {
+test("a linked hold story renders under Hold, not In progress", async () => {
   const text = await board([issue(1, { status: "hold", taskId: "T1" }), issue(2, { taskId: "T2" })])
-  expect(text).toContain("Parked")
-  const parkedCol = text.indexOf("Parked")
+  expect(text).toContain("Hold")
+  const parkedCol = text.indexOf("Hold")
   const doneCol = text.indexOf("Done")
   expect(parkedCol).toBeGreaterThan(text.indexOf("In progress"))
   expect(doneCol).toBeGreaterThan(parkedCol)

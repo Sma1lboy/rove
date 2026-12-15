@@ -128,7 +128,7 @@ export const zh: typeof en = {
   legend: "{enter} · tab 切字段 · ctrl+[ ] 切模式 · ctrl+e 引擎 · ctrl+v 附件 · esc 取消",
   enterCreate: "enter 创建",
   hero: "选好工作区和引擎，再描述任务。会话从你的第一条消息开始。",
-  chipWorktree: "工作树",
+  chipWorktree: "worktree",
   chipProject: "工作区",
   noFolder: "无文件夹",
   plainFolder: "不是 git 仓库：会话直接在这个文件夹里运行，没有 worktree 和分支",

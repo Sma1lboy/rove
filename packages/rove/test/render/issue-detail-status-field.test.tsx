@@ -97,7 +97,7 @@ test("h / l step STATUS exactly like ←/→", async () => {
   act(() => mockInput.pressKey("l"))
   expect(await frame()).toContain("hold")
   act(() => mockInput.pressKey("h"))
-  expect(await frame()).toContain("doing")
+  expect(await frame()).toContain("in progress")
 
   act(() => mockInput.pressEscape())
   await settle()

@@ -2,7 +2,7 @@
 
 rove work is tracked locally. There is no external issue tracker. Agents should not file or update tickets in any external system, or require its CLI authentication, during normal development.
 
-![The Kanban board in the TUI showing Backlog, In progress, Parked, and Done columns backed by the daemon issue store](assets/kanban.png)
+![The Kanban board in the TUI showing Backlog, In progress, Hold, and Done columns backed by the daemon issue store](assets/kanban.png)
 
 ## Sources of truth
 

@@ -29,7 +29,7 @@ export const zh: typeof en = {
   resume: "继续交接 → {engine}",
   from: "来自 {engine} · {title}",
   fork: "派生会话",
-  newWorktree: "→ 新会话 · 独立工作树 · {target}",
+  newWorktree: "→ 新会话 · 独立 worktree · {target}",
   child: "→ {engine} · 同目录子会话",
   tab: "→ {engine} · 同目录新标签",
   replace: "→ {engine} · 在当前标签替换已退出的引擎",

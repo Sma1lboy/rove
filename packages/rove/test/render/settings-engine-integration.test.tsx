@@ -73,7 +73,7 @@ test("an engine config written by an older Rove reads outdated, and the install 
   press("l")
   for (let i = 0; i < 4; i++) press("k")
   await waitForFrameText(async () => ((await frame()).includes("Checking…") ? "" : "probed"), "probed")
-  await waitForFrameText(frame, "from an older version")
+  await waitForFrameText(frame, "Hooks are outdated")
   act(() => mockInput.pressEnter())
 
   const after = await waitForFrameText(async () => readFileSync(settings, "utf8"), "--hook-version")
