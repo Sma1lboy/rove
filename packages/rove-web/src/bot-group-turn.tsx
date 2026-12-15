@@ -107,7 +107,7 @@ export function Row(props: {
     <div
       data-msg={m.ref}
       tabIndex={-1}
-      className={`group/msg relative flex gap-2.5 rounded-md px-2 ${head ? "mt-2.5 pt-1" : ""} pb-0.5 transition-colors duration-150 hover:bg-accent/50 focus-within:bg-accent/50 motion-safe:animate-fade-in data-[flash]:bg-primary-soft`}
+      className={`group/msg relative flex gap-2.5 rounded-md px-2 ${head ? "mt-2.5 pt-1" : ""} pb-0.5 transition-colors duration-150 hover:bg-accent/50 focus-within:bg-accent/50 motion-safe:animate-fade-in data-flash:bg-primary-soft`}
     >
       <div className="w-8 flex-none">{head && <Face m={m} task={props.task} />}</div>
       <div className="min-w-0 flex-1">
@@ -125,8 +125,8 @@ export function Row(props: {
           </div>
         )}
         {m.quote && (
-          <button
-            type="button"
+          <Button
+            variant="row"
             data-msg-quote={m.quote.ref}
             className="mt-0.5 flex max-w-full cursor-pointer items-center gap-1.5 border-l-2 border-border pl-2 text-left font-sans text-meta text-muted-foreground hover:border-primary hover:text-foreground"
             onClick={() => act.reveal(m.quote?.ref ?? "")}
@@ -134,7 +134,7 @@ export function Row(props: {
             <IconArrowBackUp className="size-3.5 flex-none" aria-hidden="true" />
             <span className="flex-none font-medium">{m.quote.member?.name ?? t("bots.you")}</span>
             <span className="truncate">{m.quote.excerpt}</span>
-          </button>
+          </Button>
         )}
         <Body m={m} />
         {m.files && m.files.length > 0 && <Files files={m.files} />}

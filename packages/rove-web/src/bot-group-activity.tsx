@@ -6,6 +6,7 @@ import { t } from "./i18n/index.ts"
 import type { AppModel } from "./model.ts"
 import { openMenu } from "./rail-view.tsx"
 import { toast } from "./ui.ts"
+import { Button } from "./ui/button.tsx"
 import { Dots } from "./ui/dots.tsx"
 
 const LABEL = { reading: "bots.actReading", next: "bots.actNext", replying: "bots.actReplying" } as const
@@ -38,8 +39,8 @@ export function ActivityStrip(props: {
         ? t("bots.actTwo", { a: first.member.name, b: list[1]?.member.name ?? "" })
         : t("bots.actMany", { a: first.member.name, count: list.length - 1 })
   return (
-    <button
-      type="button"
+    <Button
+      variant="row"
       aria-haspopup="menu"
       data-group-activity={list.length}
       className="mx-3 mb-1 flex h-7 max-w-[calc(100%-1.5rem)] cursor-pointer items-center gap-2 self-start rounded-full py-0.5 pr-2.5 pl-1 font-sans text-meta text-muted-foreground transition-colors duration-150 hover:bg-accent hover:text-foreground motion-safe:animate-fade-in"
@@ -65,6 +66,6 @@ export function ActivityStrip(props: {
       <FaceStack members={list.map((w) => w.member)} task={props.task} size="size-5" />
       <span className="truncate">{label}</span>
       <Dots />
-    </button>
+    </Button>
   )
 }

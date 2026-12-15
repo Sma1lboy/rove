@@ -1,4 +1,4 @@
-import type { GroupBoard } from "@sma1lboy/rove-core/bots/group-board.ts"
+import type { GroupBoard } from "@sma1lboy/rove-core/bots/group.ts"
 import { type GroupQuote, type GroupThread, groupBusy } from "@sma1lboy/rove-core/bots/group.ts"
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
@@ -79,15 +79,15 @@ function EmptyGroup(props: {
       <p className="m-0 text-body text-muted-foreground">{t("bots.emptyHow")}</p>
       <div className={`${CHIPS_ROW} justify-center`}>
         {examples.map((text) => (
-          <button
+          <Button
             key={text}
-            type="button"
+            variant="row"
             data-group-example=""
             className={`${chipClass()} cursor-pointer font-sans`}
             onClick={() => props.fill(text)}
           >
             {text}
-          </button>
+          </Button>
         ))}
       </div>
       {off.length > 0 && (
@@ -361,7 +361,7 @@ export function GroupChat({ model, id, back }: { model: AppModel; id: string; ba
       </div>
       {sideProps && !sheetSide && sideOpen && (
         <aside
-          className="flex w-[22rem] flex-none flex-col border-l-hairline border-border motion-safe:animate-fade-in"
+          className="flex w-88 flex-none flex-col border-l-hairline border-border motion-safe:animate-fade-in"
           aria-label={t("bots.sidePanel")}
         >
           <GroupSide {...sideProps} />
@@ -370,7 +370,7 @@ export function GroupChat({ model, id, back }: { model: AppModel; id: string; ba
       {sideProps && sheetSide && sheet && (
         <Sheet label={t("bots.sidePanel")} title={sideProps.group.name} onClose={() => setSheet(false)}>
           {() => (
-            <div className="flex max-h-[70vh] min-h-0 flex-col">
+            <div className="flex min-h-0 flex-col">
               <GroupSide {...sideProps} />
             </div>
           )}

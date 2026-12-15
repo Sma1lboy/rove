@@ -1,4 +1,4 @@
-import type { BoardItem, BoardKind, GroupBoard } from "@sma1lboy/rove-core/bots/group-board.ts"
+import type { BoardItem, BoardKind, GroupBoard } from "@sma1lboy/rove-core/bots/group.ts"
 import { IconArrowBackUp, IconCheck, IconTrash } from "@tabler/icons-react"
 import { type FormEvent, useState } from "react"
 import { clock } from "./bot-group-messages.ts"

@@ -1,4 +1,4 @@
-import type { GroupBoard } from "@sma1lboy/rove-core/bots/group-board.ts"
+import type { GroupBoard } from "@sma1lboy/rove-core/bots/group.ts"
 import {
   type BotGroup,
   type GroupQuote,
@@ -6,7 +6,7 @@ import {
   type GroupTurn,
   memberLabel,
 } from "@sma1lboy/rove-core/bots/group.ts"
-import { IconChevronLeft, IconUser } from "@tabler/icons-react"
+import { IconUser } from "@tabler/icons-react"
 import { type ReactNode, useEffect, useRef, useState } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
 import { BotAvatar } from "./bot-avatar.tsx"
@@ -23,6 +23,7 @@ import { useRemembered } from "./remembered.ts"
 import { toast } from "./ui.ts"
 import { BOT_AVATAR_ROW } from "./ui/bot.ts"
 import { Button } from "./ui/button.tsx"
+import { Mark } from "./ui/glyph.tsx"
 import { SectionPending } from "./ui/stale.tsx"
 import { Tabs } from "./ui/tabs.tsx"
 
@@ -200,15 +201,15 @@ function ThreadPane(props: SideProps & { root: string }) {
   return (
     <div className="flex min-h-0 flex-1 flex-col" data-group-thread={root}>
       <Button variant="link" className="self-start px-2" onClick={() => props.setThread(null)}>
-        <IconChevronLeft className="size-4" aria-hidden="true" />
+        <Mark is="back" />
         {t("bots.threadBack")}
       </Button>
       {!read.value ? (
         <SectionPending {...read} onRetry={read.reload} rows={3} />
       ) : (
         <>
-          <button
-            type="button"
+          <Button
+            variant="row"
             className="mx-2 mt-2 cursor-pointer border-l-2 border-border pl-2 text-left text-body text-muted-foreground hover:border-primary hover:text-foreground"
             data-thread-root-quote={root}
             onClick={() => props.reveal(root)}
@@ -217,7 +218,7 @@ function ThreadPane(props: SideProps & { root: string }) {
               {read.value.quote.member?.name ?? t("bots.you")}
             </strong>
             {read.value.quote.excerpt}
-          </button>
+          </Button>
           <div ref={box} className="mt-2 min-h-0 flex-1 overflow-y-auto border-t-hairline border-border pb-2">
             {more && (
               <Button variant="link" className="mx-auto block" data-thread-older="" onClick={() => void older()}>

@@ -1,4 +1,4 @@
-import type { BoardItem } from "@sma1lboy/rove-core/bots/group-board.ts"
+import type { BoardItem } from "@sma1lboy/rove-core/bots/group.ts"
 import { type BotGroup, type GroupTurn, groupMembers, groupOrder } from "@sma1lboy/rove-core/bots/group.ts"
 
 import { t } from "../i18n/index.ts"

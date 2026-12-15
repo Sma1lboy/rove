@@ -66,6 +66,26 @@ export interface GroupQueued extends GroupPost {
   readonly state?: "stale"
 }
 
+export const BOARD_KINDS = ["point", "todo", "decision", "link"] as const
+export type BoardKind = (typeof BOARD_KINDS)[number]
+export type BoardAuthor = { readonly kind: "owner" } | { readonly kind: "bot"; readonly member: GroupMember }
+
+export interface BoardItem {
+  readonly id: string
+  readonly kind: BoardKind
+  readonly text: string
+  readonly url?: string
+  readonly by: BoardAuthor
+  readonly at: number
+  readonly from?: string
+  readonly done?: { readonly by: BoardAuthor; readonly at: number }
+}
+
+export interface GroupBoard {
+  readonly next: number
+  readonly items: readonly BoardItem[]
+}
+
 export interface GroupThread {
   readonly group: BotGroup
   readonly turn: GroupTurn | null
