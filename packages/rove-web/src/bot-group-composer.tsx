@@ -6,6 +6,7 @@ import {
   GROUP_TEXT_FILE_BYTES,
   type GroupMember,
   type GroupQueued,
+  type GroupQuote,
   type GroupThread,
   groupBusy,
 } from "@sma1lboy/rove-core/bots/group.ts"
@@ -27,6 +28,7 @@ import { ChatChip, QueueRows, SendOrStop, chatTool } from "./ui/chat-composer.ts
 import { ErrorLine } from "./ui/error-line.tsx"
 import { StatusGlyph } from "./ui/status-orb.tsx"
 import { COMPOSER_LAYER, ClipGlyph, TermComposerBar } from "./ui/term-composer.tsx"
+import { HINT } from "./ui/text.ts"
 
 const MENU_FACE = "block size-5 flex-none object-contain text-muted-foreground"
 const MENU_STATE = "flex flex-none items-center gap-1 text-meta text-subtle-foreground"
@@ -88,6 +90,7 @@ export function GroupComposer({
   reload,
   reply,
   clearReply,
+  quoteBack,
   inThread,
   fieldRef,
 }: {
@@ -98,6 +101,7 @@ export function GroupComposer({
   reload: () => void
   reply?: GroupMsg | null
   clearReply?: () => void
+  quoteBack?: (quote: GroupQuote) => void
   inThread?: string
   fieldRef?: RefObject<HTMLTextAreaElement | null>
 }) {
@@ -109,8 +113,11 @@ export function GroupComposer({
   const [failed, setFailed] = useState<string | null>(null)
   const [sending, setSending] = useState(false)
   const own = useRef<HTMLTextAreaElement>(null)
+  const editing = useRef<string | null>(null)
+  const replyNow = useRef(reply)
+  replyNow.current = reply
   const field = fieldRef ?? own
-  const { attachments, attach, remove, ready, clear } = useAttachments(
+  const { attachments, attach, remove, ready, restore, clear } = useAttachments(
     model,
     (message) => toast(message, "error"),
     `rove.web.attach.${key}`,
@@ -226,12 +233,30 @@ export function GroupComposer({
     try {
       await model.client.request("bots.groupCancel", { id: group.id, queued: item.id })
       return true
-    } catch {
-      toast(t("bots.queueGone"), "error")
+    } catch (err) {
+      const sent = err instanceof Error && /Already sent/.test(err.message)
+      toast(t(sent ? "bots.queueGone" : "bots.queueCancelFailed"), "error")
       return false
     } finally {
       reload()
     }
+  }
+  const here = queue.filter((q) => q.thread === inThread)
+  const elsewhere = queue.length - here.length
+  const edit = async (item: GroupQueued) => {
+    if (editing.current === item.id) return
+    if (editing.current || text.trim() || attachments.length || reply) return toast(t("bots.queueEditBusy"), "error")
+    editing.current = item.id
+    const back = await cancel(item).finally(() => {
+      editing.current = null
+    })
+    if (!back) return
+    const typed = getDraft(key)
+    setText(typed.trim() ? `${item.text}\n${typed}` : item.text)
+    if (item.files?.length) restore(item.files)
+    if (item.quote && replyNow.current) toast(t("bots.queueEditReplyKept"), "error")
+    else if (item.quote) quoteBack?.(item.quote)
+    field.current?.focus()
   }
   const resumable = !groupBusy(turn) && queue.some((q) => !q.state)
   const scope = fileScope(attachments)
@@ -273,14 +298,27 @@ export function GroupComposer({
           </>
         }
         queue={
-          inThread ? undefined : (
+          <>
             <QueueRows
-              items={queue}
+              items={here}
               tag={(item) => (item.state ? t("bots.queueStale") : t("chatbar.queued"))}
+              fixed={(item) => !!item.quote && !quoteBack}
+              editLabel={t("chatbar.queueEdit")}
               removeLabel={t("chatbar.queueRemove")}
+              onEdit={(item) => void edit(item)}
               onRemove={(item) => void cancel(item)}
             />
-          )
+            {here.some((q) => q.state) && (
+              <p className={`m-0 basis-full px-3 pt-1 ${HINT}`} data-group-queue-stale="">
+                {t("bots.queueStaleWhy")}
+              </p>
+            )}
+            {elsewhere > 0 && (
+              <p className={`m-0 basis-full px-3 pt-1 ${HINT}`} data-group-queue-elsewhere={elsewhere}>
+                {t(inThread ? "bots.queueOutside" : "bots.queueInThreads", { count: elsewhere })}
+              </p>
+            )}
+          </>
         }
         bar={{
           start: resumable ? (

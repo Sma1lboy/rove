@@ -311,6 +311,7 @@ export function GroupChat({ model, id, back }: { model: AppModel; id: string; ba
     model,
     group,
     turn: shown,
+    queue: thread?.queue,
     tab,
     setTab: (next: SideTab) => {
       setTab(next)
@@ -432,6 +433,15 @@ export function GroupChat({ model, id, back }: { model: AppModel; id: string; ba
               reload={reload}
               reply={reply}
               clearReply={() => setReply(null)}
+              quoteBack={(q) =>
+                setReply({
+                  ref: q.ref,
+                  seq: Number.parseInt(q.ref, 10),
+                  who: q.member ?? null,
+                  state: "said",
+                  text: q.excerpt,
+                })
+              }
               fieldRef={field}
             />
           </div>

@@ -2,6 +2,7 @@ import { resolve } from "node:path"
 import { type Page, chromium } from "@playwright/test"
 import { groupFind } from "./web-group-find.ts"
 import { groupFollow } from "./web-group-follow.ts"
+import { groupOutbox } from "./web-group-outbox.ts"
 import { groupPhone } from "./web-group-phone.ts"
 
 const WEB = resolve(import.meta.dirname, "../../rove-web")
@@ -401,6 +402,7 @@ try {
     )
   failures.push(...(await groupFind(browser, origin, process.env.ROVE_FIND_SHOTS)))
   failures.push(...(await groupFollow(browser, origin, process.env.ROVE_FOLLOW_SHOTS)))
+  failures.push(...(await groupOutbox(browser, origin, process.env.ROVE_OUTBOX_SHOTS)))
 } finally {
   await browser.close()
   server?.kill()
