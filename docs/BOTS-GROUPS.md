@@ -70,6 +70,7 @@ Three things are kept apart: what was **said in the group**, what is **on this g
 
 - **Add N to the board** adds the ticked lines, under the bot's name, tied to that reply. **Not now** closes the suggestion.
 - A board holds 100 items. When fewer places are left than you ticked, the suggestion says how many will fit before you press. Afterwards the message says how many were added, how many were already there and how many did not fit. The lines that did not fit stay on the suggestion, so you can remove something from the board and add them. Lines you unticked are dropped.
+- Telling a bot to write on the board ("把这三项记到白板") writes at once, without a suggestion. When the board has fewer places than lines, the reply counts only the lines that were written, whatever the bot's own sentence says, and the rest stay under the reply as a suggestion marked as not fitting: make room and add them. Asking again, or two bots writing the same lines at once, adds nothing twice.
 - Saying yes in your next message does the same as the button ("放呗", "加上吧", "可以", "go ahead"), and no bot is asked again. This works only when that suggestion is the one thing your yes can mean: it is the only open suggestion in the message before yours, and no other bot spoke after it. Replying to the suggestion's message with a yes always means that one.
 - When two bots each suggested a list, or another bot spoke after the suggestion, a yes adds nothing and a line under your message asks you to choose on the suggestion.
 - "好的", "收到", "ok" and the like acknowledge; they are not a yes. Replying to the suggestion with "收到", "知道了" or "谢谢" only says you read it, and adds nothing either. A refusal ("先不用了", "先别记到白板") closes the suggestion. Talking about something else leaves it open with its buttons, and a later yes no longer reaches it.
@@ -78,12 +79,20 @@ Three things are kept apart: what was **said in the group**, what is **on this g
 
 - **Kanban card** adds one card to the backlog of the workspace you pick, with a title you can edit. Nothing starts running. It needs the Kanban mod; without it the dialog says so and offers a session instead.
 - **A session** sends the text to the session you pick as a message from you, and that session starts working on it. The group's own bots are listed first: in the group they have no tools, in their own chat they do.
-- Afterwards the message or board item shows **Handed to …**; click it to open the card's board or the session. The card and the message both say which group and who said it.
+- Afterwards the message or board item shows **Handed to …**. The card and the message both say which group and who said it.
 - Handing the same message or item to the same place again creates nothing and tells you where it already went. If it fails, the dialog stays open with the reason and nothing is recorded.
 - Under the picker, **Goes to** names the one place it will reach: a workspace's full path, or a session's name, workspace, branch and the end of its id. Two workspaces with the same folder name are listed with their parent folder, and two sessions with the same name with their workspace and branch.
 - What you picked stays picked when the list changes. If that workspace or session goes away while the dialog is open, the dialog says so, asks you to choose again and sends nothing; it never moves to the next one in the list.
 - Your computer sends only the text the dialog showed. If that text changed in between (the group was renamed, the board item was edited), nothing is sent and the dialog shows the new text to read first.
 - On a phone the group panel steps aside while the dialog is open and comes back when it closes, at the board item or thread you started from.
+
+**Following up.** Click **Handed to …** on a message, a thread reply or a board item, today or next week, and a small card says where it went and how that place stands now.
+
+- **Sent to** is the one target: the workspace's full path and the card number, or the session's name, branch and the end of its id. Two workspaces with the same folder name, both with a card #1, or two sessions with the same name, read differently here.
+- **Right now** is read when you click, from that one workspace or session: the card's column (and what the session started from it is doing), or whether the session is working, waiting on you or quiet. If the card was renamed since, the card says its new title. Nothing is read when you only open the group.
+- Delivered is not done. The card gives the time it was delivered and, separately, the state the target shows now. Looking sends nothing, creates nothing and starts no session, and nothing the session wrote is copied into the group.
+- When the card was deleted, the workspace is no longer in Rove, the Kanban mod was removed, or the session was archived or deleted, the card says which, and the open button is off.
+- **Open the card** switches the Kanban page to that workspace and opens that card. **Open the session** opens that session. Either way a notice offers **Back to** the group for twenty seconds; it returns to the message (inside its thread when it was a thread reply) or the board item you started from.
 
 Bots cannot hand anything off, cannot add to the board without your yes, and text someone pastes into the group never starts work by itself.
 

@@ -275,8 +275,8 @@ export async function answerGroup(
     const wrote =
       edits.length && asked ? applyBoard(group.id, edits, { kind: "bot", member }, `${turn.seq}.${id}`) : null
     const board = wrote ? [...wrote.added, ...wrote.same, ...wrote.done] : []
-    const items = asked ? [] : edits.filter((e) => !("done" in e))
-    const offer = items.length ? { offer: { items } as GroupOffer } : {}
+    const items = wrote ? wrote.left : asked ? [] : edits.filter((e) => !("done" in e))
+    const offer = items.length ? { offer: { items, ...(wrote && { full: true }) } as GroupOffer } : {}
     if (!text && !board.length && !items.length) put({ member, state: "failed" }, id)
     else {
       put({ member, state: "done", text, why, at: Date.now(), ...(board.length && { board }), ...offer }, id)

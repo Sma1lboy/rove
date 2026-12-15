@@ -131,6 +131,10 @@ export const settingsAt = keptAcrossReload<SettingsAt>("rove.web.settings", (raw
 export const launchFocus = keptAcrossReload<string>("rove.web.launch", (raw) => (typeof raw === "string" ? raw : null))
 export const routineFocus = createStore<string | null>(null)
 export const connectorFocus = createStore<string | null>(null)
+export const kanbanFocus = createStore<{ readonly repo: string; readonly issue: number } | null>(null)
+export const groupAt = createStore<{ readonly group: string; readonly from?: string; readonly item?: string } | null>(
+  null,
+)
 export const modFocus = keptAcrossReload<string>("rove.web.modFocus", (raw) => (typeof raw === "string" ? raw : null))
 export const compareGroup = keptAcrossReload<string>("rove.web.compareGroup", (raw) =>
   typeof raw === "string" ? raw : null,

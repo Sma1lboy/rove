@@ -1,6 +1,7 @@
 import { resolve } from "node:path"
 import { type Page, chromium } from "@playwright/test"
 import { groupFind } from "./web-group-find.ts"
+import { groupFollow } from "./web-group-follow.ts"
 import { groupPhone } from "./web-group-phone.ts"
 
 const WEB = resolve(import.meta.dirname, "../../rove-web")
@@ -399,6 +400,7 @@ try {
       failures.push(`reading earlier in a single bot at ${width}: stopped at ${String(err).split("\n")[0]}`),
     )
   failures.push(...(await groupFind(browser, origin, process.env.ROVE_FIND_SHOTS)))
+  failures.push(...(await groupFollow(browser, origin, process.env.ROVE_FOLLOW_SHOTS)))
 } finally {
   await browser.close()
   server?.kill()

@@ -23,7 +23,7 @@ import { useStore } from "./store.ts"
 import { type MenuItem, dialog, menu, page, toast } from "./ui.ts"
 import { ConfirmDialog, errorText } from "./ui/dialogs.tsx"
 
-import { type Board, Card, TONE, useBoards, useEngines } from "./kanban-parts.tsx"
+import { type Board, Card, TONE, useBoards, useCardFocus, useEngines } from "./kanban-parts.tsx"
 import { useNarrow } from "./layout.ts"
 import { Button } from "./ui/button.tsx"
 import { PAGE } from "./ui/page.ts"
@@ -198,6 +198,8 @@ export function KanbanView({ model }: { model: AppModel }) {
       />,
     )
   }
+
+  useCardFocus(boards, board?.repoRoot, setActiveRepo, openDetail)
 
   const openIntake = () => {
     if (!board) return

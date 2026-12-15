@@ -3,6 +3,7 @@ import type {
   BotGroup,
   GroupAround,
   GroupFound,
+  GroupHandoff,
   GroupHit,
   GroupTurn,
 } from "@sma1lboy/rove-core/bots/group.ts"
@@ -36,7 +37,26 @@ export function archiveDemo(members: readonly Member[], turns = 60) {
   const board: BoardItem[] = [
     { id: "a-1", kind: "decision", text: "Ship on March 12", by: { kind: "owner" }, at: now, from: "3.1" },
   ]
-  return { group, history, board }
+  const sent: GroupHandoff[] = SHOPS.map((repo, i) => ({
+    id: `h-${i + 1}`,
+    item: "a-1",
+    to: { kind: "issue", repo, issue: 1, title: "Ship on March 12" },
+    at: now - 3 * 86_400_000,
+  }))
+  return { group, history, board, sent }
+}
+
+const SHOPS = ["/demo/client/shop", "/demo/agency/shop"]
+
+export function demoKanban(op: string, args: Record<string, unknown>) {
+  if (op === "builtinMods.list") return { mods: [{ id: "kanban", installed: true }] }
+  if (op !== "issue.list") return { repos: SHOPS }
+  const status = args.repo === SHOPS[1] ? "doing" : "open"
+  return {
+    repoRoot: String(args.repo),
+    nextId: 2,
+    issues: [{ id: 1, title: "Ship on March 12", status, created: "2026-12-01", body: "" }],
+  }
 }
 
 const said = (turn: GroupTurn) => [

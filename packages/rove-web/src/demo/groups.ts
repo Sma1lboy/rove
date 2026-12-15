@@ -75,6 +75,7 @@ const history = new Map<string, GroupTurn[]>([
   ],
 ])
 
+const sent = new Map<string, GroupHandoff[]>()
 const boards = new Map<string, BoardItem[]>([
   [
     first.id,
@@ -95,9 +96,8 @@ if (new URLSearchParams(globalThis.location?.search).has("archive")) {
   groups.set(archive.group.id, archive.group)
   history.set(archive.group.id, archive.history)
   boards.set(archive.group.id, archive.board)
+  sent.set(archive.group.id, archive.sent)
 }
-
-const sent = new Map<string, GroupHandoff[]>()
 const asides = new Map<number, GroupTurn>()
 
 function demoFollow(op: string, args: Record<string, unknown>, id: string) {

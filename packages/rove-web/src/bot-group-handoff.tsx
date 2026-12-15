@@ -4,7 +4,6 @@ import type { TaskRow } from "rove-bridge/protocol"
 import { pinned, sessionLabels } from "./bot-group-handoff-pick.ts"
 import { BridgeRequestError } from "./bridge.ts"
 import { t } from "./i18n/index.ts"
-import { enterWorkspace, openPage } from "./layout.ts"
 import type { AppModel } from "./model.ts"
 import { mergeRepos, projectLabel, useTaskRepos } from "./pages-kit.ts"
 import { useRemembered } from "./remembered.ts"
@@ -20,17 +19,26 @@ import { Select } from "./ui/select.tsx"
 import { SectionPending } from "./ui/stale.tsx"
 import { HINT, INPUT, INSET_BOX } from "./ui/text.ts"
 
-const places = (all: readonly GroupHandoff[]) => all.flatMap(({ to }) => (to.kind === "issue" ? [to.repo] : []))
+export const places = (all: readonly GroupHandoff[]) => all.flatMap(({ to }) => (to.kind === "issue" ? [to.repo] : []))
 
-export const sentWhere = (to: GroupHandoff["to"], all: readonly string[] = []) =>
-  to.kind === "issue" ? t("bots.handCard", { repo: projectLabel(to.repo, all), issue: to.issue }) : to.name
+export type SentNames = ReadonlyMap<string, string>
 
-export function openSent(model: AppModel, { to }: GroupHandoff): void {
-  if (to.kind === "session") {
-    model.select(to.task)
-    enterWorkspace()
-  } else if (model.installedMods.get().has("kanban")) openPage("kanban")
-  else toast(t("bots.handNoKanban"))
+export const sentWhere = (to: GroupHandoff["to"], all: readonly string[] = [], names?: SentNames) =>
+  to.kind === "issue"
+    ? t("bots.handCard", { repo: projectLabel(to.repo, all), issue: to.issue })
+    : (names?.get(to.task) ?? to.name)
+
+export function sentNames(rows: readonly TaskRow[], repos: readonly string[], sent: readonly GroupHandoff[]) {
+  const spot = (s: TaskRow) => (s.connector === "bot" ? "" : projectLabel(s.repo, repos))
+  const out = new Map(sessionLabels(rows.filter((s) => !s.archived).map((s) => ({ ...s, place: spot(s) }))))
+  for (const { to } of sent) {
+    if (to.kind !== "session" || out.has(to.task)) continue
+    const twin =
+      rows.some((s) => s.title === to.name) ||
+      sent.some((o) => o.to.kind === "session" && o.to.task !== to.task && o.to.name === to.name)
+    out.set(to.task, twin ? `${to.name} · …${to.task.slice(-4)}` : to.name)
+  }
+  return out
 }
 
 const FRESH_MS = 10_000
@@ -45,6 +53,8 @@ function Sent(props: { h: GroupHandoff; where: string; open: (h: GroupHandoff) =
   return (
     <Button
       variant="link"
+      hit="tight"
+      className="text-left touch:py-1.5"
       data-sent={h.id}
       title={h.to.kind === "issue" ? h.to.repo : t("bots.handOpen")}
       onClick={() => props.open(h)}
@@ -58,8 +68,14 @@ export function SentLinks({
   sent,
   open,
   all = sent,
-}: { sent: readonly GroupHandoff[]; open: (h: GroupHandoff) => void; all?: readonly GroupHandoff[] }) {
-  return sent.map((h) => <Sent key={h.id} h={h} where={sentWhere(h.to, places(all))} open={open} />)
+  names,
+}: {
+  sent: readonly GroupHandoff[]
+  open: (h: GroupHandoff) => void
+  all?: readonly GroupHandoff[]
+  names?: SentNames
+}) {
+  return sent.map((h) => <Sent key={h.id} h={h} where={sentWhere(h.to, places(all), names)} open={open} />)
 }
 
 export interface HandSource {
