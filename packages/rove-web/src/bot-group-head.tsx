@@ -1,5 +1,5 @@
 import type { BotGroup } from "@sma1lboy/rove-core/bots/group.ts"
-import { IconChecklist, IconDots, IconLayoutSidebarRight } from "@tabler/icons-react"
+import { IconChecklist, IconDots, IconLayoutSidebarRight, IconSearch } from "@tabler/icons-react"
 import { GroupDialog, dissolveGroup } from "./bot-group-dialog.tsx"
 import { FaceStack } from "./bot-group-rows.tsx"
 import { t } from "./i18n/index.ts"
@@ -45,7 +45,7 @@ export function GroupHead(props: {
   locked: boolean
   saved: () => void
   back: () => void
-  side: (tab?: "members" | "board") => void
+  side: (tab?: "members" | "board" | "search") => void
   sideOpen: boolean
   board?: { readonly todo: number; readonly open: number }
 }) {
@@ -56,6 +56,7 @@ export function GroupHead(props: {
   const task = (id: string) => tasks.find((row) => row.id === id)
   const edit = () => dialog.set(<GroupDialog model={model} group={group} saved={props.saved} />)
   const items: MenuItem[] = [
+    { label: t("bots.searchOpen"), run: () => props.side("search") },
     { label: t("bots.sideTitle"), run: () => props.side("members") },
     { label: t("bots.sideBoard"), run: () => props.side("board") },
     ...(locked
@@ -117,6 +118,15 @@ export function GroupHead(props: {
             : t("bots.boardNoted", { count: props.board.open })}
         </Button>
       )}
+      <Button
+        variant="icon"
+        aria-label={t("bots.searchOpen")}
+        title={t("bots.searchOpen")}
+        data-group-search-open=""
+        onClick={() => props.side("search")}
+      >
+        <IconSearch className="size-4" aria-hidden="true" />
+      </Button>
       <Button
         variant="icon"
         aria-label={t("bots.sidePanel")}

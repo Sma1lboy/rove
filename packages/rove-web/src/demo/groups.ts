@@ -2,6 +2,7 @@ import type { BoardItem, GroupHandoff } from "@sma1lboy/rove-core/bots/group.ts"
 import { type BotGroup, type GroupTurn, groupMembers, groupOrder } from "@sma1lboy/rove-core/bots/group.ts"
 
 import { t } from "../i18n/index.ts"
+import { archiveDemo, demoFind } from "./group-archive.ts"
 
 const members = groupMembers([
   { taskId: "B-ALFRED", id: "alfred", name: "Alfred" },
@@ -88,6 +89,13 @@ const boards = new Map<string, BoardItem[]>([
     ],
   ],
 ])
+
+if (new URLSearchParams(globalThis.location?.search).has("archive")) {
+  const archive = archiveDemo(members)
+  groups.set(archive.group.id, archive.group)
+  history.set(archive.group.id, archive.history)
+  boards.set(archive.group.id, archive.board)
+}
 
 const sent = new Map<string, GroupHandoff[]>()
 const asides = new Map<number, GroupTurn>()
@@ -234,7 +242,8 @@ export function demoGroups(op: string, args: Record<string, unknown>) {
     return { root, quote: { ref: root, excerpt: asked }, turns: args.before ? [] : [turn] }
   }
   if (op === "bots.groupCancel" || op === "bots.groupStop" || op === "bots.groupResume") return { ok: true }
-  if (op === "bots.groupHistory") return { turns: turns.slice(0, Number(args.before) - 1) }
+  if (op === "bots.groupHistory") return { turns: turns.filter((turn) => turn.seq < Number(args.before)).slice(-8) }
+  if (op === "bots.groupSearch" || op === "bots.groupAround") return demoFind(op, args, turns)
   if (op === "bots.groupSend") {
     const text = String(args.text)
     const seq = turns.length + 1

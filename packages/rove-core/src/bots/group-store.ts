@@ -135,12 +135,35 @@ export function earlierTurns(id: string, before: number, main = false, limit = 8
   return turns
 }
 
-export function threadTurns(id: string, root: string, before = Number.POSITIVE_INFINITY, limit = 8): GroupTurn[] {
+export function scanTurns(
+  id: string,
+  from: number,
+  step: 1 | -1,
+  each: (turn: GroupTurn | null, seq: number) => boolean,
+): void {
+  const last = readGroup(id).seq
+  for (let seq = step < 0 ? Math.min(from, last) : from; seq > 0 && seq <= last; seq += step) {
+    let turn: GroupTurn | null = null
+    try {
+      turn = readTurn(id, seq)
+    } catch {}
+    if (!each(turn, seq)) return
+  }
+}
+
+export function threadTurns(
+  id: string,
+  root: string,
+  before = Number.POSITIVE_INFINITY,
+  limit = 8,
+  after?: number,
+): GroupTurn[] {
   const seqs = readThreads(id)[root]?.seqs ?? []
-  return seqs
-    .filter((seq) => seq < before)
-    .slice(-limit)
-    .map((seq) => readTurn(id, seq))
+  const page =
+    after === undefined
+      ? seqs.filter((seq) => seq < before).slice(-limit)
+      : seqs.filter((seq) => seq > after).slice(0, limit)
+  return page.map((seq) => readTurn(id, seq))
 }
 
 export function turnAt(id: string, seq: number): GroupTurn | null {
