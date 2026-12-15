@@ -180,6 +180,36 @@ async function phone(page: Page) {
   step("phone: PickSheet closes on Escape and picks; a popover's sheet closes on a scrim tap")
 }
 
+async function dialogFoot(page: Page) {
+  await page.goto(`${origin}/demo.html?bots`)
+  await page.getByRole("button", { name: "Add bot" }).tap()
+  const dialog = page.locator("dialog[open]")
+  await settled(dialog)
+  const foot = () =>
+    dialog.evaluate((node) => {
+      const body = node.querySelector(".dialog-body") as HTMLElement
+      const bar = (body.querySelector(":scope > .actions") as HTMLElement).getBoundingClientRect()
+      const rows = [...body.querySelectorAll(":scope > :not(.actions) button")].map((row) => row.getBoundingClientRect())
+      return {
+        top: bar.top,
+        bottom: bar.bottom,
+        room: body.scrollHeight - body.clientHeight,
+        lastRow: Math.max(...rows.map((row) => row.bottom)),
+        x: bar.left + bar.width / 2,
+        y: bar.top + bar.height / 2,
+      }
+    })
+  const before = await foot()
+  expect(before.room).toBeGreaterThan(40)
+  await dialog.locator(".dialog-body").evaluate((body) => body.scrollTo(0, body.scrollHeight))
+  const after = await foot()
+  expect([after.top, after.bottom]).toEqual([before.top, before.bottom])
+  expect(after.lastRow).toBeLessThan(after.top + 1)
+  await page.touchscreen.tap(after.x, after.y)
+  await expect(dialog).toHaveCount(0)
+  step("phone: a dialog's buttons stay where they are when its list is scrolled to the end, clear of the last row")
+}
+
 const browser = await chromium.launch()
 const errors: string[] = []
 try {
@@ -187,6 +217,7 @@ try {
     [desktop, { viewport: { width: 1280, height: 800 } }],
     [tooltip, { viewport: { width: 1280, height: 800 } }],
     [phone, { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }],
+    [dialogFoot, { viewport: { width: 390, height: 600 }, hasTouch: true, isMobile: true }],
   ] as const) {
     const page = await (await browser.newContext(options)).newPage()
     page.on("pageerror", (e) => errors.push(String(e)))
