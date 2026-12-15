@@ -153,6 +153,7 @@ const ALL = [
   ),
   /^(?:大家|各位|诸位|你们|全体成员|全体)\s*[，,：:、]/,
   /^(?:all|everyone|everybody|folks|team|y'?all|guys)\s*[,:，]/,
+  /^(?:all|everyone|everybody|folks|team|y'?all|guys)\s*[?？!！.]*$/i,
   /(?:^|[，,、\s])(?:大家|各位|你们)(?:觉得|怎么看|认为)?(?:呢|吗)?$/,
   /(?:大家|各位|你们)(?:觉得|怎么看|认为|意下)(?:呢|吗|如何|怎么样)?$/,
   new RegExp(`^${GREET}\\s*,?\\s*(?:everyone|everybody|all|y'?all|folks|team|guys|people)\\b`),
@@ -161,8 +162,10 @@ const ALL = [
   /^(?:hola|buenos días|bonjour|salut|hallo|ciao)[,\s]+(?:a )?(?:todos|à tous|tous|tout le monde|zusammen|alle|leute|a tutti|tutti)\b/,
 ]
 
+const CALL_ASK = /^(?:everyone|everybody|y'?all|folks|guys)\b[^?？.。!！\n]*[?？]/i
+
 export const addressesEveryone = (text: string) =>
-  sentences(text).some((s) => !CLOSING.test(s) && ALL.some((re) => re.test(s)))
+  CALL_ASK.test(plainText(text).trim()) || sentences(text).some((s) => !CLOSING.test(s) && ALL.some((re) => re.test(s)))
 
 const ACK =
   /^(?:好的?|嗯+|行|收到|了解|知道了|明白了?|ok(?:ay)?|k|got it|noted|thanks?|thank you|thx|👍|🙏|👌)[\s.!。！~～]*$/i

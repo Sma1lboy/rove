@@ -66,19 +66,22 @@ const said = () => prompts.filter((p) => !p.judge).map((p) => p.id)
 
 test("greeting or asking the whole group reaches every bot without a judgment; closings and narration do not", async () => {
   const group = await create()
-  for (const hello of ["大家好？", "hi everyone", "各位怎么看这个方案"]) {
+  for (const hello of ["大家好？", "hi everyone", "各位怎么看这个方案", "Everyone?", "All?", "everyone ready?"]) {
     prompts.length = 0
     const { turn } = await send(group, hello)
     expect(prompts.slice(0, 4).every((p) => !p.judge)).toBe(true)
     expect(states(turn)).toEqual(["desk:done", "quill:done", "scout:done", "writer:done"])
   }
-  for (const text of ["谢谢大家", "我跟大家说过了", "all tests passed", "`大家好`"]) {
+  for (const text of ["谢谢大家", "我跟大家说过了", "all tests passed", "everyone's PRs are merged", "`大家好`"]) {
     prompts.length = 0
     const { turn } = await send(group, text)
     expect(said()).toEqual([])
     expect(turn?.replies.every((r) => r.state === "silent")).toBe(true)
   }
   expect(prompts.find((p) => !p.judge)?.input ?? "").toBe("")
+  prompts.length = 0
+  await send(group, "all tests passed?")
+  expect(said().length).toBeLessThanOrEqual(1)
 })
 
 test("a question nobody claims goes to the best-fitting bot, not the first; acknowledgements stay quiet", async () => {
