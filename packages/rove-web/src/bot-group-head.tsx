@@ -1,7 +1,5 @@
-import { type BotGroup, memberLabel } from "@sma1lboy/rove-core/bots/group.ts"
-import { IconDots, IconLayoutSidebarRight, IconUser } from "@tabler/icons-react"
-import type { TaskRow } from "rove-bridge/protocol"
-import { BotAvatar } from "./bot-avatar.tsx"
+import type { BotGroup } from "@sma1lboy/rove-core/bots/group.ts"
+import { IconDots, IconLayoutSidebarRight } from "@tabler/icons-react"
 import { GroupDialog, dissolveGroup } from "./bot-group-dialog.tsx"
 import { FaceStack } from "./bot-group-rows.tsx"
 import { t } from "./i18n/index.ts"
@@ -10,69 +8,11 @@ import type { AppModel } from "./model.ts"
 import { openMenu } from "./rail-view.tsx"
 import { useStore } from "./store.ts"
 import { type MenuItem, botGroupFrom, dialog, menu } from "./ui.ts"
-import { BOT_AVATAR_ROW, BOT_ROW_SUB, BOT_ROW_TEXT } from "./ui/bot.ts"
+import { BOT_ROW_SUB, BOT_ROW_TEXT } from "./ui/bot.ts"
 import { Button } from "./ui/button.tsx"
 import { Mark } from "./ui/glyph.tsx"
 import { GlassButton } from "./ui/nav-button.tsx"
 import { PhoneBar } from "./ui/phone.tsx"
-
-const ROLE = "flex-none text-meta text-subtle-foreground"
-const MEMBER = "flex min-h-11 items-center gap-2.5 py-1"
-
-export function GroupDetails(props: {
-  model: AppModel
-  group: BotGroup
-  locked: boolean
-  task: (id: string) => TaskRow | undefined
-  edit: () => void
-  close: () => void
-  members?: boolean
-}) {
-  const { group } = props
-  return (
-    <div className="flex min-h-0 flex-col gap-3 [&_p]:m-0" data-group-details="">
-      {props.members !== false && (
-        <ul className="m-0 flex list-none flex-col p-0">
-          <li className={MEMBER}>
-            <span className="grid size-8 flex-none place-items-center rounded-full bg-secondary text-muted-foreground">
-              <IconUser className="size-4" aria-hidden="true" />
-            </span>
-            <span className="min-w-0 flex-auto truncate">{t("bots.you")}</span>
-            <span className={ROLE}>{t("bots.owner")}</span>
-          </li>
-          {group.members.map((member) => (
-            <li key={member.taskId} className={MEMBER}>
-              <BotAvatar task={props.task(member.taskId) ?? { repo: member.id }} className={BOT_AVATAR_ROW} />
-              <span className="min-w-0 flex-auto truncate">{memberLabel(member)}</span>
-            </li>
-          ))}
-        </ul>
-      )}
-      <p className="text-meta text-muted-foreground">{t("bots.groupRules")}</p>
-      <div className="flex flex-wrap gap-2">
-        <Button
-          disabled={props.locked}
-          onClick={() => {
-            props.close()
-            props.edit()
-          }}
-        >
-          {t("bots.editGroup")}
-        </Button>
-        <Button
-          tone="dangerQuiet"
-          disabled={props.locked}
-          onClick={() => {
-            props.close()
-            dissolveGroup(props.model, group)
-          }}
-        >
-          {t("bots.dissolve")}
-        </Button>
-      </div>
-    </div>
-  )
-}
 
 function useBack(back: () => void) {
   const from = useStore(botGroupFrom)
@@ -104,7 +44,7 @@ export function GroupHead(props: {
   locked: boolean
   saved: () => void
   back: () => void
-  side: (tab?: "members") => void
+  side: (tab?: "members" | "board") => void
   sideOpen: boolean
 }) {
   const { model, group, locked } = props
@@ -114,11 +54,12 @@ export function GroupHead(props: {
   const task = (id: string) => tasks.find((row) => row.id === id)
   const edit = () => dialog.set(<GroupDialog model={model} group={group} saved={props.saved} />)
   const items: MenuItem[] = [
-    { label: t("bots.groupDetails"), run: () => props.side("members") },
+    { label: t("bots.sideTitle"), run: () => props.side("members") },
+    { label: t("bots.sideBoard"), run: () => props.side("board") },
     ...(locked
       ? []
       : [
-          { label: t("bots.editGroup"), run: edit },
+          { label: t("bots.editGroup"), section: "manage", run: edit },
           { label: t("bots.dissolve"), section: "danger", danger: true, run: () => dissolveGroup(model, group) },
         ]),
   ]

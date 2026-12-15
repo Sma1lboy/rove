@@ -18,7 +18,7 @@ import { openNewBot } from "./bots-dialog.tsx"
 import { t } from "./i18n/index.ts"
 import type { AppModel } from "./model.ts"
 import { useStore } from "./store.ts"
-import { botGroupFocus, closeDialog, dialog } from "./ui.ts"
+import { type MenuItem, botGroupFocus, closeDialog, dialog } from "./ui.ts"
 import { BOT_AVATAR_ROW, BOT_DIALOG_BODY, BOT_ROW_SUB } from "./ui/bot.ts"
 import { Button } from "./ui/button.tsx"
 import { CheckRow } from "./ui/check-row.tsx"
@@ -245,6 +245,14 @@ function InviteDialog({ model, task }: { model: AppModel; task: TaskRow }) {
 }
 
 export const inviteBot = (model: AppModel, task: TaskRow) => dialog.set(<InviteDialog model={model} task={task} />)
+
+export function groupMenu(model: AppModel, group: BotGroup, saved: (group: BotGroup) => void = () => {}): MenuItem[] {
+  return [
+    { label: t("bots.openGroup"), run: () => openGroup(group.id) },
+    { label: t("bots.editGroup"), run: () => dialog.set(<GroupDialog model={model} group={group} saved={saved} />) },
+    { label: t("bots.dissolve"), section: "danger", danger: true, run: () => dissolveGroup(model, group) },
+  ]
+}
 
 export function dissolveGroup(model: AppModel, group: BotGroup) {
   dialog.set(

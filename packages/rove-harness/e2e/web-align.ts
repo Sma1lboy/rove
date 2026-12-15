@@ -91,7 +91,7 @@ const SCENES: readonly Scene[] = [
   { name: "bot-group-invite", steps: ["Alfred", "Add to group"] },
   { name: "bot-group-rail", steps: ["Release planning"] },
   { name: "bot-group-rail-new", steps: ["Collapse Bots", "New group", "Alfred", "Yuzu", "Start chat"] },
-  { name: "bot-group-details", steps: ["Release planning", "Group actions", "Members and details"] },
+  { name: "bot-group-details", steps: ["Release planning", "Group actions", "Group info"] },
   { name: "bot-group-say", steps: ["Release planning"] },
   { name: "bot-group-new-bot-return", steps: ["Bots", "New group", "Make a new bot", "Cancel"] },
   { name: "bot-group-dissolve", steps: ["Release planning", "Group actions", "Dissolve group", "Dissolve"] },
@@ -238,7 +238,7 @@ async function run({ size, scheme, scene }: (typeof jobs)[number]): Promise<void
       }
       if (scene.name === "bot-group-details") {
         const members = page.locator("[data-group-members]")
-        await members.getByText("Owner", { exact: true }).waitFor({ timeout: STEP_MS })
+        await members.locator("[data-member-mention]").first().waitFor({ timeout: STEP_MS })
       }
       if (scene.name === "bot-group-say") {
         const box = page.getByPlaceholder("Message the group or @mention a bot")

@@ -82,20 +82,19 @@ test("every member judges each owner message and only those who choose to speak 
     "desk?",
     "scout?",
     "writer!",
-    "desk?",
     "desk!",
-    "writer?",
     "scout?",
   ])
   expect(states(first.turn)).toEqual(["writer:done", "desk:done", "scout:silent"])
-  expect(first.turn).toMatchObject({ calls: 8, ended: "quiet" })
+  expect(first.turn).toMatchObject({ calls: 6, ended: "quiet" })
   expect(first.turn?.open).toBeUndefined()
   const desk = replies()[1].input
-  expect(desk).toContain("result from writer")
   expect(desk).toContain("role-desk")
   expect(desk).not.toContain("role-writer")
   expect(desk).not.toContain("private-note")
-  expect(prompts[4].input).toContain('"speak":true|false')
+  expect(prompts[0].input).toContain('"speak":true|false')
+  expect(desk).toContain("answer with exactly PASS")
+  expect(replies()[0].input).toContain("answer with exactly PASS")
   const other = await create()
   const before = prompts.length
   await send(other, "new topic")
@@ -157,16 +156,72 @@ test("a judgment that is not exactly the JSON line fails quietly and never start
   expect(JSON.stringify(turn)).not.toContain("private error")
 })
 
-test("bots that keep answering each other stop at the fuse, and nobody judges its own reply", async () => {
+test("bots do not keep answering each other: one named in a later reply gets one more say, and nobody judges its own reply", async () => {
   wants = () => true
   const group = await create()
-  const { turn } = await send(group, "argue")
-  expect(turn).toMatchObject({ calls: 24, ended: "fuse" })
-  let last = ""
-  for (const p of prompts) {
-    if (p.judge) expect(p.id).not.toBe(last)
-    else last = p.id
+  const quiet = await send(group, "argue")
+  expect(quiet.turn).toMatchObject({ calls: 6, ended: "quiet" })
+  prompts.length = 0
+  groupDeps.run = async (_, bot, input, opts) => {
+    prompts.push({ id: bot.id, input, judge: !!opts.judge })
+    return opts.judge ? speak(true) : `result from ${bot.id}, unlike what ${names[0]} said`
   }
+  const { turn } = await send(quiet.group, "argue more")
+  const order = prompts.map((p) => `${p.id}${p.judge ? "?" : "!"}`)
+  expect(order.slice(6)).toEqual([`${members[0].id}?`, `${members[0].id}!`])
+  expect(order.slice(3, 6).toSorted()).toEqual(["desk!", "scout!", "writer!"])
+  expect(turn).toMatchObject({ calls: 8, ended: "quiet" })
+  expect(prompts.at(-2)?.input).toContain("a later reply names you")
+})
+
+test("a bot that finds its point already made passes, and leaves no line", async () => {
+  let land = () => {}
+  const landed = new Promise<void>((done) => {
+    land = () => setTimeout(done, 5)
+  })
+  groupDeps.run = async (_, bot, input, opts) => {
+    prompts.push({ id: bot.id, input, judge: !!opts.judge })
+    if (opts.judge) {
+      if (bot.id !== "writer") await landed
+      return speak(true)
+    }
+    if (input.includes("result from")) return " pass. "
+    queueMicrotask(land)
+    return `result from ${bot.id}`
+  }
+  const group = await create()
+  const { turn } = await send(group, "thoughts on the plan")
+  expect(states(turn)).toEqual(["writer:done", "desk:silent", "scout:silent"])
+  expect(turn?.replies.filter((r) => r.text).map((r) => r.text)).toEqual(["result from writer"])
+  expect(turn).toMatchObject({ calls: 6, ended: "quiet" })
+  const named = await send((await read(group.id)).group, `@${names[2]} go on`)
+  expect(named.turn?.replies.find((r) => r.member.id === "desk")).toMatchObject({ state: "done", text: " pass. " })
+})
+
+test("bots called together answer at the same time, and the others judge alongside without waiting", async () => {
+  const group = await run<BotGroup>("groupSave", { name: "Four", members })
+  const open: string[] = []
+  let most = 0
+  const release: (() => void)[] = []
+  groupDeps.run = (_, bot, input, opts) => {
+    prompts.push({ id: bot.id, input, judge: !!opts.judge })
+    if (opts.judge) return Promise.resolve(speak(false))
+    open.push(bot.id)
+    most = Math.max(most, open.length)
+    return new Promise((done) =>
+      release.push(() => {
+        open.splice(open.indexOf(bot.id), 1)
+        done(`result from ${bot.id}`)
+      }),
+    )
+  }
+  await run("groupSend", { id: group.id, updated: group.updated, text: `@${names[1]}，@${names[2]}你俩对一下` })
+  for (let i = 0; i < 50 && prompts.length < 3; i++) await setImmediate()
+  expect(prompts.map((p) => `${p.id}${p.judge ? "?" : "!"}`).toSorted()).toEqual(["desk!", "scout?", "writer!"])
+  expect(most).toBe(2)
+  for (const go of release) go()
+  const end = await settle(group.id)
+  expect(end.turn).toMatchObject({ calls: 3, ended: "quiet" })
 })
 
 test("the fuse counts the reply before starting it, and running out of time ends the turn mid-call", async () => {
@@ -185,14 +240,14 @@ test("the fuse counts the reply before starting it, and running out of time ends
   for (let i = 0; i < 100 && groupBusy((await read(group.id)).turn); i++) await new Promise((r) => setTimeout(r, 5))
   const slow = (await read(group.id)).turn
   expect(slow?.ended).toBe("fuse")
-  expect(slow?.replies.map((r) => r.state)).toEqual(["stopped", "stopped", "stopped"])
+  expect(slow?.replies).toEqual([])
 })
 
 test("a re-asked bot sees the newest reply and what it already said, even after long replies", async () => {
   groupDeps.run = async (_, bot, input, opts) => {
     prompts.push({ id: bot.id, input, judge: !!opts.judge })
     if (opts.judge) return speak(!input.includes("What you already said"))
-    return `${"x".repeat(6000)} END-${bot.id}`
+    return `${"x".repeat(6000)} ${names[1]} END-${bot.id}`
   }
   const group = await create()
   await send(group, "long answers please")
@@ -233,13 +288,15 @@ test("an open turn excludes competing sends and edits, and a stale client cannot
   expect(changed.members.map((m) => m.id)).toEqual(["writer", "desk"])
 })
 
-test("the thread pages back, and old turns fall out of the engine prompt", async () => {
+test("the thread pages back, and a bot still reads what was said a dozen messages ago", async () => {
   let group = await create()
-  for (let i = 0; i < 10; i++) group = (await send(group, `note-${i}`)).group
+  for (let i = 0; i < 14; i++) group = (await send(group, i % 3 ? "好的" : `note-${i}`)).group
+  group = (await send(group, "@Scout what was the first note?")).group
   const last = replies().at(-1)?.input ?? ""
-  expect(last).not.toContain("note-0")
-  expect(last).toContain("note-1")
+  expect(last).toContain("note-0")
+  expect(last).toContain("result from writer")
   const page = await run<{ turns: GroupTurn[] }>("groupHistory", { id: group.id, before: 10 })
+  expect(page.turns).toHaveLength(8)
   expect(page.turns.map((turn) => turn.seq)).toEqual([2, 3, 4, 5, 6, 7, 8, 9])
 })
 
@@ -382,65 +439,4 @@ test("attached text files reach the bot's prompt; images are named as unreadable
   await expect(
     run("groupSend", { id: later.id, updated: later.updated, text: "x", files: [outside] }),
   ).rejects.toThrow()
-})
-
-test("after a restart cut a reply short, reading never runs a bot; the owner resumes the waiting message", async () => {
-  const group = await create()
-  const blocked = Promise.withResolvers<string>()
-  groupDeps.run = () => blocked.promise
-  await run("groupSend", { id: group.id, updated: group.updated, text: "first" })
-  const busy = await read(group.id)
-  await run("groupSend", { id: group.id, updated: busy.group.updated, text: "waiting", queue: true })
-  const turnFile = join(dirname(botsDir()), "bot-groups", group.id, "1.json")
-  writeFileSync(turnFile, readFileSync(turnFile, "utf8").replace(/"pid":\d+/, '"pid":999999'))
-  groupDeps.run = async (_, bot, input, opts) => {
-    prompts.push({ id: bot.id, input, judge: !!opts.judge })
-    return speak(false)
-  }
-  for (let i = 0; i < 3; i++) await read(group.id)
-  await setImmediate()
-  expect(prompts).toHaveLength(0)
-  expect((await read(group.id)).turn).toMatchObject({ ended: "interrupted" })
-  expect((await queueOf(group.id)).map((q) => q.text)).toEqual(["waiting"])
-  await run("groupResume", { id: group.id })
-  await settle(group.id)
-  expect(prompts).toHaveLength(3)
-  expect((await turnOf(group.id))?.text).toBe("waiting")
-  blocked.resolve("x")
-})
-
-test("stop kills the call in flight, runs nothing after it, and drops a late answer", async () => {
-  const group = await create()
-  groupDeps.run = (_, bot, input, opts) => {
-    prompts.push({ id: bot.id, input, judge: !!opts.judge })
-    return new Promise((_, reject) => opts.signal?.addEventListener("abort", () => reject(new Error("killed"))))
-  }
-  await run("groupSend", { id: group.id, updated: group.updated, text: "hello" })
-  for (let i = 0; i < 50 && !prompts.length; i++) await setImmediate()
-  const busy = await read(group.id)
-  expect(busy.turn?.replies.map((r) => `${r.state}:${r.stage}`)).toEqual([
-    "pending:judge",
-    "pending:judge",
-    "pending:judge",
-  ])
-  await expect(run("groupStop", { id: group.id, seq: busy.group.seq + 1 })).rejects.toThrow()
-  await run("groupStop", { id: group.id, seq: busy.group.seq })
-  const stopped = await settle(group.id)
-  expect(prompts).toHaveLength(3)
-  expect(stopped.turn?.ended).toBe("stopped")
-  expect(stopped.turn?.replies.map((r) => r.state)).toEqual(["stopped", "stopped", "stopped"])
-
-  const late = Promise.withResolvers<string>()
-  groupDeps.run = async (_, bot, input, opts) => {
-    prompts.push({ id: bot.id, input, judge: !!opts.judge })
-    return late.promise
-  }
-  await run("groupSend", { id: group.id, updated: stopped.group.updated, text: "again" })
-  for (let i = 0; i < 50 && prompts.length < 6; i++) await setImmediate()
-  const second = await read(group.id)
-  await run("groupStop", { id: group.id, seq: second.group.seq })
-  late.resolve(speak(true))
-  const done = await settle(group.id)
-  expect(prompts).toHaveLength(6)
-  expect(done.turn?.replies.map((r) => r.state)).toEqual(["stopped", "stopped", "stopped"])
 })

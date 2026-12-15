@@ -4,8 +4,8 @@ import type { TaskRow } from "rove-bridge/protocol"
 import { BotAvatar } from "./bot-avatar.tsx"
 import { botDetails, botDirectory } from "./bot-directory.ts"
 import { GroupChat } from "./bot-group-chat.tsx"
-import { newGroup } from "./bot-group-dialog.tsx"
-import { GroupFace } from "./bot-group-rows.tsx"
+import { groupMenu, newGroup } from "./bot-group-dialog.tsx"
+import { GroupFace, groupLine } from "./bot-group-rows.tsx"
 import { canGroup, useGroups } from "./bot-groups.ts"
 import { workerErrorBadge } from "./bot-working.tsx"
 import { openNewBot } from "./bots-dialog.tsx"
@@ -130,13 +130,27 @@ function GroupRows({ model, term, open }: { model: AppModel; term: string; open:
         </li>
       )}
       {groups.map((group) => (
-        <DirectoryRow key={group.id} open={() => open(group.id)}>
+        <DirectoryRow
+          key={group.id}
+          open={() => open(group.id)}
+          action={
+            <Button
+              variant="icon"
+              className="shrink-0 touch:size-10"
+              aria-label={t("bots.groupActions")}
+              title={t("bots.groupActions")}
+              aria-haspopup="menu"
+              data-group-menu={group.id}
+              onClick={(e) => openMenu(e, groupMenu(model, group))}
+            >
+              <IconDots aria-hidden="true" />
+            </Button>
+          }
+        >
           <GroupFace group={group} task={(id) => byId.get(id)} large />
           <span className={`${BOT_ROW_TEXT} gap-1`}>
             <strong className="truncate text-title">{group.name}</strong>
-            <span className="truncate text-meta text-muted-foreground">
-              {group.members.map((m) => m.name).join(" · ")}
-            </span>
+            <span className="truncate text-meta text-muted-foreground">{groupLine(group)}</span>
           </span>
         </DirectoryRow>
       ))}

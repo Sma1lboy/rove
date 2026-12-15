@@ -1,4 +1,4 @@
-import { type GroupFile, type GroupTurn, memberLabel } from "@sma1lboy/rove-core/bots/group.ts"
+import { type GroupFile, type GroupMember, type GroupTurn, memberLabel } from "@sma1lboy/rove-core/bots/group.ts"
 import { IconArrowBackUp, IconCopy, IconMessages, IconPaperclip, IconPin, IconUser } from "@tabler/icons-react"
 import type { ReactNode } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
@@ -7,11 +7,14 @@ import { type GroupMsg, clock } from "./bot-group-messages.ts"
 import { t } from "./i18n/index.ts"
 import { MarkdownView } from "./markdown-view.tsx"
 import { toast } from "./ui.ts"
+import { memberTone } from "./ui/bot.ts"
 import { Button } from "./ui/button.tsx"
+import { Dots } from "./ui/dots.tsx"
 import { ErrorLine } from "./ui/error-line.tsx"
 
 export interface StreamActions {
   readonly reply: (m: GroupMsg) => void
+  readonly boardItems?: (ids: readonly string[]) => void
   readonly thread?: (m: GroupMsg) => void
   readonly board: (m: GroupMsg) => void
   readonly reveal: (ref: string) => void
@@ -53,6 +56,13 @@ function Face({ m, task }: { m: GroupMsg; task: (id: string) => TaskRow | undefi
 }
 
 function Body({ m }: { m: GroupMsg }) {
+  if (m.live || (m.state === "stopped" && m.text))
+    return (
+      <div className="min-w-0 text-foreground" data-msg-live={m.live ? "" : undefined}>
+        <MarkdownView source={m.text} />
+        {m.live ? <Dots /> : <p className={NOTE}>{t("bots.cutShort")}</p>}
+      </div>
+    )
   if (m.state === "said" || m.state === "done")
     return m.text ? (
       <div className="min-w-0 text-foreground">
@@ -85,6 +95,7 @@ function Tool(props: { label: string; icon: ReactNode; onClick: () => void; part
 
 export function Row(props: {
   m: GroupMsg
+  members?: readonly GroupMember[]
   head: boolean
   task: (id: string) => TaskRow | undefined
   locale: string
@@ -107,7 +118,9 @@ export function Row(props: {
       <div className="min-w-0 flex-1">
         {head && (
           <div className="flex min-w-0 items-baseline gap-2 leading-5">
-            <strong className="truncate text-body font-semibold text-foreground">{name}</strong>
+            <strong className={`truncate text-body font-semibold ${memberTone(props.members, m.who?.taskId)}`}>
+              {name}
+            </strong>
             {m.at && (
               <time
                 className="flex-none font-sans text-meta text-subtle-foreground"
@@ -145,7 +158,9 @@ export function Row(props: {
               </Button>
             )}
             {m.board && m.board.length > 0 && m.text && (
-              <span className="text-subtle-foreground">{t("bots.boardCount", { count: m.board.length })}</span>
+              <Button variant="link" data-msg-board={m.ref} onClick={() => act.boardItems?.(m.board ?? [])}>
+                {t("bots.boardCount", { count: m.board.length })}
+              </Button>
             )}
           </div>
         )}
@@ -191,6 +206,7 @@ export function Row(props: {
 
 export function TurnNote({ turn }: { turn: GroupTurn }) {
   if (turn.ended !== "fuse" && turn.ended !== "stopped") return null
+  if (turn.ended === "stopped" && turn.replies.some((r) => r.state === "stopped" && r.text)) return null
   return (
     <p className={`${NOTE} ml-12 mt-1`} data-group-ended={turn.ended}>
       {t(turn.ended === "fuse" ? "bots.fuse" : "bots.turnStopped")}

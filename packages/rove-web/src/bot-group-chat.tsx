@@ -1,5 +1,5 @@
 import type { GroupBoard } from "@sma1lboy/rove-core/bots/group.ts"
-import { type GroupQuote, type GroupThread, groupBusy } from "@sma1lboy/rove-core/bots/group.ts"
+import { type GroupMember, type GroupQuote, type GroupThread, groupBusy } from "@sma1lboy/rove-core/bots/group.ts"
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
 import { BotAvatar } from "./bot-avatar.tsx"
@@ -7,9 +7,10 @@ import { ActivityStrip } from "./bot-group-activity.tsx"
 import { GroupComposer, groupDraftKey } from "./bot-group-composer.tsx"
 import { GroupDialog } from "./bot-group-dialog.tsx"
 import { GroupBack, GroupHead } from "./bot-group-head.tsx"
-import { type GroupMsg, useGroupTurns } from "./bot-group-messages.ts"
+import { type GroupMsg, typing, useGroupTurns } from "./bot-group-messages.ts"
 import { GroupSide, type SideTab } from "./bot-group-side.tsx"
 import { GroupStream, type StreamActions, quotedIndex } from "./bot-group-stream.tsx"
+import { groupsChanged } from "./bot-groups.ts"
 import { everyVisible } from "./every-visible.ts"
 import { t, useLocale } from "./i18n/index.ts"
 import { useNarrow } from "./layout.ts"
@@ -42,10 +43,7 @@ function useWide(): boolean {
   )
 }
 
-function sideDefault(): boolean {
-  const saved = localStorage.getItem(SIDE_KEY)
-  return saved ? saved === "1" : window.innerWidth >= 1280
-}
+const sideDefault = () => localStorage.getItem(SIDE_KEY) === "1"
 
 function EmptyGroup(props: {
   thread: GroupThread
@@ -112,7 +110,13 @@ export function GroupChat({ model, id, back }: { model: AppModel; id: string; ba
   const turn = thread?.turn ?? null
   const gone = read.failed && /Unknown group/.test(read.error ?? "")
   const busy = groupBusy(turn)
+  const seq = turn?.seq
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the rail's preview line follows each turn
+  useEffect(() => {
+    groupsChanged()
+  }, [seq, busy])
   const waiting = busy || !!thread?.queue?.some((q) => !q.state)
+  const writing = typing(turn).length > 0
   const history = useGroupTurns(model, id, turn)
   const main = history.turns.filter((x) => !x.thread)
   const cue = turn ? `${turn.seq}:${turn.replies.filter((r) => r.state !== "pending").length}` : "0"
@@ -121,7 +125,7 @@ export function GroupChat({ model, id, back }: { model: AppModel; id: string; ba
   const board = useRemembered<GroupBoard>(model, "bots.boardRead", { id }, { cue: boardCue })
   const threads = useRemembered<Threads>(model, "bots.groupThreads", { id }, { cue: threadCue })
   useEffect(() => {
-    if (waiting) return everyVisible(1200, read.reload)
+    if (waiting) return everyVisible(writing ? 350 : 900, read.reload)
     const again = () => {
       read.reload()
       board.reload()
@@ -129,7 +133,7 @@ export function GroupChat({ model, id, back }: { model: AppModel; id: string; ba
     }
     window.addEventListener("focus", again)
     return () => window.removeEventListener("focus", again)
-  }, [waiting, read.reload, board.reload, threads.reload])
+  }, [waiting, writing, read.reload, board.reload, threads.reload])
   const threadCounts = new Map((threads.value?.threads ?? []).map((th) => [th.root, th.count]))
 
   const [sideOpen, setSideOpen] = useState(sideDefault)
@@ -138,6 +142,7 @@ export function GroupChat({ model, id, back }: { model: AppModel; id: string; ba
   const [target, setTarget] = useState<{ ref: string } | null>(null)
   const [sheet, setSheet] = useState(false)
   const [reply, setReply] = useState<GroupMsg | null>(null)
+  const [marked, setMarked] = useState<readonly string[]>([])
   const field = useRef<HTMLTextAreaElement>(null)
   const side = (next?: SideTab) => {
     if (sheetSide) {
@@ -154,6 +159,7 @@ export function GroupChat({ model, id, back }: { model: AppModel; id: string; ba
   const scroll = useRef<HTMLDivElement>(null)
   const list = useRef<HTMLDivElement>(null)
   const follow = useRef(true)
+  const top = useRef(0)
   const [away, setAway] = useState(false)
   useLayoutEffect(() => {
     const box = scroll.current
@@ -251,6 +257,17 @@ export function GroupChat({ model, id, back }: { model: AppModel; id: string; ba
         .catch(() => toast(t("bots.boardError"), "error"))
         .finally(board.reload),
     reveal: (ref) => void reveal(ref),
+    boardItems: (ids) => {
+      setMarked(ids)
+      side("board")
+    },
+  }
+  const mention = (member: GroupMember) => {
+    const key = groupDraftKey(id)
+    const now = getDraft(key)
+    setDraft(key, `${now && !/\s$/.test(now) ? `${now} ` : now}@${member.handle} `)
+    if (sheetSide) setSheet(false)
+    requestAnimationFrame(() => field.current?.focus())
   }
   const edit = () => group && dialog.set(<GroupDialog model={model} group={group} saved={read.reload} />)
   const reload = () => {
@@ -264,10 +281,17 @@ export function GroupChat({ model, id, back }: { model: AppModel; id: string; ba
     tab,
     setTab: (next: SideTab) => {
       setTab(next)
+      setMarked([])
       if (next !== "threads") setThread(null)
     },
     thread: openThread,
-    setThread,
+    setThread: (root: string | null) => {
+      setThread(root)
+      setTab(root ? "threads" : "members")
+    },
+    mention,
+    marked,
+    ...(!sheetSide && { close: () => side() }),
     target,
     setTarget,
     task,
@@ -305,7 +329,9 @@ export function GroupChat({ model, id, back }: { model: AppModel; id: string; ba
           ref={scroll}
           onScroll={(e) => {
             const el = e.currentTarget
-            follow.current = el.scrollHeight - el.scrollTop - el.clientHeight < 50
+            const near = el.scrollHeight - el.scrollTop - el.clientHeight < 50
+            if (near || el.scrollTop < top.current) follow.current = near
+            top.current = el.scrollTop
             setAway(!follow.current)
           }}
         >
@@ -340,6 +366,7 @@ export function GroupChat({ model, id, back }: { model: AppModel; id: string; ba
               locale={locale}
               act={act}
               counts={{ quoted: quotedIndex(main), threads: threadCounts }}
+              members={group?.members}
             />
           </div>
         </div>
@@ -361,7 +388,7 @@ export function GroupChat({ model, id, back }: { model: AppModel; id: string; ba
       </div>
       {sideProps && !sheetSide && sideOpen && (
         <aside
-          className="flex w-88 flex-none flex-col border-l-hairline border-border motion-safe:animate-fade-in"
+          className="flex w-80 flex-none flex-col border-l-hairline border-border motion-safe:animate-fade-in"
           aria-label={t("bots.sidePanel")}
         >
           <GroupSide {...sideProps} />

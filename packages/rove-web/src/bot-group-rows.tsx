@@ -1,8 +1,9 @@
 import type { BotGroup, GroupMember } from "@sma1lboy/rove-core/bots/group.ts"
-import type { ReactNode } from "react"
+import type { MouseEvent, ReactNode } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
 import { BotAvatar } from "./bot-avatar.tsx"
 import { freshGroups, goneGroups, openGroup, useGroups } from "./bot-groups.ts"
+import { t } from "./i18n/index.ts"
 import { useNarrow } from "./layout.ts"
 import type { AppModel } from "./model.ts"
 import { BOTS_KEY, type NavRow } from "./rail.ts"
@@ -56,11 +57,23 @@ export function FaceStack({
   )
 }
 
+export function groupLine(group: BotGroup): string {
+  if (group.last) return group.last
+  const names = group.members.map((m) => m.name).join(" · ")
+  return group.name.startsWith(names) ? t("bots.groupSub", { count: group.members.length }) : names
+}
+
 export function GroupRailRows({
   model,
   query,
   task,
-}: { model: AppModel; query: string; task: (id: string) => TaskRow | undefined }) {
+  menu,
+}: {
+  model: AppModel
+  query: string
+  task: (id: string) => TaskRow | undefined
+  menu: (e: MouseEvent, group: BotGroup) => void
+}) {
   const narrow = useNarrow()
   const focus = useStore(botGroupFocus)
   const current = useStore(page) === "bots" ? focus : null
@@ -73,9 +86,10 @@ export function GroupRailRows({
           data-group-row={group.id}
           mark={<GroupFace group={group} task={task} />}
           title={group.name}
-          line2={group.members.map((m) => m.name).join(" · ")}
+          line2={groupLine(group)}
           status={null}
           onClick={() => openGroup(group.id)}
+          onContextMenu={(e) => menu(e, group)}
         />
       ) : (
         <Button
@@ -83,11 +97,12 @@ export function GroupRailRows({
           data-group-row={group.id}
           className={`${rowClass({ selected: current === group.id, size: "rail" })} ${BOT_ROW}`}
           onClick={() => openGroup(group.id)}
+          onContextMenu={(e) => menu(e, group)}
         >
           <GroupFace group={group} task={task} />
           <span className={BOT_ROW_TEXT}>
             <span className={ROW_TITLE_RAIL}>{group.name}</span>
-            <span className={BOT_ROW_SUB}>{group.members.map((m) => m.name).join(" · ")}</span>
+            <span className={BOT_ROW_SUB}>{groupLine(group)}</span>
           </span>
         </Button>
       )}

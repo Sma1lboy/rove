@@ -19,6 +19,7 @@ export interface GroupMsg {
   readonly quote?: GroupQuote
   readonly files?: GroupTurn["files"]
   readonly board?: readonly string[]
+  readonly live?: boolean
 }
 
 export function typing(turn: GroupTurn | null): GroupMember[] {
@@ -28,6 +29,8 @@ export function typing(turn: GroupTurn | null): GroupMember[] {
     r.state === "pending" && r.typing && !seen.has(r.member.taskId) && seen.add(r.member.taskId) ? [r.member] : [],
   )
 }
+
+const writing = (r: GroupReply) => r.state === "pending" && !!r.typing && !!r.partial
 
 const SHOWN = new Set<GroupReply["state"]>(["done", "failed", "unavailable", "interrupted", "stopped"])
 function uncalledFailures(turn: GroupTurn): (r: GroupReply) => boolean {
@@ -57,14 +60,15 @@ export function turnMessages(turn: GroupTurn): GroupMsg[] {
   }
   const hidden = uncalledFailures(turn)
   const rows = turn.replies.flatMap((row, i) =>
-    SHOWN.has(row.state) && !hidden(row)
+    (SHOWN.has(row.state) || writing(row)) && !hidden(row)
       ? [
           {
             ref: `${turn.seq}.${row.id ?? i + 1}`,
             seq: turn.seq,
             who: row.member,
             state: row.state,
-            text: row.text ?? "",
+            text: row.text ?? row.partial ?? "",
+            ...(writing(row) && { live: true }),
             ...(row.at && { at: row.at }),
             ...(row.board && { board: row.board }),
           },

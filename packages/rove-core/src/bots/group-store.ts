@@ -56,6 +56,15 @@ export function listGroups(): BotGroup[] {
     .sort((a, b) => b.updated - a.updated)
 }
 
+export const groupLast = (group: BotGroup): string | undefined =>
+  group.seq ? readTurn(group.id, group.seq).text.replace(/\s+/g, " ").slice(0, 120) : undefined
+
+function freeName(name: string): string {
+  const taken = new Set(listGroups().map((group) => group.name))
+  if (!taken.has(name)) return name
+  for (let n = 2; ; n++) if (!taken.has(`${name} ${n}`)) return `${name} ${n}`
+}
+
 interface SavedTurn extends GroupTurn {
   readonly pid: number
   readonly deadline: number
@@ -82,10 +91,10 @@ export function readThread(id: string): GroupThread {
   return { group, turn: group.seq ? readTurn(id, group.seq) : null, ...(queue.length && { queue }) }
 }
 
-export function earlierTurns(id: string, before: number, main = false): GroupTurn[] {
+export function earlierTurns(id: string, before: number, main = false, limit = 8): GroupTurn[] {
   const turns: GroupTurn[] = []
   const from = Math.min(before - 1, readGroup(id).seq)
-  for (let seq = from; seq > 0 && turns.length < 8 && from - seq < 24; seq--) {
+  for (let seq = from; seq > 0 && turns.length < limit && from - seq < limit * 3; seq--) {
     const turn = readTurn(id, seq)
     if (!main || !turn.thread) turns.unshift(turn)
   }
@@ -122,14 +131,14 @@ function changeGroup<T>(id: string, updated: number, change: (group: BotGroup) =
 
 export function saveGroup(name: string, members: GroupMember[], edit?: Pick<BotGroup, "id" | "updated">): BotGroup {
   const write = (group: BotGroup) => {
-    const next = { ...group, name, members }
+    const next = { ...group, members }
     save(meta(next.id), next)
     return next
   }
-  if (edit) return changeGroup(edit.id, edit.updated, write)
+  if (edit) return changeGroup(edit.id, edit.updated, (group) => write({ ...group, name }))
   const id = randomUUID()
   mkdirSync(dir(id), { recursive: true, mode: 0o700 })
-  return write({ id, name, members, seq: 0, updated: Date.now() })
+  return write({ id, name: freeName(name), members, seq: 0, updated: Date.now() })
 }
 
 export function dissolveGroup(id: string, updated: number): void {
