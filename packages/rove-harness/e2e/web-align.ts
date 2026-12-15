@@ -237,14 +237,15 @@ async function run({ size, scheme, scene }: (typeof jobs)[number]): Promise<void
         if (backs !== (size < 600 ? 1 : 0)) throw new Error(`group shows ${backs} back buttons`)
       }
       if (scene.name === "bot-group-details") {
-        const details = page.locator("[data-group-details]")
-        await details.getByText("Owner", { exact: true }).waitFor({ timeout: STEP_MS })
+        const members = page.locator("[data-group-members]")
+        await members.getByText("Owner", { exact: true }).waitFor({ timeout: STEP_MS })
       }
       if (scene.name === "bot-group-say") {
         const box = page.getByPlaceholder("Message the group or @mention a bot")
         await box.fill("Any blockers?", { timeout: STEP_MS })
         await box.press("Enter", { timeout: STEP_MS })
-        await page.locator("[data-group-passed]").getByText("Nothing to add from Yuzu").waitFor({ timeout: STEP_MS })
+        await page.locator('[data-msg="2.1"]').waitFor({ timeout: STEP_MS })
+        if (await page.getByText(/Nothing to add|No bot had anything/).count()) throw new Error("quiet bots are listed again")
         if (await page.locator('[data-tp-part="group-discuss"], [data-group-plan]').count()) throw new Error("rounds UI is back")
       }
       if (scene.name === "bot-group-new-bot-return") {

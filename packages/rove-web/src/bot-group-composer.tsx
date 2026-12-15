@@ -1,0 +1,323 @@
+import {
+  GROUP_FILES,
+  GROUP_FILE_TEXT,
+  GROUP_MESSAGE_LIMIT,
+  GROUP_QUEUE,
+  GROUP_TEXT_FILE_BYTES,
+  type GroupQueued,
+  type GroupThread,
+  groupBusy,
+} from "@sma1lboy/rove-core/bots/group.ts"
+import { IconArrowBackUp, IconAt, IconUsersGroup, IconX } from "@tabler/icons-react"
+import { type RefObject, useRef, useState, useSyncExternalStore } from "react"
+import { AttachPicker, type Attachment, AttachmentThumbs, useAttachments, useFileDrop } from "./attachments.tsx"
+import { BotAvatar } from "./bot-avatar.tsx"
+import type { GroupMsg } from "./bot-group-messages.ts"
+import { useChatPicker } from "./chat-tools.tsx"
+import { t } from "./i18n/index.ts"
+import { useLinkBadges } from "./link-badges.tsx"
+import type { AppModel } from "./model.ts"
+import { usePromptField } from "./prompt-field.ts"
+import { useStore } from "./store.ts"
+import { getDraft, setDraft, subscribeDrafts } from "./term-drafts.ts"
+import { toast } from "./ui.ts"
+import { Button } from "./ui/button.tsx"
+import { ChatChip, QueueRows, SendOrStop, chatTool } from "./ui/chat-composer.tsx"
+import { ErrorLine } from "./ui/error-line.tsx"
+import { StatusGlyph } from "./ui/status-orb.tsx"
+import { COMPOSER_LAYER, ClipGlyph, TermComposerBar } from "./ui/term-composer.tsx"
+
+const MENU_FACE = "block size-5 flex-none object-contain text-muted-foreground"
+const MENU_STATE = "flex flex-none items-center gap-1 text-meta text-subtle-foreground"
+const REPLYING = { kind: "running", since: 0 } as const
+const MEMBER_STATE = {
+  judging: "bots.memberJudging",
+  replying: "bots.memberReplying",
+  idle: "bots.memberIdle",
+  off: "bots.memberOff",
+} as const
+
+export const groupDraftKey = (id: string, thread?: string) => `bot-group/${id}${thread ? `#${thread}` : ""}`
+
+function fileScope(list: readonly Attachment[]): string {
+  const shut: string[] = []
+  const big: string[] = []
+  const cut: string[] = []
+  let room = GROUP_FILE_TEXT
+  for (const a of list) {
+    if (a.kind === "image" || a.kind === "pdf" || a.mime.startsWith("image/")) shut.push(a.name)
+    else if (a.size > GROUP_TEXT_FILE_BYTES) big.push(a.name)
+    else {
+      if (a.size > room) cut.push(a.name)
+      room -= a.size
+    }
+  }
+  const names = (list: string[]) => list.join(", ")
+  return [
+    shut.length ? t("bots.filesShut", { names: names(shut) }) : "",
+    big.length ? t("bots.filesBig", { names: names(big) }) : "",
+    cut.length ? t("bots.filesLong", { names: names(cut), kb: GROUP_FILE_TEXT / 1000 }) : "",
+  ]
+    .filter(Boolean)
+    .join(" ")
+}
+
+function ReplyPreview({ m, cancel }: { m: GroupMsg; cancel: () => void }) {
+  return (
+    <div
+      className="mx-1 mb-1 flex min-w-0 items-center gap-2 rounded-md border-l-2 border-primary bg-accent/50 py-1 pr-1 pl-2 font-sans text-meta text-muted-foreground motion-safe:animate-fade-in"
+      data-group-replying={m.ref}
+    >
+      <IconArrowBackUp className="size-3.5 flex-none" aria-hidden="true" />
+      <span className="flex-none font-medium text-foreground">
+        {t("bots.replyingTo", { name: m.who?.name ?? t("bots.you") })}
+      </span>
+      <span className="min-w-0 flex-1 truncate">{m.text}</span>
+      <Button variant="icon" aria-label={t("bots.cancelReply")} title={t("bots.cancelReply")} onClick={cancel}>
+        <IconX className="size-3.5" aria-hidden="true" />
+      </Button>
+    </div>
+  )
+}
+
+export function GroupComposer({
+  model,
+  thread,
+  disabled,
+  reload,
+  reply,
+  clearReply,
+  inThread,
+  fieldRef,
+}: {
+  model: AppModel
+  thread: GroupThread
+  disabled: boolean
+  reload: () => void
+  reply?: GroupMsg | null
+  clearReply?: () => void
+  inThread?: string
+  fieldRef?: RefObject<HTMLTextAreaElement | null>
+}) {
+  const { group, turn, queue = [] } = thread
+  const tasks = useStore(model.tasks)?.tasks ?? []
+  const key = groupDraftKey(group.id, inThread)
+  const text = useSyncExternalStore(subscribeDrafts, () => getDraft(key))
+  const setText = (value: string) => setDraft(key, value)
+  const [failed, setFailed] = useState<string | null>(null)
+  const [sending, setSending] = useState(false)
+  const own = useRef<HTMLTextAreaElement>(null)
+  const field = fieldRef ?? own
+  const { attachments, attach, remove, ready, clear } = useAttachments(
+    model,
+    (message) => toast(message, "error"),
+    `rove.web.attach.${key}`,
+  )
+  const fileDrop = useFileDrop(attach)
+  const prompt = usePromptField({ onChange: setText, onEnter: () => void send() })
+  const badges = useLinkBadges({
+    model,
+    value: text,
+    onChange: setText,
+    area: field,
+    field: prompt,
+    onFilePaste: fileDrop.onPaste,
+    layer: COMPOSER_LAYER,
+  })
+  const picker = useChatPicker({
+    model,
+    task: undefined,
+    on: true,
+    text,
+    setText,
+    field,
+    members: [
+      ...group.members.map((member) => {
+        const task = tasks.find((row) => row.id === member.taskId)
+        const busy = turn?.replies.find((r) => r.state === "pending" && r.member.taskId === member.taskId)
+        const state = busy ? (busy.stage === "judge" ? "judging" : "replying") : task ? "idle" : "off"
+        return {
+          key: member.handle,
+          group: "session" as const,
+          name: member.name,
+          note: `@${member.handle}`,
+          insert: `@${member.handle} `,
+          dim: !task,
+          lead: <BotAvatar task={task ?? { repo: member.id }} className={MENU_FACE} />,
+          trail: (
+            <span className={MENU_STATE} data-member-state={state}>
+              {busy && <StatusGlyph status={REPLYING} />}
+              {t(MEMBER_STATE[state])}
+            </span>
+          ),
+        }
+      }),
+      {
+        key: "everyone",
+        group: "session" as const,
+        name: "everyone",
+        note: t("bots.everyone"),
+        insert: "@everyone ",
+        lead: <IconUsersGroup className={MENU_FACE} aria-hidden="true" />,
+      },
+    ],
+    insert: (item) => {
+      const member = group.members.find((m) => m.handle === item.key)
+      return badges.mention(member?.name ?? "everyone", member?.handle ?? "everyone")
+    },
+  })
+  const message = badges.expand(text).trim()
+  const busy = groupBusy(turn) || queue.some((q) => !q.state)
+  const error =
+    message.length > GROUP_MESSAGE_LIMIT
+      ? t("bots.tooLong", { limit: GROUP_MESSAGE_LIMIT })
+      : attachments.length > GROUP_FILES
+        ? t("bots.tooManyFiles", { limit: GROUP_FILES })
+        : queue.length >= GROUP_QUEUE && busy
+          ? t("bots.queueFull")
+          : null
+  const ready_ = !!message && !/(?:^|\s)@$/.test(message) && !sending && !disabled && !error
+  async function send() {
+    if (!ready_) return
+    setFailed(null)
+    setSending(true)
+    try {
+      const files = (await ready()).flatMap((a) => (a.path ? [{ path: a.path, name: a.name }] : []))
+      await model.client.request("bots.groupSend", {
+        id: group.id,
+        updated: group.updated,
+        text: message,
+        queue: true,
+        ...(files.length && { files }),
+        ...(reply && { replyTo: reply.ref }),
+        ...(inThread && { thread: inThread }),
+      })
+      setText("")
+      clear()
+      clearReply?.()
+    } catch (err) {
+      setFailed(
+        err instanceof Error && /not found/.test(err.message) ? t("bots.quoteMissing") : t("bots.groupSendError"),
+      )
+    } finally {
+      reload()
+      setSending(false)
+    }
+  }
+  const cancel = async (item: GroupQueued) => {
+    try {
+      await model.client.request("bots.groupCancel", { id: group.id, queued: item.id })
+      return true
+    } catch {
+      toast(t("bots.queueGone"), "error")
+      return false
+    } finally {
+      reload()
+    }
+  }
+  const stop = () =>
+    turn &&
+    void model.client
+      .request("bots.groupStop", { id: group.id, seq: turn.seq })
+      .catch(() => toast(t("bots.stopError"), "error"))
+      .finally(reload)
+  const resumable = !groupBusy(turn) && queue.some((q) => !q.state)
+  const scope = fileScope(attachments)
+  return (
+    <>
+      <ErrorLine>{error ?? failed}</ErrorLine>
+      {scope && (
+        <p className="m-0 px-3 pb-1 text-meta text-muted-foreground" data-group-file-scope="">
+          {scope}
+        </p>
+      )}
+      {reply && clearReply && <ReplyPreview m={reply} cancel={clearReply} />}
+      <TermComposerBar
+        value={text}
+        placeholder={t(inThread ? "bots.threadPrompt" : "bots.groupPrompt")}
+        fieldRef={field}
+        inPackage={{}}
+        busy={sending}
+        drop={fileDrop.drop}
+        attached={
+          attachments.length > 0 && <AttachmentThumbs attachments={attachments} onRemove={remove} returnFocus={field} />
+        }
+        attach={
+          <>
+            <AttachPicker className={chatTool()} title={t("layout.composerAttach")} disabled={sending} onFiles={attach}>
+              <span className="sr-only">{t("layout.composerAttach")}</span>
+              <ClipGlyph />
+            </AttachPicker>
+            <ChatChip
+              part="group-mention"
+              icon={<IconAt />}
+              label={t("bots.mention")}
+              title={t("bots.mention")}
+              onClick={() => {
+                const before = text.slice(0, field.current?.selectionStart)
+                picker.openAt(badges.insert(/\S$/.test(before) ? " @" : "@", true))
+              }}
+            />
+          </>
+        }
+        queue={
+          inThread ? undefined : (
+            <QueueRows
+              items={queue}
+              tag={(item) => (item.state ? t("bots.queueStale") : t("chatbar.queued"))}
+              removeLabel={t("chatbar.queueRemove")}
+              onRemove={(item) => void cancel(item)}
+            />
+          )
+        }
+        bar={{
+          start: resumable ? (
+            <Button
+              variant="link"
+              data-group-resume=""
+              onClick={() =>
+                void model.client
+                  .request("bots.groupResume", { id: group.id })
+                  .catch(() => {})
+                  .finally(reload)
+              }
+            >
+              {t("bots.queueResume")}
+            </Button>
+          ) : null,
+          end: (
+            <SendOrStop
+              ready={ready_}
+              busy={sending}
+              stops={groupBusy(turn) && !message}
+              sendLabel={t(busy ? "bots.queueSend" : "chatbar.send")}
+              stopLabel={t("bots.stopReplies")}
+              onStop={stop}
+            />
+          ),
+        }}
+        menu={picker.menu}
+        onChange={(e) => {
+          prompt.onChange(e)
+          picker.track(e.currentTarget)
+        }}
+        onSelect={(e) => {
+          badges.field.onSelect(e)
+          picker.track(e.currentTarget)
+        }}
+        onScroll={badges.field.onScroll}
+        layer={badges.layer}
+        onKeyDown={(e) => {
+          if (e.key === "Escape" && reply && clearReply && !picker.menu) {
+            clearReply()
+            return
+          }
+          if (!picker.onKeyDown(e)) badges.field.onKeyDown(e)
+        }}
+        onBlur={picker.blur}
+        onPaste={badges.field.onPaste}
+        onSend={() => void send()}
+      />
+    </>
+  )
+}

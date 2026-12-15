@@ -107,6 +107,30 @@ test("a question nobody claims goes to the best-fitting bot, not the first; ackn
   expect(hello.turn?.replies.filter((r) => r.state === "done")).toHaveLength(1)
 })
 
+test("a question that only mentions not replying still gets an answer, and the fallback ignores fit 0 and who finished first", async () => {
+  const group = await create()
+  verdict = () => ({ speak: false, why: "not-mine", fit: 0, ask: true })
+  for (const text of ["这次不用回滚吗？", "这个问题不用回答吗？", "no need to reply?"]) {
+    prompts.length = 0
+    const { turn } = await send(group, text)
+    expect(said()).toHaveLength(1)
+    expect(turn?.replies.filter((r) => r.state === "done")).toHaveLength(1)
+  }
+  prompts.length = 0
+  await send(group, "看一下这个报错")
+  expect(said()).toHaveLength(1)
+  const slow = { scout: 40, writer: 30, desk: 20, quill: 10 } as Record<string, number>
+  const fast = groupDeps.run
+  groupDeps.run = async (api_, bot, input, opts) => {
+    if (opts.judge) await new Promise((done) => setTimeout(done, slow[bot.id] ?? 0))
+    return fast(api_, bot, input, opts)
+  }
+  prompts.length = 0
+  await send(group, "有人能看下 CI 吗？")
+  const first = prompts.find((p) => p.judge)?.id
+  expect(said()).toEqual([first])
+})
+
 test("a reply prompt asks for a short greeting back, never a résumé, and quotes stay context", async () => {
   const group = await create()
   await send(group, "大家好？")

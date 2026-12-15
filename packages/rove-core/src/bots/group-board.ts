@@ -142,7 +142,7 @@ const author = (by: BoardAuthor) => (by.kind === "owner" ? "owner" : `@${by.memb
 export function boardContext(id: string, limit = 1500): string {
   const lines: string[] = []
   let size = 0
-  for (const item of readBoard(id).items.toReversed().slice(0, 20)) {
+  for (const item of [...readBoard(id).items].reverse().slice(0, 20)) {
     const mark = item.kind === "todo" ? (item.done ? "[x] " : "[ ] ") : ""
     const line = `${item.id} ${item.kind} ${mark}${item.text}${item.url ? ` <${item.url}>` : ""} (by ${author(item.by)})`
     if (size + line.length > limit) break

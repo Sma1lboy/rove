@@ -416,12 +416,12 @@ export async function answerGroup(
       }
     })
     if (stopped()) throw STOP
-    if (!owed.length && !queue.length && (asksForReply(turn.text) || verdicts.some((v) => v.ask && v.fit > 0))) {
+    if (!owed.length && !queue.length && (asksForReply(turn.text) || verdicts.some((v) => v.ask))) {
       const pick = verdicts
         .filter((v) => !skipped(v.member))
         .toSorted((a, b) => order.indexOf(a.member) - order.indexOf(b.member))
         .reduce<(typeof verdicts)[number] | null>((best, v) => (!best || v.fit > best.fit ? v : best), null)
-      if (pick && (asksForReply(turn.text) || pick.fit > 0)) {
+      if (pick) {
         put({ member: pick.member, state: "pending", stage: "queued", why: "asked", fit: pick.fit }, pick.id)
         queue.push({ member: pick.member, bot: pick.bot, id: pick.id, why: "asked", fit: pick.fit, direct: true })
       }

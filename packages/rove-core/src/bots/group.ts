@@ -144,10 +144,16 @@ const ALL = [
 export const addressesEveryone = (text: string) =>
   sentences(text).some((s) => !CLOSING.test(s) && ALL.some((re) => re.test(s)))
 
-const NO_REPLY =
-  /^(?:好的?|嗯+|行|收到|了解|知道了|明白了?|ok(?:ay)?|k|got it|noted|thanks?|thank you|thx|👍|🙏|👌)[\s.!。！~～]*$|不用回|无需回复|不必回复|别回复|no need to (?:reply|answer|respond)|don'?t (?:reply|answer)/i
+const ACK =
+  /^(?:好的?|嗯+|行|收到|了解|知道了|明白了?|ok(?:ay)?|k|got it|noted|thanks?|thank you|thx|👍|🙏|👌)[\s.!。！~～]*$/i
+const SKIP =
+  /不用回(?:复|应|答|我|了|(?=$|[\s，,。.!！~～]))|无需回复|不必回复|别回复|no need to (?:reply|answer|respond)|don'?t (?:reply|answer)/i
+const QUESTION = /(?:[?？]|吗|呢|么)[\s。.]*$/
 
-export const wantsNoReply = (text: string) => NO_REPLY.test(plainText(text).trim())
+export function wantsNoReply(text: string): boolean {
+  const plain = plainText(text).trim()
+  return ACK.test(plain) || (SKIP.test(plain) && !QUESTION.test(plain))
+}
 const ASKS = [
   /[?？]\s*$/,
   /(?:吗|呢|么)[\s。.]*$/,
