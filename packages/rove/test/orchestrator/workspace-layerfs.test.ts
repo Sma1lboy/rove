@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process"
 import fs from "node:fs"
 import os from "node:os"
 import path from "node:path"
@@ -24,7 +25,10 @@ class FakeRunner {
   readonly log: string[] = []
   private commits = 0
 
+  constructor(private readonly box: string) {}
+
   run: Run = async (file, args) => {
+    if (file === "git") return git(...args)
     if (file === "sudo" && args[1] === "true") {
       if (!this.sudo) throw new Error("sudo: a password is required")
       return ""
@@ -75,9 +79,15 @@ class FakeRunner {
 
   private docker(args: readonly string[]): string {
     if (args[0] === "ps") return "c0ffee\n"
+    if (args[0] === "cp") {
+      fs.copyFileSync(args[1] as string, path.join(this.box, (args[2] as string).split(":")[1] as string))
+      return ""
+    }
     if (args[0] !== "exec") throw new Error(`docker ${args[0]}`)
     const i = args.indexOf("c0ffee")
     const argv = args.slice(i + 1)
+    if (argv[0] === "git")
+      return git("-C", this.box, ...argv.slice(1).map((a) => a.replace(/^\/tmp\//, `${this.box}/tmp/`)))
     if (argv[0] === "umount") {
       this.log.push("umount")
       if (this.busy.has(argv[1] as string)) throw new Error(`umount: ${argv[1]}: target is busy.`)
@@ -95,6 +105,10 @@ class FakeRunner {
   }
 }
 
+function git(...args: string[]): string {
+  return execFileSync("git", args, { encoding: "utf8", stdio: "pipe" })
+}
+
 let tmp: string
 let repo: string
 let fake: FakeRunner
@@ -106,12 +120,16 @@ beforeEach(async () => {
   tmp = fs.mkdtempSync(path.join(os.tmpdir(), "rove-layerfs-"))
   repo = path.join(tmp, "repo")
   fs.mkdirSync(repo)
+  git("-C", repo, "init", "-q", "-b", "main")
+  git("-C", repo, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "--allow-empty", "-m", "first")
+  git("clone", "-q", repo, path.join(tmp, "box"))
+  fs.mkdirSync(path.join(tmp, "box", "tmp"))
   config = path.join(tmp, "layerfs.env")
   fs.writeFileSync(
     config,
     `LAYERFS_CLI=${CLI}\nLAYERFS_NODE=/usr/bin/node\nLAYERFS_HOME=/root/lfs\nLAYERFS_STORE_PATH=/s.sqlite\nexport LAYERFS_IMAGE=sha256:1\n`,
   )
-  fake = new FakeRunner()
+  fake = new FakeRunner(path.join(tmp, "box"))
   vi.stubEnv("ROVE_HOME_DIR", path.join(tmp, "home"))
   store = new TaskIndexStore({ homeDir: path.join(tmp, "home") })
   await store.load()
@@ -156,6 +174,20 @@ describe("layerfs workspace backend", () => {
     expect(launch.prefix).toContain("ROVE_LAUNCH={launch}")
     expect(launch.reap.at(-1)).toBe("ROVE_LAUNCH={launch}")
     expect(fake.binds.get(dir)).toBe("/workspaces/1")
+  })
+
+  it("starts a task on a commit made after the repo was imported", async () => {
+    await layerfsTask()
+    git("-C", repo, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "--allow-empty", "-m", "later")
+    const task = await orch.createTask({
+      repo,
+      title: "new",
+      branch: "later",
+      baseRef: "main",
+      workspace: { backend: "layerfs" },
+    })
+    await orch.ensureWorktree(task.id)
+    expect(git("-C", path.join(tmp, "box"), "log", "-1", "--format=%s", "later").trim()).toBe("later")
   })
 
   it("checkpoints through LayerFS commits and skips an unchanged tree", async () => {

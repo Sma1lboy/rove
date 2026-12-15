@@ -48,5 +48,5 @@
 
 ## Consequences
 
-- `LayerfsBackend.ensureProject` imports a repo into LayerFS once with `layerfs init`; a later task whose `baseRef` is newer than that import fails at checkout.
+- `LayerfsBackend.ensureProject` imports a repo into LayerFS once with `layerfs init`, so the Store's `.git` stays at that import. `materialize` resolves `baseRef` (default `HEAD`) in the host repo and, when the Sandbox lacks that commit, bundles it (`git bundle create <ref> ^<sandbox HEAD>`, or `--all` for a raw sha), `docker cp`s it in and runs `git bundle unbundle`. The Store's `main` and each Sandbox's refs stay at the import; only the task's own branch starts at the new commit.
 - `managedWorktreeRootsFor` does not remember past `worktree.basePath` overrides (also noted in `packages/rove-daemon/src/daemon/worktree-paths.ts`).
