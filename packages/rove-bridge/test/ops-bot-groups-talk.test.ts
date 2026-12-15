@@ -400,7 +400,8 @@ test("streamed text is read from stderr frames even when one arrives split acros
   const [first = "", second = ""] = sent
   watch(`warning: x\n${first}${second.slice(0, 9)}`)
   watch(second.slice(9))
-  watch("rove-group-text:bm9wZQ==\n")
+  watch("rove-group-added:bm9wZQ==\n")
+  watch(`\u0000rove-group-text:${Buffer.from("an older build sends everything so far").toString("base64")}\n`)
   expect(got).toEqual(["你好", "你好，世界"])
 })
 
@@ -428,6 +429,12 @@ test("a long reply shown as it is written sends each character once, whole, and 
   frames.restart()
   frames.show("第二条")
   expect(seen).toBe("第二条")
+
+  const { cutReply } = await import("@sma1lboy/rove-core/bots/group-stream.ts")
+  const atEdge = `${"长".repeat(REPLY_LIMIT - 1)}😀之后`
+  expect(cutReply(atEdge)).toBe(`${"长".repeat(REPLY_LIMIT - 1)}…`)
+  expect(cutReply(`${"长".repeat(REPLY_LIMIT - 2)}😀之后`)).toBe(`${"长".repeat(REPLY_LIMIT - 2)}😀…`)
+  expect(cutReply(report)).toBe(report.trim())
 
   frames.restart()
   const endless = "长".repeat(REPLY_LIMIT * 3)

@@ -39,3 +39,6 @@ export function textWatch(onText: (soFar: string) => void): (chunk: string) => v
     if (grew && soFar.trim()) onText(soFar)
   }
 }
+
+export const cutReply = (output: string): string =>
+  output.length > REPLY_LIMIT ? `${output.slice(0, REPLY_LIMIT).replace(HIGH_SURROGATE, "")}…` : output.trim()

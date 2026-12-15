@@ -35,9 +35,9 @@ import {
 import { botEngine } from "./session.ts"
 import { type BotRecord, botsDir } from "./store.ts"
 
-import { JUDGE_PART, REPLY_LIMIT, attached, historyText, judgePrompt, prompt, readVerdict } from "./group-prompt.ts"
+import { JUDGE_PART, attached, historyText, judgePrompt, prompt, readVerdict } from "./group-prompt.ts"
 export { judgePrompt, readVerdict, type Verdict } from "./group-prompt.ts"
-import { textWatch } from "./group-stream.ts"
+import { cutReply, textWatch } from "./group-stream.ts"
 export { textWatch } from "./group-stream.ts"
 export interface RunOptions {
   readonly judge?: boolean
@@ -58,7 +58,7 @@ export function runMember(group: BotGroup, bot: BotRecord, input: string, opts: 
       { cwd, env, timeout: opts.judge ? GROUP_JUDGE_MS : GROUP_REPLY_MS, signal: opts.signal },
       (error, output) => {
         if (error || !output.trim()) reject(error ?? new Error("Empty reply"))
-        else resolve(output.length > REPLY_LIMIT ? `${output.slice(0, REPLY_LIMIT)}…` : output.trim())
+        else resolve(cutReply(output))
       },
     )
     const watch = opts.onText && textWatch(opts.onText)
