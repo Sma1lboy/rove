@@ -1,6 +1,6 @@
 # Bot groups: @ gets an answer, the rest join when it is theirs
 
-Status: accepted, being built in the PR that adds this page.
+Status: accepted. Round 6 (greetings, who is working, replies) is built in the PR that adds its section.
 
 ## Problem
 
@@ -136,3 +136,152 @@ What a judge call reads, each part cut to 4000 JavaScript characters: the
 bot's SOUL.md, earlier group turns (up to the 8 before this one, newest kept),
 the owner's message, and this turn's replies (newest kept). The bot's own
 replies in this turn are added at 300 characters each. The answer is one line.
+
+## Round 6: greetings, who is working, and replies
+
+The owner looked at a live group where "大家好？" got no answer, an earlier
+"你好" got long self-introductions, and asked for the experience
+[Convera](https://github.com/CodeFox-Repo/Convera) already has. Convera is the
+reference for mechanics only; the owner's rules above win where they differ.
+
+C = Convera at
+[`8d3307f`](https://github.com/CodeFox-Repo/Convera/tree/8d3307fe951da141e9787c9e2ded63fade0c0999),
+paths under `packages/app/src/`.
+
+| | Convera | #3504 | This round |
+| --- | --- | --- | --- |
+| Who answers | @ > the author of the quoted message > 1:1 default > open floor, where everyone may pass ([agent-routing.ts#L85-L155][c-route]) | @ answers, the rest judge; all may pass | @ answers; greeting or asking the whole group ("大家好？", "hi everyone", "各位怎么看") counts as @everyone; quoting a bot reaches it; the rest judge |
+| Nobody speaks | Silence is fine on an open floor; only a direct offer is reminded once ([executor.ts#L75-L118][c-exec]) | "No bot had anything to add." | A question, request, greeting or "anyone here?" is still caught by the best-fitting bot; acknowledgements may stay silent, and no "nobody spoke" line is drawn |
+| Tone | Match the length and register of the message ([agent-projection.ts#L217-L260][c-proj]) | Prompt asked for new content only | A greeting gets a short greeting in the bot's own voice, no résumé, no task list, no thanking the other bots |
+| Context | Recent messages plus the replied-to excerpt, speakers named ([agent-projection.ts#L44-L113][c-proj-ctx], [chat-store.tsx#L882-L906][c-store1], [#L944-L974][c-store2]) | Recent turns | Same, plus the quoted excerpt the server read itself |
+| Who is working | Agents reply in parallel, each job cancellable ([host.ts#L633-L642][c-host1], [#L896-L945][c-host2]); typing shown only while a send is really running ([agent-host-service.ts#L374-L377][c-typing1], [#L423-L455][c-typing2]); up to three overlapping faces above the input ([home/index.tsx#L514-L529][c-home], [TypingIndicator.tsx#L74-L125][c-ti]); a member panel lists queued/running with a per-member stop ([ChannelHeader.tsx#L294-L321][c-head]) | One "X is reading…" row in the transcript | One compact strip above the composer: up to three overlapping faces, then +N; opening it lists each bot as reading, up next or replying, with Stop for one bot and Stop all |
+| Replies | Reply to any message, preview in the input, one-line quote that jumps to the original, reply counts ([chat-input.tsx#L173-L193][c-input], [message-row.tsx#L307-L333][c-row1], [#L382-L403][c-row2], [reply-threads.ts][c-threads]) | None | Same shape: Reply on owner and bot messages, a preview with cancel, a one-line quote that jumps back, "N replies" on the original |
+| Mentions | Autocomplete and parser skip code and addresses ([mention-autocomplete.tsx#L44-L96][c-auto], [mention-parser.ts#L21-L73][c-parse]) | Caret menu and badges | Kept; the parser also skips code, URLs and email addresses |
+| Empty group | Members, roles, example prompts, a way out when one fails ([ChannelEmptyState.tsx#L38-L137][c-empty]) | Blank | Members with faces and availability, one line on how to address them, two examples that fill the composer, Edit group when one is unavailable |
+
+**Addressing the whole group.** The owner's own text, with code, URLs,
+email addresses and quoted lines removed, is checked for a greeting or
+question aimed at everyone, in Chinese, English, Japanese and a few
+European languages: "大家好？", "大家觉得呢", "各位", "你们怎么看", "hi
+everyone", "hey all". Narration and closings do not count: "我跟大家说过了",
+"all tests passed", "谢谢大家", "bye all". It is treated as `@everyone`.
+Mentions and greetings inside a quoted message never count.
+
+**Catching an open question.** Each judgment also returns `fit` (0–3, how
+closely the message is the bot's) and `ask` (whether the owner wants an
+answer at all). When nobody was addressed and every bot passed, but a
+judgment said `ask`, or the text is plainly a question, request, greeting or
+"anyone here?", the bot with the highest `fit` answers; ties go by the
+rotating order, so nobody is the default. "好的", "收到", "thanks", notes to
+self and "no need to reply" stay silent: with no @, such a message runs no
+judgment at all, so no model can override it, and a greeting that says
+"不用回复" does not reach everyone. Ties in `fit` go by the rotating order,
+not by which judgment finished first. A failed judgment is shown as failed,
+never treated as a pass or a yes.
+
+**Judging at the same time.** The first judgments after an owner message run
+up to three at once; bots that decide to speak, and bots that were
+addressed, wait as "up next" and reply one at a time in order, so replies
+still read each other. A bot that waited while someone else replied judges
+again before replying, so it does not repeat. Follow-ups stay one at a time.
+The fuse still counts every call.
+
+**Who is working** comes only from the open turn's real rows: a judgment
+running, a reply waiting its turn, a reply running. The transcript no longer
+has a row per waiting bot. Stopping one bot ends its call and skips it for
+the rest of the turn; the others carry on. Stop all is unchanged. A restart
+marks the open rows interrupted, as before, so nothing is left lit.
+
+**Replies.** Each owner message has the id `<seq>` and each bot reply
+`<seq>.<n>`, where `n` is stored on the row and never reused. The composer
+sends only that id; the bridge reads the quoted message from this group's
+own files, rejects anything it cannot find, and stores the author and a
+200-character excerpt with the new message, so the quote still shows after
+the original has scrolled out of the recent window. Quoting a bot, with no
+@ in the text, addresses that bot. Queued messages keep their quote.
+
+### Layout, threads and the group board
+
+The owner then asked for "白板 + slack 那种… 右边 sidebar", and for the
+many-bot group to look better overall.
+
+| | Convera | Board | #3504 | Rove now |
+| --- | --- | --- | --- | --- |
+| Layout | Channel in the middle, a real right column that closes when you switch room ([home/index.tsx#L372-L411](https://github.com/CodeFox-Repo/Convera/blob/8d3307fe951da141e9787c9e2ded63fade0c0999/packages/app/src/renderer/components/home/index.tsx#L372-L411), [#L540-L553](https://github.com/CodeFox-Repo/Convera/blob/8d3307fe951da141e9787c9e2ded63fade0c0999/packages/app/src/renderer/components/home/index.tsx#L540-L553)) | Left nav, channel, a closable thread pane on the right; full screen on narrow screens ([App.tsx#L121-L175](https://github.com/vercel/board/blob/ef71cee600d536159b39fe3ff3ada8a0a1abc4ac/packages/board/inspector/App.tsx#L121-L175), [style.css#L162-L168](https://github.com/vercel/board/blob/ef71cee600d536159b39fe3ff3ada8a0a1abc4ac/packages/board/inspector/style.css#L162-L168)) | One column of bubbles | Rove's left rail stays; the middle is a compact message list; a closable right column with Members, Threads, Board and Settings; a sheet on phones |
+| Messages | Same author grouped, time on the first, hover Reply/Copy ([message-row.tsx#L219-L293](https://github.com/CodeFox-Repo/Convera/blob/8d3307fe951da141e9787c9e2ded63fade0c0999/packages/app/src/renderer/components/chat/message/message-row.tsx#L219-L293), [chat-content.tsx#L255-L306](https://github.com/CodeFox-Repo/Convera/blob/8d3307fe951da141e9787c9e2ded63fade0c0999/packages/app/src/renderer/components/chat/message/chat-content.tsx#L255-L306)) | Hover and reply count open a thread ([message.tsx#L446-L465](https://github.com/vercel/board/blob/ef71cee600d536159b39fe3ff3ada8a0a1abc4ac/packages/board/inspector/message.tsx#L446-L465)) | Owner bubbles, bot rows | Name, face and time on the first of a run; later messages from the same author tuck under it; a run breaks at a new author, a quote, a thread reply or a gap of more than five minutes; day dividers; your own messages show "You". Actions on hover, focus and touch: Reply, Copy, Thread, Add to board |
+| Header | Stacked faces and a member count that open the member list ([ChannelHeader.tsx#L139-L158](https://github.com/CodeFox-Repo/Convera/blob/8d3307fe951da141e9787c9e2ded63fade0c0999/packages/app/src/renderer/components/chat/ChannelHeader.tsx#L139-L158)) | — | Group face and "N bots" | Stacked faces and count; pressing them opens Members; one back on phones |
+| Members | Per-member status and Stop ([ChannelHeader.tsx#L163-L215](https://github.com/CodeFox-Repo/Convera/blob/8d3307fe951da141e9787c9e2ded63fade0c0999/packages/app/src/renderer/components/chat/ChannelHeader.tsx#L163-L215), [#L275-L322](https://github.com/CodeFox-Repo/Convera/blob/8d3307fe951da141e9787c9e2ded63fade0c0999/packages/app/src/renderer/components/chat/ChannelHeader.tsx#L275-L322)) | — | Dialog only | Owner first, then each bot: face, the first line of its SOUL (only for this group's members), and reading / up next / replying / idle / unavailable, with Stop |
+| Threads | In-stream quote jump only | A post and its replies, a reply box in the pane ([thread.tsx#L68-L91](https://github.com/vercel/board/blob/ef71cee600d536159b39fe3ff3ada8a0a1abc4ac/packages/board/inspector/thread.tsx#L68-L91), [#L130-L160](https://github.com/vercel/board/blob/ef71cee600d536159b39fe3ff3ada8a0a1abc4ac/packages/board/inspector/thread.tsx#L130-L160)); posts and replies are separate writes ([board.ts#L703-L709](https://github.com/vercel/board/blob/ef71cee600d536159b39fe3ff3ada8a0a1abc4ac/packages/board/inspector/board.ts#L703-L709)) | — | Any message can start a thread. The pane shows the root and its replies and has its own composer; bots answer inside it with the thread as context. The main list shows **View thread** under the root; it carries no count because the index holds owner turns, not replies. Quotes still jump both ways |
+| Shared record | — | Signed channel messages with thread roots, replyTo, tags and task state, not free drawing ([folds.ts#L19-L91](https://github.com/vercel/board/blob/ef71cee600d536159b39fe3ff3ada8a0a1abc4ac/packages/board/src/contract/folds.ts#L19-L91)); writes are checked, a reply must read its parent, the server sets `by`, retries do not duplicate ([writes.ts#L165-L190](https://github.com/vercel/board/blob/ef71cee600d536159b39fe3ff3ada8a0a1abc4ac/packages/board/src/server/writes.ts#L165-L190), [#L245-L279](https://github.com/vercel/board/blob/ef71cee600d536159b39fe3ff3ada8a0a1abc4ac/packages/board/src/server/writes.ts#L245-L279), [#L334-L357](https://github.com/vercel/board/blob/ef71cee600d536159b39fe3ff3ada8a0a1abc4ac/packages/board/src/server/writes.ts#L334-L357)); access is per actor ([09-access.md#L19-L30](https://github.com/vercel/board/blob/ef71cee600d536159b39fe3ff3ada8a0a1abc4ac/packages/board/docs/01-board/09-access.md#L19-L30)) | — | The group board, below |
+
+**What the board is.** One board per group: a short list of the things
+the group has settled. Not a drawing canvas. Each item has a stable id
+(`b-<n>`, never reused), a kind (`point`, `todo`, `decision`, `link`), up to
+280 characters of text, a URL for links (https only, up to 500 characters),
+who wrote it, when, and the message it came from when there is one. A todo
+can be ticked done and unticked; the item records who did it. At most 100
+items; the owner can remove any item. It is stored next to the group's
+messages in `board.json` and written under the group's lock, so an owner and
+a bot writing at once both land.
+
+**Who writes.** The owner adds items from the Board tab or with "Add to
+board" on any message (the source link points back to it). A bot writes by
+ending a normal reply with one fenced block:
+
+    ```board
+    todo: Draft the release notes
+    decision: Ship Friday 10:00
+    point: CI is green on main
+    link: Release notes | https://example.com/notes
+    done: b-3
+    ```
+
+A reply that is only a block still counts: the message shows what it
+wrote to the board. A fenced example in the middle of a reply is never
+read. Only a complete block at the very end of a reply from a bot this turn
+really ran is read: at most five lines, unknown kinds and bad links
+dropped, `done:` only for an existing todo. The author is the bot that ran,
+never a name in the text. The block is removed from the message before it
+is saved, so the chat shows no markup. A reply that arrives after Stop
+writes nothing, and nothing is replayed on refresh; it costs no extra model
+call. Every judgment and reply prompt carries the newest 20 board items in
+at most 1,500 characters, and tells the bot the syntax. The owner's own
+messages are never parsed for it.
+
+**Threads.** A thread's id is its root message id. A message sent in a
+thread stores that root; a reply to a message already in a thread joins the
+same thread. A small index per group (`threads.json`: every message number
+per thread and its newest time) lists them, so the Threads tab and the pane
+never scan history; the pane pages back 30 at a time.
+A thread turn's context is the root plus that thread's last eight
+messages, not the main channel.
+
+**Scrolling.** The list follows new messages only while you are at the
+bottom; reading above, a new message, a poll, loading older messages or a
+jump from a quote leaves you where you are, and "Jump to latest" brings you
+back (the same `JumpToLatest` and day dividers the session transcript uses).
+
+**Not taken from Convera:** an open floor where everyone may stay silent on
+a direct question, an @ that silences everyone else, and bots waking each
+other with @.
+
+[c-route]: https://github.com/CodeFox-Repo/Convera/blob/8d3307fe951da141e9787c9e2ded63fade0c0999/packages/app/src/renderer/libs/agent-routing.ts#L85-L155
+[c-proj-ctx]: https://github.com/CodeFox-Repo/Convera/blob/8d3307fe951da141e9787c9e2ded63fade0c0999/packages/app/src/renderer/libs/agent-projection.ts#L44-L113
+[c-proj]: https://github.com/CodeFox-Repo/Convera/blob/8d3307fe951da141e9787c9e2ded63fade0c0999/packages/app/src/renderer/libs/agent-projection.ts#L217-L260
+[c-store1]: https://github.com/CodeFox-Repo/Convera/blob/8d3307fe951da141e9787c9e2ded63fade0c0999/packages/app/src/renderer/libs/stores/chat-store.tsx#L882-L906
+[c-store2]: https://github.com/CodeFox-Repo/Convera/blob/8d3307fe951da141e9787c9e2ded63fade0c0999/packages/app/src/renderer/libs/stores/chat-store.tsx#L944-L974
+[c-exec]: https://github.com/CodeFox-Repo/Convera/blob/8d3307fe951da141e9787c9e2ded63fade0c0999/packages/app/src/electron/agent-host/executor.ts#L75-L118
+[c-host1]: https://github.com/CodeFox-Repo/Convera/blob/8d3307fe951da141e9787c9e2ded63fade0c0999/packages/app/src/electron/agent-host/host.ts#L633-L642
+[c-host2]: https://github.com/CodeFox-Repo/Convera/blob/8d3307fe951da141e9787c9e2ded63fade0c0999/packages/app/src/electron/agent-host/host.ts#L896-L945
+[c-typing1]: https://github.com/CodeFox-Repo/Convera/blob/8d3307fe951da141e9787c9e2ded63fade0c0999/packages/app/src/renderer/libs/agent-host-service.ts#L374-L377
+[c-typing2]: https://github.com/CodeFox-Repo/Convera/blob/8d3307fe951da141e9787c9e2ded63fade0c0999/packages/app/src/renderer/libs/agent-host-service.ts#L423-L455
+[c-home]: https://github.com/CodeFox-Repo/Convera/blob/8d3307fe951da141e9787c9e2ded63fade0c0999/packages/app/src/renderer/components/home/index.tsx#L514-L529
+[c-ti]: https://github.com/CodeFox-Repo/Convera/blob/8d3307fe951da141e9787c9e2ded63fade0c0999/packages/app/src/renderer/components/chat/TypingIndicator.tsx#L74-L125
+[c-head]: https://github.com/CodeFox-Repo/Convera/blob/8d3307fe951da141e9787c9e2ded63fade0c0999/packages/app/src/renderer/components/chat/ChannelHeader.tsx#L294-L321
+[c-auto]: https://github.com/CodeFox-Repo/Convera/blob/8d3307fe951da141e9787c9e2ded63fade0c0999/packages/app/src/renderer/components/chat/input/mention-autocomplete.tsx#L44-L96
+[c-parse]: https://github.com/CodeFox-Repo/Convera/blob/8d3307fe951da141e9787c9e2ded63fade0c0999/packages/app/src/renderer/libs/mention-parser.ts#L21-L73
+[c-input]: https://github.com/CodeFox-Repo/Convera/blob/8d3307fe951da141e9787c9e2ded63fade0c0999/packages/app/src/renderer/components/chat/input/chat-input.tsx#L173-L193
+[c-row1]: https://github.com/CodeFox-Repo/Convera/blob/8d3307fe951da141e9787c9e2ded63fade0c0999/packages/app/src/renderer/components/chat/message/message-row.tsx#L307-L333
+[c-row2]: https://github.com/CodeFox-Repo/Convera/blob/8d3307fe951da141e9787c9e2ded63fade0c0999/packages/app/src/renderer/components/chat/message/message-row.tsx#L382-L403
+[c-threads]: https://github.com/CodeFox-Repo/Convera/blob/8d3307fe951da141e9787c9e2ded63fade0c0999/packages/app/src/renderer/libs/utils/reply-threads.ts
+[c-empty]: https://github.com/CodeFox-Repo/Convera/blob/8d3307fe951da141e9787c9e2ded63fade0c0999/packages/app/src/renderer/components/chat/ChannelEmptyState.tsx#L38-L137

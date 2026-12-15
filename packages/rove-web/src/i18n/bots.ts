@@ -1,3 +1,5 @@
+import * as groups from "./bot-groups.ts"
+
 export const en = {
   bots: {
     group: "Bots",
@@ -112,7 +114,6 @@ export const en = {
     searchGroups: "Search groups or members",
     noGroups: "Start a group with two or more bots.",
     noGroupMatch: "No matching groups.",
-    groupHint: "@mention a bot and it answers. The others join only when the topic is theirs.",
     groupPrompt: "Message the group or @mention a bot",
     mention: "Mention a bot",
     everyone: "All members",
@@ -139,14 +140,11 @@ export const en = {
     backToList: "Back to the list",
     you: "You",
     owner: "Owner",
+    ...groups.en,
     groupRules:
       "You own this group. A bot you @mention always answers; @everyone asks them all. The others read every message and join only when it is close to their role and they have something new. Each bot sees only this group's recent messages.",
     fileUnread: "bots can't open",
     stopReplies: "Stop",
-    judging: "{name} is reading",
-    replying: "{name} is replying",
-    passed: "Nothing to add from {names}",
-    nobodySpoke: "No bot had anything to add.",
     fuse: "Stopped: the bots went back and forth for too long.",
     turnStopped: "Stopped.",
     judgeFailed: "Couldn’t decide whether to reply. Check this bot’s engine.",
@@ -339,7 +337,6 @@ export const zh: typeof en = {
     searchGroups: "搜索群聊或成员",
     noGroups: "选择至少两个 Bot 开始群聊。",
     noGroupMatch: "没有匹配的群聊。",
-    groupHint: "@ 谁，谁就回答。其他 Bot 只在话题跟自己相关时插话。",
     groupPrompt: "发消息或 @ 群里的 Bot",
     mention: "提及 Bot",
     everyone: "所有成员",
@@ -365,14 +362,11 @@ export const zh: typeof en = {
     backToList: "回到列表",
     you: "你",
     owner: "群主",
+    ...groups.zh,
     groupRules:
       "你是群主。被你 @ 的 Bot 一定回答，@everyone 是请所有 Bot 回答。其他 Bot 也会读每条消息，只在话题跟自己的角色高度相关、又有新内容时才插话。每个 Bot 只看到本群最近的消息。",
     fileUnread: "Bot 打不开",
     stopReplies: "停止",
-    judging: "{name} 正在看",
-    replying: "{name} 正在回复",
-    passed: "{names} 没有补充",
-    nobodySpoke: "没有 Bot 要补充。",
     fuse: "已停止：Bot 之间来回太久了。",
     turnStopped: "已停止。",
     judgeFailed: "没能判断要不要回复，请检查此 Bot 的引擎。",

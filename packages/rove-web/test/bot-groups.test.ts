@@ -23,3 +23,54 @@ test("a bot's invite menu lists the groups it is in apart from the ones it can s
   expect(choices.open.map((g) => g.id)).toEqual(["pair"])
   expect(groupChoices(groups, "T-moss").open.map((g) => g.id)).toEqual(["pair", "trio"])
 })
+
+const pair = groupMembers(bots.slice(0, 2))
+const [alfred, yuzu] = pair as [(typeof pair)[number], (typeof pair)[number]]
+
+test("the stream shows who said each message, joins runs by one author and never invents a time", async () => {
+  const { joinsPrevious, turnMessages } = await import("../src/bot-group-messages.ts")
+  const at = Date.UTC(2026, 11, 14, 9)
+  const msgs = turnMessages({
+    seq: 3,
+    at,
+    text: "大家好？",
+    replies: [
+      { id: 1, member: alfred, state: "done", text: "早！", at: at + 1000 },
+      { id: 2, member: yuzu, state: "silent", why: "nothing-new" },
+      { id: 3, member: alfred, state: "done", text: "需要我看什么吗？", at: at + 2000 },
+      { id: 4, member: yuzu, state: "pending", stage: "reply" },
+      { id: 5, member: yuzu, state: "failed" },
+    ],
+  })
+  expect(msgs.map((m) => [m.ref, m.who?.id ?? "you", m.state])).toEqual([
+    ["3", "you", "said"],
+    ["3.1", "alfred", "done"],
+    ["3.3", "alfred", "done"],
+    ["3.5", "yuzu", "failed"],
+  ])
+  expect(msgs.map((m, i) => joinsPrevious(msgs[i - 1], m))).toEqual([false, false, true, false])
+  const old = turnMessages({ seq: 1, text: "hi", replies: [{ member: alfred, state: "done", text: "hey" }] })
+  expect(old.map((m) => m.at)).toEqual([undefined, undefined])
+  expect(joinsPrevious(msgs[2], { ...(old[1] as (typeof old)[number]) })).toBe(false)
+  const quoted = { ...(msgs[2] as (typeof msgs)[number]), quote: { ref: "3", excerpt: "大家好？" } }
+  expect(joinsPrevious(msgs[1], quoted)).toBe(false)
+})
+
+test("the working strip lists only bots with a live row, and nothing once the turn ends", async () => {
+  const { working } = await import("../src/bot-group-messages.ts")
+  const base = { seq: 4, text: "q", open: true as const }
+  expect(
+    working({
+      ...base,
+      replies: [
+        { member: alfred, state: "pending", stage: "judge" },
+        { member: yuzu, state: "pending", stage: "reply" },
+      ],
+    }).map((w) => [w.member.id, w.act]),
+  ).toEqual([
+    ["yuzu", "replying"],
+    ["alfred", "reading"],
+  ])
+  expect(working({ seq: 4, text: "q", ended: "stopped", replies: [{ member: alfred, state: "stopped" }] })).toEqual([])
+  expect(working(null)).toEqual([])
+})

@@ -1,4 +1,4 @@
-import type { BotGroup } from "@sma1lboy/rove-core/bots/group.ts"
+import type { BotGroup, GroupMember } from "@sma1lboy/rove-core/bots/group.ts"
 import type { ReactNode } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
 import { BotAvatar } from "./bot-avatar.tsx"
@@ -27,6 +27,31 @@ export function GroupFace({
           <BotAvatar task={task(m.taskId) ?? { repo: m.id }} className={`${BOT_AVATAR} ${face}`} />
         </span>
       ))}
+    </span>
+  )
+}
+
+export function FaceStack({
+  members,
+  task,
+  size = "size-5",
+}: {
+  members: readonly GroupMember[]
+  task: (id: string) => TaskRow | undefined
+  size?: string
+}) {
+  const more = members.length - 3
+  return (
+    <span className="flex flex-none items-center" aria-hidden="true">
+      {members.slice(0, 3).map((m, i) => (
+        <span
+          key={m.taskId}
+          className={`${size} ${i ? "-ml-1.5" : ""} flex-none rounded-full bg-background ring-2 ring-background motion-safe:animate-fade-in`}
+        >
+          <BotAvatar task={task(m.taskId) ?? { repo: m.id }} className={`${BOT_AVATAR} ${size}`} />
+        </span>
+      ))}
+      {more > 0 && <span className="ml-1 font-mono text-meta text-muted-foreground">+{more}</span>}
     </span>
   )
 }

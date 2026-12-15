@@ -1,17 +1,28 @@
 import { closeSync, openSync, readSync, realpathSync, statSync } from "node:fs"
 import { basename, dirname } from "node:path"
-import { abortGroupTurn, answerGroup, runMember } from "@sma1lboy/rove-core/bots/group-run.ts"
 import {
+  applyBoard,
+  boardWrite,
+  readBoard,
+  removeBoardItem,
+  setBoardDone,
+} from "@sma1lboy/rove-core/bots/group-board.ts"
+import { abortGroupMember, abortGroupTurn, answerGroup, runMember } from "@sma1lboy/rove-core/bots/group-run.ts"
+import {
+  GROUP_THREAD_PAGE,
   type StartedTurn,
   cancelQueued,
   dissolveGroup,
   earlierTurns,
   listGroups,
   postGroup,
+  readMessage,
   readThread,
+  readThreads,
   saveGroup,
   stopGroupTurn,
   takeQueued,
+  threadTurns,
 } from "@sma1lboy/rove-core/bots/group-store.ts"
 import {
   GROUP_CALLS,
@@ -23,7 +34,7 @@ import {
   type GroupFile,
   groupMembers,
 } from "@sma1lboy/rove-core/bots/group.ts"
-import { BOT_CONNECTOR, getBot } from "@sma1lboy/rove-core/bots/store.ts"
+import { BOT_CONNECTOR, getBot, readBotFile } from "@sma1lboy/rove-core/bots/store.ts"
 import { promptAttachmentsDir } from "@sma1lboy/rove-core/env.ts"
 import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/protocol"
 import { BridgeError } from "../protocol.ts"
@@ -93,6 +104,55 @@ function groupFiles(args: Args): GroupFile[] | undefined {
     const name = typeof given.name === "string" && given.name.trim() ? given.name.trim().slice(0, 100) : basename(path)
     return { name, path, kind, bytes }
   })
+}
+
+const REF = /^[1-9]\d{0,8}(?:\.[1-9]\d{0,3})?$/
+
+function ref(args: Args, key: string): string | undefined {
+  const value = args[key]
+  if (value === undefined || value === null) return undefined
+  if (typeof value !== "string" || !REF.test(value)) throw new BridgeError("BAD_ARGS", key)
+  return value
+}
+
+const ROLE_HEAD = /what i am for|what i do|my role|role|职责|负责|我做什么|用途/i
+const SKIP_HEAD = /boundar|how i talk|边界|说话|语气|规则/i
+
+export function soulRole(soul: string): string {
+  const sections: { head: string; paras: string[] }[] = [{ head: "", paras: [] }]
+  let para: string[] = []
+  const flush = () => {
+    if (para.length) sections.at(-1)?.paras.push(para.join(" "))
+    para = []
+  }
+  for (const raw of soul.split("\n")) {
+    const line = raw.trim()
+    if (/^#{1,6}\s/.test(line)) {
+      flush()
+      sections.push({ head: line.replace(/^#+\s*/, ""), paras: [] })
+    } else if (!line) flush()
+    else para.push(line.replace(/^[-*]\s+/, ""))
+  }
+  flush()
+  const intro = /^I am [^.]+\. I work for one person, on their machine\.$/
+  const pick =
+    sections.find((s) => ROLE_HEAD.test(s.head) && s.paras.length)?.paras[0] ??
+    sections
+      .filter((s) => !SKIP_HEAD.test(s.head))
+      .flatMap((s) => s.paras)
+      .find((p) => !intro.test(p)) ??
+    ""
+  const first = pick.split(/(?<=[.。!！?？])\s*/)[0] ?? ""
+  const flat = first.replace(/\s+/g, " ").trim()
+  return flat.length > 120 ? `${flat.slice(0, 120)}…` : flat
+}
+
+function soulLine(id: string): string {
+  try {
+    return soulRole(readBotFile(id, "SOUL.md"))
+  } catch {
+    return ""
+  }
 }
 
 function answer(api: BridgeApi, started: StartedTurn): void {
@@ -172,7 +232,16 @@ export const groupOps: OpTable = {
     async run(args, { api }) {
       const files = groupFiles(args)
       const post = { text: text(args, "text", GROUP_MESSAGE_LIMIT).trim(), ...(files && { files }) }
-      const started = postGroup(text(args, "id", 36), integer(args, "updated"), post, args.queue === true)
+      let started: ReturnType<typeof postGroup>
+      try {
+        started = postGroup(text(args, "id", 36), integer(args, "updated"), post, args.queue === true, {
+          replyTo: ref(args, "replyTo"),
+          thread: ref(args, "thread"),
+        })
+      } catch (err) {
+        if (err instanceof Error && /not found/.test(err.message)) throw new BridgeError("BAD_ARGS", err.message)
+        throw err
+      }
       if ("queued" in started) return started
       answer(api, started)
       return { seq: started.group.seq }
@@ -205,8 +274,92 @@ export const groupOps: OpTable = {
     async run(args) {
       const id = text(args, "id", 36)
       const seq = integer(args, "seq")
+      if (args.member !== undefined) {
+        if (!abortGroupMember(id, seq, taskId(args, "member"))) throw new BridgeError("BAD_ARGS", "Nothing to stop")
+        return { ok: true }
+      }
       stopGroupTurn(id, seq)
       abortGroupTurn(id, seq)
+      return { ok: true }
+    },
+  },
+  "bots.groupInfo": {
+    kind: "read",
+    destructive: false,
+    wraps: "the first line of each member's SOUL.md, for the member list; nothing else of the bot",
+    async run(args) {
+      const { group } = readThread(text(args, "id", 36))
+      return { members: group.members.map((m) => ({ taskId: m.taskId, role: soulLine(m.id) })) }
+    },
+  },
+  "bots.groupThreads": {
+    kind: "read",
+    destructive: false,
+    wraps: "readThreads: the group's threads, newest first, each with its root message",
+    async run(args) {
+      const id = text(args, "id", 36)
+      const all = readThreads(id)
+      const threads = Object.entries(all)
+        .sort((a, b) => b[1].at - a[1].at)
+        .slice(0, 30)
+        .flatMap(([root, t]) => {
+          const msg = readMessage(id, root)
+          return msg ? [{ root, quote: msg.quote, count: t.seqs.length, at: t.at }] : []
+        })
+      return { threads }
+    },
+  },
+  "bots.groupThreadRead": {
+    kind: "read",
+    destructive: false,
+    wraps: "threadTurns: one thread's root message and its replies",
+    async run(args) {
+      const id = text(args, "id", 36)
+      const root = ref(args, "root") ?? ""
+      const msg = readMessage(id, root)
+      if (!msg) throw new BridgeError("BAD_ARGS", "Thread not found")
+      const before = args.before === undefined ? Number.POSITIVE_INFINITY : integer(args, "before")
+      return { root, quote: msg.quote, turns: threadTurns(id, root, before, GROUP_THREAD_PAGE) }
+    },
+  },
+  "bots.boardRead": {
+    kind: "read",
+    destructive: false,
+    wraps: "readBoard: the group's shared board",
+    async run(args) {
+      return readBoard(readThread(text(args, "id", 36)).group.id)
+    },
+  },
+  "bots.boardAdd": {
+    kind: "write",
+    destructive: false,
+    wraps: "applyBoard: the owner adds a point, todo, decision or link, optionally from a message",
+    async run(args) {
+      const id = text(args, "id", 36)
+      const write = boardWrite(args.kind, args.text, args.url)
+      if (!write) throw new BridgeError("BAD_ARGS", "Board item")
+      const from = ref(args, "from")
+      if (from && !readMessage(id, from)) throw new BridgeError("BAD_ARGS", "Message not found")
+      const { added } = applyBoard(id, [write], { kind: "owner" }, from)
+      if (!added.length) throw new BridgeError("BAD_ARGS", "Board full")
+      return { id: added[0] }
+    },
+  },
+  "bots.boardDone": {
+    kind: "write",
+    destructive: false,
+    wraps: "setBoardDone: tick or untick a todo",
+    async run(args) {
+      setBoardDone(text(args, "id", 36), text(args, "item", 12), args.done === true)
+      return { ok: true }
+    },
+  },
+  "bots.boardRemove": {
+    kind: "write",
+    destructive: true,
+    wraps: "removeBoardItem: the owner removes one board item",
+    async run(args) {
+      removeBoardItem(text(args, "id", 36), text(args, "item", 12))
       return { ok: true }
     },
   },

@@ -1,27 +1,38 @@
 import { type GroupFile, type GroupTurn, memberLabel } from "@sma1lboy/rove-core/bots/group.ts"
-import { IconPaperclip } from "@tabler/icons-react"
+import { IconArrowBackUp, IconCopy, IconMessages, IconPaperclip, IconPin, IconUser } from "@tabler/icons-react"
+import type { ReactNode } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
 import { BotAvatar } from "./bot-avatar.tsx"
+import { type GroupMsg, clock } from "./bot-group-messages.ts"
 import { t } from "./i18n/index.ts"
 import { MarkdownView } from "./markdown-view.tsx"
-import { BOT_ROW_SUB } from "./ui/bot.ts"
-import { Dots } from "./ui/dots.tsx"
+import { toast } from "./ui.ts"
+import { Button } from "./ui/button.tsx"
 import { ErrorLine } from "./ui/error-line.tsx"
-import { CHAT_BUBBLE_IN, CHAT_FILES, CHAT_SAID, chatTurnClass } from "./ui/transcript.ts"
 
-const GROUP_REPLY = "mt-4 min-w-0"
-const GROUP_REPLY_NEXT = "mt-3 min-w-0"
-const GROUP_AVATAR = "block size-7 flex-none object-contain"
-const GROUP_NAME = "block truncate text-meta leading-5 font-medium text-muted-foreground"
-const GROUP_NOTE = "m-0 mt-3 font-sans text-meta text-subtle-foreground motion-safe:animate-fade-in"
-const GROUP_FILE =
+export interface StreamActions {
+  readonly reply: (m: GroupMsg) => void
+  readonly thread?: (m: GroupMsg) => void
+  readonly board: (m: GroupMsg) => void
+  readonly reveal: (ref: string) => void
+}
+
+export interface StreamCounts {
+  readonly quoted: ReadonlyMap<string, readonly string[]>
+  readonly threads: ReadonlyMap<string, number>
+}
+
+const FACE = "block size-8 flex-none object-contain"
+const NOTE = "m-0 font-sans text-meta text-subtle-foreground"
+const META = "mt-0.5 flex flex-wrap items-center gap-x-3 font-sans text-meta"
+const FILE =
   "flex min-w-0 max-w-full items-center gap-1 rounded-full border-hairline border-border px-2 py-px text-meta text-muted-foreground"
 
 function Files({ files }: { files: readonly GroupFile[] }) {
   return (
-    <ul className={CHAT_FILES} data-group-files="">
+    <ul className="m-0 mt-1 flex list-none flex-wrap gap-1 p-0" data-group-files="">
       {files.map((file) => (
-        <li key={file.path} className={GROUP_FILE}>
+        <li key={file.path} className={FILE}>
           <IconPaperclip className="size-3.5 flex-none" aria-hidden="true" />
           <span className="truncate">{file.name}</span>
           {file.kind !== "text" && <span className="flex-none text-subtle-foreground">{t("bots.fileUnread")}</span>}
@@ -31,89 +42,164 @@ function Files({ files }: { files: readonly GroupFile[] }) {
   )
 }
 
-const names = (list: readonly { member: { name: string } }[]) => list.map((r) => r.member.name).join(", ")
+function Face({ m, task }: { m: GroupMsg; task: (id: string) => TaskRow | undefined }) {
+  if (!m.who)
+    return (
+      <span className="flex size-8 flex-none items-center justify-center rounded-full bg-secondary text-muted-foreground">
+        <IconUser className="size-4.5" aria-hidden="true" />
+      </span>
+    )
+  return <BotAvatar task={task(m.who.taskId) ?? { repo: m.who.id }} className={FACE} />
+}
 
-export function Turn({ turn, tasks }: { turn: GroupTurn; tasks: readonly TaskRow[] }) {
-  const working = turn.replies.find((r) => r.state === "pending")
-  const shown = turn.replies.filter((r) => !["pending", "silent", "stopped"].includes(r.state))
-  const said = (taskId: string) => turn.replies.some((r) => r.state === "done" && r.member.taskId === taskId)
-  const passed = turn.replies.filter((r) => r.state === "silent" && !said(r.member.taskId))
-  const quiet =
-    !working && turn.ended === "quiet" && turn.replies.length > 0 && turn.replies.every((r) => r.state === "silent")
-  const face = (member: GroupTurn["replies"][number]["member"], working: boolean) => (
-    <BotAvatar
-      task={tasks.find((row) => row.id === member.taskId) ?? { repo: member.id }}
-      action={working ? "working" : "idle"}
-      className={GROUP_AVATAR}
-    />
-  )
-  return (
-    <>
-      <div className={chatTurnClass({ role: "user", flash: false })}>
-        <div className={CHAT_BUBBLE_IN}>
-          <MarkdownView source={turn.text} />
-        </div>
-        {turn.files && turn.files.length > 0 && <Files files={turn.files} />}
+function Body({ m }: { m: GroupMsg }) {
+  if (m.state === "said" || m.state === "done")
+    return m.text ? (
+      <div className="min-w-0 text-foreground">
+        <MarkdownView source={m.text} />
       </div>
-      {shown.map((reply, i) => {
-        const { member, state } = reply
-        return (
-          <div key={`${member.taskId}-${i}`} className={i ? GROUP_REPLY_NEXT : GROUP_REPLY} data-group-reply={state}>
-            <div className="flex min-w-0 items-start gap-2.5">
-              {face(member, false)}
-              <div className="min-w-0 flex-1">
-                <strong className={GROUP_NAME}>{memberLabel(member)}</strong>
-                {state === "done" ? (
-                  <div className={`${CHAT_SAID} motion-safe:animate-fade-in`}>
-                    <MarkdownView source={reply.text ?? ""} />
-                  </div>
-                ) : (
-                  <ErrorLine>
-                    {t(
-                      state === "unavailable"
-                        ? "bots.groupUnavailable"
-                        : reply.stage === "judge"
-                          ? "bots.judgeFailed"
-                          : `bots.${state as "failed" | "interrupted"}`,
-                    )}
-                  </ErrorLine>
-                )}
-              </div>
-            </div>
+    ) : (
+      <p className={NOTE}>{t("bots.wroteBoard")}</p>
+    )
+  if (m.state === "stopped") return <p className={NOTE}>{t("bots.memberStopped", { name: m.who?.name ?? "" })}</p>
+  return (
+    <ErrorLine>
+      {t(
+        m.state === "unavailable"
+          ? "bots.groupUnavailable"
+          : m.stage === "judge"
+            ? "bots.judgeFailed"
+            : `bots.${m.state as "failed" | "interrupted"}`,
+      )}
+    </ErrorLine>
+  )
+}
+
+function Tool(props: { label: string; icon: ReactNode; onClick: () => void; part: string }) {
+  return (
+    <Button
+      variant="icon"
+      aria-label={props.label}
+      title={props.label}
+      data-msg-action={props.part}
+      onClick={props.onClick}
+    >
+      {props.icon}
+    </Button>
+  )
+}
+
+export function Row(props: {
+  m: GroupMsg
+  head: boolean
+  task: (id: string) => TaskRow | undefined
+  locale: string
+  act: StreamActions
+  counts: StreamCounts
+}) {
+  const { m, head, act } = props
+  const said = (m.state === "said" || m.state === "done") && !!m.text
+  const quoted = props.counts.quoted.get(m.ref) ?? []
+  const threaded = props.counts.threads.get(m.ref) ?? 0
+  const name = m.who ? memberLabel(m.who) : t("bots.you")
+  const icon = "size-4"
+  return (
+    <div
+      data-msg={m.ref}
+      tabIndex={-1}
+      className={`group/msg relative flex gap-2.5 rounded-md px-2 ${head ? "mt-2.5 pt-1" : ""} pb-0.5 transition-colors duration-150 hover:bg-accent/50 focus-within:bg-accent/50 motion-safe:animate-fade-in data-flash:bg-primary-soft`}
+    >
+      <div className="w-8 flex-none">{head && <Face m={m} task={props.task} />}</div>
+      <div className="min-w-0 flex-1">
+        {head && (
+          <div className="flex min-w-0 items-baseline gap-2 leading-5">
+            <strong className="truncate text-body font-semibold text-foreground">{name}</strong>
+            {m.at && (
+              <time
+                className="flex-none font-sans text-meta text-subtle-foreground"
+                dateTime={new Date(m.at).toISOString()}
+              >
+                {clock(m.at, props.locale)}
+              </time>
+            )}
           </div>
-        )
-      })}
-      {working && (
-        <div
-          className={`${shown.length ? GROUP_REPLY_NEXT : GROUP_REPLY} flex min-w-0 items-center gap-2.5`}
-          data-group-working={working.stage ?? "reply"}
-        >
-          {face(working.member, true)}
-          <span className={BOT_ROW_SUB}>
-            {t(working.stage === "judge" ? "bots.judging" : "bots.replying", { name: working.member.name })} <Dots />
-          </span>
+        )}
+        {m.quote && (
+          <Button
+            variant="row"
+            data-msg-quote={m.quote.ref}
+            className="mt-0.5 flex max-w-full cursor-pointer items-center gap-1.5 border-l-2 border-border pl-2 text-left font-sans text-meta text-muted-foreground hover:border-primary hover:text-foreground"
+            onClick={() => act.reveal(m.quote?.ref ?? "")}
+          >
+            <IconArrowBackUp className="size-3.5 flex-none" aria-hidden="true" />
+            <span className="flex-none font-medium">{m.quote.member?.name ?? t("bots.you")}</span>
+            <span className="truncate">{m.quote.excerpt}</span>
+          </Button>
+        )}
+        <Body m={m} />
+        {m.files && m.files.length > 0 && <Files files={m.files} />}
+        {(quoted.length > 0 || threaded > 0 || (m.board?.length ?? 0) > 0) && (
+          <div className={META}>
+            {quoted.length > 0 && (
+              <Button variant="link" data-msg-replies={m.ref} onClick={() => act.reveal(quoted[0] ?? "")}>
+                {quoted.length === 1 ? t("bots.replyOne") : t("bots.replyMany", { count: quoted.length })}
+              </Button>
+            )}
+            {threaded > 0 && act.thread && (
+              <Button variant="link" data-msg-thread={m.ref} onClick={() => act.thread?.(m)}>
+                {t("bots.inThread")}
+              </Button>
+            )}
+            {m.board && m.board.length > 0 && m.text && (
+              <span className="text-subtle-foreground">{t("bots.boardCount", { count: m.board.length })}</span>
+            )}
+          </div>
+        )}
+      </div>
+      {said && (
+        <div className="absolute -top-3 right-2 z-1 flex gap-0.5 rounded-md border-hairline border-border bg-popover p-0.5 pointer-events-none opacity-0 shadow-popover transition-opacity duration-150 group-hover/msg:pointer-events-auto group-hover/msg:opacity-100 group-focus-within/msg:pointer-events-auto group-focus-within/msg:opacity-100">
+          <Tool
+            part="reply"
+            label={t("bots.reply")}
+            icon={<IconArrowBackUp className={icon} />}
+            onClick={() => act.reply(m)}
+          />
+          {act.thread && (
+            <Tool
+              part="thread"
+              label={t("bots.openThread")}
+              icon={<IconMessages className={icon} />}
+              onClick={() => act.thread?.(m)}
+            />
+          )}
+          <Tool
+            part="board"
+            label={t("bots.toBoard")}
+            icon={<IconPin className={icon} />}
+            onClick={() => act.board(m)}
+          />
+          <Tool
+            part="copy"
+            label={t("bots.copy")}
+            icon={<IconCopy className={icon} />}
+            onClick={() =>
+              void navigator.clipboard.writeText(m.text).then(
+                () => toast(t("bots.copied")),
+                () => {},
+              )
+            }
+          />
         </div>
       )}
-      {!working && !quiet && passed.length > 0 && (
-        <p className={GROUP_NOTE} data-group-passed="">
-          {t("bots.passed", { names: names(passed) })}
-        </p>
-      )}
-      {quiet && (
-        <p className={GROUP_NOTE} data-group-quiet="">
-          {t("bots.nobodySpoke")}
-        </p>
-      )}
-      {turn.ended === "fuse" && (
-        <p className={GROUP_NOTE} data-group-fuse="">
-          {t("bots.fuse")}
-        </p>
-      )}
-      {turn.ended === "stopped" && (
-        <p className={GROUP_NOTE} data-group-stopped="">
-          {t("bots.turnStopped")}
-        </p>
-      )}
-    </>
+    </div>
+  )
+}
+
+export function TurnNote({ turn }: { turn: GroupTurn }) {
+  if (turn.ended !== "fuse" && turn.ended !== "stopped") return null
+  return (
+    <p className={`${NOTE} ml-12 mt-1`} data-group-ended={turn.ended}>
+      {t(turn.ended === "fuse" ? "bots.fuse" : "bots.turnStopped")}
+    </p>
   )
 }
