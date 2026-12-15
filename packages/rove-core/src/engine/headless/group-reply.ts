@@ -1,6 +1,6 @@
 import { writeFileSync } from "node:fs"
 import { setRoveEnv } from "@sma1lboy/rove-daemon/compat-env"
-import { GROUP_TYPING_MARK } from "../../bots/group.ts"
+import { GROUP_TEXT_MARK } from "../../bots/group.ts"
 import { engineEntry } from "../registry.ts"
 import type { HeadlessHost } from "./live.ts"
 
@@ -10,6 +10,8 @@ const JUDGE: Record<string, readonly string[]> = {
   claude: ["--judge", "--effort", "low"],
   codex: ["-c", 'model_reasoning_effort="low"'],
 }
+const REPLY: Record<string, readonly string[]> = { claude: ["--group"] }
+const FRAME_MS = 120
 
 export async function runGroupReply([engine = "", model, mode]: string[]): Promise<void> {
   setRoveEnv("HEADLESS", "1")
@@ -17,18 +19,22 @@ export async function runGroupReply([engine = "", model, mode]: string[]): Promi
   if (!headless) throw new Error("No headless engine")
   const prompt = await Bun.stdin.text()
   let reply = ""
-  let typed = mode === "judge"
+  let shown = ""
+  let sent = 0
   const result = Promise.withResolvers<string>()
   const host: HeadlessHost = {
     cwd: process.cwd(),
     say: ignore,
     note: ignore,
     stream: (delta) => {
-      if (typed || !delta.trim()) return
-      typed = true
-      writeFileSync(2, GROUP_TYPING_MARK)
+      if (mode === "judge") return
+      shown += delta
+      if (!shown.trim() || Date.now() - sent < FRAME_MS) return
+      sent = Date.now()
+      writeFileSync(2, `${GROUP_TEXT_MARK}${Buffer.from(shown).toString("base64")}\n`)
     },
     settle: (text) => {
+      shown = ""
       if (text.trim()) reply = text.trim()
     },
     tool: ignore,
@@ -43,8 +49,8 @@ export async function runGroupReply([engine = "", model, mode]: string[]): Promi
     session: ignore,
   }
   const run = await headless.load()
-  const effort = mode === "judge" ? (JUDGE[engine] ?? []) : []
-  const session = await run([...(model ? ["--model", model] : []), ...effort], host)
+  const flags = (mode === "judge" ? JUDGE : REPLY)[engine] ?? []
+  const session = await run([...(model ? ["--model", model] : []), ...flags], host)
   process.once("SIGTERM", () => {
     session.close()
     process.exit(1)

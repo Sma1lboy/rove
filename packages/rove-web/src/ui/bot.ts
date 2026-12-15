@@ -8,6 +8,18 @@ export const BOT_AVATAR_INLINE = "inline-block size-4 flex-none object-contain a
 export const BOT_AVATAR_HERO = `${BOT_AVATAR} size-16`
 export const BOT_ROW = "min-h-[calc(var(--rail-row)+14px)] gap-2.5"
 export const BOT_ROW_TEXT = "flex min-w-0 flex-auto flex-col leading-[1.3]"
+const MEMBER_TONES = [
+  "text-syntax-function",
+  "text-syntax-type",
+  "text-syntax-string",
+  "text-syntax-number",
+  "text-info",
+  "text-syntax-operator",
+]
+export function memberTone(members: readonly { taskId: string }[] | undefined, taskId?: string): string {
+  const at = members?.findIndex((m) => m.taskId === taskId) ?? -1
+  return at < 0 ? "text-foreground" : (MEMBER_TONES[at % MEMBER_TONES.length] ?? "text-foreground")
+}
 export const BOT_ROW_SUB = "truncate text-meta text-subtle-foreground"
 export const BOT_ASKS_LINK = `cursor-pointer underline decoration-dotted underline-offset-2 ${EASE_COLORS} hover:text-foreground`
 

@@ -65,13 +65,14 @@ const states = (turn: GroupTurn | null) => turn?.replies.map((r) => `${r.member.
 const said = () => prompts.filter((p) => !p.judge).map((p) => p.id)
 
 test("greeting or asking the whole group reaches every bot without a judgment; closings and narration do not", async () => {
-  const group = await create()
   for (const hello of ["大家好？", "hi everyone", "各位怎么看这个方案", "Everyone?", "All?", "everyone ready?"]) {
+    const group = await create()
     prompts.length = 0
     const { turn } = await send(group, hello)
     expect(prompts.slice(0, 4).every((p) => !p.judge)).toBe(true)
     expect(states(turn)).toEqual(["desk:done", "quill:done", "scout:done", "writer:done"])
   }
+  const group = await create()
   for (const text of ["谢谢大家", "我跟大家说过了", "all tests passed", "everyone's PRs are merged", "`大家好`"]) {
     prompts.length = 0
     const { turn } = await send(group, text)
@@ -90,7 +91,7 @@ test("a question nobody claims goes to the best-fitting bot, not the first; ackn
   const asked = await send(group, "why is CI red?")
   expect(said()).toEqual(["desk"])
   expect(asked.turn?.replies.find((r) => r.member.id === "desk")).toMatchObject({ state: "done", why: "asked" })
-  expect(asked.turn?.calls).toBe(8)
+  expect(asked.turn?.calls).toBe(5)
   prompts.length = 0
   verdict = () => ({ speak: true, why: "asked", fit: 3, ask: true })
   for (const text of ["好的", "收到", "ok", "不用回，我记一下", "大家好，不用回复"]) {
@@ -139,10 +140,10 @@ test("a question that only mentions not replying still gets an answer, and the f
 test("a reply prompt asks for a short greeting back, never a résumé, and quotes stay context", async () => {
   const group = await create()
   await send(group, "大家好？")
-  expect(prompts[0].input).toContain("A greeting gets a short, friendly greeting")
+  expect(prompts[0].input).toContain("do not state your name or role, describe your work, or offer help")
 })
 
-test("first judgments run three at once; one bot can be stopped while the others finish", async () => {
+test("first judgments run at once; one bot can be stopped while the others finish", async () => {
   const group = await create()
   const held = new Map<string, (v: string) => void>()
   let gate = true
@@ -159,9 +160,9 @@ test("first judgments run three at once; one bot can be stopped while the others
     })
   }
   await run("groupSend", { id: group.id, updated: group.updated, text: "thoughts?" })
-  for (let i = 0; i < 50 && held.size < 3; i++) await setImmediate()
+  for (let i = 0; i < 50 && held.size < 4; i++) await setImmediate()
   const busy = await read(group.id)
-  expect(busy.turn?.replies.filter((r) => r.state === "pending" && r.stage === "judge")).toHaveLength(3)
+  expect(busy.turn?.replies.filter((r) => r.state === "pending" && r.stage === "judge")).toHaveLength(4)
   const first = [...held.keys()].find((id) => id !== "writer") ?? ""
   const stopped = busy.turn?.replies.find((r) => r.member.id === first)?.member.taskId
   await run("groupStop", { id: group.id, seq: busy.group.seq, member: stopped })
@@ -173,30 +174,6 @@ test("first judgments run three at once; one bot can be stopped while the others
   expect(end.turn?.ended).toBe("quiet")
   expect(said()).toContain("writer")
   expect(said()).not.toContain(first)
-})
-
-test("stopping a bot that is waiting its turn takes it off the working list at once", async () => {
-  const group = await create()
-  let release = () => {}
-  groupDeps.run = (_, bot, input, opts) => {
-    prompts.push({ id: bot.id, input, judge: !!opts.judge })
-    if (opts.judge) return Promise.resolve(JSON.stringify({ speak: false, why: "nothing-new" }))
-    if (prompts.filter((p) => !p.judge).length > 1) return Promise.resolve(`result from ${bot.id}`)
-    return new Promise((done) => {
-      release = () => done(`result from ${bot.id}`)
-    })
-  }
-  await run("groupSend", { id: group.id, updated: group.updated, text: "@everyone status?" })
-  for (let i = 0; i < 50 && !said().length; i++) await setImmediate()
-  const busy = await read(group.id)
-  const waiting = busy.turn?.replies.find((r) => r.stage === "queued")
-  await run("groupStop", { id: group.id, seq: busy.group.seq, member: waiting?.member.taskId })
-  const now = await read(group.id)
-  expect(now.turn?.replies.find((r) => r.id === waiting?.id)?.state).toBe("stopped")
-  release()
-  const end = await settle(group.id)
-  expect(said()).not.toContain(waiting?.member.id)
-  expect(end.turn?.replies.find((r) => r.id === waiting?.id)?.state).toBe("stopped")
 })
 
 test("a reply quotes by id: quoting a bot reaches it, the quote's own @ and greetings do not count, forged ids are refused", async () => {
@@ -245,7 +222,7 @@ test("a thread keeps its own replies, index and context", async () => {
   await expect(run("groupThreadRead", { id: group.id, root: "42" })).rejects.toThrow()
 })
 
-test("a bot writes the board from the end of its reply; the block is removed, the bot is the author, and Stop writes nothing", async () => {
+test("a bot writes the board only when the owner asks; the block is removed, the bot is the author, and Stop writes nothing", async () => {
   const group = await create()
   verdict = (id) => ({ speak: id === "quill", why: "adds" })
   answer = (id) =>
@@ -253,7 +230,14 @@ test("a bot writes the board from the end of its reply; the block is removed, th
       "Notes",
       id,
     )
-  const { turn } = await send(group, "write the notes")
+  const unasked = await send(group, "write the notes")
+  expect(unasked.turn?.replies.find((r) => r.member.id === "quill")).toMatchObject({ text: "quill are drafted." })
+  expect(unasked.turn?.replies.some((r) => r.board)).toBe(false)
+  expect((await run<{ items: unknown[] }>("boardRead", { id: group.id })).items).toEqual([])
+  expect(prompts.find((p) => !p.judge)?.input).not.toContain("```board")
+  prompts.length = 0
+  const { turn } = await send(group, "write the notes and put them on the board")
+  expect(prompts.find((p) => !p.judge)?.input).toContain("```board")
   const quill = turn?.replies.find((r) => r.member.id === "quill")
   expect(quill?.text).toBe("quill are drafted.")
   const board = await run<{ items: { id: string; kind: string; by: unknown; from?: string; url?: string }[] }>(
@@ -266,7 +250,7 @@ test("a bot writes the board from the end of its reply; the block is removed, th
     from: `${turn?.seq}.${quill?.id}`,
   })
   answer = () => "done\n\n```board\ndone: b-1\n```"
-  await send(group, "tick it")
+  await send(group, "tick it on the board")
   expect((await run<{ items: { done?: unknown }[] }>("boardRead", { id: group.id })).items[0].done).toMatchObject({
     by: { kind: "bot" },
   })
@@ -276,8 +260,8 @@ test("a bot writes the board from the end of its reply; the block is removed, th
     return opts.judge ? JSON.stringify({ speak: bot.id === "quill", why: "adds" }) : late.promise
   }
   const now = await read(group.id)
-  await run("groupSend", { id: group.id, updated: now.group.updated, text: "more" })
-  for (let i = 0; i < 100 && !prompts.some((p) => !p.judge && p.id === "quill" && p.input.includes("more")); i++)
+  await run("groupSend", { id: group.id, updated: now.group.updated, text: "more for the board" })
+  for (let i = 0; i < 100 && !prompts.some((p) => !p.judge && p.id === "quill" && p.input.includes("more for")); i++)
     await setImmediate()
   await run("groupStop", { id: group.id, seq: now.group.seq + 1 })
   late.resolve("x\n\n```board\npoint: too late\n```")
@@ -289,10 +273,10 @@ test("a reply that is only a board block still lands, and a fenced example mid-r
   const group = await create()
   verdict = (id) => ({ speak: id === "desk", why: "adds" })
   answer = () => "```board\npoint: only this\n```"
-  const { turn } = await send(group, "note it")
+  const { turn } = await send(group, "note it on the board")
   expect(turn?.replies.find((r) => r.member.id === "desk")).toMatchObject({ state: "done", text: "", board: ["b-1"] })
   answer = () => "Like this:\n```board\npoint: example\n```\nThat is the syntax."
-  await send(group, "how?")
+  await send(group, "how do I use the board?")
   expect((await run<{ items: unknown[] }>("boardRead", { id: group.id })).items).toHaveLength(1)
 })
 
@@ -336,39 +320,43 @@ test("member info shows what each bot is for, never its intro line or its bounda
   expect(soulRole("# 小助手\n\n## 边界\n\n- 不删文件\n\n## 职责\n\n- 整理日程和提醒")).toBe("整理日程和提醒")
 })
 
-test("a reply shows as typing only once its first text streams; judging, queued, stopped and finished rows never do", async () => {
+test("a reply shows as typing, with the words so far, only once its text streams; judging, queued, stopped and finished rows never do", async () => {
   const group = await create()
   const typingRows = async () =>
     (await read(group.id)).turn?.replies.filter((r) => r.typing).map((r) => `${r.member.id}:${r.state}`) ?? []
   const seen: { at: string; rows: string[] }[] = []
   const hooks: (string | undefined)[] = []
+  const partials: (string | undefined)[] = []
   verdict = (id) => (id === "writer" ? { speak: true, why: "expertise", fit: 3 } : { speak: false, why: "not-mine" })
   groupDeps.run = async (_, bot, input, opts) => {
     prompts.push({ id: bot.id, input, judge: !!opts.judge })
     hooks.push(opts.judge ? (opts.onText ? "judge-with-hook" : undefined) : bot.id)
     seen.push({ at: `${bot.id}:${opts.judge ? "judge" : "before-text"}`, rows: await typingRows() })
     if (opts.judge) return JSON.stringify(verdict(bot.id, input))
-    opts.onText?.()
-    opts.onText?.()
+    opts.onText?.("PA")
+    seen.push({ at: `${bot.id}:passing`, rows: await typingRows() })
+    opts.onText?.("Draft so far\n```board\npoint: x")
     seen.push({ at: `${bot.id}:after-text`, rows: await typingRows() })
+    partials.push((await read(group.id)).turn?.replies.find((r) => r.typing)?.partial)
     return answer(bot.id)
   }
   const { turn } = await send(group, "how should we word the release note?")
   expect(hooks.filter((h) => h === "judge-with-hook")).toEqual([])
   expect(seen.filter((s) => !s.at.endsWith("after-text")).every((s) => s.rows.length === 0)).toBe(true)
   expect(seen.find((s) => s.at === "writer:after-text")?.rows).toEqual(["writer:pending"])
+  expect(partials).toEqual(["Draft so far"])
   expect(turn?.replies.some((r) => r.typing)).toBe(false)
   expect(states(turn)).toEqual(["desk:silent", "quill:silent", "scout:silent", "writer:done"])
 
   seen.length = 0
-  let late: (() => void) | undefined
+  let late: ((soFar: string) => void) | undefined
   groupDeps.run = async (_, bot, input, opts) => {
     if (opts.judge) return JSON.stringify(verdict(bot.id, input))
     late = opts.onText
     return answer(bot.id)
   }
   const done = await send(group, "@desk ping")
-  late?.()
+  late?.("late words")
   expect((await read(group.id)).turn?.replies.some((r) => r.typing)).toBe(false)
   expect(states(done.turn)).toContain("desk:done")
 
@@ -376,7 +364,7 @@ test("a reply shows as typing only once its first text streams; judging, queued,
     if (opts.judge) return JSON.stringify(verdict(bot.id, input))
     const now = await read(group.id)
     await run("groupStop", { id: group.id, seq: now.group.seq, member: `T-${bot.id}` })
-    opts.onText?.()
+    opts.onText?.("after stop")
     seen.push({ at: `${bot.id}:after-stop`, rows: await typingRows() })
     return answer(bot.id)
   }
@@ -386,14 +374,130 @@ test("a reply shows as typing only once its first text streams; judging, queued,
   expect(states(stopped.turn)).toContain("scout:stopped")
 })
 
-test("the first-text marker is found once even when it arrives split across stderr chunks", async () => {
-  const { typingWatch } = await import("@sma1lboy/rove-core/bots/group-run.ts")
-  const { GROUP_TYPING_MARK } = await import("@sma1lboy/rove-core/bots/group.ts")
-  let hits = 0
-  const watch = typingWatch(() => hits++)
-  const cut = 7
-  expect(watch(`warning: x\n${GROUP_TYPING_MARK.slice(0, cut)}`)).toBe(false)
-  expect(watch(GROUP_TYPING_MARK.slice(cut))).toBe(true)
-  expect(hits).toBe(1)
-  expect(typingWatch(() => hits++)("rove-group-typing\n")).toBe(false)
+test("streamed text is read from stderr frames even when one arrives split across chunks", async () => {
+  const { textWatch } = await import("@sma1lboy/rove-core/bots/group-run.ts")
+  const { GROUP_TEXT_MARK } = await import("@sma1lboy/rove-core/bots/group.ts")
+  const got: string[] = []
+  const watch = textWatch((text) => got.push(text))
+  const frame = (text: string) => `${GROUP_TEXT_MARK}${Buffer.from(text).toString("base64")}\n`
+  const second = frame("你好，世界")
+  watch(`warning: x\n${frame("你好")}${second.slice(0, 9)}`)
+  watch(second.slice(9))
+  watch("rove-group-text:bm9wZQ==\n")
+  expect(got).toEqual(["你好", "你好，世界"])
+})
+
+test("an @ needs no space around it, a name at the start of the message calls that bot, and asking who knows is an open question", async () => {
+  const { groupOwed, groupMembers, interrupts, wantsBoard } = await import("@sma1lboy/rove-core/bots/group.ts")
+  const crew = groupMembers([
+    { id: "scout", taskId: "1", name: "Scout" },
+    { id: "ledger", taskId: "2", name: "Ledger" },
+    { id: "wen", taskId: "3", name: "小文" },
+    { id: "rev", taskId: "4", name: "Code Reviewer" },
+  ])
+  const owed = (text: string) => {
+    const got = groupOwed(crew, { text }).map((m) => m.name)
+    return got.length === crew.length ? "all" : got.join("+")
+  }
+  const cases: [string, string][] = [
+    ["@Scout查一下", "Scout"],
+    ["问下@Ledger 多少钱", "Ledger"],
+    ["＠小文改一下", "小文"],
+    ["@Code Reviewer 看下", "Code Reviewer"],
+    ["Scout 你怎么看", "Scout"],
+    ["小文，帮我改改", "小文"],
+    ["Scout and Ledger, can you compare?", "Scout+Ledger"],
+    ["Scout 说得对", ""],
+    ["mail scout@example.com or see @Scouts", ""],
+    ["@所有人 看下", "all"],
+    ["@all status", "all"],
+    ["麻烦大家都说一下自己的看法", "all"],
+    ["每个人都说说", "all"],
+    ["你们谁懂 k8s", ""],
+    ["大家有没有用过 Aurora 的", ""],
+    ["好的，那就这么办", ""],
+    ["Scout, thanks", "Scout"],
+  ]
+  expect(cases.map(([text]) => [text, owed(text)])).toEqual(cases)
+  expect(["等等，先别管 EKS 了", "停", "wait, not that", "先别发", "算了"].map(interrupts)).toEqual(Array(5).fill(true))
+  expect(["停机时间多久", "不对称加密怎么选", "waiting on CI", "等等也行"].map(interrupts)).toEqual(
+    Array(4).fill(false),
+  )
+  expect(["把这条记到白板", "add a todo for it", "记一下这个结论"].map(wantsBoard)).toEqual([true, true, true])
+  expect(["我们现在用 RDS，值得迁吗？", "onboarding plan?"].map(wantsBoard)).toEqual([false, false])
+  const group = await create()
+  verdict = () => ({ speak: false, why: "not-mine", fit: 1, ask: true })
+  const open = await send(group, "你们谁懂 k8s")
+  expect(open.turn?.replies.filter((r) => r.state === "done")).toHaveLength(1)
+  prompts.length = 0
+  const quiet = await send(group, "好的，那就这么办")
+  expect(prompts).toEqual([])
+  expect(quiet.turn?.calls).toBe(0)
+})
+
+test("bots asked together write at the same time and line up by whose first words arrive, and that order stays", async () => {
+  const group = await create()
+  const live = new Map<string, { say: (text: string) => void; end: (text: string) => void }>()
+  groupDeps.run = (_, bot, input, opts) => {
+    prompts.push({ id: bot.id, input, judge: !!opts.judge })
+    return new Promise((done) => live.set(bot.id, { say: (text) => opts.onText?.(text), end: done }))
+  }
+  await run("groupSend", { id: group.id, updated: group.updated, text: "@everyone status?" })
+  for (let i = 0; i < 50 && live.size < 4; i++) await setImmediate()
+  expect(live.size).toBe(4)
+  const row = async () =>
+    (await read(group.id)).turn?.replies.filter((r) => r.partial || r.text).map((r) => r.member.id)
+  live.get("quill")?.say("quill starts")
+  live.get("scout")?.say("scout starts")
+  expect((await row())?.slice(0, 2)).toEqual(["quill", "scout"])
+  live.get("writer")?.end("writer lands whole")
+  for (let i = 0; i < 20; i++) await setImmediate()
+  expect((await row())?.slice(0, 3)).toEqual(["quill", "scout", "writer"])
+  live.get("scout")?.end("scout done")
+  live.get("desk")?.end("desk done")
+  live.get("quill")?.end("quill done")
+  const end = await settle(group.id)
+  expect(end.turn?.replies.map((r) => `${r.member.id}:${r.state}`)).toEqual([
+    "quill:done",
+    "scout:done",
+    "writer:done",
+    "desk:done",
+  ])
+})
+
+test("when some bots stay quiet and two join on their own, the one that writes first stays on top", async () => {
+  const group = await create()
+  const live = new Map<string, { say: (text: string) => void; end: (text: string) => void }>()
+  groupDeps.run = (_, bot, input, opts) => {
+    prompts.push({ id: bot.id, input, judge: !!opts.judge })
+    if (opts.judge)
+      return Promise.resolve(JSON.stringify({ speak: bot.id === "scout" || bot.id === "quill", why: "expertise" }))
+    return new Promise((done) => live.set(bot.id, { say: (text) => opts.onText?.(text), end: done }))
+  }
+  await run("groupSend", { id: group.id, updated: group.updated, text: "how should we ship this" })
+  for (let i = 0; i < 80 && live.size < 2; i++) await setImmediate()
+  const before = (await read(group.id)).turn?.replies.map((r) => r.member.id) ?? []
+  const [upper, lower] = ["scout", "quill"].toSorted((a, b) => before.indexOf(a) - before.indexOf(b))
+  const shown = async () =>
+    (await read(group.id)).turn?.replies.filter((r) => r.partial || r.text).map((r) => r.member.id)
+  live.get(lower)?.say("the lower row writes first")
+  expect(await shown()).toEqual([lower])
+  live.get(upper)?.say("the upper row writes second")
+  expect(await shown()).toEqual([lower, upper])
+  live.get(upper)?.end("upper finishes first")
+  for (let i = 0; i < 20; i++) await setImmediate()
+  expect(await shown()).toEqual([lower, upper])
+  live.get(lower)?.end("lower finishes last")
+  const end = await settle(group.id)
+  expect(end.turn?.replies.filter((r) => r.text).map((r) => r.member.id)).toEqual([lower, upper])
+})
+
+test("saying hello to everyone ten times gets every bot's answer every time", async () => {
+  let group = await create()
+  for (let i = 0; i < 10; i++) {
+    const next = await send(group, "你们好")
+    group = next.group
+    expect(next.turn?.replies.filter((r) => r.state === "done")).toHaveLength(names.length)
+    expect(next.turn?.calls).toBe(names.length)
+  }
 })

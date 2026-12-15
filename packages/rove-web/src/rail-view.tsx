@@ -3,6 +3,7 @@ import type { MouseEvent, ReactNode } from "react"
 import { memo, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef } from "react"
 import type { TaskRow, TasksPayload } from "rove-bridge/protocol"
 import { newGroup } from "./bot-group-dialog.tsx"
+import { groupMenu } from "./bot-group-dialog.tsx"
 import { GroupRailRows, withGroupRows } from "./bot-group-rows.tsx"
 import { openNewBot } from "./bots-dialog.tsx"
 import { botNeedsCount, isBot, loadBotFace, watchNewBots } from "./bots.ts"
@@ -324,7 +325,13 @@ export const RailView = memo(function RailView({ model, narrow }: { model: AppMo
   )
   const withGroups = (body: ReactNode[]) =>
     withGroupRows(body, rows, filters.collapsed, filters.search.active ? filters.search.query : "", (query) => (
-      <GroupRailRows key="bot-groups" model={model} query={query} task={(id) => byId.get(id)} />
+      <GroupRailRows
+        key="bot-groups"
+        model={model}
+        query={query}
+        task={(id) => byId.get(id)}
+        menu={(e, group) => openMenu(e, groupMenu(model, group))}
+      />
     ))
   const archive = picked.size > 0 && <ArchiveButton model={model} picked={picked} clear={clearPick} />
   const nav = (

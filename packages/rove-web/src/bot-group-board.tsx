@@ -1,17 +1,27 @@
 import type { BoardItem, BoardKind, GroupBoard } from "@sma1lboy/rove-core/bots/group.ts"
-import { IconArrowBackUp, IconCheck, IconTrash } from "@tabler/icons-react"
-import { type FormEvent, useState } from "react"
+import {
+  IconArrowBackUp,
+  IconCheck,
+  IconFlag,
+  IconLink,
+  IconPlus,
+  IconPointFilled,
+  IconTrash,
+} from "@tabler/icons-react"
+import { type FormEvent, useEffect, useRef, useState } from "react"
 import { clock } from "./bot-group-messages.ts"
 import { t } from "./i18n/index.ts"
 import type { AppModel } from "./model.ts"
 import type { Remembered } from "./remembered.ts"
 import { toast } from "./ui.ts"
+import { BOT_SECTION as SECTION, BOT_HEAD as SECTION_HEAD } from "./ui/bot.ts"
 import { Button } from "./ui/button.tsx"
 import { Segmented } from "./ui/segmented.tsx"
 import { SectionPending } from "./ui/stale.tsx"
 import { INPUT } from "./ui/text.ts"
 
-const KINDS: readonly BoardKind[] = ["point", "todo", "decision", "link"]
+const KINDS: readonly BoardKind[] = ["todo", "decision", "point", "link"]
+const LEAD = { decision: IconFlag, point: IconPointFilled, link: IconLink } as const
 const KIND_LABEL = {
   point: "bots.boardPoint",
   todo: "bots.boardTodo",
@@ -22,16 +32,19 @@ const KIND_LABEL = {
 function Item(props: {
   item: BoardItem
   locale: string
+  marked: boolean
   run: (op: string, args: Record<string, unknown>) => void
   reveal: (ref: string) => void
 }) {
   const { item } = props
   const by = item.by.kind === "owner" ? t("bots.you") : item.by.member.name
   const done = !!item.done
+  const Lead = item.kind === "todo" ? IconCheck : LEAD[item.kind]
   return (
     <li
-      className="group/item flex min-w-0 gap-2 rounded-md px-2 py-1.5 hover:bg-accent/50 motion-safe:animate-fade-in"
+      className="group/item relative -mx-2 flex min-w-0 gap-2 rounded-md px-2 py-1.5 transition-colors duration-150 hover:bg-accent/50 motion-safe:animate-fade-in data-flash:bg-primary-soft"
       data-board-item={item.id}
+      data-flash={props.marked ? "" : undefined}
       data-board-kind={item.kind}
     >
       {item.kind === "todo" ? (
@@ -51,7 +64,12 @@ function Item(props: {
           </span>
         </label>
       ) : (
-        <span className="mt-0.5 flex-none font-mono text-meta text-subtle-foreground">{t(KIND_LABEL[item.kind])}</span>
+        <span className="mt-0.5 grid size-4 flex-none place-items-center" title={t(KIND_LABEL[item.kind])}>
+          <Lead
+            className={`size-3.5 ${item.kind === "decision" ? "text-primary" : "text-subtle-foreground"}`}
+            aria-label={t(KIND_LABEL[item.kind])}
+          />
+        </span>
       )}
       <div className="min-w-0 flex-1">
         <p className={`m-0 break-words text-body ${done ? "text-muted-foreground line-through" : "text-foreground"}`}>
@@ -67,7 +85,7 @@ function Item(props: {
           {by} · {clock(item.at, props.locale)}
         </p>
       </div>
-      <span className="flex flex-none items-start gap-0.5 opacity-0 transition-opacity group-hover/item:opacity-100 group-focus-within/item:opacity-100 touch:opacity-100">
+      <span className="absolute top-1 right-1 flex items-start gap-0.5 rounded-md bg-popover opacity-0 transition-opacity group-hover/item:opacity-100 group-focus-within/item:opacity-100 touch:static touch:flex-none touch:bg-transparent touch:opacity-100">
         {item.from && (
           <Button
             variant="icon"
@@ -98,11 +116,20 @@ export function BoardPane(props: {
   read: Remembered<GroupBoard>
   locale: string
   reveal: (ref: string) => void
+  marked: readonly string[]
 }) {
   const { model, id, read } = props
+  const [adding, setAdding] = useState(false)
   const [kind, setKind] = useState<BoardKind>("point")
   const [text, setText] = useState("")
   const [url, setUrl] = useState("")
+  const box = useRef<HTMLElement>(null)
+  const first = props.marked[0]
+  const loaded = !!read.value
+  useEffect(() => {
+    if (first && loaded)
+      box.current?.querySelector(`[data-board-item="${CSS.escape(first)}"]`)?.scrollIntoView({ block: "center" })
+  }, [first, loaded])
   const run = (op: string, args: Record<string, unknown>) =>
     void model.client
       .request(op, { id, ...args })
@@ -117,53 +144,101 @@ export function BoardPane(props: {
       .then(() => {
         setText("")
         setUrl("")
+        setAdding(false)
       })
       .catch(() => toast(t("bots.boardError"), "error"))
       .finally(read.reload)
   }
-  if (!read.value) return <SectionPending {...read} onRetry={read.reload} rows={3} />
-  const items = [...read.value.items].reverse()
+  const items = [...(read.value?.items ?? [])].reverse()
+  const open = KINDS.flatMap((k) => items.filter((item) => !item.done && item.kind === k))
+  const done = items.filter((item) => item.done)
+  const row = (item: BoardItem) => (
+    <Item
+      key={item.id}
+      item={item}
+      locale={props.locale}
+      marked={props.marked.includes(item.id)}
+      run={run}
+      reveal={props.reveal}
+    />
+  )
   return (
-    <div className="flex min-h-0 flex-col gap-3" data-group-board="">
-      <form className="flex flex-col gap-2 px-2" onSubmit={add}>
-        <Segmented
-          label={t("bots.sideBoard")}
-          value={kind}
-          picks={KINDS.map((k) => ({ value: k, label: t(KIND_LABEL[k]) }))}
-          onPick={setKind}
-        />
-        <input
-          className={INPUT}
-          value={text}
-          maxLength={280}
-          placeholder={t("bots.boardText")}
-          aria-label={t("bots.boardText")}
-          onChange={(e) => setText(e.currentTarget.value)}
-        />
-        {kind === "link" && (
+    <section ref={box} className={SECTION} data-group-board="">
+      <h3 className={SECTION_HEAD}>
+        {t("bots.sideBoard")}
+        {items.length > 0 && <span className="font-normal tabular-nums">{items.length}</span>}
+        <Button
+          variant="icon"
+          className="-my-1 ml-auto"
+          aria-label={t("bots.boardNew")}
+          title={t("bots.boardNew")}
+          aria-expanded={adding}
+          data-board-new=""
+          onClick={() => setAdding(!adding)}
+        >
+          <IconPlus
+            className={`size-4 transition-transform duration-150 ${adding ? "rotate-45" : ""}`}
+            aria-hidden="true"
+          />
+        </Button>
+      </h3>
+      {adding && (
+        <form className="flex flex-col gap-2 pb-2 motion-safe:animate-fade-in" onSubmit={add}>
+          <Segmented
+            label={t("bots.sideBoard")}
+            value={kind}
+            picks={KINDS.map((k) => ({ value: k, label: t(KIND_LABEL[k]) }))}
+            onPick={setKind}
+          />
           <input
             className={INPUT}
-            value={url}
-            type="url"
-            maxLength={500}
-            placeholder={t("bots.boardUrl")}
-            aria-label={t("bots.boardLink")}
-            onChange={(e) => setUrl(e.currentTarget.value)}
+            value={text}
+            maxLength={280}
+            // biome-ignore lint/a11y/noAutofocus: the field appears because the person pressed Add
+            autoFocus
+            placeholder={t("bots.boardText")}
+            aria-label={t("bots.boardText")}
+            onChange={(e) => setText(e.currentTarget.value)}
           />
-        )}
-        <Button type="submit" disabled={!text.trim()} className="self-start">
-          {t("bots.boardAdd")}
-        </Button>
-      </form>
-      {items.length === 0 ? (
-        <p className="m-0 px-2 text-meta text-muted-foreground">{t("bots.boardEmpty")}</p>
-      ) : (
-        <ul className="m-0 flex list-none flex-col p-0">
-          {items.map((item) => (
-            <Item key={item.id} item={item} locale={props.locale} run={run} reveal={props.reveal} />
-          ))}
-        </ul>
+          {kind === "link" && (
+            <input
+              className={INPUT}
+              value={url}
+              type="url"
+              maxLength={500}
+              placeholder={t("bots.boardUrl")}
+              aria-label={t("bots.boardLink")}
+              onChange={(e) => setUrl(e.currentTarget.value)}
+            />
+          )}
+          <div className="flex gap-2">
+            <Button type="submit" size="sm" tone="primary" disabled={!text.trim()}>
+              {t("bots.boardAdd")}
+            </Button>
+            <Button size="sm" onClick={() => setAdding(false)}>
+              {t("bots.boardCancel")}
+            </Button>
+          </div>
+        </form>
       )}
-    </div>
+      {!read.value ? (
+        <SectionPending {...read} onRetry={read.reload} rows={2} />
+      ) : (
+        <>
+          {items.length === 0 && !adding && (
+            <p className="m-0 font-sans text-meta text-muted-foreground">{t("bots.boardEmpty")}</p>
+          )}
+          <ul className="m-0 flex list-none flex-col p-0">{open.map(row)}</ul>
+          {done.length > 0 && (
+            <details data-board-section="done" open={done.some((item) => props.marked.includes(item.id))}>
+              <summary className="cursor-pointer list-none py-1 font-sans text-meta text-subtle-foreground hover:text-foreground">
+                {t("bots.boardFinished", { count: done.length })}
+              </summary>
+              <ul className="m-0 flex list-none flex-col p-0">{done.map(row)}</ul>
+            </details>
+          )}
+        </>
+      )}
+    </section>
   )
 }

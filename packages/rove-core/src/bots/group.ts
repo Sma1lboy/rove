@@ -12,6 +12,7 @@ export interface BotGroup {
   readonly seq: number
   readonly updated: number
   readonly dissolved?: number
+  readonly last?: string
 }
 
 export const GROUP_WHY = ["asked", "expertise", "adds", "answer", "covered", "not-mine", "nothing-new"] as const
@@ -23,6 +24,7 @@ export interface GroupReply {
   readonly state: "pending" | "done" | "silent" | "unavailable" | "failed" | "interrupted" | "stopped"
   readonly stage?: "judge" | "queued" | "reply"
   readonly typing?: true
+  readonly partial?: string
   readonly why?: GroupWhy
   readonly fit?: number
   readonly at?: number
@@ -31,7 +33,8 @@ export interface GroupReply {
   readonly round?: number
 }
 
-export const GROUP_TYPING_MARK = "\u0000rove-group-typing\n"
+export const GROUP_TEXT_MARK = "\u0000rove-group-text:"
+export const GROUP_PASS = "PASS"
 
 export interface GroupFile {
   readonly name: string
@@ -148,12 +151,13 @@ const sentences = (text: string) =>
     .filter(Boolean)
 
 const CLOSING =
-  /^(?:谢谢|感谢|多谢|辛苦|再见|拜拜|晚安|先这样|就这样|thanks|thank you|thx|cheers|bye|good ?night|see you|that'?s all)|(?:辛苦了|再见|拜拜|晚安)$/
+  /^(?:谢谢|感谢|多谢|辛苦|再见|拜拜|晚安|先这样|就这样|那就这样|就这么办|那就这么办|这么办吧?|thanks|thank you|thx|cheers|bye|good ?night|see you|that'?s all)|(?:辛苦了|再见|拜拜|晚安)$/
 const GREET = "(?:(?:hi|hello|hey|yo|morning|good (?:morning|afternoon|evening))\\b|嗨|哈喽|早上好|晚上好|下午好|早)"
 const ALL = [
   new RegExp(
-    `^(?:${GREET}[，,、\\s]*)?(?:大家|各位|诸位|你们|全体成员|全体)[，,、\\s]*(?:好|早|早上好|晚上好|下午好|在吗|在不在|怎么看|觉得|认为|看看|说说|聊聊|有什么|有没有|谁|能|可以|帮|一起|都来|呢|$)`,
+    `^(?:${GREET}[，,、\\s]*)?(?:大家|各位|诸位|你们|全体成员|全体)[，,、\\s]*(?:好|早|早上好|晚上好|下午好|在吗|在不在|怎么看|觉得|认为|看看|说说|聊聊|有什么|能|可以|帮|一起|都来|呢|$)`,
   ),
+  /^(?:麻烦|请|拜托|劳烦)?(?:大家|各位|诸位|你们|每个人|每位|每人|所有人|全员)(?:都|各自|分别|每人|一起)?(?:来|再)?(?:说|讲|聊|回答|答|报|介绍|看|想|给|发|列|写)/,
   /^(?:大家|各位|诸位|你们|全体成员|全体)\s*[，,：:、]/,
   /^(?:all|everyone|everybody|folks|team|y'?all|guys)\s*[,:，]/,
   /^(?:all|everyone|everybody|folks|team|y'?all|guys)\s*[?？!！.]*$/i,
@@ -187,6 +191,7 @@ const ASKS = [
   /^(?:how|what|why|who|where|when|which|can|could|would|should|please|help)\b/i,
   /^(?:谁|什么|怎么|为什么|哪|是否|请)/,
   /(?:能不能|可不可以|能否|帮我|帮忙|麻烦你|请你)/,
+  /谁(?:懂|会|知道|了解|熟|能|可以|有|来|用过|做过)/,
 ]
 
 export function asksForReply(text: string): boolean {
@@ -195,20 +200,62 @@ export function asksForReply(text: string): boolean {
   return ASKS.some((re) => re.test(plain))
 }
 
-export function groupMentions(members: readonly GroupMember[], raw: string): GroupMember[] {
-  const named = new Set<GroupMember>()
-  const text = plainText(raw)
-  for (const match of text.matchAll(/(?:^|[\s,，、。：:；;!！?？(（])@([\p{L}\p{M}\p{N}_-]+)/gu)) {
-    if (text[match.index + match[0].length] === "/") continue
-    const handle = match[1]?.toLowerCase()
-    const member = members.find((m) => m.handle.toLowerCase() === handle)
-    if (member) named.add(member)
+const AT_ALL = ["everyone", "all", "所有人", "大家", "全体成员", "全体", "全员"]
+const WORD = /[A-Za-z0-9_-]/
+
+function nameAt(members: readonly GroupMember[], text: string, all = false): [GroupMember | null, number] | null {
+  const lower = text.toLowerCase()
+  const names: [string, GroupMember | null][] = [
+    ...members.map((m): [string, GroupMember] => [m.handle, m]),
+    ...members.map((m): [string, GroupMember] => [m.name, m]),
+    ...(all ? AT_ALL.map((n): [string, null] => [n, null]) : []),
+  ]
+  let best: [GroupMember | null, number] | null = null
+  for (const [name, member] of names) {
+    const next = lower[name.length] ?? ""
+    if (!lower.startsWith(name.toLowerCase()) || next === "/") continue
+    if (WORD.test(name.at(-1) ?? "") && WORD.test(next)) continue
+    if (!best || name.length > best[1]) best = [member, name.length]
   }
-  return [...named]
+  return best
 }
 
-export const mentionsEveryone = (text: string) =>
-  /(?:^|[\s,，、。：:；;!！?？(（])@everyone(?![\p{L}\p{M}\p{N}_/-])/iu.test(plainText(text))
+function atNames(members: readonly GroupMember[], raw: string): { named: GroupMember[]; all: boolean } {
+  const text = plainText(raw)
+  const named = new Set<GroupMember>()
+  let all = false
+  for (const match of text.matchAll(/[@＠]/g)) {
+    if (/[A-Za-z0-9_.\/-]/.test(text[match.index - 1] ?? "")) continue
+    const hit = nameAt(members, text.slice(match.index + 1), true)
+    if (!hit) continue
+    if (hit[0]) named.add(hit[0])
+    else all = true
+  }
+  return { named: [...named], all }
+}
+
+export const groupMentions = (members: readonly GroupMember[], raw: string) => atNames(members, raw).named
+
+export const mentionsEveryone = (text: string) => atNames([], text).all
+
+const CALL_CUE =
+  /^\s*(?:[，,:：]|$|(?:你|您|帮|请|麻烦|来|能|可以|怎么|觉得|俩|can|could|please|what|how|why|do you|would|will|are you|any)(?![a-z]))/i
+const AND = /^\s*(?:[、,，&]|和|跟|与|and\b)\s*/i
+
+export function groupCalled(members: readonly GroupMember[], raw: string): GroupMember[] {
+  let rest = plainText(raw).trim()
+  const out: GroupMember[] = []
+  for (;;) {
+    const hit = nameAt(members, rest)
+    if (!hit?.[0]) break
+    if (!out.includes(hit[0])) out.push(hit[0])
+    rest = rest.slice(hit[1])
+    const more = AND.exec(rest)
+    if (!more || !nameAt(members, rest.slice(more[0].length))) break
+    rest = rest.slice(more[0].length)
+  }
+  return out.length && CALL_CUE.test(rest) ? out : []
+}
 
 const closesOnly = (text: string) =>
   plainText(text)
@@ -216,12 +263,26 @@ const closesOnly = (text: string) =>
     .filter(Boolean)
     .every((part) => ACK.test(part) || CLOSING.test(part))
 
+export const quietPost = (text: string) => wantsNoReply(text) || closesOnly(text)
+
+const HALT =
+  /^(?:(?:等等|等一下|等下|停一下|停下|停|先停|打住|别说了|不用说了|不对|算了|stop|wait|hold on|never ?mind)(?=$|[\s，,。.!！~～])|先别)/i
+
+export const interrupts = (text: string) => HALT.test(plainText(text).trim())
+
+const BOARD_ASK =
+  /白板|看板|记下|记一下|记录一下|记到|记在|记上|待办|\bboard\b|\bto-?dos?\b|(?:write|note|jot) (?:it|this|that|these|those) down|keep track/i
+
+export const wantsBoard = (text: string) => BOARD_ASK.test(plainText(text))
+
 export function groupOwed(members: readonly GroupMember[], post: GroupPost): readonly GroupMember[] {
   if (mentionsEveryone(post.text)) return members
   if (!wantsNoReply(post.text) && addressesEveryone(post.text)) return members
   const named = groupMentions(members, post.text)
   if (named.length) return named
-  if (wantsNoReply(post.text) || closesOnly(post.text)) return []
+  if (quietPost(post.text)) return []
+  const called = groupCalled(members, post.text)
+  if (called.length) return called
   const quoted = post.quote?.member && members.find((m) => m.taskId === post.quote?.member?.taskId)
   return quoted ? [quoted] : []
 }

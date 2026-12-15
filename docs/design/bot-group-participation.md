@@ -269,6 +269,96 @@ back (the same `JumpToLatest` and day dividers the session transcript uses).
 a direct question, an @ that silences everyone else, and bots waking each
 other with @.
 
+## Round 9: what a real conversation measured
+
+Thirteen messages to four Claude Sonnet bots on `f77c4ce4`, then the same
+script after this round. The numbers are from the saved turns and from the
+page, sampled while each turn ran.
+
+| | Before | After |
+| --- | --- | --- |
+| First words on screen, bot called by @ or name | about 5 s, then the whole reply at once | 1.4–2.5 s, then it grows as it is written |
+| First words, open question | 13–16 s | 3–4.5 s |
+| "大家好" to four bots | 7 calls, 25 s | 4 calls, 4–5 s |
+| "好的，那就这么办" | 4 calls, nobody answers | 0 calls |
+| Engine calls | 86 for 13 messages | 59 for 14 messages |
+| "What were my first two messages?" at message 14 | could not see messages 1–4 | quoted both |
+| Bot items on the board, never asked for | 12 after 8 messages | 0; 4 after one message asked for them |
+| "等等" sent during a 2,278-character reply | queued until it finished | the reply stops within 2 s and keeps its words |
+| Processes left behind | 8 MCP servers | 0 |
+
+**Called bots answer without a judgment, all at once.** "Called" is an @, a
+message to everyone, a quoted author, or now the bot's name at the start of
+the message. Every other bot judges at the same moment, and one that decides
+to speak starts its reply as soon as its own judgment lands. Nothing waits
+for another bot to finish.
+
+**The order on screen is the order the first words arrived.** A reply's row
+moves below the rows that already have text when its first stream frame (or,
+for an engine that does not stream, its whole text) arrives, and never moves
+again. The rotation by message number only breaks ties for who is picked
+when nobody volunteers.
+
+**Considered and withdrawn: one bot per repeated hello.** For a few hours
+this round answered the second and later "你们好" with a single bot, taking
+turns. The owner's "交替" meant something else: whoever answers first is on
+top. Every greeting to the group is answered by every bot, every time, and
+the code has no notion of a repeated greeting.
+
+**No second judgment before a reply, and no judging each other's replies.**
+A volunteer's reply prompt says: read what has landed, and answer exactly
+`PASS` if it covers your point. `PASS` becomes a silent row. After the
+replies, a bot is judged again only if a reply that landed after its own
+names it, once per message. This replaces "everyone re-judges after every
+reply", which was most of the 86 calls.
+
+The cost of answering at once: volunteers that decide in the same second do
+not see each other's replies, so two of them can make the same point. The
+serial version avoided that and took 27 s for three replies to an open
+question.
+
+**Replies stream.** The reply subprocess writes each growth of the text to
+stderr as `GROUP_TEXT_MARK` plus base64, at most every 120 ms. The run loop
+saves it on the row as `partial` with `typing`, and the page polls every
+350 ms while a row is typing. A trailing board block and a reply that is so
+far a prefix of `PASS` are not shown. Stopping a reply keeps `partial` as
+its text with state `stopped`.
+
+**A Claude reply is a bare call.** `--group` runs the Agent SDK with
+`settingSources: []`, `tools: []`, one turn and no saved session, so it
+starts in about a second and starts none of the owner's MCP servers. The
+prompt tells the bot it has no tools and not to say so unless asked for
+something only a tool could do.
+
+**Context is 60 messages or 48 KB**, with replies older than the four newest
+messages cut to 1,200 characters, instead of eight messages.
+
+**The board is the owner's.** A bot's board block is applied only when the
+owner's message asks for the board (`wantsBoard`); the reply prompt carries
+the syntax only then.
+
+**Cutting in.** A message that starts with a stop word (`interrupts`) and
+arrives while a turn runs stops that turn and is sent next. "那就这么办" and
+similar closings start no calls.
+
+**Wording that now routes.** An @ with no space around it, full-width `＠`,
+`@all` / `@所有人` / `@大家`, "每个人都说说", and a name at the start of the
+message. "你们谁懂 k8s" is a question to whoever knows, not to everyone.
+
+**Group info replaces the tabbed side panel.** The owner's words: the right
+side "根本没有任何用户动线", and after a first pass with two tabs, "可能需要
+一种新的组件形式". It is now one column that scrolls: Members (click to @,
+icon for the private chat), Board (items with a mark for their kind, **+**
+in the heading), Threads (only when there are any), Group (rules folded,
+Edit, Dissolve). It is closed by default. "+N on the board" under a reply
+opens it at those items.
+
+**Telling groups and bots apart.** A group row's second line is the owner's
+last message; a new group whose name is taken gets a number; right-click or
+long-press a group row for Open, Edit and Dissolve. Each member's name has a
+colour by its position in the group (`memberTone`, the theme's syntax
+colours), because bots that keep the built-in look share two faces.
+
 [c-route]: https://github.com/CodeFox-Repo/Convera/blob/8d3307fe951da141e9787c9e2ded63fade0c0999/packages/app/src/renderer/libs/agent-routing.ts#L85-L155
 [c-proj-ctx]: https://github.com/CodeFox-Repo/Convera/blob/8d3307fe951da141e9787c9e2ded63fade0c0999/packages/app/src/renderer/libs/agent-projection.ts#L44-L113
 [c-proj]: https://github.com/CodeFox-Repo/Convera/blob/8d3307fe951da141e9787c9e2ded63fade0c0999/packages/app/src/renderer/libs/agent-projection.ts#L217-L260

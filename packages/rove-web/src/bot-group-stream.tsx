@@ -1,4 +1,4 @@
-import type { GroupTurn } from "@sma1lboy/rove-core/bots/group.ts"
+import type { GroupMember, GroupTurn } from "@sma1lboy/rove-core/bots/group.ts"
 import type { ReactNode } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
 import { type GroupMsg, dayLine, joinsPrevious, sameDay, turnMessages } from "./bot-group-messages.ts"
@@ -13,6 +13,7 @@ export function GroupStream(props: {
   locale: string
   act: StreamActions
   counts: StreamCounts
+  members?: readonly GroupMember[]
   menu?: (m: GroupMsg) => void
 }) {
   const out: ReactNode[] = []
@@ -38,6 +39,7 @@ export function GroupStream(props: {
           locale={props.locale}
           act={props.act}
           counts={props.counts}
+          members={props.members}
         />,
       )
       prev = m

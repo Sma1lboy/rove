@@ -14,6 +14,7 @@ import {
   cancelQueued,
   dissolveGroup,
   earlierTurns,
+  groupLast,
   listGroups,
   postGroup,
   readMessage,
@@ -32,7 +33,9 @@ import {
   GROUP_TEXT_FILE_BYTES,
   GROUP_TURN_MS,
   type GroupFile,
+  groupBusy,
   groupMembers,
+  interrupts,
 } from "@sma1lboy/rove-core/bots/group.ts"
 import { BOT_CONNECTOR, getBot, readBotFile } from "@sma1lboy/rove-core/bots/store.ts"
 import { promptAttachmentsDir } from "@sma1lboy/rove-core/env.ts"
@@ -161,6 +164,15 @@ function answer(api: BridgeApi, started: StartedTurn): void {
     .catch((err) => console.error("Group reply storage failed", err))
 }
 
+function halt(id: string): void {
+  const { turn } = readThread(id)
+  if (!turn || !groupBusy(turn)) return
+  try {
+    stopGroupTurn(id, turn.seq)
+  } catch {}
+  abortGroupTurn(id, turn.seq)
+}
+
 function drain(api: BridgeApi, id: string): void {
   const next = takeQueued(id)
   if (next) answer(api, next)
@@ -170,9 +182,9 @@ export const groupOps: OpTable = {
   "bots.groups": {
     kind: "read",
     destructive: false,
-    wraps: "listGroups: group names and membership without transcripts",
+    wraps: "listGroups: group names, membership and the owner's latest line",
     async run() {
-      return { groups: listGroups() }
+      return { groups: listGroups().map((group) => ({ ...group, last: groupLast(group) })) }
     },
   },
   "bots.groupSave": {
@@ -228,7 +240,7 @@ export const groupOps: OpTable = {
     kind: "write",
     destructive: false,
     wraps:
-      "postGroup + answerGroup: post once; every member judges whether to reply until nobody adds anything; with queue, wait behind a reply",
+      "postGroup + answerGroup: post once; called bots answer and the others judge whether to join; with queue, wait behind a reply, and a short halt (wait, stop, 等等) stops that reply first",
     async run(args, { api }) {
       const files = groupFiles(args)
       const post = { text: text(args, "text", GROUP_MESSAGE_LIMIT).trim(), ...(files && { files }) }
@@ -242,7 +254,10 @@ export const groupOps: OpTable = {
         if (err instanceof Error && /not found/.test(err.message)) throw new BridgeError("BAD_ARGS", err.message)
         throw err
       }
-      if ("queued" in started) return started
+      if ("queued" in started) {
+        if (interrupts(post.text)) halt(text(args, "id", 36))
+        return started
+      }
       answer(api, started)
       return { seq: started.group.seq }
     },
