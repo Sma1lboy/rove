@@ -67,9 +67,8 @@ const SCENES: readonly Scene[] = [
   { name: "routine-tab", steps: ["Routines", "Friday week review"] },
   { name: "routine-tab-open", steps: ["Routines", "Friday week review", "run:tab-2"] },
   { name: "new-folder", steps: ["Choose folder"], phone: null },
-  { name: "new-engine", steps: ["Claude"], phone: null },
+  { name: "new-engine", steps: [] },
   { name: "new-advanced", steps: [] },
-  { name: "new-mode", steps: ["Advanced", "Default"], phone: null },
   { name: "new-error", steps: [] },
   { name: "kanban", steps: ["Kanban"], phone: ["Mods", "Kanban"] },
   { name: "routines", steps: ["Routines"] },
@@ -340,6 +339,8 @@ async function run({ size, scheme, scene }: (typeof jobs)[number]): Promise<void
       }
       if (scene.name === "new-advanced") {
         if (size <= 390) await click(page, "New session worktree")
+        await page.locator("form [data-field=repo]").click({ timeout: STEP_MS }).then(() => page.getByRole("option").filter({ hasText: "payments-api" }).first().click({ timeout: STEP_MS }))
+        await page.keyboard.press("Escape")
         await page.evaluate(() => document.fonts.ready)
         if (size <= 390) {
           const prompt = page.locator("form textarea")
@@ -352,14 +353,10 @@ async function run({ size, scheme, scene }: (typeof jobs)[number]): Promise<void
           if ((await height()) !== portrait) throw new Error("Rotation resized the empty prompt")
         }
         const toggle = page.getByRole("button", { name: "Advanced", exact: true })
-        const positions = () =>
-          Promise.all([page.locator("form textarea"), toggle].map((el) => el.evaluate((node) => node.getBoundingClientRect().top)))
+        const positions = () => Promise.all([page.locator("form textarea"), toggle].map((el) => el.evaluate((node) => node.getBoundingClientRect().top)))
         if (size <= 390) {
-          const [repo, engine, advanced] = await Promise.all(
-            [page.locator("form [data-field=repo]"), page.locator("form [data-field=engine]"), toggle].map((control) =>
-              control.evaluate((el) => el.getBoundingClientRect().toJSON()),
-            ),
-          )
+          const boxes = [page.locator("form [data-field=repo]"), page.locator("form [data-field=engine]"), toggle]
+          const [repo, engine, advanced] = await Promise.all(boxes.map((box) => box.evaluate((el) => el.getBoundingClientRect().toJSON())))
           if (repo.y !== engine.y || engine.y !== advanced.y || Math.abs(repo.width - engine.width) > 0.5)
             throw new Error("Workspace and engine must split the row beside Advanced")
           if (advanced.width !== 44 || [repo, engine, advanced].some((rect) => rect.height !== 44))
@@ -368,9 +365,14 @@ async function run({ size, scheme, scene }: (typeof jobs)[number]): Promise<void
         const before = await positions()
         if (before[1] >= before[0]) throw new Error("Advanced must open above the prompt")
         await toggle.click()
-        await page.locator('form [data-field="model"]').waitFor({ timeout: STEP_MS })
+        await page.locator('form [data-field="more"]').waitFor({ timeout: STEP_MS })
         const after = await positions()
         if (before.some((y, i) => Math.abs(y - after[i]) > 0.5)) throw new Error("Advanced moved the composer")
+      }
+      if (scene.name === "new-engine") {
+        if (size <= 390) await click(page, "New session worktree")
+        await page.locator("form [data-field=engine]").click({ timeout: STEP_MS })
+        await page.locator('[role=menu] [data-col="model"]').first().waitFor({ timeout: STEP_MS })
       }
       if (scene.name === "session-recap") await page.getByText("Since your last visit").waitFor({ timeout: STEP_MS })
       if (scene.name === "memory-append") {

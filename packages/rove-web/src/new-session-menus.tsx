@@ -23,6 +23,7 @@ export function ChipPopover(props: {
   chat?: boolean
   part?: string
   action?: { id: string; onFocus: () => void; className?: string }
+  gap?: number
   onOpen?: () => void
   onClose?: () => void
   children: (close: () => void) => ReactNode
@@ -57,6 +58,7 @@ export function ChipPopover(props: {
         "data-tp-part": props.part,
       }}
       refocusOnAway={Boolean(props.action)}
+      gap={props.gap}
       onOpen={() => {
         hideTip()
         if (narrow) haptic()

@@ -6,6 +6,7 @@ export interface ComposerEngine {
   readonly id: string
   readonly models?: ReadonlyArray<{ readonly id: string; readonly label?: string }> | null
   readonly acceptsModel?: boolean
+  readonly effortLevels?: readonly string[] | null
   readonly installed?: boolean
   readonly ready?: boolean
   readonly enabled?: boolean
@@ -33,6 +34,27 @@ export function modelChoices(engine: ComposerEngine | undefined, defaultLabel: s
   if (!engine || engine.acceptsModel === false) return []
   return [{ id: "", label: defaultLabel }, ...(engine.models ?? []).map((m) => ({ id: m.id, label: m.label ?? m.id }))]
 }
+
+export interface Tune {
+  readonly model: string
+  readonly effort: string
+}
+
+export const NO_TUNE: Tune = { model: "", effort: "" }
+
+export function tuneFor(engine: ComposerEngine | undefined, picked: Tune | undefined): Tune {
+  if (!engine || !picked) return NO_TUNE
+  const models = engine.acceptsModel === false ? [] : (engine.models ?? [])
+  return {
+    model: models.some((m) => m.id === picked.model) ? picked.model : "",
+    effort: engine.effortLevels?.includes(picked.effort) ? picked.effort : "",
+  }
+}
+
+const tuneArgs = (tune: Tune): Record<string, string> => ({
+  ...(tune.model ? { model: tune.model } : {}),
+  ...(tune.effort ? { effort: tune.effort } : {}),
+})
 
 export function modelChipLabel(models: readonly Choice[], model: string, defaultLabel: string): string {
   return model ? (models.find((m) => m.id === model)?.label ?? model) : defaultLabel
@@ -97,6 +119,7 @@ export interface StartInput {
   readonly prompt: string
   readonly at?: Date
   readonly model: string
+  readonly effort?: string
   readonly clones?: readonly string[]
 }
 
@@ -130,7 +153,7 @@ export function spawnArgs(input: StartInput): Record<string, unknown> {
     ...(compare ? { agents: (input.engines ?? []).map((id) => `${id}:1`).join(",") } : {}),
     ...(!compare && input.engine ? { engine: input.engine } : {}),
     ...(!compare && input.engine && input.commandFrom ? { commandFrom: input.commandFrom } : {}),
-    ...(!compare && input.model ? { model: input.model } : {}),
+    ...(!compare ? tuneArgs({ model: input.model, effort: input.effort ?? "" }) : {}),
   }
 }
 
@@ -140,14 +163,14 @@ export async function startUngrouped(
   request: Request,
   engine: string,
   message: string,
-  model = "",
+  tune: Tune = NO_TUNE,
   onOpening?: (taskId: string) => () => void,
 ): Promise<string> {
   const pick = engine ? { engine } : {}
   const title = message.trim() ? deriveTitleFromPrompt(message) : ""
   const { taskId } = await request<{ taskId: string }>("task.openScratch", {
     ...pick,
-    ...(model ? { model } : {}),
+    ...tuneArgs(tune),
     ...(title ? { title } : {}),
   })
   const release = onOpening?.(taskId)
@@ -166,7 +189,7 @@ export async function startInCheckout(
   prompt: string,
   message: string = prompt.trim(),
   at?: Date,
-  model = "",
+  tune: Tune = NO_TUNE,
   onLaunch: (id: string) => void = () => {},
   onOpening?: (taskId: string) => () => void,
 ): Promise<string | undefined> {
@@ -177,7 +200,7 @@ export async function startInCheckout(
     ...(clone ? { clones: [clone], ...(at ? {} : { prompt: message }) } : { repo }),
     ...pick,
     ...(title ? { title } : {}),
-    ...(model ? { model } : {}),
+    ...tuneArgs(tune),
     ...(at ? { scheduleAt: at.toISOString(), schedulePrompt: message } : {}),
   })
   if (pendingStartId && !at) onLaunch(pendingStartId)

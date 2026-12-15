@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test"
 import { withRefs } from "../src/attachments.tsx"
 import {
+  NO_TUNE,
   REPO_CAP,
   defaultEngineId,
   digitRow,
@@ -14,6 +15,7 @@ import {
   startInCheckout,
   toggleEngine,
   toggleRepo,
+  tuneFor,
 } from "../src/new-session.ts"
 
 test("a single stored image can be the entire first message", () => {
@@ -27,6 +29,7 @@ test("a single stored image can be the entire first message", () => {
 const engine = {
   id: "alpha",
   models: [{ id: "m-big", label: "Big" }, { id: "m-small" }],
+  effortLevels: ["low", "high"],
 }
 
 describe("engines a picker offers", () => {
@@ -78,6 +81,15 @@ describe("New session composer", () => {
     expect(modelChoices(undefined, "Default")).toEqual([])
   })
 
+  test("a draft's pick for an engine keeps only the model and level that engine still offers", () => {
+    expect(tuneFor(engine, { model: "m-big", effort: "high" })).toEqual({ model: "m-big", effort: "high" })
+    expect(tuneFor(engine, { model: "gone", effort: "ultra" })).toEqual(NO_TUNE)
+    expect(tuneFor({ id: "x", acceptsModel: false, models: [{ id: "m" }] }, { model: "m", effort: "" })).toEqual(
+      NO_TUNE,
+    )
+    expect(tuneFor(engine, undefined)).toEqual(NO_TUNE)
+  })
+
   test("an engine with unknown models still offers its default", () => {
     expect(modelChoices({ id: "x", models: null }, "Default")).toEqual([{ id: "", label: "Default" }])
   })
@@ -114,12 +126,13 @@ describe("New session composer", () => {
       model: "",
     }
     expect(spawnArgs(one)).toEqual({ repo: "/w/app", prompt: "fix it", engine: "alpha" })
-    expect(spawnArgs({ ...one, repos: [{ repo: "/w/app", baseRef: "dev" }], model: "m-big" })).toEqual({
+    expect(spawnArgs({ ...one, repos: [{ repo: "/w/app", baseRef: "dev" }], model: "m-big", effort: "max" })).toEqual({
       repo: "/w/app",
       prompt: "fix it",
       engine: "alpha",
       baseBranch: "dev",
       model: "m-big",
+      effort: "max",
     })
   })
 
@@ -189,6 +202,7 @@ describe("New session composer", () => {
       engines: ["alpha", "beta", "gamma"],
       prompt: "fix it",
       model: "m-big",
+      effort: "high",
     }
     expect(spawnArgs(compare)).toEqual({
       repo: "/w/app",
@@ -202,6 +216,7 @@ describe("New session composer", () => {
       prompt: "fix it",
       engine: "alpha",
       model: "m-big",
+      effort: "high",
     })
   })
 
@@ -245,12 +260,15 @@ describe("Start with Worktree off", () => {
       "fix the flaky login test",
       "fix the flaky login test @a.png",
       undefined,
-      "gpt-5",
+      { model: "gpt-5", effort: "high" },
     )
 
     expect(id).toBe("S1")
     expect(calls).toEqual([
-      ["task.openCheckout", { repo: "/w/rove", engine: "codex", title: "fix the flaky login test", model: "gpt-5" }],
+      [
+        "task.openCheckout",
+        { repo: "/w/rove", engine: "codex", title: "fix the flaky login test", model: "gpt-5", effort: "high" },
+      ],
       ["tab.new", { taskId: "S1", kind: "engine", engine: "codex", prompt: "fix the flaky login test @a.png" }],
     ])
   })
@@ -267,7 +285,7 @@ describe("Start with Worktree off", () => {
     const opened = new Promise<string>((resolve) => {
       handed = resolve
     })
-    const started = startInCheckout(request, "/w/rove", "codex", "go", "go", undefined, "", undefined, (id) => {
+    const started = startInCheckout(request, "/w/rove", "codex", "go", "go", undefined, NO_TUNE, undefined, (id) => {
       handed(id)
       return () => {}
     })
