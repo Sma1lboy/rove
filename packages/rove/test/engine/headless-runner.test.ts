@@ -16,6 +16,7 @@ import { createCodexNotifier, parseCodexHeadlessArgs } from "@sma1lboy/rove-core
 import { parseCodexSessionModel } from "@sma1lboy/rove-core/engine/codex-local/history.ts"
 import { engineSpec } from "@sma1lboy/rove-core/engine/engine-spec.ts"
 import { askPick } from "@sma1lboy/rove-core/engine/headless/host.ts"
+import { isBotHome, keepMode, keptMode, modeToRestore } from "@sma1lboy/rove-core/engine/headless/kept-mode.ts"
 import { typedInput } from "@sma1lboy/rove-core/engine/headless/typed-input.ts"
 import { headlessEngineIds } from "@sma1lboy/rove-core/engine/registry.ts"
 import { describe, expect, it } from "vitest"
@@ -290,5 +291,54 @@ describe("headless runner input", () => {
     expect(readFileTail(path as string)?.length).toBe(4000)
     expect(findRunningCommandOutputFile("S-1", "gone", root)).toBeNull()
     expect(readFileTail(join(tasks, "gone.output"))).toBeNull()
+  })
+})
+
+describe("the permission mode an owner chose for a session", () => {
+  const modes = ["default", "acceptEdits", "auto", "plan", "bypassPermissions"] as const
+
+  it("comes back after a restart that launches without prompts, and is never looser than the launch", () => {
+    expect(modeToRestore("default", "bypassPermissions", modes)).toBe("default")
+    expect(modeToRestore("plan", "bypassPermissions", modes)).toBe("plan")
+    expect(modeToRestore("bypassPermissions", "bypassPermissions", modes)).toBeNull()
+    expect(modeToRestore(null, "bypassPermissions", modes)).toBeNull()
+    for (const started of ["default", "acceptEdits", "auto", "plan", null] as const)
+      for (const kept of [...modes, "unreadable"] as const) expect(modeToRestore(kept, started, modes)).toBeNull()
+  })
+
+  it("asks before each step when the choice is damaged or the engine lacks it, and refuses when it cannot", () => {
+    expect(modeToRestore("unreadable", "bypassPermissions", modes)).toBe("default")
+    expect(modeToRestore("plan", "bypassPermissions", ["default", "auto", "bypassPermissions"])).toBe("default")
+    expect(modeToRestore("plan", "bypassPermissions", ["auto", "bypassPermissions"])).toBe("refuse")
+    expect(modeToRestore("unreadable", "bypassPermissions", ["bypassPermissions"])).toBe("refuse")
+  })
+
+  it("is read back as written, as nothing when never chosen, and as damaged otherwise", () => {
+    const dir = mkdtempSync(join(tmpdir(), "rove-mode-"))
+    const path = join(dir, "live", "T.tab-1.mode")
+    expect(keptMode(path)).toBeNull()
+    keepMode(path, "default")
+    expect(keptMode(path)).toBe("default")
+    writeFileSync(path, "def")
+    expect(keptMode(path)).toBe("unreadable")
+    keepMode(path, "bypassPermissions", true)
+    expect(modeToRestore(keptMode(path), "bypassPermissions", modes)).toBe("default")
+    keepMode(path, "bypassPermissions")
+    expect(modeToRestore(keptMode(path), "bypassPermissions", modes)).toBeNull()
+    const blocked = join(dir, "live", "U.tab-1.mode")
+    mkdirSync(blocked)
+    expect(keptMode(blocked)).toBe("unreadable")
+    expect(() => keepMode(blocked, "default")).toThrow()
+  })
+})
+
+describe("which sessions keep a chosen permission mode", () => {
+  it("is a bot's home folder, not a worktree, a repo or a folder inside a bot's home", () => {
+    const bots = mkdtempSync(join(tmpdir(), "rove-bots-"))
+    mkdirSync(join(bots, "scout", "notes"), { recursive: true })
+    expect(isBotHome(join(bots, "scout"), bots)).toBe(true)
+    expect(isBotHome(join(bots, "scout", "notes"), bots)).toBe(false)
+    expect(isBotHome(tmpdir(), bots)).toBe(false)
+    expect(isBotHome(bots, bots)).toBe(false)
   })
 })
