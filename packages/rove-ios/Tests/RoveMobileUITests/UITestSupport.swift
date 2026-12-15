@@ -9,6 +9,30 @@ extension XCUIElement {
         typeText(text)
     }
 
+    /// Exists, and can take a gesture now: on screen and hittable (not under a sheet or menu still closing), or
+    /// off screen, where XCUI scrolls it into view itself. `isHittable` is read only for an on-screen frame: on an
+    /// off-screen row of a scroll view it fails the test ("activation point invalid") instead of answering.
+    func waitReady(timeout: TimeInterval = 8) -> Bool {
+        let deadline = Date().addingTimeInterval(timeout)
+        repeat {
+            if let f = try? snapshot().frame {
+                let screen = XCUIApplication().frame
+                guard !f.isInfinite, !f.isEmpty, screen.intersects(f) else { return true }
+                if isHittable { return true }
+            }
+            Thread.sleep(forTimeInterval: 0.25)
+        } while Date() < deadline
+        return false
+    }
+
+    /// Taps once `waitReady`; false, with no tap, if it never was.
+    @discardableResult
+    func tapWhenReady(timeout: TimeInterval = 8) -> Bool {
+        guard waitReady(timeout: timeout) else { return false }
+        tap()
+        return true
+    }
+
     /// Whether this element is the first responder (XCUIElement's KVC `hasKeyboardFocus`).
     var hasFocus: Bool { (value(forKey: "hasKeyboardFocus") as? Bool) ?? false }
 }
