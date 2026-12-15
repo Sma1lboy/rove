@@ -5,6 +5,6 @@ describe("t", () => {
   test("a count of one reads the key's One sibling, other counts the key", () => {
     expect(t("review.count", { count: 1 })).toBe("1 comment")
     expect(t("review.count", { count: 2 })).toBe("2 comments")
-    expect(t("preview.sent", { count: 0 })).toBe("sent 0 notes to the engine")
+    expect(t("preview.sent", { count: 0 })).toBe("Sent 0 notes to the engine")
   })
 })

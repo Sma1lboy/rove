@@ -19,7 +19,9 @@ const PILL_BASE =
 const PILL_ACTION =
   "flex-none cursor-pointer whitespace-nowrap rounded-full bg-accent px-2.5 py-[3px] font-sans text-meta font-medium text-foreground transition-[background-color,transform] duration-120 hover:bg-selected active:scale-97 motion-reduce:active:scale-none focus-visible:outline-1 focus-visible:outline-offset-1 focus-visible:outline-ring"
 const PILL_CLOSE =
-  "absolute -top-1.5 -left-1.5 grid size-4.5 cursor-pointer place-items-center rounded-full border-hairline border-border bg-popover text-muted-foreground opacity-0 shadow-popover transition-[opacity,background-color,color] duration-120 hover:bg-selected hover:text-foreground group-hover:opacity-100 focus-visible:opacity-100 focus-visible:outline-1 focus-visible:outline-offset-1 focus-visible:outline-ring touch:opacity-100"
+  "-mr-0.5 grid size-5 flex-none cursor-pointer place-items-center rounded-full text-muted-foreground transition-[background-color,color] duration-120 hover:bg-accent hover:text-foreground focus-visible:outline-1 focus-visible:outline-offset-1 focus-visible:outline-ring"
+const PILL_CLOSE_MARK =
+  "-mr-0.5 grid size-5 flex-none place-items-center text-muted-foreground group-hover:text-foreground"
 const PILL_TEXT = "min-w-0 flex-1 font-medium text-foreground wrap-anywhere"
 
 export const TOAST_TILE_CARD =
@@ -55,13 +57,7 @@ export function ToastPill({
 }) {
   const mark = icon ?? <ToneDot tone={item.tone} />
   const multi = item.text.length > 42 || item.text.includes("\n")
-  const shape = multi
-    ? item.action
-      ? "rounded-lg py-2 pr-2.5 pl-3"
-      : "rounded-lg py-2 px-3"
-    : item.action
-      ? "rounded-full py-1.5 pr-2 pl-3"
-      : "rounded-full py-1.5 px-3.25"
+  const shape = multi ? "rounded-lg py-2 pr-2.5 pl-3" : "rounded-full py-1.5 pr-2 pl-3"
 
   if (!item.action) {
     return (
@@ -73,19 +69,22 @@ export function ToastPill({
       >
         {mark}
         <span className={PILL_TEXT}>{item.text}</span>
+        <span className={PILL_CLOSE_MARK} aria-hidden="true">
+          <IconX className="size-3" stroke={2} />
+        </span>
       </button>
     )
   }
 
   return (
     <div data-pill-toast className={`${PILL_BASE} ${shape}`}>
-      <button type="button" className={PILL_CLOSE} onClick={onClose} aria-label={dismissLabel}>
-        <IconX className="size-2.5" stroke={2.25} aria-hidden="true" />
-      </button>
       {mark}
       <span className={PILL_TEXT}>{item.text}</span>
       <button type="button" className={PILL_ACTION} onClick={onAction}>
         {item.action.label}
+      </button>
+      <button type="button" className={PILL_CLOSE} onClick={onClose} aria-label={dismissLabel}>
+        <IconX className="size-3" stroke={2} aria-hidden="true" />
       </button>
     </div>
   )
@@ -161,17 +160,17 @@ export function Toaster(props: { narrow?: boolean; theme?: "light" | "dark" | "s
       {first && (
         <Sonner
           theme={props.theme}
-          position={narrow ? "top-center" : "top-right"}
+          position={narrow ? "top-center" : "bottom-right"}
           visibleToasts={3}
           gap={10}
-          offset={narrow ? undefined : { top: 48, right: 16 }}
+          offset={narrow ? undefined : { bottom: 16, right: 16 }}
           mobileOffset={{ top: 52, left: 12, right: 12 }}
-          swipeDirections={["top", "right"]}
+          swipeDirections={narrow ? ["top"] : ["bottom", "right"]}
           style={TOASTER_STYLE}
           toastOptions={{
             unstyled: true,
             className:
-              "flex w-full justify-end narrow:justify-center origin-top-right narrow:origin-top [&[data-expanded=false][data-front=false]_[data-pill-toast]]:h-(--front-toast-height) [&[data-expanded=false][data-front=false]_[data-pill-toast]]:w-(--front-toast-width) [&[data-expanded=false][data-front=false]_[data-pill-toast]]:overflow-hidden [&[data-expanded=false][data-front=false]_[data-pill-toast]]:shadow-none [&[data-expanded=false][data-front=false]_[data-pill-toast]>*]:opacity-0",
+              "flex w-full justify-end narrow:justify-center origin-bottom-right narrow:origin-top [&[data-expanded=false][data-front=false]_[data-pill-toast]]:h-(--front-toast-height) [&[data-expanded=false][data-front=false]_[data-pill-toast]]:w-(--front-toast-width) [&[data-expanded=false][data-front=false]_[data-pill-toast]]:overflow-hidden [&[data-expanded=false][data-front=false]_[data-pill-toast]]:shadow-none [&[data-expanded=false][data-front=false]_[data-pill-toast]>*]:opacity-0",
           }}
         />
       )}

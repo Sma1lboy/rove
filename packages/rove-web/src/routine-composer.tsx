@@ -22,7 +22,7 @@ import { type KeyboardEvent, useEffect, useRef, useState } from "react"
 import { t, useLocale } from "./i18n/index.ts"
 import { composing } from "./ime.ts"
 import { deviceHint } from "./key-hints.ts"
-import { capital, projectLabel, repoKey, useCopy, useCronTranslate } from "./pages-kit.ts"
+import { capital, capitalOr, projectLabel, repoKey, useCopy, useCronTranslate } from "./pages-kit.ts"
 import { SelectorField } from "./selector-field.tsx"
 import { closeDialog } from "./ui.ts"
 import { Button } from "./ui/button.tsx"
@@ -183,7 +183,7 @@ export function RoutineComposer(props: {
     e.preventDefault()
   }
   const preview = previewScheduleWith(draft.schedule, Date.now(), tr, intl)
-  const described = describeCronWith(draft.schedule, tr)
+  const described = capitalOr(describeCronWith(draft.schedule, tr))
 
   const title = editing ? t("pages.editRoutine") : auto.newTitle
   return (

@@ -186,7 +186,7 @@ export function BotsView({ model }: { model: AppModel }) {
     // biome-ignore lint/a11y/noNoninteractiveTabindex: the page takes focus for page navigation
     <div className={`group/pane ${PAGE_SCROLL}`} tabIndex={0} ref={root}>
       <div>
-        <div className={`${PG_TOP} items-center`}>
+        <div className={`${PG_TOP} items-center narrow:items-start`}>
           <h1 className={PAGE_TITLE}>{t("bots.manager")}</h1>
           <div className={PG_ACTIONS}>
             {payload && (

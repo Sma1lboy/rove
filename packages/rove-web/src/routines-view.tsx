@@ -10,6 +10,7 @@ import { t } from "./i18n/index.ts"
 import { useNarrow } from "./layout.ts"
 import type { AppModel } from "./model.ts"
 import {
+  capital,
   errorMessage,
   fill,
   mergeRepos,
@@ -393,7 +394,7 @@ export function RoutinesView({ model }: { model: AppModel }) {
             sections={sections}
             lastRunStatus={lastRunStatus}
             icons={icons}
-            line2={(routine) => `${triggerSub(routine)} · ${timingLabel(routine)}`}
+            line2={(routine) => `${capital(triggerSub(routine))} · ${timingLabel(routine)}`}
             engine={(routine) => engineOf(routine)?.short}
             onPick={(routine) => {
               setCursorId(routine.id)

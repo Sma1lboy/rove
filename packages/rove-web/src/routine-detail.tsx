@@ -8,7 +8,7 @@ import { routineWebhookPath } from "@sma1lboy/rove-core/automations/automation-t
 import { describeCronWith } from "@sma1lboy/rove-core/automations/cron-core.ts"
 import { useState } from "react"
 import { t, useLocale } from "./i18n/index.ts"
-import { fill, useCopy, useCronTranslate } from "./pages-kit.ts"
+import { capital, capitalOr, fill, useCopy, useCronTranslate } from "./pages-kit.ts"
 import { RunLog } from "./routine-run-log.tsx"
 import { RoutineRuns } from "./routine-runs.tsx"
 import { Button } from "./ui/button.tsx"
@@ -42,7 +42,7 @@ export function RoutineDetail(props: {
   const intl = useLocale() === "zh" ? "zh-CN" : "en-US"
   const { routine, busy, when } = props
   const mode = automationTriggerMode(routine)
-  const described = routine.schedule ? describeCronWith(routine.schedule, cronT) : null
+  const described = routine.schedule ? capitalOr(describeCronWith(routine.schedule, cronT)) : null
   const nextAt = routine.nextRunAt ? Date.parse(routine.nextRunAt) : Number.NaN
   const eventsText = formatEventTriggers(routine)
   const [openFor, setOpenFor] = useState<string | null>(null)
@@ -85,7 +85,7 @@ export function RoutineDetail(props: {
             <dd className={routine.enabled ? "" : "text-warning"}>
               {routine.enabled
                 ? Number.isFinite(nextAt)
-                  ? `${when(routine.nextRunAt)} · ${new Date(nextAt).toLocaleString(intl, {
+                  ? `${capital(when(routine.nextRunAt))} · ${new Date(nextAt).toLocaleString(intl, {
                       weekday: "short",
                       month: "short",
                       day: "numeric",

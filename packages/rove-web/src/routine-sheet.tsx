@@ -8,7 +8,7 @@ import { routineWebhookPath } from "@sma1lboy/rove-core/automations/automation-t
 import { describeCronWith } from "@sma1lboy/rove-core/automations/cron-core.ts"
 import { type ComponentProps, useState } from "react"
 import { t, useLocale } from "./i18n/index.ts"
-import { useCopy, useCronTranslate } from "./pages-kit.ts"
+import { capital, capitalOr, useCopy, useCronTranslate } from "./pages-kit.ts"
 import { Delivers, type RoutineDetail } from "./routine-detail.tsx"
 import { OUTCOMES, type Outcome, SOURCES, filterRuns, formatDuration, runDurationMs } from "./routine-run-log.ts"
 import { runEngineLabel, useRunStatusText } from "./routine-run-log.tsx"
@@ -51,12 +51,14 @@ export function RoutineSheet(props: ComponentProps<typeof RoutineDetail> & { onC
               {routine.schedule && (
                 <>
                   <PhoneFact label={t("pages.routineSchedule")}>
-                    {describeCronWith(routine.schedule, cronT) ?? <span className="font-mono">{routine.schedule}</span>}
+                    {capitalOr(describeCronWith(routine.schedule, cronT)) ?? (
+                      <span className="font-mono">{routine.schedule}</span>
+                    )}
                   </PhoneFact>
                   <PhoneFact label={t("pages.routineNext")}>
                     {routine.enabled
                       ? Number.isFinite(nextAt)
-                        ? `${when(routine.nextRunAt)} · ${new Date(nextAt).toLocaleString(intl, { weekday: "short", hour: "2-digit", minute: "2-digit" })}`
+                        ? `${capital(when(routine.nextRunAt))} · ${new Date(nextAt).toLocaleString(intl, { weekday: "short", hour: "2-digit", minute: "2-digit" })}`
                         : "—"
                       : auto.paused}
                   </PhoneFact>
@@ -81,7 +83,7 @@ export function RoutineSheet(props: ComponentProps<typeof RoutineDetail> & { onC
               )}
               <PhoneFact label={t("pages.phone.lastRun")}>
                 {last
-                  ? `${statusText(last)} · ${when(last.at)}`
+                  ? `${capital(statusText(last))} · ${when(last.at)}`
                   : props.historyNotice || props.runsPending
                     ? "—"
                     : auto.noRuns}

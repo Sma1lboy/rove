@@ -248,7 +248,7 @@ test("Working on shows plain-word action and active dispatched workers, and empt
     expect(mixedEn).not.toContain("Already merged PR")
     expect(mixedEn).toContain("Nothing running.")
     expect(mixedEn).toContain("Crashed migration")
-    expect(mixedEn).toContain("engine exited")
+    expect(mixedEn).toContain("Engine exited")
     expect(mixedEn).toContain("Needs you")
     expect(mixedEn).toContain("Needs tool approval")
     expect(mixedEn).toContain("2 stopped")
@@ -337,8 +337,8 @@ test("the bot panel reports an interrupted engine and only promises automatic re
   }
   try {
     locale.set("en")
-    expect(panel("dead")).toContain("engine exited")
-    expect(panel("rate_limited")).toContain("rate limited")
+    expect(panel("dead")).toContain("Engine exited")
+    expect(panel("rate_limited")).toContain("Rate limited")
     expect(panel("rate_limited")).not.toContain("auto-resume")
     expect(panel("rate_limited", true)).toContain("Rate limited · auto-resume")
     locale.set("zh")

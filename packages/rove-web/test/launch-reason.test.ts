@@ -4,7 +4,7 @@ import { launchReason } from "../src/launch-reason.ts"
 describe("a failed launch names the cause first and keeps git's output below it", () => {
   test("a known git failure becomes one short sentence, the raw lines kept apart", () => {
     const got = launchReason("CLONE_FAILED: fatal: could not read Username for 'https://github.com'\nremote: x")
-    expect(got.short).toBe("the repository does not exist, or this computer has no access to it")
+    expect(got.short).toBe("The repository does not exist, or this computer has no access to it")
     expect(got.raw).toBe("fatal: could not read Username for 'https://github.com'\nremote: x")
   })
 

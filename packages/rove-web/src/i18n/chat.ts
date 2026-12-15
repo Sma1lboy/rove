@@ -1,8 +1,8 @@
 export const en = {
   newChat: {
-    prompt: "first message",
-    start: "start",
-    promptPlaceholder: "optional; empty opens the engine without a message",
+    prompt: "First message",
+    start: "Start",
+    promptPlaceholder: "Optional; empty opens the engine without a message",
     handoff: "Handoff · {count} characters",
     review: "Review the draft and remove secrets. The new engine shares this workspace.",
     replace: "This replaces the exited session in this tab. Its transcript stays on disk.",

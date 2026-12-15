@@ -21,7 +21,7 @@ rove api worktree-diff --task-id "$ROVE_TASK_ID"
 | Scope menu | All, uncommitted, or committed changes; or compare against another branch, tag, or commit |
 | `[ ws ]` | Hide whitespace-only changes |
 | `[ viewed ]` | Mark a file as read. The mark clears if the file changes again |
-| `fold all` / `unfold all` | Collapse or expand every file |
+| `Fold all` / `Unfold all` | Collapse or expand every file |
 | `[ next file ]` / `[ next comment ]` | Jump ahead |
 | Search field | Find text in every file, folded ones too. `/` puts the cursor in it; `enter` and `shift+enter` step through matches and open the file each one is in (web) |
 
@@ -33,7 +33,7 @@ Click a line, or Shift-click to select a range.
 
 - `c` adds a note. Notes queue up on the diff.
 - `s` sends every queued note to the agent in one message.
-- **ask in chat** puts the file and line range into the prompt, unsent.
+- **Ask in chat** puts the file and line range into the prompt, unsent.
 
 The rest of the keys are in [Keybindings](KEYBINDINGS-PANES.md#diff-review).
 

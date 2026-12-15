@@ -275,7 +275,7 @@ export function IssueDrawer(props: {
             <span className={`${FIELD_LABEL} ${KB_LABEL}`}>
               {kanban.detail.description}
               <span className={`text-muted-foreground ${KB_HINT}`}>
-                {isTouch() ? t("pages.attachHintTouch") : kanban.detail.attachHint}
+                {isTouch() ? t("pages.attachHintTouch") : capital(kanban.detail.attachHint)}
               </span>
               {uploading && <span className="text-primary">…</span>}
             </span>
