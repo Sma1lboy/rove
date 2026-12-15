@@ -211,7 +211,7 @@ export function ToolRow(props: {
 }) {
   const titleOf = useContext(TaskTitles)
   const rove = props.failed ? null : roveApiBrief(props.tool.input, titleOf)
-  const own = props.failed ? null : ownFileBrief(props.tool, props.running === true)
+  const own = ownFileBrief(props.tool, props.running === true, props.failed)
   const broke = props.failed && !props.declined
   const asked = askedQuestions(props.tool.input)
   const picked = props.failed ? [] : askedAnswers(props.output)
@@ -222,6 +222,7 @@ export function ToolRow(props: {
   const sharedByRunningCalls = useContext(RunningOutput)
   const waiting =
     props.running === true && (question || (!!props.tool.callId && sharedByRunningCalls?.ask?.id === props.tool.callId))
+  const unseen = rove?.panel === true && /"shown":\s*0\b/.test(props.output ?? "")
   const note = question
     ? said
       ? kept.length > 0
@@ -238,13 +239,15 @@ export function ToolRow(props: {
               : props.failed || props.output
                 ? null
                 : "transcript.noAnswer"
-    : props.declined
-      ? left?.kind === "approvalHeld"
-        ? "transcript.heldApproval"
-        : "transcript.denied"
-      : waiting
-        ? "transcript.awaitingApproval"
-        : null
+    : unseen
+      ? "transcript.panelUnseen"
+      : props.declined
+        ? left?.kind === "approvalHeld"
+          ? "transcript.heldApproval"
+          : "transcript.denied"
+        : waiting
+          ? "transcript.awaitingApproval"
+          : null
   const answers = (given: readonly (string | undefined)[], blank: string) =>
     asked.map((text, i) => `${text}\n→ ${given[i] ?? blank}`).join("\n\n")
   const tool = rove
