@@ -14,7 +14,7 @@ export const DIALOG_CLOSE =
 export const DIALOG_CLOSE_GLASS =
   "grid size-11 flex-none cursor-pointer place-items-center rounded-lg border-hairline border-[color-mix(in_srgb,var(--foreground)_12%,transparent)] bg-[color-mix(in_srgb,var(--secondary)_60%,transparent)] text-[22px] text-foreground backdrop-blur-md backdrop-saturate-150 [box-shadow:inset_0_1px_0_color-mix(in_srgb,white_14%,transparent),var(--shadow-popover)] transition-transform duration-120 active:scale-95 motion-reduce:transition-none motion-reduce:active:scale-none"
 export const DIALOG_BODY =
-  "dialog-body -m-0.5 flex min-h-0 flex-col gap-3 overflow-y-auto p-0.5 [&_p]:m-0 [&>.actions]:sticky [&>.actions]:-bottom-0.5 [&>.actions]:-mt-3 [&>.actions]:bg-popover [&>.actions]:pt-3 [&>.actions]:pb-0.5 [.dialog-body+div>&]:mt-3.5"
+  "dialog-body -m-0.5 flex min-h-0 flex-col gap-3 overflow-y-auto p-0.5 [&_p]:m-0 [&>.actions]:sticky [&>.actions]:bottom-0 [&>.actions]:-mt-3 [&>.actions]:bg-popover [&>.actions]:shadow-[0_2px_0_var(--popover)] [&>.actions]:contain-layout [&>.actions]:pt-3 [&>.actions]:pb-0.5 [.dialog-body+div>&]:mt-3.5"
 export const LINK =
   "link text-primary hover:underline touch:relative touch:after:absolute touch:after:-inset-x-1.5 touch:after:-inset-y-3 touch:after:content-['']"
 export const INPUT_FRAME = `${FIELD_FRAME} font-sans text-meta font-normal normal-nums`

@@ -135,6 +135,8 @@ export function webAlignJobs(touched, job, bun, harness) {
     )
   )
     jobs.push(job("web bot return", [chromium, bun(["e2e/web-bot-return.ts"], harness)]))
+  if (touched.some((f) => /rove-ui\/src\/dialog|rove-web\/src\/ui\/(dialogs|overlay)|e2e\/web-overlays/.test(f)))
+    jobs.push(job("web overlays", [chromium, bun(["e2e/web-overlays.ts"], harness)]))
   if (touched.some((f) => /widget-(frame|sandbox|card)|rove-bridge\/src\/web-static/.test(f)))
     jobs.push(job("widget sandbox", [chromium, bun(["e2e/widget-sandbox.ts"], harness)]))
   return jobs
