@@ -16,6 +16,7 @@ export const CHAT_THREAD = "min-h-0 flex-1 select-text overflow-x-hidden overflo
 export const CHAT_THREAD_WIDE =
   "min-h-0 flex-1 select-text overflow-x-hidden overflow-y-auto px-[max(--spacing(3),calc((100%-var(--container-3xl))/2))] pt-11 pb-36"
 export const CHAT_THREAD_END = "flex flex-col"
+export const CHAT_FOLD_STILL = "[&::details-content]:transition-none!"
 export const CHAT_THREAD_ROWS = "mt-auto min-w-0 flex-none"
 export const CHAT_FLOAT =
   "pointer-events-none absolute inset-x-0 bottom-0 z-5 mx-auto flex w-full max-w-[calc(var(--container-3xl)+--spacing(7))] flex-col bg-[linear-gradient(transparent,var(--paper)_45%)] px-1 pt-6 pb-2 [&>*]:pointer-events-auto"

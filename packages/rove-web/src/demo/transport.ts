@@ -3,7 +3,7 @@ import { sessionStarting } from "../opening-session.ts"
 import type { RelayTransport } from "../relay-transport.ts"
 import bots from "./bots-fixture.json"
 import { demoGroups } from "./groups.ts"
-import { LONG_CHAT, longChatRead } from "./long-chat.ts"
+import { LONG_CHAT, longChatRead, longChatSay } from "./long-chat.ts"
 import extras from "./web-fixture.json"
 
 type Json = null | boolean | number | string | Json[] | { [key: string]: Json }
@@ -268,6 +268,7 @@ class DemoSocket {
       reads,
       load: demoLoad,
       push: (event: string, data: Json) => this.onmessage?.({ data: JSON.stringify({ event, data }) }),
+      say: (role: string, text: string) => this.said(role, text),
     })
     queueMicrotask(() => {
       this.readyState = 1
@@ -309,6 +310,8 @@ class DemoSocket {
           return
         }
         this.onmessage?.({ data: JSON.stringify({ id, ok: true, result }) })
+        if (longDemo && op === "tab.send" && args?.taskId === LONG_CHAT.taskId)
+          this.said("user", String(args.prompt ?? ""))
         if (op === "gate.answer")
           this.onmessage?.({ data: JSON.stringify({ event: "tasks", data: answer("tasks.subscribe") }) })
       },
@@ -316,6 +319,10 @@ class DemoSocket {
       () => this.onmessage?.({ data: JSON.stringify({ id, ok: false, error }) }),
       longDemo && op === "output.read" && !!args?.cursor,
     )
+  }
+
+  private said(role: string, text: string): void {
+    this.onmessage?.({ data: JSON.stringify({ event: "transcript.update", data: longChatSay(role, text) }) })
   }
 
   close(): void {

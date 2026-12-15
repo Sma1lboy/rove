@@ -66,6 +66,7 @@ export const en = {
       review: "Review the current changes",
     },
     latest: "Latest",
+    newBelow: "New messages",
     quote: "Quote in reply",
   },
 }
@@ -138,6 +139,7 @@ export const zh: typeof en = {
       review: "审查当前改动",
     },
     latest: "最新",
+    newBelow: "有新消息",
     quote: "引用回复",
   },
 }
