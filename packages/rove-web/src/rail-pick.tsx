@@ -5,7 +5,6 @@ import { BridgeRequestError } from "./bridge.ts"
 import { t } from "./i18n/index.ts"
 import type { AppModel } from "./model.ts"
 import { taskEdit } from "./optimistic.ts"
-import { openArchive } from "./rail-archive.tsx"
 import type { NavRow } from "./rail.ts"
 import { createStore } from "./store.ts"
 import { tc } from "./tui-copy.ts"
@@ -113,13 +112,7 @@ function pickMenu(model: AppModel, tasks: readonly TaskRow[]): MenuItem[] {
     {
       label: t("menu.archiveMany", { count }),
       section: "danger",
-      run: () => {
-        clearPick()
-        openArchive(
-          model,
-          tasks.map((task) => task.id),
-        )
-      },
+      run: () => void archiveMany(model, tasks),
     },
     {
       label: t("menu.removeMany", { count }),
@@ -136,6 +129,15 @@ function pickMenu(model: AppModel, tasks: readonly TaskRow[]): MenuItem[] {
         ),
     },
   ]
+}
+
+function topmost(tasks: readonly TaskRow[]): TaskRow[] {
+  const picked = new Set(tasks.map((task) => task.id))
+  const parentOf = new Map(tasks.map((task) => [task.id, task.parentTaskId]))
+  return tasks.filter((task) => {
+    for (let up = task.parentTaskId; up; up = parentOf.get(up)) if (picked.has(up)) return false
+    return true
+  })
 }
 
 function sendAll(
@@ -199,6 +201,22 @@ async function eachThenForce(
         if (lost.length > 0) toast(lost.join("\n"), "error")
       }}
     />,
+  )
+}
+
+export function archiveMany(model: AppModel, tasks: readonly TaskRow[]): Promise<void> {
+  return eachThenForce(
+    model,
+    topmost(tasks),
+    "task.archive",
+    () => ({ archived: true }),
+    "TASK_BUSY",
+    {
+      title: tc("tasks", "archive.busyTitle"),
+      body: t("menu.archiveManyBusy"),
+      confirm: tc("tasks", "archive.busyConfirm"),
+    },
+    (count) => toast(count === 1 ? t("menu.archivedOne") : t("menu.archivedMany", { count })),
   )
 }
 
