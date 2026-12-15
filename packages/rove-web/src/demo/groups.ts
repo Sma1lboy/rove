@@ -7,7 +7,15 @@ const members = groupMembers([
   { taskId: "B-ALFRED", id: "alfred", name: "Alfred" },
   { taskId: "B-MOMO", id: "yuzu", name: "Yuzu" },
 ])
-const first: BotGroup = { id: "brief", name: "Release planning", members, updated: 1, seq: 1 }
+const first: BotGroup = {
+  id: "brief",
+  name: "Release planning",
+  members,
+  updated: 1,
+  seq: 2,
+  last: "On it.",
+  lastBy: "Yuzu",
+}
 const groups = new Map([[first.id, first]])
 const history = new Map<string, GroupTurn[]>([
   [
@@ -28,11 +36,36 @@ const history = new Map<string, GroupTurn[]>([
               : "1. Fix the webhook test and rerun the payments suite.\n2. Check the invoice labels on staging.\n3. Tag the release once both checks pass.",
         })),
       },
+      {
+        seq: 2,
+        at: Date.now() - 30 * 60_000,
+        ended: "quiet",
+        text: "Thanks, both.",
+        replies: members.map((member, i) => ({
+          member,
+          state: "done",
+          at: Date.now() - (29 - i) * 60_000,
+          text: member.id === "alfred" ? "Any time." : "On it.",
+        })),
+      },
     ],
   ],
 ])
 
-const boards = new Map<string, BoardItem[]>()
+const boards = new Map<string, BoardItem[]>([
+  [
+    first.id,
+    [
+      {
+        id: "b-1",
+        kind: "todo",
+        text: "Fix the webhook test and rerun the payments suite",
+        by: { kind: "bot", member: members[1] as (typeof members)[number] },
+        at: Date.now() - 38 * 60_000,
+      },
+    ],
+  ],
+])
 
 function demoBoard(op: string, args: Record<string, unknown>, id: string) {
   const items = boards.get(id) ?? []

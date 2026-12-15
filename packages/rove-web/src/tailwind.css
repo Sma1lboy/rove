@@ -814,6 +814,19 @@ button:focus-visible {
 @custom-variant rt-narrow (@container (max-width: 720px));
 
 /* A long-press opens the element's own menu (long-press.ts), not iOS's callout. */
+/* Room at the end of a group message's last line for its four actions, so they never sit on the text. */
+@utility msg-tail {
+  & > div > :is(p, h1, h2, h3, h4, h5, h6):last-child::after,
+  & > div > :is(ol, ul):last-child > li:last-child::after {
+    content: "";
+    display: inline-block;
+    width: calc(var(--act) * 4 + 0.5rem);
+  }
+  & > div > :last-child:not(p, h1, h2, h3, h4, h5, h6, ol, ul) {
+    margin-bottom: var(--act);
+  }
+}
+
 @utility fold-ease {
   interpolate-size: allow-keywords;
   &::details-content {

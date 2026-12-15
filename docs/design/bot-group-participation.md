@@ -371,6 +371,33 @@ long-press a group row for Open, Edit and Dissolve. Each member's name has a
 colour by its position in the group (`memberTone`, the theme's syntax
 colours), because bots that keep the built-in look share two faces.
 
+## Round 10: what other products' layouts changed here
+
+The owner asked to borrow from Buzz, Scout, AgentChattr, Commonly, AgentsMCP
+and Multica where their layout is better. Read from their screenshots and,
+where the clone had it, their code.
+
+| Taken | From | Why |
+| --- | --- | --- |
+| The room row's second line is "who: what they said" | Scout and Multica room lists | The owner's own last message told two groups apart; the newest reply says what happened there since |
+| Dots on the room row while a bot there writes | Buzz's working chip on the channel row, Multica's status-bar spinner | You can leave a group and still see it is answering. Shown only after first words, like every other typing mark |
+| Open to-dos counted in the header, one click to the board | Commonly's "0 to do", Buzz's member count | The board was two clicks away and gave no sign it held anything |
+| Message actions without a box, at the message's bottom right | The owner's own note on the floating toolbar | The boxed bar covered the row above, and a focused row showed a second one |
+
+The last line of a message keeps room for the four actions (`msg-tail` in
+`tailwind.css`): when the text would reach them it wraps instead, so they
+never sit on words. They show on hover, on keyboard focus of one of them, and
+on a phone after tapping the message; a row no longer draws an outline or a
+tint.
+
+**Left alone.** AgentChattr's tinted bubbles and its always-open Jobs and
+Rules columns (they take the chat's width; ours is one column that opens on
+demand). Buzz's reactions and its rule of answering in a thread under the
+mention (replies here are read in the main stream, and threads are opt-in).
+Multica's floating chat window (it is one person with one agent). Scout's
+"Open work" strip on top of the stream: the header count does the same job
+without pushing messages down.
+
 [c-route]: https://github.com/CodeFox-Repo/Convera/blob/8d3307fe951da141e9787c9e2ded63fade0c0999/packages/app/src/renderer/libs/agent-routing.ts#L85-L155
 [c-proj-ctx]: https://github.com/CodeFox-Repo/Convera/blob/8d3307fe951da141e9787c9e2ded63fade0c0999/packages/app/src/renderer/libs/agent-projection.ts#L44-L113
 [c-proj]: https://github.com/CodeFox-Repo/Convera/blob/8d3307fe951da141e9787c9e2ded63fade0c0999/packages/app/src/renderer/libs/agent-projection.ts#L217-L260

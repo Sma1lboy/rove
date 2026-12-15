@@ -123,6 +123,8 @@ export function GroupChat({ model, id, back }: { model: AppModel; id: string; ba
   const boardCue = turn ? `${turn.seq}:${turn.replies.reduce((n, r) => n + (r.board?.length ?? 0), 0)}` : "0"
   const threadCue = Math.max(0, ...history.turns.filter((x) => x.thread).map((x) => x.seq))
   const board = useRemembered<GroupBoard>(model, "bots.boardRead", { id }, { cue: boardCue })
+  const pending = (board.value?.items ?? []).filter((item) => !item.done)
+  const boardCount = { todo: pending.filter((item) => item.kind === "todo").length, open: pending.length }
   const threads = useRemembered<Threads>(model, "bots.groupThreads", { id }, { cue: threadCue })
   useEffect(() => {
     if (waiting) return everyVisible(writing ? 350 : 900, read.reload)
@@ -320,6 +322,7 @@ export function GroupChat({ model, id, back }: { model: AppModel; id: string; ba
             back={back}
             side={side}
             sideOpen={sheetSide ? sheet : sideOpen}
+            board={boardCount}
           />
         ) : (
           <GroupBack back={back} />

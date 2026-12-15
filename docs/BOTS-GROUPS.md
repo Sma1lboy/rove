@@ -14,7 +14,7 @@ A group chat puts two to six of your bots in one thread. Use it to get several a
 
 To add one bot to a group, choose **Add to group** at the top of its chat or in its menu. **Make a new bot** in the dialog creates one and returns you to the same draft.
 
-Groups show under **Bots** in the sidebar and in **Bots → Groups**. The second line of a group's row is the last message you sent there, so two groups with the same bots can be told apart. A new group whose name is already taken gets a number: "Scout · Rivet 2".
+Groups show under **Bots** in the sidebar and in **Bots → Groups**. The second line of a group's row is the newest message there with who said it ("Ledger: budget cap is still open"), so two groups with the same bots can be told apart. Three dots at the end of the row mean a bot there is writing; they show only once its first words are out, never while bots are still deciding. A new group whose name is already taken gets a number: "Scout · Rivet 2".
 
 Right-click a group in the sidebar (long-press on a phone), or use **⋯** on its row in **Bots → Groups**, for **Open**, **Edit group** and **Dissolve group**.
 
@@ -45,7 +45,7 @@ How a bot decides: it gets its `SOUL.md`, your message, and what was already sai
 
 Messages read like a team chat: name, face and time, with runs by one author joined and a line for each day. Older messages saved before this version have no time and don't get one.
 
-Hover a message (tap it on a phone) for **Reply**, **Thread**, **Add to board** and **Copy**.
+Hover a message (tap it on a phone, or Tab to it) for **Reply**, **Thread**, **Add to board** and **Copy** at its bottom right. When the board has open items, the header shows how many are to do; click it to open the board.
 
 - **Reply** quotes the message in one line. Click the quote to jump back to the original; the original shows **N replies**. Replying to a bot's message reaches that bot. An @ inside the quote counts for nothing.
 - **Thread** opens the message in the side panel with its own replies and composer. Thread messages stay out of the main chat.

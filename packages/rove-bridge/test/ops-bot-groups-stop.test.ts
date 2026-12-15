@@ -185,10 +185,36 @@ test("two groups made with one name stay apart: the second is numbered and each 
   const first = await create()
   const second = await create()
   expect([first.name, second.name]).toEqual(["Brief", "Brief 2"])
+  wants = () => false
   await send(second, "ship   it\ntoday")
   const { groups } = await run<{ groups: BotGroup[] }>("groups", {})
   expect(groups.map((g) => [g.name, g.last])).toEqual([
     ["Brief 2", "ship it today"],
     ["Brief", undefined],
   ])
+})
+
+test("a group row shows who spoke last, and shows writing only once a reply's first words are out", async () => {
+  const group = await create()
+  let release = () => {}
+  const gate = new Promise<void>((done) => {
+    release = done
+  })
+  let words: ((text: string) => void) | undefined
+  groupDeps.run = async (_, __, ___, opts) => {
+    if (opts.judge) return speak(false)
+    words = opts.onText
+    await gate
+    return "**Done**, shipping\ntoday"
+  }
+  await run("groupSend", { id: group.id, updated: group.updated, text: "@Writer ship it" })
+  const row = async () =>
+    (await run<{ groups: BotGroup[] }>("groups", {})).groups.map((g) => [g.last, g.lastBy, g.busy, g.writing])
+  for (let i = 0; i < 200 && !words; i++) await setImmediate()
+  expect(await row()).toEqual([["@Writer ship it", undefined, true, undefined]])
+  words?.("Done")
+  expect(await row()).toEqual([["@Writer ship it", undefined, true, true]])
+  release()
+  await settle(group.id)
+  expect(await row()).toEqual([["Done, shipping today", "Writer", undefined, undefined]])
 })

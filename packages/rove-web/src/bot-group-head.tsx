@@ -1,5 +1,5 @@
 import type { BotGroup } from "@sma1lboy/rove-core/bots/group.ts"
-import { IconDots, IconLayoutSidebarRight } from "@tabler/icons-react"
+import { IconChecklist, IconDots, IconLayoutSidebarRight } from "@tabler/icons-react"
 import { GroupDialog, dissolveGroup } from "./bot-group-dialog.tsx"
 import { FaceStack } from "./bot-group-rows.tsx"
 import { t } from "./i18n/index.ts"
@@ -11,6 +11,7 @@ import { type MenuItem, botGroupFrom, dialog, menu } from "./ui.ts"
 import { BOT_ROW_SUB, BOT_ROW_TEXT } from "./ui/bot.ts"
 import { Button } from "./ui/button.tsx"
 import { Mark } from "./ui/glyph.tsx"
+import { EASE_COLORS } from "./ui/motion.tsx"
 import { GlassButton } from "./ui/nav-button.tsx"
 import { PhoneBar } from "./ui/phone.tsx"
 
@@ -46,6 +47,7 @@ export function GroupHead(props: {
   back: () => void
   side: (tab?: "members" | "board") => void
   sideOpen: boolean
+  board?: { readonly todo: number; readonly open: number }
 }) {
   const { model, group, locked } = props
   const go = useBack(props.back)
@@ -101,6 +103,20 @@ export function GroupHead(props: {
         </Button>
       )}
       {title}
+      {props.board && props.board.open > 0 && (
+        <Button
+          variant="row"
+          data-group-board-chip=""
+          title={t("bots.sideBoard")}
+          className={`flex h-7 flex-none items-center gap-1 rounded-sm px-1.5 font-sans text-meta text-muted-foreground hover:bg-accent hover:text-foreground motion-safe:animate-fade-in ${EASE_COLORS}`}
+          onClick={() => props.side("board")}
+        >
+          <IconChecklist className="size-4" aria-hidden="true" />
+          {props.board.todo > 0
+            ? t("bots.boardTodoCount", { count: props.board.todo })
+            : t("bots.boardNoted", { count: props.board.open })}
+        </Button>
+      )}
       <Button
         variant="icon"
         aria-label={t("bots.sidePanel")}

@@ -1,4 +1,5 @@
 import { type BotGroup, GROUP_LIMIT } from "@sma1lboy/rove-core/bots/group.ts"
+import { useEffect, useState } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
 import { isBot } from "./bots.ts"
 import { openPage } from "./layout.ts"
@@ -15,7 +16,14 @@ const groupsCue = createStore(0)
 export const groupsChanged = () => groupsCue.set(groupsCue.get() + 1)
 
 export function useGroups(model: AppModel) {
-  return useRemembered<{ groups: BotGroup[] }>(model, "bots.groups", undefined, { cue: useStore(groupsCue) })
+  const [poll, setPoll] = useState<number>()
+  const read = useRemembered<{ groups: BotGroup[] }>(model, "bots.groups", undefined, {
+    cue: useStore(groupsCue),
+    poll,
+  })
+  const busy = read.value?.groups.some((group) => group.busy) ?? false
+  useEffect(() => setPoll(busy ? 1200 : undefined), [busy])
+  return read
 }
 
 export function openGroup(id: string, from: "rail" | "list" = "rail") {

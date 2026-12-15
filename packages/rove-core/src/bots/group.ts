@@ -13,6 +13,9 @@ export interface BotGroup {
   readonly updated: number
   readonly dissolved?: number
   readonly last?: string
+  readonly lastBy?: string
+  readonly busy?: true
+  readonly writing?: true
 }
 
 export const GROUP_WHY = ["asked", "expertise", "adds", "answer", "covered", "not-mine", "nothing-new"] as const
