@@ -147,7 +147,7 @@ export function Row(props: {
             )}
             {threaded > 0 && act.thread && (
               <Button variant="link" data-msg-thread={m.ref} onClick={() => act.thread?.(m)}>
-                {t("bots.inThread", { count: threaded })}
+                {t("bots.inThread")}
               </Button>
             )}
             {m.board && m.board.length > 0 && m.text && (

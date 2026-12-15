@@ -6,7 +6,7 @@ import {
   type GroupTurn,
   memberLabel,
 } from "@sma1lboy/rove-core/bots/group.ts"
-import { IconChevronLeft, IconPlayerStop, IconUser } from "@tabler/icons-react"
+import { IconChevronLeft, IconUser } from "@tabler/icons-react"
 import { type ReactNode, useState } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
 import { BotAvatar } from "./bot-avatar.tsx"
@@ -92,12 +92,12 @@ function Members(props: SideProps) {
             </span>
             {now && turn && (
               <Button
-                variant="icon"
+                variant="link"
+                className="flex-none"
                 aria-label={t("bots.stopOne", { name: member.name })}
-                title={t("bots.stopOne", { name: member.name })}
                 onClick={() => stopMember(props.model, group.id, turn.seq, member, props.reload)}
               >
-                <IconPlayerStop className="size-4" aria-hidden="true" />
+                {t("bots.stopReplies")}
               </Button>
             )}
           </li>
@@ -129,7 +129,7 @@ function ThreadList(props: SideProps) {
               <span className="flex-none font-sans text-meta text-subtle-foreground">{clock(th.at, props.locale)}</span>
             </span>
             <span className="line-clamp-2 text-body text-muted-foreground">{th.quote.excerpt}</span>
-            <span className="font-sans text-meta text-primary">{t("bots.inThread", { count: th.count })}</span>
+            <span className="font-sans text-meta text-primary">{t("bots.inThread")}</span>
           </Button>
         </li>
       ))}
@@ -233,7 +233,14 @@ export function GroupSide(props: SideProps) {
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-2" data-group-side={props.tab}>
       <div className="px-2 pt-2">
-        <Tabs tabs={tabs} value={props.tab} onChange={props.setTab} label={t("bots.sidePanel")} full />
+        <Tabs
+          tabs={tabs}
+          value={props.tab}
+          onChange={props.setTab}
+          label={t("bots.sidePanel")}
+          full
+          className="[&>*]:flex-auto [&>*]:px-1.5"
+        />
       </div>
       <div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-1 pb-2">{body}</div>
     </div>

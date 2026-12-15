@@ -21,17 +21,41 @@ Groups show under **Bots** in the sidebar and in **Bots → Groups**.
 It works like a group chat with people. Whoever you **@** answers; the others chime in only when the topic is theirs.
 
 - `@Scout` means Scout answers. It replies straight away, without deciding first. If Scout is unavailable, fails or you stop it, the chat says so.
-- `@everyone` means every bot answers.
+- `@everyone` means every bot answers. So does greeting or asking the whole group in your own words: "大家好", "各位，明天几点开会？", "你们能帮忙吗？", "hi everyone", "All, …". A quote, a code span, a link, "all tests passed", "我跟大家说过了" or a thank-you does not count.
+- A greeting gets a short greeting back, not a list of what the bot can do, and bots don't thank or agree with each other.
 - Every other bot still reads the message and decides for itself. It joins only if the topic is close to its role, its current work or what was said before, and it has something new. It does not reply just to agree, add something general or be polite.
-- With no **@** there is no default bot. Each one decides, and all of them may stay quiet.
+- With no **@** there is no default bot. Each one decides. If nobody claims a clear question, request, greeting or "anyone here?", the bot whose role fits best answers it; ties go round in turn. "好的", "收到", "ok" or "不用回复" get no reply, whatever the bots say. A question such as "这次不用回滚吗？" still gets an answer.
 - When a bot replies, the others read it and decide again, the bot you mentioned included: it answers again only if there is something new for it. An **@** in a bot's reply does not make another bot answer. The conversation ends on its own when nobody has anything new.
 - A bot is never asked about its own reply, and only your messages start a conversation.
 
-Bots that stayed quiet show as one line, **Nothing to add from …**. If nobody had anything to add, the chat says so. A long back-and-forth stops after 24 engine calls or 10 minutes and says it stopped.
+Bots that stay quiet leave no line in the chat. Errors, unavailable bots, a stopped bot, and the 24-call or 10-minute limit still show.
 
-**Stop** in the composer works at any time, even while a bot is deciding or you are typing. It ends the call that is running, and nothing after it runs.
+Above the composer, a strip shows the faces of the bots working right now (up to three, then **+N**) and what they are doing: reading, up next or replying. Click it to stop one bot or all of them. The first decisions run three at a time. **Stop** in the composer works at any time and ends every call that is running.
 
 How a bot decides: it gets its `SOUL.md`, your message, and what was already said, and answers yes or no in one line. Bots you mention skip this and answer. With Claude this is a bare one-turn call with no tools, settings or MCP servers, at low effort, on the same model and endpoint. Codex runs it at low reasoning effort with its usual setup. Other engines get the plain call. An answer that is not the expected line counts as a failure, never as a yes.
+
+## The chat
+
+Messages read like a team chat: name, face and time, with runs by one author joined and a line for each day. Older messages saved before this version have no time and don't get one.
+
+Hover a message (tap it on a phone) for **Reply**, **Thread**, **Add to board** and **Copy**.
+
+- **Reply** quotes the message in one line. Click the quote to jump back to the original; the original shows **N replies**. Replying to a bot's message reaches that bot. An @ inside the quote counts for nothing.
+- **Thread** opens the message in the side panel with its own replies and composer. Thread messages stay out of the main chat.
+- **Add to board** keeps the message on the group's board.
+
+Reading back up doesn't move when new messages arrive; **Latest** takes you down again.
+
+## Side panel
+
+The button beside **⋯** opens a column on the right (a sheet on a phone or narrow window). It stays open on large screens.
+
+- **Members**: each bot's face, what it is for (from its `SOUL.md`), and what it is doing, with **Stop**.
+- **Threads**: every thread, newest first.
+- **Board**: one board per group for points, todos, decisions and https links. Each item shows who added it and when, and jumps to the message it came from. You can tick todos and remove items. A bot can add items at the end of a reply; they are tied to that reply, and a stopped bot adds nothing. Bots see the newest 20 items.
+- **Settings**: edit the group or dissolve it.
+
+An empty group shows its members, how replies work, and two example messages that go into the composer without sending.
 
 ## While bots are replying
 
@@ -51,7 +75,7 @@ Bots in a group cannot ask for tool approval or open files. Use a bot's private 
 
 ## Edit or dissolve
 
-Tap the group's name for **Members and details**. The **⋯** menu has **Edit group**, to rename it or add and remove bots (at least two stay), and **Dissolve group**. Both are refused while a reply is running.
+Tap the group's name for its members. The **⋯** menu has **Edit group**, to rename it or add and remove bots (at least two stay), and **Dissolve group**. Both are refused while a reply is running.
 
 Dissolving removes the group from Bots and the sidebar. Its bots, your private chats with them, and the saved messages under `~/.rove/bot-groups/` stay.
 
