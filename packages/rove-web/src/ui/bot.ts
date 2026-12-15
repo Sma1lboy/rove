@@ -170,3 +170,9 @@ export const botLookColor = (custom: boolean): string =>
   `${botLookSwatch(custom)} overflow-hidden focus-within:ring-2 focus-within:ring-border-strong ${
     custom ? "" : "bg-[conic-gradient(#f46,#fc5,#6c8,#5cf,#96f,#f46)]"
   }`
+export const BOT_FAILED = "items-start py-2 font-sans [&>[data-row-lead]]:mt-1.5"
+export const BOT_FAILED_UNDER = "flex pb-2 pl-5.5 font-sans text-meta text-subtle-foreground"
+export const BOT_FAILED_BODY = "flex min-w-0 flex-1 flex-col gap-1"
+export const BOT_FAILED_HEAD = "m-0 text-foreground"
+export const BOT_FAILED_LINE = "m-0 wrap-anywhere"
+export const BOT_FAILED_ACTS = "mt-1 flex flex-wrap items-center gap-2"

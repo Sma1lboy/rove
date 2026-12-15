@@ -227,3 +227,21 @@ describe("parseJsonl shows a pasted message as what was sent", () => {
     expect(texts).toEqual([body, `note:\n${body}`])
   })
 })
+
+describe("parseJsonl keeps an API error apart from what the assistant said", () => {
+  it("reads the engine's own error line as a system message", () => {
+    const text = "There's an issue with the selected model (nope). It may not exist or you may not have access to it."
+    const raw = [
+      JSON.stringify({ type: "user", message: { role: "user", content: "What is the capital of France?" } }),
+      JSON.stringify({
+        type: "assistant",
+        isApiErrorMessage: true,
+        error: "invalid_request",
+        message: { role: "assistant", model: "<synthetic>", content: [{ type: "text", text }] },
+      }),
+    ].join("\n")
+    const messages = parseJsonl(raw, "s1")
+    expect(messages.map((m) => m.role)).toEqual(["user", "system"])
+    expect(messages[1]?.blocks).toEqual([{ type: "text", text }])
+  })
+})

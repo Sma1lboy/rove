@@ -70,6 +70,7 @@ export const CHAT_TOOL_FULL =
   "m-0 mt-1 mb-1 max-h-60 overflow-auto rounded-sm border-hairline border-border bg-secondary px-2.5 py-1.5 font-mono text-meta leading-[1.45] whitespace-pre-wrap text-muted-foreground wrap-anywhere"
 
 export const CHAT_QUEUE_ICON = "size-3.5"
+export const CHAT_FAILED = "mt-4 items-start py-1 font-sans text-foreground [&>[data-row-lead]]:mt-1.5"
 export const CHAT_INTERRUPTED = "m-0 mt-4 font-sans text-meta text-subtle-foreground"
 export const CHAT_EDIT_ADD = "text-diff-added"
 export const CHAT_EDIT_DEL = "text-diff-removed"

@@ -94,7 +94,7 @@ function extractMessage(record: Record<string, unknown>, fallbackSessionId: stri
         ? (record.message as Record<string, unknown>)
         : record
 
-  const role = inner.role
+  const role = record.isApiErrorMessage === true ? "system" : inner.role
   if (role !== "user" && role !== "assistant" && role !== "system") return null
 
   if (!("content" in inner)) return null

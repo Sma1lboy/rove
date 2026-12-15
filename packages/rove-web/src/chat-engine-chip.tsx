@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
 import {
+  pickBotModel,
   setObservedCompactWindow,
   setOptimisticBotModel,
   useBotEngines,
@@ -125,12 +126,6 @@ function BotEngineChip(props: {
     }
     lastModelErr.current = err
   }, [live?.modelError, key])
-  const lastTurnErr = useRef<string | null>(null)
-  useEffect(() => {
-    const err = live?.error ?? null
-    if (err && err !== lastTurnErr.current) toast(err, "error")
-    lastTurnErr.current = err
-  }, [live?.error])
   const picked = runtime.selectedModelId
   const modelOptions = runtime.modelOptions
   const choices = engines.filter((e) => offered.includes(e.id) && (e.ready !== false || e.id === current))
@@ -172,13 +167,7 @@ function BotEngineChip(props: {
               onPick={(id) => {
                 done()
                 if (id === picked) return
-                setOptimisticBotModel(key, { engine: current, from: runtime.serverModel, model: id })
-                model.client
-                  .request("bots.setModel" as never, { taskId: task.id, tabId: liveTab, model: id })
-                  .catch((err) => {
-                    setOptimisticBotModel(key, null)
-                    fail(err)
-                  })
+                pickBotModel(model, { taskId: task.id, tabId: liveTab }, runtime, id).catch(fail)
               }}
             />
           )
