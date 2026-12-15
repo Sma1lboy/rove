@@ -11,7 +11,8 @@ final class ShellModel {
 
     init() {
         let args = ProcessInfo.processInfo.arguments
-        if args.contains("-resetPairing") { keychain.delete() }
+        // Both entries, or a native-app pairing left by an earlier test is carried over below.
+        if args.contains("-resetPairing") { keychain.delete(); KeychainStore().delete() }
         computers = keychain.loadData().flatMap { try? JSONDecoder().decode([ShellComputer].self, from: $0) } ?? []
         // A phone paired with the native app keeps its computer (its socket URL is the same host the page lives on).
         if computers.isEmpty, let old = KeychainStore().load(), var c = URLComponents(url: old.endpoint, resolvingAgainstBaseURL: false) {
