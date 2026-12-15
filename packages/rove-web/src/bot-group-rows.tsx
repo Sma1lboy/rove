@@ -2,6 +2,7 @@ import type { BotGroup, GroupMember } from "@sma1lboy/rove-core/bots/group.ts"
 import type { MouseEvent, ReactNode } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
 import { BotAvatar } from "./bot-avatar.tsx"
+import { warmGroup } from "./bot-group-messages.ts"
 import { freshGroups, goneGroups, openGroup, useGroups } from "./bot-groups.ts"
 import { t } from "./i18n/index.ts"
 import { useNarrow } from "./layout.ts"
@@ -114,6 +115,7 @@ export function GroupRailRows({
           data-group-row={group.id}
           className={`${rowClass({ selected: current === group.id, size: "rail" })} ${BOT_ROW}`}
           onClick={() => openGroup(group.id)}
+          onPointerEnter={() => warmGroup(model, group.id)}
           onContextMenu={(e) => menu(e, group)}
         >
           <GroupFace group={group} task={task} />

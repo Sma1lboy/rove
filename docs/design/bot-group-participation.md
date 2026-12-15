@@ -446,6 +446,52 @@ cost is that such a name's baseline is up to 2 px above the text next to it.
 Link badges go through the same rule; a URL has tall characters, so it moves
 by the tail's half pixel at most.
 
+## Round 12: a group opens the way a single bot does
+
+The owner: opening a group was slow, and it did not follow what a single bot's
+chat already did. Measured in Chromium on a sandbox with two 60-turn groups and
+150 ms added to every frame each way, median of three runs. "Complete" is when
+the latest page of messages is all there; before, a group showed its last turn
+first and the rest one round trip later, with the last message moving 361 px.
+
+| | group before | group after | single bot |
+| --- | --- | --- | --- |
+| first open, complete | 633 ms, 2 steps | 355 ms, 1 step | 352 ms |
+| leave and return, complete | 321 ms, 2 steps | 25 ms, 1 step | 12 ms |
+| reload, complete | 976 ms, 2 steps | 57 ms, 1 step | 37 ms |
+| reload, group rows in the sidebar | 671 ms | 39 ms | 28 ms (bot rows) |
+
+Three causes, each one something the single chat already had
+(`transcript-load.ts`):
+
+- The messages lived in `GroupChat`'s state, which is thrown away with the
+  component, and the component is keyed by group. `useGroupTurns` now starts
+  from a copy kept per group in memory (`heldTurns`, 30 groups).
+- Nothing survived a reload. `bots.groups` is in `KEPT_OPS`, and the last 12
+  turns and header of the 6 most recent groups are kept in `localStorage`
+  (`rove.web.group`), per computer, written only when no reply is in progress
+  and deleted when the group is dissolved or reported unknown.
+- The earlier messages were asked for only after `bots.groupRead` answered.
+  The latest page is now asked for at the same time (`bots.groupHistory` with
+  the largest `before`, which an older bridge answers too), and the stream
+  waits for it rather than drawing the last turn alone. Hovering a group row
+  asks ahead, like a bot row.
+
+What is shown before the bridge confirms it is a copy, so three rules apply
+until `bots.groupRead` answers. A reply that was still being written is not
+drawn: left mid-reply and reopened after it finished, the chat showed the
+finished reply at 414 ms and never the half-written one. Send works at once
+and waits for the answer itself, then goes out with the confirmed version; if
+the confirmed members are not the ones on screen, nothing is sent, the draft
+stays and the composer says the members changed. A page of messages that does
+not join what is held replaces it (`mergePage`), so messages written while the
+group was closed leave no hole.
+
+`e2e/web-chat-open.ts` holds this for both kinds of chat on the demo: first
+open on slow replies, return and reload while no reply arrives, Enter before
+the first reply, and a member added unseen. It waits on what the page shows,
+never on a time.
+
 [c-route]: https://github.com/CodeFox-Repo/Convera/blob/8d3307fe951da141e9787c9e2ded63fade0c0999/packages/app/src/renderer/libs/agent-routing.ts#L85-L155
 [c-proj-ctx]: https://github.com/CodeFox-Repo/Convera/blob/8d3307fe951da141e9787c9e2ded63fade0c0999/packages/app/src/renderer/libs/agent-projection.ts#L44-L113
 [c-proj]: https://github.com/CodeFox-Repo/Convera/blob/8d3307fe951da141e9787c9e2ded63fade0c0999/packages/app/src/renderer/libs/agent-projection.ts#L217-L260

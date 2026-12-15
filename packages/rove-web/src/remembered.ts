@@ -21,6 +21,7 @@ const KEPT_OPS: ReadonlySet<string> = new Set([
   "routine.runs",
   "bots.routines",
   "bots.files",
+  "bots.groups",
   "kanban.boards",
   "workitem.list",
   "workitem.links",

@@ -1,5 +1,11 @@
 import type { GroupBoard } from "@sma1lboy/rove-core/bots/group.ts"
-import { type GroupMember, type GroupQuote, type GroupThread, groupBusy } from "@sma1lboy/rove-core/bots/group.ts"
+import {
+  type GroupMember,
+  type GroupQuote,
+  type GroupThread,
+  type GroupTurn,
+  groupBusy,
+} from "@sma1lboy/rove-core/bots/group.ts"
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
 import { BotAvatar } from "./bot-avatar.tsx"
@@ -7,7 +13,15 @@ import { ActivityStrip, stopMember } from "./bot-group-activity.tsx"
 import { GroupComposer, groupDraftKey } from "./bot-group-composer.tsx"
 import { GroupDialog } from "./bot-group-dialog.tsx"
 import { GroupBack, GroupHead } from "./bot-group-head.tsx"
-import { type GroupMsg, turnIn, typing, useGroupTurns } from "./bot-group-messages.ts"
+import {
+  type GroupMsg,
+  forgetGroup,
+  keepGroup,
+  keptGroup,
+  turnIn,
+  typing,
+  useGroupTurns,
+} from "./bot-group-messages.ts"
 import { GroupSide, type SideTab } from "./bot-group-side.tsx"
 import { GroupStream, type StreamActions, quotedIndex } from "./bot-group-stream.tsx"
 import { groupsChanged } from "./bot-groups.ts"
@@ -16,7 +30,7 @@ import { everyVisible } from "./every-visible.ts"
 import { t, useLocale } from "./i18n/index.ts"
 import { useNarrow } from "./layout.ts"
 import type { AppModel } from "./model.ts"
-import { useRemembered } from "./remembered.ts"
+import { requestRemembered, useRemembered } from "./remembered.ts"
 import { useStore } from "./store.ts"
 import { getDraft, setDraft } from "./term-drafts.ts"
 import { dialog, toast } from "./ui.ts"
@@ -25,7 +39,7 @@ import { JumpToLatest } from "./ui/chat-composer.tsx"
 import { CHIPS_ROW, chipClass } from "./ui/form.ts"
 import { Sheet } from "./ui/sheet.tsx"
 import { PANE } from "./ui/shell.ts"
-import { SectionPending } from "./ui/stale.tsx"
+import { Pending, SectionPending } from "./ui/stale.tsx"
 import { CHAT, CHAT_THREAD } from "./ui/transcript.ts"
 
 const SIDE_KEY = "rove.web.group.side"
@@ -106,7 +120,9 @@ export function GroupChat({ model, id, back }: { model: AppModel; id: string; ba
   const roomy = useWide()
   const sheetSide = narrow || !roomy
   const read = useRemembered<GroupThread>(model, "bots.groupRead", { id })
-  const thread = (!read.failed && read.value) || null
+  const [kept] = useState(() => keptGroup(id)?.thread)
+  const thread = (!read.failed && (read.value ?? kept)) || null
+  const stale = read.stale || !read.value
   const { group } = thread ?? {}
   const turn = thread?.turn ?? null
   const gone = read.failed && /Unknown group/.test(read.error ?? "")
@@ -119,7 +135,16 @@ export function GroupChat({ model, id, back }: { model: AppModel; id: string; ba
   const waiting = busy || !!thread?.queue?.some((q) => !q.state)
   const writing = typing(turn).length > 0
   const history = useGroupTurns(model, id, turn)
-  const main = history.turns.filter((x) => !x.thread)
+  const settled = !stale && !busy && !history.pending
+  // biome-ignore lint/correctness/useExhaustiveDependencies: written once per settled turn
+  useEffect(() => {
+    if (gone) forgetGroup(id)
+    else if (settled && read.value) keepGroup(id, read.value, history.turns)
+  }, [id, gone, settled, seq, history.turns.length])
+  const settledOnly = (x: GroupTurn): GroupTurn =>
+    stale && groupBusy(x) ? { ...x, replies: x.replies.filter((r) => r.state !== "pending") } : x
+  const main = history.turns.filter((x) => !x.thread).map(settledOnly)
+  const shown = turn && settledOnly(turn)
   const cue = turn ? `${turn.seq}:${turn.replies.filter((r) => r.state !== "pending").length}` : "0"
   const boardCue = turn ? `${turn.seq}:${turn.replies.reduce((n, r) => n + (r.board?.length ?? 0), 0)}` : "0"
   const threadCue = Math.max(0, ...history.turns.filter((x) => x.thread).map((x) => x.seq))
@@ -177,6 +202,9 @@ export function GroupChat({ model, id, back }: { model: AppModel; id: string; ba
     observer.observe(body)
     return () => observer.disconnect()
   }, [])
+  useLayoutEffect(() => {
+    if (follow.current && scroll.current) scroll.current.scrollTop = scroll.current.scrollHeight
+  })
   const toLatest = () => {
     const box = scroll.current
     if (!box) return
@@ -283,7 +311,7 @@ export function GroupChat({ model, id, back }: { model: AppModel; id: string; ba
   const sideProps = group && {
     model,
     group,
-    turn,
+    turn: shown,
     tab,
     setTab: (next: SideTab) => {
       setTab(next)
@@ -302,7 +330,7 @@ export function GroupChat({ model, id, back }: { model: AppModel; id: string; ba
     setTarget,
     task,
     locale,
-    locked: busy || read.stale,
+    locked: busy || stale,
     edit,
     reload: read.reload,
     reveal: (ref: string) => {
@@ -321,7 +349,7 @@ export function GroupChat({ model, id, back }: { model: AppModel; id: string; ba
           <GroupHead
             model={model}
             group={group}
-            locked={busy || read.stale}
+            locked={busy || stale}
             saved={read.reload}
             back={back}
             side={side}
@@ -362,6 +390,7 @@ export function GroupChat({ model, id, back }: { model: AppModel; id: string; ba
                 }}
               />
             )}
+            {turn && history.pending && <Pending rows={6} />}
             {history.more && (
               <Button variant="link" className="mx-auto block" onClick={() => void older()}>
                 {t("transcript.older")}
@@ -380,11 +409,12 @@ export function GroupChat({ model, id, back }: { model: AppModel; id: string; ba
         {thread && (
           <div className="mx-auto flex w-full max-w-3xl flex-col px-2 pb-1">
             {away && <JumpToLatest label={t("chatbar.latest")} onClick={toLatest} />}
-            <ActivityStrip model={model} id={id} turn={turnIn(turn)} task={task} reload={read.reload} />
+            <ActivityStrip model={model} id={id} turn={turnIn(shown)} task={task} reload={read.reload} />
             <GroupComposer
               model={model}
               thread={thread}
-              disabled={read.stale}
+              disabled={stale}
+              confirm={() => requestRemembered<GroupThread>(model, "bots.groupRead", { id })}
               reload={reload}
               reply={reply}
               clearReply={() => setReply(null)}

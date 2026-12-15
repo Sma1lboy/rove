@@ -2,12 +2,16 @@ import {
   type GroupMember,
   type GroupQuote,
   type GroupReply,
+  type GroupThread,
   type GroupTurn,
   groupBusy,
   groupOwed,
 } from "@sma1lboy/rove-core/bots/group.ts"
 import { useCallback, useEffect, useRef, useState } from "react"
+import { currentComputer } from "./computers.ts"
+import { keepEntry, keptEntries } from "./kept.ts"
 import type { AppModel } from "./model.ts"
+import { requestRemembered } from "./remembered.ts"
 
 export interface GroupMsg {
   readonly ref: string
@@ -103,33 +107,109 @@ export function dayLine(at: number, locale: string): string {
 export const clock = (at: number, locale: string) =>
   new Date(at).toLocaleTimeString(locale, { hour: "numeric", minute: "2-digit" })
 
+export interface HeldTurns {
+  readonly turns: ReadonlyMap<number, GroupTurn>
+  readonly oldest: number | null
+}
+
+const NONE: HeldTurns = { turns: new Map(), oldest: null }
+const LATEST = Number.MAX_SAFE_INTEGER
+const SEEN_KEPT = 30
+const KEPT_KEY = "rove.web.group"
+const KEPT_GROUPS = 6
+const KEPT_TURNS = 12
+const KEPT_MAX_CHARS = 200_000
+const seen = new Map<string, HeldTurns>()
+const warming = new Set<string>()
+
+type KeptGroup = { id: string; at: string; thread: GroupThread; turns: GroupTurn[] }
+
+function here(): string {
+  const computer = currentComputer()
+  return computer ? `${computer.server} ${computer.code}` : ""
+}
+
+export const keptGroup = (id: string): KeptGroup | null =>
+  keptEntries<KeptGroup>(KEPT_KEY).find((kept) => kept.id === id && kept.at === here()) ?? null
+
+export function keepGroup(id: string, thread: GroupThread, turns: readonly GroupTurn[]): void {
+  const entry = { id, at: here(), thread, turns: turns.slice(-KEPT_TURNS) }
+  const fits = JSON.stringify(entry).length <= KEPT_MAX_CHARS
+  keepEntry<KeptGroup>(KEPT_KEY, KEPT_GROUPS, (kept) => kept.id === id, fits ? entry : null)
+}
+
+export function forgetGroup(id: string): void {
+  seen.delete(id)
+  keepEntry<KeptGroup>(KEPT_KEY, KEPT_GROUPS, (kept) => kept.id === id, null)
+}
+
+export function holdTurns(id: string, held: HeldTurns): void {
+  if (!held.turns.size) return
+  seen.delete(id)
+  seen.set(id, held)
+  if (seen.size > SEEN_KEPT) seen.delete(seen.keys().next().value as string)
+}
+
+export function heldTurns(id: string): HeldTurns {
+  const cached = seen.get(id)
+  if (cached) return cached
+  const turns = keptGroup(id)?.turns ?? []
+  return turns.length ? { turns: new Map(turns.map((turn) => [turn.seq, turn])), oldest: turns[0]?.seq ?? null } : NONE
+}
+
+export function mergePage(now: HeldTurns, got: readonly GroupTurn[], before: number, live?: number): HeldTurns {
+  const first = got[0]?.seq
+  if (first === undefined) return before === LATEST ? now : { ...now, oldest: 1 }
+  const joins = now.turns.has(first - 1) || ![...now.turns.keys()].some((seq) => seq < first)
+  const next = new Map(joins ? now.turns : [...now.turns].filter(([seq]) => seq >= first))
+  for (const turn of got) if (turn.seq !== live || !next.has(turn.seq)) next.set(turn.seq, turn)
+  return { turns: next, oldest: joins ? Math.min(now.oldest ?? first, first) : first }
+}
+
+const readPage = (model: AppModel, id: string, before: number) =>
+  model.client.request<{ turns: GroupTurn[] }>("bots.groupHistory", { id, before }).then((reply) => reply.turns)
+
+export function warmGroup(model: AppModel, id: string): void {
+  if (seen.has(id) || warming.has(id)) return
+  warming.add(id)
+  void requestRemembered(model, "bots.groupRead", { id }).catch(() => {})
+  readPage(model, id, LATEST)
+    .then((got) => !seen.has(id) && holdTurns(id, mergePage(NONE, got, LATEST)))
+    .catch(() => {})
+    .finally(() => warming.delete(id))
+}
+
 export function useGroupTurns(model: AppModel, id: string, latest: GroupTurn | null) {
-  const [turns, setTurns] = useState<ReadonlyMap<number, GroupTurn>>(new Map())
-  const [oldest, setOldest] = useState<number | null>(null)
+  const [held, setHeld] = useState<HeldTurns>(() => heldTurns(id))
+  const [ready, setReady] = useState(() => held.turns.size > 0)
+  const { turns, oldest } = held
+  useEffect(() => {
+    if (ready) holdTurns(id, held)
+  }, [id, held, ready])
   const loading = useRef<Promise<void> | null>(null)
+  const live = useRef<number | undefined>(undefined)
+  live.current = latest?.seq
   const page = useCallback(
     async (before: number) => {
-      const { turns: got } = await model.client.request<{ turns: GroupTurn[] }>("bots.groupHistory", { id, before })
-      setTurns((now) => {
-        const next = new Map(now)
-        for (const turn of got)
-          if (!next.has(turn.seq) || groupBusy(next.get(turn.seq) ?? null)) next.set(turn.seq, turn)
-        return next
-      })
-      setOldest((now) => Math.min(now ?? before, got[0]?.seq ?? 1))
+      const got = await readPage(model, id, before)
+      setHeld((now) => mergePage(now, got, before, live.current))
     },
     [model, id],
   )
   useEffect(() => {
+    loading.current = page(LATEST)
+      .catch(() => {})
+      .finally(() => {
+        loading.current = null
+        setReady(true)
+      })
+  }, [page])
+  useEffect(() => {
     if (!latest) return
-    setTurns((now) => {
-      const next = new Map(now)
-      next.set(latest.seq, latest)
-      return next
-    })
-    setOldest((now) => now ?? latest.seq)
+    setHeld((now) => ({ turns: new Map(now.turns).set(latest.seq, latest), oldest: now.oldest ?? latest.seq }))
   }, [latest])
   const gap =
+    ready &&
     !!latest &&
     latest.seq > 1 &&
     (!turns.has(latest.seq - 1) || [...turns.values()].some((t) => t.seq < latest.seq && groupBusy(t)))
@@ -153,6 +233,6 @@ export function useGroupTurns(model: AppModel, id: string, latest: GroupTurn | n
     })
     return run
   }, [oldest, page])
-  const list = [...turns.values()].sort((a, b) => a.seq - b.seq)
-  return { turns: list, older, more: !!oldest && oldest > 1, oldest }
+  const list = ready ? [...turns.values()].sort((a, b) => a.seq - b.seq) : []
+  return { turns: list, older, more: ready && !!oldest && oldest > 1, oldest, pending: !ready }
 }

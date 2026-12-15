@@ -125,6 +125,8 @@ export function webAlignJobs(touched, job, bun, harness) {
   const chromium = bun(["x", "playwright", "install", "chromium"], harness)
   if (touched.some((f) => f.startsWith("packages/rove-web/src/") || f.includes("e2e/web-align")))
     jobs.push(job("web alignment", [chromium, bun(["e2e/web-align.ts"], harness)]))
+  if (touched.some((f) => /rove-web\/src\/(bot-group|transcript|remembered|kept|demo\/)|e2e\/web-chat-open/.test(f)))
+    jobs.push(job("web chat open", [chromium, bun(["e2e/web-chat-open.ts"], harness)]))
   if (touched.some((f) => /widget-(frame|sandbox|card)|rove-bridge\/src\/web-static/.test(f)))
     jobs.push(job("widget sandbox", [chromium, bun(["e2e/widget-sandbox.ts"], harness)]))
   return jobs
