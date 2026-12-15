@@ -269,7 +269,8 @@
           "color-input": "var(--input)",
           "color-ring": "var(--ring)",
           "radius-sm": "6px",
-          "radius-md": "8px"
+          "radius-md": "8px",
+          "radius-lg": "12px"
         },
         "light": {
           "background": "#faf9f5",
@@ -770,7 +771,7 @@
       "name": "chip",
       "type": "registry:ui",
       "title": "Chip",
-      "description": "A short monospace label in one of six tones (primary, muted, danger, warning, info, success), for a count or a state beside a row title. className takes a colour of your own.",
+      "description": "A short label in one of six tones (primary, muted, danger, warning, info, success), for a count or a state beside a row title. className takes a colour of your own.",
       "registryDependencies": ["@rove/theme", "@rove/cn"],
       "files": [
         {
@@ -1052,7 +1053,7 @@
       "name": "section",
       "type": "registry:ui",
       "title": "Section",
-      "description": "A block with a small monospace heading and an optional piece after the heading, such as a count or a link.",
+      "description": "A block with a small heading and an optional piece after the heading, such as a count or a link.",
       "registryDependencies": ["@rove/theme", "@rove/cn"],
       "files": [
         {

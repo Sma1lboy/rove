@@ -7,12 +7,12 @@ export const CHAT_ROW =
   "m-0 flex min-h-7 min-w-0 items-center gap-1.5 font-mono text-meta leading-body text-subtle-foreground"
 export const CHAT_ROW_LEAD = "inline-flex w-4 flex-none items-center justify-center"
 export const CHAT_ROW_CHEVRON =
-  "inline-flex items-center justify-center transition-transform duration-140 ease-snap motion-reduce:transition-none"
+  "inline-flex items-center justify-center transition-transform duration-120 ease-snap motion-reduce:transition-none"
 export const CHAT_ROW_GLYPH = "text-primary"
 export const CHAT_ROW_FOLD =
   "fold-ease motion-reduce:[&::details-content]:transition-none [&[open]>summary_[data-fold-chevron]]:rotate-90"
 export const chatRowSummary = (fit: boolean): string =>
-  `${CHAT_ROW} -ml-1.5 ${fit ? "w-fit max-w-full" : "-mr-1.5"} cursor-pointer list-none rounded-sm px-1.5 transition-colors duration-140 select-none hover:bg-accent hover:text-foreground active:bg-secondary focus-visible:outline focus-visible:outline-1 focus-visible:outline-ring motion-reduce:transition-none [&::-webkit-details-marker]:hidden`
+  `${CHAT_ROW} -ml-1.5 ${fit ? "w-fit max-w-full" : "-mr-1.5"} cursor-pointer list-none rounded-sm px-1.5 transition-colors duration-120 select-none hover:bg-accent hover:text-foreground active:bg-secondary focus-visible:outline focus-visible:outline-1 focus-visible:outline-ring motion-reduce:transition-none [&::-webkit-details-marker]:hidden`
 export const toolDot = (state: "running" | "ok" | "failed"): string =>
   `inline-block size-1.5 flex-none self-center rounded-full ${state === "ok" ? "bg-border-strong" : state === "failed" ? "bg-destructive" : "bg-primary motion-safe:animate-mark-pulse"}`
 export const CHAT_FOLD_BODY = "pl-5.5"

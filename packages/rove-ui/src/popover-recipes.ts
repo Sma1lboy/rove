@@ -5,7 +5,7 @@ export const popClass = (
   `fixed top-0 left-0 z-30 flex max-h-[min(50vh,420px)] w-max max-w-[min(52ch,calc(100vw-16px))] min-w-[min(34ch,calc(100vw-16px))] flex-col overflow-hidden rounded-md border-hairline border-border-strong bg-popover shadow-popover ${
     o.sans
       ? "font-sans text-body leading-[1.4]"
-      : "font-mono text-meta leading-[1.5] font-normal not-italic normal-nums"
+      : "font-sans text-meta leading-[1.5] font-normal not-italic normal-nums"
   } ${o.align === "end" ? "origin-bottom-right" : "origin-bottom-left"} ${
     leaving ? "pointer-events-none motion-safe:animate-pop-out" : "motion-safe:animate-pop-in"
   }`
@@ -14,7 +14,7 @@ export const MENU =
 export const ROWS = "flex min-h-0 flex-col overflow-x-hidden overflow-y-auto"
 export const RULE = "mx-2 my-1 flex-none border-t border-t-border"
 export const MENU_INPUT =
-  "w-full rounded-none border-0 [border-bottom:var(--hairline)_solid_var(--line-faint,var(--border))] bg-transparent px-2 py-2 font-mono text-meta font-normal normal-nums text-foreground focus-visible:outline-none"
+  "w-full rounded-none border-0 [border-bottom:var(--hairline)_solid_var(--line-faint,var(--border))] bg-transparent px-2 py-2 font-sans text-meta font-normal normal-nums text-foreground focus-visible:outline-none"
 export const HEADING =
   "sticky top-0 z-1 m-0 font-sans text-meta font-medium normal-nums bg-popover px-2 pt-1.5 pb-0.5 text-left text-muted-foreground w-narrow:bg-card w-narrow:pt-1 w-narrow:pb-1.5 w-narrow:text-body w-narrow:font-semibold w-narrow:text-foreground"
 export const rowClass = (o: { readonly cursor: boolean; readonly dim?: boolean }): string =>

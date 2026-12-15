@@ -18,7 +18,7 @@ export const RELEASE_BUMP = "mt-5 first:mt-0"
 export const RELEASE_BUMP_HEAD = "mx-0 mt-0 mb-2 font-sans text-[length:var(--fs-body)] font-semibold text-primary"
 export const RELEASE_SCOPE = "mt-4 first:mt-0"
 export const RELEASE_SCOPE_HEAD = "mx-0 mt-0 mb-1.5 flex items-baseline gap-2"
-export const RELEASE_SCOPE_TITLE = "font-mono text-meta font-semibold text-foreground"
+export const RELEASE_SCOPE_TITLE = "font-sans text-meta font-semibold text-foreground"
 export const RELEASE_SCOPE_COUNT =
   "rounded-xs bg-secondary px-1.5 font-mono text-meta font-normal text-muted-foreground"
 export const WHATS_NEW_BODY = "max-h-[55vh] overflow-x-hidden overflow-y-auto"

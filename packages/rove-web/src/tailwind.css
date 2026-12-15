@@ -476,6 +476,7 @@ button:focus-visible {
   --radius-xs: var(--radius-xs);
   --radius-sm: var(--radius-sm);
   --radius-md: var(--radius);
+  --radius-lg: 12px;
 
   /* Text measures: a reading column, a key-cap column. */
   --container-reading: 72ch;

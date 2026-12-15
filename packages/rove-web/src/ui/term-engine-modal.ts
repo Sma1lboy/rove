@@ -3,7 +3,7 @@ export const TERM_MODAL_CARD = "flex flex-col gap-2 rounded-md border-hairline b
 export const TERM_MODAL_CARD_NEW =
   "flex flex-col gap-2 rounded-md border-hairline border-primary bg-secondary p-3 text-left"
 export const TERM_MODAL_HEAD = "flex items-center justify-between gap-2"
-export const TERM_MODAL_LABEL = "font-mono text-meta font-medium text-foreground"
+export const TERM_MODAL_LABEL = "font-sans text-meta font-medium text-foreground"
 export const TERM_MODAL_TAG =
   "rounded-xs border-hairline border-border px-1.5 py-0.5 font-mono text-meta text-muted-foreground"
 export const TERM_MODAL_TAG_NEW =

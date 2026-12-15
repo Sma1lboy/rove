@@ -22,7 +22,7 @@ export const appClass = (o: {
   dragging: boolean
 }): string =>
   [
-    "app relative grid min-h-0 flex-1 grid-rows-[1fr_auto] transition-[grid-template-columns] duration-220 ease-snap motion-reduce:transition-none",
+    "app relative grid min-h-0 flex-1 grid-rows-[1fr_auto] transition-[grid-template-columns] duration-180 ease-snap motion-reduce:transition-none",
     o.surface
       ? `is-narrow narrow-${o.surface} grid-cols-[minmax(0,1fr)]`
       : o.panel
@@ -41,7 +41,7 @@ export const railFrame = (flushTop = false): string =>
     "relative narrow-content:hidden narrow-back:col-1 narrow-back:row-1 touch:select-none touch:touch-callout-none",
     `wide:overflow-x-clip ${flushTop ? "in-[html[data-shell=mac-inset]]:wide:pt-8.5" : "wide:pt-9 touch:wide:pt-12"} wide:[&>:not([data-grip])]:min-w-(--rail-open-w)`,
     `rail-open:bg-sidebar ${PANE_HAIRLINE.railRight}`,
-    "rail-folded:absolute rail-folded:inset-y-1.5 rail-folded:left-1.5 rail-folded:z-6 rail-folded:col-1 rail-folded:row-1 rail-folded:box-border rail-folded:w-(--rail-open-w) rail-folded:-translate-x-[calc(100%+12px)] rail-folded:rounded-md rail-folded:border-hairline rail-folded:border-border rail-folded:bg-popover rail-folded:shadow-none rail-folded:transition-[translate] rail-folded:duration-200 rail-folded:ease-snap rail-folded:motion-reduce:transition-none rail-folded:[&>:not([data-grip])]:min-w-0",
+    "rail-folded:absolute rail-folded:inset-y-1.5 rail-folded:left-1.5 rail-folded:z-6 rail-folded:col-1 rail-folded:row-1 rail-folded:box-border rail-folded:w-(--rail-open-w) rail-folded:-translate-x-[calc(100%+12px)] rail-folded:rounded-md rail-folded:border-hairline rail-folded:border-border rail-folded:bg-popover rail-folded:shadow-none rail-folded:transition-[translate] rail-folded:duration-180 rail-folded:ease-snap rail-folded:motion-reduce:transition-none rail-folded:[&>:not([data-grip])]:min-w-0",
     "rail-peek:translate-none rail-peek:shadow-dialog",
   ].join(" ")
 
@@ -105,24 +105,24 @@ export const TERM_SCROLLED =
 export const PILL_STACK =
   "pointer-events-none fixed bottom-6 left-1/2 z-50 flex w-[min(640px,calc(100vw-32px))] -translate-x-1/2 flex-col items-center gap-2"
 export const PILL_HEARD =
-  "flex max-h-[4.35em] w-fit max-w-full flex-col justify-end overflow-hidden rounded-[14px] border-hairline border-border bg-popover/90 px-3.5 py-2 text-body leading-[1.45] shadow-dialog backdrop-blur-md motion-safe:animate-bubble-in"
+  "flex max-h-[4.35em] w-fit max-w-full flex-col justify-end overflow-hidden rounded-lg border-hairline border-border bg-popover/90 px-3.5 py-2 text-body leading-[1.45] shadow-dialog backdrop-blur-md motion-safe:animate-bubble-in"
 export const PILL =
   "pointer-events-auto flex h-7.5 items-center gap-1 rounded-full border-hairline border-border bg-popover px-1.5 shadow-dialog motion-safe:animate-bubble-in"
 export const PILL_SLOT = "flex min-w-0 flex-1 items-center gap-2 px-1.5"
 export const PILL_HINT = "truncate text-meta text-subtle-foreground"
 export const PILL_WAVE = "flex h-3.5 items-center gap-[2px] px-1.5 text-foreground"
 export const PILL_BAR =
-  "block h-full w-[2px] rounded-full bg-current transition-transform duration-100 ease-linear motion-reduce:transition-none"
+  "block h-full w-[2px] rounded-full bg-current transition-transform duration-120 ease-linear motion-reduce:transition-none"
 export const TERM_QUOTE = "absolute top-2.5 right-2.5 z-4"
 
-export const TERM_KEY_ROW = `term-keys mx-0.5 mb-1.5 keyboard:mb-0 hidden gap-2 narrow:gap-0 keyboard:gap-0 overflow-x-auto scrollbar-none rounded-[14px] px-px py-0.5 touch:flex ${glass()} narrow:[form[data-composer]+&]:shadow-none narrow:[form[data-composer]+&]:rounded-t-none narrow:[form[data-composer]+&]:border-t-0`
+export const TERM_KEY_ROW = `term-keys mx-0.5 mb-1.5 keyboard:mb-0 hidden gap-2 narrow:gap-0 keyboard:gap-0 overflow-x-auto scrollbar-none rounded-lg px-px py-0.5 touch:flex ${glass()} narrow:[form[data-composer]+&]:shadow-none narrow:[form[data-composer]+&]:rounded-t-none narrow:[form[data-composer]+&]:border-t-0`
 const KEY_LOOK = {
   off: "bg-transparent text-foreground",
   on: "bg-primary-soft text-primary",
   hint: "relative bg-transparent text-primary after:absolute after:top-2 after:right-2 after:size-1.5 after:rounded-full after:bg-primary after:content-['']",
 } as const
 export const termKey = (look: keyof typeof KEY_LOOK): string =>
-  `h-11 min-w-11 touch-manipulation [flex:1_1_0] ${SQUARE} px-0.5 py-0 font-mono text-[15px] ${FONT_RESET} ${PRESS} active:bg-[color-mix(in_srgb,var(--ink)_14%,transparent)] ${KEY_LOOK[look]}`
+  `h-11 min-w-11 touch-manipulation [flex:1_1_0] ${SQUARE} px-0.5 py-0 font-mono text-meta ${FONT_RESET} ${PRESS} active:bg-[color-mix(in_srgb,var(--ink)_14%,transparent)] ${KEY_LOOK[look]}`
 
 const PREFIX_CORNER =
   "absolute bottom-0 left-0 z-40 row-1 mx-3 my-2 max-w-[calc(100%-24px)] justify-self-start rail-open:col-end-2 rail-open:mb-19 hud-row:relative hud-row:col-span-full hud-row:row-2"
@@ -207,7 +207,7 @@ export const QUOTA_ACCOUNT_HEAD = "flex min-w-0 items-baseline gap-2"
 export const QUOTA_ACCOUNT_NAME = "min-w-0 flex-1 truncate"
 export const QUOTA_ACCOUNT_LIVE = "text-foreground"
 export const quotaMask = (masked: boolean): string =>
-  `transition-[filter,opacity] duration-200 ease-snap motion-reduce:transition-none ${masked ? "blur-[5px] opacity-85 select-none" : ""}`
+  `transition-[filter,opacity] duration-180 ease-snap motion-reduce:transition-none ${masked ? "blur-[5px] opacity-85 select-none" : ""}`
 const QUOTA_WINDOWS_BASE = "grid items-center gap-x-2 gap-y-1 whitespace-nowrap text-subtle-foreground"
 export const quotaWindows = (dated: boolean): string =>
   `${QUOTA_WINDOWS_BASE} ${dated ? "grid-cols-[minmax(4rem,auto)_minmax(2rem,1fr)_2.75rem_minmax(5.5rem,auto)]" : "grid-cols-[minmax(4rem,auto)_minmax(2rem,1fr)_2.75rem]"}`
@@ -235,4 +235,4 @@ export const REMOTE_NOTICE = `flex flex-col gap-2 p-3.5 text-left font-sans text
 export const CHAT_MAIN = "flex min-h-0 min-w-0 flex-1"
 export const TERM_UNDER_CHAT = "invisible absolute inset-0 flex"
 export const HEAD_FLOAT =
-  "absolute top-2 right-1 panel-closed:right-[calc(--spacing(1)+var(--shell-inset-right,0px))] z-20 rounded-sm bg-background transition-[right] duration-220 ease-snap motion-reduce:transition-none"
+  "absolute top-2 right-1 panel-closed:right-[calc(--spacing(1)+var(--shell-inset-right,0px))] z-20 rounded-sm bg-background transition-[right] duration-180 ease-snap motion-reduce:transition-none"

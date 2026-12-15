@@ -4,7 +4,7 @@ import { haptic } from "./haptic"
 const FLICK_PX_PER_MS = 0.5
 const LET_GO = 1 / 3
 const DRAGGING = "transition-none"
-const SETTLING = "transition-transform duration-200 ease-snap motion-reduce:transition-none"
+const SETTLING = "transition-transform duration-180 ease-snap motion-reduce:transition-none"
 
 const reducedMotion = (): boolean => matchMedia("(prefers-reduced-motion: reduce)").matches
 

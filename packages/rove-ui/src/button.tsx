@@ -27,9 +27,9 @@ const VARIANT = {
   link: "link text-primary hover:underline",
   linkDanger: "link text-destructive hover:underline",
   floating:
-    "whitespace-nowrap rounded-sm border-hairline border-border-strong bg-popover px-2 py-0.5 font-mono text-meta text-foreground shadow-popover",
+    "whitespace-nowrap rounded-sm border-hairline border-border-strong bg-popover px-2 py-0.5 font-sans text-meta text-foreground shadow-popover",
   row: "",
-  pill: "transition-colors duration-120 motion-reduce:transition-none inline-flex flex-none items-center gap-1.5 whitespace-nowrap font-mono text-meta text-muted-foreground hover:text-foreground aria-[current=true]:text-primary",
+  pill: "transition-colors duration-120 motion-reduce:transition-none inline-flex flex-none items-center gap-1.5 whitespace-nowrap font-sans text-meta text-muted-foreground hover:text-foreground aria-[current=true]:text-primary",
   mention:
     "transition-colors duration-120 motion-reduce:transition-none inline-flex max-w-full items-center gap-1.5 rounded-xs bg-secondary px-1.5 align-bottom text-foreground hover:bg-accent hover:text-primary",
   icon: iconButton({ small: true }),

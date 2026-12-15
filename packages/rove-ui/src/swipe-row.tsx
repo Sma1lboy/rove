@@ -71,7 +71,7 @@ export function SwipeRow(props: {
         </div>
       )}
       <div
-        className={`relative ${dx === 0 ? "transition-transform duration-200 ease-snap motion-reduce:transition-none" : `${GROUND[props.ground ?? "surface"]} will-change-transform`}`}
+        className={`relative ${dx === 0 ? "transition-transform duration-180 ease-snap motion-reduce:transition-none" : `${GROUND[props.ground ?? "surface"]} will-change-transform`}`}
         style={dx ? { transform: `translateX(${dx}px)` } : undefined}
       >
         {props.children}

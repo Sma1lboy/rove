@@ -9,7 +9,7 @@ export const RAIL_BAR =
 
 const RAIL_SPACE = "[--rail-tools-width:100px] touch:[--rail-tools-width:136px]"
 
-export const TAB_STRIP = `flex min-w-0 items-center gap-0.5 font-mono text-meta/body transition-padding-left duration-220 ease-snap motion-reduce:transition-none rail-folded:min-h-7 touch:rail-folded:min-h-10 ${RAIL_SPACE} rail-folded:pl-[calc(var(--rail-tools-width)+var(--shell-inset-left,0px))]`
+export const TAB_STRIP = `flex min-w-0 items-center gap-0.5 font-mono text-meta/body transition-padding-left duration-180 ease-snap motion-reduce:transition-none rail-folded:min-h-7 touch:rail-folded:min-h-10 ${RAIL_SPACE} rail-folded:pl-[calc(var(--rail-tools-width)+var(--shell-inset-left,0px))]`
 
 const RESIZING = "[&.is-resizing_iframe]:pointer-events-none"
 
@@ -49,7 +49,7 @@ export const SIDE_DIVIDER = `relative row-1 cursor-col-resize touch-none ${PANE_
 export const SIDE_VIEW = "side-view flex min-h-0 min-w-0 flex-1 flex-col [&[hidden]]:hidden"
 
 export const SIDE_EMPTY =
-  "m-auto flex max-w-[44ch] flex-col items-center gap-2.5 p-4 text-center font-mono text-meta leading-[1.5] text-subtle-foreground normal-nums"
+  "m-auto flex max-w-[44ch] flex-col items-center gap-2.5 p-4 text-center font-sans text-meta leading-[1.5] text-subtle-foreground normal-nums"
 
 export const SIDE_EMPTY_LIST = "flex w-[36ch] max-w-full flex-col text-left text-foreground"
 

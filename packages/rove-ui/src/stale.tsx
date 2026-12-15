@@ -4,7 +4,7 @@ import { Button } from "./button"
 export const PENDING_BLOCK = "rounded-xs bg-accent motion-safe:animate-mark-pulse"
 
 export const staleClass = (stale: boolean): string =>
-  `motion-safe:animate-blur-in transition-[opacity,filter] duration-200 ease-out motion-reduce:transition-none ${stale ? "stale-on select-none opacity-50 blur-[1.5px] in-[.stale-on]:opacity-100 in-[.stale-on]:blur-none" : ""}`
+  `motion-safe:animate-blur-in transition-[opacity,filter] duration-180 ease-out motion-reduce:transition-none ${stale ? "stale-on select-none opacity-50 blur-[1.5px] in-[.stale-on]:opacity-100 in-[.stale-on]:blur-none" : ""}`
 
 export function Stale({
   stale,

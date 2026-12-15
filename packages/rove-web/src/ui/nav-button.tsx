@@ -7,7 +7,7 @@ import { t } from "../i18n/index.ts"
 import { useNarrow } from "../layout.ts"
 import { GLASS_HOVER, PRESS, SQUARE_BAR, glass } from "./glass.ts"
 
-const SEGMENT = `pointer-events-auto relative grid h-full w-13 flex-none cursor-pointer place-items-center text-foreground first:rounded-l-[13px] last:rounded-r-[13px] ${GLASS_HOVER} ${PRESS}`
+const SEGMENT = `pointer-events-auto relative grid h-full w-13 flex-none cursor-pointer place-items-center text-foreground first:rounded-l-lg last:rounded-r-lg ${GLASS_HOVER} ${PRESS}`
 
 export function BarCapsule(props: {
   settings: { label: string; onClick: () => void; glyph: ReactNode }

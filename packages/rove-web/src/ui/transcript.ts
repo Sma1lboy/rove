@@ -33,7 +33,7 @@ export const CHAT_WHEN = "text-subtle-foreground"
 export const chatTurnClass = (o: { flash: boolean; role: string }): string =>
   `group/entry relative -mx-1.5 mt-4 flex min-w-0 flex-col rounded-sm px-1.5 py-0.5 first:mt-1 data-[lead=tool]:py-0 [[data-tp-part=notice]+&[data-lead=tool]]:mt-0.5 [[data-lead=tool]+&[data-lead=tool]]:mt-0.5 ${o.role === "user" || o.role === "other" ? "items-end" : "items-stretch"} ${o.flash ? "bg-primary-soft" : ""}`
 const BOT_WIDTH = "group-data-bot/chat:w-fit group-data-bot/chat:max-w-[min(80%,35rem)]"
-const BOT_BUBBLE = `${BOT_WIDTH} group-data-bot/chat:rounded-[18px] group-data-bot/chat:px-5.5 group-data-bot/chat:py-2.5`
+const BOT_BUBBLE = `${BOT_WIDTH} group-data-bot/chat:rounded-lg group-data-bot/chat:px-5.5 group-data-bot/chat:py-2.5`
 const BUBBLE = `max-w-[88%] min-w-0 rounded-md bg-secondary px-3 py-2 [&_code]:bg-accent ${BOT_BUBBLE}`
 const BOT_BUBBLE_INLINE_IN_BUBBLE_COLOURS =
   "group-data-bot/chat:[&_a]:text-inherit group-data-bot/chat:[&_:is(pre,code)]:border-transparent group-data-bot/chat:[&_:is(pre,code)]:bg-foreground/15 group-data-bot/chat:[&_:is(pre,code)]:text-inherit group-data-bot/chat:[&_:is(pre,code)_*]:text-inherit"
@@ -152,7 +152,7 @@ export const DIAGRAM_TEXT = "m-0 mt-0.5 text-body text-subtle-foreground wrap-an
 export const DIAGRAM_ARROW = "self-center text-subtle-foreground"
 export const CARD_FOOT = "flex min-w-0 flex-wrap items-center gap-2"
 export const CARD_FRAME =
-  "block w-full border-none bg-transparent transition-[height] duration-150 motion-reduce:transition-none"
+  "block w-full border-none bg-transparent transition-[height] duration-120 motion-reduce:transition-none"
 export const CARD_SEND_PREVIEW = "min-w-0 flex-1 basis-40 text-meta text-subtle-foreground line-clamp-2"
 export const CARD_FOOT_ERROR = "text-meta text-destructive"
 export const CARD_STEPS_ONE = "flex min-w-0 flex-col gap-2.5"
@@ -189,7 +189,7 @@ export const LIVE_MENU_HEAD = "flex items-start gap-1"
 export const LIVE_MENU_SKIP = "ml-auto flex-none"
 export const LIVE_MENU_TITLE = "m-0 min-w-0 flex-1 px-2 pt-1 pb-0.5 font-semibold group-data-bot/chat:pb-2.5"
 export const LIVE_MENU_OPTION =
-  "flex min-w-0 cursor-pointer items-start gap-2.5 rounded-sm px-2 py-1.5 text-left hover:bg-accent active:scale-99 touch:min-h-11 touch:items-center group-data-bot/chat:rounded-[10px]"
+  "flex min-w-0 cursor-pointer items-start gap-2.5 rounded-sm px-2 py-1.5 text-left hover:bg-accent active:scale-99 touch:min-h-11 touch:items-center group-data-bot/chat:rounded-lg"
 export const LIVE_MENU_BADGE =
   "hidden size-6 flex-none place-items-center rounded-md bg-accent font-sans text-meta font-semibold text-muted-foreground group-data-bot/chat:grid"
 export const LIVE_MENU_TEXT = "flex min-w-0 flex-col items-start gap-0.5 group-data-bot/chat:pt-0.5"

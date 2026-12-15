@@ -3,7 +3,7 @@ import { cn } from "./cn"
 
 export const SECTION = "flex flex-col gap-1 px-3.5 pt-4"
 export const SECTION_HEAD =
-  "m-0 mb-1 flex items-center gap-1.5 font-mono text-meta font-semibold text-subtle-foreground"
+  "m-0 mb-1 flex items-center gap-1.5 font-sans text-meta font-semibold text-subtle-foreground"
 
 export function Section({
   title,
