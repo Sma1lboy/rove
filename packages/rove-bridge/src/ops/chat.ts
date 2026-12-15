@@ -3,6 +3,7 @@ import type { Automation } from "@sma1lboy/rove-core/automations/automation-run-
 import { botEndpoint, setBotEndpoint } from "@sma1lboy/rove-core/bots/endpoint.ts"
 import {
   DEFAULT_BOT_ENGINE,
+  botCheckins,
   botEngine,
   ensureBotSession,
   removeBot,
@@ -241,7 +242,7 @@ export const chatOps: OpTable = {
     kind: "write",
     destructive: false,
     wraps:
-      "createBot + ensureBotSession: make a bot from a name and what it does (or the Rove template), open its pinned session and send it a first message",
+      "createBot + ensureBotSession: make a bot from a name and what it does (or the Rove template), open its pinned session and send it a first message. An existing Rove bot is reused as it is and brought back if it was hidden. `checkins: false` makes a new bot's check-in switched off; the reply's `checkins` is what is really set (null when it could not be read)",
     async run(args, { api }) {
       const old = args.template === ROVE_BOT ? getBot(ROVE_BOT) : null
       const engine = old
@@ -257,7 +258,9 @@ export const chatOps: OpTable = {
           )
         })
       }
-      const base = { engine, cli: ROVE_PRODUCT_NAME }
+      if (args.checkins !== undefined && typeof args.checkins !== "boolean")
+        throw new BridgeError("BAD_ARGS", "checkins must be true or false")
+      const base = { engine, cli: ROVE_PRODUCT_NAME, ...(args.checkins === false ? { checkins: false } : {}) }
       const bot =
         old ??
         (args.template === ROVE_BOT
@@ -269,9 +272,13 @@ export const chatOps: OpTable = {
               ...(args.look === undefined ? {} : { look: lookOf(args) }),
             }))
       const id = await ensureBotSession({ request: api.rpc.bind(api) }, bot)
+      if (old) {
+        const { tasks } = await api.rpc<{ tasks: { id: string; archived?: boolean }[] }>("task.list", {})
+        if (tasks.find((task) => task.id === id)?.archived) await api.verb("unarchive", [flag("task-id", id)])
+      }
       const hello = optText(args, "hello", 400)
       if (hello && !old) void api.verb("send", [flag("task-id", id), "--plain", flag("prompt", hello)]).catch(() => {})
-      return { taskId: id }
+      return { taskId: id, checkins: await botCheckins({ request: api.rpc.bind(api) }, bot.id) }
     },
   },
 

@@ -75,6 +75,7 @@ export interface BotRecord {
   readonly look?: BotLook
   readonly wake?: string
   readonly wakeHidden?: boolean
+  readonly wakeOff?: boolean
   readonly off?: readonly BotConnector[]
   readonly madeBy?: BotMaker
 }
@@ -317,6 +318,7 @@ function readRecord(dir: string): BotRecord | null {
       ...(look ? { look } : {}),
       ...(typeof r.wake === "string" && r.wake ? { wake: r.wake } : {}),
       ...(r.wakeHidden === true ? { wakeHidden: true } : {}),
+      ...(r.wakeOff === true ? { wakeOff: true } : {}),
       ...(Array.isArray(r.off) && r.off.some(isBotConnector) ? { off: r.off.filter(isBotConnector) } : {}),
       ...(typeof r.madeBy?.bot === "string" && typeof r.madeBy.gate === "string"
         ? { madeBy: { bot: r.madeBy.bot, gate: r.madeBy.gate } }
@@ -361,6 +363,7 @@ export interface CreateBotInput {
   readonly soul?: string
   readonly look?: BotLook
   readonly madeBy?: BotMaker
+  readonly checkins?: boolean
 }
 
 export function createBot(input: CreateBotInput, homeDir?: string): BotRecord {
@@ -383,6 +386,7 @@ export function createBot(input: CreateBotInput, homeDir?: string): BotRecord {
     ...(input.engine ? { engine: input.engine } : {}),
     ...(input.look ? { look: input.look } : {}),
     ...(input.madeBy ? { madeBy: input.madeBy } : {}),
+    ...(input.checkins === false ? { wakeOff: true } : {}),
   }
   writeRecord(record, homeDir)
   return record
@@ -422,6 +426,7 @@ export function updateBot(
   const bot = getBot(id, homeDir)
   if (!bot) throw new Error(`no bot "${id}"`)
   const { paused: _p, model: _m, compactWindow: _c, taskId: _t, look: _l, off: _o, wakeHidden: _w, ...rest } = bot
+  const { wakeOff: _f, ...made } = rest
   const wakeHidden = patch.wakeHidden ?? bot.wakeHidden
   const off = patch.off ?? bot.off
   const look = patch.look === null ? undefined : (patch.look ?? bot.look)
@@ -430,7 +435,7 @@ export function updateBot(
   const taskId = patch.taskId === null ? undefined : (patch.taskId ?? bot.taskId)
   const compactWindow = patch.compactWindow === null ? undefined : (patch.compactWindow ?? bot.compactWindow)
   const next: BotRecord = {
-    ...rest,
+    ...(patch.wake ? made : rest),
     ...(patch.name?.trim() ? { name: patch.name.trim() } : {}),
     ...(patch.engine ? { engine: patch.engine } : {}),
     ...(model ? { model } : {}),

@@ -129,11 +129,13 @@ test("bots.create makes a bot from a name and a purpose, opens its session and g
     expect(getBot("scout")).toBeNull()
 
     chatDeps.claude = async () => "/bin/claude"
-    expect(await create({ name: "Scout", prompt: "Watch my pull requests.", hello: "hi" })).toEqual({ taskId: "T-NEW" })
+    expect(await create({ name: "Scout", prompt: "Watch my pull requests.", hello: "hi" })).toMatchObject({
+      taskId: "T-NEW",
+    })
     expect(readBotFile("scout", "SOUL.md")).toContain("## What I am for\n\nWatch my pull requests.")
     expect(getBot("scout")).toMatchObject({ engine: "claude", taskId: "T-NEW" })
 
-    expect(await create({ template: "rove", hello: "hi" })).toEqual({ taskId: "T-NEW" })
+    expect(await create({ template: "rove", hello: "hi" })).toMatchObject({ taskId: "T-NEW" })
     expect(readBotFile("rove", "SOUL.md")).toContain("rove api list")
     await create({ template: "rove", hello: "hi" })
     expect(calls.filter((c) => "verb" in c && c.verb === "send")).toHaveLength(2)
