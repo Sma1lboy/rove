@@ -123,7 +123,7 @@ function DeviceFlow({ login, onCancel }: { login: LoginState; onCancel: () => vo
         <>
           <button
             type="button"
-            className="font-mono font-normal normal-nums rounded-sm border-hairline border-dashed border-line px-2 py-0.5 text-display tracking-code"
+            className="font-sans font-normal normal-nums rounded-sm border-hairline border-dashed border-line px-2 py-0.5 text-display tracking-code"
             title={c("codeHint")}
             onClick={() => copyCode(login.code ?? "")}
           >

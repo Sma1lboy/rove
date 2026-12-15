@@ -21,7 +21,7 @@ export const CTX_NAME = "flex min-w-0 flex-1 items-center gap-1.5"
 export const CTX_LABEL = "min-w-0 truncate text-foreground"
 export const CTX_VALUE = "w-[7ch] flex-none text-right text-meta text-foreground"
 export const CTX_PCT = "w-[6ch] flex-none text-right text-meta text-subtle-foreground"
-export const CTX_NOTE = "m-0 font-mono text-meta text-subtle-foreground"
+export const CTX_NOTE = "m-0 font-sans text-meta text-subtle-foreground"
 export const CTX_FOLD = "group/fold fold-ease"
 export const CTX_SUMMARY =
   "cursor-pointer list-none group-open/fold:bg-accent focus-visible:bg-accent focus-visible:-outline-offset-1 focus-visible:outline focus-visible:outline-1 focus-visible:outline-ring [&::-webkit-details-marker]:hidden"

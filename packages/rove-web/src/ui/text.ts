@@ -3,7 +3,7 @@ import { FIELD_EDGE, FIELD_FRAME } from "@sma1lboy/rove-ui/recipes.ts"
 export { FIELD_EDGE, FIELD_FRAME }
 export { ACTIONS, INPUT, INPUT_FRAME, LINK } from "@sma1lboy/rove-ui/dialog-recipes.ts"
 
-export const PLACEHOLDER_LINE = "mx-2.5 my-3 font-mono text-meta text-subtle-foreground"
+export const PLACEHOLDER_LINE = "mx-2.5 my-3 font-sans text-meta text-subtle-foreground"
 
 export const HINT = "font-sans text-meta text-subtle-foreground"
 

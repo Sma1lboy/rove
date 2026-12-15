@@ -27,7 +27,7 @@ export function ReviewTray({
   if (notes.length === 0) return null
   const count = notes.length
   return (
-    <div className="flex max-h-2/5 min-h-0 flex-none flex-col border-t-hairline border-line font-mono text-meta">
+    <div className="flex max-h-2/5 min-h-0 flex-none flex-col border-t-hairline border-line font-sans text-meta">
       <div className="flex items-center gap-3 px-3 py-1.5 narrow:px-2">
         <Button
           variant="row"

@@ -65,7 +65,7 @@ export const PHONE_LIST = "flex min-h-0 w-full flex-1 flex-col gap-4 overflow-y-
 
 export function PhoneTitle({ children }: { children: ReactNode }) {
   return (
-    <h1 className="m-0 px-0 pb-0.5 font-sans text-[28px] leading-[1.2] font-bold normal-nums text-foreground">
+    <h1 className="m-0 px-0 pb-0.5 font-sans text-[28px] leading-[1.2] font-semibold normal-nums text-foreground">
       {children}
     </h1>
   )

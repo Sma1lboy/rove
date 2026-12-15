@@ -33,7 +33,7 @@ export const kbCardTitleClass = (done: boolean): string =>
   `min-w-0 font-sans text-body font-medium leading-snug wrap-anywhere ${done ? "text-muted-foreground" : "text-foreground"}`
 export const KB_CARD_ID = "flex-none pt-px font-mono text-meta text-subtle-foreground"
 export const KB_CARD_BODY = `line-clamp-2 whitespace-pre-wrap wrap-anywhere text-muted-foreground ${META}`
-export const KB_CARD_FOOT = "flex items-center justify-between gap-2 pt-0.5 font-mono text-meta text-subtle-foreground"
+export const KB_CARD_FOOT = "flex items-center justify-between gap-2 pt-0.5 font-sans text-meta text-subtle-foreground"
 export const KB_CARD_BADGE = "rounded-xs bg-secondary px-1.5 py-px font-sans text-meta"
 
 export const KB_DRAWER = "w-[min(680px,calc(100vw-32px))]!"
@@ -43,7 +43,7 @@ export const KB_HINT = "tracking-[0] normal-case"
 export const KB_BODY = "min-h-40 font-mono touch:max-h-none w-narrow:max-h-none"
 export const KB_PLACES = "flex flex-col items-start gap-0.5"
 export const kbPlaceClass = (active: boolean): string =>
-  `text-left font-mono text-meta whitespace-pre-wrap normal-nums ${active ? "font-bold text-primary" : "font-normal text-muted-foreground"}`
+  `text-left font-mono text-meta whitespace-pre-wrap normal-nums ${active ? "font-semibold text-primary" : "font-normal text-muted-foreground"}`
 export const KB_LEGEND = META
 export const KB_SECTION = "flex flex-col gap-1 [&_p]:m-0"
 export const KB_EVENT = `flex gap-2 ${MONO_META}`

@@ -42,7 +42,7 @@ export function PhoneConnectorHeader(props: {
         {props.icon}
         <span className="min-w-0 flex-1 truncate font-sans text-title font-medium text-foreground">{props.title}</span>
         {props.badge && (
-          <span className="min-w-0 flex-none truncate font-mono text-meta text-muted-foreground">{props.badge}</span>
+          <span className="min-w-0 flex-none truncate font-sans text-meta text-muted-foreground">{props.badge}</span>
         )}
       </div>
       {props.note && <p className="m-0 font-sans text-meta leading-[1.4] text-muted-foreground">{props.note}</p>}

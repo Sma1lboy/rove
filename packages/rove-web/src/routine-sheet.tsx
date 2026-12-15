@@ -105,7 +105,7 @@ export function RoutineSheet(props: ComponentProps<typeof RoutineDetail> & { onC
             </PhoneGroup>
 
             <div className="flex flex-col gap-2">
-              <p className="m-0 px-3 font-mono text-meta text-subtle">{t("runLog.title")}</p>
+              <p className="m-0 px-3 font-sans text-meta text-subtle">{t("runLog.title")}</p>
               <Segmented
                 label={t("runLog.title")}
                 value={outcome}
@@ -157,7 +157,7 @@ export function RoutineSheet(props: ComponentProps<typeof RoutineDetail> & { onC
                     key={run.id}
                     className={`flex flex-col gap-1 px-3 py-2.5 ${staleClass(props.runsStale === true)}`}
                   >
-                    <span className="font-mono text-meta text-muted-foreground">{`#${run.runNumber} · ${when(run.response?.at)}`}</span>
+                    <span className="font-sans text-meta text-muted-foreground">{`#${run.runNumber} · ${when(run.response?.at)}`}</span>
                     <p className="m-0 font-sans text-body whitespace-pre-wrap wrap-anywhere text-ink">
                       {responseText(run.response?.text ?? "")}
                     </p>

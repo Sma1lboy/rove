@@ -9,7 +9,7 @@ export const RAIL_BAR =
 
 const RAIL_SPACE = "[--rail-tools-width:100px] touch:[--rail-tools-width:136px]"
 
-export const TAB_STRIP = `flex min-w-0 items-center gap-0.5 font-mono text-meta/body transition-padding-left duration-180 ease-snap motion-reduce:transition-none rail-folded:min-h-7 touch:rail-folded:min-h-10 ${RAIL_SPACE} rail-folded:pl-[calc(var(--rail-tools-width)+var(--shell-inset-left,0px))]`
+export const TAB_STRIP = `flex min-w-0 items-center gap-0.5 font-sans text-meta/body transition-padding-left duration-180 ease-snap motion-reduce:transition-none rail-folded:min-h-7 touch:rail-folded:min-h-10 ${RAIL_SPACE} rail-folded:pl-[calc(var(--rail-tools-width)+var(--shell-inset-left,0px))]`
 
 const RESIZING = "[&.is-resizing_iframe]:pointer-events-none"
 
@@ -21,7 +21,7 @@ export const SIDE_BODY = `grid min-h-0 flex-1 grid-rows-[minmax(0,1fr)] [--divid
 export const SIDE_COLUMN = "side-col row-1 flex min-h-0 min-w-0 flex-col"
 
 export const sideHeadClass = (narrow: boolean): string =>
-  `side-head flex min-h-6.5 min-w-0 wide:min-h-8 ${RAIL_SPACE} rail-folded:panel-expanded:in-[.side-col:first-child]:pl-[calc(var(--rail-tools-width)+var(--shell-inset-left,0px))] wide:in-[.side-col:last-of-type]:pr-[var(--shell-inset-right,0px)] items-center gap-0.5 pb-1.5 font-mono text-meta normal-nums ${narrow ? "px-2 pt-0" : "narrow:px-2 narrow:pt-0"}`
+  `side-head flex min-h-6.5 min-w-0 wide:min-h-8 ${RAIL_SPACE} rail-folded:panel-expanded:in-[.side-col:first-child]:pl-[calc(var(--rail-tools-width)+var(--shell-inset-left,0px))] wide:in-[.side-col:last-of-type]:pr-[var(--shell-inset-right,0px)] items-center gap-0.5 pb-1.5 font-sans text-meta normal-nums ${narrow ? "px-2 pt-0" : "narrow:px-2 narrow:pt-0"}`
 
 export const PANEL_GUTTER = "px-2"
 export const COLUMN_TITLE = `min-w-0 flex-1 truncate ${PANEL_GUTTER} text-foreground`
@@ -62,6 +62,6 @@ export const BROWSER_STAGE = "relative flex min-h-0 min-w-0 flex-1"
 export const ANNOTATE_LAYER =
   "absolute inset-0 size-full cursor-crosshair touch-none fill-none stroke-primary [stroke-linecap:round] [stroke-linejoin:round] [stroke-width:2.5]"
 export const ANNOTATE_INPUT =
-  "absolute min-w-24 rounded-xs border-hairline border-primary bg-background px-1 font-mono text-body text-primary focus:outline-none"
+  "absolute min-w-24 rounded-xs border-hairline border-primary bg-background px-1 font-sans text-body text-primary focus:outline-none"
 export const ANNOTATE_BAR =
   "absolute bottom-3 left-1/2 flex w-max -translate-x-1/2 items-center whitespace-nowrap gap-0.5 rounded-md border-hairline border-border bg-popover p-1 shadow-popover [&_svg]:flex-none"

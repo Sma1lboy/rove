@@ -9,7 +9,7 @@ export const UPDATE_STEPS = "my-2 flex max-w-90 gap-1"
 export const updateStepClass = (state: "done" | "now" | "todo"): string =>
   `h-1 flex-1 rounded-full ${state === "done" ? "bg-primary" : state === "now" ? "bg-primary motion-safe:animate-mark-pulse" : "bg-border"}`
 export const UPDATE_LOG_TOGGLE =
-  "cursor-pointer select-none py-1 font-mono text-meta text-muted-foreground hover:text-foreground"
+  "cursor-pointer select-none py-1 font-sans text-meta text-muted-foreground hover:text-foreground"
 export const RELEASE_NOTES = "[&_h2]:mx-0 [&_h2]:mt-3.5 [&_h2]:mb-1 [&_h2]:text-[length:var(--fs-body)]"
 export const RELEASE_OTHER =
   "mt-4 [&>summary]:cursor-pointer [&>summary]:select-none [&>summary]:py-1 [&>summary]:text-meta [&>summary]:text-muted-foreground [&>summary]:hover:text-foreground touch:[&>summary]:py-2.5"
@@ -20,7 +20,7 @@ export const RELEASE_SCOPE = "mt-4 first:mt-0"
 export const RELEASE_SCOPE_HEAD = "mx-0 mt-0 mb-1.5 flex items-baseline gap-2"
 export const RELEASE_SCOPE_TITLE = "font-sans text-meta font-semibold text-foreground"
 export const RELEASE_SCOPE_COUNT =
-  "rounded-xs bg-secondary px-1.5 font-mono text-meta font-normal text-muted-foreground"
+  "rounded-xs bg-secondary px-1.5 font-sans text-meta font-normal text-muted-foreground"
 export const WHATS_NEW_BODY = "max-h-[55vh] overflow-x-hidden overflow-y-auto"
 export const WHATS_NEW_KEYS = "mr-auto text-[length:var(--fs-meta)]"
 export const WHATS_NEW_SHEET_BODY =

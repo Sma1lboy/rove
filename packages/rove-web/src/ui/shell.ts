@@ -98,7 +98,7 @@ export const splitAlertRing = (tone: keyof typeof ALERT_RING, boxStyle: boolean)
 export const splitAlertWash = (tone: keyof typeof ALERT_WASH, boxStyle: boolean): string =>
   `pointer-events-none absolute inset-0 z-3 motion-safe:animate-pane-wash motion-reduce:hidden ${boxStyle ? "rounded-[calc(var(--radius)-1px)]" : "rounded-xs"} ${ALERT_WASH[tone]}`
 export const splitName = (rule: boolean, active: boolean, alert?: keyof typeof ALERT_LABEL): string =>
-  `absolute right-2 z-5 inline-flex items-center gap-1 bg-background font-mono text-meta ${FONT_RESET} ${rule ? "-top-2" : alert ? "top-1.5" : "top-0.5"} ${alert ? `rounded-xs border-hairline px-1.5 ${ALERT_LABEL[alert]}` : `px-1 ${active ? "text-primary" : "text-subtle-foreground"}`}`
+  `absolute right-2 z-5 inline-flex items-center gap-1 bg-background font-sans text-meta ${FONT_RESET} ${rule ? "-top-2" : alert ? "top-1.5" : "top-0.5"} ${alert ? `rounded-xs border-hairline px-1.5 ${ALERT_LABEL[alert]}` : `px-1 ${active ? "text-primary" : "text-subtle-foreground"}`}`
 
 export const TERM_SCROLLED =
   "absolute right-2.5 bottom-2.5 z-4 flex gap-3 rounded-sm border-hairline border-border bg-secondary px-2.5 py-1 text-meta"
@@ -147,7 +147,7 @@ export const HELP_HEAD = "flex justify-between gap-4"
 export const HELP_CORNER = `flex flex-col items-end ${META}`
 export const HELP_SCROLL = "mt-2 max-h-[52vh] overflow-y-auto"
 export const HELP_SECTION = "mb-2.5"
-export const HELP_TITLE = "m-0 mb-1 font-sans text-meta font-bold normal-nums text-primary"
+export const HELP_TITLE = "m-0 mb-1 font-sans text-meta font-semibold normal-nums text-primary"
 export const HELP_ROW = `flex gap-3 py-px ${META}`
 export const HELP_CAP = "min-w-[14ch] text-foreground"
 
@@ -155,7 +155,7 @@ export const PREFIX_HUD = `keys-only ${PREFIX_CORNER} w-fit rounded-sm border-ha
 export const prefixHudLine = (back: boolean): string =>
   `mb-0.5 ${back ? "motion-safe:[animation:sink-out_140ms_ease-in_var(--hud-out,3860ms)_forwards]" : "motion-safe:[animation:rise-in_140ms_ease-out,sink-out_140ms_ease-in_var(--hud-out,3860ms)_forwards]"}`
 
-export const PLACEHOLDER = `m-auto font-mono text-meta ${FONT_RESET} text-subtle-foreground`
+export const PLACEHOLDER = `m-auto font-sans text-meta ${FONT_RESET} text-subtle-foreground`
 export const PLACEHOLDER_BOX = `${PLACEHOLDER} flex flex-col items-center gap-3 [&_p]:m-0`
 
 export const WORKSPACE = "workspace isolate row-1 flex min-h-0 min-w-0 flex-col gap-1.5 px-1 pt-2 pb-1 keyboard:pb-0"
@@ -174,9 +174,9 @@ export const TERM_BOX =
 export const TERM_SNAPSHOT =
   "pointer-events-none absolute inset-0 z-1 overflow-hidden [&_pre]:m-0 [&_pre>div>div]:overflow-hidden [&_pre>div>div]:[height:var(--row-h,1.15em)] [&_pre>div>div]:[line-height:var(--row-h,1.15em)]"
 export const termNotice = (error: boolean): string =>
-  `absolute right-2.5 bottom-2.5 z-5 flex max-w-[calc(100%-20px)] flex-wrap items-center gap-x-3 gap-y-1 rounded-sm border-hairline border-border bg-secondary px-2.5 py-1.25 font-mono text-meta ${FONT_RESET} ${error ? "text-destructive" : "text-muted-foreground"} [&_.link:disabled]:pointer-events-none [&_.link:disabled]:opacity-60 [&_button]:whitespace-nowrap`
+  `absolute right-2.5 bottom-2.5 z-5 flex max-w-[calc(100%-20px)] flex-wrap items-center gap-x-3 gap-y-1 rounded-sm border-hairline border-border bg-secondary px-2.5 py-1.25 font-sans text-meta ${FONT_RESET} ${error ? "text-destructive" : "text-muted-foreground"} [&_.link:disabled]:pointer-events-none [&_.link:disabled]:opacity-60 [&_button]:whitespace-nowrap`
 
-export const STATUS_BAR = `col-span-full touch:[&_.link]:after:inset-[-2px_-6px_-4px] flex min-w-0 items-center gap-2 [border-top:var(--hairline)_solid_var(--line)] bg-card px-3 py-1 font-mono text-meta ${FONT_RESET} whitespace-nowrap text-muted-foreground`
+export const STATUS_BAR = `col-span-full touch:[&_.link]:after:inset-[-2px_-6px_-4px] flex min-w-0 items-center gap-2 [border-top:var(--hairline)_solid_var(--line)] bg-card px-3 py-1 font-sans text-meta ${FONT_RESET} whitespace-nowrap text-muted-foreground`
 export const connDot = (retrying: boolean): string =>
   `size-1.5 rounded-full ${retrying ? "bg-warning" : "bg-subtle-foreground"}`
 
@@ -196,7 +196,7 @@ export const quotaPop = (leaving: boolean): string =>
 export const QUOTA_POP_BODY = "flex min-h-0 flex-1 flex-col gap-2.5 overflow-y-auto p-2.5 pb-1.5"
 export const QUOTA_POP_FOOT = "flex-none px-2.5 pt-1 pb-2.5"
 export const QUOTA_GROUP = "flex flex-col gap-1.5"
-export const QUOTA_GROUP_HEAD = "flex items-baseline justify-between gap-2 px-0.5 font-bold text-foreground"
+export const QUOTA_GROUP_HEAD = "flex items-baseline justify-between gap-2 px-0.5 font-semibold text-foreground"
 export const QUOTA_TAG = "font-normal whitespace-nowrap text-subtle-foreground"
 export const QUOTA_LIVE = "text-success"
 export const quotaAccount = (active: boolean): string =>

@@ -23,7 +23,7 @@ export function Segmented<T extends string | number>({
         const pick = picks.find((p) => String(p.value) === next)
         if (pick && pick.value !== value) onPick(pick.value)
       }}
-      className="relative m-0 inline-flex min-w-0 flex-wrap gap-0.5 rounded-sm border-hairline border-border bg-secondary p-0.5 [&:has(>[data-visible])>[data-checked]]:bg-transparent"
+      className="relative m-0 inline-flex min-h-8 min-w-0 flex-wrap gap-0.5 rounded-sm border-hairline border-border bg-secondary p-0.5 [&:has(>[data-visible])>[data-checked]]:bg-transparent"
     >
       <SegmentedControlIndicator className={THUMB} />
       {picks.map((pick) => (

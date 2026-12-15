@@ -20,7 +20,7 @@ export function DiffToolbar(props: {
   return (
     <div
       data-align-controls
-      className="flex flex-none flex-wrap items-center gap-x-3 gap-y-1 px-2 pt-1.5 font-mono text-meta"
+      className="flex flex-none flex-wrap items-center gap-x-3 gap-y-1 px-2 pt-1.5 font-sans text-meta"
     >
       {props.picker}
       <Button

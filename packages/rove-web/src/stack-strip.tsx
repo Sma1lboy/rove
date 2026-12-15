@@ -42,7 +42,7 @@ export function StackStrip({ model, taskId }: { model: AppModel; taskId: string 
     )
   return (
     <nav
-      className="flex min-w-0 items-center gap-x-3.5 px-2.5 py-1 font-mono text-meta"
+      className="flex min-w-0 items-center gap-x-3.5 px-2.5 py-1 font-sans text-meta"
       aria-label={t("compare.stackLabel")}
     >
       <div ref={scroller} className="flex min-w-0 flex-1 items-center gap-x-3.5 overflow-x-auto scrollbar-none">

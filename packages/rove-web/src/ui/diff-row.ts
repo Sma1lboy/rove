@@ -9,7 +9,7 @@ export function diffRowClass(kind: string, o: { readonly cursor: boolean; readon
       : (KIND_BG[kind] ?? "")
   const look =
     kind === "file"
-      ? "mt-2 border-t-hairline border-border pt-1 font-bold text-foreground"
+      ? "mt-2 border-t-hairline border-border pt-1 font-semibold text-foreground"
       : kind === "hunk" || kind === "meta"
         ? "text-subtle-foreground"
         : ""

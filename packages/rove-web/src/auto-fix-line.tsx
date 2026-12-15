@@ -15,7 +15,7 @@ export function AutoFixLine({ model, task }: { model: AppModel; task: TaskRow })
       .request("task.autoFixCi", { taskId: task.id, enabled })
       .catch((err) => toast(err instanceof Error ? err.message : String(err), "error"))
   return (
-    <div className="flex items-center gap-3 px-2 pt-1 font-mono text-meta">
+    <div className="flex items-center gap-3 px-2 pt-1 font-sans text-meta">
       {state ? (
         <>
           <span className={state.stopped ? TONE.attention : "text-muted-foreground"} title={t("files.autoFix.hint")}>

@@ -20,7 +20,7 @@ export const modPageTextClass = (o: { tone?: ModTone; bold: boolean; small: bool
   `wrap-anywhere ${o.tone ? MOD_TONE[o.tone] : "text-foreground"} ${o.bold ? "font-semibold" : ""} ${o.chip ? "flex-none self-start rounded-xs bg-secondary px-1.5 py-px text-meta whitespace-nowrap" : `whitespace-pre-wrap ${o.small ? "text-meta" : ""}`}`
 export const MOD_BUTTON_CURSOR = "outline-1 outline-offset-1 outline-ring"
 export const modTextClass = (tone: ModTone | undefined, bold: boolean): string =>
-  `whitespace-pre-wrap wrap-anywhere ${tone ? MOD_TONE[tone] : "text-foreground"} ${bold ? "font-bold" : ""}`
+  `whitespace-pre-wrap wrap-anywhere ${tone ? MOD_TONE[tone] : "text-foreground"} ${bold ? "font-semibold" : ""}`
 export const MOD_INSTALL = "flex min-w-0 items-center gap-2 [&>input]:min-w-0 [&>input]:flex-1 [&>input]:font-mono"
 export const MOD_FIELD = "flex min-w-0 max-w-[40em] self-stretch"
 export const MOD_FIELD_INPUT = "w-full font-mono"
@@ -38,7 +38,7 @@ export const MOD_CARD_MARK =
   "grid size-8 flex-none place-items-center rounded-sm bg-secondary font-mono text-meta font-semibold text-muted-foreground"
 export const MOD_CARD_TEXT = "flex min-w-0 flex-1 flex-col"
 export const MOD_CARD_NAME = "truncate font-sans text-body font-medium text-foreground"
-export const MOD_CARD_META = "min-w-0 truncate font-mono text-meta text-subtle-foreground"
+export const MOD_CARD_META = "min-w-0 truncate font-sans text-meta text-subtle-foreground"
 export const MOD_CARD_DESC = "m-0 line-clamp-2 font-sans text-meta text-muted-foreground"
 export const MOD_CARD_BODY = "min-h-[2lh] text-meta"
 export const MOD_CARD_FOOT = "-mb-1 mt-auto flex min-h-7.5 min-w-0 items-center justify-between gap-2"

@@ -87,7 +87,7 @@ export function CompareDiff(props: {
         ),
       )}
       {more > 0 && (
-        <Button hit="tight" className="mx-3 my-2 font-mono text-meta" onClick={() => props.onOpen(".")}>
+        <Button hit="tight" className="mx-3 my-2 font-sans text-meta" onClick={() => props.onOpen(".")}>
           {t("compare.moreLines", { count: more })}
         </Button>
       )}

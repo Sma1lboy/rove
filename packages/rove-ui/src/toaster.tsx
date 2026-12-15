@@ -20,10 +20,10 @@ const PILL_ACTION =
   "flex-none cursor-pointer whitespace-nowrap rounded-full bg-accent px-2.5 py-[3px] font-sans text-meta font-medium text-foreground transition-[background-color,transform] duration-120 hover:bg-selected active:scale-97 motion-reduce:active:scale-none focus-visible:outline-1 focus-visible:outline-offset-1 focus-visible:outline-ring"
 const PILL_CLOSE =
   "absolute -top-1.5 -left-1.5 grid size-4.5 cursor-pointer place-items-center rounded-full border-hairline border-border bg-popover text-muted-foreground opacity-0 shadow-popover transition-[opacity,background-color,color] duration-120 hover:bg-selected hover:text-foreground group-hover:opacity-100 focus-visible:opacity-100 focus-visible:outline-1 focus-visible:outline-offset-1 focus-visible:outline-ring touch:opacity-100"
-const PILL_TEXT = "min-w-0 flex-1 font-[450] text-foreground wrap-anywhere"
+const PILL_TEXT = "min-w-0 flex-1 font-medium text-foreground wrap-anywhere"
 
 export const TOAST_TILE_CARD =
-  "inline-flex w-fit max-w-full items-center gap-2 rounded-full border-hairline border-border bg-popover py-1.5 pr-2 pl-3 font-sans text-meta font-[450] leading-[1.4] text-foreground shadow-popover"
+  "inline-flex w-fit max-w-full items-center gap-2 rounded-full border-hairline border-border bg-popover py-1.5 pr-2 pl-3 font-sans text-meta font-medium leading-[1.4] text-foreground shadow-popover"
 export const TOAST_TILE_ACTION =
   "flex-none whitespace-nowrap rounded-full bg-accent px-2.5 py-[3px] font-sans text-meta font-medium text-foreground"
 

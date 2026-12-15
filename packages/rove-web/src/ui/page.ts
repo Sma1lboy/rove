@@ -1,7 +1,7 @@
 export const PAGE =
   "page min-h-0 flex-1 rounded-md border-hairline border-border bg-background px-4.5 py-3.5 focus:outline-none"
 export const PAGE_SCROLL = `${PAGE} overflow-y-auto`
-export const PAGE_TITLE = "page-title mx-0 mt-0 mb-1.5 font-sans text-title font-bold normal-nums"
+export const PAGE_TITLE = "page-title mx-0 mt-0 mb-1.5 font-sans text-title font-semibold normal-nums"
 
 export const PG_TOP =
   "flex items-baseline justify-between gap-4 panel-closed:pr-[var(--shell-inset-right,0px)] [&_.page-title]:m-0"
@@ -30,4 +30,4 @@ export const RAIL_BAR_ICON = "size-5.5"
 export { NAV_ROW_ICON as RAIL_NAV_ICON, navRowClass as railNavRowClass } from "@sma1lboy/rove-ui/nav-row.tsx"
 export const RAIL_NAV_CUE = "ml-2 min-w-0 truncate text-meta text-subtle-foreground"
 export const RAIL_NAV_BADGE =
-  "ml-1.5 rounded-xs bg-primary-soft px-1 py-px font-mono text-meta leading-none text-primary uppercase"
+  "ml-1.5 rounded-xs bg-primary-soft px-1 py-px font-sans text-meta leading-none text-primary uppercase"

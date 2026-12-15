@@ -11,7 +11,7 @@ export {
 const CHAT_INDENT = "pl-5.5"
 
 export const CHAT = "group/chat relative flex min-h-0 min-w-0 flex-1 flex-col font-sans text-body"
-export const CHAT_BAR = "flex flex-none flex-wrap items-center gap-x-3 gap-y-1 px-3 pb-1.5 font-mono text-meta"
+export const CHAT_BAR = "flex flex-none flex-wrap items-center gap-x-3 gap-y-1 px-3 pb-1.5 font-sans text-meta"
 export const CHAT_THREAD = "min-h-0 flex-1 select-text overflow-x-hidden overflow-y-auto px-3 pb-3"
 export const CHAT_THREAD_WIDE =
   "min-h-0 flex-1 select-text overflow-x-hidden overflow-y-auto px-[max(--spacing(3),calc((100%-var(--container-3xl))/2))] pt-11 pb-36"
@@ -21,13 +21,13 @@ export const CHAT_FLOAT_IN = `${CHAT_FLOAT} motion-safe:animate-settle-in`
 export const CHAT_FLOAT_STATUS = "px-[max(--spacing(2),calc((100%-var(--container-3xl))/2))]"
 export const CHAT_BAR_STATUS = "px-3"
 export const CHAT_JUMP = "pointer-events-none absolute inset-x-0 bottom-0 z-5 flex [&>*]:pointer-events-auto"
-export const CHAT_NOTE = "m-0 px-3 py-2 font-mono text-meta text-subtle-foreground"
+export const CHAT_NOTE = "m-0 px-3 py-2 font-sans text-meta text-subtle-foreground"
 export const CHAT_TAIL =
   "m-0 whitespace-pre-wrap px-3 pb-3 font-mono text-meta leading-[1.45] text-muted-foreground wrap-anywhere"
 
 export const chatEntryClass = (o: { flash: boolean }): string =>
   `group/entry mt-3 rounded-sm border-l-2 py-0.5 pl-2.5 ${o.flash ? "border-primary bg-primary-soft" : "border-transparent"}`
-export const CHAT_HEAD = "mb-0.5 flex items-center gap-2 font-mono text-meta"
+export const CHAT_HEAD = "mb-0.5 flex items-center gap-2 font-sans text-meta"
 export const chatWho = (role: string): string => (role === "user" ? "text-primary" : "text-muted-foreground")
 export const CHAT_WHEN = "text-subtle-foreground"
 export const chatTurnClass = (o: { flash: boolean; role: string }): string =>
@@ -68,7 +68,7 @@ export const CHAT_TOOL_FULL =
   "m-0 mt-1 mb-1 max-h-60 overflow-auto rounded-sm border-hairline border-border bg-secondary px-2.5 py-1.5 font-mono text-meta leading-[1.45] whitespace-pre-wrap text-muted-foreground wrap-anywhere"
 
 export const CHAT_QUEUE_ICON = "size-3.5"
-export const CHAT_INTERRUPTED = "m-0 mt-4 font-mono text-meta text-subtle-foreground"
+export const CHAT_INTERRUPTED = "m-0 mt-4 font-sans text-meta text-subtle-foreground"
 export const CHAT_EDIT_ADD = "text-diff-added"
 export const CHAT_EDIT_DEL = "text-diff-removed"
 export const CHAT_THINKING_PREVIEW = "min-w-0 flex-1 truncate italic"
@@ -82,7 +82,7 @@ export const chatNoticeStatus = (status: string): string =>
 export const CHAT_COMPACTING =
   "mt-4 [[data-tp-part=notice]+&]:mt-0.5 [[data-lead=tool]+&]:mt-0.5 motion-safe:animate-fade-in"
 export const chatCompactionClass = (o: { flash: boolean }): string =>
-  `mt-4 flex min-w-0 items-center gap-2 rounded-sm font-mono text-meta text-subtle-foreground before:h-px before:min-w-3 before:flex-1 before:bg-border after:h-px after:min-w-3 after:flex-1 after:bg-border ${o.flash ? "bg-primary-soft" : ""}`
+  `mt-4 flex min-w-0 items-center gap-2 rounded-sm font-sans text-meta text-subtle-foreground before:h-px before:min-w-3 before:flex-1 before:bg-border after:h-px after:min-w-3 after:flex-1 after:bg-border ${o.flash ? "bg-primary-soft" : ""}`
 export const CHAT_COMPACTION_TEXT = "min-w-0 truncate"
 export const CHAT_COMPACTION_WHEN = "flex-none whitespace-nowrap text-subtle-foreground"
 
