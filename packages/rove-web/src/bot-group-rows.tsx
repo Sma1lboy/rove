@@ -52,7 +52,7 @@ export function FaceStack({
           <BotAvatar task={task(m.taskId) ?? { repo: m.id }} className={`${BOT_AVATAR} ${size}`} />
         </span>
       ))}
-      {more > 0 && <span className="ml-1 font-mono text-meta text-muted-foreground">+{more}</span>}
+      {more > 0 && <span className="ml-1 font-sans text-meta text-muted-foreground">+{more}</span>}
     </span>
   )
 }

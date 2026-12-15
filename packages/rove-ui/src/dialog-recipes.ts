@@ -1,5 +1,5 @@
 import { GROW } from "./grow"
-import { FIELD_FRAME } from "./recipes"
+import { FIELD_FRAME, FORM_HEIGHT } from "./recipes"
 
 export const OVERLAY_BASE =
   "overlay fixed inset-0 z-20 grid justify-items-center [align-items:start] bg-(--scrim) pt-[12vh] motion-safe:animate-fade-in [&.is-leaving]:pointer-events-none [&.is-leaving]:animate-fade-out short:pt-3"
@@ -18,12 +18,12 @@ export const DIALOG_BODY =
 export const LINK =
   "link text-primary hover:underline touch:relative touch:after:absolute touch:after:-inset-x-1.5 touch:after:-inset-y-3 touch:after:content-['']"
 export const INPUT_FRAME = `${FIELD_FRAME} font-sans text-meta font-normal normal-nums`
-export const INPUT = `${INPUT_FRAME} w-full px-2.5 py-2`
+export const INPUT = `${INPUT_FRAME} ${FORM_HEIGHT} w-full px-2.5 py-1.5`
 export const ACTIONS =
   "actions flex items-center justify-end gap-3.5 w-narrow:grid w-narrow:auto-cols-fr w-narrow:grid-flow-col w-narrow:items-stretch w-narrow:gap-2.5 w-narrow:[&>:is(a,button)]:inline-flex w-narrow:[&>:is(a,button)]:min-h-11! w-narrow:[&>:is(a,button)]:items-center w-narrow:[&>:is(a,button)]:justify-center w-narrow:[&>:is(a,button)]:px-3.5 w-narrow:[&>:is(a,button)]:py-1.5 w-narrow:[&>:is(a,button)]:text-center w-narrow:[&>:is(a,button)]:text-body w-narrow:[&>.link]:rounded-sm w-narrow:[&>.link]:border-hairline w-narrow:[&>.link]:border-border w-narrow:[&>.link]:bg-secondary w-narrow:[&>.link]:text-foreground w-narrow:[&>.link]:no-underline! w-narrow:[&>.link]:active:scale-97 w-narrow:[&>.link]:motion-reduce:active:scale-none"
 export const TEXTAREA = `${GROW} min-h-24 leading-[1.45]`
 export const CHOICES = "m-0 list-none p-0"
 export const choiceRowClass = (selected: boolean): string =>
-  `relative flex w-full items-center gap-2 rounded-sm px-2 py-0.75 text-left min-h-6.5 active:scale-97 motion-reduce:active:scale-none touch:min-h-10 narrow:min-h-13 ${selected ? "bg-selected" : "hover:bg-accent data-menu-open:bg-accent"}`
+  `relative flex w-full items-center gap-2 rounded-sm px-2 py-0.75 text-left min-h-7 active:scale-97 motion-reduce:active:scale-none touch:min-h-10 narrow:min-h-13 ${selected ? "bg-selected" : "hover:bg-accent data-menu-open:bg-accent"}`
 export const CHOICE_GLYPH = "flex w-[1ch] flex-none items-center justify-center font-mono text-primary"
 export const CHOICE_TITLE = "row-title min-w-0 flex-1 truncate"

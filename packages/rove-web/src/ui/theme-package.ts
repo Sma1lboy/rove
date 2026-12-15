@@ -6,13 +6,13 @@ import type {
 } from "@sma1lboy/rove-core/theme/package/index.ts"
 
 export const TP_ERROR_BANNER =
-  "flex flex-wrap items-center gap-2 border-b-hairline border-destructive bg-card px-3 py-1.5 font-mono text-meta text-foreground"
+  "flex flex-wrap items-center gap-2 border-b-hairline border-destructive bg-card px-3 py-1.5 font-sans text-meta text-foreground"
 export const TP_ERROR_BADGE = "rounded-xs bg-destructive px-1.5 py-0.5 font-semibold text-background"
 export const TP_ERROR_MSG = "min-w-0 flex-1 truncate text-destructive"
 export const TP_ERROR_ACTIONS = "ml-auto flex flex-none items-center gap-2"
 
 export const TP_ERROR_BOX =
-  "flex flex-col gap-2 rounded-sm border-hairline border-destructive bg-secondary p-3 font-mono text-meta text-foreground"
+  "flex flex-col gap-2 rounded-sm border-hairline border-destructive bg-secondary p-3 font-sans text-meta text-foreground"
 export const TP_ERROR_STACK =
   "m-0 max-h-40 overflow-auto whitespace-pre-wrap break-all rounded-xs bg-background p-2 font-mono text-meta text-muted-foreground"
 
@@ -20,9 +20,9 @@ export const TP_DECL_ROW_BASE =
   "flex w-full min-w-0 flex-col gap-0.5 rounded-sm px-2.5 py-1.5 text-left transition-colors"
 export const TP_DECL_PRIMARY = "flex min-w-0 items-center gap-1.5 text-title text-foreground"
 export const TP_DECL_SECONDARY =
-  "flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 font-mono text-meta text-muted-foreground"
+  "flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 font-sans text-meta text-muted-foreground"
 export const TP_DECL_PILL =
-  "inline-flex items-center gap-1 rounded-xs bg-secondary px-1.5 py-0.5 font-mono text-meta text-muted-foreground"
+  "inline-flex items-center gap-1 rounded-xs bg-secondary px-1.5 py-0.5 font-sans text-meta text-muted-foreground"
 
 export const TP_CARD_PANE = "rounded-md border-hairline border-border bg-card overflow-hidden"
 
@@ -68,9 +68,9 @@ export function tpSlotVariantClass(variant: ThemeSlotVariant | undefined): strin
 }
 
 export const TP_STATUS_BAR =
-  "col-span-full flex min-w-0 items-center gap-3 border-t-hairline border-border bg-card px-3 py-1 font-mono text-meta whitespace-nowrap text-muted-foreground"
+  "col-span-full flex min-w-0 items-center gap-3 border-t-hairline border-border bg-card px-3 py-1 font-sans text-meta whitespace-nowrap text-muted-foreground"
 
 export const TP_PANEL_HEADER =
-  "flex min-w-0 items-center justify-between gap-2 border-b-hairline border-border bg-card px-2.5 py-1.5 font-mono text-meta text-foreground"
+  "flex min-w-0 items-center justify-between gap-2 border-b-hairline border-border bg-card px-2.5 py-1.5 font-sans text-meta text-foreground"
 export const TP_PANEL_SUMMARY =
-  "flex flex-wrap items-center gap-2 border-b-hairline border-border bg-secondary px-2.5 py-1.5 font-mono text-meta text-muted-foreground"
+  "flex flex-wrap items-center gap-2 border-b-hairline border-border bg-secondary px-2.5 py-1.5 font-sans text-meta text-muted-foreground"

@@ -39,4 +39,4 @@ export const ROW_TITLE_RUNNING =
 export const GLYPH = "flex w-[1ch] flex-none items-center justify-center font-mono"
 export const CHEVRON_CELL = "grid w-[2ch] flex-none place-items-center font-mono text-subtle-foreground"
 
-export const CHIPS = "flex flex-none gap-1.5 font-mono text-meta"
+export const CHIPS = "flex flex-none gap-1.5 font-sans tabular-nums text-meta"

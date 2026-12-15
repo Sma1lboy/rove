@@ -47,7 +47,7 @@ export function ExternalMessage({
   return (
     <div className={s.CHAT}>
       <div className={s.CHAT_THREAD_WIDE}>
-        <header className="flex items-center gap-2 font-mono text-title">
+        <header className="flex items-center gap-2 font-sans text-title">
           <span className={s.chatWho("user")}>{thread.messages[0]?.from}</span>
           <Button className="ml-auto" disabled={busy} onClick={toAgent}>
             {t("workspace.external.toAgent")}
@@ -55,7 +55,7 @@ export function ExternalMessage({
         </header>
         {thread.messages.map((message) => (
           <article key={message.at} className="mt-5 text-display">
-            <time className="mb-1 block font-mono text-meta text-subtle">{new Date(message.at).toLocaleString()}</time>
+            <time className="mb-1 block font-sans text-meta text-subtle">{new Date(message.at).toLocaleString()}</time>
             <MarkdownView source={message.text} />
             {message.images && (
               <div className={s.CHAT_IMAGES}>

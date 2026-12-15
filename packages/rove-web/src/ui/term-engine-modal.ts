@@ -5,11 +5,11 @@ export const TERM_MODAL_CARD_NEW =
 export const TERM_MODAL_HEAD = "flex items-center justify-between gap-2"
 export const TERM_MODAL_LABEL = "font-sans text-meta font-medium text-foreground"
 export const TERM_MODAL_TAG =
-  "rounded-xs border-hairline border-border px-1.5 py-0.5 font-mono text-meta text-muted-foreground"
+  "rounded-xs border-hairline border-border px-1.5 py-0.5 font-sans text-meta text-muted-foreground"
 export const TERM_MODAL_TAG_NEW =
-  "rounded-xs border-hairline border-primary px-1.5 py-0.5 font-mono text-meta text-primary"
+  "rounded-xs border-hairline border-primary px-1.5 py-0.5 font-sans text-meta text-primary"
 export const TERM_MODAL_SCREEN =
-  "flex flex-col gap-1 rounded-xs border-hairline border-border bg-background px-2.5 py-2 font-mono text-meta leading-tight"
+  "flex flex-col gap-1 rounded-xs border-hairline border-border bg-background px-2.5 py-2 font-sans text-meta leading-tight"
 export const TERM_MODAL_LINE = "truncate text-foreground"
 export const TERM_MODAL_LINE_DIM = "truncate text-subtle-foreground"
 export const TERM_MODAL_PROMPT = "truncate text-primary"

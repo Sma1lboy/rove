@@ -72,7 +72,7 @@ function Partials({ take }: { take: VoiceTake }) {
   const last = shown.at(-1)?.text ?? ""
   return (
     <div className="flex flex-col gap-1.5">
-      <p className="m-0 font-mono text-meta text-subtle">
+      <p className="m-0 font-sans text-meta text-subtle">
         {t("voice.takes.live", {
           chunks: take.chunks ?? 0,
           partials: shown.length,
@@ -82,7 +82,7 @@ function Partials({ take }: { take: VoiceTake }) {
       <ol className="m-0 flex list-none flex-col gap-1 border-l-2 border-line p-0 pl-2.5">
         {shown.map((partial, i) => (
           <li key={partial.audio} className="flex items-baseline gap-2.5">
-            <span className="w-28 flex-none whitespace-nowrap font-mono text-meta text-subtle tabular-nums">
+            <span className="w-28 flex-none whitespace-nowrap font-sans text-meta text-subtle tabular-nums">
               {partial.audio.toFixed(1)}s · {partial.ms} ms
             </span>
             {partial.error ? (
@@ -111,20 +111,20 @@ function TakeRow({ take }: { take: VoiceTake }) {
   return (
     <details className="py-2.5">
       <summary className="flex cursor-pointer list-none items-baseline gap-3 text-body">
-        <span className="flex-none font-mono text-meta text-subtle tabular-nums">{clock(take.at)}</span>
-        <span className="flex-none font-mono text-meta text-muted-foreground tabular-nums">
+        <span className="flex-none font-sans text-meta text-subtle tabular-nums">{clock(take.at)}</span>
+        <span className="flex-none font-sans text-meta text-muted-foreground tabular-nums">
           {take.seconds.toFixed(1)}s
         </span>
         <span className={`min-w-0 flex-1 truncate ${take.reason || take.error ? "text-muted-foreground" : "text-ink"}`}>
           {summary(take)}
         </span>
         {take.ms !== undefined && (
-          <span className="flex-none font-mono text-meta text-muted-foreground tabular-nums">{take.ms} ms</span>
+          <span className="flex-none font-sans text-meta text-muted-foreground tabular-nums">{take.ms} ms</span>
         )}
       </summary>
       {stages.length > 0 && (
         <div className="mt-2.5 flex flex-col gap-2.5 pl-1">
-          <p className="m-0 font-mono text-meta text-subtle">
+          <p className="m-0 font-sans text-meta text-subtle">
             {[
               take.backend,
               take.recognizerMs !== undefined && `${take.recognizerMs} ms`,
@@ -166,7 +166,7 @@ function TakeRow({ take }: { take: VoiceTake }) {
             })}
           </ol>
           {take.polish && (
-            <p className="m-0 font-mono text-meta text-subtle">
+            <p className="m-0 font-sans text-meta text-subtle">
               {t("voice.takes.polish", {
                 model: take.polish.model ?? "?",
                 ms: take.polish.ms,

@@ -69,7 +69,7 @@ function Changes(props: {
   if (changes.files.length === 0)
     return (
       <p
-        className={`m-0 font-mono text-meta text-subtle ${staleClass(props.stale)}`}
+        className={`m-0 font-sans text-meta text-subtle ${staleClass(props.stale)}`}
         aria-busy={props.stale || undefined}
       >
         {t("compare.noChanges")}
@@ -126,7 +126,7 @@ function Attempt(props: {
         <AttemptMark model={model} row={row} icon={props.icon} />
         <span className={CMP_ENGINE}>{row.engine?.name ?? row.label}</span>
         <span className="flex-none text-meta text-muted-foreground">{t(`compare.status.${look}`)}</span>
-        {kept && <span className="ml-auto flex-none font-mono text-meta text-primary">{t("compare.kept")}</span>}
+        {kept && <span className="ml-auto flex-none font-sans text-meta text-primary">{t("compare.kept")}</span>}
       </div>
       <span className={CMP_BRANCH} title={row.branch}>
         {row.branch}

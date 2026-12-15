@@ -75,7 +75,7 @@ export function UpdateChip() {
   return (
     <Button
       variant="row"
-      className={`${HEAD_CHIP} flex min-w-0 shrink items-center whitespace-nowrap font-mono text-meta text-warning`}
+      className={`${HEAD_CHIP} flex min-w-0 shrink items-center whitespace-nowrap font-sans text-meta text-warning`}
       aria-label={`${t("rail.update")} · ${hint}`}
       title={hint}
       onKeyDown={(e) => {

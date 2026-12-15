@@ -62,7 +62,7 @@ export function PendingStarts(props: { client: BridgeClient; tick: number; reloa
             <span className={`mono text-muted-foreground ${RT_WHEN}`} title={new Date(start.at).toLocaleString()}>
               {formatStartsAt(new Date(start.at))}
             </span>
-            <Button className="font-mono" hit="tight" onClick={() => void cancel(start)}>
+            <Button className="font-sans" hit="tight" onClick={() => void cancel(start)}>
               {t("pages.laterCancel")}
             </Button>
           </span>
