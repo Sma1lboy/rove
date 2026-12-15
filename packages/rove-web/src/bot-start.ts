@@ -19,13 +19,18 @@ export function botStart(start: Start, taken: readonly string[]): { name: string
   return { name, purpose: t(`bots.roleFor_${start}`), look: ROLES[start] }
 }
 
-export function botRequest(draft: { name: string; purpose: string; look: BotLook } | "rove"): Record<string, unknown> {
-  if (draft === "rove") return { template: "rove", hello: `${BOT_WAKE}${t("bots.wakeRove")}` }
+export function botRequest(
+  draft: { name: string; purpose: string; look: BotLook } | "rove",
+  checkins = true,
+): Record<string, unknown> {
+  const quiet = checkins ? {} : { checkins: false }
+  if (draft === "rove") return { template: "rove", hello: `${BOT_WAKE}${t("bots.wakeRove")}`, ...quiet }
   const prompt = draft.purpose.trim()
   return {
     name: draft.name.trim(),
     look: draft.look,
     ...(prompt ? { prompt } : {}),
     hello: `${BOT_WAKE}${t(prompt ? "bots.wakeBriefed" : "bots.wake")}`,
+    ...quiet,
   }
 }

@@ -1,3 +1,4 @@
+import * as create from "./bot-create.ts"
 import * as groups from "./bot-groups.ts"
 
 export const en = {
@@ -231,15 +232,7 @@ export const en = {
     ownHint: "Name it and say what it is for in your own words.",
     purpose: "What it is for",
     purposeHint: "What should it do for you? Leave this empty and it asks you in its first chat.",
-    defaults: "Before you create it",
-    defaultsActs:
-      "Permission prompts are off, so it runs commands and edits files unasked. It is told to ask before merging, publishing, deleting or messaging.",
-    defaultsWakes:
-      "It wakes at 10:00, 14:00 and 18:00 to check on you, quiet if nothing needs you. Switch it off under Routines.",
-    defaultsGithub: "It uses this machine's GitHub account ({account}). Lark and WeChat are off until you connect one.",
-    defaultsNoGithub:
-      "No GitHub account is signed in here, so it cannot read your pull requests yet. Lark and WeChat are off until you connect one.",
-    defaultsChat: "Lark and WeChat are off until you connect one.",
+    ...create.en,
     nameTaken: "You already have a bot called {name}. Give this one another name.",
     create: "Create",
     wake: "You were just created. Greet me in one short sentence, then set yourself up with me as “Setting yourself up” in AGENTS.md says.",
@@ -475,13 +468,7 @@ export const zh: typeof en = {
     ownHint: "自己起名，用自己的话写下它的用途。",
     purpose: "用途",
     purposeHint: "想让它帮你做什么？留空的话，它会在第一次聊天时问你。",
-    defaults: "创建前先知道",
-    defaultsActs: "权限确认默认关闭：运行命令、改文件不逐次问你。规则要求它在合并、发布、删除、给别人发消息前先问。",
-    defaultsWakes:
-      "每天 10:00、14:00、18:00 自己醒来看有没有事要你处理，没有就不出声。可在它面板的「例行任务」里关掉。",
-    defaultsGithub: "可以用这台机器已登录的 GitHub 账号（{account}）。飞书、微信要你接给它才启用。",
-    defaultsNoGithub: "这台机器没有登录 GitHub 账号，它暂时读不到你的 PR。飞书、微信要你接给它才启用。",
-    defaultsChat: "飞书、微信要你接给它才启用。",
+    ...create.zh,
     nameTaken: "已经有一个叫 {name} 的 Bot 了，给这个换个名字。",
     create: "创建",
     wake: "你刚被创建。用一句话跟我打个招呼，然后按 AGENTS.md 里的「Setting yourself up」和我一起设定你自己。",

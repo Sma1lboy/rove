@@ -30,3 +30,12 @@ test("a second bot from the same role gets its own name", () => {
   expect(botStart("prs", ["PR Watch", "PR Watch 2"]).name).toBe("PR Watch 3")
   expect(botStart("own", ["PR Watch"])).toEqual({ name: "", purpose: "" })
 })
+
+test("only a bot whose check-ins were switched off in the dialog asks for that, so the default stays as it was", () => {
+  locale.set("en")
+  const draft = { name: "Scout", purpose: "", look: {} }
+  expect(botRequest(draft)).not.toHaveProperty("checkins")
+  expect(botRequest(draft, true)).not.toHaveProperty("checkins")
+  expect(botRequest(draft, false)).toMatchObject({ name: "Scout", checkins: false })
+  expect(botRequest("rove", false)).toMatchObject({ template: "rove", checkins: false })
+})

@@ -20,7 +20,9 @@ If a check-in fires while the bot is busy or waiting on a question card, Rove sk
 
 ### Turn check-ins off
 
-A bot's check-in shows first under **Routines** in its bot panel, with a switch that turns it off. It stays hidden from the Routines page and `rove api routine-list`. You can also ask the bot in Chat, or read the `wake` id from `~/.rove/bots/<id>/bot.json` and run:
+When you create a bot in the web client, the switch on the check-in line under **Before you create it** makes it without the daily check-ins: its check-in routine exists but is off, so it does not wake at 10:00, 14:00 and 18:00. The switch covers only those three wake-ups. The bot still greets you when it is created and answers when you message it, and that work uses your quota as usual. New bots have check-ins on unless you switch them off there.
+
+A bot's check-in shows first under **Routines** in its bot panel, with the time of the next one and a switch that turns it off or back on. It stays hidden from the Routines page and `rove api routine-list`. You can also ask the bot in Chat, or read the `wake` id from `~/.rove/bots/<id>/bot.json` and run:
 
 ```bash
 rove api routine-update --id <wake-id> --enabled false

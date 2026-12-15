@@ -10,7 +10,7 @@ import type { AppModel } from "./model.ts"
 import { launchPanel } from "./panel-state.ts"
 import { useRemembered } from "./remembered.ts"
 import { useStore } from "./store.ts"
-import { closeDialog, dialog, page } from "./ui.ts"
+import { closeDialog, dialog, page, toast } from "./ui.ts"
 import {
   BOT_AVATAR_ROW,
   BOT_AVATAR_START,
@@ -29,7 +29,9 @@ import { DialogActions, DialogShell, useSubmit } from "./ui/dialogs.tsx"
 import { ErrorLine } from "./ui/error-line.tsx"
 import { TEXTAREA } from "./ui/form.ts"
 import { MenuBackRow } from "./ui/menu-back.tsx"
+import { Swap } from "./ui/motion.tsx"
 import { DIALOG_BODY } from "./ui/overlay.ts"
+import { Switch } from "./ui/switch.tsx"
 import { ACTIONS, INPUT } from "./ui/text.ts"
 
 const ROVE_HOME = /[\\/]bots[\\/]rove$/
@@ -39,7 +41,17 @@ export interface BotReturn {
   readonly cancelled: () => void
 }
 
-function BotDefaults({ model, needsGithub }: { model: AppModel; needsGithub: boolean }) {
+function BotDefaults({
+  model,
+  needsGithub,
+  checkins,
+  onCheckins,
+}: {
+  model: AppModel
+  needsGithub: boolean
+  checkins: boolean | null
+  onCheckins: (on: boolean) => void
+}) {
   const hub = useRemembered<{ status: { account: string | null } | null }>(model, "github.status", {}).value
   const account = hub?.status?.account
   const line = (icon: ReactNode, text: string, warn = false) => (
@@ -55,7 +67,17 @@ function BotDefaults({ model, needsGithub }: { model: AppModel; needsGithub: boo
       </h4>
       <ul>
         {line(<IconShieldOff aria-hidden="true" />, t("bots.defaultsActs"))}
-        {line(<IconClock aria-hidden="true" />, t("bots.defaultsWakes"))}
+        {checkins === null ? (
+          line(<IconClock aria-hidden="true" />, t("bots.defaultsKept"))
+        ) : (
+          <li className={BOT_DEFAULT_LINE}>
+            <IconClock aria-hidden="true" />
+            <Swap on={String(checkins)} className="flex-auto">
+              {t(checkins ? "bots.defaultsWakes" : "bots.defaultsQuiet")}
+            </Swap>
+            <Switch on={checkins} aria-label={t("bots.checkins")} onClick={() => onCheckins(!checkins)} />
+          </li>
+        )}
         {line(
           <IconPlug aria-hidden="true" />,
           account ? t("bots.defaultsGithub", { account }) : t(hub ? "bots.defaultsNoGithub" : "bots.defaultsChat"),
@@ -87,6 +109,7 @@ function NewBotDialog({ model, back }: { model: AppModel; back?: BotReturn }) {
   const [looks, setLooks] = useState(false)
   const { engine, picker } = useNewBotEngine(model)
   const [look, setLook] = useState<BotLook>(FIRST_LOOK)
+  const [checkins, setCheckins] = useState(true)
   const { busy, error, submit } = useSubmit()
   const title = t(bots.length > 0 ? "bots.fresh" : "bots.first")
   const pick = (next: Start) => {
@@ -98,14 +121,18 @@ function NewBotDialog({ model, back }: { model: AppModel; back?: BotReturn }) {
     setPurpose(draft.purpose)
     setLook(draft.look ?? FIRST_LOOK)
     setLooks(false)
+    setCheckins(true)
     setStart(next)
   }
   const create = (args: Record<string, unknown>) =>
     submit(async () => {
-      const { taskId } = await model.client.request<{ taskId: string }>("bots.create", {
+      const reply = await model.client.request<{ taskId: string; checkins?: boolean | null }>("bots.create", {
         ...args,
         ...(engine ? { engine } : {}),
       })
+      const { taskId } = reply
+      if (!(start === "rove" && hiddenRove) && "checkins" in reply && reply.checkins !== (args.checkins !== false))
+        toast(t("bots.checkinsUnsure"))
       void loadBotFace(model, taskId)
       if (back) {
         made.current = taskId
@@ -156,6 +183,7 @@ function NewBotDialog({ model, back }: { model: AppModel; back?: BotReturn }) {
       </DialogShell>
     )
   const rove = start === "rove"
+  const restores = rove && !!hiddenRove
   const called = name.trim()
   const taken = !rove && bots.some((task) => task.label.toLowerCase() === called.toLowerCase())
   const ready = rove || (!!called && !taken)
@@ -166,7 +194,7 @@ function NewBotDialog({ model, back }: { model: AppModel; back?: BotReturn }) {
         onSubmit={(e) => {
           e.preventDefault()
           if (busy || !ready) return
-          void create(botRequest(rove ? "rove" : { name, purpose, look }))
+          void create(botRequest(rove ? "rove" : { name, purpose, look }, restores || checkins))
         }}
       >
         <MenuBackRow label={t("bots.starts")} ruled={false} onClick={() => setStart(null)} />
@@ -218,8 +246,13 @@ function NewBotDialog({ model, back }: { model: AppModel; back?: BotReturn }) {
             />
           </>
         )}
-        {!(rove && hiddenRove) && picker}
-        <BotDefaults model={model} needsGithub={start === "prs"} />
+        {!restores && picker}
+        <BotDefaults
+          model={model}
+          needsGithub={start === "prs"}
+          checkins={restores ? null : checkins}
+          onCheckins={setCheckins}
+        />
         <ErrorLine className="flex-none">{taken ? t("bots.nameTaken", { name: called }) : error}</ErrorLine>
         <DialogActions busy={busy || !ready} submitLabel={t(rove ? "bots.use" : "bots.create")} />
       </form>

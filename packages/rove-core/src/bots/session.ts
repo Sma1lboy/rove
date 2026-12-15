@@ -27,6 +27,7 @@ import {
   botHome,
   botRenameNote,
   deleteBot,
+  getBot,
   installBotSkill,
   listBots,
   readBotFile,
@@ -95,9 +96,19 @@ async function ensureBotWake(client: Pick<DaemonRpc, "request">, bot: BotRecord,
       schedule: BOT_CHECKIN_SCHEDULE,
       script,
       tag: BOT_ROUTINE_TAG,
+      ...(bot.wakeOff ? { enabled: false } : {}),
     })
     .catch(() => null)
   if (made?.automation?.id) updateBot(bot.id, { wake: made.automation.id })
+}
+
+export async function botCheckins(client: Pick<DaemonRpc, "request">, id: string): Promise<boolean | null> {
+  const wake = getBot(id)?.wake
+  if (!wake) return null
+  const { automations } = await client
+    .request<{ automations: { id: string; enabled: boolean }[] }>("automation.list", { tag: BOT_ROUTINE_TAG })
+    .catch(() => ({ automations: [] }))
+  return automations.find((row) => row.id === wake)?.enabled ?? null
 }
 
 export function refreshBotFiles(bot: BotRecord): void {
