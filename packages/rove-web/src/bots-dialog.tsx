@@ -1,5 +1,5 @@
-import { IconClock, IconPencil, IconPlug, IconShieldCheck, IconShieldOff } from "@tabler/icons-react"
-import { type ReactNode, useEffect, useRef, useState } from "react"
+import { IconPencil } from "@tabler/icons-react"
+import { type ReactNode, useEffect, useId, useRef, useState } from "react"
 import { BotAvatar } from "./bot-avatar.tsx"
 import { useNewBotEngine } from "./bot-engine-picker.tsx"
 import { BotLookPicker, FIRST_LOOK } from "./bot-look.tsx"
@@ -27,12 +27,11 @@ import {
   BOT_AVATAR_ROW,
   BOT_AVATAR_START,
   BOT_CONN_NOTE,
-  BOT_DEFAULTS,
-  BOT_DEFAULT_LINE,
   BOT_HEAD,
   BOT_LOOK_BOX,
   BOT_ROLE_ROW,
   BOT_ROW_TEXT,
+  BOT_SETUP,
   BOT_START,
   BOT_STARTS,
   BOT_START_SUB,
@@ -46,6 +45,8 @@ import { TEXTAREA } from "./ui/form.ts"
 import { MenuBackRow } from "./ui/menu-back.tsx"
 import { Swap } from "./ui/motion.tsx"
 import { DIALOG_BODY } from "./ui/overlay.ts"
+import { Group, Row } from "./ui/settings-rows.tsx"
+import { SETTINGS_VALUE } from "./ui/settings.ts"
 import { Switch } from "./ui/switch.tsx"
 import { ACTIONS, INPUT } from "./ui/text.ts"
 
@@ -60,6 +61,7 @@ export interface BotReturn {
 function BotDefaults({
   model,
   needsGithub,
+  engine,
   checkins,
   onCheckins,
   asks,
@@ -67,6 +69,7 @@ function BotDefaults({
 }: {
   model: AppModel
   needsGithub: boolean
+  engine: ReactNode
   checkins: boolean | null
   onCheckins: (on: boolean) => void
   asks: boolean | null
@@ -74,47 +77,47 @@ function BotDefaults({
 }) {
   const hub = useRemembered<{ status: { account: string | null } | null }>(model, "github.status", {}).value
   const account = hub?.status?.account
-  const line = (icon: ReactNode, text: string, warn = false) => (
-    <li className={BOT_DEFAULT_LINE}>
-      {icon}
-      <span className={warn ? "text-warning" : undefined}>{text}</span>
-    </li>
-  )
+  const asksId = useId()
+  const checkinsId = useId()
+  const missing = needsGithub && !!hub && !account
   return (
-    <section className={BOT_DEFAULTS} aria-labelledby="bot-defaults">
-      <h4 id="bot-defaults" className={BOT_HEAD}>
-        {t("bots.defaults")}
-      </h4>
-      <ul>
-        {checkins === null ? (
-          line(<IconClock aria-hidden="true" />, t("bots.defaultsKept"))
+    <div className={BOT_SETUP}>
+      <Group>
+        {engine}
+        {checkins === null || asks === null ? (
+          <Row label={t("bots.setupKept")} hint={t("bots.setupKeptHint")} />
         ) : (
-          <li className={BOT_DEFAULT_LINE}>
-            <IconClock aria-hidden="true" />
-            <Swap on={String(checkins)} className="flex-auto">
-              {t(checkins ? "bots.defaultsWakes" : "bots.defaultsQuiet")}
-            </Swap>
-            <Switch on={checkins} aria-label={t("bots.checkins")} onClick={() => onCheckins(!checkins)} />
-          </li>
+          <>
+            <Row
+              label={t("bots.checkins")}
+              labelId={checkinsId}
+              hint={<Swap on={checkins}>{t(checkins ? "bots.setupCheckins" : "bots.setupQuiet")}</Swap>}
+              inline
+            >
+              <Switch on={checkins} aria-labelledby={checkinsId} onClick={() => onCheckins(!checkins)} />
+            </Row>
+            <Row
+              label={t("bots.asksFirst")}
+              labelId={asksId}
+              hint={<Swap on={asks}>{t(asks ? "bots.setupAsks" : "bots.setupActs")}</Swap>}
+              inline
+            >
+              <Switch on={asks} aria-labelledby={asksId} onClick={() => onAsks(!asks)} />
+            </Row>
+          </>
         )}
-        {asks === null ? (
-          line(<IconShieldOff aria-hidden="true" />, t("bots.defaultsActs"))
-        ) : (
-          <li className={BOT_DEFAULT_LINE}>
-            {asks ? <IconShieldCheck aria-hidden="true" /> : <IconShieldOff aria-hidden="true" />}
-            <Swap on={String(asks)} className="flex-auto">
-              {t(asks ? "bots.defaultsAsks" : "bots.defaultsActs")}
-            </Swap>
-            <Switch on={asks} aria-label={t("bots.asksFirst")} onClick={() => onAsks(!asks)} />
-          </li>
-        )}
-        {line(
-          <IconPlug aria-hidden="true" />,
-          account ? t("bots.defaultsGithub", { account }) : t(hub ? "bots.defaultsNoGithub" : "bots.defaultsChat"),
-          needsGithub && !!hub && !account,
-        )}
-      </ul>
-    </section>
+        <Row
+          label={t("bots.setupConnectors")}
+          hint={
+            <span className={missing ? "text-warning" : undefined}>
+              {t(missing ? "bots.setupNoPrs" : "bots.setupChat")}
+            </span>
+          }
+        >
+          {hub && <span className={SETTINGS_VALUE}>{account ? `GitHub · ${account}` : t("bots.setupNoGithub")}</span>}
+        </Row>
+      </Group>
+    </div>
   )
 }
 
@@ -324,7 +327,7 @@ function NewBotDialog({ model, back }: { model: AppModel; back?: BotReturn }) {
           void create(botRequest(rove ? "rove" : { name, purpose, look }, restores || checkins))
         }}
       >
-        <MenuBackRow label={t("bots.starts")} ruled={false} onClick={() => setStart(null)} />
+        <MenuBackRow label={t("bots.setupBack")} ruled={false} onClick={() => setStart(null)} />
         {rove ? (
           <div className="flex items-center gap-3">
             <BotAvatar task={{ repo: "rove" }} className={BOT_AVATAR_START} followEyes />
@@ -367,7 +370,7 @@ function NewBotDialog({ model, back }: { model: AppModel; back?: BotReturn }) {
               aria-label={t("bots.purpose")}
               placeholder={t("bots.purposeHint")}
               maxLength={2000}
-              rows={3}
+              rows={2}
               value={purpose}
               onChange={(e) => setPurpose(e.target.value)}
             />
@@ -379,9 +382,9 @@ function NewBotDialog({ model, back }: { model: AppModel; back?: BotReturn }) {
             {!mine && edited && keep}
           </>
         )}
-        {!restores && picker}
         <BotDefaults
           model={model}
+          engine={!restores && picker}
           needsGithub={start === "prs"}
           checkins={restores ? null : checkins}
           onCheckins={setCheckins}
