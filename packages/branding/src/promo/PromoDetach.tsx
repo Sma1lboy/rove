@@ -1,5 +1,5 @@
 import { AbsoluteFill } from "remotion"
-import { Keycap, Marked, P, SANS, Wordmark, statement } from "./promo-theme"
+import { Keycap, Marked, P, SANS, StripeWordmark, statement } from "./promo-theme"
 
 
 const CLAY = ["#5c2a1b", "#6a311f", "#773823", "#54261a", "#7f3d27"]
@@ -61,6 +61,6 @@ export const PromoDetach: React.FC = () => (
       <Keycap mono>rove</Keycap>
       <span style={label}>pick it all back up</span>
     </div>
-    <Wordmark size={32} ink="#F1DDD0" bracket={P.accent} style={{ position: "absolute", right: 104, bottom: 76 }} />
+    <StripeWordmark height={40} color="#F1DDD0" style={{ position: "absolute", right: 104, bottom: 76 }} />
   </AbsoluteFill>
 )

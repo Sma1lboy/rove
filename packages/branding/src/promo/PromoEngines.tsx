@@ -1,5 +1,5 @@
 import { AbsoluteFill } from "remotion"
-import { ENGINES, MONO, P, SANS, Wordmark, statement } from "./promo-theme"
+import { ENGINES, MONO, P, SANS, StripeWordmark, statement } from "./promo-theme"
 
 const chip: React.CSSProperties = {
   height: 58,
@@ -53,7 +53,7 @@ export const PromoEngines: React.FC = () => (
       <br />
       Pick one <span style={{ color: P.accentText }}>per task.</span>
     </div>
-    <Wordmark size={34} ink={P.ink} bracket={P.accent} style={{ position: "absolute", right: 88, top: 100 }} />
+    <StripeWordmark height={42} color={P.ink} style={{ position: "absolute", right: 88, top: 100 }} />
     <div
       style={{ position: "absolute", left: 88, right: 88, top: 344, display: "flex", flexDirection: "column", gap: 50 }}
     >

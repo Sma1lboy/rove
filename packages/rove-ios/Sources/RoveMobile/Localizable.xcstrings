@@ -3390,6 +3390,16 @@
         }
       }
     },
+    "connecting to %@" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在连接 %@"
+          }
+        }
+      }
+    },
     "connecting…" : {
       "localizations" : {
         "zh-Hans" : {
