@@ -335,3 +335,65 @@ test("member info shows what each bot is for, never its intro line or its bounda
   )
   expect(soulRole("# 小助手\n\n## 边界\n\n- 不删文件\n\n## 职责\n\n- 整理日程和提醒")).toBe("整理日程和提醒")
 })
+
+test("a reply shows as typing only once its first text streams; judging, queued, stopped and finished rows never do", async () => {
+  const group = await create()
+  const typingRows = async () =>
+    (await read(group.id)).turn?.replies.filter((r) => r.typing).map((r) => `${r.member.id}:${r.state}`) ?? []
+  const seen: { at: string; rows: string[] }[] = []
+  const hooks: (string | undefined)[] = []
+  verdict = (id) => (id === "writer" ? { speak: true, why: "expertise", fit: 3 } : { speak: false, why: "not-mine" })
+  groupDeps.run = async (_, bot, input, opts) => {
+    prompts.push({ id: bot.id, input, judge: !!opts.judge })
+    hooks.push(opts.judge ? (opts.onText ? "judge-with-hook" : undefined) : bot.id)
+    seen.push({ at: `${bot.id}:${opts.judge ? "judge" : "before-text"}`, rows: await typingRows() })
+    if (opts.judge) return JSON.stringify(verdict(bot.id, input))
+    opts.onText?.()
+    opts.onText?.()
+    seen.push({ at: `${bot.id}:after-text`, rows: await typingRows() })
+    return answer(bot.id)
+  }
+  const { turn } = await send(group, "how should we word the release note?")
+  expect(hooks.filter((h) => h === "judge-with-hook")).toEqual([])
+  expect(seen.filter((s) => !s.at.endsWith("after-text")).every((s) => s.rows.length === 0)).toBe(true)
+  expect(seen.find((s) => s.at === "writer:after-text")?.rows).toEqual(["writer:pending"])
+  expect(turn?.replies.some((r) => r.typing)).toBe(false)
+  expect(states(turn)).toEqual(["desk:silent", "quill:silent", "scout:silent", "writer:done"])
+
+  seen.length = 0
+  let late: (() => void) | undefined
+  groupDeps.run = async (_, bot, input, opts) => {
+    if (opts.judge) return JSON.stringify(verdict(bot.id, input))
+    late = opts.onText
+    return answer(bot.id)
+  }
+  const done = await send(group, "@desk ping")
+  late?.()
+  expect((await read(group.id)).turn?.replies.some((r) => r.typing)).toBe(false)
+  expect(states(done.turn)).toContain("desk:done")
+
+  groupDeps.run = async (_, bot, input, opts) => {
+    if (opts.judge) return JSON.stringify(verdict(bot.id, input))
+    const now = await read(group.id)
+    await run("groupStop", { id: group.id, seq: now.group.seq, member: `T-${bot.id}` })
+    opts.onText?.()
+    seen.push({ at: `${bot.id}:after-stop`, rows: await typingRows() })
+    return answer(bot.id)
+  }
+  const stopped = await send(group, "@scout ping")
+  expect(seen.map((s) => s.at)).toContain("scout:after-stop")
+  expect(seen.every((s) => s.rows.length === 0)).toBe(true)
+  expect(states(stopped.turn)).toContain("scout:stopped")
+})
+
+test("the first-text marker is found once even when it arrives split across stderr chunks", async () => {
+  const { typingWatch } = await import("@sma1lboy/rove-core/bots/group-run.ts")
+  const { GROUP_TYPING_MARK } = await import("@sma1lboy/rove-core/bots/group.ts")
+  let hits = 0
+  const watch = typingWatch(() => hits++)
+  const cut = 7
+  expect(watch(`warning: x\n${GROUP_TYPING_MARK.slice(0, cut)}`)).toBe(false)
+  expect(watch(GROUP_TYPING_MARK.slice(cut))).toBe(true)
+  expect(hits).toBe(1)
+  expect(typingWatch(() => hits++)("rove-group-typing\n")).toBe(false)
+})

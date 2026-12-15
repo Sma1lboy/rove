@@ -14,7 +14,7 @@ import { stopMember } from "./bot-group-activity.tsx"
 import { BoardPane } from "./bot-group-board.tsx"
 import { GroupComposer } from "./bot-group-composer.tsx"
 import { GroupDetails } from "./bot-group-head.tsx"
-import { type GroupMsg, clock, engineErrors, working } from "./bot-group-messages.ts"
+import { type GroupMsg, clock, engineErrors, typing } from "./bot-group-messages.ts"
 import { GroupStream, type StreamActions } from "./bot-group-stream.tsx"
 import { t } from "./i18n/index.ts"
 import type { AppModel } from "./model.ts"
@@ -29,7 +29,6 @@ import { Tabs } from "./ui/tabs.tsx"
 
 export type SideTab = "members" | "threads" | "board" | "settings"
 const MEMBER = "flex min-h-11 items-start gap-2.5 px-2 py-1.5"
-const STATE = { reading: "bots.memberJudging", next: "bots.memberQueued", replying: "bots.memberReplying" } as const
 const SUB = "block truncate font-sans text-meta text-muted-foreground"
 
 export interface SideProps {
@@ -59,7 +58,7 @@ function Members(props: SideProps) {
   const info = useRemembered<{ members: { taskId: string; role: string }[] }>(props.model, "bots.groupInfo", {
     id: group.id,
   })
-  const busy = working(turn)
+  const busy = typing(turn)
   const broken = engineErrors(turn)
   return (
     <ul className="m-0 flex list-none flex-col p-0" data-group-members="">
@@ -74,17 +73,22 @@ function Members(props: SideProps) {
       </li>
       {group.members.map((member) => {
         const task = props.task(member.taskId)
-        const now = busy.find((w) => w.member.taskId === member.taskId)
+        const now = busy.some((m) => m.taskId === member.taskId)
         const role = info.value?.members.find((m) => m.taskId === member.taskId)?.role
         const state = now
-          ? STATE[now.act]
+          ? "bots.memberTyping"
           : !task
             ? "bots.memberUnavailable"
             : broken.has(member.taskId)
               ? "bots.memberEngineError"
               : "bots.memberIdle"
         return (
-          <li key={member.taskId} className={MEMBER} data-group-member={member.handle} data-member-act={now?.act ?? ""}>
+          <li
+            key={member.taskId}
+            className={MEMBER}
+            data-group-member={member.handle}
+            data-member-act={now ? "typing" : ""}
+          >
             <BotAvatar
               task={task ?? { repo: member.id }}
               action={now ? "working" : "idle"}

@@ -12,7 +12,7 @@ import { IconArrowBackUp, IconAt, IconUsersGroup, IconX } from "@tabler/icons-re
 import { type RefObject, useRef, useState, useSyncExternalStore } from "react"
 import { AttachPicker, type Attachment, AttachmentThumbs, useAttachments, useFileDrop } from "./attachments.tsx"
 import { BotAvatar } from "./bot-avatar.tsx"
-import type { GroupMsg } from "./bot-group-messages.ts"
+import { type GroupMsg, typing } from "./bot-group-messages.ts"
 import { useChatPicker } from "./chat-tools.tsx"
 import { t } from "./i18n/index.ts"
 import { useLinkBadges } from "./link-badges.tsx"
@@ -31,8 +31,7 @@ const MENU_FACE = "block size-5 flex-none object-contain text-muted-foreground"
 const MENU_STATE = "flex flex-none items-center gap-1 text-meta text-subtle-foreground"
 const REPLYING = { kind: "running", since: 0 } as const
 const MEMBER_STATE = {
-  judging: "bots.memberJudging",
-  replying: "bots.memberReplying",
+  typing: "bots.memberTyping",
   idle: "bots.memberIdle",
   off: "bots.memberOff",
 } as const
@@ -124,6 +123,7 @@ export function GroupComposer({
     onFilePaste: fileDrop.onPaste,
     layer: COMPOSER_LAYER,
   })
+  const writing = typing(turn)
   const picker = useChatPicker({
     model,
     task: undefined,
@@ -134,8 +134,8 @@ export function GroupComposer({
     members: [
       ...group.members.map((member) => {
         const task = tasks.find((row) => row.id === member.taskId)
-        const busy = turn?.replies.find((r) => r.state === "pending" && r.member.taskId === member.taskId)
-        const state = busy ? (busy.stage === "judge" ? "judging" : "replying") : task ? "idle" : "off"
+        const busy = writing.some((m) => m.taskId === member.taskId)
+        const state = busy ? "typing" : task ? "idle" : "off"
         return {
           key: member.handle,
           group: "session" as const,
@@ -286,14 +286,26 @@ export function GroupComposer({
             </Button>
           ) : null,
           end: (
-            <SendOrStop
-              ready={ready_}
-              busy={sending}
-              stops={groupBusy(turn) && !message}
-              sendLabel={t(busy ? "bots.queueSend" : "chatbar.send")}
-              stopLabel={t("bots.stopReplies")}
-              onStop={stop}
-            />
+            <>
+              {groupBusy(turn) && message && (
+                <SendOrStop
+                  stops
+                  ready={false}
+                  busy={false}
+                  sendLabel=""
+                  stopLabel={t("bots.stopReplies")}
+                  onStop={stop}
+                />
+              )}
+              <SendOrStop
+                ready={ready_}
+                busy={sending}
+                stops={groupBusy(turn) && !message}
+                sendLabel={t(busy ? "bots.queueSend" : "chatbar.send")}
+                stopLabel={t("bots.stopReplies")}
+                onStop={stop}
+              />
+            </>
           ),
         }}
         menu={picker.menu}

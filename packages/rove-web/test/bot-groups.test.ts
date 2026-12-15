@@ -56,23 +56,30 @@ test("the stream shows who said each message, joins runs by one author and never
   expect(joinsPrevious(msgs[1], quoted)).toBe(false)
 })
 
-test("the working strip lists only bots with a live row, and nothing once the turn ends", async () => {
-  const { working } = await import("../src/bot-group-messages.ts")
+test("only a bot whose reply has started streaming shows as typing; judging, queued and waiting rows stay idle", async () => {
+  const { typing } = await import("../src/bot-group-messages.ts")
   const base = { seq: 4, text: "q", open: true as const }
-  expect(
-    working({
-      ...base,
-      replies: [
-        { member: alfred, state: "pending", stage: "judge" },
-        { member: yuzu, state: "pending", stage: "reply" },
-      ],
-    }).map((w) => [w.member.id, w.act]),
-  ).toEqual([
-    ["yuzu", "replying"],
-    ["alfred", "reading"],
-  ])
-  expect(working({ seq: 4, text: "q", ended: "stopped", replies: [{ member: alfred, state: "stopped" }] })).toEqual([])
-  expect(working(null)).toEqual([])
+  const pending = "pending" as const
+  const quiet = typing({
+    ...base,
+    replies: [
+      { member: alfred, state: pending, stage: "judge" as const },
+      { member: yuzu, state: pending, stage: "queued" as const },
+      { member: alfred, state: pending, stage: "reply" as const },
+    ],
+  })
+  expect(quiet).toEqual([])
+  const live = typing({
+    ...base,
+    replies: [
+      { member: alfred, state: pending, stage: "reply" as const, typing: true as const },
+      { member: yuzu, state: pending, stage: "judge" as const },
+    ],
+  })
+  expect(live.map((m) => m.id)).toEqual(["alfred"])
+  expect(typing({ seq: 4, text: "q", ended: "stopped", replies: [{ member: alfred, state: "stopped" }] })).toEqual([])
+  expect(typing({ seq: 4, text: "q", replies: [{ member: alfred, state: "interrupted", typing: true }] })).toEqual([])
+  expect(typing(null)).toEqual([])
 })
 
 test("only a called bot's failure shows in the stream; an uncalled one shows an engine error in Members", async () => {
