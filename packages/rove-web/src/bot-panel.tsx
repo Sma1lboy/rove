@@ -16,6 +16,7 @@ import {
   loadBotFace,
   openAsks,
 } from "./bots.ts"
+import { handConnector } from "./connector-handoff.tsx"
 import { CONN_ICON } from "./connector-icon.ts"
 import { useContextMeter } from "./context-percent.ts"
 import { ContextPending, ContextReading } from "./context-view.tsx"
@@ -26,7 +27,7 @@ import { t, useLocale } from "./i18n/index.ts"
 import { openConnectors, openPage } from "./layout.ts"
 import type { AppModel } from "./model.ts"
 import { errorMessage, fill, useCopy, useReload } from "./pages-kit.ts"
-import { remember, useRemembered } from "./remembered.ts"
+import { useRemembered } from "./remembered.ts"
 import { RoutineComposer, routineCreateArgs } from "./routine-composer.tsx"
 import { type RoutinesReply, routineNeedsYou } from "./routines-data.ts"
 import { isRoveApiCommand, liveToolBrief } from "./rove-api-brief.ts"
@@ -38,6 +39,7 @@ import {
   BOT_AVATAR_HERO,
   BOT_CONNS,
   BOT_CONN_ICON,
+  BOT_CONN_NOTE,
   BOT_CONN_SUB,
   BOT_CONN_TEXT,
   BOT_COUNT,
@@ -196,25 +198,19 @@ export function BotPanel({ model, task }: { model: AppModel; task: TaskRow }) {
   }
   const owned = (conn: Conn): boolean => conn.id !== "github"
   const isOn = (conn: Conn): boolean => (owned(conn) ? conn.agent === task.id : !off.includes(conn.id))
-  const route = (conn: Conn, here: boolean): void => {
-    setMoved((old) => ({ ...old, [conn.id]: here ? task.id : null }))
-    model.client
-      .request("connectors.chatUpdate" as never, { id: conn.id, botTaskId: here ? task.id : null })
-      .then(() => model.client.request<NonNullable<typeof chat>>("connectors.chat"))
-      .then(
-        (fresh) => {
-          remember(model, "connectors.chat", undefined, fresh)
-          setMoved((old) => ({
-            ...old,
-            [conn.id]: fresh.connectors.find((row) => row.id === conn.id)?.botTaskId ?? null,
-          }))
-        },
-        (err) => {
-          setMoved((old) => ({ ...old, [conn.id]: conn.agent ?? null }))
-          toast(err instanceof Error ? err.message : String(err), "error")
-        },
-      )
-  }
+  const route = (conn: Conn, here: boolean): void =>
+    handConnector(model, {
+      id: conn.id,
+      name: t(`bots.${conn.id}`),
+      from: conn.agent ? { id: conn.agent, name: titleOf(conn.agent) } : null,
+      to: here ? { id: task.id, name: task.label } : null,
+      nameOf: (id, fallback) => connectorBotName(payload, id, fallback),
+      done: (fresh) =>
+        setMoved((old) => ({
+          ...old,
+          [conn.id]: fresh.connectors.find((row) => row.id === conn.id)?.botTaskId ?? null,
+        })),
+    })
   const allow = (conn: Conn, on: boolean): void => {
     const old = face ?? { images: {} }
     const put = (list: readonly string[]) => botFaces.set({ ...botFaces.get(), [task.id]: { ...old, off: list } })
@@ -415,6 +411,7 @@ export function BotPanel({ model, task }: { model: AppModel; task: TaskRow }) {
             )
           })}
         </Stale>
+        {chat && hub && <p className={BOT_CONN_NOTE}>{t("bots.connNote")}</p>}
       </BotSection>
       <BotSection title={t("bots.files")} hidden={files !== undefined && !files.files}>
         {!files && (
