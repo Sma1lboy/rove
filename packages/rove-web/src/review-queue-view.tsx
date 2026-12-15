@@ -13,6 +13,7 @@ import {
   PG_GROW,
   PG_LIST,
   PG_NOTICE,
+  PG_PENDING,
   PG_ROW_LINE,
   PG_ROW_SUB,
   PG_ROW_WHEN,
@@ -182,7 +183,7 @@ export function ReviewQueueView({ model }: { model: AppModel }) {
           {error} <Button onClick={() => setTick((n) => n + 1)}>{t("settings.retry")}</Button>
         </p>
       ) : reply === null ? (
-        <Pending rows={6} row="h-11" className="mt-2.5" />
+        <Pending rows={6} row="h-11" className={PG_PENDING} />
       ) : reply.reason ? (
         <p className="text-muted-foreground">{t(GH_REASON[reply.reason])}</p>
       ) : rows.length === 0 ? (
