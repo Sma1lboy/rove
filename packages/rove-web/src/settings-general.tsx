@@ -35,7 +35,6 @@ export function GeneralSection({ model }: { model: AppModel }) {
         <Choice
           settingId="general.language"
           label={ts("general.language")}
-          hint={t("prefs.languageHint")}
           value={prefs.locale}
           picks={LANGUAGES}
           onPick={(next) => set("locale", next)}

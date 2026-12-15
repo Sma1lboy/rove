@@ -19,7 +19,7 @@ export const en = {
       label: "Microphone",
       default: "System default",
       unnamed: "Microphone {n}",
-      hint: "Saved in this browser only. If it is unplugged, the system default is used.",
+      hint: "Saved in this browser only.",
       unnamedHint: "Names show after you dictate once and allow the microphone.",
     },
     browser: {
@@ -61,7 +61,7 @@ export const en = {
     unlearnFailed: "Couldn't undo: the voice sidecar isn't answering",
     takes: {
       title: "Voice takes",
-      hint: "The last 30 dictations on this computer, newest first. Open one to see what each step made of it, so a wrong word can be traced to the step that introduced it. The words stay in the voice sidecar's memory and are gone when it restarts.",
+      hint: "The last 30 dictations on this computer, newest first.",
       load: "Load",
       refresh: "Refresh",
       notLoaded: "Not loaded",
@@ -150,7 +150,7 @@ export const zh: typeof en = {
       label: "麦克风",
       default: "系统默认",
       unnamed: "麦克风 {n}",
-      hint: "只存在这个浏览器里。拔掉后自动用系统默认。",
+      hint: "只存在这个浏览器里。",
       unnamedHint: "口述一次并允许麦克风后才显示名字。",
     },
     browser: {
@@ -191,7 +191,7 @@ export const zh: typeof en = {
     unlearnFailed: "没能撤销：语音服务没有响应",
     takes: {
       title: "语音记录",
-      hint: "这台电脑上最近 30 次听写，最新的在上。展开一条看每一步把它变成了什么，错字是哪一步引入的一眼就能找到。文字只留在语音进程的内存里，进程重启就没了。",
+      hint: "这台电脑上最近 30 次听写，最新的在上。",
       load: "加载",
       refresh: "刷新",
       notLoaded: "未加载",

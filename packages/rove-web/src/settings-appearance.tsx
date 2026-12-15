@@ -83,7 +83,7 @@ function FontRow(props: {
 function SizeRow(props: {
   client: AppModel["client"]
   prefKey: "termFontSize" | "uiFontSize" | "railRowHeight" | "termLineHeight" | "termLetterSpacing"
-  hint: string
+  hint?: string
   step?: number
   sample?: ReactNode
 }) {
@@ -210,7 +210,7 @@ export function AppearanceSection({ model }: { model: AppModel }) {
           onPick={(next) => pick("termFontWeight", next)}
         />
         <SizeRow client={client} prefKey="termLineHeight" step={5} hint={t("settings.appearance.termLineHeightNote")} />
-        <SizeRow client={client} prefKey="termLetterSpacing" hint={t("settings.appearance.termLetterSpacingNote")} />
+        <SizeRow client={client} prefKey="termLetterSpacing" />
         <Toggle
           settingId="appearance.fontLigatures"
           label={t("settings.appearance.fontLigatures")}
@@ -258,7 +258,6 @@ export function AppearanceSection({ model }: { model: AppModel }) {
           <Choice<Prefs["settingsStyle"]>
             settingId="appearance.settingsStyle"
             label={t("settings.appearance.settingsStyle")}
-            hint={t("settings.appearance.settingsStyleNote")}
             value={state.prefs.settingsStyle}
             picks={SETTINGS_STYLES.map((value) => ({
               value,
@@ -313,7 +312,6 @@ export function AppearanceSection({ model }: { model: AppModel }) {
         <Toggle
           settingId="appearance.sessionWave"
           label={t("settings.appearance.sessionWave")}
-          hint={t("settings.appearance.sessionWaveNote")}
           checked={state.prefs.sessionWave}
           onChange={(next) => pick("sessionWave", next)}
         />

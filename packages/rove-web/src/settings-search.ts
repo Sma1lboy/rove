@@ -67,7 +67,6 @@ export function buildWebSettingsCatalog(engines: readonly SearchEngineItem[] = [
   return [
     item("general", "general.language", ts("general.language"), {
       groupLabel: gGeneralIface,
-      hint: t("prefs.languageHint"),
       keywords: ["language", "locale", "english", "chinese", "中文", "语言"],
     }),
     item("general", "general.tabStrip", t("settings.general.tabStrip"), {
@@ -147,7 +146,6 @@ export function buildWebSettingsCatalog(engines: readonly SearchEngineItem[] = [
     }),
     item("appearance", "appearance.termLetterSpacing", t("settings.appearance.termLetterSpacing"), {
       groupLabel: gAppFonts,
-      hint: t("settings.appearance.termLetterSpacingNote"),
       keywords: ["letter spacing", "tracking", "terminal", "字间距", "字距", "终端"],
     }),
     item("appearance", "appearance.fontLigatures", t("settings.appearance.fontLigatures"), {
@@ -207,7 +205,6 @@ export function buildWebSettingsCatalog(engines: readonly SearchEngineItem[] = [
     }),
     item("appearance", "appearance.settingsStyle", t("settings.appearance.settingsStyle"), {
       groupLabel: gAppTasks,
-      hint: t("settings.appearance.settingsStyleNote"),
       keywords: ["settings", "window", "dialog", "float", "page", "full page", "设置", "浮窗", "整页"],
     }),
     item("appearance", "appearance.statusMark", t("settings.appearance.statusMark"), {
@@ -220,7 +217,6 @@ export function buildWebSettingsCatalog(engines: readonly SearchEngineItem[] = [
     }),
     item("appearance", "appearance.sessionWave", t("settings.appearance.sessionWave"), {
       groupLabel: gAppTasks,
-      hint: t("settings.appearance.sessionWaveNote"),
       keywords: ["wave", "dither", "animation", "new session", "波纹", "动画"],
     }),
 
@@ -257,7 +253,6 @@ export function buildWebSettingsCatalog(engines: readonly SearchEngineItem[] = [
       : []),
 
     item("notifications", "notifications.toast", ts("general.toast"), {
-      hint: t("settings.notifications.toastNote"),
       keywords: ["toast", "popup", "notification", "alert", "弹窗"],
     }),
     item("notifications", "notifications.sound", ts("general.sound"), {
@@ -265,7 +260,6 @@ export function buildWebSettingsCatalog(engines: readonly SearchEngineItem[] = [
       keywords: ["sound", "audio", "chime", "bell", "desktop notification", "声音", "提示音"],
     }),
     item("notifications", "notifications.soundVolume", t("settings.notifications.volume"), {
-      hint: t("prefs.soundVolumeHint"),
       keywords: ["volume", "chime", "sound", "audio", "音量"],
     }),
     item("notifications", "notifications.crossTask", ts("general.crossTask"), {
