@@ -11,7 +11,7 @@ export const en = {
     termEngineAfterNote: "Offloads VT parsing to a Web Worker (-81% main-thread load).",
     termEngineNoticeKeep: "Use new terminal",
     termEngineNoticeUndo: "Old renderer",
-    inbox: "inbox {count}",
+    inbox: "Inbox {count}",
     empty: "no sessions yet",
     skillCue: "skill missing",
     newTask: "New session",
@@ -76,7 +76,7 @@ export const en = {
     },
   },
   inbox: {
-    title: "inbox",
+    title: "Inbox",
     hints: "↑↓ move · enter open · d handle · s later · esc close",
     decisions: "Decisions",
     exceptions: "Exceptions",

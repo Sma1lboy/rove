@@ -14,15 +14,27 @@ import { useStore } from "./store.ts"
 import { TERMINAL } from "./term-focus.ts"
 import { dialog, menu } from "./ui.ts"
 
+const cased = new WeakMap<object, object>()
+export function sentenceCase<T>(copy: T): T {
+  if (typeof copy === "string")
+    return (/^[A-Z][A-Z ()/-]{3,}$/.test(copy) ? copy[0] + copy.slice(1).toLowerCase() : copy) as T
+  if (typeof copy !== "object" || copy === null) return copy
+  const known = cased.get(copy)
+  if (known) return known as T
+  const out = Object.fromEntries(Object.entries(copy).map(([key, value]) => [key, sentenceCase(value)])) as T
+  cased.set(copy, out as object)
+  return out
+}
+
 export function useCopy() {
   const zh = useLocale() === "zh"
   return {
-    kanban: zh ? kanbanZh : kanbanEn,
-    auto: zh ? autoZh : autoEn,
-    items: zh ? itemsZh : itemsEn,
+    kanban: sentenceCase(zh ? kanbanZh : kanbanEn),
+    auto: sentenceCase(zh ? autoZh : autoEn),
+    items: sentenceCase(zh ? itemsZh : itemsEn),
     nav: (zh ? tasksZh : tasksEn).nav,
     group: (zh ? tasksZh : tasksEn).group,
-    common: zh ? commonZh : commonEn,
+    common: sentenceCase(zh ? commonZh : commonEn),
   }
 }
 

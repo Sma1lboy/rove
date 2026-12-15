@@ -30,7 +30,7 @@ import {
 } from "./ui/kanban.ts"
 import { Legend } from "./ui/legend.tsx"
 import { DialogClose } from "./ui/nav-button.tsx"
-import { DIALOG_BODY, DIALOG_HEAD, OVERLAY, dialogClass } from "./ui/overlay.ts"
+import { DIALOG_BODY, DIALOG_HEAD, DIALOG_TITLE, OVERLAY, dialogClass } from "./ui/overlay.ts"
 import { ACTIONS, INPUT, KICKER, LINK } from "./ui/text.ts"
 
 export const ISSUE_STATUSES = ["open", "doing", "hold", "done"] as const
@@ -243,7 +243,7 @@ export function IssueDrawer(props: {
       >
         <div className={DIALOG_HEAD}>
           {create ? (
-            <h1 className={`${KICKER} text-muted-foreground`}>{kanban.detail.newStory}</h1>
+            <h1 className={DIALOG_TITLE}>{kanban.detail.newStory}</h1>
           ) : (
             <h1 className={`${KICKER} text-muted-foreground ${KB_DRAWER_HEAD}`}>
               <span>#{issue.id}</span>
