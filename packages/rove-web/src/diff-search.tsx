@@ -4,6 +4,7 @@ import { searchHits } from "./diff-paint.ts"
 import type { DiffRow } from "./diff.ts"
 import { t } from "./i18n/index.ts"
 import { composing } from "./ime.ts"
+import { isTouch } from "./key-hints.ts"
 import { Button } from "./ui/button.tsx"
 import { TextField } from "./ui/text-field.tsx"
 
@@ -59,7 +60,7 @@ export function DiffSearchField({ search, onDone }: { search: DiffSearch; onDone
       <TextField
         toolbar
         label={t("review.search")}
-        placeholder={t("review.searchHint")}
+        placeholder={t(isTouch() ? "review.search" : "review.searchHint")}
         clearLabel={t("review.searchClear")}
         value={search.query}
         inputRef={search.input}

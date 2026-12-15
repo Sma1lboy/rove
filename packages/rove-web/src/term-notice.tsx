@@ -7,6 +7,7 @@ import { openNewSessionFor, openNewSessionFrom, toast } from "./ui.ts"
 import { Button } from "./ui/button.tsx"
 import { termNotice } from "./ui/shell.ts"
 import { LINK } from "./ui/text.ts"
+import { clock } from "./when.ts"
 
 export interface EngineExit {
   readonly code: number | null
@@ -65,7 +66,7 @@ export function TermNotice(props: {
       : limited
         ? resumeAt
           ? t("workspace.usageLimitUntil", {
-              time: new Date(resumeAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
+              time: clock(resumeAt),
             })
           : t("workspace.usageLimit")
         : noticeText(notice)

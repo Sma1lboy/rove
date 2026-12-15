@@ -44,6 +44,7 @@ import { Button } from "./ui/button.tsx"
 import { JumpToLatest } from "./ui/chat-composer.tsx"
 import { Dots } from "./ui/dots.tsx"
 import * as s from "./ui/transcript.ts"
+import { clock } from "./when.ts"
 
 const LIVE_MS = 3000
 const FALLBACK_POLL_MS = 15_000
@@ -54,10 +55,7 @@ const NO_TEXT: ReadonlyMap<string, string> = new Map()
 const NO_IMAGES: ReadonlyMap<string, readonly string[]> = new Map()
 const NO_FAILED: ReadonlySet<string> = new Set()
 
-const timeOf = (at: string): string => {
-  const when = new Date(at)
-  return Number.isNaN(when.getTime()) ? "" : when.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
-}
+const timeOf = (at: string): string => (Number.isNaN(Date.parse(at)) ? "" : clock(at))
 
 const INTERRUPTED = /^\[Request interrupted by user[^\]]*\]$/
 
@@ -212,7 +210,7 @@ function dayLabel(at: string, locale: string): string {
     days <= 1
       ? new Intl.RelativeTimeFormat(locale, { numeric: "auto" }).format(-days, "day")
       : when.toLocaleDateString(locale, { month: "short", day: "numeric" })
-  return `${day.charAt(0).toUpperCase()}${day.slice(1)} ${when.toLocaleTimeString(locale, { hour: "numeric", minute: "2-digit" })}`
+  return `${day.charAt(0).toUpperCase()}${day.slice(1)} ${clock(when)}`
 }
 
 export function TranscriptView({

@@ -68,14 +68,14 @@ describe("the user's keybindings.yaml on the page", () => {
   })
 
   test("the prefix hint shows the user's key and stroke, and nothing when the layer is off", () => {
-    expect(prefixHint("task.new.global")).toBe("⌃ A n")
+    expect(prefixHint("task.new.global")).toBe("ctrl+a n")
     setUserKeys(
       file({
         prefix: { key: "ctrl+b", firstStrokes: ["ctrl+b"], timeoutMs: 5000 },
         rows: [{ id: "task.new.global", keys: [], prefixKeys: ["t"] }],
       }),
     )
-    expect(prefixHint("task.new.global")).toBe("⌃ B t")
+    expect(prefixHint("task.new.global")).toBe("ctrl+b t")
     setUserKeys(file({ prefix: { key: null, firstStrokes: [], timeoutMs: 5000 } }))
     expect(prefixHint("task.new.global")).toBe("")
     expect(userKeys.get().prefix.key).toBeNull()

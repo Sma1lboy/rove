@@ -9,7 +9,6 @@ import {
   IconTrash,
 } from "@tabler/icons-react"
 import { type FormEvent, useEffect, useRef, useState } from "react"
-import { clock } from "./bot-group-messages.ts"
 import { t } from "./i18n/index.ts"
 import type { AppModel } from "./model.ts"
 import type { Remembered } from "./remembered.ts"
@@ -21,6 +20,7 @@ import { EASE_COLORS, Fold } from "./ui/motion.tsx"
 import { Segmented } from "./ui/segmented.tsx"
 import { SectionPending } from "./ui/stale.tsx"
 import { INPUT } from "./ui/text.ts"
+import { clock } from "./when.ts"
 
 const KINDS: readonly BoardKind[] = ["todo", "decision", "point", "link"]
 const LEAD = { decision: IconFlag, point: IconPointFilled, link: IconLink } as const
@@ -84,7 +84,7 @@ function Item(props: {
           )}
         </p>
         <p className="m-0 font-sans text-meta text-subtle-foreground">
-          {by} · {clock(item.at, props.locale)}
+          {by} · {clock(item.at)}
         </p>
       </div>
       <span className="absolute top-1 right-1 flex items-start gap-0.5 rounded-md bg-popover opacity-0 transition-opacity group-hover/item:opacity-100 group-focus-within/item:opacity-100 touch:static touch:flex-none touch:bg-transparent touch:opacity-100">

@@ -15,7 +15,7 @@ import { ActivityStrip, stopMember } from "./bot-group-activity.tsx"
 import { BoardPane } from "./bot-group-board.tsx"
 import { GroupComposer } from "./bot-group-composer.tsx"
 import { dissolveGroup } from "./bot-group-dialog.tsx"
-import { type GroupMsg, clock, engineErrors, turnIn, typing } from "./bot-group-messages.ts"
+import { type GroupMsg, engineErrors, turnIn, typing } from "./bot-group-messages.ts"
 import { GroupStream, type StreamActions } from "./bot-group-stream.tsx"
 import { OwnerAvatar, openOwnerLook } from "./bot-owner.tsx"
 import { t } from "./i18n/index.ts"
@@ -30,6 +30,7 @@ import { Chevron } from "./ui/chevron.tsx"
 import { Mark } from "./ui/glyph.tsx"
 import { EASE_COLORS, Fold } from "./ui/motion.tsx"
 import { SectionPending } from "./ui/stale.tsx"
+import { clock } from "./when.ts"
 
 export type SideTab = "members" | "threads" | "board"
 const COUNT = "font-normal tabular-nums"
@@ -191,8 +192,7 @@ function ThreadList(props: SideProps) {
                   {th.quote.member?.name ?? t("bots.you")}
                 </strong>
                 <span className="flex-none font-sans text-meta text-subtle-foreground">
-                  {t(th.count === 1 ? "bots.replyOne" : "bots.replyMany", { count: th.count })} ·{" "}
-                  {clock(th.at, props.locale)}
+                  {t(th.count === 1 ? "bots.replyOne" : "bots.replyMany", { count: th.count })} · {clock(th.at)}
                 </span>
               </span>
               <span className="w-full truncate font-sans text-meta text-muted-foreground">{th.quote.excerpt}</span>

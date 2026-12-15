@@ -39,7 +39,7 @@ export function RoutinesDesktopList(props: {
         section.rows.length === 0 ? null : (
           <section key={section.key}>
             <h2 className={RT_GROUP}>
-              {t(`${section.key}Title`)}
+              {t(section.key)}
               <span className={RT_GROUP_COUNT}>{section.rows.length}</span>
             </h2>
             {section.rows.map((routine) => {

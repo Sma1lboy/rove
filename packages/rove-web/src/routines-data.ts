@@ -5,6 +5,7 @@ import {
 } from "@sma1lboy/rove-core/automations/automation-run-core.ts"
 import type { DotLook } from "@sma1lboy/rove-core/lib/status-dots.ts"
 import { fill } from "./pages-kit.ts"
+import { day } from "./when.ts"
 
 export interface RoutinesReply {
   readonly defaultTaskVendor?: string
@@ -41,6 +42,6 @@ export function whenText(copy: WhenCopy, now: number): (iso: string | undefined)
     if (minutes < 1) return ahead ? copy.now : copy.justNow
     if (minutes < 60) return fill(ahead ? copy.inMinutes : copy.minutesAgo, { n: minutes })
     if (hours < 24) return fill(ahead ? copy.inHours : copy.hoursAgo, { n: hours })
-    return new Date(time).toLocaleDateString()
+    return day(time)
   }
 }

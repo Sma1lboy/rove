@@ -103,18 +103,12 @@ export const prefixCap = (): string => {
   return key === null ? "" : formatChord(key)
 }
 
-export function chordFor(id: string, kind: "direct" | "prefix" = "direct"): string | undefined {
-  const row = RoveKeymap.find((candidate) => candidate.id === id)
-  const first = kind === "prefix" ? row?.prefixKeys?.[0] : row?.keys[0]
-  return first === undefined ? undefined : formatChord(first)
-}
-
 export const keysOf = (id: string): readonly string[] => RoveKeymap.find((row) => row.id === id)?.keys ?? []
 
 export function prefixHint(id: string): string {
-  const cap = prefixCap()
-  const stroke = chordFor(id, "prefix")
-  return cap && stroke ? `${cap} ${stroke}` : ""
+  const key = prefixKey()
+  const stroke = RoveKeymap.find((row) => row.id === id)?.prefixKeys?.[0]
+  return key && stroke ? `${key} ${stroke}` : ""
 }
 
 export const defaultPrefixKeys = (id: string): readonly string[] => DEFAULTS.get(id)?.prefixKeys ?? []

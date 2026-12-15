@@ -10,7 +10,7 @@ import {
 import type { ReactNode } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
 import { BotAvatar } from "./bot-avatar.tsx"
-import { type GroupMsg, clock } from "./bot-group-messages.ts"
+import type { GroupMsg } from "./bot-group-messages.ts"
 import { OwnerAvatar } from "./bot-owner.tsx"
 import { t } from "./i18n/index.ts"
 import { MarkdownView } from "./markdown-view.tsx"
@@ -20,6 +20,7 @@ import { Button } from "./ui/button.tsx"
 import { Dots } from "./ui/dots.tsx"
 import { ErrorLine } from "./ui/error-line.tsx"
 import { EASE_COLORS } from "./ui/motion.tsx"
+import { clock } from "./when.ts"
 
 export interface StreamActions {
   readonly reply: (m: GroupMsg) => void
@@ -191,7 +192,7 @@ export function Row(props: {
                 className="flex-none font-sans text-meta text-subtle-foreground"
                 dateTime={new Date(m.at).toISOString()}
               >
-                {clock(m.at, props.locale)}
+                {clock(m.at)}
               </time>
             )}
           </div>

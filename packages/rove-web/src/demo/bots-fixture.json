@@ -726,7 +726,7 @@
       "id": "r-b1",
       "name": "Morning brief: PRs, CI, inbox",
       "repo": "/Users/demo/.rove/bots/alfred",
-      "prompt": "",
+      "prompt": "List my open pull requests, failing CI runs and unread inbox items. Say which ones need me today.",
       "schedule": "0 9 * * *",
       "enabled": true,
       "nextRunAt": {
@@ -740,7 +740,7 @@
       "id": "r-b2",
       "name": "Sweep new GitHub issues",
       "repo": "/Users/demo/.rove/bots/alfred",
-      "prompt": "",
+      "prompt": "Read issues opened since the last run. Label each one and flag duplicates.",
       "schedule": "*/30 * * * *",
       "enabled": true,
       "nextRunAt": {
@@ -754,7 +754,7 @@
       "id": "r-b3",
       "name": "Friday week review",
       "repo": "/Users/demo/.rove/bots/alfred",
-      "prompt": "",
+      "prompt": "Summarize what merged this week and what is still open.",
       "schedule": "0 17 * * FRI",
       "enabled": true,
       "nextRunAt": {
@@ -1713,7 +1713,7 @@
             "id": "r-b0",
             "name": "Alfred check-in",
             "repo": "/Users/demo/.rove/bots/alfred",
-            "prompt": "",
+            "prompt": "Check whether anything is waiting on me and say so in one line.",
             "schedule": "0 10,14,18 * * *",
             "enabled": true,
             "nextRunAt": {
@@ -1726,7 +1726,7 @@
             "id": "r-b1",
             "name": "Morning brief: PRs, CI, inbox",
             "repo": "/Users/demo/.rove/bots/alfred",
-            "prompt": "",
+            "prompt": "List my open pull requests, failing CI runs and unread inbox items. Say which ones need me today.",
             "schedule": "0 9 * * *",
             "enabled": true,
             "nextRunAt": {
@@ -1740,7 +1740,7 @@
             "id": "r-b2",
             "name": "Sweep new GitHub issues",
             "repo": "/Users/demo/.rove/bots/alfred",
-            "prompt": "",
+            "prompt": "Read issues opened since the last run. Label each one and flag duplicates.",
             "schedule": "*/30 * * * *",
             "enabled": true,
             "nextRunAt": {
@@ -1754,7 +1754,7 @@
             "id": "r-b3",
             "name": "Friday week review",
             "repo": "/Users/demo/.rove/bots/alfred",
-            "prompt": "",
+            "prompt": "Summarize what merged this week and what is still open.",
             "schedule": "0 17 * * FRI",
             "enabled": true,
             "nextRunAt": {

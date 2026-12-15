@@ -13,7 +13,7 @@ export const aboutEn = {
   signInHint: {
     open: "A browser on this computer opens Rove with no link or password. Phones and other computers still need a token.",
     password: "A browser without a token signs in with the password. Token links keep working.",
-    token: "Only the link rove printed, or a device token, gets in. Password sign-in is off.",
+    token: "Only the link Rove printed, or a device token, gets in. Password sign-in is off.",
   },
   passwordSet: "Set a password",
   passwordChange: "Change the password",
@@ -31,8 +31,8 @@ export const aboutZh: typeof aboutEn = {
   groupRove: "Rove",
   computer: "电脑",
   daemon: "守护进程",
-  daemonCurrent: "rove {version}，与本页同一版本",
-  daemonStale: "rove {version} 版本过旧；运行 `rove daemon restart`",
+  daemonCurrent: "Rove {version}，与本页同一版本",
+  daemonStale: "Rove {version} 版本过旧；运行 `rove daemon restart`",
   updates: "更新",
   browser: "此浏览器",
   browserHint: "忘掉此浏览器的令牌。登录得到的令牌也会在主机上吊销。",
@@ -42,7 +42,7 @@ export const aboutZh: typeof aboutEn = {
   signInHint: {
     open: "本机浏览器不用链接或密码就能打开 Rove。手机和其他电脑仍然需要 token。",
     password: "没有 token 的浏览器用密码登录。Token 链接照常可用。",
-    token: "只有 rove 打印的链接或设备 token 能进。密码登录关闭。",
+    token: "只有 Rove 打印的链接或设备 token 能进。密码登录关闭。",
   },
   passwordSet: "设置密码",
   passwordChange: "修改密码",

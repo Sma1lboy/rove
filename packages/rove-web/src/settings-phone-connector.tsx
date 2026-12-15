@@ -32,6 +32,7 @@ import {
   foldClass,
 } from "./ui/settings.ts"
 import { SectionPending, staleClass } from "./ui/stale.tsx"
+import { day, dayClock as time } from "./when.ts"
 
 const c = (key: string, params?: Record<string, string | number>): string => t(`settings.connectors.${key}`, params)
 
@@ -77,12 +78,9 @@ function usePairedPhones(model: AppModel) {
 
 function PhoneRow({ phone, model, onForgot }: { phone: PairedPhone; model: AppModel; onForgot: () => void }) {
   const narrow = useNarrow()
-  const intl = useLocale() === "zh" ? "zh-CN" : "en-US"
+  useLocale()
   const [confirming, setConfirming] = useState(false)
   const [busy, setBusy] = useState(false)
-  const day = (iso: string) => new Date(iso).toLocaleDateString(intl, { month: "short", day: "numeric" })
-  const time = (iso: string) =>
-    new Date(iso).toLocaleString(intl, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" })
   const seen = phone.connected ? c("phoneConnected") : c("phoneLastSeen", { time: time(phone.lastSeenAt) })
   const forget = async () => {
     setBusy(true)

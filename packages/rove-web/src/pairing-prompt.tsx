@@ -13,6 +13,7 @@ import { PairDigits } from "./ui/pair-digits.tsx"
 import { PAIR_ADDRESS, PAIR_MORE, PAIR_VERIFY } from "./ui/pairing.ts"
 import { ENG_FACTS } from "./ui/settings.ts"
 import { ACTIONS, HINT } from "./ui/text.ts"
+import { clock } from "./when.ts"
 
 const POLL_MS = 3000
 
@@ -68,9 +69,7 @@ export function PairingPrompt({ model }: { model: AppModel }) {
         {request.place ?? (request.ip ? null : t("pairing.relay"))}
         {request.ip && <span className={PAIR_ADDRESS}>{request.ip}</span>}
       </Fact>
-      <Fact term={t("pairing.requested")}>
-        {new Date(request.requestedAt).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}
-      </Fact>
+      <Fact term={t("pairing.requested")}>{clock(request.requestedAt)}</Fact>
     </>
   )
   const more = waiting.length > 1 && <p className={PAIR_MORE}>{t("pairing.more", { count: waiting.length - 1 })}</p>
