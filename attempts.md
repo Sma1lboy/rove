@@ -765,3 +765,11 @@ Run 1 (patched) exited 0, nothing past tolerance: firstFrame 416.1, boot.ready 1
 **Why no attempt.** Unchanged from 12-09 to 12-13: every count above floor waits on an owner call (#2897 sidebar age, 12-06; `openTask` Enter in perf-measure, 12-02; keymap unmount fix as a hand PR, 12-13) or on the tombstone-burst levers judged not worth a PR (12-08 a–c). The 12-13 keymap fix is still not on main.
 
 **Sandbox:** as 12-13. `git submodule update --init vendor/opentui` before install; first `bun install` fails on the rove-desktop postinstall, the re-run passes; `/tmp/pwshim/chromium_headless_shell-{1228,1243}` dir symlinks → `/opt/pw-browsers/chromium_headless_shell-1243` (the harness asks for 1228). Clone is shallow: `git fetch --unshallow origin main` before comparing with the last history commit.
+
+## 2026-12-15 — notes, no attempt (main 2b9bf9d)
+
+**No regression.** Two runs, both exit 1 on the idle burst only: idle commit.sidebar/root 8, frame 7 then 8, commit.workspace 3, stateNotify 4, stateListener 15 (#2897's seconds-precision sidebar age plus the tab tombstones, as 12-06 to 12-14). switch commit.root 6, workspace 5, sidebar 2, overlay 3, paintRow 2.3 with feed 0.7 (the `openTask` Enter swing), spawns 0; typing at floor. typing.echo 130 → 45 / 48 ✓ and boot.ready 2474 → 1161 ✓ are the fast sandbox; baseline not moved. 68 commits since 839288c, almost all bots/web/routines (#3497–#3544), plus #3035 (branch prefix) and #2619 (layerfs); none moved a count. No open `perf:` issues. Tonight's history line is run 2.
+
+**Why no attempt.** Unchanged from 12-09 to 12-14: every count above floor waits on an owner call (#2897 sidebar age, 12-06; `openTask` Enter in perf-measure, 12-02; keymap unmount fix as a hand PR, 12-13, still not on main) or on the tombstone-burst levers judged not worth a PR (12-08 a–c).
+
+**Sandbox:** as 12-14. `git submodule update --init vendor/opentui`; `ELECTRON_SKIP_BINARY_DOWNLOAD=1 bun install --frozen-lockfile` passed first try; `/tmp/pwshim/chromium_headless_shell-{1228,1243}` dir symlinks → `/opt/pw-browsers/chromium_headless_shell-1243`.
