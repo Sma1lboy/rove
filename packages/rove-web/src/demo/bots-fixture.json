@@ -186,7 +186,17 @@
       "status": "in_progress",
       "repo": "/work/payments-api",
       "deleting": false,
-      "pinned": false,
+      "pinned": true,
+      "sessionPrs": [
+        {
+          "number": 231,
+          "url": "https://github.com/acme/payments-api/pull/231",
+          "lifecycle": "merged",
+          "checkState": "passing",
+          "reviewDecision": null,
+          "mergeable": "MERGEABLE"
+        }
+      ],
       "pr": {
         "number": 236,
         "url": "https://github.com/acme/payments-api/pull/236",
