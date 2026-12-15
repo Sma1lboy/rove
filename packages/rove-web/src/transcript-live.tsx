@@ -4,6 +4,7 @@ import { useEffect, useMemo } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
 import { botTab, isBot } from "./bots.ts"
 import { TypedMarkdown } from "./decode-text.tsx"
+import { FailedTurn } from "./failed-turn.tsx"
 import { doing, liveQuiet, unsettled, useHeadlessLive } from "./headless-live.ts"
 import { t } from "./i18n/index.ts"
 import type { AppModel } from "./model.ts"
@@ -160,10 +161,15 @@ export function useLiveChat(o: {
               show={NOTE_SHOW}
             />
           )}
-          {headless.engine === "codex" && headless.error && headless.error !== savedError && (
-            <ChatRow as="output" lead="failed" className={s.CHAT_NOTE}>
-              {headless.error}
-            </ChatRow>
+          {headless.error && !headless.working && !headless.ask && (
+            <FailedTurn
+              model={model}
+              task={task}
+              tabId={engineTab}
+              error={headless.error}
+              shown={headless.error === savedError}
+              entries={entries}
+            />
           )}
           {compacting && (
             <ChatRow as="output" lead="running" className={s.CHAT_COMPACTING} data-tp-part="compacting">

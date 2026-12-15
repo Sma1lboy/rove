@@ -88,7 +88,7 @@ export function liveQuiet(text: string, streaming = false): boolean {
 export function unsettled(live: HeadlessLive, entries: readonly Entry[]): string {
   if (liveQuiet(live.settled)) return ""
   const said = squash(live.settled)
-  if (said === "") return ""
+  if (said === "" || (live.error && squash(live.error) === said)) return ""
   const kept = entries.slice(-RECENT).some((entry) => entry.role === "assistant" && squash(entry.text).includes(said))
   return kept ? "" : live.settled
 }

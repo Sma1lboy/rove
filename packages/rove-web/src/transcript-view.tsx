@@ -6,6 +6,7 @@ import { isBot } from "./bots.ts"
 import { CardHostFor, CardOpen } from "./cards/card-host.tsx"
 import { replyQuote } from "./chat-picker.ts"
 import { ReplyMarkdown, typedFrom } from "./decode-text.tsx"
+import { failedLine } from "./failed-turn.tsx"
 import { t, useLocale } from "./i18n/index.ts"
 import type { AppModel } from "./model.ts"
 import { flies } from "./outbox.tsx"
@@ -112,6 +113,8 @@ function EntryView(props: {
   const other = entry.via && !entry.via.owner
   if (entry.compaction) return <CompactionRow entry={entry} flash={props.flash} when={timeOf(entry.at)} />
   if (entry.notice) return <NoticeRow entry={entry} flash={props.flash} when={timeOf(entry.at)} />
+  const lost = failedLine(entry)
+  if (lost) return lost
   if (entry.interrupted || (entry.role === "user" && INTERRUPTED.test(entry.text)))
     return (
       <p className={s.CHAT_INTERRUPTED} data-index={entry.index} data-tp-part="interrupted">

@@ -205,6 +205,23 @@ export function setOptimisticBotModel(key: string, pick: OptimisticModelPick | n
   botModelOptimistic.set({ ...cur, [key]: pick })
 }
 
+export function pickBotModel(
+  model: AppModel,
+  at: { readonly taskId: string; readonly tabId: string },
+  runtime: Pick<BotRuntimeView, "engineId" | "serverModel">,
+  id: string,
+): Promise<void> {
+  const key = liveKey(at.taskId, at.tabId)
+  setOptimisticBotModel(key, { engine: runtime.engineId, from: runtime.serverModel, model: id })
+  return model.client.request("bots.setModel" as never, { ...at, model: id }).then(
+    () => {},
+    (err) => {
+      setOptimisticBotModel(key, null)
+      throw err
+    },
+  )
+}
+
 let enginesInFlight: Promise<void> | null = null
 
 interface BotEngines {

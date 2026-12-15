@@ -95,6 +95,7 @@ rove bot pause ID | resume ID
 - `--hello "…"` gives the bot a first thing to do. `--no-hello` sends nothing and waits for your first message. `--soul-file PATH` supplies the whole `SOUL.md`.
 - `open` prints the bot's task id and recreates the pinned session if it was deleted.
 - `set --model` runs the bot on that model from now on. A running conversation switches at once.
+- `--model` is not checked against a list, so a model the engine cannot use fails on the bot's next turn. In the web chat the failed turn says so under your message, with a model picker and a Send again button. Send again sends that one message and leaves what you are typing alone. Nothing is sent again by itself, and Rove never switches engine for you.
 - `pause` marks the bot paused in `list`; messages you send directly still go through.
 - Agents and scripts can use `rove api bot-create` and `rove api bots` ([Create](API-CREATE.md)).
 
