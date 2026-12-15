@@ -197,6 +197,65 @@ own files, rejects anything it cannot find, and stores the author and a
 the original has scrolled out of the recent window. Quoting a bot, with no
 @ in the text, addresses that bot. Queued messages keep their quote.
 
+### Layout, threads and the group board
+
+The owner then asked for "白板 + slack 那种… 右边 sidebar", and for the
+many-bot group to look better overall. This replaces the earlier "no side
+thread" line above.
+
+| | Convera | Board | #3504 | Rove now |
+| --- | --- | --- | --- | --- |
+| Layout | Channel in the middle, a real right column that closes when you switch room ([home/index.tsx#L372-L411](https://github.com/CodeFox-Repo/Convera/blob/8d3307fe951da141e9787c9e2ded63fade0c0999/packages/app/src/renderer/components/home/index.tsx#L372-L411), [#L540-L553](https://github.com/CodeFox-Repo/Convera/blob/8d3307fe951da141e9787c9e2ded63fade0c0999/packages/app/src/renderer/components/home/index.tsx#L540-L553)) | Left nav, channel, a closable thread pane on the right; full screen on narrow screens ([App.tsx#L121-L175](https://github.com/vercel/board/blob/ef71cee600d536159b39fe3ff3ada8a0a1abc4ac/packages/board/inspector/App.tsx#L121-L175), [style.css#L162-L168](https://github.com/vercel/board/blob/ef71cee600d536159b39fe3ff3ada8a0a1abc4ac/packages/board/inspector/style.css#L162-L168)) | One column of bubbles | Rove's left rail stays; the middle is a compact message list; a closable right column with Members, Threads, Board and Settings; a sheet on phones |
+| Messages | Same author grouped, time on the first, hover Reply/Copy ([message-row.tsx#L219-L293](https://github.com/CodeFox-Repo/Convera/blob/8d3307fe951da141e9787c9e2ded63fade0c0999/packages/app/src/renderer/components/chat/message/message-row.tsx#L219-L293), [chat-content.tsx#L255-L306](https://github.com/CodeFox-Repo/Convera/blob/8d3307fe951da141e9787c9e2ded63fade0c0999/packages/app/src/renderer/components/chat/message/chat-content.tsx#L255-L306)) | Hover and reply count open a thread ([message.tsx#L446-L465](https://github.com/vercel/board/blob/ef71cee600d536159b39fe3ff3ada8a0a1abc4ac/packages/board/inspector/message.tsx#L446-L465)) | Owner bubbles, bot rows | Name, face and time on the first of a run; later messages from the same author tuck under it; a run breaks at a new author, a quote, a thread reply or a gap of more than five minutes; day dividers; your own messages show "You". Actions on hover, focus and touch: Reply, Copy, Thread, Add to board |
+| Header | Stacked faces and a member count that open the member list ([ChannelHeader.tsx#L139-L158](https://github.com/CodeFox-Repo/Convera/blob/8d3307fe951da141e9787c9e2ded63fade0c0999/packages/app/src/renderer/components/chat/ChannelHeader.tsx#L139-L158)) | — | Group face and "N bots" | Stacked faces and count; pressing them opens Members; one back on phones |
+| Members | Per-member status and Stop ([ChannelHeader.tsx#L163-L215](https://github.com/CodeFox-Repo/Convera/blob/8d3307fe951da141e9787c9e2ded63fade0c0999/packages/app/src/renderer/components/chat/ChannelHeader.tsx#L163-L215), [#L275-L322](https://github.com/CodeFox-Repo/Convera/blob/8d3307fe951da141e9787c9e2ded63fade0c0999/packages/app/src/renderer/components/chat/ChannelHeader.tsx#L275-L322)) | — | Dialog only | Owner first, then each bot: face, the first line of its SOUL (only for this group's members), and reading / up next / replying / idle / unavailable, with Stop |
+| Threads | In-stream quote jump only | A post and its replies, a reply box in the pane ([thread.tsx#L68-L91](https://github.com/vercel/board/blob/ef71cee600d536159b39fe3ff3ada8a0a1abc4ac/packages/board/inspector/thread.tsx#L68-L91), [#L130-L160](https://github.com/vercel/board/blob/ef71cee600d536159b39fe3ff3ada8a0a1abc4ac/packages/board/inspector/thread.tsx#L130-L160)); posts and replies are separate writes ([board.ts#L703-L709](https://github.com/vercel/board/blob/ef71cee600d536159b39fe3ff3ada8a0a1abc4ac/packages/board/inspector/board.ts#L703-L709)) | — | Any message can start a thread. The pane shows the root and its replies and has its own composer; bots answer inside it with the thread as context. The main list shows "N replies" on the root. Quotes still jump both ways |
+| Shared record | — | Signed channel messages with thread roots, replyTo, tags and task state, not free drawing ([folds.ts#L19-L91](https://github.com/vercel/board/blob/ef71cee600d536159b39fe3ff3ada8a0a1abc4ac/packages/board/src/contract/folds.ts#L19-L91)); writes are checked, a reply must read its parent, the server sets `by`, retries do not duplicate ([writes.ts#L165-L190](https://github.com/vercel/board/blob/ef71cee600d536159b39fe3ff3ada8a0a1abc4ac/packages/board/src/server/writes.ts#L165-L190), [#L245-L279](https://github.com/vercel/board/blob/ef71cee600d536159b39fe3ff3ada8a0a1abc4ac/packages/board/src/server/writes.ts#L245-L279), [#L334-L357](https://github.com/vercel/board/blob/ef71cee600d536159b39fe3ff3ada8a0a1abc4ac/packages/board/src/server/writes.ts#L334-L357)); access is per actor ([09-access.md#L19-L30](https://github.com/vercel/board/blob/ef71cee600d536159b39fe3ff3ada8a0a1abc4ac/packages/board/docs/01-board/09-access.md#L19-L30)) | — | The group board, below |
+
+**What the board is.** One board per group: a short list of the things
+the group has settled. Not a drawing canvas. Each item has a stable id
+(`b-<n>`, never reused), a kind (`point`, `todo`, `decision`, `link`), up to
+280 characters of text, a URL for links (https only, up to 500 characters),
+who wrote it, when, and the message it came from when there is one. A todo
+can be ticked done and unticked; the item records who did it. At most 100
+items; the owner can remove any item. It is stored next to the group's
+messages in `board.json` and written under the group's lock, so an owner and
+a bot writing at once both land.
+
+**Who writes.** The owner adds items from the Board tab or with "Add to
+board" on any message (the source link points back to it). A bot writes by
+ending a normal reply with one fenced block:
+
+    ```board
+    todo: Draft the release notes
+    decision: Ship Friday 10:00
+    point: CI is green on main
+    link: Release notes | https://example.com/notes
+    done: b-3
+    ```
+
+Only a complete block at the very end of a reply from a bot this turn
+really ran is read: at most five lines, unknown kinds and bad links
+dropped, `done:` only for an existing todo. The author is the bot that ran,
+never a name in the text. The block is removed from the message before it
+is saved, so the chat shows no markup. A reply that arrives after Stop
+writes nothing, and nothing is replayed on refresh; it costs no extra model
+call. Every judgment and reply prompt carries the newest 20 board items in
+at most 1,500 characters, and tells the bot the syntax. The owner's own
+messages are never parsed for it.
+
+**Threads.** A thread's id is its root message id. A message sent in a
+thread stores that root; a reply to a message already in a thread joins the
+same thread. A small index per group (`threads.json`, the last 50 messages
+per thread) lists them, so the Threads tab and the pane never scan history.
+A thread turn's context is the root plus that thread's last eight
+messages, not the main channel.
+
+**Scrolling.** The list follows new messages only while you are at the
+bottom; reading above, a new message, a poll, loading older messages or a
+jump from a quote leaves you where you are, and "Jump to latest" brings you
+back (the same `JumpToLatest` and day dividers the session transcript uses).
+
 **Not taken from Convera:** an open floor where everyone may stay silent on
 a direct question, an @ that silences everyone else, and bots waking each
 other with @.
