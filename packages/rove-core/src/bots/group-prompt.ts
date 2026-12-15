@@ -1,5 +1,5 @@
 import { closeSync, openSync, readSync } from "node:fs"
-import { BOARD_HOWTO, boardContext } from "./group-board.ts"
+import { BOARD_HOWTO, BOARD_OFFER, boardContext } from "./group-board.ts"
 import {
   type BotGroup,
   GROUP_FILE_TEXT,
@@ -197,9 +197,7 @@ export function prompt(
       : []),
     ...(files.length ? ["The owner attached these files to the last message:", ...files] : []),
     ...board(group),
-    wantsBoard(current.text)
-      ? BOARD_HOWTO
-      : "The board belongs to the owner. Do not write to it or record decisions unless the owner asks.",
+    wantsBoard(current.text) ? BOARD_HOWTO : BOARD_OFFER,
     "Recent group messages, oldest first:",
     history + JSON.stringify({ owner: current.text, replies: responses(current) }),
   ].join("\n")

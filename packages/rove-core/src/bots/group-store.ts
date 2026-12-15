@@ -143,6 +143,21 @@ export function threadTurns(id: string, root: string, before = Number.POSITIVE_I
     .map((seq) => readTurn(id, seq))
 }
 
+export function turnAt(id: string, seq: number): GroupTurn | null {
+  try {
+    return seq > 0 && seq <= readGroup(id).seq ? readTurn(id, seq) : null
+  } catch {
+    return null
+  }
+}
+
+export function changeTurn(id: string, seq: number, change: (turn: GroupTurn) => GroupTurn): void {
+  locked(id, () => {
+    const { pid, deadline, ...turn }: SavedTurn = JSON.parse(readFileSync(file(id, seq), "utf8"))
+    save(file(id, seq), { ...change(turn), pid, deadline })
+  })
+}
+
 export const lockedGroup = <T>(id: string, run: () => T): T => locked(id, run)
 
 function locked<T>(id: string, run: (thread: GroupThread) => T): T {
@@ -200,7 +215,7 @@ export const readThreads = (id: string): GroupThreadIndex =>
 
 const REF = /^([1-9]\d{0,8})(?:\.([1-9]\d{0,3}))?$/
 
-export function readMessage(id: string, ref: string): { quote: GroupQuote; thread?: string } | null {
+export function readMessage(id: string, ref: string): { quote: GroupQuote; thread?: string; text: string } | null {
   const [, seqText, nText] = REF.exec(ref) ?? []
   const seq = Number(seqText)
   if (!seq || seq > readGroup(id).seq) return null
@@ -212,8 +227,9 @@ export function readMessage(id: string, ref: string): { quote: GroupQuote; threa
   }
   const row = nText ? messageAt(turn, Number(nText)) : null
   if (nText && (row?.state !== "done" || !row.text)) return null
-  const quote = { ref, ...(row && { member: row.member }), excerpt: excerpt(row ? (row.text ?? "") : turn.text) }
-  return { quote, ...(turn.thread && { thread: turn.thread }) }
+  const text = row ? (row.text ?? "") : turn.text
+  const quote = { ref, ...(row && { member: row.member }), excerpt: excerpt(text) }
+  return { quote, ...(turn.thread && { thread: turn.thread }), text }
 }
 
 function startTurn(old: BotGroup, { text, files, quote, thread }: GroupPost) {

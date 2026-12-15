@@ -12,6 +12,7 @@ import { BotAvatar } from "./bot-avatar.tsx"
 import { ActivityStrip, stopMember } from "./bot-group-activity.tsx"
 import { GroupComposer, groupDraftKey } from "./bot-group-composer.tsx"
 import { GroupDialog } from "./bot-group-dialog.tsx"
+import { type HandSource, handOffDialog, openSent } from "./bot-group-handoff.tsx"
 import { GroupBack, GroupHead } from "./bot-group-head.tsx"
 import {
   type GroupMsg,
@@ -268,7 +269,23 @@ export function GroupChat({ model, id, back }: { model: AppModel; id: string; ba
     }
     if (live.current === mine) toast(t("bots.quoteMissing"))
   }
+  const hand = (source: HandSource) =>
+    group && dialog.set(handOffDialog({ model, id, source, members: group.members, done: board.reload }))
   const act: StreamActions = {
+    offer: (m, picks) =>
+      void model.client
+        .request(picks ? "bots.offerTake" : "bots.offerDecline", { id, ref: m.ref, ...(picks && { picks }) })
+        .then(() => picks && toast(t("bots.addedToBoard")))
+        .catch(() => toast(t("bots.offerBusy"), "error"))
+        .finally(() => {
+          read.reload()
+          board.reload()
+          void history.again(m.seq + 1).catch(() => {})
+        }),
+    hand: (m) => hand({ from: m.ref, text: m.text }),
+    handItem: (item) => hand({ item: item.id, text: [item.text, item.url].filter(Boolean).join("\n") }),
+    sent: board.value?.sent,
+    openSent: (h) => openSent(model, h),
     reply: (m) => {
       setReply(m)
       field.current?.focus()
@@ -279,13 +296,13 @@ export function GroupChat({ model, id, back }: { model: AppModel; id: string; ba
     },
     board: (m) =>
       void model.client
-        .request("bots.boardAdd", {
+        .request<{ same?: boolean }>("bots.boardAdd", {
           id,
           kind: "point",
           text: m.text.replace(/\s+/g, " ").trim().slice(0, 280),
           from: m.ref,
         })
-        .then(() => toast(t("bots.addedToBoard")))
+        .then((res) => toast(t(res.same ? "bots.boardSame" : "bots.addedToBoard")))
         .catch(() => toast(t("bots.boardError"), "error"))
         .finally(board.reload),
     reveal: (ref) => void reveal(ref),

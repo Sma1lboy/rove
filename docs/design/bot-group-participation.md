@@ -551,6 +551,50 @@ prints the table above for the demo's long chat, or for a real one:
 `--url <web> --long '<row selector>' --other '<row selector>' --turn '<regex
 with the turn number>' --turns <n> --lag <ms> --width 1440|390`.
 
+## Round 14: from talk to tracked work
+
+The owner's own case: "mock几个任务", the bot listed tasks and asked whether to
+put them up, the owner said "放呗", both bots said they could not, and the board
+stayed empty. Three causes, all in code: a bot's ```board block was applied only
+when the owner's message matched a keyword list (`wantsBoard`), the prompt told
+bots the board was not theirs, and group bots have no tools.
+
+What changed:
+
+- A block written without being asked is kept on the reply as `offer` and drawn
+  as a suggestion (`bot-group-offer.tsx`). The prompt (`BOARD_OFFER`) tells bots
+  to suggest and never to say they cannot.
+- `settleOffer` (`group-offer.ts`) runs before any bot is called. A yes takes the
+  offer only when it is the single open one in the turn before and its reply is
+  the last one with text, or when the owner replied to that message. Two offers
+  or a later speaker give `took: unclear`; an acknowledgement (`ACK`) is never a
+  yes, and quoting the offer makes only the agreeing ones (`AGREE`: 好, 行, ok)
+  count, never 收到 or 知道了; a refusal closes it. A turn settled this way calls no bot.
+- `wantsBoard` no longer matches a question or a negation, so "白板上有什么？"
+  and "先别记到白板" cannot write.
+- `applyBoard` returns an open item with the same kind and words instead of
+  writing it again.
+- `bots.handOff` (`bot-group-follow.ts`) takes one message ref or one board item
+  id, reads the text from the store, creates one Kanban issue or sends one
+  message to one session, and records it in the board file (`sent`). The same
+  source to the same place returns the earlier record. With `dry` it returns
+  the text it would send and does nothing; the dialog shows that text, so the
+  preview and the send come from one expression. Nothing a bot writes can
+  reach this op.
+
+Left out on purpose: bots get no tools and cannot hand off; a yes is read by a
+word list, with the buttons as the way through when it does not match; a
+hand-off to a session records that the message was sent, not that the work was
+done; sessions on another computer are refused.
+
+Checked in a sandbox group of two real bots at 1440 and 390: the owner's two
+sentences put four items on the board with no second bot call; two lists and
+"可以" added nothing until one was picked; "先不用了", "先别记到白板",
+"白板上有什么？", "收到" and a yes after a change of subject added nothing; a
+message went to a workspace's Kanban once and the second try pointed at the
+first; a board item went to a bot's own session; with Kanban removed the dialog
+kept the reason and recorded nothing.
+
 [c-route]: https://github.com/CodeFox-Repo/Convera/blob/8d3307fe951da141e9787c9e2ded63fade0c0999/packages/app/src/renderer/libs/agent-routing.ts#L85-L155
 [c-proj-ctx]: https://github.com/CodeFox-Repo/Convera/blob/8d3307fe951da141e9787c9e2ded63fade0c0999/packages/app/src/renderer/libs/agent-projection.ts#L44-L113
 [c-proj]: https://github.com/CodeFox-Repo/Convera/blob/8d3307fe951da141e9787c9e2ded63fade0c0999/packages/app/src/renderer/libs/agent-projection.ts#L217-L260

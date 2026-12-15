@@ -1,4 +1,4 @@
-import type { BoardItem } from "@sma1lboy/rove-core/bots/group.ts"
+import type { BoardItem, GroupHandoff } from "@sma1lboy/rove-core/bots/group.ts"
 import { type BotGroup, type GroupTurn, groupMembers, groupOrder } from "@sma1lboy/rove-core/bots/group.ts"
 
 import { t } from "../i18n/index.ts"
@@ -48,6 +48,28 @@ const history = new Map<string, GroupTurn[]>([
           text: member.id === "alfred" ? "Any time." : "On it.",
         })),
       },
+      {
+        seq: 3,
+        at: Date.now() - 20 * 60_000,
+        ended: "quiet",
+        text: "@Yuzu mock a few tasks for launch day.",
+        replies: [
+          {
+            id: 1,
+            member: members[1] as (typeof members)[number],
+            state: "done",
+            at: Date.now() - 19 * 60_000,
+            text: "Three to start with. They are ready to add.",
+            offer: {
+              items: [
+                { kind: "todo", text: "Mock the refund webhook" },
+                { kind: "todo", text: "Mock the invoice list" },
+                { kind: "decision", text: "Fixtures live in /mocks" },
+              ],
+            },
+          },
+        ],
+      },
     ],
   ],
 ])
@@ -66,6 +88,56 @@ const boards = new Map<string, BoardItem[]>([
     ],
   ],
 ])
+
+const sent = new Map<string, GroupHandoff[]>()
+
+function demoFollow(op: string, args: Record<string, unknown>, id: string) {
+  const items = boards.get(id) ?? []
+  const [seq, n] = String(args.ref ?? args.from ?? "")
+    .split(".")
+    .map(Number)
+  const turns = history.get(id) ?? []
+  const at = turns.findIndex((turn) => turn.seq === seq)
+  const turn = turns[at]
+  if (op === "bots.handOff") {
+    const list = sent.get(id) ?? []
+    sent.set(id, list)
+    const where = String(args.repo ?? args.task)
+    if (args.dry) {
+      const said = turn?.replies.find((r) => r.id === n)?.text ?? turn?.text
+      const kept = items.find((item) => item.id === args.item)?.text
+      return { text: `${kept ?? said ?? ""}\n\nFrom the group chat "Release planning".` }
+    }
+    const key = typeof args.item === "string" ? { item: args.item } : { from: String(args.from) }
+    const same = list.find((h) => h.item === key.item && (key.item || h.from === key.from) && place(h) === where)
+    if (same) return { handoff: same, same: true }
+    const to: GroupHandoff["to"] =
+      args.to === "issue"
+        ? { kind: "issue", repo: where, issue: list.length + 7, title: String(args.title) }
+        : { kind: "session", task: where, name: "Yuzu" }
+    const handoff = { id: `h-${list.length + 1}`, ...key, to, at: Date.now() }
+    list.push(handoff)
+    return { handoff }
+  }
+  if (!turn) return {}
+  const replies = turn.replies.map((reply) => {
+    if (reply.id !== n || !reply.offer) return reply
+    if (op === "bots.offerDecline") return { ...reply, offer: { ...reply.offer, closed: "declined" as const } }
+    const picks = Array.isArray(args.picks) ? (args.picks as number[]) : reply.offer.items.map((_, i) => i)
+    const added = picks.map((i) => {
+      const item = { id: `b-${items.length + 1}`, ...reply.offer?.items[i], from: String(args.ref) } as BoardItem
+      items.push({ ...item, by: { kind: "bot", member: reply.member }, at: Date.now() })
+      return item.id
+    })
+    const { offer: _, ...rest } = reply
+    return { ...rest, board: added }
+  })
+  turns[at] = { ...turn, replies }
+  boards.set(id, items)
+  return { ok: true }
+}
+
+const place = ({ to }: GroupHandoff) => (to.kind === "issue" ? to.repo : to.task)
 
 function demoBoard(op: string, args: Record<string, unknown>, id: string) {
   const items = boards.get(id) ?? []
@@ -90,7 +162,7 @@ function demoBoard(op: string, args: Record<string, unknown>, id: string) {
     items[at] = args.done ? { ...rest, done: { by: { kind: "owner" }, at: Date.now() } } : rest
   }
   if (op === "bots.boardRemove" && at >= 0) items.splice(at, 1)
-  return op === "bots.boardRead" ? { next: items.length + 1, items } : { ok: true }
+  return op === "bots.boardRead" ? { next: items.length + 1, items, sent: sent.get(id) ?? [] } : { ok: true }
 }
 
 let ownerLook: unknown = null
@@ -138,6 +210,7 @@ export function demoGroups(op: string, args: Record<string, unknown>) {
     return { group, turn }
   }
   if (op.startsWith("bots.board")) return demoBoard(op, args, id)
+  if (op.startsWith("bots.offer") || op === "bots.handOff") return demoFollow(op, args, id)
   if (op === "bots.groupInfo") return { members: group.members.map((m) => ({ taskId: m.taskId, role: "" })) }
   if (op === "bots.groupThreads") return { threads: [] }
   if (op === "bots.groupCancel" || op === "bots.groupStop" || op === "bots.groupResume") return { ok: true }

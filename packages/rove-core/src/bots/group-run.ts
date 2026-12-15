@@ -3,6 +3,7 @@ import { mkdirSync } from "node:fs"
 import { dirname, join } from "node:path"
 import { roveCliInvocation } from "../lib/invocation.ts"
 import { applyBoard, takeBoardBlock } from "./group-board.ts"
+import { settleOffer } from "./group-offer.ts"
 import {
   GROUP_REPLY_MS,
   type StartedTurn,
@@ -22,6 +23,7 @@ import {
   GROUP_TEXT_MARK,
   GROUP_TURN_MS,
   type GroupMember,
+  type GroupOffer,
   type GroupReply,
   type GroupTurn,
   type GroupWhy,
@@ -144,6 +146,13 @@ export async function answerGroup(
   const earlier = turn.thread
     ? threadTurns(group.id, turn.thread, turn.seq, HISTORY_TURNS)
     : earlierTurns(group.id, group.seq, true, HISTORY_TURNS)
+  const took = settleOffer(group.id, turn, earlier)
+  if (took) {
+    running.delete(key)
+    const { open: _, ...rest } = turn
+    saveTurn(group.id, { ...rest, took, ended: "quiet" })
+    return
+  }
   const root = turn.thread ? readMessage(group.id, turn.thread)?.quote : undefined
   const scoped = () => (root ? { ...turn, root } : turn)
   const order = groupOrder(group.members, turn, turn.seq)
@@ -262,14 +271,15 @@ export async function answerGroup(
       put({ member, state: "failed" }, id)
       return
     }
+    const asked = wantsBoard(turn.text)
     const wrote =
-      edits.length && wantsBoard(turn.text)
-        ? applyBoard(group.id, edits, { kind: "bot", member }, `${turn.seq}.${id}`)
-        : null
-    const board = wrote ? [...wrote.added, ...wrote.done] : []
-    if (!text && !board.length) put({ member, state: "failed" }, id)
+      edits.length && asked ? applyBoard(group.id, edits, { kind: "bot", member }, `${turn.seq}.${id}`) : null
+    const board = wrote ? [...wrote.added, ...wrote.same, ...wrote.done] : []
+    const items = asked ? [] : edits.filter((e) => !("done" in e))
+    const offer = items.length ? { offer: { items } as GroupOffer } : {}
+    if (!text && !board.length && !items.length) put({ member, state: "failed" }, id)
     else {
-      put({ member, state: "done", text, why, at: Date.now(), ...(board.length && { board }) }, id)
+      put({ member, state: "done", text, why, at: Date.now(), ...(board.length && { board }), ...offer }, id)
       landed.push({ by: member.taskId, text })
     }
   }
