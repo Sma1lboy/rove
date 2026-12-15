@@ -390,16 +390,51 @@ test("a reply shows as typing, with the words so far, only once its text streams
 })
 
 test("streamed text is read from stderr frames even when one arrives split across chunks", async () => {
-  const { textWatch } = await import("@sma1lboy/rove-core/bots/group-run.ts")
-  const { GROUP_TEXT_MARK } = await import("@sma1lboy/rove-core/bots/group.ts")
+  const { textFrames, textWatch } = await import("@sma1lboy/rove-core/bots/group-stream.ts")
+  const sent: string[] = []
+  const frames = textFrames((frame) => sent.push(frame))
+  frames.show("你好")
+  frames.show("你好，世界")
   const got: string[] = []
   const watch = textWatch((text) => got.push(text))
-  const frame = (text: string) => `${GROUP_TEXT_MARK}${Buffer.from(text).toString("base64")}\n`
-  const second = frame("你好，世界")
-  watch(`warning: x\n${frame("你好")}${second.slice(0, 9)}`)
+  const [first = "", second = ""] = sent
+  watch(`warning: x\n${first}${second.slice(0, 9)}`)
   watch(second.slice(9))
   watch("rove-group-text:bm9wZQ==\n")
   expect(got).toEqual(["你好", "你好，世界"])
+})
+
+test("a long reply shown as it is written sends each character once, whole, and starts over for the next message", async () => {
+  const { textFrames, textWatch } = await import("@sma1lboy/rove-core/bots/group-stream.ts")
+  const { REPLY_LIMIT } = await import("@sma1lboy/rove-core/bots/group-prompt.ts")
+  const line = (n: number) => `${n}. 检查模块 ${n} 的样例数据 👩‍💻 @Scout 见 #3 「引用」\n`
+  const report = Array.from({ length: 350 }, (_, n) => line(n + 1)).join("")
+  expect(report.length).toBeLessThan(REPLY_LIMIT)
+  let bytes = 0
+  let seen = ""
+  const watch = textWatch((text) => {
+    seen = text
+  })
+  const frames = textFrames((frame) => {
+    bytes += Buffer.byteLength(frame)
+    watch(frame)
+  })
+  for (let at = 7; at < report.length; at += 7) frames.show(report.slice(0, at))
+  frames.show(report)
+  expect(seen).toBe(report)
+  expect(bytes).toBeLessThan(Buffer.byteLength(report) * 4)
+  expect(bytes).toBeLessThan(1024 * 1024)
+
+  frames.restart()
+  frames.show("第二条")
+  expect(seen).toBe("第二条")
+
+  frames.restart()
+  const endless = "长".repeat(REPLY_LIMIT * 3)
+  bytes = 0
+  for (let at = 500; at <= endless.length; at += 500) frames.show(endless.slice(0, at))
+  expect(seen.length).toBe(REPLY_LIMIT + 1)
+  expect(bytes).toBeLessThan(REPLY_LIMIT * 8)
 })
 
 test("an @ needs no space around it, a name at the start of the message calls that bot, and asking who knows is an open question", async () => {
