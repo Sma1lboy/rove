@@ -45,4 +45,4 @@ export const KB_LEGEND = META
 export const KB_SECTION = "flex flex-col gap-1 [&_p]:m-0"
 export const KB_EVENT = `flex gap-2 ${MONO_META}`
 export const KB_AGE = "min-w-[4ch] text-right"
-export const KB_GROUP = "rounded-sm focus:outline-1 focus:outline-offset-4 focus:outline-primary"
+export const KB_GROUP = "rounded-sm focus:outline-1 focus:outline-offset-1 focus:outline-primary"
