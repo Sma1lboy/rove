@@ -210,6 +210,44 @@ async function dialogFoot(page: Page) {
   step("phone: a dialog's buttons stay where they are when its list is scrolled to the end, clear of the last row")
 }
 
+async function botSetup(page: Page) {
+  await page.goto(`${origin}/demo.html?bots`)
+  await page.getByRole("button", { name: "Add bot" }).tap()
+  const dialog = page.locator("dialog[open]")
+  await dialog.getByRole("button", { name: /^Something else/ }).tap()
+  const name = dialog.getByRole("textbox", { name: "Name" })
+  await name.waitFor()
+  const read = () =>
+    dialog.evaluate((node) => {
+      const body = node.querySelector(".dialog-body") as HTMLElement
+      const right = (el: Element) => Math.round(el.getBoundingClientRect().right)
+      const engine = body.querySelector("[aria-haspopup]")
+      return {
+        engine: engine ? right(engine) : -1,
+        switches: [...body.querySelectorAll("[role=switch]")].map(right),
+        on: [...body.querySelectorAll("[role=switch]")].map((el) => el.getAttribute("aria-checked")),
+        room: body.scrollHeight - body.clientHeight,
+        words: (body.innerText.match(/[A-Za-z0-9:'-]+/g) ?? []).length,
+        back: (body.querySelector("button") as HTMLElement).innerText.trim(),
+        hint: (body.querySelector("textarea") as HTMLTextAreaElement).placeholder,
+      }
+    })
+  const first = await read()
+  expect(first.switches.length).toBe(2)
+  expect(first.switches).toEqual([first.engine, first.engine])
+  expect(first.room).toBe(0)
+  expect(first.words).toBeLessThan(70)
+  expect(first.hint.startsWith(first.back)).toBe(false)
+  await dialog.getByRole("switch").nth(1).tap()
+  expect((await read()).on).toEqual(["true", "true"])
+  await dialog.getByRole("switch").nth(0).tap()
+  expect((await read()).on).toEqual(["false", "true"])
+  await name.fill("Scout")
+  await dialog.getByRole("button", { name: first.back }).tap()
+  await expect(dialog.getByRole("button", { name: /^Something else/ })).toBeVisible()
+  step("phone: New bot's second step fits one screen, its engine and switches share a right edge, and each switch moves alone")
+}
+
 const browser = await chromium.launch()
 const errors: string[] = []
 try {
@@ -217,6 +255,7 @@ try {
     [desktop, { viewport: { width: 1280, height: 800 } }],
     [tooltip, { viewport: { width: 1280, height: 800 } }],
     [phone, { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }],
+    [botSetup, { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }],
     [dialogFoot, { viewport: { width: 390, height: 600 }, hasTouch: true, isMobile: true }],
   ] as const) {
     const page = await (await browser.newContext(options)).newPage()

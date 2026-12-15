@@ -1,14 +1,15 @@
 export const en = {
-  defaults: "Before you create it",
-  defaultsActs:
-    "Permission prompts are off, so it runs commands and edits files unasked. It is told to ask before merging, publishing, deleting or messaging.",
-  defaultsWakes:
-    "It wakes at 10:00, 14:00 and 18:00 to check on you, which uses your quota each time; quiet if nothing needs you. Switch this off to skip those daily checks.",
-  defaultsQuiet:
-    "No daily check-ins at 10:00, 14:00 and 18:00. It still greets you when created and answers when you message it, and both use your quota. Turn check-ins on under Routines in its panel.",
-  defaultsKept: "Whether it checks in on you stays as you last set it.",
-  defaultsAsks:
-    "It starts in Ask first: steps that need permission, such as running a command or changing a file, wait in its chat for you to allow them. Which steps ask is up to the engine; reading usually does not. Change the mode in its chat.",
+  setupCheckins: "Wakes at 10:00, 14:00 and 18:00. Each check uses quota.",
+  setupQuiet: "No daily wake-ups. Greeting and chats still use quota.",
+  setupBack: "All roles",
+  setupActs: "It runs commands and edits files without asking you.",
+  setupAsks: "It waits for your OK on steps the engine says need permission.",
+  setupKept: "Check-ins and permission mode",
+  setupKeptHint: "Stay as you last set them.",
+  setupConnectors: "Connectors",
+  setupChat: "Lark, WeChat: not connected.",
+  setupNoGithub: "GitHub not signed in",
+  setupNoPrs: "It cannot read your pull requests until GitHub is signed in on this machine.",
   asksFirst: "Ask before it acts",
   asksTooOld:
     "Nothing was created: the Rove on this computer is too old to start a bot that asks first. Update Rove there, then try again.",
@@ -16,10 +17,6 @@ export const en = {
     "The bot was created, but Rove could not confirm that it asks first. Check the mode under its chat box before you send it anything.",
   checkinsUnsure:
     "The bot is created, but Rove could not confirm its check-ins. See Routines in its panel for what is set.",
-  defaultsGithub: "It uses this machine's GitHub account ({account}). Lark and WeChat are off until you connect one.",
-  defaultsNoGithub:
-    "No GitHub account is signed in here, so it cannot read your pull requests yet. Lark and WeChat are off until you connect one.",
-  defaultsChat: "Lark and WeChat are off until you connect one.",
   roleMine: "Your roles",
   roleOther: "More ways to start",
   roleAll: "Show all {count} roles",
@@ -43,29 +40,27 @@ export const en = {
   roleRemove: "Remove role",
   roleRemoveBody: "Remove the role {name}? Bots made from it stay as they are.",
   roleTaken: "You already have a role called {name}.",
-  roleCopies:
-    "From your role {name}: only its purpose text is copied. This bot starts with its own empty memory, and no chats, connectors or routines from any other bot.",
+  roleCopies: "Only this text comes from the role. Memory, chats, connectors and routines start empty.",
   roleKeep: "Save as my role",
   roleUpdate: "Update role {name}",
 }
 
 export const zh: typeof en = {
-  defaults: "创建前先知道",
-  defaultsActs: "权限确认默认关闭：运行命令、改文件不逐次问你。规则要求它在合并、发布、删除、给别人发消息前先问。",
-  defaultsWakes:
-    "每天 10:00、14:00、18:00 自己醒来看有没有事要你处理，每次都会用额度，没事就不出声。关掉开关就不做这三次定时检查。",
-  defaultsQuiet:
-    "不做每天 10:00、14:00、18:00 的定时检查。创建后它仍会跟你打招呼，你发消息它也会回答，这些都用额度。之后可在它面板的「例行任务」里打开。",
-  defaultsKept: "它会不会主动找你，保持你上次的设置。",
-  defaultsAsks:
-    "以「先问我」模式启动：运行命令、改文件这类需要权限的步骤，先在聊天里等你允许。哪些步骤会问由引擎决定，读文件通常不问。之后可在聊天里换模式。",
+  setupCheckins: "每天 10:00、14:00、18:00 醒来，每次都用额度。",
+  setupQuiet: "不定时醒来。问候和聊天仍用额度。",
+  setupBack: "全部角色",
+  setupActs: "运行命令、改文件都不问你。",
+  setupAsks: "引擎判定需要权限的步骤，先等你允许。",
+  setupKept: "定时检查和权限模式",
+  setupKeptHint: "保持你上次的设置。",
+  setupConnectors: "连接器",
+  setupChat: "飞书、微信：未连接。",
+  setupNoGithub: "GitHub 未登录",
+  setupNoPrs: "这台机器登录 GitHub 之前，它读不到你的 PR。",
   asksFirst: "先问再操作",
   asksTooOld: "没有创建：这台电脑上的 Rove 版本太旧，建不了先问再操作的 Bot。在那台电脑上更新 Rove 后再试。",
   asksUnsure: "Bot 已创建，但没能确认它会先问再操作。给它发消息之前，先看输入框下面的模式。",
   checkinsUnsure: "Bot 已创建，但没能确认它会不会主动找你。到它面板的「例行任务」里看实际设置。",
-  defaultsGithub: "可以用这台机器已登录的 GitHub 账号（{account}）。飞书、微信要你接给它才启用。",
-  defaultsNoGithub: "这台机器没有登录 GitHub 账号，它暂时读不到你的 PR。飞书、微信要你接给它才启用。",
-  defaultsChat: "飞书、微信要你接给它才启用。",
   roleMine: "你的角色",
   roleOther: "其他起点",
   roleAll: "显示全部 {count} 个角色",
@@ -88,8 +83,7 @@ export const zh: typeof en = {
   roleRemove: "移除角色",
   roleRemoveBody: "移除角色「{name}」？用它建的 Bot 保持原样。",
   roleTaken: "已经有一个叫「{name}」的角色了。",
-  roleCopies:
-    "来自你的角色「{name}」：只带上用途这段文字。这只 Bot 的记忆是空的，不带任何其他 Bot 的聊天、连接器和例行任务。",
+  roleCopies: "只带上角色里的这段文字。记忆、聊天、连接器和例行任务都是空的。",
   roleKeep: "存为我的角色",
   roleUpdate: "更新角色「{name}」",
 }

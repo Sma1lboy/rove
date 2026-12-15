@@ -33,10 +33,7 @@ export const BOT_START_SUB_ONE = "truncate text-meta text-subtle-foreground"
 export const BOT_ROLE_ROW = "flex items-center gap-1 motion-safe:animate-fade-in"
 export const BOT_STEP = "motion-safe:animate-fade-in w-narrow:gap-2"
 export const BOT_LOOK_BOX = "flex h-52 flex-none flex-col motion-safe:animate-fade-in"
-export const BOT_DEFAULTS =
-  "flex flex-none flex-col gap-1.5 [&_ul]:m-0 [&_ul]:flex [&_ul]:list-none [&_ul]:flex-col [&_ul]:gap-1.5 [&_ul]:p-0 w-narrow:[&_ul]:gap-1"
-export const BOT_DEFAULT_LINE =
-  "flex items-start gap-2 text-meta leading-[1.4] text-muted-foreground [&_svg]:mt-0.5 [&_svg]:size-3.5 [&_svg]:flex-none"
+export const BOT_SETUP = "flex-none w-narrow:pb-2 [&>section>div>*]:py-2"
 
 export const BOT_SHEET = "flex max-h-[80dvh] min-h-0 flex-col"
 export const BOT_PANEL = "flex min-h-0 flex-1 flex-col overflow-y-auto pb-4 font-sans text-body"
