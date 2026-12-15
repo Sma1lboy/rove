@@ -175,10 +175,11 @@ function parseRove(text: string): Notice | null {
   const first = run ?? body.split("\n").find((line) => line.trim()) ?? ""
   const status = first.match(/\b(succeeded|failed)\b/)?.[1]
   const said = first.replace(/^(succeeded|failed):\s*/, "").replace(/^#+\s*/, "")
+  const answer = rove === "gate" ? body.match(/^Answer: (?:\S+ — )?(.+)$/m)?.[1] : undefined
   return {
     kind: rove,
     ...(status ? { status } : {}),
-    summary: clip(said),
+    summary: clip(answer ?? said),
     details: body,
     rove,
     ...(from ? { from } : {}),

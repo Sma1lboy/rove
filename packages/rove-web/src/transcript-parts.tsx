@@ -10,7 +10,7 @@ import type { AppModel } from "./model.ts"
 import { ownFileBrief, roveApiBrief } from "./rove-api-brief.ts"
 import { useEngineTab } from "./screen-chat.ts"
 import { useStore } from "./store.ts"
-import { askedAnswers } from "./tool-results.ts"
+import { askLeft, askedAnswers } from "./tool-results.ts"
 import { type Entry, type Notice, type ToolLine, askedQuestions } from "./transcript-data.ts"
 import { BOT_AVATAR_ROW, BOT_LINE, BOT_LINE_TEXT, BOT_MADE } from "./ui/bot.ts"
 import { Button } from "./ui/button.tsx"
@@ -73,7 +73,7 @@ interface MadeBots {
 }
 const Bots = createContext<MadeBots>({ find: () => undefined, open: () => {} })
 
-const RunningOutput = createContext<{ toolId?: string; output?: string } | null>(null)
+const RunningOutput = createContext<{ toolId?: string; output?: string; ask?: { id: string } | null } | null>(null)
 
 function Elapsed({ since }: { since: number }) {
   const [now, setNow] = useState(Date.now)
@@ -212,24 +212,70 @@ export function ToolRow(props: {
   const titleOf = useContext(TaskTitles)
   const rove = props.failed ? null : roveApiBrief(props.tool.input, titleOf)
   const own = props.failed ? null : ownFileBrief(props.tool, props.running === true)
+  const broke = props.failed && !props.declined
   const asked = askedQuestions(props.tool.input)
   const picked = props.failed ? [] : askedAnswers(props.output)
+  const left = askLeft(props.output)
+  const question = asked.length > 0 && picked.length === 0
+  const said = question && left?.kind === "said"
+  const kept = [...(left?.picked.values() ?? [])]
+  const sharedByRunningCalls = useContext(RunningOutput)
+  const waiting =
+    props.running === true && (question || (!!props.tool.callId && sharedByRunningCalls?.ask?.id === props.tool.callId))
+  const note = question
+    ? said
+      ? kept.length > 0
+        ? "transcript.saidRest"
+        : "transcript.saidBelow"
+      : waiting
+        ? "transcript.awaitingAnswer"
+        : left?.kind === "held"
+          ? "transcript.heldQuestion"
+          : left?.kind === "skipped"
+            ? "transcript.skipped"
+            : props.declined
+              ? "transcript.noChoice"
+              : props.failed || props.output
+                ? null
+                : "transcript.noAnswer"
+    : props.declined
+      ? left?.kind === "approvalHeld"
+        ? "transcript.heldApproval"
+        : "transcript.denied"
+      : waiting
+        ? "transcript.awaitingApproval"
+        : null
+  const answers = (given: readonly (string | undefined)[], blank: string) =>
+    asked.map((text, i) => `${text}\n→ ${given[i] ?? blank}`).join("\n\n")
   const tool = rove
     ? { ...props.tool, name: "Rove", summary: rove.summary, full: rove.full }
     : own
       ? { ...props.tool, ...own }
       : picked.length > 0
-        ? {
-            ...props.tool,
-            name: t("transcript.roveGate"),
-            summary: picked.join(" · "),
-            full: asked.map((question, i) => `${question}\n→ ${picked[i] ?? ""}`).join("\n\n"),
-          }
-        : props.tool
+        ? { ...props.tool, name: t("transcript.roveGate"), summary: picked.join(" · "), full: answers(picked, "") }
+        : question
+          ? {
+              ...props.tool,
+              name: t(kept.length > 0 ? "transcript.roveGate" : "transcript.question"),
+              ...(waiting
+                ? { summary: "" }
+                : {
+                    full: answers(
+                      asked.map((text) => left?.picked.get(text)),
+                      t(
+                        said
+                          ? "transcript.saidAnswer"
+                          : broke
+                            ? "transcript.askFailed"
+                            : (note ?? "transcript.noChoice"),
+                      ),
+                    ),
+                  }),
+              ...(kept.length > 0 && { summary: kept.join(" · ") }),
+            }
+          : props.tool
   const { show } = props
-  const broke = props.failed && !props.declined
   const edit = show.edits ? editSides(tool.input) : null
-  const sharedByRunningCalls = useContext(RunningOutput)
   const matched = !sharedByRunningCalls?.toolId || sharedByRunningCalls.toolId === props.tool.callId
   const output = props.output ?? (props.running && matched ? sharedByRunningCalls?.output : "")
   const tail =
@@ -241,10 +287,14 @@ export function ToolRow(props: {
       <span key="name" className={s.CHAT_TOOL_NAME} data-tp-part="tool-name">
         {tool.name}
       </span>
-      <span key="text" className={props.running ? s.CHAT_TOOL_TEXT_RUNNING : s.CHAT_TOOL_TEXT} data-tp-part="tool-arg">
+      <span
+        key="text"
+        className={props.running && !waiting ? s.CHAT_TOOL_TEXT_RUNNING : s.CHAT_TOOL_TEXT}
+        data-tp-part="tool-arg"
+      >
         {tool.summary}
       </span>
-      {props.running && props.began ? <Elapsed key="elapsed" since={props.began} /> : null}
+      {props.running && props.began && !waiting ? <Elapsed key="elapsed" since={props.began} /> : null}
       {show.duration && props.ran !== undefined && (
         <span key="ran" className={s.CHAT_ROW_WHEN} data-tp-part="tool-time">
           {duration(props.ran)}
@@ -252,12 +302,12 @@ export function ToolRow(props: {
       )}
       {broke && (
         <span key="failed" className={s.CHAT_TOOL_FAILED}>
-          {t("transcript.failed")}
+          {t(question ? "transcript.askFailed" : "transcript.failed")}
         </span>
       )}
-      {props.declined && (
+      {note && (
         <span key="declined" className={s.CHAT_ROW_WHEN} data-tp-part="tool-declined">
-          {t(asked.length > 0 ? "transcript.noChoice" : "transcript.denied")}
+          {t(note)}
         </span>
       )}
     </>
@@ -273,9 +323,9 @@ export function ToolRow(props: {
     return (
       <>
         <ChatRow
-          lead={broke ? "failed" : props.running ? "running" : "ok"}
+          lead={broke ? "failed" : props.running && !waiting ? "running" : "ok"}
           className={spacing}
-          title={`${tool.name} ${tool.summary}`}
+          title={`${question ? props.tool.name : tool.name} ${tool.summary}`}
           {...marks}
         >
           {line}
@@ -286,12 +336,12 @@ export function ToolRow(props: {
   return (
     <>
       <ChatFoldRow
-        lead={props.running ? "running" : "fold"}
+        lead={props.running && !waiting ? "running" : "fold"}
         open={show.open && (edit !== null || tail !== null)}
         className={spacing}
         summary={line}
         summaryPart="tool-line"
-        summaryTitle={`${tool.name} ${tool.full ?? tool.summary}`.slice(0, 600)}
+        summaryTitle={`${question ? props.tool.name : tool.name} ${tool.full ?? tool.summary}`.slice(0, 600)}
         {...marks}
       >
         {tool.full && (

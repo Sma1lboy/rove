@@ -12,7 +12,7 @@ import { flies } from "./outbox.tsx"
 import { CODEX_SHOW, useEngineTab } from "./screen-chat.ts"
 import { useStore } from "./store.ts"
 import { draftKey } from "./term-drafts.ts"
-import { askedAnswers } from "./tool-results.ts"
+import { isAsk } from "./tool-results.ts"
 import {
   EMPTY,
   type Entry,
@@ -83,8 +83,8 @@ const EntryView = memo(function EntryView(props: {
   const images = [...new Set([...said.images, ...(entry.images ?? [])])]
   const hasSaid = said.text !== "" || images.length > 0 || !!entry.files
   const sent = entry.tools.filter((tool) => tool.reply && !props.failed.has(tool.callId))
-  const answered = entry.tools.filter(
-    (tool) => !props.failed.has(tool.callId) && askedAnswers(props.outputs.get(tool.callId)).length > 0,
+  const answered = entry.tools.filter((tool) =>
+    isAsk(tool.input, props.outputs.get(tool.callId), props.failed.has(tool.callId)),
   )
   const steps = entry.tools.filter((tool) => !sent.includes(tool) && !answered.includes(tool))
   const row = (tool: ToolLine, i: number) => {
@@ -451,7 +451,7 @@ export function TranscriptView({
                 {startedOver && !ready?.older && entries.find((e) => e.role !== "system")?.role !== "assistant" ? (
                   <BotHello typed={hello} />
                 ) : (
-                  blank && <p className={s.CHAT_NOTE}>{t("transcript.empty")}</p>
+                  blank && <p className={s.CHAT_NOTE}>{t(live ? "transcript.started" : "transcript.empty")}</p>
                 )}
                 {historyOutlivesScreenRepaints}
                 {liveThread}
