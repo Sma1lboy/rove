@@ -19,6 +19,7 @@ import { createDaemonReporter } from "../daemon-reporter.ts"
 import type { EngineActivityDetail, EngineActivityKind } from "../hook-events.ts"
 import { engineEntry } from "../registry.ts"
 import { followUps } from "./follow-ups.ts"
+import { headlessModePath, isBotHome, keepMode, restoreKeptMode } from "./kept-mode.ts"
 import {
   ASK_REPLIED,
   HEADLESS_MODES,
@@ -87,6 +88,7 @@ export async function runHeadlessSubcommand(argv: readonly string[]): Promise<vo
   const tabId = process.env.ROVE_TAB_ID?.trim()
   const livePath = taskId && tabId ? headlessLivePath(taskId, tabId) : null
   const controlPath = taskId && tabId ? headlessControlPath(taskId, tabId) : null
+  const modePath = taskId && tabId && isBotHome(cwd) ? headlessModePath(taskId, tabId) : null
 
   const out = (text: string): void => void process.stdout.write(text.replace(/\r?\n/g, "\r\n"))
   let atLineStart = true
@@ -299,6 +301,11 @@ export async function runHeadlessSubcommand(argv: readonly string[]): Promise<vo
     compactWindow: session.compactWindow ?? null,
     lockedModes: locked,
   })
+  const back = modePath && (await restoreKeptMode(modePath, session, modes, name, say))
+  if (back) {
+    set({ mode: back })
+    note(`mode: ${back}`)
+  }
 
   const setMode = (mode: HeadlessMode): void => {
     const refuse = (message: string): void => {
@@ -314,12 +321,27 @@ export async function runHeadlessSubcommand(argv: readonly string[]): Promise<vo
       refuse(blocked)
       return
     }
+    const before = state.mode
+    try {
+      if (modePath) keepMode(modePath, mode, true)
+    } catch (err) {
+      refuse(`the choice could not be saved, so it would be lost on a restart (${errorText(err)})`)
+      return
+    }
     session.setMode(mode).then(
       () => {
         set({ mode, modeError: null })
         note(`mode: ${mode}`)
+        try {
+          if (modePath) keepMode(modePath, mode)
+        } catch {}
       },
-      (err) => refuse(errorText(err)),
+      (err) => {
+        try {
+          if (modePath && before) keepMode(modePath, before)
+        } catch {}
+        refuse(errorText(err))
+      },
     )
   }
   const interrupt = (hard: boolean) => {

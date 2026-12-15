@@ -6,7 +6,7 @@ Use a bot for ongoing work like morning summaries, tracking what waits on you, o
 
 ![A personal bot stores SOUL.md, memory, and skills in its home directory under ~/.rove/bots/, wakes quietly three times a day, answers everyday chat directly, and spawns standard Rove worktree sessions via rove api for code changes](assets/automation/bots-lifecycle.svg)
 
-**New bots start in Bypass permissions**, so they run tools without pausing to ask. Read a third-party bot package's `prompt` or `soul` before installing it, because Rove writes it straight into `SOUL.md`.
+**New bots start in Bypass permissions**, so they run tools without pausing to ask. Pick another permission mode in the bot's chat and that bot keeps it: when its engine stops and starts again, or a check-in wakes it, it starts in the mode you picked, before it reads the first message. If the choice cannot be saved, the mode does not change and the chat says why. If a saved choice cannot be read, the engine no longer has that mode, or the engine stopped in the middle of a switch, the bot asks before each step; if it cannot do that either, it does not start. This is kept for bots only; other sessions start the way their own command says. A bot that was already running when you updated Rove is protected once its engine has restarted and you have picked the mode again. Read a third-party bot package's `prompt` or `soul` before installing it, because Rove writes it straight into `SOUL.md`.
 
 ## Create your first bot
 

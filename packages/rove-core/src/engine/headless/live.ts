@@ -63,16 +63,16 @@ export type HeadlessControl =
 
 const SAFE = /^[A-Za-z0-9_-]{1,64}$/
 
-function base(taskId: string, tabId: string, homeDir?: string): string {
+export function headlessBase(taskId: string, tabId: string, homeDir?: string): string {
   if (!SAFE.test(taskId) || !SAFE.test(tabId)) throw new Error("bad task or tab id")
   return join(resolveDaemonHomeDir(homeDir), ROVE_STATE_DIR_BASENAME, "headless-live", `${taskId}.${tabId}`)
 }
 
 export const headlessLivePath = (taskId: string, tabId: string, homeDir?: string): string =>
-  `${base(taskId, tabId, homeDir)}.json`
+  `${headlessBase(taskId, tabId, homeDir)}.json`
 
 export const headlessControlPath = (taskId: string, tabId: string, homeDir?: string): string =>
-  `${base(taskId, tabId, homeDir)}.control`
+  `${headlessBase(taskId, tabId, homeDir)}.control`
 
 function alive(pid: number): boolean {
   try {
