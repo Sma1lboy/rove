@@ -14,7 +14,7 @@ struct ComposerInput: UIViewRepresentable {
         view.font = UIFontMetrics(forTextStyle: .body).scaledFont(
             for: .monospacedSystemFont(ofSize: 14, weight: .regular), maximumPointSize: 22.4)
         view.adjustsFontForContentSizeCategory = true
-        view.textColor = UIColor(Theme.ink)
+        view.textColor = Theme.inkUI
         view.autocapitalizationType = .none
         view.autocorrectionType = .no
         view.returnKeyType = .send
