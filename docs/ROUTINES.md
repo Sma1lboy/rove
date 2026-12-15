@@ -72,6 +72,8 @@ rove api routine-create --repo . \
 
 Keys on the Routines page: `j`/`k` move, `n` create, `e` pause or resume, `s` run now, `d` delete, `r` refresh, `enter` open the latest run's session, `esc` or `q` close.
 
+Press `/` to filter the list by name, workspace, trigger, or engine (words in any order, letters in order). `↑`/`↓` move through the matches while you type. `enter` keeps the filter so the keys above act on the matching routines; `esc` clears it, and `esc` again closes the page.
+
 **Deleting a routine deletes its run history (capped at 100 runs) but keeps any sessions it already created.** Routine sessions stay out of the sidebar; list their ids with `rove api routine-runs --id <id>` before deleting if you want to remove them with `rove api delete --task-id <id>`.
 
 ## In this section

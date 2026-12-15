@@ -106,6 +106,7 @@ export function SidebarSearchInput(props: {
   totalCount: number
   placeholder?: string
   status?: string
+  typing?: boolean
 }) {
   const { theme } = useTheme()
   const t = useT()
@@ -117,9 +118,11 @@ export function SidebarSearchInput(props: {
       <text fg={theme.text} wrapMode="none">
         {props.query}
       </text>
-      <text fg={theme.info} attributes={TextAttributes.BLINK} wrapMode="none">
-        █
-      </text>
+      {props.typing === false ? null : (
+        <text fg={theme.info} attributes={TextAttributes.BLINK} wrapMode="none">
+          █
+        </text>
+      )}
       {props.query.length === 0 ? (
         <text fg={theme.textMuted} wrapMode="none">
           {" "}

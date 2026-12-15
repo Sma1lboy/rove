@@ -11,6 +11,7 @@ import { routineEngineText } from "@sma1lboy/rove-core/automations/automation-en
 import { routineTriggerSubtitle } from "@sma1lboy/rove-core/automations/automation-trigger-core.ts"
 import { engineDisplayName } from "@sma1lboy/rove-core/engine/interactive-command.ts"
 import { errorMessage } from "@sma1lboy/rove-core/lib/error-message.ts"
+import { fuzzyMatch } from "@sma1lboy/rove-core/lib/fuzzy.ts"
 import { getSavedRepos } from "@sma1lboy/rove-core/state/repos.ts"
 import {
   type Automation,
@@ -28,6 +29,8 @@ import { pageCloseBindings, useBindings } from "../lib/keymap"
 import { dividerRule } from "../lib/rule-divider"
 import { useCursorFollow } from "../lib/use-cursor-follow"
 import { useTerminalSize } from "../lib/use-terminal-size"
+import { SidebarSearchInput } from "../panes/sidebar/chrome"
+import { useTreeSearch } from "../panes/sidebar/use-tree-search"
 import { useDialog } from "../ui/dialog"
 import { DialogConfirm } from "../ui/dialog-confirm"
 import { FRAME } from "../ui/frame"
@@ -40,6 +43,11 @@ const POLL_MS = 5_000
 
 function repoLabel(repo: string): string {
   return pathSyntax(repo).basename(repo) || repo
+}
+
+export function routineMatches(query: string, fields: readonly (string | undefined)[]): boolean {
+  const words = query.trim().split(/\s+/).filter(Boolean)
+  return words.every((word) => fields.some((field) => field !== undefined && fuzzyMatch(word, field)))
 }
 
 export function AutomationsPage(props: {
@@ -101,15 +109,34 @@ export function AutomationsPage(props: {
     }
   }, [props.orchestrator, reloadTick])
 
-  const rows = automations ?? []
-  const needAttention = rows.filter((a) => {
+  const all = automations ?? []
+  const needAttention = all.filter((a) => {
     const status = lastRunStatus[a.id]
     return status !== undefined && automationRunNeedsAttention(status)
   }).length
+  const engineOf = (automation: Automation) =>
+    routineEngineText(automation, engineDisplayName, t("automations.engineDefault"))
+  const search = useTreeSearch({ focused: props.focused !== false })
+  const [kept, setKept] = useState("")
+  const query = search.active ? search.query : kept
+  const rows = query.trim()
+    ? all.filter((a) =>
+        routineMatches(query, [
+          a.name,
+          a.repo ? repoLabel(a.repo) : t("automations.noProject"),
+          routineTriggerSubtitle(a),
+          engineOf(a)?.short,
+        ]),
+      )
+    : all
   const [cursor, setCursor] = useState(0)
   useEffect(() => {
     setCursor((c) => clampCursor(c, rows.length))
   }, [rows.length])
+  // biome-ignore lint/correctness/useExhaustiveDependencies: query is a TRIGGER — a new filter starts at its first match.
+  useEffect(() => {
+    setCursor(0)
+  }, [query])
 
   const selected = rows[cursor]
   const follow = useCursorFollow(cursor)
@@ -243,9 +270,33 @@ export function AutomationsPage(props: {
   }
 
   useBindings(() => ({
-    enabled: props.focused !== false,
+    enabled: props.focused !== false && search.active,
     bindings: [
+      { key: "down", cmd: () => setCursor((c) => clampCursor(c + 1, rows.length)) },
+      { key: "up", cmd: () => setCursor((c) => clampCursor(c - 1, rows.length)) },
+      {
+        key: "return",
+        cmd: () => {
+          setKept(search.query.trim())
+          search.exit()
+        },
+      },
+      {
+        key: "escape",
+        cmd: () => {
+          setKept("")
+          search.exit()
+        },
+      },
+    ],
+  }))
+
+  useBindings(() => ({
+    enabled: props.focused !== false && !search.active,
+    bindings: [
+      ...(kept ? [{ key: "escape", cmd: () => setKept("") }] : []),
       ...pageCloseBindings(props.onClose),
+      { key: "/", cmd: () => search.enter() },
       { key: "j", cmd: () => setCursor((c) => clampCursor(c + 1, rows.length)) },
       { key: "down", cmd: () => setCursor((c) => clampCursor(c + 1, rows.length)) },
       { key: "k", cmd: () => setCursor((c) => clampCursor(c - 1, rows.length)) },
@@ -267,8 +318,6 @@ export function AutomationsPage(props: {
   }))
 
   const now = Date.now()
-  const engineOf = (automation: Automation) =>
-    routineEngineText(automation, engineDisplayName, t("automations.engineDefault"))
   const selectedEngine = selected ? engineOf(selected) : null
 
   return (
@@ -282,7 +331,7 @@ export function AutomationsPage(props: {
         </text>
         {needAttention > 0 ? (
           <text fg={theme.error} wrapMode="none" flexShrink={0}>
-            {t("automations.needAttention", { count: String(needAttention), total: String(rows.length) })}
+            {t("automations.needAttention", { count: String(needAttention), total: String(all.length) })}
           </text>
         ) : null}
         <text fg={keepsDaemonAlive ? theme.success : theme.textMuted} wrapMode="none" flexShrink={0}>
@@ -290,12 +339,26 @@ export function AutomationsPage(props: {
         </text>
       </box>
 
+      {search.active || kept ? (
+        <box marginTop={1} flexShrink={0}>
+          <SidebarSearchInput
+            query={query}
+            matchCount={rows.length}
+            totalCount={all.length}
+            placeholder={t("automations.filterPlaceholder")}
+            typing={search.active}
+          />
+        </box>
+      ) : null}
+
       {automations === null ? (
         <box paddingTop={1}>
           <text fg={theme.textMuted}>{t("common.loading")}</text>
         </box>
       ) : loadError !== null && automations === null ? (
         <text fg={theme.textMuted}>{t("automations.loadFailed", { message: loadError })}</text>
+      ) : all.length > 0 && rows.length === 0 ? (
+        <text fg={theme.textMuted}>{t("automations.noMatch", { query: query.trim() })}</text>
       ) : rows.length === 0 ? (
         <box flexDirection="column" paddingTop={1} gap={1}>
           <text fg={theme.textMuted}>{t("automations.empty")}</text>
@@ -307,7 +370,7 @@ export function AutomationsPage(props: {
           flexGrow={1}
           flexShrink={1}
           flexBasis={0}
-          marginTop={1}
+          marginTop={search.active || kept ? 0 : 1}
           verticalScrollbarOptions={{ trackOptions: { foregroundColor: "transparent" } }}
         >
           {rows.map((automation, index) => {

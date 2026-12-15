@@ -1211,3 +1211,9 @@ The owner chose Return to send committed text. Shift+Return on a hardware keyboa
 ## 2026-12-12 · Web handoff draft · PROPOSED
 
 Use the same Return behavior as the message composer. Enter sends a ready draft or opens the destination picker when no engine is ready. Shift+Enter inserts a newline. Confirming an IME candidate leaves the draft open.
+
+## `/` filters the Routines page (2026-12-15, PROPOSED)
+
+- **`/` on the Routines page opens a filter field**, as `/` already filters the sidebar, Files, Settings and `F1` help. It matches each typed word against a routine's name, workspace, trigger and engine.
+- **While typing, `↑`/`↓` move through the matches, `enter` keeps the filter and returns to the list keys, and `esc` clears it.** With a kept filter, `esc` clears it first and a second `esc` closes the page; `q` still closes at once.
+- Waiting on owner sign-off.

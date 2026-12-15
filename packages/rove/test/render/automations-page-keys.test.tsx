@@ -292,3 +292,51 @@ test("event-driven routines render their trigger source without a cron schedule 
   ])
   expect(calls[0]).not.toHaveProperty("schedule")
 })
+
+test("/ filters the routines; enter keeps the filter for the row keys, esc clears it before closing", async () => {
+  const other = { ...AUTOMATION, id: "a2", name: "nightly deps bump", repo: "/x/site" }
+  let closed = false
+  const toggled: string[] = []
+  const orch = {
+    ...orchestrator([AUTOMATION, other]),
+    setAutomationEnabled: async (id: string) => {
+      toggled.push(id)
+    },
+  }
+  const { frame, mockInput } = await renderComponent(
+    <AutomationsPage
+      orchestrator={orch as never}
+      focused={true}
+      onClose={() => {
+        closed = true
+      }}
+    />,
+    { width: 90, height: 24, providers: { dialog: true, notifications: true } },
+  )
+  await waitForFrameText(frame, "nightly deps bump")
+  mockInput.typeText("/")
+  await waitForFrameText(frame, "filter by name")
+  mockInput.typeText("site deps")
+  await waitUntil(async () => !(await frame()).includes("weekday audit"))
+  expect(await frame()).toContain("1/2")
+
+  mockInput.pressEnter()
+  await frame()
+  mockInput.typeText("e")
+  await waitUntil(() => toggled.length > 0)
+  expect(toggled).toEqual(["a2"])
+
+  mockInput.pressEscape()
+  await waitForFrameText(frame, "weekday audit")
+  expect(closed).toBe(false)
+
+  mockInput.typeText("/")
+  await waitForFrameText(frame, "filter by name")
+  mockInput.typeText("zzz")
+  await waitForFrameText(frame, "No routine matches")
+  mockInput.pressEscape()
+  await waitForFrameText(frame, "nightly deps bump")
+  expect(closed).toBe(false)
+  mockInput.pressEscape()
+  await waitUntil(() => closed)
+})
