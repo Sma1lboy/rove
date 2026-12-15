@@ -98,7 +98,7 @@ Every page closes with `q`, `esc`, or `ctrl+c`:
 | Page | Keys |
 |---|---|
 | Kanban | `h`/`l` move; `tab` repo; `enter` open; `n` new; `d` delete; `r` refresh |
-| Routines | `j`/`k` move; `n` new; `e` pause; `s` run; `d` delete; `r` refresh; `enter` open |
+| Routines | `j`/`k` move; `n` new; `e` pause; `s` run; `d` delete; `r` refresh; `enter` open; `/` filter, `enter` keep, `esc` clear (proposed) |
 | GitHub Issues | `j`/`k` move; `tab` repo; `a` assigned to me; `r` refresh; `enter` start |
 | Worktrees | `j`/`k` select; `l` land; `d` remove ([Worktrees](WORKTREES.md)) |
 | Update | `j`/`k` select; `u` update; `r` release page; `enter` run |
