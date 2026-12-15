@@ -1,4 +1,10 @@
-import type { BoardItem, BoardKind, GroupBoard, GroupHandoff } from "@sma1lboy/rove-core/bots/group.ts"
+import {
+  BOARD_ITEMS,
+  type BoardItem,
+  type BoardKind,
+  type GroupBoard,
+  type GroupHandoff,
+} from "@sma1lboy/rove-core/bots/group.ts"
 import {
   IconArrowBackUp,
   IconArrowForwardUp,
@@ -24,6 +30,11 @@ import { SectionPending } from "./ui/stale.tsx"
 import { INPUT } from "./ui/text.ts"
 import { clock } from "./when.ts"
 
+export const boardFailed = (err: unknown) =>
+  err instanceof Error && /Board full/.test(err.message)
+    ? t("bots.boardFull", { max: BOARD_ITEMS })
+    : t("bots.boardError")
+
 const KINDS: readonly BoardKind[] = ["todo", "decision", "point", "link"]
 const LEAD = { decision: IconFlag, point: IconPointFilled, link: IconLink } as const
 const KIND_LABEL = {
@@ -40,6 +51,7 @@ function Item(props: {
   run: (op: string, args: Record<string, unknown>) => void
   reveal: (ref: string) => void
   sent: readonly GroupHandoff[]
+  allSent?: readonly GroupHandoff[]
   hand?: (item: BoardItem) => void
   openSent?: (h: GroupHandoff) => void
 }) {
@@ -93,7 +105,7 @@ function Item(props: {
         </p>
         {props.sent.length > 0 && props.openSent && (
           <p className="m-0 flex flex-wrap gap-x-3 font-sans text-meta">
-            <SentLinks sent={props.sent} open={props.openSent} />
+            <SentLinks sent={props.sent} all={props.allSent} open={props.openSent} />
           </p>
         )}
       </div>
@@ -178,7 +190,7 @@ export function BoardPane(props: {
         setUrl("")
         setAdding(false)
       })
-      .catch(() => toast(t("bots.boardError"), "error"))
+      .catch((err: unknown) => toast(boardFailed(err), "error"))
       .finally(read.reload)
   }
   const items = [...(read.value?.items ?? [])].reverse()
@@ -194,6 +206,7 @@ export function BoardPane(props: {
       run={run}
       reveal={props.reveal}
       sent={(read.value?.sent ?? []).filter((h) => h.item === item.id)}
+      allSent={read.value?.sent}
       hand={props.hand}
       openSent={props.openSent}
     />

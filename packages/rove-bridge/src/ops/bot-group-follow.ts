@@ -40,12 +40,13 @@ export const followOps: OpTable = {
   "bots.offerTake": {
     kind: "write",
     destructive: false,
-    wraps: "takeOffer: the owner adds all or the chosen lines of one bot's proposal to the group's board",
+    wraps:
+      "takeOffer: the owner adds all or the chosen lines of one bot's proposal to the group's board; returns the ids added, the ids already there, and how many did not fit, which stay on the proposal",
     async run(args) {
       const picks = args.picks
       if (picks !== undefined && !(Array.isArray(picks) && picks.every((n) => Number.isInteger(n))))
         throw new BridgeError("BAD_ARGS", "picks")
-      return { board: offer(() => takeOffer(text(args, "id", 36), ref(args, "ref") ?? "", picks)) }
+      return offer(() => takeOffer(text(args, "id", 36), ref(args, "ref") ?? "", picks))
     },
   },
   "bots.offerDecline": {
@@ -61,7 +62,7 @@ export const followOps: OpTable = {
     kind: "write",
     destructive: false,
     wraps:
-      "rove api issue-create or rove api send: the owner hands one message or one board item, and only its text, to a workspace's Kanban or to a session, once per place; the board file records where it went. With dry, it returns the exact text that would be sent and does nothing",
+      "rove api issue-create or rove api send: the owner hands one message or one board item, and only its text, to a workspace's Kanban or to a session, once per place; the board file records where it went. With dry, it returns the exact text that would be sent and does nothing; a send carries that text back as seen and is refused when it no longer matches",
     async run(args, { api }) {
       const id = text(args, "id", 36)
       const { group } = readThread(id)
@@ -72,6 +73,8 @@ export const followOps: OpTable = {
       const note = `From the group chat "${group.name}", said by ${picked.by ?? "the owner"}.`
       const sends = kind === "issue" ? `${body}\n\n${note}` : `${note} The owner hands this to you:\n\n${body}`
       if (args.dry === true) return { text: sends }
+      if (text(args, "seen", BODY + 400) !== sends)
+        throw new BridgeError("CHANGED", "What would be sent changed after it was shown")
       const before = sentAlready(id, picked.key, where)
       if (before) return { handoff: before, same: true }
       const lock = `${id}:${picked.key.item ?? picked.key.from}:${where}`

@@ -43,6 +43,7 @@ export interface StreamActions {
   readonly offer?: (m: GroupMsg, picks: readonly number[] | null) => void
   readonly hand?: (m: GroupMsg) => void
   readonly handItem?: (item: BoardItem) => void
+  readonly room?: number
   readonly sent?: readonly GroupHandoff[]
   readonly openSent?: (h: GroupHandoff) => void
 }
@@ -150,7 +151,7 @@ export function Row(props: {
   const tools = said && (
     <div
       data-msg-actions=""
-      className="pointer-events-none absolute right-1 bottom-0.5 z-1 flex h-(--act) opacity-0 transition-opacity duration-120 group-hover/msg:pointer-events-auto group-hover/msg:opacity-100 group-has-focus-visible/msg:pointer-events-auto group-has-focus-visible/msg:opacity-100 touch:group-focus-within/msg:pointer-events-auto touch:group-focus-within/msg:opacity-100"
+      className={`pointer-events-none absolute right-1 ${m.offer ? "top-0.5" : "bottom-0.5"} z-1 flex h-(--act) opacity-0 transition-opacity duration-120 group-hover/msg:pointer-events-auto group-hover/msg:opacity-100 group-has-focus-visible/msg:pointer-events-auto group-has-focus-visible/msg:opacity-100 touch:group-focus-within/msg:pointer-events-auto touch:group-focus-within/msg:opacity-100`}
     >
       <Tool
         part="reply"
@@ -236,7 +237,7 @@ export function Row(props: {
         )}
         <Body m={m} />
         {m.files && m.files.length > 0 && <Files files={m.files} />}
-        {m.offer && act.offer && <OfferCard m={m} take={(picks) => act.offer?.(m, picks)} />}
+        {m.offer && act.offer && <OfferCard m={m} room={act.room} take={(picks) => act.offer?.(m, picks)} />}
         {(quoted.length > 0 || threaded > 0 || (m.board?.length ?? 0) > 0 || sent.length > 0) && (
           <div className={META}>
             {quoted.length > 0 && (
@@ -254,7 +255,7 @@ export function Row(props: {
                 {t("bots.boardCount", { count: m.board.length })}
               </Button>
             )}
-            {act.openSent && <SentLinks sent={sent} open={act.openSent} />}
+            {act.openSent && <SentLinks sent={sent} all={act.sent} open={act.openSent} />}
           </div>
         )}
       </div>

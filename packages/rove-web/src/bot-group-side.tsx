@@ -8,7 +8,7 @@ import {
   memberLabel,
 } from "@sma1lboy/rove-core/bots/group.ts"
 import { IconMessage, IconPencil } from "@tabler/icons-react"
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useLayoutEffect, useRef, useState } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
 import { BotAvatar } from "./bot-avatar.tsx"
 import { ActivityStrip, stopMember } from "./bot-group-activity.tsx"
@@ -23,7 +23,8 @@ import type { AppModel } from "./model.ts"
 import { openTaskRow } from "./rail-keys.ts"
 import type { Remembered } from "./remembered.ts"
 import { useRemembered } from "./remembered.ts"
-import { toast } from "./ui.ts"
+import { useStore } from "./store.ts"
+import { dialog, toast } from "./ui.ts"
 import { BOT_AVATAR_ROW, BOT_SECTION as SECTION, BOT_HEAD as SECTION_HEAD, memberTone } from "./ui/bot.ts"
 import { Button } from "./ui/button.tsx"
 import { Chevron } from "./ui/chevron.tsx"
@@ -413,4 +414,18 @@ export function GroupSide(props: SideProps) {
       )}
     </div>
   )
+}
+
+export function useStepAside(open: boolean, setOpen: (open: boolean) => void): void {
+  const over = useStore(dialog)
+  const resume = useRef(false)
+  useLayoutEffect(() => {
+    if (over && open) {
+      resume.current = true
+      setOpen(false)
+    } else if (!over && resume.current) {
+      resume.current = false
+      setOpen(true)
+    }
+  }, [over, open, setOpen])
 }

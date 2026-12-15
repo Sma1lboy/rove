@@ -90,6 +90,7 @@ const boards = new Map<string, BoardItem[]>([
 ])
 
 const sent = new Map<string, GroupHandoff[]>()
+const asides = new Map<number, GroupTurn>()
 
 function demoFollow(op: string, args: Record<string, unknown>, id: string) {
   const items = boards.get(id) ?? []
@@ -98,13 +99,13 @@ function demoFollow(op: string, args: Record<string, unknown>, id: string) {
     .map(Number)
   const turns = history.get(id) ?? []
   const at = turns.findIndex((turn) => turn.seq === seq)
-  const turn = turns[at]
+  const turn = turns[at] ?? asides.get(seq ?? 0)
   if (op === "bots.handOff") {
     const list = sent.get(id) ?? []
     sent.set(id, list)
     const where = String(args.repo ?? args.task)
     if (args.dry) {
-      const said = turn?.replies.find((r) => r.id === n)?.text ?? turn?.text
+      const said = n ? turn?.replies.find((r, i) => (r.id ?? i + 1) === n)?.text : turn?.text
       const kept = items.find((item) => item.id === args.item)?.text
       return { text: `${kept ?? said ?? ""}\n\nFrom the group chat "Release planning".` }
     }
@@ -120,6 +121,7 @@ function demoFollow(op: string, args: Record<string, unknown>, id: string) {
     return { handoff }
   }
   if (!turn) return {}
+  const took: string[] = []
   const replies = turn.replies.map((reply) => {
     if (reply.id !== n || !reply.offer) return reply
     if (op === "bots.offerDecline") return { ...reply, offer: { ...reply.offer, closed: "declined" as const } }
@@ -129,12 +131,13 @@ function demoFollow(op: string, args: Record<string, unknown>, id: string) {
       items.push({ ...item, by: { kind: "bot", member: reply.member }, at: Date.now() })
       return item.id
     })
+    took.push(...added)
     const { offer: _, ...rest } = reply
     return { ...rest, board: added }
   })
   turns[at] = { ...turn, replies }
   boards.set(id, items)
-  return { ok: true }
+  return { added: took, same: [], left: 0 }
 }
 
 const place = ({ to }: GroupHandoff) => (to.kind === "issue" ? to.repo : to.task)
@@ -213,6 +216,23 @@ export function demoGroups(op: string, args: Record<string, unknown>) {
   if (op.startsWith("bots.offer") || op === "bots.handOff") return demoFollow(op, args, id)
   if (op === "bots.groupInfo") return { members: group.members.map((m) => ({ taskId: m.taskId, role: "" })) }
   if (op === "bots.groupThreads") return { threads: [] }
+  if (op === "bots.groupThreadRead") {
+    const root = String(args.root)
+    const lead = group.members[0]
+    const asked = turns.find((turn) => turn.seq === Number(root.split(".")[0]))?.text ?? ""
+    const turn: GroupTurn = {
+      seq: 90,
+      at: Date.now(),
+      ended: "quiet",
+      thread: root,
+      text: "Which of these goes first?",
+      replies: lead
+        ? [{ id: 1, member: lead, state: "done", at: Date.now(), text: "The webhook test. The rest wait on it." }]
+        : [],
+    }
+    asides.set(turn.seq, turn)
+    return { root, quote: { ref: root, excerpt: asked }, turns: args.before ? [] : [turn] }
+  }
   if (op === "bots.groupCancel" || op === "bots.groupStop" || op === "bots.groupResume") return { ok: true }
   if (op === "bots.groupHistory") return { turns: turns.slice(0, Number(args.before) - 1) }
   if (op === "bots.groupSend") {
