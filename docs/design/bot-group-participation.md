@@ -173,7 +173,10 @@ answer at all). When nobody was addressed and every bot passed, but a
 judgment said `ask`, or the text is plainly a question, request, greeting or
 "anyone here?", the bot with the highest `fit` answers; ties go by the
 rotating order, so nobody is the default. "好的", "收到", "thanks", notes to
-self and "no need to reply" stay silent. A failed judgment is shown as failed,
+self and "no need to reply" stay silent: with no @, such a message runs no
+judgment at all, so no model can override it, and a greeting that says
+"不用回复" does not reach everyone. Ties in `fit` go by the rotating order,
+not by which judgment finished first. A failed judgment is shown as failed,
 never treated as a pass or a yes.
 
 **Judging at the same time.** The first judgments after an owner message run
@@ -234,7 +237,9 @@ ending a normal reply with one fenced block:
     done: b-3
     ```
 
-Only a complete block at the very end of a reply from a bot this turn
+A reply that is only a block still counts: the message shows what it
+wrote to the board. A fenced example in the middle of a reply is never
+read. Only a complete block at the very end of a reply from a bot this turn
 really ran is read: at most five lines, unknown kinds and bad links
 dropped, `done:` only for an existing todo. The author is the bot that ran,
 never a name in the text. The block is removed from the message before it
@@ -246,8 +251,9 @@ messages are never parsed for it.
 
 **Threads.** A thread's id is its root message id. A message sent in a
 thread stores that root; a reply to a message already in a thread joins the
-same thread. A small index per group (`threads.json`, the last 50 messages
-per thread) lists them, so the Threads tab and the pane never scan history.
+same thread. A small index per group (`threads.json`: every message number
+per thread and its newest time) lists them, so the Threads tab and the pane
+never scan history; the pane pages back 30 at a time.
 A thread turn's context is the root plus that thread's last eight
 messages, not the main channel.
 

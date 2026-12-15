@@ -9,14 +9,18 @@ import {
   type GroupMember,
   type GroupPost,
   type GroupQueued,
+  type GroupQuote,
   type GroupThread,
   type GroupTurn,
+  excerpt,
   groupBusy,
+  messageAt,
 } from "./group.ts"
 import { botsDir } from "./store.ts"
 
 const root = () => join(dirname(botsDir()), "bot-groups")
 const valid = /^[a-f0-9-]{36}$/
+export const groupDir = (id: string) => dir(id)
 const dir = (id: string) => {
   if (!valid.test(id)) throw new Error("Invalid group id")
   return join(root(), id)
@@ -24,6 +28,7 @@ const dir = (id: string) => {
 const meta = (id: string) => join(dir(id), "group.json")
 const file = (id: string, seq: number) => join(dir(id), `${seq}.json`)
 const queueFile = (id: string) => join(dir(id), "queue.json")
+const threadsFile = (id: string) => join(dir(id), "threads.json")
 const stopFile = (id: string, seq: number) => join(dir(id), `${seq}.stop`)
 
 function save(path: string, value: unknown): void {
@@ -77,12 +82,25 @@ export function readThread(id: string): GroupThread {
   return { group, turn: group.seq ? readTurn(id, group.seq) : null, ...(queue.length && { queue }) }
 }
 
-export function earlierTurns(id: string, before: number): GroupTurn[] {
+export function earlierTurns(id: string, before: number, main = false): GroupTurn[] {
   const turns: GroupTurn[] = []
-  for (let seq = Math.min(before - 1, readGroup(id).seq); seq > 0 && turns.length < 8; seq--)
-    turns.unshift(readTurn(id, seq))
+  const from = Math.min(before - 1, readGroup(id).seq)
+  for (let seq = from; seq > 0 && turns.length < 8 && from - seq < 24; seq--) {
+    const turn = readTurn(id, seq)
+    if (!main || !turn.thread) turns.unshift(turn)
+  }
   return turns
 }
+
+export function threadTurns(id: string, root: string, before = Number.POSITIVE_INFINITY, limit = 8): GroupTurn[] {
+  const seqs = readThreads(id)[root]?.seqs ?? []
+  return seqs
+    .filter((seq) => seq < before)
+    .slice(-limit)
+    .map((seq) => readTurn(id, seq))
+}
+
+export const lockedGroup = <T>(id: string, run: () => T): T => locked(id, run)
 
 function locked<T>(id: string, run: (thread: GroupThread) => T): T {
   if (!existsSync(meta(id))) throw new Error("Unknown group")
@@ -119,19 +137,62 @@ export function dissolveGroup(id: string, updated: number): void {
 }
 
 export const GROUP_REPLY_MS = 120_000
+export const GROUP_THREAD_PAGE = 30
 
-function startTurn(old: BotGroup, { text, files }: GroupPost) {
+function resolvePost(id: string, post: GroupPost, replyTo?: string, threadOf?: string): GroupPost {
+  const quoted = replyTo ? readMessage(id, replyTo) : null
+  if (replyTo && !quoted) throw new Error("Quoted message not found")
+  const root = threadOf ? readMessage(id, threadOf) : null
+  if (threadOf && !root) throw new Error("Thread not found")
+  const thread = root ? (root.thread ?? threadOf) : undefined
+  return { ...post, ...(quoted && { quote: quoted.quote }), ...(thread && { thread }) }
+}
+
+export interface GroupThreadIndex {
+  readonly [root: string]: { readonly seqs: readonly number[]; readonly at: number }
+}
+
+export const readThreads = (id: string): GroupThreadIndex =>
+  existsSync(threadsFile(id)) ? JSON.parse(readFileSync(threadsFile(id), "utf8")) : {}
+
+const REF = /^([1-9]\d{0,8})(?:\.([1-9]\d{0,3}))?$/
+
+export function readMessage(id: string, ref: string): { quote: GroupQuote; thread?: string } | null {
+  const [, seqText, nText] = REF.exec(ref) ?? []
+  const seq = Number(seqText)
+  if (!seq || seq > readGroup(id).seq) return null
+  let turn: GroupTurn
+  try {
+    turn = readTurn(id, seq)
+  } catch {
+    return null
+  }
+  const row = nText ? messageAt(turn, Number(nText)) : null
+  if (nText && (row?.state !== "done" || !row.text)) return null
+  const quote = { ref, ...(row && { member: row.member }), excerpt: excerpt(row ? (row.text ?? "") : turn.text) }
+  return { quote, ...(turn.thread && { thread: turn.thread }) }
+}
+
+function startTurn(old: BotGroup, { text, files, quote, thread }: GroupPost) {
   const group = { ...old, seq: old.seq + 1, updated: Math.max(Date.now(), old.updated + 1) }
   const turn: SavedTurn = {
     text,
     ...(files && { files }),
+    ...(quote && { quote }),
+    ...(thread && { thread }),
     seq: group.seq,
+    at: Date.now(),
     open: true,
     pid: process.pid,
     deadline: Date.now() + GROUP_TURN_MS + GROUP_REPLY_MS,
     replies: [],
   }
   save(file(old.id, turn.seq), turn)
+  if (thread) {
+    const all = readThreads(old.id)
+    const seqs = [...(all[thread]?.seqs ?? []), turn.seq]
+    save(threadsFile(old.id), { ...all, [thread]: { seqs, at: turn.at } })
+  }
   save(meta(old.id), group)
   return { group, turn }
 }
@@ -143,10 +204,12 @@ const roster = (group: BotGroup) => group.members.map((m) => m.taskId)
 export function postGroup(
   id: string,
   updated: number,
-  post: GroupPost,
+  given: GroupPost,
   wait = false,
+  refs: { replyTo?: string; thread?: string } = {},
 ): StartedTurn | { queued: string } {
   return locked(id, ({ group, turn, queue = [] }) => {
+    const post = resolvePost(id, given, refs.replyTo, refs.thread)
     const busy = groupBusy(turn) || queue.some((q) => !q.state)
     if (group.updated !== updated || (busy && !wait)) throw new Error("Group changed or busy")
     if (!busy) return startTurn(group, post)
@@ -154,6 +217,8 @@ export function postGroup(
     const queued: GroupQueued = {
       text: post.text,
       ...(post.files && { files: post.files }),
+      ...(post.quote && { quote: post.quote }),
+      ...(post.thread && { thread: post.thread }),
       id: randomUUID(),
       members: roster(group),
     }

@@ -52,7 +52,7 @@ export function demoGroups(op: string, args: Record<string, unknown>) {
   if (op === "bots.groupRead") {
     const turn = turns.at(-1) ?? null
     if (turn?.open) {
-      const [lead, ...rest] = groupOrder(group.members, turn.text, turn.seq)
+      const [lead, ...rest] = groupOrder(group.members, turn, turn.seq)
       turns[turns.length - 1] = {
         text: turn.text,
         seq: turn.seq,
@@ -70,7 +70,7 @@ export function demoGroups(op: string, args: Record<string, unknown>) {
   if (op === "bots.groupSend") {
     const text = String(args.text)
     const seq = turns.length + 1
-    const lead = groupOrder(group.members, text, seq)[0]
+    const lead = groupOrder(group.members, { text }, seq)[0]
     turns.push({ seq, text, open: true, replies: lead ? [{ member: lead, state: "pending", stage: "judge" }] : [] })
     history.set(id, turns)
     groups.set(id, { ...group, seq, updated: Date.now() })
