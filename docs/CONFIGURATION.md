@@ -24,6 +24,7 @@ rove config --path   # print the path to state.json
 | `<repo>/.rove/teardown.sh` | Cleanup before worktree removal | Committed in repo |
 | `<repo>/.rove/pr-instructions.md` | Custom PR action prompt template | Committed in repo |
 | `<repo>/.rove/clone-dirs` | Ignored dirs cloned into worktrees | Committed in repo |
+| `<repo>/.rove/branch-prefix` | Prefix for derived branch names | Committed in repo |
 
 Set `ROVE_HOME_DIR` to move the base directory under these paths. See [CLI → Where state lives](./CLI.md#where-state-lives).
 
