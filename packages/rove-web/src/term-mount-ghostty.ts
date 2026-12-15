@@ -15,6 +15,7 @@ import { attachGhosttyCopy } from "./term-ghostty-copy.ts"
 import { createGhosttyCover } from "./term-ghostty-cover.ts"
 import { attachGhosttyImages } from "./term-ghostty-images.ts"
 import { attachGhosttyLinks } from "./term-ghostty-links.ts"
+import { createReveal } from "./term-ghostty-reveal.ts"
 import {
   bindGhosttyAppearance,
   claimGhosttyStream,
@@ -148,19 +149,13 @@ export async function mountGhosttyTerminal(o: MountOpts): Promise<TermHandle> {
     o.onExit(p.code ?? null)
   })
 
-  const reveal = () => {
-    if (disposed) return
-    if (el.dataset) el.dataset.termReady = "1"
-    o.onPainted?.()
-  }
-  let paintedOnce = false
-  const painted = (drawn: boolean) => {
-    if (paintedOnce) return
-    paintedOnce = true
-    if (el.dataset) el.dataset.termPainted = "1"
-    if (drawn) requestAnimationFrame(() => requestAnimationFrame(reveal))
-    else reveal()
-  }
+  const reveal = createReveal(
+    gterm,
+    el,
+    () => o.onPainted?.(),
+    () => disposed,
+  )
+  const painted = reveal.painted
 
   const smooth = attachGhosttyScroll(
     el,
@@ -199,7 +194,7 @@ export async function mountGhosttyTerminal(o: MountOpts): Promise<TermHandle> {
       replayed = true
       if (sized()) gterm.fit()
       const frame =
-        !paintedOnce && res.alive && res.replay && gterm.geometry.rows > 2
+        !reveal.done && res.alive && res.replay && gterm.geometry.rows > 2
           ? replayFrame(() => painted(true))
           : undefined
       firstFrame = frame
@@ -338,6 +333,7 @@ export async function mountGhosttyTerminal(o: MountOpts): Promise<TermHandle> {
   const offViewport = gterm.on("viewportChange", ({ state }) => {
     firstFrame?.rendered()
     lastState = state
+    reveal.retry()
     links.invalidate()
     const back = Math.max(0, state.scrollbackRows - state.viewportY)
     images.redraw(back)
