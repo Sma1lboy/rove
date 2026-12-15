@@ -93,7 +93,8 @@ async function longChat(): Promise<void> {
       return !!thread && thread.scrollHeight >= thread.clientHeight * 2
     })
   const reads = () => page.evaluate(() => Reflect.get(window, "__roveDemo").reads.count as number)
-  const painted = () => page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))))
+  const painted = () =>
+    page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))))
   const fail = (text: string) => failures.push(`long single bot, ${text}`)
 
   await replies(page, "hold")
@@ -129,11 +130,17 @@ async function longChat(): Promise<void> {
   const thread = page.locator('[data-tp-part="transcript-thread"]')
   const more = page.getByRole("button", { name: "Load earlier" })
   for (let n = await rows.count(), slid = 0; await more.count(); n = await rows.count()) {
-    const held = await rows.first().elementHandle()
+    const held = await rows
+      .filter({ hasText: /Turn \d+/ })
+      .first()
+      .elementHandle()
     await thread.evaluate((el) => el.scrollTo(0, 0))
     const top = await held?.evaluate((el) => el.getBoundingClientRect().top)
     const grew = await page
-      .waitForFunction(([sel, had]) => document.querySelectorAll(sel as string).length > (had as number), [chat.rows, n] as const)
+      .waitForFunction(([sel, had]) => document.querySelectorAll(sel as string).length > (had as number), [
+        chat.rows,
+        n,
+      ] as const)
       .then(
         () => true,
         () => false,
@@ -147,9 +154,126 @@ async function longChat(): Promise<void> {
       fail(`scrolling back: the message being read moved ${Math.round(slid)}px when earlier ones loaded`)
     }
   }
-  const turns = await page.locator('[data-tp-part="transcript"]').evaluate((el) => [...(el.textContent ?? "").matchAll(/Turn (\d+) done/g)].map((m) => Number(m[1])))
-  if (turns.length !== 30 || turns.some((turn, i) => turn !== i + 1)) fail(`scrolled to the start: turns shown were ${turns.join(",")}`)
+  const turns = await page
+    .locator('[data-tp-part="transcript"]')
+    .evaluate((el) => [...(el.textContent ?? "").matchAll(/Turn (\d+) done/g)].map((m) => Number(m[1])))
+  if (turns.length !== 30 || turns.some((turn, i) => turn !== i + 1))
+    fail(`scrolled to the start: turns shown were ${turns.join(",")}`)
   await page.close()
+}
+async function readingPlace(width: number): Promise<void> {
+  const phone = width < 560
+  const context = await browser.newContext({ viewport: { width, height: phone ? 844 : 900 }, hasTouch: phone })
+  const page = await context.newPage()
+  page.setDefaultTimeout(STEP_MS)
+  await page.goto(`${origin}/demo.html?bots&long`)
+  await page.getByText("payments-api").first().waitFor()
+  const fail = (text: string) => failures.push(`reading earlier in a single bot at ${width}, ${text}`)
+  const thread = page.locator('[data-tp-part="transcript-thread"]').filter({ visible: true })
+  const field = page.locator('[data-tp-part="transcript"] textarea').filter({ visible: true })
+  const jump = (name: string) => page.locator('[data-tp-part="transcript"]').getByRole("button", { name, exact: true })
+  const painted = () =>
+    page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))))
+  const list = () =>
+    page.getByRole("button", { name: "Sessions", exact: true }).filter({ visible: true }).first().click()
+  const reading = () =>
+    thread.evaluate((el) => {
+      const top = el.getBoundingClientRect().top
+      const row = [...el.querySelectorAll("[data-index]")].find((r) => r.getBoundingClientRect().bottom > top + 1)
+      return {
+        index: row?.getAttribute("data-index") ?? "",
+        at: Math.round((row?.getBoundingClientRect().top ?? 0) - top),
+      }
+    })
+  const at = (index: string) =>
+    thread.evaluate((el, i) => {
+      const row = el.querySelector(`[data-index="${i}"]`)
+      return row ? Math.round(row.getBoundingClientRect().top - el.getBoundingClientRect().top) : null
+    }, index)
+  const below = () => thread.evaluate((el) => Math.round(el.scrollHeight - el.scrollTop - el.clientHeight))
+  const say = async (text: string) => {
+    await page.evaluate((said) => Reflect.get(window, "__roveDemo").say("assistant", said), text)
+    await thread.getByText(text).waitFor({ state: "attached" })
+    await painted()
+  }
+  const away = async (meanwhile?: () => Promise<unknown>) => {
+    if (phone) await list()
+    await open(page, "Alfred")
+    await page.getByText("退款回调的测试").first().waitFor()
+    await meanwhile?.()
+    if (phone) await list()
+    await open(page, "Yuzu")
+    await thread.locator('[data-tp-part="entry"]').first().waitFor()
+    await painted()
+  }
+  const held = async (step: string, row: { index: string; at: number }, moved = 0) => {
+    const now = await at(row.index)
+    if (now === null || Math.abs(now - row.at - moved) > 2)
+      fail(`${step}: the message being read ${now === null ? "was gone" : `moved ${now - row.at - moved}px`}`)
+  }
+
+  await open(page, "Yuzu")
+  await page.waitForFunction(() => {
+    const el = document.querySelector('[data-tp-part="transcript-thread"]')
+    return !!el && el.scrollHeight >= el.clientHeight * 2
+  })
+  await field.fill("half-written to Yuzu")
+  await thread.evaluate((el) => el.scrollTo(0, el.scrollHeight - el.clientHeight - 500))
+  await painted()
+  const folds = thread.locator('details[data-tp-part="tools-fold"][open]')
+  await thread.evaluate((el) => {
+    const top = el.getBoundingClientRect().top
+    const fold = [...el.querySelectorAll<HTMLElement>('[data-tp-part="tools-summary"]')]
+    fold.find((summary) => summary.getBoundingClientRect().top > top)?.click()
+  })
+  await folds.first().waitFor()
+  await thread.evaluate((el) => el.scrollBy(0, 120))
+  await painted()
+  await page.waitForTimeout(200)
+  const row = await reading()
+
+  await away()
+  await held("opened again", row)
+  if ((await folds.count()) !== 1) fail("opened again: the tool calls that were unfolded are folded again")
+  if ((await field.inputValue()) !== "half-written to Yuzu") fail("opened again: the draft was lost")
+
+  await say("A reply that arrives while earlier messages are read.")
+  await held("a reply arrived", row)
+  if (!(await jump("New messages").count())) fail("a reply arrived: nothing said there were new messages below")
+
+  await away(() =>
+    page.evaluate(() => Reflect.get(window, "__roveDemo").say("assistant", "A reply that arrives while away.")),
+  )
+  await held("a reply arrived while away", row)
+  if (!(await jump("New messages").count()))
+    fail("a reply arrived while away: nothing said there were new messages below")
+
+  await thread.evaluate((el) => el.scrollBy(0, -150))
+  await say("A reply that arrives right after scrolling.")
+  await held("scrolled right after opening again", row, 150)
+
+  await jump("New messages").click()
+  await page.waitForFunction(
+    (el) => !!el && el.scrollHeight - el.scrollTop - el.clientHeight < 2,
+    await thread.elementHandle(),
+  )
+  await painted()
+  if (await jump("New messages").count()) fail("went to the latest: still said there were new messages")
+  await away()
+  if ((await below()) > 1) fail(`opened again from the newest message: ${await below()}px above it`)
+
+  await field.fill("sent from the newest message")
+  await field.press("Enter")
+  await thread.getByText("sent from the newest message").waitFor()
+  await say("A reply after sending.")
+  if ((await below()) > 1) fail(`a reply after sending: stopped following, ${await below()}px above it`)
+
+  if (phone) await list()
+  await open(page, "Alfred")
+  await page.getByText("退款回调的测试").first().waitFor()
+  await painted()
+  if ((await below()) > 1) fail(`another bot opened ${await below()}px above its newest message`)
+  await context.close()
 }
 const browser = await chromium.launch()
 try {
@@ -162,10 +286,13 @@ try {
     await page.getByText("payments-api").first().waitFor()
     const oldest = page.locator(chat.rows).filter({ hasText: chat.oldest })
     const shows = async (step: string) => {
-      const ok = await oldest.first().waitFor().then(
-        () => true,
-        () => false,
-      )
+      const ok = await oldest
+        .first()
+        .waitFor()
+        .then(
+          () => true,
+          () => false,
+        )
       if (!ok) failures.push(`${chat.kind}, ${step}: its messages never showed`)
       else if ((await first(page)) < (await page.locator(chat.rows).count()))
         failures.push(`${chat.kind}, ${step}: showed its newest messages first and the rest later`)
@@ -204,12 +331,16 @@ try {
       await replies(page, "live")
       return typed
     }
-    if (!(await type(`ping from the ${chat.kind}`)) || !(await taken())) failures.push(`${chat.kind}: Enter pressed before the first reply left the draft unsent`)
+    if (!(await type(`ping from the ${chat.kind}`)) || !(await taken()))
+      failures.push(`${chat.kind}: Enter pressed before the first reply left the draft unsent`)
 
     if (chat.kind === "group") {
       await replies(page, "hold")
       await page.reload()
-      await oldest.first().waitFor().catch(() => {})
+      await oldest
+        .first()
+        .waitFor()
+        .catch(() => {})
       await page.evaluate(() =>
         Reflect.get(window, "__roveDemo").answer("bots.groupSave", {
           id: "brief",
@@ -218,18 +349,26 @@ try {
         }),
       )
       await type("for the two bots I can see")
-      const told = await page.locator("[data-group-chat] [role=alert]").waitFor().then(
-        () => true,
-        () => false,
-      )
+      const told = await page
+        .locator("[data-group-chat] [role=alert]")
+        .waitFor()
+        .then(
+          () => true,
+          () => false,
+        )
       const kept = await field.inputValue().catch(() => "")
       const leaked = await page.locator(chat.rows).filter({ hasText: "for the two bots I can see" }).count()
-      if (!told || !kept || leaked) failures.push("group: a bot joined unseen and the draft was sent, or dropped without a notice")
+      if (!told || !kept || leaked)
+        failures.push("group: a bot joined unseen and the draft was sent, or dropped without a notice")
     }
     await page.close()
   }
   await longChat()
   failures.push(...(await groupPhone(browser, origin)))
+  for (const width of [1440, 390])
+    await readingPlace(width).catch((err) =>
+      failures.push(`reading earlier in a single bot at ${width}: stopped at ${String(err).split("\n")[0]}`),
+    )
 } finally {
   await browser.close()
   server?.kill()
@@ -238,4 +377,4 @@ if (failures.length) {
   console.error(failures.join("\n"))
   process.exit(1)
 }
-console.log("chat open: a single bot and a group each show all their messages at once on first open, on return and after a reload, and send what is typed before the first reply; a group whose members changed unseen sends nothing and says so; a long single chat keeps its newest message still while earlier ones load, keeps what it loaded on return and after a reload, and shows every turn in order when scrolled to the start; on a phone a hand-off from a board item, a thread message and a group message opens on top, says it sends the text that was picked, can be tapped through, and comes back to where it started")
+console.log("chat open: a single bot and a group each show all their messages at once on first open, on return and after a reload, and send what is typed before the first reply; a group whose members changed unseen sends nothing and says so; a long single chat keeps its newest message still while earlier ones load, keeps what it loaded on return and after a reload, and shows every turn in order when scrolled to the start; on a phone a hand-off from a board item, a thread message and a group message opens on top, says it sends the text that was picked, can be tapped through, and comes back to where it started; a single bot opened again at 1440 and 390 is where it was being read with its draft, says when replies arrived below, leaves a new scroll alone, and follows again from the newest message")

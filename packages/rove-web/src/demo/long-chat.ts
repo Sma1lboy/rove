@@ -1,4 +1,4 @@
-import type { RawMessage, ReadReply } from "../transcript-data.ts"
+import type { RawMessage, ReadReply, TranscriptUpdateEvent } from "../transcript-data.ts"
 
 export const LONG_CHAT = { taskId: "B-MOMO", turns: 30, tools: 10, page: 50 } as const
 
@@ -16,7 +16,7 @@ for (let turn = 1; turn <= LONG_CHAT.turns; turn++) {
   for (let step = 1; step <= LONG_CHAT.tools; step++) {
     const callId = `long-${turn}-${step}`
     add("assistant", [
-      { type: "tool_use", callId, name: "Read", input: { file_path: `/demo/module-${turn}/step-${step}.txt` } },
+      { type: "tool_call", callId, name: "Read", input: { file_path: `/demo/module-${turn}/step-${step}.txt` } },
     ])
     add("user", [{ type: "tool_result", callId, output: `module ${turn}, step ${step}: sample output` }])
   }
@@ -36,5 +36,17 @@ export function longChatRead(cursor: unknown): ReadReply {
     history: { messages: messages.slice(start, end), firstIndex: start },
     cursor: `new:${end}`,
     olderCursor: start > 0 ? `old:${start}` : null,
+  }
+}
+
+export function longChatSay(role: string, text: string, tab = "tab-1"): TranscriptUpdateEvent {
+  add(role, [{ type: "text", text }])
+  const firstIndex = messages.length - 1
+  return {
+    taskId: LONG_CHAT.taskId,
+    tab,
+    source: "history",
+    history: { messages: messages.slice(firstIndex), firstIndex },
+    cursor: `new:${messages.length}`,
   }
 }

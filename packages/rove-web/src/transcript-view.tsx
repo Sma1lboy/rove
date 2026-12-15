@@ -39,6 +39,7 @@ import {
   ToolsFold,
   type TranscriptShow,
 } from "./transcript-parts.tsx"
+import { useReadingPlace } from "./transcript-place.ts"
 import { FileThumbs, SentReplies, ViaLabel } from "./transcript-via.tsx"
 import { menu, toast } from "./ui.ts"
 import { Button } from "./ui/button.tsx"
@@ -302,6 +303,13 @@ export function TranscriptView({
     } else if (pinned.current) el.scrollTop = el.scrollHeight
   }, [entries, screen])
 
+  const place = useReadingPlace(
+    isBot(task) && footer && ready ? `${task.id}/${engineTab}` : null,
+    thread,
+    pinned,
+    entries.at(-1)?.index ?? -1,
+    target?.taskId === task.id,
+  )
   const float = useRef<HTMLDivElement>(null)
   const shown = state.kind === "ready"
   useThreadFollowsGrowth(thread, float, pinned, shown)
@@ -409,16 +417,13 @@ export function TranscriptView({
       </div>
     ) : null
 
-  const latest = away && (
-    <JumpToLatest
-      label={t("chatbar.latest")}
-      onClick={() => {
-        const el = thread.current
-        if (!el) return
-        pinned.current = true
-        el.scrollTop = el.scrollHeight
-      }}
-    />
+  const toLatest = () => {
+    pinned.current = true
+    thread.current?.scrollTo(0, thread.current.scrollHeight)
+    place.note()
+  }
+  const latest = (away || place.unread) && (
+    <JumpToLatest label={t(place.unread ? "chatbar.newBelow" : "chatbar.latest")} onClick={toLatest} />
   )
   const blank = entries.length === 0 && !screen
   const hello = blank && !live && startedOver
@@ -443,6 +448,7 @@ export function TranscriptView({
                 pinned.current = staysPinned(el, pinned.current, lastTop.current, EDGE_PX)
                 lastTop.current = el.scrollTop
                 setAway(below > AWAY_PX)
+                place.note()
                 if (el.scrollTop < EDGE_PX && canOlder) void older()
               }}
               onWheel={(e) => {

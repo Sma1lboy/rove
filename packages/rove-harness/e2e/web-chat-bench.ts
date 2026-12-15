@@ -43,16 +43,21 @@ function record({ drafts, turn }: { drafts: string[]; turn: string }): void {
   sessionStorage.setItem("rove.web.drafts", JSON.stringify(Object.fromEntries(drafts.map((key) => [key, "x"]))))
   const out: Row[] = []
   Reflect.set(window, "__bench", out)
-  Reflect.set(window, "__mark", (mark: string) => out.push({ t: performance.now(), mark }))
   const shown = (el: Element) => (el as HTMLElement).offsetParent !== null
   let prev = ""
+  Reflect.set(window, "__mark", (mark: string) => out.push({ t: performance.now(), mark }))
   const sample = () => {
     const chat = [...document.querySelectorAll('[data-tp-part="transcript"]')].find(shown)
     const rows = chat ? [...chat.querySelectorAll('[data-tp-part="entry"]')] : []
     const last = rows.at(-1)
-    if (!last) return
+    if (!last) {
+      prev = ""
+      return
+    }
     const box = last.getBoundingClientRect()
-    const send = [...document.querySelectorAll("button")].find((b) => /send|queue/i.test(b.getAttribute("aria-label") ?? ""))
+    const send = [...document.querySelectorAll("button")].find((b) =>
+      /send|queue/i.test(b.getAttribute("aria-label") ?? ""),
+    )
     const row = {
       n: rows.length,
       hi: Number(new RegExp(turn).exec(last.textContent ?? "")?.[1] ?? -1),
@@ -136,7 +141,9 @@ async function scrollBack(page: Page) {
     const top = await anchor?.evaluate((el) => el.getBoundingClientRect().top)
     const grew = await page
       .waitForFunction(
-        (n) => [...document.querySelectorAll('[data-tp-part="entry"]')].filter((el) => (el as HTMLElement).offsetParent).length > n,
+        (n) =>
+          [...document.querySelectorAll('[data-tp-part="entry"]')].filter((el) => (el as HTMLElement).offsetParent)
+            .length > n,
         had,
         { timeout: 2500 + lag * 6 },
       )
@@ -150,10 +157,13 @@ async function scrollBack(page: Page) {
     const now = await anchor?.evaluate((el) => (el.isConnected ? el.getBoundingClientRect().top : null))
     if (typeof now === "number" && typeof top === "number") moved = Math.max(moved, Math.abs(now - top))
   }
-  const said = await page.locator('[data-tp-part="transcript"]').filter({ visible: true }).evaluate(
-    (el, source) => [...(el.textContent ?? "").matchAll(new RegExp(source, "g"))].map((m) => Number(m[1])),
-    arg.turn as string,
-  )
+  const said = await page
+    .locator('[data-tp-part="transcript"]')
+    .filter({ visible: true })
+    .evaluate(
+      (el, source) => [...(el.textContent ?? "").matchAll(new RegExp(source, "g"))].map((m) => Number(m[1])),
+      arg.turn as string,
+    )
   const every = Array.from({ length: turns }, (_, i) => i + 1).every((turn) => said.includes(turn))
   return { pages, ms: Date.now() - began, moved: Math.round(moved), rows: await rows.count(), every }
 }
@@ -164,7 +174,9 @@ const add = (name: string, m: ReturnType<typeof measure>) => (results[name] ??= 
 let scroll: unknown = null
 try {
   for (let run = 0; run < Number(arg.runs); run++) {
-    const ctx = await browser.newContext(phone ? { ...devices["iPhone 14"] } : { viewport: { width: 1440, height: 900 } })
+    const ctx = await browser.newContext(
+      phone ? { ...devices["iPhone 14"] } : { viewport: { width: 1440, height: 900 } },
+    )
     const page = await ctx.newPage()
     page.setDefaultTimeout(20_000)
     if (arg.url && lag)
@@ -175,7 +187,10 @@ try {
       })
     await page.addInitScript(record, { drafts: (arg.drafts as string).split(","), turn: arg.turn as string })
     await page.goto(url)
-    await page.locator(arg.long as string).first().waitFor()
+    await page
+      .locator(arg.long as string)
+      .first()
+      .waitFor()
     await page.waitForTimeout(1200 + lag * 4)
     await dismiss(page)
     await press(page, arg.long as string, "first")
@@ -187,7 +202,10 @@ try {
     if (!phone) {
       await mark(page, "rapid")
       for (const row of [arg.other, arg.long, arg.other, arg.long, arg.other, arg.long]) {
-        await page.locator(row as string).first().click()
+        await page
+          .locator(row as string)
+          .first()
+          .click()
         await page.waitForTimeout(90)
       }
       await page.waitForTimeout(SETTLE_MS)
@@ -195,10 +213,20 @@ try {
     }
     await page.reload()
     if (phone) {
-      await page.locator(arg.long as string).filter({ visible: true }).first().waitFor()
+      const listed = page
+        .locator(arg.long as string)
+        .filter({ visible: true })
+        .first()
+      const chat = page.locator('[data-tp-part="transcript"] [data-tp-part="entry"]').filter({ visible: true }).first()
+      await listed.or(chat).first().waitFor()
+      const stayed = !(await listed.count())
+      if (stayed) {
+        await page.waitForTimeout(SETTLE_MS + 1500)
+        add("reload, stays in the chat", measure(await samples(page), null, turns))
+      }
       await dismiss(page)
       await press(page, arg.long as string, "reopen")
-      add("reload, then open", measure(await samples(page), "reopen", turns))
+      add(stayed ? "back to the list, then open" : "reload, then open", measure(await samples(page), "reopen", turns))
     } else {
       await page.waitForTimeout(SETTLE_MS + 1500)
       add("reload", measure(await samples(page), null, turns))
