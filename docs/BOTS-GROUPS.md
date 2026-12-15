@@ -32,7 +32,7 @@ Bots that stay quiet leave no line in the chat. Errors, unavailable bots, a stop
 
 Above the composer, a strip shows the faces of the bots working right now (up to three, then **+N**) and what they are doing: reading, up next or replying. Click it to stop one bot or all of them. The first decisions run three at a time. **Stop** in the composer works at any time and ends every call that is running.
 
-How a bot decides: it gets its `SOUL.md`, your message, and what was already said, and answers yes or no in one line. Bots you mention skip this and answer. With Claude this is a bare one-turn call with no tools, settings or MCP servers, at low effort, on the same model and endpoint. Codex runs it at low reasoning effort with its usual setup. Other engines get the plain call. An answer that is not the expected line counts as a failure, never as a yes.
+How a bot decides: it gets its `SOUL.md`, your message, and what was already said, and answers yes or no in one line. Bots you mention skip this and answer. With Claude this is a bare one-turn call with no tools, settings or MCP servers, at low effort, on the same model and endpoint. Codex runs it at low reasoning effort with its usual setup. Other engines get the plain call. An answer that is not the expected line counts as a failure, never as a yes. A bot you did not call (no @, no message to everyone, not the author you quoted) that fails, while deciding or while replying, stays out of the conversation; Members shows **Engine error** next to it while the latest message has that failure as its last result. A bot you called that fails says so in the conversation.
 
 ## The chat
 

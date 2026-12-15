@@ -74,3 +74,46 @@ test("the working strip lists only bots with a live row, and nothing once the tu
   expect(working({ seq: 4, text: "q", ended: "stopped", replies: [{ member: alfred, state: "stopped" }] })).toEqual([])
   expect(working(null)).toEqual([])
 })
+
+test("only a called bot's failure shows in the stream; an uncalled one shows an engine error in Members", async () => {
+  const { engineErrors, turnMessages } = await import("../src/bot-group-messages.ts")
+  const failed = "failed" as const
+  const shown = (t: Parameters<typeof turnMessages>[0]) => turnMessages(t).flatMap((m) => (m.who ? [m.who.id] : []))
+  const named = {
+    seq: 7,
+    text: "@alfred hi",
+    replies: [
+      { id: 1, member: alfred, state: failed },
+      { id: 2, member: yuzu, state: failed, stage: "judge" as const },
+    ],
+  }
+  expect(shown(named)).toEqual(["alfred"])
+  expect([...engineErrors(named)]).toEqual(["T-yuzu"])
+  const joined = { seq: 8, text: "这个怎么修", replies: [{ id: 1, member: yuzu, state: failed }] }
+  expect(shown(joined)).toEqual([])
+  expect([...engineErrors(joined)]).toEqual(["T-yuzu"])
+  const all = {
+    seq: 9,
+    text: "@everyone ready?",
+    replies: [
+      { member: alfred, state: failed },
+      { member: yuzu, state: failed },
+    ],
+  }
+  expect(shown(all)).toEqual(["alfred", "yuzu"])
+  expect([...engineErrors(all)]).toEqual([])
+  const quoted = { ...joined, quote: { ref: "6.1", excerpt: "x", member: yuzu } }
+  expect(shown(quoted)).toEqual(["yuzu"])
+  const kept = {
+    seq: 10,
+    text: "hm",
+    replies: [
+      { member: alfred, state: "unavailable" as const },
+      { member: yuzu, state: "stopped" as const },
+    ],
+  }
+  expect(shown(kept)).toEqual(["alfred", "yuzu"])
+  const later = { ...named, replies: [...named.replies, { id: 3, member: yuzu, state: "silent" as const }] }
+  expect([...engineErrors(later)]).toEqual([])
+  expect([...engineErrors(null)]).toEqual([])
+})

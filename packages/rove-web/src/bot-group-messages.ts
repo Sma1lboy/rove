@@ -4,6 +4,7 @@ import {
   type GroupReply,
   type GroupTurn,
   groupBusy,
+  groupOwed,
 } from "@sma1lboy/rove-core/bots/group.ts"
 import { useCallback, useEffect, useRef, useState } from "react"
 import type { AppModel } from "./model.ts"
@@ -18,7 +19,6 @@ export interface GroupMsg {
   readonly quote?: GroupQuote
   readonly files?: GroupTurn["files"]
   readonly board?: readonly string[]
-  readonly stage?: GroupReply["stage"]
 }
 
 export type Act = "reading" | "next" | "replying"
@@ -35,6 +35,19 @@ export function working(turn: GroupTurn | null): { member: GroupMember; act: Act
 }
 
 const SHOWN = new Set<GroupReply["state"]>(["done", "failed", "unavailable", "interrupted", "stopped"])
+function uncalledFailures(turn: GroupTurn): (r: GroupReply) => boolean {
+  if (!turn.replies.some((r) => r.state === "failed")) return () => false
+  const members = [...new Map(turn.replies.map((r) => [r.member.taskId, r.member])).values()]
+  const owed = new Set(groupOwed(members, turn).map((m) => m.taskId))
+  return (r) => r.state === "failed" && !owed.has(r.member.taskId)
+}
+
+export function engineErrors(turn: GroupTurn | null): Set<string> {
+  if (!turn) return new Set()
+  const hidden = uncalledFailures(turn)
+  const last = new Map(turn.replies.map((r) => [r.member.taskId, r]))
+  return new Set([...last].flatMap(([taskId, r]) => (hidden(r) ? [taskId] : [])))
+}
 
 export function turnMessages(turn: GroupTurn): GroupMsg[] {
   const owner: GroupMsg = {
@@ -47,8 +60,9 @@ export function turnMessages(turn: GroupTurn): GroupMsg[] {
     ...(turn.quote && { quote: turn.quote }),
     ...(turn.files && { files: turn.files }),
   }
+  const hidden = uncalledFailures(turn)
   const rows = turn.replies.flatMap((row, i) =>
-    SHOWN.has(row.state)
+    SHOWN.has(row.state) && !hidden(row)
       ? [
           {
             ref: `${turn.seq}.${row.id ?? i + 1}`,
@@ -58,7 +72,6 @@ export function turnMessages(turn: GroupTurn): GroupMsg[] {
             text: row.text ?? "",
             ...(row.at && { at: row.at }),
             ...(row.board && { board: row.board }),
-            ...(row.stage && { stage: row.stage }),
           },
         ]
       : [],
