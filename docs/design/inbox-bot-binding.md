@@ -100,5 +100,5 @@ cannot know whether the bot then finished the turn; a bot whose engine dies show
   name never claims older messages. The bridge asks only while
   Webhooks rows exist, again when `bridge/inbox.json`, the row set or the bot list changes, and marks those
   rows `inboxBot` in the tasks payload; the web rail leaves them out unless the search is on. Nothing is written to them.
-- CLI: `token add --bot ID|self`, `token bind ID --bot ID|self`, `token unbind ID`, `token issue ID`, `token edit ID|NAME [--name NAME] [--icon ICON|default]`; `list`
+- CLI: `token add --bot ID|self`, `token bind ID --bot ID|self`, `token unbind ID`, `token issue ID`, `token edit ID|NAME [--name NAME] [--icon ICON|default]` (a bot's session may run it on any channel); `list`
   shows the target.

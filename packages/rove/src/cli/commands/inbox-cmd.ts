@@ -17,7 +17,7 @@ const USAGE = `Usage:
   ${CLI} token bind ID|NAME... --bot BOT|self   later messages go to that bot's chat as a turn it handles
   ${CLI} token unbind ID|NAME...                back to notify only
   ${CLI} token issue ID                a new secret, shown once; the old one stops at once
-  ${CLI} token edit ID|NAME [--name NAME] [--icon ICON|default]   only the name or icon changes; the token, address, target and history stay
+  ${CLI} token edit ID|NAME [--name NAME] [--icon ICON|default]   only the name or icon changes; the token, address, target and history stay. A bot may run it too
   ${CLI} token webhook ID|NAME on [--github] | rotate | off   a private webhook URL (and GitHub secret), shown once
   ${CLI} token revoke ID
   ${CLI} rotate [--server URL]        new address and key; every old address stops working
@@ -45,7 +45,7 @@ can then make the bot work and spend its engine quota. Run from a bot's own sess
 makes a channel with no secret yet and prints a link the owner presses to get it, once. From a bot's
 session, bind --bot self takes existing notify-only channels (or ones on another bot) at once, and unbind
 gives back only channels bound to that bot; several at once all change or none do.
-NAME is what you read (any language, spaces allowed) and no two channels share one; rename changes it.
+NAME is what you read (any language, spaces allowed) and no two channels share one; token edit --name changes it.
 ID is the fixed handle revoke takes: a random ch-<hex> unless --id gives one (lowercase letters, digits, - and _).
 ICON is what a message from the channel shows beside its name: ${INBOX_ICONS.join(", ")} (default inbox).`
 
@@ -334,7 +334,6 @@ async function tokenCmd(argv: string[]): Promise<void> {
     const { values, positionals } = parseArgs({ args: rest, allowPositionals: true, options })
     if (positionals.length !== 1 || (values.name === undefined && values.icon === undefined))
       throw new UsageError("token edit needs one channel id or name and --name NAME, --icon ICON or both")
-    ownerOnly("Changing a channel")
     const res = await rpc<{ id: string; name: string; icon: string | null }>("inbox.tokenEdit", {
       id: positionals[0],
       ...(values.name !== undefined ? { name: values.name } : {}),
