@@ -14,6 +14,8 @@ import { relayClientUrl } from "./relay-client-urls.ts"
 
 const staged = process.argv[2]
 const out = staged ?? "dist"
+if (existsSync(`${out}/build.json`))
+  process.env.ROVE_WEB_BUILD = JSON.parse(readFileSync(`${out}/build.json`, "utf8")).id
 
 await build({
   base: "/relay-client/",

@@ -1,4 +1,5 @@
-import { type ClipboardEvent, type DragEvent, type ReactNode, type RefObject, useRef, useState } from "react"
+import { type ClipboardEvent, type DragEvent, type ReactNode, type RefObject, useEffect, useRef, useState } from "react"
+import { holdReload } from "../desktop/version-reload.ts"
 import { storeAttachment } from "../kanban/kanban-attach.ts"
 import { isTouch } from "../keys/key-hints.ts"
 import type { AppModel } from "../model.ts"
@@ -195,6 +196,8 @@ export function useAttachments(model: AppModel, onError: (message: string) => vo
     return list.current
   }
   const remove = (id: string) => update((now) => now.filter((a) => a.id !== id))
+  const unsaved = attachments.some((a) => !keepKey || a.path === undefined)
+  useEffect(() => (unsaved ? holdReload() : undefined), [unsaved])
   const restore = (files: readonly { readonly path: string; readonly name: string }[]) =>
     update((now) => [...now, ...files.map((f) => ({ id: `${Date.now()}-${nextId++}`, size: 0, mime: "", ...f }))])
   return { attachments, attach, remove, ready, restore, clear: () => update(() => []) }
