@@ -27,7 +27,7 @@ targets:
     platform: iOS
     sources:
       - path: Sources/RoveMobile
-      # The palette, widget snapshot and Live Activity types, compiled into the app and RoveWidgets alike.
+      # The palette and widget snapshot, compiled into the app and RoveWidgets alike.
       - path: Sources/RoveWidgetShared
       # The demo's page and the relay loader from scripts/build-demo-web.sh, run by hand (the archive Mac has no bun); a folder so its
       # assets/ keeps its paths.
@@ -84,8 +84,6 @@ targets:
         NSSpeechRecognitionUsageDescription: While you hold the talk button, Rove shows your words as you say them using Apple's speech recognition.
         # Only system TLS/WSS; no custom or non-exempt cryptography. Skips the export-compliance prompt per build.
         ITSAppUsesNonExemptEncryption: false
-        # The sessions activity on the Lock Screen and in the Dynamic Island (Shell/WidgetSync.swift).
-        NSSupportsLiveActivities: true
         CFBundleIconName: AppIcon
         CFBundleURLTypes:
           - CFBundleURLName: run.rove.app

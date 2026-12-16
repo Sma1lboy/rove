@@ -1,7 +1,7 @@
 import XCTest
 @testable import RoveMobile
 
-/// The page's `sessions:` report → what the widgets and the Live Activity show, and the link a row opens.
+/// The page's `sessions:` report → what the widget shows, and the link a row opens.
 final class WidgetTests: XCTestCase {
     private func s(_ id: String, _ state: RoveWidgetSession.State) -> RoveWidgetSession {
         RoveWidgetSession(id: id, title: id, state: state, project: nil)
@@ -33,20 +33,5 @@ final class WidgetTests: XCTestCase {
         for other in ["rove://pair?url=http://h/", "rove://task/", "rove://task/a/b", "https://task/abc"] {
             XCTAssertNil(RoveTaskLink.taskId(try XCTUnwrap(URL(string: other))), other)
         }
-    }
-
-    func testActivityStartsWhileSessionsAreLiveAndEndsWhenAllIdle() {
-        let busy = RoveWidgetSnapshot(sessions: [s("n1", .needs), s("r1", .running), s("r2", .running)])
-        let state = RoveSessionActivityAttributes.ContentState(busy)
-        XCTAssertEqual(state.top.map(\.id), ["n1", "r1"])
-
-        XCTAssertEqual(RoveActivityStep.next(current: nil, snapshot: busy), .start(state))
-        XCTAssertEqual(RoveActivityStep.next(current: state, snapshot: busy), .none)
-        let fewer = RoveWidgetSnapshot(sessions: [s("r1", .running)])
-        XCTAssertEqual(RoveActivityStep.next(current: state, snapshot: fewer), .update(.init(fewer)))
-        // Errors alone don't keep it up: nothing is running and nothing waits on you.
-        let idle = RoveWidgetSnapshot(sessions: [s("e1", .error)])
-        XCTAssertEqual(RoveActivityStep.next(current: state, snapshot: idle), .end)
-        XCTAssertEqual(RoveActivityStep.next(current: nil, snapshot: idle), .none)
     }
 }
