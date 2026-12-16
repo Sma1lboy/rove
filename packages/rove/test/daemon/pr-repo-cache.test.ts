@@ -70,7 +70,6 @@ describe("pr repo cache pure logic", () => {
 let tmp: string
 let clock: number
 const savedPath = process.env.PATH
-const savedEnv = { ...process.env }
 
 function file(name: string): string {
   return path.join(tmp, name)
@@ -124,7 +123,8 @@ esac
 })
 
 afterEach(() => {
-  process.env = { ...savedEnv }
+  process.env.PATH = savedPath
+  Reflect.deleteProperty(process.env, "FAKE_GH_DIR")
   fs.rmSync(tmp, { recursive: true, force: true })
 })
 
