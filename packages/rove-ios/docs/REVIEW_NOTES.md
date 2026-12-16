@@ -46,6 +46,8 @@ does what a web page cannot:
 - Haptic feedback on its own buttons and on the page's main actions, swipes and hold-to-talk.
 - A native screen when the computer can't be reached, with **retry** and the list of computers.
 - Opening links to other sites in Safari, instead of inside the app.
+- Home Screen and Lock Screen widgets, drawn natively. What a "From your mods" widget shows comes from the user's own
+  computer as data: text, numbers and a fixed set of layout pieces built into the app. No code is downloaded or run.
 - The demo, served from inside the app.
 
 **Microphone.** Recording runs only while the talk button is held. The audio goes to the user's own

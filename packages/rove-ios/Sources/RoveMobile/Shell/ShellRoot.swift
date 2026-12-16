@@ -43,6 +43,14 @@ final class ShellModel {
     func forget(_ computer: ShellComputer) {
         computers.removeAll { $0.id == computer.id }
         save()
+        ModWidgetSync.forget(computer)
+    }
+
+    /// A widget tap: its computer comes on screen, unless it already is.
+    func show(widget id: String) {
+        guard let kept = ModWidgetStore.load().first(where: { $0.widget.id == id }),
+              let owner = computers.first(where: { KeptModWidget.key($0.id) == kept.computer }), owner != current else { return }
+        use(owner)
     }
 
     private func save() {
@@ -62,7 +70,7 @@ struct ShellRoot: View {
     /// For the can't-reach screen's details: when the page last loaded, and when this failure began.
     @State private var lastLoaded: Date?
     @State private var failedAt: Date?
-    @State private var openTask: String?
+    @State private var open: PageOpen?
     @State private var attachSession: AttachSession?
     /// Cold launch only: the dynamic wordmark stays over the shell until it has played and there is something to show.
     @State private var splash = true
@@ -83,7 +91,7 @@ struct ShellRoot: View {
                              } },
                              onSwitch: { switching = true }, onPage: { page = $0 },
                              onLoaded: { lastLoaded = Date() }, onHost: { model.name($0) },
-                             openTask: openTask, onOpenedTask: { openTask = nil },
+                             open: open, onOpened: { open = nil },
                              onAttach: { attachSession = $0 })
                     .ignoresSafeArea()
                     .overlay { if let failure { failed(computer, failure).environment(\.colorScheme, scheme ?? system) } }
@@ -123,7 +131,14 @@ struct ShellRoot: View {
             if ready { withAnimation(.easeOut(duration: 0.35)) { splash = false } }
         }
         .onOpenURL { url in
-            if let id = RoveTaskLink.taskId(url) { openTask = id } else { try? model.pair(url.absoluteString) }
+            if let id = RoveTaskLink.taskId(url) {
+                open = .task(id)
+            } else if let id = ModWidgetLink.widgetId(url) {
+                model.show(widget: id)
+                open = .widget(id)
+            } else {
+                try? model.pair(url.absoluteString)
+            }
         }
     }
 

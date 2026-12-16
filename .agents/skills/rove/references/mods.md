@@ -15,6 +15,7 @@ the working order and the traps.
 | a terminal pane beside the engine | `[[panes]]` (cwd is the task worktree) |
 | a setting the user edits | `[[settings]]` (read with `. "$ROVE_MOD_CONFIG_DIR/.env"`) |
 | a page of its own on the rail, in TUI and web | `[process]` (one long-lived process drawing element trees) |
+| an iPhone Home or Lock Screen widget (小组件): a to-do list, a countdown, anything | `[[widgets]]` + `layout.json`; test with `rove mod widget <mod>.<widget>` (`docs/MOD-WIDGETS.md`) |
 
 ## Steps
 
@@ -49,6 +50,10 @@ the working order and the traps.
   Write it there; do not hard-code paths.
 - **`[process]` stdout is the protocol.** Log to stderr. `import.meta.dirname` needs Node
   20.11 or later.
+- **A widget is its own small mod.** It needs no page, session or repo. Copy
+  `packages/rove-mod-sdk/examples/todo`, change the script and `layout.json`, and run
+  `rove mod widget` until it exits 0. The user then turns it on in the Rove iPhone app
+  (Settings → Widgets) and adds it from the Home Screen; you cannot do that part.
 - **Other surfaces show elsewhere.** Actions, events and settings draw nothing on the
   rail: if the user expects to see something there, the mod needs a `[process]`.
 - **Do not confuse a Rove mod with the Claude Code `plugin-authoring` skill.** That

@@ -18,16 +18,19 @@ Native features in the app: QR scanner, Keychain storage for paired computers, m
 | `ws(s)://host[:port]/?token=…` (`pair:`) | Web client on the same host and port |
 | `rove://pair?url=<encoded link>` | Opens the app and loads the wrapped link |
 | `rove://task/<id>` | Opens that session in the computer on screen (widget rows use it) |
+| `rove://widget/<id>` | Opens Settings → Widgets at that mod widget, on the computer it came from |
 
 3. Approve the phone on your computer when using the relay. The app stores the link in the iOS Keychain and reconnects on launch.
 
 **Managing multiple computers:** pairing another computer adds it to your list (pairing the same host and port replaces its link). Tap the computer name beside `[ rove ]` (or hold two fingers on the page) to switch computers, forget one, or pair a new one.
 
-## Widget
+## Widgets
 
 Add the **Rove sessions** widget (small or medium) to see how many sessions are running, waiting on you, or failed. The medium widget lists up to three, waiting ones first; tap a row to open that session.
 
 It shows the computer that is open in the app, as of the last time the app was open: the page reports its sessions to the app, and iOS doesn't let the app update it in the background.
+
+**From your mods** shows what a [mod on your computer draws](MOD-WIDGETS.md): a to-do list, a countdown, anything. It comes in small, medium and a Lock Screen rectangle, and shows only what you turned on in Settings → Widgets.
 
 ## Security
 

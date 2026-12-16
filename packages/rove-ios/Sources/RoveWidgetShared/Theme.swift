@@ -48,6 +48,18 @@ enum Theme {
     /// Not an error and not terracotta: it asks for a look, never for action.
     static let warning = dyn(0x8A6220, 0xE8C96B)
 
+    /// The colour a mod widget's layout names (`WIDGET_TONES` in rove-mod-sdk).
+    static func tone(_ name: String) -> Color {
+        switch name {
+        case "accent": accent
+        case "muted": muted
+        case "success": success
+        case "warning": warning
+        case "error": error
+        default: ink
+        }
+    }
+
     /// rove-web's neutral glass (glass.ts) as a solid: inset at 60% over paper (opaque, so the shadow stays outside),
     /// an ink edge at 12%, `--shadow-popover`.
     static let glassFill = dyn(0xF0EEE8, 0x22211F)

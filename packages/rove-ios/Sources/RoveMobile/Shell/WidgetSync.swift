@@ -33,6 +33,28 @@ final class WidgetSync {
     }
 }
 
+/// Carries the widgets a computer's mods draw (`widgets` channel) to the Home and Lock Screen. The computer already
+/// waits for a quiet moment and sends only changes, so each message is one write and one reload.
+enum ModWidgetSync {
+    static func report(_ body: String, from computer: ShellComputer) {
+        guard let fresh = ModWidgetStore.parse(body) else { return }
+        replace { ModWidgetStore.merged(fresh, computer: KeptModWidget.key(computer.id), source: computer.display, into: $0) }
+    }
+
+    static func forget(_ computer: ShellComputer) {
+        replace { $0.filter { $0.computer != KeptModWidget.key(computer.id) } }
+    }
+
+    private static func replace(_ change: ([KeptModWidget]) -> [KeptModWidget]) {
+        let kept = ModWidgetStore.load()
+        let next = change(kept)
+        guard next != kept else { return }
+        ModWidgetStore.save(next)
+        WidgetCenter.shared.reloadTimelines(ofKind: ModWidgetStore.homeKind)
+        WidgetCenter.shared.reloadTimelines(ofKind: ModWidgetStore.lockKind)
+    }
+}
+
 /// The removed Live Activity's type, kept only so the cleanup above finds it: ActivityKit matches on this name.
 struct RoveSessionActivityAttributes: ActivityAttributes {
     struct ContentState: Codable, Hashable {}

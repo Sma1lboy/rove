@@ -2,6 +2,15 @@ import CryptoKit
 import SwiftUI
 import WebKit
 
+/// The page opens what a widget tap named, by the event it listens for.
+struct PageOpen: Equatable {
+    var event: String
+    var id: String
+
+    static func task(_ id: String) -> PageOpen { PageOpen(event: "rove-open-task", id: id) }
+    static func widget(_ id: String) -> PageOpen { PageOpen(event: "rove-open-widget", id: id) }
+}
+
 /// rove-web, full screen. The page owns layout, safe areas (`viewport-fit=cover` + `env(safe-area-inset-*)`), the
 /// soft keyboard (`viewport.ts`) and its own back swipe; this view only keeps WebKit's browser habits out of the way.
 struct WebShellView: UIViewRepresentable {
@@ -16,9 +25,9 @@ struct WebShellView: UIViewRepresentable {
     var onLoaded: () -> Void = {}
     /// The page's computer, by the name its bridge gives (`host:<name>` on the shell channel).
     var onHost: (String) -> Void = { _ in }
-    /// A session a widget tap named (`rove://task/<id>`), opened once the page has its task list.
-    var openTask: String?
-    var onOpenedTask: () -> Void = {}
+    /// What a widget tap named, opened once the page has its task list.
+    var open: PageOpen?
+    var onOpened: () -> Void = {}
     /// Native attachment sheet request from `native-attach.ts` (`window.webkit.messageHandlers.attach`).
     var onAttach: (AttachSession) -> Void = { _ in }
 
@@ -60,6 +69,9 @@ struct WebShellView: UIViewRepresentable {
             } });
             """, injectionTime: .atDocumentStart, forMainFrameOnly: true))
         config.userContentController.add(context.coordinator, name: "clipboard")
+        // The widgets this computer's mods draw (rove-web `widget-feed.ts`). The page shows its Widgets settings only
+        // where this channel exists, so the demo, which has no computer to keep them current, goes without.
+        if computer.url.scheme != DemoWeb.scheme { config.userContentController.add(context.coordinator, name: "widgets") }
         let web = WKWebView(frame: .zero, configuration: config)
         web.navigationDelegate = context.coordinator
         web.uiDelegate = context.coordinator
@@ -103,14 +115,18 @@ struct WebShellView: UIViewRepresentable {
         private static let failGrace: TimeInterval = 8
         /// Where each running download lands, for the share sheet once it finishes.
         private var saving: [WKDownload: URL] = [:]
-        /// The page has reported its sessions, so it is listening for `rove-open-task`.
+        /// The page has reported its sessions, so it is listening for what `PageOpen` sends.
         private var listening = false
+        /// The page on screen belongs to `parent.computer`: false from a switch until the new page replaces the old,
+        /// which may still be talking.
+        private var committed = false
 
         init(_ parent: WebShellView) { self.parent = parent }
 
         func load(_ web: WKWebView) {
             parent.onFail(nil)
             listening = false
+            committed = false
             // Always the paired link, fragment included: rove-web re-reads the token from it, so a page whose
             // storage was cleared signs back in without the user re-pairing.
             let url = parent.computer.url
@@ -163,6 +179,9 @@ struct WebShellView: UIViewRepresentable {
             } else if message.name == "clipboard" {
                 // Only the page itself: the browser panel's frames are other people's sites.
                 if message.frameInfo.isMainFrame { UIPasteboard.general.string = body }
+            } else if message.name == "widgets" {
+                // Only the page itself, as above.
+                if committed, message.frameInfo.isMainFrame { ModWidgetSync.report(body, from: parent.computer) }
             } else if message.name == "shell" {
                 if body == "computers" { parent.onSwitch() }
                 else if body.hasPrefix("host:") { parent.onHost(String(body.dropFirst(5))) }
@@ -177,10 +196,10 @@ struct WebShellView: UIViewRepresentable {
         }
 
         func openPending(_ web: WKWebView) {
-            guard listening, let id = parent.openTask else { return }
-            parent.onOpenedTask()
-            web.callAsyncJavaScript("window.dispatchEvent(new CustomEvent('rove-open-task', { detail: id }))",
-                                   arguments: ["id": id], in: nil, in: .page, completionHandler: nil)
+            guard listening, let open = parent.open else { return }
+            parent.onOpened()
+            web.callAsyncJavaScript("window.dispatchEvent(new CustomEvent(event, { detail: id }))",
+                                   arguments: ["event": open.event, "id": open.id], in: nil, in: .page, completionHandler: nil)
         }
 
         private func sameOrigin(_ url: URL) -> Bool {
@@ -258,6 +277,8 @@ struct WebShellView: UIViewRepresentable {
                 if let web, self.parent.computer.url == url { web.load(URLRequest(url: url)) }
             }
         }
+
+        func webView(_ web: WKWebView, didCommit nav: WKNavigation!) { committed = true }
 
         func webView(_ web: WKWebView, didFinish nav: WKNavigation!) {
             failingSince = nil
