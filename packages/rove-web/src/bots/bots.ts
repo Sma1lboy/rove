@@ -94,7 +94,7 @@ export interface BotFace {
   readonly off?: readonly string[]
 }
 
-export const botPart = (name: string): string => new URL(`./bot-avatars/parts/${name}.webp`, import.meta.url).href
+export const botPart = (name: string): string => new URL(`../bot-avatars/parts/${name}.webp`, import.meta.url).href
 
 const warmed: HTMLImageElement[] = []
 

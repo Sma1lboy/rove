@@ -1,4 +1,8 @@
 export const en = {
+  newBuild: {
+    title: "A newer version of this page is ready",
+    reload: "Reload",
+  },
   quote: {
     action: "Quote",
     title: "Put the selection in the prompt as a quote",
@@ -8,6 +12,10 @@ export const en = {
 }
 
 export const zh: typeof en = {
+  newBuild: {
+    title: "页面有新版本",
+    reload: "刷新",
+  },
   quote: {
     action: "引用",
     title: "把选中的内容作为引用放进提示词",

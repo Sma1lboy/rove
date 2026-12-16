@@ -7,7 +7,8 @@ import { type ReactNode, StrictMode } from "react"
 import { createRoot } from "react-dom/client"
 import { App } from "./app.tsx"
 import { BridgeClient, bridgeUrl } from "./bridge.ts"
-import { reloadOnStaleChunk, watchBridgeVersion } from "./desktop/version-reload.ts"
+import { browserDeps, reloadOnStaleChunk, watchBridgeVersion } from "./desktop/version-reload.ts"
+import { t } from "./i18n/index.ts"
 import { trapDialogFocus } from "./lib/focus-trap.ts"
 import { longPressOpensMenus } from "./lib/long-press.ts"
 import { revealScrollbarsOnScroll } from "./lib/scroll-reveal.ts"
@@ -26,6 +27,7 @@ import { captureErrors } from "./shell/crash-log.ts"
 import { CrashBoundary } from "./shell/crash-screen.tsx"
 import { isPromptPush, openPrompt } from "./transcript/prompt-dialog.tsx"
 import "./tailwind.css"
+import { toast } from "./ui.ts"
 
 captureErrors()
 reloadOnStaleChunk()
@@ -51,7 +53,10 @@ function start(token: string): void {
     if (isPromptPush(data)) openPrompt(client, data)
   })
   watchPanel(model, client)
-  watchBridgeVersion(client)
+  watchBridgeVersion(
+    client,
+    browserDeps((run) => toast(t("newBuild.title"), "info", { label: t("newBuild.reload"), run })),
+  )
   client.start()
   show(<App model={model} />)
 }

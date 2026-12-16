@@ -11,6 +11,16 @@ const woff2Only: Plugin = {
       : null,
 }
 
+const webBuild = process.env.ROVE_WEB_BUILD || `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`
+process.env.ROVE_WEB_BUILD = webBuild
+const buildId: Plugin = {
+  name: "build-id",
+  apply: "build",
+  generateBundle() {
+    this.emitFile({ type: "asset", fileName: "build.json", source: JSON.stringify({ id: webBuild }) })
+  },
+}
+
 const bridge = process.env.ROVE_BRIDGE_URL ?? "ws://127.0.0.1:7878"
 const bridgeHttp = bridge.replace(/^ws/, "http")
 
@@ -25,7 +35,8 @@ export default defineConfig({
       "/themes": { target: bridgeHttp },
     },
   },
-  plugins: [woff2Only, react(), tailwindcss()],
+  define: { __ROVE_WEB_BUILD__: JSON.stringify(webBuild) },
+  plugins: [woff2Only, buildId, react(), tailwindcss()],
   worker: { format: "es" },
   build: {
     outDir: "dist",
