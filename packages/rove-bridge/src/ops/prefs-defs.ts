@@ -96,7 +96,7 @@ import { channelOf } from "@sma1lboy/rove-core/version.ts"
 import { SESSION_SHELL_KEY, resolveSessionShell } from "@sma1lboy/rove-daemon/daemon/platform-shell"
 import { BridgeError } from "../protocol.ts"
 import {
-  MAX_RAIL_VIEWS,
+  MAX_PINS,
   RAIL_SORTS,
   type WorkspaceViewsPref,
   checkRailViews,
@@ -345,7 +345,7 @@ export const PREF_DEFS: Readonly<Record<string, PrefDef>> = {
     read: (s) => pinIds(s["web.rail.pins"]) ?? [],
     check: (name, raw) => {
       const ids = pinIds(raw)
-      if (!ids) throw new BridgeError("BAD_ARGS", `${name} must be at most ${MAX_RAIL_VIEWS} session ids`)
+      if (!ids) throw new BridgeError("BAD_ARGS", `${name} must be at most ${MAX_PINS} session ids`)
       return ids
     },
     write: ((v: string[]) => ({ "web.rail.pins": v.length === 0 ? undefined : v })) as Shared["write"],

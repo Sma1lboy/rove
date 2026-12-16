@@ -3,6 +3,7 @@ import { BridgeError } from "../protocol.ts"
 export const RAIL_SORTS = ["activity", "recent", "attention", "name", "default"] as const
 const WORKSPACE_GROUPS = ["project", "state"] as const
 export const MAX_RAIL_VIEWS = 200
+export const MAX_PINS = 1000
 const MAX_VIEW_KEY = 512
 type WorkspaceViewPref = {
   readonly group?: (typeof WORKSPACE_GROUPS)[number]
@@ -59,7 +60,7 @@ export function checkRailViews(name: string, raw: unknown): WorkspaceViewsPref {
 
 export const pinIds = (raw: unknown): string[] | null =>
   Array.isArray(raw) &&
-  raw.length <= MAX_RAIL_VIEWS &&
+  raw.length <= MAX_PINS &&
   raw.every((id) => typeof id === "string" && id && id.length <= MAX_VIEW_KEY)
     ? raw
     : null

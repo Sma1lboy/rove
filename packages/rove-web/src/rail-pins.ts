@@ -28,7 +28,13 @@ prefsStore.subscribe(() => {
   if (loaded && Array.isArray(prefs.railPins)) show(prefs.railPins)
 })
 
-export function placePin(tasks: readonly TaskRow[], fromId: string, toId: string, side: "above" | "below"): void {
+export function placePin(
+  tasks: readonly TaskRow[],
+  every: readonly TaskRow[],
+  fromId: string,
+  toId: string,
+  side: "above" | "below",
+): void {
   const pins = railPins.get()
   const rank = pinRank(pins)
   const ids = tasks
@@ -39,7 +45,8 @@ export function placePin(tasks: readonly TaskRow[], fromId: string, toId: string
   const at = ids.indexOf(toId)
   if (at < 0) return
   ids.splice(side === "above" ? at : at + 1, 0, fromId)
-  const next = [...ids, ...pins.filter((id) => !ids.includes(id))]
+  const live = new Set(every.filter((task) => task.pinned).map((task) => task.id))
+  const next = [...ids, ...pins.filter((id) => !ids.includes(id) && live.has(id))]
   show(next)
   savePref("railPins", next)
 }

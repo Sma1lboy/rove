@@ -185,7 +185,13 @@ export function useRowDrag(
         return
       }
       if (latest.current.pinsOnly) {
-        placePin(latest.current.tasks, now.from.id, now.to.id, now.side)
+        placePin(
+          latest.current.tasks,
+          model.tasks.get()?.tasks ?? latest.current.tasks,
+          now.from.id,
+          now.to.id,
+          now.side,
+        )
         return land.current()
       }
       if (isBot(now.from)) return settle(moveBot(model, now.from, now.to, now.side === "above" ? "before" : "after"))

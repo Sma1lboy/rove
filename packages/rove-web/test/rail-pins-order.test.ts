@@ -76,12 +76,26 @@ test("Latest keeps its own pin order across projects, unaffected by activity; un
   ])
 })
 
-test("dropping a pinned row in Latest saves the new order, keeping pins this view does not show", () => {
+test("dropping a pinned row in Latest saves the new order, keeping pinned sessions this view does not show", () => {
   const now = prefsStore.get()
   prefsStore.set({ ...now, loaded: true, prefs: { ...now.prefs, railPins: ["gone", "p-old"] } })
   expect(railPins.get()).toEqual(["gone", "p-old"])
-  placePin(tasks, "q-pin", "p-old", "above")
-  expect(railPins.get()).toEqual(["q-pin", "p-old", "p-new", "gone"])
-  expect(prefsStore.get().prefs.railPins).toEqual(["q-pin", "p-old", "p-new", "gone"])
-  expect(JSON.parse(memory.get("rove.railPins") ?? "[]")).toEqual(["q-pin", "p-old", "p-new", "gone"])
+  const hidden = session("hidden-pin", "/w/app", 9, 3, true)
+  placePin(tasks, [...tasks, hidden], "q-pin", "p-old", "above")
+  expect(railPins.get()).toEqual(["q-pin", "p-old", "p-new"])
+  expect(prefsStore.get().prefs.railPins).toEqual(["q-pin", "p-old", "p-new"])
+  expect(JSON.parse(memory.get("rove.railPins") ?? "[]")).toEqual(["q-pin", "p-old", "p-new"])
+})
+
+test("pins that were unpinned or deleted are dropped on the next save, a pin the filter hides keeps its place", () => {
+  const now = prefsStore.get()
+  const stale = Array.from({ length: 300 }, (_, i) => `old-${i}`)
+  const hidden = session("hidden-pin", "/w/app", 9, 3, true)
+  const unpinned = session("was-pinned", "/w/app", 10, 3)
+  prefsStore.set({
+    ...now,
+    prefs: { ...now.prefs, railPins: [...stale, "hidden-pin", "was-pinned", "p-new", "p-old"] },
+  })
+  placePin(tasks, [...tasks, hidden, unpinned], "p-old", "p-new", "above")
+  expect(railPins.get()).toEqual(["p-old", "p-new", "q-pin", "hidden-pin"])
 })

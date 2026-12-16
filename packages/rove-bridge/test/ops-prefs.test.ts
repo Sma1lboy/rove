@@ -129,6 +129,12 @@ describe("prefs.get", () => {
     expect(s.state["web.rail.pins"]).toBeUndefined()
     await expect(call(ops, "prefs.set", { key: "railPins", value: [1] })).rejects.toMatchObject({ code: "BAD_ARGS" })
     await expect(call(ops, "prefs.set", { key: "railPins", value: "t-1" })).rejects.toMatchObject({ code: "BAD_ARGS" })
+    const many = Array.from({ length: 1000 }, (_, i) => `t-${i}`)
+    await call(ops, "prefs.set", { key: "railPins", value: many })
+    expect(s.state["web.rail.pins"]).toEqual(many)
+    await expect(call(ops, "prefs.set", { key: "railPins", value: [...many, "t-x"] })).rejects.toMatchObject({
+      code: "BAD_ARGS",
+    })
   })
 
   test("monoFont and uiFont trim valid names, clear to default, normalize bad stored values, and reject invalid input", async () => {
