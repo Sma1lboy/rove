@@ -32,6 +32,7 @@ export interface PtyVerbDeps {
   readonly ptys: PtyHost
   readonly writeFrame: (client: Pick<PtyClientState, "writer">, frame: DaemonFrame) => void
   readonly requestStop: () => void
+  readonly prepareSpawn?: () => Promise<void> | undefined
   readonly version?: string
   readonly restoreGate?: RestoreGate
   readonly handingOff?: () => boolean
@@ -45,11 +46,15 @@ type PtyVerbHandler = (req: PtyRequest, client: PtyClientState, deps: PtyVerbDep
 function handlePtyOpenRequest(req: PtyRequest, client: PtyClientState, deps: PtyVerbDeps): unknown {
   const payload = objectPayload(req.payload)
   const key = requireString(payload, "key")
-  const session = deps.ptys.get(key)
-  if (req.name === "pty.open" && !session?.alive && session?.restored && deps.restoreGate) {
-    return deps.restoreGate.admit(key, payload.answersQueries === true).then(() => openPty(req, client, deps))
+  const run = (): unknown => {
+    const session = deps.ptys.get(key)
+    if (req.name === "pty.open" && !session?.alive && session?.restored && deps.restoreGate) {
+      return deps.restoreGate.admit(key, payload.answersQueries === true).then(() => openPty(req, client, deps))
+    }
+    return openPty(req, client, deps)
   }
-  return openPty(req, client, deps)
+  const pending = deps.prepareSpawn?.()
+  return pending ? pending.then(run) : run()
 }
 
 function handlePtyKill(req: PtyRequest, _client: PtyClientState, deps: PtyVerbDeps): unknown {
@@ -173,13 +178,17 @@ const PTY_VERB_HANDLERS: Record<string, PtyVerbHandler> = {
   },
   "pty.warm": (req, _client, deps) => {
     const payload = objectPayload(req.payload)
-    deps.ptys.warm(
-      requireString(payload, "cwd"),
-      typeof payload.shell === "string" ? payload.shell : undefined,
-      typeof payload.cols === "number" ? payload.cols : undefined,
-      typeof payload.rows === "number" ? payload.rows : undefined,
-    )
-    return {}
+    const run = () => {
+      deps.ptys.warm(
+        requireString(payload, "cwd"),
+        typeof payload.shell === "string" ? payload.shell : undefined,
+        typeof payload.cols === "number" ? payload.cols : undefined,
+        typeof payload.rows === "number" ? payload.rows : undefined,
+      )
+      return {}
+    }
+    const pending = deps.prepareSpawn?.()
+    return pending ? pending.then(run) : run()
   },
   "pty.handoff": (_req, _client, deps) => {
     if (!deps.handoff) {

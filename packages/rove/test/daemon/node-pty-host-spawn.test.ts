@@ -1,5 +1,9 @@
-import { existsSync } from "node:fs"
-import { delimiter } from "node:path"
+import { execFileSync, spawn as spawnChild } from "node:child_process"
+import { existsSync, mkdirSync, mkdtempSync, rmSync } from "node:fs"
+import { tmpdir } from "node:os"
+import { delimiter, dirname, join, resolve } from "node:path"
+import { fileURLToPath } from "node:url"
+import { RoveDaemonClient } from "@sma1lboy/rove-daemon/client"
 import {
   type NodePtyHostResolution,
   bundleWithBun,
@@ -7,6 +11,7 @@ import {
   resolveNodePtyHostSpawn,
 } from "@sma1lboy/rove-daemon/client/pty-process"
 import { defaultPtyHostSocketPath } from "@sma1lboy/rove-daemon/daemon/paths"
+import { startPtyHostServer } from "@sma1lboy/rove-daemon/daemon/pty-server"
 import { describe, expect, test } from "vitest"
 
 const DIR = "/pkg/src/client"
@@ -187,4 +192,130 @@ describe("defaultPtyHostSocketPath", () => {
   test("Windows gets a named pipe, since node cannot bind a filesystem socket there", () => {
     expect(defaultPtyHostSocketPath("C:\\Users\\dev", "win32")).toMatch(/^\\\\\.\\pipe\\rove-[0-9a-f]{8}-pty$/)
   })
+})
+
+const DAEMON_PKG_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../../../rove-daemon")
+
+describe("Node PTY host boot", () => {
+  test("answers hello immediately while prepareSpawn is pending, and gates pty.open until ready", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "rove-pty-prep-"))
+    const socketPath =
+      process.platform === "win32"
+        ? `\\\\.\\pipe\\rove-test-prep-${process.pid}-${Date.now()}`
+        : join(process.platform === "darwin" ? "/tmp" : tmpdir(), `rove-pty-prep-${process.pid}-${Date.now()}.sock`)
+    const pidPath = join(dir, "pty.pid")
+    const gate = Promise.withResolvers<void>()
+    let spawned = 0
+    const server = await startPtyHostServer({
+      socketPath,
+      pidPath,
+      freezeDir: join(dir, "pty-sessions"),
+      prepareSpawn: () => gate.promise,
+      driver: () => {
+        spawned += 1
+        const exit = Promise.withResolvers<{ code: number | null; signal: string | null }>()
+        return {
+          pid: 4242,
+          exited: exit.promise,
+          write: () => {},
+          resize: () => {},
+          close: () => exit.resolve({ code: 0, signal: null }),
+          kill: () => exit.resolve({ code: 0, signal: null }),
+        }
+      },
+    })
+    const client = new RoveDaemonClient(socketPath)
+    try {
+      await client.connect()
+      const hello = await client.request<{ ptyHost: boolean }>("hello", { protocolVersion: 2 })
+      expect(hello.ptyHost).toBe(true)
+
+      let openResolved = false
+      const openPromise = client.request("pty.open", { key: "t1::tab-1", cwd: dir, command: ["sh"] }).then((res) => {
+        openResolved = true
+        return res
+      })
+      await client.request("pty.list")
+      expect(openResolved).toBe(false)
+      expect(spawned).toBe(0)
+
+      gate.resolve()
+      await openPromise
+      expect(openResolved).toBe(true)
+      expect(spawned).toBe(1)
+    } finally {
+      client.close()
+      await server.close()
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
+  test("bundles pty-host-node-entry.ts and boots cleanly under Node to answer hello", async () => {
+    const cacheDir = join(DAEMON_PKG_ROOT, ".cache")
+    mkdirSync(cacheDir, { recursive: true })
+    const entry = join(DAEMON_PKG_ROOT, "src/daemon/pty/pty-host-node-entry.ts")
+    const bundlePath = join(cacheDir, `pty-host-node-test-${process.pid}-${Date.now()}.mjs`)
+    const homeDir = mkdtempSync(join(tmpdir(), "rove-node-pty-boot-"))
+    const socketPath =
+      process.platform === "win32"
+        ? `\\\\.\\pipe\\rove-test-node-pty-${process.pid}-${Date.now()}`
+        : join(process.platform === "darwin" ? "/tmp" : tmpdir(), `rove-node-pty-${process.pid}-${Date.now()}.sock`)
+    const pidPath = join(homeDir, "pty.pid")
+    let child: ReturnType<typeof spawnChild> | null = null
+    let output = ""
+    try {
+      execFileSync(
+        "bun",
+        ["build", entry, "--target=node", "--format=esm", "--external=node-pty", `--outfile=${bundlePath}`],
+        { cwd: DAEMON_PKG_ROOT, encoding: "utf8" },
+      )
+      const nodeBin = resolveNodeBinary()
+      expect(nodeBin).not.toBeNull()
+      child = spawnChild(nodeBin as string, [bundlePath], {
+        env: {
+          ...process.env,
+          ROVE_HOME_DIR: homeDir,
+          ROVE_PTY_SOCKET_PATH: socketPath,
+          ROVE_PTY_PID_PATH: pidPath,
+        },
+        stdio: ["ignore", "pipe", "pipe"],
+      })
+      child.stdout?.on("data", (chunk) => {
+        output += String(chunk)
+      })
+      child.stderr?.on("data", (chunk) => {
+        output += String(chunk)
+      })
+      const exited = new Promise<number | null>((resolveExit) => {
+        child?.once("exit", (code) => resolveExit(code))
+      })
+      const deadline = Date.now() + 10_000
+      let hello: { ptyHost: boolean; pid: number } | null = null
+      while (Date.now() < deadline) {
+        if (child.exitCode !== null) {
+          throw new Error(`node pty host exited early (${child.exitCode}):\n${output}`)
+        }
+        const client = new RoveDaemonClient(socketPath)
+        try {
+          await client.connect()
+          hello = await client.request<{ ptyHost: boolean; pid: number }>("hello", { protocolVersion: 2 })
+          await client.request("daemon.stop", { force: true })
+          client.close()
+          break
+        } catch {
+          client.close()
+          await new Promise((r) => setTimeout(r, 50))
+        }
+      }
+      expect(hello, `node pty host did not answer hello:\n${output}`).toMatchObject({
+        ptyHost: true,
+        pid: child.pid,
+      })
+      expect(await exited).toBe(0)
+    } finally {
+      if (child && child.exitCode === null) child.kill()
+      rmSync(bundlePath, { force: true })
+      rmSync(homeDir, { recursive: true, force: true })
+    }
+  }, 20_000)
 })

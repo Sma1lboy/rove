@@ -122,10 +122,12 @@ export interface NodePtyJobOptions {
   readonly owner: string
 }
 
+export type NodePtyJobSource = NodePtyJobOptions | (() => NodePtyJobOptions | undefined)
+
 export async function nodePtyDriver(
   spawn?: NodePtySpawn,
   endTree: (pid: number, shellFile?: string) => Promise<string> = taskkillProcessTree,
-  job?: NodePtyJobOptions,
+  job?: NodePtyJobSource,
 ): Promise<PtyDriver> {
   const spawnPty = spawn ?? ((await import("node-pty")).spawn as unknown as NodePtySpawn)
   return (request) => {
@@ -133,11 +135,12 @@ export async function nodePtyDriver(
     const env = Object.fromEntries(
       Object.entries(request.env).filter((entry): entry is [string, string] => entry[1] !== undefined),
     )
-    const [spawnFile, spawnArgs, spawnEnv] = job
+    const resolvedJob = typeof job === "function" ? job() : job
+    const [spawnFile, spawnArgs, spawnEnv] = resolvedJob
       ? [
-          job.launcher,
+          resolvedJob.launcher,
           [file ?? "", ...args],
-          { ...env, [PTY_JOB_ENV]: newPtyJobName(), [PTY_JOB_OWNER_ENV]: job.owner },
+          { ...env, [PTY_JOB_ENV]: newPtyJobName(), [PTY_JOB_OWNER_ENV]: resolvedJob.owner },
         ]
       : [file ?? "", args, env]
     const child = spawnPty(spawnFile, spawnArgs, {
