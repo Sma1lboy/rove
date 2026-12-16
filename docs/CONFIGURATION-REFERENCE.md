@@ -236,7 +236,7 @@ The daemon deletes spares older than 24 hours and any beyond the configured size
 |---|---|---|---|
 | `sidebar.archiveOnLastTabClose` | boolean | `false` | TUI: archive a worktree session when `ctrl+w` closes its last tab (shows an Undo toast); directory sessions already hide on last close |
 
-Press `t` in the TUI sidebar to cycle sort order (`default` manual, `recent` newest, `attention`, `name`), saved in `activeSortMode`. Pinned sessions stay on top in the order you gave them, whatever the sort; reordering (`shift+m` or dragging) switches to manual order. Sidebar fold (`sidebar.collapsed`), width (`sidebar.width`), and parent collapse state (`sidebar.collapsedTasks` / `sidebar.openedTasks`) persist automatically.
+Press `t` in the TUI sidebar to cycle sort order (`default` manual, `recent` newest, `attention`, `name`), saved in `activeSortMode`. Pinned sessions stay on top; reordering (`shift+m` or dragging) switches to manual order. Sidebar fold (`sidebar.collapsed`), width (`sidebar.width`), and parent collapse state (`sidebar.collapsedTasks` / `sidebar.openedTasks`) persist automatically.
 
 ## First-party mods
 
