@@ -49,7 +49,6 @@ import { ENGINE_REPORT_HANDLER } from "./handlers-engine-report.ts"
 import { GATE_HANDLERS } from "./handlers-gates.ts"
 import { GATEWAY_HANDLERS } from "./handlers-gateway.ts"
 import { GRAPHICS_HANDLERS } from "./handlers-graphics.ts"
-import { INBOX_HANDLERS } from "./handlers-inbox.ts"
 import { ISSUE_HANDLERS } from "./handlers-issues.ts"
 import { MCP_HANDLERS } from "./handlers-mcp.ts"
 import { PAGE_HANDLERS } from "./handlers-pages.ts"
@@ -71,6 +70,7 @@ import { TASK_HANDLERS } from "./handlers-task.ts"
 import { UI_HANDLERS } from "./handlers-ui.ts"
 import { WORK_ITEM_HANDLERS } from "./handlers-work-items.ts"
 import { WORKTREE_HANDLERS } from "./handlers-worktree.ts"
+import { INBOX_HANDLERS } from "./inbox/handlers-inbox.ts"
 
 export {
   objectPayload,

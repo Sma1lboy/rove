@@ -1,14 +1,18 @@
+import type { InboxIcon } from "@sma1lboy/rove-core/connectors/inbox-icons.ts"
 import { type ReactNode, useEffect, useState } from "react"
 import { t } from "../i18n/index.ts"
 import {
   BindDialog,
   type BoundBot,
   type Created,
+  EditButton,
+  IconChoices,
   SecretDialog,
   botChoices,
   botsSupported,
   canBind,
   channelError,
+  channelIcon,
   issueToken,
   seenAs,
   targetText,
@@ -41,6 +45,7 @@ const c = (key: string, params?: Record<string, string | number>): string => t(`
 interface TokenRow {
   readonly id: string
   readonly name: string
+  readonly icon?: string | null
   readonly agent: boolean
   readonly routineId: string | null
   readonly routineName: string | null
@@ -88,7 +93,7 @@ export function NewTokenDialog({ model }: { model: AppModel }) {
     () => lastReply<RoutinesReply>(client, "routine.list")?.automations.filter((a) => !a.script) ?? null,
   )
   const [name, setName] = useState("")
-  const [id, setId] = useState("")
+  const [icon, setIcon] = useState<InboxIcon>("inbox")
   const [starts, setStarts] = useState("")
   const [rate, setRate] = useState<string>("2/s")
   const [burst, setBurst] = useState("5")
@@ -112,7 +117,7 @@ export function NewTokenDialog({ model }: { model: AppModel }) {
       if (bot && !(await botsSupported(model))) throw new Error(c("inboxBotUnsupported"))
       const made = await client.request<Created>("inbox.tokenAdd", {
         name: name.trim(),
-        ...(id.trim() ? { id: id.trim() } : {}),
+        ...(icon !== "inbox" ? { icon } : {}),
         ...(bot
           ? { bot, botTask: bots.find((b) => b.id === bot)?.taskId }
           : starts === "agent"
@@ -127,7 +132,7 @@ export function NewTokenDialog({ model }: { model: AppModel }) {
       if (bot && made.bot?.id !== bot) throw new Error(c("inboxBotUnsupported"))
       setCreated(made)
     } catch (err) {
-      setError(errorText(err))
+      setError(channelError(err))
     } finally {
       setBusy(false)
     }
@@ -156,17 +161,7 @@ export function NewTokenDialog({ model }: { model: AppModel }) {
             onChange={(e) => setName(e.target.value)}
           />
         </label>
-        <label className={FIELD}>
-          <span className={FIELD_LABEL}>{c("inboxId")}</span>
-          <input
-            className={`${SETTINGS_INPUT} font-mono`}
-            spellCheck={false}
-            autoCapitalize="off"
-            placeholder={c("inboxIdAuto")}
-            value={id}
-            onChange={(e) => setId(e.target.value)}
-          />
-        </label>
+        <IconChoices value={icon} onPick={setIcon} />
         <div className={FIELD}>
           <span className={FIELD_LABEL}>{c("inboxPickRoutine")}</span>
           <Select
@@ -227,13 +222,19 @@ export function NewTokenDialog({ model }: { model: AppModel }) {
 }
 
 function TokenCard({
+  model,
   row,
+  shared,
   onOpen,
   onRevoke,
   onBind,
   onIssue,
+  onRenamed,
 }: {
+  model: AppModel
   row: TokenRow
+  shared: boolean
+  onRenamed: () => void
   onOpen: (taskId: string) => void
   onRevoke: () => Promise<void>
   onBind: () => void
@@ -255,8 +256,14 @@ function TokenCard({
   return (
     <div className={bentoCardClass()}>
       <ConnectorHead
+        mark={<Icon name={channelIcon(row)} size="lg" />}
         name={row.name}
-        badge={row.id !== row.name && <span className={`${SETTINGS_NOTE} font-mono`}>{row.id}</span>}
+        badge={
+          <>
+            {shared && <span className={`${SETTINGS_NOTE} font-mono`}>{row.id}</span>}
+            <EditButton model={model} row={row} onDone={onRenamed} />
+          </>
+        }
         note={
           targetText(row) ??
           (row.routineId
@@ -312,6 +319,9 @@ function TokenCard({
             </ul>
           </Fact>
         )}
+        <Fact term={c("inboxId")}>
+          <code className="min-w-0 select-all break-all text-subtle-foreground">{row.id}</code>
+        </Fact>
       </dl>
       {reissue && (
         <ConfirmInline
@@ -383,6 +393,7 @@ export function InboxConnector({ model, example }: { model: AppModel; example?: 
   if (narrow) {
     return (
       <InboxConnectorPhone
+        model={model}
         example={example}
         status={status}
         stale={stale}
@@ -394,6 +405,7 @@ export function InboxConnector({ model, example }: { model: AppModel; example?: 
         onOpenTask={openTask}
         onRevokeToken={(id) => act("inbox.tokenRevoke", { id })}
         onBind={(row) => dialog.set(<BindDialog model={model} row={row} onDone={() => void reload()} />)}
+        onRenamed={() => void reload()}
         onIssue={(id) =>
           issueToken(model, id, cardIssue(status?.tokens.find((t) => t.id === id)))
             .catch((err: unknown) => toast(channelError(err), "error"))
@@ -449,7 +461,10 @@ export function InboxConnector({ model, example }: { model: AppModel; example?: 
         {status?.tokens.map((row) => (
           <TokenCard
             key={row.id}
+            model={model}
             row={row}
+            shared={status.tokens.filter((t) => t.name === row.name).length > 1}
+            onRenamed={() => void reload()}
             onOpen={(taskId) => {
               page.set(null)
               model.select(taskId)

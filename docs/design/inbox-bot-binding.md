@@ -23,6 +23,7 @@ and a later token with the same id starts unbound.
 | `inbox.tokenAdd` + `bot`, `pending`, `botTask` | Bound at birth. `pending` returns no secret and a claim. CLI and web first read `features` from `inbox.status` and refuse before creating anything when the daemon lacks `bot`; nothing is made and then revoked |
 | `inbox.tokenBind {id \| ids, bot\|null, expect, botTask, asBot}` | Bind, rebind or unbind notify-only channels, all in one write or none. `ids` takes ids or exact names (two channels with one name: `AMBIGUOUS`). Affects later messages only |
 | `inbox.tokenIssue {id, expect \| claim+botTask}` | A new secret, shown once; the old one stops at once. The web always sends what it saw; `rove inbox token issue` is the owner's explicit rotation and sends nothing |
+| `inbox.tokenEdit {id, name?, icon?, expect?: {createdAt, name, icon?}}` | Only the name and/or icon change; `icon: null` is the default inbox icon, any value outside the fixed list is `BAD_ICON`. `id` takes an id or an exact name. A name another channel already has as its name or id is `NAME_TAKEN`; a channel renamed, given another icon or made again since the page looked is `STALE` and nothing is written. The change is kept only once it is written |
 | `inbox.status` | `features`; each token adds `bot: {id, createdAt, name, ready, taskId}`, `pending`, `claim`, `issuedAt` |
 
 Nothing migrates: existing tokens stay notify-only until the owner binds one, and the bind dialog says that whoever
@@ -88,11 +89,16 @@ cannot know whether the bot then finished the turn; a bot whose engine dies show
   list adds each bot. A channel card shows where messages go, a Change button (bot, notify only), and Issue
   token on a pending one.
 - Bot chat: the message sits on the bot's side, in the bot's own column and text style, under a `ViaLabel` reading
-  `channel name · inbox icon · External message`; never the owner's bubble on the right. It comes from the inbound log,
+  `channel name · channel icon · External message`; never the owner's bubble on the right. It comes from the inbound log,
   so it survives a reload. Groups get no inbound path: a channel reaches only its bot's own chat.
 - Sidebar: `inbox.botRows` lists the notify rows whose every stored message came from a channel bound to a ready bot,
-  after that channel's `createdAt`, its name unique among channels, the row without tabs. The bridge asks only while
+  after that channel's `createdAt`, the row without tabs.
+- Which channel a stored message came from: new messages carry `channel: {id, createdAt}`. An older message without it
+  belongs to the one channel with that name made before it, and to none when two could have sent it. Renaming or
+  revoking a channel settles its older messages first: each one it alone could own gets its `channel`, each one it shared
+  is marked `ambiguous` for good, so the other same-named channel never inherits it. A channel made later under an old
+  name never claims older messages. The bridge asks only while
   External messages rows exist, again when `bridge/inbox.json`, the row set or the bot list changes, and marks those
   rows `inboxBot` in the tasks payload; the web rail leaves them out unless the search is on. Nothing is written to them.
-- CLI: `token add --bot ID|self`, `token bind ID --bot ID|self`, `token unbind ID`, `token issue ID`; `list`
+- CLI: `token add --bot ID|self`, `token bind ID --bot ID|self`, `token unbind ID`, `token issue ID`, `token edit ID|NAME [--name NAME] [--icon ICON|default]`; `list`
   shows the target.

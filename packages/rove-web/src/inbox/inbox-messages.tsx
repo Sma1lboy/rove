@@ -1,3 +1,4 @@
+import { inboxIcon } from "@sma1lboy/rove-core/connectors/inbox-icons.ts"
 import { type ReactNode, useEffect, useState } from "react"
 import { t } from "../i18n/index.ts"
 import { dayClock } from "../lib/when.ts"
@@ -7,10 +8,12 @@ import { ImageRef } from "../transcript/transcript-image.tsx"
 import { toast } from "../ui.ts"
 import { Button } from "../ui/button.tsx"
 import { errorText } from "../ui/dialogs.tsx"
+import { Icon } from "../ui/icon.tsx"
 import * as s from "../ui/transcript.ts"
 
 interface Message {
   readonly from: string
+  readonly icon?: string
   readonly at: string
   readonly text: string
   readonly images?: readonly string[]
@@ -49,6 +52,7 @@ export function ExternalMessage({
     <div className={s.CHAT}>
       <div className={s.CHAT_THREAD_WIDE}>
         <header className="flex items-center gap-2 font-sans text-title">
+          <Icon name={inboxIcon(thread.messages[0]?.icon)} size="md" />
           <span className={s.chatWho("user")}>{thread.messages[0]?.from}</span>
           <Button className="ml-auto" disabled={busy} onClick={toAgent}>
             {t("workspace.external.toAgent")}

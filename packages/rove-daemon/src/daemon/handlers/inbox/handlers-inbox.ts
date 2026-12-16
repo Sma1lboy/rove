@@ -1,39 +1,37 @@
 import { randomBytes, randomUUID } from "node:crypto"
 import { mkdir, writeFile } from "node:fs/promises"
 import { join } from "node:path"
-import { runAutomationOnce } from "../automations/automation-runner.ts"
-import { botChannelPrompt, externalMessagePrompt } from "../automations/routine-prompt.ts"
-import { logDaemonError } from "../infra/crash-log.ts"
-import { agentPrompt } from "../stores/inbox-agent-prompt.ts"
-import { type InboxMessage, InboxMessageStore } from "../stores/inbox-messages.ts"
+import { runAutomationOnce } from "../../automations/automation-runner.ts"
+import { botChannelPrompt, externalMessagePrompt } from "../../automations/routine-prompt.ts"
+import { logDaemonError } from "../../infra/crash-log.ts"
+import { agentPrompt } from "../../stores/inbox/inbox-agent-prompt.ts"
+import type { InboxChannelLike, InboxMessage } from "../../stores/inbox/inbox-messages.ts"
 import {
   type InboxAddress,
   type InboxBotBinding,
   type InboxImage,
   type InboxToken,
   type InboxTokenView,
-  RelayInboxStore,
   defaultInboxDir,
   defaultInboxImagesDir,
-  defaultInboxMessagesPath,
-  defaultInboxPath,
   inboxUrl,
   last24h,
   parseDuration,
   parseRate,
-} from "../stores/relay-inbox.ts"
-import { optionalBoolean, optionalNumber, optionalString, requireString } from "./handler-validators.ts"
-import { runnerDepsOf } from "./handlers-automations.ts"
-import type { DaemonHandlerContext, DaemonRequestHandler } from "./handlers.ts"
+} from "../../stores/inbox/relay-inbox.ts"
+import { optionalBoolean, optionalNumber, optionalString, requireString } from "../handler-validators.ts"
+import { runnerDepsOf } from "../handlers-automations.ts"
+import type { DaemonHandlerContext, DaemonRequestHandler } from "../handlers.ts"
+import {
+  INBOX_EDIT_HANDLER,
+  InboxError,
+  iconOf,
+  inboxStore,
+  messages,
+  nameOf,
+  nameTaken,
+} from "./handlers-inbox-edit.ts"
 
-let store: RelayInboxStore | null = null
-function inboxStore(): RelayInboxStore {
-  const path = defaultInboxPath()
-  if (store?.path !== path) store = new RelayInboxStore(path)
-  return store
-}
-
-const messages = (): InboxMessageStore => new InboxMessageStore(defaultInboxMessagesPath())
 const fromToken = (name: string): string => `inbox token \`${name}\``
 export const INBOX_CONNECTOR = "inbox"
 
@@ -61,12 +59,13 @@ async function saveImages(images: readonly InboxImage[]): Promise<string[]> {
   )
 }
 
-async function threadTask(ctx: DaemonHandlerContext, from: string): Promise<string> {
-  const open = (await messages().threadsFrom(from)).find((id) => {
+async function threadTask(ctx: DaemonHandlerContext, t: InboxToken): Promise<string> {
+  const { tokens } = await inboxStore().read()
+  const open = (await messages().threadsOf(t, tokens)).find((id) => {
     const task = ctx.orch.getTask(id)
     return task && !task.archived && !ctx.tabs?.get(id).state?.tabs.length
   })
-  return open ?? openMessageTask(ctx, from)
+  return open ?? openMessageTask(ctx, t.name)
 }
 
 async function threadOf(id: string): Promise<{ from: string; text: string; all: InboxMessage[] }> {
@@ -84,24 +83,7 @@ async function startOn(ctx: DaemonHandlerContext, taskId: string, prompt: string
   if (!outcome.started) throw new Error(outcome.error ?? "the engine did not start")
 }
 
-class InboxError extends Error {
-  constructor(message: string, code: string) {
-    super(message)
-    this.name = code
-  }
-}
-
 const ID = /^[a-z0-9][a-z0-9_-]{0,31}$/
-
-export function tokenIdFor(name: string): string {
-  const slug = name
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "")
-    .slice(0, 32)
-    .replace(/-+$/, "")
-  return slug || `token-${randomBytes(3).toString("hex")}`
-}
 
 export function sendOneLiner(url: string, recipient: string, token: string): string {
   return `printf '%s' "$(jq -cn --arg text 'hello from my agent' --arg nonce "$(openssl rand -hex 16)" --argjson ts "$(date +%s)" '{token:"${token}",ts:$ts,nonce:$nonce,text:$text}')" | age -r ${recipient} | curl -sS -w ' %{http_code}\\n' --data-binary @- ${url}`
@@ -179,26 +161,24 @@ async function botRows(ctx: DaemonHandlerContext): Promise<string[]> {
   const tabs = ctx.tabs
   if (!tabs) return []
   const { tokens } = await inboxStore().read()
-  const since = new Map(
-    tokens
-      .filter((t) => boundBot(ctx, t.bot)?.ready && tokens.filter((other) => other.name === t.name).length === 1)
-      .map((t) => [t.name, t.createdAt]),
-  )
-  if (since.size === 0) return []
-  return (await messages().threadsOnlyFrom(since)).filter((id) => {
+  const ready = new Set(tokens.filter((t) => boundBot(ctx, t.bot)?.ready))
+  if (ready.size === 0) return []
+  const keep = (c: InboxChannelLike) => ready.has(c as InboxToken)
+  return (await messages().threadsOnlyFrom(tokens, keep)).filter((id) => {
     const task = ctx.orch.getTask(id)
     return task?.connector === INBOX_CONNECTOR && !task.archived && !tabs.get(id).state?.tabs.length
   })
 }
 
-async function tokenView(t: InboxToken, ctx: DaemonHandlerContext, now: number) {
-  const taskId = (await messages().threadsFrom(t.name)).find((id) => {
+function tokenView(t: InboxToken, ctx: DaemonHandlerContext, now: number, threads: readonly string[]) {
+  const taskId = threads.find((id) => {
     const task = ctx.orch.getTask(id)
     return task && !task.archived
   })
   return {
     id: t.id,
     name: t.name,
+    icon: t.icon ?? null,
     agent: t.agent === true || t.routineId !== undefined,
     routineId: t.routineId ?? null,
     routineName: t.routineId ? (ctx.automations.get(t.routineId)?.name ?? null) : null,
@@ -224,10 +204,11 @@ export const INBOX_HANDLERS: readonly DaemonRequestHandler[] = [
     async handle(_payload, ctx) {
       const file = await inboxStore().read()
       const now = Date.now()
+      const threads = await messages().threadsByChannel(file.tokens)
       return {
         features: ctx.runtime.botInfo && ctx.runtime.deliverToBot ? ["bot"] : [],
         address: publicAddress(file.address),
-        tokens: await Promise.all(file.tokens.map((t) => tokenView(t, ctx, now))),
+        tokens: file.tokens.map((t) => tokenView(t, ctx, now, threads.get(t) ?? [])),
       }
     },
   },
@@ -240,11 +221,11 @@ export const INBOX_HANDLERS: readonly DaemonRequestHandler[] = [
   {
     name: "inbox.tokenAdd",
     async handle(payload, ctx) {
-      const name = requireString(payload, "name").trim()
-      if (!name || name.length > 64 || /[\p{Cc}`]/u.test(name))
-        throw new InboxError("name: 1-64 characters, no backticks or control characters", "BAD_NAME")
-      const id = optionalString(payload, "id") ?? tokenIdFor(name)
-      if (!ID.test(id)) throw new InboxError("id: lowercase letters, digits, - and _, at most 32", "BAD_ID")
+      const name = nameOf(payload)
+      const icon = iconOf(payload)
+      const id = optionalString(payload, "id")
+      if (id !== undefined && !ID.test(id))
+        throw new InboxError("id: lowercase letters, digits, - and _, at most 32", "BAD_ID")
       const agent = optionalBoolean(payload, "agent") === true
       const to = optionalString(payload, "to")
       const routineId = to === undefined ? undefined : /^routine:(.+)$/.exec(to)?.[1]
@@ -273,6 +254,7 @@ export const INBOX_HANDLERS: readonly DaemonRequestHandler[] = [
       const added = await inboxStore().addToken({
         id,
         name,
+        ...(icon && icon !== "inbox" ? { icon } : {}),
         ...(agent ? { agent: true as const } : {}),
         ...(routineId ? { routineId } : {}),
         ...(bot ? { bot } : {}),
@@ -282,10 +264,19 @@ export const INBOX_HANDLERS: readonly DaemonRequestHandler[] = [
         ...(ttl !== undefined ? { expiresAt: new Date(Date.now() + ttl).toISOString() } : {}),
         ...(pending ? { pending } : {}),
       })
-      if ("error" in added)
-        throw new InboxError(`a token with id ${id} exists; pass another id or revoke it first`, "ID_TAKEN")
+      if ("error" in added) {
+        if (added.error === "NAME_TAKEN") throw nameTaken(name)
+        throw new InboxError(`a channel with id or name ${id} exists; pass another id or revoke it first`, "ID_TAKEN")
+      }
       if (added.token === null)
-        return { id, name, pending: true, claim: added.record.claim, bot: boundBot(ctx, bot), url: inboxUrl(address) }
+        return {
+          id: added.record.id,
+          name,
+          pending: true,
+          claim: added.record.claim,
+          bot: boundBot(ctx, bot),
+          url: inboxUrl(address),
+        }
       return await secretReply(added.record, added.token, ctx)
     },
   },
@@ -337,6 +328,7 @@ export const INBOX_HANDLERS: readonly DaemonRequestHandler[] = [
       }
     },
   },
+  INBOX_EDIT_HANDLER,
   {
     name: "inbox.tokenIssue",
     async handle(payload, ctx) {
@@ -376,7 +368,8 @@ export const INBOX_HANDLERS: readonly DaemonRequestHandler[] = [
   {
     name: "inbox.tokenRevoke",
     async handle(payload) {
-      return { revoked: await inboxStore().revokeToken(requireString(payload, "id")) }
+      const settle = (t: InboxToken, all: readonly InboxToken[]) => messages().settleLegacy(t, all)
+      return { revoked: await inboxStore().revokeToken(requireString(payload, "id"), settle) }
     },
   },
   {
@@ -415,6 +408,7 @@ export const INBOX_HANDLERS: readonly DaemonRequestHandler[] = [
             marker,
             tokenId: verdict.token.id,
             sender: name,
+            ...(verdict.token.icon ? { icon: verdict.token.icon } : {}),
             text: verdict.text,
             images,
           })
@@ -429,9 +423,18 @@ export const INBOX_HANDLERS: readonly DaemonRequestHandler[] = [
       }
       const external = { from: fromToken(name), text: verdict.text }
       if (!verdict.agent || !verdict.token.routineId) {
-        const taskId = verdict.agent ? await openMessageTask(ctx, name) : await threadTask(ctx, name)
+        const taskId = verdict.agent ? await openMessageTask(ctx, name) : await threadTask(ctx, verdict.token)
         const images = await saveImages(verdict.images)
-        await messages().add({ id: taskId, from: name, text: verdict.text, ...(images.length ? { images } : {}) })
+        const channel = { id: verdict.token.id, createdAt: verdict.token.createdAt }
+        const icon = verdict.token.icon ? { icon: verdict.token.icon } : {}
+        await messages().add({
+          id: taskId,
+          from: name,
+          ...icon,
+          channel,
+          text: verdict.text,
+          ...(images.length ? { images } : {}),
+        })
         await ctx.orch.setTitle(taskId, titleNow(name))
         if (!verdict.agent) await ctx.inbox.record(taskId, "turn-complete", undefined, null)
         if (verdict.agent)
