@@ -6,7 +6,6 @@ import {
   type GroupTurn,
   memberLabel,
 } from "@sma1lboy/rove-core/bots/group.ts"
-import { IconPaperclip, IconPlayerStopFilled } from "@tabler/icons-react"
 import type { MouseEvent, ReactNode } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
 import { BotAvatar } from "./bot-avatar.tsx"
@@ -59,7 +58,7 @@ function Files({ files }: { files: readonly GroupFile[] }) {
     <ul className="m-0 mt-1 flex list-none flex-wrap gap-1 p-0" data-group-files="">
       {files.map((file) => (
         <li key={file.path} className={FILE}>
-          <IconPaperclip className="size-3.5 flex-none" aria-hidden="true" />
+          <Icon name="paperclip" />
           <span className="truncate">{file.name}</span>
           {file.kind !== "text" && <span className="flex-none text-subtle-foreground">{t("bots.fileUnread")}</span>}
         </li>
@@ -210,7 +209,7 @@ export function Row(props: {
       <Tool
         part="stop"
         label={t("bots.stopOne", { name: who.name })}
-        icon={<IconPlayerStopFilled className="size-3.5" />}
+        icon={<Icon name="stop" />}
         onClick={() => act.stop?.(m)}
       />
     </div>

@@ -1,10 +1,10 @@
 import type { MessageVia } from "@sma1lboy/rove-core/types/engine.ts"
-import { IconPuzzle } from "@tabler/icons-react"
 import { CONN_ICON } from "./connector-icon.ts"
 import { ReplyMarkdown } from "./decode-text.tsx"
 import { t } from "./i18n/index.ts"
 import type { ToolLine } from "./transcript-data.ts"
 import { AttachThumbs } from "./ui/attach-thumbs.tsx"
+import { Icon } from "./ui/icon.tsx"
 import * as s from "./ui/transcript.ts"
 
 export function FileThumbs({ paths }: { paths: readonly string[] }) {
@@ -16,7 +16,7 @@ export function FileThumbs({ paths }: { paths: readonly string[] }) {
 }
 
 export function ViaLabel({ via }: { via: MessageVia }) {
-  const Icon = via.connector === "mod" ? IconPuzzle : CONN_ICON[via.connector]
+  const icon = via.connector === "mod" ? "puzzle" : CONN_ICON[via.connector]
   return (
     <span
       className={s.CHAT_VIA}
@@ -32,7 +32,7 @@ export function ViaLabel({ via }: { via: MessageVia }) {
           <span aria-hidden="true">·</span>
         </>
       )}
-      <Icon className={s.CHAT_VIA_ICON} aria-hidden="true" />
+      <Icon name={icon} />
       {via.connector === "mod" ? (
         <span className={s.CHAT_VIA_WHO} title={via.modId}>
           {via.sender}
@@ -59,10 +59,9 @@ export function SentReplies({ sent, said }: { sent: readonly ToolLine[]; said: s
           </div>
         ))}
       {connectors.map((connector) => {
-        const Icon = CONN_ICON[connector]
         return (
           <span key={connector} className={s.CHAT_SENT} data-tp-part="entry-sent">
-            <Icon className={s.CHAT_VIA_ICON} aria-hidden="true" />
+            <Icon name={CONN_ICON[connector]} />
             {t("transcript.sentVia", { via: t(`transcript.cardVia.${connector}`) })}
           </span>
         )

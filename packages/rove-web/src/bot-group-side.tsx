@@ -7,7 +7,6 @@ import {
   type GroupTurn,
   memberLabel,
 } from "@sma1lboy/rove-core/bots/group.ts"
-import { IconMessage, IconPencil } from "@tabler/icons-react"
 import { useEffect, useLayoutEffect, useRef, useState } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
 import { BotAvatar } from "./bot-avatar.tsx"
@@ -30,6 +29,7 @@ import { BOT_AVATAR_ROW, BOT_SECTION as SECTION, BOT_HEAD as SECTION_HEAD, membe
 import { Button } from "./ui/button.tsx"
 import { Chevron } from "./ui/chevron.tsx"
 import { Mark } from "./ui/glyph.tsx"
+import { Icon } from "./ui/icon.tsx"
 import { EASE_COLORS, Fold } from "./ui/motion.tsx"
 import { SectionPending } from "./ui/stale.tsx"
 import { clock } from "./when.ts"
@@ -90,7 +90,7 @@ function Members(props: SideProps) {
             data-owner-face=""
             onClick={() => openOwnerLook(props.model)}
           >
-            <IconPencil className="size-4" aria-hidden="true" />
+            <Icon name="edit" size="md" />
           </Button>
         </li>
         {group.members.map((member) => {
@@ -160,7 +160,7 @@ function Members(props: SideProps) {
                     data-member-chat={member.handle}
                     onClick={() => openTaskRow(props.model, member.taskId)}
                   >
-                    <IconMessage className="size-4" aria-hidden="true" />
+                    <Icon name="message" size="md" />
                   </Button>
                 )
               )}

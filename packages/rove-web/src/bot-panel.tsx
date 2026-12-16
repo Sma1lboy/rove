@@ -1,4 +1,3 @@
-import { IconCpu } from "@tabler/icons-react"
 import { useEffect, useState } from "react"
 import type { TabRow, TaskRow } from "rove-bridge/protocol"
 import { BotAvatar, BotPat } from "./bot-avatar.tsx"
@@ -38,7 +37,6 @@ import { BotSection } from "./ui/bot-section.tsx"
 import {
   BOT_AVATAR_HERO,
   BOT_CONNS,
-  BOT_CONN_ICON,
   BOT_CONN_NOTE,
   BOT_CONN_SUB,
   BOT_CONN_TEXT,
@@ -61,6 +59,7 @@ import {
 import { Button } from "./ui/button.tsx"
 import { EngineIcon } from "./ui/engine-icon.tsx"
 import { Mark } from "./ui/glyph.tsx"
+import { Icon } from "./ui/icon.tsx"
 import { Swap } from "./ui/motion.tsx"
 import { SectionPending, Stale } from "./ui/stale.tsx"
 import { StatusGlyph } from "./ui/status-orb.tsx"
@@ -263,7 +262,7 @@ export function BotPanel({ model, task }: { model: AppModel; task: TaskRow }) {
                   <EngineIcon icon={engineIcon} />
                 </span>
               ) : (
-                <IconCpu className="size-3.5 flex-none" stroke={1.75} aria-hidden="true" />
+                <Icon name="cpu" />
               )}
               <Swap on={runtime.summary} className="min-w-0 truncate">
                 <span className="truncate">{runtime.summary}</span>
@@ -383,10 +382,9 @@ export function BotPanel({ model, task }: { model: AppModel; task: TaskRow }) {
           className={chat && hub ? BOT_CONNS : "hidden"}
         >
           {conns.map((conn) => {
-            const ConnIcon = CONN_ICON[conn.id]
             return (
               <div key={conn.id} className={botConn(conn.on)}>
-                <ConnIcon className={BOT_CONN_ICON} aria-hidden="true" />
+                <Icon name={CONN_ICON[conn.id]} size="md" />
                 <span className={BOT_CONN_TEXT}>
                   {t(`bots.${conn.id}`)}
                   {conn.on ? (

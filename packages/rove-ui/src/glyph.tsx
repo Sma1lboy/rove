@@ -2,6 +2,7 @@ import {
   IconArrowBackUp,
   IconArrowLeft,
   IconArrowUp,
+  IconAt,
   IconCheck,
   IconChevronDown,
   IconChevronLeft,
@@ -10,6 +11,7 @@ import {
   IconDots,
   IconExclamationMark,
   IconFile,
+  IconLink,
   IconMinus,
   IconPinFilled,
   IconPlus,
@@ -43,6 +45,8 @@ const MARKS = {
   retry: IconRefresh,
   jump: IconArrowBackUp,
   file: IconFile,
+  at: IconAt,
+  link: IconLink,
 } as const
 
 export type MarkName = keyof typeof MARKS

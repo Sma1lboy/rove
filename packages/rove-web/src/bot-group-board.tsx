@@ -5,7 +5,6 @@ import {
   type GroupBoard,
   type GroupHandoff,
 } from "@sma1lboy/rove-core/bots/group.ts"
-import { IconCheck, IconFlag, IconLink, IconPointFilled } from "@tabler/icons-react"
 import { type FormEvent, useEffect, useRef, useState } from "react"
 import { SentLinks } from "./bot-group-handoff.tsx"
 import { t } from "./i18n/index.ts"
@@ -28,7 +27,7 @@ export const boardFailed = (err: unknown) =>
     : t("bots.boardError")
 
 const KINDS: readonly BoardKind[] = ["todo", "decision", "point", "link"]
-const LEAD = { decision: IconFlag, point: IconPointFilled, link: IconLink } as const
+const LEAD = { decision: "flag", point: "point-filled", link: "link" } as const
 const KIND_LABEL = {
   point: "bots.boardPoint",
   todo: "bots.boardTodo",
@@ -51,7 +50,7 @@ function Item(props: {
   const { item } = props
   const by = item.by.kind === "owner" ? t("bots.you") : item.by.member.name
   const done = !!item.done
-  const Lead = item.kind === "todo" ? IconCheck : LEAD[item.kind]
+  const lead = item.kind === "todo" ? "check" : LEAD[item.kind]
   return (
     <li
       className="group/item relative -mx-2 flex min-w-0 gap-2 rounded-md px-2 py-1.5 transition-colors duration-120 hover:bg-accent/50 motion-safe:animate-fade-in data-flash:bg-primary-soft"
@@ -76,11 +75,13 @@ function Item(props: {
           </span>
         </label>
       ) : (
-        <span className="mt-0.5 grid size-4 flex-none place-items-center" title={t(KIND_LABEL[item.kind])}>
-          <Lead
-            className={`size-3.5 ${item.kind === "decision" ? "text-primary" : "text-subtle-foreground"}`}
-            aria-label={t(KIND_LABEL[item.kind])}
-          />
+        <span
+          className="mt-0.5 grid size-4 flex-none place-items-center"
+          title={t(KIND_LABEL[item.kind])}
+          role="img"
+          aria-label={t(KIND_LABEL[item.kind])}
+        >
+          <Icon name={lead} className={item.kind === "decision" ? "text-primary" : "text-subtle-foreground"} />
         </span>
       )}
       <div className="min-w-0 flex-1">

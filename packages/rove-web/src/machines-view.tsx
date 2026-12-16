@@ -1,5 +1,4 @@
 import type { en as tasksEn } from "@sma1lboy/rove-core/i18n/messages/tasks.ts"
-import { IconCloud } from "@tabler/icons-react"
 import { useEffect, useState } from "react"
 import { everyVisible } from "./every-visible.ts"
 import { t, useLocale } from "./i18n/index.ts"
@@ -10,7 +9,8 @@ import { useStore } from "./store.ts"
 import { hideTip, showTip } from "./tooltip.ts"
 import { tc } from "./tui-copy.ts"
 import { Button } from "./ui/button.tsx"
-import { CLOUD_ICON, CLOUD_MARK } from "./ui/rail.ts"
+import { Icon } from "./ui/icon.tsx"
+import { CLOUD_MARK } from "./ui/rail.ts"
 import { REMOTE_NOTICE } from "./ui/shell.ts"
 
 export interface MachineRow {
@@ -79,7 +79,7 @@ export function CloudMark({ label, onOpen }: { label: string; onOpen?: () => voi
       }}
       onPointerLeave={hideTip}
     >
-      <IconCloud className={CLOUD_ICON} aria-hidden="true" />
+      <Icon name="cloud" />
     </span>
   )
 }

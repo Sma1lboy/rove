@@ -1,4 +1,3 @@
-import { IconAt, IconLink } from "@tabler/icons-react"
 import {
   type ClipboardEvent,
   type KeyboardEvent,
@@ -12,6 +11,7 @@ import type { AppModel } from "./model.ts"
 import type { usePromptField } from "./prompt-field.ts"
 import { createStore, useStore } from "./store.ts"
 import { insertAt } from "./term-drafts.ts"
+import { Mark } from "./ui/glyph.tsx"
 import * as L from "./ui/link-badge.ts"
 
 const MARK = "\u2063"
@@ -193,7 +193,7 @@ export function useLinkBadges(o: {
         {t.slice(4, 6)}
         <span className="relative">
           {t[6]}
-          {link?.mention ? <IconAt aria-hidden="true" className={L.GLYPH} /> : link && <Favicon src={link.icon} />}
+          {link?.mention ? <Mark is="at" className={L.GLYPH} /> : link && <Favicon src={link.icon} />}
         </span>
         <span className="relative" style={{ top: `${-badgeLift(labelOf(m))}em` }}>
           {t.slice(7, -3)}
@@ -247,5 +247,5 @@ function Favicon({ src }: { src?: string }) {
 }
 
 function LinkGlyph() {
-  return <IconLink aria-hidden="true" className={L.GLYPH} />
+  return <Mark is="link" className={L.GLYPH} />
 }

@@ -1,11 +1,3 @@
-import {
-  IconArrowBackUp,
-  IconLetterT,
-  IconPencil,
-  IconSquare,
-  IconX,
-  type Icon as TablerIcon,
-} from "@tabler/icons-react"
 import { type MouseEvent, type PointerEvent, type RefObject, useRef, useState } from "react"
 import { captureBackdropWithMarks, captureElement } from "./browser-capture.ts"
 import { browserHost } from "./browser-tabs.ts"
@@ -16,6 +8,7 @@ import { liveHandle } from "./term-pool.ts"
 import { dropFiles } from "./terminal-view.tsx"
 import { activeStream, toast } from "./ui.ts"
 import { Button } from "./ui/button.tsx"
+import { Icon, type IconName } from "./ui/icon.tsx"
 import { ANNOTATE_BAR, ANNOTATE_INPUT, ANNOTATE_LAYER } from "./ui/panel.ts"
 
 type Tool = "pen" | "box" | "text"
@@ -24,10 +17,10 @@ type Mark =
   | { readonly kind: "box"; readonly x: number; readonly y: number; readonly w: number; readonly h: number }
   | { readonly kind: "text"; readonly x: number; readonly y: number; readonly text: string }
 
-const TOOLS: readonly { tool: Tool; Icon: TablerIcon }[] = [
-  { tool: "pen", Icon: IconPencil },
-  { tool: "box", Icon: IconSquare },
-  { tool: "text", Icon: IconLetterT },
+const TOOLS: readonly { tool: Tool; icon: IconName }[] = [
+  { tool: "pen", icon: "edit" },
+  { tool: "box", icon: "square" },
+  { tool: "text", icon: "letter-t" },
 ]
 
 export function sessionHandle(model: AppModel, taskId: string) {
@@ -158,7 +151,7 @@ export function BrowserAnnotate({
               aria-pressed={tool === entry.tool}
               onClick={() => setTool(entry.tool)}
             >
-              <entry.Icon aria-hidden="true" />
+              <Icon name={entry.icon} />
             </Button>
           ))}
           <Button
@@ -168,7 +161,7 @@ export function BrowserAnnotate({
             aria-label={t("browser.undo")}
             onClick={() => setMarks(marks.slice(0, -1))}
           >
-            <IconArrowBackUp aria-hidden="true" />
+            <Icon name="reply" />
           </Button>
           <Button tone="primary" onClick={() => void send()}>
             {t("browser.addToChat")}
@@ -179,7 +172,7 @@ export function BrowserAnnotate({
             aria-label={t("browser.annotateDone")}
             onClick={onClose}
           >
-            <IconX aria-hidden="true" />
+            <Icon name="close" />
           </Button>
         </div>
       )}

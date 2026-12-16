@@ -1,4 +1,3 @@
-import { IconPointer } from "@tabler/icons-react"
 import { type RefObject, useEffect, useRef, useState } from "react"
 import { sessionHandle } from "./browser-annotate.tsx"
 import { canCapture, captureBox } from "./browser-capture.ts"
@@ -19,6 +18,7 @@ import type { AppModel } from "./model.ts"
 import { dropFiles } from "./terminal-view.tsx"
 import { toast } from "./ui.ts"
 import { Button } from "./ui/button.tsx"
+import { Icon } from "./ui/icon.tsx"
 
 type Picked = { readonly picked: PickedElement | null; readonly file?: File }
 
@@ -129,7 +129,7 @@ export function PickButton({
       aria-pressed={picking}
       onClick={() => void start()}
     >
-      <IconPointer aria-hidden="true" />
+      <Icon name="pointer" />
     </Button>
   )
 }

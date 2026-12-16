@@ -1,4 +1,3 @@
-import { IconCheck, IconX } from "@tabler/icons-react"
 import { useEffect, useRef, useState } from "react"
 import { createPortal } from "react-dom"
 import type { BridgeClient } from "../bridge.ts"
@@ -7,6 +6,7 @@ import { createStore, useStore } from "../store.ts"
 import { toast } from "../ui.ts"
 import { Button } from "../ui/button.tsx"
 import { Dots } from "../ui/dots.tsx"
+import { Icon } from "../ui/icon.tsx"
 import { PILL, PILL_BAR, PILL_HEARD, PILL_HINT, PILL_SLOT, PILL_STACK, PILL_WAVE } from "../ui/shell.ts"
 import { words } from "../ui/term-composer.tsx"
 import { DICTATE_MAC as MAC, dictateCode, keyName, otherModifierHeld, recordingKey } from "./dictate-key.ts"
@@ -222,7 +222,7 @@ export function CtrlDictation(props: {
       ) : (
         <>
           <Button variant="pillDrop" title={t("voice.pillDrop")} onClick={drop}>
-            <IconX className="size-3" aria-hidden="true" />
+            <Icon name="close" size="xs" />
           </Button>
           <PillWave level={view.level} seconds={view.seconds} />
           <Button
@@ -230,7 +230,7 @@ export function CtrlDictation(props: {
             title={t(props.to ? "voice.pillSend" : "voice.pillDone", { key: keyLabel })}
             onClick={() => void finish()}
           >
-            <IconCheck className="size-3" aria-hidden="true" />
+            <Icon name="check" size="xs" />
           </Button>
         </>
       )}

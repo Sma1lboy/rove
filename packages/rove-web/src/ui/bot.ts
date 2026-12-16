@@ -66,7 +66,6 @@ export const BOT_EMPTY = "m-0 flex min-h-6 touch:min-h-7 items-center text-meta 
 export const BOT_CONNS = "grid grid-cols-[repeat(auto-fill,minmax(9.5rem,1fr))] gap-2"
 export const botConn = (on: boolean): string =>
   `flex min-h-12 min-w-0 items-center gap-2 rounded-md px-2.5 py-2 ${on ? "bg-card" : "border-hairline border-dashed border-border text-muted-foreground"}`
-export const BOT_CONN_ICON = "size-4 flex-none"
 export const BOT_CONN_TEXT = "flex min-w-0 flex-auto flex-col leading-[1.25]"
 export const BOT_CONN_SUB = "truncate text-meta text-subtle-foreground"
 export const BOT_FILE = "flex flex-col gap-1 rounded-md bg-card px-3 py-2.5"
@@ -75,7 +74,7 @@ export const BOT_FILE_EDIT = `min-h-48 w-full resize-y rounded-sm ${FIELD_EDGE} 
 export const BOT_PAT = `relative flex-none cursor-pointer rounded-full ${EASE_COLORS} hover:scale-104 motion-reduce:hover:scale-none focus-visible:outline-1 focus-visible:outline-offset-2 focus-visible:outline-ring`
 export const BOT_PAT_BODY = "block origin-bottom"
 export const BOT_PAT_HEART =
-  "pointer-events-none absolute -top-1 left-[calc(50%-0.5rem)] size-4 text-destructive motion-safe:animate-bot-pat-heart motion-reduce:animate-fade-out"
+  "pointer-events-none absolute -top-1 left-[calc(50%-0.5rem)] text-destructive motion-safe:animate-bot-pat-heart motion-reduce:animate-fade-out"
 export const BOT_FILE_ACTIONS = "flex justify-end gap-1.5"
 export const BOT_FILE_ASK = `min-h-16 w-full resize-y rounded-sm ${FIELD_EDGE} bg-background px-2 py-1.5 font-sans text-body leading-[1.4] text-foreground outline-none`
 export const BOT_FILE_NAME = "font-mono text-meta text-foreground"

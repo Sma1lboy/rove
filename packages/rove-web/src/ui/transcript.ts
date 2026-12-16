@@ -46,7 +46,6 @@ export const CHAT_FILES = "m-0 mt-1 flex max-w-[88%] list-none flex-wrap justify
 export const CHAT_VIA =
   "mb-1 flex w-fit max-w-full items-center gap-1 rounded-full border-hairline border-border px-2 py-px font-sans text-meta text-muted-foreground"
 export const CHAT_VIA_WHO = "truncate text-foreground"
-export const CHAT_VIA_ICON = "size-3.5 flex-none"
 export const CHAT_SENT = "mt-1 flex items-center gap-1 font-sans text-meta text-subtle-foreground"
 export const CHAT_SAID = "min-w-0 [[data-tp-part=thinking]+&]:mt-1.5"
 export const CHAT_HELLO = `${chatTurnClass({ flash: false, role: "assistant" })} motion-safe:animate-char-in`

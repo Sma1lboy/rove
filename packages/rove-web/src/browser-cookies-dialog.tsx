@@ -1,4 +1,3 @@
-import { IconCookie } from "@tabler/icons-react"
 import { useState } from "react"
 import { formatBrowserImportError, openBrowserImportWizard } from "./browser-import-wizard.tsx"
 import {
@@ -13,6 +12,7 @@ import { Button } from "./ui/button.tsx"
 import { DialogShell } from "./ui/dialogs.tsx"
 import { ErrorLine } from "./ui/error-line.tsx"
 import { FIELD, FIELD_LABEL } from "./ui/form.ts"
+import { Icon } from "./ui/icon.tsx"
 import { DIALOG_BODY } from "./ui/overlay.ts"
 import { Select } from "./ui/select.tsx"
 import { ACTIONS, HINT, INPUT } from "./ui/text.ts"
@@ -198,7 +198,7 @@ export function CookieImportButton({ url, nativeId }: { url: string; nativeId: s
       aria-label={t("browserImport.toolbarLabel")}
       onClick={() => void open()}
     >
-      <IconCookie aria-hidden="true" />
+      <Icon name="cookie" />
     </Button>
   )
 }
