@@ -80,3 +80,20 @@ test("a missing bot tab never redirects a reply to another conversation, but a n
     outbox.set(before)
   }
 })
+
+test("a /clear sent on an empty chat leaves once delivered; a failed, queued or other message stays", () => {
+  const since = new Map([
+    [7, -1],
+    [8, -1],
+    [9, -1],
+    [10, -1],
+    [11, -1],
+  ])
+  const sent = { id: 7, text: "/clear", cleared: true }
+  const inFlight = { id: 8, text: "/clear" }
+  const failed = { id: 9, text: "/clear", failed: "bridge refused" }
+  const queued = { id: 10, text: "/clear", hold: true, queueId: "q", cleared: true }
+  const other = { id: 11, text: "/compact", cleared: true }
+  expect(landed([sent, inFlight, failed, queued, other], since, [])).toEqual([sent])
+  expect(landed([sent], since, [entry(0, "user", "hi")])).toEqual([])
+})

@@ -7,12 +7,14 @@ import type { AppModel } from "./model.ts"
 import { moveBot, moveTaskBy } from "./move-mode.ts"
 import {
   type DropSide,
+  type RowSlot,
   blockEnd,
   dragsSession,
   dragsWorkspace,
   dropSteps,
   dropsOn,
   previewDrop,
+  previewShifts,
 } from "./rail-blocks.ts"
 import { railGroup } from "./rail-group.ts"
 import { placePin } from "./rail-pins.ts"
@@ -65,7 +67,7 @@ export function useRowDrag(
   useRowSlide(tasks, drag !== null || settling)
   const live = useRef<Drag | null>(null)
   const shown = useRef<readonly NavRow[]>([])
-  const slots = useRef(new Map<string, { top: number; gap: number; height: number }>())
+  const slots = useRef(new Map<string, RowSlot>())
   const blockHeight = useRef(0)
   const lastY = useRef(0)
   const grouping = useStore(railGroup)
@@ -77,6 +79,7 @@ export function useRowDrag(
     live.current = next
     setDrag(next)
   }
+  const home = (now: Drag) => set({ ...now, toRow: now.fromRow, to: now.from, side: "above" })
   const taskOf = (row: NavRow): TaskRow | null => {
     const {
       enabled: isEnabled,
@@ -158,14 +161,22 @@ export function useRowDrag(
       const hit = targetAt(rows, at, now)
       const from = rows.findIndex((r) => r.id === now.fromRow)
       const onBlock = at >= from && at < blockEnd(rows, from)
-      if (!hit && at >= 0 && !onBlock && now.toRow !== now.fromRow)
-        return set({ ...now, toRow: now.fromRow, to: now.from, side: "above" })
+      const off =
+        at >= 0 ||
+        !now.project ||
+        (e.target as Element).closest("[data-group-row]") !== null ||
+        e.clientY > (e.currentTarget.lastElementChild?.getBoundingClientRect().bottom ?? Number.POSITIVE_INFINITY)
+      if (!hit && off && !onBlock && now.toRow !== now.fromRow) return home(now)
       if (!hit || hit.row === now.fromRow) return
       const top = e.currentTarget.querySelector(`[data-row="${CSS.escape(now.fromRow)}"]`)?.getBoundingClientRect().top
       if (top === undefined || (e.clientY >= top && e.clientY < top + blockHeight.current)) return
       const side: DropSide = e.clientY < top ? "above" : "below"
       if (side === "above" ? dy >= 0 : dy <= 0) return
       if (now.toRow !== hit.row || now.side !== side) set({ ...now, toRow: hit.row, to: hit.task, side })
+    },
+    onDragLeave: (e: DragEvent) => {
+      const now = live.current
+      if (now && now.toRow !== now.fromRow && !e.currentTarget.contains(e.relatedTarget as Node | null)) home(now)
     },
     onDrop: (e: DragEvent) => {
       const now = live.current
@@ -212,19 +223,7 @@ export function useRowDrag(
   }
   const shifts = (rows: readonly NavRow[], drag: Drag | null): ReadonlyMap<string, number> => {
     shown.current = drag ? previewDrop(rows, drag.fromRow, drag.toRow, drag.side) : rows
-    const out = new Map<string, number>()
-    if (!drag) return out
-    let y = Math.min(...[...slots.current.values()].map((s) => s.top))
-    const isHead = (row: NavRow) => row.kind === "project" || row.kind === "state"
-    const groupGap = Math.max(0, ...rows.filter(isHead).map((row) => slots.current.get(row.id)?.gap ?? 0))
-    for (const [i, row] of shown.current.entries()) {
-      const at = slots.current.get(row.id)
-      if (!at) return new Map()
-      if (i > 0) y += isHead(row) ? groupGap : at.gap
-      if (y !== at.top) out.set(row.id, y - at.top)
-      y += at.height
-    }
-    return out
+    return drag ? previewShifts(rows, shown.current, slots.current) : new Map()
   }
   return {
     props,

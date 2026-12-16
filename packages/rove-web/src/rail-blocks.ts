@@ -67,3 +67,32 @@ export function previewDrop(rows: readonly NavRow[], fromId: string, toId: strin
   const at = side === "above" ? to : blockEnd(rest, to)
   return [...rest.slice(0, at), ...block, ...rest.slice(at)]
 }
+
+export interface RowSlot {
+  readonly top: number
+  readonly gap: number
+  readonly height: number
+}
+
+const isHead = (row: NavRow | undefined) => row?.kind === "project" || row?.kind === "state"
+
+export function previewShifts(
+  rows: readonly NavRow[],
+  shown: readonly NavRow[],
+  slots: ReadonlyMap<string, RowSlot>,
+): ReadonlyMap<string, number> {
+  const at = rows.map((row) => slots.get(row.id))
+  if (at.some((slot) => !slot) || shown.some((row) => !slots.has(row.id))) return new Map()
+  const gaps = rows.flatMap((row, i) => (i > 0 && isHead(row) ? [at[i]?.gap ?? 0] : []))
+  const headGap = gaps.length ? Math.min(...gaps) : 0
+  const out = new Map<string, number>()
+  let y = Math.min(...at.map((slot) => slot?.top ?? 0))
+  for (const [i, row] of shown.entries()) {
+    const slot = slots.get(row.id) as RowSlot
+    const gapHere = at[i]?.gap ?? 0
+    if (i > 0) y += isHead(row) ? (isHead(rows[i]) ? gapHere : headGap) : slot.gap
+    if (y !== slot.top) out.set(row.id, y - slot.top)
+    y += slot.height
+  }
+  return out
+}

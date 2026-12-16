@@ -9,4 +9,29 @@ export async function expectExternalOnBotSide(page: Page): Promise<void> {
   )
   if (lefts[0] === null || lefts[0] !== lefts[1])
     throw new Error(`an External message is not in the bot's column: ${JSON.stringify(lefts)}`)
+  await expectExternalBadgeIsIconAndName(page)
+}
+
+export async function expectExternalBadgeIsIconAndName(page: Page): Promise<void> {
+  const badge = await page.evaluate(() => {
+    const via = [...document.querySelectorAll<HTMLElement>("[data-tp-part=entry-via]")].find((e) =>
+      e.textContent?.includes("Nightly CI"),
+    )
+    if (!via) return null
+    const shown = [...via.childNodes]
+      .filter((n) => !(n instanceof HTMLElement && n.classList.contains("sr-only")))
+      .map((n) => n.textContent ?? "")
+      .join("")
+      .trim()
+    const icon = via.querySelector("svg")?.getBoundingClientRect().left ?? Number.NaN
+    const text = via.closest("[data-tp-part=entry]")?.querySelector("[data-tp-part=entry-text]")
+    return {
+      shown,
+      border: getComputedStyle(via).borderTopWidth,
+      iconFirst: via.firstElementChild?.tagName.toLowerCase() === "svg",
+      iconOffset: icon - (text?.getBoundingClientRect().left ?? Number.NaN),
+    }
+  })
+  if (!badge || badge.shown !== "Nightly CI" || badge.border !== "0px" || !badge.iconFirst || badge.iconOffset !== 0)
+    throw new Error(`an External message badge is not the inbox icon and its channel name: ${JSON.stringify(badge)}`)
 }
