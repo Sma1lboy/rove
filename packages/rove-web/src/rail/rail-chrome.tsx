@@ -149,13 +149,25 @@ export function NarrowBackBar({
   tabId = null,
   title,
   action,
-}: { client: BridgeClient; taskId?: string; tabId?: string | null; title?: string; action?: ReactNode }) {
+  center,
+}: {
+  client: BridgeClient
+  taskId?: string
+  tabId?: string | null
+  title?: string
+  action?: ReactNode
+  center?: ReactNode
+}) {
   useLocale()
   const view = useStore(narrowView)
   const [picking, setPicking] = useState(false)
   const viewIcon = view === "terminal" ? "terminal" : ICONS[view]
   return (
-    <PhoneBar back={{ label: workspaceText("narrowBack"), onClick: backToTasks }} title={title}>
+    <PhoneBar
+      back={{ label: workspaceText("narrowBack"), onClick: backToTasks }}
+      title={center ? undefined : title}
+      center={center}
+    >
       {action}
       {taskId && !action && (
         <GlassButton

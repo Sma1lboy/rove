@@ -232,5 +232,9 @@ export const CONNECT_CARD =
 export const REMOTE_NOTICE = `flex flex-col gap-2 p-3.5 text-left font-sans text-meta ${FONT_RESET} leading-[1.5]`
 export const CHAT_MAIN = "flex min-h-0 min-w-0 flex-1"
 export const TERM_UNDER_CHAT = "invisible absolute inset-0 flex"
+export const PHONE_BOT_MAIN =
+  "-mt-[env(safe-area-inset-top)] pt-0! [--chat-top:calc(env(safe-area-inset-top)+--spacing(24))]"
+export const PHONE_BOT_TOP =
+  "pointer-events-none absolute inset-x-1 top-0 z-20 pt-[calc(env(safe-area-inset-top)+--spacing(2))] [&_a]:pointer-events-auto [&_button]:pointer-events-auto [&_[data-refresh-rove]]:bg-popover [&_[data-refresh-rove]]:shadow-popover"
 export const HEAD_FLOAT =
   "absolute top-2 right-1 panel-closed:right-[calc(--spacing(1)+var(--shell-inset-right,0px))] z-20 rounded-sm bg-background transition-[right] duration-180 ease-snap motion-reduce:transition-none"
