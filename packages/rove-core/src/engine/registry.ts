@@ -129,18 +129,20 @@ export interface EngineRegistryEntry {
 
 export { EMPTY_HISTORY }
 export {
-  engineSessionIdFromTitle,
   engineSpec,
-  engineStatusPrefixes,
-  engineTitleTurnHint,
   getCapabilities,
-  programStatusTurnOver,
   identifiableEngineIds,
-  isEnginePlaceholderTitle,
   remoteNotesFiles,
-  stripEngineStatusPrefix,
   vendorsWithEffortLevels,
 } from "./engine-spec.ts"
+export {
+  engineSessionIdFromTitle,
+  engineStatusPrefixes,
+  engineTitleTurnHint,
+  isEnginePlaceholderTitle,
+  programStatusTurnOver,
+  stripEngineStatusPrefix,
+} from "./engine-title.ts"
 
 function customEngineEntry(vendor: VendorId): EngineRegistryEntry {
   return {
