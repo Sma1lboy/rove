@@ -1,7 +1,7 @@
 import { readFileSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { BrowserWindow, Menu, app, dialog, ipcMain, screen, session, shell } from "electron"
-import { type Started, findRove, redact, rememberRove, start } from "./bridge"
+import { type Started, findRove, preferredPortFor, redact, rememberRove, start } from "./bridge"
 import { type BrowserIpcServer, startBrowserIpcServer } from "./browser-ipc"
 import { registerKeychainNativeDir } from "./browser-keychain"
 import { BrowserManager } from "./browser-manager"
@@ -14,7 +14,7 @@ import { watchFolders } from "./folders"
 import { GhosttyManager } from "./ghostty-manager"
 import { registerGhosttyRendererIpc } from "./ghostty-renderer-ipc"
 import { openLog, watchMemory, writeLog } from "./memory-log"
-import { type MenuKeys, chordSet, cleanKeys, commandItem, menuTemplate, pageOwns } from "./menu-keys"
+import { type MenuKeys, chordSet, cleanKeys, commandItem, menuTemplate, pageOwns, sameKeys } from "./menu-keys"
 import { findUpdate } from "./self-update"
 import { type Setup, openSetup } from "./setup"
 import { watchSnapshots } from "./snapshot"
@@ -69,7 +69,9 @@ function openExternalSafe(url: string): void {
 function watchMenuKeys(): void {
   ipcMain.on("rove-menu:keys", (event, keys: unknown) => {
     if (!fromPage(event.senderFrame?.url)) return
-    menuKeys = cleanKeys(keys)
+    const next = cleanKeys(keys)
+    if (sameKeys(menuKeys, next)) return
+    menuKeys = next
     menuChords = chordSet(menuKeys)
     buildMenu()
   })
@@ -176,7 +178,7 @@ function createWindow(started: Started): void {
         : {}),
     webPreferences: {
       preload: join(app.getAppPath(), "dist", "preload.js"),
-      additionalArguments: [`--rove-local-origin=${started.origin}`],
+      additionalArguments: [`--rove-local-origin=${started.origin}`, ...ghosttyManager.preloadArgs()],
       contextIsolation: true,
       nodeIntegration: false,
       sandbox: true,
@@ -324,7 +326,7 @@ async function boot(): Promise<void> {
   }
   try {
     const started = Date.now()
-    bridge = await start({ bin })
+    bridge = await start({ bin, preferredPort: preferredPortFor(app.getPath("userData")) })
     log(`bridge up on ${bridge.origin} in ${Date.now() - started}ms`)
   } catch (err) {
     const detail = redact(err instanceof Error ? err.message : String(err))
@@ -345,6 +347,7 @@ async function boot(): Promise<void> {
     }
   }
   createWindow(bridge)
+  setImmediate(() => ghosttyManager.prewarm())
   log("window created")
   setup?.close()
   setup = null

@@ -6,7 +6,7 @@ import { DESTRUCTIVE_CORE, DESTRUCTIVE_VERBS, logDestructive, logDestructiveVerb
 import { guestOp } from "../auth/guest.ts"
 import { pairingOp } from "../auth/pair-code.ts"
 import { authOp } from "../auth/sign-in.ts"
-import { computerName } from "../computer-name.ts"
+import { warmComputerName } from "../computer-name.ts"
 import { batchTabs } from "../feeds/batch-tabs.ts"
 import { taskPusher } from "../feeds/feed.ts"
 import { dismissHitsOnlyGates } from "../feeds/gates.ts"
@@ -97,17 +97,22 @@ async function handleTermAttach(
   const remote = ops.machineOf?.(taskId) !== undefined
   const shown = remote ? null : ops.viewedSession(taskId, tabId)
   const target = shown?.taskId ?? taskId
-  const forwarder = await terminalFor(target)
-  const cwd = shown?.cwd ?? (await ops.worktreeOf(taskId))
+  const [forwarder, cwd] = await Promise.all([
+    terminalFor(target),
+    shown?.cwd !== undefined ? Promise.resolve(shown.cwd) : ops.worktreeOf(taskId),
+  ])
   const shownTab = shown?.tabId ?? tabId
   const size = cols !== undefined && rows !== undefined ? { cols, rows } : undefined
   const acks = optBool(a, "acks")
-  const attach = () => forwarder.attach(target, shownTab, cwd, size, leafId, acks)
+  const tabState = !remote && leafId === undefined ? deps.rowStatus?.current?.()?.[target]?.tabs?.[shownTab] : undefined
+  const knownLive = tabState?.alive === true && tabState.restored !== true
+  const attach = (skipList: boolean) =>
+    forwarder.attach(target, shownTab, cwd, size, leafId, acks, skipList ? { knownLive: true } : undefined)
   const autoRevive = leafId === undefined
   let attached: AttachResult | null = null
   let gone: unknown = null
   try {
-    attached = await attach()
+    attached = await attach(knownLive)
   } catch (err) {
     if (!autoRevive || !(err instanceof BridgeError && err.code === "TAB_NOT_LIVE")) throw err
     gone = err
@@ -122,7 +127,7 @@ async function handleTermAttach(
       },
     )
     if (!revived && gone !== null) throw gone
-    attached = await attach()
+    attached = await attach(false)
   }
   if (!attached) throw gone
   conn.streamOwner.set(attached.stream, forwarder)
@@ -288,7 +293,7 @@ export async function handleRequest(
         apiVersion: ROVE_API_VERSION,
         roveVersion: deps.roveVersion,
         host: osHostname(),
-        name: computerName(),
+        name: await warmComputerName(),
         peer: conn.peer,
         localProxy: true,
         ...(deps.relayOrigin ? { relay: deps.relayOrigin() } : {}),

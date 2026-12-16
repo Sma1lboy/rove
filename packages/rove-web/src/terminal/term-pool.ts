@@ -6,13 +6,13 @@ import { type TermEngine, activeTermEngine } from "./term-engine.ts"
 import { notePainted } from "./term-painted.ts"
 import type { MountOpts } from "./xterm/term-mount.ts"
 
-const PARKED_MAX = 4
+const PARKED_MAX = 12
 const LIVE_WEBGL_MAX = 4
-const PARKED_IDLE_MS = 5 * 60_000
-const SNAPSHOTS_MAX = 32
+const PARKED_IDLE_MS = 10 * 60_000
+const SNAPSHOTS_MAX = 48
 const LEAVING_MAX_MS = 3000
 const ADOPT_WITHIN_MS = 100
-const REST_AFTER_MS = 30_000
+const REST_AFTER_MS = 120_000
 
 const always = () => true
 let preloadedEngine: TermEngine | null = null
@@ -30,8 +30,8 @@ export function preloadTerminal(): void {
       void requireChunk(import("./xterm/term-mount.ts")).catch(() => {})
     }
   }
-  if (typeof requestIdleCallback === "function") requestIdleCallback(warm, { timeout: 2500 })
-  else window.setTimeout(warm, 800)
+  if (typeof requestIdleCallback === "function") requestIdleCallback(warm, { timeout: 400 })
+  else window.setTimeout(warm, 150)
 }
 
 export type TermBinding = Pick<

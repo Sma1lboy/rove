@@ -132,18 +132,28 @@ const snapshot = {
   },
 }
 
-const terminalAvailable = Boolean(ipcRenderer.sendSync("rove-term:available"))
-const terminalForceEnabled = Boolean(ipcRenderer.sendSync("rove-term:force-enabled"))
-const frameListeners = new Map<string, Set<() => void>>()
-const canvasCache = new Map<string, HTMLCanvasElement>()
+function readBoolArg(prefix: string): boolean | null {
+  const hit = process.argv.find((arg) => arg.startsWith(prefix))
+  if (!hit) return null
+  return hit.slice(prefix.length) === "1"
+}
 
-function findGhosttyCanvas(id: string): HTMLCanvasElement | null {
+const terminalAvailableArg = readBoolArg("--rove-term-available=")
+const terminalForceArg = readBoolArg("--rove-term-force=")
+const terminalAvailable = terminalAvailableArg ?? Boolean(ipcRenderer.sendSync("rove-term:available"))
+const terminalForceEnabled = terminalForceArg ?? Boolean(ipcRenderer.sendSync("rove-term:force-enabled"))
+const frameListeners = new Map<string, Set<() => void>>()
+const canvasCache = new Map<string, { canvas: HTMLCanvasElement; ctx: CanvasRenderingContext2D | null }>()
+
+function findGhosttyCanvas(id: string): { canvas: HTMLCanvasElement; ctx: CanvasRenderingContext2D | null } | null {
   const cached = canvasCache.get(id)
-  if (cached?.isConnected) return cached
+  if (cached?.canvas.isConnected) return cached
   canvasCache.delete(id)
   const el = document.querySelector<HTMLCanvasElement>(`canvas[data-ghostty-id="${CSS.escape(id)}"]`)
-  if (el) canvasCache.set(id, el)
-  return el
+  if (!el) return null
+  const entry = { canvas: el, ctx: el.getContext("2d", { alpha: false }) }
+  canvasCache.set(id, entry)
+  return entry
 }
 
 if (terminalAvailable && typeof sharedTexture?.setSharedTextureReceiver === "function") {
@@ -152,13 +162,14 @@ if (terminalAvailable && typeof sharedTexture?.setSharedTextureReceiver === "fun
     let vf: VideoFrame | null = null
     try {
       vf = imported.getVideoFrame()
-      const canvas = typeof slot === "string" ? findGhosttyCanvas(slot) : null
-      if (canvas) {
+      const target = typeof slot === "string" ? findGhosttyCanvas(slot) : null
+      if (target) {
+        const { canvas, ctx } = target
         if (canvas.width !== vf.displayWidth || canvas.height !== vf.displayHeight) {
           canvas.width = vf.displayWidth
           canvas.height = vf.displayHeight
         }
-        canvas.getContext("2d", { alpha: false })?.drawImage(vf, 0, 0)
+        ctx?.drawImage(vf, 0, 0)
         const listeners = frameListeners.get(slot)
         if (listeners) {
           for (const fn of listeners) fn()

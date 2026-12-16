@@ -1,7 +1,10 @@
+import { ApiError } from "@sma1lboy/rove-api/cli/api-cmd.ts"
+import { readOutputFromDaemon } from "@sma1lboy/rove-api/cli/api/read-output.ts"
 import { vendorsWithTurnReader } from "@sma1lboy/rove-core/engine/registry.ts"
+import { withCursorImages } from "@sma1lboy/rove-core/engine/session-launch.ts"
 import { BridgeError, optInt } from "../../transport/protocol.ts"
 import { absPath, flag, optOneOf, optText, tabId, taskId } from "../args.ts"
-import type { Args, OpTable } from "../types.ts"
+import type { Args, BridgeApi, OpTable } from "../types.ts"
 
 const CURSOR = /^[A-Za-z0-9._~=-]{1,1024}$/
 
@@ -17,21 +20,61 @@ function optCursor(args: Args): string | undefined {
   return raw
 }
 
+export async function readBridgeOutput<T = unknown>(
+  api: BridgeApi,
+  opts: {
+    readonly taskId: string
+    readonly tab?: string
+    readonly source?: "auto" | "history" | "terminal"
+    readonly cursor?: string
+    readonly limit?: number
+  },
+): Promise<T> {
+  if (api.localTask && api.machineOf?.(opts.taskId) === undefined) {
+    try {
+      const task = api.localTask(opts.taskId)
+      const allTasks = api.localTasks?.()
+      return (await withCursorImages(() =>
+        readOutputFromDaemon(
+          { request: (name, payload) => api.rpc(name as never, payload) },
+          {
+            taskId: opts.taskId,
+            ...(task ? { task } : {}),
+            ...(allTasks ? { allTasks } : {}),
+            ...(opts.tab ? { tab: opts.tab } : {}),
+            ...(opts.source ? { source: opts.source } : {}),
+            ...(opts.cursor ? { cursor: opts.cursor } : {}),
+            ...(opts.limit !== undefined ? { limit: opts.limit } : {}),
+            skipLiveness: true,
+          },
+        ),
+      )) as T
+    } catch (err) {
+      if (err instanceof BridgeError) throw err
+      if (err instanceof ApiError) throw new BridgeError(err.code, err.message, err.data)
+      throw new BridgeError("RPC_ERROR", err instanceof Error ? err.message : String(err))
+    }
+  }
+  const argv = [flag("task-id", opts.taskId)]
+  if (opts.tab) argv.push(flag("tab", opts.tab))
+  if (opts.source) argv.push(flag("source", opts.source))
+  if (opts.cursor) argv.push(flag("cursor", opts.cursor))
+  if (opts.limit !== undefined) argv.push(flag("limit", opts.limit))
+  return api.verb<T>("read-output", argv)
+}
+
 export const insightOps: OpTable = {
   "output.read": {
     kind: "read",
     destructive: false,
     wraps: "rove api read-output (structured engine history, else a labeled terminal tail)",
     run(args, { api }) {
-      const argv = [flag("task-id", taskId(args))]
-      if (given(args, "tab")) argv.push(flag("tab", tabId(args, "tab")))
+      const id = taskId(args)
+      const tab = given(args, "tab") ? tabId(args, "tab") : undefined
       const source = optOneOf(args, "source", ["auto", "history", "terminal"] as const)
-      if (source) argv.push(flag("source", source))
       const cursor = optCursor(args)
-      if (cursor) argv.push(flag("cursor", cursor))
       const limit = optInt(args, "limit", 1, 50)
-      if (limit !== undefined) argv.push(flag("limit", limit))
-      return api.verb("read-output", argv)
+      return readBridgeOutput(api, { taskId: id, tab, source, cursor, limit })
     },
   },
   "repo.digest": {

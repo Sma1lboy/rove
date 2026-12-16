@@ -78,7 +78,7 @@ describe("review.queue", () => {
     expect(args.join(" ")).not.toContain("mutation")
   })
 
-  test("is cached for a minute and `refresh` asks again", async () => {
+  test("is cached for a minute, serves stale-while-revalidate on expiry, and `refresh` waits for fresh data", async () => {
     let calls = 0
     let clock = 0
     taskOpDeps.gh = async () => {
@@ -90,6 +90,8 @@ describe("review.queue", () => {
     clock = 30_000
     expect((await run("review.queue")).prs[0].number).toBe(1)
     clock = 61_000
+    expect((await run("review.queue")).prs[0].number).toBe(1)
+    await new Promise((resolve) => setImmediate(resolve))
     expect((await run("review.queue")).prs[0].number).toBe(2)
     expect((await run("review.queue", { refresh: true })).prs[0].number).toBe(3)
   })

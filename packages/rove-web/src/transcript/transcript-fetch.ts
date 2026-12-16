@@ -88,15 +88,15 @@ export async function fetchAllOlderPages(
   alive: () => boolean,
 ): Promise<{ pages: { messages: readonly RawMessage[]; firstIndex: number }[]; transcript: Transcript } | null> {
   const collected: { messages: readonly RawMessage[]; firstIndex: number }[] = []
-  let transcript = initial
   for (let older: string | null = startOlder; older && alive(); ) {
     const reply = await read({ cursor: older, source: "history" })
     const page = { messages: reply.history?.messages ?? [], firstIndex: reply.history?.firstIndex ?? 0 }
     collected.push(page)
-    transcript = addPage(transcript, page.messages, page.firstIndex)
     older = reply.olderCursor ?? null
   }
-  return alive() ? { pages: collected, transcript } : null
+  if (!alive()) return null
+  const transcript = collected.reduce((all, page) => addPage(all, page.messages, page.firstIndex), initial)
+  return { pages: collected, transcript }
 }
 
 export function subscribeTranscript(

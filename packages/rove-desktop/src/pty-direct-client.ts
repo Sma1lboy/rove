@@ -134,15 +134,24 @@ class FramedSocket {
     return this.connecting
   }
 
+  isLive(): boolean {
+    return !this.closed && ((this.socket !== null && !this.socket.destroyed) || this.connecting !== null)
+  }
+
   private handleChunk(chunk: Buffer): void {
-    this.buffer += chunk.toString("utf8")
-    let idx = this.buffer.indexOf("\n")
-    while (idx !== -1) {
-      const line = this.buffer.slice(0, idx)
-      this.buffer = this.buffer.slice(idx + 1)
-      if (line.length > 0) this.handleLine(line)
-      idx = this.buffer.indexOf("\n")
+    const text = this.buffer.length > 0 ? this.buffer + chunk.toString("utf8") : chunk.toString("utf8")
+    let start = 0
+    let idx = text.indexOf("\n", start)
+    if (idx === -1) {
+      this.buffer = text
+      return
     }
+    while (idx !== -1) {
+      if (idx > start) this.handleLine(text.slice(start, idx))
+      start = idx + 1
+      idx = text.indexOf("\n", start)
+    }
+    this.buffer = start < text.length ? text.slice(start) : ""
   }
 
   private handleLine(line: string): void {
@@ -209,15 +218,38 @@ export interface DirectPtyStreamCallbacks {
 
 export class PtyDirectClient {
   private control: FramedSocket | null = null
+  private cachedSocketPath: string | null = null
   private readonly streams = new Set<FramedSocket>()
   private disposed = false
 
-  private ensureControl(): FramedSocket | null {
-    if (this.disposed) return null
+  private resolveSocketPath(): string | null {
+    if (this.cachedSocketPath) return this.cachedSocketPath
     const socketPath = resolvePtyHostSocketPath()
     if (!socketPath || !existsSync(socketPath)) return null
-    this.control ??= new FramedSocket(socketPath)
-    return this.control
+    this.cachedSocketPath = socketPath
+    return socketPath
+  }
+
+  private invalidateSocket(sock?: FramedSocket): void {
+    if (!sock || this.control === sock) this.control = null
+    this.cachedSocketPath = null
+  }
+
+  private ensureControl(): FramedSocket | null {
+    if (this.disposed) return null
+    if (this.control?.isLive()) return this.control
+    const socketPath = this.resolveSocketPath()
+    if (!socketPath) return null
+    if (this.control) return this.control
+    const ctrl = new FramedSocket(socketPath, undefined, () => this.invalidateSocket(ctrl))
+    this.control = ctrl
+    return ctrl
+  }
+
+  prewarm(): void {
+    const ctrl = this.ensureControl()
+    if (!ctrl) return
+    void ctrl.connect().catch(() => this.invalidateSocket(ctrl))
   }
 
   async findLiveSession(key: string): Promise<DirectPtySessionInfo | null> {
@@ -228,6 +260,7 @@ export class PtyDirectClient {
       const hit = res.sessions?.find((s) => s.key === key)
       return hit?.alive ? hit : null
     } catch {
+      this.invalidateSocket(ctrl)
       return null
     }
   }
@@ -240,8 +273,8 @@ export class PtyDirectClient {
     callbacks: DirectPtyStreamCallbacks,
   ): Promise<DirectPtyStreamHandle | null> {
     if (this.disposed) return null
-    const socketPath = resolvePtyHostSocketPath()
-    if (!socketPath || !existsSync(socketPath)) return null
+    const socketPath = this.resolveSocketPath()
+    if (!socketPath) return null
     let closed = false
     const sock = new FramedSocket(
       socketPath,
@@ -254,7 +287,10 @@ export class PtyDirectClient {
       },
       () => {
         this.streams.delete(sock)
-        if (!closed) callbacks.onClose()
+        if (!closed) {
+          this.cachedSocketPath = null
+          callbacks.onClose()
+        }
       },
     )
     this.streams.add(sock)
@@ -282,6 +318,7 @@ export class PtyDirectClient {
     } catch {
       closed = true
       this.streams.delete(sock)
+      this.cachedSocketPath = null
       sock.close()
       return null
     }
@@ -291,7 +328,7 @@ export class PtyDirectClient {
     const ctrl = this.ensureControl()
     if (!ctrl) return false
     if (ctrl.sendFast("pty.write", { key, data })) return true
-    void ctrl.request("pty.write", { key, data }).catch(() => {})
+    void ctrl.request("pty.write", { key, data }).catch(() => this.invalidateSocket(ctrl))
     return true
   }
 
@@ -299,13 +336,14 @@ export class PtyDirectClient {
     const ctrl = this.ensureControl()
     if (!ctrl) return
     if (ctrl.sendFast("pty.resize", { key, cols, rows })) return
-    void ctrl.request("pty.resize", { key, cols, rows }).catch(() => {})
+    void ctrl.request("pty.resize", { key, cols, rows }).catch(() => this.invalidateSocket(ctrl))
   }
 
   dispose(): void {
     this.disposed = true
     this.control?.close()
     this.control = null
+    this.cachedSocketPath = null
     for (const s of [...this.streams]) s.close()
     this.streams.clear()
   }

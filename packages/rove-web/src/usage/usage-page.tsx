@@ -1,4 +1,4 @@
-import { type CSSProperties, type ReactNode, useState } from "react"
+import { type CSSProperties, type ReactNode, useCallback, useMemo, useState } from "react"
 import { t, useLocale } from "../i18n/index.ts"
 import { useRemembered } from "../lib/remembered.ts"
 import type { AppModel } from "../model.ts"
@@ -47,6 +47,7 @@ import type { UsageRow } from "./usage-view.tsx"
 const DAYS = 14
 const LIMIT = 500
 const POLL_MS = 30_000
+const FRESH_MS = 15_000
 const TOP_TASKS = 8
 
 interface TurnsReply {
@@ -167,6 +168,7 @@ function ReceiptBody({
   model,
   turns,
   payload,
+  liveTaskIds,
   nameOf,
   titleOf,
   quotaBlock,
@@ -174,41 +176,55 @@ function ReceiptBody({
   model: AppModel
   turns: ReturnType<typeof useRemembered<TurnsReply>>
   payload: ReturnType<AppModel["tasks"]["get"]>
+  liveTaskIds: ReadonlySet<string>
   nameOf: (id: string) => string
   titleOf: (taskId: string) => string
   quotaBlock: ReactNode
 }) {
-  if (!turns.value) {
+  const records = turns.value?.turns
+  const summary = useMemo(() => {
+    if (!records) return null
+    const window = lastDays(records, Date.now(), DAYS, LIMIT)
+    const totals = new Map<string, number>()
+    for (const day of window.days) {
+      for (const [engine, tokens] of Object.entries(day.byEngine)) {
+        totals.set(engine, (totals.get(engine) ?? 0) + tokens)
+      }
+    }
+    const shown = [...totals].sort((a, b) => b[1] - a[1]).map(([engine]) => engine)
+    const peak = Math.max(0, ...window.days.map((day) => day.tokens))
+    const days = window.days.slice(
+      Math.max(
+        0,
+        window.days.findIndex((day) => day.turns > 0),
+      ),
+    )
+    const total = window.days.reduce<Sum>(
+      (sum, day) => ({ turns: sum.turns + day.turns, tokens: sum.tokens + day.tokens, ms: sum.ms + day.ms }),
+      { turns: 0, tokens: 0, ms: 0 },
+    )
+    const models = byEngineModel(records)
+    const top = topTasks(records, TOP_TASKS)
+    return { window, shown, peak, days, total, models, top }
+  }, [records])
+  const readersList = turns.value?.readers
+  const uncounted = useMemo(() => {
+    const readers = new Set(readersList ?? [])
+    return [
+      ...new Set(
+        (payload?.tasks ?? []).flatMap((task) =>
+          task.engine?.id && !readers.has(task.engine.id) ? [task.engine.id] : [],
+        ),
+      ),
+    ]
+  }, [payload?.tasks, readersList])
+  if (!turns.value || !summary) {
     if (turns.failed) return <p className="m-0 text-error">{fill(t("usage.failed"), { error: turns.error ?? "" })}</p>
     return <Pending rows={12} row="h-6" />
   }
-  const records = turns.value.turns
-  const readers = new Set(turns.value.readers ?? [])
-  const window = lastDays(records, Date.now(), DAYS, LIMIT)
-  const totals = new Map<string, number>()
-  for (const day of window.days)
-    for (const [engine, tokens] of Object.entries(day.byEngine)) totals.set(engine, (totals.get(engine) ?? 0) + tokens)
-  const shown = [...totals].sort((a, b) => b[1] - a[1]).map(([engine]) => engine)
+  const { window, shown, peak, days, total, models, top } = summary
   const toneOf = (engine: string) =>
     USG_ENGINE_TONES[Math.max(0, shown.indexOf(engine)) % USG_ENGINE_TONES.length] ?? USG_ENGINE_TONES[0]
-  const peak = Math.max(0, ...window.days.map((day) => day.tokens))
-  const days = window.days.slice(
-    Math.max(
-      0,
-      window.days.findIndex((day) => day.turns > 0),
-    ),
-  )
-  const total = window.days.reduce<Sum>(
-    (sum, day) => ({ turns: sum.turns + day.turns, tokens: sum.tokens + day.tokens, ms: sum.ms + day.ms }),
-    { turns: 0, tokens: 0, ms: 0 },
-  )
-  const uncounted = [
-    ...new Set(
-      (payload?.tasks ?? []).flatMap((task) =>
-        task.engine?.id && !readers.has(task.engine.id) ? [task.engine.id] : [],
-      ),
-    ),
-  ]
   return (
     <Stale stale={turns.stale} className="flex flex-col">
       <div className={USG_TOP}>
@@ -221,10 +237,10 @@ function ReceiptBody({
             <span className={USG_DIM}>{`  ${window.days[0]?.day.slice(5)} → ${window.days.at(-1)?.day.slice(5)}`}</span>
           </div>
         </div>
-        {records.length > 0 && <Barcode sum={total} />}
+        {(records?.length ?? 0) > 0 && <Barcode sum={total} />}
       </div>
       <UsageRule />
-      {records.length === 0 ? (
+      {(records?.length ?? 0) === 0 ? (
         <>
           <p className={`m-0 ${USG_DIM}`}>{t("usage.empty")}</p>
           {quotaBlock && <UsageRule />}
@@ -246,7 +262,7 @@ function ReceiptBody({
           <div className={USG_COLS}>
             <section>
               <h2 className={USG_HEAD}>{t("usage.byModel")}</h2>
-              {byEngineModel(records).map((row) => (
+              {models.map((row) => (
                 <Item
                   key={`${row.engine}\0${row.model}`}
                   name={row.model}
@@ -258,8 +274,8 @@ function ReceiptBody({
             </section>
             <section>
               <h2 className={USG_HEAD}>{t("usage.topTasks")}</h2>
-              {topTasks(records, TOP_TASKS).map((row) => {
-                const live = payload?.tasks.some((task) => task.id === row.taskId)
+              {top.map((row) => {
+                const live = liveTaskIds.has(row.taskId)
                 const title = titleOf(row.taskId)
                 return (
                   <Item
@@ -304,16 +320,32 @@ export function UsageView({ model }: { model: AppModel }) {
   const root = usePageFocus()
   const [view, setView] = useState<"receipt" | "stats">("receipt")
   const [tick] = useReload(POLL_MS)
-  const turns = useRemembered<TurnsReply>(model, "turns.list", { sinceDays: DAYS, limit: LIMIT }, { cue: tick })
-  const engines = useRemembered<{ engines: readonly EngineRow[] }>(model, "engines.list", { all: true }, { cue: tick })
-  const quota = useRemembered<UsageReply>(model, "usage.get", {}, { cue: tick })
+  const turns = useRemembered<TurnsReply>(
+    model,
+    "turns.list",
+    { sinceDays: DAYS, limit: LIMIT },
+    { cue: tick, freshMs: FRESH_MS },
+  )
+  const engines = useRemembered<{ engines: readonly EngineRow[] }>(
+    model,
+    "engines.list",
+    { all: true },
+    { cue: tick, freshMs: FRESH_MS },
+  )
+  const quota = useRemembered<UsageReply>(model, "usage.get", {}, { cue: tick, freshMs: FRESH_MS })
   const payload = useStore(model.tasks)
 
-  const names = engines.value?.engines ?? []
-  const nameOf = (id: string) => names.find((engine) => engine.id === id)?.name ?? id
-  const findTask = (taskId: string) =>
-    payload?.tasks.find((task) => task.id === taskId) ?? payload?.archived?.find((task) => task.id === taskId)
-  const titleOf = (taskId: string) => findTask(taskId)?.label ?? t("usage.removedTask")
+  const names = engines.value?.engines
+  const nameById = useMemo(() => new Map((names ?? []).map((engine) => [engine.id, engine.name])), [names])
+  const nameOf = useCallback((id: string) => nameById.get(id) ?? id, [nameById])
+  const liveTaskIds = useMemo(() => new Set((payload?.tasks ?? []).map((task) => task.id)), [payload?.tasks])
+  const labelByTaskId = useMemo(() => {
+    const map = new Map<string, string>()
+    for (const task of payload?.archived ?? []) map.set(task.id, task.label)
+    for (const task of payload?.tasks ?? []) map.set(task.id, task.label)
+    return map
+  }, [payload?.tasks, payload?.archived])
+  const titleOf = useCallback((taskId: string) => labelByTaskId.get(taskId) ?? t("usage.removedTask"), [labelByTaskId])
 
   const quotaBlock = quota.value?.usage && (
     <Stale stale={quota.stale}>
@@ -346,6 +378,7 @@ export function UsageView({ model }: { model: AppModel }) {
             model={model}
             turns={turns}
             payload={payload}
+            liveTaskIds={liveTaskIds}
             nameOf={nameOf}
             titleOf={titleOf}
             quotaBlock={quotaBlock}

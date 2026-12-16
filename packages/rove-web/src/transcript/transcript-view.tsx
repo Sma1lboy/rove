@@ -281,10 +281,15 @@ export function TranscriptView({
   }
 
   const { refresh } = loader
-  // biome-ignore lint/correctness/useExhaustiveDependencies: a status change is the cue to read again
+  const lastCue = useRef({ taskId: task.id, active, kind, live, compacting })
   useEffect(() => {
-    if (active) void refresh()
-  }, [active, kind, live, compacting, refresh])
+    const prev = lastCue.current
+    lastCue.current = { taskId: task.id, active, kind, live, compacting }
+    if (!active || prev.taskId !== task.id) return
+    if (prev.active !== active || prev.kind !== kind || prev.live !== live || prev.compacting !== compacting) {
+      void refresh()
+    }
+  }, [active, kind, live, compacting, refresh, task.id])
   useEffect(() => {
     if (!active || !live) return
     const timer = setInterval(() => void refresh(), streaming ? FALLBACK_POLL_MS : LIVE_MS)

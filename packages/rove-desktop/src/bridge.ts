@@ -1,9 +1,18 @@
 import { type ChildProcess, execFile, spawn, spawnSync } from "node:child_process"
+import { createHash } from "node:crypto"
 import { readFileSync, readdirSync, writeFileSync } from "node:fs"
 import { createServer } from "node:net"
 import { homedir } from "node:os"
 import { delimiter, dirname, join } from "node:path"
 import { isExecutable, wrapSpawnWithDisclaim } from "./disclaim"
+
+const PREFERRED_PORT_BASE = 47_000
+const PREFERRED_PORT_SPAN = 2_000
+
+export function preferredPortFor(profileKey: string): number {
+  const hash = createHash("sha256").update(profileKey).digest()
+  return PREFERRED_PORT_BASE + (hash.readUInt16BE(0) % PREFERRED_PORT_SPAN)
+}
 
 const WINDOWS = process.platform === "win32"
 
@@ -49,13 +58,24 @@ export async function findRove(savedPathFile: string): Promise<string | null> {
   if (saved && isExecutable(saved)) return saved
   const fromEnv = process.env.ROVE_DESKTOP_BIN?.trim()
   if (fromEnv && isExecutable(fromEnv)) return fromEnv
+  let found: string | null = null
   for (const dir of searchDirs()) {
     for (const name of NAMES) {
       const candidate = join(dir, name)
-      if (isExecutable(candidate)) return candidate
+      if (isExecutable(candidate)) {
+        found = candidate
+        break
+      }
     }
+    if (found) break
   }
-  return WINDOWS ? null : fromLoginShell()
+  found ??= WINDOWS ? null : await fromLoginShell()
+  if (found) {
+    try {
+      rememberRove(savedPathFile, found)
+    } catch {}
+  }
+  return found
 }
 
 function fromLoginShell(): Promise<string | null> {
@@ -100,19 +120,41 @@ function freePort(): Promise<number> {
   return promise
 }
 
+function tryBindPort(port: number): Promise<boolean> {
+  return new Promise((resolve) => {
+    const server = createServer()
+    server.once("error", () => resolve(false))
+    server.listen(port, "127.0.0.1", () => {
+      server.close(() => resolve(true))
+    })
+  })
+}
+
+async function pickPort(preferredPort?: number): Promise<number> {
+  if (preferredPort && preferredPort >= 1024 && preferredPort <= 65535 && (await tryBindPort(preferredPort))) {
+    return preferredPort
+  }
+  return freePort()
+}
+
 const OPEN_LINE = /^open: (http:\/\/\S+)$/
 
 export function redact(text: string): string {
   return text.replace(/token=[^\s&"']+/g, "token=…")
 }
 
-export async function start(opts: { bin: string; attempts?: number; port?: number }): Promise<Started> {
+export async function start(opts: {
+  bin: string
+  attempts?: number
+  port?: number
+  preferredPort?: number
+}): Promise<Started> {
   const fixed = process.env.ROVE_DESKTOP_URL?.trim()
   if (fixed) return { url: fixed, origin: new URL(fixed).origin, stop: () => {}, onExit: () => {} }
 
   let lastError = ""
   for (let attempt = 0; attempt < (opts.attempts ?? 3); attempt++) {
-    const port = opts.port ?? (await freePort())
+    const port = opts.port ?? (attempt === 0 ? await pickPort(opts.preferredPort) : await freePort())
     const child = launch(opts.bin, ["--web", "--no-qr", "--port", String(port)], {
       ...process.env,
       PATH: [dirname(opts.bin), ...searchDirs()].join(delimiter),

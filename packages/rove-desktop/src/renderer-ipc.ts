@@ -10,10 +10,13 @@ export function createAuthorizedRendererIpc(
   allowedOrigin: () => string | null,
   unauthorizedMessage: string,
 ): AuthorizedRendererIpc {
+  let cachedExpected = ""
+  let cachedUrl = ""
   const assertAllowed = (event: IpcMainInvokeEvent): void => {
     const expected = allowedOrigin()
     const url = event.senderFrame?.url
     if (!expected || !url) throw new Error(unauthorizedMessage)
+    if (expected === cachedExpected && url === cachedUrl) return
     let actual: string
     try {
       actual = new URL(url).origin
@@ -21,6 +24,8 @@ export function createAuthorizedRendererIpc(
       throw new Error(unauthorizedMessage)
     }
     if (actual !== expected) throw new Error(unauthorizedMessage)
+    cachedExpected = expected
+    cachedUrl = url
   }
   const handle = <Args extends unknown[], R>(channel: string, fn: (...args: Args) => Promise<R> | R): void => {
     ipcMain.removeHandler(channel)

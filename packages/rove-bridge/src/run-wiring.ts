@@ -134,8 +134,7 @@ async function connectStatusClient(daemonSocket: string) {
         ],
         role: "pane",
       })
-      await rowStatus.resync()
-      await dispatches.resync()
+      await Promise.all([rowStatus.resync(), dispatches.resync()])
       statusRetryMs = STATUS_RECONNECT_MS
     } catch {
       statusClient.forceDisconnect()
@@ -202,8 +201,7 @@ function wireOrchestratorFeeds(
 }
 
 export async function connectBridgeRuntime(bridgeDir: string): Promise<BridgeRuntime> {
-  const daemonSocket = await ensureDaemonReachable(undefined, "autospawn")
-  await ensurePtyHostReachable()
+  const [daemonSocket] = await Promise.all([ensureDaemonReachable(undefined, "autospawn"), ensurePtyHostReachable()])
   const orchestrator = new RemoteOrchestrator(new RoveDaemonClient(daemonSocket), {
     role: "gui",
     graphicsOut: () => {},
@@ -222,10 +220,14 @@ export async function connectBridgeRuntime(bridgeDir: string): Promise<BridgeRun
     const alias = task?.origin?.machineId
     return alias && alias !== "local" ? alias : undefined
   }
+  const statePath = defaultUiPrefsStatePath()
+  const readState = createStateReader(statePath)
   const { statusClient, rowStatus, dispatches, panels, engineEvents } = await connectStatusClient(daemonSocket)
+  const localTasks = () => orchestrator.serializedTasks()
   const api = createBridgeApi(verbClient, {
     machineOf,
     forward: (alias, verb, params) => forwardVerb(requireMachine(alias), verb, params),
+    localTasks,
   })
   const transcripts = createBridgeTranscriptFeed({ api, machineOf })
   statusClient.onChannel("engine-state", (ev) => transcripts.poke(ev.taskId))
@@ -236,6 +238,7 @@ export async function connectBridgeRuntime(bridgeDir: string): Promise<BridgeRun
       changes: () => orchestrator.worktreeChangesSignal()(),
       tokens: () => orchestrator.rowTokensSignal()(),
       gates: () => orchestrator.gatesSignal()(),
+      attention: () => orchestrator.attentionInboxSignal()(),
       remote: () =>
         hub
           .tasksSignal()
@@ -244,7 +247,8 @@ export async function connectBridgeRuntime(bridgeDir: string): Promise<BridgeRun
           .map((task) => ({ ...task, kind: task.kind ?? "task", pinned: task.pinned ?? false })),
       remoteLive: () => hub.liveSignal().get(),
       rowStatus: () => rowStatus.current(),
-      local: () => orchestrator.serializedTasks(),
+      local: localTasks,
+      readState,
     },
     api,
   )
@@ -257,8 +261,6 @@ export async function connectBridgeRuntime(bridgeDir: string): Promise<BridgeRun
     bridgeDir,
     api,
   )
-  const statePath = defaultUiPrefsStatePath()
-  const readState = createStateReader(statePath)
   const tabs = new TabFeed(readState)
   tabs.followRemote(hub.liveSignal())
   statusClient.onChannel("tabs.changed", () => {
@@ -445,10 +447,12 @@ export function buildBridgeDeps(input: BuildBridgeDepsInput) {
         params,
         machine,
         isLocalTask: (id) =>
-          runtime.verbClient.request("task.get", { taskId: id }).then(
-            () => true,
-            () => false,
-          ),
+          runtime.api.localTask?.(id) !== undefined
+            ? Promise.resolve(true)
+            : runtime.verbClient.request("task.get", { taskId: id }).then(
+                () => true,
+                () => false,
+              ),
         runHere: (p) => executeVerb(verb, { params: p }, { client: runtime.verbClient, caller: REMOTE_CALLER }),
       }),
     ...(args.cloudflare ? { access: createAccessVerifier(args.cloudflare) } : {}),

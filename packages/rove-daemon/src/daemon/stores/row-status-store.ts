@@ -54,11 +54,40 @@ function restoredOf(list: readonly StatusSession[]): RestoredSession[] {
 
 const episodeKey = (item: AttentionInboxItem) => tabKey(item.taskId ?? "", item.tabId ?? "")
 
+function sameSessions(
+  a: ReadonlyMap<string, { alive: boolean; restored: boolean }>,
+  b: ReadonlyMap<string, { alive: boolean; restored: boolean }>,
+): boolean {
+  if (a.size !== b.size) return false
+  for (const [key, av] of a) {
+    const bv = b.get(key)
+    if (!bv || av.alive !== bv.alive || av.restored !== bv.restored) return false
+  }
+  return true
+}
+
+function addTaskTabKey(tabsByTask: Map<string, Set<string>>, key: string): void {
+  const sep = key.indexOf("::")
+  if (sep <= 0) return
+  const taskId = key.slice(0, sep)
+  const restStart = sep + 2
+  const nextSep = key.indexOf("::", restStart)
+  const tabId = nextSep === -1 ? key.slice(restStart) : key.slice(restStart, nextSep)
+  if (!tabId) return
+  let set = tabsByTask.get(taskId)
+  if (!set) {
+    set = new Set()
+    tabsByTask.set(taskId, set)
+  }
+  set.add(tabId)
+}
+
 export class RowStatusStore {
   private readonly tabActivity = new Map<string, { state: TaskActivityState; at: number }>()
   private readonly taskActivity = new Map<string, { state: TaskActivityState; at: number }>()
   private inbox: readonly AttentionInboxItem[] = []
   private tasks: readonly SerializedTask[] = []
+  private botTaskIds = new Set<string>()
   private readonly jobs = new Map<string, number>()
   private sessions = new Map<string, { alive: boolean; restored: boolean }>()
   private readonly viewing = new Map<
@@ -166,6 +195,11 @@ export class RowStatusStore {
     }
     if (channel === "task.snapshot") {
       this.tasks = (payload as { tasks?: SerializedTask[] }).tasks ?? []
+      const bots = new Set<string>()
+      for (const task of this.tasks) {
+        if (task.connector === "bot") bots.add(task.id)
+      }
+      this.botTaskIds = bots
       this.readViewedEpisodes()
       return true
     }
@@ -193,7 +227,7 @@ export class RowStatusStore {
   }
 
   private isBotChat(taskId: string): boolean {
-    return this.tasks.some((task) => task.id === taskId && task.connector === "bot")
+    return this.botTaskIds.has(taskId)
   }
 
   private isViewed(taskId: string, tabId: string | null): boolean {
@@ -211,7 +245,7 @@ export class RowStatusStore {
         this.deps.onSessions?.(list)
         this.deps.onRestored?.(restoredOf(list))
         const next = new Map(list.map((s) => [s.key, { alive: s.alive, restored: s.restored === true }]))
-        if (JSON.stringify([...next]) !== JSON.stringify([...this.sessions])) {
+        if (!sameSessions(this.sessions, next)) {
           this.sessions = next
           this.schedule()
         }
@@ -239,32 +273,45 @@ export class RowStatusStore {
       if (item.state === "turn_complete" && !item.unread) continue
       if (item.taskId !== null) pending.set(episodeKey(item), { state: item.state, at: item.at })
     }
+    const tabsByTask = new Map<string, Set<string>>()
+    for (const key of this.tabActivity.keys()) addTaskTabKey(tabsByTask, key)
+    for (const key of this.sessions.keys()) addTaskTabKey(tabsByTask, key)
+    for (const key of pending.keys()) addTaskTabKey(tabsByTask, key)
+
+    const viewedTasks = new Set<string>()
+    const viewedTabs = new Set<string>()
+    for (const v of this.viewing.values()) {
+      viewedTasks.add(v.taskId)
+      if (v.tabId !== null) viewedTabs.add(tabKey(v.taskId, v.tabId))
+    }
+
     const now = this.now()
     const next: Record<string, TaskStatus> = {}
     for (const task of this.tasks) {
       const resumeAt = task.quotaResume?.resumeAt ? Date.parse(task.quotaResume.resumeAt) : Number.NaN
       const autoResumes = Number.isFinite(resumeAt) && resumeAt > now
       const alias = task.ptyAlias
-      const tabIds = new Set<string>()
-      for (const key of [...this.tabActivity.keys(), ...this.sessions.keys(), ...pending.keys()]) {
-        if (key.startsWith(`${task.id}::`)) {
-          const tabId = key.slice(task.id.length + 2).split("::")[0] ?? ""
-          if (tabId) tabIds.add(tabId)
-        }
-      }
+      const tabIds = tabsByTask.get(task.id) ?? new Set<string>()
       const aliasSession = alias ? this.sessions.get(aliasKey(alias)) : undefined
       if (alias && aliasSession) tabIds.add(alias.tabId)
       const listed = this.deps.tabIdsOf?.(task.id)
-      if (listed) for (const tabId of [...tabIds]) if (!listed.includes(tabId)) tabIds.delete(tabId)
+      if (listed && tabIds.size > 0) {
+        if (listed.length > 4) {
+          const allowed = new Set(listed)
+          for (const tabId of [...tabIds]) if (!allowed.has(tabId)) tabIds.delete(tabId)
+        } else {
+          for (const tabId of [...tabIds]) if (!listed.includes(tabId)) tabIds.delete(tabId)
+        }
+      }
       const tabs: Record<string, TabStatus> = {}
       for (const tabId of tabIds) {
         const key = tabKey(task.id, tabId)
         const activity = this.tabActivity.get(key)
         const session = this.sessions.get(key) ?? (alias?.tabId === tabId ? aliasSession : undefined)
         tabs[tabId] = tabStatus({
-          ...(activity && activity.state !== "idle" ? { activity } : activity ? { activity } : {}),
+          ...(activity ? { activity } : {}),
           ...(pending.has(key) ? { pending: pending.get(key) } : {}),
-          viewed: this.isViewed(task.id, tabId),
+          viewed: viewedTabs.has(key),
           handledAt: this.handledAt(key),
           ...(session ? { session } : {}),
           ...(this.engines.has(key) ? { engine: this.engines.get(key) } : {}),
@@ -274,7 +321,7 @@ export class RowStatusStore {
       const tablessActivity = this.taskActivity.get(task.id)
       const tablessPending = pending.get(`${task.id}::`)
       const tabless: RowStatus | undefined =
-        tablessPending && !this.isViewed(task.id, null) && tablessPending.state === "turn_complete"
+        tablessPending && !viewedTasks.has(task.id) && tablessPending.state === "turn_complete"
           ? { kind: "unseen", since: tablessPending.at }
           : tablessActivity
             ? tabStatus({

@@ -108,7 +108,7 @@ function createPaintGate(term: Terminal, el: HTMLElement, onPainted?: () => void
     paintedOnce = true
     if (el.dataset) el.dataset.termPainted = "1"
     awaitingInk?.dispose()
-    if (drawn) requestAnimationFrame(() => requestAnimationFrame(() => onPainted?.()))
+    if (drawn) requestAnimationFrame(() => onPainted?.())
     else onPainted?.()
   }
   return painted
@@ -161,7 +161,7 @@ function nudgeXtermRepaint(
   const { cols, rows } = term
   return client
     .request("term.resize", { stream: owner, cols, rows: rows - 1 })
-    .then(() => new Promise((ok) => window.setTimeout(ok, 60)))
+    .then(() => new Promise((ok) => window.setTimeout(ok, 16)))
     .then(() => (getStream() === owner ? client.request("term.resize", { stream: owner, cols, rows }) : undefined))
 }
 
@@ -217,6 +217,9 @@ function createXtermStream(d: XtermStreamDeps) {
     if (replayed && !cover.raised) cover.raise(cover.snapshot())
     replayed = true
     scroller.beginReplay()
+    const sizeMismatch =
+      (res.cols !== undefined && res.cols !== term.cols) || (res.rows !== undefined && res.rows !== term.rows)
+    const lowerSoon = () => requestAnimationFrame(() => !d.isDisposed() && cover.lower())
     replies.replay((parsed) => {
       images.resetCursorImages()
       const bytes = decode(res.replay)
@@ -225,17 +228,16 @@ function createXtermStream(d: XtermStreamDeps) {
         scroller.endReplay()
         parsed()
         painted(true)
+        if (!res.alive || !sizeMismatch || term.rows <= 2) lowerSoon()
       })
     })
     for (const h of queued) writeAcked(h.bytes, h.chars)
     stream = res.stream
     alive = res.alive
     if (res.alive) syncTermColors(client, res.stream)
-    if (res.alive && term.rows > 2) {
-      void nudgeRepaint(res.stream)
-        .then(() => window.setTimeout(cover.lower, 250))
-        .catch(cover.lower)
-    } else cover.lower()
+    if (res.alive && sizeMismatch && term.rows > 2) {
+      void nudgeRepaint(res.stream).then(lowerSoon, cover.lower)
+    }
     if (res.alive && document.activeElement === term.textarea) activeStream.set(res.stream)
     o.setNotice(noticeForAttach(res))
   }

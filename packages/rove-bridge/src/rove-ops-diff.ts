@@ -1,4 +1,5 @@
 import { isAbsolute, normalize } from "node:path"
+import type { WorktreeChangesMap } from "@sma1lboy/rove-client/client/remote-orchestrator.ts"
 import {
   type DiffRefs,
   type PreviewScope,
@@ -14,8 +15,12 @@ import { resolveBase } from "@sma1lboy/rove-core/worktree/git-status.ts"
 import { loadFileContent, loadPreviewData } from "@sma1lboy/rove-core/worktree/preview-core.ts"
 import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/protocol"
 import { flag } from "./ops/args.ts"
+import { SwrCache } from "./ops/session/swr-cache.ts"
 import type { BridgeApi } from "./ops/types.ts"
 import { BridgeError, type DiffFileRow } from "./transport/protocol.ts"
+
+const DIFF_FRESH_MS = 5_000
+const DIFF_STALE_MS = 30_000
 
 export interface DiffOps {
   diffFiles(taskId: string): Promise<{ base: string | null; files: readonly DiffFileRow[] }>
@@ -62,7 +67,32 @@ async function readLocalDiffFile(
   return loadPreviewData(worktreePath, path, scope === "task" ? { base, working: true } : { base }, opts)
 }
 
-export function createDiffOps(api: BridgeApi, getTask: (taskId: string) => Promise<SerializedTask>): DiffOps {
+function changesStamp(changes: WorktreeChangesMap | null | undefined, worktreePath: string): string {
+  if (!changes || !changes.has(worktreePath)) return ""
+  const c = changes.get(worktreePath)
+  return c ? `${c.added}:${c.deleted}:${c.ahead ?? ""}:${c.behind ?? ""}` : "err"
+}
+
+export function createDiffOps(
+  api: BridgeApi,
+  getTask: (taskId: string) => Promise<SerializedTask>,
+  readChanges?: () => WorktreeChangesMap | null,
+): DiffOps {
+  const filesCache = new SwrCache<string, WorktreeDiff>({
+    maxEntries: 48,
+    freshMs: DIFF_FRESH_MS,
+    staleMs: DIFF_STALE_MS,
+  })
+  const refsCache = new SwrCache<string, DiffRefs & { turns?: readonly TurnRef[] }>({
+    maxEntries: 48,
+    freshMs: DIFF_FRESH_MS,
+    staleMs: DIFF_STALE_MS,
+  })
+  const fileCache = new SwrCache<string, unknown>({
+    maxEntries: 64,
+    freshMs: DIFF_FRESH_MS,
+    staleMs: DIFF_STALE_MS,
+  })
   return {
     async diffFiles(taskId) {
       if (api.machineOf?.(taskId)) {
@@ -75,7 +105,9 @@ export function createDiffOps(api: BridgeApi, getTask: (taskId: string) => Promi
       if (!task.worktreePath) return { base: null, files: [] }
       if (isRemoteWorkspace(task.worktreePath))
         return api.verb<WorktreeDiff>("worktree-diff", [flag("task-id", taskId)])
-      return worktreeDiff(task.worktreePath, task.prStatus?.baseRef)
+      const wt = task.worktreePath
+      const key = `${wt}\0${task.prStatus?.baseRef ?? ""}\0${changesStamp(readChanges?.(), wt)}`
+      return filesCache.get(key, () => worktreeDiff(wt, task.prStatus?.baseRef))
     },
 
     async diffRefs(taskId) {
@@ -83,11 +115,13 @@ export function createDiffOps(api: BridgeApi, getTask: (taskId: string) => Promi
       const task = await getTask(taskId)
       if (!task.worktreePath) throw new BridgeError("NO_WORKTREE", `task ${taskId} has no worktree yet`)
       if (isRemoteWorkspace(task.worktreePath)) return api.verb<DiffRefs>("worktree-refs", [flag("task-id", taskId)])
-      const [refs, turns] = await Promise.all([
-        worktreeRefs(task.worktreePath),
-        worktreeTurns(task.worktreePath, task.sharesWorkspaceOf ?? task.id),
-      ])
-      return { ...refs, turns }
+      const wt = task.worktreePath
+      const ownerId = task.sharesWorkspaceOf ?? task.id
+      const key = `${wt}\0${ownerId}\0${changesStamp(readChanges?.(), wt)}`
+      return refsCache.get(key, async () => {
+        const [refs, turns] = await Promise.all([worktreeRefs(wt), worktreeTurns(wt, ownerId)])
+        return { ...refs, turns }
+      })
     },
 
     async diffFile(taskId, path, scope, ignoreWhitespace, ref, content, turn) {
@@ -109,15 +143,10 @@ export function createDiffOps(api: BridgeApi, getTask: (taskId: string) => Promi
       const task = await getTask(taskId)
       if (!task.worktreePath) throw new BridgeError("NO_WORKTREE", `task ${taskId} has no worktree yet`)
       if (isRemoteWorkspace(task.worktreePath)) return viaVerb()
-      return readLocalDiffFile(
-        task,
-        task.worktreePath,
-        path,
-        scope,
-        { ignoreWhitespace: ignoreWhitespace === true },
-        ref,
-        content,
-        turn,
+      const wt = task.worktreePath
+      const key = `${wt}\0${path}\0${scope}\0${ignoreWhitespace === true ? 1 : 0}\0${ref ?? ""}\0${content === true ? 1 : 0}\0${turn ?? ""}\0${changesStamp(readChanges?.(), wt)}`
+      return fileCache.get(key, () =>
+        readLocalDiffFile(task, wt, path, scope, { ignoreWhitespace: ignoreWhitespace === true }, ref, content, turn),
       )
     },
   }

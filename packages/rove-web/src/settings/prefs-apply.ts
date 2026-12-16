@@ -1,11 +1,17 @@
-import { useEffect } from "react"
+import { useEffect, useRef } from "react"
 import { useCrossTaskNotices } from "../inbox/notify.ts"
 import { whenBundledFontReady } from "../lib/bundled-fonts.ts"
 import type { AppModel } from "../model.ts"
 import { useMode, useTaskColorFeed } from "../sessions/task-colors.ts"
+import { scheduleIdle } from "../shell/boot/boot-cache.ts"
 import { useStore } from "../store.ts"
 import { applyThemePackage } from "../theme-package/apply.ts"
-import { loadThemePackages, setThemePackageMode, useActiveThemePackage } from "../theme-package/runtime.ts"
+import {
+  loadThemePackages,
+  setThemePackageMode,
+  themePackageStore,
+  useActiveThemePackage,
+} from "../theme-package/runtime.ts"
 import {
   UI_FONT_SIZE,
   cssVars,
@@ -26,6 +32,7 @@ import {
 import { loadPrefs, prefsStore, usePrefs } from "./prefs.ts"
 
 const ATTRS = ["runningTitle", "taskColors", "colorblind", "fontLigatures"] as const
+const THEME_PACK_DEFER_MS = 400
 
 export function applyCachedTheme(): void {
   if (typeof document === "undefined") return
@@ -53,9 +60,11 @@ export function applyCachedTheme(): void {
 export function usePrefsApply(model: AppModel): void {
   const { client } = model
   const state = usePrefs()
+  const connState = useStore(client.conn).state
   const mode = useMode()
   const preview = useStore(themePreview)
   const pack = useActiveThemePackage()
+  const lastPackKey = useRef<string | null>(null)
   useTaskColorFeed(model)
   useCrossTaskNotices(model)
 
@@ -76,10 +85,23 @@ export function usePrefsApply(model: AppModel): void {
     }
   }, [client])
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: `state` is the trigger; every prefs read rereads the themes dir
+  const activeThemeName = themeFor(state.prefs, mode)
+  const themePackKey = `${state.prefs.themeMode}|${state.prefs.themeDark}|${state.prefs.themeLight}|${state.themes.length}`
+  const hasBuiltinPalette = state.themes.length > 0 && paletteFor(state.themes, activeThemeName, mode) !== null
+
   useEffect(() => {
-    void loadThemePackages(client).catch(() => undefined)
-  }, [client, state])
+    if (connState !== "open") {
+      lastPackKey.current = null
+      return
+    }
+    if (lastPackKey.current === themePackKey) return
+    lastPackKey.current = themePackKey
+    const run = () => void loadThemePackages(client).catch(() => undefined)
+    if (!themePackageStore.get().loaded && hasBuiltinPalette) {
+      return scheduleIdle(run, THEME_PACK_DEFER_MS)
+    }
+    run()
+  }, [client, connState, themePackKey, hasBuiltinPalette])
 
   useEffect(() => setThemePackageMode(mode), [mode])
 

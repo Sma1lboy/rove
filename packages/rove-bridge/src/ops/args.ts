@@ -77,11 +77,20 @@ export function optShellLine(args: Args, name: string): string | undefined {
 }
 
 export async function taskWorktree<T extends { readonly worktreePath?: string | null }>(
-  api: Pick<BridgeApi, "verb">,
+  api: Pick<BridgeApi, "verb"> & Partial<Pick<BridgeApi, "rpc" | "localTask" | "machineOf">>,
   id: string,
 ): Promise<{ readonly task: T; readonly worktree: string }> {
-  const res = await api.verb<{ readonly task: T }>("get-task", [flag("task-id", id)])
-  const worktree = res.task.worktreePath
+  let task: T | undefined
+  if (api.localTask && api.machineOf?.(id) === undefined) {
+    const cached = api.localTask(id)
+    if (cached) task = cached as unknown as T
+    else if (api.rpc) task = (await api.rpc<{ readonly task: T }>("task.get", { taskId: id })).task
+  }
+  if (!task) {
+    const res = await api.verb<{ readonly task: T }>("get-task", [flag("task-id", id)])
+    task = res.task
+  }
+  const worktree = task.worktreePath
   if (!worktree) throw new BridgeError("NO_WORKTREE", `task ${id} has no worktree yet`)
-  return { task: res.task, worktree }
+  return { task, worktree }
 }

@@ -1,5 +1,5 @@
 import { relativeAge } from "@sma1lboy/rove-core/lib/relative-time.ts"
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useMemo, useRef, useState } from "react"
 import { botLine, isBot } from "../bots/bots.ts"
 import { t } from "../i18n/index.ts"
 import type { AppModel } from "../model.ts"
@@ -52,16 +52,30 @@ function WorkspaceSessions({ scope, model }: { scope: string; model: AppModel })
   const { busy, errors, setErrors, submit } = useArchiveSubmit(model, () => setPicked(null))
   useStore(model.tabs)
   useStore(model.remote)
-  const repos = sessionRepos(payload)
+  const repos = useMemo(() => sessionRepos(payload), [payload])
   const repo = scope === "" ? null : scope
-  const active = sessionRows(payload, repo, "active")
-  const archived = sessionRows(payload, repo, "archived")
+  const active = useMemo(() => sessionRows(payload, repo, "active"), [payload, repo])
+  const archived = useMemo(() => sessionRows(payload, repo, "archived"), [payload, repo])
+  const repoLabels = useMemo(() => {
+    const map = new Map<string, string>()
+    for (const r of repos) map.set(r, projectLabel(r, repos))
+    return map
+  }, [repos])
   const needle = query.trim().toLowerCase()
-  const rows = (tab === "active" ? active : archived).filter((task) => matchesSession(task, needle))
-  if (picked) rows.sort((a, b) => Number(b.pr?.lifecycle === "merged") - Number(a.pr?.lifecycle === "merged"))
+  const rows = useMemo(() => {
+    const base = (tab === "active" ? active : archived).filter((task) => matchesSession(task, needle))
+    if (picked) base.sort((a, b) => Number(b.pr?.lifecycle === "merged") - Number(a.pr?.lifecycle === "merged"))
+    return base
+  }, [tab, active, archived, needle, picked])
   const plan = picked && archivePlan(model, picked)
-  const chosen = plan ? active.filter((task) => picked?.has(task.id) && !plan.blocked.has(task.id)) : []
-  const hidden = needle ? chosen.filter((task) => !matchesSession(task, needle)).length : 0
+  const chosen = useMemo(
+    () => (plan ? active.filter((task) => picked?.has(task.id) && !plan.blocked.has(task.id)) : []),
+    [plan, active, picked],
+  )
+  const hidden = useMemo(
+    () => (needle ? chosen.filter((task) => !matchesSession(task, needle)).length : 0),
+    [needle, chosen],
+  )
   const toggle = (id: string) => {
     if (!picked || busy || plan?.blocked.has(id)) return
     const next = new Set(picked)
@@ -293,7 +307,9 @@ function WorkspaceSessions({ scope, model }: { scope: string; model: AppModel })
                 </span>
                 <span className={PG_ROW_SUB}>
                   {repo === null && !isNoProject(task) && (
-                    <span className="flex-none">{isBot(task) ? t("bots.group") : projectLabel(task.repo, repos)}</span>
+                    <span className="flex-none">
+                      {isBot(task) ? t("bots.group") : (repoLabels.get(task.repo) ?? projectLabel(task.repo, repos))}
+                    </span>
                   )}
                   {task.branch && <span className="truncate font-mono">{task.branch}</span>}
                 </span>

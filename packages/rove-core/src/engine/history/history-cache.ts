@@ -14,10 +14,25 @@ interface CacheEntry<S, C> {
   state: S
 }
 
+const EDGE_CHARS = 4096
+const DEFAULT_MAX_FILES = 64
+
+function edgeFingerprint(raw: string, length: number): string {
+  const hash = createHash("sha256")
+  if (length <= EDGE_CHARS * 3) return hash.update(raw.slice(0, length)).digest("hex")
+  const midStart = Math.floor((length - EDGE_CHARS) / 2)
+  return hash
+    .update(`${length}:`)
+    .update(raw.slice(0, EDGE_CHARS))
+    .update(raw.slice(midStart, midStart + EDGE_CHARS))
+    .update(raw.slice(length - EDGE_CHARS, length))
+    .digest("hex")
+}
+
 export function createAppendParseCache<S, C = void>(
   opts: AppendParseCacheOptions<S, C>,
 ): (filePath: string, raw: string, ctx: C) => S {
-  const maxFiles = opts.maxFiles ?? 8
+  const maxFiles = opts.maxFiles ?? DEFAULT_MAX_FILES
   const cache = new Map<string, CacheEntry<S, C>>()
 
   function remember(filePath: string, entry: CacheEntry<S, C>): void {
@@ -32,14 +47,9 @@ export function createAppendParseCache<S, C = void>(
   return function parseCached(filePath: string, raw: string, ctx: C): S {
     const stableLength = raw.lastIndexOf("\n") + 1
     const entry = cache.get(filePath)
-    const verifiedLength = Math.min(entry?.prefixLength ?? 0, stableLength)
-    const hash = createHash("sha256").update(raw.slice(0, verifiedLength))
-
-    const unchanged =
-      entry !== undefined &&
-      Object.is(entry.context, ctx) &&
-      entry.prefixLength <= stableLength &&
-      hash.copy().digest("hex") === entry.prefixHash
+    const canVerify = entry !== undefined && Object.is(entry.context, ctx) && entry.prefixLength <= stableLength
+    const verifiedHash = canVerify ? edgeFingerprint(raw, entry.prefixLength) : null
+    const unchanged = canVerify && verifiedHash === entry.prefixHash
     let prefixState: S
     if (unchanged) {
       prefixState =
@@ -51,10 +61,14 @@ export function createAppendParseCache<S, C = void>(
     }
 
     if (!unchanged || entry.prefixLength !== stableLength || entry.state !== prefixState) {
+      const prefixHash =
+        unchanged && entry.prefixLength === stableLength && verifiedHash !== null
+          ? verifiedHash
+          : edgeFingerprint(raw, stableLength)
       remember(filePath, {
         context: ctx,
         prefixLength: stableLength,
-        prefixHash: hash.update(raw.slice(verifiedLength, stableLength)).digest("hex"),
+        prefixHash,
         state: prefixState,
       })
     }

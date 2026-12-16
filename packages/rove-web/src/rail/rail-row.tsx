@@ -69,6 +69,8 @@ export interface RailRowProps {
   onNewGroup?: (() => void) | undefined
   onClick: (e?: MouseEvent) => void
   onWarm?: (() => void) | undefined
+  onWarmNow?: (() => void) | undefined
+  onWarmCancel?: (() => void) | undefined
   onMenu: (e: MouseEvent) => void
   prTasks?: readonly TaskRow[]
   rollup?: RowStatus | undefined
@@ -144,6 +146,9 @@ export function sameRailRowProps(a: RailRowProps, b: RailRowProps): boolean {
     a.onNewTask === b.onNewTask &&
     a.onNewGroup === b.onNewGroup &&
     a.onClick === b.onClick &&
+    a.onWarm === b.onWarm &&
+    a.onWarmNow === b.onWarmNow &&
+    a.onWarmCancel === b.onWarmCancel &&
     a.onMenu === b.onMenu &&
     a.onToggleFold === b.onToggleFold &&
     (a.swipe === b.swipe ||
@@ -231,11 +236,17 @@ function RailRowInner(props: RailRowProps) {
       className={`group/row ${rowClass({ selected: props.selected, moving: props.moving, lifted: props.dragging, grab: props.drag !== undefined, size: "rail" })} ${cursor} ${bot ? BOT_ROW : ""}`}
       onClick={props.onClick}
       onContextMenu={props.onMenu}
+      onPointerDown={() => {
+        props.onWarmNow?.()
+      }}
       onPointerEnter={(e) => {
         tip.onPointerEnter(e)
         props.onWarm?.()
       }}
-      onPointerLeave={tip.onPointerLeave}
+      onPointerLeave={() => {
+        tip.onPointerLeave()
+        props.onWarmCancel?.()
+      }}
       {...props.place}
       {...props.drag}
     >

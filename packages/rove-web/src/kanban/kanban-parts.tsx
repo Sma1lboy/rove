@@ -1,7 +1,7 @@
 import type { IssueBoardColumn } from "@sma1lboy/rove-core/state/issue-board.ts"
 import { useEffect, useState } from "react"
 import { t } from "../i18n/index.ts"
-import { recall, remember } from "../lib/remembered.ts"
+import { recall, remember, replyAge, requestRemembered } from "../lib/remembered.ts"
 import type { AppModel } from "../model.ts"
 import { errorMessage, mergeRepos, useTaskRepos } from "../mods/pages-kit.ts"
 import { useEngineChoice } from "../sessions/task-dialogs.tsx"
@@ -37,19 +37,26 @@ export function useEngines(model: AppModel): { engines: readonly EngineOption[];
   return { engines, defaultEngine: engine }
 }
 
+const BOARDS_FRESH_MS = 3_000
+
 export function useBoards(model: AppModel, tick: number) {
   const taskRepos = useTaskRepos(model)
   const repoKey = taskRepos.join("\n")
   const [kept] = useState(() => recall<readonly Board[]>(model, "kanban.boards"))
   const [boards, setBoards] = useState<readonly Board[] | null>(kept.value ?? null)
-  const [stale, setStale] = useState(kept.value !== undefined)
+  const [stale, setStale] = useState(() => {
+    if (kept.value === undefined) return false
+    if (kept.kept) return true
+    const age = replyAge(model, "kanban.boards")
+    return age === null || age >= BOARDS_FRESH_MS
+  })
   // biome-ignore lint/correctness/useExhaustiveDependencies: tick is a trigger; the body reads taskRepos through repoKey
   useEffect(() => {
     let live = true
     const c = model.client
+    const freshOpts = tick === 0 ? { freshMs: BOARDS_FRESH_MS } : undefined
     const repos = (op: string) =>
-      c
-        .request<{ repos: string[] }>(op)
+      requestRemembered<{ repos: string[] }>(c, op, undefined, freshOpts)
         .then((res) => res.repos)
         .catch((): string[] => [])
     void Promise.all([repos("repos.list"), repos("issue.repos")])
@@ -57,11 +64,9 @@ export function useBoards(model: AppModel, tick: number) {
       .then((all) =>
         Promise.all(
           all.map((repo) =>
-            c
-              .request<Board>("issue.list", { repo })
-              .catch(
-                (err: unknown): Board => ({ repoRoot: repo, nextId: 1, issues: [], readError: errorMessage(err) }),
-              ),
+            requestRemembered<Board>(c, "issue.list", { repo }, freshOpts).catch(
+              (err: unknown): Board => ({ repoRoot: repo, nextId: 1, issues: [], readError: errorMessage(err) }),
+            ),
           ),
         ),
       )

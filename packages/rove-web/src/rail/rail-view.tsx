@@ -1,6 +1,6 @@
 import { en as tasksEn, zh as tasksZh } from "@sma1lboy/rove-core/i18n/messages/tasks.ts"
 import { memo, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef } from "react"
-import type { TasksPayload } from "rove-bridge/protocol"
+import type { TaskRow, TasksPayload } from "rove-bridge/protocol"
 import { isBot, loadBotFace, watchNewBots } from "../bots/bots.ts"
 import { UpdateChip } from "../desktop/update-view.tsx"
 import { t, useLocale } from "../i18n/index.ts"
@@ -23,6 +23,7 @@ import { terminalSessionCount, useTermEngineNotice } from "../terminal/term-engi
 import { ThemeSlot } from "../theme-package/declarative.tsx"
 import { PhoneBarData } from "../theme-package/phone-slots.tsx"
 import { useActiveThemePackage } from "../theme-package/runtime.ts"
+import { idlePrefetchTranscripts } from "../transcript/transcript-load.ts"
 import { launchFocus, newSession, page, settingsAt, startNewTask } from "../ui.ts"
 import { Legend } from "../ui/legend.tsx"
 import { RAIL_EMPTY, RAIL_SEARCH, railBody, railClass } from "../ui/rail.ts"
@@ -50,6 +51,8 @@ import { BOTS_KEY } from "./rail.ts"
 
 export type { RailRowProps }
 
+const EMPTY_TASKS: readonly TaskRow[] = []
+
 export const RailView = memo(function RailView({ model, narrow }: { model: AppModel; narrow: boolean }) {
   const locale = useLocale()
   const payload: TasksPayload | null = useStore(model.tasks)
@@ -60,45 +63,120 @@ export const RailView = memo(function RailView({ model, narrow }: { model: AppMo
   useStatusMarkNotice(model, payload?.tasks.length)
   useTermEngineNotice(model, terminalSessionCount(payload?.tasks))
   const selection = useStore(model.selection)
-  const allTasks = payload?.tasks ?? []
-  const botIds = allTasks.flatMap((task) => (isBot(task) ? [task.id] : [])).join(",")
+  const allTasks = payload?.tasks ?? EMPTY_TASKS
+  const botIds = useMemo(() => allTasks.flatMap((task) => (isBot(task) ? [task.id] : [])).join(","), [allTasks])
+  const loadedFaces = useRef(new Set<string>())
   useEffect(() => watchNewBots(model), [model])
   useEffect(() => {
-    for (const id of botIds ? botIds.split(",") : []) void loadBotFace(model, id)
+    for (const id of botIds ? botIds.split(",") : []) {
+      if (loadedFaces.current.has(id)) continue
+      loadedFaces.current.add(id)
+      void loadBotFace(model, id)
+    }
   }, [model, botIds])
   const statusFilter = useStatusFilter(allTasks)
-  const tasks = statusFilter.filter
-    ? allTasks.filter((task) => inStatusBucket(task, statusFilter.filter ?? ""))
-    : allTasks
-  const unread = availableAttention(payload, tabs).filter((row) => !row.later).length
+  const tasks = useMemo(
+    () => (statusFilter.filter ? allTasks.filter((task) => inStatusBucket(task, statusFilter.filter ?? "")) : allTasks),
+    [allTasks, statusFilter.filter],
+  )
+  const unread = useMemo(() => availableAttention(payload, tabs).filter((row) => !row.later).length, [payload, tabs])
   const selectedId = selection.taskId
   const launching = useStore(launchFocus)
   const launches = useLaunches(model)
   const composing = useStore(newSession) !== null
   const activeTaskId = useStore(page) === null && launching === null && !composing ? selectedId : null
-  const byId = new Map([...tasks, ...remoteTasks].map((task) => [task.id, task]))
+  const byId = useMemo(() => new Map([...tasks, ...remoteTasks].map((task) => [task.id, task])), [tasks, remoteTasks])
 
   const filters = useRailFilters()
-  const shown = filters.search.active ? tasks : tasks.filter((task) => !leftToBot(task, tabs[task.id]))
+  const shown = useMemo(
+    () => (filters.search.active ? tasks : tasks.filter((task) => !leftToBot(task, tabs[task.id]))),
+    [filters.search.active, tasks, tabs],
+  )
   const moving = useStore(moveMode)
   const picked = useStore(railPick).ids
   const grouping = useStore(railGroup)
   const views = useStore(railViews)
   const pins = useStore(railPins)
-  const { byState, rows, groupCounts, sortOf, projectInfo, total } = buildRailModel({
+  const { sort, hand, collapsed, search } = filters
+  const foldSelectedId = selectedId && byId.get(selectedId)?.parentTaskId !== undefined ? selectedId : null
+  const unfilteredTotal = useMemo(() => {
+    if (!search.active) return 0
+    const base = buildRailModel({
+      shown,
+      remoteTasks,
+      machines,
+      tabs,
+      byId,
+      selectedId: foldSelectedId,
+      filters: { sort, hand, collapsed, search: { active: false, query: "" } },
+      grouping,
+      views,
+      pins,
+      unfilteredTotal: 0,
+    })
+    return railStops(base.rows).length
+  }, [
+    search.active,
     shown,
     remoteTasks,
     machines,
     tabs,
     byId,
-    selectedId,
-    filters,
+    foldSelectedId,
+    sort,
+    hand,
+    collapsed,
     grouping,
     views,
     pins,
-  })
+  ])
+  const { byState, rows, groupCounts, sortOf, projectInfo, total } = useMemo(
+    () =>
+      buildRailModel({
+        shown,
+        remoteTasks,
+        machines,
+        tabs,
+        byId,
+        selectedId: foldSelectedId,
+        filters: { sort, hand, collapsed, search },
+        grouping,
+        views,
+        pins,
+        unfilteredTotal,
+      }),
+    [
+      shown,
+      remoteTasks,
+      machines,
+      tabs,
+      byId,
+      foldSelectedId,
+      sort,
+      hand,
+      collapsed,
+      search,
+      grouping,
+      views,
+      pins,
+      unfilteredTotal,
+    ],
+  )
+  const recentWarmKey = useMemo(
+    () =>
+      allTasks
+        .filter((task) => !task.routine && !task.deleting && task.id !== selectedId)
+        .slice(0, 4)
+        .map((task) => task.id)
+        .join(","),
+    [allTasks, selectedId],
+  )
+  useEffect(() => {
+    if (!recentWarmKey) return
+    return idlePrefetchTranscripts(model, recentWarmKey.split(","))
+  }, [model, recentWarmKey])
   const words = (locale === "zh" ? tasksZh : tasksEn).machine
-  const offline = new Set(machines.filter((m) => m.state !== "online").map((m) => m.alias))
+  const offline = useMemo(() => new Set(machines.filter((m) => m.state !== "online").map((m) => m.alias)), [machines])
   const drag = useRowDrag(model, shown, !filters.search.active, filters.sort, sortOf)
   const { place, dragging } = drag.places(rows)
   const openSettings = useCallback(() => openSettingsPage(model), [model])

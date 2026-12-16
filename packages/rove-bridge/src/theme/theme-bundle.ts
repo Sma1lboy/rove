@@ -241,12 +241,16 @@ export async function serveThemeBundle(req: Request, rootDir?: string): Promise<
   if (!bundled.ok) {
     return Response.json({ error: bundled.error }, { status: 422, headers: { "Cache-Control": "no-store" } })
   }
-  return new Response(req.method === "HEAD" ? null : bundled.code, {
-    status: 200,
-    headers: {
-      "Content-Type": "application/javascript; charset=utf-8",
-      "Cache-Control": "no-store",
-      "X-Content-Type-Options": "nosniff",
-    },
-  })
+  const etag = `"${bundled.fingerprint}"`
+  const headers: Record<string, string> = {
+    "Content-Type": "application/javascript; charset=utf-8",
+    "Cache-Control": "no-store",
+    "X-Content-Type-Options": "nosniff",
+    ETag: etag,
+  }
+  const inm = req.headers.get("if-none-match")
+  if (inm?.split(",").some((p) => p.trim() === etag || p.trim() === `W/${etag}`)) {
+    return new Response(null, { status: 304, headers })
+  }
+  return new Response(req.method === "HEAD" ? null : bundled.code, { status: 200, headers })
 }

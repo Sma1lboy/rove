@@ -30,6 +30,7 @@ export interface ImageLoaderOptions {
 interface MountHandle {
   readonly getEl: () => Element | null
   scroller: EventTarget | null
+  container: HTMLElement | null
 }
 
 interface Entry {
@@ -125,6 +126,7 @@ export class ImageLoader {
   private readonly measure: (el: Element) => ImageMetric
   private readonly schedule: (fn: () => void) => void
   private readonly scheduleScroll: (fn: () => void) => () => void
+  private readonly customMeasure: boolean
   private pumpQueued = false
   private cancelScrollFrame: (() => void) | null = null
   private offOpen: (() => void) | null = null
@@ -139,6 +141,7 @@ export class ImageLoader {
     this.createUrl = options.createUrl ?? defaultCreateUrl
     this.revokeUrl = options.revokeUrl ?? defaultRevokeUrl
     this.measure = options.measure ?? measureElement
+    this.customMeasure = options.measure !== undefined
     this.schedule = options.schedule ?? ((fn) => queueMicrotask(fn))
     this.scheduleScroll = options.scheduleScroll ?? defaultScheduleScroll
     if (client.onOpen) {
@@ -178,7 +181,7 @@ export class ImageLoader {
   mount(path: string, getEl: () => Element | null): () => void {
     const entry = this.ensure(path)
     const release = this.retain(path)
-    const handle: MountHandle = { getEl, scroller: null }
+    const handle: MountHandle = { getEl, scroller: null, container: null }
     entry.mounts.add(handle)
     this.syncScroller(handle)
     if (entry.state.kind === "loading" && !entry.inFlight) this.requestPump()
@@ -262,7 +265,7 @@ export class ImageLoader {
       if (entry.state.kind === "ready") cached++
     }
     if (cached <= this.maxCached) return
-    for (const entry of [...this.entries.values()]) {
+    for (const entry of this.entries.values()) {
       if (cached <= this.maxCached) break
       if (entry.state.kind !== "ready" || entry.pins > 0 || entry.listeners.size > 0 || entry.mounts.size > 0) continue
       const url = entry.state.url
@@ -274,9 +277,9 @@ export class ImageLoader {
 
   private syncScroller(handle: MountHandle): void {
     const el = handle.getEl()
-    const target: EventTarget | null = el
-      ? (findScrollContainer(el) ?? (typeof window !== "undefined" ? window : null))
-      : null
+    const container = el ? findScrollContainer(el) : null
+    handle.container = container
+    const target: EventTarget | null = el ? (container ?? (typeof window !== "undefined" ? window : null)) : null
     if (handle.scroller === target) return
     this.detachScroller(handle)
     if (!target || typeof target.addEventListener !== "function") return
@@ -306,6 +309,7 @@ export class ImageLoader {
     const target = handle.scroller
     if (!target) return
     handle.scroller = null
+    handle.container = null
     const existing = this.scrollers.get(target)
     if (!existing) return
     existing.count--
@@ -349,12 +353,35 @@ export class ImageLoader {
     if (changed) this.requestPump()
   }
 
-  private measureEntry(entry: Entry): ImageMetric {
+  private measureHandle(handle: MountHandle, boxes: Map<Element, { top: number; bottom: number }>): ImageMetric {
+    if (!handle.scroller || (handle.container && !handle.container.isConnected)) this.syncScroller(handle)
+    const el = handle.getEl()
+    if (!el) return IMMEDIATE
+    if (this.customMeasure) return this.measure(el)
+    if (typeof el.getBoundingClientRect !== "function") return IMMEDIATE
+    const container = handle.container
+    let viewTop = 0
+    let viewBottom = typeof window !== "undefined" ? window.innerHeight : 0
+    if (container) {
+      let box = boxes.get(container)
+      if (!box) {
+        const rect = container.getBoundingClientRect()
+        box = { top: rect.top, bottom: rect.bottom }
+        boxes.set(container, box)
+      }
+      viewTop = box.top
+      viewBottom = box.bottom
+    }
+    if (viewBottom <= viewTop) return IMMEDIATE
+    const rect = el.getBoundingClientRect()
+    if (rect.width === 0 && rect.height === 0) return FAR
+    return viewportDistance(rect.top, rect.bottom, viewTop, viewBottom)
+  }
+
+  private measureEntry(entry: Entry, boxes: Map<Element, { top: number; bottom: number }>): ImageMetric {
     let best = FAR
     for (const handle of entry.mounts) {
-      this.syncScroller(handle)
-      const el = handle.getEl()
-      const metric = el ? this.measure(el) : IMMEDIATE
+      const metric = this.measureHandle(handle, boxes)
       if (compareMetric(metric, best) < 0) best = metric
     }
     return best
@@ -364,15 +391,16 @@ export class ImageLoader {
     let inFlightTotal = 0
     let inFlightVisible = 0
     const pending: Entry[] = []
+    const boxes = new Map<Element, { top: number; bottom: number }>()
     for (const entry of this.entries.values()) {
       if (entry.inFlight) {
         inFlightTotal++
-        entry.inFlightVisible = entry.mounts.size > 0 && this.measureEntry(entry).distance === 0
+        entry.inFlightVisible = entry.mounts.size > 0 && this.measureEntry(entry, boxes).distance === 0
         if (entry.inFlightVisible) inFlightVisible++
         continue
       }
       if (entry.state.kind !== "loading" || entry.mounts.size === 0) continue
-      entry.priority = this.measureEntry(entry)
+      entry.priority = this.measureEntry(entry, boxes)
       pending.push(entry)
     }
     if (pending.length === 0) return

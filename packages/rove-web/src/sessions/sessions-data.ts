@@ -13,10 +13,15 @@ export function sessionRows(
   tab: SessionsTab,
 ): TaskRow[] {
   const from = tab === "archived" ? (payload?.archived ?? []) : (payload?.tasks ?? [])
-  return from
-    .filter((task) => !task.routine)
-    .filter((task) => repo === null || (!isNoProject(task) && repoKey(task.repo) === repoKey(repo)))
-    .sort((a, b) => stamp(b) - stamp(a))
+  const wantKey = repo === null ? null : repoKey(repo)
+  const pairs: Array<{ task: TaskRow; at: number }> = []
+  for (const task of from) {
+    if (task.routine) continue
+    if (wantKey !== null && (isNoProject(task) || repoKey(task.repo) !== wantKey)) continue
+    pairs.push({ task, at: stamp(task) })
+  }
+  pairs.sort((a, b) => b.at - a.at)
+  return pairs.map((pair) => pair.task)
 }
 
 export function matchesSession(task: TaskRow, needle: string): boolean {

@@ -86,12 +86,17 @@ function WebTerminal(props: TerminalViewProps) {
     if (!el) return
     let leased: Leased | null = null
     let cancelled = false
-    const fonts = [
-      document.fonts.load('13px "JetBrains Mono"'),
-      document.fonts.load('bold 13px "JetBrains Mono"'),
-      document.fonts.load(`13px "${TERMINAL_SYMBOLS_FAMILY}"`, "\u23fa"),
-    ]
-    void document.fonts.load(`13px "${NERD_SYMBOLS_FAMILY}"`, String.fromCodePoint(0xe0a0)).catch(() => {})
+    const fontsReady =
+      typeof document.fonts?.check === "function" &&
+      document.fonts.check('13px "JetBrains Mono"') &&
+      document.fonts.check('bold 13px "JetBrains Mono"')
+    const fonts = fontsReady
+      ? null
+      : [
+          document.fonts.load('13px "JetBrains Mono"'),
+          document.fonts.load('bold 13px "JetBrains Mono"'),
+          document.fonts.load(`13px "${TERMINAL_SYMBOLS_FAMILY}"`, "\u23fa"),
+        ]
     const mount = () => {
       if (cancelled) return
       void leaseTerminal(
@@ -134,8 +139,26 @@ function WebTerminal(props: TerminalViewProps) {
         }
       })
     }
-    if (hasParked(client, taskId, tabId, leafId, termEngine)) mount()
-    else void Promise.allSettled(fonts).then(mount)
+    if (!fonts || termEngine === "ghostty" || hasParked(client, taskId, tabId, leafId, termEngine)) {
+      mount()
+      if (fonts) {
+        void Promise.allSettled(fonts).then(() => {
+          if (!cancelled && leased) leased.handle.term.refresh(0, leased.handle.term.rows - 1)
+        })
+      }
+    } else {
+      const settled = Promise.allSettled(fonts)
+      void Promise.race([settled, new Promise((ok) => window.setTimeout(ok, 80))]).then(mount)
+      void settled.then(() => {
+        if (!cancelled && leased) leased.handle.term.refresh(0, leased.handle.term.rows - 1)
+      })
+    }
+    if (typeof requestIdleCallback === "function") {
+      requestIdleCallback(() => {
+        if (!cancelled)
+          void document.fonts.load(`13px "${NERD_SYMBOLS_FAMILY}"`, String.fromCodePoint(0xe0a0)).catch(() => {})
+      })
+    }
     return () => {
       cancelled = true
       setHandle(null)

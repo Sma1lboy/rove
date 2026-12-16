@@ -5,6 +5,7 @@ import type { DaemonEventBus } from "../runtime/event-bus.ts"
 import {
   type PollCadenceConfig,
   type PollScheduleState,
+  exponentialBackoff,
   maybeStartScheduledRun,
   shouldPoll,
 } from "../runtime/poll-scheduling.ts"
@@ -19,6 +20,7 @@ export const DEFAULT_TRANSCRIPT_ACTIVITY_TICK_MS = 1_500
 export const TRANSCRIPT_ACTIVITY_TIMEOUT_MS = 4_000
 export const TRANSCRIPT_ACTIVITY_SLOW_RETRY_MS = 60_000
 export const TRANSCRIPT_ACTIVITY_MIN_INTERVAL_MS = 1_500
+export const TRANSCRIPT_ACTIVITY_IDLE_MAX_MS = 30_000
 export const TRANSCRIPT_ACTIVITY_MAX_IN_FLIGHT = 8
 
 export interface TranscriptActivityEntry {
@@ -57,6 +59,7 @@ export function trackedWorktrees(tasks: readonly Task[], defaultVendor: VendorId
   const map = new Map<string, VendorId>()
   const ownersFirst = [...tasks].sort((a, b) => Number(!!a.sharesWorkspaceOf) - Number(!!b.sharesWorkspaceOf))
   for (const task of ownersFirst) {
+    if (task.archived) continue
     if (!task.worktreePath) continue
     if (isRemoteRepoKey(task.repo) || isRemoteRepoKey(task.worktreePath)) continue
     if (map.has(task.worktreePath)) continue
@@ -68,6 +71,7 @@ export function trackedWorktrees(tasks: readonly Task[], defaultVendor: VendorId
 interface CollectorEntry extends PollScheduleState {
   vendor: VendorId
   detector: EngineTurnDetector
+  quietStreak: number
   value?: TranscriptActivityEntry
 }
 
@@ -84,6 +88,7 @@ export class TranscriptActivityCollector {
   private readonly entries = new Map<string, CollectorEntry>()
   private stopped = false
   private inFlight = 0
+  private publishScheduled = false
   private waiting: Array<[string, VendorId]> = []
 
   constructor(
@@ -119,11 +124,12 @@ export class TranscriptActivityCollector {
   private maybeCollect(worktreePath: string, vendor: VendorId): void {
     let entry = this.entries.get(worktreePath)
     if (!entry) {
-      entry = { inFlight: false, nextAllowedAt: 0, vendor, detector: this.createDetector(vendor) }
+      entry = { inFlight: false, nextAllowedAt: 0, vendor, detector: this.createDetector(vendor), quietStreak: 0 }
       this.entries.set(worktreePath, entry)
     } else if (entry.vendor !== vendor) {
       entry.vendor = vendor
       entry.detector = this.createDetector(vendor)
+      entry.quietStreak = 0
     }
     const cadence = this.options.cadence ?? {
       timeoutMs: TRANSCRIPT_ACTIVITY_TIMEOUT_MS,
@@ -151,9 +157,21 @@ export class TranscriptActivityCollector {
       (value) => {
         if (this.stopped) return
         if (this.entries.get(worktreePath) !== current) return
-        if (current.value && sameTranscriptActivityEntry(current.value, value)) return
+        if (current.value && sameTranscriptActivityEntry(current.value, value)) {
+          current.quietStreak++
+          if (cadence.minIntervalMs > 0) {
+            const delay = exponentialBackoff(
+              cadence.minIntervalMs,
+              Math.min(current.quietStreak - 1, 5),
+              TRANSCRIPT_ACTIVITY_IDLE_MAX_MS,
+            )
+            current.nextAllowedAt = Math.max(current.nextAllowedAt, Date.now() + delay)
+          }
+          return
+        }
+        current.quietStreak = 0
         current.value = value
-        this.publish()
+        this.schedulePublish()
       },
     )
   }
@@ -168,6 +186,15 @@ export class TranscriptActivityCollector {
       if (!next) return
       if (this.entries.has(next[0])) this.maybeCollect(...next)
     }
+  }
+
+  private schedulePublish(): void {
+    if (this.publishScheduled || this.stopped) return
+    this.publishScheduled = true
+    queueMicrotask(() => {
+      this.publishScheduled = false
+      if (!this.stopped) this.publish()
+    })
   }
 
   private publish(): void {

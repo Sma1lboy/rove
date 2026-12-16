@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto"
 import { mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs"
+import { mkdir, rename, rm, writeFile } from "node:fs/promises"
 import { join } from "node:path"
 import { StringDecoder } from "node:string_decoder"
 import type { PtySessionExit } from "../contracts/protocol.ts"
@@ -40,6 +41,7 @@ export interface FrozenPtySession {
 
 export interface PtyFreezeSink {
   save(record: FrozenPtySession): void
+  saveAsync?(record: FrozenPtySession): void
   drop(key: string): void
 }
 
@@ -232,19 +234,90 @@ export function tightenExistingPermissions(dir: string): void {
   }
 }
 
+interface KeyWriteState {
+  gen: number
+  inFlight: boolean
+  pending: FrozenPtySession | null
+}
+
 export function fileFreezeSink(dir = defaultPtyFreezeDir()): PtyFreezeSink {
   tightenExistingPermissions(dir)
+  let dirEnsured = false
+  const states = new Map<string, KeyWriteState>()
+  const stateOf = (key: string): KeyWriteState => {
+    let state = states.get(key)
+    if (!state) {
+      state = { gen: 0, inFlight: false, pending: null }
+      states.set(key, state)
+    }
+    return state
+  }
+
+  const pump = (key: string, state: KeyWriteState): void => {
+    state.inFlight = true
+    void (async () => {
+      try {
+        while (state.pending) {
+          const next = state.pending
+          const gen = state.gen
+          state.pending = null
+          if (!dirEnsured) {
+            await mkdir(dir, { recursive: true, mode: OWNER_ONLY_DIR_MODE })
+            dirEnsured = true
+          }
+          const target = recordFile(dir, next.key)
+          const staging = `${target}.${process.pid}.${gen}.tmp`
+          const payload = JSON.stringify(next)
+          if (state.gen !== gen) continue
+          await writeFile(staging, payload, { encoding: "utf8", mode: OWNER_ONLY_FILE_MODE })
+          if (state.gen !== gen) {
+            await rm(staging, { force: true }).catch(() => {})
+            continue
+          }
+          await rename(staging, target)
+        }
+      } catch {
+        dirEnsured = false
+      } finally {
+        state.inFlight = false
+        if (state.pending) pump(key, state)
+        else states.delete(key)
+      }
+    })()
+  }
+
   return {
     save(record) {
+      const state = states.get(record.key)
+      if (state) {
+        state.gen++
+        state.pending = null
+      }
       try {
-        mkdirSync(dir, { recursive: true, mode: OWNER_ONLY_DIR_MODE })
+        if (!dirEnsured) {
+          mkdirSync(dir, { recursive: true, mode: OWNER_ONLY_DIR_MODE })
+          dirEnsured = true
+        }
         const target = recordFile(dir, record.key)
         const staging = `${target}.${process.pid}.tmp`
         writeFileSync(staging, JSON.stringify(record), { encoding: "utf8", mode: OWNER_ONLY_FILE_MODE })
         renameSync(staging, target)
-      } catch {}
+      } catch {
+        dirEnsured = false
+      }
+    },
+    saveAsync(record) {
+      const state = stateOf(record.key)
+      state.gen++
+      state.pending = record
+      if (!state.inFlight) pump(record.key, state)
     },
     drop(key) {
+      const state = states.get(key)
+      if (state) {
+        state.gen++
+        state.pending = null
+      }
       try {
         rmSync(recordFile(dir, key), { force: true })
       } catch {}

@@ -8,7 +8,8 @@ import type { Issue } from "@sma1lboy/rove-daemon/daemon/issues-store"
 import { samePath } from "@sma1lboy/rove-daemon/path-identity"
 import { BridgeError, optBool, optInt, optStr } from "../../transport/protocol.ts"
 import { absPath, bool, flag, oneOf, optOneOf, optText, tabId, taskId, text } from "../args.ts"
-import type { Args, OpTable } from "../types.ts"
+import { SwrCache } from "../session/swr-cache.ts"
+import type { Args, BridgeApi, OpTable } from "../types.ts"
 import { effortLevel, engineId, model } from "./tasks-shared.ts"
 
 const ISSUE_STATUSES = ["open", "doing", "hold", "done"] as const
@@ -17,6 +18,33 @@ const BODY_MAX = 20_000
 const NAME_MAX = 120
 const PROMPT_MAX = 20_000
 const EVENT_LIMIT = 12
+const ISSUE_LIST_FRESH_MS = 3_000
+const ISSUE_LIST_STALE_MS = 30_000
+const ISSUE_REPOS_FRESH_MS = 10_000
+const ISSUE_REPOS_STALE_MS = 60_000
+const WORKITEM_FRESH_MS = 60_000
+const WORKITEM_STALE_MS = 5 * 60_000
+
+interface PagesCaches {
+  readonly issueRepos: SwrCache<string, unknown>
+  readonly issueList: SwrCache<string, unknown>
+  readonly workitems: SwrCache<string, unknown>
+}
+
+const cachesByApi = new WeakMap<BridgeApi, PagesCaches>()
+
+function pagesCachesOf(api: BridgeApi): PagesCaches {
+  let caches = cachesByApi.get(api)
+  if (!caches) {
+    caches = {
+      issueRepos: new SwrCache({ maxEntries: 2, freshMs: ISSUE_REPOS_FRESH_MS, staleMs: ISSUE_REPOS_STALE_MS }),
+      issueList: new SwrCache({ maxEntries: 64, freshMs: ISSUE_LIST_FRESH_MS, staleMs: ISSUE_LIST_STALE_MS }),
+      workitems: new SwrCache({ maxEntries: 64, freshMs: WORKITEM_FRESH_MS, staleMs: WORKITEM_STALE_MS }),
+    }
+    cachesByApi.set(api, caches)
+  }
+  return caches
+}
 
 function issueId(args: Args): number {
   const id = optInt(args, "id", 1, 1_000_000_000)
@@ -74,22 +102,30 @@ export const pagesOps: OpTable = {
     kind: "read",
     destructive: false,
     wraps: "daemon RPC issue.repos",
-    run: (_args, { api }) => api.rpc("issue.repos", {}),
+    run: (_args, { api }) => pagesCachesOf(api).issueRepos.get("repos", () => api.rpc("issue.repos", {})),
   },
   "issue.list": {
     kind: "read",
     destructive: false,
     wraps: "rove api issue-list",
-    run: (args, { api }) => api.verb("issue-list", [flag("repo", absPath(args, "repo"))]),
+    run: (args, { api }) => {
+      const repo = absPath(args, "repo")
+      return pagesCachesOf(api).issueList.get(repo, () => api.verb("issue-list", [flag("repo", repo)]))
+    },
   },
   "issue.create": {
     kind: "write",
     destructive: false,
     wraps: "rove api issue-create",
-    run: (args, { api }) => {
-      const argv = [flag("repo", absPath(args, "repo")), flag("title", text(args, "title", TITLE_MAX).trim())]
+    async run(args, { api }) {
+      const repo = absPath(args, "repo")
+      const argv = [flag("repo", repo), flag("title", text(args, "title", TITLE_MAX).trim())]
       setIfPresent(argv, "body", optText(args, "body", BODY_MAX))
-      return api.verb("issue-create", argv)
+      const res = await api.verb("issue-create", argv)
+      const caches = pagesCachesOf(api)
+      caches.issueList.delete(repo)
+      caches.issueRepos.clear()
+      return res
     },
   },
   "issue.update": {
@@ -97,7 +133,7 @@ export const pagesOps: OpTable = {
     destructive: false,
     wraps:
       "rove api issue-update (title/body and/or task link; task=none unlinks; clearBody stores one space, the verb cannot send an empty body)",
-    run: (args, { api }) => {
+    async run(args, { api }) {
       const title = optText(args, "title", TITLE_MAX)
       const typed = optText(args, "body", BODY_MAX)
       if (optBool(args, "clearBody") && typed !== undefined) {
@@ -108,29 +144,43 @@ export const pagesOps: OpTable = {
       if (title === undefined && body === undefined && task === undefined) {
         throw new BridgeError("BAD_ARGS", "issue.update needs title, body and/or task")
       }
-      const argv = [flag("repo", absPath(args, "repo")), flag("id", issueId(args))]
+      const repo = absPath(args, "repo")
+      const argv = [flag("repo", repo), flag("id", issueId(args))]
       setIfPresent(argv, "title", title?.trim())
       setIfPresent(argv, "body", body)
       setIfPresent(argv, "task", task)
-      return api.verb("issue-update", argv)
+      const res = await api.verb("issue-update", argv)
+      pagesCachesOf(api).issueList.delete(repo)
+      return res
     },
   },
   "issue.setStatus": {
     kind: "write",
     destructive: false,
     wraps: "rove api issue-update --status",
-    run: (args, { api }) =>
-      api.verb("issue-update", [
-        flag("repo", absPath(args, "repo")),
+    async run(args, { api }) {
+      const repo = absPath(args, "repo")
+      const res = await api.verb("issue-update", [
+        flag("repo", repo),
         flag("id", issueId(args)),
         flag("status", oneOf(args, "status", ISSUE_STATUSES)),
-      ]),
+      ])
+      pagesCachesOf(api).issueList.delete(repo)
+      return res
+    },
   },
   "issue.delete": {
     kind: "write",
     destructive: true,
     wraps: "rove api issue-delete (the tracker record only; a linked task and worktree stay)",
-    run: (args, { api }) => api.verb("issue-delete", [flag("repo", absPath(args, "repo")), flag("id", issueId(args))]),
+    async run(args, { api }) {
+      const repo = absPath(args, "repo")
+      const res = await api.verb("issue-delete", [flag("repo", repo), flag("id", issueId(args))])
+      const caches = pagesCachesOf(api)
+      caches.issueList.delete(repo)
+      caches.issueRepos.clear()
+      return res
+    },
   },
   "issue.prompt": {
     kind: "read",
@@ -312,17 +362,23 @@ export const pagesOps: OpTable = {
     destructive: false,
     wraps: "daemon RPC workitem.list (same call as rove api workitem-list, plus refresh)",
     run: (args, { api }) => {
+      const repo = absPath(args, "repo")
       const state = optOneOf(args, "state", ["open", "closed", "all"] as const)
       const assignee = optOneOf(args, "assignee", ["@me"] as const)
       const search = optText(args, "search", 200)
       const limit = optInt(args, "limit", 1, 50)
-      return api.rpc("workitem.list", {
-        repo: absPath(args, "repo"),
+      const refresh = optBool(args, "refresh")
+      const payload = {
+        repo,
         ...(state ? { state } : {}),
         ...(assignee ? { assignee } : {}),
         ...(search ? { search } : {}),
         ...(limit !== undefined ? { limit } : {}),
-        ...(optBool(args, "refresh") ? { refresh: true } : {}),
+        ...(refresh ? { refresh: true } : {}),
+      }
+      const key = `${repo}\0${state ?? ""}\0${assignee ?? ""}\0${search ?? ""}\0${limit ?? ""}`
+      return pagesCachesOf(api).workitems.get(key, () => api.rpc("workitem.list", payload), {
+        fresh: refresh,
       })
     },
   },
@@ -332,7 +388,9 @@ export const pagesOps: OpTable = {
     wraps: "daemon RPC task.list, folded to the tasks already started from a GitHub issue of this repo",
     async run(args, { api }) {
       const repo = absPath(args, "repo")
-      const { tasks } = await api.rpc<TaskListed>("task.list", {})
+      const tasks = api.localTasks
+        ? (api.localTasks() as TaskListed["tasks"])
+        : (await api.rpc<TaskListed>("task.list", {})).tasks
       const links = tasks.flatMap((task) =>
         task.linkedWorkItem?.number !== undefined && samePath(task.repo, repo)
           ? [{ number: task.linkedWorkItem.number, taskId: task.id }]

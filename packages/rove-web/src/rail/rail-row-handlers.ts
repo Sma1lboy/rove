@@ -1,5 +1,5 @@
 import type { MouseEvent } from "react"
-import { useCallback, useRef } from "react"
+import { useCallback, useMemo, useRef } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
 import { newGroup } from "../bots/bot-group-dialog.tsx"
 import { openNewBot } from "../bots/bots-dialog.tsx"
@@ -11,7 +11,7 @@ import type { AppModel } from "../model.ts"
 import { openNewChannel } from "../shell/open-actions.ts"
 import { tc } from "../shell/tui-copy.ts"
 import { taskSplitItems } from "../split/split-actions.tsx"
-import { warmTranscript } from "../transcript/transcript-load.ts"
+import { cancelWarmTranscript, warmTranscript } from "../transcript/transcript-load.ts"
 import { type MenuItem, openMenu, startNewTask, tuckRare } from "../ui.ts"
 import type { RailGroup } from "./rail-group.ts"
 import { openTaskRow, type useRailFilters, type useRailKeys } from "./rail-keys.ts"
@@ -26,6 +26,8 @@ import { type ProjectInfo, projectMenu, taskMenu, ungroupedMenu } from "./row-ac
 export interface RowHandlers {
   readonly onClick: (e?: MouseEvent) => void
   readonly onWarm: () => void
+  readonly onWarmNow: () => void
+  readonly onWarmCancel: () => void
   readonly onMenu: (e: MouseEvent) => void
   readonly onToggleFold: () => void
   readonly onNewTask: () => void
@@ -42,12 +44,13 @@ export function buildRailModel(args: {
   tabs: ReturnType<AppModel["tabs"]["get"]>
   byId: ReadonlyMap<string, TaskRow>
   selectedId: string | null
-  filters: ReturnType<typeof useRailFilters>
+  filters: Pick<ReturnType<typeof useRailFilters>, "sort" | "hand" | "collapsed" | "search">
   grouping: RailGroup
   views: WorkspaceViews
   pins: readonly string[]
+  unfilteredTotal?: number
 }) {
-  const { shown, remoteTasks, machines, tabs, byId, selectedId, filters, grouping, views, pins } = args
+  const { shown, remoteTasks, machines, tabs, byId, selectedId, filters, grouping, views, pins, unfilteredTotal } = args
   const byState = grouping !== "project"
   const build = (query: string) => {
     const input = {
@@ -98,7 +101,7 @@ export function buildRailModel(args: {
       below: at >= 0 ? (movable[at + 1] ?? null) : null,
     }
   }
-  const total = filters.search.active ? railStops(build("").rows).length : 0
+  const total = filters.search.active ? (unfilteredTotal ?? railStops(build("").rows).length) : 0
   return { byState, rows, groupCounts, sortOf, projectInfo, total }
 }
 
@@ -110,7 +113,7 @@ export function useRailRowHandlers(latest: {
   model: AppModel
   projectInfo: (repo: string) => ProjectInfo
 }) {
-  const rowsById = new Map(latest.rows.map((row) => [row.id, row]))
+  const rowsById = useMemo(() => new Map(latest.rows.map((row) => [row.id, row])), [latest.rows])
   const latestRef = useRef({ ...latest, rowsById })
   latestRef.current = { ...latest, rowsById }
 
@@ -152,7 +155,17 @@ export function useRailRowHandlers(latest: {
       onWarm: () => {
         const cur = latestRef.current
         const row = cur.rowsById.get(rowId)
-        if (row?.kind === "task") warmTranscript(cur.model, row.task.id)
+        if (row?.kind === "task") warmTranscript(cur.model, row.task.id, { bot: isBot(row.task) })
+      },
+      onWarmNow: () => {
+        const cur = latestRef.current
+        const row = cur.rowsById.get(rowId)
+        if (row?.kind === "task") warmTranscript(cur.model, row.task.id, { immediate: true, bot: isBot(row.task) })
+      },
+      onWarmCancel: () => {
+        const cur = latestRef.current
+        const row = cur.rowsById.get(rowId)
+        if (row?.kind === "task") cancelWarmTranscript(row.task.id)
       },
       onMenu: (e) => {
         const cur = latestRef.current

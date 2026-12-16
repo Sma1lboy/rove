@@ -19,6 +19,7 @@ import type { TerminalViewProps } from "../terminal-view.tsx"
 import type { createCopyHold } from "../xterm/term-copy.ts"
 import { copyGhosttyText } from "./desktop-ghostty-io.ts"
 import { attachGhosttyInput, readGhosttyAppearance, typedText } from "./desktop-ghostty-keys.ts"
+import { appearanceKey, leaseGhosttySurface } from "./desktop-ghostty-pool.ts"
 import { desktopTerminal } from "./desktop-terminal.ts"
 
 export function useGhosttySurface(args: {
@@ -27,8 +28,11 @@ export function useGhosttySurface(args: {
   tabId: string
   leafId?: string
   expected: string
-  surfaceId: string
+  shown: boolean
+  surfaceIdRef: MutableRefObject<string>
+  setSurfaceId: Dispatch<SetStateAction<string>>
   hostRef: RefObject<HTMLDivElement | null>
+  hostRectRef: MutableRefObject<{ left: number; top: number } | null>
   imeRef: RefObject<HTMLTextAreaElement | null>
   latest: MutableRefObject<TerminalViewProps>
   quietNow: MutableRefObject<boolean>
@@ -45,8 +49,11 @@ export function useGhosttySurface(args: {
     tabId,
     leafId,
     expected,
-    surfaceId,
+    shown,
+    surfaceIdRef,
+    setSurfaceId,
     hostRef,
+    hostRectRef,
     imeRef,
     latest,
     quietNow,
@@ -58,16 +65,49 @@ export function useGhosttySurface(args: {
     setNotice,
   } = args
 
+  const shownRef = useRef(shown)
+  shownRef.current = shown
+
+  useEffect(() => {
+    const bridge = desktopTerminal()
+    const id = surfaceIdRef.current
+    if (!bridge || !id) return
+    bridge.setVisible(id, shown && !document.hidden)
+  }, [shown, surfaceIdRef])
+
   useEffect(() => {
     const host = hostRef.current
     const bridge = desktopTerminal()
     if (!host || !bridge) return
 
-    let cols = 0
-    let rows = 0
-    let hasSel = false
-    let back = 0
     let disposed = false
+    const rect = host.getBoundingClientRect()
+    hostRectRef.current = { left: rect.left, top: rect.top }
+    const scale0 = window.devicePixelRatio || 2
+    const focusedOnMount = latest.current.focused !== false && !quietNow.current
+    const leased = leaseGhosttySurface({
+      bridge,
+      expected,
+      taskId,
+      tabId,
+      leafId,
+      host,
+      width: rect.width,
+      height: rect.height,
+      scale: scale0,
+      appearance: readGhosttyAppearance(),
+      visible: shownRef.current && !document.hidden,
+      focus: focusedOnMount,
+      preferredSurfaceId: surfaceIdRef.current,
+    })
+    const { entry } = leased
+    const surfaceId = entry.surfaceId
+    surfaceIdRef.current = surfaceId
+    setSurfaceId(surfaceId)
+    setScrolled(entry.back)
+    setSelected(entry.hasSel)
+    setCursor(entry.cursor)
+    setNotice(entry.notice)
 
     const focusIme = () => {
       imeRef.current?.focus({ preventScroll: true })
@@ -90,15 +130,15 @@ export function useGhosttySurface(args: {
       focus: focusIme,
       input: (data: string) => {
         bridge.input(surfaceId, data)
-        if (back > 0) void bridge.performAction(surfaceId, "scroll_to_bottom")
+        if (entry.back > 0) void bridge.performAction(surfaceId, "scroll_to_bottom")
       },
       paste: (text: string) => bridge.sendPaste(surfaceId, text),
       reattach: () => bridge.reattach(surfaceId),
       scrollPages: (direction: 1 | -1) =>
         void bridge.performAction(surfaceId, `scroll_page_lines:${direction * SCROLL_PAGE_LINES}`),
-      hasSelection: () => hasSel,
+      hasSelection: () => entry.hasSel,
       copySelection: () => {
-        if (!hasSel) return false
+        if (!entry.hasSel) return false
         void bridge.getSelection(surfaceId).then((text) => {
           if (text.trim().length > 0) void copyGhosttyText(text)
           void bridge.performAction(surfaceId, "clear_selection")
@@ -106,25 +146,27 @@ export function useGhosttySurface(args: {
         return true
       },
       reset: () =>
-        confirmTerminalReset(client, taskId, tabId, leafId, { cols: cols || 80, rows: rows || 24 }, async () => {
-          await bridge.reattach(surfaceId)
-          focusIme()
-        }),
-      size: () => ({ cols, rows }),
+        confirmTerminalReset(
+          client,
+          taskId,
+          tabId,
+          leafId,
+          { cols: entry.cols || 80, rows: entry.rows || 24 },
+          async () => {
+            await bridge.reattach(surfaceId)
+            focusIme()
+          },
+        ),
+      size: () => ({ cols: entry.cols, rows: entry.rows }),
     }
     const unregister = registerTerm(control)
 
-    const offEvent = bridge.onEvent((ev) => {
-      if (ev.id !== surfaceId) return
-      if (ev.action === "size" && ev.cols && ev.rows) {
-        cols = ev.cols
-        rows = ev.rows
-      } else if (ev.action === "scrollbar") {
-        back = Math.max(0, (ev.total ?? 0) - (ev.offset ?? 0) - (ev.len ?? 0))
-        setScrolled(back)
+    entry.activeListener = (ev) => {
+      if (disposed) return
+      if (ev.action === "scrollbar") {
+        setScrolled(entry.back)
       } else if (ev.action === "selection") {
-        hasSel = ev.selected === true
-        setSelected(hasSel)
+        setSelected(entry.hasSel)
       } else if (ev.action === "cursor" && ev.cursor) {
         setCursor(ev.cursor)
       } else if (ev.action === "clipboardWrite" && ev.text) {
@@ -135,32 +177,19 @@ export function useGhosttySurface(args: {
         setNotice({ kind: "exited", code: ev.code ?? null })
         if (!exitIsReset(expected)) latest.current.onExit?.()
       }
-    })
+    }
 
-    const rect = host.getBoundingClientRect()
-    void bridge.create({
-      id: surfaceId,
-      taskId,
-      tabId,
-      leafId,
-      width: Math.max(16, rect.width),
-      height: Math.max(16, rect.height),
-      scale: window.devicePixelRatio || 2,
-      appearance: readGhosttyAppearance(),
-      focus: latest.current.focused !== false && !quietNow.current,
-    })
-
-    let lastSize = ""
     let resizeRaf = 0
     const sendResize = () => {
       resizeRaf = 0
       if (disposed) return
       const r = host.getBoundingClientRect()
+      hostRectRef.current = { left: r.left, top: r.top }
       if (r.width <= 1 || r.height <= 1) return
       const scale = window.devicePixelRatio || 2
       const key = `${Math.round(r.width)},${Math.round(r.height)},${scale}`
-      if (key === lastSize) return
-      lastSize = key
+      if (key === entry.lastSizeKey) return
+      entry.lastSizeKey = key
       void bridge.resize(surfaceId, r.width, r.height, scale)
     }
     const scheduleResize = () => {
@@ -170,10 +199,16 @@ export function useGhosttySurface(args: {
     ro.observe(host)
     window.addEventListener("resize", scheduleResize)
 
-    const onVis = () => bridge.setVisible(surfaceId, !document.hidden)
+    const onVis = () => bridge.setVisible(surfaceId, shownRef.current && !document.hidden)
     document.addEventListener("visibilitychange", onVis)
 
-    const refreshAppearance = () => void bridge.setAppearance(surfaceId, readGhosttyAppearance())
+    const refreshAppearance = () => {
+      const next = readGhosttyAppearance()
+      const nextKey = appearanceKey(next)
+      if (nextKey === entry.lastAppearanceKey) return
+      entry.lastAppearanceKey = nextKey
+      void bridge.setAppearance(surfaceId, next)
+    }
     const offTheme = terminalTheme.subscribe(refreshAppearance)
     const offFont = terminalFontFamily.subscribe(refreshAppearance)
     const offSize = terminalFontSize.subscribe(refreshAppearance)
@@ -187,7 +222,7 @@ export function useGhosttySurface(args: {
     }
     host.addEventListener("wheel", onWheel, { passive: false })
 
-    if (latest.current.focused !== false && !quietNow.current) {
+    if (focusedOnMount) {
       focusIme()
       focusedTerm.set(control)
     }
@@ -229,11 +264,10 @@ export function useGhosttySurface(args: {
       offFont()
       offSize()
       offPrefs()
-      offEvent()
       unregister()
       if (focusedTerm.get() === control) focusedTerm.set(null)
       if (activeStream.get() === expected) activeStream.set(null)
-      void bridge.destroy(surfaceId)
+      leased.release()
     }
   }, [
     client,
@@ -241,9 +275,11 @@ export function useGhosttySurface(args: {
     tabId,
     leafId,
     expected,
-    surfaceId,
+    surfaceIdRef,
+    setSurfaceId,
     hold,
     hostRef,
+    hostRectRef,
     imeRef,
     latest,
     quietNow,

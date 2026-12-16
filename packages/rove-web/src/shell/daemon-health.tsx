@@ -5,6 +5,7 @@ import { everyVisible } from "../lib/every-visible.ts"
 import { createStore } from "../store.ts"
 import { dialog, toast } from "../ui.ts"
 import { ConfirmDialog } from "../ui/dialogs.tsx"
+import { scheduleIdle } from "./boot/boot-cache.ts"
 import { tc } from "./tui-copy.ts"
 
 interface DaemonHealth {
@@ -16,6 +17,7 @@ interface DaemonHealth {
 export const daemonHealth = createStore<DaemonHealth>({ stale: false, daemonVersion: null, bridgeVersion: null })
 
 const POLL_MS = 20_000
+const INITIAL_DELAY_MS = 1500
 
 async function check(client: BridgeClient): Promise<boolean> {
   try {
@@ -31,9 +33,14 @@ async function check(client: BridgeClient): Promise<boolean> {
 
 export function useDaemonHealth(client: BridgeClient): void {
   useEffect(() => {
-    const off = client.onOpen(() => void check(client))
+    let cancelIdle: (() => void) | null = null
+    const off = client.onOpen(() => {
+      cancelIdle?.()
+      cancelIdle = scheduleIdle(() => void check(client), INITIAL_DELAY_MS)
+    })
     const stop = everyVisible(POLL_MS, () => void check(client))
     return () => {
+      cancelIdle?.()
       off()
       stop()
     }

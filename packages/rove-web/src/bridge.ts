@@ -63,6 +63,19 @@ const SEND_ON_RECONNECT = new Set([
   "attachment.part",
 ])
 const SLOW_UPLINK_BYTES_PER_MS = 32
+const COALESCED_OPS = new Set([
+  "pendingStart.list",
+  "theme.packages",
+  "prefs.get",
+  "engines.list",
+  "daemon.info",
+  "skill.missing",
+  "keybindings.get",
+  "builtinMods.list",
+  "machines.list",
+  "usage.get",
+  "worktree.legacyAdopted",
+])
 
 export class BridgeClient {
   readonly conn: Store<ConnView> = createStore<ConnView>({ state: "connecting", hello: null, failures: 0 })
@@ -71,6 +84,7 @@ export class BridgeClient {
   private readonly pending = new Map<number, Pending>()
   private readonly listeners = new Map<string, Set<(data: unknown) => void>>()
   private readonly openHooks = new Set<() => void>()
+  private readonly inflight = new Map<string, Promise<unknown>>()
   private queued: Array<{ readonly send: () => void; readonly reject: (err: Error) => void; readonly keep: boolean }> =
     []
   private retryTimer: number | null = null
@@ -182,6 +196,16 @@ export class BridgeClient {
   }
 
   request<T>(op: string, args: Record<string, unknown> = {}, onProgress?: (line: string) => void): Promise<T> {
+    if (!onProgress && COALESCED_OPS.has(op)) {
+      const key = `${op}:${JSON.stringify(args)}`
+      const existing = this.inflight.get(key)
+      if (existing) return existing as Promise<T>
+      const pending = this.write<T>(op, args).finally(() => {
+        if (this.inflight.get(key) === pending) this.inflight.delete(key)
+      })
+      this.inflight.set(key, pending)
+      return pending
+    }
     if (op !== "tab.send" || typeof args.once === "string") return this.write<T>(op, args, onProgress)
     const once = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`
     const sent = { ...args, once }
@@ -286,6 +310,7 @@ export class BridgeClient {
       else p.reject(new BridgeRequestError("NOT_CONNECTED", "connection lost"))
     }
     this.pending.clear()
+    this.inflight.clear()
     if (code === 4401) {
       forgetToken()
       for (const q of this.queued) q.reject(new BridgeRequestError("NOT_CONNECTED", "signed out"))

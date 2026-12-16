@@ -20,6 +20,7 @@ import {
   uploadAndPasteGhosttyFiles,
 } from "./desktop-ghostty-io.ts"
 import { type attachGhosttyInput, domMods, domMouseButton } from "./desktop-ghostty-keys.ts"
+import { peekParkedSurfaceId } from "./desktop-ghostty-pool.ts"
 import { useGhosttyRevive, useGhosttySurface } from "./desktop-ghostty-surface.ts"
 import { desktopTerminal } from "./desktop-terminal.ts"
 
@@ -37,18 +38,23 @@ export function DesktopGhosttyTerminal(props: TerminalViewProps) {
   quietNow.current = quiet
 
   const hostRef = useRef<HTMLDivElement>(null)
+  const hostRectRef = useRef<{ left: number; top: number } | null>(null)
   const imeRef = useRef<HTMLTextAreaElement>(null)
   const latest = useRef(props)
   latest.current = props
+  const mouseRafRef = useRef(0)
+  const pendingMouseRef = useRef<{ x: number; y: number; mods: number } | null>(null)
+  const lastMouseRef = useRef<{ id: string; x: number; y: number; mods: number } | null>(null)
 
   const [notice, setNotice] = useState<Notice>({ kind: "none" })
   const [selected, setSelected] = useState(false)
   const [scrolled, setScrolled] = useState(0)
   const [cursor, setCursor] = useState("text")
-  const [surfaceId] = useState(() => `gt-${crypto.randomUUID()}`)
+  const expected = streamKey(taskId, tabId, leafId)
+  const [surfaceId, setSurfaceId] = useState(() => peekParkedSurfaceId(expected) ?? `gt-${crypto.randomUUID()}`)
+  const surfaceIdRef = useRef(surfaceId)
   const typing = useRef<ReturnType<typeof attachGhosttyInput> | null>(null)
   const [hold] = useState(() => createCopyHold((text) => void copyGhosttyText(text)))
-  const expected = streamKey(taskId, tabId, leafId)
 
   useGhosttySurface({
     client,
@@ -56,8 +62,11 @@ export function DesktopGhosttyTerminal(props: TerminalViewProps) {
     tabId,
     leafId,
     expected,
-    surfaceId,
+    shown: props.shown !== false,
+    surfaceIdRef,
+    setSurfaceId,
     hostRef,
+    hostRectRef,
     imeRef,
     latest,
     quietNow,
@@ -68,6 +77,17 @@ export function DesktopGhosttyTerminal(props: TerminalViewProps) {
     setCursor,
     setNotice,
   })
+
+  useEffect(() => {
+    return () => {
+      if (mouseRafRef.current) {
+        cancelAnimationFrame(mouseRafRef.current)
+        mouseRafRef.current = 0
+      }
+      pendingMouseRef.current = null
+      lastMouseRef.current = null
+    }
+  }, [])
 
   useEffect(() => {
     if (props.focused && !quiet && imeRef.current && document.activeElement !== imeRef.current) {
@@ -85,17 +105,32 @@ export function DesktopGhosttyTerminal(props: TerminalViewProps) {
     usageLimit: props.usageLimit,
   })
 
-  const relPos = (e: React.MouseEvent<HTMLElement>) => {
+  const refreshHostRect = () => {
     const r = hostRef.current?.getBoundingClientRect()
+    if (r) hostRectRef.current = { left: r.left, top: r.top }
+    return hostRectRef.current
+  }
+
+  const relPos = (e: React.MouseEvent<HTMLElement>, fresh = false) => {
+    const r = fresh ? refreshHostRect() : (hostRectRef.current ?? refreshHostRect())
     return r ? { x: e.clientX - r.left, y: e.clientY - r.top } : { x: 0, y: 0 }
   }
 
+  const cancelPendingMouse = () => {
+    if (mouseRafRef.current) {
+      cancelAnimationFrame(mouseRafRef.current)
+      mouseRafRef.current = 0
+    }
+    pendingMouseRef.current = null
+  }
+
   const bridge = desktopTerminal()
+  const activeSurfaceId = () => surfaceIdRef.current
   const refocus = () => imeRef.current?.focus({ preventScroll: true })
   const copySelected = (fallback: string) =>
-    void (selected ? bridge?.getSelection(surfaceId) : Promise.resolve(fallback))?.then((text) => {
+    void (selected ? bridge?.getSelection(activeSurfaceId()) : Promise.resolve(fallback))?.then((text) => {
       if (text.trim().length > 0) void copyGhosttyText(text)
-      if (selected) void bridge?.performAction(surfaceId, "clear_selection")
+      if (selected) void bridge?.performAction(activeSurfaceId(), "clear_selection")
     })
 
   return (
@@ -107,11 +142,15 @@ export function DesktopGhosttyTerminal(props: TerminalViewProps) {
       onDrop={(e) => {
         if (!e.dataTransfer.files.length) return
         e.preventDefault()
-        void uploadAndPasteGhosttyFiles(client, taskId, surfaceId, bridge, Array.from(e.dataTransfer.files)).then(
-          refocus,
-        )
+        void uploadAndPasteGhosttyFiles(
+          client,
+          taskId,
+          activeSurfaceId(),
+          bridge,
+          Array.from(e.dataTransfer.files),
+        ).then(refocus)
       }}
-      onPasteCapture={(e) => handleGhosttyPaste(e, client, taskId, surfaceId, bridge, refocus)}
+      onPasteCapture={(e) => handleGhosttyPaste(e, client, taskId, activeSurfaceId(), bridge, refocus)}
     >
       <div className={TERM_BODY}>
         <div
@@ -120,31 +159,51 @@ export function DesktopGhosttyTerminal(props: TerminalViewProps) {
           data-native-ghostty={surfaceId}
           style={{ position: "relative", overflow: "hidden", cursor }}
           onPointerDown={(e) => e.currentTarget.setPointerCapture(e.pointerId)}
+          onMouseEnter={() => {
+            refreshHostRect()
+          }}
           onMouseDown={(e) => {
             keepFocusFromMovingToBody(e)
             if (e.button === 0) hold.press()
             refocus()
-            const p = relPos(e)
+            cancelPendingMouse()
+            const p = relPos(e, true)
             const mods = domMods(e)
-            bridge?.mousePos(surfaceId, p.x, p.y, mods)
-            bridge?.mouseButton(surfaceId, true, domMouseButton(e.button), mods)
+            const id = activeSurfaceId()
+            lastMouseRef.current = { id, x: Math.round(p.x), y: Math.round(p.y), mods }
+            bridge?.mousePos(id, p.x, p.y, mods)
+            bridge?.mouseButton(id, true, domMouseButton(e.button), mods)
           }}
           onMouseUp={(e) => {
             if (e.button === 0) hold.release()
+            cancelPendingMouse()
             const p = relPos(e)
             const mods = domMods(e)
-            bridge?.mousePos(surfaceId, p.x, p.y, mods)
-            bridge?.mouseButton(surfaceId, false, domMouseButton(e.button), mods)
+            const id = activeSurfaceId()
+            lastMouseRef.current = { id, x: Math.round(p.x), y: Math.round(p.y), mods }
+            bridge?.mousePos(id, p.x, p.y, mods)
+            bridge?.mouseButton(id, false, domMouseButton(e.button), mods)
           }}
           onMouseMove={(e) => {
             const p = relPos(e)
-            bridge?.mousePos(surfaceId, p.x, p.y, domMods(e))
+            const mods = domMods(e)
+            pendingMouseRef.current = { x: p.x, y: p.y, mods }
+            if (mouseRafRef.current) return
+            mouseRafRef.current = requestAnimationFrame(() => {
+              mouseRafRef.current = 0
+              const next = pendingMouseRef.current
+              pendingMouseRef.current = null
+              if (!next) return
+              const id = activeSurfaceId()
+              const rx = Math.round(next.x)
+              const ry = Math.round(next.y)
+              const prev = lastMouseRef.current
+              if (prev && prev.id === id && prev.x === rx && prev.y === ry && prev.mods === next.mods) return
+              lastMouseRef.current = { id, x: rx, y: ry, mods: next.mods }
+              bridge?.mousePos(id, next.x, next.y, next.mods)
+            })
           }}
         >
-          <canvas
-            data-ghostty-id={surfaceId}
-            style={{ width: "100%", height: "100%", display: "block", pointerEvents: "none" }}
-          />
           <textarea
             ref={imeRef}
             aria-label={t("settings.general.groupTerminal")}
@@ -169,7 +228,7 @@ export function DesktopGhosttyTerminal(props: TerminalViewProps) {
               handleGhosttyKeyDown(e, {
                 client,
                 taskId,
-                surfaceId,
+                surfaceId: activeSurfaceId(),
                 bridge,
                 hold,
                 typing: typing.current,
@@ -178,9 +237,9 @@ export function DesktopGhosttyTerminal(props: TerminalViewProps) {
                 refocus,
               })
             }
-            onKeyUp={(e) => handleGhosttyKeyUp(e, { surfaceId, bridge, typing: typing.current })}
+            onKeyUp={(e) => handleGhosttyKeyUp(e, { surfaceId: activeSurfaceId(), bridge, typing: typing.current })}
             onCompositionStart={() => {
-              void bridge?.getImePoint(surfaceId).then((pt) => {
+              void bridge?.getImePoint(activeSurfaceId()).then((pt) => {
                 if (!imeRef.current) return
                 imeRef.current.style.left = `${Math.max(0, pt.x)}px`
                 imeRef.current.style.top = `${Math.max(0, pt.y)}px`
@@ -196,7 +255,7 @@ export function DesktopGhosttyTerminal(props: TerminalViewProps) {
           tabId={tabId}
           revive={revive}
           onReopen={ownSession ? (restartExited) => void reopen(restartExited) : undefined}
-          onRetryAttach={() => void bridge?.reattach(surfaceId)}
+          onRetryAttach={() => void bridge?.reattach(activeSurfaceId())}
           usageLimit={usageLimit !== null}
           onDismissLimit={usageLimit ? dismissLimit : undefined}
         />
@@ -205,7 +264,7 @@ export function DesktopGhosttyTerminal(props: TerminalViewProps) {
             variant="floating"
             className={TERM_QUOTE}
             title={t("quote.title")}
-            onClick={() => void quoteGhosttySelection({ surfaceId, taskId, tabId, atMenu, refocus })}
+            onClick={() => void quoteGhosttySelection({ surfaceId: activeSurfaceId(), taskId, tabId, atMenu, refocus })}
           >
             {t("quote.action")}
           </Button>
@@ -220,10 +279,10 @@ export function DesktopGhosttyTerminal(props: TerminalViewProps) {
         {scrolled > 0 && (
           <div className={`mono ${TERM_SCROLLED}`}>
             <span className="text-warning">{terminalText("scrolledBack", { lines: scrolled })}</span>
-            <Button variant="link" onClick={() => void bridge?.performAction(surfaceId, "scroll_to_top")}>
+            <Button variant="link" onClick={() => void bridge?.performAction(activeSurfaceId(), "scroll_to_top")}>
               {terminalText("scrollFirst")}
             </Button>
-            <Button variant="link" onClick={() => void bridge?.performAction(surfaceId, "scroll_to_bottom")}>
+            <Button variant="link" onClick={() => void bridge?.performAction(activeSurfaceId(), "scroll_to_bottom")}>
               {terminalText("scrollLatest")}
             </Button>
           </div>

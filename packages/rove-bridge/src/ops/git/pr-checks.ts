@@ -1,6 +1,7 @@
 import { ghText, parseFailedRunLog, runIdFromDetailsUrl } from "@sma1lboy/rove-daemon/daemon/pr-failing-checks"
 import { BridgeError } from "../../transport/protocol.ts"
 import { optText, taskId, taskWorktree } from "../args.ts"
+import { SwrCache } from "../session/swr-cache.ts"
 import type { Args, OpContext, OpTable } from "../types.ts"
 
 export type CheckState = "fail" | "pending" | "pass" | "skipped"
@@ -79,32 +80,26 @@ function checkRows(rollup: readonly unknown[]): CheckRow[] {
   return rows.sort((a, b) => RANK[a.state] - RANK[b.state] || a.i - b.i).map(({ i: _, ...row }) => row)
 }
 
-function cache<T>(ttl: number) {
-  const map = new Map<string, { at: number; value: T }>()
-  return {
-    get(key: string, now: number): T | undefined {
-      const hit = map.get(key)
-      return hit && now - hit.at < ttl ? hit.value : undefined
-    },
-    set(key: string, value: T, now: number): void {
-      map.delete(key)
-      map.set(key, { at: now, value })
-      for (const old of map.keys()) {
-        if (map.size <= MAX_CACHED) break
-        map.delete(old)
-      }
-    },
-  }
-}
-
 interface PrTask {
   readonly worktreePath?: string
   readonly prStatus?: { readonly number?: number }
 }
 
+type ChecksReply =
+  | { readonly outcome: "ok"; readonly [k: string]: unknown }
+  | { readonly outcome: "unavailable"; readonly detail: string }
+
+type LogLoadResult =
+  | { readonly ok: true; readonly byJob: ReadonlyMap<string, string[]> }
+  | { readonly ok: false; readonly detail: string }
+
 export function prChecksOps(deps: PrChecksDeps = realDeps): OpTable {
-  const checks = cache<unknown>(CHECKS_TTL_MS)
-  const logs = cache<ReadonlyMap<string, string[]>>(LOG_TTL_MS)
+  const checks = new SwrCache<string, ChecksReply>({ maxEntries: MAX_CACHED, freshMs: CHECKS_TTL_MS, now: deps.now })
+  const logs = new SwrCache<string, LogLoadResult>({
+    maxEntries: MAX_CACHED,
+    freshMs: LOG_TTL_MS,
+    now: deps.now,
+  })
   return {
     "pr.checks": {
       kind: "read",
@@ -116,32 +111,40 @@ export function prChecksOps(deps: PrChecksDeps = realDeps): OpTable {
         const pr = task.prStatus?.number
         if (pr === undefined) return { outcome: "none" }
         const key = `${id}:${pr}`
-        const cached = a.fresh === true ? undefined : checks.get(key, deps.now())
-        if (cached) return cached
-        const read = await deps.gh(
-          ["pr", "view", String(pr), "--json", "statusCheckRollup,mergeable,mergeStateStatus,reviewDecision,isDraft"],
-          worktree,
-          VIEW_TIMEOUT_MS,
+        return checks.get(
+          key,
+          async () => {
+            const read = await deps.gh(
+              [
+                "pr",
+                "view",
+                String(pr),
+                "--json",
+                "statusCheckRollup,mergeable,mergeStateStatus,reviewDecision,isDraft",
+              ],
+              worktree,
+              VIEW_TIMEOUT_MS,
+            )
+            if (!read.ok) return { outcome: "unavailable", detail: read.detail }
+            let view: Record<string, unknown>
+            try {
+              view = JSON.parse(read.stdout) as Record<string, unknown>
+            } catch {
+              return { outcome: "unavailable", detail: "gh returned unreadable JSON" }
+            }
+            const rows = checkRows(Array.isArray(view.statusCheckRollup) ? view.statusCheckRollup : [])
+            return {
+              outcome: "ok",
+              total: rows.length,
+              checks: rows.slice(0, MAX_CHECKS),
+              mergeable: typeof view.mergeable === "string" ? view.mergeable : "",
+              mergeState: typeof view.mergeStateStatus === "string" ? view.mergeStateStatus : "",
+              review: typeof view.reviewDecision === "string" ? view.reviewDecision : "",
+              draft: view.isDraft === true,
+            }
+          },
+          { fresh: a.fresh === true, shouldCache: (res) => res.outcome === "ok" },
         )
-        if (!read.ok) return { outcome: "unavailable", detail: read.detail }
-        let view: Record<string, unknown>
-        try {
-          view = JSON.parse(read.stdout) as Record<string, unknown>
-        } catch {
-          return { outcome: "unavailable", detail: "gh returned unreadable JSON" }
-        }
-        const rows = checkRows(Array.isArray(view.statusCheckRollup) ? view.statusCheckRollup : [])
-        const result = {
-          outcome: "ok",
-          total: rows.length,
-          checks: rows.slice(0, MAX_CHECKS),
-          mergeable: typeof view.mergeable === "string" ? view.mergeable : "",
-          mergeState: typeof view.mergeStateStatus === "string" ? view.mergeStateStatus : "",
-          review: typeof view.reviewDecision === "string" ? view.reviewDecision : "",
-          draft: view.isDraft === true,
-        }
-        checks.set(key, result, deps.now())
-        return result
       },
     },
 
@@ -156,14 +159,17 @@ export function prChecksOps(deps: PrChecksDeps = realDeps): OpTable {
         const job = optText(a, "job", 200) ?? ""
         if (!job) throw new BridgeError("BAD_ARGS", "job is required")
         const { worktree } = await taskWorktree<PrTask>(ctx.api, id)
-        let byJob = logs.get(`${worktree}:${run}`, deps.now())
-        if (!byJob) {
-          const read = await deps.gh(["run", "view", run, "--log-failed"], worktree, LOG_TIMEOUT_MS)
-          if (!read.ok) return { outcome: "unavailable", detail: read.detail }
-          byJob = parseFailedRunLog(read.stdout, LOG_LINES)
-          logs.set(`${worktree}:${run}`, byJob, deps.now())
-        }
-        const tail = (byJob.get(job) ?? []).join("\n")
+        const loaded = await logs.get(
+          `${worktree}:${run}`,
+          async (): Promise<LogLoadResult> => {
+            const read = await deps.gh(["run", "view", run, "--log-failed"], worktree, LOG_TIMEOUT_MS)
+            if (!read.ok) return { ok: false, detail: read.detail }
+            return { ok: true, byJob: parseFailedRunLog(read.stdout, LOG_LINES) }
+          },
+          { shouldCache: (val) => val.ok },
+        )
+        if (!loaded.ok) return { outcome: "unavailable", detail: loaded.detail }
+        const tail = (loaded.byJob.get(job) ?? []).join("\n")
         return tail ? { outcome: "ok", tail: tail.slice(-LOG_CHARS) } : { outcome: "none" }
       },
     },

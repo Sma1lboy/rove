@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react"
 import type { DiffFileRow } from "rove-bridge/protocol"
 import { t } from "../i18n/index.ts"
+import { requestRemembered } from "../lib/remembered.ts"
 import type { AppModel } from "../model.ts"
 import { openDiff } from "../panels/panel-state.ts"
 import { useStore } from "../store.ts"
@@ -49,7 +50,7 @@ export function DiffOverlap({
     if (stale || !initial.ids.length) return
     const controller = new AbortController()
     const read = async (taskId: string) =>
-      (await client.request<{ files: DiffFileRow[] }>("diff.files", { taskId })).files
+      (await requestRemembered<{ files: DiffFileRow[] }>(client, "diff.files", { taskId }, { freshMs: 5_000 })).files
     void compareFiles(files, view.path, initial.ids.slice(offset, offset + PAGE), read, controller.signal).then(
       (data) => {
         if (!controller.signal.aborted) setResult(data)

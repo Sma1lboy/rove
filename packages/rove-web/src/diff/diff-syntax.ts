@@ -107,10 +107,13 @@ export function syntaxJobs(rows: readonly DiffRow[]): SyntaxJob[] {
 }
 
 const pause = () => new Promise((done) => setTimeout(done, 0))
+const syntaxCache = new WeakMap<readonly DiffRow[], ReadonlyMap<number, readonly Span[]>>()
 
 export function useSyntax(rows: readonly DiffRow[]): ReadonlyMap<number, readonly Span[]> {
+  const cached = syntaxCache.get(rows)
   const [done, setDone] = useState<{ rows: readonly DiffRow[]; spans: ReadonlyMap<number, readonly Span[]> }>()
   useEffect(() => {
+    if (syntaxCache.has(rows)) return
     const jobs = syntaxJobs(rows)
     if (jobs.length === 0) return
     let live = true
@@ -124,18 +127,22 @@ export function useSyntax(rows: readonly DiffRow[]): ReadonlyMap<number, readonl
           const line = lines[n]
           if (row >= 0 && line) spans.set(row, line)
         })
-        if (performance.now() - since > 12) {
+        if (performance.now() - since > 48) {
           setDone({ rows, spans: new Map(spans) })
           await pause()
           since = performance.now()
         }
       }
-      if (live) setDone({ rows, spans })
+      if (live) {
+        syntaxCache.set(rows, spans)
+        setDone({ rows, spans })
+      }
     })
     return () => {
       live = false
     }
   }, [rows])
+  if (cached) return cached
   return done?.rows === rows ? done.spans : EMPTY
 }
 

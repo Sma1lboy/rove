@@ -56,6 +56,25 @@ export function treeGuides(rows: readonly NavRow[], i: number): TreeGuide[] {
   return sharedTreeGuides(rows.length, (index) => depthOf(rows[index]), i)
 }
 
+export function allTreeGuides(rows: readonly NavRow[]): ReadonlyArray<readonly TreeGuide[] | undefined> {
+  const out: Array<readonly TreeGuide[] | undefined> = new Array(rows.length)
+  const open: boolean[] = []
+  for (let i = rows.length - 1; i >= 0; i--) {
+    const depth = depthOf(rows[i])
+    if (depth >= 2) {
+      const guides: TreeGuide[] = []
+      for (let d = 2; d <= depth; d++) {
+        const more = open[d] === true
+        guides.push(d === depth ? (more ? "tee" : "elbow") : more ? "pipe" : "blank")
+      }
+      out[i] = guides
+    }
+    for (let k = Math.floor(depth) + 1; k < open.length; k++) open[k] = false
+    if (depth >= 2 && Number.isInteger(depth)) open[depth] = true
+  }
+  return out
+}
+
 export function previewDrop(rows: readonly NavRow[], fromId: string, toId: string, side: DropSide): readonly NavRow[] {
   const from = rows.findIndex((row) => row.id === fromId)
   if (from < 0 || fromId === toId) return rows

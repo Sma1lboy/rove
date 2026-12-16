@@ -1,9 +1,30 @@
 import { type TasksPayload, pushEvent } from "../transport/protocol.ts"
 import { type PayloadIndex, type TasksPatch, diffPayload, indexPayload } from "./tasks-patch.ts"
 
+const serializedTasks = new WeakMap<TasksPayload, string>()
+const serializedPatches = new WeakMap<TasksPatch, string>()
+
+function encodeTasks(payload: TasksPayload): string {
+  let frame = serializedTasks.get(payload)
+  if (frame === undefined) {
+    frame = pushEvent("tasks", payload)
+    serializedTasks.set(payload, frame)
+  }
+  return frame
+}
+
+function encodePatch(patch: TasksPatch): string {
+  let frame = serializedPatches.get(patch)
+  if (frame === undefined) {
+    frame = pushEvent("tasks.patch", patch)
+    serializedPatches.set(patch, frame)
+  }
+  return frame
+}
+
 export function taskPusher(send: (frame: string) => void, patches: boolean) {
   return (payload: TasksPayload, patch: TasksPatch | null): void =>
-    void send(patches && patch ? pushEvent("tasks.patch", patch) : pushEvent("tasks", payload))
+    void send(patches && patch ? encodePatch(patch) : encodeTasks(payload))
 }
 
 const READ_SHARE = 0.2

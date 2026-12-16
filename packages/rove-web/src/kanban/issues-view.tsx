@@ -1,8 +1,8 @@
 import { relativeAge } from "@sma1lboy/rove-core/lib/relative-time.ts"
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useMemo, useRef, useState } from "react"
 import { t } from "../i18n/index.ts"
 import { deviceHint } from "../keys/key-hints.ts"
-import { lastReply, recall, remember, requestRemembered } from "../lib/remembered.ts"
+import { lastReply, recall, remember, replyAge, requestRemembered } from "../lib/remembered.ts"
 import type { AppModel } from "../model.ts"
 import {
   errorMessage,
@@ -41,6 +41,7 @@ import { PhonePage } from "../ui/phone.tsx"
 import { Pending, staleClass } from "../ui/stale.tsx"
 
 const LIMIT = 30
+const ISSUES_FRESH_MS = 15_000
 
 interface WorkItem {
   readonly number: number
@@ -89,7 +90,12 @@ function IssueList({ model }: { model: AppModel }) {
   const linkMap = (reply: Links) => Object.fromEntries(reply.links.map((link) => [link.number, link.taskId]))
   const [kept] = useState(() => (repo ? recall<{ items: WorkItem[] }>(c, "workitem.list", listKey(repo, false)) : null))
   const [items, setItems] = useState<readonly WorkItem[] | null>(kept?.value?.items ?? null)
-  const [stale, setStale] = useState(kept?.value !== undefined)
+  const [stale, setStale] = useState(() => {
+    if (!repo || kept?.value === undefined) return false
+    if (kept.kept) return true
+    const age = replyAge(c, "workitem.list", listKey(repo, false))
+    return age === null || age >= ISSUES_FRESH_MS
+  })
   const [links, setLinks] = useState<Readonly<Record<number, string>>>(() => {
     const last = repo ? lastReply<Links>(c, "workitem.links", { repo }) : undefined
     return last ? linkMap(last) : {}
@@ -115,12 +121,19 @@ function IssueList({ model }: { model: AppModel }) {
     refresh.current = false
     const key = listKey(repo, mine)
     const last = recall<{ items: WorkItem[] }>(c, "workitem.list", key)
+    const age = forced ? null : replyAge(c, "workitem.list", key)
+    const isFresh = !last.kept && last.value !== undefined && age !== null && age < ISSUES_FRESH_MS
     setItems(last.value?.items ?? null)
-    setStale(last.value !== undefined)
-    c.request<{ items: WorkItem[] }>("workitem.list", { ...key, ...(forced ? { refresh: true } : {}) })
+    setStale(last.value !== undefined && !isFresh)
+    const req = forced
+      ? c
+          .request<{ items: WorkItem[] }>("workitem.list", { ...key, refresh: true })
+          .then((res) => remember(c, "workitem.list", key, res))
+      : requestRemembered<{ items: WorkItem[] }>(c, "workitem.list", key, { freshMs: ISSUES_FRESH_MS })
+    req
       .then((res) => {
         if (!live) return
-        setItems(remember(c, "workitem.list", key, res).items)
+        setItems(res.items)
         setStale(false)
       })
       .catch((err: unknown) => {
@@ -129,13 +142,22 @@ function IssueList({ model }: { model: AppModel }) {
         setItems([])
         setStale(false)
       })
+    return () => {
+      live = false
+    }
+  }, [c, repo, mine, reloadTick])
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: reloadTick and task count refresh local issue links only
+  useEffect(() => {
+    let live = true
+    if (!repo) return
     requestRemembered<Links>(c, "workitem.links", { repo })
       .then((res) => live && setLinks(linkMap(res)))
       .catch(() => live && setLinks({}))
     return () => {
       live = false
     }
-  }, [c, repo, mine, reloadTick, payload?.tasks.length])
+  }, [c, repo, reloadTick, payload?.tasks.length])
 
   const rows = items ?? []
   const at = Math.min(cursor, Math.max(0, rows.length - 1))
@@ -146,7 +168,11 @@ function IssueList({ model }: { model: AppModel }) {
     list.current?.querySelector(`[data-row="${at}"]`)?.scrollIntoView({ block: "nearest" })
   }, [at])
 
-  const titleOf = (taskId: string) => payload?.tasks.find((task) => task.id === taskId)?.label ?? taskId
+  const taskLabels = useMemo(
+    () => new Map((payload?.tasks ?? []).map((task) => [task.id, task.label])),
+    [payload?.tasks],
+  )
+  const titleOf = (taskId: string) => taskLabels.get(taskId) ?? taskId
   const openTask = (taskId: string) => {
     page.set(null)
     model.select(taskId)

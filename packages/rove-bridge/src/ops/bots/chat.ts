@@ -57,6 +57,7 @@ import { readTabsSnapshot } from "@sma1lboy/rove-core/tabs/tab-snapshot.ts"
 import type { VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
 import { canonicalEngineTab } from "@sma1lboy/rove-daemon/daemon/engine-tabs"
 import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/protocol"
+import { invalidateBotsCache } from "../../feeds/bot-cache.ts"
 import { BridgeError } from "../../transport/protocol.ts"
 import { flag, oneOf, optText, tabId, taskId, text } from "../args.ts"
 import type { Args, BridgeApi, OpTable } from "../types.ts"
@@ -140,6 +141,7 @@ async function makeBot(args: Args, api: BridgeApi, asks: boolean) {
           prompt: optText(args, "prompt", 8000) ?? "",
           ...(args.look === undefined ? {} : { look: lookOf(args) }),
         }))
+  invalidateBotsCache()
   if (asks && getBot(bot.id)?.startMode !== "default")
     throw new BridgeError("ASK_FIRST_NOT_KEPT", "Could not set this bot to ask before it acts. Nothing ran.")
   const id = await ensureBotSession({ request: api.rpc.bind(api) }, bot)
@@ -169,10 +171,14 @@ export const chatOps: OpTable = {
       "slashCommands(protocol, worktree): the engine's built-in slash commands plus the commands and skills on disk for the task's directory",
     async run(args, { api }) {
       const id = taskId(args)
-      const got = await api
-        .verb<{ task: { worktreePath?: string | null } }>("get-task", [flag("task-id", id)])
-        .catch(() => null)
-      const cwd = got?.task.worktreePath
+      const local = api.machineOf?.(id) === undefined ? api.localTask?.(id) : undefined
+      const cwd =
+        local?.worktreePath ??
+        (
+          await api
+            .verb<{ task: { worktreePath?: string | null } }>("get-task", [flag("task-id", id)])
+            .catch(() => null)
+        )?.task.worktreePath
       const here = cwd && !api.machineOf?.(id) && !isRemoteWorkspace(cwd) ? { cwd } : {}
       return { commands: slashCommands(optText(args, "protocol", 32), here) }
     },
@@ -210,8 +216,10 @@ export const chatOps: OpTable = {
       const id = taskId(args)
       const tab = typeof args.tabId === "string" ? tabId(args) : "tab-1"
       const live = readHeadlessLive(headlessLivePath(id, tab))
-      const got = await api.rpc<{ task: SerializedTask }>("task.get", { taskId: id }).catch(() => null)
-      const task = got?.task ?? null
+      const task =
+        (api.machineOf?.(id) === undefined ? api.localTask?.(id) : undefined) ??
+        (await api.rpc<{ task: SerializedTask }>("task.get", { taskId: id }).catch(() => null))?.task ??
+        null
       const tabs = readTabsSnapshot(id)?.tabs ?? []
       const tabRow = tabs.find((t) => t.id === tab) ?? canonicalEngineTab(tabs)
       const bot = listBots().find((row) => row.taskId === id)
@@ -272,6 +280,7 @@ export const chatOps: OpTable = {
       }
       const live = readHeadlessLive(headlessLivePath(task, tab))
       await ensureBotSession({ request: api.rpc.bind(api) }, updateBot(bot.id, { engine, model }))
+      invalidateBotsCache()
       if (live) await stopped(live.pid)
       await api.rpc("tabs.apply", { taskId: task, ops: [{ op: "patch", id: tab, unset: OLD_CONVERSATION }] })
       await api.verb("tab-revive", [flag("task-id", task), flag("tab", tab), "--restart-exited"])
@@ -344,6 +353,7 @@ export const chatOps: OpTable = {
       const bot = getBot(botOf(args))
       if (!bot) return {}
       const trash = await dropBot(bot, api)
+      invalidateBotsCache()
       return { trash }
     },
   },
