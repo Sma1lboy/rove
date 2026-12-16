@@ -8,7 +8,7 @@ import { loadThemePackage } from "@sma1lboy/rove-core/theme/package/loader.ts"
 import { prefsOps } from "../src/ops/prefs.ts"
 import { type ThemePackagesReply, createThemePackageOps } from "../src/ops/theme-packages.ts"
 import type { Args, BridgeApi, OpTable } from "../src/ops/types.ts"
-import { bundleThemePackage, clearThemeBundleCache, serveThemeBundle } from "../src/theme-bundle.ts"
+import { bundleThemePackage, clearThemeBundleCache, serveThemeBundle } from "../src/theme/theme-bundle.ts"
 
 const api: BridgeApi = { verb: async () => ({}) as never, rpc: async () => ({}) as never }
 const call = (table: OpTable, op: string, args: Args = {}) =>

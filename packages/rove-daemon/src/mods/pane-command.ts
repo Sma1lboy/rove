@@ -1,4 +1,4 @@
-import { resolveSessionShell } from "../daemon/platform-shell.js"
+import { resolveSessionShell } from "../daemon/infra/platform-shell.js"
 import { buildModEnv } from "./env.ts"
 import { type ModPane, currentModPlatform, readModManifest, supportsPlatform } from "./manifest.ts"
 import { loadModRegistry } from "./registry.ts"

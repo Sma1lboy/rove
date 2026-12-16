@@ -1,4 +1,4 @@
-import { BridgeError, optInt } from "../protocol.ts"
+import { BridgeError, optInt } from "../transport/protocol.ts"
 import { flag, oneOf, optOneOf, tabId, taskId } from "./args.ts"
 import type { OpTable } from "./types.ts"
 

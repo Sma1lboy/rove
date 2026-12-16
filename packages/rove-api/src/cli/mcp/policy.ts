@@ -1,6 +1,6 @@
 import type { McpMode } from "@sma1lboy/rove-daemon/mcp/types"
-import { type VerbSpec, verbInstalled } from "../api/types.ts"
-import { VERBS, findVerb } from "../api/verbs.ts"
+import { type VerbSpec, verbInstalled } from "../api/verbs/types.ts"
+import { VERBS, findVerb } from "../api/verbs/verbs.ts"
 
 export type McpVerbTier = "excluded" | "readonly" | "write" | "destructive"
 

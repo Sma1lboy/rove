@@ -2,7 +2,7 @@ import { execFile, spawnSync } from "node:child_process"
 import { existsSync, readFileSync, statSync } from "node:fs"
 import { join, resolve } from "node:path"
 import { promisify } from "node:util"
-import { writeJsonAtomic } from "./daemon/json-file.ts"
+import { writeJsonAtomic } from "./daemon/infra/json-file.ts"
 
 export function normalizeRemoteUrl(url: string): string {
   let u = url.trim()

@@ -1,6 +1,6 @@
 import { resolve } from "node:path"
 import { chromium } from "@playwright/test"
-import { serveWebFile } from "../../rove-bridge/src/web-static.ts"
+import { serveWebFile } from "../../rove-bridge/src/transport/web-static.ts"
 
 const ROOT = resolve(import.meta.dirname, "../../rove-web/public")
 const STEP_MS = 8_000

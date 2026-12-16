@@ -1,8 +1,8 @@
 import { appendFile, mkdir, rename, stat } from "node:fs/promises"
 import { dirname } from "node:path"
-import { DEFAULT_LOG_ROTATE_CAP_BYTES, shouldRotateLog } from "../daemon/log-rotate.ts"
-import { defaultClientLogPath } from "../daemon/paths.ts"
-import { createProcessCrashRegistrar, describeUnknownError } from "../daemon/process-crash-handlers.ts"
+import { DEFAULT_LOG_ROTATE_CAP_BYTES, shouldRotateLog } from "../daemon/infra/log-rotate.ts"
+import { defaultClientLogPath } from "../daemon/infra/paths.ts"
+import { createProcessCrashRegistrar, describeUnknownError } from "../daemon/infra/process-crash-handlers.ts"
 
 let context = "client"
 

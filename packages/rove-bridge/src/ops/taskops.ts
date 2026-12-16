@@ -26,7 +26,7 @@ import {
   openWorktree,
 } from "@sma1lboy/rove-core/worktree/worktree-opener.ts"
 import type { SharedTabs, TabOp } from "@sma1lboy/rove-daemon/daemon/tabs-ops"
-import { BridgeError, optStr } from "../protocol.ts"
+import { BridgeError, optStr } from "../transport/protocol.ts"
 import { flag, isAbsPath, oneOf, tabId, taskId } from "./args.ts"
 import { attempt, machineOf } from "./machine-outcome.ts"
 import { effortLevel, engineId, model, optModel, taskOpDeps } from "./tasks-shared.ts"

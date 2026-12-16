@@ -1,0 +1,34 @@
+import type { UpdateInfo } from "../contracts/contracts.ts"
+import type { DaemonClientConnection } from "./client-connection.ts"
+import type { DaemonRuntimeAdapter } from "./runtime.ts"
+
+export interface DaemonServerOptions {
+  readonly runtime: DaemonRuntimeAdapter
+  readonly socketPath?: string
+  readonly pidPath?: string
+  readonly homeDir?: string
+  readonly startedAt?: Date
+  readonly onStop?: () => void | Promise<void>
+  readonly checkUpdate?: () => Promise<UpdateInfo | null>
+  readonly updatePollMs?: number
+  readonly autoTitlePollMs?: number
+  readonly prStatusPollMs?: number
+  readonly uiPrefsDebounceMs?: number
+  readonly keybindingsDebounceMs?: number
+  readonly worktreeChangesTickMs?: number
+  readonly transcriptActivityTickMs?: number
+  readonly lowDiskTickMs?: number
+  readonly mods?: { readonly binPath: string }
+  readonly socketWatchMs?: number
+  readonly keepAlive?: () => boolean
+  readonly resident?: boolean
+}
+
+export interface DaemonServer {
+  readonly socketPath: string
+  readonly pidPath: string
+  readonly startedAt: Date
+  readonly clients: ReadonlySet<DaemonClientConnection>
+  reevaluateIdle(): void
+  close(): Promise<void>
+}

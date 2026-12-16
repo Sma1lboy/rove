@@ -1,4 +1,4 @@
-import type { TaskExtraRepo, TaskPRStatus } from "./daemon/contracts.ts"
+import type { TaskExtraRepo, TaskPRStatus } from "./daemon/contracts/contracts.ts"
 import { pathSyntax } from "./path-identity.ts"
 
 export interface TreeTask {

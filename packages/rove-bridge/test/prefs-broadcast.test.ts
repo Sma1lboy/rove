@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test } from "bun:test"
-import { CredentialSockets } from "../src/credential-sockets.ts"
+import { CredentialSockets } from "../src/auth/credential-sockets.ts"
 import type { OpTable } from "../src/ops/types.ts"
 import { AUTH, connect, start, stopServers } from "./server-harness.ts"
 

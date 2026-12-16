@@ -1,12 +1,12 @@
 import type { DaemonRpc } from "@sma1lboy/rove-core/client/daemon-session.ts"
 import { runApiSubcommand } from "./api-run.ts"
-import { VerbArgs, buildCountPlan, parseAgentsSpec, parseFlags, validateAgainstSpec } from "./api/flags.ts"
-import { executeVerb, runVerb, toApiError } from "./api/invoke.ts"
-import { defaultApiRuntime, deliverPrompt } from "./api/runtime.ts"
-import { API_SCHEMA_VERSION, apiUsage, fullSchema, schemaIndex, verbHelp, verbSchema } from "./api/schema.ts"
-import { ApiError } from "./api/types.ts"
-import type { ApiRuntime, DeliveredPrompt, PromptDeliveryOps, PromptTarget } from "./api/types.ts"
-import { API_VERBS, VERBS, VERB_GROUPS, findVerb } from "./api/verbs.ts"
+import { executeVerb, runVerb, toApiError } from "./api/runtime/invoke.ts"
+import { defaultApiRuntime, deliverPrompt } from "./api/runtime/runtime.ts"
+import { VerbArgs, buildCountPlan, parseAgentsSpec, parseFlags, validateAgainstSpec } from "./api/verbs/flags.ts"
+import { API_SCHEMA_VERSION, apiUsage, fullSchema, schemaIndex, verbHelp, verbSchema } from "./api/verbs/schema.ts"
+import { ApiError } from "./api/verbs/types.ts"
+import type { ApiRuntime, DeliveredPrompt, PromptDeliveryOps, PromptTarget } from "./api/verbs/types.ts"
+import { API_VERBS, VERBS, VERB_GROUPS, findVerb } from "./api/verbs/verbs.ts"
 
 export async function invokeVerb(
   verbName: string,

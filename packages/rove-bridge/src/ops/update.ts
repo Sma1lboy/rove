@@ -16,7 +16,7 @@ import {
   fetchReleaseNotesRange,
   updateCommandFor,
 } from "@sma1lboy/rove-core/version.ts"
-import { BridgeError, optBool } from "../protocol.ts"
+import { BridgeError, optBool } from "../transport/protocol.ts"
 import { optOneOf, text } from "./args.ts"
 import type { OpTable } from "./types.ts"
 

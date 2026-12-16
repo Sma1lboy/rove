@@ -297,7 +297,7 @@ describe("worktrees", () => {
         try {
           return await api.rpc(name, payload)
         } catch (e) {
-          const { BridgeError } = await import("../src/protocol.ts")
+          const { BridgeError } = await import("../src/transport/protocol.ts")
           throw new BridgeError("RPC_ERROR", (e as Error).message)
         }
       },

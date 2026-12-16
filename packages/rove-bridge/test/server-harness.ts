@@ -1,8 +1,8 @@
-import { TaskFeed } from "../src/feed.ts"
-import type { TasksPayload } from "../src/protocol.ts"
+import { TaskFeed } from "../src/feeds/feed.ts"
+import type { PtyHostClient } from "../src/feeds/terminal.ts"
 import type { RoveOps } from "../src/rove-ops.ts"
-import { type BridgeDeps, startBridgeServer } from "../src/server.ts"
-import type { PtyHostClient } from "../src/terminal.ts"
+import type { TasksPayload } from "../src/transport/protocol.ts"
+import { type BridgeDeps, startBridgeServer } from "../src/transport/server.ts"
 
 export const TOKEN = "t".repeat(43)
 export const AUTH = { Authorization: `Bearer ${TOKEN}` }

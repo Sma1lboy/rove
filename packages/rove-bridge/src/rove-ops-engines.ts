@@ -7,8 +7,8 @@ import { type EngineIcon, engineEntry } from "@sma1lboy/rove-core/engine/registr
 import { inEngineOrder } from "@sma1lboy/rove-core/state/repos.ts"
 import { loadStateFile, nonEmptyStrings } from "@sma1lboy/rove-core/state/store.ts"
 import type { VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
+import type { EngineIdentityRow } from "./feeds/task-rows.ts"
 import type { BridgeApi } from "./ops/types.ts"
-import type { EngineIdentityRow } from "./task-rows.ts"
 
 export interface EngineRow {
   readonly id: string

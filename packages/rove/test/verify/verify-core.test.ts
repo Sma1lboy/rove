@@ -68,8 +68,8 @@ describe("analyzeDiffRisk", () => {
   })
 
   test("flags daemon/pty lifecycle paths as high-weight signals", () => {
-    const numstat = "20\t5\tpackages/rove-daemon/src/daemon/pty-host.ts\n"
-    const diff = ["+++ b/packages/rove-daemon/src/daemon/pty-host.ts", "+this.flushOutput()"].join("\n")
+    const numstat = "20\t5\tpackages/rove-daemon/src/daemon/pty/pty-host.ts\n"
+    const diff = ["+++ b/packages/rove-daemon/src/daemon/pty/pty-host.ts", "+this.flushOutput()"].join("\n")
     const profile = analyzeDiffRisk(diff, parseNumstat(numstat))
     expect(profile.level).toBe("L1")
     expect(profile.shouldVerify).toBe(true)
@@ -138,7 +138,7 @@ describe("rubric prompt and ranking", () => {
         {
           severity: "high",
           title: "Unflushed PTY buffer on handoff",
-          file: "packages/rove-daemon/src/daemon/pty-host.ts",
+          file: "packages/rove-daemon/src/daemon/pty/pty-host.ts",
           symbol_or_line: "releaseForHandoff",
           mechanism: "Pending coalesced bytes are dropped.",
           minimal_test: "Write bytes then hand off within 16ms.",
@@ -152,7 +152,7 @@ describe("rubric prompt and ranking", () => {
     const text = formatRepairPrompt(packet)
     expect(text).toContain("[ROVE VERIFY — BLOCK]")
     expect(text).toContain("Unflushed PTY buffer on handoff")
-    expect(text).toContain("packages/rove-daemon/src/daemon/pty-host.ts")
+    expect(text).toContain("packages/rove-daemon/src/daemon/pty/pty-host.ts")
   })
 })
 

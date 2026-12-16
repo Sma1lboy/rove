@@ -3,7 +3,7 @@ import { DAEMON_UNREACHABLE_MESSAGE, argvToParams, isDaemonUnreachable } from "@
 import { withCursorImages } from "@sma1lboy/rove-core/engine/session-launch.ts"
 import type { RoveDaemonClient } from "@sma1lboy/rove-daemon/client"
 import type { ApiEnvelope, ApiParams, DaemonRequestName } from "@sma1lboy/rove-daemon/daemon/protocol"
-import { BridgeError } from "../protocol.ts"
+import { BridgeError } from "../transport/protocol.ts"
 import type { BridgeApi } from "./types.ts"
 
 function asBridgeError(err: unknown, fallback: string): BridgeError {

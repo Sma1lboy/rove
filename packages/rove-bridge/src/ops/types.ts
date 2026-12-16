@@ -1,5 +1,5 @@
 import type { DaemonRequestName } from "@sma1lboy/rove-daemon/daemon/protocol"
-import type { TerminalForwarder } from "../terminal.ts"
+import type { TerminalForwarder } from "../feeds/terminal.ts"
 
 export type Args = Readonly<Record<string, unknown>>
 

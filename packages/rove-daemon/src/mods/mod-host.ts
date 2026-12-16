@@ -9,7 +9,7 @@ import {
   validateModTree,
 } from "@sma1lboy/rove-mod-sdk/contract"
 import { detachOptions } from "../client/detached-spawn.ts"
-import { OWNER_ONLY_DIR_MODE } from "../daemon/owner-only.ts"
+import { OWNER_ONLY_DIR_MODE } from "../daemon/infra/owner-only.ts"
 import { buildModEnv } from "./env.ts"
 import { appendModLogRecord } from "./hook-run.ts"
 import type { ModCommandSpec } from "./manifest.ts"

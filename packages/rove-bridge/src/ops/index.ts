@@ -1,4 +1,4 @@
-import { BridgeError } from "../protocol.ts"
+import { BridgeError } from "../transport/protocol.ts"
 import { BACKGROUND_OPS } from "./background.ts"
 import { findOps } from "./bot-group-find.ts"
 import { followOps } from "./bot-group-follow.ts"

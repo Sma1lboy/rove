@@ -1,5 +1,5 @@
 import { MOD_INPUT_MAX, MOD_KEY_PATTERN, MOD_PANE_ID_PATTERN } from "@sma1lboy/rove-daemon/mods/mod-tree"
-import { BridgeError } from "../protocol.ts"
+import { BridgeError } from "../transport/protocol.ts"
 import { text } from "./args.ts"
 import type { Args, OpTable } from "./types.ts"
 

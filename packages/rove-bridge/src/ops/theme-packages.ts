@@ -3,7 +3,7 @@ import { type ScannedThemes, scanUserThemes } from "@sma1lboy/rove-core/theme/lo
 import type { ThemeLoadFailure } from "@sma1lboy/rove-core/theme/package/loader.ts"
 import type { ThemePackageManifest } from "@sma1lboy/rove-core/theme/package/manifest.ts"
 import { themePick } from "@sma1lboy/rove-core/theme/theme-data.ts"
-import { type ThemeBundleError, bundleThemePackage } from "../theme-bundle.ts"
+import { type ThemeBundleError, bundleThemePackage } from "../theme/theme-bundle.ts"
 import type { OpTable } from "./types.ts"
 
 export interface ThemePackageSummary {

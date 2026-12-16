@@ -1,5 +1,5 @@
 import { describe, expect, test, vi } from "bun:test"
-import { FLOW_HIGH, TermFlow } from "../src/terminal-flow.ts"
+import { FLOW_HIGH, TermFlow } from "../src/feeds/terminal-flow.ts"
 
 const S = "task::tab-1"
 

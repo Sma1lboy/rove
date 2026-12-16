@@ -29,7 +29,7 @@ import type { TerminalTab } from "@sma1lboy/rove-core/tabs/terminal-tabs-core.ts
 import { initialTabs } from "@sma1lboy/rove-core/tabs/terminal-tabs-lifecycle.ts"
 import type { VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
 import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/protocol"
-import { BridgeError, optBool, optInt, optStr, str } from "../protocol.ts"
+import { BridgeError, optBool, optInt, optStr, str } from "../transport/protocol.ts"
 import { absPath, flag, optText, sendReason, tabId, taskId, taskWorktree, text } from "./args.ts"
 import { type AttachmentDeps, attachmentOps } from "./attachments.ts"
 import { taskOpDeps } from "./tasks-shared.ts"

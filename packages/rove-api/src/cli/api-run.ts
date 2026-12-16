@@ -5,8 +5,7 @@ import { errorMessage } from "@sma1lboy/rove-core/lib/error-message.ts"
 import { type MachineEntry, listMachines } from "@sma1lboy/rove-core/machines/registry.ts"
 import { type ApiEnvelope, type ApiParams, ROVE_API_VERSION } from "@sma1lboy/rove-daemon/daemon/protocol"
 import { loadModRegistry } from "@sma1lboy/rove-daemon/mods/registry"
-import { parseFlags, validateAgainstSpec } from "./api/flags.ts"
-import { forwardParams, takeMachineFlag } from "./api/forward-cli.ts"
+import { forwardParams, takeMachineFlag } from "./api/runtime/forward-cli.ts"
 import {
   booleanFlagsOf,
   callVerb,
@@ -16,9 +15,10 @@ import {
   repeatableFlagsOf,
   successEnvelope,
   toApiError,
-} from "./api/invoke-core.ts"
-import { ApiError, type ParsedArgs, type VerbSpec, requireVerbInstalled, verbInstalled } from "./api/types.ts"
-import { loadVerb } from "./api/verb-loader.ts"
+} from "./api/runtime/invoke-core.ts"
+import { parseFlags, validateAgainstSpec } from "./api/verbs/flags.ts"
+import { ApiError, type ParsedArgs, type VerbSpec, requireVerbInstalled, verbInstalled } from "./api/verbs/types.ts"
+import { loadVerb } from "./api/verbs/verb-loader.ts"
 
 const LOCAL_MACHINE = "local"
 const AUTO_MACHINE = "auto"
@@ -133,7 +133,8 @@ async function parseVerbArguments(
 ): Promise<{ parsed: ParsedArgs; out: OutputOpts } | null> {
   let parsed: ParsedArgs
   try {
-    const verbArgv = verb.name === "web" ? (await import("./api/handlers-web.ts")).normalizeWebArgv(rest) : rest
+    const verbArgv =
+      verb.name === "web" ? (await import("./api/handlers/handlers-web.ts")).normalizeWebArgv(rest) : rest
     parsed = parseFlags(verbArgv, booleanFlagsOf(verb), repeatableFlagsOf(verb), knownFlagsOf(verb))
   } catch (err) {
     if (err instanceof ApiError) fail(err.message, err.code, out, 2, err.data)
@@ -148,7 +149,7 @@ async function parseVerbArguments(
         if (err instanceof ApiError) fail(err.message, err.code, nextOut, 2, err.data)
       }
     }
-    const { verbHelp } = await import("./api/schema.ts")
+    const { verbHelp } = await import("./api/verbs/schema.ts")
     process.stdout.write(`${verbHelp(verb)}\n`)
     return null
   }
@@ -236,7 +237,7 @@ export async function runApiSubcommand(argv: readonly string[]): Promise<void> {
         },
       )
     }
-    const { apiUsage } = await import("./api/schema.ts")
+    const { apiUsage } = await import("./api/verbs/schema.ts")
     process.stdout.write(`${apiUsage()}\n`)
     return
   }
@@ -244,7 +245,7 @@ export async function runApiSubcommand(argv: readonly string[]): Promise<void> {
   await maybeLoadModEngines()
   const verb = await loadVerb(verbName)
   if (!verb) {
-    const { unknownVerbError } = await import("./api/verbs.ts")
+    const { unknownVerbError } = await import("./api/verbs/verbs.ts")
     const err = unknownVerbError(verbName)
     fail(err.message, err.code, out, 2, err.data)
   }

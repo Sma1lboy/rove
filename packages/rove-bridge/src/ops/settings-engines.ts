@@ -19,7 +19,7 @@ import { installSkillErrors, missingSkillNames } from "@sma1lboy/rove-core/lib/s
 import { inEngineOrder } from "@sma1lboy/rove-core/state/repos.ts"
 import { type StateSnapshot, loadStateFile } from "@sma1lboy/rove-core/state/store.ts"
 import { ALL_VENDORS, isBuiltinVendor } from "@sma1lboy/rove-core/types/vendor.ts"
-import { BridgeError } from "../protocol.ts"
+import { BridgeError } from "../transport/protocol.ts"
 import { bool, text } from "./args.ts"
 import { patchStateFile } from "./state-file.ts"
 import type { Args, OpTable } from "./types.ts"

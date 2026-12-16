@@ -238,5 +238,5 @@ pi/omp packages' `extensibility/hooks|extensions/types.ts` (the event
 signatures the generated module is written against). Local ground truth:
 `src/engine/hook-events.ts`, `src/engine/claude-code-local/hook-adapter.ts`,
 `src/engine/codex-local/hook-adapter.ts`, `src/cli/hook-cmd.ts`,
-`rove-daemon/src/daemon/handlers.ts` (`engine.reportEvent`), and the
+`rove-daemon/src/daemon/handlers/handlers.ts` (`engine.reportEvent`), and the
 `refs/` clones (read-only).

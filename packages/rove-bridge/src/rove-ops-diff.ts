@@ -15,7 +15,7 @@ import { loadFileContent, loadPreviewData } from "@sma1lboy/rove-core/worktree/p
 import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/protocol"
 import { flag } from "./ops/args.ts"
 import type { BridgeApi } from "./ops/types.ts"
-import { BridgeError, type DiffFileRow } from "./protocol.ts"
+import { BridgeError, type DiffFileRow } from "./transport/protocol.ts"
 
 export interface DiffOps {
   diffFiles(taskId: string): Promise<{ base: string | null; files: readonly DiffFileRow[] }>

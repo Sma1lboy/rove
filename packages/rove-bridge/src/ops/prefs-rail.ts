@@ -1,4 +1,4 @@
-import { BridgeError } from "../protocol.ts"
+import { BridgeError } from "../transport/protocol.ts"
 
 export const RAIL_SORTS = ["activity", "recent", "attention", "name", "default"] as const
 const WORKSPACE_GROUPS = ["project", "state"] as const

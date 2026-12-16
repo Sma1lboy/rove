@@ -18,13 +18,24 @@ import type { VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
 import type { RoveDaemonClient } from "@sma1lboy/rove-daemon/client"
 import type { AttentionInboxItem } from "@sma1lboy/rove-daemon/daemon/contracts"
 import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/protocol"
-import { readLocalTabsBatch } from "./batch-tabs.ts"
-import { gateRows } from "./gates.ts"
-import { type NewTabRequest, newTabInvocation, validateHandoffTarget } from "./new-tab.ts"
+import { readLocalTabsBatch } from "./feeds/batch-tabs.ts"
+import { gateRows } from "./feeds/gates.ts"
+import { type NewTabRequest, newTabInvocation, validateHandoffTarget } from "./feeds/new-tab.ts"
+import { rowLabels } from "./feeds/row-labels.ts"
+import type { RowStatuses } from "./feeds/row-status.ts"
+import {
+  type EngineIdentityRow,
+  attentionRows,
+  remoteRowStatus,
+  taskRows,
+  withBotConnector,
+} from "./feeds/task-rows.ts"
 import { createBridgeApi } from "./ops/api.ts"
 import { flag } from "./ops/args.ts"
 import { taskOpDeps } from "./ops/tasks-shared.ts"
 import type { BridgeApi } from "./ops/types.ts"
+import { createDiffOps } from "./rove-ops-diff.ts"
+import { type EngineQueryOptions, type EngineRow, createEngineCache } from "./rove-ops-engines.ts"
 import {
   BridgeError,
   type DiffFileRow,
@@ -32,12 +43,7 @@ import {
   type TabRow,
   type TaskRow,
   type TasksPayload,
-} from "./protocol.ts"
-import { createDiffOps } from "./rove-ops-diff.ts"
-import { type EngineQueryOptions, type EngineRow, createEngineCache } from "./rove-ops-engines.ts"
-import { rowLabels } from "./row-labels.ts"
-import type { RowStatuses } from "./row-status.ts"
-import { type EngineIdentityRow, attentionRows, remoteRowStatus, taskRows, withBotConnector } from "./task-rows.ts"
+} from "./transport/protocol.ts"
 
 export type { EngineRow } from "./rove-ops-engines.ts"
 
@@ -326,4 +332,4 @@ export function createRoveOps(
   }
 }
 
-export { attentionRows, engineFor, remoteRowStatus, taskRows, type RowExtras } from "./task-rows.ts"
+export { attentionRows, engineFor, remoteRowStatus, taskRows, type RowExtras } from "./feeds/task-rows.ts"

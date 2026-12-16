@@ -2,7 +2,7 @@ import { expect, test } from "bun:test"
 import { mkdtempSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { serveWebFile } from "../src/web-static.ts"
+import { serveWebFile } from "../src/transport/web-static.ts"
 
 test("the widget frame is served sandboxed with no network, and nothing else gets that policy", async () => {
   const root = mkdtempSync(join(tmpdir(), "rove-web-static-"))

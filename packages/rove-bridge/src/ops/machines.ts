@@ -12,7 +12,7 @@ import {
   setE2bGithub,
 } from "@sma1lboy/rove-core/machines/sandbox.ts"
 import { CURRENT_VERSION, isNewerSemver } from "@sma1lboy/rove-core/version.ts"
-import { BridgeError } from "../protocol.ts"
+import { BridgeError } from "../transport/protocol.ts"
 import { flag } from "./args.ts"
 import { attempt, machineOf } from "./machine-outcome.ts"
 import type { Args, OpContext, OpTable } from "./types.ts"

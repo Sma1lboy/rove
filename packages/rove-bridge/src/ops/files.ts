@@ -7,7 +7,7 @@ import {
   unsentComments,
 } from "@sma1lboy/rove-core/worktree/diff-comments.ts"
 import { listFiles } from "@sma1lboy/rove-core/worktree/git-status.ts"
-import { BridgeError, optInt } from "../protocol.ts"
+import { BridgeError, optInt } from "../transport/protocol.ts"
 import { absPath, bool, flag, optText, sendReason, tabId, taskId, taskWorktree, text } from "./args.ts"
 import type { Args, BridgeApi, OpSpec, OpTable } from "./types.ts"
 

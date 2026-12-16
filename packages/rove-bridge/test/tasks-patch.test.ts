@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test"
-import type { TaskRow, TasksPayload } from "../src/protocol.ts"
-import { applyTasksPatch, diffPayload, indexPayload } from "../src/tasks-patch.ts"
+import { applyTasksPatch, diffPayload, indexPayload } from "../src/feeds/tasks-patch.ts"
+import type { TaskRow, TasksPayload } from "../src/transport/protocol.ts"
 
 const row = (id: string, more: Record<string, unknown> = {}) => ({ id, title: id, ...more }) as unknown as TaskRow
 const list = (tasks: TaskRow[], archived: TaskRow[] = [], attention: unknown[] = []) =>

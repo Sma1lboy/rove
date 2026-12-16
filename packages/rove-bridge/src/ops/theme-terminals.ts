@@ -9,7 +9,7 @@ import {
   isTerminalId,
 } from "@sma1lboy/rove-core/theme/terminal-detect.ts"
 import type { ThemeJson } from "@sma1lboy/rove-core/theme/theme-data.ts"
-import { BridgeError } from "../protocol.ts"
+import { BridgeError } from "../transport/protocol.ts"
 import { palette } from "./theme-palette.ts"
 import type { OpTable } from "./types.ts"
 

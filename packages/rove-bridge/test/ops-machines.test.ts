@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test"
 import { MachineStore, createMachineOps } from "../src/ops/machines.ts"
-import { BridgeError } from "../src/protocol.ts"
+import { BridgeError } from "../src/transport/protocol.ts"
 import { fakeApi } from "./task-ops-harness.ts"
 
 test("machines.list reports each machine's state and why it is down, never the raw ssh error or a duplicate alias", async () => {

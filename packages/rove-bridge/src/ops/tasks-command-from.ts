@@ -1,4 +1,4 @@
-import { BridgeError } from "../protocol.ts"
+import { BridgeError } from "../transport/protocol.ts"
 import { flag, taskId } from "./args.ts"
 import type { Args, OpContext } from "./types.ts"
 

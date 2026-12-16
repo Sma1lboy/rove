@@ -1,4 +1,4 @@
-import { BridgeError } from "../protocol.ts"
+import { BridgeError } from "../transport/protocol.ts"
 import { optText } from "./args.ts"
 import type { Args, OpContext, OpSpec, OpTable } from "./types.ts"
 

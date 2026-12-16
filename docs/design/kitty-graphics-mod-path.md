@@ -164,7 +164,7 @@ tty: /dev/ttys029
 ```
 
 **2. The outer emulator's identity is scrubbed.**
-[`embeddedTerminalEnv()`](../../packages/rove-daemon/src/daemon/pty-env.js)
+[`embeddedTerminalEnv()`](../../packages/rove-daemon/src/daemon/pty/pty-env.js)
 drops `TERM_PROGRAM`, `LC_TERMINAL`, `__CFBundleIdentifier` and every
 `GHOSTTY_` / `KITTY_` / `ITERM_` / `WEZTERM_` prefix:
 
@@ -238,12 +238,12 @@ Three pieces, in the layer each already belongs to:
    around renderer creation
    ([`tui-react/lib/host-boot.tsx:255`](../../packages/rove/src/tui-react/lib/host-boot.tsx)),
    reported to the daemon with the `role: "gui"` subscribe
-   ([`daemon/subscribe.ts`](../../packages/rove-daemon/src/daemon/subscribe.ts)).
+   ([`daemon/subscribe.ts`](../../packages/rove-daemon/src/daemon/runtime/subscribe.ts)).
    This is the prerequisite the removed `terminal-graphics.md` recorded as
    unsolved; the measurement above shows it is one query, and terminals that
    answer `0` or nothing simply report no capability.
 2. **A verb + channel**, alongside
-   [`handlers-ui.ts`](../../packages/rove-daemon/src/daemon/handlers-ui.ts)'s
+   [`handlers-ui.ts`](../../packages/rove-daemon/src/daemon/handlers/handlers-ui.ts)'s
    `tab.open`: take opaque bytes plus a tab id, allocate the image id in the
    daemon (per-tab, which is the id-namespacing blocker the prior gate listed),
    broadcast to every attached GUI, reply with the id and the cell size — or

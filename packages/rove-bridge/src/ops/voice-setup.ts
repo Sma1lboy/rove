@@ -4,7 +4,7 @@ import { arch, homedir, platform } from "node:os"
 import { delimiter, join, resolve } from "node:path"
 import { setTimeout as sleep } from "node:timers/promises"
 import { fileURLToPath } from "node:url"
-import { BridgeError } from "../protocol.ts"
+import { BridgeError } from "../transport/protocol.ts"
 import type { Args, OpTable } from "./types.ts"
 import { type VoiceHealth, voiceDir, voiceHealth, voicePort } from "./voice-sidecar.ts"
 

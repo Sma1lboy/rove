@@ -1,5 +1,5 @@
 import { SEARCH_QUERY, searchGroup, turnsAround } from "@sma1lboy/rove-core/bots/group-search.ts"
-import { BridgeError } from "../protocol.ts"
+import { BridgeError } from "../transport/protocol.ts"
 import { text } from "./args.ts"
 import { ref } from "./bot-groups.ts"
 import type { Args, OpTable } from "./types.ts"

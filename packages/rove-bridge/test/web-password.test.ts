@@ -2,8 +2,7 @@ import { afterEach, describe, expect, test } from "bun:test"
 import { mkdtempSync, readFileSync, rmSync, statSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { parseBridgeArgs } from "../src/cli-args.ts"
-import { runPasswordAction } from "../src/password-cmd.ts"
+import { runPasswordAction } from "../src/auth/password-cmd.ts"
 import {
   EMPTY_LOCKOUT,
   GLOBAL_WINDOW_MS,
@@ -18,7 +17,8 @@ import {
   verifyPassword,
   webPasswordPaths,
   writeLockout,
-} from "../src/web-password.ts"
+} from "../src/auth/web-password.ts"
+import { parseBridgeArgs } from "../src/cli-args.ts"
 
 const dirs: string[] = []
 const tempDir = (): string => {

@@ -2,9 +2,9 @@ import { afterEach, expect, test } from "bun:test"
 import { mkdtempSync, readFileSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { plainLocalRun } from "../src/local-access.ts"
-import { createSignIn } from "../src/sign-in.ts"
-import { createWebLogin } from "../src/web-login.ts"
+import { plainLocalRun } from "../src/auth/local-access.ts"
+import { createSignIn } from "../src/auth/sign-in.ts"
+import { createWebLogin } from "../src/auth/web-login.ts"
 import { start, stopServers, upgradeStatus } from "./server-harness.ts"
 
 afterEach(stopServers)

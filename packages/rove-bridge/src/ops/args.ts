@@ -1,4 +1,4 @@
-import { BridgeError } from "../protocol.ts"
+import { BridgeError } from "../transport/protocol.ts"
 import type { Args, BridgeApi } from "./types.ts"
 
 export function flag(name: string, value: string | number): string {

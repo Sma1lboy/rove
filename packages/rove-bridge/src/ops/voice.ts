@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs"
 import { join } from "node:path"
 import { setTimeout as sleep } from "node:timers/promises"
-import { BridgeError } from "../protocol.ts"
+import { BridgeError } from "../transport/protocol.ts"
 import { flag, sendReason, tabId, taskId } from "./args.ts"
 import type { Args, BridgeApi, OpContext, OpTable } from "./types.ts"
 import { voiceDir, voicePort } from "./voice-sidecar.ts"

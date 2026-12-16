@@ -1,0 +1,295 @@
+import type { ChannelName } from "./channels.ts"
+export type {
+  PtyCheckedOpenResult,
+  PtyDataEventPayload,
+  PtyExitEventPayload,
+  PtyOpenResult,
+  PtyPeekResult,
+  PtySessionExit,
+  PtySizeEventPayload,
+} from "../pty/pty-protocol.ts"
+
+export { attentionInboxItemKey, isAttentionInboxState, isRoutineInboxState } from "./contracts.ts"
+export type { EngineQuotaAccount, EngineQuotaOverlay, EngineQuotaUsage, EngineQuotaWindow } from "./contracts.ts"
+export {
+  ROVE_API_VERSION,
+  type ApiEnvelope,
+  type ApiErrorBody,
+  type ApiParams,
+} from "@sma1lboy/rove-mod-sdk/contract"
+
+export {
+  CHANNEL_NAMES,
+  type CellPixelSize,
+  type ChannelName,
+  type ChannelPayloads,
+  type GraphicsWritePayload,
+  type MachineStatusWire,
+  type MachinesPayload,
+  type NoticeEventPayload,
+  type EngineLifecyclePayload,
+  type SessionDeliverPayload,
+  type TabAddPayload,
+  type TabClosePayload,
+  type TabOpenPayload,
+  type TabRenamePayload,
+  type TranscriptActivityPayload,
+  type UiPrefsPayload,
+  type UiPromptPayload,
+  type WorktreeChangesPayload,
+  isChannelName,
+  normalizeChannelFilter,
+} from "./channels.ts"
+
+export {
+  DAEMON_PROTOCOL_VERSION,
+  MIN_COMPATIBLE_PROTOCOL_VERSION,
+  isDaemonVersionStale,
+  isForeignDaemonHome,
+  isProtocolCompatible,
+} from "./protocol-compat.ts"
+
+export type DaemonFrame =
+  | { readonly type: "request"; readonly id: string; readonly name: DaemonRequestName; readonly payload?: unknown }
+  | {
+      readonly type: "response"
+      readonly id: string
+      readonly name?: string
+      readonly payload?: unknown
+      readonly error?: DaemonError
+    }
+  | { readonly type: "event"; readonly name: DaemonEventName; readonly payload: unknown }
+
+export type DaemonRequestName =
+  | "hello"
+  | "api.invoke"
+  | "daemon.status"
+  | "daemon.stop"
+  | "subscribe"
+  | "task.list"
+  | "task.get"
+  | "task.create"
+  | "task.spawn"
+  | "task.rename"
+  | "task.setBranch"
+  | "task.observeLanguage"
+  | "task.setVendor"
+  | "task.setCommand"
+  | "task.delete"
+  | "task.land"
+  | "task.landPreflight"
+  | "task.syncBase"
+  | "task.pin"
+  | "task.keep"
+  | "task.group"
+  | "task.connector"
+  | "task.notes"
+  | "task.autoFixCi"
+  | "task.setParent"
+  | "task.archive"
+  | "task.scheduleStart"
+  | "task.cancelScheduledStart"
+  | "task.startScheduledNow"
+  | "pendingStart.add"
+  | "pendingStart.list"
+  | "pendingStart.cancel"
+  | "pendingStart.retry"
+  | "task.resumeQuota"
+  | "task.checkpointList"
+  | "task.checkpoint"
+  | "task.rewind"
+  | "task.exportBranch"
+  | "task.move"
+  | "project.move"
+  | "task.status"
+  | "task.setPrompt"
+  | "task.addSessionPr"
+  | "project.ensure"
+  | "task.openDir"
+  | "attachment.append"
+  | "task.moveToProject"
+  | "project.forget"
+  | "task.ensureWorktree"
+  | "task.setActive"
+  | "task.requireReport"
+  | "task.progress"
+  | "task.worktreeOnly"
+  | "issue.list"
+  | "issue.repos"
+  | "issue.mutate"
+  | "tabs.apply"
+  | "tabs.list"
+  | "tabs.get"
+  | "tabs.reserve"
+  | "tabs.release"
+  | "status.list"
+  | "ui.viewing"
+  | "ui.viewers"
+  | "panel.show"
+  | "activity.answered"
+  | "worktree.discoverAdoptable"
+  | "worktree.legacyAdopted"
+  | "worktree.adopt"
+  | "worktree.list"
+  | "worktree.remove"
+  | "worktree.spotlightEnable"
+  | "worktree.spotlightDisable"
+  | "worktree.spotlightStatus"
+  | "engine.reportEvent"
+  | "attention.dismiss"
+  | "attention.dismissRoutine"
+  | "attention.list"
+  | "gate.raise"
+  | "gate.replace"
+  | "gate.answer"
+  | "gate.withdraw"
+  | "gate.list"
+  | "gate.takeUndelivered"
+  | "gate.markDelivered"
+  | "page.publish"
+  | "page.list"
+  | "task.rowToken"
+  | "attention.read"
+  | "attention.update"
+  | "automation.list"
+  | "automation.create"
+  | "automation.update"
+  | "automation.delete"
+  | "automation.runs"
+  | "automation.runNow"
+  | "automation.webhook"
+  | "automation.emitEvent"
+  | "automation.respond"
+  | "inbox.status"
+  | "inbox.botRows"
+  | "inbox.tokenAdd"
+  | "inbox.tokenBind"
+  | "inbox.tokenIssue"
+  | "inbox.tokenRevoke"
+  | "inbox.rotate"
+  | "inbox.agent"
+  | "inbox.deliver"
+  | "inbox.message"
+  | "inbox.toAgent"
+  | "delivery.arm"
+  | "delivery.settle"
+  | "delivery.report"
+  | "delivery.list"
+  | "dispatch.list"
+  | "dispatch.record"
+  | "queue.add"
+  | "queue.list"
+  | "queue.edit"
+  | "queue.cancel"
+  | "send.check"
+  | "task.runnability"
+  | "send.admit"
+  | "send.release"
+  | "workitem.list"
+  | "workitem.start"
+  | "session.deliver"
+  | "pr.failingChecks"
+  | "pr.rerunFailedChecks"
+  | "pr.reviewComments"
+  | "task.recentEvents"
+  | "engine.contextUsage"
+  | "agentTurn.list"
+  | "debug.inspect"
+  | "ui.reportEvent"
+  | "ui.prompt"
+  | "ui.promptReply"
+  | "mod.press"
+  | "mod.submit"
+  | "tab.open"
+  | "tab.close"
+  | "terminalTab.close"
+  | "terminalTab.closeReply"
+  | "terminalTab.rename"
+  | "terminalTab.add"
+  | "notice.send"
+  | "graphics.write"
+  | "note.file"
+  | "note.list"
+  | "note.delete"
+  | "gateway.status"
+  | "gateway.sessionEnv"
+  | "gateway.resetCooldown"
+  | "gateway.reload"
+  | "mcp.status"
+  | "mcp.reload"
+  | "mcp.configure"
+  | "mcp.token"
+  | "mcp.rotateToken"
+  | "pty.open"
+  | "pty.evict"
+  | "pty.openChecked"
+  | "pty.write"
+  | "pty.resize"
+  | "pty.colors"
+  | "pty.kill"
+  | "pty.detach"
+  | "pty.list"
+  | "pty.watchStatus"
+  | "pty.rename"
+  | "pty.peek"
+  | "pty.warm"
+  | "pty.handoff"
+  | "spawn.detached"
+
+export const BLOCKING_RPCS: ReadonlySet<DaemonRequestName> = new Set<DaemonRequestName>([
+  "api.invoke",
+  "ui.prompt",
+  "task.land",
+  "workitem.start",
+  "automation.runNow",
+  "automation.emitEvent",
+  "task.startScheduledNow",
+  "task.resumeQuota",
+  "pr.rerunFailedChecks",
+  "pr.reviewComments",
+  "task.ensureWorktree",
+  "task.spawn",
+  "project.ensure",
+  "task.moveToProject",
+  "worktree.discoverAdoptable",
+  "worktree.adopt",
+  "worktree.list",
+  "worktree.remove",
+  "worktree.spotlightEnable",
+  "worktree.spotlightDisable",
+  "task.checkpoint",
+  "task.rewind",
+  "task.exportBranch",
+])
+
+export type SubscribeRole = "gui" | "pane"
+
+export type DaemonEventName =
+  | ChannelName
+  | "daemon.stopping"
+  | "task.delta"
+  | `pty.${"data" | "exit" | "size" | "programStatus"}`
+
+export interface DaemonError {
+  readonly message: string
+  readonly name?: string
+  readonly data?: unknown
+}
+
+export const PTY_STOP_REFUSED = "PtyStopRefused"
+
+export const FOREIGN_HOME_STOP_REFUSED = "ForeignHomeStopRefused"
+
+export const PTY_WRITE_FAILED = "PtyWriteFailed"
+
+export const HANDOFF_UNSUPPORTED = "HANDOFF_UNSUPPORTED"
+
+export const HANDOFF_IN_PROGRESS = "HANDOFF_IN_PROGRESS"
+
+export const HANDOFF_FAILED = "HANDOFF_FAILED"
+
+export type { SerializedTask } from "../tasks/serialized-task-shape.ts"
+
+export function frameToLine(frame: DaemonFrame): string {
+  return `${JSON.stringify(frame)}\n`
+}

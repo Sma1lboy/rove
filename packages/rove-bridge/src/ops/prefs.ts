@@ -3,7 +3,7 @@ import { type StateSnapshot, loadStateFile } from "@sma1lboy/rove-core/state/sto
 import { BUNDLED_THEME_JSONS } from "@sma1lboy/rove-core/theme/bundled.ts"
 import { loadUserThemes } from "@sma1lboy/rove-core/theme/loader.ts"
 import type { ThemeJson } from "@sma1lboy/rove-core/theme/theme-data.ts"
-import { BridgeError } from "../protocol.ts"
+import { BridgeError } from "../transport/protocol.ts"
 import { PREF_DEFS, type PrefDef, checkPrefValue, prefInfo } from "./prefs-defs.ts"
 import { patchStateFile } from "./state-file.ts"
 import { palette, taskColors } from "./theme-palette.ts"

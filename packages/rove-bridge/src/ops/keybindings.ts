@@ -14,7 +14,7 @@ import {
   readKeybindingsFile,
   resetKeybindingsFileCache,
 } from "@sma1lboy/rove-core/state/keybindings-file.ts"
-import { BridgeError, str } from "../protocol.ts"
+import { BridgeError, str } from "../transport/protocol.ts"
 import type { Args, OpTable } from "./types.ts"
 
 const CHORD_MAX = 64

@@ -48,7 +48,7 @@ omit `repo`.
 ## Data model
 
 Two records, both in `<ROVE_HOME>/.rove/automations.json` (daemon is the only
-writer). Types in [`contracts.ts`](../../packages/rove-daemon/src/daemon/contracts.ts).
+writer). Types in [`contracts.ts`](../../packages/rove-daemon/src/daemon/contracts/contracts.ts).
 
 - **`Automation`** — the rule. Optional `schedule` (five-field cron) + `nextRunAt`,
   optional `eventTriggers` (`ci_failed`, `pr_review_requested`, `issue_opened`, `webhook`, `local`, each with optional `filter: { branch?, event?, action? }`),
@@ -66,8 +66,8 @@ writer). Types in [`contracts.ts`](../../packages/rove-daemon/src/daemon/contrac
   repo a routine scopes to. It dedupes by event id and PR URL, persisted in
   `<ROVE_HOME>/.rove/automation-github.json`; event ids are not time-ordered, so it keeps a
   seen set, not a cursor. Types in
-  [`automation-contracts.ts`](../../packages/rove-daemon/src/daemon/automation-contracts.ts) and
-  [`automation-event-contracts.ts`](../../packages/rove-daemon/src/daemon/automation-event-contracts.ts).
+  [`automation-contracts.ts`](../../packages/rove-daemon/src/daemon/automations/automation-contracts.ts) and
+  [`automation-event-contracts.ts`](../../packages/rove-daemon/src/daemon/automations/automation-event-contracts.ts).
 - **`AutomationRun`** — one firing. `scheduledFor` (when it *should* have run),
   `status`, `trigger`, and the `taskId` it produced. A delivered run also
   carries `deliveryId`: its prompt arms a delivery
@@ -106,7 +106,7 @@ week of runs on one branch is a branch nobody can land. Hence per-routine, and
 off by default.
 
 The four paths one firing can take live in
-[`automation-dispatch.ts`](../../packages/rove-daemon/src/daemon/automation-dispatch.ts):
+[`automation-dispatch.ts`](../../packages/rove-daemon/src/daemon/automations/automation-dispatch.ts):
 
 ```text
 fire → persistentSession?
@@ -122,7 +122,7 @@ fire → persistentSession?
 **What continuity actually rests on.** The standing task's `tab-1` row, which
 holds the engine's session id. The daemon stops a routine-owned task's engine
 when a run's turn ends (`stopIdleRoutineEngine` in
-[`delivery-ops.ts`](../../packages/rove-daemon/src/daemon/delivery-ops.ts)), and
+[`delivery-ops.ts`](../../packages/rove-daemon/src/daemon/stores/delivery-ops.ts)), and
 the next firing's start reopens that id through `engineResumeArgv`. An engine
 with no resume verb, or an id it no longer has, gets a new pinned conversation.
 `revived` stays its own status: the engine was started for this run.
@@ -146,11 +146,11 @@ That single decision answers the restart question: a daemon that restarts (or
 was down for a day) re-discovers every armed schedule on its first sweep, with
 no re-arm pass. Same shape as `Task.quotaResume` and `TaskDeletionState`.
 
-The sweep ([`automation-runner.ts`](../../packages/rove-daemon/src/daemon/automation-runner.ts))
+The sweep ([`automation-runner.ts`](../../packages/rove-daemon/src/daemon/automations/automation-runner.ts))
 runs every 60s, and like the quota-resume runner it is **not** gated on
 `hasSubscribers` — a schedule that requires an audience is not a schedule.
 
-Cron parsing is hand-rolled ([`cron.ts`](../../packages/rove-daemon/src/daemon/cron.ts)),
+Cron parsing is hand-rolled ([`cron.ts`](../../packages/rove-daemon/src/daemon/automations/cron.ts)),
 pure JS, no dependency: the repo has no scheduling deps and `bun build --compile`
 bans native addons. Two functions, and the second is the interesting one:
 

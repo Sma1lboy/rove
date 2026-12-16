@@ -3,7 +3,7 @@ import { declineOffer, takeOffer } from "@sma1lboy/rove-core/bots/group-offer.ts
 import { readMessage, readThread } from "@sma1lboy/rove-core/bots/group-store.ts"
 import type { GroupHandoff } from "@sma1lboy/rove-core/bots/group.ts"
 import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/protocol"
-import { BridgeError } from "../protocol.ts"
+import { BridgeError } from "../transport/protocol.ts"
 import { absPath, flag, oneOf, optText, taskId, text } from "./args.ts"
 import { ref } from "./bot-groups.ts"
 import type { Args, OpTable } from "./types.ts"

@@ -3,7 +3,7 @@ import { listBots } from "@sma1lboy/rove-core/bots/store.ts"
 import type { RoveDaemonClient } from "@sma1lboy/rove-daemon/client"
 import { startFileWatchTrigger } from "@sma1lboy/rove-daemon/daemon/file-watch-trigger"
 import type { BridgeApi } from "./ops/types.ts"
-import type { TasksPayload } from "./protocol.ts"
+import type { TasksPayload } from "./transport/protocol.ts"
 
 const CHECK_MS = 30_000
 const MAX_BACKOFF_MS = 60_000

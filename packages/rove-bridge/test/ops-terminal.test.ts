@@ -8,8 +8,8 @@ import { MAX_ATTACHMENT_BYTES, matchesMagic } from "../src/ops/attachments.ts"
 import { promptOn, taskOpDeps } from "../src/ops/tasks-shared.ts"
 import { type TerminalOpDeps, terminalOps } from "../src/ops/terminal.ts"
 import type { BridgeApi } from "../src/ops/types.ts"
-import { BridgeError } from "../src/protocol.ts"
 import { attentionRows } from "../src/rove-ops.ts"
+import { BridgeError } from "../src/transport/protocol.ts"
 import { isolateTaskOpDeps } from "./task-ops-harness.ts"
 
 isolateTaskOpDeps()

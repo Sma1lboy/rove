@@ -1,5 +1,5 @@
 import { checkFrame } from "@sma1lboy/rove-daemon/daemon/frame-check"
-import { BridgeError } from "../protocol.ts"
+import { BridgeError } from "../transport/protocol.ts"
 import { flag, taskId } from "./args.ts"
 import type { BridgeApi, OpTable } from "./types.ts"
 

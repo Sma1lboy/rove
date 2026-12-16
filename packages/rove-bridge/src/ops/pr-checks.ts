@@ -1,5 +1,5 @@
 import { ghText, parseFailedRunLog, runIdFromDetailsUrl } from "@sma1lboy/rove-daemon/daemon/pr-failing-checks"
-import { BridgeError } from "../protocol.ts"
+import { BridgeError } from "../transport/protocol.ts"
 import { optText, taskId, taskWorktree } from "./args.ts"
 import type { Args, OpContext, OpTable } from "./types.ts"
 

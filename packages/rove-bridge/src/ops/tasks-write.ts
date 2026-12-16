@@ -1,6 +1,6 @@
 import { basename, dirname } from "node:path"
 import { deriveTitleFromPrompt } from "@sma1lboy/rove-core/orchestrator/title.ts"
-import { BridgeError, optBool, optInt, optStr } from "../protocol.ts"
+import { BridgeError, optBool, optInt, optStr } from "../transport/protocol.ts"
 import { absPath, bool, flag, oneOf, optText, taskId, text } from "./args.ts"
 import {
   cloneFolder,

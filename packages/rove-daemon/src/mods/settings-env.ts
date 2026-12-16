@@ -1,6 +1,6 @@
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
-import { OWNER_ONLY_DIR_MODE, OWNER_ONLY_FILE_MODE } from "../daemon/owner-only.ts"
+import { OWNER_ONLY_DIR_MODE, OWNER_ONLY_FILE_MODE } from "../daemon/infra/owner-only.ts"
 import { type ModManifest, qualifiedActionId, readModManifest } from "./manifest.ts"
 import { modConfigDir } from "./mod-paths.ts"
 import { tightenModPermissions } from "./permissions.ts"

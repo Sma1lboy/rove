@@ -1,5 +1,5 @@
-import type { PtyOpenResult } from "../daemon/protocol.ts"
-import type { PtySessionInfo } from "../daemon/pty-observability.ts"
+import type { PtyOpenResult } from "../daemon/contracts/protocol.ts"
+import type { PtySessionInfo } from "../daemon/pty/pty-observability.ts"
 
 const RETRY_DELAYS_MS = [50, 100, 200, 400, 800, 1000]
 const WINDOW_MS = 3000

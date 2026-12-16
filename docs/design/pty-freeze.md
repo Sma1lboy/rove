@@ -1,7 +1,7 @@
 # PTY host freeze/restore — surviving a host restart
 
 > Design note (2026-08-15). The problem: the standalone PTY host
-> (`rove-daemon/src/daemon/pty-server.ts`) keeps every session's metadata and
+> (`rove-daemon/src/daemon/pty/pty-server.ts`) keeps every session's metadata and
 > scrollback ring **in memory only**, so while a `rove daemon restart` is
 > harmless (separate process), the host process itself ending — crash,
 > SIGTERM, machine reboot — took the whole work scene with it. The next host

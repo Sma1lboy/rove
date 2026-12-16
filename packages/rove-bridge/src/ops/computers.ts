@@ -1,7 +1,7 @@
 import { chmodSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs"
 import { dirname, join } from "node:path"
 import { resolveProductHomeDir } from "@sma1lboy/rove-daemon/daemon/product-paths"
-import { BridgeError } from "../protocol.ts"
+import { BridgeError } from "../transport/protocol.ts"
 import { optText, text } from "./args.ts"
 import type { Args, OpTable } from "./types.ts"
 

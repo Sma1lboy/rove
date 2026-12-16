@@ -1,9 +1,9 @@
 import { join } from "node:path"
 import { CURRENT_VERSION } from "@sma1lboy/rove-core/version.ts"
 import { renderUnicodeCompact } from "uqr"
-import { pairingUrl, relayLink, webUrl } from "./auth.ts"
+import { pairingUrl, relayLink, webUrl } from "./auth/auth.ts"
+import type { SignInMode } from "./auth/sign-in.ts"
 import type { BridgeArgs } from "./cli-args.ts"
-import type { SignInMode } from "./sign-in.ts"
 
 export function printBanner(o: {
   readonly name: string

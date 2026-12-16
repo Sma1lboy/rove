@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, test } from "bun:test"
-import { STALE_NOTICE_MS } from "../src/notices.ts"
-import { PanelFeed } from "../src/panels.ts"
-import { peerOf, viewingFields } from "../src/peer.ts"
-import { RowStatusFeed, type StatusClient } from "../src/row-status.ts"
+import { STALE_NOTICE_MS } from "../src/feeds/notices.ts"
+import { PanelFeed } from "../src/feeds/panels.ts"
+import { RowStatusFeed, type StatusClient } from "../src/feeds/row-status.ts"
+import { peerOf, viewingFields } from "../src/transport/peer.ts"
 import { AUTH, connect, start, stopServers } from "./server-harness.ts"
 
 afterEach(stopServers)

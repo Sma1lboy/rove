@@ -2,7 +2,7 @@ import { expect, test } from "bun:test"
 import { mkdirSync, mkdtempSync, utimesSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { themeStamp } from "../src/theme-watch.ts"
+import { themeStamp } from "../src/theme/theme-watch.ts"
 
 test("the stamp moves when the pick changes or the picked theme is written again, and for nothing else", () => {
   const dir = mkdtempSync(join(tmpdir(), "theme-watch-"))

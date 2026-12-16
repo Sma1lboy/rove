@@ -23,7 +23,7 @@ import {
   validateRepoPath,
 } from "@sma1lboy/rove-core/worktree/git-snapshot-async.ts"
 import { repoIdOf } from "@sma1lboy/rove-daemon/repo-id"
-import { BridgeError } from "../protocol.ts"
+import { BridgeError } from "../transport/protocol.ts"
 import { absPath, isAbsPath } from "./args.ts"
 import type { Args, OpContext } from "./types.ts"
 

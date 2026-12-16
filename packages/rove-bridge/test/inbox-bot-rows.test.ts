@@ -4,7 +4,7 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import type { RoveDaemonClient } from "@sma1lboy/rove-daemon/client"
 import { withInboxBotRows } from "../src/inbox-agent.ts"
-import type { TaskRow, TasksPayload } from "../src/protocol.ts"
+import type { TaskRow, TasksPayload } from "../src/transport/protocol.ts"
 
 const row = (id: string, connector?: string) => ({ id, ...(connector ? { connector } : {}) }) as TaskRow
 const payload = (tasks: TaskRow[]): TasksPayload => ({ tasks, attention: [], gates: [] })

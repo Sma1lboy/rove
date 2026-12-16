@@ -1,6 +1,6 @@
 import { readdirSync, statSync } from "node:fs"
 import { dirname, extname, join, resolve } from "node:path"
-import type { ChannelEvent } from "../daemon/event-bus.ts"
+import type { ChannelEvent } from "../daemon/runtime/event-bus.ts"
 import { type ModEvent, ModEventReducer, lifecycleEventFor } from "./events.ts"
 import { type HookKillSet, type HookKind, runModHook } from "./hook-run.ts"
 import {

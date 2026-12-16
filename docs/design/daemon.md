@@ -108,7 +108,7 @@ state survive?* Yes → daemon. No → TUI-local.
 Newline-delimited JSON. Requests and responses carry an `id` (a per-connection
 counter, sent as a string); events carry no id and no sequence number. The
 frame shapes and the full request and event vocabulary live in
-`packages/rove-daemon/src/daemon/protocol.ts`; push events are the named
+`packages/rove-daemon/src/daemon/contracts/protocol.ts`; push events are the named
 channels in `channels.ts`, plus `daemon.stopping` and the `pty.*` events.
 
 ---

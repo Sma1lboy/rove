@@ -2,7 +2,7 @@ import { argvToParams } from "@sma1lboy/rove-api/cli/api/invoke.ts"
 import { AUTO_MACHINE } from "@sma1lboy/rove-core/machines/forward.ts"
 import { deriveTitleFromPrompt } from "@sma1lboy/rove-core/orchestrator/title.ts"
 import { MULTI_REPO_CAP } from "@sma1lboy/rove-daemon/task-tree"
-import { BridgeError, optBool, optInt } from "../protocol.ts"
+import { BridgeError, optBool, optInt } from "../transport/protocol.ts"
 import { absPath, flag, isAbsPath, optOneOf, optShellLine, optText, text } from "./args.ts"
 import { commandFromTask } from "./tasks-command-from.ts"
 import {

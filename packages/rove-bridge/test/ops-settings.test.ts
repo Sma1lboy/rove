@@ -2,9 +2,9 @@ import { describe, expect, test } from "bun:test"
 import type { ModRowView } from "@sma1lboy/rove-client/lib/mods-core.ts"
 import type { EngineStatus } from "@sma1lboy/rove-core/engine/engine-status.ts"
 import type { BuiltinModId } from "@sma1lboy/rove-daemon/mods/builtin-mods"
+import { UsageStore } from "../src/feeds/usage-store.ts"
 import { type EngineDeps, createEngineOps } from "../src/ops/settings-engines.ts"
 import { type SettingsDeps, createSettingsOps } from "../src/ops/settings.ts"
-import { UsageStore } from "../src/usage-store.ts"
 import { run } from "./ops-harness.ts"
 
 function settingsDeps(over: Partial<SettingsDeps> = {}): { deps: SettingsDeps; toggled: [string, boolean][] } {

@@ -3,11 +3,11 @@ import { defaultApiRuntime } from "@sma1lboy/rove-api/cli/api/runtime.ts"
 import type { ActiveGate } from "@sma1lboy/rove-client/client/remote-orchestrator.ts"
 import type { RoveDaemonClient } from "@sma1lboy/rove-daemon/client"
 import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/protocol"
-import { dismissHitsOnlyGates, gateRows } from "../src/gates.ts"
+import { dismissHitsOnlyGates, gateRows } from "../src/feeds/gates.ts"
 import * as bridgeApi from "../src/ops/api.ts"
 import type { BridgeApi } from "../src/ops/types.ts"
-import type { AttentionRow } from "../src/protocol.ts"
 import { attentionRows, createRoveOps } from "../src/rove-ops.ts"
+import type { AttentionRow } from "../src/transport/protocol.ts"
 
 function gate(over: Partial<ActiveGate> & { id: string }): ActiveGate {
   return {

@@ -1,4 +1,4 @@
-import { BridgeError } from "../protocol.ts"
+import { BridgeError } from "../transport/protocol.ts"
 import type { OpTable } from "./types.ts"
 
 const PROMPT_ID = /^[A-Za-z0-9-]{1,64}$/

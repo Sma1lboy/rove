@@ -26,7 +26,7 @@
 
 ### Native side-panel browser and IPC (`src/browser-*.ts`, `src/preload.ts`)
 
-13. `browser-protocol.ts` and `browser-snapshot.ts` import nothing from Electron so the main process, preload, and unit tests share wire types and snapshot logic without spawning Electron. `desktopBrowserSocketPath` (`browser-protocol.ts`) must stay identical to `defaultDesktopBrowserSocketPath` in `packages/rove-daemon/src/daemon/paths.ts`.
+13. `browser-protocol.ts` and `browser-snapshot.ts` import nothing from Electron so the main process, preload, and unit tests share wire types and snapshot logic without spawning Electron. `desktopBrowserSocketPath` (`browser-protocol.ts`) must stay identical to `defaultDesktopBrowserSocketPath` in `packages/rove-daemon/src/daemon/infra/paths.ts`.
 14. `validateBrowserUrl` (`browser-protocol.ts`) permits only `http(s)` URLs and rejects Rove's own bridge origin so a browser tab can never load the bridge UI or its preload context.
 15. `registerBrowserRendererIpc` (`browser-renderer-ipc.ts`) verifies `senderFrame.url` against the active bridge origin on every `ipcMain` channel so embedded `WebContentsView` pages can never invoke preload controls; `preload.ts` attaches only to the main Rove window.
 16. `BrowserManager` (`browser-manager.ts`) gives background agent tabs a `1280×800` desktop viewport before panel attachment so layout and snapshots match desktop pages, re-adds the active view via `addChildView` so one tab sits on top per stage slot, and keeps `handoffTab` free of reloads so cookies and DOM survive human↔agent handoffs.

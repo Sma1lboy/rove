@@ -1,7 +1,6 @@
 import { type Socket, connect } from "node:net"
 import { StringDecoder } from "node:string_decoder"
 import { readRoveEnv } from "../compat-env.ts"
-import { preRenameRuntimePaths } from "../daemon/pre-rename-runtime.ts"
 import {
   BLOCKING_RPCS,
   type CellPixelSize,
@@ -12,7 +11,8 @@ import {
   type DaemonRequestName,
   type SubscribeRole,
   frameToLine,
-} from "../daemon/protocol.ts"
+} from "../daemon/contracts/protocol.ts"
+import { preRenameRuntimePaths } from "../daemon/infra/pre-rename-runtime.ts"
 import { logClientError } from "./client-log.ts"
 import type { DaemonRpcClient } from "./rpc.ts"
 

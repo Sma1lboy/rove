@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test"
 import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/protocol"
-import { taskRows } from "../src/task-rows.ts"
+import { taskRows } from "../src/feeds/task-rows.ts"
 
 test.each([
   [undefined, true],

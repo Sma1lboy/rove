@@ -10,7 +10,7 @@ import {
 import { engineOfferable } from "@sma1lboy/rove-core/engine/engine-health.ts"
 import { protocolSpec } from "@sma1lboy/rove-core/engine/engine-presets.ts"
 import { secretStatus } from "@sma1lboy/rove-core/state/secrets.ts"
-import { BridgeError } from "../protocol.ts"
+import { BridgeError } from "../transport/protocol.ts"
 import { oneOf } from "./args.ts"
 import { type EngineDeps, engineIds, realDeps } from "./settings-engines.ts"
 import { optModel } from "./tasks-shared.ts"

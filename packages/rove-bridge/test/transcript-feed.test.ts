@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, test } from "bun:test"
-import { BridgeError, type TranscriptUpdatePush } from "../src/protocol.ts"
-import { TranscriptFeed } from "../src/transcript-feed.ts"
+import { TranscriptFeed } from "../src/feeds/transcript-feed.ts"
+import { BridgeError, type TranscriptUpdatePush } from "../src/transport/protocol.ts"
 import { AUTH, connect, start, stopServers } from "./server-harness.ts"
 
 afterEach(stopServers)

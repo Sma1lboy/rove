@@ -1,4 +1,4 @@
-import { BridgeError, optStr } from "../protocol.ts"
+import { BridgeError, optStr } from "../transport/protocol.ts"
 import type { Args } from "./types.ts"
 
 export type Reason = "offline" | "outdated" | "denied" | "failed"

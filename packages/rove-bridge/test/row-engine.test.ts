@@ -1,9 +1,9 @@
 import { describe, expect, test } from "bun:test"
 import type { RoveDaemonClient } from "@sma1lboy/rove-daemon/client"
 import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/protocol"
+import { engineFor } from "../src/feeds/task-rows.ts"
 import type { BridgeApi } from "../src/ops/types.ts"
 import { type EngineRow, createRoveOps } from "../src/rove-ops.ts"
-import { engineFor } from "../src/task-rows.ts"
 
 const ENGINES: EngineRow[] = [
   { id: "alpha", name: "Alpha", command: "alpha", protocol: "alpha", builtin: true, enabled: true },

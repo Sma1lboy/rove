@@ -1,4 +1,4 @@
-import { BridgeError, optBool } from "../protocol.ts"
+import { BridgeError, optBool } from "../transport/protocol.ts"
 import { flag } from "./args.ts"
 import { attempt, machineOf } from "./machine-outcome.ts"
 import type { OpSpec, OpTable } from "./types.ts"
