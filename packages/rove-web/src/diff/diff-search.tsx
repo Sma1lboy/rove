@@ -1,7 +1,7 @@
 import { type KeyboardEvent, useMemo, useRef, useState } from "react"
 import { t } from "../i18n/index.ts"
 import { isTouch } from "../keys/key-hints.ts"
-import { composing } from "../terminal/ime.ts"
+import { composing } from "../terminal/composer/ime.ts"
 import { Button } from "../ui/button.tsx"
 import { Icon } from "../ui/icon.tsx"
 import { TextField } from "../ui/text-field.tsx"

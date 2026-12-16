@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test"
 import type { GhosttyTerminal } from "../src/ghostty/terminal.ts"
-import { createCopyHold } from "../src/terminal/term-copy.ts"
-import { attachGhosttyCopy } from "../src/terminal/term-ghostty-copy.ts"
+import { attachGhosttyCopy } from "../src/terminal/ghostty/term-ghostty-copy.ts"
+import { createCopyHold } from "../src/terminal/xterm/term-copy.ts"
 
 test("an engine's copy on mouse release waits for the copy chord; one after a key is written at once", () => {
   const copied: string[] = []

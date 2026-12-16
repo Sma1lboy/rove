@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test"
-import { cellColors, paletteColor } from "../src/terminal/term-edge.ts"
 import { XTERM_THEME } from "../src/terminal/term-look.ts"
+import { cellColors, paletteColor } from "../src/terminal/xterm/term-edge.ts"
 
 const cell = (over: Partial<Record<string, unknown>> = {}) => {
   const a = {

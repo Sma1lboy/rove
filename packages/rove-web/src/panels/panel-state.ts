@@ -24,13 +24,17 @@ const KEY = "rove.web.panels"
 const LEGACY_VIEW_KEY = "rove.web.panelTab"
 const LEGACY_URL_KEY = "rove.web.panelUrl"
 
+const storage = (): Storage | null => (typeof localStorage === "undefined" ? null : localStorage)
+
 function readPanels(): Record<string, TaskPanel> {
-  const legacy = { tab: localStorage.getItem(LEGACY_VIEW_KEY), url: localStorage.getItem(LEGACY_URL_KEY) }
-  const panels = loadPanels(localStorage.getItem(KEY), legacy)
+  const store = storage()
+  if (!store) return {}
+  const legacy = { tab: store.getItem(LEGACY_VIEW_KEY), url: store.getItem(LEGACY_URL_KEY) }
+  const panels = loadPanels(store.getItem(KEY), legacy)
   if (legacy.tab !== null || legacy.url !== null) {
-    localStorage.setItem(KEY, JSON.stringify(panels))
-    localStorage.removeItem(LEGACY_VIEW_KEY)
-    localStorage.removeItem(LEGACY_URL_KEY)
+    store.setItem(KEY, JSON.stringify(panels))
+    store.removeItem(LEGACY_VIEW_KEY)
+    store.removeItem(LEGACY_URL_KEY)
   }
   return panels
 }
@@ -64,7 +68,7 @@ export function editPanel(taskId: string, edit: (panel: TaskPanel) => TaskPanel)
   if (next === now) return
   const all = remember(panels.get(), taskId, next)
   panels.set(all)
-  localStorage.setItem(KEY, JSON.stringify(all))
+  storage()?.setItem(KEY, JSON.stringify(all))
 }
 
 export function showPanel(taskId: string, kind: PanelKind): void {

@@ -1,9 +1,9 @@
 import { readHeadSha, resolveGitDirs } from "@sma1lboy/rove-daemon/daemon/worktree-probe"
 import type { ExecResult } from "../exec/exec-host.ts"
 import { execHostForWorktreePath } from "../exec/resolve.ts"
-import { errorMessage } from "../lib/error-message"
-import { READ_ONLY_GIT_ENV } from "../lib/git-env.ts"
-import { recordSpawn } from "../lib/spawn-profile.ts"
+import { READ_ONLY_GIT_ENV } from "../lib/node/process/git-env.ts"
+import { recordSpawn } from "../lib/node/process/spawn-profile.ts"
+import { errorMessage } from "../lib/pure/error-message"
 
 export interface WorktreeGitResult {
   readonly stdout: string

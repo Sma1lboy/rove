@@ -14,8 +14,8 @@ import { basename, dirname, join } from "node:path"
 import { pathWithin } from "@sma1lboy/rove-daemon/path-identity"
 import { REMOTE_WORKSPACE_FILE } from "@sma1lboy/rove-daemon/repo-id"
 import { homeDir } from "../env.ts"
-import { runAsync } from "../lib/run-async.ts"
-import { quoteShellArg, quoteShellArgv } from "../lib/shell-command.ts"
+import { runAsync } from "../lib/node/process/run-async.ts"
+import { quoteShellArg, quoteShellArgv } from "../lib/pure/shell-command.ts"
 import {
   SSH_SHELL_IS_CMD,
   SSH_SHELL_PROBE,

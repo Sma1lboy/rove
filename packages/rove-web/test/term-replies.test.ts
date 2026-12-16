@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test"
-import { createReplyGate } from "../src/terminal/term-replies.ts"
+import { createReplyGate } from "../src/terminal/xterm/term-replies.ts"
 
 function gate() {
   const sent: string[] = []

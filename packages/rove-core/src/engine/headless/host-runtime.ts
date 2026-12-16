@@ -2,8 +2,8 @@ import { mkdirSync, renameSync, writeFileSync } from "node:fs"
 import { dirname } from "node:path"
 import { BOT_QUIET } from "../../bots/store.ts"
 import { cardTextStream } from "../../cards/cards.ts"
-import type { createDaemonReporter } from "../daemon-reporter.ts"
-import type { EngineActivityDetail, EngineActivityKind } from "../hook-events.ts"
+import type { createDaemonReporter } from "../hooks/daemon-reporter.ts"
+import type { EngineActivityDetail, EngineActivityKind } from "../hooks/hook-events.ts"
 import { followUps } from "./follow-ups.ts"
 import {
   ASK_REPLIED,

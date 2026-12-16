@@ -6,6 +6,7 @@ import { prefsStore } from "../settings/prefs.ts"
 import { FIRST_SECTION, type SettingsSection } from "../settings/settings-sections.ts"
 import { dialog, dismissSessionAction, settingsAt } from "../ui.ts"
 import { isNarrow } from "./layout.ts"
+import { registerOpenActions } from "./open-actions.ts"
 
 interface Chunk<M> {
   mod?: M
@@ -90,9 +91,25 @@ export const ArchivedPane = view(panels, "ArchivedPane")
 export const ExternalMessage = view(panels, "ExternalMessage")
 
 export function openNewChannel(model: AppModel): void {
-  void import("../settings/settings-inbox-connector.tsx").then(({ NewTokenDialog }) =>
-    dialog.set(<NewTokenDialog model={model} />),
-  )
+  void settings.load().then(() => {
+    const NewTokenDialog = settings.mod?.NewTokenDialog
+    if (NewTokenDialog) dialog.set(<NewTokenDialog model={model} />)
+  })
+}
+
+export function openClaimDialog(model: AppModel, link: string, taskId?: string): void {
+  void settings.load().then(() => {
+    const ClaimDialog = settings.mod?.ClaimDialog
+    if (ClaimDialog) dialog.set(<ClaimDialog model={model} link={link} taskId={taskId} />)
+  })
+}
+
+export function openInbox(model: AppModel, botId?: string): void {
+  dialog.set(<InboxDialog model={model} botId={botId} />)
+}
+
+export function openCommandPalette(model: AppModel): void {
+  void pages.load().then(() => pages.mod?.openPalette(model))
 }
 
 export function openSettings(model: AppModel, section?: SettingsSection, focus?: string): void {
@@ -106,3 +123,13 @@ export function openSettings(model: AppModel, section?: SettingsSection, focus?:
   if (railFolded.get()) railFolded.set(false)
   settingsAt.set({ section: section ?? settingsAt.get()?.section ?? FIRST_SECTION, focus })
 }
+
+registerOpenActions({
+  openSettings,
+  preloadSettings,
+  openNewChannel,
+  openInbox,
+  openClaimDialog,
+  openCommandPalette,
+  TranscriptView,
+})

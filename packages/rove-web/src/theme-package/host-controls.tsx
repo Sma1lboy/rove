@@ -2,9 +2,9 @@ import type { SlotDecision } from "@sma1lboy/rove-core/theme/package/index.ts"
 import { type KeyboardEvent, type ReactNode, Suspense, createContext, useContext, useState } from "react"
 import { t, useLocale } from "../i18n/index.ts"
 import { type AppModel, selectedRow } from "../model.ts"
-import { TranscriptView } from "../shell/lazy-views.tsx"
+import { getTranscriptView } from "../shell/open-actions.ts"
 import { createStore, useStore } from "../store.ts"
-import { TermComposer } from "../terminal/term-composer.tsx"
+import { TermComposer } from "../terminal/composer/term-composer.tsx"
 import type { TranscriptShow } from "../transcript/transcript-parts.tsx"
 import { Button } from "../ui/button.tsx"
 import { INPUT } from "../ui/text.ts"
@@ -69,7 +69,8 @@ function Transcript(props: { taskId: string; show?: TranscriptShow }) {
   const model = useStore(hostModel)
   const payload = useStore(model?.tasks ?? NO_TASKS)
   const task = model ? selectedRow(payload, props.taskId) : undefined
-  if (!model || !task) return null
+  const TranscriptView = getTranscriptView()
+  if (!model || !task || !TranscriptView) return null
   return (
     <Suspense fallback={null}>
       <TranscriptView model={model} task={task} active show={props.show} />

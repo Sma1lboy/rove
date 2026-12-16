@@ -1,5 +1,5 @@
 import { type ReactNode, useState } from "react"
-import { inlineEditKeyDown } from "../terminal/ime.ts"
+import { inlineEditKeyDown } from "../terminal/composer/ime.ts"
 import { Chevron } from "./chevron.tsx"
 import { cn } from "./cn.ts"
 import { PAIR_SHORT_CODE } from "./pairing.ts"

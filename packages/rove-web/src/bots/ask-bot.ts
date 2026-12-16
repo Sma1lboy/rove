@@ -1,7 +1,7 @@
 import type { TabRow, TaskRow } from "rove-bridge/protocol"
 import { t } from "../i18n/index.ts"
 import type { AppModel } from "../model.ts"
-import { draftKey, getDraft, setDraft } from "../terminal/term-drafts.ts"
+import { draftKey, getDraft, setDraft } from "../terminal/composer/term-drafts.ts"
 import { type MenuItem, page } from "../ui.ts"
 import { botTab, isBot } from "./bots.ts"
 

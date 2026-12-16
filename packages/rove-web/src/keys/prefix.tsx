@@ -2,7 +2,6 @@ import { CTRL_HOLD_THRESHOLD_MS } from "@sma1lboy/rove-client/keys/ctrl-hold.ts"
 import { useEffect } from "react"
 import { isBot } from "../bots/bots.ts"
 import { MAC_DESKTOP } from "../browser/desktop-browser.ts"
-import { requireChunk } from "../desktop/version-reload.ts"
 import { t } from "../i18n/index.ts"
 import type { AppModel } from "../model.ts"
 import { launchPanel } from "../panels/panel-state.ts"
@@ -19,7 +18,7 @@ import {
 } from "../shell/commands.ts"
 import { daemonHealth, refreshRove } from "../shell/daemon-health.tsx"
 import { openPage } from "../shell/layout.ts"
-import { InboxDialog, openSettings } from "../shell/lazy-views.tsx"
+import { openCommandPalette, openInbox, openSettings } from "../shell/open-actions.ts"
 import { focusPane } from "../shell/pane-focus.ts"
 import { isSplit } from "../split/split-model.ts"
 import { dialog, openNewSessionFrom, startNewTask, toast } from "../ui.ts"
@@ -60,7 +59,7 @@ export const ACTIONS: readonly PrefixAction[] = [
   {
     id: "palette.open",
     live: () => true,
-    run: (model) => void requireChunk(import("../shell/lazy-pages.tsx")).then((m) => m.openPalette(model)),
+    run: (model) => openCommandPalette(model),
   },
   {
     id: "task.new.global",
@@ -88,7 +87,7 @@ export const ACTIONS: readonly PrefixAction[] = [
     live: () => true,
     run: (model) => openSettings(model),
   },
-  { id: "inbox.show", live: () => true, run: (model) => dialog.set(<InboxDialog model={model} />) },
+  { id: "inbox.show", live: () => true, run: (model) => openInbox(model) },
   { id: "focus.previous", live: () => true, run: () => focusPane(-1) },
   { id: "focus.next", live: () => true, run: () => focusPane(1) },
   {

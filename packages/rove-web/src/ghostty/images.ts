@@ -1,5 +1,5 @@
-import { PLACEHOLDER_MAX, nextSyntheticId, syntheticCell } from "../terminal/term-kitty.ts"
 import { decode as base64 } from "../terminal/term-wire.ts"
+import { PLACEHOLDER_MAX, nextSyntheticId, syntheticCell } from "../terminal/xterm/term-kitty.ts"
 import {
   type ImageBox,
   type ImageHost,

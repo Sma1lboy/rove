@@ -1,4 +1,4 @@
-import { type ReadableState, createStateCell } from "../lib/external-store"
+import { type ReadableState, createStateCell } from "../lib/node/external-store"
 import { CATALOGS, DEFAULT_LOCALE, LOCALES, type LocaleId } from "./catalog"
 import { interpolate, lookup, lookupKeys } from "./lookup"
 

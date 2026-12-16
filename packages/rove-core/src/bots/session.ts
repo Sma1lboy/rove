@@ -2,8 +2,9 @@ import { spawn } from "node:child_process"
 import { writeFileSync } from "node:fs"
 import { join } from "node:path"
 import type { DaemonRpc } from "../client/daemon-session.ts"
-import { engineProtocolKey, sessionProtocol } from "../engine/engine-presets.ts"
-import { engineSpec } from "../engine/engine-spec.ts"
+import { engineProtocolKey, sessionProtocol } from "../engine/core/engine-presets.ts"
+import { engineSpec } from "../engine/core/engine-spec.ts"
+import { MAGPIE_ENGINE } from "../engine/core/magpie.ts"
 import {
   HEADLESS_SUBCOMMAND,
   headlessControlPath,
@@ -11,10 +12,9 @@ import {
   readHeadlessLive,
   sendHeadlessControl,
 } from "../engine/headless/live.ts"
-import { engineCommandKey, engineNameKey } from "../engine/interactive-command.ts"
-import { MAGPIE_ENGINE } from "../engine/magpie.ts"
-import { roveCliInvocation } from "../lib/invocation.ts"
-import { quoteShellArg } from "../lib/shell-command.ts"
+import { engineCommandKey, engineNameKey } from "../engine/session/interactive-command.ts"
+import { roveCliInvocation } from "../lib/node/process/invocation.ts"
+import { quoteShellArg } from "../lib/pure/shell-command.ts"
 import { ROVE_PRODUCT_NAME } from "../product.ts"
 import { getCustomEngineIds } from "../state/repos.ts"
 import { patchStateFile } from "../state/store.ts"

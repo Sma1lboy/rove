@@ -1,5 +1,5 @@
 import type { ChangeEvent, KeyboardEvent } from "react"
-import { composing } from "../terminal/ime.ts"
+import { composing } from "../terminal/composer/ime.ts"
 import { insideFence, listNewline } from "./prompt-newline.ts"
 
 export function usePromptField(o: { onChange: (value: string) => void; onEnter?: () => void }) {

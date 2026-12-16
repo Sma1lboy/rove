@@ -1,14 +1,14 @@
 import { type KeyboardEvent, type RefObject, useCallback, useEffect, useId, useMemo, useRef, useState } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
 import { isBot } from "../bots/bots.ts"
-import { requireChunk } from "../desktop/version-reload.ts"
 import { t } from "../i18n/index.ts"
 import { caretPoint } from "../lib/caret.ts"
 import { everyVisible } from "../lib/every-visible.ts"
 import type { AppModel } from "../model.ts"
 import { ChipPopover, ChoiceMenu } from "../new-session/new-session-menus.tsx"
+import { launchPanel } from "../panels/panel-state.ts"
 import { useSelector, useStore } from "../store.ts"
-import { composing } from "../terminal/ime.ts"
+import { composing } from "../terminal/composer/ime.ts"
 import { streamKey } from "../terminal/term-contract.ts"
 import { toast } from "../ui.ts"
 import { ChatChip, ContextRing, PickerMenu, QueueRows, pickerOptionId } from "../ui/chat-composer.tsx"
@@ -256,9 +256,7 @@ export function EngineChips({ model, task, tabId }: { model: AppModel; task: Tas
         <ContextRing
           percent={percent}
           label={t("chatbar.context", { percent: Math.round(percent) })}
-          onClick={() =>
-            void requireChunk(import("../panels/panel-state.ts")).then((panels) => panels.launchPanel(task.id, "quota"))
-          }
+          onClick={() => launchPanel(task.id, "quota")}
         />
       )}
     </>

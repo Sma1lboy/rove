@@ -11,7 +11,7 @@ import type { AppModel } from "../model.ts"
 import { pathParts } from "../rail/rail-labels.ts"
 import { isNoProject } from "../rail/rail.ts"
 import { useStore } from "../store.ts"
-import { TERMINAL } from "../terminal/term-focus.ts"
+import { TERMINAL } from "../terminal/xterm/term-focus.ts"
 import { dialog, menu, page } from "../ui.ts"
 
 export const capital = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1)

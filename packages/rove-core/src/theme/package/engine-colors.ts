@@ -1,4 +1,4 @@
-import { isObject } from "../../lib/is-object.ts"
+import { isObject } from "../../lib/pure/is-object.ts"
 import { isRgbLiteral, parseRgbLiteral } from "../color-literal.ts"
 import { isHex } from "../schema.ts"
 import type { ColorValue } from "../theme-data.ts"

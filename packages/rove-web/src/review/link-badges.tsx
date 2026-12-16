@@ -9,7 +9,7 @@ import {
 } from "react"
 import type { AppModel } from "../model.ts"
 import { createStore, useStore } from "../store.ts"
-import { insertAt } from "../terminal/term-drafts.ts"
+import { insertAt } from "../terminal/composer/term-drafts.ts"
 import type { usePromptField } from "../transcript/prompt-field.ts"
 import { Mark } from "../ui/glyph.tsx"
 import * as L from "../ui/link-badge.ts"

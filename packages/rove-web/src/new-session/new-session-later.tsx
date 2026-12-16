@@ -1,7 +1,7 @@
 import { displayWidth } from "@sma1lboy/rove-core/lib/display-width.ts"
 import { useState } from "react"
 import { t } from "../i18n/index.ts"
-import { composing } from "../terminal/ime.ts"
+import { composing } from "../terminal/composer/ime.ts"
 import { Button } from "../ui/button.tsx"
 import * as C from "../ui/composer.ts"
 import { INPUT_FRAME } from "../ui/text.ts"

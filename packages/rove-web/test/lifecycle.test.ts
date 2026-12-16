@@ -67,7 +67,7 @@ Object.defineProperty(globalThis, "localStorage", {
   writable: true,
   value: { getItem: () => null, setItem() {} },
 })
-const { mountTerminal } = await import("../src/terminal/term-mount.ts")
+const { mountTerminal } = await import("../src/terminal/xterm/term-mount.ts")
 
 const globals = ["window", "localStorage", "ResizeObserver", "document"] as const
 const originals = globals.map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)] as const)

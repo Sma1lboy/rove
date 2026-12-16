@@ -1,5 +1,5 @@
 import { t } from "../i18n"
-import { unquoteGitPath } from "../lib/git-parsers"
+import { unquoteGitPath } from "../lib/pure/git-parsers"
 import { readWorktreeFile, runWorktreeGit, worktreeFileSize } from "./content"
 
 export function filetypeOf(relPath: string, firstLine?: string): string | undefined {

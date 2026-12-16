@@ -27,7 +27,7 @@ Object.assign(globalThis, {
 })
 afterAll(() => void Object.assign(globalThis, saved))
 
-mock.module("../src/terminal/term-mount-ghostty.ts", () => ({
+mock.module("../src/terminal/ghostty/term-mount-ghostty.ts", () => ({
   mountGhosttyTerminal: async (o: { taskId: string; tabId: string; el: Node }) => {
     o.el.dataset.of = o.taskId
     return {

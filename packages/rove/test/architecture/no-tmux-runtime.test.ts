@@ -13,7 +13,7 @@ const LEGACY_IMPORTERS = new Set([
 ])
 const DIAGNOSTIC_NAMERS = new Set([
   join(SRC_ROOT, "cli", "doctor", "doctor-terminal.ts"),
-  join(CORE_SRC, "engine", "tmux-shim-env.ts"),
+  join(CORE_SRC, "engine", "core", "tmux-shim-env.ts"),
 ])
 
 function sourceFiles(dir: string, files: string[] = []): string[] {

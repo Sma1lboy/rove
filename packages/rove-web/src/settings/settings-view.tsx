@@ -14,7 +14,7 @@ import type { AppModel } from "../model.ts"
 import { backPanel, backSwiping } from "../shell/back-swipe.ts"
 import { narrowPane, useNarrow } from "../shell/layout.ts"
 import { useStore } from "../store.ts"
-import { composing } from "../terminal/ime.ts"
+import { composing } from "../terminal/composer/ime.ts"
 import { closeDialog, settingsAt } from "../ui.ts"
 import { Button } from "../ui/button.tsx"
 import { Mark } from "../ui/glyph.tsx"
@@ -45,13 +45,13 @@ import { GeneralSection } from "./settings-general.tsx"
 import { KeysSection } from "./settings-keys.tsx"
 import { NotificationsSection } from "./settings-notifications.tsx"
 import {
+  blurSettingsField,
   clearSettingsSearch,
   focusSettingsSearch,
   registerSettingsSearchKeys,
   setSettingsSelected,
   settingsSearch,
 } from "./settings-rail-state.ts"
-import { blurSettingsField } from "./settings-rail.tsx"
 import { RoutingSection } from "./settings-routing.tsx"
 import { SettingsSearchField } from "./settings-search-field.tsx"
 import { DesktopSearchResults, PhoneSearchResults } from "./settings-search-results.tsx"

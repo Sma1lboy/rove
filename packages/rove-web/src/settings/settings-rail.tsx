@@ -25,7 +25,13 @@ import {
 import { tt } from "./settings-copy.ts"
 import { SectionIcon } from "./settings-icons.tsx"
 import { sectionLabel } from "./settings-label.ts"
-import { clearSettingsSearch, runSettingsSearchKey, setSettingsQuery, settingsSearch } from "./settings-rail-state.ts"
+import {
+  blurSettingsField,
+  clearSettingsSearch,
+  runSettingsSearchKey,
+  setSettingsQuery,
+  settingsSearch,
+} from "./settings-rail-state.ts"
 import { SettingsSearchField } from "./settings-search-field.tsx"
 import { type SettingsSection, visibleSectionGroups } from "./settings-sections.ts"
 
@@ -44,15 +50,6 @@ function backLabel(openPage: PageId | null): string {
     worktrees: t("settings.general.groupFiles"),
   }
   return t("settings.backTo", { page: name[openPage] })
-}
-
-export function blurSettingsField(e: ReactKeyboardEvent<HTMLElement>): void {
-  const field = e.target
-  if (e.key === "Escape" && (field instanceof HTMLInputElement || field instanceof HTMLTextAreaElement)) {
-    field.blur()
-    e.stopPropagation()
-    e.nativeEvent.stopImmediatePropagation()
-  }
 }
 
 export function SettingsRail({ section, onClose }: { section: SettingsSection; onClose: () => void }) {

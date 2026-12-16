@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, test } from "bun:test"
 import type { GhosttyTerminal } from "../src/ghostty/terminal.ts"
-import { createGhosttyCover } from "../src/terminal/term-ghostty-cover.ts"
+import { createGhosttyCover } from "../src/terminal/ghostty/term-ghostty-cover.ts"
 
 const PNG = new Uint8Array([137, 80, 78, 71])
 const rect = (left: number, top: number, width: number, height: number) => ({ left, top, width, height })

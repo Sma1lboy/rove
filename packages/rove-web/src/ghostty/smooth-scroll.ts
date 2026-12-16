@@ -1,5 +1,5 @@
 import type { TerminalBufferState } from "@gespenst/core/headless"
-import { edgeCarry, glideStep, scrollStep } from "../terminal/term-scroll.ts"
+import { edgeCarry, glideStep, scrollStep } from "../terminal/xterm/term-scroll.ts"
 
 const SETTLE_AFTER_MS = 140
 const SETTLE_MS = 90

@@ -2,9 +2,9 @@ import { closeSync, mkdirSync, openSync, readSync, statSync, writeFileSync } fro
 import { dirname } from "node:path"
 import { setRoveEnv } from "@sma1lboy/rove-daemon/compat-env"
 import { startFileWatchTrigger } from "@sma1lboy/rove-daemon/daemon/file-watch-trigger"
-import { createDaemonReporter } from "../daemon-reporter.ts"
-import type { EngineActivityDetail, EngineActivityKind } from "../hook-events.ts"
-import { engineEntry } from "../registry.ts"
+import { engineEntry } from "../core/registry.ts"
+import { createDaemonReporter } from "../hooks/daemon-reporter.ts"
+import type { EngineActivityDetail, EngineActivityKind } from "../hooks/hook-events.ts"
 import {
   createControlDispatch,
   createHostShutdown,

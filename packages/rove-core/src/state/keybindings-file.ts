@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from "node:fs"
 import { keybindingsConfigPath } from "../env"
-import { errorMessage } from "../lib/error-message"
+import { errorMessage } from "../lib/pure/error-message"
 
 export type KeybindingsFile = {
   path: string

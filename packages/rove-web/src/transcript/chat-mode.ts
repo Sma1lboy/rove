@@ -5,10 +5,12 @@ const SIDEBAR_KEY = "rove.web.chatSidebar"
 const MODE_KEY = "rove.web.chatModeTasks"
 const MODE_KEPT = 200
 
-export const chatSidebar = createStore(localStorage.getItem(SIDEBAR_KEY) === "1")
+const storage = (): Storage | null => (typeof localStorage === "undefined" ? null : localStorage)
+
+export const chatSidebar = createStore(storage()?.getItem(SIDEBAR_KEY) === "1")
 function readModes(): readonly string[] {
   try {
-    const raw: unknown = JSON.parse(localStorage.getItem(MODE_KEY) ?? "[]")
+    const raw: unknown = JSON.parse(storage()?.getItem(MODE_KEY) ?? "[]")
     return Array.isArray(raw) ? raw.filter((id): id is string => typeof id === "string" && !id.startsWith("!")) : []
   } catch {
     return []
@@ -19,13 +21,13 @@ const chatModes = createStore<readonly string[]>(readModes())
 
 export function setChatSidebar(on: boolean): void {
   chatSidebar.set(on)
-  localStorage.setItem(SIDEBAR_KEY, on ? "1" : "0")
+  storage()?.setItem(SIDEBAR_KEY, on ? "1" : "0")
   if (on) saveModes([])
 }
 
 function saveModes(ids: readonly string[]): void {
   chatModes.set(ids)
-  localStorage.setItem(MODE_KEY, JSON.stringify(ids))
+  storage()?.setItem(MODE_KEY, JSON.stringify(ids))
 }
 
 export function setChatMode(taskId: string, on: boolean): void {

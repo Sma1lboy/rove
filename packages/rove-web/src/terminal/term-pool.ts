@@ -3,8 +3,8 @@ import { requireChunk } from "../desktop/version-reload.ts"
 import { TERM_BOX } from "../ui/shell.ts"
 import { type Notice, type TermHandle, streamKey } from "./term-contract.ts"
 import { type TermEngine, activeTermEngine } from "./term-engine.ts"
-import type { MountOpts } from "./term-mount.ts"
 import { notePainted } from "./term-painted.ts"
+import type { MountOpts } from "./xterm/term-mount.ts"
 
 const PARKED_MAX = 4
 const LIVE_WEBGL_MAX = 4
@@ -23,11 +23,11 @@ export function preloadTerminal(): void {
   preloadedEngine = engine
   const warm = () => {
     if (activeTermEngine() === "ghostty") {
-      void requireChunk(import("./term-mount-ghostty.ts"))
+      void requireChunk(import("./ghostty/term-mount-ghostty.ts"))
         .then((m) => m.preloadGhosttyRuntime())
         .catch(() => {})
     } else {
-      void requireChunk(import("./term-mount.ts")).catch(() => {})
+      void requireChunk(import("./xterm/term-mount.ts")).catch(() => {})
     }
   }
   if (typeof requestIdleCallback === "function") requestIdleCallback(warm, { timeout: 2500 })
@@ -242,8 +242,8 @@ export async function leaseTerminal(o: LeaseOpts, binding: TermBinding): Promise
   try {
     handle =
       engine === "ghostty"
-        ? await (await requireChunk(import("./term-mount-ghostty.ts"))).mountGhosttyTerminal(mountOpts)
-        : (await requireChunk(import("./term-mount.ts"))).mountTerminal(mountOpts)
+        ? await (await requireChunk(import("./ghostty/term-mount-ghostty.ts"))).mountGhosttyTerminal(mountOpts)
+        : (await requireChunk(import("./xterm/term-mount.ts"))).mountTerminal(mountOpts)
   } catch (err) {
     box.remove()
     throw err

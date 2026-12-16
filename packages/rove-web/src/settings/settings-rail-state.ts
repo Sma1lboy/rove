@@ -1,3 +1,4 @@
+import type { KeyboardEvent as ReactKeyboardEvent } from "react"
 import { createStore } from "../store.ts"
 import { settingsAt } from "../ui.ts"
 
@@ -40,6 +41,15 @@ export function runSettingsSearchKey(key: SettingsSearchNavKey): boolean {
 
 export function focusSettingsSearch(): void {
   document.querySelector<HTMLInputElement>("[data-settings-search]")?.focus()
+}
+
+export function blurSettingsField(e: ReactKeyboardEvent<HTMLElement>): void {
+  const field = e.target
+  if (e.key === "Escape" && (field instanceof HTMLInputElement || field instanceof HTMLTextAreaElement)) {
+    field.blur()
+    e.stopPropagation()
+    e.nativeEvent.stopImmediatePropagation()
+  }
 }
 
 settingsAt.subscribe(() => {

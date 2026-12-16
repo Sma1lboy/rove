@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto"
 import { existsSync, lstatSync, readFileSync, readdirSync, realpathSync, statSync } from "node:fs"
 import { join, resolve, sep } from "node:path"
-import { errorMessage } from "../../lib/error-message.ts"
+import { errorMessage } from "../../lib/pure/error-message.ts"
 import type { ThemeJson } from "../theme-data.ts"
 import {
   THEME_PACKAGE_FILE,

@@ -3,7 +3,7 @@ import { macDesktopKeys } from "@sma1lboy/rove-client/keys/mac-desktop-keys.ts"
 import { MAC_DESKTOP } from "../browser/desktop-browser.ts"
 import { keysOf, userChordsOf } from "../keys/user-keys.ts"
 import type { AppModel } from "../model.ts"
-import { TERMINAL } from "../terminal/term-focus.ts"
+import { TERMINAL } from "../terminal/xterm/term-focus.ts"
 
 export type Surface = "sidebar" | "workspace" | "files" | "terminal"
 

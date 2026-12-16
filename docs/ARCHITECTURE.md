@@ -124,11 +124,13 @@ worktree on the shared branch name. `taskRepos(task)` (in `rove-daemon`'s
     `kanban` / `workItems` catalogs).
 - `packages/rove-core/` — `@sma1lboy/rove-core`, the UI-free core the CLI,
   TUI, bridge and clients share. Not published: the CLI build bundles it. It
-  keeps `packages/rove/src`'s layout (`lib/`, `state/`, `types/`, `worktree/`,
-  `machines/`, `github/`, `exec/`, parts of `engine/` and `orchestrator/`,
-  `env.ts`, `version.ts`, …), so a module is imported as
-  `@sma1lboy/rove-core/<path>.ts`. It grows bottom-up: a file moves here only
-  with everything it imports. Also here:
+  keeps `packages/rove/src`'s layout (`lib/` split into browser-safe `pure/`
+  and `node/`, `engine/` layered into `core/`, `adapters/`, `routing/`,
+  `hooks/`, `session/`, `history/`, `screen/`, and `headless/`, plus `state/`,
+  `types/`, `worktree/`, `machines/`, `github/`, `exec/`, `connectors/`,
+  `orchestrator/`, `env.ts`, `version.ts`, …) with compatibility exports so
+  historical `@sma1lboy/rove-core/<path>.ts` imports keep working. It grows
+  bottom-up: a file moves here only with everything it imports. Also here:
   - `src/orchestrator/` — Worktree lifecycle. `workspace/` is the backend
     seam (`git-worktree`, `borrowed`, and `cow-clone` for forks that keep
     uncommitted work): materialise and dispose go through it, and lifecycle
@@ -186,7 +188,8 @@ worktree on the shared branch name. `taskRepos(task)` (in `rove-daemon`'s
   `settings/`, `tasks/`, `theme/`, `voice/`), and `theme/` with process
   entrypoints at `src/`.
 - `packages/rove-web/` — the browser client the bridge serves, organised into
-  feature and layer subdirectories under `src/` (`shell/`, `rail/`, `terminal/`,
+  feature and layer subdirectories under `src/` (`shell/`, `rail/`, `terminal/`
+  layered into `xterm/`, `ghostty/`, `composer/`, and `desktop/`,
   `transcript/`, `diff/`, `settings/`, `bots/`, `new-session/`, `browser/`,
   `panels/`, `inbox/`, `routines/`, `review/`, `kanban/`, `relay/`, `split/`,
   `usage/`, `artifacts/`, `connectors/`, `machines/`, `mods/`, `sessions/`,
@@ -285,8 +288,11 @@ this capability refuse capped launches rather than opening without admission.
 - Clients (`rove-web`, `rove-bridge`, `rove-lark`, `rove-weixin`) never import
   `@sma1lboy/rove/src/tui*` (`test/architecture/clients-off-tui.test.ts`).
 - Clients reach Rove's code only through `@sma1lboy/rove-core`, `-client` and
-  `-api`, never `@sma1lboy/rove/src/…`; the connector registry in rove-bridge is
-  the one exception (`test/architecture/no-rove-src-deep-imports.test.ts`).
+  `-api`, never `@sma1lboy/rove/src/…`
+  (`test/architecture/no-rove-src-deep-imports.test.ts`, zero exceptions).
+- Browser-imported modules under `rove-web/src/**` and their transitive runtime
+  closure in `@sma1lboy/rove-core` / `@sma1lboy/rove-client` never import
+  `node:*` or Node builtins (`test/architecture/web-off-node.test.ts`).
 - Package layering: `rove-daemon` ← `rove-core` ← `rove-client` ← `rove-api` ←
   `rove` (CLI, TUI) and the clients. `rove-core` imports nothing from
   `@sma1lboy/rove` (except `package.json`, which carries the product version) or

@@ -95,7 +95,7 @@ describe("a bot's row", () => {
 })
 
 test("asking a local bot drafts a session reference once on its engine tab without sending", async () => {
-  const { draftKey, setDraft, getDraft } = await import("../src/terminal/term-drafts.ts")
+  const { draftKey, setDraft, getDraft } = await import("../src/terminal/composer/term-drafts.ts")
   const bot = task({ id: "scout", connector: "bot", label: "Scout" })
   const tasks = [
     bot,

@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react"
-import type { TaskRow, TasksPayload } from "rove-bridge/protocol"
+import type { TasksPayload } from "rove-bridge/protocol"
 import { isBot } from "../bots/bots.ts"
 import { t } from "../i18n/index.ts"
 import type { AppModel } from "../model.ts"
@@ -61,9 +61,6 @@ export const botChoices = (payload: TasksPayload | null): { id: string; name: st
       name: task.title || task.label,
       taskId: task.id,
     }))
-
-export const leftToBot = (task: Pick<TaskRow, "inboxBot">, tabs: readonly unknown[] | undefined): boolean =>
-  task.inboxBot === true && !tabs?.length
 
 export const canBind = (row: ChannelRow): boolean => !row.agent && !row.routineId
 
@@ -255,6 +252,3 @@ export function ClaimDialog({ model, link, taskId }: { model: AppModel; link: st
     </DialogShell>
   )
 }
-
-export const isInboxGroup = (model: AppModel, repo: string): boolean =>
-  model.tasks.get()?.tasks.some((task) => task.connector === "inbox" && task.repo === repo) === true

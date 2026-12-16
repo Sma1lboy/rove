@@ -1,5 +1,5 @@
 import type { ExecHost } from "../../exec/exec-host.ts"
-import { READ_ONLY_GIT_ENV } from "../../lib/git-env.ts"
+import { READ_ONLY_GIT_ENV } from "../../lib/node/process/git-env.ts"
 
 export async function resolveWorktreeStart(exec: ExecHost, cwd: string, base: string): Promise<string> {
   const read = (...args: string[]) => exec.run(["git", ...args], { cwd, env: READ_ONLY_GIT_ENV })
