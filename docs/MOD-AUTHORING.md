@@ -2,7 +2,7 @@
 
 A Rove mod is a directory with a `rove-mod.toml` manifest plus any executable commands (Bash, Node, Bun, Python, Rust, or a compiled binary). No SDK is required; the `rove` CLI and daemon socket are the API.
 
-**Trust model:** mods run unsandboxed as your user. `rove mod install` and Settings → Marketplace preview `[[build]]`, `[[startup]]`, `[[actions]]`, `[[events]]`, and `models_command`, but not `[[shutdown]]`, `[[panes]]`, `[process]`, `[[pages]]`, `[[engines]]`, or `[[file_handlers]]`.
+**Trust model:** mods run unsandboxed as your user. `rove mod install` and Settings → Marketplace preview `[[build]]`, `[[startup]]`, `[[actions]]`, `[[events]]`, `[[widgets]]`, and `models_command`, but not `[[shutdown]]`, `[[panes]]`, `[process]`, `[[pages]]`, `[[engines]]`, or `[[file_handlers]]`.
 
 ## Quick start
 
@@ -71,6 +71,7 @@ Runnable examples live in `packages/rove-mod-sdk/examples/`:
 - [Events and calling back into Rove](MOD-CALLBACKS.md)
 - [Pages, dialogs and row tokens](MOD-UI.md)
 - [Mod process](MOD-PROCESS.md)
+- [iPhone widgets](MOD-WIDGETS.md)
 
 ## See also
 

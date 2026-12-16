@@ -55,6 +55,14 @@ type = "enum"                             # string | number | boolean | enum | s
 options = ["fast", "fancy"]
 default = "fast"                          # UI pre-fill only; pass fallback when reading
 
+[[widgets]]                               # iPhone widget, see Mod widgets
+id = "today"
+title = "My to-do"
+command = ["node", "read-todo.mjs"]       # prints one JSON object, then exits
+layout = "layout.json"
+watch = ["todo.md"]
+fields = { left = { type = "number", visibility = "lock" } }
+
 [[file_handlers]]                         # claim Files-pane opens by filename regex
 pattern = "\\.(png|jpg)$"
 action = "greet"
@@ -97,6 +105,7 @@ Every mod command receives these variables (config `.env`, state dir, and `log.j
 | `ROVE_MOD_EVENT`, `ROVE_MOD_EVENT_JSON` | Event name (`startup`/`shutdown`/`mod`) and envelope |
 | `ROVE_MOD_TASK_ID`, `ROVE_MOD_TASK_TITLE` | Target session id and title (panes omit title) |
 | `ROVE_MOD_ACTION_ID`, `ROVE_MOD_INVOKE_CWD` | Invoked action id and caller cwd |
+| `ROVE_MOD_WIDGET_ID` | Widget id, for a `[[widgets]]` command |
 | `ROVE_MOD_ENTRYPOINT_ID` | Pane entrypoint id (cwd is session worktree) |
 
 When a mod calls `rove api add` with a prompt, `send` (except `--plain`), or `dispatch` (including SDK `dispatch()`), keep both `ROVE_MOD_ID` and `ROVE_MOD_ROOT` in the environment. Rove adds a unique mod header to the engine input. Web chat uses the local inbound log to replace that header with the manifest name and shows the mod id on hover. This is a display hint, not authorization. Once the log entry expires the header remains visible as text.

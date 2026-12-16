@@ -1,4 +1,3 @@
-
 import { copyFile, mkdir, readFile, readdir, rm, writeFile } from "node:fs/promises"
 import { dirname, join, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
@@ -296,9 +295,7 @@ const MODULES = [
     sections: [
       {
         title: "Finding mods",
-        pages: [
-          ["MOD-DIRECTORY.md", "mods/directory"],
-        ],
+        pages: [["MOD-DIRECTORY.md", "mods/directory"]],
       },
       {
         title: "Mod development",
@@ -311,6 +308,7 @@ const MODULES = [
               ["MOD-CALLBACKS.md", "mods/authoring/events"],
               ["MOD-UI.md", "mods/authoring/ui"],
               ["MOD-PROCESS.md", "mods/authoring/process"],
+              ["MOD-WIDGETS.md", "mods/authoring/widgets"],
             ],
           },
           ["MOD-EVENTS.md", "mods/events"],
@@ -332,7 +330,9 @@ const PAGE_BY_LOWER_NAME = new Map([...PAGES].map(([name, slug]) => [name.toLowe
 const toMdxPage = createMdxConverter({ pageByLowerName: PAGE_BY_LOWER_NAME, repoBlob, referencedAssets })
 
 await mkdir(docsOutDir, { recursive: true })
-await Promise.all((await readdir(docsOutDir)).map((entry) => rm(join(docsOutDir, entry), { recursive: true, force: true })))
+await Promise.all(
+  (await readdir(docsOutDir)).map((entry) => rm(join(docsOutDir, entry), { recursive: true, force: true })),
+)
 let quickStart = null
 const lastModifiedByPath = {}
 const lastModifiedMap = await loadLastModifiedMap(repoRoot, [...PAGES.keys()], historyUnavailable)

@@ -1,0 +1,69 @@
+{
+  "medium": {
+    "type": "stack",
+    "gap": 2,
+    "children": [
+      {
+        "type": "stack",
+        "direction": "row",
+        "gap": 1,
+        "children": [
+          { "type": "text", "text": "My to-do", "bold": true, "tone": "accent" },
+          { "type": "spacer" },
+          { "type": "metric", "value": "done", "size": "small", "tone": "accent" },
+          { "type": "text", "text": "/", "size": "small", "tone": "accent" },
+          { "type": "metric", "value": "total", "unit": "done", "size": "small", "tone": "accent" }
+        ]
+      },
+      {
+        "type": "stack",
+        "direction": "row",
+        "gap": 3,
+        "children": [
+          {
+            "type": "progress",
+            "shape": "ring",
+            "value": "done",
+            "max": "total",
+            "label": "remaining",
+            "unit": "to do",
+            "tone": "accent"
+          },
+          { "type": "divider" },
+          { "type": "list", "value": "items", "max": 3 }
+        ]
+      }
+    ]
+  },
+  "small": {
+    "type": "stack",
+    "gap": 2,
+    "children": [
+      { "type": "text", "text": "My to-do", "bold": true, "tone": "accent" },
+      { "type": "metric", "value": "remaining", "unit": "to do", "size": "large" },
+      { "type": "progress", "value": "done", "max": "total", "tone": "accent" }
+    ]
+  },
+  "lock": { "type": "metric", "value": "remaining", "unit": "left to do" },
+  "empty": {
+    "when": "remaining",
+    "medium": {
+      "type": "stack",
+      "direction": "row",
+      "gap": 2,
+      "children": [
+        { "type": "symbol", "name": "check", "size": "title", "tone": "accent" },
+        { "type": "text", "text": "All done for today", "size": "title", "bold": true }
+      ]
+    },
+    "small": {
+      "type": "stack",
+      "gap": 2,
+      "children": [
+        { "type": "symbol", "name": "check", "size": "title", "tone": "accent" },
+        { "type": "text", "text": "All done for today", "bold": true }
+      ]
+    },
+    "lock": { "type": "text", "text": "All done for today" }
+  }
+}

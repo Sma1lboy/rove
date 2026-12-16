@@ -1,0 +1,29 @@
+# The same widget pieces with nothing in common with a to-do list: one date, counted down by the phone itself.
+id = "examples.days-left"
+name = "Days left"
+version = "0.1.0"
+min_rove_version = "0.9.340"
+description = "Counts the days to a date you pick, on your iPhone"
+platforms = ["macos", "linux", "windows"]
+
+[[settings]]
+key = "DAYS_LEFT_NAME"
+label = "What you are counting down to"
+type = "string"
+default = "Birthday"
+
+[[settings]]
+key = "DAYS_LEFT_DATE"
+label = "Its date, like 2027-05-01"
+type = "string"
+
+[[widgets]]
+id = "countdown"
+title = "Days left"
+command = ["node", "days-left.mjs"]
+max_age_minutes = 10080          # the phone counts the days, so a week-old sync is still right
+layout = "layout.json"
+
+[widgets.fields]
+name = { type = "text", visibility = "ask", label = "What you are counting down to" }
+date = { type = "date", visibility = "lock" }

@@ -71,6 +71,7 @@ export const SUBCOMMAND_VERBS: Readonly<Record<VerbedSubcommand, readonly string
     "log",
     "action",
     "pane",
+    "widget",
   ],
   repo: ["show", "set", "unset"],
   skill: ["install", "status", "print"],
