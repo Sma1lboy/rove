@@ -33,6 +33,8 @@ const BAR = {
   pane: "flex items-center gap-2.5 px-1",
   screen: "flex flex-none items-center gap-3 px-3 py-2",
 } as const
+const CENTER_BAR =
+  "@container grid grid-cols-[1fr_minmax(0,auto)_1fr] items-start gap-2.5 px-1 [--bar-side:2.75rem] has-[>:last-child>:nth-child(2)]:[--bar-side:6.125rem]"
 const BAR_TITLE = {
   name: "min-w-0 flex-1 truncate font-sans text-body font-normal text-foreground",
   heading: "m-0 font-sans text-display font-semibold normal-nums text-foreground",
@@ -43,12 +45,24 @@ export function PhoneBar(props: {
   frame?: keyof typeof BAR
   title?: string
   titleKind?: keyof typeof BAR_TITLE
+  center?: ReactNode
   children?: ReactNode
 }) {
   const kind = props.titleKind ?? "name"
+  const back = <NavButton kind={props.back.kind ?? "back"} label={props.back.label} onClick={props.back.onClick} />
+  if (props.center)
+    return (
+      <div className={CENTER_BAR}>
+        <div className="flex h-14 items-center">{back}</div>
+        <div className="flex max-w-[max(0px,calc(100cqw-2*var(--bar-side)-1.25rem))] min-w-0 justify-center">
+          {props.center}
+        </div>
+        <div className="flex h-14 items-center justify-end gap-2.5">{props.children}</div>
+      </div>
+    )
   return (
     <div className={BAR[props.frame ?? "pane"]}>
-      <NavButton kind={props.back.kind ?? "back"} label={props.back.label} onClick={props.back.onClick} />
+      {back}
       {props.title &&
         (kind === "heading" ? (
           <h1 className={BAR_TITLE.heading}>{props.title}</h1>

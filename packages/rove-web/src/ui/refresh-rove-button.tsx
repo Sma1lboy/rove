@@ -22,6 +22,7 @@ export function RefreshRoveButton({ client, railBar }: { client: BridgeClient; r
       className="ml-auto min-h-6 min-w-6 justify-center touch:min-h-8 rounded-sm focus-visible:outline-1 focus-visible:outline-ring"
       aria-label={label}
       title={hint}
+      data-refresh-rove=""
       onKeyDown={(event) => {
         if (event.key === "Enter" || event.key === " ") event.stopPropagation()
       }}

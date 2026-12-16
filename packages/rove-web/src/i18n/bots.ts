@@ -7,6 +7,8 @@ export const en = {
   bots: {
     group: "Bots",
     panel: "Bot",
+    headOpen: "Open {name}'s bot panel",
+    headOpenState: "Open {name}'s bot panel ({state})",
     nextUnread: "Open {name}'s reply ({count} unread)",
     pat: "Pat its head",
     faceEdit: "Change look",
@@ -251,6 +253,8 @@ export const zh: typeof en = {
   bots: {
     group: "Bot",
     panel: "Bot",
+    headOpen: "打开 {name} 的 Bot 面板",
+    headOpenState: "打开 {name} 的 Bot 面板（{state}）",
     nextUnread: "打开 {name} 的回复（{count} 条未读）",
     pat: "摸摸头",
     faceEdit: "修改外观",

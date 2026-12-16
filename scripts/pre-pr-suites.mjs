@@ -129,7 +129,7 @@ export function webAlignJobs(touched, job, bun, harness) {
     jobs.push(job("web chat open", [chromium, bun(["e2e/web-chat-open.ts"], harness)]))
   if (
     touched.some((f) =>
-      /rove-web\/src\/(phone-return|layout|rail-view|rail-chrome|app\.tsx|bot-group|term-drafts|demo\/)|e2e\/web-bot-return/.test(
+      /rove-web\/src\/(phone-return|layout|rail-view|rail-chrome|app\.tsx|bot-group|term-drafts|demo\/)|rove-web\/src\/(bots\/bot-phone|rail\/(rail-chrome|phone-return)|shell\/workspace-view)|rove-ui\/src\/phone|e2e\/web-bot-return/.test(
         f,
       ),
     )

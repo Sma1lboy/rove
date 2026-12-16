@@ -5,7 +5,8 @@ import { t } from "../i18n/index.ts"
 import type { AppModel } from "../model.ts"
 import { useStore } from "../store.ts"
 import { dialog } from "../ui.ts"
-import { BOT_AVATAR_ROW, BOT_SHEET } from "../ui/bot.ts"
+import { BOT_AVATAR_ROW, BOT_SHEET, BOT_TOP, BOT_TOP_FACE, BOT_TOP_NAME } from "../ui/bot.ts"
+import { Button } from "../ui/button.tsx"
 import { Icon } from "../ui/icon.tsx"
 import { CountBadge, GlassButton } from "../ui/nav-button.tsx"
 import { Sheet } from "../ui/sheet.tsx"
@@ -13,21 +14,29 @@ import { inviteBot } from "./bot-group-dialog.tsx"
 import { canGroup } from "./bot-groups.ts"
 import { BotPanel } from "./bot-panel.tsx"
 import { nextBotReply } from "./bot-replies.ts"
+import { botMood, botNeedsCount, botStateLabel } from "./bots.ts"
 
-export function PhoneBotButton({ model, task }: { model: AppModel; task: TaskRow }) {
+export function PhoneBotHead({ model, task }: { model: AppModel; task: TaskRow }) {
   const [open, setOpen] = useState(false)
   const dialogOpen = useStore(dialog) !== null
+  const payload = useStore(model.tasks)
+  const asks = botNeedsCount(task, payload?.tasks ?? [], payload?.gates)
+  const mood = botMood(task, asks)
+  const state = botStateLabel(task, asks)
   return (
     <>
-      <NextBotReply model={model} />
-      {canGroup(task) && (
-        <GlassButton kind="bot-group" label={t("bots.addToGroup")} onClick={() => inviteBot(model, task)}>
-          <Icon name="users-plus" size="lg" />
-        </GlassButton>
-      )}
-      <GlassButton kind="bot" label={t("bots.panel")} onClick={() => setOpen(true)}>
-        <Icon name="mood-smile" size="lg" />
-      </GlassButton>
+      <Button
+        variant="row"
+        className={BOT_TOP}
+        aria-label={t(state ? "bots.headOpenState" : "bots.headOpen", { name: task.label, state })}
+        aria-haspopup="dialog"
+        data-bot-head=""
+        data-mood={mood}
+        onClick={() => setOpen(true)}
+      >
+        <BotAvatar task={task} action={mood} className={BOT_TOP_FACE} followEyes />
+        <span className={BOT_TOP_NAME}>{task.label}</span>
+      </Button>
       {open && !dialogOpen && (
         <Sheet label={t("bots.panel")} onClose={() => setOpen(false)}>
           {() => (
@@ -36,6 +45,19 @@ export function PhoneBotButton({ model, task }: { model: AppModel; task: TaskRow
             </div>
           )}
         </Sheet>
+      )}
+    </>
+  )
+}
+
+export function PhoneBotButton({ model, task }: { model: AppModel; task: TaskRow }) {
+  return (
+    <>
+      <NextBotReply model={model} />
+      {canGroup(task) && (
+        <GlassButton kind="bot-group" label={t("bots.addToGroup")} onClick={() => inviteBot(model, task)}>
+          <Icon name="users-plus" size="lg" />
+        </GlassButton>
       )}
     </>
   )

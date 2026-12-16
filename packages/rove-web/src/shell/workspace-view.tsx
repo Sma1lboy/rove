@@ -1,6 +1,6 @@
 import { Activity, type CSSProperties, type ReactNode, Suspense, useContext, useEffect } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
-import { PhoneBotButton } from "../bots/bot-phone.tsx"
+import { PhoneBotButton, PhoneBotHead } from "../bots/bot-phone.tsx"
 import { botTab, isBot } from "../bots/bots.ts"
 import { t } from "../i18n/index.ts"
 import { openMachines } from "../machines/machines-dialog.tsx"
@@ -53,6 +53,8 @@ import {
   HEAD_FLOAT,
   PANE,
   PANE_COVER,
+  PHONE_BOT_MAIN,
+  PHONE_BOT_TOP,
   PLACEHOLDER_BOX,
   TERM_UNDER_CHAT,
   WORKSPACE,
@@ -130,6 +132,7 @@ function CurrentWorkspace({ model, narrow }: WorkspaceProps) {
   const bot = isBot(task)
   const phoneBot = narrow && bot
   const chatOn = !!task && (bot ? !panelOn : chatPicked && chatReadable && !chatSide && !narrow)
+  const floatTop = phoneBot && chatOn
   const selectedTab = tabs.find((tab) => tab.id === selection.tabId)
   const composerTab = selectedTab?.kind === "engine" ? selectedTab.id : isBot(task) ? botTab(tabs) : undefined
   const tabKind = task && selectedTab ? task.tabStatus?.[selectedTab.id]?.kind : undefined
@@ -257,20 +260,26 @@ function CurrentWorkspace({ model, narrow }: WorkspaceProps) {
   const withBody = (pane: ReactNode) =>
     session && !panelOn ? <ThemeSlot slot="session.body" data={session} fallback={pane} /> : pane
   return (
-    <main data-tp-region="workspace" className={`${WORKSPACE} ${WORKSPACE_FRAME} ${paneCard} relative`}>
+    <main
+      data-tp-region="workspace"
+      className={`${WORKSPACE} ${WORKSPACE_FRAME} ${paneCard} relative ${floatTop ? PHONE_BOT_MAIN : ""}`}
+    >
       {narrow && (
-        <PhoneSlot
-          slot="phone.sessionHeader"
-          fallback={
-            <NarrowBackBar
-              client={model.client}
-              taskId={task?.id}
-              tabId={selection.tabId}
-              title={task?.title}
-              action={task && phoneBot ? <PhoneBotButton model={model} task={task} /> : undefined}
-            />
-          }
-        />
+        <div className={floatTop ? PHONE_BOT_TOP : "contents"} data-phone-top={floatTop ? "" : undefined}>
+          <PhoneSlot
+            slot="phone.sessionHeader"
+            fallback={
+              <NarrowBackBar
+                client={model.client}
+                taskId={task?.id}
+                tabId={selection.tabId}
+                title={task?.title}
+                action={task && phoneBot ? <PhoneBotButton model={model} task={task} /> : undefined}
+                center={task && phoneBot ? <PhoneBotHead key={task.id} model={model} task={task} /> : undefined}
+              />
+            }
+          />
+        </div>
       )}
       {task && !phoneBot && (
         <div className={chatOn || !narrow ? HEAD_FLOAT : "contents"}>
