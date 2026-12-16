@@ -1,5 +1,5 @@
 export { SECTION as BOT_SECTION, SECTION_HEAD as BOT_HEAD } from "@sma1lboy/rove-ui/section.tsx"
-import { GLASS_HOVER, PRESS, glass } from "./glass.ts"
+import { GLASS_HOVER_IN, PRESS, glass } from "./glass.ts"
 import { EASE_COLORS } from "./motion.tsx"
 import { FIELD_EDGE } from "./text.ts"
 
@@ -7,9 +7,12 @@ export const BOT_AVATAR = "block flex-none object-contain"
 export const BOT_AVATAR_ROW = `${BOT_AVATAR} size-8`
 export const BOT_AVATAR_INLINE = "inline-block size-4 flex-none object-contain align-text-bottom"
 export const BOT_AVATAR_HERO = `${BOT_AVATAR} size-16`
-export const BOT_TOP = `pointer-events-auto flex max-w-full min-w-0 cursor-pointer flex-col items-center rounded-lg px-1.5 pb-1 text-foreground focus-visible:outline-1 focus-visible:outline-ring ${glass()} ${GLASS_HOVER} ${PRESS}`
-export const BOT_TOP_FACE = `${BOT_AVATAR} aspect-square h-auto w-14 max-w-full`
-export const BOT_TOP_NAME = "max-w-full truncate px-1 font-sans text-meta font-semibold text-foreground"
+export const BOT_TOP = `group/glass pointer-events-none! flex max-w-full min-w-0 flex-col items-center rounded-full text-foreground focus-visible:outline-1 focus-visible:outline-ring ${PRESS}`
+const BOT_TOP_SHAPE = `pointer-events-auto cursor-pointer rounded-full ${glass()} ${GLASS_HOVER_IN}`
+export const BOT_TOP_DISC = `${BOT_TOP_SHAPE} grid aspect-square w-16 max-w-full flex-none place-items-center`
+export const BOT_TOP_FACE = `${BOT_AVATAR} aspect-square h-auto w-7/8`
+export const BOT_TOP_PHOTO = "rounded-full object-cover"
+export const BOT_TOP_NAME = `${BOT_TOP_SHAPE} relative -mt-1 max-w-full truncate px-2.5 py-0.5 font-sans text-meta font-semibold text-foreground`
 export const BOT_ROW = "min-h-[calc(var(--rail-row)+14px)] gap-2.5"
 export const BOT_ROW_TEXT = "flex min-w-0 flex-auto flex-col leading-[1.3]"
 const MEMBER_TONES = [

@@ -5,7 +5,15 @@ import { t } from "../i18n/index.ts"
 import type { AppModel } from "../model.ts"
 import { useStore } from "../store.ts"
 import { dialog } from "../ui.ts"
-import { BOT_AVATAR_ROW, BOT_SHEET, BOT_TOP, BOT_TOP_FACE, BOT_TOP_NAME } from "../ui/bot.ts"
+import {
+  BOT_AVATAR_ROW,
+  BOT_SHEET,
+  BOT_TOP,
+  BOT_TOP_DISC,
+  BOT_TOP_FACE,
+  BOT_TOP_NAME,
+  BOT_TOP_PHOTO,
+} from "../ui/bot.ts"
 import { Button } from "../ui/button.tsx"
 import { Icon } from "../ui/icon.tsx"
 import { CountBadge, GlassButton } from "../ui/nav-button.tsx"
@@ -34,7 +42,9 @@ export function PhoneBotHead({ model, task }: { model: AppModel; task: TaskRow }
         data-mood={mood}
         onClick={() => setOpen(true)}
       >
-        <BotAvatar task={task} action={mood} className={BOT_TOP_FACE} followEyes />
+        <span className={BOT_TOP_DISC}>
+          <BotAvatar task={task} action={mood} className={BOT_TOP_FACE} photoClass={BOT_TOP_PHOTO} followEyes />
+        </span>
         <span className={BOT_TOP_NAME}>{task.label}</span>
       </Button>
       {open && !dialogOpen && (
