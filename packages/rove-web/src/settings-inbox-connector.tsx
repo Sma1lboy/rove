@@ -1,5 +1,18 @@
 import { useEffect, useState } from "react"
 import { t } from "./i18n/index.ts"
+import {
+  BindDialog,
+  type BoundBot,
+  type Created,
+  SecretDialog,
+  botChoices,
+  botsSupported,
+  canBind,
+  channelError,
+  issueToken,
+  seenAs,
+  targetText,
+} from "./inbox-channel.tsx"
 import { openConnectors, useNarrow } from "./layout.ts"
 import type { AppModel } from "./model.ts"
 import { lastReply, requestRemembered } from "./remembered.ts"
@@ -9,7 +22,6 @@ import { dialog, page, toast } from "./ui.ts"
 import { Button } from "./ui/button.tsx"
 import { ConfirmInline } from "./ui/confirm-inline.tsx"
 import { ConnectorHead } from "./ui/connector-head.tsx"
-import { CopyButton } from "./ui/copy-button.tsx"
 import { DialogShell, errorText } from "./ui/dialogs.tsx"
 import { ErrorLine } from "./ui/error-line.tsx"
 import { Fact } from "./ui/fact.tsx"
@@ -42,25 +54,19 @@ interface TokenRow {
   readonly burst: number
   readonly daily?: number
   readonly expiresAt?: string
+  readonly createdAt: string
   readonly lastUsedAt: string | null
   readonly last24h: { readonly accepted: number; readonly rejected: number }
   readonly recent: readonly { readonly at: string; readonly accepted: boolean; readonly reason: string }[]
   readonly taskId?: string | null
+  readonly bot?: BoundBot | null
+  readonly pending?: boolean
+  readonly issuedAt?: string | null
 }
 
 interface InboxStatus {
   readonly address: { readonly url: string; readonly recipient: string } | null
   readonly tokens: readonly TokenRow[]
-}
-
-interface Created {
-  readonly id: string
-  readonly name: string
-  readonly token: string
-  readonly url: string
-  readonly recipient: string
-  readonly command: string
-  readonly prompt: string
 }
 
 const RATES = ["1/m", "10/m", "1/s", "2/s", "5/s"] as const
@@ -76,23 +82,12 @@ const rateText = (perSecond: number): string =>
 const when = weekdayDayClock
 const shortWhen = dayClock
 
+const cardIssue = (row: TokenRow | undefined) =>
+  row ? { pending: row.pending === true, expect: seenAs(row) } : { pending: true }
+
 const backToSettings = () => () => openConnectors("inbox")
 
-function Secret({ label, value }: { label: string; value: string }) {
-  return (
-    <div className={FIELD}>
-      <span className={FIELD_LABEL}>{label}</span>
-      <div className="flex min-w-0 items-start gap-2">
-        <code className="min-w-0 flex-1 select-all break-all rounded-sm bg-inset px-2 py-1 text-meta">{value}</code>
-        <CopyButton label={c("inboxCopy")} text={value}>
-          {c("inboxCopy")}
-        </CopyButton>
-      </div>
-    </div>
-  )
-}
-
-function NewTokenDialog({ model }: { model: AppModel }) {
+export function NewTokenDialog({ model }: { model: AppModel }) {
   const { client } = model
   const close = backToSettings()
   const [routines, setRoutines] = useState(
@@ -107,6 +102,7 @@ function NewTokenDialog({ model }: { model: AppModel }) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [created, setCreated] = useState<Created | null>(null)
+  const bots = botChoices(model.tasks.get())
   useEffect(() => {
     requestRemembered<RoutinesReply>(client, "routine.list").then(
       (reply) => setRoutines(reply.automations.filter((a) => !a.script)),
@@ -118,16 +114,24 @@ function NewTokenDialog({ model }: { model: AppModel }) {
     setBusy(true)
     setError(null)
     try {
-      setCreated(
-        await client.request<Created>("inbox.tokenAdd", {
-          name: name.trim(),
-          ...(id.trim() ? { id: id.trim() } : {}),
-          ...(starts === "agent" ? { agent: true } : starts ? { to: `routine:${starts}` } : {}),
-          rate,
-          burst: Number(burst),
-          ...(expires ? { expires } : {}),
-        }),
-      )
+      const bot = starts.startsWith("bot:") ? starts.slice(4) : null
+      if (bot && !(await botsSupported(model))) throw new Error(c("inboxBotUnsupported"))
+      const made = await client.request<Created>("inbox.tokenAdd", {
+        name: name.trim(),
+        ...(id.trim() ? { id: id.trim() } : {}),
+        ...(bot
+          ? { bot, botTask: bots.find((b) => b.id === bot)?.taskId }
+          : starts === "agent"
+            ? { agent: true }
+            : starts
+              ? { to: `routine:${starts}` }
+              : {}),
+        rate,
+        burst: Number(burst),
+        ...(expires ? { expires } : {}),
+      })
+      if (bot && made.bot?.id !== bot) throw new Error(c("inboxBotUnsupported"))
+      setCreated(made)
     } catch (err) {
       setError(errorText(err))
     } finally {
@@ -135,28 +139,7 @@ function NewTokenDialog({ model }: { model: AppModel }) {
     }
   }
 
-  if (created) {
-    return (
-      <DialogShell title={c("inboxCreatedTitle", { name: created.name })} wide onClose={close}>
-        <div className={DIALOG_BODY}>
-          <p className="m-0 text-warning">{c("inboxCreated")}</p>
-          <Secret label={c("inboxAddress")} value={created.url} />
-          <Secret label={c("inboxKey")} value={created.recipient} />
-          <Secret label={c("inboxToken")} value={created.token} />
-          <Secret label={c("inboxCommand")} value={created.command} />
-          <p className={`${SETTINGS_NOTE} m-0`}>{c("inboxCopyPromptNote")}</p>
-          <div className={ACTIONS}>
-            <CopyButton label={c("inboxCopyPrompt")} text={created.prompt}>
-              {c("inboxCopyPrompt")}
-            </CopyButton>
-            <Button tone="primary" onClick={close}>
-              {c("inboxDone")}
-            </Button>
-          </div>
-        </div>
-      </DialogShell>
-    )
-  }
+  if (created) return <SecretDialog created={created} onClose={close} />
 
   return (
     <DialogShell title={c("inboxDialogTitle")} onClose={close}>
@@ -198,11 +181,13 @@ function NewTokenDialog({ model }: { model: AppModel }) {
             picks={[
               { value: "", label: c("inboxDeliverOnly") },
               { value: "agent", label: c("inboxStartsAgent") },
+              ...bots.map((bot) => ({ value: `bot:${bot.id}`, label: c("inboxStartsBot", { name: bot.name }) })),
               ...(routines ?? []).map((a) => ({ value: a.id, label: c("inboxStartsRoutine", { name: a.name }) })),
             ]}
             onPick={setStarts}
           />
         </div>
+        {starts.startsWith("bot:") && <p className="m-0 text-warning">{c("inboxBindRisk")}</p>}
         <div className="flex flex-wrap gap-4">
           <div className={FIELD}>
             <span className={FIELD_LABEL}>{c("inboxRate")}</span>
@@ -251,12 +236,22 @@ function TokenCard({
   row,
   onOpen,
   onRevoke,
+  onBind,
+  onIssue,
 }: {
   row: TokenRow
   onOpen: (taskId: string) => void
   onRevoke: () => Promise<void>
+  onBind: () => void
+  onIssue: () => Promise<void>
 }) {
   const [confirming, setConfirming] = useState(false)
+  const [reissue, setReissue] = useState(false)
+  const chat = row.bot ? (row.bot.taskId ?? null) : (row.taskId ?? null)
+  const run = (work: () => Promise<void>) => {
+    setBusy(true)
+    return work().finally(() => setBusy(false))
+  }
   const [busy, setBusy] = useState(false)
   const limits = [
     c("inboxRateValue", { rate: rateText(row.rate), burst: row.burst }),
@@ -269,11 +264,17 @@ function TokenCard({
         name={row.name}
         badge={row.id !== row.name && <span className={`${SETTINGS_NOTE} font-mono`}>{row.id}</span>}
         note={
-          row.routineId
+          targetText(row) ??
+          (row.routineId
             ? (row.routineName ?? c("inboxMissingRoutine"))
-            : c(row.agent ? "inboxStartsAgent" : "inboxKeeps")
+            : c(row.agent ? "inboxStartsAgent" : "inboxKeeps"))
         }
       >
+        {canBind(row) && (
+          <Button disabled={busy} onClick={onBind}>
+            {c("inboxChange")}
+          </Button>
+        )}
         <Button disabled={busy} onClick={() => setConfirming(true)}>
           {c("inboxRevoke")}
         </Button>
@@ -281,13 +282,19 @@ function TokenCard({
       <dl className={ENG_FACTS}>
         {!row.routineId && (
           <Fact term={c("chatAgent")}>
-            {row.taskId ? (
-              <Button onClick={() => onOpen(row.taskId as string)}>{c("chatOpen")}</Button>
+            {chat ? (
+              <Button onClick={() => onOpen(chat)}>{c("chatOpen")}</Button>
             ) : (
               <span className="text-muted-foreground">{c("inboxNoSession")}</span>
             )}
           </Fact>
         )}
+        <Fact term={c("inboxToken")}>
+          {row.pending && <span className="text-muted-foreground">{c("inboxPending")}</span>}
+          <Button disabled={busy} onClick={() => (row.pending ? void run(onIssue) : setReissue(true))}>
+            {c(row.pending ? "inboxIssue" : "inboxReissue")}
+          </Button>
+        </Fact>
         <Fact term={c("inboxRate")}>{limits.join(" · ")}</Fact>
         <Fact term={c("inboxLastUsed")}>
           {row.lastUsedAt ? <time title={when(row.lastUsedAt)}>{shortWhen(row.lastUsedAt)}</time> : c("inboxNever")}
@@ -302,7 +309,9 @@ function TokenCard({
                     {shortWhen(d.at)}
                   </time>
                   <span className={d.accepted ? "text-diff-added" : "text-diff-removed"}>
-                    {d.accepted ? c("inboxAccepted") : c("inboxRefused", { reason: d.reason })}
+                    {d.accepted
+                      ? c(d.reason === "sent_to_bot" ? "inboxSentToBot" : "inboxAccepted")
+                      : c("inboxRefused", { reason: d.reason })}
                   </span>
                 </li>
               ))}
@@ -310,6 +319,15 @@ function TokenCard({
           </Fact>
         )}
       </dl>
+      {reissue && (
+        <ConfirmInline
+          body={c("inboxReissueBody")}
+          action={c("inboxReissue")}
+          busy={busy}
+          onCancel={() => setReissue(false)}
+          onConfirm={() => void run(onIssue).then(() => setReissue(false))}
+        />
+      )}
       {confirming && (
         <ConfirmInline
           body={c("inboxRevokeBody", { name: row.name })}
@@ -380,6 +398,12 @@ export function InboxConnector({ model }: { model: AppModel }) {
         onRotate={() => void act("inbox.rotate").then(() => toast(c("inboxRotated")))}
         onOpenTask={openTask}
         onRevokeToken={(id) => act("inbox.tokenRevoke", { id })}
+        onBind={(row) => dialog.set(<BindDialog model={model} row={row} onDone={() => void reload()} />)}
+        onIssue={(id) =>
+          issueToken(model, id, cardIssue(status?.tokens.find((t) => t.id === id)))
+            .catch((err: unknown) => toast(channelError(err), "error"))
+            .finally(() => void reload())
+        }
       />
     )
   }
@@ -436,6 +460,12 @@ export function InboxConnector({ model }: { model: AppModel }) {
               model.select(taskId)
             }}
             onRevoke={() => act("inbox.tokenRevoke", { id: row.id })}
+            onBind={() => dialog.set(<BindDialog model={model} row={row} onDone={() => void reload()} />)}
+            onIssue={() =>
+              issueToken(model, row.id, cardIssue(row))
+                .catch((err: unknown) => toast(channelError(err), "error"))
+                .finally(() => void reload())
+            }
           />
         ))}
       </div>

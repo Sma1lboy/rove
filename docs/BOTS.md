@@ -112,6 +112,7 @@ rove bot pause ID | resume ID
 - `--model` is not checked against a list, so a model the engine cannot use fails on the bot's next turn. In the web chat the failed turn says so under your message, with a model picker and a Send again button. Send again sends that one message and leaves what you are typing alone. Nothing is sent again by itself, and Rove never switches engine for you.
 - `pause` marks the bot paused in `list`; messages you send directly still go through.
 - Agents and scripts can use `rove api bot-create` and `rove api bots` ([Create](API-CREATE.md)).
+- An outside script or agent can message a bot through an External messages channel bound to it ([Routines → the inbox](ROUTINES-INBOX.md#send-a-channel-to-a-bot)).
 
 ## In this section
 

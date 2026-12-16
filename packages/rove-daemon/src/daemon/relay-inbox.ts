@@ -44,12 +44,20 @@ export interface InboxDeliveryRecord {
   readonly reason: string
 }
 
+export interface InboxBotBinding {
+  readonly id: string
+  readonly createdAt: string
+}
+
 export interface InboxToken {
   readonly id: string
   readonly name: string
-  readonly hash: string
+  hash: string
   readonly agent?: true
   readonly routineId?: string
+  bot?: InboxBotBinding
+  claim?: string
+  issuedAt?: string
   readonly rate: number
   readonly burst: number
   readonly daily?: number
@@ -68,10 +76,16 @@ interface InboxFile {
   address: InboxAddress | null
   tokens: InboxToken[]
   nonces: Record<string, number>
+  stamp?: number
+}
+
+function laterStamp(file: InboxFile, now: number): string {
+  file.stamp = Math.max(now, (file.stamp ?? 0) + 1)
+  return new Date(file.stamp).toISOString()
 }
 
 export type InboxVerdict =
-  | { ok: true; token: InboxToken; text: string; agent: boolean; images: readonly InboxImage[] }
+  | { ok: true; token: InboxToken; text: string; agent: boolean; images: readonly InboxImage[]; at: number }
   | { ok: false; status: 401 | 409 | 413 | 429; reason: string; token?: InboxToken }
 
 export function defaultInboxPath(homeDir = readRoveHomeDirEnv() ?? homedir()): string {
@@ -139,6 +153,8 @@ async function decryptEnvelope(identity: string, body: Uint8Array): Promise<unkn
   return JSON.parse(await d.decrypt(binary, "text"))
 }
 
+const newSecret = (): string => `rvi_${randomBytes(24).toString("base64url")}`
+
 const hourOf = (ms: number): string => String(Math.floor(ms / 3_600_000))
 
 function record(token: InboxToken, now: number, accepted: boolean, reason: string): void {
@@ -180,6 +196,20 @@ function readEnvelope(
 function withId(t: InboxToken): InboxToken {
   return t.id ? t : { ...t, id: t.name }
 }
+
+export interface InboxTokenView {
+  readonly createdAt: string
+  readonly bot: InboxBotBinding | null
+  readonly issuedAt?: string | null
+}
+
+const same = (a: InboxBotBinding | null | undefined, b: InboxBotBinding | null | undefined): boolean =>
+  (a?.id ?? null) === (b?.id ?? null) && (a?.createdAt ?? null) === (b?.createdAt ?? null)
+
+const seenAs = (t: InboxToken, view: InboxTokenView): boolean =>
+  t.createdAt === view.createdAt &&
+  same(t.bot, view.bot) &&
+  (view.issuedAt === undefined || (t.issuedAt ?? null) === view.issuedAt)
 
 export class RelayInboxStore {
   #file: InboxFile = { version: 1, address: null, tokens: [], nonces: {} }
@@ -237,20 +267,25 @@ export class RelayInboxStore {
     name: string
     agent?: true
     routineId?: string
+    bot?: InboxBotBinding
     rate: number
     burst: number
     daily?: number
     expiresAt?: string
-  }): Promise<{ token: string; record: InboxToken } | { error: "ID_TAKEN" }> {
+    pending?: boolean
+  }): Promise<{ token: string | null; record: InboxToken } | { error: "ID_TAKEN" }> {
     return serialized(this.path, async () => {
       const file = await this.#load()
       if (file.tokens.some((t) => t.id === input.id)) return { error: "ID_TAKEN" as const }
-      const token = `rvi_${randomBytes(24).toString("base64url")}`
+      const { pending, ...fields } = input
+      const token = pending ? null : newSecret()
       const now = Date.now()
+      const at = laterStamp(file, now)
       const rec: InboxToken = {
-        ...input,
-        hash: tokenHash(token),
-        createdAt: new Date(now).toISOString(),
+        ...fields,
+        hash: token ? tokenHash(token) : "",
+        ...(token ? { issuedAt: at } : { claim: randomBytes(12).toString("base64url") }),
+        createdAt: at,
         bucket: { tokens: input.burst, at: now },
         day: { date: "", count: 0 },
         hours: {},
@@ -259,6 +294,68 @@ export class RelayInboxStore {
       file.tokens.push(rec)
       await this.#save()
       return { token, record: rec }
+    })
+  }
+
+  bindToken(
+    id: string,
+    bot: InboxBotBinding | null,
+    expect?: InboxTokenView,
+    now = Date.now(),
+  ): Promise<InboxToken | { error: "NOT_FOUND" | "NOT_NOTIFY" | "EXPIRED" | "STALE" }> {
+    return serialized(this.path, async () => {
+      const token = (await this.#load()).tokens.find((t) => t.id === id)
+      if (!token) return { error: "NOT_FOUND" as const }
+      if (token.agent || token.routineId) return { error: "NOT_NOTIFY" as const }
+      if (expect && !seenAs(token, expect)) return { error: "STALE" as const }
+      if (bot && token.expiresAt && Date.parse(token.expiresAt) <= now) return { error: "EXPIRED" as const }
+      if (!same(token.bot, bot)) token.claim = undefined
+      token.bot = bot ?? undefined
+      await this.#save()
+      return token
+    })
+  }
+
+  issueToken(
+    id: string,
+    only: {
+      readonly claim?: string
+      readonly pending?: boolean
+      readonly expect?: InboxTokenView
+      readonly botReady?: (bot: InboxBotBinding) => boolean
+    } = {},
+    now = Date.now(),
+  ): Promise<{ token: string; record: InboxToken } | { error: "NOT_FOUND" | "CLAIMED" | "EXPIRED" | "STALE" }> {
+    return serialized(this.path, async () => {
+      const file = await this.#load()
+      const record = file.tokens.find((t) => t.id === id)
+      if (!record) return { error: "NOT_FOUND" as const }
+      if (record.expiresAt && Date.parse(record.expiresAt) <= now) return { error: "EXPIRED" as const }
+      if ((only.claim !== undefined || only.pending) && record.hash !== "") return { error: "CLAIMED" as const }
+      if (only.claim !== undefined && record.claim !== only.claim) return { error: "CLAIMED" as const }
+      if (only.expect && !seenAs(record, only.expect)) return { error: "STALE" as const }
+      if (only.botReady && (!record.bot || !only.botReady(record.bot))) return { error: "STALE" as const }
+      const token = newSecret()
+      record.hash = tokenHash(token)
+      record.issuedAt = laterStamp(file, now)
+      record.claim = undefined
+      await this.#save()
+      return { token, record }
+    })
+  }
+
+  refuseAccepted(id: string, at: number, reason: string): Promise<void> {
+    return serialized(this.path, async () => {
+      const token = (await this.#load()).tokens.find((t) => t.id === id)
+      const hit = token?.recent.find((r) => r.at === new Date(at).toISOString() && r.accepted)
+      if (!token || !hit) return
+      const counts = token.hours[hourOf(at)]
+      if (counts && counts[0] > 0) {
+        counts[0] -= 1
+        counts[1] += 1
+      }
+      token.recent = token.recent.map((r) => (r === hit ? { ...r, accepted: false, reason } : r))
+      await this.#save()
     })
   }
 
@@ -273,7 +370,12 @@ export class RelayInboxStore {
     })
   }
 
-  deliver(body: Uint8Array, routineReady: (id: string) => boolean, now = Date.now()): Promise<InboxVerdict> {
+  deliver(
+    body: Uint8Array,
+    routineReady: (id: string) => boolean,
+    now = Date.now(),
+    botReady: (bot: InboxBotBinding) => boolean = () => false,
+  ): Promise<InboxVerdict> {
     return serialized(this.path, async () => {
       const file = await this.#load()
       if (!file.address) return { ok: false as const, status: 401 as const, reason: "no_inbox" }
@@ -285,15 +387,17 @@ export class RelayInboxStore {
       }
       if (!envelope) return { ok: false as const, status: 401 as const, reason: "undecryptable" }
       const hash = tokenHash(envelope.token)
-      const token = file.tokens.find((t) => t.hash === hash)
+      const token = file.tokens.find((t) => t.hash !== "" && t.hash === hash)
       if (!token) return { ok: false as const, status: 401 as const, reason: "unknown_token" }
       const asked = envelope.kind ?? (token.routineId ? "agent" : "notify")
       const agent = asked === "agent" && (token.agent === true || token.routineId !== undefined)
       const verdict =
         agent && token.routineId && !routineReady(token.routineId)
           ? ({ ok: false, status: 409, reason: "routine_unavailable", token } as const)
-          : this.#check(token, envelope, agent, now)
-      record(token, now, verdict.ok, verdict.ok ? "accepted" : verdict.reason)
+          : token.bot && !botReady(token.bot)
+            ? ({ ok: false, status: 409, reason: "bot_unavailable", token } as const)
+            : this.#check(token, envelope, agent, now)
+      record(token, now, verdict.ok, verdict.ok ? (token.bot ? "sent_to_bot" : "accepted") : verdict.reason)
       await this.#save()
       return verdict
     })
@@ -338,70 +442,6 @@ export class RelayInboxStore {
     token.day = { date, count: count + 1 }
     nonces[nonceKey] = now + 2 * MAX_SKEW_MS
     if (images.length > 0) token.imageHour = { hour, bytes: imageBytes }
-    return { ok: true, token, text: env.text, agent, images: images as InboxImage[] }
+    return { ok: true, token, text: env.text, agent, images: images as InboxImage[], at: now }
   }
-}
-
-export function agentPrompt(input: {
-  url: string
-  recipient: string
-  token: string
-  rate: number
-  burst: number
-  agent: boolean
-}): string {
-  const perMinute = Math.round(input.rate * 60 * 100) / 100
-  const kinds = input.agent
-    ? `Each message has a kind, and you choose it per message:
-- "notify" (the default): I read it myself, nothing runs. Use it for a summary of work you finished, a status, anything that is only for me to know.
-- "agent": one of my coding agents starts on your message and acts on it. Use it only when the message asks for work an agent can do on its own, and write it as a complete brief: the agent sees nothing but your text.
-When unsure, send "notify".`
-    : `Every message is a notice ("kind": "notify"): I read it myself and no agent runs on it. This token cannot start an agent; asking for one still only shows me the message.`
-  return `You can send messages to my Rove (a coding-agent manager on my computer) through an end-to-end encrypted inbox.
-
-${kinds}
-
-Inbox URL:   ${input.url}
-Public key:  ${input.recipient}
-Token:       ${input.token}
-
-Keep the token secret: it is the credential. The relay in the middle cannot read your messages or see the token.
-
-How to send one message:
-1. You need the \`age\` CLI (https://age-encryption.org): \`apt-get install age\`, \`brew install age\`, or a release binary from https://github.com/FiloSottile/age/releases.
-2. Build a JSON envelope with exactly these fields:
-   - "token": the token above
-   - "ts": the current Unix time in SECONDS (\`date +%s\`); it must be within 5 minutes of real time
-   - "nonce": a fresh random string for every message, 8-128 characters (\`openssl rand -hex 16\`); never reuse one
-   - "text": your message, plain text or markdown, at most ${INBOX_TEXT_MAX_CHARS} characters
-   - "images" (optional): up to ${INBOX_MAX_IMAGES} pictures, each a base64 string of a PNG, JPEG, GIF or WebP file (no "data:" prefix)
-   - "kind": "notify"${input.agent ? ' or "agent"' : ""}
-3. Encrypt it to the public key and POST the ciphertext:
-
-\`\`\`sh
-ENVELOPE=$(jq -cn --arg token "$TOKEN" --arg text "$TEXT" --arg kind notify --arg nonce "$(openssl rand -hex 16)" --argjson ts "$(date +%s)" '{token:$token,ts:$ts,nonce:$nonce,text:$text,kind:$kind}')
-printf '%s' "$ENVELOPE" | age -r ${input.recipient} | curl -sS -o /dev/null -w '%{http_code}\\n' --data-binary @- ${input.url}
-\`\`\`
-
-What I see: your text rendered as markdown. Write it so I can act on it without asking you anything:
-- Start with one line that says what happened. Then the details: headings, lists, tables and code blocks all render.
-- Links are clickable, both [a label](https://example.com/page) and a bare https://… URL. Link every page, listing, pull request or file you mention instead of describing where it is.
-- Pictures show under the text and open full size. Send one whenever it tells me something the text cannot: a product photo, a screenshot of the page you are linking, a chart. An image URL in the text is only a link; put the file itself in "images".
-- The whole encrypted request must stay under 1 MB, which leaves about 700 KB for the pictures of one message, and I accept ${INBOX_IMAGE_BYTES_PER_HOUR / 1024 / 1024} MB of pictures an hour from you. A screenshot or photo is far smaller as a JPEG about 1200 pixels wide, so convert each one first:
-
-\`\`\`sh
-magick photo.png -resize '1200x>' -quality 70 small.jpg    # or: sips -Z 1200 -s format jpeg -s formatOptions 70 photo.png --out small.jpg
-base64 < small.jpg | tr -d '\\n' > small.b64
-ENVELOPE=$(jq -cn --arg token "$TOKEN" --arg text "$TEXT" --rawfile image small.b64 --arg nonce "$(openssl rand -hex 16)" --argjson ts "$(date +%s)" '{token:$token,ts:$ts,nonce:$nonce,text:$text,kind:"notify",images:[$image]}')
-\`\`\`
-
-Status codes:
-- 202: delivered.
-- 404 or 503: my inbox is offline (or the URL is wrong). Nothing was queued. Retry with backoff (30s, 1m, 2m, 5m, then every 10m), for at most a few hours.
-- 429: too fast, or over the hourly picture allowance (send the text without pictures, or wait an hour). The limit is ${perMinute} messages per minute with bursts of ${input.burst}; there may also be a daily cap. Wait at least 60 seconds, then retry. Repeated failed requests from one IP also get 429 for a while: stop and back off.
-- 401: the token, timestamp, nonce or encryption was refused. Do not retry the same envelope: check your clock, use a fresh nonce, and the exact token and key above.
-- 413: the request is over 1 MB, the text is too long, or a picture is not one of the four formats or one of more than ${INBOX_MAX_IMAGES}. Shorten the text or shrink the pictures.
-- 504: no answer in time; it may or may not have arrived. Retry once after a minute with a new envelope.${input.agent ? "\n- 409: my side is misconfigured (what an agent message starts is off or gone). Stop and tell me." : ""}
-
-Send one message per finished piece of work (for example a summary when you finish a task), not a stream of updates. Build a new envelope (new ts and nonce) for every attempt, retries included.`
 }

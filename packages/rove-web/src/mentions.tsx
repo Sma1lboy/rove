@@ -4,8 +4,10 @@ import { botById } from "./bots.ts"
 import { t } from "./i18n/index.ts"
 import type { AppModel } from "./model.ts"
 import { prEntries, prRepo } from "./pr-chip.tsx"
+import { dialog } from "./ui.ts"
 import { Button } from "./ui/button.tsx"
 import { Mark } from "./ui/glyph.tsx"
+import { Icon } from "./ui/icon.tsx"
 import { PR_LIST_GLYPH } from "./ui/rail.ts"
 import { SessionPill } from "./ui/session-pill.tsx"
 
@@ -131,6 +133,24 @@ const MENTIONS: Readonly<Record<string, MentionKind>> = {
           onClick={() => model.select(gate.taskId, gate.tabId)}
           lead={<Mark is={open ? "question" : "check"} className={open ? "text-warning" : "text-subtle"} />}
           label={gate.question}
+        />
+      )
+    },
+  },
+  inbox: {
+    render: (id, { model, taskId }) => {
+      const channel = id.split(".")[0] ?? id
+      return (
+        <Badge
+          kind="inbox"
+          title={t("settings.connectors.inboxClaim", { name: channel })}
+          onClick={() =>
+            void import("./inbox-channel.tsx").then(({ ClaimDialog }) =>
+              dialog.set(<ClaimDialog model={model} link={id} taskId={taskId} />),
+            )
+          }
+          lead={<Icon name="inbox" size="xs" />}
+          label={t("settings.connectors.inboxClaim", { name: channel })}
         />
       )
     },

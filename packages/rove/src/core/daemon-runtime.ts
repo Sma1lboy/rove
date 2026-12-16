@@ -1,4 +1,5 @@
 import { parsePorcelain } from "@sma1lboy/rove-client/worktree/worktree-changes.ts"
+import { getBot } from "@sma1lboy/rove-core/bots/store.ts"
 import { availableEngineIds } from "@sma1lboy/rove-core/engine/account-detect.ts"
 import { engineProtocolKey, engineResumeArgv, sessionProtocol } from "@sma1lboy/rove-core/engine/engine-presets.ts"
 import { foregroundEngineIn, parsePsSnapshot } from "@sma1lboy/rove-core/engine/foreground.ts"
@@ -97,6 +98,46 @@ export const daemonRuntime: DaemonRuntimeAdapter = {
     return () => {
       stopped = true
       stop?.()
+    }
+  },
+  botInfo: (id) => getBot(id),
+  async deliverToBot(socketPath, binding, prompt, source) {
+    const [{ RoveDaemonClient }, { BOT_TAB }, { ensureBotSession }, { recordInbound }, { createRoveOps }] =
+      await Promise.all([
+        import("@sma1lboy/rove-daemon/client"),
+        import("@sma1lboy/rove-core/connectors/bot-entry.ts"),
+        import("@sma1lboy/rove-core/bots/session.ts"),
+        import("@sma1lboy/rove-core/connectors/inbound-log.ts"),
+        import("rove-weixin/ops"),
+      ])
+    const unavailable = (why: string) =>
+      Object.assign(new Error(`bot ${binding.id}: ${why}`), { code: "BOT_UNAVAILABLE" })
+    const client = new RoveDaemonClient(socketPath)
+    try {
+      await client.connect()
+      const bot = getBot(binding.id)
+      if (!bot || bot.createdAt !== binding.createdAt) throw unavailable("deleted or made again")
+      if (bot.paused) throw unavailable("paused")
+      const { tasks } = await client.request<{
+        tasks: { id: string; archived?: boolean; deletion?: { phase?: string } }[]
+      }>("task.list")
+      const task = tasks.find((row) => row.id === bot.taskId)
+      if (!task || task.archived || task.deletion?.phase === "queued" || task.deletion?.phase === "running")
+        throw unavailable("its session is gone or being deleted")
+      const taskId = await ensureBotSession(client, bot)
+      if (taskId !== task.id) throw unavailable("its session changed")
+      recordInbound(source.marker, {
+        connector: "inbox",
+        tokenId: source.tokenId,
+        owner: false,
+        sender: source.sender,
+        text: source.text,
+        ...(source.images.length > 0 ? { images: source.images } : {}),
+      })
+      await createRoveOps(client).send(taskId, BOT_TAB, prompt)
+      return { taskId }
+    } finally {
+      client.close()
     }
   },
   async invokeApi(verb, params, socketPath, route) {

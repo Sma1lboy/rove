@@ -1,0 +1,263 @@
+import { useEffect, useState } from "react"
+import type { TasksPayload } from "rove-bridge/protocol"
+import { isBot } from "./bots.ts"
+import { t } from "./i18n/index.ts"
+import { openConnectors } from "./layout.ts"
+import type { AppModel } from "./model.ts"
+import { dialog } from "./ui.ts"
+import { Button } from "./ui/button.tsx"
+import { CopyButton } from "./ui/copy-button.tsx"
+import { DialogShell, errorText } from "./ui/dialogs.tsx"
+import { ErrorLine } from "./ui/error-line.tsx"
+import { FIELD, FIELD_LABEL } from "./ui/form.ts"
+import { DIALOG_BODY } from "./ui/overlay.ts"
+import { Select } from "./ui/select.tsx"
+import { SETTINGS_NOTE } from "./ui/settings.ts"
+import { ACTIONS } from "./ui/text.ts"
+
+const c = (key: string, params?: Record<string, string | number>): string => t(`settings.connectors.${key}`, params)
+
+export interface BoundBot {
+  readonly id: string
+  readonly createdAt: string
+  readonly name: string | null
+  readonly ready: boolean
+  readonly taskId?: string | null
+}
+
+export interface ChannelRow {
+  readonly id: string
+  readonly createdAt: string
+  readonly name: string
+  readonly agent: boolean
+  readonly routineId: string | null
+  readonly bot?: BoundBot | null
+  readonly pending?: boolean
+  readonly claim?: string
+  readonly issuedAt?: string | null
+}
+
+export interface Created {
+  readonly id: string
+  readonly name: string
+  readonly token: string
+  readonly url: string
+  readonly recipient: string
+  readonly command: string
+  readonly prompt: string
+  readonly bot?: BoundBot | null
+}
+
+interface Status {
+  readonly features?: readonly string[]
+  readonly tokens: readonly ChannelRow[]
+}
+
+export const botChoices = (payload: TasksPayload | null): { id: string; name: string; taskId: string }[] =>
+  (payload?.tasks ?? [])
+    .filter((task) => isBot(task) && !task.archived)
+    .map((task) => ({
+      id: task.repo.replace(/\\/g, "/").split("/").pop() ?? task.id,
+      name: task.title || task.label,
+      taskId: task.id,
+    }))
+
+export const canBind = (row: ChannelRow): boolean => !row.agent && !row.routineId
+
+export const targetText = (row: ChannelRow): string | null =>
+  row.bot ? (row.bot.ready ? c("inboxToBot", { name: row.bot.name ?? row.bot.id }) : c("inboxBotGone")) : null
+
+export async function botsSupported(model: AppModel): Promise<boolean> {
+  const status = await model.client.request<Status>("inbox.status")
+  return status.features?.includes("bot") === true
+}
+
+function Secret({ label, value }: { label: string; value: string }) {
+  return (
+    <div className={FIELD}>
+      <span className={FIELD_LABEL}>{label}</span>
+      <div className="flex min-w-0 items-start gap-2">
+        <code className="min-w-0 flex-1 select-all break-all rounded-sm bg-inset px-2 py-1 text-meta">{value}</code>
+        <CopyButton label={c("inboxCopy")} text={value}>
+          {c("inboxCopy")}
+        </CopyButton>
+      </div>
+    </div>
+  )
+}
+
+export function SecretDialog({ created, onClose }: { created: Created; onClose: () => void }) {
+  return (
+    <DialogShell title={c("inboxCreatedTitle", { name: created.name })} wide onClose={onClose}>
+      <div className={DIALOG_BODY}>
+        <p className="m-0 text-warning">{c("inboxCreated")}</p>
+        {created.bot && <p className={`${SETTINGS_NOTE} m-0`}>{c("inboxBindRisk")}</p>}
+        <Secret label={c("inboxAddress")} value={created.url} />
+        <Secret label={c("inboxKey")} value={created.recipient} />
+        <Secret label={c("inboxToken")} value={created.token} />
+        <Secret label={c("inboxCommand")} value={created.command} />
+        <p className={`${SETTINGS_NOTE} m-0`}>{c("inboxCopyPromptNote")}</p>
+        <div className={ACTIONS}>
+          <CopyButton label={c("inboxCopyPrompt")} text={created.prompt}>
+            {c("inboxCopyPrompt")}
+          </CopyButton>
+          <Button tone="primary" onClick={onClose}>
+            {c("inboxDone")}
+          </Button>
+        </div>
+      </div>
+    </DialogShell>
+  )
+}
+
+export function BindDialog({ model, row, onDone }: { model: AppModel; row: ChannelRow; onDone: () => void }) {
+  const close = () => openConnectors("inbox")
+  const bots = botChoices(model.tasks.get())
+  const [pick, setPick] = useState(row.bot?.id ?? "")
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const save = async () => {
+    setBusy(true)
+    setError(null)
+    try {
+      if (pick && !(await botsSupported(model))) throw new Error(c("inboxBotUnsupported"))
+      const bot = bots.find((b) => b.id === pick)
+      await model.client.request("inbox.tokenBind", {
+        id: row.id,
+        bot: bot?.id ?? null,
+        ...(bot ? { botTask: bot.taskId } : {}),
+        expect: seenAs(row),
+      })
+      onDone()
+      close()
+    } catch (err) {
+      setError(channelError(err))
+      setBusy(false)
+    }
+  }
+  return (
+    <DialogShell title={c("inboxBindTitle", { name: row.name })} onClose={close}>
+      <div className={DIALOG_BODY}>
+        <div className={FIELD}>
+          <span className={FIELD_LABEL}>{c("inboxGoesTo")}</span>
+          <Select
+            label={c("inboxGoesTo")}
+            value={pick}
+            picks={[
+              { value: "", label: c("inboxDeliverOnly") },
+              ...bots.map((bot) => ({ value: bot.id, label: c("inboxStartsBot", { name: bot.name }) })),
+            ]}
+            onPick={setPick}
+          />
+        </div>
+        <p className="m-0 text-warning">
+          {c("inboxBindRisk")} {c("inboxBindLater")}
+        </p>
+        <ErrorLine className="m-0">{error}</ErrorLine>
+        <div className={ACTIONS}>
+          <Button onClick={close}>{t("dialog.cancel")}</Button>
+          <Button tone="primary" disabled={busy || pick === (row.bot?.id ?? "")} onClick={() => void save()}>
+            {c("inboxBindSave")}
+          </Button>
+        </div>
+      </div>
+    </DialogShell>
+  )
+}
+
+export const seenAs = (row: ChannelRow) => ({
+  createdAt: row.createdAt,
+  bot: row.bot ? { id: row.bot.id, createdAt: row.bot.createdAt } : null,
+  issuedAt: row.issuedAt ?? null,
+})
+
+export async function issueToken(
+  model: AppModel,
+  id: string,
+  only: {
+    readonly claim?: string
+    readonly botTask?: string
+    readonly pending?: boolean
+    readonly expect?: ReturnType<typeof seenAs>
+  } = {},
+): Promise<void> {
+  const created = await model.client.request<Created>("inbox.tokenIssue", { id, ...only })
+  dialog.set(<SecretDialog created={created} onClose={() => dialog.set(null)} />)
+}
+
+export const channelError = (err: unknown): string =>
+  (err as { code?: unknown }).code === "STALE" ? c("inboxStale") : errorText(err)
+
+const claimRefused = (err: unknown): string => {
+  const code = (err as { code?: unknown }).code
+  return code === "ALREADY_CLAIMED"
+    ? c("inboxClaimDone")
+    : code === "TOKEN_NOT_FOUND" || code === "STALE"
+      ? c("inboxClaimGone")
+      : errorText(err)
+}
+
+type Claim = { state: "loading" } | { state: "ready"; row: ChannelRow } | { state: "refused"; why: string }
+
+export function ClaimDialog({ model, link, taskId }: { model: AppModel; link: string; taskId?: string }) {
+  const [tokenId = "", claim = ""] = link.split(".")
+  const [view, setView] = useState<Claim>({ state: "loading" })
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const close = () => dialog.set(null)
+  useEffect(() => {
+    model.client.request<Status>("inbox.status").then(
+      (status) => {
+        const row = status.tokens.find((token) => token.id === tokenId)
+        if (!row) return setView({ state: "refused", why: c("inboxClaimGone") })
+        if (!row.pending || row.claim !== claim) return setView({ state: "refused", why: c("inboxClaimDone") })
+        if (!row.bot?.ready || row.bot.taskId !== taskId)
+          return setView({ state: "refused", why: c("inboxClaimOther") })
+        setView({ state: "ready", row })
+      },
+      (err: unknown) => setView({ state: "refused", why: errorText(err) }),
+    )
+  }, [model, tokenId, claim, taskId])
+  const name = view.state === "ready" ? view.row.name : tokenId
+  return (
+    <DialogShell title={c("inboxClaimTitle", { name })} onClose={close}>
+      <div className={DIALOG_BODY}>
+        {view.state === "ready" && (
+          <>
+            <p className="m-0">{c("inboxClaimBody", { bot: view.row.bot?.name ?? "" })}</p>
+            <p className="m-0 text-warning">{c("inboxBindRisk")}</p>
+          </>
+        )}
+        {view.state === "refused" && <p className="m-0">{view.why}</p>}
+        <ErrorLine className="m-0">{error}</ErrorLine>
+        <div className={ACTIONS}>
+          <Button onClick={close}>{t("dialog.cancel")}</Button>
+          {view.state === "ready" && (
+            <Button
+              tone="primary"
+              disabled={busy}
+              onClick={() => {
+                setBusy(true)
+                issueToken(model, tokenId, { claim, botTask: taskId }).catch((err: unknown) => {
+                  setError(claimRefused(err))
+                  setBusy(false)
+                })
+              }}
+            >
+              {c("inboxIssue")}
+            </Button>
+          )}
+        </div>
+      </div>
+    </DialogShell>
+  )
+}
+
+export const isInboxGroup = (model: AppModel, repo: string): boolean =>
+  model.tasks.get()?.tasks.some((task) => task.connector === "inbox" && task.repo === repo) === true
+
+export function openNewChannel(model: AppModel): void {
+  void import("./settings-inbox-connector.tsx").then(({ NewTokenDialog }) =>
+    dialog.set(<NewTokenDialog model={model} />),
+  )
+}

@@ -9,6 +9,7 @@ import { openNewBot } from "./bots-dialog.tsx"
 import { botNeedsCount, isBot, loadBotFace, watchNewBots } from "./bots.ts"
 import { useEngineIcons } from "./engine-icons.ts"
 import { t, useLocale } from "./i18n/index.ts"
+import { isInboxGroup, openNewChannel } from "./inbox-channel.tsx"
 import { availableAttention } from "./inbox.ts"
 import { LaunchRows, useLaunches } from "./launches.tsx"
 import { enterWorkspace } from "./layout.ts"
@@ -218,7 +219,9 @@ export const RailView = memo(function RailView({ model, narrow }: { model: AppMo
     const next: RowHandlers = {
       onNewTask: () => {
         const row = latestRef.current.rowsById.get(rowId)
-        if (row?.id === `project:${BOTS_KEY}`) openNewBot(latestRef.current.model)
+        const model = latestRef.current.model
+        if (row?.id === `project:${BOTS_KEY}`) openNewBot(model)
+        else if (row?.kind === "project" && isInboxGroup(model, row.repo)) openNewChannel(model)
         else if (row?.kind === "project" && !row.noProject) startNewTask(row.repo, row.machine)
       },
       onToggleFold: () => {

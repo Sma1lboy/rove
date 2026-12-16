@@ -47,6 +47,21 @@ export interface DaemonRuntimeAdapter {
     socketPath: string,
     route?: { readonly machine?: string; readonly forwarded?: boolean; readonly from?: string },
   ): Promise<ApiEnvelope>
+  botInfo?(
+    id: string,
+  ): { readonly name: string; readonly createdAt: string; readonly taskId?: string; readonly paused?: boolean } | null
+  deliverToBot?(
+    socketPath: string,
+    bot: { readonly id: string; readonly createdAt: string },
+    prompt: string,
+    source: {
+      readonly marker: string
+      readonly tokenId: string
+      readonly sender: string
+      readonly text: string
+      readonly images: readonly string[]
+    },
+  ): Promise<{ readonly taskId: string }>
   openSandbox?(onProgress: (line: string) => void): Promise<string>
   ownSandbox?(alias: string, added: unknown): Promise<void>
   closeSandbox?(alias: string): Promise<void>

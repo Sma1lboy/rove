@@ -1,5 +1,6 @@
 import { useState } from "react"
 import { t } from "./i18n/index.ts"
+import { type BoundBot, canBind, targetText } from "./inbox-channel.tsx"
 import {
   PhoneConfirmSheet,
   PhoneConnectorActionRow,
@@ -26,10 +27,14 @@ export interface InboxPhoneToken {
   readonly burst: number
   readonly daily?: number
   readonly expiresAt?: string
+  readonly createdAt: string
   readonly lastUsedAt: string | null
   readonly last24h: { readonly accepted: number; readonly rejected: number }
   readonly recent: readonly { readonly at: string; readonly accepted: boolean; readonly reason: string }[]
   readonly taskId?: string | null
+  readonly bot?: BoundBot | null
+  readonly pending?: boolean
+  readonly issuedAt?: string | null
 }
 
 export interface InboxPhoneStatus {
@@ -51,33 +56,49 @@ function PhoneTokenCard({
   row,
   onOpen,
   onRevoke,
+  onBind,
+  onIssue,
 }: {
   row: InboxPhoneToken
   onOpen: (taskId: string) => void
   onRevoke: () => Promise<void>
+  onBind: () => void
+  onIssue: () => Promise<void>
 }) {
   const [confirming, setConfirming] = useState(false)
+  const [reissue, setReissue] = useState(false)
   const [busy, setBusy] = useState(false)
+  const chat = row.bot ? (row.bot.taskId ?? null) : (row.taskId ?? null)
+  const issue = () => {
+    setBusy(true)
+    void onIssue().finally(() => {
+      setBusy(false)
+      setReissue(false)
+    })
+  }
   const limits = [
     c("inboxRateValue", { rate: rateText(row.rate), burst: row.burst }),
     row.daily ? c("inboxDaily", { daily: row.daily }) : "",
     row.expiresAt ? c("inboxExpires", { date: when(row.expiresAt) }) : "",
   ].filter(Boolean)
-  const subtitle = row.routineId
-    ? (row.routineName ?? c("inboxMissingRoutine"))
-    : c(row.agent ? "inboxStartsAgent" : "inboxKeeps")
+  const subtitle =
+    targetText(row) ??
+    (row.routineId ? (row.routineName ?? c("inboxMissingRoutine")) : c(row.agent ? "inboxStartsAgent" : "inboxKeeps"))
   return (
     <>
       <PhoneGroup>
         <PhoneConnectorHeader title={row.name} badge={row.id !== row.name ? row.id : undefined} note={subtitle} />
+        {canBind(row) && (
+          <PhoneConnectorRow label={c("inboxGoesTo")} value={c("inboxChange")} accent chevron onClick={onBind} />
+        )}
         {!row.routineId &&
-          (row.taskId ? (
+          (chat ? (
             <PhoneConnectorRow
               label={c("chatAgent")}
               value={c("chatOpen")}
               accent
               chevron
-              onClick={() => onOpen(row.taskId as string)}
+              onClick={() => onOpen(chat)}
             />
           ) : (
             <PhoneFact label={c("chatAgent")}>
@@ -98,17 +119,38 @@ function PhoneTokenCard({
                     {shortWhen(d.at)}
                   </time>
                   <span className={d.accepted ? "text-diff-added" : "text-diff-removed"}>
-                    {d.accepted ? c("inboxAccepted") : c("inboxRefused", { reason: d.reason })}
+                    {d.accepted
+                      ? c(d.reason === "sent_to_bot" ? "inboxSentToBot" : "inboxAccepted")
+                      : c("inboxRefused", { reason: d.reason })}
                   </span>
                 </li>
               ))}
             </ul>
           </PhoneConnectorStackRow>
         )}
+        {row.pending && <PhoneFact label={c("inboxToken")}>{c("inboxPending")}</PhoneFact>}
+        <PhoneConnectorActionRow
+          tone="accent"
+          disabled={busy}
+          onClick={() => (row.pending ? issue() : setReissue(true))}
+        >
+          {c(row.pending ? "inboxIssue" : "inboxReissue")}
+        </PhoneConnectorActionRow>
         <PhoneConnectorActionRow tone="danger" disabled={busy} onClick={() => setConfirming(true)}>
           {c("inboxRevoke")}
         </PhoneConnectorActionRow>
       </PhoneGroup>
+      {reissue && (
+        <PhoneConfirmSheet
+          title={row.name}
+          body={c("inboxReissueBody")}
+          confirmLabel={c("inboxReissue")}
+          cancelLabel={t("dialog.cancel")}
+          busy={busy}
+          onConfirm={issue}
+          onClose={() => setReissue(false)}
+        />
+      )}
       {confirming && (
         <PhoneConfirmSheet
           title={row.name}
@@ -140,6 +182,8 @@ export function InboxConnectorPhone(props: {
   onRotate: () => void
   onOpenTask: (taskId: string) => void
   onRevokeToken: (id: string) => Promise<void>
+  onBind: (row: InboxPhoneToken) => void
+  onIssue: (id: string) => Promise<void>
 }) {
   const [confirmRotate, setConfirmRotate] = useState(false)
   const address = props.status?.address
@@ -191,6 +235,8 @@ export function InboxConnectorPhone(props: {
               row={row}
               onOpen={props.onOpenTask}
               onRevoke={() => props.onRevokeToken(row.id)}
+              onBind={() => props.onBind(row)}
+              onIssue={() => props.onIssue(row.id)}
             />
           ))}
         </div>
