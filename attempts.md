@@ -773,3 +773,11 @@ Run 1 (patched) exited 0, nothing past tolerance: firstFrame 416.1, boot.ready 1
 **Why no attempt.** Unchanged from 12-09 to 12-14: every count above floor waits on an owner call (#2897 sidebar age, 12-06; `openTask` Enter in perf-measure, 12-02; keymap unmount fix as a hand PR, 12-13, still not on main) or on the tombstone-burst levers judged not worth a PR (12-08 a–c).
 
 **Sandbox:** as 12-14. `git submodule update --init vendor/opentui`; `ELECTRON_SKIP_BINARY_DOWNLOAD=1 bun install --frozen-lockfile` passed first try; `/tmp/pwshim/chromium_headless_shell-{1228,1243}` dir symlinks → `/opt/pw-browsers/chromium_headless_shell-1243`.
+
+## 2026-12-16 — notes, no attempt (main 8b042cb)
+
+**No regression.** Two runs, both exit 1 on the idle burst. Run 1 read idle commit.sidebar/root 10, frame 8, plus switch paintRow/styled 2.7 with feed 0.8 (the `openTask` Enter swing, 12-02). Run 2 read commit.sidebar/root 7, frame 7, commit.workspace 3, stateNotify 4, stateListener 15. That is #2897's seconds-precision sidebar age plus the tab tombstones, the same as 12-06 to 12-15. switch commit.root 6, workspace 5, sidebar 2, overlay 3, spawns 0; typing at floor. typing.echo 130 → 41 ✓ and boot.ready 2474 → 1274 come from the fast sandbox, so the baseline was not moved. 15 commits since 2b9bf9d (#3543–#3559). All are bots, web or iOS, plus `perf(web)` #3552, which is off the TUI paths. None moved a count. No open issues of any kind. Tonight's history line is run 2.
+
+**Why no attempt.** Unchanged since 12-09. Every count above floor waits on an owner call: #2897's sidebar age (12-06), the `openTask` Enter in perf-measure (12-02), and the keymap unmount fix as a hand PR (12-13; `useLayoutEffect` cleanup still absent from `tui-react/lib/keymap.ts`). The tombstone-burst levers (12-08 a–c) were judged not worth a PR.
+
+**Sandbox:** as 12-15. `git submodule update --init vendor/opentui`; the first `bun install --frozen-lockfile` failed on the rove-desktop postinstall and the re-run passed; `/tmp/pwshim/chromium_headless_shell-{1228,1243}` dir symlinks → `/opt/pw-browsers/chromium_headless_shell-1243` (`chrome-linux/` does not exist there, so the per-file symlink recipe in the routine prompt does not apply).
