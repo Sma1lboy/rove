@@ -21,7 +21,7 @@ and a later token with the same id starts unbound.
 | RPC | What it does |
 |---|---|
 | `inbox.tokenAdd` + `bot`, `pending`, `botTask` | Bound at birth. `pending` returns no secret and a claim. CLI and web first read `features` from `inbox.status` and refuse before creating anything when the daemon lacks `bot`; nothing is made and then revoked |
-| `inbox.tokenBind {id, bot\|null, expect, botTask}` | Bind, rebind or unbind a notify-only channel. Affects later messages only |
+| `inbox.tokenBind {id \| ids, bot\|null, expect, botTask, asBot}` | Bind, rebind or unbind notify-only channels, all in one write or none. `ids` takes ids or exact names (two channels with one name: `AMBIGUOUS`). Affects later messages only |
 | `inbox.tokenIssue {id, expect \| claim+botTask}` | A new secret, shown once; the old one stops at once. The web always sends what it saw; `rove inbox token issue` is the owner's explicit rotation and sends nothing |
 | `inbox.status` | `features`; each token adds `bot: {id, createdAt, name, ready, taskId}`, `pending`, `claim`, `issuedAt` |
 
@@ -58,12 +58,20 @@ CLI makes a **pending** channel (no secret, a random `claim`) and prints `[Get t
 The owner presses it in that chat; the dialog checks the live record (still pending, same claim, bound to the bot
 whose chat this is) and then calls `inbox.tokenIssue {id, claim}`. The daemon hands out a secret only while the record
 has no hash and the claim matches, so the link works once. Binding, unbinding, revoking or expiry clears the claim,
-so an old dialog or link cannot hand a secret out for a changed channel. `bind`, `unbind` and `issue` refuse from a bot
-session. The secret appears only in the owner's dialog; the bot's transcript holds the link, and `inbox.json` the hash.
+so an old dialog or link cannot hand a secret out for a changed channel. `issue` refuses from a bot session. The secret appears only in the owner's dialog; the bot's transcript holds the link, and `inbox.json` the hash.
 
 Text in a message cannot create, bind or issue anything: those are owner RPCs, and the bot's rules say external text
 never authorises them. A bot with shell access could still read state files or call the socket itself; this keeps the
 secret out of the conversation, it does not sandbox the bot.
+
+## A bot taking existing channels
+
+The owner may tell a bot to take channels that already exist. From a bot's own session `token bind <id|name>... --bot self`
+and `token unbind` send `asBot` and `botTask`; the daemon refuses (`NOT_YOURS`) unless that bot exists, is not paused and owns
+that chat, the target is that bot or notify, and every channel being unbound is bound to it. It may take a channel from
+another bot (the owner asked); it cannot give one to another bot or unbind another bot's. No confirmation step: the CLI
+prints what changed and the bot says it in one line. The daemon cannot tell who is calling its socket, so this guards the
+bot's own CLI path; a bot with a shell is not sandboxed.
 
 ## Stale views
 

@@ -270,23 +270,49 @@ export const INBOX_HANDLERS: readonly DaemonRequestHandler[] = [
   {
     name: "inbox.tokenBind",
     async handle(payload, ctx) {
-      const id = requireString(payload, "id")
+      const ids = (payload as { ids?: unknown }).ids
+      if (ids !== undefined && (!Array.isArray(ids) || ids.length === 0 || !ids.every((v) => typeof v === "string")))
+        throw new InboxError("ids: a list of channel ids or names", "BAD_ARGS")
+      const refs = (ids as string[] | undefined) ?? [requireString(payload, "id")]
       const botId = optionalString(payload, "bot")
       const botTask = optionalString(payload, "botTask")
       const bot = botId ? bindingFor(ctx, botId) : null
+      const asBotId = optionalString(payload, "asBot")
+      let asBot: InboxBotBinding | undefined
+      if (asBotId !== undefined) {
+        asBot = bindingFor(ctx, asBotId)
+        const me = ctx.runtime.botInfo?.(asBotId)
+        if (!botTask || me?.taskId !== botTask || me.paused)
+          throw new InboxError("only a bot's own, running session can change its channels", "NOT_YOURS")
+        if (bot && bot.id !== asBot.id)
+          throw new InboxError("a bot can bind channels only to itself, never to another bot", "NOT_YOURS")
+      }
       if (bot && botTask !== undefined && ctx.runtime.botInfo?.(bot.id)?.taskId !== botTask)
         throw new InboxError("that bot changed since you looked; reload and pick again", "STALE")
-      const bound = await inboxStore().bindToken(id, bot, expectOf(payload))
+      const expect = expectOf(payload)
+      if (expect && refs.length !== 1) throw new InboxError("expect goes with one channel", "BAD_ARGS")
+      const bound = await inboxStore().bindTokens(refs, bot, {
+        ...(expect ? { expect } : {}),
+        ...(asBot ? { asBot } : {}),
+      })
       if ("error" in bound) {
         const why = {
-          NOT_FOUND: `no channel ${id}`,
-          NOT_NOTIFY: "only a notify-only channel can go to a bot: this one starts an agent or a routine",
-          EXPIRED: "this channel has expired; make a new one",
+          NOT_FOUND: `no channel ${bound.ref}`,
+          AMBIGUOUS: `more than one channel is called ${bound.ref}; use an id: ${"ids" in bound ? bound.ids.join(", ") : ""}`,
+          NOT_NOTIFY: `${bound.ref} starts an agent or a routine; only a notify-only channel can go to a bot`,
+          EXPIRED: `${bound.ref} has expired; make a new one`,
           STALE: "this channel changed since you looked; reload and try again",
+          NOT_YOURS: `${bound.ref} goes to another bot; only the owner can take it off that bot`,
         }[bound.error]
         throw new InboxError(why, bound.error === "NOT_FOUND" ? "TOKEN_NOT_FOUND" : bound.error)
       }
-      return { id, bot: boundBot(ctx, bound.bot) }
+      const named = (t: InboxToken) => ({ id: t.id, name: t.name })
+      return {
+        id: refs.length === 1 ? (bound.changed[0] ?? bound.unchanged[0])?.id : undefined,
+        bot: boundBot(ctx, bot ?? undefined),
+        changed: bound.changed.map(named),
+        unchanged: bound.unchanged.map(named),
+      }
     },
   },
   {

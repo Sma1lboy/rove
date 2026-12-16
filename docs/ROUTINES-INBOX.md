@@ -32,6 +32,8 @@ rove inbox token issue ci                          # a new secret; the old one s
 
 Ask a bot for a channel in its chat ("make a way for my deploy script to message you") and it runs `rove inbox token add --bot self`. From a bot's session that makes a channel with no secret and prints a link; press it in the chat to see the address, key and token once. The bot never sees them. The link works once, and stops working when the channel is changed, revoked or expires. A bot that can run shell commands can still read Rove's state files: this keeps the secret out of its conversation, it is not a sandbox.
 
+Ask a bot to take channels you already have ("both of those") and it runs `rove inbox token bind <id|name>... --bot self` itself. It takes effect at once, with no extra confirmation, and the bot says in one line which channels now go to it. Several channels change together or not at all. From a bot's session it can bind only to itself (taking a channel off another bot included), `unbind` gives back only channels bound to it, and `--agent` or routine tokens stay out of reach. Binding changes where later messages go; it never touches or shows a token.
+
 Connectors → Inbox and the **+** on the External messages group make channels, show where each one goes, and change it.
 
 Messages render as Markdown and can include up to 4 pictures (`--image`, PNG/JPEG/GIF/WebP; 1 MB max per request / ~700 KB for images, 4 MB/hour per token).

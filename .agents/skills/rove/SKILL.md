@@ -3,7 +3,7 @@ name: rove
 description: Use when controlling Rove tasks, parallel coding attempts, hosted agent sessions, task lifecycle, or the daemon-owned issue tracker from a shell. Also use when asked to build or change a Rove mod (模组): actions, events, panes, settings, a native panel, built in one turn from a one-line request. Also use when asked to change how Rove looks (外观, 主题, a theme, "make Rove cyberpunk"): write the theme and switch Rove to it in the same turn. Also the ONLY channel for messaging another agent session on this machine — `rove api send`, never a peer/MCP side channel.
 ---
 
-<!-- rove-skill-version: 184 — bump in lockstep with ROVE_SKILL_VERSION (src/lib/skill-install.ts). -->
+<!-- rove-skill-version: 185 — bump in lockstep with ROVE_SKILL_VERSION (src/lib/skill-install.ts). -->
 
 # Rove shell control
 
@@ -279,7 +279,7 @@ Find your section by what you were ASKED, not by Rove's noun for it:
 |---|---|
 | schedule / recur / cron / "every morning" / "keep messaging one window" / 定时 / 每天自动 | routines |
 | make a bot (a standing personal agent) / 建一个 bot | One command: `rove api bot-create --name Scout --prompt "Each morning, tell me which of my pull requests need me."` makes it, opens its pinned session and sends its first message, so it is in the sidebar and greets the owner with no `send` from you. Returns `bot.id`, `home`, `taskId`. `--soul-file PATH` gives its whole SOUL.md in place of `--prompt`; `--hello TEXT` its first thing to do (`--no-hello` when you will send it yourself); `--engine`, `--model`, `--look JSON` the rest. `--from URL\|PATH` installs a bot package (JSON `{ name, id?, prompt?, soul?, routines?, requires? }`; `soul` is its whole SOUL.md, `routines` deliver into its chat, `requires` stops the install with BOT_REQUIREMENTS_MISSING when a connector, mod or CLI is missing). `bots` lists them. Are you a bot yourself? Follow the make-bot skill in your home: the owner approves the draft first and you pass `--gate g-N` (`BOT_NEEDS_OWNER_OK` without it) |
-| let an outside agent (Grok Bot, a CI job) send the owner a message / 外部消息 / 收件箱 / inbox token | not `rove api`: `rove inbox token add --name N` prints the token once plus the prompt to hand that agent. Messages are rows in the External messages workspace; add `--agent` only when the owner wants that sender able to start an agent (`--to routine:<id>` starts a routine instead, `--bot <id>` makes every message a turn in that bot's chat); `rove inbox --help` |
+| let an outside agent (Grok Bot, a CI job) send the owner a message / 外部消息 / 收件箱 / inbox token | not `rove api`: `rove inbox token add --name N` prints the token once plus the prompt to hand that agent. Messages are rows in the External messages workspace; add `--agent` only when the owner wants that sender able to start an agent (`--to routine:<id>` starts a routine instead, `--bot <id>` makes every message a turn in that bot's chat). A bot the owner asks to take existing channels runs `rove inbox token bind <id\|name>... --bot self` (`unbind` gives back its own); it takes effect at once, several in one go; `rove inbox --help` |
 | a GitHub issue, "file it upstream" / 提 issue | workitems |
 | track work in Rove's own backlog, move a kanban card | issues |
 | remember this for the repo, leave a field note / 记一笔 | drive |

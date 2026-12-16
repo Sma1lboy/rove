@@ -13,8 +13,8 @@ const CLI = `${ROVE_PRODUCT_NAME} inbox`
 const USAGE = `Usage:
   ${CLI} token add --name NAME [--id ID] [--agent | --to routine:ID | --bot BOT|self] [--rate 2/s] [--burst 5] [--daily N] [--expires 30d] [--server URL] [--json]
   ${CLI} token list [--json]
-  ${CLI} token bind ID --bot BOT       later messages go to that bot's chat as a turn it handles
-  ${CLI} token unbind ID               back to notify only
+  ${CLI} token bind ID|NAME... --bot BOT|self   later messages go to that bot's chat as a turn it handles
+  ${CLI} token unbind ID|NAME...                back to notify only
   ${CLI} token issue ID                a new secret, shown once; the old one stops at once
   ${CLI} token revoke ID
   ${CLI} rotate [--server URL]        new address and key; every old address stops working
@@ -26,7 +26,9 @@ your default engine on it, marked untrusted, and only for a token made with --ag
 token's messages are always shown only. --to makes an agent message start that routine instead.
 --bot sends every message into that bot's own chat, as a turn it handles: whoever holds the token
 can then make the bot work and spend its engine quota. Run from a bot's own session, add --bot
-makes a channel with no secret yet and prints a link the owner presses to get it, once.
+makes a channel with no secret yet and prints a link the owner presses to get it, once. From a bot's
+session, bind --bot self takes existing notify-only channels (or ones on another bot) at once, and unbind
+gives back only channels bound to that bot; several at once all change or none do.
 NAME is what you read (any language); ID is the handle revoke takes, lowercase ASCII, made from NAME
 when not given (or token-<hex> when NAME has no ASCII letters).`
 
@@ -215,16 +217,35 @@ ${link}`,
       allowPositionals: true,
       options: { bot: { type: "string" } },
     })
-    const id = positionals[0]
-    if (!id || positionals.length !== 1) throw new UsageError(`token ${verb} needs an id (\`token list\` shows it)`)
+    if (positionals.length === 0)
+      throw new UsageError(`token ${verb} needs channel ids or names (\`token list\` shows them)`)
     if (verb === "bind" && !values.bot) throw new UsageError("token bind needs --bot BOT")
-    ownerOnly("Changing where a channel goes")
+    const me = selfBot()
     const bot = verb === "bind" ? await botTarget(values.bot as string) : null
-    const res = await rpc<{ bot: { id: string; name: string | null } | null }>("inbox.tokenBind", { id, bot })
-    if (!res.bot) return void console.log(`${id} is notify only again. The bot gets nothing more from it.`)
+    if (me && bot && bot !== me.id)
+      throw new Error(
+        "a bot binds channels only to itself (--bot self); another bot's routes are the owner's to change",
+      )
+    const res = await rpc<{
+      bot: { id: string; name: string | null } | null
+      changed: { id: string; name: string }[]
+      unchanged: { id: string; name: string }[]
+    }>("inbox.tokenBind", {
+      ids: positionals,
+      bot,
+      ...(me ? { asBot: me.id, botTask: process.env.ROVE_TASK_ID } : {}),
+    })
+    const names = (rows: { name: string }[]) => rows.map((r) => `"${r.name}"`).join(", ")
+    const where = res.bot ? (me ? "you" : (res.bot.name ?? res.bot.id)) : "notify only"
+    if (res.unchanged.length)
+      console.log(`Already ${res.bot ? `going to ${where}` : "notify only"}: ${names(res.unchanged)}.`)
+    if (!res.changed.length) return
     console.log(
-      `${id} now goes to ${res.bot.name ?? res.bot.id}. Whoever already holds its token can start turns there and spend its engine quota; messages already received stay where they are.`,
+      res.bot
+        ? `${names(res.changed)} now go${res.changed.length === 1 ? "es" : ""} to ${where}. Whoever already holds a token can start turns there and spend its engine quota; messages already received stay where they are.`
+        : `${names(res.changed)} ${res.changed.length === 1 ? "is" : "are"} notify only again. ${me ? "You get" : "The bot gets"} nothing more from ${res.changed.length === 1 ? "it" : "them"}.`,
     )
+    if (me) console.log("Tell the owner in one line what you bound or unbound, by name.")
     return
   }
   if (verb === "issue") {
