@@ -1,9 +1,9 @@
+import { engineSpec } from "@sma1lboy/rove-core/engine/engine-spec.ts"
 import {
-  engineSpec,
   engineStatusPrefixes,
   isEnginePlaceholderTitle,
   stripEngineStatusPrefix,
-} from "@sma1lboy/rove-core/engine/engine-spec.ts"
+} from "@sma1lboy/rove-core/engine/engine-title.ts"
 import { sniffProtocolFromTitle } from "@sma1lboy/rove-core/engine/protocol-sniff.ts"
 import { t } from "@sma1lboy/rove-core/i18n/index.ts"
 import { pathLeaf } from "@sma1lboy/rove-core/lib/path-helpers.ts"

@@ -62,7 +62,6 @@ import {
 import { trustPiWorktree } from "./pi-local/trust.ts"
 import type { EngineRegistryEntry } from "./registry.ts"
 import type { EngineScreenManifest } from "./screen-state.ts"
-import { stripStatusPrefix, titleIsPlaceholder, titleSessionId, titleTurnHint } from "./terminal-title.ts"
 import { vendorAgentDir, vendorConfigHome } from "./vendor-home.ts"
 
 export type EngineAdapterKey =
@@ -129,6 +128,7 @@ export const BUILTIN_ENGINE_SPECS: Record<BuiltinVendorId, EngineSpec> = {
       statusPrefixes: ["✳", "⠂", "⠐", "◐", "◑"],
       workingPrefixes: ["⠂", "⠐", "◐", "◑"],
     },
+    programStatus: { app: "claude-code", turnOverWhileWorking: /^\d+ [\w ,]+ still running$/ },
     sessionIdentity: {
       pinFlag: "--session-id",
       sessionControlFlags: ["--session-id", "--resume", "-r", "--continue", "-c", "--from-pr"],
@@ -462,31 +462,6 @@ export function remoteNotesFiles(): readonly RemoteNotesFile[] {
 
 export function identifiableEngineIds(): readonly VendorId[] {
   return [...BUILTIN_VENDORS, ...CONTRIB_ENGINE_IDS, ...modEngineIds()]
-}
-
-const ALL_STATUS_PREFIXES: readonly string[] = [
-  ...new Set(Object.values(BUILTIN_ENGINE_SPECS).flatMap((spec) => spec.terminalTitle?.statusPrefixes ?? [])),
-]
-
-export function engineStatusPrefixes(vendor: VendorId): readonly string[] {
-  const declared = engineSpec(vendor).terminalTitle?.statusPrefixes
-  return declared && declared.length > 0 ? declared : ALL_STATUS_PREFIXES
-}
-
-export function stripEngineStatusPrefix(title: string, vendor: VendorId | null | undefined): string {
-  return stripStatusPrefix(title, vendor ? engineStatusPrefixes(vendor) : ALL_STATUS_PREFIXES)
-}
-
-export function engineTitleTurnHint(vendor: VendorId, title: string): "working" | "rest" | null {
-  return titleTurnHint(engineSpec(vendor).terminalTitle, title)
-}
-
-export function engineSessionIdFromTitle(vendor: VendorId, title: string): string | null {
-  return titleSessionId(engineSpec(vendor).terminalTitle, title)
-}
-
-export function isEnginePlaceholderTitle(title: string, vendor: VendorId): boolean {
-  return titleIsPlaceholder(engineSpec(vendor).terminalTitle, title)
 }
 
 export function getCapabilities(vendor: VendorId): EngineCapabilities | undefined {

@@ -51,6 +51,7 @@ export function parseProgramStatusEvent(value: unknown): ProgramStatusEvent | nu
         ? { kind: raw.kind }
         : {}),
       ...("msg" in raw && typeof raw.msg === "string" ? { msg: raw.msg.slice(0, 2048) } : {}),
+      ...("app" in raw && typeof raw.app === "string" ? { app: raw.app.slice(0, 32) } : {}),
     }
   }
   return { key: value.key, generation: value.generation, revision: value.revision, at: value.at, status }

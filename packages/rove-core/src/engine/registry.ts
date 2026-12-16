@@ -106,6 +106,7 @@ export interface EngineRegistryEntry {
   readonly capabilities?: EngineCapabilities
   readonly identity?: EngineIdentity
   readonly terminalTitle?: EngineTerminalTitle
+  readonly programStatus?: { readonly app: string; readonly turnOverWhileWorking: RegExp }
   readonly sessionIdentity?: EngineSessionIdentity
   readonly quotaUsage?: (configDir?: string) => Promise<EngineQuotaUsage | null>
   readonly firstMessageDelivery?: "argv" | "paste"
@@ -128,17 +129,20 @@ export interface EngineRegistryEntry {
 
 export { EMPTY_HISTORY }
 export {
-  engineSessionIdFromTitle,
   engineSpec,
-  engineStatusPrefixes,
-  engineTitleTurnHint,
   getCapabilities,
   identifiableEngineIds,
-  isEnginePlaceholderTitle,
   remoteNotesFiles,
-  stripEngineStatusPrefix,
   vendorsWithEffortLevels,
 } from "./engine-spec.ts"
+export {
+  engineSessionIdFromTitle,
+  engineStatusPrefixes,
+  engineTitleTurnHint,
+  isEnginePlaceholderTitle,
+  programStatusTurnOver,
+  stripEngineStatusPrefix,
+} from "./engine-title.ts"
 
 function customEngineEntry(vendor: VendorId): EngineRegistryEntry {
   return {

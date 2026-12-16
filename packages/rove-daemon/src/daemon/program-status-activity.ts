@@ -10,6 +10,7 @@ const DEFAULT_AUTH_GRACE_MS = 3_000
 export interface ProgramStatusActivityOptions {
   readonly authGraceMs?: number
   readonly now?: () => number
+  readonly turnOver?: (app: string | undefined, msg: string | undefined) => boolean
 }
 
 function isStale(previous: ProgramStatusEvent | undefined, event: ProgramStatusEvent): boolean {
@@ -58,7 +59,7 @@ export function programStatusActivity(
       return
     }
     if (!ownClaim && activity.hasHookSince(taskId, tabId, event.at)) return
-    const report = statusActivity(event.status)
+    const report = statusActivity(event.status, options?.turnOver?.(event.status.app, event.status.msg))
     next.owns = activity.reportProgramStatus(taskId, tabId, report.kind, report.detail, undefined, event.at)
     const closed = deliveries ? await trackDeliveryTurn(deliveries, taskId, tabId, report.kind, report.detail) : false
     if (event.status.state === "idle") await inbox?.deleteEpisode(taskId, tabId)
