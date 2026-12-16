@@ -18,13 +18,10 @@ export function FileThumbs({ paths }: { paths: readonly string[] }) {
 export function ViaLabel({ via }: { via: MessageVia }) {
   if (via.connector === "inbox")
     return (
-      <span className={s.CHAT_VIA} data-tp-part="entry-via" data-owner={false}>
-        <span className={s.CHAT_VIA_WHO} title={via.tokenId}>
-          {via.sender}
-        </span>
-        <span aria-hidden="true">·</span>
+      <span className={s.CHAT_VIA_CHANNEL} data-tp-part="entry-via" data-owner={false} title={via.sender}>
         <Icon name="inbox" />
-        {t("transcript.cardVia.inbox")}
+        <span className="sr-only">{t("transcript.cardVia.inbox")}: </span>
+        <span className="truncate">{via.sender}</span>
       </span>
     )
   const icon = via.connector === "mod" ? "puzzle" : CONN_ICON[via.connector]

@@ -1,3 +1,5 @@
+import { realpath, stat } from "node:fs/promises"
+import { homedir } from "node:os"
 import type { DaemonRpc } from "@sma1lboy/rove-core/client/daemon-session.ts"
 import { withConnectorSources } from "@sma1lboy/rove-core/connectors/inbound-log.ts"
 import { sessionProtocol } from "@sma1lboy/rove-core/engine/engine-presets.ts"
@@ -6,6 +8,7 @@ import { type HistoryRange, type HistoryWindow, fullHistory } from "@sma1lboy/ro
 import type { EngineHistoryReader } from "@sma1lboy/rove-core/engine/registry.ts"
 import { taskSessionId } from "@sma1lboy/rove-core/engine/task-transcript.ts"
 import { readTabsSnapshot, taskEngineArgv } from "@sma1lboy/rove-core/tabs/tab-snapshot.ts"
+import type { TerminalTab } from "@sma1lboy/rove-core/tabs/terminal-tab-shapes.ts"
 import type { VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
 import { canonicalEngineTab } from "@sma1lboy/rove-daemon/daemon/engine-tabs"
 import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/protocol"
@@ -362,7 +365,9 @@ async function handleReadOutput(ctx: VerbContext): Promise<unknown> {
     deps,
   )
   const engineError = envelope.source === "history" && !tab ? await engineScreenError(task) : undefined
-  const startedOver = !tab && task.connector === "bot" && (await hadEarlierConversation(task, deps.history, envelope))
+  const startedOver =
+    readsStartedOver(task, ctx.args.str("cursor"), ctx.args.str("source")) &&
+    (await hadEarlierConversation(task, tab, readTabsSnapshot(task.id)?.tabs ?? [], deps.history, envelope))
   return {
     vendor: vendor ?? null,
     running: await running,
@@ -372,23 +377,53 @@ async function handleReadOutput(ctx: VerbContext): Promise<unknown> {
   }
 }
 
-async function hadEarlierConversation(
-  task: SerializedTask,
+export const readsStartedOver = (
+  task: Pick<SerializedTask, "connector">,
+  cursor: string | undefined,
+  source: string | undefined,
+): boolean => task.connector === "bot" && !cursor && !source
+
+export interface SessionTimes {
+  readonly born: number
+  readonly last: number
+}
+
+export async function hadEarlierConversation(
+  task: Pick<SerializedTask, "worktreePath">,
+  tabId: string | undefined,
+  tabs: readonly TerminalTab[],
   history: EngineHistoryReader | null,
-  envelope: ReadOutputEnvelope,
+  envelope: Pick<ReadOutputEnvelope, "history">,
+  times: (id: string, worktree: string) => Promise<SessionTimes | null> = sessionTimes(history),
 ): Promise<boolean> {
   if (!history || !task.worktreePath) return false
-  const tab = canonicalEngineTab(readTabsSnapshot(task.id)?.tabs ?? [])
+  const worktree = task.worktreePath
+  const tab = canonicalEngineTab(tabs)
+  if (tabId && tabId !== tab?.id) return false
   const current = envelope.history?.sessionId ?? (tab?.kind === "engine" ? tab.sessionId : undefined)
-  const ids = await history.listSessionIdsForWorktree(task.worktreePath).catch(() => [])
-  return ids.some((id) => id !== current)
+  const ids = await history.listSessionIdsForWorktree(worktree).catch(() => [])
+  const oldest = ids.find((id) => id !== current)
+  if (oldest === undefined) return false
+  if (!current) return true
+  const [now, then] = await Promise.all([times(current, worktree), times(oldest, worktree)])
+  return then !== null && (now === null || then.last <= now.born)
 }
+
+const sessionTimes =
+  (history: EngineHistoryReader | null) =>
+  async (id: string, worktree: string): Promise<SessionTimes | null> => {
+    const at = async (file: string | null | undefined) => (file ? await stat(file).catch(() => null) : null)
+    const st =
+      (await at(history?.transcriptFile?.(id, await realpath(worktree).catch(() => worktree), homedir()))) ??
+      (await at(await history?.transcriptPath(id, worktree).catch(() => null)))
+    return st ? { born: st.birthtimeMs || st.mtimeMs, last: st.mtimeMs } : null
+  }
 
 export const READ_OUTPUT_VERB: VerbSpec = {
   name: "read-output",
   group: "read",
   summary:
-    "Read what a task's engine is doing, newest first, as bounded JSON: the engine's own structured history when available, else a labeled terminal tail (typed fallbackReason). The first page is the LATEST — the last --limit messages or terminal lines. `cursor` pages forward and, once caught up, is the poll point: re-read with it to get only what the session wrote since (pair with `watch` to know when). `olderCursor` pages back through history. --tab tab-N reads one exact tab: its own conversation when it is an engine tab with one, else its terminal. Read-only — never attaches or types; the cursor stays pinned to one source/session/tab (SOURCE_CHANGED when it moved). A history read also carries `engineError` when the engine's screen ends on an error row it never wrote to its transcript (a turn that failed before replying). A bot's read carries `startedOver: true` when its home holds an earlier conversation than the one shown (after /clear).",
+    "Read what a task's engine is doing, newest first, as bounded JSON: the engine's own structured history when available, else a labeled terminal tail (typed fallbackReason). The first page is the LATEST — the last --limit messages or terminal lines. `cursor` pages forward and, once caught up, is the poll point: re-read with it to get only what the session wrote since (pair with `watch` to know when). `olderCursor` pages back through history. --tab tab-N reads one exact tab: its own conversation when it is an engine tab with one, else its terminal. Read-only — never attaches or types; the cursor stays pinned to one source/session/tab (SOURCE_CHANGED when it moved). A history read also carries `engineError` when the engine's screen ends on an error row it never wrote to its transcript (a turn that failed before replying). A bot's first page (no --cursor, no --source) carries `startedOver: true` when a conversation in its home ended before the one shown began (after /clear).",
   flags: [
     {
       name: "task-id",
