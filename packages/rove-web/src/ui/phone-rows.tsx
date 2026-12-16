@@ -1,17 +1,17 @@
-import { IconApps, IconClock, IconPlug, IconTerminal2 } from "@tabler/icons-react"
 import { Chevron } from "./chevron.tsx"
+import { Icon } from "./icon.tsx"
 import { CountBadge, GlassButton } from "./nav-button.tsx"
 
 export { PhoneGroupHead, PhoneStatusRow } from "@sma1lboy/rove-ui/phone.tsx"
 
 export function ScriptMark() {
-  return <IconTerminal2 className="block size-4.5 flex-none translate-y-px text-muted-foreground" aria-hidden="true" />
+  return <Icon name="terminal" size="md" className="block translate-y-px text-muted-foreground" />
 }
 
 export function RoutinesButton(props: { label: string; count: number; onClick: () => void }) {
   return (
     <GlassButton kind="routines" label={props.label} onClick={props.onClick}>
-      <IconClock className="size-5.5" aria-hidden="true" />
+      <Icon name="clock" size="lg" />
       {props.count > 0 && <CountBadge count={props.count} />}
     </GlassButton>
   )
@@ -20,7 +20,7 @@ export function RoutinesButton(props: { label: string; count: number; onClick: (
 export function ConnectorsButton(props: { label: string; onClick: () => void }) {
   return (
     <GlassButton kind="connectors" label={props.label} onClick={props.onClick}>
-      <IconPlug className="size-5.5" aria-hidden="true" />
+      <Icon name="plug" size="lg" />
     </GlassButton>
   )
 }
@@ -28,7 +28,7 @@ export function ConnectorsButton(props: { label: string; onClick: () => void }) 
 export function ExtensionsButton(props: { label: string; onClick: () => void }) {
   return (
     <GlassButton kind="extensions" label={props.label} onClick={props.onClick}>
-      <IconApps className="size-5.5" aria-hidden="true" />
+      <Icon name="apps" size="lg" />
     </GlassButton>
   )
 }

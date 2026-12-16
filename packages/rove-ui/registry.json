@@ -582,7 +582,7 @@
       "type": "registry:ui",
       "title": "ToolbarSearch",
       "description": "A search field with a magnifier and a clear button, the height of the other controls in a toolbar. Escape or the clear button empties it and keeps focus in it. Behaviour from @ui-sdk/react.",
-      "registryDependencies": ["@rove/theme", "@rove/cn", "@rove/text-field"],
+      "registryDependencies": ["@rove/theme", "@rove/cn", "@rove/text-field", "@rove/icons"],
       "dependencies": ["@tabler/icons-react", "@ui-sdk/react@0.1.0-beta.25", "@ui-sdk/core@0.1.0-beta.25"],
       "files": [
         {
@@ -734,6 +734,11 @@
           "path": "src/phone-wide.ts",
           "type": "registry:ui",
           "target": "@ui/rove/phone-wide.ts"
+        },
+        {
+          "path": "src/code-text.tsx",
+          "type": "registry:ui",
+          "target": "@ui/rove/code-text.tsx"
         }
       ]
     },
@@ -742,7 +747,7 @@
       "type": "registry:ui",
       "title": "Toaster",
       "description": "Pill toasts on sonner: Toaster is the host, showToast puts one up with a tone, an optional action and your own icon, dismissToast takes it down. ToastPill is the pill alone.",
-      "registryDependencies": ["@rove/theme"],
+      "registryDependencies": ["@rove/theme", "@rove/icons"],
       "dependencies": ["sonner", "@tabler/icons-react"],
       "files": [
         {
@@ -841,7 +846,7 @@
       "type": "registry:ui",
       "title": "Sheet",
       "description": "A bottom sheet for a phone: it rises from the bottom edge, drags down to dismiss, and closes on the scrim or Escape. SheetRow and SheetCheck are its rows; PickSheet is a ready-made pick-one list.",
-      "registryDependencies": ["@rove/theme"],
+      "registryDependencies": ["@rove/theme", "@rove/icons"],
       "dependencies": ["@tabler/icons-react", "@ui-sdk/core@0.1.0-beta.25"],
       "files": [
         {
@@ -910,7 +915,7 @@
       "type": "registry:ui",
       "title": "Chat composer",
       "description": "The pieces of a chat input bar: ChatBar lays them out, SendOrStop is the round send button that turns into stop, ContextRing shows how full the context is, PickerMenu is the list for @ and / completions, QueueRows are messages waiting their turn, JumpToLatest scrolls back down.",
-      "registryDependencies": ["@rove/theme"],
+      "registryDependencies": ["@rove/theme", "@rove/icons"],
       "files": [
         {
           "path": "src/chat-composer.tsx",
@@ -926,7 +931,7 @@
       "title": "CheckRow",
       "description": "A row you tick: a checkbox, an icon, a name with an optional second line, and room on the right for a button. The whole row is the label.",
       "dependencies": ["@tabler/icons-react"],
-      "registryDependencies": ["@rove/theme", "@rove/cn"],
+      "registryDependencies": ["@rove/theme", "@rove/cn", "@rove/icons"],
       "files": [
         {
           "path": "src/check-row.tsx",
@@ -941,7 +946,7 @@
       "title": "NavRow",
       "description": "One row of a sidebar's navigation: an icon, a label, the current page marked, and an optional plus at the end for the row that creates something.",
       "dependencies": ["@tabler/icons-react"],
-      "registryDependencies": ["@rove/theme", "@rove/cn"],
+      "registryDependencies": ["@rove/theme", "@rove/cn", "@rove/icons"],
       "files": [
         {
           "path": "src/nav-row.tsx",

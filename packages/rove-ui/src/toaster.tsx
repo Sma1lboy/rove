@@ -1,6 +1,6 @@
-import { IconX } from "@tabler/icons-react"
 import { type CSSProperties, type ReactNode, useEffect, useRef, useState } from "react"
 import { Toaster as Sonner, toast as sonner } from "sonner"
+import { Icon } from "./icon"
 import { usePhoneWide } from "./phone-wide"
 
 export type ToastTone = "info" | "success" | "warning" | "error" | "question"
@@ -70,7 +70,7 @@ export function ToastPill({
         {mark}
         <span className={PILL_TEXT}>{item.text}</span>
         <span className={PILL_CLOSE_MARK} aria-hidden="true">
-          <IconX className="size-3" stroke={2} />
+          <Icon name="close" size="xs" />
         </span>
       </button>
     )
@@ -84,7 +84,7 @@ export function ToastPill({
         {item.action.label}
       </button>
       <button type="button" className={PILL_CLOSE} onClick={onClose} aria-label={dismissLabel}>
-        <IconX className="size-3" stroke={2} aria-hidden="true" />
+        <Icon name="close" size="xs" />
       </button>
     </div>
   )

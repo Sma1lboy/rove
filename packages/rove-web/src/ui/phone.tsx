@@ -1,5 +1,4 @@
 import { PHONE_LIST, type PhoneAction, PhoneTitle } from "@sma1lboy/rove-ui/phone.tsx"
-import { IconKeyboardHide } from "@tabler/icons-react"
 import { type ReactNode, type Ref, useLayoutEffect, useRef, useState } from "react"
 import { createStore, useStore } from "../store.ts"
 import { GLASS_HOVER_IN, PRESS, SQUARE_BAR, glass } from "./glass.ts"
@@ -17,6 +16,7 @@ export {
   PhoneGroup,
   PhoneTitle,
 } from "@sma1lboy/rove-ui/phone.tsx"
+import { Icon } from "./icon.tsx"
 
 export interface PhoneBarSpec {
   readonly capsule?: ReactNode
@@ -286,7 +286,7 @@ export function HideKeyboardKey({ label }: { label: string }) {
       aria-label={label}
       onClick={() => (document.activeElement as HTMLElement | null)?.blur()}
     >
-      <IconKeyboardHide className="mx-auto size-5" aria-hidden="true" />
+      <Icon name="keyboard-hide" size="lg" className="mx-auto" />
     </button>
   )
 }

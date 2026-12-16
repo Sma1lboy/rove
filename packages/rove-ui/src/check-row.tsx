@@ -1,6 +1,6 @@
-import { IconCheck } from "@tabler/icons-react"
 import type { ReactNode } from "react"
 import { cn } from "./cn"
+import { Icon } from "./icon"
 
 export interface PickProps {
   readonly name: string
@@ -44,7 +44,7 @@ export function CheckRow({
               : "border-border-strong bg-card text-transparent",
           )}
         >
-          <IconCheck className="size-3" stroke={3} aria-hidden="true" />
+          <Icon name="check" size="xs" />
         </span>
         {icon}
         <span className="flex min-w-0 flex-col">

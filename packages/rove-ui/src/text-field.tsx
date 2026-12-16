@@ -1,6 +1,6 @@
-import { IconX } from "@tabler/icons-react"
 import { type KeyboardEvent, type Ref, useRef } from "react"
 import { Chevron } from "./chevron"
+import { Icon } from "./icon"
 import { FIELD_EDGE, FORM_HEIGHT, TOOLBAR_HEIGHT } from "./recipes"
 
 const SIDE = "grid flex-none place-items-center text-subtle-foreground hover:text-foreground"
@@ -14,7 +14,7 @@ export function ClearButton(props: { label: string; className?: string; onClick:
       onMouseDown={(e) => e.preventDefault()}
       onClick={props.onClick}
     >
-      <IconX className="size-3" stroke={2.5} aria-hidden="true" />
+      <Icon name="close" size="xs" />
     </button>
   )
 }
