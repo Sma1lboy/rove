@@ -10,7 +10,7 @@ import { page } from "../ui.ts"
 import { Button } from "../ui/button.tsx"
 import { codeText } from "../ui/code-text.tsx"
 import { ConnectorHead } from "../ui/connector-head.tsx"
-import { Icon, type IconName } from "../ui/icon.tsx"
+import { Icon } from "../ui/icon.tsx"
 import { MODS_MANAGER, MOD_CARD_META, MOD_GRID, MOD_GROUP, MOD_GROUP_LABEL } from "../ui/mods.ts"
 import { PAGE_SCROLL, PAGE_TITLE, PG_SUB, PG_TOP } from "../ui/page.ts"
 import { PHONE_ROW, PhoneGroup, PhonePage } from "../ui/phone.tsx"
@@ -20,7 +20,16 @@ import { SectionPending, staleClass } from "../ui/stale.tsx"
 import { Switch } from "../ui/switch.tsx"
 import { Tabs } from "../ui/tabs.tsx"
 import { TOOLBAR_HEIGHT } from "../ui/toolbar.ts"
-import { BUILTIN_GLYPH, type Featured, InstallFromGithub, ModCard, ModMark, ModMarket, hasFlow } from "./mod-market.tsx"
+import {
+  BUILTIN_GLYPH,
+  type Featured,
+  InstallFromGithub,
+  ModCard,
+  type ModGlyph,
+  ModMark,
+  ModMarket,
+  hasFlow,
+} from "./mod-market.tsx"
 import { usePageFocus, usePageKeys } from "./pages-kit.ts"
 
 function modMeta(p: ModRow): string {
@@ -39,7 +48,7 @@ function PhoneModRow(props: {
   name: string
   meta: string
   icon?: string
-  glyph?: IconName
+  glyph?: ModGlyph
   on: boolean
   onFlip: () => void
   onOpen?: () => void
