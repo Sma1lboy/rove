@@ -23,6 +23,7 @@ import {
   parseModProcess,
   parseModSettings,
 } from "./manifest-sections.ts"
+import { type ModWidget, parseModWidgets } from "./manifest-widgets.ts"
 
 export { MOD_PLATFORMS, type ModPlatform }
 
@@ -87,6 +88,7 @@ export interface ModEngine {
 }
 
 export type { ModPage } from "./manifest-pages.ts"
+export type { ModWidget } from "./manifest-widgets.ts"
 
 export interface ModManifest {
   readonly id: string
@@ -106,6 +108,7 @@ export interface ModManifest {
   readonly settings: readonly ModSetting[]
   readonly fileHandlers: readonly ModFileHandler[]
   readonly engines: readonly ModEngine[]
+  readonly widgets: readonly ModWidget[]
   readonly process?: ModCommandSpec
 }
 
@@ -237,6 +240,7 @@ function parseCanonicalModManifest(text: string): ParsedModManifest {
   const fileHandlers = parseModFileHandlers(raw.file_handlers, actions)
   const engines = parseModEngines(raw.engines, LOCAL_ID_RE, RESERVED_ENGINE_IDS)
   const proc = parseModProcess(raw.process, warnings)
+  const widgets = parseModWidgets(raw.widgets, LOCAL_ID_RE)
 
   return {
     manifest: {
@@ -257,6 +261,7 @@ function parseCanonicalModManifest(text: string): ParsedModManifest {
       settings,
       fileHandlers,
       engines,
+      widgets,
       ...(proc ? { process: proc } : {}),
     },
     warnings,

@@ -11,7 +11,7 @@ export interface ModPage {
 
 const DEFAULT_PAGE_ORDER = 100
 
-function insideMod(entry: string): boolean {
+export function insideMod(entry: string): boolean {
   if (isAbsolute(entry)) return false
   const first = normalize(entry).split(/[\\/]/)[0]
   return first !== ".." && !normalize(entry).startsWith(`..${sep}`)

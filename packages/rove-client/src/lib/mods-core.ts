@@ -30,6 +30,7 @@ interface ModDeclares {
   readonly panes: number
   readonly engines: number
   readonly pages: number
+  readonly widgets: number
 }
 
 export interface ModRowView {
@@ -68,7 +69,7 @@ function builtInRowView(info: BuiltInModInfo): ModRowView {
     enabled: info.enabled,
     linked: false,
     source: info.description,
-    declares: { actions: 0, events: 0, panes: 0, engines: 0, pages: info.pages },
+    declares: { actions: 0, events: 0, panes: 0, engines: 0, pages: info.pages, widgets: 0 },
     platformOk: true,
     hooksDeclared: false,
     lastRun: null,
@@ -145,6 +146,7 @@ export function modRowView(
         panes: manifest.panes.length,
         engines: manifest.engines.length,
         pages: manifest.pages.length,
+        widgets: manifest.widgets.length,
       }
       hooksDeclared = manifest.actions.length + manifest.events.length + manifest.startup.length > 0
       platformOk = supportsPlatform({}, manifest, currentModPlatform())

@@ -137,6 +137,7 @@ rove mod action list [--mod <id>]
 rove mod action invoke <mod-id.action-id> [args…]
 rove mod pane open <mod-id.pane-id> [--task <task-id>]
 rove mod pane open --mod <id> --entrypoint <pane-id>
+rove mod widget <mod-id.widget-id>          run an iPhone widget once and check its output
 ```
 
 Changes apply to a running daemon with no restart. See [Mod authoring](./MOD-AUTHORING.md).

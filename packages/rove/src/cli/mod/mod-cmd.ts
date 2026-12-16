@@ -51,6 +51,7 @@ function printUsage(out: NodeJS.WriteStream): void {
       "  action invoke <mod-id.action-id>                   run an action now",
       "  pane open <mod-id.pane-id> [--task <task-id>]      open a mod pane as a terminal tab (JSON:",
       "                                                        clients — 0 = no attached UI performed the split)",
+      "  widget <mod-id.widget-id>                          run an iPhone widget's command once and check what it prints",
       "",
       "Marketplace: https://github.com/topics/rove-mod",
       "",
@@ -372,6 +373,15 @@ function runModActionCmd(args: string[]): void {
   process.exit(2)
 }
 
+async function runModWidgetCmd(qualified: string | undefined): Promise<void> {
+  if (!qualified) throw new ModUsageError("widget needs <mod-id.widget-id>")
+  const hit = findByLongestModPrefix(qualified, { enabledOnly: false }, (m, id) => m.widgets.find((w) => w.id === id))
+  if (!hit) throw new ModCliError(`no widget \`${qualified}\`; declare it under [[widgets]]`)
+  assertPlatformSupported(qualified, hit.item, hit.manifest)
+  const { checkWidget } = await import("./mod-widget.ts")
+  await checkWidget(hit.entry, hit.item)
+}
+
 async function dispatchModCommand(command: string | undefined, args: string[]): Promise<void> {
   switch (command) {
     case "install": {
@@ -443,6 +453,9 @@ async function dispatchModCommand(command: string | undefined, args: string[]): 
       return
     case "action":
       runModActionCmd(args)
+      return
+    case "widget":
+      await runModWidgetCmd(args[0])
       return
     default: {
       const isHelp = command === undefined || command === "help" || command === "--help" || command === "-h"

@@ -1,0 +1,29 @@
+{
+  "small": {
+    "type": "stack",
+    "gap": 2,
+    "children": [
+      { "type": "symbol", "name": "gift", "size": "title", "tone": "accent" },
+      { "type": "text", "value": "name", "bold": true },
+      { "type": "date", "value": "date", "style": "days", "unit": "days left", "size": "large" }
+    ]
+  },
+  "medium": {
+    "type": "stack",
+    "direction": "row",
+    "gap": 3,
+    "children": [
+      { "type": "symbol", "name": "gift", "size": "large", "tone": "accent" },
+      {
+        "type": "stack",
+        "gap": 1,
+        "children": [
+          { "type": "text", "value": "name", "size": "title", "bold": true },
+          { "type": "date", "value": "date", "style": "days", "unit": "days left", "size": "large" },
+          { "type": "date", "value": "date", "style": "date", "size": "small", "tone": "muted" }
+        ]
+      }
+    ]
+  },
+  "lock": { "type": "date", "value": "date", "style": "days", "unit": "days left" }
+}

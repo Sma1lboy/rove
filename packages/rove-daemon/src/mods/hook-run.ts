@@ -17,7 +17,7 @@ export const HOOK_TIMEOUT_MS = 30_000
 
 export const HOOK_SLOW_MS = 2_000
 
-export type HookKind = "startup" | "event" | "shutdown"
+export type HookKind = "startup" | "event" | "shutdown" | "widget"
 
 export type HookKillSet = Set<() => void>
 
@@ -48,7 +48,7 @@ export function appendModLogRecord(modId: string, homeDir: string | undefined, r
   } catch {}
 }
 
-interface HookExecOutcome {
+export interface HookExecOutcome {
   readonly exitCode: number | null
   readonly stdout: string
   readonly stderr: string
@@ -69,7 +69,11 @@ function killHookChild(child: ReturnType<typeof spawn>, platform: NodeJS.Platfor
   }
 }
 
-function spawnModHookProcess(opts: HookRunOptions, timeoutMs: number, startedAt: number): Promise<HookExecOutcome> {
+export function spawnModHookProcess(
+  opts: HookRunOptions,
+  timeoutMs: number,
+  startedAt: number,
+): Promise<HookExecOutcome> {
   const { modId, spec, kind, label, homeDir } = opts
   let exitCode: number | null = null
   let stdout = ""
@@ -119,11 +123,11 @@ function spawnModHookProcess(opts: HookRunOptions, timeoutMs: number, startedAt:
       opts.inFlight?.delete(kill)
       resolve({ exitCode, stdout, stderr, ...(spawnError ? { spawnError } : {}), timedOut })
     }
-    child.stdout.on("data", (chunk: Buffer) => {
-      if (stdout.length < OUTPUT_CAP) stdout += chunk.toString().slice(0, OUTPUT_CAP - stdout.length)
+    child.stdout.setEncoding("utf8").on("data", (chunk: string) => {
+      if (stdout.length < OUTPUT_CAP) stdout += chunk.slice(0, OUTPUT_CAP - stdout.length)
     })
-    child.stderr.on("data", (chunk: Buffer) => {
-      if (stderr.length < OUTPUT_CAP) stderr += chunk.toString().slice(0, OUTPUT_CAP - stderr.length)
+    child.stderr.setEncoding("utf8").on("data", (chunk: string) => {
+      if (stderr.length < OUTPUT_CAP) stderr += chunk.slice(0, OUTPUT_CAP - stderr.length)
     })
     child.on("error", (err) => {
       spawnError = String(err)
@@ -136,13 +140,17 @@ function spawnModHookProcess(opts: HookRunOptions, timeoutMs: number, startedAt:
   })
 }
 
+export function prepareModDirs(modId: string, homeDir: string | undefined): void {
+  mkdirSync(modConfigDir(modId, homeDir), { recursive: true, mode: OWNER_ONLY_DIR_MODE })
+  mkdirSync(modStateDir(modId, homeDir), { recursive: true, mode: OWNER_ONLY_DIR_MODE })
+}
+
 export async function runModHook(opts: HookRunOptions): Promise<void> {
   const { modId, spec, kind, label, homeDir } = opts
   const timeoutMs = hookTimeoutMs(spec, kind)
   const startedAt = Date.now()
   try {
-    mkdirSync(modConfigDir(modId, homeDir), { recursive: true, mode: OWNER_ONLY_DIR_MODE })
-    mkdirSync(modStateDir(modId, homeDir), { recursive: true, mode: OWNER_ONLY_DIR_MODE })
+    prepareModDirs(modId, homeDir)
   } catch (err) {
     appendModLogRecord(modId, homeDir, {
       at: startedAt,

@@ -171,6 +171,7 @@ export {
   type ModTreeResult,
   type ModPaneView,
 } from "./mod-tree.ts"
+export * from "./widget.ts"
 /**
  * Version of the verb contract — verb names, params, results, error codes —
  * served identically by `rove api`, the daemon's `api.invoke` request and the

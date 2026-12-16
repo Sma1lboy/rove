@@ -10,6 +10,8 @@ Small, runnable mods that demonstrate the surfaces in `docs/MOD-AUTHORING.md`.
 | `task-board/` | `[[panes]]`, `[[actions]]` | Live task board drawn from `task.snapshot` + `engine-state`; headless `snapshot` action prints one frame. |
 | `row-tokens/` | `[[actions]]`, `[[events]]` | Claim a task and paint the claim on its row with `setRowToken()`; the label fades when the mod stops refreshing it. |
 | `counter-mod/` | `[process]` | A native pane the TUI and the web both draw: a shared counter and a live task count, via `runMod()` and `Box`/`Text`/`Button`. |
+| `todo/` | `[[widgets]]` | An iPhone widget and nothing else: reads a Markdown checklist and draws what is left, with no SDK import. |
+| `days-left/` | `[[widgets]]`, `[[settings]]` | A countdown the phone moves by itself at midnight. |
 | `contrib-engine/` | `[[engines]]` | Manifest-only fake engine with identity and screen-state rules. |
 
 Link any example into a named dev sandbox to try it:
