@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test"
+import { leftToBot } from "../src/inbox-channel.tsx"
 import {
   PEEK_LINES,
   availableAttention,
@@ -64,4 +65,11 @@ test("a known closed tab hides its engine item but keeps independent gates and d
   }
   expect(availableAttention(payload, {})).toEqual(payload.attention)
   expect(availableAttention(payload, { a: [{ id: "tab-2" }] })).toEqual([gate, delivery])
+})
+
+test("an External messages row whose channel went to a bot leaves the rail until a session opens on it", () => {
+  expect(leftToBot({ inboxBot: true }, undefined)).toBe(true)
+  expect(leftToBot({ inboxBot: true }, [])).toBe(true)
+  expect(leftToBot({ inboxBot: true }, [{ id: "tab-1" }])).toBe(false)
+  expect(leftToBot({}, undefined)).toBe(false)
 })

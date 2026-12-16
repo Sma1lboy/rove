@@ -66,6 +66,7 @@ describe("prefs.get", () => {
       railSort: "recent",
       railGroup: "project",
       railViews: {},
+      railPins: [],
       workingBorder: "flow",
       toast: true,
       keyHints: true,
@@ -117,6 +118,23 @@ describe("prefs.get", () => {
     await expect(
       call(ops, "prefs.set", { key: "railViews", value: { "project:/r/b": { group: "latest" } } }),
     ).rejects.toMatchObject({ code: "BAD_ARGS" })
+  })
+
+  test("railPins keeps the order pinned sessions were dragged into and rejects anything but session ids", async () => {
+    const { ops, s } = prefs({ "web.rail.pins": ["t-2", "t-1"] })
+    expect(((await call(ops, "prefs.get")) as { prefs: State }).prefs.railPins).toEqual(["t-2", "t-1"])
+    await call(ops, "prefs.set", { key: "railPins", value: ["t-1", "t-3"] })
+    expect(s.state["web.rail.pins"]).toEqual(["t-1", "t-3"])
+    await call(ops, "prefs.set", { key: "railPins", value: [] })
+    expect(s.state["web.rail.pins"]).toBeUndefined()
+    await expect(call(ops, "prefs.set", { key: "railPins", value: [1] })).rejects.toMatchObject({ code: "BAD_ARGS" })
+    await expect(call(ops, "prefs.set", { key: "railPins", value: "t-1" })).rejects.toMatchObject({ code: "BAD_ARGS" })
+    const many = Array.from({ length: 1000 }, (_, i) => `t-${i}`)
+    await call(ops, "prefs.set", { key: "railPins", value: many })
+    expect(s.state["web.rail.pins"]).toEqual(many)
+    await expect(call(ops, "prefs.set", { key: "railPins", value: [...many, "t-x"] })).rejects.toMatchObject({
+      code: "BAD_ARGS",
+    })
   })
 
   test("monoFont and uiFont trim valid names, clear to default, normalize bad stored values, and reject invalid input", async () => {

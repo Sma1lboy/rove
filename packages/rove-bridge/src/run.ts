@@ -32,7 +32,7 @@ import { DispatchFeed } from "./dispatch-feed.ts"
 import { EngineEventFeed } from "./engine-events.ts"
 import { TaskFeed } from "./feed.ts"
 import { guestDeps } from "./guest.ts"
-import { startInboxAgent } from "./inbox-agent.ts"
+import { startInboxAgent, withInboxBotRows } from "./inbox-agent.ts"
 import { LOCAL_CREDENTIAL, plainLocalRun } from "./local-access.ts"
 import { LocalPortProxy } from "./local-proxy.ts"
 import { NoticeFeed } from "./notices.ts"
@@ -270,7 +270,7 @@ export async function runBridge(argv: readonly string[], opts: RunBridgeOptions)
     },
     api,
   )
-  const feed = new TaskFeed(() => ops.tasks())
+  const feed: TaskFeed = new TaskFeed(withInboxBotRows(ops, verbClient, bridgeDir, () => feed.poke()))
   for (const signal of [
     orchestrator.tasksSignal(),
     rowStatus,

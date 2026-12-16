@@ -292,7 +292,7 @@ function RailRowInner(props: RailRowProps) {
             <Mark is="check" />
           </span>
         )}
-        {task.pinned && <Mark is="pin" className="translate-y-px text-display text-subtle" />}
+        {task.pinned && !bot && <Mark is="pin" className="translate-y-px text-display text-subtle" />}
         {task.startsAt && <StartsChip at={task.startsAt} />}
         <PrChip tasks={props.prTasks ?? [task]} onOpen={tip.hide} />
         {props.cloud && <CloudMark label={props.cloud} onOpen={tip.hide} />}

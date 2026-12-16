@@ -1567,6 +1567,37 @@
             {
               "role": "user",
               "timestamp": {
+                "$ago_min": 2
+              },
+              "blocks": [
+                {
+                  "type": "text",
+                  "text": "Nightly build 41 passed on main. 2 flaky tests retried."
+                }
+              ],
+              "via": {
+                "connector": "inbox",
+                "tokenId": "nightly-ci",
+                "owner": false,
+                "sender": "Nightly CI",
+                "text": "Nightly build 41 passed on main. 2 flaky tests retried."
+              }
+            },
+            {
+              "role": "assistant",
+              "timestamp": {
+                "$ago_min": 2
+              },
+              "blocks": [
+                {
+                  "type": "text",
+                  "text": "Noted: build 41 is green. The two retried tests are the usual flaky pair."
+                }
+              ]
+            },
+            {
+              "role": "user",
+              "timestamp": {
                 "$ago_min": 1
               },
               "blocks": [

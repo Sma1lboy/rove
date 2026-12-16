@@ -58,7 +58,7 @@ test("pinned tasks head their project in every sort, keeping their own order", (
   ]
   const ids = (sort: "default" | "recent") => groupByProject(list, sort)[0]?.tasks.map((t) => t.id)
   expect(ids("default")).toEqual(["xp1", "xp2", "x1", "x2"])
-  expect(ids("recent")).toEqual(["xp2", "xp1", "x2", "x1"])
+  expect(ids("recent")).toEqual(["xp1", "xp2", "x2", "x1"])
 })
 
 test("a drag stays among the tasks with its pin: it never pins or unpins", () => {

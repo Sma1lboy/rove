@@ -175,6 +175,22 @@ async function secretReply(t: InboxToken, token: string, ctx: DaemonHandlerConte
   }
 }
 
+async function botRows(ctx: DaemonHandlerContext): Promise<string[]> {
+  const tabs = ctx.tabs
+  if (!tabs) return []
+  const { tokens } = await inboxStore().read()
+  const since = new Map(
+    tokens
+      .filter((t) => boundBot(ctx, t.bot)?.ready && tokens.filter((other) => other.name === t.name).length === 1)
+      .map((t) => [t.name, t.createdAt]),
+  )
+  if (since.size === 0) return []
+  return (await messages().threadsOnlyFrom(since)).filter((id) => {
+    const task = ctx.orch.getTask(id)
+    return task?.connector === INBOX_CONNECTOR && !task.archived && !tabs.get(id).state?.tabs.length
+  })
+}
+
 async function tokenView(t: InboxToken, ctx: DaemonHandlerContext, now: number) {
   const taskId = (await messages().threadsFrom(t.name)).find((id) => {
     const task = ctx.orch.getTask(id)
@@ -213,6 +229,12 @@ export const INBOX_HANDLERS: readonly DaemonRequestHandler[] = [
         address: publicAddress(file.address),
         tokens: await Promise.all(file.tokens.map((t) => tokenView(t, ctx, now))),
       }
+    },
+  },
+  {
+    name: "inbox.botRows",
+    async handle(_payload, ctx) {
+      return { rows: await botRows(ctx) }
     },
   },
   {

@@ -1,6 +1,7 @@
 import { mkdir, writeFile } from "node:fs/promises"
 import { join, resolve } from "node:path"
 import { type Page, chromium } from "@playwright/test"
+import { expectExternalOnBotSide } from "./web-align-chat.ts"
 import { type AlignFinding, measureAlignment, measureIconInk, measureOverflow, measureRowInk } from "./web-align-page.ts"
 
 const WEB = resolve(import.meta.dirname, "../../rove-web")
@@ -241,6 +242,7 @@ async function run({ size, scheme, scene }: (typeof jobs)[number]): Promise<void
         await members.locator("[data-member-mention]").first().waitFor({ timeout: STEP_MS })
         await members.locator("[data-owner-face]").waitFor({ timeout: STEP_MS })
       }
+      if (scene.name === "bot-chat") await expectExternalOnBotSide(page)
       if (scene.name === "bot-group-say") {
         const box = page.getByPlaceholder("Message the group or @mention a bot")
         await box.fill("Any blockers?", { timeout: STEP_MS })

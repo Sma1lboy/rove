@@ -1,5 +1,6 @@
 import { type TreeGuide, treeGuides as sharedTreeGuides } from "@sma1lboy/rove-core/lib/tree-guides.ts"
 import type { TaskRow } from "rove-bridge/protocol"
+import { isBot } from "./bots.ts"
 import type { NavRow, SortMode } from "./rail.ts"
 
 export function dragSteps(tasks: readonly TaskRow[], from: TaskRow, to: TaskRow): number | null {
@@ -29,6 +30,7 @@ export const dragsSession = (sort: SortMode | null): boolean => sort === "defaul
 
 export function dropsOn(from: TaskRow, to: TaskRow): boolean {
   if (from.id === to.id) return false
+  if (isBot(from) || isBot(to)) return isBot(from) && isBot(to)
   return to.repo === from.repo && !to.pinned === !from.pinned
 }
 

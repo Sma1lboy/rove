@@ -19,7 +19,7 @@ This prints the inbox URL, public key, one-time token, a test command, and a rea
 
 ## Send a channel to a bot
 
-A token can go to one bot instead. Every message becomes a turn in that bot's own chat, shown with the channel's name and an External message badge, never as you. The bot reads it fenced as untrusted, gets no way to reply on the channel, and nothing in the message can approve a question, answer one for you, or make, bind or hand out a channel.
+A token can go to one bot instead. Every message becomes a turn in that bot's own chat, shown on the bot's side with the channel's name and an External message badge, never as you. The bot reads it fenced as untrusted, gets no way to reply on the channel, and nothing in the message can approve a question, answer one for you, or make, bind or hand out a channel.
 
 ```bash
 rove inbox token add --name "CI" --bot scout      # bound at birth
@@ -35,6 +35,8 @@ Ask a bot for a channel in its chat ("make a way for my deploy script to message
 Ask a bot to take channels you already have ("both of those") and it runs `rove inbox token bind <id|name>... --bot self` itself. It takes effect at once, with no extra confirmation, and the bot says in one line which channels now go to it. Several channels change together or not at all. From a bot's session it can bind only to itself (taking a channel off another bot included), `unbind` gives back only channels bound to it, and `--agent` or routine tokens stay out of reach. Binding changes where later messages go; it never touches or shows a token.
 
 Connectors → Inbox and the **+** on the External messages group make channels, show where each one goes, and change it.
+
+Rows a channel left under External messages before it went to a bot leave the sidebar, and the group goes when none are left; the change shows within a second wherever the bind came from. A row stays when you started a session on it, its bot is gone or paused, or another channel has the same name. Unbind and it comes back. The rows and their unread marks are not changed: open them from Inbox, or on a computer type `/` in the sidebar to search for them.
 
 Messages render as Markdown and can include up to 4 pictures (`--image`, PNG/JPEG/GIF/WebP; 1 MB max per request / ~700 KB for images, 4 MB/hour per token).
 

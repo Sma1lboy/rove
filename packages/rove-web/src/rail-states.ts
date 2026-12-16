@@ -85,7 +85,12 @@ export function latestAt(task: TaskRow): number {
   return task.activity?.since ?? (Date.parse(task.updatedAt ?? "") || 0)
 }
 
-function latestGroup(tasks: readonly TaskRow[]): ProjectGroup {
+export const pinRank = (pins: readonly string[]) => {
+  const at = new Map(pins.map((id, i) => [id, i]))
+  return (task: TaskRow): number => at.get(task.id) ?? pins.length + (task.order ?? task.rank)
+}
+
+function latestGroup(tasks: readonly TaskRow[], pins: readonly string[]): ProjectGroup {
   const { children, nested } = indexChildren([{ repo: "", label: "", tasks: [...tasks] }])
   const newest = new Map<string, number>()
   const walk = (task: TaskRow): number => {
@@ -98,8 +103,12 @@ function latestGroup(tasks: readonly TaskRow[]): ProjectGroup {
   }
   for (const task of tasks) if (!nested.has(task.id)) walk(task)
   const rank = (task: TaskRow) => newest.get(task.id) ?? latestAt(task)
+  const pinned = pinRank(pins)
   const ordered = [...tasks].sort(
-    (a, b) => (a.pinned ? 0 : 1) - (b.pinned ? 0 : 1) || rank(b) - rank(a) || a.id.localeCompare(b.id),
+    (a, b) =>
+      (a.pinned ? 0 : 1) - (b.pinned ? 0 : 1) ||
+      (a.pinned ? pinned(a) - pinned(b) : rank(b) - rank(a)) ||
+      a.id.localeCompare(b.id),
   )
   return { repo: "", label: "", key: `${KEY_PREFIX}latest`, tasks: childrenFixed(ordered) }
 }
@@ -110,7 +119,9 @@ export function railLatestRows(input: RailInput): { rows: NavRow[]; groups: Proj
     ...input.tasks.filter((task) => !task.routine),
     ...input.remote.filter((task) => !task.routine && task.machine !== undefined && known.has(task.machine.id)),
   ]
-  const rows = navRows([latestGroup(tasks)], input.query, input.fold).filter((row) => row.kind !== "project")
+  const rows = navRows([latestGroup(tasks, input.pins ?? [])], input.query, input.fold).filter(
+    (row) => row.kind !== "project",
+  )
   return { rows, groups: [] }
 }
 

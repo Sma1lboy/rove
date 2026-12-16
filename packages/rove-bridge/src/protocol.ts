@@ -150,6 +150,7 @@ export interface TaskRow {
   readonly routine?: boolean
   readonly noProject?: boolean
   readonly connector?: string
+  readonly inboxBot?: true
   readonly order?: number
   readonly createdAt?: string
   readonly updatedAt?: string

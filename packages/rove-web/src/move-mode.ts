@@ -1,3 +1,5 @@
+import type { TaskRow } from "rove-bridge/protocol"
+import { isBot } from "./bots.ts"
 import type { AppModel } from "./model.ts"
 import { railGroup, setRailGroup } from "./rail-group.ts"
 import { railSort, setRailSort } from "./rail-sort.ts"
@@ -23,7 +25,22 @@ export function setMoveMode(on: boolean): void {
 
 type Movable = Extract<NavRow, { kind: "task" }>
 
+export async function moveBot(model: AppModel, bot: TaskRow, to: TaskRow, side: "before" | "after"): Promise<void> {
+  try {
+    await model.client.request("project.move", { repo: bot.repo, target: to.repo, side })
+  } catch (err) {
+    toast(tc("tasks", "toast.moveFailed", { error: err instanceof Error ? err.message : String(err) }), "error")
+  }
+}
+
 export async function moveRow(model: AppModel, row: Movable, delta: -1 | 1): Promise<void> {
+  if (isBot(row.task)) {
+    const bots = (model.tasks.get()?.tasks ?? [])
+      .filter(isBot)
+      .sort((a, b) => (a.order ?? a.rank) - (b.order ?? b.rank))
+    const next = bots[bots.findIndex((bot) => bot.id === row.task.id) + delta]
+    return next && moveBot(model, row.task, next, delta < 0 ? "before" : "after")
+  }
   const direction = delta < 0 ? "up" : "down"
   try {
     await model.client.request("task.move", { taskId: row.task.id, direction })

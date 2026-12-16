@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react"
-import type { TasksPayload } from "rove-bridge/protocol"
+import type { TaskRow, TasksPayload } from "rove-bridge/protocol"
 import { isBot } from "./bots.ts"
 import { t } from "./i18n/index.ts"
 import { openConnectors } from "./layout.ts"
@@ -61,6 +61,9 @@ export const botChoices = (payload: TasksPayload | null): { id: string; name: st
       name: task.title || task.label,
       taskId: task.id,
     }))
+
+export const leftToBot = (task: Pick<TaskRow, "inboxBot">, tabs: readonly unknown[] | undefined): boolean =>
+  task.inboxBot === true && !tabs?.length
 
 export const canBind = (row: ChannelRow): boolean => !row.agent && !row.routineId
 

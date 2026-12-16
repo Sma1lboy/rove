@@ -95,21 +95,20 @@ import {
 import { channelOf } from "@sma1lboy/rove-core/version.ts"
 import { SESSION_SHELL_KEY, resolveSessionShell } from "@sma1lboy/rove-daemon/daemon/platform-shell"
 import { BridgeError } from "../protocol.ts"
+import {
+  MAX_PINS,
+  RAIL_SORTS,
+  type WorkspaceViewsPref,
+  checkRailViews,
+  normalizeRailViews,
+  pinIds,
+} from "./prefs-rail.ts"
 
 type Scalar = string | number | boolean
-type WorkspaceViewPref = {
-  readonly group?: (typeof WORKSPACE_GROUPS)[number]
-  readonly sort?: (typeof RAIL_SORTS)[number]
-}
-type WorkspaceViewsPref = Readonly<Record<string, WorkspaceViewPref>>
-type PrefValue = Scalar | WorkspaceViewsPref
+type PrefValue = Scalar | WorkspaceViewsPref | readonly string[]
 
 const KEY_HINTS_ENABLED_KEY = "hints.keyboard.enabled"
-const RAIL_SORTS = ["activity", "recent", "attention", "name", "default"] as const
 const RAIL_GROUPS = ["project", "state", "latest"] as const
-const WORKSPACE_GROUPS = ["project", "state"] as const
-const MAX_RAIL_VIEWS = 200
-const MAX_VIEW_KEY = 512
 const MAX_FONT_FAMILY = 200
 const STATUS_GLYPHS = ["dots", "moon"] as const
 const TERM_FONT_WEIGHTS = [400, 500, 600] as const
@@ -121,53 +120,6 @@ const oneOf =
   (raw: unknown): string =>
     choices.includes(raw as string) ? (raw as string) : fallback
 const RAIL_FOLD_STYLES = appearanceChoices("railFold", []).map((c) => c.value as string)
-
-function normalizeRailViews(raw: unknown): WorkspaceViewsPref {
-  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return {}
-  const out: Record<string, WorkspaceViewPref> = {}
-  for (const [key, entry] of Object.entries(raw)) {
-    if (!key || key.length > MAX_VIEW_KEY || !entry || typeof entry !== "object" || Array.isArray(entry)) continue
-    const obj = entry as Record<string, unknown>
-    const group = WORKSPACE_GROUPS.includes(obj.group as (typeof WORKSPACE_GROUPS)[number])
-      ? (obj.group as (typeof WORKSPACE_GROUPS)[number])
-      : undefined
-    const sort = RAIL_SORTS.includes(obj.sort as (typeof RAIL_SORTS)[number])
-      ? (obj.sort as (typeof RAIL_SORTS)[number])
-      : undefined
-    if (group === undefined && sort === undefined) continue
-    out[key] = { ...(group ? { group } : {}), ...(sort ? { sort } : {}) }
-    if (Object.keys(out).length >= MAX_RAIL_VIEWS) break
-  }
-  return out
-}
-
-function checkRailViews(name: string, raw: unknown): WorkspaceViewsPref {
-  const bad = (why: string): never => {
-    throw new BridgeError("BAD_ARGS", `${name} ${why}`)
-  }
-  if (!raw || typeof raw !== "object" || Array.isArray(raw)) bad("must be an object")
-  const entries = Object.entries(raw as Record<string, unknown>)
-  if (entries.length > MAX_RAIL_VIEWS) bad(`must have at most ${MAX_RAIL_VIEWS} entries`)
-  const out: Record<string, WorkspaceViewPref> = {}
-  for (const [key, entry] of entries) {
-    if (!key || key.length > MAX_VIEW_KEY) bad("keys must be non-empty strings")
-    if (!entry || typeof entry !== "object" || Array.isArray(entry)) bad("entries must be objects")
-    const obj = entry as Record<string, unknown>
-    const next: { group?: (typeof WORKSPACE_GROUPS)[number]; sort?: (typeof RAIL_SORTS)[number] } = {}
-    if (obj.group !== undefined) {
-      if (!WORKSPACE_GROUPS.includes(obj.group as (typeof WORKSPACE_GROUPS)[number]))
-        bad(`group must be one of ${WORKSPACE_GROUPS.join("|")}`)
-      next.group = obj.group as (typeof WORKSPACE_GROUPS)[number]
-    }
-    if (obj.sort !== undefined) {
-      if (!RAIL_SORTS.includes(obj.sort as (typeof RAIL_SORTS)[number]))
-        bad(`sort must be one of ${RAIL_SORTS.join("|")}`)
-      next.sort = obj.sort as (typeof RAIL_SORTS)[number]
-    }
-    if (next.group !== undefined || next.sort !== undefined) out[key] = next
-  }
-  return out
-}
 
 interface Shared<T = PrefValue> {
   readonly read: (state: StateSnapshot) => T
@@ -387,6 +339,16 @@ export const PREF_DEFS: Readonly<Record<string, PrefDef>> = {
     write: ((v: WorkspaceViewsPref) => ({
       "web.rail.views": Object.keys(v).length === 0 ? undefined : v,
     })) as Shared["write"],
+  },
+  railPins: {
+    kind: "custom",
+    read: (s) => pinIds(s["web.rail.pins"]) ?? [],
+    check: (name, raw) => {
+      const ids = pinIds(raw)
+      if (!ids) throw new BridgeError("BAD_ARGS", `${name} must be at most ${MAX_PINS} session ids`)
+      return ids
+    },
+    write: ((v: string[]) => ({ "web.rail.pins": v.length === 0 ? undefined : v })) as Shared["write"],
   },
   toast: bool("notifications.toast.enabled", true),
   sound: bool("notifications.sound.enabled", true),
