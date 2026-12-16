@@ -9,7 +9,7 @@ import { openNewBot } from "./bots-dialog.tsx"
 import { botNeedsCount, isBot, loadBotFace, watchNewBots } from "./bots.ts"
 import { useEngineIcons } from "./engine-icons.ts"
 import { t, useLocale } from "./i18n/index.ts"
-import { isInboxGroup, openNewChannel } from "./inbox-channel.tsx"
+import { isInboxGroup, leftToBot, openNewChannel } from "./inbox-channel.tsx"
 import { availableAttention } from "./inbox.ts"
 import { LaunchRows, useLaunches } from "./launches.tsx"
 import { enterWorkspace } from "./layout.ts"
@@ -117,6 +117,7 @@ export const RailView = memo(function RailView({ model, narrow }: { model: AppMo
   const byId = new Map([...tasks, ...remoteTasks].map((task) => [task.id, task]))
 
   const filters = useRailFilters()
+  const shown = filters.search.active ? tasks : tasks.filter((task) => !leftToBot(task, tabs[task.id]))
   const moving = useStore(moveMode)
   const picked = useStore(railPick).ids
   const grouping = useStore(railGroup)
@@ -124,7 +125,7 @@ export const RailView = memo(function RailView({ model, narrow }: { model: AppMo
   const views = useStore(railViews)
   const build = (query: string) => {
     const input = {
-      tasks,
+      tasks: shown,
       remote: remoteTasks,
       machines,
       sort: filters.sort,
@@ -175,7 +176,7 @@ export const RailView = memo(function RailView({ model, narrow }: { model: AppMo
       below: at >= 0 ? (movable[at + 1] ?? null) : null,
     }
   }
-  const drag = useRowDrag(model, tasks, !filters.search.active && !byState, filters.sort, sortOf)
+  const drag = useRowDrag(model, shown, !filters.search.active && !byState, filters.sort, sortOf)
   const { place, dragging } = drag.places(rows)
   const openSettings = useCallback(() => openSettingsPage(model), [model])
   const closeSettings = useCallback(() => settingsAt.set(null), [])

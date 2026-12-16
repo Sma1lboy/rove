@@ -161,6 +161,7 @@ export type DaemonRequestName =
   | "automation.emitEvent"
   | "automation.respond"
   | "inbox.status"
+  | "inbox.botRows"
   | "inbox.tokenAdd"
   | "inbox.tokenBind"
   | "inbox.tokenIssue"

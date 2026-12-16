@@ -34,6 +34,15 @@ export class InboxMessageStore {
     return [...new Set((await this.#list()).filter((m) => m.from === from).map((m) => m.id))]
   }
 
+  async threadsOnlyFrom(since: ReadonlyMap<string, string>): Promise<string[]> {
+    const ok = new Map<string, boolean>()
+    for (const m of await this.#list()) {
+      const from = since.get(m.from)
+      ok.set(m.id, (ok.get(m.id) ?? true) && from !== undefined && m.at >= from)
+    }
+    return [...ok].filter(([, all]) => all).map(([id]) => id)
+  }
+
   add(message: Omit<InboxMessage, "at">): Promise<void> {
     return serialized(this.path, async () => {
       const all = [{ ...message, at: new Date().toISOString() }, ...(await this.#list())]

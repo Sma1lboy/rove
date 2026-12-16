@@ -89,5 +89,9 @@ cannot know whether the bot then finished the turn; a bot whose engine dies show
   token on a pending one.
 - Bot chat: `ViaLabel` draws `channel name · inbox icon · External message` over a grey bubble on the right,
   the style WeChat from someone else already uses, never the owner's coloured bubble. It comes from the inbound log, so it survives a reload.
+- Sidebar: `inbox.botRows` lists the notify rows whose every stored message came from a channel bound to a ready bot,
+  after that channel's `createdAt`, its name unique among channels, the row without tabs. The bridge asks only while
+  External messages rows exist, again when `bridge/inbox.json`, the row set or the bot list changes, and marks those
+  rows `inboxBot` in the tasks payload; the web rail leaves them out unless the search is on. Nothing is written to them.
 - CLI: `token add --bot ID|self`, `token bind ID --bot ID|self`, `token unbind ID`, `token issue ID`; `list`
   shows the target.

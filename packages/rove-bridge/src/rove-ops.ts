@@ -11,6 +11,7 @@ import {
   worktreeRefs,
 } from "@sma1lboy/rove-client/worktree/review-read.ts"
 import { type TurnRef, worktreeTurnDiff, worktreeTurns } from "@sma1lboy/rove-client/worktree/turn-diff.ts"
+import { type BotRecord, listBots } from "@sma1lboy/rove-core/bots/store.ts"
 import { resetAvailableVendorsCache } from "@sma1lboy/rove-core/engine/account-detect.ts"
 import { CONTRIB_ENGINE_IDS } from "@sma1lboy/rove-core/engine/contrib-engines.ts"
 import { engineOfferable } from "@sma1lboy/rove-core/engine/engine-health.ts"
@@ -180,6 +181,7 @@ interface LiveRowSignals {
   gates(): readonly ActiveGate[]
   rowStatus?(): RowStatuses | null
   local?(): readonly SerializedTask[]
+  inboxStamp?(): number
   remote?(): readonly SerializedTask[]
   remoteLive?(): {
     readonly activity: ReadonlyMap<string, ActivityEntry>
@@ -194,6 +196,21 @@ export function createRoveOps(
   api: BridgeApi = createBridgeApi(client),
   probeStatus: (id: VendorId) => Promise<EngineStatus | null> = (id) => tryRead(() => detectEngineStatus(id)),
 ): RoveOps {
+  let inboxCache: { key: string; rows: ReadonlySet<string> } | null = null
+  const inboxBotRows = async (tasks: readonly SerializedTask[], bots: readonly BotRecord[]) => {
+    const inbox = tasks.filter((t) => t.connector === "inbox" && !t.archived).map((t) => t.id)
+    if (inbox.length === 0) return new Set<string>()
+    const key = [
+      signals?.inboxStamp?.() ?? 0,
+      inbox.join(","),
+      bots.map((b) => `${b.id}:${b.createdAt}:${b.paused === true}`).join(","),
+    ].join("|")
+    if (inboxCache?.key !== key) {
+      const reply = await tryRead(() => client.request<{ rows: string[] }>("inbox.botRows"))
+      inboxCache = { key, rows: new Set(reply?.rows ?? []) }
+    }
+    return inboxCache.rows
+  }
   let engineCache: { at: number; freshAt: number; engines: readonly Omit<EngineRow, "enabled">[] } | null = null
   let engineLoad: { fresh: boolean; promise: Promise<readonly Omit<EngineRow, "enabled">[]> } | null = null
 
@@ -281,7 +298,9 @@ export function createRoveOps(
         signals?.local ? { tasks: signals.local() } : client.request<{ tasks: SerializedTask[] }>("task.list"),
         tryRead(() => client.request<{ items: AttentionInboxItem[] }>("attention.list")),
       ])
-      const tasks = withBotConnector(listed)
+      const bots = listBots()
+      const tasks = withBotConnector(listed, bots)
+      const toBot = await inboxBotRows(tasks, bots)
       const engineRows = engineCache?.engines ?? knownEngineRows()
       const now = Date.now()
       const statuses = signals?.rowStatus?.() ?? null
@@ -295,7 +314,9 @@ export function createRoveOps(
       const rowsOf = (archived: boolean): TaskRow[] => {
         const pick = (list: readonly SerializedTask[]) =>
           list.filter((t) => (t.archived === true) === archived && !isUnlistedCheckout(t))
-        const local = taskRows(pick(tasks), localStatus, engineRows, now, localExtras)
+        const local = taskRows(pick(tasks), localStatus, engineRows, now, localExtras).map((row) =>
+          toBot.has(row.id) ? { ...row, inboxBot: true as const } : row,
+        )
         const remote = taskRows(pick(remoteTasks), remoteStatus, engineRows, now, remoteExtras).map((row) => ({
           ...row,
           order: (row.order ?? 0) + tasks.length,

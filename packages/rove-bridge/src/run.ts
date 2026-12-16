@@ -252,6 +252,7 @@ export async function runBridge(argv: readonly string[], opts: RunBridgeOptions)
   const transcripts = createBridgeTranscriptFeed({ api, machineOf })
   statusClient.onChannel("engine-state", (ev) => transcripts.poke(ev.taskId))
   statusClient.onChannel("engine.lifecycle", (ev) => transcripts.poke(ev.taskId))
+  let inboxStamp = 0
   const ops = createRoveOps(
     verbClient,
     {
@@ -267,10 +268,20 @@ export async function runBridge(argv: readonly string[], opts: RunBridgeOptions)
       remoteLive: () => hub.liveSignal().get(),
       rowStatus: () => rowStatus.current(),
       local: () => orchestrator.serializedTasks(),
+      inboxStamp: () => inboxStamp,
     },
     api,
   )
   const feed = new TaskFeed(() => ops.tasks())
+  startFileWatchTrigger({
+    filePath: join(bridgeDir, "inbox.json"),
+    debounceMs: TABS_DEBOUNCE_MS,
+    onTrigger: () => {
+      inboxStamp++
+      feed.poke()
+    },
+    onError: () => {},
+  })
   for (const signal of [
     orchestrator.tasksSignal(),
     rowStatus,

@@ -56,4 +56,50 @@ describe("a bot's row in the feed", () => {
     expect(connector("plain")).toBeUndefined()
     expect(connector("chat")).toBe("weixin")
   })
+
+  test("an External messages row left to a bot is marked, read once until inbox.json or the rows change", async () => {
+    const tasks = [task("old", { connector: "inbox" }), task("loose", { connector: "inbox" }), task("plain")]
+    let reads = 0
+    let rows = ["old"]
+    const client = {
+      request: async (name: string) => {
+        if (name === "task.list") return { tasks }
+        if (name === "inbox.botRows") {
+          reads++
+          return { rows }
+        }
+        return { items: [] }
+      },
+    } as unknown as RoveDaemonClient
+    let stamp = 0
+    const signals = {
+      changes: () => null,
+      tokens: () => new Map(),
+      gates: () => [],
+      remote: () => [],
+      inboxStamp: () => stamp,
+    }
+    const ops = createRoveOps(client, signals)
+    const marked = async () => (await ops.tasks()).tasks.filter((row) => row.inboxBot).map((row) => row.id)
+    expect(await marked()).toEqual(["old"])
+    expect(await marked()).toEqual(["old"])
+    expect(reads).toBe(1)
+    rows = []
+    stamp++
+    expect(await marked()).toEqual([])
+    expect(reads).toBe(2)
+  })
+
+  test("no External messages rows, no read", async () => {
+    const asked: string[] = []
+    const client = {
+      request: async (name: string) => {
+        asked.push(name)
+        return name === "task.list" ? { tasks: [task("plain")] } : { items: [] }
+      },
+    } as unknown as RoveDaemonClient
+    const signals = { changes: () => null, tokens: () => new Map(), gates: () => [], remote: () => [] }
+    await createRoveOps(client, signals).tasks()
+    expect(asked).not.toContain("inbox.botRows")
+  })
 })

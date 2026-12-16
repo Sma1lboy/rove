@@ -25,16 +25,17 @@ async function box() {
   const store = await tempStore(Date.now)
   const f = fakeDeps({ store })
   const opened: unknown[] = []
+  const withTabs = new Set<string>()
   const ctx = {
     ...f.deps,
     orch: {
       ...f.deps.orch,
-      getTask: (id: string) => ({ id }),
+      getTask: (id: string) => ({ id, connector: "inbox" }),
       setTitle: async () => {},
       setConnector: async () => {},
       openDirectoryTask: async (input: unknown) => {
         opened.push(input)
-        return { id: "row-1" }
+        return { id: `row-${opened.length}` }
       },
     },
     runtime: {
@@ -47,6 +48,7 @@ async function box() {
       },
     },
     inbox: { ...f.deps.inbox, record: async () => {} },
+    tabs: { get: (id: string) => ({ state: withTabs.has(id) ? { tabs: [{ id: "tab-1" }] } : null }) },
     daemon: { socketPath: "/tmp/none" },
     automations: store,
     selfLink: link,
@@ -80,6 +82,7 @@ async function box() {
     bots,
     sent,
     opened,
+    withTabs,
     call,
     send,
     status,
@@ -194,6 +197,35 @@ describe("inbox channels bound to a bot", () => {
     await expect(bind([market.id], "scout")).rejects.toMatchObject({ name: "NOT_YOURS" })
     await b.call<Made>("inbox.tokenAdd", { name: "Market feed", id: "market-2" })
     await expect(bind(["Market feed"], null, {})).rejects.toMatchObject({ name: "AMBIGUOUS" })
+  })
+
+  it("names the External messages rows a bound channel left behind, only while its bot is there", async () => {
+    const b = await box()
+    const bound = await b.call<Made>("inbox.tokenAdd", { name: "Alpha" })
+    const notify = await b.call<Made>("inbox.tokenAdd", { name: "Beta" })
+    const talked = await b.call<Made>("inbox.tokenAdd", { name: "Gamma" })
+    for (const m of [bound, notify, talked]) expect((await b.send(m.token, m.recipient)).status).toBe(202)
+    b.withTabs.add("row-3")
+    const rows = async () => (await b.call<{ rows: string[] }>("inbox.botRows", {})).rows
+    expect(await rows()).toEqual([])
+    await b.call("inbox.tokenBind", { id: bound.id, bot: "scout" })
+    await b.call("inbox.tokenBind", { id: talked.id, bot: "scout" })
+    expect(await rows()).toEqual(["row-1"])
+    b.bots.scout = { ...b.bots.scout!, createdAt: "2026-12-02T00:00:00Z" }
+    expect(await rows()).toEqual([])
+    b.bots.scout = { ...b.bots.scout!, createdAt: "2026-12-01T00:00:00Z" }
+    await b.call("inbox.tokenBind", { id: bound.id, bot: null })
+    expect(await rows()).toEqual([])
+  })
+
+  it("a channel made again under the same name does not claim the old channel's rows", async () => {
+    const b = await box()
+    const old = await b.call<Made>("inbox.tokenAdd", { name: "CI" })
+    expect((await b.send(old.token, old.recipient)).status).toBe(202)
+    await b.call("inbox.tokenRevoke", { id: old.id })
+    await new Promise((r) => setTimeout(r, 5))
+    await b.call<Made>("inbox.tokenAdd", { name: "CI", bot: "scout" })
+    expect((await b.call<{ rows: string[] }>("inbox.botRows", {})).rows).toEqual([])
   })
 
   it("a bind from a stale view, onto an agent channel or to a bot made again is refused", async () => {

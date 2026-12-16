@@ -36,6 +36,8 @@ Ask a bot to take channels you already have ("both of those") and it runs `rove 
 
 Connectors → Inbox and the **+** on the External messages group make channels, show where each one goes, and change it.
 
+Rows a channel left under External messages before it went to a bot leave the sidebar, and the group goes when none are left; the change shows within a second wherever the bind came from. A row stays when you started a session on it, its bot is gone or paused, or another channel has the same name. Unbind and it comes back. The rows and their unread marks are not changed: open them from Inbox, or on a computer type `/` in the sidebar to search for them.
+
 Messages render as Markdown and can include up to 4 pictures (`--image`, PNG/JPEG/GIF/WebP; 1 MB max per request / ~700 KB for images, 4 MB/hour per token).
 
 ```bash
